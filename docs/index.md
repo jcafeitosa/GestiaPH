@@ -4,6 +4,7 @@
 
 - [Mercado inicial: Colombia](product/mercado-inicial-colombia.md)
 - [Glosario es-CO](product/glossario-es-co.md)
+- [Marca neutra — dominios](product/marca-neutra-dominios.md)
 
 ## Operação e engenharia
 
