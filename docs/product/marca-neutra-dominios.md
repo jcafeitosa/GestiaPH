@@ -25,10 +25,33 @@ Criterios: SERP de marca limpia, sin SaaS PH homónimo, poco ruído en español/
 
 Alternativa si Orvatica no pasa SIC: **Kovenia** (`.co` + `.com.co`; `.com` ocupado).
 
+## Marca con **IA** en el nombre (neutras, triplete `.com`/`.co`/`.com.co` libre)
+
+| # | Marca | Por qué | Evitar |
+| --- | --- | --- | --- |
+| 1 | **Movenzai** | Una palabra; suena a *moven* + *ai*; sin homónimos en web | `zelumai` (cerca de ZeluAI) |
+| 2 | **Kovenia IA** → `koveniaia.com` | IA explícita; buen SEO de base Kovenia | — |
+| 3 | **Orvatica IA** → `orvaticaia.com` | Máxima unicidad; extiende Orvatica | Dominio más largo |
+
+Registro: los tres paquetes **.com + .co + .com.co** (WHOIS 2026-12-07). `.ai` ocupado en estos strings.
+
+## Marca única (sin IA en el dominio): **Orvatica**
+
+| Criterio | Orvatica |
+| --- | --- |
+| Neutro (sin PH/condo en el nombre) | Sí |
+| `.com` + `.co` + `.com.co` | **Todos libres** (WHOIS; sin DNS en `.com`) |
+| npm / GitHub homónimo | No encontrado |
+| SERP exacta `"Orvatica"` | Sin producto o empresa; solo ruido lejano (Orvack, Orphism) |
+| Pronunciación es-CO | clara: or-VA-ti-ca |
+
+Neologismo inventado; apto Colombia inicial y expansión LATAM.
+
 ## WHOIS — paquete Colombia (verificado 2026-12-07)
 
 | Marca | `.com` | `.co` | `.com.co` |
 | --- | --- | --- | --- |
+| **Orvatica** | **Libre** | **Libre** | **Libre** |
 | **Kovenia** | Usado | **Libre** | **Libre** |
 | **Zeluma** | Usado | **Libre** | **Libre** |
 | **Nelara** | Usado | **Libre** | **Libre** |
@@ -53,7 +76,7 @@ Alternativa si Orvatica no pasa SIC: **Kovenia** (`.co` + `.com.co`; `.com` ocup
 
 ## Decisión pendiente
 
-1. Elegir marca (**Kovenia** recomendada por SEO + dominios CO).
+1. Elegir marca (**Orvatica** recomendada por unicidad + triplete de dominios; validar SIC).
 2. Registrar dominios y marca SIC.
 3. Renombrar repo GitHub, GHCR y codinome *MyCondo*.
 
