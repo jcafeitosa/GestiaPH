@@ -97,6 +97,21 @@ Decisión de producto vigente: **CoproIA** / **ConjuntoIA** / **ConjuntAI** (che
 
 Preferir: **CoproIA**, **GestiaPH** (se quiser *PH* no nome) ou **ConjuntoIA**.
 
+## Verificación **Edifia** / **Edificia** (2026-12-07)
+
+| Nombre | Mercado + IA | Disponibilidad marca |
+| --- | --- | --- |
+| **Edifia** | **Alto** — *edificio* + agente **IA** PH | **Ocupada en Colombia:** [edifia.com.co](https://edifia.com.co/) — SaaS PH+IA (admin, portería, contabilidad, residentes) |
+| **Edificia** | **Alto** — edificios/condominios | **Ocupada en Perú:** [edificia.pe](https://www.edificia.pe/) — apps Play/App Store (`pe.edificia.webview`), Assetec |
+
+| Dominio | WHOIS (muestra) |
+| --- | --- |
+| `edifia.com` | Ocupado |
+| `edifia.com.co` | En uso producto CO (no registrar como propio) |
+| `edificiai.com` / `.co` / `.com.co` | Libre en check4 — **no usar**: confusión directa con **Edifia** |
+
+**Veredicto:** **Edifia no es opción de marca** para este producto: concorrente ativo no mercado inicial (Colômbia). **Edificia** é marca estabelecida (Peru/LATAM). Variante `edificiai` só evita litígio se o nome de exposição for distinto — risco SEO e SIC permanece alto.
+
 ## Marca con **IA** en el nombre (sin raíz de mercado en el dominio)
 
 | # | Marca | Por qué | Evitar |
