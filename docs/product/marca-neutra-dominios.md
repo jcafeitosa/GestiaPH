@@ -86,6 +86,20 @@ Decisión de producto vigente: **CoproIA** / **ConjuntoIA** / **ConjuntAI** (che
 
 Tagline ejemplo: *«GestiaPH — gestión inteligente para tu copropiedad»*.
 
+## Verificación **MyCondoPH** (2026-12-07)
+
+| Criterio | Resultado |
+| --- | --- |
+| Mercado CO (es-CO) | **Médio/baixo** — *Condo* em **inglês**; **PH** ok em Colombia, mas copy mista (`My` + condo) |
+| IA no nome | **Não** |
+| Dominios WHOIS | **Livres:** `mycondoph.com`, `.co`, `.com.co`, `.ai`; `mycondo-ph.com` — sem DNS |
+| npm | Sem `mycondoph` |
+| Homónimo exacto “MyCondoPH” | Nenhum SaaS PH com esse nome |
+| Colisões | **[myCondo](https://mycondo.sg/)** (Singapura, gestão condomínios, marca forte); handle **`mycondoph`** corretor [Filipinas](https://bahay.ph/agent/mycondoph/real_estate.html); repositório interno *MyCondo* |
+| `mycondo.com` | Ocupado (WHOIS) |
+
+**Veredicto:** domínios livres, mas **marca fraca para Colombia** (inglês + confusão global **MyCondo**). Só faz sentido se quiserem **continuidade com o codinome** do repo — ainda assim preferir **GestiaPH** ou **CoproIA** para mercado e SIC.
+
 ## Verificación **Propiaph** (2026-12-07)
 
 | Criterio | Resultado |
