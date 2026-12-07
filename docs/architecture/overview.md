@@ -29,14 +29,19 @@ flowchart LR
 | --- | --- |
 | `apps/api` | API Bun; health em `/health`; evoluir para Elysia + auth multi-tenant |
 | `apps/web` | Portal estático; evoluir para SPA |
-| `db` | PostgreSQL 16 — dados transacionais |
-| `redis` | Cache, filas, sessões efêmeras |
+| `db` | PostgreSQL (`postgres:alpine`) — dados transacionais |
+| `redis` | Redis (`redis:alpine`) — cache, filas, sessões efêmeras |
 | `mqtt` | Broker Mosquitto — dispositivos (portaria, sensores, automação) |
+
+## Stacks
+
+Versões e **documentação oficial** de cada componente: [stack-catalog.md](../engineering/stack-catalog.md). Agentes devem manter pins alinhados ao **latest estável** verificado.
 
 ## Documentação e conhecimento
 
 | Camada | Onde | Git |
 | --- | --- | --- |
+| Catálogo de stacks / docs oficiais | `docs/engineering/stack-catalog.md` | versionado |
 | Contratos e guias públicos | `docs/` | versionado |
 | OKF (specs, ADRs, pesquisa) | `brain/` | **local** (OpenKnowledge) |
 | Grafo de código | `.graphify/out/` | **local** (Graphify) |

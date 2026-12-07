@@ -9,7 +9,14 @@
 
 Fontes versionadas complementares: `docs/`.
 
-## 2. Graphify
+## 2. Stacks e documentação oficial
+
+Antes de código que use runtime, protocolo ou biblioteca:
+
+1. [stack-catalog.md](../engineering/stack-catalog.md)
+2. [agent-stack-policy.md](agent-stack-policy.md)
+
+## 3. Graphify
 
 Antes de `Grep`/`Glob` em massa:
 
@@ -23,7 +30,7 @@ Depois de editar código:
 npm run graphify:index
 ```
 
-## 3. Publicação em `docs/`
+## 4. Publicação em `docs/`
 
 Mudanças em documentação versionada via PR normal, com issue `MCD-*` vinculada.
 

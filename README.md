@@ -43,7 +43,8 @@ open http://127.0.0.1:8080
 
 ## Agentes e documentação
 
-- [AGENTS.md](AGENTS.md) — gate obrigatório (OpenKnowledge + Graphify).
+- [AGENTS.md](AGENTS.md) — gate obrigatório (OpenKnowledge + Graphify + **stacks latest**).
+- [docs/engineering/stack-catalog.md](docs/engineering/stack-catalog.md) — catálogo e links para docs oficiais.
 - [docs/index.md](docs/index.md) — índice da documentação.
 - [docs/sop/openknowledge-graphify.md](docs/sop/openknowledge-graphify.md) — protocolo OK + Graphify.
 

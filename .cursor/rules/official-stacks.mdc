@@ -1,0 +1,13 @@
+---
+description: latest stacks and official documentation
+alwaysApply: true
+---
+
+Before implementing or changing dependencies, Docker images, or CI actions:
+
+1. Read `docs/engineering/stack-catalog.md`.
+2. Use the **official documentation** URL from the catalog (not training data or random tutorials).
+3. Pin to the **latest stable** version (verify via catalog commands: `npm view`, official release pages, Docker tags).
+4. New stack → add a row to the catalog in the same PR.
+
+Full SOP: `docs/sop/agent-stack-policy.md` and `AGENTS.md` gate step 4.

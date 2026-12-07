@@ -15,11 +15,16 @@
 3. Merge da PR → tag + GitHub Release.
 4. Workflow **container** publica imagens no GHCR.
 
+## Política latest (agentes)
+
+- Implementação e bumps manuais: **latest estável** + doc oficial em [stack-catalog.md](../engineering/stack-catalog.md).
+- O repositório pode pinar tags em `compose.yaml`/Dockerfiles; pins **desatualizados** devem ser atualizados via Renovate ou PR que cite verificação oficial.
+
 ## Dependências
 
 | Ferramenta | Escopo |
 | --- | --- |
-| **Renovate** (`renovate.json5`) | npm, Docker images, GitHub Actions |
+| **Renovate** (`renovate.json5`) | npm, Docker images, GitHub Actions — PRs para manter latest |
 | **CI** | `npm install`, Graphify, testes API, `docker compose build` |
 
 ### Ativar Renovate

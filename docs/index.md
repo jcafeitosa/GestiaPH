@@ -2,6 +2,8 @@
 
 ## Operação e engenharia
 
+- [Catálogo de stacks e docs oficiais](engineering/stack-catalog.md) — **obrigatório para agentes**
+- [SOP: latest + documentação oficial](sop/agent-stack-policy.md)
 - [Arquitetura (visão)](architecture/overview.md)
 - [Versionamento e updates automáticos](ops/versioning-and-updates.md)
 - [Graphify](graphify/README.md)

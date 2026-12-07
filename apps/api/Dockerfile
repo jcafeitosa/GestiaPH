@@ -1,4 +1,4 @@
-FROM oven/bun:1.2-alpine AS base
+FROM oven/bun:alpine
 WORKDIR /app
 
 COPY apps/api/package.json ./package.json

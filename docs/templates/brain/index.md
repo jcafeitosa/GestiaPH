@@ -10,7 +10,9 @@ Base **local** OpenKnowledge (OKF). Não versionada no Git.
 ## Começar
 
 - Arquitetura versionada: [docs/architecture/overview.md](../../architecture/overview.md)
+- Stacks / docs oficiais: [docs/engineering/stack-catalog.md](../../engineering/stack-catalog.md)
 - SOP: [docs/sop/openknowledge-graphify.md](../../sop/openknowledge-graphify.md)
+- SOP stacks latest: [docs/sop/agent-stack-policy.md](../../sop/agent-stack-policy.md)
 
 ## Estrutura sugerida
 

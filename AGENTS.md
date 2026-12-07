@@ -5,6 +5,7 @@
 1. **OpenKnowledge:** se existir `brain/index.md`, leia antes de trabalho técnico. Se não existir: `npm run brain:bootstrap`.
 2. **Graphify:** antes de exploração em massa no código, `npm run graphify:check` (ou `graphify:index` se o índice estiver desatualizado).
 3. **Documentação versionada:** [docs/index.md](docs/index.md).
+4. **Stacks latest:** leia [docs/engineering/stack-catalog.md](docs/engineering/stack-catalog.md). Antes de usar ou alterar qualquer biblioteca/stack do projeto, **consulte a documentação oficial** listada no catálogo e use a **versão latest estável** (verificar com os comandos do catálogo — não assumir versão do treinamento).
 
 Não commitar `brain/`, `.graphify/out/`, `.env` nem segredos.
 
@@ -20,7 +21,13 @@ SaaS multi-tenant para condomínios inteligentes: API em `apps/api`, portal em `
 | **Graphify** | Grafo AST do repositório; ver [docs/graphify/README.md](docs/graphify/README.md) |
 | **Docker Compose** | Stack local e base para deploy conteinerizado |
 
-Prioridade de exploração: Graphify → `docs/` + `brain/` → busca direta em arquivos.
+Prioridade de exploração: **doc oficial (catálogo)** → Graphify → `docs/` + `brain/` → busca direta em arquivos.
+
+## Política de versões (agentes)
+
+- **Somente latest estável** ao adicionar ou atualizar dependências, imagens Docker e actions — salvo bloqueio documentado em issue/ADR.
+- **Nova dependência:** linha em [stack-catalog.md](docs/engineering/stack-catalog.md) + link da doc oficial **antes** do uso em código.
+- SOP completo: [docs/sop/agent-stack-policy.md](docs/sop/agent-stack-policy.md).
 
 ## Comandos úteis
 
@@ -33,5 +40,7 @@ docker compose up -d --build
 
 ## Referências
 
+- [docs/engineering/stack-catalog.md](docs/engineering/stack-catalog.md)
+- [docs/sop/agent-stack-policy.md](docs/sop/agent-stack-policy.md)
 - [docs/sop/openknowledge-graphify.md](docs/sop/openknowledge-graphify.md)
 - [docs/ops/versioning-and-updates.md](docs/ops/versioning-and-updates.md)

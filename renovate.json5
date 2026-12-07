@@ -7,6 +7,11 @@
   rangeStrategy: "bump",
   packageRules: [
     {
+      description: "Track latest semver including majors (agent policy: docs/engineering/stack-catalog.md)",
+      matchPackagePatterns: ["*"],
+      matchUpdateTypes: ["major", "minor", "patch", "pin", "digest", "replacement"],
+    },
+    {
       matchManagers: ["github-actions"],
       groupName: "github-actions",
     },
