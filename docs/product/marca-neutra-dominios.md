@@ -57,6 +57,18 @@ Criterios: raíz **copro-** o **conjunto** (PH Colombia), **IA** legible en el n
 
 Frase de posicionamiento ejemplo: *«CoproIA — inteligencia para tu copropiedad»* / *«ConjuntoIA — software con IA para propiedad horizontal»*.
 
+### check3-2 — sufijo *-ia* / *IA* en el dominio (no sustituye el criterio mercado)
+
+Triplete libre pero **sin raíz copro/conjunto** (solo unicidad + IA implícita):
+
+| Dominio | IA | Mercado PH | Notas |
+| --- | --- | --- | --- |
+| orvaticaia, koveniaia, kovenia-ai, zovenaia | Sí | No | Extensión de marcas abstractas |
+| conjovia | No | Débil (*conj-* como “conjunto”) | Preferir **conjuntoia** |
+| copravia, tolveria, nexaria, orviaia | No / marginal | *Copro-* en copravia | Colisión: Copravia FR, Toveria marketplace, Nexaria USPTO, Orvia skincare |
+
+Decisión de producto vigente: **CoproIA** / **ConjuntoIA** / **ConjuntAI** (check4).
+
 ## Marca con **IA** en el nombre (sin raíz de mercado en el dominio)
 
 | # | Marca | Por qué | Evitar |
