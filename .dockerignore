@@ -1,0 +1,11 @@
+.git
+.github
+brain
+.graphify
+vendor
+node_modules
+.env
+.env.*
+*.md
+docs
+.ok

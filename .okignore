@@ -1,0 +1,9 @@
+# Exclude generated / vendor paths from OpenKnowledge index (gitignore syntax).
+vendor/
+.graphify/out/
+.graphify/.venv/
+node_modules/
+dist/
+build/
+coverage/
+secrets/

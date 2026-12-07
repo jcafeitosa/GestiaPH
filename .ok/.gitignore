@@ -1,0 +1,7 @@
+local/
+worktrees/
+principal.json
+state.json
+server.lock
+sync-state.json
+okf/

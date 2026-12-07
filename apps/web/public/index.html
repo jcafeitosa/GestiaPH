@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MyCondo</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+      }
+      body {
+        max-width: 40rem;
+        margin: 4rem auto;
+        padding: 0 1.25rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>MyCondo</h1>
+    <p>Portal SaaS para condomínios inteligentes. Stack local via Docker Compose.</p>
+    <p>API: <code id="api">…</code></p>
+    <script>
+      const base = window.VITE_API_URL || "http://127.0.0.1:3000";
+      document.getElementById("api").textContent = base + "/health";
+    </script>
+  </body>
+</html>

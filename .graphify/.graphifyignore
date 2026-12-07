@@ -1,0 +1,10 @@
+brain/
+vendor/
+node_modules/
+dist/
+build/
+coverage/
+.graphify/out/
+secrets/
+.env
+.env.*

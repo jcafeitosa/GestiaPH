@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repo-sanity:
+    name: Repo + Graphify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Required files
+        run: |
+          test -f AGENTS.md
+          test -f README.md
+          test -f compose.yaml
+          test -d .ok
+          test -d .graphify
+          test -f renovate.json5
+
+      - name: Install toolchain
+        run: npm install
+
+      - name: Graphify (doctor + AST index)
+        run: npm run graphify:check
+
+  api:
+    name: API tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Test API
+        working-directory: apps/api
+        run: bun test
+
+  containers:
+    name: Docker build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build images
+        env:
+          POSTGRES_PASSWORD: ci-only-not-for-deploy
+        run: docker compose build

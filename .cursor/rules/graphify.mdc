@@ -1,0 +1,15 @@
+---
+description: graphify knowledge graph context
+alwaysApply: true
+---
+
+This project indexes code and docs with Graphify at `.graphify/out/` (`GRAPHIFY_OUT` in `.env.example`).
+
+Before mass `Grep`/`Glob`/`Read` exploration:
+
+1. `npm run graphify:check` once per session if `.graphify/out/graph.json` is missing or stale
+2. `.graphify/.venv/bin/graphify query "<question>"` (or `graphify path` / `graphify explain`)
+
+After code edits: `npm run graphify:index` (AST-only, no API key).
+
+OpenKnowledge lives in gitignored `brain/` — bootstrap with `npm run brain:bootstrap`; never commit `brain/` or `.graphify/out/`.

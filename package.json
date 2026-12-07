@@ -1,0 +1,27 @@
+{
+  "name": "mycondo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plataforma SaaS multi-tenant para condomínios inteligentes — acesso, IoT, operações e governança.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "brain:bootstrap": "node scripts/bootstrap-brain.mjs",
+    "compose:build": "docker compose build",
+    "compose:down": "docker compose down",
+    "compose:up": "docker compose up -d",
+    "graphify:check": "node scripts/graphify-check.mjs",
+    "graphify:doctor": "node scripts/graphify-doctor.mjs",
+    "graphify:index": "node scripts/graphify-index.mjs",
+    "postinstall": "node scripts/ensure-graphify.mjs",
+    "test:api": "bun test apps/api",
+    "verify": "npm run graphify:check && npm run test:api && npm run compose:build"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jcafeitosa/MyCondo.git"
+  },
+  "license": "MIT"
+}
