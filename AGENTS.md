@@ -11,7 +11,12 @@ Não commitar `brain/`, `.graphify/out/`, `.env` nem segredos.
 
 ## Produto (resumo)
 
-SaaS multi-tenant para condomínios inteligentes: API em `apps/api`, portal em `apps/web`, dados em PostgreSQL, cache/filas em Redis, telemetria IoT via MQTT (`compose.yaml`).
+SaaS multi-tenant para **propiedad horizontal (Colombia, mercado inicial)**: API em `apps/api`, portal em `apps/web`, PostgreSQL, Redis, MQTT. **UI e mensagens ao usuário: es-CO** (não PT-BR). Marca neutra; codinome de repo *MyCondo*.
+
+Leitura obrigatória para feature de produto:
+
+- [docs/product/mercado-inicial-colombia.md](docs/product/mercado-inicial-colombia.md)
+- [docs/product/glossario-es-co.md](docs/product/glossario-es-co.md)
 
 ## Ferramentas
 

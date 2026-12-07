@@ -1,6 +1,8 @@
 # MyCondo
 
-Plataforma **SaaS multi-tenant** para **condomínios inteligentes**: portaria, dispositivos IoT (MQTT), operações do síndico e APIs conteinerizadas.
+Plataforma **SaaS multi-tenant** para **copropiedades inteligentes** — **mercado inicial: Colombia** (propiedad horizontal, portería, PQRS, IoT/MQTT). Marca comercial neutra a definir; repositório em codinome *MyCondo*.
+
+- Produto e copy ao usuário: **español (Colombia)** — ver [docs/product/mercado-inicial-colombia.md](docs/product/mercado-inicial-colombia.md).
 
 ## Repositório
 

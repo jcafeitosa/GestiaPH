@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Plataforma SaaS para operação de condomínios **inteligentes**: multi-tenant, APIs HTTP, integração IoT e deploy conteinerizado.
+Plataforma SaaS **multi-tenant** para **copropiedades** (propiedad horizontal): mercado inicial **Colombia**, APIs HTTP, IoT (MQTT), deploy conteinerizado. Marca neutra; expansão LATAM posterior sem acoplar o nome a um país.
 
 ## Componentes (dev / alvo)
 
@@ -31,7 +31,7 @@ flowchart LR
 | `apps/web` | Portal estático; evoluir para SPA |
 | `db` | PostgreSQL (`postgres:alpine`) — dados transacionais |
 | `redis` | Redis (`redis:alpine`) — cache, filas, sessões efêmeras |
-| `mqtt` | Broker Mosquitto — dispositivos (portaria, sensores, automação) |
+| `mqtt` | Broker Mosquitto — portería, sensores, automatización |
 
 ## Stacks
 
@@ -48,7 +48,8 @@ Versões e **documentação oficial** de cada componente: [stack-catalog.md](../
 
 ## Próximos passos (não implementados neste scaffold)
 
-- Autenticação multi-tenant e isolamento por `condominium_id`
-- Ingestão MQTT com tópicos por unidade/bloco
+- Autenticação multi-tenant e isolamento por `coproperty_id` (copropiedad)
+- MQTT con tópicos por copropiedad / unidad
+- Copy y flujos alineados a [mercado-inicial-colombia.md](../product/mercado-inicial-colombia.md)
 - Migrations Drizzle/Prisma e modelo de domínio
 - Ambiente staging/prod com secrets externos (não `.env` plano)

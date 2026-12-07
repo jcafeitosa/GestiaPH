@@ -23,9 +23,11 @@ Base **local** OpenKnowledge (OKF). Não versionada no Git.
 | `notes/` | Rascunhos e contexto |
 | `research/` | Pesquisas e trade-offs |
 
-## Domínio (condomínio inteligente)
+## Domínio (Colombia — propiedad horizontal)
 
-- Multi-tenant por empreendimento
-- Unidades, moradores, visitantes, portaria
-- Dispositivos IoT (MQTT): catracas, interfones, sensores
-- Comunicados, reservas, financeiro (futuro)
+Ver [docs/product/mercado-inicial-colombia.md](../../product/mercado-inicial-colombia.md).
+
+- Multi-tenant por **copropiedad** / conjunto
+- Unidades, copropietarios, residentes, **portería**, visitantes
+- PQRS (Ley 675), reservas, asambleas, cartera (roadmap)
+- IoT MQTT: acceso, sensores

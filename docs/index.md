@@ -1,5 +1,10 @@
 # Documentação MyCondo
 
+## Produto
+
+- [Mercado inicial: Colombia](product/mercado-inicial-colombia.md)
+- [Glosario es-CO](product/glossario-es-co.md)
+
 ## Operação e engenharia
 
 - [Catálogo de stacks e docs oficiais](engineering/stack-catalog.md) — **obrigatório para agentes**

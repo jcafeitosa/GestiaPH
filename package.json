@@ -2,7 +2,7 @@
   "name": "mycondo",
   "version": "0.1.0",
   "private": true,
-  "description": "Plataforma SaaS multi-tenant para condomínios inteligentes — acesso, IoT, operações e governança.",
+  "description": "SaaS multi-tenant para copropiedades (PH). Mercado inicial: Colombia. IoT/MQTT, portería, PQRS.",
   "type": "module",
   "engines": {
     "node": ">=22"
