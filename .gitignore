@@ -36,6 +36,6 @@ Thumbs.db
 .ok/server.lock
 .ok/sync-state.json
 .ok/okf/
-brain/
+/brain/
 
 log.md
