@@ -12,7 +12,7 @@ const server = Bun.serve({
     }
     if (url.pathname === "/" || url.pathname === "/v1") {
       return Response.json({
-        name: "MyCondo API",
+        name: "GestiaPH API",
         docs: "/health",
       });
     }
@@ -20,4 +20,4 @@ const server = Bun.serve({
   },
 });
 
-console.log(`mycondo-api listening on ${server.hostname}:${server.port}`);
+console.log(`gestiaph-api listening on ${server.hostname}:${server.port}`);

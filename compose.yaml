@@ -1,12 +1,12 @@
-# MyCondo — stack de desenvolvimento local (não usar valores de .env.example em produção).
-name: ${COMPOSE_PROJECT_NAME:-mycondo}
+# GestiaPH — stack de desenvolvimento local (não usar valores de .env.example em produção).
+name: ${COMPOSE_PROJECT_NAME:-gestiaph}
 
 services:
   db:
     image: postgres:alpine
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-mycondo}
-      POSTGRES_USER: ${POSTGRES_USER:-mycondo}
+      POSTGRES_DB: ${POSTGRES_DB:-gestiaph}
+      POSTGRES_USER: ${POSTGRES_USER:-gestiaph}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
     volumes:
       - db-data:/var/lib/postgresql/data
@@ -50,7 +50,7 @@ services:
       DATABASE_URL: ${DATABASE_URL:-}
       REDIS_URL: ${REDIS_URL:-}
       MQTT_BROKER: ${MQTT_BROKER:-}
-      MYCONDO_VERSION: ${MYCONDO_VERSION:-0.1.0}
+      GESTIAPH_VERSION: ${GESTIAPH_VERSION:-0.1.0}
     depends_on:
       db:
         condition: service_healthy

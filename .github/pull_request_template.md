@@ -4,7 +4,7 @@
 
 ## Issue
 
-- [ ] Vinculada a `MCD-*` (número):
+- [ ] Vinculada a `GPH-*` (número):
 
 ## Checklist
 

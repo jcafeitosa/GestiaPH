@@ -30,7 +30,7 @@
 ### Ativar Renovate
 
 1. Instalar [Mend Renovate](https://github.com/apps/renovate) no GitHub.
-2. Habilitar no repositório `MyCondo`.
+2. Habilitar no repositório `GestiaPH`.
 3. O bot abre PRs na janela configurada (segundas, antes das 6h America/Sao_Paulo).
 
 ## Runtime conteinerizado (produção)
@@ -38,7 +38,7 @@
 Este repositório entrega **imagens** e **compose de referência**. Em produção:
 
 - Pinar digests de imagem base após homologação.
-- Usar orquestrador (Kubernetes, ECS, etc.) com pull de `ghcr.io/jcafeitosa/mycondo-api` / `mycondo-web`.
+- Usar orquestrador (Kubernetes, ECS, etc.) com pull de `ghcr.io/jcafeitosa/gestiaph-api` / `gestiaph-web`.
 - Updates de imagem: CI/CD na tag **ou** Renovate nos Dockerfiles/base images + redeploy.
 - Opcional no host: Watchtower/Flux/Argo CD — fora deste repo; documentar no runbook do ambiente.
 

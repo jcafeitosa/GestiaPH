@@ -1,7 +1,7 @@
 ---
 name: Feature
 about: Nova capacidade
-title: "MCD-?: "
+title: "GPH-?: "
 labels: enhancement
 ---
 

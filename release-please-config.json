@@ -2,7 +2,7 @@
   "packages": {
     ".": {
       "release-type": "node",
-      "package-name": "mycondo",
+      "package-name": "gestiaph",
       "changelog-path": "CHANGELOG.md"
     }
   },

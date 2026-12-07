@@ -1,7 +1,7 @@
 ---
 name: Bug
 about: Comportamento incorreto
-title: "MCD-?: "
+title: "GPH-?: "
 labels: bug
 ---
 

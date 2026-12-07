@@ -1,4 +1,4 @@
-# Graphify no MyCondo
+# Graphify no GestiaPH
 
 [Indexação AST](https://github.com/Graphify-Labs/graphify) do monorepo em `.graphify/out/graph.json`.
 

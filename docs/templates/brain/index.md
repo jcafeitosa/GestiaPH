@@ -1,9 +1,9 @@
 ---
-title: MyCondo — índice de conhecimento
+title: GestiaPH — índice de conhecimento
 status: draft
 ---
 
-# MyCondo — brain/
+# GestiaPH — brain/
 
 Base **local** OpenKnowledge (OKF). Não versionada no Git.
 

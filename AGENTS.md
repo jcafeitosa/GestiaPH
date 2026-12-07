@@ -1,4 +1,4 @@
-# AGENTS.md — MyCondo
+# AGENTS.md — GestiaPH
 
 ## Gate obrigatório (início de sessão)
 
@@ -11,7 +11,7 @@ Não commitar `brain/`, `.graphify/out/`, `.env` nem segredos.
 
 ## Produto (resumo)
 
-SaaS multi-tenant para **propiedad horizontal (Colombia, mercado inicial)**: API em `apps/api`, portal em `apps/web`, PostgreSQL, Redis, MQTT. **UI e mensagens ao usuário: es-CO** (não PT-BR). Marca neutra; codinome de repo *MyCondo*.
+SaaS multi-tenant **GestiaPH** para **propiedad horizontal (Colombia, mercado inicial)**: API em `apps/api`, portal em `apps/web`, PostgreSQL, Redis, MQTT. **UI e mensagens ao usuário: es-CO** (não PT-BR). Marca: [docs/product/marca-gestiaph.md](docs/product/marca-gestiaph.md).
 
 Leitura obrigatória para feature de produto:
 

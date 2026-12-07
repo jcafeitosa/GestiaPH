@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Todo agente (e subagente) usa **versões latest estáveis** das stacks do MyCondo e **consulta a documentação oficial** catalogada antes de implementar ou alterar dependências.
+Todo agente (e subagente) usa **versões latest estáveis** das stacks do GestiaPH e **consulta a documentação oficial** catalogada antes de implementar ou alterar dependências.
 
 ## Protocolo (obrigatório)
 

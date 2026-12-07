@@ -32,7 +32,7 @@ npm run graphify:index
 
 ## 4. Publicação em `docs/`
 
-Mudanças em documentação versionada via PR normal, com issue `MCD-*` vinculada.
+Mudanças em documentação versionada via PR normal, com issue `GPH-*` vinculada.
 
 ## Critérios de aceite (scaffold)
 

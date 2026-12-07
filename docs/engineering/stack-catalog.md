@@ -29,7 +29,7 @@ Após verificar, atualizar `last_verified` neste arquivo se mudar pin no repo.
 
 ## Runtime e plataforma
 
-| Stack | Papel no MyCondo | Documentação oficial | Linha de versão no repo |
+| Stack | Papel no GestiaPH | Documentação oficial | Linha de versão no repo |
 | --- | --- | --- | --- |
 | **Bun** | Runtime da API | https://bun.sh/docs | `oven/bun:alpine` ([`apps/api/Dockerfile`](../../apps/api/Dockerfile)); CI `oven-sh/setup-bun` latest |
 | **Node.js** | Tooling raiz (Graphify scripts) | https://nodejs.org/docs | `engines.node` ≥ 22; CI Node 22+ |

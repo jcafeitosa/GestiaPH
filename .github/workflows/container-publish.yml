@@ -10,8 +10,8 @@ permissions:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_API: ghcr.io/${{ github.repository_owner }}/mycondo-api
-  IMAGE_WEB: ghcr.io/${{ github.repository_owner }}/mycondo-web
+  IMAGE_API: ghcr.io/${{ github.repository_owner }}/gestiaph-api
+  IMAGE_WEB: ghcr.io/${{ github.repository_owner }}/gestiaph-web
 
 jobs:
   publish:

@@ -6,7 +6,7 @@ locale_producto: es-CO
 
 # Mercado inicial: Colombia
 
-**Marca:** neutra e inventada (a definir; repositório ainda usa codinome *MyCondo*). **Mercado:** Colombia primeiro; arquitetura multi-tenant preparada para outros países depois.
+**Marca:** **GestiaPH** ([marca-gestiaph.md](marca-gestiaph.md)). **Mercado:** Colombia primeiro; arquitetura multi-tenant preparada para outros países depois.
 
 ## Segmento
 

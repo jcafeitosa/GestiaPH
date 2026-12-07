@@ -1,6 +1,6 @@
 ---
 title: Marca neutra — candidatos, dominios y SEO
-status: draft
+status: archive
 last_verified: 2026-12-07
 mercado_inicial: Colombia
 ---
@@ -181,10 +181,8 @@ Neologismo inventado; apto Colombia inicial y expansión LATAM.
 | **Domuscondo** | No neutro; “condo” en la marca |
 | **PHNexo** | Ancla país/PH en el nombre |
 
-## Decisión pendiente
+## Decisión adoptada (2026-12-07)
 
-1. Elegir marca (**Orvatica** recomendada por unicidad + triplete de dominios; validar SIC).
-2. Registrar dominios y marca SIC.
-3. Renombrar repo GitHub, GHCR y codinome *MyCondo*.
+**Marca:** [GestiaPH](marca-gestiaph.md) — repo y GHCR renombrados. Pendiente: registro SIC y dominios `gestiaph.com` / `.co` / `.com.co`.
 
 Producto: [mercado-inicial-colombia.md](mercado-inicial-colombia.md).

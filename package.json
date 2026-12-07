@@ -1,5 +1,5 @@
 {
-  "name": "mycondo",
+  "name": "gestiaph",
   "version": "0.1.0",
   "private": true,
   "description": "SaaS multi-tenant para copropiedades (PH). Mercado inicial: Colombia. IoT/MQTT, portería, PQRS.",
@@ -21,7 +21,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jcafeitosa/MyCondo.git"
+    "url": "git+https://github.com/jcafeitosa/GestiaPH.git"
   },
   "license": "MIT"
 }

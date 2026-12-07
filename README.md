@@ -1,8 +1,11 @@
-# MyCondo
+# GestiaPH
 
-Plataforma **SaaS multi-tenant** para **copropiedades inteligentes** — **mercado inicial: Colombia** (propiedad horizontal, portería, PQRS, IoT/MQTT). Marca comercial neutra a definir; repositório em codinome *MyCondo*.
+Plataforma **SaaS multi-tenant** con **IA** para **copropiedades** — **mercado inicial: Colombia** (propiedad horizontal, portería, PQRS, IoT/MQTT).
+
+*Gestión inteligente para tu copropiedad.*
 
 - Produto e copy ao usuário: **español (Colombia)** — ver [docs/product/mercado-inicial-colombia.md](docs/product/mercado-inicial-colombia.md).
+- Marca: [docs/product/marca-gestiaph.md](docs/product/marca-gestiaph.md).
 
 ## Repositório
 
@@ -15,7 +18,7 @@ Plataforma **SaaS multi-tenant** para **copropiedades inteligentes** — **merca
 | Conhecimento OKF (local, gitignored) | `brain/` via `npm run brain:bootstrap` |
 | Grafo de código (local) | `.graphify/out/` via Graphify |
 
-**Remoto:** `https://github.com/jcafeitosa/MyCondo` (privado).
+**Remoto:** `https://github.com/jcafeitosa/GestiaPH` (privado).
 
 ## Início rápido (local)
 
@@ -39,17 +42,9 @@ open http://127.0.0.1:8080
 
 ## Updates automáticos
 
-- **Renovate** (PRs agendados para npm, Docker, GitHub Actions) — ativar o app [Mend Renovate](https://github.com/apps/renovate) no repositório.
-- **CI** em todo push/PR para `main`.
-- **Imagens** publicadas no GHCR em tags `v*`.
+- **Renovate** (`renovate.json5`): dependências Node, Docker e GitHub Actions.
+- Instalar a app [Mend Renovate](https://github.com/apps/renovate) no repositório GitHub.
 
-## Agentes e documentação
+## Agentes
 
-- [AGENTS.md](AGENTS.md) — gate obrigatório (OpenKnowledge + Graphify + **stacks latest**).
-- [docs/engineering/stack-catalog.md](docs/engineering/stack-catalog.md) — catálogo e links para docs oficiais.
-- [docs/index.md](docs/index.md) — índice da documentação.
-- [docs/sop/openknowledge-graphify.md](docs/sop/openknowledge-graphify.md) — protocolo OK + Graphify.
-
-## Licença
-
-MIT — ver [LICENSE](LICENSE).
+[AGENTS.md](AGENTS.md) — OpenKnowledge, Graphify, stacks latest, mercado Colombia.
