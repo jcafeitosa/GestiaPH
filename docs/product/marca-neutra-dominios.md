@@ -104,11 +104,13 @@ Preferir: **CoproIA**, **GestiaPH** (se quiser *PH* no nome) ou **ConjuntoIA**.
 | **Edifia** | **Alto** — *edificio* + agente **IA** PH | **Ocupada en Colombia:** [edifia.com.co](https://edifia.com.co/) — SaaS PH+IA (admin, portería, contabilidad, residentes) |
 | **Edificia** | **Alto** — edificios/condominios | **Ocupada en Perú:** [edificia.pe](https://www.edificia.pe/) — apps Play/App Store (`pe.edificia.webview`), Assetec |
 
-| Dominio | WHOIS (muestra) |
+| Dominio | WHOIS sh-8 |
 | --- | --- |
-| `edifia.com` | Ocupado |
-| `edifia.com.co` | En uso producto CO (no registrar como propio) |
-| `edificiai.com` / `.co` / `.com.co` | Libre en check4 — **no usar**: confusión directa con **Edifia** |
+| `edifia.com` / `.co` / `.com.co` | **Ocupados** (NS `edifia.com`: dns2.rebel.ca — producto CO activo) |
+| `edifia.ai` | Libre |
+| `edificia.com` / `.com.co` / `.ai` | Ocupados |
+| `edificia.co` | Libre |
+| `edificiai.*`, `edifia-ai.*`, `edifiaia.*` | **Libres** (`.com`/`.co`/`.com.co`/`.ai`) — **no usar** (confusión **Edifia** CO) |
 
 **Veredicto:** **Edifia no es opción de marca** para este producto: concorrente ativo no mercado inicial (Colômbia). **Edificia** é marca estabelecida (Peru/LATAM). Variante `edificiai` só evita litígio se o nome de exposição for distinto — risco SEO e SIC permanece alto.
 
