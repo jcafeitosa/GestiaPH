@@ -69,18 +69,22 @@ Triplete libre pero **sin raíz copro/conjunto** (solo unicidad + IA implícita)
 
 Decisión de producto vigente: **CoproIA** / **ConjuntoIA** / **ConjuntAI** (check4).
 
-## Verificación **GestiaPH** (2026-12-07)
+## Verificación **GestiaPH** (re-test 2026-12-07)
 
 | Criterio | Resultado |
 | --- | --- |
 | Mercado PH | **Alto** — *Gestión* + sigla **PH** (propiedad horizontal, es-CO) |
 | IA en el nombre | **Doble lectura** — *Gestia* = gestión + sufijo *-ia* / “IA” |
-| Dominios | **Libres:** `gestiaph.com`, `gestiaph.co`, `gestiaph.com.co`, `gestia-ph.com`, `gestiaph.ai` |
-| npm / homónimo exacto | Sin paquete `gestiaph`; sin producto **GestiaPH** en SERP CO |
-| SERP / vecinos | Patrón **\*PH** saturado (PH Fácil, SmartPH, PH360, Portal PH…); [GESTIA+](https://www.gestiainmuebles.com/) (MX, gestión+IA condominios); **Gestia** genérico: [gestia.com.mx](https://gestia.com.mx/), [gestia.be](https://www.gestia.be/) (syndic BE) |
-| Neutra LATAM | **Baja** — **PH** ancla fuerte a Colombia / jerga local |
+| Dominios WHOIS | **Libres:** `gestiaph.com`, `.co`, `.com.co`, `.ai`; `gestia-ph.com` |
+| DNS | Sin registro A/NS en `.com` / `.co` / `.com.co` (domínios ainda não publicados) |
+| npm / GitHub | Sin `gestiaph`; sin repos homónimos |
+| Homónimo exacto | **Ningún** producto “GestiaPH” / `gestiaph` en búsqueda PH |
+| SERP / vecinos | **\*PH** (SmartPH, PH360, [HogarPH](https://hogarph.com/), PH Fácil…); fonético **[Gestor PH](https://gestorph.com/)** (asambleas CO); [GESTIA+](https://www.gestiainmuebles.com/) (MX, gestión+IA); **Gestia**: [gestia.com.mx](https://gestia.com.mx/), [gestia.be](https://gestia.be/), proyecto académico Javeriana |
+| Neutra LATAM | **Baja** — **PH** ancla a Colombia |
 
-**Veredicto:** marca **viable** para lanzamiento Colombia (mensaje claro), con dominio completo hoy. Riesgos: confusión con marcas **PH\*** competidoras y expansión de **GESTIA+** (MX). Validar **SIC** y logo distinto de SmartPH / PH Fácil.
+**Veredicto:** **sigue viable** para SaaS PH Colombia — mensaje + pacote de dominios intactos. Riesgos: cluster **PH\***, confusión oral con **Gestor PH**, **GESTIA+** si entra LATAM. Antes de lanzar: **SIC**, registro **triplete** el mismo día, identidad visual ≠ SmartPH/PH Fácil.
+
+Tagline ejemplo: *«GestiaPH — gestión inteligente para tu copropiedad»*.
 
 ## Verificación **Propiaph** (2026-12-07)
 
