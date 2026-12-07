@@ -21,7 +21,9 @@ Criterios: SERP de marca limpia, sin SaaS PH homónimo, poco ruído en español/
 | 2 | **Zeluma** | Muy bueno | `.co` + `.com.co` libres | Risco fonético CO: **Zaluma/Zuluma** (inmobiliario en directorios) |
 | 3 | **Kelion** | Aceptable | `.co` + `.com.co` libres | **Kelion Inmobiliaria** (Perú) y Kelion S.r.L. (IT) contaminan búsqueda “Kelion” |
 
-**Acción:** registrar **kovenia.co** + **kovenia.com.co** (o par Zeluma) antes de contenido público.
+**Acción (marca única):** registrar **orvatica.com** + **orvatica.co** + **orvatica.com.co** — triplete WHOIS libre (2026-12-07); sin empresa homónima en búsqueda web.
+
+Alternativa si Orvatica no pasa SIC: **Kovenia** (`.co` + `.com.co`; `.com` ocupado).
 
 ## WHOIS — paquete Colombia (verificado 2026-12-07)
 
