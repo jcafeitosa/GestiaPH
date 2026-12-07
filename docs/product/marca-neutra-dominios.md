@@ -1,37 +1,58 @@
 ---
-title: Marca neutra — candidatos y dominios
+title: Marca neutra — candidatos, dominios y SEO
 status: draft
 last_verified: 2026-12-07
 mercado_inicial: Colombia
 ---
 
-# Marca neutra (producto) + dominios
+# Marca neutra (producto) + dominios + SEO
 
-La **marca** debe ser inventada y neutra (sin jargón PH/portería en el nombre). El **mercado inicial** es Colombia: registrar **`.co`** y **`.com.co`** en el mismo acto; `.com` global es deseable pero muchos nombres cortos ya están tomados.
+La **marca** es inventada y neutra (sin PH/portería en el nombre). **Mercado inicial:** Colombia → registrar **`.co` + `.com.co`** juntos. `.com` global es bonus; en nombres cortos suele estar ocupado.
 
-Verificación: WHOIS + DNS (no sustituye búsqueda en [SIC](https://www.sic.gov.co/) ni handles en redes).
+Verificación: WHOIS (sh-5, 2026-12-07), DNS y búsqueda web. **No sustituye** [SIC](https://www.sic.gov.co/) ni redes sociales.
 
-## Candidatos recomendados
+## Recomendación SEO (top 3)
 
-| Marca | Neutro | `.co` | `.com.co` | `.com` | Notas |
-| --- | --- | --- | --- | --- | --- |
-| **Kovenia** | Sí | Libre | Libre | Ocupado | Buen paquete CO |
-| **Zeluma** | Sí | Libre | Libre | Ocupado | Idem |
-| **Kelion** | Sí | Libre | Libre | Ocupado | Sonido B2B |
-| **Condomia** | Parcial | Libre | Libre | Ocupado | Raíz “dom” implícita |
-| **Edificia** | Parcial | Libre | — | Ocupado | `edificia.com.co` ocupado |
-| **Domuscondo** | No | Libre | Libre | **Libre** | Rareza: `.com` libre; “condo” en el nombre |
+Criterios: SERP de marca limpia, sin SaaS PH homónimo, poco ruído en español/Colombia. El nombre **no** reemplaza landings para *software propiedad horizontal Colombia*, *copropiedades*, *portería digital*, *PQRS Ley 675*.
 
-## No usar como marca neutra
+| # | Marca | SEO marca | Dominios CO (WHOIS) | Resumen |
+| --- | --- | --- | --- | --- |
+| 1 | **Kovenia** | Mejor | `.co` + `.com.co` libres | Vecinos fonéticos (Corvenia, Kovenza) en otros sectores; sin PH homónimo |
+| 2 | **Zeluma** | Muy bueno | `.co` + `.com.co` libres | Risco fonético CO: **Zaluma/Zuluma** (inmobiliario en directorios) |
+| 3 | **Kelion** | Aceptable | `.co` + `.com.co` libres | **Kelion Inmobiliaria** (Perú) y Kelion S.r.L. (IT) contaminan búsqueda “Kelion” |
 
-- **PHNexo** — `phnexo.com` ocupado; sigla PH ancla el producto a un solo país.
-- **PortariaViva / Larescondo** — dominios `.com` libres pero no neutros ni es-CO natural.
-- **Residia, Habitia, Vecinity, Zelar, Conviver** — `.com` registrados (y varias `.co` con sitio).
+**Acción:** registrar **kovenia.co** + **kovenia.com.co** (o par Zeluma) antes de contenido público.
+
+## WHOIS — paquete Colombia (verificado 2026-12-07)
+
+| Marca | `.com` | `.co` | `.com.co` |
+| --- | --- | --- | --- |
+| **Kovenia** | Usado | **Libre** | **Libre** |
+| **Zeluma** | Usado | **Libre** | **Libre** |
+| **Nelara** | Usado | **Libre** | **Libre** |
+| Kelion | Usado | Libre | Libre |
+| Rivora | Usado | Usado | Libre |
+| Kalion | Usado | Usado | Libre |
+| Tevora | Usado | Usado | Libre |
+
+**Nelara:** mismo paquete CO que Kovenia/Zeluma; candidata alternativa si se valida SIC y SERP.
+
+**Solo `.com.co` libre** (`.com`/`.co` ocupados): Rivora, Kalion, Tevora, Nelion, Kovara, Zelion, Arvion — plan B Colombia-only, peor defensa de marca global.
+
+## Evitar (SEO / conflicto)
+
+| Marca | Motivo |
+| --- | --- |
+| **Edificia** | SaaS PH fuerte (Perú), apps en stores |
+| **Condomia** | [condomia.net](https://condomia.net/) — software condominios Costa Rica; proyectos “CondomIA” |
+| **Velaria** | velariaworks.com (IA Chile), app salud |
+| **Domuscondo** | No neutro; “condo” en la marca |
+| **PHNexo** | Ancla país/PH en el nombre |
 
 ## Decisión pendiente
 
-1. Elegir marca (recomendación: **Kovenia** o **Zeluma** para paquete CO limpio).
+1. Elegir marca (**Kovenia** recomendada por SEO + dominios CO).
 2. Registrar dominios y marca SIC.
-3. Renombrar repositorio GitHub, imágenes GHCR y codinome interno *MyCondo*.
+3. Renombrar repo GitHub, GHCR y codinome *MyCondo*.
 
-Posicionamiento producto: [mercado-inicial-colombia.md](mercado-inicial-colombia.md).
+Producto: [mercado-inicial-colombia.md](mercado-inicial-colombia.md).
