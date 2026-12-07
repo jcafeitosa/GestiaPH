@@ -25,7 +25,21 @@ Criterios: SERP de marca limpia, sin SaaS PH homónimo, poco ruído en español/
 
 Alternativa si Orvatica no pasa SIC: **Kovenia** (`.co` + `.com.co`; `.com` ocupado).
 
-## Marca con **IA** en el nombre (neutras, triplete `.com`/`.co`/`.com.co` libre)
+## Marca con **IA** + vínculo al mercado (copropiedad / conjunto)
+
+Criterios: raíz **copro-** o **conjunto** (PH Colombia), **IA** legible en el nombre, triplete de dominio libre, sin homónimo directo en el segmento.
+
+| # | Marca | Mercado | Dominios (WHOIS) | Riesgo |
+| --- | --- | --- | --- | --- |
+| 1 | **CoproIA** (`coproia.com`) | *Copro-* = copropiedad (es-CO) | `.com` + `.co` + `.com.co` libres | Cercano a [Copropio](https://copropio.app/); distinto de [VecinoAI](https://vecinoai.co/) |
+| 2 | **ConjuntoIA** (`conjuntoia.com`) | *Conjunto* residencial (Colombia) | los tres libres | [Mi Conjunto](https://miconjunto.co/) / ConjuntOS en el mismo espacio, otro nombre |
+| 3 | **ConjuntAI** (`conjuntai.com`) | Igual; *ai* al final (estilo SaaS) | los tres libres | Idem |
+
+**Evitar:** `vecinai` / **VecinoAI** (competidor PH+IA CO); **Copravia** (syndic FR + plataforma copro); **SOPH.IA** (referencia de naming, producto distinto).
+
+Frase de posicionamiento ejemplo: *«CoproIA — inteligencia para tu copropiedad»* / *«ConjuntoIA — software con IA para propiedad horizontal»*.
+
+## Marca con **IA** en el nombre (sin raíz de mercado en el dominio)
 
 | # | Marca | Por qué | Evitar |
 | --- | --- | --- | --- |
