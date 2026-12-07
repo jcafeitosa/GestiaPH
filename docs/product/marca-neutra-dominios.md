@@ -9,7 +9,7 @@ mercado_inicial: Colombia
 
 La **marca** es inventada y neutra (sin PH/portería en el nombre). **Mercado inicial:** Colombia → registrar **`.co` + `.com.co`** juntos. `.com` global es bonus; en nombres cortos suele estar ocupado.
 
-Verificación: WHOIS (sh-5, 2026-12-07), DNS y búsqueda web. **No sustituye** [SIC](https://www.sic.gov.co/) ni redes sociales.
+Verificación: WHOIS (**check4**, 2026-12-07), DNS y búsqueda web. **No sustituye** [SIC](https://www.sic.gov.co/) ni redes sociales.
 
 ## Recomendación SEO (top 3)
 
@@ -35,7 +35,25 @@ Criterios: raíz **copro-** o **conjunto** (PH Colombia), **IA** legible en el n
 | 2 | **ConjuntoIA** (`conjuntoia.com`) | *Conjunto* residencial (Colombia) | los tres libres | [Mi Conjunto](https://miconjunto.co/) / ConjuntOS en el mismo espacio, otro nombre |
 | 3 | **ConjuntAI** (`conjuntai.com`) | Igual; *ai* al final (estilo SaaS) | los tres libres | Idem |
 
-**Evitar:** `vecinai` / **VecinoAI** (competidor PH+IA CO); **Copravia** (syndic FR + plataforma copro); **SOPH.IA** (referencia de naming, producto distinto).
+**Alternativa check4 (triplete libre, mercado claro):** **Intelicopro** (`intelicopro.com`) = *inteligencia* + *copro* — nombre largo; ruido con [Intelic](https://intelic.ai/) (defensa, no PH).
+
+### check4 — triplete `.com` + `.co` + `.com.co` libre (filtrado)
+
+| Dominio | Mercado + IA | Descartar por |
+| --- | --- | --- |
+| **coproia** | Sí | — (recomendado #1) |
+| **conjuntoia** / **conjuntai** | Sí | — |
+| **coprovai** | *Copro-*; IA menos obvia (*vai* vs *ai*) | Marca de exposición: **CoprovAI** |
+| copravia | *Copro-* | [Copravia FR](https://copravia.fr/) aunque WHOIS libre |
+| edificiai | edificio | [Edifia](https://edifia.com.co/) CO |
+| comunidai | comunidad | [comunidIA](https://comunidia.com/) (ES) |
+| vecinosai | vecinos | Muy cerca de **VecinoAI** |
+| coproplex, copronex, vecindly, conjuntly | *Copro* / vecino / conjunto | Sin **IA** legible en el nombre |
+| copropiaai, coproviai | redundante / largo | UX de marca |
+
+**Solo parcial CO** (check4): `coproai` (`.com` usado), `vecinai`, `hogaria`, `phintel`, `coproly`, etc.
+
+**Evitar:** **VecinoAI** (competidor PH+IA CO); **Copravia** / **comunidIA** / **ComunIA** (ES); **Edificia** / **edificiai**; **SOPH.IA** (referencia de naming CO).
 
 Frase de posicionamiento ejemplo: *«CoproIA — inteligencia para tu copropiedad»* / *«ConjuntoIA — software con IA para propiedad horizontal»*.
 
