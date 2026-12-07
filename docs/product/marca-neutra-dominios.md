@@ -69,6 +69,19 @@ Triplete libre pero **sin raíz copro/conjunto** (solo unicidad + IA implícita)
 
 Decisión de producto vigente: **CoproIA** / **ConjuntoIA** / **ConjuntAI** (check4).
 
+## Verificación **GestiaPH** (2026-12-07)
+
+| Criterio | Resultado |
+| --- | --- |
+| Mercado PH | **Alto** — *Gestión* + sigla **PH** (propiedad horizontal, es-CO) |
+| IA en el nombre | **Doble lectura** — *Gestia* = gestión + sufijo *-ia* / “IA” |
+| Dominios | **Libres:** `gestiaph.com`, `gestiaph.co`, `gestiaph.com.co`, `gestia-ph.com`, `gestiaph.ai` |
+| npm / homónimo exacto | Sin paquete `gestiaph`; sin producto **GestiaPH** en SERP CO |
+| SERP / vecinos | Patrón **\*PH** saturado (PH Fácil, SmartPH, PH360, Portal PH…); [GESTIA+](https://www.gestiainmuebles.com/) (MX, gestión+IA condominios); **Gestia** genérico: [gestia.com.mx](https://gestia.com.mx/), [gestia.be](https://www.gestia.be/) (syndic BE) |
+| Neutra LATAM | **Baja** — **PH** ancla fuerte a Colombia / jerga local |
+
+**Veredicto:** marca **viable** para lanzamiento Colombia (mensaje claro), con dominio completo hoy. Riesgos: confusión con marcas **PH\*** competidoras y expansión de **GESTIA+** (MX). Validar **SIC** y logo distinto de SmartPH / PH Fácil.
+
 ## Marca con **IA** en el nombre (sin raíz de mercado en el dominio)
 
 | # | Marca | Por qué | Evitar |
