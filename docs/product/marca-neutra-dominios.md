@@ -82,6 +82,21 @@ Decisión de producto vigente: **CoproIA** / **ConjuntoIA** / **ConjuntAI** (che
 
 **Veredicto:** marca **viable** para lanzamiento Colombia (mensaje claro), con dominio completo hoy. Riesgos: confusión con marcas **PH\*** competidoras y expansión de **GESTIA+** (MX). Validar **SIC** y logo distinto de SmartPH / PH Fácil.
 
+## Verificación **Propiaph** (2026-12-07)
+
+| Criterio | Resultado |
+| --- | --- |
+| Mercado PH | **Alto** — lee *propia* / *propi* + **PH** |
+| IA en el nombre | **No** explícito |
+| Dominios WHOIS | **Libres:** `propiaph.com`, `.co`, `.com.co`, `.ai`, `propiaph-ai.*`, `propia-ph.com` |
+| npm | Sin paquete `propiaph` |
+| SERP / colisión | **Propia PH** — corretaje imóveis [Filipinas](https://propiaph.my.canva.site/realestate) (marca e e-mail `propiaphrealestate@…`); **[Propi](https://propi.co/)** — SaaS PH **Colômbia** (nome quase igual); **[Propia](https://propia.co/)** — marketplace imóveis CO |
+| Neutra / distintiva | **Fraca** — parece derivado de **Propi** + sigla PH |
+
+**Veredicto:** **não recomendado** como marca principal CO: risco alto de confusão com **Propi** (concorrente direto PH) e ruído **Propia PH** (busca/Google). Domínios livres hoje não compensam SERP e aparência de “segunda marca” do ecossistema Propi.
+
+Preferir: **CoproIA**, **GestiaPH** (se quiser *PH* no nome) ou **ConjuntoIA**.
+
 ## Marca con **IA** en el nombre (sin raíz de mercado en el dominio)
 
 | # | Marca | Por qué | Evitar |
