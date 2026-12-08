@@ -235,3 +235,123 @@ Widgets Admin: incidentes abiertos, rondas hoy, lectores offline, último pánic
 
 - [Debate CSO](../programa/debates/debate-cso.md)
 - [Integración hardware M12](../engineering/integracion-hardware-acceso.md)
+
+---
+
+---
+title: Módulo M21 — Seguridad del conjunto (operación física)
+status: draft
+locale_producto: es-CO
+mercado: Colombia
+module_id: M21
+related: M12, M3, M11, M14
+last_updated: 2026-12-08
+wave: C
+references:
+  - docs/programa/debates/debate-cso.md
+  - docs/product/modulo-control-acceso-hardware.md
+  - docs/engineering/integracion-hardware-acceso.md
+---
+
+# M21 — Seguridad del conjunto (operación física)
+
+Especificación CSO wave C: **incidentes**, **pánico**, **rondas**, **CCTV por referencia** y correlación con **M12** (IoT / acceso OEM).
+
+> **Colisión IDs (G0-1):** **M21** = seguridad OPS (este documento). Catálogo integraciones main usa M21 para Wompi hasta acta CEO — en docs técnicos MQTT/edge usar prefijo **INT-M25**, **INT-M26**.
+
+> **COO:** bitácora diaria y handoff desde wireframe ops **M22** → formulario **M21** `/admin/seguridad/escalar` (merge `wireframes-texto-m21-m26-operacion.md`).
+
+Complementa [mercado-inicial-colombia.md](mercado-inicial-colombia.md) y [modulo-control-acceso-hardware.md](modulo-control-acceso-hardware.md) (**M12**).
+
+## Objetivos M21
+
+1. Registrar y cerrar incidentes con trazabilidad auditada.
+2. Ejecutar rondas (PWA Campo) y medir cumplimiento.
+3. Correlacionar alarmas y eventos **M12** con cola **M21**.
+4. Escalar a autoridades con minuta (sin despacho automático).
+5. Exponer KPIs en web seguridad y **M14**.
+
+## Roles P-CAM (PWA Campo)
+
+| Rol | Shell | Alcance |
+| --- | --- | --- |
+| `porteria` | Portería | M3 visitantes/paquetes; botón «Escalar seguridad» → **M21** |
+| `vigilancia` | Seguridad | Rondas, checkpoints, incidentes |
+| `supervisor_seguridad` | Seguridad+ | Cierra `critical`, salud **M12**, export minutas |
+| `admin_ph` | Web | `/admin/seguridad` — rutas, SLAs, retención |
+
+PIN obligatorio al cambiar shell. RBAC compuesto permitido en conjuntos pequeños.
+
+## Incidentes y pánico
+
+| Tipo | Uso típico |
+| --- | --- |
+| `intrusion` | Puerta forzada, acceso indebido (**M12**) |
+| `panic_button` | Pánico personal |
+| `fire` / `medical` | Emergencia vida |
+| `equipment_failure` | Lector offline (**M12**) |
+| `domestic` / `other` | Convivencia / novedad |
+
+Cierre `critical`: acciones, ¿autoridades contactadas?, responsable, hora.
+
+Copy escalamiento: *«Registro de gestión del despacho externo (123). GestiaPH no realiza la llamada.»*
+
+## Handoff COO → M21
+
+| Origen | Dato prefill |
+| --- | --- |
+| Bitácora M3 / wireframe ops M22 | Hora, puerta, turno `staff_id` |
+| Evento **M12** | Tipo alarma, `device_id` |
+| PQRS categoría seguridad | Radicado vinculado (solo lectura) |
+
+## Rondas
+
+- Plan web **M21**; ejecución PWA `vigilancia`.
+- E1: checklist por punto; E2: QR/NFC tras piloto **M12**.
+
+## Integración **M12**
+
+| Evento M12 | Acción M21 |
+| --- | --- |
+| Puerta forzada | Sugerir incidente `intrusion` |
+| Alarma perimetral | Cola supervisor |
+| Heartbeat lost | KPI + ticket `equipment_failure` |
+
+Edge (**INT-M25**) y ACL broker (**INT-M26**): ver [integracion-hardware-acceso.md](../engineering/integracion-hardware-acceso.md). ADR-001: sin cambios en este módulo.
+
+## CCTV (M21)
+
+- Sin VOD en nube GestiaPH por defecto.
+- Bookmark: cámara, intervalo, operador; enlace VMS on-prem; **log de cada reproducción**.
+
+## KPIs
+
+| ID | KPI | Meta piloto |
+| --- | --- | --- |
+| KPI-S1 | % rondas completadas en ventana | ≥ 95 % / semana |
+| KPI-S2 | MTTA incidente `critical` | &lt; 2 min acuse supervisor |
+| KPI-S3 | Cierre `critical` con campos completos | 100 % |
+| KPI-S4 | Dispositivos **M12** online | ≥ 98 % |
+| KPI-S5 | Evento **M12** → UI seguridad/portería | &lt; 5 s p95 (acta lab) |
+| KPI-S6 | Aperturas remotas con motivo | 100 % |
+
+Widgets Admin: incidentes abiertos, rondas hoy, lectores offline, último pánico.
+
+## Fases y gates
+
+| Fase | M21 | M12 | Gates |
+| --- | --- | --- | --- |
+| E1 doc | Pánico, incidentes, handoff COO | Lectura diseño | G-TENANT, G-OPS, G-LEGAL-MKT |
+| E2 | Rondas QR | OEM certificado lectura | G-HW-OEM |
+| GA escritura M12 | — | Visitante/apertura OEM | G-HW-OEM cumplido |
+
+## Exclusiones
+
+- Despacho automático Policía/bomberos.
+- Biometría activa sin **G-DPA-BIO**.
+- Paridad comercial 5 OEM sin matriz certificado.
+
+## Referencias
+
+- [Debate CSO](../programa/debates/debate-cso.md)
+- [Integración hardware M12](../engineering/integracion-hardware-acceso.md)
