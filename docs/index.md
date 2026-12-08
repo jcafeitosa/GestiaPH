@@ -94,6 +94,16 @@
 - [Crítico consolidado — gates](programa/critico-consolidado.md)
 - [Debate CCO — marketplace y medios](programa/debates/debate-cco.md)
 
+## Programa CEO (debates — sem código em `apps/`)
+
+- [Índice programa](programa/README.md)
+- [Orquestração e gates](programa/ceo-orquestracao.md)
+- Canónico main: [G-SCOPE CEO](programa/acta-g-scope-ceo.md) · [Judge](programa/judge-avaliacao-decisoes.md) · [wireframes-texto](programa/wireframes-texto/README.md) · [M1–M31](programa/catalogo-modulos.md) · [modelo clientes/dashboards](programa/modelo-clientes-dashboards-integrados.md)
+- [Integraciones — checklists](integrations/README.md) · [Wompi por copropiedad (D1)](integrations/checklist-onboarding-wompi-coproperty.md)
+- [Debates](programa/debates/README.md) — [CTO rodadas 1–8](programa/debates/debate-cto.md)
+- [Blueprint de desenvolvimento](architecture/blueprint-desenvolvimento.md)
+- [ADRs versionados](architecture/adr/README.md) — [ADR-001 multi-tenant + RLS](architecture/adr/ADR-001-multi-tenant-rls.md)
+
 ## Operação e engenharia
 
 - [Catálogo de stacks e docs oficiais](engineering/stack-catalog.md) — **obrigatório para agentes**
