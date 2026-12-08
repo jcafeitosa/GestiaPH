@@ -412,3 +412,20 @@ Worktree **gestiaph-cco-w3** — entregável CCO: [debates/debate-cco.md](debate
 **Política:** documentação only; sem código.
 
 Canónico completo del programa: merge desde `gestiaph-cpo` / repo principal `ceo-orquestracao.md`.
+
+---
+
+---
+title: CEO — orquestração de agentes
+status: active
+locale: pt-BR
+---
+
+# Programa CEO GestiaPH
+
+Worktree **gestiaph-cco** — entregável CCO: [debates/debate-cco.md](debates/debate-cco.md).
+
+**Run Orca:** `run_977cafea0571`  
+**Política:** documentação only; sem código.
+
+Canónico completo del programa: merge desde `gestiaph-cpo` / repo principal `ceo-orquestracao.md`.

@@ -169,3 +169,88 @@ Precio núcleo PH: [gtm-es-co.md](../programa/gtm-es-co.md) (unidad/mes conjunto
 - [debate-legal.md](../programa/debates/debate-legal.md) — patrocinio, datos, menores
 - [debate-critic.md](../programa/debates/debate-critic.md)
 - [gtm-es-co.md](../programa/gtm-es-co.md)
+
+---
+
+---
+title: Ecosistema marketplace y medios — GestiaPH
+status: draft
+locale_producto: es-CO
+owner_role: cco
+last_updated: 2026-12-08
+debate: docs/programa/debates/debate-cco.md
+---
+
+# Hub marketplace y monetización B2B2C
+
+Ecosistema comercial **opcional** sobre la licencia PH núcleo (portería, PQRS, comunicaciones). **No** sustituye módulos M1–M14. UI y mensajes: **es-CO**.
+
+## Mapa de módulos (canónico CCO)
+
+| ID | Nombre (es-CO) | Audiencia | Ola doc | Capa comercial |
+| --- | --- | --- | --- | --- |
+| **M20** | Medios indoor | Consejo / admin PH | Ola 5 | B editorial; C slots patrocinados directos |
+| **M27** | Vitrine de profesionales | Residente + proveedor | Ola 5 | B listado básico; C destacado |
+| **M28** | Directorio administradoras licenciadas | B2B administradoras | Ola 5 | B orgánico; C patrocinio etiquetado |
+| **M29** | Plataforma de publicidad (Ads) | Admin PH + anunciantes | Ola 5+ | **Solo Capa C** + **G-ADS** |
+| **M30** | Catálogo de parceiros (app residente) | Residente | Ola 5 | B moderado; C revenue share |
+
+**Moats:** **D11** — inventario media + datos contexto copropiedad; **D15** — marketplace cerrado con moderación del conjunto.
+
+**Decisión transversal:** **DPT-16** — inventario de campañas unificado (ver [debate-cco](../programa/debates/debate-cco.md) rodada 1).
+
+## Relación con integraciones y dashboards
+
+| Referencia | Rol |
+| --- | --- |
+| **M6** | Comunicaciones; patrocinio rotulado solo si admin habilita (nunca alertas críticas) |
+| **M14** | Dashboards ejecutivos; KPIs marketplace en widget opcional Capa C |
+| **M21–M26** | Pagos, WhatsApp, MQTT — prerrequisitos técnicos, no monetización directa |
+| **M24** | Prerrequisito **Capa B** para activar **M27** ([modulo-vitrine-profissionais.md](modulo-vitrine-profissionais.md)) |
+
+### Reconciliación con borrador ingeniería
+
+Un borrador en `gestiaph-cto` etiquetó M27–M30 como «marketplace conjunto / dashboards Director–Admin». **Prevalece esta tabla comercial** tras debate CCO (2026-12-08). El dominio código `marketplace/` en blueprint agrupa entidades de listados y campañas; los IDs **M27–M30** siguen significado **comercial** aquí. Dashboards integrados cross-sede permanecen **M14** + vistas Director/Admin.
+
+## Gates comerciales
+
+| Gate | Abre | Doc |
+| --- | --- | --- |
+| **G-MARKETPLACE** | M27 + M30 listados | [debate-cco](../programa/debates/debate-cco.md) R5 |
+| **G-ADS** | M29 + patrocinio pagado | [modulo-plataforma-publicidad-ads.md](modulo-plataforma-publicidad-ads.md) |
+| **G-MEDIA** | M20 producción | [modulo-medios-indoor.md](modulo-medios-indoor.md) |
+
+Co-requisitos transversales: **G-TENANT**, **G-LEGAL-MKT**, **G-LEGAL-MSA**. Tabla maestra: [critico-consolidado.md](../programa/critico-consolidado.md). Sin **G-ADS**: no prometer ingresos por ads en landing.
+
+## Pricing (narrativa)
+
+Precio núcleo PH: [gtm-es-co.md](../programa/gtm-es-co.md) (unidad/mes conjunto; ARPA administradora).
+
+| Add-on | Capa B | Capa C |
+| --- | --- | --- |
+| Vitrine M27 | Incluida hasta X profesionales / categoría | Destacado mensual por categoría (COP — validar CFO) |
+| Catálogo M30 | Incluida hasta N ofertas | Revenue share % (anexo conjunto) |
+| Directorio M28 | Listado orgánico | Slot patrocinio mensual B2B |
+| Medios M20 | Fee pantalla + soporte (sin CPM programático) | Paquete slots directos locales |
+| Ads M29 | **No disponible** | Campañas gestionadas + fee servicio |
+
+**Regla:** add-ons marketplace **no** reducen precio de licencia núcleo en Capa B.
+
+## Exclusiones explícitas (v1 documental)
+
+- Redes de anuncios programáticas (RTB/OpenRTB) en **M20 por defecto** y en **M29** hasta acta CEO.
+- Integración producción con ad servers de terceros (documentar interfaces stub solo).
+- Recomendación implícita de administradoras en M28 sin programa legal.
+- Paywall residente para funciones core (coherente con debate CMO).
+
+## Wireframes y jornadas
+
+- [wireframes-texto-m27-m30-marketplace.md](../programa/wireframes-texto-m27-m30-marketplace.md)
+- Jornadas demo: pendiente merge CPO (`jornadas-usuario.md`)
+
+## Referencias
+
+- [debate-cco.md](../programa/debates/debate-cco.md)
+- [debate-legal.md](../programa/debates/debate-legal.md) — patrocinio, datos, menores
+- [debate-critic.md](../programa/debates/debate-critic.md)
+- [gtm-es-co.md](../programa/gtm-es-co.md)
