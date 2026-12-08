@@ -46,6 +46,18 @@ Após verificar, atualizar `last_verified` neste arquivo se mudar pin no repo.
 | **Eclipse Mosquitto** | Broker MQTT (IoT) | https://mosquitto.org/documentation/ | `eclipse-mosquitto:latest` |
 | **MQTT (protocolo)** | Contrato dispositivos | https://mqtt.org/mqtt-specification/ | OASIS MQTT 5 quando suportado |
 
+## Hardware control de acceso (integración)
+
+Consultar doc del fabricante **antes** de codificar adaptadores; matriz de compatibilidad en [integracion-hardware-acceso.md](integracion-hardware-acceso.md).
+
+| Fabricante | Papel | Documentación oficial |
+| --- | --- | --- |
+| **ZKTeco** | Lectores biométricos / PUSH | https://www.zkteco.com/en/API |
+| **Hikvision** | ISAPI / control de acceso | https://www.hikvision.com/en/support/download/sdk/ |
+| **Dahua** | ACS / SDK | https://www.dahuasecurity.com/support/downloadCenter |
+| **HID Global** | Lectores / plataforma acceso | https://www.hidglobal.com/solutions/access-control-software |
+| **Suprema** | BioStar 2 | https://www.supremainc.com/en/support/development-tools.asp |
+
 ## Edge e entrega
 
 | Stack | Papel | Documentação oficial | Linha de versão no repo |
@@ -69,16 +81,40 @@ Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Deb
 
 | Stack | Uso previsto | Documentação oficial |
 | --- | --- | --- |
-| **Elysia** | Framework HTTP da API | https://elysiajs.com/ |
+| **Elysia** | Framework HTTP da API | https://elysiajs.com/ | `elysia@1.4.x` em `apps/api` (verificado 2026-12-08) |
 | **@elysiajs/openapi** | OpenAPI `/v1` com Scalar em `/openapi` (spec em `/openapi/json`) | https://elysiajs.com/plugins/openapi | `@elysiajs/openapi@1.4.17` em `apps/api`, registrado em `app.ts`. Substitui `@elysiajs/swagger` |
 | **Better Auth Drizzle adapter** | Adapter Drizzle embutido em `better-auth` | https://www.better-auth.com/docs/adapters/drizzle | Mantido `better-auth/adapters/drizzle` (sem dependência extra). Não adotado `@better-auth/drizzle-adapter` |
 | **pino** | Logs JSON API | https://getpino.io/ | Não adotado: `console` nativo até E0 exigir log estruturado |
 | **@nats-io/jetstream** | Cliente NATS JetStream (eventos, ADR-020) | https://github.com/nats-io/nats.js · https://docs.nats.io/using-nats/developer/develop_jetstream | 3.5.0 (`npm view`, pesquisa desta sessão). Exige Node ≥ 22. Compatibilidade com Bun [NÃO VERIFICADO]. Antes do código: teste no runtime do worker |
 | **nats-server** | Broker JetStream (ADR-020) | https://docs.nats.io/ · https://github.com/nats-io/nats-server | v2.15.3 (GitHub releases, pesquisa desta sessão). Licença Apache-2.0. Imagem Docker a fixar no compose; não usar `latest` |
 | **TypeScript** | Tipagem front/API | https://www.typescriptlang.org/docs/ |
-| **Zod** | Validação em boundaries | https://zod.dev/ |
-| **Drizzle ORM** | Migrations / SQL type-safe | https://orm.drizzle.team/docs/overview |
-| **Better Auth** | Autenticação multi-tenant | https://www.better-auth.com/docs |
+| **Zod** | Validação dos contratos compartilhados | https://zod.dev/ | `zod@^4.6.7` em `packages/contracts` e `packages/openbot-plugin`. Mantido por ser consumido por `apps/web` (não migrado para `t` do Elysia) |
+| **Drizzle ORM** | Migrations / SQL type-safe | https://orm.drizzle.team/docs/connect-bun-sql | `drizzle-orm/bun-sql` sobre `Bun.SQL` (sem `pg`). Verificado: consulta real ao Postgres 19 |
+| **Better Auth** | Autenticação multi-tenant (server `better-auth` 1.7.30, `basePath` padrão `/api/auth`, sessão via macro Elysia `auth: true`) | https://www.better-auth.com/docs/integrations/elysia | Server em `apps/api/src/auth/auth.ts`. Client React em `apps/web/src/auth/client.ts` (`better-auth/react`, `basePath` padrão, mesma origem via proxy Vite `/api/auth`). Versão do client igual à do server |
+| **@modelcontextprotocol/sdk** | MCP stdio bridge (`packages/openbot-plugin`) | https://modelcontextprotocol.io/ · spec [2025-06-18](https://modelcontextprotocol.io/specification/2025-06-18) · `npm view @modelcontextprotocol/sdk version` |
+| **MCP Streamable HTTP** | Servidor canónico `POST\|GET /v1/agents/mcp` | [Transports](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports) · [Authorization](https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization) · [ADR-016](../architecture/adr/ADR-016-agent-connectivity-mcp-a2a.md) |
+| **OAuth 2.1 + RFC 9728/8414** | Descoberta MCP Bearer | https://datatracker.ietf.org/doc/html/rfc9728 · https://datatracker.ietf.org/doc/html/rfc8414 |
+| **Google A2A (Agent2Agent)** | Agent Card `/.well-known/agent-card.json` | https://github.com/a2aproject/A2A · complementa MCP (não substitui tools) |
+| **@gestiaph/openbot-plugin** | Marketplace / MCP tools → `apps/api` | [integracion-openbot-plugin.md](integracion-openbot-plugin.md) · [ADR-015](../architecture/adr/ADR-015-integracao-openbot-plugin.md) · [ADR-016](../architecture/adr/ADR-016-agent-connectivity-mcp-a2a.md) |
+| **Model Context Protocol** | Tools salida proveedores + entrada agentes | https://modelcontextprotocol.io/ · [ADR-017](../architecture/adr/ADR-017-external-services-mcp-adapters.md) · [mcp-adapters-catalog.md](mcp-adapters-catalog.md) |
+| **Bancolombia APIs** | INT-BANK-BCOL conciliación M35 | https://developer.bancolombia.com/ · [integracion-bancos-colombia-top3-mcp.md](integracion-bancos-colombia-top3-mcp.md) |
+| **Davivienda APIs** | INT-BANK-DAV conciliación M35 | Portal developers Davivienda (verificar en contrato) · ibid. |
+| **Banco de Bogotá / Aval Open Finance** | INT-BANK-BBOG conciliación M35 | Contrato Grupo Aval / open finance · ibid. |
+| **Tauri** o **Electron** | M40 vía A (opcional) | [ADR-014](../architecture/adr/ADR-014-runtime-nativo-sem-orca-openbot.md) |
+| **OpenBot** (host, não fork) | M40 vía B — workspace admin | https://github.com/nightly-labs/openbot · ADR-015 |
+| **CopilotKit** (`@copilotkit/*`) | UI web M19 **opcional** → GAOS | https://docs.copilotkit.ai/ · **Proibido** fork CopilotKit/OpenBot |
+| **Wompi** | Pasarela CO (PSE, tarjeta, Nequi, …); cuota administración | https://docs.wompi.co/docs/colombia/inicio-rapido/ · [integracion-wompi.md](../engineering/integracion-wompi.md) |
+| **GestiaPH Sign (M36)** | Firma electrónica **nativa** (PDF, OTP, sellado, plantillas) | [ADR-005](../architecture/adr/ADR-005-firma-electronica-esign.md) · [modulo-firma-electronica-nativa.md](modulo-firma-electronica-nativa.md) |
+| **Baileys** (`@whiskeysockets/baileys`) | Cliente WhatsApp Web (worker `integrations/whatsapp/`). Versión fijada **7.1.1** (`npm view` latest; Node ≥ 20; ESM-only). 7.2.0 aparece en docs pero devolvió 404 en el registry: no adoptar sin verificar. | https://github.com/WhiskeySockets/Baileys · https://baileys.wiki/migration/v7 · [ADR-010](../architecture/adr/ADR-010-whatsapp-baileys.md) |
+| **Google Workspace APIs** | Gmail, Calendar, Drive M38 | https://developers.google.com/workspace · [integracion-google-workspace.md](integracion-google-workspace.md) · [ADR-006](../architecture/adr/ADR-006-google-workspace-delegation.md) |
+| **Swift / SwiftUI** | Apps iOS Residente + Campo | https://developer.apple.com/documentation/swiftui/ · [apps-mobile-ios-android.md](apps-mobile-ios-android.md) |
+| **Kotlin / Jetpack Compose** | Apps Android Residente + Campo | https://developer.android.com/develop/ui/compose · [apps-mobile-ios-android.md](apps-mobile-ios-android.md) |
+| **Apple Pay** | Wallet en app iOS (residentes) | https://developer.apple.com/apple-pay/ |
+| **Google Pay** | Wallet en app Android (residentes) | https://developers.google.com/pay/api/android/overview |
+| **APNs** | Push iOS | https://developer.apple.com/documentation/usernotifications |
+| **FCM** | Push Android | https://firebase.google.com/docs/cloud-messaging |
+| **DIAN — Factura electrónica** | Emisión XML/CUFE, RADIAN, exógena (módulo fiscal M13) | https://www.dian.gov.co/impuestos/factura-electronica · [integracion-dian-mapa-completo.md](integracion-dian-mapa-completo.md) · [dian-facturacion-electronica.md](dian-facturacion-electronica.md) |
+| **NIIF (referencia)** | Estados financieros / revelaciones | Marco aplicable con contador — p. ej. [CCPAC](https://www.ccpac.org.co/) |
 
 Ao incluir qualquer pacote **não listado**, adicione uma linha nesta tabela (PR) com link oficial antes de usar em produção.
 

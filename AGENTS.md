@@ -11,7 +11,17 @@ Não commitar `brain/`, `.graphify/out/`, `.env` nem segredos.
 
 ## Produto (resumo)
 
-SaaS multi-tenant **GestiaPH** para **propiedad horizontal (Colombia, mercado inicial)**: API em `apps/api`, portal em `apps/web`, PostgreSQL, Redis, MQTT. **UI e mensagens ao usuário: es-CO** (não PT-BR). Marca: [docs/product/marca-gestiaph.md](docs/product/marca-gestiaph.md).
+SaaS multi-tenant **GestiaPH** para **propiedad horizontal (Colombia, mercado inicial)**: API em `apps/api`, portal em `apps/web`, PostgreSQL, Redis, MQTT. **Marca única:** GestiaPH — codinome **MyCondo** retirado; ver [marca-gestiaph.md](docs/product/marca-gestiaph.md) § identidad canónica (substituir legado em qualquer ficheiro).
+
+## Idiomas (obrigatório)
+
+| Camada | Idioma |
+| --- | --- |
+| **Conversa com o time / agentes** | **pt-BR** |
+| **Código** (identificadores, comentários em código, commits técnicos, APIs internas, logs estruturados) | **inglês** |
+| **Frontend e produto** (`apps/web`, emails/PDFs ao cliente, copy de UI, erros exibidos ao usuário) | **español Colombia (`es-CO`)** — ver [glossario-es-co.md](docs/product/glossario-es-co.md) |
+
+Documentação em `docs/` pode misturar pt-BR (engenharia) e es-CO (produto); novos textos **voltados ao usuário final** sempre es-CO.
 
 Leitura obrigatória para feature de produto:
 
@@ -24,6 +34,7 @@ Leitura obrigatória para feature de produto:
 | --- | --- |
 | **OpenKnowledge** | Specs, ADRs, pesquisa em `brain/` (MCP `open-knowledge`, `.mcp.json`) |
 | **Graphify** | Grafo AST do repositório; ver [docs/graphify/README.md](docs/graphify/README.md) |
+| **Orca orchestration** | Workers do programa CEO: **`skill://orchestration`** + **`skill://orca-cli`**; [docs/sop/agent-orchestration-orca.md](docs/sop/agent-orchestration-orca.md) |
 | **Docker Compose** | Stack local e base para deploy conteinerizado |
 
 Prioridade de exploração: **doc oficial (catálogo)** → Graphify → `docs/` + `brain/` → busca direta em arquivos.

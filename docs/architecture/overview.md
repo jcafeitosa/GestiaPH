@@ -4,7 +4,7 @@ Visão integral (contexto, dashboards, contextos, épicas): **[desenho-projeto-c
 
 ## Objetivo
 
-Plataforma SaaS **multi-tenant** para **copropiedades** (propiedad horizontal): mercado inicial **Colombia**, APIs HTTP, IoT (MQTT), deploy conteinerizado. Marca neutra; expansão LATAM posterior sem acoplar o nome a um país.
+Plataforma SaaS **multi-tenant** **100 % Colombia**: PH + **contabilidad**, **facturación DIAN**, **NIIF**, cartera, pagos (Wompi), IoT (MQTT). Expansión LATAM só após núcleo fiscal CO maduro.
 
 ## Componentes (dev / alvo)
 
@@ -63,8 +63,10 @@ Debates: [debate-sd](../programa/debates/debate-sd.md), [debate-sa](../programa/
 
 ## Próximos passos (não implementados neste scaffold)
 
-- Autenticação multi-tenant e isolamento por `coproperty_id` (copropiedad)
-- MQTT con tópicos por copropiedad / unidad
+- Autenticação multi-tenant: `management_company_id` (empresa administradora) + isolamento por `coproperty_id` (copropiedad)
+- Pagos residente: Wompi → webhooks → cartera → **asientos contables**; [modulo-pagos-residente.md](../product/modulo-pagos-residente.md)
+- Contabilidad / DIAN / NIIF: [modulo-contabilidad-dian-niif.md](../product/modulo-contabilidad-dian-niif.md)
+- MQTT con tópicos por copropiedad / unidad; adaptadores acceso **ZKTeco, Hikvision, Dahua, HID, Suprema** — ver [integracion-hardware-acceso.md](../engineering/integracion-hardware-acceso.md)
 - Copy y flujos alineados a [mercado-inicial-colombia.md](../product/mercado-inicial-colombia.md)
 - Migrations Drizzle/Prisma e modelo de domínio
 - Ambiente staging/prod com secrets externos (não `.env` plano)
