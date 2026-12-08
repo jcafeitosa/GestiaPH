@@ -434,3 +434,87 @@ KPI: 20–30 keywords top 20; 3 backlinks de calidad (cámara, contador, integra
 ---
 
 *Sincronizar con cambios en debate-cmo.md. Implementación de producto (API, portal, integrations) queda fuera de este documento.*
+
+---
+
+---
+title: GTM y mensajes — Colombia
+status: draft
+locale_producto: es-CO
+source_debate: docs/programa/debates/debate-cmo.md
+---
+
+# Go-to-market Colombia
+
+**Fuente de verdad comercial:** [debate-cmo.md](debates/debate-cmo.md) (7 rodadas). Este archivo es **resumen operativo** para ventas/marketing.
+
+## ICP (decisión debate)
+
+| Track | Perfil | Prioridad |
+| --- | --- | --- |
+| **A** | Administradora **2–15** copropiedades | Primero |
+| **B** | Conjunto único **80–400** unidades | Segundo |
+
+## Mensaje núcleo (es-CO)
+
+**Titular:** *Gestión inteligente para tu copropiedad.*  
+**Subtitular:** Operación con evidencia (portería, PQRS, comunicaciones) + multi-copropiedad; integración contable **sin** prometer reemplazar al contador.
+
+| Segmento | Mensaje clave | Referencia competencia |
+| --- | --- | --- |
+| Administradora | Un panel para todos los conjuntos; estandarizar portería y PQRS | SmartPH, Edifia, SIPHO |
+| Contador aliado | Exportes y borradores; futuro paquete asamblea (sin “cumplimiento garantizado”) | Helisa, SIPHO |
+| Conjunto único | Menos WhatsApp; trazabilidad consejo | Vecindapp, ConjuntosApp |
+
+**No usar:** “Garantizamos DIAN/NIIF/Ley 675” — ver [debate-legal.md](debates/debate-legal.md) y gates G-LEGAL-* en [critico-consolidado.md](critico-consolidado.md).
+
+## Pricing (hipótesis — validar con humano)
+
+| Modelo | Uso |
+| --- | --- |
+| **Híbrido unidad/mes** | Conjunto único (paridad SMB CO) |
+| **ARPA por copropiedad** | Administradora + tiers |
+| **Add-on fiscal** | DIAN + NIIF (no en plan operación base) |
+
+Calculadora pública y legal/comercial pendientes antes de marketing.
+
+## Canales
+
+1. Outbound administradoras (track A) + **programa contadores** (meta 15 % año 1)
+2. Demos con [analise-concorrentes-completa.md](../product/analise-concorrentes-completa.md)
+3. SEO 90 días — clusters: PQRS, portería, mora, multi-admin, comparativa factual
+4. Webinars consejo; piloto 60 días portería+PQRS (sin lock-in agresivo)
+
+## Postura B2B residente
+
+App residente **incluida** en licencia administradora; **sin** freemium B2C tipo Golden Pass en v1 ([debate-cmo](debates/debate-cmo.md) rodada 5).
+
+## Pitch 30 s (administrador/a)
+
+> **GestiaPH** administra una o varias copropiedades con portería digital, PQRS con radicado y comunicaciones en un solo lugar — español Colombia, trazabilidad para el consejo. En semanas ordenamos visitas, paquetes y reclamos; si crece el portafolio, todos los conjuntos en el mismo panel. La app del residente va incluida. ¿20 minutos para el piloto?
+
+## Pitch 30 s (consejo)
+
+> El consejo deja de enterarse por chat: PQRS radicado, portería con visitas y paquetes, reportes claros en asamblea. No reemplazamos al contador. Piloto 60 días portería y PQRS sin amarrar a un año.
+
+## Objeciones frecuentes
+
+| Objeción | Respuesta (es-CO) |
+| --- | --- |
+| “Ya usamos SIPHO” | Operación + residente modernos; fiscal alineado o migración asistida — sin “reemplazo” en copy |
+| “Edifia tiene IA” | IA con datos del conjunto + trazabilidad; roadmap fiscal propio |
+| “Vecindapp tiene citofonía” | Partner Ola 4 + acceso multi-marca (diferencial) |
+
+## Crítico (rodada 8 — GTM)
+
+| Riesgo | Mitigación |
+| --- | --- |
+| Pricing publicado sin costo cloud | No publicar números hasta CFO/Ops |
+| Claims legales en SEO | Revisión abogado CO (G-LEGAL-MKT) |
+| ARPA sin dashboard agregado | No vender consolidado NIIF día uno |
+
+## Referencias
+
+- [Posicionamiento soma](../product/posicionamento-soma-competidores.md)
+- [Marca](../product/marca-gestiaph.md)
+- [Mercado inicial](../product/mercado-inicial-colombia.md)

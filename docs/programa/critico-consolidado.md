@@ -492,3 +492,127 @@ Template de rodada (obrigatório nos debates):
 - **Decisões:**
 - **Veredicto:** seguir | pausar | reduzir escopo
 ```
+
+---
+
+---
+title: Crítico consolidado — gates red team GestiaPH
+status: draft
+locale: es-CO
+last_updated: 2026-12-09
+owner_role: critic
+references:
+  - docs/programa/debates/debate-critic.md
+  - docs/programa/ceo-orquestracao.md
+  - docs/programa/catalogo-modulos.md
+  - docs/product/posicionamento-soma-competidores.md
+---
+
+# Consolidado red team — tabla de gates
+
+Vista única para CEO/programa: **gates** que bloquean GO comercial o GA de épica. El Crítico registra **evidencia documental** (debates, ADRs, producto); el **owner** cierra con prueba operativa (legal firmado, CI verde, sandbox DIAN, etc.).
+
+**Leyenda estado:** `abierto` | `en progreso` | `cumplido` | `waived` (solo CEO + riesgo aceptado)
+
+**Mandato CEO:** sin código en `apps/`; gates **G-TENANT** / **G-STAGING** en `cumplido` exigen implementación — permanecen abiertos hasta autorización de desarrollo.
+
+---
+
+## Tabla de gates (actualizada 2026-12-09)
+
+| Gate | Dimensión | Criterio GO (resumen) | Estado | Evidencia documental (2026-12-09) | Falta para cumplido | Owner |
+| --- | --- | --- | --- | --- | --- | --- |
+| **G-SCOPE** | Producto | Soma acotada por ondas; ventas alineada | `en progreso` | [posicionamento-soma-competidores.md](../product/posicionamento-soma-competidores.md) U/D + ondas; [catalogo-modulos.md](catalogo-modulos.md) exclusiones | Acta CEO congelando RFP vs onda | CPO + CEO |
+| **G-TENANT** | Multi-tenant | RLS + test fuga CI merge blocker | `abierto` | [debate-cto.md](debates/debate-cto.md) R1, blueprint ADR-001 | Código + CI | CTO |
+| **G-STAGING** | Infra | Staging Compose día 45 | `abierto` | debate-cto R8 | Entorno operativo | CTO |
+| **G-LEGAL-MKT** | Marketing | Checklist sin claims normativos | `en progreso` | [debate-legal.md](debates/debate-legal.md) rodada 5 | Revisión abogado CO por pieza pública | CMO + Legal ext. |
+| **G-LEGAL-MSA** | Contratos | MSA + anexo 1581 | `abierto` | debate-legal rodada 4 lista cláusulas | Plantilla firmada | Legal + CFO |
+| **G-LEGAL-PQRS** | PQRS | Plazos configurables; sin garantía | `en progreso` | debate-legal R1; debate-critic R3 | Matriz tipos→plazo abogado | Legal + CPO |
+| **G-LEGAL-ASM** | Asambleas | Disclaimers acta/modalidad | `en progreso` | debate-legal R3 disclaimers | Checklist extraordinarias | Legal + CPO |
+| **G-DPA-BIO** | Visitantes | Biometría off; retención | `en progreso` | debate-legal R2; catálogo exclusiones | Avisos portería aprobados | Legal + CPO |
+| **G-FISC** | DIAN / NIIF | ADR + sandbox + aislamiento NIT | `en progreso` | [debate-cfo.md](debates/debate-cfo.md); ADR-003 proposed; modulo-contabilidad (cpo tree) | PT aliado + habilitación | CFO + CTO |
+| **G-PAY** | Pagos | PSP CO; API agnóstica | `en progreso` | debate-cfo flujo Wompi≠factura; debate-critic R4 | Contrato Wompi + diseño PCI | CFO + CTO |
+| **G-OPS** | Soporte | Runbook P1 portería; export offboard | `en progreso` | debate-critic R9; debate-legal R4 portabilidad | Runbook operativo + SLA horario CO | CMO / Ops |
+| **G-HW-OEM** | Hardware | 1 OEM ref; mTLS; catálogo firmware | `en progreso` | [debate-integracoes.md](debates/debate-integracoes.md); integracion-hardware 5 marcas (doc) | Piloto 1 OEM en campo | Integrações + CTO |
+| **G-IA** | IA | RAG tenant; HITL PQRS; ADR proveedor | `en progreso` | posicionamento D7; debate-critic R6; debate-cpo | ADR IA + eval offline | CPO + CTO |
+
+---
+
+## Mapa gate → veredicto épica (catálogo canónico)
+
+Fuente: [debate-critic.md](debates/debate-critic.md) rodada 10 + [catalogo-modulos.md](catalogo-modulos.md).
+
+| Épica | Módulos | Veredicto doc (ahora) | Veredicto código (futuro) | Gates hard |
+| --- | --- | --- | --- | --- |
+| E0 | M1, M2 | GO | GO condicionado | G-TENANT, G-STAGING |
+| E1 | M3–M6 | GO | GO condicionado | G-TENANT, G-LEGAL-PQRS, G-OPS |
+| E2 | M12, M7 | GO diseño | NO-GO GA OEM | G-HW-OEM |
+| E3 | M8, M9 | GO mock | NO-GO | G-FISC, G-PAY, G-TENANT |
+| E4 | M13 | GO debate | NO-GO | G-FISC |
+| E5 | M11 | GO journeys | GO condicionado | G-TENANT |
+| E6 | M10 | GO disclaimers | NO-GO GA | G-LEGAL-ASM |
+
+---
+
+## Rodadas CEO R9–R10 (registro Crítico)
+
+| Rodada | Entrada | Salida Crítico | Siguiente paso owner |
+| --- | --- | --- | --- |
+| **R9** | Debates 7 roles + posicionamiento | Top 10 riesgos en debate-critic § CEO R9 | CEO: PT DIAN shortlist; piloto OEM |
+| **R10** | Mandato sin código | **GO** doc E0; **NO-GO** código E1+ | Usuario autoriza dev; luego cerrar G-TENANT en CI |
+
+Template obligatorio (debates): ver [ceo-orquestracao.md](ceo-orquestracao.md).
+
+---
+
+## Hallazgos alta — backlog transversal
+
+| ID | Tema | Gate | Evidencia |
+| --- | --- | --- | --- |
+| R1-H1 | Soma vs capacidad | G-SCOPE | posicionamento §4 ondas |
+| R2-H1 | FE DIAN como UI | G-FISC | debate-cfo, ADR-003 |
+| R3-H1 | Copy Ley 675 | G-LEGAL-MKT | debate-legal |
+| R5-H2 | MQTT ACL | G-HW-OEM | debate-cto R4, debate-integracoes |
+| R6-H1 | IA sin grounding | G-IA | debate-critic R6 |
+| R7-H1 | Ship sin RLS | G-TENANT | debate-cto |
+| R9-H2 | SLA portería | G-OPS | debate-critic R9 |
+
+**Mitigados doc:** R1-H2 (posicionamento versionado); R8-H3 (ondas land-and-expand).
+
+---
+
+## Flujo de decisión (gate)
+
+```mermaid
+flowchart TD
+  P[Propuesta GA épica o campaña] --> Q{¿Gate aplicable cumplido?}
+  Q -->|No| N[NO-GO — actualizar tabla]
+  Q -->|Sí| W{¿Mandato código CEO/usuario?}
+  W -->|No| D[GO solo documentación]
+  W -->|Sí| G[GO implementación si CI/legal OK]
+  N --> R[Owner gate + evidencia]
+```
+
+---
+
+## Historial de cambios
+
+| Fecha | Cambio |
+| --- | --- |
+| 2026-12-07 | Creación; 13 gates; veredictos E0–E6 |
+| 2026-12-08 | G-SCOPE: posicionamento versionado |
+| 2026-12-09 | Columna evidencia; épica↔M alineado catálogo; R9–R10 CEO; gates doc `en progreso` con pointers |
+
+---
+
+## Mandato CEO (pt-BR) — sem código
+
+**NO-GO implementação** até ordem explícita do usuário. Estados `en progreso` aqui **não** autorizam merge em `apps/`.
+
+```markdown
+## Crítico (rodada N)
+- **Riscos:**
+- **Evidência em falta:**
+- **Decisões:**
+- **Veredicto:** seguir | pausar | reduzir escopo
+```
