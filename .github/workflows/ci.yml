@@ -91,7 +91,7 @@ jobs:
 
       - name: Apply migrations
         working-directory: apps/api
-        run: bunx drizzle-kit migrate
+        run: bun run db:migrate
 
       - name: Test API with RLS
         working-directory: apps/api
