@@ -131,3 +131,65 @@ Pantallas mínimas para guion [jornadas J1–J6](jornadas-usuario.md). **UI es-C
 
 - [Acta G-SCOPE](acta-g-scope-ceo.md)
 - [Catálogo M1–M30](catalogo-modulos.md)
+
+---
+
+---
+title: Wireframes texto — jornadas J1–J6 (COO complemento)
+status: draft
+locale_producto: es-CO
+last_updated: 2026-12-08
+owner: COO
+references:
+  - jornadas-usuario.md
+---
+
+# Jornadas J1–J6 — complemento operativo COO
+
+Base en [jornadas-usuario.md](jornadas-usuario.md). Aquí: **copy y pasos** M3/M4/M6/M7 para demo.
+
+## J1 — Visitante (M3) — copy clave
+
+| Paso | Mensaje éxito |
+| --- | --- |
+| Residente crea visita | «Listo. Tu visitante aparecerá en portería.» |
+| Portería ingreso | «Ingreso registrado a las [hora].» |
+| Push residente | «Tu visitante [nombre] ingresó al conjunto.» |
+
+## J2 — PQRS
+
+Sin cambio COO (M5).
+
+## J3 — Paquete (M4) — adición P1 demo
+
+| Actor | Acción | Copy |
+| --- | --- | --- |
+| Portería | Recibe paquete unidad 502 | «Paquete registrado. Notificamos al residente.» |
+| Residente | Abre PWA | Banner «Tienes 1 paquete en portería» |
+
+## J4 — Aviso operativo (M6)
+
+| Paso | Copy |
+| --- | --- |
+| Admin | Título «Mantenimiento ascensor torre 2 mañana 8:00–12:00» |
+| Residente feed | Etiqueta «Urgente» si `requires_ack` |
+
+## J5 — Reserva BBQ (M7) — P1
+
+| Paso | Copy |
+| --- | --- |
+| Residente confirma | «Reserva confirmada — BBQ zona norte, [fecha].» |
+| Conflicto | «Ese horario ya está reservado. Elige otro.» |
+| Admin W-A3 | «Próxima reserva: …» |
+
+## J6 — Director portfolio
+
+Widget «Paquetes rezagados» (DB-B) si demo incluye M4 datos seed.
+
+```mermaid
+flowchart LR
+  J1[M3 visitante] --> J3[M4 paquete]
+  J3 --> J4[M6 aviso]
+  J4 --> J5[M7 reserva]
+  J5 --> J6[M14 director]
+```
