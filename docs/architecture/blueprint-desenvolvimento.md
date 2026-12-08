@@ -299,3 +299,106 @@ Transporte: Redis streams ou fila Bun (decisão E0); MQTT só para **edge IoT**.
 | Risco | Monólito modular sem limites vira bola de lama — enforced package boundaries + no cross-imports. |
 | Evidência | Better Auth multi-tenant: validar contra docs latest antes E0. |
 | Decisão | Event bus in-process vs Redis — usar Redis se >1 consumer em E3. |
+
+---
+
+---
+title: Blueprint de desenvolvimento — arquitetura alvo
+status: draft
+---
+
+# Blueprint GestiaPH (CTO)
+
+Complementa [overview.md](overview.md) com **domínios**, **bounded contexts** e plano de implementação.
+
+## C4 — Contexto
+
+```mermaid
+flowchart TB
+  subgraph users [Usuarios]
+    ADM[Empresa administradora]
+    RES[Residentes]
+    PORT[Portería]
+    CONT[Contadores]
+  end
+  subgraph gestiaph [GestiaPH]
+    SYS[Sistema GestiaPH]
+  end
+  subgraph external [Externos]
+    WOMPI[Wompi]
+    DIAN[DIAN / PT]
+    WA[WhatsApp BSP]
+    OEM[Hardware acceso]
+    MQTTb[MQTT broker]
+  end
+  ADM --> SYS
+  RES --> SYS
+  PORT --> SYS
+  CONT --> SYS
+  SYS --> WOMPI
+  SYS --> DIAN
+  SYS --> WA
+  SYS --> OEM
+  SYS --> MQTTb
+```
+
+## Bounded contexts (código inglês)
+
+| Context | Responsabilidade | Pacote alvo `apps/api/src/` |
+| --- | --- | --- |
+| **tenant** | management_company, coproperty, unit, RBAC | `tenant/` |
+| **access** | visitantes, puertas, OEM adapters | `access/` |
+| **operations** | PQRS, reservas, comunicados | `operations/` |
+| **billing** | cartera, PaymentIntent, settlements | `billing/` |
+| **payments** | Wompi client, webhooks | `wompi/`, `payments/` |
+| **accounting** | ledger, DIAN jobs, NIIF close | `accounting/` |
+| **workforce** | staff, turnos, tareas | `workforce/` |
+| **governance** | asambleas, actas | `governance/` |
+| **iot** | MQTT bridge, rules | `iot/` |
+
+## Multi-tenant e RLS
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant API
+  participant PG as PostgreSQL
+  Client->>API: JWT + coproperty_id header
+  API->>API: Resolve tenant scope
+  API->>PG: SET app.coproperty_id
+  API->>PG: Query with RLS policy
+  PG-->>API: Rows scoped
+```
+
+- Toda tabela de negócio: `management_company_id`, `coproperty_id` quando aplicável.
+- Políticas RLS por `coproperty_id`; membership valida conjuntos do usuário.
+
+## Eventos internos (futuro)
+
+| Evento | Productores | Consumidores |
+| --- | --- | --- |
+| `payment.settled` | payments | billing, accounting |
+| `access.granted` | access | operations timeline, workforce |
+| `invoice.dian.accepted` | accounting | billing, residente PDF |
+| `pqrs.created` | operations | workforce tasks, notifications |
+
+Transporte: Redis streams ou fila Bun (decisão E0); MQTT só para **edge IoT**.
+
+## Stack alvo (implementação)
+
+| Camada | Escolha | Fase |
+| --- | --- | --- |
+| HTTP | Elysia + Bun | E0 |
+| DB | PostgreSQL + Drizzle | E0 |
+| Auth | Better Auth multi-tenant | E0 |
+| Cache/queue | Redis | E1 |
+| Web | SPA (framework TBD latest) es-CO | E1 |
+| MQTT | Mosquitto + ACL prod | E2 |
+
+## Crítico (rodada 4)
+
+| Tipo | Comentário |
+| --- | --- |
+| Risco | Monólito modular sem limites vira bola de lama — enforced package boundaries + no cross-imports. |
+| Evidência | Better Auth multi-tenant: validar contra docs latest antes E0. |
+| Decisão | Event bus in-process vs Redis — usar Redis se >1 consumer em E3. |

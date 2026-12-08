@@ -179,3 +179,80 @@ flowchart TB
 ```
 
 Conjunto **solo DB-A** omite DPT-07; roles `ops_coordinator` no aplica.
+
+---
+
+---
+title: Modelo departamentos — perfil cliente (DPT)
+status: draft
+locale_producto: es-CO
+last_updated: 2026-12-08
+---
+
+# Departamentos funcionales por perfil cliente
+
+Mapa **departamento (DPT)** ↔ módulos ↔ roles RBAC. Complementa [modulo-empresa-administradora.md](modulo-empresa-administradora.md).
+
+## Tabla resumen (COO + referencias cruzadas)
+
+| ID | Nombre (es-CO) | Perfil cliente | Módulos principales | Rol sistema típico |
+| --- | --- | --- | --- | --- |
+| **DPT-01** | Dirección empresa | DB-B | M14, M8 (lectura) | `director` |
+| **DPT-02** | Operaciones sede | DB-A | M3, M4, M6, M7 | `admin_ph`, `porteria` |
+| **DPT-03** | Cartera y recaudo | Ambos | M8, M9 | `admin_ph`, `accountant` |
+| **DPT-04** | Contabilidad y fiscal | Ambos | M13 | `accountant` |
+| **DPT-05** | PQRS y convivencia | Ambos | M5 | `admin_ph` |
+| **DPT-06** | Gobierno asambleas | Ambos | M10 | `admin_ph` |
+| **DPT-07** | Coordinación multi-sede | DB-B | M14, M17, plantillas | `ops_coordinator` |
+| **DPT-08** | Personal colaboradores | Ambos | M11 (tareas), personal | `supervisor`, `staff` |
+| **DPT-09** | Patrimonio y mantenimiento | Ambos | M11, M15 | `maintenance_lead`, `staff` |
+| **DPT-10** | Proveedores y compras | Ambos | M16 | `admin_ph`, `purchasing` |
+
+## DPT-02 — Operaciones sede (detalle COO)
+
+**Misión:** flujo día a día portería ↔ residentes ↔ zonas comunes.
+
+| Capability | Módulo | Entregable documental |
+| --- | --- | --- |
+| Visitantes y acceso | M3 | [modulo-control-acceso-hardware.md](modulo-control-acceso-hardware.md) |
+| Correspondencia y paquetes | M4 | [modulo-paqueteria.md](modulo-paqueteria.md) |
+| Avisos operativos | M6 | [modulo-comunicaciones.md](modulo-comunicaciones.md) |
+| Reservas | M7 | [modulo-reservas.md](modulo-reservas.md) |
+
+**No incluye:** investigación de incidentes de seguridad (CSO / M21).
+
+## DPT-07 — Coordinación multi-sede
+
+**Misión:** misma calidad operativa en N conjuntos sin duplicar WhatsApp.
+
+- Plantillas: checklists portería, reglas reserva, comunicados tipo.
+- SLA comparativo entre sedes ([modelo-clientes-dashboards-integrados.md](../programa/modelo-clientes-dashboards-integrados.md)).
+- Módulo **M17** — metadatos de operación empresa (plantillas, SLA portfolio).
+
+## DPT-09 — Patrimonio y mantenimiento
+
+- **M15** activos fijos del conjunto (ascensor, bomba, CCTV operativo como activo, no policy).
+- **M11** órdenes de trabajo: preventivo, correctivo, emergencia; origen PQRS, MQTT, inspección.
+
+Enlace obligatorio: OT → activo (`asset_id`) cuando aplique.
+
+## DPT-10 — Proveedores y compras
+
+- **M16** contratos, órdenes de compra, recepción, evaluación proveedor.
+- Aprobaciones según monto y rol; no confundir con pago cartera residente (M8).
+
+## Jerarquía organizacional (mermaid)
+
+```mermaid
+flowchart TB
+  MC[Empresa administradora]
+  MC --> DPT01[DPT-01 Dirección]
+  MC --> DPT07[DPT-07 Coordinación ops]
+  DPT07 --> CP1[Copropiedad A]
+  DPT07 --> CP2[Copropiedad B]
+  CP1 --> DPT02A[DPT-02 Ops sede]
+  CP1 --> DPT09A[DPT-09 Mantenimiento]
+  CP2 --> DPT02B[DPT-02 Ops sede]
+```
+
+Conjunto **solo DB-A** omite DPT-07; roles `ops_coordinator` no aplica.
