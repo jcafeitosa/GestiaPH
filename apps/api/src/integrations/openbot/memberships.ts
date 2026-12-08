@@ -1,6 +1,6 @@
 import { isDevAuthEnabled } from "../../tenant/auth-dev.ts";
 import { listMembershipsForUser as listDevMemberships } from "../../tenant/dev-store.ts";
-import { db } from "../../db/client.ts";
+import { withUserContext } from "../../tenant/rls.ts";
 import { memberships } from "../../db/schema.ts";
 import { eq } from "drizzle-orm";
 
@@ -13,14 +13,17 @@ export async function listMembershipsForUser(userId: string) {
     }));
   }
 
-  const rows = await db
-    .select({
-      copropertyId: memberships.copropertyId,
-      managementCompanyId: memberships.managementCompanyId,
-      roles: memberships.roles,
-    })
-    .from(memberships)
-    .where(eq(memberships.userId, userId));
+  // Under the user context: memberships_self_select returns only this user's rows.
+  const rows = await withUserContext(userId, (tx) =>
+    tx
+      .select({
+        copropertyId: memberships.copropertyId,
+        managementCompanyId: memberships.managementCompanyId,
+        roles: memberships.roles,
+      })
+      .from(memberships)
+      .where(eq(memberships.userId, userId)),
+  );
 
   return rows.map((m) => ({
     coproperty_id: m.copropertyId,

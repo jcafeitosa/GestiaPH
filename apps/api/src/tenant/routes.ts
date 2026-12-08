@@ -1,6 +1,8 @@
+import { sql } from "drizzle-orm";
 import { auth } from "../auth/auth.ts";
-import { setTenantContext, clearTenantContext } from "./rls.ts";
-import { requireTenantContext, tenantRlsSessionVars } from "./guard.ts";
+import { coproperties } from "../db/schema.ts";
+import { withTenantContext } from "./rls.ts";
+import { requireTenantContext } from "./guard.ts";
 import {
   getActiveCoproperty,
   listMembershipsForUser,
@@ -59,24 +61,48 @@ export async function handleTenantPing(req: Request): Promise<Response> {
   const ctxOrErr = await requireTenantContext(req);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  await setTenantContext(ctxOrErr.copropertyId, ctxOrErr.managementCompanyId);
-  try {
-    const active = getActiveCoproperty(ctxOrErr.userId);
-    const rls = tenantRlsSessionVars(ctxOrErr);
+  const active = getActiveCoproperty(ctxOrErr.userId);
+  const base = {
+    coproperty_id: ctxOrErr.copropertyId,
+    management_company_id: ctxOrErr.managementCompanyId,
+    roles: ctxOrErr.roles,
+    active_coproperty_matches_header: active?.copropertyId === ctxOrErr.copropertyId,
+  };
+
+  // Dev auth uses the in-memory store: no tenant rows in Postgres to verify.
+  if (isDevAuthEnabled()) {
     return Response.json({
-      coproperty_id: ctxOrErr.copropertyId,
-      management_company_id: ctxOrErr.managementCompanyId,
-      roles: ctxOrErr.roles,
-      rls_session: {
-        app_coproperty_id: rls.copropertyId,
-        app_management_company_id: rls.managementCompanyId,
-      },
-      active_coproperty_matches_header:
-        active?.copropertyId === ctxOrErr.copropertyId,
+      ...base,
+      rls_session: { app_coproperty_id: null, app_management_company_id: null, visible_coproperties: null },
     });
-  } finally {
-    await clearTenantContext();
   }
+
+  // Production: read the RLS session back from inside the tenant transaction, and count
+  // the coproperties RLS exposes. Expected: exactly 1 (the active one).
+  const rls = await withTenantContext(
+    {
+      userId: ctxOrErr.userId,
+      copropertyId: ctxOrErr.copropertyId,
+      managementCompanyId: ctxOrErr.managementCompanyId,
+    },
+    async (tx) => {
+      const [vars] = await tx.execute<{ coproperty_id: string | null; management_company_id: string | null }>(
+        sql`select current_setting('app.coproperty_id', true) as coproperty_id,
+                   current_setting('app.management_company_id', true) as management_company_id`,
+      );
+      const visible = await tx.select({ id: coproperties.id }).from(coproperties);
+      return { vars, visibleCount: visible.length };
+    },
+  );
+
+  return Response.json({
+    ...base,
+    rls_session: {
+      app_coproperty_id: rls.vars?.coproperty_id ?? null,
+      app_management_company_id: rls.vars?.management_company_id ?? null,
+      visible_coproperties: rls.visibleCount,
+    },
+  });
 }
 
 export function handleDevAuthStatus(): Response {
@@ -86,5 +112,5 @@ export function handleDevAuthStatus(): Response {
   });
 }
 
-// Better Auth routes (mounted under /auth/*)
+// Better Auth handler, mounted under /api/auth/* (basePath in auth/auth.ts).
 export const authHandler = auth.handler;

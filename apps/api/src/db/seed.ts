@@ -1,0 +1,52 @@
+// Dev seed: one management company, two coproperties (A, B), two users.
+// userA is a member of A only; userB of B only. Idempotent. Run: bun run seed.
+// Requires SEED_DEV_PASSWORD (>= 12 chars). Connects with DATABASE_URL (superuser in dev => bypasses RLS for inserts).
+import { eq } from "drizzle-orm";
+import { auth } from "../auth/auth.ts";
+import { db } from "./client.ts";
+import { coproperties, managementCompanies, memberships, user } from "./schema.ts";
+
+const envPassword = process.env.SEED_DEV_PASSWORD;
+if (!envPassword || envPassword.length < 12) {
+  throw new Error("SEED_DEV_PASSWORD is required (>= 12 chars)");
+}
+
+const password: string = envPassword;
+
+const MC_ID = "11111111-1111-4111-8111-111111111111";
+const CO_A = "22222222-2222-4222-8222-222222222222";
+const CO_B = "33333333-3333-4333-8333-333333333333";
+
+async function ensureUser(email: string, name: string): Promise<string> {
+  const [existing] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
+  if (existing) return existing.id;
+  const res = await auth.api.signUpEmail({ body: { email, password, name } });
+  return res.user.id;
+}
+
+await db
+  .insert(managementCompanies)
+  .values({ id: MC_ID, legalName: "Administradora Dev S.A.S." })
+  .onConflictDoNothing();
+
+await db
+  .insert(coproperties)
+  .values([
+    { id: CO_A, managementCompanyId: MC_ID, displayName: "Conjunto Dev A" },
+    { id: CO_B, managementCompanyId: MC_ID, displayName: "Conjunto Dev B" },
+  ])
+  .onConflictDoNothing();
+
+const userA = await ensureUser("dev-a@gestiaph.local", "Dev A");
+const userB = await ensureUser("dev-b@gestiaph.local", "Dev B");
+
+await db
+  .insert(memberships)
+  .values([
+    { userId: userA, copropertyId: CO_A, managementCompanyId: MC_ID, roles: ["copropietario"] },
+    { userId: userB, copropertyId: CO_B, managementCompanyId: MC_ID, roles: ["copropietario"] },
+  ])
+  .onConflictDoNothing();
+
+console.log(JSON.stringify({ managementCompanyId: MC_ID, coproperties: { a: CO_A, b: CO_B }, users: { a: userA, b: userB } }, null, 2));
+process.exit(0);
