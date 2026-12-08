@@ -4,20 +4,25 @@
   "private": true,
   "description": "SaaS multi-tenant para copropiedades (PH). Mercado inicial: Colombia. IoT/MQTT, portería, PQRS.",
   "type": "module",
-  "engines": {
-    "node": ">=22"
-  },
+  "packageManager": "bun@1.4.5",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
-    "brain:bootstrap": "node scripts/bootstrap-brain.mjs",
+    "brain:bootstrap": "bun scripts/bootstrap-brain.mjs",
     "compose:build": "docker compose build",
     "compose:down": "docker compose down",
     "compose:up": "docker compose up -d",
-    "graphify:check": "node scripts/graphify-check.mjs",
-    "graphify:doctor": "node scripts/graphify-doctor.mjs",
-    "graphify:index": "node scripts/graphify-index.mjs",
-    "postinstall": "node scripts/ensure-graphify.mjs",
+    "graphify:check": "bun scripts/graphify-check.mjs",
+    "graphify:doctor": "bun scripts/graphify-doctor.mjs",
+    "graphify:index": "bun scripts/graphify-index.mjs",
+    "postinstall": "bun scripts/ensure-graphify.mjs",
     "test:api": "bun test apps/api",
-    "verify": "npm run graphify:check && npm run test:api && npm run compose:build"
+    "test:contracts": "bun test packages/contracts",
+    "build:web": "bun run --cwd apps/web build",
+    "build:marketing": "bun run --cwd apps/marketing build",
+    "verify": "bun run graphify:check && bun run test:api && bun run test:contracts && bun run build:web && bun run compose:build"
   },
   "repository": {
     "type": "git",

@@ -2,8 +2,8 @@
 
 ## Gate obrigatório (início de sessão)
 
-1. **OpenKnowledge:** se existir `brain/index.md`, leia antes de trabalho técnico. Se não existir: `npm run brain:bootstrap`.
-2. **Graphify:** antes de exploração em massa no código, `npm run graphify:check` (ou `graphify:index` se o índice estiver desatualizado).
+1. **OpenKnowledge:** se existir `brain/index.md`, leia antes de trabalho técnico. Se não existir: `bun run brain:bootstrap`.
+2. **Graphify:** antes de exploração em massa no código, `bun run graphify:check` (ou `graphify:index` se o índice estiver desatualizado).
 3. **Documentação versionada:** [docs/index.md](docs/index.md).
 4. **Stacks latest:** leia [docs/engineering/stack-catalog.md](docs/engineering/stack-catalog.md). Antes de usar ou alterar qualquer biblioteca/stack do projeto, **consulte a documentação oficial** listada no catálogo e use a **versão latest estável** (verificar com os comandos do catálogo — não assumir versão do treinamento).
 
@@ -37,9 +37,9 @@ Prioridade de exploração: **doc oficial (catálogo)** → Graphify → `docs/`
 ## Comandos úteis
 
 ```bash
-npm run graphify:check
-npm run brain:bootstrap
-npm run verify
+bun run graphify:check
+bun run brain:bootstrap
+bun run verify
 docker compose up -d --build
 ```
 

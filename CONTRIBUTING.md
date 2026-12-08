@@ -3,7 +3,7 @@
 ## Antes de codar
 
 1. Leia [AGENTS.md](AGENTS.md) e [docs/engineering/stack-catalog.md](docs/engineering/stack-catalog.md).
-2. `npm run brain:bootstrap` se ainda não tiver `brain/` local.
+2. `bun run brain:bootstrap` se ainda não tiver `brain/` local.
 3. Abra ou vincule uma issue `GPH-*` no GitHub.
 
 ## Documentação
@@ -15,7 +15,7 @@
 
 - Use o [template](.github/pull_request_template.md).
 - Referência `GPH-<n>` no título ou corpo.
-- Rode localmente: `npm run verify` (Graphify + testes API + build Compose).
+- Rode localmente: `bun run verify` (Graphify + testes API + build Compose).
 - Dependência ou imagem nova: entrada no catálogo + versão latest verificada (ver [SOP](docs/sop/agent-stack-policy.md)).
 
 ## Idioma
