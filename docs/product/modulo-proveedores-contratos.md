@@ -151,3 +151,78 @@ Vigilancia outsourcada: personas con `employment: vendor` en [modulo-personal-co
 2. OC requiere aprobación según monto; auditoría quién aprobó.
 3. OT M11 puede referenciar `vendor_id` y `contract_id`.
 4. Export líneas OC para contador (CSV); gate M13 no bloquea operación.
+
+---
+
+---
+title: Módulo — Proveedores, contratos y compras (M16)
+status: draft
+locale_producto: es-CO
+module_id: M16
+last_updated: 2026-12-08
+references:
+  - modulo-patrimonio-activos.md
+  - modulo-contabilidad-dian-niif.md
+---
+
+# Proveedores y compras (M16)
+
+Gestión de **terceros** que prestan servicio al conjunto: vigilancia outsourcada, ascensores, jardinería, aseo, suministros. Incluye **contratos**, **órdenes de compra** y **aprobaciones** — sin sustituir ERP ni nómina.
+
+## Entidades
+
+| Entidad | Descripción |
+| --- | --- |
+| `Vendor` | NIT, razón social, contacto, categoría |
+| `Contract` | Vigencia, SLA, monto marco, documento PDF |
+| `PurchaseOrder` | OC líneas, estado, vínculo OT o stock |
+| `VendorEvaluation` | Score periódico (calidad, puntualidad) |
+
+## Flujo aprobación compras (COO)
+
+```mermaid
+flowchart TD
+  R[Solicitud OC] --> M{Monto vs umbral}
+  M -->|≤ umbral 1| A1[Admin PH aprueba]
+  M -->|≤ umbral 2| A2[Director / purchasing]
+  M -->|> umbral 2| A3[Consejo registro manual]
+  A1 --> E[Emitida]
+  A2 --> E
+  A3 --> E
+  E --> RC[Recepción / servicio]
+  RC --> C{¿Cierre contable?}
+  C -->|Sí| M13[Export asiento sugerido M13]
+```
+
+Umbrales **paramétricos** por `coproperty_id` (COP). DB-B: plantilla umbrales empresa con override sede.
+
+## Cartera proveedor vs cartera residente
+
+| | M16 | M8 |
+| --- | --- | --- |
+| Deudor/acreedor | Conjunto ↔ proveedor | Unidad ↔ conjunto |
+| UI | DPT-10 | DPT-03 |
+| Pagos | Registro salida + adjunto; integración banco fase posterior | Wompi residente |
+
+**Regla UI:** nunca mezclar saldo proveedor con estado de cuenta residente.
+
+## Personal proveedor (empleo vendor)
+
+Vigilancia outsourcada: personas con `employment: vendor` en [modulo-personal-colaboradores.md](modulo-personal-colaboradores.md); acceso app limitado a checklist contrato.
+
+## Estados OC
+
+`Borrador` → `Pendiente aprobación` → `Aprobada` → `En ejecución` → `Recibida` → `Cerrada` / `Anulada`
+
+## Widget M16
+
+- Contratos por vencer (30/15/7 días).
+- OC pendientes aprobación.
+- Proveedores con OT vencidas (join M11).
+
+## Criterios de acepte
+
+1. Admin registra proveedor + contrato con PDF.
+2. OC requiere aprobación según monto; auditoría quién aprobó.
+3. OT M11 puede referenciar `vendor_id` y `contract_id`.
+4. Export líneas OC para contador (CSV); gate M13 no bloquea operación.
