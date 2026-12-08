@@ -20,9 +20,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
         with:
-          bun-version: latest
+          node-version: "22"
 
       - uses: actions/setup-python@v5
         with:
@@ -38,10 +38,10 @@ jobs:
           test -f renovate.json5
 
       - name: Install toolchain
-        run: bun install --frozen-lockfile
+        run: npm install
 
       - name: Graphify (doctor + AST index)
-        run: bun run graphify:check
+        run: npm run graphify:check
 
   api:
     name: API tests
@@ -53,47 +53,7 @@ jobs:
         with:
           bun-version: latest
 
-      - name: Install workspace dependencies
-        run: bun install --frozen-lockfile --ignore-scripts
-
       - name: Test API
-        working-directory: apps/api
-        run: bun test
-
-  tenant-rls:
-    name: Tenant RLS (Postgres)
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:alpine
-        env:
-          POSTGRES_USER: gestiaph
-          POSTGRES_PASSWORD: ci-only-not-for-deploy
-          POSTGRES_DB: gestiaph
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U gestiaph -d gestiaph"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      DATABASE_URL: postgres://gestiaph:ci-only-not-for-deploy@127.0.0.1:5432/gestiaph
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-
-      - name: Install workspace dependencies
-        run: bun install --frozen-lockfile --ignore-scripts
-
-      - name: Apply migrations
-        working-directory: apps/api
-        run: bun run db:migrate
-
-      - name: Test API with RLS
         working-directory: apps/api
         run: bun test
 

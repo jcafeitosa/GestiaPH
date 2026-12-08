@@ -1,2 +1,0 @@
-5. **Agent OS (GAOS):** orquestração central em `apps/api` ([ADR-013](ADR-013-agent-os-platform-runtime.md)); M19/M40/WhatsApp são clientes.
-6. **Desktop M40:** cliente nativo ([ADR-014](ADR-014-runtime-nativo-sem-orca-openbot.md)) — SSE/REST GAOS.

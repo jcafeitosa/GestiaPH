@@ -5,10 +5,10 @@
 ## Setup
 
 ```bash
-bun install    # postinstall → scripts/ensure-graphify.mjs
-bun run graphify:doctor
-bun run graphify:index
-bun run graphify:check
+npm install    # postinstall → scripts/ensure-graphify.mjs
+npm run graphify:doctor
+npm run graphify:index
+npm run graphify:check
 ```
 
 ## Consultas (CLI)
@@ -21,5 +21,5 @@ bun run graphify:check
 ## Regras
 
 - Não commitar `.graphify/out/` nem `vendor/graphify/`.
-- Após mudanças em código: `bun run graphify:index`.
+- Após mudanças em código: `npm run graphify:index`.
 - Ver também [SOP OpenKnowledge + Graphify](../sop/openknowledge-graphify.md).

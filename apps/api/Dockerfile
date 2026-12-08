@@ -1,17 +1,7 @@
 FROM oven/bun:alpine
-WORKDIR /repo
+WORKDIR /app
 
-# Root workspace manifests and the single bun.lock, so the image installs exactly the locked API dependencies.
-COPY package.json bun.lock ./
-COPY apps/api/package.json apps/api/
-COPY apps/web/package.json apps/web/
-COPY apps/marketing/package.json apps/marketing/
-COPY packages/contracts/package.json packages/contracts/
-COPY packages/openbot-plugin/package.json packages/openbot-plugin/
-# --ignore-scripts: skip the root postinstall (Graphify bootstrap), not needed at runtime.
-RUN bun install --frozen-lockfile --ignore-scripts --production
-
-WORKDIR /repo/apps/api
+COPY apps/api/package.json ./package.json
 COPY apps/api/src ./src
 
 ENV NODE_ENV=production

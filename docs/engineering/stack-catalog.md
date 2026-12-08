@@ -1,7 +1,7 @@
 ---
 title: Catálogo de stacks — documentação oficial
 status: accepted
-last_verified: 2026-12-08
+last_verified: 2026-12-07
 ---
 
 # Catálogo de stacks e bibliotecas
@@ -32,7 +32,7 @@ Após verificar, atualizar `last_verified` neste arquivo se mudar pin no repo.
 | Stack | Papel no GestiaPH | Documentação oficial | Linha de versão no repo |
 | --- | --- | --- | --- |
 | **Bun** | Runtime da API | https://bun.sh/docs | `oven/bun:alpine` ([`apps/api/Dockerfile`](../../apps/api/Dockerfile)); CI `oven-sh/setup-bun` latest |
-| **Bun** (tooling raiz) | Workspaces, scripts, `bun test`, Graphify scripts | https://bun.sh/docs | `packageManager` `bun@1.4.5`; único `bun.lock` na raiz; CI `oven-sh/setup-bun` latest |
+| **Node.js** | Tooling raiz (Graphify scripts) | https://nodejs.org/docs | `engines.node` ≥ 22; CI Node 22+ |
 | **Python** | Graphify venv | https://docs.python.org/3/ | ≥ 3.10; CI 3.12 |
 | **Docker** | Build e deploy | https://docs.docker.com/ | Engine local |
 | **Docker Compose** | Stack local | https://docs.docker.com/compose/ | [`compose.yaml`](../../compose.yaml) |
@@ -50,31 +50,13 @@ Após verificar, atualizar `last_verified` neste arquivo se mudar pin no repo.
 
 | Stack | Papel | Documentação oficial | Linha de versão no repo |
 | --- | --- | --- | --- |
-| **nginx** | Entrega Astro + SPA | https://nginx.org/en/docs/ | `nginx:alpine` |
-
-## Frontend (público + SaaS)
-
-Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Debate [debate-stacks-fullstack.md](../programa/debates/debate-stacks-fullstack.md) · Inventário [inventario-stacks-backend-frontend.md](inventario-stacks-backend-frontend.md).
-
-| Stack | Papel | Documentação oficial | App |
-| --- | --- | --- | --- |
-| **Astro** | Sitio público CO (SSG) | https://docs.astro.build/ | `apps/marketing` (`astro@7.x`, verificado 2026-12-08) |
-| **Vite** | Build SPA SaaS | https://vite.dev/ | `apps/web` |
-| **React** | UI autenticada (dashboards) | https://react.dev/ | `apps/web` |
-| **TanStack Query** | Cache/fetch REST API | https://tanstack.com/query/latest | `apps/web` |
-| **Tailwind CSS** | Estilos marketing + app | https://tailwindcss.com/docs | `apps/marketing`, `apps/web` |
-| **React Router** (ou TanStack Router) | Routing SPA por persona | https://reactrouter.com/ | `apps/web` |
+| **nginx** | Portal estático | https://nginx.org/en/docs/ | `nginx:alpine` |
 
 ## Bibliotecas previstas (adotar só em latest quando entrarem no código)
 
 | Stack | Uso previsto | Documentação oficial |
 | --- | --- | --- |
 | **Elysia** | Framework HTTP da API | https://elysiajs.com/ |
-| **@elysiajs/openapi** | OpenAPI `/v1` com Scalar em `/openapi` (spec em `/openapi/json`) | https://elysiajs.com/plugins/openapi | `@elysiajs/openapi@1.4.17` em `apps/api`, registrado em `app.ts`. Substitui `@elysiajs/swagger` |
-| **Better Auth Drizzle adapter** | Adapter Drizzle embutido em `better-auth` | https://www.better-auth.com/docs/adapters/drizzle | Mantido `better-auth/adapters/drizzle` (sem dependência extra). Não adotado `@better-auth/drizzle-adapter` |
-| **pino** | Logs JSON API | https://getpino.io/ | Não adotado: `console` nativo até E0 exigir log estruturado |
-| **@nats-io/jetstream** | Cliente NATS JetStream (eventos, ADR-020) | https://github.com/nats-io/nats.js · https://docs.nats.io/using-nats/developer/develop_jetstream | 3.5.0 (`npm view`, pesquisa desta sessão). Exige Node ≥ 22. Compatibilidade com Bun [NÃO VERIFICADO]. Antes do código: teste no runtime do worker |
-| **nats-server** | Broker JetStream (ADR-020) | https://docs.nats.io/ · https://github.com/nats-io/nats-server | v2.15.3 (GitHub releases, pesquisa desta sessão). Licença Apache-2.0. Imagem Docker a fixar no compose; não usar `latest` |
 | **TypeScript** | Tipagem front/API | https://www.typescriptlang.org/docs/ |
 | **Zod** | Validação em boundaries | https://zod.dev/ |
 | **Drizzle ORM** | Migrations / SQL type-safe | https://orm.drizzle.team/docs/overview |
@@ -94,7 +76,6 @@ Ao incluir qualquer pacote **não listado**, adicione uma linha nesta tabela (PR
 
 ## Proibido para agentes
 
-- **Runtime produto:** fork/embed OpenBot ou **Orca** ([ADR-014](../architecture/adr/ADR-014-runtime-nativo-sem-orca-openbot.md)). **Exceção:** [plugin OpenBot ADR-015](../architecture/adr/ADR-015-integracao-openbot-plugin.md) em host do cliente.
 - Fixar versão antiga “por costume” sem checagem oficial e sem issue.
 - Usar documentação não oficial como fonte primária quando existir doc do fabricante.
 - Copiar APIs deprecadas — conferir changelogs/releases linked nos sites acima.

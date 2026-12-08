@@ -1,3 +1,0 @@
-| **System Designer (SD)** | `gestiaph-sd` | *(dispatch CEO)* | — | **doc main** — [spec-sd.md](workers/spec-sd.md); debate-sd accepted 2026-12-08 |
-| **Arquiteto soluções (SA)** | `gestiaph-sa` | *(dispatch CEO)* | — | **doc main** — [spec-sa.md](workers/spec-sa.md); debate-sa accepted 2026-12-08 |
-| **Design Patterns (DP)** | `gestiaph-dp` | *(dispatch CEO)* | — | **doc main** — [spec-dp.md](workers/spec-dp.md); debate-dp accepted 2026-12-08 |
