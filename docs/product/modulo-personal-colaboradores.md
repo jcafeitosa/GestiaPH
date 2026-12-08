@@ -260,3 +260,169 @@ Orden respecto al roadmap general: **P1** después de portería/PQRS base (tarea
 - [Glosario es-CO](glossario-es-co.md)
 - [Competencia PH Colombia](competencia-ph-colombia.md)
 - [Arquitectura](../architecture/overview.md)
+
+---
+
+---
+title: Módulo — Personal y colaboradores del conjunto
+status: draft
+locale_producto: es-CO
+mercado: Colombia
+canonical_path: docs/product/modulo-personal-colaboradores.md
+last_updated: 2026-12-08
+---
+
+# Personal del conjunto — gestión, App Campo, seguimiento y evaluación
+
+Especificación de producto para **colaboradores operativos** en GestiaPH. Complementa [departamento-rh-recursos-humanos.md](departamento-rh-recursos-humanos.md) (**DPT-05**). Conecta **M3** (portería/minuta), **M11** (mantenimiento) y **App Campo** (PWA; ver debate CPO UX-D6).
+
+**Límite explícito:** GestiaPH **no** sustituye software de **nómina electrónica** ni liquida **PILA**. Núcleo = **operación + expediente + trazabilidad + export**; causación contable vía import en contabilidad cuando exista integración.
+
+## Convención PT (ingeniería) → es-CO (UI)
+
+| Evitar en UI CO | Usar en UI |
+| --- | --- |
+| Funcionário, RH genérico | **Colaborador** / **empleado del conjunto** |
+| Taskboard | **Tablero de tareas** |
+| Avaliação | **Evaluación de desempeño** |
+| Ponto / batida | **Marcación** / **registro de asistencia** |
+| Escala | **Turno** / **programación de turnos** |
+
+## Tipos de personal (dominio)
+
+| Tipo | `employment_type` | Empleador típico | En GestiaPH |
+| --- | --- | --- | --- |
+| Empleado directo del conjunto | `direct` | Copropiedad | `coproperty_id` + NIT conjunto |
+| Colaborador administradora | `management_company` | Empresa administradora | Asignaciones multi `coproperty_id` |
+| Personal de proveedor | `vendor` | Tercero (NIT proveedor) | `vendor_id`; app y evaluación limitadas |
+
+**Roles operativos:** vigilancia/portería, aseo, mantenimiento, jardinería, piscina, jefe de mantenimiento, administrativo de conjunto (catálogo configurable).
+
+## Matriz funcional por perfil (resumen ejecutable)
+
+Misma matriz canónica que DPT-05; detalle y KPIs en [departamento-rh-recursos-humanos.md](departamento-rh-recursos-humanos.md).
+
+| Bloque producto | P-ADM (`admin_ph`) | P-COP (`hr_coordinator`) | P-CAM (`porteria`/`staff`) |
+| --- | --- | --- | --- |
+| Alta/baja colaborador | Sí | Asignación sede | — |
+| Expediente completo ajeno | Sí | Lectura portfolio | Solo propio |
+| Turnos | Programar | Ver/editar multi-sede | Ver propios |
+| Marcación | Aprobar excepciones | Dashboard portfolio | Registrar propia |
+| Tablero tareas | Todo el conjunto | Agregado / drill-down | Mis tareas + equipo si supervisor |
+| Evaluación | Configurar y cerrar | Agregados | Ver propia publicada |
+| Minuta M3 | Leer | Agregado | Crear (portería) |
+| Órdenes M11 | Asignar | Leer | Ejecutar |
+| Export nómina | Generar | Por NIT empleador | — |
+| GPS / geofence | Política conjunto | Plantilla grupo | **Consentimiento** obligatorio |
+
+## App colaborador (GestiaPH Staff / App Campo)
+
+### 1. Tablero de tareas
+
+- Vistas: **Mis tareas**, **Equipo** (supervisor), **Kanban** por estado (*Por hacer · En curso · En revisión · Hecho · Bloqueado*).
+- Orígenes: manual, **PQRS**, orden **M11**, checklist turno, MQTT (fase posterior).
+- Trazabilidad: `TaskActivity`, comentarios, fotos evidencia.
+
+### 2. Agenda
+
+Turnos publicados, tareas con hora, recordatorios capacitación; `America/Bogota`; export ICS fase posterior.
+
+### 3. Notificaciones
+
+Push / in-app / email; tipos: tarea, turno, aprobación, evaluación pendiente, alerta MQTT.
+
+### 4. Financiero colaborador (no nómina completa)
+
+Desprendibles importados, anticipos con aprobación, reembolsos con recibo; **sin** mezclar cartera de residentes.
+
+### 5. Expediente digital (RH)
+
+Datos personales, documentos, permisos/vacaciones (workflow operativo), capacitación, disciplinario trazable, evaluaciones.
+
+### 6. Seguimiento operativo
+
+| Señal | Uso |
+| --- | --- |
+| Marcación | Entrada/salida; **QR portería** MVP |
+| Turno planificado vs real | Alertas retraso y turno abierto |
+| Tareas | SLA y cumplimiento |
+| Minuta | Ligada a `staff_id` y `shift_id` |
+| MQTT | Eventos de ronda / acceso |
+| Ubicación | Solo según política Habeas (siguiente sección) |
+
+### 7. Evaluación de desempeño
+
+Ciclos por rol, rúbricas, flujo supervisor → administrador; KPIs del sistema como **insumo**, no sustitución de juicio humano. **Sin** 360 público con residentes para vigilancia.
+
+## Trazabilidad GPS y check-in — consentimiento (Habeas)
+
+| Regla | Detalle |
+| --- | --- |
+| Default | **Desactivado** GPS; marcación por **QR** en portería o botón app sin coordenadas |
+| Activación | Administrador habilita política en conjunto + colaborador acepta texto versionado |
+| Alcance | Solo con **turno activo** (`StaffShift.status = active`) |
+| Almacenamiento | Coordenada puntual en `TimeEntry` si aplica; **no** polilínea continua en GA |
+| Auditoría | Quién activó política, quién consintió, quién consultó histórico geo |
+| Revocación | Colaborador puede revocar consentimiento; sistema cae a QR sin penalización automática en nómina |
+
+Texto legal definitivo: **consultar abogado** (Ley 1581). Ver [debate-chro.md](../programa/debates/debate-chro.md) rodadas 5–6.
+
+## KPIs (referencia rápida)
+
+- **Operación (DB-B):** KPI-RH-B01 … B10 en [departamento-rh-recursos-humanos.md](departamento-rh-recursos-humanos.md).
+- **Cierre nómina/import (DB-F):** KPI-RH-F01 … F07 en el mismo documento.
+
+## Consola web (administrador / supervisor)
+
+Directorio, organigrama simple, programación turnos (festivos CO), tablero global, reportes asistencia/tareas/evaluaciones, comparativo multi-conjunto para **P-COP**.
+
+## Integraciones previstas
+
+| Sistema | Propósito |
+| --- | --- |
+| Libro contable (M13) | Asientos post-import nómina |
+| Proveedor nómina CO | Export novedades; import desprendibles (**sin PILA**) |
+| MQTT (M12) | Tareas y alertas |
+| Portería (M3) | `staff_id` en minuta y acceso |
+
+## Modelo de datos (borrador API)
+
+```
+StaffMember (staff_id, person_id, employment_type, employer_nit, vendor_id?)
+StaffAssignment (staff_id, coproperty_id, role_code, supervisor_staff_id?, active)
+StaffShift (shift_id, staff_id, coproperty_id, starts_at, ends_at, status)
+TimeEntry (entry_id, staff_id, shift_id?, type, at, source, geo?, consent_geo_version?)
+WorkTask (task_id, coproperty_id, status, assignee_staff_id?, source_type, due_at, …)
+TaskActivity (audit trail)
+StaffDocument (document_type, storage_ref, expires_at?)
+LeaveRequest (vacation|permission, status)
+PaySlipArtifact (period, file_ref, imported_from?)
+PayrollExportBatch (period, employer_nit, file_ref, validation_status)
+PerformanceReview (cycle_id, staff_id, rubric_scores, status)
+StaffKpiSnapshot (period, staff_id, metrics json)
+StaffGeoConsent (staff_id, policy_version, granted_at, revoked_at?)
+```
+
+RLS: `coproperty_id` en filas operativas DB-B; exports DB-F por `employer_nit` + tenant.
+
+## Fases de entrega
+
+| Fase | Alcance |
+| --- | --- |
+| **P1 — Operación** | Staff, turnos, tablero, marcación QR, notificaciones, minuta + turno |
+| **P2 — Expediente** | Documentos, permisos, reembolsos, desprendibles manuales/import |
+| **P3 — KPIs y evaluación** | Snapshots, rúbricas, reportes consejo agregados |
+| **P4 — Integración** | Export nómina partner, MQTT avanzado, geofence opt-in |
+
+## Riesgos
+
+1. Laboral CO: validar outsourcing vigilancia y horas extra con abogado.
+2. Privacidad: **G-DPA-GEO** antes de geofence en producción.
+3. No prometer nómina DIAN/PILA sin partner certificado.
+
+## Referencias
+
+- [DPT-05 Recursos Humanos](departamento-rh-recursos-humanos.md)
+- [Debate CHRO](../programa/debates/debate-chro.md)
+- [Mercado inicial Colombia](mercado-inicial-colombia.md)
+- [Glosario es-CO](glossario-es-co.md)
