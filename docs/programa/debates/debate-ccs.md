@@ -226,3 +226,276 @@ flowchart TD
 ---
 
 *Fin debate CCS — worker entrega documental completa.*
+
+---
+
+---
+title: Debate CCS — onboarding, P-AUTO y M31 traspaso administradora
+status: accepted
+locale: es-CO
+dpt: DPT-17
+playbooks: P-ADM, P-COP, P-AUTO, P-CTR
+participantes: CCS, Crítico, CEO (síntesis)
+fecha: 2026-12-08
+references:
+  - docs/programa/playbook-onboarding-cliente.md
+  - docs/product/modulo-cambio-administradora.md
+  - docs/programa/debates/debate-critic.md
+---
+
+# Debate CCS — 6 rodadas
+
+**Rol CCS:** éxito del cliente L1/L2/L3 — onboarding **M1**, directorio **M28**, **M31** cambio de administradora con consentimiento tripartito.
+
+**Fuente operativa canónica:** [playbook-onboarding-cliente.md](../playbook-onboarding-cliente.md) (draft programa). **Blueprint multi-tenant:** `coproperty_id` + `management_company_id` + RLS (E0; véase [debate-critic.md](debate-critic.md) R5–R7).
+
+**Formato por rodada:** posición CCS → **Crítico (3 bullets)** → respuesta / mitigación → decisión provisional.
+
+---
+
+## Rodada 1 — Journey onboarding administradora (N copropiedades)
+
+### Posición CCS
+
+Buyer = **empresa administradora** (`management_company_id`). Un contrato GestiaPH, N copropiedades. Primer valor = piloto con **portería + PQRS** en ≤30 días ([playbook](../playbook-onboarding-cliente.md) P-ADM).
+
+| Ventana | Hitos (alineado playbook) |
+| --- | --- |
+| D0–D7 | Kickoff, alta `management_company`, CSV piloto, capacitación portería/PQRS |
+| D8–D30 | Portería operativa, ≥1 PQRS cerrado, bienvenida copropietarios |
+| D31–D60 | PH 2..N + revisión memberships / RLS por conjunto |
+| D61–D90 | Dashboard multi-PH + plan fase 2 (cartera, asambleas) |
+
+Roles: **Company Admin** (todas las PH del `management_company_id`) vs **Property Manager** (subconjunto vía `coproperty_id` en membership). RLS: toda fila anclada en `coproperty_id`; agregados solo sobre PH explícitas.
+
+### Crítico (3 bullets)
+
+1. **Prometer cartera/Wompi en 90 días** sin **E3/E4** implementados (véase debate-critic R2/R7) convierte onboarding en venta tóxica.
+2. **Onboarding serial de N PH** sin plantilla congelada multiplica horas CS y rompe SLA si cada conjunto exige custom CSV.
+3. **Company Admin con vista total** sin auditoría de export es vector de fuga multi-tenant si un empleado despedido conserva sesión.
+
+### Respuesta CCS
+
+1. Playbook fija 90 días = *plan* cartera, no GA contable; KPI 30d solo portería+PQRS.
+2. Una plantilla CSV + checklist P-ADM ≥80 % antes de D8; PH adicionales = replay sin re-kickoff comercial.
+3. Membership revocable + sesión atada a lista de PH; logs de export como requisito E0 (handoff CTO).
+
+### Decisión provisional
+
+**GO** journey P-ADM del playbook; **NO-GO** prometer dashboard financiero integrado hasta gate **G-FISC** / **G-PAY**.
+
+---
+
+## Rodada 2 — Conjunto solo / P-AUTO vs copropiedad bajo L1 (P-COP)
+
+### Posición CCS
+
+| Código | Raíz cuenta | Soporte |
+| --- | --- | --- |
+| **P-AUTO** | `coproperty_id`; sin administradora externa | Self-serve + 2 office hours/mes; L2 solo add-on o severidad |
+| **P-COP** | `coproperty_id` + `management_company_id` (M28) | Mismos hitos 30/60/90 que piloto P-ADM en esa PH |
+
+P-CTR: titular Wompi en P-AUTO = representante legal del conjunto; en P-COP según contrato administradora vs conjunto — **no herencia implícita**.
+
+### Crítico (3 bullets)
+
+1. **P-AUTO con mismo portal que P-ADM** invita al consejero a abrir ticket de empresa grande y **colapsa** cola L1.
+2. **Entidad sintética autogestionada** para `management_company_id` en reporting puede confundir RLS y directorio M28 (licencias duplicadas).
+3. **Upgrade P-AUTO → L1** sin re-onboarding Wompi migra pagos al titular equivocado.
+
+### Respuesta CCS
+
+1. Colas CRM separadas + límite explícito en contrato P-AUTO; escalación comercial a add-on (playbook).
+2. P-AUTO: `management_company_id` **null** en blueprint v1; reporting autogestionado vía flags, no licencia M28.
+3. Upgrade = mini-M31 solo si ya existió administradora intermedia; si no, checklist P-CTR completo con nuevo titular.
+
+### Decisión provisional
+
+**GO** bifurcación P-AUTO / P-COP / P-ADM; **NO-GO** CSM dedicado ilimitado en P-AUTO sin add-on facturado.
+
+---
+
+## Rodada 3 — M31: migración datos, corte fiscal, Wompi titular
+
+### Posición CCS
+
+M31 = **traspaso** entre administradoras sobre el **mismo** `coproperty_id`. Tres vías paralelas:
+
+1. Datos operativos (unidades, PQRS abiertos, reservas, portería).
+2. Corte fiscal / cartera (saldos, paz y salvo histórico) — coordinación CFO cliente.
+3. Wompi: KYC titular + webhook **antes** del gate (véase [modulo-cambio-administradora.md](../../product/modulo-cambio-administradora.md)).
+
+Co-visibilidad saliente: máx. **7 días**, **read-only**; entrante escribe post-corte; switch `management_company_id` solo tras **G-MIGRATION-ADMIN**.
+
+### Crítico (3 bullets)
+
+1. **Import CSV sin hash ni staging** permite rollback imposible y disputas entre administradoras (alta severidad datos).
+2. **Corte en fin de mes** sin CFO alinea saldos incorrectos y reclamos de copropietarios ante la nueva adm.
+3. **Cambiar webhook Wompi después del switch** deja pagos en cuenta de la saliente (riesgo financiero + narrativa fraude).
+
+### Respuesta CCS
+
+1. Obligatorio: export con hash, import en staging, evidencia en expediente `migration_admin_request`.
+2. Playbook M31: ventana de corte evita cierre contable; CFO firma acta saldos en gate.
+3. Checklist P-CTR: Wompi activo en sandbox + 1 pago real **antes** de G-MIGRATION-ADMIN (módulo M31).
+
+### Decisión provisional
+
+**GO** M31 tripartito + ventana read-only; **NO-GO** cutover sin tripartito archivado y Wompi validado o plan manual documentado.
+
+---
+
+## Rodada 4 — G-MIGRATION-ADMIN y handoffs Legal / CFO / CTO
+
+### Posición CCS
+
+| Handoff | Entrada | Salida |
+| --- | --- | --- |
+| **Legal** | Minuta asamblea / contrato administración | Consentimiento tripartito + firmantes |
+| **CFO** | Cartera a fecha de corte | Acta saldos + reglas paz y salvo |
+| **CTO** | Export saliente + mapping | Import OK, prueba RLS, runbook rollback |
+| **CCS** | Fecha corte + plantillas es-CO | Comunicación T-24h + hypercare 14 días |
+
+CCS **convoca** el gate; CTO no ejecuta `management_company_id` sin sign-offs Legal + CFO + checklist CCS (Wompi, comunicación).
+
+```mermaid
+flowchart TD
+  A[Solicitud M31] --> B{Tripartito}
+  B -->|No| Z[Legal]
+  B -->|Sí| C[CFO corte]
+  C --> D[CTO staging]
+  D --> E[CCS Wompi + avisos]
+  E --> F{G-MIGRATION-ADMIN}
+  F -->|Go| G[Cutover]
+  F -->|No| H[Rollback read-only]
+  G --> I[Hypercare 14d L2]
+```
+
+### Crítico (3 bullets)
+
+1. **Gate serial Legal→CFO→CTO** en fin de mes puede **bloquear** operación si una firma falta 48 h antes (debate-critic R9 ops).
+2. **CTO como único ejecutor del switch** sin runbook compartido con CCS impide comunicación coordinada al corte.
+3. **Hypercare 14 días sin criterio de cierre** convierte M31 en soporte perpetuo L2.
+
+### Respuesta CCS
+
+1. Ventana **negociada** (no último día hábil del mes); checklist G-MIGRATION-ADMIN con fecha tope T-5.
+2. Runbook conjunto: CCS dispara cutover solo cuando CTO marca staging verde; plantillas post-cutover pre-aprobadas.
+3. Cierre expediente M31 → `closed` con métricas: 0 rollbacks, PQRS críticos resueltos, rechazos Wompi = 0 en 72 h.
+
+### Decisión provisional
+
+**GO** gate tripartito interno + G-MIGRATION-ADMIN; owner checklist **CCS**; evidencia en DPT-17.
+
+---
+
+## Rodada 5 — Playbooks CS y SLA primer valor 30 / 60 / 90 días
+
+### Posición CCS
+
+Tabla canónica (copiada del playbook):
+
+| Métrica | 30 días | 60 días | 90 días |
+| --- | --- | --- | --- |
+| **P-ADM** | Piloto portería+PQRS | +2 PH | Dashboard N PH |
+| **P-COP** | Igual piloto en su PH | Comunicaciones | Reservas / avanzado |
+| **P-AUTO** | 1 módulo core live | Pagos opcional | Evaluación upgrade M28 |
+
+SLA respuesta (hora laboral CO):
+
+| Severidad | L1 | L2 | L3 |
+| --- | --- | --- | --- |
+| Bloqueo portería / acceso | 4 h | 2 h | 1 h |
+| M31 en ventana | 8 h | 4 h | Inmediato |
+| Consulta configuración | 2 días | 1 día | — |
+
+Métricas primer valor: tiempo a primer PQRS cerrado, primer ingreso portería, % datos maestros, M31 sin rollback.
+
+### Crítico (3 bullets)
+
+1. **SLA 4 h en portería** sin runbook L3 on-call es papel mojado si MQTT/hardware falla (debate-critic R5/R9).
+2. **«+2 PH en 60 días»** asume plantilla madura; sin métrica de calidad del CSV, escala cantidad con deuda de datos.
+3. **Dashboard N PH en 90 días** antes de **M14/E1** estable en código = expectativa de producto no construido.
+
+### Respuesta CCS
+
+1. Escalación M31 y bloqueo portería: playbook ya enruta a L2+CTO; G-OPS pendiente no bloquea compromiso documental CS.
+2. Añadir gate **≥80 % datos maestros** antes de contar PH 2 y 3 en SLA 60d.
+3. Dashboard 90d = **vista operativa mínima** (PQRS, portería, adopción) — no M14 paridad; renombrar en playbook si CEO exige.
+
+### Decisión provisional
+
+**GO** SLA documentados; registrar excepciones DPT-17; **ajuste menor playbook:** clarificar “dashboard” 90d = informe CS interno hasta GA M14.
+
+---
+
+## Rodada 6 — Síntesis y correcciones aplicadas
+
+### Síntesis CCS
+
+1. **P-ADM** es el journey principal N PH; primer valor medible = portería + PQRS en piloto (30 días).
+2. **P-AUTO** y **P-COP** ramas explícitas; Wompi y soporte no se mezclan con enterprise administradora.
+3. **M31** con tripartito, corte fiscal, Wompi pre-gate, **G-MIGRATION-ADMIN**, hypercare acotado.
+4. Alineación **RLS** + `management_company_id`: switch único post-corte; co-visibilidad saliente read-only 7d.
+
+### Correcciones aplicadas (wave C)
+
+| Documento | Cambio |
+| --- | --- |
+| [playbook-onboarding-cliente.md](../playbook-onboarding-cliente.md) | Mantener como draft canónico; SLA respuesta referenciados desde este debate (ronda 5). |
+| [modulo-cambio-administradora.md](../../product/modulo-cambio-administradora.md) | Coherente con gates y Wompi pre-cutover (ronda 3–4). |
+| debate-ccs.md | Crítico **3 bullets por rodada**; decisiones provisionales por ronda. |
+| Playbook (pendiente merge CEO) | Aclarar “dashboard 90d” = informe operativo CS, no M14 (ronda 5 decisión). |
+
+### Crítico (3 bullets) — cierre transversal
+
+1. Documentación CS **adelanta** producto E0–E1; riesgo de contrato que cite SLA sin G-TENANT en CI.
+2. M31 sin **MSA/DPA** (debate-critic R3) expone GestiaPH si datos copropietarios se exportan mal.
+3. P-AUTO limitado puede **churnear** micro-conjuntos que esperan paridad PH Fácil día 1.
+
+### Respuesta CCS / CEO
+
+1. Ventas: matriz disponibilidad + playbook tipo antes de firmar (G-SCOPE).
+2. M31 solo con plantilla Legal y expediente; bloquear cutover sin anexo datos v0.1.
+3. P-AUTO: mensaje honesto es-CO + office hours; add-on soporte en pricing.
+
+### Decisión CEO (programa)
+
+| Tema | Decisión |
+| --- | --- |
+| Journey P-ADM + SLA 30/60/90 | **Aprobada** — KPIs en CRM CS; excepciones DPT-17. |
+| P-AUTO separado | **Aprobada** — add-on soporte opcional. |
+| M31 tripartito + G-MIGRATION-ADMIN | **Aprobada** — Colombia obligatorio; Wompi pre-gate. |
+| Dashboard 90d | **Ajustada** — informe operativo hasta M14 GA. |
+
+---
+
+## Propuesta CCS → Crítico (3 bullets) → Decisión final
+
+| # | Propuesta CCS |
+| --- | --- |
+| 1 | **G-MIGRATION-ADMIN** y tripartito antes de cualquier cambio de `management_company_id` en producción. |
+| 2 | Playbooks **P-ADM / P-COP / P-AUTO / P-CTR** con colas y titular Wompi **no interchangeables**. |
+| 3 | Primer valor **30 días** = portería + PQRS en piloto; N PH reutiliza plantilla CSV sin proyecto custom. |
+
+**Crítico — objeciones finales (3 bullets)**
+
+1. Gates legales/fiscales **ralentizan** M31 en temporada alta de cambios de administradora (Q1).
+2. SLA portería 4 h **sin** equipo ops 24/7 en IoT crea incumplimiento sistemático.
+3. Separación P-AUTO **reduce** TAM si pricing no refleja esfuerzo real de onboarding asistido.
+
+**Decisión CEO**
+
+| # | Resultado |
+| --- | --- |
+| 1 | **Aprobada** — plantilla Legal versionada; ventana corte negociada T-5. |
+| 2 | **Aprobada con riesgo** — revisar SLA L1 cuando G-OPS publique runbook hardware. |
+| 3 | **Aprobada** — paquete P-AUTO self-serve + add-on soporte en GTM. |
+
+---
+
+## Escalación
+
+Hallazgos **alta** de este debate → [critico-consolidado.md](../critico-consolidado.md) cuando exista merge programa; gates cruzados: **G-MIGRATION-ADMIN**, **G-PAY** (Wompi), **G-TENANT** (RLS), **G-SCOPE** (ventas vs playbook).
+
+*Mantenimiento:* tras cambios en playbook-onboarding-cliente o modulo-cambio-administradora; nombre plano `debate-ccs.md` en `docs/programa/debates/`.*
