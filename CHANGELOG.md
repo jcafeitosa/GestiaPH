@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Marca y repositorio: **GestiaPH** (antes codinome MyCondo); paquetes `@gestiaph/*`, imágenes `gestiaph-api` / `gestiaph-web`, issues `GPH-*`.
+- Marca y repositorio **GestiaPH**; paquetes `@gestiaph/*`, imágenes `gestiaph-api` / `gestiaph-web`, issues `GPH-*`.
 - Política de naming: codinome **MyCondo** retirado; tabla canónica en `docs/product/marca-gestiaph.md`.
 
 ### Added
