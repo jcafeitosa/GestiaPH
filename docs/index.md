@@ -315,6 +315,18 @@
 - [Glosario es-CO](product/glossario-es-co.md)
 - [Marca — GestiaPH](product/marca-gestiaph.md)
 - [Investigación de marca y dominios](product/marca-neutra-dominios.md)
+- [Posicionamiento «soma» competidores](product/posicionamento-soma-competidores.md)
+
+## Programa CEO
+
+- [Crítico consolidado — gates](programa/critico-consolidado.md)
+- [Debate red team — Crítico](programa/debates/debate-critic.md)
+- [Red team wave C — COO/CSO/CHRO/CCO/CCS](programa/red-team-wave-c-critico.md)
+- [Crítico — revisión M32–M34](programa/critico-revisao-m32-m34.md)
+- [Lacunas governança](programa/analise-lacunas-areas-governanca.md)
+- [Rendición y licitaciones (M32)](product/modulo-rendicion-cuentas-licitaciones.md)
+- [SAC multinivel (M33)](product/modulo-atencion-sac-multinivel.md)
+- [Compliance y auditoría (M34)](product/modulo-compliance-auditoria-control.md)
 
 ## Operação e engenharia
 
