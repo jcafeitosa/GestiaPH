@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0](https://github.com/jcafeitosa/GestiaPH/compare/v0.1.0...v0.2.0) (2026-12-08)
+
+
+### Features
+
+* **api,web:** migrate auth to Better Auth with Drizzle ([cc84723](https://github.com/jcafeitosa/GestiaPH/commit/cc84723d77daabc5b145c1c406092f5b7878d412))
+* **api:** add tenant RLS context routes and guard tests ([083ba35](https://github.com/jcafeitosa/GestiaPH/commit/083ba35ee18296939b0137960323f508e8383b3c))
+* **api:** add Wompi payment routes and webhook checks ([500cbca](https://github.com/jcafeitosa/GestiaPH/commit/500cbca6c76768db1d596c183e9efdc76221bede))
+* **api:** enforce tenant RLS with user/tenant transactions ([93e7c2f](https://github.com/jcafeitosa/GestiaPH/commit/93e7c2f8f2bc997996e58913c9718941dda19879))
+* **api:** validate active coproperty body with contracts zod schema ([6e4bed2](https://github.com/jcafeitosa/GestiaPH/commit/6e4bed25b071072d41bef95ecdf57de5a9e1641b))
+
+
+### Bug Fixes
+
+* **api:** complete app entry, auth and tenant guard for build ([2ab612b](https://github.com/jcafeitosa/GestiaPH/commit/2ab612bf9801d8bc319a6faecb1968cdbaacf8cb))
+* **api:** complete tenant store, errors and env hunks for build ([e4cb7d2](https://github.com/jcafeitosa/GestiaPH/commit/e4cb7d23812d7d0812959258d7bc20ac4663b5ea))
+* **db:** drop duplicate FKs from tenant RLS migration ([b8e767a](https://github.com/jcafeitosa/GestiaPH/commit/b8e767a2f99b7106f2a78104f95db20b094e5dc3))
+* versionar template brain sem ignorar docs/templates/brain ([a9f4f5f](https://github.com/jcafeitosa/GestiaPH/commit/a9f4f5f1728943c833fb10c3e81301514072f5bc))
+
 ## [Unreleased]
 
 ### Changed
