@@ -226,3 +226,91 @@ Outbound administradoras (track A), programa contadores (15 % año 1), demos, SE
 - [modulo-ecossistema-marketplace.md](../product/modulo-ecossistema-marketplace.md)
 - [debate-cmo.md](debates/debate-cmo.md) (worktree CMO / merge CEO)
 - [mercado-inicial-colombia.md](../product/mercado-inicial-colombia.md)
+
+---
+
+---
+title: GTM y mensajes — Colombia
+status: draft
+locale_producto: es-CO
+source_debate: docs/programa/debates/debate-cmo.md
+aligned_cco: docs/programa/debates/debate-cco.md
+last_updated: 2026-12-08
+---
+
+# Go-to-market Colombia
+
+**Fuente comercial núcleo:** debate CMO. **Marketplace y medios:** [debate-cco.md](debates/debate-cco.md). Copy público **es-CO**.
+
+## ICP (decisión debate)
+
+| Track | Perfil | Prioridad |
+| --- | --- | --- |
+| **A** | Administradora **2–15** copropiedades | Primero |
+| **B** | Conjunto único **80–400** unidades | Segundo |
+
+## Mensaje núcleo (es-CO)
+
+**Titular:** *Gestión inteligente para tu copropiedad.*  
+**Subtitular:** Operación con evidencia (portería, PQRS, comunicaciones) + multi-copropiedad; integración contable **sin** prometer reemplazar al contador.
+
+**Marketplace (solo si conjunto pregunta):** «Servicios y avisos **dentro** de su copropiedad, con control del consejo — **no** es una red de anuncios abierta.»
+
+## Capas comerciales A / B / C (G-SCOPE)
+
+Ratificación Judge; exclusions vinculantes para ventas.
+
+| Capa | Qué se vende | Marketplace / M20 / Ads |
+| --- | --- | --- |
+| **A — Demo 15–20 min** | Portería, PQRS, comunicaciones (mock donde aplique) | Wireframes M27–M30; **sin** dinero real ni patrocinio |
+| **B — Operación PH** | Licencia M1–M6 (+ M24 según integraciones); app residente incluida | **M27** vitrine y **M30** catálogo **opt-in** tras M24; **M20** solo playlist **editorial**; **M29 cerrado**; **M28** listado orgánico |
+| **C — Moat enterprise** | Anexo: fiscal, hardware, ads, revenue share | **M28** patrocinio B2B; **M29** campañas directas; **M30** revenue share; **M20** slots patrocinados **sin programática**; vitrine destacada **M27** |
+
+Checklist U1–U32 **no** es un solo contrato hasta Capa C con gates (G-FISC, G-PAY, G-HW-OEM, **G-MARKETPLACE**, **G-ADS**, **G-MEDIA**).
+
+## Pricing núcleo PH (hipótesis — validar CFO)
+
+| Modelo | Rango indicativo | Notas |
+| --- | --- | --- |
+| Conjunto único | $3.500–$5.500 COP / unidad / mes | Mínimo ~30 unidades; piloto sin permanencia 12 meses |
+| Administradora | $180.000–$450.000 COP / copropiedad / mes | Descuento desde 4.ª copropiedad |
+| Implementación | Paquete fijo one-time | Capacitación portería (2 h) incluida |
+
+Calculadora pública **antes** de campaña paid. Sin publicar números add-on marketplace hasta costo legal/soporte.
+
+## Pricing narrative — marketplace (Capa B / C)
+
+Add-ons **no** sustituyen licencia núcleo. Cifras COP = hipótesis CCO.
+
+| Módulo | Capa B | Capa C |
+| --- | --- | --- |
+| **M27** Vitrine | Incluida (límite listados por categoría) | Destacado mensual por categoría (tabla CFO) |
+| **M30** Catálogo | Incluida (hasta N ofertas moderadas) | Revenue share % + fee gestión campaña |
+| **M28** Directorio B2B | Listado orgánico | Patrocinio mensual etiquetado |
+| **M20** Medios indoor | HW + fee mensual pantalla (modo editorial) | Paquetes patrocinio **directo** (sin RTB) |
+| **M29** Ads | **No vendible** | Campañas gestionadas + fee servicio |
+
+**Prohibición ventas:** prometer CPM programático en M20 o «ingresos pasivos garantizados» por pantallas.
+
+## Postura B2B residente
+
+App residente **incluida** en licencia Capa B; **sin** freemium B2C tipo Golden Pass en v1.
+
+## Canales
+
+Outbound administradoras (track A), programa contadores (15 % año 1), demos, SEO 90 días — sin cambio vs debate CMO.
+
+## Riesgos GTM (marketplace)
+
+| Riesgo | Mitigación |
+| --- | --- |
+| Consejo percibe app «llena de publicidad» | Banners M30 solo Capa C y tras adopción; patrocinio M6 off por defecto |
+| Venta M20 antes de hardware listo | Solo piloto con **G-MEDIA** |
+| Copy «recomendamos administradoras» | Disclaimers M28 + legal |
+
+## Referencias
+
+- [debate-cco.md](debates/debate-cco.md)
+- [modulo-ecossistema-marketplace.md](../product/modulo-ecossistema-marketplace.md)
+- [debate-cmo.md](debates/debate-cmo.md) (worktree CMO / merge CEO)
+- [mercado-inicial-colombia.md](../product/mercado-inicial-colombia.md)
