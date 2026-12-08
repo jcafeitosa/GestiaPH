@@ -56,3 +56,28 @@ Documentos de decisão **sem código**: cada arquivo registra proposta → crít
 **G-PROGRAM-DOC cumplido** — [acta-aprovacao-programa-documental-ceo.md](../acta-aprovacao-programa-documental-ceo.md) + [matriz-plano-debate-aprovacao.md](../matriz-plano-debate-aprovacao.md). Excepción CEO 2026-12-08: trío **SD / SA / DP** (arquitectura ejecutable pre-E1). Demais debates novos só com mudança de scope.
 
 Pendiente humano (no debate): precios ComunidadFeliz/Admina — [precios públicos](../../product/competencia-precios-publicos.md).
+
+---
+
+---
+title: Debates del programa
+status: active
+---
+
+# Debates — GestiaPH
+
+Simulaciones de decisión por rol. Cada archivo incluye posturas, decisiones y sección **Crítico** (objeciones reales).
+
+| Rodada programa | Rol | Archivo | Estado |
+| --- | --- | --- | --- |
+| 8–9 | CMO | [debate-cmo.md](debate-cmo.md) | draft |
+
+## Uso
+
+1. Leer el debate del rol antes de redactar copy, pricing o materiales de venta.
+2. Cruzar con [gtm-es-co.md](../gtm-es-co.md) y [posicionamento-soma-competidores.md](../../product/posicionamento-soma-competidores.md).
+3. Validar claims legales (Ley 675, facturación DIAN) con asesor antes de publicación externa.
+
+## Próximos debates (plan)
+
+Roles sugeridos para rodadas siguientes: CEO (priorización mercado), CTO (diferenciación técnica IoT/multi-tenant), CFO (unit economics). **Documentación únicamente** hasta mandato contrario.
