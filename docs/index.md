@@ -86,6 +86,13 @@
 - [Control de acceso e hardware (ZKTeco, Hikvision, Dahua, HID, Suprema)](product/modulo-control-acceso-hardware.md)
 - [Módulo fiscal completo DIAN + NIIF](product/modulo-fiscal-completo-dian.md) · [mapa integración DIAN](engineering/integracion-dian-mapa-completo.md) · [contabilidad detalle](product/modulo-contabilidad-dian-niif.md)
 - [Investigación de marca y dominios](product/marca-neutra-dominios.md)
+- [Ecosistema marketplace (M20, M27–M30)](product/modulo-ecossistema-marketplace.md)
+
+## Programa (debates)
+
+- [GTM Colombia](programa/gtm-es-co.md)
+- [Crítico consolidado — gates](programa/critico-consolidado.md)
+- [Debate CCO — marketplace y medios](programa/debates/debate-cco.md)
 
 ## Operação e engenharia
 
