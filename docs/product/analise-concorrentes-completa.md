@@ -435,3 +435,103 @@ parent: competencia-ph-colombia.md
 - [Cobertura 100 % — matriz vendor → GestiaPH](cobertura-100-concorrentes.md)
 - [Posicionamento soma + moat](posicionamento-soma-competidores.md)
 - [Inventario oportunidades](inventario-concorrentes-y-oportunidades.md)
+
+---
+
+---
+title: Análise de concorrentes — PH Colombia e referência LATAM
+status: draft
+locale_analise: pt-BR
+locale_mercado: es-CO
+ultima_revisao: 2026-12-07
+fontes: sites públicos, SERP, docs/product/marca-neutra-dominios.md
+---
+
+# Análise de concorrentes — GestiaPH
+
+**Uso:** produto, comercial e debates do programa. Não copiar marcas nem materiais de terceiros. Preços e módulos mudam — validar antes de uso em copy externo.
+
+## Segmento
+
+Software para **propiedad horizontal** / **copropiedades** na Colômbia (Ley 675). Comprador típico: **administrador PH** (várias copropriedades ou uma). Usuários: coproprietários, residentes, portaria.
+
+## Mapa resumido (Colômbia, 2026)
+
+| Player | Posicionamento | Força | Fraqueza relativa | Modelo receita (público) |
+| --- | --- | --- | --- | --- |
+| **SIPHO** | Plataforma integrada PH + contabilidade NIIF/DIAN + citofonia + apps | Contador, conformidade fiscal, amplo módulo operacional | Narrativa IoT/MQTT; multi-admin como história secundária | Mensal por conjunto pequeno desde ~\$60k–\$95k COP (faixas de inmuebles) |
+| **Vecindapp** | ERP PH + WhatsApp + asambleas + IA em PQRS/comunicados | Comunicação, planos Connect/Pro para acesso | Preço anual alto em faixas pequenas; contrato anual | Anual Lite/Connect/Pro por banda de unidades |
+| **Edifia** | PH + agente IA (admin, portaria, contabilidade) | IA como diferencial de marca em CO | Percepção “caixa preta”; confusão de naming se entrarmos em *edificio+IA* | Não detalhado aqui — validar site |
+| **iHabitar** | Operação + app residente gratuita; contabilidade aparte | UX residente, portal convidado web, clareza “o que paga” | Foco B2B menos enfatizado em IoT aberto | B2B copropiedad; Golden Pass B2C opcional |
+| **Propi** | SaaS PH Colombia (nome próximo a variantes Propiaph) | Presença local PH | Colisão de naming — **GestiaPH** evita | Validar propi.co |
+| **PH Fácil, Admina, ComunidadFeliz CO, Conjunto Cerrado App** | Expectativa de módulos e preço | Referência de mercado ([mercado-inicial-colombia.md](mercado-inicial-colombia.md)) | Diferenciação IoT / multi-tenant | Variado |
+
+## Análise por concorrente direto
+
+### SIPHO (sipho.com.co)
+
+- **Promessa:** “Contabilidad y operación de tu conjunto, en una sola plataforma.”
+- **Módulos visíveis:** contabilidade NIIF, faturação eletrónica DIAN, exógena (12 formatos), cartera, portaria, citofonia, visitantes, reservas, asambleas virtuais, 5 apps.
+- **ICP implícito:** conjunto que precisa de **fecho contábil** forte; CC comerciais também.
+- **Implicação GestiaPH:** não entrar primeiro na guerra exógena; posicionar **portaria + PQRS + multi-copropiedad + MQTT**; integração/export contábil como roadmap.
+
+### Vecindapp (vecindapp.com.co)
+
+- **Promessa:** plataforma todo-en-uno, comunicación y citofonía, pane corporativo multi-copropiedad.
+- **Planos públicos (ex.):** Lite/Connect/Pro anuais por unidades (1–50 u.: \$1.068.000 / \$828.000 / \$1.788.000 COP/ano, IVA excl., valores SERP 2026).
+- **Força:** onboarding comercial, WhatsApp, módulo IA PQRS/comunicados, tablero coordinador administrativo.
+- **Implicação GestiaPH:** competir em **velocidade de valor (30 d)** e **preço mensal previsível**; painel agregado como paridade necessária para administradora.
+
+### Edifia (edifia.com.co)
+
+- **Promessa:** SaaS PH + IA (confirmado em [marca-neutra-dominios.md](marca-neutra-dominios.md) — marca ocupada em CO).
+- **Risco interno:** qualquer nome *edificio+IA* gera confusão SIC/SEO — **GestiaPH** é distinto.
+- **Implicação GestiaPH:** IA como **assistente auditável** (classificação PQRS, rascunhos), não substituto de administrador/contador.
+
+### iHabitar (ihabitar.com)
+
+- **Promessa:** três apps + portal convidados gratuitos para residente/personal; **iHabitar Contable** pago aparte; **Golden Pass** único pago pelo residente (opcional).
+- **Benchmark:** transparência de pricing B2B vs B2C; adoção residente sem paywall de features core.
+- **Implicação GestiaPH:** incluir app residente no B2B; **não** replicar Golden Pass v1; diferenciar multi-tenant administradora e IoT.
+
+## Matriz de módulos (expectativa mercado vs GestiaPH)
+
+Legenda: ✅ prioritário roadmap comercial | 🔶 fase posterior | ➖ não wedge
+
+| Módulo | SIPHO | Vecindapp | iHabitar | GestiaPH (plan) |
+| --- | --- | --- | --- | --- |
+| Portaria / visitantes QR | ✅ | ✅ | ✅ | ✅ |
+| PQRS | ✅ | ✅ | ✅ | ✅ |
+| Comunicaciones | ✅ | ✅ | ✅ | ✅ |
+| Reservas zonas comunes | ✅ | ✅ | ✅ | 🔶 |
+| Cartera / pagos PSE | ✅ | ✅ | ✅ | 🔶 |
+| Asambleas / votación | ✅ | ✅ | ✅ | 🔶 |
+| Contabilidad NIIF / DIAN | ✅ | parcial | módulo aparte | ➖ integração |
+| IoT / MQTT aberto | fraco | fraco | fraco | ✅ |
+| Multi-copropiedad admin | parcial | ✅ | parcial | ✅ |
+
+## Preço — ordem de grandeza (referência externa)
+
+| Player | Unidade de cobrança | Faixa pública indicativa |
+| --- | --- | --- |
+| SIPHO | Conjunto / mês | ~\$95k COP/mes (≤20 inmuebles, plano referência) |
+| Vecindapp | Conjunto / ano | ~\$1,0–1,8M COP/ano (1–50 u., Lite/Pro) |
+| GestiaPH (hipótese GTM) | Unidad/mes ou copropiedad/mes | Ver [gtm-es-co.md](../programa/gtm-es-co.md) |
+
+## Ameaças e oportunidades
+
+| Tipo | Item |
+| --- | --- |
+| Ameaça | SIPHO/Vecindapp já “own” narrativa de software completo |
+| Ameaça | iHabitar define expectativa de app residente $0 |
+| Oportunidade | Conjuntos com hardware de acesso sem integração satisfeita |
+| Oportunidade | Administradoras 2–15 conjuntos mal servidas por ERP único legado |
+| Oportunidade | Contadores querem menos planilha, não outro ERP fiscal |
+
+## Referências internas
+
+- [debate-cmo.md](../programa/debates/debate-cmo.md) — objeciones y postura comercial
+- [posicionamento-soma-competidores.md](posicionamento-soma-competidores.md) — mensagem agregada
+- [marca-gestiaph.md](marca-gestiaph.md)
+
+*Preços e URLs: verificar em fonte primária antes de materiais de vendas.*

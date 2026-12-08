@@ -35,3 +35,35 @@ Mandato vigente: **documentación solamente** — sin código en `apps/` ni migr
 | Posicionamento | [../product/posicionamento-soma-competidores.md](../product/posicionamento-soma-competidores.md) |
 
 Trazabilidade CPO: [debate-cpo.md](debates/debate-cpo.md).
+
+---
+
+---
+title: Programa GestiaPH — documentación
+status: active
+locale_producto: es-CO
+---
+
+# Programa comercial y de producto (documentación)
+
+Espacio para **debates ejecutivos**, GTM y análisis de mercado. **No** incluye implementación de épicas técnicas (`apps/`, migrations) salvo mandato explícito del CEO.
+
+## Contenido
+
+| Documento | Descripción |
+| --- | --- |
+| [GTM Colombia (es-CO)](gtm-es-co.md) | Playbook go-to-market alineado al debate CMO |
+| [Debates](debates/README.md) | Rodadas por rol (CMO, etc.) |
+| [Análise concorrentes](../product/analise-concorrentes-completa.md) | Panorama CO/LATAM PH |
+| [Posicionamento vs soma competidores](../product/posicionamento-soma-competidores.md) | Mensaje y diferenciación agregada |
+
+## Referencias de producto
+
+- [Mercado inicial Colombia](../product/mercado-inicial-colombia.md)
+- [Marca GestiaPH](../product/marca-gestiaph.md)
+- [Glosario es-CO](../product/glossario-es-co.md)
+
+## Mandato documental (CEO)
+
+- Cambios en este programa: **solo** `docs/programa/**`, `docs/product/**` (análisis) y enlaces en `docs/index.md`.
+- Épicas de ingeniería (E0, E1, …) y código de aplicación: **fuera de alcance** de este programa hasta aprobación separada.

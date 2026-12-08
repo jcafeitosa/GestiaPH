@@ -904,3 +904,107 @@ Sincronizado con [gtm-es-co.md](../programa/gtm-es-co.md) y debate CCO (2026-12-
 - [Personal colaboradores](modulo-personal-colaboradores.md)
 - [Ecosistema marketplace](modulo-ecossistema-marketplace.md)
 - [Debate CCO](../programa/debates/debate-cco.md)
+
+---
+
+---
+title: Posicionamento — soma das forças competitivas (GestiaPH)
+status: draft
+locale_copy: es-CO
+fecha: 2026-12-07
+---
+
+# Posicionamento GestiaPH vs soma dos competidores
+
+**Objetivo:** definir o que **somamos** (valor único) face ao que o mercado colombiano já oferece em conjunto — SIPHO + Vecindapp + Edifia + iHabitar + incumbentes regionais — sem prometer “tudo em dia um”.
+
+## Tese (uma frase)
+
+**GestiaPH** é a camada de **gestão operacional com evidência** e **multi-copropiedad nativa**, com **IoT aberto (MQTT)**, em **español de Colombia**, para quem já tem (ou não precisa ainda) do ERP contábil forte.
+
+Tagline: *Gestión inteligente para tu copropiedad.* ([marca-gestiaph.md](marca-gestiaph.md))
+
+## O que o mercado “soma” hoje (expectativa do comprador)
+
+O administrador compara mentalmente:
+
+| Força do mercado | Onde aparece |
+| --- | --- |
+| Contabilidade NIIF + DIAN + exógena | SIPHO, parte Vecindapp |
+| WhatsApp + comunicados + asambleas | Vecindapp, Edifia |
+| App residente sem fricção | iHabitar |
+| Preço baixo entrada conjunto pequeno | SIPHO mensal |
+| Panel multi-conjunto | Vecindapp corporativo |
+| IA em PQRS/comunicados | Vecindapp, Edifia |
+
+**GestiaPH não precisa vencer em cada linha no lançamento**; precisa vencer no **job to be done** escolhido e ser honesto no resto.
+
+## Jobs to be done (prioridade)
+
+1. **“Quiero dejar de pelear con la portería y el chat.”** → Portería digital, visitantes, paquetes, trazabilidad.
+2. **“El consejo me pide pruebas de las PQRS.”** → Radicado, estados, tiempos (plantillas alineadas a norma — validar jurídicamente).
+3. **“Administro varios conjuntos y no tengo tablero único.”** → Multi-tenant + vista agregada administradora.
+4. **“Ya invertimos en torniquetes/citofonía.”** → MQTT e integrações sem substituir hardware.
+
+Jobs **adiados** comercialmente: asambleas legales completas, contabilidade NIIF full, facturación electrónica como core.
+
+## Soma GestiaPH (pilares diferenciadores)
+
+| Pilar | Significado para ventas | Contraste |
+| --- | --- | --- |
+| **Evidencia operativa** | Cada visita, paquete y PQRS deja registro auditable | Menos dependencia de memoria del vigilante / WhatsApp |
+| **Multi-copropiedad** | Un login, N conjuntos, KPIs por sede | Paridad con Vecindapp corp; mejor que conjunto-a-conjunto desconectado |
+| **IoT abierto** | Eventos de acceso en la misma plataforma | SIPHO/Vecindapp/iHabitar: integración hardware como historia fraca |
+| **Inteligencia asistida** | Borradores y clasificación con humano en el loop | Edifia/Vecindapp: evitar “IA mágica” sin auditoría |
+| **es-CO nativo** | Cuota, paz y salvo, PQRS, portería | Marca neutra LATAM sin mezclar PT-BR en UI |
+
+## Mensaje por audiencia (es-CO)
+
+| Audiencia | Mensaje | No decir |
+| --- | --- | --- |
+| Administrador multi | *Un panel para todas sus copropiedades: portería y PQRS ordenados desde el primer mes.* | “Reemplazamos su contador” |
+| Administrador conjunto único | *Menos llamadas a portería; más tranquilidad en asamblea.* | “Más barato que todos” sin números |
+| Presidente consejo | *Radicado y reportes claros; usted deja de enterarse tarde.* | “Cumplimiento Ley 675 garantizado” |
+| Contador aliado | *Trazabilidad de pagos y menos Excel; usted sigue firmando.* | “Exógena automática día uno” |
+
+## Mapa 2x2 (simplificado)
+
+```
+                    Multi-copropiedad fuerte
+                              ^
+                              |
+         Vecindapp corp       |     GestiaPH (objetivo)
+                              |
+  Contabilidad fuerte <-------+-------> Operación / IoT fuerte
+                              |
+         SIPHO                 |     iHabitar (UX residente)
+                              |
+                              v
+                    Single-conjunto / operación
+```
+
+**Quadrante alvo:** alta operação + multi-copropiedad; contabilidade via **parceiro/integração**, não core day-one.
+
+## Objeciones agregadas (respostas cortas)
+
+| Objeción (soma mercado) | Respuesta GestiaPH |
+| --- | --- |
+| “Necesito todo como SIPHO.” | Empezamos por operación; contabilidad integrada en roadmap o convive con Siigo. |
+| “Vecindapp ya hace WhatsApp e IA.” | Misma ambición digital; diferimos en IoT abierto, onboarding y precio mensual claro. |
+| “Edifia tiene agente IA.” | IA asistida con trazabilidad; usted aprueba cada comunicado sensible. |
+| “iHabitar es gratis para el residente.” | Residente incluido en su contrato B2B; usted no monetiza visitas al copropietario. |
+
+## Coerência com marca
+
+- **GestiaPH** evita colisão **Edifia**, **Propi**, **VecinoAI** ([marca-neutra-dominios.md](marca-neutra-dominios.md)).
+- SEO de produto: páginas por problema (portería, PQRS), não só por marca.
+
+## Documentos relacionados
+
+- [analise-concorrentes-completa.md](analise-concorrentes-completa.md)
+- [gtm-es-co.md](../programa/gtm-es-co.md)
+- [debate-cmo.md](../programa/debates/debate-cmo.md)
+
+---
+
+*Posicionamento comercial — não constitui compromisso de roadmap de engenharia (épicas E0/E1+ permanecem fora do mandato CEO atual).*
