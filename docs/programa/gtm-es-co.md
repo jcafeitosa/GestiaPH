@@ -314,3 +314,123 @@ Outbound administradoras (track A), programa contadores (15 % año 1), demos, SE
 - [modulo-ecossistema-marketplace.md](../product/modulo-ecossistema-marketplace.md)
 - [debate-cmo.md](debates/debate-cmo.md) (worktree CMO / merge CEO)
 - [mercado-inicial-colombia.md](../product/mercado-inicial-colombia.md)
+
+---
+
+---
+title: Go-to-market — Colombia (es-CO)
+status: draft
+aligned_with: debate-cmo.md
+fecha: 2026-12-07
+mercado: Colombia
+marca: GestiaPH
+tagline: Gestión inteligente para tu copropiedad.
+---
+
+# GTM GestiaPH — Colombia
+
+Playbook operativo derivado del [debate CMO](debates/debate-cmo.md). Copy público en **es-CO**; documentación interna de ingeniería puede permanecer en PT-BR.
+
+## 1. Objetivo año 1
+
+- **ARR objetivo (hipótesis):** 40–80 copropiedades activas pagantes, mix administradora + conjunto único.
+- **Geografía:** Bogotá y área metropolitana, Cali; segunda ola Medellín.
+- **Módulos wedge:** portería y control de acceso, PQRS, comunicaciones; cartera y asambleas en fase posterior ([mercado-inicial-colombia.md](../product/mercado-inicial-colombia.md)).
+
+## 2. ICP y mensajes
+
+| Segmento | ICP | Mensaje principal | Decisor |
+| --- | --- | --- | --- |
+| **A (primario)** | Administrador 2–15 copropiedades | *Gestiona tu portafolio con un solo panel: portería, PQRS y reportes por conjunto.* | Gerente operaciones / socio |
+| **B (secundario)** | Conjunto 80–400 unidades | *Tu copropiedad, sin caos: visitas con QR, PQRS con radicado y avisos sin depender del chat.* | Administrador + consejo |
+
+**No ICP inicial:** administradoras \>50 conjuntos sin casos de éxito; conjuntos \<30 unidades salvo referido estratégico.
+
+## 3. Propuesta de valor (pilares)
+
+1. **Operación con evidencia** — visitantes, paquetes, PQRS trazables.
+2. **Multi-copropiedad nativa** — un tenant = copropiedad; panel agregado para administradora.
+3. **IoT abierto (MQTT)** — integración sin lock-in de hardware cuando el conjunto ya invirtió en acceso.
+4. **Lenguaje colombiano** — [glossario es-CO](../product/glossario-es-co.md).
+
+**Límites de promesa:** no sustituir contador ni garantizar cumplimiento normativo sin revisión jurídica.
+
+## 4. Competitive framing (resumen)
+
+Ver [analise-concorrentes-completa.md](../product/analise-concorrentes-completa.md) y [posicionamento-soma-competidores.md](../product/posicionamento-soma-competidores.md).
+
+| Rival | Evitar pelear | Ganar en |
+| --- | --- | --- |
+| SIPHO | Contabilidad NIIF/exógena día uno | Portería, PQRS, multi-conjunto, IoT |
+| Edifia | Batalla “más IA” genérica | IA asistida con auditoría humana, implementación |
+| Vecindapp | Feature parity ERP anual | Onboarding 30 días, pricing mensual claro |
+| iHabitar | Freemium B2C residente | Valor B2B administradora + IoT |
+
+## 5. Pricing (hipótesis comercial)
+
+| Modelo | Rango indicativo | Notas |
+| --- | --- | --- |
+| Conjunto único | \$3.500–\$5.500 COP / unidad / mes (módulos) | Mínimo facturable ~30 unidades; pilotos sin permanencia 12 meses |
+| Administradora | \$180.000–\$450.000 COP / copropiedad / mes | Descuento desde 4.ª copropiedad |
+| Implementación | Paquete fijo one-time | Capacitación portería incluida (2 h) |
+
+Publicar **calculadora web** antes de campaña paid. Contabilidad completa y Siigo: módulo/integración aparte.
+
+## 6. Canales y metas (12 meses)
+
+| Canal | Acción | Meta |
+| --- | --- | --- |
+| Outbound | Lista administradoras 2–15, LinkedIn, referidos | 15–25 demos/mes |
+| Contadores | Programa aliado 15 % año 1 MRR referido | 2 despachos piloto Bogotá |
+| Consejo | Webinar PQRS/mora trimestral | 50 MQL/año |
+| SEO | Clusters 90 días (ver debate CMO rodada 6) | 8–12 demos org/mes al mes 4 |
+| IoT | 1 integrador portería referencia | 5 leads calificados/trim |
+
+## 7. Residente y adopción
+
+- App residente **incluida** en contrato B2B; sin paywall de funciones core.
+- Sin Golden Pass / monetización B2C año 1.
+- KPI contractual sugerido: **\>60 % unidades activas** a 90 días post go-live.
+
+## 8. SEO 90 días (calendario)
+
+| Semanas | Cluster | CTA |
+| --- | --- | --- |
+| 1–2 | Portería / QR | Demo portería |
+| 3–4 | PQRS Ley 675 | Lead magnet checklist |
+| 5–6 | Cartera / paz y salvo | Webinar contador |
+| 7–8 | Comparativa software PH CO | Calculadora |
+| 9–10 | Multi-administradora | Deck portafolio |
+| 11–12 | MQTT / acceso | Guía integrador |
+
+KPI: 20–30 keywords top 20; 3 backlinks de calidad (cámara, contador, integrador).
+
+## 9. Materiales de venta (checklist)
+
+- [ ] Pitch 30 s administrador y consejo (en debate CMO).
+- [ ] Deck dos tracks (portafolio vs conjunto único).
+- [ ] One-pager contador aliado.
+- [ ] Tabla comparativa módulos (factual, disclaimer).
+- [ ] FAQ objeciones (sección Crítico del debate).
+
+## 10. Métricas norte
+
+| Métrica | Definición |
+| --- | --- |
+| Copropiedades activas | Tenant con ≥1 login administración/semana |
+| Adopción residente | Unidades con app activa / unidades totales |
+| Time-to-value | Días hasta primer visitante QR + primer PQRS cerrado |
+| CAC payback | Meses hasta recuperar CAC en MRR neto |
+
+## 11. Riesgos GTM
+
+| Riesgo | Mitigación |
+| --- | --- |
+| Marca desconocida | Pilotos con testimonio; nicho 2–15 conjuntos |
+| Comparación precio SIPHO bajo | TCO + tabla por unidad |
+| Promesas legales en PQRS | Copy revisado por abogado; plazos como “plantilla configurable” |
+| Venta ARPA sin dashboard maduro | SLA onboarding; no vender asambleas NIIF en v1 comercial |
+
+---
+
+*Sincronizar con cambios en debate-cmo.md. Implementación de producto (API, portal, integrations) queda fuera de este documento.*
