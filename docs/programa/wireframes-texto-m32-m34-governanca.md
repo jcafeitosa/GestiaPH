@@ -165,3 +165,125 @@ Admin crea licitación #2026-0XX
 Si competidor solo ofrece «subir 3 cotizaciones PDF»:
   marcar en matriz-demo eje T = D parcial, no full workflow.
 ```
+
+---
+
+---
+title: Wireframes texto — M32 rendición, M33 SAC, M34 compliance
+status: draft
+locale_producto: es-CO
+---
+
+# Wireframes texto — governança e serviço (M32–M34)
+
+## W-M32-1 — Rendición periodo (DB-B `/admin`)
+
+```
+[Copropiedad: Torres del Parque]  [Periodo: 2026-Q3]  Estado: Pendiente consejo
+
+Tabs: Resumen | Ingresos | Egresos | Conciliación | Anexos | Historial versiones
+
+[Resumen]
+  Semáforo conciliación: VERDE
+  Botones: [Enviar a consejo] [Vista previa PDF] [Certificar contador →]
+
+Panel checklist paquete:
+  [x] Estados NIIF (M13)
+  [x] Presupuesto vs real
+  [ ] Extracto banco firmado (adjuntar)
+  [x] Informe PQRS SLA
+
+Sidebar: Comentarios consejo (vacío hasta envío)
+```
+
+## W-M32-2 — Portal transparencia (DB-E App Residente)
+
+```
+Transparencia · Torres del Parque
+
+Card: Rendición 2026-Q2 (Aprobada asamblea 15-ago)
+  Ver PDF resumen | Rubros de gasto (gráfico)
+
+Card: Presupuesto 2026 (lectura)
+Card: Licitaciones adjudicadas (3)
+  - Fumigación Ago — Proveedor XYZ — $X (sin detalle contractual)
+
+[Aviso] Datos personales y nómina no se publican según política consejo.
+```
+
+## W-M32-3 — Licitación matriz (DB-D `/consejo`)
+
+```
+Licitación #2026-014 — Mantenimiento ascensores
+Cierre: 2026-12-20 17:00 | Estado: Evaluación
+
+[Declarar conflicto interés] (obligatorio antes de puntuar)
+
+Tabla comparativa (sobre abierto tras cierre):
+  Proveedor | Precio | Plazo | Póliza | Puntaje | Evaluador
+  AscenCo   | ...    | ...   | OK     | 87      | Pres.consejo
+
+Voto: [Adjudicar AscenCo] [Declarar desierta] [Devolver a admin]
+Audit: Sobre abierto por user@ — 2026-12-21 09:01
+```
+
+## W-M33-1 — SAC residente (DB-E)
+
+```
+Ayuda · Mi conjunto
+
+FAQ: Pagos | Reservas | App
+[¿No encontraste respuesta? Abrir ticket]
+
+Ticket #8821 — Pago no reflejado
+Estado: En proceso | SLA resolución: 18h restantes
+Hilo: ... agente admin_ph ...
+
+[Escalación] Solo lectura: «Tu ticket es del conjunto; contacto administradora externa vía admin PH»
+```
+
+## W-M33-2 — SAC plataforma (DB-A → escalado L0)
+
+```
+Portfolio · Administradora ABC — Ticket escalado desde Conjunto Norte #9902
+
+Categoría: Wompi webhook / pago duplicado
+Enlace read-only: PaymentIntent … (PII enmascarado)
+[Responder a administradora] [Escalar ingeniería L0] [Cerrar con causa]
+```
+
+## W-M33-3 — Cola SAC-L0 (DB-0 `/platform`)
+
+```
+Soporte GestiaPH — Cola L0 (P1: 2)
+
+Ticket #10021 SaaS factura incorrecta — Cliente L1: ABC Admin
+SLA 1h: OK | Asignado: platform_support_01
+
+Panel lateral: KB-0 artículo «Ajuste factura SaaS»
+[Iniciar sesión soporte auditada en tenant] (solo superadmin + motivo)
+```
+
+## W-M34-1 — Semáforo compliance (DB-B)
+
+```
+Cumplimiento — Torres del Parque
+Global: 78% (12 ítems vencidos)
+
+LEY675-GOV ██████░░ 75%
+HABEAS-1581 ████████ 100%
+DIAN-OPS ████░░░░ 50%  → [Ir a cola FE M13]
+CONTRATACION ███████░ 90%
+
+Próximo vencimiento: Control extintores — 3 días (M21 enlace)
+```
+
+## W-M34-2 — Declaración conflicto (modal DB-D)
+
+```
+Antes de votar adjudicación #2026-014
+
+¿Tiene relación con algún oferente? (Sí/No)
+Si Sí: [parentesco | proveedor | otro] + descripción
+[Abstenerse y registrar] — no podrá puntuar matriz
+```
