@@ -231,3 +231,102 @@ locale_producto: es-CO
 ## Aislamiento
 
 Todo widget y métrica filtra por políticas en [blueprint RLS](../architecture/blueprint-tenant-rls.md).
+
+---
+
+---
+title: Modelo clientes — dashboards integrados (DB-A / DB-B)
+status: accepted
+locale_producto: es-CO
+last_updated: 2026-12-08
+owner: COO
+note: M21–M26 = integraciones main (Wompi, DIAN, WhatsApp…); SLA ops usa M3–M7, M15–M17.
+references:
+  - dashboards-personas.md
+  - ../product/modulo-empresa-administradora.md
+  - ../product/departamento-administrativo-operaciones.md
+---
+
+# Dashboards integrados — administradora vs conjunto
+
+Dos perfiles de **cliente operativo** comparten módulos (M3–M7, M11, M15–M16) pero con **SLA, agregación y runbooks** distintos. Complementa widgets M29–M30 (main) sin duplicar rutas.
+
+## Perfiles
+
+| ID | Cliente | Quién opera día a día | Vista principal | Alcance datos |
+| --- | --- | --- | --- | --- |
+| **DB-A** | **Conjunto único** (autogestionado o con administrador externo) | Administrador PH + portería del conjunto | `/admin` una `coproperty_id` | Una sede; sin ranking entre conjuntos |
+| **DB-B** | **Empresa administradora** multi-sede | Director + coordinador operaciones + administradores por conjunto | `/director` + `/admin` con selector | Portfolio N copropiedades; SLA por sede y **consolidado** |
+
+```mermaid
+flowchart LR
+  subgraph DBA [DB-A — una sede]
+    A1[Admin PH]
+    A2[Portería]
+    A3[Staff mantenimiento]
+  end
+  subgraph DBB [DB-B — administradora]
+    B1[Director portfolio]
+    B2[Coord. operaciones]
+    B3[Admin PH por conjunto]
+    B4[Portería por sede]
+  end
+  M3[M3 Portería] --> DBA
+  M3 --> DBB
+  M14[M14 Dashboards] --> DBA
+  M14 --> DBB
+```
+
+## Widgets operativos (extensión COO)
+
+Además de [dashboards-personas.md](dashboards-personas.md) (W-A*, W-D*), el COO define:
+
+### DB-A — Administrador PH (sede)
+
+| Widget | Fuente | SLA visual |
+| --- | --- | --- |
+| OT abiertas críticas | M11 | Rojo si > 48 h sin asignar |
+| Paquetes pendientes entrega | M4 | Ámbar si > 72 h en bodega |
+| Reservas hoy / conflictos | M7 | Rojo si doble reserva detectada |
+| Activos en mantenimiento | M15 | Conteo por categoría |
+| Contratos proveedor por vencer | M16 | 30 / 15 / 7 días |
+
+### DB-B — Director / coordinador operaciones
+
+| Widget | Fuente | Notas |
+| --- | --- | --- |
+| Ranking SLA portería 24 h | M3 agregado | Por `coproperty_id`; drill-down |
+| Paquetes rezagados por sede | M4 | Ordenar por antigüedad |
+| OT vencidas por conjunto | M11 | Excluye OT «programada» futura |
+| Incidentes MQTT sin cerrar | M12 → M11 | Handoff técnico CSO; COO ve conteo operativo |
+| Proveedores en incumplimiento | M16 | Contrato + OT atrasada |
+
+**Regla:** agregados DB-B **nunca** mezclan bitácora detallada de portería en una sola lista infinita; siempre **desglose por sede** al expandir (paridad debate CPO — RBAC).
+
+## SLA operación conjunto (definición COO)
+
+| Proceso | DB-A (config default) | DB-B (empresa administradora) |
+| --- | --- | --- |
+| Registro ingreso visitante walk-in | ≤ 3 min desde llegada a portería | Igual por sede; **meta portfolio:** % sedes bajo meta |
+| Entrega paquete al residente | ≤ 48 h desde recepción (excepto retención legal) | Reporte semanal por sede |
+| Respuesta OT emergencia (agua, eléctrico) | Asignación ≤ 2 h; cierre según tipo | Director ve OT críticas sin asignar en cualquier sede |
+| Cierre turno portería | Checklist 100 % antes de relevo | Plantilla replicable N conjuntos |
+| Reserva — confirmación | Automática si reglas ok; conflicto ≤ 15 min resolución | Políticas por plantilla empresa |
+
+Parametrización por `coproperty_id`; la administradora (DB-B) puede **empujar plantillas** sin sobrescribir excepciones documentadas del conjunto.
+
+## Integración departamentos (DPT)
+
+| Depto producto | Dashboard |
+| --- | --- |
+| DPT-02 Operaciones sede | DB-A widgets operativos |
+| DPT-07 Coordinación multi-sede | DB-B consolidado + selector |
+| DPT-09 Mantenimiento / activos | OT + patrimonio |
+| DPT-10 Proveedores | Cartera contratos + compras |
+
+Ver [modelo-departamentos-perfil-cliente.md](../product/modelo-departamentos-perfil-cliente.md).
+
+## Fuera de alcance COO (handoff CSO)
+
+- Política de retención CCTV, biometría, export forense → **CSO** (`debate-cso.md`, OPS-WF01); **M21 main** = Wompi titular, no seguridad.
+- Respuesta a intrusión perimetral → runbook CSO; COO solo recibe **tarea** en M11 si afecta operación diaria.
