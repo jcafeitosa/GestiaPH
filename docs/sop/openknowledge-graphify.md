@@ -1,5 +1,9 @@
 # SOP — OpenKnowledge + Graphify
 
+## 0. Orquestração CEO (workers Orca)
+
+Antes de `worker-start` no programa GestiaPH: [agent-orchestration-orca.md](agent-orchestration-orca.md) e skills **orchestration** / **orca-cli**.
+
 ## 1. OpenKnowledge (`brain/`)
 
 1. `bun run brain:bootstrap` na primeira vez.

@@ -17,7 +17,8 @@ Marca comercial adoptada para la plataforma SaaS de **propiedad horizontal** (me
 | Imágenes GHCR | `ghcr.io/jcafeitosa/gestiaph-api`, `gestiaph-web` |
 | Issues / PR | prefijo `GPH-*` |
 
-**Tagline (es-CO):** *Gestión inteligente para tu copropiedad.*
+**Tagline (es-CO):** *Gestión inteligente para tu copropiedad.*  
+**Propuesta ampliada (es-CO):** *Propiedad horizontal con contabilidad, facturación DIAN y estados NIIF — todo en un solo lugar.*
 
 Investigación y alternativas: [marca-neutra-dominios.md](marca-neutra-dominios.md).
 
