@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@gestiaph/contracts": "file:../../packages/contracts",
-    "@tanstack/react-query": "^5.90.2",
+    "@tanstack/react-query": "^5.108.7",
     "better-auth": "^1.7.30",
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
