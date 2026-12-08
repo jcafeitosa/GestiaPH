@@ -948,3 +948,28 @@ Criterio red team: **GO** = puede iniciarse implementación con gates asignados 
 Hallazgos **alta** abiertos deben reflejarse en [critico-consolidado.md](../critico-consolidado.md). Sincronizar con debates CTO y Legal cuando `posicionamento-soma-competidores.md` y `ceo-orquestracao.md` se versionen.
 
 *Mantenimiento:* actualizar tras cada debate de rol; incrementar `last_updated`.*
+
+---
+
+---
+title: Debate — Agente Crítico (síntese)
+status: draft
+---
+
+# Debate Crítico — posición de referência
+
+O agente **Crítico** valida propostas dos outros papéis antes da decisão CEO.
+
+## Critérios recorrentes
+
+1. **Consentimiento y legal:** ningún traspaso sin acta y sin revocación explícita de acceso saliente.
+2. **Tenant:** mezclar datos entre `coproperty_id` o atar Wompi solo a `management_company_id` — **veto**.
+3. **Scope MVP:** no prometer cartera completa ni facturación electrónica en onboarding día 1 sin CFO sign-off.
+4. **SLA:** métricas 30/60/90 deben ser medibles con eventos de producto, não promessas vagas.
+
+## Decisões pendentes para rodadas CCS
+
+- ¿P-AUTO puede convertirse a P-ADM sin recrear `coproperty_id`? (preferência: sí, solo cambio `management_mode` + M31 lite)
+- ¿Doble lectura saliente post-corte por cuántos días? (propuesta Crítico: 30 días, solo documentos y PQRS cerrados)
+
+Este archivo es **entrada** para [debate-ccs.md](debate-ccs.md) rodada 6 y proposta ao Crítico.

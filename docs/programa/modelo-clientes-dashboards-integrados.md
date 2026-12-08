@@ -202,3 +202,32 @@ Metas **configurables** por `coproperty_id`; copy marketing es-CO qualitativo ha
 - [Departamentos y perfiles](../product/modelo-departamentos-perfil-cliente.md)
 - [Catálogo M14](../programa/catalogo-modulos.md)
 - ADR-001 multi-tenant RLS
+
+---
+
+---
+title: Modelo de clientes y dashboards integrados
+status: draft
+locale_producto: es-CO
+---
+
+# Modelo de clientes y dashboards integrados
+
+## Tipos de cliente (tracks onboarding)
+
+| Código | Cliente | `management_company_id` | Dashboard principal |
+| --- | --- | --- | --- |
+| **P-ADM** | Empresa administradora L1 | Sí (propia) | Portafolio N copropiedades |
+| **P-COP** | Copropiedad bajo administradora | Vía vínculo ACTIVE | Operación conjunto (scoped) |
+| **P-AUTO** | Conjunto autogestionado | No (`SELF`) | Consejo + operación interna |
+| **P-CTR** | Contratista / integrador (portería IoT) | Opcional | Acceso por conjunto delegado |
+
+## Dashboards integrados (visión)
+
+- **L1:** salud del portafolio (onboarding %, PQRS SLA, M31 abiertos).
+- **Conjunto:** portería, PQRS, comunicaciones (módulos prioritarios mercado CO).
+- **CS interno GestiaPH:** cola única por track P-* y casos M31.
+
+## Aislamiento
+
+Todo widget y métrica filtra por políticas en [blueprint RLS](../architecture/blueprint-tenant-rls.md).

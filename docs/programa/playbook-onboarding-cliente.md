@@ -143,3 +143,109 @@ Eventos objetivo post-E0: `first_visitor_checkin`, `pqrs_created`.
 - [Modelo clientes dashboards](modelo-clientes-dashboards-integrados.md)
 - [Wireframes M31](wireframes-texto-m31-traspaso-administradora.md)
 - [Blueprint tenant RLS](../architecture/blueprint-tenant-rls.md)
+
+---
+
+---
+title: Playbook CS — Onboarding de cliente GestiaPH
+status: accepted
+locale_producto: es-CO
+---
+
+# Playbook operativo — Onboarding de cliente (CS)
+
+Documento **operativo** para Customer Success L1/L2/L3. Mensajes al cliente en **es-CO**.
+
+## 1. Clasificación inicial (24 h)
+
+| Señal | Track | Owner CS |
+| --- | --- | --- |
+| NIT empresa + varias copropiedades | **P-ADM** | CCS L2 portafolio |
+| Una copropiedad + administradora externa ya definida | **P-COP** | CCS L1 conjunto |
+| Consejo sin administradora externa | **P-AUTO** | CCS L1 autogestionado |
+| Solo hardware / portería IoT | **P-CTR** | CCS L3 + CTO |
+
+Registrar en CRM interno: `management_company_id` (si aplica), lista `coproperty_id`, plan comercial.
+
+## 2. P-ADM — Administradora (N copropiedades)
+
+### Fase A — Cuenta L1 (días 0–7)
+
+1. Kickoff: owner, alcance N conjuntos, calendario 30/60/90.
+2. Crear empresa administradora y usuarios (owner, operaciones, cartera).
+3. Plantilla de datos por copropiedad (unidades, coeficientes, contactos).
+
+### Fase B — Por copropiedad (paralelo)
+
+Por cada conjunto:
+
+- [ ] Alta `coproperty_id` + vínculo `coproperty_management` = `PENDING_ONBOARDING`
+- [ ] Import unidades / copropietarios
+- [ ] Usuarios consejo y portería
+- [ ] [Checklist Wompi](../integrations/checklist-onboarding-wompi-coproperty.md) si aplica pagos en línea
+- [ ] Pasar a `ACTIVE` cuando portería **o** PQRS en uso real
+
+### Fase C — Primer valor
+
+| Día | Entregable CS |
+| --- | --- |
+| 30 | ≥1 copropiedad en producción (portería o PQRS) |
+| 60 | 50% copropiedades con ≥3 usuarios activos/semana |
+| 90 | Plan cartera o integración contable (si contratado) |
+
+## 3. P-AUTO — Conjunto autogestionado
+
+- `management_mode = SELF`; sin `management_company_id`.
+- Onboarding **único** conjunto: consejo + portería + PQRS.
+- Oferta L1: si contratan administradora después → abrir **M31 lite** (mismo `coproperty_id`).
+
+**vs bajo L1:** P-AUTO no ve portafolio; permisos admin locales. SLA 30 días: mismo hito operativo (portería o PQRS).
+
+## 4. P-COP — Copropiedad bajo administradora existente
+
+- No duplicar L1; invitar usuarios del conjunto con rol scoped.
+- Coordinación con contacto P-ADM del portafolio.
+- Wompi siempre por `coproperty_id`.
+
+## 5. M31 — Cambio / traspaso de administradora
+
+CS abre caso tipo `M31` y sigue módulo producto:
+
+[modulo-cambio-administradora.md](../../product/modulo-cambio-administradora.md)
+
+### CS — checklist resumido
+
+1. Triple consentimiento (acta, saliente, entrante).
+2. Paquete exportación datos (plantilla G-MIGRATION-ADMIN).
+3. Fecha T0 y corte fiscal (escalar CFO).
+4. Handoff Wompi (escalar si cambia beneficiario).
+5. Cutover `management_company_id` (escalar CTO); comunicación es-CO a copropietarios.
+6. Cierre caso + NPS a 7 días.
+
+### Escalamiento
+
+| Tema | Rol |
+| --- | --- |
+| Actas, PII, retención | Legal |
+| Períodos fiscales, conciliación | CFO |
+| RLS, webhooks, MQTT | CTO |
+
+## 6. Plantillas de comunicación (es-CO)
+
+**Bienvenida P-ADM:** «Bienvenidos a GestiaPH. Su portafolio de copropiedades queda bajo la cuenta {empresa}. Próximo paso: cargar la información del primer conjunto.»
+
+**M31 go-live:** «Le informamos que a partir del {fecha} la administración de su copropiedad está a cargo de {administradora entrante}. Los pagos en línea {siguen igual / se actualizan según instructivo adjunto}.»
+
+## 7. SLA CS internos
+
+| Prioridad | Primera respuesta | Resolución objetivo |
+| --- | --- | --- |
+| Bloqueo onboarding | 4 h hábiles | 2 días |
+| M31 en DATA_EXPORT | 4 h | según plan proyecto |
+| Incidente pagos post-M31 | 1 h | 4 h |
+
+## Referencias
+
+- [Blueprint RLS](../../architecture/blueprint-tenant-rls.md)
+- [Empresa administradora](../../product/modulo-empresa-administradora.md)
+- [M28 Directorio](../../product/modulo-directorio-administradoras-licenciadas.md)

@@ -100,3 +100,41 @@ Registrar en almacén cifrado futuro `coproperty_wompi_credentials` (shell **DB-
 - [catalogo-modulos.md](../programa/catalogo-modulos.md) — M8, M9
 - [judge-avaliacao-decisoes.md](../programa/judge-avaliacao-decisoes.md) — D1 (canónico main)
 - Wompi: [ambientes y llaves](https://docs.wompi.co/docs/colombia/ambientes-y-llaves/), [eventos](https://docs.wompi.co/docs/colombia/eventos/)
+
+---
+
+---
+title: Checklist — Onboarding Wompi por copropiedad
+status: draft
+locale_producto: es-CO
+---
+
+# Checklist — Onboarding Wompi (por `coproperty_id`)
+
+Medios de pago en línea para **cuotas de administración**. El titular del comercio es la **copropiedad** (o representante legal documentado), independiente de la administradora de turno.
+
+## Pre-requisitos
+
+- [ ] `coproperty_id` activo en GestiaPH
+- [ ] Documentos del conjunto (Cámara de comercio / RUT según aplique)
+- [ ] Cuenta bancaria de desembolso aprobada por consejo
+- [ ] Contacto financiero y correo de notificaciones Wompi
+
+## Alta inicial
+
+- [ ] Crear / vincular comercio Wompi asociado a `coproperty_id`
+- [ ] KYC completado en pasarela
+- [ ] Webhook de confirmación apuntando a entorno GestiaPH (staging → prod)
+- [ ] Prueba cobro y reverso en sandbox
+
+## M31 — Cambio de administradora
+
+- [ ] Confirmar si el **MID/comercio** permanece (mismo titular) o se recrea
+- [ ] Si cambia beneficiario: ventana de mantenimiento comunicada a copropietarios (es-CO)
+- [ ] Actualizar `payment_merchant` en blueprint; CS marca PAYMENT_HANDOFF en caso M31
+- [ ] Conciliación primer ciclo completo post-cutover
+
+## Referencias
+
+- [M31 — Cambio de administradora](../product/modulo-cambio-administradora.md)
+- [Blueprint RLS](../architecture/blueprint-tenant-rls.md)

@@ -173,3 +173,42 @@ Listados patrocinados M28 forman parte de **DPT-16**; **sin** tracking programá
 
 - [debate-cco.md](../programa/debates/debate-cco.md) — rodada 3
 - [debate-legal.md](../programa/debates/debate-legal.md)
+
+---
+
+---
+title: Módulo M28 — Directorio de administradoras licenciadas
+status: draft
+locale_producto: es-CO
+---
+
+# M28 — Directorio de administradoras licenciadas
+
+Marketplace **opt-in** donde **copropiedades** (consejo / asamblea) pueden descubrir **administradoras** verificadas por GestiaPH y **administradoras** pueden publicar perfil y capacidad.
+
+## Objetivo
+
+- Reducir fricción en **cambio de administradora** y primer contrato de administración externa.
+- No sustituye due diligence legal del consejo; facilita **introducción y trazabilidad** hasta M31.
+
+## Estados de licencia en directorio
+
+| Estado | Significado |
+| --- | --- |
+| `DRAFT` | Perfil incompleto; no visible. |
+| `PENDING_REVIEW` | Validación GestiaPH (documentos, referencias). |
+| `LICENSED` | Visible; badge “Administradora verificada”. |
+| `SUSPENDED` | Incumplimiento o disputa activa. |
+
+## Flujo hacia M31
+
+1. Conjunto publica intención (opcional, anónimo hasta match).
+2. Administradora entrante y conjunto negocian fuera o dentro de GestiaPH (MVP: fuera).
+3. Al firmar contrato: se abre caso **M31** con `management_company_id` entrante pre-cargado desde directorio.
+
+## RLS / datos
+
+- Perfil público: solo campos de marketing acordados.
+- Métricas operativas (N conjuntos, SLA interno): solo `management_company_id` owner y staff auditado.
+
+Ver [blueprint tenant/RLS](../architecture/blueprint-tenant-rls.md).

@@ -124,3 +124,51 @@ Ver matriz completa **P-ADM / P-COP / P-AUTO / P-CON / P-OTR** en [modelo-depart
 - [Pagos residente](modulo-pagos-residente.md)
 - [Competencia PH Colombia](competencia-ph-colombia.md)
 - [Arquitectura](../architecture/overview.md)
+
+---
+
+---
+title: Módulo — Empresa administradora (L1)
+status: draft
+locale_producto: es-CO
+---
+
+# Empresa administradora (L1)
+
+Cuenta **GestiaPH** para una **empresa de administración de propiedad horizontal** que gestiona **una o más copropiedades** desde un mismo panel.
+
+## Objetivo
+
+- Onboarding único de la administradora (KYC, usuarios, permisos).
+- Alta de copropiedades (N conjuntos) sin duplicar identidad corporativa.
+- Reportes consolidados y handoff estándar a módulos operativos (portería, PQRS).
+
+## Entidades (referencia)
+
+| Entidad | Clave | Notas |
+| --- | --- | --- |
+| Empresa administradora | `management_company_id` | NIT, razón social, contacto CS. |
+| Vínculo conjunto | `coproperty_management` | Estado: `PENDING_ONBOARDING`, `ACTIVE`, `SUSPENDED`, `TRANSFERRING` (M31), `TERMINATED`. |
+| Copropiedad | `coproperty_id` | Siempre el aislamiento primario; ver [blueprint RLS](../architecture/blueprint-tenant-rls.md). |
+
+## Onboarding (resumen)
+
+Ver playbook operativo: [playbook-onboarding-cliente.md](../programa/playbook-onboarding-cliente.md) — track **P-ADM**.
+
+1. Contrato comercial y plan (copropiedades incluidas / overage).
+2. Usuario owner + roles (operaciones, cartera, soporte).
+3. Por cada copropiedad: datos legales, unidades, coeficientes, usuarios consejo.
+4. Checklist transversal pagos: [checklist Wompi](../integrations/checklist-onboarding-wompi-coproperty.md).
+
+## Relación con otros módulos
+
+- **M28 — Directorio:** visibilidad opcional en marketplace de conjuntos que buscan administradora.
+- **M31 — Cambio:** cuando un conjunto **entra** o **sale** del portafolio; consentimiento tripartito obligatorio.
+
+## KPI CS (primer valor)
+
+| Día | Hito |
+| --- | --- |
+| 30 | Portería o PQRS en producción en ≥1 copropiedad. |
+| 60 | ≥50% copropiedades del contrato con usuarios activos. |
+| 90 | Cartera o integración contable piloto (si contratado). |
