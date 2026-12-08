@@ -354,3 +354,141 @@ flowchart TD
 ---
 
 *Solo documentación. Crítico simulado por rodada/gate en debate-cco (anexo gates).*
+
+---
+
+---
+title: Crítico consolidado — gates red team GestiaPH
+status: draft
+locale: es-CO
+last_updated: 2026-12-08
+owner_role: critic
+references:
+  - docs/programa/debates/debate-critic.md
+  - docs/programa/debates/debate-cto.md
+  - docs/programa/debates/debate-legal.md
+---
+
+# Consolidado red team — tabla de gates
+
+Vista única para CEO/programa: **gates** que bloquean GO comercial o GA de épica. El Crítico actualiza esta tabla tras debates transversales; responsable de cierre es el rol indicado (no el Crítico).
+
+**Leyenda estado:** `abierto` | `en progreso` | `cumplido` | `waived` (solo con registro CEO + riesgo aceptado)
+
+---
+
+## Tabla de gates (actualizada 2026-12-09)
+
+| Gate | Dimensión | Criterio GO (resumen) | Estado | Evidencia / puntero (snapshot) | Épicas bloqueadas | Owner |
+| --- | --- | --- | --- | --- | --- | --- |
+| **G-TENANT** | Seguridad multi-tenant | RLS en dominio; test fuga CI merge blocker; prefijo tenant Redis/MQTT | `abierto` | [ADR-001](../architecture/adr/ADR-001-multi-tenant-rls.md); **falta** job CI en repo | GA E1–E6 | CTO |
+| **G-STAGING** | Infra | Staging Compose espelho antes día 45 | `abierto` | [blueprint](../architecture/blueprint-desenvolvimento.md) E0; **falta** ambiente nomeado | Prod MQTT/auth | CTO / Ops |
+| **G-LEGAL-MKT** | Legal / marketing | Checklist [debate-legal](debates/debate-legal.md) R5; sin claims Ley 675/DIAN | `abierto` | Checklist em draft; [brief asesor](debates/brief-revision-asesor-legal-co.md) listo; **falta** dictamen abogado | Marketing público | CMO + Legal ext. |
+| **G-LEGAL-MSA** | Contratos | MSA es-CO + anexo 1581 antes 1.er pagador | `abierto` | [debate-legal](debates/debate-legal.md); **falta** MSA revisado | Ventas B2B | Legal ext. + CFO |
+| **G-LEGAL-ASM** | Asambleas | Disclaimers acta/modalidad; checklist abogado | `abierto` | Copy draft en debate-legal; **falta** acta tipo | GA E5 | Legal + CPO |
+| **G-LEGAL-PQRS** | PQRS | Plazos configurables; matriz tipos→plazo firmada | `abierto` | [debate-legal](debates/debate-legal.md) + M5 catálogo; **falta** matriz firmada | GA E2 | Legal + CPO |
+| **G-FISC** | DIAN / NIIF | ADR FE; habilitación sandbox por `coproperty_id` | `en progreso` | [ADR-003](../architecture/adr/ADR-003-dian-strategy.md); Judge **D2** shortlist 2 PT + SLA — **falta** RFP assinado + piloto | GA E4 | CFO + CTO |
+| **G-PAY** | Pagos / wallets | PSP CO; tokenización; recibo ≠ FE | `en progreso` | [ADR-002](../architecture/adr/ADR-002-wompi-payment-flow.md); Judge **D1** NIT copropiedad titular — **falta** contrato/KYC piloto | GA E4/E6 pagos | CFO + CTO |
+| **G-OPS** | Soporte | Runbook P1 portería/MQTT; export/offboarding | `en progreso` | [debate-critic](debates/debate-critic.md) R9; runbook **borrador** — ver R9-H2 | E1 GA SLA | CMO / Ops |
+| **G-HW-OEM** | Hardware | 1 OEM ref certificado; mTLS; firmware cerrado | `en progreso` | [ADR-004](../architecture/adr/ADR-004-access-oem-adapters.md); Judge **D4/D5** edge + MQTT — **falta** acta lab medida | GA E6 | Integrações + CTO |
+| **G-IA** | IA | Grounded; human-in-the-loop; ADR proveedor | `abierto` | [debate-critic](debates/debate-critic.md) R6; **falta** ADR IA | GA IA | CPO + CTO |
+| **G-SCOPE** | Producto | Capas A/B/C + exclusions; acta CEO | `cumplido` | [acta-g-scope-ceo.md](acta-g-scope-ceo.md); [posicionamento §4.1](../product/posicionamento-soma-competidores.md); Judge 2026-12-08 | RFP «soma» | CPO + CEO |
+| **G-COVERAGE** | Producto / competencia | 26 vendors CO + patrones LATAM mapeados a M1–M34 y U1–U68; matriz C-001–C-082; moats **D15–D18** | `cumplido` | [cobertura-100-concorrentes.md](../product/cobertura-100-concorrentes.md) 2026-12-08 | Narrativa «gap» vs competidor | CPO + CEO |
+| **G-MEDIA** | Medios indoor | Avisos legales cartelería; sin ads programáticos por defecto; acta si slots comerciales | `abierto` | [modulo-medios-indoor.md](../product/modulo-medios-indoor.md); **falta** revisión legal copy | GA M20 / slots comerciales | Legal + CPO |
+| **G-LEGAL-OPS** | Jurídico operativo / convivencia | Tipos expediente, comparendos, plantillas sin sobrepromesa; multas a cartera solo con acta | `abierto` | [modulo-gestion-juridica.md](../product/modulo-gestion-juridica.md), [modulo-convivencia-sanciones.md](../product/modulo-convivencia-sanciones.md); **falta** revisión abogado | GA M22, M25 | Legal + CPO |
+| **G-LEGAL-COBRANZA** | Asesoría / cobranza dashboards | Modos L1 proveedor vs L2 directo; honorarios y % con tope; judicial con acta; sin «recuperación garantizada» | `en progreso` | [plantilla-contrato-servicios-juridico-cobranza-l1-l2.md](../product/plantilla-contrato-servicios-juridico-cobranza-l1-l2.md) borrador **R35** | GA centro jurídico M22/M8 | Legal + CFO + CPO |
+| **G-MOBILE-STORE** | Apps tienda | Privacy es-CO; cuenta demo review; 2 apps/OS; wallets según G-PAY | `abierto` | [modulo-apps-moviles-nativas.md](../product/modulo-apps-moviles-nativas.md); **falta** binaries | GA E3/E5 móvil | CPO + CTO |
+| **G-RH-LABORAL** | Talento humano | Copy UI y exportes sin prometer nómina/PILA sustituta | `abierto` | [departamento-rh-recursos-humanos.md](../product/departamento-rh-recursos-humanos.md) | GA DPT-05 | Legal + CPO |
+| **G-PLATFORM-ADMIN** | Console DB-0 `/platform` | Roles L0 separados de L1/L2; sesión soporte auditada; PII enmascarada; API `platform/*` | `abierto` | [dashboard-plataforma-saas.md](dashboard-plataforma-saas.md) | GA console interno | CTO + Crítico |
+| **G-MARKETPLACE** | Vitrine / directorio admin | Opt-in Habeas Data; no certificación falsa; patrocinio etiquetado | `abierto` | [modulo-ecossistema-marketplace.md](../product/modulo-ecossistema-marketplace.md) | GA M27–M28 | Legal + CPO |
+| **G-ADS** | Publicidad y parceiros | Contenido patrocinado; aprobación conjunto; restricciones sectoriales | `abierto` | [modulo-plataforma-publicidad-ads.md](../product/modulo-plataforma-publicidad-ads.md) | GA M29–M30 | Legal + CMO + CPO |
+| **G-MIGRATION-ADMIN** | Traspaso administradora | Triple consentimiento; acta adjunta; corte contable; playbook soporte | `abierto` | [modulo-cambio-administradora.md](../product/modulo-cambio-administradora.md) | GA M31 | Legal + CTO + CFO |
+| **G-DPA-BIO** | Datos visitantes | Bio off default; retención; avisos portería | `abierto` | [debate-legal](debates/debate-legal.md); **falta** avisos aprobados | GA biometría | Legal + CPO |
+| **G-ACCOUNTABILITY** | Rendición / licitación | Plantillas rendición; umbrales compra sin sobrepromesa; portal transparencia | `en progreso` | [matriz-portal-transparencia-m32.md](../product/matriz-portal-transparencia-m32.md) borrador **R32**; falta dictamen Legal | GA M32 | Legal + CFO + CPO |
+| **G-SAC-TIER** | SAC multinivel | Colas L0/L1/L2 aisladas; escalamiento; PII enmascarada L0 | `en progreso` | [runbook-sac-l0.md](../ops/runbook-sac-l0.md) **R33** roster P0 explícito; falta acta Ops nombres | GA M33 (sin waiver) | CPO + CTO |
+| **G-COMPLIANCE-AUDIT** | Control interno | Checklists sin certificación ISO; audit append-only; retención 1581 | `en progreso` | [disclaimers-compliance-m34-ui.md](../product/disclaimers-compliance-m34-ui.md) borrador **R34** | GA M34 | Legal + CTO |
+
+---
+
+## Mapa gate → veredicto épica (snapshot)
+
+Fuente detallada: [debate-critic.md](debates/debate-critic.md) rodada 10.
+
+| Épica | Veredicto Crítico | Gates hard |
+| --- | --- | --- |
+| E0 | GO condicionado | G-TENANT, G-STAGING |
+| E1 | GO condicionado | G-TENANT, G-OPS (borrador) |
+| E2 | NO-GO GA / dev interno OK | G-LEGAL-PQRS, G-LEGAL-MKT, G-LEGAL-MSA |
+| E3 | GO condicionado | G-TENANT |
+| E4 | NO-GO | G-FISC, G-PAY, G-TENANT |
+| E5 | NO-GO | G-LEGAL-ASM, G-LEGAL-MKT |
+| E6 | NO-GO | G-HW-OEM, G-IA, G-PAY |
+
+---
+
+## Hallazgos alta — backlog transversal
+
+| ID | Tema | Mitigación corta | Gate |
+| --- | --- | --- | --- |
+| R1-H1 | Scope «soma» vs capacidad | Capas A/B/C en doc posicionamiento | G-SCOPE |
+| R2-H1 | FE DIAN como UI | ADR + partner + sandbox | G-FISC |
+| R3-H1 | Copy Ley 675 | Checklist marketing | G-LEGAL-MKT |
+| R6-H1 | IA sin grounding | RAG por tenant + bloqueos | G-IA |
+| R7-H1 | Ship sin RLS | Merge blocker CI | G-TENANT |
+| R8-H1 | TTM irreal | Roadmap público honesto | G-SCOPE |
+| R9-H2 | SLA portería | Runbook P1 | G-OPS |
+| R5-H2 | MQTT ACL | mTLS + pentest | G-HW-OEM |
+| **R32** | Portal rendición M32 | Matriz publicación + copy legal portal | G-ACCOUNTABILITY |
+| **R33** | SAC-L0 | Runbook + mascaramento PII + escalamiento | G-SAC-TIER |
+| **R34** | Checklists M34 | Disclaimers «no certificación» + retenção log | G-COMPLIANCE-AUDIT |
+| **R35** | Centro jurídico L1→L2 | Contrato tipo honorarios revisado abogado | G-LEGAL-COBRANZA |
+
+---
+
+## Flujo de decisión (gate)
+
+```mermaid
+flowchart TD
+  P[Propuesta GA épica o campaña] --> Q{¿Gate aplicable cumplido?}
+  Q -->|No| N[NO-GO — registrar en esta tabla]
+  Q -->|Sí| W{¿Severidad alta residual?}
+  W -->|Sí| C[GO condicionado + fecha re-review]
+  W -->|No| G[GO — actualizar estado gate]
+  N --> R[Escalar CEO / owner gate]
+```
+
+---
+
+## Historial de cambios
+
+| Fecha | Cambio |
+| --- | --- |
+| 2026-12-07 | Creación inicial; 13 gates; veredictos E0–E6 desde debate-critic |
+| 2026-12-08 | G-SCOPE: capas A/B/C en posicionamento §4.1; CEO R9–R10 en ceo-orquestracao |
+| 2026-12-09 | Crítico: columna evidencia/puntero; E2 gates alineados a catálogo; debate-critic R1-H2 mitigado doc |
+| 2026-12-08 | Worker critic confirma idle: docs alinhados (R9–R10, G-\*, E0–E6); CEO reply `msg_0f5be531a107`; gate item 4 pendente usuário |
+| 2026-12-08 | **Judge:** D1–D5 decididos; G-SCOPE cumplido doc; G-PAY/G-FISC/G-HW-OEM → en progreso — [judge-avaliacao-decisoes.md](judge-avaliacao-decisoes.md) |
+| 2026-12-08 | Revisão M32–M34; backlog **R32–R34**; [critico-revisao-m32-m34.md](critico-revisao-m32-m34.md) |
+| 2026-12-08 | **G-LEGAL-COBRANZA** — dashboards asesoría/cobranza L1 proveedor vs L2 directo |
+| 2026-12-08 | Borradores **R32–R35** en main; gates G-ACCOUNTABILITY, G-SAC-TIER, G-COMPLIANCE-AUDIT, G-LEGAL-COBRANZA → `en progreso` |
+| 2026-12-08 | **R33:** roster P0 explícito en runbook-sac-l0; GA bloqueado hasta acta Ops + Legal (sin waiver) |
+
+---
+
+*Próxima revisión:* cerrar gates **G-*** com owners (CTO: RLS/CI, Legal: MSA, CFO: piloto DIAN; Integrações: lab OEM). Base doc: [posicionamento-soma](../product/posicionamento-soma-competidores.md), 7 debates Orca, [debate-critic](debates/debate-critic.md). **G-SCOPE:** [acta-g-scope-ceo.md](acta-g-scope-ceo.md).
+
+---
+
+## Mandato CEO (pt-BR) — sem código
+
+**NO-GO implementação** até ordem explícita do usuário: apenas planejamento, debates e documentação. Veredictos E0–E6 acima aplicam-se a **GA comercial / código futuro**, não a trabalho doc atual.
+
+Template de rodada (obrigatório nos debates):
+
+```markdown
+## Crítico (rodada N)
+- **Riscos:**
+- **Evidência em falta:**
+- **Decisões:**
+- **Veredicto:** seguir | pausar | reduzir escopo
+```
