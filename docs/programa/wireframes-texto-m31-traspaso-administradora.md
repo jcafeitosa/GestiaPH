@@ -135,3 +135,46 @@ Jornada **J16**: [jornadas-usuario.md](jornadas-usuario.md).
 - [modulo-cambio-administradora.md](../../product/modulo-cambio-administradora.md)
 - [modelo-clientes-dashboards-integrados.md](modelo-clientes-dashboards-integrados.md) (fila M31)
 - [modulo-directorio-administradoras-licenciadas.md](../../product/modulo-directorio-administradoras-licenciadas.md)
+
+---
+
+---
+title: Wireframes texto — M31 traspaso administradora
+status: draft
+locale_producto: es-CO
+---
+
+# Wireframes (texto) — M31 traspaso
+
+## 1. Inicio caso M31
+
+- Título: «Cambio de administradora — {nombre copropiedad}»
+- Campos: administradora saliente, entrante (búsqueda M28 o manual), fecha T0 propuesta
+- Banner: «Se requieren tres consentimientos para continuar»
+
+## 2. Panel consentimiento tripartito
+
+- Tarjeta Conjunto: estado, subir acta, fecha quórum
+- Tarjeta Saliente: checkbox responsable legal + firma electrónica
+- Tarjeta Entrante: aceptación orden de servicio
+- CTA deshabilitado hasta triple OK
+
+## 3. Checklist migración
+
+- Lista 7 ítems (ver módulo M31) con owner y fecha
+- Export saliente: botón «Generar paquete» (solo lectura tras corte)
+
+## 4. Corte fiscal
+
+- Selector período, confirmación CFO (rol externo o ticket)
+- Mensaje es-CO: «Después del corte no se editan movimientos anteriores a T0»
+
+## 5. Wompi
+
+- Estado comercio, titular NIT, prueba cobro
+- Toggle mantenimiento cobros en línea
+
+## 6. Go-live RLS
+
+- Resumen: nuevo `management_company_id`, usuarios revocados saliente
+- Confirmación: «Activar administradora entrante» + plan rollback 24h

@@ -188,3 +188,96 @@ Términos versionados; gate **G-MIGRATION-ADMIN**.
 - [Directorio M28](modulo-directorio-administradoras-licenciadas.md)
 - [Modelo clientes y dashboards](../programa/modelo-clientes-dashboards-integrados.md)
 - [Cambio de contador y de abogado](modulo-cambio-contador-abogado.md)
+
+
+---
+
+---
+title: Módulo M31 — Cambio de administradora (traspaso)
+status: draft
+locale_producto: es-CO
+---
+
+# M31 — Cambio de administradora (traspaso)
+
+Proceso **gobernado** para transferir la operación de una **copropiedad** de una **administradora saliente** a una **entrante**, con **consentimiento tripartito** y trazabilidad auditable. Alineado a [blueprint tenant/RLS](../architecture/blueprint-tenant-rls.md).
+
+## Actores y consentimiento tripartito
+
+| Actor | Consentimiento | Evidencia mínima |
+| --- | --- | --- |
+| **Conjunto** (consejo o asamblea según estatutos) | Aprueba cambio y proveedor entrante | Acta / decisión con fecha y quórum |
+| **Administradora saliente** | Acepta cierre de mandato y ventana de exportación | Carta o check-out digital firmada |
+| **Administradora entrante** | Acepta recepción de datos y responsabilidades | Orden de servicio + usuario owner activo |
+
+Sin los **tres** consentimientos registrados, el caso M31 permanece en `BLOCKED_CONSENT`.
+
+## Máquina de estados (caso M31)
+
+```mermaid
+stateDiagram-v2
+  [*] --> DRAFT
+  DRAFT --> BLOCKED_CONSENT: falta tripartito
+  BLOCKED_CONSENT --> DATA_EXPORT: triple consent OK
+  DATA_EXPORT --> FISCAL_CUT: inventario validado
+  FISCAL_CUT --> PAYMENT_HANDOFF: período fiscal cerrado
+  PAYMENT_HANDOFF --> RLS_SWITCH: Wompi titular actualizado
+  RLS_SWITCH --> ACTIVE: go-live
+  ACTIVE --> [*]
+  DATA_EXPORT --> DISPUTE: conflicto datos
+  DISPUTE --> DATA_EXPORT: resuelto
+```
+
+## Checklist migración de datos
+
+| # | Ítem | Responsable | Notas RLS |
+| --- | --- | --- | --- |
+| 1 | Inventario de unidades y coeficientes | Saliente → Entrante | Lectura conjunto; sin cambiar `coproperty_id` |
+| 2 | Copropietarios / residentes / contactos | Saliente exporta; entrante importa | PII bajo mismo `coproperty_id` |
+| 3 | PQRS abiertos y histórico acordado | CS + entrante | Saliente solo lectura post-corte operativo |
+| 4 | Cartera y saldos a fecha de corte | CFO track + administradoras | Congelar en `fiscal_period.closed_at` |
+| 5 | Documentos (actas, reglamento, pólizas) | Legal + conjunto | Repositorio por `coproperty_id` |
+| 6 | Usuarios y roles portería / empleados | Entrante | Revocar tokens saliente en `RLS_SWITCH` |
+| 7 | Integraciones IoT / MQTT | CTO track | Rotación credenciales por conjunto |
+
+## Corte fiscal
+
+- Fecha **T0** acordada en acta; ninguna transacción de cartera con efecto anterior a T0 se edita tras cierre.
+- `fiscal_period` de la copropiedad: `closed_at = T0`; períodos abiertos solo bajo workflow Legal+CFO (excepción documentada).
+- Reportes de salida: estado de cartera a T0, listado de paz y salvos pendientes.
+
+## Wompi — titular del comercio
+
+Un comercio Wompi está ligado a **`coproperty_id`**, no a `management_company_id`.
+
+| Fase | Acción |
+| --- | --- |
+| Pre-handoff | Conjunto confirma titular legal del comercio (NIT del conjunto o delegado según contrato). |
+| Handoff | Actualizar beneficiario / cuenta de desembolso según [checklist Wompi](../integrations/checklist-onboarding-wompi-coproperty.md); ventana sin cobros en línea si hay cambio de MID. |
+| Post-handoff | Prueba de cobro $1 y conciliación; CS firma **PAYMENT_HANDOFF** en el caso M31. |
+
+## Cambio de `management_company_id` (RLS)
+
+1. Hasta `FISCAL_CUT`: `coproperty.management_company_id` = saliente; entrante acceso staging/import.
+2. En `RLS_SWITCH`: actualizar `coproperty.management_company_id` → entrante; registrar fila en `coproperty_management_history`.
+3. Revocar membresías L1 de saliente para ese `coproperty_id`; activar políticas RLS de entrante (ver blueprint).
+
+## Gobernanza — G-MIGRATION-ADMIN
+
+Plantilla de gobierno transversal (no ticket único de CS):
+
+| Hito | Legal | CFO | CTO |
+| --- | --- | --- | --- |
+| Triple consent | Valida acta | — | — |
+| DATA_EXPORT | Retención PII | — | Export seguro |
+| FISCAL_CUT | — | Cierra período | — |
+| PAYMENT_HANDOFF | Contrato pagos | Conciliación | Webhooks |
+| RLS_SWITCH | — | — | Cutover + rollback plan |
+
+## Wireframes (texto)
+
+Detalle de pantallas: [wireframes M31](../programa/wireframes-texto-m31-traspaso-administradora.md).
+
+## CS
+
+Playbook unificado: [playbook-onboarding-cliente.md](../programa/playbook-onboarding-cliente.md) — sección **M31 / traspaso**.
