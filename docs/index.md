@@ -120,3 +120,49 @@
 - [README](../README.md)
 - [AGENTS.md](../AGENTS.md)
 - [CONTRIBUTING.md](../CONTRIBUTING.md)
+
+---
+
+# Documentação GestiaPH
+
+## Produto
+
+- [Mercado inicial: Colombia](product/mercado-inicial-colombia.md)
+- [Glosario es-CO](product/glossario-es-co.md)
+- [Marca — GestiaPH](product/marca-gestiaph.md)
+- [Investigación de marca y dominios](product/marca-neutra-dominios.md)
+- [Empresa administradora (L1)](product/modulo-empresa-administradora.md)
+- [M28 — Directorio administradoras licenciadas](product/modulo-directorio-administradoras-licenciadas.md)
+- [M31 — Cambio de administradora](product/modulo-cambio-administradora.md)
+
+## Programa y CS
+
+- [CEO — orquestración](programa/ceo-orquestracao.md)
+- [Modelo de clientes y dashboards](programa/modelo-clientes-dashboards-integrados.md)
+- [Playbook CS — onboarding](programa/playbook-onboarding-cliente.md)
+- [Wireframes texto M31](programa/wireframes-texto-m31-traspaso-administradora.md)
+- [Debate CCS (DPT-17)](programa/debates/debate-ccs.md)
+- [Debate Crítico (referencia)](programa/debates/debate-critic.md)
+
+## Integraciones
+
+- [Checklist onboarding Wompi por copropiedad](integrations/checklist-onboarding-wompi-coproperty.md)
+
+## Arquitetura (ampliación)
+
+- [Blueprint tenant, RLS y M31](architecture/blueprint-tenant-rls.md)
+
+## Operação e engenharia
+
+- [Catálogo de stacks e docs oficiais](engineering/stack-catalog.md) — **obrigatório para agentes**
+- [SOP: latest + documentação oficial](sop/agent-stack-policy.md)
+- [Arquitetura (visão)](architecture/overview.md)
+- [Versionamento e updates automáticos](ops/versioning-and-updates.md)
+- [Graphify](graphify/README.md)
+- [SOP OpenKnowledge + Graphify](sop/openknowledge-graphify.md)
+
+## Repositório
+
+- [README](../README.md)
+- [AGENTS.md](../AGENTS.md)
+- [CONTRIBUTING.md](../CONTRIBUTING.md)

@@ -429,3 +429,47 @@ Worktree **gestiaph-cco** — entregável CCO: [debates/debate-cco.md](debates/d
 **Política:** documentação only; sem código.
 
 Canónico completo del programa: merge desde `gestiaph-cpo` / repo principal `ceo-orquestracao.md`.
+
+---
+
+---
+title: CEO — orquestração de programa
+status: draft
+---
+
+# CEO — orquestração de programa GestiaPH
+
+Papel do agente **CEO** na coordenação de debates (CCS, Crítico, CTO, CFO, Legal) antes de implementação em `apps/`.
+
+## Princípios
+
+1. **DPT** (debates) produzem decisões documentadas; código só após `decisión` registrada.
+2. **Colombia / es-CO** para superficie de cliente; docs de programa podem ser PT-BR.
+3. Tenant: `coproperty_id` primário; `management_company_id` para L1 — ver [blueprint](../architecture/blueprint-tenant-rls.md).
+
+## Papéis
+
+| Agente | Foco |
+| --- | --- |
+| CCS | Onboarding, M31, playbooks CS, SLA 30/60/90 |
+| Crítico | Riscos, gaps, vetos de escopo |
+| CTO | RLS, cutover, integraciones |
+| CFO | Corte fiscal, Wompi, cartera |
+| Legal | Actas, consentimiento, PII |
+
+## Fluxo
+
+```mermaid
+flowchart LR
+  DPT[Debate DPT]
+  PROP[Proposta 3 bullets]
+  CRIT[Crítico]
+  DEC[Decisión CEO]
+  DPT --> PROP --> CRIT --> DEC
+```
+
+## Entregas desta fase (documental)
+
+- Debates em `docs/programa/debates/`
+- Módulos product en `docs/product/`
+- Playbooks CS en `docs/programa/`
