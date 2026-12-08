@@ -198,3 +198,37 @@
 - [README](../README.md)
 - [AGENTS.md](../AGENTS.md)
 - [CONTRIBUTING.md](../CONTRIBUTING.md)
+
+---
+
+# Documentação GestiaPH
+
+## Produto
+
+- [Mercado inicial: Colombia](product/mercado-inicial-colombia.md)
+- [Glosario es-CO](product/glossario-es-co.md)
+- [Marca — GestiaPH](product/marca-gestiaph.md)
+- [Investigación de marca y dominios](product/marca-neutra-dominios.md)
+- [Módulo contabilidad, DIAN y NIIF](product/modulo-contabilidad-dian-niif.md) — épica E4 (documentación)
+
+## Programa (debates CEO)
+
+- [Índice programa](programa/README.md)
+- [Debate CFO — fiscal y contable](programa/debates/debate-cfo.md)
+
+## Operação e engenharia
+
+- [Catálogo de stacks e docs oficiais](engineering/stack-catalog.md) — **obrigatório para agentes**
+- [SOP: latest + documentação oficial](sop/agent-stack-policy.md)
+- [Arquitetura (visão)](architecture/overview.md)
+- [ADR-003 — Estrategia facturación DIAN](architecture/adr/ADR-003-dian-strategy.md) · [Índice ADRs](architecture/adr/README.md)
+- [Ingeniería — facturación DIAN](engineering/dian-facturacion-electronica.md)
+- [Versionamento e updates automáticos](ops/versioning-and-updates.md)
+- [Graphify](graphify/README.md)
+- [SOP OpenKnowledge + Graphify](sop/openknowledge-graphify.md)
+
+## Repositório
+
+- [README](../README.md)
+- [AGENTS.md](../AGENTS.md)
+- [CONTRIBUTING.md](../CONTRIBUTING.md)
