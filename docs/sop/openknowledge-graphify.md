@@ -2,7 +2,7 @@
 
 ## 1. OpenKnowledge (`brain/`)
 
-1. `npm run brain:bootstrap` na primeira vez.
+1. `bun run brain:bootstrap` na primeira vez.
 2. Abrir o repositório no **OpenKnowledge Desktop** ou MCP `open-knowledge` (`.mcp.json`).
 3. Trabalhar specs/ADRs/notas em `brain/` com frontmatter OKF quando aplicável.
 4. **Nunca** commitar `brain/`.
@@ -21,13 +21,13 @@ Antes de código que use runtime, protocolo ou biblioteca:
 Antes de `Grep`/`Glob` em massa:
 
 ```bash
-npm run graphify:check
+bun run graphify:check
 ```
 
 Depois de editar código:
 
 ```bash
-npm run graphify:index
+bun run graphify:index
 ```
 
 ## 4. Publicação em `docs/`
@@ -37,5 +37,5 @@ Mudanças em documentação versionada via PR normal, com issue `GPH-*` vinculad
 ## Critérios de aceite (scaffold)
 
 - [ ] `.ok/config.yml` e `.mcp.json` presentes
-- [ ] `npm run graphify:check` verde na CI
+- [ ] `bun run graphify:check` verde na CI
 - [ ] Nenhum artefato de `brain/` ou `.graphify/out/` no git

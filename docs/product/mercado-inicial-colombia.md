@@ -35,7 +35,7 @@ Marco de referencia: **Ley 675 de 2001** (régimen de PH); plazos y trazabilidad
 ## Módulos prioritários (ordem de valor no mercado)
 
 1. **Portería y control de acceso** — visitantes, QR, correspondencia, integración IoT (MQTT).
-2. **PQRS** — radicado, plazos, asignación y historial.
+2. **PQRS** — radicado, plazos, asignación y historial; **calificación opcional** del servicio por el residente al cierre (1–5, paridad [SIPHO](auditoria-sipho-sitio-completo-vs-gestiaph.md) PQRS/paquetería/reservas; agregado en dashboard M14; no sustituye encuesta M17).
 3. **Comunicaciones** — avisos al conjunto (WhatsApp/correo cuando exista integración).
 4. **Reservas** — zonas comunes.
 5. **Asambleas** — convocatoria, quórum, votación, acta (fase posterior).

@@ -1,0 +1,391 @@
+import { requireTenantContext } from "../../tenant/guard.ts";
+import { errorResponse } from "../../tenant/errors.ts";
+import {
+  hasCouncilShellAccess,
+  hasAnyRole,
+  Role,
+  FISCAL_OVERSIGHT_ROLES,
+} from "../../auth/roles.ts";
+import {
+  createPqrs,
+  createReservation,
+  createSecurityIncident,
+  listCommonAreas,
+  listObligations,
+  listParcels,
+  listPqrs,
+  listReservations,
+  listSacTickets,
+  listSecurityIncidents,
+  listVisitors,
+  listWorkTasks,
+  updateWorkTaskStatus,
+} from "../domain/dev-fixtures.ts";
+import {
+  normalizePqrsTypeCode,
+  routeForPqrsType,
+  suggestsWorkOrderFromSubject,
+} from "./routing.ts";
+
+export async function handleListObligations(
+  request: Request,
+): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  const canRead =
+    hasCouncilShellAccess(ctxOrErr.roles) ||
+    hasAnyRole(ctxOrErr.roles, FISCAL_OVERSIGHT_ROLES) ||
+    ctxOrErr.roles.includes(Role.ADMIN_PH);
+
+  if (!canRead) return errorResponse("forbiddenRole");
+
+  return Response.json({ items: listObligations(ctxOrErr.copropertyId) });
+}
+
+export async function handleListPqrs(request: Request): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  const allowed: string[] = [
+    Role.ADMIN_PH,
+    Role.STAFF,
+    Role.RESIDENTE,
+    Role.COPROPIETARIO,
+    Role.PRESIDENTE_CONSEJO,
+    Role.CONSEJERO,
+  ];
+  if (!ctxOrErr.roles.some((r) => allowed.includes(r))) {
+    return errorResponse("forbiddenRole");
+  }
+
+  return Response.json({ items: listPqrs(ctxOrErr.copropertyId) });
+}
+
+export async function handleCreatePqrs(request: Request): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  const allowed: string[] = [Role.ADMIN_PH, Role.RESIDENTE, Role.COPROPIETARIO];
+  if (!ctxOrErr.roles.some((r) => allowed.includes(r))) {
+    return errorResponse("forbiddenRole");
+  }
+
+  let body: { subject?: string; type_code?: string };
+  try {
+    body = (await request.json()) as { subject?: string; type_code?: string };
+  } catch {
+    return Response.json(
+      { error: "invalid_json", message: "Cuerpo JSON inválido." },
+      { status: 400 },
+    );
+  }
+
+  const subject = body.subject?.trim();
+  if (!subject || subject.length < 3) {
+    return Response.json(
+      {
+        error: "invalid_subject",
+        message: "El asunto debe tener al menos 3 caracteres.",
+      },
+      { status: 400 },
+    );
+  }
+
+  const type_code = normalizePqrsTypeCode(body.type_code);
+  let routed_to = routeForPqrsType(type_code);
+  if (suggestsWorkOrderFromSubject(subject)) {
+    routed_to = "M11";
+  }
+
+  const row = createPqrs(
+    ctxOrErr.copropertyId,
+    subject,
+    type_code,
+    routed_to,
+  );
+  return Response.json({ pqrs: row }, { status: 201 });
+}
+
+export async function handleListCommonAreas(
+  request: Request,
+): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  const allowed: string[] = [
+    Role.ADMIN_PH,
+    Role.RESIDENTE,
+    Role.COPROPIETARIO,
+    Role.PORTERIA,
+    Role.STAFF,
+  ];
+  if (!ctxOrErr.roles.some((r) => allowed.includes(r))) {
+    return errorResponse("forbiddenRole");
+  }
+
+  return Response.json({ items: listCommonAreas(ctxOrErr.copropertyId) });
+}
+
+export async function handleListReservations(
+  request: Request,
+): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  const allowed: string[] = [
+    Role.ADMIN_PH,
+    Role.RESIDENTE,
+    Role.COPROPIETARIO,
+    Role.PORTERIA,
+  ];
+  if (!ctxOrErr.roles.some((r) => allowed.includes(r))) {
+    return errorResponse("forbiddenRole");
+  }
+
+  return Response.json({ items: listReservations(ctxOrErr.copropertyId) });
+}
+
+export async function handleCreateReservation(
+  request: Request,
+): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  const allowed: string[] = [
+    Role.ADMIN_PH,
+    Role.RESIDENTE,
+    Role.COPROPIETARIO,
+  ];
+  if (!ctxOrErr.roles.some((r) => allowed.includes(r))) {
+    return errorResponse("forbiddenRole");
+  }
+
+  let body: {
+    area_id?: string;
+    unit_id?: string;
+    starts_at?: string;
+    ends_at?: string;
+    guest_count?: number;
+  };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return Response.json(
+      { error: "invalid_json", message: "Cuerpo JSON inválido." },
+      { status: 400 },
+    );
+  }
+
+  if (
+    !body.area_id ||
+    !body.unit_id ||
+    !body.starts_at ||
+    !body.ends_at ||
+    body.guest_count === undefined
+  ) {
+    return Response.json(
+      { error: "invalid_payload", message: "Faltan campos de reserva." },
+      { status: 400 },
+    );
+  }
+
+  const result = createReservation(ctxOrErr.copropertyId, {
+    area_id: body.area_id,
+    unit_id: body.unit_id,
+    starts_at: body.starts_at,
+    ends_at: body.ends_at,
+    guest_count: body.guest_count,
+  });
+
+  if (!result.ok) {
+    const messages: Record<string, string> = {
+      overlap: "Este horario ya no está disponible.",
+      capacity: "El número de invitados supera el aforo de la zona.",
+      unknown_area: "Zona común no encontrada.",
+    };
+    return Response.json(
+      { error: result.code, message: messages[result.code] },
+      { status: 409 },
+    );
+  }
+
+  return Response.json({ reservation: result.reservation }, { status: 201 });
+}
+
+export async function handleListWorkTasks(
+  request: Request,
+): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  const allowed: string[] = [Role.ADMIN_PH, Role.STAFF, Role.PORTERIA];
+  if (!ctxOrErr.roles.some((r) => allowed.includes(r))) {
+    return errorResponse("forbiddenRole");
+  }
+
+  return Response.json({ items: listWorkTasks(ctxOrErr.copropertyId) });
+}
+
+export async function handlePatchWorkTask(
+  request: Request,
+  taskId: string,
+): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  if (!ctxOrErr.roles.includes(Role.ADMIN_PH) && !ctxOrErr.roles.includes(Role.STAFF)) {
+    return errorResponse("forbiddenRole");
+  }
+
+  let body: { status?: string };
+  try {
+    body = (await request.json()) as { status?: string };
+  } catch {
+    return Response.json(
+      { error: "invalid_json", message: "Cuerpo JSON inválido." },
+      { status: 400 },
+    );
+  }
+
+  const statuses = [
+    "todo",
+    "in_progress",
+    "in_review",
+    "done",
+    "blocked",
+  ] as const;
+  if (!body.status || !statuses.includes(body.status as (typeof statuses)[number])) {
+    return Response.json(
+      { error: "invalid_status", message: "Estado de tarea inválido." },
+      { status: 400 },
+    );
+  }
+
+  const row = updateWorkTaskStatus(
+    ctxOrErr.copropertyId,
+    taskId,
+    body.status as (typeof statuses)[number],
+  );
+  if (!row) {
+    return Response.json(
+      { error: "not_found", message: "Tarea no encontrada." },
+      { status: 404 },
+    );
+  }
+
+  return Response.json({ task: row });
+}
+
+export async function handleListSecurityIncidents(
+  request: Request,
+): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  const allowed: string[] = [
+    Role.ADMIN_PH,
+    Role.PORTERIA,
+    Role.STAFF,
+    Role.PRESIDENTE_CONSEJO,
+    Role.CONSEJERO,
+  ];
+  if (!ctxOrErr.roles.some((r) => allowed.includes(r))) {
+    return errorResponse("forbiddenRole");
+  }
+
+  return Response.json({ items: listSecurityIncidents(ctxOrErr.copropertyId) });
+}
+
+export async function handleCreateSecurityIncident(
+  request: Request,
+): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  const allowed: string[] = [Role.ADMIN_PH, Role.PORTERIA, Role.STAFF];
+  if (!ctxOrErr.roles.some((r) => allowed.includes(r))) {
+    return errorResponse("forbiddenRole");
+  }
+
+  let body: {
+    kind?: string;
+    severity?: string;
+    summary?: string;
+  };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return Response.json(
+      { error: "invalid_json", message: "Cuerpo JSON inválido." },
+      { status: 400 },
+    );
+  }
+
+  const summary = body.summary?.trim();
+  if (!summary || summary.length < 5) {
+    return Response.json(
+      {
+        error: "invalid_summary",
+        message: "La descripción debe tener al menos 5 caracteres.",
+      },
+      { status: 400 },
+    );
+  }
+
+  const kinds = ["novedad", "incidente", "hallazgo", "entrega_turno"] as const;
+  const severities = ["low", "medium", "high", "critical"] as const;
+  const kind = kinds.includes(body.kind as (typeof kinds)[number])
+    ? (body.kind as (typeof kinds)[number])
+    : "novedad";
+  const severity = severities.includes(
+    body.severity as (typeof severities)[number],
+  )
+    ? (body.severity as (typeof severities)[number])
+    : "medium";
+
+  const row = createSecurityIncident(ctxOrErr.copropertyId, {
+    kind,
+    severity,
+    summary,
+  });
+  return Response.json({ incident: row }, { status: 201 });
+}
+
+export async function handleListSacTickets(
+  request: Request,
+): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  const allowed: string[] = [Role.ADMIN_PH, Role.DIRECTOR, Role.STAFF];
+  if (!ctxOrErr.roles.some((r) => allowed.includes(r))) {
+    return errorResponse("forbiddenRole");
+  }
+
+  return Response.json({ items: listSacTickets(ctxOrErr.copropertyId) });
+}
+
+export async function handleListVisitors(
+  request: Request,
+): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  if (!ctxOrErr.roles.includes(Role.PORTERIA) && !ctxOrErr.roles.includes(Role.ADMIN_PH)) {
+    return errorResponse("forbiddenRole");
+  }
+
+  return Response.json({ items: listVisitors(ctxOrErr.copropertyId) });
+}
+
+export async function handleListParcels(request: Request): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  if (!ctxOrErr.roles.includes(Role.PORTERIA) && !ctxOrErr.roles.includes(Role.ADMIN_PH)) {
+    return errorResponse("forbiddenRole");
+  }
+
+  return Response.json({ items: listParcels(ctxOrErr.copropertyId) });
+}

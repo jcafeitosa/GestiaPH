@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 import { execSync, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import {
@@ -18,9 +18,9 @@ const errors = [];
 
 if (!existsSync(versionFile)) errors.push(`missing ${versionFile}`);
 if (!existsSync(graphifyIgnore)) errors.push(`missing ${graphifyIgnore}`);
-if (!existsSync(vendorDir)) errors.push(`missing ${vendorDir} — run npm install`);
-if (!existsSync(venvDir)) errors.push(`missing ${venvDir} — run npm install`);
-if (!existsSync(graphifyBin)) errors.push(`missing CLI ${graphifyBin} — run npm install`);
+if (!existsSync(vendorDir)) errors.push(`missing ${vendorDir} — run bun install`);
+if (!existsSync(venvDir)) errors.push(`missing ${venvDir} — run bun install`);
+if (!existsSync(graphifyBin)) errors.push(`missing CLI ${graphifyBin} — run bun install`);
 
 if (existsSync(versionFile) && existsSync(`${vendorDir}/.git`)) {
   const pinned = readPinnedCommit();

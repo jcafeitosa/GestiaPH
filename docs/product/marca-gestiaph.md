@@ -21,4 +21,19 @@ Marca comercial adoptada para la plataforma SaaS de **propiedad horizontal** (me
 
 Investigación y alternativas: [marca-neutra-dominios.md](marca-neutra-dominios.md).
 
+## Identidad canónica (obligatorio en repo)
+
+**Única marca de producto:** **GestiaPH**. El codinome interno **MyCondo** / **MyCondoPH** quedó **retirado** (2026-12); no usarlo en código, docs versionados, Docker, npm, URLs, issues ni copy al cliente.
+
+| Ámbito | Usar | No usar (legado) |
+| --- | --- | --- |
+| Marca / UI | GestiaPH | MyCondo, MyCondoPH |
+| Paquetes npm | `gestiaph`, `@gestiaph/*` | `@mycondo/*`, `mycondo` |
+| Compose / DB / usuario Postgres | `gestiaph` | `mycondo` |
+| Imágenes | `gestiaph-api`, `gestiaph-web` | `mycondo-*` |
+| Issues / ADR | `GPH-*` | prefijos del codinome anterior |
+| Dominios de producto | `gestiaph.com`, `.co`, `.com.co` | `mycondoph.*`, `mycondo-ph.*` |
+
+**Agentes:** si encuentran el codinome legado en un PR o worktree, sustituir por la fila «Usar» y enlazar este archivo.
+
 **Pendiente (humano):** registro SIC, dominios, redes `@gestiaph`.
