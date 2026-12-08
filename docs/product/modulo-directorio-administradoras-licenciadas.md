@@ -69,3 +69,55 @@ Programa «Partner verificado» = **Capa C** + **G-LEGAL-MKT** + criterios publi
 ## Integraciones
 
 P-ADM tenant · GTM · **M29** ads B2B
+
+---
+
+---
+title: Módulo M28 — Directorio de administradoras licenciadas
+status: draft
+locale_producto: es-CO
+module_id: M28
+debate: docs/programa/debates/debate-cco.md
+---
+
+# M28 — Directorio de administradoras licenciadas (B2B)
+
+Listado **entre empresas administradoras** y compradores B2B (constructoras, inversionistas, copropiedades que buscan administración externa).
+
+## Modelo
+
+- Campos: razón social, NIT, ciudad, portafolio declarado, documentos de licencia/matricula (upload), copropiedades activas en GestiaPH (conteo agregado).
+- **Patrocinio:** posición destacada con etiqueta visible **«Patrocinio»**.
+
+## Disclaimers (obligatorios UI + contrato)
+
+1. GestiaPH **no certifica** idoneidad legal ni desempeño de la administradora listada.
+2. El contratante debe verificar matrícula, referencias y contrato de administración conforme a su abogado.
+3. Patrocinio **no** es recomendación ni ranking de calidad.
+4. GestiaPH **no** intermediaría contrato de administración salvo programa explícito futuro.
+
+## vs «Recomendación»
+
+| Permitido | Prohibido |
+| --- | --- |
+| «Listado verificado documentalmente» (con estado `verified_doc`) | «Mejor administradora», «Recomendado por GestiaPH» |
+| «Solicitar propuesta» | «Contrate aquí la administración idónea» |
+| Orden: orgánico + bloque patrocinio separado | Mezclar patrocinio en primeras posiciones sin etiqueta |
+
+Programa «Partner verificado» = **Capa C** + **G-LEGAL-MKT** + criterios publicados.
+
+## Pricing
+
+| Tier | Capa |
+| --- | --- |
+| Listado orgánico | B |
+| Patrocinio mensual B2B | C (COP — validar CFO) |
+
+## Inventario ads
+
+Listados patrocinados M28 forman parte de **DPT-16**; **sin** tracking programático cross-tenant.
+
+## Referencias
+
+- [debate-cco.md](../programa/debates/debate-cco.md) — rodada 3
+- [debate-legal.md](../programa/debates/debate-legal.md)

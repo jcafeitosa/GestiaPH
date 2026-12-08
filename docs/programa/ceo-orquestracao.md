@@ -395,3 +395,20 @@ Run: `run_977cafea0571`. **Estado 2026-12-09:** todos `succeeded`/`settled` (ver
 | --- | --- | --- |
 | COO, CSO, CHRO, CCO, CCS | **merge CEO** (docs main) | CSO/COO/CHRO/CCS/CCO entregues; pendiente acta lab H1 **física** + acta CEO **G0-1** renumeración M21 integraciones |
 | Crítico wave C | **settled** | `critico-consolidado` actualizado; sin gate novo G-HW |
+
+---
+
+---
+title: CEO — orquestração de agentes
+status: active
+locale: pt-BR
+---
+
+# Programa CEO GestiaPH
+
+Worktree **gestiaph-cco-w3** — entregável CCO: [debates/debate-cco.md](debates/debate-cco.md).
+
+**Run Orca:** `run_977cafea0571`  
+**Política:** documentação only; sem código.
+
+Canónico completo del programa: merge desde `gestiaph-cpo` / repo principal `ceo-orquestracao.md`.
