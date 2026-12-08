@@ -103,3 +103,59 @@ Alineado a [gtm-es-co.md](../programa/gtm-es-co.md):
 
 - [modulo-ecossistema-marketplace.md](modulo-ecossistema-marketplace.md)
 - [debate-cco.md](../programa/debates/debate-cco.md) — rodada 2
+
+---
+
+---
+title: Módulo M27 — Vitrine de profesionales
+status: draft
+locale_producto: es-CO
+module_id: M27
+debate: docs/programa/debates/debate-cco.md
+---
+
+# M27 — Vitrine de profesionales
+
+Directorio **dentro del conjunto** para profesionales y oficios (mantenimiento, servicios domésticos, asesorías) con reputación moderada.
+
+## Activación — opt-in desde M24
+
+| Paso | Requisito |
+| --- | --- |
+| 1 | Conjunto en **Capa B** con **M24** comunicaciones transaccionales operativas (no solo stub Capa A) |
+| 2 | Política de datos y moderador PH designado |
+| 3 | Consejo/admin activa módulo en configuración |
+| 4 | Profesional acepta términos y publica perfil |
+
+Sin M24: **no** activar vitrine en producción (canal de denuncia y avisos insuficiente).
+
+## Privacidad y calidad
+
+- Datos personales minimizados en listado; contacto tras acción del residente («Solicitar contacto»).
+- Sin perfiles de menores; documento verificado + al menos una referencia moderada antes de «Visible».
+- Denuncia de perfil → cola admin; SLA interno 5 días hábiles.
+
+## Pricing (Capa B / C)
+
+Alineado a [gtm-es-co.md](../programa/gtm-es-co.md):
+
+| Tier | Capa B | Capa C |
+| --- | --- | --- |
+| Listado básico | Incluido (límite por categoría — p. ej. 3 activos) | — |
+| Destacado categoría | — | Fee mensual COP (validar CFO) |
+| Verificación expedita | — | Opcional one-time |
+
+**No** prometer «más clientes garantizados».
+
+## Superficie
+
+- PWA / app **residente** + web **admin PH** (moderación).
+
+## Gate
+
+**G-MARKETPLACE** antes de GA comercial.
+
+## Referencias
+
+- [modulo-ecossistema-marketplace.md](modulo-ecossistema-marketplace.md)
+- [debate-cco.md](../programa/debates/debate-cco.md) — rodada 2
