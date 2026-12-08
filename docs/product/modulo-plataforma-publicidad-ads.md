@@ -93,3 +93,51 @@ Estados: *Borrador · Pendiente aprobación · Activa · Pausada · Finalizada*.
 
 - Sin remarketing cross-conjunto sin consentimiento explícito.
 - Cuotas PH / mora **nunca** mezcladas con banners comerciales en la misma pantalla de pago.
+
+---
+
+---
+title: Módulo M29 — Plataforma de publicidad (Ads)
+status: draft
+locale_producto: es-CO
+module_id: M29
+debate: docs/programa/debates/debate-cco.md
+---
+
+# M29 — Plataforma de publicidad (Ads)
+
+Gestión de **campañas directas** sobre inventario **DPT-16** (M6 patrocinio, M20 slots, M28 B2B, M30 banners). **Solo Capa C** + gate **G-ADS**.
+
+## Alcance documental (v1)
+
+- Definición de campaña: anunciante, creatividades, fechas, superficies, tope de impresiones **por conjunto**.
+- Aprobación **admin PH** por campaña antes de publicación.
+- Reportes agregados por `coproperty_id` (impresiones, clics) — sin export PII.
+
+## Fuera de alcance (prohibido en v1)
+
+- Integración **producción** con ad servers (Google Ad Manager, Meta Audience Network, etc.).
+- Subastas RTB / header bidding.
+- Segmentación por datos sensibles (salud, menores, visitantes portería).
+
+## Programática y M20
+
+Las políticas de **M20** prevalecen: **prohibición de ads programática por defecto** en pantallas. M29 en v1 = **órdenes directas** y patrocinio rotulado; cualquier automatización de compra externa = bloqueado hasta acta CEO.
+
+## Pricing narrative
+
+- Fee de servicio % sobre media spend **o** fee fijo por campaña (validar CFO).
+- **No** publicar CPM públicos hasta costo de soporte y legal cubiertos.
+
+## Legal y menores
+
+Extender checklist [debate-legal.md](../programa/debates/debate-legal.md): patrocinio, datos de navegación in-app, exposición a menores en zonas comunes (M20).
+
+## Gate
+
+**G-ADS** + **G-LEGAL-MKT** ampliado.
+
+## Referencias
+
+- [modulo-ecossistema-marketplace.md](modulo-ecossistema-marketplace.md)
+- [debate-cco.md](../programa/debates/debate-cco.md) — rodadas 1 y 5

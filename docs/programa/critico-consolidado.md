@@ -200,3 +200,80 @@ Template de rodada (obrigatório nos debates):
 - **Decisões:**
 - **Veredicto:** seguir | pausar | reduzir escopo
 ```
+
+---
+
+---
+title: Crítico consolidado — gates red team GestiaPH
+status: draft
+locale: es-CO
+last_updated: 2026-12-08
+owner_role: critic
+references:
+  - docs/programa/debates/debate-critic.md
+  - docs/programa/debates/debate-cco.md
+  - docs/programa/debates/debate-legal.md
+---
+
+# Consolidado red team — tabla de gates
+
+Vista única para CEO/programa. Gates **G-MARKETPLACE**, **G-ADS**, **G-MEDIA** definidos en [debate-cco.md](debates/debate-cco.md) (rodada 5 + anexo gates).
+
+**Leyenda estado:** `abierto` | `en progreso` | `cumplido` | `waived` (solo con registro CEO + riesgo aceptado)
+
+---
+
+## Tabla de gates (actualizada 2026-12-08)
+
+| Gate | Dimensión | Criterio GO (resumen) | Estado | Hitos bloqueados | Severidad máx. | Owner |
+| --- | --- | --- | --- | --- | --- | --- |
+| **G-TENANT** | Seguridad multi-tenant | RLS; test fuga cross-tenant CI merge blocker; prefijo tenant Redis/MQTT | `abierto` | GA E1–E6; primer cliente pagado | Alta | CTO |
+| **G-STAGING** | Infra | Staging Compose operativo | `abierto` | Prod MQTT/auth | Media | CTO / Ops |
+| **G-LEGAL-MKT** | Legal / marketing | Checklist debate-legal rodada 5 | `abierto` | Marketing público | Alta | CMO + Legal ext. |
+| **G-LEGAL-MSA** | Contratos | MSA es-CO + anexo 1581 | `abierto` | Ventas B2B | Alta | Legal ext. + CFO |
+| **G-LEGAL-ASM** | Asambleas | Disclaimers acta/modalidad | `abierto` | GA E5 | Alta | Legal ext. + CPO |
+| **G-LEGAL-PQRS** | PQRS | Plazos configurables; sin garantía en copy | `abierto` | GA E2 PQRS | Alta | Legal ext. + CPO |
+| **G-FISC** | DIAN / NIIF | ADR FE; habilitación sandbox; cert por `coproperty_id` | `abierto` | GA E4 | Alta | CFO + CTO |
+| **G-PAY** | Pagos | PSP CO; API agnóstica; tokenización | `abierto` | GA E4 pagos | Alta | CFO + CTO |
+| **G-OPS** | Soporte | Runbook P1; SLA; export | `en progreso` | SLA portería E1 | Alta | CMO / Ops |
+| **G-HW-OEM** | Hardware | 1 OEM ref; mTLS sin wildcards | `abierto` | GA E6; «5 OEM» | Alta | Integrações + CTO |
+| **G-IA** | IA | Grounded; human-in-the-loop PQRS | `abierto` | GA IA | Alta | CPO + CTO |
+| **G-SCOPE** | Producto | Posicionamiento capas A/B/C + acta CEO | `abierto` | RFP «soma» | Alta | CPO + CEO |
+| **G-DPA-BIO** | Datos visitantes | Biometría off default; retención | `abierto` | GA biometría | Alta | Legal + CPO |
+| **G-MARKETPLACE** | Marketplace B2B2C | M24 Capa B piloto; moderador PH; política datos; adopción residente ≥40 %; **G-TENANT** + **G-LEGAL-MSA** | `abierto` | GA comercial **M27** + **M30** listados | Alta | **CCO** + Legal |
+| **G-ADS** | Publicidad | **G-MARKETPLACE** + **G-LEGAL-MKT** ampliado (patrocinio, menores); DPT-16; sin ad server prod v1 | `abierto` | **M29**; patrocinio pagado M6/M28/M30 | Alta | **CCO** + CMO + Legal |
+| **G-MEDIA** | Medios indoor | Pantalla piloto; playlist editorial 2 semanas; contrato **sin RTB**; consejo informado | `abierto` | **M20** prod; venta «ingresos por pantallas» | Alta | **CCO** + Integrações |
+
+### Co-requisitos gates CCO
+
+```mermaid
+flowchart TD
+  GT[G-TENANT + G-LEGAL-MSA] --> GM[G-MARKETPLACE]
+  GM --> GA[G-ADS]
+  GM --> GI[G-MEDIA]
+  GLM[G-LEGAL-MKT ampliado] --> GA
+```
+
+---
+
+## Hallazgos alta — marketplace (debate CCO)
+
+| ID | Tema | Mitigación | Gate |
+| --- | --- | --- | --- |
+| R-CCO-1 | Patrocinio en M6 mezclado con mora/PQRS | Templates separadas; toggle off default | G-ADS |
+| R-CCO-2 | Programática M20 por defecto | Prohibición contractual + spec M20 | G-MEDIA |
+| R-CCO-3 | M28 «recomendación» implícita | Disclaimers + solo «Patrocinio» etiquetado | G-ADS |
+| R-CCO-4 | Marketplace sin moderación | Moderador nombrado; SLA 5 días hábiles | G-MARKETPLACE |
+
+---
+
+## Historial de cambios
+
+| Fecha | Cambio |
+| --- | --- |
+| 2026-12-07 | Base 13 gates (copia programa) |
+| 2026-12-08 | **G-MARKETPLACE**, **G-ADS**, **G-MEDIA** — fuente [debate-cco.md](debates/debate-cco.md) wave C CEO |
+
+---
+
+*Solo documentación. Crítico simulado por rodada/gate en debate-cco (anexo gates).*

@@ -55,3 +55,59 @@ G-ADS · G-MARKETPLACE · G-LEGAL-OPS (contratos tipo)
 ## Integraciones
 
 M29 · M6 push nuevo parceiro · M22 contrato · M8 cargos si convenio cobra cuota en cartera (configurável, acta)
+
+---
+
+---
+title: Módulo M30 — Catálogo de parceiros (app residente)
+status: draft
+locale_producto: es-CO
+module_id: M30
+debate: docs/programa/debates/debate-cco.md
+---
+
+# M30 — Catálogo de parceiros en la app residente
+
+Ofertas, convenios y servicios **aprobados** para copropietarios dentro de la app GestiaPH.
+
+## Flujo
+
+1. Parceiro o admin propone listing (texto, imagen, vigencia, cupón opcional).
+2. **Moderación admin PH** (aprobar / rechazar).
+3. Publicación en catálogo residente; banner home solo si política del conjunto lo permite.
+
+## Moderación conjunto
+
+- Moderador por defecto: rol **administración PH**.
+- Historial de decisiones exportable (PDF) para consejo.
+- Listing expira automáticamente al fin de vigencia.
+
+## Revenue share (Capa C)
+
+| Elemento | Regla |
+| --- | --- |
+| Modelo | % sobre ventas con cupón **o** fee fijo campaña — en anexo al MSA del conjunto |
+| Transparencia | Copy «Parte del beneficio apoya al conjunto» |
+| Contabilidad | Reporte mensual; no mezclar con recaudo cuotas sin criterio CFO |
+| Capa B | **Sin** revenue share; máx. N ofertas (p. ej. 10) |
+
+## Relación M27
+
+Profesional en vitrine **M27** puede publicar oferta en M30 con segunda aprobación.
+
+## Inventario
+
+Banners M30 integran **DPT-16**; sin redes programáticas en Capa B.
+
+## Adopción residente
+
+No mostrar banner home M30 hasta adopción ≥60 % unidades (meta CMO) salvo waiver consejo documentado.
+
+## Gate
+
+**G-MARKETPLACE**; revenue share requiere además criterio fiscal CFO.
+
+## Referencias
+
+- [debate-cco.md](../programa/debates/debate-cco.md) — rodada 4
+- [gtm-es-co.md](../programa/gtm-es-co.md)
