@@ -51,3 +51,36 @@ La fase actual **alinea** mercado Colombia, competencia, riesgos legales de copy
 | [../architecture/adr/README.md](../architecture/adr/README.md) | ADR-001 a ADR-004 |
 
 Produto existente em `docs/product/` permanece fonte de verdade de requisitos; este programa **consolida** para execução.
+
+---
+
+---
+title: Programa GestiaPH — worktree CFO
+status: idle
+sync_main: 2026-12-08
+mandato: doc-only — sin apps/ ni código
+---
+
+# Worktree CFO — idle
+
+**Canon:** `main` (`orca/projects/GestiaPH`). **D1/D2** cerradas ([Judge](judge-avaliacao-decisoes.md), [decisiones](decisoes-pendentes-integracoes.md)).
+
+## Fiscal (canon local)
+
+| Documento | Ruta |
+| --- | --- |
+| Debate CFO | [debates/debate-cfo.md](debates/debate-cfo.md) |
+| Módulo E4 | [modulo-contabilidad-dian-niif.md](../product/modulo-contabilidad-dian-niif.md) |
+| Ingeniería DIAN | [dian-facturacion-electronica.md](../engineering/dian-facturacion-electronica.md) |
+| ADR-003 | [ADR-003-dian-strategy.md](../architecture/adr/ADR-003-dian-strategy.md) |
+
+## Milestone G-FISC (humano)
+
+| Plantilla | Uso |
+| --- | --- |
+| [acta-milestone-g-fisc.md](acta-milestone-g-fisc.md) | Cerrar **§3–§5** (shortlist PT firmado o piloto habilitación DIAN) |
+| [template-rfp-pt-dian.md](template-rfp-pt-dian.md) | Completar **solo después** de acta cerrada — no autocompletar en worktree |
+
+**Siguiente humano:** cerrar acta G-FISC **o** esperar dispatch CEO Wompi con CTO (`ceo-orquestracao.md` ítem 2 en main).
+
+**Agente CFO:** parado; no RFP completo ni edits salvo dispatch CEO.

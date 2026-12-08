@@ -118,6 +118,7 @@ Versões e **documentação oficial** de cada componente: [stack-catalog.md](../
 | --- | --- | --- |
 | Catálogo de stacks / docs oficiais | `docs/engineering/stack-catalog.md` | versionado |
 | Contratos e guias públicos | `docs/` | versionado |
+| ADRs versionados (programa) | `docs/architecture/adr/` | versionado |
 | OKF (specs, ADRs, pesquisa) | `brain/` | **local** (OpenKnowledge) |
 | Grafo de código | `.graphify/out/` | **local** (Graphify) |
 
