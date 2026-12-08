@@ -2,7 +2,7 @@ import { auth } from "../auth/auth.ts";
 import { findMembership } from "./dev-store.ts";
 import { errorResponse } from "./errors.ts";
 import { isDevAuthEnabled, isUuidV4, resolveUserIdFromRequest } from "./auth-dev.ts";
-import { db } from "../db/client.ts";
+import { withUserContext } from "./rls.ts";
 import { memberships } from "../db/schema.ts";
 import { eq, and } from "drizzle-orm";
 import type { CopropertyRole, TenantContext } from "./types.ts";
@@ -29,7 +29,8 @@ export async function requireTenantContext(
     };
   }
 
-  // Production: Better Auth session + membership check
+  // Production: Better Auth session + membership lookup. The lookup runs under the
+  // user context: memberships_self_select lets the user read only their own rows.
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session?.user) return errorResponse("unauthenticated");
 
@@ -38,36 +39,21 @@ export async function requireTenantContext(
     return errorResponse("missingCopropertyHeader");
   }
 
-  // Verify membership via DB
-  const membership = await db
-    .select()
-    .from(memberships)
-    .where(
-      and(
-        eq(memberships.userId, session.user.id),
-        eq(memberships.copropertyId, copropertyId),
-      ),
-    )
-    .limit(1);
+  const userId = session.user.id;
+  const rows = await withUserContext(userId, (tx) =>
+    tx
+      .select()
+      .from(memberships)
+      .where(and(eq(memberships.userId, userId), eq(memberships.copropertyId, copropertyId)))
+      .limit(1),
+  );
 
-  if (membership.length === 0) return errorResponse("forbiddenCoproperty");
-
-  const m = membership[0];
+  const m = rows[0];
   if (!m) return errorResponse("forbiddenCoproperty");
   return {
-    userId: session.user.id,
+    userId,
     managementCompanyId: m.managementCompanyId,
     copropertyId: m.copropertyId,
     roles: m.roles as CopropertyRole[],
-  };
-}
-
-/** Values for SET LOCAL once Drizzle pool is wired (ADR-001). */
-export function tenantRlsSessionVars(
-  ctx: TenantContext,
-): { copropertyId: string; managementCompanyId: string } {
-  return {
-    copropertyId: ctx.copropertyId,
-    managementCompanyId: ctx.managementCompanyId,
   };
 }
