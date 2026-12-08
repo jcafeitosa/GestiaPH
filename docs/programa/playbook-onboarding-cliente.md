@@ -249,3 +249,134 @@ CS abre caso tipo `M31` y sigue módulo producto:
 - [Blueprint RLS](../../architecture/blueprint-tenant-rls.md)
 - [Empresa administradora](../../product/modulo-empresa-administradora.md)
 - [M28 Directorio](../../product/modulo-directorio-administradoras-licenciadas.md)
+
+---
+
+---
+title: Playbook CS — Onboarding cliente GestiaPH
+status: draft
+dpt: DPT-17
+playbooks: P-ADM, P-COP, P-AUTO, P-CTR
+locale_comunicacion: es-CO
+---
+
+# Playbook operativo — Onboarding cliente
+
+Documento de **Customer Success** (L1/L2/L3). Mensajes al cliente en **es-CO**. Código y tickets internos pueden usar inglés.
+
+## Tipos de cliente
+
+| Código | Descripción | Cuenta raíz en blueprint |
+| --- | --- | --- |
+| **P-ADM** | Empresa administradora (N copropiedades) | `management_company_id` |
+| **P-COP** | Una copropiedad gestionada por administradora L1 | `coproperty_id` + `management_company_id` |
+| **P-AUTO** | Conjunto autogestionado (sin administradora externa) | `coproperty_id`; `management_company_id` nulo o entidad autogestionada |
+| **P-CTR** | Contrato / titularidad (pagos Wompi, facturación GestiaPH) | Vinculado a P-ADM o P-AUTO |
+
+## Roles CS
+
+| Nivel | Alcance |
+| --- | --- |
+| L1 | Onboarding estándar, checklist, capacitación portería |
+| L2 | Migraciones M31, escalaciones Wompi, multi-PH |
+| L3 | Incidentes severos, rollback M31, acuerdos comerciales excepcionales |
+
+## Fase 0 — Pre-kickoff (comercial → CS)
+
+- [ ] Tipo de playbook identificado (P-ADM / P-COP / P-AUTO).
+- [ ] Contrato y add-ons registrados.
+- [ ] Contactos: decisor, operación diaria, representante legal (si pagos o M31).
+- [ ] Copropiedad piloto definida (P-ADM) o única PH (P-COP / P-AUTO).
+
+## P-ADM — Administradora (N copropiedades)
+
+### Semana 1 (D0–D7)
+
+| Día | Actividad | Entregable |
+| --- | --- | --- |
+| D0 | Kickoff | Acta objetivos 30/60/90 |
+| D1–D2 | Alta `management_company`, usuarios Company Admin | Acceso portal |
+| D3–D5 | Validación plantilla datos maestros piloto | CSV aprobado |
+| D6–D7 | Capacitación portería + PQRS (remota) | Grabación / guía es-CO |
+
+### Semana 2–4 (primer valor 30 días)
+
+- Portería operativa (visitantes o correspondencia según módulos contratados).
+- Al menos **1 PQRS** radicado y cerrado en piloto.
+- Comunicación a copropietarios: bienvenida + canal oficial.
+
+### D31–D60
+
+- Alta copropiedades 2..N (misma plantilla).
+- Revisión permisos RLS y memberships por PH.
+
+### D61–D90
+
+- Informe operativo de uso multi-PH (adopción PQRS/portería; dashboard producto M14 cuando GA).
+- Plan módulos fase 2 (cartera, asambleas).
+
+## P-COP — Copropiedad bajo administradora L1
+
+- Mismos hitos operativos que piloto P-ADM en esa PH.
+- Contacto primario: administrador de la copropiedad; escalación a Company Admin de la administradora.
+- Wompi: titular según contrato P-CTR (administradora vs conjunto).
+
+## P-AUTO — Conjunto autogestionado
+
+| Regla | Detalle |
+| --- | --- |
+| Soporte | Self-serve + documentación; 2 office hours grupales / mes |
+| Escalación L2 | Solo con add-on soporte o incidente severo |
+| Datos maestros | Responsabilidad del consejo / delegado |
+| Wompi | Titular = representante legal (P-CTR); no heredar cuenta de administradora |
+
+Hitos 30 días: autodiagnóstico completado, **PQRS o reservas** activos, lista portería mínima.
+
+## P-CTR — Pagos y Wompi (transversal)
+
+Checklist por copropiedad:
+
+1. Identificar titular legal y beneficiario.
+2. Completar KYC Wompi.
+3. Configurar webhook en entorno de la copropiedad.
+4. Prueba sandbox + pago real de verificación.
+5. Documentar en CRM CS (sin almacenar llaves en tickets).
+
+Para **M31**, ver [modulo-cambio-administradora.md](../product/modulo-cambio-administradora.md) — cutover Wompi **antes** de cerrar gate G-MIGRATION-ADMIN.
+
+## SLA primer valor
+
+| Métrica | 30 días | 60 días | 90 días |
+| --- | --- | --- | --- |
+| P-ADM | Piloto portería+PQRS | +2 PH | Informe operativo multi-PH (hasta GA M14) |
+| P-COP | Igual piloto en su PH | Comunicaciones | Reservas/avanzado |
+| P-AUTO | 1 módulo core live | Pagos opcional | Evaluación upgrade M28 |
+
+Tiempos de respuesta: ver tabla en [debate-ccs.md](debates/debate-ccs.md) (ronda 5).
+
+## Plantillas de comunicación (es-CO)
+
+- Bienvenida copropietarios (nombre conjunto, canal PQRS, horario portería).
+- Aviso M31 (cambio administradora, fecha corte, contacto entrante).
+- Post-cutover (confirmación, enlaces pago si aplica).
+
+## Escalación
+
+| Situación | Destino |
+| --- | --- |
+| M31 en ventana | L2 + CTO on-call |
+| Fallo import / RLS | CTO; bloquear cutover |
+| Disputa Legal tripartito | Legal cliente + GestiaPH Legal |
+| Churn P-AUTO por soporte | Comercial + CCS (oferta add-on) |
+
+## Cierre de onboarding
+
+- Checklist 90 días completado o excepción documentada (DPT-17).
+- Traspaso a cuenta **estable** (CSM L1 o success digital P-AUTO).
+- NPS o encuesta breve es-CO.
+
+## Referencias
+
+- [modulo-cambio-administradora.md](../product/modulo-cambio-administradora.md) (M31)
+- [mercado-inicial-colombia.md](../product/mercado-inicial-colombia.md)
+- [glossario-es-co.md](../product/glossario-es-co.md)

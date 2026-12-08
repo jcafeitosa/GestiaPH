@@ -281,3 +281,146 @@ Detalle de pantallas: [wireframes M31](../programa/wireframes-texto-m31-traspaso
 ## CS
 
 Playbook unificado: [playbook-onboarding-cliente.md](../programa/playbook-onboarding-cliente.md) — sección **M31 / traspaso**.
+
+---
+
+---
+title: Módulo M31 — Cambio de administradora (traspaso)
+status: accepted
+locale_producto: es-CO
+modulo: M31
+gate: G-MIGRATION-ADMIN
+---
+
+# M31 — Cambio de administradora
+
+Traspaso de la gestión de una **copropiedad** de una **empresa administradora** saliente a una entrante, con **consentimiento tripartito** (administradora saliente, administradora entrante, representante legal de la copropiedad).
+
+UI y comunicaciones al cliente: **es-CO** ([glossario-es-co.md](glossario-es-co.md)).
+
+## Objetivos
+
+- Continuidad operativa (portería, PQRS, reservas).
+- Integridad de **cartera** y **paz y salvo** en la **fecha de corte**.
+- Aislamiento multi-tenant correcto tras el cambio (**RLS** + `management_company_id`).
+
+## Actores
+
+| Actor | Rol en M31 |
+| --- | --- |
+| Administradora saliente | Entrega export, co-visibilidad read-only acotada |
+| Administradora entrante | Import, operación write post-corte |
+| Representante legal copropiedad | Firma consentimiento tripartito |
+| CCS GestiaPH | Checklist, comunicación, hypercare |
+| Legal / CFO / CTO (interno) | Gate G-MIGRATION-ADMIN |
+
+## Modelo de datos (blueprint — referencia)
+
+No implementar en este documento; alinear diseño de esquema y políticas con:
+
+| Entidad / campo | Uso |
+| --- | --- |
+| `coproperty_id` | Tenant operativo; **todas** las filas de negocio llevan este identificador. |
+| `management_company_id` | Empresa administradora licenciada (M28) que gestiona la copropiedad; **nullable** solo en modalidad P-AUTO. |
+| `coproperty.management_company_id` | Se actualiza **una vez**, en el instante de corte, tras G-MIGRATION-ADMIN. |
+| `user_coproperty_membership` | Usuarios (portería, admin PH) ligados a `coproperty_id`; usuarios corporativos ligados a `management_company_id` + conjunto de PH permitidas. |
+| `migration_admin_request` | Expediente M31: estados, fechas, firmas, hashes de export/import. |
+
+### Alineación RLS (principios)
+
+1. **Predicado base:** `current_setting('app.coproperty_id')` o membership equivalente — ninguna lectura/escritura sin `coproperty_id` autorizado.
+2. **Rol corporativo administradora:** políticas adicionales que restringen filas donde `coproperty.management_company_id = app.management_company_id` **y** `coproperty_id` ∈ memberships del usuario.
+3. **Ventana M31 — saliente:** políticas temporales **SELECT** solo, mismas filas que antes del anuncio de traspaso; revocación automática al cierre de co-visibilidad (máx. 7 días calendario recomendado).
+4. **Ventana M31 — entrante:** **INSERT/UPDATE** permitidos tras corte; saliente sin **UPDATE/DELETE**.
+5. **Post-traspaso:** auditoría obligatoria: `old_management_company_id`, `new_management_company_id`, `cutover_at`, `actor_user_id`.
+
+```mermaid
+stateDiagram-v2
+  [*] --> draft: Solicitud M31
+  draft --> tripartite_pending: Legal
+  tripartite_pending --> scheduled: G-MIGRATION-ADMIN
+  scheduled --> read_only_saliente: T-7 co-visibilidad
+  read_only_saliente --> cutover: Fecha/hora corte
+  cutover --> hypercare: Switch management_company_id
+  hypercare --> closed: 14 días
+  scheduled --> cancelled: Rollback
+```
+
+## Consentimiento tripartito
+
+Documento mínimo (plantilla Legal):
+
+- Identificación copropiedad (NIT conjunto / datos registrales).
+- Administradora saliente y entrante (NIT, razón social).
+- Fecha de corte propuesta y alcance (datos operativos + cartera).
+- Autorización a GestiaPH para ejecutar cambio de `management_company_id` y reasignar usuarios corporativos según listas aprobadas.
+
+Sin tripartito firmado: estado máximo `tripartite_pending` — **prohibido** cutover.
+
+## Checklist migración de datos
+
+| # | Ítem | Owner |
+| --- | --- | --- |
+| 1 | Export completo saliente (unidades, coeficientes, copropietarios, residentes) | Saliente + CCS |
+| 2 | PQRS abiertos y historial | Saliente |
+| 3 | Reservas futuras zonas comunes | Saliente |
+| 4 | Visitantes / listas portería vigentes | Saliente |
+| 5 | Mapping validado entrante (sin pérdida de `coproperty_id`) | CTO |
+| 6 | Import en staging + prueba RLS entrante/saliente | CTO |
+| 7 | Comunicación copropietarios (plantilla es-CO) | CCS |
+
+## Corte fiscal y cartera
+
+Coordinación **CFO** (cliente + GestiaPH según contrato):
+
+- **Fecha de corte:** saldos de cuota de administración y conceptos acordados; no iniciar corte sin acta o documento equivalente.
+- **Paz y salvo:** histórico permanece en la copropiedad; obligaciones posteriores al corte son responsabilidad de la entrante.
+- **Facturación electrónica / Siigo:** fuera del núcleo M31 v1; registrar dependencia y fecha objetivo en expediente.
+
+## Wompi — titular y cutover
+
+Referencia cruzada: checklist onboarding Wompi por copropiedad (programa integraciones).
+
+| Escenario | Titular Wompi |
+| --- | --- |
+| Copropiedad bajo administradora (L1) | Según contrato: cuenta administradora o cuenta conjunto |
+| P-AUTO | Representante legal del conjunto |
+| M31 | **Nuevo** titular definido en tripartito; KYC completado **antes** del corte |
+
+Pasos CS:
+
+1. Alta / verificación titular en Wompi (entrante o conjunto).
+2. Webhook y llaves en entorno de la **misma** `coproperty_id` (no recrear tenant).
+3. Prueba de pago sandbox + un pago real mínimo post-corte.
+4. Desactivar webhook titular saliente tras ventana acordada.
+
+## Gate G-MIGRATION-ADMIN
+
+Checklist de go (**todos** Sí):
+
+- [ ] Tripartito archivado
+- [ ] Acta corte fiscal / saldos (CFO)
+- [ ] Import staging OK + evidencia RLS (CTO)
+- [ ] Wompi titular activo o plan de pagos manuales documentado (CCS)
+- [ ] Runbook rollback probado (CTO)
+- [ ] Comunicación programada T-24h (CCS)
+
+Ejecutar cutover: transacción atómica lógica — actualizar `coproperty.management_company_id`, revocar memberships corporativos saliente, activar entrante, cerrar read-only saliente.
+
+## Hypercare (14 días post-corte)
+
+- Canal dedicado L2 CCS.
+- Revisión diaria PQRS/portería y rechazos Wompi.
+- Cierre expediente M31 → `closed` con informe de lecciones aprendidas (DPT-17).
+
+## Fuera de alcance M31 v1
+
+- Cambio de `coproperty_id` (fusión de conjuntos).
+- Migración entre regiones / shards.
+- Automatización judicial o notarial.
+
+## Referencias
+
+- [playbook-onboarding-cliente.md](../programa/playbook-onboarding-cliente.md)
+- [debate-ccs.md](../programa/debates/debate-ccs.md)
+- [mercado-inicial-colombia.md](mercado-inicial-colombia.md)
