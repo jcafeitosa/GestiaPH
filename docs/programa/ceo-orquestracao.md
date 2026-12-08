@@ -1092,3 +1092,95 @@ Workers OMP: **não** implementar spikes nem alterar `apps/api` / `apps/web` al�
 1. Rodadas 9–10: consolidar debates `gestiaph-*` → `docs/programa/debates/`.  
 2. Revisão contigo: prioridades de módulo sem épica de código.  
 3. CEO merge dos child worktrees quando workers reportarem.
+
+---
+
+---
+title: CEO — orquestração de agentes e rodadas de debate
+status: active
+locale: pt-BR
+started: 2026-12-09
+---
+
+# Programa CEO GestiaPH
+
+**Objetivo:** sair do brainstorm com **documentação executável** (módulos, dashboards, mermaid, fases) para iniciar desenvolvimento sem ambiguidade.
+
+**CEO (coordenador):** agente principal na worktree `GestiaPH`. **Workers Orca:** CTO, CMO, CPO/UX, CFO-contábil, **Crítico** (presente em todas as rodadas).
+
+## Equipe contratada (papéis)
+
+| Papel | ID | Responsabilidade | Entregável principal |
+| --- | --- | --- | --- |
+| **CEO** | ceo | Priorização, síntese, gates | Este programa + merges |
+| **CTO** | cto | Arquitetura, domínios, dados, MQTT, API | `architecture/blueprint-desenvolvimento.md` |
+| **CMO** | cmo | GTM, pricing narrative, es-CO messaging | Seção GTM + `marca-gestiaph` alinhada |
+| **CPO / UX** | cpo | Jornadas, dashboards, IA de produto | `dashboards-personas.md` + wireframes texto |
+| **CFO / Contador (produto)** | cfo | DIAN, NIIF, cartera↔libro | Validação `modulo-contabilidad-dian-niif` |
+| **Crítico** | critic | Challenge em **toda** rodada | Bloco **Crítico:** em cada doc + `rodada-*-critica.md` |
+
+Regra: **nenhuma rodada fecha** sem subseção `## Crítico (rodada N)` com pelo menos: *riscos*, *o que falta evidência*, *decisão pendente*.
+
+## Rodadas (5–10 por eixo)
+
+Cada **eixo** debate 5–10 idas e vindas; o Crítico comenta ao fim de cada uma.
+
+| Rodada | Eixo | Participantes | Meta de saída |
+| --- | --- | --- | --- |
+| **R1** | Visão e soma competitiva | CEO, CMO, Crítico | Posicionamento e público comprador fechados |
+| **R2** | Catálogo de módulos | CPO, CTO, Crítico | Lista M1–M14 priorizada |
+| **R3** | Dashboards e apps | CPO, CMO, Crítico | 6 personas com KPIs e navegação |
+| **R4** | Arquitetura e multi-tenant | CTO, Crítico | C4 + RLS + event bus |
+| **R5** | Dados e integrações | CTO, CFO, Crítico | Wompi, DIAN, OEM acceso |
+| **R6** | Faseamento MVP→GA | CEO, CTO, CPO, Crítico | Ondas 1–4 com critérios de done |
+| **R7** | Segurança e compliance | CTO, CFO, Crítico | Habeas Data, auditoría, PCI |
+| **R8** | GTM e pricing | CMO, CEO, Crítico | Segmentos CO, mensagem es-CO |
+| **R9** | Riscos e dependências | Todos + Crítico | Top 10 riscos + mitigação |
+| **R10** | Go / no-go dev | CEO, Crítico | Checklist “pode codar Épica E1” |
+
+**R1 concluída (síntese CEO):** GestiaPH = [soma + moat](../product/posicionamento-soma-competidores.md); comprador **empresa administradora**; mercado **100 % CO**.
+
+## Estado atual das rodadas
+
+| Rodada | Status | Artefato |
+| --- | --- | --- |
+| R1 | Done (CEO) | `posicionamento-soma-competidores.md`, `analise-concorrentes-completa.md` |
+| R2 | Done (CEO draft) | [catalogo-modulos.md](catalogo-modulos.md) |
+| R3 | Done (CEO draft) | [dashboards-personas.md](dashboards-personas.md) |
+| R4 | Done (CEO draft) | [blueprint-desenvolvimento.md](../architecture/blueprint-desenvolvimento.md) |
+| R5 | Done (CEO) | ADR-001–004 |
+| R6 | Done (CEO) | Épicas E0–E6 |
+| R7 | Done (CEO) | ADR-003 compliance gate |
+| R8 | Done (CEO) | `gtm-es-co.md` expandido |
+| R9–R10 | Parcial | `critico-consolidado.md` — GO E0 |
+
+## Contrato com desenvolvimento
+
+- **Código:** inglês. **UI:** es-CO ([AGENTS.md](../../AGENTS.md)).
+- Épica só entra em sprint com: módulo em catálogo, critérios de aceite, mermaid de fluxo se tiver integração externa.
+- Crítico bloqueia épica se prometer compliance DIAN/Ley 675 sem ADR/legal.
+
+## Crítico (rodada 1 — registro)
+
+**Riscos:** escopo “soma de todos” é infinito; mitigar com ondas e checklist U1–U32 do posicionamento.  
+**Evidência faltante:** demos login concorrentes; piloto hardware OEM.  
+**Decisão pendente:** citofonía build vs partner (Ola 4); PT DIAN próprio vs aliado.
+
+## Orca Run — equipe contratada
+
+- **Run ID:** `run_977cafea0571`
+- **Hire (2026-12-09):** 7 workers **OMP** (`--agent omp`) — ver [equipe-contratada.md](equipe-contratada.md) com `dispatchId` e child worktrees `gestiaph-*`.
+- **Papéis:** CTO, CMO, CPO, CFO, **Crítico**, Legal, Integrações.
+- **CEO (repo principal):** rascunhos R1–R8 já existem; workers produzem **debates** em `docs/programa/debates/`.
+
+## Política atual — sem código
+
+**Mandato usuário:** nenhum código deve ser iniciado. Fase ativa = brainstorm, debates Orca, documentação, mermaid, ADRs, dashboards (spec).
+
+Workers OMP: **não** implementar spikes nem alterar `apps/api` / `apps/web` além de docs.
+
+## Próximo passo (só documentação)
+
+1. Rodadas 9–10: consolidar debates `gestiaph-*` → `docs/programa/debates/`.  
+2. Revisão contigo: prioridades de módulo sem épica de código.  
+3. CEO merge dos child worktrees quando workers reportarem.

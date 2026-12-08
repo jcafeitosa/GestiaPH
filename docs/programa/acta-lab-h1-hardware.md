@@ -54,3 +54,61 @@ Relatório longo opcional (não versionado): `brain/research/hardware-h1-zk-hik.
 Checklist **G-HW-1…G-HW-7:** [integracion-hardware-acceso.md](../engineering/integracion-hardware-acceso.md) §G-HW-OEM.
 
 Atualizar [integracion-hardware-acceso.md](../engineering/integracion-hardware-acceso.md) com modelos validados em `supported_models[]` quando lab fechar.
+
+---
+
+---
+title: Acta laboratorio H1 — ZKTeco y Hikvision
+status: aguardando_lab
+last_updated: 2026-12-07
+owner: Integrações
+references:
+  - docs/engineering/integracion-hardware-acceso.md
+  - docs/architecture/adr/ADR-004-access-oem-adapters.md
+  - docs/programa/debates/debate-cso.md
+---
+
+# Acta lab H1 — hardware de acceso
+
+> **Estado:** laboratorio **no montado** aún. Plantilla programa; rellenar métricas solo con sesión física.
+
+## Objetivo H1
+
+Validar latencia, protocolo y edge (M25) vs MQTT (M26) para **un** OEM referencia antes de GA E2 (**G-HW-OEM**).
+
+## Equipos candidatos
+
+| OEM | Modelo | Firmware | Serial / ID | ¿Presente en lab? |
+| --- | --- | --- | --- | --- |
+| ZKTeco | _pending_ | _pending_ | _pending_ | no |
+| Hikvision | _pending_ | _pending_ | _pending_ | no |
+
+## Métricas (rellenar en lab)
+
+| Métrica | Objetivo | Medido | Fecha | Notas |
+| --- | --- | --- | --- | --- |
+| API/cloud → apertura | &lt; 3 s | _—_ | _—_ | |
+| Evento puerta → UI portería/seguridad | &lt; 5 s | _—_ | _—_ | KPI-S6 CSO |
+| Revocación visitante | &lt; 60 s | _—_ | _—_ | |
+
+## Protocolo observado
+
+| OEM | API/SDK | Push/pull | MQTT nativo | Edge agent requerido |
+| --- | --- | --- | --- | --- |
+| ZKTeco | _pending_ | _pending_ | _pending_ | _pending_ |
+| Hikvision | _pending_ | _pending_ | _pending_ | _pending_ |
+
+## Seguridad en lab
+
+- [ ] Credenciales factory cambiadas antes de red
+- [ ] Broker lab ACL deny-by-default (ADR-004)
+- [ ] Sin datos reales de copropietarios
+
+## Decisión post-lab (pendiente)
+
+| Pregunta | Respuesta |
+| --- | --- |
+| OEM referencia #1 «Certificado» | _pending_ |
+| Modelo edge (M25) | _pending_ |
+
+Al cerrar: actualizar matriz en [integracion-hardware-acceso.md](../engineering/integracion-hardware-acceso.md) y **G-HW-OEM**.
