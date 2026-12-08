@@ -25,7 +25,7 @@ Todo agente (e subagente) usa **versões latest estáveis** das stacks do Gestia
 ## Integração com OpenKnowledge + Graphify
 
 - Decisões de produto e ADRs: `brain/` (OpenKnowledge).
-- Exploração de código: Graphify (`npm run graphify:check`).
+- Exploração de código: Graphify (`bun run graphify:check`).
 - **APIs e comportamento de bibliotecas:** sempre doc oficial do catálogo.
 
 ## Critérios de aceite

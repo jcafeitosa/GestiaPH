@@ -1,0 +1,23 @@
+import { z } from "zod";
+
+export const approvalRecordSchema = z.object({
+  id: z.string(),
+  copropertyId: z.string().uuid(),
+  title: z.string(),
+  amountCop: z.number().nullable(),
+  quorum: z.enum(["double", "triple", "plenary"]),
+  votes_required: z.number().int().positive(),
+  votes_cast: z.number().int().nonnegative(),
+  status: z.enum(["pending", "approved", "rejected"]),
+  module_ref: z.enum(["M36", "M32", "M10"]),
+});
+
+export const approvalsListSchema = z.object({
+  items: z.array(approvalRecordSchema),
+});
+
+export const rendicionStatusSchema = z.object({
+  open_period: z.string().nullable(),
+  status: z.string().nullable(),
+  prestacion_administradora_required: z.boolean(),
+});

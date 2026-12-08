@@ -25,7 +25,7 @@
 | Ferramenta | Escopo |
 | --- | --- |
 | **Renovate** (`renovate.json5`) | npm, Docker images, GitHub Actions — PRs para manter latest |
-| **CI** | `npm install`, Graphify, testes API, `docker compose build` |
+| **CI** | `bun install`, Graphify, testes API, `docker compose build` |
 
 ### Ativar Renovate
 
