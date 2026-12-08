@@ -143,3 +143,58 @@ No exige un solo fabricante de hardware; compatible con TV comercial + stick And
 - [Posicionamiento D11](posicionamento-soma-competidores.md)
 - [Integración hardware / MQTT](../engineering/integracion-hardware-acceso.md)
 - [Glosario es-CO](glossario-es-co.md)
+
+---
+
+---
+title: Módulo M20 — Medios indoor
+status: draft
+locale_producto: es-CO
+module_id: M20
+debate: docs/programa/debates/debate-cco.md
+---
+
+# M20 — Medios indoor (pantallas en conjunto)
+
+Pantallas en lobby, ascensor o zona común con **playlist editorial** controlada por la administración del conjunto y políticas GestiaPH.
+
+## Objetivo comercial
+
+- Refuerzo de comunicaciones **M6** con alta visibilidad.
+- Ingreso **Capa C** por slots **patrocinados directos** (comercio local, constructora) — **no** por programática abierta.
+
+## Prohibición programática (obligatoria)
+
+| Regla | Detalle |
+| --- | --- |
+| **Por defecto** | **No** se conecta a SSP/DSP, **no** RTB/OpenRTB, **no** píxeles de remarketing cross-site. |
+| **Contenido** | Solo playlists **whitelist**: avisos conjunto, normativa interna, piezas cargadas por admin o campañas **gestionadas** GestiaPH con contrato explícito. |
+| **Excepción** | Cualquier red programática requiere **acta CEO** + **G-MEDIA** + **G-ADS** + opinión legal — **fuera de v1**. |
+
+Esta prohibición es **contractual** en anexo hardware y en UI admin («Modo editorial — sin subastas de anuncios»).
+
+## Capas comerciales
+
+| Capa | Oferta |
+| --- | --- |
+| **A** | Demo playlist en sandbox; sin hardware |
+| **B** | Hardware partner + software playlist; **solo editorial** |
+| **C** | Slots patrocinados **directos** (máx. 1 cada 10 piezas editoriales en v1) |
+
+## Pricing narrative
+
+- **Capa B:** implementación one-time + fee mensual por pantalla (alineado a [gtm-es-co.md](../programa/gtm-es-co.md) — validar CFO antes de publicar cifras).
+- **Capa C:** paquetes locales (p. ej. «Comercio zona 500 m») — **CPM fijo contractual**, no auction.
+
+## Gate
+
+**G-MEDIA** — pantalla piloto, playlist 2 semanas sin incidentes, consejo informado por escrito.
+
+## Copy seguro (es-CO)
+
+«Pantallas para **avisos del conjunto**; patrocinio local **opcional** y siempre identificado. **No** vendemos espacio a redes de anuncios automáticas en la versión estándar.»
+
+## Referencias
+
+- [modulo-ecossistema-marketplace.md](modulo-ecossistema-marketplace.md)
+- [debate-cco.md](../programa/debates/debate-cco.md) — rodadas 1 y 5
