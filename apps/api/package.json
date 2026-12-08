@@ -10,6 +10,7 @@
     "seed": "bun src/db/seed.ts"
   },
   "dependencies": {
+    "@gestiaph/contracts": "file:../../packages/contracts",
     "@elysiajs/cors": "^1.4.3",
     "@elysiajs/openapi": "^1.4.17",
     "better-auth": "^1.7.30",

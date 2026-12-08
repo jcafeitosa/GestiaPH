@@ -81,4 +81,20 @@ describe("E0 tenant guard", () => {
     );
     expect(setB.status).toBe(200);
   });
+
+  test("active-coproperty rejects a malformed coproperty_id with 400", async () => {
+    const res = await app.handle(
+      new Request("http://localhost/v1/session/active-coproperty", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-dev-user-id": DEV_USER_ALPHA,
+        },
+        body: JSON.stringify({ coproperty_id: "not-a-uuid" }),
+      }),
+    );
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { code?: string; error?: { code?: string } };
+    expect(JSON.stringify(body)).toContain("invalid_coproperty_id");
+  });
 });

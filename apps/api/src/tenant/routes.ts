@@ -9,11 +9,8 @@ import {
   setActiveCoproperty,
 } from "./dev-store.ts";
 import { errorResponse } from "./errors.ts";
-import {
-  isDevAuthEnabled,
-  isUuidV4,
-  resolveUserIdFromRequest,
-} from "./auth-dev.ts";
+import { activeCopropertyBodySchema } from "@gestiaph/contracts/tenant";
+import { isDevAuthEnabled, resolveUserIdFromRequest } from "./auth-dev.ts";
 
 export function handleListMemberships(req: Request): Response {
   const userOrErr = resolveUserIdFromRequest(req);
@@ -32,20 +29,11 @@ export async function handleSetActiveCoproperty(req: Request): Promise<Response>
   const userOrErr = resolveUserIdFromRequest(req);
   if (userOrErr instanceof Response) return userOrErr;
 
-  let body: { coproperty_id?: string };
-  try {
-    body = (await req.json()) as { coproperty_id?: string };
-  } catch {
-    return Response.json(
-      { error: "invalid_json", message: "Cuerpo JSON inválido." },
-      { status: 400 },
-    );
-  }
+  const json: unknown = await req.json().catch(() => undefined);
 
-  const copropertyId = body.coproperty_id?.trim();
-  if (!copropertyId || !isUuidV4(copropertyId)) {
-    return errorResponse("invalidCopropertyId");
-  }
+  const parsed = activeCopropertyBodySchema.safeParse(json);
+  if (!parsed.success) return errorResponse("invalidCopropertyId");
+  const copropertyId = parsed.data.coproperty_id;
 
   const session = setActiveCoproperty(userOrErr, copropertyId);
   if (!session) return errorResponse("forbiddenCoproperty");
