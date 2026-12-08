@@ -290,3 +290,123 @@ Alineado a Ley **1581** y debate legal — **sin asesoría vinculante**.
 - [Debate CHRO](../programa/debates/debate-chro.md)
 - [Catálogo módulos M11](../programa/catalogo-modulos.md) *(sincronizar desde main/CPO)*
 - [Glosario es-CO](glossario-es-co.md)
+
+---
+
+---
+title: Departamento — Recursos Humanos (DPT-05)
+status: draft
+locale_producto: es-CO
+mercado: Colombia
+department_id: DPT-05
+module_primary: M11
+module_interfaces:
+  - M3
+  - M11
+  - RH-EXT-contratistas
+last_updated: 2026-12-08
+---
+
+# DPT-05 — Recursos Humanos y talento humano
+
+Departamento lógico del modelo de cliente GestiaPH para **talento humano de la empresa administradora** y **empleados operativos del conjunto** (portería, aseo, mantenimiento). Alineado a [mercado-inicial-colombia.md](mercado-inicial-colombia.md) y debate [debate-chro.md](../programa/debates/debate-chro.md).
+
+**Límite:** GestiaPH **no** liquida nómina ni presenta **PILA**. Gestiona operación, expediente, turnos, evaluación operativa y **export** hacia proveedor de nómina.
+
+## Perfiles de cliente (cruce DPT-05)
+
+Referencias canónicas (programa): **P-ADM**, **P-COP**, **P-CAM** en `modelo-departamentos-perfil-cliente.md` (CEO). Definición operativa CHRO:
+
+| Perfil | Rol sistema (borrador) | Ámbito | Misión en DPT-05 |
+| --- | --- | --- | --- |
+| **P-ADM** | `admin_ph` | Una `coproperty_id` | CRUD colaboradores del conjunto, turnos, evaluaciones, reportes |
+| **P-COP** | `hr_coordinator` / `director` + scope RH | Portfolio administradora | Asignación multi-sede, comparativo KPIs, políticas RH grupo |
+| **P-CAM** | `porteria` / `staff` | App Campo | Ejecución: marcación, tareas, minuta (portería), órdenes M11 |
+
+**Copropietario / consejo:** no es perfil DPT-05; solo reportes **agregados** (cobertura turnos, incidentes operativos) sin expediente individual.
+
+## Matriz funcional — DPT-05 × perfil
+
+Leyenda: **C** crear, **R** leer, **U** actualizar, **D** inactivar, **—** sin acceso, **(A)** solo agregado anonimizado.
+
+| Función (es-CO) | P-ADM | P-COP | P-CAM | Datos / shell |
+| --- | --- | --- | --- | --- |
+| Directorio colaboradores | CRUD | RU (asignación sede) | R (propio) | DB-A + DB-B |
+| Expediente laboral (documentos, disciplinario) | CRUD | R (sin disciplinario fino si política restringe) | R (propio, no disciplinario ajeno) | DB-B |
+| Programación turnos | CRUD | RU portfolio | R (propios) | DB-B `StaffShift` |
+| Marcación / asistencia | RU aprobar | R portfolio | CU (propio check-in) | DB-B `TimeEntry` |
+| Tablero de tareas | CRUD | R | CU (asignadas) | DB-B `WorkTask` |
+| Evaluación desempeño | CRUD ciclos | R agregados | R (propia cuando publicada) | DB-B |
+| Vacaciones / permisos (operativo) | Aprobar | R portfolio | C solicitud | DB-B |
+| Minuta vigilancia | R | R (A) | C (portería, turno activo) | DB-B + DB-C eventos |
+| Órdenes mantenimiento M11 | Asignar | R | CU | DB-B |
+| Personal proveedor (contratista) | CRUD vínculo | R | Tareas limitadas | DB-B + vendor |
+| Export novedades nómina | C export | C export por NIT empleador | — | DB-B → archivo |
+| Import desprendibles | C | R | R (propio) | DB-F artefacto |
+| Reconciliación horas vs nómina | R | R | — | DB-F |
+| Config. GPS / geofence turno | U política conjunto | U plantilla grupo | Opt-in colaborador | DB-B + auditoría |
+| KPIs dashboard RH | R | R portfolio | — (solo «mis métricas» opcional) | DB-B / DB-F vistas |
+
+## KPIs — shell DB-B (operación diaria)
+
+Métricas para widgets **Administrador PH** y **Director** (portfolio). Cálculo en `StaffKpiSnapshot` y vistas agregadas; período por defecto **mes corrido**, TZ `America/Bogota`.
+
+| ID | KPI (es-CO) | Fórmula / definición | Meta demo | Perfil principal |
+| --- | --- | --- | --- | --- |
+| **KPI-RH-B01** | Cobertura de turnos | Turnos con `clock_in` / turnos programados | ≥ 95 % | P-ADM, P-COP |
+| **KPI-RH-B02** | Puntualidad marcación | `clock_in` ≤ 15 min después de `starts_at` | ≥ 85 % | P-ADM |
+| **KPI-RH-B03** | Tareas completadas a tiempo | `done_at` ≤ `due_at` | ≥ 80 % | P-ADM, P-CAM |
+| **KPI-RH-B04** | Órdenes M11 cerradas en SLA | Cierre ≤ SLA área | ≥ 75 % | P-ADM |
+| **KPI-RH-B05** | Minutas completas por turno | Entradas obligatorias checklist / turno | ≥ 90 % vigilancia | P-ADM |
+| **KPI-RH-B06** | PQRS con asignación staff | PQRS operativos con `assignee_staff_id` | 100 % en cola activa | P-ADM |
+| **KPI-RH-B07** | Evaluaciones pendientes cierre | Ciclo abierto > plazo configurado | < 10 % colaboradores | P-ADM |
+| **KPI-RH-B08** | Incidentes turno sin cierre | Turno `open` > 12 h sin `clock_out` | < 5 % | P-ADM, P-COP |
+| **KPI-RH-B09** | Uso App Campo staff | Colaboradores con ≥1 `TimeEntry` / semana activos | ≥ 70 % planta | P-COP |
+| **KPI-RH-B10** | Solicitudes permiso en trámite | `LeaveRequest` pending > 7 días | < 15 % | P-ADM |
+
+**Eventos DB-B relacionados:** `workforce.shift.published`, `workforce.time.recorded`, `work_task.completed`, `pqrs.assigned_staff` (nombres inglés en API).
+
+## KPIs — shell DB-F (transferencia y cierre)
+
+Métricas de **cierre operativo-financiero RH** (no PILA): export nómina, import desprendibles, reembolsos conciliados.
+
+| ID | KPI (es-CO) | Fórmula / definición | Meta demo | Perfil principal |
+| --- | --- | --- | --- | --- |
+| **KPI-RH-F01** | Novedades exportadas a tiempo | Export generado antes de corte nómina | 100 % por período | P-ADM, P-COP |
+| **KPI-RH-F02** | Reconciliación horas vs desprendible | \|horas exportadas − horas desprendible\| / horas exportadas | < 3 % colaboradores | P-COP, contador |
+| **KPI-RH-F03** | Desprendibles importados | Períodos con `PaySlipArtifact` / períodos cerrados | 100 % planta | P-ADM |
+| **KPI-RH-F04** | Reembolsos staff pendientes cierre | `expense_reimbursement` open > 30 días | < 10 % | P-ADM |
+| **KPI-RH-F05** | Anticipos sin plan descuento | Anticipos aprobados sin schedule | 0 | P-ADM |
+| **KPI-RH-F06** | Lote export con error validación | Filas rechazadas en pre-validación export | < 2 % | P-COP |
+| **KPI-RH-F07** | Costo hora-hombre vs órdenes M11 | Agregado contable (post-import M13) | Tendencia estable | P-COP, contador |
+
+## Trazabilidad GPS y check-in (Habeas Data)
+
+Alineado a Ley **1581** y debate legal — **sin asesoría vinculante**.
+
+| Principio | Implementación producto |
+| --- | --- |
+| **Consentimiento** | Toggle **opt-in** por colaborador; copia de autorización registrada (`consent_geo_at`, versión política) |
+| **Finalidad** | Solo **marcación** y verificación presencia en conjunto durante **turno activo** |
+| **Minimización** | Sin tracking en background; sin histórico de ruta continua en GA |
+| **Geofence** | Solo si administrador activa política + consentimiento; radio configurable |
+| **QR portería** | Alternativa sin GPS (preferida MVP) |
+| **Auditoría** | Log `geo_access` y accesos a coordenadas; retención acorde política conjunto |
+| **Derechos titular** | Solicitud corrección/supresión vía administrador; export expediente |
+
+**Copy UI (es-CO):** *«La ubicación solo se usa si usted acepta y tiene turno activo, según la política de su empleador.»*
+
+**Gate programa propuesto:** **G-DPA-GEO** (default **off** por tenant).
+
+## Organización del departamento en consola web
+
+- Menú **«Talento humano»** (DPT-05): directorio, turnos, tablero, evaluaciones, reportes, export nómina.
+- Subconjunto **«Proveedores de personal»** para RH-EXT contratistas.
+- Enlace a **Portería** (M3) para minutas del turno vigilancia.
+
+## Referencias
+
+- [Módulo personal y colaboradores](modulo-personal-colaboradores.md)
+- [Debate CHRO](../programa/debates/debate-chro.md)
+- [Catálogo módulos M11](../programa/catalogo-modulos.md) *(sincronizar desde main/CPO)*
+- [Glosario es-CO](glossario-es-co.md)
