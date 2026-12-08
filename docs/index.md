@@ -330,3 +330,40 @@
 - [README](../README.md)
 - [AGENTS.md](../AGENTS.md)
 - [CONTRIBUTING.md](../CONTRIBUTING.md)
+
+---
+
+# Documentação GestiaPH
+
+## Programa (COO / CEO)
+
+- [Orquestração CEO](programa/ceo-orquestracao.md)
+- [Debate COO — operación (6 rodadas)](programa/debates/debate-coo.md)
+- [Matriz completud documentação](programa/matriz-completude-documentacao.md)
+- [Catálogo de módulos](programa/catalogo-modulos.md)
+- [Wireframes ops OPS-WF01–06](programa/wireframes-texto-ops-wf.md)
+- [Jornadas J1–J6](programa/wireframes-texto-j1-j6.md)
+
+## Produto
+
+- [Mercado inicial: Colombia](product/mercado-inicial-colombia.md)
+- [Glosario es-CO](product/glossario-es-co.md)
+- [Marca — GestiaPH](product/marca-gestiaph.md)
+- [Investigación de marca y dominios](product/marca-neutra-dominios.md)
+- [Departamento operaciones](product/departamento-administrativo-operaciones.md)
+- [Paquetería M4](product/modulo-paqueteria.md) · [Comunicaciones M6](product/modulo-comunicaciones.md) · [Reservas M7](product/modulo-reservas.md)
+
+## Operação e engenharia
+
+- [Catálogo de stacks e docs oficiais](engineering/stack-catalog.md) — **obrigatório para agentes**
+- [SOP: latest + documentação oficial](sop/agent-stack-policy.md)
+- [Arquitetura (visão)](architecture/overview.md)
+- [Versionamento e updates automáticos](ops/versioning-and-updates.md)
+- [Graphify](graphify/README.md)
+- [SOP OpenKnowledge + Graphify](sop/openknowledge-graphify.md)
+
+## Repositório
+
+- [README](../README.md)
+- [AGENTS.md](../AGENTS.md)
+- [CONTRIBUTING.md](../CONTRIBUTING.md)

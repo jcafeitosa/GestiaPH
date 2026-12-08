@@ -1008,3 +1008,278 @@ Jobs **adiados** comercialmente: asambleas legales completas, contabilidade NIIF
 ---
 
 *Posicionamento comercial — não constitui compromisso de roadmap de engenharia (épicas E0/E1+ permanecem fora do mandato CEO atual).*
+
+---
+
+---
+title: Posicionamiento — intersección, diferenciales y “soma” GestiaPH
+status: accepted
+locale_producto: es-CO
+parent: competencia-ph-colombia.md
+verified: 2026-12-08
+---
+
+# Análisis segundo passo: o comum, o que diferencia e GestiaPH como soma
+
+Releitura do mercado PH Colombia (e referência LATAM) para responder:
+
+1. **O que quase todos têm em comum** (interseção — *table stakes*).
+2. **O que cada polo/player usa para se diferenciar** (não é universal).
+3. **GestiaPH** = **união** das capacidades relevantes dos concorrentes **+** diferenciais próprios já definidos.
+
+Base: [competencia-ph-colombia.md](competencia-ph-colombia.md), [inventario-concorrentes-y-oportunidades.md](inventario-concorrentes-y-oportunidades.md).
+
+---
+
+## 1. O que TÊM EM COMUM (interseção do mercado)
+
+Capacidades que aparecem na **maioria dos SaaS PH maduros CO** (● na matriz ou citados em todos os eixos de marketing). Sem isto, o produto **não compete** em demo 2026.
+
+### 1.1 Plataforma e personas
+
+| Comum a quase todos | Detalle |
+| --- | --- |
+| **SaaS en la nube** | Multi-conjunto ou multi-copropiedad (escala administradora) |
+| **Roles separados** | Administrador PH, residente/copropietario, portería (contador em ERP ou perfil “wow”) |
+| **App ou portal móvel** | Residente + operação portería (app nativa ou PWA) |
+| **Segurança básica** | Login, perfis, HTTPS (RBAC implícito no discurso comercial) |
+
+### 1.2 Operação diária (núcleo PH Colombia)
+
+| Comum | Detalle |
+| --- | --- |
+| **Portería digital** | Visitantes, listas, QR ou pre-autorización |
+| **PQRS** (ou PQR) | Radicado, estados, histórico — narrativa **Ley 675** em vários copies |
+| **Comunicados** | Avisos ao conjunto |
+| **Reservas** | Zonas comuns (horários, calendário) |
+| **Cartera básica** | Cuotas de administración, estado de cuenta, mora (exceto niche só recaudo) |
+
+### 1.3 Cobrança e meios locais
+
+| Comum | Detalle |
+| --- | --- |
+| **Recaudo en línea** | **PSE** e/ou **Nequi / Bancolombia** no discurso CO |
+| **Pagos desde app** | Residente paga ou consulta saldo (ConjuntosApp, Homyco, iHabitar, Mi Conjunto, etc.) |
+
+### 1.4 Comunidade e vendas
+
+| Comum | Detalle |
+| --- | --- |
+| **WhatsApp** | Comunicação operacional (visitas, avisos, mora) — não é opcional em pitch |
+| **Asambleas** | Convocatória, votação ou acta — **Gestor PH** e líderes “comunidade” reforçam |
+| **Storytelling Ley 675 / PH** | Vocabulário copropiedad, no “condominio genérico” |
+
+### 1.5 O que NÃO é universal (cuidado)
+
+Estes aparecem em **subconjuntos**, não na interseção:
+
+- Contabilidade **NIIF + DIAN nativa** (só ERP / SIPHO / SmartPH parcial).
+- **Citofonía 24/7** (Vecindapp, Portea, Mi Conjunto — não PH Fácil na matriz).
+- **IA** generativa (SmartPH, Edifia, Portea, Propiedata, VecinoAI).
+- **Siigo** integrado (PH Fácil; outros exportam).
+- **Hardware acceso** (poucos; muitas vezes um OEM só).
+- **MQTT / IoT** (ninguém destaca).
+- **App Staff RH completa** (fragmentado).
+
+**Resumo interseção em uma frase (es-CO):**  
+*Software en la nube para copropiedad con portería y visitantes, PQRS, comunicados, reservas, cartera y cobro en línea (PSE y medios locales), apps por rol y WhatsApp.*
+
+---
+
+## 2. O que os DIFERENCIA (por polo e por player)
+
+Ninguém ganha com a interseção só — ganha com **profundidade** num eixo ou **combo** raro.
+
+### 2.1 Polo ERP / fiscal (Helisa PH, SIPHO, legacy Sinfo/Teleinte)
+
+| Diferencial deles | Fraqueza relativa **[O]** |
+| --- | --- |
+| **NIIF, presupuesto, exógena, DIAN** no discurso | UX residente/portería menos “app moderna” |
+| Rigor **contador / consejo** | Dois sistemas se faltar app operacional |
+| SIPHO: **5 apps** + citofonía | Interface mais corporativa |
+
+**Referência LATAM:** Properix — escala administradoras + contabilidade integrada.
+
+### 2.2 Polo operação / SMB (ConjuntosApp, Homyco, Kipo, Copropio)
+
+| Diferencial | Fraqueza relativa |
+| --- | --- |
+| **Preço / simplicidade** (sair do Excel) | Contabilidade/DIAN fracos |
+| Kipo: **conciliación** recaudo | Poucos módulos governo |
+| Homyco: **citofonía gratuita** no copy | Profundidade fiscal |
+| Copropio: **OCR** facturas (piloto) | Produto estreito |
+
+### 2.3 Polo IA + citofonía + demo (SmartPH, Edifia, Portea, Vecindapp, VecinoAI, Propiedata)
+
+| Player | Diferencial principal |
+| --- | --- |
+| **SmartPH / Sophi** | IA + VoIP + import/export cartera + narrativa “todo” |
+| **Edifia** | Agente IA; perfis admin/portería/**contador**/residente; documentos |
+| **Portea** | Portería virtual, **Portero IA**, precios publicados, MX+CO |
+| **Vecindapp** | Asambleas + citofonía 24/7; escala Cali **[V]** |
+| **VecinoAI** | **Inbox multicanal** (WhatsApp, email, Telegram) + trazabilidade legal |
+| **Propiedata** | UX/app store; IA en PQRS **[V]** reseñas |
+| **Mi Conjunto** | 19 módulos + citofonía + **Ley 675** explícita |
+| **PH Fácil** | 12+ módulos + **Siigo Nube** + planos por unidad |
+
+**Fraqueza comum deste polo:** DIAN/NIIF raramente **núcleo**; contador depende de export ou ERP parceiro.
+
+### 2.4 Especialistas e nichos
+
+| Player | Diferencial |
+| --- | --- |
+| **Gestor PH** | Asambleas virtuales **Dec. 398 / 579** |
+| **Conjunto Cerrado** | **Hikvision** + módulos activables |
+| **iHabitar** | **3 apps** (Residente/Staff/Contable); freemium **[V]** |
+| **HogarPH** | Multi-conjunto finanzas + comunicación |
+
+### 2.5 Mapa “eixo de venda” vs “eixo fraco”
+
+```text
+                    PROFUNDIDADE FISCAL (NIIF/DIAN)
+                              ▲
+                    SIPHO ●   │   ● Helisa
+                              │
+         SmartPH ◐            │            ◐ Edifia
+                              │
+    EXPERIÊNCIA APP ◄─────────┼─────────► OPERAÇÃO PORTERÍA
+    (Propiedata)              │         (Portea, Homyco)
+                              │
+              Vecindapp ●     │     ● Conjunto Cerrado (HW)
+                              │
+                              ▼
+                    Kipo / Copropio (recaudo narrow)
+```
+
+---
+
+## 3. GestiaPH = SOMA (união) + DIFERENCIAIS PRÓPRIOS
+
+### 3.1 Regra de produto
+
+$$\text{GestiaPH} = \underbrace{\bigcup_{\text{vendors CO relevantes}} \text{capacidades}}_{\text{paridad / união}} \cup \underbrace{\text{diferenciais GestiaPH}}_{\text{moat}}$$
+
+- **União:** incluir **tudo** que qualquer líder CO oferece de forma explícita **[V]** e que encaixa em PH administradora (não copiar freemium predatório residente sem decisão comercial).
+- **Diferenciais:** onde **ninguém** ou **poucos** fecham o ciclo completo.
+
+### 3.2 Checklist UNIÃO — “soma de todos” (obrigatório GestiaPH)
+
+Legenda: **Int** = já na interseção mercado · **Erp** = polo fiscal · **Wow** = polo IA/citofonía · **Niche** = especialista.
+
+| # | Capacidad | Fontes na competência |
+| --- | --- | --- |
+| U1 | Multi-copropiedad + empresa administradora | Int, HogarPH, SmartPH, Edifia, SIPHO |
+| U2 | Roles: admin, residente, portería, **contador** | SIPHO 5 apps, Edifia, iHabitar |
+| U3 | Portería: visitantes, QR, paquetes, minuta | Int, Portea, Homyco |
+| U4 | PQRS radicado + historial + export probatorio | Int, VecinoAI, Propiedata |
+| U5 | Comunicados + **WhatsApp** (+ email) | Int, VecinoAI multicanal |
+| U6 | Reservas zonas comunes | Int |
+| U7 | Cartera: cuotas, estados, mora, extraordinarias | Int, Kipo |
+| U8 | PSE + Nequi/Bancolombia + tarjeta (Wompi) | Mi Conjunto, iHabitar, SmartPH |
+| U9 | Pagos app **+ Apple Pay + Google Pay** | Paridade moderna + wallets |
+| U10 | Acuerdos de pago, paz y salvo | PH Fácil, fase cartera |
+| U11 | Conciliación bancaria | Kipo, contabilidad |
+| U12 | Asambleas: convocatoria, quórum, voto, acta | Vecindapp, Gestor PH, Portea |
+| U13 | Marco asamblea virtual CO | Gestor PH |
+| U14 | Mantenimiento / proveedores / CxP | ConjuntosApp, PH Fácil, Erp |
+| U15 | Parqueaderos | ConjuntosApp, Mi Conjunto |
+| U16 | Presupuesto ordinario/extraordinario | Erp, PH Fácil |
+| U17 | NIIF estados + notas | Erp, SmartPH, SIPHO |
+| U18 | Facturación electrónica **DIAN** | Erp, SIPHO — **nativo GestiaPH** |
+| U19 | Exógena / cierre fiscal | Erp |
+| U20 | Citofonía / VoIP | Wow: Vecindapp, Portea, Mi Conjunto |
+| U21 | IA residente/admin (PQRS, actas) | Wow: Edifia, SmartPH, Portea |
+| U22 | Inbox multicanal estilo VecinoAI | Wow (WhatsApp + email mínimo) |
+| U23 | Import/export cartera Excel | SmartPH, onboarding admin |
+| U24 | Hardware acceso (não um só OEM) | Conjunto Cerrado + **5 marcas** GestiaPH |
+| U25 | App **Staff**: turnos, tareas, marcación | iHabitar Staff, Edifia parcial |
+| U26 | Evaluación desempeño colaboradores | GestiaPH [módulo personal](modulo-personal-colaboradores.md) |
+| U27 | Botón pánico / seguridad | Homyco |
+| U28 | OCR egresos / facturas proveedor | Copropio |
+| U29 | Reportes consejo y KPI consolidado | SmartPH, Edifia, admin |
+| U30 | White-label administradora | Enterprise vários |
+| U31 | API / webhooks | PH Fácil constructoras |
+| U32 | Siigo / export legado | PH Fácil — só **migração**, não núcleo |
+
+### 3.3 DIFERENCIAIS GestiaPH (além da união — moat)
+
+Estes **não** estão fechados em um único concorrente “todo-en-uno” **[O]**:
+
+| ID | Diferencial | Por qué é moat |
+| --- | --- | --- |
+| **D1** | **Libro + DIAN + NIIF + paquete asamblea en un clic** | Erp sem app wow; wow sem fiscal nativo |
+| **D2** | **Wompi → cartera → comprobante contable → coherencia factura DIAN** | Recaudo descolado da contabilidade nos outros |
+| **D3** | **5 OEM acceso** (ZKTeco, Hikvision, Dahua, HID, Suprema) + timeline único | Um OEM ou só citofonía |
+| **D4** | **MQTT / IoT** nativo (eventos + automatización) | Hueco em landings |
+| **D5** | **App Staff 360°** ligada a minuta, MQTT, evaluación | Fragmentado |
+| **D6** | **Administradora-first**: consolidado operación + NIIF multi-conjunto | Parcial em HogarPH/Properix |
+| **D7** | **IA com RAG tenant + auditoría** (no sustituir acta sin humano) | IA “black box” en ventas |
+| **D8** | **100 % Colombia** (Ley 675 copy, DIAN, Wompi, es-CO) sin diluir MVP LATAM | Regional genérico |
+| **D9** | **PQRS → tarea Staff → evidencia exportable** | Módulos silados |
+| **D10** | Modelo **B2B claro** (sin paywall residente agresivo) | iHabitar freemium **[V]** |
+
+### 3.4 Diagrama posicionamento
+
+```mermaid
+flowchart TB
+  subgraph uniao [União competidores CO]
+    OP[Portería PQRS reservas WhatsApp]
+    CAR[Cartera PSE app]
+    GOV[Asambleas mantenimiento]
+    FIS[NIIF presupuesto DIAN]
+    WOW[Citofonía IA OCR]
+    HW[Acceso hardware]
+    STF[Staff turnos]
+  end
+  subgraph gestiaph [GestiaPH]
+    CORE[Multi-tenant administradora]
+    MOAT1[Fiscal nativo un clic]
+    MOAT2[MQTT + 5 OEM]
+    MOAT3[Staff 360 + timeline]
+    MOAT4[Wallets + riel contable]
+  end
+  uniao --> gestiaph
+  MOAT1 --> gestiaph
+  MOAT2 --> gestiaph
+  MOAT3 --> gestiaph
+  MOAT4 --> gestiaph
+```
+
+---
+
+## 4. Priorização da “soma” (realismo)
+
+Construir **100 % da união no dia 1** é inviável. Ordem alinhada ao mercado e ao moat:
+
+| Onda | Entregar da UNIÃO (U#) | Reforçar DIFERENCIAL (D#) |
+| --- | --- | --- |
+| **1** | U1–U6, U24 (H1 OEM), U25 parcial | D3, D4, D5, D9 |
+| **2** | U7–U11, U18 sandbox | D1, D2, D4 |
+| **3** | U12–U16, U29 | D1, D6 |
+| **4** | U20–U22, U28, U30–U31 | D7, D8 |
+| **Contábil** | U17–U19 | D1, D6 |
+
+**Critério de “soma completa” comercial:** checklist U1–U32 marcável em RFP administradora CO **sem** segundo software para fiscal ni operación.
+
+---
+
+## 5. Mensagem de mercado (es-CO)
+
+**Propuesta união:**  
+*Todo lo que esperas de PH Fácil, Vecindapp, Edifia y SIPHO — en una sola plataforma para tu empresa administradora.*
+
+**Propuesta moat:**  
+*Además: contabilidad y facturación DIAN integradas, estados NIIF y paquete de asamblea en un clic, pagos con Apple Pay y Google Pay, y control de acceso con los principales fabricantes — conectados por IoT.*
+
+---
+
+## Referencias
+
+- [Competencia PH Colombia](competencia-ph-colombia.md)
+- [Inventario y oportunidades](inventario-concorrentes-y-oportunidades.md)
+- [Mercado inicial](mercado-inicial-colombia.md)
+- [Contabilidad DIAN + NIIF](modulo-contabilidad-dian-niif.md)
+- [Pagos residente](modulo-pagos-residente.md)
+- [Control acceso hardware](modulo-control-acceso-hardware.md)
+- [Empresa administradora](modulo-empresa-administradora.md)
+- [Personal colaboradores](modulo-personal-colaboradores.md)

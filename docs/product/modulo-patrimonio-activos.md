@@ -70,3 +70,65 @@ M11 mantenimiento · M13 contabilidad · M24 proveedores · M26 seguro del bien 
 
 - Mezclar inventario activos con equipos de acceso M12 sin categoría clara → confusión auditoría.
 - Depreciación automática sin validación contador → gate G-FISC.
+
+---
+
+---
+title: Módulo — Patrimonio y activos (M15)
+status: draft
+locale_producto: es-CO
+module_id: M15
+last_updated: 2026-12-08
+references:
+  - modulo-personal-colaboradores.md
+  - departamento-administrativo-operaciones.md
+---
+
+# Patrimonio y activos (M15)
+
+Inventario de **activos del conjunto** (bienes comunes instalados) con trazabilidad a mantenimiento y proveedores.
+
+## Catálogo de activos
+
+| Campo | Ejemplo |
+| --- | --- |
+| `asset_code` | ASC-T1-01 |
+| Nombre (es-CO) | Ascensor torre 1 |
+| Categoría | Vertical transport, bombeo, eléctrico, CCTV, mobiliario zona común |
+| Ubicación | Torre / sótano / zona |
+| `vendor_id` mantenedor | Empresa contrato |
+| Fecha instalación / garantía | |
+| Valor referencial | Para informe consejo (no depreciación NIIF automática) |
+| Estado | Operativo · En mantenimiento · Fuera de servicio · Baja |
+
+## Relación M11 órdenes de trabajo
+
+```mermaid
+flowchart LR
+  A[Activo M15] --> OT[Orden M11]
+  OT --> P[Proveedor M16]
+  PQRS[PQRS M5] -.->|daño reportado| OT
+  MQTT[Evento M12] -.->|alarma| OT
+```
+
+- Toda OT **correctiva** en activo catalogado debe referenciar `asset_id`.
+- Preventivo: plan por activo (frecuencia meses); genera OT programada.
+
+## Pantallas admin
+
+1. **Inventario** — filtro categoría/estado; QR etiqueta en sitio (fase 2).
+2. **Ficha activo** — historial OT, documentos (manual, certificación bomberos).
+3. **Alertas** — garantía por vencer; activo «En mantenimiento» > N días.
+
+## Diferencia CSO
+
+| Tema | M15 COO | CSO |
+| --- | --- | --- |
+| CCTV como activo | Sí — ubicación, contrato mantenimiento | Retención grabaciones, acceso judicial |
+| Credenciales portería | No | Política acceso |
+
+## Criterios de acepte
+
+1. Admin crea activo y asocia OT; historial visible en ficha.
+2. Dashboard DPT-09: conteo activos fuera de servicio.
+3. Export CSV inventario para asamblea anual (anexo operativo).
