@@ -3,9 +3,7 @@ ALTER TABLE "management_companies" ENABLE ROW LEVEL SECURITY;--> statement-break
 ALTER TABLE "memberships" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "memberships" ALTER COLUMN "user_id" SET DATA TYPE text;--> statement-breakpoint
 ALTER TABLE "memberships" ADD CONSTRAINT "memberships_user_id_coproperty_id_pk" PRIMARY KEY("user_id","coproperty_id");--> statement-breakpoint
-ALTER TABLE "coproperties" ADD CONSTRAINT "coproperties_management_company_id_management_companies_id_fk" FOREIGN KEY ("management_company_id") REFERENCES "public"."management_companies"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "memberships" ADD CONSTRAINT "memberships_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "memberships" ADD CONSTRAINT "memberships_management_company_id_management_companies_id_fk" FOREIGN KEY ("management_company_id") REFERENCES "public"."management_companies"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+-- FKs de coproperties/memberships ya existen en 0000_better_auth_core.
 ALTER TABLE "memberships" ADD CONSTRAINT "memberships_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE POLICY "coproperties_tenant_isolation" ON "coproperties" AS PERMISSIVE FOR ALL TO public USING ("coproperties"."id" = current_setting('app.coproperty_id', true)::uuid) WITH CHECK ("coproperties"."id" = current_setting('app.coproperty_id', true)::uuid);--> statement-breakpoint
 CREATE POLICY "management_companies_tenant_isolation" ON "management_companies" AS PERMISSIVE FOR ALL TO public USING ("management_companies"."id" = current_setting('app.management_company_id', true)::uuid) WITH CHECK ("management_companies"."id" = current_setting('app.management_company_id', true)::uuid);--> statement-breakpoint
