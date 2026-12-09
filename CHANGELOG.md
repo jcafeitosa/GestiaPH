@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1](https://github.com/jcafeitosa/GestiaPH/compare/v0.2.0...v0.2.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **api:** remove hardcoded secrets and default credentials ([#38](https://github.com/jcafeitosa/GestiaPH/issues/38)) ([e1ad3f9](https://github.com/jcafeitosa/GestiaPH/commit/e1ad3f927b82cb79b49fa0ff0d85a688ec340b23))
+* **compose:** pass auth env vars to api service ([#40](https://github.com/jcafeitosa/GestiaPH/issues/40)) ([11fc22e](https://github.com/jcafeitosa/GestiaPH/commit/11fc22e5bbfb38b2b646e4e2624fc4cd44e5f2a4))
+* externalize product domain and per-run CI database password ([#41](https://github.com/jcafeitosa/GestiaPH/issues/41)) ([e7296de](https://github.com/jcafeitosa/GestiaPH/commit/e7296de1371d89dbd7e58bc0ad25227fcfe31e2a))
+
 ## [0.2.0](https://github.com/jcafeitosa/GestiaPH/compare/v0.1.0...v0.2.0) (2026-12-08)
 
 
