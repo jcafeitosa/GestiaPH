@@ -1,6 +1,9 @@
 import { defineConfig } from "astro/config";
 
+const site = process.env.PUBLIC_SITE_URL?.trim();
+if (!site) throw new Error("PUBLIC_SITE_URL is required");
+
 export default defineConfig({
   output: "static",
-  site: "https://www.gestiaph.co",
+  site,
 });

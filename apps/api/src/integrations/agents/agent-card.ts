@@ -4,6 +4,7 @@ import {
   MCP_SERVER_VERSION,
 } from "./constants.ts";
 import { OPENBOT_TOOL_IDS } from "../openbot/tools.ts";
+import { env } from "../../env.ts";
 
 /** Google A2A Agent Card (discovery); MCP remains the tool transport. */
 export function buildAgentCard(apiOrigin: string) {
@@ -23,10 +24,10 @@ export function buildAgentCard(apiOrigin: string) {
     ],
     provider: {
       organization: "GestiaPH",
-      url: "https://gestiaph.co",
+      url: env.PUBLIC_SITE_URL,
     },
     version: MCP_SERVER_VERSION,
-    documentation_url: "https://gestiaph.co/docs/agentes",
+    documentation_url: `${env.PUBLIC_SITE_URL}/docs/agentes`,
     capabilities: {
       streaming: false,
       push_notifications: false,

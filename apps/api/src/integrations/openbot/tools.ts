@@ -1,5 +1,6 @@
 import type { TenantContext } from "../../tenant/types.ts";
 import { listMembershipsForUser } from "./memberships.ts";
+import { env } from "../../env.ts";
 
 export type ToolInvokeResult =
   | { ok: true; data: unknown }
@@ -55,7 +56,7 @@ export async function invokeOpenBotTool(
       return {
         ok: true,
         data: {
-          url: `https://app.gestiaph.co/${mod}`,
+          url: `${env.PUBLIC_APP_URL}/${mod}`,
           module: mod,
         },
       };
