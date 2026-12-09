@@ -1,10 +1,10 @@
 # M1 Directorio y onboarding: especificación técnica
 
-Status de evidência: `spec-only`. Não existe tabela de unidad, persona, vínculo ou coeficiente no código. As únicas referências são texto livre (`unit_id` em reservas) e um rótulo de interface.
+Status de evidência: `parcial`. Schema M1-1 existe (`apps/api/src/db/schema.ts`; migration `apps/api/db/migrations/0003_m1_directorio_e0.sql`) com RLS e teste T-1 (`apps/api/src/tenant/m1-directorio-rls.test.ts`). Rotas `/v1/units` e `/v1/persons`, coeficientes e onboarding não existem.
 Status de preparação: `bloqueado` (G-TENANT, G-STAGING e regra de coeficiente sem fonte jurídica; decisões D-1 a D-7 abaixo; dono CEO para D-1, D-4, D-5, D-6; dono asesor para D-2, D-3).
 Jurisdição aplicável: `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver seção Requisitos não funcionais e Fora de escopo (D-7).
 
-Evidência parcial relacionada: o isolamento por `coproperty_id` existe para `coproperties`, `memberships` e `management_companies` (`apps/api/src/db/schema.ts:11,29,50`; `apps/api/db/migrations/0001_tenant_rls.sql:8-11`). Nenhuma tabela de unidad tem RLS.
+Evidência parcial relacionada: o isolamento por `coproperty_id` existe para `coproperties`, `memberships` e `management_companies` (`apps/api/src/db/schema.ts:11,29,50`; `apps/api/db/migrations/0001_tenant_rls.sql:8-11`). As tabelas `unit`, `person`, `unit_membership`, `coefficient_version`, `coefficient_value`, `coproperty_management` e `jurisdiction_rule` têm RLS desde M1-1 (`apps/api/db/migrations/0003_m1_directorio_e0.sql`).
 
 ## Bloqueios
 
