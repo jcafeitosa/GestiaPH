@@ -1,8 +1,23 @@
+// Required values are read lazily: importing this module never fails, only using a missing value does.
+function required(name: string): string {
+  const value = process.env[name]?.trim();
+  if (!value) throw new Error(`${name} is required`);
+  return value;
+}
+
 export const env = {
-  DATABASE_URL: process.env.DATABASE_URL ?? "postgres://gestiaph:gestiaph@localhost:5432/gestiaph",
-  BETTER_AUTH_URL: process.env.BETTER_AUTH_URL ?? "http://127.0.0.1:3000",
-  BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? "dev-secret-change-in-production-min-32-chars",
-  WEB_ORIGIN: process.env.WEB_ORIGIN ?? "http://localhost:5173",
+  get DATABASE_URL() {
+    return required("DATABASE_URL");
+  },
+  get BETTER_AUTH_URL() {
+    return required("BETTER_AUTH_URL");
+  },
+  get BETTER_AUTH_SECRET() {
+    return required("BETTER_AUTH_SECRET");
+  },
+  get WEB_ORIGIN() {
+    return required("WEB_ORIGIN");
+  },
   GESTIAPH_E0_DEV_AUTH: process.env.GESTIAPH_E0_DEV_AUTH === "1",
   API_PUBLIC_URL: process.env.API_PUBLIC_URL ?? "",
   NODE_ENV: process.env.NODE_ENV ?? "development",

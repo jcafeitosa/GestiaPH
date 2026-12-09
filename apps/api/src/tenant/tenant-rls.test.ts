@@ -1,4 +1,4 @@
-// RLS isolation against a real Postgres. Runs only when DATABASE_URL is set and
+// RLS isolation against a real Postgres. Runs only when TEST_DATABASE_URL is set and
 // migrations are applied (db/migrations/0001_tenant_rls.sql). Without it the suite is skipped.
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { sql } from "drizzle-orm";
@@ -6,7 +6,7 @@ import { db } from "../db/client.ts";
 import { coproperties, managementCompanies, memberships, user } from "../db/schema.ts";
 import { withTenantContext, withUserContext } from "./rls.ts";
 
-const enabled = Boolean(process.env.DATABASE_URL);
+const enabled = Boolean(process.env.TEST_DATABASE_URL);
 
 describe.skipIf(!enabled)("tenant RLS (Postgres)", () => {
   const mcId = crypto.randomUUID();
