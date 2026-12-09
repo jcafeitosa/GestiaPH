@@ -22,6 +22,13 @@
       "when": 1796794096272,
       "tag": "0002_wompi_webhook_events",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796794268288,
+      "tag": "0003_m1_directorio_e0",
+      "breakpoints": true
     }
   ]
 }

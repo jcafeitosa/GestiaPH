@@ -32,8 +32,8 @@ await db
 await db
   .insert(coproperties)
   .values([
-    { id: CO_A, managementCompanyId: MC_ID, displayName: "Conjunto Dev A" },
-    { id: CO_B, managementCompanyId: MC_ID, displayName: "Conjunto Dev B" },
+    { id: CO_A, managementCompanyId: MC_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
+    { id: CO_B, managementCompanyId: MC_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
   ])
   .onConflictDoNothing();
 

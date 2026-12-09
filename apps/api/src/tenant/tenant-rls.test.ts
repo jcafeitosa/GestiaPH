@@ -23,8 +23,8 @@ describe.skipIf(!enabled)("tenant RLS (Postgres)", () => {
     ]);
     await db.insert(managementCompanies).values({ id: mcId, legalName: "RLS test" });
     await db.insert(coproperties).values([
-      { id: coA, managementCompanyId: mcId, displayName: "A" },
-      { id: coB, managementCompanyId: mcId, displayName: "B" },
+      { id: coA, managementCompanyId: mcId, displayName: "A", countryCode: "CO" },
+      { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
     ]);
     await db.insert(memberships).values([
       { userId: userA, copropertyId: coA, managementCompanyId: mcId, roles: ["copropietario"] },

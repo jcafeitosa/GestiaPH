@@ -1,4 +1,22 @@
-import { pgTable, uuid, text, timestamp, primaryKey, pgPolicy, jsonb } from "drizzle-orm/pg-core";
+import {
+  char,
+  check,
+  date,
+  foreignKey,
+  index,
+  integer,
+  numeric,
+  pgPolicy,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  jsonb,
+  uniqueIndex,
+  uuid,
+  unique,
+  type PgColumn,
+} from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { user } from "./auth-schema.ts";
 
@@ -7,6 +25,16 @@ import { user } from "./auth-schema.ts";
 const currentCoproperty = sql`current_setting('app.coproperty_id', true)::uuid`;
 const currentManagementCompany = sql`current_setting('app.management_company_id', true)::uuid`;
 const currentUser = sql`current_setting('app.user_id', true)`;
+
+/** Tenant isolation by coproperty_id (ADR-001). Same predicate for read and write. */
+const copropertyIsolation = (name: string, column: PgColumn) =>
+  pgPolicy(name, {
+    as: "permissive",
+    for: "all",
+    to: "public",
+    using: sql`${column} = ${currentCoproperty}`,
+    withCheck: sql`${column} = ${currentCoproperty}`,
+  });
 
 export const managementCompanies = pgTable(
   "management_companies",
@@ -34,6 +62,8 @@ export const coproperties = pgTable(
       .notNull()
       .references(() => managementCompanies.id, { onDelete: "cascade" }),
     displayName: text("display_name").notNull(),
+    // Jurisdiction of the coproperty (ISO 3166-1 alpha-2). Drives jurisdiction_rule lookups (M1).
+    countryCode: char("country_code", { length: 2 }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
@@ -80,6 +110,200 @@ export const memberships = pgTable(
   ],
 ).enableRLS();
 
+// ---- M1 Directorio (docs/specs/modulos/M1-directorio.md) -------------------------------------
+// Composite (id, coproperty_id) unique keys let child tables reference a parent only within the
+// same coproperty, so a row cannot link to another tenant's unit even if a caller passes a valid id.
+
+export const units = pgTable(
+  "unit",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    unitCode: text("unit_code").notNull(),
+    unitType: text("unit_type").notNull(),
+    floor: integer("floor"),
+    areaM2: numeric("area_m2", { precision: 10, scale: 2 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("unit_coproperty_code_unique").on(t.copropertyId, t.unitCode),
+    unique("unit_id_coproperty_unique").on(t.id, t.copropertyId),
+    check(
+      "unit_type_check",
+      sql`${t.unitType} in ('apartamento', 'local', 'parqueadero', 'deposito')`,
+    ),
+    copropertyIsolation("unit_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const persons = pgTable(
+  "person",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    documentType: text("document_type").notNull(),
+    documentNumber: text("document_number").notNull(),
+    fullName: text("full_name").notNull(),
+    email: text("email"),
+    phone: text("phone"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("person_coproperty_document_unique").on(
+      t.copropertyId,
+      t.documentType,
+      t.documentNumber,
+    ),
+    unique("person_id_coproperty_unique").on(t.id, t.copropertyId),
+    copropertyIsolation("person_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const unitMemberships = pgTable(
+  "unit_membership",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    unitId: uuid("unit_id").notNull(),
+    personId: uuid("person_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    role: text("role").notNull(),
+    validFrom: date("valid_from").notNull(),
+    validTo: date("valid_to"),
+  },
+  (t) => [
+    foreignKey({
+      name: "unit_membership_unit_fk",
+      columns: [t.unitId, t.copropertyId],
+      foreignColumns: [units.id, units.copropertyId],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "unit_membership_person_fk",
+      columns: [t.personId, t.copropertyId],
+      foreignColumns: [persons.id, persons.copropertyId],
+    }).onDelete("cascade"),
+    check("unit_membership_role_check", sql`${t.role} in ('copropietario', 'residente')`),
+    // RN-4: at most one active copropietario per unit.
+    uniqueIndex("unit_membership_one_active_owner")
+      .on(t.unitId)
+      .where(sql`${t.role} = 'copropietario' and ${t.validTo} is null`),
+    index("unit_membership_coproperty_unit_idx").on(t.copropertyId, t.unitId),
+    copropertyIsolation("unit_membership_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const coefficientVersions = pgTable(
+  "coefficient_version",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    version: integer("version").notNull(),
+    validFrom: date("valid_from").notNull(),
+    validTo: date("valid_to"),
+    status: text("status").notNull().default("draft"),
+  },
+  (t) => [
+    unique("coefficient_version_coproperty_version_unique").on(t.copropertyId, t.version),
+    unique("coefficient_version_id_coproperty_unique").on(t.id, t.copropertyId),
+    check(
+      "coefficient_version_status_check",
+      sql`${t.status} in ('draft', 'published', 'superseded')`,
+    ),
+    copropertyIsolation("coefficient_version_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const coefficientValues = pgTable(
+  "coefficient_value",
+  {
+    versionId: uuid("version_id").notNull(),
+    unitId: uuid("unit_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    value: numeric("value", { precision: 10, scale: 6 }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.versionId, t.unitId] }),
+    foreignKey({
+      name: "coefficient_value_version_fk",
+      columns: [t.versionId, t.copropertyId],
+      foreignColumns: [coefficientVersions.id, coefficientVersions.copropertyId],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "coefficient_value_unit_fk",
+      columns: [t.unitId, t.copropertyId],
+      foreignColumns: [units.id, units.copropertyId],
+    }).onDelete("cascade"),
+    check("coefficient_value_non_negative", sql`${t.value} >= 0`),
+    copropertyIsolation("coefficient_value_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Management company ↔ coproperty link. Tenant keys: both columns (spec M1). Read is allowed to
+// the coproperty and to its management company; write is limited to the management company.
+export const copropertyManagements = pgTable(
+  "coproperty_management",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    managementCompanyId: uuid("management_company_id")
+      .notNull()
+      .references(() => managementCompanies.id, { onDelete: "cascade" }),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    status: text("status").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+  },
+  (t) => [
+    check(
+      "coproperty_management_status_check",
+      sql`${t.status} in ('PENDING_ONBOARDING', 'ACTIVE', 'SUSPENDED', 'TRANSFERRING', 'TERMINATED')`,
+    ),
+    uniqueIndex("coproperty_management_one_active")
+      .on(t.managementCompanyId, t.copropertyId)
+      .where(sql`${t.endedAt} is null`),
+    pgPolicy("coproperty_management_tenant_read", {
+      as: "permissive",
+      for: "select",
+      to: "public",
+      using: sql`${t.copropertyId} = ${currentCoproperty} or ${t.managementCompanyId} = ${currentManagementCompany}`,
+    }),
+    pgPolicy("coproperty_management_company_write", {
+      as: "permissive",
+      for: "all",
+      to: "public",
+      using: sql`${t.managementCompanyId} = ${currentManagementCompany}`,
+      withCheck: sql`${t.managementCompanyId} = ${currentManagementCompany}`,
+    }),
+  ],
+).enableRLS();
+
+// Global reference data (no tenant). Written only by the owner connection (migrations/seed);
+// gestiaph_app gets SELECT only (see migration grants). Every row cites its legal source.
+export const jurisdictionRules = pgTable(
+  "jurisdiction_rule",
+  {
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    ruleKey: text("rule_key").notNull(),
+    ruleValue: jsonb("rule_value").notNull(),
+    sourceRef: text("source_ref").notNull(),
+    validFrom: date("valid_from").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.countryCode, t.ruleKey, t.validFrom] }),
+    check("jurisdiction_rule_source_check", sql`length(${t.sourceRef}) > 0`),
+  ],
+);
+
 // Platform table, not tenant data: a webhook arrives before any coproperty is resolved, so it has
 // no coproperty_id and no RLS. Only the owner connection (db client) writes it; gestiaph_app has no grant.
 export const wompiWebhookEvents = pgTable("wompi_webhook_events", {
@@ -96,5 +320,7 @@ export const wompiWebhookEvents = pgTable("wompi_webhook_events", {
 export type ManagementCompany = typeof managementCompanies.$inferSelect;
 export type Coproperty = typeof coproperties.$inferSelect;
 export type Membership = typeof memberships.$inferSelect;
+export type Unit = typeof units.$inferSelect;
+export type Person = typeof persons.$inferSelect;
 
 export * from "./auth-schema.ts";
