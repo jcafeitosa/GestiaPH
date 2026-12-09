@@ -1,3 +1,10 @@
+---
+title: CEO — orquestração de agentes e rodadas de debate
+status: active
+locale: pt-BR
+started: 2026-12-09
+---
+
 # Programa CEO GestiaPH
 
 Worktree **gestiaph-cco-w3** — entregável CCO: [debates/debate-cco.md](debates/debate-cco.md).
@@ -163,7 +170,6 @@ Workers OMP: **não** implementar spikes nem alterar `apps/api` / `apps/web` al�
 
 **Worker Integrações (`task_5c5783fddb0a`):** ADRs canônicos, stub WhatsApp — merge CEO confirmado. **Judge (2026-12-08):** [judge-avaliacao-decisoes.md](judge-avaliacao-decisoes.md) + [decisoes-pendentes-integracoes.md](decisoes-pendentes-integracoes.md) `decided`.
 
-
 ## R10 — Go / no-go (programa e desenvolvimento)
 
 | Veredicto | Escopo | Condição |
@@ -175,7 +181,6 @@ Workers OMP: **não** implementar spikes nem alterar `apps/api` / `apps/web` al�
 
 **Congelamento de escopo comercial:** vendas e demo usam **Capa A** (P0); contrato MSA só promete **Capa B** após gates G-LEGAL-MSA; **Capa C** (moat D1–D12) só em anexo enterprise com G-FISC, G-PAY, G-HW-OEM cumpridos.
 
-
 ## Decisión CEO — Cambio de administradora M31 (2026-12-08)
 
 | Decisión | Valor |
@@ -186,7 +191,6 @@ Workers OMP: **não** implementar spikes nem alterar `apps/api` / `apps/web` al�
 | Gate | **G-MIGRATION-ADMIN** + **G-LEGAL-OPS** / **G-FISC** en corte |
 | Spec / UX | [modulo-cambio-administradora.md](../product/modulo-cambio-administradora.md) · wireframes [M31](wireframes-texto-m31-traspaso-administradora.md) · jornada **J16** |
 
-
 ## Decisión CEO — Dashboards integrados por relación cliente (2026-12-08)
 
 | Decisión | Valor |
@@ -196,7 +200,6 @@ Workers OMP: **não** implementar spikes nem alterar `apps/api` / `apps/web` al�
 | Integración | Biblioteca widgets M14 (`scope` platform/portfolio/coproperty/unit) + drill-down portfolio→sede; soporte L0 auditado hacia L2 |
 | Doc | [dashboard-plataforma-saas.md](dashboard-plataforma-saas.md) · [mapa-dashboards-completo.md](mapa-dashboards-completo.md) · [modelo-clientes-dashboards-integrados.md](modelo-clientes-dashboards-integrados.md) · [dashboards-personas.md](dashboards-personas.md) |
 | Gate ops | **G-PLATFORM-ADMIN** antes de GA del console interno |
-
 
 ## Decisión CEO — Marketplace vitrine, Ads y parceiros (2026-12-08)
 
@@ -209,7 +212,6 @@ Workers OMP: **não** implementar spikes nem alterar `apps/api` / `apps/web` al�
 
 Hub: [modulo-ecossistema-marketplace.md](../product/modulo-ecossistema-marketplace.md). Moat **D15** / **U58–U61** / **C-072–C-075**. Gates **G-MARKETPLACE**, **G-ADS**. Capa **C** para Ads pleno.
 
-
 ## Decisión CEO — Departamentos completos por perfil (2026-12-08)
 
 | Decisión | Valor |
@@ -219,7 +221,6 @@ Hub: [modulo-ecossistema-marketplace.md](../product/modulo-ecossistema-marketpla
 | Doc canónico | [modelo-departamentos-perfil-cliente.md](../product/modelo-departamentos-perfil-cliente.md) |
 | Moat | **D14** / **U57** / **C-071** |
 | Código | Feature flags M2 por paquete; sin `apps/` hasta gate 4 |
-
 
 ## Decisión CEO — Apps nativas iOS (Swift) + Android (Kotlin) (2026-12-08)
 
@@ -231,7 +232,6 @@ Hub: [modulo-ecossistema-marketplace.md](../product/modulo-ecossistema-marketpla
 | Spec | [modulo-apps-moviles-nativas.md](../product/modulo-apps-moviles-nativas.md) · [apps-mobile-ios-android.md](../engineering/apps-mobile-ios-android.md) |
 | Moat | **D13** / **U56** / **C-070** |
 | Código | Carpetas `apps/ios-*` / `apps/android-*` **después** gate item 4; Capa A demo puede ser web |
-
 
 ## Decisión CEO — M21–M26 gestión integral conjunto (2026-12-08)
 
@@ -245,7 +245,6 @@ Hub: [modulo-ecossistema-marketplace.md](../product/modulo-ecossistema-marketpla
 | **M26** | Seguros y riesgos |
 
 **Moat D12.** Índice: [indice-modulos-gestion-conjunto.md](../product/indice-modulos-gestion-conjunto.md). Completitud: [matriz-completude-documentacao.md](matriz-completude-documentacao.md). Código **NO-GO** hasta gate item 4.
-
 
 ## Decisión CEO — M20 Medios indoor (2026-12-08)
 
@@ -263,7 +262,6 @@ Hub: [modulo-ecossistema-marketplace.md](../product/modulo-ecossistema-marketpla
 
 **Próxima ação única obrigatória antes de código:** gate item 4 — ordem explícita **`autorizo gate 4`**. D1–D5 **encerrados** pelo [Judge](judge-avaliacao-decisoes.md) (2026-12-08).
 
-
 ## Decisión CEO — Rendición, licitaciones, SAC y compliance (2026-12-08)
 
 | Módulo | Función |
@@ -276,7 +274,6 @@ Departamentos **DPT-18–DPT-20**. Moats **D17** (transparencia + SAC) y **D18**
 
 Departamentos **DPT-18–DPT-20**. Moats **D17** y **D18**. Gates **G-ACCOUNTABILITY**, **G-SAC-TIER**, **G-COMPLIANCE-AUDIT**, **G-LEGAL-COBRANZA** → `en progreso` doc ([critico-consolidado](critico-consolidado.md)). **R33** runbook + roster P0 doc **cerrado**; falta **acta Ops** nombres/tel. **R32/R34/R35** → abogado/CFO. [critico-revisao-m32-m34.md](critico-revisao-m32-m34.md). Crítico **idle**; sem `apps/`.
 
-
 ## Decisión CEO — Centro jurídico y cobranza (2026-12-08)
 
 | Tema | Decisión |
@@ -287,7 +284,6 @@ Departamentos **DPT-18–DPT-20**. Moats **D17** y **D18**. Gates **G-ACCOUNTABI
 | **Gate** | **G-LEGAL-COBRANZA** (honorarios, % tope, judicial con acta) |
 | **Doc** | [modulo-dashboard-asesoria-juridica-cobranza.md](../product/modulo-dashboard-asesoria-juridica-cobranza.md) · [wireframes](wireframes-texto-centro-juridico-cobranza.md) |
 
-
 ## Decisión CEO — Finanzas multicapa y firma colegiada (2026-12-08)
 
 | Módulo | Función |
@@ -296,7 +292,6 @@ Departamentos **DPT-18–DPT-20**. Moats **D17** y **D18**. Gates **G-ACCOUNTABI
 | **M36** | **Doble / triple / todo el consejo**; **GestiaPH Sign** nativo (paridad funcional e-sign) — **ADR-005** |
 
 Gates **G-FIN-RECON**, **G-LEGAL-ESIGN**. Specs: [M35](../product/modulo-finanzas-conciliacion-multicapa.md), [M36](../product/modulo-workflows-aprobacion-firma-electronica.md), [wireframes M36](wireframes-texto-m36-aprobaciones-firma.md). Sin `apps/` hasta gate 4.
-
 
 ## Decisión CEO — Observabilidad dashboards y Google Workspace (2026-12-08)
 
@@ -307,7 +302,6 @@ Gates **G-FIN-RECON**, **G-LEGAL-ESIGN**. Specs: [M35](../product/modulo-finanza
 
 Gates **G-OBS-DASHBOARD**, **G-GOOGLE-WORKSPACE**. Specs: [M37](../product/modulo-auditoria-observabilidad-dashboards.md), [M38](../product/modulo-google-workspace-conjunto.md), [integración](../engineering/integracion-google-workspace.md), [wireframes M38](wireframes-texto-m38-google-workspace.md). Sin `apps/` até gate 4.
 
-
 ## Decisión CEO — Control de asistencia Colombia (2026-12-08)
 
 | Módulo | Función |
@@ -315,7 +309,6 @@ Gates **G-OBS-DASHBOARD**, **G-GOOGLE-WORKSPACE**. Specs: [M37](../product/modul
 | **M39** | **Reloj checador** (ZKTeco, Hikvision, Dahua), turnos, excepciones, motor **CST + Ley 2101**, libro de asistencia, export novedades (paridad operativa **GeoVictoria** / **Buk** en contexto PH + hardware portería) |
 
 Gates **G-RH-TIME-ENGINE**, **G-DPA-BIO-STAFF**, **G-HW-OEM**, **G-DPA-GEO**, **G-RH-LABORAL**, **G-RH-PAYROLL-EXPORT**. Specs: [M39](../product/modulo-control-asistencia-ponto-colombia.md), [benchmark](../product/benchmark-asistencia-geovictoria-buk.md), [integración reloj](../engineering/integracion-reloj-biometrico-asistencia.md), [ADR-007](../architecture/adr/ADR-007-colombian-labor-time-engine.md), [debate CHRO M39](debates/debate-chro-m39-asistencia.md). Sin `apps/` até gate 4.
-
 
 ## Mandato vigente (CEO / usuário)
 
@@ -329,7 +322,6 @@ Gates **G-RH-TIME-ENGINE**, **G-DPA-BIO-STAFF**, **G-HW-OEM**, **G-DPA-GEO**, **
 **Exceção:** pin de versões ou manutenção doc-only quando o SOP de stack exigir — sem novas features de domínio.
 
 Workers OMP: reportar `worker_done` com `--files-modified` limitado a `docs/`. Escalar se outro agente alterar `apps/` durante esta fase.
-
 
 ## Gate para abrir implementação (E0+)
 
@@ -349,14 +341,12 @@ Até o item 4: agentes **não** implementam auth, RLS, MQTT de produto, SPA alé
 
 Espelho opcional antes de E0: `npm run brain:bootstrap` e cópia local `brain/adr/ADR-001-multi-tenant-rls.md` (não commit).
 
-
 ## Onda 3 — continuidade (CEO 2026-12-08)
 
 - **Hub:** [roadmap-programa-continuidade.md](roadmap-programa-continuidade.md) — time completo, fila doc, trazabilidade concorrentes → M#.
 - **Debates C-level:** COO, CSO, CHRO, CCO, CCS em `debates/debate-*.md` (`draft` → CEO `accepted` + Crítico red team).
 - **Cobertura:** [cobertura-100-concorrentes.md](../product/cobertura-100-concorrentes.md) **C-083–C-091** (M35–M39).
 - **Código:** **E0 permitido** (gate item 4 ✅); escopo limitado a ADR-001 até E0.3 staging.
-
 
 ## Próximo passo (só documentación)
 
@@ -368,7 +358,6 @@ Espelho opcional antes de E0: `npm run brain:bootstrap` e cópia local `brain/ad
 6. **CEO (doc):** ~~acta **G0-1**~~ ✅ [acta-g0-1-renumeracion-catalogo.md](acta-g0-1-renumeracion-catalogo.md); ~~acta tipo **G-MIGRATION-ADMIN**~~ ✅ borrador [acta-tipo-traspaso-administradora.md](acta-tipo-traspaso-administradora.md) — pendiente dictamen Legal L1–L4. Red team Crítico **G-MARKETPLACE/G-ADS** cuando Legal libere fila.  
 7. **M39:** disclaimers + anexo biometría borrador — pendiente abogado (**G-RH-TIME-ENGINE**, **G-DPA-BIO-STAFF**).
 8. ~~Gate 4~~ ✅ — E0.2+ em `apps/api`; próximo: migrations + pool RLS integrado (G-TENANT ambiente real).
-
 
 ## Registro workers — CTO (2026-12-08)
 
@@ -390,7 +379,6 @@ Espelho opcional antes de E0: `npm run brain:bootstrap` e cópia local `brain/ad
 
 **CTO:** E0.2 auth/RLS em `apps/api` até acta E0.3.
 
-
 ## Registro workers — Legal (2026-12-08)
 
 | Dispatch | Estado |
@@ -404,7 +392,6 @@ Espelho opcional antes de E0: `npm run brain:bootstrap` e cópia local `brain/ad
 
 **Próximo dispatch CEO → Legal (doc):** plantillas/copy **M22/M25/M20/M27–M30** (patrocinado, vitrine opt-in, directorio administradoras); revisión [brief-revision-asesor-legal-co.md](debates/brief-revision-asesor-legal-co.md). Opcional alinear `debate-legal.md` con marketplace.
 
-
 ## Registro workers — CPO (2026-12-08)
 
 | Dispatch | Verificação |
@@ -413,7 +400,6 @@ Espelho opcional antes de E0: `npm run brain:bootstrap` e cópia local `brain/ad
 | `ctx_9b05392657a9` / `task_000ca09054be` | **worker_done:** CPO confirmó M21–M26 canónico en main; **idle**. |
 | `ctx_88b65fac6ad6` / `task_6797f89d0b5f` | **worker_done:** idle aceito; **M27–M30** e **M31** já canónicos no main (CEO); fila atualizada. |
 | `ctx_490d0cddd6e4` / `task_9e25b2c6bcea` | Histórico — verificação J1–J6 e G-SCOPE. |
-
 
 ## Registro workers — Crítico (2026-12-08)
 
@@ -429,7 +415,6 @@ Espelho opcional antes de E0: `npm run brain:bootstrap` e cópia local `brain/ad
 | `msg_20524604799d` → `msg_8c8e60f198c9` | Crítico confirmó gatillos ampliados + idle; CEO cerró lista canónica (**M31**, **G-MIGRATION-ADMIN**, wireframes M31). |
 | `msg_db66d3d728e6` → `msg_0aac949bc114` | Crítico **idle**; sin red team neste hilo; reativa só com dispatch CEO (item 5 próximo passo). |
 
-
 ## Registro workers — CFO (2026-12-08)
 
 | Dispatch | Verificação |
@@ -440,7 +425,6 @@ Espelho opcional antes de E0: `npm run brain:bootstrap` e cópia local `brain/ad
 | `ctx_95f7d03fedb1` / `task_39d3578e5839` | Histórico — mismo estado idle. |
 | `ctx_fab627cfab4b` / `task_54fad90244f8` | Histórico — dispatch anterior. |
 | **CEO — G-FISC** | Plantillas: [acta-milestone-g-fisc.md](acta-milestone-g-fisc.md), [template-rfp-pt-dian.md](template-rfp-pt-dian.md). **Bloqueante humano:** acta **§3–§5** (shortlist 2 PT firmado **o** piloto habilitación DIAN). Checklist Wompi doc cerrado (ítem 2): [integrations/checklist-onboarding-wompi-coproperty.md](../integrations/checklist-onboarding-wompi-coproperty.md); CFO **no** autocompleta RFP hasta acta cerrada. |
-
 
 ## Decisión CEO — Hire wave C (COO, CSO, CHRO, CCO, CCS) (2026-12-08)
 
@@ -454,7 +438,6 @@ Espelho opcional antes de E0: `npm run brain:bootstrap` e cópia local `brain/ad
 | **Crítico wave C** | `ctx_0b1cbd64ea5d` | `task_f634c481e65e` | [red-team-wave-c-critico.md](red-team-wave-c-critico.md) |
 
 **CEO (pré-merge):** specs **M4/M6/M7** en main; workers debaten y corrigen sin duplicar rutas paralelas. **Gate 4** sigue **NO-GO** código.
-
 
 ## Registro workers — onda 3 (refino specs, 2026-12-08)
 
@@ -471,7 +454,6 @@ Debates COO–CCS **`accepted`** CEO; lacunas em main: [runbook-porteria-mqtt](.
 
 Run: `run_977cafea0571`. **Estado 2026-12-09:** todos `succeeded`/`settled` (ver `orca orchestration worker-show`). Merge CEO wave C: **COO** `ctx_6676b6791b19` → [debate-coo-detalle-es-co.md](debates/debate-coo-detalle-es-co.md) + G0-1 (M23/M24 + OPS-WF01–06 + M14 portfolio ops) + specs M4/M6/M7/OT; **CSO** detalle + KPI-S; CCO marketplace; CCS playbook; CHRO PILA; Crítico `ctx_97ae76a2ec08` — `worker-release` cuando worktrees liberados.
 
-
 ## Registro workers — wave C (2026-12-08)
 
 | Worker | Estado | Nota |
@@ -479,19 +461,11 @@ Run: `run_977cafea0571`. **Estado 2026-12-09:** todos `succeeded`/`settled` (ver
 | COO, CSO, CHRO, CCO, CCS | **merge CEO** (docs main) | CSO/COO/CHRO/CCS/CCO entregues; pendiente acta lab H1 **física** + acta CEO **G0-1** renumeración M21 integraciones |
 | Crítico wave C | **settled** | `critico-consolidado` actualizado; sin gate novo G-HW |
 
----
-
----
-title: CEO — orquestração de agentes
-status: active
-locale: pt-BR
-
 ## Princípios
 
 1. **DPT** (debates) produzem decisões documentadas; código só após `decisión` registrada.
 2. **Colombia / es-CO** para superficie de cliente; docs de programa podem ser PT-BR.
 3. Tenant: `coproperty_id` primário; `management_company_id` para L1 — ver [blueprint](../architecture/blueprint-tenant-rls.md).
-
 
 ## Papéis
 
@@ -502,7 +476,6 @@ locale: pt-BR
 | CTO | RLS, cutover, integraciones |
 | CFO | Corte fiscal, Wompi, cartera |
 | Legal | Actas, consentimiento, PII |
-
 
 ## Fluxo
 
@@ -515,20 +488,11 @@ flowchart LR
   DPT --> PROP --> CRIT --> DEC
 ```
 
-
 ## Entregas desta fase (documental)
 
 - Debates em `docs/programa/debates/`
 - Módulos product en `docs/product/`
 - Playbooks CS en `docs/programa/`
-
----
-
----
-title: CEO — orquestração de agentes e rodadas de debate
-status: active
-locale: pt-BR
-started: 2026-12-09
 
 ## Workers COO / CSO (extensão operação)
 

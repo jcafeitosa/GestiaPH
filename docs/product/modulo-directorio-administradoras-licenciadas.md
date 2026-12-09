@@ -1,3 +1,11 @@
+---
+title: Módulo M28 — Directorio de administradoras licenciadas
+status: draft
+locale_producto: es-CO
+module_id: M28
+debate: docs/programa/debates/debate-cco.md
+---
+
 # M28 — Directorio de administradoras licenciadas
 
 ## Administradoras licenciadas — vitrine para copropiedades
@@ -49,7 +57,6 @@ Ver [blueprint tenant/RLS](../architecture/blueprint-tenant-rls.md).
 | Plan / departamentos DPT activos | Transparencia capacidad |
 | Contacto comercial | Formulario lead |
 
-
 ## Quem vê
 
 | Perfil | Uso |
@@ -57,7 +64,6 @@ Ver [blueprint tenant/RLS](../architecture/blueprint-tenant-rls.md).
 | **P-COP / P-AUTO** | Buscar «Administradoras cerca de mí» |
 | **P-ADM** | Editar ficha; campañas **M29** para destacar |
 | **Consejo** | Export comparativo (sin garantía legal) |
-
 
 ## Proceso
 
@@ -67,11 +73,9 @@ Ver [blueprint tenant/RLS](../architecture/blueprint-tenant-rls.md).
 
 **Cambio de administradora en plataforma:** si el conjunto ya está en GestiaPH, usar **M31** [cambio de administradora](modulo-cambio-administradora.md) (consentimiento saliente / entrante / copropiedad + migración completa). El directorio M28 acelera encontrar entrante, pero **no sustituye** M31.
 
-
 ## Patrocinio y posición (debate-cco R3)
 
 Listings **destacados** vía **M29** llevan badge visible **«Patrocinado»** (es-CO). El orden **no** se manipula por fee oculto sin etiqueta. Gate **G-MARKETPLACE**.
-
 
 ## Disclaimers (obligatorios UI + contrato)
 
@@ -93,32 +97,20 @@ Listings **destacados** vía **M29** llevan badge visible **«Patrocinado»** (e
 
 Programa «Partner verificado» = **Capa C** + **G-LEGAL-MKT** + criterios publicados. Listados patrocinados M28 en inventario **DPT-16**; **sin** tracking programático cross-tenant. Revisión asesor legal CO pendiente ([brief-revision-asesor-legal-co.md](../programa/debates/brief-revision-asesor-legal-co.md)).
 
-
 ## Límites
 
 - No ranking pagado sin etiqueta «Patrocinado» (**M29**).
 - No afirmar «licencia municipal» sin documento verificado por humano.
 - Gate **G-MARKETPLACE** + **G-LEGAL-MKT**.
 
-
 ## Integraciones
 
 P-ADM tenant · GTM · **M29** ads B2B
-
----
-
----
-title: Módulo M28 — Directorio de administradoras licenciadas
-status: draft
-locale_producto: es-CO
-module_id: M28
-debate: docs/programa/debates/debate-cco.md
 
 ## Modelo
 
 - Campos: razón social, NIT, ciudad, portafolio declarado, documentos de licencia/matricula (upload), copropiedades activas en GestiaPH (conteo agregado).
 - **Patrocinio:** posición destacada con etiqueta visible **«Patrocinio»**.
-
 
 ## vs «Recomendación»
 
@@ -130,7 +122,6 @@ debate: docs/programa/debates/debate-cco.md
 
 Programa «Partner verificado» = **Capa C** + **G-LEGAL-MKT** + criterios publicados.
 
-
 ## Pricing
 
 | Tier | Capa |
@@ -138,22 +129,11 @@ Programa «Partner verificado» = **Capa C** + **G-LEGAL-MKT** + criterios publi
 | Listado orgánico | B |
 | Patrocinio mensual B2B | C (COP — validar CFO) |
 
-
 ## Inventario ads
 
 Listados patrocinados M28 forman parte de **DPT-16**; **sin** tracking programático cross-tenant.
-
 
 ## Referencias
 
 - [debate-cco.md](../programa/debates/debate-cco.md) — rodada 3
 - [debate-legal.md](../programa/debates/debate-legal.md)
-
----
-
----
-title: Módulo M28 — Directorio de administradoras licenciadas
-status: draft
-locale_producto: es-CO
-module_id: M28
-debate: docs/programa/debates/debate-cco.md
