@@ -3,6 +3,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { twoFactor } from "better-auth/plugins";
 import { db } from "../db/client.ts";
 import * as schema from "../db/schema.ts";
+import { sendEmail } from "../email/mailer.ts";
 import { env } from "../env.ts";
 
 export const auth = betterAuth({
@@ -13,6 +14,14 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: false,
+    sendResetPassword: async ({ user, url }) => {
+      // Not awaited, so response time does not reveal whether the e-mail belongs to an account.
+      void sendEmail({
+        to: user.email,
+        subject: "Restablecer tu contraseña de GestiaPH",
+        text: `Recibimos una solicitud para restablecer tu contraseña.\n\nUsa este enlace: ${url}\n\nSi no fue tu solicitud, ignora este mensaje.`,
+      }).catch((error: unknown) => console.error("reset-password email failed", error));
+    },
   },
   plugins: [twoFactor({ issuer: "GestiaPH" })],
   session: {

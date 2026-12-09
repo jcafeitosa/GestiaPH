@@ -11,13 +11,14 @@
     "db:migrate": "bun src/db/migrate.ts"
   },
   "dependencies": {
-    "@gestiaph/contracts": "file:../../packages/contracts",
     "@elysiajs/cors": "^1.4.3",
     "@elysiajs/openapi": "^1.4.17",
+    "@gestiaph/contracts": "file:../../packages/contracts",
     "better-auth": "^1.7.30",
     "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
-    "elysia": "^1.4.32"
+    "elysia": "^1.4.32",
+    "resend": "^6.43.0"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5"

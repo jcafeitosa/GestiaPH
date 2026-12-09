@@ -24,6 +24,11 @@ export const env = {
   get PUBLIC_APP_URL() {
     return required("PUBLIC_APP_URL");
   },
+  // Only required when RESEND_API_KEY is set (see email/mailer.ts).
+  get EMAIL_FROM() {
+    return required("EMAIL_FROM");
+  },
+  RESEND_API_KEY: process.env.RESEND_API_KEY?.trim() ?? "",
   GESTIAPH_E0_DEV_AUTH: process.env.GESTIAPH_E0_DEV_AUTH === "1",
   API_PUBLIC_URL: process.env.API_PUBLIC_URL ?? "",
   NODE_ENV: process.env.NODE_ENV ?? "development",
