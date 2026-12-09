@@ -1,7 +1,9 @@
+import { env } from "./env.ts";
+
 export function createHealthBody() {
   return {
     status: "ok",
     service: "gestiaph-api",
-    version: process.env.GESTIAPH_VERSION ?? "0.1.0",
+    version: env.GESTIAPH_VERSION,
   } as const;
 }

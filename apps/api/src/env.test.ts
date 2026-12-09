@@ -1,0 +1,111 @@
+// env.ts validates at import, so each case runs in a child process. The child gets a clean environment (env -i style)
+// plus the variables under test; --no-env-file keeps Bun from loading apps/api/.env.
+import { describe, expect, test } from "bun:test";
+import { resolve } from "node:path";
+
+const apiRoot = resolve(import.meta.dir, "..");
+const envModule = resolve(import.meta.dir, "env.ts");
+
+// Everything the HTTP server needs in production, so only the variable under test is missing in each case.
+const PRODUCTION_VARS: Record<string, string> = {
+  APP_ENV: "production",
+  DATABASE_URL: "postgres://gestiaph:x@127.0.0.1:1/gestiaph",
+  BETTER_AUTH_URL: "https://api.example.test",
+  API_PUBLIC_URL: "https://api.example.test",
+  BETTER_AUTH_SECRET: "production-secret-min-32-characters-long",
+  WEB_ORIGIN: "https://app.example.test",
+  PUBLIC_SITE_URL: "https://example.test",
+  PUBLIC_APP_URL: "https://app.example.test",
+  GMAIL_USER: "ops@example.test",
+  GMAIL_APP_PASSWORD: "app-password",
+  EMAIL_FROM: "ops@example.test",
+};
+
+async function runChild(args: string[], vars: Record<string, string>) {
+  const proc = Bun.spawn([process.execPath, "--no-env-file", ...args], {
+    cwd: apiRoot,
+    env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", ...vars },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  return { stdout: stdout.trim(), stderr, exitCode };
+}
+
+function loadEnv(vars: Record<string, string>) {
+  return runChild(["-e", `await import(${JSON.stringify(envModule)}); console.log("LOADED");`], vars);
+}
+
+describe("APP_ENV and NODE_ENV resolution", () => {
+  test("an invalid APP_ENV is refused and names the allowed values", async () => {
+    const { exitCode, stderr } = await loadEnv({ APP_ENV: "staging" });
+    expect(exitCode).not.toBe(0);
+    expect(stderr).toContain("APP_ENV must be one of: development, production (got APP_ENV=staging)");
+  });
+
+  test("APP_ENV=test outside bun test is refused", async () => {
+    const { exitCode, stderr } = await loadEnv({ APP_ENV: "test", NODE_ENV: "development" });
+    expect(exitCode).not.toBe(0);
+    expect(stderr).toContain("APP_ENV=test is reserved for bun test");
+  });
+
+  test("APP_ENV and NODE_ENV that disagree are refused", async () => {
+    const { exitCode, stderr } = await loadEnv({ APP_ENV: "development", NODE_ENV: "production" });
+    expect(exitCode).not.toBe(0);
+    expect(stderr).toContain("APP_ENV=development conflicts with NODE_ENV=production");
+  });
+
+  test("NODE_ENV=test under a development APP_ENV is allowed (bun test)", async () => {
+    const { exitCode, stdout } = await loadEnv({ APP_ENV: "development", NODE_ENV: "test" });
+    expect(exitCode).toBe(0);
+    expect(stdout).toBe("LOADED");
+  });
+
+  test("with APP_ENV unset, NODE_ENV is derived from APP_ENV", async () => {
+    const script = `const { env } = await import(${JSON.stringify(envModule)}); console.log(env.NODE_ENV);`;
+    const { exitCode, stdout } = await runChild(["-e", script], { APP_ENV: "development" });
+    expect(exitCode).toBe(0);
+    expect(stdout).toBe("development");
+  });
+
+  test("NODE_ENV=development without APP_ENV does not enable dev mode", async () => {
+    const { exitCode, stderr } = await loadEnv({ NODE_ENV: "development", GESTIAPH_E0_DEV_AUTH: "1" });
+    expect(exitCode).not.toBe(0);
+    expect(stderr).toContain("got NODE_ENV=production");
+  });
+
+  test("with APP_ENV and NODE_ENV unset, production is assumed and DEV_AUTH is refused", async () => {
+    const { exitCode, stderr } = await loadEnv({ GESTIAPH_E0_DEV_AUTH: "1" });
+    expect(exitCode).not.toBe(0);
+    expect(stderr).toContain("GESTIAPH_E0_DEV_AUTH=1 requires NODE_ENV=development or test (got NODE_ENV=production)");
+  });
+});
+
+describe("production boundaries", () => {
+  test("GESTIAPH_E0_DEV_AUTH=1 is refused in production at import", async () => {
+    const { exitCode, stderr } = await loadEnv({ ...PRODUCTION_VARS, GESTIAPH_E0_DEV_AUTH: "1" });
+    expect(exitCode).not.toBe(0);
+    expect(stderr).toContain("GESTIAPH_E0_DEV_AUTH=1 requires NODE_ENV=development or test");
+  });
+
+  test("the HTTP server refuses to boot without WEB_ORIGIN in production", async () => {
+    const vars = { ...PRODUCTION_VARS };
+    delete vars.WEB_ORIGIN;
+    const { exitCode, stderr } = await runChild(["src/index.ts"], vars);
+    expect(exitCode).not.toBe(0);
+    expect(stderr).toContain("WEB_ORIGIN is required");
+  });
+
+  test("DB tooling loads in production without WEB_ORIGIN or any HTTP variable", async () => {
+    const { exitCode, stdout } = await loadEnv({
+      APP_ENV: "production",
+      DATABASE_URL: "postgres://gestiaph:x@127.0.0.1:1/gestiaph",
+    });
+    expect(exitCode).toBe(0);
+    expect(stdout).toBe("LOADED");
+  });
+});

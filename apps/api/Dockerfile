@@ -19,7 +19,7 @@ COPY apps/api/src ./src
 # Migrations are read relative to the working directory (db/migrations), used by the migrate service.
 COPY apps/api/db ./db
 
-ENV NODE_ENV=production
+ENV APP_ENV=production
 ENV PORT=3000
 
 USER bun

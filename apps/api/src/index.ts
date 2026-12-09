@@ -1,6 +1,10 @@
+import { assertServerEnv, env } from "./env.ts";
 import { createApp } from "./app.ts";
 
-const port = Number(process.env.PORT ?? 3000);
+// The HTTP server needs its production variables; migrate, seed and drizzle-kit do not (see env.ts).
+assertServerEnv();
+
+const port = env.PORT;
 
 const app = createApp();
 

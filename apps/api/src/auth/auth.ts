@@ -3,7 +3,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { db } from "../db/client.ts";
 import * as schema from "../db/schema.ts";
 import { env } from "../env.ts";
-import { DEV_OUTBOX_FILE, type EmailSender, resolveEmailSender } from "./email-sender.ts";
+import { type EmailSender, resolveEmailSender } from "./email-sender.ts";
 
 export function createAuth({ emailSender }: { emailSender: EmailSender }) {
   return betterAuth({
@@ -50,7 +50,7 @@ export function createAuth({ emailSender }: { emailSender: EmailSender }) {
 
 // Throws at import when NODE_ENV=production and no provider is wired (fail-fast boot).
 export const auth = createAuth({
-  emailSender: resolveEmailSender(env.NODE_ENV, DEV_OUTBOX_FILE),
+  emailSender: resolveEmailSender(env.NODE_ENV, env.EMAIL_OUTBOX_FILE),
 });
 
 export type Session = typeof auth.$Infer.Session;

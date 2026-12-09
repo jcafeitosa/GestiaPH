@@ -1,6 +1,4 @@
 import { appendFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { createTransport } from "nodemailer";
 import { DEV_NODE_ENVS, env } from "../env.ts";
 
@@ -87,6 +85,3 @@ export function resolveEmailSender(
   }
   return createGmailSender(gmail);
 }
-
-/** Local outbox path. Override with EMAIL_OUTBOX_FILE. */
-export const DEV_OUTBOX_FILE = process.env.EMAIL_OUTBOX_FILE ?? join(tmpdir(), "gestiaph-email-outbox.jsonl");

@@ -1,7 +1,16 @@
-// Applies db/migrations journal through the Bun SQL driver (no pg/postgres dependency).
+// Applies the db/migrations journal through the Bun SQL driver (no pg/postgres dependency).
+// Target: DATABASE_URL, whatever NODE_ENV is (never TEST_DATABASE_URL). Needs no HTTP variable.
+import { SQL } from "bun";
+import { drizzle } from "drizzle-orm/bun-sql";
 import { migrate } from "drizzle-orm/bun-sql/migrator";
-import { closePool, db } from "./client.ts";
+import { env } from "../env.ts";
 
-await migrate(db, { migrationsFolder: "./db/migrations" });
-await closePool();
-console.log("migrations applied");
+const target = new URL(env.DATABASE_URL);
+const client = new SQL({ url: env.DATABASE_URL, max: 1 });
+
+try {
+  await migrate(drizzle({ client }), { migrationsFolder: "./db/migrations" });
+} finally {
+  await client.close();
+}
+console.log(`migrations applied to ${target.host}${target.pathname}`);

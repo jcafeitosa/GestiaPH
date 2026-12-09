@@ -1,18 +1,21 @@
-// client.ts builds the pool at import, so each case runs in a child process with its own environment.
+// client.ts and migrate.ts build their pools at import, so each case runs in a child process with its own environment.
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
 
 const apiRoot = resolve(import.meta.dir, "../..");
 const clientModule = resolve(import.meta.dir, "client.ts");
+const runtimeModule = resolve(import.meta.dir, "runtime.ts");
+const migrateEntry = resolve(import.meta.dir, "migrate.ts");
 
-async function runChild(script: string): Promise<{ stdout: string; stderr: string; exitCode: number }> {
-  const env: Record<string, string> = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    if (value !== undefined && key !== "TEST_DATABASE_URL" && key !== "DATABASE_URL") env[key] = value;
-  }
-  const proc = Bun.spawn([process.execPath, "-e", script], {
+// Clean environment (env -i style) plus the given variables: nothing from the developer shell leaks in.
+// --no-env-file keeps Bun from loading apps/api/.env into the child.
+async function runChild(
+  args: string[],
+  vars: Record<string, string>,
+): Promise<{ stdout: string; stderr: string; exitCode: number }> {
+  const proc = Bun.spawn([process.execPath, "--no-env-file", ...args], {
     cwd: apiRoot,
-    env: { ...env, NODE_ENV: "test" },
+    env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", ...vars },
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -24,18 +27,22 @@ async function runChild(script: string): Promise<{ stdout: string; stderr: strin
   return { stdout, stderr, exitCode };
 }
 
-describe("db client under NODE_ENV=test without TEST_DATABASE_URL", () => {
+describe("db client under the bun test runtime without TEST_DATABASE_URL", () => {
+  const marked = `const { markBunTestRuntime } = await import(${JSON.stringify(runtimeModule)}); markBunTestRuntime();`;
+
   test("importing the client does not throw", async () => {
     const { stdout, stderr, exitCode } = await runChild(
-      `await import(${JSON.stringify(clientModule)}); console.log("LOADED");`,
+      ["-e", `${marked} await import(${JSON.stringify(clientModule)}); console.log("LOADED");`],
+      { NODE_ENV: "test", DATABASE_URL: "postgres://gestiaph:x@127.0.0.1:1/target_db" },
     );
     expect(stderr).toBe("");
     expect(exitCode).toBe(0);
     expect(stdout.trim()).toBe("LOADED");
   });
 
-  test("the first query fails with the missing-URL message", async () => {
+  test("the first query fails with the missing-URL message and never uses DATABASE_URL", async () => {
     const script = `
+${marked}
 const { db } = await import(${JSON.stringify(clientModule)});
 const { sql } = await import("drizzle-orm");
 try {
@@ -47,8 +54,62 @@ try {
   console.log("ERROR:" + (root instanceof Error ? root.message : String(root)));
 }
 `;
-    const { stdout, exitCode } = await runChild(script);
+    const { stdout, exitCode } = await runChild(["-e", script], {
+      NODE_ENV: "test",
+      DATABASE_URL: "postgres://gestiaph:x@127.0.0.1:1/target_db",
+    });
     expect(exitCode).toBe(0);
-    expect(stdout.trim()).toBe("ERROR:NODE_ENV=test requires TEST_DATABASE_URL");
+    expect(stdout.trim()).toBe("ERROR:bun test requires TEST_DATABASE_URL");
+  });
+});
+
+describe("migrate target with NODE_ENV=test", () => {
+  test("connects to DATABASE_URL and never to TEST_DATABASE_URL", async () => {
+    const targetHit = Promise.withResolvers<void>();
+    let testHits = 0;
+    // Listeners only record connections; nothing answers the Postgres handshake, so the child is killed after it dials.
+    const target = Bun.listen({
+      hostname: "127.0.0.1",
+      port: 0,
+      socket: { open: () => targetHit.resolve(), data: (socket) => { socket.end(); }, close: () => {}, error: () => {} },
+    });
+    const testDb = Bun.listen({
+      hostname: "127.0.0.1",
+      port: 0,
+      socket: {
+        open: () => {
+          testHits++;
+        },
+        data: (socket) => {
+          socket.end();
+        },
+        close: () => {},
+        error: () => {},
+      },
+    });
+    const proc = Bun.spawn([process.execPath, "--no-env-file", migrateEntry], {
+      cwd: apiRoot,
+      env: {
+        PATH: process.env.PATH ?? "",
+        HOME: process.env.HOME ?? "",
+        NODE_ENV: "test",
+        DATABASE_URL: `postgres://gestiaph:x@127.0.0.1:${target.port}/target_db`,
+        TEST_DATABASE_URL: `postgres://gestiaph:x@127.0.0.1:${testDb.port}/test_db`,
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    let dialed = false;
+    try {
+      // Resolves when the child dials the target, or when it exits without dialing (then the test fails below).
+      dialed = await Promise.race([targetHit.promise.then(() => true), proc.exited.then(() => false)]);
+    } finally {
+      proc.kill();
+      await proc.exited;
+      target.stop(true);
+      testDb.stop(true);
+    }
+    expect(dialed).toBe(true);
+     expect(testHits).toBe(0);
   });
 });

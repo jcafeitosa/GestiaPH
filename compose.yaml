@@ -41,7 +41,7 @@ services:
     build: *api-build
     command: ["bun", "run", "db:migrate"]
     environment:
-      NODE_ENV: ${NODE_ENV:-development}
+      APP_ENV: ${APP_ENV:?set APP_ENV (development|production) in .env}
       DATABASE_URL: *database-url
     depends_on:
       db:
@@ -53,7 +53,7 @@ services:
     build: *api-build
     environment:
       PORT: "3000"
-      NODE_ENV: ${NODE_ENV:-development}
+      APP_ENV: ${APP_ENV:?set APP_ENV (development|production) in .env}
       DATABASE_URL: *database-url
       MQTT_BROKER: ${MQTT_BROKER:-}
       GESTIAPH_VERSION: ${GESTIAPH_VERSION:-0.2.1}

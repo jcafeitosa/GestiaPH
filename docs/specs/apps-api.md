@@ -230,7 +230,7 @@ Problemas observados:
 - Firma electrónica (M36 GestiaPH Sign) y conciliación bancaria (M35).
 
 ## Backlog (IDs `<ID>-<n>`, entregable, épica E0–E6, dependencia de gate)
-- API-1: Quitar `GESTIAPH_E0_DEV_AUTH` de cualquier entorno no local; falla de arranque si `NODE_ENV=production` y está activo. E0. G-TENANT.
+- API-1: Quitar `GESTIAPH_E0_DEV_AUTH` de cualquier entorno no local; falla de arranque si `APP_ENV=production` y está activo. E0. G-TENANT.
 - API-2: Validar bearer de MCP contra tabla de tokens o plugin Better Auth bearer; 401 real. E5. G-OPENBOT-PLUGIN.
 - API-3: Implementar OAuth de agentes (authorize/token/register) reemplazando 501. E5. G-OPENBOT-PLUGIN.
 - API-4: Mapear el webhook Wompi persistido (`wompi_webhook_events`) a PaymentIntent y ledger. E3. G-LEGAL-COBRANZA (cartera), G-FIN-RECON.

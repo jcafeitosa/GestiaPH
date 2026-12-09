@@ -13,7 +13,7 @@ if (DEV_NODE_ENVS[env.NODE_ENV] !== true) {
   throw new Error(`seed.ts solo corre con NODE_ENV=development o test (actual: ${env.NODE_ENV})`);
 }
 
-const envPassword = process.env.SEED_DEV_PASSWORD;
+const envPassword = env.SEED_DEV_PASSWORD;
 if (!envPassword || envPassword.length < 12) {
   throw new Error("SEED_DEV_PASSWORD is required (>= 12 chars)");
 }

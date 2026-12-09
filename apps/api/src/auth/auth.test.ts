@@ -13,10 +13,17 @@ import { createOutboxSender, type VerificationEmail } from "./email-sender.ts";
 const apiRoot = resolve(import.meta.dir, "../..");
 
 // The boot checks read these. A developer shell may export them, so each child starts without them.
-const BOOT_KEYS = ["GESTIAPH_E0_DEV_AUTH", "GMAIL_USER", "GMAIL_APP_PASSWORD", "EMAIL_FROM"];
+const BOOT_KEYS = ["APP_ENV", "GESTIAPH_E0_DEV_AUTH", "GMAIL_USER", "GMAIL_APP_PASSWORD", "EMAIL_FROM"];
 
 function bootEnv(overrides: Record<string, string>): Record<string, string> {
-  const env: Record<string, string> = {};
+  // Server variables production boot requires; a value inherited from the shell wins.
+  const env: Record<string, string> = {
+    BETTER_AUTH_SECRET: "boot-test-secret-min-32-characters-long",
+    BETTER_AUTH_URL: "https://api.example.test",
+    WEB_ORIGIN: "https://app.example.test",
+    PUBLIC_SITE_URL: "https://example.test",
+    PUBLIC_APP_URL: "https://app.example.test",
+  };
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined && !BOOT_KEYS.includes(key)) env[key] = value;
   }
