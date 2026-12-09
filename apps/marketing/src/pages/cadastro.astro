@@ -1,0 +1,19 @@
+---
+import PublicLayout from "@/layouts/PublicLayout.astro";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SignupForm } from "@/components/auth/SignupForm";
+---
+
+<PublicLayout title="Crear cuenta" description="Cree su cuenta de GestiaPH para administrar su copropiedad.">
+  <section class="mx-auto flex max-w-md flex-col px-4 pt-16 pb-24">
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-2xl">Crear cuenta</CardTitle>
+        <CardDescription>Regístrese para empezar a administrar su copropiedad.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <SignupForm client:load />
+      </CardContent>
+    </Card>
+  </section>
+</PublicLayout>

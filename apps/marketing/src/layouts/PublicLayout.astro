@@ -1,0 +1,92 @@
+---
+import "@/styles/global.css";
+import { buttonVariants } from "@/components/ui/button";
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+const appUrl = import.meta.env.PUBLIC_APP_URL;
+
+const nav = [
+  { href: "/producto", label: "Producto" },
+  { href: "/precios", label: "Precios" },
+  { href: "/seguridad", label: "Seguridad" },
+  { href: "/estado", label: "Estado" },
+];
+---
+
+<!doctype html>
+<html lang="es-CO">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} · GestiaPH</title>
+    <meta name="description" content={description} />
+  </head>
+  <body class="min-h-dvh bg-background font-sans text-foreground antialiased">
+    <a
+      href="#contenido"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:shadow"
+    >
+      Saltar al contenido
+    </a>
+
+    <header class="sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
+      <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
+        <a href="/" class="text-lg font-semibold tracking-tight text-primary">GestiaPH</a>
+
+        <nav aria-label="Principal" class="hidden items-center gap-6 text-sm md:flex">
+          {
+            nav.map((item) => (
+              <a href={item.href} class="text-muted-foreground hover:text-foreground">
+                {item.label}
+              </a>
+            ))
+          }
+        </nav>
+
+        <div class="flex items-center gap-2">
+          <a href="/login" class={buttonVariants({ variant: "ghost", size: "sm" })}>Ingresar</a>
+          <a href="/cadastro" class={buttonVariants({ size: "sm" })}>Crear cuenta</a>
+        </div>
+      </div>
+      <nav aria-label="Principal móvil" class="mx-auto flex max-w-6xl gap-4 overflow-x-auto px-4 pb-3 text-sm md:hidden">
+        {
+          nav.map((item) => (
+            <a href={item.href} class="shrink-0 text-muted-foreground hover:text-foreground">
+              {item.label}
+            </a>
+          ))
+        }
+      </nav>
+    </header>
+
+    <main id="contenido">
+      <slot />
+    </main>
+
+    <footer class="mt-24 border-t bg-secondary/40">
+      <div class="mx-auto grid max-w-6xl gap-8 px-4 py-12 text-sm md:grid-cols-3">
+        <div>
+          <p class="font-semibold text-primary">GestiaPH</p>
+          <p class="mt-2 text-muted-foreground">Administración de propiedad horizontal en Colombia.</p>
+        </div>
+        <nav aria-label="Legal" class="flex flex-col gap-2">
+          <a href="/legal/privacidad" class="hover:underline">Política de privacidad</a>
+          <a href="/legal/terminos" class="hover:underline">Términos de uso</a>
+        </nav>
+        <nav aria-label="Cuenta" class="flex flex-col gap-2">
+          <a href="/login" class="hover:underline">Ingresar</a>
+          <a href="/cadastro" class="hover:underline">Crear cuenta</a>
+          <a href={appUrl} class="hover:underline">Ir a la aplicación</a>
+        </nav>
+      </div>
+      <p class="border-t px-4 py-4 text-center text-xs text-muted-foreground">
+        © {new Date().getFullYear()} GestiaPH. Todos los derechos reservados.
+      </p>
+    </footer>
+  </body>
+</html>

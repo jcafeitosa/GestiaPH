@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { twoFactor } from "better-auth/plugins";
 import { db } from "../db/client.ts";
 import * as schema from "../db/schema.ts";
 import { env } from "../env.ts";
@@ -13,6 +14,7 @@ export const auth = betterAuth({
     enabled: true,
     requireEmailVerification: false,
   },
+  plugins: [twoFactor({ issuer: "GestiaPH" })],
   session: {
     expiresIn: 60 * 60 * 24 * 7, // 7 days
     updateAge: 60 * 60 * 24, // 1 day
@@ -23,7 +25,7 @@ export const auth = betterAuth({
   },
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL,
-  trustedOrigins: [env.BETTER_AUTH_URL, env.WEB_ORIGIN],
+  trustedOrigins: [env.BETTER_AUTH_URL, env.WEB_ORIGIN, env.PUBLIC_SITE_URL],
   advanced: {
     cookiePrefix: "gestiaph",
     crossSubDomainCookies: {

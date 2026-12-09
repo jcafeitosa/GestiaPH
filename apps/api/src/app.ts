@@ -1,5 +1,6 @@
 import { Elysia } from "elysia";
 import { cors } from "@elysiajs/cors";
+import { env } from "./env.ts";
 import { authMacro } from "./auth/session.ts";
 import { openapi } from "@elysiajs/openapi";
 import { createHealthBody } from "./health.ts";
@@ -54,7 +55,7 @@ const wompiConfig = getWompiConfig();
 
 export function createApp() {
   return new Elysia({ name: "gestiaph-api" })
-    .use(cors())
+    .use(cors({ origin: [env.WEB_ORIGIN, env.PUBLIC_SITE_URL], credentials: true }))
     .use(openapi())
     .use(authMacro)
     .get("/health", () => createHealthBody())

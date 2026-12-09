@@ -1,0 +1,61 @@
+---
+import PublicLayout from "@/layouts/PublicLayout.astro";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { buttonVariants } from "@/components/ui/button";
+
+const modules = [
+  {
+    title: "Portería",
+    text: "Control de ingreso y correspondencia de visitantes, paquetes y proveedores en portería.",
+  },
+  {
+    title: "PQRS",
+    text: "Peticiones, quejas, reclamos y sugerencias con radicado y seguimiento de plazos.",
+  },
+  {
+    title: "Comunicaciones",
+    text: "Avisos a copropietarios y residentes con registro de entrega.",
+  },
+  {
+    title: "Cartera",
+    text: "Cuotas de administración, cobro en línea y recaudo trazable.",
+  },
+  {
+    title: "Asambleas",
+    text: "Soporte documental para sesiones y actas en borrador.",
+  },
+];
+---
+
+<PublicLayout
+  title="Producto"
+  description="Módulos de GestiaPH para administrar portería, PQRS, comunicaciones, cartera y asambleas."
+>
+  <section class="mx-auto max-w-6xl px-4 pt-20 pb-12">
+    <h1 class="max-w-3xl text-4xl font-semibold tracking-tight text-balance">Un solo lugar para administrar su copropiedad</h1>
+    <p class="mt-6 max-w-2xl text-lg text-muted-foreground text-pretty">
+      GestiaPH reúne los procesos del día a día de la propiedad horizontal con trazabilidad para administradores, consejo y copropietarios.
+    </p>
+  </section>
+
+  <section aria-labelledby="modulos" class="mx-auto max-w-6xl px-4 py-12">
+    <h2 id="modulos" class="sr-only">Módulos</h2>
+    <ul class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      {
+        modules.map((m) => (
+          <li>
+            <Card className="h-full">
+              <CardHeader>
+                <CardTitle>{m.title}</CardTitle>
+                <CardDescription>{m.text}</CardDescription>
+              </CardHeader>
+            </Card>
+          </li>
+        ))
+      }
+    </ul>
+    <div class="mt-12">
+      <a href="/cadastro" class={buttonVariants({ size: "lg" })}>Crear cuenta</a>
+    </div>
+  </section>
+</PublicLayout>

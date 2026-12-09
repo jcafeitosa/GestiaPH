@@ -1,0 +1,25 @@
+---
+import PublicLayout from "@/layouts/PublicLayout.astro";
+import { Badge } from "@/components/ui/badge";
+---
+
+<PublicLayout
+  title="Estado del servicio"
+  description="Estado de los servicios de GestiaPH."
+>
+  <section class="mx-auto max-w-3xl px-4 pt-20 pb-16">
+    <h1 class="text-4xl font-semibold tracking-tight">Estado del servicio</h1>
+    <p class="mt-4 text-muted-foreground">Estado de cada componente de GestiaPH.</p>
+
+    <ul class="mt-10 divide-y rounded-xl border">
+      <li class="flex items-center justify-between gap-4 p-4">
+        <span>Sitio público</span>
+        <Badge variant="secondary">Operativo</Badge>
+      </li>
+      <li class="flex items-center justify-between gap-4 p-4">
+        <span>Aplicación y API</span>
+        <Badge variant="secondary">Consultar con soporte</Badge>
+      </li>
+    </ul>
+  </section>
+</PublicLayout>

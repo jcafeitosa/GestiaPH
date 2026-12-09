@@ -70,3 +70,12 @@ api.gestiaph.co      → apps/api
 ## Implementación
 
 - Permitida post **gate 4**; scaffolding `apps/marketing` sin copy público GA hasta G-LEGAL-MKT.
+## Emenda 2026-12 — autenticação nas páginas Astro (pendente de aprovação do CEO)
+
+Status: **proposta**. Não vale até aprovação formal do CEO.
+
+- **Decisão proposta:** `/login`, `/cadastro`, `/recuperar`, `/restablecer` e `/mfa` ficam em `apps/marketing` como islands React (`client:load`) que chamam o Better Auth da API (`apps/api`). Não há sessão no build Astro: o Astro só serve HTML e JS; o cookie de sessão é emitido pela API.
+- **Substitui parcialmente:** a regra "login fica no SPA `apps/web`" desta ADR, apenas para as rotas de autenticação. O SaaS autenticado continua em `apps/web`.
+- **Condições para o cookie funcionar:** `gestiaph.co` e a API compartilham o mesmo site (eTLD+1), portanto `SameSite=Lax` funciona com `credentials: "include"`. A API aceita somente origens exatas (`WEB_ORIGIN`, `PUBLIC_SITE_URL`) com `credentials: true`.
+- **Bloqueios antes de produção:** (1) provedor de e-mail para verificação e recuperação de senha (`sendResetPassword` não configurado); (2) aprovação desta emenda pelo CEO.
+- **Regra mantida:** nenhum dado de sessão é lido no build Astro; páginas públicas continuam estáticas.

@@ -1,0 +1,19 @@
+---
+import PublicLayout from "@/layouts/PublicLayout.astro";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { MfaForm } from "@/components/auth/MfaForm";
+---
+
+<PublicLayout title="Verificación en dos pasos" description="Confirme su identidad para ingresar a GestiaPH.">
+  <section class="mx-auto flex max-w-md flex-col px-4 pt-16 pb-24">
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-2xl">Verificación en dos pasos</CardTitle>
+        <CardDescription>Ingrese el código de su aplicación de autenticación o un código de respaldo.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <MfaForm client:load />
+      </CardContent>
+    </Card>
+  </section>
+</PublicLayout>

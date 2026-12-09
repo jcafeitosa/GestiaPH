@@ -71,11 +71,23 @@ Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Deb
 | Stack | Papel | Documentação oficial | App |
 | --- | --- | --- | --- |
 | **Astro** | Sitio público CO (SSG) | https://docs.astro.build/ | `apps/marketing` (`astro@7.x`, verificado 2026-12-08) |
+| **@astrojs/react** | Islands React (formulários de auth) | https://docs.astro.build/en/guides/integrations-guide/react/ | `apps/marketing` (`7.1.9`, verificado 2026-12-08) |
+| **shadcn/ui** | Componentes copiados (`components/ui`), CLI `shadcn@4.24.1`, preset `nova` (radix, Lucide) | https://ui.shadcn.com/docs | `apps/marketing`. Código no repo, sem dependência de runtime |
+| **Radix UI** (`radix-ui`) | Primitivas acessíveis usadas por shadcn | https://www.radix-ui.com/primitives/docs/overview/introduction | `apps/marketing` (`1.8.4`) |
+| **Lucide** (`lucide-react`) | Ícones | https://lucide.dev/guide/packages/lucide-react | `apps/marketing` (`1.89.0`) |
+| **Geist** (`@fontsource-variable/geist`) | Tipografia | https://fontsource.org/docs/introduction | `apps/marketing` (`5.3.1`) |
+| **@tailwindcss/vite** | Plugin Tailwind 4 para Vite | https://tailwindcss.com/docs/installation/using-vite | `apps/marketing` (`4.3.5`) |
+| **tw-animate-css** | Animações usadas por shadcn | https://github.com/Wombosvideo/tw-animate-css | `apps/marketing` (`1.4.0`) |
+| **clsx**, **tailwind-merge**, **class-variance-authority** | Helper `cn` em `src/lib/utils.ts` | https://github.com/lukeed/clsx · https://github.com/dcastil/tailwind-merge · https://cva.style/docs | `apps/marketing` (`2.1.1`, `3.7.3`, `0.7.1`) |
+| **@astrojs/check** | Typecheck de arquivos `.astro` | https://docs.astro.build/en/reference/cli-reference/#astro-check | `apps/marketing` (dev, `latest` estável) |
+| **Better Auth** (cliente Astro) | Cliente `better-auth/react` com plugin `twoFactorClient` | https://www.better-auth.com/docs/integrations/react | `apps/marketing/src/lib/auth-client.ts`. Mesma versão do server (`1.7.30`) |
 | **Vite** | Build SPA SaaS | https://vite.dev/ | `apps/web` |
 | **React** | UI autenticada (dashboards) | https://react.dev/ | `apps/web` |
 | **TanStack Query** | Cache/fetch REST API | https://tanstack.com/query/latest | `apps/web` |
 | **Tailwind CSS** | Estilos marketing + app | https://tailwindcss.com/docs | `apps/marketing`, `apps/web` |
 | **React Router** (ou TanStack Router) | Routing SPA por persona | https://reactrouter.com/ | `apps/web` |
+
+TypeScript em `apps/marketing` fica em `6.x` (não `7.x`): `astro check` ainda não suporta TS 7 (peer `^5 || ^6`). Revisar quando o Astro suportar TS 7.
 
 ## Integrações externas (Colombia — doc oficial antes de código)
 

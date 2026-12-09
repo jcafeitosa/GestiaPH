@@ -1,0 +1,19 @@
+---
+import PublicLayout from "@/layouts/PublicLayout.astro";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { LoginForm } from "@/components/auth/LoginForm";
+---
+
+<PublicLayout title="Ingresar" description="Ingrese a su cuenta de GestiaPH.">
+  <section class="mx-auto flex max-w-md flex-col px-4 pt-16 pb-24">
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-2xl">Ingresar</CardTitle>
+        <CardDescription>Use el correo y la contraseña de su cuenta.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <LoginForm client:load />
+      </CardContent>
+    </Card>
+  </section>
+</PublicLayout>

@@ -15,6 +15,13 @@
       "when": 1796768069791,
       "tag": "0001_tenant_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796782669485,
+      "tag": "0002_two_factor",
+      "breakpoints": true
     }
   ]
 }

@@ -1,25 +1,78 @@
 ---
-const appUrl = import.meta.env.PUBLIC_APP_URL ?? "http://127.0.0.1:8080";
+import PublicLayout from "@/layouts/PublicLayout.astro";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { buttonVariants } from "@/components/ui/button";
+
+const features = [
+  {
+    title: "Portería y control de acceso",
+    text: "Conectamos portería y control de acceso con hardware compatible en pilotos — disponibilidad por modelo según certificación en laboratorio.",
+  },
+  {
+    title: "PQRS con radicado",
+    text: "Cada petición, queja, reclamo o sugerencia queda radicada y con trazabilidad para que su equipo revise plazos y respuestas.",
+  },
+  {
+    title: "Cobro en línea",
+    text: "Cobro en línea con recaudo trazable. El comprobante de pago no reemplaza la factura electrónica DIAN salvo configuración fiscal del conjunto.",
+  },
+  {
+    title: "Contabilidad para su contador",
+    text: "Contabilidad y reportes para su contador. Integración con facturación electrónica vía proveedor tecnológico certificado — según habilitación de su conjunto.",
+  },
+  {
+    title: "Asambleas",
+    text: "Soporte documental para sesiones y actas en borrador — validez según decisión del conjunto y su asesoría jurídica.",
+  },
+];
 ---
-<!doctype html>
-<html lang="es-CO">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>GestiaPH — Propiedad horizontal</title>
-    <meta
-      name="description"
-      content="Plataforma para copropiedades en Colombia. Portal para administradores, consejos y residentes."
-    />
-  </head>
-  <body>
-    <main>
-      <h1>GestiaPH</h1>
-      <p>Gestión inteligente para tu copropiedad (es-CO).</p>
-      <p>
-        <a href={appUrl}>Ir al portal</a>
+
+<PublicLayout
+  title="Gestión inteligente para tu copropiedad"
+  description="Herramientas para administradoras y conjuntos en Colombia: portería, PQRS con radicado, comunicaciones y cartera."
+>
+  <section class="mx-auto max-w-6xl px-4 pt-20 pb-16 text-center">
+    <p class="mb-4 text-sm font-medium text-primary">Propiedad horizontal en Colombia</p>
+    <h1 class="mx-auto max-w-3xl text-4xl font-semibold tracking-tight text-balance md:text-5xl">
+      Gestión inteligente para tu copropiedad
+    </h1>
+    <p class="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground text-pretty">
+      Portería, PQRS con radicado, comunicaciones y cartera. Herramientas para administradoras y conjuntos en Colombia, con trazabilidad para su equipo.
+    </p>
+    <div class="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
+      <a href="/cadastro" class={buttonVariants({ size: "lg" })}>Crear cuenta</a>
+      <a href="/producto" class={buttonVariants({ variant: "outline", size: "lg" })}>Ver el producto</a>
+    </div>
+  </section>
+
+  <section aria-labelledby="funciones" class="mx-auto max-w-6xl px-4 py-16">
+    <h2 id="funciones" class="text-2xl font-semibold tracking-tight">Lo que cubre GestiaPH</h2>
+    <ul class="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      {
+        features.map((f) => (
+          <li>
+            <Card className="h-full">
+              <CardHeader>
+                <CardTitle>{f.title}</CardTitle>
+                <CardDescription>{f.text}</CardDescription>
+              </CardHeader>
+            </Card>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section aria-labelledby="cierre" class="mx-auto max-w-6xl px-4 py-16">
+    <div class="rounded-2xl bg-primary px-6 py-12 text-center text-primary-foreground md:px-12">
+      <h2 id="cierre" class="text-2xl font-semibold tracking-tight">Empiece con su copropiedad</h2>
+      <p class="mx-auto mt-3 max-w-xl text-primary-foreground/90">
+        Cree su cuenta y configure su conjunto. Si ya tiene cuenta, ingrese para continuar.
       </p>
-      <p><small>Marketing E0.3 — copy interino hasta dictamen Legal (G-LEGAL-MKT).</small></p>
-    </main>
-  </body>
-</html>
+      <div class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+        <a href="/cadastro" class={buttonVariants({ variant: "secondary", size: "lg" })}>Crear cuenta</a>
+        <a href="/login" class={buttonVariants({ variant: "ghost", size: "lg", class: "text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground" })}>Ingresar</a>
+      </div>
+    </div>
+  </section>
+</PublicLayout>

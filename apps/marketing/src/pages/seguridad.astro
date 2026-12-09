@@ -1,0 +1,53 @@
+---
+import PublicLayout from "@/layouts/PublicLayout.astro";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
+const practices = [
+  {
+    title: "Acceso con verificación en dos pasos",
+    text: "Las cuentas pueden activar verificación en dos pasos con aplicación de autenticación o códigos de respaldo.",
+  },
+  {
+    title: "Trazabilidad",
+    text: "Cada radicado de PQRS y cada cobro queda registrado con fecha y responsable para su revisión.",
+  },
+  {
+    title: "Aislamiento por copropiedad",
+    text: "Los datos de cada copropiedad están separados. Un usuario solo ve los conjuntos a los que tiene acceso.",
+  },
+  {
+    title: "Tratamiento de datos personales",
+    text: "Tratamos los datos conforme a la Ley 1581 de 2012. Consulte la política de privacidad para conocer sus derechos.",
+  },
+];
+---
+
+<PublicLayout
+  title="Seguridad"
+  description="Cómo GestiaPH protege el acceso y los datos de las copropiedades."
+>
+  <section class="mx-auto max-w-6xl px-4 pt-20 pb-12">
+    <h1 class="max-w-3xl text-4xl font-semibold tracking-tight text-balance">Seguridad y tratamiento de datos</h1>
+    <p class="mt-6 max-w-2xl text-lg text-muted-foreground text-pretty">
+      Las prácticas que aplicamos para proteger el acceso y la información de su copropiedad.
+    </p>
+  </section>
+
+  <section aria-labelledby="practicas" class="mx-auto max-w-6xl px-4 py-12">
+    <h2 id="practicas" class="sr-only">Prácticas de seguridad</h2>
+    <ul class="grid gap-4 md:grid-cols-2">
+      {
+        practices.map((p) => (
+          <li>
+            <Card className="h-full">
+              <CardHeader>
+                <CardTitle>{p.title}</CardTitle>
+                <CardDescription>{p.text}</CardDescription>
+              </CardHeader>
+            </Card>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+</PublicLayout>
