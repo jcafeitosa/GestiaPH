@@ -82,6 +82,11 @@ Identificadores **M\*** são contrato de produto; código usa inglês (`porteria
 | **M46** | Secretaría asamblea (paquete) | Shell M10+M16+M38+M36 | [secretaría](../product/modulo-secretaria-asamblea-m46.md) | DB-D | P2 | E6 ext. | — |
 | **M47** | ERP Siigo / Helisa | Sync contable administradora | [integración ERP](../product/modulo-integracion-contable-siigo-helisa-m47.md) | DB-A | P2 | E4 ext. | GAP-C01 |
 | **M48** | OCR facturas proveedor | Ingesta → CxP borrador | [OCR proveedor](../product/modulo-ocr-facturas-proveedor-m48.md) | Web | P2 | E4 ext. | GAP-C10 |
+| **M49** | Concesiones y autoservicio | Concesiones de espacios y servicios con operadores; autoservicio. **Provisório (pendente CEO D-R1/D-J)** | [spec](../specs/modulos/M49-concesiones-autoservicio.md) | — | — | pendente CEO | — |
+| **M50** | Infraestructura, energía y telecom | Antenas, electroterminales y solar en áreas del conjunto. **Provisório (pendente CEO D-R1/D-J)** | [spec](../specs/modulos/M50-infraestructura-energia-telecom.md) | — | — | pendente CEO | — |
+| **M51** | Locación de espacios ociosos | Alquiler de espacios comunes ociosos. **Provisório (pendente CEO D-R1/D-J)** | [spec](../specs/modulos/M51-locacion-espacios-ociosos.md) | — | — | pendente CEO | — |
+| **M52** | Equipo operativo y administrativo | Personal operativo del conjunto. **Provisório (pendente CEO D-R1/D-J)** | [spec](../specs/modulos/M52-equipo-operativo.md) | — | — | pendente CEO | — |
+| **M53** | Anti-fraude | Prevención, detección y control de fraude. **Provisório (pendente CEO D-1)**; ID e entrada no catálogo pendentes CEO | [spec](../specs/modulos/M53-anti-fraude.md) | — | — | pendente CEO | — |
 
 **Ecosistema:** [modulo-ecossistema-marketplace.md](../product/modulo-ecossistema-marketplace.md) (M27–M30).
 | **M13** | Contabilidad, DIAN, NIIF | Libro, export, rol contador | [contabilidad](../product/modulo-contabilidad-dian-niif.md) | Web `/contador` | P2 | **E4** | — |
@@ -90,6 +95,20 @@ Identificadores **M\*** são contrato de produto; código usa inglês (`porteria
 **Leyenda prioridad demo:** P0 = narrativa obligatoria 15–20 min; P1 = segunda reunión; P2 = post-cierre comercial.
 
 > **Nota histórica:** versões anteriores do hub CEO numeravam módulos de forma diferente (ex. PQRS como M4). Use **esta tabela** em dashboards, jornadas e debates novos.
+
+### Conflitos de IDs conhecidos (registrados, não resolvidos)
+
+Nenhum ID de M1–M48 foi alterado nesta tabela. Os conflitos abaixo dependem de decisão do CEO antes de qualquer renumeração. M41 não existe.
+
+- M3–M11: linhas duplicadas na tabela mestre (M3 l.29/l.34; M4 l.30/l.35/l.36; M5 l.31/l.37; M6 l.32/l.38/l.40; M7 l.33/l.39/l.41; M9 l.43/l.46; M10 l.44/l.47; M11 l.45/l.48).
+- M13: duplicado l.50 (fiscal completo) e l.87 (contabilidad DIAN NIIF). M14: duplicado l.51 e l.88.
+- M15–M17: l.261–263 (COO: patrimonio, proveedores, multi-sede) colidem com l.52–54 (citofonía, documentos, encuestas).
+- M21–M26: l.251–256 (integraciones: Wompi, pasarela, DIAN, WhatsApp, edge, MQTT) colidem com l.58–63 (seguridad, jurídico, patrimonio, proveedores, convivencia, seguros).
+- M27: l.64 × l.280 (vitrine × marketplace conjunto).
+- M28: l.65 × l.281 (directorio administradoras × ofertas y cupones).
+- M29: l.66 × l.282 (ads × dashboard Director).
+- M30: l.67 × l.283 (parceiros × dashboard Admin). Nota: a seção de l.283 está marcada como obsoleta.
+- M31: l.68 × l.220 e l.284 (cambio de administradora × transferencias y conciliación).
 
 ## Épicas de implementação (código E0–E6)
 
