@@ -1,8 +1,8 @@
 # M24 Proveedores (terceros, contratos, órdenes de compra, evaluación): spec técnica
 
 Status de evidência: `spec-only`. Só existe M43 (`GET /v1/public/vendor-bids/:token`, stub com fixture) no repo; nenhuma tabela, rota ou tela de M24 (seção 9).
-Status de preparação: `bloqueado` (decisões D-2, D-3, D-4 e D-5 pendentes; G-TENANT e G-FISC em aberto).
-Jurisdição: `CO` (fase atual). O núcleo é neutro: nenhuma constante de país no código; umbrales, identificadores fiscais e regras legais entram como dado (`country_pack`, `jurisdiction_rule`, `approval_thresholds`).
+Status de preparação: `bloqueado` (decisões D-2 a D-15 pendentes; G-TENANT e G-FISC em aberto).
+Jurisdição: `CO` (pacote de país inicial). O núcleo é neutro: nenhuma constante de país no código; umbrales, identificadores fiscais e regras legais entram como dado (`country_pack`, `jurisdiction_rule`, `approval_thresholds`).
 
 Fontes: [modulo-proveedores-contratos](../../product/modulo-proveedores-contratos.md) (draft; frontmatter `module_id: M16`, ver D-1), [catalogo-modulos](../../programa/catalogo-modulos.md) (M24, linha 61; E4 ext., linha 108), [acta G0-1](../../programa/acta-g0-1-renumeracion-catalogo.md) (M24 canônico, §2), [critico-consolidado](../../programa/critico-consolidado.md), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), debates [COO](../../programa/debates/debate-coo.md) e [COO detalle](../../programa/debates/debate-coo-detalle-es-co.md) (rodada 4), [CFO](../../programa/debates/debate-cfo.md), [CHRO](../../programa/debates/debate-chro.md), [CCO](../../programa/debates/debate-cco.md).
 
@@ -16,7 +16,7 @@ Entra (planejado):
 - Alertas de vencimiento de contrato a 30, 15 y 7 días (parámetro de produto, `modelo-clientes-dashboards-integrados.md:80-86`, não norma legal).
 - Leitura de estado de póliza do proveedor (M26) e de obligaciones (M44) para alerta.
 
-Não entra nesta spec:
+Exclusões do sistema (detalhe e D-n na seção 14):
 - Factura de proveedor como borrador de CxP (catálogo E4 ext.; ver D-6). OCR de facturas fica em M48.
 - Pagos salientes (M35, M13). Export exógena (M13).
 - Portal de cotización y licitación (M43). Licitaciones e rendición (M32).
@@ -72,7 +72,7 @@ US-7: Como `revisor_fiscal`, quero ver o log de aprovações de OC, para auditar
 Regras:
 - RN-1: `vendors`, `contracts`, `purchase_orders`, `vendor_evaluations` e `approval_thresholds` exigem `coproperty_id`. Sem ele, a criação responde 400 (critério original preservado).
 - RN-2: Identificação fiscal é `tax_id_type` + `tax_id`, com `tax_id_type` restrito a `country_pack.document_types`. Unicidade por (`coproperty_id`, `tax_id_type`, `tax_id`). CO: NIT para pessoa jurídica; CC ou CE para pessoa natural. Nenhum código assume NIT como universal.
-- RN-3: Umbrales são parâmetros versionados por `coproperty_id` (product: "paramétricos por `coproperty_id`"). Plantilla de empresa (DB-B) com override por sede é fase posterior. Valores de umbral 1 e umbral 2 não são definidos aqui: `[PENDENTE-ASESOR]` e D-4. Mudança de umbral cria nova versão; OC já aprovadas mantêm a versão vigente na data de aprovação.
+- RN-3: Umbrales são parâmetros versionados por `coproperty_id` (product: "paramétricos por `coproperty_id`"). Plantilla de empresa (DB-B) com override por sede fica fora desta spec até decisão D-15 (pendente CEO). Valores de umbral 1 e umbral 2 não são definidos aqui: `[PENDENTE-ASESOR]` e D-4. Mudança de umbral cria nova versão; OC já aprovadas mantêm a versão vigente na data de aprovação.
 - RN-4: OC ≤ umbral 1 → aprovação `admin_ph`. OC ≤ umbral 2 → aprovação `director` (D-3). OC > umbral 2 → estado `Requiere acta consejo` com adjunto manual (COO, rodada 4); não vai a `Aprobada` sem acta. Monoproveedor em categoría crítica gera alerta (COO, rodada 4).
 - RN-5: Estados de OC: `Borrador → Pendiente aprobación → Aprobada → En ejecución → Recibida → Cerrada | Anulada`, com `Requiere acta consejo` como sub-estado (product, l.52 e l.96–102). Divergência com `Emitida` no diagrama de produto: D-2. Transição `Cerrada → Borrador` responde 409.
 - RN-6: Montos são inteiros em unidades menores da moeda do país (`amount_minor bigint`), moeda de `country_pack.currency` (CO: COP, dado do pacote). Sem float, sem arredondamento no cliente.
@@ -263,6 +263,13 @@ Decisões:
 - D-6: Factura de proveedor como borrador de CxP entra em M24 (catálogo E4 ext., linha 108) ou só em M48. Estado: `pendente CEO` + CFO; depende de G-FISC.
 - D-7: Personal de proveedor (`employment: vendor`) fica em `modulo-personal-colaboradores` com vínculo a `vendor_id`. Estado: `pendente CEO` + CHRO + Legal.
 - D-8: Quem edita umbrales (admin_ph, presidente_consejo ou consejo com acta). Estado: `pendente CEO`.
+- D-9: Pagos salientes e conciliação fora de M24 (M35, M13; G-PAY). Estado: `pendente CEO` + CFO.
+- D-10: Portal de cotización e licitação fora de M24 (M43; G-VENDOR-PORTAL). Estado: `pendente CEO`.
+- D-11: Pólizas e siniestros fora de M24; M24 só lê estado (M26). Estado: `pendente CEO`.
+- D-12: Vitrine opt-in (M27) e marketplace (G-MARKETPLACE) fora de M24. Estado: `pendente CEO` + CCO.
+- D-13: Repositório documental (M16) fora de M24; vínculo por referência. Estado: `pendente CEO`.
+- D-14: Exógena, retenciones e factura electrónica fora de M24 (M13; G-FISC). Estado: `pendente CEO` + CFO + asesor.
+- D-15: Override por sede (DB-B) da plantilla de empresa para umbrales (RN-3). Estado: `pendente CEO`.
 
 Objeções:
 - C-1 (Crítico): OC alta sem acta de consejo. Resposta: RN-4 bloqueia `Aprobada`.
@@ -291,15 +298,15 @@ Objeções:
 - R-4: Dados de persona natural proveedora sem retenção definida. Mitigação: Q-1 e Q-3.
 - R-5: Estados de OC divergem entre produto e diagrama (D-2) e a implementação escolhe um deles por acidente. Mitigação: D-2 antes de E4.
 
-## 14. Fora de escopo
+## 14. Fora de escopo do sistema
 
-- Pagos salientes e conciliação (M35, M13; G-PAY).
+- Pagos salientes e conciliação (M35, M13; G-PAY; D-9).
 - OCR e borrador de factura de proveedor (M48; D-6).
-- Portal de cotización y licitación (M43; G-VENDOR-PORTAL).
-- Pólizas e siniestros (M26; M24 só lê estado).
-- Vitrine opt-in (M27) e marketplace (G-MARKETPLACE).
-- Repositório documental (M16).
-- Exógena, retenciones e factura electrónica (M13; G-FISC).
+- Portal de cotización y licitación (M43; G-VENDOR-PORTAL; D-10).
+- Pólizas e siniestros (M26; M24 só lê estado; D-11).
+- Vitrine opt-in (M27) e marketplace (G-MARKETPLACE; D-12).
+- Repositório documental (M16; D-13).
+- Exógena, retenciones e factura electrónica (M13; G-FISC; D-14).
 - Personal de proveedor como funcionário (ver D-7).
 
 ## 15. Backlog

@@ -1,14 +1,14 @@
 # M18 — Mudanzas y censos
 
-- Módulo: M18 · Catálogo: "Mudanzas y censos", P2, épica E1 ext., superfícies Web + Residente + Campo · Gate: G-LEGAL-OPS.
+- Módulo: M18 · Catálogo: "Mudanzas y censos", prioridade P2 (fonte; não limite), épica E1 ext., superfícies Web + Residente + Campo · Gate: G-LEGAL-OPS.
 - Mercado: Colombia (`country_code` = `CO`). Plataforma para qualquer país de LATAM exceto Brasil; nenhum requisito brasileiro.
 - Status de evidência: `spec-only` (nenhuma tabela, rota, contrato ou tela de mudanza/censo no repo; ver seção 9).
-- Status de preparação: `bloqueado` (D-1 a D-5 pendentes; G-LEGAL-OPS abierto; G-TENANT sem fechamento).
+- Status de preparação: `bloqueado` (D-1 a D-6 pendentes; G-LEGAL-OPS abierto; G-TENANT sem fechamento). Dono: CEO (D-1, D-2, D-3, D-4, D-6); asesor (D-4, D-5).
 - Fonte de produto: [modulo-mudanzas-censos.md](../../product/modulo-mudanzas-censos.md) (`status: draft`).
 
 ## 1. Escopo
 
-Dentro (planejado):
+Escopo completo (planejado):
 - Solicitud de mudanza de entrada y de salida, com fecha e ventana horária.
 - Aprobação ou rechazo pela administración, com comentário, respeitando cupo diario e blackout da copropiedad.
 - QR de ingreso para camión, validado em portería via [M3](M3-porteria.md) (M3-2 e M3-7).
@@ -16,7 +16,7 @@ Dentro (planejado):
 - Censo de mascotas, vehículos e ocupación (propietario ou arrendatario), vinculado a unidad de [M1](M1-directorio.md).
 - Vínculo com parqueadero de [M7](M7-reservas.md) para vehículos (sujeito a D-2).
 
-Fora (ver seção 14): paz y salvo automático (P3), firma de autorización ([M36](M36-firma-aprobaciones.md)), comparendos e sanciones ([M25](M25-convivencia.md), só enlace), pagamento de depósito online, biometria, apertura remota de portão.
+Fora do sistema: ver seção 14 (cada item com D-n).
 
 ## 2. Bloqueios
 
@@ -28,7 +28,7 @@ Fora (ver seção 14): paz y salvo automático (P3), firma de autorización ([M3
 | G-HW-OEM | `en progreso` ([M3-porteria.md:16](M3-porteria.md)) | QR de camión (M18-2) não sai de lab sem hardware validado. | CTO |
 | G-LEGAL-COBRANZA | `en progreso` (gates) | Checklist de morosidad em salida (M18-3) depende do fluxo de cobrança. | Legal |
 
-G-PAY não bloqueia o v1: depósito é registro manual (seção 14).
+G-PAY não bloqueia o escopo: depósito é registro manual (D-6; seção 14).
 
 ## 3. Atores y permisos
 
@@ -91,7 +91,7 @@ Todas as tabelas têm `coproperty_id` (RLS, ADR-001), `country_code char(2)` e `
 | max_moves_per_day | int | não | não | RN-1 |
 | blackout_dates | date[] | sim | não | RN-2 |
 | lead_time_days | int | não | não | RN-3 (`[PENDENTE-ASESOR]`) |
-| deposit_required | boolean | não | não | registro manual no v1 |
+| deposit_required | boolean | não | não | registro manual (D-6) |
 | pet_max_per_unit | int | não | não | RN-7 |
 | require_paz_y_salvo_move_out | boolean | não | não | RN-5 |
 | source_ref | text | sim | não | referência à fonte da regra |
@@ -203,18 +203,24 @@ Não há debate formal de M18 em `docs/programa/debates/`. A tabela abaixo é si
 | Crítico | Sem fechamento de G-TENANT, o módulo não pode gravar censo; sem base legal, não se define valor. | C-1 a C-5. |
 
 Decisões (D-n):
-- D-1 Fase do módulo: product (`modulo-mudanzas-censos.md`) põe solicitud, aprovação e QR em P1; catálogo (`catalogo-modulos.md:55`) põe M18 em P2. Estado: `pendente CEO`. Nenhuma escolha silenciosa.
+- D-1 Prioridade do módulo: product (`modulo-mudanzas-censos.md`) põe solicitud, aprovação e QR em P1; catálogo (`catalogo-modulos.md:55`) põe M18 em P2. Fonte de sequência, não limite. Estado: `pendente CEO`. Nenhuma escolha silenciosa.
 - D-2 ID M7: catálogo usa M7 para Reservas (linhas 33 e 39/41, ID repetido); product M18 usa M7 para parqueadero. Estado: `pendente CEO`.
 - D-3 G-TENANT: `en progreso` (`critico-consolidado.md:25`) vs `abierto` (`critico-consolidado.md:327`). Estado: `pendente CEO` (confirmar estado) com CTO.
 - D-4 G-DPA-BIO: `abierto` (`critico-consolidado.md:71,92,123`) vs `en progreso` (`critico-consolidado.md:133`). Estado: `pendente CEO` + `pendente asesor`.
 - D-5 Valores legais (cupo, antelación, paz y salvo, retenção): sem fonte no repo. Estado: `pendente asesor`.
-- D-6 Depósito: registro manual no v1 (product); integração de cobrança fora. Estado: `pendente CEO` (confirmar).
+- D-6 Depósito: registro manual (product); integração de cobrança fora do módulo (D-10). Estado: `pendente CEO` (confirmar).
+- D-7 Paz y salvo automático fora deste módulo (prioridade P3; depende de M8). Dono: CEO. `pendente CEO`.
+- D-8 Firma de autorização fora deste módulo (M36; opcional e posterior). Dono: CEO. `pendente CEO`.
+- D-9 Comparendos e expedientes: só enlace a M25, sem sanção automática; multa só com acta (G-LEGAL-OPS). Dono: CEO e Legal. `pendente CEO`.
+- D-10 Pagamento de depósito online fora deste módulo (M9; registro manual em D-6). Dono: CEO. `pendente CEO`.
+- D-11 Biometria e reconhecimento facial fora do sistema (G-DPA-BIO, off por padrão). Dono: CEO e asesor. `pendente CEO`.
+- D-12 Apertura remota de portão fora deste módulo (G-HW-OEM). Dono: CEO e CTO. `pendente CEO`.
 
 Críticos (C-n):
 - C-1: Nenhuma tabela com dado de censo antes de G-TENANT com teste de fuga em CI (T-6).
 - C-2: QR de camión só depois de lab físico (G-HW-OEM).
 - C-3: Nenhum valor legal em código; regras em `jurisdiction_rule`.
-- C-4: Paz y salvo automático fica no P3, fora do v1.
+- C-4: Paz y salvo automático fica na prioridade P3 (D-7).
 - C-5: Não criar rota com ID ambíguo (M7) antes de D-2.
 
 ## 12. Perguntas abertas
@@ -236,12 +242,12 @@ Críticos (C-n):
 
 ## 14. Fora de escopo
 
-- Paz y salvo automático (P3; depende de [M8](M8-cartera.md)).
-- Firma de autorização ([M36](M36-firma-aprobaciones.md), opcional e posterior).
-- Comparendos e expedientes: somente enlace a [M25](M25-convivencia.md), sem sanção automática; multa só com acta (G-LEGAL-OPS).
-- Pagamento de depósito online (M9 em fase posterior; v1 é registro manual).
-- Biometria e reconhecimento facial (G-DPA-BIO, off por padrão).
-- Apertura remota de portão (G-HW-OEM).
+- Paz y salvo automático, prioridade P3 e dependência de M8 (D-7).
+- Firma de autorização, M36, opcional e posterior (D-8).
+- Comparendos e expedientes: somente enlace a M25, sem sanção automática; multa só com acta (D-9).
+- Pagamento de depósito online, M9 (D-10; registro manual em D-6).
+- Biometria e reconhecimento facial, G-DPA-BIO, off por padrão (D-11).
+- Apertura remota de portão, G-HW-OEM (D-12).
 
 ## 15. Backlog
 

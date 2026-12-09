@@ -1,24 +1,24 @@
 # M19 IA y canales: spec técnica
 
 Status de evidência: `spec-only`. Nenhum código de inbox, IA ou canal existe em `apps/` ou `packages/` (ver seção 9).
-Status de preparação: `bloqueado` (gates G-IA, G-LEGAL-WHATSAPP, G-TENANT, G-LEGAL-MKT abertos; decisões D-1 e D-2 pendentes; ver seção 2).
-Jurisdição: `CO` (fase atual). O núcleo é neutro: nenhuma constante de país no código; regras legais entram como dado em `jurisdiction_rule`. Expansão LATAM exceto Brasil.
+Status de preparação: `bloqueado` (gates G-IA, G-LEGAL-WHATSAPP, G-TENANT, G-LEGAL-MKT abertos). Dono: CEO (D-1, D-2, D-5, D-6, D-9, D-10, D-14); asesor (D-3, D-4, D-11, D-13); ver seção 2.
+Jurisdição: `CO`. O núcleo é neutro: nenhuma constante de país no código; regras legais entram como dado em `jurisdiction_rule`. Expansão LATAM exceto Brasil.
 
 Fontes: [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) (draft), [ADR-008](../../architecture/adr/ADR-008-ia-assistants.md) (proposed), [ADR-013](../../architecture/adr/ADR-013-agent-os-platform-runtime.md) (accepted), [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md) (accepted), [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) (accepted), [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) (proposed), [integracion-comunicaciones-whatsapp](../../engineering/integracion-comunicaciones-whatsapp.md) (accepted), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), [catalogo-modulos](../../programa/catalogo-modulos.md).
 
 ## 1. Escopo
 
-Entra (planejado):
+Entra (escopo completo do módulo):
 - Inbox unificado por copropiedad com canais WhatsApp (ADR-010), e-mail e Telegram. Threads e mensagens com `coproperty_id`.
-- Portero IA: asistente de portería que responde visitantes e encaminha à portaria (M3). Fase C, piloto (fonte de produto).
+- Portero IA: asistente de portería que responde visitantes e encaminha à portaria (M3). Piloto da etapa C da fonte de produto (citação; ver D-9).
 - Asistente de respostas com RAG sobre documentos publicados (M16) e FAQ publicada por `coproperty_id` (ADR-008).
 - Classificador de intenção e sugestões (`ai_suggestion`), sempre com aceitação humana antes de qualquer efeito colateral (RN-4).
 - Registro append-only de execuções (`ai_run`), chamadas de ferramenta (`ai_tool_call`) e fontes citadas (`ai_source_ref`), conforme ADR-013.
 - Consentimento por canal e categoria (`channel_consent`) antes de qualquer envio fora de conversa iniciada pelo residente.
 
-Fases (fonte de produto): A stub; B RAG e classificador; C Portero IA piloto. Épica no catálogo: `E6 + transversal`, prioridade `P2` (ver D-9 sobre conflito de fase com M42).
+Sequência de entrega da fonte de produto (citação, não limite): A stub; B RAG e classificador; C Portero IA piloto. Épica no catálogo: `E6 + transversal`, prioridade `P2` (ver D-9 sobre conflito de prioridade com M42).
 
-Não entra (ver seção 14): voz em GA; chat aberto a residentes na fase 1; autorização de acesso por IA; decisões de PQRS, DIAN ou cobrança executável sem humano; treinamento de modelo com dados do conjunto sem opt-in; marketing (M29); runtime de agentes (M42/ADR-013); provedor de e-mail e SMS sem escolha (G-COMMS-EMAIL-SMS).
+Fora do sistema: ver seção 14 (cada item com D-n).
 
 ## 2. Bloqueios
 
@@ -301,7 +301,7 @@ Estado de evidência: `spec-only`. Tudo nesta spec é ausente ou `fixture` até 
 
 ## 10. Testes
 
-Testes planejados (serão escritos com a implementação; não são executados nesta fase). Cada um falha se o defeito indicado existir.
+Testes planejados (serão escritos com a implementação; não são executados nesta spec, estado `spec-only`). Cada um falha se o defeito indicado existir.
 
 - T-1 (RN-12, US-3): residente de copropiedade A pergunta e recebe trecho de FAQ ou documento de B. Falha se o filtro `coproperty_id` ou a RLS faltar no RAG.
 - T-2 (RN-1, RN-2): pergunta sem fonte recuperada não gera texto afirmativo; sugestão sem `ai_source_ref` é rejeitada. Falha se o gerador responder sem grounding.
@@ -325,12 +325,12 @@ Debate de simulação (não é decisão do CEO). Uma linha por papel da equipe c
 
 | Papel | Posição | Objeção / condição | Fonte |
 | --- | --- | --- | --- |
-| CEO | Decide D-1 (provedor), D-2 (HITL), D-9 (fase) e D-10 (nome/ID). | Sem decisão, M19-1 não começa; debate não substitui decisão. | [catalogo-modulos](../../programa/catalogo-modulos.md) L56, L227 |
+| CEO | Decide D-1 (provedor), D-2 (HITL), D-9 (prioridade) e D-10 (nome/ID). | Sem decisão, M19-1 não começa; debate não substitui decisão. | [catalogo-modulos](../../programa/catalogo-modulos.md) L56, L227 |
 | CTO | Orquestrador, fila e registro de ferramentas por ADR-013; RAG só sobre M16 e FAQ; outbox por ADR-020; RLS por tenant. | G-TENANT e G-AGENT-OS abertos; nenhum endpoint sem RLS e teste de fuga. | [ADR-013](../../architecture/adr/ADR-013-agent-os-platform-runtime.md); [debate-cto-agent-os-plataforma](../../programa/debates/debate-cto-agent-os-plataforma.md) |
 | SD | Contextos separados: `inbox`/`ai` (M19) e `communications` (M6). M19 não escreve direto em canal externo. | Envio sempre por outbox (ADR-020 item 1). | [debate-sd](../../programa/debates/debate-sd.md); [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) |
 | SA | Interfaces `LLMProvider` e `MessageChannelProvider` resolvidas por `country_code`; WhatsApp por ADR-010; e-mail e Telegram sem provedor escolhido. | Sem adaptador de e-mail antes de G-COMMS-EMAIL-SMS. | [debate-sa](../../programa/debates/debate-sa.md); [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md) |
 | DP | Dado pessoal ao provedor só com base legal por país em `jurisdiction_rule`; minimização; sem constante de país. | Base legal e residência são `[PENDENTE-ASESOR]` (D-3, D-J5). | [debate-dp](../../programa/debates/debate-dp.md); [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
-| CPO | Fases A, B e C; Portero IA como piloto; plantillas humanas em es-CO antes de IA redigir avisos. | IA que redige aviso soa não colombiano; plantilla humana primeiro (debate-cpo L307). G-IA aberto. | [debate-cpo](../../programa/debates/debate-cpo.md) L307; [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) |
+| CPO | Sequência A, B e C (fonte de produto); Portero IA como piloto; plantillas humanas em es-CO antes de IA redigir avisos. | IA que redige aviso soa não colombiano; plantilla humana primeiro (debate-cpo L307). G-IA aberto. | [debate-cpo](../../programa/debates/debate-cpo.md) L307; [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) |
 | CFO | Quota por tenant (`max_tokens_day`, `max_parallel_runs`) é parâmetro do CFO; custo por `ai_run` em `cost_minor`. | Valores de quota sem fonte: Q-8. | [ADR-013](../../architecture/adr/ADR-013-agent-os-platform-runtime.md); [debate-cfo](../../programa/debates/debate-cfo.md) |
 | COO | Operação com humano responsável por fila e por PQRS; Portero IA só registra e encaminha. | Agente opera por default (ADR-019) só com kill switch e ApprovalRequest; conflito em D-2. | [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md); [debate-coo](../../programa/debates/debate-coo.md) |
 | CMO | Nenhum claim de "asesor jurídico", "respuesta legal" ou "atención 24/7 con validez"; copy sem promessa de resposta automática. | G-LEGAL-MKT aberto; RN-13. | [critico-consolidado](../../programa/critico-consolidado.md) L27; [debate-cmo](../../programa/debates/debate-cmo.md) |
@@ -357,18 +357,23 @@ Decisões:
 | D-2 | HITL (`accepted_by_user_id` antes de efeito) versus ADR-019 (agente executa por default com ApprovalRequest). Baseline até decisão: HITL. | [ADR-008](../../architecture/adr/ADR-008-ia-assistants.md); [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md); critico R6 | `pendente CEO` |
 | D-3 | Base legal para envio de dado pessoal ao provedor de IA, por país (CO: Ley 1581). | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md); [debate-legal](../../programa/debates/debate-legal.md) | `pendente asesor` |
 | D-4 | Retenção de `inbox_message`, `ai_run`, `delivery_attempt` e `ai_suggestion`. | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) (G-COMMS-RETENCION) | `pendente asesor` |
-| D-5 | Chat aberto a residente fora da fase 1 (RAG só em resumo e busca na fase B). | [debate-critic](../../programa/debates/debate-critic.md) R6; [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) | `pendente CEO` |
+| D-5 | Chat aberto a residente adiado até decisão (RAG só em resumo e busca na etapa B). | [debate-critic](../../programa/debates/debate-critic.md) R6; [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) | `pendente CEO` |
 | D-6 | E-mail e Telegram: provedor não escolhido; Telegram sem fonte de decisão de canal. | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) item 5; [catalogo-modulos](../../programa/catalogo-modulos.md) L56 | `pendente CEO` |
 | D-7 | WhatsApp via Baileys (ADR-010 accepted); uso do canal sob ToS é G-LEGAL-WHATSAPP. Substitui a proposta anterior de BSP. | [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md); [integracion-comunicaciones-whatsapp](../../engineering/integracion-comunicaciones-whatsapp.md) | `aceita (ADR-010)`; gate aberto |
 | D-8 | Sem treinamento com dados do conjunto sem opt-in explícito no L0. | [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) | `aceita (produto, draft)` |
-| D-9 | Fase do módulo: catálogo `P2` stub Capa A versus fases A/B/C de produto e GAOS M42 `P1 E5`. | [catalogo-modulos](../../programa/catalogo-modulos.md) L56, L78; [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) | `pendente CEO` |
+| D-9 | Prioridade do módulo: catálogo `P2` stub Capa A versus etapas A/B/C de produto e GAOS M42 `P1 E5`. | [catalogo-modulos](../../programa/catalogo-modulos.md) L56, L78; [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) | `pendente CEO` |
 | D-10 | Nome e ID de M19 e conflito de uso de "Email M38" (produto) com M38 Google Workspace (catálogo L75). | [catalogo-modulos](../../programa/catalogo-modulos.md) L75; [M38](M38-google-workspace.md) | `pendente CEO` |
 | D-11 | Janela da Ley 2300 aplicada a cobrança e lembrete (default CO) e extensão a outras categorias. | [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md); [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) item 7 | `pendente asesor` (default aplicado; dictamen pendente) |
 | D-12 | Portero IA não autoriza acesso; decisão humana em M3. | [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) | `aceita (produto, draft)` |
 | D-13 | Residência de dados do provedor e do armazenamento por país. | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) (D-J5) | `pendente asesor` |
-| D-14 | Guarda de país fora da fase CO (D-J3): recusa na aplicação. | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) (D-J3) | `pendente CEO` |
+| D-14 | Guarda de país sem pacote `jurisdiction_rule` (D-J3): recusa na aplicação. | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) (D-J3) | `pendente CEO` |
+| D-15 | Voz em GA fora deste módulo (ADR-008). | [ADR-008](../../architecture/adr/ADR-008-ia-assistants.md) | `pendente CEO` |
+| D-16 | Marketing e comunicação comercial fora deste módulo (M29; G-LEGAL-MKT). | [catalogo-modulos](../../programa/catalogo-modulos.md) | `pendente CEO` |
+| D-17 | Runtime de agentes e orquestração fora deste módulo (M42, ADR-013, ADR-014). | [ADR-013](../../architecture/adr/ADR-013-agent-os-platform-runtime.md) | `pendente CEO` |
+| D-18 | Emissão de documento fiscal fora deste módulo (M13, DIAN). | [M13](./M13-fiscal-contabilidad.md) | `pendente CEO` |
+| D-19 | Integração ou fluxo de Brasil fora da expansão LATAM. | Cabeçalho desta spec (LATAM exceto Brasil) | `aceita (escopo LATAM exceto Brasil)` |
 
-Conflitos de fonte (registrados, não resolvidos por escolha silenciosa): D-2 (HITL vs ADR-019), D-7 (Baileys vs proposta anterior de BSP), D-9 (P2 vs fase de produto vs M42 P1), D-10 (Email M38 vs M38 Google), D-11 (default de horário de ADR-019 vs dictamen pendente).
+Conflitos de fonte (registrados, não resolvidos por escolha silenciosa): D-2 (HITL vs ADR-019), D-7 (Baileys vs proposta anterior de BSP), D-9 (P2 vs sequência de produto vs M42 P1), D-10 (Email M38 vs M38 Google), D-11 (default de horário de ADR-019 vs dictamen pendente).
 
 ## 12. Perguntas abertas
 
@@ -394,16 +399,16 @@ Conflitos de fonte (registrados, não resolvidos por escolha silenciosa): D-2 (H
 
 ## 14. Fora de escopo
 
-- Voz em GA (ADR-008).
-- Chat aberto a residente na fase 1 (D-5).
-- Autorização de acesso ou de entrada por IA (RN-8).
-- Decisão de PQRS, DIAN ou cobrança executável sem humano (RN-3).
-- Treinamento de modelo com dados do conjunto sem opt-in (RN-7).
-- Marketing e comunicação comercial (M29; G-LEGAL-MKT).
-- Runtime de agentes e orquestração (M42, ADR-013, ADR-014).
-- Provedor de e-mail e SMS antes de G-COMMS-EMAIL-SMS.
-- Emissão de documento fiscal (M13, DIAN).
-- Qualquer integração ou fluxo de Brasil (exceto como exclusão da expansão LATAM).
+- Voz em GA (D-15).
+- Chat aberto a residente (D-5).
+- Autorização de acesso ou de entrada por IA (RN-8; D-12).
+- Decisão de PQRS, DIAN ou cobrança executável sem humano (RN-3; D-2).
+- Treinamento de modelo com dados do conjunto sem opt-in (RN-7; D-8).
+- Marketing e comunicação comercial (M29; D-16).
+- Runtime de agentes e orquestração (M42, ADR-013, ADR-014; D-17).
+- Provedor de e-mail e SMS antes de G-COMMS-EMAIL-SMS (D-6).
+- Emissão de documento fiscal (M13, DIAN; D-18).
+- Qualquer integração ou fluxo de Brasil (D-19).
 
 ## 15. Backlog
 
@@ -419,5 +424,5 @@ Conflitos de fonte (registrados, não resolvidos por escolha silenciosa): D-2 (H
 | M19-6 | `ai_suggestion` com aceite, rejeição e `expected_version` | G-IA | D-2, M19-4 |
 | M19-7 | Guarda `ai.personal_data_basis` e minimização antes do provedor | G-IA, G-LEGAL-WHATSAPP | D-3, Q-1, Q-5 |
 | M19-8 | Janela horária por `comms.quiet_hours` e kill switch | G-AGENT-OPS, G-LEGAL-COMMS-HORARIO | Q-3, ADR-019 |
-| M19-9 | Portero IA piloto (fase C), sem autorização de acesso | G-IA | M3, M19-6 |
+| M19-9 | Portero IA piloto (etapa C da fonte de produto), sem autorização de acesso | G-IA | M3, M19-6 |
 | M19-10 | Adaptadores de e-mail e Telegram | G-COMMS-EMAIL-SMS | Q-7, D-6 |

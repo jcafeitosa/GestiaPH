@@ -1,14 +1,14 @@
 # M20 Medios indoor: especificação técnica
 
 Status de evidência: `spec-only`. Não existe código de pantallas, listas de reprodução, reproductor nem CMS.
-Status de preparação: `bloqueado` (G-MEDIA, G-ADS, G-LEGAL-MKT, G-HW-OEM, G-TENANT; ver §2 e §11).
-Jurisdição aplicável: `CO` (fase atual). Expansão à América Latina, exceto Brasil; ver §8, subseção "Jurisdição (CO) e reutilização".
+Status de preparação: `bloqueado` (G-MEDIA, G-ADS, G-LEGAL-MKT, G-HW-OEM, G-TENANT; D-1 a D-7, D-10 e D-11 pendentes; ver §2 e §11).
+Jurisdição aplicável: `CO` (pacote de país inicial). Expansão à América Latina, exceto Brasil; ver §8, subseção "Jurisdição (CO) e reutilização".
 
 Fonte de produto: [modulo-medios-indoor.md](../../product/modulo-medios-indoor.md). Linha no catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (linha 57: P2, "1 pantalla demo"; E2 ext., E6 ext., UX-D9).
 
 ## 1. Escopo
 
-Entra na v1 (planejado):
+Escopo funcional:
 - Inventário de pantallas por copropiedade (localização, zona, estado).
 - Listas de reprodução com peças somente de fontes na whitelist: avisos do conjunto, normativa, peças carregadas pelo admin PH e campanhas gerenciadas (capa C, com gate).
 - Programação por horário de emissão.
@@ -17,17 +17,17 @@ Entra na v1 (planejado):
 - Widgets de dados sem PII (depende de M7 e M8).
 - Publicar um aviso do M6 com a marcação «Mostrar en cartelería» (E6 ext.).
 
-Não entra na v1:
-- SSP, DSP, RTB, OpenRTB, pixels de remarketing e qualquer rede programática. Somente com ata do CEO + G-MEDIA + G-ADS + parecer jurídico.
-- Player nativo em loja (G-MOBILE-STORE).
+Exclusões do sistema (D-n na §14):
+- SSP, DSP, RTB, OpenRTB, pixels de remarketing e qualquer rede programática (D-9). Somente com ata do CEO + G-MEDIA + G-ADS + parecer jurídico.
+- Player nativo em loja (G-MOBILE-STORE; D-11).
 - Venda de receita por telas antes de G-MEDIA (D-8).
 
 Capas de negócio:
 - Capa A: demo em sandbox, sem hardware (M20-1).
 - Capa B: hardware partner + lista editorial. Depende de G-HW-OEM.
-- Capa C: slots comerciais diretos, no máximo 1 a cada 10 peças editoriais na v1 (RN-3, D-4). Depende de G-ADS.
+- Capa C: slots comerciais diretos, no máximo 1 a cada 10 peças editoriais (RN-3, D-4). Depende de G-ADS.
 
-Fora dos 90 dias: M20 não entra na Capa B dos 90 dias (`catalogo-modulos.md:116`).
+Plano de 90 dias: a Capa B não consta do plano (`catalogo-modulos.md:116`); decisão D-10 (pendente CEO).
 
 Público: admin PH, consejo, diretor da administradora (portfólio, somente leitura) e suporte GestiaPH (diagnóstico sem editar conteúdo).
 
@@ -35,7 +35,7 @@ Público: admin PH, consejo, diretor da administradora (portfólio, somente leit
 
 | Gate | Estado | Owner (fonte) | Efeito no M20 | Evidência |
 | --- | --- | --- | --- | --- |
-| **G-MEDIA** | `abierto` | **Conflito (D-1)**: CCO + Legal + CPO ([critico-consolidado.md:42](../../programa/critico-consolidado.md)); CCO + Integrações (`:95`); Legal + CPO (`:118`) | Bloqueia o GA do M20 e a venda de receita por telas. Critérios: tela piloto, 2 semanas de lista editorial, anexo de hardware com proibição de RTB, consejo informado, limite v1 de 1/10 | `critico-consolidado.md:42,95,118`; [debate-cco-detalle-es-co.md](../../programa/debates/debate-cco-detalle-es-co.md) |
+| **G-MEDIA** | `abierto` | **Conflito (D-1)**: CCO + Legal + CPO ([critico-consolidado.md:42](../../programa/critico-consolidado.md)); CCO + Integrações (`:95`); Legal + CPO (`:118`) | Bloqueia o GA do M20 e a venda de receita por telas. Critérios: tela piloto, 2 semanas de lista editorial, anexo de hardware com proibição de RTB, consejo informado, limite de 1/10 | `critico-consolidado.md:42,95,118`; [debate-cco-detalle-es-co.md](../../programa/debates/debate-cco-detalle-es-co.md) |
 | **G-ADS** | `abierto` | **Conflito (D-2)**: Legal + CMO + CPO (`critico-consolidado.md:68`); CCO + CMO + Legal (`:94`) | Bloqueia qualquer slot patrocinado (capa C) e o GA do M29–M30 | [modulo-plataforma-publicidad-ads.md](../../product/modulo-plataforma-publicidad-ads.md) (seção "Programática y M20") |
 | **G-LEGAL-MKT** | `en progreso` / `abierto` (**conflito D-3**) | CMO + Legal ext. | Copy público da proibição («sin subastas de anuncios») sem aprovação | `critico-consolidado.md:27` (`en progreso`), `:82` (`abierto`) |
 | **G-HW-OEM** | `en progreso` / `abierto` (**conflito D-3**) | Integrações + CTO | Capa B e reprodutor de hardware partner | `critico-consolidado.md:34` (`en progreso`), `:89` (`abierto`); [M12-iot-mqtt.md](M12-iot-mqtt.md) §2 |
@@ -79,12 +79,12 @@ Histórias:
 - US-3: como consejo, quero aprovar conteúdo sensível antes de ir à tela, para controlar o que os residentes veem.
 - US-4: como diretor da administradora, quero ver as telas offline de todas as minhas copropiedades, para atender falhas.
 - US-5: como suporte GestiaPH, quero diagnosticar uma tela sem editar seu conteúdo, para resolver falhas com rastreabilidade.
-- US-6 (capa C, bloqueada por G-ADS): como admin PH, quero aprovar um slot patrocinado com limite de frequência, para cumprir a regra da v1.
+- US-6 (capa C, bloqueada por G-ADS): como admin PH, quero aprovar um slot patrocinado com limite de frequência, para cumprir a regra de limite RN-3.
 
 Regras de negócio:
 - RN-1: nenhuma tela pode ser associada a rede programática (SSP, DSP, RTB, OpenRTB, pixels de remarketing). Tentativa: rejeição 403 sem ata do CEO registrada. Fonte: [modulo-medios-indoor.md](../../product/modulo-medios-indoor.md); [debate-cco.md](../../programa/debates/debate-cco.md) (Rodadas 1 e 5). Aceita (D-9).
 - RN-2: uma lista de reprodução aceita somente peças da whitelist (avisos do conjunto, normativa, peças do admin PH, campanhas gerenciadas). Peça fora da whitelist: rejeição 422. Fonte: produto (seção "Capacidades").
-- RN-3: limite v1 de 1 slot patrocinado a cada 10 peças editoriais. Fonte: decisão do CCO em [debate-cco-detalle-es-co.md](../../programa/debates/debate-cco-detalle-es-co.md) (Rodada 5). Estado: D-4.
+- RN-3: limite de 1 slot patrocinado a cada 10 peças editoriais. Fonte: decisão do CCO em [debate-cco-detalle-es-co.md](../../programa/debates/debate-cco-detalle-es-co.md) (Rodada 5). Estado: D-4.
 - RN-4: peça em rascunho ou pendente de aprovação não entra no manifesto do reprodutor. Fonte: fluxo de aprovação do produto.
 - RN-5: aprovação direta: objetivo de propagação ≤ 60 s. É meta de produto, não exigência legal; não tem fonte jurídica.
 - RN-6: o widget de dados não expõe nome, unidade nem documento. Classificação como dado pessoal segundo a Lei 1581 de 2012: `[PENDENTE-ASESOR]` (Q-8).
@@ -265,6 +265,9 @@ Decisões:
 | D-7 | Permissões `indoor_media:*` (produto) sem mapeamento para os papéis reais de `roles.ts`. | `modulo-medios-indoor.md`; `roles.ts` | `pendente CEO` |
 | D-8 | Venda de receita por telas bloqueada até G-MEDIA. | `debate-cco.md` Rodada 5 (aceito pelo CEO) | `aceita` |
 | D-9 | Proibição de rede programática (SSP, DSP, RTB, OpenRTB, remarketing) no M20 v1. | `debate-cco.md` (aceito pelo CEO); `modulo-plataforma-publicidad-ads.md` | `aceita` |
+| D-10 | Capa B (hardware partner) no plano de 90 dias: incluir ou excluir do cronograma inicial (`catalogo-modulos.md:116`). | `catalogo-modulos.md:116`; §1 | `pendente CEO` |
+| D-11 | Player nativo em loja (G-MOBILE-STORE): excluído do sistema ou habilitado como item de escopo com gate próprio. | §1; §14 | `pendente CEO` |
+| D-12 | Brasil excluído de todo requisito, campo, regra ou integração do M20 (jurisdição do programa; LATAM exceto BR). | README da pasta de módulos (jurisdição) | `aceita` |
 
 Objeções do Crítico (C-n):
 - C-1: três owners distintos de G-MEDIA e dois estados distintos de G-LEGAL-MKT e G-HW-OEM. Sem owner único não há fechamento (D-1, D-3).
@@ -296,13 +299,13 @@ Nota: as perguntas Q-1 a Q-10 estão no idioma de produto (es-CO) porque são ci
 4. O reprodutor depende de MQTT com ACL (D5, M12-3, ADR-004); sem isso não há piloto real.
 5. Copy «sin subastas de anuncios» sem aprovação jurídica (G-LEGAL-MKT, RN-10).
 
-## 14. Fora de escopo nesta fase
+## 14. Fora de escopo do sistema
 
-- Rede programática: SSP, DSP, RTB, OpenRTB, header bidding, remarketing.
-- Venda massiva de publicidade de terceiros e ad servers de produção (ver [M29-ads.md](M29-ads.md)).
-- Player nativo em loja (G-MOBILE-STORE).
-- Cobrança de slots no M20 sem passar pelo M29 e pelo adaptador de pagamento da jurisdição.
-- Brasil: excluído de qualquer requisito, campo, regra ou integração (exceto Brasil).
+- Rede programática: SSP, DSP, RTB, OpenRTB, header bidding, remarketing (D-9).
+- Venda massiva de publicidade de terceiros e ad servers de produção (ver [M29-ads.md](M29-ads.md); D-6 de M29).
+- Player nativo em loja (G-MOBILE-STORE; D-11).
+- Cobrança de slots no M20 sem passar pelo M29 e pelo adaptador de pagamento da jurisdição (D-5 de M29).
+- Brasil: excluído de qualquer requisito, campo, regra ou integração (D-12).
 
 ## 15. Backlog (IDs `<ID>-<n>`)
 
@@ -311,4 +314,4 @@ Nota: as perguntas Q-1 a Q-10 estão no idioma de produto (es-CO) porque são ci
 - M20-3: aprovação direta e por consejo, emergência auditada. Épica E6 ext. Gate: M2 e M6; D-5, Q-4.
 - M20-4: reprodutor com heartbeat e manifesto via MQTT. Épica E2 ext. Gate: M12-3, G-HW-OEM, D5; D-6, Q-6, Q-10.
 - M20-5: whitelist e teste de bloqueio programático (T-1, T-2). Épica E2 ext. Gate: G-MEDIA.
-- M20-6: capa C, slots patrocinados com limite v1 (T-3, T-9). Épica E6 ext. Gate: G-MEDIA, G-ADS, ata do CEO; D-4, Q-1, Q-3.
+- M20-6: capa C, slots patrocinados com limite de 1 a cada 10 peças editoriais (T-3, T-9). Épica E6 ext. Gate: G-MEDIA, G-ADS, ata do CEO; D-4, Q-1, Q-3.

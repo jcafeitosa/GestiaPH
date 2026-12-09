@@ -2,7 +2,7 @@
 
 **Estado de evidencia:** `spec-only` (sin cliente, ruta, tabla ni topic MQTT implementados en `apps/` ni `packages/`).
 **Estado de preparación:** `bloqueado` (G-HW-OEM, G-TENANT y G-STAGING abiertos; D5 MQTT sin ratificación de ejecución).
-**Jurisdicción:** Colombia (CO), fase actual. Diseño reutilizable para otros países de LatAm (excepto Brasil).
+**Jurisdicción:** Colombia (CO). Diseño reutilizable para otros países de LatAm (excepto Brasil).
 **Épica:** E2. **Dueños:** CTO + Integraciones (G-HW-OEM), CTO (broker y ACL).
 **Estado de origen:** M12 consta en `catalogo-modulos.md:49` como "IoT / MQTT", área `hardware, blueprint`, dependencia `API + Campo`, E2.
 
@@ -23,7 +23,7 @@ Fuentes principales: [modulo-control-acceso-hardware.md](../../product/modulo-co
 7. Adaptadores de fabricante H1: ZKTeco (PUSH) y Hikvision (ISAPI), condicionados a acta de lab (ver §2).
 8. Handoff de eventos a M21 (puerta forzada, alarma perimetral, equipo caído) y a M15 (apertura post-llamada).
 
-**Fuera de M12:** biometría activa (G-DPA-BIO, §14), OEM no certificados (Dahua, HID, Suprema, backlog H2–H4), reloj de asistencia (M39), intercom VoIP (M15), QR/NFC de rondas (M21, E2), cobro o facturación.
+**Fuera de M12:** biometría activa (G-DPA-BIO, §14; D-9), OEM no certificados (Dahua, HID, Suprema; D-15), reloj de asistencia (M39; D-16), intercom VoIP (M15; D-17), QR/NFC de rondas (M21, E2; D-18), cobro o facturación (D-19).
 
 **Estado de implementación:** no existe. Todo lo descrito en §5–§7 es planeado.
 
@@ -97,7 +97,7 @@ Todas las tablas son **planeadas**. Clave de tenant: `coproperty_id` con RLS seg
 | --- | --- | --- | --- | --- | --- |
 | `device` | `id` | uuid | No | No | PK |
 | | `coproperty_id` | uuid | No | No | Clave de tenant (RLS) |
-| | `country_code` | char(2) | No | No | `CO` en fase actual |
+| | `country_code` | char(2) | No | No | `CO` |
 | | `vendor` | text | No | No | Enum: `zkteco`, `hikvision` (H1) |
 | | `model`, `firmware` | text | Sí | No | |
 | | `serial_ref` | text | Sí | No | Referencia; no el número serial completo en logs |
@@ -312,6 +312,12 @@ Debate de equipo completo. Cada papel registra una posición o "sin impacto" con
 | D-11 | `Idempotency-Key` en apertura remota (no financiera): obligatoria en M12 | Propuesta de esta spec; sin fuente previa | pendente CTO |
 | D-12 | `iot.broker.down` en runbook sin entrada en topics de integraciones | [runbook-porteria-mqtt.md:25-32](../../ops/runbook-porteria-mqtt.md), [integracion-hardware-acceso.md:134-137](../../engineering/integracion-hardware-acceso.md) | pendente CTO |
 | D-13 | QoS MQTT por topic (propuesta QoS 1 en eventos y comandos de acceso) | Propuesta de esta spec | pendente CTO |
+| D-15 | OEM no certificados (Dahua, HID, Suprema) fuera de M12 hasta certificación; el backlog H2–H4 es citación de fuente, no límite. | [integracion-hardware-acceso.md:20-28](../../engineering/integracion-hardware-acceso.md) | pendente CEO + CTO |
+| D-16 | Reloj de asistencia biométrico fuera de M12 (M39). | [modulo-control-acceso-hardware.md:58-60](../../product/modulo-control-acceso-hardware.md) | pendente CEO + CHRO |
+| D-17 | Intercom VoIP y apertura post-llamada fuera de M12 (M15). | [M15-citofonia-voip.md](M15-citofonia-voip.md) | pendente CEO |
+| D-18 | QR/NFC de rondas fuera de M12 (M21). | [modulo-seguridad-conjunto.md](../../product/modulo-seguridad-conjunto.md) | pendente CEO + CSO |
+| D-19 | Facturación, cobro y documentos fiscales fuera de M12 (M13/M24). | Sección 14; debate CFO (§11) | pendente CEO + CFO |
+| D-20 | Reescritura de ADR-001 fuera de M12; cambios a ADR-001 requieren decisión del CTO. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) | pendente CTO |
 
 **Objeciones (C-n):**
 
@@ -351,13 +357,13 @@ Debate de equipo completo. Cada papel registra una posición o "sin impacto" con
 
 ## 14. Fora de escopo
 
-- Biometría activa en acceso (G-DPA-BIO; RN-7).
-- OEM no certificados: Dahua, HID, Suprema (backlog H2–H4 de [integracion-hardware-acceso.md:20-28](../../engineering/integracion-hardware-acceso.md)).
-- Reloj de asistencia biométrico (M39).
-- Intercom VoIP y apertura post-llamada (M15; depende de M12-6).
-- QR/NFC de rondas (M21, E2).
-- Facturación, cobro y documentos fiscales (no aplica a M12).
-- Reescritura de ADR-001.
+- Biometría activa en acceso (G-DPA-BIO; RN-7; D-9).
+- OEM no certificados: Dahua, HID, Suprema (citação do backlog H2–H4 de [integracion-hardware-acceso.md:20-28](../../engineering/integracion-hardware-acceso.md); D-15).
+- Reloj de asistencia biométrico (M39; D-16).
+- Intercom VoIP y apertura post-llamada (M15; depende de M12-6; D-17).
+- QR/NFC de rondas (M21, E2; D-18).
+- Facturación, cobro y documentos fiscales (no aplica a M12; D-19).
+- Reescritura de ADR-001 (D-20).
 
 ---
 

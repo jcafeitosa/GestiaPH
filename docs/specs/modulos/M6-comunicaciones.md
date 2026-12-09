@@ -1,13 +1,13 @@
 # M6 Comunicaciones: especificação técnica
 
 Status de evidência: `spec-only`. Não existe código de comunicação no repo: nenhuma tabela de mensagens, nenhuma rota, nenhum contrato de evento, nenhum canal (e-mail, push, WhatsApp) implementado.
-Status de preparação: `bloqueado` (decisões D-1 a D-7 pendentes com CEO ou asesor legal, e gates abertos listados abaixo).
+Status de preparação: `bloqueado` (decisões pendentes CEO: D-1, D-3, D-4, D-6, D-7, D-9; pendentes asesor: D-2, D-5, D-8; gates abertos listados abaixo).
 
 Esta especificação não é parecer jurídico. Regras de Ley 2300, retenção e uso do WhatsApp ficam `[PENDENTE-ASESOR]`.
 
 ## Jurisdição
 
-- Jurisdição aplicável: `CO` (fase atual). Expansão prevista: América Latina exceto Brasil (README, "Jurisdição (multi-país)"). Nenhuma regra brasileira entra nesta spec. Expansão para país novo exige ADR própria e revisão dos gates legais daquele país.
+- Jurisdição aplicável: `CO` (implementação atual). Expansão prevista: América Latina exceto Brasil (README, "Jurisdição (multi-país)"). Nenhuma regra brasileira entra nesta spec. Expansão para país novo exige ADR própria e revisão dos gates legais daquele país.
 - Específico da Colômbia (todo valor é dado de `jurisdiction_rule`, com fonte e `[PENDENTE-ASESOR]`): Ley 2300 (horário de contato, RN-6); proteção de dados pessoais, lei e autoridade a confirmar por asesor (consentimento e retenção, Q-3); Habeas opt-in para WhatsApp (RN-7); regime Ley 675 para papéis de consejo (Q-6); fuso `America/Bogota` e locale `es-CO`.
 - Reaproveitado em outro país: outbox, envelope, idempotência (`dedupe_key`), modelo de canais, RLS por `coproperty_id`, matriz de permissões e versionamento de template. Troca-se o conteúdo de `jurisdiction_rule` e o provedor de canal do país.
 - Nenhuma constante de país no código proposto: horário, fuso, locale, consentimento e retenção são lidos de `jurisdiction_rule` por `country_code`.
@@ -35,11 +35,11 @@ Liberação: nenhuma linha de código de comunicação antes de G-COMMS-PLATFORM
 
 Entra: avisos e circulares do conjunto em quatro canais (in-app, push, e-mail, WhatsApp), com entrega rastreada, preferências de contato, horário de contato e recibo de leitura. Camadas de mensagem: informativo, urgente, crise, assembleia, patrocínio (`docs/product/modulo-comunicaciones-conjunto.md`, "Capas de mensaje").
 
-Não entra: chat humano em tempo real (M33), inbox multicanal com IA (M19), mídia indoor (M20), publicidade paga (M29), cobrança e cartera (M8, que apenas produz eventos), assembleias (M10).
+Não entra (módulo dono ou gate): chat humano em tempo real (M33), inbox multicanal com IA (M19), mídia indoor (M20), publicidade paga (M29), cobrança e cartera (M8, que apenas produz eventos), assembleias (M10), MQTT de dispositivos (G-MQTT-DISPOSITIVOS, fora de M6), copy pública sem aprovação (G-LEGAL-MKT, RN-8).
 
 Público: administração (P-ADM), presidente ou consejo (P-COP), residentes (P-RES). P-AUTO e P-OTR aparecem no perfil do produto, mas a definição não foi localizada no mesmo documento (Q-6).
 
-Épica: E1 (MVP: avisos in-app e outbox) e E2 (push, horário, WhatsApp, e-mail). Fonte: `docs/programa/catalogo-modulos.md` (M6, P0, E1–E2). Ver conflito de IDs em D-9.
+Épica: E1 (avisos in-app e outbox) e E2 (push, horário, WhatsApp, e-mail). Fonte: `docs/programa/catalogo-modulos.md` (M6, P0, E1–E2). Ver conflito de IDs em D-9.
 
 ## Atores e permissões
 
@@ -83,7 +83,7 @@ Regra de tenant: todo perfil só lê avisos e recibos do próprio `coproperty_id
 - RN-9: retenção de `domain_event`, `delivery_attempt`, logs e histórico: `[PENDENTE-ASESOR]` (D-5). O produto cita histórico de 12 meses (`modulo-comunicaciones.md`); o gate G-COMMS-RETENCION está aberto. O número "60 dias" em `docs/programa/debates/debate-cso-detalle-es-co.md:120` não tem base legal e não entra em copy.
 - RN-10: patrocínio nunca aparece em aviso de PQRS, mora ou crise. Default desligado. Fonte: `docs/programa/debates/debate-cco.md` (Rodada 1, aceito).
 - RN-11: templates no locale da jurisdição (CO: `es-CO`), com `version`, `approved_by` e `status`. Fonte: `plataforma-comunicaciones-notificaciones-eventos.md` §4 e §6.
-- RN-12: horário, consentimento, retenção, fuso e locale são lidos de `jurisdiction_rule` pelo `country_code` do conjunto. Nenhum `if` por país no código de domínio; CO é a única linha preenchida nesta fase. Fonte: README, "Jurisdição (multi-país)".
+- RN-12: horário, consentimento, retenção, fuso e locale são lidos de `jurisdiction_rule` pelo `country_code` do conjunto. Nenhum `if` por país no código de domínio; CO é a única linha preenchida hoje. Fonte: README, "Jurisdição (multi-país)".
 
 ## Modelo de dados
 
@@ -185,14 +185,14 @@ Debate simulado com a equipe completa (CEO, CTO, SD, SA, DP, CPO, CFO, COO, CMO,
 
 | Papel | Posição | Objeção / condição |
 | --- | --- | --- |
-| CEO | Autoridade de decisão. Não decide D-1 a D-7 neste debate. Aprovou a proposta de produto de comunicações em 2026-12-08 (`modulo-comunicaciones-conjunto.md`, `owner_decision`). | Status de ADR-020 (D-1) e canal WhatsApp (D-7) pendentes |
+| CEO | Autoridade de decisão. Não decide D-1 a D-13 neste debate. Aprovou a proposta de produto de comunicações em 2026-12-08 (`modulo-comunicaciones-conjunto.md`, `owner_decision`). | Status de ADR-020 (D-1) e canal WhatsApp (D-7) pendentes |
 | CTO | Outbox antes de qualquer envio (RN-2); idempotência por `dedupe_key`; broker NATS. Redis Streams rejeitado (ADR-020). | Sem RLS (G-TENANT) não entra em produção. Compatibilidade NATS com Bun (G-NATS-BUN) antes de código de relay |
 | SD | Contexto `comunicaciones` consumidor de eventos de M3, M5, M7, M8, M9, M10, M11 (`docs/programa/catalogo-modulos.md:144-146`). Não misturar notificação com ledger financeiro. | Limite de contexto precisa de NFR por contexto (`docs/architecture/mapa-contextos-nfr.md`) |
 | SA | Canal de saída único; bloco WhatsApp é stub no desenho (`debate-sa.md:56-58`). Propõe bloco WhatsApp com pré-requisitos legais antes de conectar. | Bloco WhatsApp só com G-LEGAL-WHATSAPP; "BSP" de `debate-integracoes.md` diverge de ADR-010 (D-7) |
 | DP | Strategy por canal; Command para envio; outbox e consumidor idempotente conforme `docs/engineering/catalogo-padroes-gestiaph.md`. Uma regra de horário compartilhada por todos os canais. | Duplicar regra de horário por canal |
 | CPO | Capas informativo, urgente, crise, assembleia, patrocínio. Demo P0 de M6 com aviso tras evento de portería (UX-D4). Copy es-CO escrito por humano antes de IA (`debate-cpo.md:307`). | Aviso de crise não pode depender de regra de horário sem dictamen (G-LEGAL-COMMS-HORARIO) |
 | CFO | Provedor de e-mail e SMS tem custo; decisão CTO + CFO (G-COMMS-EMAIL-SMS). Limites de envio por custo (G-COMMS-LIMITES). | Sem SMS fallback prometido antes do provedor (D-4) |
-| COO | Avisos do conjunto como canal oficial. Riscos: WhatsApp de pacotes sem opt-in (`debate-coo.md:78,219`). Ordem de MVP M3 → M4 → M6 (`debate-coo.md:87,180`). | Notificações de M4 separadas do canal WhatsApp até G-OPS (`debate-coo.md:221`) |
+| COO | Avisos do conjunto como canal oficial. Riscos: WhatsApp de pacotes sem opt-in (`debate-coo.md:78,219`). Ordem de entrega M3 → M4 → M6 (rótulo MVP em `debate-coo.md:87,180`). | Notificações de M4 separadas do canal WhatsApp até G-OPS (`debate-coo.md:221`) |
 | CMO | Mensagem de comunicação como diferencial "menos WhatsApp" para a comunidade (`debate-cmo.md:17`). Copy não pode prometer nada normativo. | Copy só após G-LEGAL-MKT |
 | CHRO | Sem impacto direto: comunicação de RH para vendors (`debate-chro.md:21`) não está no escopo de M6. | Nenhuma nesta versão |
 | CCO | Patrocínio rotulado só em plantilla não crítica, default desligado, nunca em PQRS ou mora (`debate-cco.md:27,52,215`). Inventário DPT-16. | Patrocínio pago só com G-ADS |
@@ -217,6 +217,7 @@ Decisões:
 | D-10 | Isolamento por `coproperty_id` com RLS e teste de vazamento antes de produção. | `critico-consolidado.md:25`; ADR-020 §4 | `aceita` (engenharia; depende de G-TENANT) |
 | D-11 | Outbox antes de qualquer envio (RN-2). | `plataforma-…eventos.md` §5; G-COMMS-PLATFORM | `aceita` (engenharia; critério do gate) |
 | D-12 | Patrocínio fora de avisos críticos, default desligado (RN-10). | `debate-cco.md:52,215` (aceito pelo CEO) | `aceita` |
+| D-13 | Brasil (`BR`) fora de escopo de produto, de dados e de design; nenhum acesso, rota ou canal brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; aceite explícito não localizado [INFERÊNCIA]) |
 
 Objeções do Crítico (C-n):
 - C-1: envio antes de outbox, preferências e horário viola G-COMMS-PLATFORM e a R58. Bloqueio de código.
@@ -247,9 +248,9 @@ Objeções do Crítico (C-n):
 4. Promessa de SMS e e-mail sem provedor (G-COMMS-EMAIL-SMS). Mitigação: D-4.
 5. Modo `crisis` usado como brecha para contato fora de franja (D-2, D-3). Mitigação: justificativa e aprovador obrigatórios (RN-6).
 
-## Fora de escopo nesta fase
+## Fora de escopo
 
-Chat humano em tempo real (M33), inbox multicanal com IA (M19), mídia indoor (M20), publicidade paga (M29), cobrança e cartera (M8), copy pública (copy interina vencida em `docs/product/copy-marketing-interino-es-co.md`), MQTT de dispositivos (G-MQTT-DISPOSITIVOS, fora de M6), assembleias (M10).
+- Brasil (`BR`): nenhuma regra, dado ou canal brasileiro. Dono: CEO. Estado: `aceita` (D-13).
 
 ## Backlog (IDs `M6-<n>`)
 

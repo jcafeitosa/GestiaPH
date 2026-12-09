@@ -20,7 +20,7 @@ Agentes (`employment = agent`) estão fora deste módulo (M52 RN-17). Não têm 
 
 Entra (humanos): marcación por QR e app (capacidade 1); turno e excepción (2); ingestão de reloj biométrico com idempotência (3); motor de tempo com recargos CST (4); export CSV de novedades (5); `TimeLedgerSnapshot` (6); pré-aprovação de hora extra (7); geofence opt-in (8); conectores de conteúdo com Buk e Siigo (9).
 
-Não entra: liquidação de nómina; PILA; cálculo de jornada certificado; "nómina electrónica integrada"; "cumplimiento garantizado MinTrabajo / UGPP"; "reemplazamos a Buk / GeoVictoria" (proibido em `docs/product/disclaimers-m39-asistencia-laboral-ui.md` §3).
+Não entra: liquidação de nómina e PILA (D-9); cálculo de jornada certificado (D-2); "nómina electrónica integrada" (D-10); "cumplimiento garantizado MinTrabajo / UGPP" (D-11); "reemplazamos a Buk / GeoVictoria" (D-8; proibido em `docs/product/disclaimers-m39-asistencia-laboral-ui.md` §3).
 
 Público: colaborador humano (app de campo); administración (DB-B); director (DB-A/DB-B, leitura).
 
@@ -44,7 +44,7 @@ Receitas M49–M51: não aplica.
 | G-HW-OEM | `en progreso` (`:34`), `abierto` (`:89`) | Reloj físico só após 1 OEM certificado com mTLS | `critico-consolidado.md:34`, `:89`; `docs/engineering/integracion-reloj-biometrico-asistencia.md` |
 | G-AGENT-OPS | `en progreso` | Limites de agente (RN-17 e handoff) dependem de mandato e kill switch | `critico-consolidado.md:74` |
 
-Liberação: GA do módulo depende de todos os gates acima. Código da Capacidade 1 (marcação QR) pode ser desenvolvido com fixture após D-2 e D-3 (debate CHRO: "QR na v1; huella após o gate 4").
+Liberação: GA do módulo depende de todos os gates acima. Código da Capacidade 1 (marcação QR) pode ser desenvolvido com fixture após D-2 e D-3. Huella (biometria) só após gate 4 (D-12; debate CHRO: "huella após o gate 4").
 
 ## 3. Atores e permissões
 
@@ -176,7 +176,7 @@ Sem dado biométrico no payload. Sem localização no payload (RN-5).
 
 ## 11. Debate e decisões
 
-Debate simulado com os 15 papéis. Não é aprovação do CEO. Fonte principal: `docs/programa/debates/debate-chro-m39-asistencia.md` (veredicto GO documental condicionado a G-RH-LABORAL, G-RH-TIME-ENGINE, G-DPA-BIO-STAFF, G-HW-OEM e G-DPA-GEO; código bloqueado até gate 4; QR na v1; huella após gate 4). Papel sem fonte: [INFERÊNCIA].
+Debate simulado com os 15 papéis. Não é aprovação do CEO. Fonte principal: `docs/programa/debates/debate-chro-m39-asistencia.md` (veredicto GO documental condicionado a G-RH-LABORAL, G-RH-TIME-ENGINE, G-DPA-BIO-STAFF, G-HW-OEM e G-DPA-GEO; código bloqueado até gate 4; QR (capacidade 1); huella após gate 4 (D-12)). Papel sem fonte: [INFERÊNCIA].
 
 | Papel | Posição | Objeção ou condição | Fonte |
 | --- | --- | --- | --- |
@@ -185,7 +185,7 @@ Debate simulado com os 15 papéis. Não é aprovação do CEO. Fonte principal: 
 | SD | Modelo `TimeEntry` com correção por linha (RN-9) | Sem UPDATE em registro fechado | [INFERÊNCIA] |
 | SA | Canal MQTT por `coproperty_id`; mTLS | Sem wildcard em tópico | ADR-004; `infra/mqtt/mosquitto.conf:2` |
 | DP | Biometria e localização são dados sensíveis | RN-5 e RN-6; anexo de biometria | `anexo-biometria-colaborador-habeas.md` |
-| CPO | QR e app na v1; reloj após gate | Sem promessa de cumplimiento | `debate-chro-m39-asistencia.md` |
+| CPO | QR e app (capacidade 1); reloj após gate | Sem promessa de cumplimiento | `debate-chro-m39-asistencia.md` |
 | CFO | Export é novedad, não liquidação; sem custo de hora extra no módulo | RN-7; hora extra só com aprovação (RN-8) | `disclaimers-m39-asistencia-laboral-ui.md` §3 |
 | COO | Turno e cobertura 24/7 em conjunto; agente cobre por handoff | Cobertura de agente em M52 (RN-21) | M52 RN-21 |
 | CMO | Comparação com Buk ou GeoVictoria proibida na copy | Sem "reemplazamos a" | `disclaimers-m39-asistencia-laboral-ui.md` §3 |
@@ -208,6 +208,10 @@ D-n:
 | D-6 | Hora extra com aprovação por papel distinto (C-16) | `mapa-superficies-fraude.md` C-16 | `pendente CEO` + Legal |
 | D-7 | Marcação por QR offline, sincronizada depois | `debate-chro-m39-asistencia.md` | `pendente CTO` |
 | D-8 | Conectores Buk e Siigo só como export compatível (M39-E) | `disclaimers-m39-asistencia-laboral-ui.md` §3 | `pendente CEO` + CMO |
+| D-9 | Liquidação de nómina e PILA fora do sistema | RN-7; disclaimers §3 | `pendente CEO` + Legal |
+| D-10 | Nómina electrónica integrada fora do sistema | seção 1 e 14 | `pendente CEO` + CFO + Legal |
+| D-11 | "Cumplimiento garantizado MinTrabajo / UGPP" proibido em copy e produto | disclaimers §3; critico | `pendente CEO` + Legal |
+| D-12 | Biometria (huella) só após gate 4 | debate CHRO | `pendente CEO` + CHRO |
 
 Objeções do Crítico:
 - C-1: recargo com percentual sem pack aprovado é promessa de nómina. NO-GO até D-2.
@@ -230,9 +234,15 @@ Objeções do Crítico:
 4. Conectores Buk e Siigo podem sugerir substituição (D-8).
 5. Horas extra autoaprovadas (C-16): mitigado por RN-8 e T-6.
 
-## 14. Fora de escopo nesta fase
+## 14. Fora de escopo
 
-Liquidação de nómina; PILA; nómina electrónica integrada; cumplimiento garantizado; agente com marcação ou jornada; geofence ligada por padrão; plantilla biométrica em GestiaPH; substituição de Buk ou GeoVictoria.
+- Liquidação de nómina e PILA (D-9; dono CEO + Legal; `pendente CEO`).
+- Nómina electrónica integrada (D-10; dono CEO + CFO + Legal; `pendente CEO`).
+- Cumprimento garantizado MinTrabajo / UGPP (D-11; dono CEO + Legal; `pendente CEO`).
+- Agente com marcação ou jornada (D-1; `pendente CEO` + CHRO).
+- Geofence ligada por padrão (D-3; `pendente asesor`).
+- Plantilla biométrica em GestiaPH (D-4; `pendente asesor`).
+- Substituição de Buk ou GeoVictoria (D-8; `pendente CEO` + CMO).
 
 ## 15. Backlog
 

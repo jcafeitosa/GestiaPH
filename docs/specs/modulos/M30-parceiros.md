@@ -21,7 +21,7 @@ Não entra nesta spec:
 - Revenue share (Capa C): depende de D-2 e D-3 (criterio fiscal do CFO).
 - Banner home antes de adoção de 60 % (meta CMO, salvo waiver registrado; D-4).
 - Patrocínio pago e publicidade de terceiros (M29, G-ADS).
-- Redes programáticas e ad server (proibidos na v1, [cluster](../../programa/gates/cluster-comercial-marketplace-ads-media.md) Rodada 4).
+- Redes programáticas e ad server (vedadas pelo [cluster](../../programa/gates/cluster-comercial-marketplace-ads-media.md) Rodada 4; D-11).
 - Vitrine de profissionais (M27) e administradoras licenciadas (M28), exceto ligação por ficha.
 
 Público: P-RES lê somente o catálogo aprovado do próprio `coproperty_id`; P-ADM modera e gera relatórios. Shell: App Residente e DB-B (`/admin`).
@@ -204,6 +204,7 @@ Decisões (D-n; nenhuma escolhida silenciosamente):
 - D-8: Change order do asesor CO para patrocínio pago, menores, opt-in Habeas Data e contrato de pantalla (cluster, Rodada 2). Estado: `pendente CEO`.
 - D-9: Número máximo de ofertas ativas em Capa B (sugestão 10, [debate-cco](../../programa/debates/debate-cco.md) e catálogo de parceiros l.28). Estado: `pendente CEO` + CMO.
 - D-10: Estado canônico de G-TENANT (`en progreso` × `abierto`) e de G-LEGAL-MKT (`en progreso` × `abierto`) (cluster C-1 e C-2). Estado: `pendente CEO`.
+- D-11: redes programáticas e ad server fora do sistema, vedadas pelo cluster Rodada 4. Dono: CEO + CCO. Estado: `pendente CEO`.
 
 Objeções (C-n, do Crítico):
 - C-1: "riesgo reputacional bajo" em [debate-cco](../../programa/debates/debate-cco.md) l.169 é erro de redação; exposição cross-tenant é alta. Resposta: corrigir após autorização do CEO (debate aceito); T-1 é bloqueante.
@@ -234,12 +235,9 @@ Objeções (C-n, do Crítico):
 
 ## 14. Fora de escopo
 
-- Revenue share Capa C (D-2, D-3).
-- Patrocínio pago e publicidade de terceiros (M29; G-ADS).
-- Redes programáticas e ad server (proibidos na v1).
-- Banner home antes de adoção de 60 % (D-4), salvo waiver.
-- Dashboard integrado Admin (ID conflitante, D-1).
-- Vitrine de profissionais (M27) e administradoras licenciadas (M28), exceto ligação por ficha.
+- Redes programáticas e ad server (D-11; dono CEO + CCO; `pendente CEO`).
+- Revenue share Capa C (D-2 e D-3; dono CEO + CFO; `pendente CEO` e `pendente CFO`).
+- Banner home antes de adoção de 60 % (D-4; dono CEO + CMO; `pendente CEO`), salvo waiver registrado.
 
 ## 15. Backlog
 

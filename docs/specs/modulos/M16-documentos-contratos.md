@@ -1,14 +1,14 @@
 # M16 Documentos y contratos: spec técnica
 
 Status de evidência: `spec-only`. Nenhum código de documentos existe em `apps/` ou `packages/` (ver seção 9).
-Status de preparação: `bloqueado` (gates G-LEGAL-ESIGN, G-LEGAL-ASM, G-TENANT e G-GOOGLE-WORKSPACE abertos; ver seção 2).
-Jurisdição: `CO` (fase atual). O núcleo é neutro: nenhuma constante de país no código; regras legais entram como dado em `jurisdiction_rule`.
+Status de preparação: `bloqueado` (gates G-LEGAL-ESIGN, G-LEGAL-ASM, G-TENANT e G-GOOGLE-WORKSPACE abertos; ver seção 2). Dono: CEO (D-1 a D-4, D-7 a D-10); asesor (D-5, D-6).
+Jurisdição: `CO`. O núcleo é neutro: nenhuma constante de país no código; regras legais entram como dado em `jurisdiction_rule`. Países além de CO dependem de pacote próprio (D-7).
 
 Fontes: [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) (draft), [modulo-workflows-aprobacion-firma-electronica](../../product/modulo-workflows-aprobacion-firma-electronica.md) (M36, accepted), [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md), [ADR-018](../../architecture/adr/ADR-018-google-titularidad-cuenta-y-dominio.md), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), [catalogo-modulos](../../programa/catalogo-modulos.md).
 
 ## 1. Escopo
 
-Entra (planejado):
+Entra (escopo completo do módulo):
 - Repositório documental por copropiedad, com pastas por categoria: GOV, REG, LEG, FIN, PRV, INS, SST (taxonomia da fonte de produto; ver D-9).
 - Versões de documento, estados `draft → in_review → approved → published → superseded → archived`, e publicação a residentes (wireframe J18 em [wireframes-texto-j17-j18-citofonia-documentos](../../programa/wireframes-texto-j17-j18-citofonia-documentos.md)).
 - Anexos de actas de M10 e rendição de M32 como documentos publicáveis.
@@ -17,9 +17,9 @@ Entra (planejado):
 - Solicitação de firma via M36 com espelho de estado no documento (ver RN-7).
 - Pacote de país para validade de assinatura e de contrato (seção 8): regras como dado, adaptador por `country_code`, `CO` como única implementação.
 
-Não entra: notarização ou qualquer equivalência notarial (ADR-005); certificado digital emitido pela GestiaPH; firma qualificada; modelos jurídicos de contrato validados por advogado; OCR de faturas (M48); emissão de documento fiscal (M13/DIAN).
+Fora do sistema: ver seção 14 (cada item com D-n).
 
-Fases (fonte de produto): P1 repositório, RBAC e upload; P2 versões e publicação; P3 ponte M38 e firma M36. Épica no catálogo: `E6 ext.` ([catalogo-modulos](../../programa/catalogo-modulos.md), linha 53).
+Sequência de entrega pela fonte de produto (citação, não limite): P1 repositório, RBAC e upload; P2 versões e publicação; P3 ponte M38 e firma M36. Épica no catálogo: `E6 ext.` ([catalogo-modulos](../../programa/catalogo-modulos.md), linha 53).
 
 ## 2. Bloqueios
 
@@ -221,8 +221,8 @@ Jurisdição (CO) e reutilização:
 Pacote de país para assinatura e validade contratual:
 1. Dados, não código: `jurisdiction_rule` com `rule_key` `esign.validity_basis`, `esign.levels`, `contract.signing_authority`, `document.pii_basis`, `retention.<categoria>`. Cada linha traz `source_ref` e `legal_status`.
 2. Adaptador: interface `SignatureValidityPolicy` resolvida por `country_code` em um registro de pacotes. Nenhum desvio por país existe no núcleo.
-3. Implementação inicial: somente `CO`. Ausência de regra para o `country_code` do tenant retorna 422 `JURISDICTION_RULE_MISSING`; não há valor padrão.
-4. Guarda de país fora de escopo (D-J3, `pendente CEO`): criação de tenant ou documento com país fora da fase atual é recusada na aplicação.
+3. Implementação de pacote: `CO` (único existente; demais países, D-7). Ausência de regra para o `country_code` do tenant retorna 422 `JURISDICTION_RULE_MISSING`; não há valor padrão.
+4. Guarda de país sem pacote (D-J3, D-7, `pendente CEO`): criação de tenant ou documento com `country_code` sem pacote `jurisdiction_rule` é recusada na aplicação.
 5. Evidência de firma não é tratada como equivalente entre países: cada pacote declara seu nível de validez.
 
 Outros requisitos:
@@ -311,6 +311,11 @@ Decisões:
 | D-11 | Sem notarização nem equivalência notarial. | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) | aceita (ADR-005, 2026-12-08) |
 | D-12 | Drive: somente metadados e `drive_file_id`. | [ADR-018](../../architecture/adr/ADR-018-google-titularidad-cuenta-y-dominio.md) | aceita (ADR-018) |
 | D-13 | RLS por `coproperty_id` em toda tabela de tenant. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) | aceita (ADR-001); G-TENANT em execução |
+| D-14 | Integração com ZapSign ou DocuSign fora do sistema. | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) | `aceita (ADR-005)` |
+| D-15 | Modelos de contrato jurídico validados por advogado local fora do sistema (G-LEGAL-MSA). Dono: Legal externo; decisão CEO. | Seção 14 desta spec | `pendente CEO` |
+| D-16 | OCR de faturas fora deste módulo (M48). | Seção 14 desta spec | `pendente CEO` |
+| D-17 | Emissão de documento fiscal fora deste módulo (M13/DIAN). | Seção 14 desta spec; [M13](./M13-fiscal-contabilidad.md) | `pendente CEO` |
+| D-18 | Biometria e reconhecimento facial de qualquer tipo fora do sistema. | Seção 14 desta spec | `pendente CEO` |
 
 ## 12. Perguntas abertas
 
@@ -335,21 +340,22 @@ Decisões:
 
 ## 14. Fora de escopo
 
-- Notarização, certificado CSD, firma qualificada (ADR-005).
-- Integração com ZapSign ou DocuSign (ADR-005).
-- Modelos de contrato jurídico validados (advogado local, G-LEGAL-MSA).
-- OCR de faturas (M48) e documento fiscal (M13/DIAN).
-- Biometria e reconhecimento facial de qualquer tipo.
-- Países além de `CO` nesta fase (pacote de país pendente, D-7).
+- Notarização, certificado CSD e firma qualificada (D-11).
+- Integração com ZapSign ou DocuSign (D-14).
+- Modelos de contrato validados por advogado local (D-15).
+- OCR de faturas, M48 (D-16).
+- Documento fiscal, M13/DIAN (D-17).
+- Biometria e reconhecimento facial (D-18).
+- Países além de `CO`: pacote de país pendente (D-7).
 
 ## 15. Backlog
 
-Épica de referência: `E6 ext.` (catálogo L53). Fases de produto: P1–P3.
+Épica de referência: `E6 ext.` (catálogo L53). Prioridade de produto P1–P3 (fonte; não limite).
 
-- M16-1: modelo `document_folder`, `document_asset`, `document_version`, `document_publication`, `document_access_log` com `country_code`, RLS e índices (P1). Dependência de gate: G-TENANT, Q-2, Q-5, D-9.
-- M16-2: upload com SHA-256 no servidor e `storage_ref` tenant-scoped (P1). Dependência de gate: G-TENANT, Q-6.
-- M16-3: máquina de estados, publicação a residentes e log de acesso (P2). Dependência de gate: G-TENANT, Q-8.
-- M16-4: anexos de atas de M10/M32 publicáveis (P2). Dependência de gate: G-LEGAL-ASM, Q-3, D-4.
-- M16-5: ponte M38 somente metadados (P3). Dependência de gate: G-GOOGLE-WORKSPACE, G-LEGAL-MSA, Q-4, D-10.
-- M16-6: solicitud de firma via M36 e espelho de estado (P3). Dependência de gate: G-LEGAL-ESIGN, Q-1, Q-7, D-2, D-3.
-- M16-7: `jurisdiction_rule` e registro de `SignatureValidityPolicy` com CO como única implementação (P3). Dependência de gate: D-7 (ADR-022, D-J1), Q-1.
+- M16-1: modelo `document_folder`, `document_asset`, `document_version`, `document_publication`, `document_access_log` com `country_code`, RLS e índices (prioridade de produto P1). Dependência de gate: G-TENANT, Q-2, Q-5, D-9.
+- M16-2: upload com SHA-256 no servidor e `storage_ref` tenant-scoped (prioridade de produto P1). Dependência de gate: G-TENANT, Q-6.
+- M16-3: máquina de estados, publicação a residentes e log de acesso (prioridade de produto P2). Dependência de gate: G-TENANT, Q-8.
+- M16-4: anexos de atas de M10/M32 publicáveis (prioridade de produto P2). Dependência de gate: G-LEGAL-ASM, Q-3, D-4.
+- M16-5: ponte M38 somente metadados (prioridade de produto P3). Dependência de gate: G-GOOGLE-WORKSPACE, G-LEGAL-MSA, Q-4, D-10.
+- M16-6: solicitud de firma via M36 e espelho de estado (prioridade de produto P3). Dependência de gate: G-LEGAL-ESIGN, Q-1, Q-7, D-2, D-3.
+- M16-7: `jurisdiction_rule` e registro de `SignatureValidityPolicy` com CO como única implementação (prioridade de produto P3). Dependência de gate: D-7 (ADR-022, D-J1), Q-1.

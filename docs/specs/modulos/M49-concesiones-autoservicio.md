@@ -3,8 +3,8 @@
 ID provisório, pendente CEO (D-1, D-R1). Não reutilizar IDs; M1–M48 estão em conflito e M41 não existe.
 
 Estado de evidência: `spec-only`. Nenhuma tabela, rota, contrato ou tela de concesiones existe no repo (seção 9).
-Estado de preparação: `bloqueado` (D-1 a D-5 pendentes; G-TENANT, G-PAY e G-FISC abiertos o en progreso).
-Jurisdição: `CO` (fase atual). O núcleo é neutro: nenhuma constante de país no código proposto. Regras de canon, porcentaje, arredondamento, retención, destino de receita e régimen de bienes comunes entram como dado (`country_pack`, `jurisdiction_rule`) e são `[PENDIENTE-ASESOR]`.
+Estado de preparação: `bloqueado` (D-1 a D-13 pendentes; G-TENANT, G-PAY e G-FISC abiertos o en progreso).
+Jurisdição: `CO`. O núcleo é neutro: nenhuma constante de país no código proposto. Regras de canon, porcentaje, arredondamento, retención, destino de receita e régimen de bienes comunes entram como dado (`country_pack`, `jurisdiction_rule`) e são `[PENDIENTE-ASESOR]`.
 
 Fontes: [análise de receitas](../../programa/analise-receitas-condominio.md) (linha 35: M49; R1, R2, R3, R6, R8, R9; D-R1 a D-R6); [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) (§4 country_pack, §5 adaptadores, §7 suíte de contrato); [M4](M4-paqueteria.md), [M7](M7-reservas.md), [M8](M8-cartera.md), [M9](M9-pagos-en-linea.md), [M16](M16-documentos-contratos.md), [M20](M20-medios-indoor.md), [M23](M23-patrimonio.md), [M26](M26-seguros.md), [M45](M45-tesoreria-consejo.md), [M13](M13-fiscal-contabilidad.md), [M24](M24-proveedores.md); [catálogo](../../programa/catalogo-modulos.md).
 
@@ -15,7 +15,7 @@ Nota sobre o pedido: a faixa "5%–15% do faturamento bruto" é citada pelo pedi
 Entra (planejado):
 - Contrato de concesión: operadora (terceiro), categoría (`minimarket_autonomo`, `lavanderia_compartida`, `vending`, `dispensador_agua_cafe_hielo`, `smart_locker_bank`), vigência, modelo económico e referência ao documento contratual (M16).
 - Espaço de concesión: local ou ponto em área comum, com m², localização textual, ponto elétrico e hidráulico declarado (dado declarado, sem validação técnica), ligação opcional a bem de M23.
-- Relatório de vendas por período (v1 manual: carga pela administración; v2 via adaptador MCP por operadora, ver D-9).
+- Relatório de vendas por período, com carga manual pela administração ou adaptador MCP por operadora; canal definido em D-9.
 - Liquidação mensal: canon fixo por m² e/ou porcentaje sobre vendas brutas aprovadas, com destino de receita informado (D-2).
 - Registro de smart lockers como ponto físico de concesión. A custódia de encomendas é de M4; M49 não guarda conteúdo de encomenda.
 - Aprovação de concesión e de alteração de contrato por órgão definido em D-4.
@@ -49,14 +49,14 @@ Gates próprios de M49: nenhum. Catálogo sem gate (conflito de fonte registrado
 
 ## 3. Atores e permissões
 
-Papéis reais: `apps/api/src/auth/roles.ts:6-19` (`admin_ph`, `director`, `accountant`, `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`, `revisor_fiscal`, `porteria`, `staff`, `residente`, `copropietario`, `platform_operator`). Não existe papel de concesiones. A operadora é ator externo sem login no núcleo na v1 (D-11).
+Papéis reais: `apps/api/src/auth/roles.ts:6-19` (`admin_ph`, `director`, `accountant`, `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`, `revisor_fiscal`, `porteria`, `staff`, `residente`, `copropietario`, `platform_operator`). Não existe papel de concesiones. A operadora é ator externo sem login no núcleo (D-11).
 
 | Ação | admin_ph | director | accountant | consejo (presidente, tesorero, secretario, consejero) | revisor_fiscal | residente / copropietario | operadora (externa) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Crear/editar contrato de concesión (borrador) | ✔ | ✔ | ✖ | ✖ | ✖ | ✖ | ✖ |
 | Aprobar contrato o alteración (por acta) | ✖ | ✖ | ✖ | ✔ por acta (D-4) | ✖ | ✖ | ✖ |
 | Crear/editar espacio de concesión | ✔ | ✔ | ✖ | ✖ | ✖ | ✖ | ✖ |
-| Cargar relatório de vendas (v1 manual) | ✔ | ✔ | ✔ | ✖ | ✖ | ✖ | ✖ (v2 vía adaptador, D-9) |
+| Cargar relatório de vendas (manual) | ✔ | ✔ | ✔ | ✖ | ✖ | ✖ | ✖ (adaptador, D-9) |
 | Aprobar relatório de vendas | ✖ | ✖ | ✔ | ✖ | ✖ | ✖ | ✖ |
 | Generar y aprobar liquidación | ✖ | ✖ | ✔ (aprueba) | ✖ | ✖ | ✖ | ✖ |
 | Ver contratos, espacios y relatórios | ✔ | ✔ | ✔ | ✔ (lectura) | ✔ (lectura) | ✖ | ✖ |
@@ -94,7 +94,7 @@ Reglas de negocio:
 
 ## 5. Modelo de dados
 
-Todas las tablas: `id uuid pk`, `coproperty_id uuid not null` (tenant, RLS, [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md)), `country_code char(2) not null` (ISO 3166-1; `CO` en fase actual), `created_at timestamptz`, `created_by uuid`. Estado real: ninguna existe (seção 9). Nombres planeados en inglés.
+Todas las tablas: `id uuid pk`, `coproperty_id uuid not null` (tenant, RLS, [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md)), `country_code char(2) not null` (ISO 3166-1; `CO`), `created_at timestamptz`, `created_by uuid`. Estado real: ninguna existe (seção 9). Nombres planeados en inglés.
 
 | Tabla (planeada) | Campos principales | Notas |
 | --- | --- | --- |
@@ -128,7 +128,7 @@ Nenhuma rota existe (seção 9). Propuesta. `Idempotency-Key` obligatoria en tod
 | GET | `/v1/concessions/:id/settlements?cursor=` | No | accountant, tesorero_consejo, revisor_fiscal, admin_ph, director | 404 |
 
 Paginación: cursor. Sin cálculo de totales en lectura: se guardan al escribir (RN-5).
-Entrada de adaptador (v2, D-9): `POST /v1/integrations/concession-sales/:provider_id`; fuera de esta fase.
+Entrada de adaptador (D-9): `POST /v1/integrations/concession-sales/:provider_id`; ativa somente após decisão de D-9.
 
 ## 7. Eventos
 
@@ -208,14 +208,14 @@ Debate é simulação, não decisão do CEO. Papéis sem fonte marcados [INFERÊ
 | Papel | Posição (simulação) | Impacto |
 | --- | --- | --- |
 | CEO | Decide D-1, D-2, D-3, D-4, D-5, D-6, D-7, D-12. | Decisão, não debate. |
-| CTO | M49 como contexto separado; RLS por `coproperty_id`; `Idempotency-Key` en importes; outbox (ADR-020); adaptador de relatório (ADR-017) fuera de v1. | Impacto alto: G-TENANT, G-COMMS-PLATFORM. |
+| CTO | M49 como contexto separado; RLS por `coproperty_id`; `Idempotency-Key` en importes; outbox (ADR-020); adaptador de relatório (ADR-017) pendente de D-9. | Impacto alto: G-TENANT, G-COMMS-PLATFORM. |
 | SD | Contexto `concesiones` con dueño de esquema; relatório y liquidación como agregado; liquidación no se escribe desde M8. [INFERÊNCIA] | Impacto médio. |
 | SA | M49 es upstream de M8 (receivable) y M45 (destino); caminho único de escrita por `coproperty_id`. [INFERÊNCIA] | Impacto médio. |
 | DP | Operador persona natural es PII; `pii_class`; sin datos de ventas en eventos. | Impacto médio. |
 | CPO | Módulo nuevo vs extensión M7/M8 (D-1); demanda de la administración no está validada. | Impacto alto (escopo). |
 | CFO | Porcentaje y canon son hipótesis; liquidación no es factura (RN-7); destino de receita (D-2) e arredondamento (D-8) bloquean. | Impacto alto (D-2, D-3, D-8). |
-| COO | Relatório manual en v1; carga y aprobación por usuarios distintos; plazo de cierre mensual `[INFERÊNCIA]`. | Impacto médio. |
-| CMO | Sem impacto: oferta a residentes (D-7) é decisão de CEO + CMO, sem campanha nesta fase. | Motivo: fora de escopo de comunicación. |
+| COO | Relatório manual (D-9); carga y aprobación por usuarios distintos; plazo de cierre mensual `[INFERÊNCIA]`. | Impacto médio. |
+| CMO | Sem impacto: oferta a residentes (D-7) é decisão de CEO + CMO, sem campanha antes de D-7. | Motivo: fora de escopo de comunicação. |
 | CHRO | Sem impacto direto: personal de la operadora no entra en el módulo. [INFERÊNCIA] | Motivo: fuera de escopo. |
 | CCO | Ingreso por porcentaje es comisión de intermediación de terceros; sin promesa de ingreso mínimo. Aplicar exige D-3 y D-R3. | Impacto alto (D-3). |
 | CCS | Administración necesita ver saldo y destino de receita sin ambigüedad; capacitación en regla de aprobación. [INFERÊNCIA] | Impacto médio. |
@@ -232,10 +232,12 @@ Decisões:
 - D-6: Estados de concesión y liquidación (RN-11). Fonte: sem fonte de produto. Estado: `pendente CEO` + CPO. Dono: CPO.
 - D-7: Visibilidade de oferta de concesiones a residentes. Fonte: produto só atribui administración y consejo. Estado: `pendente CEO` + CMO.
 - D-8: Regra de arredondamento e recusa de liquidação com fracción. Fonte: proposta de engenharia (RN-6). Estado: `pendente CFO` + revisor fiscal. Dono: CFO.
-- D-9: v1 manual vs adaptador MCP por operadora (`packages/mcp-adapters/<provider-id>/`, ADR-017). Fonte: [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) §5. Estado: `pendente CTO` + CEO.
+- D-9: Carga manual vs adaptador MCP por operadora (`packages/mcp-adapters/<provider-id>/`, ADR-017). Fonte: [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) §5. Estado: `pendente CTO` + CEO.
 - D-10: Exigência de seguro de responsabilidad civil de la operadora e mínimos (RN-10). Fonte: [M26](M26-seguros.md) (RN-7, RN-8; Q-2). Estado: `pendente asesor` + CCS.
-- D-11: Operadora como ator externo sem login no núcleo na v1; aceso por carga manual. Fonte: `roles.ts:6-19` sem papel de operadora. Estado: `pendente CTO` + CSO.
+- D-11: Operadora como ator externo sem login no núcleo; acesso por carga manual ou adaptador conforme D-9. Fonte: `roles.ts:6-19` sem papel de operadora. Estado: `pendente CTO` + CSO.
 - D-12: Gate G-SCOPE com três estados em `critico-consolidado.md` (`:38`, `:91`, `:126`) e catálogo sem gate para M49. Estado: `pendente CEO` + CPO. Dono: CEO.
+- D-13: Factura electrónica da venda e causação tributária da concessão (operadora e M13; RN-7; Q-7). Fonte: RN-7; G-FISC (`critico-consolidado.md:31`). Estado: `pendente CFO` + revisor fiscal. Dono: CFO.
+- D-14: Brasil fora do sistema; nenhum campo, regra ou integração BR. Fonte: README, seção Jurisdição (multi-país); multi-país D-J3. Estado: `aceita`. Dono: CEO.
 
 Objeções do Crítico:
 - C-1: concesión sin contrato firmado y sin acta de aprobación. Resposta: RN-1, RN-9, D-4; T-9.
@@ -262,19 +264,12 @@ Objeções do Crítico:
 - R-2: Venta declarada sin verificación. Mitigação: RN-4 (segregação), T-4; Q-7; cláusula de auditoría `[PENDIENTE-ASESOR]`.
 - R-3: Cobro de canon a operadora sin modelo de sujeito no unidad. Mitigação: D-5; RN-6 e `receivable_ref` nulo hasta decisão.
 - R-4: Fuga de datos de ventas entre copropiedades. Mitigação: RLS (T-12) e G-TENANT.
-- R-5: Eventos dependen de G-COMMS-PLATFORM (`propuesto`). Mitigação: liquidação e relatório sin dependencia de evento en v1; eventos após ADR-020.
+- R-5: Eventos dependen de G-COMMS-PLATFORM (`propuesto`). Mitigação: liquidación e relatório gravan estado sin depender de evento; eventos salen por outbox después de ADR-020.
 
 ## 14. Fora de escopo
 
-- Cobrança a residente, aplicação de pagos e estado de cuenta (M8, M9).
-- Locação a residentes, vagas extras e depósitos (M51).
-- Antenas, eletropostos e solar (M50).
-- Mídia indoor e fachadas (M20, M29).
-- Factura electrónica de la venta y causación tributaria (operadora; M13; G-FISC).
-- Custódia de encomienda en smart locker (M4).
-- Adaptador de integración con PSP o sistema de venta de la operadora en v1 (D-9).
-- Redação de contrato jurídico y parecer (M16; Legal).
-- Comissão de seguros (M26, D-6 de M26) y comissão de marketplace (M30).
+- Factura electrónica de la venta y causación tributaria de la concesión (operadora y M13; RN-7; D-13).
+- Brasil: nenhum campo, regra ou integração BR (D-14, aceita).
 
 ## 15. Backlog (IDs `<ID>-<n>`)
 
@@ -288,4 +283,4 @@ Objeções do Crítico:
 | M49-4 | Cobrança a operadora vía M8/M9 (`receivable_ref`). | E3 ext. | G-PAY, D-5 |
 | M49-5 | Vínculo de destino con M45 (`destination_fund`). | E4 ext. | D-2, M45-2 |
 | M49-6 | Smart lockers como punto de concesión con integración de lectura a M4 (RN-14). | E1 ext. | G-TENANT, M4-1 |
-| M49-7 | Adaptador MCP de relatório por operadora (v2). | E4 ext. | D-9, ADR-017, G-FISC |
+| M49-7 | Adaptador MCP de relatório por operadora (D-9). | E4 ext. | D-9, ADR-017, G-FISC |

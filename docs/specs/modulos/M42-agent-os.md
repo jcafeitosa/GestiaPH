@@ -1,6 +1,6 @@
 # M42 Agent OS plataforma (GAOS): especificação técnica
 Status de evidência: `spec-only`. Não há fila, worker, `AiRun`, `ToolCall`, `ApprovalRequest`, `AgentMandate` nem kill switch em código. Verificação: `grep -rln "AiRun\|ai_run\|bullmq\|redis" apps/api/src packages/contracts/src apps/api/db` vazio. Existem apenas rotas MCP e de tool do canal OpenBot/M19 (ver "## 9"), que não são GAOS.
-Status de preparação: `bloqueado` (G-AGENT-OS aberto; G-IA em progresso ou aberto; G-PLATFORM-ADMIN aberto; G-TENANT em progresso; D-1, D-2, D-3 e D-6 pendentes).
+Status de preparação: `bloqueado` (G-AGENT-OS aberto; G-IA em progresso ou aberto; G-PLATFORM-ADMIN aberto; G-TENANT em progresso; D-1 a D-7, D-10 e D-11 pendentes).
 Jurisdição aplicável: `CO` (com agnosticismo de país no núcleo). Ver "## Jurisdição (multi-país)".
 
 Gates:
@@ -259,6 +259,11 @@ D-n:
 | D-7 | Limites de custo por plano (`max_parallel_runs`, `max_tokens_day`) | ADR-013; debate CTO | `pendente CFO` + CEO |
 | D-8 | Kill switch depende de M19 RN-16 | M19; ADR-019 §2 | `aceita` |
 | D-9 | Nome de produto "Centro de agentes GestiaPH" (sem "GAOS" na UI) | `modulo-agent-os-plataforma.md` | `aceita` |
+| D-10 | Shell de cliente, Codex ou Claude Code no cliente e runtimes de terceiros (Orca) fora do GAOS | ADR-014; §1 | `pendente CEO` + CTO |
+| D-11 | Computer Use fora do GAOS (mesma exclusão de M40 D-8) | M40 D-8; ADR-021 | `pendente CEO` |
+| D-12 | Agente que aprova o que criou (segregação de funções, RN-9) | M53 RN-12 | `aceita` |
+| D-13 | Escrita de agente em base global (RN-13) | mapa §5A (R-A1…R-A6) | `aceita` |
+| D-14 | Decisões fiscais autônomas por agente fora do GAOS | M42 RN-16; ADR-019 §3 | `aceita` |
 
 Objeções do Crítico:
 - C-1: sem limite de custo por plano = NO-GO (RN-15, D-7).
@@ -282,9 +287,9 @@ Objeções do Crítico:
 4. ADR-014 exclui OpenBot e ADR-021 substitui a exclusão, com licença pendente (D-6).
 5. Custo de IA e limite de plano sem métrica definida (RN-15, D-7).
 
-## 14. Fora de escopo nesta fase
+## 14. Fora de escopo do sistema
 
-Shell de cliente; Codex ou Claude Code no cliente; runtimes de terceiros; Computer Use; decisões fiscais autônomas; plantillas por departamento (G5); agente que aprova o que criou; agente com escrita em base global.
+Shell de cliente, Codex ou Claude Code no cliente e runtimes de terceiros (D-10); Computer Use (D-11); decisões fiscais autônomas (D-14); agente que aprova o que criou (D-12); agente com escrita em base global (D-13); OpenBot como runtime de negócio (D-6).
 
 ## 15. Backlog
 
@@ -296,6 +301,7 @@ Shell de cliente; Codex ou Claude Code no cliente; runtimes de terceiros; Comput
 - M42-6: escalonamento com `ApprovalRequest` e lista HUMAN_ONLY (RN-7, RN-8, RN-9). E5. Depende de G-AGENT-OS, D-3, D-5 e ADR-019.
 - M42-7: painel L0 de métricas `AiRun` e custo (RN-15). E5. Depende de G-PLATFORM-ADMIN.
 - M42-8: decisão sobre ADR-021 e sobre o canal OpenBot (D-6, RN-14). Sem gate; decisão CTO e CEO.
+- M42-9: plantillas por departamento (AOS-07, §4), paralelismo por portafólio (AOS-05) e estado compartilhado web e escritório (AOS-06). E5. Depende de G-AGENT-OS, G-AGENT-OPS, M40 (AOS-06) e M52 D-17.
 
 ## Jurisdição (multi-país)
 

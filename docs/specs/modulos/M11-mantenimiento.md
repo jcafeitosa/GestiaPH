@@ -1,6 +1,6 @@
 # M11 Mantenimiento (tablero de tareas y órdenes de trabajo): spec técnica
 
-Status: `fixture` (evidência) · Preparação: `bloqueado` (G-TENANT para E5; G-OPS e G-HW-OEM para MQTT/GA) · Jurisdição: CO (fase atual) · Épica: E5 · Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (fila `M11`, App Campo / PWA Campo, UX-D6)
+Status: `fixture` (evidência) · Preparação: `bloqueado` (G-TENANT para E5; G-OPS e G-HW-OEM para MQTT/GA; dono: CEO para D-1 a D-12; asesor legal para Q-1 a Q-3 e D-13) · Jurisdição: CO · Épica: E5 · Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (fila `M11`, App Campo / PWA Campo, UX-D6)
 
 Convenção: "fixture" = rota e persistência existem só em memória (`apps/api/src/modules/domain/dev-fixtures.ts`). Tabelas, rotas `POST`, eventos e regras marcadas como **planejado** não existem no código. Valores sem fonte citada aparecem como `[PENDENTE-ASESOR]` ou D-n/Q-n.
 
@@ -20,7 +20,7 @@ Convenção: "fixture" = rota e persistência existem só em memória (`apps/api
 
 **No entra:** MQTT/hardware de portería y cerraduras (M12, G-HW-OEM); App Campo nativa (ver [modulo-apps-moviles-nativas.md](../../product/modulo-apps-moviles-nativas.md)); costo, compras y facturas (M24/M16); patrimonio (M15 o M23, ver D-4); cita de calendario preventivo (M7 bloqueo por OT, ver [submodulo-enrutamiento-novedades-m5-m21-m11.md](../../product/submodulo-enrutamiento-novedades-m5-m21-m11.md)).
 
-Fuente de alcance: [modulo-personal-colaboradores.md](../../product/modulo-personal-colaboradores.md) (WorkTask, TaskActivity, fases P1–P2) y [submodulo-enrutamiento-novedades-m5-m21-m11.md](../../product/submodulo-enrutamiento-novedades-m5-m21-m11.md) (origen PQRS → M11; kanban).
+Fuente de alcance: [modulo-personal-colaboradores.md](../../product/modulo-personal-colaboradores.md) (WorkTask, TaskActivity, prioridades P1–P2 como citação de fonte) y [submodulo-enrutamiento-novedades-m5-m21-m11.md](../../product/submodulo-enrutamiento-novedades-m5-m21-m11.md) (origen PQRS → M11; kanban).
 
 ---
 
@@ -85,7 +85,7 @@ RBAC por colaborador o proveedor (solo tareas asignadas): **planeado, no impleme
 
 Hoy no existe tabla de tareas ni de OT en Postgres. `apps/api/src/db/schema.ts` solo tiene `managementCompanies`, `coproperties` y `memberships`. Las tablas siguientes son **planeadas**.
 
-Clave de tenant: `coproperty_id uuid not null` en todas las tablas de dominio, con RLS por `current_setting('app.coproperty_id')` ([ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md)). `country_code` (ISO 3166-1 alfa-2, valor `CO` en la fase actual) en entidades con valor o regla de jurisdicción.
+Clave de tenant: `coproperty_id uuid not null` en todas las tablas de dominio, con RLS por `current_setting('app.coproperty_id')` ([ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md)). `country_code` (ISO 3166-1 alfa-2, valor `CO`) en entidades con valor o regla de jurisdicción.
 
 ### 5.1 `work_task` (planeado; forma base en `packages/contracts/src/workforce.ts:3-18`)
 
@@ -271,6 +271,11 @@ Cada papel registra posición o "sin impacto" con motivo. Debate de simulación;
 | D-6 | SLA de emergencia < 2 h: propuesta operacional, sin fuente legal. | `debate-coo.md` (`:91-111`) | pendente CEO |
 | D-7 | Debounce MQTT de 15 min (G-OPS-02). | `debate-coo.md` (`:109`); `critico-consolidado.md` (`:33`) | pendente CEO + COO |
 | D-8 | ¿Proveedor (vendor) accede a la app con alcance limitado en M11? | `modulo-personal-colaboradores.md` (`:47`, `:52-53`) | pendente CEO |
+| D-9 | MQTT, hardware de portería y cerraduras fuera de M11 (M12; G-HW-OEM). | Sección 14 | pendente CEO + CTO |
+| D-10 | App Campo nativa fuera de M11; PWA Campo es la decisión provisoria de producto. | [modulo-apps-moviles-nativas.md](../../product/modulo-apps-moviles-nativas.md) | pendente CEO |
+| D-11 | Costo, compras, facturas y pagos fuera de M11 (M24, M16). | Sección 14; `debate-cfo` | pendente CEO + CFO |
+| D-12 | Calendario preventivo y bloqueo de M7 por OT fuera de M11. | [submodulo-enrutamiento-novedades-m5-m21-m11.md](../../product/submodulo-enrutamiento-novedades-m5-m21-m11.md) | pendente CEO + CPO |
+| D-13 | Cálculo de cumplimiento legal de plazos PQRS (`[PENDENTE-ASESOR]`, Q-3). | [matriz-pqrs-tipos-plazos.md](../../product/matriz-pqrs-tipos-plazos.md) | pendente asesor |
 
 ### 11.3 Conflictos de fuente
 
@@ -317,12 +322,12 @@ Cada papel registra posición o "sin impacto" con motivo. Debate de simulación;
 
 ## 14. Fuera de escopo
 
-- MQTT y hardware de portería (M12; G-HW-OEM).
-- App Campo nativa (ver [modulo-apps-moviles-nativas.md](../../product/modulo-apps-moviles-nativas.md)).
-- Costo, compras, facturas y pagos (M24, M16; ver `multi-pais-nucleo-y-adaptadores.md` cuando haya integración).
+- MQTT y hardware de portería (M12; G-HW-OEM; D-9).
+- App Campo nativa (D-10).
+- Costo, compras, facturas y pagos (M24, M16; D-11).
 - Patrimonio y activos (M15 o M23; D-4).
-- Calendario preventivo y bloqueo de M7 (ver submódulo M5/M21/M11).
-- Cálculo de cumplimiento legal de plazos (`[PENDENTE-ASESOR]`).
+- Calendario preventivo y bloqueo de M7 (D-12).
+- Cálculo de cumplimiento legal de plazos (`[PENDENTE-ASESOR]`; D-13).
 
 ---
 

@@ -1,6 +1,6 @@
 # M9 Pagos en línea: spec técnica
 
-Estado de preparación: `bloqueado` (decisiones `D-1` a `D-9` pendientes de CEO o asesor legal; ver sección 11).
+Estado de preparación: `bloqueado` (decisiones `D-1` a `D-14` pendientes de CEO o asesor legal; `D-15` aceita; ver sección 11).
 Estado de evidencia: `parcial`. Existen rutas reales de configuración de merchant Wompi, firma de checkout y verificación de checksum de webhook. No existe persistencia de `payment_intents`, `payment_settlements` ni asignación a cartera. El webhook responde 200 sin persistir.
 
 Gates:
@@ -26,12 +26,14 @@ Entra (planeado):
 - Recepción de webhooks `transaction.updated` con checksum, persistencia idempotente y `200` solo después del commit (RN-4, RN-5).
 - Settlement de transacciones `APPROVED` y evento de salida hacia cartera (M8) y finanzas (M35).
 - Comprobante de pago al residente (no factura electrónica, RN-9).
+- Métodos Nequi y Bancolombia (D-10).
+- Pago parcial de cargos, con monto menor o igual al saldo (D-11).
 
-No entra en esta fase: Nequi y Bancolombia (P2), pagos parciales y acuerdos (P2), pagos salientes (excluidos por G-BANK-MCP), factura electrónica (M13), reembolsos automáticos.
+No entra (módulo dueño o §14): factura electrónica (M13); conciliación bancaria (M35); acuerdos de pago y cartera (M8); comisiones y marketplace (M27–M30).
 
 Público: residente (App nativa o PWA, D-6), admin PH, contador, administradora (vista consolidada de solo lectura, planeado).
 
-Jurisdicción: `CO` (fase actual). Brasil (`BR`) fuera de alcance. Expansión LatAm: ver sección 8, "Jurisdicción (CO) y reutilización".
+Jurisdicción: `CO` (implementación actual). Brasil (`BR`) fuera de alcance (D-15). Expansión LatAm: ver sección 8, "Jurisdicción (CO) y reutilización".
 
 Épica: E3 (intents, webhook, settlement); E4 (comprobante fiscal-consciente).
 
@@ -196,7 +198,7 @@ Reglas de entrega:
 - Disponibilidad del webhook: no se acepta pérdida; reintentos de Wompi cubren fallas temporales solo si la respuesta no es `200` (RN-4).
 
 ### Jurisdicción (CO) y reutilización
-- Jurisdicción aplicable: `CO`, fase actual. Expansión LatAm (excepto `BR`) requiere ADR propia y revisión de gates legales por país.
+- Jurisdicción aplicable: `CO`, implementación actual. Expansión LatAm (excepto `BR`, D-15) requiere ADR propia y revisión de gates legales por país.
 - Específico de Colombia (no reutilizar sin adaptación): Wompi en COP; titular NIT de copropiedad (RN-8); métodos PSE y CARD; DIAN, nota crédito y frontera recibo/FE (RN-9); régimen de Habeas Data (`[PENDENTE-ASESOR]`); `America/Bogota` y `es-CO` como valores por defecto de la jurisdicción CO; cuestionario PCI bajo consulta CSO.
 - Reutilizable en otro país: modelo con `country_code`; máquina de estados de intent; idempotencia en dos capas (RN-5); outbox (RN-3); contrato de adaptador de PSP (`PaymentGateway`); RBAC y RLS; verificación de firma del webhook dentro del adaptador; plantilla de comprobante parametrizada por jurisdicción.
 - Por país nuevo: PSP y adaptador, moneda ISO 4217, documento fiscal, autoridad de protección de datos, residencia de datos y transferencia internacional (`[PENDENTE-ASESOR]` por país).
@@ -259,12 +261,12 @@ Debate simulado con la equipo completa. Debate no es decisión del CEO.
 
 | Papel | Posición | Objeción / condición |
 | --- | --- | --- |
-| CEO | Sin decisión propia. Lleva a D-1, D-2, D-3, D-6 y Q-3 | Autoridad de decisión queda pendiente |
+| CEO | Sin decisión propia. Lleva a D-1, D-2, D-3, D-6, D-10 a D-14 y Q-3 | Autoridad de decisión queda pendiente |
 | CTO | Webhook persistente antes de 200 (ADR-002:38); `Idempotency-Key` en escrituras; `WOMPI_ENV` sin fallback; sin PAN | Bloquea GA hasta RN-4, RN-5, RN-7 y T-2 a T-4 (`docs/programa/debates/debate-cto.md:91,159,175`) |
 | SD | Contexto `payments` upstream de `cobranza`; consistencia eventual por outbox; webhook ack rápido + worker | Webhook + ledger en la misma request HTTP es rechazado (`docs/programa/debates/debate-sd.md:34-36`) |
 | SA | Pago Wompi residente como solution flow; M8 y M9 no confunden billing L0↔L1 con cobranza L2↔L3 | Bloque "Pagos Wompi" requiere precondiciones legales antes de v1 (`docs/programa/debates/debate-sa.md:40,56`) |
 | DP | Adapter `WompiAdapter` detrás de `PaymentGateway` / `payment_provider`; Command para aplicación; transactional outbox | Nombre de la interfaz pendiente (D-5); sin acoplamiento de dominio a Wompi (`docs/programa/debates/debate-dp.md:31-32`) |
-| CPO | P1: PSE, tarjeta, estado de cuenta, comprobante; Apple/Google Pay en P1 de producto; demo sin pasarela real | Conflicto de fase: ver D-6 (`docs/product/modulo-pagos-residente.md:124-125`; `debate-cpo.md:180`) |
+| CPO | P1: PSE, tarjeta, estado de cuenta, comprobante; Apple/Google Pay en P1 de producto; demo sin pasarela real | Conflicto de prioridad: ver D-6 (`docs/product/modulo-pagos-residente.md:124-125`; `debate-cpo.md:180`) |
 | CFO | Recibo Wompi ≠ factura DIAN; reversos con nota crédito si FE emitida; titular D1 depende de revisión contable | Sin D1 aceptado, no hay liquidación (`docs/programa/debates/debate-cfo.md:17,66-73`) |
 | COO | Runbook "aprobado en Wompi, no en GestiaPH"; operación de reintentos y conciliación diaria | Sin runbook de pagos fallidos no hay GA (`docs/integrations/checklist-onboarding-wompi-coproperty.md` §4.5) |
 | CMO | Copy de pagos y recibo; no prometer conciliación cerrada | Textos de límites y comisiones bajo G-LEGAL-MKT (`docs/programa/debates/debate-cmo.md:137`) |
@@ -288,6 +290,12 @@ Decisiones (`D-n`):
 | D-7 | `checkout-signature` acepta monto del cliente hoy; propuesta de que solo firme intents creados por API | `wompi-routes.ts:55-64`; `integracion-wompi.md:71` | pendente CEO | CTO |
 | D-8 | Estado canónico de G-PAY (3 criterios: "recibo ≠ FE"; "API agnóstica, tokenización"; "contrato Wompi + PCI") | `critico-consolidado.md:32,87,135`; `cluster-financeiro-fiscal-pagos.md:12` | pendente CEO | CEO + CFO |
 | D-9 | Nombre del evento de salida: `payment.intent.approved` (M9 previo) vs `payment.settled` (ADR-002) | `ADR-002`; M9 previo; `debate-critic` | pendente CEO | CEO + CTO |
+| D-10 | Métodos Nequi y Bancolombia dentro de M9 (rótulo "P2" na fonte). | `modulo-pagos-residente.md:124-125` | pendente CEO | CEO + CPO |
+| D-11 | Pago parcial de cargos en M9 (monto ≤ saldo; aplicación en M8, D-3 de M8). | `modulo-pagos-residente.md:125`; `M8-cartera.md` D-3 | pendente CEO | CEO + CTO |
+| D-12 | Pagos salientes fora do sistema (G-BANK-MCP). | M9 §1 ("excluidos por G-BANK-MCP") | pendente CEO | CEO |
+| D-13 | Reembolsos automáticos fora do sistema; responsabilidade em RN-10. | M9 §1; RN-10 `[PENDENTE-ASESOR]` | pendente CEO + asesor legal | CEO + asesor |
+| D-14 | Bre-B fora de escopo até haver evidência de API Wompi. | `critico-consolidado.md:187` (R49) | pendente CEO | CEO + CTO |
+| D-15 | Brasil (`BR`) fora de escopo de produto, de dados e de design; nenhum acesso, rota ou canal brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (aceite explícito não localizado [INFERÊNCIA]) | CEO |
 
 Pendiente asesor legal (sin decisión en este documento): retención de pagos, reembolsos y chargebacks, responsabilidad, Habeas Data del pagador, tipo de cuestionario PCI, tratamiento de reversos con DIAN (ver Q-4, Q-5, Q-10).
 
@@ -321,9 +329,12 @@ Objeciones del Crítico (`C-n`):
 4. Sin RLS real ni RBAC en rutas de pago (G-TENANT; `app.ts:179-184`).
 5. Recibo confundido con factura DIAN (G-FISC) y evento sin id en el cuerpo de Wompi que exige dedupe compuesto (RN-5).
 
-## 14. Fora de escopo nesta fase
+## 14. Fora de escopo
 
-Nequi, Bancolombia (P2); pagos parciales y acuerdos (P2); Bre-B (R49 sin evidencia de API Wompi, `critico-consolidado.md:187`); pagos salientes (G-BANK-MCP); reembolsos automáticos; factura electrónica (M13); conciliación bancaria (M35); comisiones y marketplace (M27–M30).
+- Pagos salientes (G-BANK-MCP): dueño CEO. Estado: `pendente CEO` (D-12).
+- Reembolsos automáticos: dueño CEO + asesor legal. Estado: `pendente CEO` (D-13; Q-4, Q-5).
+- Bre-B (R49, sin evidencia de API Wompi en `critico-consolidado.md:187`): dueño CEO. Estado: `pendente CEO` (D-14).
+- Brasil (`BR`): dueño CEO. Estado: `aceita` (D-15).
 
 ## 15. Backlog
 

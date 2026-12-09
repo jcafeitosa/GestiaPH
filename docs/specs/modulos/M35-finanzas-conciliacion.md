@@ -1,7 +1,7 @@
 # M35 — Finanzas y conciliación multicapa
 
 - **Estado de evidência:** `fixture` (`GET /v1/finance/month-close` devolve snapshot fixo ou tudo `false`; sem importação, sem match, sem cierre real).
-- **Estado de preparação:** `bloqueado` (G-FISC `en progreso`; G-PAY `en progreso`; D-1, D-2 e D-4 pendentes).
+- **Estado de preparação:** `bloqueado` (G-FISC `en progreso`; G-PAY `en progreso`; D-1, D-2, D-5 e D-7 a D-10 pendentes).
 - **Épica:** E4 ext. (catálogo L72). Shells: DB-0 `/platform/finanzas`, DB-A `/director/finanzas`, DB-B `/admin/finanzas`, DB-C `/contador`.
 - **Fontes:** [modulo-finanzas-conciliacion-multicapa.md](../../product/modulo-finanzas-conciliacion-multicapa.md); [integracion-open-banking-conciliacion.md](../../engineering/integracion-open-banking-conciliacion.md); [integracion-bancos-colombia-top3-mcp.md](../../engineering/integracion-bancos-colombia-top3-mcp.md); [ADR-017](../../architecture/adr/ADR-017-external-services-mcp-adapters.md).
 - **Controles de fraude:** M35 é o ponto de conciliação de M53 e de C-8 (`mapa-superficies-fraude.md`): quem registra movimento não concilia o que registra. Pagamentos Wompi x conta bancária: C-4 (M9 x M31). Detalhes em [M53](M53-anti-fraude.md) e no [mapa de fraude](../../programa/mapa-superficies-fraude.md).
@@ -21,10 +21,10 @@ Entra:
 - C5: ponte M9 (cobrança e Wompi) ↔ extrato ↔ M13 (libro).
 
 Não entra:
-- Pagamentos salientes (saída de dinheiro) e movimentação de conta.
-- Inversão de carteira.
+- Pagamentos salientes (saída de dinheiro) e movimentação de conta (D-7).
+- Inversão de carteira (D-8).
 - ERP (M47).
-- Abertura de conta bancária.
+- Abertura de conta bancária (D-9).
 
 ## Jurisdição (multi-país)
 
@@ -39,7 +39,7 @@ Não entra:
 | ID | Bloqueio | Efeito | Fonte | Estado |
 | --- | --- | --- | --- | --- |
 | G-FIN-RECON | Libros L0/L1/L2; match Wompi x banco x M13; OFX/CSV (C1) e MCP (C2); piloto bancário | Bloqueia GA de conciliação | [critico-consolidado.md](../../programa/critico-consolidado.md) L45 | `doc cumplido` (documento não é produto; ver M35-2) |
-| G-BANK-MCP | Adaptadores MCP BCOL, DAV, BBOG (lectura); vault de credencial; sem pagamento saliente v1 | Bloqueia C1b | critico L46 | `doc cumplido` |
+| G-BANK-MCP | Adaptadores MCP BCOL, DAV, BBOG (lectura); vault de credencial; sem pagamento saliente (D-7) | Bloqueia C1b | critico L46 | `doc cumplido` |
 | G-FISC | DIAN e NIIF: habilitação sandbox por `coproperty_id`; certificado | Bloqueia C4 e C5 | critico L31 `en progreso` (conflito: L86 `abierto`, L113 e L134 `en progreso`) | `en progreso` |
 | G-PAY | Match Wompi x banco; PSP CO; tokenização | Bloqueia match de cobrança (C2) | critico L32 `en progreso`; L87 `abierto` | `en progreso` |
 | G-TENANT | RLS em libros e extratos; teste de fuga cruzada | Bloqueia L2 em produção | critico L25 `en progreso`; L80; L327 `abierto` | `en progreso` |
@@ -83,7 +83,7 @@ Regras de negócio:
 - RN-6: cierre registra `month_close.closed` com ator, período, contagem de exceções e hash do conjunto de movimentos. Reabertura exige papel distinto do que fechou (D-4).
 - RN-7: valores em `amount_minor` e `currency_code`. Período em `America/Bogota`.
 - RN-8: credencial bancária só em vault. Nenhum segredo ou token de banco no banco de dados da aplicação (G-BANK-MCP).
-- RN-9: sem pagamento saliente no v1. Fonte: G-BANK-MCP e fora de escopo.
+- RN-9: sem pagamento saliente (D-7). Fonte: G-BANK-MCP e fora de escopo.
 - RN-10: a ponte M9↔extrato↔M13 (C5) usa o mesmo motor de match; fica bloqueada até G-FISC.
 
 ## 5. Modelo de dados
@@ -206,6 +206,10 @@ Decisões (D-n):
 | D-4 | Reabertura de período exige papel distinto do que fechou | M35 RN-6; mapa C-8 | aceita (proposta de regra de segregação) |
 | D-5 | Titular da conta Wompi: NIT da copropiedad ou conta da administradora | mapa C-4 (M9 x M31) | pendente CEO |
 | D-6 | Retirar `month-close` de fixture antes de GA | dev-fixtures.ts:164-171; handlers.ts:32-39 | aceita (requisito de GA) |
+| D-7 | Pagamentos salientes (saída de dinheiro) fora do sistema | G-BANK-MCP; RN-9 | pendente CEO (dono CEO + CFO) |
+| D-8 | Inversão de carteira e produtos financeiros fora do sistema | seção 1 e 14 | pendente CEO (dono CEO + CFO) |
+| D-9 | Abertura de conta bancária fora do sistema | seção 1 e 14 | pendente CEO |
+| D-10 | Parecer sobre NIIF ou DIAN fora do escopo deste módulo | Q-2, Q-6 | `[PENDENTE-ASESOR]` |
 
 Objeções do Crítico (C-n):
 - C-1: "doc cumplido" (G-FIN-RECON, G-BANK-MCP) lido como pronto. Ação: estado `fixture` e bloqueio na seção 2.
@@ -233,13 +237,12 @@ Objeções do Crítico (C-n):
 4. Dependência de M9, M13 e M31 (C-4 e C-8). Mitigação: D-5 e segregação RN-4.
 5. Dependência de G-FISC para C4 e C5: sem habilitação, a ponte M13 fica bloqueada.
 
-## 14. Fora de escopo nesta fase
+## 14. Fora de escopo
 
-- Pagamentos salientes e movimentação de conta.
-- Inversão de carteira e produtos financeiros.
-- ERP (M47).
-- Abertura de conta bancária.
-- Parecer sobre NIIF ou DIAN.
+- Pagamentos salientes e movimentação de conta (D-7; dono CEO + CFO; `pendente CEO`).
+- Inversão de carteira e produtos financeiros (D-8; dono CEO + CFO; `pendente CEO`).
+- Abertura de conta bancária (D-9; dono CEO; `pendente CEO`).
+- Parecer sobre NIIF ou DIAN (D-10; `[PENDENTE-ASESOR]`).
 
 ## 15. Backlog
 

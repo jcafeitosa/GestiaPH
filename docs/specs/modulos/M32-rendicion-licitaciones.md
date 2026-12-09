@@ -17,7 +17,7 @@ Entra (planejado):
 - Receitas de locais e espaços comuns no paquete de rendición (anexo da seção 4).
 
 Não entra:
-- Subasta inversa e e-procurement (GAP-17; fase P2+, decisão CEO em [debate CPO](../../programa/debates/debate-cpo-m32-m34-governanca-ph.md), linha 20).
+- Subasta inversa e e-procurement (GAP-17; fase P2+ segundo o [debate CPO](../../programa/debates/debate-cpo-m32-m34-governanca-ph.md), linha 20; D-9).
 - Portal de proveedor e envio de propuesta por token (M43). `GET /v1/public/vendor-bids/:token` é stub de M43.
 - Contabilidade NIIF, conciliação e exógena (M13, M35; G-FISC).
 - Contratos de locação e cobrança de aluguel (M22, M16, M7, M8).
@@ -317,10 +317,11 @@ Decisões (D-n):
 - D-6: Dono dos umbrales. `approval_thresholds` é de M24 (OC, [M24](M24-proveedores.md) RN-1 e tabela `approval_thresholds`) e `UM_*` seriam de M32 (processo). Uma tabela ou duas? Estado: `pendente CEO` + CTO.
 - D-7: Papel de membro de comissão de licitação. Não existe em `roles.ts`. Estado: `pendente CEO` + CTO.
 - D-8: Subdomínios `accountability` e `procurement` no mesmo módulo M32. Estado: `aceita` (debate CPO, linha 20; acta de cierre, Parte C).
-- D-9: Subasta inversa e e-procurement (GAP-17) fora de M32, em fase P2+. Estado: `aceita` (debate CPO, linha 20).
+- D-9: Subasta inversa e e-procurement (GAP-17) fora de M32; fase P2+ conforme debate CPO. Estado: `aceita` (debate CPO, linha 20).
 - D-10: Destino da receita de locação de bem comum e de multas: fundo ordinário, caixa geral ou rateio; limites legais (D-R2). Estado: `pendente asesor` (Ley 675) + CFO.
 - D-11: Comissão de marketplace e de mídia: parte do condomínio ou só GestiaPH; como aparece na prestação de contas (D-R3). Estado: `pendente CEO` + CFO + CCO.
 - D-12: Nome de adjudicatário pessoa natural no portal `ampliado`. Estado: `pendente asesor` + DP (Ley 1581, Q-10).
+- D-13: vagas de garagem (R2) e rendimentos de fundos (R5 e R8) sem módulo no sistema. Dono: CEO + CFO. Estado: `pendente CEO`.
 
 Objeções do Crítico (C-n):
 - C-1: vazamento de ofertas antes do cierre. Resposta: RN-7, T-2, T-11; piloto só depois de T-2 passar.
@@ -358,12 +359,9 @@ Conflitos de fonte (sem escolha silenciosa): D-1, D-2, D-4, D-5 e D-6.
 
 ## 14. Fora de escopo
 
-- Subasta inversa e e-procurement (GAP-17, P2+; D-9).
-- Portal de proveedor e envio de propuesta (M43; G-VENDOR-PORTAL).
-- Contabilidade NIIF, conciliação, exógena e factura electrónica (M13, M35; G-FISC).
-- Contrato de locação e cobrança de aluguel (M22, M16, M7, M8).
-- Pagamentos salientes (M35; G-PAY; adaptador por país).
-- Vagas de garagem (R2) e rendimentos de fundos (R5 e R8): sem módulo nesta spec.
+- Subasta inversa e e-procurement (GAP-17; D-9, dono CEO, `aceita`).
+- Vagas de garagem (R2) e rendimentos de fundos (R5 e R8): sem módulo no sistema (D-13, dono CEO + CFO, `pendente CEO`).
+- Pagamentos salientes (M35; D-7 de M35, `pendente CEO`).
 
 ## 15. Backlog
 

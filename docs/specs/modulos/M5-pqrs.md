@@ -1,24 +1,26 @@
 # M5 PQRS: especificação técnica
 
 Status de evidência: `fixture`. Rotas reais existem (`apps/api/src/app.ts:142-143`), mas os dados são em memória (`apps/api/src/modules/domain/dev-fixtures.ts:193-203`, `:366-388`). Nenhuma tabela `pqrs` existe.
-Status de preparação: `bloqueado` (gates G-LEGAL-PQRS, G-TENANT, G-IA e decisões D-1 a D-6 abertas).
+Status de preparação: `bloqueado` (gates G-LEGAL-PQRS, G-TENANT, G-IA; decisões pendentes CEO: D-1, D-2, D-3, D-4, D-6, D-10, D-12, D-13, D-14; pendente asesor: D-5).
 
 Fonte de produto: [matriz PQRS](../../product/matriz-pqrs-tipos-plazos.md) (`status: draft_pending_counsel`), [enrutamiento M5/M11/M21/M25/M33](../../product/submodulo-enrutamiento-novedades-m5-m21-m11.md) (`status: accepted`), [catálogo de módulos](../../programa/catalogo-modulos.md) (linha M5, `:31` e `:37`).
 
 ## 1. Escopo
 
-Entra:
+Entra (escopo completo):
 - Radicar PQRS (petición, queja, reclamo, sugerencia, denuncia, acceso/portería, cartera/pago, asamblea/acta, datos personales) com `type_code` e `subject`.
-- Listar PQRS da copropiedad ativa.
-- Rotear cada caso para o módulo de destino a partir de `type_code` e do assunto (M5, M11, M25; M21 e M33 previstos, não produzidos pelo código atual).
-- Registrar estado (`open`, `in_progress`, `closed`) e histórico de mudanças (planejado).
+- Listar PQRS da copropiedad ativa, com visibilidade por dono (D-4).
+- Rotear cada caso para o módulo de destino a partir de `type_code` e do assunto (M5, M11, M25; M21 e M33 recebem por evento, sem produtor no código atual).
+- Registrar estado (`open`, `in_progress`, `closed`) e histórico append-only de mudanças (M5-3).
+- Calcular o vencimento a partir de `pqrs_type_rules` do tenant, com snapshot na criação (D-5; valores pendentes de asesor).
+- Notificação ao consejo quando o tipo exige (`requires_board_notification`; D-13).
+- Anexos, exportação e portabilidade, incluindo export self-service no encerramento do contrato (D-14; pré-condição de GA).
 - Emitir `pqrs.case.created.v1` e `pqrs.case.status_changed.v1` (planejado, ver seção 7).
 
-Não entra:
-- Cálculo automático de plazos legais (ver D-5 e G-LEGAL-PQRS).
-- Notificação ao consejo e respostas redigidas por IA (G-IA, ADR-019).
-- Anexos, portabilidade e exportação self-service (pré-condição de GA, ver riscos).
-- Cobrança (M8), convivência formal (M25), SAC da plataforma (M33).
+Não entra (módulo dono ou decisão registrada):
+- Resposta de fundo por IA sem aprovação humana registrada (D-12; G-IA, ADR-019): ver seção 14.
+- Cobrança (M8), convivência formal (M25) e SAC da plataforma (M33).
+- Notificações por WhatsApp (M6; ADR-010, G-LEGAL-WHATSAPP).
 
 Público: residente e copropietário (criar; listar, conforme D-4), administrador PH e staff (listar, tratar), consejo (listar).
 
@@ -217,13 +219,16 @@ Decisões:
 | D-3 | `PQRS-ACC` e `PQRS-PAG` roteiam a M5 com enlace (enrutamiento) vs. enlace a M3/M4 e M8/M9 (matriz). | conflito entre fontes | `pendente CEO` + CPO |
 | D-4 | Residente vê só suas PQRS (dono) ou todas da copropiedad (código atual, `dev-fixtures.ts:366`). | conflito código × minimização (CSO, Legal) | `pendente CEO` + asesor |
 | D-5 | Valores de plazo por tipo (15, 30, 10, 5, 20 días hábiles) e base legal. | matriz `draft_pending_counsel` | `pendente asesor` |
-| D-6 | Estado de G-LEGAL-PQRS e fase de GA (E1 ou E2). | conflito entre fontes (`critico-consolidado.md:149`, `:305`, `:306`) | `pendente CEO` |
+| D-6 | Estado de G-LEGAL-PQRS e épica de GA (E1 ou E2). | conflito entre fontes (`critico-consolidado.md:149`, `:305`, `:306`) | `pendente CEO` |
 | D-7 | Eventos por tipo versionado (`pqrs.case.*.v1`), não `domain_event` genérico. | [plataforma de eventos §3.1](../../engineering/plataforma-comunicaciones-notificaciones-eventos.md) | `aceita` (engenharia) |
 | D-8 | Tabela `pqrs` e `pqrs_event` com `coproperty_id` e RLS. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) | `aceita` (engenharia) |
 | D-9 | `Idempotency-Key` recomendada em `POST /v1/pqrs`. | proposta CTO | `aceita` (engenharia) |
 | D-10 | Tipo desconhecido cai em `PQRS-PET` (código) ou retorna 422 (proposta). | `routing.ts:17-20` | `pendente CEO` + CPO |
 | D-11 | Padronizar contrato em snake_case (`copropertyId` → `coproperty_id`). | `packages/contracts/src/operations.ts:16-28` | `aceita` (engenharia), na migração do contrato |
 | D-12 | Resposta de fundo sempre humana; agente só recebe, classifica e roteia. | [ADR-019 `:55`](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md); matriz "Operación por agente" | `pendente CEO` (G-AGENT-OPS) |
+| D-13 | Notificação ao consejo quando o tipo exige (`requires_board_notification`) e campo `public_transparency_m32`: sem texto jurídico. | matriz PQRS (`matriz-pqrs-tipos-plazos.md`); campos ausentes em `PqrsRecord` (seção 5) | `pendente CEO` + asesor |
+| D-14 | Anexos, portabilidade e exportação self-service: formato e prazo não definidos (Q-6); pré-condição de GA. | [cluster-operacao-soporte.md:283](../../programa/gates/cluster-operacao-soporte.md) (OPS-02); [debate-ccs.md:105](../../programa/debates/debate-ccs.md) | `pendente CEO` + operação (OPS-02) |
+| D-15 | Brasil (`BR`) fora de escopo de produto, de dados e de design; nenhum acesso, rota ou campo brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; aceite explícito não localizado [INFERÊNCIA]) |
 
 Objeções do Crítico (C-n):
 - C-1: publicar lista de PQRS para todo residente sem D-4 expõe conteúdo de terceiros. Bloqueio de produção.
@@ -253,9 +258,10 @@ Objeções do Crítico (C-n):
 4. Visibilidade entre residentes (D-4) gera exposição de PII na copropiedad.
 5. Dependência de G-AGENT-OPS e G-IA para qualquer automação de resposta.
 
-## 14. Fora de escopo nesta fase
+## 14. Fora de escopo
 
-Cálculo automático de plazos, notificação ao consejo, respostas assistidas por IA, anexos, export self-service (fica como pré-condição de GA, não desta fase), notificações por WhatsApp (ADR-010, G-LEGAL-WHATSAPP).
+- Respostas de fundo assistidas por IA sem aprovação humana registrada. Dono: CEO. Estado: `pendente CEO` (D-12).
+- Brasil (`BR`). Dono: CEO. Estado: `aceita` (D-15).
 
 ## 15. Backlog
 

@@ -1,7 +1,7 @@
 # M7 Reservas de zonas comunes: spec técnica
 
 Status de evidência: `fixture` (rotas HTTP reais com persistência em memória; sem tabela de reservas).
-Status de preparação: `bloqueado` (gates G-TENANT, G-HW-OEM, G-OPS abertos; decisões D-1 a D-5 pendentes).
+Status de preparação: `bloqueado` (gates G-TENANT, G-HW-OEM, G-OPS abertos; decisões pendentes CEO: D-1 (com CFO), D-2, D-3, D-4, D-5, D-8; `aceita`: D-6, D-7).
 
 Jurisdição aplicável: `CO` (`country_code` = `CO`). Expansão prevista: América Latina exceto Brasil; ver README, seção «Jurisdição (multi-país)».
 
@@ -9,7 +9,7 @@ Fontes:
 - [Reservas de zonas comunes (canônico)](../../product/modulo-reservas-zonas-comunes.md), `module_id: M7`, `status: accepted`.
 - [Reservas (duplicata PWA)](../../product/modulo-reservas.md), sem front matter; diz "Completo (2026-12-08)". Divergente do código (ver D-5).
 - [Catálogo de módulos](../../programa/catalogo-modulos.md) (M7 aparece em duas linhas com o mesmo ID; ver Conflitos de fonte).
-- [Pagos de residentes](../../product/modulo-pagos-residente.md) (reservas como cobro opcional, fase 2).
+- [Pagos de residentes](../../product/modulo-pagos-residente.md) (reservas como cobro opcional; rótulo de prioridade da fonte, ver D-1).
 
 ## Bloqueios
 
@@ -36,11 +36,9 @@ Entra no planejado (não implementado):
 - Notificações via M6 (confirmação, recordatorio, cancelación masiva).
 - Regras de anticipación, límite de reservas activas e duración máxima por zona (valores em D-2 e D-4).
 
-Não entra nesta fase:
-- Cobro de depósito ou multa (D-1; depende de M8/M9 e de gates G-PAY e G-FISC).
-- Penalidades por no-show (M25; [PENDENTE-ASESOR]).
-- Reserva por lenguaje natural (IA-06, [modulo-ia-canales-multicanal.md](../../product/modulo-ia-canales-multicanal.md) L29: "No").
-- App residente nativa e marketplace.
+Não entra (módulo dono; itens fora do sistema estão em §14):
+- Cobro de depósito ou multa: decisão D-1; cargo em M8 e cobro em M9; depende de G-PAY e G-FISC.
+- Penalidades por no-show: M25; [PENDENTE-ASESOR] (Q-4).
 
 ## Atores e permissões
 
@@ -79,7 +77,7 @@ Regras de parâmetro (não jurídicas; valores sem fonte legal, parametrizáveis
 | RN-10 Reservas activas por unidad | 2 | Canônico, marcado "sugerido" | pendente CEO (D-2). |
 | RN-11 Duração máxima BBQ/salón | 4 h | Só na duplicata [modulo-reservas.md](../../product/modulo-reservas.md) L23 ("Por zona") | pendente CEO (D-4). |
 | RN-12 Penalidade por no-show | Não definida | [modulo-convivencia-sanciones.md](../../product/modulo-convivencia-sanciones.md) L39: multa a cargo de M8 "si acta lo autoriza" | [PENDENTE-ASESOR] (Q-4). |
-| RN-13 Depósito ou multa de reserva | Não definido | [modulo-pagos-residente.md](../../product/modulo-pagos-residente.md) L15: "opcional fase 2" | pendente CEO + CFO (D-1). |
+| RN-13 Depósito ou multa de reserva | Não definido | [modulo-pagos-residente.md](../../product/modulo-pagos-residente.md) L15: rótulo de prioridade "opcional fase 2" (conflito com `modulo-reservas.md` L24) | pendente CEO + CFO (D-1). |
 
 ## Modelo de dados
 
@@ -191,7 +189,7 @@ Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o
 
 | Papel | Posição | Fonte |
 | --- | --- | --- |
-| CEO | Autoridade. Não decide sozinho. Decisões D-1 a D-5 aguardam CEO. | [ceo-orquestracao.md](../../programa/ceo-orquestracao.md) |
+| CEO | Autoridade. Não decide sozinho. Decisões D-1 a D-5 aguardam CEO; D-6 a D-8 registradas aqui. | [ceo-orquestracao.md](../../programa/ceo-orquestracao.md) |
 | CTO | Bounded context `reservas`; mutações otimistas só em reservas (UX). Pede consistência local no servidor. | [debate-cto.md](../../programa/debates/debate-cto.md) L47, L148 |
 | SD | Limite de consistência local na reserva; eventos pós-commit para M6/M8. | [debate-sd.md](../../programa/debates/debate-sd.md) L24 (contextos) |
 | SA | M7 fora da capa A (núcleo: portería, PQRS, cartera básica, comunicaciones). | [debate-sa.md](../../programa/debates/debate-sa.md) L32 |
@@ -211,11 +209,14 @@ Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o
 
 | ID | Tema | Estado | Fontes em conflito |
 | --- | --- | --- | --- |
-| D-1 | Cobro de depósito ou multa de reserva: entra em M8 (cargo) em qual fase? | pendente CEO (+ CFO/contador) | `modulo-pagos-residente.md` L15 "opcional fase 2"; `modulo-reservas.md` L24 "fuera MVP, solo flag manual"; `modulo-reservas-zonas-comunes.md` (M8 opcional); [M8-cartera.md](./M8-cartera.md) não contempla reserva |
+| D-1 | Cobro de depósito ou multa de reserva: entra em M8 (cargo) e com qual regra de cobro? | pendente CEO (+ CFO/contador) | `modulo-pagos-residente.md` L15 "opcional fase 2" (rótulo de prioridade); `modulo-reservas.md` L24 "fuera MVP, solo flag manual" (rótulo de prioridade; conflito entre as fontes); `modulo-reservas-zonas-comunes.md` (M8 opcional); [M8-cartera.md](./M8-cartera.md) não contempla reserva |
 | D-2 | Limite de 2 reservas activas por unidad | pendente CEO | Canônico marca "sugerido"; sem fonte legal |
 | D-3 | Aprovação manual por zona sensível | pendente CEO | Canônico: manual para zonas sensíveis; fixture: salón manual, BBQ auto (`dev-fixtures.ts` L205–220); COO: auto ignora aforo |
 | D-4 | Duração máxima 4 h BBQ/salón | pendente CEO | Só na duplicata (`modulo-reservas.md` L23) |
 | D-5 | Estado "Completo" de `modulo-reservas.md` vs fixture | pendente CEO (reconciliação, M7-7) | `modulo-reservas.md` L1–3 "Completo (2026-12-08)"; código fixture |
+| D-6 | Brasil (`BR`) fora de escopo de produto, de dados e de design; nenhum acesso, rota ou canal brasileiro. | `aceita` (dono CEO; aceite explícito não localizado [INFERÊNCIA]) | `docs/specs/modulos/README.md`, seção Jurisdição |
+| D-7 | Reserva por linguagem natural (IA-06) fora do sistema. | `aceita` (dono CEO) | [modulo-ia-canales-multicanal.md](../../product/modulo-ia-canales-multicanal.md) L29 ("No") |
+| D-8 | App residente nativa, marketplace e sincronização com calendários externos fora do sistema. | `pendente CEO` | [INFERÊNCIA]: lista "Fora de escopo nesta fase" da versão anterior deste arquivo; sem fonte de decisão localizada |
 
 ### Objeções (C-n)
 
@@ -231,7 +232,7 @@ Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o
 
 | ID | Pergunta | Dono |
 | --- | --- | --- |
-| Q-1 | Cobro de depósito e multa: entra em M8? Em qual fase? | CEO + CFO (contador) |
+| Q-1 | Cobro de depósito e multa: entra em M8? Com qual regra de cobro? | CEO + CFO (contador) |
 | Q-2 | Quais zonas são sensíveis (aprovação manual)? | CEO + COO |
 | Q-3 | Confirmar 2 reservas activas, 24 h a 90 dias e 4 h (D-2, D-4). | CEO + COO |
 | Q-4 | Penalidad por no-show: base em reglamento Ley 675 e via M25. | [PENDENTE-ASESOR] |
@@ -250,9 +251,11 @@ Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o
 4. Auto-aprovação de zona sensível ignora aforo (média).
 5. GA de M7 depende de G-TENANT, G-OPS e da classificação E2/G-HW-OEM (alta).
 
-## Fora de escopo nesta fase
+## Fora de escopo
 
-Cobro real de depósito ou multa; pagos Wompi; IA-06; app residente nativa; marketplace; sincronização com calendários externos.
+- Brasil (`BR`): nenhuma regra, dado ou canal brasileiro. Dono: CEO. Estado: `aceita` (D-6).
+- Reserva por linguagem natural (IA-06): dono CEO. Estado: `aceita` (D-7).
+- App residente nativa, marketplace e sincronização com calendários externos: dono CEO. Estado: `pendente CEO` (D-8).
 
 ## Conflitos de fonte
 

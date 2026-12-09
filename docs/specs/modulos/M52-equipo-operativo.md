@@ -1,8 +1,8 @@
 # M52 Equipo operativo y administrativo del conjunto: especificación técnica
 
 Status de evidência: `spec-only` (nenhuma tabela, rota ou contrato de pessoal de M52 existe; ver seção 9).
-Status de preparação: `bloqueado` (gates G-RH-LABORAL, G-RH-TIME-ENGINE, G-RH-PAYROLL-EXPORT, G-DPA-GEO, G-DPA-BIO-STAFF, G-TENANT e decisões D-1 a D-4 pendentes CEO/asesor).
-Jurisdição: `CO` (fase atual). Expansão prevista: toda a América Latina exceto Brasil. Regras de país são dado por `country_code` (`jurisdiction_rule`/`country_pack`), nunca constante de código.
+Status de preparação: `bloqueado` (gates G-RH-LABORAL, G-RH-TIME-ENGINE, G-RH-PAYROLL-EXPORT, G-DPA-GEO, G-DPA-BIO-STAFF, G-TENANT e decisões D-1 a D-39 pendentes CEO/asesor).
+Jurisdição: `CO` (primeira implementação). Expansão prevista: toda a América Latina exceto Brasil. Regras de país são dado por `country_code` (`jurisdiction_rule`/`country_pack`), nunca constante de código.
 Épica: `pendente CEO` (D-1; o catálogo não contém M52).
 Producto fonte: [modulo-personal-colaboradores.md](../../product/modulo-personal-colaboradores.md). Departamento: [departamento-rh-recursos-humanos.md](../../product/departamento-rh-recursos-humanos.md) (DPT-05).
 
@@ -52,7 +52,7 @@ Convenção: "planeado" = não existe no código. Valor ou regra sem fonte = `[P
 |---|---|---|---|---|
 | G-TENANT | RLS por `coproperty_id` em tabelas de domínio não implementado; teste de fuga cruzada pendente | Bloqueia qualquer tabela de pessoal e GA | [critico-consolidado.md](../../programa/critico-consolidado.md) (`:25`, `:109`) | `en progreso` (conflito de estado com `:327`, ver C-5) |
 | G-RH-LABORAL | Copy de UI e exports sem prometer nómina ou PILA substituta | Bloqueia GA de DPT-05 e de M52 | [critico-consolidado.md](../../programa/critico-consolidado.md) (`:57`); [debate-chro](../../programa/debates/debate-chro.md) R5 | `abierto` |
-| G-RH-EVAL | Sem copy comercial de "evaluación" até P3 documentado | Bloqueia GA da avaliação (RN-6, RN-7) | `critico-consolidado.md` (`:58`) | `abierto` |
+| G-RH-EVAL | Sem copy comercial de "evaluación" até documento de copy aprovado (P3 da fonte de produto) | Bloqueia GA da avaliação (RN-6, RN-7) | `critico-consolidado.md` (`:58`) | `abierto` |
 | G-RH-TIME-ENGINE | Motor de tempo laboral (pack CST + Ley 2101) aprovado por Legal | Bloqueia qualquer cálculo de jornada usado para cobertura | `critico-consolidado.md` (`:61`); [ADR-007](../../architecture/adr/ADR-007-colombian-labor-time-engine.md) | `en progreso` |
 | G-RH-PAYROLL-EXPORT | Export para nómina de partner CO; não "nómina certificada" | M52 não exporta; export é de M39 | `critico-consolidado.md` (`:59`) | `abierto` |
 | G-DPA-GEO | Geolocalização de colaborador: opt-in, só turno ativo, default off | M52 não coleta localização | `critico-consolidado.md` (`:60`) | `abierto` |
@@ -260,7 +260,7 @@ Hoje não existe tabela de pessoal no Postgres. `apps/api/db/migrations/` conté
 | vendor_id | uuid | sim | Indireto | Só em `vendor` (M24) |
 | agent_id | uuid | sim | não | Só em `agent` (RN-13); registro do runtime (M42) |
 | funcion | text | sim | não | Só em `agent`; texto em es-CO (RN-13) |
-| country_code | char(2) | não | não | `CO` nesta fase |
+| country_code | char(2) | não | não | `CO` (dado, sem constante) |
 | full_name | text | não | sim | |
 | document_type | text | sim | sim | Valores por `country_code` (`[PENDENTE-ASESOR]`) |
 | document_number | text | sim | sim | Cifrado em repouso |
@@ -474,7 +474,7 @@ Jurisdição aplicável: `CO`.
 - Modelo `staff_members`, `staff_assignments`, `staff_teams`, `staff_role_catalog`, escala, competências e avaliação: sem constante de país.
 - Catálogo de roles, requisitos de cobertura, competências e rubricas: dado por `country_code`.
 - Regras de jornada, documento, retenção, competência e modelo de avaliação: `jurisdiction_rule`.
-- Dados de empregador (`employer_company_id`, `employer_coproperty_id`) e moeda: fora de M52 nesta fase.
+- Dados de empregador (`employer_company_id`, `employer_coproperty_id`) e moeda: fora de M52. D-39 (pendente CEO + CFO).
 
 ---
 
@@ -504,7 +504,7 @@ Lacunas: sem tabela, rota, contrato ou componente de pessoal; sem catálogo de e
 
 ## 10. Testes
 
-Testes planejados; nenhum foi criado nesta fase.
+Testes planejados; nenhum criado até a implementação.
 
 | ID | Teste | Cobre | Defeito que captura |
 |---|---|---|---|
@@ -562,7 +562,7 @@ Simulação com as 15 funções, uma linha por papel: posição sobre M52 e sobr
 | SD | M52: NFR herdados de M11; contexto de pessoal separado; M52 publica eventos e não escreve em M39 ou M11. Pânico: contexto de segurança (M21) escreve o incidente; M3 e M52 consomem por evento; latência medida em lab. Risco: latência de 3 s × 5 s sem medição. Condição: nenhum número de latência em copy antes da ata (D-21). | [debate-sd](../../programa/debates/debate-sd.md) (pânico via M3 L241, L260) | Médio |
 | SA | M52: escrita única de pessoal em M52; M39 e M11 leem por evento (outbox). Sem escrita direta de outro contexto em `staff_*`. Pânico: escrita única: M21 é dono de incidente e de `panic_events`; M3 e M52 só leem por evento. Risco: painel da portaria escrevendo no incidente. Condição: contrato de evento `security.panic.triggered.v1` em M21. | [plataforma…eventos.md](../../engineering/plataforma-comunicaciones-notificaciones-eventos.md); [M3](M3-porteria.md) L242 (pânico) | Médio |
 | DP | M52: sem fila síncrona para evento de cobertura (RN-10). Testes de fuga com dois conjuntos no mesmo banco. Pânico: acionamento fora de request path síncrono de MQTT; testes de broker isolados. Risco: teste de MQTT instável e falha silenciosa. Condição: broker de teste isolado (T-35). | [debate-dp](../../programa/debates/debate-dp.md); [M3](M3-porteria.md) L243, L173 (pânico) | Médio |
-| CPO | M52: roster e cuadrante no mesmo painel para admin PH; administrativo de conjunto como grupo visível. Tela de `staff` com turno próprio. Avaliação sem copy comercial até P3 (G-RH-EVAL). Pânico: um gesto, sem diálogo; portaria primeiro (demo); copy sem promessa. Risco: falso acionamento e fadiga de alarme. Condição: D-24 e D-27 fechados; NPS de portaria acompanhado (M3 L244). | [modulo-personal-colaboradores.md](../../product/modulo-personal-colaboradores.md); `critico-consolidado.md` (`:58`); [M3](M3-porteria.md) L244 (pânico) | Alto |
+| CPO | M52: roster e cuadrante no mesmo painel para admin PH; administrativo de conjunto como grupo visível. Tela de `staff` com turno próprio. Avaliação sem copy comercial até documento de copy aprovado (G-RH-EVAL). Pânico: um gesto, sem diálogo; portaria primeiro (demo); copy sem promessa. Risco: falso acionamento e fadiga de alarme. Condição: D-24 e D-27 fechados; NPS de portaria acompanhado (M3 L244). | [modulo-personal-colaboradores.md](../../product/modulo-personal-colaboradores.md); `critico-consolidado.md` (`:58`); [M3](M3-porteria.md) L244 (pânico) | Alto |
 | CFO | M52: não calcula nómina, custo de pessoal nem provisão. Custo de `management_company` é rateio fora do módulo (D-2). Export de nómina é G-RH-PAYROLL-EXPORT, não M52. Co-define umbrales dos agentes (D-15); contratação de terceiros para cobertura é HUMAN_ONLY (ADR-019 §3). Custo do agente é de runtime (M42), não de nómina. Pânico: sem receita direta. Custo de posto 24/7, central externa e dispositivo entra em D-23 e no custo total. Risco: custo de plantão 24/7 não previsto. Condição: CFO define custo do nível 2 antes de GA. | `critico-consolidado.md` (`:59`); [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md); [INFERÊNCIA] (sem fonte de custo de pânico); [M3](M3-porteria.md) L245 (custo de edge) | Médio |
 | COO | M52: cobertura mínima por puesto e alerta de hueco são o valor operacional. Administrativo de conjunto (atención, recepción, cartera de apoyo) tem fila própria, separada de M8 e M22. Sugere SLA de cobertura `[PENDENTE-ASESOR]` / D-n. Excepções de cobertura e reatribuição vão a admin PH com prazo (4.3). Cobertura 24/7 por agente é contínua (RN-17); handoff ao humano de plantão com contexto (RN-21). Pânico: portaria 24/7 como nível 1 quando houver posto; SLA em cifra de operação (4 h × 30 min); runbook de plantão. Risco: SLA de escalado de 30 min no runbook × 4 h no debate. Condição: D-21, D-22, D-23 e G-OPS. | [debate-coo](../../programa/debates/debate-coo.md); produto (escala); [M3](M3-porteria.md) L246, L266 (D-8) | Alto |
 | CMO | M52: sem impacto; M52 não tem copy de marketing. Nenhuma promessa de "gestión de talento" antes de G-RH-LABORAL. Pânico: copy "Botón de pánico" e "Señal enviada a seguridad" sem promessa de resposta; nenhum claim de "24/7" antes de D-22. Risco: marketing prometendo resposta. Condição: G-LEGAL-MKT (RN-32). | `critico-consolidado.md` (`:57`); [M3](M3-porteria.md) L247; [M21](M21-seguridad-conjunto.md) RN-15 | Baixo |
@@ -611,6 +611,13 @@ Conclusão: divergências em D-20 (atendimento humano), D-22 e D-23 (horário e 
 | D-30 | Origem e acionamento do pânico: residente (M21 `POST /v1/security/panic`, com residente se D-10 de M21) × "pânico só no app de Campo" × "Botón pánico" como serviço externo de M3. Decide quem pode acionar e se o residente entra no app. | [M21](M21-seguridad-conjunto.md) D-10 (L336); `departamento-seguridad-fisica.md:15`; `modulo-apps-moviles-nativas.md:47` | `pendente CEO` + CSO |
 | D-31 | Número e contato de emergência por país via `country_pack`; "123" é dado de CO. Copy de RN-32 depende de G-LEGAL-MKT. | [M21](M21-seguridad-conjunto.md) RN-04, RN-15 (L89, L100); [debate-cso](../../programa/debates/debate-cso.md) L263 | `pendente CEO` + Legal + asesor |
 | D-32 | Ordem de atendimento: portaria primeiro (M3) × supervisor primeiro (M21 RN-05 envia push ao supervisor). Decide o nível 1 de `panic_escalation_steps`. | [M3](M3-porteria.md) L244 × [M21](M21-seguridad-conjunto.md) RN-05 (L90) | `pendente CEO` + CSO + CPO |
+| D-33 | Fronteiras com outros módulos (M39, M11, M21, M3, M24, M43, M46, M10, M8, M22, M13): cada item da seção 14 é de outro módulo; M52 não implementa. | seção 1 (Não entra) e seção 3.2 | `pendente CEO` + CTO |
+| D-34 | Nómina, liquidação, PILA e export certificado: fora do produto nesta spec. | `critico-consolidado.md`; G-RH-PAYROLL-EXPORT | `pendente CEO` + CFO |
+| D-35 | Reclutamento e seleção: sem fonte no produto; fora de M52 até decisão de produto. | ausência de fonte no produto | `pendente CEO` |
+| D-36 | Biometria, geolocalização e reconhecimento facial de colaborador e no pânico: fora de M52. | G-DPA-BIO-STAFF, G-DPA-GEO, G-DPA-BIO; M21 | `pendente CEO` + DP + CSO |
+| D-37 | Marcação e folha de agente; responsabilidade civil e penal de agente: fora de M39 e de M52. | RN-17; Q-8 | `pendente CEO` + CHRO + Legal |
+| D-38 | Despacho automático de autoridades e chamada direta a 123 ou polícia pela plataforma. | M21 RN-04 | `pendente CEO` + CSO + Legal |
+| D-39 | Dados de empregador (`employer_company_id`, `employer_coproperty_id`) e moeda: fora de M52. | seção 5 | `pendente CEO` + CFO |
 
 ### 11.3 Conflitos de fonte
 
@@ -676,7 +683,7 @@ Conclusão: divergências em D-20 (atendimento humano), D-22 e D-23 (horário e 
 
 1. Duplicação de escala com M39 (marcación) e M11 (turnos de staff): mitigar com D-4, RN-9 e T-8.
 2. Vazamento entre conjuntos da mesma administradora (`management_company`): mitigar com RLS (ADR-001), RN-2 e T-3; depende de G-TENANT.
-3. Avaliação individual sem base laboral em CO: mitigar com G-RH-EVAL e Q-5; sem copy comercial até P3.
+3. Avaliação individual sem base laboral em CO: mitigar com G-RH-EVAL e Q-5; sem copy comercial até documento de copy aprovado.
 4. Atribuição de papel `cartera_apoyo` ou `compras_apoyo` virar acesso de fato a M8/M24: mitigar com D-5 e T-13.
 5. Agente com cargo e permissões sem segregação, sem handoff ou sem revisão humana executa ou aprova o que não deveria: mitigar com RN-15, RN-18, RN-21, T-20 e T-22; depende de G-AGENT-OPS e D-16.
 
@@ -686,21 +693,21 @@ Conclusão: divergências em D-20 (atendimento humano), D-22 e D-23 (horário e 
 
 ## 14. Fora de escopo
 
-- Marcación, reloj, turno realizado, excepciones e novedades: M39.
-- Ordens de trabajo e tarefas: M11. Incidentes, rondas, pánico e CCTV: M21.
-- Visitas e minuta de portería: M3.
-- Contrato, OC, factura e pagamento de proveedor: M24. Portal de proveedor: M43.
-- Ata, convocatoria, quórum e secretaría de asamblea: M46 e M10.
-- Cuotas, estados de cuenta e cobranza de cartera: M8. Expedientes e processo jurídico: M22. Libro contable, DIAN e NIIF: M13.
-- Nómina, liquidação, PILA e export certificado para nómina: fora do produto (G-RH-PAYROLL-EXPORT).
-- Reclutamento e seleção: sem fonte no produto; não entra.
-- Biometria de colaborador e geolocalização: G-DPA-BIO-STAFF e G-DPA-GEO.
+- Marcação, reloj, turno realizado, excepciones e novedades: M39. D-33.
+- Ordens de trabajo e tarefas: M11. Incidentes, rondas, pânico e CCTV: M21. D-33.
+- Visitas e minuta de portería: M3. D-33.
+- Contrato, OC, factura e pagamento de proveedor: M24. Portal de proveedor: M43. D-33.
+- Ata, convocatoria, quórum e secretaría de asamblea: M46 e M10. D-33.
+- Cuotas, estados de cuenta e cobranza de cartera: M8. Expedientes e processo jurídico: M22. Libro contable, DIAN e NIIF: M13. D-33.
+- Nómina, liquidação, PILA e export certificado para nómina: fora do produto (G-RH-PAYROLL-EXPORT). D-34.
+- Reclutamento e seleção: sem fonte no produto; fora de M52. D-35.
+- Biometria de colaborador e geolocalização: G-DPA-BIO-STAFF e G-DPA-GEO. D-36.
 - Desligamento, sanción e dictamen laboral: não executados por agente; HUMAN_ONLY proposto (D-11 a D-13).
-- Marcación e folha de agente: fora de M39 e de M52 (RN-17). Responsabilidade civil e penal de agente: fora de M52 (Q-8).
-- Despacho automático de autoridades e ligação a 123 ou polícia pela plataforma: fora de produto (M21 RN-04).
+- Marcación e folha de agente: fora de M39 e de M52 (RN-17). Responsabilidade civil e penal de agente: fora de M52 (Q-8). D-37.
+- Despacho automático de autoridades e ligação a 123 ou polícia pela plataforma: fora de produto (M21 RN-04). D-38.
 - Sirena, relé e alarme audível no apartamento do residente: fora de M21 e M52 até D-25.
 - Rastreamento contínuo de residente: fora; só localização no acionamento (D-26).
-- Reconhecimento facial ou biometria no pânico: fora (G-DPA-BIO).
+- Reconhecimento facial ou biometria no pânico: fora (G-DPA-BIO). D-36.
 - Central de monitoramento externa e seu contrato: M24 (`vendor`); D-23 decide o modelo.
 
 ---

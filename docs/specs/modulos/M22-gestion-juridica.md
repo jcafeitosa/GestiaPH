@@ -1,10 +1,10 @@
 # M22 Gestión jurídica: spec técnica
 
 Status de evidência: `spec-only`. Nada de M22 está implementado no repo (seção 9).
-Status de preparação: `bloqueado` (gates G-LEGAL-OPS, G-LEGAL-COBRANZA e G-LEGAL-MSA sem dictamen; ver seção 2).
+Status de preparação: `bloqueado` (gates G-LEGAL-OPS, G-LEGAL-COBRANZA e G-LEGAL-MSA sem dictamen; D-1 a D-14 pendentes; ver seção 2).
 Jurisdição: `CO` (Colômbia). Brasil fica fora do produto (`exceto Brasil`); nenhum requisito, termo ou integração brasileira.
 Épica: `E6 ext.` segundo `docs/programa/catalogo-modulos.md:59,109`; a spec anterior dizia `E5 ext.` (D-1).
-Fase de produto: `accepted` (`docs/product/modulo-gestion-juridica.md:3`; `docs/product/modulo-dashboard-asesoria-juridica-cobranza.md:3,10`).
+Estado de produto: `accepted` (`docs/product/modulo-gestion-juridica.md:3`; `docs/product/modulo-dashboard-asesoria-juridica-cobranza.md:3,10`).
 
 Esta spec não é parecer jurídico. Toda regra legal, plazo, porcentaje ou franja horária sem fonte citada aparece como `[PENDENTE-ASESOR]` e vira pergunta (seção 12).
 
@@ -28,7 +28,7 @@ Entra:
 - Escalada: PQRS (M5) e comparendo (M25) → expediente M22.
 - Export ZIP probatorio com disclaimer (sem garantizar valor probatorio, `modulo-gestion-juridica.md:55`).
 
-Fora de escopo nesta fase: seção 14.
+Exclusões do sistema: seção 14 (D-10, D-13, D-14).
 
 Público: administrador PH (DB-B), director L1 (DB-A), consejo (lectura de expedientes sensíveis; aprobação de judicial), abogado externo invitado (sem acceso a cartera), administradora proveedora (modo A).
 
@@ -225,6 +225,25 @@ Uma linha por papel. "Sem impacto" só quando o papel não tem efeito em M22.
 | Legal | Requer asesor externo CO; nenhum parecer neste documento; perguntas Q-1 a Q-11 | Alto | `debate-legal.md:5`; `brief-revision-asesor-legal-co.md`; G-LEGAL-OPS, G-LEGAL-COBRANZA. |
 | Crítico | Ver objeções C-1 a C-5 abaixo | Alto | `debate-critic.md`. |
 
+Decisões (D-n):
+
+| ID | Decisão | Dono | Estado |
+| --- | --- | --- | --- |
+| D-1 | Épica do M22: `E6 ext.` (`catalogo-modulos.md:59,109`) ou `E5 ext.` (spec anterior). | CEO | `pendente CEO` |
+| D-2 | ID M22: "Gestión jurídica" (`catalogo-modulos.md:59`) × "Pasarela" (`:252`) × "Bitácora operativa" (`debate-cso.md:15`). | CEO | `pendente CEO` |
+| D-3 | Rotas do centro jurídico: `/centro-juridico` (catálogo) × `/director/centro-juridico` e `/admin/centro-juridico` (produto). | CTO + CPO | `pendente CEO` |
+| D-4 | Estado de G-LEGAL-COBRANZA (`en progreso` × `abierto`) e de G-LEGAL-MKT entre as duas tabelas de `critico-consolidado.md`. | CEO | `pendente CEO` |
+| D-5 | Modo de proveedor A/B/C e política de cobro judicial com acta. | CEO + CCO | `pendente CEO` |
+| D-6 | Roles `legal_ops_l1`, `legal_external` e `consejo` ausentes de `roles.ts`. | CTO + CEO | `pendente CEO` |
+| D-7 | Export ZIP inclui bitácoras M21 (controle de acesso); termo `radicado` colide com incidente de M21. | CSO | `pendente CSO` |
+| D-8 | Ventanas 90/60/30 são de produto, não plazos legais; texto "Verificar con asesor jurídico" (RN-4). | Asesor CO (via Legal) | `pendente asesor` |
+| D-9 | Honorarios com tope: base, moeda do `country_pack` e faturação por provedor. | CFO | `pendente CFO` |
+| D-10 | Exclusões da §14 (asesoría automatizada, embargo simulado, scoring externo, "Cumple Ley 675", presentación en juzgados) como exclusões permanentes do sistema. | CEO + Legal | `pendente CEO` |
+| D-11 | Retenção e custódia de expedientes judiciais e de convivência (Q-9). | Asesor CO + DP | `pendente asesor` |
+| D-12 | Export com link assinado de vida curta; `platform_operator` sem acesso a conteúdo (proposta). | CEO + SA | `pendente CEO` |
+| D-13 | Certificação de administradora ou de abogado fora do sistema (M28 não certifica; `debate-legal.md:213`). | CEO | `pendente CEO` |
+| D-14 | Cobro automático em conta sem mandato expreso do residente fora do sistema. | CEO + Legal | `pendente CEO` |
+
 Objeções do Crítico:
 - C-1: judicial sem acta vira ação sem autorização. Bloquear no servidor (T-1), não só na UI.
 - C-2: "recuperación garantizada" e "Cumple Ley 675" induzem promessa sem base. Proibidos em copy (T-6; seção 14).
@@ -267,15 +286,15 @@ Perguntas exatas ao asesor externo. Dono de todas: `Asesor legal CO (via Legal)`
 4. Dependência de M16 (adjuntos e export) e de M10/M36 (acta de judicial).
 5. Ley 2300: texto citado no produto, não traduzido em regra de código sem dictamen (R50).
 
-## 14. Fora de escopo nesta fase
+## 14. Fora de escopo do sistema
 
-- Asesoría jurídica automatizada e redação automática de demandas sem revisão humana.
-- Embargo ou notificação judicial simulada no app; sustituto de notificaciones judiciales fora do canal oficial.
-- Cobro automático em conta sem mandato expreso do residente.
-- Scoring crediticio externo sem DPA.
-- "Cumple Ley 675" em expedientes e copy.
-- Presentación en juzgados.
-- Certificação de administradora ou de abogado (M28 não certifica, `debate-legal.md:213`).
+- Asesoría jurídica automatizada e redação automática de demandas sem revisão humana (D-10).
+- Embargo ou notificação judicial simulada no app; sustituto de notificaciones judiciales fora do canal oficial (D-10).
+- Cobro automático em conta sem mandato expreso do residente (D-14).
+- Scoring crediticio externo sem DPA (D-10).
+- "Cumple Ley 675" em expedientes e copy (C-2; D-10).
+- Presentación en juzgados (D-10).
+- Certificação de administradora ou de abogado (M28 não certifica, `debate-legal.md:213`; D-13).
 
 ## 15. Backlog (IDs `M22-<n>`)
 

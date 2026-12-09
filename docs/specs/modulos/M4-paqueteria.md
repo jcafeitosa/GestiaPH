@@ -2,7 +2,7 @@
 
 Fuente canónica de producto: [modulo-paqueteria-correspondencia.md](../../product/modulo-paqueteria-correspondencia.md) (`status: accepted`, `owner_decision: CEO 2026-12-08`). El duplicado [modulo-paqueteria.md](../../product/modulo-paqueteria.md) no se usa como fuente de estados (ver D-2).
 
-Estado de preparación: **bloqueado** (D-1, D-2, D-3, D-8 y D-9 pendientes de CEO; D-7 pendiente de asesor).
+Estado de preparação: **bloqueado** (D-1, D-2, D-3, D-8, D-9, D-13, D-14 y D-15 pendientes de CEO; D-7 pendiente de asesor).
 Estado de evidencia: **fixture** (un único `GET /v1/parcels/pending` sobre datos de desarrollo; sin escritura, sin estados, sin tabla).
 
 ## Bloqueios
@@ -30,11 +30,11 @@ Estado de evidencia: **fixture** (un único `GET /v1/parcels/pending` sobre dato
 - Bitácora de quién recibió y entregó.
 - Operación offline en App/PWA de campo (requisito de aceptación E1, ver RN-10).
 
-**No entra:** gestión de courier externo ni integración con API de transportadoras; facturación logística; retención legal aduanera; cobro contra entrega (cartera, M8); OCR de guías (fase 2, con confirmación humana); sensor de casillero M12 (solo el duplicado lo menciona).
+**No entra (módulo dono):** cobro contra entrega (cartera, M8); sensor de casillero (M12; solo el duplicado lo menciona, D-2). Itens fora do sistema: ver seção 14.
 
 **Público:** P-ADM, P-COP, P-AUTO, P-CAM, P-OTR (según frontmatter canónico). **Épica:** E1 (extensión), prioridad P1 según [catalogo-modulos.md:30](../../programa/catalogo-modulos.md).
 
-**Jurisdicción:** `CO` (fase actual). Expansión prevista: América Latina sin Brasil; cada país requiere ADR propia y revisión de gates legales (ver README, sección «Jurisdição (multi-país)»).
+**Jurisdicción:** `CO` (implementación actual). Expansión prevista: América Latina sin Brasil (D-16); cada país requiere ADR propia y revisión de gates legales (ver README, sección «Jurisdição (multi-país)»).
 
 ## Atores e permissões
 
@@ -80,7 +80,7 @@ Nota: hoy `handleListParcels` acepta `PORTERIA` y `ADMIN_PH` (`apps/api/src/modu
 
 ## Modelo de dados
 
-Todas las tablas son **planeadas**; no existen en `apps/api/db/migrations/` (solo `0000_better_auth_core.sql`, `0001_tenant_rls.sql`) ni en `apps/api/src/db/schema.ts`. Clave de tenant: `coproperty_id` con RLS (ADR-001). Entidades con regla o valor de jurisdicción llevan `country_code` (ISO 3166-1 alpha-2; `CO` en esta fase).
+Todas las tablas son **planeadas**; no existen en `apps/api/db/migrations/` (solo `0000_better_auth_core.sql`, `0001_tenant_rls.sql`) ni en `apps/api/src/db/schema.ts`. Clave de tenant: `coproperty_id` con RLS (ADR-001). Entidades con regla o valor de jurisdicción llevan `country_code` (ISO 3166-1 alpha-2; `CO` hoy).
 
 **`parcels`** (planeada)
 
@@ -88,7 +88,7 @@ Todas las tablas son **planeadas**; no existen en `apps/api/db/migrations/` (sol
 | --- | --- | --- | --- | --- |
 | id | uuid | não | não | PK |
 | coproperty_id | uuid | não | não | tenant, RLS |
-| country_code | char(2) | não | não | ISO 3166-1; `CO` en fase actual |
+| country_code | char(2) | não | não | ISO 3166-1; `CO` hoy |
 | unit_id | uuid | sim | não | nulo = «Sin identificar» (RN-6) |
 | recipient_free_text | text | sim | sim | búsqueda manual |
 | carrier_label | text | sim | não | texto libre |
@@ -225,6 +225,10 @@ Debate simulado con la equipe completa. No es decisión del CEO (ver [debate-cto
 | D-10 | App Campo nativa depende de G-MOBILE-STORE; owner conflicto CPO + CTO. | [cluster-hardware-movel-integraciones.md](../../programa/gates/cluster-hardware-movel-integraciones.md) | `pendente CEO` | CEO |
 | D-11 | Tablas planeadas con RLS por `coproperty_id`; `Idempotency-Key` en escrituras de custodia; eventos sin PII. | ADR-001, ADR-020 | `aceita` (engenharia) | CTO |
 | D-12 | Formato de error: repo usa `{ error, message }` (`tenant/errors.ts:32-40`); M8 usa otro formato. Adoptar el del repo. | `apps/api/src/tenant/errors.ts:32-40` | `aceita` (engenharia) | CTO |
+| D-13 | OCR de guías con confirmação humana: "fase 2" en el texto de escopo de esta spec; sin fuente de producto localizada [INFERÊNCIA]. Fuera del escopo hasta decisión. | Spec M4 (sin fuente localizada) [INFERÊNCIA] | `pendente CEO` | CEO + CPO |
+| D-14 | Integración con API de transportadoras, tracking externo y gestión de courier externo: sin promesa de tracking externo. | [debate-cmo.md:57,235-240](../../programa/debates/debate-cmo.md) | `pendente CEO` | CEO + CMO |
+| D-15 | Facturación logística y retención legal aduanera: fuera de escopo en la fuente; sin módulo dueño localizado [INFERÊNCIA]. | [modulo-paqueteria.md](../../product/modulo-paqueteria.md) (fuera de escopo, CFO) | `pendente CEO` | CEO + CFO |
+| D-16 | Brasil (`BR`) fuera de escopo de producto, de datos y de diseño; ningún acceso, ruta o campo brasileño. | `docs/specs/modulos/README.md`, sección Jurisdição | `aceita` (dueño CEO; aceptación explícita no localizada [INFERÊNCIA]) | CEO |
 
 **Objeções do Crítico:** C-1 a C-5 arriba, sin resolver. Ver riesgos.
 
@@ -248,14 +252,13 @@ Debate simulado con la equipe completa. No es decisión del CEO (ver [debate-cto
 4. **R-4 — Estados de gates y ADR inconsistentes:** G-TENANT, G-OPS, G-DPA-BIO aparecen con dos estados en `critico-consolidado.md`. Mitigación: Q-6.
 5. **R-5 — Canal WhatsApp sin opt-in:** notificación por canal no habilitado. Mitigación: RN-11 y D-9.
 
-## Fora de escopo nesta fase
+## Fora de escopo
 
-- Integración con API de transportadoras y tracking externo.
-- Cobro contra entrega y facturación logística (M8 y M-facturación).
-- Retención legal aduanera.
-- OCR de guías (fase 2).
-- Sensor de casillero M12 (solo en el duplicado).
-- Biometría en portería (fuera de G-DPA-BIO).
+- Integração com API de transportadoras, tracking externo e gestão de courier externo. Dono: CEO + CMO. Estado: `pendente CEO` (D-14).
+- Facturación logística e retención legal aduanera. Dono: CEO + CFO. Estado: `pendente CEO` (D-15).
+- OCR de guías com confirmação humana. Dono: CEO + CPO. Estado: `pendente CEO` (D-13).
+- Biometria em portería, fora de G-DPA-BIO (foto segue D-8). Dono: CEO + Legal. Estado: `pendente CEO` (D-8).
+- Brasil (`BR`): ver D-16. Dono: CEO. Estado: `aceita` (D-16).
 
 ## Backlog (IDs `<ID>-<n>`)
 

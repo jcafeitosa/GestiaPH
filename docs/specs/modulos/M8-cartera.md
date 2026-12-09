@@ -1,8 +1,8 @@
 # M8 Cartera: especificação técnica
 
 Status de evidência: `spec-only`. Não existe módulo de cartera no código.
-Status de preparação: `bloqueado` (decisões D-1, D-2 e gates abaixo).
-Jurisdição aplicável: `CO` (fase atual). Expansão prevista para América Latina, exceto Brasil; ver Requisitos não funcionais, seção "Jurisdição (multi-país)".
+Status de preparação: `bloqueado` (decisões pendentes: D-1 (CEO + contador) e D-2 (CEO + asesor); gates abaixo).
+Jurisdição aplicável: `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (D-9); ver Requisitos não funcionais, seção "Jurisdição (multi-país)".
 
 Única evidência de implementação relacionada: o webhook Wompi (M9) valida checksum e não persiste nada (`apps/api/src/payments/wompi-routes.ts:98-106`, `TODO(cartera)` em `:108`). A rota de webhook é `POST /v1/webhooks/wompi` (`apps/api/src/app.ts:185`). O stub `apps/api/src/integrations/openbot/tools.ts:33-37` devolve `delinquent_units: 0` fixo e `note_es_co: "Stub E5: cartera M8 pendiente."`: é fixture, não produto.
 
@@ -18,13 +18,13 @@ Liberação: nenhuma linha de código de cartera de produção antes de G-TENANT
 
 ## Escopo
 
-Entra: cargos por unidad (cuota de administración y extraordinarias aprobadas), estado de cuenta por unidad y por residente, aplicación de pagos a cargos (`LedgerAllocation`), aging y clasificación de mora, acuerdos de pago (P2), consolidado por copropiedad para la administradora.
+Entra: cargos por unidad (cuota de administración y extraordinarias aprobadas), estado de cuenta por unidad y por residente, aplicación de pagos a cargos (`LedgerAllocation`), aging y clasificación de mora, acuerdos de pago y pagos parciales, consolidado por copropiedad para la administradora.
 
-Não entra: cobranza judicial (M22), cobranza automática sin política aprobada, scoring externo, reporte a centrales de riesgo, factura electrónica DIAN (M13), asiento contable (M13).
+Não entra (módulo dono ou §14): cobranza judicial (M22); cobranza automática sin política aprobada (RN-5, D-2, G-LEGAL-COBRANZA); factura electrónica DIAN y asiento contable (M13). Scoring externo e reporte a centrales de riesgo: §14.
 
 Fonte de escopo: `docs/product/modulo-pagos-residente.md:11-14,78-82` (conceptos y entidades), `docs/product/modulo-dashboard-asesoria-juridica-cobranza.md:136-153` (embudo y transiciones).
 
-Épica: E3. Fases: P1 lectura + pagos aplicados; P2 acuerdos y pagos parciales (`modulo-pagos-residente.md:124-125`).
+Épica: E3. Sequência de entrega: P1 lectura + pagos aplicados; P2 acuerdos y pagos parciales (`modulo-pagos-residente.md:124-125`). As duas etapas estão em escopo.
 
 ## Atores e permissões
 
@@ -75,7 +75,7 @@ Tabelas planejadas (proposta de engenharia, `D-7`):
 
 Chave de tenant: `coproperty_id` com RLS (G-TENANT). Sem RLS, nenhuma das tabelas acima pode ir a produção.
 
-`country_code` (`char(2)`, ISO 3166-1 alpha-2, não nulo; `CO` nesta fase) nas quatro tabelas abaixo, por carregarem valor monetário e regra de jurisdição. A coluna `coproperties.country_code` é adição de M1-1 (`M1-directorio.md:70`).
+`country_code` (`char(2)`, ISO 3166-1 alpha-2, não nulo; `CO` hoje) nas quatro tabelas abaixo, por carregarem valor monetário e regra de jurisdição. A coluna `coproperties.country_code` é adição de M1-1 (`M1-directorio.md:70`).
 
 Estados do aging (`status` derivado, não armazenado): `al_dia`, `mora_1_30`, `mora_31_60`, `mora_61_90`, `prejuridico`, `judicial`, `acuerdo` (ver D-2).
 
@@ -112,7 +112,7 @@ Todas as escritas financeiras exigem `Idempotency-Key`. Formato de erro: `{ erro
 
 ## Jurisdição (multi-país)
 
-Jurisdição aplicável: `CO`, fase atual. Expansão para América Latina exceto Brasil (`BR`) exige ADR própria e revisão de gates legais por país ([README](README.md), seção "Jurisdição (multi-país)").
+Jurisdição aplicável: `CO`, implementação atual. Expansão para América Latina exceto Brasil (`BR`, D-9) exige ADR própria e revisão de gates legais por país ([README](README.md), seção "Jurisdição (multi-país)").
 
 - Específico da Colômbia, não reutilizável sem adaptação:
   - Ley 675 de 2001 (propiedad horizontal): cuotas de administración e extraordinarias aprobadas. Artigos e regra de cálculo: `[PENDENTE-ASESOR]` (Q-7).
@@ -183,6 +183,9 @@ Decisões:
 | D-6 | Reverso só para contador, com motivo. | `modulo-pagos-residente.md:88` | `aceita` |
 | D-7 | Montos em centavos `bigint`; tablas propuestas acima. | proposta CTO, alinhada a Wompi | `aceita` (engenharia) |
 | D-8 | `AccountStatement` como leitura derivada no P1. | proposta SD/SA | `aceita` (engenharia) |
+| D-9 | Brasil (`BR`) fora de escopo de produto, de dados e de design; nenhum acesso, rota ou canal brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; aceite explícito não localizado [INFERÊNCIA]) |
+| D-10 | Scoring externo fora do sistema. | [INFERÊNCIA]: lista "Não entra" da versão anterior deste arquivo; sem fonte de decisão localizada | `pendente CEO` (+ asesor, Q-8) |
+| D-11 | Reporte a centrales de riesgo fora do sistema. | [INFERÊNCIA]: lista "Não entra" da versão anterior; base legal em Q-8 | `pendente CEO` + asesor (Q-8, [PENDENTE-ASESOR]) |
 
 Objeções do Crítico (C-n):
 - C-1: pagar sem RLS (G-TENANT) expõe saldos entre copropiedades. Bloqueio de produção.
@@ -200,6 +203,7 @@ Objeções do Crítico (C-n):
 | Q-5 | ¿Qué franjas horarias de contacto de cobranza aplican bajo Ley 2300/2023? | asesor legal |
 | Q-6 | ¿Qué condiciones de autorización judicial y honorarios (`fee_per_collection_case`) son válidas? | asesor legal (G-LEGAL-COBRANZA) |
 | Q-7 | ¿Qué artículos de la Ley 675 de 2001 rigen las cuotas de administración y extraordinarias (base, aprobación y regla de cálculo) para la cobranza de M8? | asesor legal |
+| Q-8 | ¿Scoring externo y reporte a centrales de riesgo entran en el sistema? (D-10, D-11) | CEO + asesor legal |
 
 ## Riscos e dependências (máx 5)
 
@@ -209,9 +213,11 @@ Objeções do Crítico (C-n):
 4. G-LEGAL-COBRANZA: estados de cobranza e honorarios precisam texto aprobado.
 5. Ley 2300: franjas de contacto são texto de producto, não validez jurídica.
 
-## Fora de escopo nesta fase
+## Fora de escopo
 
-Cobranza judicial (M22), scoring externo, reporte a centrales de riesgo, cobranza automática por WhatsApp sin política (depende de ADR-020), integración contable (M13), factura DIAN.
+- Brasil (`BR`): nenhuma regra, dado ou canal brasileiro. Dono: CEO. Estado: `aceita` (D-9).
+- Scoring externo: dono CEO. Estado: `pendente CEO` (D-10; Q-8).
+- Reporte a centrales de riesgo: dono CEO + asesor legal. Estado: `pendente CEO` (D-11; Q-8, [PENDENTE-ASESOR]).
 
 ## Backlog (IDs `<ID>-<n>`)
 

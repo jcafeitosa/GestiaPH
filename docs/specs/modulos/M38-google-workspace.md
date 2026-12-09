@@ -1,7 +1,7 @@
 # M38 Google Workspace L1/L2: especificação técnica
 
 Status de evidência: `spec-only`. Sem código de OAuth, Gmail, Calendar ou Drive.
-Status de preparação: `bloqueado` (G-GOOGLE-WORKSPACE aberto; D-1, D-2, D-5 pendentes).
+Status de preparação: `bloqueado` (G-GOOGLE-WORKSPACE aberto; D-1, D-2, D-4 (L1), D-5, D-6, D-8 e D-9 a D-14 pendentes).
 Jurisdição aplicável: `CO` (fase atual). Ver "## Jurisdição (multi-país)".
 
 Evidência verificada:
@@ -14,7 +14,7 @@ Evidência verificada:
 
 Entra: conexão OAuth separada para L1 (administradora, `management_company_id`, DB-A) e L2 (conjunto, `coproperty_id`, DB-B), com Gmail, Calendar e Drive; matriz CRUD por âmbito; taxonomia Drive; documentos oficiais com `drive_file_id`; deep link de tela (`?tab=correo|agenda|documentos|permisos`).
 
-Não entra: domain-wide delegation (DWD) para L2; OAuth misto (L1 e L2 no mesmo token); iframe do Gmail; operação de correio dentro do GestiaPH (só deep link); export de correio; Google Vault; IMAP massivo; binário canônico no Drive por padrão.
+Não entra: domain-wide delegation (DWD) para L2 (D-4); OAuth misto, com L1 e L2 no mesmo token (D-9); iframe do Gmail (D-10); operação de correio, dentro do GestiaPH ou de terceiros, só deep link (D-14); export de correio e IMAP massivo (D-11); Google Vault (D-12); binário canônico no Drive por padrão (D-13).
 
 Público: P-ADM (DB-A, L1); P-COP e P-AUTO (DB-B, L2); P-CON (leitura de documentos oficiais). Shell planejado: `/director/google` (DB-A) e `/admin/google` (DB-B).
 
@@ -189,6 +189,13 @@ D-n:
 | D-6 | Indexação de Gmail sob Ley 1581 e DPA Google | R38; G-GOOGLE-WORKSPACE | `pendente asesor` |
 | D-7 | Escopo `drive.file` como padrão | ADR-018 | `aceita` |
 | D-8 | Quem aprova a conexão L1 (director ou admin PH) | `modulo-google-workspace-conjunto.md`; M52 D-14 | `pendente CEO` |
+| D-9 | OAuth misto (L1 e L2 no mesmo token) fora do sistema; tokens separados por L1 e L2 | RN-9; M38-2 | `pendente CTO` + CEO |
+| D-10 | iframe do Gmail fora do sistema | seção 1 e 14 | `pendente CEO` + CPO |
+| D-11 | Export de correio e IMAP massivo fora do sistema | seção 1 e 14 | `pendente CEO` + Legal |
+| D-12 | Google Vault fora do sistema | seção 1 e 14 | `pendente CEO` + Legal |
+| D-13 | Binário canônico no Drive por padrão fora do sistema | seção 1 e 14 | `pendente CTO` + CEO |
+| D-14 | Operação de correio, dentro do GestiaPH ou de terceiros: só deep link | seção 1 e 14 | `pendente CEO` + CPO |
+| D-15 | Agente conectando ou alterando conexão Google | RN-9; ADR-019 §3 | `aceita` |
 
 Objeções do Crítico:
 - C-1: sem trilha de conexão e de matriz, não há como provar isolamento L1/L2 (RN-1, RN-4). NO-GO até T-1 e T-3 passarem.
@@ -211,9 +218,16 @@ Objeções do Crítico:
 4. Divergência de rotas entre doc e código (D-1).
 5. Custo de add-on pago e quotas de Google (D-5).
 
-## 14. Fora de escopo nesta fase
+## 14. Fora de escopo
 
-Domain-wide delegation para L2; iframe do Gmail; export de correio; operação de correio de terceiros; Google Vault; binário canônico no Drive por padrão; indexação de Gmail sem RN-8; agente conectando conta.
+- Domain-wide delegation para L2 (D-4; `aceita` para L2).
+- iframe do Gmail (D-10; `pendente CEO`).
+- Export de correio e IMAP massivo (D-11; `pendente CEO`).
+- Operação de correio, de terceiros ou dentro do GestiaPH (D-14; `pendente CEO`).
+- Google Vault (D-12; `pendente CEO`).
+- Binário canônico no Drive por padrão (D-13; `pendente CEO`).
+- Indexação de Gmail sem RN-8 (D-6; `pendente asesor`).
+- Agente conectando conta (D-15; `aceita`, ADR-019 §3).
 
 ## 15. Backlog
 

@@ -1,15 +1,15 @@
 # M17 — Encuestas y votación ligera
 
-> Estado de preparación: **bloqueado** (G-LEGAL-ASM y G-TENANT abiertos; disclaimer depende de Legal).
+> Estado de preparación: **bloqueado** (G-LEGAL-ASM y G-TENANT abiertos; disclaimer depende de Legal). Dueño: CEO (D-1 a D-9, Q-1, Q-2, Q-8); asesor legal (Q-3 a Q-7); CTO (Q-9).
 > Estado de evidencia: **spec-only** (no hay rutas, tablas, contratos ni UI de encuesta en el repositorio).
-> Jurisdicción: **CO** (fase actual). Locale `es-CO`, zona horaria `America/Bogota`.
+> Jurisdicción: **CO**. Locale `es-CO`, zona horaria `America/Bogota`.
 > Fuente de producto: [modulo-encuestas-votacion-ligera.md](../../product/modulo-encuestas-votacion-ligera.md) (estado draft).
 
 ## 1. Escopo
 
 M17 permite a administración y consejo consultar a residentes y copropietarios mediante sondeos y votaciones simples fuera de asamblea. Cubre creación, publicación, voto único por unidad, cierre por fecha y resultados agregados.
 
-Fuera de escopo: quórum legal, acta, decisiones que la Ley 675 exige en asamblea (ver [M10-asambleas.md](M10-asambleas.md)). M17 no sustituye a M10 y no produce efectos de asamblea.
+Límite de efecto: quórum legal, acta y decisiones de asamblea pertenecen a M10 (ver sección 14, D-6). M17 no sustituye a M10 y no produce efectos de asamblea. Referencia: [M10-asambleas.md](M10-asambleas.md).
 
 Motivación: DPT-12 asigna «Encuestas sin quórum legal» a M17 ([departamento-gobierno-asambleas.md](../../product/departamento-gobierno-asambleas.md)); el playbook de crisis usa M17 para encuesta post-crisis ([playbook-comunicacion-crisis-ph.md:25,71](../../ops/playbook-comunicacion-crisis-ph.md)).
 
@@ -181,6 +181,10 @@ Conflictos de fuente (D-n):
 - D-3: unidad vs persona — product default por unidad; RBAC da voto a `consejero`. `pendente CEO`.
 - D-4: cambio de voto — product `allow_change: true`; spec rechaza segundo voto. `pendente CEO`.
 - D-5: fase — catálogo P2 vs product P1 (sondeo + simple). `pendente CEO`.
+- D-6: Quórum legal, acta, mayorías y asamblea virtual fuera de M17 (M10, M36; dueño CEO). `pendente CEO`.
+- D-7: Firma electrónica de resultados fuera de M17 (G-LEGAL-ESIGN, M36; dueño CEO). `pendente CEO`.
+- D-8: CSAT de SAC fuera de M17 (M33; dueño CEO). `pendente CEO`.
+- D-9: Pagos o cobro fuera de M17 (M8, M9; dueño CEO). `pendente CEO`.
 
 ## 12. Perguntas (Q-n) con dueño
 
@@ -206,10 +210,10 @@ Conflictos de fuente (D-n):
 
 ## 14. Fuera de escopo
 
-- Quórum, acta, mayorías, asamblea virtual (M10, M36).
-- Firma electrónica de resultados (G-LEGAL-ESIGN, M36).
-- CSAT de SAC (M33).
-- Pagos o cobro (M8, M9).
+- Quórum, acta, mayorías y asamblea virtual (M10, M36): D-6.
+- Firma electrónica de resultados (G-LEGAL-ESIGN, M36): D-7.
+- CSAT de SAC (M33): D-8.
+- Pagos o cobro (M8, M9): D-9.
 
 ## 15. Backlog
 

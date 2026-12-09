@@ -1,7 +1,7 @@
 # M45 Tesorería del consejo y fondos especiales
 
 Status de evidência: `spec-only`
-Preparação: `bloqueado` (D-R1 pendente CEO e CTO; G-FIN-RECON; G-FISC; G-TENANT; documento de produto incompleto)
+Preparação: `bloqueado` (D-1 a D-6, D-R1, D-R2 e D-R5 pendentes; G-FIN-RECON; G-FISC; G-TENANT; G-PAY; M36 em PostgreSQL; documento de produto incompleto).
 Épica: E4 ext. · Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (linha 81; gate "—") · Prioridade: P2
 Fontes: [modulo-tesoreria-consejo-fondos-m45.md](../../product/modulo-tesoreria-consejo-fondos-m45.md) (stub, `status: draft`); [modulo-tesoreria-caja-menor-fondos.md](../../product/modulo-tesoreria-caja-menor-fondos.md); [analise-receitas-condominio.md](../../programa/analise-receitas-condominio.md)
 
@@ -9,7 +9,7 @@ Fontes: [modulo-tesoreria-consejo-fondos-m45.md](../../product/modulo-tesoreria-
 
 **Entra:** sub-ledger do tesorero do consejo para fundos especiais: fundo de imprevistos e cotizações extraordinárias aprovadas em assembleia (M10); registro de movimentos; saldo por fundo; visão do tesorero; conciliação com M35 por papel distinto.
 
-**Não entra:** fundos de reserva e rendimentos de investimentos (até decisão D-R5 da análise de receitas); cobrança de cotas ordinárias (M8, M9); caixa menor e fundo rotativo de obra (M13, documento próprio); pagamento direto a fornecedor (M24, M9, M53); contabilidade geral (M13).
+**Não entra:** fundos de reserva e rendimentos de investimentos (D-1, D-R5); cobrança de cotas ordinárias (M8, M9); caixa menor e fundo rotativo de obra (M13, documento próprio); pagamento direto a fornecedor (M24, M9, M53); contabilidade geral (M13).
 
 **Público:** tesorero_consejo (registra e vê o sub-ledger); presidente e consejero (leitura e aprovação em dupla); revisor_fiscal e accountant (leitura para auditoria); administradora (registro de cotização aprovada).
 
@@ -183,7 +183,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | Escopo: imprevistos e extraordinárias; fundos de reserva fora até D-R5 | `analise-receitas-condominio.md` (R8) | pendente CEO + CFO |
+| D-1 | Escopo: imprevistos e extraordinárias; fundos de reserva fora do módulo | `analise-receitas-condominio.md` (R8); D-R5 | pendente CEO + CFO |
 | D-2 | M45 em módulo próprio; extensão de M8 rejeitada (mistura cotas de residentes com fundos do consejo) | `modulo-tesoreria-consejo-fondos-m45.md` | pendente CEO + CTO |
 | D-3 | Dupla aprovação de saída e reversão: quais papéis do consejo | M53 RN-6, RN-11 | pendente CEO + asesor |
 | D-4 | Titular da conta bancária do fundo é a copropiedade (NIT); não a administradora | M53 §3.2 (C-4, M9 + M31) | pendente CEO + CFO (depende de G-PAY) |
@@ -192,6 +192,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | D-R1 | Escopo de receitas e fundos (análise de receitas) | `analise-receitas-condominio.md` | pendente CEO + CTO |
 | D-R2 | Destino de receita de bem comum e multas | `analise-receitas-condominio.md` | pendente asesor + CFO |
 | D-R5 | Destino de rendimentos de fundos de reserva | `analise-receitas-condominio.md` | pendente asesor + CFO |
+| D-7 | Brasil fora do sistema; demais países por pacote de país (ADR-017) | Jurisdição desta spec | `aceita` |
 
 ## 12. Perguntas abertas
 
@@ -211,14 +212,10 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 4. **Titular de conta indefinido (C-4)**: pagamento com conta da administradora. Mitigação: D-4 e G-PAY.
 5. **Sem gate próprio**: M45 entra em GA sem controle. Mitigação: D-6.
 
-## 14. Fora de escopo nesta fase
+## 14. Fora de escopo do sistema
 
-- Fundos de reserva e rendimentos de investimento (D-R5).
-- Cobrança de cotas ordinárias (M8, M9).
-- Caixa menor e fundo rotativo de obra (M13; documento de produto próprio).
-- Pagamento direto a fornecedor ou pessoa (M24, M9, M53).
-- Contabilidade geral e plano de contas (M13).
-- Países além de `CO`.
+- Fundos de reserva e rendimentos de investimento (D-1, D-R5).
+- Brasil (D-7).
 
 ## 15. Backlog
 

@@ -1,8 +1,8 @@
 # M28 Directorio de administradoras licenciadas: spec técnica
 
 Status de evidência: `spec-only`. Nenhuma tabela, rota, contrato ou tela de directorio existe no repo (seção 9).
-Status de preparação: `bloqueado` (G-MARKETPLACE, G-LEGAL-MSA, G-LEGAL-MKT e G-ADS em aberto; D-1 e D-3 pendentes).
-Jurisdição: `CO` (fase atual). O núcleo é neutro: nenhuma constante de país no código; regras legais, textos de disclaimer e validade documental entram como dado (`jurisdiction_rule`, `directory_copy`). Escopo LATAM exceto Brasil (seção 8).
+Status de preparação: `bloqueado` (G-MARKETPLACE, G-LEGAL-MSA, G-LEGAL-MKT e G-ADS em aberto; D-1 a D-16 pendentes).
+Jurisdição: `CO` (pacote de país inicial). O núcleo é neutro: nenhuma constante de país no código; regras legais, textos de disclaimer e validade documental entram como dado (`jurisdiction_rule`, `directory_copy`). Escopo LATAM exceto Brasil (seção 8).
 
 Fontes:
 - [modulo-directorio-administradoras-licenciadas](../../product/modulo-directorio-administradoras-licenciadas.md) (produto, `status: draft`, `module_id: M28`)
@@ -26,7 +26,7 @@ Entra (planejado):
 - Intenção anônima do conjunto até haver match (produto l.39).
 - Abertura de caso M31 com `management_company_id` entrante pré-carregado, ao assinar contrato (produto l.41). M31 não existe no repo.
 
-Não entra:
+Exclusões do sistema (detalhe e D-n na seção 14):
 - Due diligence jurídica: responsabilidade do consejo (produto l.23, l.26).
 - Intermediação de contrato de administração (produto l.85).
 - Ofertas e cupons: divergência de ID registrada em D-2.
@@ -88,7 +88,7 @@ Regras:
 - RN-1: Estados `DRAFT → PENDING_REVIEW → LICENSED`; `LICENSED → SUSPENDED` exige `status_reason`. Reativação de `SUSPENDED` exige nova revisão (Q-5). Transição fora desse grafo responde 409.
 - RN-2: Só `LICENSED` aparece no listado público. `SUSPENDED` sai do listado sem apagar histórico (produto l.35: "Incumplimiento o disputa activa").
 - RN-3: O perfil público expõe apenas a allowlist de campos marketing (seção 5, `management_company_profile`). Métricas internas, `contact_email` e documentos nunca entram na resposta pública. Conteo de conjuntos atendidos depende de D-7.
-- RN-4: Documento de licença entra como `license_document_upload` (referência M16) com estado `pending_review`; a decisão `verified_doc` ou `rejected` é de `staff` auditado (humano em v1, `debate-cco.md:97, :107`). Estado `verified_doc` não equivale a parecer jurídico nem à idoneidade da administradora (produto l.82, l.94).
+- RN-4: Documento de licença entra como `license_document_upload` (referência M16) com estado `pending_review`; a decisão `verified_doc` ou `rejected` é de `staff` auditado (humano; rótulo de fonte "em v1", `debate-cco.md:97, :107`; automação fica em D-16). Estado `verified_doc` não equivale a parecer jurídico nem à idoneidade da administradora (produto l.82, l.94).
 - RN-5: Patrocínio em destaque é separado do orgânico, com rótulo visível obrigatório. Texto do rótulo depende de D-4. Sem rótulo, a publicação é recusada (aceite 5). Proibido: "Mejor administradora", "Recomendado por GestiaPH" (produto l.94-95; `debate-cco.md:95`).
 - RN-6: Disclaimers visíveis acima da dobra, obrigatórios em UI e contrato (produto l.82-85). Texto é dado em `directory_copy` por `country_code`, com versão. Listado sem disclaimer não é renderizado (fail closed).
 - RN-7: A intenção do conjunto é anônima até o match. A administradora não recebe identidade (`coproperty_id`, nome, contato) antes do consentimento do conjunto (`debate-sa.md:26`).
@@ -214,7 +214,7 @@ Integrações que tocam pagamento (patrocínio), fiscal, documento ou banco refe
 
 ## 9. Estado real no repo
 
-Verificado (leitura e grep nesta fase):
+Verificado (leitura e grep no estado atual desta spec):
 - Tabela: `apps/api/src/db/schema.ts:11-16` (`managementCompanies`: `id`, `legalName`, `createdAt`). Policy: `:19-25` (`management_companies_tenant_isolation`).
 - Migração: `apps/api/db/migrations/0001_tenant_rls.sql:2, :9, :19` (RLS, policy e `GRANT` a `gestiaph_app` em `management_companies`).
 - RLS: `apps/api/src/tenant/rls.ts:41` (`set_config('app.management_company_id', ...)`).
@@ -273,8 +273,12 @@ Decisões (todas `pendente`; nenhuma escolha silenciosa):
 - D-8: Homônimo "Directorio": M1 (`catalogo-modulos.md:27`) e M28 (`catalogo-modulos.md:65`); M1 D-5. Estado: `pendente CEO`.
 - D-9: Gate G-MARKETPLACE: "GA M27–M28" (`critico-consolidado.md:67`) × "GA comercial M27 + M30 listados" (l.93). Estado: `pendente CEO` + Crítico.
 - D-10: ID M31: "Cambio de administradora" (`catalogo-modulos.md:68`) × "Transferencias y conciliación" (`catalogo-modulos.md:284`). Afeta o link "Flujo hacia M31". Estado: `pendente CEO`.
-- D-11: Fluxo para M31 fora do software na primeira fase ("MVP: fuera", produto l.40). Prazo e escopo sem definição. Estado: `pendente CEO`.
+- D-11: Fluxo para M31 fora do software (rótulo de fonte "MVP: fuera", produto l.40). Prazo e escopo sem definição. Estado: `pendente CEO`.
 - D-12: Listado patrocinado M28: R1 "Prohibido" (`debate-cco.md:29`) × R3 aceito na Capa B (`debate-cco.md:107`). Estado: `pendente CEO`.
+- D-13: Due diligence jurídica e parecer sobre a administradora fora do sistema (responsabilidade do consejo; produto l.23). Estado: `pendente CEO` + Legal.
+- D-14: Intermediação de contrato de administração fora do sistema (produto l.85). Estado: `pendente CEO` + Legal.
+- D-15: NPS agregado fora de M28 até decisão de produto (produto l.56). Estado: `pendente CEO` + CPO.
+- D-16: Automação da validação de licença (rótulo de fonte "humano em v1", `debate-cco.md:97, :107`): decisão de entrada ou de manutenção humana. Estado: `pendente CEO` + CCO + asesor CO.
 
 Objeções (Crítico, resposta):
 - C-1: "Recomendación implícita" sem programa legal. Resposta: RN-5, RN-8, T-6; exclusão do ecossistema.
@@ -304,15 +308,15 @@ Objeções (Crítico, resposta):
 - R-4: Fuga cross-tenant de métricas e intenções. Mitigação: RLS (T-4) e G-TENANT (Q-6).
 - R-5: `management_company_id` sintético de autogestionado confunde RLS e directorio (`debate-ccs.md:204`; `:210` define P-AUTO com `null`). Mitigação: `management_company_id` nulo para autogestionado; sem licença M28.
 
-## 14. Fora de escopo
+## 14. Fora de escopo do sistema
 
-- Due diligence jurídica e parecer sobre a administradora (responsabilidade do consejo; produto l.23).
-- Intermediação de contrato de administração (produto l.85).
+- Due diligence jurídica e parecer sobre a administradora (responsabilidade do consejo; produto l.23; D-13).
+- Intermediação de contrato de administração (produto l.85; D-14).
 - Ofertas e cupons (D-2).
 - Patrocínio pago e pricing (D-3; M29 se confirmado).
 - Cambio de administradora e transferências (M31; D-10).
-- NPS agregado (produto l.56, fase 2).
-- Integração com M27 e M30 (G-MARKETPLACE).
+- NPS agregado (produto l.56, rótulo de fonte "fase 2"; D-15).
+- Integração com M27 e M30 (G-MARKETPLACE; D-9).
 
 ## 15. Backlog
 

@@ -1,8 +1,8 @@
 # M27 Vitrine de profesionales: spec técnica
 
 Status de evidência: `spec-only`. Nenhuma rota, tabela, contrato ou tela de vitrine existe no repo (seção 9).
-Status de preparação: `bloqueado` (decisões D-1, D-2, D-5, D-7 e D-12 pendentes com CEO; G-MARKETPLACE aberto; pareceres [PENDENTE-ASESOR] em Q-1 a Q-4).
-Jurisdição: `CO` (fase atual). Núcleo neutro: nenhuma constante de país no código; categorias, tipos de documento, dias hábeis, moeda e regras de consentimento entram como dado (`country_pack`, `jurisdiction_rule`, `profile_categories`).
+Status de preparação: `bloqueado` (decisões D-1 a D-16 pendentes com CEO; G-MARKETPLACE aberto; pareceres [PENDENTE-ASESOR] em Q-1 a Q-4).
+Jurisdição: `CO` (pacote de país inicial). Núcleo neutro: nenhuma constante de país no código; categorias, tipos de documento, dias hábeis, moeda e regras de consentimento entram como dado (`country_pack`, `jurisdiction_rule`, `profile_categories`).
 
 Fontes: [modulo-vitrine-profissionais](../../product/modulo-vitrine-profissionais.md) (produto, seções Activación, Privacidad, Pricing, Quem vê o quê, Regras), [modulo-ecossistema-marketplace](../../product/modulo-ecossistema-marketplace.md), [modulo-catalogo-parceiros-app](../../product/modulo-catalogo-parceiros-app.md), [wireframes M27–M30](../../programa/wireframes-texto-m27-m30-marketplace.md), [catalogo-modulos](../../programa/catalogo-modulos.md) (M27 linha 64; seção "Marketplace y dashboards (M27–M30)" linha 274), [critico-consolidado](../../programa/critico-consolidado.md), [gtm-es-co](../../programa/gtm-es-co.md) (Capas B/C), debates [CCO](../../programa/debates/debate-cco.md) (rodada 2, rodada 5, anexo G-MARKETPLACE) e [CCO detalle](../../programa/debates/debate-cco-detalle-es-co.md), [debate-legal](../../programa/debates/debate-legal.md) (rodada 5), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 
@@ -18,11 +18,11 @@ Entra (planejado):
 - Listado por categoria (catálogo es-CO por país) e por área (cidade ou barrio).
 - Capa B: listado básico com limite por categoria. Capa C: destaque pago por categoria (ver D-3 e D-4).
 
-Não entra:
+Exclusões do sistema (detalhe e D-n na seção 14):
 - Catálogo de ofertas, cupons e parceiros premium (M30).
 - Anúncios e campanhas (M29; G-ADS).
 - Diretório de administradoras licenciadas (M28).
-- Verificação expedita (Capa C, produto, opcional one-time): fica para spec própria após D-4.
+- Verificação expedita (Capa C, produto, opcional one-time): fora desta spec até D-13 (depende de D-4).
 - Avaliação pública aberta de profissionais e importação de estrelas de terceiros (CCO, rodada 2: "sin estrellas importadas de Google sin permiso").
 - Integrações externas de reputação.
 - Pagamento do destaque: entra só como adaptador de pagamento por país (seção 8).
@@ -293,7 +293,11 @@ Decisões:
 - D-9: Estado de G-LEGAL-MKT (`en progreso` × `abierto` no mesmo crítico). Estado: `pendente CEO`.
 - D-10: Descoberta cross-tenant ("vitrine global conforme política") é padrão ou depende de opt-in separado do conjunto de origem. Fonte: produto "Quem vê o quê". Estado: `pendente CEO`.
 - D-11: Fonte de colaboradores: produto cita "colaboradores (M11)"; catálogo l.45 define M11 como Mantenimiento (E5). Estado: `pendente CEO`.
-- D-12: Quem verifica o documento e qual documento aceita a verificação em v1 (humano, como em M28 rodada 3). Fonte: debate-cco rodada 3; produto Activación. Estado: `pendente CEO`.
+- D-12: Quem verifica o documento e qual documento aceita a verificação (rótulo de fonte "v1"; humano, como em M28 rodada 3). Fonte: debate-cco rodada 3; produto Activación. Estado: `pendente CEO`.
+- D-13: Verificação expedita (Capa C, produto, opcional one-time) fica fora desta spec até D-4 e de spec própria. Fonte: produto Activación e Pricing. Estado: `pendente CEO` + CFO.
+- D-14: Avaliação pública aberta e integrações de reputação externa fora do sistema (debate-cco rodada 2: "sin estrellas importadas de Google sin permiso"). Estado: `pendente CEO` + CCO.
+- D-15: Pagamento do destaque entra só como adaptador de pagamento por país (seção 8), fora desta spec até D-4 e do pacote de país. Estado: `pendente CEO` + CFO.
+- D-16: Catálogo de ofertas e parceiros premium (M30), anúncios (M29; G-ADS) e diretório de administradoras (M28) são módulos próprios, fora de M27. Estado: `pendente CEO`.
 
 Objeções do Crítico:
 - C-1: Vitrine sem RLS provado expõe telefones entre conjuntos (incidente Ley 1581). Resposta: T-3, T-4 e G-TENANT.
@@ -324,14 +328,14 @@ Objeções do Crítico:
 - R-4: Dados de profissional sem consentimento válido ou sem prazo de retenção. Mitigação: Q-1, Q-3, RN-5 e T-8.
 - R-5: Suporte sem limite por listado em conjuntos grandes. Mitigação: RN-11, D-3 e T-12.
 
-## 14. Fora de escopo nesta fase
+## 14. Fora de escopo do sistema
 
-- Destaque pago e verificação expedita como produto implementado (Capa C; spec própria após D-4).
-- Catálogo de ofertas e parceiros premium (M30).
-- Anúncios e campanhas (M29; G-ADS).
-- Diretório de administradoras licenciadas (M28).
-- Avaliação pública aberta e integrações de reputação externa.
-- Pagamento do destaque (adaptador por país; fora desta spec).
+- Destaque pago (Capa C; D-4) e verificação expedita (D-13) como produto implementado.
+- Catálogo de ofertas e parceiros premium (M30; D-16).
+- Anúncios e campanhas (M29; G-ADS; D-16).
+- Diretório de administradoras licenciadas (M28; D-16).
+- Avaliação pública aberta e integrações de reputação externa (D-14).
+- Pagamento do destaque (adaptador por país; D-15).
 - Pessoal de fornecedor como funcionário (ver D-7 de M24).
 
 ## 15. Backlog

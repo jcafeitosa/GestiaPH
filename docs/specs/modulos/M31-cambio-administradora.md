@@ -1,6 +1,6 @@
 # M31 Cambio de administradora (traspaso): spec técnica
 
-Status: `bloqueado` (G-MIGRATION-ADMIN aberto; decisões D-1 a D-6 pendentes). Evidência: `spec-only`. Não há rota, job, tabela de traspaso, fixture nem teste de M31 no repo (ver seção 9).
+Status: `bloqueado` (G-MIGRATION-ADMIN aberto; decisões D-1 a D-15 pendentes). Evidência: `spec-only`. Não há rota, job, tabela de traspaso, fixture nem teste de M31 no repo (ver seção 9).
 Jurisdição: **CO** (fase atual). Entidades com regra ou valor de jurisdição carregam `country_code`; regras legais ficam como dado em `jurisdiction_rule`; nenhuma constante de país no código proposto. Reaproveitável em outros países LATAM via `jurisdiction_rule`, exceto Brasil (exclusão).
 Regra de jurisdição: integração de pagamento (Wompi), fiscal (DIAN) e documento seguem [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 
@@ -10,9 +10,9 @@ Fontes principais: [modulo-cambio-administradora](../../product/modulo-cambio-ad
 
 Entra: traspaso de uma copropiedad (`coproperty_id` estável) de uma administradora saliente para uma entrante, com consentimento tripartito, máquina de estados, migración de datos em 7 itens, corte fiscal em T0, troca de titular Wompi e cutover de `management_company_id`.
 
-Não entra: troca de `coproperty_id` (fusão de conjuntos); migração entre regiões ou shards; automação judicial ou notarial; facturación electrónica DIAN (fora do núcleo v1, D-9); rollback automático após commit.
+Não entra: troca de `coproperty_id` (fusão de conjuntos; D-12); migração entre regiões ou shards (D-13); automação judicial ou notarial (D-14); facturación electrónica DIAN (fuera del núcleo; D-9); rollback automático após commit (D-15).
 
-Público: P-ADM (copropiedad), administradora saliente, administradora entrante (L1/L2), P-CON, consejo (fase 2). Shell: `/admin`, `/director`; contexto `transfer` ([mapa-contextos-nfr](../../architecture/mapa-contextos-nfr.md)).
+Público: P-ADM (copropiedad), administradora saliente, administradora entrante (L1/L2), P-CON, consejo (ratificación; quórum en D-8). Shell: `/admin`, `/director`; contexto `transfer` ([mapa-contextos-nfr](../../architecture/mapa-contextos-nfr.md)).
 
 ## 2. Bloqueios
 
@@ -31,7 +31,7 @@ Público: P-ADM (copropiedad), administradora saliente, administradora entrante 
 | Copropiedad (P-ADM) | Sí: presidente del consejo + administrador PH, o acta | `presidente_consejo`, `admin_ph` (`apps/api/src/auth/roles.ts:6-19`) | Confirma y ratifica | Sin cambio de datos |
 | Administradora saliente | No (solo confirma o rechaza) | Sin papel específico; vínculo único por conjunto (`schema.ts:33-35`) | `director` o `admin_ph` confirma consentimiento | Lectura por ventana de co-visibilidad (D-3); sin UPDATE/DELETE |
 | Administradora entrante | Sí, vía invitación | Sin papel específico | `director` con permiso de onboarding | Lectura y escritura tras corte |
-| Consejo / revisor | Ratifica (fase 2) | `consejero`, `revisor_fiscal` (`roles.ts:6-19`) | Consulta de acta y de corte | Según rol |
+| Consejo / revisor | Ratifica (quórum en D-8) | `consejero`, `revisor_fiscal` (`roles.ts:6-19`) | Consulta de acta y de corte | Según rol |
 
 Estado real: RBAC para M31 no existe. RLS usa `app.management_company_id` (`apps/api/src/tenant/rls.ts:41`), pero ninguna rutina altera ese valor.
 
@@ -167,6 +167,10 @@ Decisiones (D-n):
 - D-9: emisor fiscal (NIT del conjunto vs administradora) y facturación del corte. Pendente CFO + asesor.
 - D-10: retención de PII y residencia de datos en el traspaso (Ley 1581). `[PENDENTE-ASESOR]`.
 - D-11: modelo de acta de corte de saldos (aprobación). Pendente CEO.
+- D-12: fusión de conjuntos (cambio de `coproperty_id`) fuera del sistema. Pendente CEO + CTO.
+- D-13: migración entre regiones o shards fuera del sistema. Pendente CTO.
+- D-14: automación judicial o notarial fuera del sistema. Pendente CEO + asesor.
+- D-15: rollback automático después de commit fuera del sistema. Pendente CTO.
 
 Conflictos de fuente: D-1, D-2, D-3, D-4, D-5, D-6, D-7. Ninguna elección silenciosa.
 
@@ -191,7 +195,7 @@ Conflictos de fuente: D-1, D-2, D-3, D-4, D-5, D-6, D-7. Ninguna elección silen
 
 ## 14. Fuera de alcance
 
-Fusión de conjuntos (cambio de `coproperty_id`); migración entre regiones; automatización judicial o notarial; facturación electrónica DIAN; rollback automático tras commit.
+Fusión de conjuntos (cambio de `coproperty_id`; D-12). Migración entre regiones o shards (D-13). Automatización judicial o notarial (D-14). Facturación electrónica DIAN (D-9). Rollback automático tras commit (D-15).
 
 ## 15. Backlog (`M31-<n>`)
 

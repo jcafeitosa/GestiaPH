@@ -1,8 +1,8 @@
 # M14 Dashboards: especificação técnica
 
 Status de evidência: `fixture`. Há uma rota de resumo de dashboard do shell DB-D, alimentada por dados em memória (`apps/api/src/modules/council/handlers.ts:19-50`). Não existe motor de shells, registro de widgets nem tabela `dashboard_*`.
-Status de preparação: `bloqueado` (gates G-OBS-DASHBOARD, G-PLATFORM-ADMIN e G-TENANT; decisões D-1 a D-11 abaixo).
-Jurisdição aplicável: `CO` (fase atual). Expansão: América Latina exceto Brasil (`BR`), por pacote de país (ver §8).
+Status de preparação: `bloqueado` (gates G-OBS-DASHBOARD, G-PLATFORM-ADMIN e G-TENANT; decisões D-1 a D-20 abaixo, com dono em §11).
+Jurisdição aplicável: `CO`. Expansão: América Latina exceto Brasil (`BR`), por pacote de país (ver §8).
 
 ## 1. Escopo
 
@@ -18,7 +18,7 @@ Não entra: telemetria técnica e painéis de saúde da plataforma (M37, `docs/p
 
 Público: L0 operador GestiaPH (`/platform`, DB-0); L1 administradora (`/director`, DB-A); L2 administrador PH e coordenação (`/admin`, DB-B); consejo (DB-D); contador (DB-C); residente (DB-E, home); portería e staff (DB-F, home).
 
-Épica: `Transversal` (`docs/programa/catalogo-modulos.md:88`, com P0 slice e UX-D5).
+Épica: `Transversal` (`docs/programa/catalogo-modulos.md:88`, com fatia P0 como citação de prioridade e UX-D5).
 
 ## 2. Bloqueios
 
@@ -93,7 +93,7 @@ Só nomes planejados. Nenhuma tabela `dashboard_*` existe: `apps/api/db/migratio
 | shell_id | text (PK) | não | não | `DB-0`, `DB-A`, `DB-B`, `DB-C`, `DB-D`, `DB-E`, `DB-F` |
 | layer | text | não | não | `L0`, `L1`, `L2`, `L3` |
 | surface | text | não | não | `/platform`, `/director`, `/admin`, `/contador`, `/consejo`, app |
-| phase | text | não | não | `P0`, `P1` ou `P2` (ver D-1) |
+| phase | text | não | não | prioridade da fonte: `P0`, `P1` ou `P2` (citação, não limite; ver D-1) |
 
 `dashboard_widget_def` (catálogo global)
 
@@ -124,7 +124,7 @@ Só nomes planejados. Nenhuma tabela `dashboard_*` existe: `apps/api/db/migratio
 
 Índices e unicidade: `unique (shell_id, role_id, scope_type, scope_id)`; índice `(scope_type, scope_id)`.
 
-`dashboard_widget_grant` (política global; exceções por copropiedad fora desta fase)
+`dashboard_widget_grant` (política global; exceções por copropiedad: D-12)
 
 | Coluna | Tipo | Nulo | PII | Nota |
 | --- | --- | --- | --- | --- |
@@ -253,7 +253,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO.
 
 | Papel | Posição (simulada) | Objeção ou condição |
 | --- | --- | --- |
-| CEO | Decide D-1 (fase de DB-D), D-2 (IDs M29/M30), D-3 (papel L0) e D-5 (moeda). | Não liberar dado real sem G-TENANT. |
+| CEO | Decide D-1 (prioridade de DB-D), D-2 (IDs M29/M30), D-3 (papel L0) e D-5 (moeda). | Não liberar dado real sem G-TENANT. |
 | CTO | M14 é motor de layout e grants; telemetria técnica fica em M37 (`debate-cto-m37-m38-plataforma.md:13`). Um só API com RLS (`modelo-clientes-dashboards-integrados.md:146`). | G-TENANT antes de dado real. Métrica de uso precisa de Q-4. |
 | SD | p95 < 800 ms de leitura proposto; dashboard técnico separado de negócio (`debate-sd.md:40,56`). | D-11; sem PII em log. |
 | SA | Matriz persona e pacotes de solução (`debate-sa.md:28`). Grant no servidor, nunca só no cliente. | RN-1 e teste T-1. |
@@ -273,7 +273,7 @@ Decisões (`aceita` / `pendente CEO` / `pendente asesor`):
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | Fase de DB-D: P1 ou fase 2. Fonte A: "no fase 2", CEO 2026-12-08. Fonte B: "Consejo (fase 2)". Fonte C: `/consejo` como P1. | `wireframes-texto-db-d-consejo.md:10`; `modelo-clientes-dashboards-integrados.md:154`; `dashboards-personas.md` (`/consejo` P1) | `pendente CEO` |
+| D-1 | Prioridade de DB-D: escopo completo (§1); fontes divergem (P1 vs fase 2). Fonte A: "no fase 2", CEO 2026-12-08. Fonte B: "Consejo (fase 2)". Fonte C: `/consejo` como P1. | `wireframes-texto-db-d-consejo.md:10`; `modelo-clientes-dashboards-integrados.md:154`; `dashboards-personas.md` (`/consejo` P1) | `pendente CEO` |
 | D-2 | Identidade de M29 e M30. Canônico: M29 Publicidad, M30 Parceiros. Catálogo antigo: M29 "Dashboard integrado Director", M30 "Dashboard integrado Admin". | `catalogo-modulos.md:66-67` vs `catalogo-modulos.md:282-283` | `pendente CEO` |
 | D-3 | Papel de operador L0: `superadmin` ou `platform_operator`. | `dashboard-plataforma-saas.md:42`; `dashboards-personas.md:26` vs `apps/api/src/auth/roles.ts:7`; `modelo-clientes-dashboards-integrados.md:150` | `pendente CEO` |
 | D-4 | Papéis L0 secundários: `platform_support`, `platform_finance`, `platform_compliance` (`dashboard-plataforma-saas.md:44-45`) ou `platform_ops`, `director_l1`, `board_member` (`modulo-auditoria-observabilidad-dashboards.md:96-100`). Código usa `director`, `admin_ph` e papéis de consejo. | `dashboard-plataforma-saas.md`; `modulo-auditoria-observabilidad-dashboards.md`; `roles.ts` | `pendente CEO` |
@@ -284,6 +284,15 @@ Decisões (`aceita` / `pendente CEO` / `pendente asesor`):
 | D-9 | Dono do widget de saúde operativa do conjunto (semáforo): M14 ou M37. | `wireframes-texto-m37-observabilidad-dashboards.md:39-49` vs `modulo-auditoria-observabilidad-dashboards.md` | `pendente CEO` |
 | D-10 | Dono de `/platform/observability`: M37 ou M14 (shell DB-0). | `wireframes-texto-m37-observabilidad-dashboards.md:10-23`; `dashboard-plataforma-saas.md` | `pendente CEO` |
 | D-11 | NFR de desempenho e disponibilidade (p95 < 800 ms, 99,5 %), proposta do SD. | `debate-sd.md:40` | `pendente CEO` |
+| D-12 | Exceções de grant por copropiedad em `dashboard_widget_grant`, fora deste módulo até decisão de escopo. | §5 (`dashboard_widget_grant`) | `pendente CEO + CTO` |
+| D-13 | Telemetria técnica, painel de saúde da plataforma e trilha de auditoria completa: M37. | `debate-cto-m37-m38-plataforma.md:13`; §1 | `pendente CEO` |
+| D-14 | Cálculo de mora, score de morosidade e régua de cobrança: M8 e spec de score pós-piloto. | `critico-consolidado.md:192` (R54); §1 | `pendente CEO + CFO` |
+| D-15 | Emissão de factura electrónica e relatório fiscal: M13 e adaptador fiscal. | `M13-fiscal-contabilidad.md` §14; §1 | `pendente CEO` |
+| D-16 | Painel de contabilidade DB-C e consolidado NIIF: M13. | `M13-fiscal-contabilidad.md` §14; §1 | `pendente CEO + CFO` |
+| D-17 | Exportação para BI externo e construtor livre de dashboards. | [INFERÊNCIA] (§14 de origem) | `pendente CEO + CPO` |
+| D-18 | Personalização por arrastar e soltar além do layout por escopo. | [INFERÊNCIA] (§14 de origem) | `pendente CPO` |
+| D-19 | Detalhe de telas DB-E (app Residente) e DB-F (app Campo): só home e widgets listados em §3. | §3; `modelo-clientes-dashboards-integrados.md:146-156` | `pendente CEO + CPO` |
+| D-20 | Marca branca (white-label) do L1 no app L3. | [INFERÊNCIA] (§14 de origem) | `pendente CEO` |
 
 Objeções do Crítico:
 
@@ -319,16 +328,16 @@ Conflitos de fonte (registrados, não resolvidos):
 4. Widgets de cobrança sem base legal, ou com ordem de aplicação e faixas indefinidas (M8 D-1 e D-2). Dependência: G-LEGAL-COBRANZA e Q-1.
 5. Promessa comercial de paridade do M14 antes do GA (C-4). Dependência: CCS e CMO.
 
-## 14. Fora de escopo nesta fase
+## 14. Fora do sistema
 
-- Telemetria técnica, painel de saúde da plataforma e trilha de auditoria completa: M37.
-- Cálculo de mora, score de morosidad (R54, `critico-consolidado.md:192`) e régua de cobrança: M8 e spec de score pós-piloto.
-- Emissão de factura electrónica e relatório fiscal: M13 e adaptador fiscal.
-- Painel de contabilidade DB-C e consolidado NIIF: M13.
-- Exportação para BI externo e construtor livre de dashboards.
-- Personalização por arrastar e soltar além do layout por escopo.
-- Detalhe de telas DB-E (app Residente) e DB-F (app Campo): só home e widgets listados em §3.
-- Marca branca (white-label) do L1 no app L3.
+- Telemetria técnica, painel de saúde da plataforma e trilha de auditoria completa: M37 (D-13).
+- Cálculo de mora, score de morosidade (R54, `critico-consolidado.md:192`) e régua de cobrança: M8 e spec de score pós-piloto (D-14).
+- Emissão de factura electrónica e relatório fiscal: M13 e adaptador fiscal (D-15).
+- Painel de contabilidade DB-C e consolidado NIIF: M13 (D-16).
+- Exportação para BI externo e construtor livre de dashboards (D-17).
+- Personalização por arrastar e soltar além do layout por escopo (D-18).
+- Detalhe de telas DB-E (app Residente) e DB-F (app Campo): só home e widgets listados em §3 (D-19).
+- Marca branca (white-label) do L1 no app L3 (D-20).
 
 ## 15. Backlog
 

@@ -1,7 +1,7 @@
 # M40 Cliente de escritorio (GestiaPH Escritorio): especificação técnica
 
 Status de evidência: `spec-only`. `apps/desktop/` não existe (`find apps -iname "*desktop*"` vazio). `apps/` contém `api`, `marketing` e `web`. Sem tela de login desktop: `DesktopLoginPage` não existe em `apps/web/src/pages/`.
-Status de preparação: `bloqueado` (G-DESKTOP-CLIENT, G-DESKTOP-NIGHTLY-SYNC e G-AGENT-OS abertos; G-IA em progresso ou aberto; D-1 pendente).
+Status de preparação: `bloqueado` (G-DESKTOP-CLIENT, G-DESKTOP-NIGHTLY-SYNC e G-AGENT-OS abertos; G-IA em progresso ou aberto; D-1 a D-7 e D-9 a D-12 pendentes; D-8 aceita).
 Jurisdição aplicável: `CO` (interface e dados locais). Ver "## Jurisdição (multi-país)".
 
 Evidência verificada:
@@ -12,11 +12,11 @@ Evidência verificada:
 
 ## 1. Escopo
 
-Entra (v1, GA objetivo): cliente desktop para DB-A e DB-B com login na mesma conta da web, copropiedad ativa, notificações de escritório (PQRS, visitas, aprovações de M36) e abertura de vista web embebida (v2).
+Entra (GA objetivo): cliente desktop para DB-A e DB-B com login na mesma conta da web, copropiedad ativa, notificações de escritório (PQRS, visitas, aprovações de M36) e abertura de vista web embebida (DSK-05, RN-8, D-7).
 
 Painel "Asistente" (M19) lateral: fora do GA até G-AGENT-OS e G-IA (RN-4). Quando liberado, segue as regras de M42.
 
-Não entra: Computer Use e remote desktop; conta cloud OpenBot e billing upstream; agentes CLI de terceiros (Codex, Claude Code) para P-ADM; substituir o app GestiaPH Campo na tablet de portaria.
+Não entra: Computer Use e remote desktop (D-8); conta cloud OpenBot e billing upstream (D-9); agentes CLI de terceiros (Codex, Claude Code) para P-ADM (D-10); substituir o app GestiaPH Campo na tablet de portaria (D-11).
 
 Público: P-ADM e P-COP (desktop). Shell: DB-A (`/director`) e DB-B (`/admin`), ambos sem rota no `apps/web/src/App.tsx:57-71` (ver M14).
 
@@ -67,7 +67,7 @@ Capacidades (IDs mantidos):
 2. DSK-02: listar copropiedades do usuário via `GET /v1/session/memberships` (`apps/api/src/app.ts:117`).
 3. DSK-03: notificações do sistema para PQRS, visitas e aprovações de M36 (planejado; sem canal de push no repo).
 4. DSK-04: painel Asistente PH (M19) lateral (planejado; quando liberado, regras de M42).
-5. DSK-05: abrir vista web embebida para módulos não nativos, com allowlist `*.gestiaph` (v2).
+5. DSK-05: abrir vista web embebida para módulos não nativos, com allowlist `*.gestiaph` (D-7).
 6. Atualizações assinadas e política de canal documentada (requisito não funcional).
 7. Nenhum segredo Wompi ou DIAN armazenado localmente, exceto token de sessão padrão.
 8. UI em es-CO; identificadores de API em inglês.
@@ -84,9 +84,9 @@ RN-2: Lista de copropiedades é o conjunto de memberships. Sem membership, a cop
 RN-3: Notificação traz só o tenant ativo e não traz conteúdo de PQRS (ex.: "Tiene una PQRS nueva"). [INFERÊNCIA] a validar com DP e Legal (Ley 1581).
 RN-4: Asistente (M19) fica desligado enquanto G-AGENT-OS e G-IA estiverem abertos. Sem IA GA no escritório.
 RN-5: Build sem assinatura válida não é publicada. Fonte: G-DESKTOP-CLIENT.
-RN-6: Build não contém binário de Computer Use (fora do v1).
+RN-6: Build não contém binário de Computer Use (D-8).
 RN-7: Sem segredo Wompi ou DIAN em disco. Só token de sessão.
-RN-8: Vista web embebida só para domínios da allowlist `*.gestiaph` (v2).
+RN-8: Vista web embebida só para domínios da allowlist `*.gestiaph` (D-7).
 RN-9: Agente não tem sessão de desktop. Ação HUMAN_ONLY não é executada por agente em nenhuma via (M42, ADR-019 §3).
 RN-10: Atualização automática só com assinatura verificada e canal declarado.
 RN-11: Troca de copropiedad limpa cache local do tenant anterior.
@@ -108,7 +108,7 @@ Planejado (não implementado):
 | | `revoked_at` | timestamptz | sim | não | revogação por usuário ou administração |
 | | `country_code` | char(2) | não | não | `CO` |
 
-Índices: `(user_id)`; único `(user_id, device_fingerprint)` quando ativo. A fila de tarefas (v2) depende de M42 e não existe.
+Índices: `(user_id)`; único `(user_id, device_fingerprint)` quando ativo. A fila de tarefas depende de M42 e não existe.
 
 ## 6. API e contratos
 
@@ -191,8 +191,12 @@ D-n:
 | D-4 | Custo de sync de fork (G-DESKTOP-NIGHTLY-SYNC) | `critico-consolidado.md:53` | `pendente CTO` |
 | D-5 | Política de assinatura de build e canal de auto-update | G-DESKTOP-CLIENT; RN-5, RN-10 | `pendente CTO` + COO |
 | D-6 | Sessão desktop: cookie `gestiaph` reutilizado ou token de dispositivo | `auth.ts:28`; §6 | `pendente CTO` |
-| D-7 | Allowlist `*.gestiaph` para vista embebida (v2) | Doc de produto; RN-8 | `pendente CTO` + CSO |
-| D-8 | Exclusão de Computer Use e remote desktop do v1 | ADR-021 (fora do v1) | `aceita` |
+| D-7 | Allowlist `*.gestiaph` para vista embebida | Doc de produto; RN-8 | `pendente CTO` + CSO |
+| D-8 | Exclusão de Computer Use e remote desktop do módulo | ADR-021; §1 | `aceita` |
+| D-9 | Exclusão de cloud OpenBot e billing upstream | ADR-014; ADR-021 | `pendente CEO` + CTO |
+| D-10 | Exclusão de agentes CLI de terceiros (Codex, Claude Code) no cliente de P-ADM | ADR-014; §1 | `pendente CEO` + CTO |
+| D-11 | Exclusão de substituição do app GestiaPH Campo na tablet de portaria | `modulo-cliente-escritorio.md` (COO) | `pendente CEO` |
+| D-12 | Web client opcional além do cliente desktop | [INFERÊNCIA] sem fonte de produto no repo; rótulo "(v2)" do §14 anterior | `pendente CEO` |
 
 Objeções do Crítico:
 - C-1: duas stacks (catálogo e doc de produto) e três ADRs (011, 012, 014) sem decisão. NO-GO até D-1.
@@ -214,9 +218,9 @@ Objeções do Crítico:
 4. Assinatura de build e auto-update sem política no repo (D-5).
 5. Dependência de M42 (fila e Asistente) e de M19: sem GAOS, a IA do escritório não existe (G-AGENT-OS, G-IA).
 
-## 14. Fora de escopo nesta fase
+## 14. Fora de escopo do sistema
 
-Computer Use; remote desktop; cloud OpenBot e billing upstream; agentes CLI de terceiros; app de portaria; web client opcional (v2); IA no escritório antes de G-AGENT-OS e G-IA.
+Computer Use e remote desktop (D-8); cloud OpenBot e billing upstream (D-9); agentes CLI de terceiros no cliente (D-10); substituição do app GestiaPH Campo na tablet de portaria (D-11); web client opcional (D-12).
 
 ## 15. Backlog
 

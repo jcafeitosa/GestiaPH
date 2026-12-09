@@ -1,7 +1,7 @@
 # M34 — Compliance y pista de auditoría
 
 - **Estado de evidencia:** `spec-only` (nenhum `audit_log`, nenhuma rota `/v1/compliance*` ou `/v1/audit*`; ver seção 9).
-- **Estado de preparação:** `bloqueado` (G-COMPLIANCE-AUDIT `en progreso`; G-DPA-BIO `abierto`; D-1, D-2 e D-3 pendentes).
+- **Estado de preparação:** `bloqueado` (G-COMPLIANCE-AUDIT `en progreso`; G-DPA-BIO `abierto`; D-1 a D-3 e D-5 a D-11 pendentes).
 - **Épica:** Transversal, P2 (catálogo L71). Dono operativo: DPT-20 Control interno y auditoría.
 - **Fontes:** [modulo-compliance-auditoria-control.md](../../product/modulo-compliance-auditoria-control.md) (nome real do documento de produto; não existe `modulo-gestion-compliance*`); [disclaimers-compliance-m34-ui.md](../../product/disclaimers-compliance-m34-ui.md) (borrador R34); [mapa de superfícies de fraude](../../programa/mapa-superficies-fraude.md) §2.12.
 - **Controles de fraude:** M34 é a trilha de auditoria de M53. Regras de bloqueio, cruzamento e alerta ficam em [M53](M53-anti-fraude.md); esta spec define o registro, os programas e a declaração de conflito que M53 consome.
@@ -17,9 +17,9 @@ Entra:
 - P6 — pacote de exportação para auditor externo.
 
 Não entra:
-- Parecer jurídico, interpretação de norma ou certificação (ISO ou outra).
+- Parecer jurídico, interpretação de norma ou certificação (ISO ou outra; D-9).
 - Armazenamento WORM: decisão de CTO (D-3).
-- Captura de tela ou gravação de sessão.
+- Captura de tela ou gravação de sessão (D-11).
 - Pagamentos, aprovações de ato (M36) e cadastro de equipe (M52).
 
 Público:
@@ -216,6 +216,9 @@ Decisões (D-n):
 | D-6 | Pacote de país (programas por jurisdição) em vez de programas fixos no código | [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) D-J1 | pendente CEO |
 | D-7 | Agente `agente-compliance` (proposta): mandato e limites da seção 3 | ADR-019 §2–§4; M52 §4.4 | pendente CEO |
 | D-8 | Limite de export P6 (1 por tenant por hora) | proposta de engenharia (seção 8) | pendente CEO |
+| D-9 | Certificação ISO e selos de conformidade fora do sistema; checklist nunca vira certificado (RN-11). | pendente CEO |
+| D-10 | SIEM enterprise e APM comercial fora do sistema. | pendente CEO |
+| D-11 | Captura de tela e gravação de sessão fora do sistema. | pendente CEO |
 
 Objeções do Crítico (C-n):
 - C-1: checklist lido como certificado. Ação: RN-11, T-6, copy revisada.
@@ -244,14 +247,13 @@ Objeções do Crítico (C-n):
 4. Dependências de M22, M32, M33, M10 e M37; M34 é pré-requisito de M36-6 e de M37-7.
 5. Cadeia de gates: G-COMPLIANCE-AUDIT, G-DPA-BIO, G-PLATFORM-ADMIN, G-TENANT e G-AGENT-OPS abertos ou em progresso.
 
-## 14. Fora de escopo nesta fase
+## 14. Fora de escopo
 
-- Parecer jurídico, certificação ISO ou qualquer selo de conformidade.
-- WORM como requisito de E2 (fica em D-3 e M34-7).
-- SIEM enterprise e APM comercial.
-- Captura de tela ou gravação de sessão.
-- Aprovação de atos (M36) e cadastro de equipe (M52).
-- Programas de outros países (pacote futuro, ADR própria, seção 1).
+- Parecer jurídico, certificação ISO ou selo de conformidade (D-9; dono CEO + Legal; `pendente CEO`).
+- WORM como requisito de E2 (D-3; dono CTO; `pendente CEO`; fica em M34-7).
+- SIEM enterprise e APM comercial (D-10; dono CSO + CTO; `pendente CEO`).
+- Captura de tela ou gravação de sessão (D-11; dono CSO + DP; `pendente CEO`).
+- Programas de outros países (D-6; dono CEO; `pendente CEO`; pacote futuro, ADR própria).
 
 ## 15. Backlog
 

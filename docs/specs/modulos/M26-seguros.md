@@ -1,8 +1,8 @@
 # M26 Seguros y riesgos (pólizas, siniestros, renovaciones): spec técnica
 
 Status de evidência: `spec-only`. Nenhuma tabela, rota, contrato ou tela de M26 existe no repo; só aparece a obligation fixture `obl-001` com `area: SEGURO` (seção 9).
-Status de preparação: `bloqueado` (D-2 comissão de corretagem e D-5 gate pendentes; Q-2 exigências legais com asesor; G-LEGAL-OPS e G-TENANT abertos).
-Jurisdição: `CO` (fase atual). O núcleo é neutro: nenhuma constante de país no código; regras de vigência, exigências de seguro, comissões e textos legais entram como dado (`country_pack`, `jurisdiction_rule`).
+Status de preparação: `bloqueado` (decisões D-1 a D-11 pendentes; D-2 comissão de corretagem e D-5 gate; Q-2 exigências legais com asesor; G-LEGAL-OPS e G-TENANT abertos).
+Jurisdição: `CO` (pacote de país inicial). O núcleo é neutro: nenhuma constante de país no código; regras de vigência, exigências de seguro, comissões e textos legais entram como dado (`country_pack`, `jurisdiction_rule`).
 
 Fontes: [modulo-seguros-riesgos](../../product/modulo-seguros-riesgos.md) (`module_id: M26`, `capa: B-C`, `prioridad_demo: P2`), [catalogo-modulos](../../programa/catalogo-modulos.md) (M26, linha 63; E6 ext., linha 109), [critico-consolidado](../../programa/critico-consolidado.md), [analise-receitas-condominio](../../programa/analise-receitas-condominio.md) (R10, linha 24; D-R6, linha 48), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), [indice-modulos-gestion-conjunto](../../product/indice-modulos-gestion-conjunto.md), debates [legal](../../programa/debates/debate-legal.md) (l.211) e demais papéis na seção 11.
 
@@ -17,7 +17,7 @@ Entra (planejado):
 - Matriz de riesgos ligera (riesgo × probabilidad × impacto; plan de mitigación; revisión anual por el consejo).
 - Póliza vencida sin renovación genera obligación en M44 (`SEGURO`).
 
-No entra en esta fase:
+Exclusões do sistema (detalhe e D-n na seção 14):
 - Cálculo, interpretación o promesa de cobertura. Sin interpretar exclusiones en UI (`modulo-seguros-riesgos.md:48`).
 - Cotización de seguros (ver D-1; tarea de M11 «cotizar renovación» en conflicto).
 - Intermediación con aseguradoras y comparador de mercado (el producto declara «no es correduría ni comparador»; `modulo-seguros-riesgos.md:14`).
@@ -211,6 +211,10 @@ Decisões:
 - D-5: Conflito de gate. `modulo-seguros-riesgos.md:47` cita G-LEGAL-OPS; `critico-consolidado.md:43` lista "GA M22, M25". Estado: `pendente CEO`.
 - D-6: Póliza de proveedor: documento em M24 (`modulo-proveedores-contratos.md:82`) × registro em M26 (`modulo-seguros-riesgos.md:30`). Dependência de Q-4 de M24. Estado: `pendente CEO` + CFO.
 - D-7: Visibilidade de matriz de riesgos y siniestros para residentes. Fonte: produto só atribui a administración y consejo. Estado: `pendente CEO` + Legal.
+- D-8: Cálculo, garantía e interpretação de cobertura e exclusiones fora do sistema (RN-6; C-3). Estado: `pendente CEO` + Legal.
+- D-9: Intermediação com aseguradoras, comparador de mercado e integração API com aseguradora fora do sistema (produto: «no es correduría ni comparador»). Estado: `pendente CEO`.
+- D-10: Prima causada e contabilização ficam em M13 (G-FISC), fora de M26. Estado: `pendente CFO`.
+- D-11: Seguros de pessoal e ARL ficam no módulo de personal, fora de M26. Estado: `pendente CHRO` + CEO.
 
 Objeções:
 - C-1 (Crítico): comisión de corretagem sin divulgación ni acta. Resposta: RN-7 e D-2 bloqueiam; M34 declara conflito.
@@ -236,16 +240,16 @@ Objeções:
 - R-2: Conflito de interesse por comissão de corretagem. Mitigação: D-2 bloqueia; RN-7; declaração M34.
 - R-3: Vencimiento de póliza sin aviso. Mitigação: RN-2, RN-5, T-4 e T-7.
 - R-4: Fuga de dados de póliza entre copropiedades. Mitigação: RLS (T-12) e G-TENANT.
-- R-5: Alertas dependen de G-COMMS-PLATFORM (`propuesto`). Mitigação: fase de alerta só en M44 hasta ADR-020 aceito.
+- R-5: Alertas dependen de G-COMMS-PLATFORM (`propuesto`). Mitigação: alertas só en M44 hasta ADR-020 aceito.
 
-## 14. Fora de escopo
+## 14. Fora de escopo do sistema
 
-- Cotización, cálculo o garantía de cobertura, interpretación de exclusiones (D-1; RN-6).
-- Intermediación con aseguradoras, comparador de mercado, integración API con aseguradora.
+- Cotización (D-1); cálculo, garantía e interpretação de cobertura e exclusiones (RN-6; D-8).
+- Intermediación con aseguradoras, comparador de mercado, integración API con aseguradora (D-9).
 - Pólizas de proveedores como documento (M24, M16) (D-6).
 - Implementación de comisión antes de D-2.
-- Prima causada y contabilización (M13, G-FISC).
-- Personal y ARL (módulo de personal).
+- Prima causada y contabilización (M13, G-FISC; D-10).
+- Personal y ARL (módulo de personal; D-11).
 
 ## 15. Backlog
 

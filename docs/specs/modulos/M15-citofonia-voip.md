@@ -1,22 +1,22 @@
 # M15 Citofonía y VoIP: especificação técnica
 
 Status de evidência: `spec-only`. Não existe no repo nenhuma rota, tabela, contrato, evento, cliente WebRTC, discador ou integração de voz para citofonía. A única peça próxima é a listagem de visitantes de M3, que é `fixture` (ver seção 9).
-Status de preparação: `bloqueado` (decisões D-1, D-2 e D-3 pendentes CEO; D-4 e D-6 pendentes asesor; gates da seção 2).
-Épica: E6 ext. Fase P2 (Capa C parcial) segundo `docs/programa/catalogo-modulos.md` (linha M15). Conflito de ID com patrimônio: ver D-1.
-Jurisdição: `CO` (fase atual). Expansão para outros países da região segue a fase da plataforma. Regras de país são dado por `country_code` e tabela `jurisdiction_rule`, não constante de código.
+Status de preparação: `bloqueado`. Dono: CEO (D-1, D-2, D-3, D-7 a D-9, D-12, D-13, D-14 a D-20); asesor (D-4, D-6); gates da seção 2.
+Épica: E6 ext. Prioridade P2 segundo `docs/programa/catalogo-modulos.md` (linha M15; fonte, não limite). Conflito de ID com patrimônio: ver D-1.
+Jurisdição: `CO`. Expansão para outros países segue o pacote de país (`jurisdiction_rule`, D-14). Regras de país são dado por `country_code` e tabela `jurisdiction_rule`, não constante de código.
 
 Fontes de produto: [modulo-citofonia-voip.md](../../product/modulo-citofonia-voip.md) (status `draft`), [wireframes J17](../../programa/wireframes-texto-j17-j18-citofonia-documentos.md) (P-15, P-16, R-15, R-16, A-15).
 
 ## 1. Escopo
 
-Entra (planejado):
+Entra (escopo completo do módulo):
 - Chamada da portería à unidade (voz), com registro de intento em `call_attempt` e timeline de M3.
 - Notificação push «portería le llama» e modo sem áudio («autorice ingreso»), modo D.
 - Resposta do residente (aceitar/recusar) e apertura remota de M12 após aceitação, com motivo.
 - Política por copropiedade: janela de contato, tom fora de janela, modo primário, provedor (`call_policy`).
 - Metadados de chamada com retenção configurável e trilha de auditoria.
 
-Não entra: PBX completa do conjunto; gravação em massa sem consentimento; citofonía a provedores externos sem política; reposição de linha fixa PSTN do conjunto; IA de voz substituta de humano (M19, opcional, bloqueada por G-IA); controle físico de acesso (M12); cobrança ou honorários (M8).
+Fora do sistema: ver seção 14 (cada item com D-n).
 
 Público: portería (`porteria`), residente (`residente`), staff (`staff`), administrador PH (`admin_ph`), consejo em leitura agregada, empresa administradora em multi-copropiedad.
 
@@ -84,7 +84,7 @@ Nenhuma tabela de M15 existe. `apps/api/src/db/schema.ts` tem `managementCompani
 | --- | --- | --- | --- |
 | id | uuid | não | não |
 | coproperty_id | uuid | não | não |
-| country_code | char(2) | não | não (ISO 3166-1 alpha-2; `CO` nesta fase) |
+| country_code | char(2) | não | não (ISO 3166-1 alpha-2; pacote de país, D-14) |
 | contact_window | jsonb (`days`, `start`, `end`, `timezone`) | não | não (valores por `jurisdiction_rule`, RN-4) |
 | off_hours_tone_key | text | não | não |
 | primary_mode | text (`A`, `B`, `C`, `D`) | não | não |
@@ -261,6 +261,13 @@ Decisões (D-n):
 | D-11 | Número real do residente nunca exibido a portería ou staff. | [modulo-citofonia-voip.md:53](../../product/modulo-citofonia-voip.md); validade em Q-6 | `aceita` (produto) |
 | D-12 | Estado de ADR-020: `proposed` (frontmatter) vs `propuesto` (gate). Esta spec trata como proposta, sem efeito de aceite. | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md); [critico-consolidado.md:75](../../programa/critico-consolidado.md) | `pendente CEO` |
 | D-13 | Estados internos divergentes em `critico-consolidado.md` (G-HW-OEM, G-PAY, G-LEGAL-MKT, G-DPA-BIO). Usado o estado mais restritivo. | `critico-consolidado.md` (seção 2) | `pendente CEO` |
+| D-14 | Guarda de país fora de `CO`: `jurisdiction_rule` e adaptador por país; recusa na aplicação quando o pacote não existe. | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) (D-J3) | `pendente CEO` |
+| D-15 | PBX completa do conjunto fora do módulo. | Seção 14 desta spec; [modulo-citofonia-voip.md](../../product/modulo-citofonia-voip.md) | `pendente CEO` |
+| D-16 | Reposição de linha fixa PSTN do conjunto fora do módulo. | Seção 14 desta spec | `pendente CEO` |
+| D-17 | Gravação em massa sem consentimento fora do módulo (complementa D-5 e D-4). | Seção 14 desta spec; [modulo-citofonia-voip.md:77](../../product/modulo-citofonia-voip.md) | `pendente CEO` |
+| D-18 | Citofonía a provedores externos sem política de jurisdição fora do módulo. | Seção 14 desta spec; D-6 | `pendente CEO` |
+| D-19 | IA de voz substituta de humano fora do módulo (M19 opcional, G-IA). | Seção 14 desta spec; [M19](./M19-ia-canales.md) D-12 | `pendente CEO` |
+| D-20 | Controle físico de acesso (M12) e cobrança/honorários (M8) pertencem a outros módulos. | Seção 14 desta spec; [M12](./M12-iot-mqtt.md); [M8](./M8-cartera.md) | `pendente CEO` |
 
 Objeções do Crítico (C-n):
 - C-1: gravação sem gate registrado e sem base legal. Nenhuma gravação em nenhum modo. Bloqueio de produção.
@@ -292,9 +299,15 @@ Objeções do Crítico (C-n):
 4. Horário e tom fora de janela sem dictamen (D-6, G-LEGAL-COMMS-HORARIO).
 5. Conflito de ID M15 com patrimônio (D-1) pode duplicar rotas, backlog e épicas.
 
-## 14. Fora de escopo nesta fase
+## 14. Fora do sistema
 
-PBX completa do conjunto; gravação em massa; citofonía para proveedores externos sem política; reposição de línea fija PSTN; IA de voz substituta de humano (M19 opcional, bloqueada por G-IA); controle físico de acesso (M12); cobrança e honorarios (M8); ADR de voz (D-8, Q-10).
+- PBX completa do conjunto (D-15; dono CEO; `pendente CEO`).
+- Reposição de linha fixa PSTN (D-16; dono CEO; `pendente CEO`).
+- Gravação em massa sem consentimento (D-17; dono CEO; `pendente CEO`).
+- Citofonía a provedores externos sem política (D-18; dono CEO; `pendente CEO`).
+- IA de voz substituta de humano, M19 (D-19; dono CEO; `pendente CEO`).
+- Controle físico de acesso, M12, e cobrança/honorários, M8 (D-20; dono CEO; `pendente CEO`).
+- ADR de voz e numeração (D-8; Q-10; dono CEO; `pendente CEO`).
 
 ## 15. Backlog (IDs `<ID>-<n>`)
 

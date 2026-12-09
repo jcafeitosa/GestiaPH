@@ -1,8 +1,8 @@
 # M53 Anti-fraude: prevenção, detecção e controle: especificação técnica
 
 Status de evidência: `spec-only` (nenhuma tabela, rota, evento ou controle de M53 existe; ver seção 9).
-Status de preparação: `bloqueado` (gates G-AGENT-OPS, G-TENANT, G-COMPLIANCE-AUDIT, G-FISC, G-PAY, G-LEGAL-ESIGN, G-OBS-DASHBOARD e decisões D-1 a D-8 pendentes CEO, CFO, CTO e asesor).
-Jurisdição: `CO` (fase atual). Expansão prevista: toda a América Latina exceto Brasil. Regras de país são dado por `country_code` (`jurisdiction_rule`/`country_pack`, ADR-017), nunca constante de código.
+Status de preparação: `bloqueado` (gates G-AGENT-OPS, G-TENANT, G-COMPLIANCE-AUDIT, G-FISC, G-PAY, G-LEGAL-ESIGN, G-OBS-DASHBOARD e decisões D-1 a D-18 pendentes CEO, CFO, CTO e asesor).
+Jurisdição: `CO` (primeira implementação). Expansão prevista: toda a América Latina exceto Brasil. Regras de país são dado por `country_code` (`jurisdiction_rule`/`country_pack`, ADR-017), nunca constante de código.
 Épica: `pendente CEO` (D-1; `docs/programa/catalogo-modulos.md` não lista M53; `grep` sem ocorrência).
 Fontes principais: [pesquisa-fraudes-administracion-ph.md](../../programa/pesquisa-fraudes-administracion-ph.md) (casos, tipologias T1–T12, sinais S-01…S-22, regras R-01…R-21, Q-1…Q-10); [mapa-superficies-fraude.md](../../programa/mapa-superficies-fraude.md) (conflitos C-1…C-17, fontes de cruzamento, base compartilhada §5A).
 
@@ -19,7 +19,7 @@ Termo de UI: "administradora". Termo de pesquisa das fontes não aparece em UI.
 5. Base de conhecimento compartilhada entre tenants: conteúdo global, conteúdo por tenant e agregados com k ≥ 5 e n ≥ 10 (R-A1…R-A6), com leitura e escrita regidas pelo agente (seção 4.4).
 6. Tipologias traduzidas em regras e checklists, com caso público citado sem nome de pessoa (seção 4.5).
 
-**Não entra:**
+**Não entra** (cada item com D-n na seção 14):
 
 - Sanção, denúncia penal, destituição, rescisão de contrato de administradora ou qualquer decisão de mérito sobre pessoa. São sempre humanas (pesquisa §7; ADR-019 §3).
 - Parecer jurídico. Todo enquadramento legal fica `[PENDENTE-ASESOR]` com Q-n (seção 12).
@@ -46,7 +46,7 @@ Estado dos gates conforme `docs/programa/critico-consolidado.md`. Quando o mesmo
 | G-LEGAL-ASM | Disclaimers de ata e modalidade | `en progreso` (`:29`) | Bloqueia resumo para assembleia (§4.6) |
 | G-LEGAL-COBRANZA | Cobrança, dashboards de assessoria | `en progreso` (`:44`) | Bloqueia alerta de cobrança fora de franja (R-16) |
 | G-OBS-DASHBOARD | PII em log e dashboard (M37) | `abierto` (`:54`) | Bloqueia logs de alerta com PII |
-| G-DPA-GEO | Geofence e marcação | `abierto` (`:60`) | Bloqueia cruzamento com localização (fora de escopo) |
+| G-DPA-GEO | Geofence e marcação | `abierto` (`:60`) | Bloqueia cruzamento com localização (fora de escopo: D-11) |
 | G-DPA-BIO-STAFF | Biometria de colaborador | `en progreso` (`:62`) | Bloqueia cruzamento com presença biométrica |
 | G-PLATFORM-ADMIN | Console de suporte (`/platform`) com acesso a dados de tenant | `abierto` (`:63`) | Bloqueia leitura de suporte sobre alertas |
 | G-MIGRATION-ADMIN | Troca de administradora | `en progreso` (`:69`) | Bloqueia cruzamento de alertas no traspaso (M31) |
@@ -446,6 +446,14 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 | D-8 | Resumo para assembleia: obrigatoriedade e disclaimer. | G-LEGAL-ASM (`critico-consolidado.md:29`) | pendente asesor |
 | D-9 | Role de agente em `roles.ts` (cargo sem superusuário). | M52 D-17 (`M52-equipo-operativo.md`); M52 RN-14 | pendente CTO + CEO |
 | D-10 | Fonte de verificação de fornecedor (registro, DIAN) para `vendor`. Nenhuma fonte verificada no repo. | `mapa §5` (`:248–255`) | pendente CTO + CFO |
+| D-11 | Detecção biométrica e de geolocalização de residentes ou colaboradores: fora de M53 até G-DPA-BIO e G-DPA-GEO. | seção 1; G-DPA-BIO; G-DPA-GEO | `pendente CEO` + DP |
+| D-12 | Sanção, denúncia, destituição e rescisão: decisão humana, fora de agente. | seção 1; ADR-019 §3; pesquisa §7 | `pendente CEO` + asesor |
+| D-13 | Parecer jurídico e enquadramento penal: fora de M53; ficam como `[PENDENTE-ASESOR]` (Q-n). | seção 12 | `pendente asesor` |
+| D-14 | Execução de pagamento e de conciliação: pertence a M9 e M35; M53 só lê e propõe bloqueio. | seção 1 | `pendente CEO` + CFO |
+| D-15 | Operação no Brasil: fora de M53 e de todas as specs. | seção 1; README (Jurisdição) | `pendente CEO` |
+| D-16 | Pontuação individual de risco de pessoa (score por pessoa) sem decisão de CEO. | pesquisa §6-7 | `pendente CEO` + CSO + Legal |
+| D-17 | Conteúdo de marketing sobre fraude. | seção 14 | `pendente CEO` + CMO |
+| D-18 | Caso público com nome de pessoa acusada, empresa ou conjunto: não entra em nenhuma base. | pesquisa §6 | `pendente CEO` + Legal |
 | D-KB-1…D-KB-10 | Base compartilhada (ver `mapa §5A.6`). | `mapa:325–338` | pendente (ver mapa) |
 
 ### 11.3 Conflitos de fonte
@@ -497,15 +505,16 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 4. **Caso público com dano reputacional.** Mitigação: RN-27, Q-6, D-KB-2. Dono: Legal + CPO.
 5. **Cruzamento com dado de pessoal (folha, presença).** Mitigação: sem biometria nem geolocalização (G-DPA-BIO-STAFF, G-DPA-GEO); RN-18. Dono: CHRO + Legal.
 
-## 14. Fora de escopo nesta fase
+## 14. Fora de escopo
 
-- Sanção, denúncia, destituição e rescisão (humanas por regra).
-- Parecer jurídico e enquadramento penal (asesor).
-- Execução de pagamento e de conciliação (M9, M35).
-- Detecção biométrica e de geolocalização de residentes ou colaboradores.
-- Operação de Brasil e campos fiscais brasileiros.
-- Pontuação individual de risco de pessoa (score de fraude por pessoa) sem decisão de CEO.
-- Conteúdo de marketing sobre fraude.
+- Sanção, denúncia, destituição e rescisão (humanas por regra). D-12.
+- Parecer jurídico e enquadramento penal (asesor). D-13.
+- Execução de pagamento e de conciliação (M9, M35). D-14.
+- Detecção biométrica e de geolocalização de residentes ou colaboradores. D-11.
+- Operação de Brasil e campos fiscais brasileiros. D-15.
+- Pontuação individual de risco de pessoa (score de fraude por pessoa) sem decisão de CEO. D-16.
+- Conteúdo de marketing sobre fraude. D-17.
+- Caso público com nome de pessoa acusada, empresa ou conjunto em nenhuma base. D-18.
 
 ## 15. Backlog
 

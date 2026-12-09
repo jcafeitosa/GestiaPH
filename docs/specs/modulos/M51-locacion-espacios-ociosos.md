@@ -3,8 +3,8 @@
 ID provisório, pendente CEO (D-R1). Não reutilizar IDs existentes: M1–M48 estão em conflito e M41 não existe ([README](README.md)).
 
 Status de evidência: `spec-only` (nenhuma tabela, rota, contrato ou tela de locação existe; ver §9).
-Status de preparação: `bloqueado` (gates G-TENANT, G-PAY, G-FISC, G-LEGAL-ESIGN e decisões D-1 a D-13 pendentes).
-Jurisdição aplicável: `CO` (fase atual). Expansão prevista para América Latina exceto Brasil; ver §8 e [README](README.md), seção «Jurisdição (multi-país)».
+Status de preparação: `bloqueado` (gates G-TENANT, G-PAY, G-FISC, G-LEGAL-ESIGN e decisões D-1 a D-20 pendentes).
+Jurisdição aplicável: `CO` (primeira implementação). Expansão prevista para América Latina exceto Brasil; ver §8 e [README](README.md), seção «Jurisdição (multi-país)».
 
 Fontes:
 - [Análise de receitas do condomínio](../../programa/analise-receitas-condominio.md), lacunas R2 (vagas extras) e R3 (locação de bens comuns a terceiros); proposta de módulo M51 e decisões D-R1 a D-R6.
@@ -62,7 +62,7 @@ Matriz planejada. Papéis de referência em `apps/api/src/auth/roles.ts` (ver §
 | Reservar sala por hora | ✖ | ✖ | ✖ | ✖ | ✖ | ✔ (M7, D-6) | ✖ | planejado |
 | Locar a terceiro não residente | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | bloqueado (D-7) |
 
-Regra de papel: contrato de locação e alteração de tarifa exigem aprovação do consejo. Quem aprova (consejo, asamblea ou ambos) é Q-6. Papéis `tesorero_consejo` e `accountant` não criam contrato. Terceiro arrendatário não tem login na fase 1 (D-10).
+Regra de papel: contrato de locação e alteração de tarifa exigem aprovação do consejo. Quem aprova (consejo, asamblea ou ambos) é Q-6. Papéis `tesorero_consejo` e `accountant` não criam contrato. Terceiro arrendatário não tem login (D-10).
 
 ## 4. Histórias e regras de negócio
 
@@ -99,7 +99,7 @@ Regra de papel: contrato de locação e alteração de tarifa exigem aprovação
 
 Nenhuma tabela de locação existe. `apps/api/src/db/schema.ts` só tem `managementCompanies` (L11), `coproperties` (L29) e `memberships` (L50). As tabelas abaixo são **planejadas**.
 
-Chave de tenant: `coproperty_id uuid not null` em todas as tabelas, com RLS por `current_setting('app.coproperty_id')` ([ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md)). `country_code char(2)` (ISO 3166-1 alpha-2; `CO` nesta fase) em toda entidade com valor monetário ou regra de jurisdição. O código proposto não contém constante de país.
+Chave de tenant: `coproperty_id uuid not null` em todas as tabelas, com RLS por `current_setting('app.coproperty_id')` ([ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md)). `country_code char(2)` (ISO 3166-1 alpha-2; `CO` na primeira implementação) em toda entidade com valor monetário ou regra de jurisdição. O código proposto não contém constante de país.
 
 Extensão necessária do `btree_gist` para o EXCLUDE de período (D-11).
 
@@ -274,7 +274,7 @@ Integrações:
 
 ## Jurisdição (multi-país)
 
-Jurisdição aplicável: `CO`, fase atual. Expansão para América Latina exceto Brasil (`BR`) exige ADR própria e revisão de gates legais por país ([README](README.md), seção «Jurisdição (multi-país)»).
+Jurisdição aplicável: `CO`, primeira implementação. Expansão para América Latina exceto Brasil (`BR`) exige ADR própria e revisão de gates legais por país ([README](README.md), seção «Jurisdição (multi-país)»).
 
 **Específico da Colômbia, não reutilizável sem adaptação:**
 - Ley 675 de 2001 (propiedad horizontal): uso de bien común, destino da receita e aprovação. Artigos e regra: `[PENDENTE-ASESOR]` (Q-1, Q-4, Q-6).
@@ -341,7 +341,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO. Papel sem impact
 | COO | Vaga comum e sala reservada por residente e por terceiro; bloqueio por manutenção via M11. Visitor parking (U15) fica em M7 ext. | [catalogo-modulos.md](../../programa/catalogo-modulos.md) L236; [M7](./M7-reservas.md) RN-7 |
 | CMO | Anúncio de espaço a terceiros exige G-LEGAL-MKT antes de publicar. | [critico-consolidado.md](../../programa/critico-consolidado.md) L27 |
 | CHRO | Sem impacto: M51 não trata dados de RH. | — |
-| CCO | Marketplace de espaços e comissão (D-8, D-R3) ficam fora da fase 1. | [Análise](../../programa/analise-receitas-condominio.md) D-R3; G-MARKETPLACE |
+| CCO | Marketplace de espaços e comissão (D-8, D-R3) ficam fora desta spec até decisão. | [Análise](../../programa/analise-receitas-condominio.md) D-R3; G-MARKETPLACE |
 | CCS | Seguro de locação e conflito de interesse (D-R6) vão a M26 e M34. Sem impacto no canal. | [Análise](../../programa/analise-receitas-condominio.md) D-R6 |
 | CSO | Contraparte é PII (nome, documento, e-mail, telefone). Retenção e base legal em Q-9. | `[INFERÊNCIA]`; G-COMPLIANCE-AUDIT |
 | Legal | Sem parecer. Ley 675 (uso de bien común, destino de receita, aprovação), Ley 1581, tributos e forma de contrato ficam `[PENDENTE-ASESOR]`. | [Análise](../../programa/analise-receitas-condominio.md) L55–60 |
@@ -360,10 +360,17 @@ Debate simulado com a equipe completa. Não é decisão do CEO. Papel sem impact
 | D-7 | Locação a terceiro não residente exige autorização expressa do consejo ou asamblea. | Análise R3; [Copropiedad mixta](../../product/modulo-copropiedad-mixta-centro-comercial.md) L49 | pendente asesor + CEO |
 | D-8 | Comissão de marketplace de espaços: parte do condomínio ou só GestiaPH. | D-R3 da análise | pendente CEO + CFO + CCO |
 | D-9 | Fachadas e empenas como extensão de M20; M51 não trata publicidade externa. | [Análise](../../programa/analise-receitas-condominio.md) L29–40 (proposta 3, fachadas); [M20](./M20-medios-indoor.md) | pendente CEO + asesor (licencia municipal) |
-| D-10 | Terceiro arrendatário sem login na fase 1: só recebe contrato e link de pagamento. | Decisão de escopo | pendente CEO + CTO |
+| D-10 | Terceiro arrendatário sem login: só recebe contrato e link de pagamento. | Decisão de escopo | pendente CEO + CTO |
 | D-11 | EXCLUDE de período com `btree_gist` e restrição de sobreposição no banco. | Engenharia (padrão de [M7](./M7-reservas.md) EXCLUDE) | aceita (engenharia) |
 | D-12 | Nome do campo monetário: `amount_minor bigint` em todo o domínio de M51; M8 `amount_cents` e M23 `value_ref_minor` ficam para renomear ou mapear. | Pedido (`amount_minor`); [M8](./M8-cartera.md) RN-9; [M23](./M23-patrimonio.md) RN-5 | pendente CTO + CFO |
 | D-13 | Gates com dois estados em `critico-consolidado.md`: G-PAY (L32 vs L87), G-FISC (L31 vs L86), G-LEGAL-ASM (L29 vs L84), G-LEGAL-MKT (L27 vs L82). Qual estado vale para o plano de M51. | [critico-consolidado.md](../../programa/critico-consolidado.md) | pendente CEO |
+| D-14 | Estacionamento de visitante por tempo e cupo ligado à visita: fora de M51; fica em M7 ext. (U15). | [catálogo](../../programa/catalogo-modulos.md) L236 | pendente CEO |
+| D-15 | Vagas ligadas a unidade privada: fora de M51 (RN-1). | Análise R2; RN-1 desta spec | pendente CEO + asesor |
+| D-16 | Seguros coletivos e comissão de seguro (D-R6 da análise): fora de M51; fica em M26. | [Análise](../../programa/analise-receitas-condominio.md) D-R6 | pendente CEO + CFO |
+| D-17 | Texto jurídico do contrato de locação: fora do sistema; GestiaPH não substitui o contrato. | [Copropiedad mixta](../../product/modulo-copropiedad-mixta-centro-comercial.md) L49 | pendente asesor + CEO |
+| D-18 | Rendimentos de fundos de reserva (D-R5 da análise): fora de M51; fica em M45. Conflito de numeração registrado abaixo. | [Análise](../../programa/analise-receitas-condominio.md) | pendente CFO + asesor |
+| D-19 | Cobrança judicial de arrendatário: fora de M51; fica em M22. | [catálogo](../../programa/catalogo-modulos.md) | pendente CEO + Legal |
+| D-20 | Operação de máquinas, telemetria e IoT: fora de M51; fica em M12. | [catálogo](../../programa/catalogo-modulos.md) | pendente CEO + CTO |
 
 Conflito de fonte sobre a numeração: o pedido cita «D-R5» para o tarifário por espaço; a análise define D-R4 como tarifas e depósitos e D-R5 como rendimentos de fundos de reserva. Esta spec usa D-R4 (D-6) e registra a discrepância.
 
@@ -412,16 +419,16 @@ Conflito de formato de erro: [M7](./M7-reservas.md) usa `{ error, message }` (`a
 
 - Antenas, rádio, eletropostos e geração solar: M50 (D-2).
 - Minimercado, lavandería, vending, bebedouros e smart lockers: M49 (D-2). Lockers também tocam M4.
-- Fachadas, empenas e publicidade externa: M20 e M29 (D-9). Licença municipal: `[PENDENTE-ASESOR]`.
-- Estacionamento de visitante por tempo e cupo ligado à visita: M7 ext. (U15), [catálogo](../../programa/catalogo-modulos.md) L236.
-- Vagas ligadas a unidad privada (RN-1).
+- Fachadas, empenas e publicidade externa: M20 e M29 (D-9). Licença municipal: `[PENDIENTE-ASESOR]`.
+- Estacionamento de visitante por tempo e cupo ligado à visita: M7 ext. (U15), [catálogo](../../programa/catalogo-modulos.md) L236 (D-14).
+- Vagas ligadas a unidad privada (RN-1) (D-15).
 - Marketplace de espaços e comissão (D-8).
-- Seguros coletivos e comissão de seguro (D-R6): M26.
-- Contrato de locação como texto jurídico: M16 e asesor. GestiaPH não substitui o contrato.
-- Rendimentos de fundos (D-R5): M45.
+- Seguros coletivos e comissão de seguro (D-R6): M26 (D-16).
+- Contrato de locação como texto jurídico: M16 e asesor. GestiaPH não substitui o contrato (D-17).
+- Rendimentos de fundos (D-R5): M45 (D-18).
 - Portal de terceiro arrendatário (D-10).
-- Cobrança judicial de arrendatário: M22.
-- Operação de máquinas, telemetria e IoT: M12.
+- Cobrança judicial de arrendatário: M22 (D-19).
+- Operação de máquinas, telemetria e IoT: M12 (D-20).
 
 ## 15. Backlog (IDs `<ID>-<n>`)
 

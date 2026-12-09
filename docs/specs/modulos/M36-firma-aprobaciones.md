@@ -1,7 +1,7 @@
 # M36 — Firma y aprobaciones
 
 - **Estado de evidência:** `fixture` (`ApprovalRecord` com contagem de votos sem identidade; nenhum envelope de firma implementado).
-- **Estado de preparação:** `bloqueado` (G-LEGAL-ESIGN `abierto`; G-LEGAL-ASM em conflito; G-LEGAL-OPS `abierto`; D-1 e D-2 pendentes).
+- **Estado de preparação:** `bloqueado` (G-LEGAL-ESIGN `abierto`; G-LEGAL-ASM em conflito; G-LEGAL-OPS `abierto`; decisões pendentes D-1 a D-6, D-8 e D-10).
 - **Fontes:** [modulo-workflows-aprobacion-firma-electronica.md](../../product/modulo-workflows-aprobacion-firma-electronica.md); [modulo-firma-electronica-nativa.md](../../engineering/modulo-firma-electronica-nativa.md); [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md); [integracion-firma-actas-rendicion-m10-m32.md](../../product/integracion-firma-actas-rendicion-m10-m32.md); [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) §3 (HUMAN_ONLY).
 - **Controles de fraude:** M36 é o ato de aprovação e firma que M53 bloqueia (R-20: bloqueio do ato). Pontos do mapa: M32 RN-2 depende de M36 `completado`; M46 secretario não firma como consejero (mapa §2.15); M45 movimento sem aprovação M36 (§2.14); M51 RN-4 ativo só com firma M36 (§2.18); M39 OvertimePreApproval via M36 (§2.13). Detalhes em [M53](M53-anti-fraude.md) e no [mapa de fraude](../../programa/mapa-superficies-fraude.md).
 
@@ -16,9 +16,9 @@ Entra:
 - Substituição do `ApprovalRecord` fixture por modelo real.
 
 Não entra:
-- Certificado de assinatura qualificada próprio da GestiaPH (CSD).
-- Integração com ZapSign ou DocuSign (ADR-005 define a nativa).
-- Notificação judicial.
+- Certificado de assinatura qualificada própria da GestiaPH (CSD; D-8).
+- Integração com ZapSign ou DocuSign (D-9; ADR-005 define a nativa).
+- Notificação judicial (D-10).
 - Aprovações de pessoal além do fluxo de M39 (via M36 só o pré-aprovado).
 
 ## Jurisdição (multi-país)
@@ -214,6 +214,9 @@ Decisões (D-n):
 | D-5 | Canal de OTP (SMS, e-mail ou WhatsApp) por país | ADR-017; M34 | pendente CTO + CCO |
 | D-6 | Retenção do PDF selado e da evidência | Ley 1581 | pendente asesor |
 | D-7 | Dedupe de voto e firma por `person_id` | RN-2; T-2 | aceita (critério de aceite) |
+| D-8 | Certificado de assinatura qualificada próprio da GestiaPH (CSD) fora do sistema | seção 1 e 14 | pendente CEO (dono CEO + asesor) |
+| D-9 | Integração com ZapSign ou DocuSign fora do sistema (ADR-005 define a nativa) | ADR-005 | aceita |
+| D-10 | Notificação judicial fora do sistema | seção 1 e 14 | pendente CEO (dono CEO + asesor) |
 
 Objeções do Crítico (C-n):
 - C-1: `castApprovalVote` conta voto sem identidade. Ação: RN-2, RN-7, T-2, M36-6.
@@ -239,13 +242,12 @@ Objeções do Crítico (C-n):
 4. Conflito G-LEGAL-ASM (M10 GA). Mitigação: registrado; não resolvido aqui.
 5. Papéis divergentes entre documento e código. Mitigação: seção 3 e C-3.
 
-## 14. Fora de escopo nesta fase
+## 14. Fora de escopo
 
-- Certificado de assinatura qualificada próprio.
-- Integração com ZapSign ou DocuSign.
-- Notificação judicial.
-- Firma com equivalência notarial.
-- Fluxo de pessoal além de M39 pré-aprovação.
+- Certificado de assinatura qualificada própria (D-8; dono CEO + asesor; `pendente CEO`).
+- Integração com ZapSign ou DocuSign (D-9; `aceita`, ADR-005).
+- Notificação judicial (D-10; dono CEO + asesor; `pendente CEO`).
+- Firma com equivalência notarial (D-2; `pendente asesor`).
 
 ## 15. Backlog
 

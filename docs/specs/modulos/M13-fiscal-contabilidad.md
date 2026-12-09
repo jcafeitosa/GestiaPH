@@ -1,6 +1,6 @@
 # M13 Fiscal completo: contabilidade, DIAN, NIIF: spec técnica
 
-> **Módulo:** M13 · **Épica:** E4 · **Gate:** G-FISC · **Superfícies:** Web `/contador`, `/admin/fiscal`, `/director/fiscal` · **Jurisdição:** pacote `CO` (fase atual), núcleo neutro.
+> **Módulo:** M13 · **Épica:** E4 · **Gate:** G-FISC · **Superfícies:** Web `/contador`, `/admin/fiscal`, `/director/fiscal` · **Jurisdição:** pacote `CO`, núcleo neutro.
 > **Evidência:** `spec-only` (sem tabela de diário, fatura ou PUC no repo; ver §9).
 > **Preparação:** `bloqueado` (G-FISC; D-1 modelo de país; D-2 nome do adaptador; D-5 estado do ADR-003).
 > **Caso central de adaptador:** M13 é onde o núcleo chama `FiscalDocumentProvider` e onde o plano de contas e as regras fiscais entram como pacote de país. Base: [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §3 e §5.
@@ -9,9 +9,9 @@
 
 ## 1. Escopo
 
-M13 cobre quatro blocos, em fases:
+M13 cobre quatro blocos (C1–C5 são referências da fonte, não limite):
 
-| Bloco | Conteúdo | Fase (fonte) |
+| Bloco | Conteúdo | Ref. fonte |
 | --- | --- | --- |
 | Contabilidade | Livro de partida dobrada por coproperty, comprovantes (rascunho → contabilizado → anulado), fechamento de período, lançamentos sugeridos a partir de M8/M9 | C1 ([modulo-contabilidad-dian-niif.md](../../product/modulo-contabilidad-dian-niif.md)) |
 | Fiscal (emissão) | `FiscalDocumentProvider`: emitir, anular (nota de crédito), consultar estado; numeração por NIT emissor | C2 ([ADR-003](../../architecture/adr/ADR-003-dian-strategy.md)) |
@@ -20,9 +20,9 @@ M13 cobre quatro blocos, em fases:
 
 **Dentro do escopo:** contabilidade da copropriedade por tenant; pipeline de FE de venda via PT (OUT-1 e OUT-2 P0, OUT-3 e OUT-4 P1 em [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md)); exports para M39 e para contador externo.
 
-**Fora do escopo v1:** ver §14.
+**Fora do sistema:** ver §14 e D-9 a D-15.
 
-**Fases e dependências:** C1 não emite FE. C2 depende de G-FISC. Produção de FE bloqueada por flag até G-FISC cumprido (RN-6).
+**Dependências:** C1 não emite FE. C2 depende de G-FISC. Produção de FE bloqueada por flag até G-FISC cumprido (RN-6).
 
 ---
 
@@ -66,7 +66,7 @@ Regras de permissão: "Não" é o padrão. Toda escrita financeira valida tenant
 
 ### Histórias
 
-| ID | História | Papel | Fase |
+| ID | História | Papel | Ref. fonte |
 | --- | --- | --- | --- |
 | US-1 | Como contador, quero um plano de contas por coproperty derivado de um pacote de país, para que os lançamentos usem a estrutura do país. | accountant | C1 |
 | US-2 | Como contador, quero registrar um comprovante em rascunho, contabilizá-lo e anulá-lo com motivo, para que o livro fique auditável. | accountant | C1 |
@@ -411,12 +411,19 @@ Simulação por papel. **Não é decisão do CEO.** Papel sem impacto: "sem impa
 | --- | --- | --- | --- | --- |
 | D-1 | Modelo de país: pacote + adaptador (ADR-022 proposto) | pendente CEO | CEO | [multi-país §9 D-J1](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
 | D-2 | Nome do adaptador: `FiscalDocumentProvider` (multi-país §3 e §5; este spec) vs `ElectronicInvoiceProvider` (judge D2; integracion-dian mapa §3) | pendente CTO | CTO + CEO | [judge-avaliacao-decisoes.md](../../programa/judge-avaliacao-decisoes.md) D2; [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) §3 |
-| D-3 | Guarda de país no suite de contrato para pacote fora da fase | pendente CEO | CEO | [multi-país §7 D-J3](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
+| D-3 | Guarda de país no suite de contrato para pacote de outro país sem pacote completo | pendente CEO | CEO | [multi-país §7 D-J3](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
 | D-4 | Moeda, arredondamento e formatos fiscais | pendente asesor + CFO | CFO | [multi-país §9 D-J4](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
 | D-5 | Estado do ADR-003: `accepted` (ADR e acta) vs `proposed` (registro do debate CFO) | pendente CEO | CEO + CTO | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md); [debate-cfo.md](../../programa/debates/debate-cfo.md) registro 2026-12-07 |
 | D-6 | Estado de G-FISC: `en progreso` (l.31, l.113, l.134) vs `abierto` (l.86, l.333) | pendente CEO | CEO + CFO | [critico-consolidado.md](../../programa/critico-consolidado.md) |
 | D-7 | Catálogo: M13 aparece duas vezes (l.50 "Fiscal completo"; l.87 "Contabilidad, DIAN, NIIF") | pendente CEO | CEO | [catalogo-modulos.md](../../programa/catalogo-modulos.md) |
 | D-8 | Emissor FE: NIT copropiedad default vs NIT administradora | pendente asesor (validação) | asesor + CEO | [acta CEO](../../programa/acta-milestone-g-fisc-ejecucion-ceo.md) H3 |
+| D-9 | Folha eletrônica DIAN fora do sistema (apenas export de M39). | pendente CEO | CEO + CHRO | [debate-chro.md](../../programa/debates/debate-chro.md) |
+| D-10 | PT certificado próprio fora do sistema até reavaliação em C4+. | pendente CEO | CEO + CTO | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
+| D-11 | Apresentação automática à DIAN (exógena e impostos) fora do sistema. | pendente CEO | CEO + asesor | [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) EX-1…EX-4; RN-12 |
+| D-12 | Assessoria tributária automática fora do sistema. | pendente asesor | asesor + CEO | [debate-legal.md](../../programa/debates/debate-legal.md) |
+| D-13 | Integração Siigo como fonte de dados (M47, spec separada). | pendente CEO | CEO + CMO | [debate-cmo.md](../../programa/debates/debate-cmo.md) |
+| D-14 | OCR de faturas de fornecedor (M48, spec separada). | pendente CEO | CEO | Sección 14 de esta spec |
+| D-15 | POS (OUT-6) fora do sistema. | pendente CEO | CEO | [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) |
 
 ### Objeções (C-n)
 
@@ -464,15 +471,14 @@ Simulação por papel. **Não é decisão do CEO.** Papel sem impacto: "sem impa
 
 ## 14. Fora de escopo
 
-- Folha eletrônica DIAN (fora da v1; apenas export de M39).
-- PT certificado próprio (ADR-003, reavaliado em C4+).
-- Apresentação automática à DIAN (exógena e impostos).
-- Assessoria tributária automática.
-- Qualquer FE de outro país sem pacote completo e adaptador homologado.
-- Fatura de país fora da fase atual: proibida nesta spec (guarda D-3).
-- Integração Siigo como fonte de dados (M47, spec separada).
-- OCR de faturas de fornecedor (M48, spec separada).
-- POS (OUT-6).
+- Folha eletrônica DIAN (D-9; apenas export de M39).
+- PT certificado próprio (ADR-003, reavaliado em C4+; D-10).
+- Apresentação automática à DIAN (exógena e impostos; D-11).
+- Assessoria tributária automática (D-12).
+- FE de outro país sem pacote completo e adaptador homologado, e fatura de país fora do pacote `CO` sem guarda ativa: proibidas nesta spec (D-3).
+- Integração Siigo como fonte de dados (M47, spec separada; D-13).
+- OCR de faturas de fornecedor (M48, spec separada; D-14).
+- POS (OUT-6; D-15).
 
 ---
 

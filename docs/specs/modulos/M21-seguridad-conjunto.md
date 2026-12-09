@@ -1,6 +1,6 @@
 # M21 — Seguridad del conjunto (seguridad física y operativa)
 
-Status de preparação: `bloqueado` (decisões D-n pendentes CEO/asesor; gates G-TENANT, G-OPS, G-HW-OEM, G-DPA-BIO abertos ou em progresso).
+Status de preparação: `bloqueado` (D-1 a D-11, D-16 a D-18 pendentes com CEO, CSO ou asesor; gates G-TENANT, G-OPS, G-HW-OEM, G-DPA-BIO abertos ou em progresso).
 Status de evidência: `fixture` (incidentes em memória; sem tabela de incidentes nas migrations).
 Jurisdição aplicável: **CO** (`country_code = 'CO'`). Fuso `America/Bogota`; locale `es-CO`. Exceto Brasil (`BR`): nenhum requisito, termo ou integração brasileira.
 Fonte principal: [modulo-seguridad-conjunto.md](../../product/modulo-seguridad-conjunto.md) (produto) e [debate-cso.md](../../programa/debates/debate-cso.md) (decisões CSO, wave C).
@@ -243,7 +243,7 @@ Específico CO (em `jurisdiction_rule` e `country_pack`, não no código):
 - Habeas data (Ley 1581): texto de autorização, finalidade e derechos ARCO para dados de visitante e de CCTV: `[PENDENTE-ASESOR]` (Q-4; [debate-legal.md](../../programa/debates/debate-legal.md) L86).
 - Horário de contato para avisos de crise (Ley 2300): G-LEGAL-COMMS-HORARIO (Q-3).
 - Fuso `America/Bogota` em janelas de ronda, MTTA e relatórios. Armazenamento em UTC (`timestamptz`).
-- Locale `es-CO` em textos, datas e formatos. Moeda: não aplicável ao M21 v1 (sem valores monetários).
+- Locale `es-CO` em textos, datas e formatos. Moeda: não aplicável ao M21 (sem valores monetários).
 - Números de emergência (123, bomberos, CAI) ficam no `country_pack` CO (Q-5).
 
 Reaproveitável (núcleo):
@@ -335,6 +335,15 @@ Decisões pendentes (D-n):
 | D-9 | Estado de G-LEGAL-MKT e G-HW-OEM diverge entre `en progreso` e `abierto` em [critico-consolidado.md](../../programa/critico-consolidado.md) | CEO (registro de gates) | `pendente CEO` |
 | D-10 | Pânico: residente pode disparar? Rate limit por usuário e copropiedad; confirmação obrigatória (produto L146 "opcional residente") | CSO + CTO | `pendente CSO` |
 | D-11 | Status de [debate-cso.md](../../programa/debates/debate-cso.md): índice diz `accepted (CEO)`, front matter diz `status: draft` | CEO | `pendente CEO` |
+| D-12 | Despacho automático a Policía, bomberos ou CAI fora do sistema (RN-04). | CSO + Legal | `aceita` |
+| D-13 | Central de alarmas certificada e monitoramento de vídeo em tempo real fora do sistema. | CSO | `aceita` |
+| D-14 | Gravação e VOD de CCTV em nuvem GestiaPH fora do sistema (RN-10). | CSO + Legal | `aceita` |
+| D-15 | Streaming próprio de CCTV excluído; apenas deep-link OEM (debate-cso R5). | CSO + CEO | `aceita` |
+| D-16 | Biometria ativa excluída até G-DPA-BIO (RN-12). | CSO + Legal | `pendente CSO` |
+| D-17 | Paridade comercial de 5 OEM fora do sistema sem matriz certificada. | CTO + Integrações | `pendente CEO` |
+| D-18 | SIEM e planos de emergência com corpos externos integrados: excluídos ou habilitados em escopo próprio. | CSO + CEO | `pendente CEO` |
+| D-19 | Pagamento, fiscal e bancária fora do M21 (M21 não cobra). | CFO | `aceita` |
+| D-20 | Requisitos brasileiros excluídos de todo o M21 (jurisdição do programa). | CEO | `aceita` |
 
 Objeções (C-n):
 
@@ -371,17 +380,17 @@ Objeções (C-n):
 | R-4 | Colisão de ID M21 leva a implementação prematura (C-7) | Médio | D-1; estado `bloqueado` |
 | R-5 | CCTV sem log ou com retenção não justificada (C-4; Q-2) | Alto | RN-10, RN-11; `[PENDENTE-ASESOR]` |
 
-## 14. Fora de escopo
+## 14. Fora de escopo do sistema
 
-- Despacho automático a Policía, bomberos ou CAI (produto L104; RN-04).
-- Central de alarmas certificada e monitoramento de vídeo em tempo real obrigatório (produto L7).
-- Gravação e VOD de CCTV em nuvem GestiaPH (produto L78; RN-10).
-- Streaming próprio de CCTV na v1 (deep-link OEM apenas; [debate-cso.md](../../programa/debates/debate-cso.md) R5).
-- Biometría ativa sem G-DPA-BIO (produto L105; RN-12).
-- Paridade comercial de 5 OEM sem matriz certificada (produto L106; [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md)).
-- SIEM e planos de emergência com corpos externos integrados.
-- Integração de pagamento, fiscal e bancária (M21 não cobra).
-- Qualquer requisito brasileiro (CPF, CNPJ, Pix, NF-e).
+- Despacho automático a Policía, bomberos ou CAI (produto L104; RN-04; D-12).
+- Central de alarmas certificada e monitoramento de vídeo em tempo real obrigatório (produto L7; D-13).
+- Gravação e VOD de CCTV em nuvem GestiaPH (produto L78; RN-10; D-14).
+- Streaming próprio de CCTV (deep-link OEM apenas; [debate-cso.md](../../programa/debates/debate-cso.md) R5; D-15).
+- Biometría ativa sem G-DPA-BIO (produto L105; RN-12; D-16).
+- Paridade comercial de 5 OEM sem matriz certificada (produto L106; [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md); D-17).
+- SIEM e planos de emergência com corpos externos integrados (D-18).
+- Integração de pagamento, fiscal e bancária (M21 não cobra; D-19).
+- Qualquer requisito brasileiro (CPF, CNPJ, Pix, NF-e; D-20).
 
 ## 15. Backlog
 

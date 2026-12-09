@@ -1,8 +1,8 @@
 # M29 Plataforma de publicidad (Ads): especificação técnica
 
 Status de evidência: `spec-only`. Não há tabela, rota, contrato ou tela de campanha no repo (seção 9).
-Status de preparação: `bloqueado` (G-ADS, G-MARKETPLACE e G-LEGAL-MKT ampliado abertos; D-1 a D-12 pendentes, ver seção 11).
-Jurisdição aplicável: `CO` (fase atual). O núcleo é neutro: nenhuma constante de país no código; regras de categoria restrita, retenção e rotulagem entram como dado (`jurisdiction_rule`). Expansão: América Latina exceto Brasil, por pacote de país.
+Status de preparação: `bloqueado` (G-ADS, G-MARKETPLACE e G-LEGAL-MKT ampliado abertos; D-1 a D-16, exceto D-10 (`aceita`), pendentes; ver seção 11).
+Jurisdição aplicável: `CO` (pacote de país inicial). O núcleo é neutro: nenhuma constante de país no código; regras de categoria restrita, retenção e rotulagem entram como dado (`jurisdiction_rule`). Expansão: América Latina exceto Brasil, por pacote de país.
 
 Fontes: [modulo-plataforma-publicidad-ads](../../product/modulo-plataforma-publicidad-ads.md) (fonte de produto, `status: draft`), [modulo-ecossistema-marketplace](../../product/modulo-ecossistema-marketplace.md) (Capa C, exclusões), [catalogo-modulos](../../programa/catalogo-modulos.md) (M29, linha 66; E6 ext.), [critico-consolidado](../../programa/critico-consolidado.md) (gates), [analise-receitas-condominio](../../programa/analise-receitas-condominio.md) (R4, R5, D-R2, D-R3), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), debates [CCO](../../programa/debates/debate-cco.md) (rodadas 1 e 5; anexo G-ADS), [CCO detalle](../../programa/debates/debate-cco-detalle-es-co.md), [Legal](../../programa/debates/debate-legal.md) (rodada 5 e mapa de gates), [CFO](../../programa/debates/debate-cfo.md), [Crítico](../../programa/debates/debate-critic.md), [cluster comercial-marketplace-ads-media](../../programa/gates/cluster-comercial-marketplace-ads-media.md).
 
@@ -16,7 +16,7 @@ Entra (planejado):
 - Relatório agregado por campanha e superfície (RN-12).
 - Aprovação escrita pelo administrador PH, com registro em log de auditoria (M34).
 
-Não entra nesta spec:
+Exclusões do sistema (detalhe e D-n na seção 14):
 - Redes programáticas, RTB/OpenRTB, SSP, DSP, pixels de remarketing e ad server de terceiros em produção (RN-10; seção 14).
 - Cobrança online de campanha: só entra com adaptador de pagamento da jurisdição (M9; ADR-002; ver seção 8).
 - Campanhas de M20 que não sejam patrocinadas (`mídia indoor editorial`) e vitrine/diretório sem patrocínio (M20, M27, M28).
@@ -77,11 +77,11 @@ Regras de negócio:
 - RN-8: campanha só é servida na janela `starts_on`–`ends_on`, em `America/Bogota`. Fonte: proposta de engenharia; fuso da seção 8.
 - RN-9: limite de frequência por residente existe no produto (`Frequency cap por residente`, "Técnico post gate 4") mas o valor e a base legal não estão definidos: [PENDENTE-ASESOR] (D-11, Q-4).
 - RN-10: entrega programática (SSP, DSP, RTB, OpenRTB, pixels de remarketing) bloqueada. Desbloqueio só por ata do CEO + G-ADS + parecer jurídico. Fonte: produto (exclusões); [modulo-ecossistema-marketplace](../../product/modulo-ecossistema-marketplace.md) (exclusões); [M20](M20-medios-indoor.md) RN-1.
-- RN-11: remarketing cross-conjunto: o produto exige consentimento explícito; a Capa C proíbe na v1. Conflito: D-7.
+- RN-11: remarketing cross-conjunto: o produto exige consentimento explícito; a Capa C proíbe (rótulo de fonte "na v1"). Conflito: D-7.
 - RN-12: relatório agregado por `campaign_id`, superfície e data, sem `resident_id`, sem PII e sem export de dados individuais. Fonte: [debate-cco](../../programa/debates/debate-cco.md) rodada 5 (agregados em DB-B); spec original (sem PII em relatório).
 - RN-13: fee de serviço (percentual ou fixo) e comissão são parâmetros de configuração do CFO. Não há CPM público antes de o custo de suporte e o parecer legal estarem cobertos. Fonte: [modulo-plataforma-publicidad-ads](../../product/modulo-plataforma-publicidad-ads.md) (monetização; "No publicar CPM públicos"). Valores: Q-5.
 - RN-14: cuotas de administração e mora nunca compartilham tela de pagamento com banner comercial. Fonte: produto (Límites).
-- RN-15: slot patrocinado em M20 respeita o limite v1 de 1 slot patrocinado a cada 10 peças editoriais (D-4 de M20; Q-1 de M20). Fonte: [M20](M20-medios-indoor.md) RN-3.
+- RN-15: slot patrocinado em M20 respeita o limite de 1 slot patrocinado a cada 10 peças editoriais (rótulo de fonte "v1", M20 RN-3; D-4 de M20; Q-1 de M20). Fonte: [M20](M20-medios-indoor.md) RN-3.
 - RN-16: valores monetários são inteiros na menor unidade da moeda do pacote de país (CO: COP), sem `float`. Fonte: [M20](M20-medios-indoor.md) RN-11; [M8](M8-cartera.md) RN-9.
 - RN-17: categoria de anúncio restrita é registro de `restricted_category_rule` (dado por `country_code`), não constante de código. Lista e norma: [PENDENTE-ASESOR] (Q-2).
 - RN-18: anunciante externo só tem portal após contrato no M22 e pagamento; sem contrato, sem acesso. Fonte: produto (Roles); depende de D-8 e G-LEGAL-MSA.
@@ -296,7 +296,7 @@ Debate é simulação, não decisão do CEO. Papéis sem fonte direta marcam [IN
 | Papel | Posição (simulação) | Impacto |
 | --- | --- | --- |
 | CEO | Decide D-1, D-2, D-3, D-4, D-5, D-6, D-7, D-8, D-12. Ata do CEO é a única porta para programática (RN-10). | Decisão, não debate. |
-| CTO | RLS por `coproperty_id` antes de qualquer tabela; `impression_cap` e janela em banco; sem ad server de terceiros na v1 (D-6). [INFERÊNCIA] de arquitetura. | Impacto alto (G-TENANT). |
+| CTO | RLS por `coproperty_id` antes de qualquer tabela; `impression_cap` e janela em banco; sem ad server de terceiros (D-6). [INFERÊNCIA] de arquitetura. | Impacto alto (G-TENANT). |
 | SD | Rótulo "Contenido patrocinado" visível e não removível no criativo; tela de aprovação com estado `Pendiente aprobación`. [INFERÊNCIA] de UX; fonte de contrato em [debate-sd](../../programa/debates/debate-sd.md) l.48. | Impacto médio. |
 | SA | Capa C com container próprio, separado da entrega de M20 e M27 ([debate-sa](../../programa/debates/debate-sa.md) l.32). | Impacto médio (arquitetura). |
 | DP | Sem PII em relatório (RN-12). `campaign_resident_frequency` é dado de pessoa: exige parecer (D-11, Q-4). [INFERÊNCIA] de dados mestres. | Impacto alto (privacidade). |
@@ -320,13 +320,17 @@ Decisões (D-n):
 | D-3 | G-LEGAL-MKT ampliado é pré-requisito de G-ADS (l.104), mas o mapa de [debate-legal](../../programa/debates/debate-legal.md) l.214 atribui M29–M30 só a G-ADS + G-MARKETPLACE. Escolher um caminho. | critico l.104; debate-legal l.214; cluster O6 | `pendente CEO` |
 | D-4 | Ola de M29: "Ola 5+" ([modulo-ecossistema-marketplace](../../product/modulo-ecossistema-marketplace.md) l.41) ou "Ola 5" ([debate-cco](../../programa/debates/debate-cco.md) l.285, piloto marketplace). | Fontes citadas | `pendente CEO` |
 | D-5 | Destino da comissão: 100 % GestiaPH (produto) ou parte ao conjunto (CCO R5, D-R3 de [analise-receitas](../../programa/analise-receitas-condominio.md)). Consulta ao asesor sobre destino de receita sob Ley 675 (Q-7). | produto; debate-cco; analise-receitas D-R2, D-R3 | `pendente CEO` + CFO |
-| D-6 | Ad server: a regra de G-ADS diz "sem ad server em produção na v1" (l.94); o produto prevê "servidor de ads propio". Definir se servidor próprio entra na v1. | critico l.94; produto | `pendente CEO` |
-| D-7 | Remarketing: produto permite com consentimento explícito; Capa C e cluster proíbem cross-tenant na v1 (RN-11). | produto; [modulo-ecossistema-marketplace](../../product/modulo-ecossistema-marketplace.md) | `pendente CEO` |
+| D-6 | Ad server: a regra de G-ADS diz "sem ad server em produção" (rótulo "na v1", l.94); o produto prevê "servidor de ads propio". Definir se servidor próprio entra no sistema. | critico l.94; produto | `pendente CEO` |
+| D-7 | Remarketing: produto permite com consentimento explícito; Capa C e cluster proíbem cross-tenant (RN-11). | produto; [modulo-ecossistema-marketplace](../../product/modulo-ecossistema-marketplace.md) | `pendente CEO` |
 | D-8 | Anunciante: conjunto ou administradora em nome do conjunto (spec original) ou anunciante externo com portal após M22 e pagamento (produto). Define RN-18 e G-LEGAL-MSA. | produto (Roles); [M22](M22-gestion-juridica.md) | `pendente CEO` |
 | D-9 | Texto do rótulo: "Patrocinio" (R-CCO-3, M28, M6) ou "Contenido patrocinado" / "Patrocinado" (produto). Fixar um texto e validar com o asesor. | debate-cco; produto; [M28](M28-directorio-administradoras.md) l.39 | `pendente asesor` |
 | D-10 | Estados de campanha: `Borrador · Pendiente aprobación · Activa · Pausada · Finalizada` (produto). A spec original tinha "programación" como estado; passa a ser janela de datas. | produto | `aceita` (produto) |
 | D-11 | Limite de frequência por residente: valor e base legal. Depende de Q-4. | produto ("Técnico post gate 4") | `pendente asesor` |
 | D-12 | Relatório de receita de M29 em M32/M35: opcional (produto) ou obrigatório em DB-B (CCO R5). | produto; debate-cco rodada 5 | `pendente CEO` |
+| D-13 | Redes programáticas, RTB, OpenRTB, SSP, DSP e pixels de remarketing: fora do sistema até ata do CEO, G-ADS e parecer jurídico (RN-10). | M29 RN-10; produto (exclusões); ecossistema (exclusões) | `pendente CEO` + asesor CO |
+| D-14 | Mídia indoor editorial e slots de M20; vitrine e diretório (M27, M28): donos próprios; M29 só fornece campanha paga e destaque pago. | M20; M27; M28 | `pendente CEO` |
+| D-15 | Cobrança online de campanha: só com adaptador de pagamento da jurisdição (M9; ADR-002). | M9; ADR-002 | `pendente CEO` + CFO |
+| D-16 | Parecer jurídico: fica com asesor CO; perguntas Q-1 a Q-7 `[PENDENTE-ASESOR]`. | seção 12 | `pendente asesor` |
 
 Objeções do Crítico (C-n):
 - C-1: campanha local sem revisão legal vira promessa de ingresso. Resposta: RN-2 e RN-3; aprovação do admin PH é obrigatória.
@@ -355,15 +359,15 @@ Objeções do Crítico (C-n):
 - R-4: programática entra sem ata. Mitigação: RN-10, T-7; flag desligada por padrão.
 - R-5: fee e CPM publicados antes de critério fiscal. Mitigação: RN-13, D-5, Q-5.
 
-## 14. Fora de escopo
+## 14. Fora de escopo do sistema
 
-- Redes programáticas, RTB, OpenRTB, SSP, DSP, pixels de remarketing (RN-10; G-ADS + ata CEO).
+- Redes programáticas, RTB, OpenRTB, SSP, DSP, pixels de remarketing (RN-10; G-ADS + ata CEO; D-13).
 - Ad server de terceiros em produção (D-6).
 - Remarketing cross-tenant (RN-11; D-7).
-- Mídia indoor editorial e slots de M20 (M20; M29 só fornece campanha paga).
-- Vitrine e diretório como produto (M27, M28); M29 só fornece destaque pago.
-- Cobrança online sem adaptador de pagamento (M9; ADR-002).
-- Parecer jurídico (asesor CO; Q-1 a Q-7).
+- Mídia indoor editorial e slots de M20 (M20; M29 só fornece campanha paga; D-14).
+- Vitrine e diretório como produto (M27, M28; M29 só fornece destaque pago; D-14).
+- Cobrança online sem adaptador de pagamento (M9; ADR-002; D-15).
+- Parecer jurídico (asesor CO; Q-1 a Q-7; D-16).
 
 ## 15. Backlog
 

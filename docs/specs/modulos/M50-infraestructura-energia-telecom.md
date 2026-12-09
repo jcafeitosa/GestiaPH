@@ -1,9 +1,9 @@
 # M50 Infraestructura, energía y telecom (antenas, eletropostos, solar): spec técnica
 
 Status de evidência: `spec-only`. Nenhuma tabela, rota, contrato ou tela de infraestrutura, energia ou telecom existe no repo (seção 9).
-Status de preparação: `bloqueado` (bloqueado por G-TENANT, G-FISC, G-PAY, G-LEGAL-OPS, D-R1 a D-R3 e pareceres do asesor de Colômbia (Q-1 a Q-8)).
+Status de preparação: `bloqueado` (bloqueado por G-TENANT, G-FISC, G-PAY, G-LEGAL-OPS, D-R1 a D-R3, D-M50-1 a D-M50-9 e pareceres do asesor de Colômbia (Q-1 a Q-8)).
 ID provisório, pendente CEO (D-R1). Não reutilizar IDs M1–M48.
-Jurisdição: CO (fase atual), núcleo neutro. Regulação de telecom, energia e urbanismo é adaptador por país (seção 8).
+Jurisdição: CO (primeira implementação), núcleo neutro. Regulação de telecom, energia e urbanismo é adaptador por país (seção 8).
 Origem: [analise-receitas-condominio.md](../../programa/analise-receitas-condominio.md) lacuna R11 (energia, telecom, painéis solares). Pedido do usuário: antenas 5G, eletropostos e geração solar como fontes de receita extra.
 Produtos relacionados: [modulo-gestion-energia-utilities.md](../../product/modulo-gestion-energia-utilities.md) (GAP-20, leitura de medidores de áreas comuns); [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) (M23).
 
@@ -15,16 +15,16 @@ Entra (planejado; nenhum componente existe):
 - Cadastro de **ativos de infraestrutura** sobre bens comuns: ponto de instalação de antena ou rádio (telhado, barrilete, cobertura), ponto de recarga de veículo elétrico (vagas de visitantes ou áreas comuns), sistema solar (telhado, garagem), com vínculo ao ativo de M23 quando já cadastrado.
 - **Contratos de uso de bem comum** com operador de telecom, ISP, operador de recarga ou empresa de energia: partes, área ou ponto ocupado, prazo, valor fixo mensal por m² ou percentual sobre faturamento bruto, reajuste, obrigações de instalação e remoção. Valores e percentuais são [PENDIENTE-ASESOR] (Q-1, Q-2).
 - **Cobrança de receita de contrato** ao operador: geração de títulos de receita a favor do fundo ou conta definido em D-R2 (M8 para acompanhamento; M9 se houver cobrança eletrônica); a contabilização é de M13 (G-FISC).
-- **Medição de consumo partilhado** para eletropostos e solar: leitura por medidor (manual ou importada, P1/P2), rateio do consumo a usuários ou unidades quando o regimento permitir, e extrato do período. Regra de rateio é [PENDIENTE-ASESOR] (Q-5).
+- **Medição de consumo partilhado** para eletropostos e solar: leitura por medidor (manual ou importada por CSV), rateio do consumo a usuários ou unidades quando o regimento permitir, e extrato do período. Regra de rateio é [PENDIENTE-ASESOR] (Q-5).
 - **Registro de excedente solar** (créditos ou venda de excedente) somente como registro de valor informado pela empresa ou pelo operador de rede; não calcula tarifa nem emite fatura de energia.
 - **Documentos** de contrato, licença, certificado de conformidade e apólice de responsabilidade via M16 e M26.
 - **Relatório ao consejo e prestação de contas** de receita de infraestrutura via M45 (destino D-R2) e M14.
 
-No entra nesta fase:
+Não entra (cada item com D-n na seção 14):
 - Cálculo de tarifa de energia, fatura ao residente por kWh, ou revenda de energia a terceiros (ver R-3 em seção 13 e Q-4).
 - Projeto elétrico, dimensionamento de solar ou laudo técnico de antena (responsabilidade do fornecedor e de engenheiro habilitado).
 - Negociação ou intermediação com operadoras (o produto não é correduría nem comparador de propostas).
-- Controle de equipamento de rede, telemetria de inversor ou integração com medidor inteligente (AMI), que pertence a INT-* e a fase P3 de GAP-20.
+- Controle de equipamento de rede, telemetria de inversor ou integração com medidor inteligente (AMI), que pertence a INT-* e a GAP-20 P3 (D-M50-3).
 - Licenciamento urbanístico e registro de radiação: são processos do órgão do país; GestiaPH apenas guarda o documento (M16).
 
 Público: administrador PH (cadastro e contrato), consejo (aprovação e relatório), contador (lançamento, via M13), jefe de mantenimiento (inspeção de ponto), residente (consulta de extrato de rateio, se permitido).
@@ -73,7 +73,7 @@ Papéis `copropietario` e `residente` seguem o modelo de M1. Referência: `apps/
 - US-3: como consejo, quero aprovar o contrato antes da assinatura, para cumprir o regimento.
 - US-4: como contador, quero ver os títulos de receita de infraestrutura por período, para conciliar com M13.
 - US-5: como administrador PH, quero registrar leitura de medidor de eletroposto, para rateio do consumo.
-- US-6 (P2): como residente, quero ver meu extrato de rateio, para conferir o valor cobrado.
+- US-6 (GAP-20 P2): como residente, quero ver meu extrato de rateio, para conferir o valor cobrado.
 
 Regras (todas as cifras e regras de rateio em [PENDIENTE-ASESOR]):
 - RN-1: contrato de uso de bem comum exige `status = aprobado` por consejo quando D-R2 definir alçada; sem alçada definida, o cadastro fica em `borrador` e não gera títulos.
@@ -117,7 +117,7 @@ Proposta; prefixo `/v1/infra` e escopo de tenant pela sessão.
 | `POST` | `/v1/infra/contracts/:id/approve` | consejo | aprovar (RN-1) |
 | `POST` | `/v1/infra/periods/:id/close` | admin_ph | fechar período (RN-3, RN-4) |
 | `POST` | `/v1/infra/meter-readings` | admin_ph, staff | registrar leitura |
-| `POST` | `/v1/infra/meter-readings/import` | admin_ph | importar CSV (P2) |
+| `POST` | `/v1/infra/meter-readings/import` | admin_ph | importar CSV (GAP-20 P2) |
 | `GET` | `/v1/infra/reports/revenue` | consejo, accountant | relatório por período |
 
 Erros: `409` para estado inválido (contrato não aprovado, período fechado); `422` para percentual fora de faixa. Nenhuma rota aceita `country_code` do cliente; ele vem do perfil do conjunto.
@@ -147,7 +147,7 @@ Entrega via outbox conforme ADR-020 (`proposed`). Não há evento sem `copropert
 
 ## Jurisdição (multi-país)
 
-| Item | CO (fase atual) | Núcleo neutro | Adaptador por país |
+| Item | CO | Núcleo neutro | Adaptador por país |
 |------|-----------------|---------------|--------------------|
 | Modelo de contrato (fixo, percentual, misto) | Sim | Sim | — |
 | Licença urbanística de antena ou solar | Sim, órgão municipal (a confirmar) | Só guarda documento | Sim (Q-6) |
@@ -155,7 +155,7 @@ Entrega via outbox conforme ADR-020 (`proposed`). Não há evento sem `copropert
 | Autogeração solar, créditos e excedente | Sim, regime setorial (a confirmar) | Só registra valor informado | Sim (Q-4) |
 | Revenda de energia ao residente | Regime de serviço público (a confirmar) | Bloqueado até parecer | Sim (Q-4) |
 | Imposto sobre receita de aluguel | M13, DIAN | Sim, campo de imposto | Sim |
-| Brasil | Fora do escopo | — | — |
+| Brasil | Fora do sistema (D-M50-9) | — | — |
 
 Nenhum termo, órgão, norma ou regra brasileira deve aparecer no código ou nos dados proposto. Referência de arquitetura: [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 
@@ -190,12 +190,12 @@ Simulação, não decisão do CEO. Uma linha por papel.
 
 | Papel | Posição |
 |-------|---------|
-| CEO | Sem impacto direto na fase P1; decide ID e enquadramento (D-R1). |
+| CEO | Sem impacto direto na medição manual; decide ID e enquadramento (D-R1). |
 | CTO | Adaptador por país para telecom e energia; sem constante de país no núcleo. |
 | SD | Contrato e período como entidades separadas; fechamento imutável. |
 | SA | Sem impacto na arquitetura de dados além de `country_code` e perfil. |
 | DP | Medição de residente só com base legal definida pelo asesor; minimizar dado de consumo individual. |
-| CPO | Escopo P1 sem medição automática; P3 fora desta fase. |
+| CPO | Escopo com medição manual e CSV; medição automática fora do sistema (D-M50-3). |
 | CFO | Percentual sobre bruto exige declaração do operador; risco de receita não verificada. |
 | COO | Ponto de inspeção exige rotina de mantenimiento (M11) antes de GA. |
 | CMO | Sem impacto; não promover energia solar como economia sem cálculo aprovado. |
@@ -215,6 +215,13 @@ Decisões pendentes:
 | D-R3 | Comissão de intermediação: parte do conjunto ou só GestiaPH. | CEO + CFO + CCO |
 | D-M50-1 | Alçada de aprovação de contrato (consejo ou administrador). | pendente CEO |
 | D-M50-2 | Gate novo G-INFRA-LEGAL para telecom, energia e urbanismo. | pendente CEO |
+| D-M50-3 | Medição automática (AMI, IoT, telemetria de inversor): fora do sistema desta spec. | pendente CEO |
+| D-M50-4 | Tarifa, faturamento de kWh ao residente e venda de energia a terceiros: fora do sistema (R-3, Q-4). | pendente CEO + asesor |
+| D-M50-5 | Projeto, dimensionamento e laudo técnico de solar ou antena: fora do sistema. | pendente CEO |
+| D-M50-6 | Intermediação, cotação e comparação de operadoras: fora do sistema. | pendente CEO + CCO |
+| D-M50-7 | Licenciamento urbanístico como processo: fora do sistema; GestiaPH só guarda documento (M16). | pendente CEO |
+| D-M50-8 | Publicidade externa em empena ou fachada: pertence a M20 e à decisão de licença. | pendente CEO |
+| D-M50-9 | Operação no Brasil: fora do sistema (núcleo multi-país, expansão LATAM exceto BR). | pendente CEO |
 
 ---
 
@@ -227,7 +234,7 @@ Decisões pendentes:
 - Q-5 (dono: asesor): regra de rateio de consumo de eletroposto entre unidades.
 - Q-6 (dono: asesor): licença urbanística e certificado de radiação para antena: órgãos, prazos e quem solicita.
 - Q-7 (dono: CPO + Legal): o vencimento de contrato de bem comum entra em M44 e com qual tipo de obrigação?
-- Q-8 (dono: CEO): aceitar fase P1 sem medição automática (manual apenas) para GA?
+- Q-8 (dono: CEO): aceitar GA com medição apenas manual e CSV, sem medição automática (D-M50-3)?
 
 ---
 
@@ -245,13 +252,13 @@ Decisões pendentes:
 
 ## 14. Fora de escopo
 
-- Tarifa, faturamento de kWh ao residente, venda de energia a terceiros.
-- Projeto, dimensionamento e laudo técnico de solar ou antena.
-- Intermediação, cotação e comparação de operadoras.
-- Integração com medidor inteligente, inversor ou AMI (INT-* e GAP-20 P3).
-- Licenciamento urbanístico como processo; GestiaPH só guarda documento.
-- Publicidade externa em empena ou fachada (pertence a M20 e a decisão de licença).
-- Brasil.
+- Tarifa, faturamento de kWh ao residente e venda de energia a terceiros. D-M50-4 (pendente CEO + asesor).
+- Projeto, dimensionamento e laudo técnico de solar ou antena. D-M50-5 (pendente CEO).
+- Intermediação, cotação e comparação de operadoras. D-M50-6 (pendente CEO + CCO).
+- Integração com medidor inteligente, inversor ou AMI (INT-* e GAP-20 P3). D-M50-3 (pendente CEO).
+- Licenciamento urbanístico como processo; GestiaPH só guarda documento. D-M50-7 (pendente CEO).
+- Publicidade externa em empena ou fachada (pertence a M20 e à decisão de licença). D-M50-8 (pendente CEO).
+- Operação no Brasil. D-M50-9 (pendente CEO).
 
 ---
 
@@ -262,9 +269,9 @@ Decisões pendentes:
 | M50-1 | Cadastro de ponto e vínculo com M23 | G-TENANT, D-R1 |
 | M50-2 | Contrato de uso de bem comum com aprovação de consejo | D-R2, Q-2, Q-6 |
 | M50-3 | Períodos de receita e título para M8 | G-FISC, G-PAY, D-R2 |
-| M50-4 | Leitura manual de medidor e rateio (P1) | Q-5, GAP-20 P1 |
-| M50-5 | Importação CSV de medidor (P2) | GAP-20 P2 |
+| M50-4 | Leitura manual de medidor e rateio | Q-5, GAP-20 P1 |
+| M50-5 | Importação CSV de medidor | GAP-20 P2 |
 | M50-6 | Perfil de país para telecom, energia e urbanismo | Q-4, Q-6, G-INFRA-LEGAL |
 | M50-7 | Relatório de receita de infraestrutura para consejo (M14, M45) | D-R2 |
 | M50-8 | Extrato de rateio para residente | Q-5, DP |
-| M50-9 | Medição IoT ou AMI (P3) | INT-*, GAP-20 P3 (fora desta fase) |
+| M50-9 | Medição IoT ou AMI: ver D-M50-3 (fora do sistema) | INT-*, GAP-20 P3 |

@@ -1,6 +1,6 @@
 Status de evidência: `spec-only`. Nenhum código de convivência (manual, expediente, comparendo, sanção, comité) existe em `apps/` ou `packages/` (ver seção 9). O único vínculo real é o roteamento `PQRS-DEN` → `M25`.
-Status de preparação: `bloqueado` (G-LEGAL-OPS `abierto`; G-TENANT `en progreso`; decisões D-1 a D-5 abertas; ver seção 2).
-Jurisdição: `CO` (fase atual). O núcleo é neutro: nenhuma constante de país no código; regras legais entram como dado em `jurisdiction_rule`; `country_code` em toda entidade com regra ou valor de jurisdição. A plataforma deve funcionar em qualquer país da América Latina, exceto Brasil.
+Status de preparação: `bloqueado` (G-LEGAL-OPS `abierto`; G-TENANT `en progreso`; decisões D-1 a D-14 abertas; ver seção 2).
+Jurisdição: `CO` (pacote de país inicial). O núcleo é neutro: nenhuma constante de país no código; regras legais entram como dado em `jurisdiction_rule`; `country_code` em toda entidade com regra ou valor de jurisdição. A plataforma deve funcionar em qualquer país da América Latina, exceto Brasil.
 Identificador: M25 = Convivencia y sanciones, conforme a [acta G0-1](../../programa/acta-g0-1-renumeracion-catalogo.md) (aceita pelo CEO em 2026-12-08). O catálogo ainda usa M25 para Edge de acceso no plano de integrações (ver D-1).
 
 Fontes: [modulo-convivencia-sanciones](../../product/modulo-convivencia-sanciones.md) (accepted), [modulo-comite-convivencia-workflow](../../product/modulo-comite-convivencia-workflow.md) (ext. M25, accepted), [matriz PQRS](../../product/matriz-pqrs-tipos-plazos.md) (`draft_pending_counsel`), [wireframes W-CV25-1 a W-CV25-6](../../programa/wireframes-texto-m21-m26-operacion.md), [catálogo de módulos](../../programa/catalogo-modulos.md), [critico-consolidado](../../programa/critico-consolidado.md), [cluster jurídico e privacidade](../../programa/gates/cluster-juridico-privacidade.md), [debate-legal](../../programa/debates/debate-legal.md), [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md).
@@ -15,13 +15,13 @@ Entra (planejado):
 - Tipos de sanción: amonestación, restricción temporal de zona común e multa. Multa só se registra como proposta até aprovação em acta; cobrança a cartera passa por M8 somente com acta (RN-1).
 - Métricas de incidentes e export para insumo de asamblea (M10), agregado e sem identificar unidade ou persona (RN-10).
 
-Não entra:
+Exclusões do sistema (detalhe na seção 14):
 - Multa automática, cobrança direta ou cobrança sem acta (G-LEGAL-OPS; RN-1).
-- "Tribunal interno", substituição de autoridad de policía ou de justicia ordinaria (workflow, Fora de escopo).
+- "Tribunal interno", substituição de autoridad de policía ou de justicia ordinaria (workflow; §14).
 - Calificação de vigilantes ou de personal por residentes (ver [modulo-personal-colaboradores](../../product/modulo-personal-colaboradores.md)).
 - Cobranza judicial e escalada a proceso (M22); decisões de asamblea (M10); cobrança de cartera (M8).
 
-Fases (fonte de produto): P2. Épica no catálogo: `E6 ext.` ([catálogo](../../programa/catalogo-modulos.md), linha 62). Superfícies: Web DB-B (gestão) e App Residente (notificação e descargos).
+Rótulo de fonte de produto: P2. Épica no catálogo: `E6 ext.` ([catálogo](../../programa/catalogo-modulos.md), linha 62). Superfícies: Web DB-B (gestão) e App Residente (notificação e descargos).
 
 ## 2. Bloqueios
 
@@ -218,6 +218,13 @@ Decisões:
 | D-5 | Cobrança de multa: M8 com acta (product, "cargo a cartera M8 si acta lo autoriza") vs aprovação via M36 (workflow). Escolher o caminho de aprovação. | [modulo-convivencia-sanciones](../../product/modulo-convivencia-sanciones.md); [M36](M36-firma-aprobaciones.md) | pendente CEO |
 | D-6 | Incidente M21 e caso M25: vínculo por `linked_id` ou cópia. | [M5](M5-pqrs.md) (SD) | pendente CPO + SD |
 | D-7 | Multa: nenhum evento de cobrança sem `approval_acta_id`. | G-LEGAL-OPS (critério a) | pendente CEO |
+| D-8 | Países além de `CO`: pacote de país (D-J1, multi-país) antes de qualquer regra de outro país. | [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) | pendente CEO |
+| D-9 | Notificação com dados pessoais em comunicado massivo fora do sistema (C-2). | [debate-critic](../../programa/debates/debate-critic.md) | pendente CEO + DP |
+| D-10 | Multa automática e cobrança sem acta fora do sistema (RN-1). | [modulo-convivencia-sanciones](../../product/modulo-convivencia-sanciones.md) | pendente CEO + CFO |
+| D-11 | Calificação de residentes sobre vigilantes ou portería fora do sistema (RN-11). | [debate-chro](../../programa/debates/debate-chro.md) L62, L74 | pendente CEO |
+| D-12 | "Tribunal interno" e substituição de autoridade fora do sistema. | [workflow](../../product/modulo-comite-convivencia-workflow.md) | pendente asesor + CEO |
+| D-13 | Escalada judicial automática fora do sistema (M22; C-5). | [debate-critic](../../programa/debates/debate-critic.md) | pendente CEO |
+| D-14 | Decisões de asamblea (M10) e cobrança de cartera (M8) fora de M25. | [modulo-convivencia-sanciones](../../product/modulo-convivencia-sanciones.md) | pendente CEO |
 
 ## 12. Perguntas abertas
 
@@ -240,19 +247,19 @@ Decisões:
 4. Conflito de órgão aprovador (D-2): decisão tomada pelo órgão errado. Mitigação: Q-2 antes de M25-3.
 5. IDs conflitantes (D-1): implementação do módulo errado. Mitigação: decisão CEO antes de M25-1.
 
-## 14. Fora de escopo
+## 14. Fora de escopo do sistema
 
-- Notificação com dados pessoais em comunicado massivo (C-2).
-- Multa automática e cobrança sem acta (RN-1).
-- Calificação de residentes sobre vigilantes ou portería (RN-11).
-- "Tribunal interno", substituição de autoridade de policía ou de justiça (workflow).
-- Escalada judicial automática (M22, C-5).
-- Decisões de asamblea (M10) e cobrança de cartera (M8).
-- Países além de `CO` nesta fase (pacote de país pendente, D-J1).
+- Notificação com dados pessoais em comunicado massivo (C-2; D-9).
+- Multa automática e cobrança sem acta (RN-1; D-10).
+- Calificação de residentes sobre vigilantes ou portería (RN-11; D-11).
+- "Tribunal interno", substituição de autoridade de policía ou de justiça (workflow; D-12).
+- Escalada judicial automática (M22, C-5; D-13).
+- Decisões de asamblea (M10) e cobrança de cartera (M8; D-14).
+- Países além de `CO` (pacote de país pendente; D-8, D-J1).
 
 ## 15. Backlog
 
-Épica de referência: `E6 ext.` (catálogo L62 e L109). Fase de produto: P2.
+Épica de referência: `E6 ext.` (catálogo L62 e L109). Rótulo de fonte de produto: P2.
 
 - M25-1: modelo `convivencia_manual`, `convivencia_case`, `convivencia_case_event`, `convivencia_hearing`, `convivencia_committee_session`, `convivencia_sanction`, `convivencia_charge_request` com `coproperty_id`, `country_code`, RLS e índices. Dependência de gate: G-TENANT, Q-6, D-1.
 - M25-2: manual versionado com publicação por acta, e máquina de estados do comparendo com descargos. Dependência de gate: G-LEGAL-OPS, Q-1, Q-4, Q-7.

@@ -20,7 +20,7 @@ Entra:
 - Mapeamento de contas de GestiaPH para contas do ERP, versionado em `jurisdiction_rule` / pacote de país.
 
 Não entra:
-- Sincronização contínua e bidirecional em tempo real (fora desta fase; D-1).
+- Sincronização contínua e bidirecional em tempo real (fora do escopo; D-1, pendente CEO).
 - Livro, DIAN e NIIF: M13 e `docs/product/modulo-contabilidad-dian-niif.md`.
 - Emissão e envio de factura eletrônica e RADIAN: `docs/engineering/dian-radian-recepcion-fe.md`.
 - Pagamento de qualquer natureza: M9 e M24.
@@ -189,7 +189,7 @@ Debate: simulação de 15 papéis, não aprovação. Papel sem fonte: `[INFERÊN
 
 | Papel | Posição | Risco | Condição |
 | --- | --- | --- | --- |
-| CEO | Piloto de export e import; sincronização viva fora desta fase | Escopo crescer para sincronização bidirecional | D-1 fechado |
+| CEO | Piloto de export e import; sincronização viva fora do escopo (D-1) | Escopo crescer para sincronização bidirecional | D-1 fechado |
 | CTO | Adaptador por país, sem constante de PUC no código | Acoplar ao ERP | RN-3, RN-10 e `multi-pais` |
 | SD | Dry-run antes de aplicar; hash reproduzível | Import parcial | T-5 e T-3 |
 | SA | Tenant separado em export e import | Vazamento de dado de fornecedor | T-7; RN-12 |
@@ -209,12 +209,14 @@ Decisões (D-n):
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | Escopo do piloto: export de período fechado e import com dry-run; sincronização viva fora da fase | Este documento; catálogo (`catalogo-modulos.md:83`, E4 ext.) | pendente CEO |
+| D-1 | Escopo do piloto: export de período fechado e import com dry-run; sincronização viva fora do escopo do módulo (dono: CEO) | Este documento; catálogo (`catalogo-modulos.md:83`, E4 ext.) | pendente CEO |
 | D-2 | Formato de arquivo Siigo e Helisa (campos, separadores, codificação) e dono de GAP-C01 | GAP-C01; Q-1 | pendente CEO + CFO |
 | D-3 | Base legal e retenção de dado de terceiros exportado ao ERP (NIT de pessoa natural) | Ley 1581; M10 Q-9 (padrão de retenção) | pendente asesor |
 | D-4 | Versão do plano de contas do pacote CO e migração de dados (M1 U32) | `catalogo-modulos.md:83`; M13 | pendente CFO + contador |
 | D-5 | Agente de contabilidade: apenas preparação; aplicação e exportação para terceiro exigem `ApprovalRequest` | ADR-019 §2, §3 | aceita |
 | D-6 | Credenciais do ERP no vault por tenant, sem arquivo no repositório | ADR-017 | aceita |
+| D-7 | ERPs além de Siigo e Helisa fora do escopo deste módulo; novo provedor exige adaptador e decisão de produto (dono: CEO) | ADR-017; `docs/architecture/multi-pais-nucleo-y-adaptadores.md` | pendente CEO |
+| D-8 | Brasil fora do sistema; GestiaPH opera somente CO neste módulo (dono: CEO) | README, seção Jurisdição (multi-país); multi-país D-J3 | aceita |
 
 Objeções do Crítico (C-n):
 
@@ -243,21 +245,17 @@ Objeções do Crítico (C-n):
 | Credencial de ERP vazada em log ou repositório | baixa | alto | RN-6; vault |
 | Integração depende de G-FISC e não entra no piloto | alta | médio | D-1; M47-5 bloqueado |
 
-## 14. Fora de escopo nesta fase
+## 14. Fora de escopo
 
-- Sincronização contínua e bidirecional com Siigo ou Helisa.
-- Livro, NIIF e DIAN (M13 e `docs/product/modulo-contabilidad-dian-niif.md`).
-- Factura eletrônica e RADIAN (`docs/engineering/dian-radian-recepcion-fe.md`).
-- Pagamentos (M9, M24).
-- OCR de factura (M48).
-- ERPs além de Siigo e Helisa.
-- Brasil: nenhum campo, regra ou integração BR.
+- Sincronização contínua e bidirecional com Siigo ou Helisa (D-1, pendente CEO).
+- ERPs além de Siigo e Helisa (D-7, pendente CEO).
+- Brasil: nenhum campo, regra ou integração BR (D-8, aceita).
 
 ## Jurisdição (multi-país)
 
 - **Colômbia (CO), específico:** PUC colombiano (dado do pacote CO, nunca constante no núcleo); NIIF e DIAN (M13 e ADR-003); NIT com validação de dígito no adaptador CO (`DocumentIdentityValidator`); Ley 1581 (dado de terceiros, Q-2); `America/Bogota`; `es-CO`; COP como `currency_code` do pacote de país, não assumido como universal.
 - **Reaproveitável (núcleo neutro):** adaptador por provedor, dry-run e aprovação humana, hash reproduzível, eventos e trilha. Regra de PUC e formato de arquivo entram como dado de pacote de país (`docs/architecture/multi-pais-nucleo-y-adaptadores.md`).
-- **Brasil:** fora de escopo. Nenhum campo, regra ou integração BR.
+- **Brasil:** fora do sistema (D-8). Nenhum campo, regra ou integração BR.
 - Nenhum valor de PUC, formato, prazo ou alíquota é assumido como universal.
 
 ## 15. Backlog

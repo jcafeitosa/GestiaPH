@@ -1,7 +1,7 @@
 # M37 — Auditoría de uso, observabilidad y dashboards
 
 - **Estado de evidência:** `spec-only` (há `GET /health` e log de boot; nenhum evento de uso de dashboard, nenhuma métrica, nenhum shell de observabilidade).
-- **Estado de preparação:** `bloqueado` (G-OBS-DASHBOARD `abierto`; G-PLATFORM-ADMIN `abierto`; D-1 e D-3 pendentes).
+- **Estado de preparação:** `bloqueado` (G-OBS-DASHBOARD `abierto`; G-PLATFORM-ADMIN `abierto`; D-1, D-3, D-4 e D-6 a D-8 pendentes).
 - **Épica:** E2 (observabilidade técnica) e E5 ext. (dashboards de uso) (catálogo L74).
 - **Fontes:** [modulo-auditoria-observabilidad-dashboards.md](../../product/modulo-auditoria-observabilidad-dashboards.md) (eventos L42–55; técnica L56–68; relação com M34 L69–91; permissões L92–102); [modulo-compliance-auditoria-control.md](../../product/modulo-compliance-auditoria-control.md); [critico-revisao-onda-2-m37-m38.md](../../programa/critico-revisao-onda-2-m37-m38.md).
 - **Controles de fraude:** M37 registra uso para M34 (P6) e para a detecção de padrão de M53. Não é controle de fraude por si; alimenta os alertas de M53 (C-12 do mapa: cadastro e avaliação de M52 consomem eventos de uso). Detalhes em [M53](M53-anti-fraude.md) e no [mapa de fraude](../../programa/mapa-superficies-fraude.md).
@@ -16,9 +16,9 @@ Entra:
 - Shells: L0 `/platform/observability`, DB-A `/director/observabilidad`, DB-B `/admin/auditoria-uso`, DB-C `/contador/trazabilidad`, DB-D `/consejo/actividad`.
 
 Não entra:
-- APM comercial embutido na UI.
-- Gravação de tela.
-- SIEM corporativo no v1.
+- APM comercial embutido na UI (D-6).
+- Gravação de tela (D-7).
+- SIEM corporativo (D-5; aceita).
 
 ## Jurisdição (multi-país)
 
@@ -197,7 +197,10 @@ Decisões (D-n):
 | D-2 | Política de mascaramento de PII no logger e em evento | RN-4; T-1 | aceita (critério de aceite) |
 | D-3 | Retenção de 24 meses para evento de uso | modulo-auditoria-observabilidad-dashboards.md (retenção); Ley 1581 | pendente CEO + asesor |
 | D-4 | Acesso de L0 aos shells de conjunto | G-PLATFORM-ADMIN | pendente CEO (CTO + Crítico) |
-| D-5 | SIEM fora do v1; copy sem promessa de SIEM | critico-revisao-onda-2-m37-m38.md | aceita (técnica); copy pendente asesor (Q-4) |
+| D-5 | SIEM fora do sistema; copy sem promessa de SIEM | critico-revisao-onda-2-m37-m38.md | aceita (técnica); copy pendente asesor (Q-4) |
+| D-6 | APM comercial embutido na UI fora do sistema | seção 1 e 14 | pendente CEO (dono CEO + CMO) |
+| D-7 | Gravação de tela fora do sistema | seção 1 e 14 | pendente CEO (dono CSO + DP) |
+| D-8 | Painel de SLA contratual sem medição fora do sistema | seção 14 | pendente CEO (dono CEO + COO) |
 
 Objeções do Crítico (C-n):
 - C-1: sem ADR de OTel; logger próprio sem decisão. Ação: D-1.
@@ -222,13 +225,12 @@ Objeções do Crítico (C-n):
 4. Divergência de papel de plataforma: documento cita `platform_ops` e `platform_support`; código tem `platform_operator`. Mitigação: seção 3 usa o código; ajustar o documento de produto.
 5. Copy de SIEM (C-3). Mitigação: D-5 e Q-4.
 
-## 14. Fora de escopo nesta fase
+## 14. Fora de escopo
 
-- APM comercial embutido na UI.
-- Gravação de tela.
-- SIEM corporativo.
-- Alertas de fraude automáticos (M53).
-- Painel de SLA contratual sem medição.
+- APM comercial embutido na UI (D-6; dono CEO + CMO; `pendente CEO`).
+- Gravação de tela (D-7; dono CSO + DP; `pendente CEO`).
+- SIEM corporativo (D-5; `aceita`, técnica).
+- Painel de SLA contratual sem medição (D-8; dono CEO + COO; `pendente CEO`).
 
 ## 15. Backlog
 

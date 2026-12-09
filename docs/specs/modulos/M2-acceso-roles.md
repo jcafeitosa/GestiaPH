@@ -1,7 +1,7 @@
 # M2 Acceso y roles: especificación técnica
 
 **Estado de evidencia:** `parcial`. Auth, roles, guard y RLS existen en el repo; la prueba de RLS depende de `TEST_DATABASE_URL`; el tenant de desarrollo es `fixture`.
-**Estado de preparación:** `bloqueado` (G-TENANT y G-STAGING abiertos, decisiones CEO pendientes).
+**Estado de preparação:** `bloqueado` (G-TENANT y G-STAGING abiertos; decisiones pendientes: CEO para D-1, D-2 (con CTO) y D-4; CTO para D-3; CPO para D-5; D-7 pendente CEO).
 **Épica:** E0 (Auth multi-tenant, RBAC por copropiedad). Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (M2, P0, E0).
 **Arquitetura multi-país:** [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) (núcleo neutro, pacote de país, adaptadores).
 **Fuentes de producto:** [personas-consejo-roles-rbac.md](../../product/personas-consejo-roles-rbac.md) (status accepted, module_id M2).
@@ -9,15 +9,22 @@
 ## 1. Escopo
 **Países:** qualquer país da América Latina, exceto Brasil, via `country pack` (`country_code`); nenhum país é constante do núcleo ([multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md)). Colômbia é o primeiro pacote (`CO`).
 
-**Entra (ya implementado o en E0):**
+**Entra (escopo completo; itens já implementados têm evidência em `real`):**
 - Login e-mail + contraseña con Better Auth (`apps/api/src/auth/auth.ts:7-15`).
 - Sesión de 7 días (`auth.ts:17`) y resolución de sesión por macro (`apps/api/src/auth/session.ts:4-12`).
 - Catálogo de roles de copropiedad (`apps/api/src/auth/roles.ts:6-20`).
 - Guard de tenant: membership por copropiedad antes de abrir transacción con RLS (`apps/api/src/tenant/guard.ts:10-59`).
 - Cambio de copropiedad activa (`apps/api/src/tenant/routes.ts:28-46`).
-- RLS en `management_companies`, `coproperties` y `memberships` (`apps/api/db/migrations/0001_tenant_rls.sql`).
+- RLS em `management_companies`, `coproperties` y `memberships` (`apps/api/db/migrations/0001_tenant_rls.sql`).
 
-**No entra en esta spec:** SSO, MFA/2FA, convites y remoción de membership por UI, roles de plataforma L0 (G-PLATFORM-ADMIN), OAuth Google (M38), login de escritorio (M40). Ver sección 14.
+**Entra (backlog, sem código hoje):**
+- Convites e remoção de membership com auditoría (`POST /v1/memberships/invitations`, `DELETE /v1/memberships/:user_id`; M2-5; G-COMPLIANCE-AUDIT).
+- Roles L0 y `/v1/platform/*` (M2-6; G-PLATFORM-ADMIN; D-4).
+- Mapa P-* → roles por `country_code` (M2-4; D-5).
+- Trilha de auditoría de acceso (`access_audit_log`; `country_code` obrigatório).
+- MFA/2FA, condicionado a D-2.
+
+**Não entra:** OAuth Google (M38); login de escritorio (M40); SSO corporativo (D-7, `pendente CEO`). MFA/2FA entra somente se D-2 for aceita (seção 11).
 
 **Público:** administradora (`admin_ph`, `director`, `accountant`), consejo, residente/copropietario, porteria/staff y operador de plataforma (`platform_operator`, sin rota).
 
@@ -110,7 +117,7 @@ Todas las rutas de dominio pasan por `requireTenantContext` (`guard.ts:10-59`). 
 
 Ningún evento emitido hoy. Búsqueda de auditoría en `apps/api/src/auth` y `apps/api/src/tenant` sin resultados (evidencia de ausencia).
 
-Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switched`, `auth.login_failed`. Productor: API. Consumidor: `access_audit_log` (outbox). Payload mínimo: `user_id`, `coproperty_id`, `actor_id`, `occurred_at`, `request_id`; sin e-mail ni IP en el payload (ver NFR). Entrega: outbox (no MQTT en esta fase).
+Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switched`, `auth.login_failed`. Productor: API. Consumidor: `access_audit_log` (outbox). Payload mínimo: `user_id`, `coproperty_id`, `actor_id`, `occurred_at`, `request_id`; sin e-mail ni IP en el payload (ver NFR). Entrega: outbox (sin MQTT en este módulo).
 
 ## 8. Requisitos no funcionales
 
@@ -119,7 +126,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 - **Sessão:** duração 7 días (`auth.ts:17`); cookie com prefixo `gestiaph` (`auth.ts:28`) (nome de produto, não de país). Cookies HTTP-only e rotação de refresh (ADR-001): **não verificado no repo** (Q-4).
 - **Auditoria:** trilha de acesso imutável (planejada, G-COMPLIANCE-AUDIT); cada registro com `country_code` da copropiedade.
 - **Segurança:** segredos e tokens fora de logs; sem tokens em `localStorage` (blueprint, seção de web).
-- **Rate limit:** não aplica nesta fase (API não pública).
+- **Rate limit:** no aplica mientras la API no sea pública (hoy no lo es); si se abre API pública, el límite de tasa se especifica en nueva versión de esta sección.
 - **Vazamento entre tenants:** teste de fuga cross-tenant como merge blocker (G-TENANT). Estado: job de CI existe (`.github/workflows/ci.yml:63-99`, `TEST_DATABASE_URL` em `ci.yml:82`); se é merge blocker depende de branch protection, não verificável no repo.
 
 ## 9. Estado real en el repo (evidencia)
@@ -161,7 +168,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | T-5 | Sin `GESTIAPH_E0_DEV_AUTH=1`, header `x-dev-user-id` no autentica | RN-1 | Fixture activa en producción | `auth-dev.ts:5-21` (planeado el test) |
 | T-6 | Cambio de copropiedad activa exige membership y registra auditoría | US-3, RN-3 | Cambio sin membership | `routes.ts:28-46` (auditoría planeada) |
 | T-7 | Invitación expirada no crea membership | US-4 | Invitación reusable | planeado |
-| T-8 | 2FA: login exige segundo factor | (no entra en esta fase) | — | no aplica sin D-2 |
+| T-8 | 2FA: login exige segundo factor | MFA/2FA (D-2) | — | no aplica sin D-2 |
 
 ## 11. Debate y decisiones
 
@@ -194,6 +201,8 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | D-3 | Verificación de e-mail obligatoria antes de membership (`auth.ts:14`). | ADR-001; backlog M2-3 | pendente CTO |
 | D-4 | Roles de plataforma: `superadmin` (docs) vs `platform_operator` (`roles.ts:7`) vs `platform_support/finance/compliance` (`dashboard-plataforma-saas.md:40-46`). | [mapa-dashboards-completo.md:42](../../programa/mapa-dashboards-completo.md), [dashboards-personas.md:26](../../programa/dashboards-personas.md) | pendente CEO + CPO |
 | D-5 | Mapeo P-* → roles. | personas-consejo-roles-rbac.md | pendente CPO |
+| D-6 | Brasil (`BR`) fora de escopo de produto, de dados e de design. Nenhum acesso, rota ou campo brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; aceite explícito não localizado [INFERÊNCIA]) |
+| D-7 | SSO corporativo (SAML/OIDC) para administradoras e consejos: não há requisito nas fontes; corte explícito deste módulo. | sem fonte nas fontes do programa [INFERÊNCIA] | `pendente CEO` |
 
 **Objeciones del Crítico (C-n):**
 
@@ -222,14 +231,9 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 4. **Mapeo P-* y roles L0 sin código:** acceso mal asignado en E1 (D-4, D-5).
 5. **Divergencia entre docs:** estado de G-TENANT y migrations citadas en otros docs (C-2, D-1).
 
-## 14. Fuera de alcance en esta fase
+## 14. Fuera de alcance
 
-- SSO y OAuth Google (M38).
-- MFA/2FA (sujeto a D-2).
-- Convites y remoção de membership por UI (planeado en E1).
-- Roles L0 y `/v1/platform/*` (G-PLATFORM-ADMIN; ver [cluster-plataforma.md](../../programa/gates/cluster-plataforma.md)).
-- Login de escritorio (M40).
-- Trilha de auditoría completa (G-COMPLIANCE-AUDIT; ver [modulo-compliance-auditoria-control.md](../../product/modulo-compliance-auditoria-control.md)).
+- Brasil (`BR`): nenhum módulo, dado, rota ou campo brasileiro entra no sistema. Dono: CEO. Estado: `aceita` (D-6).
 
 ## 15. Backlog (IDs `M2-<n>`)
 

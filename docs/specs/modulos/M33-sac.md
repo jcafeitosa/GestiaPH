@@ -1,7 +1,7 @@
 # M33 SAC multinivel: especificação técnica
 
 Status de evidência: `fixture`. Existe uma rota de listagem (`GET /v1/sac/tickets`) sobre dados em memória com um único ticket de nível L2. Não há tabela, L0, L1, SLA, escalamento, base de conhecimento, CSAT nem criação de ticket (seção 9).
-Status de preparação: `bloqueado` (G-SAC-TIER, G-TENANT, G-OPS e G-PLATFORM-ADMIN abertos; decisões D-1 a D-8 pendentes).
+Status de preparação: `bloqueado` (G-SAC-TIER, G-TENANT, G-OPS e G-PLATFORM-ADMIN abertos; decisões D-1, D-3 a D-13 pendentes).
 Jurisdição: `CO` (fase atual). O núcleo é neutro: nenhuma constante de país no código; SLA, calendário de festivos, categorias de escalamento e regras de retenção entram como dado (`country_code`, `jurisdiction_rule`, `country_pack`). Ver seção 7.
 
 Fontes:
@@ -31,7 +31,7 @@ Não entra nesta spec:
 - Chat humano em tempo real: fora de escopo de comunicações (ADR-020 §1) e fora desta spec. Ver D-3 sobre o canal «Chat en vivo» listado no produto.
 - IA de atendimento e respostas automáticas: M19.
 - Envio de mensagens de canal (e-mail, WhatsApp, push): M6 e plataforma de comunicações.
-- Integração com mesa externa de terceiros.
+- Integração com mesa externa de terceiros (D-11).
 
 Público e atores: `platform_operator` (L0); `director` e `helpdesk_admin` (L1, P-ADM); `admin_ph` e `sac_agent` (L2, P-COP); residente (L2, próprios tickets). Ver seção 3 e D-5.
 
@@ -249,6 +249,9 @@ Decisões e conflitos de fonte:
 | D-8 | ADR-019 §3 lista como `HUMAN_ONLY` a «respuesta a queja formal» e o «nivel 2 con decisión de política» (G-SAC-TIER); o produto usa «Nivel 2» para SAC-L2. Esta spec trata a decisão de política como humana (RN-10). | `pendente CEO` |
 | D-9 | Calendário de festivos por `coproperty` ou por `management_company` (produto diz ambos). | `pendente CEO` |
 | D-10 | Retenção Habeas Data por tier (regra jurídica). | `[PENDENTE-ASESOR]` |
+| D-11 | Integração com mesa externa de terceiros fora do sistema. | `pendente CEO` |
+| D-12 | CSAT público só com dictamen Legal antes de exibição. | `[PENDENTE-ASESOR]` |
+| D-13 | Países além de CO fora do produto; Brasil excluído (D-J3 do [núcleo multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md)). | `pendente CEO` |
 
 Críticos (achados com owner, de `critico-revisao-m32-m34.md`):
 - C-1 (Alta, CTO): SAC-L0 vê metadados de L1/L2 sem RLS e audit implementados. Mitigação: cola em `platform_id`, PII mascarada, sessão auditada.
@@ -278,12 +281,10 @@ Críticos (achados com owner, de `critico-revisao-m32-m34.md`):
 
 ## 14. Fora de escopo
 
-- Chat humano em tempo real (ADR-020 §1; D-3 para revisão).
-- IA de atendimento e respostas automáticas (M19).
-- PQRS formal e seus prazos (M5).
-- CSAT público sem dictamen Legal.
-- Integração com mesa externa de terceiros.
-- Qualquer país além de CO nesta fase; Brasil fora do produto (guarda de criação em D-J3 do [núcleo multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md)).
+- Chat humano em tempo real (ADR-020 §1; D-3, dono CEO, `pendente CEO`).
+- Integração com mesa externa de terceiros (D-11, dono CEO + COO, `pendente CEO`).
+- CSAT público sem dictamen Legal (D-12, dono Legal + CPO, `[PENDENTE-ASESOR]`).
+- Qualquer país além de CO; Brasil fora do produto (D-13, dono CEO + Legal, `pendente CEO`; guarda de criação em D-J3 do [núcleo multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md)).
 
 ## 15. Backlog
 

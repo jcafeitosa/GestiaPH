@@ -4,7 +4,7 @@ Status de evidência: `fixture`. O único caminho de código é a listagem de vi
 Status de preparação: `bloqueado` (gates G-TENANT, G-OPS, G-DPA-BIO, G-HW-OEM e decisões D-n pendentes CEO/asesor, listadas na seção 11).
 Épica: E1 (portería e visitantes, GO condicionado) e E2 (integração de hardware de acceso via M12, NO-GO para escritura até G-HW-OEM).
 Catálogo: M3 aparece duas vezes em `docs/programa/catalogo-modulos.md` com nomes de app diferentes (D-5).
-Jurisdição: `CO` (fase atual). Expansão prevista: toda a América Latina exceto Brasil, que fica fora do escopo. Regras de país são dado por `country_code`, não constante de código.
+Jurisdição: `CO` (implementação atual). Expansão prevista: toda a América Latina exceto Brasil (D-15). Regras de país são dado por `country_code`, não constante de código.
 
 ## Bloqueios
 
@@ -21,20 +21,24 @@ Jurisdição: `CO` (fase atual). Expansão prevista: toda a América Latina exce
 
 ## Escopo
 
-Entra (E1, planejado):
-- Autorização de visita pelo residente para a própria unidade, com janela `valid_from`/`valid_to`.
-- Registro de visitante walk-in pela portería (nome e documento obrigatórios).
-- Check-in, check-out, revogação pelo admin e expiração automática da autorização.
-- Lista do turno e bitácora inmutable de ingresso/saída.
-- Timeline compartilhado com paquetes de M4 e aviso ao residente via M6, por evento de domínio.
-- PWA Campo, shell de portería, com fila offline idempotente (`client_event_id`).
+Entra (escopo completo; E1 e E2 são épicas de entrega, não recorte):
+- E1: autorização de visita pelo residente para a própria unidade, com janela `valid_from`/`valid_to`.
+- E1: registro de visitante walk-in pela portería (nome e documento obrigatórios).
+- E1: check-in, check-out, revogação pelo admin e expiração automática da autorização.
+- E1: lista do turno e bitácora inmutable de ingresso/saída.
+- E1: timeline compartilhado com paquetes de M4 e aviso ao residente via M6, por evento de domínio.
+- E1: PWA Campo, shell de portería, com fila offline idempotente (`client_event_id`).
+- E2: ingestão de eventos de lector e cerradura via M12 (`access/event`, `access/health`); gated por G-HW-OEM e D5.
+- E2: visitante com QR ou credencial OEM, com TTL e revogação; gated por G-HW-OEM e D5.
+- E2: apertura remota com motivo obrigatório; gated por G-HW-OEM e D5.
 
-Entra (E2, gated por G-HW-OEM e D5):
-- Ingestão de eventos de lector e cerradura via M12 (`access/event`, `access/health`).
-- Visitante com QR ou credencial OEM, com TTL e revogação.
-- Apertura remota com motivo obrigatório.
-
-Não entra: biometria (off por padrão, RN-5), CCTV e escalado de seguridad (M21), paquetes (M4), cobros (M8), WhatsApp de pré-registro sem opt-in (M6 e ADR-020), OEM Dahua, HID e Suprema (fase 2, ver M12), placas de veículo (P3, D-7).
+Não entra (módulo dono; não é recorte deste módulo):
+- CCTV e escalado de seguridad: M21 (M3 só envia `VisitorEscalated`).
+- Paquetes: M4.
+- Cobros e bloqueio por mora: M8 (RN-7).
+- WhatsApp de pré-registro sem opt-in: M6 e ADR-020.
+- Biometria de colaborador: G-DPA-BIO-STAFF (fora de M3).
+- Biometria de visitante, placas de veículo, OEM Dahua/HID/Suprema e apps nativas além de D-5: ver seção 14 (D-6, D-16, D-17, D-5).
 
 Público: porteria (operador de turno), admin PH, residente, vigilancia (lectura de turno), supervisor de seguridad.
 
@@ -82,7 +86,7 @@ Regras de negócio:
 - RN-9: retenção de documento, foto e metadados de visitante. [PENDENTE-ASESOR] (D-7).
 - RN-10: franja horária de aviso ao residente fora do horário comercial. [PENDENTE-ASESOR] (G-LEGAL-COMMS-HORARIO).
 - RN-11: menores de idade e placas de veículo em visita. [PENDENTE-ASESOR].
-- RN-12: regras de documento, retenção, aviso e fuso são dado por `country_code`; `CO` é a única implementação nesta fase. Fonte: [README de módulos](README.md) (seção Jurisdição). Expansão LatAm exceto Brasil exige ADR própria.
+- RN-12: regras de documento, retenção, aviso e fuso são dado por `country_code`; `CO` é a única implementação hoje. Fonte: [README de módulos](README.md) (seção Jurisdição). Expansão LatAm exceto Brasil exige ADR própria.
 
 ## Modelo de dados
 
@@ -94,7 +98,7 @@ Todas as tabelas abaixo são planejadas. Nenhuma existe em `apps/api/db/migratio
 | --- | --- | --- | --- | --- |
 | id | uuid | não | não | PK |
 | coproperty_id | uuid | não | não | tenant, RLS |
-| country_code | char(2) | não | não | ISO 3166-1 alpha-2; `CO` nesta fase; chave de regra de documento, retenção e fuso |
+| country_code | char(2) | não | não | ISO 3166-1 alpha-2; `CO` hoje; chave de regra de documento, retenção e fuso |
 | unit_id | uuid | não | não | unidade anfitriã |
 | host_user_id | uuid | sim | não | residente que autorizou; nulo em walk-in |
 | visitor_name | text | não | sim | |
@@ -117,7 +121,7 @@ Todas as tabelas abaixo são planejadas. Nenhuma existe em `apps/api/db/migratio
 | --- | --- | --- | --- | --- |
 | id | uuid | não | não | PK |
 | coproperty_id | uuid | não | não | tenant, RLS |
-| country_code | char(2) | não | não | ISO 3166-1 alpha-2; `CO` nesta fase |
+| country_code | char(2) | não | não | ISO 3166-1 alpha-2; `CO` hoje |
 | visit_id | uuid | não | não | FK `visits.id` |
 | type | enum (`created`, `checked_in`, `checked_out`, `revoked`, `expired`, `escalated`, `remote_unlock`) | não | não | |
 | actor_user_id | uuid | sim | não | |
@@ -184,7 +188,7 @@ Tópicos MQTT: o padrão `gestiaph/{coproperty_id}/access/...` vem de [integraci
 - Fuso: `America/Bogota` é valor de configuração da jurisdição `CO`, lido por `country_code`; armazenamento em `timestamptz`.
 - Locale: textos ao usuário em es-CO (`apps/web/src/locales/es-CO.ts:90-92`); locale também por `country_code`.
 - Latência evento → UI: meta de 3 s p95 (debate-sd) ou 5 s (produto e M12). Conflito D-2. Nenhuma das duas é medida; só é medida com acta do lab H1 (C-2).
-- Jurisdição (`country_code = CO`, fase atual):
+- Jurisdição (`country_code = CO`, implementação atual):
   - Específico da Colômbia: Ley 1581 (autorização, finalidade, retenção e borrado do visitante; [PENDENTE-ASESOR]); tipos de documento aceitos (RN-1); horário de aviso (RN-10, G-LEGAL-COMMS-HORARIO); `America/Bogota`; es-CO.
   - Reaproveitável em outro país: modelo de visitas e bitácora append-only, RLS por tenant, outbox e contratos de evento, ACL MQTT por tenant, matriz de permissões e estados da visita.
   - Por país, como dado de regra (nunca constante no código): fuso, locale, tipos de documento, prazo de retenção, texto de autorização e franja de aviso. Esta spec não propõe código com constante de país.
@@ -213,7 +217,7 @@ Tópicos MQTT: o padrão `gestiaph/{coproperty_id}/access/...` vem de [integraci
 
 ## Testes
 
-Testes planejados; nenhum foi criado nesta fase.
+Testes planejados; nenhum foi criado até esta spec.
 
 | ID | Teste | Mapeia | Defeito que captura |
 | --- | --- | --- | --- |
@@ -236,13 +240,13 @@ Debate simulado com a equipe completa (CEO, CTO, SD, SA, DP, CPO, CFO, COO, CMO,
 
 | Papel | Posição | Objeção / condição |
 | --- | --- | --- |
-| CEO | Autoridade de decisão. Não decide D-1 a D-14 neste debate. | Todas as D-n pendentes |
-| CTO | MQTT só com TLS, ACL por tenant e credencial por agente; publicação via outbox e worker; RLS em todas as tabelas (ADR-001). MVP cloud com fila offline no PWA (debate-cto R4). | Tópico (D-3); sem conexão anônima em produção (D5) |
+| CEO | Autoridade de decisão. Não decide D-1 a D-17 neste debate. | Todas as D-n pendentes |
+| CTO | MQTT só com TLS, ACL por tenant e credencial por agente; publicação via outbox e worker; RLS em todas as tabelas (ADR-001). Nuvem com fila offline no PWA (debate-cto R4). | Tópico (D-3); sem conexão anônima em produção (D5) |
 | SD | Contextos `porteria` e `integrations`; MQTT só para `access` e `iot`; outbox por contexto. Latência evento → UI (3 s) é hipótese sem lab. | Conflito de latência (D-2); RPO 24 h / RTO 4 h |
 | SA | Núcleo "Capa A" inclui portería. MQTT compartilhado com isolamento lógico por `coproperty_id`. Escrita única por contexto. | Sem escrita direta de outro contexto na tabela de visitas |
 | DP | Publicação MQTT síncrona no request path é lista vermelha. Testes de MQTT são instáveis (flaky). | T-11; teste de broker em isolamento |
 | CPO | "Portería primero" no demo P0. Fluxo residente → portería em menos de 60 s (UX-D2). Troca de papel portería/staff por PIN (UX-D6). Se NPS de portería ficar abaixo de 40, abrir app nativa (debate-cpo). | Botão "autorizar" sem RBAC estrito (C-5); estrutura de app (D-5) |
-| CFO | Sem impacto direto de receita. Custo de edge e fornecedor de portería entra no critério de custo total (debate-integracoes). | Custo de operação do edge (fase 2) |
+| CFO | Sem impacto direto de receita. Custo de edge e fornecedor de portería entra no critério de custo total (debate-integracoes). | Custo de operação do edge (D-17) |
 | COO | Bitácora de portería ligada ao runbook OPS-WF02. Visitante ≤ 3 min (SLA proposto). Offline duplica visitantes: `client_event_id` obrigatório. Sem bloqueio por mora sem ADR Legal. Runbook G-OPS-01/02 antes de GA. | SLA (D-1); RN-7; PWA offline não fechada |
 | CMO | Copy "portería digital"; sem promessa de integração "cuando el conjunto lo necesite" sem lab. Sem "Soportado" para marca de hardware sem acta. | G-HW-OEM antes de qualquer claim de marca (D-11) |
 | CHRO | Minuta e turno do guarda ligados a `staff_id` e turno (RH-M3). Marcação offline sem outbox gera registro órfão. | Vínculo turno ↔ visita (Q-11) |
@@ -270,6 +274,9 @@ Decisões:
 | D-12 | Bloqueio de visitante por mora: proibido até ADR de Legal. | [debate-coo.md](../../programa/debates/debate-coo.md) R1 (decisão 4) | `pendente asesor` |
 | D-13 | Lista negra de visitantes (P1 no produto; U39 no catálogo) sem texto jurídico. | [modulo-control-acceso-hardware.md](../../product/modulo-control-acceso-hardware.md); [catalogo-modulos.md](../../programa/catalogo-modulos.md) L234–240 | `pendente asesor` |
 | D-14 | Chave de idempotência de escrita de acesso: `client_event_id` (COO) contra `Idempotency-Key` (regra do README, restrita a financeiro). | [debate-coo.md](../../programa/debates/debate-coo.md) R5; [README](README.md) | `pendente CEO` (engenharia) |
+| D-15 | Brasil (`BR`) fora de escopo de produto, de dados e de design; nenhum acesso, rota ou campo brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; aceite explícito não localizado [INFERÊNCIA]) |
+| D-16 | Placas de veículo em visita (P3 no produto; RN-11 sem texto jurídico). Fora deste escopo até decisão. | RN-11 (`[PENDENTE-ASESOR]`); rótulo P3 desta spec, sem fonte de produto localizada [INFERÊNCIA] | `pendente CEO` + asesor |
+| D-17 | OEM Dahua, HID e Suprema: rótulo "fase 2" em M3 e M12, sem decisão de inclusão em GA E2. | [M12-iot-mqtt.md](M12-iot-mqtt.md); [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md) | `pendente CEO` + Integrações |
 
 Objeções do Crítico (C-n):
 - C-1: MQTT em `infra/mqtt/mosquitto.conf:1-2` aceita conexão anônima na 1883 sem TLS. Sem ACL, um conjunto lê tópicos de outro. Bloqueia E2 e D5 (critico R5-H2 → G-HW-OEM).
@@ -305,9 +312,15 @@ Objeções do Crítico (C-n):
 4. Sync offline duplica visitantes e deixa marcações órfãs (COO R5; CHRO RH-M3).
 5. Hardware não validado: os números de latência e a certificação OEM dependem do lab H1 (G-HW-OEM).
 
-## Fora de escopo nesta fase
+## Fora de escopo
 
-Biometria de visitante e de colaborador (G-DPA-BIO, G-DPA-BIO-STAFF); CCTV e escalado de segurança (M21); paquetes (M4); cobrança e bloqueio por mora (M8, RN-7); WhatsApp de pré-registro sem opt-in (M6, [integracion-comunicaciones-whatsapp.md](../../engineering/integracion-comunicaciones-whatsapp.md)); OEM Dahua, HID e Suprema (fase 2); placas de veículo (P3); apps nativas além da decisão D-5.
+Itens que não entram no sistema nesta spec (ver Escopo, "Não entra", para itens de outros módulos).
+
+- Brasil (`BR`): nenhum módulo, dado, rota ou campo brasileiro entra no sistema. Dono: CEO. Estado: `aceita` (D-15).
+- Biometria de visitante: desligada por padrão (RN-5); nenhum template biométrico no PostgreSQL. Dono: CEO + asesor. Estado: `pendente CEO` (D-6).
+- Placas de veículo em visita: P3 no produto; sem regra jurídica (RN-11). Dono: CEO + asesor. Estado: `pendente CEO` (D-16).
+- OEM Dahua, HID e Suprema: fora do escopo de GA E2 até decisão. Dono: CEO + Integrações. Estado: `pendente CEO` (D-17).
+- Apps nativas além da decisão de app de portería: dono CEO + CPO. Estado: `pendente CEO` (D-5).
 
 ## Backlog (IDs `<ID>-<n>`)
 

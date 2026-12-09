@@ -7,7 +7,7 @@ Estado de evidência (módulo): `spec-only`. Itens existentes:
 - Shell e aprovações: `fixture`. `apps/api/src/modules/council/handlers.ts:19-49` (`handleCouncilDashboardSummary`), `apps/api/src/modules/governance/handlers.ts:13-73` (aprovações, voto e rendición com dados em memória).
 - Entidades de assembleia, convocatoria e acta: não existem. `apps/api/src/db/schema.ts:1-50` não tem tabela de assembleia; `apps/api/src/modules/domain/dev-fixtures.ts` não tem assembleia.
 
-Preparação: `bloqueado`. Motivo: G-LEGAL-ASM, G-LEGAL-ESIGN e D-1, D-2 e D-3 pendentes.
+Preparação: `bloqueado`. Motivo: G-LEGAL-ASM, G-LEGAL-ESIGN e D-1 a D-3, D-5 e D-6 pendentes.
 
 Atribuição de escopo: M46 cobre convocatoria (M10), acta (M10 gera, M16 arquiva) e firma via M36. Prestação de contas (rendición) não é de M46: fica em M32, com resumo de controles em M52 e M53.
 
@@ -237,7 +237,8 @@ Decisões (D-n):
 | D-3 | Revisão obrigatória do rascunho antes do envio à firma: quem revisa (presidente, revisor fiscal ou ambos) e `review_status` em `acta_draft` | Mapa C-9 (`docs/programa/mapa-superficies-fraude.md`) | pendente CEO + asesor |
 | D-4 | Escopo: M46 só convocatória, acta e firma; prestação de contas fora (M32; resumo em M52/M53) | Atribuição do main agent; `docs/programa/catalogo-modulos.md:82` | aceita |
 | D-5 | Envio de convocatoria por agente exige `ApprovalRequest` humano (sem envio autônomo) | ADR-019 §2, §3; M52 RN-15 | pendente CEO + Legal |
-| D-6 | Agenda Google (M38) fora desta fase; reativar só com G-GOOGLE-WORKSPACE e novo D-n | `critico-consolidado.md:55`; M38 | pendente CEO |
+| D-6 | Agenda Google (M38) fora do módulo; reativar só com G-GOOGLE-WORKSPACE e novo D-n | `critico-consolidado.md:55`; M38 | `pendente CEO` |
+| D-7 | Brasil fora do sistema | Jurisdição desta spec | `aceita` |
 
 Objeções do Crítico (C-n):
 
@@ -266,22 +267,15 @@ Objeções do Crítico (C-n):
 | Escopo de M46 absorve M32 (rendición) | média | médio | D-4; RN-11 |
 | Agente envia convocatoria sem humano | baixa | alto | RN-9; D-5; T-7 |
 
-## 14. Fora de escopo nesta fase
+## 14. Fora de escopo do sistema
 
-- Motor de convocatoria, quórum, votação e acta (M10).
-- Arquivo versionado de acta e poderes de apoderado (M16).
-- Firma eletrônica, envelope e OTP (M36).
-- Prestação de contas e licitações (M32).
-- Agenda Google Workspace (M38; D-6).
-- Cadastro de cargos da equipe (M52).
-- Controles de segregação e cruzamento de fraude (M53).
-- Multi-país fora da Colômbia: Brasil fora de escopo.
+- Brasil (D-7).
 
 ## Jurisdição (multi-país)
 
 - **Colômbia (CO), específico:** Ley 675 de 2001 (regime de propiedad horizontal e asamblea); decretos de asamblea virtual (398 e 579; vigência e ano a confirmar pelo asesor, M10 D-4); Ley 2300 (horário e canal de convocatoria, M10 Q-2); Ley 527 (mensagem de dados e firma, ADR-005); Ley 1581 (custódia e retenção de voto e acta, M10 Q-9); `America/Bogota`; `es-CO`. Termo "administradora". Não há moeda nem cálculo fiscal neste módulo.
 - **Reaproveitável (núcleo neutro):** painel de secretaría, fluxo convocatoria → rascunho → revisão → firma, RBAC do consejo, eventos e trilha. Regras de país entram como `jurisdiction_rule`, não como constante (`docs/architecture/multi-pais-nucleo-y-adaptadores.md`).
-- **Brasil:** fora de escopo. Nenhum campo, regra ou integração de BR neste módulo.
+- **Brasil:** fora do sistema (D-7). Nenhum campo, regra ou integração de BR neste módulo.
 - Nenhum valor de quórum, prazo ou mayoría é assumido como universal; todos ficam `[PENDENTE-ASESOR]`.
 
 ## 15. Backlog

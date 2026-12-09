@@ -1,7 +1,7 @@
 # M43 Portal del proveedor: cotizaciones y licitación
 
 Status de evidência: `fixture`
-Preparação: `bloqueado` (G-TENANT, G-LEGAL-ESIGN, G-COMPLIANCE-AUDIT; D-1 e D-3 pendentes)
+Preparação: `bloqueado` (G-TENANT, G-LEGAL-ESIGN, G-COMPLIANCE-AUDIT; D-1, D-3 e D-7 pendentes).
 Épica: E4 ext. · Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (linha 79) · Prioridade: P2
 Fontes de produto: [modulo-portal-proveedor-cotizaciones.md](../../product/modulo-portal-proveedor-cotizaciones.md), [wireframes-texto-m43-portal-proveedor.md](../../programa/wireframes-texto-m43-portal-proveedor.md)
 
@@ -129,7 +129,7 @@ Payload sem `amount_cop` nem `contact_email` (RN-2; PII).
 - **Reaproveitável:** modelo de convocatória por token, sobre cerrado, apertura com dupla e trilha de auditoria.
 - **Variável por país:** moeda, identificação fiscal do proveedor (NIT em CO), autoridade de proteção de dados, regime de validade eletrônica. Nenhuma regra assume COP ou NIT como universal.
 - **Dados de residentes e fornecedores de outros países:** residência e transferência internacional `[PENDENTE-ASESOR]` por país, antes de qualquer expansão.
-- **Brasil:** fora do escopo; nenhum campo ou regra brasileira.
+- **Brasil:** fora do sistema (D-8); nenhum campo ou regra brasileira.
 - **País via pacote:** [ADR-017](../../architecture/adr/ADR-017-external-services-mcp-adapters.md); [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 
 ## 9. Estado real no repo
@@ -186,7 +186,9 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | D-3 | Apertura: dois papéis distintos do consejo (presidente e secretario) | M32-B; M53 RN-11 | pendente CEO + asesor |
 | D-4 | Token 30 dias, uso único | `modulo-portal-proveedor-cotizaciones.md` | aceita |
 | D-5 | Dados bancários fora do portal; cadastro e pagamento separados | `mapa-superficies-fraude.md:214`; M53 RN-1, RN-3 | aceita |
-| D-6 | Proposta aceita gera registro M24 e não pagamento | `modulo-portal-proveedor-cotizaciones.md` (v1 exclui pagamento) | aceita |
+| D-6 | Proposta aceita gera registro M24 e não pagamento | `modulo-portal-proveedor-cotizaciones.md` (doc exclui pagamento) | aceita |
+| D-7 | Login de proveedor e portal autenticado fora do módulo | `modulo-portal-proveedor-cotizaciones.md`; §1 | `pendente CEO` |
+| D-8 | Brasil fora do sistema; demais países por pacote de país | Jurisdição desta spec; ADR-017 | `aceita` |
 
 ## 12. Perguntas abertas
 
@@ -204,13 +206,10 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 4. **Depende de M32-B e M34**: sem avaliação e trilha, sobre cerrado não tem valor. Mitigação: M43-5 só após M34 em produção.
 5. **G-LEGAL-ESIGN aberto**: proposta com assinatura sem validade. Mitigação: Q-1; assinatura fica fora de GA até o gate.
 
-## 14. Fora de escopo nesta fase
+## 14. Fora de escopo do sistema
 
-- Login do proveedor e portal autenticado.
-- Avaliação comparativa de propostas (M32-B).
-- Pagamento e coleta de dados bancários (M24, M9, M53).
-- Assinatura jurídica do contrato (M36, G-LEGAL-ESIGN).
-- Países além de `CO`.
+- Login do proveedor e portal autenticado (D-7).
+- Brasil (D-8).
 
 ## 15. Backlog
 

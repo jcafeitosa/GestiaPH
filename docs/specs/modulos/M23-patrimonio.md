@@ -1,6 +1,6 @@
 # M23 Patrimonio y activos (bienes comunes): spec técnica
 
-Status: `spec-only` (evidência) · Preparação: `bloqueado` (D-4 valor referencial pendiente CEO; G-TENANT para E5) · Jurisdição: CO (fase atual) · Épica: E5 ext. · Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) fila `M23` (línea 60) · Producto: [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) (`status: draft`; `module_id: M15` en línea 129, desalineado con la acta G0-1; ver D-1)
+Status: `spec-only` (evidência) · Preparação: `bloqueado` (D-2 a D-12 pendentes com CEO, CSO, CTO e asesor; G-TENANT para E5) · Jurisdição: CO (pacote de país inicial) · Épica: E5 ext. · Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) fila `M23` (línea 60) · Producto: [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) (`status: draft`; `module_id: M15` en línea 129, desalineado con la acta G0-1; ver D-1)
 
 Convención: "planeado" = no existe en código. Valores sin fuente citada = `[PENDENTE-ASESOR]` o D-n/Q-n. Textos de producto en es-CO; identificadores en inglés.
 
@@ -15,10 +15,10 @@ Convención: "planeado" = no existe en código. Valores sin fuente citada = `[PE
 - Documentos adjuntos vía M16 (manual, contrato de mantenimiento, garantía, certificación; backlog M23-3).
 - Reporte de valor referencial al consejo vía M14 (backlog M23-4).
 - Exportación CSV del inventario para asamblea anual (línea 54 del producto; anexo operativo).
-- Etiqueta QR por activo (opcional, fase 2; backlog M23-6).
+- Etiqueta QR por activo (opcional no escopo; backlog M23-6).
 - CCTV como activo (ubicación y contrato de mantenimiento), sin datos de grabación (D-7).
 
-**No entra:**
+**Exclusões do sistema (detalhe na seção 14):**
 - Depreciación automática y política de vida útil: no se calcula ni persiste en M23. Alta contable y depreciación pertenecen a M13 (D-5; D-4 registra la contradicción del producto).
 - Acceso o retención de grabaciones CCTV (CSO; M21 solo guarda bookmark).
 - Credenciales o control de acceso de portería (M12/M21).
@@ -268,6 +268,8 @@ Debate de simulación con la equipo completa. Cada papel registra posición o "s
 | D-8 | Estados: `En mantenimiento` (`:22`) vs `En reparación` (`:73`) en el mismo producto. | [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:22`, `:73` | `pendente CEO` + COO |
 | D-9 | Rol de jefe de mantenimiento: `maintenance_lead` (producto DPT-09) no existe en `roles.ts` (`:9-18`); hoy el acceso iría por `staff`. | [modelo-departamentos-perfil-cliente.md](../../product/modelo-departamentos-perfil-cliente.md) `:25`; `roles.ts` | `pendente CEO` + CTO |
 | D-10 | Umbral N de alerta de activo en mantenimiento y antelación de alerta de garantía. Sin fuente. | [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:41` | `pendente CEO` |
+| D-11 | Pólizas e siniestros del bien fuera de M23 (frontera con M26). | Sección 14 | `pendente CEO` |
+| D-12 | Control de acceso y credenciales de portería fuera de M23 (M12 / M21). | Sección 14 | `pendente CEO` + CSO + CTO |
 
 ### 11.3 Conflitos de fonte
 
@@ -313,13 +315,13 @@ Debate de simulación con la equipo completa. Cada papel registra posición o "s
 
 ---
 
-## 14. Fuera de escopo nesta fase
+## 14. Fuera de escopo del sistema
 
-- Depreciación NIIF automática y cálculo de vida útil.
-- Acceso o retención de grabaciones CCTV (CSO / M21).
+- Depreciación NIIF automática y cálculo de vida útil (D-4; D-5).
+- Acceso o retención de grabaciones CCTV (CSO / M21; D-7).
 - Inventario de bodega, compras y facturas (M24; M16 según D-2).
-- Pólizas y siniestros del bien (M26).
-- Control de acceso y credenciales de portería (M12 / M21).
+- Pólizas y siniestros del bien (M26; D-11).
+- Control de acceso y credenciales de portería (M12 / M21; D-12).
 
 ---
 

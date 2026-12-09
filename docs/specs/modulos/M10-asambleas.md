@@ -1,13 +1,13 @@
 # M10 Asambleas (convocatoria, quórum, votación, acta): spec técnica
 
-Status: `spec-only`. Preparação: `bloqueado` (G-LEGAL-ASM sem dictamen; M1 coeficiente não implementado; M16 poderes não implementado; M34 e M36 dependem deste módulo).
+Status: `spec-only`. Preparação: `bloqueado` (G-LEGAL-ASM sem dictamen; M1 coeficiente não implementado; M16 poderes não implementado; M34 e M36 dependem deste módulo). Dono: CEO (D-1, D-2, D-3, D-5, D-7, D-8, D-10); asesor e Legal ext. (D-4, D-6, D-11).
 Evidência: nenhuma tabela, rota ou teste de assembleia existe. Só há fixtures de aprovação em memória, rotuladas como fixture (`apps/api/src/modules/domain/dev-fixtures.ts:130-153`, `:321-331`).
 Jurisdição: `CO` (Colombia). Não é parecer jurídico. Toda regra de Ley 675, decretos de asamblea virtual, quórum, mayorías, plazos e identificação do votante fica `[PENDENTE-ASESOR]` até fonte verificada.
 Fontes principais: [modulo-asambleas-copropiedad](../../product/modulo-asambleas-copropiedad.md), [integracion-firma-actas-rendicion-m10-m32](../../product/integracion-firma-actas-rendicion-m10-m32.md), [departamento-gobierno-asambleas](../../product/departamento-gobierno-asambleas.md), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 
 ## 1. Escopo
 
-Entra (planejado):
+Entra (escopo completo do módulo):
 - Cadastro de assembleia (`ordinaria` ou `extraordinaria`) com modalidade `presencial`, `virtual` ou `hibrida`.
 - Itens de pauta com tipo de votação (`simple`, `calificada`, `uninominal`, `lista`; ver Q-6).
 - Convocatória enviada por M6 (evento `governance.assembly.convened.v1`), com plazo mínimo lido de `jurisdiction_rule`.
@@ -67,7 +67,7 @@ US (usuário) e RN (regra) com fonte. Regra jurídica sem fonte verificada = `[P
 - **US-1** Como secretario, cadastro uma assembleia com tipo e modalidade para que a convocatória seja válida. Fonte: fluxo admin 1–7 (modulo-asambleas-copropiedad).
   - RN-1: `type` ∈ {`ordinaria`, `extraordinaria`}; `modality` ∈ {`presencial`, `virtual`, `hibrida`}. Checklist por tipo: `[PENDENTE-ASESOR]` (debate-legal R3, brief-revision l.59–62).
   - RN-2: `scheduled_at` em `America/Bogota`. Armazenado em `timestamptz`.
-- **US-2** Como presidente, envio convocatória com antecedência mínima. Fonte: fase P1 convocatoria (modulo-asambleas-copropiedad); M6 l.136.
+- **US-2** Como presidente, envio convocatória com antecedência mínima. Fonte: convocatoria P1 (modulo-asambleas-copropiedad; citação de prioridade, não limite); M6 l.136.
   - RN-3: plazo mínimo de convocatória = `jurisdiction_rule` (`rule_key='convocation.min_days'`). Valor `[PENDENTE-ASESOR]` (Q-2).
   - RN-4: envio via M6 com evento `governance.assembly.convened.v1`. Canal (email, push, WhatsApp) segue M6 RN-6/RN-7 e Ley 2300 `[PENDENTE-ASESOR]`.
 - **US-3** Como secretario, registro presença e apoderados antes do quórum. Fonte: modulo-asambleas-copropiedad (modalidades); M16 poderes.
@@ -244,7 +244,7 @@ Simulação de equipe. Não é decisão do CEO. Cada papel: posição ou "sem im
 | SD | Contexto `gobierno-asambleas` separado de M17 e M36. M10 não reusa fixture de `governance/approvals`. | departamento-gobierno-asambleas; M17 l.50 |
 | SA | Quórum e estado de assembleia no serviço; M36 consome `quorum_met` por evento. | debate-sa l.40; M36 |
 | DP | Modalidade e regra de jurisdição por Strategy/`jurisdiction_rule`. Sem `if (country === 'CO')` no código. | multi-pais-nucleo §4–§5 |
-| CPO | P1: convocatoria e lista manual. P2: voto digital e quórum. P3: virtual com M32. M10 fora da demo inicial (scope creep, debate-cpo). | debate-cpo l.34; modulo-asambleas fases; catalogo l.44 |
+| CPO | Prioridade P1 convocatoria e lista manual; P2 voto digital e quórum; P3 virtual com M32 (sequência de produto, não limite). M10 fora da demo inicial sem corte de escopo (D-10). | debate-cpo l.34; modulo-asambleas fases; catalogo l.44 |
 | CFO | Coeficiente versionado de M1 (RN-3). Acta pós-quórum → firma sequencial. | debate-cfo l.34; debate-cfo-m35-m36 R3 |
 | COO | Operação presencial e híbrida: check-in, suporte de voto, contingência de conexão. Sem SLA definido (Q-10). | modulo-asambleas (modalidades) |
 | CMO | Não vender "asamblea con validez legal". Disclaimer obrigatório. Sem pacote NIIF dia 1 (debate-cmo l.249). | debate-cmo l.249; debate-legal R3 |
@@ -268,6 +268,14 @@ Decisões (D-n). Nenhuma escolha silenciosa.
 | D-7 | Épica de M10: E6 (catálogo l.44, critico l.154) vs "GA E5" (critico l.84, l.331; debate-critic l.29) | catálogo l.44; critico l.84, l.154 | pendente CEO | CEO |
 | D-8 | Catálogo: M10 duplicado (l.44 com gate G-LEGAL-ASM; l.47 com "mercado" e gate "—") | catalogo-modulos l.44, l.47 | pendente CEO | CEO / CPO |
 | D-9 | Nome de evento: `assembly.*` (spec antiga) vs `governance.assembly.*.v1` | M10 antigo; plataforma §3.1 | aceita (engenharia): convenção do repo | CTO |
+| D-10 | Ordem P1/P2/P3 e M10 fora da demo inicial (CPO) vs escopo completo do módulo (sem corte). | debate-cpo l.34; catálogo l.44 | pendente CEO | CEO |
+| D-11 | Validade legal de assembleia, acta ou voto (responsabilidade do asesor e da administradora); GestiaPH não certifica. | debate-legal R3; RN-18 | pendente asesor | Legal ext. |
+| D-12 | Transmissão de vídeo e sala virtual própria (canal externo; sem integração no módulo). | M10 §1 | pendente CEO | CEO |
+| D-13 | Votação informal e pesquisa (M17; sondagem sem quórum não é assembleia). | M17 l.50; M10 C-3 | pendente CEO | CEO |
+| D-14 | Assinatura eletrônica nativa (M36 / ADR-005). | ADR-005 | aceita (ADR-005) | CEO |
+| D-15 | Pagamento e cobrança de multa de assembleia (M8/M9). | M10 §1 | pendente CEO | CEO |
+| D-16 | Hardware de presença física (M12). | M12 §1 | pendente CEO | CTO |
+| D-17 | Outras jurisdições além de CO: pacote de país; demais países só como dado em `jurisdiction_rule`, sem código. | multi-país-núcleo | pendente CEO | CEO |
 
 Objeções do Crítico (C-n):
 - C-1: voto sem identidade e sem coeficiente = acta impugnável. Mitigação: RN-11, RN-12, T-3, T-4.
@@ -305,13 +313,13 @@ Máximo 5.
 
 ## 14. Fora de escopo
 
-- Validade legal de assembleia, acta ou voto (responsabilidade do asesor e da administradora).
-- Transmissão de vídeo e sala virtual própria (usa canal externo; sem integração neste módulo).
-- Votação informal e pesquisa (M17).
-- Assinatura eletrônica nativa (M36 / ADR-005).
-- Pagamento e cobrança de multa de assembleia (M8/M9).
-- Hardware de presença (M12).
-- Outras jurisdições além de CO. Fase atual só Colômbia; demais países só como dado em `jurisdiction_rule`, sem código.
+- Validade legal de assembleia, acta ou voto (D-11).
+- Transmissão de vídeo e sala virtual própria (D-12).
+- Votação informal e pesquisa, M17 (D-13).
+- Assinatura eletrônica nativa, M36 / ADR-005 (D-14).
+- Pagamento e cobrança de multa de assembleia, M8/M9 (D-15).
+- Hardware de presença, M12 (D-16).
+- Outras jurisdições além de CO (D-17).
 
 ## 15. Backlog
 

@@ -1,7 +1,7 @@
 # M44 Calendario de obligaciones regulatorias
 
 Status de evidência: `fixture`
-Preparação: `bloqueado` (G-TENANT, G-LEGAL-COMMS-HORARIO, G-OBS-DASHBOARD; D-1 e Q-1 pendentes)
+Preparação: `bloqueado` (G-TENANT, G-LEGAL-COMMS-HORARIO, G-OBS-DASHBOARD; D-1, D-4 e D-7 pendentes CEO; D-3, D-6 e Q-1 pendentes asesor).
 Épica: E5 ext. · Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (linha 80) · Prioridade: P2
 Fontes de produto: [modulo-calendario-obligaciones-regulatorias.md](../../product/modulo-calendario-obligaciones-regulatorias.md)
 
@@ -9,7 +9,7 @@ Fontes de produto: [modulo-calendario-obligaciones-regulatorias.md](../../produc
 
 **Entra:** calendário unificado de obrigações da copropiedade (SST, DIAN, seguros, ascensores, obrigações legais); responsável por obrigação; vínculo com evidência documental (M16); lembretes (M6, M38); fechamento com evidência e registro em M34.
 
-**Não entra:** substituir inspeção SST ou revisor fiscal; cálculo automático de prazos legais; notificação fora do horário permitido (G-LEGAL-COMMS-HORARIO); emissão de documentos fiscais (M13, G-FISC).
+**Não entra:** substituir inspeção SST ou revisor fiscal (D-2); cálculo automático de prazos legais (D-6); notificação fora do horário permitido (D-3; G-LEGAL-COMMS-HORARIO); emissão de documentos fiscais (M13, G-FISC; D-7).
 
 **Público:** consejo (leitura e assinatura), revisor fiscal e accountant (leitura), administradora (cadastro e cierre), agente de conformidade (propõe, não fecha).
 
@@ -56,7 +56,7 @@ Papel `director` aparece na matriz porque é o papel de M52 que não tem leitura
 - **RN-5** Lembrete padrão antes do vencimento: número de dias `[PENDENTE-ASESOR]` (Q-2). Envio só dentro da franja que o asesor definir (G-LEGAL-COMMS-HORARIO).
 - **RN-6** Obrigação de seguro nasce de apólice vencida (M26); a origem é registrada em `source_ref` para evitar duplicidade (T-6).
 - **RN-7** Agente pode criar proposta de obrigação e lembrete, mas não fecha obrigação (ADR-019 §3; M53 RN-12).
-- **RN-8** Obrigação carrega `country_code`; `CO` é o único valor nesta fase.
+- **RN-8** Obrigação carrega `country_code`; `CO` é o único valor aceito nesta spec (Jurisdição).
 
 ## 5. Modelo de dados
 
@@ -173,6 +173,9 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | D-3 | Lembrete antes do vencimento com número de dias por asesor | `[PENDENTE-ASESOR]` | pendente asesor |
 | D-4 | Leitura por `from`/`to` e inclusão de `director` no papel | doc vs `operations/handlers.ts:30-44` | pendente CEO |
 | D-5 | Estados `pendiente`, `vencida`, `cumplida` (doc aceito; fixture sem status) | doc vs `dev-fixtures.ts:32-39` | aceita (M44-5 alinha) |
+| D-6 | Cálculo automático de prazos legais fora do sistema (RN-4) | `modulo-calendario-obligaciones-regulatorias.md`; C-1 | `pendente asesor` (Q-1) |
+| D-7 | Emissão e envio de documentos fiscais fora deste módulo (M13) | §1; G-FISC | `pendente CEO` + revisor fiscal |
+| D-8 | Brasil fora do sistema; demais países somente por pacote de país | Jurisdição desta spec; ADR-017 | `aceita` |
 
 ## 12. Perguntas abertas
 
@@ -190,13 +193,12 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 4. **Depende de M16 e M34**: sem evidência e trilha não há fechamento. Mitigação: M44-3 só após ambos.
 5. **G-OBS-DASHBOARD aberto**: PII em log do painel. Mitigação: sem PII em log (M44-1).
 
-## 14. Fora de escopo nesta fase
+## 14. Fora de escopo do sistema
 
-- Substituir inspeção SST ou parecer do revisor fiscal.
-- Cálculo automático de prazos legais.
-- Emissão ou envio de declarações fiscais (M13, G-FISC).
-- Lembrete fora da franja definida pelo asesor.
-- Países além de `CO`.
+- Substituir inspeção SST ou parecer do revisor fiscal (D-2).
+- Cálculo automático de prazos legais (D-6).
+- Lembrete fora da franja definida pelo asesor (D-3; G-LEGAL-COMMS-HORARIO).
+- Brasil (D-8); demais países somente por pacote de país (ADR-017).
 
 ## 15. Backlog
 
