@@ -6,6 +6,13 @@ export type ToolInvokeResult =
   | { ok: true; data: unknown }
   | { ok: false; code: string; message_es_co: string };
 
+/** Módulos del portal permitidos para `gestiaph_open_portal_pin`; mismo conjunto que el enum del plugin. */
+const PORTAL_MODULES = ["pqrs", "cartera", "dashboard", "settings"] as const;
+
+function isPortalModule(value: unknown): value is (typeof PORTAL_MODULES)[number] {
+  return typeof value === "string" && (PORTAL_MODULES as readonly string[]).includes(value);
+}
+
 export async function invokeOpenBotTool(
   toolId: string,
   body: unknown,
@@ -42,12 +49,16 @@ export async function invokeOpenBotTool(
     }
     case "gestiaph_open_portal_pin": {
       const mod =
-        typeof body === "object" &&
-        body !== null &&
-        "module" in body &&
-        typeof body.module === "string"
+        typeof body === "object" && body !== null && "module" in body
           ? body.module
           : "dashboard";
+      if (!isPortalModule(mod)) {
+        return {
+          ok: false,
+          code: "invalid_module",
+          message_es_co: "Módulo del portal inválido.",
+        };
+      }
       return {
         ok: true,
         data: {
