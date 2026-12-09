@@ -1,6 +1,6 @@
 {
   "name": "gestiaph",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "SaaS multi-tenant para copropiedades (PH). Mercado inicial: Colombia. IoT/MQTT, portería, PQRS.",
   "type": "module",
