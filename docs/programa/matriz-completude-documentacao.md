@@ -1,5 +1,7 @@
 # Matriz completud documentación
 
+## Auditoria de documentação — lacunas fechadas e pendentes reais
+
 Leyenda: **Completo** | **Parcial** | **Ausente**
 
 ## Módulos operación (COO)
@@ -10,6 +12,7 @@ Leyenda: **Completo** | **Parcial** | **Ausente**
 | M4 | product/modulo-paqueteria.md | **Completo** (`source_of_truth: main`) |
 | M6 | product/modulo-comunicaciones.md | **Completo** (`source_of_truth: main`) |
 | M7 | product/modulo-reservas.md | **Completo** (`source_of_truth: main`) |
+| M11 | product/modulo-personal-colaboradores.md | **Completo** (OT M11 + personal; CHRO profundiza RH en debate paralelo) |
 | M11 | product/modulo-personal-colaboradores.md | Parcial (OT en OPS-WF05 + departamento) |
 | M15 | product/modulo-patrimonio-activos.md | **Completo** (ex-renumeración G0-1) |
 | M16 | product/modulo-proveedores-contratos.md | **Completo** |

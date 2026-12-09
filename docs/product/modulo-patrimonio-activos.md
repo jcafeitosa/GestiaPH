@@ -1,5 +1,11 @@
 # Patrimonio y activos (M15)
 
+## Patrimonio — bienes comunes y activos del conjunto
+
+Inventario y ciclo de vida de **bienes de uso común**: ascensores, plantas eléctricas, bombas, mobiliario áreas sociales, cerramiento, CCTV (ref. M21), equipos gimnasio, etc.
+
+Diferente de **unidades privadas** (M1); activos son propiedad de la **copropiedad**.
+
 Inventario de **activos del conjunto** (bienes comunes instalados) con trazabilidad a mantenimiento y proveedores.
 
 ## Catálogo de activos

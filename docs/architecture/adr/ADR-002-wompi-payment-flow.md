@@ -7,6 +7,8 @@
 
 Pagos residente (PSE, wallets) via [integracion-wompi.md](../../engineering/integracion-wompi.md). Competidores separam recaudo de libro contable (Kipo vs SIPHO).
 
+**Titular comercial (Judge D1, 2026-12-08):** em produção v1 o contrato Wompi é do **NIT da copropiedad** (ou administradora quando MSA definir); GestiaPH **orquestra** checkout/webhooks/ledger com credenciais por `coproperty_id` — não agregador de fundos. Ver [judge-avaliacao-decisoes.md](../../programa/judge-avaliacao-decisoes.md#d1--titular-comercial-wompi).
+
 ## Decisão
 
 1. `PaymentIntent` criado só server-side (amount, `unit_id`, reference).

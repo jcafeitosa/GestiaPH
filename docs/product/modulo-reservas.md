@@ -6,6 +6,8 @@ Calendario y solicitud de **zonas comunes** (salón social, BBQ, gimnasio, canch
 
 | Entidad | Descripción |
 | --- | --- |
+| `CommonArea` | Zona reservable con reglas; campo **`max_occupancy`** (aforo físico) obligatorio en zonas con control de capacidad |
+| `Reservation` | Bloque tiempo + unidad solicitante; `guest_count` opcional; validar `guest_count` ≤ `max_occupancy` si la zona lo exige |
 | `CommonArea` | Zona reservable con reglas |
 | `Reservation` | Bloque tiempo + unidad solicitante |
 | `Blackout` | Mantenimiento / evento conjunto |

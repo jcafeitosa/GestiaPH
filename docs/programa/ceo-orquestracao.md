@@ -1,6 +1,25 @@
 # Programa CEO GestiaPH
 
+Worktree **gestiaph-cco-w3** — entregável CCO: [debates/debate-cco.md](debates/debate-cco.md).
+
+**Run Orca:** `run_977cafea0571`  
+**Política:** documentação only; sem código.
+
+Canónico completo del programa: merge desde `gestiaph-cpo` / repo principal `ceo-orquestracao.md`.
+
+Worktree **gestiaph-cco** — entregável CCO: [debates/debate-cco.md](debates/debate-cco.md).
+
+## CEO — orquestração de programa GestiaPH
+
+Papel do agente **CEO** na coordenação de debates (CCS, Crítico, CTO, CFO, Legal) antes de implementação em `apps/`.
+
 **Objetivo:** sair do brainstorm com **documentação executável** (módulos, dashboards, mermaid, fases) para iniciar desenvolvimento sem ambiguidade.
+
+**Desenho integral (revisão 2026-12-08):** [desenho-projeto-completo.md](../architecture/desenho-projeto-completo.md)
+
+**Runtime produto:** GAOS nativo + **OpenBot via plugin** ([ADR-015](../architecture/adr/ADR-015-integracao-openbot-plugin.md)); sem Orca, sem fork ([ADR-014](../architecture/adr/ADR-014-runtime-nativo-sem-orca-openbot.md)). Integração: [integracion-openbot-plugin.md](../engineering/integracion-openbot-plugin.md) · auditoría M1–M39, épicas E0–E6.
+
+**CEO (coordenador):** agente principal na worktree `GestiaPH`. **Papéis programa** (CTO, CMO, CPO, CFO, Crítico, …): documentação por rodadas — **não** implica Orca/OpenBot no produto.
 
 **CEO (coordenador):** agente principal na worktree `GestiaPH`. **Workers Orca:** CTO, CMO, CPO/UX, CFO-contábil, **Crítico** (presente em todas as rodadas).
 
@@ -14,6 +33,16 @@
 | **CPO / UX** | cpo | Jornadas, dashboards, IA de produto | `dashboards-personas.md` + wireframes texto |
 | **CFO / Contador (produto)** | cfo | DIAN, NIIF, cartera↔libro | Validação `modulo-contabilidad-dian-niif` |
 | **Crítico** | critic | Challenge em **toda** rodada | Bloco **Crítico:** em cada doc + `rodada-*-critica.md` |
+| **COO** | coo | Operaciones conjunto, portería, patrimonio, proveedores | `debate-coo.md` + specs M4/M7 operativos |
+| **CSO** | cso | Seguridad física, M21, hardware M12 | `debate-cso.md` + gates G-HW-OEM / Habeas |
+| **CHRO** | chro | RH DPT-05, M11, App Campo | `debate-chro.md` + hubs RH |
+| **CCO** | cco | Marketplace, Ads, medios M20, M27–M30 | `debate-cco.md` |
+| **CCS** | ccs | Onboarding L1/L2, M31 traspaso | `debate-ccs.md` + `playbook-onboarding-cliente.md` |
+| **System Designer** | sd | Contextos, NFR, limites consistência | `debate-sd.md` + `architecture/mapa-contextos-nfr.md` |
+| **Arquiteto de soluções** | sa | Vista L0–L3, capas A/B/C, RFP | `debate-sa.md` + `architecture/vistas-solucao-l0-l3.md` |
+| **Design Patterns** | dp | Catálogo padrões / anti-padrões código | `debate-dp.md` + `engineering/catalogo-padroes-gestiaph.md` |
+
+**Rodadas transversais (presença obrigatória):** Crítico em todas; **SD** em R4/R6/R9; **SA** em R1/R6/R8/R10; **DP** em R4/R7 e revisão padrões E0.2+.
 
 Regra: **nenhuma rodada fecha** sem subseção `## Crítico (rodada N)` com pelo menos: *riscos*, *o que falta evidência*, *decisão pendente*.
 
@@ -24,10 +53,13 @@ Cada **eixo** debate 5–10 idas e vindas; o Crítico comenta ao fim de cada uma
 | Rodada | Eixo | Participantes | Meta de saída |
 | --- | --- | --- | --- |
 | **R1** | Visão e soma competitiva | CEO, CMO, Crítico | Posicionamento e público comprador fechados |
+| **R2** | Catálogo de módulos | CPO, CTO, Crítico | Lista M1–M30 priorizada |
 | **R2** | Catálogo de módulos | CPO, CTO, Crítico | Lista M1–M14 priorizada |
 | **R3** | Dashboards e apps | CPO, CMO, Crítico | 6 personas com KPIs e navegação |
+| **R4** | Arquitetura e multi-tenant | CTO, **SD**, **DP**, Crítico | C4 + RLS + event bus + mapa contextos |
 | **R4** | Arquitetura e multi-tenant | CTO, Crítico | C4 + RLS + event bus |
 | **R5** | Dados e integrações | CTO, CFO, Crítico | Wompi, DIAN, OEM acceso |
+| **R6** | Faseamento MVP→GA | CEO, CTO, CPO, **SA**, Crítico | Ondas 1–4 com critérios de done |
 | **R6** | Faseamento MVP→GA | CEO, CTO, CPO, Crítico | Ondas 1–4 com critérios de done |
 | **R7** | Segurança e compliance | CTO, CFO, Crítico | Habeas Data, auditoría, PCI |
 | **R8** | GTM e pricing | CMO, CEO, Crítico | Segmentos CO, mensagem es-CO |
@@ -40,7 +72,11 @@ Cada **eixo** debate 5–10 idas e vindas; o Crítico comenta ao fim de cada uma
 
 | Rodada | Status | Artefato |
 | --- | --- | --- |
+| COO, CSO, CHRO, CCO, CCS | **em execução** OMP | `worker_done` → CEO merge debates a main |
+| Crítico wave C | **em execução** | Consolidar tras entregas; no recrear debate-critic.md entero |
 | R1 | Done (CEO) | `posicionamento-soma-competidores.md`, `analise-concorrentes-completa.md` |
+| R2 | Done (CEO + CPO `task_eae7e5db30d3`; **M20** CEO 2026-12-08) | [catalogo-modulos.md](catalogo-modulos.md), [modulo-medios-indoor](../product/modulo-medios-indoor.md) |
+| R3 | Done (CEO + CPO) | [dashboards-personas.md](dashboards-personas.md), [jornadas-usuario.md](jornadas-usuario.md) |
 | R2 | Done (CEO draft) | [catalogo-modulos.md](catalogo-modulos.md) |
 | R3 | Done (CEO draft) | [dashboards-personas.md](dashboards-personas.md) |
 | R4 | Done (CEO draft) | [blueprint-desenvolvimento.md](../architecture/blueprint-desenvolvimento.md) |
@@ -48,6 +84,9 @@ Cada **eixo** debate 5–10 idas e vindas; o Crítico comenta ao fim de cada uma
 | R6 | Done (CEO) | Épicas E0–E6 |
 | R7 | Done (CEO) | ADR-003 compliance gate |
 | R8 | Done (CEO) | `gtm-es-co.md` expandido |
+| R9 | Done (CEO 2026-12-08) | Síntese abaixo + [capas A/B/C](../product/posicionamento-soma-competidores.md#41-capas-comerciais-a--b--c) |
+| R10 | Done (CEO 2026-12-08) | Veredicto **GO documentação** / **NO-GO código** + [13 gates](critico-consolidado.md) |
+| R9–R10 | Parcial (Crítico 2026-12-09) | [debate-critic.md](debates/debate-critic.md) § CEO R9–R10; [critico-consolidado.md](critico-consolidado.md) gates+evidencia — **GO doc E0**; **NO-GO código** |
 | R9–R10 | Parcial | `critico-consolidado.md` — GO E0 |
 
 ## Contrato com desenvolvimento
@@ -58,11 +97,24 @@ Cada **eixo** debate 5–10 idas e vindas; o Crítico comenta ao fim de cada uma
 
 ## Crítico (rodada 1 — registro)
 
+**Riscos:** escopo “soma de todos” é infinito; mitigar com ondas e checklist U1–U55 do posicionamento.  
+**Evidência faltante:** demos login concorrentes; piloto hardware OEM.  
+**Decisão pendente:** citofonía build vs partner (Ola 4); PT DIAN próprio vs aliado.
+
 **Riscos:** escopo “soma de todos” é infinito; mitigar com ondas e checklist U1–U32 do posicionamento.  
 **Evidência faltante:** demos login concorrentes; piloto hardware OEM.  
 **Decisão pendente:** citofonía build vs partner (Ola 4); PT DIAN próprio vs aliado.
 
 ## Orca Run — equipe contratada
+
+**Skills obrigatórias (coordenador e workers OMP):** `orca skills get orchestration` + `orca skills get orca-cli`; ver [agent-orchestration-orca.md](../sop/agent-orchestration-orca.md). Não substituir por subagentes ad hoc.
+
+- **Run ID:** `run_977cafea0571`
+- **Hire (2026-12-09):** 7 workers **OMP** (`--agent omp`) — ver [equipe-contratada.md](equipe-contratada.md) com `dispatchId` e child worktrees `gestiaph-*`.
+- **Judge / JEV (2026-12-08):** JEV 1.4 → `openrouter/typesafe/jev-router` no OMP; fallback free → `--agent opencode` — [omp-modelos-jev.md](omp-modelos-jev.md).
+- **Papéis (onda 1):** CTO, CMO, CPO, CFO, **Crítico**, Legal, Integrações.
+- **Papéis (onda 2 — 2026-12-08):** **COO, CSO, CHRO, CCO, CCS** — specs `docs/programa/workers/spec-{coo,cso,chro,cco,ccs}.md`; debates `debate-{coo,cso,chro,cco,ccs}.md`; Crítico reativado para revisão cruzada pós-entrega.
+- **CEO (repo principal):** rascunhos R1–R8 já existem; workers produzem **debates** em `docs/programa/debates/`.
 
 - **Run ID:** `run_977cafea0571`
 - **Hire (2026-12-09):** 7 workers **OMP** (`--agent omp`) — ver [equipe-contratada.md](equipe-contratada.md) com `dispatchId` e child worktrees `gestiaph-*`.
@@ -76,6 +128,13 @@ Cada **eixo** debate 5–10 idas e vindas; o Crítico comenta ao fim de cada uma
 Workers OMP: **não** implementar spikes nem alterar `apps/api` / `apps/web` além de docs.
 
 ## Próximo passo (só documentação)
+
+1. **Humano G-FISC:** shortlist 2 PT assinado **ou** piloto habilitación DIAN → cerrar [acta-milestone-g-fisc.md](acta-milestone-g-fisc.md); completar [template-rfp-pt-dian.md](template-rfp-pt-dian.md) si aplica (sin `apps/`).  
+2. Checklist Wompi (D1, G-PAY) ✅ — canónico [integrations/checklist-onboarding-wompi-coproperty.md](../integrations/checklist-onboarding-wompi-coproperty.md); resumen [checklist-onboarding-wompi-copropiedad.md](checklist-onboarding-wompi-copropiedad.md); blueprint M21–M31 / `marketplace` / `transfer` / DB-A–F en [blueprint](../architecture/blueprint-desenvolvimento.md). **Bloqueante humano:** contrato KYC Wompi piloto. **Não** reabrir D1/D2.  
+3. CMO: alinhar GTM — WhatsApp só após BSP (Judge D3).  
+4. CPO: J1–J6 ✅ [wireframes-texto-j1-j6.md](wireframes-texto-j1-j6.md); acta G-SCOPE ✅ [acta-g-scope-ceo.md](acta-g-scope-ceo.md); **M27–M30** ✅ [wireframes-texto-m27-m30-marketplace.md](wireframes-texto-m27-m30-marketplace.md); **M21–M26** ✅ [wireframes-texto-m21-m26-operacion.md](wireframes-texto-m21-m26-operacion.md) (CEO 2026-12-08). **Próximo CPO:** Figma só se priorizar CEO; idle até dispatch.  
+5. **CEO (doc):** red team Crítico — **G-MIGRATION-ADMIN** (M31) y pack marketplace **M27–M30** (gates G-MARKETPLACE, G-ADS, G-LEGAL-OPS) cuando fila doc humana permitir.  
+6. **Usuário:** autorizar gate item 4 quando quiser abrir E0 código.
 
 1. Rodadas 9–10: consolidar debates `gestiaph-*` → `docs/programa/debates/`.  
 2. Revisão contigo: prioridades de módulo sem épica de código.  
@@ -198,6 +257,8 @@ Hub: [modulo-ecossistema-marketplace.md](../product/modulo-ecossistema-marketpla
 | Publicidad | **Prohibida** programática por defecto; slots comerciales solo con flag + **G-MEDIA** |
 | Código | Sigue **NO-GO** hasta gate item 4; spec en [modulo-medios-indoor.md](../product/modulo-medios-indoor.md) |
 
+**Próxima ação única obrigatória antes de E0:** gate item 4 — ordem explícita do usuário para primeira linha de código. D1–D5 **encerrados** pelo [Judge](judge-avaliacao-decisoes.md) (2026-12-08).
+
 **Documentação E0:** **G-DOC-E0 cumplido** — [acta-documentacion-lista-desarrollo-e0.md](acta-documentacion-lista-desarrollo-e0.md) (M1–M39, GAP-10–24, cobertura C-082).
 
 **Próxima ação única obrigatória antes de código:** gate item 4 — ordem explícita **`autorizo gate 4`**. D1–D5 **encerrados** pelo [Judge](judge-avaliacao-decisoes.md) (2026-12-08).
@@ -210,6 +271,8 @@ Hub: [modulo-ecossistema-marketplace.md](../product/modulo-ecossistema-marketpla
 | **M32** | Rendición de cuentas rigurosa, conciliación, portal transparencia, licitaciones/cotizaciones |
 | **M33** | SAC tres niveles: GestiaPH→clientes L1/L2; administradora→conjuntos; conjunto→residentes |
 | **M34** | Compliance operativo, checklists Ley 675/1581/DIAN, audit log, conflictos de interés |
+
+Departamentos **DPT-18–DPT-20**. Moats **D17** (transparencia + SAC) y **D18** (compliance auditable). Gates **G-ACCOUNTABILITY**, **G-SAC-TIER**, **G-COMPLIANCE-AUDIT** (`abierto`). Lacunas: [analise-lacunas-areas-governanca.md](analise-lacunas-areas-governanca.md). Wireframes: [wireframes-texto-m32-m34-governanca.md](wireframes-texto-m32-m34-governanca.md). **Crítico M32–M34:** [critico-revisao-m32-m34.md](critico-revisao-m32-m34.md) — **GO doc / NO-GO GA**; backlog **R32–R34** en [critico-consolidado](critico-consolidado.md). Próximo doc obrigatório: runbook SAC-L0 (item R33) e matriz portal transparencia (R32); sem `apps/`.
 
 Departamentos **DPT-18–DPT-20**. Moats **D17** y **D18**. Gates **G-ACCOUNTABILITY**, **G-SAC-TIER**, **G-COMPLIANCE-AUDIT**, **G-LEGAL-COBRANZA** → `en progreso` doc ([critico-consolidado](critico-consolidado.md)). **R33** runbook + roster P0 doc **cerrado**; falta **acta Ops** nombres/tel. **R32/R34/R35** → abogado/CFO. [critico-revisao-m32-m34.md](critico-revisao-m32-m34.md). Crítico **idle**; sem `apps/`.
 
@@ -277,6 +340,9 @@ Aceite **CEO (programa)** = debates e ADRs alinhados. **Abrir código** exige ac
 | 1 | Debate CTO rodadas 1–8 decididas; [debate-cto.md](debates/debate-cto.md) `accepted` | ✅ 2026-12-08 |
 | 2 | [ADR-001-multi-tenant-rls.md](../architecture/adr/ADR-001-multi-tenant-rls.md) versionado e alinhado à rodada 1 | ✅ 2026-12-08 |
 | 3 | [Blueprint](../architecture/blueprint-desenvolvimento.md) olas E0→E2 revisado (doc) | ✅ |
+| 4 | Ordem explícita do **usuário**: primeira linha de código / épica E0 permitida | ⬜ pendente |
+
+Até o item 4: agentes **não** implementam auth, RLS, MQTT de produto, SPA além do placeholder, nem migrations de domínio.
 | 4 | Ordem explícita do **usuário**: primeira linha de código / épica E0 permitida | ✅ **2026-12-08** (`autorizo gate 4`) — [acta-gate-4-e0-codigo.md](acta-gate-4-e0-codigo.md) |
 
 **E0 em curso (gate 4 ✅):** E0.1 **entregue** (Elysia, tenant guard, testes cross-tenant). **E0.2** scaffold Better Auth + Drizzle + RLS `SET LOCAL`; pendente migrations auth/tenant em Postgres real. Stacks front fechados: [debate-stacks-fullstack.md](debates/debate-stacks-fullstack.md), **Astro** `apps/marketing`, **React/Vite** `apps/web` ([ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md)) — scaffolds E0.3 pendente.
@@ -316,6 +382,10 @@ Espelho opcional antes de E0: `npm run brain:bootstrap` e cópia local `brain/ad
 
 **Fuente de verdad:** repo **main** `GestiaPH` (no worktree CTO). Nombres canónicos: [acta-g-scope-ceo.md](acta-g-scope-ceo.md), [wireframes-texto-j1-j6.md](wireframes-texto-j1-j6.md), [wireframes-texto-m21-m26-operacion.md](wireframes-texto-m21-m26-operacion.md), [wireframes-texto-m27-m30-marketplace.md](wireframes-texto-m27-m30-marketplace.md), [wireframes-texto-m31-traspaso-administradora.md](wireframes-texto-m31-traspaso-administradora.md), [judge-avaliacao-decisoes.md](judge-avaliacao-decisoes.md) — **no** introducir en main `acta-g-scope.md` suelto, `acta-judge-d1-d5.md` ni carpeta `wireframes/` del worktree sin dispatch CEO.
 
+**Canónico programa:** catálogo **M1–M31**, [modelo-clientes-dashboards-integrados.md](modelo-clientes-dashboards-integrados.md), [wireframes-texto-m31-traspaso-administradora.md](wireframes-texto-m31-traspaso-administradora.md). Gates 4 pendente owner; D1–D5 cerradas.
+
+**CTO:** **idle**. Sin código hasta gate 4.
+
 **Canónico programa:** catálogo **M1–M39**, [acta-g0-1-renumeracion-catalogo.md](acta-g0-1-renumeracion-catalogo.md), [modelo-clientes-dashboards-integrados.md](modelo-clientes-dashboards-integrados.md), [wireframes-texto-m31-traspaso-administradora.md](wireframes-texto-m31-traspaso-administradora.md). Gate 4 **autorizado**; D1–D5 cerradas.
 
 **CTO:** E0.2 auth/RLS em `apps/api` até acta E0.3.
@@ -327,6 +397,7 @@ Espelho opcional antes de E0: `npm run brain:bootstrap` e cópia local `brain/ad
 | --- | --- |
 | `ctx_d9949c06227b` / `task_0f676b9e832d` | **Aceite CEO:** entrega cerrada; worktree Legal **idle** até dispatch. |
 | `ctx_c20f895d7bf5` / `task_527837bba46c` | **Idle confirmado:** sin edits en worktree; `critico-consolidado.md` solo en **main** (esperado). Gates canónicos: G-LEGAL-MKT, G-LEGAL-MSA, G-LEGAL-ASM, G-LEGAL-PQRS, **G-LEGAL-OPS**, **G-MEDIA**, **G-MARKETPLACE**, **G-ADS**. |
+| `ctx_694d53d15089` / `task_0e86ed1cee78` | **worker_done (CEO 2026-12-08):** cierre explícito post-`task_527837bba46c`; worktree Legal **idle**; **sin** edits doc/código; **gate 4** bloqueado hasta dispatch CEO. Gates canónicos solo en **main** (G-LEGAL-OPS, G-MEDIA, G-MARKETPLACE, G-ADS). |
 | `ctx_694d53d15089` / `task_0e86ed1cee78` | **worker_done (CEO 2026-12-08):** cierre explícito post-`task_527837bba46c`; worktree Legal **idle**; gate 4 **abierto** en main (E0 código). Gates canónicos en **main** (G-LEGAL-OPS, G-MEDIA, G-MARKETPLACE, G-ADS). |
 
 **Pendientes humanos (sin agente):** abogado CO, dictamen, MSA, matriz PQRS, reverificación trimestral precios.
@@ -349,6 +420,7 @@ Espelho opcional antes de E0: `npm run brain:bootstrap` e cópia local `brain/ad
 | Estado | Regla CEO |
 | --- | --- |
 | Worktree `gestiaph-critic` **idle** | Sem `apps/` nem migrations. **D1–D5** cerradas — sin voto del usuario. |
+| Reactivación | Solo **dispatch CEO**: revisión gates **G-\*** tras cambio doc (**G-LEGAL-OPS**, **G-MEDIA**, **M21–M26**, **M27–M30**, **M31**, **G-MARKETPLACE**, **G-ADS**, **G-MIGRATION-ADMIN**) o rodada red team. |
 | Reactivación | Solo **dispatch CEO**: revisión **G-\*** tras doc nuevo (**R32–R34** M32–M34, **G-LEGAL-COBRANZA** centro jurídico, **G-MIGRATION-ADMIN**, marketplace, M21–M26) o red team. |
 | M32–M34 | [critico-revisao-m32-m34.md](critico-revisao-m32-m34.md) **GO doc / NO-GO GA**; worker `msg_76118fe3b0bf` → CEO reply `msg_473bad216237` — **idle**. |
 | Fila doc R32–R35 | **Entregue borrador CEO 2026-12-08** en main; pendiente marcar Legal/CFO checklists en cada spec; Crítico dispatch re-review tras dictamen | Legal + CPO/CFO |

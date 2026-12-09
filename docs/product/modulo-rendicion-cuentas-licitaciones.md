@@ -12,6 +12,9 @@ GestiaPH unifica **transparencia financiera periódica** («prestación de cuent
 | Contador (P-CON) | Certifica saldos, conciliación, anexos NIIF; firma bloque contable |
 | Consejo (DB-D) | Revisa rendición intertrimestral; aprueba licitaciones según umbral |
 | Asamblea (M10) | Vota aprobación de cuentas; acta enlaza paquete M32 |
+| Director administradora (L1) | Consolida rendición portfolio (KPI transparencia, SLA publicación); emite **prestación ante conjunto** (Parte C) |
+| Residente (L3) | Consulta **portal transparencia** del conjunto (nivel configurado por consejo) |
+| Consejo (rendición admin) | Revisa **Parte C** prestación de la administradora (DB-D) |
 | Director administradora (L1) | Consolida rendición portfolio (KPI transparencia, SLA publicación) |
 | Residente (L3) | Consulta **portal transparencia** (nivel configurado por conjunto) |
 | Proveedor (M24) | Envía cotización en proceso licitación (invitación segura) |
@@ -57,6 +60,8 @@ Cada rendición compone automáticamente y permite edición controlada:
 
 ### A.4 Portal transparencia (L3)
 
+Matriz publicación por estado y nivel: [matriz-portal-transparencia-m32.md](matriz-portal-transparencia-m32.md) (**G-ACCOUNTABILITY** / R32).
+
 Configurable por conjunto (consejo aprueba política):
 
 | Nivel | Contenido visible residente |
@@ -67,7 +72,13 @@ Configurable por conjunto (consejo aprueba política):
 
 Sin exponer: nómina por empleado, datos personales de morosos, expedientes jurídicos activos.
 
+Plantillas y umbrales: [plantillas-rendicion-m32.md](plantillas-rendicion-m32.md).
+
 ### A.5 Enlaces gobierno
+
+- **M10 asamblea:** punto del día «Aprobación de cuentas» → voto registra enlace a rendición `aprobada`.
+- **M31 traspaso:** rendición de corte obligatoria en checklist cierre administradora saliente.
+- **Parte C:** prestación periódica **administradora → consejo/asamblea** (honorarios, SLA, alcance) — publicación opcional en portal L3 nivel `ampliado`.
 
 - **M10 asamblea:** punto del día «Aprobación de cuentas» → voto registra enlace a rendición `aprobada`.
 - **M31 traspaso:** rendición de corte obligatoria en checklist cierre administradora saliente.
@@ -128,12 +139,17 @@ Puntuación automática + comentario evaluador; **conflicto de interés** declar
 | --- | --- |
 | **DB-B** `/admin` | CRUD rendición, licitaciones, invitaciones proveedor |
 | **DB-C** `/contador` | Certificación contable, conciliación |
+| **DB-D** `/consejo` | Aprobaciones rendición A y **C**, licitaciones, sobres |
+| **DB-A** `/director` | KPI % conjuntos con rendición al día; cola prestaciones C pendientes; licitaciones críticas |
+| **DB-E** App Residente | Portal transparencia conjunto (`/transparencia`); extracto admin si `ampliado` |
 | **DB-D** `/consejo` | Aprobaciones, apertura sobres, votos adjudicación |
 | **DB-A** `/director` | KPI % conjuntos con rendición al día; cola licitaciones críticas |
 | **DB-E** App Residente | Portal transparencia lectura |
 | **DB-0** `/platform` | Solo métricas agregadas anonymizadas (no contenido rendición) |
 
 ## Integraciones
+
+M13 NIIF · M8 cartera · M10 asamblea · M24 proveedores · M26 pólizas exigidas · M22 disputas/contrato gestión · M34 auditoría · M33 SAC-L1/L2 · M1 `management_company_id` · M36 firma.
 
 M13 NIIF · M8 cartera · M10 asamblea · M24 proveedores · M26 pólizas exigidas · M22 disputas · M34 auditoría · M33 SAC (consultas sobre rendición).
 

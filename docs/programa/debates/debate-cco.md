@@ -1,5 +1,11 @@
 # Debate CCO — monetización B2B2C (M20, M27–M30)
 
+## Debate CCO (6 rodadas)
+
+**Transcrição expandida (rodadas 1–6, DPT-16, anexo gates):** [debate-cco-detalle-es-co.md](debate-cco-detalle-es-co.md).
+
+Base competitiva: **Vecindapp** (comunidade), apps com QR/ads leves; moat GestiaPH **D11** M20, **D15** M27–M30. Sem equivalente directo «ads PH» na matriz — superconjunto.
+
 **Rol:** Chief Commercial Officer — marketplace, medios indoor, ads y revenue share con el conjunto.  
 **Alcance:** documentación y postura comercial; **sin** código ni integración prod con ad servers.  
 **Moats de referencia:** **D11** (inventario media + datos first-party PH), **D15** (marketplace cerrado con moderación del conjunto).  

@@ -8,6 +8,8 @@ Síntese pós-spec CEO (rendición, SAC multinivel, compliance). **GO documenta�
 
 | Sev. | Achado | Mitigação | Owner |
 | --- | --- | --- | --- |
+| 1 | R32 | [matriz-portal-transparencia-m32.md](../product/matriz-portal-transparencia-m32.md) + [matriz L2 admin](../product/matriz-portal-transparencia-administradora-l2.md) + [acta](acta-cierre-doc-g-accountability-ceo.md) | **Cerrado doc** CEO 2026-12-08; dictamen Legal pendiente GA |
+| 2 | R33 | [runbook-sac-l0.md](../ops/runbook-sac-l0.md) + [acta-ops-sac-l0-roster.md](../ops/acta-ops-sac-l0-roster.md) | Plantilla acta doc — **falta** O1–O2 nombres/tel reales y firma Ops |
 | **Alta** | Portal transparencia residente sem critério GO explícito (nível de dado, redação «aprovado em asamblea», sem vazar pré-asamblea) | Matriz publicação por estado rendición + copy legal es-CO em portal; gate **G-ACCOUNTABILITY** | Legal + CPO |
 | **Média** | Licitación «sobre cerrado» exige trilha anti-fraude e conflito com **M34/M24** ainda não acoplada em UX | Gate adjudicação bloqueia se declaração conflito pendente; wireframe licitação §3 | CPO + CFO |
 | **Baixa** | Conciliação M32↔M13 pode sobreprometer «um clic NIIF» | Manter disclaimer spec; CTA «exportar paquete» não «certificar» | CFO |

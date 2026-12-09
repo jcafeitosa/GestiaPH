@@ -1,17 +1,15 @@
----
-title: Índice — Programa CEO GestiaPH
-status: active
-locale: pt-BR
-last_updated: 2026-12-08
-sources:
-  - debates/debate-cpo.md
----
+# Programa comercial y de producto (documentación)
 
-# Índice del programa
+## Índice del programa
 
 Mandato vigente: **documentación solamente** — sin código en `apps/` ni migraciones hasta orden explícita del owner ([README.md](README.md)).
-
 | Área | Documento |
+
+Espacio para **debates ejecutivos**, GTM y análisis de mercado. **No** incluye implementación de épicas técnicas (`apps/`, migrations) salvo mandato explícito del CEO.
+
+## Contenido
+
+| Documento | Descripción |
 | --- | --- |
 | **Desenho integral** | [desenho-projeto-completo.md](../architecture/desenho-projeto-completo.md) |
 | Orquestração | [ceo-orquestracao.md](ceo-orquestracao.md) |
@@ -35,23 +33,6 @@ Mandato vigente: **documentación solamente** — sin código en `apps/` ni migr
 | Posicionamento | [../product/posicionamento-soma-competidores.md](../product/posicionamento-soma-competidores.md) |
 
 Trazabilidade CPO: [debate-cpo.md](debates/debate-cpo.md).
-
----
-
----
-title: Programa GestiaPH — documentación
-status: active
-locale_producto: es-CO
----
-
-# Programa comercial y de producto (documentación)
-
-Espacio para **debates ejecutivos**, GTM y análisis de mercado. **No** incluye implementación de épicas técnicas (`apps/`, migrations) salvo mandato explícito del CEO.
-
-## Contenido
-
-| Documento | Descripción |
-| --- | --- |
 | [GTM Colombia (es-CO)](gtm-es-co.md) | Playbook go-to-market alineado al debate CMO |
 | [Debates](debates/README.md) | Rodadas por rol (CMO, etc.) |
 | [Análise concorrentes](../product/analise-concorrentes-completa.md) | Panorama CO/LATAM PH |

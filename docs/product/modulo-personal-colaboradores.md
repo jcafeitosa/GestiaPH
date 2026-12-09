@@ -1,5 +1,17 @@
 # Personal del conjunto — gestión, app, seguimiento y evaluación
 
+> **Departamento DPT-05 (Talento humano):** matriz completa, KPIs DB-B/DB-F y GPS en [departamento-rh-recursos-humanos.md](departamento-rh-recursos-humanos.md). Debate [debate-chro.md](../programa/debates/debate-chro.md) · [detalle es-CO](../programa/debates/debate-chro-detalle-es-co.md).
+
+Diseño de producto para que GestiaPH administre **todo el personal operativo** de una **copropiedad** (y, en multi-conjunto, de la **empresa administradora** con asignaciones por conjunto). Complementa [mercado-inicial-colombia.md](mercado-inicial-colombia.md) (usuario “empleados del conjunto”) y se conecta con **portería (M3)**, **mantenimiento (M11)**, **MQTT** y **cartera** del conjunto.
+
+## Personal del conjunto — gestión, App Campo, seguimiento y evaluación
+
+Especificación de producto para **colaboradores operativos** en GestiaPH. Complementa [departamento-rh-recursos-humanos.md](departamento-rh-recursos-humanos.md) (**DPT-05**). Conecta **M3** (portería/minuta), **M11** (mantenimiento) y **App Campo** (PWA; ver debate CPO UX-D6).
+
+**Límite explícito:** GestiaPH **no** sustituye software de **nómina electrónica** ni liquida **PILA**. Núcleo = **operación + expediente + trazabilidad + export**; causación contable vía import en contabilidad cuando exista integración.
+
+## Personal del conjunto — gestión, app, seguimiento y evaluación (M11)
+
 Diseño de producto para que GestiaPH administre **todo el personal operativo** de una **copropiedad** (y, en multi-conjunto, de la **empresa administradora** con asignaciones por conjunto). Complementa [mercado-inicial-colombia.md](mercado-inicial-colombia.md) (usuario “empleados del conjunto”) y se conecta con **portería**, **mantenimiento**, **MQTT** y **cartera** del conjunto.
 
 **Límite explícito:** GestiaPH **no sustituye** un software de **nómina electrónica** ni asesoría laboral (CST, seguridad social, PILA). El núcleo ofrece **operación + expediente + trazabilidad + export**; la liquidación legal de nómina puede **causar asiento contable** en el módulo [contabilidad](modulo-contabilidad-dian-niif.md) vía import del proveedor de nómina.
@@ -8,6 +20,15 @@ Diseño de producto para que GestiaPH administre **todo el personal operativo** 
 
 | Evitar en UI CO | Usar en UI |
 | --- | --- |
+| **Marcación** | Entrada/salida y pausas; QR portería, app Campo, reloj biométrico — spec completa **[M39](modulo-control-asistencia-ponto-colombia.md)** (CST, Ley 2101, export nómina) |
+| Libro contable (M13) | Asientos post-import nómina |
+| Proveedor nómina CO | Export novedades; import desprendibles (**sin PILA**) |
+| MQTT (M12) | Tareas y alertas |
+| Portería (M3) | `staff_id` en minuta y acceso |
+| **P1 — Operación** | Staff, turnos, tablero, marcación QR, notificaciones, minuta + turno |
+| **P2 — Expediente** | Documentos, permisos, reembolsos, desprendibles manuales/import |
+| **P3 — KPIs y evaluación** | Snapshots, rúbricas, reportes consejo agregados |
+| **P4 — Integración** | Export nómina partner, MQTT avanzado, geofence opt-in |
 | Funcionário, RH genérico | **Colaborador** / **empleado del conjunto** |
 | Taskboard | **Tablero de tareas** |
 | Avaliação | **Evaluación de desempeño** |
@@ -16,11 +37,19 @@ Diseño de producto para que GestiaPH administre **todo el personal operativo** 
 | Holerite | **Desprendible de pago** / **comprobante de nómina** |
 
 ## Tipos de personal (dominio)
+| Tipo | `employment_type` | Empleador típico | En GestiaPH |
 
 | Tipo | Descripción | Quién contrata (típico CO) | En GestiaPH |
 | --- | --- | --- | --- |
+| **Empleado directo del conjunto** | Vigilancia, aseo, mantenimiento, administrativo de portería | Copropiedad (administrador PH) | `employment: direct` + `coproperty_id` + NIT conjunto |
+| Empleado directo del conjunto | `direct` | Copropiedad | `coproperty_id` + NIT conjunto |
+| Colaborador administradora | `management_company` | Empresa administradora | Asignaciones multi `coproperty_id` |
+| Personal de proveedor | `vendor` | Tercero (NIT proveedor) | `vendor_id`; app y evaluación limitadas |
+
+**Roles operativos:** vigilancia/portería, aseo, mantenimiento, jardinería, piscina, jefe de mantenimiento, administrativo de conjunto (catálogo configurable).
 | **Empleado directo del conjunto** | Vigilancia, aseo, mantenimiento, administrativo de portería | Copropiedad (administrador PH) | `employment: direct` + `coproperty_id` |
 | **Colaborador de empresa administradora** | Mismo rol pero nómina de la administradora | Empresa administradora | `employment: management_company` + asignaciones `coproperty_id` |
+| **Personal de proveedor** | Vigilancia outsourcada, jardinería, fumigación | Tercero (NIT proveedor) | `employment: vendor` + `vendor_id`; app **limitada**; evaluación → `VendorScorecard` (no `PerformanceReview` individual) |
 | **Personal de proveedor** | Vigilancia outsourcada, jardinería, fumigación | Tercero (NIT proveedor) | `employment: vendor` + `vendor_id`; acceso app **limitado** (tareas/contrato) |
 
 **Roles operativos (catálogo configurable por conjunto):** vigilancia/portería, aseo y aseos, mantenimiento, jardinería, piscina, administrativo de conjunto, jefe de mantenimiento, otros.
@@ -41,6 +70,8 @@ Un **usuario de login** puede ser colaborador en un conjunto y supervisor en otr
 
 ## App colaborador (GestiaPH Staff)
 
+Experiencia en **app Campo nativa** (iOS Swift / Android Kotlin) — ver [apps móviles](modulo-apps-moviles-nativas.md); distinta del portal residente.
+
 Experiencia móvil (PWA o nativa posterior) distinta del portal residente.
 
 ### 1. Tablero de tareas (taskboard)
@@ -58,11 +89,15 @@ Experiencia móvil (PWA o nativa posterior) distinta del portal residente.
 
 ### 2. Agenda
 
+Turnos publicados, tareas con hora, recordatorios capacitación; `America/Bogota`; export ICS fase posterior.
+
 - Turnos publicados, tareas con hora, recordatorios de capacitación, citas médicas/ARL (solo recordatorio, no clínica).
 - Sincronización opcional export **ICS** (v1); CalDAV fase posterior.
 - Vista día/semana; zona horaria `America/Bogota`.
 
 ### 3. Notificaciones
+
+Push / in-app / email; tipos: tarea, turno, aprobación, evaluación pendiente, alerta MQTT.
 
 - Push (FCM/Web Push), in-app, email; opcional WhatsApp para turnos críticos (política conjunto).
 - Tipos: nueva tarea, cambio de turno, aprobación/rechazo solicitud, evaluación pendiente, alerta MQTT asignada, recordatorio marcación.
@@ -105,11 +140,16 @@ Objetivo: **monitorear cumplimiento operativo**, no vigilancia invasiva por defe
 | **Tareas** | SLA, % completadas a tiempo, reincidencia de bloqueos |
 | **Minuta de vigilancia** | Entradas ligadas a `staff_id` y turno (paridad Edifia/Portea) |
 | **Eventos MQTT** | Accesos, aperturas, alarmas atribuibles a ronda o zona |
+| **Ubicación** | **Opt-in** (`G-DPA-GEO`); solo turno activo; QR portería preferido MVP |
+
+**Evaluación automática (KPIs):** score compuesto configurable por rol (ej. vigilancia: puntualidad marcación 30%, minutas completas 30%, tareas checklist 40%). IDs **KPI-RH-B01–B10** y **F01–F07** en [departamento-rh-recursos-humanos.md](departamento-rh-recursos-humanos.md).
 | **Ubicación** | **Opt-in** solo durante turno activo y solo si el conjunto activa política; registro en auditoría |
 
 **Evaluación automática (KPIs):** score compuesto configurable por rol (ej. vigilancia: puntualidad marcación 30%, minutas completas 30%, tareas checklist 40%).
 
 ### 7. Evaluación de desempeño
+
+Ciclos por rol, rúbricas, flujo supervisor → administrador; KPIs del sistema como **insumo**, no sustitución de juicio humano. **Sin** 360 público con residentes para vigilancia.
 
 - **Ciclos** (trimestral/semestral) definidos por administrador.
 - **Rúbricas** por rol (competencias + metas medibles ligadas a KPIs del sistema).
@@ -120,6 +160,8 @@ Objetivo: **monitorear cumplimiento operativo**, no vigilancia invasiva por defe
 ---
 
 ## Consola web (administrador / supervisor)
+
+Directorio, organigrama simple, programación turnos (festivos CO), tablero global, reportes asistencia/tareas/evaluaciones, comparativo multi-conjunto para **P-COP**.
 
 - Directorio de colaboradores y organigrama simple (supervisor → equipo).
 - Programación de **turnos** (plantillas semanales, festivos CO).
@@ -143,7 +185,41 @@ Objetivo: **monitorear cumplimiento operativo**, no vigilancia invasiva por defe
 
 ## Modelo de datos (borrador API)
 
+```
+StaffMember (staff_id, person_id, employment_type, employer_nit, vendor_id?)
+StaffAssignment (staff_id, coproperty_id, role_code, supervisor_staff_id?, active)
+StaffShift (shift_id, staff_id, coproperty_id, starts_at, ends_at, status)
+TimeEntry (entry_id, staff_id, shift_id?, type, at, source, geo?, consent_geo_version?)
+WorkTask (task_id, coproperty_id, status, assignee_staff_id?, source_type, due_at, …)
+TaskActivity (audit trail)
+StaffDocument (document_type, storage_ref, expires_at?)
+LeaveRequest (vacation|permission, status)
+PaySlipArtifact (period, file_ref, imported_from?)
+PayrollExportBatch (period, employer_nit, file_ref, validation_status)
+PerformanceReview (cycle_id, staff_id, rubric_scores, status)
+StaffKpiSnapshot (period, staff_id, metrics json)
+StaffGeoConsent (staff_id, policy_version, granted_at, revoked_at?)
+```
+
 Identificadores en inglés; etiquetas UI es-CO.
+
+```
+StaffMember (staff_id, person_id, employment_type, employer_nit, vendor_id?, default_coproperty_id)
+StaffAssignment (staff_id, coproperty_id, role_code, supervisor_staff_id?, active)
+StaffShift (shift_id, staff_id, coproperty_id, starts_at, ends_at, location_zone?, status)
+TimeEntry (entry_id, staff_id, shift_id?, type, at, source, geo?, consent_geo_version?)
+WorkTask (task_id, coproperty_id, status, assignee_staff_id?, source_type, source_id?, due_at, …)
+TaskActivity (audit trail)
+StaffDocument (document_type, storage_ref, expires_at?)
+LeaveRequest (vacation|permission, status workflow)
+PaySlipArtifact (period, file_ref, imported_from?)
+PayrollExportBatch (period, employer_nit, file_ref, validation_status)
+PerformanceReview (cycle_id, staff_id, rubric_scores, status)  # no vendor individuo
+StaffKpiSnapshot (period, staff_id, metrics json)
+StaffGeoConsent (staff_id, policy_version, granted_at, revoked_at?)
+```
+
+RLS: `coproperty_id` en filas operativas DB-B; exports DB-F por `employer_nit` + tenant.
 
 ```
 StaffMember (staff_id, person_id, employment_type, vendor_id?, default_coproperty_id)
@@ -164,12 +240,15 @@ Todo con `coproperty_id` en filas operativas para **RLS** multi-tenant.
 ---
 
 ## Fases de entrega
+| Fase | Alcance |
 
 | Fase | Alcance | Valor |
 | --- | --- | --- |
+| **P1 — Operación** | Staff + roles, turnos, tablero tareas, marcación QR/app (**M39-A**), notificaciones, minuta ligada a turno | Sustituye WhatsApp/Excel para cuadrillas |
 | **P1 — Operación** | Staff + roles, turnos, tablero tareas, marcación QR/app, notificaciones, minuta ligada a turno | Sustituye WhatsApp/Excel para cuadrillas |
 | **P2 — Expediente** | Documentos RH, permisos/vacaciones, reembolsos, desprendibles manuales | Gobierno y auditoría |
 | **P3 — KPIs y evaluación** | Snapshots, rúbricas, ciclos, reportes consejo (agregados, sin datos sensibles) | Diferenciación vs apps solo portería |
+| **P4 — Integración nómina + MQTT avanzado** | **M39** reloj + motor novedades + export Buk/Siigo, tareas desde alarmas, geofence opcional | Escala administradoras |
 | **P4 — Integración nómina + MQTT avanzado** | Export novedades, tareas desde alarmas, geofence opcional | Escala administradoras |
 
 Orden respecto al roadmap general: **P1** después de portería/PQRS base (tareas internas y turnos de vigilancia); **P2–P3** en paralelo a cartera si el comprador es administradora grande.
@@ -190,11 +269,27 @@ Orden respecto al roadmap general: **P1** después de portería/PQRS base (tarea
 ## Riesgos y decisiones
 
 1. **Ley laboral colombiana:** validar con abogado flujos disciplinarios, horas extra, outsourcing vigilancia.
+2. **Privacidad:** **G-DPA-GEO** antes de geofence en producción; política escrita + consentimiento colaborador.
+3. **No prometer nómina DIAN** sin integración certificada.
+4. **Proveedor vs empleado:** no mezclar en mismo flujo de evaluación sin contrato claro.
+
+1. **Ley laboral colombiana:** validar con abogado flujos disciplinarios, horas extra, outsourcing vigilancia.
 2. **Privacidad:** ubicación y tracking solo con política escrita del conjunto y toggle admin.
 3. **No prometer nómina DIAN** sin integración certificada.
 4. **Proveedor vs empleado:** no mezclar en mismo flujo de evaluación sin contrato claro.
 
 ## Referencias
+
+- [M39 — Control de asistencia y marcación (Colombia)](modulo-control-asistencia-ponto-colombia.md)
+- [Mercado inicial Colombia](mercado-inicial-colombia.md)
+- [Glosario es-CO](glossario-es-co.md)
+- [Competencia PH Colombia](competencia-ph-colombia.md)
+- [Arquitectura](../architecture/overview.md)
+
+- [DPT-05 Recursos Humanos](departamento-rh-recursos-humanos.md)
+- [Debate CHRO](../programa/debates/debate-chro.md)
+- [Mercado inicial Colombia](mercado-inicial-colombia.md)
+- [Glosario es-CO](glossario-es-co.md)
 
 - [Mercado inicial Colombia](mercado-inicial-colombia.md)
 - [Glosario es-CO](glossario-es-co.md)
@@ -234,6 +329,8 @@ Texto legal definitivo: consultar abogado (Ley 1581). Ver debate CHRO rodadas 5�
 
 ## Órdenes de trabajo (M11 — núcleo operativo COO)
 
+Spec transversal con [patrimonio M15](modulo-patrimonio-activos.md), [proveedores M16](modulo-proveedores-contratos.md) y [OPS-WF05](../programa/wireframes-texto-ops-wf.md).
+
 Spec transversal con [patrimonio M23](modulo-patrimonio-activos.md), [proveedores M24](modulo-proveedores-contratos.md) y [OPS-WF05](../programa/wireframes-texto-ops-wf.md).
 
 | Campo / concepto | Regla |
@@ -244,6 +341,17 @@ Spec transversal con [patrimonio M23](modulo-patrimonio-activos.md), [proveedore
 | `asset_id` | Obligatorio en correctivo si el activo está catalogado; nullable con reporte mensual de huecos |
 | `assignee_staff_id` / `vendor_id` | Cuadrilla interna o proveedor contratado |
 | `status` | `open` · `assigned` · `in_progress` · `waiting_parts` · `closed` · `cancelled` |
+
+**MQTT (M12):** eventos con `service_impact` crean OT sugerida; debounce 15 min (G-OPS-02). Sin tormenta de duplicados: idempotencia por `device_event_id`.
+
+**Eventos dominio (inglés):** `WorkOrderCreated`, `WorkOrderAssigned`, `WorkOrderCompleted`.
+
+**Criterios de acepte (documentación):**
+
+1. PQRS de daño en zona común genera OT enlazable desde consola admin.
+2. OT cerrada con evidencia foto y `asset_id` cuando aplica.
+3. Dashboard M14: OT emergencia sin asignar > 2 h.
+4. Blackout M7 puede originarse desde OT preventivo programado.
 
 **MQTT (M12):** eventos con `service_impact` crean OT sugerida; debounce 15 min (**G-OPS-02**); idempotencia por `device_event_id`.
 

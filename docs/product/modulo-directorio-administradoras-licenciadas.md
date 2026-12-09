@@ -1,8 +1,18 @@
 # M28 — Directorio de administradoras licenciadas
 
+## Administradoras licenciadas — vitrine para copropiedades
+
+Conjuntos **autogestionados** ou em troca de administradora veem **empresas administradoras** que operam GestiaPH com selo de **licencia activa** (contrato SaaS + validación documental).
+
+## M28 — Directorio de administradoras licenciadas (B2B)
+
+Listado **entre empresas administradoras** y compradores B2B (constructoras, inversionistas, copropiedades que buscan administración externa).
+
 Marketplace **opt-in** donde **copropiedades** (consejo / asamblea) pueden descubrir **administradoras** verificadas por GestiaPH y **administradoras** pueden publicar perfil y capacidad.
 
 ## Objetivo
+
+Marketplace **B2B**: copropiedad encontra administradora; administradora gera lead; **GestiaPH não substitui** due diligence do conselho.
 
 - Reducir fricción en **cambio de administradora** y primer contrato de administración externa.
 - No sustituye due diligence legal del consejo; facilita **introducción y trazabilidad** hasta M31.
@@ -64,6 +74,11 @@ Listings **destacados** vía **M29** llevan badge visible **«Patrocinado»** (e
 
 
 ## Disclaimers (obligatorios UI + contrato)
+
+1. GestiaPH **no certifica** idoneidad legal ni desempeño de la administradora listada.
+2. El contratante debe verificar matrícula, referencias y contrato de administración conforme a su abogado.
+3. Patrocinio **no** es recomendación ni ranking de calidad.
+4. GestiaPH **no** intermediaría contrato de administración salvo programa explícito futuro.
 
 1. GestiaPH **no certifica** idoneidad legal ni desempeño de la administradora listada.
 2. El contratante debe verificar matrícula, referencias y contrato de administración con su abogado.

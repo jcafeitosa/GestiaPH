@@ -88,6 +88,8 @@ Peso total = 100 %.
 
 ## D3 — WhatsApp
 
+> **CEO amend 2026-12-08 (vigente):** **Baileys** (`@whiskeysockets/baileys`), sesión por `copropiedad` — [ADR-010](../architecture/adr/ADR-010-whatsapp-baileys.md). El texto BSP abajo es histórico Judge; no implementar BSP como canal primario.
+
 **Pergunta:** BSP local vs Cloud API Meta vs stub (Capa A).
 
 | Opção | Legal | Ops | TTM | Custo | Escala | Reversível | **Média** |
@@ -181,6 +183,7 @@ Peso total = 100 %.
 | --- | --- | --- |
 | **D1** | Wompi titular | **Híbrido:** NIT copropiedad (v1 prod); GestiaPH orquestra; não agregador de fundos |
 | **D2** | PT DIAN | **Shortlist 2 PT + SLA ≥99,5 %**; RFP CFO 30d |
+| **D3** | WhatsApp | **Baileys** (CEO amend) — ver ADR-010; stub Capa A demo até QR |
 | **D3** | WhatsApp | **Stub Capa A** → **BSP local Capa B**; WABA por copropiedad |
 | **D4** | Edge | **Agente GestiaPH**; instalador só obra |
 | **D5** | MQTT prod | **Sem anónimo** antes de edge real ou piloto M12 (o que vier primeiro) |
@@ -198,6 +201,12 @@ flowchart LR
 ---
 
 ## Próximos passos (documentação only)
+
+1. CFO: iniciar RFP PT (matriz template em spec cartera).
+2. CTO/CFO: checklist onboarding Wompi por copropiedad.
+3. CMO: ajustar [gtm-es-co.md](gtm-es-co.md) — WhatsApp via Baileys (CEO 2026-12-08); sem promessa comercial de WhatsApp em MSA até G-LEGAL-WHATSAPP (ToS Meta, opt-in) fechar.
+4. Crítico: atualizar estados de gate em [critico-consolidado.md](critico-consolidado.md).
+5. **Usuário:** gate item 4 (autorizar E0 código) permanece decisão separada.
 
 1. CFO: iniciar RFP PT (matriz template em spec cartera).
 2. CTO/CFO: checklist onboarding Wompi por copropiedad.

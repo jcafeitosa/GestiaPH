@@ -1,5 +1,13 @@
 # Programa CEO — kickoff desenvolvimento GestiaPH
 
+Hub do programa orquestrado (brainstorm → documentação → implementação). Índice rápido: [index.md](index.md).
+
+**Agentes:** antes de workers Orca, ler **`skill://orchestration`** e **`skill://orca-cli`**; SOP [agent-orchestration-orca.md](../sop/agent-orchestration-orca.md). Continuidade: [roadmap-programa-continuidade.md](roadmap-programa-continuidade.md).
+
+## Worktree CFO — idle
+
+**Canon:** `main` (`orca/projects/GestiaPH`). **D1/D2** cerradas ([Judge](judge-avaliacao-decisoes.md), [decisiones](decisoes-pendentes-integracoes.md)).
+
 Hub do programa orquestrado (brainstorm → documentação → implementação).
 
 | Documento | Conteúdo |

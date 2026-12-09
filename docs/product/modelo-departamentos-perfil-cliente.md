@@ -1,5 +1,13 @@
 # Departamentos funcionales por perfil cliente
 
+## Departamentos completos según perfil de cliente
+
+GestiaPH organiza el producto en **departamentos funcionales** (es-CO), cada uno con **alcance completo** para el perfil que corresponda: **empresa administradora**, **copropiedad** (conjunto), **contador**, **residentes** y **otros** actores PH Colombia.
+
+**Principio:** un solo tenant y una API; los **paquetes departamentales** se activan por `management_company` / `coproperty` vía **M2** (feature flags U44).
+
+**Dashboards por relación cliente:** operador plataforma (L0 **DB-0**) · administradora (L1) · conjunto (L2) · residente (L3) — [modelo-clientes-dashboards-integrados.md](../programa/modelo-clientes-dashboards-integrados.md), [mapa-dashboards-completo.md](../programa/mapa-dashboards-completo.md). **M14** compone los shells **DB-0–F**; cada DPT expone menús dentro del shell que corresponda al perfil (**P-PLT** solo L0; DPT de conjunto no en DB-0 salvo monitoreo).
+
 Mapa **departamento (DPT)** ↔ módulos ↔ roles RBAC. Complementa [modulo-empresa-administradora.md](modulo-empresa-administradora.md).
 
 ## Tabla resumen (COO + referencias cruzadas)
@@ -27,6 +35,8 @@ Mapa **departamento (DPT)** ↔ módulos ↔ roles RBAC. Complementa [modulo-emp
 | Correspondencia y paquetes | M4 | [modulo-paqueteria.md](modulo-paqueteria.md) |
 | Avisos operativos | M6 | [modulo-comunicaciones.md](modulo-comunicaciones.md) |
 | Reservas | M7 | [modulo-reservas.md](modulo-reservas.md) |
+
+**No incluye:** investigación de incidentes de seguridad (CSO vía **OPS-WF01**; **M21** en catálogo main = Wompi, no operación portería).
 
 **No incluye:** investigación de incidentes de seguridad (CSO / M21).
 

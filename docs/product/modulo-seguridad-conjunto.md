@@ -1,8 +1,16 @@
 # M21 — Seguridad del conjunto (operación física)
 
+## Seguridad operativa — incidentes, rondas, emergencias y CCTV
+
+Gestión de **seguridad física y operativa** de la copropiedad, integrada con **portería (M3)**, **personal (M11)** y **IoT (M12)**. No reemplaza empresas de vigilancia ni autoridades; **documenta y coordina**.
+
+**Límite:** GestiaPH no es central de alarmas certificada NI los productores de video en tiempo real obligatorio; integra eventos y bitácoras.
+
 Especificación CSO wave C: **incidentes**, **pánico**, **rondas**, **CCTV por referencia** y correlación con **M12** (IoT / acceso OEM).
 
 > **Colisión IDs (G0-1):** **M21** = seguridad OPS (este documento). Catálogo integraciones main usa M21 para Wompi hasta acta CEO — en docs técnicos MQTT/edge usar prefijo **INT-M25**, **INT-M26**.
+
+> **COO:** bitácora **M3** y handoff **OPS-WF01** → **M21** `/admin/seguridad/escalar` (COO: `wireframes-texto-ops-wf.md`).
 
 > **COO:** bitácora diaria y handoff desde wireframe ops **M22** → formulario **M21** `/admin/seguridad/escalar` (merge `wireframes-texto-m21-m26-operacion.md`).
 
@@ -31,6 +39,7 @@ PIN obligatorio al cambiar shell. RBAC compuesto permitido en conjuntos pequeño
 
 | Tipo | Uso típico |
 | --- | --- |
+| Bitácora **M3** / **OPS-WF01** | Hora, puerta, turno `staff_id` |
 | `intrusion` | Puerta forzada, acceso indebido (**M12**) |
 | `panic_button` | Pánico personal |
 | `fire` / `medical` | Emergencia vida |
@@ -97,6 +106,9 @@ Widgets Admin: incidentes abiertos, rondas hoy, lectores offline, último pánic
 - Paridad comercial 5 OEM sin matriz certificado.
 
 ## Referencias
+
+- [Debate CSO (resumen)](../programa/debates/debate-cso.md) · [detalle es-CO](../programa/debates/debate-cso-detalle-es-co.md)
+- [Integración hardware M12](../engineering/integracion-hardware-acceso.md)
 
 - [Debate CSO](../programa/debates/debate-cso.md)
 - [Integración hardware M12](../engineering/integracion-hardware-acceso.md)

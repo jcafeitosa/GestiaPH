@@ -1,5 +1,9 @@
 # Proveedores y compras (M16)
 
+## Proveedores — terceros, órdenes y CxP operativa
+
+Gestión de **proveedores** que prestan servicio a la copropiedad (vigilancia outsource, ascensor, fumigación, aseo, jardinería, contador externo, etc.). Operación enlazada a **M13 CxP** sin duplicar el libro contable.
+
 Gestión de **terceros** que prestan servicio al conjunto: vigilancia outsourcada, ascensores, jardinería, aseo, suministros. Incluye **contratos**, **órdenes de compra** y **aprobaciones** — sin sustituir ERP ni nómina.
 
 ## Entidades

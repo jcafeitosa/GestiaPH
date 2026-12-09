@@ -1,11 +1,18 @@
 # Go-to-market Colombia
 
+**Fuente comercial núcleo:** debate CMO. **Marketplace y medios:** [debate-cco.md](debates/debate-cco.md). Copy público **es-CO**.
+
+## GTM GestiaPH — Colombia
+
+Playbook operativo derivado del [debate CMO](debates/debate-cmo.md). Copy público en **es-CO**; documentación interna de ingeniería puede permanecer en PT-BR.
+
 **Fuente de verdad comercial:** [debate-cmo.md](debates/debate-cmo.md) (7 rodadas). Este archivo es **resumen operativo** para ventas/marketing.
 
 ## ICP (decisión debate)
 
 | Track | Perfil | Prioridad |
 | --- | --- | --- |
+| **M27** Vitrine | Incluida (límite listados por categoría) | Destacado mensual por categoría (tabla CFO) |
 | **A** | Administradora **2–15** copropiedades | Primero |
 | **B** | Conjunto único **80–400** unidades | Segundo |
 
@@ -13,6 +20,8 @@
 
 **Titular:** *Gestión inteligente para tu copropiedad.*  
 **Subtitular:** Operación con evidencia (portería, PQRS, comunicaciones) + multi-copropiedad; integración contable **sin** prometer reemplazar al contador.
+
+**Marketplace (solo si conjunto pregunta):** «Servicios y avisos **dentro** de su copropiedad, con control del consejo — **no** es una red de anuncios abierta.»
 
 | Segmento | Mensaje clave | Referencia competencia |
 | --- | --- | --- |
@@ -34,12 +43,18 @@ Calculadora pública y legal/comercial pendientes antes de marketing.
 
 ## Canales
 
+Outbound administradoras (track A), programa contadores (15 % año 1), demos, SEO 90 días — sin cambio vs debate CMO.
+
 1. Outbound administradoras (track A) + **programa contadores** (meta 15 % año 1)
 2. Demos con [analise-concorrentes-completa.md](../product/analise-concorrentes-completa.md)
 3. SEO 90 días — clusters: PQRS, portería, mora, multi-admin, comparativa factual
 4. Webinars consejo; piloto 60 días portería+PQRS (sin lock-in agresivo)
 
 ## Postura B2B residente
+
+App residente **incluida** en licencia administradora; **sin** freemium B2C tipo Golden Pass en v1 ([debate-cmo](debates/debate-cmo.md) rodada 5). KPI contractual sugerido (piloto): **>60 % unidades activas** a 90 días post go-live — sin prometer resultado legal ni de mora.
+
+App residente **incluida** en licencia Capa B; **sin** freemium B2C tipo Golden Pass en v1.
 
 App residente **incluida** en licencia administradora; **sin** freemium B2C tipo Golden Pass en v1 ([debate-cmo](debates/debate-cmo.md) rodada 5).
 
@@ -69,6 +84,11 @@ App residente **incluida** en licencia administradora; **sin** freemium B2C tipo
 
 ## Referencias
 
+- [debate-cco.md](debates/debate-cco.md)
+- [modulo-ecossistema-marketplace.md](../product/modulo-ecossistema-marketplace.md)
+- [debate-cmo.md](debates/debate-cmo.md) (worktree CMO / merge CEO)
+- [mercado-inicial-colombia.md](../product/mercado-inicial-colombia.md)
+
 - [Posicionamiento soma](../product/posicionamento-soma-competidores.md)
 - [Marca](../product/marca-gestiaph.md)
 - [Mercado inicial](../product/mercado-inicial-colombia.md)
@@ -87,6 +107,8 @@ Calculadora web y revisión legal/comercial pendientes antes de campaña paid.
 
 ## Pricing narrative — marketplace (Capa B / C)
 
+Add-ons **no** sustituyen licencia núcleo. Cifras COP = hipótesis CCO.
+
 Add-ons **no** sustituyen licencia núcleo. Cifras COP = hipótesis CCO/CMO — **no publicar** sin CFO.
 
 | Módulo | Capa B | Capa C |
@@ -96,6 +118,8 @@ Add-ons **no** sustituyen licencia núcleo. Cifras COP = hipótesis CCO/CMO — 
 | **M28** Directorio B2B | Listado orgánico | Patrocinio mensual etiquetado |
 | **M20** Medios indoor | HW + fee mensual pantalla (modo editorial) | Paquetes patrocinio **directo** (sin RTB) |
 | **M29** Ads | **No vendible** | Campañas gestionadas + fee servicio |
+
+**Prohibición ventas:** prometer CPM programático en M20 o «ingresos pasivos garantizados» por pantallas.
 
 **Prohibición ventas:** prometer CPM programático en M20 o «ingresos pasivos garantizados» por pantallas. Fuente: [debate-cco-detalle-es-co.md](debates/debate-cco-detalle-es-co.md).
 
