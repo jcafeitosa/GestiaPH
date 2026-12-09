@@ -56,6 +56,11 @@ export const tenantErrors = {
     message: "La vigencia debe ser posterior a la versión publicada actual.",
     status: 409,
   },
+  coefficientSumInvalid: {
+    code: "coefficient_sum_invalid",
+    message: "Los coeficientes deben sumar exactamente 100 %.",
+    status: 422,
+  },
   unknownUnits: {
     code: "unknown_units",
     message: "Hay unidades que no pertenecen a esta copropiedad.",

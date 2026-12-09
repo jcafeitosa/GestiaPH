@@ -16,6 +16,7 @@ import {
   publishCoefficientVersion,
   VersionAlreadyPublishedError,
   VersionOrderError,
+  CoefficientSumError,
   updateUnit,
   type CoefficientValueInput,
   type CreatePersonInput,
@@ -324,6 +325,7 @@ export async function handlePublishCoefficientVersion(request: Request, versionI
   } catch (err) {
     if (err instanceof VersionAlreadyPublishedError) return errorResponse("versionAlreadyPublished");
     if (err instanceof VersionOrderError) return errorResponse("versionOrderInvalid");
+    if (err instanceof CoefficientSumError) return errorResponse("coefficientSumInvalid");
     return writeErrorResponse(err);
   }
 }

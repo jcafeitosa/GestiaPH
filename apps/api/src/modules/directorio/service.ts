@@ -238,6 +238,7 @@ export type CreateCoefficientVersionInput = { validFrom: string; values: Coeffic
 export class VersionNotFoundError extends Error {}
 export class VersionAlreadyPublishedError extends Error {}
 export class VersionOrderError extends Error {}
+export class CoefficientSumError extends Error {}
 
 /** Latest published version: the one in force. Null when none has been published (404 at the route). */
 export function getCurrentCoefficients(
@@ -367,6 +368,12 @@ export function publishCoefficientVersion(
       )
       .for("update");
     if (previous && previous.validFrom >= target.validFrom) throw new VersionOrderError();
+    // RN-2: values must sum to exactly 100 %. Exact SQL numeric comparison; no tolerance (tolerance is Q-2, pending).
+    const [sumCheck] = await tx
+      .select({ ok: sql<number>`(coalesce(sum(${coefficientValues.value}), 0) = 100)::int` })
+      .from(coefficientValues)
+      .where(eq(coefficientValues.versionId, target.id));
+    if (sumCheck?.ok !== 1) throw new CoefficientSumError();
 
     if (previous) {
       await tx

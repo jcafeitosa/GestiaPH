@@ -24,6 +24,7 @@ import {
   updateUnit,
   VersionAlreadyPublishedError,
   VersionOrderError,
+  CoefficientSumError,
 } from "./service.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
@@ -266,7 +267,7 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
     test("a version whose validity starts before the one in force is rejected", async () => {
       const early = await createCoefficientVersion(scopeA, {
         validFrom: "2029-01-01",
-        values: [{ unitId: unitA, value: "50.000000" }],
+        values: [{ unitId: unitA, value: "50.000000" }, { unitId: unitA2, value: "50.000000" }],
       });
       expect(early.ok).toBe(true);
       if (!early.ok) return;
@@ -275,14 +276,31 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
       );
     });
 
+    test("publish rejects values whose sum is not exactly 100 % and keeps the draft (RN-2)", async () => {
+      const off = await createCoefficientVersion(scopeA, {
+        validFrom: "2037-01-01",
+        values: [{ unitId: unitA, value: "60.000000" }, { unitId: unitA2, value: "39.999999" }],
+      });
+      expect(off.ok).toBe(true);
+      if (!off.ok) return;
+      await expect(publishCoefficientVersion(scopeA, off.version.id)).rejects.toBeInstanceOf(
+        CoefficientSumError,
+      );
+      const [row] = await db
+        .select({ status: coefficientVersions.status })
+        .from(coefficientVersions)
+        .where(eq(coefficientVersions.id, off.version.id));
+      expect(row?.status).toBe("draft");
+    });
+
     test("concurrent publishes leave exactly one published version", async () => {
       const a = await createCoefficientVersion(scopeA, {
         validFrom: "2035-01-01",
-        values: [{ unitId: unitA, value: "55.000000" }],
+        values: [{ unitId: unitA, value: "55.000000" }, { unitId: unitA2, value: "45.000000" }],
       });
       const b = await createCoefficientVersion(scopeA, {
         validFrom: "2036-01-01",
-        values: [{ unitId: unitA, value: "45.000000" }],
+        values: [{ unitId: unitA, value: "45.000000" }, { unitId: unitA2, value: "55.000000" }],
       });
       expect(a.ok && b.ok).toBe(true);
       if (!a.ok || !b.ok) return;
