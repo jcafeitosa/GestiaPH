@@ -1,88 +1,224 @@
-# M43 Portal proveedor (cotización y licitación): spec técnica
-Status: `fixture` (uma rota pública de leitura com token fixo em memória; sem envio de propuesta)
+# M43 Portal del proveedor: cotizaciones y licitación
 
-Gates:
-- G-VENDOR-PORTAL: `doc cumplido` (`docs/programa/critico-consolidado.md:48`); criterio GO: token + sobre cerrado + M32-B; bloqueia GA de extranet E4 (owner Legal + CFO). Status documental, não de implementação.
-- G-TENANT: abierto; bloqueia GA E1–E6 (`critico-consolidado.md:80`). Token público e sobre cerrado dependem de RLS.
-- Relacionado: G-ACCOUNTABILITY (M32, `critico-consolidado.md:72`); R43 (`critico-consolidado.md:181`): "Licitación sin portal proveedor" → Spec M43 + wireframes.
+Status de evidência: `fixture`
+Preparação: `bloqueado` (G-TENANT, G-LEGAL-ESIGN, G-COMPLIANCE-AUDIT; D-1 e D-3 pendentes)
+Épica: E4 ext. · Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (linha 79) · Prioridade: P2
+Fontes de produto: [modulo-portal-proveedor-cotizaciones.md](../../product/modulo-portal-proveedor-cotizaciones.md), [wireframes-texto-m43-portal-proveedor.md](../../programa/wireframes-texto-m43-portal-proveedor.md)
 
-Fontes:
-- [modulo-portal-proveedor-cotizaciones.md](../../product/modulo-portal-proveedor-cotizaciones.md): modelo, API roadmap (l.46-52), token 30 días, un solo uso, auditoría M34 (`vendor_bid.submitted`, `vendor_bid.opened`).
-- [wireframes-texto-m43-portal-proveedor.md](../../programa/wireframes-texto-m43-portal-proveedor.md): W-M43-1 a W-M43-3.
-- [catalogo-modulos.md](../../programa/catalogo-modulos.md) Tabla maestra, M43 (linha 79): Extranet cotización/licitación M32-B; Web público token; P2; E4 ext.; G-VENDOR-PORTAL.
-- Relacionados: M24, M32, M34, M44.
+## 1. Escopo
 
-## Escopo
-Entra: leitura pública de convocatoria por token; envio de propuesta cerrada (sobre cerrado); apertura controlada por el consejo; auditoría de envío y apertura.
+**Entra:** convocatoria a proveedores por enlace com token; leitura da convocatoria por token; envío de propuesta em sobre cerrado; apertura controlada pelo consejo com registro em M34; auditoria de cada etapa.
 
-Não entra nesta fase:
-- Envio de propuesta (está como stub: "Stub E1 — envío de propuesta en slice posterior.").
-- Login de proveedor (acceso solo por token).
-- Evaluación comparativa (M32-B, separado).
+**Não entra:** cadastro de fornecedor (M24); aprovação de ordem de compra ou pagamento (M24, M9, M53); coleta de dados bancários; login de proveedor; avaliação comparativa de propostas (M32-B); assinatura jurídica do contrato (M36, G-LEGAL-ESIGN).
 
-Público: proveedores externos sin cuenta (token de un solo uso).
-Shell: web público token (catálogo). Ruta de front planejada `/proveedor/invitacion/:token` (doc).
+**Público:** proveedor externo sem sessão (token); administradora; consejo; auditoria.
 
-## Atores e permissões
-- Proveedor externo: acceso por token de 30 días, un solo uso (doc). RBAC: no aplica; el token es la credencial.
-- Real: `GET /v1/public/vendor-bids/:token` sin auth (`apps/api/src/app.ts:174-175`).
-- Planejado: `POST /v1/vendor-invitations` (consejo/admin) para emitir invitaciones (E4). Não implementado.
-- Planejado: apertura de sobre solo por consejo; auditoría M34.
+## 2. Bloqueios
 
-## Capacidades (lista numerada, cada uma testável)
-1. `GET /v1/public/vendor-bids/:token` retorna la convocatoria si el token coincide con la fixture `demo-vendor-bid-token-a` (`dev-fixtures.ts:298-303`).
-2. Token desconocido devuelve 404 (`procurement/handlers.ts:4-22`).
-3. La respuesta incluye la nota de stub `_note: "Stub E1 — envío de propuesta en slice posterior."` (`handlers.ts`).
-4. Planejado: token expira a los 30 días y solo es válido una vez.
-5. Planejado: `POST /v1/vendor-invitations` emite el token.
-6. Planejado: `POST /v1/public/vendor-bid/:token/submit` guarda propuesta cifrada hasta apertura (sobre cerrado).
-7. Planejado: apertura registra `vendor_bid.opened` en M34; envío registra `vendor_bid.submitted`.
-8. Planejado: propuesta no visible para otros proveedores ni para el portal antes de la apertura.
+| Gate | Estado (`critico-consolidado.md`) | Efeito neste módulo | Evidência |
+| --- | --- | --- | --- |
+| G-TENANT | `en progreso` (`:25`); `abierto` na tabela de hitos (`:327`) | Isolamento de convocatórias e propostas entre tenants; sem RLS de domínio não há GA | `.github/workflows/ci.yml:63` (job `tenant-rls`) |
+| G-VENDOR-PORTAL | `doc cumplido` (`:48`) | Documento de produto aceito; GA exige token + sobre cerrado + M32-B | [modulo-portal-proveedor-cotizaciones.md](../../product/modulo-portal-proveedor-cotizaciones.md) |
+| G-LEGAL-ESIGN | `abierto` (`:50`) | Propuesta com valor jurídico de assinatura bloqueada até decisão | [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) §3 |
+| G-COMPLIANCE-AUDIT | `en progreso` (`:79`) | Trilha append-only da apertura depende do controle de auditoria | `critico-consolidado.md:79` |
+| G-FIN-RECON | `doc cumplido` (`:45`) | Não bloqueia M43 diretamente; referência para pagamento posterior (M24/M35) | `critico-consolidado.md:45` |
+| D-1, D-3 | `pendente CEO` (seção 11) | Rota da API e regra de apertura sem decisão | seção 11 |
 
-## Modelo de dados
-- Real: sem tabela. Fixture em memória: `vendorBid` com token `demo-vendor-bid-token-a` (`apps/api/src/modules/domain/dev-fixtures.ts:298-303`).
-- Planejado (doc): `VendorInvitation` (token, expiración, uso), `VendorBid` (propuesta, estado), `Opening` (apertura). Sem schema.
+## 3. Atores e permissões
 
-## API e contratos
-- Real (`apps/api/src/app.ts:174-175`): `GET /v1/public/vendor-bids/:token` (plural).
-- Doc (`modulo-portal-proveedor-cotizaciones.md`, l.46-52): `GET /v1/public/vendor-bid/:token` (singular); `POST /v1/vendor-invitations` (E4); `POST /v1/public/vendor-bid/:token/submit`.
-- Contrato: não existe `packages/contracts/src/vendor-bids.ts`.
+Legenda: `✔` permitido; `✖` negado; `✔ com dupla` exige dois papéis distintos (D-3).
 
-## Integrações e eventos
-- Planejado: M34 (audit `vendor_bid.submitted`, `vendor_bid.opened`); M32-B (licitación); M24 (vendor). Sin implementación.
-- Emails de invitación: no especificado en código.
+| Ação | Proveedor (token) | admin_ph | presidente / secretario consejo | tesorero_consejo | accountant / revisor_fiscal | residente / staff / porteria | Agente (M52/M53) | Estado real |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Ler convocatoria por token | ✔ (token válido, uso não vencido) | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | `fixture` (`app.ts:174-175`) |
+| Emitir convocatoria | ✖ | ✔ | ✖ | ✖ | ✖ | ✖ | ✖ (propõe; humano emite) | planejado |
+| Enviar propuesta | ✔ (uma vez por token) | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | stub (`procurement/handlers.ts:4-22`) |
+| Ver propuestas antes da apertura | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | planejado |
+| Abrir sobres | ✖ | ✖ | ✔ com dupla | ✖ | ✖ | ✖ | ✖ (`HUMAN_ONLY` por decisão) | planejado |
+| Ver propuestas abertas | ✖ | ✔ | ✔ | ✖ | ✔ (auditoria) | ✖ | ✖ | planejado |
+| Criar ficha do proveedor (M24) | ✖ | ✔ | ✖ | ✖ | ✖ | ✖ | ✖ | fora deste módulo |
+| Aprovar OC ou pagamento do proveedor | ✖ | ✖ (quem criou a ficha) | ✖ | ✖ | ✖ | ✖ | ✖ | M53 RN-1 |
+| Alterar dados bancários do proveedor | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | M53 RN-3 |
 
-## Estado real no repo (evidência)
-- `apps/api/src/app.ts:174-175` (ruta pública).
-- `apps/api/src/modules/procurement/handlers.ts:4-22` (handler con stub).
-- `apps/api/src/modules/domain/dev-fixtures.ts:298-303` (fixture).
-- Divergencia: singular (doc) vs plural (código) en la ruta.
-- Web: sin ruta `/proveedor/invitacion/:token` en `apps/web/src/App.tsx` (grep sin resultado).
-- Sin tabla, sin migración, sin `POST`.
+## 4. Histórias e regras de negócio
 
-## Critérios de aceite para desenvolvimento
-1. Teste: token válido devuelve 200 con la convocatoria; token inválido devuelve 404.
-2. Teste (nuevo): token usado dos veces devuelve 409 en el segundo `submit`.
-3. Teste (nuevo): token con más de 30 días devuelve 401/410.
-4. Teste (nuevo): propuesta no se lee antes de la apertura, ni por GET público ni por API admin sin rol de consejo.
-5. Teste (nuevo): `vendor_bid.submitted` y `vendor_bid.opened` escriben en M34.
-6. Teste (nuevo): el token no aparece en logs (PII/secreto).
-7. Ningún test debe usar la fixture como prueba de persistencia.
+- **US-1** Como proveedor, quero abrir a convocatoria pelo enlace para ver escopo e prazo sem criar conta.
+- **US-2** Como administradora, quero emitir convocatórias por token com validade para controlar quem participa.
+- **US-3** Como proveedor, quero enviar minha proposta em sobre cerrado para que ninguém a veja antes da apertura.
+- **US-4** Como consejo, quero abrir os sobres em ato registrado para dar transparência à licitação.
+- **US-5** Como auditoria, quero rastrear emissão, envio e apertura para verificar o processo.
 
-## Riscos e dependências
-1. Ruta singular/plural: un cliente que siga el doc falla con 404 contra el código.
-2. Token fijo de fixture (`demo-vendor-bid-token-a`): no puede llegar a producción.
-3. Sobre cerrado depende de cifrado y RLS (G-TENANT).
-4. Dependencia de M34 para auditoría (G-OBS-DASHBOARD y G-COMPLIANCE-AUDIT en `critico-consolidado.md:54,79`).
-5. Dependencia de G-LEGAL-ESIGN si la propuesta requiere firma (`critico-consolidado.md:50`).
+**Regras**
 
-## Fuera de escopo nesta fase
-- Login de proveedor, evaluación comparativa (M32-B), pagos a proveedor, marketplace (M27).
+- **RN-1** Token válido por 30 dias e de uso único para envio (`modulo-portal-proveedor-cotizaciones.md`, seção de token). Token vencido ou usado retorna 404 com `bid_not_found`, sem revelar se o token existiu (`procurement/handlers.ts:4-22`).
+- **RN-2** Proposta não é visível para ninguém (inclusive administradora) até a apertura registrada (sobre cerrado). Regra de isolamento depende de G-TENANT.
+- **RN-3** Cadastro de fornecedor e pagamento são separados. O portal não cria ficha de proveedor de pagamento nem recebe conta bancária; uma proposta aceita gera registro para M24, criado por papel distinto do que aprova OC ou pagamento (mapa C-1, `mapa-superficies-fraude.md:214`; M53 RN-1).
+- **RN-4** Apertura exige dupla participação de papéis distintos do consejo (D-3). Registro em M34 `audit_log` append-only (M53 RN-16/RN-17 como padrão de trilha).
+- **RN-5** Agente não abre sobres, não aprova propostas e não altera convocatória publicada (ADR-019 §3; M53 RN-12).
+- **RN-6** Validade jurídica de proposta recebida por portal e de prazo de cierre: `[PENDENTE-ASESOR]` (Q-1).
+- **RN-7** Mensagens e datas exibidas em `America/Bogota`, textos em es-CO (seção 8).
 
-## Backlog (IDs `<ID>-<n>`, entregable, épica E0–E6, dependência de gate)
-- M43-1: corregir ruta singular/plural (decidir uno y alinear doc y código). Épica E0. Sin gate.
-- M43-2: tabla `vendor_invitations` con token hasheado, expiración y uso único. Épica E4. Depende de G-TENANT.
-- M43-3: `POST /v1/vendor-invitations` (admin). Épica E4. Depende de M43-2.
-- M43-4: `POST /v1/public/vendor-bid/:token/submit` con sobre cerrado. Épica E4. Depende de M43-2 y G-VENDOR-PORTAL.
-- M43-5: apertura por consejo y auditoría M34. Épica E4. Depende de G-COMPLIANCE-AUDIT.
-- M43-6: UI `/proveedor/invitacion/:token` según W-M43-1 a W-M43-3. Épica E4. Depende de M43-4.
+## 5. Modelo de dados
+
+Só nomes planejados. Nenhuma tabela existe hoje; `apps/api/src/db/schema.ts` contém apenas `managementCompanies`, `coproperties`, `memberships`.
+
+| Tabela | Coluna | Tipo | Nulo | PII | Chave de tenant | `country_code` | Observação |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `vendor_invitations` | `id` | uuid | não | não | | | |
+| | `coproperty_id` | uuid | não | não | sim | | |
+| | `token_hash` | text | não | não | | | só hash; token nunca persistido em claro |
+| | `expires_at` | timestamptz | não | não | | | `now() + 30 days` (RN-1) |
+| | `used_at` | timestamptz | sim | não | | | uso único |
+| | `contact_email` | text | sim | sim | | | Ley 1581 |
+| | `country_code` | char(2) | não | não | | sim | `CO` |
+| `vendor_bids` | `id` | uuid | não | não | | | |
+| | `coproperty_id` | uuid | não | não | sim | | |
+| | `invitation_id` | uuid | não | não | | | FK `vendor_invitations` |
+| | `amount_cop` | numeric(18,2) | sim | não | | | moeda por país (seção 8) |
+| | `sealed_payload_ref` | text | não | sim | | | referência a armazenamento cifrado |
+| | `submitted_at` | timestamptz | não | não | | | |
+| | `country_code` | char(2) | não | não | | sim | |
+| `bid_openings` | `id` | uuid | não | não | | | |
+| | `coproperty_id` | uuid | não | não | sim | | |
+| | `opened_by_role_a` / `opened_by_role_b` | text | não | não | | | papéis distintos (RN-4) |
+| | `opened_at` | timestamptz | não | não | | | `America/Bogota` na exibição |
+
+**Índices:** `vendor_invitations (coproperty_id, expires_at)`; `vendor_bids (coproperty_id, invitation_id)`.
+**Unicidade:** `vendor_invitations (token_hash)`; `vendor_bids (invitation_id)` (uma proposta por token).
+**Idempotência:** envio com `Idempotency-Key` (seção 6).
+
+**Evidência de existência:** token fixo em fixture, `apps/api/src/modules/domain/dev-fixtures.ts:298-303` (`demo-vendor-bid-token-a`, `closes_at` 2026-01-20; fixture, não produção).
+
+## 6. API
+
+Rota real e planejada. Divergência de rota registrada (D-1).
+
+| Método | Caminho | Papel | Entrada | Resposta | Erros | Observação |
+| --- | --- | --- | --- | --- | --- | --- |
+| GET | `/v1/public/vendor-bids/:token` (real, `apps/api/src/app.ts:174-175`) | sem sessão (token) | — | 200 `{title, closes_at, coproperty_id, _note}` | 404 `bid_not_found` | stub; retorna `coproperty_id`, dado a remover em GA |
+| GET | `/v1/public/vendor-bid/:token` (doc) | sem sessão | — | 200 convocatoria | 404 `bid_not_found` | **D-1**: singular na doc, plural no código |
+| POST | `/v1/vendor-invitations` | admin_ph | `scope_title`, `contact_email`, `closes_at` | 201 `vendor_invitation` (sem token em claro na listagem) | 403 `forbidden_role`; 422 | planejado, E4 |
+| POST | `/v1/public/vendor-bid/:token/submit` | sem sessão (token) | `amount_cop`, `document_ref` | 201 `vendor_bid` | 404 `bid_not_found`; 409 `already_submitted`; 422 | `Idempotency-Key` obrigatório (proposta é oferta financeira) |
+| POST | `/v1/vendor-bids/:id/opening` | presidente ou secretario, em dupla | `opener_role_a`, `opener_role_b` | 200 `bid_opening` | 403 `forbidden_role`; 409 `dual_approval_required` | `Idempotency-Key` obrigatório; D-3 |
+
+Erros de domínio seguem `forbidden_role`, `human_only_action` (M53 §6) quando agente tentar ação `HUMAN_ONLY`.
+
+## 7. Eventos
+
+| Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
+| --- | --- | --- | --- | --- |
+| `vendor_invitation.issued.v1` | M43 | M34 (audit), M6 (e-mail ao proveedor) | `event_id`, `invitation_id`, `coproperty_id`, `expires_at` | outbox |
+| `vendor_bid.submitted.v1` | M43 | M34, M32-B | `event_id`, `bid_id`, `coproperty_id`, `submitted_at` | outbox |
+| `vendor_bid.opened.v1` | M43 | M34, M32-B, M10 (se ato assemblear) | `event_id`, `bid_id`, `coproperty_id`, `opened_at` | outbox |
+
+Payload sem `amount_cop` nem `contact_email` (RN-2; PII).
+
+## 8. Requisitos não funcionais
+
+- **Retenção:** convocatórias e propostas pelo prazo de guarda de documentos do tenant; `[PENDENTE-ASESOR]` (Q-2). Dados de contato sob Ley 1581 (G-LEGAL-MSA).
+- **Auditoria:** M34 `audit_log` append-only (M53 RN-16/RN-17); trilha inclui token emitido, token usado, apertura.
+- **Fuso:** `America/Bogota` para `closes_at` e `opened_at` na exibição.
+- **Locale:** es-CO para textos ao usuário (landing de token, carga de propuesta, confirmação com referência `LIC-2026-014`, `W-M43-1` a `W-M43-3`).
+- **Limites de taxa:** token público limitado por IP e por token (valor `[PENDENTE-ASESOR]` na operação, não fixado aqui).
+- **Segurança:** token armazenado só como hash (seção 5); resposta de token inválido sem distinguir expirado de inexistente.
+
+## Jurisdição (multi-país)
+
+- **Jurisdição aplicável:** `CO`.
+- **Específico Colômbia:** Ley 675 (regime de copropiedade e decisões do consejo), Ley 1581 (proteção de dados de contato), Ley 527 (validade de mensagem de dados, para G-LEGAL-ESIGN), COP em `amount_cop`, `America/Bogota`.
+- **Reaproveitável:** modelo de convocatória por token, sobre cerrado, apertura com dupla e trilha de auditoria.
+- **Variável por país:** moeda, identificação fiscal do proveedor (NIT em CO), autoridade de proteção de dados, regime de validade eletrônica. Nenhuma regra assume COP ou NIT como universal.
+- **Dados de residentes e fornecedores de outros países:** residência e transferência internacional `[PENDENTE-ASESOR]` por país, antes de qualquer expansão.
+- **Brasil:** fora do escopo; nenhum campo ou regra brasileira.
+- **País via pacote:** [ADR-017](../../architecture/adr/ADR-017-external-services-mcp-adapters.md); [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md).
+
+## 9. Estado real no repo
+
+| Item | Evidência | Estado |
+| --- | --- | --- |
+| Rota pública de convocatória | `apps/api/src/app.ts:174-175` | real (stub) |
+| Handler de convocatória com `_note` de stub | `apps/api/src/modules/procurement/handlers.ts:4-22` | real (stub; envio não implementado) |
+| Token fixo de demonstração | `apps/api/src/modules/domain/dev-fixtures.ts:298-303` | `fixture` |
+| Tabelas de convocatória | `apps/api/src/db/schema.ts` | inexistente |
+| Página de proveedor no web | `apps/web/src/App.tsx` (sem rota `/proveedor/invitacion/:token`) | inexistente |
+| Wireframes | [wireframes-texto-m43-portal-proveedor.md](../../programa/wireframes-texto-m43-portal-proveedor.md) | spec-only |
+
+## 10. Testes
+
+- **T-1** (US-1, RN-1): token expirado e token já usado retornam 404 `bid_not_found`; defeito plausível: proposta aceita após o prazo.
+- **T-2** (US-2, RN-1): `POST /v1/vendor-invitations` por `residente` retorna 403 `forbidden_role`; defeito: convocatória emitida por papel sem mandato.
+- **T-3** (US-3, RN-2): consulta de propostas por `admin_ph` antes da apertura retorna 403; defeito: vazamento de sobre cerrado.
+- **T-4** (US-3, RN-3): proposta aceita não cria `bank_account` nem campo bancário no registro M24; defeito: pagamento a conta não validada.
+- **T-5** (US-4, RN-4): apertura com dois papéis iguais retorna 409 `dual_approval_required`; defeito: apertura por uma pessoa.
+- **T-6** (RN-5): agente tentando `POST /v1/vendor-bids/:id/opening` retorna 403 `human_only_action`; defeito: agente abre sobres.
+- **T-7** (US-5, RN-4): cada apertura gera linha em `audit_log` e não pode ser atualizada; defeito: trilha reescrita.
+- **T-8** (RN-3, seção 7): payload de `vendor_bid.submitted.v1` não contém `amount_cop` nem `contact_email`; defeito: PII em barramento.
+- **T-9** (`Idempotency-Key`, seção 6): reenvio com mesma chave não duplica `vendor_bids`; defeito: proposta dupla.
+
+## 11. Debate e decisões
+
+Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` marca posição sem fonte no repo ou nos documentos.
+
+| Papel | Posição | Objeção ou condição |
+| --- | --- | --- |
+| CEO | Portal entra só com token e sobre cerrado (escopo do produto) | Condição: D-1 e D-3 decididos antes de GA |
+| CTO | Rota singular ou plural deve ser uma só | Condição: alinhar código e doc (D-1); RLS de domínio antes de sobre cerrado (G-TENANT) |
+| SD | Token armazenado como hash; sem token em claro | Condição: T-1 e T-9 como testes de regressão |
+| SA | Sobre cerrado exige payload cifrado com referência, não campo em claro | Condição: T-8 e `sealed_payload_ref` |
+| DP | Dados de contato de proveedor são PII (Ley 1581) | Condição: retenção `[PENDENTE-ASESOR]` (Q-2) |
+| CPO | Proveedor sem conta reduz atrito; consejo precisa de rastro | Condição: UX de token com validade visível |
+| CFO | Cadastro e pagamento separados (C-1) | Condição: M24 aprova ficha; OC e pagamento por papel distinto (M53 RN-1) |
+| COO | Apertura exige agenda do consejo | Condição: dupla participação com papéis distintos (D-3) |
+| CMO | `[INFERÊNCIA]` convocatória por enlace pode aumentar participação de proveedores | Sem impacto direto de receita neste módulo |
+| CHRO | Sem impacto: não trata cargos de equipe | Motivo: equipe é de M52 |
+| CCO | `[INFERÊNCIA]` sem impacto para cobrança de residentes | Motivo: módulo de licitação |
+| CCS | Proveedor precisa de canal de dúvida sem sessão | Condição: `[PENDENTE-ASESOR]` sobre canal; não confirmado |
+| CSO | Token público é superfície de ataque; limite de taxa e resposta uniforme | Condição: RN-1 e limite por IP (seção 8) |
+| Legal | Validade de proposta por portal e prazo de cierre sem parecer | Condição: Q-1; G-LEGAL-ESIGN antes de assinatura |
+| Crítico | Rota divergente e token fixo podem chegar a produção | C-1: stub `_note` com `coproperty_id` exposto; C-2: apertura sem dupla vira risco de fraude (mapa C-1); C-3: GA sem G-TENANT repete o incidente de vazamento entre tenants |
+
+**Decisões**
+
+| ID | Decisão | Fonte | Estado |
+| --- | --- | --- | --- |
+| D-1 | Rota pública: singular ou plural, uma só | `app.ts:174` vs doc | pendente CEO |
+| D-2 | Emissão de convocatória: somente admin_ph | `modulo-portal-proveedor-cotizaciones.md` | aceita |
+| D-3 | Apertura: dois papéis distintos do consejo (presidente e secretario) | M32-B; M53 RN-11 | pendente CEO + asesor |
+| D-4 | Token 30 dias, uso único | `modulo-portal-proveedor-cotizaciones.md` | aceita |
+| D-5 | Dados bancários fora do portal; cadastro e pagamento separados | `mapa-superficies-fraude.md:214`; M53 RN-1, RN-3 | aceita |
+| D-6 | Proposta aceita gera registro M24 e não pagamento | `modulo-portal-proveedor-cotizaciones.md` (v1 exclui pagamento) | aceita |
+
+## 12. Perguntas abertas
+
+| ID | Pergunta | Dono | Prazo |
+| --- | --- | --- | --- |
+| Q-1 | A proposta enviada por portal tem validade jurídica como oferta em copropiedade (Ley 675, Ley 527), e qual é o prazo de cierre válido? | asesor | antes de M43-4 |
+| Q-2 | Qual é o prazo de retenção de convocatórias e propostas, e a base legal de tratamento de contato de proveedor? | asesor | antes de M43-2 |
+| Q-3 | A apertura exige presença de quais papéis do consejo, e a ata precisa de assinatura (G-LEGAL-ESIGN)? | CEO + asesor | antes de M43-5 |
+
+## 13. Riscos e dependências
+
+1. **G-TENANT aberto**: vazamento de proposta entre tenants. Mitigação: RLS de domínio e T-3 antes de GA.
+2. **Token fixo em fixture**: risco de token de demonstração em produção. Mitigação: M43-2 substitui por token persistido como hash.
+3. **Divergência de rota**: cliente quebra. Mitigação: D-1 decidido em E0 (M43-1).
+4. **Depende de M32-B e M34**: sem avaliação e trilha, sobre cerrado não tem valor. Mitigação: M43-5 só após M34 em produção.
+5. **G-LEGAL-ESIGN aberto**: proposta com assinatura sem validade. Mitigação: Q-1; assinatura fica fora de GA até o gate.
+
+## 14. Fora de escopo nesta fase
+
+- Login do proveedor e portal autenticado.
+- Avaliação comparativa de propostas (M32-B).
+- Pagamento e coleta de dados bancários (M24, M9, M53).
+- Assinatura jurídica do contrato (M36, G-LEGAL-ESIGN).
+- Países além de `CO`.
+
+## 15. Backlog
+
+| ID | Épica | Tarefa | Dependência de gate |
+| --- | --- | --- | --- |
+| M43-1 | E0 | Decidir rota singular ou plural e corrigir código ou doc (D-1) | — |
+| M43-2 | E4 ext. | Tabela `vendor_invitations` com token como hash e RLS | G-TENANT |
+| M43-3 | E4 ext. | `POST /v1/vendor-invitations` (admin_ph) | G-TENANT, D-2 |
+| M43-4 | E4 ext. | `POST /v1/public/vendor-bid/:token/submit` com `Idempotency-Key` | G-VENDOR-PORTAL, Q-1 |
+| M43-5 | E4 ext. | Apertura em dupla e registro M34 | G-COMPLIANCE-AUDIT, D-3, M34 |
+| M43-6 | E4 ext. | UI de convocatória e confirmação (es-CO, `W-M43-1` a `W-M43-3`) | M43-2, M43-4 |
