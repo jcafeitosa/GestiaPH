@@ -110,9 +110,9 @@ Todas as tabelas novas são **planejadas**. Tenant key: `coproperty_id`, salvo o
 
 | Entidade | Evidência |
 | --- | --- |
-| `management_companies` | `apps/api/src/db/schema.ts:11`; `apps/api/db/migrations/0000_better_auth_core.sql:8` |
-| `coproperties` | `apps/api/src/db/schema.ts:29`; migration `0000_better_auth_core.sql:1` |
-| `memberships` | `apps/api/src/db/schema.ts:50`; migration `0000_better_auth_core.sql:14` |
+| `management_companies` | `apps/api/src/db/schema.ts`; `apps/api/db/migrations/0000_better_auth_core.sql:8` |
+| `coproperties` | `apps/api/src/db/schema.ts`; migration `0000_better_auth_core.sql:1` |
+| `memberships` | `apps/api/src/db/schema.ts`; migration `0000_better_auth_core.sql:14` |
 | RLS base | `apps/api/db/migrations/0001_tenant_rls.sql` |
 
 ### Planejado
@@ -352,7 +352,7 @@ Evidência de código existente (verificada por grep e leitura):
 | Usuário de dev com `revisor_fiscal` | `apps/api/src/tenant/dev-store.ts:43` | Fixture |
 | Fixture month-close | `apps/api/src/modules/domain/dev-fixtures.ts:164-171`, `:351-360` | Fixture (período 2025-11, `ledger_closed: false`) |
 | Obrigação "Informe exógena DIAN" | `apps/api/src/modules/domain/dev-fixtures.ts:186-188` | Fixture; área `DIAN` (:37) |
-| Tabelas | `apps/api/src/db/schema.ts:11,29,50`; migrations `0000_better_auth_core.sql`, `0001_tenant_rls.sql` | Só tenant, coproperty e membership |
+| Tabelas | `apps/api/src/db/schema.ts`; migrations `0000_better_auth_core.sql`, `0001_tenant_rls.sql` | Tablas de tenant, auth y directorio (`0003`); sin tabla fiscal |
 
 **Não existe no repo** (grep em `apps/api/src`, `apps/web/src`, `packages/contracts/src`, `apps/api/db/migrations` por `dian`, `invoice`, `PUC`, `journal`): tabelas de diário, fatura ou PUC; `FiscalDocumentProvider`; `ElectronicInvoiceProvider`; integrações DIAN; numeração; RADIAN; exógena; pacote de país.
 

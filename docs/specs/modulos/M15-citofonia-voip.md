@@ -30,7 +30,7 @@ Público: portería (`porteria`), residente (`residente`), staff (`staff`), admi
 | G-DPA-BIO | `abierto` (D-O3 §3; `en progreso` em :133 vs `abierto` em :71, :92, :123, :339) | Vídeo do videportero e avisos de portería | `critico-consolidado.md:71,92,123,133` |
 | G-LEGAL-COMMS-HORARIO | `abierto` (linha 77) | Janela e tom fora de horário fora de cobrança | `critico-consolidado.md:77`; [ADR-020 §7](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md); D-6 |
 | G-COMMS-PLATFORM (ADR-020) | `propuesto` (linha 75); ADR com frontmatter `proposed` | Outbox, envelope de evento e envio de push/fallback por M6 | `critico-consolidado.md:75`; [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md); D-12 |
-| G-TENANT | `abierto` (D-O3 §3; `en progreso` em :25, :80, :109, :127 vs `abierto` em :327) | Sem RLS nas tabelas de chamada; bloqueia qualquer GA | `critico-consolidado.md:25`; [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
+| G-TENANT | `abierto` (D-O3 §3; `en progreso` em :21 vs `abierto` em :327) | Sem RLS nas tabelas de chamada; bloqueia qualquer GA | `critico-consolidado.md:21`; [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 | G-PAY | `abierto` (D-O3 §3; `en progreso` em :32, :135 vs `abierto` em :87, :334) | Contrato CPaaS com custo por minuto cobrado ao PH (Modo C) | `critico-consolidado.md:32,87,135`; D-7 |
 | G-LEGAL-MKT | `abierto` (D-O3 §3; `en progreso` em :27, :129 vs `abierto` em :82, :110, :329) | Copy de citofonía (ex.: «certificada Ley 675», número oculto) | `critico-consolidado.md:27,82,110,129`; C-4 |
 | G-OPS | `abierto` (D-O3 §3; `en progreso` em :33, :88, :114, :136 vs `abierto` em :335) | SLA da portería 24/7 e KPI-CT-B01 | `critico-consolidado.md:33,88,114,136`; Q-8 |
@@ -197,7 +197,7 @@ Outros requisitos:
 - Papéis: `apps/api/src/auth/roles.ts:16` (`porteria`), `:17` (`staff`), `:18` (`residente`).
 - Única rota relacionada: `GET /v1/porteria/visitors` (`apps/api/src/app.ts:147-149`) → `handleListVisitors` (`apps/api/src/modules/operations/handlers.ts:369-379`), que lê `listVisitors` (`apps/api/src/modules/domain/dev-fixtures.ts:496`). **Fixture**: dados em memória, não produto. Nenhuma rota de chamada em `app.ts`.
 - Tela de portería: `apps/web/src/pages/PorteriaPage.tsx:16-27` lista visitantes, encomendas e incidentes. Não tem discador nem ação de chamada (`grep` por `call`, `llamar`, `citofon` em `apps/web/src` sem coincidência de chamada).
-- Schema: `apps/api/src/db/schema.ts:11,29,50` (`managementCompanies`, `coproperties`, `memberships`); sem tabela de chamada.
+- Schema: `apps/api/src/db/schema.ts` (`managementCompanies`, `coproperties`, `memberships`); sem tabela de chamada.
 - Migrations: `apps/api/db/migrations/0000_better_auth_core.sql`, `0001_tenant_rls.sql`; nenhuma de voz.
 - Push: `apps/api/src/integrations/agents/agent-card.ts:33` declara `push_notifications: false`. Não há FCM nem APNs no código.
 - Busca por `citofon|voip|intercom|webrtc|fcm|apns` em `apps/` e `packages/contracts/src`: sem resultado de funcionalidade.

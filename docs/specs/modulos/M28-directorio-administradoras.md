@@ -104,11 +104,11 @@ Regras jurídicas (sem fonte validada; não são parecer):
 Todas as tabelas planejadas: `id uuid pk`, `created_at timestamptz`, `created_by uuid`. Estado real: só `management_companies` existe (seção 9).
 
 Chave de tenant:
-- Perfil, licença e documento: `management_company_id` (RLS por `current_setting('app.management_company_id', true)`, padrão do repo: `apps/api/src/db/schema.ts:5-8`).
+- Perfil, licença e documento: `management_company_id` (RLS por `current_setting('app.management_company_id', true)`, padrão do repo: `apps/api/src/db/schema.ts`).
 - Intenção: `coproperty_id` do conjunto (leitura do conjunto) e `management_company_id` alvo (leitura da administradora). A administradora não lê o `coproperty_id` antes do match (RN-7).
 - Linha pública (listado): projeção sem tenant, gerada só de `LICENSED`. Separada da leitura interna (G-TENANT).
 
-`management_companies` (existente, `apps/api/src/db/schema.ts:11-16`): `id`, `legal_name` (text, não nulo), `created_at`. RLS em `:19-25`. Sem alteração proposta além de relação com as tabelas abaixo.
+`management_companies` (existente, `apps/api/src/db/schema.ts`): `id`, `legal_name` (text, não nulo), `created_at`. RLS em `:19-25`. Sem alteração proposta além de relação com as tabelas abaixo.
 
 `management_company_license` (planejada)
 | Campo | Tipo | Nulo | PII | Índice / unicidade |
@@ -215,7 +215,7 @@ Integrações que tocam pagamento (patrocínio), fiscal, documento ou banco refe
 ## 9. Estado real no repo
 
 Verificado (leitura e grep no estado atual desta spec):
-- Tabela: `apps/api/src/db/schema.ts:11-16` (`managementCompanies`: `id`, `legalName`, `createdAt`). Policy: `:19-25` (`management_companies_tenant_isolation`).
+- Tabela: `apps/api/src/db/schema.ts` (`managementCompanies`: `id`, `legalName`, `createdAt`). Policy: `:19-25` (`management_companies_tenant_isolation`).
 - Migração: `apps/api/db/migrations/0001_tenant_rls.sql:2, :9, :19` (RLS, policy e `GRANT` a `gestiaph_app` em `management_companies`).
 - RLS: `apps/api/src/tenant/rls.ts:41` (`set_config('app.management_company_id', ...)`).
 - Papéis: `apps/api/src/auth/roles.ts:6-20`; `staff` em `:17`; sem papel de administradora nem de validação.

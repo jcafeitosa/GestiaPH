@@ -156,7 +156,7 @@ Sem MQTT para dado financeiro.
 - `apps/web/src/api/finance.ts:4-8`: cliente `fetchMonthClose`.
 - `apps/web/src/pages/ConsejoFinanzasPage.tsx:9`: período padrão `2025-11` (fixture); `:10-13` consulta.
 - `apps/api/src/modules/p0-p1-routes.test.ts:96-105`: teste que afirma `wompi_matched === true` vindo da fixture. Este teste valida a fixture, não o match real; deve ser reescrito junto com a remoção da fixture.
-- `apps/api/src/payments/wompi-routes.ts:80-116`: webhook Wompi verifica checksum (`:99-106`) mas não persiste nem faz match; TODO em `:108`.
+- `apps/api/src/payments/wompi-routes.ts:100-156`: webhook Wompi verifica checksum (`:122-123`) e persiste idempotente (`:137-149`); falta match com cartera/PaymentIntent.
 - Não existe: importação OFX/CSV, adaptador MCP de banco (`packages/mcp-adapters/` não existe; `packages/` tem `contracts` e `openbot-plugin`), motor de match, tabela de movimento, cierre real.
 
 Estado de evidência: `fixture`.

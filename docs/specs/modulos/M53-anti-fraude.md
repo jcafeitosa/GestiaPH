@@ -310,7 +310,7 @@ Só nomes planejados; nenhum existe no código (seção 9). Chave de tenant: `co
 
 ### 5.3 Estado real no repo
 
-Nenhuma das tabelas acima existe. Evidência: `apps/api/src/db/schema.ts` tem três tabelas e não tem `audit_log` (ver seção 9).
+Nenhuma das tabelas acima existe. Evidência: `apps/api/src/db/schema.ts` não tem `audit_log` (ver seção 9).
 
 ## 6. API
 

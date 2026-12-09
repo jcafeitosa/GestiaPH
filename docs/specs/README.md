@@ -20,7 +20,7 @@ Estado no momento: **0 `real`**, **2 `parcial`**, **13 `fixture`**, **37 `spec-o
 | [apps-marketing.md](apps-marketing.md) | `apps/marketing`: site público (`main` com 1 página; PR #45 com 14) | parcial |
 | [packages-contracts.md](packages-contracts.md) | `packages/contracts`: schemas compartilhados | parcial |
 | [packages-openbot-plugin.md](packages-openbot-plugin.md) | `packages/openbot-plugin`: plugin de agente | parcial |
-| [data-model.md](data-model.md) | `apps/api/src/db/schema.ts` e migrations; RLS real vs skeleton | parcial |
+| [data-model.md](data-model.md) | `apps/api/src/db/schema.ts` e migrations; RLS por tabla y migrations en el journal | parcial |
 | [infra-ci-deploy.md](infra-ci-deploy.md) | CI, compose, nginx, Mosquitto, env | parcial |
 
 ## Módulos (M1–M53, sem M41)

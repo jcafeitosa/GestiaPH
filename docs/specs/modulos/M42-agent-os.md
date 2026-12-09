@@ -53,7 +53,7 @@ Receitas M49–M51: não aplica. Cobrança ou locação ficam em M8 e M51 com ma
 | G-IA | `abierto` (`:90`; `:35` diz `en progreso`) | Bloqueia AOS-03 e AOS-04 (IA-02+) | `critico-consolidado.md:35`, `:90` |
 | G-AGENT-OPS | `en progreso` | Bloqueia cargos e supervisão de agente (RN-1, RN-2) | `critico-consolidado.md:74` |
 | G-PLATFORM-ADMIN | `abierto` | Bloqueia painel L0 (AOS-07, M42-7) | `critico-consolidado.md:63` |
-| G-TENANT | `abierto` | Bloqueia RLS por `coproperty_id` e kill switch por tenant | `critico-consolidado.md:25`, `:109`, `:127`, `:327` |
+| G-TENANT | `abierto` | Bloqueia RLS por `coproperty_id` e kill switch por tenant | `critico-consolidado.md:21`, `:109`, `:127`, `:327` |
 | M52 D-16 | `pendente CEO` + CHRO + Legal + CTO | Modelo "agente como colaborador" é proposta, não accepted | `M52-equipo-operativo.md` (D-16) |
 | M52 D-14 / D-15 / D-17 | pendentes | Dono de `ApprovalRequest`, umbrales, roles de agente | `M52-equipo-operativo.md` (D-14, D-15, D-17) |
 | ADR-021 | `accepted` no front-matter; pendências no corpo | Canal de fork (via B) não pode virar GAOS sem decisão (D-6) | `docs/architecture/adr/ADR-021-fork-openbot-servidor-contenedor.md` |

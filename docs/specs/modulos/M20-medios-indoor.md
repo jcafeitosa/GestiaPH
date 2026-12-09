@@ -39,7 +39,7 @@ Público: admin PH, consejo, diretor da administradora (portfólio, somente leit
 | **G-ADS** | `abierto` | **Conflito (D-2)**: Legal + CMO + CPO (`critico-consolidado.md:68`); CCO + CMO + Legal (`:94`) | Bloqueia qualquer slot patrocinado (capa C) e o GA do M29–M30 | [modulo-plataforma-publicidad-ads.md](../../product/modulo-plataforma-publicidad-ads.md) (seção "Programática y M20") |
 | **G-LEGAL-MKT** | `abierto` (D-O3(2); `en progreso` em `critico-consolidado.md:27` sem dossiê datado) | CMO + Legal ext. | Copy público da proibição («sin subastas de anuncios») sem aprovação | `critico-consolidado.md:27`, `:82` |
 | **G-HW-OEM** | `abierto` (D-O3(2); `en progreso` em `critico-consolidado.md:34` sem dossiê datado) | Integrações + CTO | Capa B e reprodutor de hardware partner | `critico-consolidado.md:34`, `:89`; [M12-iot-mqtt.md](M12-iot-mqtt.md) §2 |
-| **G-TENANT** | `abierto` (D-O3(2); `en progreso` em `critico-consolidado.md:25` sem dossiê datado) | CTO | Sem RLS por `coproperty_id` não há tabelas do M20 em produção | `critico-consolidado.md:25`; [M12-iot-mqtt.md](M12-iot-mqtt.md) §2 |
+| **G-TENANT** | `abierto` (D-O3(2); `en progreso` em `critico-consolidado.md:21` sem dossiê datado) | CTO | Sem RLS por `coproperty_id` não há tabelas do M20 em produção | `critico-consolidado.md:21`; [M12-iot-mqtt.md](M12-iot-mqtt.md) §2 |
 | **ADR-004** (adaptadores OEM) | `accepted` (CEO); implementação condicionada a G-HW-OEM | CTO | Define o MQTT de produção: autenticação por agente, ACL por `coproperty_id`, sem `allow_anonymous` | [ADR-004-access-oem-adapters.md](../../architecture/adr/ADR-004-access-oem-adapters.md) |
 | **D5 MQTT produção** | Aprovado pelo Judge; execução pendente do CTO | CTO | Sem anônimo e ACL deny-by-default antes do primeiro reprodutor real ou piloto | [decisoes-pendentes-integracoes.md:14](../../programa/decisoes-pendentes-integracoes.md) |
 
@@ -96,7 +96,7 @@ Regras de negócio:
 
 ## 5. Modelo de dados
 
-Planejado. Nenhuma tabela existe em `apps/api/db/migrations` nem em `apps/api/src/db/schema.ts`. Chave de tenant: `coproperty_id` (FK para `coproperties`, `apps/api/src/db/schema.ts:29`), com RLS planejada (G-TENANT).
+Planejado. Nenhuma tabela existe em `apps/api/db/migrations` nem em `apps/api/src/db/schema.ts`. Chave de tenant: `coproperty_id` (FK para `coproperties`, `apps/api/src/db/schema.ts`), com RLS planejada (G-TENANT).
 
 `country_code`: `char(2)` NOT NULL nas entidades com regra ou valor de jurisdição (`screens`, `slides`, `schedules`, `approval_requests`). Hoje não existe `country_code` em `coproperties` (`grep country_code apps/api/src/db/schema.ts`: sem resultado).
 
@@ -208,7 +208,7 @@ Integração de pagamento, fiscal, documento ou banco: o M20 não cobra diretame
 - Busca `indoor|signage|playlist|screen|cartel` em `apps/api/src`, `packages/contracts/src`, `apps/web/src` e `apps/api/db`: sem resultados. Nenhuma implementação.
 - `apps/api/src/app.ts:61-203`: nenhuma rota de mídia indoor.
 - `apps/api/src/auth/roles.ts:9`: papel `admin_ph`. Sem `indoor_media:*` nem papel configurável de consejo.
-- `apps/api/src/db/schema.ts:29`: `coproperties` existe; sem `country_code`.
+- `apps/api/src/db/schema.ts`: `coproperties` existe; sem `country_code`.
 - `apps/api/db/migrations`: `0000_better_auth_core.sql`, `0001_tenant_rls.sql`; sem tabelas de mídia indoor.
 - Fixture: nenhuma. Reprodutor e CMS não existem.
 - Tópico MQTT indoor: planejado em M12, não implementado (ver §7).

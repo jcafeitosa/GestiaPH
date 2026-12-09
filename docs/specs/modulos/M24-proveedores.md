@@ -203,7 +203,7 @@ Integrações que tocam pagamento, fiscal, documento ou banco referenciam [multi
 ## 9. Estado real no repo
 
 Verificado com grep em `apps/api/src`, `apps/web/src`, `packages/contracts/src`, `apps/api/db/migrations`:
-- Tabelas: `apps/api/src/db/schema.ts:11` (`managementCompanies`), `:29` (`coproperties`), `:50` (`memberships`). Nenhuma tabela `vendors`, `contracts`, `purchase_orders`, `vendor_evaluations`. Migrations `0000_better_auth_core.sql`, `0001_tenant_rls.sql` sem proveedores.
+- Tabelas: `apps/api/src/db/schema.ts` (`managementCompanies`), `:29` (`coproperties`), `:50` (`memberships`). Nenhuma tabela `vendors`, `contracts`, `purchase_orders`, `vendor_evaluations`. Migrations `0000_better_auth_core.sql`, `0001_tenant_rls.sql` sem proveedores.
 - Rotas: `apps/api/src/app.ts:95-96` (lista `procurement.vendorBid`), `:174` (`GET /v1/public/vendor-bids/:token`). Nenhuma `/v1/vendors`, `/v1/contracts`, `/v1/purchase-orders`.
 - Handler: `apps/api/src/modules/procurement/handlers.ts:1-22` (`handlePublicVendorBid`, marcado "Stub E1"). Este é M43, não M24.
 - Fixture: `apps/api/src/modules/domain/dev-fixtures.ts:123` (tipo `VendorBidSession`), `:298-303` (fixture `vendorBid`, token de demonstração), `:504-507` (`getVendorBidByToken`). Teste: `apps/api/src/modules/p0-p1-routes.test.ts:85-89`.

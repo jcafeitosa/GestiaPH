@@ -40,7 +40,7 @@ Público: administrador PH (DB-B), director L1 (DB-A), consejo (lectura de exped
 | G-LEGAL-COBRANZA (L1 vs L2, honorarios com tope, judicial com acta, sin "recuperación garantizada") | `abierto` (D-O3(2); `en progreso` em `critico-consolidado.md:44`, `abierto` em cluster jurídico-privacidade:27) | `docs/programa/critico-consolidado.md:44` | Bloqueia GA do centro jurídico (M22/M8). Bloqueia M22-4 e M22-6. |
 | G-LEGAL-MSA (contrato de servicios; cláusulas de encargado de tratamiento) | `abierto` | `critico-consolidado.md:28` | Bloqueia vendas B2B e acesso de abogado a dados. Bloqueia M22-4. |
 | G-LEGAL-COMMS-HORARIO (franjas de contacto Ley 2300 para cobranza) | `abierto` | `critico-consolidado.md:77` | Bloqueia qualquer código de contato de cobranza (R50). |
-| G-TENANT (RLS por tenant) | `abierto` (D-O3(2); `en progreso` em `critico-consolidado.md:25` sem dossiê datado) | `critico-consolidado.md:25, :327` | Bloqueia M22-1 (ADR-001). |
+| G-TENANT (RLS por tenant) | `abierto` (D-O3(2); `en progreso` em `critico-consolidado.md:21` sem dossiê datado) | `critico-consolidado.md:21; :327` | Bloqueia M22-1 (ADR-001). |
 | G-AGENT-OPS (operação por agente, ADR-019) | `en progreso` | `critico-consolidado.md:74`; `docs/architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md` | Cobrança operada por agente só após ADR-019 aplicada a M22. |
 | M16 (documentos) | planejado | `docs/specs/modulos/M16-documentos-contratos.md` | Adjuntos, actas e export (M22-5). |
 | M10 (asambleas) e M36 (aprobaciones) | planejado | `docs/specs/modulos/M10-asambleas.md`, `docs/specs/modulos/M36-firma-aprobaciones.md` | Fonte da acta que autoriza judicial (M22-6). |
@@ -174,7 +174,7 @@ Verificado por leitura e grep em `/tmp/wt-gates`:
 - `apps/api/src/modules/domain/dev-fixtures.ts:34-38` e `:164-190`: `ObligationRecord` e obrigações de exemplo (fixture). Obrigação `Informe exógena DIAN` em `:186-188` (`area: "DIAN"`).
 - `apps/api/src/modules/domain/dev-fixtures.ts:93` e `:485`; `packages/contracts/src/security.ts:10`: `radicado` como status de `SecurityIncident` (M21). Não é expediente jurídico (D-7).
 - `apps/api/src/auth/roles.ts:6-19`: 13 roles; nenhum jurídico.
-- `apps/api/src/db/schema.ts`: sem tabela jurídica. Único match de `legal` é `legal_name` (`schema.ts:15`), campo de razão social, não é M22.
+- `apps/api/src/db/schema.ts`: sem tabela jurídica. Único match de `legal` é `legal_name` (`schema.ts`), campo de razão social, não é M22.
 - `apps/api/db/migrations/`: sem tabela ou coluna jurídica; sem `country_code` nem `jurisdiction_rule`.
 - `apps/api/src/app.ts`: nenhuma rota `/v1/legal/*`.
 - `apps/api/src/integrations/openbot/tools.ts`: sem ferramenta jurídica.

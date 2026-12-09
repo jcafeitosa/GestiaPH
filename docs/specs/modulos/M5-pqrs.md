@@ -31,7 +31,7 @@ Público: residente e copropietário (criar; listar, conforme D-4), administrado
 | Gate | Estado | Efeito em M5 | Evidência |
 | --- | --- | --- | --- |
 | G-LEGAL-PQRS | `en progreso` / `abierto` (divergente entre tabelas) | Matriz de tipos e plazos sem dictamen do asesor; bloqueia GA E2 | `docs/programa/critico-consolidado.md:30`, `:85`, `:112`, `:131`, `:332`; `matriz-pqrs-tipos-plazos.md` (checklist L2 `⬜ Humano`) |
-| G-TENANT | `en progreso` / `abierto` | Sem RLS real em `pqrs`; bloqueia GA E1–E6 | `critico-consolidado.md:25`, `:80`, `:109`, `:127`, `:327`; [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
+| G-TENANT | `abierto` / `abierto` | Sem RLS real em `pqrs`; bloqueia GA E1–E6 | `critico-consolidado.md:21`, `:80`, `:109`, `:127`, `:327`; [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 | G-OPS | `en progreso` | Runbook P1 e SLA de atendimento; condiciona E1 | `critico-consolidado.md:33`, `:114`, `:335`; `docs/programa/gates/cluster-operacao-soporte.md:283` (OPS-02, export/offboarding de PQRS) |
 | G-IA | `en progreso` / `abierto` | Human-in-the-loop obrigatório para qualquer resposta assistida | `critico-consolidado.md:35`, `:90`, `:337`; `docs/programa/debates/debate-critic.md:230` |
 | G-AGENT-OPS | `en progreso` | Mandato por agente, `ApprovalRequest`, kill switch antes de GA de PQRS | `critico-consolidado.md:74`; [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) |

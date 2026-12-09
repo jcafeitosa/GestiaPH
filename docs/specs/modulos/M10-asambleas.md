@@ -31,7 +31,7 @@ Não entra:
 | --- | --- | --- | --- | --- |
 | G-LEGAL-ASM | Disclaimers de acta/modalidade; checklist por tipo ordinária/extraordinária; dictamen do asesor CO | `abierto` (D-O3 §3: sem dossiê datado → mais restritivo; `en progreso` em [critico-consolidado.md:29](../../programa/critico-consolidado.md), `:132`) | Bloqueia GA e qualquer emissão de acta. Ver D-1 | [cluster-juridico-privacidade](../../programa/gates/cluster-juridico-privacidade.md) |
 | G-LEGAL-ESIGN | Firma de acta via M36: copy Ley 527, niveles de firma, custodia Ley 1581 | `abierto` ([critico-consolidado.md:50](../../programa/critico-consolidado.md)) | Bloqueia US-7 (envio a firma) em GA | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) |
-| G-TENANT | RLS em domínio; teste de fuga cross-tenant como merge blocker | `abierto` (D-O3 §3; `en progreso` em [critico-consolidado.md:25](../../programa/critico-consolidado.md), `abierto` em `:327`) | Bloqueia toda tabela de M10 (RLS por `coproperty_id`) | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
+| G-TENANT | RLS em domínio; teste de fuga cross-tenant como merge blocker | `abierto` (D-O3 §3; `en progreso` em [critico-consolidado.md:21](../../programa/critico-consolidado.md), `abierto` em `:327`) | Bloqueia toda tabela de M10 (RLS por `coproperty_id`) | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 | G-COMPLIANCE-AUDIT | Auditoria append-only, retenção Ley 1581 | `abierto` (D-O3 §3; `en progreso` em [critico-consolidado.md:79](../../programa/critico-consolidado.md) vs `abierto` em [cluster-operacao-soporte](../../programa/gates/cluster-operacao-soporte.md)) | Bloqueia M10-7 (trilha exportável) | [M34](M34-compliance.md) |
 | M1 coeficiente | `coefficient_version` com `country_code`, `coefficient_value numeric(10,6)`, versão publicada imutável | módulo `bloqueado` | Sem coeficiente publicado não há quórum | [M1](M1-directorio.md) |
 | M16 poderes | Poder de apoderado e actas versionadas | módulo planejado | Sem poder validado, apoderado não vota | [M16](M16-documentos-contratos.md) |
@@ -211,7 +211,7 @@ Verificado (`grep` em `/tmp/wt-gates`):
 - Contrato: `packages/contracts/src/governance.ts:3-13`. `quorum: double|triple|plenary` e `module_ref` com `M10`. Sem coeficiente, sem pessoa.
 - Rotas existentes: `GET /v1/governance/approvals`, `POST /v1/governance/approvals/:id/vote` (`apps/api/src/app.ts:127-130`). Não há `/v1/assemblies*`.
 - Shell do consejo: `apps/web/src/pages/ConsejoPage.tsx` (rota `/consejo`; aba "Asambleas" é planejada no RBAC, não verificada como funcional).
-- Schema: `apps/api/src/db/schema.ts:11`, `:29-37`, `:50` (management_companies, coproperties, memberships). Sem tabela de assembleia. RLS: `apps/api/db/migrations/0001_tenant_rls.sql:1-8`.
+- Schema: `apps/api/src/db/schema.ts`, `:29-37`, `:50` (management_companies, coproperties, memberships). Sem tabela de assembleia. RLS: `apps/api/db/migrations/0001_tenant_rls.sql:1-8`.
 - Sem teste de assembleia, sem `outbox`, sem `Idempotency-Key`, sem `country_code`, sem `jurisdiction_rule` no código (grep). Estado: `spec-only`.
 
 ## 10. Testes

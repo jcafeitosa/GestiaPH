@@ -290,7 +290,7 @@ Evidência (pré-verificada com grep em `apps/` e `packages/`):
 - Fixture: `apps/api/src/integrations/openbot/tools.ts:35` retorna `delinquent_units: 0` (stub). Não é grounding real; deve ser rotulado como fixture.
 - Stub: `apps/api/src/integrations/openbot/tools.ts:26` (`gestiaph_list_pqrs_open`); `:43-45` (`gestiaph_draft_pqrs_reply` retorna `not_implemented`, "Borrador PQRS disponible en fase E5"); `:73-79` lista `OPENBOT_TOOL_IDS`.
 - Rotas reais relacionadas: `apps/api/src/app.ts:208` (`/v1/integrations/openbot/mcp`), `:211` e `:221` (`/tool/:toolId`). Nenhuma rota `/v1/ai*` ou `/v1/inbox*`.
-- Menções a provedores de IA só em texto: `apps/api/src/integrations/agents/constants.ts` (MCP "OpenAI, Claude, OpenBot"); `apps/api/src/integrations/openbot/well-known.ts:34` (`client_name`).
+- Menções a provedores de IA só em texto: `apps/api/src/integrations/agents/constants.ts` (MCP "OpenAI, Claude, OpenBot"); `apps/api/src/integrations/agents/well-known.ts:25` (`client_name`).
 - Nenhum publicador de evento de domínio em `apps/api/src/integrations/agents/` (ADR-020 Contexto).
 - Esquema de banco: `apps/api/src/db/schema.ts` sem tabela de inbox, IA, consentimento ou canal. Migrações: só `apps/api/db/migrations/0001_tenant_rls.sql`.
 - Contratos: nenhum schema de inbox ou IA em `packages/contracts/src/`.

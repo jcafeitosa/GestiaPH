@@ -4,7 +4,7 @@ Status: `parcial`. CI real en GitHub Actions (tests de API, RLS con Postgres, bu
 Gates:
 - G-STAGING: abierto. Bloquea prod. "Staging Compose espelho antes día 45"; falta ambiente nombrado (`critico-consolidado.md`, línea 26).
 - G-OPS: en progreso. Runbook P1 portería/MQTT; status page y dominio pendientes.
-- G-TENANT: en progreso. Requiere "test fuga CI merge blocker": el job `tenant-rls` existe, pero no es requerido en branch protection (no verificable en el repo).
+- G-TENANT: abierto. Requiere "test fuga CI merge blocker": el job `tenant-rls` existe, pero no es requerido en branch protection (no verificable en el repo).
 - G-PROGRAM-DOC: cumplido (documental).
 - Fuente: `docs/programa/critico-consolidado.md`.
 
@@ -42,7 +42,7 @@ No aplica. Postgres y volúmenes en `compose.yaml:4-21` y `:100-103`. Ver `data-
 
 ## API e contratos
 - Puertos: API 3000 (`compose.yaml:75`, `API_PORT`), web 80 (`compose.yaml:92`, `WEB_PORT` 8080 local).
-- Variables de entorno de runtime API (`compose.yaml:57-68`): `PORT`, `DATABASE_URL`, `REDIS_URL`, `MQTT_BROKER`, `GESTIAPH_VERSION`, `GESTIAPH_E0_DEV_AUTH` (default `1`), `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `WEB_ORIGIN`, `PUBLIC_SITE_URL`, `PUBLIC_APP_URL`.
+- Variables de entorno de runtime API (`compose.yaml:57-68`): `PORT`, `DATABASE_URL`, `REDIS_URL`, `MQTT_BROKER`, `GESTIAPH_VERSION`, `GESTIAPH_E0_DEV_AUTH` (default `0`), `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `WEB_ORIGIN`, `PUBLIC_SITE_URL`, `PUBLIC_APP_URL`.
 - `.env.example` (`.env.example:1-39`): valores locales. Incluye `WOMPI_*` (`:26-32`).
 
 ## Integrações e eventos
@@ -65,12 +65,12 @@ Docker:
 
 Compose (`compose.yaml`):
 - `POSTGRES_PASSWORD` obligatorio (`compose.yaml:10`, `${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}`).
-- `GESTIAPH_E0_DEV_AUTH: ${GESTIAPH_E0_DEV_AUTH:-1}` (`compose.yaml:63`): **el default habilita dev auth**. Un despliegue con compose sin definir la variable queda con dev headers activos.
+- `GESTIAPH_E0_DEV_AUTH: ${GESTIAPH_E0_DEV_AUTH:-0}` (`compose.yaml:58`): dev auth desactivado por defecto; `1` sólo en entorno local. Un despliegue con compose sin definir la variable no activa dev headers.
 - Redis y NATS levantados pero no usados por la API (ver `apps-api.md`).
 - `mqtt` monta `./infra/mqtt/mosquitto.conf` (`compose.yaml:38`); existe (`infra/mqtt/mosquitto.conf`).
 
 Configuración:
-- `.env.example:1-39`: `APP_ENV=development`, `GESTIAPH_E0_DEV_AUTH=1`, `BETTER_AUTH_SECRET=generate-with-openssl-rand-base64-32` (valor de ejemplo, no secreto), `WOMPI_*=…replace_me`.
+- `.env.example:1-39`: `APP_ENV=development`, `GESTIAPH_E0_DEV_AUTH=0`, `BETTER_AUTH_SECRET=` (vacío, obligatorio: generar con `openssl rand -base64 32`), `WOMPI_*=…replace_me`.
 - `release-please-config.json:1-10`: `package-name: gestiaph`, `pull-request-title-pattern: chore: release ${version}`.
 - `.release-please-manifest.json:1-3`: versión `0.2.1`.
 - Versiones en código: `apps/api/package.json` 0.1.0; `apps/web/package.json` 0.1.0; `packages/contracts/package.json` 0.1.0; `apps/api/src/health.ts:5` default "0.1.0"; `constants.ts:16` MCP "0.2.0". Ninguna sincronizada con el manifest 0.2.1.

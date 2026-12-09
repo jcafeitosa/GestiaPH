@@ -9,7 +9,7 @@ Estado de evidencia: **fixture** (un único `GET /v1/parcels/pending` sobre dato
 
 | Gate / ADR | Impacto en M4 | Estado | Fuente | Dueño |
 | --- | --- | --- | --- | --- |
-| G-TENANT | Aislamiento por `coproperty_id` antes de GA E1 | `en progreso` (tabla 2026-12-09) / `abierto` (tabla 2026-12-08); conflicto registrado | [critico-consolidado.md:25](../../programa/critico-consolidado.md), [:327](../../programa/critico-consolidado.md) | CTO |
+| G-TENANT | Aislamiento por `coproperty_id` antes de GA E1 | `en progreso` (tabla 2026-12-09) / `abierto` (tabla 2026-12-08); conflicto registrado | [critico-consolidado.md:21](../../programa/critico-consolidado.md), [:327](../../programa/critico-consolidado.md) | CTO |
 | G-OPS | SLA de notificación y alerta de paquetes > 72 h (E1 GA) | `en progreso` / `abierto` en otra fuente; conflicto registrado | [critico-consolidado.md:33](../../programa/critico-consolidado.md), [gates/README.md:39](../../programa/gates/README.md) | COO |
 | G-OPS-04 | Reporte de paquetes > 72 h en bodega (M4 reporte + M6 aviso) | ID no aparece en la tabla canónica de gates; conflicto registrado | [departamento-administrativo-operaciones.md:61](../../product/departamento-administrativo-operaciones.md), [gates/README.md:44](../../programa/gates/README.md) | COO |
 | G-DPA-BIO | Foto del paquete en portería (aviso de portería aprobado) | `abierto` ([critico-consolidado.md:71](../../programa/critico-consolidado.md)); `en progreso` en [critico-consolidado.md:133](../../programa/critico-consolidado.md), conflicto registrado | [debate-coo.md](../../programa/debates/debate-coo.md) R2 | Legal + CPO |
@@ -80,7 +80,7 @@ Nota: hoy `handleListParcels` acepta `PORTERIA` y `ADMIN_PH` (`apps/api/src/modu
 
 ## Modelo de dados
 
-Todas las tablas son **planeadas**; no existen en `apps/api/db/migrations/` (solo `0000_better_auth_core.sql`, `0001_tenant_rls.sql`) ni en `apps/api/src/db/schema.ts`. Clave de tenant: `coproperty_id` con RLS (ADR-001). Entidades con regla o valor de jurisdicción llevan `country_code` (ISO 3166-1 alpha-2; `CO` hoy).
+Todas las tablas son **planeadas**; no existen en `apps/api/db/migrations/` (`0000`–`0009` sin tablas de paquetes) ni en `apps/api/src/db/schema.ts`. Clave de tenant: `coproperty_id` con RLS (ADR-001). Entidades con regla o valor de jurisdicción llevan `country_code` (ISO 3166-1 alpha-2; `CO` hoy).
 
 **`parcels`** (planeada)
 

@@ -34,7 +34,7 @@ Fuentes principales: [modulo-control-acceso-hardware.md](../../product/modulo-co
 | Gate / ADR / decisão | Estado | Efeito no M12 | Fonte | Dono |
 | --- | --- | --- | --- | --- |
 | **G-HW-OEM** | `abierto` (D-O3 §3; `en progreso` em critico:34,115,137 vs `abierto` em :89,336; falta lab) | Bloquea escritura/apertura en GA y certificación de OEM | [critico-consolidado.md:34](../../programa/critico-consolidado.md), [judge:32](../../programa/judge-avaliacao-decisoes.md) | Integraciones + CTO |
-| **G-TENANT** | `abierto` (D-O3 §3; `en progreso` em :25,80,109,127 vs `abierto` em :327; falta RLS integrado y prefijo Redis/MQTT) | Bloquea modelo de datos y ACL por tenant | [critico-consolidado.md:25](../../programa/critico-consolidado.md), `:80`, `:127` | CTO |
+| **G-TENANT** | `abierto` (D-O3 §3; `en progreso` em :25,80,109,127 vs `abierto` em :327; falta RLS integrado y prefijo Redis/MQTT) | Bloquea modelo de datos y ACL por tenant | [critico-consolidado.md:21](../../programa/critico-consolidado.md), `:80`, `:127` | CTO |
 | **G-STAGING** | `abierto` | Staging sin listener anónimo y con TLS desde primer deploy nombrado | [critico-consolidado.md:26](../../programa/critico-consolidado.md), [judge:152](../../programa/judge-avaliacao-decisoes.md) | CTO + Ops |
 | **G-OPS** | `abierto` (D-O3 §3; `en progreso` em :33,88,114,136 vs `abierto` em :335; runbook borrador) | Modo degradado y apertura manual cuando el broker cae | [critico-consolidado.md:33](../../programa/critico-consolidado.md), [runbook-porteria-mqtt.md](../../ops/runbook-porteria-mqtt.md) | CMO + Ops |
 | **G-DPA-BIO** | `abierto` | Biometría OFF por defecto; sin activación | [critico-consolidado.md:71](../../programa/critico-consolidado.md) | Legal + CPO |

@@ -489,8 +489,8 @@ Jurisdição aplicável: `CO`.
 | Contrato de tarefa | `packages/contracts/src/workforce.ts:3-22`; estados `:7-13` | real (tarefa, não pessoal) |
 | Teste de tarefas | `apps/api/src/modules/e2-operations-slice.test.ts:74-86` | fixture |
 | Tabelas de pessoal | `apps/api/db/migrations/` sem `staff`, `shift`, `vendor`, `coverage`, `competency` | ausente |
-| Schema Drizzle | `apps/api/src/db/schema.ts:11`, `:29`, `:50` (companies, coproperties, memberships) | real; sem pessoal |
-| Helper de sessão por tenant | `apps/api/src/db/schema.ts:6-7` | real; RLS de domínio não implementado (G-TENANT) |
+| Schema Drizzle | `apps/api/src/db/schema.ts`, `:29`, `:50` (companies, coproperties, memberships) | real; sem pessoal |
+| Helper de sessão por tenant | `apps/api/src/db/schema.ts` | real; RLS de domínio não implementado (G-TENANT) |
 | Grep por `staff_shift`, `time_entry`, `coverage`, `certification`, `competenc`, `vendor_id`, `staff_assignment`, `StaffMember` em `apps/api/src`, `packages/contracts/src`, `apps/web/src` | somente `workforce/tasks` | ausente |
 | Modelo de agente como colaborador (`employment = agent`, cargo de agente, Role de agente) | `apps/api/src/auth/roles.ts:6-19` (sem Role de agente); `apps/api/db/migrations/` (sem coluna `agent`) | ausente |
 | Botão de pânico (app, web, API) | `apps/`, `packages/`, `infra/` (grep `panic`, `pânico`, `panico`) | ausente |
@@ -625,7 +625,7 @@ Conclusão: divergências em D-20 (atendimento humano), D-22 e D-23 (horário e 
 - **Turno:** `StaffShift` (produto e M39) × `ShiftPlan` (M52). D-4.
 - **Dono do cadastro de `management_company`:** produto (linhas 46, 51) não define quem cadastra. D-2.
 - **Avaliação:** produto define `PerformanceReview` (linha 52) e `VendorScorecard` para vendor. Fronteira com M24: RN-6.
-- **Gates:** G-TENANT com estado `en progreso` (`critico-consolidado.md:25`, `:109`) e `abierto` (`:327`). Ver C-5 de M23.
+- **Gates:** G-TENANT com estado `en progreso` (`critico-consolidado.md:21`, `:109`) e `abierto` (`:327`). Ver C-5 de M23.
 - **Produto:** o documento `modulo-personal-colaboradores.md` repete linhas (ex.: linhas 44–45, 50–53) e declara "Tabla de Turnos … festivos CO" sem fonte; tratados como `[PENDENTE-ASESOR]`.
 - **Agentes:** G-AGENT-OPS `abierto` (`gates/cluster-agentes-integracoes.md:13`) × `en progreso` (`critico-consolidado.md:74`). D-O3: sem dossiê datado, vale `abierto`. D-14 e D-15.
 - **HUMAN_ONLY:** desligamento, sanción e dictamen laboral não estão no ADR-019 §3. D-11 a D-13 (propostas de emenda).

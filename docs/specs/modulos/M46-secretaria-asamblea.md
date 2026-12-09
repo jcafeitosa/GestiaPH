@@ -5,7 +5,7 @@ Status: `spec-only`. Jurisdição: `CO`. Não é parecer jurídico: toda regra d
 Estado de evidência (módulo): `spec-only`. Itens existentes:
 - RBAC do consejo: `real`. `apps/api/src/auth/roles.ts:14` (`secretario_consejo`), `:25-30` (`COUNCIL_SHELL_ROLES`), `:45-47` (`hasCouncilShellAccess`).
 - Shell e aprovações: `fixture`. `apps/api/src/modules/council/handlers.ts:19-49` (`handleCouncilDashboardSummary`), `apps/api/src/modules/governance/handlers.ts:13-73` (aprovações, voto e rendición com dados em memória).
-- Entidades de assembleia, convocatoria e acta: não existem. `apps/api/src/db/schema.ts:1-50` não tem tabela de assembleia; `apps/api/src/modules/domain/dev-fixtures.ts` não tem assembleia.
+- Entidades de assembleia, convocatoria e acta: não existem. `apps/api/src/db/schema.ts` não tem tabela de assembleia; `apps/api/src/modules/domain/dev-fixtures.ts` não tem assembleia.
 
 Preparação: `bloqueado`. Motivo: G-LEGAL-ASM, G-LEGAL-ESIGN e D-1 a D-3, D-5 e D-6 pendentes.
 
@@ -40,7 +40,7 @@ Público: `secretario_consejo` (principal), `presidente_consejo` (revisão), `co
 | G-LEGAL-ASM | `abierto` (D-O3: `critico-consolidado.md:84`, `:111`, `:331`; `:29` e `:132` dizem `en progreso`, sem dossiê datado) | Bloqueia GA de qualquer acta e de convocatoria com texto final. Bloqueia RN-6 | [critico-consolidado.md:84](../../programa/critico-consolidado.md) |
 | G-LEGAL-ESIGN | `abierto` em `critico-consolidado.md:50` | Bloqueia envio à firma (RN-5, `send-to-signature`) em GA | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) |
 | G-COUNCIL-SHELL | `doc cumplido` em `critico-consolidado.md:47`; código só `fixture` (`council/handlers.ts:19-49`) | Shell do consejo pode ser publicado como `doc`; dados reais não | [critico-consolidado.md:47](../../programa/critico-consolidado.md) |
-| G-TENANT | `abierto` (D-O3: `critico-consolidado.md:25` diz `en progreso`; `:327` `abierto`) | Sem RLS de assembleia e acta, o vazamento entre conjuntos não é testável (T-9) | [schema.ts:1-50](../../../apps/api/src/db/schema.ts) |
+| G-TENANT | `abierto` (D-O3: `critico-consolidado.md:21` diz `en progreso`; `:327` `abierto`) | Sem RLS de assembleia e acta, o vazamento entre conjuntos não é testável (T-9) | [schema.ts](../../../apps/api/src/db/schema.ts) |
 | G-COMPLIANCE-AUDIT | `en progreso` em `critico-consolidado.md:79` | Trilha de revisão e envio exige auditoria append-only (RN-7) | [M34](M34-compliance.md) |
 | G-AGENT-OPS | `abierto` (D-O3: `critico-consolidado.md:74` diz `en progreso`; `cluster-agentes-integracoes.md:13` `aberto`) | Agente de preparação exige mandato, kill switch e `AiRun` (RN-9) | [M52](M52-equipo-operativo.md) §4.4 |
 | G-GOOGLE-WORKSPACE | `abierto` em `critico-consolidado.md:55` | Bloqueia M46-4 (agenda M38) | [M38](M38-google-workspace.md) |
@@ -185,7 +185,7 @@ Evidência `fixture` (shell e aprovações):
 
 Não existe (evidência negativa, com busca em `apps/api/src`, `apps/web/src`, `packages/contracts/src`):
 - Tabela, rota, serviço ou teste de assembleia, convocatoria ou acta. Único hit em `apps/web/src/locales/es-CO.ts` e `apps/web/src/pages/HomePage.tsx` é texto de tela, não entidade.
-- `apps/api/src/db/schema.ts:1-50`: tabelas `management_companies` (`:11`), `coproperties` (`:29`), `memberships` (`:50`). Sem entidade de M46.
+- `apps/api/src/db/schema.ts`: tabelas `management_companies` (`:11`), `coproperties` (`:29`), `memberships` (`:50`). Sem entidade de M46.
 - Nenhum teste de secretaría.
 
 ## 10. Testes

@@ -239,7 +239,7 @@ Evidência de cada item (pré-verificada com grep):
 - Papéis reais: `apps/api/src/auth/roles.ts:6-19`.
 - Rotas reais: `apps/api/src/app.ts:61-208`. Nenhuma rota de documentos. Relacionadas: `POST /v1/governance/approvals/:id/vote` em `app.ts:130` (fixture).
 - Aprovações são fixture: `apps/api/src/modules/domain/dev-fixtures.ts:5-15` (`ApprovalRecord`, sem campo de documento, envelope ou firmante) e `:130` (array em memória).
-- Esquema de banco: `apps/api/src/db/schema.ts:11` (`managementCompanies`), `:29` (`coproperties`), `:50` (`memberships`). Nenhuma tabela de documento.
+- Esquema de banco: `apps/api/src/db/schema.ts` (`managementCompanies`), `:29` (`coproperties`), `:50` (`memberships`). Nenhuma tabela de documento.
 - RLS real: `apps/api/db/migrations/0001_tenant_rls.sql:1-3` (coproperties, management_companies, memberships).
 - Contratos: `packages/contracts/src/operations.ts:9` (`council_signature_required`). Nenhum schema de documento em `packages/contracts/src/`.
 - Web: `apps/web/src/locales/es-CO.ts:56` (`signature: "Requiere firma del consejo"`), dentro do bloco `calendario` (calendário de obrigações, M44), não de documentos. `apps/web/src/main.tsx:14` só monta a aplicação.

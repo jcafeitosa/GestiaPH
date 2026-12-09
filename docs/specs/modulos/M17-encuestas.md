@@ -18,7 +18,7 @@ Motivación: DPT-12 asigna «Encuestas sin quórum legal» a M17 ([departamento-
 | ID | Bloqueo | Estado | Dono | Efeito em M17 |
 | --- | --- | --- | --- | --- |
 | G-LEGAL-ASM | Fronteira com asamblea; copy «no vinculante»; proibido «votación oficial asamblea» | `abierto` (D-O3 §3; `en progreso` em critico-consolidado.md:29,132 vs `abierto` em :84,111) | Legal + CPO | Bloqueia GA e publicação de copy |
-| G-TENANT | Isolamento de tenant e RLS em novas tablas | `abierto` (D-O3 §3; `en progreso` em critico-consolidado.md:25,80,127 vs `abierto` em :327) | CTO | Bloqueia modelo de dados |
+| G-TENANT | Isolamento de tenant e RLS em novas tablas | `abierto` (D-O3 §3; `en progreso` em critico-consolidado.md:21; 127 vs `abierto` em :327) | CTO | Bloqueia modelo de dados |
 | G-LEGAL-COMMS-HORARIO | Horário de push/recordatorio além de cobrança (Ley 2300) | `abierto` (critico-consolidado.md:77) | Legal | Bloqueia recordatorio 24 h |
 | G-COMMS-PLATFORM | Plataforma de comunicações (ADR-020) | `propuesto` (critico-consolidado.md:75) | CTO | Bloqueia envio por M6 |
 | G-COMMS-RETENCION | Retenção de mensagens/eventos | `abierto` (critico-consolidado.md:78) | Legal + CTO | Bloqueia retenção de respostas |
@@ -69,7 +69,7 @@ Papéis reais: [roles.ts:6-19](../../../apps/api/src/auth/roles.ts).
 
 ## 5. Modelo de datos (planeado)
 
-Todas las tablas son **planeadas**; no existen en `apps/api/src/db/schema.ts` (que solo tiene `managementCompanies` L11, `coproperties` L29 y `memberships` L50). RLS: `coproperty_id` según [0001_tenant_rls.sql](../../../apps/api/db/migrations/0001_tenant_rls.sql).
+Todas las tablas son **planeadas**; no existen en `apps/api/src/db/schema.ts` (tablas de tenant, auth, directorio y eventos sí existen; ver `data-model.md`). RLS: `coproperty_id` según [0001_tenant_rls.sql](../../../apps/api/db/migrations/0001_tenant_rls.sql).
 
 | Tabla | Campos clave | Notas |
 | --- | --- | --- |

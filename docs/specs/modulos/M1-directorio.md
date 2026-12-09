@@ -1,16 +1,16 @@
 # M1 Directorio y onboarding: especificación técnica
 
-Status de evidência: `parcial`. Schema M1-1 existe (`apps/api/src/db/schema.ts`; migration `apps/api/db/migrations/0003_m1_directorio_e0.sql`) com RLS e teste T-1 (`apps/api/src/tenant/m1-directorio-rls.test.ts`). Rotas `/v1/units` e `/v1/persons`, coeficientes e onboarding não existem.
+Status de evidência: `parcial`. Schema M1-1 existe (`apps/api/src/db/schema.ts`; migration `apps/api/db/migrations/0003_m1_directorio_e0.sql`) com RLS e teste T-1 (`apps/api/src/tenant/m1-directorio-rls.test.ts`). Rotas `/v1/units`, `/v1/persons`, `/v1/coefficients/*` e `/v1/onboarding/imports` existem (`apps/api/src/app.ts:178-188`); sem UI de onboarding completo.
 Status de preparação: `bloqueado` (G-TENANT, G-STAGING e regra de coeficiente sem fonte jurídica; decisões D-1 a D-7 abaixo; dono CEO para D-1, D-4, D-5, D-6; dono asesor para D-2, D-3).
 Jurisdição aplicável: `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver seção Requisitos não funcionais e Fora de escopo (D-7).
 
-Evidência parcial relacionada: o isolamento por `coproperty_id` existe para `coproperties`, `memberships` e `management_companies` (`apps/api/src/db/schema.ts:11,29,50`; `apps/api/db/migrations/0001_tenant_rls.sql:8-11`). As tabelas `unit`, `person`, `unit_membership`, `coefficient_version`, `coefficient_value`, `coproperty_management` e `jurisdiction_rule` têm RLS desde M1-1 (`apps/api/db/migrations/0003_m1_directorio_e0.sql`).
+Evidência parcial relacionada: o isolamento por `coproperty_id` existe para `coproperties`, `memberships` e `management_companies` (`apps/api/src/db/schema.ts`; `apps/api/db/migrations/0001_tenant_rls.sql:8-11`). As tabelas `unit`, `person`, `unit_membership`, `coefficient_version`, `coefficient_value`, `coproperty_management` têm RLS desde M1-1; `jurisdiction_rule` não tem RLS (só grant SELECT) (`apps/api/db/migrations/0003_m1_directorio_e0.sql`).
 
 ## Bloqueios
 
 | Gate | Estado | Efeito em M1 | Evidência |
 | --- | --- | --- | --- |
-| G-TENANT | `en progreso` na linha de estado; `abierto` na tabela 2026-12-08 | Sem RLS verificado para tabelas de unidad e persona; nenhuma escrita de produção antes do fechamento | `docs/programa/critico-consolidado.md:25,80,109,127` (en progreso) e `:327` (abierto). Conflito em D-1 |
+| G-TENANT | `en progreso` na linha de estado; `abierto` na tabela 2026-12-08 | Sem RLS verificado para tabelas de unidad e persona; nenhuma escrita de produção antes do fechamento | `docs/programa/critico-consolidado.md:21` (en progreso) e `:327` (abierto). Conflito em D-1 |
 | G-STAGING | `abierto` | Demo de onboarding (UX-D1, < 10 min) e import de piloto dependem de ambiente de staging | `critico-consolidado.md:26,81,128,328` |
 | G-DOC-E0 | `cumplido` | Documentação E0 disponível; não libera código | `critico-consolidado.md:40` |
 | G-LEGAL-OPS | `abierto` | Cobre expedientes, comparendos e multas a cartera. **Não cobre coeficientes nem quórum.** Regra de coeficiente fica com `[PENDENTE-ASESOR]` (Q-2) | `critico-consolidado.md:43`; `docs/programa/gates/cluster-juridico-privacidade.md:26` |
@@ -69,9 +69,9 @@ Regras de negócio (todas com `country_code`; valores atuais são `CO`):
 
 ## Modelo de dados
 
-Todas as tabelas abaixo são **planejadas**; não existem no repo. Toda tabela de copropiedad tem `coproperty_id` e RLS por `app.coproperty_id` (ADR-001; padrão de `apps/api/src/db/schema.ts:29-48`). Tabela de vínculo L1 tem `management_company_id`.
+Todas as tabelas abaixo são **planejadas**; não existem no repo. Toda tabela de copropiedad tem `coproperty_id` e RLS por `app.coproperty_id` (ADR-001; padrão de `apps/api/src/db/schema.ts`). Tabela de vínculo L1 tem `management_company_id`.
 
-`country_code` (ISO 3166-1 alpha-2, `char(2)`, não nulo, `CO` hoje) está nas entidades que carregam regra ou valor de jurisdição: `unit` (tipos e códigos de unidad são do país), `person` (tipo de documento é do país), `coefficient_version` (regra de soma e vigencia). `coproperty_management` não carrega regra de jurisdição e não recebe a coluna. A coluna `coproperties.country_code` ainda não existe em `apps/api/src/db/schema.ts:29-37`; é adição planejada que M1-1 deve fazer, porque a jurisdição de cada copropiedad é o dado de referência para as demais regras.
+`country_code` (ISO 3166-1 alpha-2, `char(2)`, não nulo, `CO` hoje) está nas entidades que carregam regra ou valor de jurisdição: `unit` (tipos e códigos de unidad são do país), `person` (tipo de documento é do país), `coefficient_version` (regra de soma e vigencia). `coproperty_management` não carrega regra de jurisdição e não recebe a coluna. A coluna `coproperties.country_code` ainda não existe em `apps/api/src/db/schema.ts`; é adição planejada que M1-1 deve fazer, porque a jurisdição de cada copropiedad é o dado de referência para as demais regras.
 
 | Tabela (planejada) | Colunas principais | PII | Tenant | Restrições |
 | --- | --- | --- | --- | --- |
@@ -136,9 +136,9 @@ Integração com legado (Excel, Siigo, ERP) é parte de M13 e U32/U36; M1 só fo
 
 | Item | Estado | Evidência |
 | --- | --- | --- |
-| Tabelas `unit`, `person`, `unit_membership`, `coefficient_*`, `jurisdiction_rule` | ausente | `apps/api/src/db/schema.ts` (só `managementCompanies`, `coproperties`, `memberships`) |
-| `country_code` em `coproperties` | ausente | `apps/api/src/db/schema.ts:29-37` |
-| RLS por `coproperty_id` em tabelas de tenant | parcial (3 tabelas) | `apps/api/db/migrations/0001_tenant_rls.sql:1-11` |
+| Tabelas `unit`, `person`, `unit_membership`, `coefficient_*`, `jurisdiction_rule` | presente en schema y migraciones (`0003`) | `apps/api/src/db/schema.ts:159` (`units`), `:185` (`persons`), `:212` (`unitMemberships`), `:244` (`coefficientVersions`), `:268` (`coefficientValues`), `:336` (`jurisdictionRules`) |
+| `country_code` em `coproperties` | ausente | `apps/api/src/db/schema.ts:86` (`coproperties`) |
+| RLS por `coproperty_id` em tabelas de tenant | parcial (RLS en 12 de 13 tablas del schema; `jurisdiction_rule` sin RLS) | `apps/api/db/migrations/0001_tenant_rls.sql:1-11`, `0003_m1_directorio_e0.sql`, `0009_wompi_events_rls_deny.sql` |
 | Papéis de M1 | parcial | `apps/api/src/auth/roles.ts:6-20` |
 | Guarda de tenant e contexto de RLS | parcial | `apps/api/src/tenant/guard.ts:10-59`; `apps/api/src/tenant/rls.ts:31-46` |
 | Teste de isolamento de coproperties e memberships | parcial | `apps/api/src/tenant/tenant-rls.test.ts:40-78` |
@@ -193,7 +193,7 @@ Conflitos de fonte e decisões pendentes (D-<n>):
 
 | D-n | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | G-TENANT: `en progreso` na linha de estado e `abierto` na tabela de 2026-12-08. Estado canônico para liberar M1-1 e M1-5. | `critico-consolidado.md:25,80,109,127` (en progreso); `:327` (abierto) | `pendente CEO` |
+| D-1 | G-TENANT: `en progreso` na linha de estado e `abierto` na tabela de 2026-12-08. Estado canônico para liberar M1-1 e M1-5. | `critico-consolidado.md:21` (en progreso); `:327` (abierto) | `pendente CEO` |
 | D-2 | Gate de coeficiente: o texto anterior usava G-LEGAL-OPS, que não cobre coeficientes nem quórum. | `cluster-juridico-privacidade.md:26` | `pendente asesor` |
 | D-3 | Tolerância de soma de coeficientes e tratamento de unidad com coeficiente zero. Sem fonte. | Sem fonte (Q-2) | `pendente asesor` |
 | D-4 | Versionamento de coeficiente com vigencia entra em E0 ou depois. | `debate-cfo.md:34`; `catalogo-modulos.md:27` | `pendente CEO` |

@@ -31,7 +31,7 @@ Fonte de regras: `decisoes-do-dono-2026-12-09.md` (D-O1–D-O4). Lote: `docs/spe
 | M52-05 | M52-equipo-operativo.md:641 | `debate-cso.md` `draft` × uso como `accepted` (M21 RN-05/06) | D-O3: debate é rascunho | Citação tratada como rascunho | resolvido |
 | M52-06 | M52 §11.3 (`:632`, `:633`) × roles.ts / M39 RN-17 | Agente como colaborador × ausência de Role de agente; agente 24/7 × M39 | Produto/decisões pendentes | Mantido | pendente-CEO (D-16, D-17) |
 | M52-07 | M52 §11.3 (`:634`–`:639`) | Pânico: quem atende, origem, silêncio/relé, copy, "123", tópico MQTT | Produto × debate (debate é rascunho) | RN-15 de M21 vale até G-LEGAL-MKT; tópico de M12 até D-3 | pendente-CEO (D-22, D-25, D-30, D-31, D-32) / pendente-asesor (copy) |
-| M52-08 | M52 §11.3 (`:640`) | MQTT anônimo (`infra/mqtt/mosquitto.conf:2`) × D5 / ADR-004 | Decisão/ADR accepted | Bloqueia RN-28 | defeito-código |
+| M52-08 | M52 §11.3 (`:640`) | MQTT anônimo (corrigido: `infra/mqtt/mosquitto.conf:4` `allow_anonymous false`, `f74f9b2`) × D5 / ADR-004 | Decisão/ADR accepted | Resolvido | defeito-código |
 | M53-01 | M53-anti-fraude.md:39, :41, :43, :44, :46 | G-AGENT-OPS, G-TENANT, G-FISC, G-PAY, G-LEGAL-ASM (estados divergentes) | Sem dossiê → `abierto` | `abierto` | resolvido |
 | M53-02 | M53-anti-fraude.md:463–465 (CF-1 a CF-3) | Conflitos de estado e matriz M49 | Ver M49-01, M49-02 | CF-1/CF-2 → `abierto`; CF-3 corrigido em M49 | resolvido |
 | M53-03 | M53 D-15 (Brasil) | Brasil como escopo | D-O1 | `aceita` | resolvido |

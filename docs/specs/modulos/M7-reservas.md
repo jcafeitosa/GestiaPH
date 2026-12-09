@@ -15,7 +15,7 @@ Fontes:
 
 | Gate | Estado | Efeito em M7 | Evidência |
 | --- | --- | --- | --- |
-| G-TENANT | en progreso | Bloqueia GA E1–E6. Reservas sem tabela nem RLS: `coproperty_id` só filtra em memória. | [critico-consolidado.md](../../programa/critico-consolidado.md) L25, L80 |
+| G-TENANT | abierto | Bloqueia GA E1–E6. Reservas sem tabela nem RLS: `coproperty_id` só filtra em memória. | [critico-consolidado.md](../../programa/critico-consolidado.md) L25, L80 |
 | G-HW-OEM | en progreso | Catálogo põe M7 em E2 junto com M12 (MQTT/OEM). Veredicto: NO-GO GA hardware. Reservas não dependem de hardware; o vínculo é de agrupamento de épica (ver C-n Crítico). | `critico-consolidado.md` L115, L150; [debate-critic.md](../../programa/debates/debate-critic.md) L326 |
 | G-OPS | en progreso | R48: "Reservas/taskboard/seguridad só doc"; pede slice E2 dev para M7/M11/M21. | `critico-consolidado.md` L186 (R48) |
 | G-PAY | en progreso | Só se o cobro de reserva entrar (D-1). | `critico-consolidado.md` L32 |

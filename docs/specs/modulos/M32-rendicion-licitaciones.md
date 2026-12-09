@@ -259,7 +259,7 @@ Verificado com grep e leitura em `apps/api/src`, `apps/web/src`, `packages/contr
 - Contratos: `packages/contracts/src/governance.ts:19-23` (`rendicionStatusSchema`); `packages/contracts/src/council.ts:9-11`.
 - Web: `apps/web/src/pages/ConsejoPage.tsx:39-50`; `apps/web/src/api/governance.ts:19-21`.
 - Stub de M43 (não é M32): `apps/api/src/modules/procurement/handlers.ts:1-21` (`GET /v1/public/vendor-bids/:token`, rota em `apps/api/src/app.ts:174`). O stub responde `coproperty_id` sem sessão e carrega `_note: "Stub E1"`.
-- Tabelas: `apps/api/src/db/schema.ts:11` (`managementCompanies`), `:29` (`coproperties`), `:50` (`memberships`). Nenhuma tabela de rendición, licitação, oferta ou avaliação. `country_code`: grep vazio em `apps/api/src/db/schema.ts`. Migrations: `0000_better_auth_core.sql`, `0001_tenant_rls.sql`.
+- Tabelas: `apps/api/src/db/schema.ts` (`managementCompanies`), `:29` (`coproperties`), `:50` (`memberships`). Nenhuma tabela de rendición, licitação, oferta ou avaliação. `country_code`: grep vazio em `apps/api/src/db/schema.ts`. Migrations: `0000_better_auth_core.sql`, `0001_tenant_rls.sql`.
 - Testes: `apps/api/src/modules/p0-p1-routes.test.ts:41` (asserta `rendicion_period_open_m32 === "2025-Q3"`, dado de fixture) e `:89` (token de demo de vendor-bid retorna 200). `apps/api/src/modules/council/council-routes.test.ts` cobre só o shell.
 
 Conclusão: `fixture`. Nenhum fluxo real de rendición ou licitação existe.

@@ -141,7 +141,7 @@ Integrações que tocam pagamento, fiscal, documento ou banco referenciam [multi
 ## 9. Estado real no repo
 
 Verificado com grep em `apps/api/src`, `apps/web/src`, `packages/contracts/src` e `apps/api/db/migrations`:
-- Tabelas: `apps/api/src/db/schema.ts:11` (`managementCompanies`), `:29` (`coproperties`), `:50` (`memberships`). Nenhuma tabela de parceiros, listing ou cupom.
+- Tabelas: `apps/api/src/db/schema.ts` (`managementCompanies`), `:29` (`coproperties`), `:50` (`memberships`). Nenhuma tabela de parceiros, listing ou cupom.
 - Migrations: `apps/api/db/migrations/0000_better_auth_core.sql`, `0001_tenant_rls.sql`. Sem parceiros.
 - Rotas: nenhuma `/v1/partners*` ou `/v1/marketplace*` em `apps/api/src/app.ts`. A única rota de "vendor" é `apps/api/src/app.ts:174` (`GET /v1/public/vendor-bids/:token`), que é M43 e não M30.
 - Handler `apps/api/src/modules/procurement/handlers.ts:3` é stub de M43.

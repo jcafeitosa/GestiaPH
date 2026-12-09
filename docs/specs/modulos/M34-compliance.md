@@ -97,7 +97,7 @@ Regras de negócio:
 
 ## 5. Modelo de dados
 
-Só nomes planejados. Nenhuma tabela existe hoje. Evidência de existência: `apps/api/src/db/schema.ts:11`, `:29`, `:50` (managementCompanies, coproperties, memberships); nenhuma tabela de compliance ou auditoria.
+Só nomes planejados. Nenhuma tabela existe hoje. Evidência de existência: `apps/api/src/db/schema.ts`, `:29`, `:50` (managementCompanies, coproperties, memberships); nenhuma tabela de compliance ou auditoria.
 
 Chave de tenant em toda tabela de tenant: `coproperty_id` ou `management_company_id`. Tabelas globais declaram "global".
 
@@ -156,8 +156,8 @@ Não usa MQTT. Eventos com dado pessoal carregam referência, não o dado.
 
 ## 9. Estado real no repo
 
-- `apps/api/src/db/schema.ts:11`, `:29`, `:50`: três tabelas (managementCompanies, coproperties, memberships). Sem auditoria ou compliance.
-- `apps/api/src/db/schema.ts:19`, `:40`, `:67`, `:73`: políticas RLS (`pgPolicy`) só nas tabelas de tenant e membership.
+- `apps/api/src/db/schema.ts`: tabelas de tenant, directorio, coeficientes y eventos; sem tabela de auditoria ni compliance.
+- `apps/api/src/db/schema.ts`, `:40`, `:67`, `:73`: políticas RLS (`pgPolicy`) só nas tabelas de tenant e membership.
 - `apps/api/src/auth/roles.ts:6-19`: enum `Role`. `:25-30` `COUNCIL_SHELL_ROLES`. `:32-35` `FISCAL_OVERSIGHT_ROLES` (`revisor_fiscal`, `accountant`).
 - `apps/api/src/tenant/rls.ts` e `apps/api/src/tenant/tenant-rls.test.ts`: isolamento de tenant em geral. Nenhum teste cobre tabela de compliance ou `audit_log` (ausência confirmada por busca).
 - `apps/api/src/app.ts`: sem rota `/v1/compliance*` nem `/v1/audit*`. `apps/api/src/app.ts:60` tem `/health`.

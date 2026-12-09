@@ -32,7 +32,7 @@
 
 | Gate / ADR | Estado (fuente) | Impacto en M2 | Liberación |
 | --- | --- | --- | --- |
-| G-TENANT (RLS en dominio, test de fuga como merge blocker, prefijo tenant Redis/MQTT) | `en progreso` en [critico-consolidado.md:25](../../programa/critico-consolidado.md), `:80`, `:109`, `:127`. Conflicto: `abierto` en `:327`. Ver D-1 | Bloquea producción y E1+ | CTO + CEO (D-1) |
+| G-TENANT (RLS en dominio, test de fuga como merge blocker, prefijo tenant Redis/MQTT) | `en progreso` en [critico-consolidado.md:21](../../programa/critico-consolidado.md), `:80`, `:109`, `:127`. Conflicto: `abierto` en `:327`. Ver D-1 | Bloquea producción y E1+ | CTO + CEO (D-1) |
 | G-STAGING | `abierto` en [critico-consolidado.md:26](../../programa/critico-consolidado.md), `:81`, `:128` | Bloquea E0 con datos reales | CTO |
 | G-PLATFORM-ADMIN | `abierto` en [critico-consolidado.md:63](../../programa/critico-consolidado.md); detalle en [gates/cluster-plataforma.md](../../programa/gates/cluster-plataforma.md) | Bloquea roles L0 y `/v1/platform/*` | CEO (D-4) |
 | G-COMPLIANCE-AUDIT | `en progreso` en [critico-consolidado.md:79](../../programa/critico-consolidado.md) | Bloquea trilha de auditoría de acceso | CSO + Legal |
@@ -55,7 +55,7 @@ Matriz de papel × acción. `✔` permitido, `✖` negado, `✔ propia` solo sob
 | Invitar/remover membership (planeado) | ✖ | ✖ | ✔ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ |
 | Rutas `/v1/platform/*` (planeado, G-PLATFORM-ADMIN) | ✔ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ |
 
-**Nota:** la matriz de consejo (council ∪ revisor_fiscal ∪ accountant ∪ admin_ph) viene de [personas-consejo-roles-rbac.md](../../product/personas-consejo-roles-rbac.md) y de `handlers.ts:25-31`. La verificación es por handler, no en el guard (`guard.ts`). Un usuario puede tener varios roles en `memberships.roles[]` (`schema.ts:62`).
+**Nota:** la matriz de consejo (council ∪ revisor_fiscal ∪ accountant ∪ admin_ph) viene de [personas-consejo-roles-rbac.md](../../product/personas-consejo-roles-rbac.md) y de `handlers.ts:25-31`. La verificación es por handler, no en el guard (`guard.ts`). Un usuario puede tener varios roles en `memberships.roles[]` (`schema.ts`).
 
 ## 4. Historias y reglas de negocio
 
@@ -69,7 +69,7 @@ Matriz de papel × acción. `✔` permitido, `✖` negado, `✔ propia` solo sob
 **RN-2** Toda ruta de dominio exige header de copropiedad; ausente responde 400 `missing_coproperty_id` (`errors.ts:2-7`; `guard.ts:38-40`). Inválido: `invalid_coproperty_id` 400 (`errors.ts:8-12`).
 **RN-3** Sin membership en la copropiedad solicitada responde 403 `forbidden_coproperty` (`errors.ts:18-23`; `guard.ts:43-52`). No revela si la copropiedad existe.
 **RN-4** Antes de cualquier consulta de dominio se fija el contexto RLS con `app.user_id`, `app.coproperty_id` y `app.management_company_id` (`apps/api/src/tenant/rls.ts:20-46`; ADR-001 "Tenant context").
-**RN-5** Cada tabla de dominio tiene RLS con `coproperty_id` (`apps/api/db/migrations/0001_tenant_rls.sql:1-11`; `schema.ts:19-25`, `39-46`, `67-79`). Tabla nueva sin RLS es defecto de PR (ADR-001 Consecuencias).
+**RN-5** Cada tabla de dominio tiene RLS con `coproperty_id` (`apps/api/db/migrations/0001_tenant_rls.sql:1-11`; `schema.ts`, `39-46`, `67-79`). Tabla nueva sin RLS es defecto de PR (ADR-001 Consecuencias).
 **RN-6** Rol sin permiso por handler responde 403 `forbidden_role` (`errors.ts:24-29`; `council/handlers.ts:29-31`). Un rol que no está en la lista de un handler no gana acceso por estar en `memberships`.
 **RN-7** Cuenta sin e-mail verificado: hoy se permite login (`auth.ts:14` `requireEmailVerification: false`). Regra objetivo por `country_code`: [PENDENTE-ASESOR] y D-3 (decisión CTO/CEO).
 **RN-8** Retención de logs de acceso y sesión por `country_code` (pacote): [PENDENTE-ASESOR] (Q-3).
@@ -81,13 +81,13 @@ Tablas existentes (evidencia en repo). Todas con RLS salvo auth.
 
 | Tabla | Columnas clave | Nulo | PII | Chave de tenant | Índices / unicidad | Evidencia |
 | --- | --- | --- | --- | --- | --- | --- |
-| `management_companies` | id, legal_name, **country_code** (text, nulo não, valor cadastrado em `country pack`), created_at | no en claves | não | `management_company_id` (propia) | PK | `apps/api/src/db/schema.ts:11-27` (`country_code` planejado, ausente hoje) |
-| `coproperties` | id, management_company_id, nombre, **country_code** (text, nulo não, regra de jurisdição: moeda, documento, fiscal, retenção), created_at | no en claves | não | `coproperty_id` (propia), FK a administradora | PK | `schema.ts:29-48` (`country_code` planejado) |
-| `memberships` | user_id, coproperty_id, roles text[] | no en claves | não (ligado a user) | `coproperty_id` (herda `country_code` de `coproperties`, sem coluna duplicada) | PK (user_id, coproperty_id) `schema.ts:65` | `schema.ts:50-81` |
-| `user` | id, email, name | no en claves | sim (email, nombre) | global (auth) | email único (verificar) | `apps/api/src/db/auth-schema.ts:4-14` |
-| `session` | id, user_id, token, expires_at, ip_address, user_agent | no en claves | sim (IP, userAgent) | global (auth) | token único | `auth-schema.ts:16-33` (IP/UA l.26-27) |
-| `account` | user_id, provider, password hash | no en claves | sim (credencial, hash) | global (auth) | — | `auth-schema.ts:35-57` |
-| `verification` | identifier, value, expires_at | no en claves | sim (token de verificación) | global (auth) | — | `auth-schema.ts:59-72` |
+| `management_companies` | id, legal_name, **country_code** (text, nulo não, valor cadastrado em `country pack`), created_at | no en claves | não | `management_company_id` (propia) | PK | `apps/api/src/db/schema.ts` (`country_code` planejado, ausente hoje) |
+| `coproperties` | id, management_company_id, nombre, **country_code** (text, nulo não, regra de jurisdição: moeda, documento, fiscal, retenção), created_at | no en claves | não | `coproperty_id` (propia), FK a administradora | PK | `schema.ts` (`country_code` planejado) |
+| `memberships` | user_id, coproperty_id, roles text[] | no en claves | não (ligado a user) | `coproperty_id` (herda `country_code` de `coproperties`, sem coluna duplicada) | PK (user_id, coproperty_id) `schema.ts` | `schema.ts` |
+| `user` | id, email, name | no en claves | sim (email, nombre) | global (auth) | email único (verificar) | `apps/api/src/db/auth-schema.ts` |
+| `session` | id, user_id, token, expires_at, ip_address, user_agent | no en claves | sim (IP, userAgent) | global (auth) | token único | `auth-schema.ts` (IP/UA l.26-27) |
+| `account` | user_id, provider, password hash | no en claves | sim (credencial, hash) | global (auth) | — | `auth-schema.ts` |
+| `verification` | identifier, value, expires_at | no en claves | sim (token de verificación) | global (auth) | — | `auth-schema.ts` |
 
 Migrations: `apps/api/db/migrations/0000_better_auth_core.sql` y `0001_tenant_rls.sql` (role `gestiaph_app` `0001:13-17`, grants `0001:18-19`); `meta/_journal.json` lista solo estas dos.
 
@@ -138,7 +138,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 - Guard: `apps/api/src/tenant/guard.ts:10-59` (dev `:13-30`; producción `:32-58`).
 - Errores: `apps/api/src/tenant/errors.ts:1-30`.
 - RLS: `apps/api/src/tenant/rls.ts:20-46`; migrations `0001_tenant_rls.sql`.
-- Esquema con RLS: `apps/api/src/db/schema.ts:11-81`.
+- Esquema con RLS: `apps/api/src/db/schema.ts`.
 - Rutas: `apps/api/src/app.ts:55-178`; `apps/api/src/tenant/routes.ts:15-104`.
 - Handler consejo: `apps/api/src/modules/council/handlers.ts:19-31`.
 - Seed: `apps/api/src/db/seed.ts:16-18`, `20-25`, `46-47`; exige `SEED_DEV_PASSWORD` (`seed.ts:9-11`).
@@ -188,7 +188,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | CHRO | Sin impacto directo: roles porteria/staff solo se provisionan; no hay datos de RH. | — |
 | CCO | Administradora consolidada depende de G-TENANT y RLS por `management_company_id`. | Reportes consolidados solo con `SECURITY DEFINER` o vistas (ADR-001). |
 | CCS | Acceso al SAC según rol; sin impacto en el flujo de atención. | — |
-| CSO | PII de sesión (IP, userAgent, `auth-schema.ts:26-27`); trilha de acceso; secretos fuera de logs. | C-1 y C-3 abajo. |
+| CSO | PII de sesión (IP, userAgent, `auth-schema.ts`); trilha de acceso; secretos fuera de logs. | C-1 y C-3 abajo. |
 | Legal | Retención y consentimiento de datos (Habeas Data) sin fuente: [PENDENTE-ASESOR]. | Q-3. |
 | Crítico | G-TENANT, e-mail no verificado (`auth.ts:14`), fixture confundible (`dev-store.ts`), suite RLS saltada por defecto (`tenant-rls.test.ts:9`). | C-1, C-2, C-3, C-4. |
 
@@ -196,7 +196,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 
 | ID | Decisión | Fuente | Estado |
 | --- | --- | --- | --- |
-| D-1 | Estado canónico de G-TENANT: `en progreso` (`critico-consolidado.md:25,80,109,127`) vs `abierto` (`:327`). Elegir uno. | critico-consolidado.md | pendente CEO |
+| D-1 | Estado canónico de G-TENANT: `en progreso` (`critico-consolidado.md:21`) vs `abierto` (`:327`). Elegir uno. | critico-consolidado.md | pendente CEO |
 | D-2 | Entra MFA/2FA en M2 o queda fuera. Hoy no existe; M8 lo cita como migration inexistente. | M8-cartera.md; [analise-oficial](../../engineering/analise-oficial-bun-elysia-better-auth.md) (2FA backlog pós-E1) | pendente CEO + CTO |
 | D-3 | Verificación de e-mail obligatoria antes de membership. Decisión del dueño: exigir. Implementado en `59e4c37` (`EMAIL_NOT_VERIFIED`); adaptador de proveedor pendiente (ADR-018). | ADR-001; backlog M2-3 | decidido (dueño); proveedor pendiente CTO |
 | D-4 | Roles de plataforma: `superadmin` (docs) vs `platform_operator` (`roles.ts:7`) vs `platform_support/finance/compliance` (`dashboard-plataforma-saas.md:40-46`). | [mapa-dashboards-completo.md:42](../../programa/mapa-dashboards-completo.md), [dashboards-personas.md:26](../../programa/dashboards-personas.md) | pendente CEO + CPO |

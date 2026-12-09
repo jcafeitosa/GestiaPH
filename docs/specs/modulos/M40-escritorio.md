@@ -7,7 +7,7 @@ Jurisdição aplicável: `CO` (interface e dados locais). Ver "## Jurisdição (
 Evidência verificada:
 - Sessão web por cookie `gestiaph`: `apps/api/src/auth/auth.ts:28`.
 - Rotas de sessão e auth: `apps/api/src/app.ts:117` (`GET /v1/session/memberships`), `:120` (`POST /v1/session/active-coproperty`), `:177` (`/api/auth/*`).
-- Tabelas `session` e `user` de Better Auth: `apps/api/src/db/auth-schema.ts:4,16`.
+- Tabelas `session` e `user` de Better Auth: `apps/api/src/db/auth-schema.ts`.
 - Sem role de desktop em `apps/api/src/auth/roles.ts:6-19`.
 
 ## 1. Escopo
@@ -16,7 +16,7 @@ Entra (GA objetivo): cliente desktop para DB-A e DB-B com login na mesma conta d
 
 Painel "Asistente" (M19) lateral: fora do GA até G-AGENT-OS e G-IA (RN-4). Quando liberado, segue as regras de M42.
 
-Não entra: remote desktop (D-8 fora do escopo, sem Computer Use no cliente); conta cloud OpenBot e billing upstream (D-9); agentes CLI de terceiros (Codex, Claude Code) para P-ADM (D-10); substituir o app GestiaPH Campo na tablet de portaria (D-11). Computer Use entra no escopo (D-O2, ADR-023): execução só no contêiner do fork OpenBot no servidor (ADR-021), nunca no cliente; controles em §2 (G-CU-SEC, G-CU-LEGAL).
+Não entra: remote desktop (fora do escopo; Computer Use não roda no cliente, D-O2); conta cloud OpenBot e billing upstream (D-9); agentes CLI de terceiros (Codex, Claude Code) para P-ADM (D-10); substituir o app GestiaPH Campo na tablet de portaria (D-11). Computer Use entra no escopo (D-O2, ADR-023): execução só no contêiner do fork OpenBot no servidor (ADR-021), nunca no cliente; controles em §2 (G-CU-SEC, G-CU-LEGAL).
 
 Público: P-ADM e P-COP (desktop). Shell: DB-A (`/director`) e DB-B (`/admin`), ambos sem rota no `apps/web/src/App.tsx:57-71` (ver M14).
 
@@ -86,7 +86,7 @@ RN-2: Lista de copropiedades é o conjunto de memberships. Sem membership, a cop
 RN-3: Notificação traz só o tenant ativo e não traz conteúdo de PQRS (ex.: "Tiene una PQRS nueva"). [INFERÊNCIA] a validar com DP e Legal (Ley 1581).
 RN-4: Asistente (M19) fica desligado enquanto G-AGENT-OS e G-IA estiverem abertos. Sem IA GA no escritório.
 RN-5: Build sem assinatura válida não é publicada. Fonte: G-DESKTOP-CLIENT.
-RN-6: Build do cliente não contém binário de Computer Use. Computer Use roda só no contêiner do fork OpenBot no servidor (ADR-021), sob G-CU-SEC e G-CU-LEGAL (D-8).
+RN-6: Build do cliente não contém binário de Computer Use. Computer Use roda só no contêiner do fork OpenBot no servidor (ADR-021), sob G-CU-SEC e G-CU-LEGAL (D-O2; ADR-023).
 RN-7: Sem segredo Wompi ou DIAN em disco. Só token de sessão.
 RN-8: Vista web embebida só para domínios da allowlist `*.gestiaph` (D-7).
 RN-9: Agente não tem sessão de desktop. Ação HUMAN_ONLY não é executada por agente em nenhuma via (M42, ADR-019 §3).
@@ -95,7 +95,7 @@ RN-11: Troca de copropiedad limpa cache local do tenant anterior.
 
 ## 5. Modelo de dados
 
-Sem tabela nova. Reuso de `session` e `user` de Better Auth (`apps/api/src/db/auth-schema.ts:4,16`).
+Sem tabela nova. Reuso de `session` e `user` de Better Auth (`apps/api/src/db/auth-schema.ts`).
 
 Planejado (não implementado):
 

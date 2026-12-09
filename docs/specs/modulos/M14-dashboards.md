@@ -24,7 +24,7 @@ Público: L0 operador GestiaPH (`/platform`, DB-0); L1 administradora (`/directo
 
 | Gate | Estado | Efeito em M14 | Evidência |
 | --- | --- | --- | --- |
-| G-TENANT | `en progreso` | Sem RLS real nos widgets; nenhum dado real de conjunto antes do gate. | `docs/programa/critico-consolidado.md:25,80` |
+| G-TENANT | `abierto` | Sem RLS real nos widgets; nenhum dado real de conjunto antes do gate. | `docs/programa/critico-consolidado.md:21` |
 | G-OBS-DASHBOARD | `abierto` | Widgets de saúde e de uso (M37) com PII; bloqueia RN-8 e §7. | `critico-consolidado.md:54`; R37 em `:175` |
 | G-PLATFORM-ADMIN | `abierto` | Shell DB-0 e sessão de suporte L0 sem papéis separados. | `critico-consolidado.md:63`; `docs/programa/dashboard-plataforma-saas.md` |
 | G-COUNCIL-SHELL | `doc cumplido` | Papéis e API E0 do DB-D documentados; implementação só como fixture. | `critico-consolidado.md:47`; `docs/product/personas-consejo-roles-rbac.md` |
@@ -299,7 +299,7 @@ Objeções do Crítico:
 | ID | Objeção | Fonte | Condição de fechamento |
 | --- | --- | --- | --- |
 | C-1 | Widget de observabilidade e de uso pode exibir PII. | R37, `critico-consolidado.md:175`; G-OBS-DASHBOARD `:54` | Mascaramento e retenção (D-6) antes de RN-8. |
-| C-2 | Resumo DB-D retorna widgets de fixture; não pode virar dado real sem RLS. | `handlers.ts:35-47`; `critico-consolidado.md:25` | G-TENANT e D-8. |
+| C-2 | Resumo DB-D retorna widgets de fixture; não pode virar dado real sem RLS. | `handlers.ts:35-47`; `critico-consolidado.md:21` | G-TENANT e D-8. |
 | C-3 | Painel único com "todas mis copropiedades" facilita acesso indevido. | `debate-cpo.md:134` | RN-2, RN-3, T-2, T-3. |
 | C-4 | Promessa de "dashboard 90 días" ou paridade M14 antes de GA. | `debate-ccs.md:346,350` | Copy restrita a informe operativo até GA. |
 | C-5 | Dashboard com moeda COP fixa. | `dashboards-personas.md:153` | D-5 e RN-5. |
@@ -308,7 +308,7 @@ Objeções do Crítico:
 Conflitos de fonte (registro: `docs/programa/registro-conflitos/M10a19.md`):
 - G-FISC e G-PAY: `abierto` (D-O3 §3; `critico-consolidado.md:31-32` `en progreso` vs `:86-87` `abierto`).
 - Duplicação em `dashboards-personas.md`: seções M1–M30 e M1–M14 repetidas (linhas 6–7 e 40–45 com 73–78); widgets repetidos. Só uma ocorrência é citada aqui.
-- Estado de G-TENANT: `abierto` (D-O3 §3; `critico-consolidado.md:25,80` `en progreso` vs `:109,127` e `:327`).
+- Estado de G-TENANT: `abierto` (D-O3 §3; `critico-consolidado.md:21` `en progreso` vs `:109,127` e `:327`).
 
 ## 12. Perguntas abertas
 

@@ -5,7 +5,7 @@ Estado de evidencia: `parcial`. Existen rutas reales de configuración de mercha
 
 Gates:
 - G-PAY: `en progreso` (`docs/programa/critico-consolidado.md:32`). Bloquea GA de pagos E4/E6. Falta contrato/KYC piloto Wompi y titular NIT (Judge D1).
-- G-TENANT: `en progreso` (`docs/programa/critico-consolidado.md:25,80,109`). Bloquea GA E3 (mapa `critico-consolidado.md:151`: E3 M8, M9 = GO mock / NO-GO cobro real).
+- G-TENANT: `abierto` (`docs/programa/critico-consolidado.md:21`). Bloquea GA E3 (mapa `critico-consolidado.md:151`: E3 M8, M9 = GO mock / NO-GO cobro real).
 - G-FISC: `en progreso` (`docs/programa/critico-consolidado.md:31`). Recibo ≠ factura electrónica. Bloquea GA E4.
 - G-LEGAL-MKT: `en progreso` (`docs/programa/critico-consolidado.md:27`). Copy de pagos, recibo y límites de comisión.
 
@@ -42,7 +42,7 @@ Jurisdicción: `CO` (implementación actual). Brasil (`BR`) fuera del sistema (D
 | Gate / ADR | Estado | Qué bloquea | Fuente |
 | --- | --- | --- | --- |
 | G-PAY | `en progreso` | GA de pagos E4/E6; contrato Wompi, KYC piloto, titular NIT | `docs/programa/critico-consolidado.md:32` |
-| G-TENANT | `en progreso` | Cualquier cobro real E3 (RLS de dominio no existe) | `docs/programa/critico-consolidado.md:25,80,109,151` |
+| G-TENANT | `abierto` | Cualquier cobro real E3 (RLS de dominio no existe) | `docs/programa/critico-consolidado.md:21` |
 | G-FISC | `en progreso` | Comprobante y reversos en E4 | `docs/programa/critico-consolidado.md:31` |
 | G-LEGAL-MKT | `en progreso` | Copy de pagos, límites y comisiones | `docs/programa/critico-consolidado.md:27` |
 | ADR-002 | `accepted` | Flujo de pago: webhook persistente antes de 200, idempotencia en dos capas | `docs/architecture/adr/ADR-002-wompi-payment-flow.md:36-38` |
@@ -59,7 +59,7 @@ Matriz planeada. `✔` = permitido, `✖` = no permitido, `✔ propia unidad` = 
 | Crear intent de pago (`POST /v1/payments/intents`) | ✔ propia unidad | ✖ | ✖ | ✖ | ✖ | No existe |
 | Ver estado de su intent (`GET /v1/payments/intents/:id`) | ✔ propia unidad | ✔ coproperty | ✔ coproperty | ✔ consolidado sin detalle PII | ✖ | No existe |
 | Firmar checkout (`POST /v1/payments/wompi/checkout-signature`) | ✖ (solo vía intent, D-7) | ✖ | ✖ | ✖ | ✖ | Sin RBAC; acepta `amountInCents` del cuerpo (`apps/api/src/payments/wompi-routes.ts:55-64`) |
-| Recibir evento (`POST /v1/webhooks/wompi`) | ✖ | ✖ | ✖ | ✖ | ✔ con checksum | Valida checksum; no persiste (`wompi-routes.ts:98-115`) |
+| Recibir evento (`POST /v1/webhooks/wompi`) | ✖ | ✖ | ✖ | ✖ | ✔ con checksum | Valida checksum; persiste idempotente (`wompi-routes.ts:100-156`); sin mapeo a PaymentIntent |
 | Reverso con motivo | ✖ | ✖ | ✔ con motivo y auditoría | ✖ | ✖ | No existe; `[PENDENTE-ASESOR]` (RN-10) |
 | Configurar credenciales por copropiedad | ✖ | ✔ (solo cuenta NIT del conjunto) | ✖ | ✖ | ✖ | No existe (`coproperty_wompi_credentials` planeado) |
 
@@ -76,7 +76,7 @@ Reglas:
 - **RN-1** Monto y referencia se generan en la API a partir de cargos de M8, nunca desde el cliente. Fuente: `docs/engineering/integracion-wompi.md:71` ("Monto y referencia siempre generados en API"). Hoy el endpoint de firma acepta `amountInCents` y `reference` del cuerpo (`apps/api/src/payments/wompi-routes.ts:55-64`): **brecha**, ver C-7.
 - **RN-2** Estados internos planeados: `pending`, `approved`, `declined`, `voided`, `error`. Estado crudo de Wompi guardado en `wompi_status` en mayúsculas (`APPROVED`, `DECLINED`, `VOIDED`, `ERROR`, y `PENDING` en ADR-002). Casing interno pendiente: `D-4`.
 - **RN-3** El webhook no escribe cartera directamente. Publica por outbox y el consumidor de M8 aplica (`docs/architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md:19-21`; `docs/programa/debates/debate-sd.md:34-36`).
-- **RN-4** Checksum inválido: `403 invalid_checksum` sin cambios en base (`apps/api/src/payments/wompi-routes.ts:104-106`). Se persiste el evento y se responde `200` solo después del commit; si falla la persistencia, la respuesta no es `200` para que Wompi reintente (`docs/architecture/adr/ADR-002-wompi-payment-flow.md:38`; Wompi reintenta si la respuesta no es `200`, máximo 3 veces en 24 horas, [Wompi, Eventos](https://docs.wompi.co/docs/colombia/eventos/)). Hoy responde 200 sin persistir (`wompi-routes.ts:108-115`): **brecha crítica**, ver C-1.
+- **RN-4** Checksum inválido: `403 invalid_checksum` sin cambios en base (`apps/api/src/payments/wompi-routes.ts:122-123`). Se persiste el evento y se responde `200` solo después del commit; si falla la persistencia, la respuesta no es `200` para que Wompi reintente (`docs/architecture/adr/ADR-002-wompi-payment-flow.md:38`; Wompi reintenta si la respuesta no es `200`, máximo 3 veces en 24 horas, [Wompi, Eventos](https://docs.wompi.co/docs/colombia/eventos/)). Hoy persiste idempotente (`wompi-routes.ts:137-149`, LF-41 `2392002`); fallo de persistencia responde 500 `persist_failed`. Mapeo a PaymentIntent/ledger pendiente (C-1).
 - **RN-5** Idempotencia en dos capas (ADR-002:36-37):
   - Capa de evento: `payment_webhook_events` con unicidad por `(provider, dedupe_key)`. El cuerpo de Wompi no trae un identificador de evento (cuerpo: `event`, `data`, `environment`, `signature`, `timestamp`, `sent_at`). `dedupe_key` propuesto = `event` + `data.transaction.id` + `data.transaction.status` + `timestamp`. Decisión pendiente: `D-5` / Q-8.
   - Capa de liquidación: una sola `payment_settlements` por `wompi_transaction_id` con `APPROVED` (ADR-002:37).
@@ -90,7 +90,7 @@ Reglas:
 
 ## 5. Modelo de datos
 
-Todas las tablas son planeadas. Hoy no existe ninguna (`apps/api/src/db/schema.ts`; migraciones solo `0000_better_auth_core.sql` y `0001_tenant_rls.sql`).
+Todas las tablas son planeadas. Hoy no existe ninguna (`apps/api/src/db/schema.ts`; migraciones `0000`–`0009` sin tablas de pagos de cartera; sólo `wompi_webhook_events`).
 
 `payment_intents` (planeado)
 | Columna | Tipo | Nulo | PII | Notas |
@@ -214,11 +214,11 @@ Evidencia (`real` o `parcial` con path:line):
 - `apps/api/src/payments/wompi-routes.ts:12-20`: `wompi_not_configured` 503.
 - `apps/api/src/payments/wompi-routes.ts:22-42`: merchant-config.
 - `apps/api/src/payments/wompi-routes.ts:44-78`: checkout-signature; `:55-64` valida `reference` y `amountInCents` entero positivo.
-- `apps/api/src/payments/wompi-routes.ts:80-116`: webhook.
+- `apps/api/src/payments/wompi-routes.ts:100-156`: webhook.
 - `apps/api/src/payments/wompi-routes.ts:87-90`: `invalid_json`; `:91-97`: `invalid_event_shape`.
 - `apps/api/src/payments/wompi-routes.ts:98-103`: header `X-Event-Checksum` y verificación.
 - `apps/api/src/payments/wompi-routes.ts:104-106`: `403 invalid_checksum`.
-- `apps/api/src/payments/wompi-routes.ts:108`: `TODO(cartera): map envelope.data.transaction → PaymentIntent + ledger`.
+- `apps/api/src/payments/wompi-routes.ts:137-149`: persistencia idempotente en `wompi_webhook_events`; error → `500 persist_failed`. Mapeo a PaymentIntent/ledger no implementado (sin código).
 - `apps/api/src/payments/wompi-routes.ts:109-115`: `200 { received, event, status }` sin escritura.
 - `apps/api/src/wompi/webhook.ts:4-13`: `readPath` (propiedades variables del evento).
 - `apps/api/src/wompi/webhook.ts:29-42`: checksum SHA-256 de propiedades + `timestamp` + secreto de eventos.
@@ -300,7 +300,7 @@ Decisiones (`D-n`):
 Pendiente asesor legal (sin decisión en este documento): retención de pagos, reembolsos y chargebacks, responsabilidad, Habeas Data del pagador, tipo de cuestionario PCI, tratamiento de reversos con DIAN (ver Q-4, Q-5, Q-10).
 
 Objeciones del Crítico (`C-n`):
-- C-1 Webhook 200 sin persistencia = pérdida silenciosa de pagos aprobados (`wompi-routes.ts:108-115`; `debate-critic.md` C4). Bloquea GA.
+- C-1 Webhook sin persistencia = pérdida silenciosa de pagos aprobados (`debate-critic.md` C4, histórico; persistencia corregida en LF-41). Falta mapeo a cartera; bloquea GA.
 - C-2 `WOMPI_ENV` cae en sandbox por defecto (`config.ts:28-30`). Riesgo de cobro en ambiente incorrecto.
 - C-3 Colisión de ID: `docs/programa/catalogo-modulos.md:251` asigna "M21 — Wompi titular" a `M21-seguridad-conjunto.md` (seguridad OPS); `debate-cso.md:17` pide renumeración. Este módulo usa M9.
 - C-4 Titular D1 vs conta administradora (`modulo-cambio-administradora.md:306`). Ver D-2.
@@ -323,7 +323,7 @@ Objeciones del Crítico (`C-n`):
 
 ## 13. Riscos e dependências (máx 5)
 
-1. Webhook sin persistencia: pago aprobado en Wompi no se refleja en cartera (`wompi-routes.ts:108`). Depende de D-3.
+1. Webhook sin persistencia: pago aprobado en Wompi no se refleja en cartera (persistido en `wompi_webhook_events`; falta mapeo a cartera, `wompi-routes.ts:137-149`). Depende de D-3.
 2. Monto y referencia aceptados del cliente (`wompi-routes.ts:55-64`): permite firmar montos arbitrarios. Depende de D-7.
 3. Credenciales globales por entorno (`config.ts:21-25`) y `WOMPI_ENV` con default sandbox (`config.ts:28-30`): sin separación por copropiedad (G-PAY, D1).
 4. Sin RLS real ni RBAC en rutas de pago (G-TENANT; `app.ts:179-184`).

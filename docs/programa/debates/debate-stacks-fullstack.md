@@ -98,7 +98,7 @@ references:
 
 - **`apps/web`:** **Vite + React 19 + TypeScript**.
 - **TanStack Query** para `/v1`; sem Redux global.
-- Rutas por persona: `/platform`, `/director`, `/admin`, `/contador`, `/login` ([modelo-clientes-dashboards](../../modelo-clientes-dashboards-integrados.md)).
+- Rutas por persona: `/platform`, `/director`, `/admin`, `/contador`, `/login` ([modelo-clientes-dashboards](../modelo-clientes-dashboards-integrados.md)).
 - Shell layouts M14 compartidos por rol; widgets por módulo M1–M39 faseados.
 
 ### Crítico

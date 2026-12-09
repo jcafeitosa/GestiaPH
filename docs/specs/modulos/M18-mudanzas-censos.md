@@ -23,7 +23,7 @@ Fora do sistema: ver seção 14 (cada item com D-n).
 | Gate | Estado (fonte) | Efeito em M18 | Dono |
 |---|---|---|---|
 | G-LEGAL-OPS | `abierto` ([critico-consolidado.md:43](../../programa/critico-consolidado.md)) | Plantillas de aviso, reglas de multa e cualquier cobrança ligada a mudanza ou mascota só com acta; bloqueia GA de M22 e M25. | Legal + CPO |
-| G-TENANT | `abierto` (D-O3 §3; `en progreso` em [critico-consolidado.md:25](../../programa/critico-consolidado.md) vs `abierto` em `:327`; D-3) | Tabelas com dado de censo só com RLS por `coproperty_id` e teste de fuga cross-tenant em CI (T-6). | CTO |
+| G-TENANT | `abierto` (D-O3 §3; `en progreso` em [critico-consolidado.md:21](../../programa/critico-consolidado.md) vs `abierto` em `:327`; D-3) | Tabelas com dado de censo só com RLS por `coproperty_id` e teste de fuga cross-tenant em CI (T-6). | CTO |
 | G-DPA-BIO | `abierto` (D-O3 §3; `abierto` em [critico-consolidado.md:71,92,123](../../programa/critico-consolidado.md) vs `en progreso` em `:133`; D-4) | Placas, vacunas, fotos de mascota e ocupación são dado pessoal; retenção e base legal pendentes. | Legal + CPO |
 | G-HW-OEM | `abierto` (D-O3 §3; `en progreso` em [M3-porteria.md:16](M3-porteria.md); gate sem dossiê datado) | QR de camión (M18-2) não sai de lab sem hardware validado. | CTO |
 | G-LEGAL-COBRANZA | `en progreso` (gates) | Checklist de morosidad em salida (M18-3) depende do fluxo de cobrança. | Legal |
@@ -64,7 +64,7 @@ Regras:
 
 ## 5. Modelo de datos (planejado)
 
-Todas as tabelas têm `coproperty_id` (RLS, ADR-001), `country_code char(2)` e `created_at`. Estado do repo: só `coproperties`, `memberships` e `management_companies` existem (`apps/api/src/db/schema.ts:11,29,50`). `unit` é planejado em M1 (`M1-directorio.md:74`).
+Todas as tabelas têm `coproperty_id` (RLS, ADR-001), `country_code char(2)` e `created_at`. Estado do repo: existem `management_companies`, `coproperties`, `memberships` e, desde `0003`, `unit`, `person`, `unit_membership` (`apps/api/src/db/schema.ts`). M18 não tem tabelas próprias.
 
 `move_request`
 | Campo | Tipo | Nulo | PII | Notas |
@@ -157,8 +157,8 @@ Transversais:
 | Item | Evidência | Estado |
 |---|---|---|
 | Papéis RBAC | `apps/api/src/auth/roles.ts:9,11-13,16,18-19` | real |
-| RLS de tenant (base) | `apps/api/src/db/schema.ts:5-8`; `apps/api/db/migrations/0001_tenant_rls.sql:1-3` | parcial (G-TENANT) |
-| Tabelas base | `apps/api/src/db/schema.ts:11,29,50` (`management_companies`, `coproperties`, `memberships`) | real |
+| RLS de tenant (base) | `apps/api/src/db/schema.ts`; `apps/api/db/migrations/0001_tenant_rls.sql:1-3` | parcial (G-TENANT) |
+| Tabelas base | `apps/api/src/db/schema.ts` (`management_companies`, `coproperties`, `memberships`) | real |
 | `unit`, `vehicle`, `pet`, `occupancy`, `move_*` | ausentes em `schema.ts` e em `apps/api/db/migrations/` | não existe (confirmado por grep) |
 | Rotas de mudança/censo | `apps/api/src/app.ts`: sem rota `move`, `census`, `pets`, `vehicles`, `moves` | não existe (confirmado por grep) |
 | Contratos | `packages/contracts/src/` (reservations, security, tenant, workforce, council, finance, governance, operations): sem contrato de mudança/censo | não existe |
@@ -205,7 +205,7 @@ Não há debate formal de M18 em `docs/programa/debates/`. A tabela abaixo é si
 Decisões (D-n):
 - D-1 Prioridade do módulo: product (`modulo-mudanzas-censos.md`) põe solicitud, aprovação e QR em P1; catálogo (`catalogo-modulos.md:55`) põe M18 em P2. Fonte de sequência, não limite. Estado: `pendente CEO`. Nenhuma escolha silenciosa.
 - D-2 ID M7: catálogo usa M7 para Reservas (linhas 33, 39 e 41, ID repetido); product M18 usa M7 para parqueadero. Resolvido por D-O3 §5: M7 = Reservas; parqueadero perde o ID e recebe novo ID livre (LotFontes). Estado: `resolvido`.
-- D-3 G-TENANT: `en progreso` (`critico-consolidado.md:25`) vs `abierto` (`critico-consolidado.md:327`). Resolvido por D-O3 §3: `abierto`.
+- D-3 G-TENANT: `en progreso` (`critico-consolidado.md:21`) vs `abierto` (`critico-consolidado.md:327`). Resolvido por D-O3 §3: `abierto`.
 - D-4 G-DPA-BIO: `abierto` (`critico-consolidado.md:71,92,123`) vs `en progreso` (`critico-consolidado.md:133`). Resolvido por D-O3 §3: `abierto`. Base legal segue em D-5 (`pendente asesor`).
 - D-5 Valores legais (cupo, antelación, paz y salvo, retenção): sem fonte no repo. Estado: `pendente asesor`.
 - D-6 Depósito: registro manual (product); integração de cobrança fora do módulo (D-10). Estado: `pendente CEO` (confirmar).

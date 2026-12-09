@@ -184,7 +184,7 @@ Eventos objetivo post-E0: `first_visitor_checkin`, `pqrs_created`.
 
 CS abre caso tipo `M31` y sigue módulo producto:
 
-[modulo-cambio-administradora.md](../../product/modulo-cambio-administradora.md)
+[modulo-cambio-administradora.md](../product/modulo-cambio-administradora.md)
 
 #### CS — checklist resumido
 
@@ -306,9 +306,9 @@ Tiempos de respuesta: ver tabla en [debate-ccs.md](debates/debate-ccs.md) (ronda
 - [Wireframes M31](wireframes-texto-m31-traspaso-administradora.md)
 - [Blueprint tenant RLS](../architecture/blueprint-tenant-rls.md)
 
-- [Blueprint RLS](../../architecture/blueprint-tenant-rls.md)
-- [Empresa administradora](../../product/modulo-empresa-administradora.md)
-- [M28 Directorio](../../product/modulo-directorio-administradoras-licenciadas.md)
+- [Blueprint RLS](../architecture/blueprint-tenant-rls.md)
+- [Empresa administradora](../product/modulo-empresa-administradora.md)
+- [M28 Directorio](../product/modulo-directorio-administradoras-licenciadas.md)
 
 - [modulo-cambio-administradora.md](../product/modulo-cambio-administradora.md) (M31)
 - [mercado-inicial-colombia.md](../product/mercado-inicial-colombia.md)

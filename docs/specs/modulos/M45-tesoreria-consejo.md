@@ -20,7 +20,7 @@ Fontes: [modulo-tesoreria-consejo-fondos-m45.md](../../product/modulo-tesoreria-
 | D-R1 (análise de receitas) | `pendente CEO + CTO` | Escopo de receitas e fundos sem decisão; Specs de receitas ficam `bloqueado` | [analise-receitas-condominio.md](../../programa/analise-receitas-condominio.md) (D-R1) |
 | G-FIN-RECON | `doc cumplido` (`:45`) | Conciliação de M45 com M35 exige GA de M35 após piloto de banco | `critico-consolidado.md:45` |
 | G-FISC | `en progreso` (`:31`) | Movimento de fundo com efeito fiscal depende de habilitação | `critico-consolidado.md:31` |
-| G-TENANT | `en progreso` (`:25`); `abierto` na tabela de hitos (`:327`) | Sub-ledger por tenant e RLS | `.github/workflows/ci.yml:63` |
+| G-TENANT | `abierto` (`:25`); `abierto` na tabela de hitos (`:327`) | Sub-ledger por tenant e RLS | `.github/workflows/ci.yml:63` |
 | G-PAY | `en progreso` (`:32`) | Titular da conta de pagamento do conjunto (C-4) | `critico-consolidado.md:32` |
 | M36 em PostgreSQL | pendente (slice M35/M36) | `ApprovalRecord` real não existe; fixture apenas | `apps/api/src/modules/domain/dev-fixtures.ts:7-18` |
 

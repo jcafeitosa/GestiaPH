@@ -12,7 +12,7 @@ Gates do cluster: **G-MARKETPLACE**, **G-ADS**, **G-MEDIA**. Dependência transv
 
 | Gate | Dimensão | Estado canônico proposto | Estado na tabela fonte (conflitos) | Dono | Dependência externa |
 | --- | --- | --- | --- | --- | --- |
-| G-TENANT (pré-requisito) | Segurança multi-tenant | `en progreso` | `en progreso` (critico-consolidado.md:25); `abierto` (:80, :109, :127, :327) | CTO (outro cluster) | Nenhuma; CI e staging internos |
+| G-TENANT (pré-requisito) | Segurança multi-tenant | `abierto` | `en progreso` (critico-consolidado.md:21); `abierto` (:80, :109, :127, :327) | CTO (outro cluster) | Nenhuma; CI e staging internos |
 | G-LEGAL-MSA (pré-requisito) | Contratos SaaS | `abierto` | `abierto` (:28, :83, :130, :330) — sem conflito | Legal + CFO | Asesor CO redige MSA (acta-engagement-asesor-legal-co.md E4) |
 | G-LEGAL-MKT (dependência) | Marketing, claims, patrocínio, menores | `en progreso` (engagement autorizado; sem dictamen) | `en progreso` (:27, :129); `abierto` (:82, :110, :329) | Legal + CMO | [EXTERNO] asesor CO; escopo atual não cobre patrocínio nem menores (C-1) |
 | G-MARKETPLACE | Vitrine, directorio, catálogo (M27, M28, M30) | `abierto` | Dono: "CCO + Legal" (:93, :340) vs "Legal + CPO" (:67, :120). GA: "M27–M28" (:67, :120) vs "M27 + M30 listados" (:93); debate-cco:147 exclui M28 | CCO (dono), CPO, Legal | [EXTERNO] asesor CO; G-LEGAL-MSA |

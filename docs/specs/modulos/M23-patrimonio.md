@@ -93,9 +93,9 @@ RBAC real por rol en M23: **no implementado**. Depende de G-TENANT.
 
 ## 5. Modelo de datos
 
-Hoy no existe tabla de activos en Postgres. `apps/api/src/db/schema.ts` solo define compañías, copropiedades y membresías (`schema.ts:11`, `:29`, `:50`). Las tablas siguientes son **planeadas**.
+Hoy no existe tabla de activos en Postgres. `apps/api/src/db/schema.ts` no define tabla de activos (tablas de tenant, unidades, personas, coeficientes y eventos existen; ver `data-model.md`). Las tablas siguientes son **planeadas**.
 
-Clave de tenant: `coproperty_id uuid not null` en todas las tablas de dominio, con RLS por `current_setting('app.coproperty_id')` ([ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md); `schema.ts:6-7`). `country_code` (ISO 3166-1 alfa-2, valor `CO` en esta fase) en toda entidad con valor o regla de jurisdicción.
+Clave de tenant: `coproperty_id uuid not null` en todas las tablas de dominio, con RLS por `current_setting('app.coproperty_id')` ([ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md); `schema.ts`). `country_code` (ISO 3166-1 alfa-2, valor `CO` en esta fase) en toda entidad con valor o regla de jurisdicción.
 
 ### 5.1 `assets` (planeado)
 
@@ -202,11 +202,11 @@ Consumidores escriben solo en sus tablas y en `processed_event`; dedupe por `eve
 | Elemento | Path:line | Evidencia |
 |---|---|---|
 | Ficha de activo, ruta, tabla y componente | Búsqueda `asset\|activo\|patrimon` sin resultados en `apps/api/src`, `packages/contracts/src`, `apps/web/src` | ausente |
-| Tabla `assets` | `apps/api/src/db/schema.ts:11`, `:29`, `:50` (solo compañías, copropiedades, membresías) | ausente |
+| Tabla `assets` | `apps/api/src/db/schema.ts`, `:29`, `:50` (solo compañías, copropiedades, membresías) | ausente |
 | Rutas `assets` | `apps/api/src/app.ts` sin ruta de activos | ausente |
 | Contrato de activo | `packages/contracts/src/`: sin schema de activos | ausente |
 | Roles | `apps/api/src/auth/roles.ts:9-12`, `:16-18` | real |
-| Helper de sesión por tenant | `apps/api/src/db/schema.ts:6-7` | real (helper); RLS de dominio no implementado (G-TENANT) |
+| Helper de sesión por tenant | `apps/api/src/db/schema.ts` | real (helper); RLS de dominio no implementado (G-TENANT) |
 | `WorkTask` sin relación con activo | `apps/api/src/modules/domain/dev-fixtures.ts:70-84` | fixture |
 
 Lacunas reales: sin tabla, sin ruta, sin contrato, sin RBAC de M23, sin vínculo `asset_id` en OT.

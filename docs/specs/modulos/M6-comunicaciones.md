@@ -21,7 +21,7 @@ Esta especificação não é parecer jurídico. Regras de Ley 2300, retenção e
 | G-LEGAL-COMMS-HORARIO | `abierto` | Avisos de crise (`crisis`) e franjas fora de cobrança. Bloqueia CM-3 em tudo além de cobrança | `critico-consolidado.md:77`; `docs/programa/gates/cluster-juridico-privacidade.md:83`; conflito com `plataforma-comunicaciones-notificaciones-eventos.md:140-141` ("Aplicado no desenho (ADR-019)") (D-2) |
 | G-COMMS-RETENCION | `abierto` | Sem prazo de retenção de eventos, entregas e logs. Bloqueia GA de CM-2 | `critico-consolidado.md:78`; `cluster-juridico-privacidade.md:84` |
 | G-LEGAL-WHATSAPP | `abierto` | ToS Meta para cliente não oficial, Habeas opt-in e runbook de sessão. Bloqueia CM-4 e a promessa "WhatsApp incluido" no MSA | `critico-consolidado.md:51`; `cluster-juridico-privacidade.md:57`; `docs/architecture/adr/ADR-010-whatsapp-baileys.md` |
-| G-TENANT | `en progreso` (l.25) e `abierto` (l.327) | RLS por `coproperty_id` inexistente no código. Bloqueia GA E1–E6 | `critico-consolidado.md:25` e `:327` (estados divergentes no mesmo arquivo) |
+| G-TENANT | `abierto` (l.25) e `abierto` (l.327) | RLS por `coproperty_id` inexistente no código. Bloqueia GA E1–E6 | `critico-consolidado.md:21` e `:327` (estados divergentes no mesmo arquivo) |
 | G-LEGAL-PQRS | `en progreso` (l.30) e `abierto` (l.332) | Fluxo de avisos gerados por PQRS (M6-2) e confirmação ao residente | `critico-consolidado.md:30`, `:332`; E1 em `:149` |
 | G-OPS | `en progreso` | Runbook de crise (GAP-23) e SLA de portería. Entra no modo `crisis` | `critico-consolidado.md:33`, `:88`; `docs/ops/playbook-comunicacion-crisis-ph.md` |
 | G-LEGAL-MKT | `en progreso` (l.27) e `abierto` (l.329) | Copy de avisos sem claim normativo. Copy interina vencida em `docs/product/copy-marketing-interino-es-co.md` (`valid_until` 2026-03-31) | `critico-consolidado.md:27`, `:329` |
@@ -214,7 +214,7 @@ Decisões:
 | D-7 | Canal WhatsApp: ADR-010 (Baileys, `accepted`) vs `debate-integracoes.md` R4 (BSP / Cloud API). | `ADR-010`; `debate-integracoes.md:162-199` | `pendente CEO` |
 | D-8 | Quem coleta e responde pelo opt-in de WhatsApp: conjunto, administração ou GestiaPH. | `cluster-juridico-privacidade.md` Rodada 4, item 14 | `pendente asesor` |
 | D-9 | Identidade de IDs: M6 aparece 3 vezes no catálogo (`catalogo-modulos.md:32,38,40`) com cabeçalhos M1–M14, M1–M31 e M1–M40. M24 é "Proveedores" no catálogo (`:61`) e WhatsApp em `debate-integracoes.md`. M21 é "Seguridad" em `debate-cso.md` e "integrações main" em `debate-coo.md:11`. | `catalogo-modulos.md`; debates citados | `pendente CEO` |
-| D-10 | Isolamento por `coproperty_id` com RLS e teste de vazamento antes de produção. | `critico-consolidado.md:25`; ADR-020 §4 | `aceita` (engenharia; depende de G-TENANT) |
+| D-10 | Isolamento por `coproperty_id` com RLS e teste de vazamento antes de produção. | `critico-consolidado.md:21`; ADR-020 §4 | `aceita` (engenharia; depende de G-TENANT) |
 | D-11 | Outbox antes de qualquer envio (RN-2). | `plataforma-…eventos.md` §5; G-COMMS-PLATFORM | `aceita` (engenharia; critério do gate) |
 | D-12 | Patrocínio fora de avisos críticos, default desligado (RN-10). | `debate-cco.md:52,215` (aceito pelo CEO) | `aceita` |
 | D-13 | Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou canal brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |

@@ -83,7 +83,7 @@ RBAC por colaborador o proveedor (solo tareas asignadas): **planeado, no impleme
 
 ## 5. Modelo de datos
 
-Hoy no existe tabla de tareas ni de OT en Postgres. `apps/api/src/db/schema.ts` solo tiene `managementCompanies`, `coproperties` y `memberships`. Las tablas siguientes son **planeadas**.
+Hoy no existe tabla de tareas ni de OT en Postgres. `apps/api/src/db/schema.ts` no tiene tabla de tareas ni OT. Las tablas siguientes son **planeadas**.
 
 Clave de tenant: `coproperty_id uuid not null` en todas las tablas de dominio, con RLS por `current_setting('app.coproperty_id')` ([ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md)). `country_code` (ISO 3166-1 alfa-2, valor `CO`) en entidades con valor o regla de jurisdicción.
 

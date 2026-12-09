@@ -40,7 +40,7 @@ Público e atores: `platform_operator` (L0); `director` e `helpdesk_admin` (L1, 
 | Gate | Estado (fonte) | Efeito sobre M33 | Dono |
 | --- | --- | --- | --- |
 | G-SAC-TIER | `en progreso` (`critico-consolidado.md:73`, `:125`) | Bloqueia GA de M33 sem waiver. Cobre matriz de escalamiento, PII mascarada em L0 e retenção por tier. | CPO + CTO |
-| G-TENANT | `abierto` (regra D-O3 3; `en progreso` em `critico-consolidado.md:25`, `:80`, `:109`, `:127`; `abierto` em `:327`). Ver D-6. | RLS e teste de fuga entre tenants são pré-requisito de qualquer cola L0/L1/L2 real. | CTO |
+| G-TENANT | `abierto` (regra D-O3 3; `en progreso` em `critico-consolidado.md:21`, `:80`, `:109`, `:127`; `abierto` em `:327`). Ver D-6. | RLS e teste de fuga entre tenants são pré-requisito de qualquer cola L0/L1/L2 real. | CTO |
 | G-OPS | `en progreso` (`critico-consolidado.md:33`) | Condiciona E1 e a cobertura P0 (roster, drill). | Ops |
 | G-PLATFORM-ADMIN | `abierto` (`critico-consolidado.md:63`) | Papéis L0 separados de L1/L2, sessão de suporte auditada e API `platform/*`. | CTO + Crítico |
 | G-COMPLIANCE-AUDIT | `en progreso` (`critico-consolidado.md:79`) | Trilha de auditoria para sessão de suporte (M34). | CPO + Legal |

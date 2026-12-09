@@ -29,7 +29,7 @@ Público: P-ADM (copropiedad), administradora saliente, administradora entrante 
 | Parte | Quién inicia | Papel hoy en el código | Papel planeado | Acceso después del corte |
 | --- | --- | --- | --- | --- |
 | Copropiedad (P-ADM) | Sí: presidente del consejo + administrador PH, o acta | `presidente_consejo`, `admin_ph` (`apps/api/src/auth/roles.ts:6-19`) | Confirma y ratifica | Sin cambio de datos |
-| Administradora saliente | No (solo confirma o rechaza) | Sin papel específico; vínculo único por conjunto (`schema.ts:33-35`) | `director` o `admin_ph` confirma consentimiento | Lectura por ventana de co-visibilidad (D-3); sin UPDATE/DELETE |
+| Administradora saliente | No (solo confirma o rechaza) | Sin papel específico; vínculo único por conjunto (`schema.ts`) | `director` o `admin_ph` confirma consentimiento | Lectura por ventana de co-visibilidad (D-3); sin UPDATE/DELETE |
 | Administradora entrante | Sí, vía invitación | Sin papel específico | `director` con permiso de onboarding | Lectura y escritura tras corte |
 | Consejo / revisor | Ratifica (quórum en D-8) | `consejero`, `revisor_fiscal` (`roles.ts:6-19`) | Consulta de acta y de corte | Según rol |
 
@@ -55,9 +55,9 @@ Estados (planeado): técnicos `DRAFT → BLOCKED_CONSENT → DATA_EXPORT → FIS
 ## 5. Modelo de datos
 
 Real:
-- `coproperties.managementCompanyId` NOT NULL (`apps/api/src/db/schema.ts:33-35`; `apps/api/db/migrations/0000_better_auth_core.sql:3`). Contradice el documento producto («nullable solo en P-AUTO», [modulo-cambio-administradora](../../product/modulo-cambio-administradora.md) l.190). D-2.
-- `managementCompanies` (`schema.ts:11-27`); `memberships` con `managementCompanyId` (`schema.ts:50-81`; migración `0000_better_auth_core.sql:17`).
-- Policy RLS de `coproperties`: `coproperties_tenant_isolation` (`schema.ts:40`; `apps/api/db/migrations/0001_tenant_rls.sql:8`), que filtra por `app.coproperty_id`.
+- `coproperties.managementCompanyId` NOT NULL (`apps/api/src/db/schema.ts`; `apps/api/db/migrations/0000_better_auth_core.sql:3`). Contradice el documento producto («nullable solo en P-AUTO», [modulo-cambio-administradora](../../product/modulo-cambio-administradora.md) l.190). D-2.
+- `managementCompanies` (`schema.ts`); `memberships` con `managementCompanyId` (`schema.ts`; migración `0000_better_auth_core.sql:17`).
+- Policy RLS de `coproperties`: `coproperties_tenant_isolation` (`schema.ts`; `apps/api/db/migrations/0001_tenant_rls.sql:8`), que filtra por `app.coproperty_id`.
 
 Planeado (no existe, sin migración):
 
@@ -112,7 +112,7 @@ Disponibilidad: la ventana de cutover es nocturna (ccs R4, [debate-ccs](../../pr
 ## 9. Estado real en el repo (evidencia)
 
 - Sin rota, job, tabla, contrato ni teste de traspaso. Grep en `apps/` y `packages/` por `admin-transfer`, `administradora_transfer`, `migration_admin`, `coproperty_management_history`, `user_coproperty_membership`, `fiscal_period` sin resultados.
-- `apps/api/src/db/schema.ts:33-35`: `management_company_id` NOT NULL.
+- `apps/api/src/db/schema.ts`: `management_company_id` NOT NULL.
 - `apps/api/src/tenant/rls.ts:31-46`: `withTenantContext`; `:41` define `app.management_company_id`.
 - `apps/api/src/tenant/dev-store.ts:4` (`DEV_MANAGEMENT_COMPANY_ID`) y `:17-47`: fixture con una sola administradora (datos de prueba).
 - `apps/api/src/auth/roles.ts:6-19`: papeles sin administradora saliente ni entrante.
