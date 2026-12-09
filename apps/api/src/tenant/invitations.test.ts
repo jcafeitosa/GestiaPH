@@ -99,28 +99,28 @@ const adminHeaders = { ...as(adminA, adminEmail), "x-coproperty-id": coA };
 const steps: Step[] = [
   {
     name: "create",
-    path: "/v1/invitations",
+    path: "/v1/memberships/invitations",
     headers: adminHeaders,
     body: { email: inviteeEmail, roles: ["residente"] },
     save: "tok",
   },
-  { name: "create duplicate pending", path: "/v1/invitations", headers: adminHeaders, body: { email: inviteeEmail, roles: ["residente"] } },
+  { name: "create duplicate pending", path: "/v1/memberships/invitations", headers: adminHeaders, body: { email: inviteeEmail, roles: ["residente"] } },
   {
     name: "create by non-admin",
-    path: "/v1/invitations",
+    path: "/v1/memberships/invitations",
     headers: { ...as(memberA, memberEmail), "x-coproperty-id": coA },
     body: { email: `x-${suffix}@test.local`, roles: ["residente"] },
   },
-  { name: "create with platform role", path: "/v1/invitations", headers: adminHeaders, body: { email: `y-${suffix}@test.local`, roles: ["platform_operator"] } },
-  { name: "accept unverified e-mail", path: "/v1/invitations/accept", headers: as(invitee, inviteeEmail, false), body: { token: "{{tok}}" } },
-  { name: "accept other e-mail", path: "/v1/invitations/accept", headers: as(otherUser, otherEmail), body: { token: "{{tok}}" } },
-  { name: "accept unknown token", path: "/v1/invitations/accept", headers: as(invitee, inviteeEmail), body: { token: "x".repeat(40) } },
-  { name: "accept expired", path: "/v1/invitations/accept", headers: as(invitee, expiredEmail), body: { token: expiredToken } },
-  { name: "accept swept", path: "/v1/invitations/accept", headers: as(invitee, expiredEmail), body: { token: sweptToken } },
-  { name: "accept already member", path: "/v1/invitations/accept", headers: as(memberA, memberEmail), body: { token: memberToken } },
-  { name: "accept ok", path: "/v1/invitations/accept", headers: as(invitee, inviteeEmail), body: { token: "{{tok}}" } },
-  { name: "accept again", path: "/v1/invitations/accept", headers: as(invitee, inviteeEmail), body: { token: "{{tok}}" } },
-  { name: "accept without session", path: "/v1/invitations/accept", body: { token: "{{tok}}" } },
+  { name: "create with platform role", path: "/v1/memberships/invitations", headers: adminHeaders, body: { email: `y-${suffix}@test.local`, roles: ["platform_operator"] } },
+  { name: "accept unverified e-mail", path: "/v1/memberships/invitations/accept", headers: as(invitee, inviteeEmail, false), body: { token: "{{tok}}" } },
+  { name: "accept other e-mail", path: "/v1/memberships/invitations/accept", headers: as(otherUser, otherEmail), body: { token: "{{tok}}" } },
+  { name: "accept unknown token", path: "/v1/memberships/invitations/accept", headers: as(invitee, inviteeEmail), body: { token: "x".repeat(40) } },
+  { name: "accept expired", path: "/v1/memberships/invitations/accept", headers: as(invitee, expiredEmail), body: { token: expiredToken } },
+  { name: "accept swept", path: "/v1/memberships/invitations/accept", headers: as(invitee, expiredEmail), body: { token: sweptToken } },
+  { name: "accept already member", path: "/v1/memberships/invitations/accept", headers: as(memberA, memberEmail), body: { token: memberToken } },
+  { name: "accept ok", path: "/v1/memberships/invitations/accept", headers: as(invitee, inviteeEmail), body: { token: "{{tok}}" } },
+  { name: "accept again", path: "/v1/memberships/invitations/accept", headers: as(invitee, inviteeEmail), body: { token: "{{tok}}" } },
+  { name: "accept without session", path: "/v1/memberships/invitations/accept", body: { token: "{{tok}}" } },
   { name: "switch by non-member", path: "/v1/session/active-coproperty", headers: as(otherUser, otherEmail), body: { coproperty_id: coB } },
   { name: "switch by member", path: "/v1/session/active-coproperty", headers: as(invitee, inviteeEmail), body: { coproperty_id: coA } },
   { name: "switch without session", path: "/v1/session/active-coproperty", body: { coproperty_id: coA } },
@@ -155,7 +155,7 @@ console.log(JSON.stringify(out));
 async function runRace(): Promise<Result[]> {
   const stdout = await runChild(`
 const headers = { "content-type": "application/json", ...${JSON.stringify(as(racer, raceEmail))} };
-const accept = () => app.handle(new Request("http://localhost/v1/invitations/accept", {
+const accept = () => app.handle(new Request("http://localhost/v1/memberships/invitations/accept", {
   method: "POST", headers, body: JSON.stringify({ token: ${JSON.stringify(raceToken)} }),
 }));
 const responses = await Promise.all([accept(), accept()]);
@@ -245,7 +245,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
   });
 
   test("accept by a different e-mail is refused", () => {
-    expect(results["accept other e-mail"]).toMatchObject({ status: 403, body: { error: "invitation_email_mismatch" } });
+    expect(results["accept other e-mail"]).toMatchObject({ status: 404, body: { error: "invitation_not_found" } });
   });
 
   test("unknown, expired, and already-used tokens get 404, 410, 409", () => {
@@ -270,7 +270,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
   });
 
   test("accept by an existing member is refused and rolls back: the invitation stays pending", async () => {
-    expect(results["accept already member"]).toMatchObject({ status: 409, body: { error: "already_member" } });
+    expect(results["accept already member"]).toMatchObject({ status: 409, body: { error: "membership_exists" } });
     const [inv] = await db
       .select({ status: membershipInvitations.status })
       .from(membershipInvitations)

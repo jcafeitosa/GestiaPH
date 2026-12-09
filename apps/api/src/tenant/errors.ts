@@ -112,18 +112,13 @@ export const tenantErrors = {
     message: "Ya existe una invitación pendiente para este correo en esta copropiedad.",
     status: 409,
   },
-  invitationEmailMismatch: {
-    code: "invitation_email_mismatch",
-    message: "La invitación fue enviada a otro correo electrónico.",
-    status: 403,
-  },
   emailNotVerified: {
     code: "email_not_verified",
     message: "Verifica tu correo electrónico antes de aceptar la invitación.",
     status: 403,
   },
-  alreadyMember: {
-    code: "already_member",
+  membershipExists: {
+    code: "membership_exists",
     message: "Ya perteneces a esta copropiedad.",
     status: 409,
   },

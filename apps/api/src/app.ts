@@ -155,8 +155,8 @@ export function createApp() {
     .post("/v1/session/active-coproperty", async ({ request }) =>
       handleSetActiveCoproperty(request),
     )
-    .post("/v1/invitations", ({ request }) => handleCreateInvitation(request))
-    .post("/v1/invitations/accept", ({ request }) => handleAcceptInvitation(request))
+    .post("/v1/memberships/invitations", ({ request }) => handleCreateInvitation(request))
+    .post("/v1/memberships/invitations/accept", ({ request }) => handleAcceptInvitation(request))
     .get("/v1/tenant/ping", async ({ request }) => handleTenantPing(request))
     .get("/v1/council/dashboard-summary", async ({ request }) =>
       handleCouncilDashboardSummary(request),

@@ -22,7 +22,7 @@ export function hashInvitationToken(token: string): string {
 }
 
 /**
- * POST /v1/invitations. Caller must be admin_ph in the active coproperty (X-Coproperty-Id).
+ * POST /v1/memberships/invitations. Caller must be admin_ph in the active coproperty (X-Coproperty-Id).
  * The token is returned once: no e-mail delivery exists yet, so the admin relays the accept link.
  * Only its SHA-256 hash is stored.
  */
@@ -103,7 +103,7 @@ export async function handleCreateInvitation(req: Request): Promise<Response> {
 }
 
 /**
- * POST /v1/invitations/accept. Requires a Better Auth session whose e-mail is verified (D-3) and equals the
+ * POST /v1/memberships/invitations/accept. Requires a Better Auth session whose e-mail is verified (D-3) and equals the
  * invitation's e-mail. The token is looked up through membership_invitation_by_token (SECURITY DEFINER, because no
  * tenant context exists yet). Accept, membership insert and audit row run in one tenant transaction: any failure
  * rolls back, leaving the invitation pending.
@@ -118,6 +118,8 @@ export async function handleAcceptInvitation(req: Request): Promise<Response> {
   const parsed = acceptInvitationBodySchema.safeParse(json);
   if (!parsed.success) return errorResponse("validationFailed");
 
+  if (!session.user.emailVerified) return errorResponse("emailNotVerified");
+
   const tokenHash = hashInvitationToken(parsed.data.token);
   const [row] = await db.execute<{
     id: string;
@@ -131,13 +133,13 @@ export async function handleAcceptInvitation(req: Request): Promise<Response> {
           from membership_invitation_by_token(${tokenHash})`,
   );
   if (!row) return errorResponse("invitationNotFound");
+  // Wrong identity gets the same answer as an unknown token, so the response does not reveal that the token exists.
+  if (session.user.email.trim().toLowerCase() !== row.email) return errorResponse("invitationNotFound");
   if (row.status === "expired") return errorResponse("invitationExpired");
   if (row.status !== "pending") return errorResponse("invitationNotPending");
 
   const now = new Date();
   if (new Date(row.expires_at).getTime() <= now.getTime()) return errorResponse("invitationExpired");
-  if (!session.user.emailVerified) return errorResponse("emailNotVerified");
-  if (session.user.email.trim().toLowerCase() !== row.email) return errorResponse("invitationEmailMismatch");
 
   const userId = session.user.id;
   try {
@@ -185,7 +187,7 @@ export async function handleAcceptInvitation(req: Request): Promise<Response> {
     if (outcome.kind === "not_pending") return errorResponse("invitationNotPending");
     return Response.json({ coproperty_id: row.coproperty_id, roles: outcome.roles }, { status: 201 });
   } catch (err) {
-    if (isUniqueViolation(err)) return errorResponse("alreadyMember");
+    if (isUniqueViolation(err)) return errorResponse("membershipExists");
     throw err;
   }
 }

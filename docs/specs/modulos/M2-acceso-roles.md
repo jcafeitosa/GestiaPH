@@ -111,7 +111,7 @@ Migrations: `apps/api/db/migrations/0000_better_auth_core.sql` y `0001_tenant_rl
 
 Todas las rutas de dominio pasan por `requireTenantContext` (`guard.ts:10-59`). Ninguna escritura financiera ni de pago en este módulo; `Idempotency-Key` no aplica.
 
-**Implementado con divergencia:** `POST /v1/invitations` y `POST /v1/invitations/accept` (admin_ph; 410 `invitation_expired`; 409 `already_member` en lugar de `membership_exists`). La ruta propuesta `/v1/memberships/invitations` y el código `membership_exists` quedan para decisión del dueño. Sigue planeado: `DELETE /v1/memberships/:user_id`, `GET /v1/platform/*` (platform_operator, G-PLATFORM-ADMIN).
+**Implementado:** `POST /v1/memberships/invitations` y `POST /v1/memberships/invitations/accept` (admin_ph; 410 `invitation_expired`; 409 `membership_exists`; identidad divergente responde 404 `invitation_not_found`, igual que un token desconocido). Sigue planeado: `DELETE /v1/memberships/:user_id`, `GET /v1/platform/*` (platform_operator, G-PLATFORM-ADMIN).
 
 ## 7. Eventos
 
