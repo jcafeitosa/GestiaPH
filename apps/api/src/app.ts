@@ -41,6 +41,7 @@ import {
 } from "./modules/operations/handlers.ts";
 import { handlePublicVendorBid } from "./modules/procurement/handlers.ts";
 import { handleContactRequest } from "./modules/public-contact/handlers.ts";
+import { clientKey, createFixedWindowLimiter } from "./modules/public-contact/rate-limit.ts";
 import {
   handleAgentCard,
   handleAuthorizationServerMetadata,
@@ -55,6 +56,7 @@ import {
 const wompiConfig = getWompiConfig();
 
 export function createApp() {
+  const contactLimit = createFixedWindowLimiter({ limit: 5, windowMs: 10 * 60_000 });
   return new Elysia({ name: "gestiaph-api" })
     .use(cors({ origin: [env.WEB_ORIGIN, env.PUBLIC_SITE_URL], credentials: true }))
     .use(openapi())
@@ -143,7 +145,16 @@ export function createApp() {
     )
     .get("/v1/pqrs", async ({ request }) => handleListPqrs(request))
     .post("/v1/pqrs", async ({ request }) => handleCreatePqrs(request))
-    .post("/v1/public/contact", async ({ request }) => handleContactRequest(request))
+    .post("/v1/public/contact", async ({ request }) => {
+      const retryMs = contactLimit.hit(clientKey(request));
+      if (retryMs !== null) {
+        return Response.json(
+          { error: "rate_limited", message: "Demasiadas solicitudes. Intente más tarde." },
+          { status: 429, headers: { "Retry-After": String(Math.ceil(retryMs / 1000)) } },
+        );
+      }
+      return handleContactRequest(request);
+    })
     .get("/v1/sac/tickets", async ({ request }) =>
       handleListSacTickets(request),
     )
