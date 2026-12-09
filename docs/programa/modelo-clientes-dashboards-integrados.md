@@ -1,3 +1,16 @@
+---
+title: Modelo clientes — dashboards integrados (DB-A / DB-B)
+status: accepted
+locale_producto: es-CO
+last_updated: 2026-12-08
+owner: COO
+note: M21–M26 = integraciones main (Wompi, DIAN, WhatsApp…); SLA ops usa M3–M7, M15–M17.
+references:
+  - dashboards-personas.md
+  - ../product/modulo-empresa-administradora.md
+  - ../product/departamento-administrativo-operaciones.md
+---
+
 # Dashboards integrados — administradora vs conjunto
 
 ## Todos son clientes GestiaPH — relaciones y dashboards
@@ -114,7 +127,6 @@ flowchart TB
   L2b --> L3
 ```
 
-
 ## 2. Perfiles vs capa de cliente
 
 | Perfil [P-*](../product/modelo-departamentos-perfil-cliente.md) | Capa dominante | Dashboard / app |
@@ -128,7 +140,6 @@ flowchart TB
 | **P-CAM** | **L2** (turno) | App **Campo** |
 
 Una **empresa administradora** es cliente L1; los **conjuntos que administra** son sus clientes operativos L2, pero cada conjunto sigue siendo **tenant aislado** (`coproperty_id` + RLS).
-
 
 ## 3. Shells de dashboard (diferenciación)
 
@@ -153,7 +164,6 @@ Una **empresa administradora** es cliente L1; los **conjuntos que administra** s
 | DB-B | «Copropiedad activa: [Nombre]» | Ranking mora de otras sedes (salvo drill-down link) |
 | DB-C | «Contabilidad · [Copropiedad]» | PQRS operativos |
 | DB-E | «Mi unidad» | Panel admin, ads no aprobados |
-
 
 ## 4. Integración (misma plataforma)
 
@@ -182,7 +192,6 @@ flowchart LR
   Lib --> Mod
   Mod --> API
 ```
-
 
 ## 5. Módulos por shell (mapa resumido)
 
@@ -213,7 +222,6 @@ Leyenda: **●** panel/menú principal · **◐** lectura o acción limitada · 
 
 Detalle por departamento: [modelo-departamentos-perfil-cliente.md](../product/modelo-departamentos-perfil-cliente.md).
 
-
 ## 6. Widgets integrados (roadmap post-P0)
 
 Además de W-A1–A6 y W-D1–D3 ([dashboards-personas](dashboards-personas.md)):
@@ -232,11 +240,9 @@ Además de W-A1–A6 y W-D1–D3 ([dashboards-personas](dashboards-personas.md))
 | W-E1 | DB-E | Próximo pago / saldo unidad | M8, M9 |
 | W-E2 | DB-E | Beneficios y parceiros aprobados | M30 |
 
-
 ## 7. M14 — módulo transversal
 
 **M14** no es solo «KPIs»: es el **motor de shells DB-0–F** — composición de layout, permisos por widget, y enlaces a módulos M1–M31. Implementación futura: `dashboard_layout` por rol + ámbito (`platform` | `management_company_id` | `copropiedad_id`).
-
 
 ## 7bis. SLA operación conjunto (COO — DB-A / DB-B)
 
@@ -250,7 +256,6 @@ Metas **configurables** por `coproperty_id`; copy marketing es-CO qualitativo ha
 | Cierre turno portería | Checklist completo antes relevo | Plantilla replicable N conjuntos |
 | Reserva — conflicto | Detección atómica; cola admin | Políticas vía [portfolio ops](../product/modulo-operacion-multi-sede.md) |
 
-
 ### Widgets operativos COO (extensión W-A*)
 
 | Widget | Fuente | SLA visual |
@@ -263,7 +268,6 @@ Metas **configurables** por `coproperty_id`; copy marketing es-CO qualitativo ha
 
 **Regla DB-B:** agregados **nunca** mezclan bitácora detallada de portería; siempre drill-down por `coproperty_id`.
 
-
 ## 8. Paquetes comerciales y shells
 
 | Paquete | Shells incluidos |
@@ -272,7 +276,6 @@ Metas **configurables** por `coproperty_id`; copy marketing es-CO qualitativo ha
 | Conjunto completo P-COP/P-AUTO | DB-B + DB-D opcional + apps |
 | Solo residentes | DB-E (licencia mínima conjunto) |
 
-
 ## 9. Gates y riesgos
 
 | Riesgo | Mitigación |
@@ -280,7 +283,6 @@ Metas **configurables** por `coproperty_id`; copy marketing es-CO qualitativo ha
 | Mezclar portfolio y sede en una vista | Rutas separadas DB-A / DB-B; Crítico UX-D5 |
 | Administradora ve unidad L3 sin base legal | Solo agregados; detalle unidad solo en DB-B con rol |
 | Copropiedad directa sin L1 | DB-A oculto; solo DB-B; M28 directorio para buscar administradora |
-
 
 ## Referencias
 
@@ -292,13 +294,6 @@ Metas **configurables** por `coproperty_id`; copy marketing es-CO qualitativo ha
 - [Catálogo M14](../programa/catalogo-modulos.md)
 - ADR-001 multi-tenant RLS
 
----
-
----
-title: Modelo de clientes y dashboards integrados
-status: draft
-locale_producto: es-CO
-
 ## Tipos de cliente (tracks onboarding)
 
 | Código | Cliente | `management_company_id` | Dashboard principal |
@@ -308,28 +303,12 @@ locale_producto: es-CO
 | **P-AUTO** | Conjunto autogestionado | No (`SELF`) | Consejo + operación interna |
 | **P-CTR** | Contratista / integrador (portería IoT) | Opcional | Acceso por conjunto delegado |
 
-
 ## Dashboards integrados (visión)
 
 - **L1:** salud del portafolio (onboarding %, PQRS SLA, M31 abiertos).
 - **Conjunto:** portería, PQRS, comunicaciones (módulos prioritarios mercado CO).
 - **CS interno GestiaPH:** cola única por track P-* y casos M31.
 
-
 ## Aislamiento
 
 Todo widget y métrica filtra por políticas en [blueprint RLS](../architecture/blueprint-tenant-rls.md).
-
----
-
----
-title: Modelo clientes — dashboards integrados (DB-A / DB-B)
-status: accepted
-locale_producto: es-CO
-last_updated: 2026-12-08
-owner: COO
-note: M21–M26 = integraciones main (Wompi, DIAN, WhatsApp…); SLA ops usa M3–M7, M15–M17.
-references:
-  - dashboards-personas.md
-  - ../product/modulo-empresa-administradora.md
-  - ../product/departamento-administrativo-operaciones.md
