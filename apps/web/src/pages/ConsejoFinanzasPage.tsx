@@ -3,11 +3,18 @@ import { useQuery } from "@tanstack/react-query";
 import { DevSessionPanel } from "../components/DevSessionPanel.tsx";
 import { fetchMonthClose } from "../api/finance.ts";
 import { esCO } from "../locales/es-CO.ts";
+import {
+  currentPeriodInBogota,
+  PERIOD_PATTERN,
+  PERIOD_REGEX,
+} from "../lib/format.ts";
 
 export function ConsejoFinanzasPage() {
   const t = esCO.finanzas;
-  const [period, setPeriod] = useState("2025-11");
-  const { data, isPending, isError, error, refetch } = useQuery({
+  const [period, setPeriod] = useState(currentPeriodInBogota);
+  const [draft, setDraft] = useState(period);
+  const draftValid = PERIOD_REGEX.test(draft);
+  const { data, isPending, isError } = useQuery({
     queryKey: ["finance", "month-close", period],
     queryFn: () => fetchMonthClose(period),
   });
@@ -20,23 +27,30 @@ export function ConsejoFinanzasPage() {
         className="dev-form"
         onSubmit={(e) => {
           e.preventDefault();
-          void refetch();
+          if (PERIOD_REGEX.test(draft)) setPeriod(draft);
         }}
       >
-        <label>
-          {t.period}
-          <input
-            value={period}
-            onChange={(e) => setPeriod(e.target.value)}
-            pattern="\d{4}-\d{2}"
-          />
-        </label>
-        <button type="submit">{t.load}</button>
+        <label htmlFor="fin-period">{t.period}</label>
+        <input
+          id="fin-period"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          pattern={PERIOD_PATTERN}
+          aria-invalid={!draftValid}
+          aria-describedby="fin-period-hint"
+          autoComplete="off"
+        />
+        <p id="fin-period-hint" className="meta">
+          {t.periodHint}
+        </p>
+        <button type="submit" disabled={!draftValid}>
+          {t.load}
+        </button>
       </form>
       {isPending && <p role="status">{t.loading}</p>}
       {isError && (
         <p className="error" role="alert">
-          {t.error} ({error.message})
+          {t.error}
         </p>
       )}
       {data && (

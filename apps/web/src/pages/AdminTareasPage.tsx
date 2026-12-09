@@ -19,11 +19,18 @@ export function AdminTareasPage() {
       </p>
       <DevSessionPanel />
       <p>{t.lead}</p>
+      {tasks.isError && (
+        <p className="error" role="alert">
+          {t.loadError}
+        </p>
+      )}
       {tasks.data && (
         <ul className="list-cards">
           {tasks.data.items.map((item) => (
             <li key={item.id} className="card">
-              <strong>{item.title}</strong> — {item.status} ({item.priority})
+              <strong>{item.title}</strong> —{" "}
+              {esCO.labels.taskStatus[item.status]} (
+              {esCO.labels.taskPriority[item.priority]})
             </li>
           ))}
         </ul>

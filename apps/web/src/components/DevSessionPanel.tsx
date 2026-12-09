@@ -1,15 +1,25 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import {
-  readDevSession,
-  writeDevSession,
-} from "../api/dev-session.ts";
+import { useId, useState } from "react";
+import { readDevUserId, writeDevUserId } from "../api/dev-session.ts";
+import { changeActiveCoproperty, getActiveCopropertyId } from "../auth/active-coproperty.ts";
 import { esCO } from "../locales/es-CO.ts";
 
+/** Renders only in development builds; production output carries no dev identity UI. */
 export function DevSessionPanel() {
+  if (!import.meta.env.DEV) return null;
+  return <DevSessionForm />;
+}
+
+function DevSessionForm() {
   const t = esCO.consejo;
   const qc = useQueryClient();
-  const [dev, setDev] = useState(readDevSession);
+  const [userId, setUserId] = useState(readDevUserId);
+  const [copropertyId, setCopropertyId] = useState(
+    () => getActiveCopropertyId() ?? "",
+  );
+  const id = useId();
+  const userInputId = `${id}-user`;
+  const copropertyInputId = `${id}-coproperty`;
 
   return (
     <details className="dev-panel">
@@ -18,30 +28,24 @@ export function DevSessionPanel() {
         className="dev-form"
         onSubmit={(e) => {
           e.preventDefault();
-          writeDevSession(dev.userId, dev.copropertyId);
-          void qc.invalidateQueries();
+          writeDevUserId(userId);
+          changeActiveCoproperty(qc, copropertyId);
         }}
       >
-        <label>
-          {t.devUser}
-          <input
-            value={dev.userId}
-            onChange={(e) =>
-              setDev((d) => ({ ...d, userId: e.target.value }))
-            }
-            autoComplete="off"
-          />
-        </label>
-        <label>
-          {t.devCoproperty}
-          <input
-            value={dev.copropertyId}
-            onChange={(e) =>
-              setDev((d) => ({ ...d, copropertyId: e.target.value }))
-            }
-            autoComplete="off"
-          />
-        </label>
+        <label htmlFor={userInputId}>{t.devUser}</label>
+        <input
+          id={userInputId}
+          value={userId}
+          onChange={(e) => setUserId(e.target.value)}
+          autoComplete="off"
+        />
+        <label htmlFor={copropertyInputId}>{t.devCoproperty}</label>
+        <input
+          id={copropertyInputId}
+          value={copropertyId}
+          onChange={(e) => setCopropertyId(e.target.value)}
+          autoComplete="off"
+        />
         <button type="submit">{t.saveDev}</button>
       </form>
     </details>
