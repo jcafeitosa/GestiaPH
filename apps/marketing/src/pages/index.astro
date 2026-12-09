@@ -25,6 +25,24 @@ const features = [
     text: "Soporte documental para sesiones y actas en borrador — validez según decisión del conjunto y su asesoría jurídica.",
   },
 ];
+
+const faq = [
+  {
+    question: "¿Para quién es GestiaPH?",
+    answer:
+      "Para administradoras de propiedad horizontal y conjuntos residenciales en Colombia. Su equipo y los residentes usan la misma plataforma, cada uno con su acceso.",
+  },
+  {
+    question: "¿GestiaPH emite la factura electrónica DIAN?",
+    answer:
+      "La facturación electrónica se integra con un proveedor tecnológico certificado, según la habilitación de su conjunto. Contabilidad y reportes quedan disponibles para su contador.",
+  },
+  {
+    question: "¿El comprobante de pago es una factura?",
+    answer:
+      "No. El comprobante de pago no reemplaza la factura electrónica DIAN, salvo configuración fiscal del conjunto.",
+  },
+];
 ---
 
 <PublicLayout
@@ -37,7 +55,7 @@ const features = [
       Gestión inteligente para tu copropiedad
     </h1>
     <p class="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground text-pretty">
-      Portería, PQRS con radicado, comunicaciones y cartera. Herramientas para administradoras y conjuntos en Colombia, con trazabilidad para su equipo.
+      Herramientas para administradoras y conjuntos en Colombia. Trazabilidad para que su equipo revise plazos y respuestas.
     </p>
     <div class="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
       <a href="/cadastro" class={buttonVariants({ size: "lg" })}>Crear cuenta</a>
@@ -61,6 +79,26 @@ const features = [
         ))
       }
     </ul>
+  </section>
+
+  <section aria-labelledby="preguntas" class="mx-auto max-w-3xl px-4 py-16">
+    <h2 id="preguntas" class="text-2xl font-semibold tracking-tight">Preguntas frecuentes</h2>
+    <div class="mt-8 divide-y rounded-xl border">
+      {
+        faq.map((item) => (
+          <details name="faq" class="group px-5 py-4">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 rounded-md">
+              {item.question}
+              <span aria-hidden="true" class="text-muted-foreground transition-transform group-open:rotate-45">+</span>
+            </summary>
+            <p class="mt-3 text-muted-foreground">{item.answer}</p>
+          </details>
+        ))
+      }
+    </div>
+    <p class="mt-6 text-sm text-muted-foreground">
+      Más detalles en <a href="/seguridad" class="text-primary underline-offset-4 hover:underline">seguridad</a> y <a href="/legal/privacidad" class="text-primary underline-offset-4 hover:underline">política de privacidad</a>.
+    </p>
   </section>
 
   <section aria-labelledby="cierre" class="mx-auto max-w-6xl px-4 py-16">
