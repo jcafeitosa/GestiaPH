@@ -1,0 +1,132 @@
+// GET /v1/session/memberships in production mode (dev auth off). The flag is read once at module load,
+// so the app runs in a child process. The child replaces Better Auth's getSession; the membership rows
+// are real Postgres rows, so the suite is gated on TEST_DATABASE_URL like the other DB suites.
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { eq, inArray } from "drizzle-orm";
+import { resolve } from "node:path";
+import { db } from "../db/client.ts";
+import { coproperties, managementCompanies, memberships, user } from "../db/schema.ts";
+
+const apiRoot = resolve(import.meta.dir, "../..");
+const appModule = resolve(import.meta.dir, "../app.ts");
+const authModule = resolve(import.meta.dir, "../auth/auth.ts");
+
+const mcId = crypto.randomUUID();
+const coA = crypto.randomUUID();
+const coB = crypto.randomUUID();
+const coOther = crypto.randomUUID();
+const userTwo = crypto.randomUUID();
+const userNone = crypto.randomUUID();
+const userOther = crypto.randomUUID();
+const userIds = [userTwo, userNone, userOther];
+
+type Membership = {
+  management_company_id: string;
+  coproperty_id: string;
+  coproperty_name: string;
+  roles: string[];
+};
+type CaseResult = {
+  status: number;
+  body: { memberships?: Membership[]; error?: string };
+};
+
+async function runProductionCases(): Promise<Record<string, CaseResult>> {
+  const cases = { twoMemberships: userTwo, noMemberships: userNone, noSession: null };
+  const script = `
+const { auth } = await import(${JSON.stringify(authModule)});
+const { createApp } = await import(${JSON.stringify(appModule)});
+auth.api.getSession = async ({ headers }) => {
+  const id = headers.get("x-test-user");
+  return id ? { user: { id }, session: { id: "test-session" } } : null;
+};
+const app = createApp();
+const cases = ${JSON.stringify(cases)};
+const out = {};
+for (const [name, id] of Object.entries(cases)) {
+  const res = await app.handle(
+    new Request("http://localhost/v1/session/memberships", { headers: id ? { "x-test-user": id } : {} }),
+  );
+  out[name] = { status: res.status, body: await res.json() };
+}
+console.log(JSON.stringify(out));
+`;
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value !== undefined && key !== "GESTIAPH_E0_DEV_AUTH") env[key] = value;
+  }
+  const proc = Bun.spawn([process.execPath, "-e", script], {
+    cwd: apiRoot,
+    env,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  expect(stderr).toBe("");
+  expect(exitCode).toBe(0);
+  return JSON.parse(stdout) as Record<string, CaseResult>;
+}
+
+describe.skipIf(!process.env.TEST_DATABASE_URL)("GET /v1/session/memberships (production)", () => {
+  let results: Record<string, CaseResult>;
+
+  beforeAll(async () => {
+    const now = new Date();
+    await db.insert(user).values(
+      userIds.map((id) => ({
+        id,
+        name: `Usuario ${id.slice(0, 8)}`,
+        email: `${id}@test.local`,
+        emailVerified: true,
+        createdAt: now,
+        updatedAt: now,
+      })),
+    );
+    await db.insert(managementCompanies).values({ id: mcId, legalName: "Membership test" });
+    await db.insert(coproperties).values([
+      { id: coA, managementCompanyId: mcId, displayName: "Conjunto Alfa", countryCode: "EC" },
+      { id: coB, managementCompanyId: mcId, displayName: "Conjunto Beta", countryCode: "EC" },
+      { id: coOther, managementCompanyId: mcId, displayName: "Conjunto Ajeno", countryCode: "EC" },
+    ]);
+    await db.insert(memberships).values([
+      { userId: userTwo, copropertyId: coA, managementCompanyId: mcId, roles: ["copropietario"] },
+      { userId: userTwo, copropertyId: coB, managementCompanyId: mcId, roles: ["admin_ph"] },
+      { userId: userOther, copropertyId: coOther, managementCompanyId: mcId, roles: ["copropietario"] },
+    ]);
+    results = await runProductionCases();
+  });
+
+  afterAll(async () => {
+    await db.delete(user).where(inArray(user.id, userIds));
+    await db.delete(managementCompanies).where(eq(managementCompanies.id, mcId));
+  });
+
+  test("a user with two memberships sees both, with coproperty names, and no other coproperty", () => {
+    expect(results.twoMemberships?.status).toBe(200);
+    const list = results.twoMemberships?.body.memberships ?? [];
+    expect(list).toHaveLength(2);
+    expect(list.map((m) => m.coproperty_id).sort()).toEqual([coA, coB].sort());
+    expect(list.find((m) => m.coproperty_id === coA)).toMatchObject({
+      coproperty_name: "Conjunto Alfa",
+      roles: ["copropietario"],
+    });
+    expect(list.find((m) => m.coproperty_id === coB)).toMatchObject({
+      coproperty_name: "Conjunto Beta",
+      roles: ["admin_ph"],
+    });
+  });
+
+  test("a user without memberships gets an empty list", () => {
+    expect(results.noMemberships?.status).toBe(200);
+    expect(results.noMemberships?.body).toEqual({ memberships: [] });
+  });
+
+  test("no session gets 401 unauthenticated", () => {
+    expect(results.noSession?.status).toBe(401);
+    expect(results.noSession?.body.error).toBe("unauthenticated");
+  });
+});

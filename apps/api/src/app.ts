@@ -1,6 +1,7 @@
 import { Elysia } from "elysia";
 import { cors } from "@elysiajs/cors";
 import { authMacro } from "./auth/session.ts";
+import { env } from "./env.ts";
 import { openapi } from "@elysiajs/openapi";
 import { createHealthBody } from "./health.ts";
 import {
@@ -67,13 +68,31 @@ import {
 
 const wompiConfig = getWompiConfig();
 
+// Client-side Elysia errors keep their default responses; every other error becomes a generic 500.
+const CLIENT_ERROR_CODES: Record<string, true> = {
+  INVALID_COOKIE_SIGNATURE: true,
+  INVALID_FILE_TYPE: true,
+  NOT_FOUND: true,
+  PARSE: true,
+  VALIDATION: true,
+};
+
 export function createApp() {
-  return new Elysia({ name: "gestiaph-api" })
-    .use(cors())
+  const app = new Elysia({ name: "gestiaph-api" })
+    .use(cors({ origin: env.WEB_ORIGIN, credentials: true }))
     .use(openapi())
     .use(authMacro)
-    .get("/health", () => createHealthBody())
-    .get("/v1/dev/auth-status", () => handleDevAuthStatus())
+    .onError({ as: "global" }, ({ code, error, request }) => {
+      if (CLIENT_ERROR_CODES[code] === true) return;
+      console.error(`[api] ${request.method} ${new URL(request.url).pathname} failed:`, error);
+      return Response.json(
+        { error: "internal", message: "Ocurrió un error interno. Intenta de nuevo más tarde." },
+        { status: 500 },
+      );
+    })
+    .get("/health", () => createHealthBody());
+  if (env.GESTIAPH_E0_DEV_AUTH) app.get("/v1/dev/auth-status", () => handleDevAuthStatus());
+  return app
     .get("/v1", () => ({
       name: "GestiaPH API",
       epic: "E0",

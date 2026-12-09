@@ -1,7 +1,7 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { auth } from "../auth/auth.ts";
-import { coproperties } from "../db/schema.ts";
-import { withTenantContext } from "./rls.ts";
+import { coproperties, memberships } from "../db/schema.ts";
+import { withTenantContext, withUserContext } from "./rls.ts";
 import { requireTenantContext } from "./guard.ts";
 import {
   getActiveCoproperty,
@@ -11,18 +11,68 @@ import {
 import { errorResponse } from "./errors.ts";
 import { activeCopropertyBodySchema } from "@gestiaph/contracts/tenant";
 import { isDevAuthEnabled, resolveUserIdFromRequest } from "./auth-dev.ts";
+import type { CopropertyRole } from "./types.ts";
 
-export function handleListMemberships(req: Request): Response {
-  const userOrErr = resolveUserIdFromRequest(req);
-  if (userOrErr instanceof Response) return userOrErr;
-  const rows = listMembershipsForUser(userOrErr);
-  return Response.json({
-    memberships: rows.map((m) => ({
+/**
+ * GET /v1/session/memberships. Dev auth reads the in-memory store. Production requires a Better Auth session and
+ * returns only that user's memberships. Membership rows are read under the user context (memberships_self_select).
+ * Each coproperty name is read inside its own tenant context, because coproperties_tenant_isolation hides the rest.
+ */
+export async function handleListMemberships(req: Request): Promise<Response> {
+  if (isDevAuthEnabled()) {
+    const userOrErr = resolveUserIdFromRequest(req);
+    if (userOrErr instanceof Response) return userOrErr;
+    const rows = listMembershipsForUser(userOrErr);
+    return Response.json({
+      memberships: rows.map((m) => ({
+        management_company_id: m.managementCompanyId,
+        coproperty_id: m.copropertyId,
+        roles: m.roles,
+      })),
+    });
+  }
+
+  const session = await auth.api.getSession({ headers: req.headers });
+  if (!session?.user) return errorResponse("unauthenticated");
+  const userId = session.user.id;
+
+  const rows = await withUserContext(userId, (tx) =>
+    tx
+      .select({
+        managementCompanyId: memberships.managementCompanyId,
+        copropertyId: memberships.copropertyId,
+        roles: memberships.roles,
+      })
+      .from(memberships)
+      .where(eq(memberships.userId, userId)),
+  );
+
+  const result: {
+    management_company_id: string;
+    coproperty_id: string;
+    coproperty_name: string;
+    roles: CopropertyRole[];
+  }[] = [];
+  for (const m of rows) {
+    const [co] = await withTenantContext(
+      { userId, copropertyId: m.copropertyId, managementCompanyId: m.managementCompanyId },
+      (tx) =>
+        tx
+          .select({ displayName: coproperties.displayName })
+          .from(coproperties)
+          .where(eq(coproperties.id, m.copropertyId))
+          .limit(1),
+    );
+    // Deleted after the membership read: the FK cascade removes its membership too.
+    if (!co) continue;
+    result.push({
       management_company_id: m.managementCompanyId,
       coproperty_id: m.copropertyId,
-      roles: m.roles,
-    })),
-  });
+      coproperty_name: co.displayName,
+      roles: m.roles as CopropertyRole[],
+    });
+  }
+  return Response.json({ memberships: result });
 }
 
 export async function handleSetActiveCoproperty(req: Request): Promise<Response> {
@@ -93,9 +143,10 @@ export async function handleTenantPing(req: Request): Promise<Response> {
   });
 }
 
+// Registered only when GESTIAPH_E0_DEV_AUTH=1 (see createApp).
 export function handleDevAuthStatus(): Response {
   return Response.json({
-    dev_auth: isDevAuthEnabled(),
+    dev_auth: true,
     better_auth: "e0_2_scaffold",
   });
 }

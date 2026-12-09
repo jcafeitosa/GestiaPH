@@ -5,6 +5,11 @@ import { eq } from "drizzle-orm";
 import { auth } from "../auth/auth.ts";
 import { db } from "./client.ts";
 import { coproperties, managementCompanies, memberships, user } from "./schema.ts";
+import { DEV_NODE_ENVS, env } from "../env.ts";
+
+if (DEV_NODE_ENVS[env.NODE_ENV] !== true) {
+  throw new Error(`seed.ts solo corre con NODE_ENV=development o test (actual: ${env.NODE_ENV})`);
+}
 
 const envPassword = process.env.SEED_DEV_PASSWORD;
 if (!envPassword || envPassword.length < 12) {

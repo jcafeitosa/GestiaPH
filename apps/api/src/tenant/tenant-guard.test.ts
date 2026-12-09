@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
+import { resolve } from "node:path";
 import { createApp } from "../app.ts";
 import {
   DEV_COPROPERTY_A,
@@ -8,16 +9,9 @@ import {
   resetDevTenantStore,
 } from "./dev-store.ts";
 
-const prevDevAuth = process.env.GESTIAPH_E0_DEV_AUTH;
-
+// GESTIAPH_E0_DEV_AUTH=1 comes from test/preload.ts.
 beforeEach(() => {
-  process.env.GESTIAPH_E0_DEV_AUTH = "1";
   resetDevTenantStore();
-});
-
-afterEach(() => {
-  if (prevDevAuth === undefined) delete process.env.GESTIAPH_E0_DEV_AUTH;
-  else process.env.GESTIAPH_E0_DEV_AUTH = prevDevAuth;
 });
 
 describe("E0 tenant guard", () => {
@@ -37,7 +31,7 @@ describe("E0 tenant guard", () => {
       }),
     );
     expect(res.status).toBe(403);
-    const body = (await res.json()) as any;
+    const body = (await res.json()) as { error?: string; message?: string };
     expect(body.error).toBe("forbidden_coproperty");
     expect(body.message).toContain("No tienes permiso");
   });
@@ -52,7 +46,7 @@ describe("E0 tenant guard", () => {
       }),
     );
     expect(res.status).toBe(200);
-    const body = (await res.json()) as any;
+    const body = (await res.json()) as { coproperty_id?: string };
     expect(body.coproperty_id).toBe(DEV_COPROPERTY_A);
   });
 
@@ -97,4 +91,39 @@ describe("E0 tenant guard", () => {
     const body = (await res.json()) as { code?: string; error?: { code?: string } };
     expect(JSON.stringify(body)).toContain("invalid_coproperty_id");
   });
+});
+
+// The flag is read once at module load, so the flag-off guard runs in a child process.
+test("without dev auth, the dev header does not authenticate the tenant guard", async () => {
+  const appModule = resolve(import.meta.dir, "../app.ts");
+  const script = `
+const { createApp } = await import(${JSON.stringify(appModule)});
+const res = await createApp().handle(new Request("http://localhost/v1/tenant/ping", {
+  headers: {
+    "x-dev-user-id": ${JSON.stringify(DEV_USER_ALPHA)},
+    "x-coproperty-id": ${JSON.stringify(DEV_COPROPERTY_A)},
+  },
+}));
+console.log(JSON.stringify({ status: res.status, body: await res.json() }));
+`;
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value !== undefined && key !== "GESTIAPH_E0_DEV_AUTH") env[key] = value;
+  }
+  const proc = Bun.spawn([process.execPath, "-e", script], {
+    cwd: resolve(import.meta.dir, "../.."),
+    env,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  expect(stderr).toBe("");
+  expect(exitCode).toBe(0);
+  const result = JSON.parse(stdout) as { status: number; body: { error?: string } };
+  expect(result.status).toBe(401);
+  expect(result.body.error).toBe("unauthenticated");
 });

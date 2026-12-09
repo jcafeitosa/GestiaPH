@@ -22,7 +22,6 @@ describe.skipIf(!enabled)("platform routes (Postgres)", () => {
   const operatorEmail = `operador.${operatorId}@test.local`;
   const streamId = `access:${operatorId}`;
   const reason = "Revisión de cobro reportado por el administrador";
-  const previousDevAuth = process.env.GESTIAPH_E0_DEV_AUTH;
   const app = createApp();
 
   function call(path: string, init: RequestInit & { userId?: string } = {}): Promise<Response> {
@@ -33,7 +32,6 @@ describe.skipIf(!enabled)("platform routes (Postgres)", () => {
   }
 
   beforeAll(async () => {
-    process.env.GESTIAPH_E0_DEV_AUTH = "1";
     const now = new Date();
     await db.insert(user).values([
       { id: operatorId, name: "Operador Prueba", email: operatorEmail, emailVerified: true, createdAt: now, updatedAt: now },
@@ -45,8 +43,6 @@ describe.skipIf(!enabled)("platform routes (Postgres)", () => {
   });
 
   afterAll(async () => {
-    if (previousDevAuth === undefined) delete process.env.GESTIAPH_E0_DEV_AUTH;
-    else process.env.GESTIAPH_E0_DEV_AUTH = previousDevAuth;
     await db.delete(user).where(sql`id in (${operatorId}, ${plainId})`);
   });
 

@@ -12,17 +12,47 @@ import { createOutboxSender, type VerificationEmail } from "./email-sender.ts";
 
 const apiRoot = resolve(import.meta.dir, "../..");
 
-test("NODE_ENV=production without a configured e-mail provider fails at boot", async () => {
+// The boot checks read these. A developer shell may export them, so each child starts without them.
+const BOOT_KEYS = ["GESTIAPH_E0_DEV_AUTH", "GMAIL_USER", "GMAIL_APP_PASSWORD", "EMAIL_FROM"];
+
+function bootEnv(overrides: Record<string, string>): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value !== undefined && !BOOT_KEYS.includes(key)) env[key] = value;
+  }
+  // Production boot builds the SQL client at load; the child never queries, so the URL needs no server.
+  return { ...env, DATABASE_URL: "postgres://unused@127.0.0.1:1/unused", ...overrides };
+}
+
+test("NODE_ENV=production without Gmail credentials fails at boot", async () => {
   const authModule = join(import.meta.dir, "auth.ts");
   const proc = Bun.spawn([process.execPath, "-e", `await import(${JSON.stringify(authModule)})`], {
     cwd: apiRoot,
-    env: { ...process.env, NODE_ENV: "production" },
+    env: bootEnv({ NODE_ENV: "production" }),
     stdout: "ignore",
     stderr: "pipe",
   });
   const [stderr, exitCode] = await Promise.all([new Response(proc.stderr).text(), proc.exited]);
   expect(exitCode).not.toBe(0);
   expect(stderr).toContain("EmailProviderNotConfiguredError");
+});
+
+test("NODE_ENV=production boots with the Gmail sender configured", async () => {
+  const authModule = join(import.meta.dir, "auth.ts");
+  const proc = Bun.spawn([process.execPath, "-e", `await import(${JSON.stringify(authModule)})`], {
+    cwd: apiRoot,
+    env: bootEnv({
+      NODE_ENV: "production",
+      GMAIL_USER: "bot@gmail.test",
+      GMAIL_APP_PASSWORD: "app-pass",
+      EMAIL_FROM: "GestiaPH <bot@gmail.test>",
+    }),
+    stdout: "ignore",
+    stderr: "pipe",
+  });
+  const [stderr, exitCode] = await Promise.all([new Response(proc.stderr).text(), proc.exited]);
+  expect(stderr).not.toContain("EmailProviderNotConfiguredError");
+  expect(exitCode).toBe(0);
 });
 
 describe.skipIf(!process.env.TEST_DATABASE_URL)("e-mail verification gates login (Postgres)", () => {

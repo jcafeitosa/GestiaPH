@@ -13,12 +13,13 @@
         "@elysiajs/openapi": "^1.4.17",
         "@gestiaph/contracts": "file:../../packages/contracts",
         "better-auth": "^1.7.30",
-        "drizzle-kit": "^0.31.11",
         "drizzle-orm": "^0.45.4",
         "elysia": "^1.4.32",
+        "nodemailer": "^10.6.5",
       },
       "devDependencies": {
         "@types/bun": "^1.4.5",
+        "drizzle-kit": "^0.31.11",
       },
     },
     "apps/marketing": {
@@ -829,6 +830,8 @@
     "node-mock-http": ["node-mock-http@1.0.5", "", {}, "sha512-KQyt/wLjG3TAc7DOUhpqWzgd4ERxR80JOlTK5VE5R1S12IaPVN5qkj4klBce9HPG1Njuup4Sb5bljaT34lIyjw=="],
 
     "node-releases": ["node-releases@2.0.67", "", {}, "sha512-qgSZT38oj+YV4qyFmdPQEGRFQRP1l8a0wccOECrcrdGl9KldZlCXrEz7uOviThiOWR1KyqiQYeLrf7M9xRi1bg=="],
+
+    "nodemailer": ["nodemailer@10.6.5", "", {}, "sha512-1ddDjFAIlMzUZv8U3Sfi8ajJetrJP1GBTDM2b6V6Kz9ootDcuuh/2hH5k59s3W27r6/egwAEU3i8ob9doNiE/g=="],
 
     "normalize-path": ["normalize-path@3.0.0", "", {}, "sha512-6eZs5Ls3WtCisHWp9S2GUy8dqkpGi4BVSz3GaqiE6ezub0512ESztXUwUB6C6IKbQkY2Pnb/mD4WYojCRwcwLA=="],
 

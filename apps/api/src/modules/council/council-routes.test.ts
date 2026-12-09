@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { createApp } from "../../app.ts";
 import {
   DEV_COPROPERTY_A,
@@ -9,16 +9,8 @@ import {
   resetDevTenantStore,
 } from "../../tenant/dev-store.ts";
 
-const prevDevAuth = process.env.GESTIAPH_E0_DEV_AUTH;
-
 beforeEach(() => {
-  process.env.GESTIAPH_E0_DEV_AUTH = "1";
   resetDevTenantStore();
-});
-
-afterEach(() => {
-  if (prevDevAuth === undefined) delete process.env.GESTIAPH_E0_DEV_AUTH;
-  else process.env.GESTIAPH_E0_DEV_AUTH = prevDevAuth;
 });
 
 describe("council DB-D summary", () => {
