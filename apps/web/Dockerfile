@@ -1,4 +1,4 @@
-FROM oven/bun:alpine AS build
+FROM oven/bun:1.4.5-alpine AS build
 WORKDIR /repo
 
 # Workspace manifests first, so the dependency layer caches independently of sources.
@@ -15,7 +15,7 @@ COPY packages/contracts packages/contracts
 COPY apps/web apps/web
 RUN bun run --cwd apps/web build
 
-FROM nginx:alpine
+FROM nginx:1.30-alpine
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
 COPY apps/web/public/health /usr/share/nginx/html/health

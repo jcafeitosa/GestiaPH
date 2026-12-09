@@ -1,4 +1,4 @@
-FROM oven/bun:alpine
+FROM oven/bun:1.4.5-alpine
 WORKDIR /repo
 
 # Root workspace manifests and the single bun.lock, so the image installs exactly the locked API dependencies.
@@ -11,8 +11,13 @@ COPY packages/openbot-plugin/package.json packages/openbot-plugin/
 # --ignore-scripts: skip the root postinstall (Graphify bootstrap), not needed at runtime.
 RUN bun install --frozen-lockfile --ignore-scripts --production
 
+# @gestiaph/contracts is a file: dependency resolved at runtime, so its sources ship with the API.
+COPY packages/contracts packages/contracts
+
 WORKDIR /repo/apps/api
 COPY apps/api/src ./src
+# Migrations are read relative to the working directory (db/migrations), used by the migrate service.
+COPY apps/api/db ./db
 
 ENV NODE_ENV=production
 ENV PORT=3000

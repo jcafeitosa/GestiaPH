@@ -33,7 +33,7 @@ if [[ -f "$secrets/acl" ]] && grep -qx "user $agent" "$secrets/acl"; then
 fi
 
 password="$(openssl rand -base64 32 | tr -d '\n=/+' | cut -c1-40)"
-image="eclipse-mosquitto:latest"
+image="eclipse-mosquitto:2"
 
 # mosquitto_passwd roda dentro da imagem oficial: o hash (PBKDF2) é o único valor gravado.
 docker run --rm -v "$secrets:/work" --entrypoint sh "$image" -c \

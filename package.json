@@ -20,9 +20,10 @@
     "postinstall": "bun scripts/ensure-graphify.mjs",
     "test:api": "bun test apps/api",
     "test:contracts": "bun test packages/contracts",
+    "typecheck:web": "tsc --noEmit -p apps/web",
     "build:web": "bun run --cwd apps/web build",
     "build:marketing": "bun run --cwd apps/marketing build",
-    "verify": "bun run graphify:check && bun run test:api && bun run test:contracts && bun run build:web && bun run compose:build",
+    "verify": "bun run graphify:check && bun run test:api && bun run test:contracts && bun run typecheck:web && bun run build:web && bun run compose:build",
     "ci:local": "bash scripts/ci-local.sh"
   },
   "repository": {

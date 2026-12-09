@@ -1,9 +1,15 @@
 # GestiaPH — stack de desenvolvimento local (não usar valores de .env.example em produção).
 name: ${COMPOSE_PROJECT_NAME:-gestiaph}
 
+x-api-build: &api-build
+  context: .
+  dockerfile: apps/api/Dockerfile
+
+x-database-url: &database-url ${DATABASE_URL:-postgres://${POSTGRES_USER:-gestiaph}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
+
 services:
   db:
-    image: postgres:alpine
+    image: postgres:19
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-gestiaph}
       POSTGRES_USER: ${POSTGRES_USER:-gestiaph}
@@ -20,20 +26,8 @@ services:
       start_period: 15s
     networks: [app]
 
-  redis:
-    image: redis:alpine
-    command: ["redis-server", "--save", "", "--appendonly", "no"]
-    ports:
-      - "127.0.0.1:6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
-    networks: [app]
-
   mqtt:
-    image: eclipse-mosquitto:latest
+    image: eclipse-mosquitto:2
     volumes:
       - ./infra/mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - ./infra/mqtt/secrets/passwd:/mosquitto/config/passwd:ro
@@ -43,36 +37,46 @@ services:
       - "127.0.0.1:1883:1883"
     networks: [app]
 
-  nats:
-    image: nats:2.15.3
-    command: ["-js", "-sd", "/data", "-m", "8222"]
-    volumes:
-      - nats-data:/data
-    ports:
-      - "127.0.0.1:4222:4222"
-    networks: [app]
-
-  api:
-    build:
-      context: .
-      dockerfile: apps/api/Dockerfile
+  migrate:
+    build: *api-build
+    command: ["bun", "run", "db:migrate"]
     environment:
-      PORT: "3000"
-      DATABASE_URL: ${DATABASE_URL:-}
-      REDIS_URL: ${REDIS_URL:-}
-      MQTT_BROKER: ${MQTT_BROKER:-}
-      GESTIAPH_VERSION: ${GESTIAPH_VERSION:-0.1.0}
-      GESTIAPH_E0_DEV_AUTH: ${GESTIAPH_E0_DEV_AUTH:-1}
-      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-}
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
-      WEB_ORIGIN: ${WEB_ORIGIN:-}
-      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
-      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
+      NODE_ENV: ${NODE_ENV:-development}
+      DATABASE_URL: *database-url
     depends_on:
       db:
         condition: service_healthy
-      redis:
+    restart: "no"
+    networks: [app]
+
+  api:
+    build: *api-build
+    environment:
+      PORT: "3000"
+      NODE_ENV: ${NODE_ENV:-development}
+      DATABASE_URL: *database-url
+      MQTT_BROKER: ${MQTT_BROKER:-}
+      GESTIAPH_VERSION: ${GESTIAPH_VERSION:-0.2.1}
+      GESTIAPH_E0_DEV_AUTH: ${GESTIAPH_E0_DEV_AUTH:-0}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:${WEB_PORT:-8080}}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:${WEB_PORT:-8080}}
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://localhost:4321}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:${WEB_PORT:-8080}}
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:${API_PORT:-3000}}
+      GMAIL_USER: ${GMAIL_USER:-}
+      GMAIL_APP_PASSWORD: ${GMAIL_APP_PASSWORD:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      WOMPI_ENV: ${WOMPI_ENV:?set WOMPI_ENV to sandbox or production}
+      WOMPI_PUBLIC_KEY: ${WOMPI_PUBLIC_KEY:-}
+      WOMPI_PRIVATE_KEY: ${WOMPI_PRIVATE_KEY:-}
+      WOMPI_INTEGRITY_SECRET: ${WOMPI_INTEGRITY_SECRET:-}
+      WOMPI_EVENTS_SECRET: ${WOMPI_EVENTS_SECRET:-}
+    depends_on:
+      db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:${API_PORT:-3000}:3000"
     healthcheck:
@@ -102,7 +106,6 @@ services:
 volumes:
   db-data:
   mqtt-data:
-  nats-data:
 
 networks:
   app:
