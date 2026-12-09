@@ -1,0 +1,4 @@
+# Root test runs (`bun test apps/api`, `bun test packages/contracts`) load the API preload that
+# provides the env defaults. `bun --cwd apps/api test` reads apps/api/bunfig.toml instead.
+[test]
+preload = ["./apps/api/test/preload.ts"]
