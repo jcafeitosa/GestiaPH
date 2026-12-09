@@ -54,11 +54,20 @@ Reglas para **M32** portal sin filtrar borradores ni datos prohibidos. El consej
 
 ## Criterio cierre R32 / G-ACCOUNTABILITY (doc)
 
+- [x] CPO: wireframes W-M32-2 alineados (2026-12-08).
+- [x] CFO: bloques financieros ligados a M13 paquete asamblea + [plantillas-rendicion-m32.md](plantillas-rendicion-m32.md).
+- [x] Parte C administradora → conjunto: [matriz-portal-transparencia-administradora-l2.md](matriz-portal-transparencia-administradora-l2.md).
+- [ ] Abogado CO: dictamen **GA** (piloto comercial); no bloquea doc ni E4 diseño.
+
 - [ ] Abogado CO marca **válido para piloto** (no vinculante hasta dictamen firmado).
 - [ ] CPO valida wireframes portal alineados a esta matriz.
 - [ ] CFO valida que bloques financieros coinciden con paquete M13 «asamblea».
 
 ## Referencias
+
+- [modulo-rendicion-cuentas-licitaciones.md](modulo-rendicion-cuentas-licitaciones.md) § A.4
+- [critico-revisao-m32-m34.md](../programa/critico-revisao-m32-m34.md) R32
+- [wireframes Parte B](../programa/wireframes-texto-m32-m34-governanca.md#parte-b--paridad-licitación-y-transparencia-gap-c04-doc)
 
 - [modulo-rendicion-cuentas-licitaciones.md](modulo-rendicion-cuentas-licitaciones.md) § A.4
 - [critico-revisao-m32-m34.md](../programa/critico-revisao-m32-m34.md) R32

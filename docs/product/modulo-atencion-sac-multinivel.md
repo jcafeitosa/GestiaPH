@@ -8,6 +8,7 @@
 
 | Nivel | De → Para | Cliente percibido | Ejemplos |
 | --- | --- | --- | --- |
+| **SAC-L0** | GestiaPH → clientes L1/L2 | «Soporte GestiaPH» | Caída plataforma, onboarding Wompi, factura SaaS, permisos `/director` — runbook [docs/ops/runbook-sac-l0.md](../ops/runbook-sac-l0.md) |
 | **SAC-L0** | GestiaPH → clientes L1/L2 | «Soporte GestiaPH» | Caída plataforma, onboarding Wompi, factura SaaS, permisos `/director` |
 | **SAC-L1** | Administradora → copropiedades/consejos | «Mesa [Administradora]» | Emergencia portfolio, cambio admin sede, capacitación staff conjunto |
 | **SAC-L2** | Copropiedad → residentes/copropietarios | «Servicio al residente» | App no entra, pago no reflejado, reservas, ruido (si no es PQRS formal) |
@@ -40,6 +41,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | Web in-app (widget) | DB-0, DB-A, DB-B | DB-A, DB-B | DB-B, DB-E |
 | Email | soporte@gestiaph.co | {admin}@{dominio} | conjunto@{dominio} |
+| WhatsApp (Baileys) | roadmap L0 | por administradora | por conjunto (M6) |
 | WhatsApp (BSP) | roadmap L0 | por administradora | por conjunto (M6) |
 | Teléfono / callback | cola ops | central administradora | portería / admin (horario) |
 | Chat en vivo | horario comercial L0 | horario L1 | opcional L2 |
@@ -122,6 +124,10 @@ Competidores ofrecen soporte por WhatsApp y PQRS; **pocos** separan **SAC SaaS B
 **G-SAC-TIER** — matriz escalamiento; PII en tickets L0 enmascarada; política retención Habeas Data por tier.
 
 ## Crítico (rodada CEO M33)
+
+- **Riesgos:** mezclar colas y filtrar datos entre conjuntos; soporte L0 sin auditoría lee mora residente.
+- **Evidencia faltante:** dictamen **G-LEGAL-WHATSAPP** (Baileys); runbook QR sesión L1/L2; runbook P1 SAC-L0.
+- **Decisión:** un bounded context `support` con `tier` + RLS; PQRS permanece en `operations`.
 
 - **Riesgos:** mezclar colas y filtrar datos entre conjuntos; soporte L0 sin auditoría lee mora residente.
 - **Evidencia faltante:** contrato BSP multi-tenant L1/L2; runbook P1 SAC-L0.

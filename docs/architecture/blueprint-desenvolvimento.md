@@ -1,8 +1,51 @@
 # Blueprint GestiaPH (CTO)
 
+Complementa [overview.md](overview.md) e o desenho integral [desenho-projeto-completo.md](desenho-projeto-completo.md) com **domínios**, **bounded contexts** e plano de implementação. Checklist Wompi (G-PAY): [checklist-onboarding-wompi-coproperty.md](../integrations/checklist-onboarding-wompi-coproperty.md).
+
 Complementa [overview.md](overview.md) com **domínios**, **bounded contexts** e plano de implementação.
 
 ## C4 — Contexto
+
+```mermaid
+flowchart TB
+  subgraph users [Usuarios]
+    PLT[Operador plataforma web DB-0]
+    ADM[Empresa administradora web]
+    RES[Apps Residente iOS Android]
+    PORT[Apps Campo iOS Android]
+    CONT[Contadores web]
+  end
+  subgraph gestiaph [GestiaPH]
+    API[apps/api]
+    MKT[apps/marketing Astro]
+    WEB[apps/web SPA]
+  end
+  subgraph external [Externos]
+    WOMPI[Wompi]
+    DIAN[DIAN / PT]
+    OEM[Hardware acceso]
+    MQTTb[MQTT broker]
+    GWS[Google Workspace]
+  end
+  subgraph gestiaph_side [GestiaPH canais]
+    WA[Baileys WA worker]
+    SIGN[GestiaPH Sign M36]
+  end
+  PLT --> WEB
+  ADM --> WEB
+  CONT --> WEB
+  MKT -.->|público| ADM
+  WEB --> API
+  RES --> API
+  PORT --> API
+  API --> WOMPI
+  API --> DIAN
+  API --> WA
+  API --> SIGN
+  API --> OEM
+  API --> MQTTb
+  API --> GWS
+```
 
 ```mermaid
 flowchart TB
@@ -46,8 +89,23 @@ flowchart TB
 | **workforce** | staff, turnos, tareas | `workforce/` |
 | **governance** | asambleas, actas | `governance/` |
 | **iot** | MQTT bridge, rules | `iot/` |
+| **media** | señalización indoor M20, manifests offline | `media/` |
+| **estate_ops** | seguridad M21, jurídico M22, patrimonio M23, proveedores M24, convivencia M25, seguros M26 | `estate_ops/` (subpackages por subdominio) |
+| **marketplace** | vitrine M27, directorio admin M28, campañas M29, beneficios M30 | `marketplace/` |
+| **transfer** | traspaso administradora M31, migración atómica, consentimientos | `transfer/` |
+| **accountability** | rendición periodo M32, licitaciones, portal transparencia | `accountability/` |
+| **support** | SAC multinivel M33, KB, SLAs por tier | `support/` |
+| **compliance** | checklists M34, audit log, privacidad 1581, conflictos interés | `compliance/` |
+| **finance_ops** | conciliación M35, tesorería L0/L1/L2 | `finance_ops/` |
+| **signatures** | flujos aprobación M36, adapters e-sign | `signatures/` |
+| **observability** | audit uso dashboard M37, métricas/trazas | `observability/` |
+| **integrations** | Google Workspace M38, otros adapters | `integrations/google/` |
+| **platform** | SaaS billing L1, console DB-0, support sessions, telemetría agregada | `platform/` |
+| **ai** (M19/M42/M40) | GAOS orchestrator, tools RLS, RAG, SSE | `ai/` |
 
 ## Multi-tenant e RLS
+
+Referência producto/CS (M31, `coproperty_management`, Wompi por conjunto): [blueprint-tenant-rls.md](blueprint-tenant-rls.md).
 
 ```mermaid
 sequenceDiagram
@@ -71,7 +129,20 @@ sequenceDiagram
 | `payment.settled` | payments | billing, accounting |
 | `access.granted` | access | operations timeline, workforce |
 | `invoice.dian.accepted` | accounting | billing, residente PDF |
+| `dian.supplier_invoice.received` | accounting | procurement M24, compliance M34 |
+| `dian.radian.event.acknowledged` | accounting (PT webhook) | CxP status, audit M34 |
+| `payroll.export.created` | workforce M39 | audit M34; download RH |
 | `pqrs.created` | operations | workforce tasks, notifications |
+| `admin_transfer.completed` | transfer | tenant RBAC, notifications L1/L2 |
+| `marketplace.listing.published` | marketplace | ads inventory, residente feed M30 |
+| `media.manifest.updated` | media | players MQTT / pull |
+| `accountability.period.submitted` | accountability | governance M10, notifications M6 |
+| `accountability.period.published` | accountability | DB-E portal L3, M6 aviso |
+| `admin_service_accountability.submitted` | accountability | DB-D consejo, M33 SAC-L1 |
+| `admin_service_accountability.published` | accountability | DB-E extracto ampliado, M34 audit |
+| `procurement.awarded` | accountability | estate_ops M24, compliance M34 |
+| `support.ticket.escalated` | support | platform ops L0, audit M34 |
+| `compliance.control.overdue` | compliance | M6 alertas, dashboard M14 |
 
 Transporte: Redis streams ou fila Bun (decisão E0); MQTT só para **edge IoT**.
 
@@ -83,6 +154,8 @@ Transporte: Redis streams ou fila Bun (decisão E0); MQTT só para **edge IoT**.
 | DB | PostgreSQL + Drizzle | E0 |
 | Auth | Better Auth multi-tenant | E0 |
 | Cache/queue | Redis | E1 |
+| Marketing | Astro 7 SSG es-CO | E0.3 |
+| Web SaaS | Vite + React 19 + TanStack Query es-CO | E0.3 |
 | Web | SPA (framework TBD latest) es-CO | E1 |
 | MQTT | Mosquitto + ACL prod | E2 |
 

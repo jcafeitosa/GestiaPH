@@ -2,13 +2,20 @@
 
 **Convención UI:** español Colombia ([glosario](../product/glossario-es-co.md)). **Código:** inglés.
 
+**Módulos:** IDs **M1–M30** en [catalogo-modulos.md](catalogo-modulos.md). Esta página define **MVP demo (P0)**; al final, referencia de roadmap completo.
+
 **Módulos:** IDs **M1–M14** en [catalogo-modulos.md](catalogo-modulos.md). Esta página define **MVP demo (P0)**; al final, referencia de roadmap completo.
 
 ## Superficies (decisión programa)
 
 | Superficie | Personas | Notas |
 | --- | --- | --- |
+| **Web plataforma** `/platform` | Ops GestiaPH, soporte, finance interno (**P-PLT**) | **DB-0**; sin mezcla con UI de conjunto |
+| Operador GestiaPH | Web **DB-0** `/platform` | MRR, tenants, salud Wompi/DIAN/MQTT, Ads revenue |
 | **Web** responsive | Admin PH, Director, Contador | Admin y Director **rutas distintas** |
+| **App Residente** (iOS Swift / Android Kotlin) | Residente, copropietario no residente | Tienda; Apple Pay / Google Pay en GA |
+| **App Campo** (iOS Swift / Android Kotlin) | Portería, Staff mantenimiento | Tienda; **shell por rol** + PIN al cambiar |
+| **PWA / web móvil** | Solo demo Capa A interna | Sustituida por nativo en Capa B ([apps móviles](../product/modulo-apps-moviles-nativas.md)) |
 | **PWA Residente** | Residente, copropietario no residente (visitas) | Pagos: solo consulta en demo |
 | **PWA Campo** | Portería, Staff mantenimiento | Un instalable; **shell por rol** + PIN al cambiar |
 
@@ -16,6 +23,20 @@
 
 | Persona | Rol sistema | Objetivo | Copropiedades |
 | --- | --- | --- | --- |
+| **Operador plataforma** | `platform_operator` / `superadmin` | Salud SaaS, tenants, billing, integraciones globales (**L0**) | N/A (vista agregada) |
+| **Director** | `director` / portfolio | Salud de cartera y operación en **varias** copropiedades (**cliente L1**; conjuntos = L2) | N (empresa administradora) |
+| **Administrador PH** | `admin_ph` | Operar **una** copropiedad día a día (**ámbito L2**) | 1 activa (selector si tiene varias) |
+| `/platform` | **DB-0** | Operador plataforma | Global L0 |
+| `/admin` | DB-B | Admin PH | `coproperty_id` activo |
+| `/director` | DB-A | Director | `portfolio_id` / agregado tenant-safe |
+| `/contador` | DB-C | Contador | subset copropiedades asignadas |
+| `/consejo` | DB-D | Consejo, presidente, tesorero, secretario, RF (lectura) | `coproperty_id` lectura + aprobaciones M36 — **P1** CEO 2026-12-08 |
+| `/director/centro-juridico` | DB-A | Centro jurídico portfolio | `portfolio_id`; servicios L1→L2 |
+| `/admin/centro-juridico` | DB-B | Centro jurídico conjunto | `coproperty_id`; asesoría + cobranza M22/M8 |
+
+Rutas hijas DB-0: ver [dashboard-plataforma-saas.md](dashboard-plataforma-saas.md) §3.
+
+Selector obligatorio en header: **«Copropiedad activa»** (es-CO) en **DB-B** y al drill-down desde **DB-A**.
 | **Director** | `director` / portfolio | Salud de cartera y operación en **varias** copropiedades | N (empresa administradora) |
 | **Administrador PH** | `admin_ph` | Operar **una** copropiedad día a día | 1 activa (selector si tiene varias) |
 | **Portería** | `porteria` | Ingresos, paquetes, bitácora | 1 |
@@ -27,6 +48,7 @@
 **Crítica de diseño:** no mezclar en una sola vista datos de portfolio y operación de sede (riesgo RBAC y confianza).
 
 ## Rutas web (MVP)
+| Ruta | Shell | Persona | Ámbito datos |
 
 | Ruta | Persona | Ámbito datos |
 | --- | --- | --- |
@@ -44,6 +66,8 @@ Selector obligatorio en header: **«Copropiedad activa»** (es-CO) cuando el usu
 | W-A2 | PQRS abiertos | Cola con SLA color + «Asignar» | M5 |
 | W-A3 | Próxima reserva | Primer evento zona común del día | M7 |
 | W-A4 | Último aviso | Título + fecha envío | M6 |
+| W-A5 | Pantallas cartelería | Online / offline + CTA «Centro de contenidos» | M20 |
+| W-A6 | Incidentes abiertos | Conteo + severidad (seguridad) | M21 |
 
 ## Widgets — Director (MVP demo, UX-D5)
 
@@ -58,6 +82,36 @@ Selector obligatorio en header: **«Copropiedad activa»** (es-CO) cuando el usu
 ## Componentes compartidos
 
 Misma tarjeta UI con prop `scope`:
+
+- `platform` → métricas globales GestiaPH (DB-0)
+- `tenant` → una copropiedad
+- `portfolio` → agregación con desglose por sede al expandir
+
+```mermaid
+flowchart TB
+  subgraph platform [/platform — DB-0]
+    WP0[W-P0 MRR]
+    WP1[W-P1 L1 activos]
+  end
+  subgraph admin [/admin — Admin PH]
+    WA1[W-A1 Visitantes]
+    WA2[W-A2 PQRS]
+    WA3[W-A3 Reserva]
+    WA4[W-A4 Aviso]
+  end
+  subgraph director [/director — Director]
+    WD1[W-D1 Cartera agregada]
+    WD2[W-D2 PQRS críticos]
+    WD3[W-D3 Portería 24h]
+  end
+  subgraph shared [Biblioteca widgets]
+    CardPqrs[Tarjeta PQRS]
+    CardCartera[Tarjeta cartera]
+  end
+  CardPqrs --> WA2
+  CardPqrs --> WD2
+  CardCartera --> WD1
+```
 
 - `tenant` → una copropiedad
 - `portfolio` → agregación con desglose por sede al expandir

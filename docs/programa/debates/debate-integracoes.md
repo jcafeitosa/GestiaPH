@@ -7,6 +7,11 @@
 
 | Artefacto | Tema esperado |
 | --- | --- |
+| Facilitador | Eng. Integrações (worker `gestiaph-integ`, dispatch `ctx_6be3a693e499`) |
+| Participantes | Debate documental 7 rodadas; **Judge** (mandato usuário) |
+| Fecha sesión | 2026-12-09 (merge docs main); **Julgamento D1–D5:** 2026-12-08 |
+| Conclusões vinculantes | Guias Wompi/hardware/WhatsApp no `main`; ADRs canónicos `ADR-002-wompi-payment-flow`, `ADR-004-access-oem-adapters` (não criar duplicatas `*-pagos-wompi-webhooks` / `*-mqtt-acl-acceso`). Lab H1: [acta-lab-h1-hardware.md](../acta-lab-h1-hardware.md). Revisão: [revisao-cruzada-integracoes.md](../revisao-cruzada-integracoes.md). **Decisões D1–D5:** [judge-avaliacao-decisoes.md](../judge-avaliacao-decisoes.md) → [decisoes-pendentes-integracoes.md](../decisoes-pendentes-integracoes.md) `decided`. |
+| CEO accept | 2026-12-08 — rodada 7 votos absorvidos pelo Judge; debate `accepted`; implementação bloqueada gate 4 |
 | [integracion-wompi.md](../../engineering/integracion-wompi.md) | Checkout, tokens, ambiente Bancolombia/Wompi |
 | [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md) | OEM, protocolos, edge en conjunto |
 | ADR-002 | Decisión de pasarela y modelo de conciliación |

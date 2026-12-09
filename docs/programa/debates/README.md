@@ -1,15 +1,13 @@
----
-title: Debates do programa GestiaPH
-status: accepted
-locale: pt-BR
-last_updated: 2026-12-08
----
+# Debates — GestiaPH
 
-# Debates
+## Debates
 
 Documentos de decisão **sem código**: cada arquivo registra proposta → crítica → decisão.
-
 | Documento | Conteúdo | Status debate | Código |
+
+Simulaciones de decisión por rol. Cada archivo incluye posturas, decisiones y sección **Crítico** (objeciones reales).
+
+| Rodada programa | Rol | Archivo | Estado |
 | --- | --- | --- | --- |
 | [debate-cto.md](debate-cto.md) | 8 rodadas técnicas (auth/RLS, monólito, eventos, MQTT, SPA, mobile, observabilidade, roadmap 90d) | `accepted` (CEO) | **bloqueado** até gate em [ceo-orquestracao.md](../ceo-orquestracao.md) |
 | [debate-cmo.md](debate-cmo.md) | GTM es-CO, segmentos, mensagem (7 rodadas) | `accepted` | — → [gtm-es-co.md](../gtm-es-co.md) merge CEO 2026-12-08 |
@@ -42,7 +40,7 @@ Documentos de decisão **sem código**: cada arquivo registra proposta → crít
 | [debate-cto-m40-desktop-openbot.md](debate-cto-m40-desktop-openbot.md) | M40 — fork CopilotKit (histórico) | `superseded` | ADR-011 |
 | [debate-cto-m40-comparacao-openbot-upstreams.md](debate-cto-m40-comparacao-openbot-upstreams.md) | CopilotKit vs nightly-labs | `accepted` + enmienda CEO | **nightly** upstream M40 |
 
-## Convenções
+### Convenções
 
 - Identificadores de domínio e APIs em **inglês**; exemplos de UI em **es-CO**.
 - Decisões que exigem ADR devem existir em [docs/architecture/adr/](../../architecture/adr/) — nome canônico: `ADR-001-multi-tenant-rls.md` (não duplicar arquivo com outro slug).
@@ -51,25 +49,11 @@ Documentos de decisão **sem código**: cada arquivo registra proposta → crít
 - Claims de competencia y copy es-CO: [competencia-ph-colombia.md](../../product/competencia-ph-colombia.md) + [debate-legal.md](debate-legal.md) rodada 5.
 - Mandato fase (sin `apps/`): [programa README](../README.md).
 
-## Fase documental
+### Fase documental
 
 **G-PROGRAM-DOC cumplido** — [acta-aprovacao-programa-documental-ceo.md](../acta-aprovacao-programa-documental-ceo.md) + [matriz-plano-debate-aprovacao.md](../matriz-plano-debate-aprovacao.md). Excepción CEO 2026-12-08: trío **SD / SA / DP** (arquitectura ejecutable pre-E1). Demais debates novos só com mudança de scope.
 
 Pendiente humano (no debate): precios ComunidadFeliz/Admina — [precios públicos](../../product/competencia-precios-publicos.md).
-
----
-
----
-title: Debates del programa
-status: active
----
-
-# Debates — GestiaPH
-
-Simulaciones de decisión por rol. Cada archivo incluye posturas, decisiones y sección **Crítico** (objeciones reales).
-
-| Rodada programa | Rol | Archivo | Estado |
-| --- | --- | --- | --- |
 | 8–9 | CMO | [debate-cmo.md](debate-cmo.md) | draft |
 
 ## Uso

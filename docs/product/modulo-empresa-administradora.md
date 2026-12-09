@@ -1,6 +1,12 @@
 # Empresa administradora — GestiaPH end-to-end
 
+## Empresa administradora (L1)
+
+Cuenta **GestiaPH** para una **empresa de administración de propiedad horizontal** que gestiona **una o más copropiedades** desde un mismo panel.
+
 GestiaPH debe **atender de forma completa** a las **empresas administradoras de propiedad horizontal** en Colombia: una cuenta corporativa, **muchos conjuntos**, un solo equipo operativo y financiero, con aislamiento estricto entre copropiedades.
+
+Complementa [mercado-inicial-colombia.md](mercado-inicial-colombia.md), [modelo departamentos por perfil](modelo-departamentos-perfil-cliente.md) (RH, jurídico, financiero, administrativo y demás **DPT-01–DPT-15**), [modulo-contabilidad-dian-niif.md](modulo-contabilidad-dian-niif.md), [modulo-pagos-residente.md](modulo-pagos-residente.md) y [modulo-personal-colaboradores.md](modulo-personal-colaboradores.md).
 
 Complementa [mercado-inicial-colombia.md](mercado-inicial-colombia.md), [modulo-contabilidad-dian-niif.md](modulo-contabilidad-dian-niif.md), [modulo-pagos-residente.md](modulo-pagos-residente.md) y [modulo-personal-colaboradores.md](modulo-personal-colaboradores.md).
 
@@ -8,12 +14,19 @@ Complementa [mercado-inicial-colombia.md](mercado-inicial-colombia.md), [modulo-
 
 | Nivel | Entidad (es-CO) | Rol en GestiaPH |
 | --- | --- | --- |
+| **1** | **Empresa administradora** (NIT, razón social) | **Cliente GestiaPH (L1)** — factura SaaS |
+| **2** | **Copropiedad** / conjunto | **Cliente operativo** de la administradora + `coproperty_id` (RLS) |
 | **1** | **Empresa administradora** (NIT, razón social) | Cliente SaaS; facturación de la licencia GestiaPH |
 | **2** | **Copropiedad** / conjunto | `coproperty_id` — aislamiento de datos (RLS) |
 | **3** | **Unidad** (apartamento, local, parqueadero) | Cartera, residentes, coeficiente |
+| **4** | **Personas** | Copropietario, residente, colaborador, contador (**usuarios finales L3**) |
 | **4** | **Personas** | Copropietario, residente, colaborador, contador |
 
 Código: `management_company_id` → muchas `coproperty_id`. Un administrador puede trabajar solo un conjunto o **todos** los de su empresa según RBAC.
+
+**Dashboards:** portfolio **DB-A** `/director` vs operación sede **DB-B** `/admin` — ver [modelo clientes y dashboards integrados](../programa/modelo-clientes-dashboards-integrados.md).
+
+**Traspaso de copropiedad:** [M31 cambio de administradora](modulo-cambio-administradora.md) — consentimiento tripartite (conjunto + admin saliente + admin entrante) y migración integral del `coproperty_id` sin cambiar identidad del conjunto ante residentes.
 
 ## Personas dentro de la administradora
 
@@ -33,6 +46,14 @@ Código: `management_company_id` → muchas `coproperty_id`. Un administrador pu
 - Portería, visitantes, QR, paquetes, hardware **ZKTeco / Hikvision / Dahua / HID / Suprema** y MQTT ([control de acceso](modulo-control-acceso-hardware.md)).
 - PQRS con radicado, SLAs, reportes por administradora.
 - Comunicados; dominio de correo propio opcional (`comunicados@tuempresa.com`) — paridad mercado Edifia **[V]**.
+- Reservas, asambleas, mantenimiento.
+- [Proveedores y contratación](modulo-proveedores-contratos.md) (**M24**).
+- [Personal y colaboradores](modulo-personal-colaboradores.md) con asignación multi-conjunto.
+- [Seguridad operativa](modulo-seguridad-conjunto.md) (**M21**), [patrimonio](modulo-patrimonio-activos.md) (**M23**), [seguros](modulo-seguros-riesgos.md) (**M26**).
+
+- Portería, visitantes, QR, paquetes, hardware **ZKTeco / Hikvision / Dahua / HID / Suprema** y MQTT ([control de acceso](modulo-control-acceso-hardware.md)).
+- PQRS con radicado, SLAs, reportes por administradora.
+- Comunicados; dominio de correo propio opcional (`comunicados@tuempresa.com`) — paridad mercado Edifia **[V]**.
 - Reservas, asambleas, mantenimiento, proveedores.
 - [Personal y colaboradores](modulo-personal-colaboradores.md) con asignación multi-conjunto.
 
@@ -45,6 +66,11 @@ Código: `management_company_id` → muchas `coproperty_id`. Un administrador pu
 - **Libro contable, DIAN y NIIF** por conjunto ([modulo-contabilidad-dian-niif.md](modulo-contabilidad-dian-niif.md)); consolidado NIIF a nivel empresa administradora.
 
 ### Gobierno y cumplimiento
+
+- Documentos, actas, asambleas; trazabilidad PQRS.
+- [Gestión jurídica](modulo-gestion-juridica.md) (**M22**): expedientes, contratos, plazos con abogado externo.
+- [Convivencia y sanciones](modulo-convivencia-sanciones.md) (**M25**) alineadas al reglamento PH.
+- Auditoría: quién modificó cartera, reversó pago, cerró periodo, cerró incidente o expediente.
 
 - Documentos, actas, asambleas; trazabilidad PQRS.
 - Auditoría: quién modificó cartera, reversó pago, cerró periodo.
@@ -86,12 +112,20 @@ User ──membership──► ManagementCompany + scope Coproperty[]
 | --- | --- |
 | **A** | Cuenta empresa + multi-conjunto + RBAC + selector |
 | **B** | Cartera + **pagos residente** + conciliación + paz y salvo |
+| **C** | Consolidado NIIF multi-conjunto + exógena + reportes gerencia — ver [GAP-11 consolidado grupo](modulo-consolidado-financiero-grupo-administradora.md) |
 | **C** | Consolidado NIIF multi-conjunto + exógena + reportes gerencia |
 | **D** | White-label, plantillas, API, onboarding asistido |
 
 **A+B** son requisito para vender “atendemos administradoras completo”; no solo portería.
 
 ## Referencias
+
+- [Modelo departamentos y perfiles](modelo-departamentos-perfil-cliente.md)
+- [Índice áreas de gestión del conjunto](indice-modulos-gestion-conjunto.md)
+- [Contabilidad DIAN + NIIF](modulo-contabilidad-dian-niif.md)
+- [Pagos residente](modulo-pagos-residente.md)
+- [Competencia PH Colombia](competencia-ph-colombia.md)
+- [Arquitectura](../architecture/overview.md)
 
 - [Contabilidad DIAN + NIIF](modulo-contabilidad-dian-niif.md)
 - [Pagos residente](modulo-pagos-residente.md)

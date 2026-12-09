@@ -1,5 +1,9 @@
 # Jornadas J1–J6 — complemento operativo COO
 
+## Wireframes en texto — P0 demo (sin Figma)
+
+Pantallas mínimas para guion [jornadas J1–J6](jornadas-usuario.md). **UI es-CO**; código inglés. Sin implementación `apps/` hasta gate item 4.
+
 Base en [jornadas-usuario.md](jornadas-usuario.md). Aquí: **copy y pasos** M3/M4/M6/M7 para demo.
 
 ## J1 — Visitante (M3) — copy clave

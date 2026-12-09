@@ -1,5 +1,9 @@
 # M27 — Vitrine de profesionales
 
+## Vitrine de profissionais — talento dos prestadores dos conjuntos
+
+**Agrega** perfis públicos (com **opt-in**) a partir dos cadastros de **prestadores de serviço** e colaboradores já existentes em cada copropiedad (**M24**, **M11**), exibindo profissionais por **área** (es-CO) para outros conjuntos e residentes.
+
 Directorio **dentro del conjunto** para profesionales y oficios (mantenimiento, servicios domésticos, asesorías) con reputación moderada.
 
 ## Activación — opt-in desde M24
@@ -36,6 +40,8 @@ Alineado a [gtm-es-co.md](../programa/gtm-es-co.md):
 - PWA / app **residente** + web **admin PH** (moderación).
 
 ## Gate
+
+**G-MARKETPLACE** — privacidade, opt-in, copy es-CO.
 
 **G-MARKETPLACE** antes de GA comercial.
 

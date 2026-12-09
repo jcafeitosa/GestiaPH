@@ -1,5 +1,7 @@
 # Facturación electrónica DIAN (notas de ingeniería)
 
+Documentación de producto: [modulo-fiscal-completo-dian.md](../product/modulo-fiscal-completo-dian.md) · [modulo-contabilidad-dian-niif.md](../product/modulo-contabilidad-dian-niif.md). **Mapa completo DIAN:** [integracion-dian-mapa-completo.md](integracion-dian-mapa-completo.md).
+
 Documentación de producto: [modulo-contabilidad-dian-niif.md](../product/modulo-contabilidad-dian-niif.md).
 
 ## Fuentes oficiales (consultar versión latest)

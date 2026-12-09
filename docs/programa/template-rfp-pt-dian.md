@@ -1,5 +1,8 @@
 # Plantilla — RFP / brief de selección PT (facturación electrónica DIAN)
 
+> **Estado:** **Borrador desbloqueado** — completar §6 (PT-A/B, fechas) tras [acta-milestone-g-fisc-ejecucion-ceo.md](acta-milestone-g-fisc-ejecucion-ceo.md) H3–H6 ✅.
+> **No** incluir API keys, contraseñas ni PDFs con datos personales en el repositorio.
+
 > **Estado:** **Borrador estructural** — completar **solo después** de cerrar [acta-milestone-g-fisc.md](acta-milestone-g-fisc.md) (decisión humana y evidencias H3–H6).
 > **No** incluir API keys, contraseñas ni PDFs con datos personales en el repositorio.
 
@@ -26,10 +29,16 @@
 | R5 | Soporte numeración por **NIT emisor** (sin pool ilegítimo entre tenants) | Sí | |
 | R6 | SLA y ventanas de mantenimiento | Sí | |
 | R7 | Modelo de precios (por documento / plan / NIT) | Sí | CFO completa |
+| R8 | API eventos **RADIAN** (acuse, aceptación, rechazo) | Sí fase C5 | Ver [integracion-dian-mapa-completo.md](../engineering/integracion-dian-mapa-completo.md) IN-5 |
+| R9 | Documento soporte adquisiciones (si PT ofrece) | Deseable | OUT-4 C2b |
 
 ---
 
 ## 3. Integración GestiaPH (futura, post gate 4)
+
+- Origen de datos: causación **M8**, líneas facturables **M13**, terceros **M24**, parametrización fiscal tenant; pagos **M9** no generan segunda FE.
+- Idempotencia y correlación `coproperty_id` / `tenant_id`.
+- Logs auditables; sin PII innecesaria en logs.
 
 - Origen de datos: cargos M5/M6, recaudos M4, parametrización tenant.
 - Idempotencia y correlación `coproperty_id` / `tenant_id`.

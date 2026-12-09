@@ -1,6 +1,19 @@
 # Crítico transversal — 10 rodadas red team
 
+## Debate Crítico — posición de referência
+
+O agente **Crítico** valida propostas dos outros papéis antes da decisão CEO.
+
 **Rol:** voz de **red team** presente en todos los debates del programa (CTO, Legal, CFO, CMO, CPO, Integraciones). Este documento consolida hallazgos **transversales**; no sustituye ADRs ni asesoría legal/contable.
+
+**Contexto de lectura (actualizado Crítico + CEO 2026-12-09):** En **repo principal** están versionados [posicionamento-soma-competidores.md](../../product/posicionamento-soma-competidores.md) (capas A/B/C + união U1–U32), [ceo-orquestracao.md](../ceo-orquestracao.md) (bloques **R9–R10**), los **7 debates transversais** + **5 C-level onda 2** (`debate-coo` … `debate-ccs`, CEO `accepted` 2026-12-08), [catalogo-modulos.md](../catalogo-modulos.md) y [critico-consolidado.md](../critico-consolidado.md) (tabla **G-*** con columna evidencia; backlog **R36–R40** desde [critico-revisao-onda-2-m37-m38.md](../critico-revisao-onda-2-m37-m38.md)). **Implementación en `apps/` bloqueada** por mandato CEO.
+
+**Épicas de referencia (programa):** ver [catalogo-modulos.md](../catalogo-modulos.md) (tabla E0–E6); horizonte 90d en [debate-cto.md](debate-cto.md).
+| Épica | Alcance (resumen) |
+
+**Contexto de lectura (2026-12-07):** `docs/programa/` estaba en scaffold; `docs/product/posicionamento-soma-competidores.md` **aún no versionado** en el repositorio. Posicionamiento inferido de [mercado-inicial-colombia.md](../../product/mercado-inicial-colombia.md) (expectativa de módulos PH Fácil, Propi, Conjunto Cerrado App, ComunidadFeliz Colombia, Admina + diferencial IoT/multi-tenant/IA).
+
+**Épicas de referencia (programa):**
 
 **Contexto (2026-12-09):** Programa CEO versionado — [ceo-orquestracao.md](../ceo-orquestracao.md), [posicionamento-soma-competidores.md](../../product/posicionamento-soma-competidores.md) (ondas U1–U32 + moat D1–D10), [catalogo-modulos.md](../catalogo-modulos.md) (M1–M14), **7 debates** de rol en `docs/programa/debates/`. **Mandato activo:** solo documentación; **sin código** en `apps/` hasta orden explícita del usuario ([ceo-orquestracao.md](../ceo-orquestracao.md)).
 
@@ -8,6 +21,14 @@
 
 | Épica | Módulos (M*) | Alcance de ingeniería | Horizonte debate CTO |
 | --- | --- | --- | --- |
+| **E0** | **GO condicionado** | ADR-001 en OpenKnowledge; staging; test fuga CI | G-TENANT, G-STAGING |
+| **E1** | **GO condicionado** | E0 merge blocker verde; MQTT mTLS; PWA offline cola | G-TENANT, G-OPS (runbook borrador) |
+| **E2** | **NO-GO** (GA) / **GO** (dev interno) | DPA + disclaimers PQRS; checklist marketing | G-LEGAL-PQRS, G-LEGAL-MKT, G-LEGAL-MSA |
+| **E3** | **GO condicionado** | E1/E2 estables; OTel solo staging | G-TENANT |
+| **E4** | **NO-GO** | ADR FE DIAN + PSP + aislamiento fiscal tenant | G-FISC, G-PAY |
+| **E5** | **NO-GO** | Abogado: modalidad asamblea + disclaimers acta | G-LEGAL-ASM |
+| **E6** | **NO-GO** | 1 OEM ref + G-IA + decisión nativo/Capacitor | G-HW-OEM, G-IA, G-PAY |
+| **E2** | **NO-GO** (GA) / **GO** (dev interno) | DPA + disclaimers PQRS; checklist marketing | G-LEGAL-MKT, G-LEGAL-MSA |
 | **E0** | M1, M2 | Auth multi-tenant, `management_company_id`, RLS skeleton, migraciones, CI fuga tenant | Fundación ~21d |
 | **E1** | M3, M4, M5, M6 (MVP) | Portería, paquetería, PQRS radicado + outbox plazos, comunicaciones stub, PWA campo | Día ~90 MVP |
 | **E2** | M12, M7 (opc.) | Adapter OEM + ingest MQTT cloud; reservas si capacidad | Post-MVP |
@@ -29,6 +50,18 @@
 1. La narrativa «sumamos todo lo que hacen PH Fácil, Propi, ComunidadFeliz, Admina **más** IoT, IA y fiscal» implícitamente **multiplica** superficie (portería + PQRS + cartera + asambleas + apps + pagos + facturación + 5 OEM) con equipo inicial y scaffold sin auth/RLS en código.
 2. Competidores maduros llevan **años** de deuda pagada en cartera y apps nativas; copiar checklist en landing sin secuencia de entrega genera **RFP perdidos** (prometen módulo que no existe) o **ventas tóxicas** (cliente espera paridad día 1).
 3. Diferencial real del repositorio hoy: arquitectura multi-tenant documentada, MQTT en Compose, marca GestiaPH — **no** paridad funcional.
+4. ~~Sin doc canónica «soma»~~ **Mitigado (CEO):** [posicionamento-soma-competidores.md](../../product/posicionamento-soma-competidores.md) versionado; riesgo residual = ventas que ignoren capas A/B/C.
+5. Módulos en [mercado-inicial-colombia.md](../../product/mercado-inicial-colombia.md) ya priorizan portería → PQRS → comunicaciones → reservas → asambleas/cartera **posterior**; «soma de todos» choca con esa priorización si se vende como paquete único.
+
+1. La narrativa «sumamos todo lo que hacen PH Fácil, Propi, ComunidadFeliz, Admina **más** IoT, IA y fiscal» implícitamente **multiplica** superficie (portería + PQRS + cartera + asambleas + apps + pagos + facturación + 5 OEM) con equipo inicial y scaffold sin auth/RLS en código.
+2. Competidores maduros llevan **años** de deuda pagada en cartera y apps nativas; copiar checklist en landing sin secuencia de entrega genera **RFP perdidos** (prometen módulo que no existe) o **ventas tóxicas** (cliente espera paridad día 1).
+3. Diferencial real del repositorio hoy: arquitectura multi-tenant documentada, MQTT en Compose, marca GestiaPH — **no** paridad funcional.
+4. Sin `posicionamento-soma-competidores.md` versionado, cada rol (CMO, CPO) puede interpretar «soma» distinto → scope creep entre épicas.
+5. Módulos en [mercado-inicial-colombia.md](../../product/mercado-inicial-colombia.md) ya priorizan portería → PQRS → comunicaciones → reservas → asambleas/cartera **posterior**; «soma de todos» choca con esa priorización si se vende como paquete único.
+
+1. La narrativa «sumamos todo lo que hacen PH Fácil, Propi, ComunidadFeliz, Admina **más** IoT, IA y fiscal» implícitamente **multiplica** superficie (portería + PQRS + cartera + asambleas + apps + pagos + facturación + 5 OEM) con equipo inicial y scaffold sin auth/RLS en código.
+2. Competidores maduros llevan **años** de deuda pagada en cartera y apps nativas; copiar checklist en landing sin secuencia de entrega genera **RFP perdidos** (prometen módulo que no existe) o **ventas tóxicas** (cliente espera paridad día 1).
+3. Diferencial real del repositorio hoy: arquitectura multi-tenant documentada, MQTT en Compose, marca GestiaPH — **no** paridad funcional.
 4. ~~Sin doc canónica «soma»~~ → **mitigado (2026-12-08):** [posicionamento-soma-competidores.md](../../product/posicionamento-soma-competidores.md) + ondas U/D; riesgo residual = **mensaje moat** (D1–D10) vendido antes de épica.
 5. Módulos en [mercado-inicial-colombia.md](../../product/mercado-inicial-colombia.md) ya priorizan portería → PQRS → comunicaciones → reservas → asambleas/cartera **posterior**; «soma de todos» choca con esa priorización si se vende como paquete único.
 
@@ -37,10 +70,32 @@
 | ID | Hallazgo | Severidad |
 | --- | --- | --- |
 | R1-H1 | Scope comercial = unión de competidores sin capacidad de entrega | **Alta** |
+| R1-H2 | Ausencia de doc canónica «soma» | **Baja** (doc publicada; vigilar cumplimiento comercial) |
+| R1-H2 | Ausencia de doc canónica «soma» | **Media** |
 | R1-H2 | Ausencia de doc canónica «soma» | **Baja** — *mitigado doc*; pendiente firma CEO en **G-SCOPE** |
 | R1-H3 | Desalineación ventas vs roadmap E0–E2 | **Alta** |
 
 ### Mitigación
+
+- ~~Publicar posicionamento~~ **Hecho:** congelar comercialmente capas A/B/C en [posicionamento-soma-competidores.md](../../product/posicionamento-soma-competidores.md); revisión trimestral CEO.
+- Política comercial: ningún contrato multi-módulo sin **matriz de disponibilidad** fechada (véase [critico-consolidado.md](../critico-consolidado.md)).
+- Mensaje es-CO honesto: *«En construcción por olas»* — no checklist competidor en homepage sin badge de fase.
+
+- Placa pública de roadmap con fechas **sólo** para gates cumplidos (G-TENANT, G-LEGAL-MKT).
+- Primer segmento: administradoras 1–5 conjuntos, portería+PQRS; RFP enterprise post E3.
+- Métrica interna: time-to-first-paid-tenant, no «features vs Propi».
+
+- Publicar y congelar `posicionamento-soma-competidores.md` con **tres capas:** (A) paridad obligatoria por fase, (B) diferenciadores (IoT, RLS, trazabilidad), (C) explícitamente **fuera** hasta épica N.
+- Política comercial: ningún contrato multi-módulo sin **matriz de disponibilidad** fechada (véase [critico-consolidado.md](../critico-consolidado.md)).
+- Mensaje es-CO honesto: *«En construcción por olas»* — no checklist competidor en homepage sin badge de fase.
+
+- Adoptar checklist rodada 5 de [debate-legal.md](debate-legal.md) como **G-LEGAL-MKT**.
+- UI PQRS: plazo mostrado = *«configurado por administración»* + enlace a política interna del conjunto.
+- Bloquear GA de **E1** PQRS (M5) sin DPA template revisado (aunque sea versión 0.1 con abogado).
+
+- **G-OPS:** runbook P1 portería + escalamiento OEM; objetivo respuesta inicial <30 min en horario CO.
+- Portal admin: estado integraciones (MQTT, PSP, Siigo) por conjunto — reduce «caja negra».
+- Export self-service PQRS/visitantes antes de GA **E1**; checklist offboarding en contrato.
 
 - **Hecho:** `posicionamento-soma-competidores.md` publicado (intersección, união U1–U32, moat D1–D10, ondas 1–4). **Pendiente:** acta CEO congelando ventas vs onda ([G-SCOPE](../critico-consolidado.md)).
 - Política comercial: ningún contrato multi-módulo sin **matriz de disponibilidad** fechada (véase [critico-consolidado.md](../critico-consolidado.md)).
@@ -220,6 +275,7 @@
 | --- | --- | --- |
 | R8-H1 | Promesa paridad temporal irreal | **Alta** |
 | R8-H2 | Staging tardío | **Media** |
+| R8-H3 | Estrategia land-and-expand no escrita | **Media** |
 | R8-H3 | Estrategia land-and-expand no escrita | **Baja** — *ondas 1–4 en posicionamiento* |
 
 ### Mitigación
@@ -258,6 +314,9 @@
 
 ## Rodada 10 — Veredicto GO / NO-GO por épica (E0–E6)
 
+Criterio red team: **GO** = puede iniciarse implementación con gates asignados cumplidos o plan de mitigación aceptado; **NO-GO** = inicio bloqueado hasta gate; **GO condicionado** = solo spikes/documentación.
+| Épica | Veredicto | Condición principal | Gates |
+
 **Fuente módulos:** [catalogo-modulos.md](../catalogo-modulos.md). **Mandato CEO:** veredictos de **código** aplican cuando exista orden de implementar; hoy solo **GO documentación** / **NO-GO promesa comercial**.
 
 | Épica | Módulos | Veredicto (programa doc) | Veredicto futuro código | Gates hard |
@@ -274,6 +333,35 @@
 
 | Dimensión | Veredicto |
 | --- | --- |
+| **E0** | Fundación: auth multi-tenant, RLS, staging, CI fuga tenant |
+| **E1** | Portería, paquetería, PQRS, comunicaciones MVP (demo 90d CTO) |
+| **E2** | MQTT/OEM ingest, reservas (según capacidad) |
+| **E3** | Cartera + pagos Wompi |
+| **E4** | Contabilidad, DIAN, NIIF (M13) |
+| **E5** | Staff / mantenimiento (M11) |
+| **E6** | Asambleas (M10); IA/wallets/OEM ampliado = backlog |
+| Continuar scaffold técnico E0–E1 | **GO** con gates |
+| Vender «soma de todos» como producto cerrado | **NO-GO** hasta E3–E6 maduros y gates G-FISC/G-PAY; doc posicionamiento **sí** publicado |
+| Lanzamiento comercial pagado Colombia | **NO-GO** sin G-LEGAL-MSA + G-TENANT + al menos E1 usable |
+| IA en marketing principal | **NO-GO** sin G-IA |
+| Hallazgos alta → [critico-consolidado.md](../critico-consolidado.md) | Tabla **G-*** + columna **Evidencia / puntero** |
+| `posicionamento-soma-competidores.md` | Versionado; R1-H2 **mitigado** (riesgo residual = ventas fuera capas A/B/C) |
+| `ceo-orquestracao.md` + 7 debates | En main; R9–R10 cerrados en doc |
+| Cerrar gates con owners (CTO, Legal, CFO) | **Pendiente** — MSA abogado, PT DIAN sandbox, CI G-TENANT |
+| Acta CEO **G-SCOPE** (firma capas A/B/C) | Opcional; posicionamiento §4.1 listo para sign-off |
+| Votación usuario **D1–D5** | [decisoes-pendentes-integracoes.md](../decisoes-pendentes-integracoes.md) |
+| Revisión **onda 2** COO–CCS + M37/M38 | **Mergeado** en [critico-consolidado.md](../critico-consolidado.md) (notas gates + **R36–R40**); ver rodada 11 arriba |
+
+*Mantenimiento:* actualizar tras cada gate cerrado; incrementar `last_updated`.*
+| **E0** | Fundación: auth multi-tenant, RLS, Drizzle, CI fuga tenant, staging |
+| **E1** | Portería, visitantes, MQTT cloud, PWA portería (horizonte ~90 días CTO) |
+| **E2** | PQRS, outbox/eventos, comunicaciones básicas |
+| **E3** | Reservas, operación diaria, worker Redis Streams, OTel staging |
+| **E4** | Cartera, cuotas, pasarela CO, Siigo / contabilidad, facturación DIAN |
+| **E5** | Asambleas, actas, gobierno copropiedad |
+| **E6** | IA asistida, mobile nativo/wallets, edge MQTT, **5 OEM** hardware |
+| Vender «soma de todos» como producto cerrado | **NO-GO** hasta E4+E5 maduros y doc posicionamiento |
+| 2026-12-08 | Worker critic wave-c: consolidación 10 rodadas; GA PQRS acoplado a **E1** (catálogo M5) |
 | Continuar debates + catálogo + ADRs | **GO** |
 | Iniciar código `apps/*` (épica E0+) | **NO-GO** — mandato usuario/CEO |
 | Vender checklist U1–U32 cerrado | **NO-GO** hasta ondas 3–4 + gates fiscales |
@@ -324,10 +412,16 @@ Checklist «puede codar épica» (futuro — **hoy todo NO-GO código**):
 ---
 
 ## Registro de escalación al programa
+| Ítem | Estado 2026-12-09 |
+
+Hallazgos **alta** abiertos deben reflejarse en [critico-consolidado.md](../critico-consolidado.md). Sincronizar con debates CTO y Legal cuando `posicionamento-soma-competidores.md` y `ceo-orquestracao.md` se versionen.
+
+*Mantenimiento:* actualizar tras cada debate de rol; incrementar `last_updated`.*
 
 Hallazgos **alta** → [critico-consolidado.md](../critico-consolidado.md) (tabla gates + evidencia). R9–R10 CEO: cerrar **G-SCOPE** (acta) y **G-FISC** (PT shortlist).
 
 *Mantenimiento:* actualizar tras cada merge de debates; incrementar `last_updated`.*
+| Fecha | Cambio |
 
 ## Rodada 11 — C-level onda 2 (COO–CCS) y M37/M38
 

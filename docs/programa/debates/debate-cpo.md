@@ -368,6 +368,12 @@ gantt
 
 - [x] Versionar en main: [catalogo-modulos.md](../catalogo-modulos.md), [dashboards-personas.md](../dashboards-personas.md), [jornadas-usuario.md](../jornadas-usuario.md) (reconciliados con este debate; J7–J10 = flujos producto extendidos).
 - [x] Hub programa: [README.md](../README.md) + debates CTO/Legal/CFO/CMO/Crítico/Integrações no repo.
+- [x] Wireframes texto **J1–J6** — [wireframes-texto-j1-j6.md](../wireframes-texto-j1-j6.md).
+- [x] Acta **G-SCOPE** — [acta-g-scope-ceo.md](../acta-g-scope-ceo.md).
+- [ ] Figma / adaptación wireframes a **apps nativas** Swift/Kotlin — ver [modulo-apps-moviles-nativas.md](../../product/modulo-apps-moviles-nativas.md).
+
+- [x] Versionar en main: [catalogo-modulos.md](../catalogo-modulos.md), [dashboards-personas.md](../dashboards-personas.md), [jornadas-usuario.md](../jornadas-usuario.md) (reconciliados con este debate; J7–J10 = flujos producto extendidos).
+- [x] Hub programa: [README.md](../README.md) + debates CTO/Legal/CFO/CMO/Crítico/Integrações no repo.
 - [ ] Prototipos Figma o wireframes por jornada **J1–J6** — **sin** tocar `apps/` hasta cierre mandato CEO (ver pendientes en [jornadas-usuario.md](../jornadas-usuario.md)).
 - [ ] Cerrar gate **G-SCOPE** en [critico-consolidado.md](../critico-consolidado.md) tras revisión CEO de [posicionamento-soma](../../product/posicionamento-soma-competidores.md) (doc versionado; gate sigue `abierto`).
 

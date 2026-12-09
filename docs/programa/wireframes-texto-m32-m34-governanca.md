@@ -32,6 +32,23 @@ Card: Presupuesto 2026 (lectura)
 Card: Licitaciones adjudicadas (3)
   - Fumigación Ago — Proveedor XYZ — $X (sin detalle contractual)
 
+[Si nivel ampliado + Parte C aprobada]
+Card: Prestación administradora 2026-Q2
+  Honorarios periodo $X | Ver PDF | SLA operación (semáforo)
+
+[Aviso] Datos personales y nómina no se publican según política consejo.
+```
+
+```
+Transparencia · Torres del Parque
+
+Card: Rendición 2026-Q2 (Aprobada asamblea 15-ago)
+  Ver PDF resumen | Rubros de gasto (gráfico)
+
+Card: Presupuesto 2026 (lectura)
+Card: Licitaciones adjudicadas (3)
+  - Fumigación Ago — Proveedor XYZ — $X (sin detalle contractual)
+
 [Aviso] Datos personales y nómina no se publican según política consejo.
 ```
 

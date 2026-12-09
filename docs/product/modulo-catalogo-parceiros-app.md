@@ -1,5 +1,9 @@
 # M30 — Catálogo de parceiros en la app residente
 
+## Catálogo de parceiros — ads, aprovação e gestão pelo conjunto
+
+**Parceiros** entram via **publicidad (M29)** ou contrato directo; aparecem no **app Residente** (Swift/Kotlin) em catálogo «Servicios y beneficios»; o **condomínio** aprova, monitora y gestiona contratos y vigencia.
+
 Ofertas, convenios y servicios **aprobados** para copropietarios dentro de la app GestiaPH.
 
 ## Flujo

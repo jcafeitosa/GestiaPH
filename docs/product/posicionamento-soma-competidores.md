@@ -1,5 +1,9 @@
 # Análisis segundo passo: o comum, o que diferencia e GestiaPH como soma
 
+## Posicionamento GestiaPH vs soma dos competidores
+
+**Objetivo:** definir o que **somamos** (valor único) face ao que o mercado colombiano já oferece em conjunto — SIPHO + Vecindapp + Edifia + iHabitar + incumbentes regionais — sem prometer “tudo em dia um”.
+
 Releitura do mercado PH Colombia (e referência LATAM) para responder:
 
 1. **O que quase todos têm em comum** (interseção — *table stakes*).
@@ -147,6 +151,9 @@ Legenda: **Int** = já na interseção mercado · **Erp** = polo fiscal · **Wow
 
 | # | Capacidad | Fontes na competência |
 | --- | --- | --- |
+| **A** | Demo 15–20 min; mocks permitidos | Solo wireframes; sin patrocinio real |
+| **B** | Primer MSA operación PH | M27/M30 opt-in; M20 editorial; **sin M29** |
+| **C** | Anexo enterprise + gates | M28 patrocinio, M29 ads directos, revenue share M30 |
 | U1 | Multi-copropiedad + empresa administradora | Int, HogarPH, SmartPH, Edifia, SIPHO |
 | U2 | Roles: admin, residente, portería, **contador** | SIPHO 5 apps, Edifia, iHabitar |
 | U3 | Portería: visitantes, QR, paquetes, minuta | Int, Portea, Homyco |
@@ -179,6 +186,38 @@ Legenda: **Int** = já na interseção mercado · **Erp** = polo fiscal · **Wow
 | U30 | White-label administradora | Enterprise vários |
 | U31 | API / webhooks | PH Fácil constructoras |
 | U32 | Siigo / export legado | PH Fácil — só **migração**, não núcleo |
+| U33 | Encuestas / votación ligera (sin asamblea formal) | ConjuntosApp |
+| U34 | Repositorio contratos y documentos residente | VecinoAI, Edifia |
+| U35 | Canal Telegram en inbox | VecinoAI |
+| U36 | Migración legado (Excel, Siigo, Sinfo/Teleinte) | Copropiedad.co, SmartPH |
+| U37 | Autorización mudanza / traslado unidad | Práctica PH regional |
+| U38 | Censo mascotas y vehículos | Inventario mercado |
+| U39 | Lista negra visitantes | Paridad portería |
+| U40 | IA recordatorios mora / cobranza asistida | SmartPH Sophi |
+| U41 | IA voz / llamadas (agente telefónico) | SmartPH Sophi |
+| U42 | Capacitación / microlearning colaboradores | SmartPH copy |
+| U43 | Avisos Habeas Data en citofonía | SIPHO |
+| U44 | Módulos activables por plan (feature flags) | Conjunto Cerrado, PH Fácil |
+| U45 | Consolidado financiero multi-conjunto | HogarPH, Properix |
+| U46 | Pre-autorización visitante vía WhatsApp | ConjuntosApp, Homyco |
+| U47 | Flujo coordinado residente–admin–portería | Copropio |
+| U48 | Onboarding masivo constructora / entrega | PH Fácil, SIPHO |
+| U49 | Cartelería digital / medios indoor en áreas comunes (gestión copropiedad) | Práctica PH + **GestiaPH M20** **[O]** |
+| U50 | Gestión incidentes y bitácora seguridad ampliada | Homyco pánico + práctica PH — **M21** |
+| U51 | Expediente jurídico y contratos copropiedad | ERP parcial — **M22** |
+| U52 | Inventario activos / bienes comunes | Contabilidad activo fijo — **M23** |
+| U53 | Proveedores operativos + evaluación | SIPHO, PH Fácil — **M24** |
+| U54 | Manual convivencia y sanciones trazables | Práctica PH — **M25** |
+| U55 | Pólizas y siniestros | Práctica administradores — **M26** |
+| U56 | Apps nativas iOS + Android (residente + campo) | Competidores mix PWA/nativo — **D13** |
+| U57 | Departamentos completos (RH, jurídico, financiero, administrativo) por perfil | ERP+app fragmentado — **D14** |
+| U58 | Vitrine profissionais (prestadores agregados) | — **M27** |
+| U59 | Directorio administradoras licenciadas | — **M28** |
+| U60 | Plataforma publicidad en app y conjunto | — **M29** |
+| U61 | Catálogo parceiros residente gestionado por conjunto | — **M30** |
+| U62 | Traspaso de copropiedad entre administradoras en plataforma (consentimiento tripartito, migración integral) | Práctica off-platform — **M31** |
+
+**Matriz vendor × capacidad (100 %):** [cobertura-100-concorrentes.md](cobertura-100-concorrentes.md).
 
 ### 3.3 DIFERENCIAIS GestiaPH (além da união — moat)
 
@@ -196,6 +235,16 @@ Estes **não** estão fechados em um único concorrente “todo-en-uno” **[O]*
 | **D8** | **100 % Colombia** (Ley 675 copy, DIAN, Wompi, es-CO) sin diluir MVP LATAM | Regional genérico |
 | **D9** | **PQRS → tarea Staff → evidencia exportable** | Módulos silados |
 | **D10** | Modelo **B2B claro** (sin paywall residente agresivo) | iHabitar freemium **[V]** |
+| **D11** | **Cartelería digital** + inventario first-party PH (**M20**, sin RTB por defecto) ligada a avisos, MQTT y widgets operativos | Redes abiertas sin contexto conjunto **[O]** |
+| **D12** | **Suite operación integral** — seguridad, jurídico, patrimonio, proveedores, convivencia, seguros en un tenant | ERPs sin app campo; apps wow sin libro ni expediente **[O]** |
+| **D13** | **2 apps nativas por OS** (Residente + Campo) Swift/Kotlin + wallets + mismo API PH/fiscal | Fragmentación 5 apps SIPHO o solo PWA **[O]** |
+| **D14** | **15 departamentos** (DPT) empaquetados por perfil (administradora, conjunto, contador, otros) | Doble stack Excel+ERP+WhatsApp **[O]** |
+| **D15** | **Marketplace PH cerrado** (**M27–M30**, DPT-16) — vitrine, admin licenciadas, ads gestionados y parceiros con moderación del conjunto | Marketplaces genéricos / programática sin governance **[O]** |
+| **D16** | **Traspaso administradora** — `coproperty_id` invariante, consentimiento copropiedad + saliente + entrante, corte contable y lock migración | Migraciones manuales, export CSV y apps residente rotas **[O]** |
+| **D17** | **Transparencia y SAC 3-tier** — rendición consejo/asamblea, licitaciones integradas, mesas L0/L1/L2 aisladas | PDF suelto + WhatsApp soporte sin SLA trazable **[O]** |
+| **D18** | **Compliance auditable** — checklists 675/1581/DIAN, audit log encadenado, conflictos en compras | Checklists en Excel sin pista inmutable **[O]** |
+| **D11** | **Medios indoor + inventario first-party** en PH (M20, sin RTB por defecto) | Redes abiertas sin contexto conjunto |
+| **D15** | **Marketplace cerrado** moderado por el conjunto (M27–M30) | Marketplaces genéricos sin confianza PH |
 
 ### 3.4 Diagrama posicionamento
 
@@ -235,8 +284,12 @@ Construir **100 % da união no dia 1** é inviável. Ordem alinhada ao mercado e
 | **1** | U1–U6, U24 (H1 OEM), U25 parcial | D3, D4, D5, D9 |
 | **2** | U7–U11, U18 sandbox | D1, D2, D4 |
 | **3** | U12–U16, U29 | D1, D6 |
+| **4** | U20–U22, U28–U35, U37–U55 | D7, D8, **D11**, **D12** |
 | **4** | U20–U22, U28, U30–U31 | D7, D8 |
+| **5 — Marketplace (doc)** | M20, M27–M30 (opt-in) | D11, D15 |
 | **Contábil** | U17–U19 | D1, D6 |
+
+**Critério de “soma completa” comercial:** checklist **U1–U69** marcável em RFP administradora CO **sem** segundo software para fiscal ni operación (trazabilidade **C-001–C-091**; **27** vendors em [cobertura-100-concorrentes.md](cobertura-100-concorrentes.md) §3 y §7).
 
 **Critério de “soma completa” comercial:** checklist U1–U32 marcável em RFP administradora CO **sem** segundo software para fiscal ni operación.
 
@@ -262,8 +315,22 @@ Construir **100 % da união no dia 1** é inviável. Ordem alinhada ao mercado e
 - [Control acceso hardware](modulo-control-acceso-hardware.md)
 - [Empresa administradora](modulo-empresa-administradora.md)
 - [Personal colaboradores](modulo-personal-colaboradores.md)
+- [Ecosistema marketplace](modulo-ecossistema-marketplace.md)
+- [Debate CCO](../programa/debates/debate-cco.md)
+
+- [Competencia PH Colombia](competencia-ph-colombia.md)
+- [Inventario y oportunidades](inventario-concorrentes-y-oportunidades.md)
+- [Mercado inicial](mercado-inicial-colombia.md)
+- [Contabilidad DIAN + NIIF](modulo-contabilidad-dian-niif.md)
+- [Pagos residente](modulo-pagos-residente.md)
+- [Control acceso hardware](modulo-control-acceso-hardware.md)
+- [Empresa administradora](modulo-empresa-administradora.md)
+- [Personal colaboradores](modulo-personal-colaboradores.md)
 
 ### 4.1 Capas comerciais A / B / C
+
+Sincronizado con [gtm-es-co.md](../programa/gtm-es-co.md) y debate CCO (2026-12-08).
+| Capa | Promesa comercial | Marketplace |
 
 Congelamento de narrativa vs. contrato (fecha revisión CEO: 2026-12-08). Detalle módulos: [catalogo-modulos.md](../programa/catalogo-modulos.md).
 

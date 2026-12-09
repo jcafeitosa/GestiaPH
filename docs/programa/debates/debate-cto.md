@@ -120,6 +120,8 @@ Ejemplo de mensaje UI (es-CO): *«No tienes permiso para ver esta copropiedad. S
 
 ## Rodada 5 — Stack frontend SPA
 
+> **Atualização CEO 2026-12-08:** marketing público migrou para **Astro** (`apps/marketing`). Esta rodada aplica-se só ao **SaaS autenticado** (`apps/web`). Ver [ADR-009](../../architecture/adr/ADR-009-astro-public-saas-spa.md) e [debate-stacks-fullstack.md](debate-stacks-fullstack.md).
+
 ### CTO propone
 
 - Evolucionar `apps/web` de estático nginx a **SPA** con **Vite + TypeScript + React** (última estable verificada en stack-catalog al implementar).
@@ -141,6 +143,7 @@ Ejemplo UI: botón *«Registrar visitante»* en pantalla Portería.
 | Ítem | Elección |
 | --- | --- |
 | Framework | **Vite + React + TypeScript** para portal autenticado |
+| Marketing | **`apps/marketing` Astro** (ADR-009); ya no dentro de `apps/web` |
 | Marketing | Mantener landing estática o subruta prerender hasta decisión de CMS |
 | Estado servidor | TanStack Query; mutaciones optimistas solo donde UX lo exija (reservas) |
 | Paquetes | Monorepo npm; `packages/contracts` con schemas Zod exportados |

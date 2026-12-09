@@ -1,5 +1,11 @@
 # Debate CHRO — RH empresa administradora y empleados del conjunto (6 rodadas)
 
+## Debate CHRO (6 rodadas)
+
+**Transcrição expandida (rodadas 1–6, propuesta Crítico, gates G-RH-* / G-DPA-GEO):** [debate-chro-detalle-es-co.md](debate-chro-detalle-es-co.md).
+
+Base competitiva: **iHabitar** (3 apps + Staff), **SIPHO** (app vigilante + nómina territory), **SmartPH** (U42 capacitación), moat GestiaPH **U25–U26** evaluación desempeño com trazabilidade.
+
 **Aviso legal:** Este documento es **debate de producto**. **No constituye asesoría laboral, de seguridad social ni dictamen sobre PILA, contratación o outsourcing.** Flujos disciplinarios, horas extra, vigilancia outsourced y nómina deben **validarse con abogado laboral colombiano** y proveedor de nómina habilitado antes de copy comercial o SLA.
 
 **Postura CHRO en todas las rodadas:** GestiaPH es **software de operación PH** con módulo **M11** (mantenimiento/órdenes staff), núcleo RH en **DPT-05** y **App Campo** (`PWA Campo` / futura nativa). El producto ofrece **expediente, turnos, tablero, trazabilidad operativa y export**; **no** liquida nómina ni presenta PILA.

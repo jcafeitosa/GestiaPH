@@ -51,6 +51,8 @@ No usar “condominio” ni “taxa” en UI — ver [glossario es-CO](glossario
 
 | Superficie | Apple Pay | Google Pay |
 | --- | --- | --- |
+| **App nativa Swift / Kotlin** (**canónico** CEO 2026-12-08) | PassKit + SDK pasarela | Google Pay API + SDK pasarela |
+| PWA / navegador | Solo demo Capa A; no promesa GA pagos | Idem |
 | App nativa / wrapper (recomendado) | PassKit + SDK pasarela | Google Pay API + SDK pasarela |
 | PWA / navegador | Safari: Payment Request API si pasarela soporta; no depender solo de web en v1 | Chrome Android: Payment Request / botón G Pay |
 
