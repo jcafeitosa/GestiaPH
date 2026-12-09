@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, timestamp, primaryKey, pgPolicy } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, timestamp, primaryKey, pgPolicy, jsonb } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { user } from "./auth-schema.ts";
 
@@ -79,6 +79,19 @@ export const memberships = pgTable(
     }),
   ],
 ).enableRLS();
+
+// Platform table, not tenant data: a webhook arrives before any coproperty is resolved, so it has
+// no coproperty_id and no RLS. Only the owner connection (db client) writes it; gestiaph_app has no grant.
+export const wompiWebhookEvents = pgTable("wompi_webhook_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  // X-Event-Checksum after verification: idempotency key for redeliveries.
+  checksum: text("checksum").notNull().unique(),
+  event: text("event").notNull(),
+  transactionId: text("transaction_id"),
+  status: text("status"),
+  payload: jsonb("payload").notNull(),
+  receivedAt: timestamp("received_at", { withTimezone: true }).defaultNow().notNull(),
+});
 
 export type ManagementCompany = typeof managementCompanies.$inferSelect;
 export type Coproperty = typeof coproperties.$inferSelect;
