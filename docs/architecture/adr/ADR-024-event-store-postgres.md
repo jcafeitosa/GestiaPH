@@ -1,0 +1,58 @@
+---
+title: ADR-024 — Event store em PostgreSQL (fonte de verdade de eventos, outbox de ADR-020)
+status: proposed
+decision_date: 2026-12-10
+locale: pt-BR
+---
+
+# ADR-024: Event store em PostgreSQL
+
+## Contexto
+
+- O produto precisa de histórico append-only e rastreável para: trilha de acesso (M2 §5), publicação imutável de coeficientes (M1 RN-3), decisões de assembleia (M10) e fatos que disparam comunicações (ADR-020).
+- ADR-020 (`proposed`) já fixa: Postgres é a fonte de verdade; cada mudança de estado grava uma linha de evento na mesma transação; o relay publica no JetStream e marca `published_at` por linha.
+- Toda tabela tenant tem `coproperty_id` e RLS (ADR-001). Um event store fora do Postgres ficaria sem RLS e sem transação atômica com o estado de domínio.
+- Decisão do time: usar event store. Esta ADR define qual.
+
+## Decisão
+
+1. **Event store = tabela `event_store` no PostgreSQL**, append-only, na mesma transação do estado de domínio.
+2. **Concorrência otimista por stream.** `(coproperty_id, stream_id, stream_version)` é único. `appendEvents` recebe `expected_version`; divergência lança `StreamVersionConflictError` e reverte a transação.
+3. **Imutabilidade no banco.** Trigger bloqueia `DELETE` e `UPDATE` de qualquer coluna, exceto `published_at` (usado pelo relay do ADR-020). `gestiaph_app` recebe só `SELECT`, `INSERT` e `UPDATE(published_at)`.
+4. **RLS** por `coproperty_id`, mesmo padrão das tabelas tenant (`current_setting('app.coproperty_id')`).
+5. **Envelope** alinhado a ADR-020: `event_id` (identificador único), `type` no formato `<contexto>.<agregado>.<fato>.v<n>`, `coproperty_id`, `country_code`, `occurred_at`, `actor_user_id`, `correlation_id`, `causation_id`, `payload` jsonb.
+6. **Uma tabela para store e outbox.** O relay do ADR-020 lê `published_at IS NULL` na mesma `event_store`. Não há tabela `domain_event` separada.
+7. **Módulo único:** `apps/api/src/events/event-store.ts`. Nenhum módulo grava SQL de evento diretamente.
+
+## Desvios declarados do ADR-020
+
+- `event_id` usa `gen_random_uuid()` (UUIDv4), não UUIDv7. Motivo: Bun/Postgres sem gerador v7 padrão verificado. `[NÃO VERIFICADO]` se há suporte nativo a v7 na versão do Postgres do projeto. Troca em ADR próprio quando houver.
+- Eventos L1 (`management_company_id`, sem coproperty) **não** estão cobertos por esta tabela. Fica para decisão junto de M2 L1 (`[PENDENTE]`).
+
+## Alternativas consideradas
+
+- **EventStoreDB (Kurrent / Event Store Ltd):** rejeitado para esta fase. Exige servidor próprio com gRPC, backup e operação separados, e não participa da transação do Postgres (dupla escrita ou saga). Licença: ESLv2 (Event Store License v2, source-available, desde v24.10). Uso comercial próprio parece permitido, mas a restrição a serviço oferecido a terceiros precisa de parecer do asesor (`[PENDENTE-ASESOR]`, junto de LF-44). Reabrir se o volume de eventos exigir projeções nativas que o Postgres não atenda.
+- **NATS JetStream como event store:** rejeitado como fonte de verdade. Mantido como transporte (ADR-020). Stream não tem RLS nem consulta por tenant com a mesma garantia.
+- **Redis Streams:** rejeitado (mesmo motivo de ADR-020).
+
+## Onde o event store é usado (descoberta)
+
+| Uso | Estado | Stream |
+| --- | --- | --- |
+| Trilha de acesso a dados de persona e painel L0 (M2 §5, `/v1/platform/*`) | Implementação em curso (AuditPlatform) | `access:<user_id>` |
+| Publicação de versão de coeficiente (M1-3, RN-3) | Bloqueado por Q-2 | `coefficient:<coproperty_id>` |
+| Fatos de assembleia e votação (M10) | Bloqueado por G-LEGAL-ASM | `assembly:<assembly_id>` |
+| Fatos de cobrança e pagamento que disparam ADR-020 | Previsto, não implementado | `billing:<unit_id>` |
+| Webhook Wompi | Já tem `wompi_webhook_events` (ADR-002). Não migrar nesta fase. | — |
+
+## Consequências
+
+- Positivas: um ponto de escrita de fato, RLS aplicada, imutabilidade no banco, reprocesso seguro por `event_id`.
+- Negativas: crescimento da tabela (retenção sem prazo verificado: G-COMMS-RETENCION); relay ainda não existe (ADR-020 pendente).
+
+## Não decidido
+
+- Retenção e particionamento de `event_store`.
+- Eventos L1 (ver desvios).
+- Quando o relay for implementado (depende de ADR-020 aceito).
+- Estratégia para linhas de teste: `event_store` é imutável e `coproperty_id` é `restrict`, então os testes não apagam suas copropriedades. Cada execução usa UUIDs novos e deixa linhas no banco de dev. Opções: banco de teste descartável por execução, ou schema isolado. Escolher antes de rodar testes em CI com banco compartilhado.

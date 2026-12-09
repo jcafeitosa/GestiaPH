@@ -29,6 +29,13 @@
       "when": 1796794268288,
       "tag": "0003_m1_directorio_e0",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796794743528,
+      "tag": "0004_event_store",
+      "breakpoints": true
     }
   ]
 }

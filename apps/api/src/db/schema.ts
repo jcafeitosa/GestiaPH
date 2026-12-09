@@ -1,4 +1,5 @@
 import {
+  bigint,
   char,
   check,
   date,
@@ -316,6 +317,40 @@ export const wompiWebhookEvents = pgTable("wompi_webhook_events", {
   payload: jsonb("payload").notNull(),
   receivedAt: timestamp("received_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+// ---- Event store (docs/architecture/adr/ADR-024-event-store-postgres.md) ---------------------------
+// Append-only log written in the same transaction as domain state. Migration 0004 adds the trigger
+// that blocks DELETE and UPDATE (except published_at, used by the outbox relay). Write events only
+// through apps/api/src/events/event-store.ts.
+export const eventStore = pgTable(
+  "event_store",
+  {
+    seq: bigint("seq", { mode: "bigint" }).generatedAlwaysAsIdentity().primaryKey(),
+    eventId: uuid("event_id").notNull().defaultRandom().unique(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    streamId: text("stream_id").notNull(),
+    streamVersion: integer("stream_version").notNull(),
+    type: text("type").notNull(),
+    payload: jsonb("payload").notNull(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).defaultNow().notNull(),
+    actorUserId: text("actor_user_id"),
+    correlationId: uuid("correlation_id"),
+    causationId: uuid("causation_id"),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("event_store_stream_version_unique").on(t.copropertyId, t.streamId, t.streamVersion),
+    check("event_store_stream_version_check", sql`${t.streamVersion} >= 1`),
+    check(
+      "event_store_type_check",
+      sql`${t.type} ~ '^[a-z][a-z_]*\\.[a-z][a-z_]*\\.[a-z][a-z_]*\\.v[1-9][0-9]*$'`,
+    ),
+    copropertyIsolation("event_store_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
 
 export type ManagementCompany = typeof managementCompanies.$inferSelect;
 export type Coproperty = typeof coproperties.$inferSelect;
