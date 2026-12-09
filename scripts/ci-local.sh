@@ -43,7 +43,7 @@ for _ in $(seq 1 30); do
   docker exec "$PG_CONTAINER" pg_isready -U gestiaph -d gestiaph >/dev/null 2>&1 && break
   sleep 1
 done
-(cd apps/api && DATABASE_URL="$DATABASE_URL" bun run db:migrate && DATABASE_URL="$DATABASE_URL" bun test)
+(cd apps/api && DATABASE_URL="$DATABASE_URL" bun run db:migrate && DATABASE_URL="$DATABASE_URL" TEST_DATABASE_URL="$DATABASE_URL" bun test)
 
 step "Docker build"
 POSTGRES_PASSWORD="$PG_PASSWORD" docker compose build
