@@ -261,7 +261,7 @@ Decisões (D-n). Nenhuma escolha silenciosa.
 | --- | --- | --- | --- | --- |
 | D-1 | G-LEGAL-ASM: `en progreso` vs `abierto` | critico l.29, l.132 vs l.84, l.111, l.331; cluster-juridico l.24, l.36 | resolvido: `abierto` (D-O3 §3, sem dossiê datado → mais restritivo) | CEO (ratificar) |
 | D-2 | Snapshot de coeficiente: na convocatoria (M1 RN-8) ou no voto (M10 RN-12) | M1 RN-8; M10 AC-4 | pendente CEO + asesor | CEO / Legal |
-| D-3 | Quem vota: copropietario habilitado (product) vs consejo `R*` (personas l.44) | modulo-asambleas; personas l.44 | pendente CEO | CEO |
+| D-3 | Quem vota: copropietario habilitado (product) vs consejo `R*` (personas l.44) | modulo-asambleas; personas l.44 | pendente CEO; recomendação CPO: voto por unidade ([R-1](../../programa/decisoes-cpo-2026-12-09.md)) | CEO |
 | D-4 | Vigência dos Decretos 398/579 sem ano confirmado; prazo de retenção de voto e acta | cluster-juridico l.229; debate-legal R3; M34 | pendente asesor | Legal ext. |
 | D-5 | Publicação de voto individual ou PII em acta (integracion-firma l.34) | integracion-firma l.34; risco 5 | pendente CEO + asesor | CEO / Legal |
 | D-6 | Prazo "48 h configurables" de revisão do consejo: natureza e valor | integracion-firma l.31 | pendente asesor | Legal ext. |

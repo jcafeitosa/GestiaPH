@@ -73,7 +73,7 @@ Matriz de papel × acción. `✔` permitido, `✖` negado, `✔ propia` solo sob
 **RN-6** Rol sin permiso por handler responde 403 `forbidden_role` (`errors.ts:24-29`; `council/handlers.ts:29-31`). Un rol que no está en la lista de un handler no gana acceso por estar en `memberships`.
 **RN-7** Cuenta sin e-mail verificado: hoy se permite login (`auth.ts:14` `requireEmailVerification: false`). Regra objetivo por `country_code`: [PENDENTE-ASESOR] y D-3 (decisión CTO/CEO).
 **RN-8** Retención de logs de acceso y sesión por `country_code` (pacote): [PENDENTE-ASESOR] (Q-3).
-**RN-9** Mapeamento P-* → roles por `country_code`: no existe tabla en el repo. Mapeos probables (inferencia, no aceptados, válidos para CO): P-ADM → `admin_ph`/`director`; P-COP → `copropietario`; P-RES → `residente`. Ver Q-1.
+**RN-9** Mapeamento P-* → roles: decidido pelo CPO em [decisoes-cpo-2026-12-09.md](../../programa/decisoes-cpo-2026-12-09.md) (DC-1). Perfil P-* não é role; a autorização é por role em `memberships.roles[]` por copropiedad.
 
 ## 5. Modelo de datos
 
@@ -199,8 +199,8 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | D-1 | Estado canónico de G-TENANT: `en progreso` (`critico-consolidado.md:21`) vs `abierto` (`:327`). Elegir uno. | critico-consolidado.md | pendente CEO |
 | D-2 | Entra MFA/2FA en M2 o queda fuera. Hoy no existe; M8 lo cita como migration inexistente. | M8-cartera.md; [analise-oficial](../../engineering/analise-oficial-bun-elysia-better-auth.md) (2FA backlog pós-E1) | pendente CEO + CTO |
 | D-3 | Verificación de e-mail obligatoria antes de membership. Decisión del dueño: exigir. Implementado en `59e4c37` (`EMAIL_NOT_VERIFIED`); adaptador de proveedor pendiente (ADR-018). | ADR-001; backlog M2-3 | decidido (dueño); proveedor pendiente CTO |
-| D-4 | Roles de plataforma: `superadmin` (docs) vs `platform_operator` (`roles.ts:7`) vs `platform_support/finance/compliance` (`dashboard-plataforma-saas.md:40-46`). | [mapa-dashboards-completo.md:42](../../programa/mapa-dashboards-completo.md), [dashboards-personas.md:26](../../programa/dashboards-personas.md) | pendente CEO + CPO |
-| D-5 | Mapeo P-* → roles. | personas-consejo-roles-rbac.md | pendente CPO |
+| D-4 | Roles de plataforma: `superadmin` (docs) vs `platform_operator` (`roles.ts:7`) vs `platform_support/finance/compliance` (`dashboard-plataforma-saas.md:40-46`). | [mapa-dashboards-completo.md:42](../../programa/mapa-dashboards-completo.md), [dashboards-personas.md:26](../../programa/dashboards-personas.md) | pendente CEO + CPO; dono separou em `support`, `finance`, `compliance` (`decisoes-do-dono-2026-12-09.md:54`); matriz pendente do dono |
+| D-5 | Mapeo P-* → roles. | personas-consejo-roles-rbac.md | decidido (CPO): [DC-1](../../programa/decisoes-cpo-2026-12-09.md) |
 | D-6 | Brasil (`BR`) fora do sistema (D-O1). Nenhum acesso, rota ou campo brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |
 | D-7 | SSO corporativo (SAML/OIDC) para administradoras e consejos: não há requisito nas fontes; corte explícito deste módulo. | sem fonte nas fontes do programa [INFERÊNCIA] | `pendente CEO` |
 
@@ -217,7 +217,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 
 | ID | Pregunta | Dueño | Plazo |
 | --- | --- | --- | --- |
-| Q-1 | ¿Cuál es la tabla P-* → role oficial? | CPO | antes de E1 |
+| Q-1 | ¿Cuál es la tabla P-* → role oficial? | CPO | antes de E1; resolvido (CPO): [DC-1](../../programa/decisoes-cpo-2026-12-09.md) |
 | Q-2 | ¿Qué pasa con cuentas sin e-mail verificado: bloqueo o aviso? | CTO | antes de E1 |
 | Q-3 | Retención de logs de acceso y sesión; base legal de la trilha. [PENDENTE-ASESOR] | asesor legal | antes de E1 |
 | Q-4 | ¿Cookies HTTP-only y refresh rotativo (ADR-001) están implementados? No hay evidencia en `auth.ts`. | ingeniería | antes de staging |
@@ -242,7 +242,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | M2-1 | E0 | Correr `tenant-rls.test.ts` en CI con Postgres y `TEST_DATABASE_URL` como blocker | G-TENANT | pendiente (job existe, `ci.yml:63-99`) |
 | M2-2 | E0 | Reemplazar `dev-store.ts` por memberships reales en dev/staging | G-STAGING | pendiente |
 | M2-3 | E0 | Verificación de e-mail (`auth.ts`). Implementado en `59e4c37`. Falta adaptador de proveedor; sin él, producción no inicia. | D-3 (CTO: proveedor) | parcial |
-| M2-4 | E0 | Documentar y probar mapa P-* → roles | G-TENANT, D-5 | pendiente |
+| M2-4 | E0 | Documentar y probar mapa P-* → roles | G-TENANT, D-5 | documentado (CPO, [DC-1](../../programa/decisoes-cpo-2026-12-09.md)); prueba pendiente |
 | M2-5 | E1 | Invitación con auditoría (`membership_invitation`, `access_audit_log`); remoción de membership pendiente | G-TENANT, G-COMPLIANCE-AUDIT | parcial: invitación y auditoría implementadas (`0010`); remoción y entrega de e-mail pendientes |
 | M2-6 | E1+ | Roles L0 y `/v1/platform/*`: guard `platform_operator`, `GET /v1/platform/coproperties` (sin evento), `POST /v1/platform/support-sessions` con auditoría en `event_store` (`6f873ae`). Pendiente: otorgar grant por endpoint, auditar listado, y roles L0 restantes (D-4). | G-PLATFORM-ADMIN, G-COMPLIANCE-AUDIT, D-4 | parcial |
 | M2-7 | E0 | Prefijo tenant en Redis y MQTT | G-TENANT | pendiente |

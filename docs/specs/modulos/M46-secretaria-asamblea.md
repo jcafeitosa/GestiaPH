@@ -232,7 +232,7 @@ Decisões (D-n):
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | Matriz `secretario_consejo` × `presidente_consejo`: secretario não tem voto de consejo; voto só como copropietário (M10 matriz permite voto como própria unidade; conflito) | M10 §3 (`Votar`); M46 atual (`secretario` não vota) | pendente CEO + CPO |
+| D-1 | Matriz `secretario_consejo` × `presidente_consejo`: secretario não tem voto de consejo; voto só como copropietário (M10 matriz permite voto como própria unidade; conflito) | M10 §3 (`Votar`); M46 atual (`secretario` não vota) | pendente CEO + CPO; recomendação CPO: voto por unidade ([R-1](../../programa/decisoes-cpo-2026-12-09.md)) |
 | D-2 | Disclaimer e texto final de acta e convocatoria (RN-6, RN-18 de M10) | G-LEGAL-ASM; M10 RN-18 | pendente asesor |
 | D-3 | Revisão obrigatória do rascunho antes do envio à firma: quem revisa (presidente, revisor fiscal ou ambos) e `review_status` em `acta_draft` | Mapa C-9 (`docs/programa/mapa-superficies-fraude.md`) | pendente CEO + asesor |
 | D-4 | Escopo: M46 só convocatória, acta e firma; prestação de contas fora (M32; resumo em M52/M53) | Atribuição do main agent; `docs/programa/catalogo-modulos.md:82` | aceita |

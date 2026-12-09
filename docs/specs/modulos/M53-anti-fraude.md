@@ -442,7 +442,7 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 | D-4 | Escrita do agente no conhecimento global proibida; publicação com revisão humana. | `mapa:320`; D-KB-1 | pendente CEO + CTO |
 | D-5 | Titular da conta de recebimento (NIT da copropiedad × conta da administradora). | C-4 (`mapa:217`); M9 | pendente CEO + CFO |
 | D-6 | Papel que valida anulação e reverso de pagamento (diferente do emissor). | C-2, C-3 (`mapa:215–216`) | pendente CFO |
-| D-7 | Conteúdo do painel do proprietário e periodicidade. | RN-18 | pendente CPO + asesor |
+| D-7 | Conteúdo do painel do proprietário e periodicidade. | RN-18 | parcial: CPO decidiu conteúdo e periodicidade ([DC-5](../../programa/decisoes-cpo-2026-12-09.md)); asesor pendente (disclaimer, RN-19) |
 | D-8 | Resumo para assembleia: obrigatoriedade e disclaimer. | G-LEGAL-ASM (`critico-consolidado.md:29`) | pendente asesor |
 | D-9 | Role de agente em `roles.ts` (cargo sem superusuário). | M52 D-17 (`M52-equipo-operativo.md`); M52 RN-14 | pendente CTO + CEO |
 | D-10 | Fonte de verificação de fornecedor (registro, DIAN) para `vendor`. Nenhuma fonte verificada no repo. | `mapa §5` (`:248–255`) | pendente CTO + CFO |

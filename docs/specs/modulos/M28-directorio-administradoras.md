@@ -298,7 +298,7 @@ Objeções (Crítico, resposta):
 | Q-5 | Reativação de `SUSPENDED` exige nova revisão? | CEO + Crítico | antes de M28-1 |
 | Q-6 | G-TENANT: `abierto` por D-O3(2); `en progreso` não tem dossiê datado. Pergunta resolvida. | CTO | antes de M28-1 |
 | Q-7 | Residência de dados e validador de licença por país na expansão LATAM. | Asesor local por país `[PENDENTE-ASESOR]` | antes do segundo país |
-| Q-8 | Quem envia intenção: `admin_ph`, `presidente_consejo`, ou ambos? | CEO + CPO | antes de M28-4 |
+| Q-8 | Quem envia intenção: `admin_ph`, `presidente_consejo`, ou ambos? | CEO + CPO | antes de M28-4; recomendação CPO: ambos ([R-2](../../programa/decisoes-cpo-2026-12-09.md)) |
 
 ## 13. Riscos
 

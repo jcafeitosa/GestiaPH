@@ -304,7 +304,7 @@ Cada papel registra posición o "sin impacto" con motivo. Debate de simulación;
 | Q-3 | ¿Plazos y textos de respuesta a PQRS de mantenimiento? `[PENDENTE-ASESOR]` (`matriz-pqrs…md:50`, G-LEGAL-PQRS). | Asesor legal | Antes de E1/E5 |
 | Q-4 | ¿Límite de página para listados y tamaño máximo de foto? | CTO | Antes de E5 |
 | Q-5 | ¿Staff opera sin conexión en App Campo? Ver [modulo-apps-moviles-nativas.md](../../product/modulo-apps-moviles-nativas.md). | CTO + CPO | Antes de E5 |
-| Q-6 | ¿Autenticación por PIN de staff (UX-D6, `catalogo-modulos.md:131`) cumple el modelo de sesión de ADR-001? | CTO + CPO | Antes de E5 |
+| Q-6 | ¿Autenticación por PIN de staff (UX-D6, `catalogo-modulos.md:131`) cumple el modelo de sesión de ADR-001? | CTO + CPO | Antes de E5. CPO: PIN só como step-up sobre sessão ADR-001 ([DC-6](../../programa/decisoes-cpo-2026-12-09.md)); CTO valida |
 
 ---
 

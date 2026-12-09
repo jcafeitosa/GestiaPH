@@ -248,7 +248,7 @@ Objeções do Crítico (C-n):
 | Q-6 | ¿Cuál es el formato de exportación de PQRS y el plazo de portabilidad al terminar contrato? | operación (OPS-02) + asesor |
 | Q-7 | ¿La app de residente es nativa o PWA para M5? (catálogo `:31` vs `:37`) | CPO + CEO |
 | Q-8 | ¿Qué estado de G-LEGAL-PQRS vale: `abierto` o `en progreso`? (D-6) | CEO |
-| Q-9 | ¿Qué pasa con un `type_code` no reconocido: fallback o rechazo? (D-10) | CPO + CEO |
+| Q-9 | ¿Qué pasa con un `type_code` no reconocido: fallback o rechazo? (D-10). Recomendación CPO: rechazo 422 con opción "otro" ([R-7](../../programa/decisoes-cpo-2026-12-09.md)). | CPO + CEO |
 
 ## 13. Riscos e dependências
 

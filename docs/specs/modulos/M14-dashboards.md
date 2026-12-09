@@ -290,7 +290,7 @@ Decisões (`aceita` / `pendente CEO` / `pendente asesor`):
 | D-15 | Emissão de factura electrónica e relatório fiscal: M13 e adaptador fiscal. | `M13-fiscal-contabilidad.md` §14; §1 | `pendente CEO` |
 | D-16 | Painel de contabilidade DB-C e consolidado NIIF: M13. | `M13-fiscal-contabilidad.md` §14; §1 | `pendente CEO + CFO` |
 | D-17 | Exportação para BI externo e construtor livre de dashboards. | [INFERÊNCIA] (§14 de origem) | `pendente CEO + CPO` |
-| D-18 | Personalização por arrastar e soltar além do layout por escopo. | [INFERÊNCIA] (§14 de origem) | `pendente CPO` |
+| D-18 | Personalização por arrastar e soltar além do layout por escopo. | [INFERÊNCIA] (§14 de origem) | decidido (CPO): fora da v1 ([DC-3](../../programa/decisoes-cpo-2026-12-09.md)) |
 | D-19 | Detalhe de telas DB-E (app Residente) e DB-F (app Campo): só home e widgets listados em §3. | §3; `modelo-clientes-dashboards-integrados.md:146-156` | `pendente CEO + CPO` |
 | D-20 | Marca branca (white-label) do L1 no app L3. | [INFERÊNCIA] (§14 de origem) | `pendente CEO` |
 

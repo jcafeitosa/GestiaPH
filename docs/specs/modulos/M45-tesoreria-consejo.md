@@ -202,7 +202,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | Q-2 | Qual é o prazo de retenção de movimentos e actas de fundos? | asesor | antes de M45-2 |
 | Q-3 | Existe limite de valor para pagamento em espécie na Colômbia que bloqueie saída, e qual? | asesor | antes de M45-3 |
 | Q-4 | A conta do fundo é titular do NIT da copropiedade? | CFO + CEO | antes de M45-2 |
-| Q-5 | Qual é o documento de produto completo de M45 (hoje stub `draft`)? | CPO | antes de M45-1 |
+| Q-5 | Qual é o documento de produto completo de M45 (hoje stub `draft`)? | CPO | antes de M45-1; registrado em [decisoes-cpo](../../programa/decisoes-cpo-2026-12-09.md) (O-10) |
 
 ## 13. Riscos e dependências
 

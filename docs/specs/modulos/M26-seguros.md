@@ -232,7 +232,7 @@ Objeções:
 | Q-3 | Tratamiento de datos de asegurado, beneficiario y propietario en siniestro, conforme Ley 1581 de 2012. | Legal + DP | antes de E6 |
 | Q-4 | Póliza de proveedor vencida: solo alerta o también bloquea nueva OC (pregunta de M24, depende de M26-2). | CFO + Legal | antes de E4 ext. |
 | Q-5 | Régimen de corretaje y comisiones de seguros aplicable en Colombia (límites, divulgación, entidad reguladora). | Asesor legal CO + CCS | antes de D-2 |
-| Q-6 | M26 entra no catálogo com shell DB-B/DB-D ou sem shell atribuído (`catalogo-modulos.md` não atribui shell a M26). | CEO + CPO | antes de E6 |
+| Q-6 | M26 entra no catálogo com shell DB-B/DB-D ou sem shell atribuído (`catalogo-modulos.md` não atribui shell a M26). | CEO + CPO | antes de E6; recomendação CPO: DB-B ([R-5](../../programa/decisoes-cpo-2026-12-09.md)) |
 
 ## 13. Riscos
 
