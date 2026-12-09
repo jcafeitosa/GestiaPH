@@ -23,8 +23,10 @@ import { user } from "./auth-schema.ts";
 
 // RLS: every tenant table is read/written only through a transaction that sets
 // app.coproperty_id / app.management_company_id (see tenant/rls.ts). Unset => NULL => no rows.
-const currentCoproperty = sql`current_setting('app.coproperty_id', true)::uuid`;
-const currentManagementCompany = sql`current_setting('app.management_company_id', true)::uuid`;
+// NULLIF: after a transaction-local set_config ends, a custom GUC reads back as '' on a reused pooled
+// connection, and ''::uuid raises an error instead of failing closed (PostgreSQL custom placeholders).
+const currentCoproperty = sql`nullif(current_setting('app.coproperty_id', true), '')::uuid`;
+const currentManagementCompany = sql`nullif(current_setting('app.management_company_id', true), '')::uuid`;
 const currentUser = sql`current_setting('app.user_id', true)`;
 
 /** Tenant isolation by coproperty_id (ADR-001). Same predicate for read and write. */
@@ -36,6 +38,32 @@ const copropertyIsolation = (name: string, column: PgColumn) =>
     using: sql`${column} = ${currentCoproperty}`,
     withCheck: sql`${column} = ${currentCoproperty}`,
   });
+
+// Platform operators (M2 platform_operator). Global, not tenant data: no coproperty_id.
+// Written only by the owner connection (seed/ops). A user can read only their own grants.
+export const platformRoleGrants = pgTable(
+  "platform_role_grant",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    role: text("role").notNull(),
+    grantedAt: timestamp("granted_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.role] }),
+    check("platform_role_grant_role_check", sql`${t.role} in ('platform_operator')`),
+    pgPolicy("platform_role_grant_self_select", {
+      as: "permissive",
+      for: "select",
+      to: "public",
+      using: sql`${t.userId} = ${currentUser}`,
+    }),
+  ],
+).enableRLS();
+
+/** True when the current app.user_id holds a platform_operator grant. */
+const isPlatformOperator = sql`exists (select 1 from ${platformRoleGrants} as g where g.user_id = ${currentUser} and g.role = 'platform_operator')`;
 
 export const managementCompanies = pgTable(
   "management_companies",
@@ -74,6 +102,13 @@ export const coproperties = pgTable(
       to: "public",
       using: sql`${t.id} = ${currentCoproperty}`,
       withCheck: sql`${t.id} = ${currentCoproperty}`,
+    }),
+    // Platform operators read every coproperty (support, directory). Permissive: OR-ed with tenant isolation.
+    pgPolicy("coproperties_platform_operator_read", {
+      as: "permissive",
+      for: "select",
+      to: "public",
+      using: isPlatformOperator,
     }),
   ],
 ).enableRLS();

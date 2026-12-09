@@ -28,18 +28,23 @@ export function withUserContext<T>(
   });
 }
 
+/** Sets the transaction-local tenant session variables. Call inside a transaction only. */
+export async function setTenantScope(tx: DbTx, scope: TenantScope): Promise<void> {
+  await tx.execute(sql`select set_config('app.user_id', ${scope.userId}, true)`);
+  await tx.execute(
+    sql`select set_config('app.coproperty_id', ${scope.copropertyId}, true)`,
+  );
+  await tx.execute(
+    sql`select set_config('app.management_company_id', ${scope.managementCompanyId}, true)`,
+  );
+}
+
 export function withTenantContext<T>(
   scope: TenantScope,
   fn: (tx: DbTx) => Promise<T>,
 ): Promise<T> {
   return db.transaction(async (tx) => {
-    await tx.execute(sql`select set_config('app.user_id', ${scope.userId}, true)`);
-    await tx.execute(
-      sql`select set_config('app.coproperty_id', ${scope.copropertyId}, true)`,
-    );
-    await tx.execute(
-      sql`select set_config('app.management_company_id', ${scope.managementCompanyId}, true)`,
-    );
+    await setTenantScope(tx, scope);
     await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(RLS_APP_ROLE)}`);
     return fn(tx);
   });

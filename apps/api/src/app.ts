@@ -49,6 +49,10 @@ import {
   handleProtectedResourceMetadata,
   handleToolInvoke,
 } from "./integrations/agents/handlers.ts";
+import {
+  handleListPlatformCoproperties,
+  handleStartSupportSession,
+} from "./modules/platform/handlers.ts";
 
 const wompiConfig = getWompiConfig();
 
@@ -170,6 +174,12 @@ export function createApp() {
     )
     .post("/v1/security/incidents", async ({ request }) =>
       handleCreateSecurityIncident(request),
+    )
+    .get("/v1/platform/coproperties", async ({ request }) =>
+      handleListPlatformCoproperties(request),
+    )
+    .post("/v1/platform/support-sessions", async ({ request }) =>
+      handleStartSupportSession(request),
     )
     .get("/v1/public/vendor-bids/:token", ({ params }) =>
       handlePublicVendorBid(params.token),

@@ -36,6 +36,20 @@
       "when": 1796794743528,
       "tag": "0004_event_store",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796794813640,
+      "tag": "0005_platform_role_grant",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796795067789,
+      "tag": "0006_rls_nullif_empty_guc",
+      "breakpoints": true
     }
   ]
 }
