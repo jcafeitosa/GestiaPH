@@ -8,7 +8,9 @@
     "start": "bun src/index.ts",
     "test": "bun test",
     "seed": "bun src/db/seed.ts",
-    "db:migrate": "bun src/db/migrate.ts"
+    "db:migrate": "bun src/db/migrate.ts",
+    "lint": "biome lint ./src",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@gestiaph/contracts": "file:../../packages/contracts",

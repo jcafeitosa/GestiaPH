@@ -40,15 +40,7 @@ export async function requireTenantContext(
   }
 
   const userId = session.user.id;
-  const rows = await withUserContext(userId, (tx) =>
-    tx
-      .select()
-      .from(memberships)
-      .where(and(eq(memberships.userId, userId), eq(memberships.copropertyId, copropertyId)))
-      .limit(1),
-  );
-
-  const m = rows[0];
+  const m = await findDbMembership(userId, copropertyId);
   if (!m) return errorResponse("forbiddenCoproperty");
   return {
     userId,
@@ -56,4 +48,16 @@ export async function requireTenantContext(
     copropertyId: m.copropertyId,
     roles: m.roles as CopropertyRole[],
   };
+}
+
+/** Membership of `userId` in `copropertyId`, read under the user context (RLS). Null when none. */
+export async function findDbMembership(userId: string, copropertyId: string) {
+  const rows = await withUserContext(userId, (tx) =>
+    tx
+      .select()
+      .from(memberships)
+      .where(and(eq(memberships.userId, userId), eq(memberships.copropertyId, copropertyId)))
+      .limit(1),
+  );
+  return rows[0] ?? null;
 }

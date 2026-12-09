@@ -5,6 +5,9 @@ import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { coproperties, managementCompanies, memberships, user } from "../db/schema.ts";
 import { withTenantContext, withUserContext } from "./rls.ts";
+import { findDbMembership, requireTenantContext } from "./guard.ts";
+import { auth } from "../auth/auth.ts";
+import { env } from "../env.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -80,5 +83,74 @@ describe.skipIf(!enabled)("tenant RLS (Postgres)", () => {
       tx.select({ copropertyId: memberships.copropertyId }).from(memberships),
     );
     expect(rows.map((r) => r.copropertyId)).toEqual([coA]);
+  });
+
+  test("membership lookup resolves the caller's own coproperty", async () => {
+    const m = await findDbMembership(userA, coA);
+    expect(m?.copropertyId).toBe(coA);
+    expect(m?.managementCompanyId).toBe(mcId);
+  });
+
+  test("membership lookup cannot resolve another tenant's coproperty (guard path)", async () => {
+    expect(await findDbMembership(userA, coB)).toBeNull();
+  });
+
+  test("user context cannot read another user's membership", async () => {
+    const rows = await withUserContext(userB, (tx) =>
+      tx.select({ copropertyId: memberships.copropertyId }).from(memberships).where(sql`user_id = ${userA}`),
+    );
+    expect(rows).toEqual([]);
+  });
+
+  describe("production guard path (Better Auth session)", () => {
+    const email = `rls-guard-${crypto.randomUUID()}@test.local`;
+    let cookie = "";
+    let guardUserId = "";
+
+    const guardRequest = (headers: Record<string, string>) =>
+      new Request(`${env.BETTER_AUTH_URL}/v1/tenant/ping`, { headers });
+
+    beforeAll(async () => {
+      // Real sign-up through the Better Auth API: creates the user and a session row in Postgres.
+      const { headers, response } = await auth.api.signUpEmail({
+        body: { email, password: "rls-guard-password-123", name: "RLS Guard" },
+        returnHeaders: true,
+      });
+      guardUserId = response.user.id;
+      cookie = headers
+        .getSetCookie()
+        .map((c) => c.split(";")[0])
+        .join("; ");
+      await db.insert(memberships).values({
+        userId: guardUserId,
+        copropertyId: coA,
+        managementCompanyId: mcId,
+        roles: ["copropietario"],
+      });
+    });
+
+    afterAll(async () => {
+      await db.delete(user).where(sql`id = ${guardUserId}`);
+    });
+
+    test("signed-in member resolves its own coproperty", async () => {
+      const ctx = await requireTenantContext(guardRequest({ cookie, "x-coproperty-id": coA }));
+      expect(ctx).toMatchObject({ userId: guardUserId, copropertyId: coA, managementCompanyId: mcId });
+    });
+
+    test("signed-in member gets 403 for another tenant's coproperty", async () => {
+      const res = await requireTenantContext(guardRequest({ cookie, "x-coproperty-id": coB }));
+      expect(res instanceof Response ? res.status : null).toBe(403);
+    });
+
+    test("request without session gets 401", async () => {
+      const res = await requireTenantContext(guardRequest({ "x-coproperty-id": coA }));
+      expect(res instanceof Response ? res.status : null).toBe(401);
+    });
+
+    test("request without X-Coproperty-Id gets 400", async () => {
+      const res = await requireTenantContext(guardRequest({ cookie }));
+      expect(res instanceof Response ? res.status : null).toBe(400);
+    });
   });
 });

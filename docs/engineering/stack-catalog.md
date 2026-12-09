@@ -1,7 +1,7 @@
 ---
 title: Catálogo de stacks — documentação oficial
 status: accepted
-last_verified: 2026-12-08
+last_verified: 2026-12-09
 ---
 
 # Catálogo de stacks e bibliotecas
@@ -97,7 +97,8 @@ Guías internas: [integracion-wompi.md](integracion-wompi.md), [integracion-comu
 | **pino** | Logs JSON API | https://getpino.io/ | Não adotado: `console` nativo até E0 exigir log estruturado |
 | **@nats-io/jetstream** | Cliente NATS JetStream (eventos, ADR-020) | https://github.com/nats-io/nats.js · https://docs.nats.io/using-nats/developer/develop_jetstream | 3.5.0 (`npm view`, pesquisa desta sessão). Exige Node ≥ 22. Compatibilidade com Bun [NÃO VERIFICADO]. Antes do código: teste no runtime do worker |
 | **nats-server** | Broker JetStream (ADR-020) | https://docs.nats.io/ · https://github.com/nats-io/nats-server | v2.15.3 (GitHub releases, pesquisa desta sessão). Licença Apache-2.0. Imagem Docker a fixar no compose; não usar `latest` |
-| **TypeScript** | Tipagem front/API | https://www.typescriptlang.org/docs/ |
+| **TypeScript** | Tipagem front/API | https://www.typescriptlang.org/docs/ | `typescript@^7.0.2` em `apps/api` (`npm view typescript version` = 7.0.2, verificado 2026-12-09). `apps/web` ainda em `^5.9.3`: alinhar em PR dedicado |
+| **Biome** | Lint da API (`bun run --cwd apps/api lint`) | https://biomejs.dev/linter/ | `@biomejs/biome@^2.6.10` em `apps/api` (`npm view @biomejs/biome version` = 2.6.10, verificado 2026-12-09). Sem `biome.json`: regras recommended padrão |
 | **Zod** | Validação dos contratos compartilhados | https://zod.dev/ | `zod@^4.6.7` em `packages/contracts` e `packages/openbot-plugin`. Mantido por ser consumido por `apps/web` (não migrado para `t` do Elysia) |
 | **Drizzle ORM** | Migrations / SQL type-safe | https://orm.drizzle.team/docs/connect-bun-sql | `drizzle-orm/bun-sql` sobre `Bun.SQL` (sem `pg`). Verificado: consulta real ao Postgres 19 |
 | **Better Auth** | Autenticação multi-tenant (server `better-auth` 1.7.30, `basePath` padrão `/api/auth`, sessão via macro Elysia `auth: true`) | https://www.better-auth.com/docs/integrations/elysia | Server em `apps/api/src/auth/auth.ts`. Client React em `apps/web/src/auth/client.ts` (`better-auth/react`, `basePath` padrão, mesma origem via proxy Vite `/api/auth`). Versão do client igual à do server |
