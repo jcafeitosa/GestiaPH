@@ -77,7 +77,7 @@ Vista única para CEO/programa: **gates** que bloquean GO comercial o GA de épi
 | **G-LEGAL-COMMS-HORARIO** | Horário de contacto fuera de cobranza (Ley 2300) | Dictamen sobre extensión de franjas y excepción `crisis` | `abierto` | [especificación §7](../engineering/plataforma-comunicaciones-notificaciones-eventos.md) | Avisos de crisis M6 | Legal |
 | **G-COMMS-RETENCION** | Retención de eventos, entregas y logs | Prazo verificado con fonte legal | `abierto` | [especificación §13](../engineering/plataforma-comunicaciones-notificaciones-eventos.md) | GA CM-2 | Legal + CTO |
 | **G-COMPLIANCE-AUDIT** | Control interno | Checklists sin certificación ISO; audit append-only; retención 1581 | `en progreso` | [disclaimers-compliance-m34-ui.md](../product/disclaimers-compliance-m34-ui.md) borrador **R34** | GA M34 | Legal + CTO |
-| **G-TENANT** | Seguridad multi-tenant | RLS; test fuga cross-tenant CI merge blocker; prefijo tenant Redis/MQTT | `abierto` | GA E1–E6; primer cliente pagado | Alta | CTO |
+| **G-TENANT** | Seguridad multi-tenant | RLS; test fuga cross-tenant CI merge blocker; prefijo tenant Redis/MQTT | `en progreso` | GA E1–E6; primer cliente pagado | Alta | CTO |
 | **G-STAGING** | Infra | Staging Compose operativo | `abierto` | Prod MQTT/auth | Media | CTO / Ops |
 | **G-LEGAL-MKT** | Legal / marketing | Checklist debate-legal rodada 5 | `abierto` | Marketing público | Alta | CMO + Legal ext. |
 | **G-LEGAL-MSA** | Contratos | MSA es-CO + anexo 1581 | `abierto` | Ventas B2B | Alta | Legal ext. + CFO |
@@ -106,7 +106,7 @@ flowchart TD
 
 ### Hallazgos alta — marketplace (debate CCO)
 | ID | Tema | Mitigación | Gate |
-| **G-TENANT** | Seguridad multi-tenant | RLS en dominio; test fuga CI merge blocker; prefijo tenant Redis/MQTT | `abierto` | [ADR-001](../architecture/adr/ADR-001-multi-tenant-rls.md); **falta** job CI en repo | GA E1–E6 | CTO |
+| **G-TENANT** | Seguridad multi-tenant | RLS en dominio; test fuga CI merge blocker; prefijo tenant Redis/MQTT | `en progreso` | [ADR-001](../architecture/adr/ADR-001-multi-tenant-rls.md); job CI `tenant-rls` en `.github/workflows/ci.yml:63`; RLS de dominio y prefijo Redis/MQTT pendientes | GA E1–E6 | CTO |
 | **G-LEGAL-MKT** | Legal / marketing | Checklist [debate-legal](debates/debate-legal.md) R5; sin claims Ley 675/DIAN | `abierto` | Checklist em draft; [brief asesor](debates/brief-revision-asesor-legal-co.md) listo; **falta** dictamen abogado | Marketing público | CMO + Legal ext. |
 | **G-LEGAL-ASM** | Asambleas | Disclaimers acta/modalidad; checklist abogado | `abierto` | Copy draft en debate-legal; **falta** acta tipo | GA E5 | Legal + CPO |
 | **G-LEGAL-PQRS** | PQRS | Plazos configurables; matriz tipos→plazo firmada | `abierto` | [debate-legal](debates/debate-legal.md) + M5 catálogo; **falta** matriz firmada | GA E2 | Legal + CPO |
@@ -124,7 +124,7 @@ flowchart TD
 | **G-ACCOUNTABILITY** | Rendición / licitación | Plantillas rendición; umbrales compra sin sobrepromesa; portal transparencia | `en progreso` | [matriz-portal-transparencia-m32.md](../product/matriz-portal-transparencia-m32.md) borrador **R32**; falta dictamen Legal | GA M32 | Legal + CFO + CPO |
 | **G-SAC-TIER** | SAC multinivel | Colas L0/L1/L2 aisladas; escalamiento; PII enmascarada L0 | `en progreso` | [runbook-sac-l0.md](../ops/runbook-sac-l0.md) **R33** roster P0 explícito; falta acta Ops nombres | GA M33 (sin waiver) | CPO + CTO |
 | **G-SCOPE** | Producto | Soma acotada por ondas; ventas alineada | `en progreso` | [posicionamento-soma-competidores.md](../product/posicionamento-soma-competidores.md) U/D + ondas; [catalogo-modulos.md](catalogo-modulos.md) exclusiones | Acta CEO congelando RFP vs onda | CPO + CEO |
-| **G-TENANT** | Multi-tenant | RLS + test fuga CI merge blocker | `abierto` | [debate-cto.md](debates/debate-cto.md) R1, blueprint ADR-001 | Código + CI | CTO |
+| **G-TENANT** | Multi-tenant | RLS + test fuga CI merge blocker | `en progreso` | [debate-cto.md](debates/debate-cto.md) R1, blueprint ADR-001 | Código + CI | CTO |
 | **G-STAGING** | Infra | Staging Compose día 45 | `abierto` | debate-cto R8 | Entorno operativo | CTO |
 | **G-LEGAL-MKT** | Marketing | Checklist sin claims normativos | `en progreso` | [debate-legal.md](debates/debate-legal.md) rodada 5 | Revisión abogado CO por pieza pública | CMO + Legal ext. |
 | **G-LEGAL-MSA** | Contratos | MSA + anexo 1581 | `abierto` | debate-legal rodada 4 lista cláusulas | Plantilla firmada | Legal + CFO |
@@ -365,3 +365,7 @@ flowchart TD
 | R-CCO-4 | Marketplace sin moderación | Moderador nombrado; SLA 5 días hábiles | G-MARKETPLACE |
 
 ---
+
+## Registro de decisões autônomas de estado canônico
+
+Canonização adotada pelo programa até ratificação do CEO: ver [gates/decisoes-autonomas.md](gates/decisoes-autonomas.md). As linhas históricas acima não foram reescritas; quando divergem, o registro prevalece e cada item marcado CEO continua pendente.
