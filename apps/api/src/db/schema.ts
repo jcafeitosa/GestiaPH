@@ -398,10 +398,67 @@ export const eventStore = pgTable(
   ],
 ).enableRLS();
 
+// ---- M2 acceso y roles (docs/specs/modulos/M2-acceso-roles.md, US-4, T-6, T-7) ----------------
+// [PENDENTE-ASESOR] Q-3: retention per country_code is not defined; no purge job exists.
+
+export const membershipInvitations = pgTable(
+  "membership_invitation",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    managementCompanyId: uuid("management_company_id")
+      .notNull()
+      .references(() => managementCompanies.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    roles: text("roles").array().notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    status: text("status").notNull().default("pending"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    acceptedBy: text("accepted_by"),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("membership_invitation_pending_email_uidx")
+      .on(t.copropertyId, t.email)
+      .where(sql`${t.status} = 'pending'`),
+    check("membership_invitation_status_check", sql`${t.status} in ('pending','accepted','expired')`),
+    copropertyIsolation("membership_invitation_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Append-only. user_id and ip_address are PII. No FK on user_id so the trail survives account deletion.
+export const accessAuditLog = pgTable(
+  "access_audit_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").notNull(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    action: text("action").notNull(),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    ipAddress: text("ip_address"),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("access_audit_log_coproperty_occurred_idx").on(t.copropertyId, t.occurredAt),
+    check(
+      "access_audit_log_action_check",
+      sql`${t.action} in ('coproperty.switch','invitation.create','invitation.accept')`,
+    ),
+    copropertyIsolation("access_audit_log_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
 export type ManagementCompany = typeof managementCompanies.$inferSelect;
 export type Coproperty = typeof coproperties.$inferSelect;
 export type Membership = typeof memberships.$inferSelect;
 export type Unit = typeof units.$inferSelect;
 export type Person = typeof persons.$inferSelect;
+export type MembershipInvitation = typeof membershipInvitations.$inferSelect;
 
 export * from "./auth-schema.ts";

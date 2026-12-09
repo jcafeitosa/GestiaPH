@@ -4,6 +4,7 @@
 import { asc, eq, and, gte, sql } from "drizzle-orm";
 import { eventStore } from "../db/schema.ts";
 import type { DbTx } from "../tenant/rls.ts";
+import { isUniqueViolation } from "../db/pg-errors.ts";
 
 /** `<contexto>.<agregado>.<fato>.v<n>` (ADR-020 §2). */
 export const EVENT_TYPE_PATTERN = /^[a-z][a-z_]*\.[a-z][a-z_]*\.[a-z][a-z_]*\.v[1-9][0-9]*$/;
@@ -57,17 +58,6 @@ function assertValidInput(input: AppendInput): void {
   for (const e of input.events) {
     if (!EVENT_TYPE_PATTERN.test(e.type)) throw new Error(`appendEvents: invalid event type ${e.type}`);
   }
-}
-
-function isUniqueViolation(err: unknown): boolean {
-  // The Bun SQL driver reports the SQLSTATE in `errno` (`code` is a generic server-error tag); drizzle wraps it in `cause`.
-  let cur: unknown = err;
-  for (let depth = 0; cur && depth < 5; depth++) {
-    const e = cur as { code?: unknown; errno?: unknown; cause?: unknown };
-    if ((e.errno ?? e.code) === "23505") return true;
-    cur = e.cause;
-  }
-  return false;
 }
 
 /**

@@ -166,8 +166,8 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | T-3 | Login sin e-mail verificado se rechaza (cuando se active) | RN-7 | Cuenta falsa con membership | planeado |
 | T-4 | Cada handler con datos por rol tiene test 403 (hoy solo consejo) | RN-6 | Handler sin check de rol | planeado |
 | T-5 | Sin `GESTIAPH_E0_DEV_AUTH=1`, header `x-dev-user-id` no autentica | RN-1 | Fixture activa en producción | `dev-auth.test.ts` (401 con flag ausente, `0`, `true`) |
-| T-6 | Cambio de copropiedad activa exige membership y registra auditoría | US-3, RN-3 | Cambio sin membership | `routes.ts:28-46` (auditoría planeada) |
-| T-7 | Invitación expirada no crea membership | US-4 | Invitación reusable | planeado |
+| T-6 | Cambio de copropiedad activa exige membership y registra auditoría (`coproperty.switch`, `access_audit_log`, append-only) | US-3, RN-3 | Cambio sin membership; auditoría faltante | `tenant/invitations.test.ts` (403 sin fila de auditoría; fila con país y actor). Gap: ruta dev (`GESTIAPH_E0_DEV_AUTH=1`) no audita; web no llama `/v1/session/active-coproperty`; retención [PENDENTE-ASESOR] (Q-3) |
+| T-7 | Invitación expirada/usada/de otro e-mail/sin e-mail verificado no crea membership; creación solo `admin_ph`; token solo como hash SHA-256 | US-4, RN-7 | Invitación reusable; token en claro | `tenant/invitations.test.ts`; `tenant/contracts-parity.test.ts`. Gap: sin envío de e-mail (el token se devuelve una vez al admin_ph); TTL 7 días provisional |
 | T-8 | 2FA: login exige segundo factor | MFA/2FA (D-2) | — | no aplica sin D-2 |
 
 ## 11. Debate y decisiones
@@ -243,7 +243,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | M2-2 | E0 | Reemplazar `dev-store.ts` por memberships reales en dev/staging | G-STAGING | pendiente |
 | M2-3 | E0 | Verificación de e-mail (`auth.ts`). Implementado en `59e4c37`. Falta adaptador de proveedor; sin él, producción no inicia. | D-3 (CTO: proveedor) | parcial |
 | M2-4 | E0 | Documentar y probar mapa P-* → roles | G-TENANT, D-5 | pendiente |
-| M2-5 | E1 | Invitación y remoción de membership con auditoría | G-TENANT, G-COMPLIANCE-AUDIT | pendiente |
+| M2-5 | E1 | Invitación con auditoría (`membership_invitation`, `access_audit_log`); remoción de membership pendiente | G-TENANT, G-COMPLIANCE-AUDIT | parcial: invitación y auditoría implementadas (`0010`); remoción y entrega de e-mail pendientes |
 | M2-6 | E1+ | Roles L0 y `/v1/platform/*`: guard `platform_operator`, `GET /v1/platform/coproperties` (sin evento), `POST /v1/platform/support-sessions` con auditoría en `event_store` (`6f873ae`). Pendiente: otorgar grant por endpoint, auditar listado, y roles L0 restantes (D-4). | G-PLATFORM-ADMIN, G-COMPLIANCE-AUDIT, D-4 | parcial |
 | M2-7 | E0 | Prefijo tenant en Redis y MQTT | G-TENANT | pendiente |
 | M2-8 | E0 | Remover `0001_tenant_rls_skeleton.sql` | — | **concluído** (`602c6c5`) |

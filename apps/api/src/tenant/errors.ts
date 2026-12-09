@@ -87,6 +87,46 @@ export const tenantErrors = {
       "Tu rol no tiene acceso a esta función. Contacta al administrador del conjunto.",
     status: 403,
   },
+  devAuthUnsupported: {
+    code: "dev_auth_unsupported",
+    message: "Esta función requiere una sesión real y no está disponible con autenticación de desarrollo.",
+    status: 501,
+  },
+  invitationNotFound: {
+    code: "invitation_not_found",
+    message: "La invitación no existe o ya no es válida.",
+    status: 404,
+  },
+  invitationExpired: {
+    code: "invitation_expired",
+    message: "La invitación venció. Pide al administrador del conjunto una nueva.",
+    status: 410,
+  },
+  invitationNotPending: {
+    code: "invitation_not_pending",
+    message: "La invitación ya fue usada.",
+    status: 409,
+  },
+  invitationPending: {
+    code: "invitation_pending",
+    message: "Ya existe una invitación pendiente para este correo en esta copropiedad.",
+    status: 409,
+  },
+  invitationEmailMismatch: {
+    code: "invitation_email_mismatch",
+    message: "La invitación fue enviada a otro correo electrónico.",
+    status: 403,
+  },
+  emailNotVerified: {
+    code: "email_not_verified",
+    message: "Verifica tu correo electrónico antes de aceptar la invitación.",
+    status: 403,
+  },
+  alreadyMember: {
+    code: "already_member",
+    message: "Ya perteneces a esta copropiedad.",
+    status: 409,
+  },
 } as const;
 
 export function errorResponse(

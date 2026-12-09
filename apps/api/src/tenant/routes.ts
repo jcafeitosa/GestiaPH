@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { auth } from "../auth/auth.ts";
 import { coproperties, memberships } from "../db/schema.ts";
 import { withTenantContext, withUserContext } from "./rls.ts";
@@ -12,6 +12,7 @@ import { errorResponse } from "./errors.ts";
 import { activeCopropertyBodySchema } from "@gestiaph/contracts/tenant";
 import { isDevAuthEnabled, resolveUserIdFromRequest } from "./auth-dev.ts";
 import type { CopropertyRole } from "./types.ts";
+import { clientIp, recordAccessAudit } from "./audit.ts";
 
 /**
  * GET /v1/session/memberships. Dev auth reads the in-memory store. Production requires a Better Auth session and
@@ -76,6 +77,8 @@ export async function handleListMemberships(req: Request): Promise<Response> {
 }
 
 export async function handleSetActiveCoproperty(req: Request): Promise<Response> {
+  if (!isDevAuthEnabled()) return handleSetActiveCopropertyFromSession(req);
+
   const userOrErr = resolveUserIdFromRequest(req);
   if (userOrErr instanceof Response) return userOrErr;
 
@@ -92,6 +95,60 @@ export async function handleSetActiveCoproperty(req: Request): Promise<Response>
     active_coproperty_id: session.copropertyId,
     management_company_id: session.managementCompanyId,
     updated_at: session.updatedAt,
+  });
+}
+
+/**
+ * Production switch (T-6): Better Auth session, membership check, then one access_audit_log row
+ * (coproperty.switch) in the target coproperty's tenant transaction. A non-member gets 403 and no row.
+ * The server keeps no active-coproperty state here: clients send X-Coproperty-Id on each request.
+ */
+async function handleSetActiveCopropertyFromSession(req: Request): Promise<Response> {
+  const session = await auth.api.getSession({ headers: req.headers });
+  if (!session?.user) return errorResponse("unauthenticated");
+  const userId = session.user.id;
+
+  const json: unknown = await req.json().catch(() => undefined);
+  const parsed = activeCopropertyBodySchema.safeParse(json);
+  if (!parsed.success) return errorResponse("invalidCopropertyId");
+  const copropertyId = parsed.data.coproperty_id;
+
+  const rows = await withUserContext(userId, (tx) =>
+    tx
+      .select({ managementCompanyId: memberships.managementCompanyId })
+      .from(memberships)
+      .where(and(eq(memberships.userId, userId), eq(memberships.copropertyId, copropertyId)))
+      .limit(1),
+  );
+  const membership = rows[0];
+  if (!membership) return errorResponse("forbiddenCoproperty");
+
+  const switchedAt = new Date();
+  const countryCode = await withTenantContext(
+    { userId, copropertyId, managementCompanyId: membership.managementCompanyId },
+    async (tx) => {
+      const [co] = await tx
+        .select({ countryCode: coproperties.countryCode })
+        .from(coproperties)
+        .where(eq(coproperties.id, copropertyId))
+        .limit(1);
+      if (!co) return null;
+      await recordAccessAudit(tx, {
+        userId,
+        copropertyId,
+        countryCode: co.countryCode,
+        action: "coproperty.switch",
+        ip: clientIp(req),
+      });
+      return co.countryCode;
+    },
+  );
+  if (!countryCode) return errorResponse("copropertyNotFound");
+
+  return Response.json({
+    active_coproperty_id: copropertyId,
+    management_company_id: membership.managementCompanyId,
+    updated_at: switchedAt.toISOString(),
   });
 }
 
