@@ -1,0 +1,86 @@
+// M1 directorio services against a real Postgres: tenant isolation and unique constraints.
+// Runs only when TEST_DATABASE_URL is set and migrations are applied.
+import { describe, expect, test, beforeAll, afterAll } from "bun:test";
+import { sql } from "drizzle-orm";
+import { db } from "../../db/client.ts";
+import { coproperties, managementCompanies } from "../../db/schema.ts";
+import {
+  createPerson,
+  createUnit,
+  DuplicateRecordError,
+  listPersons,
+  listUnits,
+} from "./service.ts";
+
+const enabled = Boolean(process.env.TEST_DATABASE_URL);
+
+describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
+  const mcId = crypto.randomUUID();
+  const coA = crypto.randomUUID();
+  const coB = crypto.randomUUID();
+  const userA = `m1svc-a-${crypto.randomUUID()}`;
+  const scopeA = { userId: userA, copropertyId: coA, managementCompanyId: mcId };
+  const scopeB = { userId: userA, copropertyId: coB, managementCompanyId: mcId };
+  const page = { limit: 50, offset: 0 };
+
+  beforeAll(async () => {
+    await db.insert(managementCompanies).values({ id: mcId, legalName: "M1 svc test" });
+    await db.insert(coproperties).values([
+      { id: coA, managementCompanyId: mcId, displayName: "A", countryCode: "CO" },
+      { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
+    ]);
+  });
+
+  afterAll(async () => {
+    await db.delete(managementCompanies).where(sql`id = ${mcId}`);
+  });
+
+  const unitInput = { unitCode: "201", unitType: "apartamento", floor: 2, areaM2: "58.50" };
+  const personInput = {
+    documentType: "CC",
+    documentNumber: "99001",
+    fullName: "Ana Pérez",
+    email: "ana@example.co",
+    phone: null,
+  };
+
+  test("unit is created with country from the coproperty and listed only in its own tenant", async () => {
+    const unit = await createUnit(scopeA, unitInput);
+    expect(unit.copropertyId).toBe(coA);
+    expect(unit.countryCode).toBe("CO");
+
+    const inA = await listUnits(scopeA, page);
+    expect(inA.map((u) => u.id)).toContain(unit.id);
+
+    const inB = await listUnits(scopeB, page);
+    expect(inB.map((u) => u.id)).not.toContain(unit.id);
+  });
+
+  test("same unit_code in the same coproperty is a duplicate, named by constraint", async () => {
+    const err = await createUnit(scopeA, unitInput).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(DuplicateRecordError);
+    expect((err as DuplicateRecordError).constraint).toBe("unit_coproperty_code_unique");
+  });
+
+  test("same unit_code in another coproperty is allowed", async () => {
+    const unit = await createUnit(scopeB, unitInput);
+    expect(unit.copropertyId).toBe(coB);
+  });
+
+  test("person is created and listed only in its own tenant", async () => {
+    const person = await createPerson(scopeA, personInput);
+    expect(person.copropertyId).toBe(coA);
+
+    const inA = await listPersons(scopeA, page);
+    expect(inA.map((p) => p.id)).toContain(person.id);
+
+    const inB = await listPersons(scopeB, page);
+    expect(inB.map((p) => p.id)).not.toContain(person.id);
+  });
+
+  test("same document in the same coproperty is a duplicate", async () => {
+    const err = await createPerson(scopeA, personInput).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(DuplicateRecordError);
+    expect((err as DuplicateRecordError).constraint).toBe("person_coproperty_document_unique");
+  });
+});

@@ -53,6 +53,12 @@ import {
   handleListPlatformCoproperties,
   handleStartSupportSession,
 } from "./modules/platform/handlers.ts";
+import {
+  handleCreatePerson,
+  handleCreateUnit,
+  handleListPersons,
+  handleListUnits,
+} from "./modules/directorio/handlers.ts";
 
 const wompiConfig = getWompiConfig();
 
@@ -145,6 +151,10 @@ export function createApp() {
     )
     .get("/v1/pqrs", async ({ request }) => handleListPqrs(request))
     .post("/v1/pqrs", async ({ request }) => handleCreatePqrs(request))
+    .get("/v1/units", async ({ request }) => handleListUnits(request))
+    .post("/v1/units", async ({ request }) => handleCreateUnit(request))
+    .get("/v1/persons", async ({ request }) => handleListPersons(request))
+    .post("/v1/persons", async ({ request }) => handleCreatePerson(request))
     .get("/v1/sac/tickets", async ({ request }) =>
       handleListSacTickets(request),
     )

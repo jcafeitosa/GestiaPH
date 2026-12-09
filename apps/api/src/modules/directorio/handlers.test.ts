@@ -1,0 +1,118 @@
+// M1 directorio routes: auth, role and input validation. Runs without a database: every
+// assertion is decided before the first query. Dev auth is enabled for the duration.
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { createApp } from "../../app.ts";
+import {
+  DEV_COPROPERTY_A,
+  DEV_USER_ALPHA,
+  DEV_USER_ZETA,
+  resetDevTenantStore,
+} from "../../tenant/dev-store.ts";
+
+const prevDevAuth = process.env.GESTIAPH_E0_DEV_AUTH;
+
+beforeEach(() => {
+  process.env.GESTIAPH_E0_DEV_AUTH = "1";
+  resetDevTenantStore();
+});
+
+afterEach(() => {
+  if (prevDevAuth === undefined) delete process.env.GESTIAPH_E0_DEV_AUTH;
+  else process.env.GESTIAPH_E0_DEV_AUTH = prevDevAuth;
+});
+
+const app = createApp();
+
+function req(
+  method: string,
+  path: string,
+  user: string | null,
+  body?: unknown,
+): Request {
+  const headers: Record<string, string> = { "x-coproperty-id": DEV_COPROPERTY_A };
+  if (user) headers["x-dev-user-id"] = user;
+  if (body !== undefined) headers["content-type"] = "application/json";
+  return new Request(`http://localhost${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+describe("M1 directorio routes: auth and role", () => {
+  test("no dev user header gives 401", async () => {
+    const res = await app.handle(req("GET", "/v1/units", null));
+    expect(res.status).toBe(401);
+  });
+
+  test("residente gets 403 forbidden_role on GET /v1/units", async () => {
+    const res = await app.handle(req("GET", "/v1/units", DEV_USER_ZETA));
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as { error: string }).error).toBe("forbidden_role");
+  });
+
+  test("residente gets 403 on POST /v1/units (spec T-4)", async () => {
+    const res = await app.handle(req("POST", "/v1/units", DEV_USER_ZETA, {}));
+    expect(res.status).toBe(403);
+  });
+
+  test("residente gets 403 on POST /v1/persons before any validation", async () => {
+    const res = await app.handle(req("POST", "/v1/persons", DEV_USER_ZETA, {}));
+    expect(res.status).toBe(403);
+  });
+});
+
+describe("M1 directorio routes: input validation (admin_ph, no DB reached)", () => {
+  test("POST /v1/units without unit_code gives 400", async () => {
+    const res = await app.handle(
+      req("POST", "/v1/units", DEV_USER_ALPHA, { unit_type: "apartamento" }),
+    );
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe("validation_failed");
+  });
+
+  test("POST /v1/units rejects non-positive area", async () => {
+    const res = await app.handle(
+      req("POST", "/v1/units", DEV_USER_ALPHA, {
+        unit_code: "101",
+        unit_type: "apartamento",
+        area_m2: -3,
+      }),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  test("POST /v1/units rejects a non-object body", async () => {
+    const res = await app.handle(req("POST", "/v1/units", DEV_USER_ALPHA, ["x"]));
+    expect(res.status).toBe(400);
+  });
+
+  test("GET /v1/units rejects limit above 100", async () => {
+    const res = await app.handle(
+      req("GET", "/v1/units?limit=101", DEV_USER_ALPHA),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  test("POST /v1/persons rejects malformed email", async () => {
+    const res = await app.handle(
+      req("POST", "/v1/persons", DEV_USER_ALPHA, {
+        document_type: "CC",
+        document_number: "1",
+        full_name: "Ana",
+        email: "no-es-correo",
+      }),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  test("POST /v1/persons without full_name gives 400", async () => {
+    const res = await app.handle(
+      req("POST", "/v1/persons", DEV_USER_ALPHA, {
+        document_type: "CC",
+        document_number: "1",
+      }),
+    );
+    expect(res.status).toBe(400);
+  });
+});

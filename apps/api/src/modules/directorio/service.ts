@@ -1,0 +1,142 @@
+import { asc, eq } from "drizzle-orm";
+import { coproperties, persons, units } from "../../db/schema.ts";
+import { withTenantContext, type TenantScope } from "../../tenant/rls.ts";
+
+export type UnitRow = typeof units.$inferSelect;
+export type PersonRow = typeof persons.$inferSelect;
+
+export type Page = { limit: number; offset: number };
+
+export type CreateUnitInput = {
+  unitCode: string;
+  unitType: string;
+  floor: number | null;
+  areaM2: string | null;
+};
+
+export type CreatePersonInput = {
+  documentType: string;
+  documentNumber: string;
+  fullName: string;
+  email: string | null;
+  phone: string | null;
+};
+
+export class CopropertyNotFoundError extends Error {}
+
+/** Unique constraint violated; `constraint` is the Postgres constraint name. */
+export class DuplicateRecordError extends Error {
+  constructor(readonly constraint: string) {
+    super(`duplicate record: ${constraint}`);
+  }
+}
+
+/**
+ * Walks the cause chain (drizzle wraps driver errors). The `postgres` driver reports the
+ * SQLSTATE in `errno` and the constraint in `constraint`; other drivers use `code` and `constraint_name`.
+ */
+function uniqueViolationConstraint(err: unknown): string | null {
+  let cur: unknown = err;
+  for (let depth = 0; cur && depth < 5; depth++) {
+    const e = cur as {
+      code?: unknown;
+      errno?: unknown;
+      constraint?: unknown;
+      constraint_name?: unknown;
+      cause?: unknown;
+    };
+    const sqlstate = e.errno ?? e.code;
+    const name = e.constraint ?? e.constraint_name;
+    if (sqlstate === "23505" && typeof name === "string") return name;
+    cur = e.cause;
+  }
+  return null;
+}
+
+async function insertOrDuplicate<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    const constraint = uniqueViolationConstraint(err);
+    if (constraint) throw new DuplicateRecordError(constraint);
+    throw err;
+  }
+}
+
+export function listUnits(scope: TenantScope, page: Page): Promise<UnitRow[]> {
+  return withTenantContext(scope, (tx) =>
+    tx
+      .select()
+      .from(units)
+      .where(eq(units.copropertyId, scope.copropertyId))
+      .orderBy(asc(units.unitCode))
+      .limit(page.limit)
+      .offset(page.offset),
+  );
+}
+
+/** country_code comes from the coproperty row, never from the request body. */
+export function createUnit(scope: TenantScope, input: CreateUnitInput): Promise<UnitRow> {
+  return withTenantContext(scope, async (tx) => {
+    const [co] = await tx
+      .select({ countryCode: coproperties.countryCode })
+      .from(coproperties)
+      .where(eq(coproperties.id, scope.copropertyId));
+    if (!co) throw new CopropertyNotFoundError();
+
+    return insertOrDuplicate(async () => {
+      const [row] = await tx
+        .insert(units)
+        .values({
+          copropertyId: scope.copropertyId,
+          countryCode: co.countryCode,
+          unitCode: input.unitCode,
+          unitType: input.unitType,
+          floor: input.floor,
+          areaM2: input.areaM2,
+        })
+        .returning();
+      if (!row) throw new Error("insert returned no row");
+      return row;
+    });
+  });
+}
+
+export function listPersons(scope: TenantScope, page: Page): Promise<PersonRow[]> {
+  return withTenantContext(scope, (tx) =>
+    tx
+      .select()
+      .from(persons)
+      .where(eq(persons.copropertyId, scope.copropertyId))
+      .orderBy(asc(persons.fullName))
+      .limit(page.limit)
+      .offset(page.offset),
+  );
+}
+
+export function createPerson(scope: TenantScope, input: CreatePersonInput): Promise<PersonRow> {
+  return withTenantContext(scope, async (tx) => {
+    const [co] = await tx
+      .select({ countryCode: coproperties.countryCode })
+      .from(coproperties)
+      .where(eq(coproperties.id, scope.copropertyId));
+    if (!co) throw new CopropertyNotFoundError();
+
+    return insertOrDuplicate(async () => {
+      const [row] = await tx
+        .insert(persons)
+        .values({
+          copropertyId: scope.copropertyId,
+          countryCode: co.countryCode,
+          documentType: input.documentType,
+          documentNumber: input.documentNumber,
+          fullName: input.fullName,
+          email: input.email,
+          phone: input.phone,
+        })
+        .returning();
+      if (!row) throw new Error("insert returned no row");
+      return row;
+    });
+  });
+}

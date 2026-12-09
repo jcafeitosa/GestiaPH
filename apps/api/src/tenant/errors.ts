@@ -21,6 +21,21 @@ export const tenantErrors = {
       "No tienes permiso para ver esta copropiedad. Solicita acceso al administrador.",
     status: 403,
   },
+  copropertyNotFound: {
+    code: "coproperty_not_found",
+    message: "La copropiedad activa no existe.",
+    status: 404,
+  },
+  validationFailed: {
+    code: "validation_failed",
+    message: "Revisa los datos enviados.",
+    status: 400,
+  },
+  duplicateRecord: {
+    code: "duplicate_record",
+    message: "Ya existe un registro con esos datos en esta copropiedad.",
+    status: 409,
+  },
   forbiddenRole: {
     code: "forbidden_role",
     message:
