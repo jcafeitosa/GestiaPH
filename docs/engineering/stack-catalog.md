@@ -77,6 +77,16 @@ Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Deb
 | **Tailwind CSS** | Estilos marketing + app | https://tailwindcss.com/docs | `apps/marketing`, `apps/web` |
 | **React Router** (ou TanStack Router) | Routing SPA por persona | https://reactrouter.com/ | `apps/web` |
 
+## Integrações externas (Colombia — doc oficial antes de código)
+
+| Serviço | Papel | Documentação oficial |
+| --- | --- | --- |
+| **Wompi** | Pasarela pagos COP | https://docs.wompi.co/ |
+| **WhatsApp Business Platform** | Mensajería conjunto | https://developers.facebook.com/documentation/business-messaging/whatsapp/ |
+| **DIAN / PT facturación** | Factura electrónica (tenant) | Documentación del PT elegido + normativa DIAN vigente |
+
+Guías internas: [integracion-wompi.md](integracion-wompi.md), [integracion-comunicaciones-whatsapp.md](integracion-comunicaciones-whatsapp.md).
+
 ## Bibliotecas previstas (adotar só em latest quando entrarem no código)
 
 | Stack | Uso previsto | Documentação oficial |
