@@ -44,19 +44,6 @@ export function buildAgentCard(apiOrigin: string) {
     },
     default_input_modes: ["text/plain", "application/json"],
     default_output_modes: ["text/plain", "application/json"],
-    security_schemes: {
-      oauth2: {
-        type: "oauth2",
-        flows: {
-          authorizationCode: {
-            authorizationUrl: `${apiOrigin}/v1/agents/oauth/authorize`,
-            tokenUrl: `${apiOrigin}/v1/agents/oauth/token`,
-            scopes: {},
-          },
-        },
-      },
-    },
-    security_requirements: [{ oauth2: [] }],
     skills: OPENBOT_TOOL_IDS.map((id) => ({
       id,
       name: id.replace(/^gestiaph_/, ""),

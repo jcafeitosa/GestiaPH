@@ -31,7 +31,11 @@ export async function requireTenantContext(
 
   // Production: Better Auth session + membership lookup. The lookup runs under the
   // user context: memberships_self_select lets the user read only their own rows.
-  const session = await auth.api.getSession({ headers: request.headers });
+  // disableCookieCache: a revoked session must be rejected at once, not after the cookie cache's 5 min maxAge.
+  const session = await auth.api.getSession({
+    headers: request.headers,
+    query: { disableCookieCache: true },
+  });
   if (!session?.user) return errorResponse("unauthenticated");
 
   const copropertyId = request.headers.get("x-coproperty-id")?.trim();

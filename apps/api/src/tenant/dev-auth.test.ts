@@ -7,6 +7,7 @@ const apiRoot = resolve(import.meta.dir, "../..");
 const appModule = resolve(import.meta.dir, "../app.ts");
 const envModule = resolve(import.meta.dir, "../env.ts");
 const devStoreModule = resolve(import.meta.dir, "./dev-store.ts");
+const runtimeModule = resolve(import.meta.dir, "../db/runtime.ts");
 
 async function runChild(script: string, overrides: Record<string, string | undefined>) {
   const env: Record<string, string> = {};
@@ -28,6 +29,8 @@ async function runChild(script: string, overrides: Record<string, string | undef
 }
 
 const PROBE = `
+const { markBunTestRuntime } = await import(${JSON.stringify(runtimeModule)});
+markBunTestRuntime();
 const { createApp } = await import(${JSON.stringify(appModule)});
 const { DEV_COPROPERTY_A, DEV_USER_ALPHA } = await import(${JSON.stringify(devStoreModule)});
 const app = createApp();

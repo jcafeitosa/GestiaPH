@@ -74,6 +74,8 @@ async function runChild(script: string): Promise<string> {
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined && key !== "GESTIAPH_E0_DEV_AUTH") env[key] = value;
   }
+  // The child runs the production runtime, which reads DATABASE_URL; use the test DB when set, else an inert placeholder.
+  env.DATABASE_URL = process.env.TEST_DATABASE_URL || "postgres://gestiaph:x@127.0.0.1:1/gestiaph";
   const proc = Bun.spawn([process.execPath, "-e", childPreamble + script], {
     cwd: apiRoot,
     env,

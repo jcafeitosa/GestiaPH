@@ -9,6 +9,9 @@ import {
 } from "../tenant/dev-store.ts";
 import { resetOperationsFixtures } from "./operations/store.ts";
 
+// Queries Postgres: runs only when TEST_DATABASE_URL is set (the tenant-rls CI job sets it).
+const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
+
 beforeEach(async () => {
   resetDevTenantStore();
   await resetOperationsFixtures();
@@ -19,7 +22,7 @@ const headers = (userId: string) => ({
   "x-coproperty-id": DEV_COPROPERTY_A,
 });
 
-describe("E2 operations slice (M7, M11, M21, PQRS routing)", () => {
+describe.skipIf(!DB_TESTS)("E2 operations slice (M7, M11, M21, PQRS routing)", () => {
   test("pqrs with maintenance subject routes to M11", async () => {
     const app = createApp();
     const res = await app.handle(

@@ -106,6 +106,8 @@ export async function handleToolInvoke(
   request: Request,
   toolId: string,
 ): Promise<Response> {
+  const originErr = validateMcpOrigin(request, resolveApiOrigin(request));
+  if (originErr) return originErr;
   const toolAllowlist = OPENBOT_TOOL_IDS as readonly string[];
   if (!toolAllowlist.includes(toolId)) {
     return toolError("unknown_tool", "Herramienta desconocida.", 404);

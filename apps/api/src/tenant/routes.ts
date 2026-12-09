@@ -33,7 +33,7 @@ export async function handleListMemberships(req: Request): Promise<Response> {
     });
   }
 
-  const session = await auth.api.getSession({ headers: req.headers });
+  const session = await auth.api.getSession({ headers: req.headers, query: { disableCookieCache: true } });
   if (!session?.user) return errorResponse("unauthenticated");
   const userId = session.user.id;
 
@@ -104,7 +104,7 @@ export async function handleSetActiveCoproperty(req: Request): Promise<Response>
  * The server keeps no active-coproperty state here: clients send X-Coproperty-Id on each request.
  */
 async function handleSetActiveCopropertyFromSession(req: Request): Promise<Response> {
-  const session = await auth.api.getSession({ headers: req.headers });
+  const session = await auth.api.getSession({ headers: req.headers, query: { disableCookieCache: true } });
   if (!session?.user) return errorResponse("unauthenticated");
   const userId = session.user.id;
 

@@ -18,7 +18,7 @@ export type PlatformOperator = {
 /** Resolves the caller's user id: Better Auth session in production, dev header when E0 dev auth is on. */
 async function resolveCallerUserId(request: Request): Promise<string | Response> {
   if (isDevAuthEnabled()) return resolveUserIdFromRequest(request);
-  const session = await auth.api.getSession({ headers: request.headers });
+  const session = await auth.api.getSession({ headers: request.headers, query: { disableCookieCache: true } });
   if (!session?.user) return errorResponse("unauthenticated");
   return session.user.id;
 }

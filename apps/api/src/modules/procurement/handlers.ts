@@ -3,6 +3,7 @@ import { getVendorBidByToken } from "../domain/dev-fixtures.ts";
 /**
  * GET /v1/public/vendor-bids/:token — M43 extranet (no session).
  * No bid summary is served yet: the token is only checked for existence and closing date.
+ * Outside development/test the lookup finds nothing, so the answer is the same 404 as for an unknown token.
  * Open bids answer 501 until the extranet reads real persisted bids.
  */
 export function handlePublicVendorBid(token: string): Response {

@@ -105,7 +105,7 @@ Formato: proposta → crítica → decisão por papel. Papéis: CTO, CSO, CPO, L
 **Crítica (Crítico + CSO):**
 6. `isAuthorizedMcp` (`handlers.ts:46–48`) aceita qualquer string `Bearer` com mais de 10 caracteres. Um cliente sem credencial passa de 401 e recebe a lista completa de tools em `tools/list`. Isso é enumeração e não é um controle de acesso.
 7. O `tools/call` exige `requireTenantContext` (`guard.ts:34`) com cookie Better Auth. Não existe plugin `bearer` (`auth.ts`). Portanto, PAT e OAuth bearer não autenticam em produção, e o caminho do plugin não funciona. O plano de "PAT escopado" (ADR-016) não tem onde se apoiar hoje.
-8. Os endpoints de autorização anunciados em `well-known.ts` e `agent-card.ts:49–50` respondem 501. Um cliente que segue a descoberta falha de forma previsível, mas o `security_requirements` anuncia OAuth que não existe.
+8. Os endpoints de autorização anunciados em `well-known.ts` e `agent-card.ts:49–50` respondem 501. Um cliente que segue a descoberta falha de forma previsível, mas o `security_requirements` anuncia OAuth que não existe. Resuelto: `security_schemes` y `security_requirements` eliminados de `agent-card.ts`.
 9. `gestiaph_portfolio_summary` devolve `delinquent_units: 0` (`tools.ts:35`). Um agente que lê isso pode afirmar que não há inadimplência. É um fake fallback proibido pelas regras do projeto.
 10. `gestiaph_open_portal_pin` monta URL com `mod` sem validação no servidor (`tools.ts:59`). O enum existe só no plugin, que é cliente e pode ser contornado.
 11. `validateMcpOrigin` aceita `Origin: null` quando `GESTIAPH_E0_DEV_AUTH=1` (`mcp-transport.ts:16–17`). O flag de dev precisa estar desligado em produção; isso não está documentado como check de deploy.

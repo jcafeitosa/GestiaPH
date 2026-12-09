@@ -87,7 +87,7 @@ export async function handleCreatePqrs(request: Request): Promise<Response> {
       { status: 400 },
     );
   }
-  const subject = body.subject?.trim();
+  const subject = typeof body.subject === "string" ? body.subject.trim() : "";
   if (!subject || subject.length < 3) {
     return Response.json(
       {
@@ -268,6 +268,12 @@ export async function handlePatchWorkTask(
       { status: 400 },
     );
   }
+  if (typeof body !== "object" || body === null) {
+    return Response.json(
+      { error: "invalid_payload", message: "Cuerpo JSON inválido." },
+      { status: 400 },
+    );
+  }
 
   const statuses = [
     "todo",
@@ -349,7 +355,7 @@ export async function handleCreateSecurityIncident(
       { status: 400 },
     );
   }
-  const summary = body.summary?.trim();
+  const summary = typeof body.summary === "string" ? body.summary.trim() : "";
   if (!summary || summary.length < 5) {
     return Response.json(
       {

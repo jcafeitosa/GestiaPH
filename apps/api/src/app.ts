@@ -1,7 +1,7 @@
 import { Elysia } from "elysia";
 import { cors } from "@elysiajs/cors";
 import { authMacro } from "./auth/session.ts";
-import { env } from "./env.ts";
+import { DEV_NODE_ENVS, env } from "./env.ts";
 import { openapi } from "@elysiajs/openapi";
 import { createHealthBody } from "./health.ts";
 import {
@@ -78,6 +78,60 @@ const CLIENT_ERROR_CODES: Record<string, true> = {
   VALIDATION: true,
 };
 
+// Route map served by GET /v1. Outside development/test it is omitted: that endpoint is unauthenticated.
+const ROUTE_LIST_VISIBLE = DEV_NODE_ENVS[env.NODE_ENV] === true;
+const ROUTE_LIST = {
+  tenant: {
+    memberships: "GET /v1/session/memberships",
+    activeCoproperty: "POST /v1/session/active-coproperty",
+    ping: "GET /v1/tenant/ping (requires X-Coproperty-Id + dev auth)",
+  },
+  council: {
+    dashboardSummary: "GET /v1/council/dashboard-summary (DB-D; council, fiscal, admin_ph)",
+  },
+  governance: {
+    approvals: "GET /v1/governance/approvals",
+    vote: "POST /v1/governance/approvals/:id/vote",
+    rendicion: "GET /v1/governance/rendicion-status",
+  },
+  finance: {
+    monthClose: "GET /v1/finance/month-close?period=YYYY-MM",
+  },
+  operations: {
+    obligations: "GET /v1/obligations",
+    pqrs: "GET|POST /v1/pqrs",
+    sac: "GET /v1/sac/tickets",
+    porteria: "GET /v1/porteria/visitors",
+    parcels: "GET /v1/parcels/pending",
+    commonAreas: "GET /v1/common-areas",
+    reservations: "GET|POST /v1/reservations",
+    workforceTasks: "GET /v1/workforce/tasks",
+    workforceTaskPatch: "PATCH /v1/workforce/tasks/:id",
+    securityIncidents: "GET|POST /v1/security/incidents",
+  },
+  procurement: {
+    vendorBid: "GET /v1/public/vendor-bids/:token",
+  },
+  payments: {
+    wompiMerchant: "GET /v1/payments/wompi/merchant-config",
+    wompiCheckoutSignature: "POST /v1/payments/wompi/checkout-signature",
+    wompiWebhook: "POST /v1/webhooks/wompi",
+  },
+  auth: {
+    betterAuth: "POST /api/auth/*",
+  },
+  agents: {
+    mcp: "POST|GET /v1/agents/mcp",
+    agentCard: "GET /.well-known/agent-card.json",
+    tools: "POST /v1/agents/tool/:toolId",
+    wellKnown: "/.well-known/oauth-protected-resource/mcp",
+  },
+  openbot: {
+    mcp: "POST /v1/integrations/openbot/mcp (alias)",
+    tools: "POST /v1/integrations/openbot/tool/:toolId (alias)",
+  },
+};
+
 export function createApp() {
   const app = new Elysia({ name: "gestiaph-api" })
     .use(cors({ origin: env.WEB_ORIGIN, credentials: true }))
@@ -98,56 +152,7 @@ export function createApp() {
       name: "GestiaPH API",
       epic: "E0",
       docs: "/health",
-      tenant: {
-        memberships: "GET /v1/session/memberships",
-        activeCoproperty: "POST /v1/session/active-coproperty",
-        ping: "GET /v1/tenant/ping (requires X-Coproperty-Id + dev auth)",
-      },
-      council: {
-        dashboardSummary:
-          "GET /v1/council/dashboard-summary (DB-D; council, fiscal, admin_ph)",
-      },
-      governance: {
-        approvals: "GET /v1/governance/approvals",
-        vote: "POST /v1/governance/approvals/:id/vote",
-        rendicion: "GET /v1/governance/rendicion-status",
-      },
-      finance: {
-        monthClose: "GET /v1/finance/month-close?period=YYYY-MM",
-      },
-      operations: {
-        obligations: "GET /v1/obligations",
-        pqrs: "GET|POST /v1/pqrs",
-        sac: "GET /v1/sac/tickets",
-        porteria: "GET /v1/porteria/visitors",
-        parcels: "GET /v1/parcels/pending",
-        commonAreas: "GET /v1/common-areas",
-        reservations: "GET|POST /v1/reservations",
-        workforceTasks: "GET /v1/workforce/tasks",
-        workforceTaskPatch: "PATCH /v1/workforce/tasks/:id",
-        securityIncidents: "GET|POST /v1/security/incidents",
-      },
-      procurement: {
-        vendorBid: "GET /v1/public/vendor-bids/:token",
-      },
-      payments: {
-        wompiMerchant: "GET /v1/payments/wompi/merchant-config",
-        wompiCheckoutSignature: "POST /v1/payments/wompi/checkout-signature",
-        wompiWebhook: "POST /v1/webhooks/wompi",
-      },
-      auth: {
-        betterAuth: "POST /api/auth/*",
-      },
-      agents: {
-        mcp: "POST|GET /v1/agents/mcp",
-        agentCard: "GET /.well-known/agent-card.json",
-        tools: "POST /v1/agents/tool/:toolId",
-        wellKnown: "/.well-known/oauth-protected-resource/mcp",
-      },
-      openbot: {
-        mcp: "POST /v1/integrations/openbot/mcp (alias)",
-        tools: "POST /v1/integrations/openbot/tool/:toolId (alias)",
-      },
+      ...(ROUTE_LIST_VISIBLE ? ROUTE_LIST : {}),
     }))
     .get("/v1/session/memberships", ({ request }) =>
       handleListMemberships(request),

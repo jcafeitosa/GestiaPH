@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { handleMcpJsonRpc, mcpUnauthorizedResponse } from "./mcp-http.ts";
-import { handleMcpGet } from "./handlers.ts";
+import { handleMcpGet, handleToolInvoke } from "./handlers.ts";
+import { OPENBOT_TOOL_IDS } from "../openbot/tools.ts";
 import { validateMcpOrigin } from "./mcp-transport.ts";
 
 const ORIGIN = "https://api.gestiaph.co";
@@ -62,5 +63,22 @@ describe("agents mcp-http", () => {
       ORIGIN,
     );
     expect(res?.status).toBe(403);
+  });
+});
+
+describe("tool invoke applies the same Origin gate as the MCP route", () => {
+  const toolId = OPENBOT_TOOL_IDS[0];
+
+  test("a foreign Origin answers 403 invalid_origin before any tenant lookup", async () => {
+    const res = await handleToolInvoke(
+      new Request(`http://localhost/v1/agents/tool/${toolId}`, {
+        method: "POST",
+        headers: { origin: "https://evil.example", "content-type": "application/json" },
+        body: "{}",
+      }),
+      toolId,
+    );
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "invalid_origin", origin: "https://evil.example" });
   });
 });

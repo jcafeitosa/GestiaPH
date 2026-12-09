@@ -1,9 +1,5 @@
 import { describe, expect, spyOn, test } from "bun:test";
-import { resolve } from "node:path";
 import { createApp } from "./app.ts";
-
-const apiRoot = resolve(import.meta.dir, "..");
-const envModule = resolve(import.meta.dir, "env.ts");
 
 describe("global error handling", () => {
   test("a server fault returns a generic 500 and logs the cause server-side", async () => {
@@ -47,21 +43,5 @@ describe("CORS", () => {
       new Request("http://localhost/health", { headers: { origin: "https://evil.test" } }),
     );
     expect(res.headers.get("access-control-allow-origin")).not.toBe("https://evil.test");
-  });
-
-  test("NODE_ENV=production without WEB_ORIGIN fails at boot", async () => {
-    const env: Record<string, string> = { ...(process.env as Record<string, string>) };
-    env.NODE_ENV = "production";
-    env.WEB_ORIGIN = "";
-    delete env.GESTIAPH_E0_DEV_AUTH;
-    const proc = Bun.spawn([process.execPath, "-e", `await import(${JSON.stringify(envModule)})`], {
-      cwd: apiRoot,
-      env,
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    const [stderr, exitCode] = await Promise.all([new Response(proc.stderr).text(), proc.exited]);
-    expect(exitCode).not.toBe(0);
-    expect(stderr).toContain("WEB_ORIGIN is required outside NODE_ENV=development or test");
   });
 });

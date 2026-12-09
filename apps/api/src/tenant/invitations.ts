@@ -111,7 +111,7 @@ export async function handleCreateInvitation(req: Request): Promise<Response> {
 export async function handleAcceptInvitation(req: Request): Promise<Response> {
   if (isDevAuthEnabled()) return errorResponse("devAuthUnsupported");
 
-  const session = await auth.api.getSession({ headers: req.headers });
+  const session = await auth.api.getSession({ headers: req.headers, query: { disableCookieCache: true } });
   if (!session?.user) return errorResponse("unauthenticated");
 
   const json: unknown = await req.json().catch(() => undefined);

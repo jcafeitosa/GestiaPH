@@ -40,7 +40,10 @@ function ctxFor(userId: string): TenantContext {
   };
 }
 
-describe("M36 RN-2: one vote per approval and voter", () => {
+// Queries Postgres: runs only when TEST_DATABASE_URL is set (the tenant-rls CI job sets it).
+const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
+
+describe.skipIf(!DB_TESTS)("M36 RN-2: one vote per approval and voter", () => {
   test("second vote by the same voter on the same approval is 409 already_voted", async () => {
     const first = await app.handle(voteRequest(DEV_USER_GAMMA));
     expect(first.status).toBe(200);
@@ -87,7 +90,7 @@ describe("M36 RN-2: one vote per approval and voter", () => {
   );
 });
 
-describe("approval_vote_discard: the compensating discard only removes the caller's own vote in its coproperty", () => {
+describe.skipIf(!DB_TESTS)("approval_vote_discard: the compensating discard only removes the caller's own vote in its coproperty", () => {
   async function ownVoteId(): Promise<string> {
     await castApprovalVote(ctxFor(DEV_USER_GAMMA), "appr-002");
     const [row] = await db

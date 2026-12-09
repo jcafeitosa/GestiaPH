@@ -4,6 +4,21 @@ import type { TenantContext } from "../../tenant/types.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import { approvalVote } from "../../db/schema.ts";
 import { isUniqueViolation } from "../../db/pg-errors.ts";
+import { DEV_NODE_ENVS, env } from "../../env.ts";
+
+// Approval, rendicion and vendor-bid state is in memory until M10 persists it. Outside development/test it is not
+// served: the vendor-bid lookup finds nothing, and the approval handlers answer persistenceNotImplementedResponse().
+export const DEV_FIXTURES_ENABLED = DEV_NODE_ENVS[env.NODE_ENV] === true;
+
+export function persistenceNotImplementedResponse(): Response {
+  return Response.json(
+    {
+      error: "not_implemented_persistence",
+      message: "Esta función aún no está disponible.",
+    },
+    { status: 501 },
+  );
+}
 
 export type ApprovalQuorum = "double" | "triple" | "plenary";
 
@@ -159,6 +174,7 @@ export function prestacionAdministradoraPending(
 export function getVendorBidByToken(
   token: string,
 ): VendorBidSession | null {
+  if (!DEV_FIXTURES_ENABLED) return null;
   return vendorBid.token === token ? vendorBid : null;
 }
 

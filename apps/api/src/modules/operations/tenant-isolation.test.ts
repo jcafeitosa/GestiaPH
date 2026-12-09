@@ -171,15 +171,18 @@ const probes: Probe[] = [
   },
 ];
 
+// Queries Postgres: runs only when TEST_DATABASE_URL is set (the tenant-rls CI job sets it).
+const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
+
 beforeEach(async () => {
   await resetOperationsFixtures();
 });
 
 afterAll(async () => {
-  await resetOperationsFixtures();
+  if (DB_TESTS) await resetOperationsFixtures();
 });
 
-describe("operations tables: a row created under coproperty A is invisible under coproperty B", () => {
+describe.skipIf(!DB_TESTS)("operations tables: a row created under coproperty A is invisible under coproperty B", () => {
   for (const probe of probes) {
     test(`${probe.table}`, async () => {
       const id = await probe.create();

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { createApp } from "../../app.ts";
+import { probeProductionApp } from "../../../test/prod-child.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_COPROPERTY_B,
@@ -97,5 +98,15 @@ describe("M2 T-4: council dashboard answers 403 forbidden_role", () => {
     );
     expect(res.status).toBe(403);
     expect(await res.json()).toMatchObject({ error: "forbidden_role" });
+  });
+});
+
+describe("council dashboard outside development", () => {
+  test("dashboard summary answers 501 not_implemented_persistence", async () => {
+    const res = await probeProductionApp({
+      summary: { path: "/v1/council/dashboard-summary" },
+    });
+    expect(res.summary.status).toBe(501);
+    expect(JSON.parse(res.summary.body).error).toBe("not_implemented_persistence");
   });
 });

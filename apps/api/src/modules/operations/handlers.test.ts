@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { createApp } from "../../app.ts";
 import {
   DEV_COPROPERTY_A,
+  DEV_USER_ALPHA,
   DEV_MANAGEMENT_COMPANY_ID,
   DEV_USER_DELTA,
   DEV_USER_EPSILON,
@@ -107,7 +108,9 @@ describe("M2 T-4: operations handlers answer 403 forbidden_role to roles outside
   }
 });
 
-describe("reservations: guest_count is a positive integer and malformed values never reach the insert", () => {
+// Queries Postgres: runs only when TEST_DATABASE_URL is set (the tenant-rls CI job sets it).
+const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
+describe.skipIf(!DB_TESTS)("reservations: guest_count is a positive integer and malformed values never reach the insert", () => {
   const ctx: TenantContext = {
     userId: DEV_USER_ZETA,
     managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
@@ -163,5 +166,35 @@ describe("reservations: guest_count is a positive integer and malformed values n
     const res = await app.handle(reserve(1));
     expect(res.status).toBe(201);
     expect(await res.json()).toMatchObject({ reservation: { guest_count: 1 } });
+  });
+});
+
+describe("operations: non-string text fields and non-object PATCH bodies answer 400, never 500", () => {
+  test("PQRS subject as a number answers 400 invalid_subject", async () => {
+    const res = await app.handle(
+      req("POST", "/v1/pqrs", DEV_USER_ALPHA, { subject: 42, type_code: "PET" }),
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: "invalid_subject" });
+  });
+
+  test("incident summary as a number answers 400 invalid_summary", async () => {
+    const res = await app.handle(
+      req("POST", "/v1/security/incidents", DEV_USER_ALPHA, {
+        kind: "novedad",
+        severity: "low",
+        summary: 12345,
+      }),
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: "invalid_summary" });
+  });
+
+  test("PATCH work task with a null body answers 400 invalid_payload", async () => {
+    const res = await app.handle(
+      req("PATCH", "/v1/workforce/tasks/task-1", DEV_USER_ALPHA, null),
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: "invalid_payload" });
   });
 });

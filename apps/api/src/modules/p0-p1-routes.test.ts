@@ -14,6 +14,9 @@ import {
 import { resetDomainFixtures } from "./domain/dev-fixtures.ts";
 import { resetOperationsFixtures } from "./operations/store.ts";
 
+// Queries Postgres: runs only when TEST_DATABASE_URL is set (the tenant-rls CI job sets it).
+const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
+
 beforeEach(async () => {
   resetDevTenantStore();
   resetDomainFixtures();
@@ -26,7 +29,7 @@ const headers = (userId: string) => ({
   "x-coproperty-id": DEV_COPROPERTY_A,
 });
 
-describe("P0/P1 domain routes (dev fixtures)", () => {
+describe.skipIf(!DB_TESTS)("P0/P1 domain routes (dev fixtures)", () => {
   test("council summary reflects pending approvals", async () => {
     const app = createApp();
     const res = await app.handle(

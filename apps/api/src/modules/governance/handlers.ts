@@ -8,11 +8,14 @@ import {
   ApprovalAlreadyVotedError,
   type ApprovalRecord,
   castApprovalVote,
+  DEV_FIXTURES_ENABLED,
   getRendicionOpenPeriod,
   listApprovals,
+  persistenceNotImplementedResponse,
 } from "../domain/dev-fixtures.ts";
 
 export async function handleListApprovals(request: Request): Promise<Response> {
+  if (!DEV_FIXTURES_ENABLED) return persistenceNotImplementedResponse();
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
@@ -32,6 +35,7 @@ export async function handleVoteApproval(
   request: Request,
   approvalId: string,
 ): Promise<Response> {
+  if (!DEV_FIXTURES_ENABLED) return persistenceNotImplementedResponse();
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
@@ -62,6 +66,7 @@ export async function handleVoteApproval(
 export async function handleRendicionStatus(
   request: Request,
 ): Promise<Response> {
+  if (!DEV_FIXTURES_ENABLED) return persistenceNotImplementedResponse();
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
