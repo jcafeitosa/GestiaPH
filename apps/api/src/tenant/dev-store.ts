@@ -10,6 +10,7 @@ export const DEV_USER_GAMMA = "00000000-0000-4000-8000-000000000003";
 export const DEV_USER_DELTA = "00000000-0000-4000-8000-000000000004";
 export const DEV_USER_EPSILON = "00000000-0000-4000-8000-000000000005";
 export const DEV_USER_ZETA = "00000000-0000-4000-8000-000000000006";
+export const DEV_USER_ETA = "00000000-0000-4000-8000-000000000007";
 
 const memberships: MembershipRecord[] = [
   {
@@ -47,6 +48,12 @@ const memberships: MembershipRecord[] = [
     managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
     copropertyId: DEV_COPROPERTY_A,
     roles: ["residente"],
+  },
+  {
+    userId: DEV_USER_ETA,
+    managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
+    copropertyId: DEV_COPROPERTY_A,
+    roles: ["director"],
   },
 ];
 

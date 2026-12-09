@@ -1,7 +1,7 @@
 import { requireTenantContext } from "../../tenant/guard.ts";
 import { isUuidV4 } from "../../tenant/auth-dev.ts";
 import { errorResponse } from "../../tenant/errors.ts";
-import { Role } from "../../auth/roles.ts";
+import { hasCouncilShellAccess, Role } from "../../auth/roles.ts";
 import {
   AreaOutOfRangeError,
   createPerson,
@@ -22,6 +22,7 @@ import {
   type CreatePersonInput,
   type CreateUnitInput,
   type Page,
+  type PersonRow,
   type UpdateUnitInput,
 } from "./service.ts";
 import { isUnitType, parseAreaM2, parseUnitImport } from "./onboarding.ts";
@@ -60,12 +61,46 @@ function optionalText(v: unknown, max: number): string | null | undefined {
   return text(v, max) ?? undefined;
 }
 
-/** Shared by all four routes: tenant context + admin_ph (only role the M1 spec allows to write). */
+/** Write routes: tenant context + admin_ph (only role the M1 spec allows to write). */
 async function adminContext(request: Request) {
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
   if (!ctxOrErr.roles.includes(Role.ADMIN_PH)) return errorResponse("forbiddenRole");
   return ctxOrErr;
+}
+
+type ReadLevel = "admin" | "director" | "consejo";
+
+/**
+ * Read routes (M1 DC-2). admin_ph reads everything. director reads units, persons and coefficients of the
+ * coproperty where its membership has the director role: that membership is the portfolio link, and RLS is
+ * per coproperty, so one request covers one coproperty. consejo reads units, coefficients and person names
+ * of its own coproperty. Neither writes (write routes use adminContext).
+ */
+async function readContext(request: Request) {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (ctxOrErr.roles.includes(Role.ADMIN_PH)) return { ...ctxOrErr, level: "admin" as ReadLevel };
+  if (ctxOrErr.roles.includes(Role.DIRECTOR)) return { ...ctxOrErr, level: "director" as ReadLevel };
+  if (hasCouncilShellAccess(ctxOrErr.roles)) return { ...ctxOrErr, level: "consejo" as ReadLevel };
+  return errorResponse("forbiddenRole");
+}
+
+/** Contact fields (email, phone) leave the response unless admin_ph. Fields are listed explicitly so new columns stay hidden until allowed. */
+function personForReader(row: PersonRow, level: ReadLevel) {
+  if (level === "admin") return row;
+  if (level === "director") {
+    return {
+      id: row.id,
+      copropertyId: row.copropertyId,
+      countryCode: row.countryCode,
+      documentType: row.documentType,
+      documentNumber: row.documentNumber,
+      fullName: row.fullName,
+      createdAt: row.createdAt,
+    };
+  }
+  return { id: row.id, fullName: row.fullName };
 }
 
 async function readJson(request: Request): Promise<Record<string, unknown> | null> {
@@ -104,7 +139,7 @@ function writeErrorResponse(err: unknown): Response {
 }
 
 export async function handleListUnits(request: Request): Promise<Response> {
-  const ctxOrErr = await adminContext(request);
+  const ctxOrErr = await readContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
   const page = parsePage(new URL(request.url));
   if (!page) return errorResponse("validationFailed");
@@ -146,12 +181,16 @@ export async function handleCreateUnit(request: Request): Promise<Response> {
 }
 
 export async function handleListPersons(request: Request): Promise<Response> {
-  const ctxOrErr = await adminContext(request);
+  const ctxOrErr = await readContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
   const page = parsePage(new URL(request.url));
   if (!page) return errorResponse("validationFailed");
   const rows = await listPersons(ctxOrErr, page);
-  return Response.json({ persons: rows, limit: page.limit, offset: page.offset });
+  return Response.json({
+    persons: rows.map((row) => personForReader(row, ctxOrErr.level)),
+    limit: page.limit,
+    offset: page.offset,
+  });
 }
 
 export async function handleCreatePerson(request: Request): Promise<Response> {
@@ -254,7 +293,7 @@ export async function handleImportUnits(request: Request): Promise<Response> {
 
 /** GET /v1/coefficients/current: latest published version with its values and sum. */
 export async function handleGetCurrentCoefficients(request: Request): Promise<Response> {
-  const ctxOrErr = await adminContext(request);
+  const ctxOrErr = await readContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
   try {
     const current = await getCurrentCoefficients(ctxOrErr);
