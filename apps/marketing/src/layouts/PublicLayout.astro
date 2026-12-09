@@ -15,7 +15,10 @@ const nav = [
   { href: "/precios", label: "Precios" },
   { href: "/seguridad", label: "Seguridad" },
   { href: "/estado", label: "Estado" },
+  { href: "/contacto", label: "Contacto" },
 ];
+
+const currentPath = Astro.url.pathname.replace(/\/$/, "") || "/";
 ---
 
 <!doctype html>
@@ -25,6 +28,15 @@ const nav = [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title} · GestiaPH</title>
     <meta name="description" content={description} />
+    <meta name="color-scheme" content="light" />
+    <!-- Opt in to cross-document view transitions; the browser falls back to an instant navigation. -->
+    <style is:global>
+      @media (prefers-reduced-motion: no-preference) {
+        @view-transition {
+          navigation: auto;
+        }
+      }
+    </style>
   </head>
   <body class="min-h-dvh bg-background font-sans text-foreground antialiased">
     <a
@@ -34,59 +46,92 @@ const nav = [
       Saltar al contenido
     </a>
 
-    <header class="sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
-      <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
-        <a href="/" class="text-lg font-semibold tracking-tight text-primary">GestiaPH</a>
+    <div class="page-shell">
+      <header class="site-header">
+        <div class="header-inner mx-auto flex max-w-6xl items-center justify-between gap-3 px-4">
+          <a href="/" class="brand text-lg font-semibold tracking-tight text-primary">GestiaPH</a>
 
-        <nav aria-label="Principal" class="hidden items-center gap-6 text-sm md:flex">
-          {
-            nav.map((item) => (
-              <a href={item.href} class="text-muted-foreground hover:text-foreground">
-                {item.label}
-              </a>
-            ))
-          }
-        </nav>
+          <nav aria-label="Principal" class="site-nav">
+            <button
+              id="menu-button"
+              type="button"
+              class="menu-button"
+              popovertarget="site-menu"
+              popovertargetaction="toggle"
+              aria-controls="site-menu"
+              aria-expanded="false"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
+              <span>Menú</span>
+            </button>
 
-        <div class="flex items-center gap-2">
-          <a href="/login" class={buttonVariants({ variant: "ghost", size: "sm" })}>Ingresar</a>
-          <a href="/cadastro" class={buttonVariants({ size: "sm" })}>Crear cuenta</a>
+            <ul id="site-menu" class="site-menu" popover="auto">
+              {
+                nav.map((item) => (
+                  <li>
+                    <a
+                      href={item.href}
+                      class="nav-link"
+                      aria-current={currentPath === item.href ? "page" : undefined}
+                    >
+                      {item.label}
+                    </a>
+                  </li>
+                ))
+              }
+              <li class="site-menu-login">
+                <a href="/login" class="nav-link" aria-current={currentPath === "/login" ? "page" : undefined}>Ingresar</a>
+              </li>
+            </ul>
+          </nav>
+
+          <div class="header-actions flex items-center gap-2">
+            <a href="/login" class={buttonVariants({ variant: "ghost", size: "sm", class: "header-login" })}>Ingresar</a>
+            <a href="/cadastro" class={buttonVariants({ size: "sm" })}>Crear cuenta</a>
+          </div>
         </div>
-      </div>
-      <nav aria-label="Principal móvil" class="mx-auto flex max-w-6xl gap-4 overflow-x-auto px-4 pb-3 text-sm md:hidden">
-        {
-          nav.map((item) => (
-            <a href={item.href} class="shrink-0 text-muted-foreground hover:text-foreground">
-              {item.label}
-            </a>
-          ))
-        }
-      </nav>
-    </header>
+      </header>
 
-    <main id="contenido">
-      <slot />
-    </main>
+      <main id="contenido" tabindex="-1">
+        <slot />
+      </main>
 
-    <footer class="mt-24 border-t bg-secondary/40">
-      <div class="mx-auto grid max-w-6xl gap-8 px-4 py-12 text-sm md:grid-cols-3">
-        <div>
-          <p class="font-semibold text-primary">GestiaPH</p>
-          <p class="mt-2 text-muted-foreground">Administración de propiedad horizontal en Colombia.</p>
+      <footer class="mt-24 border-t bg-secondary/40">
+        <div class="mx-auto grid max-w-6xl gap-8 px-4 py-12 text-sm md:grid-cols-3">
+          <div>
+            <p class="font-semibold text-primary">GestiaPH</p>
+            <p class="mt-2 text-muted-foreground">Administración de propiedad horizontal en Colombia.</p>
+          </div>
+          <nav aria-label="Legal" class="flex flex-col gap-2">
+            <a href="/legal/privacidad" class="hover:underline">Política de privacidad</a>
+            <a href="/legal/terminos" class="hover:underline">Términos de uso</a>
+          </nav>
+          <nav aria-label="Cuenta" class="flex flex-col gap-2">
+            <a href="/login" class="hover:underline">Ingresar</a>
+            <a href="/cadastro" class="hover:underline">Crear cuenta</a>
+            <a href={appUrl} class="hover:underline">Ir a la aplicación</a>
+          </nav>
         </div>
-        <nav aria-label="Legal" class="flex flex-col gap-2">
-          <a href="/legal/privacidad" class="hover:underline">Política de privacidad</a>
-          <a href="/legal/terminos" class="hover:underline">Términos de uso</a>
-        </nav>
-        <nav aria-label="Cuenta" class="flex flex-col gap-2">
-          <a href="/login" class="hover:underline">Ingresar</a>
-          <a href="/cadastro" class="hover:underline">Crear cuenta</a>
-          <a href={appUrl} class="hover:underline">Ir a la aplicación</a>
-        </nav>
-      </div>
-      <p class="border-t px-4 py-4 text-center text-xs text-muted-foreground">
-        © {new Date().getFullYear()} GestiaPH. Todos los derechos reservados.
-      </p>
-    </footer>
+        <p class="border-t px-4 py-4 text-center text-xs text-muted-foreground">
+          © {new Date().getFullYear()} GestiaPH. Todos los derechos reservados.
+        </p>
+      </footer>
+    </div>
+
+    <script>
+      const menu = document.getElementById("site-menu");
+      const button = document.getElementById("menu-button");
+      const wide = matchMedia("(min-width: 48rem)");
+
+      // The menu is a popover only in the narrow layout; close it when the inline layout takes over.
+      menu?.addEventListener("toggle", (event) => {
+        button?.setAttribute("aria-expanded", String(event.newState === "open"));
+      });
+      wide.addEventListener("change", () => {
+        if (wide.matches && menu?.matches(":popover-open")) menu.hidePopover();
+      });
+    </script>
   </body>
 </html>

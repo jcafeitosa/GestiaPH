@@ -1,5 +1,6 @@
 ---
 import PublicLayout from "@/layouts/PublicLayout.astro";
+import PageHero from "@/components/marketing/PageHero.astro";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -33,14 +34,13 @@ const modules = [
   title="Producto"
   description="Módulos de GestiaPH para administrar portería, PQRS, comunicaciones, cartera y asambleas."
 >
-  <section class="mx-auto max-w-6xl px-4 pt-20 pb-12">
-    <h1 class="max-w-3xl text-4xl font-semibold tracking-tight text-balance">Gestión inteligente para tu copropiedad</h1>
-    <p class="mt-6 max-w-2xl text-lg text-muted-foreground text-pretty">
-      Herramientas para administradoras y conjuntos en Colombia. Trazabilidad para que su equipo revise plazos y respuestas.
-    </p>
-  </section>
+  <PageHero
+    eyebrow="Producto"
+    title="Gestión inteligente para tu copropiedad"
+    lead="Herramientas para administradoras y conjuntos en Colombia. Trazabilidad para que su equipo revise plazos y respuestas."
+  />
 
-  <section aria-labelledby="modulos" class="mx-auto max-w-6xl px-4 py-12">
+  <section aria-labelledby="modulos" class="mx-auto max-w-6xl px-4 pb-16">
     <h2 id="modulos" class="sr-only">Módulos</h2>
     <ul class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
       {
@@ -56,8 +56,9 @@ const modules = [
         ))
       }
     </ul>
-    <div class="mt-12">
+    <div class="mt-12 flex flex-col gap-3 sm:flex-row">
       <a href="/cadastro" class={buttonVariants({ size: "lg" })}>Crear cuenta</a>
+      <a href="/contacto" class={buttonVariants({ variant: "outline", size: "lg" })}>Agendar demostración</a>
     </div>
   </section>
 </PublicLayout>

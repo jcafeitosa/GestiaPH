@@ -4,26 +4,50 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import { buttonVariants } from "@/components/ui/button";
 
 // Copy limited to phrases approved in docs/product/copy-marketing-interino-es-co.md (CEO 2026-12-08).
-const features = [
+const profiles = [
   {
-    title: "Portería y control de acceso",
-    text: "Conectamos portería y control de acceso con hardware compatible en pilotos — disponibilidad por modelo según certificación en laboratorio.",
+    id: "administradoras",
+    label: "Administradoras",
+    items: [
+      {
+        title: "PQRS con radicado",
+        text: "Trazabilidad para que su equipo revise plazos y respuestas.",
+      },
+      {
+        title: "Cobro en línea",
+        text: "Cobro en línea con recaudo trazable. El comprobante de pago no reemplaza la factura electrónica DIAN salvo configuración fiscal del conjunto.",
+      },
+    ],
   },
   {
-    title: "PQRS con radicado",
-    text: "Trazabilidad para que su equipo revise plazos y respuestas.",
+    id: "porteria",
+    label: "Portería",
+    items: [
+      {
+        title: "Portería y control de acceso",
+        text: "Conectamos portería y control de acceso con hardware compatible en pilotos — disponibilidad por modelo según certificación en laboratorio.",
+      },
+    ],
   },
   {
-    title: "Cobro en línea",
-    text: "Cobro en línea con recaudo trazable. El comprobante de pago no reemplaza la factura electrónica DIAN salvo configuración fiscal del conjunto.",
+    id: "contadores",
+    label: "Contadores",
+    items: [
+      {
+        title: "Contabilidad para su contador",
+        text: "Contabilidad y reportes para su contador. Integración con facturación electrónica vía proveedor tecnológico certificado — según habilitación de su conjunto.",
+      },
+    ],
   },
   {
-    title: "Contabilidad para su contador",
-    text: "Contabilidad y reportes para su contador. Integración con facturación electrónica vía proveedor tecnológico certificado — según habilitación de su conjunto.",
-  },
-  {
-    title: "Asambleas",
-    text: "Soporte documental para sesiones y actas en borrador — validez según decisión del conjunto y su asesoría jurídica.",
+    id: "asambleas",
+    label: "Asambleas",
+    items: [
+      {
+        title: "Asambleas",
+        text: "Soporte documental para sesiones y actas en borrador — validez según decisión del conjunto y su asesoría jurídica.",
+      },
+    ],
   },
 ];
 
@@ -49,8 +73,9 @@ const faq = [
   title="Gestión inteligente para tu copropiedad"
   description="Herramientas para administradoras y conjuntos en Colombia: portería, PQRS con radicado, comunicaciones y cartera."
 >
-  <section class="mx-auto max-w-6xl px-4 pt-20 pb-16 text-center">
-    <h1 class="mx-auto max-w-3xl text-4xl font-semibold tracking-tight text-balance md:text-5xl">
+  <section class="mx-auto max-w-6xl px-4 pt-20 pb-16 text-center md:pt-28">
+    <p class="text-sm font-medium text-primary">Propiedad horizontal en Colombia</p>
+    <h1 class="mx-auto mt-4 max-w-3xl text-4xl font-semibold tracking-tight text-balance md:text-6xl">
       Gestión inteligente para tu copropiedad
     </h1>
     <p class="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground text-pretty">
@@ -62,31 +87,62 @@ const faq = [
     </div>
   </section>
 
-  <section aria-labelledby="funciones" class="mx-auto max-w-6xl px-4 py-16">
-    <h2 id="funciones" class="text-2xl font-semibold tracking-tight">Módulos</h2>
-    <ul class="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+  <section aria-labelledby="modulos" class="mx-auto max-w-6xl px-4 py-16">
+    <h2 id="modulos" class="text-2xl font-semibold tracking-tight md:text-3xl">Módulos por perfil</h2>
+
+    <div class="mt-8">
+      <div role="tablist" aria-labelledby="modulos" class="flex flex-wrap gap-1 border-b">
+        {
+          profiles.map((profile, index) => (
+            <button
+              type="button"
+              role="tab"
+              id={`tab-${profile.id}`}
+              aria-controls={`panel-${profile.id}`}
+              aria-selected={index === 0 ? "true" : "false"}
+              tabindex={index === 0 ? 0 : -1}
+              class="tab relative min-h-11 px-4 text-sm font-medium text-muted-foreground hover:text-foreground aria-selected:text-primary aria-selected:after:absolute aria-selected:after:inset-x-0 aria-selected:after:-bottom-px aria-selected:after:h-0.5 aria-selected:after:bg-primary"
+            >
+              {profile.label}
+            </button>
+          ))
+        }
+      </div>
+
       {
-        features.map((f) => (
-          <li>
-            <Card className="h-full">
-              <CardHeader>
-                <CardTitle>{f.title}</CardTitle>
-                <CardDescription>{f.text}</CardDescription>
-              </CardHeader>
-            </Card>
-          </li>
+        profiles.map((profile, index) => (
+          <div
+            role="tabpanel"
+            id={`panel-${profile.id}`}
+            aria-labelledby={`tab-${profile.id}`}
+            hidden={index !== 0}
+            class="mt-8"
+          >
+            <ul class="grid gap-4 md:grid-cols-2">
+              {profile.items.map((item) => (
+                <li>
+                  <Card className="h-full">
+                    <CardHeader>
+                      <CardTitle>{item.title}</CardTitle>
+                      <CardDescription>{item.text}</CardDescription>
+                    </CardHeader>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </div>
         ))
       }
-    </ul>
+    </div>
   </section>
 
   <section aria-labelledby="preguntas" class="mx-auto max-w-3xl px-4 py-16">
-    <h2 id="preguntas" class="text-2xl font-semibold tracking-tight">Preguntas frecuentes</h2>
+    <h2 id="preguntas" class="text-2xl font-semibold tracking-tight md:text-3xl">Preguntas frecuentes</h2>
     <div class="mt-8 divide-y rounded-xl border">
       {
         faq.map((item) => (
           <details name="faq" class="group px-5 py-4">
-            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 rounded-md">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 rounded-md font-medium">
               {item.question}
               <span aria-hidden="true" class="text-muted-foreground transition-transform group-open:rotate-45">+</span>
             </summary>
@@ -102,7 +158,7 @@ const faq = [
 
   <section aria-labelledby="cierre" class="mx-auto max-w-6xl px-4 py-16">
     <div class="rounded-2xl bg-primary px-6 py-12 text-center text-primary-foreground md:px-12">
-      <h2 id="cierre" class="text-2xl font-semibold tracking-tight">Gestión inteligente para tu copropiedad</h2>
+      <h2 id="cierre" class="text-2xl font-semibold tracking-tight md:text-3xl">Gestión inteligente para tu copropiedad</h2>
       <p class="mx-auto mt-3 max-w-xl text-primary-foreground/90">
         Herramientas para administradoras y conjuntos en Colombia.
       </p>
@@ -112,4 +168,36 @@ const faq = [
       </div>
     </div>
   </section>
+
+  <script>
+    // WAI-ARIA tabs: roving tabindex, arrow/Home/End keys, selection follows focus (static panels, no cost to show).
+    const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+
+    function select(tab: HTMLButtonElement) {
+      for (const other of tabs) {
+        const on = other === tab;
+        other.setAttribute("aria-selected", String(on));
+        other.tabIndex = on ? 0 : -1;
+        const panel = document.getElementById(other.getAttribute("aria-controls") ?? "");
+        if (panel) panel.hidden = !on;
+      }
+    }
+
+    tabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => select(tab));
+      tab.addEventListener("keydown", (event) => {
+        const targets: Record<string, number> = {
+          ArrowRight: (index + 1) % tabs.length,
+          ArrowLeft: (index - 1 + tabs.length) % tabs.length,
+          Home: 0,
+          End: tabs.length - 1,
+        };
+        const target = targets[event.key];
+        if (target === undefined) return;
+        event.preventDefault();
+        select(tabs[target]);
+        tabs[target].focus();
+      });
+    });
+  </script>
 </PublicLayout>

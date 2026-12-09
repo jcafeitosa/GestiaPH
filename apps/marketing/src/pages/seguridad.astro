@@ -1,5 +1,6 @@
 ---
 import PublicLayout from "@/layouts/PublicLayout.astro";
+import PageHero from "@/components/marketing/PageHero.astro";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 // Only practices implemented in the codebase. Audit trail is not implemented: do not claim it.
@@ -23,16 +24,15 @@ const practices = [
   title="Seguridad"
   description="Cómo GestiaPH protege el acceso y los datos de las copropiedades."
 >
-  <section class="mx-auto max-w-6xl px-4 pt-20 pb-12">
-    <h1 class="max-w-3xl text-4xl font-semibold tracking-tight text-balance">Seguridad y tratamiento de datos</h1>
-    <p class="mt-6 max-w-2xl text-lg text-muted-foreground text-pretty">
-      Las prácticas que aplicamos para proteger el acceso y la información de su copropiedad.
-    </p>
-  </section>
+  <PageHero
+    eyebrow="Seguridad"
+    title="Seguridad y tratamiento de datos"
+    lead="Las prácticas que aplicamos para proteger el acceso y la información de su copropiedad."
+  />
 
-  <section aria-labelledby="practicas" class="mx-auto max-w-6xl px-4 py-12">
+  <section aria-labelledby="practicas" class="mx-auto max-w-6xl px-4 pb-16">
     <h2 id="practicas" class="sr-only">Prácticas de seguridad</h2>
-    <ul class="grid gap-4 md:grid-cols-2">
+    <ul class="grid gap-4 md:grid-cols-3">
       {
         practices.map((p) => (
           <li>

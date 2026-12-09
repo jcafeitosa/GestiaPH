@@ -1,5 +1,6 @@
 ---
 import PublicLayout from "@/layouts/PublicLayout.astro";
+import PageHero from "@/components/marketing/PageHero.astro";
 import { buttonVariants } from "@/components/ui/button";
 // No prices published: the CEO has not defined them yet (see docs/product).
 ---
@@ -8,14 +9,13 @@ import { buttonVariants } from "@/components/ui/button";
   title="Precios"
   description="Planes de GestiaPH para copropiedades en Colombia. Consulte su caso con nuestro equipo."
 >
-  <section class="mx-auto max-w-3xl px-4 pt-20 pb-16 text-center">
-    <h1 class="text-4xl font-semibold tracking-tight text-balance">Precios</h1>
-    <p class="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground text-pretty">
-      Los precios aún no están publicados. Para conocer la propuesta para su conjunto, agende una demostración.
-    </p>
-    <div class="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
-      <a href="/contacto" class={buttonVariants({ size: "lg" })}>Agendar demostración</a>
-      <a href="/producto" class={buttonVariants({ variant: "outline", size: "lg" })}>Ver módulos</a>
-    </div>
+  <PageHero
+    eyebrow="Precios"
+    title="Precios"
+    lead="Los precios aún no están publicados. Para conocer la propuesta para su conjunto, agende una demostración."
+  />
+  <section class="mx-auto flex max-w-6xl flex-col gap-3 px-4 pb-24 sm:flex-row">
+    <a href="/contacto" class={buttonVariants({ size: "lg" })}>Agendar demostración</a>
+    <a href="/producto" class={buttonVariants({ variant: "outline", size: "lg" })}>Ver módulos</a>
   </section>
 </PublicLayout>
