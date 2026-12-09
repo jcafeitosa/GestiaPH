@@ -38,4 +38,9 @@ Thumbs.db
 .ok/okf/
 /brain/
 
-log.md
+
+# Ferramentas locais e logs
+.turbo/
+.cache/
+.omp/
+*.log
