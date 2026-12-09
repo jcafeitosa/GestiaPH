@@ -36,6 +36,8 @@ services:
     image: eclipse-mosquitto:latest
     volumes:
       - ./infra/mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./infra/mqtt/secrets/passwd:/mosquitto/config/passwd:ro
+      - ./infra/mqtt/secrets/acl:/mosquitto/config/acl:ro
       - mqtt-data:/mosquitto/data
     ports:
       - "127.0.0.1:1883:1883"
