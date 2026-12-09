@@ -5,6 +5,8 @@ Dos capas:
 1. **J1–J6 (P0 demo)** — guion comercial 15–20 min; alineadas al [debate CPO](debates/debate-cpo.md) y **UX-D1–UX-D8** ([catálogo](catalogo-modulos.md)).
 2. **J7–J10 (producto)** — flujos extendidos post-MVP (pagos, OEM, contabilidad, turno operativo).
 
+Gate 4 autorizado — E0+ en `apps/api`; journeys siguen como contrato producto.
+
 Sin implementación en `apps/` hasta cierre del mandato CEO.
 
 ---
@@ -81,6 +83,13 @@ stateDiagram-v2
 
 | Paso | Acción | Salvaguarda |
 | --- | --- | --- |
+| Prototipos Figma **J1–J6** | Opcional | CPO |
+| Wireframes texto **J1–J6** | **Hecho** | [wireframes-texto-j1-j6.md](wireframes-texto-j1-j6.md) CEO 2026-12-08 |
+| Acta **G-SCOPE** | **Hecho** | [acta-g-scope-ceo.md](acta-g-scope-ceo.md) CEO 2026-12-08 |
+| Wireframes texto **M27–M30** | **Hecho** | [wireframes-texto-m27-m30-marketplace.md](wireframes-texto-m27-m30-marketplace.md) CEO 2026-12-08 |
+| Wireframes texto **M31 / J16** | **Hecho** | [wireframes-texto-m31-traspaso-administradora.md](wireframes-texto-m31-traspaso-administradora.md) CEO 2026-12-08 |
+| Wireframes texto **M21–M26** | **Hecho** | [wireframes-texto-m21-m26-operacion.md](wireframes-texto-m21-m26-operacion.md) |
+| Wireframes **J17–J18** M15/M16 | **Hecho** | [wireframes-texto-j17-j18-citofonia-documentos.md](wireframes-texto-j17-j18-citofonia-documentos.md) CEO 2026-12-08 |
 | 1 | Cerrar turno portería | Sesión campo limpia lista visitantes |
 | 2 | «Cambiar rol» → Staff | Re-auth PIN 4–6 dígitos |
 | 3 | Shell staff: órdenes M11 | Sin botones de visitante |
@@ -185,6 +194,9 @@ flowchart TB
 | J8 Visitante OEM | M3, M12 | E2 | G-HW-OEM, G-TENANT |
 | J9 Cierre contable | M13, M10 (paquete) | E4, E6 | G-FISC, G-LEGAL-ASM |
 | J10 Turno portería | M3, M4, M11 | E1, E5 | G-OPS |
+| J11 Cartelería lobby | M6, M20, M12 | E2 ext., E6 ext. | G-MEDIA |
+
+**J11 — Publicar aviso en pantallas (resumo):** Admin redacta aviso → marca «Mostrar en cartelería» → vista previa → publica → reproductores actualizan manifiesto; offline muestra cache + alerta W-A5.
 
 ### Pendientes documentales (CPO)
 
@@ -198,7 +210,12 @@ flowchart TB
 | Fecha | Cambio |
 | --- | --- |
 | 2026-12-07 | J1–J6 (CPO) + J7–J10 (CEO) reconciliados con catálogo M1–M14 |
+| 2026-12-08 | J12–J15 M27–M30 + wireframes marketplace |
+| 2026-12-08 | J11 M20 cartelería; matriz J7–J11 |
 | 2026-12-08 | Matriz J7–J10, pendientes Figma y G-SCOPE; copy es-CO en cabecera |
+| 2026-12-08 | J17–J18 M15/M16 wireframes texto |
+| 2026-12-08 | J19–J20 M32 transparencia conjunto + prestación administradora |
+| 2026-12-08 | J21–J24 consejo, RF, M43, fecho mes M35 |
 
 ### J12–J15 — Marketplace (M27–M30, Capa B–C)
 

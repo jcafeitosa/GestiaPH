@@ -253,6 +253,11 @@ Tráfico cualificado: administradores, consejos y contadores buscando **problema
 
 ## Próximos pasos (CMO → producto / ventas)
 
+1. Mantener [gtm-es-co.md](../gtm-es-co.md) sincronizado con cambios de este debate.
+2. Publicar calculadora de precios y página comparativa factual.
+3. Cerrar 2 despachos contables piloto en Bogotá.
+4. Definir métricas de adopción residente en contrato (meta 60 % a 90 días).
+
 1. ~~Mantener gtm-es-co.md~~ **Hecho (CEO):** [gtm-es-co.md](../gtm-es-co.md) sincronizado con rodadas 1–7.
 2. Publicar calculadora de precios y página comparativa factual.
 3. Cerrar 2 despachos contables piloto en Bogotá.

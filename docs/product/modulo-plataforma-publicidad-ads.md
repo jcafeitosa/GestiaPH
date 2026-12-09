@@ -1,5 +1,11 @@
 # M29 — Plataforma de publicidad (Ads)
 
+## Servicio completo de publicidad — gestionado por copropiedad
+
+Plataforma **Ads** para crear campañas, inventario, segmentación, facturación interna y reportes. El **conjunto** (o **administradora** en nombre del conjunto) es el **anunciante/publisher** ante residentes; GestiaPH provee **infraestructura**.
+
+Inventario comercial unificado **DPT-16**: una campaña, políticas por superficie (M6, M20, M27, M28, M30) — ver [ecossistema-marketplace](modulo-ecossistema-marketplace.md) y [debate-cco-detalle-es-co](../programa/debates/debate-cco-detalle-es-co.md).
+
 Gestión de **campañas directas** sobre inventario **DPT-16** (M6 patrocinio, M20 slots, M28 B2B, M30 banners). **Solo Capa C** + gate **G-ADS**.
 
 ## Alcance documental (v1)

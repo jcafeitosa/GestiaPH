@@ -1,8 +1,18 @@
 # Debate COO — operación PH Colombia (6 rodadas)
 
+## Debate COO (6 rodadas)
+
+**Transcrição expandida (rodadas 1–6, propuesta → Crítico 3 bullets → decisión; G0-1 / OPS-WF01–06):** [debate-coo-detalle-es-co.md](debate-coo-detalle-es-co.md).
+
+Base competitiva: **Portea** (portería virtual, paquetes), **PH Fácil** (mantenimiento, reservas), **Homyco** (operación diaria), **SIPHO** (5 apps operativas).
+
 **Rol COO:** portería, paquetería, reservas, mantenimiento, patrimonio, proveedores y flujo administradora ↔ sede.
 
 **Módulos:** M3, M4, M6, M7, M11, **M15** (patrimonio), **M16** (proveedores), **M17** (multi-sede). **M21–M26** = integraciones main (Wompi, DIAN, WhatsApp…) — **no** reutilizar para wireframes ops ([catálogo](../catalogo-modulos.md)).
+
+**Alias históricos (mandato CEO wave C):** en debates antiguos **M23** = patrimonio → **M15**; **M24** proveedores → **M16**; **M18** multi-sede → **M17**. **M24 WhatsApp** en catálogo main permanece integración transaccional, distinto de M16 compras.
+
+**Handoff CSO:** cola incidentes seguridad vía **OPS-WF01**, no el ID módulo M21 (Wompi).
 
 **Handoff CSO:** cola incidentes seguridad vía **OPS-WF01**, no el ID módulo M21.
 
@@ -156,6 +166,10 @@ G-OPS-01..04 en [departamento-administrativo-operaciones.md](../../product/depar
 5. Sin `apps/` — gate 4 bloqueado.
 
 ### Crítico (rodada 6)
+
+- **Riesgos:** «paper complete» sin piloto de portería; confundir **M24 WhatsApp** con proveedores **M16** en ventas.
+- **Evidencia:** SLA 48 h paquetería y 2 h OT emergencia sin datos de campo CO; gate código CEO ítem 4 sigue bloqueado.
+- **Decisión:** priorizar E1 ext. **M4** antes que M7 en implementación futura; Crítico humano valida wave C en `debate-critic.md`.
 
 - **Riesgos:** «paper complete» sin piloto; M11 OT sigue Parcial en matriz.
 - **Evidencia:** CEO debe merge `gestiaph-coo` → main; Crítico humano wave C pendiente.

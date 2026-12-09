@@ -1,5 +1,13 @@
 # Dashboards integrados — administradora vs conjunto
 
+## Todos son clientes GestiaPH — relaciones y dashboards
+
+GestiaPH atiende **varios tipos de cliente de plataforma** (quien paga la licencia) y, dentro de cada uno, **relaciones B2B2C** donde un actor gestiona a otro. Los **operadores internos** usan la capa **L0** (**DB-0** `/platform`). Los **dashboards** de clientes y comunidad se diferencian por **ámbito de datos** y se **integran** con la misma biblioteca de widgets (M14).
+
+**Mapa rápido DB-0–F:** [mapa-dashboards-completo.md](mapa-dashboards-completo.md) · **Plataforma SaaS L0:** [dashboard-plataforma-saas.md](dashboard-plataforma-saas.md).
+
+## Modelo de clientes y dashboards integrados
+
 Dos perfiles de **cliente operativo** comparten módulos (M3–M7, M11, M15–M16) pero con **SLA, agregación y runbooks** distintos. Complementa widgets M29–M30 (main) sin duplicar rutas.
 
 ## Perfiles

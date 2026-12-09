@@ -1,5 +1,13 @@
 # M20 — Medios indoor (pantallas en conjunto)
 
+## Cartelería digital — gestión por la copropiedad
+
+La **copropiedad** (vía **administrador PH** y **consejo de administración**, según reglamento) opera **pantallas en áreas comunes** sin depender de un CMS ajeno: lobby, recepción, ascensores, zonas sociales y portería (backoffice).
+
+Conecta [comunicaciones](mercado-inicial-colombia.md) (**M6**), **IoT/MQTT** (**M12**) para salud del reproductor, y opcionalmente **cartera** (**M8**) / **reservas** (**M7**) en plantillas de contenido.
+
+**Límite explícito:** cartelería editorial conjunto por defecto. Slots comerciales vía **M29 Ads** + flag `indoor_media_commercial_slots` + gates **G-MEDIA** / **G-ADS**.
+
 Pantallas en lobby, ascensor o zona común con **playlist editorial** controlada por la administración del conjunto y políticas GestiaPH.
 
 ## Objetivo comercial
@@ -11,6 +19,13 @@ Pantallas en lobby, ascensor o zona común con **playlist editorial** controlada
 
 | Regla | Detalle |
 | --- | --- |
+| **Por defecto** | **No** SSP/DSP, **no** RTB/OpenRTB, **no** píxeles de remarketing cross-site. |
+| **Contenido** | Playlists **whitelist**: avisos conjunto, normativa interna, piezas del admin o campañas **gestionadas** GestiaPH con contrato explícito. |
+| **Excepción** | Red programática solo con **acta CEO** + **G-MEDIA** + **G-ADS** + opinión legal — **fuera de v1**. |
+
+Refuerzo contractual en anexo hardware y en UI admin: «Modo editorial — sin subastas de anuncios». Copy ventas: ver [gtm-es-co.md](../programa/gtm-es-co.md) (sin CPM programático ni «ingresos pasivos garantizados» por pantallas). Debate: [debate-cco-detalle-es-co.md](../programa/debates/debate-cco-detalle-es-co.md).
+
+**Límite v1:** máx. 1 slot patrocinado cada 10 piezas editoriales ([debate-cco](../programa/debates/debate-cco.md) R1).
 | **Por defecto** | **No** se conecta a SSP/DSP, **no** RTB/OpenRTB, **no** píxeles de remarketing cross-site. |
 | **Contenido** | Solo playlists **whitelist**: avisos conjunto, normativa interna, piezas cargadas por admin o campañas **gestionadas** GestiaPH con contrato explícito. |
 | **Excepción** | Cualquier red programática requiere **acta CEO** + **G-MEDIA** + **G-ADS** + opinión legal — **fuera de v1**. |
@@ -39,6 +54,11 @@ Esta prohibición es **contractual** en anexo hardware y en UI admin («Modo edi
 «Pantallas para **avisos del conjunto**; patrocinio local **opcional** y siempre identificado. **No** vendemos espacio a redes de anuncios automáticas en la versión estándar.»
 
 ## Referencias
+
+- [Catálogo M20](../programa/catalogo-modulos.md)
+- [Posicionamiento D11](posicionamento-soma-competidores.md)
+- [Integración hardware / MQTT](../engineering/integracion-hardware-acceso.md)
+- [Glosario es-CO](glossario-es-co.md)
 
 - [modulo-ecossistema-marketplace.md](modulo-ecossistema-marketplace.md)
 - [debate-cco.md](../programa/debates/debate-cco.md) — rodadas 1 y 5

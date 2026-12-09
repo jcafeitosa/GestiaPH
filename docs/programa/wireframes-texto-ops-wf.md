@@ -1,5 +1,7 @@
 # Wireframes texto — operación (OPS-WF)
 
+Copy **es-CO**. **M21** = Seguridad conjunto; integraciones Wompi/DIAN/WhatsApp/edge/MQTT = **INT-\*** en blueprint — **no** usar esos IDs para portería/paquetería.
+
 Copy **es-CO**. **M21–M26** en catálogo main = Wompi, DIAN, WhatsApp, edge, MQTT — **no** usar esos IDs para pantallas portería.
 
 | OPS-WF | Módulo producto | Pantalla |
@@ -8,10 +10,14 @@ Copy **es-CO**. **M21–M26** en catálogo main = Wompi, DIAN, WhatsApp, edge, M
 | OPS-WF02 | M3 | Bitácora portería |
 | OPS-WF03 | M4 | Paquetería recibir/entregar |
 | OPS-WF04 | M7 | Reservas admin calendario |
+| OPS-WF05 | M11 + M23 | OT + ficha activo |
+| OPS-WF06 | M24 | Proveedores y OC |
 | OPS-WF05 | M11 + M15 | OT + ficha activo |
 | OPS-WF06 | M16 | Proveedores y OC |
 
 ## OPS-WF01 — Escalado seguridad (handoff CSO)
+
+**Ruta:** `/admin/seguridad/escalar` (spec en `debate-cso.md` / detalle CSO)
 
 **Ruta:** `/admin/seguridad/escalar` (spec en `debate-cso.md` — CSO)
 
@@ -27,9 +33,13 @@ Copy **es-CO**. **M21–M26** en catálogo main = Wompi, DIAN, WhatsApp, edge, M
 
 ## OPS-WF03 — Paquetería (M4)
 
+Ver campos en [modulo-paqueteria-correspondencia.md](../product/modulo-paqueteria-correspondencia.md): unidad, estante, foto, OTP entrega.
+
 Ver campos en [modulo-paqueteria.md](../product/modulo-paqueteria.md): unidad, estante, foto, OTP entrega.
 
 ## OPS-WF04 — Reservas admin (M7)
+
+Calendario semana; aprobar/rechazar; blackout mantenimiento; `max_occupancy` y reserva en nombre de residente.
 
 Calendario semana; aprobar/rechazar; blackout mantenimiento.
 

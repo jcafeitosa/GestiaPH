@@ -268,4 +268,10 @@ GA fiscal es admisible cuando un **contador externo** (no el equipo de producto)
 
 **CEO (repo principal):** insumos **existem** em `docs/product/`, `docs/engineering/`, `architecture/adr/` — reconciliação acima válida. Worktree `gestiaph-cfo` não tinha cópia no setup; não duplicar `architecture/decisions/`.
 
+**CEO (2026-12-08):** `worker_done` task `task_55e4044d6655` / dispatch `ctx_70f8f5d70608` — aceite doc-only. Pendências herdadas: **G-FISC** (piloto DIAN), espelho opcional `brain/adr/ADR-003-dian-strategy.md`, alinhar `integracion-wompi.md` com entrega worktree integrações na fusão monorepo (sem código).
+
+**CEO (2026-12-08, sync worktree):** dispatch `ctx_9fd014d58d24` / task `task_3678f7d8f541` — alinhamento `gestiaph-cfo` → `main` aceite; rotas só em `docs/architecture/adr/`.
+
+**CEO (2026-12-08, CFO idle):** **D1** e **D2** **encerrados** pelo [Judge](../judge-avaliacao-decisoes.md) — ver [decisoes-pendentes-integracoes.md](../decisoes-pendentes-integracoes.md). Worktree CFO **parado** (doc-only) até evolução **G-FISC** (**humano**). Plantillas programa: [acta-milestone-g-fisc.md](../acta-milestone-g-fisc.md), [template-rfp-pt-dian.md](../template-rfp-pt-dian.md) — RFP completo só após acta cerrada. Não reabrir votação D1–D2.
+
 **Última redacción:** debate CFO — canon em `GestiaPH` principal.

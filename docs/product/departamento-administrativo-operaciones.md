@@ -1,5 +1,9 @@
 # Departamento administrativo — operaciones
 
+## Administrativo — gestión diaria del conjunto
+
+**DPT-02** cubre trámites, archivo, correspondencia y atención; **DPT-07** cubre portería y flujo físico. Juntos forman la **operación administrativa completa** que el administrador PH ejecuta cada día.
+
 Documento **único** del dominio operativo día a día: portería, paquetería, reservas, mantenimiento, patrimonio y proveedores. **Seguridad física** vive en spec **CSO** (`debate-cso.md`) — entrada operativa **OPS-WF01** (no confundir con módulo integración **M21** Wompi en catálogo main).
 
 ## Misión

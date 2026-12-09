@@ -1,19 +1,10 @@
----
-title: Módulo — Cambio de administradora (traspaso de copropiedad)
-status: accepted
-locale_producto: es-CO
-module_id: M31
-capa: B-C
-prioridad_demo: P2
-gates: G-LEGAL-OPS, G-MIGRATION-ADMIN
----
+# M31 — Cambio de administradora
 
-# Traspaso de copropiedad entre administradoras
+## Traspaso de copropiedad entre administradoras
 
 Permite que una **copropiedad** (`coproperty_id` estable) cambie de **empresa administradora** (`management_company_id`) **dentro de GestiaPH**, con **consentimiento explícito de tres actores** y **migración completa** de la información operativa, legal y financiera del conjunto, sin exigir re-export manual ni segundo software.
 
-## Tres partes del consentimiento
-
+### Tres partes del consentimiento
 | Parte | Rol | Quién firma / acepta en UI | Puede iniciar |
 | --- | --- | --- | --- |
 | **1 — Copropiedad** | Titular del dato y del contrato PH | Presidente consejo + administrador PH (política configurable) o acta de asamblea adjunta | **Sí** |
@@ -40,9 +31,60 @@ sequenceDiagram
   SYS->>IN: Acceso pleno L2
 ```
 
-## Estados del proceso (es-CO)
-
+### Estados del proceso (es-CO)
 | Estado | Descripción |
+
+## M31 — Cambio de administradora (traspaso)
+
+Proceso **gobernado** para transferir la operación de una **copropiedad** de una **administradora saliente** a una **entrante**, con **consentimiento tripartito** y trazabilidad auditable. Alineado a [blueprint tenant/RLS](../architecture/blueprint-tenant-rls.md).
+
+### Actores y consentimiento tripartito
+| Actor | Consentimiento | Evidencia mínima |
+| 1 | Inventario de unidades y coeficientes | Saliente → Entrante | Lectura conjunto; sin cambiar `coproperty_id` |
+| 2 | Copropietarios / residentes / contactos | Saliente exporta; entrante importa | PII bajo mismo `coproperty_id` |
+| 3 | PQRS abiertos y histórico acordado | CS + entrante | Saliente solo lectura post-corte operativo |
+| 4 | Cartera y saldos a fecha de corte | CFO track + administradoras | Congelar en `fiscal_period.closed_at` |
+| 5 | Documentos (actas, reglamento, pólizas) | Legal + conjunto | Repositorio por `coproperty_id` |
+| 6 | Usuarios y roles portería / empleados | Entrante | Revocar tokens saliente en `RLS_SWITCH` |
+| 7 | Integraciones IoT / MQTT | CTO track | Rotación credenciales por conjunto |
+
+### Corte fiscal
+
+- Fecha **T0** acordada en acta; ninguna transacción de cartera con efecto anterior a T0 se edita tras cierre.
+- `fiscal_period` de la copropiedad: `closed_at = T0`; períodos abiertos solo bajo workflow Legal+CFO (excepción documentada).
+- Reportes de salida: estado de cartera a T0, listado de paz y salvos pendientes.
+
+### Wompi — titular del comercio
+
+Un comercio Wompi está ligado a **`coproperty_id`**, no a `management_company_id`.
+| Fase | Acción |
+| Triple consent | Valida acta | — | — |
+| DATA_EXPORT | Retención PII | — | Export seguro |
+| FISCAL_CUT | — | Cierra período | — |
+| PAYMENT_HANDOFF | Contrato pagos | Conciliación | Webhooks |
+| RLS_SWITCH | — | — | Cutover + rollback plan |
+
+### Wireframes (texto)
+
+Detalle de pantallas: [wireframes M31](../programa/wireframes-texto-m31-traspaso-administradora.md).
+
+### CS
+
+Playbook unificado: [playbook-onboarding-cliente.md](../programa/playbook-onboarding-cliente.md) — sección **M31 / traspaso**.
+
+Traspaso de la gestión de una **copropiedad** de una **empresa administradora** saliente a una entrante, con **consentimiento tripartito** (administradora saliente, administradora entrante, representante legal de la copropiedad).
+
+UI y comunicaciones al cliente: **es-CO** ([glossario-es-co.md](glossario-es-co.md)).
+
+## Objetivos
+
+- Continuidad operativa (portería, PQRS, reservas).
+- Integridad de **cartera** y **paz y salvo** en la **fecha de corte**.
+- Aislamiento multi-tenant correcto tras el cambio (**RLS** + `management_company_id`).
+
+## Actores
+
+| Actor | Rol en M31 |
 | --- | --- |
 | `borrador` | Un actor armó la solicitud; faltan datos |
 | `pendiente_saliente` | Esperando administradora **actual** |
@@ -55,7 +97,7 @@ sequenceDiagram
 
 **Paralelo:** ningún estado `completado` sin **tres** registros de consentimiento con timestamp, usuario, IP y versión de términos.
 
-### Máquina técnica (inglês, API / jobs)
+#### Máquina técnica (inglês, API / jobs)
 
 Flujo obligatorio **G-MIGRATION-ADMIN** (debate CCS DPT-17). UI es-CO puede etiquetar en paralelo la tabla anterior.
 
@@ -72,61 +114,7 @@ stateDiagram-v2
   DATA_EXPORT --> DISPUTE: conflicto datos
   DISPUTE --> DATA_EXPORT: resuelto
 ```
-
 | Estado técnico | Bloqueo | Owner |
-| --- | --- | --- |
-| `BLOCKED_CONSENT` | Sin avance | CS + Legal |
-| `DATA_EXPORT` | Inventario 7 ítems | CS + admin saliente/entrante |
-| `FISCAL_CUT` | Asientos / período | CFO |
-| `PAYMENT_HANDOFF` | Sin `RLS_SWITCH` | CS + CTO (Wompi) |
-| `RLS_SWITCH` | Cutover `management_company_id` | CTO + war room CS |
-
-Detalle RLS y campos: [blueprint-tenant-rls.md](../architecture/blueprint-tenant-rls.md).
-
-### Checklist migración (7 ítems)
-
-| # | Ítem | Notas RLS |
-| --- | --- | --- |
-| 1 | Unidades y coeficientes | Sin cambiar `coproperty_id` |
-| 2 | Copropietarios / residentes / contactos | PII bajo mismo conjunto |
-| 3 | PQRS abiertos + histórico acordado | Saliente solo lectura post-corte operativo |
-| 4 | Cartera a fecha T0 | `fiscal_period.closed_at` |
-| 5 | Documentos (actas, reglamento, pólizas) | Repositorio por conjunto |
-| 6 | Usuarios portería / empleados | Revocar tokens saliente en `RLS_SWITCH` |
-| 7 | IoT / MQTT | Rotación credenciales por conjunto |
-
-## Qué migra (alcance «completo»)
-
-Todo lo atado a **`coproperty_id`**, preservando historial y trazabilidad:
-
-| Dominio | Módulos | Regla |
-| --- | --- | --- |
-| Directorio | M1 | Unidades, coeficientes, residentes, censos M18 |
-| Operación | M3–M7, M21 | PQRS, visitantes, reservas, paquetería, incidentes |
-| Comunicaciones | M6, M20 | Avisos, programación cartelería |
-| Cartera y pagos | M8, M9 | Saldos, historial, acuerdos; **sin** duplicar cobros en corte |
-| Contabilidad | M13 | Libro, comprobantes, período abierto **cerrado o cortado** según política contador |
-| Personal | M11, DPT-05 | Colaboradores **del conjunto** (employment direct); reasignación employer si aplica |
-| Jurídico | M22 | Expedientes abiertos y contratos vigentes del conjunto |
-| Proveedores | M24 | Directorio y evaluaciones |
-| Patrimonio / seguros | M23, M26 | Activos, pólizas |
-| Convivencia | M25 | Manual, comparendos |
-| Documentos | M16 | Repositorio |
-| Marketplace local | M30, M29 (scope sede) | Catálogo aprobado; campañas **locales** |
-| Vitrine opt-in | M27 | Opt-ins ligados al NIT proveedor, no a admin saliente |
-| IoT / acceso | M12 | Dispositivos, credenciales MQTT (reprovision entrante) |
-| Config / plantillas | M2 | Roles, feature flags, plantillas replicables |
-
-**No migra** entre administradoras (permanece solo en saliente como export legal opcional):
-
-- KPIs **agregados portfolio** de la admin saliente (DB-A) que mezclen otras copropiedades.
-- Licencia SaaS facturada (sigue siendo contrato L1 de cada admin).
-- Credenciales de usuarios que **solo** tenían rol en admin saliente para **otras** sedes.
-
-## Corte contable y fiscal (Colombia)
-
-| Tema | Postura producto |
-| --- | --- |
 | Cierre período | Obligatorio **bloqueo de asientos** en fecha corte acordada (contador P-CON de ambas partes o único designado en acta) |
 | DIAN / FE | NIT facturador del conjunto **no cambia** con el traspaso de admin; validar con contador antes de corte |
 | NIIF | Paquete de traspaso: balance de apertura bajo nueva admin + nota explicativa en acta |
@@ -134,10 +122,8 @@ Todo lo atado a **`coproperty_id`**, preservando historial y trazabilidad:
 
 Gate **G-FISC** y **G-LEGAL-OPS** antes de prometer «cero pérdida de datos».
 
-## Experiencia por shell (L1 / L2)
-
+### Experiencia por shell (L1 / L2)
 | Actor | UI |
-| --- | --- |
 | Copropiedad | Asistente «Cambio de administradora» en `/admin` → checklist, subir acta PDF, ver estado tres bandejas |
 | Admin saliente | Centro de traspasos en `/director` → cola salientes; **lectura** post-corte **30 días** (documentos + PQRS cerrados; gate **G-LEGAL-OPS** confirma plazo) |
 | Admin entrante | Invitaciones en `/director` + preview «lo que recibirán» antes de aceptar |
@@ -145,14 +131,14 @@ Gate **G-FISC** y **G-LEGAL-OPS** antes de prometer «cero pérdida de datos».
 
 Integración [M28 directorio administradoras licenciadas](modulo-directorio-administradoras-licenciadas.md): la entrante puede originarse desde ficha M28 + flujo M31.
 
-## Seguridad y multi-tenant
+### Seguridad y multi-tenant
 
 - Durante `en_migración`: conjunto en **modo mantenimiento** (apps residente: mensaje es-CO, lectura cartera permitida).
 - **RLS:** tras `completado`, `management_company_id` del conjunto apunta a entrante; policies saliente pierden SELECT/WRITE en ese `coproperty_id`.
 - **Auditoría:** log inmutable del traspaso (quién consintió, qué paquetes, duración job).
 - **Rollback:** solo si falla job **antes** de commit; si falla después, playbook manual support (no prometer automático en v1).
 
-## Consentimiento — contenido mínimo (UI)
+### Consentimiento — contenido mínimo (UI)
 
 Cada parte ve checklist es-CO distinto:
 
@@ -162,152 +148,32 @@ Cada parte ve checklist es-CO distinto:
 
 Términos versionados; gate **G-MIGRATION-ADMIN**.
 
-## Épica ingeniería (post gate 4)
-
+### Épica ingeniería (post gate 4)
 | Fase | Entregable |
-| --- | --- |
 | Doc | Este spec + [wireframes J16](../programa/wireframes-texto-m31-traspaso-administradora.md) + [acta tipo G-MIGRATION-ADMIN](../programa/acta-tipo-traspaso-administradora.md) + [modelo-clientes-dashboards](../programa/modelo-clientes-dashboards-integrados.md) |
 | E1+ | API `administradora_transfer` — solicitud, consent, job migración |
 | E4 | Extensión cierre período en corte |
 
-## Crítico
-
+### Crítico
 | Riesgo | Mitigación |
-| --- | --- |
 | Traspaso sin acta real | Adjunto obligatorio o checklist «consultar abogado» |
 | Dos admins con write simultáneo | Ventana `en_migración` + lock |
 | Fuga datos entre L1 | Solo `coproperty_id` scope; tests fuga CI en E1 |
 | Residente pierde acceso | `unit_id` unchanged; apps siguen igual |
-
-## Referencias
-
-- [Blueprint tenant / RLS](../architecture/blueprint-tenant-rls.md)
-- [Playbook onboarding CS](../programa/playbook-onboarding-cliente.md)
-- [Empresa administradora](modulo-empresa-administradora.md)
-- [Gestión jurídica](modulo-gestion-juridica.md)
-- [Directorio M28](modulo-directorio-administradoras-licenciadas.md)
-- [Modelo clientes y dashboards](../programa/modelo-clientes-dashboards-integrados.md)
-- [Cambio de contador y de abogado](modulo-cambio-contador-abogado.md)
-
-
----
-
----
-title: Módulo M31 — Cambio de administradora (traspaso)
-status: draft
-locale_producto: es-CO
----
-
-# M31 — Cambio de administradora (traspaso)
-
-Proceso **gobernado** para transferir la operación de una **copropiedad** de una **administradora saliente** a una **entrante**, con **consentimiento tripartito** y trazabilidad auditable. Alineado a [blueprint tenant/RLS](../architecture/blueprint-tenant-rls.md).
-
-## Actores y consentimiento tripartito
-
-| Actor | Consentimiento | Evidencia mínima |
-| --- | --- | --- |
-| **Conjunto** (consejo o asamblea según estatutos) | Aprueba cambio y proveedor entrante | Acta / decisión con fecha y quórum |
-| **Administradora saliente** | Acepta cierre de mandato y ventana de exportación | Carta o check-out digital firmada |
-| **Administradora entrante** | Acepta recepción de datos y responsabilidades | Orden de servicio + usuario owner activo |
-
-Sin los **tres** consentimientos registrados, el caso M31 permanece en `BLOCKED_CONSENT`.
-
-## Máquina de estados (caso M31)
-
-```mermaid
-stateDiagram-v2
-  [*] --> DRAFT
-  DRAFT --> BLOCKED_CONSENT: falta tripartito
-  BLOCKED_CONSENT --> DATA_EXPORT: triple consent OK
-  DATA_EXPORT --> FISCAL_CUT: inventario validado
-  FISCAL_CUT --> PAYMENT_HANDOFF: período fiscal cerrado
-  PAYMENT_HANDOFF --> RLS_SWITCH: Wompi titular actualizado
-  RLS_SWITCH --> ACTIVE: go-live
-  ACTIVE --> [*]
-  DATA_EXPORT --> DISPUTE: conflicto datos
-  DISPUTE --> DATA_EXPORT: resuelto
-```
-
-## Checklist migración de datos
-
-| # | Ítem | Responsable | Notas RLS |
-| --- | --- | --- | --- |
-| 1 | Inventario de unidades y coeficientes | Saliente → Entrante | Lectura conjunto; sin cambiar `coproperty_id` |
-| 2 | Copropietarios / residentes / contactos | Saliente exporta; entrante importa | PII bajo mismo `coproperty_id` |
-| 3 | PQRS abiertos y histórico acordado | CS + entrante | Saliente solo lectura post-corte operativo |
-| 4 | Cartera y saldos a fecha de corte | CFO track + administradoras | Congelar en `fiscal_period.closed_at` |
-| 5 | Documentos (actas, reglamento, pólizas) | Legal + conjunto | Repositorio por `coproperty_id` |
-| 6 | Usuarios y roles portería / empleados | Entrante | Revocar tokens saliente en `RLS_SWITCH` |
-| 7 | Integraciones IoT / MQTT | CTO track | Rotación credenciales por conjunto |
-
-## Corte fiscal
-
-- Fecha **T0** acordada en acta; ninguna transacción de cartera con efecto anterior a T0 se edita tras cierre.
-- `fiscal_period` de la copropiedad: `closed_at = T0`; períodos abiertos solo bajo workflow Legal+CFO (excepción documentada).
-- Reportes de salida: estado de cartera a T0, listado de paz y salvos pendientes.
-
-## Wompi — titular del comercio
-
-Un comercio Wompi está ligado a **`coproperty_id`**, no a `management_company_id`.
-
-| Fase | Acción |
-| --- | --- |
 | Pre-handoff | Conjunto confirma titular legal del comercio (NIT del conjunto o delegado según contrato). |
 | Handoff | Actualizar beneficiario / cuenta de desembolso según [checklist Wompi](../integrations/checklist-onboarding-wompi-coproperty.md); ventana sin cobros en línea si hay cambio de MID. |
 | Post-handoff | Prueba de cobro $1 y conciliación; CS firma **PAYMENT_HANDOFF** en el caso M31. |
 
-## Cambio de `management_company_id` (RLS)
+### Cambio de `management_company_id` (RLS)
 
 1. Hasta `FISCAL_CUT`: `coproperty.management_company_id` = saliente; entrante acceso staging/import.
 2. En `RLS_SWITCH`: actualizar `coproperty.management_company_id` → entrante; registrar fila en `coproperty_management_history`.
 3. Revocar membresías L1 de saliente para ese `coproperty_id`; activar políticas RLS de entrante (ver blueprint).
 
-## Gobernanza — G-MIGRATION-ADMIN
+### Gobernanza — G-MIGRATION-ADMIN
 
 Plantilla de gobierno transversal (no ticket único de CS):
-
 | Hito | Legal | CFO | CTO |
-| --- | --- | --- | --- |
-| Triple consent | Valida acta | — | — |
-| DATA_EXPORT | Retención PII | — | Export seguro |
-| FISCAL_CUT | — | Cierra período | — |
-| PAYMENT_HANDOFF | Contrato pagos | Conciliación | Webhooks |
-| RLS_SWITCH | — | — | Cutover + rollback plan |
-
-## Wireframes (texto)
-
-Detalle de pantallas: [wireframes M31](../programa/wireframes-texto-m31-traspaso-administradora.md).
-
-## CS
-
-Playbook unificado: [playbook-onboarding-cliente.md](../programa/playbook-onboarding-cliente.md) — sección **M31 / traspaso**.
-
----
-
----
-title: Módulo M31 — Cambio de administradora (traspaso)
-status: accepted
-locale_producto: es-CO
-modulo: M31
-gate: G-MIGRATION-ADMIN
----
-
-# M31 — Cambio de administradora
-
-Traspaso de la gestión de una **copropiedad** de una **empresa administradora** saliente a una entrante, con **consentimiento tripartito** (administradora saliente, administradora entrante, representante legal de la copropiedad).
-
-UI y comunicaciones al cliente: **es-CO** ([glossario-es-co.md](glossario-es-co.md)).
-
-## Objetivos
-
-- Continuidad operativa (portería, PQRS, reservas).
-- Integridad de **cartera** y **paz y salvo** en la **fecha de corte**.
-- Aislamiento multi-tenant correcto tras el cambio (**RLS** + `management_company_id`).
-
-## Actores
-
-| Actor | Rol en M31 |
-| --- | --- |
 | Administradora saliente | Entrega export, co-visibilidad read-only acotada |
 | Administradora entrante | Import, operación write post-corte |
 | Representante legal copropiedad | Firma consentimiento tripartito |
@@ -358,9 +224,63 @@ Documento mínimo (plantilla Legal):
 Sin tripartito firmado: estado máximo `tripartite_pending` — **prohibido** cutover.
 
 ## Checklist migración de datos
+| # | Ítem | Responsable | Notas RLS |
 
 | # | Ítem | Owner |
 | --- | --- | --- |
+| `BLOCKED_CONSENT` | Sin avance | CS + Legal |
+| `DATA_EXPORT` | Inventario 7 ítems | CS + admin saliente/entrante |
+| `FISCAL_CUT` | Asientos / período | CFO |
+| `PAYMENT_HANDOFF` | Sin `RLS_SWITCH` | CS + CTO (Wompi) |
+| `RLS_SWITCH` | Cutover `management_company_id` | CTO + war room CS |
+
+Detalle RLS y campos: [blueprint-tenant-rls.md](../architecture/blueprint-tenant-rls.md).
+
+#### Checklist migración (7 ítems)
+| # | Ítem | Notas RLS |
+| 1 | Unidades y coeficientes | Sin cambiar `coproperty_id` |
+| 2 | Copropietarios / residentes / contactos | PII bajo mismo conjunto |
+| 3 | PQRS abiertos + histórico acordado | Saliente solo lectura post-corte operativo |
+| 4 | Cartera a fecha T0 | `fiscal_period.closed_at` |
+| 5 | Documentos (actas, reglamento, pólizas) | Repositorio por conjunto |
+| 6 | Usuarios portería / empleados | Revocar tokens saliente en `RLS_SWITCH` |
+| 7 | IoT / MQTT | Rotación credenciales por conjunto |
+
+### Qué migra (alcance «completo»)
+
+Todo lo atado a **`coproperty_id`**, preservando historial y trazabilidad:
+| Dominio | Módulos | Regla |
+| Directorio | M1 | Unidades, coeficientes, residentes, censos M18 |
+| Operación | M3–M7, M21 | PQRS, visitantes, reservas, paquetería, incidentes |
+| Comunicaciones | M6, M20 | Avisos, programación cartelería |
+| Cartera y pagos | M8, M9 | Saldos, historial, acuerdos; **sin** duplicar cobros en corte |
+| Contabilidad | M13 | Libro, comprobantes, período abierto **cerrado o cortado** según política contador |
+| Personal | M11, DPT-05 | Colaboradores **del conjunto** (employment direct); reasignación employer si aplica |
+| Jurídico | M22 | Expedientes abiertos y contratos vigentes del conjunto |
+| Proveedores | M24 | Directorio y evaluaciones |
+| Patrimonio / seguros | M23, M26 | Activos, pólizas |
+| Convivencia | M25 | Manual, comparendos |
+| Documentos | M16 | Repositorio |
+| Marketplace local | M30, M29 (scope sede) | Catálogo aprobado; campañas **locales** |
+| Vitrine opt-in | M27 | Opt-ins ligados al NIT proveedor, no a admin saliente |
+| IoT / acceso | M12 | Dispositivos, credenciales MQTT (reprovision entrante) |
+| Config / plantillas | M2 | Roles, feature flags, plantillas replicables |
+
+**No migra** entre administradoras (permanece solo en saliente como export legal opcional):
+
+- KPIs **agregados portfolio** de la admin saliente (DB-A) que mezclen otras copropiedades.
+- Licencia SaaS facturada (sigue siendo contrato L1 de cada admin).
+- Credenciales de usuarios que **solo** tenían rol en admin saliente para **otras** sedes.
+
+### Corte contable y fiscal (Colombia)
+| Tema | Postura producto |
+| **Conjunto** (consejo o asamblea según estatutos) | Aprueba cambio y proveedor entrante | Acta / decisión con fecha y quórum |
+| **Administradora saliente** | Acepta cierre de mandato y ventana de exportación | Carta o check-out digital firmada |
+| **Administradora entrante** | Acepta recepción de datos y responsabilidades | Orden de servicio + usuario owner activo |
+
+Sin los **tres** consentimientos registrados, el caso M31 permanece en `BLOCKED_CONSENT`.
+
+### Máquina de estados (caso M31)
 | 1 | Export completo saliente (unidades, coeficientes, copropietarios, residentes) | Saliente + CCS |
 | 2 | PQRS abiertos y historial | Saliente |
 | 3 | Reservas futuras zonas comunes | Saliente |
@@ -420,6 +340,14 @@ Ejecutar cutover: transacción atómica lógica — actualizar `coproperty.manag
 - Automatización judicial o notarial.
 
 ## Referencias
+
+- [Blueprint tenant / RLS](../architecture/blueprint-tenant-rls.md)
+- [Playbook onboarding CS](../programa/playbook-onboarding-cliente.md)
+- [Empresa administradora](modulo-empresa-administradora.md)
+- [Gestión jurídica](modulo-gestion-juridica.md)
+- [Directorio M28](modulo-directorio-administradoras-licenciadas.md)
+- [Modelo clientes y dashboards](../programa/modelo-clientes-dashboards-integrados.md)
+- [Cambio de contador y de abogado](modulo-cambio-contador-abogado.md)
 
 - [playbook-onboarding-cliente.md](../programa/playbook-onboarding-cliente.md)
 - [debate-ccs.md](../programa/debates/debate-ccs.md)

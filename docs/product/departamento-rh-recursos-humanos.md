@@ -1,5 +1,9 @@
 # DPT-05 — Recursos Humanos y talento humano
 
+## RH / Talento humano — alcance completo departamental
+
+Departamento **DPT-05** unifica todo lo que hoy cubre [modulo-personal-colaboradores.md](modulo-personal-colaboradores.md) y extiende a **empresa administradora** (equipo central + asignación por conjunto). Debate: [debate-chro.md](../programa/debates/debate-chro.md) · [detalle es-CO](../programa/debates/debate-chro-detalle-es-co.md).
+
 Departamento lógico del modelo de cliente GestiaPH para **talento humano de la empresa administradora** y **empleados operativos del conjunto** (portería, aseo, mantenimiento). Alineado a [mercado-inicial-colombia.md](mercado-inicial-colombia.md) y debate [debate-chro.md](../programa/debates/debate-chro.md).
 
 **Límite:** GestiaPH **no** liquida nómina ni presenta **PILA**. Gestiona operación, expediente, turnos, evaluación operativa y **export** hacia proveedor de nómina.
@@ -22,23 +26,35 @@ Leyenda: **C** crear, **R** leer, **U** actualizar, **D** inactivar, **—** sin
 
 | Función (es-CO) | P-ADM | P-COP | P-CAM | Datos / shell |
 | --- | --- | --- | --- | --- |
+| Directorio colaboradores | CRUD | RU (asignación sede) | R (propio) | DB-B |
+| Expediente laboral | CRUD | R (disciplinario restringible) | R (propio) | DB-B |
 | Directorio colaboradores | CRUD | RU (asignación sede) | R (propio) | DB-A + DB-B |
 | Expediente laboral (documentos, disciplinario) | CRUD | R (sin disciplinario fino si política restringe) | R (propio, no disciplinario ajeno) | DB-B |
 | Programación turnos | CRUD | RU portfolio | R (propios) | DB-B `StaffShift` |
 | Marcación / asistencia | RU aprobar | R portfolio | CU (propio check-in) | DB-B `TimeEntry` |
 | Tablero de tareas | CRUD | R | CU (asignadas) | DB-B `WorkTask` |
+| Evaluación desempeño | CRUD ciclos | R agregados | R (propia publicada) | DB-B |
+| Vacaciones / permisos | Aprobar | R portfolio | C solicitud | DB-B |
+| Minuta vigilancia | R | R (A) | C (portería, turno activo) | DB-B + M3 |
+| Órdenes M11 | Asignar | R | CU | DB-B |
+| Personal proveedor | CRUD vínculo | R | Tareas limitadas | DB-B + `vendor_id` |
 | Evaluación desempeño | CRUD ciclos | R agregados | R (propia cuando publicada) | DB-B |
 | Vacaciones / permisos (operativo) | Aprobar | R portfolio | C solicitud | DB-B |
 | Minuta vigilancia | R | R (A) | C (portería, turno activo) | DB-B + DB-C eventos |
 | Órdenes mantenimiento M11 | Asignar | R | CU | DB-B |
 | Personal proveedor (contratista) | CRUD vínculo | R | Tareas limitadas | DB-B + vendor |
 | Export novedades nómina | C export | C export por NIT empleador | — | DB-B → archivo |
+| Import desprendibles | C | R | R (propio) | DB-F |
 | Import desprendibles | C | R | R (propio) | DB-F artefacto |
 | Reconciliación horas vs nómina | R | R | — | DB-F |
+| Config. GPS / geofence | U política conjunto | U plantilla grupo | Opt-in colaborador | DB-B + auditoría |
+| KPIs dashboard RH | R | R portfolio | — (opcional «mis métricas») | DB-B / DB-F vistas |
 | Config. GPS / geofence turno | U política conjunto | U plantilla grupo | Opt-in colaborador | DB-B + auditoría |
 | KPIs dashboard RH | R | R portfolio | — (solo «mis métricas» opcional) | DB-B / DB-F vistas |
 
 ## KPIs — shell DB-B (operación diaria)
+
+Período por defecto **mes corrido**, TZ `America/Bogota`. Widgets en shells M14 según gate **G-RH-EVAL**.
 
 Métricas para widgets **Administrador PH** y **Director** (portfolio). Cálculo en `StaffKpiSnapshot` y vistas agregadas; período por defecto **mes corrido**, TZ `America/Bogota`.
 
@@ -48,12 +64,18 @@ Métricas para widgets **Administrador PH** y **Director** (portfolio). Cálculo
 | **KPI-RH-B02** | Puntualidad marcación | `clock_in` ≤ 15 min después de `starts_at` | ≥ 85 % | P-ADM |
 | **KPI-RH-B03** | Tareas completadas a tiempo | `done_at` ≤ `due_at` | ≥ 80 % | P-ADM, P-CAM |
 | **KPI-RH-B04** | Órdenes M11 cerradas en SLA | Cierre ≤ SLA área | ≥ 75 % | P-ADM |
+| **KPI-RH-B05** | Minutas completas por turno | Checklist obligatorio / turno | ≥ 90 % vigilancia | P-ADM |
+| **KPI-RH-B06** | PQRS con asignación staff | PQRS operativos con `assignee_staff_id` | 100 % cola activa | P-ADM |
+| **KPI-RH-B07** | Evaluaciones pendientes cierre | Ciclo abierto > plazo | < 10 % colaboradores | P-ADM |
 | **KPI-RH-B05** | Minutas completas por turno | Entradas obligatorias checklist / turno | ≥ 90 % vigilancia | P-ADM |
 | **KPI-RH-B06** | PQRS con asignación staff | PQRS operativos con `assignee_staff_id` | 100 % en cola activa | P-ADM |
 | **KPI-RH-B07** | Evaluaciones pendientes cierre | Ciclo abierto > plazo configurado | < 10 % colaboradores | P-ADM |
 | **KPI-RH-B08** | Incidentes turno sin cierre | Turno `open` > 12 h sin `clock_out` | < 5 % | P-ADM, P-COP |
+| **KPI-RH-B09** | Uso App Campo staff | ≥1 `TimeEntry` / semana (activos) | ≥ 70 % planta | P-COP |
 | **KPI-RH-B09** | Uso App Campo staff | Colaboradores con ≥1 `TimeEntry` / semana activos | ≥ 70 % planta | P-COP |
 | **KPI-RH-B10** | Solicitudes permiso en trámite | `LeaveRequest` pending > 7 días | < 15 % | P-ADM |
+| **KPI-RH-B11** | Huecos de marcación abiertos | `AttendanceException` tipo missing sin cierre | < 5 % turnos | P-ADM — **M39** |
+| **KPI-RH-B12** | Horas extra sin pre-aprobación | Minutos HE en borrador / minutos HE detectados | < 10 % | P-ADM — **M39** + M36 |
 
 **Eventos DB-B relacionados:** `workforce.shift.published`, `workforce.time.recorded`, `work_task.completed`, `pqrs.assigned_staff` (nombres inglés en API).
 
@@ -73,10 +95,18 @@ Métricas de **cierre operativo-financiero RH** (no PILA): export nómina, impor
 
 ## Trazabilidad GPS y check-in (Habeas Data)
 
+Alineado Ley **1581** — **sin asesoría vinculante**. Gate **G-DPA-GEO** (default **off** por tenant).
+
 Alineado a Ley **1581** y debate legal — **sin asesoría vinculante**.
 
 | Principio | Implementación producto |
 | --- | --- |
+| **Consentimiento** | Toggle opt-in por colaborador (`consent_geo_at`, versión política) |
+| **Finalidad** | Marcación y presencia en conjunto durante **turno activo** |
+| **Minimización** | Sin tracking en background; sin polilínea continua en GA |
+| **Geofence** | Solo con política conjunto + consentimiento |
+| **QR portería** | Alternativa preferida MVP |
+| **Auditoría** | Log `geo_access`; retención según política conjunto |
 | **Consentimiento** | Toggle **opt-in** por colaborador; copia de autorización registrada (`consent_geo_at`, versión política) |
 | **Finalidad** | Solo **marcación** y verificación presencia en conjunto durante **turno activo** |
 | **Minimización** | Sin tracking en background; sin histórico de ruta continua en GA |

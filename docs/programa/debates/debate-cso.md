@@ -1,8 +1,16 @@
 # Debate CSO — GestiaPH (**M21** + **M12**)
 
+## Debate CSO (6 rodadas)
+
+Detalle es-CO (6 rodadas propuesta → Crítico → decisión): [debate-cso-detalle-es-co.md](debate-cso-detalle-es-co.md) — merge CEO wave C 2026-12-08 (`gestiaph-cso-w3`).
+
+Base competitiva: **Conjunto Cerrado** (HW acceso), **Homyco** (botón pánico), **Vecindapp/Portea** (citofonía), **SIPHO** (5 apps vigilante).
+
 > **Mandato wave C (CEO):** solo `docs/`; foco **M21** operación seguridad física y **M12** IoT/MQTT. **No** reescribir **ADR-001** (MQTT multi-tenant = CTO).
 
 **Rol CSO:** incidentes, pánico, rondas, CCTV referencia, correlación alarmas/acceso, threat model **tenant** en producto (sin duplicar ADR-001).
+
+**M21 (namespace operación):** módulo canónico CSO — escalado e investigación de seguridad; handoff desde portería COO (**OPS-WF01**, bitácora **M3**). Ruta producto: `/admin/seguridad/*` (spec COO: `wireframes-texto-ops-wf.md`, worktree `gestiaph-coo`).
 
 **M21 (namespace operación):** módulo canónico CSO — escalado e investigación de seguridad; handoff desde bitácora COO (**wireframe ops M22**, catálogo **M3**). Ruta producto: `/admin/seguridad/*` (ver merge `wireframes-texto-m21-m26-operacion.md` en worktree COO).
 
@@ -15,6 +23,17 @@
 ## Rodada 1 — Incidentes, pánico y escalamiento a autoridades (CO)
 
 ### CSO propone
+
+- **M21** — taxonomía `security_incident`: `intrusion`, `domestic`, `medical`, `fire`, `panic_button`, `equipment_failure`, `other`; severidad `low` | `medium` | `high` | `critical`.
+- Botón pánico PWA Campo → incidente `critical`; confirmación UI; bitácora quién disparó (`staff_id`).
+- Escalamiento **123 / CAI / bomberos**: solo **registro manual** + minuta exportable; GestiaPH no despacha autoridades.
+- Prefill desde handoff COO (**OPS-WF01**): hora y puerta desde bitácora portería **M3** / formulario `/admin/seguridad/escalar`.
+- Eventos **M12** (puerta forzada, alarma) sugieren «Abrir incidente M21».
+
+- **PWA Campo (P-CAM):** rol `vigilancia` — rondas con checklist; rol `porteria` — bitácora **M3** (COO); PIN al cambiar shell.
+- **Web M21:** `/admin/seguridad` — rutas, KPI rondas, cola incidentes, salud **M12**; wireframe escalado `/admin/seguridad/escalar`.
+- Bitácora operativa COO (**M3**) alimenta **OPS-WF01** → cola **M21**; stream seguridad con filtros `high/critical`.
+- Offline checkpoints en PWA (cola idempotente) — alineado CTO; sin tocar ADR-001.
 
 - **M21** — taxonomía `security_incident`: `intrusion`, `domestic`, `medical`, `fire`, `panic_button`, `equipment_failure`, `other`; severidad `low` | `medium` | `high` | `critical`.
 - Botón pánico PWA Campo → incidente `critical`; confirmación UI; bitácora quién disparó (`staff_id`).
@@ -123,6 +142,7 @@
 | | **COO** | **CSO (M21)** |
 | --- | --- | --- |
 | Scope | M3, M4, M7, M11 — visitantes, paquetes, reservas, OT | Incidentes, rondas, escalamiento, **M12** |
+| Superficie | PWA bitácora **M3** (portería) | PWA vigilancia + web `/admin/seguridad` |
 | Superficie | PWA bitácora **M22** ops | PWA vigilancia + web `/admin/seguridad` |
 | Handoff | Botón «Escalar seguridad» → cola **M21** | Toma incidente; cierra con minuta |
 | KPIs | Ingresos, paquetes pendientes | KPI-S1 rondas, KPI-S2 MTTA pánico |
@@ -199,6 +219,11 @@ flowchart LR
 ---
 
 ## Referencias
+
+- [Debate Crítico transversal](debate-critic.md) — merge worktree `gestiaph-critic-wave-c`
+- [Acta lab H1](../acta-lab-h1-hardware.md)
+- [CEO orquestração](ceo-orquestracao.md) — mandato doc-only wave C; merge `gestiaph-critic-wave-c` para `debate-critic.md`
+- Wireframes **OPS-WF01** — worktree COO (`wireframes-texto-ops-wf.md`)
 
 - [Debate Crítico transversal](debate-critic.md) — merge worktree `gestiaph-critic-wave-c`
 - [Acta lab H1](../acta-lab-h1-hardware.md)

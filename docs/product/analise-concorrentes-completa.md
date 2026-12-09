@@ -1,22 +1,12 @@
----
-title: Análise individual — todos os concorrentes
-status: research
-verified: 2026-12-09
-locale_producto: es-CO
-method: landings públicas (title/meta/keywords) + síntese interna; não substitui demo com login
-parent: competencia-ph-colombia.md
----
+# Análise de concorrentes — GestiaPH
 
-# Análise completa de concorrentes — GestiaPH
+## Análise completa de concorrentes — GestiaPH
 
 **Escopo:** todos os players listados em [competencia-ph-colombia.md](competencia-ph-colombia.md), lista inicial do projeto (LATAM/MX) e placeholders verificados. **Objetivo:** ficha padronizada por vendor para **soma** GestiaPH ([posicionamento-soma-competidores.md](posicionamento-soma-competidores.md)).
 
 **Legenda:** **[V]** marketing público · **[O]** análise GestiaPH · **Mód.** = módulos citados na landing (palavras-chave ou copy).
 
----
-
-## Índice
-
+### Índice
 | # | Vendor | País foco | Tipo |
 | --- | --- | --- | --- |
 | 1 | [PH Fácil](#1-ph-fácil) | CO | SaaS todo-en-uno |
@@ -48,9 +38,7 @@ parent: competencia-ph-colombia.md
 | 27 | [Propi](#27-propi-co) | CO | SaaS PH todo-en-uno + plan admin |
 | 28 | [Admina / PH360 / propi.app](#28-não-competidores-ou-placeholder) | — | Descartados |
 
----
-
-## Ficha padrão (como ler)
+### Ficha padrão (como ler)
 
 - **O que vendem [V]:** título/descripción landing (2026-12-09).
 - **Módulos detectados:** interseção keywords HTML + copy.
@@ -58,396 +46,10 @@ parent: competencia-ph-colombia.md
 - **Lacuna [O]:** o que não fecham bem.
 - **GestiaPH absorve:** itens da união U# (ver posicionamento).
 
----
+### Colombia — SaaS moderno
 
-## Colombia — SaaS moderno
-
-### 1. PH Fácil
-
+#### 1. PH Fácil
 | Campo | Contenido |
-| --- | --- |
-| **URL** | https://phfacil.com |
-| **O que vendem [V]** | “Sistema SaaS todo-en-uno”: visitantes, PQRS, cartera, asambleas, más dispositivos |
-| **Módulos** | PQRS, portería, cartera, asambleas, contabilidad, mantenimiento, parqueadero, reservas, Siigo, WhatsApp, DIAN (copy) |
-| **Diferencial** | Paridad máxima de módulos + **Siigo Nube**; referencia de precios por unidad |
-| **Lacuna [O]** | Fiscal via Siigo, não núcleo único; IoT multi-OEM fraco |
-| **Absorver** | U3–U8, U12–U16, U32 (Siigo só migração) |
-
-### 2. SmartPH / Sophi
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | https://smartph.co (no usar `www.smartph.co` — Cloudflare 403 en scrape) |
-| **Landing verificada** | 2026-12-08 — HTTP 200 con User-Agent browser; copy: Sophi, VoIP, exógena/DIAN, import/export cartera ([auditoria](auditoria-recompetencia-2026-12-08.md) §2.1) |
-| **O que vendem [V]** | Sophi IA: chat, llamadas, cobranza, acuerdos, capacitación, recordatorios |
-| **Módulos** | IA, citofonía, cartera, recaudo, PSE, PQRS, portería, asambleas, contabilidad, DIAN, Siigo, mantenimiento, parqueadero |
-| **Diferencial** | Narrativa **IA + voz** + import/export cartera |
-| **Lacuna [O]** | Profundidade DIAN/NIIF vs SIPHO; IoT |
-| **Absorver** | U21–U22, U20, U7–U8, U23, U40–U41 ([cobertura](../product/cobertura-100-concorrentes.md)) |
-
-### 3. Edifia
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | https://edifia.com.co |
-| **O que vendem [V]** | IA para admin, portería, **contadores**, residentes |
-| **Módulos** | IA, cartera, citofonía, contabilidad, asambleas, reservas, mantenimiento, parqueadero, portería |
-| **Diferencial** | Agente IA + perfil contador na mesma marca |
-| **Lacuna [O]** | DIAN/NIIF “en un clic” não evidenciado; hardware multi-vendor |
-| **Absorver** | U2, U21, U29, email/white-label (U10) |
-
-### 4. Conjunto Cerrado App
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | https://conjuntocerrado.com |
-| **O que vendem [V]** | PH CO: cartera, cuotas, portería, visitantes, WhatsApp, reservas, **control de acceso** |
-| **Módulos** | Cartera, PSE, recaudo, mantenimiento, parqueadero, visitantes |
-| **Diferencial** | SEO fuerte “control acceso”; módulos activables |
-| **Lacuna [O]** | Um OEM (Hikvision no inventario anterior); sem MQTT |
-| **Absorver** | U3, U24 (superar com 5 OEMs) |
-
-### 5. HogarPH
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | https://hogarph.com |
-| **O que vendem [V]** | Administración, finanzas, comunicaciones, reservas, servicios |
-| **Módulos** | Cartera, reservas, asambleas, WhatsApp, multi-rol |
-| **Diferencial** | Simplicidade multi-conjunto finanzas + comunicación |
-| **Lacuna [O]** | PQRS/citofonía/DIAN não destacados |
-| **Absorver** | U1, U6, U29 parcial |
-
-### 6. Mi Conjunto
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | https://miconjunto.co |
-| **O que vendem [V]** | **19 módulos**, IA Otto, citofonía sin cables, asambleas auditadas, **Ley 675** |
-| **Módulos** | Citofonía, asambleas, PQRS, cartera, PSE, recaudo, DIAN (copy), mantenimiento, parqueadero, WhatsApp |
-| **Diferencial** | Amplitude modular + normativa explícita |
-| **Lacuna [O]** | Contabilidad profunda vs SIPHO |
-| **Absorver** | U7, U12–U14, U20, U27–U28 (Ley 675 copy) |
-
-### 7. VecinoAI
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | https://vecinoai.co |
-| **O que vendem [V]** | Agente IA 24/7: PQR con radicado, reservas, **WhatsApp y Email**, trazabilidad |
-| **Módulos** | PQRS, reservas, WhatsApp, visitas, mantenimiento, PSE, DIAN (copy) |
-| **Diferencial** | **Inbox multicanal** + argumento legal probatorio |
-| **Lacuna [O]** | Cartera/recaudo menos central |
-| **Absorver** | U4, U22, U9 (export PQRS D9) |
-
-### 8. Vecindapp
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | https://vecindapp.co |
-| **O que vendem [V]** | Asambleas virtuales, citofonía 24/7, comunicación masiva; +900 conjuntos **[V]** |
-| **Módulos** | Asambleas, citofonía, reservas, WhatsApp, portería, visitantes |
-| **Diferencial** | Escala Cali + citofonía + asambleas |
-| **Lacuna [O]** | NIIF/DIAN nativo fraco |
-| **Absorver** | U12–U13, U20 |
-
-### 9. Propiedata
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | https://www.propiedata.com/software-administracion-propiedad-horizontal |
-| **O que vendem [V]** | Facturación, cartera, reservas, PQR, comunicaciones, **IA**; +1.400 reseñas **[V]** |
-| **Módulos** | Cartera, PSE, recaudo, reservas, parqueadero, WhatsApp, IA |
-| **Diferencial** | UX / prova social app store |
-| **Lacuna [O]** | Citofonía não central na landing PH |
-| **Absorver** | U6–U8, U21 |
-
-### 10. Portea
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | https://www.portea.com.co/administrar-propiedad-horizontal/ |
-| **O que vendem [V]** | Precio público 2026: desde $2.737.000/año hasta 50 aptos; cartera, PQRS, portería, asambleas |
-| **Módulos** | Citofonía, IA, NIIF/DIAN (copy), mantenimiento, recaudo, PSE, WhatsApp; **landing 2026-12-08:** marketplace, licitación, reloj |
-| **Diferencial** | **Portero IA** + transparencia de preço + narrativa suite ampliada |
-| **Lacuna [O]** | Fiscal/licit/reloj/marketplace — profundidade en demo (GAP-C01, GAP-C04) |
-| **Absorver** | U20–U21; U58–U65, U25 ext. si demo confirma → [matriz-demo-profundidade-vendors.md](matriz-demo-profundidade-vendors.md) |
-
-### 11. SIPHO (Building Intelligence)
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | https://sipho.com.co |
-| **Sitio 2026-12-08** | Home SPA + blog comparativo + PDF; auditoría página a página → [auditoria-sipho-sitio-completo-vs-gestiaph.md](auditoria-sipho-sitio-completo-vs-gestiaph.md) |
-| **O que vendem [V]** | **NIIF, DIAN, exógena**, citofonía celular Habeas Data, portería, asambleas, **5 apps**, Ley 675 |
-| **Módulos** | Contabilidad completa, cartera, PSE, Nequi, PQRS, parqueadero, citofonía, visitantes |
-| **Diferencial** | Principal **concorrente fiscal 100% CO** + operação |
-| **Lacuna [O]** | UX menos “startup”; IoT; wallets Apple/Google |
-| **Absorver** | U17–U19, U2 — **superar com D1–D2** |
-
-### 12. iHabitar
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | https://ihabitar.com |
-| **O que vendem [V]** | QR acceso, pagos en línea, reservas, asambleas, contabilidad |
-| **Módulos** | Portería, PSE, Nequi, PQRS, citofonía, parqueadero, cartera |
-| **Diferencial** | **3 apps** (Residente / Staff / Contable); freemium **[V]** |
-| **Lacuna [O]** | Upsell residente; Staff incompleto vs módulo GestiaPH |
-| **Absorver** | U18, U25–U26, evitar D10 negativo |
-
-### 13. ConjuntosApp
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | https://conjuntosapp.co (**`conjuntosapp.com`** no resuelve DNS) |
-| **Landing verificada** | 2026-12-08 — title/meta confirman QR, PQRS, encuestas, citofonía, conciliación; [auditoria](auditoria-recompetencia-2026-12-08.md) §2.1 |
-| **O que vendem [V]** | Desde **$96.000 COP/mes**; visitantes QR, mora, PQRS, reservas, encuestas |
-| **Módulos** | Pagos, mantenimiento, parqueadero, citofonía, WhatsApp, Nequi |
-| **Diferencial** | Preço SMB + trial 7 dias |
-| **Lacuna [O]** | Contabilidad/DIAN |
-| **Absorver** | U3–U5, U15 precio entrada (estratégia comercial) |
-
-### 14. Homyco
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | https://homyco.com.co |
-| **O que vendem [V]** | Citofonía, comunicados, paquetería, pagos, contabilidad; **empieza sin costo** |
-| **Módulos** | Similar PH Fácil light: PQRS, reservas, DIAN/NIIF (copy), pánico implícito |
-| **Diferencial** | Onboarding barato + citofonía grátis no pitch |
-| **Lacuna [O]** | Profundidade fiscal |
-| **Absorver** | U27, U14, freemium ops (sem confundir com D10) |
-
-### 15. Kipo
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | https://kipo.app |
-| **O que vendem [V]** | Ahorrar tiempo y dinero; herramientas inteligentes |
-| **Módulos** | Cartera, recaudo, PSE, citofonía (light), contabilidad (light), WhatsApp; **landing 2026-12-08:** mantenimiento, proveedores, copy licitación |
-| **Diferencial** | **Recaudo / conciliación** como gancho (paridad **M35** narrativa) |
-| **Lacuna [O]** | Profundidade operativa vs landing ampliado (GAP-C06 demo) |
-| **Absorver** | U7, U11, U21 foco financeiro |
-
-### 16. Copropio
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | https://copropio.app |
-| **O que vendem [V]** | Multi-edificio: residente avisa, admin ve, vigilante autoriza |
-| **Módulos** | Visitantes, citofonía, recaudo, reservas, WhatsApp |
-| **Diferencial** | Fluxo tripartite operação; OCR/piloto em pesquisas anteriores |
-| **Lacuna [O]** | Produto estreito; fiscal |
-| **Absorver** | U28 OCR, U3 coordenação portería |
-
-### 17. Gestor PH (Iart)
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | https://gestorph.com |
-| **O que vendem [V]** | Gestor de PH (foco asambleas — site espartano) |
-| **Módulos** | Asambleas, reservas, WhatsApp |
-| **Diferencial** | **Decretos 398 / 579** asambleas virtuales |
-| **Lacuna [O]** | Não é plataforma completa |
-| **Absorver** | U13 marco legal asamblea |
-
----
-
-## Colombia — ERP / legacy
-
-### 18. Helisa PH
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | https://helisa.com/productos/propiedad-horizontal |
-| **O que vendem [V]** | Contabilidad PH, rigor tributario (landing dinâmica; meta pobre no scrape) |
-| **Módulos** | NIIF, cartera, presupuesto, exógena (histórico mercado) |
-| **Diferencial** | Confiança do **contador colombiano** |
-| **Lacuna [O]** | App residente/portería moderna |
-| **Absorver** | U17–U19 — GestiaPH **igualar fiscal + ganhar UX** |
-
-### 19. Copropiedad.co (legacy)
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | https://www.copropiedad.co |
-| **O que vendem [V]** | Plataforma Sinfo / Afacturar / Teleinte — grandes administradoras |
-| **Módulos** | ERP legado, integrações, menos SaaS marketing |
-| **Diferencial** | Instalado em **administradoras enterprise** |
-| **Lacuna [O]** | UX, mobilidade |
-| **Absorver** | U31 API, migração U36, consolidado U45 ([cobertura](../product/cobertura-100-concorrentes.md)) |
-
----
-
-## LATAM — referência (não copiar fiscal MX)
-
-### 20. ComunidadFeliz
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | [comunidadfeliz.co](https://comunidadfeliz.co/) (CO); comunidadfeliz.com regional |
-| **O que vendem [V]** | Administración edificios/condominios; forte Chile/Peru **[V]** |
-| **Módulos** | Reservas, pagos, asambleas, visitas |
-| **Diferencial** | Escala regional |
-| **Lacuna [O]** | DIAN/exógena CO menos nativa |
-| **Absorver** | Padrões U6, U12 — **não** CFDI MX |
-
-### 21. Properix
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | https://www.properix.com |
-| **O que vendem [V]** | Contabilidad integrada, citofonía, asambleas, parqueaderos; +17k copropiedades **[V]** |
-| **Módulos** | ERP + residentes |
-| **Diferencial** | **Administradoras LATAM** com libro próprio |
-| **Lacuna [O]** | Adaptação CO específica |
-| **Absorver** | U1, U17, U24, U45 |
-
-### 22. Edifito
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | https://edifito.co |
-| **O que vendem [V]** | Gestión PH eficiente y transparente multi-país |
-| **Módulos** | Asambleas, PSE, portería, WhatsApp, DIAN (copy regional) |
-| **Diferencial** | Marca antiga vertical/edifícios |
-| **Lacuna [O]** | Innovação IA/IoT |
-| **Absorver** | Transparência financeira U29 |
-
-### 23. Neivor
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | https://www.neivor.com |
-| **O que vendem [V]** | Software inmobiliario: **preventas, rentas, condominios** |
-| **Módulos** | Cobros, PSE (genérico) |
-| **Diferencial** | Fintech **developer/constructora** |
-| **Lacuna [O]** | Não é PH puro SMB |
-| **Absorver** | Ideias cobrança tempo real (parcial U8) |
-
----
-
-## México — patrón (QR, reservas; fiscal **CFDI** fora do núcleo CO)
-
-### 24. Vivook (México referência)
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | https://www.vivook.com |
-| **O que vendem [V]** | “#1 LATAM condominios”: comunicación, pagos, seguridad, reportes |
-| **Módulos** | Reservas, visitas, mantenimiento, WhatsApp |
-| **Diferencial** | Escala MX |
-| **GestiaPH** | Só padrões operação U3, U6 — **sem** requisitos fiscais MX |
-
-### 25. Condovive (México referência)
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | https://www.condovive.com |
-| **O que vendem [V]** | (site com restrição TLS no scrape — validar manualmente) |
-| **Módulos** | Referência mercado MX: reservas, QR visitas, cuotas |
-| **GestiaPH** | Paridade operacional apenas |
-
-### 26. AdminCondo (México referência)
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | Buscar site oficial atual |
-| **O que vendem [V]** | Condominios MX medios: QR, áreas comuns, fiscal **CFDI** |
-| **GestiaPH** | Não trasladar CFDI; copiar UX reservas/QR |
-
----
-
-## Colombia — adicional (precios públicos)
-
-### 27. Propi (CO)
-
-| Campo | Contenido |
-| --- | --- |
-| **URL** | https://propi.co/ (no confundir con **propi.app** inmobiliario — ver §28) |
-| **O que vendem [V]** | Ahorra tiempo; administración PH; planes **Básico** (tarifa plana administrador) y **Completo** (por unidad, mín. 20) |
-| **Módulos [V]** | PQRs, reservas, residentes, perfil ante consejos; plan Completo: cartera, asambleas, contabilidad, portería, informes gestión; **landing 2026-12-08:** conciliación, parqueadero, copy licitación |
-| **Diferencial** | Precio agresivo + narrativa **transparencia**; competidor citado en RFP CO junto PH Fácil |
-| **Lacuna [O]** | IoT multi-OEM; fiscal DIAN nativo profundo (GAP-C01 demo); M31 tripartito GestiaPH moat |
-| **Absorver GestiaPH** | U1, U3–U8, U12, U29 (informes → M14/M32), U4–U7; ver [cobertura](../product/cobertura-100-concorrentes.md) §3 #27 |
-
----
-
-## 28. Não competidores ou placeholder
-
-| Nome | URL | Veredicto |
-| --- | --- | --- |
-| **Admina** | admina.com vacío; **[admina.com.co](https://admina.com.co/)** activo (IA WhatsApp PH) | **[C]** fuera del **27**; seguir en [guia-cotizacion-gap-c08.md](guia-cotizacion-gap-c08.md) |
-| **PH360** | ph360.com.co | Domínio parked — **não produto** |
-| **propi.app** | propi.app | Marketing imobiliário — **[C] não é PH** (PH = **propi.co**) |
-| **kipo.com.co** | kipo.com.co | Financiación educativa — **[C]** usar **kipo.app** |
-
----
-
-## Matriz resumo — todos vs ejes
-
-| Vendor | Portería | PQRS | Cartera/PSE | Fiscal CO | Citofonía | IA | HW acceso | Multi-admin |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| PH Fácil | ● | ● | ● | ◐ Siigo | ○ | ◐ | ○ | ● |
-| SmartPH | ● | ● | ● | ◐ | ● | ● | ○ | ● |
-| Edifia | ● | ◐ | ● | ◐ | ◐ | ● | ○ | ● |
-| Conj. Cerrado | ● | ○ | ● | ○ | ○ | ◐ | ● | ◐ |
-| HogarPH | ◐ | ○ | ● | ○ | ○ | ◐ | ○ | ● |
-| Mi Conjunto | ● | ● | ● | ◐ | ● | ● | ◐ | ◐ |
-| VecinoAI | ◐ | ● | ◐ | ◐ | ○ | ● | ○ | ◐ |
-| Vecindapp | ◐ | ◐ | ◐ | ○ | ● | ◐ | ○ | ● |
-| Propiedata | ◐ | ● | ● | ○ | ○ | ● | ○ | ● |
-| Portea | ● | ● | ● | ◐ | ● | ● | ◐ | ● |
-| SIPHO | ● | ● | ● | ● | ● | ◐ | ◐ | ● |
-| iHabitar | ● | ● | ● | ◐ | ● | ◐ | ◐ | ◐ |
-| ConjuntosApp | ● | ● | ● | ○ | ◐ | ◐ | ○ | ◐ |
-| Homyco | ● | ● | ● | ◐ | ● | ◐ | ○ | ◐ |
-| Kipo | ◐ | ○ | ● | ◐ | ◐ | ◐ | ○ | ◐ |
-| Copropio | ● | ○ | ◐ | ○ | ● | ◐ | ○ | ● |
-| **Propi** | ● | ● | ● | ◐ | ○ | ◐ | ○ | ● |
-| Copropiedad.co | ○ | ○ | ● | ● | ○ | ○ | ○ | ● |
-| Gestor PH | ○ | ○ | ○ | ○ | ○ | ◐ | ○ | ◐ |
-| Helisa PH | ○ | ○ | ● | ● | ○ | ○ | ○ | ● |
-| Properix | ◐ | ◐ | ● | ● | ● | ◐ | ◐ | ● |
-| Edifito | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ○ | ● |
-| ComunidadFeliz | ◐ | ◐ | ● | ○ | ◐ | ◐ | ○ | ● |
-| Neivor | ○ | ○ | ◐ | ○ | ○ | ◐ | ○ | ● |
-| Vivook | ◐ | ○ | ● | ○ | ○ | ◐ | ○ | ◐ |
-| Condovive | ◐ | ○ | ◐ | ○ | ○ | ○ | ○ | ◐ |
-| AdminCondo | ◐ | ○ | ◐ | ○ | ○ | ○ | ○ | ◐ |
-| **GestiaPH (alvo)** | ● | ● | ● | **● nativo** | ●/partner | ● | **● 5 OEM** | ● |
-
----
-
-## Próximos passos de pesquisa (demo)
-
-1. Validar em login: Propiedata citofonía; Portea NIIF; iHabitar Golden Pass.  
-2. Helisa / Copropiedad.co: apenas com contador parceiro.  
-3. Condovive / AdminCondo: browser manual (TLS).  
-4. Atualizar trimestralmente; anexar notas de demo em `brain/` (OpenKnowledge).
-
----
-
-## Referencias
-
-- [Competencia PH Colombia](competencia-ph-colombia.md)
-- [Cobertura 100 % — matriz vendor → GestiaPH](cobertura-100-concorrentes.md)
-- [Posicionamento soma + moat](posicionamento-soma-competidores.md)
-- [Inventario oportunidades](inventario-concorrentes-y-oportunidades.md)
-
----
-
----
-title: Análise de concorrentes — PH Colombia e referência LATAM
-status: draft
-locale_analise: pt-BR
-locale_mercado: es-CO
-ultima_revisao: 2026-12-07
-fontes: sites públicos, SERP, docs/product/marca-neutra-dominios.md
----
-
-# Análise de concorrentes — GestiaPH
 
 **Uso:** produto, comercial e debates do programa. Não copiar marcas nem materiais de terceiros. Preços e módulos mudam — validar antes de uso em copy externo.
 
@@ -514,6 +116,56 @@ Legenda: ✅ prioritário roadmap comercial | 🔶 fase posterior | ➖ não wed
 
 | Player | Unidade de cobrança | Faixa pública indicativa |
 | --- | --- | --- |
+| **Admina** | admina.com vacío; **[admina.com.co](https://admina.com.co/)** activo (IA WhatsApp PH) | **[C]** fuera del **27**; seguir en [guia-cotizacion-gap-c08.md](guia-cotizacion-gap-c08.md) |
+| **PH360** | ph360.com.co | Domínio parked — **não produto** |
+| **propi.app** | propi.app | Marketing imobiliário — **[C] não é PH** (PH = **propi.co**) |
+| **kipo.com.co** | kipo.com.co | Financiación educativa — **[C]** usar **kipo.app** |
+
+### Matriz resumo — todos vs ejes
+| Vendor | Portería | PQRS | Cartera/PSE | Fiscal CO | Citofonía | IA | HW acceso | Multi-admin |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PH Fácil | ● | ● | ● | ◐ Siigo | ○ | ◐ | ○ | ● |
+| SmartPH | ● | ● | ● | ◐ | ● | ● | ○ | ● |
+| Edifia | ● | ◐ | ● | ◐ | ◐ | ● | ○ | ● |
+| Conj. Cerrado | ● | ○ | ● | ○ | ○ | ◐ | ● | ◐ |
+| HogarPH | ◐ | ○ | ● | ○ | ○ | ◐ | ○ | ● |
+| Mi Conjunto | ● | ● | ● | ◐ | ● | ● | ◐ | ◐ |
+| VecinoAI | ◐ | ● | ◐ | ◐ | ○ | ● | ○ | ◐ |
+| Vecindapp | ◐ | ◐ | ◐ | ○ | ● | ◐ | ○ | ● |
+| Propiedata | ◐ | ● | ● | ○ | ○ | ● | ○ | ● |
+| Portea | ● | ● | ● | ◐ | ● | ● | ◐ | ● |
+| SIPHO | ● | ● | ● | ● | ● | ◐ | ◐ | ● |
+| iHabitar | ● | ● | ● | ◐ | ● | ◐ | ◐ | ◐ |
+| ConjuntosApp | ● | ● | ● | ○ | ◐ | ◐ | ○ | ◐ |
+| Homyco | ● | ● | ● | ◐ | ● | ◐ | ○ | ◐ |
+| Kipo | ◐ | ○ | ● | ◐ | ◐ | ◐ | ○ | ◐ |
+| Copropio | ● | ○ | ◐ | ○ | ● | ◐ | ○ | ● |
+| **Propi** | ● | ● | ● | ◐ | ○ | ◐ | ○ | ● |
+| Copropiedad.co | ○ | ○ | ● | ● | ○ | ○ | ○ | ● |
+| Gestor PH | ○ | ○ | ○ | ○ | ○ | ◐ | ○ | ◐ |
+| Helisa PH | ○ | ○ | ● | ● | ○ | ○ | ○ | ● |
+| Properix | ◐ | ◐ | ● | ● | ● | ◐ | ◐ | ● |
+| Edifito | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ○ | ● |
+| ComunidadFeliz | ◐ | ◐ | ● | ○ | ◐ | ◐ | ○ | ● |
+| Neivor | ○ | ○ | ◐ | ○ | ○ | ◐ | ○ | ● |
+| Vivook | ◐ | ○ | ● | ○ | ○ | ◐ | ○ | ◐ |
+| Condovive | ◐ | ○ | ◐ | ○ | ○ | ○ | ○ | ◐ |
+| AdminCondo | ◐ | ○ | ◐ | ○ | ○ | ○ | ○ | ◐ |
+| **GestiaPH (alvo)** | ● | ● | ● | **● nativo** | ●/partner | ● | **● 5 OEM** | ● |
+
+### Próximos passos de pesquisa (demo)
+
+1. Validar em login: Propiedata citofonía; Portea NIIF; iHabitar Golden Pass.  
+2. Helisa / Copropiedad.co: apenas com contador parceiro.  
+3. Condovive / AdminCondo: browser manual (TLS).  
+4. Atualizar trimestralmente; anexar notas de demo em `brain/` (OpenKnowledge).
+
+### Referencias
+
+- [Competencia PH Colombia](competencia-ph-colombia.md)
+- [Cobertura 100 % — matriz vendor → GestiaPH](cobertura-100-concorrentes.md)
+- [Posicionamento soma + moat](posicionamento-soma-competidores.md)
+- [Inventario oportunidades](inventario-concorrentes-y-oportunidades.md)
 | SIPHO | Conjunto / mês | ~\$95k COP/mes (≤20 inmuebles, plano referência) |
 | Vecindapp | Conjunto / ano | ~\$1,0–1,8M COP/ano (1–50 u., Lite/Pro) |
 | GestiaPH (hipótese GTM) | Unidad/mes ou copropiedad/mes | Ver [gtm-es-co.md](../programa/gtm-es-co.md) |
@@ -522,6 +174,228 @@ Legenda: ✅ prioritário roadmap comercial | 🔶 fase posterior | ➖ não wed
 
 | Tipo | Item |
 | --- | --- |
+| **URL** | https://phfacil.com |
+| **O que vendem [V]** | “Sistema SaaS todo-en-uno”: visitantes, PQRS, cartera, asambleas, más dispositivos |
+| **Módulos** | PQRS, portería, cartera, asambleas, contabilidad, mantenimiento, parqueadero, reservas, Siigo, WhatsApp, DIAN (copy) |
+| **Diferencial** | Paridad máxima de módulos + **Siigo Nube**; referencia de precios por unidad |
+| **Lacuna [O]** | Fiscal via Siigo, não núcleo único; IoT multi-OEM fraco |
+| **Absorver** | U3–U8, U12–U16, U32 (Siigo só migração) |
+
+#### 2. SmartPH / Sophi
+| **URL** | https://smartph.co (no usar `www.smartph.co` — Cloudflare 403 en scrape) |
+| **Landing verificada** | 2026-12-08 — HTTP 200 con User-Agent browser; copy: Sophi, VoIP, exógena/DIAN, import/export cartera ([auditoria](auditoria-recompetencia-2026-12-08.md) §2.1) |
+| **O que vendem [V]** | Sophi IA: chat, llamadas, cobranza, acuerdos, capacitación, recordatorios |
+| **Módulos** | IA, citofonía, cartera, recaudo, PSE, PQRS, portería, asambleas, contabilidad, DIAN, Siigo, mantenimiento, parqueadero |
+| **Diferencial** | Narrativa **IA + voz** + import/export cartera |
+| **Lacuna [O]** | Profundidade DIAN/NIIF vs SIPHO; IoT |
+| **Absorver** | U21–U22, U20, U7–U8, U23, U40–U41 ([cobertura](../product/cobertura-100-concorrentes.md)) |
+
+#### 3. Edifia
+| **URL** | https://edifia.com.co |
+| **O que vendem [V]** | IA para admin, portería, **contadores**, residentes |
+| **Módulos** | IA, cartera, citofonía, contabilidad, asambleas, reservas, mantenimiento, parqueadero, portería |
+| **Diferencial** | Agente IA + perfil contador na mesma marca |
+| **Lacuna [O]** | DIAN/NIIF “en un clic” não evidenciado; hardware multi-vendor |
+| **Absorver** | U2, U21, U29, email/white-label (U10) |
+
+#### 4. Conjunto Cerrado App
+| **URL** | https://conjuntocerrado.com |
+| **O que vendem [V]** | PH CO: cartera, cuotas, portería, visitantes, WhatsApp, reservas, **control de acceso** |
+| **Módulos** | Cartera, PSE, recaudo, mantenimiento, parqueadero, visitantes |
+| **Diferencial** | SEO fuerte “control acceso”; módulos activables |
+| **Lacuna [O]** | Um OEM (Hikvision no inventario anterior); sem MQTT |
+| **Absorver** | U3, U24 (superar com 5 OEMs) |
+
+#### 5. HogarPH
+| **URL** | https://hogarph.com |
+| **O que vendem [V]** | Administración, finanzas, comunicaciones, reservas, servicios |
+| **Módulos** | Cartera, reservas, asambleas, WhatsApp, multi-rol |
+| **Diferencial** | Simplicidade multi-conjunto finanzas + comunicación |
+| **Lacuna [O]** | PQRS/citofonía/DIAN não destacados |
+| **Absorver** | U1, U6, U29 parcial |
+
+#### 6. Mi Conjunto
+| **URL** | https://miconjunto.co |
+| **O que vendem [V]** | **19 módulos**, IA Otto, citofonía sin cables, asambleas auditadas, **Ley 675** |
+| **Módulos** | Citofonía, asambleas, PQRS, cartera, PSE, recaudo, DIAN (copy), mantenimiento, parqueadero, WhatsApp |
+| **Diferencial** | Amplitude modular + normativa explícita |
+| **Lacuna [O]** | Contabilidad profunda vs SIPHO |
+| **Absorver** | U7, U12–U14, U20, U27–U28 (Ley 675 copy) |
+
+#### 7. VecinoAI
+| **URL** | https://vecinoai.co |
+| **O que vendem [V]** | Agente IA 24/7: PQR con radicado, reservas, **WhatsApp y Email**, trazabilidad |
+| **Módulos** | PQRS, reservas, WhatsApp, visitas, mantenimiento, PSE, DIAN (copy) |
+| **Diferencial** | **Inbox multicanal** + argumento legal probatorio |
+| **Lacuna [O]** | Cartera/recaudo menos central |
+| **Absorver** | U4, U22, U9 (export PQRS D9) |
+
+#### 8. Vecindapp
+| **URL** | https://vecindapp.co |
+| **O que vendem [V]** | Asambleas virtuales, citofonía 24/7, comunicación masiva; +900 conjuntos **[V]** |
+| **Módulos** | Asambleas, citofonía, reservas, WhatsApp, portería, visitantes |
+| **Diferencial** | Escala Cali + citofonía + asambleas |
+| **Lacuna [O]** | NIIF/DIAN nativo fraco |
+| **Absorver** | U12–U13, U20 |
+
+#### 9. Propiedata
+| **URL** | https://www.propiedata.com/software-administracion-propiedad-horizontal |
+| **O que vendem [V]** | Facturación, cartera, reservas, PQR, comunicaciones, **IA**; +1.400 reseñas **[V]** |
+| **Módulos** | Cartera, PSE, recaudo, reservas, parqueadero, WhatsApp, IA |
+| **Diferencial** | UX / prova social app store |
+| **Lacuna [O]** | Citofonía não central na landing PH |
+| **Absorver** | U6–U8, U21 |
+
+#### 10. Portea
+| **URL** | https://www.portea.com.co/administrar-propiedad-horizontal/ |
+| **O que vendem [V]** | Precio público 2026: desde $2.737.000/año hasta 50 aptos; cartera, PQRS, portería, asambleas |
+| **Módulos** | Citofonía, IA, NIIF/DIAN (copy), mantenimiento, recaudo, PSE, WhatsApp; **landing 2026-12-08:** marketplace, licitación, reloj |
+| **Diferencial** | **Portero IA** + transparencia de preço + narrativa suite ampliada |
+| **Lacuna [O]** | Fiscal/licit/reloj/marketplace — profundidade en demo (GAP-C01, GAP-C04) |
+| **Absorver** | U20–U21; U58–U65, U25 ext. si demo confirma → [matriz-demo-profundidade-vendors.md](matriz-demo-profundidade-vendors.md) |
+
+#### 11. SIPHO (Building Intelligence)
+| **URL** | https://sipho.com.co |
+| **Sitio 2026-12-08** | Home SPA + blog comparativo + PDF; auditoría página a página → [auditoria-sipho-sitio-completo-vs-gestiaph.md](auditoria-sipho-sitio-completo-vs-gestiaph.md) |
+| **O que vendem [V]** | **NIIF, DIAN, exógena**, citofonía celular Habeas Data, portería, asambleas, **5 apps**, Ley 675 |
+| **Módulos** | Contabilidad completa, cartera, PSE, Nequi, PQRS, parqueadero, citofonía, visitantes |
+| **Diferencial** | Principal **concorrente fiscal 100% CO** + operação |
+| **Lacuna [O]** | UX menos “startup”; IoT; wallets Apple/Google |
+| **Absorver** | U17–U19, U2 — **superar com D1–D2** |
+
+#### 12. iHabitar
+| **URL** | https://ihabitar.com |
+| **O que vendem [V]** | QR acceso, pagos en línea, reservas, asambleas, contabilidad |
+| **Módulos** | Portería, PSE, Nequi, PQRS, citofonía, parqueadero, cartera |
+| **Diferencial** | **3 apps** (Residente / Staff / Contable); freemium **[V]** |
+| **Lacuna [O]** | Upsell residente; Staff incompleto vs módulo GestiaPH |
+| **Absorver** | U18, U25–U26, evitar D10 negativo |
+
+#### 13. ConjuntosApp
+| **URL** | https://conjuntosapp.co (**`conjuntosapp.com`** no resuelve DNS) |
+| **Landing verificada** | 2026-12-08 — title/meta confirman QR, PQRS, encuestas, citofonía, conciliación; [auditoria](auditoria-recompetencia-2026-12-08.md) §2.1 |
+| **O que vendem [V]** | Desde **$96.000 COP/mes**; visitantes QR, mora, PQRS, reservas, encuestas |
+| **Módulos** | Pagos, mantenimiento, parqueadero, citofonía, WhatsApp, Nequi |
+| **Diferencial** | Preço SMB + trial 7 dias |
+| **Lacuna [O]** | Contabilidad/DIAN |
+| **Absorver** | U3–U5, U15 precio entrada (estratégia comercial) |
+
+#### 14. Homyco
+| **URL** | https://homyco.com.co |
+| **O que vendem [V]** | Citofonía, comunicados, paquetería, pagos, contabilidad; **empieza sin costo** |
+| **Módulos** | Similar PH Fácil light: PQRS, reservas, DIAN/NIIF (copy), pánico implícito |
+| **Diferencial** | Onboarding barato + citofonía grátis no pitch |
+| **Lacuna [O]** | Profundidade fiscal |
+| **Absorver** | U27, U14, freemium ops (sem confundir com D10) |
+
+#### 15. Kipo
+| **URL** | https://kipo.app |
+| **O que vendem [V]** | Ahorrar tiempo y dinero; herramientas inteligentes |
+| **Módulos** | Cartera, recaudo, PSE, citofonía (light), contabilidad (light), WhatsApp; **landing 2026-12-08:** mantenimiento, proveedores, copy licitación |
+| **Diferencial** | **Recaudo / conciliación** como gancho (paridad **M35** narrativa) |
+| **Lacuna [O]** | Profundidade operativa vs landing ampliado (GAP-C06 demo) |
+| **Absorver** | U7, U11, U21 foco financeiro |
+
+#### 16. Copropio
+| **URL** | https://copropio.app |
+| **O que vendem [V]** | Multi-edificio: residente avisa, admin ve, vigilante autoriza |
+| **Módulos** | Visitantes, citofonía, recaudo, reservas, WhatsApp |
+| **Diferencial** | Fluxo tripartite operação; OCR/piloto em pesquisas anteriores |
+| **Lacuna [O]** | Produto estreito; fiscal |
+| **Absorver** | U28 OCR, U3 coordenação portería |
+
+#### 17. Gestor PH (Iart)
+| **URL** | https://gestorph.com |
+| **O que vendem [V]** | Gestor de PH (foco asambleas — site espartano) |
+| **Módulos** | Asambleas, reservas, WhatsApp |
+| **Diferencial** | **Decretos 398 / 579** asambleas virtuales |
+| **Lacuna [O]** | Não é plataforma completa |
+| **Absorver** | U13 marco legal asamblea |
+
+### Colombia — ERP / legacy
+
+#### 18. Helisa PH
+| **URL** | https://helisa.com/productos/propiedad-horizontal |
+| **O que vendem [V]** | Contabilidad PH, rigor tributario (landing dinâmica; meta pobre no scrape) |
+| **Módulos** | NIIF, cartera, presupuesto, exógena (histórico mercado) |
+| **Diferencial** | Confiança do **contador colombiano** |
+| **Lacuna [O]** | App residente/portería moderna |
+| **Absorver** | U17–U19 — GestiaPH **igualar fiscal + ganhar UX** |
+
+#### 19. Copropiedad.co (legacy)
+| **URL** | https://www.copropiedad.co |
+| **O que vendem [V]** | Plataforma Sinfo / Afacturar / Teleinte — grandes administradoras |
+| **Módulos** | ERP legado, integrações, menos SaaS marketing |
+| **Diferencial** | Instalado em **administradoras enterprise** |
+| **Lacuna [O]** | UX, mobilidade |
+| **Absorver** | U31 API, migração U36, consolidado U45 ([cobertura](../product/cobertura-100-concorrentes.md)) |
+
+### LATAM — referência (não copiar fiscal MX)
+
+#### 20. ComunidadFeliz
+| **URL** | [comunidadfeliz.co](https://comunidadfeliz.co/) (CO); comunidadfeliz.com regional |
+| **O que vendem [V]** | Administración edificios/condominios; forte Chile/Peru **[V]** |
+| **Módulos** | Reservas, pagos, asambleas, visitas |
+| **Diferencial** | Escala regional |
+| **Lacuna [O]** | DIAN/exógena CO menos nativa |
+| **Absorver** | Padrões U6, U12 — **não** CFDI MX |
+
+#### 21. Properix
+| **URL** | https://www.properix.com |
+| **O que vendem [V]** | Contabilidad integrada, citofonía, asambleas, parqueaderos; +17k copropiedades **[V]** |
+| **Módulos** | ERP + residentes |
+| **Diferencial** | **Administradoras LATAM** com libro próprio |
+| **Lacuna [O]** | Adaptação CO específica |
+| **Absorver** | U1, U17, U24, U45 |
+
+#### 22. Edifito
+| **URL** | https://edifito.co |
+| **O que vendem [V]** | Gestión PH eficiente y transparente multi-país |
+| **Módulos** | Asambleas, PSE, portería, WhatsApp, DIAN (copy regional) |
+| **Diferencial** | Marca antiga vertical/edifícios |
+| **Lacuna [O]** | Innovação IA/IoT |
+| **Absorver** | Transparência financeira U29 |
+
+#### 23. Neivor
+| **URL** | https://www.neivor.com |
+| **O que vendem [V]** | Software inmobiliario: **preventas, rentas, condominios** |
+| **Módulos** | Cobros, PSE (genérico) |
+| **Diferencial** | Fintech **developer/constructora** |
+| **Lacuna [O]** | Não é PH puro SMB |
+| **Absorver** | Ideias cobrança tempo real (parcial U8) |
+
+### México — patrón (QR, reservas; fiscal **CFDI** fora do núcleo CO)
+
+#### 24. Vivook (México referência)
+| **URL** | https://www.vivook.com |
+| **O que vendem [V]** | “#1 LATAM condominios”: comunicación, pagos, seguridad, reportes |
+| **Módulos** | Reservas, visitas, mantenimiento, WhatsApp |
+| **Diferencial** | Escala MX |
+| **GestiaPH** | Só padrões operação U3, U6 — **sem** requisitos fiscais MX |
+
+#### 25. Condovive (México referência)
+| **URL** | https://www.condovive.com |
+| **O que vendem [V]** | (site com restrição TLS no scrape — validar manualmente) |
+| **Módulos** | Referência mercado MX: reservas, QR visitas, cuotas |
+| **GestiaPH** | Paridade operacional apenas |
+
+#### 26. AdminCondo (México referência)
+| **URL** | Buscar site oficial atual |
+| **O que vendem [V]** | Condominios MX medios: QR, áreas comuns, fiscal **CFDI** |
+| **GestiaPH** | Não trasladar CFDI; copiar UX reservas/QR |
+
+### Colombia — adicional (precios públicos)
+
+#### 27. Propi (CO)
+| **URL** | https://propi.co/ (no confundir con **propi.app** inmobiliario — ver §28) |
+| **O que vendem [V]** | Ahorra tiempo; administración PH; planes **Básico** (tarifa plana administrador) y **Completo** (por unidad, mín. 20) |
+| **Módulos [V]** | PQRs, reservas, residentes, perfil ante consejos; plan Completo: cartera, asambleas, contabilidad, portería, informes gestión; **landing 2026-12-08:** conciliación, parqueadero, copy licitación |
+| **Diferencial** | Precio agresivo + narrativa **transparencia**; competidor citado en RFP CO junto PH Fácil |
+| **Lacuna [O]** | IoT multi-OEM; fiscal DIAN nativo profundo (GAP-C01 demo); M31 tripartito GestiaPH moat |
+| **Absorver GestiaPH** | U1, U3–U8, U12, U29 (informes → M14/M32), U4–U7; ver [cobertura](../product/cobertura-100-concorrentes.md) §3 #27 |
+
+### 28. Não competidores ou placeholder
+| Nome | URL | Veredicto |
 | Ameaça | SIPHO/Vecindapp já “own” narrativa de software completo |
 | Ameaça | iHabitar define expectativa de app residente $0 |
 | Oportunidade | Conjuntos com hardware de acesso sem integração satisfeita |

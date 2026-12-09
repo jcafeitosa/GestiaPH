@@ -206,10 +206,30 @@ flowchart TD
 | Asambleas | Fase posterior; acta borrador | Modalidad y quórum según asesor |
 | Contrato SaaS | Anexo datos + límites claros | MSA antes de ventas |
 | Marketing | Checklist rodada 5 | Revisión por frase normativa |
+| Gestión jurídica **M22** | Expedientes y plazos configurables; sin demanda automática | **G-LEGAL-OPS** |
+| Convivencia **M25** | Comparendos trazables; multas a cartera solo con acta | **G-LEGAL-OPS** |
+| Seguros **M26** | Sin interpretar coberturas en UI | Copy reclamación plantilla |
+| Medios indoor **M20** | Cartelería editorial; slots comerciales vía M29 | **G-MEDIA** |
+| Marketplace **M27–M28** | Opt-in vitrine; directorio administradoras sin certificación falsa | **G-MARKETPLACE** |
+| Publicidad / parceiros **M29–M30** | Contenido patrocinado; aprobación conjunto; sin remarketing cross-tenant | **G-ADS** + **G-MARKETPLACE** |
+| Traspaso administradora **M31** | Triple consentimiento documentado; acta conjunto; sin garantía de validez contractual externa | **G-MIGRATION-ADMIN** + **G-LEGAL-OPS** |
 
 ---
 
 ## Referencias internas
+
+- [Módulo gestión jurídica](../../product/modulo-gestion-juridica.md)
+- [Convivencia y sanciones](../../product/modulo-convivencia-sanciones.md)
+- [Índice áreas gestión conjunto](../../product/indice-modulos-gestion-conjunto.md)
+- [Mercado inicial — Colombia](../../product/mercado-inicial-colombia.md)
+- [Glosario es-CO](../../product/glossario-es-co.md)
+- [Competencia PH — Colombia](../../product/competencia-ph-colombia.md)
+- [Brief revisión asesor legal CO](brief-revision-asesor-legal-co.md)
+
+- [Mercado inicial — Colombia](../../product/mercado-inicial-colombia.md)
+- [Glosario es-CO](../../product/glossario-es-co.md)
+- [Competencia PH — Colombia](../../product/competencia-ph-colombia.md)
+- [Brief revisión asesor legal CO](brief-revision-asesor-legal-co.md)
 
 - [Mercado inicial — Colombia](../../product/mercado-inicial-colombia.md)
 - [Glosario es-CO](../../product/glossario-es-co.md)
@@ -218,3 +238,5 @@ flowchart TD
 ---
 
 *Mantenimiento:* actualizar tras cada revisión con abogado externo; incrementar `last_updated` y no borrar el aviso obligatorio superior.
+
+**CEO (2026-12-08):** debate **accepted** para programa doc — gates **G-LEGAL-\*** siguen abiertos hasta dictamen externo ([paquete-revision-legal-externa.md](../paquete-revision-legal-externa.md)).

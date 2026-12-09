@@ -1,5 +1,9 @@
 # Acta lab H1 — hardware de acceso
 
+## Lab H1 — validação hardware acesso
+
+**Objetivo:** evidência reproduzível antes de demo comercial com portería IoT (gate **G-HW-OEM**).
+
 > **Estado:** laboratorio **no montado** aún. Plantilla programa; rellenar métricas solo con sesión física.
 
 ## Objetivo H1
