@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
-import { coproperties, eventStore, managementCompanies, platformRoleGrants, user } from "../../db/schema.ts";
+import { coproperties, eventStore, managementCompanies, memberships, platformRoleGrants, user } from "../../db/schema.ts";
 import { SUPPORT_SESSION_STARTED } from "./handlers.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
@@ -17,6 +17,7 @@ async function json<T>(res: Response): Promise<T> {
 describe.skipIf(!enabled)("platform routes (Postgres)", () => {
   const operatorId = crypto.randomUUID();
   const plainId = crypto.randomUUID();
+  const adminId = crypto.randomUUID();
   const mcId = crypto.randomUUID();
   const coId = crypto.randomUUID();
   const operatorEmail = `operador.${operatorId}@test.local`;
@@ -36,19 +37,37 @@ describe.skipIf(!enabled)("platform routes (Postgres)", () => {
     await db.insert(user).values([
       { id: operatorId, name: "Operador Prueba", email: operatorEmail, emailVerified: true, createdAt: now, updatedAt: now },
       { id: plainId, name: "Propietario Prueba", email: `${plainId}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
+      { id: adminId, name: "Administrador Prueba", email: `${adminId}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
     ]);
     await db.insert(platformRoleGrants).values({ userId: operatorId, role: "platform_operator" });
     await db.insert(managementCompanies).values({ id: mcId, legalName: "Platform test" });
     await db.insert(coproperties).values({ id: coId, managementCompanyId: mcId, displayName: "Conjunto Platform", countryCode: "EC" });
+    await db.insert(memberships).values({ userId: adminId, copropertyId: coId, managementCompanyId: mcId, roles: ["admin_ph"] });
   });
 
   afterAll(async () => {
-    await db.delete(user).where(sql`id in (${operatorId}, ${plainId})`);
+    await db.delete(user).where(sql`id in (${operatorId}, ${plainId}, ${adminId})`);
   });
 
   test("request without a session is rejected with 401", async () => {
     const res = await call("/v1/platform/coproperties?country_code=EC");
     expect(res.status).toBe(401);
+  });
+
+  test("admin_ph gets 403 forbidden_role on GET /v1/platform/coproperties", async () => {
+    const res = await call("/v1/platform/coproperties?country_code=EC", { userId: adminId });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "forbidden_role" });
+  });
+
+  test("admin_ph gets 403 forbidden_role on POST /v1/platform/support-sessions", async () => {
+    const res = await call("/v1/platform/support-sessions", {
+      method: "POST",
+      userId: adminId,
+      body: JSON.stringify({ coproperty_id: coId, reason }),
+    });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "forbidden_role" });
   });
 
   test("a user without the platform_operator grant gets 403 on the listing", async () => {

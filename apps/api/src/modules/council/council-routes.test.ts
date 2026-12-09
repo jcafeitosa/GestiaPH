@@ -5,7 +5,9 @@ import {
   DEV_COPROPERTY_B,
   DEV_USER_ALPHA,
   DEV_USER_BETA,
+  DEV_USER_DELTA,
   DEV_USER_GAMMA,
+  DEV_USER_ZETA,
   resetDevTenantStore,
 } from "../../tenant/dev-store.ts";
 
@@ -67,5 +69,33 @@ describe("council DB-D summary", () => {
       }),
     );
     expect(res.status).toBe(403);
+  });
+});
+
+describe("M2 T-4: council dashboard answers 403 forbidden_role", () => {
+  test("residente gets 403 forbidden_role on GET /v1/council/dashboard-summary", async () => {
+    const res = await createApp().handle(
+      new Request("http://localhost/v1/council/dashboard-summary", {
+        headers: {
+          "x-dev-user-id": DEV_USER_ZETA,
+          "x-coproperty-id": DEV_COPROPERTY_A,
+        },
+      }),
+    );
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "forbidden_role" });
+  });
+
+  test("porteria gets 403 forbidden_role on GET /v1/council/dashboard-summary", async () => {
+    const res = await createApp().handle(
+      new Request("http://localhost/v1/council/dashboard-summary", {
+        headers: {
+          "x-dev-user-id": DEV_USER_DELTA,
+          "x-coproperty-id": DEV_COPROPERTY_A,
+        },
+      }),
+    );
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "forbidden_role" });
   });
 });

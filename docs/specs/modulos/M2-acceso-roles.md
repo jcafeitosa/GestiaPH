@@ -164,7 +164,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | T-1 | Contexto A no lê filas de B; insert en B falla; sin contexto, cero filas | RN-4, RN-5, US-2 | Tabla sin RLS o policy mal escrita | `tenant-rls.test.ts` (skip sin `TEST_DATABASE_URL`) |
 | T-2 | Header B con membership solo en A devuelve 403 sin fugar datos | RN-3, US-2 | Guard que confía en header | `tenant-guard.test.ts:30-43` |
 | T-3 | Login sin e-mail verificado se rechaza (cuando se active) | RN-7 | Cuenta falsa con membership | planeado |
-| T-4 | Cada handler con datos por rol tiene test 403 (hoy solo consejo) | RN-6 | Handler sin check de rol | planeado |
+| T-4 | Cada handler con datos por rol tiene test 403 (hoy solo consejo) | RN-6 | Handler sin check de rol | Implementado (D-5 mapping P-* sigue pendiente CPO) |
 | T-5 | Sin `GESTIAPH_E0_DEV_AUTH=1`, header `x-dev-user-id` no autentica | RN-1 | Fixture activa en producción | `dev-auth.test.ts` (401 con flag ausente, `0`, `true`) |
 | T-6 | Cambio de copropiedad activa exige membership y registra auditoría (`coproperty.switch`, `access_audit_log`, append-only) | US-3, RN-3 | Cambio sin membership; auditoría faltante | `tenant/invitations.test.ts` (403 sin fila de auditoría; fila con país y actor). Gap: ruta dev (`GESTIAPH_E0_DEV_AUTH=1`) no audita; web no llama `/v1/session/active-coproperty`; retención [PENDENTE-ASESOR] (Q-3) |
 | T-7 | Invitación expirada/usada/de otro e-mail/sin e-mail verificado no crea membership; creación solo `admin_ph`; token solo como hash SHA-256 | US-4, RN-7 | Invitación reusable; token en claro | `tenant/invitations.test.ts`; `tenant/contracts-parity.test.ts`. Gap: sin envío de e-mail (el token se devuelve una vez al admin_ph); TTL 7 días provisional |
@@ -211,7 +211,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | C-1 | Fixture `dev-store.ts` puede confundirse con datos reales si `GESTIAPH_E0_DEV_AUTH` se activa fuera de dev. | abierto (T-5) |
 | C-2 | M8 citava `0002_two_factor.sql` que não existe no repo. | resolvido (M8 corrigido) |
 | C-3 | Suite RLS salta sin `TEST_DATABASE_URL` (`tenant-rls.test.ts:9`); la protección depende de CI. | abierto (M2-1) |
-| C-4 | Handlers sin test 403 por rol además de consejo. | abierto (T-4) |
+| C-4 | Handlers sin test 403 por rol además de consejo. | cerrado (T-4) |
 
 ## 12. Preguntas abiertas
 
