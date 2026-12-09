@@ -1,6 +1,6 @@
 # ADR-002: Wompi payment flow → billing → accounting
 
-**Status:** accepted  
+**Status:** accepted — implementação condicionada a gate 4 + G-PAY piloto  
 **Data:** 2026-12-09
 
 ## Contexto
