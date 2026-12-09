@@ -1,0 +1,487 @@
+import { and, eq, gt, lt, notInArray, sql } from "drizzle-orm";
+import { db } from "../../db/client.ts";
+import {
+  commonArea,
+  obligation,
+  parcel,
+  pqrs,
+  reservation,
+  sacTicket,
+  securityIncident,
+  visitorLog,
+  workTask,
+} from "../../db/schema.ts";
+import { DEV_COPROPERTY_A } from "../../tenant/dev-store.ts";
+import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
+import type { TenantContext } from "../../tenant/types.ts";
+
+export type ObligationRecord = {
+  id: string;
+  copropertyId: string;
+  title: string;
+  due_date: string;
+  area: "SST" | "DIAN" | "SEGURO" | "ASCENSOR" | "LEGAL";
+  council_signature_required: boolean;
+};
+
+export type PqrsRecord = {
+  id: string;
+  copropertyId: string;
+  subject: string;
+  type_code: string;
+  routed_to: "M5" | "M11" | "M21" | "M25" | "M33";
+  status: "open" | "in_progress" | "closed";
+  created_at: string;
+};
+
+export type CommonArea = {
+  id: string;
+  copropertyId: string;
+  name: string;
+  max_occupancy: number;
+  approval_mode: "auto" | "manual";
+};
+
+export type Reservation = {
+  id: string;
+  copropertyId: string;
+  area_id: string;
+  unit_id: string;
+  starts_at: string;
+  ends_at: string;
+  guest_count: number;
+  status: "pending" | "confirmed" | "rejected" | "cancelled";
+};
+
+export type WorkTask = {
+  id: string;
+  copropertyId: string;
+  title: string;
+  status: "todo" | "in_progress" | "in_review" | "done" | "blocked";
+  priority: "routine" | "high" | "emergency";
+  source_type: "manual" | "pqrs" | "mqtt" | "inspection" | "preventive_plan";
+  source_id: string | null;
+  due_at: string | null;
+};
+
+export type SecurityIncident = {
+  id: string;
+  copropertyId: string;
+  kind: "novedad" | "incidente" | "hallazgo" | "entrega_turno";
+  severity: "low" | "medium" | "high" | "critical";
+  summary: string;
+  status: "radicado" | "en_investigacion" | "en_tramite" | "cerrado" | "archivado";
+  created_at: string;
+};
+
+export type SacTicket = {
+  id: string;
+  copropertyId: string;
+  tier: "L2";
+  subject: string;
+  status: "open" | "escalated";
+};
+
+export type VisitorLog = {
+  id: string;
+  copropertyId: string;
+  visitor_name: string;
+  checked_in_at: string;
+};
+
+export type ParcelPending = {
+  id: string;
+  copropertyId: string;
+  recipient_unit: string;
+  received_at: string;
+};
+
+export type ReservationCreateInput = {
+  area_id: string;
+  unit_id: string;
+  starts_at: string;
+  ends_at: string;
+  guest_count: number;
+};
+
+export type ReservationCreateResult =
+  | { ok: true; reservation: Reservation }
+  | { ok: false; code: "invalid_range" | "overlap" | "capacity" | "unknown_area" };
+
+const iso = (d: Date): string => d.toISOString();
+
+function toObligation(row: typeof obligation.$inferSelect): ObligationRecord {
+  return {
+    id: row.id,
+    copropertyId: row.copropertyId,
+    title: row.title,
+    due_date: row.dueDate,
+    area: row.area as ObligationRecord["area"],
+    council_signature_required: row.councilSignatureRequired,
+  };
+}
+
+function toPqrs(row: typeof pqrs.$inferSelect): PqrsRecord {
+  return {
+    id: row.id,
+    copropertyId: row.copropertyId,
+    subject: row.subject,
+    type_code: row.typeCode,
+    routed_to: row.routedTo as PqrsRecord["routed_to"],
+    status: row.status as PqrsRecord["status"],
+    created_at: iso(row.createdAt),
+  };
+}
+
+function toCommonArea(row: typeof commonArea.$inferSelect): CommonArea {
+  return {
+    id: row.id,
+    copropertyId: row.copropertyId,
+    name: row.name,
+    max_occupancy: row.maxOccupancy,
+    approval_mode: row.approvalMode as CommonArea["approval_mode"],
+  };
+}
+
+function toReservation(row: typeof reservation.$inferSelect): Reservation {
+  return {
+    id: row.id,
+    copropertyId: row.copropertyId,
+    area_id: row.areaId,
+    unit_id: row.unitId,
+    starts_at: iso(row.startsAt),
+    ends_at: iso(row.endsAt),
+    guest_count: row.guestCount,
+    status: row.status as Reservation["status"],
+  };
+}
+
+function toWorkTask(row: typeof workTask.$inferSelect): WorkTask {
+  return {
+    id: row.id,
+    copropertyId: row.copropertyId,
+    title: row.title,
+    status: row.status as WorkTask["status"],
+    priority: row.priority as WorkTask["priority"],
+    source_type: row.sourceType as WorkTask["source_type"],
+    source_id: row.sourceId,
+    due_at: row.dueAt ? iso(row.dueAt) : null,
+  };
+}
+
+function toSecurityIncident(row: typeof securityIncident.$inferSelect): SecurityIncident {
+  return {
+    id: row.id,
+    copropertyId: row.copropertyId,
+    kind: row.kind as SecurityIncident["kind"],
+    severity: row.severity as SecurityIncident["severity"],
+    summary: row.summary,
+    status: row.status as SecurityIncident["status"],
+    created_at: iso(row.createdAt),
+  };
+}
+
+function toSacTicket(row: typeof sacTicket.$inferSelect): SacTicket {
+  return {
+    id: row.id,
+    copropertyId: row.copropertyId,
+    tier: row.tier as SacTicket["tier"],
+    subject: row.subject,
+    status: row.status as SacTicket["status"],
+  };
+}
+
+function toVisitor(row: typeof visitorLog.$inferSelect): VisitorLog {
+  return {
+    id: row.id,
+    copropertyId: row.copropertyId,
+    visitor_name: row.visitorName,
+    checked_in_at: iso(row.checkedInAt),
+  };
+}
+
+function toParcel(row: typeof parcel.$inferSelect): ParcelPending {
+  return {
+    id: row.id,
+    copropertyId: row.copropertyId,
+    recipient_unit: row.recipientUnit,
+    received_at: iso(row.receivedAt),
+  };
+}
+
+export function listObligations(ctx: TenantContext): Promise<ObligationRecord[]> {
+  return withTenantContext(ctx, async (tx) =>
+    (await tx.select().from(obligation).where(eq(obligation.copropertyId, ctx.copropertyId)).orderBy(obligation.id)).map(toObligation),
+  );
+}
+
+export function listPqrs(ctx: TenantContext): Promise<PqrsRecord[]> {
+  return withTenantContext(ctx, async (tx) =>
+    (await tx.select().from(pqrs).where(eq(pqrs.copropertyId, ctx.copropertyId)).orderBy(pqrs.id)).map(toPqrs),
+  );
+}
+
+export function createPqrs(
+  ctx: TenantContext,
+  subject: string,
+  typeCode: string,
+  routedTo: PqrsRecord["routed_to"],
+): Promise<PqrsRecord> {
+  return withTenantContext(ctx, async (tx) => {
+    const [row] = await tx
+      .insert(pqrs)
+      .values({ copropertyId: ctx.copropertyId, subject, typeCode, routedTo, status: "open" })
+      .returning();
+    if (!row) throw new Error("insert returned no row");
+    return toPqrs(row);
+  });
+}
+
+export function listCommonAreas(ctx: TenantContext): Promise<CommonArea[]> {
+  return withTenantContext(ctx, async (tx) =>
+    (await tx.select().from(commonArea).where(eq(commonArea.copropertyId, ctx.copropertyId)).orderBy(commonArea.id)).map(toCommonArea),
+  );
+}
+
+export function listReservations(ctx: TenantContext): Promise<Reservation[]> {
+  return withTenantContext(ctx, async (tx) =>
+    (await tx.select().from(reservation).where(eq(reservation.copropertyId, ctx.copropertyId)).orderBy(reservation.id)).map(toReservation),
+  );
+}
+
+/**
+ * Checks the area, capacity and overlap, then inserts. The advisory lock is per (coproperty, area),
+ * so two concurrent requests for the same area cannot both pass the overlap check.
+ */
+export function createReservation(
+  ctx: TenantContext,
+  input: ReservationCreateInput,
+): Promise<ReservationCreateResult> {
+  const startsAt = new Date(input.starts_at);
+  const endsAt = new Date(input.ends_at);
+  if (
+    !Number.isFinite(startsAt.getTime()) ||
+    !Number.isFinite(endsAt.getTime()) ||
+    startsAt >= endsAt
+  ) {
+    return Promise.resolve({ ok: false, code: "invalid_range" });
+  }
+
+  return withTenantContext(ctx, async (tx): Promise<ReservationCreateResult> => {
+    const [area] = await tx
+      .select()
+      .from(commonArea)
+      .where(and(eq(commonArea.copropertyId, ctx.copropertyId), eq(commonArea.id, input.area_id)));
+    if (!area) return { ok: false, code: "unknown_area" };
+    if (input.guest_count > area.maxOccupancy) return { ok: false, code: "capacity" };
+
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`reservation:${ctx.copropertyId}:${input.area_id}`}, 0))`,
+    );
+    const [conflict] = await tx
+      .select({ id: reservation.id })
+      .from(reservation)
+      .where(
+        and(
+          eq(reservation.copropertyId, ctx.copropertyId),
+          eq(reservation.areaId, input.area_id),
+          notInArray(reservation.status, ["cancelled", "rejected"]),
+          lt(reservation.startsAt, endsAt),
+          gt(reservation.endsAt, startsAt),
+        ),
+      )
+      .limit(1);
+    if (conflict) return { ok: false, code: "overlap" };
+
+    const [row] = await tx
+      .insert(reservation)
+      .values({
+        copropertyId: ctx.copropertyId,
+        areaId: input.area_id,
+        unitId: input.unit_id,
+        startsAt,
+        endsAt,
+        guestCount: input.guest_count,
+        status: area.approvalMode === "auto" ? "confirmed" : "pending",
+      })
+      .returning();
+    if (!row) throw new Error("insert returned no row");
+    return { ok: true, reservation: toReservation(row) };
+  });
+}
+
+export function listWorkTasks(ctx: TenantContext): Promise<WorkTask[]> {
+  return withTenantContext(ctx, async (tx) =>
+    (await tx.select().from(workTask).where(eq(workTask.copropertyId, ctx.copropertyId)).orderBy(workTask.id)).map(toWorkTask),
+  );
+}
+
+export function updateWorkTaskStatus(
+  ctx: TenantContext,
+  taskId: string,
+  status: WorkTask["status"],
+): Promise<WorkTask | null> {
+  return withTenantContext(ctx, async (tx) => {
+    const [row] = await tx
+      .update(workTask)
+      .set({ status })
+      .where(and(eq(workTask.copropertyId, ctx.copropertyId), eq(workTask.id, taskId)))
+      .returning();
+    return row ? toWorkTask(row) : null;
+  });
+}
+
+export function listSecurityIncidents(ctx: TenantContext): Promise<SecurityIncident[]> {
+  return withTenantContext(ctx, async (tx) =>
+    (await tx.select().from(securityIncident).where(eq(securityIncident.copropertyId, ctx.copropertyId)).orderBy(securityIncident.id)).map(
+      toSecurityIncident,
+    ),
+  );
+}
+
+export function createSecurityIncident(
+  ctx: TenantContext,
+  input: { kind: SecurityIncident["kind"]; severity: SecurityIncident["severity"]; summary: string },
+): Promise<SecurityIncident> {
+  return withTenantContext(ctx, async (tx) => {
+    const [row] = await tx
+      .insert(securityIncident)
+      .values({
+        copropertyId: ctx.copropertyId,
+        kind: input.kind,
+        severity: input.severity,
+        summary: input.summary.trim(),
+        status: "radicado",
+      })
+      .returning();
+    if (!row) throw new Error("insert returned no row");
+    return toSecurityIncident(row);
+  });
+}
+
+export function listSacTickets(ctx: TenantContext): Promise<SacTicket[]> {
+  return withTenantContext(ctx, async (tx) =>
+    (await tx.select().from(sacTicket).where(eq(sacTicket.copropertyId, ctx.copropertyId)).orderBy(sacTicket.id)).map(toSacTicket),
+  );
+}
+
+export function listVisitors(ctx: TenantContext): Promise<VisitorLog[]> {
+  return withTenantContext(ctx, async (tx) =>
+    (await tx.select().from(visitorLog).where(eq(visitorLog.copropertyId, ctx.copropertyId)).orderBy(visitorLog.id)).map(toVisitor),
+  );
+}
+
+export function listParcels(ctx: TenantContext): Promise<ParcelPending[]> {
+  return withTenantContext(ctx, async (tx) =>
+    (await tx.select().from(parcel).where(eq(parcel.copropertyId, ctx.copropertyId)).orderBy(parcel.id)).map(toParcel),
+  );
+}
+
+/** Dev fixture rows for one coproperty. Idempotent: existing ids are left as they are. */
+export async function seedOperationsFixtures(tx: DbTx, copropertyId: string): Promise<void> {
+  await tx
+    .insert(obligation)
+    .values([
+      { id: "obl-001", copropertyId, title: "Renovación póliza todo riesgo", dueDate: "2026-01-15", area: "SEGURO", councilSignatureRequired: true },
+      { id: "obl-002", copropertyId, title: "Informe exógena DIAN", dueDate: "2026-03-31", area: "DIAN", councilSignatureRequired: false },
+    ])
+    .onConflictDoNothing();
+  await tx
+    .insert(pqrs)
+    .values({
+      id: "pqrs-001",
+      copropertyId,
+      subject: "Ruido en zona común",
+      typeCode: "PQRS-QUE",
+      routedTo: "M5",
+      status: "open",
+      createdAt: new Date("2025-12-01T10:00:00.000Z"),
+    })
+    .onConflictDoNothing();
+  await tx
+    .insert(commonArea)
+    .values([
+      { id: "area-bbq", copropertyId, name: "Zona BBQ", maxOccupancy: 12, approvalMode: "auto" },
+      { id: "area-salon", copropertyId, name: "Salón comunal", maxOccupancy: 40, approvalMode: "manual" },
+    ])
+    .onConflictDoNothing();
+  await tx
+    .insert(reservation)
+    .values({
+      id: "res-001",
+      copropertyId,
+      areaId: "area-bbq",
+      unitId: "1204",
+      startsAt: new Date("2025-12-15T18:00:00.000Z"),
+      endsAt: new Date("2025-12-15T22:00:00.000Z"),
+      guestCount: 8,
+      status: "confirmed",
+    })
+    .onConflictDoNothing();
+  await tx
+    .insert(workTask)
+    .values([
+      {
+        id: "task-001",
+        copropertyId,
+        title: "Revisar filtración garaje N2",
+        status: "in_progress",
+        priority: "high",
+        sourceType: "pqrs",
+        sourceId: "pqrs-001",
+        dueAt: new Date("2025-12-12T23:59:59.000Z"),
+      },
+      { id: "task-002", copropertyId, title: "Ronda nocturna torre B", status: "todo", priority: "routine", sourceType: "manual", sourceId: null, dueAt: null },
+    ])
+    .onConflictDoNothing();
+  await tx
+    .insert(securityIncident)
+    .values({
+      id: "inc-001",
+      copropertyId,
+      kind: "incidente",
+      severity: "medium",
+      summary: "Intento ingreso sin autorización parqueadero",
+      status: "en_investigacion",
+      createdAt: new Date("2025-12-07T22:10:00.000Z"),
+    })
+    .onConflictDoNothing();
+  await tx
+    .insert(sacTicket)
+    .values({ id: "sac-001", copropertyId, tier: "L2", subject: "Demora en respuesta PQRS", status: "open" })
+    .onConflictDoNothing();
+  await tx
+    .insert(visitorLog)
+    .values({
+      id: "vis-001",
+      copropertyId,
+      visitorName: "Carlos Méndez",
+      checkedInAt: new Date("2025-12-08T14:00:00.000Z"),
+    })
+    .onConflictDoNothing();
+  await tx
+    .insert(parcel)
+    .values({
+      id: "pkg-001",
+      copropertyId,
+      recipientUnit: "1204",
+      receivedAt: new Date("2025-12-08T11:30:00.000Z"),
+    })
+    .onConflictDoNothing();
+}
+
+/**
+ * Dev and test only: deletes the operations rows of the dev coproperty, restarts the generated-id
+ * sequences, and seeds the fixture rows again.
+ */
+export async function resetOperationsFixtures(): Promise<void> {
+  await db.transaction(async (tx) => {
+    for (const table of [reservation, commonArea, pqrs, workTask, securityIncident, obligation, sacTicket, visitorLog, parcel]) {
+      await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
+    }
+    for (const seq of ["pqrs_id_seq", "reservation_id_seq", "security_incident_id_seq"]) {
+      await tx.execute(sql`select setval(${seq}::regclass, 2, false)`);
+    }
+    await seedOperationsFixtures(tx, DEV_COPROPERTY_A);
+  });
+}

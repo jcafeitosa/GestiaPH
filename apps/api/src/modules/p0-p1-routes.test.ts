@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
 import { createApp } from "../app.ts";
+import { db } from "../db/client.ts";
+import { approvalVote } from "../db/schema.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_USER_ALPHA,
@@ -9,10 +12,13 @@ import {
   resetDevTenantStore,
 } from "../tenant/dev-store.ts";
 import { resetDomainFixtures } from "./domain/dev-fixtures.ts";
+import { resetOperationsFixtures } from "./operations/store.ts";
 
-beforeEach(() => {
+beforeEach(async () => {
   resetDevTenantStore();
   resetDomainFixtures();
+  await resetOperationsFixtures();
+  await db.delete(approvalVote).where(eq(approvalVote.copropertyId, DEV_COPROPERTY_A));
 });
 
 const headers = (userId: string) => ({

@@ -4,12 +4,16 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { createApp } from "../../app.ts";
 import {
   DEV_COPROPERTY_A,
+  DEV_MANAGEMENT_COMPANY_ID,
   DEV_USER_DELTA,
   DEV_USER_EPSILON,
   DEV_USER_GAMMA,
   DEV_USER_ZETA,
   resetDevTenantStore,
 } from "../../tenant/dev-store.ts";
+import { Role } from "../../auth/roles.ts";
+import type { TenantContext } from "../../tenant/types.ts";
+import { listReservations, resetOperationsFixtures } from "./store.ts";
 
 beforeEach(() => {
   resetDevTenantStore();
@@ -101,4 +105,63 @@ describe("M2 T-4: operations handlers answer 403 forbidden_role to roles outside
       expect(await res.json()).toMatchObject({ error: "forbidden_role" });
     });
   }
+});
+
+describe("reservations: guest_count is a positive integer and malformed values never reach the insert", () => {
+  const ctx: TenantContext = {
+    userId: DEV_USER_ZETA,
+    managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
+    copropertyId: DEV_COPROPERTY_A,
+    roles: [Role.RESIDENTE],
+  };
+
+  beforeEach(async () => {
+    await resetOperationsFixtures();
+  });
+
+  function reserve(guestCount: unknown): Request {
+    return new Request("http://localhost/v1/reservations", {
+      method: "POST",
+      headers: {
+        "x-coproperty-id": DEV_COPROPERTY_A,
+        "x-dev-user-id": DEV_USER_ZETA,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        area_id: "area-bbq",
+        unit_id: "1204",
+        starts_at: "2026-12-20T10:00:00.000Z",
+        ends_at: "2026-12-20T12:00:00.000Z",
+        guest_count: guestCount,
+      }),
+    });
+  }
+
+  test.each([
+    ["a string", "3"],
+    ["a fraction", 2.5],
+    ["zero", 0],
+    ["a negative number", -1],
+    ["null", null],
+  ])("%s answers 400 invalid_payload and inserts nothing", async (_label, guestCount) => {
+    const before = (await listReservations(ctx)).length;
+    const res = await app.handle(reserve(guestCount));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: "invalid_payload" });
+    expect((await listReservations(ctx)).length).toBe(before);
+  });
+
+  test("over the area maximum keeps the store's capacity answer (409) and inserts nothing", async () => {
+    const before = (await listReservations(ctx)).length;
+    const res = await app.handle(reserve(13));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: "capacity" });
+    expect((await listReservations(ctx)).length).toBe(before);
+  });
+
+  test("the integer 1 is accepted and inserted", async () => {
+    const res = await app.handle(reserve(1));
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ reservation: { guest_count: 1 } });
+  });
 });

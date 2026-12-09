@@ -5,6 +5,8 @@ import {
   Role,
 } from "../../auth/roles.ts";
 import {
+  ApprovalAlreadyVotedError,
+  type ApprovalRecord,
   castApprovalVote,
   getRendicionOpenPeriod,
   listApprovals,
@@ -37,7 +39,13 @@ export async function handleVoteApproval(
     return errorResponse("forbiddenRole");
   }
 
-  const updated = castApprovalVote(ctxOrErr.copropertyId, approvalId);
+  let updated: ApprovalRecord | null;
+  try {
+    updated = await castApprovalVote(ctxOrErr, approvalId);
+  } catch (err) {
+    if (err instanceof ApprovalAlreadyVotedError) return errorResponse("approvalAlreadyVoted");
+    throw err;
+  }
   if (!updated) {
     return Response.json(
       {

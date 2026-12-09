@@ -5,6 +5,8 @@ import { eq } from "drizzle-orm";
 import { auth } from "../auth/auth.ts";
 import { db } from "./client.ts";
 import { coproperties, managementCompanies, memberships, user } from "./schema.ts";
+import { seedOperationsFixtures } from "../modules/operations/store.ts";
+import { DEV_COPROPERTY_A } from "../tenant/dev-store.ts";
 import { DEV_NODE_ENVS, env } from "../env.ts";
 
 if (DEV_NODE_ENVS[env.NODE_ENV] !== true) {
@@ -53,6 +55,7 @@ await db
     { userId: userB, copropertyId: CO_B, managementCompanyId: MC_ID, roles: ["copropietario"] },
   ])
   .onConflictDoNothing();
+await db.transaction((tx) => seedOperationsFixtures(tx, DEV_COPROPERTY_A));
 
 console.log(JSON.stringify({ managementCompanyId: MC_ID, coproperties: { a: CO_A, b: CO_B }, users: { a: userA, b: userB } }, null, 2));
 process.exit(0);

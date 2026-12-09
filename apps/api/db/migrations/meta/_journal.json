@@ -85,6 +85,27 @@
       "when": 1796980000000,
       "tag": "0011_membership_invitation_state_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797000000000,
+      "tag": "0012_approval_vote_unique",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797100000000,
+      "tag": "0013_operations_tenant_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797200000000,
+      "tag": "0014_approval_vote_discard",
+      "breakpoints": true
     }
   ]
 }

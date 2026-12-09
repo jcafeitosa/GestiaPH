@@ -1,11 +1,13 @@
 import {
   bigint,
+  boolean,
   char,
   check,
   date,
   foreignKey,
   index,
   integer,
+  pgSequence,
   numeric,
   pgPolicy,
   pgTable,
@@ -463,6 +465,209 @@ export const accessAuditLog = pgTable(
       sql`${t.action} in ('coproperty.switch','invitation.create','invitation.accept')`,
     ),
     copropertyIsolation("access_audit_log_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// One vote per (approval, voter). approval_id is the fixture approval id (text, not a FK: approvals are not yet in the DB).
+// No FK on coproperty_id: the tenant store is the source of truth for copropertyId in dev auth.
+export const approvalVote = pgTable(
+  "approval_vote",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    approvalId: text("approval_id").notNull(),
+    voterUserId: text("voter_user_id").notNull(),
+    votedAt: timestamp("voted_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("approval_vote_approval_voter_unique").on(t.copropertyId, t.approvalId, t.voterUserId),
+    copropertyIsolation("approval_vote_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// ---- Operaciones (M5, M7, M11, M21): fixture arrays moved to Postgres --------------------------
+// Text ids keep the fixture format (`pqrs-001`, `area-bbq`). Primary key (coproperty_id, id): the same
+// id may exist in two coproperties. Generated ids come from a per-table sequence; the dev fixture row
+// takes 001, so sequences start at 2. No FK on coproperty_id (same as approval_vote: dev-store copropertyId).
+export const pqrsIdSeq = pgSequence("pqrs_id_seq", { startWith: 2 });
+export const reservationIdSeq = pgSequence("reservation_id_seq", { startWith: 2 });
+export const securityIncidentIdSeq = pgSequence("security_incident_id_seq", { startWith: 2 });
+
+export const obligation = pgTable(
+  "obligation",
+  {
+    id: text("id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    title: text("title").notNull(),
+    dueDate: date("due_date", { mode: "string" }).notNull(),
+    area: text("area").notNull(),
+    councilSignatureRequired: boolean("council_signature_required").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.copropertyId, t.id] }),
+    check("obligation_area_check", sql`${t.area} in ('SST', 'DIAN', 'SEGURO', 'ASCENSOR', 'LEGAL')`),
+    copropertyIsolation("obligation_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const pqrs = pgTable(
+  "pqrs",
+  {
+    id: text("id").notNull().default(sql`'pqrs-' || lpad(nextval('pqrs_id_seq')::text, 3, '0')`),
+    copropertyId: uuid("coproperty_id").notNull(),
+    subject: text("subject").notNull(),
+    typeCode: text("type_code").notNull(),
+    routedTo: text("routed_to").notNull(),
+    status: text("status").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.copropertyId, t.id] }),
+    check("pqrs_routed_to_check", sql`${t.routedTo} in ('M5', 'M11', 'M21', 'M25', 'M33')`),
+    check("pqrs_status_check", sql`${t.status} in ('open', 'in_progress', 'closed')`),
+    copropertyIsolation("pqrs_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const commonArea = pgTable(
+  "common_area",
+  {
+    id: text("id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    name: text("name").notNull(),
+    maxOccupancy: integer("max_occupancy").notNull(),
+    approvalMode: text("approval_mode").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.copropertyId, t.id] }),
+    check("common_area_approval_mode_check", sql`${t.approvalMode} in ('auto', 'manual')`),
+    copropertyIsolation("common_area_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const reservation = pgTable(
+  "reservation",
+  {
+    id: text("id").notNull().default(sql`'res-' || lpad(nextval('reservation_id_seq')::text, 3, '0')`),
+    copropertyId: uuid("coproperty_id").notNull(),
+    areaId: text("area_id").notNull(),
+    unitId: text("unit_id").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    guestCount: integer("guest_count").notNull(),
+    status: text("status").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.copropertyId, t.id] }),
+    foreignKey({
+      name: "reservation_area_fk",
+      columns: [t.copropertyId, t.areaId],
+      foreignColumns: [commonArea.copropertyId, commonArea.id],
+    }).onDelete("cascade"),
+    check("reservation_range_check", sql`${t.startsAt} < ${t.endsAt}`),
+    check(
+      "reservation_status_check",
+      sql`${t.status} in ('pending', 'confirmed', 'rejected', 'cancelled')`,
+    ),
+    copropertyIsolation("reservation_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const workTask = pgTable(
+  "work_task",
+  {
+    id: text("id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    title: text("title").notNull(),
+    status: text("status").notNull(),
+    priority: text("priority").notNull(),
+    sourceType: text("source_type").notNull(),
+    sourceId: text("source_id"),
+    dueAt: timestamp("due_at", { withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.copropertyId, t.id] }),
+    check(
+      "work_task_status_check",
+      sql`${t.status} in ('todo', 'in_progress', 'in_review', 'done', 'blocked')`,
+    ),
+    check("work_task_priority_check", sql`${t.priority} in ('routine', 'high', 'emergency')`),
+    check(
+      "work_task_source_type_check",
+      sql`${t.sourceType} in ('manual', 'pqrs', 'mqtt', 'inspection', 'preventive_plan')`,
+    ),
+    copropertyIsolation("work_task_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const securityIncident = pgTable(
+  "security_incident",
+  {
+    id: text("id").notNull().default(sql`'inc-' || lpad(nextval('security_incident_id_seq')::text, 3, '0')`),
+    copropertyId: uuid("coproperty_id").notNull(),
+    kind: text("kind").notNull(),
+    severity: text("severity").notNull(),
+    summary: text("summary").notNull(),
+    status: text("status").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.copropertyId, t.id] }),
+    check(
+      "security_incident_kind_check",
+      sql`${t.kind} in ('novedad', 'incidente', 'hallazgo', 'entrega_turno')`,
+    ),
+    check("security_incident_severity_check", sql`${t.severity} in ('low', 'medium', 'high', 'critical')`),
+    check(
+      "security_incident_status_check",
+      sql`${t.status} in ('radicado', 'en_investigacion', 'en_tramite', 'cerrado', 'archivado')`,
+    ),
+    copropertyIsolation("security_incident_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const sacTicket = pgTable(
+  "sac_ticket",
+  {
+    id: text("id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    tier: text("tier").notNull(),
+    subject: text("subject").notNull(),
+    status: text("status").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.copropertyId, t.id] }),
+    check("sac_ticket_tier_check", sql`${t.tier} in ('L2')`),
+    check("sac_ticket_status_check", sql`${t.status} in ('open', 'escalated')`),
+    copropertyIsolation("sac_ticket_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const visitorLog = pgTable(
+  "visitor_log",
+  {
+    id: text("id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    visitorName: text("visitor_name").notNull(),
+    checkedInAt: timestamp("checked_in_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.copropertyId, t.id] }),
+    copropertyIsolation("visitor_log_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const parcel = pgTable(
+  "parcel",
+  {
+    id: text("id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    recipientUnit: text("recipient_unit").notNull(),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.copropertyId, t.id] }),
+    copropertyIsolation("parcel_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
 

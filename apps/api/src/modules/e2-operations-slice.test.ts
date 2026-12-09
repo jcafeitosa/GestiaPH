@@ -7,11 +7,11 @@ import {
   DEV_USER_ZETA,
   resetDevTenantStore,
 } from "../tenant/dev-store.ts";
-import { resetDomainFixtures } from "./domain/dev-fixtures.ts";
+import { resetOperationsFixtures } from "./operations/store.ts";
 
-beforeEach(() => {
+beforeEach(async () => {
   resetDevTenantStore();
-  resetDomainFixtures();
+  await resetOperationsFixtures();
 });
 
 const headers = (userId: string) => ({

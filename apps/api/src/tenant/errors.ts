@@ -97,6 +97,11 @@ export const tenantErrors = {
     message: "Esta función requiere una sesión real y no está disponible con autenticación de desarrollo.",
     status: 501,
   },
+  approvalAlreadyVoted: {
+    code: "already_voted",
+    message: "Ya registraste tu voto en esta aprobación.",
+    status: 409,
+  },
   invitationNotFound: {
     code: "invitation_not_found",
     message: "La invitación no existe o ya no es válida.",
