@@ -15,7 +15,7 @@ import {
   membershipInvitations,
   user,
 } from "../db/schema.ts";
-import { hashInvitationToken, INVITATION_TTL_MS } from "./invitations.ts";
+import { hashInvitationToken } from "./invitations.ts";
 import { withTenantContext } from "./rls.ts";
 
 const apiRoot = resolve(import.meta.dir, "../..");
@@ -42,6 +42,7 @@ const raceEmail = `race-${suffix}@test.local`;
 const expiredToken = randomBytes(32).toString("base64url");
 const memberToken = randomBytes(32).toString("base64url");
 const raceToken = randomBytes(32).toString("base64url");
+const sweptToken = randomBytes(32).toString("base64url");
 
 type Step = {
   name: string;
@@ -115,6 +116,7 @@ const steps: Step[] = [
   { name: "accept other e-mail", path: "/v1/invitations/accept", headers: as(otherUser, otherEmail), body: { token: "{{tok}}" } },
   { name: "accept unknown token", path: "/v1/invitations/accept", headers: as(invitee, inviteeEmail), body: { token: "x".repeat(40) } },
   { name: "accept expired", path: "/v1/invitations/accept", headers: as(invitee, expiredEmail), body: { token: expiredToken } },
+  { name: "accept swept", path: "/v1/invitations/accept", headers: as(invitee, expiredEmail), body: { token: sweptToken } },
   { name: "accept already member", path: "/v1/invitations/accept", headers: as(memberA, memberEmail), body: { token: memberToken } },
   { name: "accept ok", path: "/v1/invitations/accept", headers: as(invitee, inviteeEmail), body: { token: "{{tok}}" } },
   { name: "accept again", path: "/v1/invitations/accept", headers: as(invitee, inviteeEmail), body: { token: "{{tok}}" } },
@@ -200,6 +202,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
     });
     await db.insert(membershipInvitations).values([
       seed(expiredEmail, expiredToken, past),
+      { ...seed(expiredEmail, sweptToken, past), status: "expired" },
       seed(memberEmail, memberToken, future),
       seed(raceEmail, raceToken, future),
     ]);
@@ -216,7 +219,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
     const token = results["create"]?.body.invitation_token as string;
     expect(token.length).toBeGreaterThanOrEqual(40);
     const expiresAt = new Date(results["create"]?.body.expires_at as string).getTime();
-    expect(Math.abs(expiresAt - (Date.now() + INVITATION_TTL_MS))).toBeLessThan(60_000);
+    expect(Math.abs(expiresAt - (Date.now() + 7 * 24 * 60 * 60 * 1000))).toBeLessThan(60_000);
     const [row] = await db
       .select({ tokenHash: membershipInvitations.tokenHash })
       .from(membershipInvitations)
@@ -249,6 +252,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
     expect(results["accept unknown token"]?.status).toBe(404);
     expect(results["accept expired"]).toMatchObject({ status: 410, body: { error: "invitation_expired" } });
     expect(results["accept again"]).toMatchObject({ status: 409, body: { error: "invitation_not_pending" } });
+    expect(results["accept swept"]).toMatchObject({ status: 410, body: { error: "invitation_expired" } });
   });
 
   test("accept by a verified invitee creates the membership, marks the invitation accepted, and audits it", async () => {
@@ -335,6 +339,24 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
       (tx) => tx.select().from(accessAuditLog).where(eq(accessAuditLog.copropertyId, coB)),
     );
     expect(rows).toEqual([]);
+  });
+
+  test("a terminal invitation cannot change state, even from the table owner", async () => {
+    // db connects as the owner, so the column grant does not apply: only the 0011 state guard does.
+    const message = await db
+      .update(membershipInvitations)
+      .set({ status: "pending" })
+      .where(eq(membershipInvitations.email, inviteeEmail))
+      .then(
+        () => "",
+        (err: { cause?: { message?: string }; message: string }) => err.cause?.message ?? err.message,
+      );
+    expect(message).toContain("state is terminal");
+    const [inv] = await db
+      .select({ status: membershipInvitations.status })
+      .from(membershipInvitations)
+      .where(eq(membershipInvitations.email, inviteeEmail));
+    expect(inv?.status).toBe("accepted");
   });
 
   test("the app role cannot UPDATE or DELETE access_audit_log", async () => {

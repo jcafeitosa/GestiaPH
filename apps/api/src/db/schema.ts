@@ -426,6 +426,18 @@ export const membershipInvitations = pgTable(
       .on(t.copropertyId, t.email)
       .where(sql`${t.status} = 'pending'`),
     check("membership_invitation_status_check", sql`${t.status} in ('pending','accepted','expired')`),
+    check(
+      "membership_invitation_email_check",
+      sql`${t.email} = lower(btrim(${t.email})) AND ${t.email} LIKE '%@%'`,
+    ),
+    check(
+      "membership_invitation_roles_check",
+      sql`cardinality(${t.roles}) >= 1 AND ${t.roles} <@ ARRAY['director','admin_ph','accountant','presidente_consejo','consejero','tesorero_consejo','secretario_consejo','revisor_fiscal','porteria','staff','residente','copropietario']::text[]`,
+    ),
+    check(
+      "membership_invitation_accepted_check",
+      sql`(${t.status} = 'accepted') = (${t.acceptedBy} IS NOT NULL AND ${t.acceptedAt} IS NOT NULL)`,
+    ),
     copropertyIsolation("membership_invitation_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();

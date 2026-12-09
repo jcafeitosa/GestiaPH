@@ -131,6 +131,7 @@ export async function handleAcceptInvitation(req: Request): Promise<Response> {
           from membership_invitation_by_token(${tokenHash})`,
   );
   if (!row) return errorResponse("invitationNotFound");
+  if (row.status === "expired") return errorResponse("invitationExpired");
   if (row.status !== "pending") return errorResponse("invitationNotPending");
 
   const now = new Date();
