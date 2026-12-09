@@ -1,92 +1,238 @@
-# M40 Cliente de escritorio (GestiaPH Escritorio): spec técnica
-Status: `spec-only`. Evidência: `apps/desktop/` não existe (`find apps -iname "*desktop*"` vazio). `apps/` contém só `api`, `marketing` e `web`. Não há tela de login desktop. As referências a `DesktopLoginPage` não se confirmam em `apps/web/src/pages/`.
+# M40 Cliente de escritorio (GestiaPH Escritorio): especificação técnica
 
-Gates:
-- G-DESKTOP-CLIENT: `abierto` (`docs/programa/critico-consolidado.md:52`). Bloqueia GA Windows, macOS e Linux. Exige spike S1–S5, assinatura de build e pentest leve. Cita ADR-012, que está superseded por ADR-014.
-- G-DESKTOP-NIGHTLY-SYNC: `abierto` (l.53). Bloqueia manutenção de fork. Exige política de sync e testes de IPC em CI.
-- G-AGENT-OS: `abierto` (l.36). Bloqueia IA GA do escritório (GAOS G1–G2 antes de M40 IA).
-- G-IA: `en progreso` (l.35) ou `abierto` (l.90). Bloqueia GA IA.
+Status de evidência: `spec-only`. `apps/desktop/` não existe (`find apps -iname "*desktop*"` vazio). `apps/` contém `api`, `marketing` e `web`. Sem tela de login desktop: `DesktopLoginPage` não existe em `apps/web/src/pages/`.
+Status de preparação: `bloqueado` (G-DESKTOP-CLIENT, G-DESKTOP-NIGHTLY-SYNC e G-AGENT-OS abertos; G-IA em progresso ou aberto; D-1 pendente).
+Jurisdição aplicável: `CO` (interface e dados locais). Ver "## Jurisdição (multi-país)".
 
-Fontes:
-- [cliente de escritorio](../../product/modulo-cliente-escritorio.md) (front-matter: `status: accepted`, `adr: ADR-014`)
-- [ADR-014 runtime nativo sem Orca/OpenBot](../../architecture/adr/ADR-014-runtime-nativo-sem-orca-openbot.md) (`status: accepted`)
-- [ADR-011 fork OpenBot](../../architecture/adr/ADR-011-desktop-openbot-fork.md) (`status: superseded` por ADR-012)
-- [viabilidade nightly OpenBot](../../engineering/desktop-nightly-openbot-viabilidad.md)
-- [catálogo de módulos](../../programa/catalogo-modulos.md) (M40: l.77, E5 ext.)
+Evidência verificada:
+- Sessão web por cookie `gestiaph`: `apps/api/src/auth/auth.ts:28`.
+- Rotas de sessão e auth: `apps/api/src/app.ts:117` (`GET /v1/session/memberships`), `:120` (`POST /v1/session/active-coproperty`), `:177` (`/api/auth/*`).
+- Tabelas `session` e `user` de Better Auth: `apps/api/src/db/auth-schema.ts:4,16`.
+- Sem role de desktop em `apps/api/src/auth/roles.ts:6-19`.
 
-Caminhos de código relativos à raiz do repo.
+## 1. Escopo
 
-## Escopo
-Entra (v1, GA objetivo): cliente desktop para DB-A e DB-B com login na mesma conta da web, copropiedad ativa, notificações de escritório (PQRS, visitas, aprovações M36), painel "Asistente" (M19) lateral e abertura de vista web embebida.
+Entra (v1, GA objetivo): cliente desktop para DB-A e DB-B com login na mesma conta da web, copropiedad ativa, notificações de escritório (PQRS, visitas, aprovações de M36) e abertura de vista web embebida (v2).
 
-Não entra: Computer Use e remote desktop; cuenta cloud OpenBot e billing upstream; agentes CLI de terceiros (Codex, Claude Code) para P-ADM; substituir a app GestiaPH Campo na tablet de portaria.
+Painel "Asistente" (M19) lateral: fora do GA até G-AGENT-OS e G-IA (RN-4). Quando liberado, segue as regras de M42.
 
-Público: P-ADM e P-COP (desktop). Shell: DB-A (`/director`) e DB-B (`/admin`). Ambos ainda sem rota (ver M14).
+Não entra: Computer Use e remote desktop; conta cloud OpenBot e billing upstream; agentes CLI de terceiros (Codex, Claude Code) para P-ADM; substituir o app GestiaPH Campo na tablet de portaria.
 
-Duas vias (produto): A, cliente nativo `apps/desktop/` (ADR-014) ligado ao GAOS; B, OpenBot com plugin oficial GestiaPH (ADR-015). O negócio sempre em `apps/api`.
+Público: P-ADM e P-COP (desktop). Shell: DB-A (`/director`) e DB-B (`/admin`), ambos sem rota no `apps/web/src/App.tsx:57-71` (ver M14).
 
-Numeração: o catálogo não contém M41. Salto de M40 para M42. Registrado, não reutilizado.
+Duas vias de produto:
+- Via A: cliente nativo `apps/desktop/` (ADR-014, `accepted`), ligado ao GAOS (M42).
+- Via B: OpenBot com plugin oficial GestiaPH (ADR-015, emendado por ADR-021).
+O negócio sempre fica em `apps/api`. Nenhuma das vias move regra de negócio para o cliente.
 
-Conflito de stack: `catalogo-modulos.md:77` diz "Tauri/Electron". O doc do módulo diz `apps/desktop/` (ADR-014). A gate G-DESKTOP-CLIENT (l.52) diz fork nightly-labs (ADR-012, superseded). Esta spec não escolhe a stack.
+Numeração: o catálogo não tem M41 (`docs/programa/catalogo-modulos.md`). Salto de M40 para M42. Registrado, não reutilizado.
 
-## Atores e permissões
-- P-ADM e director: login, portafolio, alertas, asistente.
-- P-COP (consejo): leitura de alertas e aprovações (planejado).
-- RBAC real: herda de M2. Não há role específico de desktop em `apps/api/src/auth/roles.ts`.
-- Sessão desktop: não definida. Hoje só existe sessão web por cookie `gestiaph` (`apps/api/src/auth/auth.ts:28`).
+Conflito de stack (D-1): `catalogo-modulos.md:77` diz "Tauri/Electron"; `docs/product/modulo-cliente-escritorio.md` diz `apps/desktop/` (ADR-014); G-DESKTOP-CLIENT (`critico-consolidado.md:52`) cita fork nightly-labs (ADR-012, superseded por ADR-014). Esta spec não escolhe a stack.
 
-## Capacidades
+Fraude: não movimenta dinheiro nem altera registro de pessoal, contrato ou assembleia. Notificações e aprovações de M36 que tocam esses temas herdam os controles de [M53](M53-anti-fraude.md) e C-9/C-11 do `docs/programa/mapa-superficies-fraude.md`.
+
+Base de conhecimento compartilhada: nada é global. Cache local é por tenant ativo e é limpo ao trocar de copropiedad.
+
+Receitas M49–M51: não aplica.
+
+## 2. Bloqueios
+
+| Gate | Estado | Efeito em M40 | Evidência |
+| --- | --- | --- | --- |
+| G-DESKTOP-CLIENT | `abierto` | Bloqueia GA Windows, macOS e Linux. Exige spikes S1–S5, assinatura de build e pentest leve. Cita ADR-012 (superseded por ADR-014) | `docs/programa/critico-consolidado.md:52` |
+| G-DESKTOP-NIGHTLY-SYNC | `abierto` | Bloqueia manutenção de fork (via B). Exige política de sync e testes de IPC em CI | `critico-consolidado.md:53` |
+| G-AGENT-OS | `abierto` | Bloqueia Asistente no escritório (GAOS G1–G2 antes da IA de M40) | `critico-consolidado.md:36`; `:90` |
+| G-IA | `en progreso` (`:35`) ou `abierto` (`:90`) | Bloqueia GA de IA | `critico-consolidado.md:35`, `:90` |
+| ADR-021 | `accepted` (front-matter); pendências no corpo | Via B depende de CEO, licença PolyForm Noncommercial 1.0.0 (risco mais alto) e parecer GPL-3.0/AGPL-3.0 | `docs/architecture/adr/ADR-021-fork-openbot-servidor-contenedor.md` (itens 8 e 59–60) |
+
+Liberação: GA depende de G-DESKTOP-CLIENT e G-DESKTOP-NIGHTLY-SYNC (via B). Spike e desenvolvimento com build de teste podem começar após D-1.
+
+## 3. Atores e permissões
+
+| Ação | P-ADM / director | P-COP (consejo) | Admin de conjunto | Agente (M52) |
+| --- | --- | --- | --- | --- |
+| Login com conta da web | ✔ | ✔ | ✔ | ✖ (agente não tem sessão de desktop) |
+| Listar copropiedades (memberships) | ✔ | ✔ | ✔ | ✖ |
+| Receber notificações de PQRS e visitas | ✔ | ✔ (leitura) | ✔ | ✖ |
+| Aprovar em M36 pelo desktop | ✔ (conforme M36) | ✖ | ✔ (conforme M36) | ✖ (HUMAN_ONLY, M42) |
+| Usar Asistente (M19) | ✔ quando liberado | ✖ | ✔ quando liberado | ✖ (fica no M42) |
+
+RBAC real: herda de M2. Sem role específico de desktop em `apps/api/src/auth/roles.ts:6-19`. Sessão desktop não definida: hoje só existe sessão web por cookie (`auth.ts:28`).
+
+## 4. Histórias e regras de negócio
+
+Capacidades (IDs mantidos):
+
 1. DSK-01: login com a mesma conta da web (`/api/auth/*`, `apps/api/src/app.ts:177`).
 2. DSK-02: listar copropiedades do usuário via `GET /v1/session/memberships` (`apps/api/src/app.ts:117`).
-3. DSK-03: notificações do sistema para PQRS, visitas e aprovações M36 (planejado, sem canal de push no repo).
-4. DSK-04: painel Asistente PH (M19) lateral (planejado; ver M42 para as rotas MCP existentes).
-5. DSK-05: abrir vista web embebida para módulos não nativos, com allowlist de domínios `*.gestiaph` (v2 no doc).
+3. DSK-03: notificações do sistema para PQRS, visitas e aprovações de M36 (planejado; sem canal de push no repo).
+4. DSK-04: painel Asistente PH (M19) lateral (planejado; quando liberado, regras de M42).
+5. DSK-05: abrir vista web embebida para módulos não nativos, com allowlist `*.gestiaph` (v2).
 6. Atualizações assinadas e política de canal documentada (requisito não funcional).
 7. Nenhum segredo Wompi ou DIAN armazenado localmente, exceto token de sessão padrão.
 8. UI em es-CO; identificadores de API em inglês.
 
-## Modelo de dados
-Sem tabela. Reuso de `session` e `user` de Better Auth (`apps/api/src/db/auth-schema.ts:4,16`). Estado de fila de tarefas (v2) depende de M42 e não existe.
+Histórias:
+US-1: Como director (P-ADM), quero entrar no escritório com a mesma conta da web, para não gerir duas credenciais.
+US-2: Como administrador ou consejo, quero trocar de copropiedad ativa sem sair do desktop, para ver só o tenant escolhido.
+US-3: Como administrador, quero notificação de PQRS e de visita, para responder sem abrir o navegador.
 
-## API e contratos
-Reuso previsto (existente): `/api/auth/*` (`apps/api/src/app.ts:177`), `GET /v1/session/memberships` (l.117), `POST /v1/session/active-coproperty` (l.120).
+Regras de negócio:
 
-Não implementado: rota ou contrato específico de desktop (ex.: registro de dispositivo, canal de notificação).
+RN-1: Login usa a sessão de `/api/auth/*`. Não cria segunda fonte de credencial. Fonte: `apps/api/src/auth/auth.ts:28`.
+RN-2: Lista de copropiedades é o conjunto de memberships. Sem membership, a copropiedad não aparece. Fonte: `app.ts:117`.
+RN-3: Notificação traz só o tenant ativo e não traz conteúdo de PQRS (ex.: "Tiene una PQRS nueva"). [INFERÊNCIA] a validar com DP e Legal (Ley 1581).
+RN-4: Asistente (M19) fica desligado enquanto G-AGENT-OS e G-IA estiverem abertos. Sem IA GA no escritório.
+RN-5: Build sem assinatura válida não é publicada. Fonte: G-DESKTOP-CLIENT.
+RN-6: Build não contém binário de Computer Use (fora do v1).
+RN-7: Sem segredo Wompi ou DIAN em disco. Só token de sessão.
+RN-8: Vista web embebida só para domínios da allowlist `*.gestiaph` (v2).
+RN-9: Agente não tem sessão de desktop. Ação HUMAN_ONLY não é executada por agente em nenhuma via (M42, ADR-019 §3).
+RN-10: Atualização automática só com assinatura verificada e canal declarado.
+RN-11: Troca de copropiedad limpa cache local do tenant anterior.
 
-## Integrações e eventos
-- M14 (DB-A/DB-B): shells de dashboard (ver spec M14).
-- M19 (assistente) e M42 (GAOS): ver spec M42.
-- M2: sessão e roles (ver spec M2).
-- Eventos de notificação: nenhum definido em código.
+## 5. Modelo de dados
 
-## Estado real no repo (evidência)
-- Não existe: `apps/desktop/`, código Tauri ou Electron, fork OpenBot, `DesktopLoginPage` em `apps/web/src/pages/`.
-- Existe: docs de viabilidade (`docs/engineering/desktop-nightly-openbot-viabilidad.md`), ADR-014.
-- Existe no backend: sessão web e memberships (`apps/api/src/app.ts:117,177`), reutilizáveis.
+Sem tabela nova. Reuso de `session` e `user` de Better Auth (`apps/api/src/db/auth-schema.ts:4,16`).
 
-## Critérios de aceite para desenvolvimento
-1. Login desktop usa a mesma sessão de `/api/auth/*` e não cria segunda fonte de credencial (teste de integração).
-2. Lista de copropiedades reflete membership; sem membership não aparece (teste com `GET /v1/session/memberships`).
-3. Build assinada: instalador sem assinatura válida é recusado no pipeline (G-DESKTOP-CLIENT).
-4. Build não contém binários de Computer Use (teste de artefato).
-5. Nenhum segredo Wompi ou DIAN é gravado em disco (teste de armazenamento local).
+Planejado (não implementado):
 
-## Riscos e dependências
-1. Conflito de stack e ADR (ADR-011 → ADR-012 → ADR-014) em G-DESKTOP-CLIENT: decidir antes do spike.
-2. Fork OpenBot e sync (G-DESKTOP-NIGHTLY-SYNC): custo de manutenção.
-3. Assinatura de build e auto-update sem política definida no repo.
-4. Dependência de M42 para a fila de tarefas (v2) e de M19 para o Asistente.
-5. Numeração sem M41: risco de confusão em backlog e gates.
+| Tabela | Coluna | Tipo | Nulo | PII | Nota |
+| --- | --- | --- | --- | --- | --- |
+| `desktop_devices` | `id` | uuid | não | não | PK |
+| | `user_id` | uuid FK `user` | não | sim | |
+| | `device_label` | text | sim | sim | nome do equipo, opcional |
+| | `platform` | enum `windows` \| `macos` \| `linux` | não | não | |
+| | `app_version` | text | não | não | |
+| | `last_seen_at` | timestamptz | sim | não | |
+| | `revoked_at` | timestamptz | sim | não | revogação por usuário ou administração |
+| | `country_code` | char(2) | não | não | `CO` |
 
-## Fora de escopo nesta fase
-Computer Use, remote desktop, cloud OpenBot e billing upstream, agentes CLI de terceiros, app de portaria, web client opcional (v2).
+Índices: `(user_id)`; único `(user_id, device_fingerprint)` quando ativo. A fila de tarefas (v2) depende de M42 e não existe.
 
-## Backlog
-- M40-1 Decidir stack e ADR definitivo (Tauri/Electron ou fork). E5 ext. Depende de G-DESKTOP-CLIENT.
-- M40-2 Spike S1–S5 conforme viabilidade. E5 ext. Depende de G-DESKTOP-CLIENT.
-- M40-3 Login desktop sobre `/api/auth/*`. E5 ext. Depende de M2 e G-TENANT.
-- M40-4 Seleção de copropiedad e memberships. E5 ext. Depende de M2.
-- M40-5 Notificações do sistema (PQRS, visitas, M36). E5 ext. Depende de G-DESKTOP-CLIENT.
-- M40-6 Assinatura, pentest leve e política de auto-update. E5 ext. Depende de G-DESKTOP-CLIENT.
-- M40-7 Política de sync do fork, se houver fork. E5 ext. Depende de G-DESKTOP-NIGHTLY-SYNC.
-- M40-8 Painel Asistente (M19) e fila GAOS (v2). E5 ext. Depende de G-AGENT-OS e G-IA.
+## 6. API e contratos
+
+Reuso (existente):
+- `/api/auth/*` (`apps/api/src/app.ts:177`).
+- `GET /v1/session/memberships` (`app.ts:117`).
+- `POST /v1/session/active-coproperty` (`app.ts:120`).
+
+Planejado (não implementado; depende de D-2):
+
+| Método | Caminho (proposto) | Papel | Entrada | Resposta | Erros |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/v1/desktop/devices` | usuário autenticado | `{ platform, app_version }` | 201 `desktop_device` | 401; 403 `role_not_allowed` |
+| DELETE | `/v1/desktop/devices/:id` | próprio usuário ou administração | — | 204 | 404 `device_not_found` |
+| GET | `/v1/desktop/update-manifest` | cliente | `platform`, `channel` | 200 `{ version, sha256, signature }` | 404 `channel_not_found` |
+
+Não há contrato em `packages/contracts/src/` para desktop.
+
+## 7. Eventos
+
+Nenhum evento novo. O cliente consome eventos de M5 (PQRS) e M36 (aprovações) conforme as specs desses módulos. Sem payload de conteúdo de PQRS no push (RN-3).
+
+## 8. Requisitos não funcionais
+
+- Fuso: `America/Bogota`. Idioma de UI: `es-CO`. Identificadores de API: inglês.
+- Moeda: não aplica. Formatos fiscais: não aplica. Sem emissão de documento fiscal no cliente; sem segredo DIAN local (RN-7).
+- Segurança: build assinada (RN-5); sem segredo em disco (RN-7); IPC restrito e testado em CI (G-DESKTOP-NIGHTLY-SYNC); pentest leve antes de GA (G-DESKTOP-CLIENT).
+- Atualização: canal declarado, assinatura verificada, rollback documentado (RN-10).
+- Dados locais: cache mínimo por tenant; limpeza ao trocar de copropiedad (RN-11); Ley 1581 para dados em dispositivo (Q-2).
+- Desempenho: notificação chega sem polling contínuo (canal conforme D-2).
+
+## 9. Estado real no repo (evidência)
+
+- Existe: `docs/product/modulo-cliente-escritorio.md`; `docs/engineering/desktop-nightly-openbot-viabilidad.md`; ADR-011 (`superseded` por ADR-012), ADR-012 (`superseded` por ADR-014), ADR-014 (`accepted`), ADR-021 (`accepted` no front-matter).
+- Existe no backend, reutilizável: sessão web e memberships (`apps/api/src/auth/auth.ts:28`; `app.ts:117,120,177`).
+- Não existe: `apps/desktop/`; código Tauri ou Electron; fork OpenBot; `DesktopLoginPage` em `apps/web/src/pages/`; rota `/director` ou `/admin` (ver M14); canal de push; contrato de dispositivo.
+- Fixture: nenhuma.
+
+## 10. Testes
+
+- T-1 (US-1, RN-1): login desktop usa a sessão de `/api/auth/*`; não existe segundo caminho de credencial. Defeito: credencial paralela sem controle.
+- T-2 (US-2, RN-2): copropiedad sem membership não aparece na lista de `GET /v1/session/memberships`. Defeito: vazamento de conjunto não contratado.
+- T-3 (RN-11): trocar de copropiedad limpa o cache local do tenant anterior. Defeito: dado de um conjunto visível no outro.
+- T-4 (US-3, RN-3): notificação de PQRS não contém texto do conteúdo. Defeito: conteúdo de PQRS na tela de bloqueio.
+- T-5 (RN-5): instalador sem assinatura válida é recusado no pipeline. Defeito: build adulterado publicada.
+- T-6 (RN-6): artefato de build não contém binário de Computer Use. Defeito: capacidade fora do v1 entregue.
+- T-7 (RN-7): nenhum segredo Wompi ou DIAN é gravado em disco. Defeito: segredo exposto no dispositivo.
+- T-8 (RN-4): Asistente não é exposto enquanto G-AGENT-OS estiver aberto. Defeito: IA GA sem gate.
+- T-9 (RN-9): sessão de agente não obtém sessão de desktop (403). Defeito: agente operando como humano pelo cliente.
+
+## 11. Debate e decisões
+
+Debate simulado com os 15 papéis. Não é aprovação do CEO. Não há debate registrado específico de M40. As posições vêm de ADR-011/012/014/021, de `modulo-cliente-escritorio.md`, de `desktop-nightly-openbot-viabilidad.md` e de `critico-consolidado.md`. Papel sem fonte: [INFERÊNCIA].
+
+| Papel | Posição | Objeção ou condição | Fonte |
+| --- | --- | --- | --- |
+| CEO | Via A (nativo) e via B (OpenBot em contêiner) em análise; ADR-021 aceito no front-matter, aprovação no corpo pendente | Sem GA antes de G-DESKTOP-CLIENT e decisão de via (D-1, D-2) | ADR-014; ADR-021 (itens 59–60) |
+| CTO | Negócio sempre em `apps/api`; cliente thin | Stack em aberto (D-1); spike S1–S5 antes de escolher | ADR-014; `desktop-nightly-openbot-viabilidad.md` |
+| SD | Cliente sem regra de negócio; reuso de sessão | Sem cache de dados de outro tenant (RN-11) | `auth.ts:28` |
+| SA | Build assinada; IPC restrito; auto-update verificado | Política de assinatura antes de GA (RN-5, RN-10) | G-DESKTOP-CLIENT |
+| DP | Dados em dispositivo sob Ley 1581 | Notificação sem conteúdo (RN-3); Q-2 | [INFERÊNCIA] |
+| CPO | Desktop é atalho de operação, não produto separado | Asistente só após G-IA (RN-4) | `modulo-cliente-escritorio.md` |
+| CFO | Custo de manutenção de fork (via B) | Decisão de via considera custo de sync (D-4) | `desktop-nightly-openbot-viabilidad.md` |
+| COO | Desktop reduz trocas de janela de administración | Sem substituir app de portaria (Campo) | `modulo-cliente-escritorio.md` |
+| CMO | Sem claim de "IA automática" em copy | Copy de Asistente segue G-LEGAL-MKT | [INFERÊNCIA] |
+| CHRO | Sem impacto direto | Sem dado de colaborador no cliente | [INFERÊNCIA] |
+| CCO | Sem impacto direto | Sem cobrança pelo cliente | [INFERÊNCIA] |
+| CCS | Notificação de PQRS ajuda SLA | Sem conteúdo no push (RN-3) | [INFERÊNCIA] |
+| CSO | Superfície nova: binário, IPC, auto-update, licença | Pentest leve; ADR-021 risco de licença | G-DESKTOP-CLIENT; ADR-021 |
+| Legal | Licença PolyForm Noncommercial 1.0.0 bloqueia uso comercial do código herdado | Via B bloqueada até licença comercial ou decisão de não usar (D-3) | ADR-021 (itens 8, 51) |
+| Crítico | Duas stacks e três ADRs em conflito sem decisão | C-1 a C-3 abaixo | `catalogo-modulos.md:77`; G-DESKTOP-CLIENT |
+
+D-n:
+
+| ID | Decisão | Fonte | Estado |
+| --- | --- | --- | --- |
+| D-1 | Stack: Tauri/Electron, `apps/desktop/` nativo, ou fork | `catalogo-modulos.md:77`; ADR-014; G-DESKTOP-CLIENT | `pendente CEO` + CTO |
+| D-2 | Via A (nativo) ou via B (OpenBot em contêiner), ou ambas | ADR-014; ADR-015; ADR-021 | `pendente CEO` + Legal |
+| D-3 | Licença do código herdado do OpenBot (PolyForm Noncommercial 1.0.0) e separação de código próprio | ADR-021 (itens 8, 51, 59) | `pendente CEO` + Legal |
+| D-4 | Custo de sync de fork (G-DESKTOP-NIGHTLY-SYNC) | `critico-consolidado.md:53` | `pendente CTO` |
+| D-5 | Política de assinatura de build e canal de auto-update | G-DESKTOP-CLIENT; RN-5, RN-10 | `pendente CTO` + COO |
+| D-6 | Sessão desktop: cookie `gestiaph` reutilizado ou token de dispositivo | `auth.ts:28`; §6 | `pendente CTO` |
+| D-7 | Allowlist `*.gestiaph` para vista embebida (v2) | Doc de produto; RN-8 | `pendente CTO` + CSO |
+| D-8 | Exclusão de Computer Use e remote desktop do v1 | ADR-021 (fora do v1) | `aceita` |
+
+Objeções do Crítico:
+- C-1: duas stacks (catálogo e doc de produto) e três ADRs (011, 012, 014) sem decisão. NO-GO até D-1.
+- C-2: via B com código herdado sob PolyForm Noncommercial. NO-GO comercial até D-3.
+- C-3: Asistente no escritório antes de G-AGENT-OS e G-IA. NO-GO até RN-4 e T-8.
+
+## 12. Perguntas abertas
+
+- Q-1 (asesor): notificação de PQRS no sistema operativo e tratamento de dado pessoal (Ley 1581). Antes de DSK-03.
+- Q-2 (asesor): retenção e limpeza de cache e de dispositivo revogado. Antes de GA.
+- Q-3 (asesor): pareceres de GPL-3.0 e AGPL-3.0 do fork (ADR-021). Antes de GA da via B.
+- Q-4 (CEO): decisão de numeração sem M41 (registrar como reservado ou remover do catálogo). Antes do próximo ciclo de catálogo.
+
+## 13. Riscos e dependências
+
+1. Conflito de stack e de ADRs (011, 012, 014, 021): decidir antes do spike (D-1, D-2).
+2. Licença PolyForm Noncommercial 1.0.0 do código herdado: bloqueia uso comercial da via B (D-3).
+3. Sync de fork (G-DESKTOP-NIGHTLY-SYNC): custo de manutenção (D-4).
+4. Assinatura de build e auto-update sem política no repo (D-5).
+5. Dependência de M42 (fila e Asistente) e de M19: sem GAOS, a IA do escritório não existe (G-AGENT-OS, G-IA).
+
+## 14. Fora de escopo nesta fase
+
+Computer Use; remote desktop; cloud OpenBot e billing upstream; agentes CLI de terceiros; app de portaria; web client opcional (v2); IA no escritório antes de G-AGENT-OS e G-IA.
+
+## 15. Backlog
+
+- M40-1: decidir stack e ADR definitivo (D-1, D-2). E5 ext. Depende de G-DESKTOP-CLIENT.
+- M40-2: spikes S1–S5. E5 ext. Depende de G-DESKTOP-CLIENT e D-1.
+- M40-3: login desktop sobre `/api/auth/*` (DSK-01). E5 ext. Depende de M2 e G-TENANT.
+- M40-4: seleção de copropiedad e memberships (DSK-02, RN-2, RN-11). E5 ext. Depende de M2.
+- M40-5: notificações do sistema para PQRS, visitas e M36 (DSK-03, RN-3). E5 ext. Depende de G-DESKTOP-CLIENT.
+- M40-6: assinatura, pentest leve e política de auto-update (RN-5, RN-10). E5 ext. Depende de G-DESKTOP-CLIENT e D-5.
+- M40-7: política de sync do fork, se via B (D-3, D-4). E5 ext. Depende de G-DESKTOP-NIGHTLY-SYNC.
+- M40-8: painel Asistente (M19) e fila GAOS (DSK-04). E5 ext. Depende de G-AGENT-OS e G-IA.
+
+## Jurisdição (multi-país)
+
+- Jurisdição aplicável: `CO`.
+- Específico da Colômbia: Ley 1581/2012 (dados em dispositivo e notificação, Q-1, Q-2); `America/Bogota`; es-CO. Sem DIAN no cliente.
+- Reaproveitável em outro país: shell desktop, login por sessão, troca de copropiedad, notificações. Trocar só textos por `country_pack` e idioma.
+- Sem ramo de país no núcleo (ADR-017; `docs/architecture/multi-pais-nucleo-y-adaptadores.md`).
+- Residência de dados em dispositivo por país: `[PENDENTE-ASESOR]` antes de expansão.
