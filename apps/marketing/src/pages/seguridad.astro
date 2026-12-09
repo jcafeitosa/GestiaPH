@@ -2,18 +2,15 @@
 import PublicLayout from "@/layouts/PublicLayout.astro";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
+// Only practices implemented in the codebase. Audit trail is not implemented: do not claim it.
 const practices = [
   {
     title: "Acceso con verificación en dos pasos",
-    text: "Las cuentas pueden activar verificación en dos pasos con aplicación de autenticación o códigos de respaldo.",
-  },
-  {
-    title: "Trazabilidad",
-    text: "Cada radicado de PQRS y cada cobro queda registrado con fecha y responsable para su revisión.",
+    text: "Las cuentas pueden activar verificación en dos pasos con aplicación de autenticación.",
   },
   {
     title: "Aislamiento por copropiedad",
-    text: "Los datos de cada copropiedad están separados. Un usuario solo ve los conjuntos a los que tiene acceso.",
+    text: "Los datos de cada copropiedad están separados en la base de datos con políticas de acceso por conjunto.",
   },
   {
     title: "Tratamiento de datos personales",

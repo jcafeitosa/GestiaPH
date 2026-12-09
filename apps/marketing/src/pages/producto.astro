@@ -3,26 +3,28 @@ import PublicLayout from "@/layouts/PublicLayout.astro";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 
+// Texts limited to phrases approved in docs/product/copy-marketing-interino-es-co.md.
+// "Comunicaciones" has no approved sentence yet: CMO review pending.
 const modules = [
   {
     title: "Portería",
-    text: "Control de ingreso y correspondencia de visitantes, paquetes y proveedores en portería.",
+    text: "Conectamos portería y control de acceso con hardware compatible en pilotos — disponibilidad por modelo según certificación en laboratorio.",
   },
   {
     title: "PQRS",
-    text: "Peticiones, quejas, reclamos y sugerencias con radicado y seguimiento de plazos.",
+    text: "Trazabilidad para que su equipo revise plazos y respuestas.",
   },
   {
     title: "Comunicaciones",
-    text: "Avisos a copropietarios y residentes con registro de entrega.",
+    text: "Comunicaciones para la copropiedad.",
   },
   {
     title: "Cartera",
-    text: "Cuotas de administración, cobro en línea y recaudo trazable.",
+    text: "Cobro en línea con recaudo trazable. El comprobante de pago no reemplaza la factura electrónica DIAN salvo configuración fiscal del conjunto.",
   },
   {
     title: "Asambleas",
-    text: "Soporte documental para sesiones y actas en borrador.",
+    text: "Soporte documental para sesiones y actas en borrador — validez según decisión del conjunto y su asesoría jurídica.",
   },
 ];
 ---
@@ -32,9 +34,9 @@ const modules = [
   description="Módulos de GestiaPH para administrar portería, PQRS, comunicaciones, cartera y asambleas."
 >
   <section class="mx-auto max-w-6xl px-4 pt-20 pb-12">
-    <h1 class="max-w-3xl text-4xl font-semibold tracking-tight text-balance">Un solo lugar para administrar su copropiedad</h1>
+    <h1 class="max-w-3xl text-4xl font-semibold tracking-tight text-balance">Gestión inteligente para tu copropiedad</h1>
     <p class="mt-6 max-w-2xl text-lg text-muted-foreground text-pretty">
-      GestiaPH reúne los procesos del día a día de la propiedad horizontal con trazabilidad para administradores, consejo y copropietarios.
+      Herramientas para administradoras y conjuntos en Colombia. Trazabilidad para que su equipo revise plazos y respuestas.
     </p>
   </section>
 
