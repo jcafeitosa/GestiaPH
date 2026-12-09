@@ -88,6 +88,6 @@ Os dossiês de gates (estado canônico proposto, dono, ação externa, backlog) 
 
 ## Pendências transversais
 
-- Catálogo com IDs duplicados (M3–M11 repetidos; M15–M16, M22, M24, M30–M31 com dois significados). Canonizar antes de publicar specs como contrato.
+- IDs de catálogo: conflitos resolvidos em [catalogo-modulos.md](../programa/catalogo-modulos.md) (seção "Resoluções de IDs", D-O3(5): catálogo é fonte de IDs). Registro: [registro-conflitos/LotFontes.md](../programa/registro-conflitos/LotFontes.md). Specs que citem os IDs antigos do COO (M15–M17, M21–M26 integrações, M27–M31 marketplace) devem ser revisadas pelo dono da spec.
 - Idioma: as specs de módulo usam português/espanhol mistos; a convenção do repo (pt-BR em engenharia) não foi aplicada de forma uniforme. Padronizar em revisão.
 - Nenhuma spec tem aprovação do CEO. A aprovação de escopo e de gates segue `docs/programa/critico-consolidado.md`.

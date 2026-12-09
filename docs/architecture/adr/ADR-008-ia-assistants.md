@@ -1,6 +1,6 @@
 ---
 title: ADR-008 — IA asistida y proveedor LLM (M19)
-status: proposed
+status: accepted
 last_updated: 2026-12-08
 ---
 
@@ -8,7 +8,7 @@ last_updated: 2026-12-08
 
 ## Status
 
-**Proposed** — blocked for GA features IA-02…IA-08 until **G-IA** evidence.
+**Accepted** (CEO, `acta-adr-aceite-documental.md`) — blocked for GA features IA-02…IA-08 until **G-IA** evidence.
 
 ## Context
 

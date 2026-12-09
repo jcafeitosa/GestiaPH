@@ -1,7 +1,7 @@
 # M31 Cambio de administradora (traspaso): spec técnica
 
 Status: `bloqueado` (G-MIGRATION-ADMIN aberto; decisões D-1 a D-15 pendentes). Evidência: `spec-only`. Não há rota, job, tabela de traspaso, fixture nem teste de M31 no repo (ver seção 9).
-Jurisdição: **CO** (fase atual). Entidades com regra ou valor de jurisdição carregam `country_code`; regras legais ficam como dado em `jurisdiction_rule`; nenhuma constante de país no código proposto. Reaproveitável em outros países LATAM via `jurisdiction_rule`, exceto Brasil (exclusão).
+Jurisdição: **CO**. Entidades com regra ou valor de jurisdição carregam `country_code`; regras legais ficam como dado em `jurisdiction_rule`; nenhuma constante de país no código proposto. Brasil fora do sistema (D-O1).
 Regra de jurisdição: integração de pagamento (Wompi), fiscal (DIAN) e documento seguem [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 
 Fontes principais: [modulo-cambio-administradora](../../product/modulo-cambio-administradora.md); [catalogo-modulos](../../programa/catalogo-modulos.md) (linha 68 define M31 = cambio de administradora; linhas 220 e 284 definem M31 = transferencias y conciliación, ver D-1); [critico-consolidado](../../programa/critico-consolidado.md) (G-MIGRATION-ADMIN, linhas 69 e 122); [blueprint-tenant-rls](../../architecture/blueprint-tenant-rls.md); [modulo-cambio-contador-abogado](../../product/modulo-cambio-contador-abogado.md) (G-CAMBIO-VINCULOS, outro tema).
@@ -18,7 +18,7 @@ Público: P-ADM (copropiedad), administradora saliente, administradora entrante 
 
 | Bloqueio | Dono | Fonte | Estado |
 | --- | --- | --- | --- |
-| G-MIGRATION-ADMIN: triple consentimiento, acta adjunta, corte contable, playbook de soporte | Legal + CTO + CFO | [critico-consolidado](../../programa/critico-consolidado.md) l.69 (`en progreso`) e l.122 (`abierto`) | Bloqueia GA M31. Dictamen de asesor externo L1–L4 pendiente ([brief](../../programa/debates/brief-revision-asesor-legal-co.md) l.12) |
+| G-MIGRATION-ADMIN: triple consentimiento, acta adjunta, corte contable, playbook de soporte | Legal + CTO + CFO | [critico-consolidado](../../programa/critico-consolidado.md) l.69 (`en progreso`) e l.122 (`abierto`) → `abierto` (regra D-O3 3) | Bloqueia GA M31. Dictamen de asesor externo L1–L4 pendiente ([brief](../../programa/debates/brief-revision-asesor-legal-co.md) l.12) |
 | G-FISC: corte fiscal e emisor de facturación | CFO + CTO | [critico-consolidado](../../programa/critico-consolidado.md) l.31 | Bloqueia M31-5 |
 | G-PAY / titular Wompi: contrato y KYC del NIT de la copropiedad | CFO + CTO | [critico-consolidado](../../programa/critico-consolidado.md) l.32; [judge-avaliacao-decisoes](../../programa/judge-avaliacao-decisoes.md) D1 | Bloquea M31-6 (D-5) |
 | G-LEGAL-OPS: plazo de lectura post-corte y promesa «cero pérdida de datos» | Legal | [critico-consolidado](../../programa/critico-consolidado.md) l.43 (`abierto`) | Bloquea textos de copy y cutover (D-3) |
@@ -161,7 +161,7 @@ Decisiones (D-n):
 - D-3: ventana de lectura de la saliente: 7 días de co-visibilidad (producto l.199; ccs R3 l.229) vs 30 días post-corte (producto l.128; ccs R5; G-LEGAL-OPS) vs hypercare 14 días (producto l.211). Pendente asesor + CEO.
 - D-4: nomenclatura de estados (es-CO vs técnico `DRAFT…ACTIVE` vs diagrama `draft…closed`). Pendente CTO.
 - D-5: titular Wompi en L1: D1 (NIT de la copropiedad) vs producto l.306 («cuenta administradora o cuenta conjunto, según contrato»). Pendente CEO.
-- D-6: estado de G-MIGRATION-ADMIN: `en progreso` (l.69) vs `abierto` (l.122) en critico-consolidado. Pendente CEO (registrar corrección en el critico).
+- D-6: estado de G-MIGRATION-ADMIN: `abierto` (regra D-O3 3; conflito `en progreso` l.69 × `abierto` l.122 no critico). Resolvido. Correção do critico pelo dono do lote de critico.
 - D-7: webhook Wompi responde 200 sin persistir (ADR-002 exige persistir antes). Pendente CEO (autorizar E0; critico-consolidado l.237).
 - D-8: quórum y forma de aprobación del consejo o asamblea. `[PENDENTE-ASESOR]`.
 - D-9: emisor fiscal (NIT del conjunto vs administradora) y facturación del corte. Pendente CFO + asesor.

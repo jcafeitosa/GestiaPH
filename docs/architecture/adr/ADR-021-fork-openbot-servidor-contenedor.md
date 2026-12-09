@@ -34,6 +34,8 @@ locale: pt-BR
 4. **Negócio**: sem Postgres de negócio próprio no contêiner e sem API de negócio paralela. Dados PH passam por `apps/api` (ADR-001, RLS, `X-Coproperty-Id`).
 5. **Autenticação**: GestiaPH (Better Auth). O modo de conta OpenBot (`central-auth-manager`, `auth-api`, boat, Stripe) é desativado no fork.
 6. **Escopo funcional**: Computer Use, remote desktop, Marketplace, conectores Slack/Discord/Telegram e agentes CLI com acesso total ao host **não** entram no v1 até ADR próprio. Este ADR não autoriza mantê-los.
+
+> **Emenda (ADR-023, 2026-12-09):** exclusão de Computer Use revogada; Computer Use entra no escopo do sistema, executado no contêiner deste fork. Remote desktop, Marketplace, conectores e agentes CLI com acesso total ao host seguem fora.
 7. **Regras mantidas de ADR-014/015**: negócio só em `apps/api`; agentes integram por MCP/HTTP (ADR-016) com `coproperty_id` obrigatório em tools mutáveis; Orca continua excluído.
 8. **Licença**: o código herdado do upstream permanece sob PolyForm Noncommercial 1.0.0 e o uso comercial exige licença comercial do titular original (upstream; `apps/auth-api`, licenças e planos). Não há base legal para relicenciar esse código como MIT. O código escrito pelo GestiaPH no fork pode ser MIT somente se o fork separar claramente o código próprio do herdado; essa divisão é opção pendente, ainda não decidida. Os avisos legais do fork (`LICENSE`, `NOTICE`, `CLA.md`, `electron-builder.yml`) foram trocados para GestiaPH por decisão do usuário (2026-12-08). O usuário afirmou possuir as confirmações legais para manter o titular GestiaPH; esses documentos ainda não estão referenciados neste ADR. Os componentes GPL-3.0 (Sunshine e Moonlight, `native-runtime.lock.json`) e AGPL-3.0 (trechos do Baileys em `packages/whatsapp`) são mantidos e não são removidos; a distribuição deles junto com o restante exige revisão jurídica antes de GA.
 
@@ -57,5 +59,4 @@ locale: pt-BR
 - Escopo v1 (funções a desativar e a substituir).
 - Nome da imagem, registry e organização.
 - Licença comercial do titular original do código herdado ou decisão de não usar o código herdado (bloqueia GA).
-- Aprovação do CEO para passar a `accepted` (este ADR substitui a exclusão de OpenBot no ADR-014).
 - Parecer jurídico sobre distribuição de PolyForm NC, GPL-3.0 e AGPL-3.0 junto com código MIT.

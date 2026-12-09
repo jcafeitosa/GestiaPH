@@ -4,7 +4,7 @@ ID provisório, pendente CEO (D-R1). Não reutilizar IDs existentes: M1–M48 es
 
 Status de evidência: `spec-only` (nenhuma tabela, rota, contrato ou tela de locação existe; ver §9).
 Status de preparação: `bloqueado` (gates G-TENANT, G-PAY, G-FISC, G-LEGAL-ESIGN e decisões D-1 a D-20 pendentes).
-Jurisdição aplicável: `CO` (primeira implementação). Expansão prevista para América Latina exceto Brasil; ver §8 e [README](README.md), seção «Jurisdição (multi-país)».
+Jurisdição aplicável: `CO` (única implementação). Brasil fora do sistema (D-O1). Demais países não decididos (D-J1); ver §8 e [README](README.md), seção «Jurisdição (multi-país)».
 
 Fontes:
 - [Análise de receitas do condomínio](../../programa/analise-receitas-condominio.md), lacunas R2 (vagas extras) e R3 (locação de bens comuns a terceiros); proposta de módulo M51 e decisões D-R1 a D-R6.
@@ -274,7 +274,7 @@ Integrações:
 
 ## Jurisdição (multi-país)
 
-Jurisdição aplicável: `CO`, primeira implementação. Expansão para América Latina exceto Brasil (`BR`) exige ADR própria e revisão de gates legais por país ([README](README.md), seção «Jurisdição (multi-país)»).
+Jurisdição aplicável: `CO`, única implementação. Brasil fora do sistema (D-O1). Outros países exigem ADR própria e revisão de gates legais por país (D-J1; [README](README.md), seção «Jurisdição (multi-país)»).
 
 **Específico da Colômbia, não reutilizável sem adaptação:**
 - Ley 675 de 2001 (propiedad horizontal): uso de bien común, destino da receita e aprovação. Artigos e regra: `[PENDENTE-ASESOR]` (Q-1, Q-4, Q-6).

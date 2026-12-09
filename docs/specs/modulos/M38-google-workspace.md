@@ -2,7 +2,7 @@
 
 Status de evidência: `spec-only`. Sem código de OAuth, Gmail, Calendar ou Drive.
 Status de preparação: `bloqueado` (G-GOOGLE-WORKSPACE aberto; D-1, D-2, D-4 (L1), D-5, D-6, D-8 e D-9 a D-14 pendentes).
-Jurisdição aplicável: `CO` (fase atual). Ver "## Jurisdição (multi-país)".
+Jurisdição aplicável: `CO`. Ver "## Jurisdição (multi-país)".
 
 Evidência verificada:
 - `grep -rln "googleapis\|google-auth\|gmail\|accounts.google" apps packages` (sem `node_modules`) retorna vazio.

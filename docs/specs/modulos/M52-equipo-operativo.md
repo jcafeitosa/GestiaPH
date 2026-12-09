@@ -2,7 +2,7 @@
 
 Status de evidência: `spec-only` (nenhuma tabela, rota ou contrato de pessoal de M52 existe; ver seção 9).
 Status de preparação: `bloqueado` (gates G-RH-LABORAL, G-RH-TIME-ENGINE, G-RH-PAYROLL-EXPORT, G-DPA-GEO, G-DPA-BIO-STAFF, G-TENANT e decisões D-1 a D-39 pendentes CEO/asesor).
-Jurisdição: `CO` (primeira implementação). Expansão prevista: toda a América Latina exceto Brasil. Regras de país são dado por `country_code` (`jurisdiction_rule`/`country_pack`), nunca constante de código.
+Jurisdição: `CO` (única implementação). Brasil fora do sistema (D-O1). Demais países não decididos (D-J1). Regras de país são dado por `country_code` (`jurisdiction_rule`/`country_pack`), nunca constante de código.
 Épica: `pendente CEO` (D-1; o catálogo não contém M52).
 Producto fonte: [modulo-personal-colaboradores.md](../../product/modulo-personal-colaboradores.md). Departamento: [departamento-rh-recursos-humanos.md](../../product/departamento-rh-recursos-humanos.md) (DPT-05).
 
@@ -50,7 +50,7 @@ Convenção: "planeado" = não existe no código. Valor ou regra sem fonte = `[P
 
 | ID | Bloqueio | Efecto en M52 | Fuente | Estado |
 |---|---|---|---|---|
-| G-TENANT | RLS por `coproperty_id` em tabelas de domínio não implementado; teste de fuga cruzada pendente | Bloqueia qualquer tabela de pessoal e GA | [critico-consolidado.md](../../programa/critico-consolidado.md) (`:25`, `:109`) | `en progreso` (conflito de estado com `:327`, ver C-5) |
+| G-TENANT | RLS por `coproperty_id` em tabelas de domínio não implementado; teste de fuga cruzada pendente | Bloqueia qualquer tabela de pessoal e GA | [critico-consolidado.md](../../programa/critico-consolidado.md) (`:25`, `:109`, `:327`) | `abierto` (D-O3: `:327` é `abierto`; `:25`/`:109` dizem `en progreso`; sem dossiê datado, vale o mais restritivo) |
 | G-RH-LABORAL | Copy de UI e exports sem prometer nómina ou PILA substituta | Bloqueia GA de DPT-05 e de M52 | [critico-consolidado.md](../../programa/critico-consolidado.md) (`:57`); [debate-chro](../../programa/debates/debate-chro.md) R5 | `abierto` |
 | G-RH-EVAL | Sem copy comercial de "evaluación" até documento de copy aprovado (P3 da fonte de produto) | Bloqueia GA da avaliação (RN-6, RN-7) | `critico-consolidado.md` (`:58`) | `abierto` |
 | G-RH-TIME-ENGINE | Motor de tempo laboral (pack CST + Ley 2101) aprovado por Legal | Bloqueia qualquer cálculo de jornada usado para cobertura | `critico-consolidado.md` (`:61`); [ADR-007](../../architecture/adr/ADR-007-colombian-labor-time-engine.md) | `en progreso` |
@@ -60,7 +60,7 @@ Convenção: "planeado" = não existe no código. Valor ou regra sem fonte = `[P
 | ADR-001 | RLS em todas as tabelas de domínio; `coproperty_id` como chave de tenant | Base de isolamento, inclusive de `management_company` (C-4) | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) | `accepted` |
 | D-1 | ID M52 e colisões de catálogo | Nome de tabela e de módulo | Seção 11.2 | `pendente CEO` |
 | D-2 | Dono do cadastro do administrativo de administradora | Modelo de `staff_members` e RBAC | Seção 11.2 | `pendente CEO` + `pendente asesor` |
-| G-AGENT-OPS | Mandato, `ApprovalRequest` e kill switch por módulo e tenant não implementados | Bloqueia qualquer agente de M52 (seção 3.3) | [critico-consolidado.md](../../programa/critico-consolidado.md) (`:74`); [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) | `en progreso` (conflito com `aberto` em [cluster-agentes-integracoes.md](../../programa/gates/cluster-agentes-integracoes.md) `:13`) |
+| G-AGENT-OPS | Mandato, `ApprovalRequest` e kill switch por módulo e tenant não implementados | Bloqueia qualquer agente de M52 (seção 3.3) | [critico-consolidado.md](../../programa/critico-consolidado.md) (`:74`); [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) | `abierto` (D-O3: sem dossiê datado; `cluster-agentes-integracoes.md:13` também `aberto`; `critico-consolidado.md:74` diz `en progreso`) |
 | G-AGENT-OS | Sem `AiRun` nem `ToolCall` em código | Bloqueia a trilha de agente (seção 4.4) | `critico-consolidado.md` (`:36`); [M42-agent-os.md](M42-agent-os.md) | `abierto` |
 | ADR-019 §3 | Ações HUMAN_ONLY: firma com validez legal (G-LEGAL-ESIGN), presencia física (G-OPS), queja formal (G-SAC-TIER), contratación de terceros (CFO) | Limita o que o agente executa (seção 4.3) | [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) | `accepted` |
 | D-16 | Proposta de ADR "Agentes como colaboradores" (não accepted): modelo de agente como colaborador, RBAC e expediente | Modelo de `staff_members` (`employment = agent`), RBAC e fluxo de afastamento e desligamento | Seção 11.2 | `pendente CEO` + CHRO + Legal + CTO |
@@ -469,7 +469,7 @@ Jurisdição aplicável: `CO`.
 - `America/Bogota`; textos de UI em es-CO (`apps/web/src/locales/es-CO.ts:90-92`).
 - Agente como colaborador: nenhum artigo citado; base trabalhista, responsabilidade do supervisor humano e de quem contrata o agente: `[PENDENTE-ASESOR]` (Q-8).
 
-**Reaproveitável em outros países de LatAm (exceto Brasil):**
+**Reaproveitável em outros países (D-J1; Brasil fora do sistema, D-O1):**
 
 - Modelo `staff_members`, `staff_assignments`, `staff_teams`, `staff_role_catalog`, escala, competências e avaliação: sem constante de país.
 - Catálogo de roles, requisitos de cobertura, competências e rubricas: dado por `country_code`.
@@ -627,7 +627,7 @@ Conclusão: divergências em D-20 (atendimento humano), D-22 e D-23 (horário e 
 - **Avaliação:** produto define `PerformanceReview` (linha 52) e `VendorScorecard` para vendor. Fronteira com M24: RN-6.
 - **Gates:** G-TENANT com estado `en progreso` (`critico-consolidado.md:25`, `:109`) e `abierto` (`:327`). Ver C-5 de M23.
 - **Produto:** o documento `modulo-personal-colaboradores.md` repete linhas (ex.: linhas 44–45, 50–53) e declara "Tabla de Turnos … festivos CO" sem fonte; tratados como `[PENDENTE-ASESOR]`.
-- **Agentes:** G-AGENT-OPS `en progreso` (`critico-consolidado.md:74`) × `aberto` (`gates/cluster-agentes-integracoes.md:13`). Para M52, vale `en progreso` sem implementação; D-14 e D-15.
+- **Agentes:** G-AGENT-OPS `abierto` (`gates/cluster-agentes-integracoes.md:13`) × `en progreso` (`critico-consolidado.md:74`). D-O3: sem dossiê datado, vale `abierto`. D-14 e D-15.
 - **HUMAN_ONLY:** desligamento, sanción e dictamen laboral não estão no ADR-019 §3. D-11 a D-13 (propostas de emenda).
 - **Agente × roles.ts:** o pedido trata agente como colaborador com cargo e Role; `roles.ts` não tem Role de agente, e a versão anterior de §3.3 dizia que agente não é Role. Atualizado para colaborador; D-16, D-17. Sem escolha silenciosa.
 - **Agente × M39:** produto e M39 tratam todo colaborador como marcação; agente 24/7 não tem marcação (RN-17). M39 não se aplica a agente; depende de M39 atualizar o escopo (D-16).
@@ -638,7 +638,7 @@ Conclusão: divergências em D-20 (atendimento humano), D-22 e D-23 (horário e 
 - **Pânico: "123".** `debate-cso.md` L263 (R4, "Ligação 123 opcional") × M21 RN-04 (L89, sem despacho). D-31.
 - **Pânico: tópico MQTT.** M12 `gestiaph/{coproperty_id}/security/alarm/{device_id}` (L172) × debate-cto R4 `porteria/{gate_id}` (M3 D-3). Usa-se o tópico de M12 até D-3.
 - **MQTT anônimo.** `infra/mqtt/mosquitto.conf:2` (`allow_anonymous true`) × D5 e ADR-004 (M3 L194). Bloqueia o dispositivo (RN-28).
-- **Status do debate.** `debate-cso.md` com front matter `draft` × decisão de Rodada 1 usada como `accepted` (M21 RN-05, RN-06). Citar com cuidado.
+- **Status do debate.** `debate-cso.md` tem front matter `draft`. D-O3: debate é rascunho; M21 RN-05 e RN-06 não o citam como `accepted`.
 
 ### 11.4 Crítico (C-n)
 

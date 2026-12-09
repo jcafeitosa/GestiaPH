@@ -17,12 +17,13 @@ Fontes de produto: [modulo-portal-proveedor-cotizaciones.md](../../product/modul
 
 | Gate | Estado (`critico-consolidado.md`) | Efeito neste módulo | Evidência |
 | --- | --- | --- | --- |
-| G-TENANT | `en progreso` (`:25`); `abierto` na tabela de hitos (`:327`) | Isolamento de convocatórias e propostas entre tenants; sem RLS de domínio não há GA | `.github/workflows/ci.yml:63` (job `tenant-rls`) |
+| G-TENANT | `abierto` (D-O3: `:25` diz `en progreso`; `:327` `abierto`) | Isolamento de convocatórias e propostas entre tenants; sem RLS de domínio não há GA | `.github/workflows/ci.yml:63` (job `tenant-rls`) |
 | G-VENDOR-PORTAL | `doc cumplido` (`:48`) | Documento de produto aceito; GA exige token + sobre cerrado + M32-B | [modulo-portal-proveedor-cotizaciones.md](../../product/modulo-portal-proveedor-cotizaciones.md) |
 | G-LEGAL-ESIGN | `abierto` (`:50`) | Propuesta com valor jurídico de assinatura bloqueada até decisão | [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) §3 |
 | G-COMPLIANCE-AUDIT | `en progreso` (`:79`) | Trilha append-only da apertura depende do controle de auditoria | `critico-consolidado.md:79` |
 | G-FIN-RECON | `doc cumplido` (`:45`) | Não bloqueia M43 diretamente; referência para pagamento posterior (M24/M35) | `critico-consolidado.md:45` |
 | D-1, D-3 | `pendente CEO` (seção 11) | Rota da API e regra de apertura sem decisão | seção 11 |
+| G-VENDOR-PII | `abierto` (defeito de código, D-O4: correção é item de gate, não edição de spec; dono CTO) | `GET /v1/public/vendor-bids/:token` retorna `coproperty_id` no stub; remover antes de GA | `apps/api/src/app.ts:174-175`; `apps/api/src/modules/procurement/handlers.ts:3` |
 
 ## 3. Atores e permissões
 
@@ -95,10 +96,9 @@ Rota real e planejada. Divergência de rota registrada (D-1).
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros | Observação |
 | --- | --- | --- | --- | --- | --- | --- |
-| GET | `/v1/public/vendor-bids/:token` (real, `apps/api/src/app.ts:174-175`) | sem sessão (token) | — | 200 `{title, closes_at, coproperty_id, _note}` | 404 `bid_not_found` | stub; retorna `coproperty_id`, dado a remover em GA |
-| GET | `/v1/public/vendor-bid/:token` (doc) | sem sessão | — | 200 convocatoria | 404 `bid_not_found` | **D-1**: singular na doc, plural no código |
+| GET | `/v1/public/vendor-bids/:token` (real, `apps/api/src/app.ts:174-175`) | sem sessão (token) | — | 200 `{title, closes_at, coproperty_id, _note}` | 404 `bid_not_found` | stub; retorna `coproperty_id` (G-VENDOR-PII) |
 | POST | `/v1/vendor-invitations` | admin_ph | `scope_title`, `contact_email`, `closes_at` | 201 `vendor_invitation` (sem token em claro na listagem) | 403 `forbidden_role`; 422 | planejado, E4 |
-| POST | `/v1/public/vendor-bid/:token/submit` | sem sessão (token) | `amount_cop`, `document_ref` | 201 `vendor_bid` | 404 `bid_not_found`; 409 `already_submitted`; 422 | `Idempotency-Key` obrigatório (proposta é oferta financeira) |
+| POST | `/v1/public/vendor-bids/:token/submit` | sem sessão (token) | `amount_cop`, `document_ref` | 201 `vendor_bid` | 404 `bid_not_found`; 409 `already_submitted`; 422 | `Idempotency-Key` obrigatório (proposta é oferta financeira) |
 | POST | `/v1/vendor-bids/:id/opening` | presidente ou secretario, em dupla | `opener_role_a`, `opener_role_b` | 200 `bid_opening` | 403 `forbidden_role`; 409 `dual_approval_required` | `Idempotency-Key` obrigatório; D-3 |
 
 Erros de domínio seguem `forbidden_role`, `human_only_action` (M53 §6) quando agente tentar ação `HUMAN_ONLY`.
@@ -129,7 +129,7 @@ Payload sem `amount_cop` nem `contact_email` (RN-2; PII).
 - **Reaproveitável:** modelo de convocatória por token, sobre cerrado, apertura com dupla e trilha de auditoria.
 - **Variável por país:** moeda, identificação fiscal do proveedor (NIT em CO), autoridade de proteção de dados, regime de validade eletrônica. Nenhuma regra assume COP ou NIT como universal.
 - **Dados de residentes e fornecedores de outros países:** residência e transferência internacional `[PENDENTE-ASESOR]` por país, antes de qualquer expansão.
-- **Brasil:** fora do sistema (D-8); nenhum campo ou regra brasileira.
+- **Brasil:** fora do sistema (D-O1); nenhum campo ou regra brasileira.
 - **País via pacote:** [ADR-017](../../architecture/adr/ADR-017-external-services-mcp-adapters.md); [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 
 ## 9. Estado real no repo
@@ -181,14 +181,14 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | Rota pública: singular ou plural, uma só | `app.ts:174` vs doc | pendente CEO |
+| D-1 | Rota pública: singular ou plural, uma só | `app.ts:174` vs doc | `pendente CEO` (doc adota plural = código; confirmação do dono) |
 | D-2 | Emissão de convocatória: somente admin_ph | `modulo-portal-proveedor-cotizaciones.md` | aceita |
 | D-3 | Apertura: dois papéis distintos do consejo (presidente e secretario) | M32-B; M53 RN-11 | pendente CEO + asesor |
 | D-4 | Token 30 dias, uso único | `modulo-portal-proveedor-cotizaciones.md` | aceita |
 | D-5 | Dados bancários fora do portal; cadastro e pagamento separados | `mapa-superficies-fraude.md:214`; M53 RN-1, RN-3 | aceita |
 | D-6 | Proposta aceita gera registro M24 e não pagamento | `modulo-portal-proveedor-cotizaciones.md` (doc exclui pagamento) | aceita |
 | D-7 | Login de proveedor e portal autenticado fora do módulo | `modulo-portal-proveedor-cotizaciones.md`; §1 | `pendente CEO` |
-| D-8 | Brasil fora do sistema; demais países por pacote de país | Jurisdição desta spec; ADR-017 | `aceita` |
+| D-8 | Brasil fora do sistema (D-O1); demais países por pacote de país | Jurisdição desta spec; ADR-017; D-O1 | `aceita` |
 
 ## 12. Perguntas abertas
 
@@ -209,7 +209,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 ## 14. Fora de escopo do sistema
 
 - Login do proveedor e portal autenticado (D-7).
-- Brasil (D-8).
+- Brasil (D-O1).
 
 ## 15. Backlog
 

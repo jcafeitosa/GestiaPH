@@ -20,7 +20,7 @@ Termos de produto em es-CO (administrador, consejo, residente, copropietario, cu
 
 **Dependência de ADR-020.** Envelope, outbox e `processed_event` estão em `proposed` (`ADR-020…md:20,31`; G-COMMS-PLATFORM `propuesto`, `critico-consolidado.md:75`). Todos os eventos do §5 dependem dele.
 
-**Jurisdição.** Plataforma para América Latina exceto Brasil; fase atual Colombia. País é dado (`country_code`, country pack `multi-pais…md:46–65`, `jurisdiction_rule` `multi-pais…md:40`), nunca constante de código. Brasil só como exclusão (`multi-pais…md:94–98`).
+**Jurisdição.** Escopo: Colômbia, única implementação; outros países seguem D-J1 (não decidido). País é dado (`country_code`, country pack `multi-pais…md:46–65`, `jurisdiction_rule` `multi-pais…md:40`), nunca constante de código. Brasil fora do sistema (D-O1); guarda em `multi-pais…md` §7 (mecanismo: D-J3).
 
 ---
 

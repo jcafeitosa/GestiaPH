@@ -2,7 +2,7 @@
 
 Status de evidência: `spec-only`. Nada de M22 está implementado no repo (seção 9).
 Status de preparação: `bloqueado` (gates G-LEGAL-OPS, G-LEGAL-COBRANZA e G-LEGAL-MSA sem dictamen; D-1 a D-14 pendentes; ver seção 2).
-Jurisdição: `CO` (Colômbia). Brasil fica fora do produto (`exceto Brasil`); nenhum requisito, termo ou integração brasileira.
+Jurisdição: `CO` (Colômbia). Brasil fora do sistema (D-O1); nenhum requisito, termo ou integração brasileira.
 Épica: `E6 ext.` segundo `docs/programa/catalogo-modulos.md:59,109`; a spec anterior dizia `E5 ext.` (D-1).
 Estado de produto: `accepted` (`docs/product/modulo-gestion-juridica.md:3`; `docs/product/modulo-dashboard-asesoria-juridica-cobranza.md:3,10`).
 
@@ -37,10 +37,10 @@ Público: administrador PH (DB-B), director L1 (DB-A), consejo (lectura de exped
 | Gate / dependência | Estado | Fonte | Efeito em M22 |
 | --- | --- | --- | --- |
 | G-LEGAL-OPS (tipos de expediente, comparendos, plantillas sem sobrepromesa) | `abierto` | `docs/programa/critico-consolidado.md:43` | Bloqueia GA de M22 e M25. Bloqueia M22-2. |
-| G-LEGAL-COBRANZA (L1 vs L2, honorarios com tope, judicial com acta, sin "recuperación garantizada") | `en progreso` (conflito, D-4) | `critico-consolidado.md:44` | Bloqueia GA do centro jurídico (M22/M8). Bloqueia M22-4 e M22-6. |
+| G-LEGAL-COBRANZA (L1 vs L2, honorarios com tope, judicial com acta, sin "recuperación garantizada") | `abierto` (D-O3(2); `en progreso` em `critico-consolidado.md:44`, `abierto` em cluster jurídico-privacidade:27) | `docs/programa/critico-consolidado.md:44` | Bloqueia GA do centro jurídico (M22/M8). Bloqueia M22-4 e M22-6. |
 | G-LEGAL-MSA (contrato de servicios; cláusulas de encargado de tratamiento) | `abierto` | `critico-consolidado.md:28` | Bloqueia vendas B2B e acesso de abogado a dados. Bloqueia M22-4. |
 | G-LEGAL-COMMS-HORARIO (franjas de contacto Ley 2300 para cobranza) | `abierto` | `critico-consolidado.md:77` | Bloqueia qualquer código de contato de cobranza (R50). |
-| G-TENANT (RLS por tenant) | `en progreso` | `critico-consolidado.md:25` | Bloqueia M22-1 (ADR-001). |
+| G-TENANT (RLS por tenant) | `abierto` (D-O3(2); `en progreso` em `critico-consolidado.md:25` sem dossiê datado) | `critico-consolidado.md:25, :327` | Bloqueia M22-1 (ADR-001). |
 | G-AGENT-OPS (operação por agente, ADR-019) | `en progreso` | `critico-consolidado.md:74`; `docs/architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md` | Cobrança operada por agente só após ADR-019 aplicada a M22. |
 | M16 (documentos) | planejado | `docs/specs/modulos/M16-documentos-contratos.md` | Adjuntos, actas e export (M22-5). |
 | M10 (asambleas) e M36 (aprobaciones) | planejado | `docs/specs/modulos/M10-asambleas.md`, `docs/specs/modulos/M36-firma-aprobaciones.md` | Fonte da acta que autoriza judicial (M22-6). |
@@ -157,10 +157,10 @@ Específico da Colômbia (dado `CO` ou texto de locale, nunca código):
 - Faturação e fiscal de honorarios (DIAN via `FiscalDocumentProvider`; ADR-003): [PENDENTE-ASESOR].
 - Residência de dados: D-J5 (`multi-pais…md:128`).
 
-Reaproveitável em outros países da América Latina (exceto Brasil):
+Reaproveitável em outros países da América Latina (Brasil fora do sistema, D-O1):
 - Tipos de expediente, estados, `radicado`, histórico inmutable, RLS, eventos, export ZIP, idempotência, alertas por ventana.
 - Qualquer país novo entra com `country_pack` e linhas em `jurisdiction_rule`, sem alteração do núcleo (multi-país §6).
-- Guarda de Brasil: `country_code = 'BR'` rejeitado na criação (D-J3; T-7).
+- Guarda de Brasil: `country_code = 'BR'` rejeitado na criação (D-O1; antes D-J3; T-7).
 
 Não funcional:
 - Export ZIP é job assíncrono (202), com link assinado de vida curta (proposta, D-12).
@@ -195,7 +195,7 @@ Dados de teste são fixtures rotuladas como `fixture`. Nenhum teste lê valor de
 | T-4 | Export | Cada documento do ZIP contém o disclaimer (`dashboard…md:130`) | M16, Q-6 |
 | T-5 | Tenant | Admin da copropiedad A não lê expediente da B; L1 sem contrato ativo não lê copropiedad | G-TENANT |
 | T-6 | Copy | Nenhum texto de es-CO do centro jurídico contém "garantizada" ou "recuperación garantizada" | G-LEGAL-MKT |
-| T-7 | Guarda | `country_code = 'BR'` é rejeitado na criação de `legal_case` | D-J3 |
+| T-7 | Guarda | `country_code = 'BR'` é rejeitado na criação de `legal_case` | D-O1 (antes D-J3) |
 | T-8 | Franjas | Contato de cobrança fora de `cobranza.contact.window` é recusado | G-LEGAL-COMMS-HORARIO (R50) |
 | T-9 | Auditoria | UPDATE e DELETE em `legal_case_event` são recusados | M34 |
 | T-10 | Idempotência | Dois `POST …/charges` com mesma `Idempotency-Key` geram um único cargo | G-PAY |
@@ -230,17 +230,17 @@ Decisões (D-n):
 | ID | Decisão | Dono | Estado |
 | --- | --- | --- | --- |
 | D-1 | Épica do M22: `E6 ext.` (`catalogo-modulos.md:59,109`) ou `E5 ext.` (spec anterior). | CEO | `pendente CEO` |
-| D-2 | ID M22: "Gestión jurídica" (`catalogo-modulos.md:59`) × "Pasarela" (`:252`) × "Bitácora operativa" (`debate-cso.md:15`). | CEO | `pendente CEO` |
+| D-2 | ID M22: `catalogo-modulos.md:59` (gestión jurídica) vence; pasarela (`:271`) → INT-* (Pasarela); "Bitácora operativa" (`debate-cso.md:15`) → M21 (D-O3(4)). | D-O3(4) | `resolvido` |
 | D-3 | Rotas do centro jurídico: `/centro-juridico` (catálogo) × `/director/centro-juridico` e `/admin/centro-juridico` (produto). | CTO + CPO | `pendente CEO` |
-| D-4 | Estado de G-LEGAL-COBRANZA (`en progreso` × `abierto`) e de G-LEGAL-MKT entre as duas tabelas de `critico-consolidado.md`. | CEO | `pendente CEO` |
-| D-5 | Modo de proveedor A/B/C e política de cobro judicial com acta. | CEO + CCO | `pendente CEO` |
-| D-6 | Roles `legal_ops_l1`, `legal_external` e `consejo` ausentes de `roles.ts`. | CTO + CEO | `pendente CEO` |
+| D-4 | Estado de G-LEGAL-COBRANZA e de G-LEGAL-MKT entre as tabelas de `critico-consolidado.md`: `abierto` (D-O3(2), sem dossiê datado; regra mais restritiva). | D-O3(2) | `resolvido` |
+| D-5 | Modo de proveedor A/B/C e política de cobro judicial com acta. `[INFERÊNCIA]` (sem fonte citada). | CEO + CCO | `pendente CEO` |
+| D-6 | Roles `legal_ops_l1`, `legal_external` e `consejo` ausentes de `roles.ts`. Defeito de código (D-O4): item de gate, sem edição de código. | CTO + CEO | `pendente CEO` |
 | D-7 | Export ZIP inclui bitácoras M21 (controle de acesso); termo `radicado` colide com incidente de M21. | CSO | `pendente CSO` |
 | D-8 | Ventanas 90/60/30 são de produto, não plazos legais; texto "Verificar con asesor jurídico" (RN-4). | Asesor CO (via Legal) | `pendente asesor` |
 | D-9 | Honorarios com tope: base, moeda do `country_pack` e faturação por provedor. | CFO | `pendente CFO` |
 | D-10 | Exclusões da §14 (asesoría automatizada, embargo simulado, scoring externo, "Cumple Ley 675", presentación en juzgados) como exclusões permanentes do sistema. | CEO + Legal | `pendente CEO` |
 | D-11 | Retenção e custódia de expedientes judiciais e de convivência (Q-9). | Asesor CO + DP | `pendente asesor` |
-| D-12 | Export com link assinado de vida curta; `platform_operator` sem acesso a conteúdo (proposta). | CEO + SA | `pendente CEO` |
+| D-12 | Export com link assinado de vida curta; `platform_operator` sem acesso a conteúdo (proposta; `[INFERÊNCIA]`). | CEO + SA | `pendente CEO` |
 | D-13 | Certificação de administradora ou de abogado fora do sistema (M28 não certifica; `debate-legal.md:213`). | CEO | `pendente CEO` |
 | D-14 | Cobro automático em conta sem mandato expreso do residente fora do sistema. | CEO + Legal | `pendente CEO` |
 

@@ -2,7 +2,7 @@
 
 Status de evidência: `spec-only`. Não existe código de pantallas, listas de reprodução, reproductor nem CMS.
 Status de preparação: `bloqueado` (G-MEDIA, G-ADS, G-LEGAL-MKT, G-HW-OEM, G-TENANT; D-1 a D-7, D-10 e D-11 pendentes; ver §2 e §11).
-Jurisdição aplicável: `CO` (pacote de país inicial). Expansão à América Latina, exceto Brasil; ver §8, subseção "Jurisdição (CO) e reutilização".
+Jurisdição aplicável: `CO` (pacote de país inicial). Expansão à América Latina por pacote de país; Brasil fora do sistema (D-O1); ver §8, subseção "Jurisdição (CO) e reutilização".
 
 Fonte de produto: [modulo-medios-indoor.md](../../product/modulo-medios-indoor.md). Linha no catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (linha 57: P2, "1 pantalla demo"; E2 ext., E6 ext., UX-D9).
 
@@ -37,9 +37,9 @@ Público: admin PH, consejo, diretor da administradora (portfólio, somente leit
 | --- | --- | --- | --- | --- |
 | **G-MEDIA** | `abierto` | **Conflito (D-1)**: CCO + Legal + CPO ([critico-consolidado.md:42](../../programa/critico-consolidado.md)); CCO + Integrações (`:95`); Legal + CPO (`:118`) | Bloqueia o GA do M20 e a venda de receita por telas. Critérios: tela piloto, 2 semanas de lista editorial, anexo de hardware com proibição de RTB, consejo informado, limite de 1/10 | `critico-consolidado.md:42,95,118`; [debate-cco-detalle-es-co.md](../../programa/debates/debate-cco-detalle-es-co.md) |
 | **G-ADS** | `abierto` | **Conflito (D-2)**: Legal + CMO + CPO (`critico-consolidado.md:68`); CCO + CMO + Legal (`:94`) | Bloqueia qualquer slot patrocinado (capa C) e o GA do M29–M30 | [modulo-plataforma-publicidad-ads.md](../../product/modulo-plataforma-publicidad-ads.md) (seção "Programática y M20") |
-| **G-LEGAL-MKT** | `en progreso` / `abierto` (**conflito D-3**) | CMO + Legal ext. | Copy público da proibição («sin subastas de anuncios») sem aprovação | `critico-consolidado.md:27` (`en progreso`), `:82` (`abierto`) |
-| **G-HW-OEM** | `en progreso` / `abierto` (**conflito D-3**) | Integrações + CTO | Capa B e reprodutor de hardware partner | `critico-consolidado.md:34` (`en progreso`), `:89` (`abierto`); [M12-iot-mqtt.md](M12-iot-mqtt.md) §2 |
-| **G-TENANT** | `en progreso` | CTO | Sem RLS por `coproperty_id` não há tabelas do M20 em produção | `critico-consolidado.md:25`; [M12-iot-mqtt.md](M12-iot-mqtt.md) §2 |
+| **G-LEGAL-MKT** | `abierto` (D-O3(2); `en progreso` em `critico-consolidado.md:27` sem dossiê datado) | CMO + Legal ext. | Copy público da proibição («sin subastas de anuncios») sem aprovação | `critico-consolidado.md:27`, `:82` |
+| **G-HW-OEM** | `abierto` (D-O3(2); `en progreso` em `critico-consolidado.md:34` sem dossiê datado) | Integrações + CTO | Capa B e reprodutor de hardware partner | `critico-consolidado.md:34`, `:89`; [M12-iot-mqtt.md](M12-iot-mqtt.md) §2 |
+| **G-TENANT** | `abierto` (D-O3(2); `en progreso` em `critico-consolidado.md:25` sem dossiê datado) | CTO | Sem RLS por `coproperty_id` não há tabelas do M20 em produção | `critico-consolidado.md:25`; [M12-iot-mqtt.md](M12-iot-mqtt.md) §2 |
 | **ADR-004** (adaptadores OEM) | `accepted` (CEO); implementação condicionada a G-HW-OEM | CTO | Define o MQTT de produção: autenticação por agente, ACL por `coproperty_id`, sem `allow_anonymous` | [ADR-004-access-oem-adapters.md](../../architecture/adr/ADR-004-access-oem-adapters.md) |
 | **D5 MQTT produção** | Aprovado pelo Judge; execução pendente do CTO | CTO | Sem anônimo e ACL deny-by-default antes do primeiro reprodutor real ou piloto | [decisoes-pendentes-integracoes.md:14](../../programa/decisoes-pendentes-integracoes.md) |
 
@@ -185,7 +185,7 @@ Correção: a versão anterior deste spec citava `docs/engineering/integracion-h
 
 ### Jurisdição (CO) e reutilização
 
-Jurisdição aplicável: `CO` (fase atual). A expansão à América Latina, exceto Brasil (`BR`), exige ADR própria e revisão dos gates legais por país ([README](README.md), seção "Jurisdição (multi-país)").
+Jurisdição aplicável: `CO` (fase atual). A expansão à América Latina por pacote de país exige ADR própria e revisão dos gates legais por país; Brasil fora do sistema (D-O1) ([README](README.md), seção "Jurisdição (multi-país)").
 
 Específico da Colômbia (não reutilizável sem adaptação):
 - Lei 675 de 2001 (propriedade horizontal): uso de áreas comuns para publicidade e aprovação do consejo. `[PENDENTE-ASESOR]` (Q-3).
@@ -258,7 +258,7 @@ Decisões:
 | --- | --- | --- | --- |
 | D-1 | Owner de G-MEDIA: CCO + Legal + CPO (`critico-consolidado.md:42`) vs CCO + Integrações (`:95`) vs Legal + CPO (`:118`). | conflito entre fontes | `pendente CEO` |
 | D-2 | Owner de G-ADS: Legal + CMO + CPO (`:68`) vs CCO + CMO + Legal (`:94`). | conflito entre fontes | `pendente CEO` |
-| D-3 | Estado de G-LEGAL-MKT (`en progreso` em `:27`, `abierto` em `:82`) e de G-HW-OEM (`en progreso` em `:34`, `abierto` em `:89`). | conflito entre fontes | `pendente CEO` |
+| D-3 | Estado de G-LEGAL-MKT e de G-HW-OEM: `abierto` (D-O3(2), sem dossiê datado; regra mais restritiva). | D-O3(2) | `resolvido` |
 | D-4 | Limite v1 de 1 slot patrocinado a cada 10 peças editoriais (RN-3). Decisão do CCO em debate; não há ratificação do CEO no registro. | `debate-cco-detalle-es-co.md` Rodada 5 | `pendente CEO` |
 | D-5 | Emergência: quem a dispara (somente admin PH ou com PIN do consejo) e se exige registro em ata. | `modulo-medios-indoor.md` (emergência interrompe a lista) | `pendente CEO` |
 | D-6 | Prefixo do tópico MQTT: `gestiaph/{coproperty_id}/indoor/{player_id}/health` (M12) vs `…/indoor/{player_id}/health` (produto, sem tenant). Prefixo de tenant necessário por G-TENANT. | conflito entre fontes | `pendente CEO` |
@@ -267,7 +267,7 @@ Decisões:
 | D-9 | Proibição de rede programática (SSP, DSP, RTB, OpenRTB, remarketing) no M20 v1. | `debate-cco.md` (aceito pelo CEO); `modulo-plataforma-publicidad-ads.md` | `aceita` |
 | D-10 | Capa B (hardware partner) no plano de 90 dias: incluir ou excluir do cronograma inicial (`catalogo-modulos.md:116`). | `catalogo-modulos.md:116`; §1 | `pendente CEO` |
 | D-11 | Player nativo em loja (G-MOBILE-STORE): excluído do sistema ou habilitado como item de escopo com gate próprio. | §1; §14 | `pendente CEO` |
-| D-12 | Brasil excluído de todo requisito, campo, regra ou integração do M20 (jurisdição do programa; LATAM exceto BR). | README da pasta de módulos (jurisdição) | `aceita` |
+| D-12 | Brasil fora do sistema (D-O1): excluído de todo requisito, campo, regra ou integração do M20. | Decisão do dono D-O1; README da pasta de módulos (jurisdição) | `aceita` |
 
 Objeções do Crítico (C-n):
 - C-1: três owners distintos de G-MEDIA e dois estados distintos de G-LEGAL-MKT e G-HW-OEM. Sem owner único não há fechamento (D-1, D-3).
@@ -305,7 +305,7 @@ Nota: as perguntas Q-1 a Q-10 estão no idioma de produto (es-CO) porque são ci
 - Venda massiva de publicidade de terceiros e ad servers de produção (ver [M29-ads.md](M29-ads.md); D-6 de M29).
 - Player nativo em loja (G-MOBILE-STORE; D-11).
 - Cobrança de slots no M20 sem passar pelo M29 e pelo adaptador de pagamento da jurisdição (D-5 de M29).
-- Brasil: excluído de qualquer requisito, campo, regra ou integração (D-12).
+- Brasil: fora do sistema (D-O1); nenhum requisito, campo, regra ou integração (D-12).
 
 ## 15. Backlog (IDs `<ID>-<n>`)
 

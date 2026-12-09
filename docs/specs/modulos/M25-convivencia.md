@@ -1,6 +1,6 @@
 Status de evidência: `spec-only`. Nenhum código de convivência (manual, expediente, comparendo, sanção, comité) existe em `apps/` ou `packages/` (ver seção 9). O único vínculo real é o roteamento `PQRS-DEN` → `M25`.
-Status de preparação: `bloqueado` (G-LEGAL-OPS `abierto`; G-TENANT `en progreso`; decisões D-1 a D-14 abertas; ver seção 2).
-Jurisdição: `CO` (pacote de país inicial). O núcleo é neutro: nenhuma constante de país no código; regras legais entram como dado em `jurisdiction_rule`; `country_code` em toda entidade com regra ou valor de jurisdição. A plataforma deve funcionar em qualquer país da América Latina, exceto Brasil.
+Status de preparação: `bloqueado` (G-LEGAL-OPS, G-TENANT e G-LEGAL-PQRS `abierto` por D-O3(2); decisões D-1 a D-14 abertas; ver seção 2).
+Jurisdição: `CO` (pacote de país inicial). O núcleo é neutro: nenhuma constante de país no código; regras legais entram como dado em `jurisdiction_rule`; `country_code` em toda entidade com regra ou valor de jurisdição. A plataforma deve funcionar em qualquer país da América Latina por pacote de país; Brasil fora do sistema (D-O1).
 Identificador: M25 = Convivencia y sanciones, conforme a [acta G0-1](../../programa/acta-g0-1-renumeracion-catalogo.md) (aceita pelo CEO em 2026-12-08). O catálogo ainda usa M25 para Edge de acceso no plano de integrações (ver D-1).
 
 Fontes: [modulo-convivencia-sanciones](../../product/modulo-convivencia-sanciones.md) (accepted), [modulo-comite-convivencia-workflow](../../product/modulo-comite-convivencia-workflow.md) (ext. M25, accepted), [matriz PQRS](../../product/matriz-pqrs-tipos-plazos.md) (`draft_pending_counsel`), [wireframes W-CV25-1 a W-CV25-6](../../programa/wireframes-texto-m21-m26-operacion.md), [catálogo de módulos](../../programa/catalogo-modulos.md), [critico-consolidado](../../programa/critico-consolidado.md), [cluster jurídico e privacidade](../../programa/gates/cluster-juridico-privacidade.md), [debate-legal](../../programa/debates/debate-legal.md), [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md).
@@ -28,8 +28,8 @@ Rótulo de fonte de produto: P2. Épica no catálogo: `E6 ext.` ([catálogo](../
 | Gate / ADR | Estado (fonte) | Bloqueia | Fonte |
 | --- | --- | --- | --- |
 | G-LEGAL-OPS | `abierto` (L43) | expedientes, comparendos, multa a cartera, plantillas sem sobrepromesa; GA de M22 e M25 | [critico-consolidado](../../programa/critico-consolidado.md) L43; [cluster](../../programa/gates/cluster-juridico-privacidade.md) L26 e L257–266 |
-| G-TENANT | `en progreso` | toda tabela de tenant; RLS por `coproperty_id` | critico L25 |
-| G-LEGAL-PQRS | conflito: `en progreso` (L30, L131) e `abierto` (L85, L112); D-3 | entrada `PQRS-DEN` → M25 | critico L30, L85, L112, L131 |
+| G-TENANT | `abierto` por D-O3(2) (`en progreso` em L25 sem dossiê datado); toda tabela de tenant; RLS por `coproperty_id` | critico L25, L327 |
+| G-LEGAL-PQRS | `abierto` por D-O3(2) (`en progreso` em L30, L131 sem dossiê datado; `abierto` em L85, L112) | entrada `PQRS-DEN` → M25 | critico L30, L85, L112, L131 |
 | G-AGENT-OPS | `en progreso` (L74) | operação por agente em M25 (R57, L195) | critico L74, L195 |
 | G-COMMS-PLATFORM | (L75) | notificação do comparendo por M6 | critico L75 |
 | G-LEGAL-COMMS-HORARIO | `abierto` (L77) | franjas de contato fora de cobrança (Ley 2300) para notificação | critico L77 |
@@ -211,9 +211,9 @@ Decisões:
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | ID de M25: "Convivencia y sanciones" (acta G0-1) vs "Edge acceso en conjunto" (catálogo L255). Corrigir catálogo ou registrar nova numeração. | [acta G0-1](../../programa/acta-g0-1-renumeracion-catalogo.md); [catálogo](../../programa/catalogo-modulos.md) L255 | pendente CEO |
-| D-2 | Quem aprova sanción económica: consejo (product: "Consejo aprueba sanciones") ou consejo ratifica após recomendação de comité e acta de asamblea para multa (workflow). Órgão e quórum conforme reglamento. | [modulo-convivencia-sanciones](../../product/modulo-convivencia-sanciones.md) §Capacidades 3; [workflow](../../product/modulo-comite-convivencia-workflow.md) | pendente asesor + CEO |
-| D-3 | Estado de G-LEGAL-PQRS: `en progreso` (critico L30, L131) ou `abierto` (critico L85, L112). Afeta a entrada PQRS-DEN. | [critico-consolidado](../../programa/critico-consolidado.md) | pendente CEO |
+| D-1 | ID de M25: "Convivencia y sanciones" (acta G0-1) vs "Edge acceso en conjunto" (catálogo `:274`, citado como L255). Resolvido por D-O3(4): o Edge perde o ID M25 e vira INT-* (acta G0-1 §1). | [acta G0-1](../../programa/acta-g0-1-renumeracion-catalogo.md); [catálogo](../../programa/catalogo-modulos.md) `:274` | resolvido (D-O3(4)); correção do catálogo fora do lote |
+| D-2 | Quem aprova sanción económica: produto "Consejo aprueba sanciones" (§Capacidades 3) × workflow "consejo ratifica após recomendação de comité e acta de asamblea para multa". Conflito jurídico: vale o mais restritivo (D-O3(5)): ratificação do consejo e acta de asamblea para multa. Órgão e quórum `[PENDENTE-ASESOR]` Q-2. | [modulo-convivencia-sanciones](../../product/modulo-convivencia-sanciones.md) §Capacidades 3; [workflow](../../product/modulo-comite-convivencia-workflow.md) | resolvido no estado (mais restritivo); `pendente asesor` (Q-2) + CEO |
+| D-3 | Estado de G-LEGAL-PQRS: `abierto` por D-O3(2) (sem dossiê datado; `en progreso` em critico L30, L131 cede ao mais restritivo). Afeta a entrada PQRS-DEN. | [critico-consolidado](../../programa/critico-consolidado.md) | estado resolvido; dono do gate `pendente CEO` |
 | D-4 | Criar papéis `miembro_comite_convivencia` e `presidente_comite_convivencia` em `roles.ts` (ausentes hoje). | [workflow](../../product/modulo-comite-convivencia-workflow.md); `roles.ts:6-20`; critico R47 (L195 e L184–185) | pendente CEO |
 | D-5 | Cobrança de multa: M8 com acta (product, "cargo a cartera M8 si acta lo autoriza") vs aprovação via M36 (workflow). Escolher o caminho de aprovação. | [modulo-convivencia-sanciones](../../product/modulo-convivencia-sanciones.md); [M36](M36-firma-aprobaciones.md) | pendente CEO |
 | D-6 | Incidente M21 e caso M25: vínculo por `linked_id` ou cópia. | [M5](M5-pqrs.md) (SD) | pendente CPO + SD |

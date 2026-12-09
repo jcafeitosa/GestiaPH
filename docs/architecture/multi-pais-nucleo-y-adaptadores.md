@@ -1,6 +1,6 @@
 # Multi-país: núcleo neutro, pacotes de país e adaptadores
 
-Status: **proposta de engenharia** (`pendente CEO`, ver D-J1). Escopo: Colômbia (`CO`) agora; toda a América Latina depois, **exceto Brasil (`BR`)**. Brasil não entra em nenhum adaptador, campo, regra ou spec.
+Status: **proposta de engenharia** (`pendente CEO`, ver D-J1). Escopo: Colômbia (`CO`), única implementação. Outros países: D-J1, não decidido. **Brasil fora do sistema (D-O1)**: não entra em nenhum adaptador, campo, regra ou spec.
 
 Regra de plataforma (`docs/specs/modulos/README.md`, seção "Jurisdição (multi-país)"): regra legal, fiscal, de prazo, de consentimento e de documento é dado por jurisdição. Este documento define **o que muda no código** para isso e **o que entra só como plugin ou adaptador**.
 
@@ -95,7 +95,7 @@ Se o passo 3 exigir mudar o núcleo, a interface está errada: abrir ADR antes d
 
 - Para cada interface, teste de contrato reutilizável: moeda com decimal correto, assinatura válida e inválida, webhook idempotente, documento válido e inválido, fuso e festivo.
 - Teste de isolamento: nenhuma chamada a provedor de país X com dado de copropiedad do país Y.
-- Teste de guarda Brasil: qualquer copropiedad com `country_code = 'BR'` é rejeitada na criação (`[PENDENTE-CEO]`, ver D-J3).
+- Teste de guarda Brasil (D-O1): `country_code = 'BR'` não pode ser criado. Mecanismo de rejeição na criação ou ausência de pacote: D-J3 (`pendente CEO`).
 
 ## 8. Debate de equipe (simulação, não decisão do CEO)
 
@@ -122,8 +122,8 @@ Se o passo 3 exigir mudar o núcleo, a interface está errada: abrir ADR antes d
 | ID | Decisão | Dono | Estado |
 | --- | --- | --- | --- |
 | D-J1 | Adotar modelo núcleo + pacote de país + adaptadores por capacidade (abrir ADR-022) | CEO | `pendente CEO` |
-| D-J2 | Ordem de países após CO (ex.: MX, PE, CL, AR, EC… sem BR) | CEO | `pendente CEO` |
-| D-J3 | Brasil fora do produto: guarda na criação de copropiedad (rejeitar `BR`) ou só ausência de pacote | CEO | `pendente CEO` |
+| D-J2 | Ordem de países após CO (ex.: MX, PE, CL, AR, EC). Brasil fora do sistema (D-O1) | CEO | `pendente CEO` |
+| D-J3 | Brasil fora do sistema (D-O1). Mecanismo: guarda na criação de copropiedad (rejeitar `BR`) ou só ausência de pacote | CEO | `pendente CEO` (escopo fechado por D-O1; só o mecanismo fica pendente) |
 | D-J4 | Arredondamento e moeda multi-moeda por copropiedad (um país, uma moeda?) | CFO + asesor | `pendente CEO` + asesor |
 | D-J5 | Região de dados e transferência internacional por país | Asesor por país + CSO | `[PENDENTE-ASESOR]` |
 | D-J6 | Adaptadores bancários: MCP oficial do provedor ou adapter GestiaPH (ADR-017 §1) | CTO | `pendente CEO` |

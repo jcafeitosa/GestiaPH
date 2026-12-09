@@ -25,8 +25,8 @@ Sequência de entrega pela fonte de produto (citação, não limite): P1 reposit
 
 | Gate / ADR | Estado (fonte) | Bloqueia | Fonte |
 | --- | --- | --- | --- |
-| G-TENANT | `en progreso` (dono CTO) | toda tabela de tenant; RLS por `coproperty_id` | [critico-consolidado](../../programa/critico-consolidado.md) L25 |
-| G-LEGAL-ASM | `en progreso` (L29) e `abierto` (L84): conflito, D-4 | publicação de actas | critico L29 e L84 |
+| G-TENANT | `abierto` (dono CTO; D-O3 §3: `en progreso` em critico L25 vs `abierto` em L327) | toda tabela de tenant; RLS por `coproperty_id` | [critico-consolidado](../../programa/critico-consolidado.md) L25 |
+| G-LEGAL-ASM | `abierto` (D-O3 §3: `en progreso` L29 vs `abierto` L84; ver D-4) | publicação de actas | critico L29 e L84 |
 | G-LEGAL-ESIGN | `abierto` (dono Legal + CPO) | solicitudes de firma e copy de validez | critico L50; [cluster-juridico-privacidade](../../programa/gates/cluster-juridico-privacidade.md) L28 |
 | G-LEGAL-MSA | `abierto` | contrato SaaS e anexo 1581 antes do primeiro pagador | critico L28; [debate-legal](../../programa/debates/debate-legal.md) L147 |
 | G-GOOGLE-WORKSPACE | `abierto` | ponte Drive (M38) | critico L55; [debate-cto-m37-m38-plataforma](../../programa/debates/debate-cto-m37-m38-plataforma.md) L41 (sem produção até DPA) |
@@ -301,13 +301,13 @@ Decisões:
 | D-1 | Custódia de arquivos oficiais: GestiaPH guarda os arquivos firmados (produto M16/M36, "nuestra custodia") ou o conjunto mantém a titularidade no Drive (ADR-018). | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md); [ADR-018](../../architecture/adr/ADR-018-google-titularidad-cuenta-y-dominio.md) | pendente CEO |
 | D-2 | Mapeamento de estados: M36 (`borrador`, `en_firma`, `completado`, `rechazado`, `vencido`) para M16 (`draft`…`archived`); proposta `completado → approved`. | [M36](../../product/modulo-workflows-aprobacion-firma-electronica.md); produto M16 | pendente CEO |
 | D-3 | Referência de outbox: ADR-005 L39 cita ADR-002 (Wompi); outbox está em ADR-020 (`proposed`). | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) L39; [ADR-002](../../architecture/adr/ADR-002-wompi-payment-flow.md); [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) | pendente CEO |
-| D-4 | Estado de G-LEGAL-ASM: `en progreso` (critico L29) ou `abierto` (critico L84). | [critico-consolidado](../../programa/critico-consolidado.md) | pendente CEO |
+| D-4 | Estado de G-LEGAL-ASM: `abierto` (D-O3 §3; critico L29 `en progreso` vs L84 `abierto`). | [critico-consolidado](../../programa/critico-consolidado.md) | resolvido |
 | D-5 | Períodos de retenção por categoria (FIN 10 anos, LEG +5, SST 20, GOV mínimo legal). | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) | pendente asesor |
 | D-6 | Soft-delete de 30 dias. | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) | pendente asesor |
-| D-7 | Pacote de país para validade de firma e de contrato (`jurisdiction_rule` + adaptador), com CO como única implementação. Depende de ADR-022 (inexistente) e D-J1. | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) | pendente CEO |
+| D-7 | Pacote de país para validade de firma e de contrato (`jurisdiction_rule` + adaptador), com CO como única implementação. Referência a ADR-022 removida (ADR-022 não existe no repo); depende de D-J1. | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) | pendente CEO (D-J1) |
 | D-8 | Papel `legal_external` citado por M36 não existe em `roles.ts:6-19`. | [M36](M36-firma-aprobaciones.md); `apps/api/src/auth/roles.ts` | pendente CEO |
 | D-9 | Taxonomia de categorias (GOV, REG, LEG, FIN, PRV, INS, SST) e status de produto `draft`. | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) | pendente CEO |
-| D-10 | Status de ADR-006: `proposed` (ADR-006 L3) ou `accepted` (acta de aceite, cluster-hardware L23). | [ADR-006](../../architecture/adr/ADR-006-google-workspace-delegation.md) | pendente CEO |
+| D-10 | Status de ADR-006: `accepted` (`ADR-006-google-workspace-delegation.md` L3). | [ADR-006](../../architecture/adr/ADR-006-google-workspace-delegation.md) | resolvido (accepted, D-O3 §2) |
 | D-11 | Sem notarização nem equivalência notarial. | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) | aceita (ADR-005, 2026-12-08) |
 | D-12 | Drive: somente metadados e `drive_file_id`. | [ADR-018](../../architecture/adr/ADR-018-google-titularidad-cuenta-y-dominio.md) | aceita (ADR-018) |
 | D-13 | RLS por `coproperty_id` em toda tabela de tenant. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) | aceita (ADR-001); G-TENANT em execução |

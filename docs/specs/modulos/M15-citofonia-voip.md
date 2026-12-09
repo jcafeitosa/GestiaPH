@@ -25,15 +25,15 @@ Público: portería (`porteria`), residente (`residente`), staff (`staff`), admi
 | Gate / ADR | Estado | Efeito em M15 | Evidência |
 | --- | --- | --- | --- |
 | G-MOBILE-STORE | `abierto` | Modo A (WebRTC/push VoIP na App Residente) e GA E3/E5 móvel | [critico-consolidado.md](../../programa/critico-consolidado.md) (linha 56); [modulo-apps-moviles-nativas.md](../../product/modulo-apps-moviles-nativas.md) |
-| G-HW-OEM | `en progreso` (linhas 34 e 115) e `abierto` (linha 89): conflito interno do gate | Modo B (videportero partner) e apertura remota (M12) | `critico-consolidado.md:34,89,115`; [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md) |
+| G-HW-OEM | `abierto` (D-O3 §3; `en progreso` em :34,115,137 vs `abierto` em :89,336; conflito interno do gate) | Modo B (videportero partner) e apertura remota (M12) | `critico-consolidado.md:34,89,115,137,336`; [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md) |
 | G-DPA-REC | **sem registro** na tabela de gates (0 coincidências em `critico-consolidado.md`) | Qualquer gravação de áudio ou vídeo. Referência só em [modulo-citofonia-voip.md:77](../../product/modulo-citofonia-voip.md) | D-4, C-1 |
-| G-DPA-BIO | `abierto` (linhas 71, 92, 123) e `en progreso` (linha 133) | Vídeo do videportero e avisos de portería | `critico-consolidado.md:71,92,123,133` |
+| G-DPA-BIO | `abierto` (D-O3 §3; `en progreso` em :133 vs `abierto` em :71, :92, :123, :339) | Vídeo do videportero e avisos de portería | `critico-consolidado.md:71,92,123,133` |
 | G-LEGAL-COMMS-HORARIO | `abierto` (linha 77) | Janela e tom fora de horário fora de cobrança | `critico-consolidado.md:77`; [ADR-020 §7](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md); D-6 |
 | G-COMMS-PLATFORM (ADR-020) | `propuesto` (linha 75); ADR com frontmatter `proposed` | Outbox, envelope de evento e envio de push/fallback por M6 | `critico-consolidado.md:75`; [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md); D-12 |
-| G-TENANT | `en progreso` (linhas 25, 80, 109, 127) | Sem RLS nas tabelas de chamada; bloqueia qualquer GA | `critico-consolidado.md:25`; [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
-| G-PAY | `en progreso` (linhas 32, 135) e `abierto` (linha 87) | Contrato CPaaS com custo por minuto cobrado ao PH (Modo C) | `critico-consolidado.md:32,87,135`; D-7 |
-| G-LEGAL-MKT | `en progreso` (linhas 27, 129) e `abierto` (linhas 82, 110) | Copy de citofonía (ex.: «certificada Ley 675», número oculto) | `critico-consolidado.md:27,82,110,129`; C-4 |
-| G-OPS | `en progreso` (linhas 33, 88, 114) | SLA da portería 24/7 e KPI-CT-B01 | `critico-consolidado.md:33,88,114`; Q-8 |
+| G-TENANT | `abierto` (D-O3 §3; `en progreso` em :25, :80, :109, :127 vs `abierto` em :327) | Sem RLS nas tabelas de chamada; bloqueia qualquer GA | `critico-consolidado.md:25`; [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
+| G-PAY | `abierto` (D-O3 §3; `en progreso` em :32, :135 vs `abierto` em :87, :334) | Contrato CPaaS com custo por minuto cobrado ao PH (Modo C) | `critico-consolidado.md:32,87,135`; D-7 |
+| G-LEGAL-MKT | `abierto` (D-O3 §3; `en progreso` em :27, :129 vs `abierto` em :82, :110, :329) | Copy de citofonía (ex.: «certificada Ley 675», número oculto) | `critico-consolidado.md:27,82,110,129`; C-4 |
+| G-OPS | `abierto` (D-O3 §3; `en progreso` em :33, :88, :114, :136 vs `abierto` em :335) | SLA da portería 24/7 e KPI-CT-B01 | `critico-consolidado.md:33,88,114,136`; Q-8 |
 
 Liberação: nenhuma linha de código de citofonía de produção antes de G-TENANT. Desenvolvimento do Modo D em ambiente de teste com dados sintéticos pode começar depois de D-1, D-2 e D-11 estarem fechadas. Gravação não é liberada em nenhum modo sem D-4 e registro de G-DPA-REC.
 
@@ -248,19 +248,19 @@ Decisões (D-n):
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | ID M15: citofonía (catálogo, linha 52; CEO Ola 4, `catalogo-modulos.md:226`) vs patrimônio (`catalogo-modulos.md:267`, `modulo-patrimonio-activos.md` `module_id: M15`, renumeração de [debate-coo.md:103](../../programa/debates/debate-coo.md), spec vizinha [M23-patrimonio.md](./M23-patrimonio.md)). Esta spec usa citofonía; a escolha final é do CEO. | conflito entre fontes | `pendente CEO` |
+| D-1 | ID M15 = citofonía (catálogo, linha 52; D-O3 §5). Patrimônio (catálogo :267; `modulo-patrimonio-activos.md` `module_id: M15`) perde o ID; canônico M23 ([catálogo](../../programa/catalogo-modulos.md) l.60); novo ID livre por LotFontes. | catálogo l.52, l.60; CEO Ola 4 (`catalogo-modulos.md:226`) | resolvido |
 | D-2 | Modo primário para GA: Modo C (PSTN, paridade SIPHO, GAP-SIPHO-03 «cerrado doc», [auditoria-sipho…](../../product/auditoria-sipho-sitio-completo-vs-gestiaph.md)) vs «partner first» com A/B ([modulo-citofonia-voip.md:19](../../product/modulo-citofonia-voip.md)). | conflito entre fontes | `pendente CEO` |
 | D-3 | Build vs partner (ola 4), com shortlist de provedores. | [modulo-citofonia-voip.md:19](../../product/modulo-citofonia-voip.md); [debate-critic.md:392](../../programa/debates/debate-critic.md) | `pendente CEO` |
 | D-4 | Registrar G-DPA-REC na tabela de gates e definir base legal e consentimento para gravação de áudio e vídeo. | [modulo-citofonia-voip.md:77](../../product/modulo-citofonia-voip.md); gate ausente em `critico-consolidado.md` | `pendente asesor` (base legal) e `pendente CEO` (registro do gate) |
 | D-5 | Gravação `off` por padrão. | [modulo-citofonia-voip.md:77](../../product/modulo-citofonia-voip.md) | `aceita` (produto, draft) |
-| D-6 | Janela e tom fora de horário para chamadas operativas: extensão da Ley 2300 além de cobrança e exceção de portería. Conflito entre fontes: `plataforma-comunicaciones-notificaciones-eventos.md:140–141` («Aplicado no desenho») vs G-LEGAL-COMMS-HORARIO `abierto`. | [ADR-020 §7](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md); `critico-consolidado.md:77` | `pendente asesor` |
+| D-6 | Janela e tom fora de horário para chamadas operativas: extensão da Ley 2300 além de cobrança e exceção de portería. Conflito entre fontes: `plataforma-comunicaciones-notificaciones-eventos.md:140–141` («Aplicado no desenho») vs G-LEGAL-COMMS-HORARIO `abierto`. | [ADR-020 §7](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md); `critico-consolidado.md:77` | `pendente asesor` [PENDENTE-ASESOR] Q-5 (D-O3 §6: mais restritivo; sem parecer) |
 | D-7 | Provedor CPaaS e tarifa por minuto em COP; modelo de cobrança ao PH. Sem tarifa aprovada. | [modulo-citofonia-voip.md:46](../../product/modulo-citofonia-voip.md); G-PAY | `pendente CEO` (CFO e CCO) |
 | D-8 | Numeração do ADR de voz: `ADR-008-voip-citofonia` (previsto em [modulo-citofonia-voip.md:91](../../product/modulo-citofonia-voip.md)) vs `ADR-008-ia-assistants.md` existente. Esta spec não cria ADR. | conflito entre fontes | `pendente CEO` |
 | D-9 | Acrescentar `TelephonyProvider` ao catálogo de adaptadores por capacidade. | [multi-pais-nucleo-y-adaptadores.md §5](../../architecture/multi-pais-nucleo-y-adaptadores.md) (sem voz); D-J1 pendente | `pendente CEO` |
 | D-10 | `Idempotency-Key` obrigatório na criação de chamada (cada chamada tem custo). | Padrão de [M8 D-5](./M8-cartera.md) | `aceita` (engenharia) |
 | D-11 | Número real do residente nunca exibido a portería ou staff. | [modulo-citofonia-voip.md:53](../../product/modulo-citofonia-voip.md); validade em Q-6 | `aceita` (produto) |
-| D-12 | Estado de ADR-020: `proposed` (frontmatter) vs `propuesto` (gate). Esta spec trata como proposta, sem efeito de aceite. | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md); [critico-consolidado.md:75](../../programa/critico-consolidado.md) | `pendente CEO` |
-| D-13 | Estados internos divergentes em `critico-consolidado.md` (G-HW-OEM, G-PAY, G-LEGAL-MKT, G-DPA-BIO). Usado o estado mais restritivo. | `critico-consolidado.md` (seção 2) | `pendente CEO` |
+| D-12 | Estado de ADR-020: `proposed` (frontmatter) = `propuesto` (gate). Equivalentes; sem efeito de aceite. | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md); [critico-consolidado.md:75](../../programa/critico-consolidado.md) | resolvido |
+| D-13 | Estados internos divergentes em `critico-consolidado.md` (G-HW-OEM, G-PAY, G-LEGAL-MKT, G-DPA-BIO). Usado o estado mais restritivo (`abierto`, D-O3 §3). | `critico-consolidado.md` (seção 2) | resolvido |
 | D-14 | Guarda de país fora de `CO`: `jurisdiction_rule` e adaptador por país; recusa na aplicação quando o pacote não existe. | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) (D-J3) | `pendente CEO` |
 | D-15 | PBX completa do conjunto fora do módulo. | Seção 14 desta spec; [modulo-citofonia-voip.md](../../product/modulo-citofonia-voip.md) | `pendente CEO` |
 | D-16 | Reposição de linha fixa PSTN do conjunto fora do módulo. | Seção 14 desta spec | `pendente CEO` |

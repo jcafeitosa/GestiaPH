@@ -1,16 +1,9 @@
-# Catálogo master de módulos (M1–M14)
+# Catálogo master de módulos (M1–M53, sem M41)
 
-## Catálogo master de módulos (M1–M40)
 
 Priorización alinhada à **soma** competitiva ([posicionamento](../product/posicionamento-soma-competidores.md), **U1–U55**) e diferenciais D1–D12. **Cobertura 100 % competidores:** [cobertura-100-concorrentes.md](../product/cobertura-100-concorrentes.md). **Áreas operación conjunto:** [indice-modulos-gestion-conjunto.md](../product/indice-modulos-gestion-conjunto.md).
 
-**Canônico programa (2026-12-09 + CEO 2026-12-08):** IDs **M1–M39** (M15–M19 paridad; M20 cartelería **D11**; **M21–M26** áreas conjunto; **M27–M30** marketplace **D15** — vitrine, administradoras, ads, parceiros). UX **UX-D1–UX-D9** + backlog UX áreas M21–M30. Épicas de código **E0–E6** seguem [debate CTO](debates/debate-cto.md) e [blueprint](../architecture/blueprint-desenvolvimento.md); implementação permanece **bloqueada** até mandato CEO ([critico-consolidado.md](critico-consolidado.md)).
-
-## Catálogo master de módulos (M1–M31)
-
-Priorización alinhada à **soma** competitiva ([posicionamento](../product/posicionamento-soma-competidores.md)) e diferenciais D1–D10.
-
-**Canônico programa (2026-12-07):** IDs **M1–M14** e épicas UX **UX-D1–UX-D8** reconciliados com o [debate CPO](debates/debate-cpo.md). Épicas de código **E0–E6** seguem [debate CTO](debates/debate-cto.md) e [blueprint](../architecture/blueprint-desenvolvimento.md); implementação permanece **bloqueada** até mandato CEO ([critico-consolidado.md](critico-consolidado.md)).
+**Canônico programa (2026-12-09 + CEO 2026-12-08):** IDs **M1–M53, sem M41** (tabela master M1–M53; M41 não existe). Integrações técnicas usam **INT-\*** (ata [G0-1](acta-g0-1-renumeracion-catalogo.md), 2026-12-08), não IDs de módulo. M15–M16 COO consolidados em M23 e M24; M17 operação multi-sede é extensão de M14 (ata G0-1). (M15–M19 paridad; M20 cartelería **D11**; **M21–M26** áreas conjunto; **M27–M30** marketplace **D15** — vitrine, administradoras, ads, parceiros). UX **UX-D1–UX-D9** + backlog UX áreas M21–M30. Épicas de código **E0–E6** seguem [debate CTO](debates/debate-cto.md) e [blueprint](../architecture/blueprint-desenvolvimento.md); implementação permanece **bloqueada** até mandato CEO ([critico-consolidado.md](critico-consolidado.md)).
 
 Identificadores **M\*** são contrato de produto; código usa inglês (`porteria`, `pqrs`, …).
 
@@ -31,21 +24,10 @@ Identificadores **M\*** são contrato de produto; código usa inglês (`porteria
 | **M5** | PQRS | Radicado, plazos configurables, historial | mercado | Web + App Residente nativa | **P0** | **E1** | UX-D3 |
 | **M6** | Comunicaciones | Avisos al conjunto (push/email) | [comunicaciones](../product/modulo-comunicaciones-conjunto.md) | Web + canales | **P0** | E1–E2 | UX-D4 |
 | **M7** | Reservas | Zonas comunes, calendario | [reservas](../product/modulo-reservas-zonas-comunes.md) | App Residente nativa | P1 | E2+ | — |
-| **M3** | Portería y acceso | Visitantes, QR, bitácora, ingreso | [hardware](../product/modulo-control-acceso-hardware.md), [mercado](../product/mercado-inicial-colombia.md) | PWA Campo | **P0** | **E1** | UX-D2, UX-D6 |
-| **M4** | Paquetería | Recepción y entrega de correspondencia | [paquetería](../product/modulo-paqueteria.md) | PWA Campo | P1 | E1 ext. | — |
-| **M4** | Paquetería | Recepción y entrega de correspondencia | mercado | PWA Campo | P1 | E1 ext. | — |
-| **M5** | PQRS | Radicado, plazos configurables, historial | mercado | Web + PWA Residente | **P0** | **E1** | UX-D3 |
-| **M6** | Comunicaciones | Avisos al conjunto (push/email) | [comunicaciones](../product/modulo-comunicaciones.md) | Web + canales | **P0** | E1–E2 | UX-D4 |
-| **M7** | Reservas | Zonas comunes, calendario | [reservas](../product/modulo-reservas.md) | PWA Residente | P1 | E2+ | — |
-| **M6** | Comunicaciones | Avisos al conjunto (push/email) | mercado | Web + canales | **P0** | E1–E2 | UX-D4 |
-| **M7** | Reservas | Zonas comunes, calendario | mercado | PWA Residente | P1 | E2+ | — |
 | **M8** | Cartera | Cuotas, estados de cuenta | [pagos](../product/modulo-pagos-residente.md) | Web + Residente | P1 lectura / P2 edición | **E3** | UX-D7 |
 | **M9** | Pagos en línea | PSE, wallets (Wompi) | [integracion-wompi](../engineering/integracion-wompi.md) | App Residente nativa | P2 | E3 | — |
 | **M10** | Asambleas | Convocatoria, quórum, votación, acta | [asambleas](../product/modulo-asambleas-copropiedad.md) | Web + Residente | P2 | **E6** | G-LEGAL-ASM |
 | **M11** | Mantenimiento | Órdenes de trabajo staff | [personal](../product/modulo-personal-colaboradores.md) | App Campo nativa | P2 (slice demo) | E5 | UX-D6 |
-| **M9** | Pagos en línea | PSE, wallets (Wompi) | [integracion-wompi](../engineering/integracion-wompi.md) | PWA Residente | P2 | E3 | — |
-| **M10** | Asambleas | Convocatoria, quórum, votación, acta | mercado | Web + Residente | P2 | **E6** | — |
-| **M11** | Mantenimiento | Órdenes de trabajo staff | [personal](../product/modulo-personal-colaboradores.md) | PWA Campo | P2 (slice demo) | E5 | UX-D6 |
 | **M12** | IoT / MQTT | Puertas, sensores, automatización | hardware, [blueprint](../architecture/blueprint-desenvolvimento.md) | API + Campo | demo story | E2 | — |
 | **M13** | Fiscal completo: contabilidad, DIAN, NIIF | Libro, FE/RADIAN/exógena, rol contador | [fiscal DIAN](../product/modulo-fiscal-completo-dian.md) · [contabilidad](../product/modulo-contabilidad-dian-niif.md) | Web `/contador` | P2 | **E4** | — |
 | **M14** | Dashboards ejecutivos | KPIs L0 plataforma + operativos portfolio/conjunto; shells **DB-0–F**; portfolio ops multi-sede (ext.) | [plataforma](../programa/dashboard-plataforma-saas.md), [mapa](../programa/mapa-dashboards-completo.md), [clientes-dashboards](../programa/modelo-clientes-dashboards-integrados.md), [multi-sede](../product/modulo-operacion-multi-sede.md) | Web `/platform` + apps | P0 slice cliente; L0 E1+ | Transversal | UX-D5 |
@@ -89,38 +71,37 @@ Identificadores **M\*** são contrato de produto; código usa inglês (`porteria
 | **M53** | Anti-fraude | Prevención, detección y control de fraude. **Provisório (pendente CEO D-1)**; ID e entrada no catálogo pendentes CEO | [spec](../specs/modulos/M53-anti-fraude.md) | — | — | pendente CEO | — |
 
 **Ecosistema:** [modulo-ecossistema-marketplace.md](../product/modulo-ecossistema-marketplace.md) (M27–M30).
-| **M13** | Contabilidad, DIAN, NIIF | Libro, export, rol contador | [contabilidad](../product/modulo-contabilidad-dian-niif.md) | Web `/contador` | P2 | **E4** | — |
-| **M14** | Dashboards ejecutivos | KPIs operativos y portfolio | posicionamento D7 | Web Director / Admin | P0 slice | Transversal | UX-D5 |
 
 **Leyenda prioridad demo:** P0 = narrativa obligatoria 15–20 min; P1 = segunda reunión; P2 = post-cierre comercial.
 
 > **Nota histórica:** versões anteriores do hub CEO numeravam módulos de forma diferente (ex. PQRS como M4). Use **esta tabela** em dashboards, jornadas e debates novos.
 
-### Conflitos de IDs conhecidos (registrados, não resolvidos)
+### Resoluções de IDs (D-O3(5): catálogo é fonte)
 
-Nenhum ID de M1–M48 foi alterado nesta tabela. Os conflitos abaixo dependem de decisão do CEO antes de qualquer renumeração. M41 não existe.
-
-- M3–M11: linhas duplicadas na tabela mestre (M3 l.29/l.34; M4 l.30/l.35/l.36; M5 l.31/l.37; M6 l.32/l.38/l.40; M7 l.33/l.39/l.41; M9 l.43/l.46; M10 l.44/l.47; M11 l.45/l.48).
-- M13: duplicado l.50 (fiscal completo) e l.87 (contabilidad DIAN NIIF). M14: duplicado l.51 e l.88.
-- M15–M17: l.261–263 (COO: patrimonio, proveedores, multi-sede) colidem com l.52–54 (citofonía, documentos, encuestas).
-- M21–M26: l.251–256 (integraciones: Wompi, pasarela, DIAN, WhatsApp, edge, MQTT) colidem com l.58–63 (seguridad, jurídico, patrimonio, proveedores, convivencia, seguros).
-- M27: l.64 × l.280 (vitrine × marketplace conjunto).
-- M28: l.65 × l.281 (directorio administradoras × ofertas y cupones).
-- M29: l.66 × l.282 (ads × dashboard Director).
-- M30: l.67 × l.283 (parceiros × dashboard Admin). Nota: a seção de l.283 está marcada como obsoleta.
-- M31: l.68 × l.220 e l.284 (cambio de administradora × transferencias y conciliación).
+| Colisão | Resolução |
+| --- | --- |
+| M3–M11 duplicadas na tabela master | Linhas duplicadas removidas; mantidas as de App Campo/Residente nativa (CEO 2026-12-08) |
+| M13, M14 duplicadas após "Ecosistema" | Removidas; tabela principal é canônica |
+| M15 Patrimonio, M16 Proveedores (COO) | Fundidos em **M23** e **M24** (mesmos documentos) |
+| M17 Operación multi-sede (COO) | Extensão de **M14** (ata G0-1); sem ID novo |
+| M21–M26 integrações (COO) | Não renumerar: M21–M26 são domínio (ata G0-1). Integrações técnicas ficam em **INT-\*** (seção abaixo) |
+| M27 Marketplace conjunto (COO) | Superfície de **M27** Vitrine |
+| M28 Ofertas y cupones (COO) | Fundida em **M30** Catálogo de parceiros |
+| M29 / M30 Dashboards Director/Admin (COO) | Fundidos em **M14** Dashboards ejecutivos |
+| M31 Transferencias y conciliación (COO) | Fundida em **M35** Finanzas y conciliación |
+| M41 | Lacuna; não usar |
 
 ## Épicas de implementação (código E0–E6)
 
-| Épica | Módulos (M1–M14) | Primeiro incremento técnico | Gates (crítico) |
+| Épica | Módulos | Primeiro incremento técnico | Gates (crítico) |
 | --- | --- | --- | --- |
 | **E0** | M1, M2 | Auth multi-tenant, `management_company_id`, RLS skeleton, health | G-TENANT, G-STAGING |
-| **E1** | M3, M4, M5, M6 (MVP) | CRUD visitantes, PQRS radicado, outbox plazos, API + páginas es-CO stub | G-TENANT, G-LEGAL-PQRS |
+| **E1** | M3, M4, M5, M6 | CRUD visitantes, PQRS radicado, outbox plazos, API + páginas es-CO stub | G-TENANT, G-LEGAL-PQRS |
 | **E2** | M12, M7 (opc.) | Adapter OEM + ingest MQTT cloud; reservas se capacidade | G-HW-OEM |
 | **E3** | M8, M9 | PaymentIntent, Wompi webhook, cartera ledger stub | G-FISC, G-PAY |
 | **E4** | M13 | PUC + comprobante manual; cola DIAN sandbox | G-FISC |
 | **E5** | M11 | Staff tasks + turnos API | G-TENANT |
-| **E6** | M10 | Asamblea convocatoria MVP | G-LEGAL-ASM |
+| **E6** | M10 | Asamblea convocatoria | G-LEGAL-ASM |
 | **E6 ext.** | M20 | CMS cartelería + publicar desde M6 | G-MEDIA |
 | **E2 ext.** | M20 | Player manifest + heartbeat MQTT | G-HW-OEM (ligero), G-MEDIA |
 | **E5 ext.** | M21, M23 | Incidentes + activos + órdenes preventivas | G-OPS, G-DPA-BIO |
@@ -134,9 +115,7 @@ Nenhum ID de M1–M48 foi alterado nesta tabela. Os conflitos abaixo dependem de
 
 *Horizonte 90d debate CTO: E0→E1→E2 endurecimento; cartera/pagos fora do dia 90. **M20** fica fora do dia 90 (Capa B).*
 
-*Horizonte 90d debate CTO: E0→E1→E2 endurecimento; cartera/pagos fora do dia 90.*
-
-## Épicas UX demo (UX-D1–UX-D8)
+## Épicas UX demo (UX-D1–UX-D9)
 
 Renomeadas no debate CPO (onde figuravam como E1–E8) para **não colidir** com E0–E6 de engenharia.
 
@@ -194,23 +173,8 @@ flowchart TD
   M33 --> M34
 ```
 
-```mermaid
-flowchart TD
-  M2[M2 Auth] --> M1[M1 Directorio]
-  M1 --> M3[M3 Portería]
-  M3 --> M6[M6 Comunicaciones]
-  M1 --> M5[M5 PQRS]
-  M5 --> M6
-  M2 --> M14[M14 Dashboards]
-  M3 --> M14
-  M5 --> M14
-  M8[M8 Cartera] -.->|P1 mock| M14
-  M3 --> M12[M12 MQTT]
-  M8 --> M9[M9 Pagos]
-  M8 --> M13[M13 Contabilidad]
-```
 
-## Exclusiones explícitas (fase programa)
+## Exclusiones explícitas (programa)
 
 - Facturación electrónica DIAN como promesa de producto terminado (M13 + E4).
 - Cumplimiento automático Ley 675 en copy (solo plazos configurables + legal).
@@ -218,15 +182,11 @@ flowchart TD
 - Biometría en portería por defecto (gate G-DPA-BIO).
 - Red publicitaria programática en cartelería (salvo flag comercial + G-MEDIA).
 
-- Facturación electrónica DIAN como promesa de producto terminado (M13 + E4).
-- Cumplimiento automático Ley 675 en copy (solo plazos configurables + legal).
-- Seis aplicaciones nativas en tienda (ver debate CPO rodada 2).
-- Biometría en portería por defecto (gate G-DPA-BIO).
-
 ## Historial
 
 | Fecha | Cambio |
 | --- | --- |
+| 2026-12-09 | Resolução de conflitos de IDs (D-O3(5)): M15→M23, M16→M24, M17→extensão M14; integrações em INT-\* conforme ata G0-1 (2026-12-08); duplicatas removidas; registro LotFontes |
 | 2026-12-08 | **CEO:** M31 traspaso administradora triple consentimiento — [modulo-cambio-administradora.md](../product/modulo-cambio-administradora.md) |
 | 2026-12-08 | **CEO:** dashboards L1/L2/L3 integrados — [modelo-clientes-dashboards-integrados.md](modelo-clientes-dashboards-integrados.md) |
 | 2026-12-08 | **CEO:** M27–M30 vitrine, administradoras licenciadas, Ads, catálogo parceiros — [ecossistema-marketplace](../product/modulo-ecossistema-marketplace.md) |
@@ -261,45 +221,31 @@ flowchart TD
 > **Nota histórica:** versões anteriores do hub CEO numeravam módulos de forma diferente (ex. PQRS como M4). Use **esta tabela** em dashboards, jornadas e debates novos.
 
 
-## Plano de integrações (M21–M26)
+## Plano de integrações (INT-\*, ata G0-1)
 
-Submódulos documentais alinhados às votações **D1–D5** ([judge-avaliacao-decisoes.md](judge-avaliacao-decisoes.md), canónico main); **não** duplicam IDs M1–M14.
+Integrações técnicas usam **INT-\*** (ata [G0-1](acta-g0-1-renumeracion-catalogo.md), 2026-12-08) e não ocupam IDs de módulo. Votações **D1–D5** ([judge-avaliacao-decisoes.md](judge-avaliacao-decisoes.md), canónico main) mapeiam assim.
 
 | ID | Nombre (es-CO) | Decisión programa (D*) | Épica ing. | Gate |
 | --- | --- | --- | --- | --- |
-| **M21** | Wompi — titular por copropiedad | D1 | E3 | G-PAY |
-| **M22** | Pasarela — checkout y settlement | D1 | E3 | G-PAY |
-| **M23** | Aliado PT DIAN (sandbox→prod) | D2 | E4 | G-FISC |
-| **M24** | WhatsApp / comunicaciones transaccionales | D3 | E1–E2 | G-OPS |
-| **M25** | Edge acceso en conjunto | D4 | E2 | G-HW-OEM |
-| **M26** | MQTT producción — ACL y datos | D5 | E2 | G-HW-OEM |
+| **INT-PAY** | Wompi (titular por copropiedad) e pasarela (checkout y settlement) | D1 | E3 | G-PAY |
+| **INT-DIAN** | Aliado PT DIAN (sandbox→prod) | D2 | E4 | G-FISC |
+| **INT-WA** | WhatsApp / comunicaciones transaccionales | D3 | E1–E2 | G-OPS |
+| **INT-M25** | Edge acceso en conjunto | D4 | E2 | G-HW-OEM |
+| **INT-M26** | MQTT producción — ACL y datos | D5 | E2 | G-HW-OEM |
 
 Detalhe técnico futuro: ADR-002 (pagos), ADR-004 (OEM/MQTT) quando versionados no repo principal.
 
 
-## Operación extendida (M15–M17)
+## Operación extendida (COO)
 
-IDs reservados COO; **no** colisionan con integraciones M21–M26. Wireframes UI: prefijo **OPS-WF** ([wireframes-texto-ops-wf.md](wireframes-texto-ops-wf.md)).
+IDs COO consolidados: **M15** Patrimonio = **M23**; **M16** Proveedores = **M24**; **M17** Operación multi-sede = extensão de **M14** (ata G0-1).
 
-| ID | Nombre (es-CO) | Doc producto | Épica doc |
-| --- | --- | --- | --- |
-| **M15** | Patrimonio y activos | [patrimonio](../product/modulo-patrimonio-activos.md) | E5 |
-| **M16** | Proveedores y compras | [proveedores](../product/modulo-proveedores-contratos.md) | E5+ |
-| **M17** | Operación multi-sede | [operación multi-sede](../product/modulo-operacion-multi-sede.md) | E5 / onboarding DB-B |
 
 Índice departamento: [departamento-administrativo-operaciones.md](../product/departamento-administrativo-operaciones.md). Debate: [debate-coo.md](debates/debate-coo.md).
 
 
 ## Marketplace y dashboards (M27–M30)
 
-Canónico main + [wireframes-texto/m27-m30](wireframes-texto/README.md). Relacionado: [modelo-clientes-dashboards-integrados.md](modelo-clientes-dashboards-integrados.md).
+Canónico main + [wireframes-texto/m27-m30](wireframes-texto/README.md). Relacionado: [modelo-clientes-dashboards-integrados.md](modelo-clientes-dashboards-integrados.md). Fusões: M27 Marketplace conjunto → superfície de **M27** Vitrine; M28 Ofertas y cupões → **M30**; dashboards Director/Admin → **M14**; M31 transferências → **M35**.
 
-| ID | Nombre (es-CO) | Descripción breve | Superficie |
-| --- | --- | --- | --- |
-| **M27** | Marketplace conjunto | Catálogo de servicios/proveedores del conjunto (demo doc) | Web + Residente |
-| **M28** | Ofertas y cupones | Campañas es-CO sin hardcode PSP | Web Admin |
-| **M29** | Dashboard integrado Director | KPIs M8/M5/M14 cross-sede | Web Director |
-| **M30** | Dashboard integrado Admin | Operación diaria + integraciones M21–M26 | Web Admin PH |
-| **M31** | Transferencias y conciliación | Lotes post-Wompi, excepciones cartera↔banco | Web Admin PH |
-
-*Pantallas: main `wireframes-texto/m27`–`m30`; flujos M31: [blueprint](../architecture/blueprint-desenvolvimento.md) (`transfer/`, shell DB-F).*
+*Pantallas: main `wireframes-texto/m27`–`m30`; flujos de transferências/conciliación: M35 ([blueprint](../architecture/blueprint-desenvolvimento.md), `transfer/`, shell DB-F).*

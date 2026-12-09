@@ -1,7 +1,7 @@
 # M36 — Firma y aprobaciones
 
 - **Estado de evidência:** `fixture` (`ApprovalRecord` com contagem de votos sem identidade; nenhum envelope de firma implementado).
-- **Estado de preparação:** `bloqueado` (G-LEGAL-ESIGN `abierto`; G-LEGAL-ASM em conflito; G-LEGAL-OPS `abierto`; decisões pendentes D-1 a D-6, D-8 e D-10).
+- **Estado de preparação:** `bloqueado` (G-LEGAL-ESIGN `abierto`; G-LEGAL-ASM `abierto`; G-LEGAL-OPS `abierto`; decisões pendentes D-1 a D-6, D-8 e D-10).
 - **Fontes:** [modulo-workflows-aprobacion-firma-electronica.md](../../product/modulo-workflows-aprobacion-firma-electronica.md); [modulo-firma-electronica-nativa.md](../../engineering/modulo-firma-electronica-nativa.md); [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md); [integracion-firma-actas-rendicion-m10-m32.md](../../product/integracion-firma-actas-rendicion-m10-m32.md); [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) §3 (HUMAN_ONLY).
 - **Controles de fraude:** M36 é o ato de aprovação e firma que M53 bloqueia (R-20: bloqueio do ato). Pontos do mapa: M32 RN-2 depende de M36 `completado`; M46 secretario não firma como consejero (mapa §2.15); M45 movimento sem aprovação M36 (§2.14); M51 RN-4 ativo só com firma M36 (§2.18); M39 OvertimePreApproval via M36 (§2.13). Detalhes em [M53](M53-anti-fraude.md) e no [mapa de fraude](../../programa/mapa-superficies-fraude.md).
 
@@ -33,9 +33,9 @@ Não entra:
 | ID | Bloqueio | Efeito | Fonte | Estado |
 | --- | --- | --- | --- | --- |
 | G-LEGAL-ESIGN | Validade jurídica da firma nativa (ADR-005); sem notaria; copy sem equivalência notarial | Bloqueia GA de actas e contratos com firma | [critico-consolidado.md](../../programa/critico-consolidado.md) L50 | `abierto` |
-| G-LEGAL-ASM | Quórum e validade de assembleia (Ley 675) para `BOARD_QUORUM` e actas de M10 | Bloqueia M10 GA; bloqueia `BOARD_QUORUM` | critico L29 e L132 `en progreso` (conflito: L84 e L111 `abierto`) | conflito, registrado |
+| G-LEGAL-ASM | Quórum e validade de assembleia (Ley 675) para `BOARD_QUORUM` e actas de M10 | Bloqueia M10 GA; bloqueia `BOARD_QUORUM` | critico L29 e L132 `en progreso` (conflito: L84 e L111 `abierto`) | `abierto` (regra D-O3 3) |
 | G-LEGAL-OPS | Autorização judicial (M22) com `BOARD_MAJORITY` | Bloqueia fluxo judicial | critico L43 | `abierto` |
-| G-AGENT-OPS | Agente não aprova (M53 RN-12); `ApprovalRequest` (ADR-019) | Bloqueia exceções de agente | critico L74 `en progreso`; cluster-agentes-integracoes.md:13 `aberto` (conflito) | conflito, registrado |
+| G-AGENT-OPS | Agente não aprova (M53 RN-12); `ApprovalRequest` (ADR-019) | Bloqueia exceções de agente | critico L74 `en progreso`; cluster-agentes-integracoes.md:13 `aberto` (conflito) | `abierto` (regra D-O3 3) |
 
 Pendência de fato: M36 não tem código de envelope. `apps/api/src/signatures/` não existe.
 

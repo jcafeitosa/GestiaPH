@@ -17,13 +17,13 @@ Motivación: DPT-12 asigna «Encuestas sin quórum legal» a M17 ([departamento-
 
 | ID | Bloqueo | Estado | Dono | Efeito em M17 |
 | --- | --- | --- | --- | --- |
-| G-LEGAL-ASM | Fronteira com asamblea; copy «no vinculante»; proibido «votación oficial asamblea» | conflito de estado: `en progreso` (critico-consolidado.md:29,132) vs `abierto` (:84,111) | Legal + CPO | Bloqueia GA e publicação de copy |
-| G-TENANT | Isolamento de tenant e RLS em novas tablas | `en progreso` (critico-consolidado.md:25,80,127) | CTO | Bloqueia modelo de dados |
+| G-LEGAL-ASM | Fronteira com asamblea; copy «no vinculante»; proibido «votación oficial asamblea» | `abierto` (D-O3 §3; `en progreso` em critico-consolidado.md:29,132 vs `abierto` em :84,111) | Legal + CPO | Bloqueia GA e publicação de copy |
+| G-TENANT | Isolamento de tenant e RLS em novas tablas | `abierto` (D-O3 §3; `en progreso` em critico-consolidado.md:25,80,127 vs `abierto` em :327) | CTO | Bloqueia modelo de dados |
 | G-LEGAL-COMMS-HORARIO | Horário de push/recordatorio além de cobrança (Ley 2300) | `abierto` (critico-consolidado.md:77) | Legal | Bloqueia recordatorio 24 h |
 | G-COMMS-PLATFORM | Plataforma de comunicações (ADR-020) | `propuesto` (critico-consolidado.md:75) | CTO | Bloqueia envio por M6 |
 | G-COMMS-RETENCION | Retenção de mensagens/eventos | `abierto` (critico-consolidado.md:78) | Legal + CTO | Bloqueia retenção de respostas |
 | G-LEGAL-OPS | Revisão de texto de crise (CR-04/CR-05) | `abierto` (critico-consolidado.md:43) | Legal + CPO | Bloqueia encuesta post-crisis |
-| G-LEGAL-MKT | Copy de marketing sobre votación (honestidad vs ConjuntosApp) | conflito de estado: `en progreso` (critico-consolidado.md:27) vs `abierto` (:82) | CMO + Legal ext. | Bloqueia promessa comercial |
+| G-LEGAL-MKT | Copy de marketing sobre votación (honestidad vs ConjuntosApp) | `abierto` (D-O3 §3; `en progreso` em critico-consolidado.md:27,129 vs `abierto` em :82,110) | CMO + Legal ext. | Bloqueia promessa comercial |
 
 Ver também [critico-consolidado.md](../../programa/critico-consolidado.md) e [catalogo-modulos.md](../../programa/catalogo-modulos.md).
 
@@ -115,7 +115,7 @@ Vía plataforma de comunicaciones ([ADR-020](../../architecture/adr/ADR-020-plat
 - `America/Bogota`, locale `es-CO`, moneda no aplica.
 - Retención de encuestas y respuestas: `[PENDENTE-ASESOR]`.
 
-### 8.2 Reaproveitable (cualquier país LATAM, no Brasil)
+### 8.2 Reaproveitable (cualquier país LATAM; Brasil fora do sistema, D-O1)
 
 - Modelo de encuesta, opciones, voto único por unidad, cierre por fecha, resultado agregado.
 - Reglas de horario, disclaimer y retención como `jurisdiction_rule` por `country_code`.
@@ -176,7 +176,7 @@ Consenso: M17 nunca emite efecto de asamblea; ningún copy usa «oficial», «le
 
 Conflictos de fuente (D-n):
 
-- D-1: ID M17 — encuestas (catálogo:54 y product) vs operación multi-sede (catálogo:261-269; [modulo-operacion-multi-sede.md](../../product/modulo-operacion-multi-sede.md)). `pendente CEO`.
+- D-1: ID M17 — encuestas (catálogo:54 e product) vs operação multi-sede (catálogo:261-269; [modulo-operacion-multi-sede.md](../../product/modulo-operacion-multi-sede.md)). Resolvido por D-O3 §5: catálogo:54 mantém M17 para encuestas; multi-sede perde o ID (novo ID livre por LotFontes). Q-1 fica como confirmação do CEO.
 - D-2: modelo de voto — `poll_vote` (spec) vs `PollResponse` (product) con `voter_person_id`. `pendente CEO`.
 - D-3: unidad vs persona — product default por unidad; RBAC da voto a `consejero`. `pendente CEO`.
 - D-4: cambio de voto — product `allow_change: true`; spec rechaza segundo voto. `pendente CEO`.
@@ -196,7 +196,7 @@ Conflictos de fuente (D-n):
 | Q-4 | Franjas de contacto para recordatorio 24 h | asesor (Ley 2300; G-LEGAL-COMMS-HORARIO) |
 | Q-5 | Retención de votos y resultados; base legal Ley 1581 | asesor |
 | Q-6 | Anonimato y publicación agregada en M32 | asesor + CSO |
-| Q-7 | Estado de G-LEGAL-ASM (`en progreso` vs `abierto`) | Legal + CPO |
+| Q-7 | Estado de G-LEGAL-ASM: resolvido por D-O3 §3 → `abierto` | Legal + CPO |
 | Q-8 | ¿`presidente_consejo` crea encuestas, o solo admin? | CEO |
 | Q-9 | ¿`Idempotency-Key` en votos? | CTO |
 

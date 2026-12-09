@@ -34,7 +34,7 @@ Não entra:
 | G-OBS-DASHBOARD | Mascaramento de PII, retenção de evento de uso, ADR de OpenTelemetry pendente; copy de "auditoria" sem SIEM | Bloqueia GA de shells M14 e M37 | [critico-consolidado.md](../../programa/critico-consolidado.md) L54; R37 L175 | `abierto` |
 | G-PLATFORM-ADMIN | Acesso de L0 a shells de conjunto; decisão de CTO e Crítico | Bloqueia `/platform/observability` | critico L63 | `abierto` |
 | G-COMPLIANCE-AUDIT | `audit_log` e P6 de M34 (export de trilha) | Bloqueia export P6 (M37-7) | critico L79 | `en progreso` |
-| G-AGENT-OPS | Monitoramento como colaborador (ADR-019) | Bloqueia alerta operado por agente | critico L74 `en progreso`; cluster-agentes-integracoes.md:13 `aberto` (conflito) | conflito, registrado |
+| G-AGENT-OPS | Monitoramento como colaborador (ADR-019) | Bloqueia alerta operado por agente | critico L74 `en progreso`; cluster-agentes-integracoes.md:13 `aberto` (conflito) | `abierto` (regra D-O3 3) |
 
 Pendência de fato: M37 não tem evento de uso nem métrica. Nenhuma dependência de OpenTelemetry em `apps/api/package.json`.
 

@@ -1,6 +1,6 @@
 # Pesquisa: fraudes na administração de propriedade horizontal (PH): tipologias, casos públicos e controles de prevenção e detecção
 
-Status: pesquisa documental (rascunho para revisão). Escopo de produto: América Latina, exceto Brasil. Fase atual: Colômbia (CO).
+Status: pesquisa documental (rascunho para revisão). Escopo de produto: Colômbia (CO); Brasil fora do sistema (D-O1); demais países pendentes (D-J1). Fase atual: Colômbia (CO).
 Idioma do corpo: pt-BR. Termo de produto: "administradora" (nunca "síndico" na UI). "Síndico" aparece aqui só como termo de pesquisa.
 Base normativa de operação: ADR-019 (`docs/architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md`). Agentes operam os controles com as mesmas regras de um funcionário (cargo, permissões, segregação de funções).
 
@@ -16,7 +16,7 @@ Regras deste documento:
 ## 0. Resumo executivo
 
 - Colômbia: 9 casos com fato alegado ou decidido (CO-02 a CO-05 não verificados na fonte) + 1 decisão judicial sobre captura de conselho, sem achado de fraude (10 entradas). Meta da tarefa: 12 casos com fraude; faltam 3. Só 1 caso colombiano tem decisão penal (2013).
-- América Latina excluindo o Brasil: além dos 9 casos colombianos com fraude, 12 casos chilenos (CL-01 a CL-12; CL-13 é governança, não conta), 1 caso mexicano (MX-01) e 2 dados agregados (México e Argentina). Casos brasileiros não entram como fonte de produto.
+- Fontes latino-americanas (Brasil fora do sistema, D-O1): além dos 9 casos colombianos com fraude, 12 casos chilenos (CL-01 a CL-12; CL-13 é governança, não conta), 1 caso mexicano (MX-01) e 2 dados agregados (México e Argentina). Casos brasileiros: fora do sistema (D-O1).
 - Sanções a administradoras PH: não encontramos sanção pública na Colômbia; não há registro público nacional de administradoras. No Chile, há sanções previstas e publicação no registro (Lei 21.442). No México (CDMX) há dados agregados de sanção.
 - Padrões recorrentes: controle concentrado sem segregação; extratos e atas falsificados; pagamentos a terceiros e contas pessoais; alteração de canal bancário; apólices não verificadas; folha fantasma; captura por constructora; cobrança sem assembleia; movimentos em espécie; falta de prestação de contas.
 - Uso pelos agentes: cada tipologia vira regra (R-01 a R-21, seção 7) com gatilho, agente, ação permitida e segregação.
@@ -364,7 +364,7 @@ Checklist mínimo por relatório publicado: saldo conferido com extrato direto; 
 - México: dados de CDMX não separam PF de PJ. MX-01 vem de matéria jornalística.
 - Chile: BioBioChile e Chilevisión são jornalismo baseado em denúncias ou auditoria privada não verificada. Emol (2017) é anterior à Lei 21.442.
 - Peru, Equador, Panamá, Costa Rica: nenhum caso público encontrado nas buscas.
-- Espanha: referência comparativa apenas. Brasil: excluído como fonte de produto.
+- Espanha: referência comparativa apenas. Brasil: fora do sistema (D-O1).
 - Fontes de baixa verificação: Semana (alegações; a empresa respondeu), Las2orillas (jornalismo cidadão), La Veintitrés (denúncia de grupo de copropietários; operador nega), Caracol e El Tiempo (presunto).
 
 ---

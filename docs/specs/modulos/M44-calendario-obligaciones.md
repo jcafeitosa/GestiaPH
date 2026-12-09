@@ -115,7 +115,7 @@ Só nomes planejados. Existência real: somente o fixture `ObligationRecord`.
 - **Reaproveitável:** modelo de obrigação com responsável, evidência, assinatura do órgão e trilha de fechamento.
 - **Variável por país:** catálogo de obrigações, autoridade fiscal, prazos, franja de contato, documento de cobrança. Nenhum catálogo é universal.
 - **Dados de residentes de outros países:** `[PENDENTE-ASESOR]` por país.
-- **Brasil:** fora do escopo.
+- **Brasil:** fora do sistema (D-O1).
 - **País via pacote:** [ADR-017](../../architecture/adr/ADR-017-external-services-mcp-adapters.md); [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 
 ## 9. Estado real no repo
@@ -175,7 +175,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | D-5 | Estados `pendiente`, `vencida`, `cumplida` (doc aceito; fixture sem status) | doc vs `dev-fixtures.ts:32-39` | aceita (M44-5 alinha) |
 | D-6 | Cálculo automático de prazos legais fora do sistema (RN-4) | `modulo-calendario-obligaciones-regulatorias.md`; C-1 | `pendente asesor` (Q-1) |
 | D-7 | Emissão e envio de documentos fiscais fora deste módulo (M13) | §1; G-FISC | `pendente CEO` + revisor fiscal |
-| D-8 | Brasil fora do sistema; demais países somente por pacote de país | Jurisdição desta spec; ADR-017 | `aceita` |
+| D-8 | Brasil fora do sistema (D-O1); demais países somente por pacote de país | Jurisdição desta spec; ADR-017; D-O1 | `aceita` |
 
 ## 12. Perguntas abertas
 
@@ -198,7 +198,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 - Substituir inspeção SST ou parecer do revisor fiscal (D-2).
 - Cálculo automático de prazos legais (D-6).
 - Lembrete fora da franja definida pelo asesor (D-3; G-LEGAL-COMMS-HORARIO).
-- Brasil (D-8); demais países somente por pacote de país (ADR-017).
+- Brasil (D-O1); demais países somente por pacote de país (ADR-017).
 
 ## 15. Backlog
 

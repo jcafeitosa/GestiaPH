@@ -1,15 +1,16 @@
 ---
 title: ADR-007 — Motor de tiempo laboral Colombia (M39)
-status: proposed
+status: accepted
 locale_engineering: en
 last_updated: 2026-12-08
+ceo_accepted: 2026-12-08
 ---
 
 # ADR-007: Colombian labor time calculation engine
 
 ## Status
 
-**Proposed** — parametric rules engine for attendance-derived **novelties** (not payroll settlement). Legal sign-off required (**G-RH-LABORAL**, **G-RH-TIME-ENGINE**).
+**Accepted** (CEO, `acta-adr-aceite-documental.md`) — parametric rules engine for attendance-derived **novelties** (not payroll settlement). Legal sign-off required (**G-RH-LABORAL**, **G-RH-TIME-ENGINE**).
 
 ## Context
 

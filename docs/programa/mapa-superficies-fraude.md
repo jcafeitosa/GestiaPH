@@ -1,6 +1,6 @@
 # Mapa de superfícies de fraude — GestiaPH
 
-Status: rascunho de análise interna (docs-only). Não é parecer jurídico. Fase atual: Colômbia (CO). Brasil fora de escopo de produto.
+Status: rascunho de análise interna (docs-only). Não é parecer jurídico. Fase atual: Colômbia (CO). Brasil fora do sistema (D-O1).
 
 Termo de produto: "administradora". "Síndico" aparece aqui apenas como termo de pesquisa.
 

@@ -32,7 +32,7 @@ Shell: não atribuído em `catalogo-modulos.md`; pergunta em Q-6.
 | Gate / decisão | Estado (fonte) | Bloqueia | Fonte |
 | --- | --- | --- | --- |
 | G-LEGAL-OPS | `abierto` (`critico-consolidado.md:43`); GA M22, M25; Legal + CPO | copy de reclamación y alertas; registro de siniestros sin revisión legal. El producto lo cita (`modulo-seguros-riesgos.md:47`), el gate no (D-5) | [critico-consolidado](../../programa/critico-consolidado.md) |
-| G-TENANT | `en progreso` (`critico-consolidado.md:25`, `:80`); `abierto` en `:327` (conflito interno, mismo caso que M24 C-6) | toda tabla con `coproperty_id`; RLS fail-closed | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
+| G-TENANT | `abierto` (`critico-consolidado.md:327`); `en progreso` em `:25`, `:80` sem dossiê datado (D-O3(2)) | toda tabela com `coproperty_id`; RLS fail-closed | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 | G-OBLIGATIONS-CAL | `doc cumplido` (`critico-consolidado.md:49`); GA jobs E5; Legal + Ops | alerta y obligación `SEGURO` en M44 | [M44](M44-calendario-obligaciones.md) |
 | G-COMMS-PLATFORM | `propuesto` (`critico-consolidado.md:75`); ADR-020 | envío de alertas por M6; outbox y preferencias | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) |
 | G-COMPLIANCE-AUDIT | `en progreso` (`critico-consolidado.md:79`); GA M34 | log append-only de cambios de póliza y de comisión; declaración de conflicto de interés (D-2) | [M34](M34-compliance.md) |

@@ -30,10 +30,10 @@ M13 cobre quatro blocos (C1–C5 são referências da fonte, não limite):
 
 | ID | Bloqueio | Estado | Dono | Fonte |
 | --- | --- | --- | --- | --- |
-| B-1 | G-FISC: falta RFP enviado a PT-A/PT-B, nomes legais e habilitação NIT no sandbox | `en progreso` (estado conflitante, D-6) | CFO + CTO | [critico-consolidado.md](../../programa/critico-consolidado.md) l.31, l.113 |
+| B-1 | G-FISC: falta RFP enviado a PT-A/PT-B, nomes legais e habilitação NIT no sandbox | `abierto` (D-O3 §3; ver D-6) | CFO + CTO | [critico-consolidado.md](../../programa/critico-consolidado.md) l.31, l.113 |
 | B-2 | Shortlist de 2 PT CO com SLA ≥ 99,5 % já decidida; PT ainda não contratado | Decidido (D2 opção A) | CFO | [judge-avaliacao-decisoes.md](../../programa/judge-avaliacao-decisoes.md) §D2 |
 | B-3 | Emissor FE default = NIT copropiedad; NIT administradora só com MSA + contador | Default registrado (acta H3 ✅); validação pendente do asesor | CEO + asesor | [acta-milestone-g-fisc-ejecucion-ceo.md](../../programa/acta-milestone-g-fisc-ejecucion-ceo.md) §2 H3 |
-| B-4 | ADR-003 com estado conflitante (`accepted` no arquivo; `proposed` no registro do debate CFO) | Pendente (D-5) | CEO + CTO | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
+| B-4 | ADR-003 com estado conflitante (`accepted` no arquivo; `proposed` no registro do debate CFO) | Resolvido (D-5): `accepted` (D-O3 §2) | CEO + CTO | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
 | B-5 | Pacote de país e adaptador: modelo ainda não decidido | Pendente (D-1) | CEO | [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §9 D-J1 |
 | B-6 | Ledger com RLS por coproperty (tabelas `journal_*` inexistentes) | Não iniciado; depende de G-TENANT | CTO | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 | B-7 | Conciliação bancária e Wompi para fechamento de período | Depende de G-FIN-RECON (M35) e G-PAY (M9) | CFO | [modulo-finanzas-conciliacion-multicapa.md](../../product/modulo-finanzas-conciliacion-multicapa.md) |
@@ -409,13 +409,13 @@ Simulação por papel. **Não é decisão do CEO.** Papel sem impacto: "sem impa
 
 | ID | Decisão | Estado | Dono | Fonte |
 | --- | --- | --- | --- | --- |
-| D-1 | Modelo de país: pacote + adaptador (ADR-022 proposto) | pendente CEO | CEO | [multi-país §9 D-J1](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
+| D-1 | Modelo de país: pacote + adaptador (D-J1, pendente; referência a ADR-022 removida: ADR-022 não existe no repo) | pendente CEO | CEO | [multi-país §9 D-J1](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
 | D-2 | Nome do adaptador: `FiscalDocumentProvider` (multi-país §3 e §5; este spec) vs `ElectronicInvoiceProvider` (judge D2; integracion-dian mapa §3) | pendente CTO | CTO + CEO | [judge-avaliacao-decisoes.md](../../programa/judge-avaliacao-decisoes.md) D2; [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) §3 |
 | D-3 | Guarda de país no suite de contrato para pacote de outro país sem pacote completo | pendente CEO | CEO | [multi-país §7 D-J3](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
 | D-4 | Moeda, arredondamento e formatos fiscais | pendente asesor + CFO | CFO | [multi-país §9 D-J4](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
-| D-5 | Estado do ADR-003: `accepted` (ADR e acta) vs `proposed` (registro do debate CFO) | pendente CEO | CEO + CTO | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md); [debate-cfo.md](../../programa/debates/debate-cfo.md) registro 2026-12-07 |
-| D-6 | Estado de G-FISC: `en progreso` (l.31, l.113, l.134) vs `abierto` (l.86, l.333) | pendente CEO | CEO + CFO | [critico-consolidado.md](../../programa/critico-consolidado.md) |
-| D-7 | Catálogo: M13 aparece duas vezes (l.50 "Fiscal completo"; l.87 "Contabilidad, DIAN, NIIF") | pendente CEO | CEO | [catalogo-modulos.md](../../programa/catalogo-modulos.md) |
+| D-5 | Estado do ADR-003: `accepted` (ADR, 2026-12-08) vs `proposed` (registro do debate CFO, 2026-12-07) | resolvido: `accepted` (D-O3 §2) | CEO + CTO | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md); [debate-cfo.md](../../programa/debates/debate-cfo.md) |
+| D-6 | Estado de G-FISC: `en progreso` (l.31, l.113, l.134) vs `abierto` (l.86, l.333) | resolvido: `abierto` (D-O3 §3, sem dossiê datado) | CEO + CFO | [critico-consolidado.md](../../programa/critico-consolidado.md) |
+| D-7 | Catálogo: M13 aparece duas vezes (l.50 "Fiscal completo"; l.92 "Contabilidad, DIAN, NIIF"; nota do catálogo cita l.87) | resolvido: l.50 é canônica (D-O3 §5); l.92 é defeito de catálogo (LotFontes) | CEO | [catalogo-modulos.md](../../programa/catalogo-modulos.md) |
 | D-8 | Emissor FE: NIT copropiedad default vs NIT administradora | pendente asesor (validação) | asesor + CEO | [acta CEO](../../programa/acta-milestone-g-fisc-ejecucion-ceo.md) H3 |
 | D-9 | Folha eletrônica DIAN fora do sistema (apenas export de M39). | pendente CEO | CEO + CHRO | [debate-chro.md](../../programa/debates/debate-chro.md) |
 | D-10 | PT certificado próprio fora do sistema até reavaliação em C4+. | pendente CEO | CEO + CTO | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |

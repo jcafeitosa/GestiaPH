@@ -37,12 +37,12 @@ Público: `secretario_consejo` (principal), `presidente_consejo` (revisão), `co
 
 | Gate | Estado | Efeito | Evidência |
 | --- | --- | --- | --- |
-| G-LEGAL-ASM | `en progreso` em `critico-consolidado.md:29`; `abierto` em `:84` (conflito já registrado em M10) | Bloqueia GA de qualquer acta e de convocatoria com texto final. Bloqueia RN-6 | [critico-consolidado.md:29](../../programa/critico-consolidado.md) |
+| G-LEGAL-ASM | `abierto` (D-O3: `critico-consolidado.md:84`, `:111`, `:331`; `:29` e `:132` dizem `en progreso`, sem dossiê datado) | Bloqueia GA de qualquer acta e de convocatoria com texto final. Bloqueia RN-6 | [critico-consolidado.md:84](../../programa/critico-consolidado.md) |
 | G-LEGAL-ESIGN | `abierto` em `critico-consolidado.md:50` | Bloqueia envio à firma (RN-5, `send-to-signature`) em GA | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) |
 | G-COUNCIL-SHELL | `doc cumplido` em `critico-consolidado.md:47`; código só `fixture` (`council/handlers.ts:19-49`) | Shell do consejo pode ser publicado como `doc`; dados reais não | [critico-consolidado.md:47](../../programa/critico-consolidado.md) |
-| G-TENANT | `en progreso` em `critico-consolidado.md:25` | Sem RLS de assembleia e acta, o vazamento entre conjuntos não é testável (T-9) | [schema.ts:1-50](../../../apps/api/src/db/schema.ts) |
+| G-TENANT | `abierto` (D-O3: `critico-consolidado.md:25` diz `en progreso`; `:327` `abierto`) | Sem RLS de assembleia e acta, o vazamento entre conjuntos não é testável (T-9) | [schema.ts:1-50](../../../apps/api/src/db/schema.ts) |
 | G-COMPLIANCE-AUDIT | `en progreso` em `critico-consolidado.md:79` | Trilha de revisão e envio exige auditoria append-only (RN-7) | [M34](M34-compliance.md) |
-| G-AGENT-OPS | `en progreso` em `critico-consolidado.md:74` | Agente de preparação exige mandato, kill switch e `AiRun` (RN-9) | [M52](M52-equipo-operativo.md) §4.4 |
+| G-AGENT-OPS | `abierto` (D-O3: `critico-consolidado.md:74` diz `en progreso`; `cluster-agentes-integracoes.md:13` `aberto`) | Agente de preparação exige mandato, kill switch e `AiRun` (RN-9) | [M52](M52-equipo-operativo.md) §4.4 |
 | G-GOOGLE-WORKSPACE | `abierto` em `critico-consolidado.md:55` | Bloqueia M46-4 (agenda M38) | [M38](M38-google-workspace.md) |
 | M10 | Spec existe (`M10-asambleas.md`); rotas `/v1/assemblies*` não existem no código | M46 não tem dados para exibir; M46-2 depende de M10-1 | [M10](M10-asambleas.md) §6 |
 | M36 | `fixture` (`M36-firma-aprobaciones.md` l.2) | Não há envelope nem firmante real; `acta_signed` não é emitido | [M36](M36-firma-aprobaciones.md) |
@@ -238,7 +238,7 @@ Decisões (D-n):
 | D-4 | Escopo: M46 só convocatória, acta e firma; prestação de contas fora (M32; resumo em M52/M53) | Atribuição do main agent; `docs/programa/catalogo-modulos.md:82` | aceita |
 | D-5 | Envio de convocatoria por agente exige `ApprovalRequest` humano (sem envio autônomo) | ADR-019 §2, §3; M52 RN-15 | pendente CEO + Legal |
 | D-6 | Agenda Google (M38) fora do módulo; reativar só com G-GOOGLE-WORKSPACE e novo D-n | `critico-consolidado.md:55`; M38 | `pendente CEO` |
-| D-7 | Brasil fora do sistema | Jurisdição desta spec | `aceita` |
+| D-7 | Brasil fora do sistema (D-O1) | Jurisdição desta spec; D-O1 | `aceita` |
 
 Objeções do Crítico (C-n):
 
@@ -269,13 +269,13 @@ Objeções do Crítico (C-n):
 
 ## 14. Fora de escopo do sistema
 
-- Brasil (D-7).
+- Brasil (D-O1).
 
 ## Jurisdição (multi-país)
 
 - **Colômbia (CO), específico:** Ley 675 de 2001 (regime de propiedad horizontal e asamblea); decretos de asamblea virtual (398 e 579; vigência e ano a confirmar pelo asesor, M10 D-4); Ley 2300 (horário e canal de convocatoria, M10 Q-2); Ley 527 (mensagem de dados e firma, ADR-005); Ley 1581 (custódia e retenção de voto e acta, M10 Q-9); `America/Bogota`; `es-CO`. Termo "administradora". Não há moeda nem cálculo fiscal neste módulo.
 - **Reaproveitável (núcleo neutro):** painel de secretaría, fluxo convocatoria → rascunho → revisão → firma, RBAC do consejo, eventos e trilha. Regras de país entram como `jurisdiction_rule`, não como constante (`docs/architecture/multi-pais-nucleo-y-adaptadores.md`).
-- **Brasil:** fora do sistema (D-7). Nenhum campo, regra ou integração de BR neste módulo.
+- **Brasil:** fora do sistema (D-O1). Nenhum campo, regra ou integração de BR neste módulo.
 - Nenhum valor de quórum, prazo ou mayoría é assumido como universal; todos ficam `[PENDENTE-ASESOR]`.
 
 ## 15. Backlog

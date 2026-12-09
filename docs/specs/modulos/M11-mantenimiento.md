@@ -263,11 +263,11 @@ Cada papel registra posición o "sin impacto" con motivo. Debate de simulación;
 
 | ID | Decisión | Fuente(s) | Estado |
 |----|----------|-----------|--------|
-| D-1 | Modelo de estados de tarea y OT: 5 estados (código y kanban) vs 3 estados (debate-cpo) vs OT con `open/assigned/in_progress/waiting_parts/closed/cancelled` (spec antigua, sin fuente en producto). | `workforce.ts:7-13`; `submodulo…md:44`; `debate-cpo.md:232` | pendente CEO |
+| D-1 | Modelo de estados de tarea y OT: 5 estados kanban de producto (`submodulo-enrutamiento-novedades-m5-m21-m11.md:44`: Por hacer · En curso · En revisión · Hecho · Bloqueado), que prevalecen sobre 3 estados (debate-cpo) e OT de 6 estados (spec antigua, sem fonte) (D-O3 §4). `workforce.ts:7-13`: conferir nomes; divergência = defeito-código (D-O4, CTO). | `submodulo…md:44`; `workforce.ts:7-13`; `debate-cpo.md:232` | resolvido (produto); defeito-código se o código divergir |
 | D-2 | ¿Tarea y OT son entidades separadas o una sola? | `modulo-personal-colaboradores.md` (WorkTask, `:193`); `debate-coo.md` (`:91-111`) | pendente CEO |
-| D-3 | ¿PQRS de mantenimiento crea WorkTask o solo `routed_to = "M11"`? | `submodulo…md:35`; código sin WorkTask (`handlers.ts:97-106`; `dev-fixtures.ts:370-387`) | pendente CEO + CPO |
-| D-4 | ID de patrimonio: M15 (`debate-coo.md:103`) vs M23 (`debate-coo-detalle-es-co.md:120`; `catalogo-modulos.md:60`). | Citas | pendente CEO |
-| D-5 | IDs duplicados en catálogo: M15 (citofonía `:52` vs patrimonio `:267`), M16 (documentos `:53` vs proveedores `:268`), M24 (`:61`), M26 (seguros `:63` vs MQTT `:256`). | [catalogo-modulos.md](../../programa/catalogo-modulos.md) | pendente CEO |
+| D-3 | ¿PQRS de mantenimiento crea WorkTask (OT, `source_type: pqrs`) o solo `routed_to = "M11"`? | `submodulo…md:35` (produto: filtración/ascensor/SST → OT M11); código sin WorkTask (`handlers.ts:97-106`; `dev-fixtures.ts:370-387`) | resolvido (produto, D-O3 §4); lacuna de código = defeito-código (D-O4, CTO) |
+| D-4 | ID de patrimonio: M23 (`catalogo-modulos.md:60`, D-O3 §5); M15 (`debate-coo.md:103`) perde o ID; novo ID livre por LotFontes. | `catalogo-modulos.md:60`; `debate-coo.md:103`; `debate-coo-detalle-es-co.md:120` | resolvido (catálogo) |
+| D-5 | IDs duplicados em catálogo: M15 (citofonía `:52` vs patrimonio `:267`), M16 (documentos `:53` vs proveedores `:268`), M24 (`:61`), M26 (seguros `:63` vs MQTT `:256`). Catálogo prevalece; perdedores recebem ID livre (D-O3 §5). | [catalogo-modulos.md](../../programa/catalogo-modulos.md) | resolvido (catálogo); IDs novos por LotFontes |
 | D-6 | SLA de emergencia < 2 h: propuesta operacional, sin fuente legal. | `debate-coo.md` (`:91-111`) | pendente CEO |
 | D-7 | Debounce MQTT de 15 min (G-OPS-02). | `debate-coo.md` (`:109`); `critico-consolidado.md` (`:33`) | pendente CEO + COO |
 | D-8 | ¿Proveedor (vendor) accede a la app con alcance limitado en M11? | `modulo-personal-colaboradores.md` (`:47`, `:52-53`) | pendente CEO |

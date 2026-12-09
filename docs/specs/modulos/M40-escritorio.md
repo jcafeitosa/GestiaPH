@@ -16,7 +16,7 @@ Entra (GA objetivo): cliente desktop para DB-A e DB-B com login na mesma conta d
 
 Painel "Asistente" (M19) lateral: fora do GA até G-AGENT-OS e G-IA (RN-4). Quando liberado, segue as regras de M42.
 
-Não entra: Computer Use e remote desktop (D-8); conta cloud OpenBot e billing upstream (D-9); agentes CLI de terceiros (Codex, Claude Code) para P-ADM (D-10); substituir o app GestiaPH Campo na tablet de portaria (D-11).
+Não entra: remote desktop (D-8 fora do escopo, sem Computer Use no cliente); conta cloud OpenBot e billing upstream (D-9); agentes CLI de terceiros (Codex, Claude Code) para P-ADM (D-10); substituir o app GestiaPH Campo na tablet de portaria (D-11). Computer Use entra no escopo (D-O2, ADR-023): execução só no contêiner do fork OpenBot no servidor (ADR-021), nunca no cliente; controles em §2 (G-CU-SEC, G-CU-LEGAL).
 
 Público: P-ADM e P-COP (desktop). Shell: DB-A (`/director`) e DB-B (`/admin`), ambos sem rota no `apps/web/src/App.tsx:57-71` (ver M14).
 
@@ -27,7 +27,7 @@ O negócio sempre fica em `apps/api`. Nenhuma das vias move regra de negócio pa
 
 Numeração: o catálogo não tem M41 (`docs/programa/catalogo-modulos.md`). Salto de M40 para M42. Registrado, não reutilizado.
 
-Conflito de stack (D-1): `catalogo-modulos.md:77` diz "Tauri/Electron"; `docs/product/modulo-cliente-escritorio.md` diz `apps/desktop/` (ADR-014); G-DESKTOP-CLIENT (`critico-consolidado.md:52`) cita fork nightly-labs (ADR-012, superseded por ADR-014). Esta spec não escolhe a stack.
+Conflito de stack (D-1): `catalogo-modulos.md:77` diz "Tauri/Electron"; `docs/product/modulo-cliente-escritorio.md` diz `apps/desktop/` (ADR-014, `accepted`). Por D-O3 (ADR accepted > catálogo), o local `apps/desktop/` vale; a escolha Tauri ou Electron dentro dele não é decidida por regra e fica em D-1 (`pendente CEO` + CTO). G-DESKTOP-CLIENT (`critico-consolidado.md:52`) cita fork nightly-labs (ADR-012, superseded por ADR-014): citação trocada para ADR-014 (registro M40-03).
 
 Fraude: não movimenta dinheiro nem altera registro de pessoal, contrato ou assembleia. Notificações e aprovações de M36 que tocam esses temas herdam os controles de [M53](M53-anti-fraude.md) e C-9/C-11 do `docs/programa/mapa-superficies-fraude.md`.
 
@@ -41,9 +41,11 @@ Receitas M49–M51: não aplica.
 | --- | --- | --- | --- |
 | G-DESKTOP-CLIENT | `abierto` | Bloqueia GA Windows, macOS e Linux. Exige spikes S1–S5, assinatura de build e pentest leve. Cita ADR-012 (superseded por ADR-014) | `docs/programa/critico-consolidado.md:52` |
 | G-DESKTOP-NIGHTLY-SYNC | `abierto` | Bloqueia manutenção de fork (via B). Exige política de sync e testes de IPC em CI | `critico-consolidado.md:53` |
-| G-AGENT-OS | `abierto` | Bloqueia Asistente no escritório (GAOS G1–G2 antes da IA de M40) | `critico-consolidado.md:36`; `:90` |
-| G-IA | `en progreso` (`:35`) ou `abierto` (`:90`) | Bloqueia GA de IA | `critico-consolidado.md:35`, `:90` |
+| G-AGENT-OS | `abierto` | Bloqueia GAOS G1–G2 e Asistente no escritório | `critico-consolidado.md:36` (único registro do gate) |
+| G-IA | `en progreso` (`:35`) × `abierto` (`:90`) | Bloqueia GA de IA. Sem dossiê datado: vale `abierto` (D-O3) | `critico-consolidado.md:35`, `:90` |
 | ADR-021 | `accepted` (front-matter); pendências no corpo | Via B depende de CEO, licença PolyForm Noncommercial 1.0.0 (risco mais alto) e parecer GPL-3.0/AGPL-3.0 | `docs/architecture/adr/ADR-021-fork-openbot-servidor-contenedor.md` (itens 8 e 59–60) |
+| G-CU-SEC | `abierto` | Bloqueia Computer Use em qualquer ambiente. Dono CSO + CTO. Controles: ApprovalRequest humano em ação sensível (ADR-019 §3); escopo por tenant; kill switch por tenant e global (M42) com efeito ≤ 60 s; log imutável (M37) com alvo, ação e hash da captura; sem credenciais no contexto do agente (vault via M42) | Decisão D-O2; ADR-023 (ausente no repo, ver registro) |
+| G-CU-LEGAL | `abierto` | Bloqueia captura de tela com pessoas fora da tarefa. Dono Legal/asesor. `[PENDENTE-ASESOR]` Q-n (Ley 1581) | Decisão D-O2 |
 
 Liberação: GA depende de G-DESKTOP-CLIENT e G-DESKTOP-NIGHTLY-SYNC (via B). Spike e desenvolvimento com build de teste podem começar após D-1.
 
@@ -84,7 +86,7 @@ RN-2: Lista de copropiedades é o conjunto de memberships. Sem membership, a cop
 RN-3: Notificação traz só o tenant ativo e não traz conteúdo de PQRS (ex.: "Tiene una PQRS nueva"). [INFERÊNCIA] a validar com DP e Legal (Ley 1581).
 RN-4: Asistente (M19) fica desligado enquanto G-AGENT-OS e G-IA estiverem abertos. Sem IA GA no escritório.
 RN-5: Build sem assinatura válida não é publicada. Fonte: G-DESKTOP-CLIENT.
-RN-6: Build não contém binário de Computer Use (D-8).
+RN-6: Build do cliente não contém binário de Computer Use. Computer Use roda só no contêiner do fork OpenBot no servidor (ADR-021), sob G-CU-SEC e G-CU-LEGAL (D-8).
 RN-7: Sem segredo Wompi ou DIAN em disco. Só token de sessão.
 RN-8: Vista web embebida só para domínios da allowlist `*.gestiaph` (D-7).
 RN-9: Agente não tem sessão de desktop. Ação HUMAN_ONLY não é executada por agente em nenhuma via (M42, ADR-019 §3).
@@ -154,7 +156,7 @@ Nenhum evento novo. O cliente consome eventos de M5 (PQRS) e M36 (aprovações) 
 - T-3 (RN-11): trocar de copropiedad limpa o cache local do tenant anterior. Defeito: dado de um conjunto visível no outro.
 - T-4 (US-3, RN-3): notificação de PQRS não contém texto do conteúdo. Defeito: conteúdo de PQRS na tela de bloqueio.
 - T-5 (RN-5): instalador sem assinatura válida é recusado no pipeline. Defeito: build adulterado publicada.
-- T-6 (RN-6): artefato de build não contém binário de Computer Use. Defeito: capacidade fora do v1 entregue.
+- T-6 (RN-6): artefato de build do cliente não contém binário de Computer Use nem dependência de captura de tela. Defeito: Computer Use entregue no cliente, fora do contêiner de servidor.
 - T-7 (RN-7): nenhum segredo Wompi ou DIAN é gravado em disco. Defeito: segredo exposto no dispositivo.
 - T-8 (RN-4): Asistente não é exposto enquanto G-AGENT-OS estiver aberto. Defeito: IA GA sem gate.
 - T-9 (RN-9): sessão de agente não obtém sessão de desktop (403). Defeito: agente operando como humano pelo cliente.
@@ -192,7 +194,7 @@ D-n:
 | D-5 | Política de assinatura de build e canal de auto-update | G-DESKTOP-CLIENT; RN-5, RN-10 | `pendente CTO` + COO |
 | D-6 | Sessão desktop: cookie `gestiaph` reutilizado ou token de dispositivo | `auth.ts:28`; §6 | `pendente CTO` |
 | D-7 | Allowlist `*.gestiaph` para vista embebida | Doc de produto; RN-8 | `pendente CTO` + CSO |
-| D-8 | Exclusão de Computer Use e remote desktop do módulo | ADR-021; §1 | `aceita` |
+| D-8 | Computer Use entra no escopo (D-O2, revoga exclusão de ADR-021 §36 via ADR-023). Execução só no contêiner do fork OpenBot (ADR-021), nunca no cliente. Controles e gates: §2 (G-CU-SEC, G-CU-LEGAL). Remote desktop segue fora do escopo | D-O2 (`aceita`); ADR-023 (ausente, registro M40-05) |
 | D-9 | Exclusão de cloud OpenBot e billing upstream | ADR-014; ADR-021 | `pendente CEO` + CTO |
 | D-10 | Exclusão de agentes CLI de terceiros (Codex, Claude Code) no cliente de P-ADM | ADR-014; §1 | `pendente CEO` + CTO |
 | D-11 | Exclusão de substituição do app GestiaPH Campo na tablet de portaria | `modulo-cliente-escritorio.md` (COO) | `pendente CEO` |
@@ -220,7 +222,7 @@ Objeções do Crítico:
 
 ## 14. Fora de escopo do sistema
 
-Computer Use e remote desktop (D-8); cloud OpenBot e billing upstream (D-9); agentes CLI de terceiros no cliente (D-10); substituição do app GestiaPH Campo na tablet de portaria (D-11); web client opcional (D-12).
+Remote desktop (D-8); cloud OpenBot e billing upstream (D-9); agentes CLI de terceiros no cliente (D-10); substituição do app GestiaPH Campo na tablet de portaria (D-11); web client opcional (D-12). Computer Use não está aqui: está no escopo (D-8, §2).
 
 ## 15. Backlog
 

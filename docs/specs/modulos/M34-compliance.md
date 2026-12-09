@@ -34,7 +34,7 @@ Público:
 - Jurisdição aplicável: `CO`.
 - Específico da Colômbia: programas LEY675-GOV e LEY675-FIN (Ley 675 de 2001), HABEAS-1581 (Ley 1581 de 2012), DIAN-OPS (obrigações DIAN), prazos em `America/Bogota`, moeda COP nos valores declarados, NIT da administradora (dado de país, não constante).
 - Reaproveitável em outro país: tabelas de programa, item, evidência, conflito, `audit_log`, `retention_policy`, motor de estado e alertas. Os programas e itens de cada país entram como pacote de regras (`country_pack` e `jurisdiction_rule`, ADR-017; [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md)). Nenhum `if (country === 'CO')` no núcleo.
-- Não assumir COP nem NIT como universais. Brasil fora de escopo.
+- Não assumir COP nem NIT como universais. Brasil fora do sistema (D-O1).
 - Expansão para outro país: [PENDENTE-ASESOR] por país (residência de dados e transferência internacional).
 
 ## 2. Bloqueios
@@ -42,10 +42,10 @@ Público:
 | ID | Bloqueio | Efeito | Fonte | Estado |
 | --- | --- | --- | --- | --- |
 | G-COMPLIANCE-AUDIT | Checklists sem certificação ISO; `audit` append-only; retenção 1581 | Bloqueia GA de M34 e de M37-7 | [critico-consolidado.md](../../programa/critico-consolidado.md) L79 | `en progreso` |
-| G-DPA-BIO | Dados de visitantes, avisos e retenção (programa HABEAS-1581, P5) | Bloqueia P5 em produção | critico L71 | `abierto` (conflito: L133 `en progreso`) |
+| G-DPA-BIO | Dados de visitantes, avisos e retenção (programa HABEAS-1581, P5) | Bloqueia P5 em produção | critico L71 | `abierto` (regra D-O3 3; L133 `en progreso` sem dossiê datado) |
 | G-PLATFORM-ADMIN | Console L0 separado; sessão de suporte auditada | Bloqueia acesso L0 a dados de tenant | critico L63 | `abierto` |
-| G-TENANT | RLS nas tabelas de compliance; teste de fuga cruzada | Bloqueia qualquer tabela nova | critico L25 `en progreso`; L80 `en progreso`; L327 `abierto` (conflito, ver Q-7) | `en progreso` |
-| G-LEGAL-ASM | Disclaimers de assembleia para LEY675-GOV | Bloqueia itens de assembleia | critico L29 `en progreso`; L84 `abierto` (conflito) | conflito |
+| G-TENANT | RLS nas tabelas de compliance; teste de fuga cruzada | Bloqueia qualquer tabela nova | critico L25 `en progreso`; L80 `en progreso`; L327 `abierto` (conflito, ver Q-7) | `abierto` (regra D-O3 3) |
+| G-LEGAL-ASM | Disclaimers de assembleia para LEY675-GOV | Bloqueia itens de assembleia | critico L29 `en progreso`; L84 `abierto` (conflito) | `abierto` (regra D-O3 3) |
 | G-AGENT-OPS | Mandato e kill switch para agentes (ADR-019) | Bloqueia agentes de compliance | critico L74; [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) | `en progreso` |
 | G-OBS-DASHBOARD | Retenção e mascaramento de uso (compartilhado com M37) | Bloqueia retenção de `dashboard_event` | critico L54 | `abierto` |
 

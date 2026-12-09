@@ -216,7 +216,7 @@ Decisões (D-n):
 | D-5 | Agente de contabilidade: apenas preparação; aplicação e exportação para terceiro exigem `ApprovalRequest` | ADR-019 §2, §3 | aceita |
 | D-6 | Credenciais do ERP no vault por tenant, sem arquivo no repositório | ADR-017 | aceita |
 | D-7 | ERPs além de Siigo e Helisa fora do escopo deste módulo; novo provedor exige adaptador e decisão de produto (dono: CEO) | ADR-017; `docs/architecture/multi-pais-nucleo-y-adaptadores.md` | pendente CEO |
-| D-8 | Brasil fora do sistema; GestiaPH opera somente CO neste módulo (dono: CEO) | README, seção Jurisdição (multi-país); multi-país D-J3 | aceita |
+| D-8 | Brasil fora do sistema (D-O1); GestiaPH opera somente CO neste módulo (dono: CEO) | README, seção Jurisdição (multi-país); D-O1 | aceita |
 
 Objeções do Crítico (C-n):
 
@@ -249,13 +249,13 @@ Objeções do Crítico (C-n):
 
 - Sincronização contínua e bidirecional com Siigo ou Helisa (D-1, pendente CEO).
 - ERPs além de Siigo e Helisa (D-7, pendente CEO).
-- Brasil: nenhum campo, regra ou integração BR (D-8, aceita).
+- Brasil: nenhum campo, regra ou integração BR (D-O1, aceita).
 
 ## Jurisdição (multi-país)
 
 - **Colômbia (CO), específico:** PUC colombiano (dado do pacote CO, nunca constante no núcleo); NIIF e DIAN (M13 e ADR-003); NIT com validação de dígito no adaptador CO (`DocumentIdentityValidator`); Ley 1581 (dado de terceiros, Q-2); `America/Bogota`; `es-CO`; COP como `currency_code` do pacote de país, não assumido como universal.
 - **Reaproveitável (núcleo neutro):** adaptador por provedor, dry-run e aprovação humana, hash reproduzível, eventos e trilha. Regra de PUC e formato de arquivo entram como dado de pacote de país (`docs/architecture/multi-pais-nucleo-y-adaptadores.md`).
-- **Brasil:** fora do sistema (D-8). Nenhum campo, regra ou integração BR.
+- **Brasil:** fora do sistema (D-O1). Nenhum campo, regra ou integração BR.
 - Nenhum valor de PUC, formato, prazo ou alíquota é assumido como universal.
 
 ## 15. Backlog

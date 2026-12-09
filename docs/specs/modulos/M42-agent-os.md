@@ -4,11 +4,11 @@ Status de preparação: `bloqueado` (G-AGENT-OS aberto; G-IA em progresso ou abe
 Jurisdição aplicável: `CO` (com agnosticismo de país no núcleo). Ver "## Jurisdição (multi-país)".
 
 Gates:
-- G-AGENT-OS: `abierto` (`docs/programa/critico-consolidado.md:36`; `:90` em tabela posterior). Bloqueia GAOS G1–G2. Exige cola com auditoria `AiRun`, tools com RLS, sem shell para cliente e limites por plano.
-- G-IA: `en progreso` (`critico-consolidado.md:35`, `:138`) ou `abierto` (`:90`). Bloqueia GA IA-02+. Exige grounding, human-in-the-loop e ADR de provedor.
+- G-AGENT-OS: `abierto` (`docs/programa/critico-consolidado.md:36`, único registro). Bloqueia GAOS G1–G2. Exige cola com auditoria `AiRun`, tools com RLS, sem shell para cliente e limites por plano.
+- G-IA: `en progreso` (`critico-consolidado.md:35`) × `abierto` (`:90`). Sem dossiê datado: vale `abierto` (D-O3). Bloqueia GA IA-02+. Exige grounding, human-in-the-loop e ADR de provedor.
 - G-AGENT-OPS: `en progreso` (`:74`). Operação de agentes (cargos, supervisão, mandato) e base de M52 §4.4.
 - G-PLATFORM-ADMIN: `abierto` (`:63`). Bloqueia painel L0 de métricas (AOS-07 e M42-7).
-- G-TENANT: `en progreso` (`:25`, `:109`, `:127`). Fonte de isolamento para RLS e kill switch por tenant. Conflitos entre as três linhas ainda não resolvidos.
+- G-TENANT: `abierto` (`:25`, `:109`, `:127` em `en progreso`; `:327` em `abierto`). Sem dossiê datado: vale `abierto` (D-O3). Fonte de isolamento para RLS e kill switch por tenant.
 
 Fontes:
 - [agent OS plataforma](../../product/modulo-agent-os-plataforma.md) (front-matter: `status: accepted`, `adr: ADR-013`)
@@ -49,14 +49,16 @@ Receitas M49–M51: não aplica. Cobrança ou locação ficam em M8 e M51 com ma
 
 | Gate | Estado | Efeito em M42 | Evidência |
 | --- | --- | --- | --- |
-| G-AGENT-OS | `abierto` | Bloqueia GAOS G1–G2 e qualquer `AiRun` em produção | `critico-consolidado.md:36`, `:90` |
-| G-IA | `en progreso` / `abierto` | Bloqueia AOS-03 e AOS-04 (IA-02+) | `critico-consolidado.md:35`, `:90`, `:138` |
+| G-AGENT-OS | `abierto` | Bloqueia GAOS G1–G2 e qualquer `AiRun` em produção | `critico-consolidado.md:36` |
+| G-IA | `abierto` (`:90`; `:35` diz `en progreso`) | Bloqueia AOS-03 e AOS-04 (IA-02+) | `critico-consolidado.md:35`, `:90` |
 | G-AGENT-OPS | `en progreso` | Bloqueia cargos e supervisão de agente (RN-1, RN-2) | `critico-consolidado.md:74` |
 | G-PLATFORM-ADMIN | `abierto` | Bloqueia painel L0 (AOS-07, M42-7) | `critico-consolidado.md:63` |
-| G-TENANT | `en progreso` | Bloqueia RLS por `coproperty_id` e kill switch por tenant | `critico-consolidado.md:25`, `:109`, `:127` |
+| G-TENANT | `abierto` | Bloqueia RLS por `coproperty_id` e kill switch por tenant | `critico-consolidado.md:25`, `:109`, `:127`, `:327` |
 | M52 D-16 | `pendente CEO` + CHRO + Legal + CTO | Modelo "agente como colaborador" é proposta, não accepted | `M52-equipo-operativo.md` (D-16) |
 | M52 D-14 / D-15 / D-17 | pendentes | Dono de `ApprovalRequest`, umbrales, roles de agente | `M52-equipo-operativo.md` (D-14, D-15, D-17) |
 | ADR-021 | `accepted` no front-matter; pendências no corpo | Canal de fork (via B) não pode virar GAOS sem decisão (D-6) | `docs/architecture/adr/ADR-021-fork-openbot-servidor-contenedor.md` |
+| G-CU-SEC | `abierto` | Computer Use: ApprovalRequest humano em ação sensível; escopo por tenant; kill switch por tenant e global com efeito ≤ 60 s; log imutável (M37) com alvo, ação e hash da captura; sem credenciais no contexto do agente (vault via M42 RN-10). Execução só no contêiner do fork (ADR-021). Dono CSO + CTO | D-O2; ADR-023 (ausente no repo) |
+| G-CU-LEGAL | `abierto` | Captura não captura pessoas fora da tarefa. Dono Legal/asesor. `[PENDENTE-ASESOR]` Q-n (Ley 1581) | D-O2 |
 
 Liberação: M42 não entra em produção enquanto G-AGENT-OS, G-IA e G-TENANT não estiverem fechados. Desenvolvimento de tabelas e testes de append-only pode começar após D-1 e D-3.
 
@@ -112,7 +114,7 @@ RN-6: Leitura executa sem confirmação; escrita de rascunho não aplica sem `Co
 RN-7: Ação HUMAN_ONLY é recusada ao agente com 403 `human_only_action` (M52 RN-16; ADR-019 §3).
 RN-8: Escalonamento (item 9 da lista de capacidades) gera `ApprovalRequest` com dono (D-3) e prazo (D-4). Nunca decisão silenciosa.
 RN-9: Agente não aprova o que criou (M53 RN-12). Violação: 403 `segregation_of_duties` (M52 RN-15).
-RN-10: Kill switch por agente, por módulo e por tenant. Após kill switch por tenant, nenhum `ToolCall` novo é executado (M53 RN-14; M52 D-14).
+RN-10: Kill switch por agente, por módulo e por tenant, e global (efeito ≤ 60 s, D-O2). Após kill switch por tenant, nenhum `ToolCall` novo é executado (M53 RN-14; M52 D-14).
 RN-11: Afastamento = `suspended` (mantém histórico, sem operação). Desligamento = `revoked` (M52 RN-19, RN-20; D-19).
 RN-12: Handoff entre agentes ou humanos tem registro e aceite (M52 RN-21).
 RN-13: Agente não escreve em base global nem em outro tenant (mapa §5A). Escrita em global é proibida (403).
@@ -260,7 +262,7 @@ D-n:
 | D-8 | Kill switch depende de M19 RN-16 | M19; ADR-019 §2 | `aceita` |
 | D-9 | Nome de produto "Centro de agentes GestiaPH" (sem "GAOS" na UI) | `modulo-agent-os-plataforma.md` | `aceita` |
 | D-10 | Shell de cliente, Codex ou Claude Code no cliente e runtimes de terceiros (Orca) fora do GAOS | ADR-014; §1 | `pendente CEO` + CTO |
-| D-11 | Computer Use fora do GAOS (mesma exclusão de M40 D-8) | M40 D-8; ADR-021 | `pendente CEO` |
+| D-11 | Computer Use entra no escopo (D-O2; ADR-023 revoga exclusão de ADR-021 §36). Local: contêiner do fork OpenBot no servidor; nunca no cliente. Controles: §2 (G-CU-SEC, G-CU-LEGAL). Revoga a exclusão de M40 D-8 | D-O2 (`aceita`); ADR-023 |
 | D-12 | Agente que aprova o que criou (segregação de funções, RN-9) | M53 RN-12 | `aceita` |
 | D-13 | Escrita de agente em base global (RN-13) | mapa §5A (R-A1…R-A6) | `aceita` |
 | D-14 | Decisões fiscais autônomas por agente fora do GAOS | M42 RN-16; ADR-019 §3 | `aceita` |
@@ -289,7 +291,7 @@ Objeções do Crítico:
 
 ## 14. Fora de escopo do sistema
 
-Shell de cliente, Codex ou Claude Code no cliente e runtimes de terceiros (D-10); Computer Use (D-11); decisões fiscais autônomas (D-14); agente que aprova o que criou (D-12); agente com escrita em base global (D-13); OpenBot como runtime de negócio (D-6).
+Shell de cliente, Codex ou Claude Code no cliente e runtimes de terceiros (D-10); decisões fiscais autônomas (D-14); agente que aprova o que criou (D-12); agente com escrita em base global (D-13); OpenBot como runtime de negócio (D-6). Computer Use não está aqui: está no escopo (D-11).
 
 ## 15. Backlog
 

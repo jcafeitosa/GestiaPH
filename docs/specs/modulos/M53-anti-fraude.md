@@ -2,7 +2,7 @@
 
 Status de evidência: `spec-only` (nenhuma tabela, rota, evento ou controle de M53 existe; ver seção 9).
 Status de preparação: `bloqueado` (gates G-AGENT-OPS, G-TENANT, G-COMPLIANCE-AUDIT, G-FISC, G-PAY, G-LEGAL-ESIGN, G-OBS-DASHBOARD e decisões D-1 a D-18 pendentes CEO, CFO, CTO e asesor).
-Jurisdição: `CO` (primeira implementação). Expansão prevista: toda a América Latina exceto Brasil. Regras de país são dado por `country_code` (`jurisdiction_rule`/`country_pack`, ADR-017), nunca constante de código.
+Jurisdição: `CO` (única implementação). Brasil fora do sistema (D-O1). Demais países não decididos (D-J1). Regras de país são dado por `country_code` (`jurisdiction_rule`/`country_pack`, ADR-017), nunca constante de código.
 Épica: `pendente CEO` (D-1; `docs/programa/catalogo-modulos.md` não lista M53; `grep` sem ocorrência).
 Fontes principais: [pesquisa-fraudes-administracion-ph.md](../../programa/pesquisa-fraudes-administracion-ph.md) (casos, tipologias T1–T12, sinais S-01…S-22, regras R-01…R-21, Q-1…Q-10); [mapa-superficies-fraude.md](../../programa/mapa-superficies-fraude.md) (conflitos C-1…C-17, fontes de cruzamento, base compartilhada §5A).
 
@@ -25,7 +25,7 @@ Termo de UI: "administradora". Termo de pesquisa das fontes não aparece em UI.
 - Parecer jurídico. Todo enquadramento legal fica `[PENDENTE-ASESOR]` com Q-n (seção 12).
 - Execução de pagamento e de conciliação. Pertencem a M9 e M35; M53 só lê e propõe bloqueio.
 - Detecção por biometria, geolocalização ou dados de comportamento de residentes (G-DPA-BIO, G-DPA-GEO).
-- Operação em Brasil. Nenhuma regra, campo ou fonte brasileira entra nas specs.
+- Operação no Brasil: fora do sistema (D-O1). Nenhuma regra, campo ou fonte brasileira entra nas specs.
 - Caso público com nome de pessoa acusada, empresa ou conjunto. Não entra em nenhuma base (pesquisa §6).
 
 **Público:** `admin_ph`, `director`, `accountant`, `revisor_fiscal`, `presidente_consejo`, `tesorero_consejo`, `consejero` (roles de `apps/api/src/auth/roles.ts:6-20`), proprietários via painel (`copropietario`, `roles.ts:19`) e agentes com cargo e mandato (seção 3.3).
@@ -36,14 +36,14 @@ Estado dos gates conforme `docs/programa/critico-consolidado.md`. Quando o mesmo
 
 | Gate | Tema para M53 | Estado (linha) | Efeito |
 | --- | --- | --- | --- |
-| G-AGENT-OPS | Mandato por agente, `ApprovalRequest`, kill switch por módulo e tenant | `en progreso` (`critico-consolidado.md:74`) | Bloqueia qualquer agente de M53 (§3.3) |
+| G-AGENT-OPS | Mandato por agente, `ApprovalRequest`, kill switch por módulo e tenant | `abierto` (sem dossiê datado; `critico-consolidado.md:74` `en progreso`, D-O3) | Bloqueia qualquer agente de M53 (§3.3) |
 | G-AGENT-OS | `AiRun`, `ToolCall` (trilha de agente) | `abierto` (`:36`) | Bloqueia trilha de execução do agente |
-| G-TENANT | RLS em domínio, teste de fuga cross-tenant, prefixo Redis/MQTT | `en progreso` (`:25`, `:80`, `:109`, `:127`); `abierto` (`:327`) | Bloqueia qualquer base compartilhada (§5A) e qualquer leitura cruzada |
+| G-TENANT | RLS em domínio, teste de fuga cross-tenant, prefixo Redis/MQTT | `abierto` (`:327`; `:25`, `:80`, `:109`, `:127` dizem `en progreso`, D-O3) | Bloqueia qualquer base compartilhada (§5A) e qualquer leitura cruzada |
 | G-COMPLIANCE-AUDIT | `audit_log` append-only, checklists, retenção | `en progreso` (`:79`) | Bloqueia trilha de decisão (RN-19) |
-| G-FISC | DIAN e NIIF; FE, cruzamento de faturas | `en progreso` (`:31`, `:113`, `:134`); `abierto` (`:86`, `:333`) | Bloqueia regras de fatura (R-07, S-07) |
-| G-PAY | PSP CO; tokenização; titular de conta | `en progreso` (`:32`, `:135`); `abierto` (`:87`, `:334`) | Bloqueia regras de pagamento (R-01, R-05, R-08) |
+| G-FISC | DIAN e NIIF; FE, cruzamento de faturas | `abierto` (`:86`, `:333`; `:31`, `:113`, `:134` dizem `en progreso`, D-O3) | Bloqueia regras de fatura (R-07, S-07) |
+| G-PAY | PSP CO; tokenização; titular de conta | `abierto` (`:87`, `:334`; `:32`, `:135` dizem `en progreso`, D-O3) | Bloqueia regras de pagamento (R-01, R-05, R-08) |
 | G-LEGAL-ESIGN | Firma M36; custódia | `abierto` (`:50`) | Bloqueia aprovação por firma eletrônica |
-| G-LEGAL-ASM | Disclaimers de ata e modalidade | `en progreso` (`:29`) | Bloqueia resumo para assembleia (§4.6) |
+| G-LEGAL-ASM | Disclaimers de ata e modalidade | `abierto` (`:84`, `:331`; `:29` diz `en progreso`, D-O3) | Bloqueia resumo para assembleia (§4.6) |
 | G-LEGAL-COBRANZA | Cobrança, dashboards de assessoria | `en progreso` (`:44`) | Bloqueia alerta de cobrança fora de franja (R-16) |
 | G-OBS-DASHBOARD | PII em log e dashboard (M37) | `abierto` (`:54`) | Bloqueia logs de alerta com PII |
 | G-DPA-GEO | Geofence e marcação | `abierto` (`:60`) | Bloqueia cruzamento com localização (fora de escopo: D-11) |
@@ -366,7 +366,7 @@ Jurisdição aplicável: `CO`.
 - Ley 675/2001 (propriedade horizontal), Ley 1581/2012 (dados pessoais), Ley 2300/2023 (franja de cobrança, ADR-019 §4), DIAN e FE, `America/Bogota`, COP. Todos `[PENDENTE-ASESOR]` quando aplicam a regra.
 - Casos CO-01 e CO-06 (seção 4.5) e a tabela `fraud_public_case` com `country_code = CO`.
 
-**Reaproveitável em outros países de LatAm (exceto Brasil):**
+**Reaproveitável em outros países (D-J1; Brasil fora do sistema, D-O1):**
 
 - Modelo de regras, sinais, tipologias, alertas, bloqueio, kill switch e painel.
 - Chave `country_code` e `jurisdiction_rule`/`country_pack` (ADR-017) para limiares, índices e prazos.
@@ -450,7 +450,7 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 | D-12 | Sanção, denúncia, destituição e rescisão: decisão humana, fora de agente. | seção 1; ADR-019 §3; pesquisa §7 | `pendente CEO` + asesor |
 | D-13 | Parecer jurídico e enquadramento penal: fora de M53; ficam como `[PENDENTE-ASESOR]` (Q-n). | seção 12 | `pendente asesor` |
 | D-14 | Execução de pagamento e de conciliação: pertence a M9 e M35; M53 só lê e propõe bloqueio. | seção 1 | `pendente CEO` + CFO |
-| D-15 | Operação no Brasil: fora de M53 e de todas as specs. | seção 1; README (Jurisdição) | `pendente CEO` |
+| D-15 | Operação no Brasil: fora do sistema (D-O1). | seção 1; D-O1 | `aceita` |
 | D-16 | Pontuação individual de risco de pessoa (score por pessoa) sem decisão de CEO. | pesquisa §6-7 | `pendente CEO` + CSO + Legal |
 | D-17 | Conteúdo de marketing sobre fraude. | seção 14 | `pendente CEO` + CMO |
 | D-18 | Caso público com nome de pessoa acusada, empresa ou conjunto: não entra em nenhuma base. | pesquisa §6 | `pendente CEO` + Legal |
@@ -511,7 +511,7 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 - Parecer jurídico e enquadramento penal (asesor). D-13.
 - Execução de pagamento e de conciliação (M9, M35). D-14.
 - Detecção biométrica e de geolocalização de residentes ou colaboradores. D-11.
-- Operação de Brasil e campos fiscais brasileiros. D-15.
+- Operação de Brasil e campos fiscais brasileiros: fora do sistema (D-O1).
 - Pontuação individual de risco de pessoa (score de fraude por pessoa) sem decisão de CEO. D-16.
 - Conteúdo de marketing sobre fraude. D-17.
 - Caso público com nome de pessoa acusada, empresa ou conjunto em nenhuma base. D-18.

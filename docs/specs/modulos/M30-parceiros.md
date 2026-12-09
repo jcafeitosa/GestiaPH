@@ -2,7 +2,7 @@
 
 Status de evidência: `spec-only`. Não há tabela, rota, fixture ou teste de parceiros ou listings no repo (seção 9).
 Status de preparação: `bloqueado` (D-1 identidade do ID, D-2 comissão, D-7 pré-requisito M24; G-MARKETPLACE e G-ADS `abierto`).
-Jurisdição: `CO` (fase atual). O núcleo é neutro: nenhuma constante de país no código; regras legais, umbrales e limites entram como dado (`jurisdiction_rule`, `country_code`).
+Jurisdição: `CO`. O núcleo é neutro: nenhuma constante de país no código; regras legais, umbrales e limites entram como dado (`jurisdiction_rule`, `country_code`).
 
 Fontes: [modulo-catalogo-parceiros-app](../../product/modulo-catalogo-parceiros-app.md) (draft), [modulo-ecossistema-marketplace](../../product/modulo-ecossistema-marketplace.md), [catalogo-modulos](../../programa/catalogo-modulos.md) (M30 linha 67; linha 283 em seção marcada como obsoleta), [ceo-orquestracao](../../programa/ceo-orquestracao.md) (decisão 2026-12-08, M30 = catálogo de parceiros), [critico-consolidado](../../programa/critico-consolidado.md), [análise de receitas](../../programa/analise-receitas-condominio.md) (R5, D-R3), [cluster comercial-marketplace-ads-media](../../programa/gates/cluster-comercial-marketplace-ads-media.md), [debate-cco](../../programa/debates/debate-cco.md) (rodada 4 e rodada 5), [debate-legal](../../programa/debates/debate-legal.md), [debate-critic](../../programa/debates/debate-critic.md), [debate-cfo](../../programa/debates/debate-cfo.md), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 
@@ -32,10 +32,10 @@ Público: P-RES lê somente o catálogo aprovado do próprio `coproperty_id`; P-
 | --- | --- | --- | --- |
 | G-MARKETPLACE | `abierto` (critico-consolidado l.67) | GA de listados M30 | [critico-consolidado](../../programa/critico-consolidado.md) |
 | G-ADS | `abierto` (l.68) | banner patrocinado, M29, patrocínio pago | [critico-consolidado](../../programa/critico-consolidado.md) |
-| G-LEGAL-MKT | `en progreso` (l.27) × `abierto` (l.82): conflito C-2 | copy de cupom, patrocínio rotulado, dados de menores, opt-in Habeas Data | [cluster](../../programa/gates/cluster-comercial-marketplace-ads-media.md) |
+| G-LEGAL-MKT | `abierto` (regra D-O3 3; conflito C-2 com cluster l.27 `en progreso`) | copy de cupom, patrocínio rotulado, dados de menores, opt-in Habeas Data | [cluster](../../programa/gates/cluster-comercial-marketplace-ads-media.md) |
 | G-LEGAL-OPS | `abierto` (l.43) | contrato-tipo de listing | [critico-consolidado](../../programa/critico-consolidado.md) |
 | G-LEGAL-MSA | `abierto` (l.28) | cobrança de cota convenida e revenue share (anexo ao MSA) | [critico-consolidado](../../programa/critico-consolidado.md) |
-| G-TENANT | `en progreso` (l.25) × `abierto` (l.80): conflito C-1 | toda tabela com `coproperty_id`; RLS fail-closed | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
+| G-TENANT | `abierto` (regra D-O3 3; conflito C-1 com critico l.25 `en progreso`) | toda tabela com `coproperty_id`; RLS fail-closed | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 | Identidade do ID M30 | conflito (D-1) | planejamento de épica E6 | [catalogo-modulos](../../programa/catalogo-modulos.md) l.67 × l.283 |
 | Pré-requisito M24 Capa B | identidade de M24 em aberto (D-7) | G-MARKETPLACE (critério "M24 Capa B") | [debate-cco](../../programa/debates/debate-cco.md) l.147 |
 | Comissão e destino da receita | `pendente CEO + CFO + CCO` (D-R3) | Capa C e prestação de contas M32 | [análise de receitas](../../programa/analise-receitas-condominio.md) l.45 |
@@ -76,7 +76,7 @@ Regras (RN):
 Sem tabela no repo. Modelo planejado (nomes em inglês; sem migration):
 
 `partner_listing`:
-- `id`, `coproperty_id` (obrigatório, RLS), `country_code` (`CO` na fase atual).
+- `id`, `coproperty_id` (obrigatório, RLS), `country_code` (`CO`).
 - `partner_name`, `category`, `description`, `logo_document_id` (M16, opcional), `terms_document_id` (M16).
 - `status`: `pendiente | aprobado | rechazado | vencido | suspendido`.
 - `offer_model`: `capa_b | capa_c` (Capa C só após D-2 e D-3).
@@ -136,7 +136,7 @@ Separação Colômbia vs reaproveitável:
 | Moeda e fuso | COP, `America/Bogota` | `currency_code`, `timezone` do pacote |
 | Revenue share | fora desta spec (D-2, D-3) | — |
 
-Integrações que tocam pagamento, fiscal, documento ou banco referenciam [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md). Nenhum requisito, termo ou integração brasileira.
+Integrações que tocam pagamento, fiscal, documento ou banco referenciam [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md). Brasil fora do sistema (D-O1).
 
 ## 9. Estado real no repo
 
@@ -203,7 +203,7 @@ Decisões (D-n; nenhuma escolhida silenciosamente):
 - D-7: Identidade de M24 como pré-requisito de G-MARKETPLACE (comunicaciones ou Proveedores; cluster C-6). Estado: `pendente CEO`.
 - D-8: Change order do asesor CO para patrocínio pago, menores, opt-in Habeas Data e contrato de pantalla (cluster, Rodada 2). Estado: `pendente CEO`.
 - D-9: Número máximo de ofertas ativas em Capa B (sugestão 10, [debate-cco](../../programa/debates/debate-cco.md) e catálogo de parceiros l.28). Estado: `pendente CEO` + CMO.
-- D-10: Estado canônico de G-TENANT (`en progreso` × `abierto`) e de G-LEGAL-MKT (`en progreso` × `abierto`) (cluster C-1 e C-2). Estado: `pendente CEO`.
+- D-10: Estado canônico de G-TENANT (`en progreso` × `abierto`) e de G-LEGAL-MKT (`en progreso` × `abierto`) (cluster C-1 e C-2). Estado: `abierto` por D-O3 regra 3 (sem dossiê datado vale o mais restritivo).
 - D-11: redes programáticas e ad server fora do sistema, vedadas pelo cluster Rodada 4. Dono: CEO + CCO. Estado: `pendente CEO`.
 
 Objeções (C-n, do Crítico):

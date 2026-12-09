@@ -29,10 +29,10 @@ Não entra:
 
 | Gate / dependência | Descrição | Estado (fonte) | Efeito em M10 | Link |
 | --- | --- | --- | --- | --- |
-| G-LEGAL-ASM | Disclaimers de acta/modalidade; checklist por tipo ordinária/extraordinária; dictamen do asesor CO | conflito: `en progreso` ([critico-consolidado.md:29](../../programa/critico-consolidado.md), `:132`) vs `abierto` (`:84`, `:111`, `:331`); mudança proposta a `abierto` pendente CEO ([cluster-juridico](../../programa/gates/cluster-juridico-privacidade.md) l.36) | Bloqueia GA e qualquer emissão de acta. Ver D-1 | [cluster-juridico-privacidade](../../programa/gates/cluster-juridico-privacidade.md) |
+| G-LEGAL-ASM | Disclaimers de acta/modalidade; checklist por tipo ordinária/extraordinária; dictamen do asesor CO | `abierto` (D-O3 §3: sem dossiê datado → mais restritivo; `en progreso` em [critico-consolidado.md:29](../../programa/critico-consolidado.md), `:132`) | Bloqueia GA e qualquer emissão de acta. Ver D-1 | [cluster-juridico-privacidade](../../programa/gates/cluster-juridico-privacidade.md) |
 | G-LEGAL-ESIGN | Firma de acta via M36: copy Ley 527, niveles de firma, custodia Ley 1581 | `abierto` ([critico-consolidado.md:50](../../programa/critico-consolidado.md)) | Bloqueia US-7 (envio a firma) em GA | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) |
-| G-TENANT | RLS em domínio; teste de fuga cross-tenant como merge blocker | `en progreso` ([critico-consolidado.md:25](../../programa/critico-consolidado.md)) | Bloqueia toda tabela de M10 (RLS por `coproperty_id`) | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
-| G-COMPLIANCE-AUDIT | Auditoria append-only, retenção Ley 1581 | `en progreso` ([critico-consolidado.md:79](../../programa/critico-consolidado.md)); conflito com `abierto` em [cluster-operacao-soporte](../../programa/gates/cluster-operacao-soporte.md) | Bloqueia M10-7 (trilha exportável) | [M34](M34-compliance.md) |
+| G-TENANT | RLS em domínio; teste de fuga cross-tenant como merge blocker | `abierto` (D-O3 §3; `en progreso` em [critico-consolidado.md:25](../../programa/critico-consolidado.md), `abierto` em `:327`) | Bloqueia toda tabela de M10 (RLS por `coproperty_id`) | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
+| G-COMPLIANCE-AUDIT | Auditoria append-only, retenção Ley 1581 | `abierto` (D-O3 §3; `en progreso` em [critico-consolidado.md:79](../../programa/critico-consolidado.md) vs `abierto` em [cluster-operacao-soporte](../../programa/gates/cluster-operacao-soporte.md)) | Bloqueia M10-7 (trilha exportável) | [M34](M34-compliance.md) |
 | M1 coeficiente | `coefficient_version` com `country_code`, `coefficient_value numeric(10,6)`, versão publicada imutável | módulo `bloqueado` | Sem coeficiente publicado não há quórum | [M1](M1-directorio.md) |
 | M16 poderes | Poder de apoderado e actas versionadas | módulo planejado | Sem poder validado, apoderado não vota | [M16](M16-documentos-contratos.md) |
 | M36 | `BOARD_QUORUM` e aprovação/firma de acta | fixture ([M36](M36-firma-aprobaciones.md) l.2) | Consome `quorum_met` e `acta_generated` | [M36](M36-firma-aprobaciones.md) |
@@ -259,14 +259,14 @@ Decisões (D-n). Nenhuma escolha silenciosa.
 
 | ID | Conflito / decisão | Fontes | Estado | Dono |
 | --- | --- | --- | --- | --- |
-| D-1 | G-LEGAL-ASM: `en progreso` vs `abierto` | critico l.29, l.132 vs l.84, l.111, l.331; cluster-juridico l.24, l.36 | pendente CEO | CEO |
+| D-1 | G-LEGAL-ASM: `en progreso` vs `abierto` | critico l.29, l.132 vs l.84, l.111, l.331; cluster-juridico l.24, l.36 | resolvido: `abierto` (D-O3 §3, sem dossiê datado → mais restritivo) | CEO (ratificar) |
 | D-2 | Snapshot de coeficiente: na convocatoria (M1 RN-8) ou no voto (M10 RN-12) | M1 RN-8; M10 AC-4 | pendente CEO + asesor | CEO / Legal |
 | D-3 | Quem vota: copropietario habilitado (product) vs consejo `R*` (personas l.44) | modulo-asambleas; personas l.44 | pendente CEO | CEO |
 | D-4 | Vigência dos Decretos 398/579 sem ano confirmado; prazo de retenção de voto e acta | cluster-juridico l.229; debate-legal R3; M34 | pendente asesor | Legal ext. |
 | D-5 | Publicação de voto individual ou PII em acta (integracion-firma l.34) | integracion-firma l.34; risco 5 | pendente CEO + asesor | CEO / Legal |
 | D-6 | Prazo "48 h configurables" de revisão do consejo: natureza e valor | integracion-firma l.31 | pendente asesor | Legal ext. |
-| D-7 | Épica de M10: E6 (catálogo l.44, critico l.154) vs "GA E5" (critico l.84, l.331; debate-critic l.29) | catálogo l.44; critico l.84, l.154 | pendente CEO | CEO |
-| D-8 | Catálogo: M10 duplicado (l.44 com gate G-LEGAL-ASM; l.47 com "mercado" e gate "—") | catalogo-modulos l.44, l.47 | pendente CEO | CEO / CPO |
+| D-7 | Épica de M10: E6 (catálogo l.44, critico l.154) vs "GA E5" (critico l.84, l.331; debate-critic l.29) | catálogo l.44; critico l.84, l.154 | resolvido: E6 (catálogo l.44 e critico l.154); "GA E5" é nota de gate, épica segue o catálogo | CEO (ratificar) |
+| D-8 | Catálogo: M10 duplicado (l.44 com gate G-LEGAL-ASM; l.47 com "mercado" e gate "—") | catalogo-modulos l.44, l.47 | resolvido na spec: l.44 é canônica (D-O3 §5); l.47 é defeito de catálogo (LotFontes) | CEO / CPO |
 | D-9 | Nome de evento: `assembly.*` (spec antiga) vs `governance.assembly.*.v1` | M10 antigo; plataforma §3.1 | aceita (engenharia): convenção do repo | CTO |
 | D-10 | Ordem P1/P2/P3 e M10 fora da demo inicial (CPO) vs escopo completo do módulo (sem corte). | debate-cpo l.34; catálogo l.44 | pendente CEO | CEO |
 | D-11 | Validade legal de assembleia, acta ou voto (responsabilidade do asesor e da administradora); GestiaPH não certifica. | debate-legal R3; RN-18 | pendente asesor | Legal ext. |

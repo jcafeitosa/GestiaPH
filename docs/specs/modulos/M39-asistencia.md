@@ -41,7 +41,7 @@ Receitas M49–M51: não aplica.
 | G-RH-PAYROLL-EXPORT | `abierto` | Export só como novedad; sem "nómina certificada"; integração com partner CO desligada até contrato | `critico-consolidado.md:59` |
 | G-DPA-GEO | `abierto` | Geofence só com opt-in do colaborador, turno ativo e default off no tenant | `critico-consolidado.md:60`; debate-chro-detalle-es-co R6 |
 | G-DPA-BIO-STAFF | `en progreso` | Biometria só com política do empregador, finalidade de marcação, enrolamento e retenção de plantilla | `critico-consolidado.md:62`; `docs/product/anexo-biometria-colaborador-habeas.md` |
-| G-HW-OEM | `en progreso` (`:34`), `abierto` (`:89`) | Reloj físico só após 1 OEM certificado com mTLS | `critico-consolidado.md:34`, `:89`; `docs/engineering/integracion-reloj-biometrico-asistencia.md` |
+| G-HW-OEM | `abierto` (regra D-O3 3; `en progreso` `:34`, `abierto` `:89`) | Reloj físico só após 1 OEM certificado com mTLS | `critico-consolidado.md:34`, `:89`; `docs/engineering/integracion-reloj-biometrico-asistencia.md` |
 | G-AGENT-OPS | `en progreso` | Limites de agente (RN-17 e handoff) dependem de mandato e kill switch | `critico-consolidado.md:74` |
 
 Liberação: GA do módulo depende de todos os gates acima. Código da Capacidade 1 (marcação QR) pode ser desenvolvido com fixture após D-2 e D-3. Huella (biometria) só após gate 4 (D-12; debate CHRO: "huella após o gate 4").

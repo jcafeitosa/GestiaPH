@@ -131,7 +131,7 @@ Payload sem nome de pessoa nem conta bancária.
 - **Reaproveitável:** sub-ledger por tenant, dupla aprovação, reversão com motivo, conciliação por papel distinto.
 - **Variável por país:** moeda, plano de contas, regime de fundos de condomínio, documento de movimento. Nenhum valor universal.
 - **Dados de residentes de outros países:** `[PENDENTE-ASESOR]` por país.
-- **Brasil:** fora do escopo.
+- **Brasil:** fora do sistema (D-O1).
 - **País via pacote:** [ADR-017](../../architecture/adr/ADR-017-external-services-mcp-adapters.md); [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 
 ## 9. Estado real no repo
@@ -192,7 +192,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | D-R1 | Escopo de receitas e fundos (análise de receitas) | `analise-receitas-condominio.md` | pendente CEO + CTO |
 | D-R2 | Destino de receita de bem comum e multas | `analise-receitas-condominio.md` | pendente asesor + CFO |
 | D-R5 | Destino de rendimentos de fundos de reserva | `analise-receitas-condominio.md` | pendente asesor + CFO |
-| D-7 | Brasil fora do sistema; demais países por pacote de país (ADR-017) | Jurisdição desta spec | `aceita` |
+| D-7 | Brasil fora do sistema (D-O1); demais países por pacote de país (ADR-017) | Jurisdição desta spec; D-O1 | `aceita` |
 
 ## 12. Perguntas abertas
 
@@ -215,7 +215,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 ## 14. Fora de escopo do sistema
 
 - Fundos de reserva e rendimentos de investimento (D-1, D-R5).
-- Brasil (D-7).
+- Brasil (D-O1).
 
 ## 15. Backlog
 

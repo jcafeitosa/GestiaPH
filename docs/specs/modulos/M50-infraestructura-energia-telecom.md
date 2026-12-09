@@ -155,7 +155,7 @@ Entrega via outbox conforme ADR-020 (`proposed`). Não há evento sem `copropert
 | Autogeração solar, créditos e excedente | Sim, regime setorial (a confirmar) | Só registra valor informado | Sim (Q-4) |
 | Revenda de energia ao residente | Regime de serviço público (a confirmar) | Bloqueado até parecer | Sim (Q-4) |
 | Imposto sobre receita de aluguel | M13, DIAN | Sim, campo de imposto | Sim |
-| Brasil | Fora do sistema (D-M50-9) | — | — |
+| Brasil | Fora do sistema (D-O1) | — | — |
 
 Nenhum termo, órgão, norma ou regra brasileira deve aparecer no código ou nos dados proposto. Referência de arquitetura: [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 
@@ -221,7 +221,7 @@ Decisões pendentes:
 | D-M50-6 | Intermediação, cotação e comparação de operadoras: fora do sistema. | pendente CEO + CCO |
 | D-M50-7 | Licenciamento urbanístico como processo: fora do sistema; GestiaPH só guarda documento (M16). | pendente CEO |
 | D-M50-8 | Publicidade externa em empena ou fachada: pertence a M20 e à decisão de licença. | pendente CEO |
-| D-M50-9 | Operação no Brasil: fora do sistema (núcleo multi-país, expansão LATAM exceto BR). | pendente CEO |
+| D-M50-9 | Operação no Brasil: fora do sistema (D-O1). | D-O1 (decisão do dono) | `aceita` |
 
 ---
 
@@ -258,7 +258,7 @@ Decisões pendentes:
 - Integração com medidor inteligente, inversor ou AMI (INT-* e GAP-20 P3). D-M50-3 (pendente CEO).
 - Licenciamento urbanístico como processo; GestiaPH só guarda documento. D-M50-7 (pendente CEO).
 - Publicidade externa em empena ou fachada (pertence a M20 e à decisão de licença). D-M50-8 (pendente CEO).
-- Operação no Brasil. D-M50-9 (pendente CEO).
+- Operação no Brasil: fora do sistema (D-O1).
 
 ---
 

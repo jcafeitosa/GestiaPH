@@ -212,7 +212,7 @@ Decisões (D-n):
 | D-5 | Tolerância de duplicidade (diferença de caractere, zero à esquerda no número) | Este documento (RN-6) | pendente CFO |
 | D-6 | Escopo de M48: RADIAN fora deste módulo; conferência em M48-4 só depois de G-FISC (dono: CEO) | `docs/engineering/dian-radian-recepcion-fe.md`; G-FISC | pendente CEO |
 | D-7 | Confirmação humana obrigatória para criar CxP | M48 atual (capacidade "confirmação humana registrada"); ADR-019 §2 | aceita |
-| D-8 | Brasil fora do sistema; GestiaPH opera somente CO neste módulo (dono: CEO) | README, seção Jurisdição (multi-país); multi-país D-J3 | aceita |
+| D-8 | Brasil fora do sistema (D-O1); GestiaPH opera somente CO neste módulo (dono: CEO) | README, seção Jurisdição (multi-país); D-O1 | aceita |
 
 Objeções do Crítico (C-n):
 
@@ -244,13 +244,13 @@ Objeções do Crítico (C-n):
 ## 14. Fora de escopo
 
 - Treino de modelo com dado de fornecedor (D-3, pendente asesor; RN-9).
-- Brasil: nenhum campo, regra ou integração BR (D-8, aceita).
+- Brasil: nenhum campo, regra ou integração BR (D-O1, aceita).
 
 ## Jurisdição (multi-país)
 
 - **Colômbia (CO), específico:** NIT do emitente com validação de dígito no adaptador CO (`DocumentIdentityValidator`); factura eletrônica e RADIAN (ADR-003; `docs/engineering/dian-radian-recepcion-fe.md`); IVA e retenções do pacote CO (`[PENDENTE-CONTADOR]`); Ley 1581 (NIT de pessoa natural, D-3); `America/Bogota`; `es-CO`; COP como `currency_code` do pacote, nunca assumido como universal.
 - **Reaproveitável (núcleo neutro):** upload, extração com confiança, `needs_review`, confirmação humana, chave de duplicidade, trilha e eventos. Regra de NIT e de imposto entra como dado de pacote de país (`docs/architecture/multi-pais-nucleo-y-adaptadores.md`).
-- **Brasil:** fora do sistema (D-8). Nenhum campo, regra ou integração BR.
+- **Brasil:** fora do sistema (D-O1). Nenhum campo, regra ou integração BR.
 - Nenhum valor de limiar, alíquota ou prazo é assumido como universal.
 
 ## 15. Backlog

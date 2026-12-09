@@ -2,7 +2,7 @@
 
 Status de evidência: `spec-only`. Nenhum código de inbox, IA ou canal existe em `apps/` ou `packages/` (ver seção 9).
 Status de preparação: `bloqueado` (gates G-IA, G-LEGAL-WHATSAPP, G-TENANT, G-LEGAL-MKT abertos). Dono: CEO (D-1, D-2, D-5, D-6, D-9, D-10, D-14); asesor (D-3, D-4, D-11, D-13); ver seção 2.
-Jurisdição: `CO`. O núcleo é neutro: nenhuma constante de país no código; regras legais entram como dado em `jurisdiction_rule`. Expansão LATAM exceto Brasil.
+Jurisdição: `CO`. O núcleo é neutro: nenhuma constante de país no código; regras legais entram como dado em `jurisdiction_rule`. Expansão LATAM; Brasil fora do sistema (D-O1).
 
 Fontes: [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) (draft), [ADR-008](../../architecture/adr/ADR-008-ia-assistants.md) (proposed), [ADR-013](../../architecture/adr/ADR-013-agent-os-platform-runtime.md) (accepted), [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md) (accepted), [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) (accepted), [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) (proposed), [integracion-comunicaciones-whatsapp](../../engineering/integracion-comunicaciones-whatsapp.md) (accepted), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), [catalogo-modulos](../../programa/catalogo-modulos.md).
 
@@ -24,10 +24,10 @@ Fora do sistema: ver seção 14 (cada item com D-n).
 
 | Gate / ADR | Estado (fonte) | Bloqueia | Fonte |
 | --- | --- | --- | --- |
-| G-IA | `en progreso` e `abierto` (dono CPO + CTO) | qualquer envio de resposta gerada; Portero IA; RAG em produção | [critico-consolidado](../../programa/critico-consolidado.md) L35, L90, L116, L138 |
+| G-IA | `abierto` (D-O3 §3; estados divergentes em [critico-consolidado](../../programa/critico-consolidado.md) L35, L90, L116, L138) | qualquer envio de resposta gerada; Portero IA; RAG em produção | [critico-consolidado](../../programa/critico-consolidado.md) L35, L90, L116, L138 |
 | G-LEGAL-WHATSAPP | `abierto` (Legal + CTO) | envio por Baileys; opt-in; ToS | [critico-consolidado](../../programa/critico-consolidado.md) L51; [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md) |
-| G-TENANT | `en progreso` (dono CTO) | toda tabela de tenant; RLS no RAG e no inbox | [critico-consolidado](../../programa/critico-consolidado.md) L25, L80, L109, L127; [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
-| G-LEGAL-MKT | `abierto` / `en progreso` (CMO + Legal externo) | qualquer copy de canal ou de IA que mencione direito, prazo ou validez | [critico-consolidado](../../programa/critico-consolidado.md) L27, L82, L110, L129 |
+| G-TENANT | `abierto` (D-O3 §3; estados divergentes em [critico-consolidado](../../programa/critico-consolidado.md) L25, L80, L109, L127 e L327) | toda tabela de tenant; RLS no RAG e no inbox | [critico-consolidado](../../programa/critico-consolidado.md) L25, L80, L109, L127; [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
+| G-LEGAL-MKT | `abierto` (D-O3 §3; estados divergentes em [critico-consolidado](../../programa/critico-consolidado.md) L27, L82, L110, L129) | qualquer copy de canal ou de IA que mencione direito, prazo ou validez | [critico-consolidado](../../programa/critico-consolidado.md) L27, L82, L110, L129 |
 | G-AGENT-OS | `abierto` (CTO + CSO) | runtime, orquestrador, quotas e ferramentas | [critico-consolidado](../../programa/critico-consolidado.md) L36; [ADR-013](../../architecture/adr/ADR-013-agent-os-platform-runtime.md) |
 | G-AGENT-OPS | `en progreso` (CTO + Legal) | kill switch, ApprovalRequest, horário de agentes | [critico-consolidado](../../programa/critico-consolidado.md) L74; [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) |
 | G-COMMS-PLATFORM | ADR-020 `proposed` | outbox, envelope de evento, `delivery_attempt` | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) |
@@ -354,7 +354,7 @@ Decisões:
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
 | D-1 | Provedor de LLM não escolhido. | [ADR-008](../../architecture/adr/ADR-008-ia-assistants.md) (proposed) | `pendente CEO` |
-| D-2 | HITL (`accepted_by_user_id` antes de efeito) versus ADR-019 (agente executa por default com ApprovalRequest). Baseline até decisão: HITL. | [ADR-008](../../architecture/adr/ADR-008-ia-assistants.md); [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md); critico R6 | `pendente CEO` |
+| D-2 | HITL (`accepted_by_user_id` antes de efeito) versus ADR-019 (agente executa por default com ApprovalRequest). D-O3 §2 aponta ADR-019 (accepted) sobre ADR-008 (proposed) para ações não sensíveis; ações sensíveis (RN-3) seguem humanas. Baseline até decisão: HITL (RN-4). | [ADR-008](../../architecture/adr/ADR-008-ia-assistants.md); [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md); critico R6 | `pendente CEO` |
 | D-3 | Base legal para envio de dado pessoal ao provedor de IA, por país (CO: Ley 1581). | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md); [debate-legal](../../programa/debates/debate-legal.md) | `pendente asesor` |
 | D-4 | Retenção de `inbox_message`, `ai_run`, `delivery_attempt` e `ai_suggestion`. | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) (G-COMMS-RETENCION) | `pendente asesor` |
 | D-5 | Chat aberto a residente adiado até decisão (RAG só em resumo e busca na etapa B). | [debate-critic](../../programa/debates/debate-critic.md) R6; [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) | `pendente CEO` |
@@ -362,8 +362,8 @@ Decisões:
 | D-7 | WhatsApp via Baileys (ADR-010 accepted); uso do canal sob ToS é G-LEGAL-WHATSAPP. Substitui a proposta anterior de BSP. | [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md); [integracion-comunicaciones-whatsapp](../../engineering/integracion-comunicaciones-whatsapp.md) | `aceita (ADR-010)`; gate aberto |
 | D-8 | Sem treinamento com dados do conjunto sem opt-in explícito no L0. | [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) | `aceita (produto, draft)` |
 | D-9 | Prioridade do módulo: catálogo `P2` stub Capa A versus etapas A/B/C de produto e GAOS M42 `P1 E5`. | [catalogo-modulos](../../programa/catalogo-modulos.md) L56, L78; [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) | `pendente CEO` |
-| D-10 | Nome e ID de M19 e conflito de uso de "Email M38" (produto) com M38 Google Workspace (catálogo L75). | [catalogo-modulos](../../programa/catalogo-modulos.md) L75; [M38](M38-google-workspace.md) | `pendente CEO` |
-| D-11 | Janela da Ley 2300 aplicada a cobrança e lembrete (default CO) e extensão a outras categorias. | [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md); [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) item 7 | `pendente asesor` (default aplicado; dictamen pendente) |
+| D-10 | Nome e ID de M19; "Email M38" (produto) conflita com M38 Google Workspace (catálogo L75). Resolvido por D-O3 §5: M38 = Google Workspace; e-mail/SMS não tem ID próprio (G-COMMS-EMAIL-SMS). Texto da spec que cita "Email M38" deve ser corrigido. | [catalogo-modulos](../../programa/catalogo-modulos.md) L75; [M38](M38-google-workspace.md) | `resolvido` |
+| D-11 | Janela da Ley 2300 aplicada a cobrança e lembrete (default CO) e extensão a outras categorias. | [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md); [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) item 7 | `pendente asesor` [PENDENTE-ASESOR] Q-3 (D-O3 §6: mais restritivo; default de ADR-019 aplicado só a cobrança e lembrete) |
 | D-12 | Portero IA não autoriza acesso; decisão humana em M3. | [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md) | `aceita (produto, draft)` |
 | D-13 | Residência de dados do provedor e do armazenamento por país. | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) (D-J5) | `pendente asesor` |
 | D-14 | Guarda de país sem pacote `jurisdiction_rule` (D-J3): recusa na aplicação. | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) (D-J3) | `pendente CEO` |
@@ -371,9 +371,9 @@ Decisões:
 | D-16 | Marketing e comunicação comercial fora deste módulo (M29; G-LEGAL-MKT). | [catalogo-modulos](../../programa/catalogo-modulos.md) | `pendente CEO` |
 | D-17 | Runtime de agentes e orquestração fora deste módulo (M42, ADR-013, ADR-014). | [ADR-013](../../architecture/adr/ADR-013-agent-os-platform-runtime.md) | `pendente CEO` |
 | D-18 | Emissão de documento fiscal fora deste módulo (M13, DIAN). | [M13](./M13-fiscal-contabilidad.md) | `pendente CEO` |
-| D-19 | Integração ou fluxo de Brasil fora da expansão LATAM. | Cabeçalho desta spec (LATAM exceto Brasil) | `aceita (escopo LATAM exceto Brasil)` |
+| D-19 | Brasil fora do sistema (D-O1). | [decisoes-do-dono-2026-12-09](../../programa/decisoes-do-dono-2026-12-09.md) D-O1 | `aceita (D-O1: fora do sistema)` |
 
-Conflitos de fonte (registrados, não resolvidos por escolha silenciosa): D-2 (HITL vs ADR-019), D-7 (Baileys vs proposta anterior de BSP), D-9 (P2 vs sequência de produto vs M42 P1), D-10 (Email M38 vs M38 Google), D-11 (default de horário de ADR-019 vs dictamen pendente).
+Conflitos de fonte (registro: `docs/programa/registro-conflitos/M10a19.md`): D-2 (`pendente CEO`), D-9 (`pendente CEO`), D-10 (`resolvido`), D-11 (`pendente asesor`).
 
 ## 12. Perguntas abertas
 
@@ -408,7 +408,7 @@ Conflitos de fonte (registrados, não resolvidos por escolha silenciosa): D-2 (H
 - Runtime de agentes e orquestração (M42, ADR-013, ADR-014; D-17).
 - Provedor de e-mail e SMS antes de G-COMMS-EMAIL-SMS (D-6).
 - Emissão de documento fiscal (M13, DIAN; D-18).
-- Qualquer integração ou fluxo de Brasil (D-19).
+- Brasil fora do sistema (D-O1; D-19).
 
 ## 15. Backlog
 

@@ -1,7 +1,7 @@
 # M24 Proveedores (terceros, contratos, órdenes de compra, evaluación): spec técnica
 
 Status de evidência: `spec-only`. Só existe M43 (`GET /v1/public/vendor-bids/:token`, stub com fixture) no repo; nenhuma tabela, rota ou tela de M24 (seção 9).
-Status de preparação: `bloqueado` (decisões D-2 a D-15 pendentes; G-TENANT e G-FISC em aberto).
+Status de preparação: `bloqueado` (decisões D-2 a D-15 pendentes; G-TENANT, G-FISC e G-PAY `abierto` por D-O3(2)).
 Jurisdição: `CO` (pacote de país inicial). O núcleo é neutro: nenhuma constante de país no código; umbrales, identificadores fiscais e regras legais entram como dado (`country_pack`, `jurisdiction_rule`, `approval_thresholds`).
 
 Fontes: [modulo-proveedores-contratos](../../product/modulo-proveedores-contratos.md) (draft; frontmatter `module_id: M16`, ver D-1), [catalogo-modulos](../../programa/catalogo-modulos.md) (M24, linha 61; E4 ext., linha 108), [acta G0-1](../../programa/acta-g0-1-renumeracion-catalogo.md) (M24 canônico, §2), [critico-consolidado](../../programa/critico-consolidado.md), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), debates [COO](../../programa/debates/debate-coo.md) e [COO detalle](../../programa/debates/debate-coo-detalle-es-co.md) (rodada 4), [CFO](../../programa/debates/debate-cfo.md), [CHRO](../../programa/debates/debate-chro.md), [CCO](../../programa/debates/debate-cco.md).
@@ -29,9 +29,9 @@ Premissa de tenant: `coproperty_id` é o limite de dados. Um mesmo proveedor fí
 
 | Gate / decisão | Estado (fonte) | Bloqueia | Fonte |
 | --- | --- | --- | --- |
-| G-TENANT | `en progreso` (l.25, l.80); `abierto` em l.327 (conflito interno, C-6) | toda tabela com `coproperty_id`; RLS fail-closed | [critico-consolidado](../../programa/critico-consolidado.md); [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
-| G-FISC | `en progreso` (l.31, l.134); `abierto` (l.86, l.333) | factura de proveedor, CxP e identificação fiscal por país | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
-| G-PAY | `en progreso` (l.32); `abierto` (l.87) | pagos salientes (fora de escopo, mas bloqueia E4 de pagos) | [ADR-002](../../architecture/adr/ADR-002-wompi-payment-flow.md) |
+| G-TENANT | `abierto` (`critico-consolidado` l.80, l.327; `en progreso` em l.25 sem dossiê datado, D-O3(2)) | toda tabela com `coproperty_id`; RLS fail-closed | [critico-consolidado](../../programa/critico-consolidado.md); [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
+| G-FISC | `abierto` (l.86, l.333); `en progreso` (l.31, l.134) sem dossiê datado (D-O3(2)) | factura de proveedor, CxP e identificação fiscal por país | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
+| G-PAY | `abierto` (l.87); `en progreso` (l.32) sem dossiê datado (D-O3(2)) | pagos salientes (fora de escopo, mas bloqueia E4 de pagos) | [ADR-002](../../architecture/adr/ADR-002-wompi-payment-flow.md) |
 | G-COMPLIANCE-AUDIT | `en progreso` (l.79) | log append-only de aprobaciones de OC e de cambio de umbral | [catálogo](../../programa/catalogo-modulos.md) (M34) |
 | G-ACCOUNTABILITY | `doc cumplido` (l.72) | umbrales em reglamento conjunto; acta de consejo | [modulo-licitacion-avanzada](../../product/modulo-licitacion-avanzada-e-procurement.md) l.37 |
 | Pacote de país CO (D-J1) | `pendente CEO` | `country_pack`, `document_types`, `jurisdiction_rule` | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) §9 |
@@ -198,7 +198,7 @@ Separação Colômbia vs reaproveitável:
 | Retenção, exógena, factura electrónica | fora desta spec (M13, M48, G-FISC) | — |
 | Pagos salientes | fora desta spec (G-PAY; adaptador por país) | — |
 
-Integrações que tocam pagamento, fiscal, documento ou banco referenciam [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md) (§5 de catálogo de adaptadores). Nenhum requisito, termo ou integração brasileira.
+Integrações que tocam pagamento, fiscal, documento ou banco referenciam [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md) (§5 de catálogo de adaptadores). Nenhum requisito, termo ou integração do Brasil (fora do sistema, D-O1).
 
 ## 9. Estado real no repo
 
@@ -287,8 +287,8 @@ Objeções:
 | Q-2 | Exigência de consejo por monto e forma de registro de acta, conforme reglamento de PH e Ley 675 de 2001. | Asesor legal CO + Legal | antes do primeiro piloto |
 | Q-3 | Tratamento de contacto e `tax_id` de persona natural proveedora, conforme Ley 1581 de 2012. | Legal + DP | antes de E4 |
 | Q-4 | Póliza do proveedor vencida: só alerta ou também bloqueia nova OC? | CFO + Legal (depende de M26) | antes de E4 |
-| Q-5 | Integração WhatsApp aparece como "M24" em `catalogo-modulos.md:254` (D3), mas a acta G0-1 manda usar `INT-*` para integrações. Renomear para INT-WA? | CEO + CTO | antes de D3 |
-| Q-6 | Conflito de fonte C-6 (G-TENANT aberto × em progresso) — qual estado vale para liberar E4? | CTO | antes de E4 |
+| Q-5 | Integração WhatsApp: ID "M24" em `catalogo-modulos.md:273` (plano de integrações) × acta G0-1 (`INT-*` para integrações). Resolvido por D-O3(1): renomear para INT-WA. | CEO + CTO | antes de D3 |
+| Q-6 | Conflito de fonte C-6 (G-TENANT): resolvido por D-O3(2) como `abierto`; `en progreso` sem dossiê datado. | CTO | antes de E4 |
 
 ## 13. Riscos
 

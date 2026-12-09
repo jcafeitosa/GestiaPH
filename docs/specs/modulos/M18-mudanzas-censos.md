@@ -1,7 +1,7 @@
 # M18 — Mudanzas y censos
 
 - Módulo: M18 · Catálogo: "Mudanzas y censos", prioridade P2 (fonte; não limite), épica E1 ext., superfícies Web + Residente + Campo · Gate: G-LEGAL-OPS.
-- Mercado: Colombia (`country_code` = `CO`). Plataforma para qualquer país de LATAM exceto Brasil; nenhum requisito brasileiro.
+- Mercado: Colombia (`country_code` = `CO`). Plataforma para qualquer país de LATAM; Brasil fora do sistema (D-O1).
 - Status de evidência: `spec-only` (nenhuma tabela, rota, contrato ou tela de mudanza/censo no repo; ver seção 9).
 - Status de preparação: `bloqueado` (D-1 a D-6 pendentes; G-LEGAL-OPS abierto; G-TENANT sem fechamento). Dono: CEO (D-1, D-2, D-3, D-4, D-6); asesor (D-4, D-5).
 - Fonte de produto: [modulo-mudanzas-censos.md](../../product/modulo-mudanzas-censos.md) (`status: draft`).
@@ -14,7 +14,7 @@ Escopo completo (planejado):
 - QR de ingreso para camión, validado em portería via [M3](M3-porteria.md) (M3-2 e M3-7).
 - Checklist de salida com paz y salvo de [M8](M8-cartera.md), somente se a política exigir.
 - Censo de mascotas, vehículos e ocupación (propietario ou arrendatario), vinculado a unidad de [M1](M1-directorio.md).
-- Vínculo com parqueadero de [M7](M7-reservas.md) para vehículos (sujeito a D-2).
+- Vínculo com parqueadero para vehículos (ID do módulo pendente: ver D-2).
 
 Fora do sistema: ver seção 14 (cada item com D-n).
 
@@ -23,9 +23,9 @@ Fora do sistema: ver seção 14 (cada item com D-n).
 | Gate | Estado (fonte) | Efeito em M18 | Dono |
 |---|---|---|---|
 | G-LEGAL-OPS | `abierto` ([critico-consolidado.md:43](../../programa/critico-consolidado.md)) | Plantillas de aviso, reglas de multa e cualquier cobrança ligada a mudanza ou mascota só com acta; bloqueia GA de M22 e M25. | Legal + CPO |
-| G-TENANT | conflito: `en progreso` ([critico-consolidado.md:25](../../programa/critico-consolidado.md)) vs `abierto` ([critico-consolidado.md:327](../../programa/critico-consolidado.md)); D-3 | Tabelas com dado de censo só com RLS por `coproperty_id` e teste de fuga cross-tenant em CI (T-6). | CTO |
-| G-DPA-BIO | conflito: `abierto` ([critico-consolidado.md:71,92,123](../../programa/critico-consolidado.md)) vs `en progreso` ([critico-consolidado.md:133](../../programa/critico-consolidado.md)); D-4 | Placas, vacunas, fotos de mascota e ocupación são dado pessoal; retenção e base legal pendentes. | Legal + CPO |
-| G-HW-OEM | `en progreso` ([M3-porteria.md:16](M3-porteria.md)) | QR de camión (M18-2) não sai de lab sem hardware validado. | CTO |
+| G-TENANT | `abierto` (D-O3 §3; `en progreso` em [critico-consolidado.md:25](../../programa/critico-consolidado.md) vs `abierto` em `:327`; D-3) | Tabelas com dado de censo só com RLS por `coproperty_id` e teste de fuga cross-tenant em CI (T-6). | CTO |
+| G-DPA-BIO | `abierto` (D-O3 §3; `abierto` em [critico-consolidado.md:71,92,123](../../programa/critico-consolidado.md) vs `en progreso` em `:133`; D-4) | Placas, vacunas, fotos de mascota e ocupación são dado pessoal; retenção e base legal pendentes. | Legal + CPO |
+| G-HW-OEM | `abierto` (D-O3 §3; `en progreso` em [M3-porteria.md:16](M3-porteria.md); gate sem dossiê datado) | QR de camión (M18-2) não sai de lab sem hardware validado. | CTO |
 | G-LEGAL-COBRANZA | `en progreso` (gates) | Checklist de morosidad em salida (M18-3) depende do fluxo de cobrança. | Legal |
 
 G-PAY não bloqueia o escopo: depósito é registro manual (D-6; seção 14).
@@ -143,7 +143,7 @@ Específico de Colômbia (não reaproveitável; dado de `jurisdiction_rule` ou p
 - Marco de habeas data (Ley 1581 de 2012) e de propiedad horizontal (Ley 675 de 2001): aplicação ao censo, `[PENDENTE-ASESOR]`.
 - Locale `es-CO` e fuso `America/Bogota` (A-10 em multi-pais).
 
-Reaproveitável em qualquer país de LATAM (exceto Brasil):
+Reaproveitável em qualquer país de LATAM (Brasil fora do sistema, D-O1):
 - `country_code` em entidades com regra; RLS por `coproperty_id`; outbox; `Idempotency-Key`; QR com TTL e consumo único; trilha de auditoria.
 
 Transversais:
@@ -204,9 +204,9 @@ Não há debate formal de M18 em `docs/programa/debates/`. A tabela abaixo é si
 
 Decisões (D-n):
 - D-1 Prioridade do módulo: product (`modulo-mudanzas-censos.md`) põe solicitud, aprovação e QR em P1; catálogo (`catalogo-modulos.md:55`) põe M18 em P2. Fonte de sequência, não limite. Estado: `pendente CEO`. Nenhuma escolha silenciosa.
-- D-2 ID M7: catálogo usa M7 para Reservas (linhas 33 e 39/41, ID repetido); product M18 usa M7 para parqueadero. Estado: `pendente CEO`.
-- D-3 G-TENANT: `en progreso` (`critico-consolidado.md:25`) vs `abierto` (`critico-consolidado.md:327`). Estado: `pendente CEO` (confirmar estado) com CTO.
-- D-4 G-DPA-BIO: `abierto` (`critico-consolidado.md:71,92,123`) vs `en progreso` (`critico-consolidado.md:133`). Estado: `pendente CEO` + `pendente asesor`.
+- D-2 ID M7: catálogo usa M7 para Reservas (linhas 33, 39 e 41, ID repetido); product M18 usa M7 para parqueadero. Resolvido por D-O3 §5: M7 = Reservas; parqueadero perde o ID e recebe novo ID livre (LotFontes). Estado: `resolvido`.
+- D-3 G-TENANT: `en progreso` (`critico-consolidado.md:25`) vs `abierto` (`critico-consolidado.md:327`). Resolvido por D-O3 §3: `abierto`.
+- D-4 G-DPA-BIO: `abierto` (`critico-consolidado.md:71,92,123`) vs `en progreso` (`critico-consolidado.md:133`). Resolvido por D-O3 §3: `abierto`. Base legal segue em D-5 (`pendente asesor`).
 - D-5 Valores legais (cupo, antelación, paz y salvo, retenção): sem fonte no repo. Estado: `pendente asesor`.
 - D-6 Depósito: registro manual (product); integração de cobrança fora do módulo (D-10). Estado: `pendente CEO` (confirmar).
 - D-7 Paz y salvo automático fora deste módulo (prioridade P3; depende de M8). Dono: CEO. `pendente CEO`.

@@ -2,7 +2,7 @@
 
 Status de evidência: `fixture`. Há uma rota de resumo de dashboard do shell DB-D, alimentada por dados em memória (`apps/api/src/modules/council/handlers.ts:19-50`). Não existe motor de shells, registro de widgets nem tabela `dashboard_*`.
 Status de preparação: `bloqueado` (gates G-OBS-DASHBOARD, G-PLATFORM-ADMIN e G-TENANT; decisões D-1 a D-20 abaixo, com dono em §11).
-Jurisdição aplicável: `CO`. Expansão: América Latina exceto Brasil (`BR`), por pacote de país (ver §8).
+Jurisdição aplicável: `CO`. Expansão a outros países por pacote de país (ver §8; D-J1 pendente). Brasil fora do sistema (D-O1).
 
 ## 1. Escopo
 
@@ -28,11 +28,11 @@ Público: L0 operador GestiaPH (`/platform`, DB-0); L1 administradora (`/directo
 | G-OBS-DASHBOARD | `abierto` | Widgets de saúde e de uso (M37) com PII; bloqueia RN-8 e §7. | `critico-consolidado.md:54`; R37 em `:175` |
 | G-PLATFORM-ADMIN | `abierto` | Shell DB-0 e sessão de suporte L0 sem papéis separados. | `critico-consolidado.md:63`; `docs/programa/dashboard-plataforma-saas.md` |
 | G-COUNCIL-SHELL | `doc cumplido` | Papéis e API E0 do DB-D documentados; implementação só como fixture. | `critico-consolidado.md:47`; `docs/product/personas-consejo-roles-rbac.md` |
-| G-OPS | `en progreso` | SLA de portería e widgets operativos DB-A/B dependem do runbook P1. | `critico-consolidado.md:33` |
+| G-OPS | `abierto` (D-O3 §3; `en progreso` em :33,88,114,136 vs `abierto` em :335) | SLA de portería e widgets operativos DB-A/B dependem do runbook P1. | `critico-consolidado.md:33` |
 | G-LEGAL-COBRANZA | `en progreso` | Widgets de cobrança e centro jurídico (W-D1, W-D4, W-B10) sem texto aprovado. | `critico-consolidado.md:44`; `docs/product/modulo-dashboard-asesoria-juridica-cobranza.md` |
 | G-LEGAL-COMMS-HORARIO | `abierto` | Alertas de cobrança com horário de contacto (Ley 2300). | `critico-consolidado.md:77` |
-| G-COMPLIANCE-AUDIT | `en progreso` | Retenção de registros de uso (D-6). | `critico-consolidado.md:79` |
-| G-FISC / G-PAY | `en progreso` nas linhas `:31-32`; `abierto` nas linhas `:86-87` | Widgets W-P4 (Wompi) e W-P5 (DIAN): só leitura de adaptador habilitado. Ver conflito de fonte em §11. | `critico-consolidado.md:31-32,86-87` |
+| G-COMPLIANCE-AUDIT | `abierto` (D-O3 §3; `en progreso` em :79 vs `abierto` em cluster-operacao-soporte) | Retenção de registros de uso (D-6). | `critico-consolidado.md:79` |
+| G-FISC / G-PAY | `abierto` (D-O3 §3; `en progreso` em :31-32 vs `abierto` em :86-87) | Widgets W-P4 (Wompi) e W-P5 (DIAN): só leitura de adaptador habilitado. Ver §11. | `critico-consolidado.md:31-32,86-87` |
 | M8 D-1 / D-2 | `pendiente` em M8 | Widgets de mora e aging (W-D1, W-D4) dependem de ordem de aplicação e faixas de mora. | `docs/specs/modulos/M8-cartera.md:54-55` |
 
 Liberação: nenhum widget com dado real antes de G-TENANT. Desenvolvimento com dados de fixture rotulados pode continuar em `apps/api` sem gate de produto.
@@ -244,7 +244,7 @@ Nota: o resumo DB-D não consulta tabela; lê dados de fixture em memória. Não
 | T-7 | RN-7 | Alerta de cobrança fora da janela bloqueado (depende de Q-3) | Contato fora de horário |
 | T-8 | US-7, RN-8 | Leitura de widget de cobrança gera `DashboardWidgetViewed` com actor e widget_id | Uso sem registro |
 | T-9 | RN-9, RN-10 | Shell de negócio não lista widget técnico de M37 nem widget de segurança | Mistura de painéis |
-| T-10 | RN-11 | Copropiedad com `country_code = 'BR'` é rejeitada na criação de layout (guarda de jurisdição) | Produto fora de escopo |
+| T-10 | RN-11 | Copropiedad com `country_code = 'BR'` é rejeitada na criação de layout (guarda de jurisdição) | Brasil fora do sistema (D-O1) |
 | T-11 | US-5, RN-12 | Residente vê só a própria unidade no widget W-E1 | Exposição de outra unidade |
 
 ## 11. Debate e decisões
@@ -274,7 +274,7 @@ Decisões (`aceita` / `pendente CEO` / `pendente asesor`):
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
 | D-1 | Prioridade de DB-D: escopo completo (§1); fontes divergem (P1 vs fase 2). Fonte A: "no fase 2", CEO 2026-12-08. Fonte B: "Consejo (fase 2)". Fonte C: `/consejo` como P1. | `wireframes-texto-db-d-consejo.md:10`; `modelo-clientes-dashboards-integrados.md:154`; `dashboards-personas.md` (`/consejo` P1) | `pendente CEO` |
-| D-2 | Identidade de M29 e M30. Canônico: M29 Publicidad, M30 Parceiros. Catálogo antigo: M29 "Dashboard integrado Director", M30 "Dashboard integrado Admin". | `catalogo-modulos.md:66-67` vs `catalogo-modulos.md:282-283` | `pendente CEO` |
+| D-2 | Identidade de M29 e M30. Canônico (catálogo l.66-67): M29 Publicidad, M30 Parceiros. "M29 Dashboard integrado Director" e "M30 Dashboard integrado Admin" (catálogo l.301-302) perdem o ID (D-O3 §5); novo ID livre por LotFontes. | `catalogo-modulos.md:66-67` vs `:301-302` | resolvido |
 | D-3 | Papel de operador L0: `superadmin` ou `platform_operator`. | `dashboard-plataforma-saas.md:42`; `dashboards-personas.md:26` vs `apps/api/src/auth/roles.ts:7`; `modelo-clientes-dashboards-integrados.md:150` | `pendente CEO` |
 | D-4 | Papéis L0 secundários: `platform_support`, `platform_finance`, `platform_compliance` (`dashboard-plataforma-saas.md:44-45`) ou `platform_ops`, `director_l1`, `board_member` (`modulo-auditoria-observabilidad-dashboards.md:96-100`). Código usa `director`, `admin_ph` e papéis de consejo. | `dashboard-plataforma-saas.md`; `modulo-auditoria-observabilidad-dashboards.md`; `roles.ts` | `pendente CEO` |
 | D-5 | Moeda e formato dos valores agregados. MRR e Wompi sem moeda explícita (`dashboard-plataforma-saas.md:104,108,160`). `dashboards-personas.md:153` fixa COP. Regra de jurisdição não assume COP. | `dashboard-plataforma-saas.md`; `dashboards-personas.md:153`; README Jurisdição | `pendente CEO` |
@@ -305,10 +305,10 @@ Objeções do Crítico:
 | C-5 | Dashboard com moeda COP fixa. | `dashboards-personas.md:153` | D-5 e RN-5. |
 | C-6 | Papéis L0 divergentes entre docs e código. | D-3, D-4 | Matriz de §3 só fecha com D-3 e D-4. |
 
-Conflitos de fonte (registrados, não resolvidos):
-- G-FISC e G-PAY: `critico-consolidado.md:31-32` (`en progreso`) e `:86-87` (`abierto`).
+Conflitos de fonte (registro: `docs/programa/registro-conflitos/M10a19.md`):
+- G-FISC e G-PAY: `abierto` (D-O3 §3; `critico-consolidado.md:31-32` `en progreso` vs `:86-87` `abierto`).
 - Duplicação em `dashboards-personas.md`: seções M1–M30 e M1–M14 repetidas (linhas 6–7 e 40–45 com 73–78); widgets repetidos. Só uma ocorrência é citada aqui.
-- Estado de G-TENANT: `critico-consolidado.md:25,80` (`en progreso`) e tabelas antigas (`:109,127`).
+- Estado de G-TENANT: `abierto` (D-O3 §3; `critico-consolidado.md:25,80` `en progreso` vs `:109,127` e `:327`).
 
 ## 12. Perguntas abertas
 
@@ -354,4 +354,4 @@ Conflitos de fonte (registrados, não resolvidos):
 | M14-7 | Widgets de cobrança W-D1 e W-D4 (RN-5, RN-7) | G-LEGAL-COBRANZA, M8 D-2, Q-1, Q-3 |
 | M14-8 | Eventos `DashboardWidgetViewed`, `DashboardAccessDenied` (RN-8, T-8) | G-OBS-DASHBOARD, D-6, Q-4 |
 | M14-9 | Shell DB-0 `/platform` com sessão de suporte (RN-4, T-4) | G-PLATFORM-ADMIN, D-3, D-7 |
-| M14-10 | Guarda de jurisdição: `country_code` obrigatório em layout e rejeição de `BR` (T-10) | Pacote `CO` em `multi-pais-nucleo-y-adaptadores.md`; D-J3 |
+| M14-10 | Guarda de jurisdição: `country_code` obrigatório em layout e rejeição de `BR` (T-10) | Brasil fora do sistema (D-O1); pacote `CO` em `multi-pais-nucleo-y-adaptadores.md`; D-J3 |

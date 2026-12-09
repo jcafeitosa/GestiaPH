@@ -1,7 +1,7 @@
 # M27 Vitrine de profesionales: spec técnica
 
 Status de evidência: `spec-only`. Nenhuma rota, tabela, contrato ou tela de vitrine existe no repo (seção 9).
-Status de preparação: `bloqueado` (decisões D-1 a D-16 pendentes com CEO; G-MARKETPLACE aberto; pareceres [PENDENTE-ASESOR] em Q-1 a Q-4).
+Status de preparação: `bloqueado` (decisões D-2 a D-8 e D-10 a D-16 pendentes com CEO; D-1 e D-9 resolvidas por D-O3, ver seção 11; G-MARKETPLACE aberto; pareceres [PENDENTE-ASESOR] em Q-1 a Q-4).
 Jurisdição: `CO` (pacote de país inicial). Núcleo neutro: nenhuma constante de país no código; categorias, tipos de documento, dias hábeis, moeda e regras de consentimento entram como dado (`country_pack`, `jurisdiction_rule`, `profile_categories`).
 
 Fontes: [modulo-vitrine-profissionais](../../product/modulo-vitrine-profissionais.md) (produto, seções Activación, Privacidad, Pricing, Quem vê o quê, Regras), [modulo-ecossistema-marketplace](../../product/modulo-ecossistema-marketplace.md), [modulo-catalogo-parceiros-app](../../product/modulo-catalogo-parceiros-app.md), [wireframes M27–M30](../../programa/wireframes-texto-m27-m30-marketplace.md), [catalogo-modulos](../../programa/catalogo-modulos.md) (M27 linha 64; seção "Marketplace y dashboards (M27–M30)" linha 274), [critico-consolidado](../../programa/critico-consolidado.md), [gtm-es-co](../../programa/gtm-es-co.md) (Capas B/C), debates [CCO](../../programa/debates/debate-cco.md) (rodada 2, rodada 5, anexo G-MARKETPLACE) e [CCO detalle](../../programa/debates/debate-cco-detalle-es-co.md), [debate-legal](../../programa/debates/debate-legal.md) (rodada 5), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md).
@@ -33,15 +33,15 @@ Superfície: web admin PH (moderação, `/admin`) e app residente (leitura). She
 
 Épica: E6 ext. (catálogo, linha 64). Prioridade P2.
 
-Conflito de ID: `catalogo-modulos.md` linha 64 define M27 como "Vitrine de profissionais"; a seção "Marketplace y dashboards (M27–M30)" (linha 280) define M27 como "Marketplace conjunto". Esta spec segue a tabela maestra e o ecossistema de produto. Registrado como D-1.
+Conflito de ID (resolvido por D-O3(4)): `catalogo-modulos.md` l.64 (tabela maestra, "Vitrine de profissionais") × l.299 (seção "Marketplace y dashboards (M27–M30)", "Marketplace conjunto"). M27 = Vitrine (catálogo l.7 e l.64). O item "Marketplace conjunto" perde o ID M27 e recebe ID livre a definir no catálogo (registro M27-01). Registrado como D-1.
 
 ## 2. Bloqueios
 
 | Gate / decisão | Estado (fonte) | Bloqueia | Fonte |
 | --- | --- | --- | --- |
-| G-MARKETPLACE | `abierto` (critico-consolidado l.67, l.93, l.120) | GA comercial de M27; listado público; ativação em produção | [critico-consolidado](../../programa/critico-consolidado.md); [debate-cco](../../programa/debates/debate-cco.md) anexo |
-| G-TENANT | `en progreso` (critico-consolidado l.25, l.80, l.109); conflito interno com `abierto` registrado em M24 (C-6) | toda tabela com `coproperty_id`; RLS fail-closed; projeção de descoberta cross-tenant | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
-| G-LEGAL-MKT | `en progreso` (l.27, l.129) × `abierto` (l.82, l.110); conflito D-9 | copy es-CO do perfil, termos e texto de Habeas Data exibidos ao público | [debate-legal](../../programa/debates/debate-legal.md) rodada 5 |
+| G-MARKETPLACE | `abierto` (critico-consolidado l.67, l.93, l.120) | GA comercial de M27; listado público; ativação em produção | [critico-consolidado](../../programa/critico-consolidado.md); [debate-cco](../../programa/debates/debate-cco.md) anexo. Escopo GA em conflito: l.67/l.120 "GA M27–M28" × l.93 "GA comercial M27 + M30" (M28 D-9) |
+| G-TENANT | `abierto` (critico-consolidado l.327; `en progreso` em l.25, l.80, l.109 sem dossiê datado que o sustente, D-O3(2)); conflito interno registrado em M24 (C-6) | toda tabela com `coproperty_id`; RLS fail-closed; projeção de descoberta cross-tenant | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
+| G-LEGAL-MKT | `abierto` (critico-consolidado l.82, l.110; `en progreso` em l.27 e l.129 sem dossiê datado, D-O3(2)) | copy es-CO do perfil, termos e texto de Habeas Data exibidos ao público | [debate-legal](../../programa/debates/debate-legal.md) rodada 5 |
 | G-LEGAL-MSA | `abierto` (l.28, l.83, l.130); co-requisito de G-MARKETPLACE (l.93) | ativação em conjunto pagante | [critico-consolidado](../../programa/critico-consolidado.md) |
 | M24 operativo em Capa B | M24 `bloqueado` ([M24-proveedores](M24-proveedores.md) §2) | ativação do módulo (RN-1) | [modulo-vitrine-profissionais](../../product/modulo-vitrine-profissionais.md) Activación, passo 1 e "Sem M24" |
 | Pacote de país CO (D-J1) | `pendente CEO` | categorias, `document_types`, dias hábeis, moeda da Capa C | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
@@ -228,7 +228,7 @@ Separação Colômbia vs reaproveitável:
 | Moeda e fuso (Capa C) | COP, `America/Bogota` | `currency_code`, `timezone` lidos do pacote |
 | Pagamento de destaque | adaptador de provedor CO | adaptador por país (fora desta spec, ver multi-país) |
 
-Nenhum requisito, termo ou integração brasileira.
+Brasil fora do sistema (D-O1): nenhum requisito, termo ou integração brasileira.
 
 ## 9. Estado real no repo
 
@@ -282,7 +282,7 @@ Debate é simulação, não decisão do CEO. Fontes: [debate-cco](../../programa
 | Crítico | C-1 a C-6 (abaixo). | Alto. |
 
 Decisões:
-- D-1: ID canônico de M27 é Vitrine (tabela maestra, catalogo l.64; ecossistema de produto). A seção "Marketplace conjunto" (catalogo l.280) não foi corrigida. Estado: `pendente CEO`.
+- D-1: ID canônico de M27 é Vitrine (tabela maestra, catálogo l.64; catálogo l.7). Resolvido por D-O3(4): "Marketplace conjunto" (catálogo l.299) perde M27; ID novo a definir no catálogo (M27-01). Estado: `aceita`.
 - D-2: Significado de "M24 operativo" para ativação (Capa B com comunicações transacionais em produção, não stub). Fonte: produto, Activación passo 1; debate-cco rodada 2 e anexo G-MARKETPLACE critério 2. Estado: `pendente CEO`.
 - D-3: Limite de perfis ativos por categoria no listado básico de Capa B (produto: "p. ej. 3 activos", valor a validar). Fonte: produto Pricing; gtm-es-co l.15. Estado: `pendente CEO` (validar com CFO).
 - D-4: Fee mensal do destaque de Capa C em COP (produto: "validar CFO"). Fonte: produto Pricing; gtm-es-co l.116. Estado: `pendente CEO` (validar com CFO).
@@ -290,7 +290,7 @@ Decisões:
 - D-6: Texto do badge. Produto usa "conjuntos que recomendam"; debate-cco rodada 2 decide "registrado en conjunto" e proíbe "aprobado GestiaPH"; M28 proíbe "Recomendado por GestiaPH" sem programa formal. Estado: `pendente CEO`.
 - D-7: Listado público anônimo (fora de login) ou só residentes autenticados. Fonte: produto "Quem vê o quê" e debate-cco rodada 2 ("no scraping en listado público"). Estado: `pendente CEO`.
 - D-8: Prazo de saída da vitrine após revogação (24 horas). Fonte: produto Regras, marcado como objetivo, sem fonte legal. Estado: `pendente CEO`.
-- D-9: Estado de G-LEGAL-MKT (`en progreso` × `abierto` no mesmo crítico). Estado: `pendente CEO`.
+- D-9: Estado de G-LEGAL-MKT = `abierto`. Resolvido por D-O3(2): `en progreso` (critico l.27, l.129) não tem dossiê datado; vale o estado mais restritivo. Estado: `aceita`.
 - D-10: Descoberta cross-tenant ("vitrine global conforme política") é padrão ou depende de opt-in separado do conjunto de origem. Fonte: produto "Quem vê o quê". Estado: `pendente CEO`.
 - D-11: Fonte de colaboradores: produto cita "colaboradores (M11)"; catálogo l.45 define M11 como Mantenimiento (E5). Estado: `pendente CEO`.
 - D-12: Quem verifica o documento e qual documento aceita a verificação (rótulo de fonte "v1"; humano, como em M28 rodada 3). Fonte: debate-cco rodada 3; produto Activación. Estado: `pendente CEO`.

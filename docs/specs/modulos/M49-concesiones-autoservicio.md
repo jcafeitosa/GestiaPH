@@ -36,12 +36,12 @@ Shell: não atribuído em `catalogo-modulos.md`; ver D-1.
 
 | Gate / decisão | Estado (fonte) | Bloqueia | Dono |
 | --- | --- | --- | --- |
-| G-TENANT | `en progreso` ([critico-consolidado.md:25](../../programa/critico-consolidado.md)); `abierto` em `:327` (conflito interno, mesmo caso de M4 e M26) | toda tabela com `coproperty_id`; RLS fail-closed ([ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md)) | CTO |
-| G-PAY | `en progreso` (`:32`); `abierto` em `:87` | cobrança de canon à operadora por PSP; contrato Wompi e KYC de operadora | CFO + CTO |
-| G-FISC | `en progreso` (`:31`); `abierto` em `:86` | liquidação com efeito tributário; causação em M13; factura da operadora | CFO + CTO |
+| G-TENANT | toda tabela com `coproperty_id`; RLS fail-closed ([ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md)) | `abierto` (D-O3: `:327`; `:25` diz `en progreso`, sem dossiê datado) | CTO |
+| G-PAY | cobrança de canon à operadora por PSP; contrato Wompi e KYC de operadora | `abierto` (`:87`; `:32` diz `en progreso`, D-O3) | CFO + CTO |
+| G-FISC | liquidação com efeito tributário; causação em M13; factura da operadora | `abierto` (`:86`; `:31` diz `en progreso`, D-O3) | CFO + CTO |
 | G-COMPLIANCE-AUDIT | `en progreso` (M34) | log append-only de contrato, aprovação, relatório e liquidação; declaração de conflito de interés do administrador | CSO |
 | G-COMMS-PLATFORM | `propuesto`; ADR-020 | eventos por outbox; avisos à operadora | CTO |
-| G-SCOPE | `cumplido` (`:38`); `en progreso` (`:126`); `abierto` (`:91`) (conflito de fonte) | inclusão de M49 no escopo de ondas | CPO + CEO |
+| G-SCOPE | inclusão de M49 no escopo de ondas | `abierto` (D-O3: `:91`, `:338`; `:38` diz `cumplido` e `:126` `en progreso`, sem dossiê datado) | CPO + CEO |
 | D-R1 (D-1 deste doc) | `pendente CEO` + CTO | ID, shell e aprovação do módulo novo versus extensão de M7/M8 | CEO |
 | Pacote de país CO (D-J1) | `pendente CEO` ([multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) §9) | `country_pack` e `jurisdiction_rule` de canon, porcentaje, arredondamento e seguro | CEO |
 
@@ -56,7 +56,7 @@ Papéis reais: `apps/api/src/auth/roles.ts:6-19` (`admin_ph`, `director`, `accou
 | Crear/editar contrato de concesión (borrador) | ✔ | ✔ | ✖ | ✖ | ✖ | ✖ | ✖ |
 | Aprobar contrato o alteración (por acta) | ✖ | ✖ | ✖ | ✔ por acta (D-4) | ✖ | ✖ | ✖ |
 | Crear/editar espacio de concesión | ✔ | ✔ | ✖ | ✖ | ✖ | ✖ | ✖ |
-| Cargar relatório de vendas (manual) | ✔ | ✔ | ✔ | ✖ | ✖ | ✖ | ✖ (adaptador, D-9) |
+| Cargar relatório de vendas (manual) | ✔ | ✔ | ✖ | ✖ | ✖ | ✖ | ✖ (adaptador, D-9) |
 | Aprobar relatório de vendas | ✖ | ✖ | ✔ | ✖ | ✖ | ✖ | ✖ |
 | Generar y aprobar liquidación | ✖ | ✖ | ✔ (aprueba) | ✖ | ✖ | ✖ | ✖ |
 | Ver contratos, espacios y relatórios | ✔ | ✔ | ✔ | ✔ (lectura) | ✔ (lectura) | ✖ | ✖ |
@@ -120,7 +120,7 @@ Nenhuma rota existe (seção 9). Propuesta. `Idempotency-Key` obligatoria en tod
 | GET | `/v1/concessions/:id` | No | idem | 404 fuera de tenant |
 | POST | `/v1/concessions/:id/approval` | Sí | consejo por acta (D-4) | 409 sin `approval_act_id` (RN-9) |
 | POST | `/v1/concession-spaces` | Sí | admin_ph, director | 400 |
-| POST | `/v1/concessions/:id/sales-reports` | Sí | admin_ph, director, accountant | 409 período duplicado (RN-4), 422 período fuera de vigencia |
+| POST | `/v1/concessions/:id/sales-reports` | Sí | admin_ph, director | 409 período duplicado (RN-4), 422 período fuera de vigencia |
 | POST | `/v1/sales-reports/:id/approval` | Sí | accountant | 403 si quien aprueba es quien carga (RN-4), 409 si ya aprobado |
 | POST | `/v1/sales-reports/:id/supersede` | Sí | admin_ph, director (carga); accountant (aprueba) | 409 |
 | POST | `/v1/concessions/:id/settlements` | Sí | accountant | 422 sin relatório aprobado (RN-5), 422 sin destino (RN-8), 422 fracción (RN-6) |
@@ -168,7 +168,7 @@ Sin datos personales en payload (RN-13).
 | Tributos sobre receita e factura da operadora | DIAN e régimen tributário CO, fora desta spec (M13, G-FISC; Q-7) | — |
 | Canal de vendas da operadora | adaptador por país e por provedor (§5 de [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md)) | `PaymentProvider` e adaptador de relatório |
 
-Regra por país, não constante: canon, porcentaje, arredondamento, retención, destino e exigência de seguro entram como linhas de `jurisdiction_rule` por `country_code`, com `source_ref`. Nenhum `if (country === 'CO')` no código deste módulo. Brasil (`BR`) fica excluído da expansão (D-J3 em [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md)).
+Regra por país, não constante: canon, porcentaje, arredondamento, retención, destino e exigência de seguro entram como linhas de `jurisdiction_rule` por `country_code`, com `source_ref`. Nenhum `if (country === 'CO')` no código deste módulo. Brasil fora do sistema (D-O1).
 
 ## 9. Estado real no repo
 
@@ -237,7 +237,7 @@ Decisões:
 - D-11: Operadora como ator externo sem login no núcleo; acesso por carga manual ou adaptador conforme D-9. Fonte: `roles.ts:6-19` sem papel de operadora. Estado: `pendente CTO` + CSO.
 - D-12: Gate G-SCOPE com três estados em `critico-consolidado.md` (`:38`, `:91`, `:126`) e catálogo sem gate para M49. Estado: `pendente CEO` + CPO. Dono: CEO.
 - D-13: Factura electrónica da venda e causação tributária da concessão (operadora e M13; RN-7; Q-7). Fonte: RN-7; G-FISC (`critico-consolidado.md:31`). Estado: `pendente CFO` + revisor fiscal. Dono: CFO.
-- D-14: Brasil fora do sistema; nenhum campo, regra ou integração BR. Fonte: README, seção Jurisdição (multi-país); multi-país D-J3. Estado: `aceita`. Dono: CEO.
+- D-14: Brasil fora do sistema (D-O1); nenhum campo ou regra BR. Fonte: decisão do dono D-O1 (2026-12-09). Estado: `aceita`. Dono: CEO.
 
 Objeções do Crítico:
 - C-1: concesión sin contrato firmado y sin acta de aprobación. Resposta: RN-1, RN-9, D-4; T-9.

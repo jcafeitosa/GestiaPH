@@ -2,7 +2,7 @@
 
 **Estado de evidencia:** `spec-only` (sin cliente, ruta, tabla ni topic MQTT implementados en `apps/` ni `packages/`).
 **Estado de preparación:** `bloqueado` (G-HW-OEM, G-TENANT y G-STAGING abiertos; D5 MQTT sin ratificación de ejecución).
-**Jurisdicción:** Colombia (CO). Diseño reutilizable para otros países de LatAm (excepto Brasil).
+**Jurisdicción:** Colombia (CO). Diseño reutilizable para otros países de LatAm por pacote de país (D-J1, pendente). Brasil fora do sistema (D-O1).
 **Épica:** E2. **Dueños:** CTO + Integraciones (G-HW-OEM), CTO (broker y ACL).
 **Estado de origen:** M12 consta en `catalogo-modulos.md:49` como "IoT / MQTT", área `hardware, blueprint`, dependencia `API + Campo`, E2.
 
@@ -33,10 +33,10 @@ Fuentes principales: [modulo-control-acceso-hardware.md](../../product/modulo-co
 
 | Gate / ADR / decisão | Estado | Efeito no M12 | Fonte | Dono |
 | --- | --- | --- | --- | --- |
-| **G-HW-OEM** | `en progreso` (falta lab) | Bloquea escritura/apertura en GA y certificación de OEM | [critico-consolidado.md:34](../../programa/critico-consolidado.md), [judge:32](../../programa/judge-avaliacao-decisoes.md) | Integraciones + CTO |
-| **G-TENANT** | `en progreso` (falta RLS integrado y prefijo Redis/MQTT) | Bloquea modelo de datos y ACL por tenant | [critico-consolidado.md:25](../../programa/critico-consolidado.md), `:80`, `:127` | CTO |
+| **G-HW-OEM** | `abierto` (D-O3 §3; `en progreso` em critico:34,115,137 vs `abierto` em :89,336; falta lab) | Bloquea escritura/apertura en GA y certificación de OEM | [critico-consolidado.md:34](../../programa/critico-consolidado.md), [judge:32](../../programa/judge-avaliacao-decisoes.md) | Integraciones + CTO |
+| **G-TENANT** | `abierto` (D-O3 §3; `en progreso` em :25,80,109,127 vs `abierto` em :327; falta RLS integrado y prefijo Redis/MQTT) | Bloquea modelo de datos y ACL por tenant | [critico-consolidado.md:25](../../programa/critico-consolidado.md), `:80`, `:127` | CTO |
 | **G-STAGING** | `abierto` | Staging sin listener anónimo y con TLS desde primer deploy nombrado | [critico-consolidado.md:26](../../programa/critico-consolidado.md), [judge:152](../../programa/judge-avaliacao-decisoes.md) | CTO + Ops |
-| **G-OPS** | `en progreso` (runbook borrador) | Modo degradado y apertura manual cuando el broker cae | [critico-consolidado.md:33](../../programa/critico-consolidado.md), [runbook-porteria-mqtt.md](../../ops/runbook-porteria-mqtt.md) | CMO + Ops |
+| **G-OPS** | `abierto` (D-O3 §3; `en progreso` em :33,88,114,136 vs `abierto` em :335; runbook borrador) | Modo degradado y apertura manual cuando el broker cae | [critico-consolidado.md:33](../../programa/critico-consolidado.md), [runbook-porteria-mqtt.md](../../ops/runbook-porteria-mqtt.md) | CMO + Ops |
 | **G-DPA-BIO** | `abierto` | Biometría OFF por defecto; sin activación | [critico-consolidado.md:71](../../programa/critico-consolidado.md) | Legal + CPO |
 | **ADR-001** (RLS multi-tenant) | `accepted` | Fuente de la clave de tenant; no cubre MQTT (ver D-7) | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) | CTO |
 | **ADR-004** (adaptadores OEM) | `accepted` (CEO), implementación condicionada a G-HW-OEM | Define MQTT de producción: auth por agente, ACL por `coproperty_id`, sin `allow_anonymous` | [ADR-004:16-17](../../architecture/adr/ADR-004-access-oem-adapters.md) | CTO |
@@ -299,11 +299,11 @@ Debate de equipo completo. Cada papel registra una posición o "sin impacto" con
 
 | ID | Decisión | Fuente | Estado |
 | --- | --- | --- | --- |
-| D-1 | Sin anónimo + ACL deny-by-default antes del primer edge real o piloto M12 | [decisoes-pendentes-integracoes.md:14](../../programa/decisoes-pendentes-integracoes.md), [judge:147-158](../../programa/judge-avaliacao-decisoes.md) | Aprobado Judge; ejecución pendiente CTO |
+| D-1 | Sin anónimo + ACL deny-by-default antes del primer edge real o piloto M12 | [decisoes-pendentes-integracoes.md:14](../../programa/decisoes-pendentes-integracoes.md), [judge:147-158](../../programa/judge-avaliacao-decisoes.md) | Política fijada (Judge). Código divergente (`infra/mqtt/mosquitto.conf:2` `allow_anonymous true`) = defeito-código (D-O4); dono CTO |
 | D-2 | Nombre canónico: `access_credential` (integración) vs `Credential` (producto y spec anterior) | [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md), [modulo-control-acceso-hardware.md](../../product/modulo-control-acceso-hardware.md) | pendente CTO |
 | D-3 | Prioridad de asistencia en M12: P1 (`modulo-control-acceso-hardware.md:58`) vs P2 (`:59-60`) | [modulo-control-acceso-hardware.md:58-60](../../product/modulo-control-acceso-hardware.md) | pendente CEO |
 | D-4 | IDs M21–M26: catálogo usa M21–M26 para integraciones (`catalogo-modulos.md:249-256`) y para dominios (`:58,62,63`); docs de hardware usan INT-M25/INT-M26 | [catalogo-modulos.md:58-63,249-256](../../programa/catalogo-modulos.md) | pendente CEO (renumeración) |
-| D-5 | Matriz OEM: ZKTeco aparece dos veces como "Certificado" (`integracion-hardware-acceso.md:22-23`) mientras el lab no fue montado (`acta-lab-h1-hardware.md:7`) | [integracion-hardware-acceso.md:20-28](../../engineering/integracion-hardware-acceso.md) | pendente CEO + Integraciones |
+| D-5 | Matriz OEM: ZKTeco aparece dos veces como "Certificado" (`integracion-hardware-acceso.md:22-23`) mientras el lab no fue montado (`acta-lab-h1-hardware.md:7`) | [integracion-hardware-acceso.md:20-28](../../engineering/integracion-hardware-acceso.md); [acta-lab-h1-hardware.md:5-9](../../programa/acta-lab-h1-hardware.md) | resolvido: lab `aguardando_lab` (D-O3 §3); corrigir duplicata na matriz (Integraciones) |
 | D-6 | ADR-004 fechado 2026-12-09, posterior a la fecha del programa 2026-12-08 | [ADR-004](../../architecture/adr/ADR-004-access-oem-adapters.md) | pendente CEO (corregir metadato) |
 | D-7 | Política de broker multi-tenant: integración remite a ADR-001 (solo CTO), pero ADR-001 no trata MQTT | [integracion-hardware-acceso.md:65](../../engineering/integracion-hardware-acceso.md), [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) | pendente CTO |
 | D-8 | Roles `supervisor_seguridad` y operador de hardware no existen en `roles.ts:6-20` | [roles.ts:6-20](../../../apps/api/src/auth/roles.ts), [modulo-seguridad-conjunto.md:33](../../product/modulo-seguridad-conjunto.md) | pendente CEO |

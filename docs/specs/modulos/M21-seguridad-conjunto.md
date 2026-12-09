@@ -1,8 +1,8 @@
 # M21 — Seguridad del conjunto (seguridad física y operativa)
 
-Status de preparação: `bloqueado` (D-1 a D-11, D-16 a D-18 pendentes com CEO, CSO ou asesor; gates G-TENANT, G-OPS, G-HW-OEM, G-DPA-BIO abertos ou em progresso).
+Status de preparação: `bloqueado` (D-1 a D-11, D-16 a D-18 pendentes com CEO, CSO ou asesor; gates G-TENANT e G-HW-OEM `abierto` por D-O3(2); G-OPS e G-DPA-BIO abertos ou em progresso).
 Status de evidência: `fixture` (incidentes em memória; sem tabela de incidentes nas migrations).
-Jurisdição aplicável: **CO** (`country_code = 'CO'`). Fuso `America/Bogota`; locale `es-CO`. Exceto Brasil (`BR`): nenhum requisito, termo ou integração brasileira.
+Jurisdição aplicável: **CO** (`country_code = 'CO'`). Fuso `America/Bogota`; locale `es-CO`. Brasil fora do sistema (D-O1): nenhum requisito, termo ou integração brasileira.
 Fonte principal: [modulo-seguridad-conjunto.md](../../product/modulo-seguridad-conjunto.md) (produto) e [debate-cso.md](../../programa/debates/debate-cso.md) (decisões CSO, wave C).
 
 ## 1. Escopo
@@ -29,10 +29,10 @@ Jurisdição (multi-país):
 
 | ID | Gate ou ADR | Estado (fonte) | Dono | Efeito em M21 |
 | --- | --- | --- | --- | --- |
-| G-TENANT | Gate | `en progreso` ([critico-consolidado.md](../../programa/critico-consolidado.md) L25, L80) | CTO | RLS Postgres integrado e prefixo Redis/MQTT pendentes. Bloqueia GA E1–E6. Sem RLS, incidentes e visitantes dependem de filtro em código (`dev-fixtures.ts:468`). |
+| G-TENANT | Gate | `abierto` (D-O3(2): `en progreso` em [critico-consolidado.md](../../programa/critico-consolidado.md) L25, L80 sem dossiê datado) | CTO | RLS Postgres integrado e prefixo Redis/MQTT pendentes. Bloqueia GA E1–E6. Sem RLS, incidentes e visitantes dependem de filtro em código (`dev-fixtures.ts:468`). |
 | G-OPS | Gate | `en progreso` (L33, L114) | CMO / Ops | Runbook P1 de portería e MQTT. Sem runbook, o pânico em E1 é "GO documental frágil" ([debate-cso.md](../../programa/debates/debate-cso.md) Rodada 6). |
-| G-LEGAL-MKT | Gate | `en progreso` (L27) e `abierto` (L82, L110): **conflito de fonte (D-9)** | CMO + Legal externo | Copy de escalamento e de pânico. Proibido "conectamos con la Policía". |
-| G-HW-OEM | Gate | `en progreso` (L34) e `abierto` (L89): **conflito de fonte** | Integrações + CTO | NO-GO para GA de escrita M12 (aperura remota). Leitura certificada somente após acta lab H1 ([acta-lab-h1-hardware.md](../../programa/acta-lab-h1-hardware.md)). |
+| G-LEGAL-MKT | Gate | `abierto` (L82, L110; `en progreso` em L27 sem dossiê datado: D-O3(2)) | CMO + Legal externo | Copy de escalamento e de pânico. Proibido "conectamos con la Policía". |
+| G-HW-OEM | Gate | `abierto` (L89; `en progreso` em L34 sem dossiê datado; `judge-avaliacao-decisoes.md:133` mantém aberto até acta lab H1: D-O3(2)) | Integrações + CTO | NO-GO para GA de escrita M12 (aperura remota). Leitura certificada somente após acta lab H1 ([acta-lab-h1-hardware.md](../../programa/acta-lab-h1-hardware.md)). |
 | G-DPA-BIO | Gate | `abierto` (L71, L92, L123); `en progreso` (L133) | Legal + CPO | Biometría off por padrão. CCTV facial exige G-DPA-BIO. |
 | G-OBS-DASHBOARD | Gate | `abierto` (L54) | CTO + Crítico | PII em log de dashboard bloqueia shells de M14. |
 | G-LEGAL-COMMS-HORARIO | Gate | `abierto` (L77) | Legal | Horario de contacto (Ley 2300) para avisos de crise. |
@@ -96,7 +96,7 @@ Regras de trabalho:
 | RN-11 | Retenção de incidentes, fotos e clips de CCTV é dado por jurisdição. A proposta de 60 dias para metadados de incidente é do debate CSO, sem fonte jurídica. | [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 4; `[PENDENTE-ASESOR]` (Q-2) | Pendente asesor |
 | RN-12 | Biometría de visitante ou de funcionário fica desligada por padrão. | Produto L105; G-DPA-BIO | Bloqueado |
 | RN-13 | Abertura remota de porta exige motivo registrado e rate limit. Taxa de 100 % com motivo é KPI-S6. | [debate-cso.md](../../programa/debates/debate-cso.md) L216; Produto KPI-S6 | Planejado (M12, GA) |
-| RN-14 | Copropiedad com `country_code = 'BR'` é rejeitada na criação. | [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §7; D-J3 `pendente CEO` | Pendente CEO |
+| RN-14 | Copropiedad com `country_code = 'BR'` é rejeitada na criação (guarda; Brasil fora do sistema, D-O1). | [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §7; D-J3 resolvido por D-O1 | Resolvido (D-O1) |
 | RN-15 | Copy de escalamento e de pânico não promete despacho policial. Texto aprovado: "Registro de gestión del despacho externo (123). GestiaPH no realiza la llamada." | Produto L51, L148; [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 1 | Pendente G-LEGAL-MKT |
 
 ## 5. Modelo de dados
@@ -294,7 +294,7 @@ Planejados. Cada teste falha com um defeito plausível.
 | T-5 | US-7, RN-09 | `consejero` lê resumo sem `summary` bruto | Vazamento de PII em listagem (handlers.ts L297 devolve linha completa hoje) |
 | T-6 | US-6, RN-10 | Gerar `view-link` grava `cctv_view_logs` | Reprodução sem log (abuso interno) |
 | T-7 | US-4, RN-08 | Ronda cruza meia-noite em `America/Bogota` e gera `patrol.missed` no horário certo | Cálculo em UTC |
-| T-8 | RN-14 | Criar copropiedad com `country_code = 'BR'` é rejeitada | Guarda de país ausente (D-J3) |
+| T-8 | RN-14 | Criar copropiedad com `country_code = 'BR'` é rejeitada | Guarda de país (D-O1; antes D-J3) |
 | T-9 | US-5, RN-04 | Escalamento grava minuta e não faz chamada externa | Integração de despacho acidental |
 | T-10 | Contrato (seção 5) | `kind` enviado com valor do produto (ex.: `panic_button`) validado contra o schema escolhido | Drift entre schema e produto (D-4) |
 
@@ -324,8 +324,8 @@ Decisões pendentes (D-n):
 
 | ID | Decisão | Dono | Estado |
 | --- | --- | --- | --- |
-| D-1 | Colisão de ID M21: catálogo L58 (seguridad) vs L251 (Wompi). Acta G0-1 declara M21 = seguridad; catálogo não foi renumerado. Confirmar e renumerar Wompi | CEO | `pendente CEO` |
-| D-2 | Colisão de ID M22: produto L15 usa "wireframe ops M22" para bitácora; catálogo L59 = gestão jurídica; L252 = pasarela | CEO | `pendente CEO` |
+| D-1 | Colisão de ID M21: `catalogo-modulos.md:58` (seguridad) vence; Wompi (`:270`) → INT-* (D-O3(4)). | D-O3(4) | `resolvido` |
+| D-2 | Colisão de ID M22: `catalogo-modulos.md:59` (gestión jurídica) vence; pasarela (`:271`) → INT-* (D-O3(4)); bitácora "M22" de produto L15 → M21. | D-O3(4) | `resolvido` |
 | D-3 | Papéis `vigilancia`, `supervisor_seguridad`, `coordinador_seguridad` existem no produto e no debate, não no `roles.ts` | CSO + CEO (RBAC com SA) | `pendente CEO` |
 | D-4 | Taxonomia `kind`: produto e debate CSO têm 7 tipos (`intrusion`, `domestic`, `medical`, `fire`, `panic_button`, `equipment_failure`, `other`); código tem 4 (`novedad`, `incidente`, `hallazgo`, `entrega_turno`) | CSO + CEO | `pendente CEO` |
 | D-5 | Fase: catálogo L58 "P1 slice"; produto L217 "E5 ext. (API incidentes + pánico MVP)"; produto L96–100 "E1 doc / E2"; crítico R48 "Slice E2 dev M7/M11/M21" | CEO | `pendente CEO` |
@@ -343,7 +343,7 @@ Decisões pendentes (D-n):
 | D-17 | Paridade comercial de 5 OEM fora do sistema sem matriz certificada. | CTO + Integrações | `pendente CEO` |
 | D-18 | SIEM e planos de emergência com corpos externos integrados: excluídos ou habilitados em escopo próprio. | CSO + CEO | `pendente CEO` |
 | D-19 | Pagamento, fiscal e bancária fora do M21 (M21 não cobra). | CFO | `aceita` |
-| D-20 | Requisitos brasileiros excluídos de todo o M21 (jurisdição do programa). | CEO | `aceita` |
+| D-20 | Requisitos do Brasil fora do sistema, excluídos de todo o M21 (D-O1). | CEO | `aceita` |
 
 Objeções (C-n):
 

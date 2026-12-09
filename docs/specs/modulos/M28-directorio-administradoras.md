@@ -1,15 +1,15 @@
 # M28 Directorio de administradoras licenciadas: spec técnica
 
 Status de evidência: `spec-only`. Nenhuma tabela, rota, contrato ou tela de directorio existe no repo (seção 9).
-Status de preparação: `bloqueado` (G-MARKETPLACE, G-LEGAL-MSA, G-LEGAL-MKT e G-ADS em aberto; D-1 a D-16 pendentes).
-Jurisdição: `CO` (pacote de país inicial). O núcleo é neutro: nenhuma constante de país no código; regras legais, textos de disclaimer e validade documental entram como dado (`jurisdiction_rule`, `directory_copy`). Escopo LATAM exceto Brasil (seção 8).
+Status de preparação: `bloqueado` (G-MARKETPLACE, G-LEGAL-MSA, G-LEGAL-MKT, G-TENANT e G-ADS em `abierto`; D-1 e D-10 resolvidas por D-O3; demais D-n pendentes).
+Jurisdição: `CO` (pacote de país inicial). O núcleo é neutro: nenhuma constante de país no código; regras legais, textos de disclaimer e validade documental entram como dado (`jurisdiction_rule`, `directory_copy`). Escopo LATAM por pacote de país; Brasil fora do sistema (D-O1; seção 8).
 
 Fontes:
 - [modulo-directorio-administradoras-licenciadas](../../product/modulo-directorio-administradoras-licenciadas.md) (produto, `status: draft`, `module_id: M28`)
 - [modulo-ecossistema-marketplace](../../product/modulo-ecossistema-marketplace.md)
 - [modulo-cambio-administradora](../../product/modulo-cambio-administradora.md) (M31)
 - [modulo-plataforma-publicidad-ads](../../product/modulo-plataforma-publicidad-ads.md) (M29)
-- [catálogo de módulos](../../programa/catalogo-modulos.md) (M28: l.65; "Ofertas y cupons": l.281; M31: l.68 e l.284)
+- [catálogo de módulos](../../programa/catalogo-modulos.md) (M28: l.65; "Ofertas y cupons": l.300; M31: l.68 canônico, l.303 duplicata)
 - [crítico consolidado](../../programa/critico-consolidado.md)
 - [blueprint tenant RLS](../../architecture/blueprint-tenant-rls.md)
 - [ADR-001 multi-tenant RLS](../../architecture/adr/ADR-001-multi-tenant-rls.md)
@@ -35,8 +35,8 @@ Exclusões do sistema (detalhe e D-n na seção 14):
 
 Público: conjuntos autogestionados e consejos (leitura e intenção); administradoras (perfil próprio); staff GestiaPH (validação documental). Shells conforme a spec anterior: conjunto (DB-B, `/admin`) e administradora (DB-A, `/director`). Nenhuma dessas rotas de directorio existe.
 
-Conflitos de ID e de nome (não resolvidos aqui; ver seção 11):
-- M28 é "Administradoras licenciadas" na tabela master (`catalogo-modulos.md:65`) e "Ofertas y cupones" na seção "Marketplace y dashboards" (`catalogo-modulos.md:281`). Esta spec segue a tabela master como hipótese de trabalho (D-1).
+Conflitos de ID e de nome (ver seção 11):
+- M28 é "Administradoras licenciadas" na tabela master (`catalogo-modulos.md:65`, catálogo l.7). "Ofertas y cupones" (`catalogo-modulos.md:300`) perde o ID M28 por D-O3(4) (registro M28-01).
 - O nome "Directorio" é homônimo de M1 (`catalogo-modulos.md:27`, M1 D-5). Ver D-8.
 
 ## 2. Bloqueios
@@ -45,11 +45,11 @@ Conflitos de ID e de nome (não resolvidos aqui; ver seção 11):
 | --- | --- | --- | --- |
 | G-MARKETPLACE | `abierto` (`critico-consolidado.md:67, :93, :120`) | GA de M27–M28; listado público | [crítico](../../programa/critico-consolidado.md). Conflito: l.67 diz "GA M27–M28"; l.93 diz "GA comercial M27 + M30 listados" (D-9) |
 | G-LEGAL-MSA | `abierto` (l.28, l.83, l.130) | venda B2B; MSA e anexo 1581 não revisados | [crítico](../../programa/critico-consolidado.md) |
-| G-LEGAL-MKT | `en progreso` (l.27, l.129) e `abierto` (l.82, l.110) | marketing público; Capa C "Partner verificado" | [crítico](../../programa/critico-consolidado.md). Conflito interno de estado |
+| G-LEGAL-MKT | `abierto` (critico-consolidado l.82, l.110; `en progreso` em l.27 e l.129 sem dossiê datado, D-O3(2)) | marketing público; Capa C "Partner verificado" | [crítico](../../programa/critico-consolidado.md) |
 | G-ADS | `abierto` (l.68, l.94, l.121); R-CCO-3 (l.199) | rótulo e venda de patrocínio (M28-4) | [crítico](../../programa/critico-consolidado.md); [debate CCO](../../programa/debates/debate-cco.md) |
-| G-TENANT | `en progreso` (l.25, l.80, l.109, l.127); `abierto` (l.327) | toda tabela com `management_company_id`; RLS | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md); [blueprint](../../architecture/blueprint-tenant-rls.md). Conflito interno (Q-6) |
+| G-TENANT | `abierto` (critico-consolidado l.327; `en progreso` em l.25, l.80, l.109, l.127 sem dossiê datado, D-O3(2)) | toda tabela com `management_company_id`; RLS | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md); [blueprint](../../architecture/blueprint-tenant-rls.md). Resolve Q-6 |
 | Pacote de país CO (D-J1) | `pendente CEO` | `country_code`, `jurisdiction_rule`, `directory_copy` | [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) §9 |
-| M31 | não implementado | caso de traspaso (M28-5) | [M31](M31-cambio-administradora.md). ID conflitante (D-10) |
+| M31 | não implementado | caso de traspaso (M28-5) | [M31](M31-cambio-administradora.md). ID resolvido por catálogo l.68 (D-10) |
 
 Regra de ecossistema: "Recomendación implícita de administradoras en M28 sin programa legal" é exclusão (`modulo-ecossistema-marketplace.md:94, :100`).
 
@@ -200,7 +200,7 @@ Moeda: sem valor monetário nesta spec. Preço de patrocínio (produto l.130, "C
 Desempenho: listado paginado por cursor; índices da seção 5; projeção pública evita join com tabelas internas.
 Privacidade: campos de contato e texto livre de intenção são PII; sem export público.
 
-Separação Colômbia vs reaproveitável LATAM (exceto Brasil):
+Separação Colômbia vs reaproveitável LATAM (Brasil fora do sistema, D-O1):
 
 | Item | Específico da Colômbia (pacote CO) | Reaproveitável (núcleo LATAM) |
 | --- | --- | --- |
@@ -210,7 +210,7 @@ Separação Colômbia vs reaproveitável LATAM (exceto Brasil):
 | Moeda e fuso | COP, `America/Bogota` (pacote CO) | `currency_code`, `timezone` lidos do pacote |
 | Residência de dados e validador por país | fora desta spec (Q-7) | — |
 
-Integrações que tocam pagamento (patrocínio), fiscal, documento ou banco referenciam [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) §5. Nenhum requisito, termo ou integração brasileira. Brasil aparece apenas como exclusão.
+Integrações que tocam pagamento (patrocínio), fiscal, documento ou banco referenciam [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) §5. Nenhum requisito, termo ou integração brasileira. Brasil fora do sistema (D-O1).
 
 ## 9. Estado real no repo
 
@@ -263,16 +263,16 @@ Debate é simulação, não decisão do CEO. Papéis sem fonte marcam [INFERÊNC
 | Crítico | C-1 "Recomendación implícita" sem programa legal (ecossistema l.94, l.100). C-2 directorio sem verificação humana vira página amarela (`debate-cco.md:101`). C-3 patrocínio sem etiqueta é publicidade enganosa (`debate-cco.md:102`). C-4 ID M28 conflitante (catálogo l.65 × l.281). C-5 G-TENANT em dois estados (critico l.25 × l.327). | Impacto alto. |
 
 Decisões (todas `pendente`; nenhuma escolha silenciosa):
-- D-1: ID M28 (directorio `catalogo-modulos.md:65` × "Ofertas y cupons" `catalogo-modulos.md:281`). Spec segue l.65 como hipótese. Estado: `pendente CEO`.
+- D-1: ID M28 = Administradoras licenciadas (catálogo l.65 e l.7). Resolvido por D-O3(4): "Ofertas y cupons" (catálogo l.300) perde M28 (registro M28-01). Estado: `aceita`.
 - D-2: Ofertas e cupons: ID próprio ou fora do catálogo (antigo M28-6). Estado: `pendente CEO`.
-- D-3: Patrocínio pago: M28 Capa C (produto l.130, l.134; `debate-cco.md:155`) × M29 (produto l.78, l.102; `debate-cco.md:107` diz M28 Capa B). Estado: `pendente CEO` + CMO + Legal.
+- D-3: Patrocínio pago: M28 Capa C (produto l.130, l.134; `debate-cco.md:155`) × M29 (produto l.78, l.102). `debate-cco.md:107` (M28 Capa B) é rascunho e cede ao produto (D-O3(3)); o conflito produto × produto segue aberto. Estado: `pendente CEO` + CMO + Legal.
 - D-4: Rótulo do patrocínio: «Patrocinado» (produto l.78, l.102; `debate-cco.md:337`) × «Patrocinio» (produto l.113; `debate-cco.md:94`; spec anterior). Estado: `pendente CEO` + CMO.
 - D-5: Nome de estado de licença: `LICENSED` (produto l.34) × `verified_doc`/`verified` (produto l.94, l.119; `debate-cco.md:97`). Estado: `pendente CEO` + asesor CO.
 - D-6: Público-alvo: conjuntos autogestionados e consejos (produto l.13) × compradores B2B amplos, constructoras e inversionistas (produto l.17). Estado: `pendente CEO` + CCO.
 - D-7: Conteo de conjuntos atendidos no perfil público: sim (`debate-cco.md:91`; produto l.55, l.112) × métricas operativas só para o dono (produto l.46). Estado: `pendente CEO` + CPO + DP.
 - D-8: Homônimo "Directorio": M1 (`catalogo-modulos.md:27`) e M28 (`catalogo-modulos.md:65`); M1 D-5. Estado: `pendente CEO`.
-- D-9: Gate G-MARKETPLACE: "GA M27–M28" (`critico-consolidado.md:67`) × "GA comercial M27 + M30 listados" (l.93). Estado: `pendente CEO` + Crítico.
-- D-10: ID M31: "Cambio de administradora" (`catalogo-modulos.md:68`) × "Transferencias y conciliación" (`catalogo-modulos.md:284`). Afeta o link "Flujo hacia M31". Estado: `pendente CEO`.
+- D-9: Gate G-MARKETPLACE: "GA M27–M28" (`critico-consolidado.md:67`) × "GA comercial M27 + M30 listados" (l.93). Provisório (mais restritivo): GA M27–M28. Estado: `pendente CEO` + Crítico.
+- D-10: ID M31 = "Cambio de administradora" (`catalogo-modulos.md:68`, canônico). "Transferencias y conciliación" (`catalogo-modulos.md:303`) perde M31 por D-O3(4). Estado: `aceita`.
 - D-11: Fluxo para M31 fora do software (rótulo de fonte "MVP: fuera", produto l.40). Prazo e escopo sem definição. Estado: `pendente CEO`.
 - D-12: Listado patrocinado M28: R1 "Prohibido" (`debate-cco.md:29`) × R3 aceito na Capa B (`debate-cco.md:107`). Estado: `pendente CEO`.
 - D-13: Due diligence jurídica e parecer sobre a administradora fora do sistema (responsabilidade do consejo; produto l.23). Estado: `pendente CEO` + Legal.
@@ -296,7 +296,7 @@ Objeções (Crítico, resposta):
 | Q-3 | Tratamento de contato de administradora e de persona natural, conforme Ley 1581 de 2012. | Legal + DP | antes de M28-3 |
 | Q-4 | Listado acessível sem login (público anônimo) ou só para usuários autenticados. | CMO + Legal | antes de M28-3 (G-LEGAL-MKT) |
 | Q-5 | Reativação de `SUSPENDED` exige nova revisão? | CEO + Crítico | antes de M28-1 |
-| Q-6 | G-TENANT: `en progreso` (l.25, l.80) ou `abierto` (l.327) para liberar M28-1? | CTO | antes de M28-1 |
+| Q-6 | G-TENANT: `abierto` por D-O3(2); `en progreso` não tem dossiê datado. Pergunta resolvida. | CTO | antes de M28-1 |
 | Q-7 | Residência de dados e validador de licença por país na expansão LATAM. | Asesor local por país `[PENDENTE-ASESOR]` | antes do segundo país |
 | Q-8 | Quem envia intenção: `admin_ph`, `presidente_consejo`, ou ambos? | CEO + CPO | antes de M28-4 |
 
