@@ -1,6 +1,6 @@
 # ADR-003: Estratégia facturación electrónica DIAN
 
-**Status:** accepted  
+**Status:** accepted — implementação condicionada a G-FISC  
 **Date:** 2026-12-08  
 **Implementation:** piloto sandbox — [acta-milestone-g-fisc-ejecucion-ceo.md](../../programa/acta-milestone-g-fisc-ejecucion-ceo.md)
 

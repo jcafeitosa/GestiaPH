@@ -23,3 +23,15 @@ decision_date: 2026-12-08
 **Nota:** `accepted` aqui = decisão de produto/arquitetura versionada; não implica deploy produção.
 
 Índice canónico: [architecture/adr/README.md](../architecture/adr/README.md).
+
+## Registro — submissão ao Judge (JEV)
+
+Sessão: `omp -p --model openrouter/typesafe/jev-router --no-tools`, rubrica de [judge-avaliacao-decisoes.md](judge-avaliacao-decisoes.md). Parecer completo é artefato local, não versionado.
+
+| ID | Decisão operador | Parecer JEV | Condição registrada |
+| --- | --- | --- | --- |
+| J1 | Descartar `jcafeitosa/gestiaph-cpo` | CONDICIONAL (4,35) | SHAs removidos: `5471cef`, `5507256` (recuperáveis só por objeto/reflog até GC) |
+| J2 | ADR-001..004 `accepted`, sem cópia `proposed` | CONDICIONAL (4,25) | Gate pendente declarado ao lado de cada `accepted`; corpo e data únicos |
+| J3 | Gate `G-HW-OEM` (não `G6`) | APROVADO (4,60) | Sem alias |
+| J4 | `stack-catalog.md` fora de `main` | CONDICIONAL (4,40) | Dono commita em branch próprio com licença Garage, Node 26 e procedência openbot verificadas |
+| J5 | Repositório público | REPROVADO (2,55); **não confirmada** | Pendente decisão do CEO: tornar privado após auditoria de histórico e rotação de segredos |

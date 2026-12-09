@@ -1,6 +1,6 @@
 # ADR-004: Access control OEM adapters
 
-**Status:** accepted (CEO, gate G-HW-OEM)  
+**Status:** accepted (CEO) — implementação condicionada a G-HW-OEM  
 **Data:** 2026-12-09
 
 ## Contexto
