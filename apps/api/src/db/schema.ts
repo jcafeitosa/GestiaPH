@@ -3,9 +3,11 @@ import { sql } from "drizzle-orm";
 import { user } from "./auth-schema.ts";
 
 // RLS: every tenant table is read/written only through a transaction that sets
-// app.coproperty_id / app.management_company_id (see tenant/rls.ts). Unset => NULL => no rows.
-const currentCoproperty = sql`current_setting('app.coproperty_id', true)::uuid`;
-const currentManagementCompany = sql`current_setting('app.management_company_id', true)::uuid`;
+// app.coproperty_id / app.management_company_id (see tenant/rls.ts). Unset or empty => NULL => no rows.
+// nullif(..., '') matters: a transaction-local setting reverts to '' on a pooled connection, and a
+// bare ''::uuid cast would raise instead of failing closed.
+const currentCoproperty = sql`nullif(current_setting('app.coproperty_id', true), '')::uuid`;
+const currentManagementCompany = sql`nullif(current_setting('app.management_company_id', true), '')::uuid`;
 const currentUser = sql`current_setting('app.user_id', true)`;
 
 export const managementCompanies = pgTable(
