@@ -12,7 +12,8 @@ Marca comercial adoptada para la plataforma SaaS de **propiedad horizontal** (me
 | Ámbito | Valor |
 | --- | --- |
 | Marca de exposición | **GestiaPH** |
-| Dominios a registrar | `gestiaph.com`, `gestiaph.co`, `gestiaph.com.co` |
+| Dominio canónico | `gestiaph.co` (sitio `gestiaph.co`, app `app.gestiaph.co`, API `api.gestiaph.co`) |
+| Dominios defensivos | `gestiaph.com`, `gestiaph.com.co` (registrar; no usar como URL de producto) |
 | npm / paquetes | `@gestiaph/api`, raíz `gestiaph` |
 | Imágenes GHCR | `ghcr.io/jcafeitosa/gestiaph-api`, `gestiaph-web` |
 | Issues / PR | prefijo `GPH-*` |
@@ -33,7 +34,7 @@ Investigación y alternativas: [marca-neutra-dominios.md](marca-neutra-dominios.
 | Compose / DB / usuario Postgres | `gestiaph` | `mycondo` |
 | Imágenes | `gestiaph-api`, `gestiaph-web` | `mycondo-*` |
 | Issues / ADR | `GPH-*` | prefijos del codinome anterior |
-| Dominios de producto | `gestiaph.com`, `.co`, `.com.co` | `mycondoph.*`, `mycondo-ph.*` |
+| Dominio de producto | `gestiaph.co` | `gestiaph.com`, `gestiaph.com.co`, `mycondoph.*`, `mycondo-ph.*` |
 
 **Agentes:** si encuentran el codinome legado en un PR o worktree, sustituir por la fila «Usar» y enlazar este archivo.
 

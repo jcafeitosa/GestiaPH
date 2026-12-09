@@ -80,7 +80,7 @@ flowchart TD
 
 | Componente | Responsable |
 | --- | --- |
-| Subdominio `status.gestiaph.com` (roadmap) | Ops |
+| Subdominio `status.gestiaph.co` (roadmap) | Ops |
 | Incidentes P0/P1 publicados en < 30 min | Ops + CTO |
 | Histórico 90 días | Automático |
 
