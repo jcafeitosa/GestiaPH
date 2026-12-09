@@ -4,9 +4,6 @@
 **Date:** 2026-12-08  
 **Implementation:** piloto sandbox — [acta-milestone-g-fisc-ejecucion-ceo.md](../../programa/acta-milestone-g-fisc-ejecucion-ceo.md)
 
-**Status:** proposed  
-**Data:** 2026-12-09
-
 ## Contexto
 
 Producto promete DIAN nativo ([modulo-contabilidad-dian-niif.md](../../product/modulo-contabilidad-dian-niif.md)). Opções: PT certificado aliado vs desarrollo próprio de envio XML.
@@ -28,11 +25,6 @@ Producto promete DIAN nativo ([modulo-contabilidad-dian-niif.md](../../product/m
 - **Risco:** prometer emissão sem habilitación conjunto — gate G5 bloqueia GA fiscal.
 - **Evidência:** PT parceiro não selecionado.
 - **Decisão programa (Judge D2):** shortlist **2 PT** CO + SLA API ≥ 99,5 %; RFP CFO ≤ 30d — ver [judge-avaliacao-decisoes.md](../../programa/judge-avaliacao-decisoes.md#d2--pt-dian-1).
-- **Veredicto:** seguir design; **no-go** produção DIAN até G5.
-
-- **Risco:** prometer emissão sem habilitación conjunto — gate G5 bloqueia GA fiscal.
-- **Evidência:** PT parceiro não selecionado.
-- **Decisão pendente:** shortlist 2 PTs CO — tarefa CEO/comercial.
 - **Veredicto:** seguir design; **no-go** produção DIAN até G5.
 
 ## Referências

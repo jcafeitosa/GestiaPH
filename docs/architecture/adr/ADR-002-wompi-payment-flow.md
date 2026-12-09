@@ -1,6 +1,6 @@
 # ADR-002: Wompi payment flow → billing → accounting
 
-**Status:** proposed  
+**Status:** accepted  
 **Data:** 2026-12-09
 
 ## Contexto
