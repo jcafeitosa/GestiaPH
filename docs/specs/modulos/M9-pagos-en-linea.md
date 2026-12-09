@@ -33,7 +33,7 @@ No entra (módulo dueño o §14): factura electrónica (M13); conciliación banc
 
 Público: residente (App nativa o PWA, D-6), admin PH, contador, administradora (vista consolidada de solo lectura, planeado).
 
-Jurisdicción: `CO` (implementación actual). Brasil (`BR`) fuera de alcance (D-15). Expansión LatAm: ver sección 8, "Jurisdicción (CO) y reutilización".
+Jurisdicción: `CO` (implementación actual). Brasil (`BR`) fuera del sistema (D-O1). Expansión LatAm: ver sección 8, "Jurisdicción (CO) y reutilización".
 
 Épica: E3 (intents, webhook, settlement); E4 (comprobante fiscal-consciente).
 
@@ -198,7 +198,7 @@ Reglas de entrega:
 - Disponibilidad del webhook: no se acepta pérdida; reintentos de Wompi cubren fallas temporales solo si la respuesta no es `200` (RN-4).
 
 ### Jurisdicción (CO) y reutilización
-- Jurisdicción aplicable: `CO`, implementación actual. Expansión LatAm (excepto `BR`, D-15) requiere ADR propia y revisión de gates legales por país.
+- Jurisdicción aplicable: `CO`, implementación actual. Expansión LatAm (excepto Brasil, fora do sistema D-O1) requiere ADR propia y revisión de gates legales por país.
 - Específico de Colombia (no reutilizar sin adaptación): Wompi en COP; titular NIT de copropiedad (RN-8); métodos PSE y CARD; DIAN, nota crédito y frontera recibo/FE (RN-9); régimen de Habeas Data (`[PENDENTE-ASESOR]`); `America/Bogota` y `es-CO` como valores por defecto de la jurisdicción CO; cuestionario PCI bajo consulta CSO.
 - Reutilizable en otro país: modelo con `country_code`; máquina de estados de intent; idempotencia en dos capas (RN-5); outbox (RN-3); contrato de adaptador de PSP (`PaymentGateway`); RBAC y RLS; verificación de firma del webhook dentro del adaptador; plantilla de comprobante parametrizada por jurisdicción.
 - Por país nuevo: PSP y adaptador, moneda ISO 4217, documento fiscal, autoridad de protección de datos, residencia de datos y transferencia internacional (`[PENDENTE-ASESOR]` por país).
@@ -295,7 +295,7 @@ Decisiones (`D-n`):
 | D-12 | Pagos salientes fora do sistema (G-BANK-MCP). | M9 §1 ("excluidos por G-BANK-MCP") | pendente CEO | CEO |
 | D-13 | Reembolsos automáticos fora do sistema; responsabilidade em RN-10. | M9 §1; RN-10 `[PENDENTE-ASESOR]` | pendente CEO + asesor legal | CEO + asesor |
 | D-14 | Bre-B fora de escopo até haver evidência de API Wompi. | `critico-consolidado.md:187` (R49) | pendente CEO | CEO + CTO |
-| D-15 | Brasil (`BR`) fora de escopo de produto, de dados e de design; nenhum acesso, rota ou canal brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (aceite explícito não localizado [INFERÊNCIA]) | CEO |
+| D-15 | Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou canal brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) | CEO |
 
 Pendiente asesor legal (sin decisión en este documento): retención de pagos, reembolsos y chargebacks, responsabilidad, Habeas Data del pagador, tipo de cuestionario PCI, tratamiento de reversos con DIAN (ver Q-4, Q-5, Q-10).
 
@@ -334,7 +334,7 @@ Objeciones del Crítico (`C-n`):
 - Pagos salientes (G-BANK-MCP): dueño CEO. Estado: `pendente CEO` (D-12).
 - Reembolsos automáticos: dueño CEO + asesor legal. Estado: `pendente CEO` (D-13; Q-4, Q-5).
 - Bre-B (R49, sin evidencia de API Wompi en `critico-consolidado.md:187`): dueño CEO. Estado: `pendente CEO` (D-14).
-- Brasil (`BR`): dueño CEO. Estado: `aceita` (D-15).
+- Brasil (`BR`) fuera del sistema (D-O1). Dueño: CEO. Estado: `aceita` (D-15).
 
 ## 15. Backlog
 

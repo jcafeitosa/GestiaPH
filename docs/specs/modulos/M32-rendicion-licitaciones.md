@@ -2,7 +2,7 @@
 
 Status de evidência: `fixture`. Rendição, aprovações e widget de transparência existem só como dados em memória (seção 9). Licitação e cotização não têm handler; o único handler de procurement é o stub de M43.
 Status de preparação: `bloqueado` (decisões D-1 a D-7 pendentes; gates G-ACCOUNTABILITY, G-LEGAL-ASM, G-LEGAL-ESIGN, G-FISC, G-COMPLIANCE-AUDIT e G-TENANT em aberto).
-Jurisdição: `CO` (fase atual). O núcleo é neutro: nenhum código de país, moeda ou fuso fixo; umbrales, regras de aprovação e disclaimers entram como dado (`country_code`, `jurisdiction_rule`, parâmetros versionados).
+Jurisdição: `CO`. O núcleo é neutro: nenhum código de país, moeda ou fuso fixo; umbrales, regras de aprovação e disclaimers entram como dado (`country_code`, `jurisdiction_rule`, parâmetros versionados).
 
 Fontes: [modulo-rendicion-cuentas-licitaciones](../../product/modulo-rendicion-cuentas-licitaciones.md), [plantillas-rendicion-m32](../../product/plantillas-rendicion-m32.md), [matriz-portal-transparencia-m32](../../product/matriz-portal-transparencia-m32.md), [matriz-portal-transparencia-administradora-l2](../../product/matriz-portal-transparencia-administradora-l2.md), [integracion-firma-actas-rendicion-m10-m32](../../product/integracion-firma-actas-rendicion-m10-m32.md), [modulo-licitacion-avanzada-e-procurement](../../product/modulo-licitacion-avanzada-e-procurement.md), [modulo-copropiedad-mixta-centro-comercial](../../product/modulo-copropiedad-mixta-centro-comercial.md), [analise-receitas-condominio](../../programa/analise-receitas-condominio.md), [catalogo-modulos](../../programa/catalogo-modulos.md) (M32, linha 69; E4 ext., linha 110), [critico-consolidado](../../programa/critico-consolidado.md), [acta-cierre-doc-g-accountability-ceo](../../programa/acta-cierre-doc-g-accountability-ceo.md), [critico-revisao-m32-m34](../../programa/critico-revisao-m32-m34.md), [wireframes M32-M34](../../programa/wireframes-texto-m32-m34-governanca.md), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), debates [CPO M32-M34](../../programa/debates/debate-cpo-m32-m34-governanca-ph.md), [CFO M35-M36](../../programa/debates/debate-cfo-m35-m36-finanzas-aprobaciones.md), [CFO](../../programa/debates/debate-cfo.md), [Legal](../../programa/debates/debate-legal.md), [Crítico](../../programa/debates/debate-critic.md).
 
@@ -17,7 +17,7 @@ Entra (planejado):
 - Receitas de locais e espaços comuns no paquete de rendición (anexo da seção 4).
 
 Não entra:
-- Subasta inversa e e-procurement (GAP-17; fase P2+ segundo o [debate CPO](../../programa/debates/debate-cpo-m32-m34-governanca-ph.md), linha 20; D-9).
+- Subasta inversa e e-procurement (GAP-17; fora deste módulo, D-9; fonte: [debate CPO](../../programa/debates/debate-cpo-m32-m34-governanca-ph.md), linha 20).
 - Portal de proveedor e envio de propuesta por token (M43). `GET /v1/public/vendor-bids/:token` é stub de M43.
 - Contabilidade NIIF, conciliação e exógena (M13, M35; G-FISC).
 - Contratos de locação e cobrança de aluguel (M22, M16, M7, M8).
@@ -32,11 +32,11 @@ Premissa de tenant: `coproperty_id` é o limite de dados. A Parte C pertence ao 
 | Gate / decisão | Estado (fonte) | Bloqueia | Fonte |
 | --- | --- | --- | --- |
 | G-ACCOUNTABILITY | Conflito: `doc cumplido` (l.72, snapshot 2026-12-08) vs `en progreso` (l.124, R32 borrador com dictamen pendente). Ver D-1 | GA de M32 (rendición, licitación, portal) | [critico-consolidado](../../programa/critico-consolidado.md); [acta de cierre](../../programa/acta-cierre-doc-g-accountability-ceo.md) |
-| G-LEGAL-ASM | `en progreso` (l.29); `abierto` em outros snapshots | aprovação de cuentas em asamblea (M10); estado `pendiente_asamblea` | [critico-consolidado](../../programa/critico-consolidado.md); [integração M10-M32](../../product/integracion-firma-actas-rendicion-m10-m32.md) |
+| G-LEGAL-ASM | `abierto` (regra D-O3 3; `en progreso` l.29 sem dossiê datado) | aprovação de cuentas em asamblea (M10); estado `pendiente_asamblea` | [critico-consolidado](../../programa/critico-consolidado.md); [integração M10-M32](../../product/integracion-firma-actas-rendicion-m10-m32.md) |
 | G-LEGAL-ESIGN | `abierto` (l.50) | publicação de rendición e adjudicação com firma M36 (GA) | [M36](M36-firma-aprobaciones.md); [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) |
 | G-COMPLIANCE-AUDIT | `en progreso` (l.79) | log append-only de publicação e de abertura de sobre | [M34](M34-compliance.md) |
-| G-FISC | `en progreso` (l.31, l.134); `abierto` (l.86, l.333) | paquete com estados NIIF de M13 | [M13](M13-fiscal-contabilidad.md) |
-| G-TENANT | `en progreso` (l.25, l.80); `abierto` (l.327) (conflito interno, ver [M24](M24-proveedores.md) C-6) | toda tabela com `coproperty_id`; RLS fail-closed | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
+| G-FISC | `abierto` (regra D-O3 3; `en progreso` l.31, l.134 sem dossiê datado) | paquete com estados NIIF de M13 | [M13](M13-fiscal-contabilidad.md) |
+| G-TENANT | `abierto` (regra D-O3 3; `en progreso` l.25, l.80; `abierto` l.327; conflito interno, ver [M24](M24-proveedores.md) C-6) | toda tabela com `coproperty_id`; RLS fail-closed | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 | Pacote de país CO (D-J1) | `pendente CEO` | `country_code`, `jurisdiction_rule`, parâmetros de umbral | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) §9 |
 | Dependências de dado | M13, M35, M36, M10, M8, M24 com estado `spec-only` ou `fixture` | paquete de rendición e checklist de publicação | seção 9 |
 
@@ -292,7 +292,7 @@ Debate é simulação, não decisão do CEO. Papéis sem fonte específica para 
 
 | Papel | Posição (simulação) | Impacto |
 | --- | --- | --- |
-| CEO | Decide D-1, D-2, D-4, D-5, D-6, D-7, D-11. Já aceitou Parte A e B e GAP-17 em P2+ (debate CPO, linha 20). | Decisão, não debate. |
+| CEO | Decide D-1, D-2, D-4, D-5, D-6, D-7, D-11. Já aceitou Parte A e B; GAP-17 fora deste módulo (D-9). | Decisão, não debate. |
 | CTO | RLS por `coproperty_id` antes de qualquer tabela; sobre cerrado em tabela separada com acesso por RLS; `Idempotency-Key` em publicar e adjudicar [INFERÊNCIA]. | Impacto alto (G-TENANT). |
 | SD | Wireframes W-M32-1 a W-M32-5 como base; estado `pendiente_consejo` visível para o consejo [INFERÊNCIA]. | Impacto médio. |
 | SA | Dois subdomínios no mesmo módulo, com tabelas separadas; Parte C pelo `management_company_id`. | Impacto médio (arquitetura de tenant). |

@@ -4,7 +4,7 @@ Status de evidência: `fixture`. O único caminho de código é a listagem de vi
 Status de preparação: `bloqueado` (gates G-TENANT, G-OPS, G-DPA-BIO, G-HW-OEM e decisões D-n pendentes CEO/asesor, listadas na seção 11).
 Épica: E1 (portería e visitantes, GO condicionado) e E2 (integração de hardware de acceso via M12, NO-GO para escritura até G-HW-OEM).
 Catálogo: M3 aparece duas vezes em `docs/programa/catalogo-modulos.md` com nomes de app diferentes (D-5).
-Jurisdição: `CO` (implementação atual). Expansão prevista: toda a América Latina exceto Brasil (D-15). Regras de país são dado por `country_code`, não constante de código.
+Jurisdição: `CO` (implementação atual). Expansão prevista: toda a América Latina exceto Brasil (fora do sistema, D-O1) (D-15). Regras de país são dado por `country_code`, não constante de código.
 
 ## Bloqueios
 
@@ -86,7 +86,7 @@ Regras de negócio:
 - RN-9: retenção de documento, foto e metadados de visitante. [PENDENTE-ASESOR] (D-7).
 - RN-10: franja horária de aviso ao residente fora do horário comercial. [PENDENTE-ASESOR] (G-LEGAL-COMMS-HORARIO).
 - RN-11: menores de idade e placas de veículo em visita. [PENDENTE-ASESOR].
-- RN-12: regras de documento, retenção, aviso e fuso são dado por `country_code`; `CO` é a única implementação hoje. Fonte: [README de módulos](README.md) (seção Jurisdição). Expansão LatAm exceto Brasil exige ADR própria.
+- RN-12: regras de documento, retenção, aviso e fuso são dado por `country_code`; `CO` é a única implementação hoje. Fonte: [README de módulos](README.md) (seção Jurisdição). Expansão LatAm exceto Brasil (fora do sistema, D-O1) exige ADR própria.
 
 ## Modelo de dados
 
@@ -274,7 +274,7 @@ Decisões:
 | D-12 | Bloqueio de visitante por mora: proibido até ADR de Legal. | [debate-coo.md](../../programa/debates/debate-coo.md) R1 (decisão 4) | `pendente asesor` |
 | D-13 | Lista negra de visitantes (P1 no produto; U39 no catálogo) sem texto jurídico. | [modulo-control-acceso-hardware.md](../../product/modulo-control-acceso-hardware.md); [catalogo-modulos.md](../../programa/catalogo-modulos.md) L234–240 | `pendente asesor` |
 | D-14 | Chave de idempotência de escrita de acesso: `client_event_id` (COO) contra `Idempotency-Key` (regra do README, restrita a financeiro). | [debate-coo.md](../../programa/debates/debate-coo.md) R5; [README](README.md) | `pendente CEO` (engenharia) |
-| D-15 | Brasil (`BR`) fora de escopo de produto, de dados e de design; nenhum acesso, rota ou campo brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; aceite explícito não localizado [INFERÊNCIA]) |
+| D-15 | Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou campo brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |
 | D-16 | Placas de veículo em visita (P3 no produto; RN-11 sem texto jurídico). Fora deste escopo até decisão. | RN-11 (`[PENDENTE-ASESOR]`); rótulo P3 desta spec, sem fonte de produto localizada [INFERÊNCIA] | `pendente CEO` + asesor |
 | D-17 | OEM Dahua, HID e Suprema: rótulo "fase 2" em M3 e M12, sem decisão de inclusão em GA E2. | [M12-iot-mqtt.md](M12-iot-mqtt.md); [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md) | `pendente CEO` + Integrações |
 
@@ -302,7 +302,7 @@ Objeções do Crítico (C-n):
 | Q-11 | ¿El guarda de vigilancia puede hacer check-in, o solo leer el turno? | CEO + COO |
 | Q-12 | ¿Qué OEM certificado se comunica al cliente antes de la acta del lab? (D-11) | CEO + Integraciones |
 | Q-13 | ¿Qué clave de idempotencia usa la escritura de acceso? (D-14) | CEO + CTO |
-| Q-14 | ¿Qué residencia de datos y transferencia internacional aplican a visitantes en cada país de expansión (LatAm, sin Brasil)? | asesor legal (por país, antes de cada expansão) |
+| Q-14 | ¿Qué residencia de datos y transferencia internacional aplican a visitantes en cada país de expansión (LatAm, sin Brasil, fuera del sistema D-O1)? | asesor legal (por país, antes de cada expansão) |
 
 ## Riscos e dependências (máx 5)
 
@@ -316,7 +316,7 @@ Objeções do Crítico (C-n):
 
 Itens que não entram no sistema nesta spec (ver Escopo, "Não entra", para itens de outros módulos).
 
-- Brasil (`BR`): nenhum módulo, dado, rota ou campo brasileiro entra no sistema. Dono: CEO. Estado: `aceita` (D-15).
+- Brasil (`BR`) fora do sistema (D-O1): nenhum módulo, dado, rota ou campo brasileiro entra no sistema. Dono: CEO. Estado: `aceita` (D-15).
 - Biometria de visitante: desligada por padrão (RN-5); nenhum template biométrico no PostgreSQL. Dono: CEO + asesor. Estado: `pendente CEO` (D-6).
 - Placas de veículo em visita: P3 no produto; sem regra jurídica (RN-11). Dono: CEO + asesor. Estado: `pendente CEO` (D-16).
 - OEM Dahua, HID e Suprema: fora do escopo de GA E2 até decisão. Dono: CEO + Integrações. Estado: `pendente CEO` (D-17).

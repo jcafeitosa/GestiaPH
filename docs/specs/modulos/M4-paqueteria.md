@@ -34,7 +34,7 @@ Estado de evidencia: **fixture** (un único `GET /v1/parcels/pending` sobre dato
 
 **Público:** P-ADM, P-COP, P-AUTO, P-CAM, P-OTR (según frontmatter canónico). **Épica:** E1 (extensión), prioridad P1 según [catalogo-modulos.md:30](../../programa/catalogo-modulos.md).
 
-**Jurisdicción:** `CO` (implementación actual). Expansión prevista: América Latina sin Brasil (D-16); cada país requiere ADR propia y revisión de gates legales (ver README, sección «Jurisdição (multi-país)»).
+**Jurisdicción:** `CO` (implementación actual). Expansión prevista: América Latina sin Brasil, fuera del sistema (D-O1); cada país requiere ADR propia y revisión de gates legales (ver README, sección «Jurisdição (multi-país)»).
 
 ## Atores e permissões
 
@@ -228,7 +228,7 @@ Debate simulado con la equipe completa. No es decisión del CEO (ver [debate-cto
 | D-13 | OCR de guías con confirmação humana: "fase 2" en el texto de escopo de esta spec; sin fuente de producto localizada [INFERÊNCIA]. Fuera del escopo hasta decisión. | Spec M4 (sin fuente localizada) [INFERÊNCIA] | `pendente CEO` | CEO + CPO |
 | D-14 | Integración con API de transportadoras, tracking externo y gestión de courier externo: sin promesa de tracking externo. | [debate-cmo.md:57,235-240](../../programa/debates/debate-cmo.md) | `pendente CEO` | CEO + CMO |
 | D-15 | Facturación logística y retención legal aduanera: fuera de escopo en la fuente; sin módulo dueño localizado [INFERÊNCIA]. | [modulo-paqueteria.md](../../product/modulo-paqueteria.md) (fuera de escopo, CFO) | `pendente CEO` | CEO + CFO |
-| D-16 | Brasil (`BR`) fuera de escopo de producto, de datos y de diseño; ningún acceso, ruta o campo brasileño. | `docs/specs/modulos/README.md`, sección Jurisdição | `aceita` (dueño CEO; aceptación explícita no localizada [INFERÊNCIA]) | CEO |
+| D-16 | Brasil (`BR`) fuera del sistema (D-O1); ningún acceso, ruta o campo brasileño. | `docs/specs/modulos/README.md`, sección Jurisdição | `aceita` (dueño CEO; decisión del dueño D-O1 en `docs/programa/decisoes-do-dono-2026-12-09.md`) | CEO |
 
 **Objeções do Crítico:** C-1 a C-5 arriba, sin resolver. Ver riesgos.
 
@@ -258,7 +258,7 @@ Debate simulado con la equipe completa. No es decisión del CEO (ver [debate-cto
 - Facturación logística e retención legal aduanera. Dono: CEO + CFO. Estado: `pendente CEO` (D-15).
 - OCR de guías com confirmação humana. Dono: CEO + CPO. Estado: `pendente CEO` (D-13).
 - Biometria em portería, fora de G-DPA-BIO (foto segue D-8). Dono: CEO + Legal. Estado: `pendente CEO` (D-8).
-- Brasil (`BR`): ver D-16. Dono: CEO. Estado: `aceita` (D-16).
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-16).
 
 ## Backlog (IDs `<ID>-<n>`)
 

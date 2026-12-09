@@ -7,7 +7,7 @@ Esta especificação não é parecer jurídico. Regras de Ley 2300, retenção e
 
 ## Jurisdição
 
-- Jurisdição aplicável: `CO` (implementação atual). Expansão prevista: América Latina exceto Brasil (README, "Jurisdição (multi-país)"). Nenhuma regra brasileira entra nesta spec. Expansão para país novo exige ADR própria e revisão dos gates legais daquele país.
+- Jurisdição aplicável: `CO` (implementação atual). Expansão prevista: América Latina exceto Brasil (fora do sistema, D-O1) (README, "Jurisdição (multi-país)"). Nenhuma regra brasileira entra nesta spec. Expansão para país novo exige ADR própria e revisão dos gates legais daquele país.
 - Específico da Colômbia (todo valor é dado de `jurisdiction_rule`, com fonte e `[PENDENTE-ASESOR]`): Ley 2300 (horário de contato, RN-6); proteção de dados pessoais, lei e autoridade a confirmar por asesor (consentimento e retenção, Q-3); Habeas opt-in para WhatsApp (RN-7); regime Ley 675 para papéis de consejo (Q-6); fuso `America/Bogota` e locale `es-CO`.
 - Reaproveitado em outro país: outbox, envelope, idempotência (`dedupe_key`), modelo de canais, RLS por `coproperty_id`, matriz de permissões e versionamento de template. Troca-se o conteúdo de `jurisdiction_rule` e o provedor de canal do país.
 - Nenhuma constante de país no código proposto: horário, fuso, locale, consentimento e retenção são lidos de `jurisdiction_rule` por `country_code`.
@@ -217,7 +217,7 @@ Decisões:
 | D-10 | Isolamento por `coproperty_id` com RLS e teste de vazamento antes de produção. | `critico-consolidado.md:25`; ADR-020 §4 | `aceita` (engenharia; depende de G-TENANT) |
 | D-11 | Outbox antes de qualquer envio (RN-2). | `plataforma-…eventos.md` §5; G-COMMS-PLATFORM | `aceita` (engenharia; critério do gate) |
 | D-12 | Patrocínio fora de avisos críticos, default desligado (RN-10). | `debate-cco.md:52,215` (aceito pelo CEO) | `aceita` |
-| D-13 | Brasil (`BR`) fora de escopo de produto, de dados e de design; nenhum acesso, rota ou canal brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; aceite explícito não localizado [INFERÊNCIA]) |
+| D-13 | Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou canal brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |
 
 Objeções do Crítico (C-n):
 - C-1: envio antes de outbox, preferências e horário viola G-COMMS-PLATFORM e a R58. Bloqueio de código.
@@ -250,7 +250,7 @@ Objeções do Crítico (C-n):
 
 ## Fora de escopo
 
-- Brasil (`BR`): nenhuma regra, dado ou canal brasileiro. Dono: CEO. Estado: `aceita` (D-13).
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-13).
 
 ## Backlog (IDs `M6-<n>`)
 

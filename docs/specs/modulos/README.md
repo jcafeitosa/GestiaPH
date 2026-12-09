@@ -53,7 +53,7 @@ Cada arquivo `M<n>-<slug>.md` segue esta estrutura. "Pronto para desenvolvimento
 
 ## Jurisdição (multi-país)
 
-Regra de plataforma: o GestiaPH deve se adequar à legislação de cada país. Fase atual: **Colômbia (`CO`)**. Expansão prevista: **toda a América Latina, exceto Brasil (`BR`)**. Brasil fica fora do escopo de produto, de dados e de design; nenhuma regra, integração ou campo fiscal brasileiro entra nas specs.
+Regra de plataforma: o GestiaPH deve se adequar à legislação de cada país. Fase atual: **Colômbia (`CO`)**. Expansão prevista: **países de América Latina distintos de Brasil** (`BR`, fora do sistema, D-O1). Brasil fica fora do escopo de produto, de dados e de design; nenhuma regra, integração ou campo fiscal brasileiro entra nas specs.
 
 - Regra legal, fiscal, de prazo, de consentimento ou de documento é **dado por jurisdição**, não constante no código. Cada regra carrega `country_code` e fonte.
 - Código de domínio não contém `if (country === 'CO')` espalhado: a variação passa por configuração ou tabela de regras por país, com `CO` como única implementação nesta fase.

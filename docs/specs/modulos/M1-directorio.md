@@ -2,7 +2,7 @@
 
 Status de evidência: `spec-only`. Não existe tabela de unidad, persona, vínculo ou coeficiente no código. As únicas referências são texto livre (`unit_id` em reservas) e um rótulo de interface.
 Status de preparação: `bloqueado` (G-TENANT, G-STAGING e regra de coeficiente sem fonte jurídica; decisões D-1 a D-7 abaixo; dono CEO para D-1, D-4, D-5, D-6; dono asesor para D-2, D-3).
-Jurisdição aplicável: `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil; ver seção Requisitos não funcionais e Fora de escopo (D-7).
+Jurisdição aplicável: `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver seção Requisitos não funcionais e Fora de escopo (D-7).
 
 Evidência parcial relacionada: o isolamento por `coproperty_id` existe para `coproperties`, `memberships` e `management_companies` (`apps/api/src/db/schema.ts:11,29,50`; `apps/api/db/migrations/0001_tenant_rls.sql:8-11`). Nenhuma tabela de unidad tem RLS.
 
@@ -199,7 +199,7 @@ Conflitos de fonte e decisões pendentes (D-<n>):
 | D-4 | Versionamento de coeficiente com vigencia entra em E0 ou depois. | `debate-cfo.md:34`; `catalogo-modulos.md:27` | `pendente CEO` |
 | D-5 | Homônimo "Directorio": M1 e M28. Nome de produto. | `catalogo-modulos.md:27`, `:65` | `pendente CEO` |
 | D-6 | Export de directorio por Company Admin: quem pode e com que auditoria. | `debate-ccs.md:135` | `pendente CEO` |
-| D-7 | Brasil (`BR`) fora de escopo de produto, de dados e de design; nenhuma regra ou dado brasileiro entra no módulo. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; aceite explícito não localizado [INFERÊNCIA]) |
+| D-7 | Brasil (`BR`) fora do sistema (D-O1); nenhuma regra ou dado brasileiro entra no módulo. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |
 
 ## Perguntas abertas
 
@@ -213,7 +213,7 @@ Conflitos de fonte e decisões pendentes (D-<n>):
 | Q-6 | Migração de `reservations.unit_id` para FK | SD | M1-2 |
 | Q-7 | Tempo alvo de import de 1.000 unidades | CTO | M1-4 (NFR) |
 | Q-8 | Export de directorio por Company Admin: quem pode e com que auditoria (D-6) | CEO + Legal | Rota de export (não planejada) |
-| Q-9 | Residência de dados e transferência internacional de dados de residentes, por país de expansão (LatAm, exceto BR). `[PENDENTE-ASESOR]` por país | Asesor por país + DP | Expansão para cada país; não bloqueia CO |
+| Q-9 | Residência de dados e transferência internacional de dados de residentes, por país de expansão (LatAm, exceto Brasil, fora do sistema D-O1). `[PENDENTE-ASESOR]` por país | Asesor por país + DP | Expansão para cada país; não bloqueia CO |
 
 ## Riscos e dependências (máx 5)
 
@@ -227,7 +227,7 @@ Conflitos de fonte e decisões pendentes (D-<n>):
 
 Itens fora do sistema GestiaPH. Não são recorte de fase deste módulo.
 
-- Brasil (`BR`): nenhuma regra, integração, dado ou campo brasileiro entra em produto, dados ou design. Dono: CEO. Estado: `aceita` (D-7).
+- Brasil (`BR`) fora do sistema (D-O1): nenhuma regra, integração, dado ou campo brasileiro. Dono: CEO. Estado: `aceita` (D-7).
 - Parecer jurídico sobre coeficiente (tolerância, unidade de coeficiente zero, efeito no voto): não é produto de software; respondido pelo asesor CO. Dono: asesor CO. Estado: `pendente asesor` (D-2; Q-2).
 
 ## Backlog (IDs `M1-<n>`)

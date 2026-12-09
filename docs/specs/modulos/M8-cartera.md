@@ -2,7 +2,7 @@
 
 Status de evidência: `spec-only`. Não existe módulo de cartera no código.
 Status de preparação: `bloqueado` (decisões pendentes: D-1 (CEO + contador) e D-2 (CEO + asesor); gates abaixo).
-Jurisdição aplicável: `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (D-9); ver Requisitos não funcionais, seção "Jurisdição (multi-país)".
+Jurisdição aplicável: `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1) (D-9); ver Requisitos não funcionais, seção "Jurisdição (multi-país)".
 
 Única evidência de implementação relacionada: o webhook Wompi (M9) valida checksum e não persiste nada (`apps/api/src/payments/wompi-routes.ts:98-106`, `TODO(cartera)` em `:108`). A rota de webhook é `POST /v1/webhooks/wompi` (`apps/api/src/app.ts:185`). O stub `apps/api/src/integrations/openbot/tools.ts:33-37` devolve `delinquent_units: 0` fixo e `note_es_co: "Stub E5: cartera M8 pendiente."`: é fixture, não produto.
 
@@ -112,7 +112,7 @@ Todas as escritas financeiras exigem `Idempotency-Key`. Formato de erro: `{ erro
 
 ## Jurisdição (multi-país)
 
-Jurisdição aplicável: `CO`, implementação atual. Expansão para América Latina exceto Brasil (`BR`, D-9) exige ADR própria e revisão de gates legais por país ([README](README.md), seção "Jurisdição (multi-país)").
+Jurisdição aplicável: `CO`, implementação atual. Expansão para América Latina exceto Brasil (fora do sistema, D-O1) exige ADR própria e revisão de gates legais por país ([README](README.md), seção "Jurisdição (multi-país)").
 
 - Específico da Colômbia, não reutilizável sem adaptação:
   - Ley 675 de 2001 (propiedad horizontal): cuotas de administración e extraordinarias aprobadas. Artigos e regra de cálculo: `[PENDENTE-ASESOR]` (Q-7).
@@ -183,7 +183,7 @@ Decisões:
 | D-6 | Reverso só para contador, com motivo. | `modulo-pagos-residente.md:88` | `aceita` |
 | D-7 | Montos em centavos `bigint`; tablas propuestas acima. | proposta CTO, alinhada a Wompi | `aceita` (engenharia) |
 | D-8 | `AccountStatement` como leitura derivada no P1. | proposta SD/SA | `aceita` (engenharia) |
-| D-9 | Brasil (`BR`) fora de escopo de produto, de dados e de design; nenhum acesso, rota ou canal brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; aceite explícito não localizado [INFERÊNCIA]) |
+| D-9 | Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou canal brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |
 | D-10 | Scoring externo fora do sistema. | [INFERÊNCIA]: lista "Não entra" da versão anterior deste arquivo; sem fonte de decisão localizada | `pendente CEO` (+ asesor, Q-8) |
 | D-11 | Reporte a centrales de riesgo fora do sistema. | [INFERÊNCIA]: lista "Não entra" da versão anterior; base legal em Q-8 | `pendente CEO` + asesor (Q-8, [PENDENTE-ASESOR]) |
 
@@ -215,7 +215,7 @@ Objeções do Crítico (C-n):
 
 ## Fora de escopo
 
-- Brasil (`BR`): nenhuma regra, dado ou canal brasileiro. Dono: CEO. Estado: `aceita` (D-9).
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-9).
 - Scoring externo: dono CEO. Estado: `pendente CEO` (D-10; Q-8).
 - Reporte a centrales de riesgo: dono CEO + asesor legal. Estado: `pendente CEO` (D-11; Q-8, [PENDENTE-ASESOR]).
 

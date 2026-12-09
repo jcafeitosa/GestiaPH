@@ -7,7 +7,7 @@
 **Fuentes de producto:** [personas-consejo-roles-rbac.md](../../product/personas-consejo-roles-rbac.md) (status accepted, module_id M2).
 
 ## 1. Escopo
-**Países:** qualquer país da América Latina, exceto Brasil, via `country pack` (`country_code`); nenhum país é constante do núcleo ([multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md)). Colômbia é o primeiro pacote (`CO`).
+**Países:** qualquer país da América Latina, exceto Brasil (fora do sistema, D-O1), via `country pack` (`country_code`); nenhum país é constante do núcleo ([multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md)). Colômbia é o primeiro pacote (`CO`).
 
 **Entra (escopo completo; itens já implementados têm evidência em `real`):**
 - Login e-mail + contraseña con Better Auth (`apps/api/src/auth/auth.ts:7-15`).
@@ -121,7 +121,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 
 ## 8. Requisitos no funcionales
 
-- **Núcleo reaproveitável (qualquer país LATAM, exceto Brasil):** timestamps em UTC; apresentação na zona horaria e no locale do `country pack` (campos `timezone` e `locale`, [multi-pais §4](../../architecture/multi-pais-nucleo-y-adaptadores.md)); textos ao usuário com chave de tradução, sem texto fixo de país; retenção, autoridade de proteção de dados e regras de verificação de identidade lidas do pacote por `country_code`.
+- **Núcleo reaproveitável (qualquer país LATAM, exceto Brasil (fora do sistema, D-O1)):** timestamps em UTC; apresentação na zona horaria e no locale do `country pack` (campos `timezone` e `locale`, [multi-pais §4](../../architecture/multi-pais-nucleo-y-adaptadores.md)); textos ao usuário com chave de tradução, sem texto fixo de país; retenção, autoridade de proteção de dados e regras de verificação de identidade lidas do pacote por `country_code`.
 - **Específico Colômbia (pacote `CO`, `status` `ativo` ou `planejado`):** zona `America/Bogota`; locale `es-CO`; mensagem de exemplo «No tienes permiso para ver esta copropiedad. Solicita acceso al administrador.» (ADR-001); Habeas Data e retenção de logs `[PENDENTE-ASESOR]` (Q-3); autoridade de proteção de dados `[PENDENTE-ASESOR]`. Nenhum desses valores fica no código do núcleo.
 - **Sessão:** duração 7 días (`auth.ts:17`); cookie com prefixo `gestiaph` (`auth.ts:28`) (nome de produto, não de país). Cookies HTTP-only e rotação de refresh (ADR-001): **não verificado no repo** (Q-4).
 - **Auditoria:** trilha de acesso imutável (planejada, G-COMPLIANCE-AUDIT); cada registro com `country_code` da copropiedade.
@@ -201,7 +201,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | D-3 | Verificación de e-mail obligatoria antes de membership (`auth.ts:14`). | ADR-001; backlog M2-3 | pendente CTO |
 | D-4 | Roles de plataforma: `superadmin` (docs) vs `platform_operator` (`roles.ts:7`) vs `platform_support/finance/compliance` (`dashboard-plataforma-saas.md:40-46`). | [mapa-dashboards-completo.md:42](../../programa/mapa-dashboards-completo.md), [dashboards-personas.md:26](../../programa/dashboards-personas.md) | pendente CEO + CPO |
 | D-5 | Mapeo P-* → roles. | personas-consejo-roles-rbac.md | pendente CPO |
-| D-6 | Brasil (`BR`) fora de escopo de produto, de dados e de design. Nenhum acesso, rota ou campo brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; aceite explícito não localizado [INFERÊNCIA]) |
+| D-6 | Brasil (`BR`) fora do sistema (D-O1). Nenhum acesso, rota ou campo brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |
 | D-7 | SSO corporativo (SAML/OIDC) para administradoras e consejos: não há requisito nas fontes; corte explícito deste módulo. | sem fonte nas fontes do programa [INFERÊNCIA] | `pendente CEO` |
 
 **Objeciones del Crítico (C-n):**
@@ -233,7 +233,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 
 ## 14. Fuera de alcance
 
-- Brasil (`BR`): nenhum módulo, dado, rota ou campo brasileiro entra no sistema. Dono: CEO. Estado: `aceita` (D-6).
+- Brasil (`BR`) fora do sistema (D-O1): nenhum módulo, dado, rota ou campo brasileiro entra no sistema. Dono: CEO. Estado: `aceita` (D-6).
 
 ## 15. Backlog (IDs `M2-<n>`)
 

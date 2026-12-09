@@ -3,7 +3,7 @@
 Status de evidência: `fixture` (rotas HTTP reais com persistência em memória; sem tabela de reservas).
 Status de preparação: `bloqueado` (gates G-TENANT, G-HW-OEM, G-OPS abertos; decisões pendentes CEO: D-1 (com CFO), D-2, D-3, D-4, D-5, D-8; `aceita`: D-6, D-7).
 
-Jurisdição aplicável: `CO` (`country_code` = `CO`). Expansão prevista: América Latina exceto Brasil; ver README, seção «Jurisdição (multi-país)».
+Jurisdição aplicável: `CO` (`country_code` = `CO`). Expansão prevista: América Latina exceto Brasil (fora do sistema, D-O1); ver README, seção «Jurisdição (multi-país)».
 
 Fontes:
 - [Reservas de zonas comunes (canônico)](../../product/modulo-reservas-zonas-comunes.md), `module_id: M7`, `status: accepted`.
@@ -214,7 +214,7 @@ Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o
 | D-3 | Aprovação manual por zona sensível | pendente CEO | Canônico: manual para zonas sensíveis; fixture: salón manual, BBQ auto (`dev-fixtures.ts` L205–220); COO: auto ignora aforo |
 | D-4 | Duração máxima 4 h BBQ/salón | pendente CEO | Só na duplicata (`modulo-reservas.md` L23) |
 | D-5 | Estado "Completo" de `modulo-reservas.md` vs fixture | pendente CEO (reconciliação, M7-7) | `modulo-reservas.md` L1–3 "Completo (2026-12-08)"; código fixture |
-| D-6 | Brasil (`BR`) fora de escopo de produto, de dados e de design; nenhum acesso, rota ou canal brasileiro. | `aceita` (dono CEO; aceite explícito não localizado [INFERÊNCIA]) | `docs/specs/modulos/README.md`, seção Jurisdição |
+| D-6 | Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou canal brasileiro. | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) | `docs/specs/modulos/README.md`, seção Jurisdição |
 | D-7 | Reserva por linguagem natural (IA-06) fora do sistema. | `aceita` (dono CEO) | [modulo-ia-canales-multicanal.md](../../product/modulo-ia-canales-multicanal.md) L29 ("No") |
 | D-8 | App residente nativa, marketplace e sincronização com calendários externos fora do sistema. | `pendente CEO` | [INFERÊNCIA]: lista "Fora de escopo nesta fase" da versão anterior deste arquivo; sem fonte de decisão localizada |
 
@@ -253,7 +253,7 @@ Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o
 
 ## Fora de escopo
 
-- Brasil (`BR`): nenhuma regra, dado ou canal brasileiro. Dono: CEO. Estado: `aceita` (D-6).
+- Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-6).
 - Reserva por linguagem natural (IA-06): dono CEO. Estado: `aceita` (D-7).
 - App residente nativa, marketplace e sincronização com calendários externos: dono CEO. Estado: `pendente CEO` (D-8).
 
