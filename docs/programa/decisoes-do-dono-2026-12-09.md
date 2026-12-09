@@ -61,3 +61,11 @@ Fonte: respostas do dono no formulário de gates. Riscos apontados ao dono antes
 - **`[PENDENTE-ASESOR]`:** continuam abertos (G-LEGAL-OPS, G-LEGAL-COBRANZA, G-LEGAL-COMMS-HORARIO, G-COMMS-RETENCION, G-LEGAL-MKT, G-DPA-BIO, G-DPA-REC, G-CU-LEGAL, G-AGENT-OPS, LF-44). Parecer jurídico não é decidido por código nem por este registro.
 - **LF-42:** fora do escopo desta sessão, a pedido do dono.
 - **G-COMPLIANCE-AUDIT:** não decidido nesta sessão (depende de Legal + CTO).
+
+## G-COMPLIANCE-AUDIT (M34): decisões do dono
+
+- **D-9 / RN-11 (ISO e selos):** checklist nunca vira certificado. Proibido "ISO 27001/SOC2" enquanto não houver certificação real da GestiaPH. O dono aceita selo no futuro, somente com certificação real, sem data definida.
+- **Q-4 (imutabilidade do `audit_log`):** hash encadeado por `coproperty_id`, papel de aplicação sem UPDATE/DELETE e trigger, no mesmo padrão do event store (ADR-024). WORM externo não é exigido para GA.
+- **Q-6 (conflito de checklist):** soft. Registra abstenção e não bloqueia a pontuação até o asesor responder.
+- **Status:** o gate continua aberto. Falta implementar `audit_log` (RN-5, hoje só spec: `apps/` não tem tabela nem hash), e o parecer do asesor sobre retenção (Q-2, Q-3) e copy final (Q-5).
+- **Não decidido aqui:** retenção de 10 e 5 anos (Q-2) e base legal de `actor_id`/IP (Q-3) são de `[PENDENTE-ASESOR]`.
