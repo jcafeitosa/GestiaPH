@@ -12,7 +12,7 @@ last_updated: 2026-12-08
 
 ## Context
 
-Competitors advertise Otto/Sophi/Portero IA. GestiaPH **M19** requires tenant-grounded answers, human-in-the-loop for consequential actions, and no cross-tenant leakage ([debate-critic](../programa/debates/debate-critic.md) R6).
+Competitors advertise Otto/Sophi/Portero IA. GestiaPH **M19** requires tenant-grounded answers, human-in-the-loop for consequential actions, and no cross-tenant leakage ([debate-critic](../../programa/debates/debate-critic.md) R6).
 
 ## Decision
 

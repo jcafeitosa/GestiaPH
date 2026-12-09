@@ -70,7 +70,7 @@ CEO exige **SO de agentes na plataforma** ([GAOS](ADR-013-agent-os-platform-runt
 ## Gates
 
 - **G-IA** — estender critérios para `AiRun` production
-- **G-AGENT-OS** — novo ([critico-consolidado](../programa/critico-consolidado.md))
+- **G-AGENT-OS** — novo ([critico-consolidado](../../programa/critico-consolidado.md))
 - **G-DESKTOP-CLIENT** — M40 só GA após GAOS G1+G2
 
 ## Estado

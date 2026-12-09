@@ -30,8 +30,8 @@ Regra de precedência: D-O3 de `decisoes-do-dono-2026-12-09.md`.
 | LF-23 | catalogo-modulos.md (COO M17) | M17 Operación multi-sede sem ID na master | Ata G0-1 (CEO, accepted 2026-12-08) — ver LF-45 | Extensão de **M14**; sem ID novo (ver LF-45) | resolvido |
 | LF-24 | catalogo-modulos.md (COO M21–M26) | M21–M26 integrações (COO) vs áreas M21–M26 da master | Ata G0-1 §1, §3 — ver LF-45 | M21–M26 mantidos como domínio; integrações em INT-* (ver LF-45) | resolvido |
 | LF-25 | catalogo-modulos.md (COO M27) | M27 Marketplace conjunto vs Vitrine | D-O3(5) | Superfície de M27 Vitrine | resolvido |
-| LF-26 | catalogo-modulos.md (COO M28) | M28 Ofertas y cupones vs M28 da master | D-O3(5) | Fundida em M30 | resolvido |
-| LF-27 | catalogo-modulos.md (COO M29/M30) | Dashboards Director/Admin (COO) vs M29/M30 da master | D-O3(5) | Fundidos em M14; sem ID novo | resolvido |
+| LF-26 | catalogo-modulos.md (COO M28) | M28 Ofertas y cupones vs M28 da master | D-O3(5) | Fundida em M30 | aplicado; aguarda confirmação do dono do COO |
+| LF-27 | catalogo-modulos.md (COO M29/M30) | Dashboards Director/Admin (COO) vs M29/M30 da master | D-O3(5) | Fundidos em M14; sem ID novo | aplicado; aguarda confirmação do dono do COO |
 | LF-28 | catalogo-modulos.md (COO M31) | M31 Transferencias y conciliación vs M31 cambio de administradora | D-O3(5) | Fundida em M35 | resolvido |
 | LF-29 | catalogo-modulos.md | M41 inexistente, mas citado | D-O3(5) | Lacuna; não usar | resolvido |
 | LF-30 | catalogo-modulos.md (cabeçalhos) | Cabeçalhos "Canônico" com faixas divergentes (M1–M14, M1–M39, UX-D1–D8/D9) | D-O3(5) | Cabeçalho unificado: M1–M60 sem M41; UX-D1–UX-D9 | resolvido |
