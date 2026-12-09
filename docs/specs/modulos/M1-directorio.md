@@ -144,7 +144,7 @@ Integração com legado (Excel, Siigo, ERP) é parte de M13 e U32/U36; M1 só fo
 | Teste de isolamento de coproperties e memberships | parcial | `apps/api/src/tenant/tenant-rls.test.ts:40-78` |
 | Teste de isolamento de unidad | ausente | não há teste para unidad |
 | Job CI de RLS | parcial | `.github/workflows/ci.yml:63` (job `tenant-rls`) |
-| Rotas de unidad, persona, onboarding, coeficiente | parcial | GET/POST/PATCH `/v1/units` e GET/POST `/v1/persons` em `apps/api/src/modules/directorio/` (só admin_ph; sem coeficiente nem onboarding) |
+| Rotas de unidad, persona, onboarding, coeficiente | parcial | GET/POST/PATCH `/v1/units`, GET/POST `/v1/persons` e `POST /v1/onboarding/imports` (CSV de unidades, atômico, 422 por linha) em `apps/api/src/modules/directorio/` (só admin_ph; sem Excel, sem `Idempotency-Key`, sem 202/`import_id`, sem coeficiente) |
 | Schema de contrato de unidad | ausente | `packages/contracts/src/` (council, finance, governance, operations, reservations, security, tenant, workforce) |
 | Rótulo de interface "Unidad" | parcial | `apps/web/src/locales/es-CO.ts:97` |
 | `unit_id` em reservas | fixture | `apps/api/src/modules/operations/handlers.ts:166,182-195`; `apps/api/src/modules/domain/dev-fixtures.ts:227` |

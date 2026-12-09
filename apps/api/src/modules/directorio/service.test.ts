@@ -8,6 +8,7 @@ import {
   createPerson,
   createUnit,
   DuplicateRecordError,
+  importUnits,
   listPersons,
   listUnits,
   updateUnit,
@@ -102,5 +103,30 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
     const err = await updateUnit(scopeA, unit.id, { unitCode: "201" }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(DuplicateRecordError);
     expect((err as DuplicateRecordError).constraint).toBe("unit_coproperty_code_unique");
+  });
+
+  test("import is all-or-nothing: one colliding code writes none of the batch", async () => {
+    // "201" was created in an earlier test for scopeA.
+    const batch = [
+      { row: 2, unitCode: "710", unitType: "apartamento", floor: 7, areaM2: null },
+      { row: 3, unitCode: "201", unitType: "apartamento", floor: 2, areaM2: null },
+    ];
+    const res = await importUnits(scopeA, batch);
+    expect(res).toEqual({ ok: false, existingCodes: [{ row: 3, unitCode: "201" }] });
+
+    const all = await listUnits(scopeA, { limit: 100, offset: 0 });
+    expect(all.map((u) => u.unitCode)).not.toContain("710");
+  });
+
+  test("clean import writes every row in the tenant", async () => {
+    const batch = [
+      { row: 2, unitCode: "801", unitType: "apartamento", floor: 8, areaM2: "61.00" },
+      { row: 3, unitCode: "802", unitType: "local", floor: null, areaM2: null },
+    ];
+    const res = await importUnits(scopeA, batch);
+    expect(res).toEqual({ ok: true, inserted: 2 });
+
+    const codes = (await listUnits(scopeA, { limit: 100, offset: 0 })).map((u) => u.unitCode);
+    expect(codes).toEqual(expect.arrayContaining(["801", "802"]));
   });
 });

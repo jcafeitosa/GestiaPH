@@ -21,6 +21,11 @@ export const tenantErrors = {
       "No tienes permiso para ver esta copropiedad. Solicita acceso al administrador.",
     status: 403,
   },
+  importRowsInvalid: {
+    code: "import_rows_invalid",
+    message: "El archivo tiene filas con errores. No se importó ninguna fila.",
+    status: 422,
+  },
   unitNotFound: {
     code: "unit_not_found",
     message: "La unidad no existe en esta copropiedad.",

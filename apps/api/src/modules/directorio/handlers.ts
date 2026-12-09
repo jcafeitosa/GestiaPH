@@ -8,6 +8,7 @@ import {
   CopropertyNotFoundError,
   DuplicateRecordError,
   listPersons,
+  importUnits,
   listUnits,
   updateUnit,
   type CreatePersonInput,
@@ -15,6 +16,7 @@ import {
   type Page,
   type UpdateUnitInput,
 } from "./service.ts";
+import { parseUnitImport } from "./onboarding.ts";
 
 const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 50;
@@ -177,6 +179,33 @@ export async function handleUpdateUnit(request: Request, unitId: string): Promis
     const row = await updateUnit(ctxOrErr, unitId, input);
     if (!row) return errorResponse("unitNotFound");
     return Response.json({ unit: row });
+  } catch (err) {
+    return writeErrorResponse(err);
+  }
+}
+
+/** POST /v1/onboarding/imports: text/csv body; all rows validated and written in one transaction (RN-5). */
+export async function handleImportUnits(request: Request): Promise<Response> {
+  const ctxOrErr = await adminContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  const body = await request.text();
+  const parsed = parseUnitImport(body);
+  if (!parsed.ok) {
+    if (parsed.kind === "format") return errorResponse("validationFailed", { message: parsed.message });
+    return errorResponse("importRowsInvalid", { errors: parsed.errors });
+  }
+  try {
+    const result = await importUnits(ctxOrErr, parsed.rows);
+    if (!result.ok) {
+      return errorResponse("importRowsInvalid", {
+        errors: result.existingCodes.map((c) => ({
+          row: c.row,
+          field: "unit_code",
+          message: "Código ya existe en esta copropiedad",
+        })),
+      });
+    }
+    return Response.json({ inserted: result.inserted }, { status: 201 });
   } catch (err) {
     return writeErrorResponse(err);
   }

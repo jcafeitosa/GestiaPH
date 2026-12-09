@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { coproperties, persons, units } from "../../db/schema.ts";
 import { withTenantContext, type TenantScope } from "../../tenant/rls.ts";
 
@@ -167,5 +167,55 @@ export function updateUnit(
         .returning(),
     );
     return row ?? null;
+  });
+}
+
+export type ImportUnitsResult =
+  | { ok: true; inserted: number }
+  | { ok: false; existingCodes: { row: number; unitCode: string }[] };
+
+/**
+ * All-or-nothing import (RN-5). Existing codes are checked inside the same transaction as the
+ * insert, so a row that collides with the inventory rejects the whole file without writing.
+ */
+export function importUnits(
+  scope: TenantScope,
+  rows: (CreateUnitInput & { row: number })[],
+): Promise<ImportUnitsResult> {
+  return withTenantContext(scope, async (tx) => {
+    const [co] = await tx
+      .select({ countryCode: coproperties.countryCode })
+      .from(coproperties)
+      .where(eq(coproperties.id, scope.copropertyId));
+    if (!co) throw new CopropertyNotFoundError();
+
+    const codes = rows.map((r) => r.unitCode);
+    const existing = await tx
+      .select({ unitCode: units.unitCode })
+      .from(units)
+      .where(and(eq(units.copropertyId, scope.copropertyId), inArray(units.unitCode, codes)));
+    if (existing.length > 0) {
+      const taken = new Set(existing.map((e) => e.unitCode));
+      return {
+        ok: false as const,
+        existingCodes: rows
+          .filter((r) => taken.has(r.unitCode))
+          .map((r) => ({ row: r.row, unitCode: r.unitCode })),
+      };
+    }
+
+    await writeOrDuplicate(() =>
+      tx.insert(units).values(
+        rows.map((r) => ({
+          copropertyId: scope.copropertyId,
+          countryCode: co.countryCode,
+          unitCode: r.unitCode,
+          unitType: r.unitType,
+          floor: r.floor,
+          areaM2: r.areaM2,
+        })),
+      ),
+    );
+    return { ok: true as const, inserted: rows.length };
   });
 }

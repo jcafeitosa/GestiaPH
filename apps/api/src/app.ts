@@ -58,6 +58,7 @@ import {
   handleCreateUnit,
   handleListPersons,
   handleListUnits,
+  handleImportUnits,
   handleUpdateUnit,
 } from "./modules/directorio/handlers.ts";
 
@@ -156,6 +157,7 @@ export function createApp() {
     .post("/v1/units", async ({ request }) => handleCreateUnit(request))
     .patch("/v1/units/:id", async ({ request, params }) => handleUpdateUnit(request, params.id))
     .get("/v1/persons", async ({ request }) => handleListPersons(request))
+    .post("/v1/onboarding/imports", async ({ request }) => handleImportUnits(request))
     .post("/v1/persons", async ({ request }) => handleCreatePerson(request))
     .get("/v1/sac/tickets", async ({ request }) =>
       handleListSacTickets(request),

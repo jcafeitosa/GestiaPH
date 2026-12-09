@@ -147,3 +147,41 @@ describe("M1 directorio routes: input validation (admin_ph, no DB reached)", () 
     expect(res.status).toBe(400);
   });
 });
+
+describe("M1 onboarding import: auth and row validation (no DB reached)", () => {
+  const onboard = (user: string | null, csv: string) =>
+    app.handle(
+      new Request("http://localhost/v1/onboarding/imports", {
+        method: "POST",
+        headers: {
+          "x-coproperty-id": DEV_COPROPERTY_A,
+          "content-type": "text/csv",
+          ...(user ? { "x-dev-user-id": user } : {}),
+        },
+        body: csv,
+      }),
+    );
+
+  test("residente gets 403 before the file is parsed", async () => {
+    const res = await onboard(DEV_USER_ZETA, "unit_code,unit_type\n101,apartamento\n");
+    expect(res.status).toBe(403);
+  });
+
+  test("invalid row gives 422 with the row report and no DB write", async () => {
+    const res = await onboard(DEV_USER_ALPHA, "unit_code,unit_type\n101,apartamento\n,local\n");
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as {
+      error: string;
+      errors: { row: number; field: string }[];
+    };
+    expect(body.error).toBe("import_rows_invalid");
+    expect(body.errors).toEqual([
+      expect.objectContaining({ row: 3, field: "unit_code" }),
+    ]);
+  });
+
+  test("missing required column gives 400", async () => {
+    const res = await onboard(DEV_USER_ALPHA, "unit_type\napartamento\n");
+    expect(res.status).toBe(400);
+  });
+});
