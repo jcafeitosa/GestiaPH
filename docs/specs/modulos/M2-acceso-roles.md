@@ -91,7 +91,7 @@ Tablas existentes (evidencia en repo). Todas con RLS salvo auth.
 
 Migrations: `apps/api/db/migrations/0000_better_auth_core.sql` y `0001_tenant_rls.sql` (role `gestiaph_app` `0001:13-17`, grants `0001:18-19`); `meta/_journal.json` lista solo estas dos.
 
-**Planeado (no existe):** `membership_invitation` (copropiedad, e-mail, roles, expira_at, estado; `country_code` herdado da copropiedad) y `access_audit_log` (user, copropiedad, acción, IP, timestamp, inmutable; `country_code` obrigatório, pois a retenção depende do pacote). Ambas com `coproperty_id`, RLS e PII marcada.
+**Implementado (`0010`, `0011`):** `membership_invitation` (copropiedad, e-mail, roles, `expires_at`, estado; solo hash del token; RLS; transiciones `pending -> accepted|expired` protegidas por trigger) y `access_audit_log` (user, copropiedad, acción, IP, timestamp; `country_code` obligatorio; append-only por grants y trigger; sin FK en `user_id`). Retención [PENDENTE-ASESOR] (Q-3).
 
 **Regra multi-país:** o núcleo não contém constantes de país. Campos de jurisdição (`country_code`, moeda, documento, fiscal, retenção) vêm do `country pack` ([multi-pais §4](../../architecture/multi-pais-nucleo-y-adaptadores.md)); adicionar país não altera este modelo.
 
@@ -111,7 +111,7 @@ Migrations: `apps/api/db/migrations/0000_better_auth_core.sql` y `0001_tenant_rl
 
 Todas las rutas de dominio pasan por `requireTenantContext` (`guard.ts:10-59`). Ninguna escritura financiera ni de pago en este módulo; `Idempotency-Key` no aplica.
 
-**Planeado (no existe):** `POST /v1/memberships/invitations` (admin_ph, E1, G-TENANT + G-COMPLIANCE-AUDIT), `DELETE /v1/memberships/:user_id` (admin_ph, E1), `GET /v1/platform/*` (platform_operator, G-PLATFORM-ADMIN). Errores propuestos: 409 `membership_exists`, 410 `invitation_expired`.
+**Implementado con divergencia:** `POST /v1/invitations` y `POST /v1/invitations/accept` (admin_ph; 410 `invitation_expired`; 409 `already_member` en lugar de `membership_exists`). La ruta propuesta `/v1/memberships/invitations` y el código `membership_exists` quedan para decisión del dueño. Sigue planeado: `DELETE /v1/memberships/:user_id`, `GET /v1/platform/*` (platform_operator, G-PLATFORM-ADMIN).
 
 ## 7. Eventos
 
