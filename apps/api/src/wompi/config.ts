@@ -15,6 +15,11 @@ export function wompiApiBaseUrl(environment: WompiEnvironment): string {
     : "https://sandbox.wompi.co/v1";
 }
 
+/**
+ * Returns null when no Wompi keys are configured. With keys present, WOMPI_ENV is
+ * mandatory and must be explicit: a missing or unknown value throws instead of
+ * silently falling back to sandbox.
+ */
 export function loadWompiConfigFromEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): WompiConfig | null {
@@ -25,9 +30,11 @@ export function loadWompiConfigFromEnv(
   if (!publicKey || !privateKey || !integritySecret || !eventsSecret) {
     return null;
   }
-  const rawEnv = (env.WOMPI_ENV ?? "sandbox").trim().toLowerCase();
-  const environment: WompiEnvironment =
-    rawEnv === "production" ? "production" : "sandbox";
+  const rawEnv = env.WOMPI_ENV?.trim().toLowerCase();
+  if (rawEnv !== "sandbox" && rawEnv !== "production") {
+    throw new Error("WOMPI_ENV is required and must be 'sandbox' or 'production'");
+  }
+  const environment: WompiEnvironment = rawEnv;
   return {
     environment,
     apiBaseUrl: wompiApiBaseUrl(environment),

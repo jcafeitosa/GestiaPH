@@ -6,8 +6,11 @@ import {
   FISCAL_OVERSIGHT_ROLES,
   hasAnyRole,
 } from "../../auth/roles.ts";
-import { getMonthClose } from "../domain/dev-fixtures.ts";
 
+/**
+ * Month close needs bank reconciliation, Wompi matching and ledger close (M8/M9).
+ * None of them is persisted yet, so the endpoint answers 501 instead of fabricating a close status.
+ */
 export async function handleMonthClose(
   request: Request,
 ): Promise<Response> {
@@ -23,27 +26,11 @@ export async function handleMonthClose(
 
   if (!canRead) return errorResponse("forbiddenRole");
 
-  const url = new URL(request.url);
-  const period =
-    url.searchParams.get("period")?.trim() ??
-    new Date().toISOString().slice(0, 7);
-
-  const snapshot = getMonthClose(ctxOrErr.copropertyId, period);
-  if (snapshot) {
-    return Response.json({
-      period: snapshot.period,
-      coproperty_id: snapshot.copropertyId,
-      bank_reconciled: snapshot.bank_reconciled,
-      wompi_matched: snapshot.wompi_matched,
-      ledger_closed: snapshot.ledger_closed,
-    });
-  }
-
-  return Response.json({
-    period,
-    coproperty_id: ctxOrErr.copropertyId,
-    bank_reconciled: false,
-    wompi_matched: false,
-    ledger_closed: false,
-  });
+  return Response.json(
+    {
+      error: "not_implemented",
+      message: "Cierre mensual aún no está disponible.",
+    },
+    { status: 501 },
+  );
 }

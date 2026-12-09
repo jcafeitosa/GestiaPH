@@ -18,23 +18,18 @@ export async function invokeOpenBotTool(
     }
     case "gestiaph_list_pqrs_open": {
       return {
-        ok: true,
-        data: {
-          coproperty_id: ctx.copropertyId,
-          items: [],
-          note_es_co:
-            "Stub E5: sin datos PQRS en E0; conectar módulo M5 en implementación.",
-        },
+        ok: false,
+        code: "not_implemented",
+        message_es_co:
+          "Listado de PQRS abiertas aún no está disponible; use el portal.",
       };
     }
     case "gestiaph_portfolio_summary": {
       return {
-        ok: true,
-        data: {
-          coproperty_id: ctx.copropertyId,
-          delinquent_units: 0,
-          note_es_co: "Stub E5: cartera M8 pendiente.",
-        },
+        ok: false,
+        code: "not_implemented",
+        message_es_co:
+          "Resumen de cartera aún no está disponible; use el portal.",
       };
     }
     case "gestiaph_draft_pqrs_reply": {
@@ -50,8 +45,8 @@ export async function invokeOpenBotTool(
         typeof body === "object" &&
         body !== null &&
         "module" in body &&
-        typeof (body as { module: unknown }).module === "string"
-          ? (body as { module: string }).module
+        typeof body.module === "string"
+          ? body.module
           : "dashboard";
       return {
         ok: true,
@@ -77,3 +72,10 @@ export const OPENBOT_TOOL_IDS = [
   "gestiaph_draft_pqrs_reply",
   "gestiaph_open_portal_pin",
 ] as const;
+
+/** Tools that answer with code `not_implemented`; the agent card marks them explicitly. */
+export const OPENBOT_NOT_IMPLEMENTED_TOOL_IDS: readonly string[] = [
+  "gestiaph_list_pqrs_open",
+  "gestiaph_portfolio_summary",
+  "gestiaph_draft_pqrs_reply",
+];

@@ -1,6 +1,10 @@
 import { getVendorBidByToken } from "../domain/dev-fixtures.ts";
 
-/** GET /v1/public/vendor-bids/:token — M43 extranet stub (no session). */
+/**
+ * GET /v1/public/vendor-bids/:token — M43 extranet (no session).
+ * No bid summary is served yet: the token is only checked for existence and closing date.
+ * Open bids answer 501 until the extranet reads real persisted bids.
+ */
 export function handlePublicVendorBid(token: string): Response {
   const session = getVendorBidByToken(token);
   if (!session) {
@@ -13,10 +17,21 @@ export function handlePublicVendorBid(token: string): Response {
     );
   }
 
-  return Response.json({
-    title: session.title,
-    closes_at: session.closes_at,
-    coproperty_id: session.copropertyId,
-    _note: "Stub E1 — envío de propuesta en slice posterior.",
-  });
+  if (Date.parse(session.closes_at) < Date.now()) {
+    return Response.json(
+      {
+        error: "bid_closed",
+        message: "La cotización ya cerró.",
+      },
+      { status: 410 },
+    );
+  }
+
+  return Response.json(
+    {
+      error: "not_implemented",
+      message: "Envío de cotizaciones aún no está disponible.",
+    },
+    { status: 501 },
+  );
 }

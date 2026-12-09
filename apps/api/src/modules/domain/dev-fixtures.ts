@@ -21,14 +21,6 @@ export type RendicionPeriod = {
   prestacion_administradora_required: boolean;
 };
 
-export type MonthCloseSnapshot = {
-  period: string;
-  copropertyId: string;
-  bank_reconciled: boolean;
-  wompi_matched: boolean;
-  ledger_closed: boolean;
-};
-
 export type ObligationRecord = {
   id: string;
   copropertyId: string;
@@ -158,16 +150,6 @@ const rendiciones: RendicionPeriod[] = [
     copropertyId: DEV_COPROPERTY_A,
     status: "open",
     prestacion_administradora_required: true,
-  },
-];
-
-const monthClose: MonthCloseSnapshot[] = [
-  {
-    period: "2025-11",
-    copropertyId: DEV_COPROPERTY_A,
-    bank_reconciled: false,
-    wompi_matched: true,
-    ledger_closed: false,
   },
 ];
 
@@ -348,17 +330,6 @@ export function prestacionAdministradoraPending(
   return open?.prestacion_administradora_required === true;
 }
 
-export function getMonthClose(
-  copropertyId: string,
-  period: string,
-): MonthCloseSnapshot | null {
-  return (
-    monthClose.find(
-      (m) => m.copropertyId === copropertyId && m.period === period,
-    ) ?? null
-  );
-}
-
 export function listObligations(copropertyId: string): ObligationRecord[] {
   return scope(obligations, copropertyId);
 }
@@ -386,15 +357,6 @@ export function createPqrs(
   return row;
 }
 
-function rangesOverlap(
-  aStart: string,
-  aEnd: string,
-  bStart: string,
-  bEnd: string,
-): boolean {
-  return aStart < bEnd && bStart < aEnd;
-}
-
 export function listCommonAreas(copropertyId: string): CommonArea[] {
   return scope(commonAreas, copropertyId);
 }
@@ -414,7 +376,12 @@ export type ReservationCreateInput = {
 export function createReservation(
   copropertyId: string,
   input: ReservationCreateInput,
-): { ok: true; reservation: Reservation } | { ok: false; code: "overlap" | "capacity" | "unknown_area" } {
+): { ok: true; reservation: Reservation } | { ok: false; code: "invalid_range" | "overlap" | "capacity" | "unknown_area" } {
+  const startMs = Date.parse(input.starts_at);
+  const endMs = Date.parse(input.ends_at);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs >= endMs) {
+    return { ok: false, code: "invalid_range" };
+  }
   const area = commonAreas.find(
     (a) => a.id === input.area_id && a.copropertyId === copropertyId,
   );
@@ -427,7 +394,7 @@ export function createReservation(
       r.area_id === input.area_id &&
       r.status !== "cancelled" &&
       r.status !== "rejected" &&
-      rangesOverlap(input.starts_at, input.ends_at, r.starts_at, r.ends_at),
+      startMs < Date.parse(r.ends_at) && Date.parse(r.starts_at) < endMs,
   );
   if (conflict) return { ok: false, code: "overlap" };
 

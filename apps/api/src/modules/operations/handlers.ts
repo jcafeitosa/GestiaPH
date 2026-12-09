@@ -81,6 +81,12 @@ export async function handleCreatePqrs(request: Request): Promise<Response> {
     );
   }
 
+  if (typeof body !== "object" || body === null) {
+    return Response.json(
+      { error: "invalid_payload", message: "Cuerpo JSON inválido." },
+      { status: 400 },
+    );
+  }
   const subject = body.subject?.trim();
   if (!subject || subject.length < 3) {
     return Response.json(
@@ -93,6 +99,12 @@ export async function handleCreatePqrs(request: Request): Promise<Response> {
   }
 
   const type_code = normalizePqrsTypeCode(body.type_code);
+  if (!type_code) {
+    return Response.json(
+      { error: "invalid_type_code", message: "Tipo de PQRS inválido." },
+      { status: 400 },
+    );
+  }
   let routed_to = routeForPqrsType(type_code);
   if (suggestsWorkOrderFromSubject(subject)) {
     routed_to = "M11";
@@ -177,6 +189,12 @@ export async function handleCreateReservation(
     );
   }
 
+  if (typeof body !== "object" || body === null) {
+    return Response.json(
+      { error: "invalid_payload", message: "Cuerpo JSON inválido." },
+      { status: 400 },
+    );
+  }
   if (
     !body.area_id ||
     !body.unit_id ||
@@ -200,13 +218,15 @@ export async function handleCreateReservation(
 
   if (!result.ok) {
     const messages: Record<string, string> = {
+      invalid_range:
+        "Fechas inválidas: la fecha de fin debe ser posterior a la de inicio.",
       overlap: "Este horario ya no está disponible.",
       capacity: "El número de invitados supera el aforo de la zona.",
       unknown_area: "Zona común no encontrada.",
     };
     return Response.json(
       { error: result.code, message: messages[result.code] },
-      { status: 409 },
+      { status: result.code === "invalid_range" ? 400 : 409 },
     );
   }
 
@@ -322,6 +342,12 @@ export async function handleCreateSecurityIncident(
     );
   }
 
+  if (typeof body !== "object" || body === null) {
+    return Response.json(
+      { error: "invalid_payload", message: "Cuerpo JSON inválido." },
+      { status: 400 },
+    );
+  }
   const summary = body.summary?.trim();
   if (!summary || summary.length < 5) {
     return Response.json(
@@ -335,14 +361,20 @@ export async function handleCreateSecurityIncident(
 
   const kinds = ["novedad", "incidente", "hallazgo", "entrega_turno"] as const;
   const severities = ["low", "medium", "high", "critical"] as const;
-  const kind = kinds.includes(body.kind as (typeof kinds)[number])
-    ? (body.kind as (typeof kinds)[number])
-    : "novedad";
-  const severity = severities.includes(
-    body.severity as (typeof severities)[number],
-  )
-    ? (body.severity as (typeof severities)[number])
-    : "medium";
+  const kind = kinds.find((k) => k === body.kind);
+  if (!kind) {
+    return Response.json(
+      { error: "invalid_kind", message: "Tipo de novedad inválido." },
+      { status: 400 },
+    );
+  }
+  const severity = severities.find((s) => s === body.severity);
+  if (!severity) {
+    return Response.json(
+      { error: "invalid_severity", message: "Severidad inválida." },
+      { status: 400 },
+    );
+  }
 
   const row = createSecurityIncident(ctxOrErr.copropertyId, {
     kind,

@@ -20,13 +20,24 @@ function wompiNotConfigured(): Response {
   );
 }
 
+/** One client per config, so the merchant acceptance cache is shared across requests. */
+const merchantClients = new WeakMap<WompiConfig, WompiClient>();
+
+function merchantClientFor(config: WompiConfig): WompiClient {
+  let client = merchantClients.get(config);
+  if (!client) {
+    client = new WompiClient(config);
+    merchantClients.set(config, client);
+  }
+  return client;
+}
+
 export async function handleWompiMerchantConfig(
   config: WompiConfig | null,
 ): Promise<Response> {
   if (!config) return wompiNotConfigured();
-  const client = new WompiClient(config);
   try {
-    const merchant = await client.getMerchantAcceptance();
+    const merchant = await merchantClientFor(config).getMerchantAcceptance();
     return json({
       environment: config.environment,
       publicKey: config.publicKey,
@@ -53,15 +64,21 @@ export async function handleWompiCheckoutSignature(
   } catch {
     return json({ error: "invalid_json" }, 400);
   }
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return json({ error: "invalid_input", message: "JSON object required" }, 400);
+  }
   const record = body as Record<string, unknown>;
-  const reference = String(record.reference ?? "").trim();
-  const currency = String(record.currency ?? "COP").trim();
-  const amountInCents = Number(record.amountInCents ?? record.amount_in_cents);
-  if (!reference || !Number.isInteger(amountInCents) || amountInCents <= 0) {
+  const reference = typeof record.reference === "string" ? record.reference.trim() : "";
+  const currency = record.currency;
+  const amountInCents = record.amountInCents ?? record.amount_in_cents;
+  if (!reference || typeof amountInCents !== "number" || !Number.isSafeInteger(amountInCents) || amountInCents <= 0) {
     return json(
-      { error: "invalid_input", message: "reference and amountInCents required" },
+      { error: "invalid_input", message: "reference and amountInCents (positive integer) required" },
       400,
     );
+  }
+  if (currency !== "COP") {
+    return json({ error: "invalid_input", message: "currency must be COP" }, 400);
   }
   const integrity = wompiCheckoutIntegritySignature({
     reference,
@@ -90,9 +107,13 @@ export async function handleWompiWebhook(
   } catch {
     return json({ error: "invalid_json" }, 400);
   }
+  const properties = envelope?.signature?.properties;
   if (
-    !envelope?.signature?.properties ||
-    !Array.isArray(envelope.signature.properties) ||
+    !Array.isArray(properties) ||
+    !properties.every((p) => typeof p === "string") ||
+    typeof envelope.data !== "object" ||
+    Array.isArray(envelope.data) ||
+    envelope.data === null ||
     typeof envelope.timestamp !== "number" ||
     typeof envelope.event !== "string"
   ) {
@@ -111,7 +132,7 @@ export async function handleWompiWebhook(
     eventsSecret: config.eventsSecret,
   });
 
-  const transaction = envelope.data?.transaction as Record<string, unknown> | undefined;
+  const transaction = envelope.data.transaction as Record<string, unknown> | undefined;
   const status = transaction?.status == null ? null : String(transaction.status);
   const transactionId = transaction?.id == null ? null : String(transaction.id);
   let inserted: boolean;
@@ -129,7 +150,7 @@ export async function handleWompiWebhook(
     return json({ error: "persist_failed" }, 500);
   }
 
-  // TODO(cartera): map envelope.data.transaction → PaymentIntent + ledger (M8/M9, E3 NO-GO)
+  // Events are stored only: mapping to PaymentIntent and the ledger (M8/M9) is not implemented (E3 NO-GO).
   return json({
     received: true,
     duplicate: !inserted,
