@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 PG_CONTAINER="gestiaph-ci-local"
 PG_PORT=5433
-PG_PASSWORD="ci-only-not-for-deploy"
+PG_PASSWORD="$(openssl rand -hex 16)"
 DATABASE_URL="postgres://gestiaph:${PG_PASSWORD}@127.0.0.1:${PG_PORT}/gestiaph"
 
 cleanup() {

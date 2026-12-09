@@ -64,6 +64,8 @@ services:
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
       WEB_ORIGIN: ${WEB_ORIGIN:-}
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
     depends_on:
       db:
         condition: service_healthy

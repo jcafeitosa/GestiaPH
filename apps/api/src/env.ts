@@ -18,6 +18,12 @@ export const env = {
   get WEB_ORIGIN() {
     return required("WEB_ORIGIN");
   },
+  get PUBLIC_SITE_URL() {
+    return required("PUBLIC_SITE_URL");
+  },
+  get PUBLIC_APP_URL() {
+    return required("PUBLIC_APP_URL");
+  },
   GESTIAPH_E0_DEV_AUTH: process.env.GESTIAPH_E0_DEV_AUTH === "1",
   API_PUBLIC_URL: process.env.API_PUBLIC_URL ?? "",
   NODE_ENV: process.env.NODE_ENV ?? "development",
