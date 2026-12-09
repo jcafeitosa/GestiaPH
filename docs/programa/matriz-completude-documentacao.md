@@ -1,13 +1,46 @@
----
-title: Matriz de completitud — documentação GestiaPH
-status: active
-locale: pt-BR
-last_updated: 2026-12-08
-full_design_review: docs/architecture/desenho-projeto-completo.md
-owner: CEO
----
+# Matriz completud documentación
 
-# Auditoria de documentação — lacunas fechadas e pendentes reais
+Leyenda: **Completo** | **Parcial** | **Ausente**
+
+## Módulos operación (COO)
+
+| ID | Documento | Estado |
+| --- | --- | --- |
+| M3 | product/modulo-control-acceso-hardware.md | Completo |
+| M4 | product/modulo-paqueteria.md | **Completo** (`source_of_truth: main`) |
+| M6 | product/modulo-comunicaciones.md | **Completo** (`source_of_truth: main`) |
+| M7 | product/modulo-reservas.md | **Completo** (`source_of_truth: main`) |
+| M11 | product/modulo-personal-colaboradores.md | Parcial (OT en OPS-WF05 + departamento) |
+| M15 | product/modulo-patrimonio-activos.md | **Completo** (ex-renumeración G0-1) |
+| M16 | product/modulo-proveedores-contratos.md | **Completo** |
+| M17 | product/modulo-operacion-multi-sede.md | **Completo** |
+
+## Programa / departamentos
+
+| Artefacto | Estado |
+| --- | --- |
+| programa/debates/debate-coo.md | **Completo** — Crítico 3 bullets/rodada |
+| product/departamento-administrativo-operaciones.md | Completo |
+| product/modelo-departamentos-perfil-cliente.md | Completo |
+| programa/modelo-clientes-dashboards-integrados.md | Completo |
+| programa/wireframes-texto-ops-wf.md | Completo |
+| programa/wireframes-texto-j1-j6.md | Completo |
+| programa/catalogo-modulos.md | Sync main M1–M31 + M15–M17 |
+
+## Colisión G0-1 resuelta (doc)
+
+| Antes (erróneo) | Después |
+| --- | --- |
+| M23 patrimonio / M24 proveedores / M18 multi-sede | **M15 / M16 / M17** |
+| wireframes M21–M26 ops | **OPS-WF01–06** |
+| M21 handoff CSO | **OPS-WF01** (M21 main = Wompi) |
+
+## Handoff
+
+| Tema | Estado |
+| --- | --- |
+| CSO OPS-WF01 + debate-cso.md | Parcial |
+| Gate código CEO | Bloqueado |
 
 ## Legenda
 
@@ -16,6 +49,7 @@ owner: CEO
 | **Completo** | Spec de produto ou debate com escopo, personas, límites y trazabilidad M# |
 | **Parcial** | Existe mas faltam artefatos não-texto (Figma, lab, dictamen externo) |
 | **Bloqueado externo** | Depende de abogado, DIAN piloto, lab hardware |
+
 
 ## Produto por módulo (M1–M39)
 
@@ -68,6 +102,7 @@ owner: CEO
 | **M44** | Calendario obligaciones | modulo-calendario-obligaciones-regulatorias | **Completo (2026-12-08)** |
 | — | Personas consejo RBAC | personas-consejo-roles-rbac + wireframes DB-D | **Completo (2026-12-08)** |
 
+
 ## Programa e engenharia
 
 | Documento | Estado | Nota |
@@ -102,6 +137,7 @@ owner: CEO
 | Wireframes **M39** | Completo | [wireframes-texto-m39-asistencia.md](wireframes-texto-m39-asistencia.md) |
 | **G-RH-TIME-ENGINE** / **G-DPA-BIO-STAFF** | Parcial | disclaimers + anexo borrador; falta abogado |
 
+
 ## Decisão CEO — documentação E0
 
 **G-PROGRAM-DOC cumplido:** [acta-aprovacao-programa-documental-ceo.md](acta-aprovacao-programa-documental-ceo.md) (2026-12-08). **G-DOC-E0:** [acta-documentacion-lista-desarrollo-e0.md](acta-documentacion-lista-desarrollo-e0.md).
@@ -112,6 +148,7 @@ Backlog pós-doc (não bloqueia plano; bloqueia GA / código):
 2. Dictámenes Legal/CFO/Ops (gates GA).
 3. Figma opcional CPO.
 4. Crítico re-review tras dictámenes firmados.
+
 
 ## Referências
 
@@ -126,102 +163,3 @@ status: active
 last_updated: 2026-12-08
 owner: COO
 wave: C
----
-
-# Matriz completud documentación
-
-Leyenda: **Completo** | **Parcial** | **Ausente**
-
-## Módulos operación (COO)
-
-| ID | Documento | Estado |
-| --- | --- | --- |
-| M3 | product/modulo-control-acceso-hardware.md | Completo |
-| M4 | product/modulo-paqueteria.md | **Completo** (`source_of_truth: main`) |
-| M6 | product/modulo-comunicaciones.md | **Completo** (`source_of_truth: main`) |
-| M7 | product/modulo-reservas.md | **Completo** (`source_of_truth: main`) |
-| M11 | product/modulo-personal-colaboradores.md | **Completo** (OT M11 + personal; CHRO profundiza RH en debate paralelo) |
-| M15 | product/modulo-patrimonio-activos.md | **Completo** (ex-renumeración G0-1) |
-| M16 | product/modulo-proveedores-contratos.md | **Completo** |
-| M17 | product/modulo-operacion-multi-sede.md | **Completo** |
-
-## Programa / departamentos
-
-| Artefacto | Estado |
-| --- | --- |
-| programa/debates/debate-coo.md | **Completo** — Crítico 3 bullets/rodada |
-| product/departamento-administrativo-operaciones.md | Completo |
-| product/modelo-departamentos-perfil-cliente.md | Completo |
-| programa/modelo-clientes-dashboards-integrados.md | Completo |
-| programa/wireframes-texto-ops-wf.md | Completo |
-| programa/wireframes-texto-j1-j6.md | Completo |
-| programa/catalogo-modulos.md | Sync main M1–M31 + M15–M17 |
-
-## Colisión G0-1 resuelta (doc)
-
-| Antes (erróneo) | Después |
-| --- | --- |
-| M23 patrimonio / M24 proveedores / M18 multi-sede | **M15 / M16 / M17** |
-| wireframes M21–M26 ops | **OPS-WF01–06** |
-| M21 handoff CSO | **OPS-WF01** (M21 main = Wompi) |
-
-## Handoff
-
-| Tema | Estado |
-| --- | --- |
-| CSO OPS-WF01 + debate-cso.md | Parcial |
-| Gate código CEO | Bloqueado |
-
----
-
----
-title: Matriz completud — documentación programa
-status: active
-last_updated: 2026-12-08
-owner: COO
-wave: C
----
-
-# Matriz completud documentación
-
-Leyenda: **Completo** | **Parcial** | **Ausente**
-
-## Módulos operación (COO)
-
-| ID | Documento | Estado |
-| --- | --- | --- |
-| M3 | product/modulo-control-acceso-hardware.md | Completo |
-| M4 | product/modulo-paqueteria.md | **Completo** (`source_of_truth: main`) |
-| M6 | product/modulo-comunicaciones.md | **Completo** (`source_of_truth: main`) |
-| M7 | product/modulo-reservas.md | **Completo** (`source_of_truth: main`) |
-| M11 | product/modulo-personal-colaboradores.md | Parcial (OT en OPS-WF05 + departamento) |
-| M15 | product/modulo-patrimonio-activos.md | **Completo** (ex-renumeración G0-1) |
-| M16 | product/modulo-proveedores-contratos.md | **Completo** |
-| M17 | product/modulo-operacion-multi-sede.md | **Completo** |
-
-## Programa / departamentos
-
-| Artefacto | Estado |
-| --- | --- |
-| programa/debates/debate-coo.md | **Completo** — Crítico 3 bullets/rodada |
-| product/departamento-administrativo-operaciones.md | Completo |
-| product/modelo-departamentos-perfil-cliente.md | Completo |
-| programa/modelo-clientes-dashboards-integrados.md | Completo |
-| programa/wireframes-texto-ops-wf.md | Completo |
-| programa/wireframes-texto-j1-j6.md | Completo |
-| programa/catalogo-modulos.md | Sync main M1–M31 + M15–M17 |
-
-## Colisión G0-1 resuelta (doc)
-
-| Antes (erróneo) | Después |
-| --- | --- |
-| M23 patrimonio / M24 proveedores / M18 multi-sede | **M15 / M16 / M17** |
-| wireframes M21–M26 ops | **OPS-WF01–06** |
-| M21 handoff CSO | **OPS-WF01** (M21 main = Wompi) |
-
-## Handoff
-
-| Tema | Estado |
-| --- | --- |
-| CSO OPS-WF01 + debate-cso.md | Parcial |
-| Gate código CEO | Bloqueado |
