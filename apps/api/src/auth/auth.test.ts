@@ -1,0 +1,67 @@
+// E-mail verification before login (RN-7 / D-3). The flow runs against Postgres and is gated on
+// TEST_DATABASE_URL, like the other DB suites. The boot check spawns a process and needs no database.
+import { afterAll, describe, expect, test } from "bun:test";
+import { readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { eq } from "drizzle-orm";
+import { db } from "../db/client.ts";
+import { user } from "../db/schema.ts";
+import { createAuth } from "./auth.ts";
+import { createOutboxSender, type VerificationEmail } from "./email-sender.ts";
+
+const apiRoot = resolve(import.meta.dir, "../..");
+
+test("NODE_ENV=production without a configured e-mail provider fails at boot", async () => {
+  const authModule = join(import.meta.dir, "auth.ts");
+  const proc = Bun.spawn([process.execPath, "-e", `await import(${JSON.stringify(authModule)})`], {
+    cwd: apiRoot,
+    env: { ...process.env, NODE_ENV: "production" },
+    stdout: "ignore",
+    stderr: "pipe",
+  });
+  const [stderr, exitCode] = await Promise.all([new Response(proc.stderr).text(), proc.exited]);
+  expect(exitCode).not.toBe(0);
+  expect(stderr).toContain("EmailProviderNotConfiguredError");
+});
+
+describe.skipIf(!process.env.TEST_DATABASE_URL)("e-mail verification gates login (Postgres)", () => {
+  const outboxFile = join(tmpdir(), `gestiaph-auth-test-${crypto.randomUUID()}.jsonl`);
+  const auth = createAuth({ emailSender: createOutboxSender(outboxFile) });
+  const email = `verify-${crypto.randomUUID()}@test.local`;
+  const password = "clave-de-prueba-123";
+
+  async function sentTo(address: string): Promise<VerificationEmail[]> {
+    const raw = await readFile(outboxFile, "utf8").catch(() => "");
+    return raw
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as VerificationEmail)
+      .filter((message) => message.to === address);
+  }
+
+  afterAll(async () => {
+    await db.delete(user).where(eq(user.email, email));
+    await rm(outboxFile, { force: true });
+  });
+
+  test("unverified account is rejected; after verifying the link, sign-in succeeds", async () => {
+    await auth.api.signUpEmail({ body: { email, password, name: "Verificación" } });
+
+    const rejected = await auth.api.signInEmail({ body: { email, password } }).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect((rejected as { body?: { code?: string } } | null)?.body?.code).toBe("EMAIL_NOT_VERIFIED");
+
+    const [message] = await sentTo(email);
+    expect(message?.verificationUrl).toContain("/api/auth/verify-email?token=");
+
+    await auth.handler(new Request(message!.verificationUrl));
+    const [row] = await db.select({ emailVerified: user.emailVerified }).from(user).where(eq(user.email, email));
+    expect(row?.emailVerified).toBe(true);
+
+    const session = await auth.api.signInEmail({ body: { email, password } });
+    expect(session.user.email).toBe(email);
+  });
+});

@@ -19,9 +19,10 @@ const CO_B = "33333333-3333-4333-8333-333333333333";
 
 async function ensureUser(email: string, name: string): Promise<string> {
   const [existing] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
-  if (existing) return existing.id;
-  const res = await auth.api.signUpEmail({ body: { email, password, name } });
-  return res.user.id;
+  const id = existing?.id ?? (await auth.api.signUpEmail({ body: { email, password, name } })).user.id;
+  // Dev seed only: sign-up leaves the account unverified (RN-7 / D-3); the seed verifies its own users.
+  await db.update(user).set({ emailVerified: true }).where(eq(user.id, id));
+  return id;
 }
 
 await db
