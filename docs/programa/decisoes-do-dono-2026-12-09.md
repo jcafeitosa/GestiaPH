@@ -45,3 +45,19 @@ Conflitos entre spec e código (por exemplo `infra/mqtt/mosquitto.conf` com `all
 
 - Não é aprovação de design de agentes. ADR-019 e a regra de agente como funcionário continuam as da spec M52.
 - Não é parecer jurídico. Toda questão legal segue como `[PENDENTE-ASESOR]`.
+
+## Decisões de gates (sessão de resolução com o dono)
+
+Fonte: respostas do dono no formulário de gates. Riscos apontados ao dono antes da decisão ficam registrados em cada item.
+
+- **G-TENANT:** `abierto`. Reabre a revisão completa. Fecha quando RLS, prefixo tenant em Redis e MQTT e merge blocker de CI estiverem todos fechados.
+- **D-4 / G-PLATFORM-ADMIN:** separar roles de plataforma já em `support`, `finance` e `compliance`. Pendente: matriz de permissões por role (o dono ainda não enviou). Enquanto isso, o código atual (`platform_operator` único) não muda.
+- **Produção da console `/platform`:** liberada com aceite de risco do dono. Pushback registrado: o gate pedia bloqueio até G-COMPLIANCE-AUDIT (Legal + CTO). Até a API ter um `EmailSender` de produção, a API não sobe em produção (`EmailProviderNotConfiguredError`), o que é bloqueio técnico separado.
+- **G-STAGING:** ambiente `staging-gestiaph`, Compose espelho. Criar o host é trabalho fora do repo.
+- **G-COMMS-EMAIL-SMS:** biblioteca de envio abstrata com provedor Gmail também em produção. Pushback registrado: Gmail/Google Workspace tem limites de envio e termos que não foram verificados para transacional em escala, e não há DPA por tenant. Pesquisa de referência (SES + Twilio) anexa ao registro. Pendente antes de código: doc oficial latest, linha no `stack-catalog.md`, aprovação de custo do CFO.
+- **G-CU-SEC:** liberado com aceite de risco do dono. ADR-023 continua bloqueando produção até G-CU-LEGAL fechar.
+- **G-CU-LEGAL:** enviado ao asesor. Bloqueia uso produtivo de Computer Use.
+- **LF-44 (licença PolyForm/GPL/AGPL/ESLv2):** enviado ao asesor. Nenhuma dependência nessas licenças até parecer.
+- **`[PENDENTE-ASESOR]`:** continuam abertos (G-LEGAL-OPS, G-LEGAL-COBRANZA, G-LEGAL-COMMS-HORARIO, G-COMMS-RETENCION, G-LEGAL-MKT, G-DPA-BIO, G-DPA-REC, G-CU-LEGAL, G-AGENT-OPS, LF-44). Parecer jurídico não é decidido por código nem por este registro.
+- **LF-42:** fora do escopo desta sessão, a pedido do dono.
+- **G-COMPLIANCE-AUDIT:** não decidido nesta sessão (depende de Legal + CTO).
