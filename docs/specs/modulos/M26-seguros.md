@@ -1,78 +1,260 @@
 # M26 Seguros y riesgos (pólizas, siniestros, renovaciones): spec técnica
-Status: `spec-only` (sem implementação; só aparece como obligation fixture SEGURO)
 
-Gates:
-- G-LEGAL-OPS: abierto (`docs/programa/critico-consolidado.md:43`); o doc M26 também o cita (`modulo-seguros-riesgos.md:47`). Divergência: o gate lista "GA M22, M25", sem M26. Revisão de abogado pendente.
-- G-TENANT: abierto; bloqueia GA E1–E6 (`critico-consolidado.md:80`).
-- Sem gate próprio para M26 em `critico-consolidado.md`. Catálogo (M26, E6 ext.) não lista gate.
+Status de evidência: `spec-only`. Nenhuma tabela, rota, contrato ou tela de M26 existe no repo; só aparece a obligation fixture `obl-001` com `area: SEGURO` (seção 9).
+Status de preparação: `bloqueado` (D-2 comissão de corretagem e D-5 gate pendentes; Q-2 exigências legais com asesor; G-LEGAL-OPS e G-TENANT abertos).
+Jurisdição: `CO` (fase atual). O núcleo é neutro: nenhuma constante de país no código; regras de vigência, exigências de seguro, comissões e textos legais entram como dado (`country_pack`, `jurisdiction_rule`).
 
-Fontes:
-- [modulo-seguros-riesgos.md](../../product/modulo-seguros-riesgos.md): `module_id: M26`, `capa: B-C`, `prioridad_demo: P2`.
-- [catalogo-modulos.md](../../programa/catalogo-modulos.md) Tabla maestra, M26 (linha 63): Pólizas, siniestros, renovaciones; Web; P2; E6 ext.
-- Relacionados: M21, M23, M24, M22, M13, M44.
+Fontes: [modulo-seguros-riesgos](../../product/modulo-seguros-riesgos.md) (`module_id: M26`, `capa: B-C`, `prioridad_demo: P2`), [catalogo-modulos](../../programa/catalogo-modulos.md) (M26, linha 63; E6 ext., linha 109), [critico-consolidado](../../programa/critico-consolidado.md), [analise-receitas-condominio](../../programa/analise-receitas-condominio.md) (R10, linha 24; D-R6, linha 48), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), [indice-modulos-gestion-conjunto](../../product/indice-modulos-gestion-conjunto.md), debates [legal](../../programa/debates/debate-legal.md) (l.211) e demais papéis na seção 11.
 
-## Escopo
-Entra (spec): registro de pólizas (aseguradora, número, cobertura, vigencia, prima, deducible); alertas de renovación a 90, 60 y 30 días; registro de siniestros; matriz de riesgos.
+## 1. Escopo
 
-Não entra nesta fase:
-- Cálculo de cobertura o garantía de cobertura (o doc proíbe prometerla).
-- Cotización de seguros (fora de escopo, ver doc).
-- Pólizas de proveedores (ficam em M24, com referencia a M26).
+Entra (planejado):
+- Registro de pólizas por copropiedad: aseguradora, número, tipo (todo riesgo, responsabilidad civil, ascensor, directores y administradores, outros), cobertura resumida, vigencia (`start_date`, `end_date`), prima e deducible.
+- Vínculo de cada póliza com activos de M23 y, quando aplica, con proveedores de M24 (solo lectura de estado).
+- Alertas de renovación a 90, 60 y 30 días antes de `end_date` (`modulo-seguros-riesgos.md` §2).
+- Renovación como nuevo registro, preservando el histórico.
+- Registro de siniestros (`claims`) vinculados a una póliza, con incidente de M21 de origen y estado informado por la aseguradora.
+- Matriz de riesgos ligera (riesgo × probabilidad × impacto; plan de mitigación; revisión anual por el consejo).
+- Póliza vencida sin renovación genera obligación en M44 (`SEGURO`).
 
-Público: administración y consejo.
-Shell: DB-B/DB-D não atribuído a M26 em `catalogo-modulos.md`. Não invento.
+No entra en esta fase:
+- Cálculo, interpretación o promesa de cobertura. Sin interpretar exclusiones en UI (`modulo-seguros-riesgos.md:48`).
+- Cotización de seguros (ver D-1; tarea de M11 «cotizar renovación» en conflicto).
+- Intermediación con aseguradoras y comparador de mercado (el producto declara «no es correduría ni comparador»; `modulo-seguros-riesgos.md:14`).
+- Pólizas de proveedores como registro propio: M24 guarda el documento y M26 registra la póliza (D-6).
+- Implementación de comisión de corretagem antes de D-2.
 
-## Atores e permissões
-- Real: não há rota de M26.
-- Planejado: administración registra pólizas; consejo recibe alertas (roles não definidos no doc). Não implementado.
+Público: administración (Administrador PH, Contador), consejo y director de administradora (`modulo-seguros-riesgos.md:18-23`).
+Shell: não atribuído em `catalogo-modulos.md`; pergunta em Q-6.
 
-## Capacidades (lista numerada, cada uma testável)
-1. Planejado: registrar `Policy` con aseguradora, número, cobertura, vigencia (`start`, `end`), prima y deducible.
-2. Planejado: alerta de renovación a 90, 60 y 30 días antes de `end`.
-3. Planejado: registrar `Claim` (siniestro) vinculado a una `Policy`.
-4. Planejado: matriz de riesgos por área.
-5. Planejado: renovación crea un nuevo registro de `Policy`, sin sobrescribir la anterior.
-6. Planejado: póliza vencida sin renovación genera obligación en M44 (`SEGURO`).
+## 2. Bloqueios
 
-## Modelo de dados
-- Real: sem tabela. `apps/api/src/db/schema.ts` sem entidades de seguro.
-- Fixture: `obl-001` "Renovación póliza todo riesgo" com `area: SEGURO` (`apps/api/src/modules/domain/dev-fixtures.ts:174-191`). Não é entidade de M26; só obligation.
-- Enum `area` de obligation inclui `SEGURO` (`dev-fixtures.ts:32-39`; `packages/contracts/src/operations.ts:3-12`).
-- Planejado (doc): `Policy`, `Claim`, `RiskMatrix`. Sem schema.
+| Gate / decisão | Estado (fonte) | Bloqueia | Fonte |
+| --- | --- | --- | --- |
+| G-LEGAL-OPS | `abierto` (`critico-consolidado.md:43`); GA M22, M25; Legal + CPO | copy de reclamación y alertas; registro de siniestros sin revisión legal. El producto lo cita (`modulo-seguros-riesgos.md:47`), el gate no (D-5) | [critico-consolidado](../../programa/critico-consolidado.md) |
+| G-TENANT | `en progreso` (`critico-consolidado.md:25`, `:80`); `abierto` en `:327` (conflito interno, mismo caso que M24 C-6) | toda tabla con `coproperty_id`; RLS fail-closed | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
+| G-OBLIGATIONS-CAL | `doc cumplido` (`critico-consolidado.md:49`); GA jobs E5; Legal + Ops | alerta y obligación `SEGURO` en M44 | [M44](M44-calendario-obligaciones.md) |
+| G-COMMS-PLATFORM | `propuesto` (`critico-consolidado.md:75`); ADR-020 | envío de alertas por M6; outbox y preferencias | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) |
+| G-COMPLIANCE-AUDIT | `en progreso` (`critico-consolidado.md:79`); GA M34 | log append-only de cambios de póliza y de comisión; declaración de conflicto de interés (D-2) | [M34](M34-compliance.md) |
+| G-FISC | `en progreso` (`critico-consolidado.md:31`) | causación de prima en M13 (fuera de esta spec) | [M13](M13-fiscal-contabilidad.md) |
+| G-ACCOUNTABILITY | `doc cumplido` (`critico-consolidado.md:72`); GA M32 | aprobación de renovación o cambio de aseguradora por acta (D-3) | [M10](M10-asambleas.md) |
+| Pacote de país CO (D-J1) | `pendente CEO` (ver M24 §2) | `country_pack`, `jurisdiction_rule` de exigencias de seguro y de comisión | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) §9 |
 
-## API e contratos
-- Não implementado. Nenhuma rota `/v1/policies`, `/v1/claims` em `apps/api/src/app.ts`.
-- Contratos: não existe `packages/contracts/src/policies.ts`.
+Gates de M26 próprio: nenhum (catálogo M26 coluna Gate `—`, linha 63). Conflito de fonte registrado em D-5.
 
-## Integrações e eventos
-- Planejado: M21 (áreas conjuntas), M23, M24 (pólizas de proveedores), M22, M13 (prima como gasto), M44 (vencimientos a calendario).
-- Eventos de alerta: não implementados.
+## 3. Atores e permissões
 
-## Estado real no repo (evidência)
-- Sem código de M26. Grep em `apps/api/src` e `apps/web/src` por "poliza|seguro|policy|claim": só aparece `obl-001` e a enum `SEGURO`.
-- Doc `modulo-seguros-riesgos.md` define o modelo; não há front matter de gate além de G-LEGAL-OPS (l.47).
+Papéis reais: `apps/api/src/auth/roles.ts:6-19` (`admin_ph`, `director`, `accountant`, `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`, `revisor_fiscal`, `porteria`, `staff`, `residente`, `copropietario`, `platform_operator`). Não existe papel de seguros. `COUNCIL_SHELL_ROLES` em `:25`; `FISCAL_OVERSIGHT_ROLES` em `:32`.
 
-## Critérios de aceite para desenvolvimento
-1. Teste: póliza sin `end` o sin `prima` devuelve 400.
-2. Teste: `end` anterior a `start` devuelve 400.
-3. Teste: alerta se emite exactamente a 90, 60 y 30 días antes de `end`.
-4. Teste: renovación crea nueva `Policy` y mantiene la anterior (historial).
-5. Teste: copy de alerta no contiene promesa de cobertura (revisión de texto, no de cálculo).
-6. Teste: `Claim` sin `Policy` activa devuelve 409.
+| Ação | admin_ph | director | accountant | consejo (presidente, consejero, tesorero, secretario) | revisor_fiscal | residente / copropietario | Observação |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Crear/editar póliza | Sí | Sí | No | No | No | No | Fonte: `modulo-seguros-riesgos.md:20` |
+| Ver pólizas y vencimientos | Sí | Sí | Sí (primas, M13) | Sí | Sí (lectura) | No | Vencimientos sí; comisiones no (ver RN-7) |
+| Aprobar renovación o cambio de aseguradora | No | No | No | Sí, por acta | No | No | Propuesto; D-3 pendente CEO |
+| Abrir siniestro | Sí | Sí | No | No | No | No | Fonte: `modulo-seguros-riesgos.md:20` |
+| Matriz de riesgos: editar | Sí | Sí | No | No | No | No | Revisión anual por consejo (`:43`) |
+| Matriz de riesgos: ver | Sí | Sí | No | Sí | Sí | No | D-7 pendente CEO + Legal |
+| Ver comisiones de corretagem | No | Sí | Sí | Sí, por acta | Sí | No | Bloqueado por D-2 |
 
-## Riscos e dependências
-1. Gate G-LEGAL-OPS abierto y sin vínculo claro con M26 en `critico-consolidado.md`.
-2. Riesgo de promesa de cobertura en copy; revisión legal obligatoria.
-3. Dependência de M44 para el calendario de vencimientos (G-OBLIGATIONS-CAL, doc cumplido).
-4. Dependência de M24 para pólizas de proveedores.
-5. Sin entidades reales: el enum `SEGURO` existe solo en contrato de obligation.
+Nota: `director` = director de administradora (`modulo-seguros-riesgos.md:23`).
 
-## Fuera de escopo nesta fase
-- Cotización de seguros, cálculo de cobertura, intermediación con aseguradoras, pólizas de proveedores (M24).
+## 4. Histórias e regras
 
-## Backlog (IDs `<ID>-<n>`, entregable, épica E0–E6, dependência de gate)
-- M26-1: tabla `policies` con RLS y validación de vigencia. Épica E6. Depende de G-TENANT.
-- M26-2: alertas 90/60/30 vía M44 y M6. Épica E6. Depende de M44 (G-OBLIGATIONS-CAL) y G-LEGAL-OPS.
-- M26-3: registro de `claims` vinculado a `policies`. Épica E6. Depende de M26-1.
-- M26-4: matriz de riesgos. Épica E6. Depende de M26-1.
-- M26-5: revisión legal de copy de alertas y matriz. Épica E0. Depende de G-LEGAL-OPS.
+US-1: Como Administrador PH, registro una póliza con sus datos para tener vigencia y costo visibles.
+US-2: Como Administrador PH y consejo, recibo alertas a 90, 60 y 30 días del vencimiento.
+US-3: Como Administrador PH, renuevo una póliza sin perder el historial de la anterior.
+US-4: Como Administrador PH, abro un siniestro vinculado a la póliza y a un incidente de M21.
+US-5: Como consejo, reviso la matriz de riesgos cada año.
+
+Reglas:
+- RN-1: Póliza exige `insurer_name`, `policy_number`, `policy_kind`, `start_date`, `end_date`, `premium_minor` y `deductible_minor`. Falta de campo → 400. `end_date < start_date` → 400 (validación y `CHECK`).
+- RN-2: Alerta de renovación se emite exactamente en `end_date - 90`, `-60` y `-30` días, calendario `America/Bogota`. Una fila por par (póliza, umbral); repetición del job no duplica.
+- RN-3: Renovación crea nueva póliza con `renewed_from_policy_id`; la anterior queda en `renovada`. Nunca sobrescribe.
+- RN-4: `claims` exige `policy_id` cuja vigência cubra `occurred_on`. Sem póliza vigente nessa data → 409. Isso registra o sinistro; não determina se há cobertura.
+- RN-5: Póliza vencida sem renovação registrada em `end_date` gera obrigação `SEGURO` em M44.
+- RN-6: Textos de alerta, reclamación y matriz se usan solo con plantilla aprobada por Legal (G-LEGAL-OPS). Ningún texto promete cobertura ni interpreta exclusiones.
+- RN-7: Comisión de corretagem (`insurance_commissions`) no se crea ni se muestra antes de D-2. Cuando exista, nunca se muestra a residentes y su registro es append-only con declaración de conflicto (M34).
+- RN-8: Importes en `bigint` (centavos menores), moneda leída del `country_pack`. Prima causada se registra en M13; M26 solo entrega monto y vigencia.
+- RN-9: Estados de póliza propuestos: `vigente`, `por_vencer` (dentro de 90 días), `vencida`, `renovada`, `cancelada`. Estados no vienen de fuente; ver D-4.
+
+## 5. Modelo de dados
+
+Todas las tablas: `id uuid pk`, `coproperty_id uuid not null` (tenant, RLS), `country_code char(2) not null` cuando hay regla o valor de jurisdicción, `created_at timestamptz`, `created_by uuid`. Estado real: ninguna existe (seção 9). Nombres planeados en inglés.
+
+| Tabla (planeada) | Campos principales | Notas |
+| --- | --- | --- |
+| `policies` | `insurer_name`, `policy_number`, `policy_kind`, `coverage_summary`, `start_date date`, `end_date date`, `premium_minor bigint`, `deductible_minor bigint`, `currency_code char(3)`, `status`, `renewed_from_policy_id uuid null` | `CHECK (end_date >= start_date)`; índice `(coproperty_id, end_date)`. Enum `policy_kind` como dato de pack |
+| `policy_assets` | `policy_id`, `asset_id` (M23) | Un activo puede tener varias pólizas |
+| `policy_alerts` | `policy_id`, `threshold_days smallint` (90, 60, 30), `sent_at` | `UNIQUE (policy_id, threshold_days)`; idempotencia de RN-2 |
+| `claims` | `policy_id`, `incident_id null` (M21), `asset_id null` (M23), `insurer_claim_number`, `occurred_on date`, `description`, `insurer_status`, `amount_claimed_minor bigint`, `amount_paid_minor bigint null` | RN-4; `insurer_status` propuesto |
+| `claim_documents` | `claim_id`, `document_id` (M16) | Reclamación, peritaje, pago |
+| `risk_matrix_items` | `area`, `risk_description`, `probability smallint`, `impact smallint`, `mitigation_plan`, `review_due_on date`, `owner_user_id` | Escala 1–5 propuesta [INFERÊNCIA]; sin fuente de escala |
+| `insurance_commissions` | `policy_id`, `broker_name`, `commission_minor bigint`, `disclosed_at`, `council_act_id` (M10) | Bloqueada por D-2; sin `commission_rate` hasta D-2 |
+
+Índices: `policies(coproperty_id, end_date)` para alertas; `claims(coproperty_id, policy_id)`.
+
+## 6. API
+
+Nenhuma rota existe (seção 9). Propuesta, con `Idempotency-Key` en toda escritura que mueve importes (`premium_minor`, `amount_*`, `commission_minor`), como en M24 §6.
+
+| Método | Ruta planeada | Idempotency-Key | Papel (ver §3) | Respuesta de error |
+| --- | --- | --- | --- | --- |
+| POST | `/v1/policies` | Sí | admin_ph, director | 400 (RN-1) |
+| GET | `/v1/policies?cursor=` | No | admin_ph, director, accountant, consejo, revisor_fiscal | — |
+| GET | `/v1/policies/:id` | No | idem | 404 fuera de tenant |
+| POST | `/v1/policies/:id/renewals` | Sí | admin_ph, director; consejo por acta (D-3) | 400 (RN-3) |
+| POST | `/v1/claims` | Sí | admin_ph, director | 409 (RN-4) |
+| GET | `/v1/claims?policy_id=` | No | admin_ph, director, consejo | — |
+| GET | `/v1/risk-matrix-items` | No | admin_ph, director, consejo, revisor_fiscal | — |
+| PUT | `/v1/risk-matrix-items/:id` | No | admin_ph, director | 400 |
+| POST | `/v1/policies/:id/commissions` | Sí | bloqueada por D-2 | 409 hasta D-2 |
+
+Paginación: cursor. Sin cálculo de score en lectura (se guarda al escribir).
+
+## 7. Eventos
+
+Planeados con outbox y envelope versionado (ADR-020; G-COMMS-PLATFORM propuesto).
+
+| Evento | Productor | Consumidores | Payload mínimo |
+| --- | --- | --- | --- |
+| `policy.created` | M26 | M34 (audit), M23 (vínculo) | `policy_id`, `coproperty_id`, `country_code` |
+| `policy.renewal_due` | job diario M26 | M6 (aviso), M11 (tarea, ver D-1), M34 | `policy_id`, `threshold_days` (90/60/30) |
+| `policy.expired` | job diario M26 | M44 (obligación `SEGURO`), M34 | `policy_id`, `end_date` |
+| `policy.renewed` | M26 | M34, M44 (cierre de obligación) | `policy_id`, `renewed_from_policy_id` |
+| `claim.opened` | M26 | M34, M22 (si hay disputa, ver `modulo-gestion-juridica.md:64`) | `claim_id`, `policy_id`, `incident_id` |
+| `claim.status_changed` | M26 | M34 | `claim_id`, `insurer_status` |
+| `risk.review_due` | job anual M26 | M6, M34 | `risk_matrix_item_id` |
+| `commission.recorded` | M26 | M34 (conflito); bloqueado por D-2 | `policy_id`, `commission_minor` |
+
+Consumidores idempotentes; cada evento lleva `correlation_id` (ADR-020).
+
+## 8. Requisitos não funcionais
+
+Retenção: `[PENDENTE-ASESOR]` (Q-1). Nenhum prazo é definido aqui.
+Auditoria: log append-only de creación y cambio de póliza, siniestro y comisión (M34; G-COMPLIANCE-AUDIT).
+Fuso e locale: alertas en `America/Bogota`; textos de producto en es-CO; documentación en pt-BR; timestamps en UTC (`timestamptz`), fechas de vigencia `date`.
+Moeda: `*_minor bigint`; moneda del `country_pack` (COP en CO).
+Desempenho: listas paginadas por cursor; job de alerta procesa por lote y por `coproperty_id`; índices de §5.
+Segurança: RLS por `coproperty_id`; 404 fuera de tenant; copy sin datos de persona natural en alerta (Q-3).
+
+Separação Colômbia vs reaproveitável:
+
+| Item | Específico da Colômbia (pacote CO) | Reaproveitável (núcleo LATAM) |
+| --- | --- | --- |
+| Tipos de póliza exigibles para PH | lista en `jurisdiction_rule` (`[PENDENTE-ASESOR]`, Q-2) | `policy_kind` como dato |
+| Régimen de PH (exigencias de seguro, contratación de bienes comunes) | Ley 675 de 2001 `[PENDENTE-ASESOR]` | regra en `jurisdiction_rule` por país |
+| Dados de persona natural (asegurado, beneficiario, propietario) | Ley 1581 de 2012 `[PENDENTE-ASESOR]` (Q-3) | campo `pii_class` en dado |
+| Comisión de corretagem: régimen y límites | regra CO `[PENDENTE-ASESOR]` (Q-5); porcentual en D-2 | `commission_minor` y `broker_name` genéricos |
+| Moeda e fuso | COP, `America/Bogota` | `currency_code`, `timezone` del pack |
+| Fiscal (prima causada, deducibilidad) | M13 e G-FISC, fuera desta spec | — |
+| Integração com corredor ou aseguradora (PDF, API) | adaptador por país (ver §5 de [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md)); hoy só PDF | adaptador de ingesta de documento |
+
+Integrações que tocam documento referenciam [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md).
+
+## 9. Estado real no repo
+
+Verificado com grep em `apps/api/src`, `apps/web/src`, `packages/contracts/src`, `apps/api/db/migrations`:
+- Tabelas: `apps/api/src/db/schema.ts:11` (`managementCompanies`), `:29` (`coproperties`), `:50` (`memberships`). Nenhuma tabela `policies`, `claims`, `risk_matrix_items`, `insurance_commissions`. Migrations `0000_better_auth_core.sql` e `0001_tenant_rls.sql` sem seguros.
+- Rotas: `apps/api/src/app.ts:139` (`GET /v1/obligations`, M44). Nenhuma `/v1/policies` ni `/v1/claims`.
+- Contratos: `packages/contracts/src/` (council, finance, governance, operations, reservations, security, tenant, workforce) sin `policies.ts` ni `claims.ts`. `operations.ts:3-12` (`obligationSchema`; enum `area` en `:8` con `SEGURO`) es de M44, no de M26.
+- Fixture: `apps/api/src/modules/domain/dev-fixtures.ts:37` (tipo `ObligationRecord`, enum `area` con `SEGURO`); `:174-183` (fixture `obl-001`, "Renovación póliza todo riesgo", `area: "SEGURO"` en `:180`). Es obligation, no entidad de M26.
+- RLS: `apps/api/src/tenant/rls.ts:20-29` (`withUserContext`), `:31-` (`withTenantContext`, `coproperty_id`).
+- Papéis: `apps/api/src/auth/roles.ts:6-19`; sin papel de seguros.
+- Web: nenhuma tela de seguros en `apps/web/src`.
+
+Conclusão: `spec-only`. Único código relacionado é a fixture de obligation M44.
+
+## 10. Testes
+
+Planejados (nenhum existe). Mapeados a US/RN. Defeito plausível em cada um.
+
+- T-1 (US-1, RN-1): `POST /v1/policies` sin `end_date` → 400. Defeito: póliza sin vigencia, alerta nunca dispara.
+- T-2 (US-1, RN-1): sin `premium_minor` → 400. Defeito: prima desconocida en reporte.
+- T-3 (US-1, RN-1): `end_date < start_date` → 400. Defeito: vigencia invertida pasa por la capa de API.
+- T-4 (US-2, RN-2): alerta exactamente en `end_date - 90/60/30` en `America/Bogota`; repetir el job no duplica filas. Defeito: alerta duplicada o un día antes/después por zona horaria.
+- T-5 (US-3, RN-3): renovación crea nueva póliza con `renewed_from_policy_id` y deja la anterior en `renovada`. Defeito: sobrescritura del histórico.
+- T-6 (US-4, RN-4): `POST /v1/claims` con `occurred_on` fuera de vigencia → 409. Defeito: siniestro sin póliza vigente registrado.
+- T-7 (RN-5): póliza vencida sin renovación → obligación `SEGURO` en M44. Defeito: vencimiento silencioso.
+- T-8 (RN-6): revisión de textos de alerta y reclamación contra lista de promesas de cobertura (revisión manual Legal, no automatizada). Defeito: copy que promete cobertura.
+- T-9 (RN-8): `premium_minor` y `commission_minor` son `bigint` y se guardan sin redondeo de float. Defeito: pérdida de centavos.
+- T-10 (§6): dos `POST /v1/policies/:id/renewals` con la misma `Idempotency-Key` crean una sola renovación. Defeito: póliza duplicada.
+- T-11 (RN-7, §3): residente y copropietario no leen `insurance_commissions` (RLS + rol). Defeito: exposición de conflicto de interés.
+- T-12 (§3, G-TENANT): póliza de coproperty A no aparece con contexto de coproperty B → 404. Defeito: fuga entre copropiedades.
+
+## 11. Debate e decisões
+
+Debate é simulação, não decisão do CEO. Papéis sem fonte marcados [INFERÊNCIA]. Fontes: [debate-legal](../../programa/debates/debate-legal.md) (l.211, único debate que cita M26 seguros), [debate-cco](../../programa/debates/debate-cco.md) (l.122, comisión de intermediación como princípio), demais debates sem menção a seguros em grep (`debate-cfo`, `debate-coo`, `debate-chro`, `debate-cso`, `debate-cto`, `debate-cpo`, `debate-cmo`, `debate-sd`, `debate-sa`, `debate-dp`, `debate-ccs`, `debate-critic`).
+
+| Papel | Posição (simulação) | Impacto |
+| --- | --- | --- |
+| CEO | Decide D-1, D-2, D-3, D-5, D-6 e D-7. | Decisão, não debate. |
+| CTO | RLS por `coproperty_id` antes de qualquer tabela; `Idempotency-Key` en escrituras con importes; alertas por outbox (ADR-020). | Impacto alto: G-TENANT, G-COMMS-PLATFORM. |
+| SD | Estado de vigencia visible en lista (`por_vencer`, `vencida`); copy de alerta sin promesa. [INFERÊNCIA] | Impacto médio (UX). |
+| SA | Póliza es entidad de L2 (copropiedad); L1 vê agregado de vencimientos. [INFERÊNCIA] | Impacto médio (tenant). |
+| DP | Asegurado y beneficiario son persona natural; contacto mínimo; Ley 1581 [PENDENTE-ASESOR] (Q-3). | Impacto médio. |
+| CPO | Módulo B-C P2 (`modulo-seguros-riesgos.md` frontmatter); no prioriza en demo. | Impacto baixo (prioridad). |
+| CFO | Prima e deducible em `bigint`; prima causada é M13 (G-FISC); comissão sem divulgação não cumpre transparência. | Impacto alto (D-2). |
+| COO | Alertas 90/60/30 a tarea M11 «cotizar renovación» conflita con fuera de escopo (D-1); estado de siniestro con aseguradora sin SLA. | Impacto médio. |
+| CMO | Sem impacto: M26 não é canal de marketing; comisión não sai de campanha. | Motivo: fora do escopo de comunicação. |
+| CHRO | Sem impacto direto: seguros de empleados do conjunto não estão no módulo (M26 é de bienes y responsabilidad del conjunto). [INFERÊNCIA] | Motivo: fora do escopo. |
+| CCO | Comisión de intermediación: GestiaPH factura comisión y conjunto recibe reparto según contrato, sin prometer ingreso mínimo (`debate-cco.md:122`); aplicar a corretagem exige D-2. | Impacto alto (D-2). |
+| CCS | Adopción: administración precisa saber que no hay promesa de cobertura en UI (capacitación). Sem debate próprio de CCS sobre M26. [INFERÊNCIA] | Impacto médio. |
+| CSO | Sem impacto direto: log append-only e RLS são exigidos por G-COMPLIANCE-AUDIT e G-TENANT. | Motivo: segurança coberta pelos gates. |
+| Legal | Textos de reclamación y alertas con plantilla (G-LEGAL-OPS, `debate-legal.md:211`); Ley 675 y régimen de corretaje [PENDENTE-ASESOR] (Q-2, Q-5). | Impacto alto. |
+| Crítico | C-1 comisión oculta de corredor; C-2 alerta de vencimiento sin owner; C-3 cobertura interpretada en UI; C-4 conflito de gate (D-5); C-5 cotización reabre a comparador (D-1). | Impacto alto. |
+
+Decisões:
+- D-1: Tarea de M11 «cotizar renovación» (`modulo-seguros-riesgos.md:34`) × fora de escopo «cotización» desta spec. Estado: `pendente CEO`.
+- D-2: Modelo de comissão de corretagem em seguros coletivos: percentual, destino (conjunto ou GestiaPH), divulgação e aprovação por acta. Fonte: R10 (`analise-receitas-condominio.md:24`), D-R6 (`:48`, "Possível conflito de interesse (M34)"). Estado: `pendente asesor` + CCS + Compliance (M34), e `pendente CEO`. Bloqueia `insurance_commissions`.
+- D-3: Quem aprova renovación y cambio de aseguradora: consejo por acta (`modulo-seguros-riesgos.md:22,34`) ou director/admin_ph. Estado: `pendente CEO`.
+- D-4: Estados de póliza (RN-9) não definidos em fonte. Estado: `pendente CEO` + CPO.
+- D-5: Conflito de gate. `modulo-seguros-riesgos.md:47` cita G-LEGAL-OPS; `critico-consolidado.md:43` lista "GA M22, M25". Estado: `pendente CEO`.
+- D-6: Póliza de proveedor: documento em M24 (`modulo-proveedores-contratos.md:82`) × registro em M26 (`modulo-seguros-riesgos.md:30`). Dependência de Q-4 de M24. Estado: `pendente CEO` + CFO.
+- D-7: Visibilidade de matriz de riesgos y siniestros para residentes. Fonte: produto só atribui a administración y consejo. Estado: `pendente CEO` + Legal.
+
+Objeções:
+- C-1 (Crítico): comisión de corretagem sin divulgación ni acta. Resposta: RN-7 e D-2 bloqueiam; M34 declara conflito.
+- C-2 (Crítico): alerta de vencimiento sin owner nombrado. Resposta: RN-2 + M44 (RN-5) con responsable por `coproperty_id`.
+- C-3 (Crítico): copy interpreta cobertura. Resposta: RN-6 e T-8; G-LEGAL-OPS.
+- C-4 (Crítico): gate de M26 indefinido. Resposta: D-5.
+- C-5 (Crítico): cotización reabre a comparador. Resposta: D-1; fuera de escopo §1.
+
+## 12. Perguntas abertas
+
+| ID | Pergunta | Dono | Prazo |
+| --- | --- | --- | --- |
+| Q-1 | Prazo de retenção de pólizas, siniestros y expedientes de siniestro, en Colombia. | Asesor legal CO | antes de E6 |
+| Q-2 | Quais pólizas são exigíveis à PH e com quais mínimos, conforme Ley 675 de 2001 e reglamento. | Asesor legal CO + Legal | antes do piloto |
+| Q-3 | Tratamiento de datos de asegurado, beneficiario y propietario en siniestro, conforme Ley 1581 de 2012. | Legal + DP | antes de E6 |
+| Q-4 | Póliza de proveedor vencida: solo alerta o también bloquea nueva OC (pregunta de M24, depende de M26-2). | CFO + Legal | antes de E4 ext. |
+| Q-5 | Régimen de corretaje y comisiones de seguros aplicable en Colombia (límites, divulgación, entidad reguladora). | Asesor legal CO + CCS | antes de D-2 |
+| Q-6 | M26 entra no catálogo com shell DB-B/DB-D ou sem shell atribuído (`catalogo-modulos.md` não atribui shell a M26). | CEO + CPO | antes de E6 |
+
+## 13. Riscos
+
+- R-1: Copy que promete cobertura. Mitigação: RN-6, T-8 e G-LEGAL-OPS.
+- R-2: Conflito de interesse por comissão de corretagem. Mitigação: D-2 bloqueia; RN-7; declaração M34.
+- R-3: Vencimiento de póliza sin aviso. Mitigação: RN-2, RN-5, T-4 e T-7.
+- R-4: Fuga de dados de póliza entre copropiedades. Mitigação: RLS (T-12) e G-TENANT.
+- R-5: Alertas dependen de G-COMMS-PLATFORM (`propuesto`). Mitigação: fase de alerta só en M44 hasta ADR-020 aceito.
+
+## 14. Fora de escopo
+
+- Cotización, cálculo o garantía de cobertura, interpretación de exclusiones (D-1; RN-6).
+- Intermediación con aseguradoras, comparador de mercado, integración API con aseguradora.
+- Pólizas de proveedores como documento (M24, M16) (D-6).
+- Implementación de comisión antes de D-2.
+- Prima causada y contabilización (M13, G-FISC).
+- Personal y ARL (módulo de personal).
+
+## 15. Backlog
+
+| ID | Épica | Item | Gate |
+| --- | --- | --- | --- |
+| M26-1 | E6 ext. | Tabelas `policies` e `policy_assets` com RLS por `coproperty_id`, `country_code` e `CHECK` de vigencia (RN-1). | G-TENANT |
+| M26-2 | E6 ext. | Job de alerta 90/60/30 e obligação `SEGURO` em M44 (RN-2, RN-5), idempotente. | G-OBLIGATIONS-CAL, G-COMMS-PLATFORM, G-LEGAL-OPS |
+| M26-3 | E6 ext. | `claims` e `claim_documents` com validação de vigencia (RN-4). | G-TENANT, M26-1 |
+| M26-4 | E6 ext. | `risk_matrix_items` e revisão anual (`risk.review_due`). | G-TENANT, M26-1 |
+| M26-5 | E0 | Revisão legal de copy de alertas, reclamación y matriz (RN-6, T-8). | G-LEGAL-OPS |
+| M26-6 | E0 | Decidir D-1, D-3, D-4, D-5 e D-7; registrar em `catalogo-modulos.md` (Q-6). | G-SCOPE |
+| M26-7 | E6 ext. | `insurance_commissions` e `commission.recorded` (RN-7). | D-2, G-COMPLIANCE-AUDIT, G-LEGAL-OPS |

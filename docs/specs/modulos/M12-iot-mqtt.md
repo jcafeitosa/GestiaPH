@@ -1,87 +1,375 @@
-# M12 IoT / MQTT: spec técnica
-Status: `spec-only` — no hay cliente MQTT, agente edge, adaptador OEM, tópico ni ruta de dispositivo en código. Evidencia de infraestructura: contenedor de broker en `compose.yaml:35-39` y `infra/mqtt/mosquitto.conf:1-2` (`listener 1883`, `allow_anonymous true`, sin TLS ni ACL), sin consumidor en la API (`MQTT_BROKER` aparece en `compose.yaml:61` pero `apps/api/src/env.ts:8-30` no lo lee).
+# M12 — IoT / MQTT (control de acceso hardware y eventos de dispositivos)
 
-Gates:
-- G-HW-OEM: `en progreso`, bloquea escritura E2 y GA E6 (`docs/programa/critico-consolidado.md:34`, mapa E2 en línea 148). Acta lab H1 no ejecutada: `docs/programa/acta-lab-h1-hardware.md:7` ("laboratorio no montado aún").
-- G-TENANT: `en progreso`, exige prefijo de tenant en MQTT (`critico-consolidado.md:25`).
-- G-OPS: `en progreso`; runbook MQTT borrador (`docs/ops/runbook-porteria-mqtt.md:3`). El producto cita `G-OPS-02` (MQTT caído) en `docs/product/departamento-administrativo-operaciones.md:59`, ID ausente de la tabla canónica.
+**Estado de evidencia:** `spec-only` (sin cliente, ruta, tabla ni topic MQTT implementados en `apps/` ni `packages/`).
+**Estado de preparación:** `bloqueado` (G-HW-OEM, G-TENANT y G-STAGING abiertos; D5 MQTT sin ratificación de ejecución).
+**Jurisdicción:** Colombia (CO), fase actual. Diseño reutilizable para otros países de LatAm (excepto Brasil).
+**Épica:** E2. **Dueños:** CTO + Integraciones (G-HW-OEM), CTO (broker y ACL).
+**Estado de origen:** M12 consta en `catalogo-modulos.md:49` como "IoT / MQTT", área `hardware, blueprint`, dependencia `API + Campo`, E2.
 
-Fontes:
-- [modulo-control-acceso-hardware.md](../../product/modulo-control-acceso-hardware.md) (arquitectura lógica, Access Service, adaptadores).
-- [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md) (matriz OEM, tópicos MQTT, SyncJob).
-- [ADR-004](../../architecture/adr/ADR-004-access-oem-adapters.md), [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md).
-- [catalogo-modulos.md](../../programa/catalogo-modulos.md) fila M12 (línea 49; "API + Campo", demo story, E2).
-- Conflicto de IDs: el catálogo usa M25 y M26 para "edge acceso" y "MQTT producción" (líneas ~ 251–253) mientras el doc de hardware usa INT-M25/INT-M26.
+Fuentes principales: [modulo-control-acceso-hardware.md](../../product/modulo-control-acceso-hardware.md), [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md), [ADR-004](../../architecture/adr/ADR-004-access-oem-adapters.md), [decisoes-pendentes-integracoes.md](../../programa/decisoes-pendentes-integracoes.md), [judge-avaliacao-decisoes.md](../../programa/judge-avaliacao-decisoes.md) (D5).
 
-## Escopo
-- Dentro: modelo normalizado `Device`, `Door`, `Credential`, `AccessEvent`; adaptadores OEM; agente edge opcional; broker MQTT con ACL por tenant; comandos de apertura auditados; health de dispositivos.
-- Fuera de esta fase: certificación de cualquier OEM sin acta lab; biometría activa (G-DPA-BIO); integración de citofonía (M15 modo B depende de M12).
-- Público: operación de portería (P-CAM) y administrador (P-ADM). Shell: API + App Campo.
+---
 
-## Atores y permisos
-- Planeado: administrador PH configura dispositivos y puertas; portería solicita apertura remota con motivo; CSO lee eventos (RACI en `modulo-seguridad-conjunto.md`, sección "RACI").
-- RBAC real: no hay rutas de dispositivos. Sin rol de operador de hardware en `apps/api/src/auth/roles.ts:6-17`.
-- Credenciales de dispositivos y API keys: "solo servidor" (producto), no implementado.
+## 1. Escopo
 
-## Capacidades
-1. Registrar dispositivo (marca, modelo, IP/VLAN, puerta asociada). No implementado.
-2. Catálogo de puertas/zonas con mapeo lógico. No implementado.
-3. Recibir eventos de acceso por webhook (`POST /v1/webhooks/access/:vendor`) o por MQTT. No implementado.
-4. Publicar comandos `gestiaph/{coproperty_id}/access/command/{door_id}` para apertura remota con motivo. No implementado.
-5. Publicar health `gestiaph/{coproperty_id}/access/health/{device_id}` y alarma `.../security/alarm/{device_id}`. No implementado.
-6. Dedupe de eventos por `(device_id, vendor_event_id)`. No implementado.
-7. Cola `SyncJob` con estados `pending | in_progress | succeeded | failed | dead_letter`. No implementado.
-8. Lista negra propagada a lectores y revocación con confirmación por dispositivo. No implementado.
+**Dentro de M12:**
 
-## Modelo de dados
-- Sin tabla. `apps/api/src/db/schema.ts` sólo tiene `managementCompanies`, `coproperties`, `memberships` (`schema.ts:11,29,50`).
-- Sólo rastro: `WorkTask.source_type` admite `"mqtt"` (`apps/api/src/modules/domain/dev-fixtures.ts:79`) y `packages/contracts/src/workforce.ts:15`. No hay productor.
-- Entidades de diseño (no implementadas): `Device`, `Door`, `Credential`, `AccessEvent`, `SyncJob` (`integracion-hardware-acceso.md`).
+1. Registro de dispositivos (lectores, controladores de puerta, sensores) por `coproperty_id`.
+2. Ingesta de eventos de acceso desde el edge agent y desde webhooks de fabricante, con deduplicación.
+3. Apertura remota de puerta con motivo obligatorio y bitácora inmutable.
+4. Sincronización de credenciales y listas (negras/blancas) hacia el dispositivo, con reintentos.
+5. Heartbeat y detección de lector fuera de línea (`equipment_failure`).
+6. Broker MQTT con autenticación, ACL por tenant y TLS/mTLS (planeado; hoy no cumple, ver §9).
+7. Adaptadores de fabricante H1: ZKTeco (PUSH) y Hikvision (ISAPI), condicionados a acta de lab (ver §2).
+8. Handoff de eventos a M21 (puerta forzada, alarma perimetral, equipo caído) y a M15 (apertura post-llamada).
 
-## API e contratos
-- No implementado (ruta prevista por el doc, sin código en `apps/api/src/app.ts`): `GET /v1/coproperties/:id/access/devices`, `POST /v1/access/sync/trigger`, `POST /v1/access/visitors/:id/provision`, `POST /v1/access/doors/:id/unlock`, `GET /v1/access/events`, `POST /v1/webhooks/access/:vendor`.
-- Real y ajeno a M12: `POST /v1/webhooks/wompi` (`apps/api/src/app.ts:185`).
-- Directorios previstos `apps/api/src/access/` y `apps/access-agent/`: no existen (verificado).
-- Contratos: "no implementado" en `packages/contracts/src/`.
+**Fuera de M12:** biometría activa (G-DPA-BIO, §14), OEM no certificados (Dahua, HID, Suprema, backlog H2–H4), reloj de asistencia (M39), intercom VoIP (M15), QR/NFC de rondas (M21, E2), cobro o facturación.
 
-## Integraciones e eventos
-- Tópicos previstos (diseño): `gestiaph/{coproperty_id}/access/event/{device_id}`, `.../access/command/{door_id}`, `.../access/health/{device_id}`, `.../security/alarm/{device_id}`, `.../attendance/...`, `.../indoor/{player_id}/health` (`integracion-hardware-acceso.md:134-136`).
-- Consumidores previstos: M3 (visitante), M21 (alarma, puerta forzada → incidente `intrusion`), M15 (apertura post-llamada), M20 (health de reproductores), M39 (asistencia).
-- Broker real: sin ACL, anónimo, sin TLS (`infra/mqtt/mosquitto.conf:1-2`). Prohibido para producción.
+**Estado de implementación:** no existe. Todo lo descrito en §5–§7 es planeado.
 
-## Estado real no repo (evidência)
-- `compose.yaml:35-39` servicio `mqtt` con volumen `infra/mqtt/mosquitto.conf`.
-- `compose.yaml:61` `MQTT_BROKER` en servicio `api`; `apps/api/src/env.ts:8-30` no lo consume.
-- `grep -i mqtt apps/api/src packages` sólo devuelve `dev-fixtures.ts:79` y `workforce.ts:15`.
-- `docs/engineering/integracion-hardware-acceso.md:242,245`: "Hoy: diseño solamente".
-- Matriz OEM: ZKTeco y Hikvision marcadas "Certificado" en el doc (`integracion-hardware-acceso.md:22-24`), pero `acta-lab-h1-hardware.md:7` indica laboratorio no montado; la marca no está certificada.
+---
 
-## Critérios de aceite para desenvolvimento
-1. Broker en producción rechaza conexiones anónimas y usa TLS (test de integración con cliente sin credenciales debe fallar).
-2. Un cliente del tenant A no puede suscribirse ni publicar en `gestiaph/<tenant-B>/#` (test ACL).
-3. Evento duplicado con mismo `(device_id, vendor_event_id)` se persiste una vez.
-4. `POST` de apertura sin motivo responde 400 y genera registro de bitácora inmutable.
-5. Dispositivo sin heartbeat durante la ventana configurada genera alerta `equipment_failure` (test de temporizador).
-6. Latencia de evento a UI medida en acta lab; ningún SLA de "< 5 s" se da por cumplido sin medición (KPI-S5 de M21 es meta).
+## 2. Bloqueios
 
-## Riscos e dependências
-1. G-HW-OEM abierto de facto: sin acta lab firmada no hay OEM certificado ni escritura en E2.
-2. Broker sin ACL/TLS en compose: riesgo de fuga entre conjuntos (G-TENANT).
-3. Conflicto de IDs M25/M26 con INT-M25/INT-M26 y con catálogo de integraciones.
-4. Credenciales de dispositivos sin gestión de secretos definida.
-5. Dependencia de G-OPS para modo degradado manual de portería.
+| Gate / ADR / decisão | Estado | Efeito no M12 | Fonte | Dono |
+| --- | --- | --- | --- | --- |
+| **G-HW-OEM** | `en progreso` (falta lab) | Bloquea escritura/apertura en GA y certificación de OEM | [critico-consolidado.md:34](../../programa/critico-consolidado.md), [judge:32](../../programa/judge-avaliacao-decisoes.md) | Integraciones + CTO |
+| **G-TENANT** | `en progreso` (falta RLS integrado y prefijo Redis/MQTT) | Bloquea modelo de datos y ACL por tenant | [critico-consolidado.md:25](../../programa/critico-consolidado.md), `:80`, `:127` | CTO |
+| **G-STAGING** | `abierto` | Staging sin listener anónimo y con TLS desde primer deploy nombrado | [critico-consolidado.md:26](../../programa/critico-consolidado.md), [judge:152](../../programa/judge-avaliacao-decisoes.md) | CTO + Ops |
+| **G-OPS** | `en progreso` (runbook borrador) | Modo degradado y apertura manual cuando el broker cae | [critico-consolidado.md:33](../../programa/critico-consolidado.md), [runbook-porteria-mqtt.md](../../ops/runbook-porteria-mqtt.md) | CMO + Ops |
+| **G-DPA-BIO** | `abierto` | Biometría OFF por defecto; sin activación | [critico-consolidado.md:71](../../programa/critico-consolidado.md) | Legal + CPO |
+| **ADR-001** (RLS multi-tenant) | `accepted` | Fuente de la clave de tenant; no cubre MQTT (ver D-7) | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) | CTO |
+| **ADR-004** (adaptadores OEM) | `accepted` (CEO), implementación condicionada a G-HW-OEM | Define MQTT de producción: auth por agente, ACL por `coproperty_id`, sin `allow_anonymous` | [ADR-004:16-17](../../architecture/adr/ADR-004-access-oem-adapters.md) | CTO |
+| **D5 MQTT producción** | Aprobado por Judge; ejecución pendiente CTO | Sin anónimo + ACL deny-by-default antes del primer edge real o piloto M12 (lo que ocurra primero) | [decisoes-pendentes-integracoes.md:14](../../programa/decisoes-pendentes-integracoes.md), [judge:147-158](../../programa/judge-avaliacao-decisoes.md) | CTO |
+| **Acta lab H1** | `aguardando_lab` | Sin medición de latencia ni certificación; H1-T6 (ACL) no ejecutado | [acta-lab-h1-hardware.md:7,17-18,66-71](../../programa/acta-lab-h1-hardware.md) | Integraciones |
+| **G-OPS-02** | Citado sin registro | Ver D-10: `departamento-administrativo-operaciones.md:59` cita G-OPS-02 y `critico-consolidado.md` no lo tiene | [departamento-administrativo-operaciones.md:59](../../product/departamento-administrativo-operaciones.md) | Crítico |
 
-## Fora de escopo nesta fase
-- Certificación comercial de OEM; sin acta, ninguna marca puede declararse "soportada".
-- Reconocimiento facial/huella en dispositivo (G-DPA-BIO).
-- LPR vehicular (P3).
-- Reloj biométrico de asistencia completo (M39).
+---
 
-## Backlog (IDs `<ID>-<n>`)
-- M12-1: acta lab H1 ejecutada con firmware y medición (E2; depende G-HW-OEM; sin esto no hay código de escritura).
-- M12-2: modelo `devices`, `doors`, `credentials`, `access_events` con RLS (E2; depende G-TENANT).
-- M12-3: Mosquitto con TLS, ACL por `coproperty_id` y prueba de fuga (E2; depende G-TENANT, G-HW-OEM).
-- M12-4: `apps/api/src/access/` con adaptador ZKTeco H1 y `SyncJob` (E2; depende M12-1).
-- M12-5: webhook `POST /v1/webhooks/access/:vendor` con dedupe (E2; depende M12-2).
-- M12-6: comando de apertura auditado y bitácora inmutable (E2; depende M34, G-OPS).
-- M12-7: heartbeat y alerta `equipment_failure` (E2 ext.; depende M12-3).
+## 3. Atores e permissões
+
+Matriz planeada. Roles según `apps/api/src/auth/roles.ts:6-20` (existentes). Roles marcados como **(propuesto)** no existen en el código (ver D-8).
+
+| Acción | platform_operator | director | admin_ph | porteria | supervisor_seguridad (propuesto) | staff | residente | copropietario |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Ver dispositivos y estado | Sí (solo infra) | Sí | Sí | Sí (lectura) | Sí | No | No | No |
+| Registrar / editar dispositivo | No | No | Sí | No | No | No | No | No |
+| Disparar sincronización de credenciales | No | No | Sí | No | No | No | No | No |
+| Apertura remota con motivo | No | No | Sí | Sí (propuesto, ver Q-3) | Sí | No | No | No |
+| Ver eventos de acceso | No | Sí | Sí | Sí (últimos eventos) | Sí | No | No | No |
+| Cerrar alerta `intrusion` / `equipment_failure` | No | No | Sí | No | Sí | No | No | No |
+| Operar broker, ACL y certificados | Sí (solo infraestructura) | No | No | No | No | No | No | No |
+| Acceder a datos de biometría | No | No | No | No | No | No | No | No (OFF, G-DPA-BIO) |
+
+Nota: `platform_operator` opera el broker sin acceder a datos de tenant (propuesto; ver D-7).
+
+---
+
+## 4. Histórias e regras
+
+### Historias de usuario
+
+- **US-1** Como admin PH, registro un lector y una puerta por `coproperty_id`, para ver su estado. Fuente: [modulo-control-acceso-hardware.md:47-61](../../product/modulo-control-acceso-hardware.md).
+- **US-2** Como porteria, abro una puerta con motivo obligatorio, para que quede bitácora del hecho. Fuente: [modulo-control-acceso-hardware.md:47-61](../../product/modulo-control-acceso-hardware.md), [:119-128](../../product/modulo-control-acceso-hardware.md).
+- **US-3** Como supervisor de seguridad, recibo puerta forzada y lector fuera de línea como alerta, para actuar en M21. Fuente: [modulo-seguridad-conjunto.md:43-46,58](../../product/modulo-seguridad-conjunto.md).
+- **US-4** Como admin PH, sincronizo credenciales y listas negras, para que el bloqueo llegue al lector en tiempo acotado. Fuente: [modulo-control-acceso-hardware.md:133](../../product/modulo-control-acceso-hardware.md), [acta-lab-h1-hardware.md:24-26](../../programa/acta-lab-h1-hardware.md).
+- **US-5** Como sistema, rechazo eventos de un tenant hacia otro, para cumplir aislamiento. Fuente: [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md), [acta-lab-h1-hardware.md:66-71](../../programa/acta-lab-h1-hardware.md) (H1-T6).
+
+### Reglas de negocio
+
+- **RN-1** Todo topic MQTT lleva `coproperty_id`: `gestiaph/{coproperty_id}/#`. Un agente solo publica y suscribe en su propio prefijo. Fuente: [ADR-004:16](../../architecture/adr/ADR-004-access-oem-adapters.md), [judge:154](../../programa/judge-avaliacao-decisoes.md).
+- **RN-2** Producción y staging: sin conexión anónima; ACL deny-by-default; certificado o mTLS por edge agent. Fuente: [judge:151-156](../../programa/judge-avaliacao-decisoes.md), [integracion-hardware-acceso.md:65](../../engineering/integracion-hardware-acceso.md) (G-HW-3), `:140`.
+- **RN-3** Apertura remota sin motivo → rechazo 400 y ningún comando publicado. Fuente: [modulo-control-acceso-hardware.md:47-61](../../product/modulo-control-acceso-hardware.md) (versión anterior de M12, criterio de aceptación).
+- **RN-4** Eventos se deduplican por `(device_id, vendor_event_id)`. Fuente: [integracion-hardware-acceso.md:13](../../engineering/integracion-hardware-acceso.md).
+- **RN-5** Comandos de apertura y provisión son idempotentes por `Idempotency-Key`. Fuente: propuesta; ver D-11.
+- **RN-6** La bitácora de apertura es inmutable. Fuente: [modulo-control-acceso-hardware.md:119-128](../../product/modulo-control-acceso-hardware.md).
+- **RN-7** Biometría OFF por defecto; activación exige cierre de G-DPA-BIO. Fuente: [modulo-control-acceso-hardware.md:119-128](../../product/modulo-control-acceso-hardware.md), [critico-consolidado.md:71](../../programa/critico-consolidado.md).
+- **RN-8** Lector sin heartbeat genera `equipment_failure` para M21. Fuente: [modulo-seguridad-conjunto.md:46,58](../../product/modulo-seguridad-conjunto.md). Umbral de tiempo: ver Q-4.
+- **RN-9** Retención de eventos de acceso: `[PENDENTE-ASESOR]`. Valor como dato en `jurisdiction_rule` (CO). Ver Q-1.
+
+---
+
+## 5. Modelo de dados
+
+Todas las tablas son **planeadas**. Clave de tenant: `coproperty_id` con RLS según [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md). `country_code` se guarda donde hay regla o valor de jurisdicción (devices, puertas, eventos, reglas).
+
+| Tabla | Columna | Tipo | Nulo | PII | Notas |
+| --- | --- | --- | --- | --- | --- |
+| `device` | `id` | uuid | No | No | PK |
+| | `coproperty_id` | uuid | No | No | Clave de tenant (RLS) |
+| | `country_code` | char(2) | No | No | `CO` en fase actual |
+| | `vendor` | text | No | No | Enum: `zkteco`, `hikvision` (H1) |
+| | `model`, `firmware` | text | Sí | No | |
+| | `serial_ref` | text | Sí | No | Referencia; no el número serial completo en logs |
+| | `status` | text | No | No | `online`, `offline`, `degraded` |
+| | `last_heartbeat_at` | timestamptz | Sí | No | UTC |
+| `door` | `id`, `coproperty_id`, `country_code` | uuid/uuid/char(2) | No | No | Hereda `country_code` de `device` |
+| | `device_id` | uuid | No | No | FK `device` |
+| | `name` | text | No | No | |
+| `access_credential` (D-2) | `id`, `coproperty_id` | uuid | No | No | |
+| | `person_ref` | uuid | Sí | Sí | Referencia a persona (M3/M11) |
+| | `credential_status` | text | No | No | `active`, `revoked` |
+| | `valid_from`, `valid_to` | timestamptz | Sí | No | UTC |
+| `access_event` | `id`, `coproperty_id`, `country_code` | uuid/uuid/char(2) | No | No | |
+| | `device_id` | uuid | No | No | FK `device` |
+| | `vendor_event_id` | text | No | No | Parte de la deduplicación |
+| | `occurred_at` | timestamptz | No | No | UTC (fuente del evento) |
+| | `received_at` | timestamptz | No | No | UTC |
+| | `event_type` | text | No | No | `access_granted`, `access_denied`, `forced_door`, `alarm` |
+| | `credential_ref` | uuid | Sí | Sí | |
+| | `payload` | jsonb | Sí | Sí | Mínimo necesario; sin imagen de cámara |
+| `unlock_command` | `id`, `coproperty_id` | uuid | No | No | |
+| | `door_id` | uuid | No | No | FK `door` |
+| | `requested_by` | uuid | No | Sí | Usuario |
+| | `reason` | text | No | Sí | Obligatorio (RN-3) |
+| | `status` | text | No | No | `requested`, `sent`, `confirmed`, `failed` |
+| | `idempotency_key` | text | No | No | Único por `coproperty_id` |
+| `sync_job` | `id`, `coproperty_id`, `device_id` | uuid | No | No | Estados según [integracion-hardware-acceso.md:197-204](../../engineering/integracion-hardware-acceso.md) |
+| | `status`, `attempts` | text/int | No | No | |
+| `jurisdiction_rule` | `country_code` | char(2) | No | No | Sin `coproperty_id`: catálogo |
+| | `rule_key` | text | No | No | Ej. `access_event_retention_days` |
+| | `value` | jsonb | No | No | Dato, no constante en código |
+| | `source_ref` | text | No | No | Fuente de la regla |
+| | `status` | text | No | No | `[PENDENTE-ASESOR]` si no hay fuente |
+
+**Índices y unicidad:**
+
+- `access_event`: único `(device_id, vendor_event_id)` (RN-4); índice `(coproperty_id, occurred_at desc)`.
+- `unlock_command`: único `(coproperty_id, idempotency_key)` (RN-5).
+- `device`: único `(coproperty_id, vendor, serial_ref)`.
+- `jurisdiction_rule`: único `(country_code, rule_key)`.
+
+**Referencia de jurisdicción:** [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §4 (paquete de país) y §3.10 (residencia de datos, D-J5). M12 no emite ni recibe documento fiscal ni pago, por lo que no integra DIAN, Wompi ni PT.
+
+---
+
+## 6. API
+
+Todas las rutas son **planeadas**. No existen en `apps/api/src/app.ts` (la única ruta de webhook es `:185` `/v1/webhooks/wompi`, de pagos).
+
+| Método | Ruta | Rol | Entrada | Respuesta | Errores | Idempotencia |
+| --- | --- | --- | --- | --- | --- | --- |
+| GET | `/v1/coproperties/:id/access/devices` | admin_ph, director, porteria, supervisor_seguridad | — | 200 lista `device` | 401, 403, 404 | No |
+| POST | `/v1/access/sync/trigger` | admin_ph | `{device_id?}` | 202 `sync_job` | 401, 403, 409 (job en curso) | Recomendada (D-11) |
+| POST | `/v1/access/visitors/:id/provision` | admin_ph | `{door_ids[], valid_from, valid_to}` | 202 | 400, 403, 404 | Recomendada |
+| POST | `/v1/access/doors/:id/unlock` | porteria, admin_ph, supervisor_seguridad | `{reason}` (obligatorio, RN-3) | 201 `unlock_command` | 400 sin motivo, 403, 409 (puerta offline), 504 (sin confirmación) | **Requerida** `Idempotency-Key` (RN-5, D-11) |
+| GET | `/v1/access/events` | director, admin_ph, porteria, supervisor_seguridad | filtros `door_id`, `from`, `to` | 200 paginado | 400, 403 | No |
+| POST | `/v1/webhooks/access/:vendor` | fabricante (sin rol de usuario) | payload del fabricante | 202 | 401 (firma HMAC inválida), 403 (IP fuera de allowlist) | Deduplicación por RN-4 |
+
+Webhooks: firma HMAC o IP allowlist, y mTLS donde el fabricante lo permita ([integracion-hardware-acceso.md:157,160](../../engineering/integracion-hardware-acceso.md)). Rutas y payloads derivan de [integracion-hardware-acceso.md:150-157](../../engineering/integracion-hardware-acceso.md); respuestas de error son propuesta de implementación.
+
+---
+
+## 7. Eventos
+
+Topics MQTT **planeados** (fuente: [integracion-hardware-acceso.md:134-137](../../engineering/integracion-hardware-acceso.md)):
+
+| Topic | Productor | Consumidores | Payload mínimo | Entrega |
+| --- | --- | --- | --- | --- |
+| `gestiaph/{coproperty_id}/access/event/{device_id}` | Edge agent / webhook | M12 ingest → M21 (`intrusion`), M34 (audit) | `vendor_event_id`, `occurred_at`, `event_type`, `door_id` | MQTT QoS 1 (propuesta, ver D-13); persistencia por outbox |
+| `gestiaph/{coproperty_id}/access/command/{door_id}` | API (`unlock_command`) | Edge agent | `command_id`, `action`, `reason_ref` | MQTT QoS 1; reintento hasta confirmación |
+| `gestiaph/{coproperty_id}/access/health/{device_id}` | Edge agent | M12 → M21 (`equipment_failure`) | `status`, `sent_at` | MQTT; ausencia de heartbeat por RN-8 |
+| `gestiaph/{coproperty_id}/security/alarm/{device_id}` | Edge agent | M21 | `alarm_type`, `occurred_at` | MQTT; M21 abre incidente |
+| `gestiaph/{coproperty_id}/indoor/{player_id}/health` | Reproductor (M20) | M20 | `status`, `sent_at` | MQTT (E2 ext., M20) |
+| `gestiaph/{coproperty_id}/attendance/...` | Dispositivo de asistencia | M39 | — | Reservado; implementación fuera de M12 (D-4) |
+
+**Eventos de dominio (outbox, no MQTT):**
+
+- `access.unlock.requested` (productor API; consumidores M34 audit, edge command).
+- `access.event.received` (productor M12 ingest; consumidores M21, M34).
+- `access.device.offline` (productor M12 heartbeat; consumidores M21, dashboard).
+- `iot.broker.down` (productor monitor de broker; consumidores M34, runbook P2). Citado en [runbook-porteria-mqtt.md:25-32](../../ops/runbook-porteria-mqtt.md), no listado en topics de integraciones (ver D-12).
+
+**Entrega:** los eventos de dominio salen por outbox transaccional; los topics MQTT son el canal device-facing. Replay del edge agent tras corte: sincronización posterior (modo degradado, [judge:131](../../programa/judge-avaliacao-decisoes.md)).
+
+---
+
+## 8. Requisitos não funcionais
+
+### 8.1 Específico de Colombia (CO)
+
+- **Ley 1581** (datos personales) y avisos de portería: retención de eventos y datos de visitantes `[PENDENTE-ASESOR]` (Q-1). Fuente de la matriz de riesgo: [judge:25](../../programa/judge-avaliacao-decisoes.md).
+- **Ley 675** (propiedad horizontal): reglas de administración del conjunto que definen quién puede abrir y bajo qué motivo; sin fuente de plazo en M12, `[PENDENTE-ASESOR]` (Q-3).
+- **Zona horaria de presentación:** `America/Bogota` (A-10 en [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §2). Almacenamiento en UTC.
+- **Idioma de interfaz:** `es-CO`.
+- **Biometría:** OFF; G-DPA-BIO abierto ([critico-consolidado.md:71](../../programa/critico-consolidado.md)).
+- **Fiscal y pagos:** no aplica a M12 (sin DIAN, sin Wompi).
+
+Estos valores van como dato en `jurisdiction_rule` (`country_code = 'CO'`), no como constante de código.
+
+### 8.2 Reutilizable para otros países de LatAm
+
+- Modelo `device`, `door`, `access_credential`, `access_event`, `unlock_command`, `sync_job`.
+- Adaptadores por fabricante (`VendorAdapter`) y por capacidad.
+- Broker, tópicos `gestiaph/{coproperty_id}/...`, ACL y certificados.
+- Deduplicación, reintentos y SyncJob.
+- Fuso y moneda: tomados de `country_code`; la moneda no aplica a M12.
+
+### 8.3 Operación y seguridad (no legal)
+
+| Requisito | Valor | Fuente |
+| --- | --- | --- |
+| Apertura: API a apertura física | < 3 s (meta, sin medición) | [acta-lab-h1-hardware.md:24-26](../../programa/acta-lab-h1-hardware.md) |
+| Evento a UI | < 5 s (meta piloto) | [modulo-control-acceso-hardware.md:133](../../product/modulo-control-acceso-hardware.md) |
+| Revocación de credencial en lector | < 60 s (meta, sin medición) | [acta-lab-h1-hardware.md:24-26](../../programa/acta-lab-h1-hardware.md) |
+| Credenciales sincronizadas | > 99 % en 15 min (meta piloto) | [modulo-control-acceso-hardware.md:133](../../product/modulo-control-acceso-hardware.md) |
+| Auditoría | Bitácora inmutable; `iot.broker.down` en M34 | [modulo-control-acceso-hardware.md:119-128](../../product/modulo-control-acceso-hardware.md), [runbook-porteria-mqtt.md:25-32](../../ops/runbook-porteria-mqtt.md) |
+| Retención de eventos | `[PENDENTE-ASESOR]` (Q-1) | — |
+| Disponibilidad de broker | Sin SLA firmado; SLA portería E1 en G-OPS | [critico-consolidado.md:168](../../programa/critico-consolidado.md) (R9-H2) |
+
+---
+
+## 9. Estado real no repo
+
+Evidencia: `spec-only`.
+
+**Broker (`infra/mqtt/mosquitto.conf`):**
+
+- `:1` `listener 1883`: sin TLS.
+- `:2` `allow_anonymous true`: **viola D5 y ADR-004** (anónimo en prod). Solo válido como scaffold local.
+- `:3` `persistence true`; `:4` `persistence_location /mosquitto/data/`; `:5` `log_dest stdout`.
+- Sin `password_file`, sin `acl_file`.
+
+**Compose (`compose.yaml`):**
+
+- `:36` imagen `eclipse-mosquitto:latest` (no pinada).
+- `:38` monta `./infra/mqtt/mosquitto.conf` en modo solo lectura.
+- `:41` publica `127.0.0.1:1883:1883` (solo local en host). Mitigación parcial del anónimo.
+- `:61` `MQTT_BROKER` en el servicio `api`, sin consumo en código (ver abajo).
+
+**API y dominio:**
+
+- `apps/api/src/env.ts:8-30`: no lee `MQTT_BROKER`.
+- `apps/api/src/app.ts:185`: solo `/v1/webhooks/wompi`. Sin rutas de acceso.
+- `apps/api/src/db/schema.ts`: sin tabla de dispositivo, puerta ni evento (tablas presentes: `managementCompanies` `:11`, `coproperties` `:29`, `memberships` `:50`).
+- `apps/api/src/auth/roles.ts:6-20`: sin rol de operador de hardware (ver D-8).
+
+**Fixtures y contratos (fixture, no implementado):**
+
+- `apps/api/src/modules/domain/dev-fixtures.ts:79`: `"mqtt"` en enum (fixture).
+- `packages/contracts/src/workforce.ts:15`: `source_type` con `"mqtt"` (contrato de asistencia, no M12).
+
+**Documentación de hardware:** "Hoy: diseño solamente" en [integracion-hardware-acceso.md:242,245](../../engineering/integracion-hardware-acceso.md). Lab no montado: [acta-lab-h1-hardware.md:7](../../programa/acta-lab-h1-hardware.md).
+
+**Gate de tenant:** RLS planeado en [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) con prueba cruzada esperada; no hay prueba en CI para MQTT.
+
+---
+
+## 10. Testes
+
+Todas planeadas. Las marcadas "falla hoy" deben fallar con la configuración actual; son regresión de defectos plausibles.
+
+| ID | Mapeo | Prueba | Defecto que detecta | Estado |
+| --- | --- | --- | --- | --- |
+| T-1 | US-5, RN-1 | Agente de tenant A publica o se suscribe en `gestiaph/B/#` | Fuga cross-tenant por ACL ausente | Falla hoy (sin ACL, `mosquitto.conf:2`) |
+| T-2 | RN-2 | Conexión anónima a staging/prod es rechazada | Listener anónimo en producción | Falla hoy (`mosquitto.conf:2`) |
+| T-3 | US-2, RN-3 | `POST .../unlock` sin `reason` → 400 y ningún comando publicado | Apertura sin motivo | Pendiente (ruta inexistente) |
+| T-4 | RN-4 | Mismo `(device_id, vendor_event_id)` dos veces → un solo `access_event` | Doble registro de evento | Pendiente |
+| T-5 | RN-5 | Dos `POST unlock` con el mismo `Idempotency-Key` → un solo comando | Doble apertura | Pendiente |
+| T-6 | US-5, RN-1 | Evento de tenant B no es visible con sesión de tenant A (RLS) | Lectura cruzada | Pendiente (depende de ADR-001 real) |
+| T-7 | US-3, RN-8 | Lector sin heartbeat por encima del umbral → `equipment_failure` a M21 | Falla silenciosa de equipo | Pendiente (umbral: Q-4) |
+| T-8 | RN-7 | Activar biometría sin cierre de G-DPA-BIO → rechazado | Biometría activa indebida | Pendiente |
+| T-9 | US-2 | Apertura sin confirmación del lector → estado `failed`/504, nunca `confirmed` | Reporte de éxito falso | Pendiente |
+
+---
+
+## 11. Debate (simulación, no decisión del CEO)
+
+Debate de equipo completo. Cada papel registra una posición o "sin impacto" con motivo.
+
+| Papel | Posición |
+| --- | --- |
+| CEO | Aprueba prioridad E2 para M12 como piloto de demo; no autoriza producción sin G-HW-OEM y G-TENANT. Registrado en [judge:147-158](../../programa/judge-avaliacao-decisoes.md). |
+| CTO | Dono de D5 e ADR-004. Exige broker sem anônimo, ACL deny-by-default e mTLS por edge antes de piloto. ADR-001 não cobre MQTT (D-7). |
+| SD | Exige `Idempotency-Key` en apertura remota (D-11), outbox para eventos y respuestas de error definidas. |
+| SA | Adaptadores por capacidad; `SyncJob` y deduplicación `(device_id, vendor_event_id)`; nombre canónico de credencial (D-2). |
+| DP | Biometría OFF; `access_event.payload` sin imagen; retención como dato (Q-1); PII marcada en §5. |
+| CPO | Apertura con motivo obligatorio; alertas en lenguaje es-CO; prioridad de asistencia P1 vs P2 sin resolver (D-3). |
+| CFO | Sem impacto direto: M12 não cobra nem emite fatura. Custo de hardware OEM fora de escopo sem fonte. |
+| COO | Modo degradado: portería manual cuando el broker cae ([runbook-porteria-mqtt.md:25-32](../../ops/runbook-porteria-mqtt.md)); SLA portería en G-OPS. |
+| CMO | No prometer control de acceso OEM certificado en GTM hasta G-HW-OEM; WhatsApp fuera de M12. |
+| CHRO | Sin impacto directo en M12. Riesgo: reutilizar lector como reloj de asistencia sin base en M39 (D-4). |
+| CCO | Sin impacto directo. Revisar cualquier promesa comercial de "control de acceso" contra G-HW-OEM. |
+| CCS | Alerta al cliente cuando hay lector offline o apertura fallida; sin ticket automático hasta M33 (SAC). |
+| CSO | M12 es fuente de `intrusion` y `equipment_failure` para M21 ([modulo-seguridad-conjunto.md:43-46,58](../../product/modulo-seguridad-conjunto.md)); sin rol `supervisor_seguridad` (D-8). |
+| Legal | Retención de eventos, avisos de portería y biometría `[PENDENTE-ASESOR]` (Q-1, Q-2). |
+| Crítico | Bloquea piloto: `allow_anonymous true` en repo (C-1); G-STAGING abierto (C-2); IDs y nombres conflictivos (C-3, C-4). |
+
+**Decisiones (D-n):**
+
+| ID | Decisión | Fuente | Estado |
+| --- | --- | --- | --- |
+| D-1 | Sin anónimo + ACL deny-by-default antes del primer edge real o piloto M12 | [decisoes-pendentes-integracoes.md:14](../../programa/decisoes-pendentes-integracoes.md), [judge:147-158](../../programa/judge-avaliacao-decisoes.md) | Aprobado Judge; ejecución pendiente CTO |
+| D-2 | Nombre canónico: `access_credential` (integración) vs `Credential` (producto y spec anterior) | [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md), [modulo-control-acceso-hardware.md](../../product/modulo-control-acceso-hardware.md) | pendente CTO |
+| D-3 | Prioridad de asistencia en M12: P1 (`modulo-control-acceso-hardware.md:58`) vs P2 (`:59-60`) | [modulo-control-acceso-hardware.md:58-60](../../product/modulo-control-acceso-hardware.md) | pendente CEO |
+| D-4 | IDs M21–M26: catálogo usa M21–M26 para integraciones (`catalogo-modulos.md:249-256`) y para dominios (`:58,62,63`); docs de hardware usan INT-M25/INT-M26 | [catalogo-modulos.md:58-63,249-256](../../programa/catalogo-modulos.md) | pendente CEO (renumeración) |
+| D-5 | Matriz OEM: ZKTeco aparece dos veces como "Certificado" (`integracion-hardware-acceso.md:22-23`) mientras el lab no fue montado (`acta-lab-h1-hardware.md:7`) | [integracion-hardware-acceso.md:20-28](../../engineering/integracion-hardware-acceso.md) | pendente CEO + Integraciones |
+| D-6 | ADR-004 fechado 2026-12-09, posterior a la fecha del programa 2026-12-08 | [ADR-004](../../architecture/adr/ADR-004-access-oem-adapters.md) | pendente CEO (corregir metadato) |
+| D-7 | Política de broker multi-tenant: integración remite a ADR-001 (solo CTO), pero ADR-001 no trata MQTT | [integracion-hardware-acceso.md:65](../../engineering/integracion-hardware-acceso.md), [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) | pendente CTO |
+| D-8 | Roles `supervisor_seguridad` y operador de hardware no existen en `roles.ts:6-20` | [roles.ts:6-20](../../../apps/api/src/auth/roles.ts), [modulo-seguridad-conjunto.md:33](../../product/modulo-seguridad-conjunto.md) | pendente CEO |
+| D-9 | Biometría en acceso: OFF por defecto hasta cierre de G-DPA-BIO | [critico-consolidado.md:71](../../programa/critico-consolidado.md) | pendente Legal + CPO |
+| D-10 | G-OPS-02 citado en `departamento-administrativo-operaciones.md:59` sin entrada en `critico-consolidado.md` | [departamento-administrativo-operaciones.md:59](../../product/departamento-administrativo-operaciones.md) | pendente Crítico |
+| D-11 | `Idempotency-Key` en apertura remota (no financiera): obligatoria en M12 | Propuesta de esta spec; sin fuente previa | pendente CTO |
+| D-12 | `iot.broker.down` en runbook sin entrada en topics de integraciones | [runbook-porteria-mqtt.md:25-32](../../ops/runbook-porteria-mqtt.md), [integracion-hardware-acceso.md:134-137](../../engineering/integracion-hardware-acceso.md) | pendente CTO |
+| D-13 | QoS MQTT por topic (propuesta QoS 1 en eventos y comandos de acceso) | Propuesta de esta spec | pendente CTO |
+
+**Objeciones (C-n):**
+
+- **C-1 (Crítico):** `infra/mqtt/mosquitto.conf:2` tiene `allow_anonymous true`. Mitigación parcial solo por bind local (`compose.yaml:41`). Exigir corrección antes de cualquier edge real.
+- **C-2 (Crítico):** G-STAGING `abierto` ([critico-consolidado.md:26](../../programa/critico-consolidado.md)). Sin staging, no hay prueba de T-1/T-2.
+- **C-3 (Crítico):** D-2 y D-4 dejan implementación ambigua; no iniciar tablas hasta resolver.
+- **C-4 (CSO):** `supervisor_seguridad` ausente en código (D-8); la alerta de M21 no tiene destinatario real.
+
+---
+
+## 12. Perguntas abertas
+
+| ID | Pergunta | Dono | Prazo |
+| --- | --- | --- | --- |
+| Q-1 | ¿Cuál es el plazo de retención de eventos de acceso y de datos de visitantes en Colombia? | Legal (asesor CO) | Antes de G-DPA-BIO y del piloto M12 |
+| Q-2 | ¿Se mantiene biometría OFF en M12 hasta GA, y qué avisos de portería son obligatorios? | Legal + CPO | Antes de cualquier activación biométrica |
+| Q-3 | ¿Quién puede abrir puerta con motivo: porteria, supervisor_seguridad, solo admin_ph? | CEO + CSO | Antes de M12-6 |
+| Q-4 | ¿Cuál es el umbral de heartbeat para `equipment_failure`? | CTO | Antes de M12-7 |
+| Q-5 | ¿Qué nivel de certificación recibe cada marca (ZKTeco, Hikvision) tras el lab? | Integraciones | Al cierre de acta lab H1 |
+| Q-6 | ¿Duración de apertura remota (segundos) y valor por defecto? | CPO + CTO | Antes de M12-6 |
+| Q-7 | ¿Cuándo se registra el pentest interno de MQTT? | CTO | Antes de piloto M12 (D-1) |
+| Q-8 | ¿Cuál es el primer edge real o piloto M12 que activa D-1? | CEO + CTO | Antes de implementar M12-3 |
+
+---
+
+## 13. Riesgos
+
+| ID | Risco | Mitigação | Dono |
+| --- | --- | --- | --- |
+| R1 | Broker anónimo en repo (`mosquitto.conf:2`) usado fuera de local | Bind local (`compose.yaml:41`); T-2 en staging; G-STAGING | CTO |
+| R2 | Fuga cross-tenant por topic sin ACL | RN-1, T-1, T-6; RLS (ADR-001) | CTO |
+| R3 | Apertura remota sin motivo o sin bitácora | RN-3, RN-6, T-3 | CTO + CSO |
+| R4 | Venta de control de acceso OEM antes de G-HW-OEM | CMO/CCO revisión (§11) | CEO |
+| R5 | Implementación dual por IDs y nombres conflictivos (D-2, D-4) | Resolver antes de M12-2 | CEO + CTO |
+
+---
+
+## 14. Fora de escopo
+
+- Biometría activa en acceso (G-DPA-BIO; RN-7).
+- OEM no certificados: Dahua, HID, Suprema (backlog H2–H4 de [integracion-hardware-acceso.md:20-28](../../engineering/integracion-hardware-acceso.md)).
+- Reloj de asistencia biométrico (M39).
+- Intercom VoIP y apertura post-llamada (M15; depende de M12-6).
+- QR/NFC de rondas (M21, E2).
+- Facturación, cobro y documentos fiscales (no aplica a M12).
+- Reescritura de ADR-001.
+
+---
+
+## 15. Backlog
+
+| ID | Épica | Descripción | Dependencia de gate | Estado |
+| --- | --- | --- | --- | --- |
+| M12-1 | E2 | Ejecutar acta lab H1 (ZKTeco, Hikvision): latencias y checklist de seguridad | G-HW-OEM | bloqueado |
+| M12-2 | E2 | Modelo de datos con RLS (§5) y resolución de D-2 | G-TENANT, ADR-001, D-2 | bloqueado |
+| M12-3 | E2 | Mosquitto sin anónimo, con TLS/mTLS y ACL por `coproperty_id` (RN-1, RN-2) | G-TENANT, G-STAGING, G-HW-OEM, D-1 | bloqueado |
+| M12-4 | E2 | Adaptadores ZKTeco y Hikvision + SyncJob | M12-1 | bloqueado |
+| M12-5 | E2 | Ingesta de webhook con deduplicación (RN-4) | M12-2 | bloqueado |
+| M12-6 | E2 | Comando de apertura auditado con motivo e idempotencia (RN-3, RN-5, RN-6) | M34 (audit), G-OPS, M12-2 | bloqueado |
+| M12-7 | E2 | Heartbeat y `equipment_failure` para M21 (RN-8) | M12-3, Q-4 | bloqueado |
+| M12-8 | E2 | Catálogo `jurisdiction_rule` CO para retención y avisos (RN-9) | Q-1 (Legal) | bloqueado |

@@ -1,79 +1,336 @@
-# M23 Patrimonio y activos: spec técnica
-Status: `spec-only` — sin código: no hay entidad de activo, ruta, tabla ni componente. Búsqueda `asset|activo|patrimon` en `apps/api/src`, `packages/contracts/src` y `apps/web/src` sin implementación.
+# M23 Patrimonio y activos (bienes comunes): spec técnica
 
-Nota de ID: el catálogo canónico asigna M23 (`docs/programa/catalogo-modulos.md:60`). El doc de producto declara `module_id: M15` (`docs/product/modulo-patrimonio-activos.md:129`) y el catálogo legado "Operación extendida (M15–M17)" (línea ~267) también usa M15. M15 canónico es citofonía. Esta spec usa M23.
+Status: `spec-only` (evidência) · Preparação: `bloqueado` (D-4 valor referencial pendiente CEO; G-TENANT para E5) · Jurisdição: CO (fase atual) · Épica: E5 ext. · Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) fila `M23` (línea 60) · Producto: [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) (`status: draft`; `module_id: M15` en línea 129, desalineado con la acta G0-1; ver D-1)
 
-Gates:
-- G-TENANT: `en progreso`, bloquea GA E1–E6 (`docs/programa/critico-consolidado.md:25`).
-- G-FISC: `en progreso` (`critico-consolidado.md:31`); la depreciación y alta contable se conectan con M13, épica E4.
-- Sin gate propio en la tabla canónica; no hay gate de patrimonio registrado.
+Convención: "planeado" = no existe en código. Valores sin fuente citada = `[PENDENTE-ASESOR]` o D-n/Q-n. Textos de producto en es-CO; identificadores en inglés.
 
-Fontes:
-- [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) (`status: draft`).
-- [catalogo-modulos.md](../../programa/catalogo-modulos.md) fila M23 (línea 60): P2, épica E5 ext., Web.
-- [modulo-personal-colaboradores.md](../../product/modulo-personal-colaboradores.md) (relación con órdenes de trabajo M11).
+---
 
-## Escopo
-- Dentro: ficha de activo (nombre, categoría, ubicación, fecha de instalación/garantía, valor referencial, estado), historial de mantenimiento vía M11, documentos adjuntos, reporte de valor patrimonial al consejo, etiquetas QR opcionales.
-- Fuera: depreciación NIIF automática (no es el alcance de M23; sólo alta contable en M13), política de acceso a CCTV (CSO), inventario contable.
-- Público: administrador PH (CRUD), jefe de mantenimiento, contador (lectura para M13), consejo (reportes).
+## 1. Escopo
 
-## Atores y permisos
-- Administrador PH: CRUD de activos, ubicación y responsable (planeado).
-- Jefe de mantenimiento: historial y órdenes (planeado).
-- Contador: lectura para alta contable en M13 (planeado; rol `accountant` existe en `apps/api/src/auth/roles.ts:10`).
-- Consejo: reportes de valor y riesgos (planeado; roles `presidente_consejo` y `consejero` en `roles.ts:11-12`).
-- RBAC real: no implementado.
+**Entra (planeado; ningún componente existe):**
+- Ficha de activo de bien común: código (`asset_code`, ej. ASC-T1-01), nombre es-CO, categoría, ubicación (torre / sótano / zona), fecha de instalación, garantía, valor referencial, estado, responsable interno y proveedor mantenedor ([modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md), líneas 13–22 y 71–73).
+- Estados `Operativo · En mantenimiento · Fuera de servicio · Baja` (D-8 registra variante "En reparación").
+- Historial de servicio: órdenes de M11 con `asset_id` (vínculo planeado en M11; backlog M23-2).
+- Documentos adjuntos vía M16 (manual, contrato de mantenimiento, garantía, certificación; backlog M23-3).
+- Reporte de valor referencial al consejo vía M14 (backlog M23-4).
+- Exportación CSV del inventario para asamblea anual (línea 54 del producto; anexo operativo).
+- Etiqueta QR por activo (opcional, fase 2; backlog M23-6).
+- CCTV como activo (ubicación y contrato de mantenimiento), sin datos de grabación (D-7).
 
-## Capacidades
-1. Crear, editar y dar de baja un activo con estado `Operativo | En mantenimiento | Fuera de servicio | Baja`. No implementado.
-2. Registrar ubicación (torre, sótano, zona) y responsable. No implementado.
-3. Vincular órdenes de trabajo M11 y ver historial de servicio. No implementado; la entidad `WorkTask` existe en memoria (`apps/api/src/modules/domain/dev-fixtures.ts:70-84`) sin campo de activo.
-4. Adjuntar documentos (contrato de mantenimiento, garantía). No implementado.
-5. Calcular valor referencial para el consejo (sin depreciación automática). No implementado.
-6. Generar QR por activo para etiqueta en sitio (opcional). No implementado.
-7. Tratar CCTV como activo (ubicación, contrato de mantenimiento) sin acceso a grabaciones. No implementado.
+**No entra:**
+- Depreciación automática y política de vida útil: no se calcula ni persiste en M23. Alta contable y depreciación pertenecen a M13 (D-5; D-4 registra la contradicción del producto).
+- Acceso o retención de grabaciones CCTV (CSO; M21 solo guarda bookmark).
+- Credenciales o control de acceso de portería (M12/M21).
+- Inventario de bodega, compras y facturas de proveedor (M24; ver D-2 sobre IDs).
+- Pólizas y siniestros del bien (M26).
 
-## Modelo de dados
-- Sin tabla. Entidad prevista `Asset { id, coproperty_id, name, category, location, install_date, warranty_until, value_ref, status, responsible_id }`.
-- `apps/api/src/db/schema.ts` no contiene `assets` (`schema.ts:11,29,50` sólo define compañías, copropiedades y membresías).
+**Público:** administrador PH (CRUD), jefe de mantenimiento (historial y órdenes), contador (lectura para M13), consejo (reportes). Fuente: [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) líneas 59–63.
 
-## API e contratos
-- No implementado. Ninguna ruta `assets` o `activos` en `apps/api/src/app.ts`.
-- Contratos: no implementado en `packages/contracts/src/`.
+**Épica:** E5 ext. ([catalogo-modulos.md](../../programa/catalogo-modulos.md) línea 60; línea 107 agrupa M21 y M23 en E5 ext.).
 
-## Integraciones e eventos
-- M11 (órdenes de trabajo), M13 (alta contable y depreciación), M21 (CCTV como referencia), M16 (documentos), M14 (reporte al consejo).
-- Ninguna implementada.
+---
 
-## Estado real no repo (evidência)
-- Sin código de activos (búsqueda sin resultados).
-- `apps/api/src/modules/domain/dev-fixtures.ts:70-84`: `WorkTask` sin relación a activo.
-- Status del doc: `draft` .
+## 2. Bloqueos
 
-## Critérios de aceite para desenvolvimento
-1. Tabla `assets` con RLS por `coproperty_id`; test de fuga cross-tenant (G-TENANT).
-2. Activo dado de baja no aparece como candidato en nuevas órdenes de M11 (test).
-3. Valor referencial se muestra con etiqueta "referencial"; ningún cálculo de depreciación se persiste en M23 (test de contrato).
-4. Órdenes de M11 vinculadas a un activo aparecen en su historial (test de integración).
-5. Contador puede leer activos y no editarlos (test de RBAC).
+| ID | Bloqueo | Efecto en M23 | Fuente | Estado |
+|----|---------|---------------|--------|--------|
+| G-TENANT | RLS por `coproperty_id` en tablas de dominio no implementado; test de fuga cross-tenant pendiente | Bloquea creación de `assets` y GA de E1–E6 | [critico-consolidado.md](../../programa/critico-consolidado.md) (`:25`, `:109`) | `en progreso` (`:25`, `:109`); `abierto` en `:327` (ver C-5) |
+| G-OPS | Reglas de operación y soporte (runbook, SLA) | Bloquea rutas de OT desde eventos (M11) que consumen `asset_id` | [critico-consolidado.md](../../programa/critico-consolidado.md) (`:33`) | `en progreso` |
+| G-FISC | DIAN / NIIF: alta contable y depreciación en M13 | Bloquea M23-5 (alta contable) | [critico-consolidado.md](../../programa/critico-consolidado.md) (`:31`) | `en progreso` |
+| G-DPA-BIO | Biometría y datos de visitantes (listado en E5 ext.) | Sin relación funcional con activos; no bloquea M23 salvo que el catálogo lo confirme (Q-1) | [catalogo-modulos.md](../../programa/catalogo-modulos.md) (`:107`); [critico-consolidado.md](../../programa/critico-consolidado.md) (`:71`) | `abierto` |
+| D-1 | ID canónico: M23 (acta G0-1, `accepted`, 2026-12-08, §2: «M15 patrimonio» corregido a M23). Pendiente alinear `module_id` del producto (línea 129) y `debate-coo.md:103`. | Sección 11.2 | `resuelto (acta G0-1)`; alineamiento de producto `pendente CEO` |
+| D-4 | Valor referencial vs valor de adquisición, vida útil y depreciación | Bloquea el modelo de la ficha (`value_ref_minor`) | Sección 11.2 | `pendente CEO` |
 
-## Riscos e dependências
-1. Conflicto de ID M15 con citofonía puede asignar tickets a módulo equivocado.
-2. Valor referencial sin política contable definida: no inventar método.
-3. CCTV como activo requiere separar datos de grabación (CSO).
-4. Depende de M11 (órdenes) y M13 (contabilidad), ambos en épicas posteriores.
-5. Sin gate propio: riesgo de avanzar sin revisión contable.
+Sin gate propio de patrimonio: la fila canónica tiene `—` en la columna de gate ([catalogo-modulos.md](../../programa/catalogo-modulos.md) línea 60).
 
-## Fora de escopo nesta fase
-- Depreciación NIIF automática.
-- Acceso o retención de grabaciones CCTV.
-- Inventario de bodega y compras (M16/M24).
+---
 
-## Backlog (IDs `<ID>-<n>`)
-- M23-1: tabla `assets` con RLS, CRUD y estados (E5 ext.; depende G-TENANT).
-- M23-2: vínculo `asset_id` en órdenes M11 e historial (E5 ext.; depende M11).
-- M23-3: documentos adjuntos vía M16 (E5 ext.; depende M16).
-- M23-4: reporte de valor referencial al consejo (E5 ext.; depende M14, decisión contable).
-- M23-5: alta contable en M13 (E4 ext.; depende G-FISC).
-- M23-6: etiqueta QR opcional por activo (E5 ext.; depende M23-1).
+## 3. Atores y permisos
+
+Matriz planeada. Rol de referencia en código: [roles.ts](../../../apps/api/src/auth/roles.ts) (`:9` admin_ph, `:10` accountant, `:11` presidente_consejo, `:12` consejero, `:16` porteria, `:17` staff, `:18` residente).
+
+| Actor (rol) | Listar / ver activo | Crear activo | Editar ubicación / responsable / estado | Dar de baja (D-3) | Ver valor referencial | Historial de OT | Fuente |
+|---|---|---|---|---|---|---|---|
+| `admin_ph` | Sí | Sí | Sí | Sí | Sí | Sí | [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:60` |
+| Jefe de mantenimiento (`maintenance_lead`, planeado D-9; hoy `staff`) | Sí | No | Sí (solo estado) | No | No | Sí | [modelo-departamentos-perfil-cliente.md](../../product/modelo-departamentos-perfil-cliente.md) `:25` |
+| `staff` | Sí | No | Sí (solo estado) | No | No | Sí | `roles.ts:17` |
+| `accountant` | Sí (solo lectura) | No | No | No | Sí | Sí (solo lectura) | `roles.ts:10`; [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:62` |
+| `presidente_consejo` / `consejero` | Sí (solo reportes) | No | No | No | Sí (reporte) | No | `roles.ts:11-12` |
+| `porteria` | No | No | No | No | No | No | [INFERENCE] sin regla explícita; confirmar en Q-6 |
+| `residente` / `copropietario` | No | No | No | No | No | No | Sin acceso planeado |
+
+RBAC real por rol en M23: **no implementado**. Depende de G-TENANT.
+
+---
+
+## 4. Historias y reglas de negocio
+
+### Historias
+
+| ID | Historia | Fuente | Estado |
+|----|----------|--------|--------|
+| US-1 | Como admin PH, quiero crear una ficha de activo con código, ubicación, garantía y responsable para tener el inventario del conjunto. | [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:13-22` | planeado |
+| US-2 | Como admin PH, quiero dar de baja un activo para que deje de ser candidato en órdenes nuevas. | `debate-coo-detalle-es-co.md` `:127`; criterio original 2 | planeado (D-3) |
+| US-3 | Como jefe de mantenimiento, quiero ver el historial de OT de un activo para planificar reparaciones. | `modulo-patrimonio-activos.md` `:61`; `:93-95` | planeado (M11) |
+| US-4 | Como contador, quiero leer activos y valor referencial para alta contable en M13 sin editarlos. | `modulo-patrimonio-activos.md` `:62`; `roles.ts:10` | planeado |
+| US-5 | Como consejo, quiero un reporte de valor referencial y activos fuera de servicio. | `modulo-patrimonio-activos.md` `:63`, `:53` | planeado (M14) |
+
+### Reglas de negocio
+
+| ID | Regla | Fuente | Estado |
+|----|-------|--------|--------|
+| RN-1 | Toda lectura y escritura de `assets` filtra por `coproperty_id` del contexto y se protege con RLS. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md); [critico-consolidado.md](../../programa/critico-consolidado.md) `:25` | planeado (G-TENANT) |
+| RN-2 | Solo `admin_ph` crea y edita activos; `accountant`, `presidente_consejo` y `consejero` solo leen. | `roles.ts:9-12`; criterio original 5 | planeado |
+| RN-3 | Un activo en `Baja` no aparece como candidato en nuevas órdenes de M11. | `debate-coo-detalle-es-co.md` `:124-127`; criterio original 2 | planeado |
+| RN-4 | Toda OT correctiva sobre activo catalogado referencia `asset_id`; si falta, la OT queda `asset_id` nulo y entra en el reporte mensual de huecos. | [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:34`, `:100`; `debate-coo-detalle-es-co.md` `:124` (D-6 registra la contradicción) | planeado (D-6) |
+| RN-5 | El valor se muestra con la etiqueta `referencial`. M23 no persiste depreciación ni vida útil calculada. | `debate-coo-detalle-es-co.md` `:125`; criterio original 3 | planeado (D-4) |
+| RN-6 | `country_code` es obligatorio en `assets`. La moneda y el formato de valor vienen de la configuración del país, no del código. | Sección 8.2; [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) | planeado |
+| RN-7 | La baja requiere `admin_ph`; la confirmación del consejo es opcional y queda registrada. | `debate-coo-detalle-es-co.md` `:127`; D-3 | propuesta COO, `pendente CEO` |
+| RN-8 | Alerta de garantía por vencer y de activo "En mantenimiento" por más de N días. N no tiene fuente. | [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:41`; D-10 | `pendente CEO` (N) |
+
+---
+
+## 5. Modelo de datos
+
+Hoy no existe tabla de activos en Postgres. `apps/api/src/db/schema.ts` solo define compañías, copropiedades y membresías (`schema.ts:11`, `:29`, `:50`). Las tablas siguientes son **planeadas**.
+
+Clave de tenant: `coproperty_id uuid not null` en todas las tablas de dominio, con RLS por `current_setting('app.coproperty_id')` ([ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md); `schema.ts:6-7`). `country_code` (ISO 3166-1 alfa-2, valor `CO` en esta fase) en toda entidad con valor o regla de jurisdicción.
+
+### 5.1 `assets` (planeado)
+
+| Columna | Tipo | Nulo | PII | Nota |
+|---|---|---|---|---|
+| id | uuid | no | No | PK |
+| coproperty_id | uuid | no | No | Tenant, RLS |
+| country_code | char(2) | no | No | `CO` |
+| asset_code | text | no | No | Único por `(coproperty_id, asset_code)`; ej. ASC-T1-01 |
+| name | text | no | No | es-CO |
+| category | text | no | No | Valor de configuración por país (Q-7) |
+| location_zone | text | no | No | Torre / sótano / zona |
+| install_date | date | sí | No | |
+| warranty_until | date | sí | No | |
+| value_ref_minor | bigint | sí | No | Valor referencial en unidades menores; sin depreciación (RN-5, D-4) |
+| currency_code | char(3) | sí | No | Moneda de la jurisdicción; no asumida universal |
+| status | enum | no | No | `operational`, `in_maintenance`, `out_of_service`, `decommissioned` (etiqueta Baja); D-8 |
+| responsible_staff_id | uuid | sí | Indirecto | Colaborador responsable |
+| vendor_id | uuid | sí | Indirecto | Proveedor mantenedor (M24) |
+| created_at / updated_at | timestamptz | no | No | |
+
+Índices: `(coproperty_id, status)`; `(coproperty_id, category)`; unique `(coproperty_id, asset_code)`.
+
+### 5.2 `asset_activity` (planeado, append-only)
+
+| Columna | Tipo | Nulo | PII | Nota |
+|---|---|---|---|---|
+| id | uuid | no | No | PK |
+| coproperty_id | uuid | no | No | Tenant |
+| asset_id | uuid | no | No | FK a `assets` |
+| actor_user_id | uuid | no | Indirecto | Quién cambió el activo |
+| change_type | enum | no | No | `status`, `location`, `responsible`, `decommission` |
+| from_value / to_value | text | sí / no | No | Valor anterior y nuevo |
+| created_at | timestamptz | no | No | Sin UPDATE/DELETE |
+
+### 5.3 Reglas por país (planeado)
+
+`jurisdiction_rule` (`country_code`, `rule_key`, `value`, `source_ref`, `estado`). Claves previstas: `asset_depreciation_policy`, `asset_inspection_requirement`, `asset_decommission_approval`. Todos los valores de CO quedan `[PENDENTE-ASESOR]` hasta Q-3, Q-4 y Q-5.
+
+### 5.4 Referencia a M11 (planeado en M11)
+
+`work_order.asset_id` nullable (M11 §5.2; D-6). M23 no crea OT.
+
+---
+
+## 6. API
+
+Estado real: ninguna ruta `assets` ni `activos` en `apps/api/src/app.ts` (verificado). Todo lo siguiente es **planeado**.
+
+| Método | Ruta | Actor | Entrada | Respuesta | Errores | Estado |
+|---|---|---|---|---|---|---|
+| GET | `/v1/assets` | admin_ph, staff, accountant, presidente_consejo, consejero | Filtros `category`, `status`; contexto de sesión | 200 lista (contrato planeado) | 403 | planeado |
+| GET | `/v1/assets/:id` | mismos que GET lista | — | 200 ficha con `value_label: "referencial"` | 403; 404 `not_found` | planeado |
+| POST | `/v1/assets` | admin_ph | `{ asset_code, name, category, location_zone, country_code, install_date?, warranty_until?, value_ref_minor?, currency_code?, responsible_staff_id?, vendor_id? }` | 201 activo | 400 validación (incluye `country_code` ausente); 409 `asset_code_duplicated`; 403 | planeado |
+| PATCH | `/v1/assets/:id` | admin_ph; staff (solo `status`) | Campos editables; `status` | 200 activo | 400 `invalid_status`; 404; 409 `asset_decommissioned` (D-3); 403 | planeado |
+| GET | `/v1/work-orders?asset_id=` | admin_ph, staff, accountant (solo lectura) | `asset_id` | 200 lista de OT (M11) | 403; 404 | planeado (M11) |
+
+**Idempotency-Key:** no aplica a estas rutas (no hay pago ni escritura financiera). Si una ruta futura registra costo o se vincula a pago de proveedor, se aplica y se abre D-n.
+
+---
+
+## 7. Eventos
+
+Subjects propuestos según [plataforma-comunicaciones-notificaciones-eventos.md](../../engineering/plataforma-comunicaciones-notificaciones-eventos.md) (`:42`, `:105`). Todos **planeados**; no hay outbox ni consumidor de M23 en código.
+
+| Evento | Productor | Consumidores | Payload mínimo | Entrega | Estado |
+|---|---|---|---|---|---|
+| `asset.status_changed.v1` | M23 | M11 (filtro de candidatos), M14 (reporte) | `event_id`, `coproperty_id`, `country_code`, `asset_id`, `from_status`, `to_status`, `occurred_at` | outbox | planeado |
+| `asset.warranty_expiring.v1` | M23 | comunicaciones (aviso al admin) | `event_id`, `coproperty_id`, `asset_id`, `warranty_until` | outbox | planeado (RN-8) |
+
+Consumidores escriben solo en sus tablas y en `processed_event`; dedupe por `event_id` ([plataforma…eventos.md](../../engineering/plataforma-comunicaciones-notificaciones-eventos.md) `:42`, `:105`).
+
+---
+
+## 8. Requisitos no funcionales
+
+### 8.1 Específico de Colombia (no reaprovechable)
+
+- Ley 675 de 2001 (propiedad horizontal): los activos son de la copropiedad ([modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) línea 7). Reglas de baja y aprobación por consejo o asamblea: `[PENDENTE-ASESOR]` (Q-5).
+- Certificación o inspección de ascensor y equipos de uso común: el producto indica "verificar requisito" (línea 79). `[PENDENTE-ASESOR]` (Q-4).
+- Alta contable y depreciación conforme a NIIF y PUC Colombia: en M13, con `[PENDENTE-ASESOR]` (Q-3).
+- Ley 1581 de 2012 (Habeas Data): responsable interno y proveedor son PII indirecta; retención `[PENDENTE-ASESOR]` (Q-6); referencia [debate-legal.md](../../programa/debates/debate-legal.md).
+- Zona horaria `America/Bogota`; locale `es-CO` para textos de UI; moneda COP solo como implementación de CO.
+
+### 8.2 Reaprovechable en otros países de LATAM
+
+- Modelo `assets`, estados, RBAC, `asset_activity`, eventos y export: sin constantes de país.
+- Categorías, zonas y labels de estado: datos de configuración por `country_code`.
+- Moneda: `currency_code` por jurisdicción; valor en unidades menores (`value_ref_minor`).
+- Reglas de depreciación, inspección y aprobación de baja: `jurisdiction_rule` por país (sección 5.3).
+- Integración fiscal (M13) y documentos (M16): referenciar [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) cuando entren.
+
+### 8.3 Operación
+
+- Disponibilidad, latencia y RPO/RTO: se heredan de M11 §8.3 (propuesta SD, [debate-sd.md](../../programa/debates/debate-sd.md) `:40`); no hay NFR propio de M23 aprobado.
+- Sin PII en logs; trazas con `X-Request-Id`.
+- Auditoría: `asset_activity` append-only (sección 5.2).
+- Límite de página y tamaño de documento adjunto: Q-8.
+
+---
+
+## 9. Estado real en el repo
+
+| Elemento | Path:line | Evidencia |
+|---|---|---|
+| Ficha de activo, ruta, tabla y componente | Búsqueda `asset\|activo\|patrimon` sin resultados en `apps/api/src`, `packages/contracts/src`, `apps/web/src` | ausente |
+| Tabla `assets` | `apps/api/src/db/schema.ts:11`, `:29`, `:50` (solo compañías, copropiedades, membresías) | ausente |
+| Rutas `assets` | `apps/api/src/app.ts` sin ruta de activos | ausente |
+| Contrato de activo | `packages/contracts/src/`: sin schema de activos | ausente |
+| Roles | `apps/api/src/auth/roles.ts:9-12`, `:16-18` | real |
+| Helper de sesión por tenant | `apps/api/src/db/schema.ts:6-7` | real (helper); RLS de dominio no implementado (G-TENANT) |
+| `WorkTask` sin relación con activo | `apps/api/src/modules/domain/dev-fixtures.ts:70-84` | fixture |
+
+Lacunas reales: sin tabla, sin ruta, sin contrato, sin RBAC de M23, sin vínculo `asset_id` en OT.
+
+---
+
+## 10. Pruebas
+
+| ID | Prueba | Cubre | Estado |
+|----|--------|-------|--------|
+| T-1 | Lectura de activos de otro `coproperty_id` devuelve vacío (test de fuga cross-tenant, CI merge blocker) | RN-1, G-TENANT | planeado |
+| T-2 | Activo `decommissioned` no aparece como candidato al crear OT en M11 | RN-3, US-2 | planeado |
+| T-3 | Respuesta de valor incluye `value_label: "referencial"` y no contiene campo de depreciación | RN-5, contrato | planeado |
+| T-4 | OT de M11 con `asset_id` aparece en el historial del activo | US-3, integración | planeado |
+| T-5 | `accountant` hace GET 200 y POST/PATCH 403 | RN-2, US-4 | planeado |
+| T-6 | `POST /v1/assets` sin `country_code` → 400 | RN-6 | planeado |
+| T-7 | `residente` hace GET → 403 | RN-2 | planeado |
+| T-8 | OT correctiva sin `asset_id` se registra en el reporte de huecos | RN-4, D-6 | planeado (bloqueado por D-6) |
+
+Cada prueba debe fallar con un defecto plausible: fuga entre condominios, asignación a activo dado de baja, depreciación persistida, valor sin etiqueta o permiso indebido.
+
+---
+
+## 11. Debate y decisiones
+
+### 11.1 Debate por papel
+
+Debate de simulación con la equipo completa. Cada papel registra posición o "sin impacto" con motivo. No es decisión del CEO.
+
+| Papel | Posición sobre M23 | Fuente | Impacto |
+|---|---|---|---|
+| CEO | Decide D-2 a D-10. D-1 ya está resuelto por la acta G0-1 (M23); queda alinear el producto. | [catalogo-modulos.md](../../programa/catalogo-modulos.md) `:217`; [acta G0-1](../../programa/acta-g0-1-renumeracion-catalogo.md) §2 | Alto |
+| CTO | RLS por `coproperty_id` como control primario; test de fuga en CI; G-TENANT antes de crear `assets`. Decidir rol `maintenance_lead` (D-9). | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md); [debate-cto.md](../../programa/debates/debate-cto.md) | Alto |
+| SD | NFR heredados de M11 (disponibilidad, latencia, RPO/RTO, sin PII en logs). | [debate-sd.md](../../programa/debates/debate-sd.md) `:40` | Bajo |
+| SA | Eventos `asset.*` por outbox con consumidor idempotente (`processed_event`). M11 es el consumidor principal. | [plataforma…eventos.md](../../engineering/plataforma-comunicaciones-notificaciones-eventos.md) `:42`, `:105` | Medio |
+| DP | Responsable interno y proveedor son PII indirecta. Sin posición específica de M23 en [debate-dp.md](../../programa/debates/debate-dp.md). Q-6. | `debate-dp.md` (sin entrada de activos) | Medio |
+| CPO | Ficha y 3 pantallas admin (inventario, ficha, alertas) con categorías configurables. Validar categorías antes de cerrar (Q-7). | [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:37-41`, `:71` | Alto |
+| CFO | M23 no calcula depreciación ni registra asientos; la alta contable pasa a M13 con G-FISC abierto. Valor de activo es dato de inventario, no contable. | [departamento-financiero-contabilidad.md](../../product/departamento-financiero-contabilidad.md) `:40`; [critico-consolidado.md](../../programa/critico-consolidado.md) `:31` | Alto |
+| COO | Inventario de activos; OT M11 con `asset_id` en correctivos (nullable con reporte mensual); sin depreciación en M23; baja por `admin_ph` con consejo opcional. | [debate-coo-detalle-es-co.md](../../programa/debates/debate-coo-detalle-es-co.md) `:108-127` | Alto |
+| CMO | Sin impacto: M23 no tiene copy de marketing ni vitrine. | [catalogo-modulos.md](../../programa/catalogo-modulos.md) `:60` | Bajo |
+| CHRO | `responsible_staff_id` referencia a un colaborador; no crea datos de desempeño. Sin posición propia en M23. | [modulo-personal-colaboradores.md](../../product/modulo-personal-colaboradores.md) `:332-334` | Bajo |
+| CCO | Sin impacto comercial; `vendor_id` apunta a proveedor de M24 sin marketplace. | [catalogo-modulos.md](../../programa/catalogo-modulos.md) `:61` | Bajo |
+| CCS | Sin impacto directo en tickets SAC: el reporte al consejo no es ticket de residente. | [modelo-departamentos-perfil-cliente.md](../../product/modelo-departamentos-perfil-cliente.md) `:106` | Bajo |
+| CSO | CCTV como activo solo con ubicación y contrato; sin grabaciones ni acceso judicial. M21 guarda bookmark. | [debate-cso.md](../../programa/debates/debate-cso.md) `:268-274`; [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:45-48` | Medio |
+| Legal | Ley 675 (bienes comunes), inspección de ascensores, baja de bien común y retención de PII: `[PENDENTE-ASESOR]`. Sin parecer en esta spec. | [debate-legal.md](../../programa/debates/debate-legal.md) | Alto |
+| Crítico | C-1 a C-5 (sección 11.4). Sin gate propio; ID en conflicto. | [debate-critic.md](../../programa/debates/debate-critic.md) | Alto |
+
+### 11.2 Decisiones D-n
+
+| ID | Decisión | Fuente(s) | Estado |
+|----|----------|-----------|--------|
+| D-1 | ID del módulo: M23. Resuelto por acta G0-1 (`accepted`, 2026-12-08, §2). Conflicto residual: `module_id` M15 en el producto (`:129`), el debate antiguo (`debate-coo.md:103`) y el catálogo legado (`:267`). | [acta G0-1](../../programa/acta-g0-1-renumeracion-catalogo.md) §2; [catalogo-modulos.md](../../programa/catalogo-modulos.md) `:60`, `:267`; [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:129`; [debate-coo.md](../../programa/debates/debate-coo.md) `:103`; [M11 D-4](M11-mantenimiento.md); [M15 D-1](M15-citofonia-voip.md) | `resuelto (acta G0-1)`; alineamiento de producto y catálogo `pendente CEO` |
+| D-2 | Duplicidad en catálogo: M23 aparece como "Aliado PT DIAN" en el plan de integraciones (`:253`), colisión con la regla de namespaces (acta G0-1 §1: integraciones en INT-*, prohibido reutilizar M-n). M16 (documentos `:53` vs proveedores `:268`, legado) y M24 (`:61` vs WhatsApp) siguen en el catálogo. | [catalogo-modulos.md](../../programa/catalogo-modulos.md) `:53`, `:61`, `:253`, `:268`; [acta G0-1](../../programa/acta-g0-1-renumeracion-catalogo.md) §1–2 | `pendente CEO` (ligado a [M11 D-5](M11-mantenimiento.md)) |
+| D-3 | Regla de baja: `admin_ph` decide; confirmación del consejo opcional y registrada. Propuesta COO, no aceptada. | [debate-coo-detalle-es-co.md](../../programa/debates/debate-coo-detalle-es-co.md) `:127` | `pendente CEO` |
+| D-4 | Valor en la ficha: el producto dice "valor referencial (no depreciación NIIF automática)" (línea 21), pero también "valor de adquisición y vida útil estimada" (línea 73) y "depreciación mensual (fase C)" (línea 89). Conflicto de fuentes; no se escoge. | [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:21`, `:73`, `:89`; [debate-coo-detalle-es-co.md](../../programa/debates/debate-coo-detalle-es-co.md) `:125` | `pendente CEO` |
+| D-5 | Alta contable y depreciación en M13, no en M23. Parámetros NIIF/PUC CO: `[PENDENTE-ASESOR]`. | `debate-coo-detalle-es-co.md` `:125`; [departamento-financiero-contabilidad.md](../../product/departamento-financiero-contabilidad.md) `:40` | `pendente CEO`; parámetros `pendente asesor` |
+| D-6 | Vínculo de OT correctiva: "debe referenciar `asset_id`" (línea 34) vs "nullable con reporte mensual de huecos" (línea 100; COO). Conflicto de fuentes; no se escoge. | [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:34`, `:100`; `debate-coo-detalle-es-co.md` `:124` | `pendente CEO` |
+| D-7 | CCTV: M23 es dueño del registro del activo (metadatos); M21 solo guarda bookmark sin video. | [M21-seguridad-conjunto.md](M21-seguridad-conjunto.md) `:36`; [debate-cso.md](../../programa/debates/debate-cso.md) `:274` | `pendente CEO` + CSO |
+| D-8 | Estados: `En mantenimiento` (`:22`) vs `En reparación` (`:73`) en el mismo producto. | [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:22`, `:73` | `pendente CEO` + COO |
+| D-9 | Rol de jefe de mantenimiento: `maintenance_lead` (producto DPT-09) no existe en `roles.ts` (`:9-18`); hoy el acceso iría por `staff`. | [modelo-departamentos-perfil-cliente.md](../../product/modelo-departamentos-perfil-cliente.md) `:25`; `roles.ts` | `pendente CEO` + CTO |
+| D-10 | Umbral N de alerta de activo en mantenimiento y antelación de alerta de garantía. Sin fuente. | [modulo-patrimonio-activos.md](../../product/modulo-patrimonio-activos.md) `:41` | `pendente CEO` |
+
+### 11.3 Conflitos de fonte
+
+- **ID:** D-1 y D-2 (catálogo, producto, debates y specs vecinas).
+- **Valor e depreciação:** D-4 (producto contradice la regla de COO).
+- **Vínculo OT:** D-6.
+- **Gates:** `catalogo-modulos.md:60` sin gate; `:107` lista G-OPS y G-DPA-BIO para E5 ext. G-TENANT en `critico-consolidado.md` aparece como `en progreso` (`:25`, `:109`) y como `abierto` (`:327`).
+
+### 11.4 Crítico (C-n)
+
+| ID | Hallazgo | Fuente | Acción |
+|----|----------|--------|--------|
+| C-1 | ID del módulo: resuelto por acta G0-1 (M23); falta alinear producto (`:129`) y debate antiguo (`debate-coo.md:103`) antes de nombrar tablas en el producto. | D-1; [acta G0-1](../../programa/acta-g0-1-renumeracion-catalogo.md) §2 | Alinear producto antes de crear `assets` |
+| C-2 | El producto mezcla valor referencial con vida útil y depreciación; riesgo de depreciación de hecho en M23. | D-4 | Decisión CEO + asesor contable |
+| C-3 | Inventario vacío genera OT huérfanas: correctivos sin `asset_id`. | [debate-coo-detalle-es-co.md](../../programa/debates/debate-coo-detalle-es-co.md) `:118` | D-6 y reporte de huecos |
+| C-4 | Sin gate propio; E5 ext. usa gates de visitantes (G-DPA-BIO) que no tocan activos. | [catalogo-modulos.md](../../programa/catalogo-modulos.md) `:60`, `:107` | Confirmar gates (Q-1) |
+| C-5 | Estado de G-TENANT inconsistente dentro de `critico-consolidado.md` (`en progreso` vs `abierto`). | `critico-consolidado.md` `:25`, `:109`, `:327` | Corregir en el gate, no en M23 |
+
+---
+
+## 12. Preguntas abiertas
+
+| ID | Pregunta | Dueño | Plazo |
+|----|----------|-------|-------|
+| Q-1 | ¿Qué gates aplican a E5 ext. (G-OPS, G-DPA-BIO o ninguno) y cuándo se alinea `module_id` del producto con M23? | CEO | Antes de crear tablas |
+| Q-2 | ¿La ficha guarda valor de adquisición y vida útil (D-4), o solo valor referencial? | CEO + asesor contable | Antes de M23-1 |
+| Q-3 | ¿Qué parámetros de alta contable y depreciación aplican en CO (NIIF/PUC)? `[PENDENTE-ASESOR]`. | Asesor contable (CO) | Antes de M23-5 |
+| Q-4 | ¿Qué certificación o inspección exige cada categoría de equipo (ascensor, bomba, planta, CCTV) y con qué plazo? `[PENDENTE-ASESOR]`. | Asesor legal | Antes de M23-3 |
+| Q-5 | ¿La baja de un bien común requiere consejo o asamblea según Ley 675? `[PENDENTE-ASESOR]`. | Asesor legal | Antes de M23-1 (flujo de baja) |
+| Q-6 | ¿Base legal y retención para responsable interno y proveedor en `assets` (PII indirecta)? ¿Puede `porteria` consultar activos? | Asesor legal + DP | Antes de M23-1 |
+| Q-7 | ¿Las categorías y estados se validan en campo (ascensor, HVAC, eléctrico, mobiliario)? | COO | Antes de M23-1 |
+| Q-8 | ¿Límite de tamaño y tipos de documento adjunto, vía M16? | CTO | Antes de M23-3 |
+
+---
+
+## 13. Riesgos y dependencias
+
+1. ID del producto desalineado con la acta G0-1 (M23 vs `module_id` M15): riesgo de asignar OT o tickets al módulo equivocado (D-1, D-2).
+2. Valor referencial sin política contable puede volverse depreciación de hecho (D-4, Q-2).
+3. Inventario incompleto genera OT sin `asset_id` (C-3; D-6).
+4. Dependencias de M11 (órdenes) y M13 (contabilidad), ambas en épicas posteriores; G-FISC en progreso.
+5. CCTV como activo puede arrastrar datos de grabación hacia M23 (D-7; CSO).
+
+---
+
+## 14. Fuera de escopo nesta fase
+
+- Depreciación NIIF automática y cálculo de vida útil.
+- Acceso o retención de grabaciones CCTV (CSO / M21).
+- Inventario de bodega, compras y facturas (M24; M16 según D-2).
+- Pólizas y siniestros del bien (M26).
+- Control de acceso y credenciales de portería (M12 / M21).
+
+---
+
+## 15. Backlog (IDs `M23-<n>`)
+
+| ID | Historia | Épica | Dependencia de gate / spec |
+|----|----------|-------|----------------------------|
+| M23-1 | Tabla `assets` con RLS, CRUD y estados | E5 ext. | G-TENANT; D-1; D-8 |
+| M23-2 | `asset_id` en OT de M11 e historial del activo | E5 ext. | M11; D-6 |
+| M23-3 | Documentos adjuntos vía M16 | E5 ext. | M16 (`catalogo-modulos.md:53`, E6 ext., G-LEGAL-ASM); Q-8 |
+| M23-4 | Reporte de valor referencial al consejo | E5 ext. | M14; D-4 |
+| M23-5 | Alta contable en M13 | E4 ext. | G-FISC; Q-3; D-5 |
+| M23-6 | Etiqueta QR opcional por activo | E5 ext. | M23-1 |
+| M23-7 | Export CSV del inventario para asamblea anual | E5 ext. | M23-1 |

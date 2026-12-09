@@ -1,80 +1,490 @@
-# M13 Fiscal completo: contabilidad, DIAN, NIIF: spec técnica
-Status: `spec-only`. Não há libro PUC, factura electrónica, RADIAN, exógena ni NIIF en código. La única evidencia real es el endpoint `GET /v1/finance/month-close`, que devuelve un snapshot de fixture (`apps/api/src/modules/finance/handlers.ts:31-48`). Ver `fixture en memoria, sin tabla` en M35.
+# M13 Fiscal completo: contabilidade, DIAN, NIIF: spec técnica
 
-Gates:
-- G-FISC: `en progreso` (`docs/programa/critico-consolidado.md:31`). Falta RFP enviado, piloto y NIT. Bloquea GA E4 (mapa L152: E4 = GO debate / NO-GO G-FISC).
-- G-LEGAL-*: no aplica directamente; los textos de facturación requieren revisión legal antes de GA.
+> **Módulo:** M13 · **Épica:** E4 · **Gate:** G-FISC · **Superfícies:** Web `/contador`, `/admin/fiscal`, `/director/fiscal` · **Jurisdição:** pacote `CO` (fase atual), núcleo neutro.
+> **Evidência:** `spec-only` (sem tabela de diário, fatura ou PUC no repo; ver §9).
+> **Preparação:** `bloqueado` (G-FISC; D-1 modelo de país; D-2 nome do adaptador; D-5 estado do ADR-003).
+> **Caso central de adaptador:** M13 é onde o núcleo chama `FiscalDocumentProvider` e onde o plano de contas e as regras fiscais entram como pacote de país. Base: [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §3 e §5.
 
-Fuentes:
-- [../../product/modulo-fiscal-completo-dian.md](../../product/modulo-fiscal-completo-dian.md)
-- [../../product/modulo-contabilidad-dian-niif.md](../../product/modulo-contabilidad-dian-niif.md)
-- [../../engineering/dian-facturacion-electronica.md](../../engineering/dian-facturacion-electronica.md)
-- [../../architecture/adr/ADR-003-dian-strategy.md](../../architecture/adr/ADR-003-dian-strategy.md)
-- [../../programa/catalogo-modulos.md](../../programa/catalogo-modulos.md) (M13 aparece dos veces: L50 "Fiscal completo" y L87 "Contabilidad, DIAN, NIIF"; ambos con épica E4)
+---
 
-## Escopo
-Entra (perímetro del producto): libro PUC, cartera contable, CxP, impuestos, factura electrónica y notas, recepción RADIAN (C5), exógena (C5), NIIF/paquete de asamblea (con M36), UI `/contador`, `/admin/fiscal`, `/director/fiscal`.
-Fases: C1 libro sin FE; C2 FE sandbox→producción (D1–D6); C2b; C3; C4; C5 RADIAN y exógena; C6.
-No entra en v1: nómina electrónica, PT certificado, presentación automática a DIAN.
-Público: contador, admin PH, director L1, revisor fiscal.
+## 1. Escopo
 
-## Atores y permisos
-- `accountant` y `revisor_fiscal`: `apps/api/src/auth/roles.ts:15` y `FISCAL_OVERSIGHT_ROLES` en `roles.ts:32-35`. Uso real solo en `handleMonthClose` (`apps/api/src/modules/finance/handlers.ts:17-22`).
-- `admin_ph` y `director`: lectura en month-close (`handlers.ts:20-21`).
-- RBAC de escritura fiscal: no implementado.
+M13 cobre quatro blocos, em fases:
 
-## Capacidades
-1. Libro PUC por copropiedad con asientos de partida doble (planejado C1).
-2. Cierre de periodo que bloquea asientos (planejado C1; hoy el cierre es fixture `ledger_closed`).
-3. Emisión de factura electrónica con numeración atómica y hash SHA-256 de XML/PDF inmutable (planejado C2).
-4. Rechazo DIAN deja la cartera sin marcar como facturada (planejado C2).
-5. Recepción RADIAN (planejado C5).
-6. Exógena anual (planejado C5).
-7. Paquete NIIF para asamblea vía M36 (planejado C4).
+| Bloco | Conteúdo | Fase (fonte) |
+| --- | --- | --- |
+| Contabilidade | Livro de partida dobrada por coproperty, comprovantes (rascunho → contabilizado → anulado), fechamento de período, lançamentos sugeridos a partir de M8/M9 | C1 ([modulo-contabilidad-dian-niif.md](../../product/modulo-contabilidad-dian-niif.md)) |
+| Fiscal (emissão) | `FiscalDocumentProvider`: emitir, anular (nota de crédito), consultar estado; numeração por NIT emissor | C2 ([ADR-003](../../architecture/adr/ADR-003-dian-strategy.md)) |
+| Fiscal (recepção) | Ingestão de fatura de fornecedor em XML, eventos RADIAN, documento soporte | C2b / C5a / C5b ([dian-radian-recepcion-fe.md](../../engineering/dian-radian-recepcion-fe.md)) |
+| Relatórios | Exógena (export pré-validado, sem apresentação automática), pacote NIIF como rascunho não certificado | C5 / C5c |
 
-## Modelo de datos
-Sin tabla. `apps/api/src/db/schema.ts` solo tiene `managementCompanies`, `coproperties`, `memberships`. Planeado en `modulo-contabilidad-dian-niif.md`: `journal_*`, `dian_invoice_*`, `financial_statement_run_*` con RLS. Sin tabla: no implementado.
+**Dentro do escopo:** contabilidade da copropriedade por tenant; pipeline de FE de venda via PT (OUT-1 e OUT-2 P0, OUT-3 e OUT-4 P1 em [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md)); exports para M39 e para contador externo.
 
-## API y contratos
-- `GET /v1/finance/month-close?period=YYYY-MM`: real, `apps/api/src/app.ts:136-138`, handler `apps/api/src/modules/finance/handlers.ts:11-49`. Lee snapshot de fixture (`apps/api/src/modules/domain/dev-fixtures.ts:164-171`, `getMonthClose` en L351-360). Fixture en memoria, sin tabla.
-- Contrato: `packages/contracts/src/finance.ts:3-9` (`monthCloseSchema`). Único contrato fiscal.
-- Rutas de factura, RADIAN, exógena, libro: no implementado.
-- Componentes DIAN planeados (`dian-facturacion-electronica.md`): `dian/resolution`, `dian/invoice_builder`, `dian/signer`, `dian/dispatch`, `dian/status_poll`. Sin código en `apps/api/src`.
+**Fora do escopo v1:** ver §14.
 
-## Integraciones y eventos
-- DIAN: sandbox y producción planeados (ADR-003). Sin cliente en el repo. Habilitación por `coproperty_id` pendiente (G-FISC).
-- Evento planejado: `invoice.accepted`, `invoice.rejected` (sin emisión real).
-- Dependencias: M9 (recibos), M8 (cartera), M35 (conciliación), M36 (asamblea).
+**Fases e dependências:** C1 não emite FE. C2 depende de G-FISC. Produção de FE bloqueada por flag até G-FISC cumprido (RN-6).
 
-## Estado real en el repo (evidencia)
-- `apps/api/src/modules/finance/handlers.ts:14-48`: month-close con 3 booleanos fixture.
-- `apps/web/src/pages/ConsejoFinanzasPage.tsx:7-12`: página de consejo que consume el mismo endpoint.
-- `apps/api/src/modules/domain/dev-fixtures.ts:184-190`: obligación "Informe exógena DIAN" (área DIAN) como fixture de calendario, no como módulo de exógena.
-- Búsqueda de `dian`, `invoice`, `PUC`, `journal` en `apps/api/src`, `apps/web/src`, `packages/contracts/src`: sin implementación fiscal.
+---
 
-## Criterios de aceptación para desarrollo
-- Test: asiento desbalanceado (débito ≠ crédito) es rechazado.
-- Test: periodo cerrado no admite nuevos asientos.
-- Test: numeración de factura es atómica bajo concurrencia (dos emisiones simultáneas no repiten número).
-- Test: XML/PDF guardado tiene hash SHA-256 y no puede modificarse.
-- Test: rechazo DIAN no cambia el estado de cartera a facturada.
-- Test de tenant: contador de copropiedad A no lee libro de copropiedad B.
+## 2. Bloqueios
 
-## Riesgos y dependencias (máx 5)
-1. G-FISC sin RFP ni piloto: la fase C2 no puede empezar.
-2. Sin tabla contable: todo el perímetro depende de C1.
-3. Duplicidad del catálogo (M13 en L50 y L87): riesgo de dos especificaciones divergentes.
-4. Exógena (C5) y RADIAN dependen de habilitación DIAN.
-5. Sin RLS real (G-TENANT).
+| ID | Bloqueio | Estado | Dono | Fonte |
+| --- | --- | --- | --- | --- |
+| B-1 | G-FISC: falta RFP enviado a PT-A/PT-B, nomes legais e habilitação NIT no sandbox | `en progreso` (estado conflitante, D-6) | CFO + CTO | [critico-consolidado.md](../../programa/critico-consolidado.md) l.31, l.113 |
+| B-2 | Shortlist de 2 PT CO com SLA ≥ 99,5 % já decidida; PT ainda não contratado | Decidido (D2 opção A) | CFO | [judge-avaliacao-decisoes.md](../../programa/judge-avaliacao-decisoes.md) §D2 |
+| B-3 | Emissor FE default = NIT copropiedad; NIT administradora só com MSA + contador | Default registrado (acta H3 ✅); validação pendente do asesor | CEO + asesor | [acta-milestone-g-fisc-ejecucion-ceo.md](../../programa/acta-milestone-g-fisc-ejecucion-ceo.md) §2 H3 |
+| B-4 | ADR-003 com estado conflitante (`accepted` no arquivo; `proposed` no registro do debate CFO) | Pendente (D-5) | CEO + CTO | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
+| B-5 | Pacote de país e adaptador: modelo ainda não decidido | Pendente (D-1) | CEO | [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §9 D-J1 |
+| B-6 | Ledger com RLS por coproperty (tabelas `journal_*` inexistentes) | Não iniciado; depende de G-TENANT | CTO | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
+| B-7 | Conciliação bancária e Wompi para fechamento de período | Depende de G-FIN-RECON (M35) e G-PAY (M9) | CFO | [modulo-finanzas-conciliacion-multicapa.md](../../product/modulo-finanzas-conciliacion-multicapa.md) |
+| B-8 | Pacote de assembleia com assinatura | Depende de G-LEGAL-ESIGN (M36) | Legal + CEO | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) |
 
-## Fuera de escopo en esta fase
-Nómina electrónica, PT certificado, presentación automática a DIAN, cualquier asesoría tributaria automática.
+---
 
-## Backlog (IDs `<ID>-<n>`)
-- M13-1: esquema `journal_entry` y `journal_line` con RLS y constraint de partida doble. Épica E4. Depende de G-TENANT.
-- M13-2: cierre de periodo. Épica E4. Depende de M13-1.
-- M13-3: numeración atómica de facturas (C2, D1–D2). Épica E4. Depende de G-FISC.
-- M13-4: builder/firma/envío DIAN sandbox. Épica E4. Depende de G-FISC (RFP, habilitación).
-- M13-5: estado de polling y rechazos. Épica E4. Depende de M13-4.
-- M13-6: RADIAN y exógena (C5). Épica E4 ext. Depende de G-FISC.
-- M13-7: paquete NIIF para asamblea con M36. Épica E4. Depende de M13-1.
+## 3. Atores e permissões
+
+Papéis existentes: `accountant`, `revisor_fiscal` (`apps/api/src/auth/roles.ts:15`; `FISCAL_OVERSIGHT_ROLES` em :32-35). Papel proposto: `accountant_reviewer` (papel citado no debate CFO; ainda não existe em `roles.ts`).
+
+| Ação | admin_ph | director | accountant | accountant_reviewer (proposto) | revisor_fiscal | tesorero_consejo | secretario_consejo | residente |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Ver month-close (existente) | Sim | Sim | Sim | Sim | Sim | Sim (shell do Consejo) | Sim (shell do Consejo) | Não |
+| Criar comprovante em rascunho | Não | Não | Sim | Sim | Não | Não | Não | Não |
+| Contabilizar comprovante | Não | Não | Sim | Sim (revisão) | Não | Não | Não | Não |
+| Anular comprovante | Não | Não | Sim (com motivo) | Sim (com motivo) | Não | Não | Não | Não |
+| Fechar período | Não | Não | Sim | Sim | Sim (leitura de evidência) | Não | Não | Não |
+| Emitir FE (C2) | Não | Não | Sim | Não | Não | Não | Não | Não |
+| Anular FE (nota de crédito) | Não | Não | Sim (aprovação admin) | Não | Não | Não | Não | Não |
+| Consultar estado FE | Sim | Sim | Sim | Sim | Sim | Não | Não | Não |
+| Gerar export de exógena | Não | Não | Sim | Sim | Sim (leitura) | Não | Não | Não |
+| Gerar rascunho NIIF | Não | Não | Sim | Sim | Sim (leitura) | Não | Não | Não |
+
+Regras de permissão: "Não" é o padrão. Toda escrita financeira valida tenant e papel no servidor. O papel `admin_ph` não emite FE sem `accountant`.
+
+---
+
+## 4. Histórias e regras
+
+### Histórias
+
+| ID | História | Papel | Fase |
+| --- | --- | --- | --- |
+| US-1 | Como contador, quero um plano de contas por coproperty derivado de um pacote de país, para que os lançamentos usem a estrutura do país. | accountant | C1 |
+| US-2 | Como contador, quero registrar um comprovante em rascunho, contabilizá-lo e anulá-lo com motivo, para que o livro fique auditável. | accountant | C1 |
+| US-3 | Como contador, quero fechar o período, para que ninguém altere o mês já reportado. | accountant | C1 |
+| US-4 | Como sistema, quero reservar numeração FE por NIT emissor de forma atômica, para que duas copropriedades nunca compartilhem número. | sistema | C2 |
+| US-5 | Como contador, quero emitir FE de cota/cobrança via `FiscalDocumentProvider`, para cumprir a faturação eletrônica. | accountant | C2 |
+| US-6 | Como contador, quero anular FE com nota de crédito, para reverter sem apagar. | accountant | C2 |
+| US-7 | Como contador, quero ingerir faturas de fornecedor em XML, para conciliar gastos. | accountant | C5a |
+| US-8 | Como contador, quero registrar eventos RADIAN, para aceitar ou rejeitar faturas de fornecedor. | accountant | C5b |
+| US-9 | Como contador, quero exportar a exógena pré-validada, para revisão externa. | accountant | C5 |
+| US-10 | Como revisor, quero um rascunho NIIF marcado como não certificado, para a assembleia. | accountant_reviewer | C5c |
+
+### Regras
+
+| ID | Regra | Fonte |
+| --- | --- | --- |
+| RN-1 | Todo lançamento: soma de débitos = soma de créditos; lançamento desbalanceado é rejeitado. | M13 anterior (critério de aceite); [modulo-contabilidad-dian-niif.md](../../product/modulo-contabilidad-dian-niif.md) |
+| RN-2 | Período fechado não recebe novos lançamentos; correção vai em período aberto com referência. | [modulo-contabilidad-dian-niif.md](../../product/modulo-contabilidad-dian-niif.md) |
+| RN-3 | Numeração FE por `coproperty_id` + NIT emissor + resolução; é proibido pool compartilhado entre tenants. | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md); [debate-critic.md](../../programa/debates/debate-critic.md) Rodada 2 (R2-H2) |
+| RN-4 | XML e PDF de FE são imutáveis; guarda-se SHA-256; alterar exige novo documento. | [dian-facturacion-electronica.md](../../engineering/dian-facturacion-electronica.md) |
+| RN-5 | Rejeição DIAN não marca carteira como faturada. | [dian-facturacion-electronica.md](../../engineering/dian-facturacion-electronica.md) |
+| RN-6 | Produção de FE bloqueada por flag até G-FISC `cumplido`; com flag desligada a emissão é rejeitada. | [cluster-financeiro-fiscal-pagos.md](../../programa/gates/cluster-financeiro-fiscal-pagos.md) FIN-9 |
+| RN-7 | Reversão de FE somente com nota de crédito; não há exclusão. | [cluster-financeiro-fiscal-pagos.md](../../programa/gates/cluster-financeiro-fiscal-pagos.md) FIN-10 |
+| RN-8 | O PUC é mapeamento configurável; o sistema sugere lançamentos, não certifica contabilidade. | [debate-cfo.md](../../programa/debates/debate-cfo.md) Rodadas 1–6 |
+| RN-9 | A competência (causación) é independente do recebimento. | [debate-cfo.md](../../programa/debates/debate-cfo.md) |
+| RN-10 | Recibo Wompi não é fatura eletrônica; pagamentos M9 não geram segunda FE. | [debate-cfo.md](../../programa/debates/debate-cfo.md); [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) |
+| RN-11 | Fechamento NIIF é rascunho e é marcado "BORRADOR — NO CERTIFICADO" com papel `accountant_reviewer`. | [debate-cfo.md](../../programa/debates/debate-cfo.md) |
+| RN-12 | A exógena é exportada pré-validada; o sistema não apresenta à DIAN. | [debate-cfo.md](../../programa/debates/debate-cfo.md); [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) EX-1…EX-4 |
+| RN-13 | Retenção de XML/PDF/CUFE: 10 anos (fonte técnica); prazo legal `[PENDENTE-ASESOR]` (Q-3). | [dian-facturacion-electronica.md](../../engineering/dian-facturacion-electronica.md); [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
+| RN-14 | Livro, documentos e resoluções isolados por `coproperty_id`; leitura cruzada proibida. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
+| RN-15 | Escrita financeira exige `Idempotency-Key`; chave de despacho FE = `coproperty_id` + resolução + número. | [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) pipeline |
+| RN-16 | Regras legais, prazos, percentuais e calendários tributários vivem em `jurisdiction_rule` com `source`, `valid_from` e `asesor_legal`; nunca no código. | [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §4 |
+
+---
+
+## 5. Modelo de dados
+
+Todas as tabelas novas são **planejadas**. Tenant key: `coproperty_id`, salvo onde indicado. `country_code` em toda entidade com regra ou valor de jurisdição.
+
+### Existente (evidência)
+
+| Entidade | Evidência |
+| --- | --- |
+| `management_companies` | `apps/api/src/db/schema.ts:11`; `apps/api/db/migrations/0000_better_auth_core.sql:8` |
+| `coproperties` | `apps/api/src/db/schema.ts:29`; migration `0000_better_auth_core.sql:1` |
+| `memberships` | `apps/api/src/db/schema.ts:50`; migration `0000_better_auth_core.sql:14` |
+| RLS base | `apps/api/db/migrations/0001_tenant_rls.sql` |
+
+### Planejado
+
+**`jurisdiction_rule`** (dado do pacote; global por país, sem tenant key)
+
+| Coluna | Tipo | Nulo | PII |
+| --- | --- | --- | --- |
+| id | uuid | não | não |
+| country_code | char(2) | não | não |
+| rule_key | text | não | não |
+| value | jsonb | não | não |
+| source | text | não | não |
+| valid_from | date | não | não |
+| asesor_legal | text | sim | não |
+| rule_set_version | text | não | não |
+
+Índice único: `(country_code, rule_key, valid_from)`. Nenhuma linha sem `source`.
+
+**`chart_of_accounts`** (tenant key: `coproperty_id`)
+
+| Coluna | Tipo | Nulo | PII |
+| --- | --- | --- | --- |
+| id | uuid | não | não |
+| coproperty_id | uuid | não | não |
+| country_code | char(2) | não | não |
+| pack_version | text | não | não |
+| code | text | não | não |
+| name | text | não | não |
+| parent_id | uuid | sim | não |
+| is_postable | boolean | não | não |
+
+Índice único: `(coproperty_id, code)`. Índice: `(coproperty_id, country_code)`.
+
+**`accounting_period`** (`coproperty_id`)
+
+| Coluna | Tipo | Nulo | PII |
+| --- | --- | --- | --- |
+| id | uuid | não | não |
+| coproperty_id | uuid | não | não |
+| country_code | char(2) | não | não |
+| period | char(7) | não | não |
+| status | text (`open`, `closed`) | não | não |
+| closed_by | uuid | sim | não |
+| closed_at | timestamptz | sim | não |
+
+Única: `(coproperty_id, period)`.
+
+**`journal_entry`** (`coproperty_id`)
+
+| Coluna | Tipo | Nulo | PII |
+| --- | --- | --- | --- |
+| id | uuid | não | não |
+| coproperty_id | uuid | não | não |
+| country_code | char(2) | não | não |
+| period | char(7) | não | não |
+| state | text (`draft`, `posted`, `voided`) | não | não |
+| source_type | text | sim | não |
+| source_id | uuid | sim | não |
+| idempotency_key | text | sim | não |
+| reversal_of_id | uuid | sim | não |
+| created_by | uuid | não | sim (pseudônimo) |
+
+Únicas: `(coproperty_id, idempotency_key)`. Índices: `(coproperty_id, period, state)`, `(source_type, source_id)`.
+
+**`journal_line`** (`coproperty_id`)
+
+| Coluna | Tipo | Nulo | PII |
+| --- | --- | --- | --- |
+| id | uuid | não | não |
+| coproperty_id | uuid | não | não |
+| entry_id | uuid | não | não |
+| account_id | uuid | não | não |
+| debit_minor | bigint | não | não |
+| credit_minor | bigint | não | não |
+| currency | char(3) | não | não |
+
+Check: `debit_minor >= 0`, `credit_minor >= 0`, `NOT (debit_minor > 0 AND credit_minor > 0)`. Balanceamento por lançamento validado na aplicação e revisado no job de fechamento (RN-1).
+
+**`fiscal_profile`** (`coproperty_id`; PII sim quando o NIT é de pessoa natural)
+
+| Coluna | Tipo | Nulo | PII |
+| --- | --- | --- | --- |
+| id | uuid | não | não |
+| coproperty_id | uuid | não | não |
+| country_code | char(2) | não | não |
+| issuer_type | text (`copropiedad`, `administradora`) | não | não |
+| tax_id | text | não | sim |
+| tax_id_check | text | sim | não |
+| signing_cert_ref | text | sim | não |
+
+`signing_cert_ref` aponta para o vault; nunca guarda o certificado. Única: `(coproperty_id, country_code)`.
+
+**`fiscal_resolution`** (`coproperty_id`)
+
+| Coluna | Tipo | Nulo | PII |
+| --- | --- | --- | --- |
+| id | uuid | não | não |
+| coproperty_id | uuid | não | não |
+| country_code | char(2) | não | não |
+| document_type | text | não | não |
+| resolution_ref | text | não | não |
+| range_from | bigint | não | não |
+| range_to | bigint | não | não |
+| next_number | bigint | não | não |
+| valid_from | date | não | não |
+| valid_to | date | sim | não |
+
+Índice único: `(coproperty_id, document_type, resolution_ref)`. Numeração atômica: `UPDATE ... SET next_number = next_number + 1 ... RETURNING` (RN-3).
+
+**`fiscal_document`** (`coproperty_id`)
+
+| Coluna | Tipo | Nulo | PII |
+| --- | --- | --- | --- |
+| id | uuid | não | não |
+| coproperty_id | uuid | não | não |
+| country_code | char(2) | não | não |
+| resolution_id | uuid | não | não |
+| document_type | text | não | não |
+| number | bigint | não | não |
+| state | text (`pending`, `accepted`, `rejected`, `voided`) | não | não |
+| provider_ref | text | sim | não |
+| cufe | text | sim | não |
+| xml_sha256 | char(64) | sim | não |
+| pdf_sha256 | char(64) | sim | não |
+| source_type | text | não | não |
+| source_id | uuid | não | não |
+| idempotency_key | text | não | não |
+
+Únicas: `(coproperty_id, resolution_id, number)` e `(coproperty_id, idempotency_key)`. Trigger: `xml_sha256` não muda após `accepted` (RN-4).
+
+**`fiscal_document_event`** (`coproperty_id`, somente inserção)
+
+| Coluna | Tipo | Nulo | PII |
+| --- | --- | --- | --- |
+| id | uuid | não | não |
+| coproperty_id | uuid | não | não |
+| fiscal_document_id | uuid | não | não |
+| event_type | text | não | não |
+| payload_hash | char(64) | não | não |
+| occurred_at | timestamptz | não | não |
+
+**`supplier_invoice`** (C5a, `coproperty_id`) e **`radian_event_log`** (C5b, `coproperty_id`): definidas em [dian-radian-recepcion-fe.md](../../engineering/dian-radian-recepcion-fe.md). Única: `(coproperty_id, supplier_nit, cufe)`. Colunas completas fora deste spec.
+
+**`financial_statement_run`** (`coproperty_id`; estado `draft`; `certified = false` fixo até decisão do asesor)
+
+---
+
+## 6. API
+
+Todas as rotas são planejadas, exceto a indicada. Escrita financeira exige `Idempotency-Key` (RN-15). Erros: `forbiddenRole` (existente em `handlers.ts:23`), `validation`, `conflict`, `periodClosed`, `fiscalFlagOff`, `providerRejected`.
+
+| Método | Caminho | Papel | Entrada | Resposta | Erros |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/v1/finance/month-close?period=YYYY-MM` | existente | query `period` | `monthCloseSchema` (`apps/api/src/app.ts:136-138`) | `forbiddenRole` |
+| GET | `/v1/accounting/chart-of-accounts` | accountant, accountant_reviewer | — | lista de contas do pacote e do tenant | `forbiddenRole` |
+| POST | `/v1/accounting/journal-entries` | accountant | `period`, `lines[]` | `201` entry `draft` | `validation` (desbalanceado), `periodClosed`, `conflict` |
+| POST | `/v1/accounting/journal-entries/:id/post` | accountant, accountant_reviewer | — | `200` `posted` | `periodClosed`, `conflict` |
+| POST | `/v1/accounting/journal-entries/:id/void` | accountant | `reason` | `200` `voided` + reversal | `validation`, `periodClosed` |
+| POST | `/v1/accounting/periods/:period/close` | accountant, accountant_reviewer | — | `200` `closed` | `validation` (lançamentos abertos), `conflict` |
+| POST | `/v1/fiscal/documents` | accountant | `source_type`, `source_id`, `document_type` | `202` `pending` | `fiscalFlagOff`, `providerRejected`, `conflict` |
+| POST | `/v1/fiscal/documents/:id/void` | accountant | `reason` | `202` nota de crédito pendente | `providerRejected`, `conflict` |
+| GET | `/v1/fiscal/documents/:id` | accountant, admin_ph, director, revisor_fiscal | — | estado, CUFE, hashes | `forbiddenRole` |
+| GET | `/v1/fiscal/exogena-exports?year=YYYY` | accountant, accountant_reviewer, revisor_fiscal | `year` | `200` arquivo pré-validado | `validation`, `forbiddenRole` |
+| POST | `/v1/accounting/financial-statements/runs` | accountant, accountant_reviewer | `period` | `202` run `draft` (`certified=false`) | `periodClosed` |
+| GET | `/v1/contador/facturas-proveedor` | accountant | — | lista (C5a) | `forbiddenRole` |
+
+Os endpoints de C5b (RADIAN) seguem [dian-radian-recepcion-fe.md](../../engineering/dian-radian-recepcion-fe.md).
+
+---
+
+## 7. Eventos
+
+| Evento | Produtor | Consumidores | Estado |
+| --- | --- | --- | --- |
+| `accounting.journal_entry.posted` | M13 | M14, M34 | planejado |
+| `accounting.period.closed` | M13 | M34, M14, M31 (corte) | planejado |
+| `fiscal.document.issued` | M13 | M8 (carteira), M34 | planejado |
+| `invoice.dian.accepted` | `FiscalDocumentProvider` (webhook/polling) | M13, M8 | planejado ([integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md)) |
+| `invoice.dian.rejected` | idem | M13, M8 (não marca faturada, RN-5) | planejado |
+| `dian.supplier_invoice.received` / `matched` | M13 | M24, M13 | planejado (C5a) |
+| `dian.radian.event.requested` / `acknowledged` | M13 | M13, M34 | planejado (C5b) |
+
+Consumidores de eventos devem ser idempotentes por `event_id`.
+
+---
+
+## 8. Requisitos não funcionais
+
+**Retenção**
+- XML, PDF e CUFE: 10 anos como requisito técnico ([dian-facturacion-electronica.md](../../engineering/dian-facturacion-electronica.md)); prazo legal `[PENDENTE-ASESOR]` (Q-3).
+- Livro e comprovantes: retenção conforme o pacote `CO` (`jurisdiction_rule`); prazo `[PENDENTE-ASESOR]`.
+- Logs fiscais sem PII desnecessária (template RFP §3).
+
+**Auditoria**
+- Toda mudança de estado em `journal_entry`, `fiscal_document` e `accounting_period` gera evento em M34 (somente inserção).
+- `fiscal_document_event` não aceita UPDATE nem DELETE.
+
+**Fuso e locale**
+- Fuso `America/Bogota` para cortes de período, vencimentos e exógena.
+- Locale `es-CO` para UI e textos fiscais.
+- Moeda, arredondamento e formatos (NIT, separadores) são dados do pacote (`jurisdiction_rule`); decisão de arredondamento em D-4.
+
+**Específico Colômbia vs reaproveitável**
+
+| Específico CO (pacote `CO`) | Reaproveitável (núcleo) |
+| --- | --- |
+| PUC como modelo de contas | Partida dobrada e tabelas `journal_*` |
+| UBL 2.1, CUFE, RADIAN, eventos DIAN | Interface `FiscalDocumentProvider` (emitir, anular, estado, receber) |
+| Formatos de exógena (1001, 1003, 1005–1012, 2275, 2276) | Numeração atômica por `coproperty_id` + resolução |
+| Dígito de verificação do NIT | Hash SHA-256 de XML/PDF e trigger de imutabilidade |
+| Calendário tributário e tipos de documento | Fechamento de período e bloqueio |
+| Lei 675 (anexos de assembleia) | Ledger por tenant com RLS |
+
+Nenhuma constante de país no código. Tipos, formatos e regras vivem em `jurisdiction_rule` e no pacote `CO` (multi-país §4). Integrações de pagamento, fiscal, documento e banco seguem [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md).
+
+**Desempenho**
+- Emissão de FE assíncrona; fila com retentativa e idempotência por `Idempotency-Key`.
+- Fechamento de período não bloqueia escrita em outros períodos.
+
+---
+
+## 9. Estado real no repo
+
+Evidência de código existente (verificada por grep e leitura):
+
+| Item | Path:line | Observação |
+| --- | --- | --- |
+| Rota month-close | `apps/api/src/app.ts:81`, `:136-138` | Existe |
+| Handler month-close | `apps/api/src/modules/finance/handlers.ts:11-49` | Usa fixture (`getMonthClose`) |
+| Schema do contrato | `packages/contracts/src/finance.ts:3-9` | `monthCloseSchema`: `bank_reconciled`, `wompi_matched`, `ledger_closed` (booleanos) |
+| Cliente web | `apps/web/src/api/finance.ts:4-8` | Existe |
+| Tela do Consejo | `apps/web/src/pages/ConsejoFinanzasPage.tsx:7-12` | Existe |
+| Papel `revisor_fiscal` | `apps/api/src/auth/roles.ts:15` | Existe |
+| `FISCAL_OVERSIGHT_ROLES` | `apps/api/src/auth/roles.ts:32-35` | Existe |
+| Uso em council/operations/governance | `apps/api/src/modules/council/handlers.ts:26`; `apps/api/src/modules/operations/handlers.ts:38` | Existe |
+| Usuário de dev com `revisor_fiscal` | `apps/api/src/tenant/dev-store.ts:43` | Fixture |
+| Fixture month-close | `apps/api/src/modules/domain/dev-fixtures.ts:164-171`, `:351-360` | Fixture (período 2025-11, `ledger_closed: false`) |
+| Obrigação "Informe exógena DIAN" | `apps/api/src/modules/domain/dev-fixtures.ts:186-188` | Fixture; área `DIAN` (:37) |
+| Tabelas | `apps/api/src/db/schema.ts:11,29,50`; migrations `0000_better_auth_core.sql`, `0001_tenant_rls.sql` | Só tenant, coproperty e membership |
+
+**Não existe no repo** (grep em `apps/api/src`, `apps/web/src`, `packages/contracts/src`, `apps/api/db/migrations` por `dian`, `invoice`, `PUC`, `journal`): tabelas de diário, fatura ou PUC; `FiscalDocumentProvider`; `ElectronicInvoiceProvider`; integrações DIAN; numeração; RADIAN; exógena; pacote de país.
+
+Estado de evidência: `spec-only` para o M13 inteiro. `month-close` é fixture, não contabilidade.
+
+---
+
+## 10. Testes
+
+| ID | Teste | Cobre |
+| --- | --- | --- |
+| T-1 | Lançamento desbalanceado é rejeitado; lançamento balanceado fica em `draft`. | US-2, RN-1 |
+| T-2 | Período fechado rejeita novo lançamento; correção vai em período aberto com `reversal_of_id`. | US-3, RN-2 |
+| T-3 | Numeração atômica sob concorrência; dois `coproperty_id` geram números independentes. | US-4, RN-3 |
+| T-4 | XML/PDF com SHA-256; alterar após `accepted` falha (trigger). | US-5, RN-4 |
+| T-5 | `invoice.dian.rejected` não marca carteira como faturada. | US-5, RN-5 |
+| T-6 | Flag de produção desligada → emissão rejeitada com `fiscalFlagOff`. | US-5, RN-6 |
+| T-7 | Reversão emite nota de crédito; não há DELETE. | US-6, RN-7 |
+| T-8 | Tenant A não lê livro, documento nem resolução do tenant B. | RN-14 |
+| T-9 | Mesmo `Idempotency-Key` devolve o mesmo resultado sem duplicar. | RN-15 |
+| T-10 | Pacote `CO` incompleto (sem `source` ou `asesor_legal`) não ativa o adaptador. | RN-16; multi-país §4 |
+| T-11 | Guarda de país: pacote de país não homologado não pode ser ativado (suite de contrato). | Jurisdição; D-3 |
+| T-12 | Competência é registrada sem recebimento; recebimento posterior não altera a competência. | RN-9 |
+| T-13 | Recibo Wompi não cria `fiscal_document`. | RN-10 |
+| T-14 | Rascunho NIIF sai com a marca "BORRADOR — NO CERTIFICADO". | RN-11 |
+| T-15 | Exógena é gerada pré-validada sem chamada de apresentação. | RN-12 |
+| T-16 | Testes de FE rodam sem rede (provedor simulado). | dian-facturacion-electronica |
+
+---
+
+## 11. Debate
+
+Simulação por papel. **Não é decisão do CEO.** Papel sem impacto: "sem impacto" com motivo.
+
+| Papel | Posição | Impacto | Fonte |
+| --- | --- | --- | --- |
+| CEO | Decide modelo de país (D-1), estado de G-FISC (D-6) e emissor default (B-3). | Alto | [multi-país §9](../../architecture/multi-pais-nucleo-y-adaptadores.md); [acta CEO](../../programa/acta-milestone-g-fisc-ejecucion-ceo.md) |
+| CTO | `FiscalDocumentProvider` como interface única; ledger com RLS; sandbox por coproperty; flag de produção. | Alto | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md); [debate-critic.md](../../programa/debates/debate-critic.md) R2 |
+| SD | Sem impacto direto de desenho além das superfícies `/contador` e `/admin/fiscal`, já definidas no produto. | Baixo | [modulo-fiscal-completo-dian.md](../../product/modulo-fiscal-completo-dian.md) |
+| SA | Adaptadores isolados por país; ADR-017 para integrações externas; PT como adapter de domínio. | Alto | [ADR-017](../../architecture/adr/ADR-017-external-services-mcp-adapters.md) §1–§2 |
+| DP | PII em `fiscal_profile.tax_id` e no XML; retenção e subprocessador PT como critério (10 % no RFP). | Médio | [template-rfp-pt-dian.md](../../programa/template-rfp-pt-dian.md) §4 |
+| CPO | Superfícies `/contador`, `/admin/fiscal`, `/director/fiscal`; não prometer "contabilidade completa" no dia um. | Médio | [modulo-fiscal-completo-dian.md](../../product/modulo-fiscal-completo-dian.md) |
+| CFO | PUC configurável; competência independente do recebimento; fechamento NIIF não certificado; limiar de saída do piloto. | Alto | [debate-cfo.md](../../programa/debates/debate-cfo.md) |
+| COO | Depreciação NIIF invade M13; limite com operações (M11, M23). | Médio | [debate-coo.md](../../programa/debates/debate-coo.md) |
+| CMO | "Não brigar com o módulo contábil no dia um"; export Siigo como roadmap. | Médio | [debate-cmo.md](../../programa/debates/debate-cmo.md) |
+| CHRO | Horas de fornecedor de folha entram em M13 só via export (M39); sem folha eletrônica. | Baixo | [debate-chro.md](../../programa/debates/debate-chro.md) |
+| CCO | Copy proibido: sem "substitui o contador", sem "somos PT", sem FE incluída sem habilitação NIT. | Médio | [debate-cfo.md](../../programa/debates/debate-cfo.md); [decisoes-pendentes-integracoes.md](../../programa/decisoes-pendentes-integracoes.md) |
+| CCS | Corte fiscal T0 de M31 exige ata de saldos assinada por CFO/Legal em 48 h. | Médio | [debate-ccs.md](../../programa/debates/debate-ccs.md) |
+| CSO | Certificados de assinatura no vault, não no banco; isolamento por tenant. | Alto | [integracion-dian-mapa-completo.md](../../engineering/integracion-dian-mapa-completo.md) ON-4 |
+| Legal | Asesor externo valida emissor, numeração por NIT e regras de retenção; sem parecer no spec. | Alto | [debate-legal.md](../../programa/debates/debate-legal.md) |
+| Crítico | G-FISC não avança a GA sem PT nomeada; M13 duplicado no catálogo é risco de divergência. | Alto | [cluster-financeiro-fiscal-pagos.md](../../programa/gates/cluster-financeiro-fiscal-pagos.md) |
+
+### Decisões pendentes (D-n)
+
+| ID | Decisão | Estado | Dono | Fonte |
+| --- | --- | --- | --- | --- |
+| D-1 | Modelo de país: pacote + adaptador (ADR-022 proposto) | pendente CEO | CEO | [multi-país §9 D-J1](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
+| D-2 | Nome do adaptador: `FiscalDocumentProvider` (multi-país §3 e §5; este spec) vs `ElectronicInvoiceProvider` (judge D2; integracion-dian mapa §3) | pendente CTO | CTO + CEO | [judge-avaliacao-decisoes.md](../../programa/judge-avaliacao-decisoes.md) D2; [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) §3 |
+| D-3 | Guarda de país no suite de contrato para pacote fora da fase | pendente CEO | CEO | [multi-país §7 D-J3](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
+| D-4 | Moeda, arredondamento e formatos fiscais | pendente asesor + CFO | CFO | [multi-país §9 D-J4](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
+| D-5 | Estado do ADR-003: `accepted` (ADR e acta) vs `proposed` (registro do debate CFO) | pendente CEO | CEO + CTO | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md); [debate-cfo.md](../../programa/debates/debate-cfo.md) registro 2026-12-07 |
+| D-6 | Estado de G-FISC: `en progreso` (l.31, l.113, l.134) vs `abierto` (l.86, l.333) | pendente CEO | CEO + CFO | [critico-consolidado.md](../../programa/critico-consolidado.md) |
+| D-7 | Catálogo: M13 aparece duas vezes (l.50 "Fiscal completo"; l.87 "Contabilidad, DIAN, NIIF") | pendente CEO | CEO | [catalogo-modulos.md](../../programa/catalogo-modulos.md) |
+| D-8 | Emissor FE: NIT copropiedad default vs NIT administradora | pendente asesor (validação) | asesor + CEO | [acta CEO](../../programa/acta-milestone-g-fisc-ejecucion-ceo.md) H3 |
+
+### Objeções (C-n)
+
+| ID | Objeção | Resposta no spec |
+| --- | --- | --- |
+| C-1 | PUC como constante no código aumenta custo por país. | PUC é `chart_of_accounts` por pacote (§5, §8). |
+| C-2 | Duas interfaces de FE (judge D2 e multi-país) causam divergência. | D-2 pendente; spec usa `FiscalDocumentProvider`. |
+| C-3 | Fechamento NIIF pode parecer certificado. | Marca obrigatória (RN-11, T-14). |
+| C-4 | Numeração compartilhada entre copropriedades é incidente irreversível. | RN-3, T-3. |
+
+---
+
+## 12. Perguntas abertas
+
+| ID | Pergunta | Dono | Prazo |
+| --- | --- | --- | --- |
+| Q-1 | Emissor FE: NIT copropiedad (default) ou NIT administradora (MSA + contador) — validar com asesor. | CEO + asesor | antes de C2 |
+| Q-2 | Regime de documento soporte e tipos DIAN P0/P1. | asesor + contador | antes de C2b |
+| Q-3 | Prazo legal de retenção de XML/PDF/CUFE (10 anos é fonte técnica). | asesor `[PENDENTE-ASESOR]` | antes de C2 |
+| Q-4 | Calendário tributário e datas de exógena por tenant. | contador + asesor `[PENDENTE-ASESOR]` | antes de C5 |
+| Q-5 | Limiar de saída do piloto ("<5 % movimentos fora do sistema", p. ex.). | CFO | antes de GA E4 |
+| Q-6 | Revisor fiscal obrigatório por tenant. | CEO + asesor | antes de C5c |
+| Q-7 | PT: nomes PT-A/PT-B, RFP enviado, shortlist assinado. | CEO + CFO | antes de G-FISC |
+| Q-8 | Marco NIIF aplicável (grupo e PYMES) e PUC base. | asesor `[PENDENTE-ASESOR]` | antes de C5c |
+| Q-9 | IDs conflitantes M21–M24 no catálogo (M24 fornecedores → M13). | CEO | antes de GA |
+| Q-10 | Confirmar D-5 (ADR-003). | CEO + CTO | antes de C2 |
+| Q-11 | Confirmar D-6 (G-FISC). | CEO + CFO | antes de C2 |
+| Q-12 | PUC: mapeamento por copropiedade ou plano único por país. | CFO + contador | antes de C1 |
+| Q-13 | Regra de fechamento e bloqueio diante da conciliação M35. | CFO | antes de C1 |
+| Q-14 | Contingência DIAN e fila de retentativas. | PT + CTO | antes de C2 |
+
+---
+
+## 13. Riscos
+
+| ID | Risco | Mitigação |
+| --- | --- | --- |
+| R-1 | G-FISC sem RFP nem habilitação bloqueia C2 e GA E4. | Gate explícito (B-1); flag de produção (RN-6). |
+| R-2 | Sem tabela contábil nem RLS, todo o perímetro depende de C1 e G-TENANT. | C1 primeiro; teste T-8. |
+| R-3 | M13 duplicado no catálogo gera especificações divergentes. | D-7; esta spec como referência. |
+| R-4 | Exógena e RADIAN dependem de habilitação DIAN; reescrita se o país mudar. | Pacote `CO`; núcleo neutro (§8). |
+| R-5 | Numeração ou certificado compartilhado entre tenants é incidente irreversível. | RN-3, RN-14, T-3, T-8. |
+
+---
+
+## 14. Fora de escopo
+
+- Folha eletrônica DIAN (fora da v1; apenas export de M39).
+- PT certificado próprio (ADR-003, reavaliado em C4+).
+- Apresentação automática à DIAN (exógena e impostos).
+- Assessoria tributária automática.
+- Qualquer FE de outro país sem pacote completo e adaptador homologado.
+- Fatura de país fora da fase atual: proibida nesta spec (guarda D-3).
+- Integração Siigo como fonte de dados (M47, spec separada).
+- OCR de faturas de fornecedor (M48, spec separada).
+- POS (OUT-6).
+
+---
+
+## 15. Backlog
+
+| ID | Item | Depende de | Gate |
+| --- | --- | --- | --- |
+| M13-1 | Pacote `CO` (PUC, `jurisdiction_rule`, `source`, `asesor_legal`) e `chart_of_accounts` por coproperty | D-1, G-TENANT | E4 |
+| M13-2 | `journal_entry` / `journal_line` com RLS, partida dobrada e idempotência (T-1, T-8, T-9) | M13-1 | E4 |
+| M13-3 | `accounting_period` e fechamento com bloqueio (T-2) | M13-2, Q-13 | E4 |
+| M13-4 | Numeração atômica `fiscal_resolution` e `fiscal_profile` (T-3) | D-8, G-FISC | C2 |
+| M13-5 | `FiscalDocumentProvider` com adaptador PT, sandbox por coproperty e flag de produção (T-4, T-5, T-6, T-16) | D-2, Q-7, G-FISC | C2 |
+| M13-6 | Nota de crédito e reversão (T-7) | M13-5 | C2 |
+| M13-7 | Ingestão de fornecedor e RADIAN (C5a, C5b) | M24, M13-5 | C5 |
+| M13-8 | Exógena pré-validada (T-15) e rascunho NIIF (T-14) | Q-4, Q-8, M13-3 | C5 |

@@ -1,101 +1,283 @@
 # M7 Reservas de zonas comunes: spec técnica
-Status: `fixture` (rotas HTTP reais; persistência em memória, sem tabela de reservas)
 
-Gates:
-- G-TENANT: abierto; bloqueia GA E1–E6 (`docs/programa/critico-consolidado.md:80`). Sem RLS, a reserva não pode ir a produção.
-- G-HW-OEM: abierto/en progreso; a linha E2 `M12, M7` marca "NO-GO GA OEM" (`critico-consolidado.md:150`). Bloqueia GA de E2 nesse sentido.
-- G-OPS: en progreso; R48 (`critico-consolidado.md:186`) registra "Reservas/taskboard/seguridad só doc" como risco. Bloqueia GA de E1 SLA.
+Status de evidência: `fixture` (rotas HTTP reais com persistência em memória; sem tabela de reservas).
+Status de preparação: `bloqueado` (gates G-TENANT, G-HW-OEM, G-OPS abertos; decisões D-1 a D-5 pendentes).
+
+Jurisdição aplicável: `CO` (`country_code` = `CO`). Expansão prevista: América Latina exceto Brasil; ver README, seção «Jurisdição (multi-país)».
 
 Fontes:
-- Canônico: [modulo-reservas-zonas-comunes.md](../../product/modulo-reservas-zonas-comunes.md) (front matter `module_id: M7`, `owner_decision: CEO 2026-12-08`)
-- Duplicata PWA: [modulo-reservas.md](../../product/modulo-reservas.md). Não tem front matter e diz "Estado: **Completo** (2026-12-08)", o que diverge do código (ver Estado real).
-- Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) Tabla maestra, M7 (linha 33): E2+, P1, duas linhas com o mesmo ID (App Residente nativa / PWA Residente).
+- [Reservas de zonas comunes (canônico)](../../product/modulo-reservas-zonas-comunes.md), `module_id: M7`, `status: accepted`.
+- [Reservas (duplicata PWA)](../../product/modulo-reservas.md), sem front matter; diz "Completo (2026-12-08)". Divergente do código (ver D-5).
+- [Catálogo de módulos](../../programa/catalogo-modulos.md) (M7 aparece em duas linhas com o mesmo ID; ver Conflitos de fonte).
+- [Pagos de residentes](../../product/modulo-pagos-residente.md) (reservas como cobro opcional, fase 2).
+
+## Bloqueios
+
+| Gate | Estado | Efeito em M7 | Evidência |
+| --- | --- | --- | --- |
+| G-TENANT | en progreso | Bloqueia GA E1–E6. Reservas sem tabela nem RLS: `coproperty_id` só filtra em memória. | [critico-consolidado.md](../../programa/critico-consolidado.md) L25, L80 |
+| G-HW-OEM | en progreso | Catálogo põe M7 em E2 junto com M12 (MQTT/OEM). Veredicto: NO-GO GA hardware. Reservas não dependem de hardware; o vínculo é de agrupamento de épica (ver C-n Crítico). | `critico-consolidado.md` L115, L150; [debate-critic.md](../../programa/debates/debate-critic.md) L326 |
+| G-OPS | en progreso | R48: "Reservas/taskboard/seguridad só doc"; pede slice E2 dev para M7/M11/M21. | `critico-consolidado.md` L186 (R48) |
+| G-PAY | en progreso | Só se o cobro de reserva entrar (D-1). | `critico-consolidado.md` L32 |
+| G-FISC | en progreso | Recibo de cobro de reserva ≠ factura electrónica. Só se D-1 aprovar cobro. | `critico-consolidado.md` L31 |
+| G-LEGAL-MKT | en progreso | Copy de reservas em marketing sem aprovação. | `critico-consolidado.md` L27 |
+| G-COMMS-PLATFORM | propuesto | Recordatorios e cancelaciones por M6 exigem envelope de evento (ADR-020). | `critico-consolidado.md` L75; [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) |
+| G-LEGAL-COMMS-HORARIO | abierto | Horario de avisos a residentes (recordatorios). | `critico-consolidado.md` L77 |
 
 ## Escopo
-Entra: listar zonas comunes, listar reservas da copropiedade, criar reserva com validação de solapamento e capacidade, e aprovação `auto` ou `manual` por área.
+
+Entra hoje (fixture): listar zonas comunes, listar reservas, criar reserva com validação de aforo e de solapamento.
+
+Entra no planejado (não implementado):
+- Estados `pending`, `confirmed`, `rejected`, `cancelled`, `completed`; aprovação manual por zona.
+- Cancelación por titular ou administración.
+- Reserva em nome de residente com motivo e auditoría (COO).
+- Blackout e bloqueio de franjas por OT ativa de M11.
+- Notificações via M6 (confirmação, recordatorio, cancelación masiva).
+- Regras de anticipación, límite de reservas activas e duración máxima por zona (valores em D-2 e D-4).
 
 Não entra nesta fase:
-- Depósito e multa (`modulo-reservas.md`: "Fuera GestiaPH MVP").
-- App Residente nativa (catálogo, E2+).
-- Cancelação e rechazo: não há rota.
-- Blackout e RuleSet: só em spec.
-- No-show, que vai para M25.
-
-Público: residente e administración. O catálogo não atribui código P-XXX a M7 (usa só prioridade P1); não invento um.
-Shell: DB-A/DB-B não estão atribuídos a M7 na tabela maestra. Shell de uso é o admin (`apps/web/src/App.tsx:69`) e a vista residente planejada.
+- Cobro de depósito ou multa (D-1; depende de M8/M9 e de gates G-PAY e G-FISC).
+- Penalidades por no-show (M25; [PENDENTE-ASESOR]).
+- Reserva por lenguaje natural (IA-06, [modulo-ia-canales-multicanal.md](../../product/modulo-ia-canales-multicanal.md) L29: "No").
+- App residente nativa e marketplace.
 
 ## Atores e permissões
-- Criação (`handleCreateReservation`, `apps/api/src/modules/operations/handlers.ts:149-214`): roles `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`. Retorna `forbiddenRole` se nenhum role bate.
-- Listagem de áreas (`handleListCommonAreas`, `handlers.ts:110-128`): `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`, `PORTERIA`, `STAFF`.
-- Listagem de reservas (`handleListReservations`, `handlers.ts:130-147`): `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`, `PORTERIA`.
-- RBAC real: checagem de role no handler. Não há checagem de que `unit_id` pertença ao caller (ver Riscos).
-- RBAC planejado: reserva em nome de residente com `created_by_user_id` e motivo (`modulo-reservas-zonas-comunes.md`). Não implementado.
 
-## Capacidades (lista numerada, cada uma testável)
-1. `GET /v1/common-areas` retorna `{ items: CommonArea[] }` validado por `commonAreasListSchema` (`packages/contracts/src/reservations.ts:22`).
-2. `GET /v1/reservations` retorna `{ items: Reservation[] }` validado por `reservationsListSchema` (`reservations.ts:26`).
-3. `POST /v1/reservations` aceita `area_id`, `unit_id`, `starts_at`, `ends_at`, `guest_count`. Campo ausente ou inválido retorna 400 `invalid_payload`.
-4. Solapamento de horario na mesma área retorna 409 com código `overlap` (teste em `apps/api/src/modules/e2-operations-slice.test.ts:51-72`).
-5. `guest_count` acima de `max_occupancy` retorna 409 `capacity`.
-6. `area_id` inexistente retorna 409 `unknown_area`.
-7. Status inicial: `confirmed` se `approval_mode === "auto"`; `pending` se `manual` (`apps/api/src/modules/domain/dev-fixtures.ts:414-446`).
-8. Área `area-bbq` (max 12, auto) e `area-salon` (max 40, manual) existem como fixture (`dev-fixtures.ts:205-220`).
-9. Planejado, não implementado: `ends_at > starts_at` validado no servidor (hoje não validado).
-10. Planejado, não implementado: `unit_id` pertence à copropiedade e ao caller (hoje não validado).
-11. Planejado, não implementado: anticipación entre 24 h e 90 días (`modulo-reservas-zonas-comunes.md`).
-12. Planejado, não implementado: máximo 2 reservas activas por unidad (marcado "sugerido" no doc).
-13. Planejado, não implementado: Blackout (franjas bloqueadas) e RuleSet por área.
-14. Planejado, não implementado: cancelación y rechazo por admin; transição `pending → confirmed|rejected`.
-15. Planejado, não implementado: M11 bloqueia franjas durante mantenimiento.
+Matriz derivada de `apps/api/src/modules/operations/handlers.ts`. Coluna "Estado" indica se existe no código ou é planejada.
+
+| Ação | ADMIN_PH | RESIDENTE | COPROPIETARIO | PORTERIA | STAFF | Estado |
+| --- | --- | --- | --- | --- | --- | --- |
+| Listar zonas comunes | ✔ | ✔ | ✔ | ✔ | ✔ | fixture (handlers.ts L110–128) |
+| Listar reservas | ✔ | ✔ | ✔ | ✔ | ✖ | fixture (handlers.ts L130–147) |
+| Criar reserva própria unidad | ✔ | ✔ | ✔ | ✖ | ✖ | fixture (handlers.ts L149–214) |
+| Criar reserva para unidad ajena | ✔ | ✖ hoje ✔ (lacuna) | ✖ hoje ✔ (lacuna) | ✖ | ✖ | planejado; hoje aceita qualquer `unit_id` |
+| Aprovar ou rechazar | ✔ | ✖ | ✖ | ✖ | ✖ | planejado |
+| Cancelar própria reserva | ✔ | ✔ | ✔ | ✖ | ✖ | planejado |
+| Reserva em nome de residente (com motivo) | ✔ | ✖ | ✖ | ✖ | ✖ | planejado (COO) |
+| Blackout e RuleSet por zona | ✔ | ✖ | ✖ | ✖ | ✖ | planejado |
+
+Papéis mencionados no código: `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`, `PORTERIA`, `STAFF` (enum em `apps/api/src/auth/roles.ts` L6–20). Nota: `copropietario` não residente não deve pagar nem reservar como residente (CPO, [debate-cpo.md](../../programa/debates/debate-cpo.md) L56–57).
+
+## Histórias e regras de negócio
+
+| ID | História | Regra | Fonte e estado |
+| --- | --- | --- | --- |
+| US-1 | Como residente, quero ver as zonas da minha copropiedade. | RN-1: lista restrita ao `coproperty_id` do header `X-Coproperty-Id`. | Fixture: `dev-fixtures.ts` L398–400 (`scope`). |
+| US-2 | Como residente, quero reservar uma zona livre para meu horário. | RN-2: sem solapamento com reservas `pending` ou `confirmed` da mesma zona. RN-3: `guest_count` ≤ `max_occupancy`. RN-4: zona `auto` → `confirmed`; `manual` → `pending`. | Fixture: `dev-fixtures.ts` L389–395 (`rangesOverlap`), L414–441 (`createReservation`). Risco de aprovação automática: [debate-coo.md](../../programa/debates/debate-coo.md) L78. |
+| US-3 | Como administrador, quero aprovar ou rechazar reservas pendentes. | RN-4b: só `ADMIN_PH` transita `pending` → `confirmed` ou `rejected`. | Planejado. Fonte: [modulo-reservas-zonas-comunes.md](../../product/modulo-reservas-zonas-comunes.md) (cola admin). |
+| US-4 | Como titular, quero cancelar minha reserva. | RN-5: cancelación libera o horário. RN-5b: política de prazo de cancelación em Q-7. | Planejado. Fixture ignora `cancelled` no solapamento (`dev-fixtures.ts` L389–395 via `createReservation`). |
+| US-5 | Como administrador, quero reservar em nome de um residente com motivo registrado. | RN-6: gravar `created_by_user_id`, motivo em es-CO e notificar o titular. | Planejado. Fonte: [modulo-reservas-zonas-comunes.md](../../product/modulo-reservas-zonas-comunes.md) (reserva en nombre); [debate-coo.md](../../programa/debates/debate-coo.md) L86. |
+| US-6 | Como administrador, quero bloquear franjas (manutenção, OT ativa). | RN-7: blackout impede criação e confirmação no intervalo. | Planejado. M11 declara "bloqueio de franjas de reservas (M7)" como planejado: [M11-mantenimiento.md](./M11-mantenimiento.md) L42, L59. |
+| US-7 | Como residente, quero receber confirmação e recordatorio. | RN-8: notificação de confirmação e recordatorio via M6. Horário de envio em Q-9. | Planejado. [M6-comunicaciones.md](./M6-comunicaciones.md); ADR-020. |
+
+Regras de parâmetro (não jurídicas; valores sem fonte legal, parametrizáveis por zona):
+
+| Regra | Valor de referência | Fonte | Estado |
+| --- | --- | --- | --- |
+| RN-9 Anticipación | 24 h a 90 dias | Canônico (default COO) | Parametrizável; sem validação legal. |
+| RN-10 Reservas activas por unidad | 2 | Canônico, marcado "sugerido" | pendente CEO (D-2). |
+| RN-11 Duração máxima BBQ/salón | 4 h | Só na duplicata [modulo-reservas.md](../../product/modulo-reservas.md) L23 ("Por zona") | pendente CEO (D-4). |
+| RN-12 Penalidade por no-show | Não definida | [modulo-convivencia-sanciones.md](../../product/modulo-convivencia-sanciones.md) L39: multa a cargo de M8 "si acta lo autoriza" | [PENDENTE-ASESOR] (Q-4). |
+| RN-13 Depósito ou multa de reserva | Não definido | [modulo-pagos-residente.md](../../product/modulo-pagos-residente.md) L15: "opcional fase 2" | pendente CEO + CFO (D-1). |
 
 ## Modelo de dados
-- Real: sem tabela. `apps/api/src/db/schema.ts` só tem `managementCompanies` (l.11), `coproperties` (l.29), `memberships` (l.50) e auth. Migrations `apps/api/db/migrations/` só têm 0000/0001 (sin reservas).
-- Fixture em memória, sem tabela: `commonAreas` (`dev-fixtures.ts:205-220`) e `reservations` (`dev-fixtures.ts:222-233`, `res-001`). IDs gerados por `res-${length+1}` (`dev-fixtures.ts:414-446`), o que não é único sob concorrência.
-- Planejado (`modulo-reservas-zonas-comunes.md`): entidades `CommonArea`, `Reservation`, `Blackout`, `RuleSet`; `Reservation` com `created_by_user_id` e motivo.
+
+Planejado. Nenhuma tabela de reservas existe nas migrações (`apps/api/db/migrations/0000_better_auth_core.sql`, `0001_tenant_rls.sql`). `apps/api/src/db/schema.ts` só tem `managementCompanies`, `coproperties` e `memberships`. Não há tabela de unidades (`memberships` não tem `unit_id`, `schema.ts` L50–65; ver [M1-directorio.md](./M1-directorio.md)).
+
+| Tabela (planejada) | Colunas principais | Tenant | Restrições |
+| --- | --- | --- | --- |
+| `common_areas` | `id uuid`, `coproperty_id uuid`, `country_code char(2)`, `name`, `max_occupancy int > 0`, `approval_mode enum(auto, manual)`, `status`. | `coproperty_id` obrigatório | RLS planejada ([ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md)). |
+| `reservations` | `id uuid`, `coproperty_id uuid`, `country_code char(2)`, `area_id FK`, `unit_id FK` (hoje texto livre: `dev-fixtures.ts` L227, valor `"1204"`), `created_by_user_id`, `guest_count int ≥ 0`, `starts_at timestamptz`, `ends_at timestamptz`, `status enum(pending, confirmed, rejected, cancelled, completed)`, `motivo text` nulo, `created_at`. | `coproperty_id` obrigatório | `CHECK (ends_at > starts_at)`; `EXCLUDE USING gist (coproperty_id WITH =, area_id WITH =, tstzrange(starts_at, ends_at) WITH &&) WHERE (status IN ('pending','confirmed'))`. |
+| `blackouts` | `id`, `coproperty_id`, `country_code char(2)`, `area_id`, `starts_at`, `ends_at`, `reason`, `source` (admin ou M11) | `coproperty_id` obrigatório | `CHECK (ends_at > starts_at)`. |
+| `reservation_rules` | `area_id`, `country_code char(2)`, `min_lead_hours`, `max_lead_days`, `max_active_per_unit`, `max_duration_hours` | `coproperty_id` obrigatório | Valores em D-2 e D-4. Sem default de país: `country_code` vem da copropiedad. |
+
+Observação: o código compara ISO como texto (`dev-fixtures.ts` L389–395: `aStart < bEnd && bStart < aEnd`). Ao migrar, usar `timestamptz`; comparação de texto com offsets distintos (`Z` e `-05:00`) dá resultado errado (T-13).
+
+`country_code` (ISO 3166-1 alpha-2) está em todas as tabelas acima porque cada uma carrega regra ou valor de jurisdição (fuso de exibição, duração, anticipación, limite de reservas, penalidad via M25). A regra vem da linha de dados do país; o código proposto não contém constante de país nem `if (country === 'CO')`.
 
 ## API e contratos
-- Rotas reais (`apps/api/src/app.ts:153-160`):
-  - `GET /v1/common-areas` (`app.ts:153`)
-  - `GET /v1/reservations` (`app.ts:156`)
-  - `POST /v1/reservations` (`app.ts:159`)
-- Contratos (`packages/contracts/src/reservations.ts`): `commonAreaSchema` (l.3), `reservationSchema` (l.11, status `pending|confirmed|rejected|cancelled`), listas (l.22, l.26).
-- Planejado, não implementado: `PATCH` ou `POST` de cancelación/rechazo; `GET` de Blackout/RuleSet.
+
+Existente (fixture, `apps/api/src/app.ts` L153–160):
+
+| Método e rota | Sucesso | Erros | Handler |
+| --- | --- | --- | --- |
+| `GET /v1/common-areas` | 200 `{ items: CommonArea[] }` | 400 `missing_coproperty_id`, 401 `unauthenticated`, 403 `forbidden_role` | `handlers.ts` L110–128 |
+| `GET /v1/reservations` | 200 `{ items: Reservation[] }` | 400, 401, 403 | `handlers.ts` L130–147 |
+| `POST /v1/reservations` | 201 `{ reservation }` | 400 `invalid_json`; 400 `invalid_payload` ("Faltan campos de reserva."); 403 `forbidden_role`; 409 `overlap` ("Este horario ya no está disponible."); 409 `capacity` ("El número de invitados supera el aforo de la zona."); 409 `unknown_area` ("Zona común no encontrada.") | `handlers.ts` L149–214 |
+
+Formato de erro atual: `{ error: <code>, message: <texto es-CO> }` (`apps/api/src/tenant/errors.ts` L32–40). Diverge do envelope `{ error: { code, message_es_co } }` esperado pelo padrão de specs; ver Conflitos de fonte.
+
+Contratos: `packages/contracts/src/reservations.ts` L3–26 (`commonAreaSchema`, `reservationSchema`, `commonAreasListSchema`, `reservationsListSchema`). `status` aceita `rejected` e `cancelled`, mas não há rota de transição.
+
+Planejado (não existe):
+
+| Método e rota | Uso | Erros planejados |
+| --- | --- | --- |
+| `PATCH /v1/reservations/:id` | Aprovar, rechazar, cancelar (transições de estado) | 409 `invalid_transition`; 403 `forbidden_role` |
+| `POST /v1/common-areas/:id/blackouts` | Bloqueio de franja | 409 `blackout_overlap`; 403 |
+| `POST /v1/reservations` (com cobro, D-1) | Criar reserva com cargo | Exige `Idempotency-Key`; 409 `idempotency_conflict` |
+
+`Idempotency-Key` só se aplica se D-1 aprovar cobro. Hoje o `POST` não o exige.
 
 ## Integrações e eventos
-- Planejado: M11 bloqueia franjas (`modulo-reservas-zonas-comunes.md`); no-show a M25; notificação ao residente (M6). Nenhuma integração implementada.
-- Eventos de auditoría (M34): não implementados.
+
+Hoje: nenhum evento é emitido pelas rotas de reserva (`handlers.ts` L149–214 não publica nada). Sem envelope de evento no repo ([cluster-plataforma.md](../../programa/gates/cluster-plataforma.md) L92).
+
+Planejado (após commit, via outbox, [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md)):
+
+| Evento | Consumidor |
+| --- | --- |
+| `ReservationRequested`, `ReservationConfirmed`, `ReservationRejected`, `ReservationCancelled`, `ReservationCompleted` | M6 (avisos), M34 (auditoría) |
+| `BlackoutCreated` | M11 (franja bloqueada), portería |
+| `ReservationChargeRequested` (só com D-1) | M8 cartera, M9 pagos |
+
+Integrações:
+- M6: recordatorio e cancelación masiva com confirmação do administrador ([modulo-comunicaciones-conjunto.md](../../product/modulo-comunicaciones-conjunto.md) L50).
+- M8/M9: depósito ou multa só após D-1, com `Idempotency-Key`.
+- M11: bloqueio de franjas por OT ativa ([M11-mantenimiento.md](./M11-mantenimiento.md) L42).
+- M25: no-show ([modulo-convivencia-sanciones.md](../../product/modulo-convivencia-sanciones.md) L39).
+- M34: auditoría de criação, aprovação, cancelación e reserva em nome ([M34-compliance.md](./M34-compliance.md)).
+
+## Requisitos não funcionais
+
+- Tenant: toda leitura e escrita com `coproperty_id` obrigatório, vindo do header validado (DP: não confiar no body, [debate-dp.md](../../programa/debates/debate-dp.md) L41). Hoje o `unit_id` vem do body sem validação (lacuna).
+- Concorrência: solapamento garantido pelo banco (EXCLUDE). Hoje o `id` é `res-${length+1}` (`dev-fixtures.ts`, `createReservation`) e não é único sob concorrência.
+- Fuso e formato: armazenar `timestamptz` em UTC; apresentar no fuso do `country_code` da copropiedad (`CO` → `America/Bogota`); mensagens no locale do país (`CO` → es-CO).
+- Auditoría: toda mutação grava ator, ação e motivo quando houver reserva em nome (M34).
+- Privacidade: `guest_count`, `unit_id` e `motivo` são dados pessoais. Retenção e base legal em [PENDENTE-ASESOR] (Q-5).
+- Desempenho: listas paginadas no planejado. Nenhum SLA numérico de latência existe; KPIs COO ficam em G-OPS.
+
+- Jurisdição: aplicável `CO`. Específico da Colômbia (não reaproveitar sem asesor do país): Ley 675 de 2001 (reglamento PH; penalidades e reservas, [PENDENTE-ASESOR]); Ley 1581 de 2012 (Habeas Data; retenção de `motivo` e `guest_count`, [PENDENTE-ASESOR]); Ley 2300 (horário de avisos via M6, G-LEGAL-COMMS-HORARIO); COP e NIT, DIAN e factura electrónica, Wompi COP (só se D-1 aprovar cobro; G-PAY, G-FISC); `America/Bogota`; locale es-CO.
+- Reaproveitável em outro país sem mudança de código (só dados por jurisdição): modelo de tenant (`coproperty_id`), estados e transições, EXCLUDE de solapamento, `reservation_rules` (anticipación, limite, duração), blackouts, eventos via outbox, matriz de permissões e testes T-1 a T-14.
+- Trocar por país: moeda, documento fiscal, autoridade de proteção de dados, horário de aviso, idioma, fuso e regras de penalidad. Cada país novo exige ADR própria e revisão de gates legais; residência de dados e transferência internacional ficam `[PENDENTE-ASESOR]` por país.
 
 ## Estado real no repo (evidência)
-- API: `app.ts:153-160`; handlers `operations/handlers.ts:110-214`; fixtures `dev-fixtures.ts:205-233,414-446`.
-- Web: rota `/admin/reservas` (`apps/web/src/App.tsx:69`); cliente `apps/web/src/api/operations.ts:24-36` (`fetchReservations`, `createReservation`); página `apps/web/src/pages/AdminReservasPage.tsx:7`; copy `apps/web/src/locales/es-CO.ts:82-84` ("Reservas de zonas comunes (M7)"). Esta copy não consta como aprobada en `copy-marketing-interino-es-co.md` (doc vencido).
-- Testes: `apps/api/src/modules/e2-operations-slice.test.ts:51-72` (409 overlap). `p0-p1-routes.test.ts` cubre as rotas.
-- Divergência: `modulo-reservas.md` diz "Completo"; o código é fixture.
 
-## Critérios de aceite para desenvolvimento
-1. Teste: dos horarios que se solapan en la misma área, la segunda creación devuelve 409 `overlap`.
-2. Teste: `guest_count > max_occupancy` devuelve 409 `capacity`.
-3. Teste: `approval_mode="manual"` crea reserva en `pending`, y `auto` en `confirmed`.
-4. Teste (nuevo, cuando exista tabla): dos requests concurrentes para el mismo horario no crean dos reservas `confirmed` (constraint de exclusión).
-5. Teste (nuevo): `unit_id` de otra copropiedad o de otra unidad no residente-propietaria devuelve 403.
-6. Teste (nuevo): `ends_at <= starts_at` devuelve 400.
-7. Teste (nuevo): tercera reserva activa de la misma unidad devuelve 409 (cuando se confirme el límite).
-8. Ningún test debe depender de fixture en memoria para declarar cumplido el requisito de persistencia.
+- Rotas: `apps/api/src/app.ts` L153–160.
+- Handlers: `apps/api/src/modules/operations/handlers.ts` L110–214.
+- Fixture: `apps/api/src/modules/domain/dev-fixtures.ts` L205–233 (zonas e reserva `res-001`, unit `"1204"`), L389–395 (`rangesOverlap`), L414–441 (`createReservation`). Dados de fixture, não produção.
+- Contratos: `packages/contracts/src/reservations.ts` L3–26.
+- Web: `apps/web/src/api/operations.ts` L24–37; rota `/admin/reservas` em `apps/web/src/App.tsx` L69; `apps/web/src/pages/AdminReservasPage.tsx` L19–22 (demo com `area-salon`, `unit_id: "admin-demo"`, data fixa `2026-01-10`); textos `apps/web/src/locales/es-CO.ts` L81–85. Não há tela de reserva para residente.
+- Testes: `apps/api/src/modules/e2-operations-slice.test.ts` L51–72 cobre só o 409 `overlap` (usa `DEV_USER_ZETA`, unit `"1501"`, 19:00–21:00 sobre `res-001`).
+- Correção ao texto anterior deste arquivo: `apps/api/src/modules/p0-p1-routes.test.ts` **não** cobre reservas (grep sem resultados). Não há teste para `capacity`, `unknown_area`, `approval_mode` nem para residente com unidad alheia.
+- Lacunas confirmadas no handler: (a) `unit_id` não vinculado ao caller, qualquer RESIDENTE pode reservar por qualquer unit (L149–214); (b) `ends_at > starts_at` não validado; (c) `guest_count` aceita negativo ou zero (só checa `undefined`); (d) `starts_at`/`ends_at` não validados como ISO.
+- Migrações: `0000_better_auth_core.sql` e `0001_tenant_rls.sql` sem tabelas de reserva.
 
-## Riscos y dependências
-1. `unit_id` no vinculado al caller: un RESIDENTE puede reservar para cualquier unidad de la copropiedad (`handlers.ts:149-214`).
-2. Sin constraint de solapamiento en BD: la detección es en memoria, sin garantía con concurrencia.
-3. IDs `res-${length+1}` en fixture: no sirven para persistencia.
-4. Dependencia de G-TENANT (RLS) antes de tabla real.
-5. Dependencia de M11 para bloqueo de franjas (todavía sin OT real; ver M11).
+## Testes
 
-## Fuera de escopo nesta fase
-- Depósito, multa, App nativa, no-show (M25), calendario nativo con MQTT (`critico-consolidado.md:186`, NO-GO GA).
+Todos os T-n abaixo são planejados, salvo indicação. Cada um deve falhar com um defeito plausível.
 
-## Backlog (IDs `<ID>-<n>`, entregable, épica E0–E6, dependencia de gate)
-- M7-1: tabla `common_areas` y `reservations` con RLS por `coproperty_id`. Épica E2. Depende de G-TENANT.
-- M7-2: constraint de exclusión de horario por área (Postgres). Épica E2. Depende de M7-1.
-- M7-3: validación de `unit_id` contra membresía del caller y `ends_at > starts_at`. Épica E2.
-- M7-4: cancelación y rechazo (`PATCH /v1/reservations/:id`), con auditoría. Épica E2. Depende de M34 (audit).
-- M7-5: Blackout y RuleSet por área; anticipación 24 h–90 días; límite de 2 activas por unidad. Épica E2. Depende de decisión de producto sobre el límite (sugerido).
-- M7-6: integración con M11 para bloqueo de franjas. Épica E5. Depende de M11-2.
-- M7-7: reconciliar `modulo-reservas.md` (duplicata PWA) con el canónico y corregir "Completo". Épica E0. Sin gate.
+| ID | Mapeia | Cenário | Defeito que pega |
+| --- | --- | --- | --- |
+| T-1 | US-1, RN-1 | `GET /v1/common-areas` com header de outra copropiedad | Vazamento entre copropiedades |
+| T-2 | US-2, RN-2 | Duas reservas sobrepostas na mesma zona | Dupla reserva. Existe parcial em `e2-operations-slice.test.ts` L51–72 |
+| T-3 | US-2 | `ends_at` anterior a `starts_at` | Reserva com duração negativa (hoje passa) |
+| T-4 | US-2, RN-2 | Dois `POST` simultâneos para o mesmo intervalo | Mais de uma 201 (requer banco, EXCLUDE) |
+| T-5 | RN-3 | `guest_count` > `max_occupancy` | Aforo ultrapassado (409 `capacity` sem teste hoje) |
+| T-6 | RN-3 | `guest_count` negativo ou zero | Aceita valor inválido (hoje passa) |
+| T-7 | RN-4 | Zona `manual` gera `pending`; zona `auto` gera `confirmed` | Aprovação errada |
+| T-8 | RN-1, RN-6 | RESIDENTE cria reserva com `unit_id` alheio | Reserva para unidad de terceiros (hoje passa) |
+| T-9 | RN-9, RN-10 | Anticipación fora de faixa; terceira reserva ativa | Regra de produto não aplicada |
+| T-10 | US-3 | RESIDENTE tenta `PATCH` para `confirmed` | Auto-aprovação |
+| T-11 | US-6, RN-7 | Blackout cobre o horário | Reserva dentro de franja bloqueada |
+| T-12 | US-5, RN-6 | Reserva em nome de terceiro | Sem `created_by_user_id` nem motivo |
+| T-13 | RN-2 | Solapamento com `starts_at` em `Z` e `-05:00` | Comparação textual falha |
+| T-14 | US-4, RN-5 | Reserva `cancelled` não bloqueia o horário | Horário preso após cancelación |
+
+## Debate e decisões
+
+Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o motivo.
+
+| Papel | Posição | Fonte |
+| --- | --- | --- |
+| CEO | Autoridade. Não decide sozinho. Decisões D-1 a D-5 aguardam CEO. | [ceo-orquestracao.md](../../programa/ceo-orquestracao.md) |
+| CTO | Bounded context `reservas`; mutações otimistas só em reservas (UX). Pede consistência local no servidor. | [debate-cto.md](../../programa/debates/debate-cto.md) L47, L148 |
+| SD | Limite de consistência local na reserva; eventos pós-commit para M6/M8. | [debate-sd.md](../../programa/debates/debate-sd.md) L24 (contextos) |
+| SA | M7 fora da capa A (núcleo: portería, PQRS, cartera básica, comunicaciones). | [debate-sa.md](../../programa/debates/debate-sa.md) L32 |
+| DP | `coproperty_id` só do header validado; não aceitar tenant no body. Hoje `unit_id` vem do body (lacuna). | [debate-dp.md](../../programa/debates/debate-dp.md) L41 |
+| CPO | M7 é P1 (demo, "si hay 2ª demo"); "pagar reserva BBQ" mezclado con cuota confunde contador. | [debate-cpo.md](../../programa/debates/debate-cpo.md) L50, L181 |
+| CFO | Sem menção a M7 em [debate-cfo.md](../../programa/debates/debate-cfo.md). [INFERENCE] cobro de reserva entra como cargo de cartera, exigiria causación; posição pendente (D-1). | debate-cfo.md (sem menção) |
+| COO | `max_occupancy`; reserva em nome com auditoría; auto-aprobación ignora aforo; ordem M4→M6→M7. | [debate-coo.md](../../programa/debates/debate-coo.md) L78, L86; [debate-coo-detalle-es-co.md](../../programa/debates/debate-coo-detalle-es-co.md) L192 |
+| CMO | Reservas incluídas no app residente, sem função bloqueada; banda de preço "+reservas". | [debate-cmo.md](../../programa/debates/debate-cmo.md) L93, L160 |
+| CHRO | Sem impacto: M7 não trata dados de RH nem escalas de pessoal (portería só consulta). | — |
+| CCO | Sem impacto: sem menção a M7 no debate comercial; reservas não alteram canal. | debate-cco.md (sem menção) |
+| CCS | Reservas entram nos dados operativos do traspaso M31 (`coproperty_id` obrigatório); P-COP "Reservas / avanzado". | [debate-ccs.md](../../programa/debates/debate-ccs.md) L225, L323 |
+| CSO | Escopo M7 com M3/M4/M11; PII de reserva (unit, guest_count) exige retenção definida. | [debate-cso.md](../../programa/debates/debate-cso.md) L144 |
+| Legal | Ley 675 referenciada; cobro, penalidad, no-show e retención → [PENDENTE-ASESOR]. Sem parecer jurídico aqui. | [modulo-reservas-zonas-comunes.md](../../product/modulo-reservas-zonas-comunes.md) L13; [debate-legal.md](../../programa/debates/debate-legal.md) (sem menção a M7) |
+| Crítico | E2 "NO-GO GA" por G-HW-OEM (inadequado para reservas); E3 com "Reservas" conflitando; auto-aprobación sem aforo; "reservas só doc" (R48). | [debate-critic.md](../../programa/debates/debate-critic.md) L34, L326, L359; `critico-consolidado.md` L186 |
+
+### Decisões pendentes (D-n)
+
+| ID | Tema | Estado | Fontes em conflito |
+| --- | --- | --- | --- |
+| D-1 | Cobro de depósito ou multa de reserva: entra em M8 (cargo) em qual fase? | pendente CEO (+ CFO/contador) | `modulo-pagos-residente.md` L15 "opcional fase 2"; `modulo-reservas.md` L24 "fuera MVP, solo flag manual"; `modulo-reservas-zonas-comunes.md` (M8 opcional); [M8-cartera.md](./M8-cartera.md) não contempla reserva |
+| D-2 | Limite de 2 reservas activas por unidad | pendente CEO | Canônico marca "sugerido"; sem fonte legal |
+| D-3 | Aprovação manual por zona sensível | pendente CEO | Canônico: manual para zonas sensíveis; fixture: salón manual, BBQ auto (`dev-fixtures.ts` L205–220); COO: auto ignora aforo |
+| D-4 | Duração máxima 4 h BBQ/salón | pendente CEO | Só na duplicata (`modulo-reservas.md` L23) |
+| D-5 | Estado "Completo" de `modulo-reservas.md` vs fixture | pendente CEO (reconciliação, M7-7) | `modulo-reservas.md` L1–3 "Completo (2026-12-08)"; código fixture |
+
+### Objeções (C-n)
+
+| ID | Papel | Objeção | Tratamento |
+| --- | --- | --- | --- |
+| C-1 | CFO/Crítico | Cobro de reserva misturado com cuota gera confusão contable | D-1; sem cobro até decisão |
+| C-2 | COO | Auto-aprovação ignora aforo físico | Regra RN-4 e T-7; D-3 |
+| C-3 | CTO | Otimismo de UI pode mostrar reserva que o servidor recusa | Exibir estado do servidor; mutação otimista só com rollback |
+| C-4 | Crítico | E2 vincula M7 a G-HW-OEM (hardware) sem razão técnica | Reclassificar em Q-10 com CTO e CEO |
+| C-5 | CSO/Legal | Reserva em nome com motivo livre é PII | Q-5, [PENDENTE-ASESOR] |
+
+## Perguntas abertas (Q-n)
+
+| ID | Pergunta | Dono |
+| --- | --- | --- |
+| Q-1 | Cobro de depósito e multa: entra em M8? Em qual fase? | CEO + CFO (contador) |
+| Q-2 | Quais zonas são sensíveis (aprovação manual)? | CEO + COO |
+| Q-3 | Confirmar 2 reservas activas, 24 h a 90 dias e 4 h (D-2, D-4). | CEO + COO |
+| Q-4 | Penalidad por no-show: base em reglamento Ley 675 e via M25. | [PENDENTE-ASESOR] |
+| Q-5 | Retención de registros e base legal do motivo de reserva (Ley 1581). | [PENDENTE-ASESOR] |
+| Q-6 | Notificação ao titular em reserva feita por terceiro: é PII adicional? | CSO + Legal |
+| Q-7 | Política de cancelación (prazo e penalidad). | CEO; penalidad [PENDENTE-ASESOR] |
+| Q-8 | Reconciliação de `modulo-reservas.md` "Completo" (D-5). | CEO |
+| Q-9 | Horário de recordatorios M6. | COO + Legal (G-LEGAL-COMMS-HORARIO) |
+| Q-10 | Reclassificar M7 de E2 (com G-HW-OEM) para épica de software. | CTO + CEO |
+
+## Riscos e dependências
+
+1. Dupla reserva sob concorrência: `id` não único e sem EXCLUDE (alta).
+2. Residente reserva por unidad alheia: `unit_id` sem vínculo (alta).
+3. Cobro de reserva entra em M8 sem decisão: confusão contable (média).
+4. Auto-aprovação de zona sensível ignora aforo (média).
+5. GA de M7 depende de G-TENANT, G-OPS e da classificação E2/G-HW-OEM (alta).
+
+## Fora de escopo nesta fase
+
+Cobro real de depósito ou multa; pagos Wompi; IA-06; app residente nativa; marketplace; sincronização com calendários externos.
+
+## Conflitos de fonte
+
+- Duas linhas com ID M7 no catálogo: `catalogo-modulos.md` L33 (canônico) e L39 (PWA duplicata), mais L41 (mercado).
+- Épica de M7: `catalogo-modulos.md` L100 "E2 M12, M7 (opc.)"; [debate-critic.md](../../programa/debates/debate-critic.md) L34 "Post-MVP"; L326 "E2 GO diseño / NO-GO GA hardware"; L359 "E3 Reservas".
+- G-TENANT: versão anterior deste arquivo dizia "abierto"; `critico-consolidado.md` L25 diz "en progreso" (2026-12-09).
+- `critico-consolidado.md` L150 "E2 M12, M7" sem "(opc.)" do catálogo L100.
+- Ordem: [debate-coo-detalle-es-co.md](../../programa/debates/debate-coo-detalle-es-co.md) L192 (M3→M4→M6→M7→M11+M23→M24) vs catálogo E1–E2.
+- IDs de módulo: [debate-coo.md](../../programa/debates/debate-coo.md) usa M15–M17 para patrimonio/proveedores/multi-sede; debate-coo-detalle G0-1 usa M23/M24 e reserva M15–M18.
+- Duplicata PWA: "Completo" (`modulo-reservas.md` L1–3) vs fixture (D-5).
+- Shell DB: versão anterior deste arquivo dizia DB-A/DB-B sem atribuir; `modulo-reservas.md` L65 pede export de plantilla DB-B.
+
+## Backlog
+
+| ID | Item | Depende de |
+| --- | --- | --- |
+| M7-1 | Persistência `common_areas` e `reservations` com `coproperty_id` e RLS | G-TENANT |
+| M7-2 | EXCLUDE de solapamento e teste de concorrência (T-4) | M7-1 |
+| M7-3 | Validações: `unit_id` vinculado ao caller, `ends_at > starts_at`, `guest_count ≥ 0`, ISO (T-3, T-6, T-8) | M7-1; M1 (vínculo unit–persona) |
+| M7-4 | Transições de estado, `PATCH` e auditoría (T-10, T-14) | M7-2; M34 |
+| M7-5 | Blackouts e bloqueio por OT ativa (T-11) | M11 |
+| M7-6 | Reserva em nome com motivo e notificação M6 (T-12) | ADR-020; Q-5, Q-6 |
+| M7-7 | Reconciliar `modulo-reservas.md` e as linhas M7 do catálogo (D-5) | CEO |
+| M7-8 | Cobro de depósito (só se D-1 aprovar) | D-1; G-PAY; G-FISC; `Idempotency-Key` |
+
+## Verificação de links
+
+Links relativos verificados por existência de arquivo antes da entrega (ver resposta final).

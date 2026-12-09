@@ -1,80 +1,253 @@
-# M18 Mudanzas y censos: spec técnica
-Status: `spec-only` — sin código: no hay rutas de mudanza, censo de mascotas, censo de vehículos ni censo de ocupación. Búsqueda `mudanza|censo|pet|vehicle` en `apps/api/src` sin implementación.
+# M18 — Mudanzas y censos
 
-Gates:
-- G-LEGAL-OPS: `abierto`, bloquea GA M22 y M25 (`docs/programa/critico-consolidado.md:43`; catálogo fila M18 línea 55 indica G-LEGAL-OPS). Requiere plantillas sin sobrepromesa y acta para multas.
-- G-TENANT: `en progreso` (`critico-consolidado.md:25`), bloquea GA E1–E6.
-- G-DPA-BIO: no aplica a censo salvo datos sensibles de mascotas/vehículos; revisar en Riesgos.
+- Módulo: M18 · Catálogo: "Mudanzas y censos", P2, épica E1 ext., superfícies Web + Residente + Campo · Gate: G-LEGAL-OPS.
+- Mercado: Colombia (`country_code` = `CO`). Plataforma para qualquer país de LATAM exceto Brasil; nenhum requisito brasileiro.
+- Status de evidência: `spec-only` (nenhuma tabela, rota, contrato ou tela de mudanza/censo no repo; ver seção 9).
+- Status de preparação: `bloqueado` (D-1 a D-5 pendentes; G-LEGAL-OPS abierto; G-TENANT sem fechamento).
+- Fonte de produto: [modulo-mudanzas-censos.md](../../product/modulo-mudanzas-censos.md) (`status: draft`).
 
-Fontes:
-- [modulo-mudanzas-censos.md](../../product/modulo-mudanzas-censos.md) (`status: draft`, `module_id: M18`).
-- [catalogo-modulos.md](../../programa/catalogo-modulos.md) fila M18 (línea 55): P2, épica E1 ext., Web + Residente + Campo.
-- [modulo-control-acceso-hardware.md](../../product/modulo-control-acceso-hardware.md) (QR de ingreso de camión vía M3).
+## 1. Escopo
 
-## Escopo
-- Dentro: solicitud de mudanza de entrada y salida con fecha/horario; aprobación por administrador; QR para portería; censo de mascotas, vehículos y ocupación (propietario/arrendatario); checklist de paz y salvo M8 para salida.
-- Fuera: comparendos por mascota ruidosa (M25, sólo enlace), firma de autorización (M36, opcional), paz y salvo automático (P3).
-- Público: residente (solicita), administrador PH (aprueba), portería (valida QR), consejo (sólo lectura de cupos).
+Dentro (planejado):
+- Solicitud de mudanza de entrada y de salida, com fecha e ventana horária.
+- Aprobação ou rechazo pela administración, com comentário, respeitando cupo diario e blackout da copropiedad.
+- QR de ingreso para camión, validado em portería via [M3](M3-porteria.md) (M3-2 e M3-7).
+- Checklist de salida com paz y salvo de [M8](M8-cartera.md), somente se a política exigir.
+- Censo de mascotas, vehículos e ocupación (propietario ou arrendatario), vinculado a unidad de [M1](M1-directorio.md).
+- Vínculo com parqueadero de [M7](M7-reservas.md) para vehículos (sujeito a D-2).
 
-## Atores y permisos
-- Residente: crear solicitud (planeado).
-- Administrador PH: aprobar/rechazar y definir cupos (planeado).
-- Portería: validar QR (planeado; rol `porteria` existe en `apps/api/src/auth/roles.ts:16`).
-- Consejo: lectura de política de cupos (roles `presidente_consejo`, `consejero` existen en `roles.ts:11-12`).
-- RBAC real para mudanzas: no implementado.
+Fora (ver seção 14): paz y salvo automático (P3), firma de autorización ([M36](M36-firma-aprobaciones.md)), comparendos e sanciones ([M25](M25-convivencia.md), só enlace), pagamento de depósito online, biometria, apertura remota de portão.
 
-## Capacidades
-1. Solicitar mudanza de entrada con fecha y ventana horaria. No implementado.
-2. Aprobar o rechazar solicitud con comentario; cupo diario por copropiedad. No implementado.
-3. Generar QR de ingreso y validarlo en portería (M3). No implementado.
-4. Solicitar mudanza de salida con checklist de paz y salvo (M8) según política. No implementado.
-5. Censo de mascotas: raza opcional, referencia de vacunas, unidad. No implementado.
-6. Censo de vehículos: placa, tipo, parqueadero asignado (M7). No implementado.
-7. Censo de ocupación: arrendatario vs propietario, enlace M1. No implementado.
-8. Reglas configurables de cupos y antelación (tabla de política del doc). No implementado.
+## 2. Bloqueios
 
-## Modelo de dados
-- Sin tabla. Entidades previstas: `MoveRequest`, `PetRecord`, `VehicleRecord`, `OccupancyRecord`, `MovePolicy`.
-- `apps/api/src/db/schema.ts` sólo tiene `managementCompanies`, `coproperties`, `memberships` (`schema.ts:11,29,50`).
-- Datos sensibles (vacunas, placas, ocupación) requieren RLS por `coproperty_id` (G-TENANT; ADR-001).
+| Gate | Estado (fonte) | Efeito em M18 | Dono |
+|---|---|---|---|
+| G-LEGAL-OPS | `abierto` ([critico-consolidado.md:43](../../programa/critico-consolidado.md)) | Plantillas de aviso, reglas de multa e cualquier cobrança ligada a mudanza ou mascota só com acta; bloqueia GA de M22 e M25. | Legal + CPO |
+| G-TENANT | conflito: `en progreso` ([critico-consolidado.md:25](../../programa/critico-consolidado.md)) vs `abierto` ([critico-consolidado.md:327](../../programa/critico-consolidado.md)); D-3 | Tabelas com dado de censo só com RLS por `coproperty_id` e teste de fuga cross-tenant em CI (T-6). | CTO |
+| G-DPA-BIO | conflito: `abierto` ([critico-consolidado.md:71,92,123](../../programa/critico-consolidado.md)) vs `en progreso` ([critico-consolidado.md:133](../../programa/critico-consolidado.md)); D-4 | Placas, vacunas, fotos de mascota e ocupación são dado pessoal; retenção e base legal pendentes. | Legal + CPO |
+| G-HW-OEM | `en progreso` ([M3-porteria.md:16](M3-porteria.md)) | QR de camión (M18-2) não sai de lab sem hardware validado. | CTO |
+| G-LEGAL-COBRANZA | `en progreso` (gates) | Checklist de morosidad em salida (M18-3) depende do fluxo de cobrança. | Legal |
 
-## API e contratos
-- No implementado. Ninguna ruta `mudanza`, `censo`, `moves`, `pets` o `vehicles` en `apps/api/src/app.ts`.
-- Contratos: no implementado en `packages/contracts/src/`.
+G-PAY não bloqueia o v1: depósito é registro manual (seção 14).
 
-## Integraciones e eventos
-- M1 (`unit_id`, coeficiente), M3 (QR de ingreso), M7 (parqueadero), M8 (morosidad para salida), M16 (adjunto PDF firmado M36 opcional), M25 (comparendo por mascota, enlace de expediente).
-- Eventos previstos: `MoveApproved`, `MoveRejected`, `CensusUpdated` (no implementados).
+## 3. Atores y permisos
 
-## Estado real no repo (evidência)
-- Ninguna tabla, ruta, contrato ni componente web para mudanzas o censos.
-- `apps/web/src/locales/es-CO.ts` no contiene copy de mudanzas (búsqueda `mudanza` sin resultados).
-- Status del doc: `draft`.
+Os papéis existem em `apps/api/src/auth/roles.ts` (`:9,11-13,16,18-19`). As permissões de M18 são planejadas.
 
-## Critérios de aceite para desenvolvimento
-1. Solicitud de mudanza fuera del cupo diario responde 409 y no crea registro (test).
-2. Aprobación genera QR válido sólo dentro de la ventana y lo invalida al usar (test de dos usos).
-3. Mudanza de salida con morosidad M8 sólo se bloquea si la política lo exige (test de la política).
-4. Censo de vehículo con placa duplicada en la misma unidad responde 409.
-5. Lectura de censo por consejo devuelve sólo política de cupos, sin datos personales (test de RBAC).
-6. Ningún dato de censo es visible desde otra copropiedad (test de fuga, G-TENANT).
+| Papel (código) | Ação em M18 | Limite |
+|---|---|---|
+| Residente / copropietario (`residente`, `copropietario`) | Cria solicitud de mudanza; registra censo da própria unidad. | Somente unidad vinculada. |
+| Administración (`admin_ph`) | Aprova/rejeita; configura `move_policy`; lê censo. | Dentro da copropiedad (RLS). |
+| Consejo (`presidente_consejo`, `consejero`, `tesorero_consejo`) | Lê política de cupos. | Sem dado pessoal de censo (T-5). |
+| Portería (`porteria`) | Check-in e check-out por QR. | Não altera solicitud; só registra ingreso e salida. |
+| Plataforma (`platform_operator`) | Sem acesso a dado de censo. | Fora de escopo de tenant. |
 
-## Riscos e dependências
-1. G-LEGAL-OPS abierto: plantillas de aviso y reglas de multa no aprobadas.
-2. Datos de mascotas (vacunas) y ocupación pueden requerir política de Habeas Data; revisar con G-DPA-BIO.
-3. Depende de M3 para QR y de M8 para morosidad (ambos sin implementar en el alcance).
-4. Política de cupos y antelación no definida en repo: no inventar valores.
-5. Enlace con M25 para comparendos sin expediente implementado.
+## 4. Histórias y reglas
 
-## Fora de escopo nesta fase
-- Paz y salvo automático (P3).
-- Firma electrónica de autorización (M36).
-- Multas automáticas: sólo con acta (G-LEGAL-OPS).
+Histórias:
+- US-1: Como residente, solicito mudanza de entrada ou salida com fecha e ventana.
+- US-2: Como administración, apruebo o rechazo com motivo, dentro da política.
+- US-3: Como portería, valido o QR apenas na ventana e uma única vez.
+- US-4: Como residente, registro mascotas, vehículos e ocupación da minha unidad.
+- US-5: Como consejo, consulto a política de cupos sem dado pessoal.
 
-## Backlog (IDs `<ID>-<n>`)
-- M18-1: `MoveRequest` con solicitud, aprobación y cupo diario, con RLS (E1 ext.; depende G-TENANT).
-- M18-2: QR de mudanza validado en portería vía M3-2 (E1 ext.; depende M3-2).
-- M18-3: mudanza de salida con checklist M8 (E1 ext.; depende M8 lectura, G-LEGAL-OPS).
-- M18-4: censo de vehículos y mascotas (E2 ext.; depende M7 parqueadero, G-DPA-BIO).
-- M18-5: censo de ocupación enlazado a M1 (E2 ext.; depende M1).
-- M18-6: enlace a comparendo M25 (E6 ext.; depende G-LEGAL-OPS).
+Regras:
+- RN-1 (cupo): solicitud acima de `max_moves_per_day` da copropiedad responde 409 e não cria registro. Valor: `[PENDENTE-ASESOR]` (Q-1).
+- RN-2 (blackout): datas em `blackout_dates` não aceitam solicitud. Valor por copropiedad.
+- RN-3 (antelación): solicitud com menos dias que `move.lead_time.min_days` responde 422. Valor: `[PENDENTE-ASESOR]` (Q-2).
+- RN-4 (QR): QR só é válido dentro da ventana aprovada e fica invalidado no primeiro uso (dois usos = 410).
+- RN-5 (paz y salvo na salida): checklist M8 só bloqueia se `require_paz_y_salvo_move_out` = verdadeiro. Default e base legal: `[PENDENTE-ASESOR]` (Q-3).
+- RN-6 (placa): placa ativa duplicada na mesma unidad responde 409; a mesma placa em outra unidad é permitida.
+- RN-7 (mascota): `pet_max_per_unit` é política por copropiedad. Raça é opcional e não serve para restrição (product: sem exigir raça discriminante).
+- RN-8 (isolamento): nenhum registro de mudança ou censo é visível fora da `coproperty_id` (T-6; C-1).
+- RN-9 (jurisdição): cupo, antelación, paz y salvo e retenção são lidos de `jurisdiction_rule`/`move_policy` com `source_ref` e `legal_status`; nenhuma constante de país no código.
+
+## 5. Modelo de datos (planejado)
+
+Todas as tabelas têm `coproperty_id` (RLS, ADR-001), `country_code char(2)` e `created_at`. Estado do repo: só `coproperties`, `memberships` e `management_companies` existem (`apps/api/src/db/schema.ts:11,29,50`). `unit` é planejado em M1 (`M1-directorio.md:74`).
+
+`move_request`
+| Campo | Tipo | Nulo | PII | Notas |
+|---|---|---|---|---|
+| id | uuid | não | não | PK |
+| coproperty_id | uuid | não | não | RLS |
+| country_code | char(2) | não | não | `CO` derivado da copropiedad |
+| unit_id | uuid | não | não | FK a `unit` (M1) |
+| requested_by_user_id | text | não | não | FK a `user` |
+| direction | enum (`in`, `out`) | não | não | |
+| status | enum (`requested`, `approved`, `rejected`, `scheduled`, `in_progress`, `completed`) | não | não | máquina de estados do product |
+| scheduled_date | date | não | não | |
+| window_start, window_end | timestamptz | não | não | ventana do QR |
+| truck_plate | text | sim | sim | placa de camión |
+| decided_by_user_id | text | sim | não | |
+| decision_reason | text | sim | não | |
+| access_grant_id | uuid | sim | não | FK a credencial temporal de M3 (planejada) |
+| client_event_id | text | sim | não | unique por copropiedad; idempotência |
+
+`move_policy`
+| Campo | Tipo | Nulo | PII | Notas |
+|---|---|---|---|---|
+| coproperty_id, country_code | uuid, char(2) | não | não | |
+| max_moves_per_day | int | não | não | RN-1 |
+| blackout_dates | date[] | sim | não | RN-2 |
+| lead_time_days | int | não | não | RN-3 (`[PENDENTE-ASESOR]`) |
+| deposit_required | boolean | não | não | registro manual no v1 |
+| pet_max_per_unit | int | não | não | RN-7 |
+| require_paz_y_salvo_move_out | boolean | não | não | RN-5 |
+| source_ref | text | sim | não | referência à fonte da regra |
+
+`vehicle_record`: id, coproperty_id, country_code, unit_id, plate (PII, único ativo por unit_id), kind, parking_space_id (sim, FK a M7; D-2), created_at.
+
+`pet_record`: id, coproperty_id, country_code, unit_id, species, breed (opcional, PII), vaccine_ref (PII sensível; retenção D-4), photo_ref (sim; retenção via M34), created_at.
+
+`occupancy_record`: id, coproperty_id, country_code, unit_id, occupancy_type (`propietario` | `arrendatario`), occupant_count (int), updated_at, PII sim.
+
+`jurisdiction_rule` (dado de país, `CO` apenas): `rule_key` (ex.: `move.lead_time.min_days`, `move.paz_y_salvo.required`, `census.retention.photos`), `country_code`, `value`, `source_ref`, `legal_status` (`pendente-asesor` até confirmação). Pacote de país em [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §4.
+
+## 6. API (planejada)
+
+Todas as rotas são novas. Escritas que alteram cupo ou status exigem `Idempotency-Key`. Erros usam código HTTP e `code` estável.
+
+| Método | Rota | Papel | Idem. | Erros |
+|---|---|---|---|---|
+| POST | `/v1/move-requests` | residente | sim | 409 `MOVE_QUOTA_EXCEEDED` (RN-1); 409 `MOVE_BLACKOUT` (RN-2); 422 `MOVE_LEAD_TIME` (RN-3) |
+| GET | `/v1/move-requests` | residente (próprias), admin_ph, porteria (agendadas) | não | 403 fora de escopo |
+| POST | `/v1/move-requests/:id/approve` | admin_ph | sim | 409 `MOVE_INVALID_STATE` |
+| POST | `/v1/move-requests/:id/reject` | admin_ph | sim | 409 `MOVE_INVALID_STATE` |
+| POST | `/v1/move-requests/:id/check-in` | porteria | sim | 403 `MOVE_WINDOW_CLOSED` (RN-4); 410 `MOVE_QR_CONSUMED` (RN-4) |
+| POST | `/v1/move-requests/:id/check-out` | porteria | sim | 409 `MOVE_INVALID_STATE` |
+| GET / PUT | `/v1/move-policy` | admin_ph (escrita); consejo (leitura sem PII) | sim (PUT) | 403 |
+| POST | `/v1/census/vehicles`, `/v1/census/pets`, `/v1/census/occupancy` | residente (própria unidad) | sim | 409 `PLATE_DUPLICATE_UNIT` (RN-6); 422 validação |
+| GET | `/v1/census/*` | admin_ph | não | 403 para consejo |
+
+Contratos em `packages/contracts/src/`: não implementados (planejado).
+
+## 7. Eventos (planejados)
+
+Publicação via outbox conforme [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md).
+
+| Evento | Produtor | Consumidor | Payload (sem PII) |
+|---|---|---|---|
+| `MoveRequested` | M18 | admin_ph (notificação via M6) | event_id, coproperty_id, country_code, move_request_id, occurred_at |
+| `MoveApproved` | M18 | M3 (gera credencial temporal), M6 | idem + window_start, window_end |
+| `MoveRejected` | M18 | M6 | idem + reason_code |
+| `MoveCompleted` | M18 | M8 (se RN-5 ativa), M14 (KPI-MV-B01) | idem |
+| `CensusUpdated` | M18 | M1, M7 | idem + census_type; sem placa nem vacina |
+
+O aviso de `moving_truck` no evento de portaria é descrito em [modulo-control-acceso-hardware.md](../../product/modulo-control-acceso-hardware.md).
+
+## 8. NFR
+
+Específico de Colômbia (não reaproveitável; dado de `jurisdiction_rule` ou pacote CO):
+- Valores de cupo, antelación, paz y salvo e retenção de fotos/vacinas: `[PENDENTE-ASESOR]` (Q-1 a Q-4).
+- Marco de habeas data (Ley 1581 de 2012) e de propiedad horizontal (Ley 675 de 2001): aplicação ao censo, `[PENDENTE-ASESOR]`.
+- Locale `es-CO` e fuso `America/Bogota` (A-10 em multi-pais).
+
+Reaproveitável em qualquer país de LATAM (exceto Brasil):
+- `country_code` em entidades com regra; RLS por `coproperty_id`; outbox; `Idempotency-Key`; QR com TTL e consumo único; trilha de auditoria.
+
+Transversais:
+- Segurança: placas, vacinas, fotos e ocupación são PII; log sem PII; criptografia em trânsito (TLS).
+- Multi-tenant: RLS por `coproperty_id` (ADR-001); teste de fuga em CI (G-TENANT).
+- Concorrência: cupo diario com restrição atômica (contagem e insert na mesma transação ou unique/lock); sem SLO de latência definido (Q-5).
+- Retenção: fotos de mascota vinculadas a M34; prazo `[PENDENTE-ASESOR]` (Q-4).
+
+## 9. Estado real no repo
+
+| Item | Evidência | Estado |
+|---|---|---|
+| Papéis RBAC | `apps/api/src/auth/roles.ts:9,11-13,16,18-19` | real |
+| RLS de tenant (base) | `apps/api/src/db/schema.ts:5-8`; `apps/api/db/migrations/0001_tenant_rls.sql:1-3` | parcial (G-TENANT) |
+| Tabelas base | `apps/api/src/db/schema.ts:11,29,50` (`management_companies`, `coproperties`, `memberships`) | real |
+| `unit`, `vehicle`, `pet`, `occupancy`, `move_*` | ausentes em `schema.ts` e em `apps/api/db/migrations/` | não existe (confirmado por grep) |
+| Rotas de mudança/censo | `apps/api/src/app.ts`: sem rota `move`, `census`, `pets`, `vehicles`, `moves` | não existe (confirmado por grep) |
+| Contratos | `packages/contracts/src/` (reservations, security, tenant, workforce, council, finance, governance, operations): sem contrato de mudança/censo | não existe |
+| Portaria (base) | `apps/api/src/app.ts:147` `GET /v1/porteria/visitors`; `apps/web/src/App.tsx:71` `/porteria` | parcial (sem QR) |
+| Telas web de mudança | `apps/web/src`: sem página nem copy `mudanza` em `apps/web/src/locales/es-CO.ts` | não existe |
+| Documento de produto | [modulo-mudanzas-censos.md](../../product/modulo-mudanzas-censos.md) | draft |
+
+## 10. Testes (T-n)
+
+Os T-n mapeiam os seis critérios de aceite do arquivo anterior (T-1 a T-6) e a cobertura adicional (T-7 a T-9). Todos são determinísticos e isolados.
+
+- T-1 (crit. 1, RN-1): solicitud fora do cupo diario responde 409 e não cria registro; dois pedidos concorrentes com um único lugar: só um passa.
+- T-2 (crit. 2, RN-4): QR válido só dentro da ventana; primeiro check-in consome; segundo check-in responde 410.
+- T-3 (crit. 3, RN-5): checklist M8 bloqueia saída só quando `require_paz_y_salvo_move_out` = verdadeiro; com a flag falsa, M8 não é consultado.
+- T-4 (crit. 4, RN-6): placa duplicada na mesma unidad responde 409; mesma placa em outra unidad é aceita.
+- T-5 (crit. 5, RBAC): consejo lê `move-policy` sem campos de PII; leitura de censo responde 403.
+- T-6 (crit. 6, RN-8): usuário da copropiedad A não lê solicitud, censo ou política da copropiedad B (depende de G-TENANT, C-1).
+- T-7 (RN-2): solicitud em data de blackout é rejeitada.
+- T-8 (idempotência): mesma `Idempotency-Key` não cria duas solicitudes.
+- T-9 (jurisdição, RN-9): registro criado para copropiedad CO recebe `country_code` = `CO` derivado da copropiedad, não de constante no código.
+
+## 11. Debate y decisiones
+
+Não há debate formal de M18 em `docs/programa/debates/`. A tabela abaixo é simulação da equipe com base no product doc e nas fontes listadas; não é decisão do CEO.
+
+| Papel | Posição (simulação) | Impacto / decisão |
+|---|---|---|
+| CEO | Fase do módulo e ID M7 precisam de decisão de produto. | Decide D-1 e D-2. `pendente CEO`. |
+| CTO | Não criar tabela de censo antes do fechamento de G-TENANT; QR só com lab físico. | D-3; C-1; C-2. |
+| SD | Cupo com restrição atômica; idempotência em todas as escritas de estado. | RN-1, T-1, T-8. |
+| SA | Integração por eventos (outbox) com M3, M6, M8 e M14; sem chamada direta de dados sensíveis entre módulos. | Seção 7. |
+| DP | Placa, vacina, foto e ocupación são dado pessoal; minimizar campos; retenção definida por fonte. | D-4; Q-4. |
+| CPO | Fluxo solicitud → aprovação → QR; sem aprovação automática no v1. | Seção 4; US-1, US-2. |
+| CFO | Depósito como registro manual, sem causación no v1; se houver cobrança, abrir D-n. | D-6. |
+| COO | Ventana e blackout definidos pela administración; portería precisa de lista do dia. | RN-2, RN-4; Q-5. |
+| CMO | Sem impacto: M18 não tem canal de marketing; avisos vão por M6 como operação. | — |
+| CHRO | Sem impacto: não trata dado de colaborador; acesso de portería já está em M2/roles. | — |
+| CCO | Sem impacto: sem oferta comercial própria; vínculo com M14 apenas por KPI. | — |
+| CCS | Onboarding de censo inicial por copropiedad; cliente precisa de modelo de importação. | Q-6 (dono CCS). |
+| CSO | QR com TTL e consumo atômico; placa e ocupación como PII; log sem PII. | RN-4; R-3. |
+| Legal | Cupo, antelación, paz y salvo e retenção sem fonte: `[PENDENTE-ASESOR]`; multa só com acta. | D-5; Q-1 a Q-4; G-LEGAL-OPS. |
+| Crítico | Sem fechamento de G-TENANT, o módulo não pode gravar censo; sem base legal, não se define valor. | C-1 a C-5. |
+
+Decisões (D-n):
+- D-1 Fase do módulo: product (`modulo-mudanzas-censos.md`) põe solicitud, aprovação e QR em P1; catálogo (`catalogo-modulos.md:55`) põe M18 em P2. Estado: `pendente CEO`. Nenhuma escolha silenciosa.
+- D-2 ID M7: catálogo usa M7 para Reservas (linhas 33 e 39/41, ID repetido); product M18 usa M7 para parqueadero. Estado: `pendente CEO`.
+- D-3 G-TENANT: `en progreso` (`critico-consolidado.md:25`) vs `abierto` (`critico-consolidado.md:327`). Estado: `pendente CEO` (confirmar estado) com CTO.
+- D-4 G-DPA-BIO: `abierto` (`critico-consolidado.md:71,92,123`) vs `en progreso` (`critico-consolidado.md:133`). Estado: `pendente CEO` + `pendente asesor`.
+- D-5 Valores legais (cupo, antelación, paz y salvo, retenção): sem fonte no repo. Estado: `pendente asesor`.
+- D-6 Depósito: registro manual no v1 (product); integração de cobrança fora. Estado: `pendente CEO` (confirmar).
+
+Críticos (C-n):
+- C-1: Nenhuma tabela com dado de censo antes de G-TENANT com teste de fuga em CI (T-6).
+- C-2: QR de camión só depois de lab físico (G-HW-OEM).
+- C-3: Nenhum valor legal em código; regras em `jurisdiction_rule`.
+- C-4: Paz y salvo automático fica no P3, fora do v1.
+- C-5: Não criar rota com ID ambíguo (M7) antes de D-2.
+
+## 12. Perguntas abertas
+
+- Q-1 (dono: Legal/asesor + CPO): valor padrão de `max_moves_per_day` e regra de definição por copropiedad.
+- Q-2 (dono: asesor + CPO): antelación mínima e blackout padrão.
+- Q-3 (dono: Legal): padrão de `require_paz_y_salvo_move_out` e base legal.
+- Q-4 (dono: DP + Legal, com M34): retenção de fotos e de referência de vacina.
+- Q-5 (dono: CTO + COO): SLO de check-in em portaria.
+- Q-6 (dono: CCS): modelo de importação do censo inicial.
+
+## 13. Riscos
+
+1. Vazamento de placa ou ocupación entre copropiedades sem RLS fechado (G-TENANT).
+2. Cupo ultrapassado por concorrência (duas solicitudes simultâneas).
+3. QR reutilizado no portão (mitigação: TTL e consumo atômico; T-2).
+4. Foto de mascota e vacina sem retenção definida (G-DPA-BIO; Q-4).
+5. Regra legal de cupo ou paz y salvo aplicada sem asesor (D-5; G-LEGAL-OPS).
+
+## 14. Fora de escopo
+
+- Paz y salvo automático (P3; depende de [M8](M8-cartera.md)).
+- Firma de autorização ([M36](M36-firma-aprobaciones.md), opcional e posterior).
+- Comparendos e expedientes: somente enlace a [M25](M25-convivencia.md), sem sanção automática; multa só com acta (G-LEGAL-OPS).
+- Pagamento de depósito online (M9 em fase posterior; v1 é registro manual).
+- Biometria e reconhecimento facial (G-DPA-BIO, off por padrão).
+- Apertura remota de portão (G-HW-OEM).
+
+## 15. Backlog
+
+- M18-1: `MoveRequest` com solicitud, aprovação e cupo diario, com RLS (E1 ext.; depende de G-TENANT e D-1).
+- M18-2: QR de mudança validado em portaria via M3-2 (E1 ext.; depende de M3-2 e G-HW-OEM).
+- M18-3: mudança de saída com checklist M8 (E1 ext.; depende de leitura M8, G-LEGAL-COBRANZA e Q-3).
+- M18-4: censo de vehículos e mascotas (E2 ext.; depende de M7 parqueadero, D-2, G-DPA-BIO e Q-4).
+- M18-5: censo de ocupación vinculado a M1 (E2 ext.; depende de M1).
+- M18-6: enlace a comparendo em M25 (E6 ext.; depende de G-LEGAL-OPS).
