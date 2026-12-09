@@ -19,7 +19,7 @@ describe("wompiEventChecksum", () => {
       ],
       checksum: "",
     };
-    const secret = "prod_events_OcHnIzeBl5socpwByQ4hA52Em3USQ93Z";
+    const secret = "test-events-secret";
     const timestamp = 1530291411;
     const digest = wompiEventChecksum({
       data,
