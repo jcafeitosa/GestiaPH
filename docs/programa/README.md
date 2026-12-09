@@ -1,8 +1,23 @@
 # Programa CEO — kickoff desenvolvimento GestiaPH
 
-Hub do programa orquestrado (brainstorm → documentação → implementação). Índice rápido: [index.md](index.md).
+Hub do programa orquestrado (brainstorm → documentação → implementação).
 
-**Agentes:** antes de workers Orca, ler **`skill://orchestration`** e **`skill://orca-cli`**; SOP [agent-orchestration-orca.md](../sop/agent-orchestration-orca.md). Continuidade: [roadmap-programa-continuidade.md](roadmap-programa-continuidade.md).
+| Documento | Conteúdo |
+| --- | --- |
+| [ceo-orquestracao.md](ceo-orquestracao.md) | Equipe virtual, rodadas 1–10, papel do **Crítico** |
+| [equipe-contratada.md](equipe-contratada.md) | **Hire Orca** — dispatch IDs e worktrees |
+| [workers/](workers/) | Specs por agente OMP |
+| [debates/](debates/) | `debate-cto`, `cmo`, `cpo`, `cfo`, `critic`, `legal`, `integracoes` (merge CEO 2026-12-07) |
+| [catalogo-modulos.md](catalogo-modulos.md) | M1–M14, épicas E0–E6 + UX-D1–UX-D8 (debate CPO) |
+| [dashboards-personas.md](dashboards-personas.md) | Personas, widgets MVP demo, roadmap superficies |
+| [jornadas-usuario.md](jornadas-usuario.md) | J1–J6 demo + J7–J10 producto; pendiente Figma J1–J6 |
+| [gtm-es-co.md](gtm-es-co.md) | GTM, pricing, objeciones (rodada 8) |
+| [critico-consolidado.md](critico-consolidado.md) | Gates + **GO E0** |
+| [decisoes-pendentes-integracoes.md](decisoes-pendentes-integracoes.md) | 5 votações integrações |
+| [../architecture/blueprint-desenvolvimento.md](../architecture/blueprint-desenvolvimento.md) | C4, bounded contexts |
+| [../architecture/adr/README.md](../architecture/adr/README.md) | ADR-001 a ADR-004 |
+
+Produto existente em `docs/product/` permanece fonte de verdade de requisitos; este programa **consolida** para execução.
 
 ## Mandato CEO (vigente)
 
@@ -59,11 +74,6 @@ title: Programa GestiaPH — worktree CFO
 status: idle
 sync_main: 2026-12-08
 mandato: doc-only — sin apps/ ni código
----
-
-# Worktree CFO — idle
-
-**Canon:** `main` (`orca/projects/GestiaPH`). **D1/D2** cerradas ([Judge](judge-avaliacao-decisoes.md), [decisiones](decisoes-pendentes-integracoes.md)).
 
 ## Fiscal (canon local)
 
@@ -73,6 +83,7 @@ mandato: doc-only — sin apps/ ni código
 | Módulo E4 | [modulo-contabilidad-dian-niif.md](../product/modulo-contabilidad-dian-niif.md) |
 | Ingeniería DIAN | [dian-facturacion-electronica.md](../engineering/dian-facturacion-electronica.md) |
 | ADR-003 | [ADR-003-dian-strategy.md](../architecture/adr/ADR-003-dian-strategy.md) |
+
 
 ## Milestone G-FISC (humano)
 
@@ -84,72 +95,3 @@ mandato: doc-only — sin apps/ ni código
 **Siguiente humano:** cerrar acta G-FISC **o** esperar dispatch CEO Wompi con CTO (`ceo-orquestracao.md` ítem 2 en main).
 
 **Agente CFO:** parado; no RFP completo ni edits salvo dispatch CEO.
-
----
-
-# Programa CEO — kickoff desenvolvimento GestiaPH
-
-Hub do programa orquestrado (brainstorm → documentação → implementação).
-
-| Documento | Conteúdo |
-| --- | --- |
-| [ceo-orquestracao.md](ceo-orquestracao.md) | Equipe virtual, rodadas 1–10, papel do **Crítico** |
-| [equipe-contratada.md](equipe-contratada.md) | **Hire Orca** — dispatch IDs e worktrees |
-| [workers/](workers/) | Specs por agente OMP |
-| [debates/](debates/) | `debate-cto`, `cmo`, `cpo`, `cfo`, `critic`, `legal`, `integracoes` (merge CEO 2026-12-07) |
-| [catalogo-modulos.md](catalogo-modulos.md) | M1–M14, épicas E0–E6 + UX-D1–UX-D8 (debate CPO) |
-| [dashboards-personas.md](dashboards-personas.md) | Personas, widgets MVP demo, roadmap superficies |
-| [jornadas-usuario.md](jornadas-usuario.md) | J1–J6 demo + J7–J10 producto; pendiente Figma J1–J6 |
-| [gtm-es-co.md](gtm-es-co.md) | GTM, pricing, objeciones (rodada 8) |
-| [critico-consolidado.md](critico-consolidado.md) | Gates + **GO E0** |
-| [decisoes-pendentes-integracoes.md](decisoes-pendentes-integracoes.md) | 5 votações integrações |
-| [../architecture/blueprint-desenvolvimento.md](../architecture/blueprint-desenvolvimento.md) | C4, bounded contexts |
-| [../architecture/adr/README.md](../architecture/adr/README.md) | ADR-001 a ADR-004 |
-
-Produto existente em `docs/product/` permanece fonte de verdade de requisitos; este programa **consolida** para execução.
-
----
-
-# Programa CEO — kickoff desenvolvimento GestiaPH
-
-Hub do programa orquestrado (brainstorm → documentação → implementação).
-
-| Documento | Conteúdo |
-| --- | --- |
-| [ceo-orquestracao.md](ceo-orquestracao.md) | Equipe virtual, rodadas 1–10, papel do **Crítico** |
-| [equipe-contratada.md](equipe-contratada.md) | **Hire Orca** — dispatch IDs e worktrees |
-| [workers/](workers/) | Specs por agente OMP |
-| [debates/](debates/) | `debate-cto`, `cmo`, `cpo`, `cfo`, `critic`, `legal`, `integracoes` (merge CEO 2026-12-07) |
-| [catalogo-modulos.md](catalogo-modulos.md) | M1–M14, épicas E0–E6 + UX-D1–UX-D8 (debate CPO) |
-| [dashboards-personas.md](dashboards-personas.md) | Personas, widgets MVP demo, roadmap superficies |
-| [jornadas-usuario.md](jornadas-usuario.md) | J1–J6 demo + J7–J10 producto; pendiente Figma J1–J6 |
-| [gtm-es-co.md](gtm-es-co.md) | GTM, pricing, objeciones (rodada 8) |
-| [critico-consolidado.md](critico-consolidado.md) | Gates + **GO E0** |
-| [decisoes-pendentes-integracoes.md](decisoes-pendentes-integracoes.md) | 5 votações integrações |
-| [../architecture/blueprint-desenvolvimento.md](../architecture/blueprint-desenvolvimento.md) | C4, bounded contexts |
-| [../architecture/adr/README.md](../architecture/adr/README.md) | ADR-001 a ADR-004 |
-
-Produto existente em `docs/product/` permanece fonte de verdade de requisitos; este programa **consolida** para execução.
-
----
-
-# Programa CEO — kickoff desenvolvimento GestiaPH
-
-Hub do programa orquestrado (brainstorm → documentação → implementação).
-
-| Documento | Conteúdo |
-| --- | --- |
-| [ceo-orquestracao.md](ceo-orquestracao.md) | Equipe virtual, rodadas 1–10, papel do **Crítico** |
-| [equipe-contratada.md](equipe-contratada.md) | **Hire Orca** — dispatch IDs e worktrees |
-| [workers/](workers/) | Specs por agente OMP |
-| [debates/](debates/) | `debate-cto`, `cmo`, `cpo`, `cfo`, `critic`, `legal`, `integracoes` (merge CEO 2026-12-07) |
-| [catalogo-modulos.md](catalogo-modulos.md) | M1–M14, épicas E0–E6 + UX-D1–UX-D8 (debate CPO) |
-| [dashboards-personas.md](dashboards-personas.md) | Personas, widgets MVP demo, roadmap superficies |
-| [jornadas-usuario.md](jornadas-usuario.md) | J1–J6 demo + J7–J10 producto; pendiente Figma J1–J6 |
-| [gtm-es-co.md](gtm-es-co.md) | GTM, pricing, objeciones (rodada 8) |
-| [critico-consolidado.md](critico-consolidado.md) | Gates + **GO E0** |
-| [decisoes-pendentes-integracoes.md](decisoes-pendentes-integracoes.md) | 5 votações integrações |
-| [../architecture/blueprint-desenvolvimento.md](../architecture/blueprint-desenvolvimento.md) | C4, bounded contexts |
-| [../architecture/adr/README.md](../architecture/adr/README.md) | ADR-001 a ADR-004 |
-
-Produto existente em `docs/product/` permanece fonte de verdade de requisitos; este programa **consolida** para execução.
