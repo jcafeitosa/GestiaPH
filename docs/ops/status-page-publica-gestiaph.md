@@ -7,7 +7,7 @@ backlog: GAP-18
 owner: Ops + CTO
 ---
 
-# Status page — `status.gestiaph.com` (roadmap)
+# Status page — `status.gestiaph.co` (roadmap)
 
 Comunicación **externa** de disponibilidad GestiaPH. Complementa **SAC-L0** ([runbook-sac-l0.md](runbook-sac-l0.md)) y banner interno **DB-0** / **DB-A** para clientes afectados.
 
