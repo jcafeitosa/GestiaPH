@@ -8,8 +8,10 @@ import {
   coefficientVersions,
   coproperties,
   managementCompanies,
+  memberships,
 } from "../../db/schema.ts";
 import {
+  AreaOutOfRangeError,
   createCoefficientVersion,
   createPerson,
   createUnit,
@@ -153,6 +155,36 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
     expect(codes).toEqual(expect.arrayContaining(["801", "802"]));
   });
 
+  test("area_m2 at or above the column range is rejected before any write", async () => {
+    await expect(
+      createUnit(scopeA, { ...unitInput, unitCode: `A-${crypto.randomUUID()}`, areaM2: "1000000000.00" }),
+    ).rejects.toBeInstanceOf(AreaOutOfRangeError);
+  });
+
+  test("memberships roles outside the RBAC catalogue are rejected by the database", async () => {
+    const text = await errorChain(() =>
+      db.insert(memberships).values({
+        userId: `m1svc-x-${crypto.randomUUID()}`,
+        copropertyId: coA,
+        managementCompanyId: mcId,
+        roles: ["superuser"],
+      }),
+    );
+    expect(text).toContain("memberships_roles_check");
+  });
+
+  test("memberships with an empty roles array are rejected by the database", async () => {
+    const text = await errorChain(() =>
+      db.insert(memberships).values({
+        userId: `m1svc-e-${crypto.randomUUID()}`,
+        copropertyId: coA,
+        managementCompanyId: mcId,
+        roles: [],
+      }),
+    );
+    expect(text).toContain("memberships_roles_check");
+  });
+
   describe("coefficient versions", () => {
     let unitA: string;
     let unitA2: string;
@@ -181,6 +213,22 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
       const current = await getCurrentCoefficients(scopeA);
       expect(current?.version.id).toBe(v1);
       expect(current?.values.length).toBe(2);
+    });
+
+    test("concurrent drafts get distinct version numbers", async () => {
+      const values = [
+        { unitId: unitA, value: "50.000000" },
+        { unitId: unitA2, value: "50.000000" },
+      ];
+      const results = await Promise.all([
+        createCoefficientVersion(scopeA, { validFrom: "2032-01-01", values }),
+        createCoefficientVersion(scopeA, { validFrom: "2033-01-01", values }),
+      ]);
+      const numbers = results.map((r) => {
+        if (!r.ok) throw new Error("draft rejected");
+        return r.version.version;
+      });
+      expect(new Set(numbers).size).toBe(2);
     });
 
     test("a newer version supersedes the previous one and leaves its values unchanged (RN-3)", async () => {

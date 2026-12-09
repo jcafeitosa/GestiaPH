@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { coefficientValues, coefficientVersions, coproperties, persons, units } from "../../db/schema.ts";
 import { withTenantContext, type TenantScope } from "../../tenant/rls.ts";
+import { MAX_AREA_M2 } from "./onboarding.ts";
 
 export type UnitRow = typeof units.$inferSelect;
 export type PersonRow = typeof persons.$inferSelect;
@@ -65,6 +66,13 @@ async function writeOrDuplicate<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
+export class AreaOutOfRangeError extends Error {}
+
+/** area_m2 at or above the column range. Handlers answer 400; the import parser reports the row instead. */
+function assertAreaM2(areaM2: string | null | undefined): void {
+  if (areaM2 && Number(areaM2) >= MAX_AREA_M2) throw new AreaOutOfRangeError();
+}
+
 export function listUnits(scope: TenantScope, page: Page): Promise<UnitRow[]> {
   return withTenantContext(scope, (tx) =>
     tx
@@ -78,7 +86,8 @@ export function listUnits(scope: TenantScope, page: Page): Promise<UnitRow[]> {
 }
 
 /** country_code comes from the coproperty row, never from the request body. */
-export function createUnit(scope: TenantScope, input: CreateUnitInput): Promise<UnitRow> {
+export async function createUnit(scope: TenantScope, input: CreateUnitInput): Promise<UnitRow> {
+  assertAreaM2(input.areaM2);
   return withTenantContext(scope, async (tx) => {
     const [co] = await tx
       .select({ countryCode: coproperties.countryCode })
@@ -147,11 +156,12 @@ export function createPerson(scope: TenantScope, input: CreatePersonInput): Prom
  * Partial update. Returns null when the unit does not exist in the active coproperty
  * (RLS plus the explicit filter); the caller answers 404 without revealing other tenants.
  */
-export function updateUnit(
+export async function updateUnit(
   scope: TenantScope,
   unitId: string,
   input: UpdateUnitInput,
 ): Promise<UnitRow | null> {
+  assertAreaM2(input.areaM2);
   const set: Partial<typeof units.$inferInsert> = { updatedAt: new Date() };
   if (input.unitCode !== undefined) set.unitCode = input.unitCode;
   if (input.unitType !== undefined) set.unitType = input.unitType;
@@ -178,10 +188,11 @@ export type ImportUnitsResult =
  * All-or-nothing import (RN-5). Existing codes are checked inside the same transaction as the
  * insert, so a row that collides with the inventory rejects the whole file without writing.
  */
-export function importUnits(
+export async function importUnits(
   scope: TenantScope,
   rows: (CreateUnitInput & { row: number })[],
 ): Promise<ImportUnitsResult> {
+  for (const r of rows) assertAreaM2(r.areaM2);
   return withTenantContext(scope, async (tx) => {
     const [co] = await tx
       .select({ countryCode: coproperties.countryCode })
@@ -270,7 +281,8 @@ export function createCoefficientVersion(
     const [co] = await tx
       .select({ countryCode: coproperties.countryCode })
       .from(coproperties)
-      .where(eq(coproperties.id, scope.copropertyId));
+      .where(eq(coproperties.id, scope.copropertyId))
+      .for("update");
     if (!co) throw new CopropertyNotFoundError();
 
     const unitIds = input.values.map((v) => v.unitId);

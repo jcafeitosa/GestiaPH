@@ -96,6 +96,7 @@ export const coproperties = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
+    index("coproperties_management_company_id_idx").on(t.managementCompanyId),
     pgPolicy("coproperties_tenant_isolation", {
       as: "permissive",
       for: "all",
@@ -129,6 +130,11 @@ export const memberships = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.copropertyId] }),
+    check(
+      "memberships_roles_check",
+      sql`cardinality(${t.roles}) >= 1 AND ${t.roles} <@ ARRAY['platform_operator','director','admin_ph','accountant','presidente_consejo','consejero','tesorero_consejo','secretario_consejo','revisor_fiscal','porteria','staff','residente','copropietario']::text[]`,
+    ),
+    index("memberships_coproperty_id_idx").on(t.copropertyId),
     // A user may always read their own memberships (needed to resolve tenant before a tenant context exists).
     pgPolicy("memberships_self_select", {
       as: "permissive",
@@ -192,6 +198,7 @@ export const persons = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
+    index("person_coproperty_full_name_idx").on(t.copropertyId, t.fullName),
     unique("person_coproperty_document_unique").on(
       t.copropertyId,
       t.documentType,
@@ -267,6 +274,7 @@ export const coefficientValues = pgTable(
     value: numeric("value", { precision: 10, scale: 6 }).notNull(),
   },
   (t) => [
+    index("coefficient_value_unit_id_idx").on(t.unitId),
     primaryKey({ columns: [t.versionId, t.unitId] }),
     foreignKey({
       name: "coefficient_value_version_fk",
@@ -351,7 +359,9 @@ export const wompiWebhookEvents = pgTable("wompi_webhook_events", {
   status: text("status"),
   payload: jsonb("payload").notNull(),
   receivedAt: timestamp("received_at", { withTimezone: true }).defaultNow().notNull(),
-});
+}, (t) => [
+  index("wompi_webhook_events_transaction_id_idx").on(t.transactionId),
+]).enableRLS();
 
 // ---- Event store (docs/architecture/adr/ADR-024-event-store-postgres.md) ---------------------------
 // Append-only log written in the same transaction as domain state. Migration 0004 adds the trigger
@@ -377,6 +387,7 @@ export const eventStore = pgTable(
     publishedAt: timestamp("published_at", { withTimezone: true }),
   },
   (t) => [
+    index("event_store_unpublished_idx").on(t.seq).where(sql`${t.publishedAt} IS NULL`),
     unique("event_store_stream_version_unique").on(t.copropertyId, t.streamId, t.streamVersion),
     check("event_store_stream_version_check", sql`${t.streamVersion} >= 1`),
     check(

@@ -1,6 +1,6 @@
 // M1 directorio routes: auth, role and input validation. Runs without a database: every
 // assertion is decided before the first query. Dev auth is enabled for the duration.
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { createApp } from "../../app.ts";
 import {
   DEV_COPROPERTY_A,
@@ -9,16 +9,8 @@ import {
   resetDevTenantStore,
 } from "../../tenant/dev-store.ts";
 
-const prevDevAuth = process.env.GESTIAPH_E0_DEV_AUTH;
-
 beforeEach(() => {
-  process.env.GESTIAPH_E0_DEV_AUTH = "1";
   resetDevTenantStore();
-});
-
-afterEach(() => {
-  if (prevDevAuth === undefined) delete process.env.GESTIAPH_E0_DEV_AUTH;
-  else process.env.GESTIAPH_E0_DEV_AUTH = prevDevAuth;
 });
 
 const app = createApp();
@@ -146,6 +138,50 @@ describe("M1 directorio routes: input validation (admin_ph, no DB reached)", () 
     );
     expect(res.status).toBe(400);
   });
+
+  test("POST /v1/units rejects a unit_type outside the catalogue", async () => {
+    const res = await app.handle(
+      req("POST", "/v1/units", DEV_USER_ALPHA, { unit_code: "101", unit_type: "casa" }),
+    );
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe("validation_failed");
+  });
+
+  test("POST /v1/units rejects area_m2 at or above the column range", async () => {
+    const res = await app.handle(
+      req("POST", "/v1/units", DEV_USER_ALPHA, {
+        unit_code: "101",
+        unit_type: "apartamento",
+        area_m2: 1e9,
+      }),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  test("POST /v1/units rejects area_m2 that rounds to zero at 2 decimals", async () => {
+    const res = await app.handle(
+      req("POST", "/v1/units", DEV_USER_ALPHA, {
+        unit_code: "102",
+        unit_type: "apartamento",
+        area_m2: 0.001,
+      }),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  test("PATCH /v1/units/:id rejects a unit_type outside the catalogue", async () => {
+    const id = "6b1f3c2e-9a4d-4e7b-8c1a-2f5d9e0b7a31";
+    const res = await app.handle(
+      req("PATCH", `/v1/units/${id}`, DEV_USER_ALPHA, { unit_type: "casa" }),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  test("GET /v1/units rejects a non-decimal offset", async () => {
+    const res = await app.handle(req("GET", "/v1/units?offset=9e30", DEV_USER_ALPHA));
+    expect(res.status).toBe(400);
+  });
 });
 
 describe("M1 onboarding import: auth and row validation (no DB reached)", () => {
@@ -183,6 +219,20 @@ describe("M1 onboarding import: auth and row validation (no DB reached)", () => 
   test("missing required column gives 400", async () => {
     const res = await onboard(DEV_USER_ALPHA, "unit_type\napartamento\n");
     expect(res.status).toBe(400);
+  });
+
+  test("row with a unit_type outside the catalogue gives 422 and names the field", async () => {
+    const res = await onboard(DEV_USER_ALPHA, "unit_code,unit_type\n101,casa\n");
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as { errors: { row: number; field: string }[] };
+    expect(body.errors).toEqual([expect.objectContaining({ row: 2, field: "unit_type" })]);
+  });
+
+  test("CSV over 1 MiB gives 413 before parsing", async () => {
+    const res = await onboard(DEV_USER_ALPHA, `unit_code,unit_type\n${"x".repeat(1024 * 1024)}\n`);
+    expect(res.status).toBe(413);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe("payload_too_large");
   });
 });
 

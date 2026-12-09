@@ -74,4 +74,10 @@ describe("parseUnitImport", () => {
     const tooMany = parseUnitImport(`unit_code,unit_type\n${header}\n`);
     expect(tooMany.ok === false && "message" in tooMany && tooMany.message).toContain("5000");
   });
+
+  test("unit_type outside the catalogue and area at or above the column limit are row errors", () => {
+    const res = parseUnitImport("unit_code,unit_type,area_m2\n101,casa,50\n102,local,100000000\n");
+    if (res.ok || !("errors" in res)) throw new Error("expected row errors");
+    expect(res.errors.map((e) => `${e.row}:${e.field}`)).toEqual(["2:unit_type", "3:area_m2"]);
+  });
 });

@@ -38,6 +38,30 @@ describe.skipIf(!enabled)("event store (Postgres)", () => {
     ]);
   });
 
+  test("two writers with the same expectedVersion: one commits, the other gets StreamVersionConflictError", async () => {
+    const racing = `coefficient:${crypto.randomUUID()}`;
+    const outcomes = await Promise.allSettled(
+      ["first", "second"].map((label) =>
+        withTenantContext(ctxA, (tx) =>
+          appendEvents(tx, {
+            copropertyId: coA,
+            countryCode: "CO",
+            streamId: racing,
+            expectedVersion: 0,
+            events: [{ type: "coefficient.version.drafted.v1", payload: { label }, actorUserId: userA }],
+          }),
+        ),
+      ),
+    );
+    const won = outcomes.filter((o) => o.status === "fulfilled");
+    const lost = outcomes.filter((o): o is PromiseRejectedResult => o.status === "rejected");
+    expect(won).toHaveLength(1);
+    expect(lost).toHaveLength(1);
+    expect(lost[0]?.reason).toBeInstanceOf(StreamVersionConflictError);
+    const events = await withTenantContext(ctxA, (tx) => readStream(tx, coA, racing));
+    expect(events).toHaveLength(1);
+  });
+
   test("appends in order and reads the stream back", async () => {
     const last = await withTenantContext(ctxA, (tx) =>
       appendEvents(tx, {
@@ -53,7 +77,7 @@ describe.skipIf(!enabled)("event store (Postgres)", () => {
     );
     expect(last).toBe(2);
 
-    const events = await withTenantContext(ctxA, (tx) => readStream(tx, stream));
+    const events = await withTenantContext(ctxA, (tx) => readStream(tx, coA, stream));
     expect(events.map((e) => [e.streamVersion, e.type, e.payload])).toEqual([
       [1, "coefficient.version.drafted.v1", { n: 1 }],
       [2, "coefficient.version.published.v1", { n: 2 }],
@@ -61,7 +85,7 @@ describe.skipIf(!enabled)("event store (Postgres)", () => {
   });
 
   test("stale expectedVersion is rejected and writes nothing", async () => {
-    const before = await withTenantContext(ctxA, (tx) => readStream(tx, stream));
+    const before = await withTenantContext(ctxA, (tx) => readStream(tx, coA, stream));
     await expect(
       withTenantContext(ctxA, (tx) =>
         appendEvents(tx, {
@@ -73,7 +97,7 @@ describe.skipIf(!enabled)("event store (Postgres)", () => {
         }),
       ),
     ).rejects.toBeInstanceOf(StreamVersionConflictError);
-    const after = await withTenantContext(ctxA, (tx) => readStream(tx, stream));
+    const after = await withTenantContext(ctxA, (tx) => readStream(tx, coA, stream));
     expect(after.length).toBe(before.length);
   });
 
@@ -89,12 +113,12 @@ describe.skipIf(!enabled)("event store (Postgres)", () => {
         }),
       ),
     ).rejects.toBeInstanceOf(StreamVersionConflictError);
-    const events = await withTenantContext(ctxA, (tx) => readStream(tx, stream));
+    const events = await withTenantContext(ctxA, (tx) => readStream(tx, coA, stream));
     expect(events.map((e) => e.streamVersion)).toEqual([1, 2]);
   });
 
   test("another coproperty cannot read the stream", async () => {
-    const events = await withTenantContext(ctxB, (tx) => readStream(tx, stream));
+    const events = await withTenantContext(ctxB, (tx) => readStream(tx, coB, stream));
     expect(events).toEqual([]);
   });
 
@@ -149,6 +173,28 @@ describe.skipIf(!enabled)("event store (Postgres)", () => {
     await withTenantContext(ctxA, (tx) =>
       tx.execute(sql`update event_store set published_at = now() where event_id = ${row.eventId}`),
     );
+  });
+
+  test("published_at cannot be reset once set", async () => {
+    const streamId = `reset:${crypto.randomUUID()}`;
+    await withTenantContext(ctxA, (tx) =>
+      appendEvents(tx, {
+        copropertyId: coA,
+        countryCode: "CO",
+        streamId,
+        expectedVersion: 0,
+        events: [{ type: "coefficient.version.drafted.v1", payload: {} }],
+      }),
+    );
+    await withTenantContext(ctxA, (tx) =>
+      tx.execute(sql`update event_store set published_at = now() where stream_id = ${streamId}`),
+    );
+    const text = await rejectionText(
+      withTenantContext(ctxA, (tx) =>
+        tx.execute(sql`update event_store set published_at = null where stream_id = ${streamId}`),
+      ),
+    );
+    expect(text).toContain("published_at cannot be changed once set");
   });
 
   test("trigger blocks UPDATE of payload and DELETE even for the owner connection", async () => {

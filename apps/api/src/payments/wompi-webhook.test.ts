@@ -1,8 +1,9 @@
 // Wompi webhook persistence. Fake-store tests run everywhere; the Postgres test runs only when
 // TEST_DATABASE_URL is set and migrations are applied (db/migrations/0002_wompi_webhook_events.sql).
 import { describe, expect, test, afterAll } from "bun:test";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
+import { RLS_APP_ROLE } from "../tenant/rls.ts";
 import { wompiWebhookEvents } from "../db/schema.ts";
 import type { WompiConfig } from "../wompi/config.ts";
 import { wompiEventChecksum } from "../wompi/webhook.ts";
@@ -135,5 +136,77 @@ describe.skipIf(!enabled)("handleWompiWebhook persistence (Postgres)", () => {
       .where(eq(wompiWebhookEvents.checksum, first.checksum));
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ event: "transaction.updated", transactionId: txId, status: "APPROVED" });
+  });
+});
+
+function collectErrorMessages(err: unknown): string {
+  const messages: string[] = [];
+  let current: unknown = err;
+  while (current instanceof Error) {
+    messages.push(current.message);
+    current = current.cause;
+  }
+  return messages.join(" | ");
+}
+
+async function errorMessageOf(run: Promise<unknown>): Promise<string> {
+  try {
+    await run;
+  } catch (err) {
+    return collectErrorMessages(err);
+  }
+  return "no error";
+}
+
+describe.skipIf(!enabled)("wompi_webhook_events RLS (deny-all for gestiaph_app)", () => {
+  const checksums: string[] = [];
+  afterAll(async () => {
+    for (const checksum of checksums) {
+      await db.delete(wompiWebhookEvents).where(eq(wompiWebhookEvents.checksum, checksum));
+    }
+  });
+
+  test("RLS is enabled on the table", async () => {
+    const rows = await db.execute<{ enabled: boolean }>(
+      sql`select relrowsecurity as enabled from pg_class where relname = 'wompi_webhook_events'`,
+    );
+    const [row] = rows;
+    expect(row?.enabled).toBe(true);
+  });
+
+  test("gestiaph_app cannot read or insert into wompi_webhook_events", async () => {
+    const readAttempt = db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(RLS_APP_ROLE)}`);
+      return tx.select().from(wompiWebhookEvents);
+    });
+    expect(await errorMessageOf(readAttempt)).toMatch(/permission denied/);
+
+    const writeAttempt = db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(RLS_APP_ROLE)}`);
+      await tx.insert(wompiWebhookEvents).values({
+        checksum: `deny-${crypto.randomUUID()}`,
+        event: "transaction.updated",
+        payload: {},
+      });
+    });
+    expect(await errorMessageOf(writeAttempt)).toMatch(/permission denied/);
+  });
+
+  test("wompiEventStore persists through the definer function and is idempotent", async () => {
+    const checksum = `pg-${crypto.randomUUID()}`;
+    checksums.push(checksum);
+    const record: WompiEventRecord = {
+      checksum,
+      event: "transaction.updated",
+      transactionId: `tx-${checksum}`,
+      status: "APPROVED",
+      payload: { data: { transaction: { id: checksum, amount_in_cents: 150000 } } },
+    };
+    expect(await wompiEventStore.insertIfAbsent(record)).toBe(true);
+    expect(await wompiEventStore.insertIfAbsent(record)).toBe(false);
+
+    const rows = await db.select().from(wompiWebhookEvents).where(eq(wompiWebhookEvents.checksum, checksum));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.payload).toEqual(record.payload);
   });
 });

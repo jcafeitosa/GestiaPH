@@ -26,6 +26,11 @@ export const tenantErrors = {
     message: "El archivo tiene filas con errores. No se importó ninguna fila.",
     status: 422,
   },
+  payloadTooLarge: {
+    code: "payload_too_large",
+    message: "El archivo supera el límite de 1 MiB.",
+    status: 413,
+  },
   unitCoefficientChange: {
     code: "coefficient_version_required",
     message: "El coeficiente cambia solo creando una nueva versión de coeficientes.",

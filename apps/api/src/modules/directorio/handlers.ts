@@ -3,6 +3,7 @@ import { isUuidV4 } from "../../tenant/auth-dev.ts";
 import { errorResponse } from "../../tenant/errors.ts";
 import { Role } from "../../auth/roles.ts";
 import {
+  AreaOutOfRangeError,
   createPerson,
   createUnit,
   CopropertyNotFoundError,
@@ -22,20 +23,28 @@ import {
   type Page,
   type UpdateUnitInput,
 } from "./service.ts";
-import { parseUnitImport } from "./onboarding.ts";
+import { isUnitType, parseAreaM2, parseUnitImport } from "./onboarding.ts";
 
 const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 50;
 const MAX_TEXT = 200;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const MAX_OFFSET = 1_000_000_000;
+const MAX_IMPORT_BYTES = 1024 * 1024;
+
+/** Strict decimal integer in [min, max]; rejects forms such as "9e30", "1.5" or "-1". */
+function parseIntParam(raw: string | null, fallback: number, min: number, max: number): number | null {
+  if (raw === null) return fallback;
+  if (!/^\d+$/.test(raw)) return null;
+  const n = Number(raw);
+  return Number.isSafeInteger(n) && n >= min && n <= max ? n : null;
+}
+
 function parsePage(url: URL): Page | null {
-  const limitRaw = url.searchParams.get("limit");
-  const offsetRaw = url.searchParams.get("offset");
-  const limit = limitRaw === null ? DEFAULT_LIMIT : Number(limitRaw);
-  const offset = offsetRaw === null ? 0 : Number(offsetRaw);
-  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) return null;
-  if (!Number.isInteger(offset) || offset < 0) return null;
+  const limit = parseIntParam(url.searchParams.get("limit"), DEFAULT_LIMIT, 1, MAX_LIMIT);
+  const offset = parseIntParam(url.searchParams.get("offset"), 0, 0, MAX_OFFSET);
+  if (limit === null || offset === null) return null;
   return { limit, offset };
 }
 
@@ -65,9 +74,31 @@ async function readJson(request: Request): Promise<Record<string, unknown> | nul
     : null;
 }
 
+/** Reads the body as text, or returns null once it exceeds maxBytes (Content-Length first, then while streaming). */
+async function readBoundedText(request: Request, maxBytes: number): Promise<string | null> {
+  const declared = request.headers.get("content-length");
+  if (declared !== null && Number(declared) > maxBytes) return null;
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks));
+}
+
 function writeErrorResponse(err: unknown): Response {
   if (err instanceof CopropertyNotFoundError) return errorResponse("copropertyNotFound");
   if (err instanceof DuplicateRecordError) return errorResponse("duplicateRecord");
+  if (err instanceof AreaOutOfRangeError) return errorResponse("validationFailed");
   throw err;
 }
 
@@ -90,11 +121,12 @@ export async function handleCreateUnit(request: Request): Promise<Response> {
   const unitType = text(body.unit_type, MAX_TEXT);
   const floor = body.floor === undefined || body.floor === null ? null : body.floor;
   const area = body.area_m2 === undefined || body.area_m2 === null ? null : body.area_m2;
-  if (!unitCode || !unitType) return errorResponse("validationFailed");
+  if (!unitCode || !unitType || !isUnitType(unitType)) return errorResponse("validationFailed");
   if (floor !== null && (!Number.isInteger(floor) || (floor as number) < -10 || (floor as number) > 200)) {
     return errorResponse("validationFailed");
   }
-  if (area !== null && (typeof area !== "number" || !Number.isFinite(area) || area <= 0)) {
+  const areaM2 = typeof area === "number" ? parseAreaM2(String(area)) : null;
+  if (area !== null && areaM2 === null) {
     return errorResponse("validationFailed");
   }
 
@@ -102,7 +134,7 @@ export async function handleCreateUnit(request: Request): Promise<Response> {
     unitCode,
     unitType,
     floor: floor as number | null,
-    areaM2: area === null ? null : (area as number).toFixed(2),
+    areaM2,
   };
   try {
     const row = await createUnit(ctxOrErr, input);
@@ -164,7 +196,7 @@ export async function handleUpdateUnit(request: Request, unitId: string): Promis
   }
   if (body.unit_type !== undefined) {
     const v = text(body.unit_type, MAX_TEXT);
-    if (!v) return errorResponse("validationFailed");
+    if (!v || !isUnitType(v)) return errorResponse("validationFailed");
     input.unitType = v;
   }
   if (body.floor !== undefined) {
@@ -176,10 +208,9 @@ export async function handleUpdateUnit(request: Request, unitId: string): Promis
   }
   if (body.area_m2 !== undefined) {
     const v = body.area_m2;
-    if (v !== null && (typeof v !== "number" || !Number.isFinite(v) || v <= 0)) {
-      return errorResponse("validationFailed");
-    }
-    input.areaM2 = v === null ? null : (v as number).toFixed(2);
+    const areaM2 = typeof v === "number" ? parseAreaM2(String(v)) : null;
+    if (v !== null && areaM2 === null) return errorResponse("validationFailed");
+    input.areaM2 = areaM2;
   }
   if (Object.keys(input).length === 0) return errorResponse("validationFailed");
 
@@ -196,7 +227,8 @@ export async function handleUpdateUnit(request: Request, unitId: string): Promis
 export async function handleImportUnits(request: Request): Promise<Response> {
   const ctxOrErr = await adminContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
-  const body = await request.text();
+  const body = await readBoundedText(request, MAX_IMPORT_BYTES);
+  if (body === null) return errorResponse("payloadTooLarge");
   const parsed = parseUnitImport(body);
   if (!parsed.ok) {
     if (parsed.kind === "format") return errorResponse("validationFailed", { message: parsed.message });
