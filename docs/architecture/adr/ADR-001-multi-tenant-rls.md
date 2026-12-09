@@ -2,7 +2,7 @@
 
 ## ADR-001: Multi-tenant authentication and Row Level Security
 
-**Status:** accepted (decision locked)  
+**Status:** accepted (decision locked) — implementação condicionada a E0 + CI (acta-adr-aceite-documental)  
 **Implementation:** in progress (gate 4 autorizado 2026-12-08) — [acta-gate-4-e0-codigo.md](../../programa/acta-gate-4-e0-codigo.md)  
 **Date:** 2026-12-08  
 **Deciders:** CTO debate, CEO program
