@@ -1,38 +1,99 @@
 ---
 import PublicLayout from "@/layouts/PublicLayout.astro";
 import PageHero from "@/components/marketing/PageHero.astro";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 
-// Texts limited to phrases approved in docs/product/copy-marketing-interino-es-co.md.
-// "Comunicaciones" has no approved sentence yet: CMO review pending.
-const modules = [
+// Scope taken from docs/programa/catalogo-modulos.md. Excluded until their external gates clear:
+// marketplace and ads (G-MARKETPLACE, G-ADS), AI assistants (G-IA), biometric access (G-DPA-BIO).
+// Approved sentences from docs/product/copy-marketing-interino-es-co.md are used verbatim where they exist.
+const areas = [
   {
-    title: "Portería",
-    text: "Conectamos portería y control de acceso con hardware compatible en pilotos — disponibilidad por modelo según certificación en laboratorio.",
+    title: "Conjunto y residentes",
+    items: [
+      "Directorio de unidades, copropietarios y residentes",
+      "Onboarding de conjuntos con carga de unidades",
+      "Acceso y roles por copropiedad",
+      "Mudanzas, censos de mascotas y vehículos",
+      "Encuestas y votación ligera",
+    ],
   },
   {
-    title: "PQRS",
-    text: "Trazabilidad para que su equipo revise plazos y respuestas.",
+    title: "Portería y seguridad",
+    items: [
+      "Portería y control de acceso: visitantes, códigos QR y bitácora",
+      "Paquetería y correspondencia",
+      "Seguridad del conjunto: incidentes, rondas y emergencias",
+      "Puertas y sensores con hardware compatible en pilotos",
+      "Citofonía entre portería y residentes",
+    ],
   },
   {
-    title: "Comunicaciones",
-    text: "Comunicaciones para la copropiedad.",
+    title: "Atención y comunicaciones",
+    items: [
+      "PQRS con radicado y plazos configurables",
+      "Atención en tres niveles: plataforma, administradora y conjunto",
+      "Comunicaciones al conjunto",
+      "Reservas de zonas comunes",
+      "Cartelería digital en áreas comunes",
+    ],
   },
   {
-    title: "Cartera",
-    text: "Cobro en línea con recaudo trazable. El comprobante de pago no reemplaza la factura electrónica DIAN salvo configuración fiscal del conjunto.",
+    title: "Cartera y finanzas",
+    items: [
+      "Cuotas y estados de cuenta",
+      "Cobro en línea con recaudo trazable",
+      "Conciliación de pagos con extractos bancarios",
+      "Tesorería y caja menor",
+      "Proveedores, contratos y facturas de proveedor",
+    ],
   },
   {
-    title: "Asambleas",
-    text: "Soporte documental para sesiones y actas en borrador — validez según decisión del conjunto y su asesoría jurídica.",
+    title: "Contabilidad y fiscal",
+    items: [
+      "Contabilidad y reportes para su contador",
+      "Integración con facturación electrónica vía proveedor tecnológico certificado — según habilitación de su conjunto",
+      "Calendario de obligaciones regulatorias",
+      "Integración con sistemas contables existentes",
+    ],
+  },
+  {
+    title: "Asambleas y gobierno",
+    items: [
+      "Soporte documental para sesiones y actas en borrador",
+      "Aprobaciones colegiadas y firma de documentos",
+      "Documentos y contratos del conjunto",
+      "Rendición de cuentas y licitaciones",
+      "Compliance y auditoría",
+    ],
+  },
+  {
+    title: "Personal y operación",
+    items: [
+      "Órdenes de trabajo y mantenimiento",
+      "Patrimonio y activos del conjunto",
+      "Control de asistencia del personal con novedades",
+      "Seguros y siniestros",
+      "Convivencia y sanciones",
+      "Gestión jurídica y seguimiento de expedientes",
+    ],
+  },
+  {
+    title: "Reportes y plataforma",
+    items: [
+      "Dashboards ejecutivos y reportes",
+      "Cambio de administradora con consentimiento de las partes",
+      "Aplicaciones para residentes y personal en iOS y Android",
+      "Aplicación de escritorio",
+      "Integración con Google Workspace",
+    ],
   },
 ];
 ---
 
 <PublicLayout
   title="Producto"
-  description="Módulos de GestiaPH para administrar portería, PQRS, comunicaciones, cartera y asambleas."
+  description="Todos los módulos de GestiaPH: portería, PQRS, comunicaciones, cartera, contabilidad, asambleas, personal y reportes."
 >
   <PageHero
     eyebrow="Producto"
@@ -41,21 +102,30 @@ const modules = [
   />
 
   <section aria-labelledby="modulos" class="mx-auto max-w-6xl px-4 pb-16">
-    <h2 id="modulos" class="sr-only">Módulos</h2>
+    <h2 id="modulos" class="sr-only">Módulos de la plataforma</h2>
     <ul class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
       {
-        modules.map((m) => (
+        areas.map((area) => (
           <li>
             <Card className="h-full">
               <CardHeader>
-                <CardTitle>{m.title}</CardTitle>
-                <CardDescription>{m.text}</CardDescription>
+                <CardTitle>{area.title}</CardTitle>
               </CardHeader>
+              <CardContent>
+                <ul class="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+                  {area.items.map((item) => (
+                    <li>{item}</li>
+                  ))}
+                </ul>
+              </CardContent>
             </Card>
           </li>
         ))
       }
     </ul>
+    <p class="mt-8 text-sm text-muted-foreground">
+      La disponibilidad de cada módulo se confirma en la demostración.
+    </p>
     <div class="mt-12 flex flex-col gap-3 sm:flex-row">
       <a href="/cadastro" class={buttonVariants({ size: "lg" })}>Crear cuenta</a>
       <a href="/contacto" class={buttonVariants({ variant: "outline", size: "lg" })}>Agendar demostración</a>
