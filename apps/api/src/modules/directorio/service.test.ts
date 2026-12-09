@@ -10,6 +10,7 @@ import {
   DuplicateRecordError,
   listPersons,
   listUnits,
+  updateUnit,
 } from "./service.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
@@ -82,5 +83,24 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
     const err = await createPerson(scopeA, personInput).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(DuplicateRecordError);
     expect((err as DuplicateRecordError).constraint).toBe("person_coproperty_document_unique");
+  });
+
+  test("unit update changes the row inside its tenant and returns null for another tenant", async () => {
+    const unit = await createUnit(scopeA, { unitCode: "305", unitType: "apartamento", floor: 3, areaM2: null });
+
+    const crossTenant = await updateUnit(scopeB, unit.id, { unitType: "local" });
+    expect(crossTenant).toBeNull();
+
+    const updated = await updateUnit(scopeA, unit.id, { unitType: "local", areaM2: "40.00" });
+    expect(updated?.unitType).toBe("local");
+    expect(updated?.areaM2).toBe("40.00");
+    expect(updated?.countryCode).toBe("CO");
+  });
+
+  test("unit update to a code already used in the coproperty is a duplicate", async () => {
+    const unit = await createUnit(scopeA, { unitCode: "306", unitType: "apartamento", floor: 3, areaM2: null });
+    const err = await updateUnit(scopeA, unit.id, { unitCode: "201" }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(DuplicateRecordError);
+    expect((err as DuplicateRecordError).constraint).toBe("unit_coproperty_code_unique");
   });
 });

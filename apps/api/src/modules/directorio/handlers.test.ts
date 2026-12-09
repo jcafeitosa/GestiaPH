@@ -51,6 +51,14 @@ describe("M1 directorio routes: auth and role", () => {
     expect(((await res.json()) as { error: string }).error).toBe("forbidden_role");
   });
 
+  test("residente gets 403 on PATCH /v1/units/:id", async () => {
+    const id = "6b1f3c2e-9a4d-4e7b-8c1a-2f5d9e0b7a31";
+    const res = await app.handle(
+      req("PATCH", `/v1/units/${id}`, DEV_USER_ZETA, { unit_type: "local" }),
+    );
+    expect(res.status).toBe(403);
+  });
+
   test("residente gets 403 on POST /v1/units (spec T-4)", async () => {
     const res = await app.handle(req("POST", "/v1/units", DEV_USER_ZETA, {}));
     expect(res.status).toBe(403);
@@ -112,6 +120,29 @@ describe("M1 directorio routes: input validation (admin_ph, no DB reached)", () 
         document_type: "CC",
         document_number: "1",
       }),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  test("PATCH /v1/units/:id rejects a non-uuid id", async () => {
+    const res = await app.handle(
+      req("PATCH", "/v1/units/no-es-uuid", DEV_USER_ALPHA, { unit_type: "local" }),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  test("PATCH /v1/units/:id with no updatable fields gives 400", async () => {
+    const id = "6b1f3c2e-9a4d-4e7b-8c1a-2f5d9e0b7a31";
+    const res = await app.handle(
+      req("PATCH", `/v1/units/${id}`, DEV_USER_ALPHA, { unknown: 1 }),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  test("PATCH /v1/units/:id rejects floor out of range", async () => {
+    const id = "6b1f3c2e-9a4d-4e7b-8c1a-2f5d9e0b7a31";
+    const res = await app.handle(
+      req("PATCH", `/v1/units/${id}`, DEV_USER_ALPHA, { floor: 999 }),
     );
     expect(res.status).toBe(400);
   });

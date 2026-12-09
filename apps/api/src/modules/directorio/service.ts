@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { coproperties, persons, units } from "../../db/schema.ts";
 import { withTenantContext, type TenantScope } from "../../tenant/rls.ts";
 
@@ -21,6 +21,8 @@ export type CreatePersonInput = {
   email: string | null;
   phone: string | null;
 };
+
+export type UpdateUnitInput = Partial<CreateUnitInput>;
 
 export class CopropertyNotFoundError extends Error {}
 
@@ -53,7 +55,7 @@ function uniqueViolationConstraint(err: unknown): string | null {
   return null;
 }
 
-async function insertOrDuplicate<T>(fn: () => Promise<T>): Promise<T> {
+async function writeOrDuplicate<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (err) {
@@ -84,7 +86,7 @@ export function createUnit(scope: TenantScope, input: CreateUnitInput): Promise<
       .where(eq(coproperties.id, scope.copropertyId));
     if (!co) throw new CopropertyNotFoundError();
 
-    return insertOrDuplicate(async () => {
+    return writeOrDuplicate(async () => {
       const [row] = await tx
         .insert(units)
         .values({
@@ -122,7 +124,7 @@ export function createPerson(scope: TenantScope, input: CreatePersonInput): Prom
       .where(eq(coproperties.id, scope.copropertyId));
     if (!co) throw new CopropertyNotFoundError();
 
-    return insertOrDuplicate(async () => {
+    return writeOrDuplicate(async () => {
       const [row] = await tx
         .insert(persons)
         .values({
@@ -138,5 +140,32 @@ export function createPerson(scope: TenantScope, input: CreatePersonInput): Prom
       if (!row) throw new Error("insert returned no row");
       return row;
     });
+  });
+}
+
+/**
+ * Partial update. Returns null when the unit does not exist in the active coproperty
+ * (RLS plus the explicit filter); the caller answers 404 without revealing other tenants.
+ */
+export function updateUnit(
+  scope: TenantScope,
+  unitId: string,
+  input: UpdateUnitInput,
+): Promise<UnitRow | null> {
+  const set: Partial<typeof units.$inferInsert> = { updatedAt: new Date() };
+  if (input.unitCode !== undefined) set.unitCode = input.unitCode;
+  if (input.unitType !== undefined) set.unitType = input.unitType;
+  if (input.floor !== undefined) set.floor = input.floor;
+  if (input.areaM2 !== undefined) set.areaM2 = input.areaM2;
+
+  return withTenantContext(scope, async (tx) => {
+    const [row] = await writeOrDuplicate(() =>
+      tx
+        .update(units)
+        .set(set)
+        .where(and(eq(units.id, unitId), eq(units.copropertyId, scope.copropertyId)))
+        .returning(),
+    );
+    return row ?? null;
   });
 }

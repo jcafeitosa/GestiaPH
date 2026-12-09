@@ -1,4 +1,5 @@
 import { requireTenantContext } from "../../tenant/guard.ts";
+import { isUuidV4 } from "../../tenant/auth-dev.ts";
 import { errorResponse } from "../../tenant/errors.ts";
 import { Role } from "../../auth/roles.ts";
 import {
@@ -8,9 +9,11 @@ import {
   DuplicateRecordError,
   listPersons,
   listUnits,
+  updateUnit,
   type CreatePersonInput,
   type CreateUnitInput,
   type Page,
+  type UpdateUnitInput,
 } from "./service.ts";
 
 const MAX_LIMIT = 100;
@@ -131,6 +134,49 @@ export async function handleCreatePerson(request: Request): Promise<Response> {
   try {
     const row = await createPerson(ctxOrErr, input);
     return Response.json({ person: row }, { status: 201 });
+  } catch (err) {
+    return writeErrorResponse(err);
+  }
+}
+
+export async function handleUpdateUnit(request: Request, unitId: string): Promise<Response> {
+  const ctxOrErr = await adminContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!isUuidV4(unitId)) return errorResponse("validationFailed");
+  const body = await readJson(request);
+  if (!body) return errorResponse("validationFailed");
+
+  const input: UpdateUnitInput = {};
+  if (body.unit_code !== undefined) {
+    const v = text(body.unit_code, MAX_TEXT);
+    if (!v) return errorResponse("validationFailed");
+    input.unitCode = v;
+  }
+  if (body.unit_type !== undefined) {
+    const v = text(body.unit_type, MAX_TEXT);
+    if (!v) return errorResponse("validationFailed");
+    input.unitType = v;
+  }
+  if (body.floor !== undefined) {
+    const v = body.floor;
+    if (v !== null && (!Number.isInteger(v) || (v as number) < -10 || (v as number) > 200)) {
+      return errorResponse("validationFailed");
+    }
+    input.floor = v as number | null;
+  }
+  if (body.area_m2 !== undefined) {
+    const v = body.area_m2;
+    if (v !== null && (typeof v !== "number" || !Number.isFinite(v) || v <= 0)) {
+      return errorResponse("validationFailed");
+    }
+    input.areaM2 = v === null ? null : (v as number).toFixed(2);
+  }
+  if (Object.keys(input).length === 0) return errorResponse("validationFailed");
+
+  try {
+    const row = await updateUnit(ctxOrErr, unitId, input);
+    if (!row) return errorResponse("unitNotFound");
+    return Response.json({ unit: row });
   } catch (err) {
     return writeErrorResponse(err);
   }

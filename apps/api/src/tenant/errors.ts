@@ -21,6 +21,11 @@ export const tenantErrors = {
       "No tienes permiso para ver esta copropiedad. Solicita acceso al administrador.",
     status: 403,
   },
+  unitNotFound: {
+    code: "unit_not_found",
+    message: "La unidad no existe en esta copropiedad.",
+    status: 404,
+  },
   copropertyNotFound: {
     code: "coproperty_not_found",
     message: "La copropiedad activa no existe.",
