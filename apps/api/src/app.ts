@@ -40,6 +40,7 @@ import {
   handlePatchWorkTask,
 } from "./modules/operations/handlers.ts";
 import { handlePublicVendorBid } from "./modules/procurement/handlers.ts";
+import { handleContactRequest } from "./modules/public-contact/handlers.ts";
 import {
   handleAgentCard,
   handleAuthorizationServerMetadata,
@@ -142,6 +143,7 @@ export function createApp() {
     )
     .get("/v1/pqrs", async ({ request }) => handleListPqrs(request))
     .post("/v1/pqrs", async ({ request }) => handleCreatePqrs(request))
+    .post("/v1/public/contact", async ({ request }) => handleContactRequest(request))
     .get("/v1/sac/tickets", async ({ request }) =>
       handleListSacTickets(request),
     )

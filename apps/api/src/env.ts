@@ -28,6 +28,10 @@ export const env = {
   get EMAIL_FROM() {
     return required("EMAIL_FROM");
   },
+  // Inbox that receives demo requests from POST /v1/public/contact.
+  get CONTACT_INBOX() {
+    return required("CONTACT_INBOX");
+  },
   RESEND_API_KEY: process.env.RESEND_API_KEY?.trim() ?? "",
   GESTIAPH_E0_DEV_AUTH: process.env.GESTIAPH_E0_DEV_AUTH === "1",
   API_PUBLIC_URL: process.env.API_PUBLIC_URL ?? "",
