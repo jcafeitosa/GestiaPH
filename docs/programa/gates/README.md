@@ -39,6 +39,8 @@ Os conflitos abaixo aparecem em mais de uma linha de `critico-consolidado.md` ou
 | G-OPS, G-SAC-TIER, G-COMPLIANCE-AUDIT | `en progreso` na tabela vs `abierto` em `ceo-orquestracao.md:273` | ceo-orquestracao.md |
 | ADR-006, ADR-008, ADR-021 | estado no arquivo diverge do README e da acta | docs/architecture/adr |
 
+Estado canônico adotado pelo programa até ratificação do CEO, com evidência `path:line` por gate: [decisoes-autonomas.md](decisoes-autonomas.md). A tabela acima é histórico e não foi reescrita.
+
 Gates citados em docs de produto e runbook (G-OPS-02, G-OPS-04) que não estão na tabela de `critico-consolidado.md`.
 
 ## Pendências externas
