@@ -379,3 +379,34 @@
 - [README](../README.md)
 - [AGENTS.md](../AGENTS.md)
 - [CONTRIBUTING.md](../CONTRIBUTING.md)
+
+---
+
+# Documentação GestiaPH
+
+## Produto
+
+- [Mercado inicial: Colombia](product/mercado-inicial-colombia.md)
+- [Glosario es-CO](product/glossario-es-co.md)
+- [Marca — GestiaPH](product/marca-gestiaph.md)
+- [Investigación de marca y dominios](product/marca-neutra-dominios.md)
+- [M21 — Seguridad del conjunto](product/modulo-seguridad-conjunto.md)
+- [Control de acceso e hardware OEM](product/modulo-control-acceso-hardware.md)
+
+## Operação e engenharia
+
+- [Catálogo de stacks e docs oficiais](engineering/stack-catalog.md) — **obrigatório para agentes**
+- [Integración hardware acceso (matriz OEM / G-HW-OEM)](engineering/integracion-hardware-acceso.md)
+- [SOP: latest + documentação oficial](sop/agent-stack-policy.md)
+- [Arquitetura (visão)](architecture/overview.md)
+- [ADR-004 — OEM acceso](architecture/adr/ADR-004-access-oem-adapters.md)
+- [Programa — debate CSO](programa/debates/debate-cso.md)
+- [Versionamento e updates automáticos](ops/versioning-and-updates.md)
+- [Graphify](graphify/README.md)
+- [SOP OpenKnowledge + Graphify](sop/openknowledge-graphify.md)
+
+## Repositório
+
+- [README](../README.md)
+- [AGENTS.md](../AGENTS.md)
+- [CONTRIBUTING.md](../CONTRIBUTING.md)
