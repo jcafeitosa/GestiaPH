@@ -36,8 +36,18 @@ Leitura obrigatória para feature de produto:
 | **Graphify** | Grafo AST do repositório; ver [docs/graphify/README.md](docs/graphify/README.md) |
 | **Orca orchestration** | Workers do programa CEO: **`skill://orchestration`** + **`skill://orca-cli`**; [docs/sop/agent-orchestration-orca.md](docs/sop/agent-orchestration-orca.md) |
 | **Docker Compose** | Stack local e base para deploy conteinerizado |
+| **ui-ux-pro-max** | Consulta de UI/UX em `apps/marketing` e `apps/web` (`skill://ui-ux-pro-max`); ver § Frontend |
+| **modern-web-guidance** | Obrigatória antes de HTML/CSS/JS (`skill://modern-web-guidance`) |
 
 Prioridade de exploração: **doc oficial (catálogo)** → Graphify → `docs/` + `brain/` → busca direta em arquivos.
+
+## Frontend (UI/UX)
+
+- Aplica a `apps/marketing` e `apps/web`. Antes de decisões de UI, layout, acessibilidade ou interação, ler `skill://modern-web-guidance` e consultar `skill://ui-ux-pro-max`.
+- **Decisões do projeto prevalecem sobre a skill:** preset shadcn `nova` com Geist (`@fontsource-variable/geist`), tokens em `apps/marketing/src/styles/global.css` (primary `#0f766e`), sem glassmorphism nem neumorphism.
+- **Copy vem de `docs/product/copy-marketing-interino-es-co.md`:** a skill não autoriza depoimentos, métricas, logos, preços ou status inventados.
+- A skill não grava `design-system/` no repo sem aprovação do CEO. Use sem `--persist`.
+- Fontes e assets: self-host (sem Google Fonts em runtime), salvo decisão registrada.
 
 ## Política de versões (agentes)
 
