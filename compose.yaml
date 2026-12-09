@@ -61,6 +61,9 @@ services:
       MQTT_BROKER: ${MQTT_BROKER:-}
       GESTIAPH_VERSION: ${GESTIAPH_VERSION:-0.1.0}
       GESTIAPH_E0_DEV_AUTH: ${GESTIAPH_E0_DEV_AUTH:-1}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
+      WEB_ORIGIN: ${WEB_ORIGIN:-}
     depends_on:
       db:
         condition: service_healthy
