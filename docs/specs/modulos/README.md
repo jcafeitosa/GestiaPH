@@ -13,9 +13,17 @@ Cada arquivo `M<n>-<slug>.md` segue esta estrutura. "Pronto para desenvolvimento
 
 | Estado de preparação | Critério |
 | --- | --- |
-| `documentado` | Todas as seções obrigatórias abaixo preenchidas; sem `TBD`. |
-| `pronto` | `documentado` e zero decisões pendentes bloqueantes. |
+| `documentado` | Todas as seções obrigatórias abaixo preenchidas; sem `TBD`; escopo completo do módulo (sem recorte de MVP). |
+| `pronto` | `documentado`, debate de 15 papéis registrado na seção 11, e zero decisões pendentes bloqueantes. Só `pronto` é aceito para desenvolvimento por agentes. |
 | `bloqueado` | `documentado`, mas com decisão CEO ou asesor legal pendente (listada com dono). |
+
+## Regra de escopo: sistema completo, não MVP
+
+- O GestiaPH é um sistema completo. Nenhum módulo ou funcionalidade é especificado como MVP, primeira fase ou "post-MVP".
+- Uma spec só é aceita para desenvolvimento quando está `pronto`. Módulo incompleto ou sem documentação não entra em backlog de agentes.
+- Recorte de escopo só existe como decisão `D-<n>` com dono e estado (`pendente CEO` ou `aceita`). Sem `D-<n>`, "fase", "MVP" e "fora de escopo nesta fase" são proibidos.
+- Rótulos de fase de fontes antigas (`catalogo-modulos.md`, debates) são citados como fonte, não como limite de escopo.
+- Toda funcionalidade nova passa pelo debate com a equipe completa (15 papéis, seção 11) antes de virar spec.
 
 ## Seções obrigatórias
 
@@ -32,7 +40,7 @@ Cada arquivo `M<n>-<slug>.md` segue esta estrutura. "Pronto para desenvolvimento
 11. **Debate e decisões**: debate simulado com a **equipe completa** (CEO, CTO, SD, SA, DP, CPO, CFO, COO, CMO, CHRO, CCO, CCS, CSO, Legal, Crítico). Tabela com uma linha por papel (posição e objeção/condição), tabela `D-<n>` (decisão, fonte, estado: `aceita` / `pendente CEO` / `pendente asesor`) e objeções do Crítico `C-<n>`. Papel sem posição no módulo registra "sem impacto" com motivo. Debates aqui não são decisões do CEO.
 12. **Perguntas abertas**: pergunta exata, dono (CEO, asesor, operação, engenharia) e prazo quando existir.
 13. **Riscos e dependências** (máximo 5).
-14. **Fora de escopo nesta fase**.
+14. **Fora de escopo**: itens fora do sistema, sem recorte de fase. Cada recorte cita `D-<n>` com dono e estado.
 15. **Backlog**: IDs `<ID>-<n>`, épica, dependência de gate.
 
 ## Regras de redação
