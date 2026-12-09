@@ -185,3 +185,87 @@ describe("M1 onboarding import: auth and row validation (no DB reached)", () => 
     expect(res.status).toBe(400);
   });
 });
+
+describe("M1 coefficient routes (no database)", () => {
+  test("unit PATCH cannot change the coefficient: 409 coefficient_version_required (RN-3)", async () => {
+    const res = await app.handle(
+      req("PATCH", `/v1/units/${crypto.randomUUID()}`, DEV_USER_ALPHA, { coefficient: "12.5" }),
+    );
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toBe("coefficient_version_required");
+  });
+
+  test("version with an invalid valid_from is rejected before any query", async () => {
+    const res = await app.handle(
+      req("POST", "/v1/coefficients/versions", DEV_USER_ALPHA, {
+        valid_from: "2030-02-31",
+        values: [{ unit_id: crypto.randomUUID(), value: "10" }],
+      }),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  test("version value with more than 6 decimals is rejected", async () => {
+    const res = await app.handle(
+      req("POST", "/v1/coefficients/versions", DEV_USER_ALPHA, {
+        valid_from: "2030-01-01",
+        values: [{ unit_id: crypto.randomUUID(), value: "1.1234567" }],
+      }),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  test("the same unit twice in one version is rejected", async () => {
+    const unit = crypto.randomUUID();
+    const res = await app.handle(
+      req("POST", "/v1/coefficients/versions", DEV_USER_ALPHA, {
+        valid_from: "2030-01-01",
+        values: [
+          { unit_id: unit, value: "10" },
+          { unit_id: unit, value: "20" },
+        ],
+      }),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  test("non-admin cannot create a version", async () => {
+    const res = await app.handle(
+      req("POST", "/v1/coefficients/versions", DEV_USER_ZETA, {
+        valid_from: "2030-01-01",
+        values: [{ unit_id: crypto.randomUUID(), value: "10" }],
+      }),
+    );
+    expect(res.status).toBe(403);
+  });
+
+  test("value above 4 integer digits is rejected (numeric(10,6) would overflow to 500)", async () => {
+    const res = await app.handle(
+      req("POST", "/v1/coefficients/versions", DEV_USER_ALPHA, {
+        valid_from: "2030-01-01",
+        values: [{ unit_id: crypto.randomUUID(), value: "10000" }],
+      }),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  test("impossible calendar month is rejected, not a 500", async () => {
+    const res = await app.handle(
+      req("POST", "/v1/coefficients/versions", DEV_USER_ALPHA, {
+        valid_from: "2030-13-01",
+        values: [{ unit_id: crypto.randomUUID(), value: "10" }],
+      }),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  test("year 0000 is rejected before any query", async () => {
+    const res = await app.handle(
+      req("POST", "/v1/coefficients/versions", DEV_USER_ALPHA, {
+        valid_from: "0000-01-01",
+        values: [{ unit_id: crypto.randomUUID(), value: "10" }],
+      }),
+    );
+    expect(res.status).toBe(400);
+  });
+});

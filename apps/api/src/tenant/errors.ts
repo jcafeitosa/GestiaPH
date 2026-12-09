@@ -26,6 +26,36 @@ export const tenantErrors = {
     message: "El archivo tiene filas con errores. No se importó ninguna fila.",
     status: 422,
   },
+  unitCoefficientChange: {
+    code: "coefficient_version_required",
+    message: "El coeficiente cambia solo creando una nueva versión de coeficientes.",
+    status: 409,
+  },
+  coefficientsNotPublished: {
+    code: "coefficients_not_published",
+    message: "La copropiedad no tiene una versión de coeficientes publicada.",
+    status: 404,
+  },
+  versionNotFound: {
+    code: "version_not_found",
+    message: "La versión de coeficientes no existe en esta copropiedad.",
+    status: 404,
+  },
+  versionAlreadyPublished: {
+    code: "version_already_published",
+    message: "La versión ya fue publicada o reemplazada.",
+    status: 409,
+  },
+  versionOrderInvalid: {
+    code: "version_order_invalid",
+    message: "La vigencia debe ser posterior a la versión publicada actual.",
+    status: 409,
+  },
+  unknownUnits: {
+    code: "unknown_units",
+    message: "Hay unidades que no pertenecen a esta copropiedad.",
+    status: 422,
+  },
   unitNotFound: {
     code: "unit_not_found",
     message: "La unidad no existe en esta copropiedad.",

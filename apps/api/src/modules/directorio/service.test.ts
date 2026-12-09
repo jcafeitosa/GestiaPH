@@ -1,20 +1,42 @@
 // M1 directorio services against a real Postgres: tenant isolation and unique constraints.
 // Runs only when TEST_DATABASE_URL is set and migrations are applied.
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
-import { sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "../../db/client.ts";
-import { coproperties, managementCompanies } from "../../db/schema.ts";
 import {
+  coefficientValues,
+  coefficientVersions,
+  coproperties,
+  managementCompanies,
+} from "../../db/schema.ts";
+import {
+  createCoefficientVersion,
   createPerson,
   createUnit,
   DuplicateRecordError,
+  getCurrentCoefficients,
   importUnits,
   listPersons,
   listUnits,
+  publishCoefficientVersion,
   updateUnit,
+  VersionAlreadyPublishedError,
+  VersionOrderError,
 } from "./service.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
+
+// Drizzle wraps driver errors ("Failed query: ..."); the Postgres message is in the cause chain.
+async function errorChain(run: () => PromiseLike<unknown>): Promise<string> {
+  try {
+    await run();
+    return "";
+  } catch (err) {
+    let msg = "";
+    for (let e: unknown = err; e instanceof Error; e = e.cause) msg += `${e.message} `;
+    return msg;
+  }
+}
 
 describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
   const mcId = crypto.randomUUID();
@@ -34,7 +56,8 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
   });
 
   afterAll(async () => {
-    await db.delete(managementCompanies).where(sql`id = ${mcId}`);
+    // Not deleted: published coefficient versions cannot be deleted (RN-3 trigger), and the delete
+    // would cascade to them. Ids are random per run, so leftover fixtures do not collide.
   });
 
   const unitInput = { unitCode: "201", unitType: "apartamento", floor: 2, areaM2: "58.50" };
@@ -128,5 +151,155 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
 
     const codes = (await listUnits(scopeA, { limit: 100, offset: 0 })).map((u) => u.unitCode);
     expect(codes).toEqual(expect.arrayContaining(["801", "802"]));
+  });
+
+  describe("coefficient versions", () => {
+    let unitA: string;
+    let unitA2: string;
+    let v1: string;
+    beforeAll(async () => {
+      unitA = (await createUnit(scopeA, { ...unitInput, unitCode: `C-${crypto.randomUUID()}` })).id;
+      unitA2 = (await createUnit(scopeA, { ...unitInput, unitCode: `C-${crypto.randomUUID()}` })).id;
+    });
+
+    test("no published version until one is published; draft is not in force", async () => {
+      expect(await getCurrentCoefficients(scopeA)).toBeNull();
+      const draft = await createCoefficientVersion(scopeA, {
+        validFrom: "2030-01-01",
+        values: [{ unitId: unitA, value: "60.000000" }, { unitId: unitA2, value: "40.000000" }],
+      });
+      expect(draft.ok).toBe(true);
+      if (!draft.ok) return;
+      v1 = draft.version.id;
+      expect(draft.version.status).toBe("draft");
+      expect(await getCurrentCoefficients(scopeA)).toBeNull();
+    });
+
+    test("publishing a version puts it in force", async () => {
+      const row = await publishCoefficientVersion(scopeA, v1);
+      expect(row?.status).toBe("published");
+      const current = await getCurrentCoefficients(scopeA);
+      expect(current?.version.id).toBe(v1);
+      expect(current?.values.length).toBe(2);
+    });
+
+    test("a newer version supersedes the previous one and leaves its values unchanged (RN-3)", async () => {
+      const v2 = await createCoefficientVersion(scopeA, {
+        validFrom: "2031-01-01",
+        values: [{ unitId: unitA, value: "70.000000" }, { unitId: unitA2, value: "30.000000" }],
+      });
+      expect(v2.ok).toBe(true);
+      if (!v2.ok) return;
+      await publishCoefficientVersion(scopeA, v2.version.id);
+
+      const current = await getCurrentCoefficients(scopeA);
+      expect(current?.version.id).toBe(v2.version.id);
+
+      const old = await db
+        .select({ status: coefficientVersions.status, validTo: coefficientVersions.validTo })
+        .from(coefficientVersions)
+        .where(eq(coefficientVersions.id, v1));
+      expect(old[0]?.status).toBe("superseded");
+      expect(old[0]?.validTo).toBe("2030-12-31");
+
+      const oldValues = await db
+        .select({ unitId: coefficientValues.unitId, value: coefficientValues.value })
+        .from(coefficientValues)
+        .where(eq(coefficientValues.versionId, v1));
+      expect(oldValues.map((r) => r.value).sort()).toEqual(["40.000000", "60.000000"]);
+    });
+
+    test("publishing a version twice is rejected", async () => {
+      await expect(publishCoefficientVersion(scopeA, v1)).rejects.toBeInstanceOf(
+        VersionAlreadyPublishedError,
+      );
+    });
+
+    test("a version whose validity starts before the one in force is rejected", async () => {
+      const early = await createCoefficientVersion(scopeA, {
+        validFrom: "2029-01-01",
+        values: [{ unitId: unitA, value: "50.000000" }],
+      });
+      expect(early.ok).toBe(true);
+      if (!early.ok) return;
+      await expect(publishCoefficientVersion(scopeA, early.version.id)).rejects.toBeInstanceOf(
+        VersionOrderError,
+      );
+    });
+
+    test("concurrent publishes leave exactly one published version", async () => {
+      const a = await createCoefficientVersion(scopeA, {
+        validFrom: "2035-01-01",
+        values: [{ unitId: unitA, value: "55.000000" }],
+      });
+      const b = await createCoefficientVersion(scopeA, {
+        validFrom: "2036-01-01",
+        values: [{ unitId: unitA, value: "45.000000" }],
+      });
+      expect(a.ok && b.ok).toBe(true);
+      if (!a.ok || !b.ok) return;
+      await Promise.allSettled([
+        publishCoefficientVersion(scopeA, a.version.id),
+        publishCoefficientVersion(scopeA, b.version.id),
+      ]);
+      const published = await db
+        .select({ id: coefficientVersions.id })
+        .from(coefficientVersions)
+        .where(
+          and(
+            eq(coefficientVersions.copropertyId, coA),
+            eq(coefficientVersions.status, "published"),
+          ),
+        );
+      expect(published).toHaveLength(1);
+    });
+
+    test("published version validity end cannot be rewritten in the database (RN-3 trigger)", async () => {
+      const [published] = await db
+        .select({ id: coefficientVersions.id })
+        .from(coefficientVersions)
+        .where(
+          and(
+            eq(coefficientVersions.copropertyId, coA),
+            eq(coefficientVersions.status, "published"),
+          ),
+        );
+      expect(published).toBeDefined();
+      const msg = await errorChain(() =>
+        db
+          .update(coefficientVersions)
+          .set({ validTo: "2099-01-01" })
+          .where(eq(coefficientVersions.id, published!.id)),
+      );
+      expect(msg).toMatch(/valid_to frozen/);
+    });
+
+    test("published values cannot be changed in the database (RN-3 trigger)", async () => {
+      const updateMsg = await errorChain(() =>
+        db
+          .update(coefficientValues)
+          .set({ value: "99.000000" })
+          .where(eq(coefficientValues.versionId, v1)),
+      );
+      expect(updateMsg).toMatch(/immutable/);
+      const deleteMsg = await errorChain(() =>
+        db.delete(coefficientVersions).where(eq(coefficientVersions.id, v1)),
+      );
+      expect(deleteMsg).toMatch(/cannot be deleted/);
+    });
+
+    test("units from another coproperty are reported unknown and no version is written", async () => {
+      const foreign = await createUnit(scopeB, { ...unitInput, unitCode: `X-${crypto.randomUUID()}` });
+      const result = await createCoefficientVersion(scopeA, {
+        validFrom: "2032-01-01",
+        values: [{ unitId: unitA, value: "10.000000" }, { unitId: foreign.id, value: "90.000000" }],
+      });
+      expect(result).toEqual({ ok: false, unknownUnitIds: [foreign.id] });
+    });
+
+    test("versions are invisible to another tenant", async () => {
+      expect(await getCurrentCoefficients(scopeB)).toBeNull();
+      expect(await publishCoefficientVersion(scopeB, v1)).toBeNull();
+    });
   });
 });

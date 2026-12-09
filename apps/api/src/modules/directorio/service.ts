@@ -1,5 +1,5 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
-import { coproperties, persons, units } from "../../db/schema.ts";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { coefficientValues, coefficientVersions, coproperties, persons, units } from "../../db/schema.ts";
 import { withTenantContext, type TenantScope } from "../../tenant/rls.ts";
 
 export type UnitRow = typeof units.$inferSelect;
@@ -217,5 +217,156 @@ export function importUnits(
       ),
     );
     return { ok: true as const, inserted: rows.length };
+  });
+}
+
+export type CoefficientVersionRow = typeof coefficientVersions.$inferSelect;
+export type CoefficientValueInput = { unitId: string; value: string };
+export type CreateCoefficientVersionInput = { validFrom: string; values: CoefficientValueInput[] };
+
+export class VersionNotFoundError extends Error {}
+export class VersionAlreadyPublishedError extends Error {}
+export class VersionOrderError extends Error {}
+
+/** Latest published version: the one in force. Null when none has been published (404 at the route). */
+export function getCurrentCoefficients(
+  scope: TenantScope,
+): Promise<{
+  version: CoefficientVersionRow;
+  values: { unitId: string; value: string }[];
+  sum: string;
+} | null> {
+  return withTenantContext(scope, async (tx) => {
+    const [version] = await tx
+      .select()
+      .from(coefficientVersions)
+      .where(
+        and(
+          eq(coefficientVersions.copropertyId, scope.copropertyId),
+          eq(coefficientVersions.status, "published"),
+        ),
+      )
+      .orderBy(desc(coefficientVersions.version))
+      .limit(1);
+    if (!version) return null;
+    const values = await tx
+      .select({ unitId: coefficientValues.unitId, value: coefficientValues.value })
+      .from(coefficientValues)
+      .where(eq(coefficientValues.versionId, version.id));
+    const [agg] = await tx
+      .select({ sum: sql<string>`coalesce(sum(${coefficientValues.value}), 0)::text` })
+      .from(coefficientValues)
+      .where(eq(coefficientValues.versionId, version.id));
+    return { version, values, sum: agg?.sum ?? "0" };
+  });
+}
+
+/** Creates a draft version. Units must belong to the coproperty; the sum is NOT checked (RN-2 pending Q-2). */
+export function createCoefficientVersion(
+  scope: TenantScope,
+  input: CreateCoefficientVersionInput,
+): Promise<{ ok: true; version: CoefficientVersionRow } | { ok: false; unknownUnitIds: string[] }> {
+  return withTenantContext(scope, async (tx) => {
+    const [co] = await tx
+      .select({ countryCode: coproperties.countryCode })
+      .from(coproperties)
+      .where(eq(coproperties.id, scope.copropertyId));
+    if (!co) throw new CopropertyNotFoundError();
+
+    const unitIds = input.values.map((v) => v.unitId);
+    const found = await tx
+      .select({ id: units.id })
+      .from(units)
+      .where(and(eq(units.copropertyId, scope.copropertyId), inArray(units.id, unitIds)));
+    const foundSet = new Set(found.map((f) => f.id));
+    const unknownUnitIds = unitIds.filter((id) => !foundSet.has(id));
+    if (unknownUnitIds.length > 0) return { ok: false as const, unknownUnitIds };
+
+    const [max] = await tx
+      .select({ v: sql<number>`coalesce(max(${coefficientVersions.version}), 0)` })
+      .from(coefficientVersions)
+      .where(eq(coefficientVersions.copropertyId, scope.copropertyId));
+
+    const version = await writeOrDuplicate(async () => {
+      const [row] = await tx
+        .insert(coefficientVersions)
+        .values({
+          copropertyId: scope.copropertyId,
+          countryCode: co.countryCode,
+          version: Number(max?.v ?? 0) + 1,
+          validFrom: input.validFrom,
+          status: "draft",
+        })
+        .returning();
+      if (!row) throw new Error("insert returned no row");
+      await tx.insert(coefficientValues).values(
+        input.values.map((v) => ({
+          versionId: row.id,
+          unitId: v.unitId,
+          copropertyId: scope.copropertyId,
+          value: v.value,
+        })),
+      );
+      return row;
+    });
+    return { ok: true as const, version };
+  });
+}
+
+/**
+ * Publishes a draft and supersedes the previous published version (RN-3). Published rows are never
+ * edited: the only write path to values is createCoefficientVersion on a new draft. Returns null when
+ * the version does not exist in this coproperty.
+ */
+export function publishCoefficientVersion(
+  scope: TenantScope,
+  versionId: string,
+): Promise<CoefficientVersionRow | null> {
+  return withTenantContext(scope, async (tx) => {
+    // Serializes publishes per coproperty: without it two drafts can both read the same previous
+    // version and both end up published.
+    const [locked] = await tx
+      .select({ id: coproperties.id })
+      .from(coproperties)
+      .where(eq(coproperties.id, scope.copropertyId))
+      .for("update");
+    if (!locked) throw new CopropertyNotFoundError();
+    const [target] = await tx
+      .select()
+      .from(coefficientVersions)
+      .where(
+        and(
+          eq(coefficientVersions.id, versionId),
+          eq(coefficientVersions.copropertyId, scope.copropertyId),
+        ),
+      )
+      .for("update");
+    if (!target) return null;
+    if (target.status !== "draft") throw new VersionAlreadyPublishedError();
+
+    const [previous] = await tx
+      .select()
+      .from(coefficientVersions)
+      .where(
+        and(
+          eq(coefficientVersions.copropertyId, scope.copropertyId),
+          eq(coefficientVersions.status, "published"),
+        ),
+      )
+      .for("update");
+    if (previous && previous.validFrom >= target.validFrom) throw new VersionOrderError();
+
+    if (previous) {
+      await tx
+        .update(coefficientVersions)
+        .set({ status: "superseded", validTo: sql`${target.validFrom}::date - 1` })
+        .where(eq(coefficientVersions.id, previous.id));
+    }
+    const [row] = await tx
+      .update(coefficientVersions)
+      .set({ status: "published" })
+      .where(eq(coefficientVersions.id, target.id))
+      .returning();
+    return row ?? null;
   });
 }

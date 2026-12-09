@@ -8,9 +8,15 @@ import {
   CopropertyNotFoundError,
   DuplicateRecordError,
   listPersons,
+  createCoefficientVersion,
+  getCurrentCoefficients,
   importUnits,
   listUnits,
+  publishCoefficientVersion,
+  VersionAlreadyPublishedError,
+  VersionOrderError,
   updateUnit,
+  type CoefficientValueInput,
   type CreatePersonInput,
   type CreateUnitInput,
   type Page,
@@ -149,6 +155,8 @@ export async function handleUpdateUnit(request: Request, unitId: string): Promis
   if (!body) return errorResponse("validationFailed");
 
   const input: UpdateUnitInput = {};
+  // RN-3: coefficient belongs to a coefficient version, so a unit PATCH cannot change it.
+  if (body.coefficient !== undefined) return errorResponse("unitCoefficientChange");
   if (body.unit_code !== undefined) {
     const v = text(body.unit_code, MAX_TEXT);
     if (!v) return errorResponse("validationFailed");
@@ -207,6 +215,83 @@ export async function handleImportUnits(request: Request): Promise<Response> {
     }
     return Response.json({ inserted: result.inserted }, { status: 201 });
   } catch (err) {
+    return writeErrorResponse(err);
+  }
+}
+
+/** GET /v1/coefficients/current: latest published version with its values and sum. */
+export async function handleGetCurrentCoefficients(request: Request): Promise<Response> {
+  const ctxOrErr = await adminContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  try {
+    const current = await getCurrentCoefficients(ctxOrErr);
+    if (!current) return errorResponse("coefficientsNotPublished");
+    return Response.json({ version: current.version, sum: current.sum, values: current.values });
+  } catch (err) {
+    return writeErrorResponse(err);
+  }
+}
+
+const MAX_COEFFICIENT_VALUES = 5000;
+const DATE_RE = /^(?!0000-)\d{4}-\d{2}-\d{2}$/;
+const COEFFICIENT_RE = /^\d{1,4}(\.\d{1,6})?$/;
+
+// Round-trip check: Date.parse rolls 2030-02-31 over to March and yields NaN for 2030-13-01.
+function isCalendarDate(value: string): boolean {
+  if (!DATE_RE.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+/** POST /v1/coefficients/versions: creates a draft. Body: { valid_from, values: [{ unit_id, value }] }. */
+export async function handleCreateCoefficientVersion(request: Request): Promise<Response> {
+  const ctxOrErr = await adminContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  const body = await readJson(request);
+  if (!body) return errorResponse("validationFailed");
+
+  const validFrom = typeof body.valid_from === "string" ? body.valid_from : "";
+  if (!isCalendarDate(validFrom)) {
+    return errorResponse("validationFailed", { message: "valid_from debe ser una fecha YYYY-MM-DD" });
+  }
+  if (!Array.isArray(body.values) || body.values.length === 0 || body.values.length > MAX_COEFFICIENT_VALUES) {
+    return errorResponse("validationFailed", { message: "values debe tener entre 1 y 5000 elementos" });
+  }
+  const values: CoefficientValueInput[] = [];
+  const seen = new Set<string>();
+  for (const item of body.values as unknown[]) {
+    const rec = item as Record<string, unknown> | null;
+    const unitId = typeof rec?.unit_id === "string" ? rec.unit_id : "";
+    const raw = typeof rec?.value === "string" || typeof rec?.value === "number" ? String(rec.value) : "";
+    if (!isUuidV4(unitId) || !COEFFICIENT_RE.test(raw)) {
+      return errorResponse("validationFailed", { message: "cada valor requiere unit_id UUID y value decimal (máx. 6 decimales)" });
+    }
+    if (seen.has(unitId)) return errorResponse("validationFailed", { message: "unit_id repetido en values" });
+    seen.add(unitId);
+    values.push({ unitId, value: raw });
+  }
+
+  try {
+    const result = await createCoefficientVersion(ctxOrErr, { validFrom, values });
+    if (!result.ok) return errorResponse("unknownUnits", { unitIds: result.unknownUnitIds });
+    return Response.json(result.version, { status: 201 });
+  } catch (err) {
+    return writeErrorResponse(err);
+  }
+}
+
+/** POST /v1/coefficients/versions/:id/publish. */
+export async function handlePublishCoefficientVersion(request: Request, versionId: string): Promise<Response> {
+  const ctxOrErr = await adminContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!isUuidV4(versionId)) return errorResponse("validationFailed");
+  try {
+    const row = await publishCoefficientVersion(ctxOrErr, versionId);
+    if (!row) return errorResponse("versionNotFound");
+    return Response.json(row);
+  } catch (err) {
+    if (err instanceof VersionAlreadyPublishedError) return errorResponse("versionAlreadyPublished");
+    if (err instanceof VersionOrderError) return errorResponse("versionOrderInvalid");
     return writeErrorResponse(err);
   }
 }
