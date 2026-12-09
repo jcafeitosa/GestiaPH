@@ -1,6 +1,6 @@
 # Registro de decisões autônomas de estado canônico (gates)
 
-Status: **proposta de canonização aplicada como registro de trabalho**. Não substitui `docs/programa/critico-consolidado.md` nem as linhas históricas. Cada linha abaixo é a decisão que o programa adota até o CEO ratificar. Coluna "CEO" indica se a ratificação é obrigatória.
+Status: **estados canônicos aprovados pelo CEO** (aprovação do usuário em 2026-12-09, escopo: a tabela "Canonização" abaixo). Itens com "CEO" que pedem decisão além do estado (ADR, contagens, staging, credencial, destino do código fora de E0, operação) continuam abertos. Não substitui `docs/programa/critico-consolidado.md` nem as linhas históricas.
 
 Data de referência: 2026-12-09. Fonte: blocos "Decisão" dos dossiês em `docs/programa/gates/cluster-*.md`. Os debates são simulados por papel e não são decisão do CEO.
 
