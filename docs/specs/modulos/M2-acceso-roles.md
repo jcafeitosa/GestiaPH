@@ -165,7 +165,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | T-2 | Header B con membership solo en A devuelve 403 sin fugar datos | RN-3, US-2 | Guard que confía en header | `tenant-guard.test.ts:30-43` |
 | T-3 | Login sin e-mail verificado se rechaza (cuando se active) | RN-7 | Cuenta falsa con membership | planeado |
 | T-4 | Cada handler con datos por rol tiene test 403 (hoy solo consejo) | RN-6 | Handler sin check de rol | planeado |
-| T-5 | Sin `GESTIAPH_E0_DEV_AUTH=1`, header `x-dev-user-id` no autentica | RN-1 | Fixture activa en producción | `auth-dev.ts:5-21` (planeado el test) |
+| T-5 | Sin `GESTIAPH_E0_DEV_AUTH=1`, header `x-dev-user-id` no autentica | RN-1 | Fixture activa en producción | `dev-auth.test.ts` (401 con flag ausente, `0`, `true`) |
 | T-6 | Cambio de copropiedad activa exige membership y registra auditoría | US-3, RN-3 | Cambio sin membership | `routes.ts:28-46` (auditoría planeada) |
 | T-7 | Invitación expirada no crea membership | US-4 | Invitación reusable | planeado |
 | T-8 | 2FA: login exige segundo factor | MFA/2FA (D-2) | — | no aplica sin D-2 |
