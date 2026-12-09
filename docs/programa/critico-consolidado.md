@@ -365,3 +365,7 @@ flowchart TD
 | R-CCO-4 | Marketplace sin moderación | Moderador nombrado; SLA 5 días hábiles | G-MARKETPLACE |
 
 ---
+
+## Registro de decisões autônomas de estado canônico
+
+Canonização adotada pelo programa até ratificação do CEO: ver [gates/decisoes-autonomas.md](gates/decisoes-autonomas.md). As linhas históricas acima não foram reescritas; quando divergem, o registro prevalece e cada item marcado CEO continua pendente.
