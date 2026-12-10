@@ -36,6 +36,7 @@ import {
   issueField,
   localDate,
   parseClaimInput,
+  parseMinorUnitExponent,
   parsePolicyInput,
   parseRenewalInput,
   policyCoversDate,
@@ -68,7 +69,8 @@ export const INSURANCE_JOB_ACTOR = "system:insurance-daily-job";
 
 // ---- country package (RN-8, §8): read from jurisdiction_rule, never from code -------------------------------------------------
 
-export type InsurancePack = { timeZone: string; currency: string; policyKinds: string[] };
+/** `minorUnitExponent`: decimal places of the currency. Every *_minor amount is stored in those minor units (COP 2: x 100). */
+export type InsurancePack = { timeZone: string; currency: string; minorUnitExponent: number; policyKinds: string[] };
 
 /** No package row for the country is 422 jurisdiction_rule_missing. There is no default country. */
 export async function loadInsurancePack(tx: DbTx, countryCode: string): Promise<InsurancePack> {
@@ -84,11 +86,17 @@ export async function loadInsurancePack(tx: DbTx, countryCode: string): Promise<
     )
     .orderBy(sql`${jurisdictionRules.validFrom} desc`)
     .limit(1);
-  const v = row?.ruleValue as Partial<{ timeZone: unknown; currency: unknown; policyKinds: unknown }> | undefined;
-  if (!v || typeof v.timeZone !== "string" || typeof v.currency !== "string" || !Array.isArray(v.policyKinds)) {
+  const v = row?.ruleValue as Partial<{ timeZone: unknown; currency: unknown; minorUnitExponent: unknown; policyKinds: unknown }> | undefined;
+  const exponent = parseMinorUnitExponent(v?.minorUnitExponent);
+  if (!v || typeof v.timeZone !== "string" || typeof v.currency !== "string" || exponent === null || !Array.isArray(v.policyKinds)) {
     throw new InsuranceError("jurisdictionRuleMissing", { country: countryCode });
   }
-  return { timeZone: v.timeZone, currency: v.currency, policyKinds: v.policyKinds.filter((k): k is string => typeof k === "string") };
+  return {
+    timeZone: v.timeZone,
+    currency: v.currency,
+    minorUnitExponent: exponent,
+    policyKinds: v.policyKinds.filter((k): k is string => typeof k === "string"),
+  };
 }
 
 async function copropertyCountry(tx: DbTx, copropertyId: string): Promise<string> {

@@ -4387,7 +4387,7 @@
                         "additionalProperties": false,
                         "properties": {
                           "amountClaimedMinor": {
-                            "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                            "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                             "maximum": 9007199254740991,
                             "minimum": 0,
                             "type": "integer"
@@ -4395,7 +4395,7 @@
                           "amountPaidMinor": {
                             "anyOf": [
                               {
-                                "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                                "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                                 "maximum": 9007199254740991,
                                 "minimum": 0,
                                 "type": "integer"
@@ -4691,7 +4691,7 @@
                       "additionalProperties": false,
                       "properties": {
                         "amountClaimedMinor": {
-                          "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                          "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                           "maximum": 9007199254740991,
                           "minimum": 0,
                           "type": "integer"
@@ -4699,7 +4699,7 @@
                         "amountPaidMinor": {
                           "anyOf": [
                             {
-                              "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                              "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                               "maximum": 9007199254740991,
                               "minimum": 0,
                               "type": "integer"
@@ -4917,7 +4917,7 @@
                       "additionalProperties": false,
                       "properties": {
                         "amountClaimedMinor": {
-                          "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                          "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                           "maximum": 9007199254740991,
                           "minimum": 0,
                           "type": "integer"
@@ -4925,7 +4925,7 @@
                         "amountPaidMinor": {
                           "anyOf": [
                             {
-                              "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                              "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                               "maximum": 9007199254740991,
                               "minimum": 0,
                               "type": "integer"
@@ -5048,7 +5048,7 @@
                             "additionalProperties": false,
                             "properties": {
                               "amountMinor": {
-                                "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                                "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                                 "maximum": 9007199254740991,
                                 "minimum": 0,
                                 "type": "integer"
@@ -5057,7 +5057,7 @@
                                 "type": "string"
                               },
                               "cumulativeMinor": {
-                                "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                                "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                                 "maximum": 9007199254740991,
                                 "minimum": 0,
                                 "type": "integer"
@@ -5391,7 +5391,7 @@
                       "additionalProperties": false,
                       "properties": {
                         "amountClaimedMinor": {
-                          "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                          "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                           "maximum": 9007199254740991,
                           "minimum": 0,
                           "type": "integer"
@@ -5399,7 +5399,7 @@
                         "amountPaidMinor": {
                           "anyOf": [
                             {
-                              "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                              "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                               "maximum": 9007199254740991,
                               "minimum": 0,
                               "type": "integer"
@@ -5638,7 +5638,7 @@
                       "additionalProperties": false,
                       "properties": {
                         "amountClaimedMinor": {
-                          "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                          "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                           "maximum": 9007199254740991,
                           "minimum": 0,
                           "type": "integer"
@@ -5646,7 +5646,7 @@
                         "amountPaidMinor": {
                           "anyOf": [
                             {
-                              "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                              "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                               "maximum": 9007199254740991,
                               "minimum": 0,
                               "type": "integer"
@@ -5763,13 +5763,13 @@
                       "additionalProperties": false,
                       "properties": {
                         "amountMinor": {
-                          "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                          "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                           "maximum": 9007199254740991,
                           "minimum": 0,
                           "type": "integer"
                         },
                         "cumulativeMinor": {
-                          "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                          "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                           "maximum": 9007199254740991,
                           "minimum": 0,
                           "type": "integer"
@@ -5932,7 +5932,7 @@
                       "additionalProperties": false,
                       "properties": {
                         "amountClaimedMinor": {
-                          "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                          "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                           "maximum": 9007199254740991,
                           "minimum": 0,
                           "type": "integer"
@@ -5940,7 +5940,7 @@
                         "amountPaidMinor": {
                           "anyOf": [
                             {
-                              "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                              "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                               "maximum": 9007199254740991,
                               "minimum": 0,
                               "type": "integer"
@@ -6202,7 +6202,7 @@
                             "type": "integer"
                           },
                           "deductibleMinor": {
-                            "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                            "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                             "maximum": 9007199254740991,
                             "minimum": 0,
                             "type": "integer"
@@ -6228,7 +6228,7 @@
                             "type": "string"
                           },
                           "premiumMinor": {
-                            "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                            "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                             "maximum": 9007199254740991,
                             "minimum": 0,
                             "type": "integer"
@@ -6407,7 +6407,7 @@
                     "description": "Recorded as written. Not an interpretation of coverage."
                   },
                   "deductible_minor": {
-                    "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                    "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                     "maximum": 9007199254740991,
                     "minimum": 0,
                     "type": "integer"
@@ -6434,7 +6434,7 @@
                     "type": "string"
                   },
                   "premium_minor": {
-                    "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                    "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                     "maximum": 9007199254740991,
                     "minimum": 0,
                     "type": "integer"
@@ -6502,7 +6502,7 @@
                           "type": "integer"
                         },
                         "deductibleMinor": {
-                          "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                          "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                           "maximum": 9007199254740991,
                           "minimum": 0,
                           "type": "integer"
@@ -6528,7 +6528,7 @@
                           "type": "string"
                         },
                         "premiumMinor": {
-                          "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                          "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                           "maximum": 9007199254740991,
                           "minimum": 0,
                           "type": "integer"
@@ -6755,7 +6755,7 @@
                           "type": "integer"
                         },
                         "deductibleMinor": {
-                          "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                          "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                           "maximum": 9007199254740991,
                           "minimum": 0,
                           "type": "integer"
@@ -6781,7 +6781,7 @@
                           "type": "string"
                         },
                         "premiumMinor": {
-                          "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                          "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                           "maximum": 9007199254740991,
                           "minimum": 0,
                           "type": "integer"
@@ -7131,7 +7131,7 @@
                           "type": "integer"
                         },
                         "deductibleMinor": {
-                          "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                          "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                           "maximum": 9007199254740991,
                           "minimum": 0,
                           "type": "integer"
@@ -7157,7 +7157,7 @@
                           "type": "string"
                         },
                         "premiumMinor": {
-                          "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                          "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                           "maximum": 9007199254740991,
                           "minimum": 0,
                           "type": "integer"
@@ -7326,7 +7326,7 @@
                     "type": "string"
                   },
                   "commission_minor": {
-                    "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                    "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                     "maximum": 9007199254740991,
                     "minimum": 0,
                     "type": "integer"
@@ -7384,7 +7384,7 @@
                           "type": "integer"
                         },
                         "deductibleMinor": {
-                          "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                          "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                           "maximum": 9007199254740991,
                           "minimum": 0,
                           "type": "integer"
@@ -7410,7 +7410,7 @@
                           "type": "string"
                         },
                         "premiumMinor": {
-                          "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                          "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                           "maximum": 9007199254740991,
                           "minimum": 0,
                           "type": "integer"
@@ -7592,7 +7592,7 @@
                     "description": "Recorded as written. Not an interpretation of coverage."
                   },
                   "deductible_minor": {
-                    "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                    "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                     "maximum": 9007199254740991,
                     "minimum": 0,
                     "type": "integer"
@@ -7619,7 +7619,7 @@
                     "type": "string"
                   },
                   "premium_minor": {
-                    "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                    "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                     "maximum": 9007199254740991,
                     "minimum": 0,
                     "type": "integer"
@@ -7688,7 +7688,7 @@
                           "type": "integer"
                         },
                         "deductibleMinor": {
-                          "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                          "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                           "maximum": 9007199254740991,
                           "minimum": 0,
                           "type": "integer"
@@ -7714,7 +7714,7 @@
                           "type": "string"
                         },
                         "premiumMinor": {
-                          "description": "Integer amount in minor units of the coproperty currency (RN-8).",
+                          "description": "Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).",
                           "maximum": 9007199254740991,
                           "minimum": 0,
                           "type": "integer"

@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/ui/input.tsx";
 import { Textarea } from "@/ui/textarea.tsx";
 import { newIdempotencyKey, segurosErrorMessage, type InsurancePolicy, type PolicyInput } from "../api.ts";
-import { parseWholeAmount, periodProblem } from "../rules.ts";
+import { minorToPesosInput, parsePesosToMinor, periodProblem } from "../rules.ts";
 
 const t = segurosEs.policyForm;
 const c = segurosEs.common;
@@ -32,8 +32,8 @@ function initialValues(from?: InsurancePolicy): Values {
     coverage: from?.coverageSummary ?? "",
     start: from?.endDate ? nextDay(from.endDate) : "",
     end: "",
-    premium: from ? String(from.premiumMinor) : "",
-    deductible: from ? String(from.deductibleMinor) : "",
+    premium: from ? minorToPesosInput(from.premiumMinor) : "",
+    deductible: from ? minorToPesosInput(from.deductibleMinor) : "",
     councilApproval: "",
   };
 }
@@ -51,9 +51,9 @@ function validate(v: Values, mode: "create" | "renew", kinds: readonly string[])
   if (!v.insurer.trim()) errors.insurer = c.requiredField;
   if (!v.number.trim()) errors.number = c.requiredField;
   if (!kinds.includes(v.kind)) errors.kind = c.requiredField;
-  const premium = parseWholeAmount(v.premium, { allowZero: true });
+  const premium = parsePesosToMinor(v.premium, { allowZero: true });
   if (premium === null) errors.premium = c.invalidAmount;
-  const deductible = parseWholeAmount(v.deductible, { allowZero: true });
+  const deductible = parsePesosToMinor(v.deductible, { allowZero: true });
   if (deductible === null) errors.deductible = c.invalidAmount;
   const problem = periodProblem(v.start, v.end);
   if (problem === "invalid_date") errors.start = c.invalidDate;

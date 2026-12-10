@@ -21,7 +21,7 @@ import {
   canChangePayee,
   canRecordPayment,
   manualClaimTargets,
-  parseWholeAmount,
+  parsePesosToMinor,
   type ClaimDocumentKind,
   type ClaimStatus,
   type PayeeKind,
@@ -162,7 +162,7 @@ export function ClaimPaymentCard({ claim, onChanged }: { claim: InsuranceClaimDe
     event.preventDefault();
     setError(null);
     setSaved(null);
-    const value = parseWholeAmount(amount);
+    const value = parsePesosToMinor(amount);
     if (value === null) {
       setError(c.invalidAmount);
       return;

@@ -47,6 +47,7 @@ import {
   cancelPolicy,
   failClosedAssetLookup,
   changeClaimPayee,
+  loadInsurancePack,
   changeClaimStatus,
   createPolicy,
   createRiskItem,
@@ -250,6 +251,9 @@ describe.skipIf(!DB_TESTS)("M26 seguros (Postgres): policies, renewals, cancella
     expect(created.state).toBe("vigente");
     const rows = await ownerTx(co, async (tx) => tx.select().from(insurancePolicies).where(eq(insurancePolicies.id, created.id)));
     expect(rows[0]!.premiumMinor).toBe(1234567890123);
+    // The CO pack declares the minor-unit exponent: COP stores centavos (x 100), so one peso is 100 units.
+    const pack = await ownerTx(co, (tx) => loadInsurancePack(tx, "CO"));
+    expect(pack).toMatchObject({ currency: "COP", minorUnitExponent: 2 });
 
     // Validation first: a missing end_date is a field error, an inverted range too.
     const noEnd = policyBody();

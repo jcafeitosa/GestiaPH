@@ -59,14 +59,28 @@ export function canChangePayee(paidMinor: number | null): boolean {
   return paidMinor === null || paidMinor === 0;
 }
 
-/** Positive whole amount typed as pesos or minor units (the API stores integers; the UI never sends decimals). */
-export function parseWholeAmount(raw: string, { allowZero = false }: { allowZero?: boolean } = {}): number | null {
+/**
+ * COP minor unit is the centavo (jurisdiction_rule `insurance.package`, minorUnitExponent 2): every *_minor amount the API
+ * stores is COP x 100. The form takes whole pesos; the API never receives pesos.
+ */
+export const COP_MINOR_UNITS_PER_PESO = 100;
+
+/** Largest peso amount whose centavo value still fits the API's safe-integer bound. */
+const MAX_PESOS = Math.floor(Number.MAX_SAFE_INTEGER / COP_MINOR_UNITS_PER_PESO);
+
+/** Whole pesos typed in the form (es-CO thousands dots and spaces allowed), converted to centavos for the API. */
+export function parsePesosToMinor(raw: string, { allowZero = false }: { allowZero?: boolean } = {}): number | null {
   const cleaned = raw.trim().replace(/[.\s]/g, "");
   if (!/^\d{1,15}$/.test(cleaned)) return null;
-  const value = Number(cleaned);
-  if (!Number.isSafeInteger(value)) return null;
-  if (value === 0 && !allowZero) return null;
-  return value;
+  const pesos = Number(cleaned);
+  if (pesos > MAX_PESOS) return null;
+  if (pesos === 0 && !allowZero) return null;
+  return pesos * COP_MINOR_UNITS_PER_PESO;
+}
+
+/** Form text for a stored amount. Empty when the amount has centavos, so the user retypes it rather than losing them. */
+export function minorToPesosInput(minor: number): string {
+  return minor % COP_MINOR_UNITS_PER_PESO === 0 ? String(minor / COP_MINOR_UNITS_PER_PESO) : "";
 }
 
 export function isCalendarDate(value: string): boolean {

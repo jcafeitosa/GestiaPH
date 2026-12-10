@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/ui/input.tsx";
 import { Textarea } from "@/ui/textarea.tsx";
 import { newIdempotencyKey, segurosErrorMessage, type ClaimInput, type InsurancePolicy } from "../api.ts";
-import { isCalendarDate, parseWholeAmount, todayBogota } from "../rules.ts";
+import { isCalendarDate, parsePesosToMinor, todayBogota } from "../rules.ts";
 
 const t = segurosEs.claimForm;
 const c = segurosEs.common;
@@ -74,7 +74,7 @@ function ClaimForm({
     if (!values.policy) next.policy = c.requiredField;
     if (!isCalendarDate(values.occurred) || values.occurred > todayBogota()) next.occurred = c.invalidDate;
     if (!values.description.trim()) next.description = c.requiredField;
-    const amount = parseWholeAmount(values.amount);
+    const amount = parsePesosToMinor(values.amount);
     if (amount === null) next.amount = c.invalidAmount;
     setErrors(next);
     if (Object.keys(next).length > 0 || amount === null) return;

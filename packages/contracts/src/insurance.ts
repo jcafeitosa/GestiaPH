@@ -5,7 +5,7 @@ import { z } from "zod";
 // Nothing here promises or interprets coverage (RN-6): `coverage_summary` is text written by the administration.
 
 const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Calendar date, YYYY-MM-DD, in the coproperty's time zone.");
-const minorUnits = z.number().int().nonnegative().describe("Integer amount in minor units of the coproperty currency (RN-8).");
+const minorUnits = z.number().int().nonnegative().describe("Integer amount in minor units of the coproperty currency (RN-8). COP minor unit is the centavo: 1 peso = 100 units (COP x 100).");
 const uuid = z.string().uuid();
 
 export const insurancePolicyStatusSchema = z.enum(["vigente", "renovada", "cancelada"]);

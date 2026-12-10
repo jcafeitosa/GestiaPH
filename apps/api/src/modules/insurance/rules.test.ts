@@ -24,6 +24,7 @@ import {
   MAX_MINOR_UNITS,
   parseClaimInput,
   parseCancelInput,
+  parseMinorUnitExponent,
   parseClaimDocumentInput,
   parsePaymentInput,
   parsePayeeInput,
@@ -197,6 +198,16 @@ describe("M26 coverage test (RN-4) and claim state machine (RN-8)", () => {
     expect(issueOf(parsePaymentInput({ amount_minor: 0 }))).toEqual({ field: "amount_minor", reason: "out_of_range" });
     expect(parsePaymentInput({ amount_minor: MAX_MINOR_UNITS })).toEqual({ ok: true, value: { amountMinor: MAX_MINOR_UNITS } });
     expect(issueOf(parsePaymentInput({ amount_minor: MAX_MINOR_UNITS + 2 }))).toEqual({ field: "amount_minor", reason: "must_be_integer" });
+  });
+
+  test("the pack's minorUnitExponent is a whole number from 0 to 4; COP declares 2 (one peso is 100 centavos)", () => {
+    expect(parseMinorUnitExponent(2)).toBe(2);
+    expect(parseMinorUnitExponent(0)).toBe(0);
+    expect(parseMinorUnitExponent(undefined)).toBeNull();
+    expect(parseMinorUnitExponent("2")).toBeNull();
+    expect(parseMinorUnitExponent(2.5)).toBeNull();
+    expect(parseMinorUnitExponent(-1)).toBeNull();
+    expect(parseMinorUnitExponent(5)).toBeNull();
   });
 });
 

@@ -20,6 +20,19 @@ export const RENEWAL_WINDOW_DAYS = 90;
 /** RN-8: amounts are integers of minor units that fit a JavaScript safe integer (the column is bigint). */
 export const MAX_MINOR_UNITS = Number.MAX_SAFE_INTEGER;
 
+/** Largest exponent a country pack may declare (ISO 4217 currencies use 0 to 3 decimal places). */
+export const MAX_MINOR_UNIT_EXPONENT = 4;
+
+/**
+ * The pack's `minorUnitExponent` (jurisdiction_rule `insurance.package`): decimal places of the currency. COP is 2, so
+ * one peso is 100 minor units (centavos) and every *_minor column stores COP x 100. Anything else is not a usable pack.
+ */
+export function parseMinorUnitExponent(raw: unknown): number | null {
+  if (typeof raw !== "number" || !Number.isInteger(raw)) return null;
+  if (raw < 0 || raw > MAX_MINOR_UNIT_EXPONENT) return null;
+  return raw;
+}
+
 /** Scale of the risk matrix: [DECIDIDO-CEO 2026-12-10, revogável] (spec §5 gives no source). */
 export const RISK_SCALE_MIN = 1;
 export const RISK_SCALE_MAX = 5;

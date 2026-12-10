@@ -8,7 +8,8 @@ import {
   canWriteInsurance,
   isCalendarDate,
   manualClaimTargets,
-  parseWholeAmount,
+  minorToPesosInput,
+  parsePesosToMinor,
   periodProblem,
   todayBogota,
 } from "./rules.ts";
@@ -64,14 +65,27 @@ describe("claim transitions (RN-5)", () => {
 });
 
 describe("amounts and dates", () => {
-  test("whole amounts accept grouping dots and spaces, refuse decimals, signs and zero unless allowed", () => {
-    expect(parseWholeAmount("1.250.000")).toBe(1250000);
-    expect(parseWholeAmount(" 12 345 ")).toBe(12345);
-    expect(parseWholeAmount("12,5")).toBeNull();
-    expect(parseWholeAmount("-3")).toBeNull();
-    expect(parseWholeAmount("0")).toBeNull();
-    expect(parseWholeAmount("0", { allowZero: true })).toBe(0);
-    expect(parseWholeAmount("")).toBeNull();
+  test("typed pesos accept grouping dots and spaces, refuse decimals, signs and zero unless allowed", () => {
+    expect(parsePesosToMinor("1.250.000")).toBe(125_000_000);
+    expect(parsePesosToMinor(" 12 345 ")).toBe(1_234_500);
+    expect(parsePesosToMinor("12,5")).toBeNull();
+    expect(parsePesosToMinor("-3")).toBeNull();
+    expect(parsePesosToMinor("0")).toBeNull();
+    expect(parsePesosToMinor("0", { allowZero: true })).toBe(0);
+    expect(parsePesosToMinor("")).toBeNull();
+  });
+
+  test("COP x 100: a typed peso becomes its centavo value, and the bound stays a safe integer", () => {
+    expect(parsePesosToMinor("1")).toBe(100);
+    expect(Number.isSafeInteger(parsePesosToMinor("90000000000000")!)).toBe(true);
+    expect(parsePesosToMinor("90072000000000")).toBeNull();
+  });
+
+  test("a stored amount prefills the form in pesos, and only when it has no centavos", () => {
+    expect(minorToPesosInput(125_000_000)).toBe("1250000");
+    expect(minorToPesosInput(0)).toBe("0");
+    expect(minorToPesosInput(1_234_550)).toBe("");
+    expect(parsePesosToMinor(minorToPesosInput(125_000_000))).toBe(125_000_000);
   });
 
   test("calendar dates are real dates and end cannot precede start", () => {

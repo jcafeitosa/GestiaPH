@@ -1,3 +1,5 @@
+import { COP_MINOR_UNITS_PER_PESO } from "../../features/seguros/rules.ts";
+
 // Textos de M26 Seguros y riesgos (es-CO). Estados y mensajes de error: no interpretan cobertura (RN-6).
 export const segurosEs = {
   states: {
@@ -257,6 +259,8 @@ export const segurosEs = {
     title: "Seguros",
   },
   format: {
-    cop: (value: number) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(value),
+    /** Stored minor units (centavos, COP x 100) to pesos for display. Centavos show only when present. */
+    cop: (minor: number) =>
+      new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 2 }).format(minor / COP_MINOR_UNITS_PER_PESO),
   },
 } as const;

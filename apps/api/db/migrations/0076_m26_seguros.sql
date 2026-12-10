@@ -222,8 +222,9 @@ CREATE TRIGGER "insurance_claim_payment_no_update" BEFORE UPDATE OR DELETE ON "i
   FOR EACH ROW EXECUTE FUNCTION "insurance_claim_payment_append_only"();--> statement-breakpoint
 -- Country package for CO (M26 §8). `insurance.package` is the presence marker the application checks before it accepts a
 -- policy for a country (422 JURISDICTION_RULE_MISSING, no default country). Coverage requirements and commission rules are
--- not invented: requiredPolicyKinds stays null and the commission is blocked by D-2.
+-- not invented: requiredPolicyKinds stays null and the commission is blocked by D-2. minorUnitExponent 2: every *_minor
+-- column stores COP x 100 (centavos), a project decision (M26 §16).
 -- [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]
 INSERT INTO "jurisdiction_rule" ("country_code", "rule_key", "rule_value", "source_ref", "valid_from") VALUES
-  ('CO', 'insurance.package', '{"package":"CO","locale":"es-CO","timeZone":"America/Bogota","currency":"COP","policyKinds":["todo_riesgo","responsabilidad_civil","ascensor","directores_administradores","otros"],"requiredPolicyKinds":null,"legalStatus":"PENDENTE-ASESOR"}'::jsonb, 'docs/specs/modulos/M26-seguros.md §8, §11 (Q-2 exigencias de seguro, Q-5 corretaje): PENDENTE-ASESOR', '2026-12-10')
+  ('CO', 'insurance.package', '{"package":"CO","locale":"es-CO","timeZone":"America/Bogota","currency":"COP","minorUnitExponent":2,"policyKinds":["todo_riesgo","responsabilidad_civil","ascensor","directores_administradores","otros"],"requiredPolicyKinds":null,"legalStatus":"PENDENTE-ASESOR"}'::jsonb, 'docs/specs/modulos/M26-seguros.md §8, §11 (Q-2 exigencias de seguro, Q-5 corretaje): PENDENTE-ASESOR', '2026-12-10')
 ON CONFLICT DO NOTHING;
