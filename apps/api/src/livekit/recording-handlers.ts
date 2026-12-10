@@ -7,9 +7,11 @@ import { appendEvents, EVENT_TYPE_PATTERN } from "../events/event-store.ts";
 import { requireTenantContext } from "../tenant/guard.ts";
 import { withTenantContext, type DbTx } from "../tenant/rls.ts";
 import { loadLiveKitConfig } from "./config.ts";
+import { buildRecordingS3Upload, loadRecordingS3Config } from "./recording-storage.ts";
 import { checkRecordingRoom, toHttpHost } from "./recording-room.ts";
 import { decideRecordingStart } from "./recording-policy.ts";
 import { RECORDING_DEFAULTS } from "./recording-retention.ts";
+import { env as runtimeEnv } from "../env.ts";
 
 /** Provisional notice text version stored with each consent (M65 §5). Revisão jurídica pendente. */
 export const RECORDING_NOTICE_VERSION = "assembly-v1-provisional";
@@ -100,11 +102,13 @@ export async function handleRecordingStart(request: Request): Promise<Response> 
 
   const config = loadLiveKitConfig();
   if (!config) return Response.json({ error: "livekitNotConfigured" }, { status: 503 });
+  const storage = loadRecordingS3Config(runtimeEnv.RECORDING_S3);
+  if (!storage) return Response.json({ error: "recordingStorageNotConfigured" }, { status: 503 });
 
   // Participants come from the LiveKit server. Identities are the user ids minted in the join token.
   let participantUserIds: string[];
   try {
-    const roomService = new RoomServiceClient(toHttpHost(config.url), config.apiKey, config.apiSecret);
+    const roomService = new RoomServiceClient(toHttpHost(config.serverUrl), config.apiKey, config.apiSecret);
     const participants = await roomService.listParticipants(room);
     participantUserIds = participants.map((p) => p.identity);
   } catch {
@@ -127,12 +131,13 @@ export async function handleRecordingStart(request: Request): Promise<Response> 
       });
       if (!decision.allowed) return Response.json({ error: decision.reason }, { status: 403 });
 
-      const egress = new EgressClient(toHttpHost(config.url), config.apiKey, config.apiSecret);
+      const egress = new EgressClient(toHttpHost(config.serverUrl), config.apiKey, config.apiSecret);
       let egressId: string;
       try {
         const output = new EncodedFileOutput({
           fileType: EncodedFileType.MP4,
           filepath: `${ctxOrErr.copropertyId}/${check.resourceId}/${Date.now()}.mp4`,
+          output: { case: "s3", value: buildRecordingS3Upload(storage) },
         });
         const info = await egress.startRoomCompositeEgress(room, output);
         egressId = info.egressId;

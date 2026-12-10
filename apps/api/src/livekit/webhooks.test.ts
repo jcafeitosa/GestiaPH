@@ -3,7 +3,7 @@ import { AccessToken } from "livekit-server-sdk";
 import { verifyWebhook } from "./webhooks.ts";
 import { parseRoomName } from "./rooms.ts";
 
-const config = { url: "wss://lk.test.invalid", apiKey: "APItestkey", apiSecret: "test-secret-0123456789abcdefghijklmnop" };
+const config = { url: "wss://lk.test.invalid", serverUrl: "wss://lk.test.invalid", apiKey: "APItestkey", apiSecret: "test-secret-0123456789abcdefghijklmnop" };
 const COP = "3f9c2a1e-6b7d-4e2a-9c1f-0a1b2c3d4e5f";
 const UNIT = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
 const room = `gp:${COP}:intercom:${UNIT}`;
