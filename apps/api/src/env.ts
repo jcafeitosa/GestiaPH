@@ -150,6 +150,7 @@ export const env = {
   get WIFI() {
     return {
       WIFI_GUEST_MASTER_KEY: process.env.WIFI_GUEST_MASTER_KEY,
+      RADIUS_REST_SECRET: process.env.RADIUS_REST_SECRET,
     };
   },
   /** Wompi keys and mode as a plain record; loadWompiConfigFromEnv takes it as an injectable source. */

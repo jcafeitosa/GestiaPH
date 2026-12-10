@@ -73,6 +73,12 @@ import {
   handleSuspendClient,
 } from "./modules/platform/clients.ts";
 import {
+  handleContactReveal,
+  handleCreateProposal,
+  handleListProposals,
+  handleSetProposalStatus,
+} from "./modules/platform/sales-proposals.ts";
+import {
   handleCreateLead,
   handlePipeline,
   handleSetLeadStage,
@@ -122,6 +128,7 @@ import {
   handleListWifiCredentials,
   handleRevokeWifiCredential,
 } from "./modules/wifi/handlers.ts";
+import { handleRadiusAuthorize } from "./modules/wifi/radius-handlers.ts";
 
 const wompiConfig = getWompiConfig();
 
@@ -305,6 +312,9 @@ export function createApp() {
     .delete("/v1/wifi/credentials/:id", async ({ request, params }) =>
       runInRequestTx(() => handleRevokeWifiCredential(request, params.id)),
     )
+    .post("/v1/internal/radius/:coproperty_id/authorize", async ({ request, params }) =>
+      runInRequestTx(() => handleRadiusAuthorize(request, params.coproperty_id)),
+    )
     .get("/v1/wifi/guest-password", async ({ request }) => runInRequestTx(() => handleGuestPasswordWidget(request)))
     .get("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleListOncallContacts(request)))
     .post("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleCreateOncallContact(request)))
@@ -322,6 +332,10 @@ export function createApp() {
     .patch("/v1/platform/sales/leads/:id/stage", async ({ request, params }) => handleSetLeadStage(request, params.id))
     .post("/v1/platform/sales/leads/:id/won", async ({ request, params }) => handleWinLead(request, params.id))
     .get("/v1/platform/sales/pipeline", async ({ request }) => handlePipeline(request))
+    .post("/v1/platform/sales/leads/:id/proposals", async ({ request, params }) => handleCreateProposal(request, params.id))
+    .get("/v1/platform/sales/leads/:id/proposals", async ({ request, params }) => handleListProposals(request, params.id))
+    .patch("/v1/platform/sales/proposals/:id/status", async ({ request, params }) => handleSetProposalStatus(request, params.id))
+    .post("/v1/platform/sales/leads/:id/contact-reveal", async ({ request, params }) => handleContactReveal(request, params.id))
     .post("/v1/platform/onboarding/runs", async ({ request }) => handleStartRun(request))
     .get("/v1/platform/onboarding/runs/:id", async ({ request, params }) => handleGetRun(request, params.id))
     .post("/v1/platform/onboarding/runs/:id/steps/:code/retry", async ({ request, params }) =>
