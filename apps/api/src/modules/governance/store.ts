@@ -3,7 +3,7 @@ import { db } from "../../db/client.ts";
 import { isUniqueViolation } from "../../db/pg-errors.ts";
 import { approval, approvalVote } from "../../db/schema.ts";
 import { DEV_COPROPERTY_A } from "../../tenant/dev-store.ts";
-import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
+import { enterOwnerTenantScope, withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 
 export type ApprovalQuorum = "double" | "triple" | "plenary";
@@ -109,6 +109,7 @@ export async function castApprovalVote(
 
 /** Dev seed: the two fixture approvals with their prior votes cast by synthetic voters. Idempotent. */
 export async function seedApprovalFixtures(tx: DbTx, copropertyId: string): Promise<void> {
+  await enterOwnerTenantScope(tx, copropertyId);
   await tx
     .insert(approval)
     .values([
@@ -130,6 +131,7 @@ export async function seedApprovalFixtures(tx: DbTx, copropertyId: string): Prom
 /** Dev and test only: runs on the owner connection (approval_vote has no DELETE grant for the app role). */
 export async function resetApprovalFixtures(): Promise<void> {
   await db.transaction(async (tx) => {
+    await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
     await tx.delete(approvalVote).where(eq(approvalVote.copropertyId, DEV_COPROPERTY_A));
     await tx.delete(approval).where(eq(approval.copropertyId, DEV_COPROPERTY_A));
     await seedApprovalFixtures(tx, DEV_COPROPERTY_A);
