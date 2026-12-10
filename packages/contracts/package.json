@@ -11,7 +11,8 @@
     "./reservations": "./src/reservations.ts",
     "./workforce": "./src/workforce.ts",
     "./security": "./src/security.ts",
-    "./tenant": "./src/tenant.ts"
+    "./tenant": "./src/tenant.ts",
+    "./wifi-nas": "./src/wifi-nas.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"
