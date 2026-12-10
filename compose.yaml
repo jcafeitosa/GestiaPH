@@ -32,9 +32,10 @@ services:
       - ./infra/mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - ./infra/mqtt/secrets/passwd:/mosquitto/config/passwd:ro
       - ./infra/mqtt/secrets/acl:/mosquitto/config/acl:ro
+      - ./infra/mqtt/secrets/tls:/mosquitto/config/tls:ro
       - mqtt-data:/mosquitto/data
     ports:
-      - "127.0.0.1:1883:1883"
+      - "127.0.0.1:8883:8883"
     networks: [app]
 
   migrate:

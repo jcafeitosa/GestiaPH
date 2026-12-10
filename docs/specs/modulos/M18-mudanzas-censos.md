@@ -162,7 +162,7 @@ Transversais:
 | `unit`, `vehicle`, `pet`, `occupancy`, `move_*` | ausentes em `schema.ts` e em `apps/api/db/migrations/` | não existe (confirmado por grep) |
 | Rotas de mudança/censo | `apps/api/src/app.ts`: sem rota `move`, `census`, `pets`, `vehicles`, `moves` | não existe (confirmado por grep) |
 | Contratos | `packages/contracts/src/` (reservations, security, tenant, workforce, council, finance, governance, operations): sem contrato de mudança/censo | não existe |
-| Portaria (base) | `apps/api/src/app.ts:147` `GET /v1/porteria/visitors`; `apps/web/src/App.tsx:71` `/porteria` | parcial (sem QR) |
+| Portaria (base) | `apps/api/src/app.ts:147` `GET /v1/porteria/visitors`; `apps/web/src/App.tsx` `/porteria` | parcial (sem QR) |
 | Telas web de mudança | `apps/web/src`: sem página nem copy `mudanza` em `apps/web/src/locales/es-CO.ts` | não existe |
 | Documento de produto | [modulo-mudanzas-censos.md](../../product/modulo-mudanzas-censos.md) | draft |
 

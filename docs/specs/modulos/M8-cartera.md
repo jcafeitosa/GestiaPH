@@ -4,13 +4,13 @@ Status de evidência: `spec-only`. Não existe módulo de cartera no código.
 Status de preparação: `bloqueado` (decisões pendentes: D-1 (CEO + contador) e D-2 (CEO + asesor); gates abaixo).
 Jurisdição aplicável: `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1) (D-9); ver Requisitos não funcionais, seção "Jurisdição (multi-país)".
 
-Única evidência de implementação relacionada: o webhook Wompi (M9) valida checksum e persiste idempotente em `wompi_webhook_events` (`apps/api/src/payments/wompi-routes.ts:137-149`, LF-41); falta mapeo a cartera/PaymentIntent. A rota de webhook é `POST /v1/webhooks/wompi` (`apps/api/src/app.ts:185`). O stub `apps/api/src/integrations/openbot/tools.ts:33-37` devolve `delinquent_units: 0` fixo e `note_es_co: "Stub E5: cartera M8 pendiente."`: é fixture, não produto.
+Única evidência de implementação relacionada: o webhook Wompi (M9) valida checksum e persiste idempotente em `wompi_webhook_events` (`apps/api/src/payments/wompi-routes.ts`, LF-41); falta mapeo a cartera/PaymentIntent. A rota de webhook é `POST /v1/webhooks/wompi` (`apps/api/src/app.ts:185`). O stub `apps/api/src/integrations/openbot/tools.ts:33-37` devolve `delinquent_units: 0` fixo e `note_es_co: "Stub E5: cartera M8 pendiente."`: é fixture, não produto.
 
 ## Bloqueios
 
 | Gate | Estado | Efeito em M8 | Evidência |
 | --- | --- | --- | --- |
-| G-TENANT | `abierto` | Sem RLS real por `coproperty_id`; bloqueia E3 (NO-GO) | `docs/programa/critico-consolidado.md:21` |
+| G-TENANT | `en progreso` | Sem RLS real por `coproperty_id`; bloqueia E3 (NO-GO) | `docs/programa/critico-consolidado.md:21` |
 | G-PAY | `en progreso` | Sem contrato/KYC piloto Wompi; pagos reales bloqueados | `critico-consolidado.md:32` |
 | G-LEGAL-COBRANZA | `en progreso` | Estados de mora/acuerdo/prejurídico e honorarios sem texto aprobado | `critico-consolidado.md:44`; `docs/product/modulo-dashboard-asesoria-juridica-cobranza.md:194-195` |
 
@@ -38,7 +38,7 @@ Fonte de escopo: `docs/product/modulo-pagos-residente.md:11-14,78-82` (conceptos
 | Crear acuerdo de pago (P2) | ✖ | ✔ | ✖ | ✖ | ✖ |
 | Aceptar acuerdo (P2) | ✔ (propia unidad) | ✖ | ✖ | ✖ | ✖ |
 
-Fonte: `docs/product/modulo-pagos-residente.md:88` (reverso solo contador), `:95-97` (admin, administradora). Papel `tesorero_consejo` existe em `apps/api/src/auth/roles.ts:13`. RBAC de cartera não está implementado; o único controle real é `requireTenantContext` (`apps/api/src/modules/finance/handlers.ts:14`).
+Fonte: `docs/product/modulo-pagos-residente.md:88` (reverso solo contador), `:95-97` (admin, administradora). Papel `tesorero_consejo` existe em `apps/api/src/auth/roles.ts:13`. RBAC de cartera não está implementado; o único controle real é `requireTenantContext` (`apps/api/src/modules/finance/handlers.ts`).
 
 ## Histórias e regras de negócio
 
@@ -131,10 +131,10 @@ Jurisdição aplicável: `CO`, implementação atual. Expansão para América La
 
 ## Estado real no repo (evidência)
 
-- `apps/api/src/payments/wompi-routes.ts:122-123`: checksum validado (403); persistencia idempotente en `:137-149`; mapeo a cartera pendiente.
+- `apps/api/src/payments/wompi-routes.ts`: checksum validado (403); persistencia idempotente en `:137-149`; mapeo a cartera pendiente.
 - `apps/api/src/app.ts:185`: rota `POST /v1/webhooks/wompi`.
 - `apps/api/src/integrations/openbot/tools.ts:33-37`: stub de fixture.
-- `apps/api/src/modules/finance/handlers.ts:31-48`: `month-close` lê snapshot de fixture; não é cartera.
+- `apps/api/src/modules/finance/handlers.ts`: `month-close` lê snapshot de fixture; não é cartera.
 - Sem `billing_charges`, `ledger_allocations` ou rota `/v1/billing` em `apps/api/src`.
 
 ## Testes

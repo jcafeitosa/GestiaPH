@@ -7,7 +7,7 @@
 //    list comes from information_schema, so a new tenant table is checked without editing this file.
 // 2. Role: RLS_APP_ROLE is neither superuser nor BYPASSRLS. Either flag would make every policy a no-op.
 // 3. Fail closed: as RLS_APP_ROLE, with no app.coproperty_id set, every tenant table returns 0 rows, even where the
-//    owner connection sees rows.
+//    owner connection sees rows, scoped to one coproperty. Unscoped, the owner sees none (FORCE, migration 0020).
 // 4. Static guard (heuristic, see its section for the limits): source files that call the raw `db` client and also
 //    import a tenant table must be in ALLOWLIST (justified) or KNOWN_GAPS (open findings, warned, not silenced).
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
@@ -17,8 +17,8 @@ import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { resetApprovalFixtures } from "../modules/governance/store.ts";
 import { resetOperationsFixtures } from "../modules/operations/store.ts";
-import { DEV_USER_ALPHA } from "./dev-store.ts";
-import { RLS_APP_ROLE, enterUserContext, type DbTx } from "./rls.ts";
+import { DEV_COPROPERTY_A, DEV_USER_ALPHA } from "./dev-store.ts";
+import { RLS_APP_ROLE, enterOwnerTenantScope, enterUserContext, type DbTx } from "./rls.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -33,6 +33,18 @@ describe.skipIf(!DB_TESTS)("G-TENANT 1: every table with coproperty_id has RLS a
     const names = rows.map((r) => r.table_name);
     expect(names.length).toBeGreaterThan(0);
     for (const table of FIXTURE_TABLES) expect(names).toContain(table);
+  });
+
+  test("each tenant table has FORCE ROW LEVEL SECURITY (the owner is subject to the policies)", async () => {
+    const rows = await db.execute<{ table_name: string; forced: boolean }>(sql`
+      select c.relname as table_name, c.relforcerowsecurity as forced
+        from pg_class c
+        join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind = 'r'
+         and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'coproperty_id' and not a.attisdropped)`);
+    const unforced = rows.filter((r) => r.forced !== true).map((r) => r.table_name);
+    if (unforced.length > 0) throw new Error(`tenant tables without FORCE ROW LEVEL SECURITY: ${unforced.join(", ")}`);
+    expect(rows.length).toBeGreaterThan(0);
   });
 
   test("each tenant table has relrowsecurity = true and at least one policy", async () => {
@@ -71,9 +83,35 @@ describe.skipIf(!DB_TESTS)("G-TENANT 3: without tenant context, the RLS role rea
   test("owner sees fixture rows; RLS role without app.coproperty_id sees none, in every tenant table", async () => {
     const tables = (await tenantTableInventory()).map((r) => r.table_name);
 
-    // Owner connection: no SET ROLE, so no role switch and no tenant variables.
+    // Owner connection, scoped to DEV_COPROPERTY_A (no SET ROLE). Tables are FORCE RLS (migration 0020), so the owner
+    // sees only that coproperty, through the same policies as the app role.
     const ownerCounts = new Map<string, number>();
-    for (const table of tables) ownerCounts.set(table, await countRows(db, table));
+    for (const table of tables) {
+      ownerCounts.set(
+        table,
+        await db.transaction(async (tx) => {
+          await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
+          return countRows(tx, table);
+        }),
+      );
+    }
+
+    // FORCE fail closed for the owner too: an unscoped owner statement sees no rows in any tenant table. A superuser
+    // bypasses RLS even when FORCE is set, and dev and CI connect as the superuser (compose.yaml, ci.yml), so there the
+    // check cannot hold. It runs wherever the connection role is not a superuser, and the forced flag is checked above.
+    const [conn] = await db.execute<{ rolsuper: boolean }>(
+      sql`select rolsuper from pg_roles where rolname = current_user`,
+    );
+    if (conn?.rolsuper === true) {
+      console.warn("[G-TENANT] connection role is a superuser: FORCE RLS does not apply to it, unscoped check skipped");
+    } else {
+      const unscopedOwner = new Map<string, number>();
+      for (const table of tables) unscopedOwner.set(table, await countRows(db, table));
+      const ownerLeaks = tables.filter((table) => (unscopedOwner.get(table) ?? 0) !== 0);
+      if (ownerLeaks.length > 0) {
+        throw new Error(`rows visible to the owner without tenant scope (FORCE RLS missing): ${ownerLeaks.join(", ")}`);
+      }
+    }
 
     // RLS role: user id set, app.coproperty_id left unset (both transaction-local). One transaction per table,
     // so a permission error on one table does not abort the next count.
