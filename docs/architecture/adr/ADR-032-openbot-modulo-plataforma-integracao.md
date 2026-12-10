@@ -10,7 +10,7 @@ locale: pt-BR
 
 ## Contexto
 
-Julio decidiu (2026-12-10) que o fork do OpenBot entra no monorepo como módulo da plataforma (`apps/agent-runtime` e `apps/desktop`), como serviço separado. Tudo também roda online na plataforma web e o desktop é cliente local integrado. O fork tem banco próprio isolado e integra-se só por API, SSO, eventos e UI embutida. Agentes se comunicam apenas dentro da mesma organização (administradora ou copropiedad). A licença PolyForm está registrada como risco e não é bloqueio por decisão de Julio.
+Julio decidiu (2026-12-10) que o fork do OpenBot entra no monorepo como módulo da plataforma (`apps/agent-runtime` e `apps/desktop`), como serviço separado. Tudo também roda online na plataforma web e o desktop é cliente local integrado. O fork tem banco próprio isolado e integra-se só por API, SSO, eventos e UI embutida. Agentes se comunicam apenas dentro da mesma organização (administradora ou copropiedad). Licenças não entram neste ADR por decisão de Julio, que tem as autorizações necessárias.
 
 Este ADR complementa o ADR-026 (runtime do fork e paridade, PRs #113 e #120) e fecha cinco pontos do debate do time. As opções e os riscos vêm de dois revisores (system designer e crítico) lendo o repositório; nenhum viu o código do fork.
 
@@ -38,13 +38,12 @@ Este ADR complementa o ADR-026 (runtime do fork e paridade, PRs #113 e #120) e f
 S0 ADRs e emendas, S1 runtime em contêiner, S2 SSO, S3 API pública para o fork, S4 NATS (em paralelo a S3), S5 eventos, S6 iframe, S7 desktop, S8 hardening e jurídico. Caminho crítico: S0 → S1 → S2 → S3 → S5.
 
 ### 6. Estratégia de testes
-Matriz cross-org bloqueante em CI (API, NATS e banco do fork); testes de contrato com Zod para cada evento e rota; E2E com Playwright (iframe, OIDC, desktop); verificação de licenças e de segredos na imagem.
+Matriz cross-org bloqueante em CI (API, NATS e banco do fork); testes de contrato com Zod para cada evento e rota; E2E com Playwright (iframe, OIDC, desktop); verificação de segredos na imagem.
 
 ## Riscos que bloqueiam a execução (do crítico)
 
 | # | Risco | Ação antes da S1 |
 | --- | --- | --- |
-| R1 | PolyForm Noncommercial pode proibir SaaS comercial; há GPL/AGPL no mesmo conjunto, e AGPL com UI embutida pode obrigar a abrir o código | Julio mandou não tratar como bloqueio. Registrar como risco aceito, com data de revisão, e isolar o fork atrás do iframe e da API para limitar a contaminação |
 | R2 | Isolamento do NATS ainda sem modelo aprovado | Account por organização (ponto 3) |
 | R3 | Memória, `/data`, perfil de navegador e keyring no mesmo contêiner e volume | Uma instância (contêiner e volume) por organização; quem impõe "só fala na mesma organização" é a account NATS e o `org_id` do token |
 | R4 | Sandbox: acesso total ao host e Computer Use exigem seccomp relaxado; G-CU-SEC e G-CU-LEGAL abertos | Threat model, política de egress e defesa a prompt injection antes de ligar Computer Use. Ficar desligado até fechar os gates |
@@ -61,4 +60,4 @@ O desenho contradiz documentos aceitos: ADR-021 (decisões 1 e 4, repositório s
 
 - Boa: isolamento forte entre organizações, banco do fork fora do alcance do RLS da plataforma sem expô-lo, upgrade do fork desacoplado.
 - Custo: serviço novo (NATS, OIDC, contêiner por organização), mais superfície a operar, e emendas a quatro documentos.
-- Decisão a confirmar com o CEO antes da execução: aceitar o isolamento por instância e a conta NATS por organização como padrão, e manter Computer Use desligado até os gates.
+- Decisões aprovadas pelo CEO em 2026-12-10: uma instância e volume por organização; Computer Use desligado até os gates G-CU-SEC e G-CU-LEGAL; emendas a ADR-021, ADR-015, ADR-020 e M42 na fatia S0.
