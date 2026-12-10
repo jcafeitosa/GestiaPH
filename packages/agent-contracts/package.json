@@ -450,7 +450,7 @@
     "./team-protocol/watch-relay-v1": "./src/team-protocol/watch-relay-v1.ts"
   },
   "scripts": {
-    "typecheck": "bun ../../scripts/type-checker.ts --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "emoji-regex": "^10.6.0",
@@ -458,6 +458,6 @@
     "marked": "^18.4.1"
   },
   "devDependencies": {
-    "typescript": "catalog:"
+    "typescript": "^7.0.2"
   }
 }
