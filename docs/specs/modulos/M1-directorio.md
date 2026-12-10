@@ -87,7 +87,7 @@ Todas as tabelas abaixo são **planejadas**; não existem no repo. Toda tabela d
 
 Índice planejado: `(coproperty_id, unit_code)` (já coberto pela unicidade) e `(coproperty_id, unit_id)` em `unit_membership`.
 
-Evidência de pontos de partida: `reservations.unit_id` é texto livre sem FK (`apps/api/src/modules/operations/handlers.ts:166,182-195`; fixture `apps/api/src/modules/domain/dev-fixtures.ts:227`, valor `"1204"`). Quando M1 existir, o campo precisa virar FK para `unit.id` (migração planejada; decisão de escopo em Q-6; registrado em M1-2).
+Evidência de pontos de partida: `reservations.unit_id` é texto livre sem FK (`apps/api/src/modules/operations/handlers.ts:166,182-195`; fixture `apps/api/src/modules/operations/handlers.ts:253`, valor `"1204"`). Quando M1 existir, o campo precisa virar FK para `unit.id` (migração planejada; decisão de escopo em Q-6; registrado em M1-2).
 
 ## 6. API e contratos
 
@@ -149,7 +149,7 @@ Integração com legado (Excel, Siigo, ERP) é parte de M13 e U32/U36; M1 só fo
 | Rotas de unidad, persona, onboarding, coeficiente | parcial | GET/POST/PATCH `/v1/units`, GET/POST `/v1/persons` e `POST /v1/onboarding/imports` (CSV de unidades, atômico, 422 por linha) em `apps/api/src/modules/directorio/` (só admin_ph; sem Excel, sem `Idempotency-Key`, sem 202/`import_id`, sem coeficiente) |
 | Schema de contrato de unidad | ausente | `packages/contracts/src/` (council, finance, governance, operations, reservations, security, tenant, workforce) |
 | Rótulo de interface "Unidad" | parcial | `apps/web/src/locales/es-CO.ts:97` |
-| `unit_id` em reservas | fixture | `apps/api/src/modules/operations/handlers.ts:166,182-195`; `apps/api/src/modules/domain/dev-fixtures.ts:227` |
+| `unit_id` em reservas | fixture | `apps/api/src/modules/operations/handlers.ts:166,182-195`; `apps/api/src/modules/operations/handlers.ts:253` |
 | Membros de teste por papel | fixture | `apps/api/src/tenant/dev-store.ts:14-51` |
 
 ## 10. Testes

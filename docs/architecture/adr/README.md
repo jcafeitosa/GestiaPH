@@ -30,6 +30,10 @@
 | [ADR-024](ADR-024-event-store-postgres.md) | Event store em PostgreSQL (fonte de verdade de eventos; outbox de ADR-020); EventStoreDB descartado nesta fase | proposed |
 | [ADR-025](ADR-025-better-auth-ponta-a-ponta.md) | Better Auth ponta a ponta (verificação, reset, convite, seleção de copropriedade; delta de ADR-001) | proposed |
 | [ADR-028](ADR-028-livekit-comunicacion-tiempo-real.md) | LiveKit como plataforma de comunicación em tempo real (self-hosted por default; tokens só pela API; salas por copropriedad) | proposed |
+| [ADR-029](ADR-029-dominios-hosts-dashboards.md) | Domínios, hosts e modelo de DNS dos dashboards dos clientes | proposed |
+| [ADR-030](ADR-030-modelo-espacial-configuravel-copropiedad.md) | Modelo espacial configurável por copropiedad (árvore de nós, tipos de unidad, sets de coeficientes, módulos por sector) | proposed |
+| [ADR-031](ADR-031-video-seguridad-frigate-mediamtx.md) | Vídeo de segurança: Frigate NVR na borda e MediaMTX para visualização sob demanda | proposed |
+| [ADR-032](ADR-032-openbot-modulo-plataforma-integracao.md) | OpenBot como módulo da plataforma (M64): fronteira de dados, SSO, eventos NATS por organização, UI embutida e fatias | proposed |
 
 **Nota:** nomes canônicos únicos por ADR. Não adicionar ficheiros paralelos com sufixos diferentes para o mesmo número (conteúdo de webhooks/MQTT vive dentro de ADR-002 e ADR-004).
 

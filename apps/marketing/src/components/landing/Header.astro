@@ -6,14 +6,15 @@ import Icon from "./Icon.astro";
 interface Props {
   nav: { href: string; label: string }[];
   entrar: string;
-  cadastro: string;
+  pilot: string;
 }
 
-const { nav, entrar, cadastro } = Astro.props;
+const { nav, entrar, pilot } = Astro.props;
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-const linkClass = `hdr-fg inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground ${focusRing}`;
+const linkClass = `hdr-fg inline-flex min-h-11 items-center whitespace-nowrap rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground ${focusRing}`;
 const mobileLinkClass = `flex min-h-11 items-center rounded-md px-3 text-base font-medium text-foreground hover:bg-accent ${focusRing}`;
+const themeBtn = `hdr-fg inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground ${focusRing}`;
 const brandClass = `hdr-fg inline-flex min-h-11 items-center gap-2 rounded-md font-display text-lg font-bold text-primary ${focusRing}`;
 ---
 
@@ -24,18 +25,30 @@ const brandClass = `hdr-fg inline-flex min-h-11 items-center gap-2 rounded-md fo
       GestiaPH
     </a>
 
-    <nav aria-label="Principal" class="hidden lg:block">
+    <nav aria-label="Principal" class="hidden xl:block">
       <ul class="flex items-center gap-1">
         {nav.map((n) => <li><a class={linkClass} href={n.href}>{n.label}</a></li>)}
       </ul>
     </nav>
 
     <div class="flex items-center gap-2">
-      <a class={cn(buttonVariants({ variant: "ghost" }), "hdr-fg hidden h-11 sm:inline-flex sm:h-9")} href={entrar}>Entrar</a>
-      <a class={cn(buttonVariants({ variant: "default" }), "hidden h-11 sm:inline-flex sm:h-9")} href={cadastro}>Crear cuenta</a>
       <button
         type="button"
-        class={cn(buttonVariants({ variant: "ghost", size: "icon" }), "hdr-fg size-11 lg:hidden")}
+        class={themeBtn}
+        data-theme-cycle
+        data-mode="system"
+        aria-label="Tema: sistema. Cambiar a claro"
+        title="Tema: sistema"
+      >
+        <svg data-icon="light" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></svg>
+        <svg data-icon="dark" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" /></svg>
+        <svg data-icon="system" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8M12 17v4" /></svg>
+      </button>
+      <a class={cn(buttonVariants({ variant: "ghost" }), "hdr-fg hidden h-11 sm:inline-flex sm:h-9")} href={entrar}>Ya tengo cuenta</a>
+      <a class={cn(buttonVariants({ variant: "default" }), "hidden h-11 sm:inline-flex sm:h-9")} href={pilot}>Solicitar piloto</a>
+      <button
+        type="button"
+        class={cn(buttonVariants({ variant: "ghost", size: "icon" }), "hdr-fg size-11 xl:hidden")}
         aria-expanded="false"
         aria-controls="menu-movil"
         aria-label="Abrir menú"
@@ -47,14 +60,14 @@ const brandClass = `hdr-fg inline-flex min-h-11 items-center gap-2 rounded-md fo
     </div>
   </div>
 
-  <nav id="menu-movil" class="border-t border-border bg-background lg:hidden" aria-label="Principal, móvil" hidden>
+  <nav id="menu-movil" class="border-t border-border bg-background xl:hidden" aria-label="Principal, móvil" hidden>
     <div class="mx-auto w-full max-w-6xl px-5 py-4 sm:px-8">
       <ul class="grid gap-1">
         {nav.map((n) => <li><a class={mobileLinkClass} href={n.href}>{n.label}</a></li>)}
       </ul>
       <div class="mt-4 grid gap-3">
-        <a class={cn(buttonVariants({ variant: "default", size: "lg" }), "h-11 w-full")} href={cadastro}>Crear cuenta</a>
-        <a class={cn(buttonVariants({ variant: "ghost", size: "lg" }), "h-11 w-full")} href={entrar}>Entrar al portal</a>
+        <a class={cn(buttonVariants({ variant: "default", size: "lg" }), "h-11 w-full")} href={pilot}>Solicitar piloto</a>
+        <a class={cn(buttonVariants({ variant: "ghost", size: "lg" }), "h-11 w-full")} href={entrar}>Ya tengo cuenta</a>
       </div>
     </div>
   </nav>
@@ -70,6 +83,16 @@ const brandClass = `hdr-fg inline-flex min-h-11 items-center gap-2 rounded-md fo
 
   header[data-solid="false"] .hdr-fg {
     color: #e2e8f0;
+  }
+
+  /* Theme icon: show only the icon for the current mode. */
+  [data-theme-cycle] [data-icon] {
+    display: none;
+  }
+  [data-theme-cycle][data-mode="light"] [data-icon="light"],
+  [data-theme-cycle][data-mode="dark"] [data-icon="dark"],
+  [data-theme-cycle][data-mode="system"] [data-icon="system"] {
+    display: block;
   }
 
   header[data-solid="false"] .hdr-fg:hover {
@@ -91,6 +114,45 @@ const brandClass = `hdr-fg inline-flex min-h-11 items-center gap-2 rounded-md fo
 
 <script is:inline>
   (() => {
+    // One icon button cycles light, dark, system. Same storage key as the footer and login.
+    const KEY = "gestiaph-theme";
+    const root = document.documentElement;
+    const media = matchMedia("(prefers-color-scheme: dark)");
+    const btn = document.querySelector("[data-theme-cycle]");
+    const labels = { light: "claro", dark: "oscuro", system: "sistema" };
+    const next = { light: "dark", dark: "system", system: "light" };
+    const current = () => {
+      try {
+        const v = localStorage.getItem(KEY);
+        return v === "light" || v === "dark" ? v : "system";
+      } catch {
+        return "system";
+      }
+    };
+    const render = () => {
+      const mode = current();
+      btn.dataset.mode = mode;
+      const text = `Tema: ${labels[mode]}. Cambiar a ${labels[next[mode]]}`;
+      btn.setAttribute("aria-label", text);
+      btn.title = `Tema: ${labels[mode]}`;
+    };
+    btn.addEventListener("click", () => {
+      const mode = next[current()];
+      try {
+        if (mode === "system") localStorage.removeItem(KEY);
+        else localStorage.setItem(KEY, mode);
+      } catch {}
+      root.classList.toggle("dark", mode === "dark" || (mode === "system" && media.matches));
+      render();
+      window.dispatchEvent(new Event("gestiaph-theme"));
+    });
+    media.addEventListener("change", render);
+    render();
+  })();
+</script>
+
+<script is:inline>
+  (() => {
     const header = document.querySelector("[data-site-header]");
     const syncSolid = () => {
       header.dataset.solid = String(window.scrollY > 16);
@@ -103,7 +165,7 @@ const brandClass = `hdr-fg inline-flex min-h-11 items-center gap-2 rounded-md fo
     if (!toggle || !menu) return;
     const openIcon = toggle.querySelector("[data-icon-open]");
     const closeIcon = toggle.querySelector("[data-icon-close]");
-    const desktop = matchMedia("(min-width: 1024px)");
+    const desktop = matchMedia("(min-width: 1280px)");
 
     const setOpen = (open) => {
       toggle.setAttribute("aria-expanded", String(open));

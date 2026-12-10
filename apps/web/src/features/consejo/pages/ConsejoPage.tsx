@@ -7,7 +7,7 @@ import { fetchApprovals } from "@/api/governance.ts";
 import { fetchObligations } from "@/api/operations.ts";
 import { useActiveCopropertyId } from "@/auth/active-coproperty.ts";
 import { ChartCard } from "@/components/app/dashboard/ChartCard.tsx";
-import { StatCard } from "@/components/app/dashboard/StatCard.tsx";
+import { SectionCard } from "@/components/app/dashboard/shadcn/SectionCards.tsx";
 import { DashboardGrid } from "@/components/app/dashboard/DashboardGrid.tsx";
 import { countBy } from "@/components/app/dashboard/aggregate.ts";
 import { EChart } from "@/components/app/charts/EChart.tsx";
@@ -153,25 +153,25 @@ export default function ConsejoPage() {
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
+        <SectionCard
           label={t.kpiApprovals}
           value={widgets ? String(widgets.pending_approvals_m36) : consejoEs.sinDato}
           hint={t.kpiApprovalsHint}
           loading={summary.isPending}
         />
-        <StatCard
+        <SectionCard
           label={t.kpiRendicion}
           value={widgets?.rendicion_period_open_m32 ?? consejoEs.sinDato}
           hint={t.kpiRendicionHint}
           loading={summary.isPending}
         />
-        <StatCard
+        <SectionCard
           label={t.kpiPrestacion}
           value={widgets ? yesNo(widgets.prestacion_administradora_pending) : consejoEs.sinDato}
           hint={t.kpiPrestacionHint}
           loading={summary.isPending}
         />
-        <StatCard
+        <SectionCard
           label={t.kpiPortal}
           value={widgets ? portalNivelLabel(widgets.portal_transparencia_nivel) : consejoEs.sinDato}
           hint={t.kpiPortalHint}

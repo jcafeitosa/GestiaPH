@@ -45,6 +45,14 @@ locale: pt-BR
 - Negativas: operación de un servicio con UDP, TURN y certificados; dependencia de la versión del SDK (regla de stack latest, `docs/engineering/stack-catalog.md`); obliga a una capa de tokens y webhooks bien probada.
 - Riesgo registrado: licencia y modelo de soporte de LiveKit verificados en fuentes oficiales antes de la primera release; `[PENDENTE-ASESOR]` solo si el uso comercial del servidor exige parecer.
 
+## Addendum (2026-12-10): Redis, egress e armazenamento de gravações
+
+- **Redis** é o barramento compartilhado do stack: `livekit-server`, `egress`, `ingress` e SIP usam o mesmo `redis.address`. Imagem `redis:8` (`[VERIFICAR]` antes do merge).
+- **MinIO foi descartado.** O projeto upstream está descontinuado. Para dev local, a gravação usa **SeaweedFS** (Apache-2.0, ativo), com gateway S3 e criptografia em repouso (`-s3.encryptVolumeData`). Imagem `chrislusf/seaweedfs:4.57` (`[VERIFICAR]` a tag antes do merge).
+- **Egress** usa `livekit/egress:v1.14.1` (última estável vista no Docker Hub, snapshot de 2026-09; `[VERIFICAR]`). Exige Redis, ao menos 4 CPU e 4 GB de memória por instância.
+- Em produção, o provedor de armazenamento continua sendo decisão do ADR de infraestrutura (ver "No decidido").
+- Credenciais de S3 entram só pelo ambiente (`RECORDING_S3_ACCESS_KEY`, `RECORDING_S3_SECRET_KEY`), com placeholders no `.env.example`.
+
 ## Región provisoria (CEO, 2026-12-10)
 
 - Región de producción **provisoria**: la región de baja latencia más cercana a Colombia con cumplimiento de protección de datos. Registrada como `AWS sa-east-1` o un proveedor con región en Bogotá, a cerrar con la decisión de infra. `[RESOLVIDO-PROVISÓRIO]`.
