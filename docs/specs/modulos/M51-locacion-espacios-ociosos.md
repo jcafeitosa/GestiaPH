@@ -294,7 +294,7 @@ Jurisdição aplicável: `CO`, única implementação. Brasil fora do sistema (D
 
 Verificação por busca em `apps/api/src`, `apps/api/db/migrations`, `packages/contracts/src` e `apps/web/src` com os termos `vendors|rental|lease|parqueadero|parking|coworking|locacion|locat`, e `unit_type` em `apps/api/src/db/schema.ts`.
 
-- Única ocorrência: `apps/api/src/modules/domain/dev-fixtures.ts:264`, texto de evento de fixture («Intento ingreso sin autorización parqueadero»). Não é modelo de vaga.
+- Única ocorrência: `apps/api/src/modules/domain/dev-fixtures.ts`, texto de evento de fixture («Intento ingreso sin autorización parqueadero»). Não é modelo de vaga.
 - `apps/api/db/migrations/0000_better_auth_core.sql` e `0001_tenant_rls.sql`: sem tabela de espaço, contrato ou cobrança de locação.
 - `apps/api/src/db/schema.ts`: `managementCompanies` (L11), `coproperties` (L29), `memberships` (L50). Sem `unit_type`.
 - `packages/contracts/src`: sem esquema de espaço nem de locação.

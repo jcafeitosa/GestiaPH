@@ -159,10 +159,10 @@ Regras:
 Evidência (`fixture`):
 - Rotas: `apps/api/src/app.ts:85` (catálogo), `:142-143`.
 - Handlers: `apps/api/src/modules/operations/handlers.ts:46-63` (listar), `:65-108` (criar), `:107` (201).
-- Roteamento: `apps/api/src/modules/operations/routing.ts:5-14` (tipos), `:17-20` (normalizar), `:22-30` (rotear), `:33` (palavras de manutenção).
+- Roteamento: `apps/api/src/modules/operations/routing.ts` (tipos), `:17-20` (normalizar), `:22-30` (rotear), `:33` (palavras de manutenção).
 - Persistência: tipo `store.ts:27`; `listPqrs` `:218`; `createPqrs` `:224`; semente de desenvolvimento `pqrs-001` "Ruido en zona común", `PQRS-QUE`, `M5`, `open` em `seedOperationsFixtures` (`:381`); tabela `schema.ts:544`.
 - Contrato: `packages/contracts/src/operations.ts:16-28` (`pqrsSchema`, `pqrsListSchema`).
-- Web: `apps/web/src/pages/AdminPage.tsx:17-35` (listar e criar), `:61-63` (renderização); `apps/web/src/api/operations.ts:16-21`.
+- Web: `apps/web/src/features/administracion/pages/AdminPage.tsx:17-35` (listar e criar), `:61-63` (renderização); `apps/web/src/api/operations.ts:16-21`.
 - Testes: `apps/api/src/modules/p0-p1-routes.test.ts:70` (residente cria PQRS); `apps/api/src/modules/e2-operations-slice.test.ts:31-48` (assunto de manutenção roteia a M11).
 - `radicado_number` por copropiedad (migration `0018_pqrs_radicado_status.sql`, único `(coproperty_id, radicado_number)`, atribuído sob advisory lock), `GET /v1/pqrs/:id` e `PATCH /v1/pqrs/:id/status` com regra de transição. Testes: `apps/api/src/modules/operations/pqrs.test.ts` (T-1, T-2, T-4, T-6 sem histórico, T-10) e `pqrs-status.test.ts`.
 - Sem eventos de PQRS (produtor ausente), sem histórico, sem plazo calculado, sem `pqrs_event` nem `pqrs_type_rules`.

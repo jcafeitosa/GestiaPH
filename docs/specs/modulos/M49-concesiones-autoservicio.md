@@ -176,7 +176,7 @@ Verificado com grep em `apps/api/src`, `apps/web/src`, `packages/contracts/src`,
 - Tabelas: `apps/api/src/db/schema.ts` (`managementCompanies`), `:29` (`coproperties`), `:50` (`memberships`). Nenhuma tabela de concesiones, espacios, relatórios o liquidaciones. Migrations `0000_better_auth_core.sql` e `0001_tenant_rls.sql` sem concesiones.
 - Rotas: `apps/api/src/app.ts:150-151` (`GET /v1/parcels/pending`, M4). Nenhuma `/v1/concessions` ni `/v1/sales-reports`.
 - Contratos: `packages/contracts/src/` sin esquema de concesiones.
-- Fixture: `apps/api/src/modules/domain/dev-fixtures.ts:264` contiene texto "Intento ingreso sin autorización parqueadero" (evento de acceso); no es entidad de M49.
+- Fixture: `apps/api/src/modules/domain/dev-fixtures.ts` contiene texto "Intento ingreso sin autorización parqueadero" (evento de acceso); no es entidad de M49.
 - RLS: `apps/api/src/tenant/rls.ts:20-29` (`withUserContext`), `:31-` (`withTenantContext`, `coproperty_id`).
 - Papéis: `apps/api/src/auth/roles.ts:6-19`; sin papel de concesiones.
 - Web: nenhuma tela de concesiones en `apps/web/src`.

@@ -218,10 +218,10 @@ Residência de dados e transferência internacional: `[PENDENTE-ASESOR]` por pa�
 | --- | --- | --- |
 | Rota `GET /v1/council/dashboard-summary` | `apps/api/src/app.ts:124-126`; listagem em `app.ts:73` | `fixture` |
 | Handler do shell DB-D | `apps/api/src/modules/council/handlers.ts:19-50` (403 `forbidden_role` em `:30`) | `fixture` |
-| Widgets em memória | `apps/api/src/modules/domain/dev-fixtures.ts:316` (`countPendingApprovals`), `:334` (`getRendicionOpenPeriod`), `:344` (`prestacionAdministradoraPending`), `:510` (`portalTransparenciaNivel`) | `fixture` |
+| Widgets em memória | `apps/api/src/modules/domain/dev-fixtures.ts` (`countPendingApprovals`), `:334` (`getRendicionOpenPeriod`), `:344` (`prestacionAdministradoraPending`), `:510` (`portalTransparenciaNivel`) | `fixture` |
 | Papéis de consejo e fiscalização | `apps/api/src/auth/roles.ts:7` (`platform_operator`), `:25` (`COUNCIL_SHELL_ROLES`), `:32` (`FISCAL_OVERSIGHT_ROLES`) | `real` |
 | Testes do resumo | `apps/api/src/modules/council/council-routes.test.ts:25,41,54,67`; `apps/api/src/modules/p0-p1-routes.test.ts:35` | `real` (testes sobre fixture) |
-| Rota web do consejo | `apps/web/src/App.tsx:58` (`/consejo`), `:60-67` (`/consejo/aprobaciones`, `/consejo/calendario`, `/consejo/finanzas`, sem documentação em `wireframes-texto-db-d-consejo.md`), `apps/web/src/pages/ConsejoPage.tsx:11`, `apps/web/src/api/council.ts:5` | `fixture` |
+| Rota web do consejo | `apps/web/src/App.tsx` (`/consejo`), `:60-67` (`/consejo/aprobaciones`, `/consejo/calendario`, `/consejo/finanzas`, sem documentação em `wireframes-texto-db-d-consejo.md`), `apps/web/src/features/consejo/pages/ConsejoPage.tsx:11`, `apps/web/src/api/council.ts` | `fixture` |
 | Rotas `/admin` e `/porteria` | `apps/web/src/App.tsx:68,71` | `parcial` |
 | Rotas `/director`, `/platform`, `/contador` | não existem em `apps/web/src/App.tsx` | `spec-only` |
 | Tabelas `dashboard_*` | `apps/api/db/migrations/` sem resultado | `spec-only` |
@@ -280,7 +280,7 @@ Decisões (`aceita` / `pendente CEO` / `pendente asesor`):
 | D-5 | Moeda e formato dos valores agregados. MRR e Wompi sem moeda explícita (`dashboard-plataforma-saas.md:104,108,160`). `dashboards-personas.md:153` fixa COP. Regra de jurisdição não assume COP. | `dashboard-plataforma-saas.md`; `dashboards-personas.md:153`; README Jurisdição | `pendente CEO` |
 | D-6 | Retenção de registros de uso de widgets: 24 meses por padrão, sem base legal citada. | `modulo-auditoria-observabilidad-dashboards.md:54` | `pendente asesor` |
 | D-7 | Backend de métricas (OpenTelemetry "pendente no ADR"). | `modulo-auditoria-observabilidad-dashboards.md:62` | `pendente CEO` |
-| D-8 | Substituir `GET /v1/council/dashboard-summary` (fixture) pelo registro de widgets, e definir se as rotas `/consejo/aprobaciones`, `/consejo/calendario`, `/consejo/finanzas` (`apps/web/src/App.tsx:60-67`) entram no catálogo. | `apps/api/src/app.ts:124`; `apps/web/src/App.tsx` | `pendente CEO` |
+| D-8 | Substituir `GET /v1/council/dashboard-summary` (fixture) pelo registro de widgets, e definir se as rotas `/consejo/aprobaciones`, `/consejo/calendario`, `/consejo/finanzas` (`apps/web/src/App.tsx`) entram no catálogo. | `apps/api/src/app.ts:124`; `apps/web/src/App.tsx` | `pendente CEO` |
 | D-9 | Dono do widget de saúde operativa do conjunto (semáforo): M14 ou M37. | `wireframes-texto-m37-observabilidad-dashboards.md:39-49` vs `modulo-auditoria-observabilidad-dashboards.md` | `pendente CEO` |
 | D-10 | Dono de `/platform/observability`: M37 ou M14 (shell DB-0). | `wireframes-texto-m37-observabilidad-dashboards.md:10-23`; `dashboard-plataforma-saas.md` | `pendente CEO` |
 | D-11 | NFR de desempenho e disponibilidade (p95 < 800 ms, 99,5 %), proposta do SD. | `debate-sd.md:40` | `pendente CEO` |
