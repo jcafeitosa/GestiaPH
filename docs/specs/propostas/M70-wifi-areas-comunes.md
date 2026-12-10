@@ -189,7 +189,7 @@ Métricas exibidas ao consejo são só agregados, sem MAC nem IP.
 
 ---
 
-## 10. Modelo de dados (fatia 1, `0046`)
+## 10. Modelo de dados (fatia 1, `0047`)
 
 Todas as tabelas com `coproperty_id`, RLS `FORCE` e `tenant_isolation`, como as demais.
 
@@ -226,7 +226,7 @@ Fatias seguintes: `wifi_profile`, `wifi_ssid`, `wifi_schedule`, `wifi_voucher`, 
 ## 13. Plano de entrega
 
 - **Fatia 0 (esta PR)**: esta especificação, sem código.
-- **Fatia 1**: `wifi_credential` (migração `0046`, RLS, teste cross-tenant), hash bcrypt, endpoints de credencial do residente (seção 4.2), serviço de senha diária de convidado (seção 5.2) com teste de rotação à meia-noite em `America/Bogota`, e endpoint `GET /v1/wifi/guest-password` para o widget da portaria (papel `porteria`).
+- **Fatia 1**: `wifi_credential` (migração `0047`, RLS; teste cross-tenant na fatia 2), hash bcrypt, endpoints de credencial do residente (seção 4.2), serviço de senha diária de convidado (seção 5.2) com teste de rotação à meia-noite em `America/Bogota`, e endpoint `GET /v1/wifi/guest-password` para o widget da portaria (papel `porteria`).
 - **Fatia 2**: adaptador MikroTik e configuração de NAS.
 - **Fatia 3**: portal de convidado e adaptador UniFi.
 - **Fatia 4**: vouchers e métricas.
