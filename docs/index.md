@@ -244,3 +244,4 @@
 - Registros de conflito por lote: [M1–M9](programa/registro-conflitos/LotM1a9.md) · [M10–M19](programa/registro-conflitos/LotM10a19.md) · [M20–M29](programa/registro-conflitos/LotM20a29.md) · [M30–M39](programa/registro-conflitos/LotM30a39.md) · [M40–M53](programa/registro-conflitos/LotM40a53.md) · [CU](programa/registro-conflitos/LotCU.md)
 - [Análise taskboard Dashi](programa/analise-taskboard-dashi.md) · [Pacote asesor — pendentes](programa/paquete-asesor-pendientes.md) · [Rascunho matriz de papéis da plataforma](programa/rascunho-matriz-papeis-plataforma.md) · [Integração entre módulos (receitas de equipe)](architecture/integracion-modulos-receitas-equipo.md)
 - [Direção visual do SaaS (aprovada 2026-12-10)](design/direcao-visual-saas.md)
+- [Plano de módulos full-stack por lotes (draft, 2026-12-10)](programa/plano-modulos-fullstack-2026-12-10.md)
