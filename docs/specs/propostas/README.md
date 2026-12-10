@@ -35,6 +35,7 @@ A decisão **não** torna nenhuma spec `pronto`. Cada uma ainda precisa do debat
 | [M58](M58-score-morosidad.md) | Score de morosidad explicable | M8, M14 | G-OBS-DASHBOARD, G-LEGAL-COBRANZA | Médio | Alto (depende de histórico) |
 | [M66](M66-sensores-celular-residentes.md) | Señales del entorno desde la app de residentes | M4, M5, M12, M21 | G-MOBILE-STORE, G-DPA-SENSORES | Alto (evidência de ruído) | Médio-alto |
 | [M68](M68-catalogo-sensores-fijos.md) | Catálogo de sensores fijos e integración con módulos | M3, M7, M8, M9, M11, M13, M14, M21, M64 | G-MQTT-DISPOSITIVOS, G-TENANT, G-SAFETY-LOCAL | Alto | Alto (hardware e integração) |
+| [M71](M71-seguridad-video-frigate-mediamtx.md) | Seguridad por vídeo y control de acceso en el edge (Frigate + MediaMTX) | M21, M12, M65, M3, M7, M2 | G-TENANT, G-DPA-VIDEO, G-LPR-LEGAL, G-HW-OEM | Alto | Alto (hardware e borda) |
 
 Síntese de mercado, gaps e ranking: [docs/product/oportunidades-concorrencia-2026-12.md](../../product/oportunidades-concorrencia-2026-12.md).
 
@@ -46,5 +47,6 @@ Síntese de mercado, gaps e ranking: [docs/product/oportunidades-concorrencia-20
 - Escritas financeiras exigem `Idempotency-Key`.
 - Textos ao usuário em es-CO; identificadores em inglês.
 
-- [M69 Intranet del residente por copropiedad](M69-intranet-residente.md): home autenticada com informação, agenda, transparência, cursos, centro documental, prestadores, clasificados e IA com fontes. Rascunho, `documentado`. Proposta de 2026-12-10, revogável por Julio.
+- [M70 Gestión de Wi-Fi en áreas comunes](M70-wifi-areas-comunes.md): RADIUS para residentes, convidado `gest` com senha diária, perfis de banda e privacidade de MAC/IP. Rascunho, `documentado`. Proposta de 2026-12-10, revogável por Julio.
+- [M69 Intranet del residente por copropiedad](M69-intranet-residente.md): home autenticada com informação, agenda, transparência, cursos (com trilhas de afiliados Coursera e Udemy), centro documental, prestadores, clasificados e IA com fontes. Rascunho, `documentado`. Proposta de 2026-12-10, revogável por Julio.
 - [M67 Tipologias de copropiedad y modelo espacial configurable](M67-tipologias-copropiedad-modelo-flexivel.md): catálogo T1 a T14, gap analysis y wizard (M62 alias). Rascunho, `documentado`. Decisión en [ADR-030](../../architecture/adr/ADR-030-modelo-espacial-configuravel-copropiedad.md).

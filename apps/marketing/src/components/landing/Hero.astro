@@ -3,11 +3,11 @@ import Icon from "./Icon.astro";
 import ProductShowcase from "./ProductShowcase.astro";
 
 interface Props {
-  cadastro: string;
+  pilot: string;
   facts: string[];
 }
 
-const { cadastro, facts } = Astro.props;
+const { pilot, facts } = Astro.props;
 const checkPath = "M5 12l4 4 10-10";
 const arrowPath = "M5 12h14M13 6l6 6-6 6";
 const ctaPrimary =
@@ -27,18 +27,18 @@ const ctaSecondary =
 
   <div class="relative z-10 mx-auto w-full max-w-3xl px-5 pt-28 text-center sm:px-8 sm:pt-32">
     <p class="glass-pill inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium text-[#cfe2f5]">
-      Para conjuntos y edificios de Colombia
+      Para administradoras y conjuntos en Colombia
     </p>
     <h1 id="hero-title" class="mt-5 font-display text-4xl font-bold leading-[1.05] tracking-tight text-balance sm:text-6xl">
-      Su copropiedad en <span class="bg-gradient-to-r from-[#8db8e3] via-[#b9a6ff] to-[#6ee7d5] bg-clip-text text-transparent">un solo portal</span>
+      Operación y atención <span class="bg-gradient-to-r from-[#8db8e3] via-[#b9a6ff] to-[#6ee7d5] bg-clip-text text-transparent">para su copropiedad</span>
     </h1>
     <p class="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[#cbd5e1] sm:text-lg">
-      Portería, PQRS con radicado, reservas y aprobaciones del consejo. Cada persona entra con
-      su rol y ve lo que le corresponde.
+      Portería, PQRS con radicado, reservas y registro de accesos para administradoras con uno o
+      varios conjuntos. Un acceso, varios conjuntos.
     </p>
     <div class="mt-8 flex flex-col justify-center gap-3 sm:flex-row sm:items-center">
-      <a class={ctaPrimary} href={cadastro}>
-        Crear cuenta
+      <a class={ctaPrimary} href={pilot}>
+        Solicitar piloto
         <Icon d={arrowPath} />
       </a>
       <a class={ctaSecondary} href="#como">Ver cómo funciona</a>
