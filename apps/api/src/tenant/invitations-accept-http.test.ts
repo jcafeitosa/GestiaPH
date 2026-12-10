@@ -7,9 +7,9 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
-import { coproperties, managementCompanies, memberships, membershipInvitations, user } from "../db/schema.ts";
+import { memberships, membershipInvitations, user } from "../db/schema.ts";
 import { hashInvitationToken } from "./invitations.ts";
-import { ownerTx } from "./owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "./owner-write.ts";
 
 const apiRoot = resolve(import.meta.dir, "../..");
 const appModule = resolve(import.meta.dir, "../app.ts");
@@ -170,13 +170,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitation HTTP routes (product
         mk(crossB, crossEmail),
       ]),
     );
-    await ownerTx(coA, (tx) => tx.insert(managementCompanies).values({ id: mcId, legalName: `Invitaciones HTTP ${RUN}` }));
-    await ownerTx(coA, (tx) =>
-      tx.insert(coproperties).values([
+    await ownerInsertManagementCompanies({ id: mcId, legalName: `Invitaciones HTTP ${RUN}` });
+    await ownerInsertCoproperties([
         { id: coA, managementCompanyId: mcId, displayName: `Conjunto HTTP A ${RUN}`, countryCode: "EC" },
         { id: coB, managementCompanyId: mcId, displayName: `Conjunto HTTP B ${RUN}`, countryCode: "CO" },
-      ]),
-    );
+      ]);
     const members = [
       { userId: adminA, copropertyId: coA, managementCompanyId: mcId, roles: ["admin_ph"] },
       { userId: memberA, copropertyId: coA, managementCompanyId: mcId, roles: ["copropietario"] },

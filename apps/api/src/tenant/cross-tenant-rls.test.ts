@@ -408,6 +408,7 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
   visitor_log: "not seeded here. Referenced by modules/operations/tenant-isolation.test.ts, not verified here.",
   walkie_channel: "not seeded here. Referenced by livekit/walkie-channels.test.ts, not verified here.",
   wifi_credential: "not seeded here and no test file references it: no A→B coverage at all.",
+  wifi_nas_device: "added by #189 (M70 slice 2b): not seeded here yet, no A→B probe; QA follow-up.",
   work_task: "not seeded here. Referenced by modules/operations/tenant-isolation.test.ts, not verified here.",
 };
 

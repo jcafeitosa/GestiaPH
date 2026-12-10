@@ -34,10 +34,13 @@ BEGIN
   IF OLD.status = 'TERMINATED' AND (NEW.status IS DISTINCT FROM OLD.status OR NEW.ended_at IS DISTINCT FROM OLD.ended_at) THEN
     RAISE EXCEPTION 'coproperty_management %: a TERMINATED link is final', OLD.id USING ERRCODE = 'check_violation';
   END IF;
-  IF NEW.status = 'TERMINATED' AND NEW.ended_at IS NULL THEN
+  IF NEW.status = 'TERMINATED' AND (NEW.ended_at IS NULL OR current_user NOT IN ('gestiaph_owner')) THEN
+    -- Termination time is always server-side for every role but the owner (no backdating).
     NEW.ended_at := now();
   END IF;
-  IF current_user = 'gestiaph_app' THEN
+  -- Fail closed: every role except the owner (and superusers used in local dev) is restricted,
+  -- not only gestiaph_app, so a future role cannot bypass the transition rules.
+  IF current_user <> 'gestiaph_owner' AND NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
     IF NEW.status IS DISTINCT FROM OLD.status THEN
       IF (OLD.status, NEW.status) NOT IN (
         ('ACTIVE', 'SUSPENDED'),

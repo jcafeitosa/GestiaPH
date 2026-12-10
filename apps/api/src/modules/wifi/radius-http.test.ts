@@ -1,11 +1,11 @@
 // HTTP-level tests for POST /v1/internal/radius/:coproperty_id/authorize (M70 fatia 2, rlm_rest).
 // Covers the shared secret (timing-safe compare), the coproperty in the URL, and accepted or rejected credentials.
 // Credentials are created and revoked through the public wifi routes. Gated on TEST_DATABASE_URL.
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
 import { user } from "../../db/auth-schema.ts";
-import { coproperties, managementCompanies } from "../../db/schema.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_COPROPERTY_B,
@@ -56,14 +56,11 @@ describe.skipIf(!enabled)("RADIUS authorize endpoint (HTTP, Postgres)", () => {
     process.env.RADIUS_REST_SECRET = SECRET;
     process.env.WIFI_GUEST_MASTER_KEY = prevGuestKey ?? "radius-http-guest-master-key-0000000000";
     const now = new Date();
-    await db.insert(managementCompanies).values({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." }).onConflictDoNothing();
-    await db
-      .insert(coproperties)
-      .values([
+    await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." });
+    await ownerInsertCoproperties([
         { id: A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
         { id: B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
-      ])
-      .onConflictDoNothing();
+      ]);
     await db
       .insert(user)
       .values({ id: DEV_USER_ZETA, name: "radius-http", email: `${DEV_USER_ZETA}@test.local`, emailVerified: false, createdAt: now, updatedAt: now })
