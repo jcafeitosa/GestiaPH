@@ -9,6 +9,7 @@ export const esCO = {
   },
   auth: {
     sessionLoading: "Verificando tu sesión…",
+    platformMfaRequired: "Activa la verificación en dos pasos para acceder a la plataforma.",
     signIn: "Iniciar sesión",
     email: "Correo electrónico",
     password: "Contraseña",
