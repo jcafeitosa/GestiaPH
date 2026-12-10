@@ -1,9 +1,11 @@
 # M6 Comunicaciones: especificação técnica
 
+> Resoluções jurídicas **provisórias** (não é parecer): `docs/programa/resolucoes-juridicas-provisorias-2026-12-10.md` (PA-xx por tema). Revisão do asesor pendente.
+
 Status de evidência: `spec-only`. Não existe código de comunicação no repo: nenhuma tabela de mensagens, nenhuma rota, nenhum contrato de evento, nenhum canal (e-mail, push, WhatsApp) implementado.
 Status de preparação: `bloqueado` (decisões pendentes CEO: D-1, D-3, D-4, D-6, D-7, D-9; pendentes asesor: D-2, D-5, D-8; gates abertos listados abaixo).
 
-Esta especificação não é parecer jurídico. Regras de Ley 2300, retenção e uso do WhatsApp ficam `[PENDENTE-ASESOR]`.
+Esta especificação não é parecer jurídico. Regras de Ley 2300, retenção e uso do WhatsApp ficam `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
 
 ## 1. Escopo
 
@@ -70,10 +72,10 @@ Regra de tenant: todo perfil só lê avisos e recibos do próprio `coproperty_id
 - RN-3: o envio é idempotente por `dedupe_key = <type>:<aggregate_id>:<recipient_id>:<channel>`, com unicidade em `(coproperty_id, dedupe_key)`. Fonte: `plataforma-comunicaciones-notificaciones-eventos.md` §4 e §9.
 - RN-4: opt-out de um canal vigente bloqueia o envio nesse canal no mesmo ciclo, mesmo com sessão ativa. Fonte: `docs/product/modulo-comunicaciones.md` (critério "push opt-out respetado"); `docs/engineering/integracion-comunicaciones-whatsapp.md` ("Ninguna plantilla sale sin registro de opt-in").
 - RN-5: a exceção de `emergency_override` (produto, critério 2) e a exceção `crisis` (ADR-020, decisão 7) não são a mesma regra. O efeito sobre o opt-out fica `pendente CEO` (D-3).
-- RN-6: horário de contato. Arts. 3 e 4 da Ley 2300 aplicam-se por padrão a cobrança e lembrete de expensas (ADR-020, decisão 7). Extensão a avisos operativos e crise: `[PENDENTE-ASESOR]` (D-2). Justificativa e aprovador em `crisis`: campos obrigatórios, validade `[PENDENTE-ASESOR]`. Regra lida de `jurisdiction_rule` (RN-12).
-- RN-7: WhatsApp. Nenhum envio sem registro de opt-in vigente em `contact_preference`. Fonte: `integracion-comunicaciones-whatsapp.md`; ADR-010; G-LEGAL-WHATSAPP. Quem coleta o opt-in: `[PENDENTE-ASESOR]` (D-8).
+- RN-6: horário de contato. Arts. 3 e 4 da Ley 2300 aplicam-se por padrão a cobrança e lembrete de expensas (ADR-020, decisão 7). Extensão a avisos operativos e crise: `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (D-2). Justificativa e aprovador em `crisis`: campos obrigatórios, validade `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`. Regra lida de `jurisdiction_rule` (RN-12).
+- RN-7: WhatsApp. Nenhum envio sem registro de opt-in vigente em `contact_preference`. Fonte: `integracion-comunicaciones-whatsapp.md`; ADR-010; G-LEGAL-WHATSAPP. Quem coleta o opt-in: `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (D-8).
 - RN-8: copy de aviso sem claim normativo não aprovado. Mensagem de template com `status` diferente de aprovado não é publicada. Fonte: G-LEGAL-MKT; `plataforma-comunicaciones-notificaciones-eventos.md` §4 (`message_template.status`).
-- RN-9: retenção de `domain_event`, `delivery_attempt`, logs e histórico: `[PENDENTE-ASESOR]` (D-5). O produto cita histórico de 12 meses (`modulo-comunicaciones.md`); o gate G-COMMS-RETENCION está aberto. O número "60 dias" em `docs/programa/debates/debate-cso-detalle-es-co.md:120` não tem base legal e não entra em copy.
+- RN-9: retenção de `domain_event`, `delivery_attempt`, logs e histórico: `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (D-5). O produto cita histórico de 12 meses (`modulo-comunicaciones.md`); o gate G-COMMS-RETENCION está aberto. O número "60 dias" em `docs/programa/debates/debate-cso-detalle-es-co.md:120` não tem base legal e não entra em copy.
 - RN-10: patrocínio nunca aparece em aviso de PQRS, mora ou crise. Default desligado. Fonte: `docs/programa/debates/debate-cco.md` (Rodada 1, aceito).
 - RN-11: templates no locale da jurisdição (CO: `es-CO`), com `version`, `approved_by` e `status`. Fonte: `plataforma-comunicaciones-notificaciones-eventos.md` §4 e §6.
 - RN-12: horário, consentimento, retenção, fuso e locale são lidos de `jurisdiction_rule` pelo `country_code` do conjunto. Nenhum `if` por país no código de domínio; CO é a única linha preenchida hoje. Fonte: README, "Jurisdição (multi-país)".
@@ -96,7 +98,7 @@ Tabelas planejadas (proposta de engenharia, não existente). As oito primeiras v
 | `message_template` | `id`, `country_code`, `key`, `version`, `locale`, `body`, `variables`, `approved_by`, `status` | não | `country_code` (texto e locale por país) | UNIQUE `(country_code, key, version, locale)` |
 | `dead_letter` | `id`, `coproperty_id`, `consumer`, `event_id`, `delivery_attempt_id` nulo, `payload` ou referência, `reason`, `created_at` | sim | `coproperty_id` | índice `(coproperty_id, created_at)` |
 | `whatsapp_session` (planejada em `integracion-comunicaciones-whatsapp.md`) | `coproperty_id`, `country_code`, credenciais cifradas, `status`, `updated_at` | sim (credencial) | `coproperty_id` | UNIQUE `(coproperty_id)` |
-| `jurisdiction_rule` (proposta) | `country_code`, `rule_key` (ex.: `contact_hours.billing`, `contact_hours.operational`, `consent.whatsapp`, `retention.days`, `timezone`, `locale`), `value` jsonb, `source`, `status` (`[PENDENTE-ASESOR]` até validação), `valid_from` | não | global por `country_code` (sem `coproperty_id`) | UNIQUE `(country_code, rule_key, valid_from)` |
+| `jurisdiction_rule` (proposta) | `country_code`, `rule_key` (ex.: `contact_hours.billing`, `contact_hours.operational`, `consent.whatsapp`, `retention.days`, `timezone`, `locale`), `value` jsonb, `source`, `status` (`[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` até validação), `valid_from` | não | global por `country_code` (sem `coproperty_id`) | UNIQUE `(country_code, rule_key, valid_from)` |
 
 Chave de tenant: `coproperty_id` com RLS (G-TENANT). `country_code` vem do conjunto e fica gravado nas linhas que carregam regra ou valor de jurisdição; `jurisdiction_rule` não tem `coproperty_id`. Sem RLS nenhuma dessas tabelas vai a produção. Segredos de push (FCM, APNs) e sessão Baileys não ficam em claro no banco (ADR-010, seção de armazenamento).
 
@@ -140,19 +142,19 @@ Broker planejado: NATS JetStream (`@nats-io/jetstream` 3.5.0 e `nats-server` v2.
 - Entrega: avisos aparecem no feed em até 1 minuto (`docs/product/modulo-comunicaciones.md`, critério 1).
 - Durabilidade: nenhum evento perdido após `kill -9` entre publicação e relay (teste CM-0); valores em G-NATS-DURABILIDADE.
 - Idempotência: `dedupe_key` UNIQUE e `processed_event` PK (RN-3); reenvio não gera segunda linha em `delivery_attempt`.
-- Limites de ritmo: valores numéricos por conjunto e canal não definidos em nenhuma fonte; `[PENDENTE-ASESOR]` e G-COMMS-LIMITES (CFO + Ops).
-- Retenção: `[PENDENTE-ASESOR]` (RN-9, D-5).
+- Limites de ritmo: valores numéricos por conjunto e canal não definidos em nenhuma fonte; `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` e G-COMMS-LIMITES (CFO + Ops).
+- Retenção: `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (RN-9, D-5).
 - Auditoria: publicação, cancelamento, justificativa de `crisis` e reenvio com autor, timestamp e motivo.
 - Fuso: `timezone` do conjunto, lido de `jurisdiction_rule` (`rule_key = timezone`). Valor para CO: `America/Bogota` (RN-6).
 - Locale: textos ao usuário pelo `locale` do template; CO = `es-CO`.
-- Jurisdição (NFR). Específico da Colômbia: Ley 2300 (horário, RN-6); proteção de dados e autoridade do país (consentimento, retenção, `[PENDENTE-ASESOR]`); Habeas opt-in para WhatsApp (RN-7); fuso e locale CO; Ley 675 nos papéis de consejo (Q-6). Reaproveitável em outro país: outbox, idempotência, RLS, canais, permissões e versionamento de template; troca-se `jurisdiction_rule` e o provedor do país. Nenhuma constante de país no código proposto.
+- Jurisdição (NFR). Específico da Colômbia: Ley 2300 (horário, RN-6); proteção de dados e autoridade do país (consentimento, retenção, `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`); Habeas opt-in para WhatsApp (RN-7); fuso e locale CO; Ley 675 nos papéis de consejo (Q-6). Reaproveitável em outro país: outbox, idempotência, RLS, canais, permissões e versionamento de template; troca-se `jurisdiction_rule` e o provedor do país. Nenhuma constante de país no código proposto.
 - Segredos: tokens FCM e APNs e credenciais de sessão Baileys cifrados; nenhum valor em log.
 
 
 ### Jurisdição (multi-país)
 
 - Jurisdição aplicável: `CO` (implementação atual). Expansão prevista: América Latina exceto Brasil (fora do sistema, D-O1) (README, "Jurisdição (multi-país)"). Nenhuma regra brasileira entra nesta spec. Expansão para país novo exige ADR própria e revisão dos gates legais daquele país.
-- Específico da Colômbia (todo valor é dado de `jurisdiction_rule`, com fonte e `[PENDENTE-ASESOR]`): Ley 2300 (horário de contato, RN-6); proteção de dados pessoais, lei e autoridade a confirmar por asesor (consentimento e retenção, Q-3); Habeas opt-in para WhatsApp (RN-7); regime Ley 675 para papéis de consejo (Q-6); fuso `America/Bogota` e locale `es-CO`.
+- Específico da Colômbia (todo valor é dado de `jurisdiction_rule`, com fonte e `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`): Ley 2300 (horário de contato, RN-6); proteção de dados pessoais, lei e autoridade a confirmar por asesor (consentimento e retenção, Q-3); Habeas opt-in para WhatsApp (RN-7); regime Ley 675 para papéis de consejo (Q-6); fuso `America/Bogota` e locale `es-CO`.
 - Reaproveitado em outro país: outbox, envelope, idempotência (`dedupe_key`), modelo de canais, RLS por `coproperty_id`, matriz de permissões e versionamento de template. Troca-se o conteúdo de `jurisdiction_rule` e o provedor de canal do país.
 - Nenhuma constante de país no código proposto: horário, fuso, locale, consentimento e retenção são lidos de `jurisdiction_rule` por `country_code`.
 
@@ -199,7 +201,7 @@ Debate simulado com a equipe completa (CEO, CTO, SD, SA, DP, CPO, CFO, COO, CMO,
 | CCO | Patrocínio rotulado só em plantilla não crítica, default desligado, nunca em PQRS ou mora (`debate-cco.md:27,52,215`). Inventário DPT-16. | Patrocínio pago só com G-ADS |
 | CCS | Sem menção a M6 em `debate-ccs.md`. Comunicação de corte de versão (T-24h) é do CCS, separada do M6. | Pendente de leitura do CCS sobre o aviso de SAC (M33 fora de escopo) |
 | CSO | Sem menção a M6 em `debate-cso.md`. Posição derivada de ADR-010 e da spec §10: credenciais e tokens cifrados, fora de log. | Retenção pendente (Q-3); contatos são PII |
-| Legal | Sem parecer. Ley 2300 (arts. 3 e 4), Habeas opt-in e ToS Meta para WhatsApp, retenção e subprocessadores (e-mail, SMS, WhatsApp; `debate-legal.md:129`) ficam `[PENDENTE-ASESOR]`. | Q-1, Q-2, Q-3, Q-5, Q-7 |
+| Legal | Sem parecer. Ley 2300 (arts. 3 e 4), Habeas opt-in e ToS Meta para WhatsApp, retenção e subprocessadores (e-mail, SMS, WhatsApp; `debate-legal.md:129`) ficam `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`. | Q-1, Q-2, Q-3, Q-5, Q-7 |
 | Crítico | Aprovado com bloqueios. Rodada 4 do cluster jurídico (itens 12 a 16): a spec §7 não pode dizer "aplicado" sem dictamen; WhatsApp sem opt-in é risco; retenção sem número legal. R58 (`critico-consolidado.md:196`): envio duplicado e contato fora de franja. | C-1 a C-5 abaixo |
 
 Decisões:

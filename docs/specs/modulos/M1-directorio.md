@@ -1,5 +1,7 @@
 # M1 Directorio y onboarding: especificación técnica
 
+> Resoluções jurídicas **provisórias** (não é parecer): `docs/programa/resolucoes-juridicas-provisorias-2026-12-10.md` (PA-xx por tema). Revisão do asesor pendente.
+
 Status de evidência: `parcial`. Schema M1-1 existe (`apps/api/src/db/schema.ts`; migration `apps/api/db/migrations/0003_m1_directorio_e0.sql`) com RLS e teste T-1 (`apps/api/src/tenant/m1-directorio-rls.test.ts`). Rotas `/v1/units`, `/v1/persons`, `/v1/coefficients/*` e `/v1/onboarding/imports` existem (`apps/api/src/app.ts:178-188`); sem UI de onboarding completo.
 Status de preparação: `bloqueado` (G-TENANT, G-STAGING e regra de coeficiente sem fonte jurídica; decisões D-1 a D-7 abaixo; dono CEO para D-1, D-4, D-5, D-6; dono asesor para D-2, D-3).
 Jurisdição aplicável: `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1); ver seção Requisitos não funcionais e Fora de escopo (D-7).
@@ -25,7 +27,7 @@ Público: administradora (`management_company`, admin_ph), directorio lido por c
 | G-TENANT | `en progreso` na linha de estado; `abierto` na tabela 2026-12-08 | Sem RLS verificado para tabelas de unidad e persona; nenhuma escrita de produção antes do fechamento | `docs/programa/critico-consolidado.md:21` (en progreso) e `:327` (abierto). Conflito em D-1 |
 | G-STAGING | `decidido` (definição, 2026-12-10; provisionamento é tarefa PLAT-7 a PLAT-10) | Demo de onboarding (UX-D1, < 10 min) e import de piloto dependem de ambiente de staging | `critico-consolidado.md:26,81,128,328` |
 | G-DOC-E0 | `cumplido` | Documentação E0 disponível; não libera código | `critico-consolidado.md:40` |
-| G-LEGAL-OPS | `abierto` | Cobre expedientes, comparendos e multas a cartera. **Não cobre coeficientes nem quórum.** Regra de coeficiente fica com `[PENDENTE-ASESOR]` (Q-2) | `critico-consolidado.md:43`; `docs/programa/gates/cluster-juridico-privacidade.md:26` |
+| G-LEGAL-OPS | `abierto` | Cobre expedientes, comparendos e multas a cartera. **Não cobre coeficientes nem quórum.** Regra de coeficiente fica com `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Q-2) | `critico-consolidado.md:43`; `docs/programa/gates/cluster-juridico-privacidade.md:26` |
 | M2 | Spec-only | Autorização por papel e auditoria de acesso a dados de persona dependem de M2 | `docs/specs/modulos/M2-acceso-roles.md` |
 
 Liberação: nenhuma linha de código de directorio de produção antes de G-TENANT fechado e de teste cross-tenant de unidad em CI (T-1). Desenvolvimento com dados sintéticos pode começar após D-1 e D-3 fechadas. O mapa de E0 marca "GO condicionado" por G-TENANT e G-STAGING (`critico-consolidado.md:148,303-304`).
@@ -59,9 +61,9 @@ Histórias em es-CO (padrão M8).
 Regras de negócio (todas com `country_code`; valores atuais são `CO`):
 
 - **RN-1.** `unit_code` é único por `coproperty_id`. Duplicado retorna 409. Fonte: planejado (ver Modelo de dados).
-- **RN-2.** Soma dos coeficientes da copropiedad na versão vigente deve ser 100 %. Fonte: `docs/programa/auditoria-individual-modulos-personas.md:40`. Regra de `CO`; em outro país vem da tabela de regras por `country_code`. Tolerância de arredondamento e tratamento de unidades com coeficiente zero: `[PENDENTE-ASESOR]` (Q-2, D-3).
+- **RN-2.** Soma dos coeficientes da copropiedad na versão vigente deve ser 100 %. Fonte: `docs/programa/auditoria-individual-modulos-personas.md:40`. Regra de `CO`; em outro país vem da tabela de regras por `country_code`. Tolerância de arredondamento e tratamento de unidades com coeficiente zero: `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Q-2, D-3).
 - **RN-3.** Mudança de coeficiente cria nova versão com fecha de vigencia. Versão anterior fica imutável para actas já emitidas. Recalcular sem histórico gera actas impugnáveis. Fonte: `debate-cfo.md:34`. Estado: `pendente CEO` (D-4).
-- **RN-4.** Copropietario é titular da unidad; residente é ocupante e não autoriza visitas nem vota. Fonte: `debate-cpo.md:182`. Efeito de voto: `[PENDENTE-ASESOR]` (Q-2).
+- **RN-4.** Copropietario é titular da unidad; residente é ocupante e não autoriza visitas nem vota. Fonte: `debate-cpo.md:182`. Efeito de voto: `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Q-2).
 - **RN-5.** Import é atómico: se uma linha falha, nenhuma linha é gravada. Retorna relatório de erros por linha (ver API). Fonte: `playbook-onboarding-cliente.md:104-113`.
 - **RN-6.** Uma cuenta `management_company` pode administrar N copropiedades; a cuenta conta como 1 licença L1 (`debate-ccs.md:85`). Vínculo L1-L2 segue os estados de `modulo-empresa-administradora.md`.
 - **RN-7.** Toda escritura de unidad ou coeficiente grava registro de auditoria com `actor_user_id`, `coproperty_id` e versão anterior (dependência M2).
@@ -122,12 +124,12 @@ Integração com legado (Excel, Siigo, ERP) é parte de M13 e U32/U36; M1 só fo
 ## 8. Requisitos não funcionais
 
 - **Isolamento.** RLS em todas as tabelas de copropiedad; `SET LOCAL app.coproperty_id` antes de qualquer consulta (ADR-001; `apps/api/src/tenant/rls.ts:31-46`). Fail closed sem contexto.
-- **Jurisdição: específico da Colômbia (`CO`).** Regra de coeficiente com soma 100 % e vigencia (Ley 675, fonte da regra em `auditoria-individual-modulos-personas.md:40`); `document_type` com valores colombianos (cédula de ciudadanía, NIT); moeda COP; fuso `America/Bogota`; locale es-CO; autoridade de dados e prazos de retención colombianos (`[PENDENTE-ASESOR]`, Q-3). Ley 2300 e DIAN não se aplicam ao directorio de M1; ficam com os módulos que os usam.
+- **Jurisdição: específico da Colômbia (`CO`).** Regra de coeficiente com soma 100 % e vigencia (Ley 675, fonte da regra em `auditoria-individual-modulos-personas.md:40`); `document_type` com valores colombianos (cédula de ciudadanía, NIT); moeda COP; fuso `America/Bogota`; locale es-CO; autoridade de dados e prazos de retención colombianos (`[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`, Q-3). Ley 2300 e DIAN não se aplicam ao directorio de M1; ficam com os módulos que os usam.
 - **Jurisdição: reaproveitável em outro país.** RLS por `coproperty_id`, outbox de eventos, versionamento imutável de coeficiente, import atômico com relatório por linha, estados de `coproperty_management` e o modelo de unidad, persona e vínculo. Trocar só `jurisdiction_rule` (soma, documentos, moeda, fuso, locale) e as listas de `document_type` por `country_code`.
 - **Regra por país, não constante.** Nenhum `if (country === 'CO')` no código de M1. A validação de soma lê `jurisdiction_rule` por `country_code`; `CO` é a única linha hoje. Expansão para outro país exige ADR própria e revisão de gates legais do país (`docs/specs/modulos/README.md`, seção Jurisdição).
-- **Residência de dados e transferência internacional.** Dados de residentes de outros países: `[PENDENTE-ASESOR]` por país antes de cada expansão (Q-9).
+- **Residência de dados e transferência internacional.** Dados de residentes de outros países: `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` por país antes de cada expansão (Q-9).
 - **Desempenho.** Import de até 1.000 unidades em lote com transação única; tempo alvo a propor pelo CTO (Q-7). Não é regra jurídica nem tem fonte no repo.
-- **Retenção de dados pessoais.** Prazo de retención de documento, correo e teléfono de copropietarios e residentes: `[PENDENTE-ASESOR]` (Q-3). Fonte da pergunta: `docs/programa/gates/cluster-hardware-movel-integraciones.md:215`.
+- **Retenção de dados pessoais.** Prazo de retención de documento, correo e teléfono de copropietarios e residentes: `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Q-3). Fonte da pergunta: `docs/programa/gates/cluster-hardware-movel-integraciones.md:215`.
 - **Auditoria.** Toda escritura registra ator, data e valor anterior (RN-7).
 - **Idioma.** Mensagens de erro e UI em es-CO (`apps/web/src/locales/es-CO.ts`; `debate-cto.md:130`).
 - **Segurança.** Pentest antes de cliente acima de 500 unidades (`debate-critic.md:250-258`).
@@ -195,7 +197,7 @@ Conflitos de fonte e decisões pendentes (D-<n>):
 | --- | --- | --- | --- |
 | D-1 | G-TENANT: `en progreso` na linha de estado e `abierto` na tabela de 2026-12-08. Estado canônico para liberar M1-1 e M1-5. | `critico-consolidado.md:21` (en progreso); `:327` (abierto) | `aceita` (CEO, 2026-12-10): G-TENANT = `en progreso` |
 | D-2 | Gate de coeficiente: o texto anterior usava G-LEGAL-OPS, que não cobre coeficientes nem quórum. | `cluster-juridico-privacidade.md:26` | `pendente asesor` · **Delegada 2026-12-10:** coeficiente ligado ao G-LEGAL-ASM, não ao G-LEGAL-OPS (atribuição de gate, não conclusão jurídica) ([detalhe](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) |
-| D-3 | Tolerância de soma de coeficientes e tratamento de unidad com coeficiente zero. Sem fonte. | Sem fonte (Q-2) | `pendente asesor` · **Delegada 2026-12-10:** tolerância parametrizável por copropriedade com padrão 0 (exato); coeficiente zero rejeitado até orientação; segue `[PENDENTE-ASESOR]` ([detalhe](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) |
+| D-3 | Tolerância de soma de coeficientes e tratamento de unidad com coeficiente zero. Sem fonte. | Sem fonte (Q-2) | `pendente asesor` · **Delegada 2026-12-10:** tolerância parametrizável por copropriedade com padrão 0 (exato); coeficiente zero rejeitado até orientação; segue `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` ([detalhe](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) |
 | D-4 | Versionamento de coeficiente com vigencia entra em E0 ou depois. | `debate-cfo.md:34`; `catalogo-modulos.md:27` | `aceita` (CEO, 2026-12-10): vigência por data entra agora (E0) |
 | D-5 | Homônimo "Directorio": M1 e M28. Nome de produto. | `catalogo-modulos.md:27`, `:65` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10, bloco 1): nome novo do M1 = "Unidades y personas" |
 | D-6 | Export de directorio por Company Admin: quem pode e com que auditoria. | `debate-ccs.md:135` | `aceita` (CEO, 2026-12-10): administrador e consejo exportam, com registro em log de auditoria |
@@ -206,14 +208,14 @@ Conflitos de fonte e decisões pendentes (D-<n>):
 | ID | Pergunta | Dono | Bloqueia |
 | --- | --- | --- | --- |
 | Q-1 | Estado canônico de G-TENANT para liberar M1-1 (D-1) | CEO | M1-1, M1-5 |
-| Q-2 | Regra jurídica de coeficiente: tolerância de soma, unidade de coeficiente zero, efeito de coeficiente no voto e no quórum virtual. `[PENDENTE-ASESOR]` | Asesor CO + Legal | M1-3, RN-2, RN-4 |
-| Q-3 | Prazo de retención de dados pessoais de copropietarios e residentes. `[PENDENTE-ASESOR]` | Asesor CO + DP | Modelo `person` em produção |
+| Q-2 | Regra jurídica de coeficiente: tolerância de soma, unidade de coeficiente zero, efeito de coeficiente no voto e no quórum virtual. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` | Asesor CO + Legal | M1-3, RN-2, RN-4 |
+| Q-3 | Prazo de retención de dados pessoais de copropietarios e residentes. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` | Asesor CO + DP | Modelo `person` em produção |
 | Q-4 | Convenção de nomes de eventos de directorio e prefixo de cache (`{coproperty_id}:`) | CTO | M1-1, eventos |
 | Q-5 | Escopo de `director` (leitura ou escrita) e de consejo (leitura) no directorio | CPO + M2 | Matriz de permissões; resolvido (CPO): [DC-2](../../programa/decisoes-cpo-2026-12-09.md); engenharia aplica |
 | Q-6 | Migração de `reservations.unit_id` para FK | SD | M1-2 |
 | Q-7 | Tempo alvo de import de 1.000 unidades | CTO | M1-4 (NFR) |
 | Q-8 | Export de directorio por Company Admin: quem pode e com que auditoria (D-6) | CEO + Legal | Rota de export (não planejada) |
-| Q-9 | Residência de dados e transferência internacional de dados de residentes, por país de expansão (LatAm, exceto Brasil, fora do sistema D-O1). `[PENDENTE-ASESOR]` por país | Asesor por país + DP | Expansão para cada país; não bloqueia CO |
+| Q-9 | Residência de dados e transferência internacional de dados de residentes, por país de expansão (LatAm, exceto Brasil, fora do sistema D-O1). `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` por país | Asesor por país + DP | Expansão para cada país; não bloqueia CO |
 
 ## 13. Riscos e dependências (máx 5)
 
