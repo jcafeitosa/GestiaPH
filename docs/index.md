@@ -32,6 +32,7 @@
 ## Produto
 
 - [Decisões consolidadas D-n (CPO): registro único e pontos para o CEO](product/decisoes.md)
+- [Revisão de produto do CPO 2026-12-10 (P0 a P2)](revisao/2026-12-10-cpo.md)
 
 - [Mercado inicial: Colombia](product/mercado-inicial-colombia.md)
 - [Glosario es-CO](product/glossario-es-co.md)
