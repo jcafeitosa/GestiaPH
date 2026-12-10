@@ -18,8 +18,16 @@ function readTree(dir) {
     // Dirent types come from the directory listing, so there is no stat-then-read window.
     for (const entry of readdirSync(d, { withFileTypes: true })) {
       const p = join(d, entry.name);
-      if (entry.isDirectory()) walk(p);
-      else if (entry.isFile()) files.set(p, readFileSync(p, "utf8"));
+      if (entry.isDirectory()) {
+        walk(p);
+        continue;
+      }
+      // Read without a separate isFile() check, so there is no check-then-use window on the path.
+      try {
+        files.set(p, readFileSync(p, "utf8"));
+      } catch (err) {
+        if (err.code !== "EISDIR") throw err;
+      }
     }
   };
   walk(dir);
