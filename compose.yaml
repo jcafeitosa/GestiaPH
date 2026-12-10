@@ -39,6 +39,14 @@ services:
       - mqtt-data:/mosquitto/data
     ports:
       - "127.0.0.1:8883:8883"
+    # TLS check: a TLS handshake against the broker's own CA, then the expected rejection of an anonymous client
+    # (mosquitto_sub exit 5 = "not authorised"). Any other exit (TLS failure, no listener) marks the container unhealthy.
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_sub -h 127.0.0.1 -p 8883 --cafile /mosquitto/config/tls/ca.crt -t healthcheck -C 1 -W 2 >/dev/null 2>&1; [ $? -eq 5 ]"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
     networks: [app]
 
   migrate:
