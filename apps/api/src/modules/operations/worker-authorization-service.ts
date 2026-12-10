@@ -318,6 +318,15 @@ export function createWorkerAuthorizationService(deps: ServiceDeps) {
       return ok(view(auth));
     },
 
+    /** Residents see the authorizations of their own units; administration and gate staff see all of the coproperty. */
+    async list(coId: string, actor: Actor): Promise<Result<readonly AuthorizationView[]>> {
+      if (hasAnyRole(actor.roles, [Role.ADMIN_PH, Role.PORTERIA, Role.STAFF, Role.DIRECTOR])) {
+        return ok((await repo.listAuthorizations(coId)).map(view));
+      }
+      if (!hasAnyRole(actor.roles, [Role.RESIDENTE, Role.COPROPIETARIO])) return err("forbidden");
+      return ok((await repo.listAuthorizations(coId, { unitIds: actor.unitLinks })).map(view));
+    },
+
     approve(coId: string, actor: Actor, authorizationId: string): Promise<Result<AuthorizationView>> {
       return decide(coId, actor, authorizationId, "approved");
     },

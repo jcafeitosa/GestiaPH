@@ -15,6 +15,7 @@
 // PORT (3000) -> index.ts
 // GESTIAPH_VERSION (0.1.0) -> health.ts
 // SEED_DEV_PASSWORD (required by seed, >= 12 chars) -> db/seed.ts
+// WORKER_DOC_MASTER_KEY (unset: M72 worker routes answer 503) -> modules/operations/worker-authorization-keys.ts
 // WOMPI_ENV, WOMPI_PUBLIC_KEY, WOMPI_PRIVATE_KEY, WOMPI_INTEGRITY_SECRET, WOMPI_EVENTS_SECRET (unset = Wompi off) -> wompi/config.ts
 //
 // Boot checks, run when this module loads:
@@ -152,6 +153,10 @@ export const env = {
       WIFI_GUEST_MASTER_KEY: process.env.WIFI_GUEST_MASTER_KEY,
       RADIUS_REST_SECRET: process.env.RADIUS_REST_SECRET,
     };
+  },
+  /** M72 master key (32+ chars): derives the per-tenant document key and blind-index pepper. Unset = worker routes 503. */
+  get WORKER() {
+    return { WORKER_DOC_MASTER_KEY: process.env.WORKER_DOC_MASTER_KEY };
   },
   /** Wompi keys and mode as a plain record; loadWompiConfigFromEnv takes it as an injectable source. */
   get WOMPI() {
