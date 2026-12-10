@@ -191,6 +191,10 @@ export function createConvivenciaService(deps: ServiceDeps) {
 			return policy.buildFineChargeProposal(s, pack);
 		},
 
+		get(coPropertyId: string, caseId: string): Promise<CaseState | null> {
+			return repo.get(coPropertyId, caseId);
+		},
+
 		events(coPropertyId: string, caseId: string) {
 			return repo.listEvents(coPropertyId, caseId);
 		},
