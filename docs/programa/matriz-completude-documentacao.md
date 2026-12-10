@@ -13,10 +13,9 @@ Leyenda: **Completo** | **Parcial** | **Ausente**
 | M6 | product/modulo-comunicaciones.md | **Completo** (`source_of_truth: main`) |
 | M7 | product/modulo-reservas.md | **Completo** (`source_of_truth: main`) |
 | M11 | product/modulo-personal-colaboradores.md | **Completo** (OT M11 + personal; CHRO profundiza RH en debate paralelo) |
-| M11 | product/modulo-personal-colaboradores.md | Parcial (OT en OPS-WF05 + departamento) |
-| M15 | product/modulo-patrimonio-activos.md | **Completo** (ex-renumeración G0-1) |
-| M16 | product/modulo-proveedores-contratos.md | **Completo** |
-| M17 | product/modulo-operacion-multi-sede.md | **Completo** |
+| M23 | product/modulo-patrimonio-activos.md | **Completo** (ex-M15 antes de G0-1) |
+| M24 | product/modulo-proveedores-contratos.md | **Completo** (ex-M16 antes de G0-1) |
+| M14 ext. | product/modulo-operacion-multi-sede.md | **Completo** (ex-M17 antes de G0-1) |
 
 ## Programa / departamentos
 
@@ -28,7 +27,7 @@ Leyenda: **Completo** | **Parcial** | **Ausente**
 | programa/modelo-clientes-dashboards-integrados.md | Completo |
 | programa/wireframes-texto-ops-wf.md | Completo |
 | programa/wireframes-texto-j1-j6.md | Completo |
-| programa/catalogo-modulos.md | Sync main M1–M31 + M15–M17 |
+| programa/catalogo-modulos.md | Sync main M1–M48 (limpieza 2026-12-09) |
 
 ## Colisión G0-1 resuelta (doc)
 
@@ -43,7 +42,7 @@ Leyenda: **Completo** | **Parcial** | **Ausente**
 | Tema | Estado |
 | --- | --- |
 | CSO OPS-WF01 + debate-cso.md | Parcial |
-| Gate código CEO | Bloqueado |
+| Gate código CEO | Liberado — gate 4 (ver acta-gate-4-e0-codigo) |
 
 ## Legenda
 

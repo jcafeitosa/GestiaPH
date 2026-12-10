@@ -1,6 +1,6 @@
 # M7 Reservas de zonas comunes: spec técnica
 
-Status de evidência: `fixture` (rotas HTTP reais com persistência em memória; sem tabela de reservas).
+Status de evidência: `parcial`. Áreas comuns e reservas persistidas em Postgres, com checagem de capacidade e sobreposição sob lock (migration `apps/api/db/migrations/0013_operations_tenant_tables.sql`, tabela `common_area` e `reservation` com RLS por `coproperty_id`; acesso via `apps/api/src/modules/operations/store.ts` em transação de tenant; isolamento coberto por `apps/api/src/modules/operations/tenant-isolation.test.ts`, verificado em Postgres limpo em 2026-12-09: 286 pass, 0 fail). Seed de desenvolvimento em `seedOperationsFixtures`. Sem as regras de negócio da spec: ver seções 4 e 9.
 Status de preparação: `bloqueado` (gates G-TENANT, G-HW-OEM, G-OPS abertos; decisões pendentes CEO: D-1 (com CFO), D-2, D-3, D-4, D-5, D-8; `aceita`: D-6, D-7).
 
 Jurisdição aplicável: `CO` (`country_code` = `CO`). Expansão prevista: América Latina exceto Brasil (fora do sistema, D-O1); ver README, seção «Jurisdição (multi-país)».
