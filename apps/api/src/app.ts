@@ -32,7 +32,13 @@ import {
   handleVoteApproval,
 } from "./modules/governance/handlers.ts";
 import { handleMonthClose } from "./modules/finance/handlers.ts";
-import { handleListParcelsByUnit, handleRegisterParcel } from "./modules/operations/parcel-handlers.ts";
+import {
+  handleDeliverParcel,
+  handleListParcelsByUnit,
+  handleNotifyParcel,
+  handleRegisterParcel,
+  handleReturnParcel,
+} from "./modules/operations/parcel-handlers.ts";
 import {
   handleChangePqrsStatus,
   handleCreatePqrs,
@@ -169,7 +175,7 @@ const ROUTE_LIST = {
     pqrs: "GET|POST /v1/pqrs, GET /v1/pqrs/:id, PATCH /v1/pqrs/:id/status",
     sac: "GET /v1/sac/tickets",
     porteria: "GET /v1/porteria/visitors",
-    parcels: "GET /v1/parcels/pending, GET /v1/parcels/by-unit, POST /v1/parcels",
+    parcels: "GET /v1/parcels/pending, GET /v1/parcels/by-unit, POST /v1/parcels, POST /v1/parcels/:id/notify, PATCH /v1/parcels/:id/deliver, PATCH /v1/parcels/:id/return",
     commonAreas: "GET /v1/common-areas",
     reservations: "GET|POST /v1/reservations",
     workforceTasks: "GET /v1/workforce/tasks",
@@ -293,6 +299,9 @@ export function createApp() {
     .post("/v1/parcels", async ({ request }) =>
       handleRegisterParcel(request),
     )
+    .post("/v1/parcels/:id/notify", async ({ request, params }) => handleNotifyParcel(request, params.id))
+    .patch("/v1/parcels/:id/deliver", async ({ request, params }) => handleDeliverParcel(request, params.id))
+    .patch("/v1/parcels/:id/return", async ({ request, params }) => handleReturnParcel(request, params.id))
     .get("/v1/common-areas", async ({ request }) =>
       handleListCommonAreas(request),
     )

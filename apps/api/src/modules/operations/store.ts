@@ -1,7 +1,10 @@
 import { and, eq, gt, inArray, lt, max, notInArray, sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
+import { appendEvents, type NewEvent } from "../../events/event-store.ts";
 import {
   commonArea,
+  coproperties,
+  eventStore,
   obligation,
   parcel,
   parcelEvent,
@@ -239,7 +242,7 @@ function toVisitor(row: typeof visitorLog.$inferSelect): VisitorLog {
   };
 }
 
-function toParcel(row: typeof parcel.$inferSelect): ParcelPending {
+export function toParcel(row: typeof parcel.$inferSelect): ParcelPending {
   return {
     id: row.id,
     copropertyId: row.copropertyId,
@@ -660,6 +663,9 @@ export function insertParcel(
         actorUserId: ctx.userId,
         occurredAt: now,
       });
+      await appendParcelDomainEvents(tx, ctx, id, [
+        { type: PARCEL_EVENT_TYPES.received, payload: parcelPayload(ctx, id, input.unitId, now) },
+      ]);
       return { kind: "created", parcel: toParcel(row) };
     }
 
@@ -670,20 +676,108 @@ export function insertParcel(
   });
 }
 
-/** Fields a custody move may set alongside the status (RN-3 proof and timestamps). Personal data stays out of events. */
+/** Domain event types for the parcel stream (ADR-020 `<contexto>.<agregado>.<fato>.v<n>`). Payloads carry ids and status only (RN-9). */
+export const PARCEL_EVENT_TYPES = {
+  received: "porteria.parcel.received.v1",
+  notified: "porteria.parcel.notified.v1",
+  otpIssued: "porteria.parcel.otp_issued.v1",
+  delivered: "porteria.parcel.delivered.v1",
+  returned: "porteria.parcel.returned.v1",
+} as const;
+
+type ParcelRow = typeof parcel.$inferSelect;
+
+/** Event payload common to every parcel event: ids, unit and instant. No recipient data (RN-9). */
+function parcelPayload(ctx: TenantContext, parcelId: string, unitId: string | null, at: Date, extra: Record<string, unknown> = {}) {
+  return { parcel_id: parcelId, coproperty_id: ctx.copropertyId, unit_id: unitId, occurred_at: at.toISOString(), ...extra };
+}
+
+/**
+ * Appends domain events to the parcel's stream in the caller's transaction (event_store, ADR-024). The stream version is
+ * read in the same transaction; the status compare-and-set in transitionParcel is what serialises concurrent moves.
+ */
+async function appendParcelDomainEvents(tx: DbTx, ctx: TenantContext, parcelId: string, events: NewEvent[]): Promise<void> {
+  const [property] = await tx
+    .select({ countryCode: coproperties.countryCode })
+    .from(coproperties)
+    .where(eq(coproperties.id, ctx.copropertyId))
+    .limit(1);
+  if (!property) throw new Error("parcel event: coproperty not found");
+  const streamId = `parcel:${parcelId}`;
+  const [current] = await tx
+    .select({ current: max(eventStore.streamVersion) })
+    .from(eventStore)
+    .where(and(eq(eventStore.copropertyId, ctx.copropertyId), eq(eventStore.streamId, streamId)));
+  await appendEvents(tx, {
+    copropertyId: ctx.copropertyId,
+    countryCode: property.countryCode,
+    streamId,
+    expectedVersion: Number(current?.current ?? 0),
+    events: events.map((e) => ({ ...e, actorUserId: ctx.userId })),
+  });
+}
+
+/** Parcel row for custody checks (state, OTP hash and expiry, attempt counter). Another coproperty's id reads as absent. */
+export function findParcelForCustody(ctx: TenantContext, parcelId: string): Promise<ParcelRow | undefined> {
+  return withTenantContext(ctx, async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(parcel)
+      .where(and(eq(parcel.copropertyId, ctx.copropertyId), eq(parcel.id, parcelId)))
+      .limit(1);
+    return row;
+  });
+}
+
+/** The custody event already written under this Idempotency-Key (deliver and return), if any. */
+export function findCustodyEventByKey(
+  ctx: TenantContext,
+  clientEventId: string,
+): Promise<{ parcelId: string; toStatus: string } | undefined> {
+  return withTenantContext(ctx, async (tx) => {
+    const [row] = await tx
+      .select({ parcelId: parcelEvent.parcelId, toStatus: parcelEvent.toStatus })
+      .from(parcelEvent)
+      .where(and(eq(parcelEvent.copropertyId, ctx.copropertyId), eq(parcelEvent.clientEventId, clientEventId)))
+      .limit(1);
+    return row;
+  });
+}
+
+/** Counts one failed OTP attempt and returns the new count. Committed on its own, so a later refusal keeps it. */
+export function recordOtpAttempt(ctx: TenantContext, parcelId: string): Promise<number> {
+  return withTenantContext(ctx, async (tx) => {
+    const [row] = await tx
+      .update(parcel)
+      .set({ otpAttempts: sql`${parcel.otpAttempts} + 1` })
+      .where(and(eq(parcel.copropertyId, ctx.copropertyId), eq(parcel.id, parcelId)))
+      .returning({ attempts: parcel.otpAttempts });
+    return row?.attempts ?? 0;
+  });
+}
+
+/** Fields a custody move may set alongside the status (RN-3 proof, OTP and timestamps). Personal data stays out of events. */
 export type ParcelTransitionPatch = {
   notifiedAt?: Date;
   deliveredAt?: Date;
-  deliveredTo?: string;
+  deliveredToPerson?: string;
   deliveryProofMethod?: "otp" | "signature";
+  signatureRef?: string;
+  otpHash?: string;
+  otpExpiresAt?: Date;
+  /** Plain OTP for the resident. Goes only into the otp_issued domain event; never stored in a row. */
+  otpCode?: string;
+  /** Idempotency-Key of deliver and return (parcel_event.client_event_id). */
+  clientEventId?: string;
+  reason?: "plazo_vencido" | "rechazo" | "otro";
 };
 
 export type ParcelTransitionOutcome = "ok" | "not_found" | "conflict";
 
 /**
- * Compare-and-set status move (`UPDATE ... WHERE status = from`) plus its parcel_event row, in one transaction.
- * `conflict` means the parcel exists but is not in `from` (409 invalid_transition at the HTTP layer). Only the status
- * columns have an UPDATE grant (migration 0068); the trigger refuses transitions outside RN-2.
+ * Compare-and-set status move (`UPDATE ... WHERE status = from`), its parcel_event row and its domain events, in one
+ * transaction. `conflict` means the parcel exists but is not in `from` (409 invalid_transition at the HTTP layer).
+ * Only the custody columns have an UPDATE grant (migration 0068); the trigger refuses transitions outside RN-2.
  */
 export function transitionParcel(
   ctx: TenantContext,
@@ -700,12 +794,16 @@ export function transitionParcel(
         status: to,
         notifiedAt: patch.notifiedAt,
         deliveredAt: patch.deliveredAt,
-        deliveredTo: patch.deliveredTo,
+        deliveredToPerson: patch.deliveredToPerson,
         deliveryProofMethod: patch.deliveryProofMethod,
+        signatureRef: patch.signatureRef,
+        otpHash: patch.otpHash,
+        otpExpiresAt: patch.otpExpiresAt,
       })
       .where(and(eq(parcel.copropertyId, ctx.copropertyId), eq(parcel.id, parcelId), eq(parcel.status, from)))
-      .returning({ id: parcel.id });
-    if (moved.length === 0) {
+      .returning({ id: parcel.id, unitId: parcel.unitId });
+    const row = moved[0];
+    if (!row) {
       const [exists] = await tx
         .select({ id: parcel.id })
         .from(parcel)
@@ -720,7 +818,23 @@ export function transitionParcel(
       toStatus: to,
       actorUserId: ctx.userId,
       occurredAt: now,
+      clientEventId: patch.clientEventId,
+      reason: patch.reason,
     });
+
+    const mainType =
+      to === "notified" ? PARCEL_EVENT_TYPES.notified : to === "delivered" ? PARCEL_EVENT_TYPES.delivered : PARCEL_EVENT_TYPES.returned;
+    const extra: Record<string, unknown> = {};
+    if (patch.reason) extra.reason = patch.reason;
+    if (patch.deliveryProofMethod) extra.proof_method = patch.deliveryProofMethod;
+    const events: NewEvent[] = [{ type: mainType, payload: parcelPayload(ctx, parcelId, row.unitId, now, extra) }];
+    if (patch.otpCode && patch.otpExpiresAt) {
+      events.push({
+        type: PARCEL_EVENT_TYPES.otpIssued,
+        payload: parcelPayload(ctx, parcelId, row.unitId, now, { otp_code: patch.otpCode, otp_expires_at: patch.otpExpiresAt.toISOString() }),
+      });
+    }
+    await appendParcelDomainEvents(tx, ctx, parcelId, events);
     return "ok";
   });
 }
