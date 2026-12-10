@@ -12,6 +12,8 @@ owner: CTO
 
 ## Regras
 
+0. Regra rápida (2026-12-10): a frente pode abrir o PR draft já com o arquivo de migração no número reservado. Só o rebase sobre a `main` e a regeneração do snapshot ficam para a hora do merge, um por vez, na ordem da fila.
+
 1. Uma migração por vez no `main`. Antes do merge, rebase na `main` e regenerar o snapshot do drizzle (o drift guard exige).
 2. `when` cresce de 100000 em 100000 a partir de 1798001000000 (0047).
 3. Número reservado aqui vale até o PR ser mergeado ou fechado. Reserva sem PR aberto em 3 dias é liberada.
@@ -39,9 +41,10 @@ owner: CTO
 | 0062 | 1798002500000 | M9 pagos en línea (thread F3) | reservado |
 | 0063 | 1798002600000 | M13 fiscal y contabilidad (thread F3) | reservado |
 | 0064 | 1798002700000 | proxy_power apoderados (thread F4, dentro de M1/M2; revisão do CTO) | reservado |
-| 0065 | 1798002800000 | próximo livre | — |
+| 0065 | 1798002800000 | M7 FK de unidade em reservation (thread F2, após a 0055) | reservado |
+| 0066 | 1798002900000 | próximo livre | — |
 
-Ordem de merge: 0052 (#189) primeiro, depois 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063 e 0064, cada um só depois do anterior estar na `main`. Quem merge primeiro leva o número; as demais rebaseiam e regeneram o snapshot.
+Ordem de merge: 0052 (#189) primeiro, depois 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064 e 0065, cada um só depois do anterior estar na `main`. Quem merge primeiro leva o número; as demais rebaseiam e regeneram o snapshot.
 
 ## Primitiva compartilhada: relay do outbox
 
