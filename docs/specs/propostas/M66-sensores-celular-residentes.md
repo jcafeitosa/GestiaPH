@@ -244,6 +244,7 @@ Decisões tomadas pelo coordenador como CEO delegado (revogáveis por Julio):
 | D-M66-18 | Limites e horário de silêncio são configuráveis por copropiedad, com aprovação do consejo. | Reglamento e norma de ruído variam por condomínio. |
 | D-M66-19 | PQRS só com consentimento do residente que reporta, e só com o dado dele. | Não usar dado de terceiros sem base. |
 | D-M66-20 | Sensores fixos de ruído via MQTT nos pontos de maior incidência, como complemento contínuo ao celular. | Cobertura confiável; viés do celular. |
+| D-M66-21 | Sensores fixos em elevadores (vibração, ruído agregado, temperatura da casa de máquinas, paradas agregadas) entram no roadmap como fase futura, após a fase 3. Aprovado por Julio em 2026-12-10. | Maior confiabilidade para manutenção; sem identificação de usuários. Revogável por Julio. |
 
 ---
 
@@ -308,6 +309,15 @@ Base legal verificada em fontes oficiais (Función Pública e Cancillería, 2026
 **Fase 3 (sensores fixos via MQTT):** piloto em um condomínio com sensores de luz, temperatura, umidade, vibração de bomba e elevador; depende de M12 e G-MQTT-DISPOSITIVOS.
 
 **Fase 4 (BLE de presença agregada):** beacons de área comum; contagem por hora; sem identidade.
+
+**Fase futura (sensores fixos em elevadores, via MQTT):** Julio aprovou em 2026-12-10 incluir sensores nos elevadores no roadmap, como evolução da fase 3. Escopo proposto, a validar com M11 e com a empresa de mantenimiento:
+- Vibração e aceleração da cabina e da casa de máquinas, para detectar anomalias de operação e desgaste antes da falha.
+- Ruído dentro da cabina, só como nível em dB agregado por viagem ou por hora, sem áudio e sem captura de conversa.
+- Temperatura e umidade da casa de máquinas, para prever superaquecimento.
+- Estado de porta e paradas por andar, em contagem agregada, sem identificação de quem usa o elevador.
+- Sismo: a cabina pode servir de sensor de vibração correlacionado com o feed do SGC, sem substituir o alerta oficial.
+- Restrições: sensor dentro de cabina exige aprovação técnica de segurança e do fabricante do elevador (NTC e reglamentos de ascensores `[verificar]`), sem interferência com o controlador. Instalação só por técnico habilitado, com decisão de assembleia para áreas comuns (P5).
+- Privacidade: mesma regra de D-M66-16 e D-M66-17. Nenhum dado identifica pessoa nem viagem individual. Retenção de agregados conforme seção 8.
 
 Recomendação: começar a fase 3 em paralelo à fase 1. Sensor fixo é o que entrega dados confiáveis; o celular entrega evidência e cobertura.
 
