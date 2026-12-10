@@ -9,6 +9,7 @@
     "test": "bun test",
     "seed": "bun src/db/seed.ts",
     "db:migrate": "bun src/db/migrate.ts",
+    "db:check-snapshots": "DATABASE_URL=postgres://check:check@localhost:5432/check drizzle-kit check",
     "lint": "biome lint ./src",
     "typecheck": "tsc --noEmit"
   },
@@ -20,7 +21,8 @@
     "drizzle-orm": "^0.45.4",
     "elysia": "^1.4.32",
     "livekit-server-sdk": "2.20.2",
-    "nodemailer": "^10.6.5"
+    "nodemailer": "^10.6.5",
+    "web-push": "4.0.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

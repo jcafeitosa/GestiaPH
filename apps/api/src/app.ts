@@ -23,6 +23,7 @@ import { runInRequestTx } from "./tenant/rls.ts";
 import { handleMintCallToken } from "./livekit/handlers.ts";
 import { handleRecordingConsent, handleRecordingStart } from "./livekit/recording-handlers.ts";
 import { handleListWalkieChannels } from "./livekit/walkie-channels.ts";
+import { handleRaiseSecurityAlert } from "./security/alert-handlers.ts";
 import { handleAcceptInvitation, handleCreateInvitation } from "./tenant/invitations.ts";
 import { handleCouncilDashboardSummary } from "./modules/council/handlers.ts";
 import {
@@ -72,6 +73,38 @@ import {
   handleSuspendClient,
 } from "./modules/platform/clients.ts";
 import {
+  handleContactReveal,
+  handleCreateProposal,
+  handleListProposals,
+  handleSetProposalStatus,
+} from "./modules/platform/sales-proposals.ts";
+import {
+  handleCreateLead,
+  handlePipeline,
+  handleSetLeadStage,
+  handleWinLead,
+} from "./modules/platform/sales.ts";
+import {
+  handleChecklistItem,
+  handleGetRun,
+  handleReady,
+  handleRetryStep,
+  handleStartRun,
+} from "./modules/platform/onboarding.ts";
+import {
+  handleHealth,
+  handleMoveIncident,
+  handleOpenIncident,
+  handleRetryJob,
+  handleSetFlag,
+} from "./modules/platform/ops.ts";
+import {
+  handleCreditNote,
+  handleIssueInvoice,
+  handleListInvoices,
+  handleMrr,
+} from "./modules/platform/billing.ts";
+import {
   handleCreatePerson,
   handleCreateUnit,
   handleListPersons,
@@ -88,6 +121,14 @@ import {
   handleListOncallContacts,
   handleUpdateOncallContact,
 } from "./modules/oncall/handlers.ts";
+import {
+  handleChangeWifiPassword,
+  handleCreateWifiCredential,
+  handleGuestPasswordWidget,
+  handleListWifiCredentials,
+  handleRevokeWifiCredential,
+} from "./modules/wifi/handlers.ts";
+import { handleRadiusAuthorize } from "./modules/wifi/radius-handlers.ts";
 
 const wompiConfig = getWompiConfig();
 
@@ -215,6 +256,7 @@ export function createApp() {
     .get("/v1/calls/walkie/channels", async ({ request }) => runInRequestTx(() => handleListWalkieChannels(request)))
     .post("/v1/calls/recording/consent", async ({ request }) => runInRequestTx(() => handleRecordingConsent(request)))
     .post("/v1/calls/recording/start", async ({ request }) => runInRequestTx(() => handleRecordingStart(request)))
+    .post("/v1/security/alerts", async ({ request }) => runInRequestTx(() => handleRaiseSecurityAlert(request)))
     .get("/v1/pqrs", async ({ request }) => runInRequestTx(() => handleListPqrs(request)))
     .post("/v1/pqrs", async ({ request }) => runInRequestTx(() => handleCreatePqrs(request)))
     .get("/v1/pqrs/:id", async ({ request, params }) => runInRequestTx(() => handleGetPqrs(request, params.id)))
@@ -262,6 +304,18 @@ export function createApp() {
     .post("/v1/security/incidents", async ({ request }) =>
       handleCreateSecurityIncident(request),
     )
+    .get("/v1/wifi/credentials", async ({ request }) => runInRequestTx(() => handleListWifiCredentials(request)))
+    .post("/v1/wifi/credentials", async ({ request }) => runInRequestTx(() => handleCreateWifiCredential(request)))
+    .put("/v1/wifi/credentials/:id/password", async ({ request, params }) =>
+      runInRequestTx(() => handleChangeWifiPassword(request, params.id)),
+    )
+    .delete("/v1/wifi/credentials/:id", async ({ request, params }) =>
+      runInRequestTx(() => handleRevokeWifiCredential(request, params.id)),
+    )
+    .post("/v1/internal/radius/:coproperty_id/authorize", async ({ request, params }) =>
+      runInRequestTx(() => handleRadiusAuthorize(request, params.coproperty_id)),
+    )
+    .get("/v1/wifi/guest-password", async ({ request }) => runInRequestTx(() => handleGuestPasswordWidget(request)))
     .get("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleListOncallContacts(request)))
     .post("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleCreateOncallContact(request)))
     .patch("/v1/oncall-contacts/:id", async ({ request, params }) =>
@@ -274,8 +328,32 @@ export function createApp() {
       handleListPlatformCoproperties(request),
     )
     .get("/v1/platform/finance/coproperties", async ({ request }) => handleFinanceCoproperties(request))
+    .post("/v1/platform/sales/leads", async ({ request }) => handleCreateLead(request))
+    .patch("/v1/platform/sales/leads/:id/stage", async ({ request, params }) => handleSetLeadStage(request, params.id))
+    .post("/v1/platform/sales/leads/:id/won", async ({ request, params }) => handleWinLead(request, params.id))
+    .get("/v1/platform/sales/pipeline", async ({ request }) => handlePipeline(request))
+    .post("/v1/platform/sales/leads/:id/proposals", async ({ request, params }) => handleCreateProposal(request, params.id))
+    .get("/v1/platform/sales/leads/:id/proposals", async ({ request, params }) => handleListProposals(request, params.id))
+    .patch("/v1/platform/sales/proposals/:id/status", async ({ request, params }) => handleSetProposalStatus(request, params.id))
+    .post("/v1/platform/sales/leads/:id/contact-reveal", async ({ request, params }) => handleContactReveal(request, params.id))
+    .post("/v1/platform/onboarding/runs", async ({ request }) => handleStartRun(request))
+    .get("/v1/platform/onboarding/runs/:id", async ({ request, params }) => handleGetRun(request, params.id))
+    .post("/v1/platform/onboarding/runs/:id/steps/:code/retry", async ({ request, params }) =>
+      handleRetryStep(request, params.id, params.code))
+    .post("/v1/platform/onboarding/runs/:id/checklist/:item", async ({ request, params }) =>
+      handleChecklistItem(request, params.id, params.item))
+    .post("/v1/platform/onboarding/runs/:id/ready", async ({ request, params }) => handleReady(request, params.id))
+    .get("/v1/platform/ops/health", async ({ request }) => handleHealth(request))
+    .post("/v1/platform/ops/incidents", async ({ request }) => handleOpenIncident(request))
+    .patch("/v1/platform/ops/incidents/:id", async ({ request, params }) => handleMoveIncident(request, params.id))
+    .patch("/v1/platform/ops/flags/:key", async ({ request, params }) => handleSetFlag(request, params.key))
+    .post("/v1/platform/ops/jobs/:code/retry", async ({ request, params }) => handleRetryJob(request, params.code))
     .get("/v1/platform/clients", async ({ request }) => handleListClients(request))
     .get("/v1/platform/clients/:id", async ({ request, params }) => handleGetClient(request, params.id))
+    .get("/v1/platform/finance/invoices", async ({ request }) => handleListInvoices(request))
+    .post("/v1/platform/finance/invoices", async ({ request }) => handleIssueInvoice(request))
+    .post("/v1/platform/finance/credit-notes", async ({ request }) => handleCreditNote(request))
+    .get("/v1/platform/finance/mrr", async ({ request }) => handleMrr(request))
     .post("/v1/platform/clients/:id/suspend", async ({ request, params }) => handleSuspendClient(request, params.id))
     .post("/v1/platform/clients/:id/reactivate", async ({ request, params }) =>
       handleReactivateClient(request, params.id),

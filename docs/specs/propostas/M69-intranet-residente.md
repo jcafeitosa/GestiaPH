@@ -17,7 +17,7 @@ Entra (proposta):
 - **Eventos y agendas:** calendário da copropiedad (asambleas, mantenimientos, reuniones, eventos sociales), reservas de zonas comuns (M7) e exportação ICS / integração com Google Calendar (M38).
 - **Transparencia y prestación de cuentas en tiempo real:** estado de cartera agregada, ejecución presupuestal, cierre mensual e fondos, a partir de M32 e M35, sempre com estado de publicação (`borrador`, `publicado`, `aprobado por asamblea`) e sem dados pessoais de outros residentes.
 - **Notificaciones:** in-app, e-mail e push (quando a app de residentes estiver em loja), com preferências por tipo. Todas as notificações administrativas seguem a janela de contato de M6 e de G-LEGAL-COMMS-HORARIO.
-- **Marketplace de prestadores cadastrados:** catálogo de prestadores com verificação documental e reseñas, sobre M24/M43 e M30 (seção 3).
+- **Marketplace de prestadores cadastrados:** vista de prestadores que **consome o M27 (vitrina) por API**, com vetting em M24/M43 e catálogo aprovado em M30. A intranet não tem modelo próprio de prestadores nem de reseñas (seção 3).
 - **Clasificados:** (a) área exclusiva para venda e aluguel de apartamentos, restrita a residentes e proprietários da copropiedad; (b) área para venda de objetos e serviços entre residentes, habilitada só quando o reglamento permitir (seção 4).
 - **Cursos:** LMS-lite com cursos para residentes (convivencia, seguridad y evacuación, uso de áreas comunes), cursos de prestadores cadastrados e da administradora, certificados quando aplicável e cursos gratuitos ou pagos (seção 1.1).
 - **Centro documental:** todos os documentos da copropiedad disponíveis conforme o rol: actas, reglamento/regimento, manuales, políticas, seguros e estados financieros, com versionamento, busca e acesso por papel (seção 1.2).
@@ -108,7 +108,7 @@ Leitura: as duas plataformas usam a Impact como rede. Rakuten não aparece nas p
 
 ## 2. Bloqueios
 
-- G-TENANT: RLS com `FORCE` e teste cross-tenant em toda tabela nova (conteúdo, eventos, reseñas, anúncios, mensagens de moderação).
+- G-TENANT: RLS com `FORCE` e teste cross-tenant em toda tabela nova (conteúdo, eventos, anúncios, mensagens de moderação).
 - G-LEGAL-COMMS-HORARIO: janela de contato (PA-73 a PA-75) para notificações e avisos operativos.
 - G-MARKETPLACE e G-ADS: abertos (já citados em M27, M28, M29, M30).
 - G-IA: avaliação de risco, provedor e retenção antes de qualquer IA (seção 8).
@@ -117,19 +117,27 @@ Leitura: as duas plataformas usam a Impact como rede. Rakuten não aparece nas p
 
 ---
 
-## 3. Prestadores cadastrados: vetting e reseñas
+## 3. Prestadores cadastrados: consumo do M27
 
-Base: M24 (proveedores, `vendors`), M43 (portal do prestador) e M30 (catálogo aprovado no app residente, modelo Capa B, sem revenue share nesta fase).
+**Decisão do CEO (2026-12-10):** a **fonte única de prestadores e de reseñas é o M27** (vitrina de profesionales). O M69 **não cria** modelo próprio de prestadores, de verificação nem de reseñas, para não duplicar o M27 e não contradizer a D-14 do M27 (sem reputação externa aberta, estado `pendente CEO`). A intranet é uma superfície de leitura e de entrada de pedidos sobre o M27.
 
-Acrescentado por esta proposta:
-- **Verificação (vetting)** em camadas, com estado por documento: identidade e representante legal, RUT, certificado de existência ou matrícula mercantil, seguridad social e parafiscales quando aplicável, licencias específicas da categoria (ex.: técnicos com RETIE) e seguro de responsabilidade civil quando o reglamento exigir. A validação é registrada por revisor humano. O sistema não afirma certificação que não exista (PA-13, PA-21).
-- **Ficha pública** com categoria, área de atuação, documentos verificados (com data de validade), tarifas indicativas e garantias oferecidas (Ley 1480, art. 29 `[a verificar]` para informação ao consumidor).
-- **Reseñas** só de residentes que contrataram o prestador por um pedido registrado na copropiedad (registro de ordem ou reserva). Uma reseña por ordem. Texto e nota são moderados antes de publicar (seção 6). O prestador pode responder uma vez.
-- **Nota agregada** com contagem mínima (ex.: 5 reseñas) antes de exibir média, para evitar manipulação com poucos votos.
-- **Suspensão** por queixas repetidas, com vínculo opcional a M25 e registro de auditoria. Sem perda de dados de reseñas já publicadas sem decisão motivada.
+Base: M27 (vitrina e reseñas), M24 (proveedores, `vendors`), M43 (portal do prestador) e M30 (catálogo aprovado no app residente, modelo Capa B, sem revenue share nesta fase).
+
+**O que a intranet faz:**
+- Lista e busca prestadores lendo a projeção pública do M27 (`vitrine_public_listing`, sem PII, com `aggregate_rating` e badge de "registrado en conjunto"). Nenhuma cópia local de dados de prestador ou de nota.
+- Mostra a ficha, documentos verificados e reseñas **pela API do M27**. Escrita de reseña (quem pode avaliar, vínculo por ordem, moderação, resposta do prestador, nota mínima, suspensão) segue as regras do M27 e não é redefinida aqui.
+- Cada copropiedad liga ou desliga a categoria e a exibição na intranet por `reglamento_rule` (seção 6); a aprovação do prestador para o conjunto continua no M27/M30.
+- A intranet registra, no lado do residente, apenas o **pedido de contato ou de serviço** feito a partir da ficha (necessário para o M27 comprovar vínculo na reseña), por evento consumido pelo M27.
+
+**Dependências e lacunas a resolver com o M27 (não decididas aqui):**
+- A D-14 do M27 (avaliação pública aberta) está `pendente CEO`. Enquanto estiver pendente, a intranet exibe só o que o M27 expuser (hoje: agregado e badge) e não adiciona avaliação aberta.
+- O contrato de API de leitura de reseñas e de envio do evento de pedido deve ser definido no M27. Este documento só registra a necessidade.
+- Verificação (vetting) documental, ficha pública e suspensão são do M27/M24, com os mesmos cuidados de PA-13 e PA-21 (sem afirmar certificação que não exista).
+
+**Regra mantida na intranet:**
 - **Comunicação do prestador:** qualquer contato comercial iniciado pelo prestador com residente é contato comercial da Ley 2300 (art. 5 `[a verificar]`) e segue as janelas de PA-74. Contato iniciado pelo residente não tem essa restrição.
 
-Riscos específicos: falsas reseñas, conflito de interesse do consejo com um prestador, e prestador que usa a base de residentes para venda. Mitigações: vínculo por ordem, bloqueio de prestador que tenha vínculo com membro do consejo sem declaração (campo de declaração de conflito, não decisão automática), e proibição de exportar lista de residentes.
+**Riscos:** prestador que usa a base de residentes para venda e conflito de interesse do consejo com um prestador. Mitigações: contato mediado pela plataforma, proibição de exportar lista de residentes e campo de declaração de conflito (não decisão automática), definidos no M27.
 
 ---
 
@@ -190,7 +198,7 @@ Base: Ley 1581 de 2012 e Decreto 1377 de 2013. Texto lido em fontes verificadas,
 - **Finalidade e autorização prévia** para cada tipo de dado (PA-32, art. 4 b/c e art. 9). Uso de nome e unidade para publicar nas áreas da intranet tem finalidade declarada no aviso de privacidade.
 - **Minimização:** telefone, e-mail e número de documento não aparecem em listagens. O contato é mediado.
 - **Dados sensíveis** (menores, biometria, saúde, geolocalização precisa): fora desta proposta. Menores: sem perfil (PA-53). Localização de geofence para avisos de presença depende de G-DPA-GEO.
-- **Retenção:** conteúdo publicado pelo prazo de vigência e arquivo da copropiedad; reseñas enquanto o prestador estiver ativo mais o prazo de prescrição `[a verificar]`; logs de moderação conforme PA-31 (12 meses, sem prazo legal no texto) e PA-39 para conteúdo de IA (90 dias).
+- **Retenção:** conteúdo publicado pelo prazo de vigência e arquivo da copropiedad; dados de prestador e reseñas seguem a retenção definida no M27; logs de moderação conforme PA-31 (12 meses, sem prazo legal no texto) e PA-39 para conteúdo de IA (90 dias).
 - **Transferência:** processamento na Colômbia ou região adequada. Envio a provedor de IA fora do país exige autorização expressa do titular (PA-64, Ley 1581 art. 26), o que não se aplica por DPA sozinho.
 - **Direitos do titular:** consulta, correção e supressão pelo canal da intranet, com prazos da Ley 1581 `[a verificar]`.
 - **Imagens:** sem rostos de terceiros sem autorização (PA-51). Fotos de unidade em anúncio precisam de consentimento do titular da unidade.
@@ -206,7 +214,7 @@ Escopo inicial (fase 5):
 - **Assistente com fontes:** responde perguntas sobre normas, horários, contactos, documentos publicados e calendário, sempre com citação do item de origem. Sem fonte, responde que não encontrou.
 - **Dados pessoais só do próprio residente**, filtrados por RLS no momento da consulta, com registro de uso.
 - **Resumo de actas e comunicados** com link para o texto aprovado. O texto aprovado prevalece sobre o resumo.
-- **Rascunho de PQRS** (M5) e de reseña, sempre revisado pelo residente antes de enviar.
+- **Rascunho de PQRS** (M5) e de reseña (enviada ao M27), sempre revisado pelo residente antes de enviar.
 
 Proibido na IA da intranet:
 - Decisão individual de sanção, acesso, cobrança ou score (ver M58 e M25).
@@ -239,7 +247,7 @@ Regra comum: receita que venha de áreas comuns ou de publicidade ao conjunto pr
 | 0. Validação | Protótipo clicável com 3 copropiedades-piloto, sem dados reais. Teste de permissões por rol e de moderação. | G-INTRANET | Entrevistas com consejo e admin; decisão de avanço. |
 | 1. Informação | Novedades, comunicados, contactos, normas, documentos publicados, notificações in-app e e-mail. | G-TENANT, G-LEGAL-COMMS-HORARIO | Uso mensal por residente e taxa de leitura de comunicados. |
 | 2. Eventos y transparencia | Agenda, ICS, reservas (M7), painéis de cierre e rendición (M32, M35). | G-TENANT, G-OBS-DASHBOARD | Cierres publicados no prazo; zero dado pessoal em painéis. |
-| 3. Marketplace | Prestadores com vetting, reseñas moderadas, categorias (M24, M30). | G-MARKETPLACE, G-REGLAMENTO-REGLAS | Número de prestadores verificados; taxa de reseñas válidas. |
+| 3. Marketplace | Vista de prestadores consumindo a API do M27 (listagem, ficha, reseñas) e pedido de contato registrado; sem modelo próprio. | G-MARKETPLACE, M27 pronto ou API disponível, G-REGLAMENTO-REGLAS | Pedidos de contato por 100 residentes; zero dado de prestador duplicado na intranet. |
 | 3b. Cursos | LMS-lite gratuito (cursos da copropiedad e de prestadores aprovados); pago só após G-PAY. | G-TENANT, G-CURSOS `[proposto]`, G-PAY (só para pagos) | Taxa de conclusão de cursos obrigatórios; zero certificado sem fonte. |
 | 3b2. Trilhas com afiliados | Cursos externos da Coursera e da Udemy em trilhas curadas; sem ingestão automática da Udemy até confirmação de API. | G-AFILIADOS, G-CURSOS, G-TENANT | Taxa de cliques por trilha; zero PII enviado a fornecedor; divulgação presente em 100% dos links. |
 | 3c. Centro documental | Publicação de actas, reglamento e demais documentos com versão, busca e rol. Pode vir antes do marketplace. | G-TENANT, G-INTRANET | Documentos vigentes publicados no prazo; zero vazamento entre roles em teste. |
@@ -258,7 +266,7 @@ Decisões `D-n` (recomendação entre parênteses):
 - **D-1** Clasificados de inmuebles abrem para não residentes? (não; só residentes e proprietários).
 - **D-2** Marketplace processa pagamento na fase 3? (não; pagamento fora da plataforma).
 - **D-3** Locação de curta duração: habilitar por padrão? (não; só se o reglamento ativar a regra).
-- **D-4** Reseñas identificadas ou anônimas para o consejo? (identificadas para o administrador; públicas com nome do residente abreviado, mais apelido opcional).
+- **D-4** Reseñas identificadas ou anônimas, avaliação aberta e reputação externa: **decididas no M27 (D-14)**, não neste documento.
 - **D-5** Assistente de IA usa dados pessoais do residente na fase 5? (só do próprio residente, com RLS).
 - **D-6** Notificação de prestador a residente é contato comercial? (sim, aplica Ley 2300 `[PENDENTE-ASESOR]`).
 - **D-8** Repasse de comissão de afiliado à administradora: 0% por padrão; se houver, percentual fixo em contrato com divulgação ao consejo (recomendação: 0% na fase 3b2). `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`
@@ -272,8 +280,8 @@ Todas as decisões acima estão em `pendente CEO`, com recomendação registrada
 ## 12. Perguntas abertas
 
 - P1: a copropiedad pode exigir que o prestador seja residente, ou isso é discriminação? Pedir parecer `[PENDENTE-ASESOR]`.
-- P2: prazo de retenção de reseñas e de anúncios após o fim da vigência. Sem fonte no texto lido.
-- P3: Ley 1480 e Ley 2300 aplicam-se às reseñas e às comunicações de prestador exatamente como descrito? Ler texto oficial antes da fase 3.
+- P2: prazo de retenção de anúncios após o fim da vigência (reseñas: M27). Sem fonte no texto lido.
+- P3: Ley 2300 aplica-se às comunicações de prestador exatamente como descrito? Ler texto oficial antes da fase 3. A Ley 1480 sobre reseñas fica no M27.
 - P4: o modelo de consejo com acesso a painel de moderação cria conflito quando um membro é prestador? Tratar com declaração (seção 3) ou regra mais dura.
 
 ---
@@ -282,7 +290,7 @@ Todas as decisões acima estão em `pendente CEO`, com recomendação registrada
 
 1. **Vazamento entre copropiedades** em buscas, anúncios e IA. Mitigação: RLS `FORCE`, teste cross-tenant obrigatório em cada fase (G-TENANT).
 2. **Uso da base de residentes para venda ou assédio.** Mitigação: minimização, contato mediado, proibição de exportação.
-3. **Reseñas falsas ou manipulação de nota.** Mitigação: vínculo por ordem, mínimo de reseñas, revisão humana.
+3. **Reseñas falsas ou manipulação de nota.** Risco tratado no M27 (fonte única); a intranet só exibe o que o M27 expõe.
 4. **Conflito entre regra da plataforma e reglamento real.** Mitigação: regras como dado com fonte (`source_clause`) e vigência.
 5. **Dependência de jurisprudência e de lojas de app** para push e privacidade (G-MOBILE-STORE).
 6. **Dependência de termos de afiliado de terceiros** (Impact, Coursera, Udemy): mudança de comissão, restrição de link ou ausência de API. Mitigação: `affiliate_program.verified_at`, revisão mensal e curadoria manual como caminho padrão.
@@ -305,7 +313,7 @@ Todas as decisões acima estão em `pendente CEO`, com recomendação registrada
 - M69-2: `reglamento_rule` e motor de regras de moderação em três camadas.
 - M69-3: eventos e ICS sobre M7 e M67.
 - M69-4: painel de transparência alimentado por eventos de M35 e M32.
-- M69-5: vetting de prestador e reseñas com nota agregada mínima.
+- M69-5: vista de prestadores sobre a API do M27 e evento de pedido de contato (sem modelo próprio).
 - M69-6: clasificados de inmuebles com vínculo comprovado por unidade.
 - M69-7: clasificados internos com regra ativa.
 - M69-8: assistente de IA com fontes e RLS por usuário.

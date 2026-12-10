@@ -8,6 +8,7 @@ export const Role = {
   PLATFORM_SUPPORT: "platform_support",
   PLATFORM_FINANCE: "platform_finance",
   PLATFORM_COMPLIANCE: "platform_compliance",
+  PLATFORM_SALES: "platform_sales",
   DIRECTOR: "director",
   ADMIN_PH: "admin_ph",
   ACCOUNTANT: "accountant",
@@ -27,6 +28,10 @@ export type RoleId = (typeof Role)[keyof typeof Role];
 /** es-CO display labels for user-facing copy (invitation e-mail). Keys are exhaustive. */
 export const ROLE_LABEL_ES_CO: Record<RoleId, string> = {
   platform_operator: "Operador de plataforma",
+  platform_support: "Soporte de plataforma",
+  platform_finance: "Finanzas de plataforma",
+  platform_compliance: "Cumplimiento de plataforma",
+  platform_sales: "Equipo comercial",
   director: "Director",
   admin_ph: "Administrador PH",
   accountant: "Contador",
@@ -39,9 +44,6 @@ export const ROLE_LABEL_ES_CO: Record<RoleId, string> = {
   staff: "Personal",
   residente: "Residente",
   copropietario: "Copropietario",
-  platform_support: "Soporte de plataforma",
-  platform_finance: "Finanzas de plataforma",
-  platform_compliance: "Cumplimiento de plataforma",
 };
 
 /** DB-D / council shell (M14 + M32 + M36). */
