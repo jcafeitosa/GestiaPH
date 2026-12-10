@@ -118,9 +118,6 @@ jobs:
           --health-retries 10
     env:
       NODE_ENV: test
-      # The API connects as a non-superuser owner, as in production: a superuser bypasses RLS even under FORCE.
-      DATABASE_URL: postgres://gestiaph_owner:gestiaph-ci-owner-ephemeral@127.0.0.1:5432/gestiaph
-      TEST_DATABASE_URL: postgres://gestiaph_owner:gestiaph-ci-owner-ephemeral@127.0.0.1:5432/gestiaph
     steps:
       - uses: actions/checkout@v4
 
@@ -131,13 +128,22 @@ jobs:
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
 
+      # The API connects as a non-superuser owner, as in production: a superuser bypasses RLS even under FORCE.
+      # The owner password is generated per run, masked, and exported for the later steps only.
       - name: Create the non-superuser owner role
         env:
           PGPASSWORD: gestiaph-ci-ephemeral
         run: |
+          set -euo pipefail
+          owner_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$owner_pass"
           psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -c "CREATE ROLE gestiaph_owner LOGIN NOSUPERUSER NOBYPASSRLS CREATEROLE PASSWORD 'gestiaph-ci-owner-ephemeral'" \
+            -c "CREATE ROLE gestiaph_owner LOGIN NOSUPERUSER NOBYPASSRLS CREATEROLE PASSWORD '$owner_pass'" \
             -c "ALTER DATABASE gestiaph OWNER TO gestiaph_owner"
+          url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$url"
+          echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
+          echo "TEST_DATABASE_URL=$url" >> "$GITHUB_ENV"
 
       - name: Apply migrations
         working-directory: apps/api
