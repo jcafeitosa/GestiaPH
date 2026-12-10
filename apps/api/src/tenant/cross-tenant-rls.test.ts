@@ -10,6 +10,7 @@ import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { coproperties, eventStore, managementCompanies, membershipInvitations, units } from "../db/schema.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA } from "./dev-store.ts";
+import { NO_RLS_TENANT_TABLES } from "./no-rls-tables.ts";
 import { ownerTx } from "./owner-write.ts";
 import { enterTenantContext, enterUserContext, type DbTx } from "./rls.ts";
 
@@ -36,6 +37,8 @@ async function asTenantA<T>(fn: (tx: DbTx) => Promise<T>): Promise<T | typeof RO
   }
 }
 
+// Tables in NO_RLS_TENANT_TABLES (no RLS by design, see no-rls-tables.ts) are skipped: their cross-tenant read is the
+// relay's designed ids-only exposure, not a policy gap.
 async function tenantTables(): Promise<string[]> {
   const rows = await db.execute<{ table_name: string }>(sql`
     select c.relname as table_name
@@ -44,7 +47,7 @@ async function tenantTables(): Promise<string[]> {
      where n.nspname = 'public' and c.relkind = 'r'
        and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'coproperty_id' and not a.attisdropped)
      order by 1`);
-  return rows.map((r) => r.table_name);
+  return rows.map((r) => r.table_name).filter((t) => !(t in NO_RLS_TENANT_TABLES));
 }
 
 describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves tenant B", () => {

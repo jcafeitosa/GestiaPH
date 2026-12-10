@@ -1,12 +1,13 @@
 // Outbox relay functions (migration 0072) and the per-tenant relay against a real Postgres (ADR-024, ADR-020 section 3).
 // Runs only when TEST_DATABASE_URL is set and migrations are applied. Fixtures use fresh UUIDs; event_store is
-// append-only, so test rows stay in the table and every run builds its own streams.
+// append-only, so test rows stay in the table and every run builds its own streams. Tests that count pending rows
+// for a tenant create a fresh tenant first, so rows left by other tests do not affect them.
 import { beforeAll, describe, expect, test } from "bun:test";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { coproperties, eventStore, managementCompanies } from "../db/schema.ts";
 import { ownerTx } from "../tenant/owner-write.ts";
-import { type DbTx, RLS_APP_ROLE, withTenantContext } from "../tenant/rls.ts";
+import { type DbTx, enterTenantContext, enterUserContext, RLS_APP_ROLE, withTenantContext } from "../tenant/rls.ts";
 import { appendEvents } from "./event-store.ts";
 import { listTenantsWithPending, relayPendingTenants, TenantScopedOutbox } from "./event-store-outbox.ts";
 import { HandlerRegistry } from "./outbox-relay.ts";
@@ -42,6 +43,14 @@ function asAppRoleNoTenant<R>(fn: (tx: DbTx) => Promise<R>): Promise<R> {
     await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(RLS_APP_ROLE)}`);
     return fn(tx);
   });
+}
+
+/** Rows of event_store_pending_tenant for one tenant, read on the owner connection (the table has no RLS). */
+async function pendingCount(copropertyId: string): Promise<number> {
+  const rows = await db.execute<{ n: number }>(
+    sql`select count(*)::int as n from event_store_pending_tenant where coproperty_id = ${copropertyId}::uuid`,
+  );
+  return Number(rows[0]?.n);
 }
 
 describe.skipIf(!enabled)("outbox relay functions (0072, Postgres)", () => {
@@ -85,6 +94,15 @@ describe.skipIf(!enabled)("outbox relay functions (0072, Postgres)", () => {
         .where(and(eq(eventStore.streamId, streamId), sql`${eventStore.publishedAt} is null`)),
     );
     return rows.length;
+  }
+
+  /** A new coproperty of the test management company, so its pending rows belong to this test alone. */
+  async function newTenant(): Promise<typeof ctxA> {
+    const id = crypto.randomUUID();
+    await ownerTx(id, (tx) =>
+      tx.insert(coproperties).values({ id, managementCompanyId: mcId, displayName: "relay fresh", countryCode: "CO" }),
+    );
+    return { ...ctxA, copropertyId: id };
   }
 
   beforeAll(async () => {
@@ -150,6 +168,109 @@ describe.skipIf(!enabled)("outbox relay functions (0072, Postgres)", () => {
     expect(floored.length).toBeLessThanOrEqual(1);
   });
 
+  test("a tenant's first unpublished event adds the tenant to the pending table", async () => {
+    const fresh = await newTenant();
+    expect(await pendingCount(fresh.copropertyId)).toBe(0);
+    await appendOne(fresh);
+    expect(await pendingCount(fresh.copropertyId)).toBe(1);
+    await appendOne(fresh);
+    expect(await pendingCount(fresh.copropertyId)).toBe(1);
+  });
+
+  test("marking every pending event of a tenant removes it from the pending table", async () => {
+    const fresh = await newTenant();
+    const s1 = await appendOne(fresh);
+    const s2 = await appendOne(fresh);
+    const seqs = [...(await seqsOf(fresh.copropertyId, s1)), ...(await seqsOf(fresh.copropertyId, s2))];
+    expect(seqs.length).toBe(2);
+    await new TenantScopedOutbox(fresh.copropertyId).markPublished(seqs);
+    expect(await pendingCount(fresh.copropertyId)).toBe(0);
+  });
+
+  test("marking some pending events leaves the tenant in the pending table", async () => {
+    const fresh = await newTenant();
+    const s1 = await appendOne(fresh);
+    await appendOne(fresh);
+    const seqs = await seqsOf(fresh.copropertyId, s1);
+    await new TenantScopedOutbox(fresh.copropertyId).markPublished(seqs);
+    expect(await pendingCount(fresh.copropertyId)).toBe(1);
+  });
+
+  test("an append that has not committed yet keeps the tenant listed when another tenant transaction marks", async () => {
+    // Deterministic two-connection interleaving. T1 appends an event and holds its transaction open. T2 marks the
+    // tenant's earlier, committed event. Without the tenant advisory lock, T2's EXISTS would not see T1's uncommitted
+    // event and would delete the pending row, so T1's event would never be relayed.
+    const fresh = await newTenant();
+    const committed = await appendOne(fresh);
+    const committedSeqs = await seqsOf(fresh.copropertyId, committed);
+
+    let releaseT1!: () => void;
+    const t1Hold = new Promise<void>((resolve) => {
+      releaseT1 = resolve;
+    });
+    const uncommittedStream = `coefficient:${crypto.randomUUID()}`;
+    const t1 = db.transaction(async (tx) => {
+      await enterUserContext(tx, fresh.userId);
+      await enterTenantContext(tx, fresh);
+      await appendEvents(tx, {
+        copropertyId: fresh.copropertyId,
+        countryCode: "CO",
+        streamId: uncommittedStream,
+        expectedVersion: 0,
+        events: [{ type: "coefficient.version.drafted.v1", payload: { secret: "race" } }],
+      });
+      await t1Hold;
+    });
+    // Let T1 insert its row first. Then start T2, which waits on the tenant lock if T1 already holds it.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const t2 = new TenantScopedOutbox(fresh.copropertyId).markPublished(committedSeqs);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    releaseT1();
+    await t1;
+    await t2;
+
+    expect(await unpublishedCount(fresh.copropertyId, committed)).toBe(0);
+    expect(await unpublishedCount(fresh.copropertyId, uncommittedStream)).toBe(1);
+    expect(await pendingCount(fresh.copropertyId)).toBe(1);
+  });
+
+  test("gestiaph_app can only SELECT the pending table: INSERT, UPDATE and DELETE are denied", async () => {
+    const privs = await db.execute<{ s: boolean; i: boolean; u: boolean; d: boolean; pub: boolean }>(sql`
+      select has_table_privilege(${RLS_APP_ROLE}, 'event_store_pending_tenant', 'SELECT') as s,
+             has_table_privilege(${RLS_APP_ROLE}, 'event_store_pending_tenant', 'INSERT') as i,
+             has_table_privilege(${RLS_APP_ROLE}, 'event_store_pending_tenant', 'UPDATE') as u,
+             has_table_privilege(${RLS_APP_ROLE}, 'event_store_pending_tenant', 'DELETE') as d,
+             has_table_privilege('public', 'event_store_pending_tenant', 'SELECT') as pub`);
+    expect(privs[0]).toEqual({ s: true, i: false, u: false, d: false, pub: false });
+
+    const fresh = await newTenant();
+    await appendOne(fresh);
+    const ins = await rejectionText(
+      asAppRoleNoTenant((tx) =>
+        tx.execute(sql`insert into event_store_pending_tenant (coproperty_id) values (${fresh.copropertyId}::uuid)`),
+      ),
+    );
+    expect(ins).toContain("permission denied");
+    const upd = await rejectionText(
+      asAppRoleNoTenant((tx) => tx.execute(sql`update event_store_pending_tenant set pending_since = now()`)),
+    );
+    expect(upd).toContain("permission denied");
+    const del = await rejectionText(asAppRoleNoTenant((tx) => tx.execute(sql`delete from event_store_pending_tenant`)));
+    expect(del).toContain("permission denied");
+    expect(await pendingCount(fresh.copropertyId)).toBe(1);
+  });
+
+  test("no policy named event_store_outbox_relay_list exists, and no function reads app.outbox_relay_list", async () => {
+    const [policies] = await db.execute<{ n: number }>(
+      sql`select count(*)::int as n from pg_policies where policyname = 'event_store_outbox_relay_list'`,
+    );
+    expect(Number(policies?.n)).toBe(0);
+    const [sources] = await db.execute<{ n: number }>(
+      sql`select count(*)::int as n from pg_proc where prosrc like '%outbox_relay_list%'`,
+    );
+    expect(Number(sources?.n)).toBe(0);
+  });
+
   test("EXECUTE is granted to gestiaph_app only", async () => {
     const fnSigs = ["outbox_list_tenants_with_pending(integer)", "outbox_mark_published(uuid,bigint[])"];
     for (const sig of fnSigs) {
@@ -159,6 +280,22 @@ describe.skipIf(!enabled)("outbox relay functions (0072, Postgres)", () => {
       expect(rows[0]?.pub).toBe(false);
       expect(rows[0]?.app).toBe(true);
     }
+  });
+
+  test("the trigger function is SECURITY DEFINER with a pinned search_path and no EXECUTE for PUBLIC or gestiaph_app", async () => {
+    const rows = await db.execute<{ secdef: boolean; cfg: string[] | null; pub: boolean; app: boolean }>(sql`
+      select p.prosecdef as secdef,
+             p.proconfig as cfg,
+             has_function_privilege('public', p.oid, 'EXECUTE') as pub,
+             has_function_privilege(${RLS_APP_ROLE}, p.oid, 'EXECUTE') as app
+        from pg_proc p
+        join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public' and p.proname = 'event_store_track_pending'`);
+    expect(rows.length).toBe(1);
+    expect(rows[0]?.secdef).toBe(true);
+    expect(rows[0]?.cfg?.some((c: string) => c.startsWith("search_path="))).toBe(true);
+    expect(rows[0]?.pub).toBe(false);
+    expect(rows[0]?.app).toBe(false);
   });
 
   test("a role other than gestiaph_app cannot EXECUTE (end to end, when the connection may create a role)", async () => {

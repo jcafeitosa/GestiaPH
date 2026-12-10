@@ -18,12 +18,14 @@ import { db } from "../db/client.ts";
 import { resetApprovalFixtures } from "../modules/governance/store.ts";
 import { resetOperationsFixtures } from "../modules/operations/store.ts";
 import { DEV_COPROPERTY_A, DEV_USER_ALPHA } from "./dev-store.ts";
+import { NO_RLS_TENANT_TABLES } from "./no-rls-tables.ts";
 import { RLS_APP_ROLE, enterOwnerTenantScope, enterUserContext, type DbTx } from "./rls.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 
 // Tables that must hold rows in the fixtures, so the fail-closed check cannot pass vacuously.
 const FIXTURE_TABLES = ["pqrs", "reservation", "approval"] as const;
+
 
 type InventoryRow = { table_name: string; rls_enabled: boolean; policy_count: number };
 
@@ -42,7 +44,9 @@ describe.skipIf(!DB_TESTS)("G-TENANT 1: every table with coproperty_id has RLS a
         join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'r'
          and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'coproperty_id' and not a.attisdropped)`);
-    const unforced = rows.filter((r) => r.forced !== true).map((r) => r.table_name);
+    const unforced = rows
+      .filter((r) => r.forced !== true && !(r.table_name in NO_RLS_TENANT_TABLES))
+      .map((r) => r.table_name);
     if (unforced.length > 0) throw new Error(`tenant tables without FORCE ROW LEVEL SECURITY: ${unforced.join(", ")}`);
     expect(rows.length).toBeGreaterThan(0);
   });
@@ -54,6 +58,21 @@ describe.skipIf(!DB_TESTS)("G-TENANT 1: every table with coproperty_id has RLS a
       .map((r) => `${r.table_name} (rls_enabled=${r.rls_enabled}, policies=${r.policy_count})`);
     if (offenders.length > 0) {
       throw new Error(`tenant tables without RLS or without a policy: ${offenders.join("; ")}`);
+    }
+  });
+
+  test("tables exempt from RLS (NO_RLS_TENANT_TABLES) exist, have RLS off and no policy", async () => {
+    for (const table of Object.keys(NO_RLS_TENANT_TABLES)) {
+      const [row] = await db.execute<{ rls: boolean; policies: number }>(sql`
+        select c.relrowsecurity as rls,
+               (select count(*)::int from pg_policies p
+                 where p.schemaname = 'public' and p.tablename = c.relname) as policies
+          from pg_class c
+          join pg_namespace n on n.oid = c.relnamespace
+         where n.nspname = 'public' and c.relkind = 'r' and c.relname = ${table}`);
+      expect(row, `${table} is listed in NO_RLS_TENANT_TABLES but does not exist`).toBeDefined();
+      expect(row?.rls, `${table} has RLS enabled; remove it from NO_RLS_TENANT_TABLES`).toBe(false);
+      expect(row?.policies, `${table} has a policy; remove it from NO_RLS_TENANT_TABLES`).toBe(0);
     }
   });
 });
@@ -187,6 +206,8 @@ const EXTRA_TENANT_TABLES = ["coproperties"];
 
 // Legitimate raw access. Every entry needs a reason; a stale entry (no longer flagged) fails the test.
 const ALLOWLIST: Record<string, string> = {
+  "events/event-store-outbox.ts":
+    "listTenantsWithPending: runs as gestiaph_app through db.transaction with SET LOCAL ROLE and no tenant context. Its only statement calls outbox_list_tenants_with_pending (migration 0072), which returns coproperty ids only. Per-tenant fetch and mark go through withTenantContext.",
   "tenant/invitations.ts":
     "Invitation accept looks up the token through the SECURITY DEFINER function membership_invitation_by_token before any tenant context exists (M2 accept flow, documented in the handler). The tenant write runs in withTenantContext.",
   "modules/operations/store.ts":
@@ -302,6 +323,11 @@ describe("G-TENANT 4: static guard against raw db access to tenant tables", () =
 type Queryable = Pick<DbTx, "execute">;
 
 async function tenantTableInventory(): Promise<InventoryRow[]> {
+  const rows = await tenantTableRows();
+  return rows.filter((r) => !(r.table_name in NO_RLS_TENANT_TABLES));
+}
+
+async function tenantTableRows(): Promise<InventoryRow[]> {
   const rows = await db.execute(sql`
     select c.relname as table_name,
            c.relrowsecurity as rls_enabled,

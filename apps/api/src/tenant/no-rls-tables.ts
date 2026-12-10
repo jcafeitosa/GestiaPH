@@ -1,0 +1,11 @@
+// Tables with a coproperty_id column that are deliberately WITHOUT row-level security. Shared by the G-TENANT suites
+// (rls-inventory.test.ts, cross-tenant-rls.test.ts), which skip these tables in their generic checks. Each entry needs a
+// reason. rls-inventory.test.ts checks that each entry still exists with RLS off and no policy, so a stale entry fails.
+export const NO_RLS_TENANT_TABLES: Record<string, string> = {
+  // Pending-tenant list for the outbox relay (migration 0072). It holds coproperty ids and a timestamp only. The list
+  // function returns the same ids to gestiaph_app by design, so a direct SELECT grant adds no exposure. FORCE RLS would
+  // require a cross-tenant policy for the owner, which is rejected. Writes come only from the event_store triggers
+  // (SECURITY DEFINER); gestiaph_app has no INSERT, UPDATE or DELETE.
+  event_store_pending_tenant:
+    "outbox relay pending-tenant list (0072): ids and a timestamp only, no RLS by design; gestiaph_app has SELECT only.",
+};
