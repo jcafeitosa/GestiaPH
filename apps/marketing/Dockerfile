@@ -3,8 +3,10 @@ WORKDIR /repo
 # The Astro config requires the public site origin at build time (canonical URLs).
 ARG PUBLIC_SITE_URL=http://localhost:4321
 ARG PUBLIC_APP_URL=http://localhost:8080
+ARG PUBLIC_API_URL=
 ENV PUBLIC_SITE_URL=${PUBLIC_SITE_URL}
 ENV PUBLIC_APP_URL=${PUBLIC_APP_URL}
+ENV PUBLIC_API_URL=${PUBLIC_API_URL}
 
 # Workspace manifests first, so the dependency layer caches independently of sources.
 COPY package.json bun.lock ./
