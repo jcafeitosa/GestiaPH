@@ -41,7 +41,10 @@ export type WalkInVisitorInput = {
   visitor_name: string;
   client_event_id?: string;
   kind?: "walk_in";
-  reason?: string;
+  /** Unit that receives the visitor (uuid of a unit of the coproperty). */
+  unit_id?: string;
+  /** Short desk note, 1 to 80 characters. Must not hold personal data (the API cannot check it). */
+  destination?: string;
 };
 
 /** Internal result of a format-specific parser. Never leaves this module tree except through index.ts. */

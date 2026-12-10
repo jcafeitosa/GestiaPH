@@ -1005,10 +1005,23 @@ export const visitorLog = pgTable(
     documentNumberKeyId: text("document_number_key_id"),
     documentBlindIndex: bytea("document_blind_index"),
     purgedAt: timestamp("purged_at", { withTimezone: true }),
+    // [DECIDIDO-CEO 2026-12-10, revogavel] Unit that receives the walk-in (migration 0067, composite FK). Null before 0067.
+    unitId: uuid("unit_id"),
+    // Short destination note typed at the desk (1 to 80 characters, migration 0067). Cleared by the purge.
+    destination: text("destination"),
   },
   (t) => [
     primaryKey({ columns: [t.copropertyId, t.id] }),
     unique("visitor_log_client_event_unique").on(t.copropertyId, t.clientEventId),
+    foreignKey({
+      name: "visitor_log_unit_fk",
+      columns: [t.unitId, t.copropertyId],
+      foreignColumns: [units.id, units.copropertyId],
+    }).onDelete("restrict"),
+    check(
+      "visitor_log_destination_check",
+      sql`${t.destination} is null or char_length(${t.destination}) between 1 and 80`,
+    ),
     copropertyIsolation("visitor_log_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();

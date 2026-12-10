@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { Role, hasAnyRole } from "../../auth/roles.ts";
 import { normalizeDocumentNumber } from "./visitor-document-crypto.ts";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
@@ -166,7 +167,8 @@ export function checkWalkInIdentity(input: { visitor_name?: unknown; document_nu
 
 /**
  * Strict body of a walk-in (CISO review P1). Only these keys are accepted; any other key, including the raw scan
- * (`raw`), RH, minutiae, birth date or photo, is refused. The unit reference is not a walk-in field today.
+ * (`raw`), RH, minutiae, birth date or photo, is refused. `unit_id` is the unit that receives the visitor and
+ * `destination` a short desk note (1 to 80 characters, migration 0067). Neither is echoed in an error.
  */
 export const WALK_IN_ALLOWED_FIELDS: readonly string[] = [
   "document_type",
@@ -174,8 +176,12 @@ export const WALK_IN_ALLOWED_FIELDS: readonly string[] = [
   "visitor_name",
   "client_event_id",
   "kind",
-  "reason",
+  "unit_id",
+  "destination",
 ];
+
+/** [DECIDIDO-CEO 2026-12-10, revogavel] Maximum length of the walk-in destination (CHECK in migration 0067, same bound). */
+export const DESTINATION_MAX_LENGTH = 80;
 
 /**
  * Rejects any key outside the walk-in allow-list, and the optional fields that have a fixed shape. The answer is a
@@ -186,8 +192,12 @@ export function checkWalkInFields(body: Record<string, unknown>): VisitResult {
     if (!WALK_IN_ALLOWED_FIELDS.includes(key)) return fail("invalid_field");
   }
   if (body.document_type !== undefined && body.document_type !== "CC") return fail("invalid_field");
-  if (body.reason !== undefined && (typeof body.reason !== "string" || body.reason.length > 200)) {
+  if (body.unit_id !== undefined && (typeof body.unit_id !== "string" || !UUID.test(body.unit_id))) {
     return fail("invalid_field");
+  }
+  if (body.destination !== undefined) {
+    if (typeof body.destination !== "string") return fail("invalid_field");
+    if (body.destination.trim().length > DESTINATION_MAX_LENGTH) return fail("invalid_field");
   }
   return OK;
 }
@@ -269,8 +279,6 @@ export function checkAccessCodeTtl(ttlMs: number): VisitResult {
   if (!Number.isFinite(ttlMs) || ttlMs <= 0 || ttlMs > VISIT_POLICY.maxAccessCodeTtlMs) return fail("invalid_ttl");
   return OK;
 }
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Offline idempotency (M3 walk-in). The client (PWA) may send `client_event_id`, a UUID created on the device, so a

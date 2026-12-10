@@ -24,7 +24,14 @@ import {
   listWorkTasks,
   updateWorkTask,
 } from "./store.ts";
-import { createPreAuthorization, registerWalkIn } from "./porteria-store.ts";
+import {
+  checkOutPreAuthorized,
+  checkOutWalkIn,
+  createPreAuthorization,
+  listOpenVisits,
+  registerWalkIn,
+  UnknownUnitError,
+} from "./porteria-store.ts";
 import { DocumentKeyUnavailableError } from "./visitor-document-crypto.ts";
 import { unitsOfUser } from "../directorio/unit-access.ts";
 import type { TenantContext } from "../../tenant/types.ts";
@@ -670,6 +677,10 @@ export async function handleRegisterVisit(request: Request): Promise<Response> {
       { status: 400 },
     );
   }
+  // Optional unit that receives the visitor, and the desk note. Both are checked against the tenant in the store.
+  const unitId = typeof body.unit_id === "string" ? body.unit_id : null;
+  const destination =
+    typeof body.destination === "string" && body.destination.trim().length > 0 ? body.destination.trim() : null;
 
   try {
     const { row, replayed } = await registerWalkIn(ctxOrErr, {
@@ -677,6 +688,8 @@ export async function handleRegisterVisit(request: Request): Promise<Response> {
       documentType: "CC",
       documentNumber,
       clientEventId: typeof body.client_event_id === "string" ? body.client_event_id : null,
+      unitId,
+      destination,
     });
     return Response.json(
       {
@@ -691,6 +704,9 @@ export async function handleRegisterVisit(request: Request): Promise<Response> {
       { status: replayed ? 200 : 201 },
     );
   } catch (err) {
+    if (err instanceof UnknownUnitError) {
+      return Response.json({ error: "not_found", message: "Unidad no encontrada." }, { status: 404 });
+    }
     if (err instanceof DocumentKeyUnavailableError) {
       return Response.json(
         { error: "document_storage_unavailable", message: "El registro del documento no está disponible en este momento." },
@@ -791,4 +807,70 @@ export async function handleListParcels(request: Request): Promise<Response> {
   }
 
   return Response.json({ items: await listParcels(ctxOrErr) });
+}
+
+const CHECK_OUT_MESSAGES: Record<
+	string,
+	{ status: number; error: string; message: string }
+> = {
+	not_found: {
+		status: 404,
+		error: "not_found",
+		message: "Visita no encontrada.",
+	},
+	record_purged: {
+		status: 409,
+		error: "record_purged",
+		message: "El registro ya fue anonimizado por la retención.",
+	},
+	invalid_transition: {
+		status: 409,
+		error: "invalid_transition",
+		message:
+			"La visita no está dentro de la unidad y no puede registrar salida.",
+	},
+};
+
+/**
+ * POST /v1/porteria/visits/:id/check-out. Gate staff only (portería, admin). A walk-in id starts with `vis-` and lives
+ * on visitor_log; a pre-authorized id is a UUID on visits. Repeating the call answers 200 with the original instant.
+ * The answer carries no personal data (no name, no document).
+ */
+export async function handleCheckOutVisit(
+	request: Request,
+	id: string,
+): Promise<Response> {
+	const ctxOrErr = await requireTenantContext(request);
+	if (ctxOrErr instanceof Response) return ctxOrErr;
+	if (!canRegisterEntry(ctxOrErr.roles)) return errorResponse("forbiddenRole");
+
+	const actor = ctxOrErr.roles.includes(Role.PORTERIA) ? "porteria" : "admin";
+	const result = id.startsWith("vis-")
+		? await checkOutWalkIn(ctxOrErr, id)
+		: UUID_RE.test(id)
+			? await checkOutPreAuthorized(ctxOrErr, id, actor)
+			: ({ ok: false, code: "not_found" } as const);
+
+	if (!result.ok) {
+		const mapped = CHECK_OUT_MESSAGES[result.code] ?? {
+			status: 404,
+			error: "not_found",
+			message: "Visita no encontrada.",
+		};
+		return Response.json(
+			{ error: mapped.error, message: mapped.message },
+			{ status: mapped.status },
+		);
+	}
+	return Response.json({ visit: result.record }, { status: 200 });
+}
+
+/** GET /v1/porteria/visits/open: open walk-ins and checked-in pre-authorized visits for the gate. */
+export async function handleListOpenVisits(
+	request: Request,
+): Promise<Response> {
+	const ctxOrErr = await requireTenantContext(request);
+	if (ctxOrErr instanceof Response) return ctxOrErr;
+	if (!canRegisterEntry(ctxOrErr.roles)) return errorResponse("forbiddenRole");
+	return Response.json({ items: await listOpenVisits(ctxOrErr) });
 }

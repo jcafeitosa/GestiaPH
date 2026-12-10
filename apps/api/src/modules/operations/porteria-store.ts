@@ -3,7 +3,7 @@
 // Marker: [RESOLVIDO-PROVISORIO, revisao juridica pendente] for the privacy rules (CISO review 2026-12-10).
 
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { units, visitEvents, visitorDocKey, visitorLog, visits } from "../../db/schema.ts";
 import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
@@ -23,6 +23,7 @@ import {
   seal,
   sealDocument,
 } from "./visitor-document-crypto.ts";
+import { checkVisitTransition, type VisitActor, type VisitStatus } from "./visitor-policy.ts";
 
 export type WalkInRecord = { id: string; visitor_name: string; checked_in_at: string };
 
@@ -96,8 +97,19 @@ export type WalkInInput = {
   documentType: string;
   documentNumber: string;
   clientEventId: string | null;
+  /** Unit that receives the visitor. Optional; when set it must belong to the tenant (else UnknownUnitError). */
+  unitId?: string | null;
+  destination?: string | null;
   now?: Date;
 };
+
+/** The unit_id of a walk-in is not a unit of the tenant. The route answers 404 (no cross-tenant hint). */
+export class UnknownUnitError extends Error {
+  constructor() {
+    super("unknown_unit");
+    this.name = "UnknownUnitError";
+  }
+}
 
 /**
  * Registers a walk-in entry (RN-1). The document number is normalised, then sealed (envelope names the key id) before
@@ -124,6 +136,16 @@ export function registerWalkIn(ctx: TenantContext, input: WalkInInput): Promise<
     const previous = await findByEvent();
     if (previous) return { row: toRecord(previous), replayed: true };
 
+    const unitId = input.unitId ?? null;
+    if (unitId !== null) {
+      const [unitRow] = await tx
+        .select({ id: units.id })
+        .from(units)
+        .where(and(eq(units.id, unitId), eq(units.copropertyId, ctx.copropertyId)))
+        .limit(1);
+      if (!unitRow) throw new UnknownUnitError();
+    }
+
     const keys = await tenantKeys(tx, ctx.copropertyId);
     const id = `vis-${randomUUID()}`;
     const aad = documentAad({ copropertyId: ctx.copropertyId, rowId: id, column: DOCUMENT_COLUMN });
@@ -141,6 +163,8 @@ export function registerWalkIn(ctx: TenantContext, input: WalkInInput): Promise<
         documentNumberKeyVersion: keys.keyVersion,
         documentNumberKeyId: keys.keyId,
         documentBlindIndex: blindIndex(keys.blindKey, input.documentType, documentNumber),
+        unitId,
+        destination: input.destination ?? null,
       })
       .onConflictDoNothing({ target: [visitorLog.copropertyId, visitorLog.clientEventId] })
       .returning();
@@ -268,4 +292,249 @@ export function purgeExpiredVisitorDocuments(ctx: TenantContext, retentionDays =
     );
     return Number(rows[0]?.n ?? 0);
   });
+}
+
+export type CheckOutRecord = {
+	id: string;
+	kind: "walk_in" | "pre_registered";
+	status: "checked_out";
+	checked_out_at: string;
+};
+
+export type CheckOutResult =
+	| { ok: true; record: CheckOutRecord; replayed: boolean }
+	| { ok: false; code: "not_found" | "record_purged" | "invalid_transition" };
+
+/**
+ * Check-out of a walk-in (visitor_log). Sets checked_out_at once; the grant is UPDATE(checked_out_at) only and the
+ * guard trigger refuses a second change. A repeated call answers the original instant (idempotent, replayed true).
+ * Purged rows are refused. No personal data is read or returned.
+ */
+export function checkOutWalkIn(
+	ctx: TenantContext,
+	rowId: string,
+	now: Date = new Date(),
+): Promise<CheckOutResult> {
+	return withTenantContext(ctx, async (tx): Promise<CheckOutResult> => {
+		const [updated] = await tx
+			.update(visitorLog)
+			.set({ checkedOutAt: now })
+			.where(
+				and(
+					eq(visitorLog.copropertyId, ctx.copropertyId),
+					eq(visitorLog.id, rowId),
+					isNull(visitorLog.checkedOutAt),
+					isNull(visitorLog.purgedAt),
+				),
+			)
+			.returning({ id: visitorLog.id, checkedOutAt: visitorLog.checkedOutAt });
+		if (updated?.checkedOutAt) {
+			return {
+				ok: true,
+				record: {
+					id: updated.id,
+					kind: "walk_in",
+					status: "checked_out",
+					checked_out_at: iso(updated.checkedOutAt),
+				},
+				replayed: false,
+			};
+		}
+
+		const [row] = await tx
+			.select({
+				id: visitorLog.id,
+				checkedOutAt: visitorLog.checkedOutAt,
+				purgedAt: visitorLog.purgedAt,
+			})
+			.from(visitorLog)
+			.where(
+				and(
+					eq(visitorLog.copropertyId, ctx.copropertyId),
+					eq(visitorLog.id, rowId),
+				),
+			)
+			.limit(1);
+		if (!row) return { ok: false, code: "not_found" };
+		if (row.purgedAt) return { ok: false, code: "record_purged" };
+		if (!row.checkedOutAt) throw new Error("walk-in check-out not stored");
+		return {
+			ok: true,
+			record: {
+				id: row.id,
+				kind: "walk_in",
+				status: "checked_out",
+				checked_out_at: iso(row.checkedOutAt),
+			},
+			replayed: true,
+		};
+	});
+}
+
+/**
+ * Check-out of a pre-authorized visit. The transition is checked by the pure rule (only checked_in may move to
+ * checked_out; the gate actor is porteria or admin). The status change and its `checked_out` bitácora event are
+ * written in one transaction. A repeated call answers the original checked_out instant.
+ */
+export function checkOutPreAuthorized(
+	ctx: TenantContext,
+	visitId: string,
+	actor: Extract<VisitActor, "porteria" | "admin">,
+	now: Date = new Date(),
+): Promise<CheckOutResult> {
+	return withTenantContext(ctx, async (tx): Promise<CheckOutResult> => {
+		const replay = (v: {
+			id: string;
+			checkedOutAt: Date | null;
+		}): CheckOutResult => ({
+			ok: true,
+			record: {
+				id: v.id,
+				kind: "pre_registered",
+				status: "checked_out",
+				checked_out_at: iso(v.checkedOutAt ?? now),
+			},
+			replayed: true,
+		});
+
+		const [current] = await tx
+			.select()
+			.from(visits)
+			.where(
+				and(eq(visits.copropertyId, ctx.copropertyId), eq(visits.id, visitId)),
+			)
+			.limit(1);
+		if (!current) return { ok: false, code: "not_found" };
+		if (current.purgedAt) return { ok: false, code: "record_purged" };
+		if (current.status === "checked_out" && current.checkedOutAt)
+			return replay(current);
+
+		const gate = checkVisitTransition(
+			current.status as VisitStatus,
+			"checked_out",
+			actor,
+		);
+		if (!gate.ok) return { ok: false, code: "invalid_transition" };
+
+		const [updated] = await tx
+			.update(visits)
+			.set({ status: "checked_out", checkedOutAt: now })
+			.where(
+				and(
+					eq(visits.copropertyId, ctx.copropertyId),
+					eq(visits.id, visitId),
+					eq(visits.status, "checked_in"),
+					isNull(visits.purgedAt),
+				),
+			)
+			.returning();
+		if (!updated) {
+			// A concurrent check-out won the row. Answer its result, or refuse if the visit moved elsewhere.
+			const [after] = await tx
+				.select()
+				.from(visits)
+				.where(
+					and(
+						eq(visits.copropertyId, ctx.copropertyId),
+						eq(visits.id, visitId),
+					),
+				)
+				.limit(1);
+			if (after?.status === "checked_out" && after.checkedOutAt)
+				return replay(after);
+			return { ok: false, code: "invalid_transition" };
+		}
+
+		await tx.insert(visitEvents).values({
+			copropertyId: ctx.copropertyId,
+			countryCode: current.countryCode,
+			visitId,
+			type: "checked_out",
+			actorUserId: ctx.userId,
+			occurredAt: now,
+		});
+		return {
+			ok: true,
+			record: {
+				id: visitId,
+				kind: "pre_registered",
+				status: "checked_out",
+				checked_out_at: iso(now),
+			},
+			replayed: false,
+		};
+	});
+}
+
+export type OpenVisit = {
+	id: string;
+	kind: "walk_in" | "pre_registered";
+	status: "checked_in";
+	unit_id: string | null;
+	visitor_name: string;
+	destination: string | null;
+	checked_in_at: string;
+};
+
+/**
+ * Open visits of the coproperty: walk-ins not yet checked out, and pre-authorized visits checked in. Only the fields
+ * the gate desk needs; no document column is selected.
+ */
+export async function listOpenVisits(ctx: TenantContext): Promise<OpenVisit[]> {
+	return withTenantContext(ctx, async (tx) => {
+		const walkIns = await tx
+			.select({
+				id: visitorLog.id,
+				unitId: visitorLog.unitId,
+				visitorName: visitorLog.visitorName,
+				destination: visitorLog.destination,
+				checkedInAt: visitorLog.checkedInAt,
+			})
+			.from(visitorLog)
+			.where(
+				and(
+					eq(visitorLog.copropertyId, ctx.copropertyId),
+					isNull(visitorLog.checkedOutAt),
+					isNull(visitorLog.purgedAt),
+				),
+			)
+			.orderBy(visitorLog.checkedInAt);
+		const preAuth = await tx
+			.select({
+				id: visits.id,
+				unitId: visits.unitId,
+				visitorName: visits.visitorName,
+				checkedInAt: visits.checkedInAt,
+			})
+			.from(visits)
+			.where(
+				and(
+					eq(visits.copropertyId, ctx.copropertyId),
+					eq(visits.status, "checked_in"),
+					isNull(visits.purgedAt),
+				),
+			)
+			.orderBy(visits.checkedInAt);
+
+		return [
+			...walkIns.map((w) => ({
+				id: w.id,
+				kind: "walk_in" as const,
+				status: "checked_in" as const,
+				unit_id: w.unitId,
+				visitor_name: w.visitorName ?? "",
+				destination: w.destination,
+				checked_in_at: iso(w.checkedInAt),
+			})),
+			...preAuth.map((v) => ({
+				id: v.id,
+				kind: "pre_registered" as const,
+				status: "checked_in" as const,
+				unit_id: v.unitId,
+				visitor_name: v.visitorName ?? "",
+				destination: null,
+				checked_in_at: v.checkedInAt ? iso(v.checkedInAt) : "",
+			})),
+		];
+	});
 }

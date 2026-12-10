@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import type { IdDocumentResult } from "@gestiaph/contracts/id-document";
 import { errorMessage } from "@/api/client.ts";
 import { useActiveMembership } from "@/auth/session.ts";
@@ -40,6 +40,7 @@ import {
 	SelectValue,
 } from "@/ui/select";
 import { registerWalkInVisit } from "../api.ts";
+import { OpenVisitsPanel } from "../components/OpenVisitsPanel.tsx";
 import { WalkInQueue } from "../entry/walk-in-queue.ts";
 import { submitVisitorEntry } from "../entry/visitor-entry-submit.ts";
 import {
@@ -96,6 +97,11 @@ export default function VisitorEntryPage() {
 		queryFn: fetchAllUnits,
 		enabled: canRegister && copropertyId !== null,
 	});
+
+	const unitCodes = useMemo(
+		() => new Map((units.data ?? []).map((unit) => [unit.id, unit.unitCode])),
+		[units.data],
+	);
 
 	const handleScan = useCallback(
 		(result: IdDocumentResult, source: IdDocumentSource) => {
@@ -429,6 +435,8 @@ export default function VisitorEntryPage() {
 					</CardContent>
 				</Card>
 			</div>
+
+			<OpenVisitsPanel copropertyId={copropertyId} unitCodes={unitCodes} />
 		</div>
 	);
 }
@@ -534,13 +542,13 @@ function UnitFields({
 				id={`${baseId}-unit`}
 				label={porteriaEs.entryFieldUnit}
 				error={
-					errors.includes("unitCode") ? porteriaEs.entryErrorUnit : undefined
+					errors.includes("unitId") ? porteriaEs.entryErrorUnit : undefined
 				}
 			>
 				{(control) => (
 					<Select
-						value={draft.unitCode || undefined}
-						onValueChange={(value) => onChange({ unitCode: value })}
+						value={draft.unitId || undefined}
+						onValueChange={(value) => onChange({ unitId: value })}
 					>
 						<SelectTrigger
 							id={control.id}
@@ -552,7 +560,7 @@ function UnitFields({
 						</SelectTrigger>
 						<SelectContent>
 							{units.map((unit) => (
-								<SelectItem key={unit.id} value={unit.unitCode}>
+								<SelectItem key={unit.id} value={unit.id}>
 									{unit.unitCode}
 								</SelectItem>
 							))}

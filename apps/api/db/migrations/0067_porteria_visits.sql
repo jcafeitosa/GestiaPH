@@ -98,8 +98,14 @@ ALTER TABLE "visitor_log" ADD COLUMN "document_number_key_version" integer;--> s
 ALTER TABLE "visitor_log" ADD COLUMN "document_number_key_id" text;--> statement-breakpoint
 ALTER TABLE "visitor_log" ADD COLUMN "document_blind_index" bytea;--> statement-breakpoint
 ALTER TABLE "visitor_log" ADD COLUMN "purged_at" timestamp with time zone;--> statement-breakpoint
+-- [DECIDIDO-CEO 2026-12-10, revogavel] Unit that receives the walk-in (nullable: rows written before this migration
+-- have none) and a short destination note typed at the desk. The destination is free text limited to 80 characters; the app keeps it free of personal data.
+ALTER TABLE "visitor_log" ADD COLUMN "unit_id" uuid;--> statement-breakpoint
+ALTER TABLE "visitor_log" ADD COLUMN "destination" text;--> statement-breakpoint
 ALTER TABLE "visitor_log" ALTER COLUMN "visitor_name" DROP NOT NULL;--> statement-breakpoint
 ALTER TABLE "visitor_log" ADD CONSTRAINT "visitor_log_client_event_unique" UNIQUE("coproperty_id","client_event_id");--> statement-breakpoint
+ALTER TABLE "visitor_log" ADD CONSTRAINT "visitor_log_unit_fk" FOREIGN KEY ("unit_id","coproperty_id") REFERENCES "unit"("id","coproperty_id") ON DELETE restrict;--> statement-breakpoint
+ALTER TABLE "visitor_log" ADD CONSTRAINT "visitor_log_destination_check" CHECK ("visitor_log"."destination" IS NULL OR char_length("visitor_log"."destination") BETWEEN 1 AND 80);--> statement-breakpoint
 ALTER TABLE "visitor_log" ADD CONSTRAINT "visitor_log_document_type_check" CHECK ("visitor_log"."document_type" IS NULL OR "visitor_log"."document_type" in ('CC'));--> statement-breakpoint
 ALTER TABLE "visitor_log" ADD CONSTRAINT "visitor_log_document_pair_check" CHECK (
 	("visitor_log"."document_number_enc" IS NULL) = ("visitor_log"."document_blind_index" IS NULL)
@@ -111,7 +117,7 @@ ALTER TABLE "visitor_log" ADD CONSTRAINT "visitor_log_key_id_check" CHECK ("visi
 ALTER TABLE "visitor_log" ADD CONSTRAINT "visitor_log_name_check" CHECK ("visitor_log"."visitor_name" IS NOT NULL OR "visitor_log"."purged_at" IS NOT NULL);--> statement-breakpoint
 ALTER TABLE "visitor_log" ADD CONSTRAINT "visitor_log_purge_check" CHECK (
 	"visitor_log"."purged_at" IS NULL
-	OR ("visitor_log"."visitor_name" IS NULL AND "visitor_log"."document_type" IS NULL AND "visitor_log"."document_number_enc" IS NULL AND "visitor_log"."document_blind_index" IS NULL AND "visitor_log"."document_number_key_id" IS NULL)
+	OR ("visitor_log"."visitor_name" IS NULL AND "visitor_log"."document_type" IS NULL AND "visitor_log"."document_number_enc" IS NULL AND "visitor_log"."document_blind_index" IS NULL AND "visitor_log"."document_number_key_id" IS NULL AND "visitor_log"."destination" IS NULL)
 );--> statement-breakpoint
 ALTER TABLE "visitor_log" ADD CONSTRAINT "visitor_log_checkout_check" CHECK ("visitor_log"."checked_out_at" IS NULL OR "visitor_log"."checked_out_at" >= "visitor_log"."checked_in_at");--> statement-breakpoint
 CREATE INDEX "visitor_log_blind_index_idx" ON "visitor_log" ("coproperty_id","document_blind_index") WHERE "visitor_log"."document_blind_index" IS NOT NULL;--> statement-breakpoint
@@ -155,10 +161,12 @@ BEGIN
   END IF;
   IF OLD.checked_out_at IS NULL AND NEW.checked_out_at IS NOT NULL AND OLD.purged_at IS NULL
     AND (NEW.id, NEW.coproperty_id, NEW.visitor_name, NEW.checked_in_at, NEW.document_type, NEW.document_number_enc,
-         NEW.document_number_key_version, NEW.document_number_key_id, NEW.document_blind_index, NEW.client_event_id, NEW.purged_at)
+         NEW.document_number_key_version, NEW.document_number_key_id, NEW.document_blind_index, NEW.client_event_id, NEW.purged_at,
+         NEW.unit_id, NEW.destination)
       IS NOT DISTINCT FROM
         (OLD.id, OLD.coproperty_id, OLD.visitor_name, OLD.checked_in_at, OLD.document_type, OLD.document_number_enc,
-         OLD.document_number_key_version, OLD.document_number_key_id, OLD.document_blind_index, OLD.client_event_id, OLD.purged_at) THEN
+         OLD.document_number_key_version, OLD.document_number_key_id, OLD.document_blind_index, OLD.client_event_id, OLD.purged_at,
+         OLD.unit_id, OLD.destination) THEN
     RETURN NEW;
   END IF;
   RAISE EXCEPTION 'visitor_log is append-only: only the check-out instant may be set, once';
@@ -167,7 +175,7 @@ $$ LANGUAGE plpgsql;--> statement-breakpoint
 CREATE TRIGGER "visitor_log_guard" BEFORE UPDATE OR DELETE ON "visitor_log"
   FOR EACH ROW EXECUTE FUNCTION "visitor_log_guard"();--> statement-breakpoint
 -- Retention purge (RN-9, D-7). Default 90 days, configurable 30 to 180 days by the caller. Anonymises the name, the
--- document type, the encrypted number, its key id and the blind index of walk-ins (visitor_log), and the name of
+-- document type, the encrypted number, its key id, the blind index and the destination of walk-ins (visitor_log), and the name of
 -- pre-authorized visits (visits). The rows stay for occupancy statistics. Runs as the owner, so it checks the tenant
 -- itself: the coproperty argument must be the tenant GUC of the transaction.
 -- Criteria (CISO review P1-2: a row without a check-out is not kept forever):
@@ -200,6 +208,7 @@ BEGIN
          document_number_key_version = NULL,
          document_number_key_id = NULL,
          document_blind_index = NULL,
+         destination = NULL,
          purged_at = now()
    WHERE coproperty_id = p_coproperty_id
      AND purged_at IS NULL

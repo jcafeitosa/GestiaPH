@@ -16,21 +16,21 @@ export type EntryDraft = {
 	source: EntrySource;
 	visitorName: string;
 	documentNumber: string;
-	unitCode: string;
+	/** Id of the unit that receives the visitor (chosen from the unit list). */
+	unitId: string;
 	destination: string;
 };
 
 export type EntryField =
 	| "visitorName"
 	| "documentNumber"
-	| "unitCode"
+	| "unitId"
 	| "destination";
 
+/** Same bounds as the API: visitor_log.destination is 1 to 80 characters (migration 0067). */
 export const ENTRY_LIMITS = {
 	visitorName: 120,
-	destination: 120,
-	/** The API accepts `reason` up to 200 characters; unit and destination are sent inside it. */
-	reason: 200,
+	destination: 80,
 } as const;
 
 export function emptyDraft(source: EntrySource = "manual"): EntryDraft {
@@ -38,7 +38,7 @@ export function emptyDraft(source: EntrySource = "manual"): EntryDraft {
 		source,
 		visitorName: "",
 		documentNumber: "",
-		unitCode: "",
+		unitId: "",
 		destination: "",
 	};
 }
@@ -65,7 +65,7 @@ export function draftFromScan(
 			)
 			.join(" "),
 		documentNumber: record.documentNumber,
-		unitCode: "",
+		unitId: "",
 		destination: "",
 	};
 }
@@ -83,7 +83,7 @@ export type EntryValidation =
 export type EntryInput = {
 	visitorName: string;
 	documentNumber: string;
-	unitCode: string;
+	unitId: string;
 	destination: string;
 };
 
@@ -95,38 +95,36 @@ export function validateEntry(draft: EntryDraft): EntryValidation {
 		errors.push("visitorName");
 	const documentNumber = normalizeManualDocumentNumber(draft.documentNumber);
 	if (documentNumber === null) errors.push("documentNumber");
-	const unitCode = draft.unitCode.trim();
-	if (unitCode.length === 0) errors.push("unitCode");
+	const unitId = draft.unitId.trim();
+	if (unitId.length === 0) errors.push("unitId");
 	const destination = draft.destination.trim();
 	if (destination.length > ENTRY_LIMITS.destination) errors.push("destination");
 	if (errors.length > 0 || documentNumber === null)
 		return { ok: false, errors };
 	return {
 		ok: true,
-		value: { visitorName, documentNumber, unitCode, destination },
+		value: { visitorName, documentNumber, unitId, destination },
 	};
 }
 
 /**
  * Body of POST /v1/porteria/visits for a walk-in. Only the keys the API allow-lists are used. The unit and the
- * destination travel in `reason`, the one free-text key the API accepts (the API does not store it yet).
+ * destination have their own fields; an empty destination is omitted.
  */
 export function buildWalkInBody(
 	input: EntryInput,
 	clientEventId: string,
 ): WalkInVisitorInput {
-	const reason =
-		input.destination.length > 0
-			? `Unidad ${input.unitCode} - ${input.destination}`
-			: `Unidad ${input.unitCode}`;
-	return {
+	const body: WalkInVisitorInput = {
 		kind: "walk_in",
 		document_type: "CC",
 		document_number: input.documentNumber,
 		visitor_name: input.visitorName,
 		client_event_id: clientEventId,
-		reason: reason.slice(0, ENTRY_LIMITS.reason),
+		unit_id: input.unitId,
 	};
+	if (input.destination.length > 0) body.destination = input.destination;
+	return body;
 }
 
 /** UUID v4 for `client_event_id`. Falls back to getRandomValues where randomUUID is missing (non-secure origins). */

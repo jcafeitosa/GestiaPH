@@ -50,6 +50,8 @@ import {
   handleListSecurityIncidents,
   handleListVisitors,
   handleListWorkTasks,
+  handleCheckOutVisit,
+  handleListOpenVisits,
   handleRegisterVisit,
   handlePatchWorkTask,
 } from "./modules/operations/handlers.ts";
@@ -168,7 +170,7 @@ const ROUTE_LIST = {
     obligations: "GET /v1/obligations",
     pqrs: "GET|POST /v1/pqrs, GET /v1/pqrs/:id, PATCH /v1/pqrs/:id/status",
     sac: "GET /v1/sac/tickets",
-    porteria: "GET /v1/porteria/visitors, POST /v1/porteria/visits",
+    porteria: "GET /v1/porteria/visitors, GET /v1/porteria/visits/open, POST /v1/porteria/visits, POST /v1/porteria/visits/:id/check-out",
     parcels: "GET /v1/parcels/pending",
     commonAreas: "GET /v1/common-areas",
     reservations: "GET|POST /v1/reservations",
@@ -286,6 +288,12 @@ export function createApp() {
     )
     .post("/v1/porteria/visits", async ({ request }) =>
       handleRegisterVisit(request),
+    )
+    .get("/v1/porteria/visits/open", async ({ request }) =>
+      handleListOpenVisits(request),
+    )
+    .post("/v1/porteria/visits/:id/check-out", async ({ request, params }) =>
+      handleCheckOutVisit(request, params.id),
     )
     .get("/v1/parcels/pending", async ({ request }) =>
       handleListParcels(request),
