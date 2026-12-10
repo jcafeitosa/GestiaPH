@@ -102,6 +102,27 @@ export function apiPatch<T = unknown>(path: string, body?: unknown, options?: Ca
   );
 }
 
+export function apiPut<T = unknown>(path: string, body?: unknown, options?: CallOptions): Promise<T> {
+  return request<T>(
+    path,
+    {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    },
+    options,
+  );
+}
+
+/** JSON POST with per-request headers, such as Idempotency-Key on creates that move money. */
+export function apiPostJson<T = unknown>(path: string, body: unknown, headers: Record<string, string>, options?: CallOptions): Promise<T> {
+  return request<T>(
+    path,
+    { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) },
+    options,
+  );
+}
+
 export function apiDelete<T = unknown>(path: string, options?: CallOptions): Promise<T> {
   return request<T>(path, { method: "DELETE" }, options);
 }

@@ -27,6 +27,33 @@ import {
   nasDeviceCreatedSchema,
   nasRadiusSecretRotatedSchema,
 } from "@gestiaph/contracts/wifi";
+import {
+  insurancePolicyAssetLinkedSchema,
+  insuranceClaimCreatedSchema,
+  insuranceClaimDocumentBodySchema,
+  insuranceClaimDocumentCreatedSchema,
+  insuranceClaimListSchema,
+  insuranceClaimPaymentBodySchema,
+  insuranceClaimPaymentCreatedSchema,
+  insuranceClaimPayeeBodySchema,
+  insuranceClaimResponseSchema,
+  insuranceClaimCreateSchema,
+  insuranceClaimStatusBodySchema,
+  insuranceClaimsQuerySchema,
+  insuranceCommissionBodySchema,
+  insurancePoliciesQuerySchema,
+  insurancePolicyAssetLinkSchema,
+  insurancePolicyCancelSchema,
+  insurancePolicyCreateSchema,
+  insurancePolicyCreatedSchema,
+  insurancePolicyListSchema,
+  insurancePolicyRenewalSchema,
+  insurancePolicyResponseSchema,
+  insuranceRiskItemBodySchema,
+  insuranceRiskItemListSchema,
+  insuranceRiskItemResponseSchema,
+  insuranceRiskItemsQuerySchema,
+} from "@gestiaph/contracts/insurance";
 import type { RouteKey, RouteMeta } from "./types.ts";
 
 /** Roles that may read the PQRS list and detail. */
@@ -70,6 +97,21 @@ const DOCUMENT_READ_ROLES = [
   Role.RESIDENTE,
   Role.COPROPIETARIO,
 ] as const;
+
+/** M26 (spec §3): policies and expiry dates, and the council may read them. Residents never do. */
+const INSURANCE_POLICY_READ_ROLES = [
+  Role.ADMIN_PH,
+  Role.DIRECTOR,
+  Role.ACCOUNTANT,
+  Role.REVISOR_FISCAL,
+  ...COUNCIL_SHELL_ROLES,
+] as const;
+/** M26: create and edit policies, open claims, pay and edit the risk matrix: admin_ph and director only. */
+const INSURANCE_WRITE_ROLES = [Role.ADMIN_PH, Role.DIRECTOR] as const;
+/** M26 claims: admin_ph, director and the council (spec §3). Accountant and fiscal reviewer do not read claims. */
+const INSURANCE_CLAIM_READ_ROLES = [Role.ADMIN_PH, Role.DIRECTOR, ...COUNCIL_SHELL_ROLES] as const;
+/** M26 risk matrix: admin_ph, director, council and fiscal reviewer (D-7: residents excluded). */
+const INSURANCE_RISK_READ_ROLES = [Role.ADMIN_PH, Role.DIRECTOR, Role.REVISOR_FISCAL, ...COUNCIL_SHELL_ROLES] as const;
 
 /** Upload, new version and submit or return for review: admin_ph and secretario_consejo, plus accountant for FIN. */
 const DOCUMENT_EDIT_ROLES = [Role.ADMIN_PH, Role.SECRETARIO_CONSEJO, Role.ACCOUNTANT] as const;
@@ -523,6 +565,149 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "documents",
     summary: "Serve the bytes of a single-use signed download URL",
     responseContentType: "application/octet-stream",
+  },
+
+  // Seguros y riesgos (M26): policies, renewals, claims, payments, risk matrix. Money routes carry Idempotency-Key.
+  "GET /v1/insurance/policies": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "List insurance policies with their RN-9 state (cursor paging)",
+    roles: INSURANCE_POLICY_READ_ROLES,
+    query: insurancePoliciesQuerySchema,
+    response: insurancePolicyListSchema,
+  },
+  "POST /v1/insurance/policies": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Register an insurance policy (idempotent with Idempotency-Key)",
+    roles: INSURANCE_WRITE_ROLES,
+    body: insurancePolicyCreateSchema,
+    response: insurancePolicyCreatedSchema,
+    successStatus: 201,
+  },
+  "GET /v1/insurance/policies/:id": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Read one policy with its linked assets and alert history",
+    roles: INSURANCE_POLICY_READ_ROLES,
+    response: insurancePolicyResponseSchema,
+  },
+  "POST /v1/insurance/policies/:id/renewals": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Renew a policy as a new record, with an approved council acta (idempotent with Idempotency-Key)",
+    roles: INSURANCE_WRITE_ROLES,
+    body: insurancePolicyRenewalSchema,
+    response: insurancePolicyCreatedSchema,
+    successStatus: 201,
+  },
+  "POST /v1/insurance/policies/:id/cancel": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Cancel a policy from today, with an approved council acta",
+    roles: INSURANCE_WRITE_ROLES,
+    body: insurancePolicyCancelSchema,
+    response: insurancePolicyCreatedSchema,
+  },
+  "POST /v1/insurance/policies/:id/assets": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Link an M23 asset to a policy",
+    roles: INSURANCE_WRITE_ROLES,
+    body: insurancePolicyAssetLinkSchema,
+    response: insurancePolicyAssetLinkedSchema,
+    successStatus: 201,
+  },
+  "POST /v1/insurance/policies/:id/commissions": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Record a brokerage commission (blocked until decision D-2: always 409 commission_blocked)",
+    roles: INSURANCE_WRITE_ROLES,
+    body: insuranceCommissionBodySchema,
+    response: insurancePolicyCreatedSchema,
+  },
+  "GET /v1/insurance/claims": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "List claims, optionally for one policy (cursor paging)",
+    roles: INSURANCE_CLAIM_READ_ROLES,
+    query: insuranceClaimsQuerySchema,
+    response: insuranceClaimListSchema,
+  },
+  "POST /v1/insurance/claims": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Open a claim against a policy in force on the loss date (idempotent with Idempotency-Key)",
+    roles: INSURANCE_WRITE_ROLES,
+    body: insuranceClaimCreateSchema,
+    response: insuranceClaimCreatedSchema,
+    successStatus: 201,
+  },
+  "GET /v1/insurance/claims/:id": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Read one claim with its documents and payment ledger",
+    roles: INSURANCE_CLAIM_READ_ROLES,
+    response: insuranceClaimResponseSchema,
+  },
+  "PATCH /v1/insurance/claims/:id/status": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Move a claim to the state the insurer reports (transition table enforced)",
+    roles: INSURANCE_WRITE_ROLES,
+    body: insuranceClaimStatusBodySchema,
+    response: insuranceClaimCreatedSchema,
+  },
+  "PATCH /v1/insurance/claims/:id/payee": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Change the payee of a claim before any payment is recorded",
+    roles: INSURANCE_WRITE_ROLES,
+    body: insuranceClaimPayeeBodySchema,
+    response: insuranceClaimCreatedSchema,
+  },
+  "POST /v1/insurance/claims/:id/payments": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Record an insurer payment in the append-only ledger (idempotent with Idempotency-Key)",
+    roles: INSURANCE_WRITE_ROLES,
+    body: insuranceClaimPaymentBodySchema,
+    response: insuranceClaimPaymentCreatedSchema,
+    successStatus: 201,
+  },
+  "POST /v1/insurance/claims/:id/documents": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Attach an M16 document to a claim (claim, payment or appraisal)",
+    roles: INSURANCE_WRITE_ROLES,
+    body: insuranceClaimDocumentBodySchema,
+    response: insuranceClaimDocumentCreatedSchema,
+    successStatus: 201,
+  },
+  "GET /v1/insurance/risk-matrix-items": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "List risk matrix items ordered by review date (cursor paging)",
+    roles: INSURANCE_RISK_READ_ROLES,
+    query: insuranceRiskItemsQuerySchema,
+    response: insuranceRiskItemListSchema,
+  },
+  "POST /v1/insurance/risk-matrix-items": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Add a risk to the matrix (probability and impact on a 1 to 5 scale)",
+    roles: INSURANCE_WRITE_ROLES,
+    body: insuranceRiskItemBodySchema,
+    response: insuranceRiskItemResponseSchema,
+    successStatus: 201,
+  },
+  "PUT /v1/insurance/risk-matrix-items/:id": {
+    access: "tenant",
+    tag: "insurance",
+    summary: "Replace the content of a risk matrix item",
+    roles: INSURANCE_WRITE_ROLES,
+    body: insuranceRiskItemBodySchema,
+    response: insuranceRiskItemResponseSchema,
   },
 
   "GET /v1/oncall-contacts": {

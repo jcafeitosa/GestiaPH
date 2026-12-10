@@ -13,6 +13,7 @@
     "./security": "./src/security.ts",
     "./tenant": "./src/tenant.ts",
     "./documents": "./src/documents.ts",
+    "./insurance": "./src/insurance.ts",
     "./wifi": "./src/wifi.ts"
   },
   "dependencies": {

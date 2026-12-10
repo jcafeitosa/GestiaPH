@@ -233,6 +233,72 @@ export const tenantErrors = {
     message: "La copropiedad no tiene Google Workspace conectado.",
     status: 409,
   },
+  // M26 seguros y riesgos (docs/specs/modulos/M26-seguros.md §6). Messages never promise coverage or interpret it (RN-6).
+  insurancePolicyNotFound: {
+    code: "policy_not_found",
+    message: "No encontramos la póliza en esta copropiedad.",
+    status: 404,
+  },
+  insuranceClaimNotFound: {
+    code: "claim_not_found",
+    message: "No encontramos el siniestro en esta copropiedad.",
+    status: 404,
+  },
+  insuranceRiskItemNotFound: {
+    code: "risk_item_not_found",
+    message: "No encontramos el riesgo en la matriz de esta copropiedad.",
+    status: 404,
+  },
+  insurancePolicyNotInForce: {
+    code: "policy_not_in_force",
+    message: "No hay una póliza registrada vigente en la fecha del siniestro. Registrar el siniestro no determina si hay cobertura.",
+    status: 409,
+  },
+  insuranceInvalidTransition: {
+    code: "invalid_state_transition",
+    message: "Ese cambio no es válido para el estado actual del registro.",
+    status: 409,
+  },
+  insurancePolicyNotRenewable: {
+    code: "policy_not_renewable",
+    message: "La póliza ya fue renovada o cancelada. Solo una póliza vigente puede renovarse o cancelarse.",
+    status: 409,
+  },
+  insuranceCouncilApprovalRequired: {
+    code: "council_approval_required",
+    message: "Esta acción requiere la aprobación del consejo por acta (M36).",
+    status: 409,
+  },
+  insuranceCouncilApprovalInvalid: {
+    code: "council_approval_invalid",
+    message: "La aprobación del consejo no existe, no está aprobada o ya se usó en otra acción de seguros.",
+    status: 409,
+  },
+  insuranceCommissionBlocked: {
+    code: "commission_blocked",
+    message: "La comisión de corretaje no está disponible hasta que el consejo y la administración definan su régimen.",
+    status: 409,
+  },
+  insurancePaymentInvalid: {
+    code: "payment_invalid",
+    message: "El pago no se puede registrar: el total pagado no puede superar el valor reclamado ni disminuir.",
+    status: 422,
+  },
+  insuranceClaimPaymentRecorded: {
+    code: "claim_payment_recorded",
+    message: "El siniestro ya tiene pagos registrados. El beneficiario del pago no se puede cambiar.",
+    status: 409,
+  },
+  insuranceIncidentNotFound: {
+    code: "incident_not_found",
+    message: "El incidente de seguridad no existe en esta copropiedad.",
+    status: 422,
+  },
+  insuranceAssetNotFound: {
+    code: "asset_not_found",
+    message: "El documento no existe o fue eliminado en esta copropiedad.",
+    status: 422,
+  },
 } as const;
 
 export function errorResponse(

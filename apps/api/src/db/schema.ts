@@ -9,6 +9,7 @@ import {
   integer,
   pgSequence,
   numeric,
+  smallint,
   pgPolicy,
   pgTable,
   primaryKey,
@@ -1388,5 +1389,337 @@ export const documentDownloadGrants = pgTable(
     }),
     index("document_download_grant_expiry_idx").on(t.copropertyId, t.expiresAt),
     copropertyIsolation("document_download_grant_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M26 seguros y riesgos (docs/specs/modulos/M26-seguros.md §5). Every table is tenant data: RLS by coproperty_id, FORCE in
+// migration 0076. Table names carry the insurance_ prefix (M16 uses document_). Money is bigint minor units (RN-8); the
+// currency and the time zone come from the country pack (jurisdiction_rule `insurance.package`), never from code.
+// Links to other modules are by id: M16 document_asset (composite FK), M21 security_incident (composite FK), M23 asset (plain
+// uuid, no FK until M23 lands). The policy kind list is pack data, so it has no CHECK here.
+export const INSURANCE_POLICY_STATUSES = ["vigente", "renovada", "cancelada"] as const;
+export type InsurancePolicyStatus = (typeof INSURANCE_POLICY_STATUSES)[number];
+export const INSURANCE_CLAIM_STATUSES = [
+  "reported",
+  "under_review",
+  "approved",
+  "partially_paid",
+  "paid",
+  "rejected",
+  "closed",
+] as const;
+export type InsuranceClaimStatus = (typeof INSURANCE_CLAIM_STATUSES)[number];
+export const INSURANCE_CLAIM_DOCUMENT_KINDS = ["reclamacion", "peritaje", "pago"] as const;
+export const INSURANCE_PAYEE_KINDS = ["copropiedad", "proveedor", "tercero"] as const;
+export const INSURANCE_ALERT_THRESHOLDS = [30, 60, 90] as const;
+export const INSURANCE_APPROVAL_PURPOSES = ["renewal", "cancellation"] as const;
+
+export const insurancePolicies = pgTable(
+  "insurance_policy",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    insurerName: text("insurer_name").notNull(),
+    policyNumber: text("policy_number").notNull(),
+    policyKind: text("policy_kind").notNull(),
+    coverageSummary: text("coverage_summary"),
+    startDate: date("start_date", { mode: "string" }).notNull(),
+    endDate: date("end_date", { mode: "string" }).notNull(),
+    premiumMinor: bigint("premium_minor", { mode: "number" }).notNull(),
+    deductibleMinor: bigint("deductible_minor", { mode: "number" }).notNull(),
+    currencyCode: char("currency_code", { length: 3 }).notNull(),
+    /** Stored lifecycle (RN-9). `por_vencer` and `vencida` are derived from end_date on read (rules.ts policyState). */
+    status: text("status").notNull().default("vigente"),
+    renewedFromPolicyId: uuid("renewed_from_policy_id"),
+    cancelledOn: date("cancelled_on", { mode: "string" }),
+    /** Set once by the daily job when policy.expired is appended to the event store (M44 consumes it). */
+    expiryNotifiedAt: timestamp("expiry_notified_at", { withTimezone: true }),
+    createdBy: text("created_by").notNull(),
+    idempotencyKey: text("idempotency_key"),
+    requestHash: char("request_hash", { length: 64 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("insurance_policy_id_coproperty_unique").on(t.id, t.copropertyId),
+    foreignKey({
+      columns: [t.renewedFromPolicyId, t.copropertyId],
+      foreignColumns: [t.id, t.copropertyId],
+      name: "insurance_policy_renewed_from_fk",
+    }),
+    index("insurance_policy_end_idx").on(t.copropertyId, t.endDate, t.id),
+    uniqueIndex("insurance_policy_idempotency_unique")
+      .on(t.copropertyId, t.idempotencyKey)
+      .where(sql`${t.idempotencyKey} is not null`),
+    check("insurance_policy_dates_check", sql`${t.endDate} >= ${t.startDate}`),
+    check("insurance_policy_premium_check", sql`${t.premiumMinor} >= 0`),
+    check("insurance_policy_deductible_check", sql`${t.deductibleMinor} >= 0`),
+    check("insurance_policy_status_check", sql`${t.status} in ('vigente', 'renovada', 'cancelada')`),
+    check(
+      "insurance_policy_cancelled_check",
+      sql`(${t.status} = 'cancelada') = (${t.cancelledOn} is not null)`,
+    ),
+    check("insurance_policy_insurer_check", sql`char_length(btrim(${t.insurerName})) between 1 and 200`),
+    check("insurance_policy_number_check", sql`char_length(btrim(${t.policyNumber})) between 1 and 60`),
+    check("insurance_policy_kind_check", sql`char_length(${t.policyKind}) between 1 and 40`),
+    check("insurance_policy_currency_check", sql`${t.currencyCode} ~ '^[A-Z]{3}$'`),
+    check("insurance_policy_country_check", sql`${t.countryCode} ~ '^[A-Z]{2}$'`),
+    copropertyIsolation("insurance_policy_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Asset link (M23 asset id, plain uuid: no FK until the M23 table exists). A policy covers several assets; an asset may have several policies.
+export const insurancePolicyAssets = pgTable(
+  "insurance_policy_asset",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    policyId: uuid("policy_id").notNull(),
+    assetId: uuid("asset_id").notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.policyId, t.copropertyId],
+      foreignColumns: [insurancePolicies.id, insurancePolicies.copropertyId],
+      name: "insurance_policy_asset_policy_fk",
+    }).onDelete("restrict"),
+    unique("insurance_policy_asset_unique").on(t.policyId, t.assetId),
+    index("insurance_policy_asset_asset_idx").on(t.copropertyId, t.assetId),
+    copropertyIsolation("insurance_policy_asset_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// One row per (policy, threshold): RN-2 idempotency. The job inserts with ON CONFLICT DO NOTHING and emits only on insert.
+export const insurancePolicyAlerts = pgTable(
+  "insurance_policy_alert",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    policyId: uuid("policy_id").notNull(),
+    thresholdDays: smallint("threshold_days").notNull(),
+    /** When the renewal_due event was appended. Delivery to people is M6's job (ADR-020), not this row's. */
+    sentAt: timestamp("sent_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.policyId, t.copropertyId],
+      foreignColumns: [insurancePolicies.id, insurancePolicies.copropertyId],
+      name: "insurance_policy_alert_policy_fk",
+    }).onDelete("restrict"),
+    unique("insurance_policy_alert_unique").on(t.policyId, t.thresholdDays),
+    check("insurance_policy_alert_threshold_check", sql`${t.thresholdDays} in (30, 60, 90)`),
+    copropertyIsolation("insurance_policy_alert_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const insuranceClaims = pgTable(
+  "insurance_claim",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    policyId: uuid("policy_id").notNull(),
+    /** M21 security_incident id (composite FK, same coproperty). */
+    incidentId: text("incident_id"),
+    /** M23 asset id, plain uuid (no FK until M23 lands). */
+    assetId: uuid("asset_id"),
+    insurerClaimNumber: text("insurer_claim_number"),
+    occurredOn: date("occurred_on", { mode: "string" }).notNull(),
+    description: text("description").notNull(),
+    /** State as reported by the insurer (see INSURANCE_CLAIM_STATUSES; the transitions live in rules.ts). */
+    insurerStatus: text("insurer_status").notNull().default("reported"),
+    amountClaimedMinor: bigint("amount_claimed_minor", { mode: "number" }).notNull(),
+    /** Cumulative paid amount, maintained by the payment ledger in the same transaction. Null until the first payment. */
+    amountPaidMinor: bigint("amount_paid_minor", { mode: "number" }),
+    payeeKind: text("payee_kind"),
+    /** Neutral reference of the payee (for example a supplier id). Never a personal name (Q-3, Ley 1581 pending). */
+    payeeRef: text("payee_ref"),
+    createdBy: text("created_by").notNull(),
+    idempotencyKey: text("idempotency_key"),
+    requestHash: char("request_hash", { length: 64 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("insurance_claim_id_coproperty_unique").on(t.id, t.copropertyId),
+    foreignKey({
+      columns: [t.policyId, t.copropertyId],
+      foreignColumns: [insurancePolicies.id, insurancePolicies.copropertyId],
+      name: "insurance_claim_policy_fk",
+    }).onDelete("restrict"),
+    foreignKey({
+      columns: [t.copropertyId, t.incidentId],
+      foreignColumns: [securityIncident.copropertyId, securityIncident.id],
+      name: "insurance_claim_incident_fk",
+    }).onDelete("restrict"),
+    index("insurance_claim_policy_idx").on(t.copropertyId, t.policyId, t.occurredOn, t.id),
+    uniqueIndex("insurance_claim_idempotency_unique")
+      .on(t.copropertyId, t.idempotencyKey)
+      .where(sql`${t.idempotencyKey} is not null`),
+    check("insurance_claim_amount_check", sql`${t.amountClaimedMinor} > 0`),
+    check(
+      "insurance_claim_paid_check",
+      sql`${t.amountPaidMinor} is null or (${t.amountPaidMinor} >= 0 and ${t.amountPaidMinor} <= ${t.amountClaimedMinor})`,
+    ),
+    check(
+      "insurance_claim_status_check",
+      sql`${t.insurerStatus} in ('reported','under_review','approved','partially_paid','paid','rejected','closed')`,
+    ),
+    // A claim the insurer reports as paid has paid exactly the claimed amount (RN-8 consistency).
+    check(
+      "insurance_claim_paid_status_check",
+      sql`${t.insurerStatus} <> 'paid' or (${t.amountPaidMinor} is not null and ${t.amountPaidMinor} = ${t.amountClaimedMinor})`,
+    ),
+    check(
+      "insurance_claim_payee_kind_check",
+      sql`${t.payeeKind} is null or ${t.payeeKind} in ('copropiedad', 'proveedor', 'tercero')`,
+    ),
+    check("insurance_claim_payee_ref_check", sql`${t.payeeRef} is null or char_length(${t.payeeRef}) between 1 and 64`),
+    check("insurance_claim_description_check", sql`char_length(btrim(${t.description})) between 1 and 2000`),
+    check(
+      "insurance_claim_number_check",
+      sql`${t.insurerClaimNumber} is null or char_length(${t.insurerClaimNumber}) between 1 and 60`,
+    ),
+    copropertyIsolation("insurance_claim_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M16 document link by asset id (composite FK to document_asset, same coproperty). `kind` is the document's role in the claim.
+export const insuranceClaimDocuments = pgTable(
+  "insurance_claim_document",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    claimId: uuid("claim_id").notNull(),
+    documentAssetId: uuid("document_asset_id").notNull(),
+    kind: text("kind").notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.claimId, t.copropertyId],
+      foreignColumns: [insuranceClaims.id, insuranceClaims.copropertyId],
+      name: "insurance_claim_document_claim_fk",
+    }).onDelete("restrict"),
+    foreignKey({
+      columns: [t.documentAssetId, t.copropertyId],
+      foreignColumns: [documentAssets.id, documentAssets.copropertyId],
+      name: "insurance_claim_document_asset_fk",
+    }).onDelete("restrict"),
+    unique("insurance_claim_document_unique").on(t.claimId, t.documentAssetId),
+    check("insurance_claim_document_kind_check", sql`${t.kind} in ('reclamacion', 'peritaje', 'pago')`),
+    copropertyIsolation("insurance_claim_document_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Payment ledger (append-only, like document_access_log): one row per payment, idempotent by Idempotency-Key.
+export const insuranceClaimPayments = pgTable(
+  "insurance_claim_payment",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    claimId: uuid("claim_id").notNull(),
+    amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
+    cumulativeMinor: bigint("cumulative_minor", { mode: "number" }).notNull(),
+    createdBy: text("created_by").notNull(),
+    idempotencyKey: text("idempotency_key"),
+    requestHash: char("request_hash", { length: 64 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.claimId, t.copropertyId],
+      foreignColumns: [insuranceClaims.id, insuranceClaims.copropertyId],
+      name: "insurance_claim_payment_claim_fk",
+    }).onDelete("restrict"),
+    uniqueIndex("insurance_claim_payment_idempotency_unique")
+      .on(t.copropertyId, t.idempotencyKey)
+      .where(sql`${t.idempotencyKey} is not null`),
+    check("insurance_claim_payment_amount_check", sql`${t.amountMinor} > 0`),
+    check("insurance_claim_payment_cumulative_check", sql`${t.cumulativeMinor} >= ${t.amountMinor}`),
+    copropertyIsolation("insurance_claim_payment_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Matriz de riesgos ligera (spec §5). Scale 1-5 for probability and impact is [DECIDIDO-CEO 2026-12-10, revogável]; score is stored at write.
+export const insuranceRiskItems = pgTable(
+  "insurance_risk_item",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    area: text("area").notNull(),
+    riskDescription: text("risk_description").notNull(),
+    probability: smallint("probability").notNull(),
+    impact: smallint("impact").notNull(),
+    score: smallint("score").notNull(),
+    mitigationPlan: text("mitigation_plan").notNull(),
+    reviewDueOn: date("review_due_on", { mode: "string" }).notNull(),
+    /** The review_due_on value for which risk.review_due was last appended. Equal values mean "already notified". */
+    reviewNotifiedFor: date("review_notified_for", { mode: "string" }),
+    ownerUserId: text("owner_user_id").notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("insurance_risk_item_id_coproperty_unique").on(t.id, t.copropertyId),
+    index("insurance_risk_item_review_idx").on(t.copropertyId, t.reviewDueOn, t.id),
+    check("insurance_risk_probability_check", sql`${t.probability} between 1 and 5`),
+    check("insurance_risk_impact_check", sql`${t.impact} between 1 and 5`),
+    check("insurance_risk_score_check", sql`${t.score} = ${t.probability} * ${t.impact}`),
+    check("insurance_risk_area_check", sql`char_length(btrim(${t.area})) between 1 and 60`),
+    check("insurance_risk_description_check", sql`char_length(btrim(${t.riskDescription})) between 1 and 500`),
+    check("insurance_risk_mitigation_check", sql`char_length(btrim(${t.mitigationPlan})) between 1 and 1000`),
+    check("insurance_risk_owner_check", sql`char_length(${t.ownerUserId}) between 1 and 64`),
+    copropertyIsolation("insurance_risk_item_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// RN-7 analogue for M36: a council approval (by acta) backs one renewal or one cancellation, once, for good.
+export const insuranceApprovalUses = pgTable(
+  "insurance_approval_use",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    approvalId: text("approval_id").notNull(),
+    purpose: text("purpose").notNull(),
+    policyId: uuid("policy_id").notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.policyId, t.copropertyId],
+      foreignColumns: [insurancePolicies.id, insurancePolicies.copropertyId],
+      name: "insurance_approval_use_policy_fk",
+    }).onDelete("restrict"),
+    unique("insurance_approval_use_unique").on(t.copropertyId, t.approvalId),
+    check("insurance_approval_use_purpose_check", sql`${t.purpose} in ('renewal', 'cancellation')`),
+    copropertyIsolation("insurance_approval_use_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();

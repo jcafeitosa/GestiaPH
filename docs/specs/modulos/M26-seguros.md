@@ -262,3 +262,51 @@ Objeções:
 | M26-5 | E0 | Revisão legal de copy de alertas, reclamación y matriz (RN-6, T-8). | G-LEGAL-OPS |
 | M26-6 | E0 | Decidir D-1, D-3, D-4, D-5 e D-7; registrar em `catalogo-modulos.md` (Q-6). | G-SCOPE |
 | M26-7 | E6 ext. | `insurance_commissions` e `commission.recorded` (RN-7). | D-2, G-COMPLIANCE-AUDIT, G-LEGAL-OPS |
+
+## 16. Decisiones aplicadas en la implementación (M26 completo)
+
+Esta sección registra cómo se implementó M26 cuando las decisiones D-1 a D-11 seguían abiertas. Cada decisión es provisional, aplica la recomendación de la spec o la opción más segura y reversible, y puede revocarse sin migrar datos. Ninguna decisión habilita comisiones, cobertura interpretada ni integración con aseguradoras.
+
+### 16.1 Decisiones D-1 a D-11
+
+- D-1 [DECIDIDO-CEO 2026-12-10, revogável]: no se crea ninguna tarea en M11 («cotizar renovación»). M26 solo emite eventos (`insurance.policy.renewal_due.v1`, `insurance.policy.expired.v1`, `insurance.risk.review_due.v1`). La tarea, si se decide, la crea el consumidor (M44/M11) a partir del evento.
+- D-2 [DECIDIDO-CEO 2026-12-10, revogável] [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]: comisión de corretaje bloqueada. No existe tabla `insurance_commissions` en la migración 0076. `POST /v1/insurance/policies/:id/commissions` responde 409 `commission_blocked` a cualquier rol. `canSeeCommissions` devuelve siempre `false`. No se inventa ningún porcentaje ni régimen (Q-5 abierta).
+- D-3 [DECIDIDO-CEO 2026-12-10, revogável]: renovar y cancelar requieren un `council_approval_id` de una aprobación M36 (`approval`) en estado aprobado y no usada antes (tabla `insurance_approval_use`, único por coproperty y approval). La solicitud la hace admin_ph o director (`POST .../renewals`, `POST .../cancel`).
+- D-4 [DECIDIDO-CEO 2026-12-10, revogável]: los estados RN-9 (`vigente`, `por_vencer` a 90 días, `vencida`, `renovada`, `cancelada`) se calculan al leer desde `end_date` y la fecha local de America/Bogota. Se almacenan solo `vigente`, `renovada` y `cancelada`, que son los que dependen de un acto.
+- D-5 [DECIDIDO-CEO 2026-12-10, revogável]: G-LEGAL-OPS aplica al texto de reclamación y alertas. M26 no entrega texto de alerta: el aviso M6 no está construido (ver 16.3). Se resuelve el conflicto de gate tomando el más restrictivo.
+- D-6 [DECIDIDO-CEO 2026-12-10, revogável]: sin pólizas de proveedor en M26. El documento vive en M24/M16. No se crea registro propio de póliza de proveedor.
+- D-7 [DECIDIDO-CEO 2026-12-10, revogável]: residentes y copropietarios no leen la matriz de riesgos ni los siniestros. La matriz la leen admin_ph, director, revisor_fiscal y consejo; los siniestros, admin_ph, director y consejo. Ver `canReadClaims`/`canReadRiskMatrix` en `rules.ts`.
+- D-8 [DECIDIDO-CEO 2026-12-10, revogável]: `coverage_summary` se guarda y se muestra tal como lo escribe la administración. El sistema no calcula, no interpreta ni decide cobertura ni exclusiones. La apertura de siniestro exige póliza vigente en la fecha del hecho (RN-4) y nada más.
+- D-9 [DECIDIDO-CEO 2026-12-10, revogável]: sin integración con aseguradoras, corredores ni comparadores. Los números de radicado y los estados de la aseguradora se capturan a mano.
+- D-10 [DECIDIDO-CEO 2026-12-10, revogável]: sin prima causada ni contabilización. La prima se guarda como dato de la póliza; la causación es de M13.
+- D-11 [DECIDIDO-CEO 2026-12-10, revogável]: sin seguros de personal ni ARL. Quedan fuera del alcance de M26.
+
+### 16.2 Puntos legales
+
+- Requisitos de cobertura exigible (Q-2): `requiredPolicyKinds` en el pack CO es `null`. El pack lista los tipos permitidos, no los mínimos exigibles. [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]
+- Régimen de corretaje (Q-5): comisión bloqueada (D-2). [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]
+- Retención (Q-1): no se define plazo. Ninguna purga está implementada. Los registros de pagos son append-only (trigger y GRANT sin DELETE).
+
+### 16.3 Brechas de la spec y decisiones de implementación
+
+- Lista de tipos de póliza: la spec menciona «director arrendamiento» y el pack usa `directores_administradores`. Se usa el valor del pack (`todo_riesgo`, `responsabilidad_civil`, `ascensor`, `directores_administradores`, `otros`). El pack lo sirve la base y el cliente lo replica en `POLICY_KINDS_CO`; falta un endpoint que lo exponga.
+- Monto en unidades menores: la spec dice `*_minor` y moneda COP, sin exponente. Se asume que la unidad menor de COP es el peso (exponente 0). La UI envía el entero tal cual. Debe confirmarse con CFO antes de piloto.
+- Paginación: cursor keyset (`end_date`,`id`) para pólizas, (`occurred_on`,`id`) para siniestros y `id` para riesgos. Las respuestas traen `nextCursor`.
+- M23: los activos se vinculan por uuid sin FK. M23 se construye en paralelo; cuando exista, la FK se agrega en una migración posterior.
+- M24/M16: los documentos de siniestro son FK compuesta a `document_asset (id, coproperty_id)` de M16.
+- M21: los incidentes se vinculan por id con FK compuesta a `security_incident (coproperty_id, id)`.
+- Alertas: `insurance_policy_alert` guarda `sent_at` al insertar el aviso. El job solo emite `renewal_due` cuando inserta; un reintento no duplica.
+- Job diario: `runInsuranceDailyJob(now, copropertyIds)` existe y es idempotente, pero el scheduler que le pasa las copropiedades no está cableado. Pendiente.
+- M6 (entrega de avisos): no construido. Los eventos quedan listos para M6 y M44.
+- Tablas con prefijo `insurance_`, para no chocar con otros módulos.
+- Panel de cartera para director: no construido. La pantalla `/seguros` cubre la lista con KPIs calculados sobre las páginas cargadas.
+- Q-6 (shell): la entrada de navegación está en el grupo `administracion`, con roles de lectura de pólizas. Pendiente de decisión CEO + CPO.
+
+### 16.4 Integraciones
+
+- M16: FK compuesta a `document_asset`.
+- M21: FK compuesta a `security_incident`.
+- M23: uuid plano, sin FK.
+- M36: `approval` para D-3 (`insurance_approval_use`).
+- M44: consume `insurance.policy.renewal_due.v1`, `insurance.policy.expired.v1`, `insurance.risk.review_due.v1`.
+- M6 y ADR-020: no construidos.
