@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
+  approvePurchaseOrder,
+  canActivateVendor,
   canApprovePurchaseOrder,
   documentExpiryStatus,
   evaluateVendorEligibility,
@@ -87,6 +89,63 @@ describe("planVendorStatusChange (onboarding and RN-9)", () => {
   });
 });
 
+describe("canActivateVendor (pending_review -> active needs the required documents)", () => {
+  const rut: VendorDocument = { kind: "rut", expiresOn: null, mandatory: true };
+  const camara: VendorDocument = { kind: "camara_comercio", expiresOn: "2026-12-31", mandatory: true };
+  const required = ["rut", "camara_comercio"];
+
+  test("the table allows pending_review -> active, so the guard is the only barrier", () => {
+    expect(
+      planVendorStatusChange({ from: "pending_review", to: "active", reason: null }).status,
+    ).toBe("active");
+  });
+
+  test("activation without a required document is not eligible", () => {
+    const result = canActivateVendor({ requiredDocumentKinds: required, documents: [rut], asOf: "2026-12-10" });
+    expect(result).toEqual({ eligible: false, missingKinds: ["camara_comercio"], expiredKinds: [] });
+  });
+
+  test("activation with no documents at all reports every required kind", () => {
+    const result = canActivateVendor({ requiredDocumentKinds: required, documents: [], asOf: "2026-12-10" });
+    expect(result.eligible).toBe(false);
+    expect(result.missingKinds).toEqual(["rut", "camara_comercio"]);
+  });
+
+  test("an expired required document is not eligible", () => {
+    const expired: VendorDocument = { kind: "camara_comercio", expiresOn: "2026-12-01", mandatory: true };
+    const result = canActivateVendor({
+      requiredDocumentKinds: required,
+      documents: [rut, expired],
+      asOf: "2026-12-10",
+    });
+    expect(result).toEqual({ eligible: false, missingKinds: [], expiredKinds: ["camara_comercio"] });
+  });
+
+  test("a kind with one valid and one expired document is eligible", () => {
+    const expired: VendorDocument = { kind: "rut", expiresOn: "2020-01-01", mandatory: true };
+    expect(
+      canActivateVendor({ requiredDocumentKinds: ["rut"], documents: [expired, rut], asOf: "2026-12-10" }).eligible,
+    ).toBe(true);
+  });
+
+  test("all required documents present and valid is eligible", () => {
+    expect(
+      canActivateVendor({ requiredDocumentKinds: required, documents: [rut, camara], asOf: "2026-12-10" }),
+    ).toEqual({ eligible: true, missingKinds: [], expiredKinds: [] });
+  });
+
+  test("no required kinds means nothing blocks activation", () => {
+    expect(canActivateVendor({ requiredDocumentKinds: [], documents: [], asOf: "2026-12-10" }).eligible).toBe(true);
+  });
+
+  test("rejects an invalid asOf date", () => {
+    expectRuleError(
+      () => canActivateVendor({ requiredDocumentKinds: [], documents: [], asOf: "2026-02-30" }),
+      "INVALID_INPUT",
+    );
+  });
+});
+
 describe("validateTaxIdentity (RN-2)", () => {
   const allowed = ["nit", "cc", "ce"];
 
@@ -111,6 +170,17 @@ describe("validateTaxIdentity (RN-2)", () => {
   test("rejects empty or malformed ids", () => {
     expectRuleError(() => validateTaxIdentity({ taxIdType: "nit", taxId: "   " }, allowed), "INVALID_INPUT");
     expectRuleError(() => validateTaxIdentity({ taxIdType: "nit", taxId: "12 34" }, allowed), "INVALID_INPUT");
+  });
+
+  test("a non-string taxId throws the module error class, not a TypeError", () => {
+    expectRuleError(
+      () => validateTaxIdentity({ taxIdType: "nit", taxId: 900123456 as unknown as string }, allowed),
+      "INVALID_INPUT",
+    );
+    expectRuleError(
+      () => validateTaxIdentity({ taxIdType: "nit", taxId: undefined as unknown as string }, allowed),
+      "INVALID_INPUT",
+    );
   });
 });
 
@@ -208,11 +278,12 @@ describe("assertPurchaseOrderTransition", () => {
   });
 });
 
-describe("threeWayMatch (bigint, tolerance in basis points)", () => {
+describe("threeWayMatch (bigint, tolerance in basis points, cumulative quantities)", () => {
   const base: ThreeWayMatchInput = {
-    purchaseOrder: { quantityOrdered: 10n, unitPriceMinor: 100_000n },
+    purchaseOrder: { quantityOrdered: 10n, unitPriceMinor: 100_000n, currencyCode: "COP" },
     receipt: { quantityReceived: 10n },
-    invoice: { quantityInvoiced: 10n, amountMinor: 1_000_000n },
+    alreadyInvoiced: { quantityInvoiced: 0n },
+    invoice: { quantityInvoiced: 10n, amountMinor: 1_000_000n, currencyCode: "COP" },
     toleranceBps: 0n,
   };
 
@@ -226,17 +297,17 @@ describe("threeWayMatch (bigint, tolerance in basis points)", () => {
 
   test("accepts a difference equal to the tolerance and rejects one unit above", () => {
     // 1% tolerance (100 bps) of 1_000_000 is 10_000.
-    const edge = threeWayMatch({ ...base, toleranceBps: 100n, invoice: { quantityInvoiced: 10n, amountMinor: 1_010_000n } });
+    const edge = threeWayMatch({ ...base, toleranceBps: 100n, invoice: { ...base.invoice, amountMinor: 1_010_000n } });
     expect(edge.toleranceMinor).toBe(10_000n);
     expect(edge.matched).toBe(true);
 
-    const over = threeWayMatch({ ...base, toleranceBps: 100n, invoice: { quantityInvoiced: 10n, amountMinor: 1_010_001n } });
+    const over = threeWayMatch({ ...base, toleranceBps: 100n, invoice: { ...base.invoice, amountMinor: 1_010_001n } });
     expect(over.matched).toBe(false);
     expect(over.issues).toEqual(["amount_out_of_tolerance"]);
   });
 
   test("differences below the expected amount are measured in absolute value", () => {
-    const low = threeWayMatch({ ...base, toleranceBps: 100n, invoice: { quantityInvoiced: 10n, amountMinor: 989_999n } });
+    const low = threeWayMatch({ ...base, toleranceBps: 100n, invoice: { ...base.invoice, amountMinor: 989_999n } });
     expect(low.differenceMinor).toBe(10_001n);
     expect(low.matched).toBe(false);
   });
@@ -244,16 +315,18 @@ describe("threeWayMatch (bigint, tolerance in basis points)", () => {
   test("tolerance is floored, never widening the band", () => {
     // Expected 1_000_001; 1 bps of it is 100.0001, floored to 100.
     const input = {
-      purchaseOrder: { quantityOrdered: 1n, unitPriceMinor: 1_000_001n },
+      purchaseOrder: { quantityOrdered: 1n, unitPriceMinor: 1_000_001n, currencyCode: "COP" },
       receipt: { quantityReceived: 1n },
+      alreadyInvoiced: { quantityInvoiced: 0n },
       toleranceBps: 1n,
     };
-    const atEdge = threeWayMatch({ ...input, invoice: { quantityInvoiced: 1n, amountMinor: 1_000_101n } });
+    const invoice = { quantityInvoiced: 1n, currencyCode: "COP" };
+    const atEdge = threeWayMatch({ ...input, invoice: { ...invoice, amountMinor: 1_000_101n } });
     expect(atEdge.toleranceMinor).toBe(100n);
     expect(atEdge.differenceMinor).toBe(100n);
     expect(atEdge.matched).toBe(true);
 
-    const overEdge = threeWayMatch({ ...input, invoice: { quantityInvoiced: 1n, amountMinor: 1_000_102n } });
+    const overEdge = threeWayMatch({ ...input, invoice: { ...invoice, amountMinor: 1_000_102n } });
     expect(overEdge.matched).toBe(false);
   });
 
@@ -268,9 +341,10 @@ describe("threeWayMatch (bigint, tolerance in basis points)", () => {
 
   test("invoice quantity above ordered is an issue", () => {
     const result = threeWayMatch({
-      purchaseOrder: { quantityOrdered: 5n, unitPriceMinor: 100_000n },
+      purchaseOrder: { quantityOrdered: 5n, unitPriceMinor: 100_000n, currencyCode: "COP" },
       receipt: { quantityReceived: 10n },
-      invoice: { quantityInvoiced: 6n, amountMinor: 600_000n },
+      alreadyInvoiced: { quantityInvoiced: 0n },
+      invoice: { quantityInvoiced: 6n, amountMinor: 600_000n, currencyCode: "COP" },
       toleranceBps: 0n,
     });
     expect(result.issues).toEqual(["quantity_exceeds_ordered"]);
@@ -278,9 +352,10 @@ describe("threeWayMatch (bigint, tolerance in basis points)", () => {
 
   test("reports every issue together", () => {
     const result = threeWayMatch({
-      purchaseOrder: { quantityOrdered: 5n, unitPriceMinor: 100_000n },
+      purchaseOrder: { quantityOrdered: 5n, unitPriceMinor: 100_000n, currencyCode: "COP" },
       receipt: { quantityReceived: 2n },
-      invoice: { quantityInvoiced: 6n, amountMinor: 1n },
+      alreadyInvoiced: { quantityInvoiced: 0n },
+      invoice: { quantityInvoiced: 6n, amountMinor: 1n, currencyCode: "COP" },
       toleranceBps: 0n,
     });
     expect(result.issues).toEqual([
@@ -288,6 +363,104 @@ describe("threeWayMatch (bigint, tolerance in basis points)", () => {
       "quantity_exceeds_received",
       "amount_out_of_tolerance",
     ]);
+  });
+
+  test("double invoicing the same receipt is rejected: prior invoice plus this one exceeds received", () => {
+    // Received 10 units; first invoice already billed 6; a second invoice for 6 must not match.
+    const second = threeWayMatch({
+      purchaseOrder: { quantityOrdered: 20n, unitPriceMinor: 100_000n, currencyCode: "COP" },
+      receipt: { quantityReceived: 10n },
+      alreadyInvoiced: { quantityInvoiced: 6n },
+      invoice: { quantityInvoiced: 6n, amountMinor: 600_000n, currencyCode: "COP" },
+      toleranceBps: 0n,
+    });
+    expect(second.matched).toBe(false);
+    expect(second.issues).toEqual(["quantity_exceeds_received"]);
+  });
+
+  test("a second partial invoice that fits the received quantity matches", () => {
+    const second = threeWayMatch({
+      purchaseOrder: { quantityOrdered: 20n, unitPriceMinor: 100_000n, currencyCode: "COP" },
+      receipt: { quantityReceived: 10n },
+      alreadyInvoiced: { quantityInvoiced: 4n },
+      invoice: { quantityInvoiced: 6n, amountMinor: 600_000n, currencyCode: "COP" },
+      toleranceBps: 0n,
+    });
+    expect(second.matched).toBe(true);
+    expect(second.issues).toEqual([]);
+  });
+
+  test("cumulative invoicing above ordered is an issue even when received covers it", () => {
+    const result = threeWayMatch({
+      purchaseOrder: { quantityOrdered: 5n, unitPriceMinor: 100_000n, currencyCode: "COP" },
+      receipt: { quantityReceived: 10n },
+      alreadyInvoiced: { quantityInvoiced: 3n },
+      invoice: { quantityInvoiced: 3n, amountMinor: 300_000n, currencyCode: "COP" },
+      toleranceBps: 0n,
+    });
+    expect(result.issues).toEqual(["quantity_exceeds_ordered"]);
+  });
+
+  test("a negative already-invoiced quantity is rejected", () => {
+    expectRuleError(
+      () => threeWayMatch({ ...base, alreadyInvoiced: { quantityInvoiced: -1n } }),
+      "INVALID_INPUT",
+    );
+  });
+
+  test("an invoice with quantity 0 is rejected, never matched", () => {
+    expectRuleError(
+      () => threeWayMatch({ ...base, invoice: { ...base.invoice, quantityInvoiced: 0n, amountMinor: 1n } }),
+      "INVALID_INPUT",
+    );
+  });
+
+  test("an invoice with amount 0 is rejected, never matched", () => {
+    expectRuleError(
+      () => threeWayMatch({ ...base, invoice: { ...base.invoice, amountMinor: 0n } }),
+      "INVALID_INPUT",
+    );
+  });
+
+  test("an invoice with quantity 0 and amount 0 is rejected, not matched", () => {
+    expectRuleError(
+      () => threeWayMatch({ ...base, invoice: { ...base.invoice, quantityInvoiced: 0n, amountMinor: 0n } }),
+      "INVALID_INPUT",
+    );
+  });
+
+  test("an invoice in a currency other than the purchase order is rejected", () => {
+    expectRuleError(
+      () => threeWayMatch({ ...base, invoice: { ...base.invoice, currencyCode: "USD" } }),
+      "INVALID_INPUT",
+    );
+  });
+
+  test("malformed currency codes are rejected", () => {
+    expectRuleError(
+      () => threeWayMatch({ ...base, purchaseOrder: { ...base.purchaseOrder, currencyCode: "cop" } }),
+      "INVALID_INPUT",
+    );
+  });
+
+  test("tolerance of exactly 10000 bps is accepted and 10001 is rejected", () => {
+    // 100% tolerance of expected 1_000_000 is 1_000_000: an invoice of 2_000_000 matches.
+    const atCap = threeWayMatch({
+      ...base,
+      toleranceBps: 10_000n,
+      invoice: { ...base.invoice, amountMinor: 2_000_000n },
+    });
+    expect(atCap.toleranceMinor).toBe(1_000_000n);
+    expect(atCap.matched).toBe(true);
+
+    const overCap = threeWayMatch({
+      ...base,
+      toleranceBps: 10_000n,
+      invoice: { ...base.invoice, amountMinor: 2_000_001n },
+    });
+    expect(overCap.matched).toBe(false);
+
+    expectRuleError(() => threeWayMatch({ ...base, toleranceBps: 10_001n }), "INVALID_INPUT");
   });
 
   test("tolerance must be between 0 and 10000 bps", () => {
@@ -305,16 +478,24 @@ describe("threeWayMatch (bigint, tolerance in basis points)", () => {
       () =>
         threeWayMatch({
           ...base,
-          invoice: { quantityInvoiced: 10n, amountMinor: 1_000_000 as unknown as bigint },
+          invoice: { ...base.invoice, amountMinor: 1_000_000 as unknown as bigint },
         }),
       "INVALID_INPUT",
     );
     expectRuleError(
-      () => threeWayMatch({ ...base, purchaseOrder: { quantityOrdered: 0n, unitPriceMinor: 1n } }),
+      () =>
+        threeWayMatch({
+          ...base,
+          purchaseOrder: { ...base.purchaseOrder, quantityOrdered: 0n, unitPriceMinor: 1n },
+        }),
       "INVALID_INPUT",
     );
     expectRuleError(
-      () => threeWayMatch({ ...base, purchaseOrder: { quantityOrdered: 10n, unitPriceMinor: 0n } }),
+      () =>
+        threeWayMatch({
+          ...base,
+          purchaseOrder: { ...base.purchaseOrder, quantityOrdered: 10n, unitPriceMinor: 0n },
+        }),
       "INVALID_INPUT",
     );
   });
@@ -407,6 +588,76 @@ describe("canApprovePurchaseOrder (alçada, US-3, US-4)", () => {
     expect(canApprovePurchaseOrder({ level: 3, actorRole: "presidente_consejo", boardActDocumentId: "  " })).toBe(false);
     expect(canApprovePurchaseOrder({ level: 3, actorRole: "presidente_consejo", boardActDocumentId: "doc-1" })).toBe(true);
     expect(canApprovePurchaseOrder({ level: 3, actorRole: "secretario_consejo", boardActDocumentId: "doc-1" })).toBe(false);
+  });
+});
+
+describe("approvePurchaseOrder (transition and approver authority together)", () => {
+  const thresholds: ApprovalThresholds = {
+    currencyCode: "COP",
+    level1AmountMinor: 1_000_000n,
+    level2AmountMinor: 5_000_000n,
+  };
+  const amount = (amountMinor: bigint, currencyCode = "COP") => ({ amountMinor, currencyCode });
+
+  test("a draft order approved by the level 1 approver is approved and routed", () => {
+    const result = approvePurchaseOrder("draft", amount(500_000n), "admin_ph", thresholds);
+    expect(result.status).toBe("approved");
+    expect(result.route).toEqual({ level: 1, requiredRole: "admin_ph", requiresBoardAct: false });
+  });
+
+  test("a draft order at level 2 is approved by the director", () => {
+    expect(approvePurchaseOrder("draft", amount(2_000_000n), "director", thresholds).route.level).toBe(2);
+  });
+
+  test("a level 2 order approved by admin_ph is rejected even though the transition is allowed", () => {
+    expect(() => assertPurchaseOrderTransition("draft", "approved")).not.toThrow();
+    expectRuleError(
+      () => approvePurchaseOrder("draft", amount(2_000_000n), "admin_ph", thresholds),
+      "APPROVER_NOT_AUTHORIZED",
+    );
+  });
+
+  test("a level 1 order approved by the director is rejected", () => {
+    expectRuleError(
+      () => approvePurchaseOrder("draft", amount(500_000n), "director", thresholds),
+      "APPROVER_NOT_AUTHORIZED",
+    );
+  });
+
+  test("a level 3 order needs presidente_consejo and a board act", () => {
+    expectRuleError(
+      () => approvePurchaseOrder("draft", amount(9_000_000n), "presidente_consejo", thresholds),
+      "APPROVER_NOT_AUTHORIZED",
+    );
+    expectRuleError(
+      () => approvePurchaseOrder("draft", amount(9_000_000n), "director", thresholds, "doc-1"),
+      "APPROVER_NOT_AUTHORIZED",
+    );
+    const result = approvePurchaseOrder("draft", amount(9_000_000n), "presidente_consejo", thresholds, "doc-1");
+    expect(result.route).toEqual({ level: 3, requiredRole: "consejo", requiresBoardAct: true });
+  });
+
+  test("only a draft order can be approved, whatever the approver", () => {
+    for (const status of ["approved", "partially_received", "received", "cancelled"]) {
+      expectRuleError(
+        () => approvePurchaseOrder(status, amount(500_000n), "admin_ph", thresholds),
+        "INVALID_TRANSITION",
+      );
+    }
+  });
+
+  test("an unknown current status is rejected", () => {
+    expectRuleError(
+      () => approvePurchaseOrder("emitida", amount(500_000n), "admin_ph", thresholds),
+      "INVALID_INPUT",
+    );
+  });
+
+  test("an order in a currency other than the thresholds is rejected", () => {
+    expectRuleError(
+      () => approvePurchaseOrder("draft", amount(500_000n, "USD"), "admin_ph", thresholds),
+      "INVALID_INPUT",
+    );
   });
 });
 

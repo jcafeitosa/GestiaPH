@@ -33,7 +33,8 @@ export type ProveedoresErrorCode =
   | "REASON_REQUIRED"
   | "QUANTITY_EXCEEDS_ORDERED"
   | "INVALID_THRESHOLDS"
-  | "TAX_ID_TYPE_NOT_ALLOWED";
+  | "TAX_ID_TYPE_NOT_ALLOWED"
+  | "APPROVER_NOT_AUTHORIZED";
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const CURRENCY_CODE = /^[A-Z]{3}$/;
@@ -78,6 +79,12 @@ function assertNonNegative(value: unknown, label: string): asserts value is bigi
   assertBigint(value, label);
   if (value < 0n) {
     throw new ProveedoresRuleError("INVALID_INPUT", `${label} must be >= 0`);
+  }
+}
+
+function assertCurrencyCode(value: unknown, label: string): asserts value is string {
+  if (typeof value !== "string" || !CURRENCY_CODE.test(value)) {
+    throw new ProveedoresRuleError("INVALID_INPUT", `${label} must be an ISO 4217 style code`);
   }
 }
 
@@ -172,6 +179,9 @@ export function validateTaxIdentity(
       `tax id type ${input.taxIdType} is not in the country pack`,
     );
   }
+  if (typeof input.taxId !== "string") {
+    throw new ProveedoresRuleError("INVALID_INPUT", "tax id must be a string");
+  }
   const taxId = input.taxId.trim();
   if (!TAX_ID.test(taxId)) {
     throw new ProveedoresRuleError("INVALID_INPUT", "tax id has an invalid shape");
@@ -241,6 +251,46 @@ export function evaluateVendorEligibility(input: {
     }
   }
   return { eligible: blockers.length === 0, blockers };
+}
+
+export interface VendorActivationResult {
+  eligible: boolean;
+  /** Required kinds with no document on file. */
+  missingKinds: string[];
+  /** Required kinds whose documents are all expired as of `asOf`. */
+  expiredKinds: string[];
+}
+
+/**
+ * Guard for the pending_review -> active transition. The transition table allows
+ * it; this guard decides whether it may run. Every kind in `requiredDocumentKinds`
+ * (supplied by the country pack or the coproperty) needs at least one document of
+ * that kind that is not expired as of `asOf`.
+ */
+export function canActivateVendor(input: {
+  requiredDocumentKinds: readonly string[];
+  documents: readonly VendorDocument[];
+  asOf: string;
+}): VendorActivationResult {
+  parseIsoDate(input.asOf);
+  const missingKinds: string[] = [];
+  const expiredKinds: string[] = [];
+  for (const kind of input.requiredDocumentKinds) {
+    const ofKind = input.documents.filter((document) => document.kind === kind);
+    if (ofKind.length === 0) {
+      missingKinds.push(kind);
+      continue;
+    }
+    const hasUsable = ofKind.some(
+      (document) => documentExpiryStatus(document.expiresOn, input.asOf) !== "expired",
+    );
+    if (!hasUsable) expiredKinds.push(kind);
+  }
+  return {
+    eligible: missingKinds.length === 0 && expiredKinds.length === 0,
+    missingKinds,
+    expiredKinds,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -338,10 +388,12 @@ export function planReceipt(input: {
 // ---------------------------------------------------------------------------
 
 export interface ThreeWayMatchInput {
-  purchaseOrder: { quantityOrdered: bigint; unitPriceMinor: MoneyMinor };
+  purchaseOrder: { quantityOrdered: bigint; unitPriceMinor: MoneyMinor; currencyCode: string };
   /** Cumulative received quantity for the same line. */
   receipt: { quantityReceived: bigint };
-  invoice: { quantityInvoiced: bigint; amountMinor: MoneyMinor };
+  /** Quantity already invoiced for the same line by earlier invoices (this invoice excluded). */
+  alreadyInvoiced: { quantityInvoiced: bigint };
+  invoice: { quantityInvoiced: bigint; amountMinor: MoneyMinor; currencyCode: string };
   /** Tolerance in basis points (1 bps = 0.01%), injected by the coproperty. */
   toleranceBps: bigint;
 }
@@ -363,19 +415,28 @@ export interface ThreeWayMatchResult {
 /**
  * Matches invoice against purchase order and receipt in bigint. The invoiced
  * amount is compared with unit price times invoiced quantity; the difference
- * must be within the injected tolerance. The invoiced quantity may not exceed
- * what was received or what was ordered. Tolerance is floored, which never
- * widens the accepted band.
+ * must be within the injected tolerance. Quantities are cumulative per line:
+ * already-invoiced plus this invoice may not exceed what was ordered or received,
+ * which blocks double invoicing of the same receipt. Quantity and amount must be
+ * positive, and the invoice currency must equal the order currency. Tolerance is
+ * floored, which never widens the accepted band.
  */
 export function threeWayMatch(input: ThreeWayMatchInput): ThreeWayMatchResult {
-  const { quantityOrdered, unitPriceMinor } = input.purchaseOrder;
+  const { quantityOrdered, unitPriceMinor, currencyCode: orderCurrency } = input.purchaseOrder;
   const { quantityReceived } = input.receipt;
-  const { quantityInvoiced, amountMinor } = input.invoice;
+  const { quantityInvoiced, amountMinor, currencyCode: invoiceCurrency } = input.invoice;
+  const alreadyInvoicedQty = input.alreadyInvoiced.quantityInvoiced;
   assertPositive(quantityOrdered, "quantityOrdered");
   assertPositive(unitPriceMinor, "unitPriceMinor");
   assertNonNegative(quantityReceived, "quantityReceived");
-  assertNonNegative(quantityInvoiced, "quantityInvoiced");
-  assertNonNegative(amountMinor, "invoice amountMinor");
+  assertPositive(quantityInvoiced, "invoice quantityInvoiced");
+  assertPositive(amountMinor, "invoice amountMinor");
+  assertNonNegative(alreadyInvoicedQty, "alreadyInvoiced quantityInvoiced");
+  assertCurrencyCode(orderCurrency, "purchaseOrder currencyCode");
+  assertCurrencyCode(invoiceCurrency, "invoice currencyCode");
+  if (orderCurrency !== invoiceCurrency) {
+    throw new ProveedoresRuleError("INVALID_INPUT", "invoice currency differs from purchase order");
+  }
   assertBigint(input.toleranceBps, "toleranceBps");
   if (input.toleranceBps < 0n || input.toleranceBps > BPS_DENOMINATOR) {
     throw new ProveedoresRuleError("INVALID_INPUT", "toleranceBps must be between 0 and 10000");
@@ -386,9 +447,10 @@ export function threeWayMatch(input: ThreeWayMatchInput): ThreeWayMatchResult {
   const differenceMinor = rawDifference < 0n ? -rawDifference : rawDifference;
   const toleranceMinor = (expectedAmountMinor * input.toleranceBps) / BPS_DENOMINATOR;
 
+  const cumulativeInvoiced = alreadyInvoicedQty + quantityInvoiced;
   const issues: ThreeWayMatchIssue[] = [];
-  if (quantityInvoiced > quantityOrdered) issues.push("quantity_exceeds_ordered");
-  if (quantityInvoiced > quantityReceived) issues.push("quantity_exceeds_received");
+  if (cumulativeInvoiced > quantityOrdered) issues.push("quantity_exceeds_ordered");
+  if (cumulativeInvoiced > quantityReceived) issues.push("quantity_exceeds_received");
   if (differenceMinor > toleranceMinor) issues.push("amount_out_of_tolerance");
 
   return {
@@ -485,4 +547,33 @@ export function canApprovePurchaseOrder(input: {
         input.boardActDocumentId.trim().length > 0
       );
   }
+}
+
+export interface PurchaseOrderApprovalResult {
+  status: typeof PURCHASE_ORDER_STATUS.APPROVED;
+  route: ApprovalRoute;
+}
+
+/**
+ * Approves a purchase order. Checks the draft -> approved transition, routes the
+ * amount by threshold, and checks the approver's authority for the routed level.
+ * Use this instead of `assertPurchaseOrderTransition` alone when approving; the
+ * raw transition table does not check authority.
+ */
+export function approvePurchaseOrder(
+  currentStatus: string,
+  amount: { amountMinor: MoneyMinor; currencyCode: string },
+  approverRole: string,
+  thresholds: ApprovalThresholds,
+  boardActDocumentId: string | null = null,
+): PurchaseOrderApprovalResult {
+  assertPurchaseOrderTransition(currentStatus, PURCHASE_ORDER_STATUS.APPROVED);
+  const route = routePurchaseOrderApproval(amount, thresholds);
+  if (!canApprovePurchaseOrder({ level: route.level, actorRole: approverRole, boardActDocumentId })) {
+    throw new ProveedoresRuleError(
+      "APPROVER_NOT_AUTHORIZED",
+      `role ${approverRole} may not approve a level ${route.level} order`,
+    );
+  }
+  return { status: PURCHASE_ORDER_STATUS.APPROVED, route };
 }
