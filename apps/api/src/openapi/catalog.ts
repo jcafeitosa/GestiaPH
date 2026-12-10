@@ -6,6 +6,7 @@ import { councilDashboardSummarySchema } from "@gestiaph/contracts/council";
 import { approvalsListSchema, rendicionStatusSchema } from "@gestiaph/contracts/governance";
 import { commonAreasListSchema, reservationsListSchema } from "@gestiaph/contracts/reservations";
 import { workTasksListSchema } from "@gestiaph/contracts/workforce";
+import { edgePairingClaimBodySchema, edgePairingClaimedSchema } from "@gestiaph/contracts/edge";
 import { securityIncidentsListSchema } from "@gestiaph/contracts/security";
 import {
   nasApiKeyRotatedSchema,
@@ -317,6 +318,9 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "security",
     summary: "Claim an edge appliance with its pairing code",
     roles: [Role.ADMIN_PH, Role.PORTERIA],
+    body: edgePairingClaimBodySchema,
+    response: edgePairingClaimedSchema,
+    successStatus: 201,
   },
 
   // Wifi and RADIUS

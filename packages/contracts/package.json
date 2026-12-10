@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./council": "./src/council.ts",
+    "./edge": "./src/edge.ts",
     "./governance": "./src/governance.ts",
     "./finance": "./src/finance.ts",
     "./operations": "./src/operations.ts",
