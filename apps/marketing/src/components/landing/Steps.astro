@@ -1,0 +1,28 @@
+---
+interface Props {
+  steps: { title: string; desc: string }[];
+}
+
+const { steps } = Astro.props;
+---
+
+<section id="como" class="border-b border-border py-20 sm:py-28" aria-labelledby="como-title">
+  <div class="mx-auto w-full max-w-6xl px-5 sm:px-8">
+    <div class="max-w-2xl">
+      <h2 id="como-title" class="font-display text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">
+        Tres pasos para que cada área empiece a trabajar
+      </h2>
+      <p class="mt-4 text-lg text-muted-foreground">Sin instalar nada. La administración define quién entra y qué ve.</p>
+    </div>
+
+    <ol class="mt-12 max-w-2xl lg:grid lg:max-w-none lg:grid-cols-3">
+      {steps.map((step, i) => (
+        <li class="relative pb-10 pl-14 last:pb-0 before:absolute before:top-10 before:bottom-0 before:left-[1.1rem] before:w-px before:bg-linear-to-b before:from-primary before:to-border last:before:hidden lg:pt-14 lg:pr-8 lg:pb-0 lg:pl-0 lg:before:top-[1.1rem] lg:before:bottom-auto lg:before:left-11 lg:before:right-0 lg:before:h-px lg:before:w-auto lg:before:bg-linear-to-r">
+          <span class="absolute top-0 left-0 grid size-9 place-items-center rounded-full bg-primary font-display text-sm font-bold text-primary-foreground" aria-hidden="true">{i + 1}</span>
+          <h3 class="font-display text-xl font-bold">{step.title}</h3>
+          <p class="mt-2 text-muted-foreground">{step.desc}</p>
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>

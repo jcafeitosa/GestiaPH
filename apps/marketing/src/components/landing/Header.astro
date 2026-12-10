@@ -1,0 +1,94 @@
+---
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import Icon from "./Icon.astro";
+
+interface Props {
+  nav: { href: string; label: string }[];
+  entrar: string;
+  cadastro: string;
+}
+
+const { nav, entrar, cadastro } = Astro.props;
+
+const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const linkClass = `inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground ${focusRing}`;
+const mobileLinkClass = `flex min-h-11 items-center rounded-md px-3 text-base font-medium text-foreground hover:bg-accent ${focusRing}`;
+const brandClass = `inline-flex min-h-11 items-center gap-2 rounded-md font-display text-lg font-bold text-primary ${focusRing}`;
+---
+
+<header class="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+  <div class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
+    <a class={brandClass} href="/" aria-label="GestiaPH, inicio">
+      <svg class="size-7" viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M48 48 H144 A64 64 0 0 0 208 112 V208 H48 Z" /></svg>
+      GestiaPH
+    </a>
+
+    <nav aria-label="Principal" class="hidden lg:block">
+      <ul class="flex items-center gap-1">
+        {nav.map((n) => <li><a class={linkClass} href={n.href}>{n.label}</a></li>)}
+      </ul>
+    </nav>
+
+    <div class="flex items-center gap-2">
+      <a class={cn(buttonVariants({ variant: "ghost" }), "hidden h-11 sm:inline-flex sm:h-9")} href={entrar}>Entrar</a>
+      <a class={cn(buttonVariants({ variant: "default" }), "hidden h-11 sm:inline-flex sm:h-9")} href={cadastro}>Crear cuenta</a>
+      <button
+        type="button"
+        class={cn(buttonVariants({ variant: "ghost", size: "icon" }), "size-11 lg:hidden")}
+        aria-expanded="false"
+        aria-controls="menu-movil"
+        aria-label="Abrir menú"
+        data-menu-toggle
+      >
+        <Icon data-icon-open d="M4 7h16M4 12h16M4 17h16" />
+        <Icon data-icon-close d="M6 6l12 12M18 6L6 18" hidden />
+      </button>
+    </div>
+  </div>
+
+  <nav id="menu-movil" class="border-t border-border bg-background lg:hidden" aria-label="Principal, móvil" hidden>
+    <div class="mx-auto w-full max-w-6xl px-5 py-4 sm:px-8">
+      <ul class="grid gap-1">
+        {nav.map((n) => <li><a class={mobileLinkClass} href={n.href}>{n.label}</a></li>)}
+      </ul>
+      <div class="mt-4 grid gap-3">
+        <a class={cn(buttonVariants({ variant: "default", size: "lg" }), "h-11 w-full")} href={cadastro}>Crear cuenta</a>
+        <a class={cn(buttonVariants({ variant: "ghost", size: "lg" }), "h-11 w-full")} href={entrar}>Entrar al portal</a>
+      </div>
+    </div>
+  </nav>
+</header>
+
+<script is:inline>
+  (() => {
+    const toggle = document.querySelector("[data-menu-toggle]");
+    const menu = document.getElementById("menu-movil");
+    if (!toggle || !menu) return;
+    const openIcon = toggle.querySelector("[data-icon-open]");
+    const closeIcon = toggle.querySelector("[data-icon-close]");
+    const desktop = matchMedia("(min-width: 1024px)");
+
+    const setOpen = (open) => {
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.setAttribute("aria-label", open ? "Cerrar menú" : "Abrir menú");
+      menu.hidden = !open;
+      openIcon.hidden = open;
+      closeIcon.hidden = !open;
+    };
+
+    toggle.addEventListener("click", () => setOpen(menu.hidden));
+    menu.addEventListener("click", (event) => {
+      if (event.target.closest("a")) setOpen(false);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !menu.hidden) {
+        setOpen(false);
+        toggle.focus();
+      }
+    });
+    desktop.addEventListener("change", (event) => {
+      if (event.matches) setOpen(false);
+    });
+  })();
+</script>
