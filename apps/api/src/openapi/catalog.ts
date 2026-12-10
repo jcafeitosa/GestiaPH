@@ -1,3 +1,4 @@
+import { POLL_CLOSE_ROLES, POLL_MANAGE_ROLES, POLL_RESULTS_ROLES, POLL_VOTE_ROLES } from "../modules/polls/poll-rules.ts";
 import { Role } from "../auth/roles.ts";
 import { COUNCIL_SHELL_ROLES, FISCAL_OVERSIGHT_ROLES } from "../auth/roles.ts";
 import { activeCopropertyBodySchema, acceptInvitationBodySchema, createInvitationBodySchema } from "@gestiaph/contracts/tenant";
@@ -7,6 +8,14 @@ import { approvalsListSchema, rendicionStatusSchema } from "@gestiaph/contracts/
 import { commonAreasListSchema, reservationsListSchema } from "@gestiaph/contracts/reservations";
 import { workTasksListSchema } from "@gestiaph/contracts/workforce";
 import { securityIncidentsListSchema } from "@gestiaph/contracts/security";
+import {
+  nasApiKeyRotatedSchema,
+  nasCreateBodySchema,
+  nasCreatedSchema,
+  nasRadiusSecretRotatedSchema,
+  radiusAuthorizeBodySchema,
+  radiusAuthorizeResponseSchema,
+} from "@gestiaph/contracts/wifi-nas";
 import type { RouteKey, RouteMeta } from "./types.ts";
 
 /** Roles that may read the PQRS list and detail. */
@@ -139,6 +148,12 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "List walkie-talkie channels",
     roles: [Role.PORTERIA, Role.STAFF, Role.ADMIN_PH],
   },
+  "POST /v1/calls/walkie/channels": {
+    access: "tenant",
+    tag: "calls",
+    summary: "Create a walkie-talkie channel",
+    roles: [Role.ADMIN_PH],
+  },
   "POST /v1/calls/recording/consent": {
     access: "tenant",
     tag: "calls",
@@ -150,6 +165,11 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "calls",
     summary: "Start an assembly recording once all participants consented",
     roles: [Role.SECRETARIO_CONSEJO],
+  },
+  "POST /v1/livekit/webhook": {
+    access: "secret",
+    tag: "calls",
+    summary: "Receive a signed LiveKit server webhook",
   },
   "POST /v1/security/alerts": {
     access: "tenant",
@@ -171,6 +191,41 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "pqrs",
     summary: "Change the status of a PQRS request",
     roles: [Role.ADMIN_PH, Role.STAFF],
+  },
+
+  // M17 encuestas y votación ligera
+  "GET /v1/polls": {
+    access: "tenant",
+    tag: "polls",
+    summary: "List polls of the coproperty (drafts only for admin_ph and presidente_consejo)",
+    roles: [...POLL_MANAGE_ROLES, ...POLL_RESULTS_ROLES, ...POLL_VOTE_ROLES],
+  },
+  "POST /v1/polls": { access: "tenant", tag: "polls", summary: "Create a poll draft", roles: POLL_MANAGE_ROLES },
+  "GET /v1/polls/:id": {
+    access: "tenant",
+    tag: "polls",
+    summary: "Get a poll with its options",
+    roles: [...POLL_MANAGE_ROLES, ...POLL_RESULTS_ROLES, ...POLL_VOTE_ROLES],
+  },
+  "POST /v1/polls/:id/publish": { access: "tenant", tag: "polls", summary: "Publish a poll", roles: POLL_MANAGE_ROLES },
+  "POST /v1/polls/:id/close": { access: "tenant", tag: "polls", summary: "Close a poll", roles: POLL_CLOSE_ROLES },
+  "POST /v1/polls/:id/votes": {
+    access: "tenant",
+    tag: "polls",
+    summary: "Cast or change the vote of a unit",
+    roles: POLL_VOTE_ROLES,
+  },
+  "GET /v1/polls/:id/results": {
+    access: "tenant",
+    tag: "polls",
+    summary: "Aggregated poll results (suppressed below the minimum respondents)",
+    roles: POLL_RESULTS_ROLES,
+  },
+  "GET /v1/polls/:id/export": {
+    access: "tenant",
+    tag: "polls",
+    summary: "Export aggregated results as CSV after close",
+    roles: POLL_CLOSE_ROLES,
   },
 
   // Directorio: units, persons, coefficients, imports
@@ -318,10 +373,37 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "Revoke a wifi credential",
     roles: RESIDENT_ROLES,
   },
+  "POST /v1/wifi/nas-devices": {
+    access: "tenant",
+    tag: "wifi",
+    summary: "Register a NAS device (access point controller); credentials are shown once",
+    roles: [Role.ADMIN_PH],
+    body: nasCreateBodySchema,
+    response: nasCreatedSchema,
+    successStatus: 201,
+  },
+  "POST /v1/wifi/nas-devices/:id/rotate-api-key": {
+    access: "tenant",
+    tag: "wifi",
+    summary: "Rotate the API key of a NAS device",
+    roles: [Role.ADMIN_PH],
+    noBody: true,
+    response: nasApiKeyRotatedSchema,
+  },
+  "POST /v1/wifi/nas-devices/:id/rotate-radius-secret": {
+    access: "tenant",
+    tag: "wifi",
+    summary: "Rotate the RADIUS shared secret of a NAS device",
+    roles: [Role.ADMIN_PH],
+    noBody: true,
+    response: nasRadiusSecretRotatedSchema,
+  },
   "POST /v1/internal/radius/:coproperty_id/authorize": {
     access: "secret",
     tag: "wifi",
-    summary: "Authorize a resident wifi login for FreeRADIUS",
+    summary: "Authorize a resident wifi login for FreeRADIUS (per-NAS Bearer key + X-Radius-Nas header)",
+    body: radiusAuthorizeBodySchema,
+    response: radiusAuthorizeResponseSchema,
   },
   "GET /v1/wifi/guest-password": {
     access: "tenant",
