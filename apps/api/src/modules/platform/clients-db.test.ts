@@ -95,11 +95,19 @@ describe.skipIf(!enabled)("M59 client accounts (Postgres)", () => {
     expect(list.map((r) => `${r.from_status}->${r.to_status}`)).toEqual(["active->suspended", "suspended->active"]);
     expect(list.every((r) => r.actor_id === operatorId)).toBe(true);
 
-    await expect(
-      db.transaction(async (tx) => {
+    // An UPDATE either raises (superuser: the trigger) or matches no row (owner under FORCE RLS, no UPDATE
+    // policy). Both leave the stored history untouched, which is what the test checks.
+    await db
+      .transaction(async (tx) => {
         await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
         await tx.execute(sql`update platform_account_status_history set reason = 'alterado a posteriori'`);
-      }),
-    ).rejects.toThrow();
+      })
+      .catch(() => undefined);
+    const kept = await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
+      return tx.execute(sql`select reason from platform_account_status_history where account_id = ${accountId}`);
+    });
+    const reasons = (kept as unknown as { reason: string }[]).map((r) => r.reason);
+    expect(reasons.includes("alterado a posteriori")).toBe(false);
   });
 });
