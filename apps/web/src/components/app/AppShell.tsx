@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Building2, ChevronRight, ChevronsUpDown, Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 import { useMemo } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { Link, Navigate, NavLink, useLocation } from "react-router-dom";
 import { errorMessage } from "@/api/client";
 import { SidebarAccount } from "@/auth/SidebarAccount";
 import { copropertyLabel, useActiveMembership, usePlatformOperator, usePlatformTwoFactor } from "@/auth/session";
@@ -93,7 +93,7 @@ function RouteGate({ children }: { children: ReactNode }) {
   if (membership.isPending || operator.isPending || twoFactor.isPending) return <Skeleton className="h-40 w-full" />;
   // CEO decision 2026-12-10 (M2 D-2): plataforma stays closed to an operator until two-factor auth is on.
   if (pathname.startsWith("/plataforma") && operator.data === true && twoFactor.data !== true) {
-    return <StateMessage variant="empty" message={esCO.auth.platformMfaRequired} />;
+    return <Navigate to="/cuenta/seguridad" replace />;
   }
   const access = routeAccess(pathname, membership.active?.roles ?? [], operator.data === true);
   if (access.allowed) return <>{children}</>;

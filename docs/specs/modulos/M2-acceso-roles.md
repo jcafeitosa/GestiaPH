@@ -32,7 +32,7 @@
 
 | Gate / ADR | Estado (fuente) | Impacto en M2 | Liberación |
 | --- | --- | --- | --- |
-| G-TENANT (RLS en dominio, test de fuga como merge blocker, prefijo tenant Redis/MQTT) | `en progreso` en [critico-consolidado.md:21](../../programa/critico-consolidado.md), `:80`, `:109`, `:127`. Conflicto: `abierto` en `:327`. Ver D-1 | Bloquea producción y E1+ | CTO + CEO (D-1) |
+| G-TENANT (RLS en dominio, test de fuga como merge blocker, prefijo tenant Redis/MQTT) | `cumplido` (CEO, 2026-12-10), ver [critico-consolidado.md:21](../../programa/critico-consolidado.md). PRs #101, #103, #104, #105, #106, #107, #108, #109 y #127 en `main`. CI verde en head `64a0dce` (API tests, Tenant RLS, MQTT cross-tenant, Contracts). Suite API en Postgres 16 como dueño no superusuario: 455 pass, 0 fail, 7 skip | Bloquea producción y E1+ | CTO + CEO (D-1) |
 | G-STAGING | `decidido` (definição, 2026-12-10; provisionamento é tarefa PLAT-7 a PLAT-10) en [critico-consolidado.md:26](../../programa/critico-consolidado.md), `:81`, `:128` | Bloquea E0 con datos reales | CTO |
 | G-PLATFORM-ADMIN | `abierto` en [critico-consolidado.md:63](../../programa/critico-consolidado.md); detalle en [gates/cluster-plataforma.md](../../programa/gates/cluster-plataforma.md) | Bloquea roles L0 y `/v1/platform/*` | CEO (D-4) |
 | G-COMPLIANCE-AUDIT | `en progreso` en [critico-consolidado.md:79](../../programa/critico-consolidado.md) | Bloquea trilha de auditoría de acceso | CSO + Legal |
@@ -63,14 +63,15 @@ Matriz de papel × acción. `✔` permitido, `✖` negado, `✔ propia` solo sob
 | Crear/editar unidades y importar (`POST/PATCH /v1/units`, import) | ✔ | ✖ | ✖ | ✖ |
 | Leer zonas comunes, reservas (`GET /v1/common-areas`, `GET /v1/reservations`) | ✔ | ✖ | ✔ | ✖ |
 | Crear reservas (`POST /v1/reservations`) | ✔ | ✖ | ✖ | ✖ |
-| Leer y actualizar tareas de personal (`GET /v1/workforce/tasks`, `PATCH …/:id`) | ✔ | ✖ | ✖ (sin asignado; ver abajo) | ✖ |
+| Leer y actualizar tareas de personal (`GET /v1/workforce/tasks`, `PATCH …/:id`) | ✔ | ✖ | ✔ solo estado de las tareas asignadas a sí mismo | ✖ |
 | Leer aprobaciones y rendición (`GET /v1/governance/approvals`, `rendicion-status`) | ✖ | ✔ solo lectura | ✖ | ✖ |
 | Votar aprobaciones | ✖ | ✖ | ✖ | ✖ |
+| Asignar tareas (`assignee_user_id`) | ✔ | ✖ | ✖ | ✖ |
 | Rutas `/v1/platform/*` y `/plataforma` | ✖ | ✖ | ✖ | ✔ solo con 2FA activo (D-2) |
 
-- **Staff y tareas:** la decisión es que staff solo actualice sus propias tareas, pero `work_task` no tiene columna de asignado. Hasta que la tenga (requiere migración), staff no puede actualizar tareas. Pendiente.
-- **Operador de plataforma:** aterriza en `/plataforma`. La sonda de la web deja de llamar a `/v1/platform/coproperties` y lee `platform_roles` y `two_factor_enabled` de `/v1/session/memberships`. Sin 2FA, la web muestra un aviso en lugar de la página. Falta la pantalla de inscripción de 2FA.
-- **Brecha de pruebas:** no hay usuarios de desarrollo para staff ni accountant. Sus casos positivos necesitan un usuario sembrado bajo `TEST_DATABASE_URL`.
+- **Staff y tareas:** `work_task.assignee_user_id` (migración 0030) asigna cada tarea. Staff actualiza solo las tareas con su id (`ownOnly`); una tarea ajena responde 404.
+- **Operador de plataforma:** aterriza en `/plataforma`. La web lee `platform_roles` y `two_factor_enabled` de `/v1/session/memberships` (sin sonda a `/v1/platform`). Sin 2FA, `/plataforma` y el inicio redirigen a `/cuenta/seguridad`, donde se inscribe el TOTP (QR, código de verificación y códigos de respaldo) con Better Auth `twoFactor`.
+- **Usuarios de desarrollo:** `dev-staff@` y `dev-accountant@` en la semilla; `DEV_USER_THETA` (staff) y `DEV_USER_IOTA` (accountant) en el almacén de desarrollo. Sin credenciales reales.
 
 **Nota:** la matriz de consejo (council ∪ revisor_fiscal ∪ accountant ∪ admin_ph) viene de [personas-consejo-roles-rbac.md](../../product/personas-consejo-roles-rbac.md) y de `handlers.ts:25-31`. La verificación es por handler, no en el guard (`guard.ts`). Un usuario puede tener varios roles en `memberships.roles[]` (`schema.ts`).
 
@@ -267,7 +268,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 
 | ID | Épica | Entrega | Dependencia de gate | Estado |
 | --- | --- | --- | --- | --- |
-| M2-1 | E0 | Correr `tenant-rls.test.ts` en CI con Postgres y `TEST_DATABASE_URL` como blocker | G-TENANT | pendiente (job existe, `ci.yml:63-99`) |
+| M2-1 | E0 | Correr `tenant-rls.test.ts` en CI con Postgres y `TEST_DATABASE_URL` como blocker | G-TENANT | hecho: job `tenant-rls` en CI como dueño no superusuario (PR #127) |
 | M2-2 | E0 | Reemplazar `dev-store.ts` por memberships reales en dev/staging | G-STAGING | pendiente |
 | M2-3 | E0 | Verificación de e-mail (`auth.ts`). Implementado en `59e4c37`. Falta adaptador de proveedor; sin él, producción no inicia. | D-3 (CTO: proveedor) | parcial |
 | M2-4 | E0 | Documentar y probar mapa P-* → roles | G-TENANT, D-5 | documentado (CPO, [DC-1](../../programa/decisoes-cpo-2026-12-09.md)); prueba pendiente |

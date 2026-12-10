@@ -199,9 +199,16 @@
       "breakpoints": true
     },
     {
+      "idx": 30,
+      "version": "7",
+      "when": 1797800001000,
+      "tag": "0030_work_task_assignee",
+      "breakpoints": true
+    },
+    {
       "idx": 31,
       "version": "7",
-      "when": 1797800000001,
+      "when": 1797800002000,
       "tag": "0031_platform_compliance_support_log",
       "breakpoints": true
     }
