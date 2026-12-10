@@ -218,6 +218,30 @@ export const persons = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * Recording consent per participant and room (M65 slice 4, G-LK-REC). A recording may start only when every
+ * participant has a row here for the room. Provisional legal rules: RESOLVIDO-PROVISÓRIO, revisão jurídica pendente.
+ */
+export const recordingConsents = pgTable(
+  "recording_consent",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    room: text("room").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    noticeVersion: text("notice_version").notNull(),
+    consentedAt: timestamp("consented_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("recording_consent_room_user_unique").on(t.copropertyId, t.room, t.userId),
+    copropertyIsolation("recording_consent_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
 export const unitMemberships = pgTable(
   "unit_membership",
   {

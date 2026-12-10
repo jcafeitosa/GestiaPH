@@ -95,8 +95,8 @@ services:
     networks: [app]
 
   redis:
-    # Shared by livekit-server, egress, ingress and SIP (ADR-028 addendum). Pin verified before merge: [VERIFICAR] tag.
-    image: redis:8
+    # Shared by livekit-server, egress, ingress and SIP (ADR-028 addendum). Pinned to the tag run on the Mac (OrbStack).
+    image: redis:8.12.2
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis-data:/data
@@ -145,7 +145,7 @@ services:
 
   livekit:
     # Real-time media (ADR-028). Pinned to the newest stable tag seen on Docker Hub (2026-10-26 snapshot); re-verify before bumping.
-    image: livekit/livekit-server:v1.13.11
+    image: livekit/livekit-server:v1.14.0
     command: ["--config", "/etc/livekit/livekit.yaml"]
     environment:
       # Empty keys make the server refuse to start, so an unset dev key fails loudly at `up`, not at config parse (CI config check).
