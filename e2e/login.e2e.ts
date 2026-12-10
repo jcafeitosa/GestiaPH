@@ -54,6 +54,24 @@ test.describe("open redirect en /entrar?next=", () => {
   });
 });
 
+test.describe("deep link anónimo", () => {
+  test("/admin/reservas pasa por /entrar?next=%2Fadmin%2Freservas y tras el login aterriza allí", async ({ page }) => {
+    await mockApi(page, { account: ADMIN });
+    const attempted = await blockExternalRequests(page);
+
+    await page.goto("/admin/reservas");
+    await expect.poll(() => {
+      const url = new URL(page.url());
+      return url.pathname + url.search;
+    }).toBe("/entrar?next=%2Fadmin%2Freservas");
+
+    await submitLogin(page, E2E_PASSWORD);
+
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/admin/reservas");
+    expect(attempted).toEqual([]);
+  });
+});
+
 test("contraseña incorrecta muestra un alert", async ({ page }) => {
   await mockApi(page, { account: ADMIN });
 
