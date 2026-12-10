@@ -1,7 +1,8 @@
 # M64 Barramento e registro de agentes (agentes da plataforma e do app no mesmo ambiente): especificação técnica
 
 Status de evidência: `spec-only`. Nenhum registro, barramento, identidade de agente ou tabela de M64 existe no código. Esta spec não cria código.
-Status de preparação: `bloqueado` (depende de M42 G-AGENT-OS, G-IA, G-TENANT, G-PLATFORM-ADMIN; ADR-021 com pendências no corpo; decisões D-1 a D-8 abaixo pendentes).
+Status de preparação: `bloqueado` (depende de M42 G-AGENT-OS, G-IA, G-TENANT, G-PLATFORM-ADMIN; ADR-025 (emenda ADR-021) aceito; decisões D-1 a D-8 abaixo pendentes).
+Arquitetura de runtime: [ADR-025](../../architecture/adr/ADR-025-openbot-modulo-monorepo-runtime-online.md). Fronteira de comunicação: a organização (administradora ou copropiedad).
 Decisões de produto e técnicas: delegadas ao coordenador (CEO delegado). Questões jurídicas: marcadas `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` ou `[PENDENTE-ASESOR]`.
 Jurisdição: `CO`.
 
@@ -29,6 +30,7 @@ Entra:
 6. Auditoria de cada salto entre agentes.
 
 Não entra:
+- Comunicação entre organizações. A organização é a fronteira de comunicação.
 - Agente que controla a tela do usuário fora de Computer Use (M42 §2 G-CU-SEC).
 - Runtime de terceiros como base de negócio (ADR-014). O runtime de agente de app é o fork do OpenBot em contêiner por usuário (ADR-021), com os controles de M64 substituindo os originais (§11). Licença PolyForm Noncommercial registrada como risco (§15).
 - Execução de código arbitrário enviado por outro agente.
@@ -43,7 +45,7 @@ Público: P-PLT (operadores e suporte L0), P-ADM (administradora), P-COP (coprop
 | G-AGENT-OS (M42) | `abierto` | Bloqueia qualquer `AiRun` em produção, portanto qualquer agente. |
 | G-TENANT | `abierto` | Bloqueia RLS por `coproperty_id` e a regra de não cruzar tenant no barramento. |
 | G-PLATFORM-ADMIN | `abierto` | Bloqueia o acesso de agente L0 a dado de cliente (§10). |
-| ADR-021 | `accepted` (decisão mantida pelo coordenador) | O fork do OpenBot roda como runtime por usuário em contêiner. O ciclo de vida do contêiner e a substituição dos controles originais (§11) são pré-requisitos. |
+| ADR-025 (emenda ADR-021) | `accepted` (coordenador, 2026-12-10) | O fork do OpenBot roda como runtime por usuário em contêiner. O ciclo de vida do contêiner e a substituição dos controles originais (§11) são pré-requisitos. |
 | D-1 a D-8 | pendentes (§14) | Nenhuma tabela ou endpoint de M64 é criado antes delas. |
 
 ## 3. Atores e permissões
@@ -97,7 +99,9 @@ Dado pessoal (`on_behalf_of_user_id`, corpo da mensagem) entra em retenção def
 - Entrega: assíncrona, com fila por tenant. Mensagem não entregue após o limite de tentativas vai para dead-letter com alerta ao supervisor.
 - Idempotência: cada mensagem tem `correlation_id` e chave de idempotência, para evitar execução dupla após retry.
 - Limites: taxa por agente e por tenant, alinhados ao limite de custo por plano (M42 RN-15). Excedido: 429 `agent_rate_limited`.
-- Ambientes: os agentes da plataforma (L0) e os agentes do app usam o mesmo barramento, em filas separadas. Nenhuma fila é compartilhada entre tenants.
+- Transporte: NATS JetStream self-host (ADR-020). Uma conta NATS por organização. Subjects `org.<organization_id>.agents.*`.
+- Permissões de publicação e assinatura são emitidas pelo servidor e impostas pelo broker. Um agente não assina subject de outra organização.
+- Agentes L0 e agentes do app usam o mesmo barramento da organização, em filas separadas. Nenhuma fila é compartilhada entre organizações.
 
 ## 8. Injeção de prompt entre agentes
 
@@ -123,11 +127,13 @@ Uma mensagem de agente pode carregar texto de um PQRS, de um e-mail ou de um doc
 - Mensagem de agente L0 para agente de app só existe dentro de uma sessão de suporte aberta.
 - Painel L0 mostra métricas e custo sem conteúdo de conjunto (G-PLATFORM-ADMIN).
 
-## 11. Cliente local fino
+## 11. Runtime e cliente local integrado
 
-- O app ou desktop é cliente: renderiza a interface, recebe notificações e envia pedidos ao servidor.
+- `apps/agent-runtime` (serviço separado, fork do OpenBot absorvido ao monorepo, ADR-025) executa os agentes em contêiner por usuário. Fala com `apps/api` por HTTP com o token do usuário e com o barramento NATS da organização.
+- `apps/web` oferece as mesmas capacidades online: chat de agente, workspaces e ferramentas.
+- `apps/desktop` é cliente integrado local: renderiza a interface local, recebe notificações e envia pedidos ao runtime. Acesso a pasta local só com concessão explícita do usuário.
 - Não guarda dado de tenant persistente. Cache, se existir, é cifrado, limitado por sessão e apagado ao sair.
-- Runtime do fork OpenBot (ADR-021) roda por usuário em contêiner, com estas substituições obrigatórias em relação ao upstream:
+- Substituições obrigatórias no fork (ADR-021, emendado por ADR-025):
   - Autenticação: Better Auth no lugar do login local com senha (`src/main/team-store.ts`) e da conta central OpenBot. Identidade do agente segue §6.
   - Dados: SQLite local do upstream não guarda dado de tenant. Estado do agente vive no servidor, por `coproperty_id`. Cache local, se houver, é cifrado e apagado ao sair.
   - Acesso ao host: `danger-full-access` é desligado. O agente acessa o GestiaPH só por ferramentas tipadas (§7), com token do usuário e tenant fixado pelo servidor (RN-4).
@@ -160,7 +166,8 @@ Uma mensagem de agente pode carregar texto de um PQRS, de um e-mail ou de um doc
 | D-4 | Agente L0 fala com agente de app só em sessão de suporte | CEO delegado e CSO | Sim |
 | D-5 | Fila por tenant e dead-letter com alerta ao supervisor | CTO | Sim |
 | D-6 | Retenção de `AgentMessage` e de `on_behalf_of_user_id` | Legal `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` | Retenção curta do corpo, trilha longa sem conteúdo |
-| D-7 | Contêiner do fork (ADR-021) como um dos runtimes de agente de app | CEO (pendência do ADR-021) | Decidir depois de M42 G-AGENT-OS |
+| D-7 | Runtime `apps/agent-runtime` (ADR-025) como único runtime de agente de app | Coordenador (CEO delegado) | Sim, já decidido por ADR-025; manter só a confirmação de D-9 |
+| D-9 | Agente L0 no barramento de uma organização só com vínculo de atribuição (interpretação de "mesma empresa") | Julio, via coordenador | Sim |
 | D-8 | Janela de revogação (60 s) | CSO | Aceitar, com teste |
 
 ## 15. Fora de escopo e riscos
@@ -169,6 +176,7 @@ Uma mensagem de agente pode carregar texto de um PQRS, de um e-mail ou de um doc
 - Risco principal: um agente com delegação ampla lendo dado de vários tenants. Mitigado por RN-3, RN-4 e RN-5.
 - Risco secundário: custo de chamadas encadeadas. Mitigado por limite de saltos e custo por plano (M42 RN-15).
 - Risco de produto: sem casos de uso de agente entre tenants, o barramento só adiciona superfície. Por isso o escopo começa só no tenant.
+- Risco de interpretação: "mesma empresa" foi lido como vínculo de atribuição para agente L0 (§10). Confirmar com Julio antes de implementar.
 - Risco de licença (registrado, não bloqueante por decisão do coordenador): o código herdado do upstream é PolyForm Noncommercial 1.0.0. Uso comercial exige licença do titular original. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`. Gate de comercialização da M64 depende disso.
 - Risco de manutenção do fork: o upstream muda quase diariamente. Atualizações passam por revisão de diff nos pontos de §11.
 
