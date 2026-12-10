@@ -73,9 +73,23 @@ export function visibleGroups(roles: readonly Role[], operator: boolean): NavGro
 export function dashboardFor(roles: readonly Role[], operator: boolean): string {
   // CEO decision 2026-12-10: a platform operator lands on plataforma, whatever copropiedad roles it holds.
   if (operator) return "/plataforma";
-  const first = visibleGroups(roles, operator).find((group) => group.id !== "general");
+  const groups = visibleGroups(roles, operator).filter((group) => group.id !== "general");
+  // A user whose every role has its own dashboard lands there, even when a shared page (e.g. plantón)
+  // makes an earlier group visible. Anyone else lands on the first visible group in sidebar order.
+  const homes = roles.map((role) => HOME_GROUP[role]);
+  const homeGroups = homes.every((home) => home !== undefined)
+    ? groups.filter((group) => homes.includes(group.id))
+    : [];
+  const first = homeGroups[0] ?? groups[0];
   return first?.items[0]?.to ?? "/";
 }
+
+/** Roles whose dashboard is a dedicated group of their own. */
+const HOME_GROUP: Partial<Record<Role, NavGroupId>> = {
+  porteria: "porteria",
+  residente: "residente",
+  copropietario: "residente",
+};
 
 /**
  * Breadcrumb for the current path. A page with its own nav entry (e.g. `/admin/pqrs/:id`) uses

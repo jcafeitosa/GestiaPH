@@ -332,9 +332,16 @@
       "breakpoints": true
     },
     {
-      "idx": 82,
+      "idx": 81,
       "version": "7",
       "when": 1798001600000,
+      "tag": "0081_platform_support_session_insert_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798001700000,
       "tag": "0082_tenant_tables_least_privilege",
       "breakpoints": true
     }
