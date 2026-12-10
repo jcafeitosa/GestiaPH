@@ -7,7 +7,8 @@ import {
   DEV_USER_ZETA,
   resetDevTenantStore,
 } from "../tenant/dev-store.ts";
-import { resetOperationsFixtures, SEED_RESERVATION_START } from "./operations/store.ts";
+import { resetOperationsFixtures, SEED_RESERVATION_START, SEED_UNITS } from "./operations/store.ts";
+import { linkResidentToUnit } from "./operations/resident-fixture.ts";
 
 // Queries Postgres: runs only when TEST_DATABASE_URL is set (the tenant-rls CI job sets it).
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
@@ -44,6 +45,8 @@ describe.skipIf(!DB_TESTS)("E2 operations slice (M7, M11, M21, PQRS routing)", (
   });
 
   test("reservation overlap returns 409 es-CO", async () => {
+    // A resident books only units they hold (M1 user link), so ZETA holds 1501 for this request.
+    await linkResidentToUnit(DEV_USER_ZETA, SEED_UNITS["1501"]);
     const app = createApp();
     const res = await app.handle(
       new Request("http://localhost/v1/reservations", {
@@ -54,7 +57,7 @@ describe.skipIf(!DB_TESTS)("E2 operations slice (M7, M11, M21, PQRS routing)", (
         },
         body: JSON.stringify({
           area_id: "area-bbq",
-          unit_id: "1501",
+          unit_id: SEED_UNITS["1501"],
           // Overlaps the seeded reservation (18:00-22:00 UTC, 7 days ahead).
           starts_at: new Date(SEED_RESERVATION_START.getTime() + 3_600_000).toISOString(),
           ends_at: new Date(SEED_RESERVATION_START.getTime() + 3 * 3_600_000).toISOString(),

@@ -890,7 +890,11 @@ export const reservation = pgTable(
     id: text("id").notNull().default(sql`'res-' || lpad(nextval('reservation_id_seq')::text, 3, '0')`),
     copropertyId: uuid("coproperty_id").notNull(),
     areaId: text("area_id").notNull(),
-    unitId: text("unit_id").notNull(),
+    // Migration 0065: uuid with composite FK to unit. Null only for legacy rows kept in legacyUnitRef.
+    unitId: uuid("unit_id"),
+    legacyUnitRef: text("legacy_unit_ref"),
+    // Migration 0065: who booked it (RN-6). Plain text, no FK to user.
+    bookedByUserId: text("booked_by_user_id"),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
     guestCount: integer("guest_count").notNull(),
@@ -903,11 +907,19 @@ export const reservation = pgTable(
       columns: [t.copropertyId, t.areaId],
       foreignColumns: [commonArea.copropertyId, commonArea.id],
     }).onDelete("cascade"),
+    foreignKey({
+      name: "reservation_unit_fk",
+      columns: [t.unitId, t.copropertyId],
+      foreignColumns: [units.id, units.copropertyId],
+    }),
+    index("reservation_unit_idx").on(t.copropertyId, t.unitId),
     check("reservation_range_check", sql`${t.startsAt} < ${t.endsAt}`),
     check(
       "reservation_status_check",
       sql`${t.status} in ('pending', 'confirmed', 'rejected', 'cancelled')`,
     ),
+    // Migration 0055 adds reservation_no_overlap (EXCLUDE USING gist on coproperty_id, area_id and
+    // tstzrange(starts_at, ends_at) WHERE status in pending/confirmed). drizzle-kit cannot express EXCLUDE, so it is not modelled here.
     copropertyIsolation("reservation_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();

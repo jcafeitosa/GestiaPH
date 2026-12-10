@@ -1,19 +1,26 @@
-import { and, eq, gt, lt, max, notInArray, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, lt, max, notInArray, sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
 import {
   commonArea,
+  coproperties,
+  eventStore,
+  managementCompanies,
   obligation,
   parcel,
   pqrs,
   reservation,
   sacTicket,
   securityIncident,
+  units,
   visitorLog,
   workTask,
 } from "../../db/schema.ts";
-import { DEV_COPROPERTY_A, DEV_COPROPERTY_B } from "../../tenant/dev-store.ts";
+import { isExclusionViolation } from "../../db/pg-errors.ts";
+import { appendEvents } from "../../events/event-store.ts";
+import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID } from "../../tenant/dev-store.ts";
 import { enterOwnerTenantScope, withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
+import { unitIdsOfUserIn } from "../directorio/service.ts";
 import { canTransitionPqrs, type PqrsStatus } from "./pqrs-status.ts";
 import {
   checkActiveLimit,
@@ -57,7 +64,8 @@ export type Reservation = {
   id: string;
   copropertyId: string;
   area_id: string;
-  unit_id: string;
+  /** Null only for legacy reservations whose unit reference was not a uuid (kept in legacy_unit_ref, migration 0065). */
+  unit_id: string | null;
   starts_at: string;
   ends_at: string;
   guest_count: number;
@@ -128,12 +136,20 @@ export type ReservationCreateResult =
         | "overlap"
         | "capacity"
         | "active_limit"
-        | "unknown_area";
+        | "unknown_area"
+        | "unknown_unit";
     };
 
 export type ReservationTransitionResult =
   | { ok: true; reservation: Reservation }
   | { ok: false; code: "not_found" | "invalid_transition" | "forbidden" };
+
+export const RESERVATION_EVENT = {
+  confirmed: "reservation.booking.confirmed.v1",
+  cancelled: "reservation.booking.cancelled.v1",
+  rescheduled: "reservation.booking.rescheduled.v1",
+} as const;
+export type ReservationEventKind = keyof typeof RESERVATION_EVENT;
 
 const iso = (d: Date): string => d.toISOString();
 
@@ -359,6 +375,11 @@ export function createReservation(
       .where(and(eq(commonArea.copropertyId, ctx.copropertyId), eq(commonArea.id, input.area_id)));
     if (!area) return { ok: false, code: "unknown_area" };
     if (input.guest_count > area.maxOccupancy) return { ok: false, code: "capacity" };
+    const [unit] = await tx
+      .select({ id: units.id })
+      .from(units)
+      .where(and(eq(units.copropertyId, ctx.copropertyId), eq(units.id, input.unit_id)));
+    if (!unit) return { ok: false, code: "unknown_unit" };
 
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`reservation:${ctx.copropertyId}:${input.area_id}`}, 0))`,
@@ -403,6 +424,7 @@ export function createReservation(
         copropertyId: ctx.copropertyId,
         areaId: input.area_id,
         unitId: input.unit_id,
+        bookedByUserId: ctx.userId,
         startsAt,
         endsAt,
         guestCount: input.guest_count,
@@ -410,7 +432,12 @@ export function createReservation(
       })
       .returning();
     if (!row) throw new Error("insert returned no row");
+    if (row.status === "confirmed") await appendReservationEvent(tx, ctx, row, "confirmed");
     return { ok: true, reservation: toReservation(row) };
+  }).catch((err: unknown): ReservationCreateResult => {
+    // Backstop for a writer that bypasses the advisory lock: reservation_no_overlap (migration 0055) rejects it.
+    if (isExclusionViolation(err)) return { ok: false, code: "overlap" };
+    throw err;
   });
 }
 
@@ -429,6 +456,12 @@ export function transitionReservation(
       .select()
       .from(reservation)
       .where(and(eq(reservation.copropertyId, ctx.copropertyId), eq(reservation.id, id)));
+    // A holder acts only on a reservation of a unit the user holds. Unknown ids and other units both answer forbidden,
+    // so a holder cannot tell which reservation ids exist in the coproperty.
+    if (actor === "holder") {
+      const mine = row?.unitId ? await unitIdsOfUserIn(tx, ctx.userId, ctx.copropertyId) : [];
+      if (!row?.unitId || !mine.includes(row.unitId)) return { ok: false, code: "forbidden" };
+    }
     if (!row) return { ok: false, code: "not_found" };
     const check = checkTransition(row.status as ReservationStatus, to, actor);
     if (!check.ok) {
@@ -448,10 +481,69 @@ export function transitionReservation(
       )
       .returning();
     if (!updated) return { ok: false, code: "invalid_transition" };
+    if (to === "confirmed") await appendReservationEvent(tx, ctx, updated, "confirmed");
+    if (to === "cancelled") await appendReservationEvent(tx, ctx, updated, "cancelled");
     return { ok: true, reservation: toReservation(updated) };
   });
 }
 
+/** Appends a booking event to the reservation's stream, in the transaction of the change (ADR-024). */
+async function appendReservationEvent(
+  tx: DbTx,
+  ctx: TenantContext,
+  row: typeof reservation.$inferSelect,
+  kind: ReservationEventKind,
+): Promise<void> {
+  const [co] = await tx
+    .select({ countryCode: coproperties.countryCode })
+    .from(coproperties)
+    .where(eq(coproperties.id, ctx.copropertyId));
+  if (!co) throw new Error("coproperty not found for reservation event");
+  const [area] = await tx
+    .select({ maxOccupancy: commonArea.maxOccupancy })
+    .from(commonArea)
+    .where(and(eq(commonArea.copropertyId, ctx.copropertyId), eq(commonArea.id, row.areaId)));
+  const streamId = `reservation:${row.id}`;
+  const [v] = await tx
+    .select({ max: sql<number>`coalesce(max(${eventStore.streamVersion}), 0)` })
+    .from(eventStore)
+    .where(and(eq(eventStore.copropertyId, ctx.copropertyId), eq(eventStore.streamId, streamId)));
+  await appendEvents(tx, {
+    copropertyId: ctx.copropertyId,
+    countryCode: co.countryCode,
+    streamId,
+    expectedVersion: Number(v?.max ?? 0),
+    events: [
+      {
+        type: RESERVATION_EVENT[kind],
+        payload: {
+          reservationId: row.id,
+          commonAreaId: row.areaId,
+          unitId: row.unitId,
+          bookerUserId: row.bookedByUserId,
+          startsAt: row.startsAt.toISOString(),
+          endsAt: row.endsAt.toISOString(),
+          maxOccupancy: area?.maxOccupancy ?? null,
+        },
+        actorUserId: ctx.userId,
+      },
+    ],
+  });
+}
+
+/** Reservations of the given units only (resident list). An empty unit list answers an empty list. */
+export function listReservationsForUnits(ctx: TenantContext, unitIds: string[]): Promise<Reservation[]> {
+  if (unitIds.length === 0) return Promise.resolve([]);
+  return withTenantContext(ctx, async (tx) =>
+    (
+      await tx
+        .select()
+        .from(reservation)
+        .where(and(eq(reservation.copropertyId, ctx.copropertyId), inArray(reservation.unitId, unitIds)))
+        .orderBy(reservation.startsAt)
+    ).map(toReservation),
+  );
+}
 
 export function listWorkTasks(ctx: TenantContext): Promise<WorkTask[]> {
   return withTenantContext(ctx, async (tx) =>
@@ -545,8 +637,43 @@ export const SEED_RESERVATION_START = (() => {
   return new Date(d.getTime() + 7 * 86_400_000);
 })();
 
+/** Fixed unit ids of the dev coproperty A (units table, migration 0040 kind rows). Tests book these units. */
+export const SEED_UNITS = {
+  "1204": "c0000000-0000-4000-8000-000000001204",
+  "1501": "c0000000-0000-4000-8000-000000001501",
+  "2001": "c0000000-0000-4000-8000-000000002001",
+  "2002": "c0000000-0000-4000-8000-000000002002",
+} as const;
+
 export async function seedOperationsFixtures(tx: DbTx, copropertyId: string): Promise<void> {
   await enterOwnerTenantScope(tx, copropertyId);
+  // units reference coproperties (FK). The dev coproperty row comes from here when the dev seed has not created it.
+  await tx
+    .insert(managementCompanies)
+    .values({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administración de desarrollo" })
+    .onConflictDoNothing();
+  await tx
+    .insert(coproperties)
+    .values({
+      id: copropertyId,
+      managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
+      displayName: "Conjunto de desarrollo A",
+      countryCode: "CO",
+    })
+    .onConflictDoNothing();
+  await tx
+    .insert(units)
+    .values(
+      Object.entries(SEED_UNITS).map(([code, id]) => ({
+        id,
+        copropertyId,
+        countryCode: "CO",
+        unitCode: `OPS-${code}`,
+        unitType: "apartamento",
+        kindCode: "apartamento",
+      })),
+    )
+    .onConflictDoNothing();
   await tx
     .insert(obligation)
     .values([
@@ -580,7 +707,7 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string): Pr
       id: "res-001",
       copropertyId,
       areaId: "area-bbq",
-      unitId: "1204",
+      unitId: SEED_UNITS["1204"],
       startsAt: SEED_RESERVATION_START,
       endsAt: new Date(SEED_RESERVATION_START.getTime() + 4 * 3_600_000),
       guestCount: 8,
