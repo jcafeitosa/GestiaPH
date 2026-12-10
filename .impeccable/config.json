@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "plus jakarta sans",
+        "createdAt": "2026-12-10T04:30:37.865Z",
+        "reason": "Headline face chosen in the landing brief (2026-12-09) and registered in docs/engineering/stack-catalog.md; scope: this font only"
+      }
+    ]
+  }
+}
