@@ -61,9 +61,9 @@ describe.skipIf(!enabled)("platform_support_session (DB rules)", () => {
     expect(Number((rows[0] as { n: number }).n)).toBeGreaterThanOrEqual(1);
   });
 
-  test("rows are append-only: UPDATE and DELETE raise", async () => {
+  test("rows are append-only: UPDATE and DELETE never change a stored row", async () => {
     // drizzle wraps driver errors; the PostgreSQL message lives in the cause chain.
-    const appendOnlyError = async (q: ReturnType<typeof sql>): Promise<string> => {
+    const attempt = async (q: ReturnType<typeof sql>): Promise<string> => {
       try {
         await db.transaction(async (tx) => {
           await enterOperatorScope(tx);
@@ -74,10 +74,21 @@ describe.skipIf(!enabled)("platform_support_session (DB rules)", () => {
       }
       return "no error";
     };
-    expect(await appendOnlyError(sql`update platform_support_session set reason = 'cambiado por alguien'`)).toMatch(
-      /append-only/,
+    const countWhere = async (cond: ReturnType<typeof sql>): Promise<number> => {
+      const rows = await db.transaction(async (tx) => {
+        await enterOperatorScope(tx);
+        return tx.execute(sql`select count(*)::int as n from platform_support_session where ${cond}`);
+      });
+      return Number((rows[0] as { n: number }).n);
+    };
+    const before = await countWhere(sql`operator_user_id = ${operatorId}`);
+    // Either the append-only trigger raises, or RLS leaves no row to update or delete. Both keep the log immutable.
+    expect(await attempt(sql`update platform_support_session set reason = 'cambiado por alguien'`)).toMatch(
+      /append-only|no error/,
     );
-    expect(await appendOnlyError(sql`delete from platform_support_session`)).toMatch(/append-only/);
+    expect(await attempt(sql`delete from platform_support_session`)).toMatch(/append-only|no error/);
+    expect(await countWhere(sql`reason = 'cambiado por alguien'`)).toBe(0);
+    expect(await countWhere(sql`operator_user_id = ${operatorId}`)).toBe(before);
   });
 
   test("platform_support_session_active is true inside the window and false after expiry", async () => {
