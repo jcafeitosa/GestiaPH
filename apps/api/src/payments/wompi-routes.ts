@@ -4,6 +4,7 @@ import type { WompiWebhookEnvelope } from "../wompi/webhook.ts";
 import { verifyWompiEventChecksum, wompiEventChecksum } from "../wompi/webhook.ts";
 import { wompiEventStore, type WompiEventStore } from "./wompi-events.ts";
 import { WompiClient } from "../wompi/client.ts";
+import { redactForLog, redactText } from "../observability/redact.ts";
 
 function json(data: unknown, status = 200): Response {
   return Response.json(data, { status });
@@ -47,7 +48,7 @@ export async function handleWompiMerchantConfig(
       },
     });
   } catch (err) {
-    console.error("wompi_merchant_failed", err);
+    console.error("wompi_merchant_failed", redactForLog(err));
     return json({ error: "wompi_merchant_error" }, 502);
   }
 }
@@ -134,7 +135,7 @@ export async function handleWompiWebhook(
     });
   } catch (error) {
     // 500 makes Wompi redeliver; the checksum key keeps the retry idempotent.
-    console.error("wompi_event_persist_failed", { event: envelope.event, error: String(error) });
+    console.error("wompi_event_persist_failed", { event: envelope.event, error: redactText(String(error)) });
     return json({ error: "persist_failed" }, 500);
   }
 
