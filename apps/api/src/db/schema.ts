@@ -1033,11 +1033,19 @@ export const oncallContact = pgTable(
     phone: text("phone").notNull(),
     schedule: text("schedule").notNull(),
     escalationOrder: integer("escalation_order").notNull(),
+    // M52 (aditivo): vínculo opcional com o membro de equipe. Nulo = contato externo, como antes.
+    staffMemberId: uuid("staff_member_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     unique("oncall_contact_order_unique").on(t.copropertyId, t.escalationOrder),
+    // Composta: o membro vinculado precisa ser da mesma copropiedad. MATCH SIMPLE: com staff_member_id nulo, não checa.
+    foreignKey({
+      name: "oncall_contact_staff_member_fk",
+      columns: [t.copropertyId, t.staffMemberId],
+      foreignColumns: [staffMembers.copropertyId, staffMembers.id],
+    }).onDelete("restrict"),
     check("oncall_contact_name_check", sql`char_length(btrim(${t.fullName})) between 1 and 200`),
     check("oncall_contact_phone_check", sql`char_length(btrim(${t.phone})) between 1 and 40`),
     check("oncall_contact_schedule_check", sql`char_length(btrim(${t.schedule})) between 1 and 200`),
