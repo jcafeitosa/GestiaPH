@@ -1095,3 +1095,206 @@ export const wifiCredential = pgTable(
     copropertyIsolation("wifi_credential_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
+
+// M25 convivencia persistence (migration 0088). Case state is split across these tables; see convivencia-pg-repository.ts.
+export const convivenciaCase = pgTable(
+  "convivencia_case",
+  {
+    id: uuid("id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull().references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    affectedUnitId: uuid("affected_unit_id").notNull(),
+    origin: text("origin").notNull(),
+    originRef: text("origin_ref"),
+    typeCode: text("type_code").notNull(),
+    descargosBusinessDays: integer("descargos_business_days").notNull(),
+    appealBusinessDays: integer("appeal_business_days").notNull(),
+    openedAt: timestamp("opened_at", { withTimezone: true }).notNull(),
+    status: text("status").notNull(),
+    outcome: text("outcome"),
+    version: integer("version").notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "convivencia_case_pkey", columns: [t.copropertyId, t.id] }),
+    foreignKey({
+      name: "convivencia_case_affected_unit_fk",
+      columns: [t.affectedUnitId, t.copropertyId],
+      foreignColumns: [units.id, units.copropertyId],
+    }),
+    check("convivencia_case_origin_check", sql`${t.origin} in ('pqrs', 'porteria', 'incidente', 'manual', 'reserva')`),
+    check("convivencia_case_origin_ref_check", sql`${t.origin} <> 'pqrs' or ${t.originRef} is not null`),
+    check(
+      "convivencia_case_status_check",
+      sql`${t.status} in ('reported', 'notified', 'committee_review', 'decided', 'appealed', 'closed')`,
+    ),
+    check("convivencia_case_outcome_check", sql`${t.outcome} is null or ${t.outcome} in ('sanctioned', 'archived')`),
+    check("convivencia_case_outcome_closed_check", sql`(${t.status} = 'closed') = (${t.outcome} is not null)`),
+    check(
+      "convivencia_case_terms_check",
+      sql`${t.descargosBusinessDays} >= 1 and ${t.appealBusinessDays} >= 1`,
+    ),
+    check("convivencia_case_version_check", sql`${t.version} >= 1`),
+    check("convivencia_case_type_check", sql`length(btrim(${t.typeCode})) > 0`),
+    copropertyIsolation("convivencia_case_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const convivenciaHearing = pgTable(
+  "convivencia_hearing",
+  {
+    caseId: uuid("case_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    noticeDeliveredAt: timestamp("notice_delivered_at", { withTimezone: true }),
+    noticeFacts: text("notice_facts"),
+    noticeNorm: text("notice_norm"),
+    descargosDeadline: timestamp("descargos_deadline", { withTimezone: true }),
+    committeeActId: text("committee_act_id"),
+    committeeRecordedAt: timestamp("committee_recorded_at", { withTimezone: true }),
+    committeeRecommendation: text("committee_recommendation"),
+    appealFiledAt: timestamp("appeal_filed_at", { withTimezone: true }),
+    appealGrounds: text("appeal_grounds"),
+    appealResolution: text("appeal_resolution"),
+  },
+  (t) => [
+    primaryKey({ name: "convivencia_hearing_pkey", columns: [t.copropertyId, t.caseId] }),
+    foreignKey({
+      name: "convivencia_hearing_case_fk",
+      columns: [t.copropertyId, t.caseId],
+      foreignColumns: [convivenciaCase.copropertyId, convivenciaCase.id],
+    }),
+    check(
+      "convivencia_hearing_notice_check",
+      sql`(${t.noticeDeliveredAt} is null) = (${t.noticeFacts} is null) and (${t.noticeDeliveredAt} is null) = (${t.noticeNorm} is null) and (${t.noticeDeliveredAt} is null) = (${t.descargosDeadline} is null)`,
+    ),
+    check(
+      "convivencia_hearing_committee_check",
+      sql`(${t.committeeActId} is null) = (${t.committeeRecordedAt} is null) and (${t.committeeActId} is null) = (${t.committeeRecommendation} is null)`,
+    ),
+    check(
+      "convivencia_hearing_recommendation_check",
+      sql`${t.committeeRecommendation} is null or ${t.committeeRecommendation} in ('amonestacion', 'restriccion', 'multa', 'archive')`,
+    ),
+    check("convivencia_hearing_appeal_check", sql`(${t.appealFiledAt} is null) = (${t.appealGrounds} is null)`),
+    check(
+      "convivencia_hearing_resolution_check",
+      sql`${t.appealResolution} is null or ${t.appealResolution} in ('confirm', 'revoke')`,
+    ),
+    copropertyIsolation("convivencia_hearing_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const convivenciaDescargo = pgTable(
+  "convivencia_descargo",
+  {
+    caseId: uuid("case_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    seq: integer("seq").notNull(),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull(),
+    text: text("text").notNull(),
+    attachmentRefs: jsonb("attachment_refs").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  },
+  (t) => [
+    primaryKey({ name: "convivencia_descargo_pkey", columns: [t.copropertyId, t.caseId, t.seq] }),
+    foreignKey({
+      name: "convivencia_descargo_case_fk",
+      columns: [t.copropertyId, t.caseId],
+      foreignColumns: [convivenciaCase.copropertyId, convivenciaCase.id],
+    }),
+    check("convivencia_descargo_seq_check", sql`${t.seq} >= 1`),
+    check("convivencia_descargo_text_check", sql`length(btrim(${t.text})) > 0`),
+    check("convivencia_descargo_refs_check", sql`jsonb_typeof(${t.attachmentRefs}) = 'array'`),
+    copropertyIsolation("convivencia_descargo_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const convivenciaSanction = pgTable(
+  "convivencia_sanction",
+  {
+    caseId: uuid("case_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    kind: text("kind").notNull(),
+    motivation: text("motivation").notNull(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }).notNull(),
+    noticeDeliveredAt: timestamp("notice_delivered_at", { withTimezone: true }).notNull(),
+    appealDeadline: timestamp("appeal_deadline", { withTimezone: true }),
+    asambleaActaId: text("asamblea_acta_id"),
+    amountMinor: bigint("amount_minor", { mode: "bigint" }),
+    monthlyDuesMinor: bigint("monthly_dues_minor", { mode: "bigint" }),
+    fineCapMonthlyDues: integer("fine_cap_monthly_dues"),
+  },
+  (t) => [
+    primaryKey({ name: "convivencia_sanction_pkey", columns: [t.copropertyId, t.caseId] }),
+    foreignKey({
+      name: "convivencia_sanction_case_fk",
+      columns: [t.copropertyId, t.caseId],
+      foreignColumns: [convivenciaCase.copropertyId, convivenciaCase.id],
+    }),
+    check(
+      "convivencia_sanction_kind_check",
+      sql`${t.kind} in ('amonestacion', 'restriccion', 'multa', 'archive')`,
+    ),
+    check("convivencia_sanction_motivation_check", sql`length(btrim(${t.motivation})) > 0`),
+    check("convivencia_sanction_notice_order_check", sql`${t.noticeDeliveredAt} <= ${t.decidedAt}`),
+    check(
+      "convivencia_sanction_appeal_check",
+      sql`(${t.kind} = 'archive') = (${t.appealDeadline} is null)`,
+    ),
+    check(
+      "convivencia_sanction_fine_check",
+      sql`${t.kind} <> 'multa' or (
+        ${t.asambleaActaId} is not null
+        and length(btrim(${t.asambleaActaId})) > 0
+        and ${t.amountMinor} > 0
+        and ${t.monthlyDuesMinor} > 0
+        and ${t.fineCapMonthlyDues} is not null
+        and ${t.fineCapMonthlyDues} >= 1
+        and ${t.amountMinor} <= ${t.fineCapMonthlyDues}::bigint * ${t.monthlyDuesMinor}
+      )`,
+    ),
+    check(
+      "convivencia_sanction_non_fine_check",
+      sql`${t.kind} = 'multa' or (${t.amountMinor} is null and ${t.monthlyDuesMinor} is null and ${t.asambleaActaId} is null)`,
+    ),
+    copropertyIsolation("convivencia_sanction_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const convivenciaEvent = pgTable(
+  "convivencia_event",
+  {
+    caseId: uuid("case_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    seq: integer("seq").notNull(),
+    action: text("action").notNull(),
+    fromStatus: text("from_status"),
+    toStatus: text("to_status").notNull(),
+    actorRole: text("actor_role").notNull(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "convivencia_event_pkey", columns: [t.copropertyId, t.caseId, t.seq] }),
+    foreignKey({
+      name: "convivencia_event_case_fk",
+      columns: [t.copropertyId, t.caseId],
+      foreignColumns: [convivenciaCase.copropertyId, convivenciaCase.id],
+    }),
+    check("convivencia_event_seq_check", sql`${t.seq} >= 1`),
+    check(
+      "convivencia_event_action_check",
+      sql`${t.action} in ('open', 'notify', 'submit_descargos', 'record_committee', 'decide', 'appeal', 'resolve_appeal', 'close')`,
+    ),
+    check(
+      "convivencia_event_from_status_check",
+      sql`${t.fromStatus} is null or ${t.fromStatus} in ('reported', 'notified', 'committee_review', 'decided', 'appealed', 'closed')`,
+    ),
+    check(
+      "convivencia_event_to_status_check",
+      sql`${t.toStatus} in ('reported', 'notified', 'committee_review', 'decided', 'appealed', 'closed')`,
+    ),
+    check(
+      "convivencia_event_actor_check",
+      sql`${t.actorRole} in ('admin_ph', 'comite_miembro', 'comite_presidente', 'consejo', 'afectado', 'porteria')`,
+    ),
+    copropertyIsolation("convivencia_event_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();

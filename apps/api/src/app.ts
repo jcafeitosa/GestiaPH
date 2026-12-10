@@ -52,6 +52,19 @@ import {
   handleListWorkTasks,
   handlePatchWorkTask,
 } from "./modules/operations/handlers.ts";
+import {
+  handleAppealConvivenciaCase,
+  handleCloseConvivenciaCase,
+  handleConvivenciaFineProposal,
+  handleDecideConvivenciaCase,
+  handleGetConvivenciaCase,
+  handleListConvivenciaEvents,
+  handleNotifyConvivenciaCase,
+  handleOpenConvivenciaCase,
+  handleRecordConvivenciaCommittee,
+  handleResolveConvivenciaAppeal,
+  handleSubmitDescargos,
+} from "./modules/operations/convivencia-handlers.ts";
 import { handlePublicVendorBid } from "./modules/procurement/handlers.ts";
 import {
   handleAgentCard,
@@ -303,6 +316,39 @@ export function createApp() {
     )
     .post("/v1/reservations/:id/cancel", async ({ request, params }) =>
       handleCancelReservation(request, params.id),
+    )
+    .post("/v1/convivencia/cases", async ({ request }) =>
+      runInRequestTx(() => handleOpenConvivenciaCase(request)),
+    )
+    .get("/v1/convivencia/cases/:id", async ({ request, params }) =>
+      runInRequestTx(() => handleGetConvivenciaCase(request, params.id)),
+    )
+    .get("/v1/convivencia/cases/:id/events", async ({ request, params }) =>
+      runInRequestTx(() => handleListConvivenciaEvents(request, params.id)),
+    )
+    .get("/v1/convivencia/cases/:id/fine-proposal", async ({ request, params }) =>
+      runInRequestTx(() => handleConvivenciaFineProposal(request, params.id)),
+    )
+    .post("/v1/convivencia/cases/:id/notify", async ({ request, params }) =>
+      runInRequestTx(() => handleNotifyConvivenciaCase(request, params.id)),
+    )
+    .post("/v1/convivencia/cases/:id/descargos", async ({ request, params }) =>
+      runInRequestTx(() => handleSubmitDescargos(request, params.id)),
+    )
+    .post("/v1/convivencia/cases/:id/committee", async ({ request, params }) =>
+      runInRequestTx(() => handleRecordConvivenciaCommittee(request, params.id)),
+    )
+    .post("/v1/convivencia/cases/:id/decision", async ({ request, params }) =>
+      runInRequestTx(() => handleDecideConvivenciaCase(request, params.id)),
+    )
+    .post("/v1/convivencia/cases/:id/appeal", async ({ request, params }) =>
+      runInRequestTx(() => handleAppealConvivenciaCase(request, params.id)),
+    )
+    .post("/v1/convivencia/cases/:id/appeal/resolve", async ({ request, params }) =>
+      runInRequestTx(() => handleResolveConvivenciaAppeal(request, params.id)),
+    )
+    .post("/v1/convivencia/cases/:id/close", async ({ request, params }) =>
+      runInRequestTx(() => handleCloseConvivenciaCase(request, params.id)),
     )
     .get("/v1/workforce/tasks", async ({ request }) =>
       handleListWorkTasks(request),
