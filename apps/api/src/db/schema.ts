@@ -56,7 +56,7 @@ export const platformRoleGrants = pgTable(
     primaryKey({ columns: [t.userId, t.role] }),
     check(
       "platform_role_grant_role_check",
-      sql`${t.role} in ('platform_operator', 'platform_support', 'platform_finance', 'platform_compliance')`,
+      sql`${t.role} in ('platform_operator', 'platform_support', 'platform_finance', 'platform_compliance', 'platform_sales')`,
     ),
     pgPolicy("platform_role_grant_self_select", {
       as: "permissive",
@@ -161,6 +161,84 @@ export const memberships = pgTable(
 // Composite (id, coproperty_id) unique keys let child tables reference a parent only within the
 // same coproperty, so a row cannot link to another tenant's unit even if a caller passes a valid id.
 
+// M67 / ADR-029: configurable spatial tree of a copropiedad (torre, bloque, manzana, etapa, piso, ...).
+// The root is the coproperty itself (no row). depth 1 = direct child of the coproperty; max 6.
+// Parent and child always belong to the same coproperty (composite FK), so the tree cannot cross tenants.
+export const SPACE_NODE_KINDS = [
+  "etapa",
+  "agrupacion",
+  "torre",
+  "bloque",
+  "manzana",
+  "sector",
+  "piso",
+  "nivel",
+  "zona",
+] as const;
+export const SPACE_NODE_MAX_DEPTH = 6;
+
+export const spaceNodes = pgTable(
+  "space_node",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    parentId: uuid("parent_id"),
+    kind: text("kind").notNull(),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    depth: integer("depth").notNull(),
+    sort: integer("sort").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("space_node_id_coproperty_unique").on(t.id, t.copropertyId),
+    uniqueIndex("space_node_sibling_code_unique").on(
+      t.copropertyId,
+      sql`coalesce(${t.parentId}, '00000000-0000-0000-0000-000000000000'::uuid)`,
+      t.code,
+    ),
+    foreignKey({
+      name: "space_node_parent_coproperty_fk",
+      columns: [t.copropertyId, t.parentId],
+      foreignColumns: [t.copropertyId, t.id],
+    }).onDelete("restrict"),
+    check(
+      "space_node_kind_check",
+      sql`${t.kind} in (${sql.raw(SPACE_NODE_KINDS.map((k) => `'${k}'`).join(", "))})`,
+    ),
+    check("space_node_depth_check", sql`${t.depth} between 1 and ${sql.raw(String(SPACE_NODE_MAX_DEPTH))}`),
+    check("space_node_code_check", sql`char_length(btrim(${t.code})) between 1 and 40`),
+    check("space_node_name_check", sql`char_length(btrim(${t.name})) between 1 and 200`),
+    copropertyIsolation("space_node_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// ADR-030 / M67 S2: catalogue of unit kinds. Global (not tenant data): codes are stable identifiers in English,
+// labels are es-CO for the UI. A unit points to one kind; unit_type stays as the legacy column until the API stops
+// writing it. Seed rows live in migration 0040_unit_kind.
+export const UNIT_KIND_DOMAINS = ["residencial", "comercial", "oficina", "industrial", "parqueadero", "turistico"] as const;
+
+export const unitKinds = pgTable(
+  "unit_kind",
+  {
+    code: text("code").primaryKey(),
+    label: text("label").notNull(),
+    domain: text("domain").notNull(),
+    sort: integer("sort").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check(
+      "unit_kind_domain_check",
+      sql`${t.domain} in (${sql.raw(UNIT_KIND_DOMAINS.map((d) => `'${d}'`).join(", "))})`,
+    ),
+    check("unit_kind_code_check", sql`${t.code} ~ '^[a-z][a-z_]{1,39}$'`),
+  ],
+);
+
 export const units = pgTable(
   "unit",
   {
@@ -171,7 +249,11 @@ export const units = pgTable(
     countryCode: char("country_code", { length: 2 }).notNull(),
     unitCode: text("unit_code").notNull(),
     unitType: text("unit_type").notNull(),
+    // ADR-030 / M67 S2: kind from unit_kind. Backfilled from unit_type in 0040 (identity for the 5 legacy values).
+    kindCode: text("kind_code").notNull(),
     floor: integer("floor"),
+    // M67 / ADR-029: node that contains the unit (piso, lote, nivel). Null while the tree is not configured.
+    nodeId: uuid("node_id"),
     areaM2: numeric("area_m2", { precision: 10, scale: 2 }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -181,8 +263,18 @@ export const units = pgTable(
     unique("unit_id_coproperty_unique").on(t.id, t.copropertyId),
     check(
       "unit_type_check",
-      sql`${t.unitType} in ('apartamento', 'local', 'parqueadero', 'deposito')`,
+      sql`${t.unitType} in ('apartamento', 'casa', 'local', 'parqueadero', 'deposito')`,
     ),
+    foreignKey({
+      name: "unit_kind_fk",
+      columns: [t.kindCode],
+      foreignColumns: [unitKinds.code],
+    }),
+    foreignKey({
+      name: "unit_node_coproperty_fk",
+      columns: [t.copropertyId, t.nodeId],
+      foreignColumns: [spaceNodes.copropertyId, spaceNodes.id],
+    }),
     copropertyIsolation("unit_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -215,6 +307,211 @@ export const persons = pgTable(
     // One person row per user inside a coproperty. Null (no link yet) is not constrained.
     unique("person_coproperty_user_unique").on(t.copropertyId, t.userId),
     copropertyIsolation("person_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * Recording consent per participant and room (M65 slice 4, G-LK-REC). A recording may start only when every
+ * participant has a row here for the room. Provisional legal rules: RESOLVIDO-PROVISÓRIO, revisão jurídica pendente.
+ */
+export const recordingConsents = pgTable(
+  "recording_consent",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    room: text("room").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    noticeVersion: text("notice_version").notNull(),
+    consentedAt: timestamp("consented_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("recording_consent_room_user_unique").on(t.copropertyId, t.room, t.userId),
+    copropertyIsolation("recording_consent_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * Walkie-talkie channels per coproperty (M65 slice 10). Defaults are inserted on first use; admins add more. Each row's id
+ * is the channel id in the room name, so a channel from another coproperty never resolves (RLS).
+ */
+export const walkieChannels = pgTable(
+  "walkie_channel",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull(),
+    displayName: text("display_name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("walkie_channel_slug_unique").on(t.copropertyId, t.slug),
+    copropertyIsolation("walkie_channel_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * Security alerts per coproperty (M65 slice 11): a panic press or an emergency broadcast raised by a member of the
+ * coproperty. Append-only from the API (insert, resolve); rows never leave their coproperty (RLS).
+ */
+export const securityAlerts = pgTable(
+  "security_alert",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    raisedByUserId: text("raised_by_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    message: text("message"),
+    location: text("location"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("security_alert_coproperty_created_idx").on(t.copropertyId, t.createdAt),
+    copropertyIsolation("security_alert_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * Edge appliances (ADR-031, M71 P1): one Frigate + MediaMTX box per coproperty. The appliance enrolls with a one-time
+ * code, then authenticates with a client certificate whose fingerprint is stored here. Tenant bound (RLS).
+ */
+export const edgeDevices = pgTable(
+  "edge_device",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    status: text("status").notNull().default("pending"),
+    enrollmentCodeHash: text("enrollment_code_hash"),
+    enrollmentExpiresAt: timestamp("enrollment_expires_at", { withTimezone: true }),
+    certFingerprint: text("cert_fingerprint"),
+    lastHeartbeatAt: timestamp("last_heartbeat_at", { withTimezone: true }),
+    health: jsonb("health"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check("edge_device_status_check", sql`${t.status} in ('pending', 'enrolled', 'disabled')`),
+    uniqueIndex("edge_device_coproperty_name_uq").on(t.copropertyId, t.name),
+    uniqueIndex("edge_device_cert_fingerprint_uq").on(t.certFingerprint),
+    unique("edge_device_id_coproperty_uq").on(t.id, t.copropertyId),
+    copropertyIsolation("edge_device_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * Cameras behind an edge appliance. Stores only the logical key and metadata. The RTSP URL, with its credentials,
+ * stays on the appliance and is never written here (ADR-031 §8).
+ */
+export const cameras = pgTable(
+  "camera",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    deviceId: uuid("device_id")
+      .notNull()
+      .references(() => edgeDevices.id, { onDelete: "cascade" }),
+    cameraKey: text("camera_key").notNull(),
+    name: text("name").notNull(),
+    location: text("location"),
+    purpose: text("purpose").notNull(),
+    zoneKey: text("zone_key"),
+    enabled: boolean("enabled").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check("camera_purpose_check", sql`${t.purpose} in ('porteria', 'entrada', 'area_comun', 'perimetro', 'otro')`),
+    uniqueIndex("camera_device_key_uq").on(t.deviceId, t.cameraKey),
+    index("camera_coproperty_idx").on(t.copropertyId),
+    unique("camera_id_coproperty_uq").on(t.id, t.copropertyId),
+    foreignKey({
+      columns: [t.deviceId, t.copropertyId],
+      foreignColumns: [edgeDevices.id, edgeDevices.copropertyId],
+      name: "camera_device_same_coproperty_fk",
+    }).onDelete("cascade"),
+    copropertyIsolation("camera_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * Detection events received from an edge appliance (gp.edge.event.v1). Idempotent per coproperty by event_id.
+ * The plate is stored only as an HMAC (plate_hash), never in clear text (M71 §5.1).
+ */
+export const edgeEvents = pgTable(
+  "edge_event",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    deviceId: uuid("device_id")
+      .notNull()
+      .references(() => edgeDevices.id, { onDelete: "cascade" }),
+    cameraId: uuid("camera_id").references(() => cameras.id, { onDelete: "set null" }),
+    eventId: uuid("event_id").notNull(),
+    kind: text("kind").notNull(),
+    label: text("label").notNull(),
+    score: numeric("score", { precision: 4, scale: 3 }).notNull(),
+    plateHash: text("plate_hash"),
+    snapshotRef: text("snapshot_ref"),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+    receivedAt: timestamp("received_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check("edge_event_kind_check", sql`${t.kind} in ('person', 'vehicle', 'lpr', 'perimeter', 'other')`),
+    check("edge_event_score_check", sql`${t.score} >= 0 and ${t.score} <= 1`),
+    uniqueIndex("edge_event_coproperty_event_uq").on(t.copropertyId, t.eventId),
+    index("edge_event_coproperty_occurred_idx").on(t.copropertyId, t.occurredAt),
+    foreignKey({
+      columns: [t.deviceId, t.copropertyId],
+      foreignColumns: [edgeDevices.id, edgeDevices.copropertyId],
+      name: "edge_event_device_same_coproperty_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.cameraId, t.copropertyId],
+      foreignColumns: [cameras.id, cameras.copropertyId],
+      name: "edge_event_camera_same_coproperty_fk",
+    }),
+    copropertyIsolation("edge_event_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * Web push subscriptions per user and coproperty (M65 push slice). Rows are scoped to the coproperty by RLS and to the
+ * user by the handlers. The endpoint is unique per user, so re-subscribing the same browser updates nothing.
+ */
+export const pushSubscriptions = pgTable(
+  "push_subscription",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("push_subscription_user_endpoint_unique").on(t.userId, t.endpoint),
+    copropertyIsolation("push_subscription_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
 
@@ -767,5 +1064,63 @@ export const oncallContactAudit = pgTable(
     index("oncall_contact_audit_coproperty_occurred_idx").on(t.copropertyId, t.occurredAt),
     check("oncall_contact_audit_action_check", sql`${t.action} in ('create', 'update', 'delete')`),
     copropertyIsolation("oncall_contact_audit_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M70 Wi-Fi áreas comunes, fatia 1: credenciales de hotspot de residentes. Solo se guarda el hash bcrypt (PAP en RADIUS).
+// La senha de convidado nunca se persiste: se deriva en el momento de la lectura (ver modules/wifi/guest-password.ts).
+export const wifiCredential = pgTable(
+  "wifi_credential",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    username: text("username").notNull(),
+    passwordHash: text("password_hash").notNull(),
+    hashVersion: integer("hash_version").notNull().default(1),
+    status: text("status").notNull().default("active"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    rotatedAt: timestamp("rotated_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("wifi_credential_username_unique").on(t.copropertyId, t.username),
+    check("wifi_credential_status_check", sql`${t.status} in ('active', 'revoked')`),
+    check("wifi_credential_username_check", sql`${t.username} ~ '^[a-z0-9._-]{3,32}$'`),
+    check("wifi_credential_hash_check", sql`char_length(${t.passwordHash}) between 20 and 200`),
+    copropertyIsolation("wifi_credential_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M70 fatia 2b (pre-prod): un NAS por fila, ligado a una copropiedad. La API key de FreeRADIUS se guarda solo como
+// SHA-256 (alta entropía, sin sal necesaria). El secreto RADIUS del NAS debe ser recuperable por el protocolo, así
+// que se guarda cifrado con AES-256-GCM (radius_secret_enc), nunca en claro.
+export const wifiNasDevice = pgTable(
+  "wifi_nas_device",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    nasIdentifier: text("nas_identifier").notNull(),
+    model: text("model").notNull(),
+    apiKeyHash: text("api_key_hash").notNull(),
+    apiKeyVersion: integer("api_key_version").notNull().default(1),
+    radiusSecretEnc: text("radius_secret_enc").notNull(),
+    radiusSecretVersion: integer("radius_secret_version").notNull().default(1),
+    status: text("status").notNull().default("active"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    rotatedAt: timestamp("rotated_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("wifi_nas_device_identifier_unique").on(t.copropertyId, t.nasIdentifier),
+    check("wifi_nas_device_model_check", sql`${t.model} in ('mikrotik', 'unifi')`),
+    check("wifi_nas_device_status_check", sql`${t.status} in ('active', 'disabled')`),
+    check("wifi_nas_device_identifier_check", sql`${t.nasIdentifier} ~ '^[A-Za-z0-9._-]{1,64}$'`),
+    copropertyIsolation("wifi_nas_device_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();

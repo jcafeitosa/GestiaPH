@@ -1,7 +1,7 @@
 // LiveKit room naming and role grants (ADR-028 §5, M65 §2). Pure functions: no I/O, no environment.
 // A room name is derived here from validated ids only. The client never supplies a room name.
 
-export const ROOM_KINDS = ["intercom", "assembly", "support", "on_call"] as const;
+export const ROOM_KINDS = ["intercom", "assembly", "support", "on_call", "walkie"] as const;
 export type RoomKind = (typeof ROOM_KINDS)[number];
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -34,7 +34,38 @@ const INTERCOM_CALLER: RoomGrant = { canPublish: true, canSubscribe: true, canPu
 /** Callee side: the resident answers and talks. The handler also requires an active unit membership (M65 §2). */
 const INTERCOM_CALLEE: RoomGrant = { canPublish: true, canSubscribe: true, canPublishData: false, roomAdmin: false };
 
+/** Walkie channels are staff only (M65 §8b): publish and subscribe, data for presence. Residents get no grant. */
+const WALKIE_STAFF: RoomGrant = { canPublish: true, canSubscribe: true, canPublishData: true, roomAdmin: false };
+
+/*
+ * Assembly media grants (M65 slice 7, PROVISIONAL, revogável por Julio). These only shape the LiveKit room. Voting,
+ * quorum and acta rules are M10 and stay `[PENDENTE-ASESOR]` / D-3 there. A moderator can mute others (roomAdmin).
+ */
+/** Presiding officers (presidente, secretario) run the room: speak, hand-raise data, and moderate. */
+const ASSEMBLY_MODERATOR: RoomGrant = { canPublish: true, canSubscribe: true, canPublishData: true, roomAdmin: true };
+/** Council members who speak in the room (consejero, tesorero). No moderation. */
+const ASSEMBLY_SPEAKER: RoomGrant = { canPublish: true, canSubscribe: true, canPublishData: true, roomAdmin: false };
+/** Owners and residents listen and raise a hand through data; they cannot publish media until a moderator allows it. */
+const ASSEMBLY_ATTENDEE: RoomGrant = { canPublish: false, canSubscribe: true, canPublishData: true, roomAdmin: false };
+/** Listen only: admin_ph (no vote, no delegation per M10) and revisor_fiscal. */
+const ASSEMBLY_LISTENER: RoomGrant = { canPublish: false, canSubscribe: true, canPublishData: false, roomAdmin: false };
+
 const GRANTS: Partial<Record<RoomKind, Partial<Record<string, RoomGrant>>>> = {
+  walkie: {
+    porteria: WALKIE_STAFF,
+    staff: WALKIE_STAFF,
+    admin_ph: WALKIE_STAFF,
+  },
+  assembly: {
+    presidente_consejo: ASSEMBLY_MODERATOR,
+    secretario_consejo: ASSEMBLY_MODERATOR,
+    consejero: ASSEMBLY_SPEAKER,
+    tesorero_consejo: ASSEMBLY_SPEAKER,
+    copropietario: ASSEMBLY_ATTENDEE,
+    residente: ASSEMBLY_ATTENDEE,
+    admin_ph: ASSEMBLY_LISTENER,
+    revisor_fiscal: ASSEMBLY_LISTENER,
+  },
   intercom: {
     porteria: INTERCOM_CALLER,
     staff: INTERCOM_CALLER,
@@ -62,4 +93,13 @@ export function grantFor(kind: RoomKind, roles: readonly string[]): RoomGrant | 
       : { ...g };
   }
   return result;
+}
+
+/** Inverse of buildRoomName. Returns null for any name that is not exactly one of ours (webhooks, M65 §5). */
+export function parseRoomName(room: string): { copropertyId: string; kind: RoomKind; resourceId: string } | null {
+  const parts = room.split(":");
+  if (parts.length !== 4 || parts[0] !== "gp") return null;
+  const [, copropertyId, kind, resourceId] = parts as [string, string, string, string];
+  if (!UUID_RE.test(copropertyId) || !UUID_RE.test(resourceId) || !isRoomKind(kind)) return null;
+  return { copropertyId: copropertyId.toLowerCase(), kind, resourceId: resourceId.toLowerCase() };
 }
