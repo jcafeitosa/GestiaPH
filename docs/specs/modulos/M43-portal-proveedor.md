@@ -25,7 +25,7 @@ Fontes de produto: [modulo-portal-proveedor-cotizaciones.md](../../product/modul
 | G-COMPLIANCE-AUDIT | `en progreso` (`:79`) | Trilha append-only da apertura depende do controle de auditoria | `critico-consolidado.md:79` |
 | G-FIN-RECON | `doc cumplido` (`:45`) | Não bloqueia M43 diretamente; referência para pagamento posterior (M24/M35) | `critico-consolidado.md:45` |
 | D-1, D-3 | `pendente CEO` (seção 11) | Rota da API e regra de apertura sem decisão | seção 11 |
-| G-VENDOR-PII | `abierto` (verificação de 2026-12-10: defeito não reproduzido no código atual; falta teste de regressão) | Rota `GET /v1/public/vendor-bids/:token` responde só 404, 410 ou 501, sem `coproperty_id` (`apps/api/src/modules/procurement/handlers.ts`; rota em `apps/api/src/app.ts:239`). Fechar com teste de regressão | `apps/api/src/app.ts:239`; `apps/api/src/modules/procurement/handlers.ts` |
+| G-VENDOR-PII | `cumplido` (teste de regressão em 2026-12-10) | Rota pública sem `coproperty_id` nem dado de bid; coberta por `apps/api/src/modules/procurement/vendor-bid-pii.test.ts` | `apps/api/src/modules/procurement/vendor-bid-pii.test.ts` |
 
 ## 3. Atores e permissões
 
@@ -92,7 +92,7 @@ Só nomes planejados. Nenhuma tabela existe hoje; `apps/api/src/db/schema.ts` co
 **Unicidade:** `vendor_invitations (token_hash)`; `vendor_bids (invitation_id)` (uma proposta por token).
 **Idempotência:** envio com `Idempotency-Key` (seção 6).
 
-**Evidência de existência:** token fixo em fixture, `apps/api/src/modules/domain/dev-fixtures.ts:298-303` (`demo-vendor-bid-token-a`, `closes_at` 2026-01-20; fixture, não produção).
+**Evidência de existência:** token fixo em fixture, `apps/api/src/modules/domain/dev-fixtures.ts` (`demo-vendor-bid-token-a`, `closes_at` 2026-01-20; fixture, não produção).
 
 ## 6. API
 
@@ -142,7 +142,7 @@ Payload sem `amount_cop` nem `contact_email` (RN-2; PII).
 | --- | --- | --- |
 | Rota pública de convocatória | `apps/api/src/app.ts:174-175` | real (stub) |
 | Handler de convocatória com `_note` de stub | `apps/api/src/modules/procurement/handlers.ts:4-22` | real (stub; envio não implementado) |
-| Token fixo de demonstração | `apps/api/src/modules/domain/dev-fixtures.ts:298-303` | `fixture` |
+| Token fixo de demonstração | `apps/api/src/modules/domain/dev-fixtures.ts` | `fixture` |
 | Tabelas de convocatória | `apps/api/src/db/schema.ts` | inexistente |
 | Página de proveedor no web | `apps/web/src/App.tsx` (sem rota `/proveedor/invitacion/:token`) | inexistente |
 | Wireframes | [wireframes-texto-m43-portal-proveedor.md](../../programa/wireframes-texto-m43-portal-proveedor.md) | spec-only |

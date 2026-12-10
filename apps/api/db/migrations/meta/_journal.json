@@ -141,6 +141,13 @@
       "when": 1797700000000,
       "tag": "0019_two_factor",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796909674384,
+      "tag": "0020_force_rls_tenant",
+      "breakpoints": true
     }
   ]
 }

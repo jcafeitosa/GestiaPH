@@ -47,7 +47,7 @@ Data de referência: 2026-12-09. Fonte: blocos "Decisão" dos dossiês em `docs/
 
 ## Itens que não foram decididos aqui
 
-- Legal: nenhum parecer. Ley 2300, retenção (24 meses / 90 dias), umbrais, copy e DPA ficam para asesor externo.
+- Legal: sem asesor no momento. Resoluções provisórias em [resolucoes-juridicas-provisorias-2026-12-10.md](../resolucoes-juridicas-provisorias-2026-12-10.md), marcadas [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] para revisão futura do Julio.
 - Domínio de código fora de E0 (`apps/api/src` com council, finance, operations, `/v1/obligations`, Wompi, SAC): aceitar, isolar ou remover é decisão CEO.
 - Modelo de credencial do agente (PAT `gpt_*` vs OAuth PKCE vs ambos).
 - Hospedagem de staging, orçamento de e-mail/SMS, sandbox Bancolombia e DIAN.

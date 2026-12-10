@@ -1,105 +1,105 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Navigate } from "react-router-dom";
-import { useId, useState, type ReactNode } from "react";
-import { esCO } from "../locales/es-CO.ts";
-import { authClient } from "./client.ts";
-import {
-  changeActiveCoproperty,
-  isCopropertyId,
-  useActiveCopropertyId,
-} from "./active-coproperty.ts";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Navigate, useNavigate } from "react-router-dom";
+import { errorMessage, setUnauthorizedHandler } from "@/api/client";
+import { esCO } from "@/locales/es-CO";
+import { Button } from "@/ui/button";
+import { authClient } from "./client";
+import { DEV_AUTH_BYPASS } from "./dev-auth";
+import { copropertyLabel, useActiveMembership, type Membership } from "./session";
+import { endSessionCache } from "./active-coproperty";
+import { switchCoproperty } from "./switch-coproperty";
 
 /**
- * Production: requires a Better Auth session and an active coproperty before rendering the app.
- * Dev builds skip login: the API accepts the dev identity headers (see DevSessionPanel).
+ * Requires a Better Auth session (skipped only under the dev bypass) and an active coproperty
+ * before any routed child mounts. Without one, the user picks from their memberships.
  */
 export function AuthGate({ children }: { children: ReactNode }) {
-  if (import.meta.env.DEV) return children;
-  return <ProductionGate>{children}</ProductionGate>;
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+
+  // An expired session (401 from the API) cancels and clears cached data without refetching it,
+  // so the handler cannot re-enter through a query; then it returns to sign-in.
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      void endSessionCache(qc).then(() => navigate("/entrar", { replace: true }));
+    });
+  }, [navigate, qc]);
+
+  if (DEV_AUTH_BYPASS) return <CopropertyGate>{children}</CopropertyGate>;
+  return <SessionGate>{children}</SessionGate>;
 }
 
-function ProductionGate({ children }: { children: ReactNode }) {
+function SessionGate({ children }: { children: ReactNode }) {
   const session = authClient.useSession();
-  const copropertyId = useActiveCopropertyId();
-
-  if (session.isPending) {
-    return <p role="status">{esCO.auth.sessionLoading}</p>;
-  }
+  if (session.isPending) return <p role="status">{esCO.auth.sessionLoading}</p>;
   if (!session.data) return <Navigate to="/entrar" replace />;
-  if (!copropertyId) return <CopropertyForm />;
-  return children;
+  return <CopropertyGate>{children}</CopropertyGate>;
 }
 
-function CopropertyForm() {
-  const t = esCO.auth;
+function CopropertyGate({ children }: { children: ReactNode }) {
+  const { isPending, isError, memberships, active } = useActiveMembership();
+  if (isPending) return <p role="status">{esCO.auth.sessionLoading}</p>;
+  if (isError) return <p role="alert">{esCO.shell.membershipsError}</p>;
+  if (active) return children;
+  return <CopropertyPicker memberships={memberships} />;
+}
+
+function CopropertyPicker({ memberships }: { memberships: Membership[] }) {
   const qc = useQueryClient();
-  const [value, setValue] = useState("");
-  const [invalid, setInvalid] = useState(false);
-  const inputId = useId();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const autoSelected = useRef(false);
+
+  const choose = useCallback(async (id: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await switchCoproperty(qc, id);
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  }, [qc]);
+
+  // A single membership needs no choice: select it once and never retry on failure.
+  useEffect(() => {
+    if (autoSelected.current || memberships.length !== 1) return;
+    autoSelected.current = true;
+    void choose(memberships[0].coproperty_id);
+  }, [memberships, choose]);
+
+  if (memberships.length === 0) {
+    return <p role="status">{esCO.shell.noMemberships}</p>;
+  }
 
   return (
-    <section className="page" aria-labelledby={`${inputId}-title`}>
-      <h1 id={`${inputId}-title`}>{t.copropertyTitle}</h1>
-      <form
-        className="dev-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const trimmed = value.trim();
-          if (!isCopropertyId(trimmed)) {
-            setInvalid(true);
-            return;
-          }
-          changeActiveCoproperty(qc, trimmed);
-        }}
-      >
-        <label htmlFor={inputId}>{t.copropertyLabel}</label>
-        <input
-          id={inputId}
-          value={value}
-          onChange={(e) => {
-            setValue(e.target.value);
-            setInvalid(false);
-          }}
-          aria-invalid={invalid}
-          aria-describedby={`${inputId}-hint`}
-          autoComplete="off"
-        />
-        <p id={`${inputId}-hint`} className="meta">
-          {invalid ? t.copropertyInvalid : t.copropertyHint}
+    <section className="mx-auto flex max-w-md flex-col gap-4 p-6" aria-labelledby="copropiedad-picker">
+      <h1 id="copropiedad-picker" className="text-xl font-semibold tracking-tight">
+        {esCO.auth.copropertyTitle}
+      </h1>
+      <ul className="flex flex-col gap-2">
+        {memberships.map((m) => (
+          <li key={m.coproperty_id}>
+            <Button
+              variant="outline"
+              className="h-auto min-h-11 w-full flex-col items-start gap-0.5 py-3 text-left"
+              disabled={busy}
+              onClick={() => void choose(m.coproperty_id)}
+            >
+              <span className="font-medium">{copropertyLabel(m)}</span>
+              <span className="text-xs text-muted-foreground">
+                {m.roles.map((r) => esCO.shell.roles[r]).join(" · ")}
+              </span>
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {error && (
+        <p role="alert" className="text-sm text-status-danger">
+          {error}
         </p>
-        <button type="submit">{t.copropertySubmit}</button>
-      </form>
+      )}
     </section>
-  );
-}
-
-/** Header controls for the production session. Renders nothing in dev builds. */
-export function AccountBar() {
-  if (import.meta.env.DEV) return null;
-  return <AccountControls />;
-}
-
-function AccountControls() {
-  const t = esCO.auth;
-  const qc = useQueryClient();
-  const session = authClient.useSession();
-  if (!session.data) return null;
-
-  return (
-    <div className="account-bar">
-      <button type="button" onClick={() => changeActiveCoproperty(qc, null)}>
-        {t.changeCoproperty}
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          void authClient.signOut().finally(() => {
-            changeActiveCoproperty(qc, null);
-          });
-        }}
-      >
-        {t.signOut}
-      </button>
-    </div>
   );
 }

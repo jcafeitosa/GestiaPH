@@ -161,7 +161,7 @@ RLS por `coproperty_id` ou `management_company_id` (G-TENANT). Tabelas append-on
 ## 6. API e contratos
 
 Existente (canal de integração, não GAOS):
-- `POST|GET /v1/agents/mcp` (`apps/api/src/app.ts:200-201`), servidor `gestiaph-mcp` (`apps/api/src/integrations/agents/constants.ts:14`).
+- `POST|GET /v1/agents/mcp` (`apps/api/src/app.ts:200-201`), servidor `gestiaph-mcp` (`apps/api/src/integrations/agents/constants.ts`, `MCP_SERVER_NAME`).
 - `POST /v1/agents/tool/:toolId` (`app.ts:205`).
 - `POST /v1/agents/oauth/authorize|token|register` (`app.ts:202-204`) respondem `handleOAuthNotReady` (OAuth não pronto).
 - Tools permitidos (`apps/api/src/integrations/openbot/tools.ts:73-79`): `gestiaph_list_coproperties`, `gestiaph_list_pqrs_open`, `gestiaph_portfolio_summary`, `gestiaph_draft_pqrs_reply`, `gestiaph_open_portal_pin`. Coincidem em parte com o doc (`list_pqrs_open`, `draft_pqrs_reply`). Não há `portfolio_delinquency_summary`, `create_communication_draft` nem `trigger_niif_pack`.

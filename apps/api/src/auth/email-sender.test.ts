@@ -76,4 +76,17 @@ describe("createSmtpSender", () => {
     await createSmtpSender(transport, "GestiaPH <bot@gmail.test>").sendPasswordResetEmail(reset);
     expect(sent).toEqual([{ from: "GestiaPH <bot@gmail.test>", to: reset.to, subject: reset.subject, text: reset.text }]);
   });
+
+  test("sends the invitation message through the same transport", async () => {
+    const sent: unknown[] = [];
+    const transport = {
+      sendMail: async (mail: unknown) => {
+        sent.push(mail);
+        return {};
+      },
+    };
+    const invitation = { to: message.to, subject: "Lo invitaron — GestiaPH", text: "Invitación", invitationUrl: "https://app.test/invitacion?token=i" };
+    await createSmtpSender(transport, "GestiaPH <bot@gmail.test>").sendInvitationEmail(invitation);
+    expect(sent).toEqual([{ from: "GestiaPH <bot@gmail.test>", to: invitation.to, subject: invitation.subject, text: invitation.text }]);
+  });
 });

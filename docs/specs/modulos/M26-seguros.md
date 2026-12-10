@@ -157,7 +157,7 @@ Verificado com grep em `apps/api/src`, `apps/web/src`, `packages/contracts/src`,
 - Tabelas: `apps/api/src/db/schema.ts` (`managementCompanies`), `:29` (`coproperties`), `:50` (`memberships`). Nenhuma tabela `policies`, `claims`, `risk_matrix_items`, `insurance_commissions`. Migrations `0000_better_auth_core.sql` e `0001_tenant_rls.sql` sem seguros.
 - Rotas: `apps/api/src/app.ts:139` (`GET /v1/obligations`, M44). Nenhuma `/v1/policies` ni `/v1/claims`.
 - Contratos: `packages/contracts/src/` (council, finance, governance, operations, reservations, security, tenant, workforce) sin `policies.ts` ni `claims.ts`. `operations.ts:3-12` (`obligationSchema`; enum `area` en `:8` con `SEGURO`) es de M44, no de M26.
-- Fixture: `apps/api/src/modules/domain/dev-fixtures.ts:37` (tipo `ObligationRecord`, enum `area` con `SEGURO`); `:174-183` (fixture `obl-001`, "Renovación póliza todo riesgo", `area: "SEGURO"` en `:180`). Es obligation, no entidad de M26.
+- Fixture: `apps/api/src/modules/domain/dev-fixtures.ts` (tipo `ObligationRecord`, enum `area` con `SEGURO`); `:174-183` (fixture `obl-001`, "Renovación póliza todo riesgo", `area: "SEGURO"` en `:180`). Es obligation, no entidad de M26.
 - RLS: `apps/api/src/tenant/rls.ts:20-29` (`withUserContext`), `:31-` (`withTenantContext`, `coproperty_id`).
 - Papéis: `apps/api/src/auth/roles.ts:6-19`; sin papel de seguros.
 - Web: nenhuma tela de seguros en `apps/web/src`.

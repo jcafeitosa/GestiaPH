@@ -128,7 +128,7 @@ Só nomes planejados. Existência real: somente o fixture `ObligationRecord`.
 | Handler com RBAC | `apps/api/src/modules/operations/handlers.ts:30-44` (`forbiddenRole` em `:43`) | real |
 | Contrato Zod | `packages/contracts/src/operations.ts:3-12` | real |
 | Obrigações persistidas | `apps/api/src/db/schema.ts:527`, `apps/api/src/modules/operations/store.ts:18`, `:212` | `parcial` |
-| Página web | `apps/web/src/App.tsx:64` (`/consejo/calendario`); `apps/web/src/pages/ConsejoCalendarioPage.tsx` | real (fixture de dados) |
+| Página web | `apps/web/src/App.tsx` (`/consejo/calendario`); `apps/web/src/pages/ConsejoCalendarioPage.tsx` | real (fixture de dados) |
 | Textos es-CO | `apps/web/src/locales/es-CO.ts:51-54` | real |
 | Tabela `obligations` | `apps/api/src/db/schema.ts` | inexistente |
 | Fechamento e evidência | — | inexistente |
