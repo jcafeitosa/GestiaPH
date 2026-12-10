@@ -107,6 +107,24 @@ describe("redactForLog keys and IPv6 (PLAT-20, CISO P1 #13)", () => {
   });
 });
 
+describe("redactForLog visitor and document-scan keys (CISO review M3)", () => {
+  test("masks visitor identity and anything a scanned cédula could carry", () => {
+    const out = redactForLog({
+      visitor_name: "Ana Pérez",
+      visitor_document_number: "1020304050",
+      bloodType: "O+",
+      rh: "+",
+      dateOfBirth: "1990-01-01",
+      minutiae: "AAAA",
+      rawPayload: "PubDSK...",
+      mrz: "P<COL...",
+      unit_id: "u-1",
+    }) as Record<string, unknown>;
+    expect(out.unit_id).toBe("u-1");
+    for (const k of Object.keys(out).filter((k) => k !== "unit_id")) expect(out[k]).toBe("[REDACTED]");
+  });
+});
+
 describe("tenantSpanAttributes (PLAT-21)", () => {
   test("adds gestiaph.coproperty_id for a valid UUID, lowercased", () => {
     expect(tenantSpanAttributes("AAAAAAAA-1111-4111-8111-111111111111")).toEqual({

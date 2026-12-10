@@ -41,6 +41,17 @@ const SENSITIVE_KEYS = new Set(
     "fullName",
     "displayName",
     "mobile",
+    "visitorName",
+    "visitorDocumentNumber",
+    "bloodType",
+    "rh",
+    "birthDate",
+    "dateOfBirth",
+    "minutiae",
+    "fingerprint",
+    "rawPayload",
+    "barcode",
+    "mrz",
   ].map(normalizeKey),
 );
 
