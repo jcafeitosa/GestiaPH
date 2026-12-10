@@ -5,6 +5,7 @@
 //   [RESOLVIDO-PROVISORIO, revisao juridica pendente]  legal point; the conservative option is coded.
 //   [PROVISORIO, ...]  value the spec does not set; a placeholder until the named owner decides.
 
+import { createHash } from "node:crypto";
 import { Role, hasAnyRole } from "../../auth/roles.ts";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -44,7 +45,8 @@ export type VisitError =
   | "code_revoked"
   | "code_consumed"
   | "code_expired"
-  | "invalid_ttl";
+  | "invalid_ttl"
+  | "invalid_client_event_id";
 
 export type VisitResult = { ok: true } | { ok: false; code: VisitError };
 
@@ -190,4 +192,26 @@ export function checkAccessCodeRedeem(code: AccessCodeState, now: Date): VisitRe
 export function checkAccessCodeTtl(ttlMs: number): VisitResult {
   if (!Number.isFinite(ttlMs) || ttlMs <= 0 || ttlMs > VISIT_POLICY.maxAccessCodeTtlMs) return fail("invalid_ttl");
   return OK;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Offline idempotency (M3 walk-in). The client (PWA) may send `client_event_id`, a UUID created on the device, so a
+ * replayed request after a lost connection registers one entry, not two. Optional: absent or null is accepted.
+ */
+export function checkClientEventId(value: unknown): VisitResult {
+  if (value === undefined || value === null) return OK;
+  if (typeof value !== "string" || !UUID.test(value)) return fail("invalid_client_event_id");
+  return OK;
+}
+
+/**
+ * Pure idempotency key for a walk-in event. Scoped by coproperty so the same UUID from two tenants never collides.
+ * Returns a fixed-size hex digest (64 chars) suitable for a unique column. The storage that enforces it does not
+ * exist yet (see the M3 report: it needs a migration, not created here).
+ */
+export function walkInIdempotencyKey(input: { copropertyId: string; clientEventId: string }): string {
+  const canonical = `walk_in|${input.copropertyId.toLowerCase()}|${input.clientEventId.toLowerCase()}`;
+  return createHash("sha256").update(canonical, "utf8").digest("hex");
 }

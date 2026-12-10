@@ -12,11 +12,13 @@ import {
   checkAuthorizationWindow,
   checkBiometricEnrolment,
   checkBlock,
+  checkClientEventId,
   checkEntry,
   checkReason,
   checkVisitTransition,
   checkWalkInIdentity,
   statusAt,
+  walkInIdempotencyKey,
 } from "./visitor-policy.ts";
 
 const H = 60 * 60 * 1000;
@@ -208,5 +210,45 @@ describe("one-time access codes", () => {
     expect(checkAccessCodeTtl(Number.NaN)).toEqual({ ok: false, code: "invalid_ttl" });
     expect(checkAccessCodeTtl(VISIT_POLICY.maxAccessCodeTtlMs + 1)).toEqual({ ok: false, code: "invalid_ttl" });
     expect(checkAccessCodeTtl(VISIT_POLICY.maxAccessCodeTtlMs)).toEqual({ ok: true });
+  });
+});
+
+describe("offline idempotency for walk-in events", () => {
+  const UUID_A = "3f2b8c1e-6a4d-4b7e-9c20-1d5e8f7a9b3c";
+
+  test("client_event_id is optional: absent or null is accepted", () => {
+    expect(checkClientEventId(undefined)).toEqual({ ok: true });
+    expect(checkClientEventId(null)).toEqual({ ok: true });
+  });
+
+  test("a well-formed UUID is accepted in any letter case", () => {
+    expect(checkClientEventId(UUID_A)).toEqual({ ok: true });
+    expect(checkClientEventId(UUID_A.toUpperCase())).toEqual({ ok: true });
+  });
+
+  test("a non-UUID, a number or a UUID with a missing group is refused", () => {
+    expect(checkClientEventId("evento-1")).toEqual({ ok: false, code: "invalid_client_event_id" });
+    expect(checkClientEventId(42)).toEqual({ ok: false, code: "invalid_client_event_id" });
+    expect(checkClientEventId(UUID_A.slice(0, -1))).toEqual({ ok: false, code: "invalid_client_event_id" });
+  });
+
+  test("the key is a 64-char hex digest and is stable for the same tenant and event", () => {
+    const a = walkInIdempotencyKey({ copropertyId: "copro-1", clientEventId: UUID_A });
+    const b = walkInIdempotencyKey({ copropertyId: "copro-1", clientEventId: UUID_A.toUpperCase() });
+    expect(a).toMatch(/^[0-9a-f]{64}$/);
+    expect(a).toBe(b);
+  });
+
+  test("the same event id under another tenant yields another key (no cross-tenant collision)", () => {
+    const one = walkInIdempotencyKey({ copropertyId: "copro-1", clientEventId: UUID_A });
+    const two = walkInIdempotencyKey({ copropertyId: "copro-2", clientEventId: UUID_A });
+    expect(one).not.toBe(two);
+  });
+
+  test("different event ids under the same tenant yield different keys", () => {
+    const other = UUID_A.replace("3f2b", "3f2c");
+    expect(walkInIdempotencyKey({ copropertyId: "copro-1", clientEventId: UUID_A })).not.toBe(
+      walkInIdempotencyKey({ copropertyId: "copro-1", clientEventId: other }),
+    );
   });
 });

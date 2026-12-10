@@ -28,6 +28,7 @@ import {
 import {
   canPreAuthorize,
   canRegisterEntry,
+  checkClientEventId,
   checkWalkInIdentity,
 } from "./visitor-policy.ts";
 import {
@@ -572,6 +573,7 @@ export async function handleListVisitors(
 const VISITOR_IDENTITY_MESSAGES: Record<string, string> = {
   name_required: "El nombre del visitante es obligatorio.",
   document_required: "El documento del visitante es obligatorio.",
+  invalid_client_event_id: "El identificador del evento no es válido.",
 };
 
 /**
@@ -583,7 +585,7 @@ export async function handleRegisterVisit(request: Request): Promise<Response> {
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  let body: { kind?: unknown; visitor_name?: unknown; document_number?: unknown };
+  let body: { kind?: unknown; visitor_name?: unknown; document_number?: unknown; client_event_id?: unknown };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -638,6 +640,14 @@ export async function handleRegisterVisit(request: Request): Promise<Response> {
         error: identity.code,
         message: VISITOR_IDENTITY_MESSAGES[identity.code] ?? "Datos del visitante inválidos.",
       },
+      { status: 400 },
+    );
+  }
+  // Optional offline idempotency key. Validated here; the storage that enforces it is not created yet.
+  const eventId = checkClientEventId(body.client_event_id);
+  if (!eventId.ok) {
+    return Response.json(
+      { error: eventId.code, message: VISITOR_IDENTITY_MESSAGES[eventId.code] },
       { status: 400 },
     );
   }
