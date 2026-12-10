@@ -5157,6 +5157,33 @@
         "x-tenant-scoped": true
       }
     },
+    "/v1/public/pilot-leads": {
+      "post": {
+        "operationId": "postV1PublicPilot-leads",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [],
+        "summary": "Submit a pilot request from the public site (consent recorded, rate limited, CORS only for MARKETING_ORIGIN)",
+        "tags": [
+          "platform-sales"
+        ],
+        "x-access": "public",
+        "x-roles": []
+      }
+    },
     "/v1/public/vendor-bids/{token}": {
       "get": {
         "operationId": "getV1PublicVendor-bidsByToken",

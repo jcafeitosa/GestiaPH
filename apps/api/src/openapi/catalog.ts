@@ -451,6 +451,11 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   },
 
   // Platform: sales
+  "POST /v1/public/pilot-leads": {
+    access: "public",
+    tag: "platform-sales",
+    summary: "Submit a pilot request from the public site (consent recorded, rate limited, CORS only for MARKETING_ORIGIN)",
+  },
   "POST /v1/platform/sales/leads": {
     access: "platform",
     tag: "platform-sales",
