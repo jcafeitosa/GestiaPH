@@ -35,6 +35,7 @@ locale: pt-BR
   - `apps/web/`: superfície online, com chat de agente, workspaces e ferramentas, embutida nos painéis.
   - `packages/agent-contracts/`: contrato versionado entre a plataforma e o adaptador (decisão 3).
 - Nenhum pacote do upstream fica como dependência de runtime da plataforma. A plataforma nunca importa código de dentro de `upstream/`.
+- Plataforma primeiro (emenda de 2026-12-10, CEO, por instrução de Julio): a plataforma é a superfície principal. Toda funcionalidade do app tem página nativa em `apps/web`, nos painéis (shadcn dashboard-01). O desktop é extensão da plataforma: adiciona só capacidades locais (arquivos, terminal, navegador e Computer Use locais) e usa as mesmas contas e o mesmo estado. A paridade é controlada pela matriz de M64 §16.
 
 ### 2. Camada de adaptação separada do upstream
 
