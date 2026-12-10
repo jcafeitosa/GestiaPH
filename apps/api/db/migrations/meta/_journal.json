@@ -330,6 +330,13 @@
       "when": 1798001500000,
       "tag": "0052_wifi_nas_device",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798002100000,
+      "tag": "0060_intranet_post",
+      "breakpoints": true
     }
   ]
 }
