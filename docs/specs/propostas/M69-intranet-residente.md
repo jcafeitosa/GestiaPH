@@ -4,7 +4,7 @@ Estado de preparação: `documentado` (proposta). Não é `pronto`: debate de 15
 Estado de evidência: `spec-only` para os itens novos. O shell de residente já existe em `apps/web` (ex.: `apps/web/src/locales/es-CO/residente.ts`), mas sem as features aqui descritas.
 Estende: M6 (comunicaciones), M1 (directorio), M7 (reservas), M14 (dashboards), M16 (documentos), M19 (IA y canales), M24 e M43 (proveedores), M27 e M30 (vitrina y catálogo de parceiros), M25 (convivencia), M32 (rendición y transparencia), M35 (finanzas), M51 (locación de espacios), M65 (LiveKit, intercom).
 Decisões de origem: pedido de Julio Cezar (2026-12-10), via coordenador como CEO delegado. **Todas as decisões deste documento são revogáveis por Julio.**
-Gates novos propostos: **G-CURSOS** (certificados e conteúdo de terceiros), **G-INTRANET** (conteúdo publicado e permissões por rol), **G-REGLAMENTO-REGLAS** (regras de moderação configuráveis, ver seção 6), **G-CLASIFICADOS** (anúncios entre residentes, ver seção 4). Gates existentes que bloqueiam: G-TENANT, G-MARKETPLACE, G-ADS, G-IA, G-LEGAL-COMMS-HORARIO, G-MOBILE-STORE, G-PAY.
+Gates novos propostos: **G-CURSOS** (certificados e conteúdo de terceiros), **G-AFILIADOS** (programas de afiliados, divulgação e comissões, ver seção 1.3), **G-INTRANET** (conteúdo publicado e permissões por rol), **G-REGLAMENTO-REGLAS** (regras de moderação configuráveis, ver seção 6), **G-CLASIFICADOS** (anúncios entre residentes, ver seção 4). Gates existentes que bloqueiam: G-TENANT, G-MARKETPLACE, G-ADS, G-IA, G-LEGAL-COMMS-HORARIO, G-MOBILE-STORE, G-PAY.
 
 ---
 
@@ -55,6 +55,56 @@ Jurisdição: `CO`. Regras legais entram como dado (`jurisdiction_rule`, `countr
 - Fonte oficial: a versão assinada é a referência. Documento de origem externa (ex.: póliza) guarda o link ao original.
 - Relação com M16: M16 continua dono do ciclo de contrato e de assinatura; o centro documental é a camada de publicação e consulta para residentes, sem duplicar arquivo.
 - Retenção: conforme seção 7, com TRD (PA-27) para guarda documental.
+
+### 1.3 Catálogo externo com programas de afiliados (Coursera e Udemy)
+
+Objetivo: o LMS da intranet oferece trilhas que combinam cursos próprios da copropiedad com cursos de catálogos externos. A plataforma não hospeda esse conteúdo: o residente compra ou acessa no site do fornecedor, e a plataforma recebe comissão de afiliado.
+
+**Fatos verificados em 2026-12-10 (páginas oficiais dos programas):**
+
+| Programa | Rede de afiliados | Comissão (página oficial) | Janela de cookie | Feed ou API de catálogo | Restrições relevantes |
+| --- | --- | --- | --- | --- | --- |
+| Udemy Affiliate | Impact Network | Não publicada; o texto diz "competitiva" e cresce com volume | Não publicada | Não encontrada nas páginas oficiais; links por curso, sitewide e custom com deep link | Sem "direct linking", sem redirecionamento de domínio, sem nome Udemy no domínio, sem bidding em marca, sem anúncio pago |
+| Coursera Affiliate | Impact | "até 45%" em compras elegíveis, com faixas de 15% a 45%; a meta description diz 20% (conflito a resolver no painel da rede) | 30 dias; último clique qualificado vence | Não há API citada; acesso a 4.000+ cursos, banners, links Impact e um campo de merchandiser atualizado diariamente | Assinatura mensal: só o primeiro mês gera comissão; regras de títulos e certificados profissionais a verificar |
+| Class Central | Sem programa de afiliados confirmado | — | — | **Sem API pública localizada**; raspagem fora do escopo | Só links curados, editados por pessoa, sem dados extraídos do site |
+
+Leitura: as duas plataformas usam a Impact como rede. Rakuten não aparece nas páginas oficiais; não citar Rakuten como fato. Números de comissão e prazos devem ser confirmados no painel da Impact antes de virar texto para residentes. Os termos mudam, então a plataforma não guarda taxa como constante no código: fica em `affiliate_program` com `source_url` e `verified_at`.
+
+**Ingestão de catálogo:**
+- Coursera: usar o feed de produtos da Impact (merchandiser), se a conta o disponibilizar, com atualização diária. Sem feed, catálogo curado manualmente.
+- Udemy: **não há API pública de catálogo localizada** nas páginas de afiliado. Antes de construir qualquer ingestão, pedir confirmação ao suporte de parceiros da Udemy. Enquanto isso, catálogo curado manualmente, com título, link Impact e data de verificação.
+- Class Central: somente como fonte de links curados, revisados por pessoa. Nenhuma raspagem e nenhum consumo automático de página.
+- Nenhum site externo é raspado; a regra vale para todos os fornecedores.
+
+**Trilhas por copropiedad:**
+- Trilha = lista ordenada de itens, que podem ser curso próprio (LMS) ou curso externo (link de afiliado). Exemplo: "Convivencia y seguridad" com curso próprio de evacuación e curso externo de primeros auxilios.
+- Curadoria pela administração; trilha obrigatória exige aprovação do consejo. Curso externo nunca é obrigatório sem aprovação expressa, porque a copropiedad não pode exigir compra a terceiro.
+- Curso externo sem comprovante de conclusão do fornecedor é marcado como "conclusión declarada por el residente".
+
+**Links rastreados por tenant:**
+- Cada link tem sub-ID formado por hash de `coproperty_id` e `course_id`. Não se envia `user_id`, e-mail, unidade ou qualquer dado de residente ao fornecedor ou à rede.
+- O clique é registrado no banco da plataforma, sob RLS, com `coproperty_id`, `course_id`, data e papel. Esse registro não sai da plataforma.
+- O relatório da copropiedad mostra cliques e conversões agregados, nunca por residente. A conversão vem do retorno da rede, sem identificar comprador.
+- Sem cookie próprio de rastreamento de residente além do exigido pelo fornecedor; a divulgação da seção 7 cobre o uso.
+
+**Modelo de receita:**
+- A plataforma recebe a comissão do afiliado. Padrão: 100% fica com a plataforma (D-8).
+- Opção: repasse parcial à administradora com mandato, por contrato escrito, com percentual fixo. Repasse cria conflito de interesse na recomendação de cursos: exige divulgação e aprovação do consejo, e fica `[PENDENTE-ASESOR]`.
+- Repasse à copropiedad ou a residentes: fora desta proposta.
+- A comissão não altera preço para o residente. Cupom só se o programa permitir, sem prometer desconto não confirmado.
+- Tributação da comissão (IVA, retenção, ISR) segue o regime da plataforma; `[a verificar]` com contador.
+
+**Divulgação aos residentes:**
+- Texto visível junto de cada link, em es-CO: "Este enlace es de afiliado. GestiaPH puede recibir una comisión si compras el curso, sin costo adicional para ti."
+- A tela da trilha mostra essa divulgação no topo, antes da lista de cursos externos.
+- Sem comparativo de preço ou ranking com dados não verificados (Ley 1480, PA-20).
+- Texto final da divulgação `[PENDENTE-ASESOR]`; base na Ley 1480 e nas regras da SIC `[a verificar]`.
+
+**Riscos específicos:**
+- Restrição de link direto da Udemy: os links precisam ser os gerados pelo painel de afiliado, não URLs copiadas manualmente.
+- Proibição de anúncio pago pelo programa: a copropiedad não compra mídia para os cursos.
+- Conflito de interesse da administradora ou do consejo na curadoria: declaração obrigatória, sem bloqueio automático.
+- Mudança de termos ou comissão: revisão mensal de `affiliate_program.verified_at`.
 
 ## 2. Bloqueios
 
@@ -175,6 +225,7 @@ Condições técnicas: recuperação restrita por `coproperty_id` e pelo papel d
 | B. Taxa de listagem de prestador | Assinatura do prestador no catálogo, modelo Capa B de M30. | Captura de prestadores de baixa qualidade sem vetting. | **Recomendada** junto com seção 3. |
 | C. Comissão por transação de serviço | Percentual sobre contrato fechado via plataforma. | Intermediação financeira, DIAN e tratamento fiscal (PA-124, PA-130). | **Não nesta fase.** Depende de G-PAY e de parecer fiscal. |
 | D. Patrocínio de categoria | Destaque de prestador ou marca em categoria. | Publicidade e revenue split. Depende de M29 e G-ADS; receita de publicidade é do conjunto (PA-99). | **Não nesta fase.** |
+| F. Comissão de afiliado (Coursera e Udemy) | Comissão paga pela Impact em compras feitas por link rastreado nas trilhas. Padrão: 100% à plataforma; repasse opcional à administradora (seção 1.3). | Conflito de interesse na curadoria; divulgação; mudança de termos. | **Recomendada** a partir da fase 3b2, sem depender de G-PAY. |
 | E. Taxa de lead imobiliário | Cobrança à imobiliária por contato de anunciante. | Comissionamento e consentimento (seção 4.1). | **Não nesta fase.** |
 
 Regra comum: receita que venha de áreas comuns ou de publicidade ao conjunto precisa de acordo com a copropiedad. Revenue share e comissão seguem D-2 e D-3 do CFO, como em M30.
@@ -190,6 +241,7 @@ Regra comum: receita que venha de áreas comuns ou de publicidade ao conjunto pr
 | 2. Eventos y transparencia | Agenda, ICS, reservas (M7), painéis de cierre e rendición (M32, M35). | G-TENANT, G-OBS-DASHBOARD | Cierres publicados no prazo; zero dado pessoal em painéis. |
 | 3. Marketplace | Prestadores com vetting, reseñas moderadas, categorias (M24, M30). | G-MARKETPLACE, G-REGLAMENTO-REGLAS | Número de prestadores verificados; taxa de reseñas válidas. |
 | 3b. Cursos | LMS-lite gratuito (cursos da copropiedad e de prestadores aprovados); pago só após G-PAY. | G-TENANT, G-CURSOS `[proposto]`, G-PAY (só para pagos) | Taxa de conclusão de cursos obrigatórios; zero certificado sem fonte. |
+| 3b2. Trilhas com afiliados | Cursos externos da Coursera e da Udemy em trilhas curadas; sem ingestão automática da Udemy até confirmação de API. | G-AFILIADOS, G-CURSOS, G-TENANT | Taxa de cliques por trilha; zero PII enviado a fornecedor; divulgação presente em 100% dos links. |
 | 3c. Centro documental | Publicação de actas, reglamento e demais documentos com versão, busca e rol. Pode vir antes do marketplace. | G-TENANT, G-INTRANET | Documentos vigentes publicados no prazo; zero vazamento entre roles em teste. |
 | 4. Clasificados | Área exclusiva de inmuebles; objetos e serviços só com regra ativa. | G-CLASIFICADOS, G-LEGAL-ANUNCIO `[a verificar]` | Denúncias por 100 anúncios abaixo do limiar definido. |
 | 5. IA | Assistente com fontes e rascunhos de PQRS. | G-IA, G-TENANT, PA-64 | Teste de vazamento entre tenants zero; precisão de citação medida. |
@@ -209,6 +261,8 @@ Decisões `D-n` (recomendação entre parênteses):
 - **D-4** Reseñas identificadas ou anônimas para o consejo? (identificadas para o administrador; públicas com nome do residente abreviado, mais apelido opcional).
 - **D-5** Assistente de IA usa dados pessoais do residente na fase 5? (só do próprio residente, com RLS).
 - **D-6** Notificação de prestador a residente é contato comercial? (sim, aplica Ley 2300 `[PENDENTE-ASESOR]`).
+- **D-8** Repasse de comissão de afiliado à administradora: 0% por padrão; se houver, percentual fixo em contrato com divulgação ao consejo (recomendação: 0% na fase 3b2).
+- **D-9** Trilha obrigatória pode incluir curso externo pago? (não; só gratuito ou curso próprio).
 - **D-7** Quem pode aprovar regra de moderação? (admin com ata do consejo; reforma de reglamento por asamblea).
 
 Todas as decisões acima estão em `pendente CEO`, com recomendação registrada. Nenhuma está aceita.
@@ -231,6 +285,7 @@ Todas as decisões acima estão em `pendente CEO`, com recomendação registrada
 3. **Reseñas falsas ou manipulação de nota.** Mitigação: vínculo por ordem, mínimo de reseñas, revisão humana.
 4. **Conflito entre regra da plataforma e reglamento real.** Mitigação: regras como dado com fonte (`source_clause`) e vigência.
 5. **Dependência de jurisprudência e de lojas de app** para push e privacidade (G-MOBILE-STORE).
+6. **Dependência de termos de afiliado de terceiros** (Impact, Coursera, Udemy): mudança de comissão, restrição de link ou ausência de API. Mitigação: `affiliate_program.verified_at`, revisão mensal e curadoria manual como caminho padrão.
 
 ---
 
@@ -256,4 +311,7 @@ Todas as decisões acima estão em `pendente CEO`, com recomendação registrada
 - M69-8: assistente de IA com fontes e RLS por usuário.
 - M69-10: centro documental com versionamento, busca e rol, sobre M16 e M10/M46.
 - M69-11: LMS-lite (cursos, certificados e cursos pagos após G-PAY).
+- M69-12: cadastro de programas de afiliado (`affiliate_program`) e links com sub-ID por tenant, sem PII.
+- M69-13: trilhas por copropiedad mistas (cursos próprios e externos) com curadoria e divulgação.
+- M69-14: relatório de cliques e conversões agregados por copropiedad, sob RLS.
 - M69-9: testes cross-tenant e de vazamento para cada superfície nova.
