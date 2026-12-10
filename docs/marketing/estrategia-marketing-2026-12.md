@@ -91,10 +91,16 @@ Nenhuma meta numérica entra em apresentação externa antes de ter linha de bas
 | Semanas 2 a 6 | Material comercial: one-pager, deck de demo e roteiro de piloto de 60 dias, com copy revisado | CMO + ux-shadcn |
 | Semanas 4 a 8 | Primeiro conteúdo SEO e webinar de conselho | CMO |
 
-## 9. Perguntas para o CEO (brainstorm)
+## 9. Decisões do CEO (2026-12-10, revogáveis por Julio)
 
-1. Mantemos a administradora como primeiro comprador, com o conjunto único como segundo?
-2. Piloto de 60 dias sem cobrança, ou cobrança reduzida? (Afeta a meta de conversão.)
-3. Publicamos faixas de preço no site ou só mediante reunião?
-4. O programa de contadores entra no lançamento ou depois do módulo fiscal?
-5. Aprovamos orçamento para ferramentas de analytics e SEO?
+| # | Tema | Decisão |
+| --- | --- | --- |
+| 1 | Primeiro comprador | Administradora. Conjunto único vem depois |
+| 2 | Piloto | 60 dias sem cobrança, com coorte limitada e contrato de conversão definido |
+| 3 | Preço | Nenhuma faixa de preço no site por enquanto; preço só em reunião |
+| 4 | Programa de contadores | Entra depois que o módulo fiscal (M13) estiver completo |
+| 5 | Analytics e SEO | Analytics self-hosted e SEO orgânico, sem custo. Qualquer gasto pago exige aprovação de Julio, com proposta e valores |
+
+## 10. Perguntas respondidas (histórico do brainstorm)
+
+As perguntas que estavam abertas aqui foram respondidas na seção 9.
