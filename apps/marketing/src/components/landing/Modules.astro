@@ -1,0 +1,55 @@
+---
+import Icon from "./Icon.astro";
+
+interface Props {
+  modules: { name: string; tag: string; desc: string; icon: string }[];
+}
+
+const { modules } = Astro.props;
+
+// Static class names so Tailwind generates them. Each row of the grid sums to 6 columns.
+const spans = [
+  "md:col-span-4",
+  "md:col-span-2",
+  "md:col-span-2",
+  "md:col-span-4",
+  "md:col-span-3",
+  "md:col-span-3",
+  "md:col-span-2",
+  "md:col-span-4",
+];
+
+// Pastel chip tones per area. Text colours pass 4.5:1 on their tints in both themes.
+const chipTones: Record<string, string> = {
+  Acceso: "bg-sky-100 text-sky-900 dark:bg-sky-400/15 dark:text-sky-200",
+  Operación: "bg-amber-100 text-amber-900 dark:bg-amber-400/15 dark:text-amber-200",
+  Espacios: "bg-emerald-100 text-emerald-900 dark:bg-emerald-400/15 dark:text-emerald-200",
+  Atención: "bg-violet-100 text-violet-900 dark:bg-violet-400/15 dark:text-violet-200",
+  Gobierno: "bg-rose-100 text-rose-900 dark:bg-rose-400/15 dark:text-rose-200",
+};
+---
+
+<section id="modulos" class="border-b border-border py-20 sm:py-24" aria-labelledby="modulos-title">
+  <div class="mx-auto w-full max-w-6xl px-5 sm:px-8">
+    <div class="reveal max-w-2xl">
+      <p class="text-xs font-semibold tracking-widest text-primary uppercase">Módulos</p>
+      <h2 id="modulos-title" class="mt-3 font-display text-3xl font-bold tracking-tight text-balance sm:text-4xl">Módulos que ya funcionan</h2>
+      <p class="mt-4 text-base text-muted-foreground">Todos funcionan hoy y siguen en desarrollo: algunas funciones de cada módulo todavía no están.</p>
+    </div>
+
+    <ul class="mt-12 grid gap-px overflow-hidden border border-border bg-border md:grid-cols-6">
+      {modules.map((m, i) => (
+        <li class={`reveal ${spans[i]} flex flex-col bg-background p-6`}>
+          <div class="flex items-center justify-between gap-3">
+            <span class="grid size-9 place-items-center border border-border text-foreground">
+              <Icon d={m.icon} class="size-4" />
+            </span>
+            <span class={`rounded-full px-2.5 py-0.5 text-xs font-medium ${chipTones[m.tag] ?? "bg-muted text-foreground"}`}>{m.tag}</span>
+          </div>
+          <h3 class="mt-6 font-display text-base font-semibold">{m.name}</h3>
+          <p class="mt-1.5 text-sm text-muted-foreground">{m.desc}</p>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
