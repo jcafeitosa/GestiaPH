@@ -1,0 +1,70 @@
+name: Security scanners
+
+# CodeQL (JavaScript/TypeScript) and Semgrep (official registry rules) on every PR, to any base, and on main.
+# SARIF goes to Code scanning, so each PR shows its own scanner evidence.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  codeql:
+    name: CodeQL (javascript-typescript)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          queries: security-and-quality
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:javascript-typescript
+
+  semgrep:
+    name: Semgrep (official rules)
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep:latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      # Blocks on ERROR-severity findings from the official TypeScript, security and secrets rule packs.
+      # WARNING and INFO findings are reported in the SARIF only.
+      - name: Scan
+        run: |
+          semgrep scan \
+            --config p/typescript \
+            --config p/security-audit \
+            --config p/secrets \
+            --severity ERROR \
+            --error \
+            --sarif --output semgrep.sarif \
+            --metrics=off
+
+      - name: Upload SARIF
+        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
