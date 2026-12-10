@@ -1095,3 +1095,154 @@ export const wifiCredential = pgTable(
     copropertyIsolation("wifi_credential_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
+
+// M52 staff core: teams and role catalog per coproperty.
+// CEO decision 2026-12-10 (revocable): only employment = 'direct'; no agent, no management_company, no document_number.
+// Change events are named domain.entity.action.vN, e.g. staff.assignment.changed.v1 (event_store_type_check).
+export const staffTeams = pgTable(
+  "staff_teams",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    teamCode: text("team_code").notNull(),
+    nameEs: text("name_es"),
+  },
+  (t) => [
+    unique("staff_team_code_unique").on(t.copropertyId, t.teamCode),
+    check("staff_team_code_check", sql`${t.teamCode} in ('operativo', 'administrativo_conjunto')`),
+    copropertyIsolation("staff_team_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const staffRoleCatalog = pgTable(
+  "staff_role_catalog",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    roleCode: text("role_code").notNull(),
+    teamCode: text("team_code").notNull(),
+    nameEs: text("name_es"),
+  },
+  (t) => [
+    unique("staff_role_catalog_role_unique").on(t.copropertyId, t.roleCode),
+    // Referenced by staff_assignments so that an assignment's team always matches the role's team.
+    unique("staff_role_catalog_role_team_unique").on(t.copropertyId, t.roleCode, t.teamCode),
+    foreignKey({
+      name: "staff_role_catalog_team_fk",
+      columns: [t.copropertyId, t.teamCode],
+      foreignColumns: [staffTeams.copropertyId, staffTeams.teamCode],
+    }).onDelete("restrict"),
+    copropertyIsolation("staff_role_catalog_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const staffMembers = pgTable(
+  "staff_members",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    employment: text("employment").notNull().default("direct"),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    fullName: text("full_name").notNull(),
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    // Target of the composite FKs from staff_assignments (tenant-consistent references).
+    unique("staff_member_coproperty_id_unique").on(t.copropertyId, t.id),
+    check("staff_member_employment_check", sql`${t.employment} = 'direct'`),
+    // One staff record per login per tenant; closes the race that the service-level check leaves open.
+    uniqueIndex("staff_member_user_uq").on(t.copropertyId, t.userId).where(sql`${t.userId} is not null`),
+    check("staff_member_name_check", sql`char_length(btrim(${t.fullName})) between 1 and 200`),
+    copropertyIsolation("staff_member_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const staffAssignments = pgTable(
+  "staff_assignments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    staffId: uuid("staff_id").notNull(),
+    teamCode: text("team_code").notNull(),
+    roleCode: text("role_code").notNull(),
+    supervisorStaffId: uuid("supervisor_staff_id"),
+    validFrom: date("valid_from").notNull(),
+    validTo: date("valid_to"),
+    status: text("status").notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "staff_assignment_staff_fk",
+      columns: [t.copropertyId, t.staffId],
+      foreignColumns: [staffMembers.copropertyId, staffMembers.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "staff_assignment_supervisor_fk",
+      columns: [t.copropertyId, t.supervisorStaffId],
+      foreignColumns: [staffMembers.copropertyId, staffMembers.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "staff_assignment_role_fk",
+      columns: [t.copropertyId, t.roleCode, t.teamCode],
+      foreignColumns: [staffRoleCatalog.copropertyId, staffRoleCatalog.roleCode, staffRoleCatalog.teamCode],
+    }).onDelete("restrict"),
+    check(
+      "staff_assignment_status_check",
+      sql`${t.status} in ('active', 'suspended', 'revoked')`,
+    ),
+    check(
+      "staff_assignment_dates_check",
+      sql`${t.validTo} is null or ${t.validTo} >= ${t.validFrom}`,
+    ),
+    // At most one open assignment per staff member and role.
+    uniqueIndex("staff_assignment_open_role_uq")
+      .on(t.copropertyId, t.staffId, t.roleCode)
+      .where(sql`${t.validTo} is null`),
+    index("staff_assignment_coproperty_staff_valid_idx").on(t.copropertyId, t.staffId, t.validFrom),
+    copropertyIsolation("staff_assignment_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Staff change log. APPEND-ONLY: the migration must grant only INSERT and SELECT
+// (no UPDATE/DELETE/TRUNCATE) to the application role. No FK to staff_member: the log must survive
+// member removal. before/after carry only the minimum necessary fields (no extra PII).
+export const staffChangeLog = pgTable(
+  "staff_change_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    staffId: uuid("staff_id").notNull(),
+    action: text("action").notNull(),
+    actorUserId: text("actor_user_id").notNull(),
+    before: jsonb("before"),
+    after: jsonb("after"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("staff_change_log_coproperty_staff_created_idx").on(t.copropertyId, t.staffId, t.createdAt),
+    check(
+      "staff_change_log_action_check",
+      sql`${t.action} in ('create', 'assign', 'update_assignment', 'end_assignment')`,
+    ),
+    copropertyIsolation("staff_change_log_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export type StaffTeam = typeof staffTeams.$inferSelect;
+export type StaffRoleCatalogEntry = typeof staffRoleCatalog.$inferSelect;
+export type StaffMember = typeof staffMembers.$inferSelect;
+export type StaffAssignment = typeof staffAssignments.$inferSelect;
+export type StaffChangeLogEntry = typeof staffChangeLog.$inferSelect;

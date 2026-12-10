@@ -122,6 +122,14 @@ import {
   handleUpdateOncallContact,
 } from "./modules/oncall/handlers.ts";
 import {
+  handleCreateStaffAssignment,
+  handleCreateStaffMember,
+  handleGetOwnStaff,
+  handleListStaffMembers,
+  handleListStaffTeams,
+  handleUpdateStaffAssignment,
+} from "./modules/workforce/handlers.ts";
+import {
   handleChangeWifiPassword,
   handleCreateWifiCredential,
   handleGuestPasswordWidget,
@@ -323,6 +331,16 @@ export function createApp() {
     )
     .delete("/v1/oncall-contacts/:id", async ({ request, params }) =>
       runInRequestTx(() => handleDeleteOncallContact(request, params.id)),
+    )
+    .get("/v1/workforce/teams", async ({ request }) => runInRequestTx(() => handleListStaffTeams(request)))
+    .post("/v1/workforce/staff", async ({ request }) => runInRequestTx(() => handleCreateStaffMember(request)))
+    .get("/v1/workforce/staff", async ({ request }) => runInRequestTx(() => handleListStaffMembers(request)))
+    .get("/v1/workforce/staff/me", async ({ request }) => runInRequestTx(() => handleGetOwnStaff(request)))
+    .post("/v1/workforce/staff/:id/assignments", async ({ request, params }) =>
+      runInRequestTx(() => handleCreateStaffAssignment(request, params.id)),
+    )
+    .patch("/v1/workforce/staff/:id/assignments/:aid", async ({ request, params }) =>
+      runInRequestTx(() => handleUpdateStaffAssignment(request, params.id, params.aid)),
     )
     .get("/v1/platform/coproperties", async ({ request }) =>
       handleListPlatformCoproperties(request),

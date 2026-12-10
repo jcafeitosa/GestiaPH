@@ -91,6 +91,56 @@ export const tenantErrors = {
     message: "El contacto de plantón no existe en esta copropiedad.",
     status: 404,
   },
+  staffMemberNotFound: {
+    code: "staff_member_not_found",
+    message: "El colaborador no existe en esta copropiedad.",
+    status: 404,
+  },
+  staffAssignmentNotFound: {
+    code: "staff_assignment_not_found",
+    message: "La asignación no existe para este colaborador en esta copropiedad.",
+    status: 404,
+  },
+  staffMemberInactive: {
+    code: "staff_member_inactive",
+    message: "El colaborador está inactivo y no puede recibir nuevas asignaciones.",
+    status: 409,
+  },
+  staffAssignmentDuplicate: {
+    code: "staff_assignment_duplicate",
+    message: "El colaborador ya tiene una asignación abierta para ese cargo.",
+    status: 409,
+  },
+  staffAssignmentClosed: {
+    code: "staff_assignment_closed",
+    message: "La asignación ya fue cerrada y no se puede cambiar.",
+    status: 409,
+  },
+  userNotInTenant: {
+    code: "user_not_in_tenant",
+    message: "El usuario no tiene acceso a esta copropiedad. Invítalo primero.",
+    status: 400,
+  },
+  staffUserTaken: {
+    code: "staff_user_taken",
+    message: "Ese usuario ya está vinculado a otro colaborador de esta copropiedad.",
+    status: 409,
+  },
+  roleNotInCatalog: {
+    code: "role_not_in_catalog",
+    message: "El cargo no existe en el catálogo de esta copropiedad.",
+    status: 400,
+  },
+  roleTeamMismatch: {
+    code: "role_team_mismatch",
+    message: "El equipo no corresponde al cargo indicado.",
+    status: 400,
+  },
+  supervisorInvalid: {
+    code: "supervisor_invalid",
+    message: "El supervisor debe ser un colaborador activo de esta copropiedad.",
+    status: 400,
+  },
   wifiCredentialNotFound: {
     code: "wifi_credential_not_found",
     message: "La credencial Wi-Fi no existe o no es tuya.",

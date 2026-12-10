@@ -10,6 +10,7 @@
     "./operations": "./src/operations.ts",
     "./reservations": "./src/reservations.ts",
     "./workforce": "./src/workforce.ts",
+    "./staff": "./src/staff.ts",
     "./security": "./src/security.ts",
     "./tenant": "./src/tenant.ts"
   },
