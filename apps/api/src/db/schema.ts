@@ -998,20 +998,6 @@ export const visitorLog = pgTable(
   ],
 ).enableRLS();
 
-export const parcel = pgTable(
-  "parcel",
-  {
-    id: text("id").notNull(),
-    copropertyId: uuid("coproperty_id").notNull(),
-    recipientUnit: text("recipient_unit").notNull(),
-    receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
-  },
-  (t) => [
-    primaryKey({ columns: [t.copropertyId, t.id] }),
-    copropertyIsolation("parcel_tenant_isolation", t.copropertyId),
-  ],
-).enableRLS();
-
 export type ManagementCompany = typeof managementCompanies.$inferSelect;
 export type Coproperty = typeof coproperties.$inferSelect;
 export type Membership = typeof memberships.$inferSelect;
@@ -1093,5 +1079,72 @@ export const wifiCredential = pgTable(
     check("wifi_credential_username_check", sql`${t.username} ~ '^[a-z0-9._-]{3,32}$'`),
     check("wifi_credential_hash_check", sql`char_length(${t.passwordHash}) between 20 and 200`),
     copropertyIsolation("wifi_credential_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M4 paquetería (migration 0068). Custody state lives here; the transition rules are in modules/operations/parcel-policy.ts.
+// unit_id is the composite FK to unit(id, coproperty_id). recipient_unit is the label the portería types.
+// delivered_to is personal data: it is never copied into parcel_event or any event payload (RN-9).
+export const parcel = pgTable(
+  "parcel",
+  {
+    id: text("id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    recipientUnit: text("recipient_unit").notNull(),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
+    unitId: uuid("unit_id"),
+    carrier: text("carrier"),
+    tracking: text("tracking"),
+    status: text("status").notNull().default("received"),
+    notifiedAt: timestamp("notified_at", { withTimezone: true }),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+    deliveredTo: text("delivered_to"),
+    deliveryProofMethod: text("delivery_proof_method"),
+    clientEventId: uuid("client_event_id"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.copropertyId, t.id] }),
+    foreignKey({
+      name: "parcel_unit_fk",
+      columns: [t.unitId, t.copropertyId],
+      foreignColumns: [units.id, units.copropertyId],
+    }),
+    unique("parcel_client_event_unique").on(t.copropertyId, t.clientEventId),
+    index("parcel_unit_status_idx").on(t.copropertyId, t.unitId, t.status),
+    index("parcel_status_received_idx").on(t.copropertyId, t.status, t.receivedAt),
+    check("parcel_status_check", sql`${t.status} in ('received', 'notified', 'delivered', 'returned')`),
+    check(
+      "parcel_delivery_proof_method_check",
+      sql`${t.deliveryProofMethod} is null or ${t.deliveryProofMethod} in ('otp', 'signature')`,
+    ),
+    check(
+      "parcel_delivered_proof_check",
+      sql`${t.status} <> 'delivered' or (${t.deliveredAt} is not null and ${t.deliveredTo} is not null and ${t.deliveryProofMethod} is not null)`,
+    ),
+    copropertyIsolation("parcel_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Append-only custody history (migration 0068). UPDATE and DELETE are refused by trigger for every role.
+// No FK to parcel: the ledger outlives its row and a cascade would hit the trigger.
+export const parcelEvent = pgTable(
+  "parcel_event",
+  {
+    seq: bigint("seq", { mode: "bigint" }).primaryKey().generatedAlwaysAsIdentity(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    parcelId: text("parcel_id").notNull(),
+    fromStatus: text("from_status"),
+    toStatus: text("to_status").notNull(),
+    actorUserId: text("actor_user_id").notNull(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("parcel_event_parcel_idx").on(t.copropertyId, t.parcelId, t.seq),
+    check("parcel_event_to_status_check", sql`${t.toStatus} in ('received', 'notified', 'delivered', 'returned')`),
+    check(
+      "parcel_event_from_status_check",
+      sql`${t.fromStatus} is null or ${t.fromStatus} in ('received', 'notified', 'delivered', 'returned')`,
+    ),
+    copropertyIsolation("parcel_event_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();

@@ -1,13 +1,15 @@
-import { and, eq, gt, lt, max, notInArray, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, lt, max, notInArray, sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
 import {
   commonArea,
   obligation,
   parcel,
+  parcelEvent,
   pqrs,
   reservation,
   sacTicket,
   securityIncident,
+  units,
   visitorLog,
   workTask,
 } from "../../db/schema.ts";
@@ -15,6 +17,7 @@ import { DEV_COPROPERTY_A, DEV_COPROPERTY_B } from "../../tenant/dev-store.ts";
 import { enterOwnerTenantScope, withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { canTransitionPqrs, type PqrsStatus } from "./pqrs-status.ts";
+import type { ParcelStatus } from "./parcel-policy.ts";
 import {
   checkActiveLimit,
   checkAnticipation,
@@ -106,6 +109,13 @@ export type ParcelPending = {
   copropertyId: string;
   recipient_unit: string;
   received_at: string;
+  unit_id: string | null;
+  carrier: string | null;
+  tracking: string | null;
+  status: ParcelStatus;
+  notified_at: string | null;
+  delivered_at: string | null;
+  client_event_id: string | null;
 };
 
 export type ReservationCreateInput = {
@@ -235,6 +245,13 @@ function toParcel(row: typeof parcel.$inferSelect): ParcelPending {
     copropertyId: row.copropertyId,
     recipient_unit: row.recipientUnit,
     received_at: iso(row.receivedAt),
+    unit_id: row.unitId,
+    carrier: row.carrier,
+    tracking: row.tracking,
+    status: row.status as ParcelStatus,
+    notified_at: row.notifiedAt ? iso(row.notifiedAt) : null,
+    delivered_at: row.deliveredAt ? iso(row.deliveredAt) : null,
+    client_event_id: row.clientEventId,
   };
 }
 
@@ -536,36 +553,175 @@ export function listParcels(ctx: TenantContext): Promise<ParcelPending[]> {
   );
 }
 
-/** Parcels of one recipient unit in the caller's coproperty. Needs the staff lookup role (see parcel-policy.ts). */
-export function listParcelsForUnit(ctx: TenantContext, recipientUnit: string): Promise<ParcelPending[]> {
-  return withTenantContext(ctx, async (tx) =>
-    (
-      await tx
-        .select()
-        .from(parcel)
-        .where(and(eq(parcel.copropertyId, ctx.copropertyId), eq(parcel.recipientUnit, recipientUnit)))
-        .orderBy(parcel.id)
-    ).map(toParcel),
+/**
+ * Parcels of one recipient unit in the caller's coproperty. `scopeUnitIds` restricts the rows to those units (the
+ * resident view passes `unitsOfUser`); an empty scope returns nothing without querying. Staff pass no scope.
+ */
+export function listParcelsForUnit(
+  ctx: TenantContext,
+  recipientUnit: string,
+  scopeUnitIds?: readonly string[],
+): Promise<ParcelPending[]> {
+  return withTenantContext(ctx, async (tx) => {
+    const where = [eq(parcel.copropertyId, ctx.copropertyId), eq(parcel.recipientUnit, recipientUnit)];
+    if (scopeUnitIds) {
+      if (scopeUnitIds.length === 0) return [];
+      where.push(inArray(parcel.unitId, [...scopeUnitIds]));
+    }
+    return (await tx.select().from(parcel).where(and(...where)).orderBy(parcel.id)).map(toParcel);
+  });
+}
+
+export type ParcelRegistration = {
+  recipientUnit: string;
+  unitId: string | null;
+  carrier: string | null;
+  tracking: string | null;
+  clientEventId: string | null;
+};
+
+/**
+ * Registration outcome. `created`: new parcel and its `received` event, written in one transaction. `replayed`: the same
+ * client_event_id with the same content, nothing written. `conflict`: the client_event_id belongs to a different content.
+ * `unit_not_found` / `unit_label_mismatch`: the unit is not in this coproperty, or its code is not the recipient_unit label.
+ */
+export type ParcelRegistrationResult =
+  | { kind: "created" | "replayed" | "conflict"; parcel: ParcelPending }
+  | { kind: "unit_not_found" | "unit_label_mismatch" };
+
+function sameRegistration(row: ParcelPending, input: ParcelRegistration): boolean {
+  return (
+    row.recipient_unit === input.recipientUnit &&
+    row.unit_id === input.unitId &&
+    row.carrier === input.carrier &&
+    row.tracking === input.tracking
   );
 }
 
 /**
- * Registers a parcel at the gate. Needs INSERT on `parcel` for gestiaph_app, which migration 0013 does not grant
- * (see the M4 report). The id is generated here; the coproperty comes from the session, never from the body.
+ * Registers a parcel at the gate (POST /v1/parcels). The id is generated here; the coproperty comes from the session, never
+ * from the body. Idempotent on (coproperty_id, client_event_id): a replay returns the stored parcel, a conflicting replay
+ * is reported, and no second row or event is written. Needs INSERT on `parcel` and `parcel_event` (migration 0068).
  */
-export function insertParcel(ctx: TenantContext, recipientUnit: string, now: Date = new Date()): Promise<ParcelPending> {
-  return withTenantContext(ctx, async (tx) => {
-    const [row] = await tx
+export function insertParcel(
+  ctx: TenantContext,
+  input: ParcelRegistration,
+  now: Date = new Date(),
+): Promise<ParcelRegistrationResult> {
+  return withTenantContext(ctx, async (tx): Promise<ParcelRegistrationResult> => {
+    const findByClientEvent = async (): Promise<ParcelPending | undefined> => {
+      if (!input.clientEventId) return undefined;
+      const [row] = await tx
+        .select()
+        .from(parcel)
+        .where(and(eq(parcel.copropertyId, ctx.copropertyId), eq(parcel.clientEventId, input.clientEventId)))
+        .limit(1);
+      return row ? toParcel(row) : undefined;
+    };
+
+    const replay = await findByClientEvent();
+    if (replay) {
+      return { kind: sameRegistration(replay, input) ? "replayed" : "conflict", parcel: replay };
+    }
+
+    if (input.unitId) {
+      const [unit] = await tx
+        .select({ unitCode: units.unitCode })
+        .from(units)
+        .where(and(eq(units.id, input.unitId), eq(units.copropertyId, ctx.copropertyId)))
+        .limit(1);
+      if (!unit) return { kind: "unit_not_found" };
+      if (unit.unitCode !== input.recipientUnit) return { kind: "unit_label_mismatch" };
+    }
+
+    const id = `pkg-${crypto.randomUUID()}`;
+    const inserted = await tx
       .insert(parcel)
       .values({
-        id: `pkg-${crypto.randomUUID()}`,
+        id,
         copropertyId: ctx.copropertyId,
-        recipientUnit,
+        recipientUnit: input.recipientUnit,
         receivedAt: now,
+        unitId: input.unitId,
+        carrier: input.carrier,
+        tracking: input.tracking,
+        status: "received",
+        clientEventId: input.clientEventId,
       })
+      .onConflictDoNothing()
       .returning();
-    if (!row) throw new Error("insert returned no row");
-    return toParcel(row);
+    const row = inserted[0];
+    if (row) {
+      await tx.insert(parcelEvent).values({
+        copropertyId: ctx.copropertyId,
+        parcelId: id,
+        fromStatus: null,
+        toStatus: "received",
+        actorUserId: ctx.userId,
+        occurredAt: now,
+      });
+      return { kind: "created", parcel: toParcel(row) };
+    }
+
+    // ON CONFLICT on client_event_id: a concurrent request won the race; its row is the answer.
+    const winner = await findByClientEvent();
+    if (!winner) throw new Error("parcel insert conflicted without a stored row");
+    return { kind: sameRegistration(winner, input) ? "replayed" : "conflict", parcel: winner };
+  });
+}
+
+/** Fields a custody move may set alongside the status (RN-3 proof and timestamps). Personal data stays out of events. */
+export type ParcelTransitionPatch = {
+  notifiedAt?: Date;
+  deliveredAt?: Date;
+  deliveredTo?: string;
+  deliveryProofMethod?: "otp" | "signature";
+};
+
+export type ParcelTransitionOutcome = "ok" | "not_found" | "conflict";
+
+/**
+ * Compare-and-set status move (`UPDATE ... WHERE status = from`) plus its parcel_event row, in one transaction.
+ * `conflict` means the parcel exists but is not in `from` (409 invalid_transition at the HTTP layer). Only the status
+ * columns have an UPDATE grant (migration 0068); the trigger refuses transitions outside RN-2.
+ */
+export function transitionParcel(
+  ctx: TenantContext,
+  parcelId: string,
+  from: ParcelStatus,
+  to: ParcelStatus,
+  patch: ParcelTransitionPatch = {},
+  now: Date = new Date(),
+): Promise<ParcelTransitionOutcome> {
+  return withTenantContext(ctx, async (tx): Promise<ParcelTransitionOutcome> => {
+    const moved = await tx
+      .update(parcel)
+      .set({
+        status: to,
+        notifiedAt: patch.notifiedAt,
+        deliveredAt: patch.deliveredAt,
+        deliveredTo: patch.deliveredTo,
+        deliveryProofMethod: patch.deliveryProofMethod,
+      })
+      .where(and(eq(parcel.copropertyId, ctx.copropertyId), eq(parcel.id, parcelId), eq(parcel.status, from)))
+      .returning({ id: parcel.id });
+    if (moved.length === 0) {
+      const [exists] = await tx
+        .select({ id: parcel.id })
+        .from(parcel)
+        .where(and(eq(parcel.copropertyId, ctx.copropertyId), eq(parcel.id, parcelId)))
+        .limit(1);
+      return exists ? "conflict" : "not_found";
+    }
+    await tx.insert(parcelEvent).values({
+      copropertyId: ctx.copropertyId,
+      parcelId,
+      fromStatus: from,
+      toStatus: to,
+      actorUserId: ctx.userId,
+      occurredAt: now,
+    });
+    return "ok";
   });
 }
 

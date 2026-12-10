@@ -323,6 +323,13 @@
       "when": 1798001400000,
       "tag": "0051_edge_device_registry",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798003100000,
+      "tag": "0068_parcel_persistence",
+      "breakpoints": true
     }
   ]
 }

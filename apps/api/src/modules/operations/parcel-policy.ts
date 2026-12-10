@@ -67,10 +67,15 @@ export function canViewPendingQueue(roles: readonly string[]): boolean {
 }
 
 /**
- * Lookup of parcels by unit. Residents are excluded on purpose: the user-to-unit link does not exist yet,
- * so a resident cannot be shown "their" unit. Until that link exists, only staff roles may look up a unit.
+ * Lookup of parcels by unit. Staff see any unit of the coproperty. Residents and copropietarios see only the units the
+ * M1 user-to-unit link gives them (`unitsOfUser`, directorio/units-of-user.ts); the handler applies that scope.
  */
 export function canLookupParcelsByUnit(roles: readonly string[]): boolean {
+  return hasAnyRole(roles, [Role.PORTERIA, Role.ADMIN_PH, Role.STAFF, Role.RESIDENTE, Role.COPROPIETARIO]);
+}
+
+/** True when the caller may read any unit of the coproperty; otherwise the lookup is scoped to the caller's own units. */
+export function seesAllUnits(roles: readonly string[]): boolean {
   return hasAnyRole(roles, [Role.PORTERIA, Role.ADMIN_PH, Role.STAFF]);
 }
 
@@ -130,4 +135,29 @@ export function checkRecipientUnit(raw: unknown): { ok: true; unit: string } | {
     return { ok: false, code: "validation_error" };
   }
   return { ok: true, unit };
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Optional unit reference (uuid of a unit of this coproperty; existence is checked in the store). Absent means null. */
+export function checkOptionalUnitId(raw: unknown): { ok: true; unitId: string | null } | { ok: false; code: "validation_error" } {
+  if (raw === undefined || raw === null) return { ok: true, unitId: null };
+  if (typeof raw !== "string" || !UUID_PATTERN.test(raw)) return { ok: false, code: "validation_error" };
+  return { ok: true, unitId: raw.toLowerCase() };
+}
+
+/** Optional client-generated id for idempotent registration (OPS-1, offline replay). Absent means no idempotency. */
+export function checkClientEventId(raw: unknown): { ok: true; clientEventId: string | null } | { ok: false; code: "validation_error" } {
+  if (raw === undefined || raw === null) return { ok: true, clientEventId: null };
+  if (typeof raw !== "string" || !UUID_PATTERN.test(raw)) return { ok: false, code: "validation_error" };
+  return { ok: true, clientEventId: raw.toLowerCase() };
+}
+
+/** Optional free-text carrier or tracking code: trimmed, at most 80 characters, empty means null. */
+export function checkOptionalText(raw: unknown): { ok: true; value: string | null } | { ok: false; code: "validation_error" } {
+  if (raw === undefined || raw === null) return { ok: true, value: null };
+  if (typeof raw !== "string") return { ok: false, code: "validation_error" };
+  const value = raw.trim();
+  if (value.length > 80) return { ok: false, code: "validation_error" };
+  return { ok: true, value: value.length === 0 ? null : value };
 }

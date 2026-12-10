@@ -4,6 +4,7 @@ import { Role } from "../../auth/roles.ts";
 import {
   PARCEL_POLICY,
   canLookupParcelsByUnit,
+  seesAllUnits,
   canRegisterParcel,
   canViewPendingQueue,
   checkDeliveryProof,
@@ -80,9 +81,14 @@ describe("registration and read roles", () => {
     expect(canViewPendingQueue([Role.ADMIN_PH])).toBe(true);
     expect(canViewPendingQueue([Role.RESIDENTE])).toBe(false);
   });
-  test("residents cannot look up a unit until the user-to-unit link exists", () => {
-    expect(canLookupParcelsByUnit([Role.RESIDENTE])).toBe(false);
-    expect(canLookupParcelsByUnit([Role.COPROPIETARIO])).toBe(false);
+  test("residents and copropietarios may look up, but only their own units (scope applied by the handler)", () => {
+    expect(canLookupParcelsByUnit([Role.RESIDENTE])).toBe(true);
+    expect(canLookupParcelsByUnit([Role.COPROPIETARIO])).toBe(true);
+    expect(seesAllUnits([Role.RESIDENTE])).toBe(false);
+    expect(seesAllUnits([Role.COPROPIETARIO])).toBe(false);
+  });
+  test("a role outside the lookup list is refused", () => {
+    expect(canLookupParcelsByUnit([Role.CONSEJERO])).toBe(false);
   });
   test("staff roles may look up a unit", () => {
     expect(canLookupParcelsByUnit([Role.PORTERIA])).toBe(true);
