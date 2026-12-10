@@ -1,0 +1,51 @@
+---
+import Icon from "./Icon.astro";
+
+interface Props {
+  trust: { title: string; desc: string; icon: string }[];
+  limits: { title: string; desc: string }[];
+}
+
+const { trust, limits } = Astro.props;
+const xPath = "M7 7l10 10M17 7L7 17";
+---
+
+<section id="confianza" class="border-b border-border py-20 sm:py-28" aria-labelledby="confianza-title">
+  <div class="mx-auto w-full max-w-6xl px-5 sm:px-8">
+    <div class="max-w-2xl">
+      <h2 id="confianza-title" class="font-display text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">
+        Lo que el sistema hace hoy con sus datos y accesos
+      </h2>
+      <p class="mt-4 text-lg text-muted-foreground">Sin sellos ni promesas: solo lo que ya está en el producto.</p>
+    </div>
+
+    <ul class="mt-12 grid gap-4 sm:grid-cols-2">
+      {trust.map((t) => (
+        <li class="flex gap-4 rounded-xl border border-border bg-card p-6">
+          <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+            <Icon d={t.icon} />
+          </span>
+          <div>
+            <h3 class="font-display text-lg font-bold">{t.title}</h3>
+            <p class="mt-2 text-sm text-muted-foreground">{t.desc}</p>
+          </div>
+        </li>
+      ))}
+    </ul>
+
+    <h3 id="limites" class="mt-16 font-display text-2xl font-bold">Lo que el sistema no hace</h3>
+    <ul class="mt-6 grid gap-4 sm:grid-cols-2" aria-labelledby="limites">
+      {limits.map((l) => (
+        <li class="flex gap-4 rounded-xl border border-dashed border-border p-6">
+          <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+            <Icon d={xPath} />
+          </span>
+          <div>
+            <h4 class="font-display text-lg font-bold">{l.title}</h4>
+            <p class="mt-2 text-sm text-muted-foreground">{l.desc}</p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>

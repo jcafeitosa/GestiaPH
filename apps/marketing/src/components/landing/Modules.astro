@@ -1,0 +1,42 @@
+---
+import Icon from "./Icon.astro";
+
+interface Props {
+  modules: { name: string; desc: string; icon: string }[];
+}
+
+const { modules } = Astro.props;
+
+// Static class names so Tailwind generates them. Each row of the bento sums to 6 columns.
+const spans = [
+  "md:col-span-4",
+  "md:col-span-2",
+  "md:col-span-2",
+  "md:col-span-4",
+  "md:col-span-3",
+  "md:col-span-3",
+  "md:col-span-2",
+  "md:col-span-4",
+];
+---
+
+<section id="modulos" class="border-b border-border bg-muted/40 py-20 sm:py-28" aria-labelledby="modulos-title">
+  <div class="mx-auto w-full max-w-6xl px-5 sm:px-8">
+    <div class="max-w-2xl">
+      <h2 id="modulos-title" class="font-display text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">Módulos que ya funcionan</h2>
+      <p class="mt-4 text-lg text-muted-foreground">Todos funcionan hoy y siguen en desarrollo: algunas funciones de cada módulo todavía no están.</p>
+    </div>
+
+    <ul class="mt-12 grid gap-4 md:grid-cols-6">
+      {modules.map((m, i) => (
+        <li class={`${spans[i]} rounded-xl border border-border bg-card p-6 transition-colors hover:border-primary/40`}>
+          <span class="grid size-10 place-items-center rounded-lg bg-primary/10 text-primary">
+            <Icon d={m.icon} />
+          </span>
+          <h3 class="mt-5 font-display text-lg font-bold">{m.name}</h3>
+          <p class="mt-2 text-sm text-muted-foreground">{m.desc}</p>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
