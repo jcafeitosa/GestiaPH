@@ -40,11 +40,3 @@ BEGIN
   RETURN QUERY SELECT * FROM membership_invitation WHERE token_hash = p_token_hash;
 END;
 $$;
---> statement-breakpoint
--- The migration owner runs SET LOCAL ROLE gestiaph_app on every tenant transaction. A non-superuser owner needs a
--- membership with SET for that (a superuser has it implicitly). CREATE ROLE in 0001 already gives the creator a
--- membership without SET, so the grant must upgrade it: WITH SET TRUE applies to an existing membership too.
--- Idempotent; the grant is the owner's own role.
-DO $$ BEGIN
-  EXECUTE format('GRANT gestiaph_app TO %I WITH INHERIT TRUE, SET TRUE', current_user);
-END $$;
