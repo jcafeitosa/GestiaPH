@@ -9,6 +9,26 @@ import {
 } from "../api/operations.ts";
 import { esCO } from "../locales/es-CO.ts";
 import { formatDateTime } from "../lib/format.ts";
+import { DataTable, type Column } from "../ui/DataTable.tsx";
+import { StateMessage } from "../ui/StateMessage.tsx";
+
+const visitorColumns: Column<{ id: string; visitor_name: string; checked_in_at: string }>[] = [
+  { key: "visitor", header: "Visitante", render: (r) => r.visitor_name },
+  { key: "entry", header: "Ingreso", render: (r) => formatDateTime(r.checked_in_at) },
+];
+
+type IncidentSeverity = keyof typeof esCO.labels.incidentSeverity;
+type IncidentStatus = keyof typeof esCO.labels.incidentStatus;
+
+const incidentColumns: Column<{ id: string; summary: string; severity: IncidentSeverity; status: IncidentStatus }>[] = [
+  { key: "novelty", header: "Novedad", render: (r) => r.summary },
+  { key: "severity", header: "Severidad", render: (r) => esCO.labels.incidentSeverity[r.severity] },
+  { key: "status", header: "Estado", render: (r) => esCO.labels.incidentStatus[r.status] },
+];
+
+const parcelColumns: Column<{ id: string; recipient_unit: string }>[] = [
+  { key: "unit", header: "Unidad", render: (r) => r.recipient_unit },
+];
 
 export function PorteriaPage() {
   const t = esCO.porteria;
@@ -44,19 +64,16 @@ export function PorteriaPage() {
       <h1 id="port-title">{t.title}</h1>
       <DevSessionPanel />
       <h2>{t.visitors}</h2>
-      {visitors.isError && (
-        <p className="error" role="alert">
-          {t.visitorsError}
-        </p>
-      )}
+      {visitors.isPending && <StateMessage kind="loading">{t.loading}</StateMessage>}
+      {visitors.isError && <StateMessage kind="error">{t.visitorsError}</StateMessage>}
       {visitors.data && (
-        <ul className="list-cards">
-          {visitors.data.items.map((row) => (
-            <li key={row.id} className="card">
-              {row.visitor_name} — {formatDateTime(row.checked_in_at)}
-            </li>
-          ))}
-        </ul>
+        <DataTable
+          caption={t.visitorsCaption}
+          columns={visitorColumns}
+          rows={visitors.data.items}
+          rowKey={(row) => row.id}
+          emptyText={t.visitorsEmpty}
+        />
       )}
       <h2>{t.security}</h2>
       <form
@@ -112,35 +129,28 @@ export function PorteriaPage() {
           {esCO.common.saveError}
         </p>
       )}
-      {incidents.isError && (
-        <p className="error" role="alert">
-          {t.incidentsError}
-        </p>
-      )}
+      {incidents.isPending && <StateMessage kind="loading">{t.loading}</StateMessage>}
+      {incidents.isError && <StateMessage kind="error">{t.incidentsError}</StateMessage>}
       {incidents.data && (
-        <ul className="list-cards">
-          {incidents.data.items.map((item) => (
-            <li key={item.id} className="card">
-              {item.summary} — {esCO.labels.incidentSeverity[item.severity]} /{" "}
-              {esCO.labels.incidentStatus[item.status]}
-            </li>
-          ))}
-        </ul>
+        <DataTable
+          caption={t.incidentsCaption}
+          columns={incidentColumns}
+          rows={incidents.data.items}
+          rowKey={(row) => row.id}
+          emptyText={t.incidentsEmpty}
+        />
       )}
       <h2>{t.parcels}</h2>
-      {parcels.isError && (
-        <p className="error" role="alert">
-          {t.parcelsError}
-        </p>
-      )}
+      {parcels.isPending && <StateMessage kind="loading">{t.loading}</StateMessage>}
+      {parcels.isError && <StateMessage kind="error">{t.parcelsError}</StateMessage>}
       {parcels.data && (
-        <ul className="list-cards">
-          {parcels.data.items.map((row) => (
-            <li key={row.id} className="card">
-              {t.unit} {row.recipient_unit}
-            </li>
-          ))}
-        </ul>
+        <DataTable
+          caption={t.parcelsCaption}
+          columns={parcelColumns}
+          rows={parcels.data.items}
+          rowKey={(row) => row.id}
+          emptyText={t.parcelsEmpty}
+        />
       )}
     </section>
   );

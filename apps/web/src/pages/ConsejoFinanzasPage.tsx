@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { DevSessionPanel } from "../components/DevSessionPanel.tsx";
 import { fetchMonthClose } from "../api/finance.ts";
 import { esCO } from "../locales/es-CO.ts";
+import { StateMessage } from "../ui/StateMessage.tsx";
+import { StatTile } from "../ui/StatTile.tsx";
 import {
   currentPeriodInBogota,
   PERIOD_PATTERN,
@@ -47,27 +49,14 @@ export function ConsejoFinanzasPage() {
           {t.load}
         </button>
       </form>
-      {isPending && <p role="status">{t.loading}</p>}
-      {isError && (
-        <p className="error" role="alert">
-          {t.error}
-        </p>
-      )}
+      {isPending && <StateMessage kind="loading">{t.loading}</StateMessage>}
+      {isError && <StateMessage kind="error">{t.error}</StateMessage>}
       {data && (
-        <ul className="widget-grid">
-          <li className="card">
-            <h2>{t.bank}</h2>
-            <p>{data.bank_reconciled ? t.yes : t.no}</p>
-          </li>
-          <li className="card">
-            <h2>{t.wompi}</h2>
-            <p>{data.wompi_matched ? t.yes : t.no}</p>
-          </li>
-          <li className="card">
-            <h2>{t.ledger}</h2>
-            <p>{data.ledger_closed ? t.yes : t.no}</p>
-          </li>
-        </ul>
+        <dl className="stat-grid">
+          <StatTile label={t.bank} value={data.bank_reconciled ? t.yes : t.no} />
+          <StatTile label={t.wompi} value={data.wompi_matched ? t.yes : t.no} />
+          <StatTile label={t.ledger} value={data.ledger_closed ? t.yes : t.no} />
+        </dl>
       )}
     </section>
   );

@@ -1,9 +1,19 @@
+/* Tailwind for shadcn components. Preflight is left out on purpose: its reset would change
+   every screen already built on the custom tokens below. */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
 :root {
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
   --border: color-mix(in srgb, CanvasText 18%, transparent);
   --surface: color-mix(in srgb, Canvas 92%, CanvasText);
+  /* Cores de marca e de erro com par claro/escuro. light-dark() segue o color-scheme acima.
+     Contraste medido (WCAG 2.2, texto normal ≥ 4.5:1): accent 8.66 claro / 9.01 escuro;
+     danger 9.29 claro / 9.69 escuro. */
+  --accent: light-dark(#1f4e79, #8db8e3);
+  --danger: light-dark(#8b1a1a, #f2a7a7);
 }
 
 body {
@@ -140,7 +150,7 @@ nav {
 }
 
 .error {
-  color: #b00020;
+  color: var(--danger);
 }
 
 .dev-panel {
@@ -174,4 +184,151 @@ nav {
   font: inherit;
   padding: 0.4rem 0.75rem;
   cursor: pointer;
+}
+/* Design tokens: spacing and type scale. Colours stay in :root above (light-dark pairs). */
+:root {
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --radius: 0.375rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.25rem;
+  --text-metric: clamp(1.75rem, 3vw, 2.25rem);
+}
+
+.stat-grid {
+  display: grid;
+  gap: var(--space-6) var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  margin: var(--space-4) 0 0;
+  padding: var(--space-4) 0 0;
+  border-top: 1px solid var(--border);
+}
+
+.stat-tile {
+  margin: 0;
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+}
+
+.stat-tile dt,
+.stat-tile dd {
+  margin: 0;
+}
+
+.stat-tile__label {
+  font-size: var(--text-sm);
+  color: color-mix(in srgb, CanvasText 70%, transparent);
+}
+
+.stat-tile__value {
+  font-size: var(--text-metric);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-tile__hint {
+  font-size: var(--text-sm);
+  color: color-mix(in srgb, CanvasText 60%, transparent);
+}
+
+.state-message {
+  margin: var(--space-4) 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  font-size: var(--text-base);
+}
+
+.state-message--loading,
+.state-message--empty {
+  border: 1px dashed var(--border);
+}
+
+.state-message--error {
+  border: 1px solid var(--danger);
+  color: var(--danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+
+/* Tables: the wrapper scrolls on narrow screens so the page itself never scrolls sideways. */
+.table-wrap {
+  overflow-x: auto;
+  margin: var(--space-4) 0;
+  border-top: 1px solid var(--border);
+}
+
+.table-wrap:focus-visible {
+  outline: 2px solid Highlight;
+  outline-offset: 2px;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.data-table caption {
+  text-align: left;
+  font-weight: 600;
+  padding: var(--space-3) 0;
+  font-size: var(--text-base);
+}
+
+.data-table th,
+.data-table td {
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.data-table th {
+  font-weight: 600;
+  color: color-mix(in srgb, CanvasText 75%, transparent);
+}
+
+.data-table__empty {
+  text-align: center;
+  color: color-mix(in srgb, CanvasText 65%, transparent);
+  padding: var(--space-6) var(--space-3);
+}
+
+/* Home navigation: a plain list of destinations with a visible focus ring and no button row. */
+.entry-list {
+  list-style: none;
+  margin: var(--space-6) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+  max-width: 28rem;
+}
+
+.entry-list a {
+  display: block;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: inherit;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.entry-list a:hover {
+  text-decoration: underline;
+}
+
+.lede {
+  color: color-mix(in srgb, CanvasText 75%, transparent);
+  font-size: var(--text-lg);
+  max-width: 40rem;
 }

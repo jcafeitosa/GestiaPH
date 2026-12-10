@@ -3,6 +3,8 @@ import { NavLink } from "react-router-dom";
 import { fetchCouncilDashboardSummary } from "../api/council.ts";
 import { DevSessionPanel } from "../components/DevSessionPanel.tsx";
 import { esCO } from "../locales/es-CO.ts";
+import { StateMessage } from "../ui/StateMessage.tsx";
+import { StatTile } from "../ui/StatTile.tsx";
 
 export function ConsejoPage() {
   const t = esCO.consejo;
@@ -22,33 +24,24 @@ export function ConsejoPage() {
       </nav>
       <DevSessionPanel />
 
-      {isPending && <p role="status">{t.loading}</p>}
-      {isError && (
-        <p className="error" role="alert">
-          {t.error}
-        </p>
-      )}
+      {isPending && <StateMessage kind="loading">{t.loading}</StateMessage>}
+      {isError && <StateMessage kind="error">{t.error}</StateMessage>}
       {data && (
-        <ul className="widget-grid">
-          <li className="card">
-            <h2>{t.widgets.approvals}</h2>
-            <p className="metric">{data.widgets.pending_approvals_m36}</p>
-          </li>
-          <li className="card">
-            <h2>{t.widgets.rendicion}</h2>
-            <p>{data.widgets.rendicion_period_open_m32 ?? t.none}</p>
-          </li>
-          <li className="card">
-            <h2>{t.widgets.prestacion}</h2>
-            <p>
-              {data.widgets.prestacion_administradora_pending ? t.yes : t.no}
-            </p>
-          </li>
-          <li className="card">
-            <h2>{t.widgets.portal}</h2>
-            <p>{data.widgets.portal_transparencia_nivel ?? t.none}</p>
-          </li>
-        </ul>
+        <dl className="stat-grid">
+          <StatTile label={t.widgets.approvals} value={data.widgets.pending_approvals_m36} />
+          <StatTile
+            label={t.widgets.rendicion}
+            value={data.widgets.rendicion_period_open_m32 ?? t.none}
+          />
+          <StatTile
+            label={t.widgets.prestacion}
+            value={data.widgets.prestacion_administradora_pending ? t.yes : t.no}
+          />
+          <StatTile
+            label={t.widgets.portal}
+            value={data.widgets.portal_transparencia_nivel ?? t.none}
+          />
+        </dl>
       )}
     </section>
   );

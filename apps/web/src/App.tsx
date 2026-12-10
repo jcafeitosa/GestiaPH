@@ -13,6 +13,8 @@ function lazyNamed<K extends string>(
 }
 
 const HomePage = lazyNamed(() => import("./pages/HomePage.tsx"), "HomePage");
+const LoginPage = lazyNamed(() => import("./pages/auth/LoginPage.tsx"), "LoginPage");
+const SignUpPage = lazyNamed(() => import("./pages/auth/SignUpPage.tsx"), "SignUpPage");
 const ConsejoPage = lazyNamed(() => import("./pages/ConsejoPage.tsx"), "ConsejoPage");
 const ConsejoAprobacionesPage = lazyNamed(
   () => import("./pages/ConsejoAprobacionesPage.tsx"),
@@ -82,27 +84,32 @@ export function App() {
       </header>
       <main id="main-content">
         <ErrorBoundary>
-          <AuthGate>
-            <Suspense fallback={<p role="status">{esCO.common.loading}</p>}>
-              <Routes>
-                <Route path="/" element={<HomePage />} />
-                <Route path="/consejo" element={<ConsejoPage />} />
-                <Route
-                  path="/consejo/aprobaciones"
-                  element={<ConsejoAprobacionesPage />}
-                />
-                <Route
-                  path="/consejo/calendario"
-                  element={<ConsejoCalendarioPage />}
-                />
-                <Route path="/consejo/finanzas" element={<ConsejoFinanzasPage />} />
-                <Route path="/admin" element={<AdminPage />} />
-                <Route path="/admin/reservas" element={<AdminReservasPage />} />
-                <Route path="/admin/tareas" element={<AdminTareasPage />} />
-                <Route path="/porteria" element={<PorteriaPage />} />
-              </Routes>
-            </Suspense>
-          </AuthGate>
+          <Suspense fallback={<p role="status">{esCO.common.loading}</p>}>
+          <Routes>
+            <Route path="/entrar" element={<LoginPage />} />
+            <Route path="/cadastro" element={<SignUpPage />} />
+            <Route
+              path="*"
+              element={
+                <AuthGate>
+                  <Suspense fallback={<p role="status">{esCO.common.loading}</p>}>
+                    <Routes>
+                      <Route path="/" element={<HomePage />} />
+                      <Route path="/consejo" element={<ConsejoPage />} />
+                      <Route path="/consejo/aprobaciones" element={<ConsejoAprobacionesPage />} />
+                      <Route path="/consejo/calendario" element={<ConsejoCalendarioPage />} />
+                      <Route path="/consejo/finanzas" element={<ConsejoFinanzasPage />} />
+                      <Route path="/admin" element={<AdminPage />} />
+                      <Route path="/admin/reservas" element={<AdminReservasPage />} />
+                      <Route path="/admin/tareas" element={<AdminTareasPage />} />
+                      <Route path="/porteria" element={<PorteriaPage />} />
+                    </Routes>
+                  </Suspense>
+                </AuthGate>
+              }
+            />
+          </Routes>
+          </Suspense>
         </ErrorBoundary>
       </main>
     </div>

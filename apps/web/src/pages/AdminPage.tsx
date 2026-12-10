@@ -8,6 +8,21 @@ import {
   fetchSacTickets,
 } from "../api/operations.ts";
 import { esCO } from "../locales/es-CO.ts";
+import { DataTable, type Column } from "../ui/DataTable.tsx";
+import { StateMessage } from "../ui/StateMessage.tsx";
+
+type PqrsStatus = keyof typeof esCO.labels.pqrsStatus;
+type SacStatus = keyof typeof esCO.labels.sacStatus;
+
+const pqrsColumns: Column<{ id: string; subject: string; status: PqrsStatus }>[] = [
+  { key: "subject", header: "Asunto", render: (r) => r.subject },
+  { key: "status", header: "Estado", render: (r) => esCO.labels.pqrsStatus[r.status] },
+];
+
+const sacColumns: Column<{ id: string; subject: string; status: SacStatus }>[] = [
+  { key: "subject", header: "Asunto", render: (r) => r.subject },
+  { key: "status", header: "Estado", render: (r) => esCO.labels.sacStatus[r.status] },
+];
 
 export function AdminPage() {
   const t = esCO.admin;
@@ -71,34 +86,28 @@ export function AdminPage() {
           {esCO.common.saveError}
         </p>
       )}
-      {pqrs.isError && (
-        <p className="error" role="alert">
-          {esCO.common.loadError}
-        </p>
-      )}
+      {pqrs.isPending && <StateMessage kind="loading">{t.loading}</StateMessage>}
+      {pqrs.isError && <StateMessage kind="error">{esCO.common.loadError}</StateMessage>}
       {pqrs.data && (
-        <ul className="list-cards">
-          {pqrs.data.items.map((item) => (
-            <li key={item.id} className="card">
-              {item.subject} — {esCO.labels.pqrsStatus[item.status]}
-            </li>
-          ))}
-        </ul>
+        <DataTable
+          caption={t.pqrsCaption}
+          columns={pqrsColumns}
+          rows={pqrs.data.items}
+          rowKey={(row) => row.id}
+          emptyText={t.pqrsEmpty}
+        />
       )}
       <h2>{t.sac}</h2>
-      {sac.isError && (
-        <p className="error" role="alert">
-          {esCO.common.loadError}
-        </p>
-      )}
+      {sac.isPending && <StateMessage kind="loading">{t.loading}</StateMessage>}
+      {sac.isError && <StateMessage kind="error">{esCO.common.loadError}</StateMessage>}
       {sac.data && (
-        <ul className="list-cards">
-          {sac.data.items.map((item) => (
-            <li key={item.id} className="card">
-              {item.subject} — {esCO.labels.sacStatus[item.status]}
-            </li>
-          ))}
-        </ul>
+        <DataTable
+          caption={t.sacCaption}
+          columns={sacColumns}
+          rows={sac.data.items}
+          rowKey={(row) => row.id}
+          emptyText={t.sacEmpty}
+        />
       )}
     </section>
   );

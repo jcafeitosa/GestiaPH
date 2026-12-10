@@ -1,4 +1,5 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { Navigate } from "react-router-dom";
 import { useId, useState, type ReactNode } from "react";
 import { esCO } from "../locales/es-CO.ts";
 import { authClient } from "./client.ts";
@@ -24,68 +25,9 @@ function ProductionGate({ children }: { children: ReactNode }) {
   if (session.isPending) {
     return <p role="status">{esCO.auth.sessionLoading}</p>;
   }
-  if (!session.data) return <SignInForm />;
+  if (!session.data) return <Navigate to="/entrar" replace />;
   if (!copropertyId) return <CopropertyForm />;
   return children;
-}
-
-function SignInForm() {
-  const t = esCO.auth;
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const emailId = useId();
-  const passwordId = useId();
-
-  const signIn = useMutation({
-    mutationFn: async () => {
-      const { error } = await authClient.signIn.email({
-        email: email.trim(),
-        password,
-      });
-      if (error) throw new Error(t.signInError);
-    },
-    onSuccess: () => setPassword(""),
-  });
-
-  return (
-    <section className="page" aria-labelledby={`${emailId}-title`}>
-      <h1 id={`${emailId}-title`}>{t.signIn}</h1>
-      <form
-        className="dev-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          signIn.mutate();
-        }}
-      >
-        <label htmlFor={emailId}>{t.email}</label>
-        <input
-          id={emailId}
-          type="email"
-          autoComplete="username"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <label htmlFor={passwordId}>{t.password}</label>
-        <input
-          id={passwordId}
-          type="password"
-          autoComplete="current-password"
-          required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        <button type="submit" disabled={signIn.isPending}>
-          {t.signInSubmit}
-        </button>
-      </form>
-      {signIn.isError && (
-        <p className="error" role="alert">
-          {signIn.error.message}
-        </p>
-      )}
-    </section>
-  );
 }
 
 function CopropertyForm() {

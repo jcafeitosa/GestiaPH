@@ -3,6 +3,17 @@ import { Link } from "react-router-dom";
 import { DevSessionPanel } from "../components/DevSessionPanel.tsx";
 import { fetchWorkTasks } from "../api/operations.ts";
 import { esCO } from "../locales/es-CO.ts";
+import { DataTable, type Column } from "../ui/DataTable.tsx";
+import { StateMessage } from "../ui/StateMessage.tsx";
+
+type TaskStatus = keyof typeof esCO.labels.taskStatus;
+type TaskPriority = keyof typeof esCO.labels.taskPriority;
+
+const taskColumns: Column<{ id: string; title: string; status: TaskStatus; priority: TaskPriority }>[] = [
+  { key: "task", header: esCO.tareas.colTask, render: (r) => r.title },
+  { key: "status", header: esCO.tareas.colStatus, render: (r) => esCO.labels.taskStatus[r.status] },
+  { key: "priority", header: esCO.tareas.colPriority, render: (r) => esCO.labels.taskPriority[r.priority] },
+];
 
 export function AdminTareasPage() {
   const t = esCO.tareas;
@@ -19,21 +30,16 @@ export function AdminTareasPage() {
       </p>
       <DevSessionPanel />
       <p>{t.lead}</p>
-      {tasks.isError && (
-        <p className="error" role="alert">
-          {t.loadError}
-        </p>
-      )}
+      {tasks.isPending && <StateMessage kind="loading">{t.loading}</StateMessage>}
+      {tasks.isError && <StateMessage kind="error">{t.loadError}</StateMessage>}
       {tasks.data && (
-        <ul className="list-cards">
-          {tasks.data.items.map((item) => (
-            <li key={item.id} className="card">
-              <strong>{item.title}</strong> —{" "}
-              {esCO.labels.taskStatus[item.status]} (
-              {esCO.labels.taskPriority[item.priority]})
-            </li>
-          ))}
-        </ul>
+        <DataTable
+          caption={t.caption}
+          columns={taskColumns}
+          rows={tasks.data.items}
+          rowKey={(row) => row.id}
+          emptyText={t.empty}
+        />
       )}
     </section>
   );
