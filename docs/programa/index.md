@@ -28,6 +28,7 @@ Espacio para **debates ejecutivos**, GTM y análisis de mercado. **No** incluye 
 | Jornadas J1–J10 | [jornadas-usuario.md](jornadas-usuario.md) |
 | Gates | [critico-consolidado.md](critico-consolidado.md) · [revisão onda 2 + M37/M38](critico-revisao-onda-2-m37-m38.md) |
 | Judge (D1–D5) | [judge-avaliacao-decisoes.md](judge-avaliacao-decisoes.md) |
+| Backlog consolidado das revisões de liderança 2026-12-10 (RF-nnn, issues e donos) | [backlog-revisoes-2026-12-10.md](backlog-revisoes-2026-12-10.md) |
 | OMP / JEV / OpenCode Go | [omp-modelos-jev.md](omp-modelos-jev.md) |
 | Integrações (decidido) | [decisoes-pendentes-integracoes.md](decisoes-pendentes-integracoes.md) |
 | Debates | [debates/README.md](debates/README.md) |
