@@ -822,11 +822,13 @@ export const approvalVote = pgTable(
 
 // ---- Operaciones (M5, M7, M11, M21): fixture arrays moved to Postgres --------------------------
 // Text ids keep the fixture format (`pqrs-001`, `area-bbq`). Primary key (coproperty_id, id): the same
-// id may exist in two coproperties. Generated ids come from a per-table sequence; the dev fixture row
-// takes 001, so sequences start at 2. No FK on coproperty_id (same as approval_vote: dev-store copropertyId).
-export const pqrsIdSeq = pgSequence("pqrs_id_seq", { startWith: 2 });
-export const reservationIdSeq = pgSequence("reservation_id_seq", { startWith: 2 });
-export const securityIncidentIdSeq = pgSequence("security_incident_id_seq", { startWith: 2 });
+// id may exist in two coproperties. Generated ids come from a per-table sequence; the dev fixtures
+// occupy 001..011, so sequences start at 12. Keep these in step with the fixture counts in
+// modules/operations/store.ts (fixtureSequenceCounts). No FK on coproperty_id (same as
+// approval_vote: dev-store copropertyId).
+export const pqrsIdSeq = pgSequence("pqrs_id_seq", { startWith: 12 });
+export const reservationIdSeq = pgSequence("reservation_id_seq", { startWith: 12 });
+export const securityIncidentIdSeq = pgSequence("security_incident_id_seq", { startWith: 12 });
 
 export const obligation = pgTable(
   "obligation",
