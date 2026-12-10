@@ -18,26 +18,38 @@
 -- runs as the owner (SECURITY DEFINER). The list function is SECURITY INVOKER: it needs no owner privilege, because the
 -- app role may already SELECT the table.
 --
--- OWNER REQUIRED: the functions, triggers and table below are created by the migration role (current_user). In CI and
+-- OWNER REQUIRED: the functions, triggers and tables below are created by the migration role (current_user). In CI and
 -- production that is gestiaph_owner, a NOSUPERUSER NOBYPASSRLS login (infra/postgres/sql/owner-bootstrap.sql). Nothing
 -- here names that role. Do not run this migration as a superuser or as a BYPASSRLS role.
 --
 -- MARK. outbox_mark_published(uuid, bigint[]) is unchanged: it requires app.coproperty_id to equal p_coproperty_id, and
 -- its UPDATE is limited by the tenant policy (defence in depth). The trigger above runs in that same tenant context.
 --
--- CONCURRENCY (checked by reasoning and by two-session runs, see the test report). Requirement: READ COMMITTED
+-- CONCURRENCY (checked by reasoning and by two-session runs, see the test file). Requirement: READ COMMITTED
 -- (the PostgreSQL default); the mark trigger raises under any other isolation level, so a snapshot cannot go stale.
 --   Lost-pickup race without a lock: an append's event commits after the mark's EXISTS check ran, and the mark deletes
 --   the pending row that the append did not re-add (ON CONFLICT DO NOTHING takes no lock). The event then stays
---   unpublished with no pending row. Prevented by a transaction-level advisory lock per tenant, keyed by
---   hashtextextended(<secret salt from event_store_lock_salt> || ':' || coproperty_id):
---   - append takes the SHARED lock before its pending insert (appends of one tenant still run concurrently with each
---     other); the lock is released at commit;
---   - mark takes the EXCLUSIVE lock, then runs its EXISTS and DELETE in a fresh statement (READ COMMITTED takes a new
---     snapshot per statement), so every append that holds the shared lock is committed and visible to the EXISTS;
+--   unpublished with no pending row. Prevented by a row lock per tenant on table event_store_tenant_lock (one row per
+--   coproperty, see TENANT LOCK below):
+--   - append takes FOR KEY SHARE on the tenant's lock row before its pending insert. FOR KEY SHARE conflicts only with
+--     FOR UPDATE, so appends of one tenant still run concurrently with each other; the lock is released at commit;
+--   - mark takes FOR UPDATE on the same row before its EXISTS and DELETE, so it waits for every in-flight append of
+--     that tenant, and an append that starts during a mark waits for the mark. The EXISTS and DELETE run in fresh
+--     statements (READ COMMITTED takes a new snapshot per statement), so every append that held the key share is
+--     committed and visible to the EXISTS;
 --   - an append that arrives during a mark waits, then inserts its row after the mark commits.
 --   Result: no event can be left unpublished without a pending row. An extra empty row (safe) or a delayed pickup
 --   until the next pass is the only possible effect of any other interleaving; a row is never lost.
+--   Why row locks and not advisory locks: an advisory lock key is visible in pg_locks to every role, so a tenant
+--   session could read another tenant's key and take it (CISO, rejected). The lock table is owner-only: PUBLIC and
+--   gestiaph_app have no privilege on it, so no tenant session can see or take its rows. lock_timeout (3 s, below)
+--   bounds every wait.
+--
+-- TENANT LOCK. Table event_store_tenant_lock holds one row per coproperty and nothing else. Its only purpose is to be
+-- the row the two trigger branches lock. No RLS (it holds only tenant ids, see NO_RLS_TENANT_TABLES), REVOKE ALL from
+-- PUBLIC and gestiaph_app: the owner alone reads, inserts and locks it. A row is created on the tenant's first append
+-- or mark (ON CONFLICT DO NOTHING), so no append waits on a missing row, and the backfill below creates one for every
+-- tenant that is pending at migration time.
 --
 -- BACKFILL. Events that were unpublished before this migration are listed too. The owner cannot read event_store
 -- across tenants (FORCE RLS, 0020), and SET LOCAL row_security = off would raise for a FORCE table owned by a
@@ -52,19 +64,6 @@ ALTER POLICY "event_store_tenant_isolation" ON "event_store" TO public
   WITH CHECK ("event_store"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
 -- One row per coproperty with at least one unpublished event. No RLS by design (see header).
 -- pending_seq is a monotonic identity: no timestamp, so the table holds no time data at all.
--- Secret salt for the tenant lock key (CISO condition 1, advisory-lock DoS). One row, readable only by the owner (the
--- SECURITY DEFINER trigger); gestiaph_app and PUBLIC have no privilege, so a tenant session cannot compute another
--- tenant's lock key even though it can call pg_advisory_lock. The key is hashtextextended(salt || ':' || coproperty_id).
--- This replaces revoking pg_advisory_* from PUBLIC, which would break operations/store.ts (createPqrs, createReservation
--- take advisory locks as gestiaph_app). lock_timeout below still bounds any wait.
-CREATE TABLE "event_store_lock_salt" (
-	"id" boolean PRIMARY KEY DEFAULT true NOT NULL,
-	"salt" text DEFAULT (gen_random_uuid()::text || gen_random_uuid()::text) NOT NULL,
-	CONSTRAINT "event_store_lock_salt_single_row" CHECK ("id")
-);--> statement-breakpoint
-INSERT INTO "event_store_lock_salt" ("id") VALUES (true);--> statement-breakpoint
-REVOKE ALL ON TABLE "public"."event_store_lock_salt" FROM PUBLIC;--> statement-breakpoint
-REVOKE ALL ON TABLE "public"."event_store_lock_salt" FROM gestiaph_app;--> statement-breakpoint
 CREATE TABLE "event_store_pending_tenant" (
 	"coproperty_id" uuid PRIMARY KEY NOT NULL,
 	"pending_seq" bigint GENERATED ALWAYS AS IDENTITY NOT NULL
@@ -73,15 +72,25 @@ ALTER TABLE "event_store_pending_tenant" ADD CONSTRAINT "event_store_pending_ten
 REVOKE ALL ON TABLE "public"."event_store_pending_tenant" FROM PUBLIC;--> statement-breakpoint
 REVOKE ALL ON TABLE "public"."event_store_pending_tenant" FROM gestiaph_app;--> statement-breakpoint
 GRANT SELECT ON TABLE "public"."event_store_pending_tenant" TO gestiaph_app;--> statement-breakpoint
+-- TENANT LOCK (see CONCURRENCY). Owner only: no RLS, and no privilege at all for PUBLIC or gestiaph_app, not even SELECT,
+-- so a tenant session cannot read it, lock it (FOR KEY SHARE, FOR UPDATE, LOCK TABLE) or see it in pg_locks as a key.
+-- The trigger function below is SECURITY DEFINER and runs as the owner, which needs no grant.
+CREATE TABLE "event_store_tenant_lock" (
+	"coproperty_id" uuid PRIMARY KEY NOT NULL
+);--> statement-breakpoint
+ALTER TABLE "event_store_tenant_lock" ADD CONSTRAINT "event_store_tenant_lock_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+REVOKE ALL ON TABLE "public"."event_store_tenant_lock" FROM PUBLIC;--> statement-breakpoint
+REVOKE ALL ON TABLE "public"."event_store_tenant_lock" FROM gestiaph_app;--> statement-breakpoint
 -- Trigger function for both triggers below. SECURITY DEFINER: the app role has no write privilege on the pending table.
--- lock_timeout (CISO condition, advisory-lock DoS): a wait for the tenant lock gives up after 3 seconds, so a session
--- that holds the lock cannot stall another tenant transaction indefinitely. The failed statement rolls back the append
--- or mark, and the caller retries. search_path ends with pg_temp, so temporary objects are searched last.
--- The AFTER INSERT branch takes the shared tenant lock (see CONCURRENCY). The AFTER UPDATE branch takes the exclusive
--- tenant lock, then removes the tenant only if the EXISTS (run as the owner under FORCE RLS, so it sees the marking
--- transaction's tenant rows only) finds no unpublished event of that tenant. An unpublished event the marking
--- transaction cannot see is never a reason to delete: the guard below keeps the row whenever the context is not the
--- event's own tenant (the safe direction: an extra empty row, never a lost one).
+-- lock_timeout (CISO condition, lock DoS): a wait for the tenant lock row gives up after 3 seconds, so a session that
+-- holds the lock cannot stall another tenant transaction indefinitely. The failed statement rolls back the append or
+-- mark, and the caller retries. search_path ends with pg_temp, so temporary objects are searched last.
+-- The AFTER INSERT branch creates the tenant lock row if missing, takes FOR KEY SHARE on it (concurrent with other
+-- appends of the tenant), then adds the tenant to the pending list (see CONCURRENCY). The AFTER UPDATE branch creates
+-- the lock row if missing, takes FOR UPDATE on it, then removes the tenant only if the EXISTS (run as the owner under
+-- FORCE RLS, so it sees the marking transaction's tenant rows only) finds no unpublished event of that tenant. An
+-- unpublished event the marking transaction cannot see is never a reason to delete: the guard below keeps the row
+-- whenever the context is not the event's own tenant (the safe direction: an extra empty row, never a lost one).
 CREATE OR REPLACE FUNCTION "public"."event_store_track_pending"()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -90,11 +99,15 @@ SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
 SET lock_timeout = '3s'
 AS $$
-DECLARE
-  v_key bigint := pg_catalog.hashtextextended((SELECT l.salt FROM public.event_store_lock_salt AS l) || ':' || NEW.coproperty_id::text, 0);
 BEGIN
   IF TG_OP = 'INSERT' THEN
-    PERFORM pg_catalog.pg_advisory_xact_lock_shared(v_key);
+    INSERT INTO public.event_store_tenant_lock (coproperty_id)
+    VALUES (NEW.coproperty_id)
+    ON CONFLICT DO NOTHING;
+    PERFORM 1
+      FROM public.event_store_tenant_lock AS l
+     WHERE l.coproperty_id = NEW.coproperty_id
+       FOR KEY SHARE;
     INSERT INTO public.event_store_pending_tenant (coproperty_id)
     VALUES (NEW.coproperty_id)
     ON CONFLICT DO NOTHING;
@@ -109,7 +122,13 @@ BEGIN
   IF nullif(pg_catalog.current_setting('app.coproperty_id', true), '')::uuid IS DISTINCT FROM NEW.coproperty_id THEN
     RETURN NULL;
   END IF;
-  PERFORM pg_catalog.pg_advisory_xact_lock(v_key);
+  INSERT INTO public.event_store_tenant_lock (coproperty_id)
+  VALUES (NEW.coproperty_id)
+  ON CONFLICT DO NOTHING;
+  PERFORM 1
+    FROM public.event_store_tenant_lock AS l
+   WHERE l.coproperty_id = NEW.coproperty_id
+     FOR UPDATE;
   DELETE FROM public.event_store_pending_tenant AS p
    WHERE p.coproperty_id = NEW.coproperty_id
      AND NOT EXISTS (
@@ -178,7 +197,8 @@ GRANT EXECUTE ON FUNCTION "public"."outbox_mark_published"(uuid, bigint[]) TO ge
 -- Backfill (one-off). Walks every coproperty as the owner (coproperties is not FORCE RLS), sets the tenant context per
 -- iteration, and records the first unpublished seq of each tenant that has one. The rows are then inserted in that seq
 -- order, so tenants that were already pending keep oldest-first order in pending_seq. Runs after the triggers exist, so
--- an append made while this runs is covered by the trigger instead (ON CONFLICT DO NOTHING).
+-- an append made while this runs is covered by the trigger instead (ON CONFLICT DO NOTHING). Every pending tenant then
+-- gets its tenant lock row, so the lock row exists before any later append or mark of that tenant needs it.
 DO $$
 DECLARE
   v_tenant uuid;
@@ -200,6 +220,10 @@ BEGIN
   SELECT b.coproperty_id
     FROM pg_temp.outbox_backfill AS b
    ORDER BY b.first_seq
+  ON CONFLICT DO NOTHING;
+  INSERT INTO public.event_store_tenant_lock (coproperty_id)
+  SELECT p.coproperty_id
+    FROM public.event_store_pending_tenant AS p
   ON CONFLICT DO NOTHING;
   DROP TABLE pg_temp.outbox_backfill;
 END $$;

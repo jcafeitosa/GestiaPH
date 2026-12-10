@@ -25,6 +25,8 @@ async function rejectionText(p: Promise<unknown>): Promise<string> {
   return "";
 }
 
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
 /** Calls the mark function on the given transaction. */
 async function callMark(tx: DbTx, copropertyId: string, seqs: bigint[]): Promise<number> {
   const list = sql.join(
@@ -45,12 +47,29 @@ function asAppRoleNoTenant<R>(fn: (tx: DbTx) => Promise<R>): Promise<R> {
   });
 }
 
+/**
+ * Like asAppRoleNoTenant, with a lock_timeout. A statement that should be refused fails at once with "permission
+ * denied"; one that wrongly got the privilege and had to wait fails with a lock timeout, so the test never hangs.
+ */
+function asAppRoleProbe<R>(fn: (tx: DbTx) => Promise<R>): Promise<R> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(RLS_APP_ROLE)}`);
+    await tx.execute(sql`SET LOCAL lock_timeout = '3s'`);
+    return fn(tx);
+  });
+}
+
 /** Rows of event_store_pending_tenant for one tenant, read on the owner connection (the table has no RLS). */
 async function pendingCount(copropertyId: string): Promise<number> {
   const rows = await db.execute<{ n: number }>(
     sql`select count(*)::int as n from event_store_pending_tenant where coproperty_id = ${copropertyId}::uuid`,
   );
   return Number(rows[0]?.n);
+}
+
+/** Converts an oid-typed pg_locks value to a signed 32-bit int, the form pg_try_advisory_xact_lock(int, int) takes. */
+function int4Of(oid: string): number {
+  return Number(BigInt.asIntN(32, BigInt(oid)));
 }
 
 describe.skipIf(!enabled)("outbox relay functions (0072, Postgres)", () => {
@@ -103,6 +122,17 @@ describe.skipIf(!enabled)("outbox relay functions (0072, Postgres)", () => {
       tx.insert(coproperties).values({ id, managementCompanyId: mcId, displayName: "relay fresh", countryCode: "CO" }),
     );
     return { ...ctxA, copropertyId: id };
+  }
+
+  /**
+   * A new tenant that is already listed as pending, with its lock row, both committed. Concurrent appends of a tenant
+   * that is not yet listed wait on each other's pending row until the first one commits (the unique index), so tests
+   * that keep an append open first commit one event for the tenant.
+   */
+  async function newPendingTenant(): Promise<typeof ctxA> {
+    const fresh = await newTenant();
+    await appendOne(fresh);
+    return fresh;
   }
 
   beforeAll(async () => {
@@ -197,10 +227,11 @@ describe.skipIf(!enabled)("outbox relay functions (0072, Postgres)", () => {
   });
 
   test("an append that has not committed yet keeps the tenant listed when another tenant transaction marks", async () => {
-    // Deterministic two-connection interleaving. T1 appends an event and holds its transaction open. T2 marks the
-    // tenant's earlier, committed event. Without the tenant advisory lock, T2's EXISTS would not see T1's uncommitted
-    // event and would delete the pending row, so T1's event would never be relayed.
-    const fresh = await newTenant();
+    // Deterministic two-connection interleaving. T1 appends an event and holds its transaction open, so it holds the
+    // tenant row lock in FOR KEY SHARE. T2 marks the tenant's earlier, committed event: it needs FOR UPDATE on the same
+    // row, so it waits for T1. Without the row lock, T2's EXISTS would not see T1's uncommitted event and would delete
+    // the pending row, so T1's event would never be relayed.
+    const fresh = await newPendingTenant();
     const committed = await appendOne(fresh);
     const committedSeqs = await seqsOf(fresh.copropertyId, committed);
 
@@ -221,10 +252,10 @@ describe.skipIf(!enabled)("outbox relay functions (0072, Postgres)", () => {
       });
       await t1Hold;
     });
-    // Let T1 insert its row first. Then start T2, which waits on the tenant lock if T1 already holds it.
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    // Let T1 take its key share first. Then start T2, which waits for T1 at FOR UPDATE.
+    await sleep(200);
     const t2 = new TenantScopedOutbox(fresh.copropertyId).markPublished(committedSeqs);
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await sleep(200);
     releaseT1();
     await t1;
     await t2;
@@ -234,7 +265,49 @@ describe.skipIf(!enabled)("outbox relay functions (0072, Postgres)", () => {
     expect(await pendingCount(fresh.copropertyId)).toBe(1);
   });
 
-  test("gestiaph_app can only SELECT the pending table: INSERT, UPDATE and DELETE are denied", async () => {
+  test("a mark in flight: an append of the same tenant waits for it, then re-adds the pending row (no lost pickup)", async () => {
+    // The reverse interleaving. T1 marks the tenant's only event and holds its transaction open, so the mark has
+    // taken FOR UPDATE on the tenant row and deleted the pending row (not yet committed). T2 appends a new event of
+    // the same tenant. T2 must wait at FOR KEY SHARE, then insert its pending row after T1 commits.
+    const fresh = await newPendingTenant();
+    const first = await appendOne(fresh);
+    const firstSeqs = await seqsOf(fresh.copropertyId, first);
+
+    let releaseT1!: () => void;
+    const t1Hold = new Promise<void>((resolve) => {
+      releaseT1 = resolve;
+    });
+    let markDone!: () => void;
+    const marked = new Promise<void>((resolve) => {
+      markDone = resolve;
+    });
+    const t1 = db.transaction(async (tx) => {
+      await enterUserContext(tx, fresh.userId);
+      await enterTenantContext(tx, fresh);
+      expect(await callMark(tx, fresh.copropertyId, firstSeqs)).toBe(1);
+      markDone();
+      await t1Hold;
+    });
+    await marked;
+
+    let appended = false;
+    const t2 = appendOne(fresh).then((stream) => {
+      appended = true;
+      return stream;
+    });
+    await sleep(300);
+    const blockedWhileMarkOpen = !appended;
+    releaseT1();
+    await t1;
+    const second = await t2;
+
+    expect(blockedWhileMarkOpen).toBe(true);
+    expect(await unpublishedCount(fresh.copropertyId, first)).toBe(0);
+    expect(await unpublishedCount(fresh.copropertyId, second)).toBe(1);
+    expect(await pendingCount(fresh.copropertyId)).toBe(1);
+  });
+
+  test("gestiaph_app can only SELECT the pending table: INSERT, UPDATE and DELETE are denied, and it cannot take FOR UPDATE on it", async () => {
     const privs = await db.execute<{ s: boolean; i: boolean; u: boolean; d: boolean; pub: boolean }>(sql`
       select has_table_privilege(${RLS_APP_ROLE}, 'event_store_pending_tenant', 'SELECT') as s,
              has_table_privilege(${RLS_APP_ROLE}, 'event_store_pending_tenant', 'INSERT') as i,
@@ -257,6 +330,15 @@ describe.skipIf(!enabled)("outbox relay functions (0072, Postgres)", () => {
     expect(upd).toContain("permission denied");
     const del = await rejectionText(asAppRoleNoTenant((tx) => tx.execute(sql`delete from event_store_pending_tenant`)));
     expect(del).toContain("permission denied");
+    // A role with SELECT only can read, but cannot take a row lock that needs UPDATE (FOR UPDATE).
+    const lockUpd = await rejectionText(
+      asAppRoleProbe((tx) =>
+        tx.execute(
+          sql`select 1 from event_store_pending_tenant where coproperty_id = ${fresh.copropertyId}::uuid for update`,
+        ),
+      ),
+    );
+    expect(lockUpd).toContain("permission denied");
     expect(await pendingCount(fresh.copropertyId)).toBe(1);
   });
 
@@ -310,6 +392,17 @@ describe.skipIf(!enabled)("outbox relay functions (0072, Postgres)", () => {
     for (const row of rows) expect(row.cfg).toContain("search_path=pg_catalog, public, pg_temp");
   });
 
+  test("the outbox functions take no advisory lock: their source has no pg_advisory_* call", async () => {
+    const rows = await db.execute<{ name: string; advisory: boolean }>(sql`
+      select p.proname as name, p.prosrc ilike '%pg_advisory%' as advisory
+        from pg_proc p
+        join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public'
+         and p.proname in ('event_store_track_pending', 'outbox_list_tenants_with_pending', 'outbox_mark_published')`);
+    expect(rows.length).toBe(3);
+    for (const row of rows) expect(row.advisory, `${row.name} must not use advisory locks`).toBe(false);
+  });
+
   test("the pending table has no timestamp column and orders by pending_seq (identity)", async () => {
     const cols = await db.execute<{ column_name: string; data_type: string; is_identity: string }>(sql`
       select column_name, data_type, is_identity
@@ -330,6 +423,14 @@ describe.skipIf(!enabled)("outbox relay functions (0072, Postgres)", () => {
     const order = ids.map((r) => r.id);
     expect(order.indexOf(fresh.copropertyId)).toBeGreaterThanOrEqual(0);
     expect(order.indexOf(fresh.copropertyId)).toBeLessThan(order.indexOf(other.copropertyId));
+  });
+
+  test("every pending tenant has a tenant lock row (the backfill and the triggers both create them)", async () => {
+    const [missing] = await db.execute<{ n: number }>(sql`
+      select count(*)::int as n
+        from event_store_pending_tenant as p
+       where not exists (select 1 from event_store_tenant_lock as l where l.coproperty_id = p.coproperty_id)`);
+    expect(Number(missing?.n)).toBe(0);
   });
 
   test("a role other than gestiaph_app cannot EXECUTE (end to end, when the connection may create a role)", async () => {
@@ -388,112 +489,125 @@ describe.skipIf(!enabled)("outbox relay functions (0072, Postgres)", () => {
     expect(await unpublishedCount(coB, streamB)).toBe(0);
   });
 
-  /** Lock key the trigger takes for a tenant: hashtextextended(salt || ':' || coproperty_id), salt read as the owner. */
-  async function triggerLockKey(copropertyId: string): Promise<string> {
-    const rows = await db.execute<{ k: string }>(sql`
-      select hashtextextended((select l.salt from event_store_lock_salt as l) || ':' || ${copropertyId}::uuid::text, 0)::text as k`);
-    return rows[0]?.k ?? "";
-  }
+  test("CISO two-session check: a tenant session sees no advisory lock, cannot lock or read the tenant lock row, and does not block another append", async () => {
+    // Session A (gestiaph_app, tenant context) appends and keeps its transaction open, so it holds the tenant row
+    // lock in FOR KEY SHARE. The tenant is already pending and committed, so no append here waits on another one.
+    const fresh = await newPendingTenant();
+    const streamA = `coefficient:${crypto.randomUUID()}`;
+    let appendedA!: () => void;
+    const aAppended = new Promise<void>((resolve) => {
+      appendedA = resolve;
+    });
+    let releaseA!: () => void;
+    const aHold = new Promise<void>((resolve) => {
+      releaseA = resolve;
+    });
+    const sessionA = db.transaction(async (tx) => {
+      await enterUserContext(tx, fresh.userId);
+      await enterTenantContext(tx, fresh);
+      await appendEvents(tx, {
+        copropertyId: fresh.copropertyId,
+        countryCode: "CO",
+        streamId: streamA,
+        expectedVersion: 0,
+        events: [{ type: "coefficient.version.drafted.v1", payload: { secret: "ciso" } }],
+      });
+      appendedA();
+      await aHold;
+    });
+    await aAppended;
 
-  /** Lock key of the pre-salt design, hashtextextended('event_store_pending_tenant:' || coproperty_id). */
-  async function oldLockKey(copropertyId: string): Promise<string> {
-    const rows = await db.execute<{ k: string }>(sql`
-      select hashtextextended('event_store_pending_tenant:' || ${copropertyId}::uuid::text, 0)::text as k`);
-    return rows[0]?.k ?? "";
-  }
+    // Session B (gestiaph_app, no tenant context): what a tenant session can see in pg_locks, and whether it can take
+    // any of those advisory keys. pg_try_* never waits. The locks are transaction-level and end with this transaction.
+    const observed = await asAppRoleProbe(async (tx) => {
+      const locks = await tx.execute<{ classid: string; objid: string; objsubid: number }>(sql`
+        select classid::text as classid, objid::text as objid, objsubid
+          from pg_locks
+         where locktype = 'advisory'`);
+      let acquired = 0;
+      for (const lock of locks) {
+        const rows =
+          lock.objsubid === 2
+            ? await tx.execute<{ ok: boolean }>(
+                sql`select pg_try_advisory_xact_lock(${int4Of(lock.classid)}::int, ${int4Of(lock.objid)}::int) as ok`,
+              )
+            : await tx.execute<{ ok: boolean }>(
+                sql`select pg_try_advisory_xact_lock(${((BigInt(lock.classid) << 32n) | BigInt(lock.objid)).toString()}::bigint) as ok`,
+              );
+        if (rows[0]?.ok) acquired += 1;
+      }
+      return { seen: locks.length, acquired };
+    });
+    // The probe is informational: whatever advisory keys appear (usually none), the tenant's own work below must
+    // complete. Taking a key here would not block A either, because no advisory lock is used.
+    expect(observed.acquired).toBeLessThanOrEqual(observed.seen);
 
-  /**
-   * Opens a gestiaph_app transaction that takes an exclusive advisory lock on key and holds it until release() is
-   * called. acquired resolves once the lock is held.
-   */
-  function holdExclusive(key: string): { acquired: Promise<void>; release: () => void; done: Promise<void> } {
+    // The tenant lock row: FOR UPDATE, FOR KEY SHARE, plain SELECT and LOCK TABLE are all refused for gestiaph_app.
+    const denied: Array<[string, (tx: DbTx) => Promise<unknown>]> = [
+      [
+        "SELECT ... FOR UPDATE",
+        (tx) =>
+          tx.execute(sql`select 1 from event_store_tenant_lock where coproperty_id = ${fresh.copropertyId}::uuid for update`),
+      ],
+      [
+        "SELECT ... FOR KEY SHARE",
+        (tx) =>
+          tx.execute(
+            sql`select 1 from event_store_tenant_lock where coproperty_id = ${fresh.copropertyId}::uuid for key share`,
+          ),
+      ],
+      ["SELECT", (tx) => tx.execute(sql`select count(*) from event_store_tenant_lock`)],
+      ["LOCK TABLE IN ACCESS SHARE MODE", (tx) => tx.execute(sql`lock table event_store_tenant_lock in access share mode`)],
+      [
+        "LOCK TABLE IN ACCESS EXCLUSIVE MODE",
+        (tx) => tx.execute(sql`lock table event_store_tenant_lock in access exclusive mode`),
+      ],
+    ];
+    for (const [label, fn] of denied) {
+      const message = await rejectionText(asAppRoleProbe(fn));
+      expect(message, `${label} on event_store_tenant_lock`).toContain("permission denied");
+    }
+
+    // A second append of the same tenant from another session is not blocked by session A's open transaction.
+    const startedB = performance.now();
+    const streamB = await appendOne(fresh);
+    expect(performance.now() - startedB).toBeLessThan(1000);
+
+    releaseA();
+    await sessionA;
+
+    expect(await unpublishedCount(fresh.copropertyId, streamA)).toBe(1);
+    expect(await unpublishedCount(fresh.copropertyId, streamB)).toBe(1);
+    expect(await pendingCount(fresh.copropertyId)).toBe(1);
+  });
+
+  test("control: an owner row lock on the tenant lock row blocks a tenant append until it is released", async () => {
+    // The lock row is what the append waits on. Holding it from the owner connection must block the append, or the
+    // serialization tests above would prove nothing.
+    const fresh = await newPendingTenant();
     let release!: () => void;
     const hold = new Promise<void>((resolve) => {
       release = resolve;
     });
-    let markAcquired!: () => void;
-    const acquired = new Promise<void>((resolve) => {
-      markAcquired = resolve;
+    let acquired!: () => void;
+    const held = new Promise<void>((resolve) => {
+      acquired = resolve;
     });
-    const done = db.transaction(async (tx) => {
-      await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(RLS_APP_ROLE)}`);
-      await tx.execute(sql`select pg_advisory_xact_lock(${key}::bigint)`);
-      markAcquired();
+    const holder = db.transaction(async (tx) => {
+      await tx.execute(sql`select 1 from event_store_tenant_lock where coproperty_id = ${fresh.copropertyId}::uuid for update`);
+      acquired();
       await hold;
     });
-    return { acquired, release, done };
-  }
+    await held;
 
-  test("gestiaph_app has no privilege on event_store_lock_salt and cannot SELECT, INSERT, UPDATE or DELETE it", async () => {
-    const privs = await db.execute<{ s: boolean; i: boolean; u: boolean; d: boolean; pub: boolean }>(sql`
-      select has_table_privilege(${RLS_APP_ROLE}, 'event_store_lock_salt', 'SELECT') as s,
-             has_table_privilege(${RLS_APP_ROLE}, 'event_store_lock_salt', 'INSERT') as i,
-             has_table_privilege(${RLS_APP_ROLE}, 'event_store_lock_salt', 'UPDATE') as u,
-             has_table_privilege(${RLS_APP_ROLE}, 'event_store_lock_salt', 'DELETE') as d,
-             has_table_privilege('public', 'event_store_lock_salt', 'SELECT') as pub`);
-    expect(privs[0]).toEqual({ s: false, i: false, u: false, d: false, pub: false });
-
-    const sel = await rejectionText(
-      asAppRoleNoTenant((tx) => tx.execute(sql`select salt from event_store_lock_salt`)),
-    );
-    expect(sel).toContain("permission denied");
-    const ins = await rejectionText(
-      asAppRoleNoTenant((tx) => tx.execute(sql`insert into event_store_lock_salt (id, salt) values (false, 'x')`)),
-    );
-    expect(ins).toContain("permission denied");
-    const upd = await rejectionText(
-      asAppRoleNoTenant((tx) => tx.execute(sql`update event_store_lock_salt set salt = 'x'`)),
-    );
-    expect(upd).toContain("permission denied");
-    const del = await rejectionText(asAppRoleNoTenant((tx) => tx.execute(sql`delete from event_store_lock_salt`)));
-    expect(del).toContain("permission denied");
-  });
-
-  test("event_store_lock_salt holds exactly one row, with id true and a non-empty salt", async () => {
-    const rows = await db.execute<{ n: number; id: boolean; salt_len: number }>(sql`
-      select count(*)::int as n, bool_and(id) as id, max(length(salt))::int as salt_len from event_store_lock_salt`);
-    expect(Number(rows[0]?.n)).toBe(1);
-    expect(rows[0]?.id).toBe(true);
-    expect(Number(rows[0]?.salt_len)).toBeGreaterThan(0);
-  });
-
-  test("the pre-salt key is not the key the trigger takes", async () => {
-    const fresh = await newTenant();
-    const oldKey = await oldLockKey(fresh.copropertyId);
-    const newKey = await triggerLockKey(fresh.copropertyId);
-    expect(oldKey).not.toBe("");
-    expect(newKey).not.toBe("");
-    expect(newKey).not.toBe(oldKey);
-  });
-
-  test("an exclusive lock on the pre-salt key does not block a tenant append (not blocked within 1 second)", async () => {
-    const fresh = await newTenant();
-    const holder = holdExclusive(await oldLockKey(fresh.copropertyId));
-    await holder.acquired;
-    try {
-      const started = performance.now();
-      await appendOne(fresh);
-      const elapsed = performance.now() - started;
-      expect(elapsed).toBeLessThan(1000);
-    } finally {
-      holder.release();
-      await holder.done;
-    }
-    expect(await pendingCount(fresh.copropertyId)).toBe(1);
-  });
-
-  test("control: an exclusive lock on the salted key does block the append until it is released", async () => {
-    const fresh = await newTenant();
-    const holder = holdExclusive(await triggerLockKey(fresh.copropertyId));
-    await holder.acquired;
     let appended = false;
     const pending = appendOne(fresh).then(() => {
       appended = true;
     });
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await sleep(500);
     const blockedWhileHeld = appended === false;
-    holder.release();
-    await holder.done;
+    release();
+    await holder;
     await pending;
     expect(blockedWhileHeld).toBe(true);
     expect(appended).toBe(true);

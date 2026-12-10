@@ -8,4 +8,9 @@ export const NO_RLS_TENANT_TABLES: Record<string, string> = {
   // (SECURITY DEFINER); gestiaph_app has no INSERT, UPDATE or DELETE.
   event_store_pending_tenant:
     "outbox relay pending-tenant list (0072): ids and an identity sequence only, no RLS by design; gestiaph_app has SELECT only.",
+  // Tenant row lock for the outbox relay (0072). Holds coproperty ids only. No RLS by design; PUBLIC and gestiaph_app have
+  // no privilege at all (not even SELECT), so a tenant session cannot read or lock it. Only the SECURITY DEFINER trigger
+  // (owner) touches it. Replaces advisory locks, whose keys are visible in pg_locks to every role (CISO, 0072).
+  event_store_tenant_lock:
+    "outbox relay tenant row lock (0072): coproperty ids only, no RLS by design; no privilege for PUBLIC or gestiaph_app, owner only.",
 };

@@ -131,7 +131,7 @@ else:
     check("tenant_tables_force_rls", manifest["tenant_tables_force_rls"], restored["tenant_tables_force_rls"])
     # Tenant tables deliberately without RLS, reviewed by the CISO and listed in
     # apps/api/src/tenant/no-rls-tables.ts (CODEOWNERS-protected). Keep both lists identical.
-    no_rls_exempt = {"event_store_pending_tenant"}
+    no_rls_exempt = {"event_store_pending_tenant", "event_store_tenant_lock"}
     check("origin_tenant_tables_without_force_rls", [],
           sorted(set(manifest["tenant_tables"]) - set(manifest["tenant_tables_force_rls"]) - no_rls_exempt))
     check("restored_tenant_tables_without_force_rls", [],

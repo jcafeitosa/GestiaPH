@@ -293,6 +293,38 @@ describe.skipIf(!DB_TESTS)("G-TENANT 1b: event_store_pending_tenant holds only i
   });
 });
 
+describe.skipIf(!DB_TESTS)("G-TENANT 1c: event_store_tenant_lock is owner only", () => {
+  // The lock table has no RLS (NO_RLS_TENANT_TABLES). Its only content is the row lock key, so it must have exactly one
+  // column, and no privilege at all for PUBLIC or the app role (not even SELECT). Otherwise a tenant session could lock
+  // or observe another tenant's row.
+  test("the columns are exactly coproperty_id (order irrelevant)", async () => {
+    const rows = await db.execute<{ column_name: string }>(sql`
+      select column_name
+        from information_schema.columns
+       where table_schema = 'public' and table_name = 'event_store_tenant_lock'`);
+    const names = rows.map((r) => r.column_name).sort();
+    expect(names).toEqual(["coproperty_id"]);
+  });
+
+  test(`${RLS_APP_ROLE} and PUBLIC have no privilege on the lock table, of any kind`, async () => {
+    const rows = await db.execute<Record<string, boolean>>(sql`
+      select has_table_privilege(${RLS_APP_ROLE}, 'event_store_tenant_lock', 'SELECT') as app_select,
+             has_table_privilege(${RLS_APP_ROLE}, 'event_store_tenant_lock', 'INSERT') as app_insert,
+             has_table_privilege(${RLS_APP_ROLE}, 'event_store_tenant_lock', 'UPDATE') as app_update,
+             has_table_privilege(${RLS_APP_ROLE}, 'event_store_tenant_lock', 'DELETE') as app_delete,
+             has_table_privilege(${RLS_APP_ROLE}, 'event_store_tenant_lock', 'TRUNCATE') as app_truncate,
+             has_table_privilege(${RLS_APP_ROLE}, 'event_store_tenant_lock', 'REFERENCES') as app_references,
+             has_table_privilege(${RLS_APP_ROLE}, 'event_store_tenant_lock', 'TRIGGER') as app_trigger,
+             has_table_privilege('public', 'event_store_tenant_lock', 'SELECT') as pub_select,
+             has_table_privilege('public', 'event_store_tenant_lock', 'UPDATE') as pub_update`);
+    const row = rows[0];
+    expect(row).toBeDefined();
+    for (const [name, granted] of Object.entries(row ?? {})) {
+      expect(granted, `${name} must be false`).toBe(false);
+    }
+  });
+});
+
 describe("G-TENANT 4: static guard against raw db access to tenant tables", () => {
   test("tenant table set is derived from schema.ts and includes the fixture tables", () => {
     const tenantTables = tenantTableExports();
