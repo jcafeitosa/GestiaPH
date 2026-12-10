@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { errorMessage, ApiError, shouldRetryQuery } from "@/api/client.ts";
 import { fetchRendicionStatus } from "../api.ts";
+import { useActiveCopropertyId } from "@/auth/active-coproperty.ts";
 import { SectionTabs } from "@/components/app/SectionTabs.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
 import { StateMessage } from "@/components/app/StateMessage.tsx";
@@ -12,11 +13,13 @@ import { esCO } from "@/locales/es-CO.ts";
 import { consejoSections } from "../sections.ts";
 
 export default function ConsejoRendicionPage() {
+  const copropertyId = useActiveCopropertyId();
   const t = consejoEs.rendicion;
   const statusLabels: Record<string, string> = t.statusLabels;
   const { data, error, isError, isPending, refetch } = useQuery({
-    queryKey: ["governance", "rendicion-status"],
+    queryKey: ["governance", copropertyId, "rendicion-status"],
     queryFn: fetchRendicionStatus,
+    enabled: copropertyId !== null,
     retry: shouldRetryQuery,
   });
   const notImplemented = isError && error instanceof ApiError && error.status === 501;

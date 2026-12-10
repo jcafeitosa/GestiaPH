@@ -39,6 +39,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/ui/sidebar";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/ui/collapsible";
 import { Skeleton } from "@/ui/skeleton";
 
 const themeIcon: Record<ThemeChoice, LucideIcon> = { light: Sun, dark: Moon, system: Monitor };
@@ -112,33 +113,49 @@ function AppSidebar() {
         <WorkspaceSwitcher />
       </SidebarHeader>
       <SidebarContent>
-        {groups.map((group) => (
-          <SidebarGroup key={group.id}>
-            {group.label && <SidebarGroupLabel>{group.label}</SidebarGroupLabel>}
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <SidebarMenuItem key={item.to}>
-                      <SidebarMenuButton
-                        asChild
-                        isActive={pathname === item.to}
-                        tooltip={item.label}
-                        className="min-h-11 md:min-h-8"
-                      >
-                        <NavLink to={item.to} end>
-                          <Icon aria-hidden="true" />
-                          <span>{item.label}</span>
-                        </NavLink>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  );
-                })}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ))}
+        {groups.map((group) => {
+          const GroupIcon = group.icon;
+          return (
+            <Collapsible key={group.id} defaultOpen className="group/collapsible">
+              <SidebarGroup>
+                <SidebarGroupLabel asChild>
+                  <CollapsibleTrigger>
+                    <GroupIcon aria-hidden="true" />
+                    <span>{group.label}</span>
+                    <ChevronRight
+                      aria-hidden="true"
+                      className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90"
+                    />
+                  </CollapsibleTrigger>
+                </SidebarGroupLabel>
+                <CollapsibleContent>
+                  <SidebarGroupContent>
+                    <SidebarMenu>
+                      {group.items.map((item) => {
+                        const Icon = item.icon;
+                        return (
+                          <SidebarMenuItem key={item.to}>
+                            <SidebarMenuButton
+                              asChild
+                              isActive={pathname === item.to}
+                              tooltip={item.label}
+                              className="min-h-11 md:min-h-8"
+                            >
+                              <NavLink to={item.to} end>
+                                <Icon aria-hidden="true" />
+                                <span>{item.label}</span>
+                              </NavLink>
+                            </SidebarMenuButton>
+                          </SidebarMenuItem>
+                        );
+                      })}
+                    </SidebarMenu>
+                  </SidebarGroupContent>
+                </CollapsibleContent>
+              </SidebarGroup>
+            </Collapsible>
+          );
+        })}
       </SidebarContent>
       <SidebarFooter>
         <SidebarAccount />

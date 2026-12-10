@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
+import { useActiveCopropertyId } from "@/auth/active-coproperty.ts";
 import { useActiveMembership, usePlatformOperator } from "@/auth/session.ts";
 import { ApiError, errorMessage, shouldRetryQuery } from "@/api/client.ts";
 import { fetchCouncilDashboardSummary } from "@/api/council.ts";
@@ -15,20 +16,22 @@ import { esCO } from "@/locales/es-CO.ts";
 const t = consejoEs.home;
 
 export default function HomePage() {
+  const copropertyId = useActiveCopropertyId();
   const { active } = useActiveMembership();
   const operator = usePlatformOperator().data === true;
   const areas = useMemo(
     () =>
       visibleGroups(active?.roles ?? [], operator)
-        .filter((group) => group.id !== "inicio")
-        .map((group) => ({ id: group.id, title: group.label ?? group.items[0].label, to: group.items[0].to, icon: group.items[0].icon })),
+        .filter((group) => group.id !== "general")
+        .map((group) => ({ id: group.id, title: group.label, to: group.items[0].to, icon: group.items[0].icon })),
     [active?.roles, operator],
   );
 
   const summary = useQuery({
-    queryKey: ["council", "dashboard-summary"],
+    queryKey: ["council", copropertyId, "dashboard-summary"],
     queryFn: fetchCouncilDashboardSummary,
     retry: shouldRetryQuery,
+    enabled: copropertyId !== null,
   });
   const forbidden = summary.isError && summary.error instanceof ApiError && summary.error.status === 403;
   const notImplemented = summary.isError && summary.error instanceof ApiError && summary.error.status === 501;

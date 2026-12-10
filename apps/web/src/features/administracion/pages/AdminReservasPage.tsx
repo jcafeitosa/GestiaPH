@@ -1,11 +1,18 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useCallback, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarCheck, CalendarDays, Hourglass, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { ApiError } from "@/api/client";
+import { useActiveCopropertyId } from "@/auth/active-coproperty";
 import { useActiveMembership } from "@/auth/session";
+import { EChart } from "@/components/app/charts/EChart";
+import { barOptions, calendarHeatmapOptions, formatDayKey, formatValue } from "@/components/app/charts/presets";
+import type { ChartTheme } from "@/components/app/charts/theme";
+import { ChartCard } from "@/components/app/dashboard/ChartCard";
+import { bogotaDayKey, groupByDay } from "@/components/app/dashboard/aggregate";
+import { DashboardGrid, DashboardItem } from "@/components/app/dashboard/DashboardGrid";
+import { StatCard } from "@/components/app/dashboard/StatCard";
 import { DataTable, type DataColumn, type DataFilter } from "@/components/app/DataTable";
 import { FormField } from "@/components/app/FormField";
-import { KpiCard, KpiGrid } from "@/components/app/Kpi";
 import { PageHeader } from "@/components/app/PageHeader";
 import { StateMessage } from "@/components/app/StateMessage";
 import { StatusBadge } from "@/components/app/StatusBadge";
@@ -26,12 +33,14 @@ import { Button } from "@/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/ui/dialog";
 import { Input } from "@/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ui/tabs";
 
 const t = adminOperacionEs.reservas;
 
 /** Conjunto operates in America/Bogota (UTC-05:00, no DST). */
 const BOGOTA_OFFSET = "-05:00";
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const HEATMAP_DAYS = 42;
 const STATUSES = ["pending", "confirmed", "rejected", "cancelled"] as const;
 
 const statusFilter: DataFilter<Reservation> = {
@@ -43,6 +52,17 @@ const statusFilter: DataFilter<Reservation> = {
 function toBogotaIso(localDateTime: string): string {
   return `${localDateTime}:00${BOGOTA_OFFSET}`;
 }
+
+function isActive(row: Reservation): boolean {
+  return row.status === "pending" || row.status === "confirmed";
+}
+
+function addDays(dayKey: string, days: number): string {
+  const date = new Date(`${dayKey}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 
 function serverErrorMessage(error: unknown): string {
   if (!(error instanceof ApiError) || !error.code) return adminOperacionEs.common.genericError;
@@ -66,6 +86,7 @@ type ReservationFormProps = {
 
 function ReservationForm({ areas, units, onCreated }: ReservationFormProps) {
   const queryClient = useQueryClient();
+  const copropertyId = useActiveCopropertyId();
   const [areaId, setAreaId] = useState("");
   const [unitId, setUnitId] = useState("");
   const [startsAt, setStartsAt] = useState("");
@@ -77,8 +98,8 @@ function ReservationForm({ areas, units, onCreated }: ReservationFormProps) {
     mutationFn: createReservation,
     onSuccess: async () => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["reservations"] }),
-        queryClient.invalidateQueries({ queryKey: ["common-areas"] }),
+        queryClient.invalidateQueries({ queryKey: ["reservations", copropertyId] }),
+        queryClient.invalidateQueries({ queryKey: ["common-areas", copropertyId] }),
       ]);
       onCreated();
     },
@@ -218,12 +239,25 @@ function ReservationForm({ areas, units, onCreated }: ReservationFormProps) {
 export default function AdminReservasPage() {
   const { active } = useActiveMembership();
   const canCreate = active?.roles.includes("admin_ph") ?? false;
+  const copropertyId = useActiveCopropertyId();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [created, setCreated] = useState(false);
 
-  const reservations = useQuery({ queryKey: ["reservations"], queryFn: fetchReservations });
-  const areas = useQuery({ queryKey: ["common-areas"], queryFn: fetchCommonAreas });
-  const units = useQuery({ queryKey: ["units"], queryFn: fetchUnits });
+  const reservations = useQuery({
+    queryKey: ["reservations", copropertyId],
+    queryFn: fetchReservations,
+    enabled: copropertyId !== null,
+  });
+  const areas = useQuery({
+    queryKey: ["common-areas", copropertyId],
+    queryFn: fetchCommonAreas,
+    enabled: copropertyId !== null,
+  });
+  const units = useQuery({
+    queryKey: ["units", copropertyId],
+    queryFn: fetchUnits,
+    enabled: copropertyId !== null,
+  });
 
   const areaById = useMemo(
     () => new Map((areas.data?.items ?? []).map((area) => [area.id, area])),
@@ -252,24 +286,54 @@ export default function AdminReservasPage() {
 
   const getSearchText = (row: Reservation) => `${areaName(row.area_id)} ${unitCode(row.unit_id)}`;
 
-  const kpis = useMemo(() => {
+  const summary = useMemo(() => {
     const items = reservations.data?.items;
     if (!items) return null;
     const now = Date.now();
-    const upcoming = items.filter((row) => {
-      if (row.status !== "pending" && row.status !== "confirmed") return false;
-      const start = Date.parse(row.starts_at);
-      return start >= now && start <= now + WEEK_MS;
-    });
+    const starts = items.filter(isActive).map((row) => Date.parse(row.starts_at));
     return {
       pendientes: items.filter((row) => row.status === "pending").length,
       confirmadas: items.filter((row) => row.status === "confirmed").length,
-      proximas: upcoming.length,
-      total: items.length,
+      proximas: starts.filter((start) => start >= now && start < now + WEEK_MS).length,
+      anteriores: starts.filter((start) => start >= now - WEEK_MS && start < now).length,
     };
   }, [reservations.data]);
 
+  const zoneRows = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of reservations.data?.items ?? []) {
+      if (isActive(row)) counts.set(row.area_id, (counts.get(row.area_id) ?? 0) + 1);
+    }
+    return [...counts]
+      .map(([areaId, count]) => ({ name: areaById.get(areaId)?.name ?? t.areaMissing, count }))
+      .sort((a, b) => b.count - a.count);
+  }, [reservations.data, areaById]);
+
+  const heatmap = useMemo(() => {
+    const today = bogotaDayKey(new Date());
+    const end = addDays(today, HEATMAP_DAYS - 1);
+    const counts = groupByDay((reservations.data?.items ?? []).filter(isActive), (row) => row.starts_at);
+    return { start: today, end, data: [...counts].filter(([day]) => day >= today && day <= end) };
+  }, [reservations.data]);
+
+  const zoneOption = useCallback(
+    (theme: ChartTheme) =>
+      barOptions(theme, {
+        categories: zoneRows.map((row) => row.name),
+        values: zoneRows.map((row) => row.count),
+        name: t.zones.series,
+        horizontal: true,
+      }),
+    [zoneRows],
+  );
+
+  const heatmapOption = useCallback(
+    (theme: ChartTheme) => calendarHeatmapOptions(theme, { start: heatmap.start, end: heatmap.end, data: heatmap.data }),
+    [heatmap],
+  );
+
   const problem = reservations.isError ? loadProblem(reservations.error) : null;
+  const topZone = zoneRows[0];
 
   return (
     <div className="grid gap-6">
@@ -290,32 +354,42 @@ export default function AdminReservasPage() {
         {created ? t.created : ""}
       </p>
 
-      <KpiGrid>
-        <KpiCard
-          label={t.kpis.pendientes}
-          value={kpis?.pendientes ?? t.placeholderValue}
-          hint={t.kpiHints.pendientes}
-          icon={Hourglass}
-        />
-        <KpiCard
-          label={t.kpis.confirmadas}
-          value={kpis?.confirmadas ?? t.placeholderValue}
-          hint={t.kpiHints.confirmadas}
-          icon={CalendarCheck}
-        />
-        <KpiCard
-          label={t.kpis.proximas}
-          value={kpis?.proximas ?? t.placeholderValue}
-          hint={t.kpiHints.proximas}
-          icon={CalendarDays}
-        />
-        <KpiCard
-          label={t.kpis.total}
-          value={kpis?.total ?? t.placeholderValue}
-          hint={t.kpiHints.total}
-          icon={CalendarDays}
-        />
-      </KpiGrid>
+      <DashboardGrid>
+        <DashboardItem span={3}>
+          <StatCard
+            label={t.kpis.pendientes}
+            value={summary ? formatValue(summary.pendientes) : t.placeholderValue}
+            hint={t.kpiHints.pendientes}
+            loading={reservations.isPending}
+          />
+        </DashboardItem>
+        <DashboardItem span={3}>
+          <StatCard
+            label={t.kpis.confirmadas}
+            value={summary ? formatValue(summary.confirmadas) : t.placeholderValue}
+            hint={t.kpiHints.confirmadas}
+            loading={reservations.isPending}
+          />
+        </DashboardItem>
+        <DashboardItem span={3}>
+          <StatCard
+            label={t.kpis.proximas}
+            value={summary ? formatValue(summary.proximas) : t.placeholderValue}
+            hint={t.kpiHints.proximas}
+            comparison={summary ? { current: summary.proximas, previous: summary.anteriores } : undefined}
+            comparisonLabel={t.compare}
+            loading={reservations.isPending}
+          />
+        </DashboardItem>
+        <DashboardItem span={3}>
+          <StatCard
+            label={t.kpis.zonaTop}
+            value={topZone ? topZone.name : t.placeholderValue}
+            hint={topZone ? t.kpiHints.topZone.replace("{count}", String(topZone.count)) : t.kpiHints.zonaTop}
+            loading={reservations.isPending}
+          />
+        </DashboardItem>
+      </DashboardGrid>
 
       {problem ? (
         <StateMessage
@@ -326,17 +400,68 @@ export default function AdminReservasPage() {
             : {})}
         />
       ) : (
-        <DataTable
-          caption={t.table.caption}
-          columns={columns}
-          rows={reservations.data?.items}
-          getRowId={(row) => row.id}
-          getSearchText={getSearchText}
-          filter={statusFilter}
-          isLoading={reservations.isPending}
-          emptyMessage={t.table.empty}
-        />
+        <Tabs defaultValue="calendario" className="grid gap-4">
+          <TabsList>
+            <TabsTrigger value="calendario">{t.tabs.calendar}</TabsTrigger>
+            <TabsTrigger value="lista">{t.tabs.list}</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="calendario">
+            <DashboardGrid>
+              <DashboardItem span={8}>
+                <ChartCard
+                  title={t.heatmap.title}
+                  description={t.heatmap.description}
+                  status={reservations.isPending ? "loading" : heatmap.data.length === 0 ? "empty" : "ready"}
+                  emptyMessage={t.heatmap.empty}
+                >
+                  <EChart
+                    option={heatmapOption}
+                    aria-label={t.heatmap.ariaLabel}
+                    table={{
+                      caption: t.heatmap.tableCaption,
+                      headers: [t.heatmap.tableDay, t.heatmap.tableCount],
+                      rows: heatmap.data.map(([day, count]) => [formatDayKey(day), count]),
+                    }}
+                  />
+                </ChartCard>
+              </DashboardItem>
+              <DashboardItem span={4}>
+                <ChartCard
+                  title={t.zones.title}
+                  description={t.zones.description}
+                  status={reservations.isPending ? "loading" : zoneRows.length === 0 ? "empty" : "ready"}
+                  emptyMessage={t.zones.empty}
+                >
+                  <EChart
+                    option={zoneOption}
+                    aria-label={t.zones.ariaLabel}
+                    table={{
+                      caption: t.zones.tableCaption,
+                      headers: [t.zones.tableZone, t.zones.tableCount],
+                      rows: zoneRows.map((row) => [row.name, row.count]),
+                    }}
+                  />
+                </ChartCard>
+              </DashboardItem>
+            </DashboardGrid>
+          </TabsContent>
+
+          <TabsContent value="lista">
+            <DataTable
+              caption={t.table.caption}
+              columns={columns}
+              rows={reservations.data?.items}
+              getRowId={(row) => row.id}
+              getSearchText={getSearchText}
+              filter={statusFilter}
+              isLoading={reservations.isPending}
+              emptyMessage={t.table.empty}
+            />
+          </TabsContent>
+        </Tabs>
       )}
+
 
       {canCreate ? (
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

@@ -192,7 +192,7 @@ export default function PlataformaPage() {
                         rows={4}
                         value={reason}
                         onChange={(event) => setReason(event.target.value)}
-                        className="min-h-11"
+                        className="min-h-11 sm:min-h-9"
                       />
                     )}
                   </FormField>
@@ -219,7 +219,7 @@ export default function PlataformaPage() {
                   )}
 
                   <SubmitButton
-                    className="min-h-11 w-full"
+                    className="min-h-11 sm:min-h-9 w-full"
                     pending={support.isPending}
                     done={support.isSuccess}
                     pendingLabel={t.support.submitPending}

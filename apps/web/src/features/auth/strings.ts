@@ -66,6 +66,7 @@ export const authStrings = {
     done: "Invitación aceptada.",
     goApp: "Ir a la copropiedad",
     missing: "La invitación no es válida.",
+    reopen: "Abre el enlace de invitación de nuevo para continuar.",
     notFound: "La invitación ya no está disponible.",
     used: "La invitación ya fue usada.",
     expired: "La invitación venció. Pide una nueva.",

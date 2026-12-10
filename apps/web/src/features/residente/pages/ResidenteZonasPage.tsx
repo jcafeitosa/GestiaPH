@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/app/PageHeader.tsx";
 import { StateMessage } from "@/components/app/StateMessage.tsx";
 import { Alert, AlertDescription } from "@/ui/alert";
 import { residenteEs } from "@/locales/es-CO/residente.ts";
+import { useActiveCopropertyId } from "@/auth/active-coproperty.ts";
 import { fetchCommonAreas, type CommonArea } from "../api.ts";
 
 const t = residenteEs.zonas;
@@ -22,7 +23,12 @@ const columns: DataColumn<CommonArea>[] = [
 ];
 
 export default function ResidenteZonasPage() {
-  const query = useQuery({ queryKey: ["residente", "common-areas"], queryFn: fetchCommonAreas });
+  const copropertyId = useActiveCopropertyId();
+  const query = useQuery({
+    queryKey: ["residente", copropertyId, "common-areas"],
+    queryFn: fetchCommonAreas,
+    enabled: copropertyId !== null,
+  });
 
   const forbidden = query.error instanceof ApiError && query.error.status === 403;
   const unavailable = query.error instanceof ApiError && query.error.status === 501;
