@@ -26,13 +26,13 @@ Entra:
 2. Barramento de mensagens entre agentes, com descoberta por registro e entrega assíncrona.
 3. Delegação: um agente age em nome de um usuário, com limites explícitos e não herdados por padrão.
 4. Dois ambientes de execução no mesmo plano lógico: agentes da plataforma (L0, P-PLT) e agentes do app (P-ADM, P-COP). Compartilham registro e barramento, não compartilham dado.
-5. Cliente local fino (app ou desktop) que só fala com o servidor. Não guarda dado de tenant e não executa código de agente.
+5. Cliente local (app ou desktop) integrado ao runtime e à plataforma por API, SSO e eventos. Mantém o próprio armazenamento isolado (ADR-026 §6), sem dado de negócio da organização.
 6. Auditoria de cada salto entre agentes.
 
 Não entra:
 - Comunicação entre organizações. A organização é a fronteira de comunicação.
 - Agente que controla a tela do usuário fora de Computer Use (M42 §2 G-CU-SEC).
-- Runtime de terceiros como base de negócio (ADR-014). O runtime de agente de app é o fork do OpenBot em contêiner por usuário (ADR-021), com os controles de M64 substituindo os originais (§11). Licença PolyForm Noncommercial registrada como risco (§15).
+- Runtime de terceiros como base de negócio (ADR-014). O runtime de agente de app é o fork do OpenBot, vendorizado em `apps/agent-runtime/upstream/` e integrado por uma camada de adaptação própria (ADR-026 §1 e §2), em contêiner por usuário (ADR-021). Nenhuma função do fork é removida (ADR-026 §8). Licença PolyForm Noncommercial registrada como risco (§15).
 - Execução de código arbitrário enviado por outro agente.
 - Mensagens entre tenants. Não existe canal entre tenants, nem por exceção (ver §4).
 
@@ -45,7 +45,7 @@ Público: P-PLT (operadores e suporte L0), P-ADM (administradora), P-COP (coprop
 | G-AGENT-OS (M42) | `abierto` | Bloqueia qualquer `AiRun` em produção, portanto qualquer agente. |
 | G-TENANT | `abierto` | Bloqueia RLS por `coproperty_id` e a regra de não cruzar tenant no barramento. |
 | G-PLATFORM-ADMIN | `abierto` | Bloqueia o acesso de agente L0 a dado de cliente (§10). |
-| ADR-026 (emenda ADR-021) | `accepted` (coordenador, 2026-12-10) | O fork do OpenBot roda como runtime por usuário em contêiner. O ciclo de vida do contêiner e a substituição dos controles originais (§11) são pré-requisitos. |
+| ADR-026 (emenda ADR-021) | `accepted` (coordenador, 2026-12-10; emenda do mesmo dia) | O fork roda como runtime por usuário em contêiner, com armazenamento próprio e integração só por API, SSO e eventos. O ciclo de vida do contêiner, a camada de adaptação (§11) e a suíte de contrato contra a versão fixada do fork são pré-requisitos. |
 | D-1 a D-8 | pendentes (§14) | Nenhuma tabela ou endpoint de M64 é criado antes delas. |
 
 ## 3. Atores e permissões
@@ -129,17 +129,29 @@ Uma mensagem de agente pode carregar texto de um PQRS, de um e-mail ou de um doc
 
 ## 11. Runtime e cliente local integrado
 
-- `apps/agent-runtime` (serviço separado, fork do OpenBot absorvido ao monorepo, ADR-026) executa os agentes em contêiner por usuário. Fala com `apps/api` por HTTP com o token do usuário e com o barramento NATS da organização.
-- `apps/web` oferece as mesmas capacidades online: chat de agente, workspaces e ferramentas.
+- `apps/agent-runtime` é um contêiner separado, com release e versão fixada. Contém `upstream/` (código do fork, sem modificação própria, ressincronizado por `subtree`) e `adapters/` (integração com o GestiaPH). A plataforma fala com ele só por API e eventos (ADR-026 §1, §9).
+- Camada de adaptação (`adapters/`), fora do upstream:
+  - Ponte de SSO: login único por Better Auth. A identidade do agente segue §6.
+  - Cliente da API GestiaPH: chama `apps/api` com token do usuário e escopo do agente; dado de negócio só por essa via.
+  - Ponte NATS: publica e assina `org.<organization_id>.agents.*`, com permissões emitidas pelo servidor (§7).
+  - Embutimento de UI: a interface do agente aparece nos painéis web.
+  - Usa os pontos de extensão e plugins do fork quando existem. Sem ponto de extensão, a necessidade vira pedido ao upstream e o adaptador envolve a função, sem editar o arquivo do fork.
+- Armazenamento: o runtime mantém o próprio armazenamento, o mesmo que o fork usa hoje, isolado em contêiner próprio. Não se conecta ao Postgres da plataforma. Estado do agente é separado por `organization_id` e por usuário.
+- Paridade: todas as funções do fork são mantidas (ADR-026 §8). Modos de maior risco (`danger-full-access`, terminal livre, OAuth MCP de terceiros) ficam sob política da organização, com padrão desligado, e a ativação é auditada.
+- `apps/web` oferece as mesmas capacidades online: chat de agente, workspaces e ferramentas, embutidos nos painéis.
 - `apps/desktop` é cliente integrado local: renderiza a interface local, recebe notificações e envia pedidos ao runtime. Acesso a pasta local só com concessão explícita do usuário.
-- Não guarda dado de tenant persistente. Cache, se existir, é cifrado, limitado por sessão e apagado ao sair.
-- Substituições obrigatórias no fork (ADR-021, emendado por ADR-026):
-  - Autenticação: Better Auth no lugar do login local com senha (`src/main/team-store.ts`) e da conta central OpenBot. Identidade do agente segue §6.
-  - Dados: SQLite local do upstream não guarda dado de tenant. Estado do agente vive no servidor, por `coproperty_id`. Cache local, se houver, é cifrado e apagado ao sair.
-  - Acesso ao host: `danger-full-access` é desligado. O agente acessa o GestiaPH só por ferramentas tipadas (§7), com token do usuário e tenant fixado pelo servidor (RN-4).
-  - Rede e terminal: saída restrita ao GestiaPH e aos provedores de modelo contratados. Terminal e OAuth MCP livres ficam desligados.
-  - Computer Use segue M42 §2 e G-CU-SEC, executado só no contêiner.
-- Local-first aceito só para o estado da interface. Dado de negócio fica no servidor (ADR-001).
+- Cache local no desktop, se existir, é cifrado, limitado por sessão e apagado ao sair.
+- Computer Use segue M42 §2 e G-CU-SEC, executado só no contêiner.
+
+### 11.1 Atualização do fork sem afetar a plataforma
+
+- Pin: a versão do upstream é um commit fixado em arquivo de versão do runtime. Trocar a versão é mudança de pin.
+- Runbook de atualização, em três etapas:
+  1. `sync`: atualizar `upstream/` para o novo commit do fork, com um único comando.
+  2. Suíte de contrato da CI, rodando contra a versão fixada do fork. Se falhar, a atualização não entra.
+  3. Subir o pin, com canário e plano de reversão. Só depois de (1) e (2) passarem.
+- A suíte de contrato cobre: mensagens e ferramentas de `@gestiaph/agent-contracts`, ponte de SSO, cliente da API, ponte NATS e embutimento de UI.
+- Reversão: o runtime volta para o pin anterior sem mudança na plataforma, porque só a API e os eventos são o contrato.
 
 ## 12. Métricas e observabilidade
 
@@ -154,6 +166,9 @@ Uma mensagem de agente pode carregar texto de um PQRS, de um e-mail ou de um doc
 - Teste de injeção (§8): conjunto de mensagens maliciosas recusadas e registradas.
 - Teste de kill switch: efeito em até 60 s (RN-12).
 - Teste de auditoria: cadeia de `correlation_id` completa para um fluxo com três saltos.
+- Teste de contrato do runtime: suíte contra a versão fixada do fork, na CI, a cada mudança de pin ou de `@gestiaph/agent-contracts` (ADR-026 §9).
+- Teste de isolamento de dados: o runtime não tem credencial nem rede para o Postgres da plataforma.
+- Teste de paridade: lista de funções do fork no pin atual, cada uma com teste verde.
 - Nenhum teste de M64 entra em produção sem G-AGENT-OS e G-TENANT fechados.
 
 ## 14. Decisões pendentes
@@ -178,6 +193,7 @@ Uma mensagem de agente pode carregar texto de um PQRS, de um e-mail ou de um doc
 - Risco de produto: sem casos de uso de agente entre tenants, o barramento só adiciona superfície. Por isso o escopo começa só no tenant.
 - Risco de interpretação: "mesma empresa" foi lido como vínculo de atribuição para agente L0 (§10). Confirmar com Julio antes de implementar.
 - Risco de licença (registrado, não bloqueante por decisão do coordenador): o código herdado do upstream é PolyForm Noncommercial 1.0.0. Uso comercial exige licença do titular original. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`. Gate de comercialização da M64 depende disso.
-- Risco de manutenção do fork: o upstream muda quase diariamente. Atualizações passam por revisão de diff nos pontos de §11.
+- Risco de manutenção do fork: o upstream muda quase diariamente. Mitigado por vendorização isolada, adaptador fora do upstream, pin de versão e suíte de contrato (§11.1). Atualização só sobe depois da CI.
+- Risco de paridade com política: manter todas as funções exige controlar os modos de maior risco por política. Erro de configuração pode ativar um modo perigoso. Mitigado por padrão desligado, ativação auditada e teste de política.
 
 Limite desta spec: rascunho sem código e sem validação com o time. Fica em `bloqueado` até D-1 a D-8 e os gates de M42.

@@ -1,46 +1,60 @@
 ---
-title: ADR-026 — Fork do OpenBot absorvido ao monorepo como módulo; runtime de agente online e cliente local integrado
+title: ADR-026 — Runtime de agente do fork OpenBot como serviço isolado e atualizável; integração à plataforma só por API, SSO e eventos
 status: accepted
 decision_date: 2026-12-10
+amended_date: 2026-12-10
 decided_by: coordenador (CEO delegado), por instrução de Julio Cezar
 amends: ADR-021 (itens 1, 2, 5 e 6); ADR-014 (exclusão do OpenBot no produto); ADR-015 (plugin segue válido para clientes externos)
 depends_on: ADR-001 (RLS), ADR-013 (Agent OS), ADR-016 (MCP/A2A), ADR-020 (NATS/JetStream), ADR-023 (Computer Use)
 locale: pt-BR
 ---
 
-# ADR-026: Fork do OpenBot absorvido ao monorepo como módulo; runtime de agente online e cliente local integrado
+# ADR-026: Runtime de agente do fork OpenBot como serviço isolado e atualizável; integração à plataforma só por API, SSO e eventos
 
 ## Contexto
 
-- ADR-021 decidiu um fork do OpenBot em repositório separado (`gestiaph-openbot`), publicado como imagem de contêiner própria, com o monorepo fora do código do upstream.
-- Julio Cezar definiu a direção: o fork deve ser absorvido pelo GestiaPH como módulo, de forma completa. Tudo o que funciona no app deve estar na plataforma, funcionando online. O app é um cliente integrado e local.
-- Julio também definiu que agentes da plataforma e agentes do app se comunicam porque fazem parte da mesma organização (administradora ou copropiedad). A organização é a fronteira de comunicação. Nunca há comunicação entre organizações.
-- Leitura do fork local (2026-12-10, só leitura): branch `gestiaph-rebrand` com trabalho não commitado. O import exige cuidado para não perder esse trabalho. Ver plano de importação em M64 e no PR de documentação.
-- A licença do upstream (PolyForm Noncommercial 1.0.0) é registrada como risco. Por decisão do coordenador, não bloqueia esta decisão de arquitetura. Uso comercial continua condicionado a licença do titular ou a substituição do código. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
+- ADR-021 decidiu um fork do OpenBot em repositório separado (`gestiaph-openbot`), publicado como imagem de contêiner própria.
+- Julio Cezar definiu a direção: tudo o que funciona no app deve estar na plataforma, funcionando online. O app é um cliente integrado e local.
+- Agentes da plataforma e agentes do app se comunicam porque fazem parte da mesma organização (administradora ou copropiedad). A organização é a fronteira de comunicação. Nunca há comunicação entre organizações.
+- Emenda de 2026-12-10, por instrução de Julio: o fork mantém todas as funções atuais, sem perda. Ele não se conecta ao banco da plataforma. Usa o próprio armazenamento, isolado. A integração é por login único, API, eventos por organização e interface embutida nos painéis web.
+- Emenda de 2026-12-10, por instrução de Julio: atualizações futuras do fork não podem afetar a plataforma. O desenho precisa tratar isso desde o início.
+- Leitura do fork local (2026-12-10, só leitura): branch `gestiaph-rebrand` com trabalho não commitado. Backup prévio já feito. O diretório de origem não é alterado.
+- A licença do upstream (PolyForm Noncommercial 1.0.0) é registrada como risco. Por decisão do coordenador, não bloqueia esta decisão de arquitetura. Uso comercial continua condicionado a licença do titular ou à substituição do código. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
 
 ## Decisão
 
-### 1. Absorção ao monorepo
+### 1. Código do fork em diretório isolado, quase sem modificação
 
-- O código do fork entra no monorepo como módulo do GestiaPH, com histórico preservado quando possível. Sem repositório separado em produção.
+- O código do upstream entra no monorepo como diretório vendorizado, por exemplo `apps/agent-runtime/upstream/`, importado por `git subtree` do repositório do fork (ou ferramenta equivalente, com o mesmo efeito). O histórico do fork fica preservado.
+- Regra: nenhuma alteração manual dentro de `upstream/`. Ajustes exigidos pela plataforma vão para a camada de adaptação (decisão 2) ou para os pontos de extensão do próprio fork.
+- Ressincronização com um único comando (`sync`), que atualiza `upstream/` para um commit fixado do fork. Conflitos ficam restritos a `upstream/` e são raros, porque o código local não está misturado.
 - Estrutura proposta:
-  - `apps/agent-runtime/`: serviço de execução de agentes (base do fork, reescrito nas partes de auth, dados e acesso ao host).
-  - `apps/desktop/`: cliente local integrado (ADR-014).
-  - `apps/web/`: superfície online completa, com chat de agente, workspaces e ferramentas.
-  - `packages/agent-contracts/`: contratos compartilhados (Zod) de mensagens, ferramentas e identidade de agente.
-- Nenhum pacote do upstream fica como dependência de runtime. Dependências são reavaliadas uma a uma.
+  - `apps/agent-runtime/upstream/`: código do fork, sem modificação própria, com versão fixada.
+  - `apps/agent-runtime/adapters/`: tudo que é específico do GestiaPH (decisão 2).
+  - `apps/desktop/`: cliente local integrado (ADR-014), que usa o mesmo adaptador de cliente.
+  - `apps/web/`: superfície online, com chat de agente, workspaces e ferramentas, embutida nos painéis.
+  - `packages/agent-contracts/`: contrato versionado entre a plataforma e o adaptador (decisão 3).
+- Nenhum pacote do upstream fica como dependência de runtime da plataforma. A plataforma nunca importa código de dentro de `upstream/`.
 
-### 2. Tudo online, cliente local integrado
+### 2. Camada de adaptação separada do upstream
 
-- Qualquer capacidade do app também funciona na plataforma online, pelo mesmo runtime.
-- O desktop é cliente: renderiza a interface local, usa o disco e o navegador local somente com concessão explícita do usuário, e sincroniza estado com o runtime.
-- Dado de negócio nunca é a fonte de verdade no desktop (ADR-001).
+Tudo que é de integração com o GestiaPH fica fora de `upstream/`, em `apps/agent-runtime/adapters/`:
 
-### 3. Runtime separado, não microsserviço da API
+- **Ponte de SSO**: troca o login local do fork pela identidade Better Auth (decisão 5).
+- **Cliente da API GestiaPH**: chama `apps/api` com token do usuário e escopo do agente (decisão 6).
+- **Ponte NATS**: publica e assina eventos da organização (decisão 4).
+- **Embutimento de UI**: expõe a interface do agente para os painéis web.
 
-- `apps/agent-runtime` é um serviço separado de `apps/api`. Motivos: stack diferente (Electron e SolidJS no fork, Elysia e Drizzle na API), necessidade de sandbox por usuário (ADR-021) e escala independente.
-- Deploy no compose local e na infra OrbStack, como serviço próprio. Um contêiner por usuário ativo, conforme ADR-021.
-- O runtime não acessa Postgres diretamente. Dado de negócio passa por `apps/api`, com RLS e `X-Coproperty-Id` (ADR-001).
+Regras:
+- O adaptador usa os pontos de extensão e os plugins que o fork já oferece, sempre que existirem. Não remenda o interior do fork.
+- Onde não houver ponto de extensão, a necessidade vai para uma lista de pedidos ao upstream, com issue. Enquanto isso, o adaptador envolve a função, sem editar o arquivo do fork.
+- O adaptador depende de `@gestiaph/agent-contracts`, não de módulos internos do fork.
+
+### 3. Contrato versionado entre plataforma e adaptador
+
+- `packages/agent-contracts` (`@gestiaph/agent-contracts`) define mensagens, ferramentas, identidade de agente, eventos e a forma de cada chamada de API. Tem versão semântica própria.
+- A plataforma só importa esse pacote. Nunca importa código do fork nem do adaptador.
+- Mudança de contrato é versão maior, com janela de compatibilidade combinada com a versão do runtime.
 
 ### 4. Barramento de agentes por organização
 
@@ -50,40 +64,62 @@ locale: pt-BR
 - Agente de plataforma (L0) entra no barramento de uma organização só com vínculo de atribuição ativo: sessão de suporte ou contrato de operação, com prazo e registro. Sem vínculo, nenhum acesso. `[INTERPRETAÇÃO a confirmar]`: "mesma empresa" foi lido como vínculo explícito de operação, para manter a regra de sessão de suporte do M64.
 - Detalhes de identidade, delegação e auditoria seguem M64 (§4 a §9).
 
-### 5. Identidade e autenticação
+### 5. Identidade: login único por Better Auth
 
-- Better Auth é a única fonte de identidade humana. O login local com senha do upstream é removido.
+- Better Auth é a única fonte de identidade humana. O login local com senha do fork não é usado como fonte de identidade. A função de login é mantida, mas a credencial vem do SSO do GestiaPH, via ponte de SSO.
 - Cada agente tem credencial própria de curta duração, ligada a `agent_id`, `organization_id` e papel (M64 §6).
 - A conta central do upstream (`apps/auth-api`, Cloudflare Workers, D1) não é usada. Não há conta OpenBot.
 
-### 6. Dados
+### 6. Dados: armazenamento próprio e isolado; integração por API
 
-- O SQLite local do upstream não guarda dado de organização. Estado de agente vive no servidor, com RLS.
-- Cache local, se existir, é cifrado, limitado à sessão e apagado ao sair.
+- O runtime não se conecta ao Postgres da plataforma, nem lê ou escreve suas tabelas.
+- Mantém o próprio armazenamento, o mesmo que o fork usa hoje (SQLite e arquivos locais do upstream, ou o banco que o fork já usa, sem troca de tecnologia). Esse armazenamento roda em contêiner próprio, sem compartilhar banco, schema, usuário ou volume com a plataforma.
+- Estado próprio do agente (conversas, memória, workspaces, histórico de ferramentas) fica no armazenamento do runtime, separado por `organization_id` e por usuário.
+- Dado de negócio da organização (unidades, pagos, PQRS, cartera) não é copiado para o runtime. Quando o agente precisa dele, pede pela API, com o token do usuário e o escopo do agente.
+- Registro de agentes (`AgentRegistration`), delegações e trilha de auditoria entre agentes ficam na plataforma, com RLS, porque são dado de governança da organização (M64 §5).
+- Cache local no desktop, se existir, é cifrado, limitado à sessão e apagado ao sair.
 
-### 7. Acesso ao host e rede
+### 7. Acesso ao host, rede e política
 
-- `danger-full-access` é desligado no runtime e no desktop.
+- Nenhuma função do fork é removida. Os modos de maior risco (`danger-full-access`, terminal livre, OAuth MCP de terceiros) continuam existindo, mas são controlados por política da organização. O padrão é desligado, e só o administrador do conjunto liga, com ação explícita e auditoria.
 - Acesso a arquivos locais só por concessão explícita do usuário, por pasta.
 - Computer Use segue ADR-023, executado no contêiner do runtime, com aprovação humana para ação sensível.
-- Terminal livre e OAuth MCP de terceiros ficam desligados por padrão. Rede de saída limitada ao GestiaPH e a provedores de modelo contratados.
+- Rede de saída: por padrão, limitada ao GestiaPH e aos provedores de modelo contratados. Ampliar exige política da organização.
 
-### 8. Escopo funcional
+### 8. Escopo funcional: paridade completa com o fork
 
-- Entra: chat de agente, workspaces, ferramentas tipadas, Computer Use (ADR-023), cliente desktop.
-- Continua fora: marketplace do upstream, conectores Slack, Discord e Telegram do upstream, remote desktop do upstream (ADR-021 item 6 mantido para esses itens).
+- Paridade: todo o conjunto de funções que o fork tem hoje é mantido, incluindo marketplace, conectores (Slack, Discord, Telegram), remote desktop e os demais módulos do upstream. Nada é cortado por decisão de arquitetura.
+- O que muda é a forma de integração, não o conjunto de funções: identidade, dados de negócio e eventos passam pelos canais das decisões 4 a 6. Funções que gravam em armazenamento local continuam gravando no armazenamento próprio do runtime.
+- Itens que dependem de licença ou de terceiros (ex.: conectores, marketplace) entram na mesma ordem de entrega, com a política da decisão 7 aplicada.
 
-### 9. Alterações em ADR-021
+### 9. Implantação independente e atualização sem afetar a plataforma
 
-- Item 1 (repositório separado): substituído por absorção ao monorepo (decisão 1).
-- Item 2 (imagem própria a partir de `gestiaph-openbot`): substituído por build de `apps/agent-runtime` no monorepo.
+- `apps/agent-runtime` é um contêiner próprio, com release e versão fixada. A plataforma fala com ele só por API e eventos. Pode ser atualizado ou revertido sem tocar `apps/api` nem `apps/web`.
+- Versão do upstream fixada por commit em arquivo de versão do runtime. Trocar a versão é mudança de pin, não edição de código.
+- Runbook de atualização, em três etapas:
+  1. `sync`: atualizar `upstream/` para o novo commit do fork.
+  2. Testes de contrato: suíte de contrato que roda contra a versão fixada do fork, na CI. Se falhar, a atualização não entra.
+  3. Subir o pin: só depois de (1) e (2) passarem, com canário e plano de reversão.
+- Teste de contrato roda na CI a cada mudança do pin e a cada mudança em `packages/agent-contracts`.
+
+### 10. Runtime separado, não microsserviço da API
+
+- `apps/agent-runtime` é um serviço separado de `apps/api`. Motivos: stack diferente (Electron e SolidJS no fork, Elysia e Drizzle na API), necessidade de sandbox por usuário (ADR-021) e escala independente.
+- Deploy no compose local e na infra OrbStack, como serviço próprio. Um contêiner por usuário ativo, conforme ADR-021.
+
+## Alterações em ADR-021
+
+- Item 1 (repositório separado): substituído por código do fork vendorizado em `upstream/` com `subtree` (decisão 1).
+- Item 2 (imagem própria a partir de `gestiaph-openbot`): substituído por build de `apps/agent-runtime` no monorepo, com pin de versão (decisão 9).
 - Item 5 (autenticação GestiaPH): mantido e reforçado (decisão 5).
-- Item 6 (escopo): Computer Use mantido via ADR-023. Demais itens mantidos.
+- Item 6 (escopo): paridade completa com o fork (decisão 8). Computer Use segue ADR-023. A exclusão de marketplace, conectores e remote desktop fica revogada.
 
 ## Consequências
 
 - O monorepo passa a conter código de terceiros com licença restritiva. Isso precisa de registro no `NOTICE` do repositório e de decisão jurídica antes de qualquer distribuição comercial. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
-- O import do fork local (trabalho não commitado) deve ser feito com backup prévio e sem reset do diretório de origem.
+- Paridade total com o fork exige manter os modos de maior risco como política configurável, e não como remoção. Isso aumenta a superfície de controle que precisa de teste (M64 §13).
+- Dois armazenamentos: o do runtime e o da plataforma. Sincronização entre eles só por API e eventos, nunca por acesso direto.
+- Atualizações do fork custam uma rodada de testes de contrato. Em troca, a plataforma não é afetada por mudanças do upstream sem passar pela CI.
 - M64 passa a ser o contrato de barramento e identidade deste runtime.
 
 ## Fora de escopo deste ADR
