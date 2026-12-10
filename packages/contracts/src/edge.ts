@@ -12,3 +12,16 @@ export const edgePairingClaimedSchema = z.object({
     status: z.enum(["pending", "enrolled", "disabled"]),
   }).passthrough(),
 });
+
+// Public announce/status routes used by the appliance itself (no session).
+export const edgeAnnounceBodySchema = z.object({ device_key: z.string().uuid() });
+export const edgeAnnouncedSchema = z.object({
+  code: z.string(),
+  poll_token: z.string(),
+  expires_at: z.string(),
+});
+export const edgeAnnounceStatusSchema = z.object({
+  status: z.enum(["waiting", "expired", "claimed"]),
+  device_id: z.string().uuid().optional(),
+  coproperty_id: z.string().uuid().optional(),
+});

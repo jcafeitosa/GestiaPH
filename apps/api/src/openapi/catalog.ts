@@ -6,7 +6,13 @@ import { councilDashboardSummarySchema } from "@gestiaph/contracts/council";
 import { approvalsListSchema, rendicionStatusSchema } from "@gestiaph/contracts/governance";
 import { commonAreasListSchema, reservationsListSchema } from "@gestiaph/contracts/reservations";
 import { workTasksListSchema } from "@gestiaph/contracts/workforce";
-import { edgePairingClaimBodySchema, edgePairingClaimedSchema } from "@gestiaph/contracts/edge";
+import {
+  edgeAnnounceBodySchema,
+  edgeAnnouncedSchema,
+  edgeAnnounceStatusSchema,
+  edgePairingClaimBodySchema,
+  edgePairingClaimedSchema,
+} from "@gestiaph/contracts/edge";
 import { securityIncidentsListSchema } from "@gestiaph/contracts/security";
 import {
   nasApiKeyRotatedSchema,
@@ -318,11 +324,15 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     access: "public",
     tag: "security",
     summary: "Announce an edge appliance and receive a pairing code",
+    body: edgeAnnounceBodySchema,
+    response: edgeAnnouncedSchema,
+    successStatus: 201,
   },
   "GET /v1/edge/announce/status": {
     access: "public",
     tag: "security",
     summary: "Poll the pairing status of an announced edge appliance",
+    response: edgeAnnounceStatusSchema,
   },
   "POST /v1/seguridad/video/pairing/claim": {
     access: "tenant",
