@@ -172,7 +172,7 @@ Decididas pelo coordenador como CEO delegado, em 2026-12-10, por delegação de 
 | D-E4 | Tabelas L0 usam prefixo `platform_` e não têm RLS por `coproperty_id`, mas não guardam dado pessoal de residente. Leitura de tenant só por sessão de suporte. | Sec. 6 | aceita |
 | D-E5 | Sessão de suporte: TTL máximo de 4 h, sem renovação silenciosa (nova sessão exige novo motivo). | `dashboard-plataforma-saas.md` §2 (4 h); renovação decidida aqui | aceita; prazo jurídico [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] |
 | D-E6 | Módulos L0 novos recebem **M59–M63**. Os IDs M54–M58 ficam com as propostas do PR #91 (concorrência). | `docs/specs/propostas/README.md`; PR #91 | aceita |
-| D-E7 | Cascas `/plataforma/*` usam a estrutura do bloco shadcn `dashboard-01` (barra lateral, cabeçalho, cartões). Enquanto o shadcn não estiver na `main` (PRs #81/#82/#84), usam-se os primitivos locais com a mesma estrutura; a troca é mecânica. | Padrão do projeto (UI); estado da `main` | aceita |
+| D-E7 | Cascas `/plataforma/*` usam os componentes shadcn já na `main` (`AppShell`, `PageHeader`, `StateMessage`, `Card`) e a barra lateral derivada do registro de rotas. Não há layout paralelo. | Padrão do projeto (UI); estado da `main` após o merge de `beb78c9` | aceita |
 | D-E8 | Jurídico L0 entra em M34. RH interno da GestiaPH fica fora do produto. | Escopo; `catalogo-modulos.md` (M34) | aceita |
 | D-E9 | As faturas de assinatura que a GestiaPH emite a seus clientes são documentos fiscais da GestiaPH (FE). Fluxo e obrigações em M60. | Ley 1581/DIAN fora desta decisão; regra fiscal em M60 | aceita; regra fiscal [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] |
 | D-E10 | Mesa L0 (M33 nível L0) atende o cliente administrador, não o residente. Residente fala com o SAC do conjunto. | `modulo-atencion-sac-multinivel.md` | aceita |
@@ -197,7 +197,7 @@ Qualquer parecer sobre retenção de dados pessoais de residentes em logs L0 seg
 ## 9. Estado e entrega
 
 - Documentos: este arquivo; módulos M59–M63 em `docs/specs/modulos/`; linhas no catálogo em `docs/programa/catalogo-modulos.md` (seção "Plataforma L0").
-- Código: árvore `/plataforma/*` e cascas de dashboard em `apps/web/src/platform/` (ver PR desta entrega). Nenhuma consulta de dados. Nenhum endpoint L0 novo.
+- Código: árvore `/plataforma/*` como entradas do registro `apps/web/src/features/plataforma/routes.ts`, com cascas em `pages/PlataformaAreaPage.tsx` e a lista de áreas em `areas.ts`. Nenhuma consulta de dados. Nenhum endpoint L0 novo. A página `/plataforma` já existente (copropiedades e sessões de suporte) permanece.
 - Dependências: role guard real depende de PR #90 (login único e redirecionamento) e PR #102 (papéis L0). Dados reais dependem de G-TENANT e G-PLATFORM-ADMIN.
 - Fora desta entrega: migrations L0, endpoints de administração, sessão de suporte de UI, tudo que depende de decisão `pendente CEO`.
 

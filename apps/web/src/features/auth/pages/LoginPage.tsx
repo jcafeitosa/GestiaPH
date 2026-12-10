@@ -1,0 +1,175 @@
+import { useState, type FormEvent } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { authClient } from "@/auth/client.ts";
+import { FormField } from "@/components/app/FormField.tsx";
+import { SubmitButton } from "@/components/app/SubmitButton.tsx";
+import { Alert, AlertDescription } from "@/ui/alert.tsx";
+import { Button } from "@/ui/button.tsx";
+import { Input } from "@/ui/input.tsx";
+import { safeNext } from "../safe-next.ts";
+import { authStrings } from "../strings.ts";
+import { verificationCallbackUrl } from "../verification.ts";
+
+const t = authStrings.signIn;
+
+type ResendState = "idle" | "pending" | "done" | "error";
+
+export default function LoginPage() {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const next = safeNext(params.get("next"));
+  const verified = params.get("verificado") === "1";
+  const linkError = params.get("error");
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [unverified, setUnverified] = useState(false);
+  const [resend, setResend] = useState<ResendState>("idle");
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setUnverified(false);
+    setPending(true);
+    try {
+      const { error: authError } = await authClient.signIn.email({
+        email: email.trim(),
+        password,
+      });
+      if (authError) {
+        // The API answers 403 while the account's email is not verified yet.
+        if (authError.status === 403) setUnverified(true);
+        else setError(t.error);
+        return;
+      }
+      setPassword("");
+      navigate(next, { replace: true });
+    } catch {
+      setError(t.error);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function onResend() {
+    setResend("pending");
+    try {
+      const { error: authError } = await authClient.sendVerificationEmail({
+        email: email.trim(),
+        callbackURL: verificationCallbackUrl(params.get("next")),
+      });
+      setResend(authError ? "error" : "done");
+    } catch {
+      setResend("error");
+    }
+  }
+
+  const showResend = unverified || linkError === "TOKEN_EXPIRED" || linkError === "INVALID_TOKEN";
+
+  return (
+    <div className="grid gap-6">
+      <header className="grid gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
+        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
+      </header>
+
+      {verified && (
+        <p role="status" className="rounded-md bg-status-success-bg p-3 text-sm text-status-success">
+          {t.verified}
+        </p>
+      )}
+      {linkError === "TOKEN_EXPIRED" && (
+        <Alert variant="destructive">
+          <AlertDescription>{t.linkExpired}</AlertDescription>
+        </Alert>
+      )}
+      {linkError === "INVALID_TOKEN" && (
+        <Alert variant="destructive">
+          <AlertDescription>{t.linkInvalid}</AlertDescription>
+        </Alert>
+      )}
+
+      <form className="grid gap-4" onSubmit={onSubmit} noValidate>
+        <FormField id="login-email" label={t.email}>
+          {(control) => (
+            <Input
+              {...control}
+              type="email"
+              autoComplete="username"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          )}
+        </FormField>
+        <FormField id="login-password" label={t.password}>
+          {(control) => (
+            <Input
+              {...control}
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          )}
+        </FormField>
+
+        {error && (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+        {unverified && (
+          <Alert>
+            <AlertDescription>{t.unverified}</AlertDescription>
+          </Alert>
+        )}
+
+        <SubmitButton
+          pending={pending}
+          done={false}
+          pendingLabel={t.pending}
+          doneLabel={t.submit}
+          disabled={pending}
+        >
+          {t.submit}
+        </SubmitButton>
+      </form>
+
+      {showResend && (
+        <div className="grid gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onResend}
+            disabled={!email.trim() || resend === "pending"}
+          >
+            {resend === "pending" ? t.resendPending : t.resend}
+          </Button>
+          {resend === "done" && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t.resendDone}
+            </p>
+          )}
+          {resend === "error" && (
+            <p role="alert" className="text-sm text-destructive">
+              {t.resendError}
+            </p>
+          )}
+        </div>
+      )}
+
+      <nav className="grid gap-2 text-sm">
+        <Link to="/recuperar" className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline">
+          {t.forgot}
+        </Link>
+        <Link to="/cadastro" className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline">
+          {t.goSignUp}
+        </Link>
+      </nav>
+    </div>
+  );
+}

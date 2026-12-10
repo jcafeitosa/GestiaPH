@@ -14,6 +14,23 @@ import { activeCopropertyBodySchema } from "@gestiaph/contracts/tenant";
 import { isDevAuthEnabled, resolveUserIdFromRequest } from "./auth-dev.ts";
 import type { ActiveCopropertySession, CopropertyRole, TenantContext } from "./types.ts";
 import { clientIp, recordAccessAudit } from "./audit.ts";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+// better-auth does not export its package.json, so resolve its entry and walk up to the package root.
+const betterAuthVersion: string = (() => {
+  let dir = dirname(Bun.resolveSync("better-auth", import.meta.dir));
+  for (;;) {
+    const manifest = join(dir, "package.json");
+    if (existsSync(manifest)) {
+      const pkg = JSON.parse(readFileSync(manifest, "utf8")) as { name?: string; version?: string };
+      if (pkg.name === "better-auth" && pkg.version) return pkg.version;
+    }
+    const parent = dirname(dir);
+    if (parent === dir) throw new Error("better-auth package.json not found");
+    dir = parent;
+  }
+})();
 
 /**
  * GET /v1/session/memberships. Dev auth reads the in-memory store. Production requires a Better Auth session and
@@ -196,7 +213,7 @@ function tenantBase(ctx: TenantContext, active: ActiveCopropertySession | null) 
 export function handleDevAuthStatus(): Response {
   return Response.json({
     dev_auth: true,
-    better_auth: "e0_2_scaffold",
+    better_auth: betterAuthVersion,
   });
 }
 

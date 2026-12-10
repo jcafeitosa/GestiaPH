@@ -1,130 +1,68 @@
-import { lazy, Suspense, type ComponentType } from "react";
-import { NavLink, Route, Routes } from "react-router-dom";
-import { AccountBar, AuthGate } from "./auth/AuthGate.tsx";
+import { lazy, Suspense } from "react";
+import { MotionConfig } from "motion/react";
+import { Outlet, Route, Routes } from "react-router-dom";
+import { AuthGate } from "./auth/AuthGate.tsx";
+import { AppShell } from "./components/app/AppShell.tsx";
+import { AuthLayout } from "./components/app/AuthLayout.tsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
-import { esCO } from "./locales/es-CO.ts";
-import { PlatformLayout } from "./platform/PlatformLayout.tsx";
-import { PlatformAreaPage, PlatformHomePage } from "./platform/PlatformPages.tsx";
-import { PLATFORM_AREAS } from "./platform/nav.ts";
+import { Skeleton } from "./ui/skeleton.tsx";
+import { featureRoutes } from "./features/registry.ts";
+import NotFoundPage from "./features/not-found/NotFoundPage.tsx";
 
-// Each page module exports a named component; lazy() needs a default export.
-function lazyNamed<K extends string>(
-  load: () => Promise<Record<K, ComponentType>>,
-  name: K,
-) {
-  return lazy(async () => ({ default: (await load())[name] }));
+// One lazy component per registry route; built once at module load.
+const pages = featureRoutes.map((route) => ({ route, Page: lazy(route.load) }));
+
+function RouteSkeleton() {
+  return (
+    <div className="space-y-4 p-6" aria-hidden="true">
+      <Skeleton className="h-8 w-1/3" />
+      <Skeleton className="h-40 w-full" />
+    </div>
+  );
 }
 
-const HomePage = lazyNamed(() => import("./pages/HomePage.tsx"), "HomePage");
-const LoginPage = lazyNamed(() => import("./pages/auth/LoginPage.tsx"), "LoginPage");
-const SignUpPage = lazyNamed(() => import("./pages/auth/SignUpPage.tsx"), "SignUpPage");
-const ConsejoPage = lazyNamed(() => import("./pages/ConsejoPage.tsx"), "ConsejoPage");
-const ConsejoAprobacionesPage = lazyNamed(
-  () => import("./pages/ConsejoAprobacionesPage.tsx"),
-  "ConsejoAprobacionesPage",
-);
-const ConsejoCalendarioPage = lazyNamed(
-  () => import("./pages/ConsejoCalendarioPage.tsx"),
-  "ConsejoCalendarioPage",
-);
-const ConsejoFinanzasPage = lazyNamed(
-  () => import("./pages/ConsejoFinanzasPage.tsx"),
-  "ConsejoFinanzasPage",
-);
-const AdminPage = lazyNamed(() => import("./pages/AdminPage.tsx"), "AdminPage");
-const AdminReservasPage = lazyNamed(
-  () => import("./pages/AdminReservasPage.tsx"),
-  "AdminReservasPage",
-);
-const AdminTareasPage = lazyNamed(
-  () => import("./pages/AdminTareasPage.tsx"),
-  "AdminTareasPage",
-);
-const PorteriaPage = lazyNamed(() => import("./pages/PorteriaPage.tsx"), "PorteriaPage");
-
 export function App() {
-  const t = esCO.nav;
   return (
-    <div className="app-layout">
-      <header className="app-header">
-        <p className="brand">{esCO.brand}</p>
-        <nav aria-label={t.main}>
-          <NavLink
-            to="/"
-            end
-            className={({ isActive }) =>
-              isActive ? "nav-link nav-link--active" : "nav-link"
-            }
-          >
-            {t.home}
-          </NavLink>
-          <NavLink
-            to="/consejo"
-            className={({ isActive }) =>
-              isActive ? "nav-link nav-link--active" : "nav-link"
-            }
-          >
-            {t.consejo}
-          </NavLink>
-          <NavLink
-            to="/admin"
-            className={({ isActive }) =>
-              isActive ? "nav-link nav-link--active" : "nav-link"
-            }
-          >
-            {t.admin}
-          </NavLink>
-          <NavLink
-            to="/porteria"
-            className={({ isActive }) =>
-              isActive ? "nav-link nav-link--active" : "nav-link"
-            }
-          >
-            {t.porteria}
-          </NavLink>
-        </nav>
-        <AccountBar />
-      </header>
-      <main id="main-content">
-        <ErrorBoundary>
-          <Suspense fallback={<p role="status">{esCO.common.loading}</p>}>
+    <MotionConfig reducedMotion="user">
+      <ErrorBoundary>
+        <Suspense fallback={<RouteSkeleton />}>
           <Routes>
-            <Route path="/entrar" element={<LoginPage />} />
-            <Route path="/cadastro" element={<SignUpPage />} />
+            {pages
+              .filter(({ route }) => route.access === "public")
+              .map(({ route, Page }) => (
+                <Route
+                  key={route.path}
+                  path={route.path}
+                  element={
+                    <AuthLayout>
+                      <Page />
+                    </AuthLayout>
+                  }
+                />
+              ))}
             <Route
-              path="*"
               element={
                 <AuthGate>
-                  <Suspense fallback={<p role="status">{esCO.common.loading}</p>}>
-                    <Routes>
-                      <Route path="/" element={<HomePage />} />
-                      <Route path="/consejo" element={<ConsejoPage />} />
-                      <Route path="/consejo/aprobaciones" element={<ConsejoAprobacionesPage />} />
-                      <Route path="/consejo/calendario" element={<ConsejoCalendarioPage />} />
-                      <Route path="/consejo/finanzas" element={<ConsejoFinanzasPage />} />
-                      <Route path="/admin" element={<AdminPage />} />
-                      <Route path="/admin/reservas" element={<AdminReservasPage />} />
-                      <Route path="/admin/tareas" element={<AdminTareasPage />} />
-                      <Route path="/porteria" element={<PorteriaPage />} />
-                      <Route path="/plataforma" element={<PlatformLayout />}>
-                        <Route index element={<PlatformHomePage />} />
-                        {PLATFORM_AREAS.map((area) => (
-                          <Route
-                            key={area.id}
-                            path={area.path.slice("/plataforma/".length)}
-                            element={<PlatformAreaPage area={area} />}
-                          />
-                        ))}
-                      </Route>
-                    </Routes>
-                  </Suspense>
+                  <AppShell>
+                    <ErrorBoundary>
+                      <Suspense fallback={<RouteSkeleton />}>
+                        <Outlet />
+                      </Suspense>
+                    </ErrorBoundary>
+                  </AppShell>
                 </AuthGate>
               }
-            />
+            >
+              {pages
+                .filter(({ route }) => route.access === "app")
+                .map(({ route, Page }) => (
+                  <Route key={route.path} path={route.path} element={<Page />} />
+                ))}
+              <Route path="*" element={<NotFoundPage />} />
+            </Route>
           </Routes>
-          </Suspense>
-        </ErrorBoundary>
-      </main>
-    </div>
+        </Suspense>
+      </ErrorBoundary>
+    </MotionConfig>
   );
 }

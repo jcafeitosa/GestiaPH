@@ -273,7 +273,7 @@ Evidência (path:line), sem presumir a existência de nada fora da lista:
 | Persistência parcial | `store.ts:67`, `:334`, `:342`; `schema.ts:634` | Existe, em Postgres com RLS |
 | Schema | [security.ts](../../../packages/contracts/src/security.ts) L3–21 | Existe, só leitura |
 | Teste E2E de criação | [e2-operations-slice.test.ts](../../../apps/api/src/modules/e2-operations-slice.test.ts) L98–115 | Existe (porteria cria, espera 201) |
-| Frontend | [PorteriaPage.tsx](../../../apps/web/src/pages/PorteriaPage.tsx) L24–39, L63, L76–83 | Existe; sem rondas, pânico ou KPI |
+| Frontend | [PorteriaPage.tsx](../../../apps/web/src/features/porteria/pages/PorteriaPage.tsx) L24–39, L63, L76–83 | Existe; sem rondas, pânico ou KPI |
 | Cliente API | [operations.ts](../../../apps/web/src/api/operations.ts) L44–54 | Existe |
 | Textos | [es-CO.ts](../../../apps/web/src/locales/es-CO.ts) L93–95 | "Seguridad e incidentes (M21)" |
 | Tabela de incidentes | `apps/api/db/migrations/` | Não existe |
