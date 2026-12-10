@@ -85,6 +85,13 @@ import {
   handleStartRun,
 } from "./modules/platform/onboarding.ts";
 import {
+  handleHealth,
+  handleMoveIncident,
+  handleOpenIncident,
+  handleRetryJob,
+  handleSetFlag,
+} from "./modules/platform/ops.ts";
+import {
   handleCreatePerson,
   handleCreateUnit,
   handleListPersons,
@@ -298,6 +305,11 @@ export function createApp() {
     .post("/v1/platform/onboarding/runs/:id/checklist/:item", async ({ request, params }) =>
       handleChecklistItem(request, params.id, params.item))
     .post("/v1/platform/onboarding/runs/:id/ready", async ({ request, params }) => handleReady(request, params.id))
+    .get("/v1/platform/ops/health", async ({ request }) => handleHealth(request))
+    .post("/v1/platform/ops/incidents", async ({ request }) => handleOpenIncident(request))
+    .patch("/v1/platform/ops/incidents/:id", async ({ request, params }) => handleMoveIncident(request, params.id))
+    .patch("/v1/platform/ops/flags/:key", async ({ request, params }) => handleSetFlag(request, params.key))
+    .post("/v1/platform/ops/jobs/:code/retry", async ({ request, params }) => handleRetryJob(request, params.code))
     .get("/v1/platform/clients", async ({ request }) => handleListClients(request))
     .get("/v1/platform/clients/:id", async ({ request, params }) => handleGetClient(request, params.id))
     .post("/v1/platform/clients/:id/suspend", async ({ request, params }) => handleSuspendClient(request, params.id))
