@@ -1,6 +1,7 @@
 import { type FormEvent, type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 import { CheckCircle2, Clock, FileText, ShieldAlert } from "lucide-react";
+import { Plus } from "lucide-react";
 import { ApiError, errorMessage } from "@/api/client.ts";
 import { useActiveMembership } from "@/auth/session.ts";
 import { type DataColumn, DataTable } from "@/components/app/DataTable.tsx";
@@ -17,7 +18,7 @@ import { cn } from "@/lib/utils.ts";
 import { esCO } from "@/locales/es-CO.ts";
 import { administracionEs } from "@/locales/es-CO/administracion.ts";
 import { Alert, AlertDescription } from "@/ui/alert.tsx";
-import { buttonVariants } from "@/ui/button.tsx";
+import { Button, buttonVariants } from "@/ui/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/ui/card.tsx";
 import { Input } from "@/ui/input.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select.tsx";
@@ -41,6 +42,12 @@ const PQRS_STATUSES: readonly PqrsStatus[] = ["open", "in_progress", "closed"];
 const SAC_STATUSES: readonly SacTicket["status"][] = ["open", "escalated"];
 const DEFAULT_PQRS_TYPE = "PQRS-PET";
 const MIN_SUBJECT_LENGTH = 3;
+
+/** Panel views, in render order. The role decides which are offered. */
+type AdminDashboardTab = "resumen" | "pqrs" | "sac";
+
+/** Anchor of the radicación form, so a quick action can scroll to it inside the same tab. */
+const CREATE_FORM_ID = "admin-pqrs-create-form";
 
 const page = administracionEs.page;
 const kpi = administracionEs.kpi;
@@ -341,6 +348,13 @@ export default function AdminPage() {
   const canCreatePqrs = hasAnyRole(roles, PQRS_CREATE_ROLES);
   const hasContent = canReadPqrs || canReadSac || canCreatePqrs;
 
+  // Tabs follow what the role may see, so the first available tab is always the default.
+  const tabs = [
+    canReadPqrs && "resumen",
+    canReadPqrs && "pqrs",
+    canReadSac && "sac",
+  ].filter((tab): tab is AdminDashboardTab => tab !== false);
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={page.title} description={page.description} />
@@ -353,28 +367,48 @@ export default function AdminPage() {
       ) : (
         <>
           {(canReadPqrs || canReadSac) && (
-            <KpiGrid>
-              {canReadPqrs && <PqrsKpis />}
-              {canReadSac && <SacKpi />}
-            </KpiGrid>
+            <DashboardGrid>
+              <DashboardItem span={3}>{canReadPqrs && <PqrsStats />}</DashboardItem>
+              <DashboardItem span={3}>{canReadSac && <SacStat />}</DashboardItem>
+            </DashboardGrid>
           )}
 
-          <div className="grid gap-6 lg:grid-cols-3 lg:items-start">
-            {canCreatePqrs && (
-              <div className="lg:col-span-1">
-                <CreatePqrsCard />
-              </div>
-            )}
-            <div
-              className={cn(
-                "flex min-w-0 flex-col gap-6",
-                canCreatePqrs ? "lg:col-span-2" : "lg:col-span-3",
+          {tabs.length > 0 && (
+            <Tabs defaultValue={tabs[0]} className="grid gap-4">
+              <TabsList aria-label={dash.tabsLabel}>
+                {tabs.map((tab) => (
+                  <TabsTrigger key={tab} value={tab}>
+                    {dash.tabs[tab]}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+
+              {tabs.includes("resumen") && (
+                <TabsContent value="resumen" className="grid gap-4">
+                  <QuickActions canCreate={canCreatePqrs} canExport={canReadPqrs} createFormId={CREATE_FORM_ID} />
+                  {canReadSac && <SacStatusChart />}
+                  <PqrsCharts />
+                  {canCreatePqrs && (
+                    <div id={CREATE_FORM_ID}>
+                      <CreatePqrsCard />
+                    </div>
+                  )}
+                </TabsContent>
               )}
-            >
-              {canReadPqrs && <PqrsSection />}
-              {canReadSac && <SacSection />}
-            </div>
-          </div>
+
+              {tabs.includes("pqrs") && (
+                <TabsContent value="pqrs">
+                  <PqrsSection />
+                </TabsContent>
+              )}
+
+              {tabs.includes("sac") && (
+                <TabsContent value="sac">
+                  <SacSection />
+                </TabsContent>
+              )}
+            </Tabs>
+          )}
         </>
       )}
     </div>
