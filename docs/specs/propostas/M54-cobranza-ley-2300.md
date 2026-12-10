@@ -54,7 +54,7 @@ Jurisdição: `CO`. A regra de horário e frequência vem de tabela por país, n
 - US-2: Como asesor, quero o registro completo de cada contato, para defender a cobrança ante queja ou SIC.
 - US-3: Como residente, quero que a cobrança respeite meus horários e que eu possa registrar acuerdo de pago.
 - RN-1: Nenhum envio de cobrança é gerado fora de `collection_contact_rules` vigente para `country_code` e canal. Regra ausente = envio bloqueado (fail closed).
-- RN-2: Janela de contato, dias permitidos e frequência máxima são dados da regra, com fonte citada. Valores hoje: `[PENDENTE-ASESOR]`.
+- RN-2: Janela de contato, dias permitidos e frequência máxima são dados da regra, com fonte citada. Valores provisórios (Ley 2300, art. 3): L-V 7:00 a 19:00, sábado 8:00 a 15:00, sem domingo nem festivo, um contato por dia, e não mais de um canal por semana após contato direto. Visitas ao domicílio ou ao trabalho ficam proibidas (art. 6).
 - RN-3: Cada tentativa, enviada ou bloqueada, gera `collection_contact_log` com motivo. Registros não são editáveis (append-only).
 - RN-4: Quando existe acuerdo de pago vigente ou reclamo aberto, o envio automático de cobrança é suspenso para aquela unidade.
 - RN-5: Plantilla sem aprovação vigente não pode ser usada. Versão usada é gravada no registro.
@@ -135,17 +135,17 @@ Decisões:
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | Janela de contato, dias e frequência por canal | Ley 2300 (texto oficial) | pendente asesor |
-| D-2 | Opt-out e prevalência de acuerdo de pago sobre cobrança automática | Ley 2300 | pendente asesor |
-| D-3 | Canal WhatsApp permitido para cobrança | G-LEGAL-WHATSAPP | pendente asesor |
-| D-4 | Retenção do registro de contatos | Prescrição e queja | pendente asesor |
+| D-1 | Janela de contato: L-V 7:00 a 19:00; sábado 8:00 a 15:00; sem domingo nem festivo; no máximo um contato por dia | Ley 2300, art. 3 (texto oficial, [Normograma DIAN](https://normograma.dian.gov.co/dian/compilacion/docs/ley_2300_2023.htm)) | **resolvido provisoriamente** (CEO delegado, 2026-12-10). Fora da janela só com autorização expressa posterior ao contrato (art. 3, parágrafo). Confirmação formal: `[PENDENTE-ASESOR]` |
+| D-2 | Opt-out e prevalência de acordo de pagamento | Ley 2300, art. 3 e art. 5, par. 2 | **resolvido provisoriamente**: opt-out respeitado a qualquer momento; acordo de pagamento vigente suspende a cobrança automática (RN-4). Confirmação: `[PENDENTE-ASESOR]` |
+| D-3 | Canal WhatsApp para cobrança | Ley 2300, art. 2 (só canais que o consumidor autoriza, informados antes) | **resolvido provisoriamente**: WhatsApp só com autorização prévia e registrada por canal. Sem autorização, bloqueado. Confirmação: `[PENDENTE-ASESOR]` |
+| D-4 | Retenção do registro de contatos | Lei 1581/2012 (finalidade) e prazo de prescrição | **resolvido provisoriamente**: conservar 5 anos desde o último movimento da obligação. Prazo a confirmar: `[PENDENTE-ASESOR]` |
 | D-5 | Entra cobrança automática ou só manual no GA | Produto | aceita CEO (delegado, 2026-12-10): no GA só cobrança manual dentro da janela; automática depois do parecer de D-1 a D-3 |
 
 Objeções do Crítico: C-1 (ver seção 11, linha Crítico).
 
 ## 12. Perguntas abertas
 
-- Q-1 (asesor): quais são exatamente as franjas horarias, dias e frequência permitidas para cobrança por teléfono, SMS, e-mail e WhatsApp, e se a regra vale para administradora que cobra em nome do conjunto? `[PENDENTE-ASESOR]`
+- Q-1 (asesor, não bloqueante): confirmar que a Ley 2300 se aplica às cuotas de administración (relação regida pela Ley 675) e que a administradora que cobra em nome do conjunto está sujeita às mesmas janelas. Enquanto isso, o sistema aplica as janelas por padrão (conservador). `[PENDENTE-ASESOR]`
 - Q-2 (asesor): quando um deudor pode pedir que não seja contactado, e qual é o efeito sobre a administradora?
 - Q-3 (CEO): cobrança automática entra no GA ou só cobrança manual com checagem? (D-5)
 

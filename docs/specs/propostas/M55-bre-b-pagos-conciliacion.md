@@ -1,6 +1,6 @@
 # M55 Pagos y conciliación por Bre-B: spec técnica (rascunho)
 
-Estado de preparação: `documentado`. Não é `pronto`: decisões CEO fechadas em 2026-12-10 (CEO delegado); D-4 de asesor segue aberta e Q-1 (CTO) bloqueia desenho.
+Estado de preparação: `documentado`. Não é `pronto`: decisões CEO fechadas em 2026-12-10 (CEO delegado); D-4 de asesor resolvida provisoriamente; Q-1 respondida (ver seção 12).
 Estado de evidência: `spec-only`.
 Estende: M9 (pagos en línea), M35 (finanzas y conciliación), M8 (cartera).
 
@@ -128,14 +128,14 @@ Decisões:
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
 | D-1 | Bre-B entra no backlog como fase de M9 | Reanálisis, pergunta 1 | aceita CEO (delegado, 2026-12-10), condicionada a Q-1 |
-| D-2 | Procesador de Bre-B | G-PAY | aceita CEO (delegado): Wompi se a API expuser Bre-B; senão, nova decisão após Q-1 |
+| D-2 | Procesador de Bre-B | G-PAY | **revisada (CEO delegado, 2026-12-10)**: a documentação oficial de Wompi cobre Bre-B só para **desembolsos** (`POST /v2/payouts`, resolução de chave `GET /v2/breb/keys/resolve`, webhooks `transaction.updated` e `payout.updated` assinados). **Cobrança Bre-B não está documentada.** Decisão: M55 se divide em M55-A (desembolsos Bre-B via Wompi) e M55-B (cobrança Bre-B, pendente de procesador com API de cobrança documentada). M55-B não bloqueia M9 v1. Fonte: [guia Wompi Bre-B](https://docs.wompi.co/en/docs/colombia/guia-integracion-breb/) |
 | D-3 | Comisión e quem paga | CFO | aceita CEO (delegado): comissão não é repassada ao residente na v1; valor a cotizar com CFO |
 | D-4 | Retenção de transações e de llaves | Fiscal e DP | pendente asesor |
 | D-5 | Llave de recaudo por conjunto ou por unidad | Producto | aceita CEO (delegado): llave do conjunto com referência por unidad |
 
 ## 12. Perguntas abertas
 
-- Q-1 (CTO): Wompi u otro procesador expone Bre-B por API para cobro y para conciliación? Prazo: antes de qualquer desenho.
+- Q-1 (CTO): **respondida pela documentação oficial de Wompi**: Bre-B só para desembolsos. Ação: avaliar procesador com API de cobrança Bre-B documentada (não bloqueia M9 v1).
 - Q-2 (CFO): cotizar a comissão do procesador e confirmar que não é repassada ao residente (D-3, valor pendente).
 - Q-3 (asesor): requisitos de recibo e de retenção para pagos inmediatos. `[PENDENTE-ASESOR]`
 
@@ -158,7 +158,7 @@ Decisões:
 
 | ID | Tarefa | Épica | Gate |
 | --- | --- | --- | --- |
-| M55-1 | Confirmar API Bre-B no procesador (Q-1) | — | G-PAY |
+| M55-1 | Avaliar procesador com API de cobrança Bre-B (Q-1, não bloqueante) | — | G-PAY |
 | M55-2 | Modelo de intents, settlements y cola | E3 | G-TENANT |
 | M55-3 | Webhook con assinatura e idempotência (T-2, T-5) | E3 | G-PAY |
 | M55-4 | Conciliação automática y cola manual (T-1) | E4 | G-FIN-RECON |
