@@ -5,7 +5,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { classifyRoute, CRITICAL_ACTIONS } from "./critical-actions.ts";
+import { classifyRoute, CRITICAL_ACTIONS, READ_ROUTES } from "./critical-actions.ts";
 
 const APP_SOURCE = readFileSync(fileURLToPath(new URL("../app.ts", import.meta.url)), "utf8");
 const SRC_ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -113,6 +113,21 @@ describe("critical actions inventory", () => {
     }
     const duplicates = [...seen].filter(([, count]) => count > 1).map(([k]) => `${k} is listed more than once.`);
     expect(duplicates).toEqual([]);
+  });
+
+  test("M3: explicit read classifications point at registered GET routes and carry a reason", () => {
+    const getRoutes = new Set([...APP_SOURCE.matchAll(/\.get\(\s*"([^"]+)"/g)].map(([, path = ""]) => path));
+    const problems = READ_ROUTES.flatMap((entry) => {
+      const label = `GET ${entry.path} (${entry.action})`;
+      const out: string[] = [];
+      if (!getRoutes.has(entry.path)) out.push(`${label} has no matching GET route in apps/api/src/app.ts.`);
+      if (entry.reason.trim().length === 0) out.push(`${label} has no reason.`);
+      if (entry.classification === "critical" && entry.signals.length === 0) out.push(`${label} is critical but lists no signals.`);
+      return out;
+    });
+    expect(problems).toEqual([]);
+    expect(READ_ROUTES.find((entry) => entry.path === "/v1/patrimonio/export/inventory.csv")?.classification).toBe("critical");
+    expect(READ_ROUTES.find((entry) => entry.path === "/v1/patrimonio/reports/summary")?.classification).toBe("routine");
   });
 
   test("classifyRoute finds a route by method and path", () => {

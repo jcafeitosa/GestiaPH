@@ -151,6 +151,23 @@ import {
   handleSubmitReview,
 } from "./modules/documents/handlers.ts";
 import { handleCreateNasDevice, handleRotateNasApiKey, handleRotateRadiusSecret } from "./modules/wifi/nas-handlers.ts";
+import {
+  handleAlerts as handlePatrimonioAlerts,
+  handleCreateAsset as handleCreatePatrimonioAsset,
+  handleDecommissionAsset,
+  handleExportInventory,
+  handleGetAsset as handleGetPatrimonioAsset,
+  handleLinkDocument,
+  handleLinkWorkTask,
+  handleListActivity,
+  handleListAssets as handleListPatrimonioAssets,
+  handleListDocumentLinks,
+  handleListWorkLinks,
+  handlePatchAsset,
+  handleSummaryReport,
+  handleUnlinkDocument,
+  handleUnlinkWorkTask,
+} from "./modules/patrimonio/handlers.ts";
 
 const wompiConfig = getWompiConfig();
 
@@ -374,6 +391,34 @@ export function createApp() {
     .get("/v1/documents/files/:coproperty_id/:grant_id", async ({ request, params }) =>
       handleFile(request, params.coproperty_id, params.grant_id),
     )
+    // M23 patrimonio y activos (docs/specs/modulos/M23-patrimonio.md §6). Capabilities per role live in patrimonio/rules.ts.
+    .get("/v1/patrimonio/assets", async ({ request }) => runInRequestTx(() => handleListPatrimonioAssets(request)))
+    .post("/v1/patrimonio/assets", async ({ request }) => runInRequestTx(() => handleCreatePatrimonioAsset(request)))
+    .get("/v1/patrimonio/assets/:id", async ({ request, params }) => runInRequestTx(() => handleGetPatrimonioAsset(request, params.id)))
+    .patch("/v1/patrimonio/assets/:id", async ({ request, params }) => runInRequestTx(() => handlePatchAsset(request, params.id)))
+    .post("/v1/patrimonio/assets/:id/decommission", async ({ request, params }) =>
+      runInRequestTx(() => handleDecommissionAsset(request, params.id)),
+    )
+    .get("/v1/patrimonio/assets/:id/activity", async ({ request, params }) => runInRequestTx(() => handleListActivity(request, params.id)))
+    .get("/v1/patrimonio/assets/:id/work-orders", async ({ request, params }) =>
+      runInRequestTx(() => handleListWorkLinks(request, params.id)),
+    )
+    .post("/v1/patrimonio/assets/:id/work-orders", async ({ request, params }) =>
+      runInRequestTx(() => handleLinkWorkTask(request, params.id)),
+    )
+    .post("/v1/patrimonio/assets/:id/work-orders/:link_id/unlink", async ({ request, params }) =>
+      runInRequestTx(() => handleUnlinkWorkTask(request, params.id, params.link_id)),
+    )
+    .get("/v1/patrimonio/assets/:id/documents", async ({ request, params }) =>
+      runInRequestTx(() => handleListDocumentLinks(request, params.id)),
+    )
+    .post("/v1/patrimonio/assets/:id/documents", async ({ request, params }) => runInRequestTx(() => handleLinkDocument(request, params.id)))
+    .delete("/v1/patrimonio/assets/:id/documents/:link_id", async ({ request, params }) =>
+      runInRequestTx(() => handleUnlinkDocument(request, params.id, params.link_id)),
+    )
+    .get("/v1/patrimonio/alerts", async ({ request }) => runInRequestTx(() => handlePatrimonioAlerts(request)))
+    .get("/v1/patrimonio/reports/summary", async ({ request }) => runInRequestTx(() => handleSummaryReport(request)))
+    .get("/v1/patrimonio/export/inventory.csv", async ({ request }) => runInRequestTx(() => handleExportInventory(request)))
     .get("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleListOncallContacts(request)))
     .post("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleCreateOncallContact(request)))
     .patch("/v1/oncall-contacts/:id", async ({ request, params }) =>

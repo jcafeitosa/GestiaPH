@@ -5556,6 +5556,3200 @@
         "x-tenant-scoped": true
       }
     },
+    "/v1/patrimonio/alerts": {
+      "get": {
+        "operationId": "getV1PatrimonioAlerts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "outOfService": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "assetCode": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "operational",
+                              "in_maintenance",
+                              "out_of_service",
+                              "decommissioned"
+                            ],
+                            "type": "string"
+                          },
+                          "statusChangedAt": {
+                            "type": "string"
+                          },
+                          "warrantyUntil": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "assetCode",
+                          "name",
+                          "status",
+                          "warrantyUntil",
+                          "statusChangedAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "recurringMaintenance": {
+                      "description": "In maintenance with 3 or more entries in the last 12 months (D-10).",
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "assetCode": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "operational",
+                              "in_maintenance",
+                              "out_of_service",
+                              "decommissioned"
+                            ],
+                            "type": "string"
+                          },
+                          "statusChangedAt": {
+                            "type": "string"
+                          },
+                          "warrantyUntil": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "assetCode",
+                          "name",
+                          "status",
+                          "warrantyUntil",
+                          "statusChangedAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "warranty": {
+                      "description": "Warranty ends within 60 days (D-10).",
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "assetCode": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "operational",
+                              "in_maintenance",
+                              "out_of_service",
+                              "decommissioned"
+                            ],
+                            "type": "string"
+                          },
+                          "statusChangedAt": {
+                            "type": "string"
+                          },
+                          "warrantyUntil": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "assetCode",
+                          "name",
+                          "status",
+                          "warrantyUntil",
+                          "statusChangedAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "warranty",
+                    "recurringMaintenance",
+                    "outOfService"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "List warranty, recurring-maintenance and out-of-service alerts",
+        "tags": [
+          "patrimonio"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "staff"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/patrimonio/assets": {
+      "get": {
+        "operationId": "getV1PatrimonioAssets",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "enum": [
+                "vertical_transport",
+                "hvac",
+                "electrical",
+                "hydraulic",
+                "pumping",
+                "furniture",
+                "security_cctv",
+                "fencing",
+                "gym_equipment",
+                "other"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "operational",
+                "in_maintenance",
+                "out_of_service",
+                "decommissioned"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "assetCode": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "enum": [
+                              "vertical_transport",
+                              "hvac",
+                              "electrical",
+                              "hydraulic",
+                              "pumping",
+                              "furniture",
+                              "security_cctv",
+                              "fencing",
+                              "gym_equipment",
+                              "other"
+                            ],
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "decommissionCouncilApprovalId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "decommissionReason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "decommissionedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "installDate": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "locationZone": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "responsibleStaffId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "status": {
+                            "enum": [
+                              "operational",
+                              "in_maintenance",
+                              "out_of_service",
+                              "decommissioned"
+                            ],
+                            "type": "string"
+                          },
+                          "statusChangedAt": {
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "additionalProperties": false,
+                            "description": "Present only for callers allowed to see values (admin_ph, accountant).",
+                            "properties": {
+                              "acquisitionValueMinor": {
+                                "anyOf": [
+                                  {
+                                    "maximum": 9007199254740991,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Centavos of COP (pesos x 100)."
+                              },
+                              "currencyCode": {
+                                "anyOf": [
+                                  {
+                                    "maxLength": 3,
+                                    "minLength": 3,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "label": {
+                                "const": "referencial",
+                                "type": "string"
+                              },
+                              "usefulLifeMonths": {
+                                "anyOf": [
+                                  {
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "valueRefMinor": {
+                                "anyOf": [
+                                  {
+                                    "maximum": 9007199254740991,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Centavos of COP (pesos x 100)."
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "valueRefMinor",
+                              "acquisitionValueMinor",
+                              "usefulLifeMonths",
+                              "currencyCode"
+                            ],
+                            "type": "object"
+                          },
+                          "vendorId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "warrantyUntil": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "assetCode",
+                          "name",
+                          "category",
+                          "locationZone",
+                          "installDate",
+                          "warrantyUntil",
+                          "status",
+                          "responsibleStaffId",
+                          "vendorId",
+                          "statusChangedAt",
+                          "decommissionedAt",
+                          "decommissionReason",
+                          "decommissionCouncilApprovalId",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "total": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "List common-property assets (values only for admin_ph and accountant)",
+        "tags": [
+          "patrimonio"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "staff",
+          "accountant"
+        ],
+        "x-tenant-scoped": true
+      },
+      "post": {
+        "operationId": "postV1PatrimonioAssets",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "acquisition_value_minor": {
+                    "anyOf": [
+                      {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Centavos of COP (pesos x 100). 150000000 is $1.500.000,00."
+                  },
+                  "asset_code": {
+                    "description": "Unique per coproperty. Stored in upper case, for example ASC-T1-01.",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{1,31}$",
+                    "type": "string"
+                  },
+                  "category": {
+                    "enum": [
+                      "vertical_transport",
+                      "hvac",
+                      "electrical",
+                      "hydraulic",
+                      "pumping",
+                      "furniture",
+                      "security_cctv",
+                      "fencing",
+                      "gym_equipment",
+                      "other"
+                    ],
+                    "type": "string"
+                  },
+                  "install_date": {
+                    "anyOf": [
+                      {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "location_zone": {
+                    "description": "Tower, basement, floor or common zone.",
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "responsible_staff_id": {
+                    "anyOf": [
+                      {
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "useful_life_months": {
+                    "anyOf": [
+                      {
+                        "maximum": 1200,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "value_ref_minor": {
+                    "anyOf": [
+                      {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Centavos of COP (pesos x 100). 150000000 is $1.500.000,00."
+                  },
+                  "vendor_id": {
+                    "anyOf": [
+                      {
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "warranty_until": {
+                    "anyOf": [
+                      {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "asset_code",
+                  "name",
+                  "category",
+                  "location_zone"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "asset": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "assetCode": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "enum": [
+                            "vertical_transport",
+                            "hvac",
+                            "electrical",
+                            "hydraulic",
+                            "pumping",
+                            "furniture",
+                            "security_cctv",
+                            "fencing",
+                            "gym_equipment",
+                            "other"
+                          ],
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "decommissionCouncilApprovalId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "decommissionReason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "decommissionedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "installDate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "locationZone": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "responsibleStaffId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "enum": [
+                            "operational",
+                            "in_maintenance",
+                            "out_of_service",
+                            "decommissioned"
+                          ],
+                          "type": "string"
+                        },
+                        "statusChangedAt": {
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "additionalProperties": false,
+                          "description": "Present only for callers allowed to see values (admin_ph, accountant).",
+                          "properties": {
+                            "acquisitionValueMinor": {
+                              "anyOf": [
+                                {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Centavos of COP (pesos x 100)."
+                            },
+                            "currencyCode": {
+                              "anyOf": [
+                                {
+                                  "maxLength": 3,
+                                  "minLength": 3,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "label": {
+                              "const": "referencial",
+                              "type": "string"
+                            },
+                            "usefulLifeMonths": {
+                              "anyOf": [
+                                {
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "valueRefMinor": {
+                              "anyOf": [
+                                {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Centavos of COP (pesos x 100)."
+                            }
+                          },
+                          "required": [
+                            "label",
+                            "valueRefMinor",
+                            "acquisitionValueMinor",
+                            "usefulLifeMonths",
+                            "currencyCode"
+                          ],
+                          "type": "object"
+                        },
+                        "vendorId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "warrantyUntil": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "assetCode",
+                        "name",
+                        "category",
+                        "locationZone",
+                        "installDate",
+                        "warrantyUntil",
+                        "status",
+                        "responsibleStaffId",
+                        "vendorId",
+                        "statusChangedAt",
+                        "decommissionedAt",
+                        "decommissionReason",
+                        "decommissionCouncilApprovalId",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "asset"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Create a common-property asset (idempotent with Idempotency-Key)",
+        "tags": [
+          "patrimonio"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/patrimonio/assets/{id}": {
+      "get": {
+        "operationId": "getV1PatrimonioAssetsById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "asset": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "assetCode": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "enum": [
+                            "vertical_transport",
+                            "hvac",
+                            "electrical",
+                            "hydraulic",
+                            "pumping",
+                            "furniture",
+                            "security_cctv",
+                            "fencing",
+                            "gym_equipment",
+                            "other"
+                          ],
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "decommissionCouncilApprovalId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "decommissionReason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "decommissionedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "installDate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "locationZone": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "responsibleStaffId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "enum": [
+                            "operational",
+                            "in_maintenance",
+                            "out_of_service",
+                            "decommissioned"
+                          ],
+                          "type": "string"
+                        },
+                        "statusChangedAt": {
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "additionalProperties": false,
+                          "description": "Present only for callers allowed to see values (admin_ph, accountant).",
+                          "properties": {
+                            "acquisitionValueMinor": {
+                              "anyOf": [
+                                {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Centavos of COP (pesos x 100)."
+                            },
+                            "currencyCode": {
+                              "anyOf": [
+                                {
+                                  "maxLength": 3,
+                                  "minLength": 3,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "label": {
+                              "const": "referencial",
+                              "type": "string"
+                            },
+                            "usefulLifeMonths": {
+                              "anyOf": [
+                                {
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "valueRefMinor": {
+                              "anyOf": [
+                                {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Centavos of COP (pesos x 100)."
+                            }
+                          },
+                          "required": [
+                            "label",
+                            "valueRefMinor",
+                            "acquisitionValueMinor",
+                            "usefulLifeMonths",
+                            "currencyCode"
+                          ],
+                          "type": "object"
+                        },
+                        "vendorId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "warrantyUntil": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "assetCode",
+                        "name",
+                        "category",
+                        "locationZone",
+                        "installDate",
+                        "warrantyUntil",
+                        "status",
+                        "responsibleStaffId",
+                        "vendorId",
+                        "statusChangedAt",
+                        "decommissionedAt",
+                        "decommissionReason",
+                        "decommissionCouncilApprovalId",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "asset"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Get a common-property asset",
+        "tags": [
+          "patrimonio"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "staff",
+          "accountant"
+        ],
+        "x-tenant-scoped": true
+      },
+      "patch": {
+        "operationId": "patchV1PatrimonioAssetsById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "At least one field is required.",
+                "properties": {
+                  "acquisition_value_minor": {
+                    "anyOf": [
+                      {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Centavos of COP (pesos x 100)."
+                  },
+                  "category": {
+                    "enum": [
+                      "vertical_transport",
+                      "hvac",
+                      "electrical",
+                      "hydraulic",
+                      "pumping",
+                      "furniture",
+                      "security_cctv",
+                      "fencing",
+                      "gym_equipment",
+                      "other"
+                    ],
+                    "type": "string"
+                  },
+                  "install_date": {
+                    "anyOf": [
+                      {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "location_zone": {
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "responsible_staff_id": {
+                    "anyOf": [
+                      {
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "status": {
+                    "description": "Decommission has its own route.",
+                    "enum": [
+                      "operational",
+                      "in_maintenance",
+                      "out_of_service"
+                    ],
+                    "type": "string"
+                  },
+                  "useful_life_months": {
+                    "anyOf": [
+                      {
+                        "maximum": 1200,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "value_ref_minor": {
+                    "anyOf": [
+                      {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Centavos of COP (pesos x 100)."
+                  },
+                  "vendor_id": {
+                    "anyOf": [
+                      {
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "warranty_until": {
+                    "anyOf": [
+                      {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "asset": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "assetCode": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "enum": [
+                            "vertical_transport",
+                            "hvac",
+                            "electrical",
+                            "hydraulic",
+                            "pumping",
+                            "furniture",
+                            "security_cctv",
+                            "fencing",
+                            "gym_equipment",
+                            "other"
+                          ],
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "decommissionCouncilApprovalId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "decommissionReason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "decommissionedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "installDate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "locationZone": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "responsibleStaffId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "enum": [
+                            "operational",
+                            "in_maintenance",
+                            "out_of_service",
+                            "decommissioned"
+                          ],
+                          "type": "string"
+                        },
+                        "statusChangedAt": {
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "additionalProperties": false,
+                          "description": "Present only for callers allowed to see values (admin_ph, accountant).",
+                          "properties": {
+                            "acquisitionValueMinor": {
+                              "anyOf": [
+                                {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Centavos of COP (pesos x 100)."
+                            },
+                            "currencyCode": {
+                              "anyOf": [
+                                {
+                                  "maxLength": 3,
+                                  "minLength": 3,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "label": {
+                              "const": "referencial",
+                              "type": "string"
+                            },
+                            "usefulLifeMonths": {
+                              "anyOf": [
+                                {
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "valueRefMinor": {
+                              "anyOf": [
+                                {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Centavos of COP (pesos x 100)."
+                            }
+                          },
+                          "required": [
+                            "label",
+                            "valueRefMinor",
+                            "acquisitionValueMinor",
+                            "usefulLifeMonths",
+                            "currencyCode"
+                          ],
+                          "type": "object"
+                        },
+                        "vendorId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "warrantyUntil": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "assetCode",
+                        "name",
+                        "category",
+                        "locationZone",
+                        "installDate",
+                        "warrantyUntil",
+                        "status",
+                        "responsibleStaffId",
+                        "vendorId",
+                        "statusChangedAt",
+                        "decommissionedAt",
+                        "decommissionReason",
+                        "decommissionCouncilApprovalId",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "asset"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Edit a common-property asset (staff may change the status only)",
+        "tags": [
+          "patrimonio"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "staff"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/patrimonio/assets/{id}/activity": {
+      "get": {
+        "operationId": "getV1PatrimonioAssetsByIdActivity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "actorUserId": {
+                            "type": "string"
+                          },
+                          "changeType": {
+                            "enum": [
+                              "create",
+                              "status",
+                              "location",
+                              "responsible",
+                              "value",
+                              "record",
+                              "decommission"
+                            ],
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "fieldName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "fromValue": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "toValue": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "changeType",
+                          "fieldName",
+                          "fromValue",
+                          "toValue",
+                          "actorUserId",
+                          "createdAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "total": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "List the append-only history of an asset (value rows only for value readers)",
+        "tags": [
+          "patrimonio"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "staff",
+          "accountant"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/patrimonio/assets/{id}/decommission": {
+      "post": {
+        "operationId": "postV1PatrimonioAssetsByIdDecommission",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "council_approval_id": {
+                    "description": "Optional council confirmation: an approved M36 approval of this coproperty (D-3).",
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "reason": {
+                    "maxLength": 500,
+                    "minLength": 3,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "asset": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "assetCode": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "enum": [
+                            "vertical_transport",
+                            "hvac",
+                            "electrical",
+                            "hydraulic",
+                            "pumping",
+                            "furniture",
+                            "security_cctv",
+                            "fencing",
+                            "gym_equipment",
+                            "other"
+                          ],
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "decommissionCouncilApprovalId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "decommissionReason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "decommissionedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "installDate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "locationZone": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "responsibleStaffId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "enum": [
+                            "operational",
+                            "in_maintenance",
+                            "out_of_service",
+                            "decommissioned"
+                          ],
+                          "type": "string"
+                        },
+                        "statusChangedAt": {
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "additionalProperties": false,
+                          "description": "Present only for callers allowed to see values (admin_ph, accountant).",
+                          "properties": {
+                            "acquisitionValueMinor": {
+                              "anyOf": [
+                                {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Centavos of COP (pesos x 100)."
+                            },
+                            "currencyCode": {
+                              "anyOf": [
+                                {
+                                  "maxLength": 3,
+                                  "minLength": 3,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "label": {
+                              "const": "referencial",
+                              "type": "string"
+                            },
+                            "usefulLifeMonths": {
+                              "anyOf": [
+                                {
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "valueRefMinor": {
+                              "anyOf": [
+                                {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Centavos of COP (pesos x 100)."
+                            }
+                          },
+                          "required": [
+                            "label",
+                            "valueRefMinor",
+                            "acquisitionValueMinor",
+                            "usefulLifeMonths",
+                            "currencyCode"
+                          ],
+                          "type": "object"
+                        },
+                        "vendorId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "warrantyUntil": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "assetCode",
+                        "name",
+                        "category",
+                        "locationZone",
+                        "installDate",
+                        "warrantyUntil",
+                        "status",
+                        "responsibleStaffId",
+                        "vendorId",
+                        "statusChangedAt",
+                        "decommissionedAt",
+                        "decommissionReason",
+                        "decommissionCouncilApprovalId",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "asset"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Decommission (baja) a common-property asset; terminal",
+        "tags": [
+          "patrimonio"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/patrimonio/assets/{id}/documents": {
+      "get": {
+        "operationId": "getV1PatrimonioAssetsByIdDocuments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "documentAssetId": {
+                            "description": "Id of an M16 document asset. The document itself stays in M16.",
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "linkedAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "documentAssetId",
+                          "linkedAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "total": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "List the M16 document references of an asset",
+        "tags": [
+          "patrimonio"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "staff",
+          "accountant"
+        ],
+        "x-tenant-scoped": true
+      },
+      "post": {
+        "operationId": "postV1PatrimonioAssetsByIdDocuments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "document_asset_id": {
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "document_asset_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "link": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "documentAssetId": {
+                          "description": "Id of an M16 document asset. The document itself stays in M16.",
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "linkedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "documentAssetId",
+                        "linkedAt"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "link"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Reference an M16 document on an asset (idempotent with Idempotency-Key)",
+        "tags": [
+          "patrimonio"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/patrimonio/assets/{id}/documents/{link_id}": {
+      "delete": {
+        "operationId": "deleteV1PatrimonioAssetsByIdDocumentsByLink_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "link_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "link": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "documentAssetId": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "unlinkedAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "documentAssetId",
+                        "unlinkedAt"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "link"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Unlink an M16 document reference from an asset (soft, kept in history)",
+        "tags": [
+          "patrimonio"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/patrimonio/assets/{id}/work-orders": {
+      "get": {
+        "operationId": "getV1PatrimonioAssetsByIdWork-orders",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "dueAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "linkedAt": {
+                            "type": "string"
+                          },
+                          "priority": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "workTaskId": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "workTaskId",
+                          "title",
+                          "status",
+                          "priority",
+                          "dueAt",
+                          "linkedAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "total": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "List the M11 work tasks linked to an asset (service history)",
+        "tags": [
+          "patrimonio"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "staff",
+          "accountant"
+        ],
+        "x-tenant-scoped": true
+      },
+      "post": {
+        "operationId": "postV1PatrimonioAssetsByIdWork-orders",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "work_task_id": {
+                    "description": "Id of an M11 work task of this coproperty.",
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "work_task_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "link": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "dueAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "linkedAt": {
+                          "type": "string"
+                        },
+                        "priority": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "workTaskId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "workTaskId",
+                        "title",
+                        "status",
+                        "priority",
+                        "dueAt",
+                        "linkedAt"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "link"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Link an M11 work task to an asset (idempotent with Idempotency-Key)",
+        "tags": [
+          "patrimonio"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "staff"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/patrimonio/assets/{id}/work-orders/{link_id}/unlink": {
+      "post": {
+        "operationId": "postV1PatrimonioAssetsByIdWork-ordersByLink_idUnlink",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "link_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "No fields. The route acts on the path ids; send {}.",
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "link": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "unlinkedAt": {
+                          "type": "string"
+                        },
+                        "workTaskId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "workTaskId",
+                        "unlinkedAt"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "link"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Unlink an M11 work task from an asset (soft, kept in history; the task may be linked again)",
+        "tags": [
+          "patrimonio"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "staff"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/patrimonio/export/inventory.csv": {
+      "get": {
+        "operationId": "getV1PatrimonioExportInventoryCsv",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "contentType": {
+                      "const": "text/csv",
+                      "type": "string"
+                    },
+                    "count": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "csv": {
+                      "description": "RFC 4180 CSV with a header row. Formula-like cells are prefixed with an apostrophe. Value columns (*_minor) are centavos of COP (pesos x 100).",
+                      "type": "string"
+                    },
+                    "fileName": {
+                      "const": "patrimonio-inventario.csv",
+                      "type": "string"
+                    },
+                    "includesValue": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "fileName",
+                    "contentType",
+                    "count",
+                    "includesValue",
+                    "csv"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Export the asset inventory as CSV (in a JSON envelope) for the annual assembly",
+        "tags": [
+          "patrimonio"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "accountant"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/patrimonio/reports/summary": {
+      "get": {
+        "operationId": "getV1PatrimonioReportsSummary",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "byCategory": {
+                      "additionalProperties": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    "byStatus": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "decommissioned": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "in_maintenance": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "operational": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "out_of_service": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "operational",
+                        "in_maintenance",
+                        "out_of_service",
+                        "decommissioned"
+                      ],
+                      "type": "object"
+                    },
+                    "generatedAt": {
+                      "type": "string"
+                    },
+                    "outOfServiceCount": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "valueReferential": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "assetCount": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "currencyCode": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "const": "referencial",
+                            "type": "string"
+                          },
+                          "totalValueRefMinor": {
+                            "description": "Centavos of COP (pesos x 100).",
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "currencyCode",
+                          "assetCount",
+                          "totalValueRefMinor",
+                          "label"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "generatedAt",
+                    "byStatus",
+                    "byCategory",
+                    "outOfServiceCount",
+                    "valueReferential"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Council summary: counts by status and category, referential value totals",
+        "tags": [
+          "patrimonio"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "accountant",
+          "presidente_consejo",
+          "consejero"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
     "/v1/payments/wompi/checkout-signature": {
       "post": {
         "operationId": "postV1PaymentsWompiCheckout-signature",
@@ -9751,6 +12945,9 @@
     },
     {
       "name": "parcels"
+    },
+    {
+      "name": "patrimonio"
     },
     {
       "name": "payments"

@@ -233,6 +233,67 @@ export const tenantErrors = {
     message: "La copropiedad no tiene Google Workspace conectado.",
     status: 409,
   },
+  // M23 patrimonio y activos (spec §6). Codes are snake_case, like M16.
+  assetNotFound: {
+    code: "not_found",
+    message: "No encontramos el activo en esta copropiedad.",
+    status: 404,
+  },
+  assetCodeDuplicated: {
+    code: "asset_code_duplicated",
+    message: "Ya existe un activo con ese código en esta copropiedad.",
+    status: 409,
+  },
+  assetInvalidTransition: {
+    code: "invalid_state_transition",
+    message: "El activo no puede pasar a ese estado desde el estado actual.",
+    status: 409,
+  },
+  assetDecommissioned: {
+    code: "asset_decommissioned",
+    message: "El activo está dado de baja. No admite cambios ni nuevas órdenes.",
+    status: 409,
+  },
+  assetCouncilApprovalInvalid: {
+    code: "council_approval_invalid",
+    message: "La confirmación del consejo no existe, no está aprobada o no es de esta copropiedad.",
+    status: 422,
+  },
+  assetWorkTaskNotFound: {
+    code: "work_task_not_found",
+    message: "La orden de trabajo no existe en esta copropiedad.",
+    status: 404,
+  },
+  assetWorkTaskLinked: {
+    code: "work_task_already_linked",
+    message: "La orden de trabajo ya está vinculada a un activo.",
+    status: 409,
+  },
+  assetDocumentNotFound: {
+    code: "document_not_found",
+    message: "El documento no existe en esta copropiedad.",
+    status: 404,
+  },
+  assetDocumentLinked: {
+    code: "document_already_linked",
+    message: "El documento ya está vinculado a este activo.",
+    status: 409,
+  },
+  assetLinkNotFound: {
+    code: "link_not_found",
+    message: "El vínculo no existe en este activo.",
+    status: 404,
+  },
+  assetResponsibleInvalid: {
+    code: "responsible_staff_invalid",
+    message: "El responsable no es un colaborador activo de esta copropiedad.",
+    status: 422,
+  },
+  assetApprovalUsed: {
+    code: "council_approval_already_used",
+    message: "Esta aprobación del consejo ya se usó para dar de baja otro activo.",
+    status: 409,
+  },
 } as const;
 
 export function errorResponse(
