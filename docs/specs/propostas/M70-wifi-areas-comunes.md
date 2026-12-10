@@ -2,10 +2,10 @@
 
 Estado de preparação: `documentado` (proposta). Não é `pronto` até o debate de 15 papéis (seção 11) e as decisões `D-n` marcadas abaixo.
 Estado de evidência: `spec-only`. A fatia 1 (seção 13) implementa só o núcleo de credenciais RADIUS, o serviço de senha diária de convidado e o endpoint de widget da portaria.
-Estende: M67 (nós espaciais, para SSIDs por área), M4 (paquetería, para o portal do visitante), M65 (intercom, para o fluxo de visitantes), M25 (convivencia, para limites de uso), M26 (seguros, para o rol de consumo), M14 (dashboards, para métricas), M3 (control de acceso, para o registro de visitantes).
+Estende: M29 (publicidade, para anúncios no portal cativo e no splash, ver seção 15), M67 (nós espaciais, para SSIDs por área), M4 (paquetería, para o portal do visitante), M65 (intercom, para o fluxo de visitantes), M25 (convivencia, para limites de uso), M26 (seguros, para o rol de consumo), M14 (dashboards, para métricas), M3 (control de acceso, para o registro de visitantes).
 Decisões de origem: pedido de Julio Cezar (2026-12-10), via coordenador como CEO delegado. **Todas as decisões deste documento são revogáveis por Julio.**
 Gates novos propostos: **G-WIFI-RADIUS** (armazenamento de credenciais e RADIUS, ver seção 4), **G-WIFI-CONVIDADO** (senha compartilhada e rotação, ver seção 5), **G-WIFI-LOGS** (registros de MAC e IP, ver seção 9).
-Gates existentes que bloqueiam: G-TENANT, G-MQTT-DISPOSITIVOS (quando houver telemetria por MQTT), G-DPA-SENSORES (dados de dispositivos).
+Gates existentes que bloqueiam: G-TENANT, G-MQTT-DISPOSITIVOS (quando houver telemetria por MQTT), G-DPA-SENSORES (dados de dispositivos). Para a parte de publicidade (seção 15): **G-ADS** e **G-MARKETPLACE** (bloqueados em `abierto` no crítico consolidado), além de M29 (`bloqueado`).
 
 ID: M70. É o próximo ID livre no catálogo em 2026-12-10 (M69 é o último atribuído).
 
@@ -22,11 +22,13 @@ Entra (proposta):
 - **Botão Convidado/Visitante** no portal cativo. Entra com o usuário `gest` e uma senha diária, mostrada na tela da portaria (seção 5).
 - **Configuração administrativa**: SSIDs por área (nós de M67), horários, perfis de largura de banda, limite de dispositivos por unidade.
 - **Métricas e alertas** de uso, com regras de privacidade para MAC e IP (seção 9).
+- **Publicidade no portal cativo** (M29): slots na tela de login e no splash pós-login, com segmentação por copropiedad, área e horário, opt-out do consejo e teto que nunca bloqueia o acesso (seção 15).
 
 Não entra:
 - Gestão de equipamentos físicos (instalação, firmware, VLAN, cabeamento). Só a conexão de controle com o equipamento já instalado.
 - Filtragem de conteúdo, DPI ou inspeção de tráfego do residente. A plataforma não lê o conteúdo de navegação.
 - Venda de planos de internet a terceiros. Isso é M29 (Capa C) e exige G-ADS.
+- Publicidade no portal cativo só entra com M29 liberado (seção 15). Sem G-ADS, o portal sai sem anúncios.
 - Cobrança automática de consumo de Wi-Fi. Pode ser ligada a M8 em fase posterior, por decisão própria.
 
 Público: P-RES (residente, proprietário e arrendatário, para as próprias credenciais), P-PRV (portería, para a senha diária de convidado), P-ADM (administração, para configuração e métricas), P-CON (consejo, para métricas agregadas sem MAC). P-ADM-EXT só vê agregados.
@@ -238,3 +240,59 @@ Fatias seguintes: `wifi_profile`, `wifi_ssid`, `wifi_schedule`, `wifi_voucher`, 
 - A senha do dia muda exatamente à meia-noite de `America/Bogota`, testada com relógio injetado.
 - A portaria de uma copropiedad não lê a senha de outra (teste cross-tenant).
 - Residente não lê credenciais de outro residente.
+
+---
+
+## 15. Publicidade no portal cativo (M29)
+
+Pedido de Julio Cezar (2026-12-10, revogável por ele): usar o hotspot para exibir anúncios do módulo de publicidade (M29). Esta seção é proposta. Depende de M29, que está `bloqueado` (G-ADS, G-MARKETPLACE, G-LEGAL-MKT ampliado, G-TENANT). **Dependência declarada**: sem M29 com campanhas e aprovação escrita, nenhum anúncio é servido. A fatia 1 (seção 13) não inclui publicidade.
+
+### 15.1 Superfícies
+
+- **Login do portal cativo**: um slot de banner abaixo do formulário (residente e convidado). Rótulo `Patrocinio` obrigatório (texto final em es-CO, D-9 de M29).
+- **Splash pós-login**: uma tela curta de até 5 segundos, com botão **Continuar** sempre visível. Nunca bloqueia a conexão: a sessão é liberada antes do splash, e o botão só fecha a tela.
+- Nenhuma superfície aparece no SSID de convidado sem o aviso de privacidade da seção 9 já visível.
+
+### 15.2 Segmentação
+
+- Chaves permitidas: copropiedad, área (nó de M67), janela de horário e tipo de credencial (`residente` ou `convidado`). Estas chaves não identificam pessoa.
+- **Sem segmentação por dado pessoal.** Nenhuma chave usa MAC, IP, unidade, perfil ou histórico de navegação. Exceção só com consentimento explícito do residente, registrado, e nunca para convidado. [D-5] Pendente CEO e parecer jurídico.
+- Vedações de M29 (RN-5) valem: sem campanha de saúde, religião, menores, visitantes de portaria, nem residentes em mora. Como o portal não sabe quem está em mora, a regra se aplica por lista de categorias, não por pessoa.
+
+### 15.3 Métricas
+
+- Impressões e cliques por campanha, superfície, área e hora, em agregado.
+- Nenhum registro de impressão por MAC. O contador é incrementado sem gravar o dispositivo.
+- As métricas seguem o relatório agregado de M29 (RN-12).
+
+### 15.4 Receita e partilha
+
+- Modelo híbrido, conforme R5 de M29: taxa da plataforma e parte para a copropiedad.
+- A parte da copropiedad é registrada como receita do conjunto no ciclo de M32 (transparência), com estado de publicação.
+- [D-6] Percentual e forma de pagamento ao conjunto. Pendente CEO e parecer de M9/G-PAY.
+
+### 15.5 Opt-out e controle
+
+- O consejo ou a asamblea pode desligar anúncios no portal da copropiedad. Desligar é uma decisão registrada em ata (M34), com efeito no próximo ciclo de campanha.
+- Desligado, o portal mostra só o aviso de privacidade e os termos, sem nenhum slot.
+- [D-7] Quórum da asamblea para desligar anúncios e se o consejo pode decidir sozinho. Pendente CEO.
+
+### 15.6 Teto e proteção de acesso
+
+- Limite de tempo do splash (5 s) e de peso da imagem (máximo 150 KB, formato WebP ou PNG).
+- O portal resolve o acesso antes de qualquer anúncio. Falha do serviço de anúncios cai para tela sem anúncio, sem atrasar a autenticação.
+- Teto de impressões por conjunto (RN-7 de M29) é o limite de exibição. Ao atingir o teto, a superfície some e o acesso segue normal.
+
+### 15.7 Publicidade e consumidor
+
+- Rotulagem clara de conteúdo patrocinado e identificação do anunciante.
+- Proibido anúncio que simule aviso oficial da copropiedad, da administradora ou da plataforma.
+- [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] Estatuto do Consumidor (Ley 1480 de 2011) e normas de publicidade da SIC. Fonte oficial a consultar antes da publicação. Ley 1581 (dados) segue a seção 9.
+
+### 15.8 Dependências e decisões
+
+- Dependências: M29 (campanhas, aprovação escrita, RN-5 a RN-12), G-ADS, G-MARKETPLACE, G-LEGAL-MKT ampliado, M32 para a partilha, M34 para o registro de opt-out.
+- [D-5] Segmentação com consentimento individual, sim ou não. Pendente CEO.
+- [D-6] Percentual da partilha com a copropiedad. Pendente CEO.
+- [D-7] Quórum de opt-out. Pendente CEO.
+- [D-8] Anúncios no SSID de convidado: permitidos ou só no login de residente. Pendente CEO.
