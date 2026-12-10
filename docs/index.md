@@ -133,6 +133,7 @@
 - [Arquitetura (visão)](architecture/overview.md)
 - [Versionamento e updates automáticos](ops/versioning-and-updates.md)
 - [Runbook — staging local (I0, ADR-033)](operacao/runbook-staging-local.md)
+- [Backup y restauración de Postgres (RPO/RTO, drill trimestral)](operacao/runbook-backup-restore.md)
 - [Graphify](graphify/README.md)
 - [SOP OpenKnowledge + Graphify](sop/openknowledge-graphify.md)
 

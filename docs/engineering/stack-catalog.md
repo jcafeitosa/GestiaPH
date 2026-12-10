@@ -169,6 +169,7 @@ ADR-033 está provisório. Nenhuma linha abaixo cria recurso em nuvem: são ferr
 | --- | --- |
 | **OpenKnowledge** | https://docs.inkeep.com/open-knowledge (schema projeto: `.ok/config.yml`) |
 | **Graphify** | https://github.com/Graphify-Labs/graphify + [`docs/graphify/README.md`](../graphify/README.md) |
+| **Spectral** (`@stoplight/spectral-cli` 6.17.1, devDependency na raiz; latest verificada 2026-12-10 via `npm view`) | Lint do OpenAPI (`bun run openapi:lint`, regras em [`.spectral.yaml`](../../.spectral.yaml)). Doc: https://docs.stoplight.io/docs/spectral/ |
 | **Renovate** | https://docs.renovatebot.com/ |
 | **Release Please** | https://github.com/googleapis/release-please |
 | **GitHub Actions** | https://docs.github.com/en/actions |
