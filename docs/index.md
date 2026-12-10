@@ -142,6 +142,7 @@
 - [Guia de módulos por público (draft)](product/guia-modulos-por-publico.md)
 - [Arquitetura (visão)](architecture/overview.md)
 - [Versionamento e updates automáticos](ops/versioning-and-updates.md)
+- [Gestión de secretos (claves maestras de documentos, custodia y rotación)](ops/gestion-de-secretos.md)
 - [Backup y restauración de Postgres (RPO/RTO, drill trimestral)](operacao/runbook-backup-restore.md)
 - [Graphify](graphify/README.md)
 - [SOP OpenKnowledge + Graphify](sop/openknowledge-graphify.md)
