@@ -50,15 +50,15 @@ jobs:
     # Superuser here (as before the owner role): RLS-specific checks run as the owner in the Tenant RLS job.
     env:
       NODE_ENV: test
-      DATABASE_URL: postgres://gestiaph:gestiaph-ci-ephemeral@127.0.0.1:5432/gestiaph
-      TEST_DATABASE_URL: postgres://gestiaph:gestiaph-ci-ephemeral@127.0.0.1:5432/gestiaph
+      DATABASE_URL: "postgres://gestiaph:${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}@127.0.0.1:5432/gestiaph"
+      TEST_DATABASE_URL: "postgres://gestiaph:${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}@127.0.0.1:5432/gestiaph"
     services:
       postgres:
         image: postgres:19
-        # Throwaway password for this job's own service container; not a secret.
+        # Per-run password: the CI_PG_PASSWORD secret when set, else derived from the run. Never a literal.
         env:
           POSTGRES_USER: gestiaph
-          POSTGRES_PASSWORD: gestiaph-ci-ephemeral
+          POSTGRES_PASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
           POSTGRES_DB: gestiaph
         ports:
           - 5432:5432
@@ -129,10 +129,10 @@ jobs:
     services:
       postgres:
         image: postgres:19
-        # Throwaway password for this job's own service container; not a secret.
+        # Per-run password: the CI_PG_PASSWORD secret when set, else derived from the run. Never a literal.
         env:
           POSTGRES_USER: gestiaph
-          POSTGRES_PASSWORD: gestiaph-ci-ephemeral
+          POSTGRES_PASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
           POSTGRES_DB: gestiaph
         ports:
           - 5432:5432
@@ -143,8 +143,8 @@ jobs:
           --health-retries 10
     env:
       NODE_ENV: test
-      DATABASE_URL: postgres://gestiaph:gestiaph-ci-ephemeral@127.0.0.1:5432/gestiaph
-      TEST_DATABASE_URL: postgres://gestiaph:gestiaph-ci-ephemeral@127.0.0.1:5432/gestiaph
+      DATABASE_URL: "postgres://gestiaph:${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}@127.0.0.1:5432/gestiaph"
+      TEST_DATABASE_URL: "postgres://gestiaph:${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}@127.0.0.1:5432/gestiaph"
     steps:
       - uses: actions/checkout@v4
 
@@ -239,7 +239,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # Build-time placeholders for compose interpolation only; no container from this build is run here.
-      POSTGRES_PASSWORD: gestiaph-ci-ephemeral
+      POSTGRES_PASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
       BETTER_AUTH_SECRET: ci-build-only-not-a-secret
       WOMPI_ENV: sandbox
       APP_ENV: production
