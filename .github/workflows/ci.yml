@@ -96,7 +96,7 @@ jobs:
       # migration. The owner password is generated per run, masked, and exported for the later steps only.
       - name: Bootstrap the non-superuser owner
         env:
-          PGPASSWORD: gestiaph-ci-ephemeral
+          PGPASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
         run: |
           set -euo pipefail
           owner_pass="$(openssl rand -hex 24)"
