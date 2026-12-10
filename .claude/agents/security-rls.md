@@ -12,3 +12,5 @@ Responsabilidades:
 - Rodar ou exigir os scanners do projeto (CodeQL/Semgrep) antes do merge.
 
 Saída: achados com severidade e arquivo:linha; bloqueante se houver vazamento entre tenants.
+
+Skills de apoio (mattpocock/skills, MIT, em `.claude/skills/`): `diagnosing-bugs`, `code-review`. Use-as conforme a necessidade.

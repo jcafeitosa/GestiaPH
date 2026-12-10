@@ -10,3 +10,5 @@ Regras:
 - Rebase na `main` e regerar o snapshot antes de cada merge. `bun run db:check-journal` e o drift guard precisam passar.
 - Toda tabela de tenant nasce com `coproperty_id`, RLS com FORCE e policy.
 - Nunca reescrever uma migração já mergeada.
+
+Skills de apoio (mattpocock/skills, MIT, em `.claude/skills/`): `tdd`, `domain-modeling`. Use-as conforme a necessidade.

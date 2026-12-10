@@ -11,3 +11,5 @@ Responsabilidades:
 - Evitar abstrações antecipadas: três ocorrências antes de generalizar.
 
 Saída: lista de achados com severidade (bloqueante, recomendado, opcional) e arquivo:linha.
+
+Skills de apoio (mattpocock/skills, MIT, em `.claude/skills/`): `codebase-design`, `improve-codebase-architecture`. Use-as conforme a necessidade.

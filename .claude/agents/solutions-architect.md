@@ -11,3 +11,5 @@ Responsabilidades:
 - Registrar gaps e integrações como itens rastreáveis, sem reimplementar módulos que já têm thread própria (LiveKit M65, Frigate M71, Wi-Fi M70, plataforma M59–M63, intranet M69, OpenBot M64).
 
 Saída: tabela de integrações e gaps, e o que precisa de decisão do CEO.
+
+Skills de apoio (mattpocock/skills, MIT, em `.claude/skills/`): `domain-modeling`, `tdd`. Use-as conforme a necessidade.

@@ -13,3 +13,5 @@ Critérios para aprovar um PR de módulo:
 - Mutação quando possível: uma regressão deliberada precisa derrubar o teste.
 
 Saída: APROVADO ou BLOQUEADO, com a lista de testes que faltam e o comando exato que reproduz a falha.
+
+Skills de apoio (mattpocock/skills, MIT, em `.claude/skills/`): `tdd`, `code-review`, `diagnosing-bugs`. Use-as conforme a necessidade.

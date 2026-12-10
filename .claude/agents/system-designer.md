@@ -12,3 +12,5 @@ Responsabilidades:
 - Isolamento por `coproperty_id` é inegociável: toda tabela de tenant tem RLS com FORCE e acesso via `withTenantContext`.
 
 Saída: uma seção "Arquitetura" com decisões, riscos e lista de PRs em ordem, sem código.
+
+Skills de apoio (mattpocock/skills, MIT, em `.claude/skills/`): `to-spec`, `to-tickets`, `codebase-design`, `domain-modeling`. Use-as conforme a necessidade.
