@@ -162,6 +162,13 @@
       "when": 1797082474384,
       "tag": "0022_platform_support_session",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797700024000,
+      "tag": "0024_meta_snapshot_sync",
+      "breakpoints": true
     }
   ]
 }

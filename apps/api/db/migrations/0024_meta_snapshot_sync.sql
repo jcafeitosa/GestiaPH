@@ -1,0 +1,3 @@
+-- Snapshot sync only: no schema change. The meta snapshot chain had fallen behind the schema, so drizzle-kit
+-- generate proposed re-creating tables, RLS and policies that migrations 0000-0022 already apply. This file
+-- carries the regenerated snapshot so the next generate diffs only real changes.
