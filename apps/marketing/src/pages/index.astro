@@ -30,6 +30,9 @@ const appLink = (path: string, campaign: string) => {
   url.searchParams.set("utm_campaign", campaign);
   return url.toString();
 };
+const abs = (path: string) => (Astro.site ? new URL(path, Astro.site).href : path);
+const description =
+  "Portería, paquetería, PQRS con radicado, reservas, mantenimiento y aprobaciones del consejo para copropiedades en Colombia, en un solo portal.";
 
 const nav = [
   { href: "#como", label: "Cómo funciona" },
@@ -53,14 +56,14 @@ const steps = [
 ];
 
 const modules = [
-  { name: "Portería y acceso", desc: "Visitantes con hora de ingreso, novedades de seguridad por severidad y turnos.", icon: "M4 20V8l8-4 8 4v12M9 20v-6h6v6" },
-  { name: "Paquetería", desc: "Paquetes pendientes de entrega, organizados por unidad.", icon: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" },
-  { name: "Reservas", desc: "Zonas comunes con hora de inicio, hora de fin y número de personas.", icon: "M5 6h14v14H5zM5 10h14M9 4v4M15 4v4" },
-  { name: "PQRS con radicado", desc: "Cada solicitud recibe un número de radicado, con asunto, estado y seguimiento hasta el cierre.", icon: "M6 4h9l3 3v13H6zM9 11h6M9 15h6" },
-  { name: "Aprobaciones del consejo", desc: "Votos registrados y quórum por decisión.", icon: "M5 12l4 4 10-10" },
-  { name: "Mantenimiento", desc: "Órdenes de trabajo con estado y prioridad.", icon: "M14 6l4 4-8 8H6v-4zM12 8l4 4" },
-  { name: "Servicio al cliente", desc: "Casos con niveles de atención.", icon: "M5 6h14v9H9l-4 4z" },
-  { name: "Calendario de obligaciones", desc: "Vencimientos y responsables, con la firma del consejo cuando aplica.", icon: "M5 6h14v14H5zM5 10h14M9 14h2M13 14h2M9 17h2" },
+  { name: "Portería y acceso", tag: "Acceso", desc: "Visitantes con hora de ingreso, novedades de seguridad por severidad y turnos.", icon: "M4 20V8l8-4 8 4v12M9 20v-6h6v6" },
+  { name: "Paquetería", tag: "Operación", desc: "Paquetes recibidos y pendientes de entrega, por unidad destinataria.", icon: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" },
+  { name: "Reservas", tag: "Espacios", desc: "Zonas comunes con hora de inicio, hora de fin y número de personas.", icon: "M5 6h14v14H5zM5 10h14M9 4v4M15 4v4" },
+  { name: "PQRS con radicado", tag: "Atención", desc: "Cada solicitud recibe un número de radicado, con asunto, estado y seguimiento hasta el cierre.", icon: "M6 4h9l3 3v13H6zM9 11h6M9 15h6" },
+  { name: "Aprobaciones del consejo", tag: "Gobierno", desc: "Votos registrados y quórum por decisión.", icon: "M5 12l4 4 10-10" },
+  { name: "Mantenimiento", tag: "Operación", desc: "Órdenes de trabajo con estado y prioridad.", icon: "M14 6l4 4-8 8H6v-4zM12 8l4 4" },
+  { name: "Servicio al cliente", tag: "Atención", desc: "Casos con asunto y estado: abierto o escalado.", icon: "M5 6h14v9H9l-4 4z" },
+  { name: "Calendario de obligaciones", tag: "Gobierno", desc: "Vencimientos por área, con la firma del consejo cuando aplica.", icon: "M5 6h14v14H5zM5 10h14M9 14h2M13 14h2M9 17h2" },
 ];
 
 const profiles = [
@@ -73,6 +76,8 @@ const profiles = [
       "PQRS y servicio al cliente con seguimiento de cada caso.",
       "Invita a cada persona por correo y define su rol.",
     ],
+    img: "/product/unidades-light.png",
+    alt: "Vista de unidades de la copropiedad en GestiaPH, modo claro",
   },
   {
     id: "consejo",
@@ -80,9 +85,11 @@ const profiles = [
     title: "Decisiones con votos registrados",
     items: [
       "Aprobaciones pendientes y votos registrados por decisión.",
-      "Calendario de obligaciones con vencimientos y responsables.",
+      "Calendario de obligaciones con vencimientos por área.",
       "Acceso propio para presidente, consejeros, tesorero y secretario.",
     ],
+    img: "/product/consejo-light.png",
+    alt: "Vista del consejo en GestiaPH, modo claro",
   },
   {
     id: "porteria",
@@ -93,6 +100,8 @@ const profiles = [
       "Novedades de seguridad con nivel de severidad.",
       "Paquetes pendientes de entrega por unidad.",
     ],
+    img: "/product/porteria-light.png",
+    alt: "Vista de portería en GestiaPH, modo claro",
   },
   {
     id: "residente",
@@ -103,16 +112,20 @@ const profiles = [
       "Consulta las reservas de zonas comunes.",
       "Entra con su correo confirmado y ve solo lo de su rol.",
     ],
+    img: "/product/pqrs-light.png",
+    alt: "Vista de PQRS con número de radicado en GestiaPH, modo claro",
   },
   {
     id: "contador",
     label: "Contador",
     title: "Consulta con un rol propio",
     items: [
-      "Rol de contador con acceso de consulta.",
-      "Calendario de obligaciones con vencimientos y responsables.",
+      "Rol de contador con acceso a la información financiera.",
+      "Calendario de obligaciones con vencimientos por área.",
       "El cierre contable mensual todavía no está disponible.",
     ],
+    img: "/product/tareas-light.png",
+    alt: "Vista de tareas en GestiaPH, modo claro",
   },
 ];
 
@@ -146,10 +159,15 @@ const faqs = [
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>GestiaPH: software de administración de propiedad horizontal</title>
-    <meta
-      name="description"
-      content="Portería, paquetería, PQRS con radicado, reservas, mantenimiento y aprobaciones del consejo para copropiedades en Colombia, en un solo portal."
-    />
+    <meta name="description" content={description} />
+    <link rel="canonical" href={abs("/")} />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_CO" />
+    <meta property="og:title" content="GestiaPH: software de administración de propiedad horizontal" />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={abs("/")} />
+    <meta property="og:image" content={abs("/product/consejo-light.png")} />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath fill='%231f4e79' d='M48 48H144A64 64 0 0 0 208 112V208H48Z'/%3E%3C/svg%3E" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -166,6 +184,29 @@ const faqs = [
         document.documentElement.classList.toggle("dark", dark);
       } catch {}
     </script>
+    <style is:global>
+      /* Scroll reveals: only where the browser supports scroll-driven animations and the user allows motion.
+         Without support the content stays fully visible. */
+      @media (prefers-reduced-motion: no-preference) {
+        @supports (animation-timeline: view()) {
+          .reveal {
+            animation: landing-reveal linear both;
+            animation-timeline: view();
+            animation-range: entry 0% entry 35%;
+          }
+        }
+      }
+      @keyframes landing-reveal {
+        from {
+          opacity: 0;
+          translate: 0 2rem;
+        }
+        to {
+          opacity: 1;
+          translate: 0 0;
+        }
+      }
+    </style>
   </head>
   <body class="bg-background font-sans text-foreground antialiased">
     <a

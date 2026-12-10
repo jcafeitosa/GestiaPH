@@ -10,39 +10,40 @@ const { trust, limits } = Astro.props;
 const xPath = "M7 7l10 10M17 7L7 17";
 ---
 
-<section id="confianza" class="border-b border-border py-20 sm:py-28" aria-labelledby="confianza-title">
+<section id="confianza" class="border-b border-border py-20 sm:py-24" aria-labelledby="confianza-title">
   <div class="mx-auto w-full max-w-6xl px-5 sm:px-8">
-    <div class="max-w-2xl">
-      <h2 id="confianza-title" class="font-display text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">
+    <div class="reveal max-w-2xl">
+      <p class="text-xs font-semibold tracking-widest text-primary uppercase">Datos y accesos</p>
+      <h2 id="confianza-title" class="mt-3 font-display text-3xl font-bold tracking-tight text-balance sm:text-4xl">
         Lo que el sistema hace hoy con sus datos y accesos
       </h2>
-      <p class="mt-4 text-lg text-muted-foreground">Sin sellos ni promesas: solo lo que ya está en el producto.</p>
+      <p class="mt-4 text-base text-muted-foreground">Sin sellos ni promesas: solo lo que ya está en el producto.</p>
     </div>
 
-    <ul class="mt-12 grid gap-4 sm:grid-cols-2">
+    <ul class="reveal mt-12 grid gap-px overflow-hidden border border-border bg-border sm:grid-cols-2">
       {trust.map((t) => (
-        <li class="flex gap-4 rounded-xl border border-border bg-card p-6">
-          <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-            <Icon d={t.icon} />
+        <li class="flex gap-4 bg-background p-6 sm:p-8">
+          <span class="grid size-9 shrink-0 place-items-center border border-border text-foreground">
+            <Icon d={t.icon} class="size-4" />
           </span>
           <div>
-            <h3 class="font-display text-lg font-bold">{t.title}</h3>
-            <p class="mt-2 text-sm text-muted-foreground">{t.desc}</p>
+            <h3 class="font-display text-base font-semibold">{t.title}</h3>
+            <p class="mt-1.5 text-sm text-muted-foreground">{t.desc}</p>
           </div>
         </li>
       ))}
     </ul>
 
-    <h3 id="limites" class="mt-16 font-display text-2xl font-bold">Lo que el sistema no hace</h3>
-    <ul class="mt-6 grid gap-4 sm:grid-cols-2" aria-labelledby="limites">
+    <h3 id="limites" class="reveal mt-16 font-display text-xl font-semibold sm:text-2xl">Lo que el sistema no hace</h3>
+    <ul class="reveal mt-6 grid gap-px overflow-hidden border border-dashed border-border sm:grid-cols-2" aria-labelledby="limites">
       {limits.map((l) => (
-        <li class="flex gap-4 rounded-xl border border-dashed border-border p-6">
-          <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
-            <Icon d={xPath} />
+        <li class="flex gap-4 bg-background p-6 sm:p-8">
+          <span class="grid size-9 shrink-0 place-items-center border border-border text-muted-foreground">
+            <Icon d={xPath} class="size-4" />
           </span>
           <div>
-            <h4 class="font-display text-lg font-bold">{l.title}</h4>
-            <p class="mt-2 text-sm text-muted-foreground">{l.desc}</p>
+            <h4 class="font-display text-base font-semibold">{l.title}</h4>
+            <p class="mt-1.5 text-sm text-muted-foreground">{l.desc}</p>
           </div>
         </li>
       ))}
