@@ -1,0 +1,391 @@
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { coefficientValues, coefficientVersions, coproperties, persons, units } from "../../db/schema.ts";
+import { withTenantContext, type TenantScope } from "../../tenant/rls.ts";
+import { MAX_AREA_M2 } from "./onboarding.ts";
+
+export type UnitRow = typeof units.$inferSelect;
+export type PersonRow = typeof persons.$inferSelect;
+
+export type Page = { limit: number; offset: number };
+
+export type CreateUnitInput = {
+  unitCode: string;
+  unitType: string;
+  floor: number | null;
+  areaM2: string | null;
+};
+
+export type CreatePersonInput = {
+  documentType: string;
+  documentNumber: string;
+  fullName: string;
+  email: string | null;
+  phone: string | null;
+};
+
+export type UpdateUnitInput = Partial<CreateUnitInput>;
+
+export class CopropertyNotFoundError extends Error {}
+
+/** Unique constraint violated; `constraint` is the Postgres constraint name. */
+export class DuplicateRecordError extends Error {
+  constructor(readonly constraint: string) {
+    super(`duplicate record: ${constraint}`);
+  }
+}
+
+/**
+ * Walks the cause chain (drizzle wraps driver errors). The `postgres` driver reports the
+ * SQLSTATE in `errno` and the constraint in `constraint`; other drivers use `code` and `constraint_name`.
+ */
+function uniqueViolationConstraint(err: unknown): string | null {
+  let cur: unknown = err;
+  for (let depth = 0; cur && depth < 5; depth++) {
+    const e = cur as {
+      code?: unknown;
+      errno?: unknown;
+      constraint?: unknown;
+      constraint_name?: unknown;
+      cause?: unknown;
+    };
+    const sqlstate = e.errno ?? e.code;
+    const name = e.constraint ?? e.constraint_name;
+    if (sqlstate === "23505" && typeof name === "string") return name;
+    cur = e.cause;
+  }
+  return null;
+}
+
+async function writeOrDuplicate<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    const constraint = uniqueViolationConstraint(err);
+    if (constraint) throw new DuplicateRecordError(constraint);
+    throw err;
+  }
+}
+
+export class AreaOutOfRangeError extends Error {}
+
+/** area_m2 at or above the column range. Handlers answer 400; the import parser reports the row instead. */
+function assertAreaM2(areaM2: string | null | undefined): void {
+  if (areaM2 && Number(areaM2) >= MAX_AREA_M2) throw new AreaOutOfRangeError();
+}
+
+export function listUnits(scope: TenantScope, page: Page): Promise<UnitRow[]> {
+  return withTenantContext(scope, (tx) =>
+    tx
+      .select()
+      .from(units)
+      .where(eq(units.copropertyId, scope.copropertyId))
+      .orderBy(asc(units.unitCode))
+      .limit(page.limit)
+      .offset(page.offset),
+  );
+}
+
+/** country_code comes from the coproperty row, never from the request body. */
+export async function createUnit(scope: TenantScope, input: CreateUnitInput): Promise<UnitRow> {
+  assertAreaM2(input.areaM2);
+  return withTenantContext(scope, async (tx) => {
+    const [co] = await tx
+      .select({ countryCode: coproperties.countryCode })
+      .from(coproperties)
+      .where(eq(coproperties.id, scope.copropertyId));
+    if (!co) throw new CopropertyNotFoundError();
+
+    return writeOrDuplicate(async () => {
+      const [row] = await tx
+        .insert(units)
+        .values({
+          copropertyId: scope.copropertyId,
+          countryCode: co.countryCode,
+          unitCode: input.unitCode,
+          unitType: input.unitType,
+          floor: input.floor,
+          areaM2: input.areaM2,
+        })
+        .returning();
+      if (!row) throw new Error("insert returned no row");
+      return row;
+    });
+  });
+}
+
+export function listPersons(scope: TenantScope, page: Page): Promise<PersonRow[]> {
+  return withTenantContext(scope, (tx) =>
+    tx
+      .select()
+      .from(persons)
+      .where(eq(persons.copropertyId, scope.copropertyId))
+      .orderBy(asc(persons.fullName))
+      .limit(page.limit)
+      .offset(page.offset),
+  );
+}
+
+export function createPerson(scope: TenantScope, input: CreatePersonInput): Promise<PersonRow> {
+  return withTenantContext(scope, async (tx) => {
+    const [co] = await tx
+      .select({ countryCode: coproperties.countryCode })
+      .from(coproperties)
+      .where(eq(coproperties.id, scope.copropertyId));
+    if (!co) throw new CopropertyNotFoundError();
+
+    return writeOrDuplicate(async () => {
+      const [row] = await tx
+        .insert(persons)
+        .values({
+          copropertyId: scope.copropertyId,
+          countryCode: co.countryCode,
+          documentType: input.documentType,
+          documentNumber: input.documentNumber,
+          fullName: input.fullName,
+          email: input.email,
+          phone: input.phone,
+        })
+        .returning();
+      if (!row) throw new Error("insert returned no row");
+      return row;
+    });
+  });
+}
+
+/**
+ * Partial update. Returns null when the unit does not exist in the active coproperty
+ * (RLS plus the explicit filter); the caller answers 404 without revealing other tenants.
+ */
+export async function updateUnit(
+  scope: TenantScope,
+  unitId: string,
+  input: UpdateUnitInput,
+): Promise<UnitRow | null> {
+  assertAreaM2(input.areaM2);
+  const set: Partial<typeof units.$inferInsert> = { updatedAt: new Date() };
+  if (input.unitCode !== undefined) set.unitCode = input.unitCode;
+  if (input.unitType !== undefined) set.unitType = input.unitType;
+  if (input.floor !== undefined) set.floor = input.floor;
+  if (input.areaM2 !== undefined) set.areaM2 = input.areaM2;
+
+  return withTenantContext(scope, async (tx) => {
+    const [row] = await writeOrDuplicate(() =>
+      tx
+        .update(units)
+        .set(set)
+        .where(and(eq(units.id, unitId), eq(units.copropertyId, scope.copropertyId)))
+        .returning(),
+    );
+    return row ?? null;
+  });
+}
+
+export type ImportUnitsResult =
+  | { ok: true; inserted: number }
+  | { ok: false; existingCodes: { row: number; unitCode: string }[] };
+
+/**
+ * All-or-nothing import (RN-5). Existing codes are checked inside the same transaction as the
+ * insert, so a row that collides with the inventory rejects the whole file without writing.
+ */
+export async function importUnits(
+  scope: TenantScope,
+  rows: (CreateUnitInput & { row: number })[],
+): Promise<ImportUnitsResult> {
+  for (const r of rows) assertAreaM2(r.areaM2);
+  return withTenantContext(scope, async (tx) => {
+    const [co] = await tx
+      .select({ countryCode: coproperties.countryCode })
+      .from(coproperties)
+      .where(eq(coproperties.id, scope.copropertyId));
+    if (!co) throw new CopropertyNotFoundError();
+
+    const codes = rows.map((r) => r.unitCode);
+    const existing = await tx
+      .select({ unitCode: units.unitCode })
+      .from(units)
+      .where(and(eq(units.copropertyId, scope.copropertyId), inArray(units.unitCode, codes)));
+    if (existing.length > 0) {
+      const taken = new Set(existing.map((e) => e.unitCode));
+      return {
+        ok: false as const,
+        existingCodes: rows
+          .filter((r) => taken.has(r.unitCode))
+          .map((r) => ({ row: r.row, unitCode: r.unitCode })),
+      };
+    }
+
+    await writeOrDuplicate(() =>
+      tx.insert(units).values(
+        rows.map((r) => ({
+          copropertyId: scope.copropertyId,
+          countryCode: co.countryCode,
+          unitCode: r.unitCode,
+          unitType: r.unitType,
+          floor: r.floor,
+          areaM2: r.areaM2,
+        })),
+      ),
+    );
+    return { ok: true as const, inserted: rows.length };
+  });
+}
+
+export type CoefficientVersionRow = typeof coefficientVersions.$inferSelect;
+export type CoefficientValueInput = { unitId: string; value: string };
+export type CreateCoefficientVersionInput = { validFrom: string; values: CoefficientValueInput[] };
+
+export class VersionNotFoundError extends Error {}
+export class VersionAlreadyPublishedError extends Error {}
+export class VersionOrderError extends Error {}
+export class CoefficientSumError extends Error {}
+
+/** Latest published version: the one in force. Null when none has been published (404 at the route). */
+export function getCurrentCoefficients(
+  scope: TenantScope,
+): Promise<{
+  version: CoefficientVersionRow;
+  values: { unitId: string; value: string }[];
+  sum: string;
+} | null> {
+  return withTenantContext(scope, async (tx) => {
+    const [version] = await tx
+      .select()
+      .from(coefficientVersions)
+      .where(
+        and(
+          eq(coefficientVersions.copropertyId, scope.copropertyId),
+          eq(coefficientVersions.status, "published"),
+        ),
+      )
+      .orderBy(desc(coefficientVersions.version))
+      .limit(1);
+    if (!version) return null;
+    const values = await tx
+      .select({ unitId: coefficientValues.unitId, value: coefficientValues.value })
+      .from(coefficientValues)
+      .where(eq(coefficientValues.versionId, version.id));
+    const [agg] = await tx
+      .select({ sum: sql<string>`coalesce(sum(${coefficientValues.value}), 0)::text` })
+      .from(coefficientValues)
+      .where(eq(coefficientValues.versionId, version.id));
+    return { version, values, sum: agg?.sum ?? "0" };
+  });
+}
+
+/** Creates a draft version. Units must belong to the coproperty; the sum is NOT checked (RN-2 pending Q-2). */
+export function createCoefficientVersion(
+  scope: TenantScope,
+  input: CreateCoefficientVersionInput,
+): Promise<{ ok: true; version: CoefficientVersionRow } | { ok: false; unknownUnitIds: string[] }> {
+  return withTenantContext(scope, async (tx) => {
+    const [co] = await tx
+      .select({ countryCode: coproperties.countryCode })
+      .from(coproperties)
+      .where(eq(coproperties.id, scope.copropertyId))
+      .for("update");
+    if (!co) throw new CopropertyNotFoundError();
+
+    const unitIds = input.values.map((v) => v.unitId);
+    const found = await tx
+      .select({ id: units.id })
+      .from(units)
+      .where(and(eq(units.copropertyId, scope.copropertyId), inArray(units.id, unitIds)));
+    const foundSet = new Set(found.map((f) => f.id));
+    const unknownUnitIds = unitIds.filter((id) => !foundSet.has(id));
+    if (unknownUnitIds.length > 0) return { ok: false as const, unknownUnitIds };
+
+    const [max] = await tx
+      .select({ v: sql<number>`coalesce(max(${coefficientVersions.version}), 0)` })
+      .from(coefficientVersions)
+      .where(eq(coefficientVersions.copropertyId, scope.copropertyId));
+
+    const version = await writeOrDuplicate(async () => {
+      const [row] = await tx
+        .insert(coefficientVersions)
+        .values({
+          copropertyId: scope.copropertyId,
+          countryCode: co.countryCode,
+          version: Number(max?.v ?? 0) + 1,
+          validFrom: input.validFrom,
+          status: "draft",
+        })
+        .returning();
+      if (!row) throw new Error("insert returned no row");
+      await tx.insert(coefficientValues).values(
+        input.values.map((v) => ({
+          versionId: row.id,
+          unitId: v.unitId,
+          copropertyId: scope.copropertyId,
+          value: v.value,
+        })),
+      );
+      return row;
+    });
+    return { ok: true as const, version };
+  });
+}
+
+/**
+ * Publishes a draft and supersedes the previous published version (RN-3). Published rows are never
+ * edited: the only write path to values is createCoefficientVersion on a new draft. Returns null when
+ * the version does not exist in this coproperty.
+ */
+export function publishCoefficientVersion(
+  scope: TenantScope,
+  versionId: string,
+): Promise<CoefficientVersionRow | null> {
+  return withTenantContext(scope, async (tx) => {
+    // Serializes publishes per coproperty: without it two drafts can both read the same previous
+    // version and both end up published.
+    const [locked] = await tx
+      .select({ id: coproperties.id })
+      .from(coproperties)
+      .where(eq(coproperties.id, scope.copropertyId))
+      .for("update");
+    if (!locked) throw new CopropertyNotFoundError();
+    const [target] = await tx
+      .select()
+      .from(coefficientVersions)
+      .where(
+        and(
+          eq(coefficientVersions.id, versionId),
+          eq(coefficientVersions.copropertyId, scope.copropertyId),
+        ),
+      )
+      .for("update");
+    if (!target) return null;
+    if (target.status !== "draft") throw new VersionAlreadyPublishedError();
+
+    const [previous] = await tx
+      .select()
+      .from(coefficientVersions)
+      .where(
+        and(
+          eq(coefficientVersions.copropertyId, scope.copropertyId),
+          eq(coefficientVersions.status, "published"),
+        ),
+      )
+      .for("update");
+    if (previous && previous.validFrom >= target.validFrom) throw new VersionOrderError();
+    // RN-2: values must sum to exactly 100 %. Exact SQL numeric comparison; no tolerance (tolerance is Q-2, pending).
+    const [sumCheck] = await tx
+      .select({ ok: sql<number>`(coalesce(sum(${coefficientValues.value}), 0) = 100)::int` })
+      .from(coefficientValues)
+      .where(eq(coefficientValues.versionId, target.id));
+    if (sumCheck?.ok !== 1) throw new CoefficientSumError();
+
+    if (previous) {
+      await tx
+        .update(coefficientVersions)
+        .set({ status: "superseded", validTo: sql`${target.validFrom}::date - 1` })
+        .where(eq(coefficientVersions.id, previous.id));
+    }
+    const [row] = await tx
+      .update(coefficientVersions)
+      .set({ status: "published" })
+      .where(eq(coefficientVersions.id, target.id))
+      .returning();
+    return row ?? null;
+  });
+}

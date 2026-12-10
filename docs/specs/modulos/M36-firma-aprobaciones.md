@@ -1,75 +1,261 @@
-# M36 Aprobaciones colegiadas y firma electrónica (GestiaPH Sign): spec técnica
-Status: `fixture`. Evidência: aprovações e votos existem só em memória (`apps/api/src/modules/domain/dev-fixtures.ts:130-153`, `:312-333`). Não há motor de fluxo, envelope, firmante, OTP nem pacote de evidência. O diretório `apps/api/src/signatures/` citado em `docs/engineering/modulo-firma-electronica-nativa.md` não existe.
-Gates:
-- G-LEGAL-ESIGN: aberto, bloqueia GA de actas e contratos (`docs/programa/critico-consolidado.md:50`).
-- G-LEGAL-ASM: aberto, bloqueia GA de actas de asamblea (herdado de M10).
-- G-LEGAL-OPS: aberto, bloqueia uso de `BOARD_MAJORITY` para autorização judicial (M22).
-Fontes: [modulo-workflows-aprobacion-firma-electronica](../../product/modulo-workflows-aprobacion-firma-electronica.md), [modulo-firma-electronica-nativa (engenharia)](../../engineering/modulo-firma-electronica-nativa.md), [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md), [integracion-firma-actas-rendicion-m10-m32](../../product/integracion-firma-actas-rendicion-m10-m32.md), [catalogo-modulos](../../programa/catalogo-modulos.md) (linha 73: E4/E5 ext.).
+# M36 — Firma y aprobaciones
 
-## Escopo
-Entra (doc): motor de aprovação `SINGLE`, `DUAL`, `TRIPLE`, `BOARD_ALL`, `BOARD_MAJORITY`, `BOARD_QUORUM`; ordem `sequential`, `parallel`, `hybrid`; captura de firma (desenho, texto, imagem); OTP; pacote de evidência e selo; API `/v1/sign/*`; plantillas.
-Não entra: certificado CSD emitido pela GestiaPH; substituir notificação judicial; integração com ZapSign ou DocuSign (ADR-005).
-Público: P-ADM, P-COP, P-AUTO, P-CON, P-RES. Shell: DB-D (bandejas «Pendiente su firma» e «Pendiente su voto»), app firmante.
+- **Estado de evidência:** `fixture` (`ApprovalRecord` com contagem de votos sem identidade; nenhum envelope de firma implementado).
+- **Estado de preparação:** `bloqueado` (G-LEGAL-ESIGN `abierto`; G-LEGAL-ASM `abierto`; G-LEGAL-OPS `abierto`; decisões pendentes D-1 a D-6, D-8 e D-10).
+- **Fontes:** [modulo-workflows-aprobacion-firma-electronica.md](../../product/modulo-workflows-aprobacion-firma-electronica.md); [modulo-firma-electronica-nativa.md](../../engineering/modulo-firma-electronica-nativa.md); [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md); [integracion-firma-actas-rendicion-m10-m32.md](../../product/integracion-firma-actas-rendicion-m10-m32.md); [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) §3 (HUMAN_ONLY).
+- **Controles de fraude:** M36 é o ato de aprovação e firma que M53 bloqueia (R-20: bloqueio do ato). Pontos do mapa: M32 RN-2 depende de M36 `completado`; M46 secretario não firma como consejero (mapa §2.15); M45 movimento sem aprovação M36 (§2.14); M51 RN-4 ativo só com firma M36 (§2.18); M39 OvertimePreApproval via M36 (§2.13). Detalhes em [M53](M53-anti-fraude.md) e no [mapa de fraude](../../programa/mapa-superficies-fraude.md).
 
-## Atores e permissões
-- Papéis reais: `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo` (`apps/api/src/auth/roles.ts:25-30`); `revisor_fiscal` e `accountant` em `FISCAL_OVERSIGHT_ROLES` (`:32-35`).
-- RBAC real: `GET /v1/governance/approvals` aceita `council`, `admin_ph`, `revisor_fiscal` (`apps/api/src/modules/governance/handlers.ts:13-26`). `POST .../vote` aceita só council (`:29-40`).
-- Planejado (doc): `admin_ph` cria solicitud e não firma como consejo; `board_member` firma; `president_board` inicia BOARD_*; `accountant` firma bloques contables; `legal_external` firma expedientes M22. Os nomes do doc (`board_member`, `president_board`) não existem no código; o código usa `consejero` e `presidente_consejo`.
+## 1. Escopo
 
-## Capacidades (testáveis)
-1. Criar solicitud a partir de PDF ou plantilla, com firmantes, orden e plazo.
-2. Aplicar regra de quórum por tipo (`DUAL` exige 2, `TRIPLE` exige 3, `BOARD_MAJORITY` exige % configurável).
-3. Impedir transição de `en_firma` a `completado` sem todas as firmas exigidas por `sequential`, `parallel` ou `hybrid`.
-4. Rechazo de um firmante em `BOARD_ALL` detém o fluxo.
-5. Enviar enlace de firma com token de uso único e TTL.
-6. OTP por email ou SMS sem armazenar OTP em claro.
-7. Gerar PDF selado com hash, IP, user-agent e timestamp.
-8. Publicar versão aprovada em M16 ou M32 somente em `completado`.
+Entra:
+- Motor de aprovação: `SINGLE`, `DUAL`, `TRIPLE`, `BOARD_ALL`, `BOARD_MAJORITY`, `BOARD_QUORUM` (quórum vinculado a M10).
+- Ordem de assinatura: `sequential`, `parallel`, `hybrid`.
+- Envelope de firma: desenho, texto ou imagem; OTP por canal; selo de evidência (hash do PDF, IP, user agent, timestamp).
+- Pacote de evidência e download por quem tem permissão.
+- API `/v1/sign/*` e plantillas de documento.
+- Substituição do `ApprovalRecord` fixture por modelo real.
 
-## Modelo de dados
-Sem tabela. O fixture `ApprovalRecord` (`dev-fixtures.ts:5-15`) tem `votes_required`, `votes_cast`, `status`, `module_ref`. Não tem: envelope, signer, firma, token, OTP, evidência, política `sequential|parallel|hybrid`. `apps/api/src/db/schema.ts` só tem `managementCompanies`, `coproperties`, `memberships`. Não há tabela de firma em `apps/api/db/migrations/`.
+Não entra:
+- Certificado de assinatura qualificada própria da GestiaPH (CSD; D-8).
+- Integração com ZapSign ou DocuSign (D-9; ADR-005 define a nativa).
+- Notificação judicial (D-10).
+- Aprovações de pessoal além do fluxo de M39 (via M36 só o pré-aprovado).
 
-## API e contratos
-- Real (fixture): `GET /v1/governance/approvals` (`apps/api/src/app.ts:127`), `POST /v1/governance/approvals/:id/vote` (`:130`).
-- Contrato: `packages/contracts/src/governance.ts:3-13` (`approvalRecordSchema`, `quorum: double|triple|plenary`). Não cobre enum de ADR-005.
-- Não implementado: `POST /v1/sign/envelopes`, `POST /v1/sign/envelopes/:id/send`, `POST /v1/sign/envelopes/:id/sign`, `GET /v1/sign/envelopes/:id/evidence-package` (listadas em `docs/engineering/modulo-firma-electronica-nativa.md`).
+## Jurisdição (multi-país)
 
-## Integrações e eventos
-- M10, M16, M22, M32, M13: integração planejada; apenas fixtures.
-- M6 e WhatsApp Baileys (opt-in): não implementado (ADR-010 aberto, G-LEGAL-WHATSAPP).
-- M34: trilha de auditoria não implementada.
-- Eventos planejados via outbox idempotente: `sign.envelope.created|completed|declined|expired`.
+- Jurisdição aplicável: `CO`.
+- Específico da Colômbia: Ley 527 de 1999 (mensagens de dados e firma); Ley 675 de 2001 (assembleia e quórum, via M10); Ley 1581 de 2012 (custódia de PDF e evidências); valores em `COP` em `amount_minor`.
+- Reaproveitável: motor de fluxo, OTP, selo, pacote de evidência, RLS de envelope. Níveis de firma e regras de quórum entram por `country_pack` (ADR-017), não no núcleo.
+- Não assumir COP, Ley 527 nem quórum da Ley 675 como universais. Outro país: pacote próprio com regra de validade `[PENDENTE-ASESOR]`.
 
-## Estado real no repo (evidência)
-- `apps/api/src/modules/governance/handlers.ts:29-52`: voto de consejo.
-- `apps/api/src/modules/domain/dev-fixtures.ts:321-332`, `castApprovalVote`: incrementa `votes_cast` sem identidade do votante, sem dedupe, sem `sequential`/`parallel`, sem regra de quórum por tipo; `status` vira `approved` ao atingir o número.
-- `apps/api/src/modules/council/handlers.ts:35-47`: widget `pending_approvals_m36` via `countPendingApprovals`.
-- ADR-005 declara núcleo M36 em E4/E5 ext. e autenticação em E0.
+## 2. Bloqueios
 
-## Critérios de aceite para desenvolvimento
-1. `DUAL`: teste com um voto (pendente) e dois votos distintos (completado); dois votos do mesmo usuário contam como um.
-2. `sequential`: teste de segundo firmante antes do primeiro negado.
-3. `BOARD_ALL`: teste de rechazo de um consejero que bloqueia o fluxo em `rechazado`.
-4. OTP: teste de que o valor armazenado é hash, não o código.
-5. Token de firma: teste de reuso negado e expiración por TTL.
-6. Evidência: teste de que o hash do PDF selado corresponde ao hash no pacote.
-7. RLS: teste de leitura cruzada de envelopes entre `coproperty_id`.
-8. Substituir o fixture por tabelas: o endpoint de voto deve rejeitar voto duplicado do mesmo `person_id`.
+| ID | Bloqueio | Efeito | Fonte | Estado |
+| --- | --- | --- | --- | --- |
+| G-LEGAL-ESIGN | Validade jurídica da firma nativa (ADR-005); sem notaria; copy sem equivalência notarial | Bloqueia GA de actas e contratos com firma | [critico-consolidado.md](../../programa/critico-consolidado.md) L50 | `abierto` |
+| G-LEGAL-ASM | Quórum e validade de assembleia (Ley 675) para `BOARD_QUORUM` e actas de M10 | Bloqueia M10 GA; bloqueia `BOARD_QUORUM` | critico L29 e L132 `en progreso` (conflito: L84 e L111 `abierto`) | `abierto` (regra D-O3 3) |
+| G-LEGAL-OPS | Autorização judicial (M22) com `BOARD_MAJORITY` | Bloqueia fluxo judicial | critico L43 | `abierto` |
+| G-AGENT-OPS | Agente não aprova (M53 RN-12); `ApprovalRequest` (ADR-019) | Bloqueia exceções de agente | critico L74 `en progreso`; cluster-agentes-integracoes.md:13 `aberto` (conflito) | `abierto` (regra D-O3 3) |
 
-## Riscos e dependências (máx 5)
-1. Validade jurídica: copy de nível de firma depende de G-LEGAL-ESIGN (aberto). Não prometer validez sin dictamen.
-2. Fixture de voto aceita votos duplicados e não identifica o votante: risco de aprovação falsa se exposta.
-3. Retenção de dados 1581 para custódia de PDF e evidência: política pendente.
-4. Nomes de papel divergentes (doc `board_member` vs código `consejero`). Alinhar antes de codificar.
-5. Dependência de M10 (quórum) e M34 (audit): ambos não implementados.
+Pendência de fato: M36 não tem código de envelope. `apps/api/src/signatures/` não existe.
 
-## Fora de escopo nesta fase
-Certificado CSD emitido pela GestiaPH; integração com ZapSign ou DocuSign; notificação judicial; firma qualificada com autoridade certificadora própria.
+## 3. Atores e permissões
 
-## Backlog (IDs `M36-<n>`)
-- M36-1: modelo `sign_envelope`, `signer`, `signature`, `evidence` com RLS; substituir fixture. E4. G-LEGAL-ESIGN.
-- M36-2: motor de aprovação (`SINGLE`, `DUAL`, `TRIPLE`, `BOARD_*`) com `sequential|parallel|hybrid`. E4. G-LEGAL-ESIGN.
-- M36-3: token de firma de uso único e OTP com hash. E4. G-LEGAL-ESIGN.
-- M36-4: captura de firma e selo do PDF com pacote de evidência. E5. G-LEGAL-ESIGN.
-- M36-5: API `/v1/sign/*` e outbox de eventos. E5. Depende de M36-1 e M36-2.
-- M36-6: correção de voto duplicado no endpoint de governance antes de sair de fixture. E4. Bloqueante para qualquer uso real.
+Papéis reais: `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo` (`apps/api/src/auth/roles.ts:6-19`; `COUNCIL_SHELL_ROLES` em `:25-30`). `FISCAL_OVERSIGHT_ROLES` (`roles.ts:32-35`) inclui `revisor_fiscal` e `accountant`. Papéis citados no documento de produto que não existem no código: `board_member`, `president_board`.
+
+Leitura real: `GET /v1/governance/approvals` aceita council shell, `admin_ph` e `revisor_fiscal` (`apps/api/src/modules/governance/handlers.ts:13-26`). Voto real: `POST /v1/governance/approvals/:id/vote` só para council shell (`handlers.ts:29-40`).
+
+| Ação | presidente_consejo | consejero | tesorero_consejo | secretario_consejo | admin_ph | revisor_fiscal | legal_external | agente |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Criar fluxo | ✔ | ✖ | ✖ | ✔ | ✔ (cria, não firma como consejo) | ✖ | ✖ | ✖ |
+| Votar ou firmar como consejo | ✔ | ✔ | ✔ | ✖ (não firma como consejero, mapa §2.15) | ✖ | ✖ | ✖ | ✖ (RN-12) |
+| Ver envelope e pacote | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ (leitura de evidência) | ✔ (M22, quando ligado) | ✖ |
+| Cancelar envelope | ✔ | ✖ | ✖ | ✔ | ✖ | ✖ | ✖ | ✖ |
+| Corrigir voto | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ (voto é ato humano; M53 RN-12) |
+
+Regras de papel:
+- `secretario_consejo` não é `consejero` no mesmo fluxo que ele mesmo redige (mapa §2.15).
+- `admin_ph` cria o fluxo e não vota como consejo (segregação).
+- Agente não aprova, não firma e não corrige voto. Agente pode criar lembrete e acompanhar prazo (ADR-019).
+
+Humano obrigatório (HUMAN_ONLY, ADR-019 §3): firma de actas, poderes e contratos com validade legal (G-LEGAL-ESIGN). Exceções: `ApprovalRequest` com plazo e dono (ADR-019 item 3); o agente abre, o humano decide.
+
+## 4. Histórias e regras de negócio
+
+Histórias:
+- US-1: como `presidente_consejo`, quero um fluxo `DUAL` para contratos, para que dois consejeiros assinem sem repetição.
+- US-2: como `consejero`, quero votar uma vez e ver o estado do fluxo, para não duplicar voto.
+- US-3: como `secretario_consejo`, quero o envelope de acta com ordem `sequential`, para firmar após o presidente.
+- US-4: como `revisor_fiscal`, quero o pacote de evidência de um ato, para auditar.
+- US-5: como `admin_ph`, quero criar um fluxo sem votar nele, para manter a segregação.
+
+Regras de negócio:
+- RN-1: cada modo tem regra de conclusão. `SINGLE`: 1 aprovação. `DUAL`: 2 pessoas distintas. `TRIPLE`: 3 pessoas distintas. `BOARD_ALL`: todos os elegíveis; um rechazo detém o fluxo. `BOARD_MAJORITY`: percentual configurado (50%+1 ou 2/3) `[PENDENTE-ASESOR]` quanto ao quórum de lei. `BOARD_QUORUM`: quórum de M10.
+- RN-2: voto e firma são por `person_id` único por fluxo. Mesmo usuário conta uma vez (critério de aceite T-3). Correção do modelo fixture: ver RN-7.
+- RN-3: `sequential`: a etapa N só abre quando a N-1 está `signed`. `parallel`: todos ao mesmo tempo. `hybrid`: grupos sequenciais com etapas paralelas dentro. Ordem default: D-3.
+- RN-4: rechazo parcial em `BOARD_MAJORITY` não encerra o fluxo; em `BOARD_ALL` encerra (D-4).
+- RN-5: envelope `completed` só com todas as etapas assinadas e evidência selada. Nenhuma assinatura após `completed`, `declined` ou `expired`.
+- RN-6: OTP tem uso único e TTL. Guarda hash, não o código (ver seção 5).
+- RN-7: `ApprovalRecord` atual (fixture) vira `approval_flow` + `approval_vote`. Voto repetido não incrementa contagem (T-3).
+- RN-8: `ApprovalRequest` (exceção de agente, ADR-019) é entidade distinta de `approval_record`. Não se mistura com voto humano.
+- RN-9: M32 RN-2: rendição `completed` só com M36 `completado` (409 `signature_not_completed`). M51 RN-4: contrato ativo só com `document.signing.completed` (mapa §2.18). M45: movimento sem aprovação M36 é bloqueado (mapa §2.14). M39: `OvertimePreApproval` via M36 (mapa §2.13).
+- RN-10: valores em `amount_minor` e `currency_code` (`COP` no contrato `amountCop` atual é legado; migração em M36-1).
+- RN-11: pacote de evidência inclui hash do PDF original, hash do PDF selado, IP, user agent, timestamp e OTP hash. Não inclui OTP em claro.
+
+## 5. Modelo de dados
+
+Existente (fixture): `ApprovalRecord` (`apps/api/src/modules/domain/dev-fixtures.ts:5-15`); `listApprovals` (`:312-314`); `countPendingApprovals` (`:316-318`); `castApprovalVote` (`:321-332`), que incrementa `votes_cast` sem identidade e sem dedupe; `status` vira `approved` quando `votes_cast >= votes_required`. Contrato: `packages/contracts/src/governance.ts:3-13` (`approvalRecordSchema`; `quorum` `double|triple|plenary`; `amountCop`; `module_ref` `M36|M32|M10`). Esse contrato não cobre os modos de M36 nem ADR-005.
+
+Widget: `apps/api/src/modules/council/handlers.ts:35-47` (`pending_approvals_m36`).
+
+Planejado:
+
+| Tabela | Colunas principais (nome, tipo, nulo, PII) | Chave de tenant | `country_code` | Índices e unicidade |
+| --- | --- | --- | --- | --- |
+| `approval_flow` | `id uuid`; `coproperty_id uuid`; `management_company_id uuid` nulo; `module_ref text`; `mode text` (SINGLE, DUAL, TRIPLE, BOARD_ALL, BOARD_MAJORITY, BOARD_QUORUM); `order text` (sequential, parallel, hybrid); `quorum_rule jsonb`; `amount_minor bigint` nulo; `currency_code char(3)`; `status text`; `created_by uuid` | `coproperty_id` | sim | índice (`coproperty_id`, `status`) |
+| `approval_vote` | `id uuid`; `approval_flow_id uuid`; `person_id uuid` (PII sim); `vote text` (approve, reject, abstain); `voted_at timestamptz`; `ip_hash char(64)` (PII sim, hash) | `coproperty_id` | sim | unique (`approval_flow_id`, `person_id`) |
+| `approval_record` | `id uuid`; `approval_flow_id uuid`; `status text` (pending, approved, rejected); `decided_at timestamptz` nulo | `coproperty_id` | sim | unique (`approval_flow_id`) |
+| `approval_request` | `id uuid`; `coproperty_id uuid`; `requested_by_agent_id uuid`; `owner_person_id uuid`; `due_at timestamptz`; `status text`; `reason text` | `coproperty_id` | sim | índice (`owner_person_id`, `status`) |
+| `sign_envelope` | `id uuid`; `coproperty_id uuid`; `approval_flow_id uuid` nulo; `document_id uuid`; `status text` (draft, sent, completed, declined, expired); `expires_at timestamptz`; `created_by uuid` | `coproperty_id` | sim | índice (`coproperty_id`, `status`) |
+| `sign_signer` | `id uuid`; `sign_envelope_id uuid`; `person_id uuid` (PII sim); `order_index int`; `status text`; `otp_channel text`; `otp_hash char(64)`; `otp_expires_at timestamptz`; `otp_used_at timestamptz` nulo | `coproperty_id` | sim | unique (`sign_envelope_id`, `person_id`) |
+| `sign_signature` | `id uuid`; `sign_signer_id uuid`; `signature_kind text` (drawn, typed, image); `signature_object_ref text` (storage, não o binário); `signed_at timestamptz`; `ip_hash char(64)` (PII sim, hash); `user_agent_hash char(64)` | `coproperty_id` | sim | unique (`sign_signer_id`) |
+| `sign_evidence` | `id uuid`; `sign_envelope_id uuid`; `original_pdf_sha256 char(64)`; `sealed_pdf_sha256 char(64)`; `sealed_at timestamptz`; `evidence_object_ref text` | `coproperty_id` | sim | unique (`sign_envelope_id`) |
+
+Índices de idempotência: voto por `person_id` único; assinatura por `sign_signer_id` único; `sign_evidence` por envelope único. Escrita com `Idempotency-Key` em voto, envio e conclusão.
+
+RLS planejada em `sign_envelope` e `sign_signer` por `coproperty_id` (G-TENANT). Guarda de dados pessoais: `person_id`, `ip_hash` e `user_agent_hash` são PII; OTP só como hash; PDF e evidência ficam em storage com retenção (seção 8).
+
+## 6. API
+
+Existente:
+- `GET /v1/governance/approvals` (`apps/api/src/app.ts:127`; `handlers.ts:13-26`). Papéis: council shell, `admin_ph`, `revisor_fiscal`.
+- `POST /v1/governance/approvals/:id/vote` (`app.ts:130`; `handlers.ts:29-40`). Papéis: council shell. Hoje não há identidade nem dedupe (ver seção 5).
+- Erro atual de papel: 403 `forbiddenRole`.
+
+Planejada (sem rota implementada):
+
+| Método | Caminho | Papel | Entrada | Resposta | Erros |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/v1/sign/envelopes` | `presidente_consejo`, `secretario_consejo`, `admin_ph` (não vota) | `document_id`, `mode`, `order`, `signers[]` | envelope | 422 `invalid_mode`; 409 `document_locked` |
+| POST | `/v1/sign/envelopes/:id/send` | criador | — | envelope `sent` | 409 `envelope_not_draft` |
+| POST | `/v1/sign/envelopes/:id/sign` | signatário (humano) | `otp`, `signature` | assinatura | 401 `otp_invalid`; 410 `otp_expired`; 409 `already_signed`; 409 `envelope_closed` |
+| POST | `/v1/sign/envelopes/:id/decline` | signatário (humano) | `reason` | envelope `declined` | 409 `envelope_closed` |
+| POST | `/v1/governance/approvals/:id/vote` | consejo (humano) | `vote` | `approval_vote` | 409 `already_voted` (RN-2); 403 `forbiddenRole` |
+| GET | `/v1/sign/envelopes/:id/evidence-package` | `revisor_fiscal`, criador, consejo (leitura) | — | pacote (RN-11) | 403; 409 `signature_not_completed` |
+| POST | `/v1/governance/approval-requests` | agente (abre) | `reason`, `owner_person_id`, `due_at` | `approval_request` | 422 `owner_required` |
+
+Nota: os caminhos `/v1/sign/*` vêm de [modulo-firma-electronica-nativa.md](../../engineering/modulo-firma-electronica-nativa.md). Não há handler em `apps/api/src/signatures/` (não existe). Erro `409 signature_not_completed` é o contrato usado por M32 (RN-2).
+
+## 7. Eventos
+
+| Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
+| --- | --- | --- | --- | --- |
+| `approval.voted` | M36 | M36 (fluxo), M37 (uso) | `approval_flow_id`, `person_id`, `vote` | outbox |
+| `approval.completed` | M36 | M32, M45, M51, M39 | `approval_flow_id`, `module_ref`, `status` | outbox |
+| `sign.envelope.created` | M36 | M37 | `sign_envelope_id`, `document_id` | outbox |
+| `sign.envelope.completed` | M36 | M32, M46, M51 | `sign_envelope_id`, `sealed_pdf_sha256` | outbox |
+| `sign.envelope.declined` | M36 | M36 (fluxo), M37 | `sign_envelope_id`, `reason` (sem PII) | outbox |
+| `sign.envelope.expired` | M36 | M36 (fluxo), M6 (alerta ao criador) | `sign_envelope_id`, `expires_at` | outbox |
+| `document.signing.completed` | M36 | M51 (RN-4) | `document_id`, `sign_envelope_id` | outbox |
+
+Sem MQTT para evento de aprovação. Conclusão e rechazo sempre por outbox.
+
+## 8. Requisitos não funcionais
+
+- Validade e formato: firma nativa conforme ADR-005; validade jurídica `[PENDENTE-ASESOR]` (Ley 527, G-LEGAL-ESIGN). Copy de UI não promete equivalência notarial.
+- Moeda: `COP` e `currency_code char(3)`; `amount_minor bigint`.
+- Fuso: `America/Bogota` em `signed_at`, `expires_at`, `decided_at`.
+- Locale: es-CO em toda UI. Termo "administradora" na UI. Nunca "síndico".
+- Retenção: PDF selado e evidência pelo prazo de M34 (RN-7 de M34, D-2 de M34) `[PENDENTE-ASESOR]` (D-6). Custódia de dado pessoal em PDF e evidência: Ley 1581 (Q-3).
+- Auditoria: toda criação, envio, assinatura, rechazo, voto e conclusão gera `audit_log` (M34 RN-5).
+- Segurança: OTP com TTL curto e uso único; limite de tentativas; token de assinatura de uso único; hash do OTP em banco.
+- Disponibilidade: envelope pendente não se perde em queda; job de expiração reprocessa.
+- PII: `person_id`, IP e user agent são PII; hash em banco; nunca em log (M37 mascaramento).
+
+## 9. Estado real no repo
+
+- `apps/api/src/auth/roles.ts:6-19`: enum `Role`. `:25-30` `COUNCIL_SHELL_ROLES`. `:32-35` `FISCAL_OVERSIGHT_ROLES`.
+- `apps/api/src/modules/governance/handlers.ts:13-26`: lista de aprovações. `:29-40`: voto (só council shell).
+- `apps/api/src/app.ts:127`: `GET /v1/governance/approvals`. `app.ts:130`: `POST .../vote`.
+- `apps/api/src/modules/domain/dev-fixtures.ts:5-15`: tipo `ApprovalRecord`. `:312-314` `listApprovals`. `:316-318` `countPendingApprovals`. `:321-332` `castApprovalVote` (sem identidade, sem dedupe).
+- `apps/api/src/modules/council/handlers.ts:35-47`: widget `pending_approvals_m36`.
+- `packages/contracts/src/governance.ts:3-13`: `approvalRecordSchema` (sem modos de M36).
+- `apps/api/src/signatures/`: não existe.
+- Não existe: envelope, signatário, OTP, selo, pacote de evidência, `approval_flow`, `approval_vote`, `approval_request`.
+- ADR-005 (`docs/architecture/adr/ADR-005-firma-electronica-esign.md`): decisão nativa; implementação não iniciada no repo (estado de implementação na linha 54 do ADR).
+
+Estado de evidência: `fixture`.
+
+## 10. Testes
+
+Especificação de aceite (nenhum existe hoje).
+
+- T-1 (RN-1, modo DUAL): dois votos de pessoas distintas concluem; um voto não conclui. Falha se concluir com um voto.
+- T-2 (RN-2, RN-7): mesmo `person_id` votando duas vezes recebe 409 `already_voted` e conta uma vez. Falha se contar duas vezes.
+- T-3 (RN-3): `sequential`: o signatário N recebe 409 antes de N-1 assinar. Falha se abrir fora de ordem.
+- T-4 (RN-1, BOARD_ALL): um rechazo encerra o fluxo como `rejected`. Falha se continuar.
+- T-5 (RN-5): assinatura após `completed` recebe 409 `envelope_closed`. Falha se aceitar.
+- T-6 (RN-6): OTP usado uma vez; segundo uso recebe 401; OTP expirado recebe 410. Falha se aceitar reuso.
+- T-7 (RN-11): pacote de evidência tem os dois hashes e não contém OTP em claro. Falha se contiver.
+- T-8 (RN-9, M32): rendição sem M36 `completado` recebe 409 `signature_not_completed`. Falha se publicar.
+- T-9 (RN-8, ADR-019): agente chamando voto ou firma recebe 403. Falha se votar.
+- T-10 (G-TENANT): consejo do conjunto A não vê envelope do conjunto B. Falha se vazar.
+
+## 11. Debate e decisões
+
+Debate simulado com a equipe completa. É simulação, não decisão do CEO. Papel sem fonte no módulo: `[INFERÊNCIA]`.
+
+| Papel | Posição | Risco | Condição |
+| --- | --- | --- | --- |
+| CEO | Firma nativa é diferencial, sem prometer validade notarial. | Vender firma como notarial. | Copy sem equivalência (D-2); G-LEGAL-ESIGN antes de GA. |
+| CTO | Motor e evidência no núcleo; OTP com hash; RLS em envelope. | Voto sem identidade (fixture atual). | RN-2 e T-2 antes de sair de fixture. |
+| SD | Modos de aprovação como tabela `approval_flow.mode`, não código por caso. | Regra de quórum codificada. | `quorum_rule` em jsonb validado (RN-1). |
+| SA | Envelope e evidência em storage separado do banco; hashes no banco. | Volume de PDF. | Retenção em D-6. |
+| DP | Dado de signatário, IP e user agent são PII; hash em banco. | Vazamento de IP. | Hash e retenção (seção 8). |
+| CPO | Fluxo de assinatura com um passo claro para o consejero. | Fricção de OTP. | OTP por canal confirmado (D-5). |
+| CFO | Valores em `COP` com `amount_minor`; `amountCop` legado a migrar. | Valor em float. | RN-10. |
+| COO | Prazo de expiração com dono; sem assinatura órfã. | Envelope parado sem dono. | `expires_at` e alerta (seção 7). |
+| CMO | Copy não promete firma notarial. | Claim jurídico. | Copy revisada (D-2). |
+| CHRO | Aprovação de pessoal via M39 e M52; sem cargo redefinido aqui. | Papel duplicado. | Cargos em M52 (referência). |
+| CCO | Consejo e administradora como clientes; sem canal novo. | Canal de OTP sem contrato. | D-5 (canal) decidido. |
+| CCS | Suporte não vê OTP nem pacote de consejero. | Suporte com acesso indevido. | Papel de suporte sem leitura de evidência. |
+| CSO | Voto e firma são superfície de fraude (M53). | Voto duplicado, OTP reutilizado. | RN-2, RN-6, T-2, T-6 e mapa §2.13–2.18. |
+| Legal | Ley 527 e Ley 675 sem parecer. Validade de firma e quórum com asesor. | Ato sem validade. | `[PENDENTE-ASESOR]` (Q-1, Q-2). |
+| Crítico | Voto fixture (`castApprovalVote`) é contagem sem identidade; firma sem validade; nomes de papel divergentes. | Aprovação falsa. | C-1 a C-4 tratadas; sem liberação. |
+
+Decisões (D-n):
+
+| ID | Decisão | Fonte | Estado |
+| --- | --- | --- | --- |
+| D-1 | Modelo de firma nativa ADR-005 para envelope, OTP e selo | ADR-005; modulo-firma-electronica-nativa.md | aceita (técnica); validade jurídica pendente asesor (Q-1) |
+| D-2 | Copy de firma sem equivalência notarial | G-LEGAL-ESIGN | pendente asesor |
+| D-3 | Ordem default: `sequential` ou `parallel` | modulo-workflows-aprobacion-firma-electronica.md L31–37 | pendente CEO |
+| D-4 | `BOARD_ALL`: um rechazo veta o fluxo | modulo-workflows-aprobacion-firma-electronica.md | pendente CEO |
+| D-5 | Canal de OTP (SMS, e-mail ou WhatsApp) por país | ADR-017; M34 | pendente CTO + CCO |
+| D-6 | Retenção do PDF selado e da evidência | Ley 1581 | pendente asesor |
+| D-7 | Dedupe de voto e firma por `person_id` | RN-2; T-2 | aceita (critério de aceite) |
+| D-8 | Certificado de assinatura qualificada próprio da GestiaPH (CSD) fora do sistema | seção 1 e 14 | pendente CEO (dono CEO + asesor) |
+| D-9 | Integração com ZapSign ou DocuSign fora do sistema (ADR-005 define a nativa) | ADR-005 | aceita |
+| D-10 | Notificação judicial fora do sistema | seção 1 e 14 | pendente CEO (dono CEO + asesor) |
+
+Objeções do Crítico (C-n):
+- C-1: `castApprovalVote` conta voto sem identidade. Ação: RN-2, RN-7, T-2, M36-6.
+- C-2: firma sem validade jurídica validada. Ação: G-LEGAL-ESIGN, D-2, Q-1.
+- C-3: nomes de papel divergentes (`board_member`, `president_board` no documento vs `consejero`, `presidente_consejo` no código). Ação: seção 3 usa o código.
+- C-4: `ApprovalRequest` (agente) e `ApprovalRecord` (voto) confundidos. Ação: RN-8; entidades separadas.
+
+## 12. Perguntas abertas
+
+| # | Pergunta exata | Dono | Prazo |
+| --- | --- | --- | --- |
+| Q-1 | Qual nível de firma e validade a Ley 527 exige para acta, contrato e poder? `[PENDENTE-ASESOR]` | asesor legal | antes de M36-1 |
+| Q-2 | O quórum de consejo (`BOARD_QUORUM`) segue M10 e a Ley 675? Qual percentual vale por tipo de ato? `[PENDENTE-ASESOR]` | asesor legal + CEO | antes de M36-2 |
+| Q-3 | Base legal e prazo de custódia de PDF e evidência de firma (Ley 1581). `[PENDENTE-ASESOR]` | asesor legal | antes de M36-4 |
+| Q-4 | Fechar `ApprovalRequest` como entidade de exceção do agente (ADR-019 item 3)? | CTO | antes de M36-5 |
+| Q-5 | Rechazo parcial em `BOARD_MAJORITY` encerra ou só registra? | CEO | antes de M36-2 |
+
+## 13. Riscos e dependências
+
+1. Validade jurídica da firma nativa (G-LEGAL-ESIGN). Mitigação: D-2, Q-1, sem GA de acta.
+2. Voto fixture sem identidade (C-1). Mitigação: M36-6 antes de sair de fixture.
+3. Dependência de M10 (quórum) e M34 (trilha). Mitigação: Q-2, M34-1.
+4. Conflito G-LEGAL-ASM (M10 GA). Mitigação: registrado; não resolvido aqui.
+5. Papéis divergentes entre documento e código. Mitigação: seção 3 e C-3.
+
+## 14. Fora de escopo
+
+- Certificado de assinatura qualificada própria (D-8; dono CEO + asesor; `pendente CEO`).
+- Integração com ZapSign ou DocuSign (D-9; `aceita`, ADR-005).
+- Notificação judicial (D-10; dono CEO + asesor; `pendente CEO`).
+- Firma com equivalência notarial (D-2; `pendente asesor`).
+
+## 15. Backlog
+
+| ID | Épica | Entrega | Dependência de gate |
+| --- | --- | --- | --- |
+| M36-1 | E4 ext. | Modelo `sign_envelope`, `sign_signer`, `sign_signature`, `sign_evidence` com RLS (seção 5) | G-LEGAL-ESIGN; G-TENANT |
+| M36-2 | E4 ext. | Motor de fluxo (modos, ordem, quórum) com `approval_flow` e `approval_vote` (RN-1, RN-3, T-1, T-3, T-4) | G-LEGAL-ASM (BOARD_QUORUM); Q-2 |
+| M36-3 | E4 ext. | OTP com hash, TTL e token de uso único (RN-6, T-6) | D-5 |
+| M36-4 | E5 ext. | Captura de assinatura, selo e pacote de evidência (RN-11, T-7) | G-LEGAL-ESIGN; Q-3 |
+| M36-5 | E5 ext. | API `/v1/sign/*` e outbox de eventos (seção 6 e 7; T-8, T-9) | M36-1; M36-2 |
+| M36-6 | E4 ext. | Correção de voto duplicado antes de sair de fixture (RN-2, RN-7, T-2, T-10) | M34-1 (trilha) |

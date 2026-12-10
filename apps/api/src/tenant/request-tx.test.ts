@@ -7,7 +7,6 @@ import { coproperties, managementCompanies, memberships, user } from "../db/sche
 import { auth } from "../auth/auth.ts";
 import { env } from "../env.ts";
 import { withTenantRequest } from "./request-tx.ts";
-import { handleTenantPing } from "./routes.ts";
 import type { DbTx } from "./rls.ts";
 import type { TenantContext } from "./types.ts";
 
@@ -46,16 +45,19 @@ describe.skipIf(!enabled)("per-request tenant transaction (Postgres)", () => {
   let cookieA = "";
   let cookieB = "";
 
+  // requireEmailVerification is on: sign-up alone yields no session. Verify the account, then sign in.
   const signUp = async (email: string, name: string) => {
-    const { headers, response } = await auth.api.signUpEmail({
-      body: { email, password, name },
+    const created = await auth.api.signUpEmail({ body: { email, password, name } });
+    await db.update(user).set({ emailVerified: true }).where(eq(user.id, created.user.id));
+    const { headers } = await auth.api.signInEmail({
+      body: { email, password },
       returnHeaders: true,
     });
     const cookie = headers
       .getSetCookie()
       .map((c) => c.split(";")[0])
       .join("; ");
-    return { id: response.user.id, cookie };
+    return { id: created.user.id, cookie };
   };
 
   const req = (cookie: string, coproperty: string) =>
@@ -87,9 +89,9 @@ describe.skipIf(!enabled)("per-request tenant transaction (Postgres)", () => {
 
     await db.insert(managementCompanies).values({ id: mcId, legalName: "Req Tx test" });
     await db.insert(coproperties).values([
-      { id: coA, managementCompanyId: mcId, displayName: "A" },
-      { id: coB, managementCompanyId: mcId, displayName: "B" },
-      { id: coW, managementCompanyId: mcId, displayName: "W" },
+      { id: coA, managementCompanyId: mcId, displayName: "A", countryCode: "CO" },
+      { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
+      { id: coW, managementCompanyId: mcId, displayName: "W", countryCode: "CO" },
     ]);
     await db.insert(memberships).values([
       { userId: userA, copropertyId: coA, managementCompanyId: mcId, roles: ["copropietario"] },
@@ -201,16 +203,5 @@ describe.skipIf(!enabled)("per-request tenant transaction (Postgres)", () => {
       expect(row?.role).not.toBe("gestiaph_app");
       expect(row?.co ?? "").toBe("");
     }
-  });
-
-  test("GET /v1/tenant/ping resolves the membership and RLS session in one request", async () => {
-    const res = await handleTenantPing(req(cookieA, coA));
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body).toMatchObject({
-      coproperty_id: coA,
-      management_company_id: mcId,
-      rls_session: { app_coproperty_id: coA, app_management_company_id: mcId, visible_coproperties: 1 },
-    });
   });
 });

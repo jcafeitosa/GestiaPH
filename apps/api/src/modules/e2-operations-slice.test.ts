@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { createApp } from "../app.ts";
 import {
   DEV_COPROPERTY_A,
@@ -7,19 +7,14 @@ import {
   DEV_USER_ZETA,
   resetDevTenantStore,
 } from "../tenant/dev-store.ts";
-import { resetDomainFixtures } from "./domain/dev-fixtures.ts";
+import { resetOperationsFixtures } from "./operations/store.ts";
 
-const prevDevAuth = process.env.GESTIAPH_E0_DEV_AUTH;
+// Queries Postgres: runs only when TEST_DATABASE_URL is set (the tenant-rls CI job sets it).
+const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 
-beforeEach(() => {
-  process.env.GESTIAPH_E0_DEV_AUTH = "1";
+beforeEach(async () => {
   resetDevTenantStore();
-  resetDomainFixtures();
-});
-
-afterEach(() => {
-  if (prevDevAuth === undefined) delete process.env.GESTIAPH_E0_DEV_AUTH;
-  else process.env.GESTIAPH_E0_DEV_AUTH = prevDevAuth;
+  await resetOperationsFixtures();
 });
 
 const headers = (userId: string) => ({
@@ -27,7 +22,7 @@ const headers = (userId: string) => ({
   "x-coproperty-id": DEV_COPROPERTY_A,
 });
 
-describe("E2 operations slice (M7, M11, M21, PQRS routing)", () => {
+describe.skipIf(!DB_TESTS)("E2 operations slice (M7, M11, M21, PQRS routing)", () => {
   test("pqrs with maintenance subject routes to M11", async () => {
     const app = createApp();
     const res = await app.handle(

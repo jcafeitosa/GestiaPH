@@ -5,8 +5,15 @@ import { eq } from "drizzle-orm";
 import { auth } from "../auth/auth.ts";
 import { db } from "./client.ts";
 import { coproperties, managementCompanies, memberships, user } from "./schema.ts";
+import { seedOperationsFixtures } from "../modules/operations/store.ts";
+import { DEV_COPROPERTY_A } from "../tenant/dev-store.ts";
+import { DEV_NODE_ENVS, env } from "../env.ts";
 
-const envPassword = process.env.SEED_DEV_PASSWORD;
+if (DEV_NODE_ENVS[env.NODE_ENV] !== true) {
+  throw new Error(`seed.ts solo corre con NODE_ENV=development o test (actual: ${env.NODE_ENV})`);
+}
+
+const envPassword = env.SEED_DEV_PASSWORD;
 if (!envPassword || envPassword.length < 12) {
   throw new Error("SEED_DEV_PASSWORD is required (>= 12 chars)");
 }
@@ -19,9 +26,10 @@ const CO_B = "33333333-3333-4333-8333-333333333333";
 
 async function ensureUser(email: string, name: string): Promise<string> {
   const [existing] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
-  if (existing) return existing.id;
-  const res = await auth.api.signUpEmail({ body: { email, password, name } });
-  return res.user.id;
+  const id = existing?.id ?? (await auth.api.signUpEmail({ body: { email, password, name } })).user.id;
+  // Dev seed only: sign-up leaves the account unverified (RN-7 / D-3); the seed verifies its own users.
+  await db.update(user).set({ emailVerified: true }).where(eq(user.id, id));
+  return id;
 }
 
 await db
@@ -32,8 +40,8 @@ await db
 await db
   .insert(coproperties)
   .values([
-    { id: CO_A, managementCompanyId: MC_ID, displayName: "Conjunto Dev A" },
-    { id: CO_B, managementCompanyId: MC_ID, displayName: "Conjunto Dev B" },
+    { id: CO_A, managementCompanyId: MC_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
+    { id: CO_B, managementCompanyId: MC_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
   ])
   .onConflictDoNothing();
 
@@ -47,6 +55,7 @@ await db
     { userId: userB, copropertyId: CO_B, managementCompanyId: MC_ID, roles: ["copropietario"] },
   ])
   .onConflictDoNothing();
+await db.transaction((tx) => seedOperationsFixtures(tx, DEV_COPROPERTY_A));
 
 console.log(JSON.stringify({ managementCompanyId: MC_ID, coproperties: { a: CO_A, b: CO_B }, users: { a: userA, b: userB } }, null, 2));
 process.exit(0);

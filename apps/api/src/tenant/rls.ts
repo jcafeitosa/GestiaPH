@@ -33,8 +33,9 @@ export async function enterTenantContext(tx: DbTx, scope: TenantScope): Promise<
 }
 
 /**
- * Runs `fn` in one transaction with the user context set. Without tenant variables,
- * policies evaluate to NULL and return no rows (fail closed).
+ * Runs `fn` in one transaction with the RLS session variables set (transaction-local),
+ * and switches to the RLS role so policies are enforced even for privileged connections.
+ * Without context (no set_config) policies evaluate to NULL and return no rows (fail closed).
  */
 export function withUserContext<T>(
   userId: string,
@@ -44,6 +45,12 @@ export function withUserContext<T>(
     await enterUserContext(tx, userId);
     return fn(tx);
   });
+}
+
+/** Sets the transaction-local tenant session variables, without the role switch. Call inside a transaction only. */
+export async function setTenantScope(tx: DbTx, scope: TenantScope): Promise<void> {
+  await tx.execute(sql`select set_config('app.user_id', ${scope.userId}, true)`);
+  await enterTenantContext(tx, scope);
 }
 
 export function withTenantContext<T>(

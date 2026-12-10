@@ -34,7 +34,7 @@ No aplica: los contratos no autorizan nada. Los enums de rol no están en este p
 11. `activeCopropertyBodySchema`: UUID v4 con trim (`tenant.ts:3-7`); usado por la API (`apps/api/src/tenant/routes.ts:12`).
 
 ## Modelo de dados
-No aplica. Los schemas describen respuestas de API, no tablas. Ver `data-model.md` para tablas reales (sólo `coproperties`, `memberships`, auth).
+No aplica. Los schemas describen respuestas de API, no tablas. Ver `data-model.md` para tablas reales (tenant, auth, directorio y eventos; ver `data-model.md`).
 
 ## API e contratos
 - Consumo real: `apps/web/src/api/council.ts:20`, `finance.ts:8`, `governance.ts:9,21`, `operations.ts:12,…` (`obligationsListSchema`, `pqrsListSchema`), `operations.ts:5-7` (reservations, workforce, security).

@@ -50,7 +50,11 @@ export type SessionCaller = { userId: string; copropertyId: string };
 export async function resolveSessionCaller(
   request: Request,
 ): Promise<SessionCaller | Response> {
-  const session = await auth.api.getSession({ headers: request.headers });
+  // disableCookieCache: a revoked session must be rejected at once, not after the cookie cache's 5 min maxAge.
+  const session = await auth.api.getSession({
+    headers: request.headers,
+    query: { disableCookieCache: true },
+  });
   if (!session?.user) return errorResponse("unauthenticated");
 
   const copropertyId = request.headers.get("x-coproperty-id")?.trim();

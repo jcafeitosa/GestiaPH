@@ -5,11 +5,58 @@ import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { coproperties, managementCompanies, memberships, user } from "../db/schema.ts";
 import { withTenantContext, withUserContext } from "./rls.ts";
-import { findDbMembership, requireTenantContext } from "./guard.ts";
+import { findDbMembership } from "./guard.ts";
 import { auth } from "../auth/auth.ts";
 import { env } from "../env.ts";
+import { resolve } from "node:path";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
+
+const apiRoot = resolve(import.meta.dir, "../..");
+const runtimeModule = resolve(import.meta.dir, "../db/runtime.ts");
+const guardModule = resolve(import.meta.dir, "./guard.ts");
+
+type GuardProbe =
+  | { status: number }
+  | { userId: string; copropertyId: string; managementCompanyId: string; roles: string[] };
+
+/**
+ * requireTenantContext per case, in a child process with GESTIAPH_E0_DEV_AUTH=0. The flag is read when env.ts loads,
+ * so the child uses dynamic imports after setting the runtime (same as tenant/dev-auth.test.ts).
+ */
+async function runGuardProbe(cases: Record<string, Record<string, string>>): Promise<Record<string, GuardProbe>> {
+  const script = `
+const { markBunTestRuntime } = await import(${JSON.stringify(runtimeModule)});
+markBunTestRuntime();
+const { requireTenantContext } = await import(${JSON.stringify(guardModule)});
+const url = ${JSON.stringify(`${env.BETTER_AUTH_URL}/v1/tenant/ping`)};
+const cases = ${JSON.stringify(cases)};
+const out = {};
+for (const [name, headers] of Object.entries(cases)) {
+  const res = await requireTenantContext(new Request(url, { headers }));
+  out[name] = res instanceof Response ? { status: res.status } : res;
+}
+console.log(JSON.stringify(out));
+process.exit(0);
+`;
+  const childEnv: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) if (value !== undefined) childEnv[key] = value;
+  childEnv.GESTIAPH_E0_DEV_AUTH = "0";
+  const proc = Bun.spawn([process.execPath, "-e", script], {
+    cwd: apiRoot,
+    env: childEnv,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  expect(stderr).toBe("");
+  expect(exitCode).toBe(0);
+  return JSON.parse(stdout);
+}
 
 describe.skipIf(!enabled)("tenant RLS (Postgres)", () => {
   const mcId = crypto.randomUUID();
@@ -26,8 +73,8 @@ describe.skipIf(!enabled)("tenant RLS (Postgres)", () => {
     ]);
     await db.insert(managementCompanies).values({ id: mcId, legalName: "RLS test" });
     await db.insert(coproperties).values([
-      { id: coA, managementCompanyId: mcId, displayName: "A" },
-      { id: coB, managementCompanyId: mcId, displayName: "B" },
+      { id: coA, managementCompanyId: mcId, displayName: "A", countryCode: "CO" },
+      { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
     ]);
     await db.insert(memberships).values([
       { userId: userA, copropertyId: coA, managementCompanyId: mcId, roles: ["copropietario"] },
@@ -103,21 +150,20 @@ describe.skipIf(!enabled)("tenant RLS (Postgres)", () => {
   });
 
   describe("production guard path (Better Auth session)", () => {
+    // test/preload.ts forces GESTIAPH_E0_DEV_AUTH=1, which makes requireTenantContext take the dev header.
+    // The production branch runs in a child process with the flag off, as tenant/dev-auth.test.ts does.
     const email = `rls-guard-${crypto.randomUUID()}@test.local`;
-    let cookie = "";
+    const password = "rls-guard-password-123";
     let guardUserId = "";
-
-    const guardRequest = (headers: Record<string, string>) =>
-      new Request(`${env.BETTER_AUTH_URL}/v1/tenant/ping`, { headers });
+    let probes: Record<string, GuardProbe>;
 
     beforeAll(async () => {
-      // Real sign-up through the Better Auth API: creates the user and a session row in Postgres.
-      const { headers, response } = await auth.api.signUpEmail({
-        body: { email, password: "rls-guard-password-123", name: "RLS Guard" },
-        returnHeaders: true,
-      });
-      guardUserId = response.user.id;
-      cookie = headers
+      // Real sign-up through the Better Auth API, then a verified email and a real sign-in for the session cookie.
+      const created = await auth.api.signUpEmail({ body: { email, password, name: "RLS Guard" } });
+      guardUserId = created.user.id;
+      await db.update(user).set({ emailVerified: true }).where(sql`id = ${guardUserId}`);
+      const { headers } = await auth.api.signInEmail({ body: { email, password }, returnHeaders: true });
+      const cookie = headers
         .getSetCookie()
         .map((c) => c.split(";")[0])
         .join("; ");
@@ -127,30 +173,32 @@ describe.skipIf(!enabled)("tenant RLS (Postgres)", () => {
         managementCompanyId: mcId,
         roles: ["copropietario"],
       });
+      probes = await runGuardProbe({
+        own: { cookie, "x-coproperty-id": coA },
+        otherTenant: { cookie, "x-coproperty-id": coB },
+        noSession: { "x-coproperty-id": coA },
+        noCoproperty: { cookie },
+      });
     });
 
     afterAll(async () => {
       await db.delete(user).where(sql`id = ${guardUserId}`);
     });
 
-    test("signed-in member resolves its own coproperty", async () => {
-      const ctx = await requireTenantContext(guardRequest({ cookie, "x-coproperty-id": coA }));
-      expect(ctx).toMatchObject({ userId: guardUserId, copropertyId: coA, managementCompanyId: mcId });
+    test("signed-in member resolves its own coproperty", () => {
+      expect(probes.own).toMatchObject({ userId: guardUserId, copropertyId: coA, managementCompanyId: mcId });
     });
 
-    test("signed-in member gets 403 for another tenant's coproperty", async () => {
-      const res = await requireTenantContext(guardRequest({ cookie, "x-coproperty-id": coB }));
-      expect(res instanceof Response ? res.status : null).toBe(403);
+    test("signed-in member gets 403 for another tenant's coproperty", () => {
+      expect(probes.otherTenant).toEqual({ status: 403 });
     });
 
-    test("request without session gets 401", async () => {
-      const res = await requireTenantContext(guardRequest({ "x-coproperty-id": coA }));
-      expect(res instanceof Response ? res.status : null).toBe(401);
+    test("request without session gets 401", () => {
+      expect(probes.noSession).toEqual({ status: 401 });
     });
 
-    test("request without X-Coproperty-Id gets 400", async () => {
-      const res = await requireTenantContext(guardRequest({ cookie }));
-      expect(res instanceof Response ? res.status : null).toBe(400);
+    test("request without X-Coproperty-Id gets 400", () => {
+      expect(probes.noCoproperty).toEqual({ status: 400 });
     });
   });
 });

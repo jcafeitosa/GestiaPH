@@ -1,5 +1,5 @@
 {
-  "id": "56a8cbc2-9b62-487e-bc82-4a4449d8ad0d",
+  "id": "925497b8-52ec-4bed-aca7-bd0a01ad5529",
   "prevId": "a291cdb4-9dba-4944-ab75-470214e261af",
   "version": "7",
   "dialect": "postgresql",
@@ -61,8 +61,8 @@
           "to": [
             "public"
           ],
-          "using": "\"coproperties\".\"id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"coproperties\".\"id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+          "using": "\"coproperties\".\"id\" = current_setting('app.coproperty_id', true)::uuid",
+          "withCheck": "\"coproperties\".\"id\" = current_setting('app.coproperty_id', true)::uuid"
         }
       },
       "checkConstraints": {},
@@ -105,8 +105,8 @@
           "to": [
             "public"
           ],
-          "using": "\"management_companies\".\"id\" = nullif(current_setting('app.management_company_id', true), '')::uuid",
-          "withCheck": "\"management_companies\".\"id\" = nullif(current_setting('app.management_company_id', true), '')::uuid"
+          "using": "\"management_companies\".\"id\" = current_setting('app.management_company_id', true)::uuid",
+          "withCheck": "\"management_companies\".\"id\" = current_setting('app.management_company_id', true)::uuid"
         }
       },
       "checkConstraints": {},
@@ -210,12 +210,77 @@
           "to": [
             "public"
           ],
-          "using": "\"memberships\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"memberships\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+          "using": "\"memberships\".\"coproperty_id\" = current_setting('app.coproperty_id', true)::uuid",
+          "withCheck": "\"memberships\".\"coproperty_id\" = current_setting('app.coproperty_id', true)::uuid"
         }
       },
       "checkConstraints": {},
       "isRLSEnabled": true
+    },
+    "public.wompi_webhook_events": {
+      "name": "wompi_webhook_events",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "checksum": {
+          "name": "checksum",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event": {
+          "name": "event",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "transaction_id": {
+          "name": "transaction_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "wompi_webhook_events_checksum_unique": {
+          "name": "wompi_webhook_events_checksum_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "checksum"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
     },
     "public.account": {
       "name": "account",

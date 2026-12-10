@@ -22,7 +22,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: "1.4.5"
 
       - uses: actions/setup-python@v5
         with:
@@ -51,7 +51,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: "1.4.5"
 
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
@@ -66,15 +66,48 @@ jobs:
         working-directory: apps/api
         run: bun test
 
+  contracts:
+    name: Contracts tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Test contracts
+        run: bun run test:contracts
+
+  web-typecheck:
+    name: Web typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Typecheck web
+        run: bun run typecheck:web
+
   tenant-rls:
     name: Tenant RLS (Postgres)
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:alpine
+        image: postgres:19
+        # Throwaway password for this job's own service container; not a secret.
         env:
           POSTGRES_USER: gestiaph
-          POSTGRES_PASSWORD: gestiaph_ci
+          POSTGRES_PASSWORD: gestiaph-ci-ephemeral
           POSTGRES_DB: gestiaph
         ports:
           - 5432:5432
@@ -84,14 +117,15 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgres://gestiaph:gestiaph_ci@127.0.0.1:5432/gestiaph
-      TEST_DATABASE_URL: postgres://gestiaph:gestiaph_ci@127.0.0.1:5432/gestiaph
+      NODE_ENV: test
+      DATABASE_URL: postgres://gestiaph:gestiaph-ci-ephemeral@127.0.0.1:5432/gestiaph
+      TEST_DATABASE_URL: postgres://gestiaph:gestiaph-ci-ephemeral@127.0.0.1:5432/gestiaph
     steps:
       - uses: actions/checkout@v4
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: "1.4.5"
 
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
@@ -107,10 +141,14 @@ jobs:
   containers:
     name: Docker build
     runs-on: ubuntu-latest
+    env:
+      # Build-time placeholders for compose interpolation only; no container from this build is run here.
+      POSTGRES_PASSWORD: gestiaph-ci-ephemeral
+      BETTER_AUTH_SECRET: ci-build-only-not-a-secret
+      WOMPI_ENV: sandbox
+      APP_ENV: production
     steps:
       - uses: actions/checkout@v4
 
       - name: Build images
-        env:
-          POSTGRES_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         run: docker compose build

@@ -44,3 +44,6 @@ Thumbs.db
 .cache/
 .omp/
 *.log
+
+# MQTT credentials (infra/mqtt/provision-agent.sh)
+infra/mqtt/secrets/

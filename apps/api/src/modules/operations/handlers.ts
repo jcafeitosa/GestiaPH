@@ -20,7 +20,7 @@ import {
   listVisitors,
   listWorkTasks,
   updateWorkTaskStatus,
-} from "../domain/dev-fixtures.ts";
+} from "./store.ts";
 import {
   normalizePqrsTypeCode,
   routeForPqrsType,
@@ -40,7 +40,7 @@ export async function handleListObligations(
 
   if (!canRead) return errorResponse("forbiddenRole");
 
-  return Response.json({ items: listObligations(ctxOrErr.copropertyId) });
+  return Response.json({ items: await listObligations(ctxOrErr) });
 }
 
 export async function handleListPqrs(request: Request): Promise<Response> {
@@ -59,7 +59,7 @@ export async function handleListPqrs(request: Request): Promise<Response> {
     return errorResponse("forbiddenRole");
   }
 
-  return Response.json({ items: listPqrs(ctxOrErr.copropertyId) });
+  return Response.json({ items: await listPqrs(ctxOrErr) });
 }
 
 export async function handleCreatePqrs(request: Request): Promise<Response> {
@@ -81,7 +81,13 @@ export async function handleCreatePqrs(request: Request): Promise<Response> {
     );
   }
 
-  const subject = body.subject?.trim();
+  if (typeof body !== "object" || body === null) {
+    return Response.json(
+      { error: "invalid_payload", message: "Cuerpo JSON inválido." },
+      { status: 400 },
+    );
+  }
+  const subject = typeof body.subject === "string" ? body.subject.trim() : "";
   if (!subject || subject.length < 3) {
     return Response.json(
       {
@@ -93,17 +99,18 @@ export async function handleCreatePqrs(request: Request): Promise<Response> {
   }
 
   const type_code = normalizePqrsTypeCode(body.type_code);
+  if (!type_code) {
+    return Response.json(
+      { error: "invalid_type_code", message: "Tipo de PQRS inválido." },
+      { status: 400 },
+    );
+  }
   let routed_to = routeForPqrsType(type_code);
   if (suggestsWorkOrderFromSubject(subject)) {
     routed_to = "M11";
   }
 
-  const row = createPqrs(
-    ctxOrErr.copropertyId,
-    subject,
-    type_code,
-    routed_to,
-  );
+  const row = await createPqrs(ctxOrErr, subject, type_code, routed_to);
   return Response.json({ pqrs: row }, { status: 201 });
 }
 
@@ -124,7 +131,7 @@ export async function handleListCommonAreas(
     return errorResponse("forbiddenRole");
   }
 
-  return Response.json({ items: listCommonAreas(ctxOrErr.copropertyId) });
+  return Response.json({ items: await listCommonAreas(ctxOrErr) });
 }
 
 export async function handleListReservations(
@@ -143,7 +150,7 @@ export async function handleListReservations(
     return errorResponse("forbiddenRole");
   }
 
-  return Response.json({ items: listReservations(ctxOrErr.copropertyId) });
+  return Response.json({ items: await listReservations(ctxOrErr) });
 }
 
 export async function handleCreateReservation(
@@ -177,6 +184,12 @@ export async function handleCreateReservation(
     );
   }
 
+  if (typeof body !== "object" || body === null) {
+    return Response.json(
+      { error: "invalid_payload", message: "Cuerpo JSON inválido." },
+      { status: 400 },
+    );
+  }
   if (
     !body.area_id ||
     !body.unit_id ||
@@ -189,8 +202,14 @@ export async function handleCreateReservation(
       { status: 400 },
     );
   }
+  if (!Number.isInteger(body.guest_count) || body.guest_count < 1) {
+    return Response.json(
+      { error: "invalid_payload", message: "El número de invitados debe ser un entero mayor o igual a 1." },
+      { status: 400 },
+    );
+  }
 
-  const result = createReservation(ctxOrErr.copropertyId, {
+  const result = await createReservation(ctxOrErr, {
     area_id: body.area_id,
     unit_id: body.unit_id,
     starts_at: body.starts_at,
@@ -200,13 +219,15 @@ export async function handleCreateReservation(
 
   if (!result.ok) {
     const messages: Record<string, string> = {
+      invalid_range:
+        "Fechas inválidas: la fecha de fin debe ser posterior a la de inicio.",
       overlap: "Este horario ya no está disponible.",
       capacity: "El número de invitados supera el aforo de la zona.",
       unknown_area: "Zona común no encontrada.",
     };
     return Response.json(
       { error: result.code, message: messages[result.code] },
-      { status: 409 },
+      { status: result.code === "invalid_range" ? 400 : 409 },
     );
   }
 
@@ -224,7 +245,7 @@ export async function handleListWorkTasks(
     return errorResponse("forbiddenRole");
   }
 
-  return Response.json({ items: listWorkTasks(ctxOrErr.copropertyId) });
+  return Response.json({ items: await listWorkTasks(ctxOrErr) });
 }
 
 export async function handlePatchWorkTask(
@@ -247,6 +268,12 @@ export async function handlePatchWorkTask(
       { status: 400 },
     );
   }
+  if (typeof body !== "object" || body === null) {
+    return Response.json(
+      { error: "invalid_payload", message: "Cuerpo JSON inválido." },
+      { status: 400 },
+    );
+  }
 
   const statuses = [
     "todo",
@@ -262,8 +289,8 @@ export async function handlePatchWorkTask(
     );
   }
 
-  const row = updateWorkTaskStatus(
-    ctxOrErr.copropertyId,
+  const row = await updateWorkTaskStatus(
+    ctxOrErr,
     taskId,
     body.status as (typeof statuses)[number],
   );
@@ -294,7 +321,7 @@ export async function handleListSecurityIncidents(
     return errorResponse("forbiddenRole");
   }
 
-  return Response.json({ items: listSecurityIncidents(ctxOrErr.copropertyId) });
+  return Response.json({ items: await listSecurityIncidents(ctxOrErr) });
 }
 
 export async function handleCreateSecurityIncident(
@@ -322,7 +349,13 @@ export async function handleCreateSecurityIncident(
     );
   }
 
-  const summary = body.summary?.trim();
+  if (typeof body !== "object" || body === null) {
+    return Response.json(
+      { error: "invalid_payload", message: "Cuerpo JSON inválido." },
+      { status: 400 },
+    );
+  }
+  const summary = typeof body.summary === "string" ? body.summary.trim() : "";
   if (!summary || summary.length < 5) {
     return Response.json(
       {
@@ -335,16 +368,22 @@ export async function handleCreateSecurityIncident(
 
   const kinds = ["novedad", "incidente", "hallazgo", "entrega_turno"] as const;
   const severities = ["low", "medium", "high", "critical"] as const;
-  const kind = kinds.includes(body.kind as (typeof kinds)[number])
-    ? (body.kind as (typeof kinds)[number])
-    : "novedad";
-  const severity = severities.includes(
-    body.severity as (typeof severities)[number],
-  )
-    ? (body.severity as (typeof severities)[number])
-    : "medium";
+  const kind = kinds.find((k) => k === body.kind);
+  if (!kind) {
+    return Response.json(
+      { error: "invalid_kind", message: "Tipo de novedad inválido." },
+      { status: 400 },
+    );
+  }
+  const severity = severities.find((s) => s === body.severity);
+  if (!severity) {
+    return Response.json(
+      { error: "invalid_severity", message: "Severidad inválida." },
+      { status: 400 },
+    );
+  }
 
-  const row = createSecurityIncident(ctxOrErr.copropertyId, {
+  const row = await createSecurityIncident(ctxOrErr, {
     kind,
     severity,
     summary,
@@ -363,7 +402,7 @@ export async function handleListSacTickets(
     return errorResponse("forbiddenRole");
   }
 
-  return Response.json({ items: listSacTickets(ctxOrErr.copropertyId) });
+  return Response.json({ items: await listSacTickets(ctxOrErr) });
 }
 
 export async function handleListVisitors(
@@ -376,7 +415,7 @@ export async function handleListVisitors(
     return errorResponse("forbiddenRole");
   }
 
-  return Response.json({ items: listVisitors(ctxOrErr.copropertyId) });
+  return Response.json({ items: await listVisitors(ctxOrErr) });
 }
 
 export async function handleListParcels(request: Request): Promise<Response> {
@@ -387,5 +426,5 @@ export async function handleListParcels(request: Request): Promise<Response> {
     return errorResponse("forbiddenRole");
   }
 
-  return Response.json({ items: listParcels(ctxOrErr.copropertyId) });
+  return Response.json({ items: await listParcels(ctxOrErr) });
 }

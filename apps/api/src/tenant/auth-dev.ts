@@ -1,17 +1,14 @@
+import { env } from "../env.ts";
 import { errorResponse } from "./errors.ts";
 
-const DEV_AUTH_ENV = "GESTIAPH_E0_DEV_AUTH";
-
 export function isDevAuthEnabled(): boolean {
-  return process.env[DEV_AUTH_ENV] === "1";
+  return env.GESTIAPH_E0_DEV_AUTH;
 }
 
 /** E0: X-Dev-User-Id until Better Auth (ADR-001). Disabled unless GESTIAPH_E0_DEV_AUTH=1 */
 export function resolveUserIdFromRequest(req: Request): string | Response {
   if (!isDevAuthEnabled()) {
-    return errorResponse("unauthenticated", {
-      hint: "Set GESTIAPH_E0_DEV_AUTH=1 for local tenant tests",
-    });
+    return errorResponse("unauthenticated");
   }
   const userId = req.headers.get("x-dev-user-id")?.trim();
   if (!userId) {

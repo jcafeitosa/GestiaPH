@@ -1,8 +1,9 @@
 ---
 title: ADR-006 — Google Workspace delegation
-status: proposed
+status: accepted
 locale: pt-BR
 decision_date: 2026-12-08
+ceo_accepted: 2026-12-08
 ---
 
 # ADR-006: Modelo de delegación Google (M38)

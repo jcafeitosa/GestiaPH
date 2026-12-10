@@ -52,6 +52,8 @@ CEO exige **SO de agentes na plataforma** ([GAOS](ADR-013-agent-os-platform-runt
 - App escrito própria: notificações OS + painel asistente → **GAOS**.
 - Sem Computer Use em cliente; sem providers CLI externos.
 
+> **Emenda (ADR-023, 2026-12-09):** a parte "sem Computer Use" fica revogada. Computer Use roda no servidor (contêiner do fork, ADR-021), nunca no cliente. Providers CLI externos continuam fora.
+
 ### 5. Orca / OpenBot
 
 - **Orca:** proibido no produto.
@@ -68,7 +70,7 @@ CEO exige **SO de agentes na plataforma** ([GAOS](ADR-013-agent-os-platform-runt
 ## Gates
 
 - **G-IA** — estender critérios para `AiRun` production
-- **G-AGENT-OS** — novo ([critico-consolidado](../programa/critico-consolidado.md))
+- **G-AGENT-OS** — novo ([critico-consolidado](../../programa/critico-consolidado.md))
 - **G-DESKTOP-CLIENT** — M40 só GA após GAOS G1+G2
 
 ## Estado

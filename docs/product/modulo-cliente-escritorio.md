@@ -55,7 +55,8 @@ Negocio siempre en `apps/api`. Sin fork OpenBot en el monorepo.
 
 ## Fuera de alcance v1
 
-- **Computer Use** / remote desktop (build `gestiaph`).
+- **Remote desktop** (build `gestiaph`).
+- **Computer Use** no ejecuta en el cliente: corre en el servidor, en el contenedor del fork OpenBot (ADR-021; regla en ADR-023).
 - Cuenta cloud OpenBot / billing upstream en instalador cliente.
 - Agentes CLI third-party (Codex, Claude Code, …) en GA P-ADM — solo Asistente PH (M19).
 - Sustituir app **GestiaPH Campo** en tableta portería.

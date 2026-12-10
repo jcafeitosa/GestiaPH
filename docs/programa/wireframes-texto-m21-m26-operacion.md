@@ -13,7 +13,7 @@ shells: DB-A, DB-B, DB-C, DB-E, DB-F
 
 Pantallas mínimas para **M21–M26**. **UI es-CO**; código inglés. Sin `apps/` hasta gate item 4.
 
-Especificaciones: [M21 seguridad](../../product/modulo-seguridad-conjunto.md) · [M22 jurídico](../../product/modulo-gestion-juridica.md) · [M23 patrimonio](../../product/modulo-patrimonio-activos.md) · [M24 proveedores](../../product/modulo-proveedores-contratos.md) · [M25 convivencia](../../product/modulo-convivencia-sanciones.md) · [M26 seguros](../../product/modulo-seguros-riesgos.md).
+Especificaciones: [M21 seguridad](../product/modulo-seguridad-conjunto.md) · [M22 jurídico](../product/modulo-gestion-juridica.md) · [M23 patrimonio](../product/modulo-patrimonio-activos.md) · [M24 proveedores](../product/modulo-proveedores-contratos.md) · [M25 convivencia](../product/modulo-convivencia-sanciones.md) · [M26 seguros](../product/modulo-seguros-riesgos.md).
 
 ---
 
@@ -280,4 +280,4 @@ Especificaciones: [M21 seguridad](../../product/modulo-seguridad-conjunto.md) ·
 
 - [Catálogo M1–M31](catalogo-modulos.md) · [Modelo dashboards](modelo-clientes-dashboards-integrados.md)
 - [Wireframes M27–M30](wireframes-texto-m27-m30-marketplace.md) · [Wireframes M31](wireframes-texto-m31-traspaso-administradora.md)
-- [Departamentos por perfil](../../product/modelo-departamentos-perfil-cliente.md)
+- [Departamentos por perfil](../product/modelo-departamentos-perfil-cliente.md)

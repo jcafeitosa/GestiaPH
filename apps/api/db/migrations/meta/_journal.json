@@ -19,8 +19,106 @@
     {
       "idx": 2,
       "version": "7",
-      "when": 1796839378491,
-      "tag": "0002_tenant_rls_empty_guc",
+      "when": 1796794096272,
+      "tag": "0002_wompi_webhook_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796794268288,
+      "tag": "0003_m1_directorio_e0",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796794743528,
+      "tag": "0004_event_store",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796794813640,
+      "tag": "0005_platform_role_grant",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796795067789,
+      "tag": "0006_rls_nullif_empty_guc",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796900000000,
+      "tag": "0007_coefficient_immutability",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796950000000,
+      "tag": "0008_hardening_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796960000000,
+      "tag": "0009_wompi_events_rls_deny",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796970000000,
+      "tag": "0010_m2_invitations_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796980000000,
+      "tag": "0011_membership_invitation_state_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797000000000,
+      "tag": "0012_approval_vote_unique",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797100000000,
+      "tag": "0013_operations_tenant_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797200000000,
+      "tag": "0014_approval_vote_discard",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797300000000,
+      "tag": "0015_rls_gap",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797400000000,
+      "tag": "0016_tenant_rls_empty_guc",
       "breakpoints": true
     }
   ]

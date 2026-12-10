@@ -2,7 +2,7 @@
 
 ## Wireframes en texto — cambio de administradora (sin Figma)
 
-Pantallas mínimas para [M31](../../product/modulo-cambio-administradora.md). **UI es-CO**; código inglés. Sin `apps/` hasta gate item 4.
+Pantallas mínimas para [M31](../product/modulo-cambio-administradora.md). **UI es-CO**; código inglés. Sin `apps/` hasta gate item 4.
 
 Jornada **J16**: [jornadas-usuario.md](jornadas-usuario.md).
 
@@ -104,9 +104,9 @@ Jornada **J16**: [jornadas-usuario.md](jornadas-usuario.md).
 
 ### Referencias
 
-- [modulo-cambio-administradora.md](../../product/modulo-cambio-administradora.md)
+- [modulo-cambio-administradora.md](../product/modulo-cambio-administradora.md)
 - [modelo-clientes-dashboards-integrados.md](modelo-clientes-dashboards-integrados.md) (fila M31)
-- [modulo-directorio-administradoras-licenciadas.md](../../product/modulo-directorio-administradoras-licenciadas.md)
+- [modulo-directorio-administradoras-licenciadas.md](../product/modulo-directorio-administradoras-licenciadas.md)
 
 ## 1. Inicio caso M31
 

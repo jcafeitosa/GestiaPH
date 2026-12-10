@@ -16,10 +16,10 @@ Data de referência: 2026-12-09. Fonte: blocos "Decisão" dos dossiês em `docs/
 
 | Gate | Estado adotado | Evidência principal | Motivo | CEO |
 |---|---|---|---|---|
-| G-TENANT | `en progreso` | `apps/api/db/migrations/0001_tenant_rls.sql`; job `tenant-rls` em `.github/workflows/ci.yml:63` | RLS e `SET LOCAL` existem; faltam prefixo Redis/MQTT, cobertura de todas as tabelas de domínio e CI verde comprovada | sim (remover `0001_tenant_rls_skeleton.sql`; ajustar linhas l.80, l.109, l.127) |
+| G-TENANT | `abierto` | `apps/api/db/migrations/0001_tenant_rls.sql`; job `tenant-rls` em `.github/workflows/ci.yml:63` | RLS e `SET LOCAL` existem; faltam prefixo Redis/MQTT, cobertura de todas as tabelas de domínio e CI verde comprovada | sim (skeleton `0001_tenant_rls_skeleton.sql` já removido em `602c6c5`; ajustar linhas l.80, l.109, l.127) |
 | G-SCOPE | `abierto` | `cluster-produto-escopo.md` (Rodada 1) | Escopo documentado; fechamento de vendas com a onda não existe | sim (checkbox `debate-cpo.md` L378) |
 | G-COVERAGE | `doc cumplido` com ressalva | `cluster-produto-escopo.md` (Rodada 3) | Documento completo; demos P0 humanas pendentes | sim (dono e matriz oficial de 27 vs 26 vendors) |
-| G-PAY | `en progreso` | `apps/api/src/payments/wompi-routes.ts:107-115` (valida checksum, não persiste; `TODO(cartera)` l.108) | Webhook sem persistência; GO exige webhook persistente com idempotência, `WOMPI_ENV` obrigatório e PT nomeada | sim (titular Wompi: D1 NIT da copropiedade) |
+| G-PAY | `en progreso` | `apps/api/src/payments/wompi-routes.ts:100-156` (valida checksum; persiste idempotente em `wompi_webhook_events`, LF-41 `2392002`) | Mapeo a PaymentIntent/ledger pendiente; GO exige webhook persistente com idempotência, `WOMPI_ENV` obrigatório e PT nomeada | sim (titular Wompi: D1 NIT da copropiedade) |
 | G-FISC | `en progreso` | `cluster-financeiro-fiscal-pagos.md` (Rodada 1) | Template RFP e PT em seleção; sem sandbox DIAN | sim (nomes PT-A/PT-B) |
 | G-FIN-RECON | `en progreso` | `cluster-hardware-movel-integraciones.md` L235 | Webhook não persiste; `doc cumplido` anterior confundia documento com gate operativo | sim |
 | G-MIGRATION-ADMIN | `en progreso` | `cluster-financeiro-fiscal-pagos.md` (Rodada 4) | Sem tabela de consentimento nem parecer externo | não (já proposto pelo Crítico) |

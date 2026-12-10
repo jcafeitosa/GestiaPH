@@ -1,29 +1,20 @@
 import { env } from "../../env.ts";
-import { AGENTS_MCP_PATH, AGENTS_OAUTH_BASE } from "./constants.ts";
+import { AGENTS_MCP_PATH } from "./constants.ts";
 
-/** RFC 9728 protected resource metadata for MCP authorization. */
+// Metadata must not be derived from the request Host header in production (spoofable).
+if (env.NODE_ENV === "production" && !env.API_PUBLIC_URL.trim()) {
+  throw new Error("API_PUBLIC_URL is required when NODE_ENV=production");
+}
+
+/**
+ * RFC 9728 protected resource metadata. No authorization server is advertised:
+ * OAuth is not configured yet (see handleOAuthNotReady).
+ */
 export function protectedResourceMetadata(apiOrigin: string) {
   return {
     resource: `${apiOrigin}${AGENTS_MCP_PATH}`,
-    authorization_servers: [`${apiOrigin}`],
     bearer_methods_supported: ["header"],
-    resource_signing_alg_values_supported: [],
     scopes_supported: ["mcp:tools"],
-  };
-}
-
-/** RFC 8414 authorization server metadata (OAuth 2.1-ready). */
-export function authorizationServerMetadata(apiOrigin: string) {
-  return {
-    issuer: apiOrigin,
-    authorization_endpoint: `${apiOrigin}${AGENTS_OAUTH_BASE}/authorize`,
-    token_endpoint: `${apiOrigin}${AGENTS_OAUTH_BASE}/token`,
-    registration_endpoint: `${apiOrigin}${AGENTS_OAUTH_BASE}/register`,
-    response_types_supported: ["code"],
-    grant_types_supported: ["authorization_code", "refresh_token"],
-    code_challenge_methods_supported: ["S256"],
-    client_id_metadata_document_supported: true,
-    token_endpoint_auth_methods_supported: ["none"],
   };
 }
 
@@ -40,7 +31,7 @@ export function mcpClientMetadataDocument(apiOrigin: string) {
 }
 
 export function resolveApiOrigin(request: Request): string {
-  const fromEnv = env.API_PUBLIC_URL?.trim();
+  const fromEnv = env.API_PUBLIC_URL.trim();
   if (fromEnv) return fromEnv.replace(/\/$/, "");
   const url = new URL(request.url);
   return `${url.protocol}//${url.host}`;

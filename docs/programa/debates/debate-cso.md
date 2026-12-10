@@ -222,7 +222,7 @@ flowchart LR
 
 - [Debate Crítico transversal](debate-critic.md) — merge worktree `gestiaph-critic-wave-c`
 - [Acta lab H1](../acta-lab-h1-hardware.md)
-- [CEO orquestração](ceo-orquestracao.md) — mandato doc-only wave C; merge `gestiaph-critic-wave-c` para `debate-critic.md`
+- [CEO orquestração](../ceo-orquestracao.md) — mandato doc-only wave C; merge `gestiaph-critic-wave-c` para `debate-critic.md`
 - Wireframes **OPS-WF01** — worktree COO (`wireframes-texto-ops-wf.md`)
 
 - [Debate Crítico transversal](debate-critic.md) — merge worktree `gestiaph-critic-wave-c`

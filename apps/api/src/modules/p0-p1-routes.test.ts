@@ -1,5 +1,8 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
 import { createApp } from "../app.ts";
+import { db } from "../db/client.ts";
+import { approvalVote } from "../db/schema.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_USER_ALPHA,
@@ -9,18 +12,16 @@ import {
   resetDevTenantStore,
 } from "../tenant/dev-store.ts";
 import { resetDomainFixtures } from "./domain/dev-fixtures.ts";
+import { resetOperationsFixtures } from "./operations/store.ts";
 
-const prevDevAuth = process.env.GESTIAPH_E0_DEV_AUTH;
+// Queries Postgres: runs only when TEST_DATABASE_URL is set (the tenant-rls CI job sets it).
+const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 
-beforeEach(() => {
-  process.env.GESTIAPH_E0_DEV_AUTH = "1";
+beforeEach(async () => {
   resetDevTenantStore();
   resetDomainFixtures();
-});
-
-afterEach(() => {
-  if (prevDevAuth === undefined) delete process.env.GESTIAPH_E0_DEV_AUTH;
-  else process.env.GESTIAPH_E0_DEV_AUTH = prevDevAuth;
+  await resetOperationsFixtures();
+  await db.delete(approvalVote).where(eq(approvalVote.copropertyId, DEV_COPROPERTY_A));
 });
 
 const headers = (userId: string) => ({
@@ -28,7 +29,7 @@ const headers = (userId: string) => ({
   "x-coproperty-id": DEV_COPROPERTY_A,
 });
 
-describe("P0/P1 domain routes (dev fixtures)", () => {
+describe.skipIf(!DB_TESTS)("P0/P1 domain routes (dev fixtures)", () => {
   test("council summary reflects pending approvals", async () => {
     const app = createApp();
     const res = await app.handle(
@@ -82,25 +83,27 @@ describe("P0/P1 domain routes (dev fixtures)", () => {
     expect(res.status).toBe(201);
   });
 
-  test("public vendor bid token", async () => {
+  test("public vendor bid whose closes_at is past answers 410 bid_closed", async () => {
     const app = createApp();
     const res = await app.handle(
       new Request(
         "http://localhost/v1/public/vendor-bids/demo-vendor-bid-token-a",
       ),
     );
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(410);
+    const body = (await res.json()) as any;
+    expect(body.error).toBe("bid_closed");
   });
 
-  test("admin_ph month close", async () => {
+  test("admin_ph month close answers 501 until persisted", async () => {
     const app = createApp();
     const res = await app.handle(
       new Request("http://localhost/v1/finance/month-close?period=2025-11", {
         headers: headers(DEV_USER_ALPHA),
       }),
     );
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(501);
     const body = (await res.json()) as any;
-    expect(body.wompi_matched).toBe(true);
+    expect(body.error).toBe("not_implemented");
   });
 });

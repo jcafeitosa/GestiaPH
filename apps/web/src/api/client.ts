@@ -1,26 +1,34 @@
+import { getActiveCopropertyId } from "../auth/active-coproperty.ts";
+import { esCO } from "../locales/es-CO.ts";
 import { devAuthHeaders } from "./dev-session.ts";
 
-export async function apiGet<T>(path: string): Promise<T> {
-  const res = await fetch(path, { headers: devAuthHeaders() });
-  if (!res.ok) {
-    const err = (await res.json().catch(() => ({}))) as { message?: string };
-    throw new Error(err.message ?? res.statusText);
-  }
-  return (await res.json()) as T;
+function requestHeaders(): Record<string, string> {
+  const copropertyId = getActiveCopropertyId();
+  return {
+    ...devAuthHeaders(),
+    ...(copropertyId ? { "X-Coproperty-Id": copropertyId } : {}),
+  };
 }
 
-export async function apiPost<T>(path: string, body: unknown): Promise<T> {
+// Better Auth session cookie is sent automatically (same origin, see nginx /api/auth/).
+export async function apiGet(path: string): Promise<unknown> {
+  const res = await fetch(path, {
+    headers: { Accept: "application/json", ...requestHeaders() },
+  });
+  ensureOk(res);
+  return res.json();
+}
+
+export async function apiPost(path: string, body: unknown): Promise<void> {
   const res = await fetch(path, {
     method: "POST",
-    headers: {
-      ...devAuthHeaders(),
-      "content-type": "application/json",
-    },
+    headers: { ...requestHeaders(), "content-type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!res.ok) {
-    const err = (await res.json().catch(() => ({}))) as { message?: string };
-    throw new Error(err.message ?? res.statusText);
-  }
-  return (await res.json()) as T;
+  ensureOk(res);
+}
+
+// Server messages are not shown: the UI always uses es-CO copy.
+function ensureOk(res: Response): void {
+  if (!res.ok) throw new Error(esCO.common.genericError);
 }

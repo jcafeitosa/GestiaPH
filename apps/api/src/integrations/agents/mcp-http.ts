@@ -56,14 +56,15 @@ function jsonRpcError(
   );
 }
 
+/**
+ * Discovery methods (initialize, tools/list, notifications/initialized) are public.
+ * tools/call authenticates through requireTenantContext: no session means HTTP 401 with a challenge.
+ */
 export async function handleMcpJsonRpc(
   request: Request,
   body: JsonRpcRequest,
-  authorized: boolean,
   apiOrigin: string,
 ): Promise<Response> {
-  if (!authorized) return mcpUnauthorizedResponse(apiOrigin);
-
   const id = body.id;
   const method = body.method;
 
@@ -101,6 +102,7 @@ export async function handleMcpJsonRpc(
 
     const ctxOrErr = await requireTenantContext(request);
     if (ctxOrErr instanceof Response) {
+      if (ctxOrErr.status === 401) return mcpUnauthorizedResponse(apiOrigin);
       const errBody = await ctxOrErr.clone().json().catch(() => ({}));
       const message =
         typeof errBody === "object" &&
@@ -115,7 +117,6 @@ export async function handleMcpJsonRpc(
         `${message}; send Authorization, X-Coproperty-Id`,
       );
     }
-
     const result = await invokeOpenBotTool(call.name, call.arguments, ctxOrErr);
     if (!result.ok) {
       return jsonRpcResult(id, {
@@ -137,25 +138,6 @@ export async function handleMcpJsonRpc(
   }
 
   return jsonRpcError(id, -32601, `Method not found: ${method}`);
-}
-
-/** @deprecated Use handleMcpJsonRpc with Request — kept for narrow unit tests. */
-export async function handleMcpJsonRpcSimple(
-  body: Pick<JsonRpcRequest, "method" | "id">,
-  authorized: boolean,
-  apiOrigin: string,
-): Promise<Response> {
-  return handleMcpJsonRpc(
-    new Request("http://local.test/mcp"),
-    {
-      jsonrpc: "2.0",
-      id: body.id ?? null,
-      method: body.method,
-      params: {},
-    },
-    authorized,
-    apiOrigin,
-  );
 }
 
 export function parseMcpPostBody(raw: unknown): JsonRpcRequest | null {

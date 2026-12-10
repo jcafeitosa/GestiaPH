@@ -5,44 +5,96 @@ import {
 import { reservationsListSchema } from "@gestiaph/contracts/reservations";
 import { workTasksListSchema } from "@gestiaph/contracts/workforce";
 import { securityIncidentsListSchema } from "@gestiaph/contracts/security";
+import { isCalendarDate } from "../lib/format.ts";
 import { apiGet, apiPost } from "./client.ts";
 
+export type SacTicket = {
+  id: string;
+  subject: string;
+  status: "open" | "escalated";
+};
+
+export type VisitorLog = {
+  id: string;
+  visitor_name: string;
+  checked_in_at: string;
+};
+
+export type ParcelPending = {
+  id: string;
+  recipient_unit: string;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isSacTicket(value: unknown): value is SacTicket {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.subject === "string" &&
+    (value.status === "open" || value.status === "escalated")
+  );
+}
+
+function isVisitorLog(value: unknown): value is VisitorLog {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.visitor_name === "string" &&
+    typeof value.checked_in_at === "string"
+  );
+}
+
+function isParcelPending(value: unknown): value is ParcelPending {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.recipient_unit === "string"
+  );
+}
+
+/** Checks `{ items: T[] }` at runtime; these endpoints have no zod schema in @gestiaph/contracts yet. */
+function itemsOf<T>(
+  raw: unknown,
+  isItem: (value: unknown) => value is T,
+): { items: T[] } {
+  if (isRecord(raw) && Array.isArray(raw.items) && raw.items.every(isItem)) {
+    return { items: raw.items };
+  }
+  throw new Error("Respuesta con forma inesperada");
+}
+
 export async function fetchObligations() {
-  const raw = await apiGet<unknown>("/v1/obligations");
-  return obligationsListSchema.parse(raw);
+  const parsed = obligationsListSchema.parse(await apiGet("/v1/obligations"));
+  if (!parsed.items.every((item) => isCalendarDate(item.due_date))) {
+    throw new Error("Respuesta con forma inesperada");
+  }
+  return parsed;
 }
 
 export async function fetchPqrs() {
-  const raw = await apiGet<unknown>("/v1/pqrs");
+  const raw = await apiGet("/v1/pqrs");
   return pqrsListSchema.parse(raw);
 }
 
-export async function createPqrs(subject: string, type_code?: string) {
-  return apiPost<{ pqrs: unknown }>("/v1/pqrs", { subject, type_code });
+export async function createPqrs(subject: string): Promise<void> {
+  await apiPost("/v1/pqrs", { subject });
 }
 
 export async function fetchReservations() {
-  const raw = await apiGet<unknown>("/v1/reservations");
+  const raw = await apiGet("/v1/reservations");
   return reservationsListSchema.parse(raw);
 }
 
-export async function createReservation(payload: {
-  area_id: string;
-  unit_id: string;
-  starts_at: string;
-  ends_at: string;
-  guest_count: number;
-}) {
-  return apiPost<{ reservation: unknown }>("/v1/reservations", payload);
-}
-
 export async function fetchWorkTasks() {
-  const raw = await apiGet<unknown>("/v1/workforce/tasks");
+  const raw = await apiGet("/v1/workforce/tasks");
   return workTasksListSchema.parse(raw);
 }
 
 export async function fetchSecurityIncidents() {
-  const raw = await apiGet<unknown>("/v1/security/incidents");
+  const raw = await apiGet("/v1/security/incidents");
   return securityIncidentsListSchema.parse(raw);
 }
 
@@ -50,18 +102,18 @@ export async function createSecurityIncident(payload: {
   kind: string;
   severity: string;
   summary: string;
-}) {
-  return apiPost<{ incident: unknown }>("/v1/security/incidents", payload);
+}): Promise<void> {
+  await apiPost("/v1/security/incidents", payload);
 }
 
 export async function fetchSacTickets() {
-  return apiGet<{ items: unknown[] }>("/v1/sac/tickets");
+  return itemsOf(await apiGet("/v1/sac/tickets"), isSacTicket);
 }
 
 export async function fetchVisitors() {
-  return apiGet<{ items: unknown[] }>("/v1/porteria/visitors");
+  return itemsOf(await apiGet("/v1/porteria/visitors"), isVisitorLog);
 }
 
 export async function fetchParcels() {
-  return apiGet<{ items: unknown[] }>("/v1/parcels/pending");
+  return itemsOf(await apiGet("/v1/parcels/pending"), isParcelPending);
 }
