@@ -149,3 +149,14 @@ Não entra em E0/E1. Fica como gate `G-DOM-CUSTOM` com este desenho proposto:
 
 Decisão **proposta** pelo CEO, revogável por Julio Cezar. Revisão jurídica não se aplica (sem domínio de dados
 novo). Confirmar a escolha de `gestiaph.co` como canônico com Julio antes de comprar ou apontar DNS.
+
+## Adendo 2026-12-10: CORS só para o formulário de piloto [DECIDIDO-CEO 2026-12-10, revogável]
+
+O formulário de piloto do site de marketing (`apps/marketing`, origem diferente da API) precisa chamar `POST /v1/public/pilot-leads` direto do browser. Exceção decidida pelo CEO, estreita e sem herdar nada do resto da API:
+
+- Só a rota `POST /v1/public/pilot-leads` (e o preflight `OPTIONS` dela). Nenhuma outra rota recebe CORS aberto; a política de `origin: WEB_ORIGIN, credentials: true` continua para o resto.
+- `Access-Control-Allow-Origin` é exatamente a origem configurada em `MARKETING_ORIGIN` (variável de ambiente, uma origem, nunca `*` nem refletir o `Origin` recebido). Sem a variável definida, a rota não envia cabeçalhos CORS.
+- Sem `credentials`: nenhuma cookie nem `Authorization` cruza a origem. `Access-Control-Allow-Credentials` nunca é enviado para essa rota.
+- Preflight mínimo: `Access-Control-Allow-Methods: POST, OPTIONS`; `Access-Control-Allow-Headers: Content-Type`; `Access-Control-Max-Age` curto (600 s); `Vary: Origin`.
+- A rota segue protegida por rate limit, validação de corpo e anti-abuso (campo isca, limite de tamanho). CORS não é controle de acesso: a proteção real é o contrato da rota.
+- Teste de contrato: origem diferente de `MARKETING_ORIGIN` não recebe `Access-Control-Allow-Origin`; nenhuma outra rota `/v1/*` responde CORS para `MARKETING_ORIGIN`.
