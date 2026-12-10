@@ -70,6 +70,12 @@ import {
   handleSuspendClient,
 } from "./modules/platform/clients.ts";
 import {
+  handleCreditNote,
+  handleIssueInvoice,
+  handleListInvoices,
+  handleMrr,
+} from "./modules/platform/billing.ts";
+import {
   handleCreatePerson,
   handleCreateUnit,
   handleListPersons,
@@ -271,6 +277,10 @@ export function createApp() {
     .get("/v1/platform/finance/coproperties", async ({ request }) => handleFinanceCoproperties(request))
     .get("/v1/platform/clients", async ({ request }) => handleListClients(request))
     .get("/v1/platform/clients/:id", async ({ request, params }) => handleGetClient(request, params.id))
+    .get("/v1/platform/finance/invoices", async ({ request }) => handleListInvoices(request))
+    .post("/v1/platform/finance/invoices", async ({ request }) => handleIssueInvoice(request))
+    .post("/v1/platform/finance/credit-notes", async ({ request }) => handleCreditNote(request))
+    .get("/v1/platform/finance/mrr", async ({ request }) => handleMrr(request))
     .post("/v1/platform/clients/:id/suspend", async ({ request, params }) => handleSuspendClient(request, params.id))
     .post("/v1/platform/clients/:id/reactivate", async ({ request, params }) =>
       handleReactivateClient(request, params.id),

@@ -1,0 +1,261 @@
+/**
+ * M60 Facturación y finanzas SaaS (L0): invoices GestiaPH issues to its client accounts.
+ * platform_finance issues invoices and credit notes; operator, compliance and finance read them.
+ * Every POST needs an Idempotency-Key: a replay with the same key returns the stored row and writes nothing.
+ * Invoices, lines and credit notes are immutable (RN-1). The body is strict: resident or card fields
+ * are rejected, so the L0 never receives resident payment data (RN-4).
+ */
+import { sql } from "drizzle-orm";
+import { Role } from "../../auth/roles.ts";
+import { runAsPlatformRole } from "./guard.ts";
+
+/** Plan prices in whole pesos (COP). Stored as cents (x100). Placeholder list until the commercial catalog exists. */
+export const PLAN_PRICES_COP: Readonly<Record<string, number>> = { basic: 290_000, pro: 590_000 };
+
+/** IVA on SaaS, in basis points (19%). [PENDENTE-ASESOR]: confirm the rate and the e-invoicing (FE) flow with the legal advisor. */
+export const TAX_RATE_BPS = 1900;
+
+const READ_ROLES = [Role.PLATFORM_FINANCE, Role.PLATFORM_OPERATOR, Role.PLATFORM_COMPLIANCE];
+const DEFAULT_LIMIT = 50;
+const MAX_LIMIT = 100;
+const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ISSUE_FIELDS = ["account_id", "period"] as const;
+const CREDIT_FIELDS = ["invoice_id", "reason"] as const;
+const REASON_MIN = 10;
+const REASON_MAX = 500;
+
+export const INVOICE_EXPORT_FIELDS = [
+  "id",
+  "number",
+  "account_id",
+  "period",
+  "subtotal_cents",
+  "tax_cents",
+  "total_cents",
+  "currency",
+  "country_code",
+  "plan_code",
+  "issued_at",
+] as const;
+
+function err(code: string, message: string, status: number): Response {
+  return Response.json({ error: code, message }, { status });
+}
+
+/** Allowlist projection. The idempotency key and the issuing actor never leave the API. */
+export function toInvoiceRow(row: Record<string, unknown>): Record<(typeof INVOICE_EXPORT_FIELDS)[number], string | number> {
+  const out = {} as Record<(typeof INVOICE_EXPORT_FIELDS)[number], string | number>;
+  for (const field of INVOICE_EXPORT_FIELDS) {
+    const value = row[field];
+    if (value instanceof Date) out[field] = value.toISOString();
+    else if (typeof value === "number") out[field] = value;
+    else out[field] = value === null || value === undefined ? "" : String(value);
+  }
+  return out;
+}
+
+/** Tax in cents, rounded half up. Pure, so the rule is testable without a database. */
+export function taxCents(subtotalCents: number): number {
+  return Math.floor((subtotalCents * TAX_RATE_BPS + 5000) / 10_000);
+}
+
+/** Returns the first key outside `allowed`, or null. Unknown fields (for example resident payment data) are refused. */
+export function unknownField(body: Record<string, unknown>, allowed: readonly string[]): string | null {
+  for (const key of Object.keys(body)) if (!allowed.includes(key)) return key;
+  return null;
+}
+
+export function validateIdempotencyKey(request: Request): string | Response {
+  const key = request.headers.get("idempotency-key")?.trim() ?? "";
+  if (key.length < 8 || key.length > 128) {
+    return err("missing_idempotency_key", "Idempotency-Key es obligatorio (8 a 128 caracteres).", 400);
+  }
+  return key;
+}
+
+async function readBody(request: Request): Promise<Record<string, unknown> | Response> {
+  try {
+    const body = (await request.json()) as unknown;
+    if (body === null || typeof body !== "object" || Array.isArray(body)) {
+      return err("invalid_body", "El cuerpo debe ser un objeto JSON.", 400);
+    }
+    return body as Record<string, unknown>;
+  } catch {
+    return err("invalid_body", "El cuerpo debe ser JSON.", 400);
+  }
+}
+
+/** POST /v1/platform/finance/invoices {account_id, period: "YYYY-MM"}. platform_finance only. */
+export function handleIssueInvoice(request: Request): Promise<Response> {
+  return runAsPlatformRole(request, [Role.PLATFORM_FINANCE], async (tx, operator) => {
+    const key = validateIdempotencyKey(request);
+    if (key instanceof Response) return key;
+    const body = await readBody(request);
+    if (body instanceof Response) return body;
+    const extra = unknownField(body, ISSUE_FIELDS);
+    if (extra !== null) return err("unknown_field", `Campo no permitido en L0: ${extra}.`, 422);
+
+    const accountId = typeof body.account_id === "string" ? body.account_id : "";
+    const period = typeof body.period === "string" ? body.period : "";
+    if (!UUID_RE.test(accountId)) return err("invalid_account", "account_id debe ser un UUID.", 422);
+    if (!PERIOD_RE.test(period)) return err("invalid_period", "period debe tener formato YYYY-MM.", 422);
+
+    // Replay: the same key returns the stored invoice; a different request under the same key is a conflict.
+    const replay = (await tx.execute(sql`
+      select id, number, account_id, period, subtotal_cents, tax_cents, total_cents, currency, country_code, plan_code, issued_at
+      from platform_invoice where idempotency_key = ${key}
+    `)) as unknown as Record<string, unknown>[];
+    const [replayed] = replay;
+    if (replayed) {
+      const row = replayed;
+      if (row.account_id !== accountId || row.period !== period) {
+        return err("idempotency_conflict", "La Idempotency-Key ya se usó con otra fatura.", 409);
+      }
+      return Response.json({ invoice: toInvoiceRow(row), replayed: true });
+    }
+
+    const accounts = (await tx.execute(sql`
+      select id, plan_code, country_code from platform_client_account where id = ${accountId}
+    `)) as unknown as { id: string; plan_code: string; country_code: string }[];
+    const [account] = accounts;
+    if (!account) return err("not_found", "Cliente no encontrado.", 404);
+
+    const price = PLAN_PRICES_COP[account.plan_code];
+    if (price === undefined) return err("unknown_plan", `No hay precio para el plan ${account.plan_code}.`, 422);
+
+    const subtotal = price * 100;
+    const tax = taxCents(subtotal);
+    const total = subtotal + tax;
+    const number = `GPH-${period.replace("-", "")}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+
+    const duplicate = (await tx.execute(sql`
+      select id from platform_invoice where account_id = ${accountId} and period = ${period}
+    `)) as unknown as unknown[];
+    if (duplicate.length > 0) return err("already_invoiced", "Ese período ya tiene fatura para este cliente.", 409);
+
+    const inserted = (await tx.execute(sql`
+      insert into platform_invoice
+        (account_id, number, period, subtotal_cents, tax_cents, total_cents, currency, country_code, plan_code, idempotency_key, issued_by)
+      values
+        (${accountId}, ${number}, ${period}, ${subtotal}, ${tax}, ${total}, 'COP', ${account.country_code}, ${account.plan_code}, ${key}, ${operator.userId})
+      returning id, number, account_id, period, subtotal_cents, tax_cents, total_cents, currency, country_code, plan_code, issued_at
+    `)) as unknown as Record<string, unknown>[];
+    const [invoice] = inserted;
+    if (!invoice) throw new Error("invoice insert returned no row");
+    await tx.execute(sql`
+      insert into platform_invoice_line (invoice_id, description, amount_cents)
+      values (${invoice.id as string}, ${`Licencia plan ${account.plan_code} ${period}`}, ${subtotal})
+    `);
+    return Response.json({ invoice: toInvoiceRow(invoice), replayed: false }, { status: 201 });
+  });
+}
+
+/** GET /v1/platform/finance/invoices?account_id&period&limit=50 (newest first). Finance, operator, compliance. */
+export function handleListInvoices(request: Request): Promise<Response> {
+  return runAsPlatformRole(request, READ_ROLES, async (tx) => {
+    const url = new URL(request.url);
+    const accountId = url.searchParams.get("account_id");
+    const period = url.searchParams.get("period");
+    if (accountId !== null && !UUID_RE.test(accountId)) return err("invalid_account", "account_id debe ser un UUID.", 400);
+    if (period !== null && !PERIOD_RE.test(period)) return err("invalid_period", "period debe tener formato YYYY-MM.", 400);
+    const raw = url.searchParams.get("limit");
+    const limit = raw === null ? DEFAULT_LIMIT : /^\d+$/.test(raw) ? Number(raw) : NaN;
+    if (!(limit >= 1 && limit <= MAX_LIMIT)) return err("invalid_limit", `limit debe estar entre 1 y ${MAX_LIMIT}.`, 400);
+
+    const rows = await tx.execute(sql`
+      select id, number, account_id, period, subtotal_cents, tax_cents, total_cents, currency, country_code, plan_code, issued_at
+      from platform_invoice
+      where (${accountId}::text is null or account_id = ${accountId}::uuid)
+        and (${period}::text is null or period = ${period})
+      order by issued_at desc, id desc
+      limit ${limit}
+    `);
+    return Response.json({ invoices: (rows as unknown as Record<string, unknown>[]).map(toInvoiceRow) });
+  });
+}
+
+/**
+ * POST /v1/platform/finance/credit-notes {invoice_id, reason}. Full credit of the invoice total (RN-1: the invoice
+ * itself is never changed). One credit note per invoice. The M60 spec's second approver is not built yet.
+ */
+export function handleCreditNote(request: Request): Promise<Response> {
+  return runAsPlatformRole(request, [Role.PLATFORM_FINANCE], async (tx, operator) => {
+    const key = validateIdempotencyKey(request);
+    if (key instanceof Response) return key;
+    const body = await readBody(request);
+    if (body instanceof Response) return body;
+    const extra = unknownField(body, CREDIT_FIELDS);
+    if (extra !== null) return err("unknown_field", `Campo no permitido en L0: ${extra}.`, 422);
+
+    const invoiceId = typeof body.invoice_id === "string" ? body.invoice_id : "";
+    if (!UUID_RE.test(invoiceId)) return err("invalid_invoice", "invoice_id debe ser un UUID.", 422);
+    const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+    if (reason.length < REASON_MIN || reason.length > REASON_MAX) {
+      return err("invalid_reason", `reason debe tener entre ${REASON_MIN} y ${REASON_MAX} caracteres.`, 422);
+    }
+
+    const replay = (await tx.execute(sql`
+      select invoice_id, amount_cents from platform_credit_note where idempotency_key = ${key}
+    `)) as unknown as { invoice_id: string }[];
+    if (replay.length > 0) {
+      const [previous] = replay;
+      if (previous?.invoice_id !== invoiceId) return err("idempotency_conflict", "La Idempotency-Key ya se usó con otra nota.", 409);
+      return Response.json({ credit_note: { invoice_id: invoiceId }, replayed: true });
+    }
+
+    const invoices = (await tx.execute(sql`
+      select id, total_cents from platform_invoice where id = ${invoiceId}
+    `)) as unknown as { id: string; total_cents: number }[];
+    const [invoice] = invoices;
+    if (!invoice) return err("not_found", "Fatura no encontrada.", 404);
+
+    const existing = (await tx.execute(sql`select id from platform_credit_note where invoice_id = ${invoiceId}`)) as unknown as unknown[];
+    if (existing.length > 0) return err("already_credited", "Esa fatura ya tiene nota de crédito.", 409);
+
+    await tx.execute(sql`
+      insert into platform_credit_note (invoice_id, amount_cents, reason, idempotency_key, issued_by)
+      values (${invoiceId}, ${invoice.total_cents}, ${reason}, ${key}, ${operator.userId})
+    `);
+    return Response.json(
+      { credit_note: { invoice_id: invoiceId, amount_cents: invoice.total_cents }, replayed: false },
+      { status: 201 },
+    );
+  });
+}
+
+/**
+ * GET /v1/platform/finance/mrr?period=YYYY-MM. Monthly recurring revenue for the period, by country and plan:
+ * invoiced total minus credit notes. Aggregates only; no account ids.
+ */
+export function handleMrr(request: Request): Promise<Response> {
+  return runAsPlatformRole(request, [Role.PLATFORM_FINANCE, Role.PLATFORM_OPERATOR], async (tx) => {
+    const period = new URL(request.url).searchParams.get("period") ?? "";
+    if (!PERIOD_RE.test(period)) return err("invalid_period", "period debe tener formato YYYY-MM.", 400);
+    const rows = (await tx.execute(sql`
+      select i.country_code, i.plan_code,
+             count(*)::int as invoices,
+             coalesce(sum(i.total_cents), 0)::bigint as total_cents,
+             coalesce(sum(c.amount_cents), 0)::bigint as credited_cents
+      from platform_invoice i
+      left join platform_credit_note c on c.invoice_id = i.id
+      where i.period = ${period}
+      group by i.country_code, i.plan_code
+      order by i.country_code, i.plan_code
+    `)) as unknown as Record<string, unknown>[];
+    const breakdown = rows.map((r) => {
+      const total = Number(r.total_cents);
+      const credited = Number(r.credited_cents);
+      return {
+        country_code: String(r.country_code),
+        plan_code: String(r.plan_code),
+        invoices: Number(r.invoices),
+        total_cents: total,
+        credited_cents: credited,
+        net_cents: total - credited,
+      };
+    });
+    const netCents = breakdown.reduce((sum, b) => sum + b.net_cents, 0);
+    return Response.json({ period, currency: "COP", net_cents: netCents, breakdown });
+  });
+}
