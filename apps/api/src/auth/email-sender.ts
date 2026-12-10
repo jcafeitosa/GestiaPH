@@ -9,9 +9,17 @@ export type VerificationEmail = {
   verificationUrl: string;
 };
 
+export type PasswordResetEmail = {
+  to: string;
+  subject: string;
+  text: string;
+  resetUrl: string;
+};
+
 /** Port for outgoing mail. Production sends through Gmail SMTP; development and test use the local outbox. */
 export interface EmailSender {
   sendVerificationEmail(message: VerificationEmail): Promise<void>;
+  sendPasswordResetEmail(message: PasswordResetEmail): Promise<void>;
 }
 
 export class EmailProviderNotConfiguredError extends Error {
@@ -23,9 +31,14 @@ export class EmailProviderNotConfiguredError extends Error {
 
 /** Development and test sender: appends each message as one JSON line. Nothing leaves the machine. */
 export function createOutboxSender(file: string): EmailSender {
+  const append = (message: VerificationEmail | PasswordResetEmail) =>
+    appendFile(file, `${JSON.stringify({ sentAt: new Date().toISOString(), ...message })}\n`);
   return {
     async sendVerificationEmail(message) {
-      await appendFile(file, `${JSON.stringify({ sentAt: new Date().toISOString(), ...message })}\n`);
+      await append(message);
+    },
+    async sendPasswordResetEmail(message) {
+      await append(message);
     },
   };
 }
@@ -36,9 +49,14 @@ export type MailTransport = {
 };
 
 export function createSmtpSender(transport: MailTransport, from: string): EmailSender {
+  const send = (message: { to: string; subject: string; text: string }) =>
+    transport.sendMail({ from, to: message.to, subject: message.subject, text: message.text });
   return {
     async sendVerificationEmail(message) {
-      await transport.sendMail({ from, to: message.to, subject: message.subject, text: message.text });
+      await send(message);
+    },
+    async sendPasswordResetEmail(message) {
+      await send(message);
     },
   };
 }

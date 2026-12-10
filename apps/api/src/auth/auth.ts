@@ -1,12 +1,17 @@
 import { betterAuth } from "better-auth";
+import { twoFactor } from "better-auth/plugins";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { db } from "../db/client.ts";
 import * as schema from "../db/schema.ts";
 import { env } from "../env.ts";
 import { type EmailSender, resolveEmailSender } from "./email-sender.ts";
 
+/** TOTP issuer shown in authenticator apps (M2 D-2). */
+export const TWO_FACTOR_ISSUER = "GestiaPH";
+
 export function createAuth({ emailSender }: { emailSender: EmailSender }) {
   return betterAuth({
+    appName: TWO_FACTOR_ISSUER,
     database: drizzleAdapter(db, {
       provider: "pg",
       schema,
@@ -14,6 +19,25 @@ export function createAuth({ emailSender }: { emailSender: EmailSender }) {
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
+      // Token lifetime: library default (resetPasswordTokenExpiresIn, 3600 s in 1.7.30). Recovery policy is pending (M2).
+      // Copy below is provisional es-CO; final text waits for the recovery policy.
+      sendResetPassword: async ({ user, url }) => {
+        // Not awaited, per the Better Auth docs, so response time does not reveal whether the account exists.
+        // The URL carries the token: it never goes to logs.
+        void emailSender
+          .sendPasswordResetEmail({
+            to: user.email,
+            subject: "Restablezca su contraseña — GestiaPH",
+            text: `Hola ${user.name},\n\nRecibimos una solicitud para restablecer la contraseña de su cuenta en GestiaPH:\n${url}\n\nSi no la solicitó, ignore este mensaje.`,
+            resetUrl: url,
+          })
+          .catch((error: unknown) => {
+            console.error(
+              JSON.stringify({ event: "auth.password_reset_email_failed", error: error instanceof Error ? error.name : "unknown" }),
+            );
+          });
+      },
+      revokeSessionsOnPasswordReset: true,
     },
     emailVerification: {
       sendOnSignUp: true,
@@ -36,6 +60,9 @@ export function createAuth({ emailSender }: { emailSender: EmailSender }) {
         maxAge: 60 * 5, // 5 minutes
       },
     },
+    // MFA (M2 D-2): TOTP + backup codes. Enabling only takes effect after a valid TOTP code (skipVerificationOnEnable
+    // stays false). Mandatory for platform roles is enforced in modules/platform/guard.ts.
+    plugins: [twoFactor({ issuer: TWO_FACTOR_ISSUER })],
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL,
     trustedOrigins: [env.BETTER_AUTH_URL, env.WEB_ORIGIN],

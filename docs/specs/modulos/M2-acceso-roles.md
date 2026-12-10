@@ -75,7 +75,8 @@ Matriz de papel × acción. `✔` permitido, `✖` negado, `✔ propia` solo sob
 **RN-8** Retención de logs de acceso y sesión por `country_code` (pacote): [PENDENTE-ASESOR] (Q-3).
 **RN-9** Mapeamento P-* → roles: decidido pelo CPO em [decisoes-cpo-2026-12-09.md](../../programa/decisoes-cpo-2026-12-09.md) (DC-1). Perfil P-* não é role; a autorização é por role em `memberships.roles[]` por copropiedad.
 
-**RN-10** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) MFA por TOTP com códigos de backup, via plugin `two-factor` do Better Auth. Está instalado em `better-auth` 1.7.30, mas **não configurado** em `auth.ts`. Obligatorio para papeles de plataforma; opcional para papeles de tenant. Estado: planejado.
+**RN-10** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) MFA por TOTP com códigos de backup, via plugin `two-factor` do Better Auth 1.7.30. Configurado em `apps/api/src/auth/auth.ts:65` (`twoFactor({ issuer: "GestiaPH" })`, `TWO_FACTOR_ISSUER` em `auth.ts:10`); endpoints do plugin em `/api/auth/two-factor/*` (`enable`, `verify-totp`, `verify-backup-code`, `disable`, `generate-backup-codes`, `get-totp-uri`). A ativação só vale depois de um código TOTP válido (`skipVerificationOnEnable` padrão `false`). Obligatorio para papeles de plataforma: `runAsPlatformOperator` responde 403 `mfa_required` se `user.two_factor_enabled` não for `true` (`apps/api/src/modules/platform/guard.ts:69-70`; erro em `apps/api/src/tenant/errors.ts:95-99`); vale também com dev auth. Opcional para papeles de tenant (sem checagem). Estado: implementado no backend; UI web pendente.
+**RN-13** Recuperação de senha por e-mail: `sendResetPassword` em `apps/api/src/auth/auth.ts:24-39` usa o mesmo `EmailSender` da verificação (`sendPasswordResetEmail`, `apps/api/src/auth/email-sender.ts:22`, outbox `:40`, SMTP `:58`). Endpoints do Better Auth: `POST /api/auth/request-password-reset` (`email`, `redirectTo`), `GET /api/auth/reset-password/:token?callbackURL=` (redireciona ao web com `?token=`), `POST /api/auth/reset-password` (`newPassword`, `token`). Expiração do token: padrão da biblioteca (`resetPasswordTokenExpiresIn`, 3600 s na 1.7.30); token de uso único. O envio não é aguardado (recomendação da doc oficial contra timing attack) e a falha é registrada sem URL nem token. `revokeSessionsOnPasswordReset: true` (`auth.ts:40`) encerra as outras sessões. **Pendente:** política de recuperação (prazos, canais alternativos, conta sem acesso ao e-mail) e texto definitivo es-CO do e-mail (o texto atual é provisório e não cita prazo).
 **RN-11** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) SSO em duas fatias: (1) OIDC com `generic-oauth`, instalado e não configurado; (2) SAML sob demanda, que exige `@better-auth/sso`. Esse pacote **não está instalado**, e precisa de linha no [stack-catalog](../../engineering/stack-catalog.md) antes do uso. Estado: planejado.
 **RN-12** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) Papéis de plataforma: `superadmin`, `platform_operator`, `platform_support`, `platform_finance`, `platform_compliance`. Hoje só `platform_operator` existe (`apps/api/src/auth/roles.ts`, constraint `memberships_roles_check`). Incluir os novos exige migration. A matriz de permissões por papel é pendente do CPO. Estado: planejado.
 
@@ -91,9 +92,12 @@ Tablas existentes (evidencia en repo). Todas con RLS salvo auth.
 | `user` | id, email, name | no en claves | sim (email, nombre) | global (auth) | email único (verificar) | `apps/api/src/db/auth-schema.ts` |
 | `session` | id, user_id, token, expires_at, ip_address, user_agent | no en claves | sim (IP, userAgent) | global (auth) | token único | `auth-schema.ts` (IP/UA l.26-27) |
 | `account` | user_id, provider, password hash | no en claves | sim (credencial, hash) | global (auth) | — | `auth-schema.ts` |
-| `verification` | identifier, value, expires_at | no en claves | sim (token de verificación) | global (auth) | — | `auth-schema.ts` |
+| `verification` | identifier, value, expires_at | no en claves | sim (token de verificación y de reset de contraseña) | global (auth) | — | `auth-schema.ts` |
+| `two_factor` | id, user_id, secret, backup_codes, verified, failed_verification_count, locked_until | no en claves | sim (secreto TOTP y códigos, cifrados por el plugin) | global (auth) | índices `secret`, `user_id`; FK `user` cascade | `auth-schema.ts:76-91`; `0019_two_factor.sql` |
 
 Migrations: `apps/api/db/migrations/0000_better_auth_core.sql` y `0001_tenant_rls.sql` (role `gestiaph_app` `0001:13-17`, grants `0001:18-19`); `meta/_journal.json` lista solo estas dos.
+
+**Implementado (`0019`):** `user.two_factor_enabled` y tabla `two_factor` (`apps/api/db/migrations/0019_two_factor.sql`), columnas del schema del plugin (`better-auth/dist/plugins/two-factor/schema.mjs`). Tablas de auth sin grant a `gestiaph_app`.
 
 **Implementado (`0010`, `0011`):** `membership_invitation` (copropiedad, e-mail, roles, `expires_at`, estado; solo hash del token; RLS; transiciones `pending -> accepted|expired` protegidas por trigger) y `access_audit_log` (user, copropiedad, acción, IP, timestamp; `country_code` obligatorio; append-only por grants y trigger; sin FK en `user_id`). Retención [PENDENTE-ASESOR] (Q-3).
 
@@ -136,6 +140,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 ## 9. Estado real en el repo (evidencia)
 
 **Real:**
+- Recuperação de senha e MFA (TOTP + backup codes): `apps/api/src/auth/auth.ts:24-40`, `:65`; tabela `two_factor` (`0019_two_factor.sql`); MFA obrigatório para `platform_operator` em `apps/api/src/modules/platform/guard.ts:69-70`.
 - Better Auth con Drizzle/pg, email+contraseña, sin verificación de e-mail: `apps/api/src/auth/auth.ts:7-15`, `14`.
 - Macro de sesión: `apps/api/src/auth/session.ts:4-12`.
 - Roles (13 ids): `apps/api/src/auth/roles.ts:6-20`; `COUNCIL_SHELL_ROLES` `:25-30`; `FISCAL_OVERSIGHT_ROLES` `:32-35`; `hasAnyRole` `:37`; `hasCouncilShellAccess` `:45`.
@@ -156,8 +161,8 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 - `apps/api/src/tenant/tenant-guard.test.ts` corre con dev auth; cubre 403 cross-tenant (`:30-43`), ping (`:45-57`), active-coproperty (`:59+`).
 
 **Ausente:**
-- 2FA/MFA: no hay plugin twoFactor ni tabla (`auth.ts:7-15`, `auth-schema.ts`); grep de `two_factor|twoFactor|totp|mfa|2fa` en `apps/` y `packages/` sin resultados.
-- Migration `0002_two_factor.sql`: citada antes em M8; M8 corrigido (sem referência). Migration inexistente em `apps/api/db/migrations/` (conflito C-2 resolvido no M8).
+- 2FA/MFA no cliente web: o plugin cliente `twoFactorClient` (`better-auth/client/plugins`) não está em `apps/web`; não há telas de ativação nem de segundo fator. O backend não tem cliente de auth.
+- Recuperação de senha no web: página `redirectTo` (ex. `/restablecer`) que lê `?token=` e chama `POST /api/auth/reset-password` ainda não existe.
 - Convites, remoção de membership, rutas `/v1/platform/*`, roles L0.
 - Skeleton: `apps/api/db/migrations/0001_tenant_rls_skeleton.sql` foi removido pelo commit `602c6c5` (M2-8 concluído).
 
@@ -172,7 +177,9 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | T-5 | Sin `GESTIAPH_E0_DEV_AUTH=1`, header `x-dev-user-id` no autentica | RN-1 | Fixture activa en producción | `dev-auth.test.ts` (401 con flag ausente, `0`, `true`) |
 | T-6 | Cambio de copropiedad activa exige membership y registra auditoría (`coproperty.switch`, `access_audit_log`, append-only) | US-3, RN-3 | Cambio sin membership; auditoría faltante | `tenant/invitations.test.ts` (403 sin fila de auditoría; fila con país y actor). Gap: ruta dev (`GESTIAPH_E0_DEV_AUTH=1`) no audita; web no llama `/v1/session/active-coproperty`; retención [PENDENTE-ASESOR] (Q-3) |
 | T-7 | Invitación expirada/usada/de otro e-mail/sin e-mail verificado no crea membership; creación solo `admin_ph`; token solo como hash SHA-256 | US-4, RN-7 | Invitación reusable; token en claro | `tenant/invitations.test.ts`; `tenant/contracts-parity.test.ts`. Gap: sin envío de e-mail (el token se devuelve una vez al admin_ph); TTL 7 días provisional |
-| T-8 | 2FA: login exige segundo factor | MFA/2FA (D-2) | — | no aplica sin D-2 |
+| T-8 | 2FA: activar exige TOTP válido; login con MFA activo pide segundo factor (`twoFactorRedirect`); código de respaldo vale una vez; desactivar | RN-10 (D-2) | Activación sin verificación; código de respaldo reutilizable | `auth/recovery-mfa.test.ts:142` (`MFA: enabling needs a valid TOTP, ...`) |
+| T-9 | `platform_operator` sin MFA recibe 403 `mfa_required` en listado y en sesión de soporte (sin evento) | RN-10 (D-2) | Ruta de plataforma sin segundo factor | `modules/platform/platform.test.ts:78`, `:84` |
+| T-10 | Reset de contraseña: e-mail con enlace; token válido cambia la contraseña; token reusado → 400 `INVALID_TOKEN` sin eco del token; e-mail desconocido responde igual y no envía | RN-13 | Token reutilizable; enumeración de cuentas | `auth/recovery-mfa.test.ts:102`, `:133`; `auth/email-sender.test.ts` (SMTP) |
 
 ## 11. Debate y decisiones
 
@@ -251,4 +258,5 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | M2-6 | E1+ | Roles L0 y `/v1/platform/*`: guard `platform_operator`, `GET /v1/platform/coproperties` (sin evento), `POST /v1/platform/support-sessions` con auditoría en `event_store` (`6f873ae`). Pendiente: otorgar grant por endpoint, auditar listado, y roles L0 restantes (D-4). | G-PLATFORM-ADMIN, G-COMPLIANCE-AUDIT, D-4 | parcial |
 | M2-7 | E0 | Prefijo tenant en Redis y MQTT | G-TENANT | pendiente |
 | M2-8 | E0 | Remover `0001_tenant_rls_skeleton.sql` | — | **concluído** (`602c6c5`) |
+| M2-10 | E0 | Recuperación de contraseña (RN-13) y MFA TOTP + respaldo (RN-10) en backend; MFA obligatorio en `/v1/platform/*` | D-2 | parcial: backend implementado; pendiente política de recuperación, texto es-CO definitivo y UI web (`twoFactorClient`, páginas de reset y segundo factor) |
 | M2-9 | E0 | Parametrizar zona horaria, locale, retención y autoridad de protección de datos por `country pack` (núcleo neutro, sin constantes de país) | multi-país §4; G-TENANT | pendiente |
