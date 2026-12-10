@@ -238,7 +238,7 @@ Outros requisitos:
 Evidência de cada item (pré-verificada com grep):
 - Papéis reais: `apps/api/src/auth/roles.ts:6-19`.
 - Rotas reais: `apps/api/src/app.ts:61-208`. Nenhuma rota de documentos. Relacionadas: `POST /v1/governance/approvals/:id/vote` em `app.ts:130` (fixture).
-- Aprovações são fixture: `apps/api/src/modules/domain/dev-fixtures.ts:5-15` (`ApprovalRecord`, sem campo de documento, envelope ou firmante) e `:130` (array em memória).
+- Aprovações são fixture: `apps/api/src/modules/domain/dev-fixtures.ts` (`ApprovalRecord`, sem campo de documento, envelope ou firmante) e `:130` (array em memória).
 - Esquema de banco: `apps/api/src/db/schema.ts` (`managementCompanies`), `:29` (`coproperties`), `:50` (`memberships`). Nenhuma tabela de documento.
 - RLS real: `apps/api/db/migrations/0001_tenant_rls.sql:1-3` (coproperties, management_companies, memberships).
 - Contratos: `packages/contracts/src/operations.ts:9` (`council_signature_required`). Nenhum schema de documento em `packages/contracts/src/`.
@@ -298,24 +298,24 @@ Decisões:
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | Custódia de arquivos oficiais: GestiaPH guarda os arquivos firmados (produto M16/M36, "nuestra custodia") ou o conjunto mantém a titularidade no Drive (ADR-018). | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md); [ADR-018](../../architecture/adr/ADR-018-google-titularidad-cuenta-y-dominio.md) | pendente CEO |
+| D-1 | Custódia de arquivos oficiais: GestiaPH guarda os arquivos firmados (produto M16/M36, "nuestra custodia") ou o conjunto mantém a titularidade no Drive (ADR-018). | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md); [ADR-018](../../architecture/adr/ADR-018-google-titularidad-cuenta-y-dominio.md) | `aceita` (decidida pelo coordenador, por delegação do dono, 2026-12-10): GestiaPH guarda os arquivos firmados, com cópia na titularidade do conjunto; texto jurídico de custódia sujeito à revisão do asesor |
 | D-2 | Mapeamento de estados: M36 (`borrador`, `en_firma`, `completado`, `rechazado`, `vencido`) para M16 (`draft`…`archived`); proposta `completado → approved`. | [M36](../../product/modulo-workflows-aprobacion-firma-electronica.md); produto M16 | pendente CEO |
-| D-3 | Referência de outbox: ADR-005 L39 cita ADR-002 (Wompi); outbox está em ADR-020 (`proposed`). | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) L39; [ADR-002](../../architecture/adr/ADR-002-wompi-payment-flow.md); [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) | pendente CEO |
+| D-3 | Referência de outbox: ADR-005 L39 cita ADR-002 (Wompi); outbox está em ADR-020 (`proposed`). | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) L39; [ADR-002](../../architecture/adr/ADR-002-wompi-payment-flow.md); [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): a referência de outbox é o ADR-020; corrigir a citação no ADR-005 quando o ADR-020 for aceito: referência cruzada corrigida, sem mudar decisão |
 | D-4 | Estado de G-LEGAL-ASM: `abierto` (D-O3 §3; critico L29 `en progreso` vs L84 `abierto`). | [critico-consolidado](../../programa/critico-consolidado.md) | resolvido |
-| D-5 | Períodos de retenção por categoria (FIN 10 anos, LEG +5, SST 20, GOV mínimo legal). | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) | pendente asesor |
-| D-6 | Soft-delete de 30 dias. | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) | pendente asesor |
+| D-5 | Períodos de retenção por categoria (FIN 10 anos, LEG +5, SST 20, GOV mínimo legal). | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: FIN 10 anos, LEG vigência +10, SST 20, GOV permanente ([resolução](../../programa/resolucoes-juridicas-retencao-2026-12-10.md#m16-d-5-retenção-por-categoria)) |
+| D-6 | Soft-delete de 30 dias. | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: sem fonte legal; não vale para pedido de supressão do titular ([resolução](../../programa/resolucoes-juridicas-retencao-2026-12-10.md#m16-d-6-janela-de-soft-delete-de-30-dias)) |
 | D-7 | Pacote de país para validade de firma e de contrato (`jurisdiction_rule` + adaptador), com CO como única implementação. Referência a ADR-022 removida (ADR-022 não existe no repo); depende de D-J1. | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) | pendente CEO (D-J1) |
-| D-8 | Papel `legal_external` citado por M36 não existe em `roles.ts:6-19`. | [M36](M36-firma-aprobaciones.md); `apps/api/src/auth/roles.ts` | pendente CEO |
-| D-9 | Taxonomia de categorias (GOV, REG, LEG, FIN, PRV, INS, SST) e status de produto `draft`. | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) | pendente CEO |
+| D-8 | Papel `legal_external` citado por M36 não existe em `roles.ts:6-19`. | [M36](M36-firma-aprobaciones.md); `apps/api/src/auth/roles.ts` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): criar o papel legal_external em roles.ts, exigido pelo M36: papel já citado por outra spec |
+| D-9 | Taxonomia de categorias (GOV, REG, LEG, FIN, PRV, INS, SST) e status de produto `draft`. | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): adotar a taxonomia GOV, REG, LEG, FIN, PRV, INS, SST e o status draft: taxonomia de produto já proposta |
 | D-10 | Status de ADR-006: `accepted` (`ADR-006-google-workspace-delegation.md` L3). | [ADR-006](../../architecture/adr/ADR-006-google-workspace-delegation.md) | resolvido (accepted, D-O3 §2) |
 | D-11 | Sem notarização nem equivalência notarial. | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) | aceita (ADR-005, 2026-12-08) |
 | D-12 | Drive: somente metadados e `drive_file_id`. | [ADR-018](../../architecture/adr/ADR-018-google-titularidad-cuenta-y-dominio.md) | aceita (ADR-018) |
 | D-13 | RLS por `coproperty_id` em toda tabela de tenant. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) | aceita (ADR-001); G-TENANT em execução |
 | D-14 | Integração com ZapSign ou DocuSign fora do sistema. | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) | `aceita (ADR-005)` |
 | D-15 | Modelos de contrato jurídico validados por advogado local fora do sistema (G-LEGAL-MSA). Dono: Legal externo; decisão CEO. | Seção 14 desta spec | `pendente CEO` |
-| D-16 | OCR de faturas fora deste módulo (M48). | Seção 14 desta spec | `pendente CEO` |
-| D-17 | Emissão de documento fiscal fora deste módulo (M13/DIAN). | Seção 14 desta spec; [M13](./M13-fiscal-contabilidad.md) | `pendente CEO` |
-| D-18 | Biometria e reconhecimento facial de qualquer tipo fora do sistema. | Seção 14 desta spec | `pendente CEO` |
+| D-16 | OCR de faturas fora deste módulo (M48). | Seção 14 desta spec | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): OCR de faturas fica fora do M16 (M48): fronteira já definida |
+| D-17 | Emissão de documento fiscal fora deste módulo (M13/DIAN). | Seção 14 desta spec; [M13](./M13-fiscal-contabilidad.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): emissão de documento fiscal fica fora do M16 (M13 e DIAN): fronteira fiscal |
+| D-18 | Biometria e reconhecimento facial de qualquer tipo fora do sistema. | Seção 14 desta spec | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): biometria e reconhecimento facial ficam fora do sistema: minimização de dados biométricos |
 
 ## 12. Perguntas abertas
 

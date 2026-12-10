@@ -79,10 +79,41 @@ const SERVER_REQUIRED = [
   "DATABASE_URL",
 ] as const;
 
+/** Public origins the browser, Better Auth cookies and outbound links depend on (ADR-030). */
+const PUBLIC_ORIGIN_VARS = ["BETTER_AUTH_URL", "WEB_ORIGIN", "PUBLIC_APP_URL", "PUBLIC_SITE_URL", "API_PUBLIC_URL"] as const;
+const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]", "0.0.0.0"]);
+
+/**
+ * Production public URLs must be absolute https origins on a real host. A localhost default left in a production
+ * .env would bind cookies and trustedOrigins to the wrong host without any error at boot.
+ */
+export function assertPublicOriginsForProduction(source: Record<string, string | undefined> = process.env): void {
+  for (const name of PUBLIC_ORIGIN_VARS) {
+    const raw = source[name]?.trim();
+    if (!raw) continue; // presence is checked by required(); API_PUBLIC_URL may be empty outside production
+    let url: URL;
+    try {
+      url = new URL(raw);
+    } catch {
+      throw new Error(`${name} must be an absolute URL in production (got ${name}=${raw})`);
+    }
+    if (url.protocol !== "https:") throw new Error(`${name} must use https in production (got ${name}=${raw})`);
+    if (LOCAL_HOSTNAMES.has(url.hostname)) {
+      throw new Error(`${name} must not point to a local host in production (got ${name}=${raw})`);
+    }
+    if (name === "WEB_ORIGIN" || name === "BETTER_AUTH_URL") {
+      if (url.pathname !== "/" || url.search || url.hash) {
+        throw new Error(`${name} must be an origin without path, query or fragment in production (got ${name}=${raw})`);
+      }
+    }
+  }
+}
+
 /** HTTP server boot (src/index.ts): outside development/test these have no defaults and must be set. */
 export function assertServerEnv(): void {
   if (IS_DEV) return;
   for (const name of SERVER_REQUIRED) required(name);
+  assertPublicOriginsForProduction(process.env);
 }
 
 export const env = {
@@ -106,6 +137,21 @@ export const env = {
   },
   get SEED_DEV_PASSWORD(): string | undefined {
     return process.env.SEED_DEV_PASSWORD;
+  },
+  /** LiveKit server URL and keys as a plain record; loadLiveKitConfig takes it as an injectable source (ADR-028). */
+  get LIVEKIT() {
+    return {
+      LIVEKIT_URL: process.env.LIVEKIT_URL,
+      LIVEKIT_API_KEY: process.env.LIVEKIT_API_KEY,
+      LIVEKIT_API_SECRET: process.env.LIVEKIT_API_SECRET,
+    };
+  },
+  /** Wi-Fi de áreas comuns (M70 §5.2). La chave mestra só deriva a senha diária do convidado; nunca sai do servidor. */
+  get WIFI() {
+    return {
+      WIFI_GUEST_MASTER_KEY: process.env.WIFI_GUEST_MASTER_KEY,
+      RADIUS_NAS_SECRET_KEY: process.env.RADIUS_NAS_SECRET_KEY,
+    };
   },
   /** Wompi keys and mode as a plain record; loadWompiConfigFromEnv takes it as an injectable source. */
   get WOMPI() {

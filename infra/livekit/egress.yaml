@@ -1,0 +1,11 @@
+# Egress worker config (M65 slice 4). Keys come from the environment (compose), never from this file.
+# Storage: dev uses SeaweedFS (S3 API) with encryption at rest; production storage is an infra decision (ADR-028 addendum).
+log_level: info
+health_port: 9090
+redis:
+  address: redis:6379
+s3:
+  endpoint: http://seaweedfs:8333
+  region: us-east-1
+  bucket: gestiaph-recordings
+  force_path_style: true

@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { auth } from "../auth/auth.ts";
-import { coproperties, memberships } from "../db/schema.ts";
+import { coproperties, memberships, platformRoleGrants, user } from "../db/schema.ts";
+import { db } from "../db/client.ts";
 import { withTenantContext, withUserContext } from "./rls.ts";
 import { requireTenantContext } from "./guard.ts";
 import { withTenantRequest } from "./request-tx.ts";
@@ -14,6 +15,46 @@ import { activeCopropertyBodySchema } from "@gestiaph/contracts/tenant";
 import { isDevAuthEnabled, resolveUserIdFromRequest } from "./auth-dev.ts";
 import type { ActiveCopropertySession, CopropertyRole, TenantContext } from "./types.ts";
 import { clientIp, recordAccessAudit } from "./audit.ts";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+// better-auth does not export its package.json, so resolve its entry and walk up to the package root.
+const betterAuthVersion: string = (() => {
+  let dir = dirname(Bun.resolveSync("better-auth", import.meta.dir));
+  for (;;) {
+    const manifest = join(dir, "package.json");
+    if (existsSync(manifest)) {
+      const pkg = JSON.parse(readFileSync(manifest, "utf8")) as { name?: string; version?: string };
+      if (pkg.name === "better-auth" && pkg.version) return pkg.version;
+    }
+    const parent = dirname(dir);
+    if (parent === dir) throw new Error("better-auth package.json not found");
+    dir = parent;
+  }
+})();
+
+/**
+ * Platform roles and the second factor for the web shell (CEO decision 2026-12-10). The web reads
+ * `platform_roles` instead of probing /v1/platform, so non-operators never hit a 403 on it. The API
+ * still enforces the grant and MFA on every /v1/platform route (modules/platform/guard.ts).
+ */
+async function readPlatformSession(userId: string): Promise<{ platform_roles: string[]; two_factor_enabled: boolean }> {
+  const [account] = await db
+    .select({ twoFactorEnabled: user.twoFactorEnabled })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
+  const grants = await withUserContext(userId, (tx) =>
+    tx
+      .select({ role: platformRoleGrants.role })
+      .from(platformRoleGrants)
+      .where(eq(platformRoleGrants.userId, userId)),
+  );
+  return {
+    platform_roles: grants.map((g) => g.role),
+    two_factor_enabled: account?.twoFactorEnabled === true,
+  };
+}
 
 /**
  * GET /v1/session/memberships. Dev auth reads the in-memory store. Production requires a Better Auth session and
@@ -31,6 +72,7 @@ export async function handleListMemberships(req: Request): Promise<Response> {
         coproperty_id: m.copropertyId,
         roles: m.roles,
       })),
+      ...(await readPlatformSession(userOrErr)),
     });
   }
 
@@ -74,7 +116,7 @@ export async function handleListMemberships(req: Request): Promise<Response> {
       roles: m.roles as CopropertyRole[],
     });
   }
-  return Response.json({ memberships: result });
+  return Response.json({ memberships: result, ...(await readPlatformSession(userId)) });
 }
 
 export async function handleSetActiveCoproperty(req: Request): Promise<Response> {
@@ -196,7 +238,7 @@ function tenantBase(ctx: TenantContext, active: ActiveCopropertySession | null) 
 export function handleDevAuthStatus(): Response {
   return Response.json({
     dev_auth: true,
-    better_auth: "e0_2_scaffold",
+    better_auth: betterAuthVersion,
   });
 }
 

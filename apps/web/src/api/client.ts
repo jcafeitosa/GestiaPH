@@ -2,6 +2,34 @@ import { getActiveCopropertyId } from "../auth/active-coproperty.ts";
 import { esCO } from "../locales/es-CO.ts";
 import { devAuthHeaders } from "./dev-session.ts";
 
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code?: string;
+  /** Full parsed JSON error body, when the server sent JSON. */
+  readonly details?: unknown;
+
+  constructor(status: number, code?: string, details?: unknown) {
+    super(code ?? `HTTP ${status}`);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+/** TanStack Query retry policy: no retry for 4xx or 501, up to two retries otherwise. */
+export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
+  if (error instanceof ApiError && (error.status < 500 || error.status === 501)) return false;
+  return failureCount < 2;
+}
+
+let unauthorizedHandler: (() => void) | undefined;
+
+/** Registered once by the session shell; runs on every 401 before the error is thrown. */
+export function setUnauthorizedHandler(fn: () => void): void {
+  unauthorizedHandler = fn;
+}
+
 function requestHeaders(): Record<string, string> {
   const copropertyId = getActiveCopropertyId();
   return {
@@ -10,25 +38,84 @@ function requestHeaders(): Record<string, string> {
   };
 }
 
+export type CallOptions = {
+  /** Skip the global 401 handler for this call; the ApiError is still thrown. */
+  skipUnauthorizedHandler?: boolean;
+};
+
 // Better Auth session cookie is sent automatically (same origin, see nginx /api/auth/).
-export async function apiGet(path: string): Promise<unknown> {
+async function request<T>(path: string, init: RequestInit & { headers?: Record<string, string> }, options: CallOptions = {}): Promise<T> {
   const res = await fetch(path, {
-    headers: { Accept: "application/json", ...requestHeaders() },
+    ...init,
+    headers: { Accept: "application/json", ...requestHeaders(), ...init.headers },
   });
-  ensureOk(res);
-  return res.json();
+  if (!res.ok) {
+    if (res.status === 401 && !options.skipUnauthorizedHandler) unauthorizedHandler?.();
+    const body = await readErrorBody(res);
+    throw new ApiError(res.status, errorCodeOf(body), body);
+  }
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
 }
 
-export async function apiPost(path: string, body: unknown): Promise<void> {
-  const res = await fetch(path, {
-    method: "POST",
-    headers: { ...requestHeaders(), "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  ensureOk(res);
+async function readErrorBody(res: Response): Promise<unknown> {
+  try {
+    return await res.json();
+  } catch {
+    // Non-JSON error bodies fall back to the status message.
+    return undefined;
+  }
 }
 
-// Server messages are not shown: the UI always uses es-CO copy.
-function ensureOk(res: Response): void {
-  if (!res.ok) throw new Error(esCO.common.genericError);
+function errorCodeOf(body: unknown): string | undefined {
+  if (body && typeof body === "object" && "error" in body && typeof body.error === "string") {
+    return body.error;
+  }
+  return undefined;
+}
+
+export function apiGet<T = unknown>(path: string, options?: CallOptions): Promise<T> {
+  return request<T>(path, { method: "GET" }, options);
+}
+
+export function apiPost<T = unknown>(path: string, body?: unknown, options?: CallOptions): Promise<T> {
+  return request<T>(
+    path,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    },
+    options,
+  );
+}
+
+export function apiPatch<T = unknown>(path: string, body?: unknown, options?: CallOptions): Promise<T> {
+  return request<T>(
+    path,
+    {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    },
+    options,
+  );
+}
+
+export function apiDelete<T = unknown>(path: string, options?: CallOptions): Promise<T> {
+  return request<T>(path, { method: "DELETE" }, options);
+}
+
+export function apiPostText<T = unknown>(path: string, text: string, contentType: string, options?: CallOptions): Promise<T> {
+  return request<T>(path, { method: "POST", headers: { "content-type": contentType }, body: text }, options);
+}
+
+/** User-facing es-CO message for any thrown value. Server text is never shown. */
+export function errorMessage(err: unknown): string {
+  if (!(err instanceof ApiError)) return esCO.common.genericError;
+  const codes: Record<string, string> = esCO.errors.codes;
+  const statuses: Record<number, string> = esCO.errors.status;
+  if (err.code && Object.hasOwn(codes, err.code)) return codes[err.code];
+  if (Object.hasOwn(statuses, err.status)) return statuses[err.status];
+  return esCO.common.genericError;
 }
