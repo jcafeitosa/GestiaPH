@@ -2,7 +2,14 @@
 // consulta. Dev auth activo durante el archivo.
 import { beforeEach, describe, expect, test } from "bun:test";
 import { createApp } from "../../app.ts";
-import { DEV_COPROPERTY_A, DEV_USER_ALPHA, DEV_USER_ZETA, resetDevTenantStore } from "../../tenant/dev-store.ts";
+import {
+  DEV_COPROPERTY_A,
+  DEV_USER_ALPHA,
+  DEV_USER_DELTA,
+  DEV_USER_GAMMA,
+  DEV_USER_ZETA,
+  resetDevTenantStore,
+} from "../../tenant/dev-store.ts";
 
 beforeEach(() => {
   resetDevTenantStore();
@@ -29,9 +36,23 @@ describe("M52-14 plantão routes: auth and role", () => {
     expect(res.status).toBe(401);
   });
 
-  test("list is refused for a role other than admin_ph", async () => {
+  test("list is refused for a residente", async () => {
     const res = await app.handle(req("GET", "/v1/oncall-contacts", DEV_USER_ZETA));
     expect(res.status).toBe(403);
+  });
+
+  test("list is allowed read-only for consejo and portería of the coproperty", async () => {
+    const consejo = await app.handle(req("GET", "/v1/oncall-contacts", DEV_USER_GAMMA));
+    expect(consejo.status).toBe(200);
+    const porteria = await app.handle(req("GET", "/v1/oncall-contacts", DEV_USER_DELTA));
+    expect(porteria.status).toBe(200);
+  });
+
+  test("create is refused for consejo and portería (read-only)", async () => {
+    const consejo = await app.handle(req("POST", "/v1/oncall-contacts", DEV_USER_GAMMA, contact));
+    expect(consejo.status).toBe(403);
+    const porteria = await app.handle(req("POST", "/v1/oncall-contacts", DEV_USER_DELTA, contact));
+    expect(porteria.status).toBe(403);
   });
 
   test("create is refused for a role other than admin_ph", async () => {

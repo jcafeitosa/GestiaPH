@@ -1,7 +1,7 @@
 // Rutas de plantão (M52-14). Solo admin_ph lee y escribe: el teléfono de plantão es dato de contacto del conjunto.
 import { requireTenantContext } from "../../tenant/guard.ts";
 import { errorResponse } from "../../tenant/errors.ts";
-import { Role } from "../../auth/roles.ts";
+import { COUNCIL_SHELL_ROLES, Role } from "../../auth/roles.ts";
 import {
   createOncallContact,
   deleteOncallContact,
@@ -20,13 +20,26 @@ async function adminContext(request: Request) {
   return ctxOrErr;
 }
 
+/**
+ * Read-only roles (coordinator decision): the council shell, portería and staff (SAC) read the on-call list of their
+ * own copropiedad. Writes stay admin_ph only. RLS still limits every read to the active coproperty.
+ */
+const ONCALL_READ_ROLES: readonly string[] = [Role.ADMIN_PH, Role.PORTERIA, Role.STAFF, ...COUNCIL_SHELL_ROLES];
+
+async function readContext(request: Request) {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!ctxOrErr.roles.some((r) => ONCALL_READ_ROLES.includes(r))) return errorResponse("forbiddenRole");
+  return ctxOrErr;
+}
+
 async function readJson(request: Request): Promise<Record<string, unknown> | null> {
   const body: unknown = await request.json().catch(() => undefined);
   return body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
 }
 
 export async function handleListOncallContacts(request: Request): Promise<Response> {
-  const ctxOrErr = await adminContext(request);
+  const ctxOrErr = await readContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
   return Response.json({ contacts: await listOncallContacts(ctxOrErr) });
 }
