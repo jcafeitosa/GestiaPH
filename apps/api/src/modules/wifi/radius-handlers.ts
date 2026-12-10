@@ -1,6 +1,8 @@
 // Endpoint interno para rlm_rest de FreeRADIUS (M70 fatia 2). Cada NAS llama con su propia API key y su identificador,
 // dentro de la URL de su copropiedad. La rota solo es alcanzable desde la red interna (ver spec M70 sección 17).
 import { authorizeResidentLogin } from "./radius-authorize.ts";
+import { env } from "../../env.ts";
+import { parseEncryptionKey } from "./nas-crypto.ts";
 import { authenticateNas, resolveCopropertyScope } from "./nas-service.ts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -26,9 +28,13 @@ export async function handleRadiusAuthorize(request: Request, copropertyId: stri
   const password = typeof b.password === "string" ? b.password : "";
   if (!username || !password) return REJECT();
 
+  // Sin clave de cifrado configurada no hay pepper para verificar la API key: se rechaza (fail closed).
+  const pepper = parseEncryptionKey(env.WIFI.RADIUS_NAS_SECRET_KEY);
+  if (!pepper) return REJECT();
+
   const scope = await resolveCopropertyScope(copropertyId);
   if (!scope) return REJECT();
-  const nas = await authenticateNas({ copropertyId, managementCompanyId: scope.managementCompanyId, nasIdentifier, apiKey });
+  const nas = await authenticateNas({ copropertyId, managementCompanyId: scope.managementCompanyId, nasIdentifier, apiKey, pepper });
   if (!nas) return REJECT();
 
   const ok = await authorizeResidentLogin({ copropertyId, managementCompanyId: scope.managementCompanyId, username, password });

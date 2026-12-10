@@ -17,8 +17,15 @@ describe("NAS key material", () => {
     const k2 = generateNasApiKey();
     expect(k1).not.toBe(k2);
     expect(k1.length).toBeGreaterThanOrEqual(40);
-    expect(apiKeyMatches(k1, hashNasApiKey(k1))).toBe(true);
-    expect(apiKeyMatches(k2, hashNasApiKey(k1))).toBe(false);
+    const pepper = randomBytes(32);
+    expect(apiKeyMatches(k1, hashNasApiKey(k1, pepper), pepper)).toBe(true);
+    expect(apiKeyMatches(k2, hashNasApiKey(k1, pepper), pepper)).toBe(false);
+  });
+
+  test("API key hashes depend on the server pepper", () => {
+    const k = generateNasApiKey();
+    const stored = hashNasApiKey(k, randomBytes(32));
+    expect(apiKeyMatches(k, stored, randomBytes(32))).toBe(false);
   });
 
   test("RADIUS secrets round-trip through AES-256-GCM and tampering is detected", () => {
