@@ -18,7 +18,7 @@ Fontes de produto: [modulo-calendario-obligaciones-regulatorias.md](../../produc
 | Gate | Estado (`critico-consolidado.md`) | Efeito neste módulo | Evidência |
 | --- | --- | --- | --- |
 | G-OBLIGATIONS-CAL | `doc cumplido` (`:49`) | Documento de produto aceito; GA exige calendário unificado | [modulo-calendario-obligaciones-regulatorias.md](../../product/modulo-calendario-obligaciones-regulatorias.md) |
-| G-TENANT | `abierto` (`:25`); `abierto` na tabela de hitos (`:327`) | Isolamento de obrigações por tenant | `.github/workflows/ci.yml:63` |
+| G-TENANT | `en progreso` (`:25`); `abierto` na tabela de hitos (`:327`) | Isolamento de obrigações por tenant | `.github/workflows/ci.yml:63` |
 | G-LEGAL-COMMS-HORARIO | `abierto` (`:77`) | Lembretes e franja de contato (Ley 2300) bloqueados | `critico-consolidado.md:77` |
 | G-COMPLIANCE-AUDIT | `en progreso` (`:79`) | Fechamento com trilha append-only | `critico-consolidado.md:79` |
 | G-OBS-DASHBOARD | `abierto` (`:54`) | PII em log bloqueia GA de painel | `critico-consolidado.md:54` |
@@ -126,7 +126,7 @@ Só nomes planejados. Existência real: somente o fixture `ObligationRecord`.
 | Handler com RBAC | `apps/api/src/modules/operations/handlers.ts:30-44` (`forbiddenRole` em `:43`) | real |
 | Contrato Zod | `packages/contracts/src/operations.ts:3-12` | real |
 | Obrigações persistidas | `apps/api/src/db/schema.ts:527`, `apps/api/src/modules/operations/store.ts:18`, `:212` | `parcial` |
-| Página web | `apps/web/src/App.tsx:64` (`/consejo/calendario`); `apps/web/src/pages/ConsejoCalendarioPage.tsx` | real (fixture de dados) |
+| Página web | `apps/web/src/App.tsx` (`/consejo/calendario`); `apps/web/src/pages/ConsejoCalendarioPage.tsx` | real (fixture de dados) |
 | Textos es-CO | `apps/web/src/locales/es-CO.ts:51-54` | real |
 | Tabela `obligations` | `apps/api/src/db/schema.ts` | inexistente |
 | Fechamento e evidência | — | inexistente |
