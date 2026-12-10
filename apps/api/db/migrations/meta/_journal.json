@@ -148,6 +148,13 @@
       "when": 1796909674384,
       "tag": "0020_force_rls_tenant",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797800000000,
+      "tag": "0030_work_task_assignee",
+      "breakpoints": true
     }
   ]
 }

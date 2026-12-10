@@ -9,9 +9,14 @@ import {
   DEV_COPROPERTY_A,
   DEV_USER_DELTA,
   DEV_USER_ETA,
+  DEV_USER_IOTA,
+  DEV_USER_THETA,
   DEV_USER_ZETA,
   resetDevTenantStore,
 } from "../tenant/dev-store.ts";
+import { db } from "../db/client.ts";
+import { workTask } from "../db/schema.ts";
+import { enterOwnerTenantScope } from "../tenant/rls.ts";
 
 beforeEach(() => {
   resetDevTenantStore();
@@ -52,6 +57,112 @@ describe("CEO 2026-12-10: refusals that need no database", () => {
   test("residente cannot list work tasks", async () => {
     const res = await app.handle(req("GET", "/v1/workforce/tasks", DEV_USER_ZETA));
     expect(res.status).toBe(403);
+  });
+});
+
+describe("CEO 2026-12-10: staff and accountant refusals that need no database", () => {
+  test("staff cannot create a unit", async () => {
+    const res = await app.handle(
+      req("POST", "/v1/units", DEV_USER_THETA, { unit_code: "301", unit_type: "apartamento" }),
+    );
+    expect(res.status).toBe(403);
+  });
+
+  test("staff cannot create a reservation", async () => {
+    const res = await app.handle(
+      req("POST", "/v1/reservations", DEV_USER_THETA, {
+        area_id: "a0000000-0000-4000-8000-000000000001",
+        unit_id: "b0000000-0000-4000-8000-000000000001",
+        starts_at: "2026-12-20T10:00:00Z",
+        ends_at: "2026-12-20T12:00:00Z",
+        guest_count: 2,
+      }),
+    );
+    expect(res.status).toBe(403);
+  });
+
+  test("staff cannot assign a task (only admin_ph and director assign)", async () => {
+    const res = await app.handle(
+      req("PATCH", "/v1/workforce/tasks/t-1", DEV_USER_THETA, { status: "done", assignee_user_id: DEV_USER_THETA }),
+    );
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "forbidden_role" });
+  });
+
+  test("accountant cannot vote on an approval", async () => {
+    const res = await app.handle(
+      req("POST", "/v1/governance/approvals/a-1/vote", DEV_USER_IOTA, { vote: "approve" }),
+    );
+    expect(res.status).toBe(403);
+  });
+
+  test("accountant cannot update a work task", async () => {
+    const res = await app.handle(
+      req("PATCH", "/v1/workforce/tasks/t-1", DEV_USER_IOTA, { status: "done" }),
+    );
+    expect(res.status).toBe(403);
+  });
+
+  test("accountant cannot write units", async () => {
+    const res = await app.handle(
+      req("POST", "/v1/units", DEV_USER_IOTA, { unit_code: "301", unit_type: "apartamento" }),
+    );
+    expect(res.status).toBe(403);
+  });
+});
+
+describe.skipIf(!DB_TESTS)("CEO 2026-12-10: staff and accountant positive cases", () => {
+  test("staff lists units, reservations and common areas", async () => {
+    expect((await app.handle(req("GET", "/v1/units", DEV_USER_THETA))).status).toBe(200);
+    expect((await app.handle(req("GET", "/v1/reservations", DEV_USER_THETA))).status).toBe(200);
+    expect((await app.handle(req("GET", "/v1/common-areas", DEV_USER_THETA))).status).toBe(200);
+  });
+
+  test("staff cannot read persons or coefficients (not in its read level)", async () => {
+    expect((await app.handle(req("GET", "/v1/persons", DEV_USER_THETA))).status).toBe(403);
+    expect((await app.handle(req("GET", "/v1/coefficients/current", DEV_USER_THETA))).status).toBe(403);
+  });
+
+  test("accountant reads approvals and rendición status", async () => {
+    expect((await app.handle(req("GET", "/v1/governance/approvals", DEV_USER_IOTA))).status).toBe(200);
+    expect((await app.handle(req("GET", "/v1/governance/rendicion-status", DEV_USER_IOTA))).status).toBe(200);
+  });
+});
+
+describe.skipIf(!DB_TESTS)("CEO 2026-12-10: staff updates only tasks assigned to it (RLS-scoped write)", () => {
+  const ASSIGNED = "t-ceo-assigned";
+  const FREE = "t-ceo-free";
+
+  beforeEach(async () => {
+    await db.transaction(async (tx) => {
+      await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
+      await tx
+        .insert(workTask)
+        .values([
+          { id: ASSIGNED, copropertyId: DEV_COPROPERTY_A, title: "Revisar bomba", status: "todo", priority: "routine", sourceType: "manual" },
+          { id: FREE, copropertyId: DEV_COPROPERTY_A, title: "Limpiar lobby", status: "todo", priority: "routine", sourceType: "manual" },
+        ])
+        .onConflictDoUpdate({ target: [workTask.copropertyId, workTask.id], set: { status: "todo", assigneeUserId: null } });
+    });
+  });
+
+  test("director assigns a task to staff, and staff updates it", async () => {
+    const assign = await app.handle(
+      req("PATCH", `/v1/workforce/tasks/${ASSIGNED}`, DEV_USER_ETA, { status: "todo", assignee_user_id: DEV_USER_THETA }),
+    );
+    expect(assign.status).toBe(200);
+    const update = await app.handle(
+      req("PATCH", `/v1/workforce/tasks/${ASSIGNED}`, DEV_USER_THETA, { status: "in_progress" }),
+    );
+    expect(update.status).toBe(200);
+    expect(await update.json()).toMatchObject({ task: { status: "in_progress", assignee_user_id: DEV_USER_THETA } });
+  });
+
+  test("staff gets 404 on a task that is not assigned to it", async () => {
+    const res = await app.handle(
+      req("PATCH", `/v1/workforce/tasks/${FREE}`, DEV_USER_THETA, { status: "done" }),
+    );
+    expect(res.status).toBe(404);
   });
 });
 

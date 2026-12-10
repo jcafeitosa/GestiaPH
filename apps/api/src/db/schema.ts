@@ -619,6 +619,8 @@ export const workTask = pgTable(
     sourceType: text("source_type").notNull(),
     sourceId: text("source_id"),
     dueAt: timestamp("due_at", { withTimezone: true }),
+    // Migration 0030. Staff may update only the tasks assigned to it (CEO decision 2026-12-10).
+    assigneeUserId: text("assignee_user_id"),
   },
   (t) => [
     primaryKey({ columns: [t.copropertyId, t.id] }),
