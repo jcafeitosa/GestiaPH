@@ -1,11 +1,11 @@
 ---
-title: ADR-025 — OpenTelemetry como exportador de observabilidade e política de retenção de telemetria
+title: ADR-027 — OpenTelemetry como exportador de observabilidade e política de retenção de telemetria
 status: proposed
 decision_date: 2026-12-10
 locale: pt-BR
 ---
 
-# ADR-025: OpenTelemetry como exportador de observabilidade e política de retenção de telemetria
+# ADR-027: OpenTelemetry como exportador de observabilidade e política de retenção de telemetria
 
 Gates: G-OBS-DASHBOARD (PLAT-18 e PLAT-19). Decisão delegada ao CTO pelo coordenador em 2026-12-10. Retenção sujeita a revisão jurídica: [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] (PA-31).
 
