@@ -130,7 +130,7 @@ Decisões:
 | D-1 | Bre-B entra no backlog como fase de M9 | Reanálisis, pergunta 1 | aceita CEO (delegado, 2026-12-10), condicionada a Q-1 |
 | D-2 | Procesador de Bre-B | G-PAY | **revisada (CEO delegado, 2026-12-10)**: a documentação oficial de Wompi cobre Bre-B só para **desembolsos** (`POST /v2/payouts`, resolução de chave `GET /v2/breb/keys/resolve`, webhooks `transaction.updated` e `payout.updated` assinados). **Cobrança Bre-B não está documentada.** Decisão: M55 se divide em M55-A (desembolsos Bre-B via Wompi) e M55-B (cobrança Bre-B, pendente de procesador com API de cobrança documentada). M55-B não bloqueia M9 v1. Fonte: [guia Wompi Bre-B](https://docs.wompi.co/en/docs/colombia/guia-integracion-breb/) |
 | D-3 | Comisión e quem paga | CFO | aceita CEO (delegado): comissão não é repassada ao residente na v1; valor a cotizar com CFO |
-| D-4 | Retenção de transações e de llaves | Fiscal e DP | pendente asesor |
+| D-4 | Retenção de transações e de chaves | Fiscal e DP | **resolvido provisoriamente**: 5 anos para suporte contábil e transações (Estatuto Tributário, conservação de livros e papéis, art. 632, a confirmar). Chaves hasheadas; retenção da chave só enquanto o vínculo estiver ativo. Confirmação: `[PENDENTE-ASESOR]` |
 | D-5 | Llave de recaudo por conjunto ou por unidad | Producto | aceita CEO (delegado): llave do conjunto com referência por unidad |
 
 ## 12. Perguntas abertas
