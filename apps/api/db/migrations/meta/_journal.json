@@ -148,6 +148,13 @@
       "when": 1796909674384,
       "tag": "0020_force_rls_tenant",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796914703822,
+      "tag": "0032_owner_app_role_grant",
+      "breakpoints": true
     }
   ]
 }
