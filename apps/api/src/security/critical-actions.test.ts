@@ -182,3 +182,22 @@ describe("critical actions inventory", () => {
     expect([...problems, ...stale]).toEqual([]);
   });
 });
+
+// M3 (M26 critic review): routes that touch a claim's outcome, a policy's value or a policy's coverage scope are critical.
+describe("M26 critical reclassification (M3)", () => {
+  test("PATCH claim status is critical: rejected and closed are coverage outcomes, so M53 evaluates the target", () => {
+    const entry = classifyRoute("PATCH", "/v1/insurance/claims/:id/status");
+    expect(entry?.classification).toBe("critical");
+    expect(entry?.holdMode).toBe("conditional");
+    expect(entry?.signals).toEqual(expect.arrayContaining(["claim_rejection", "claim_closure"]));
+  });
+
+  test("POST policies and POST policy assets are critical, with signals for the value and the coverage scope", () => {
+    const create = classifyRoute("POST", "/v1/insurance/policies");
+    expect(create?.classification).toBe("critical");
+    expect(create?.signals).toContain("policy_value_change");
+    const link = classifyRoute("POST", "/v1/insurance/policies/:id/assets");
+    expect(link?.classification).toBe("critical");
+    expect(link?.signals).toContain("coverage_scope_change");
+  });
+});

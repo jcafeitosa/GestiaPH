@@ -339,6 +339,13 @@
       "breakpoints": true
     },
     {
+      "idx": 76,
+      "version": "7",
+      "when": 1798001570000,
+      "tag": "0076_m26_seguros",
+      "breakpoints": true
+    },
+    {
       "idx": 81,
       "version": "7",
       "when": 1798001600000,

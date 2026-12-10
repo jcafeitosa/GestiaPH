@@ -11,6 +11,7 @@ import { routes as porteria } from "./porteria/routes.ts";
 import { routes as plataforma } from "./plataforma/routes.ts";
 import { routes as proveedor } from "./proveedor/routes.ts";
 import { routes as residente } from "./residente/routes.ts";
+import { routes as seguros } from "./seguros/routes.ts";
 
 /** Every route the app serves. App routing, sidebar and breadcrumbs all derive from this list. */
 export const featureRoutes: FeatureRoute[] = [
@@ -19,6 +20,7 @@ export const featureRoutes: FeatureRoute[] = [
   ...administracion,
   ...directorio,
   ...documentos,
+  ...seguros,
   ...porteria,
   ...intercom,
   ...residente,
