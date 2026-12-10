@@ -11,7 +11,7 @@ import { StatCard } from "@/components/app/dashboard/StatCard.tsx";
 import { DashboardGrid } from "@/components/app/dashboard/DashboardGrid.tsx";
 import { countBy } from "@/components/app/dashboard/aggregate.ts";
 import { EChart } from "@/components/app/charts/EChart.tsx";
-import { barOptions, donutOptions, formatDayKey } from "@/components/app/charts/presets.ts";
+import { barOptions, donutOptions } from "@/components/app/charts/presets.ts";
 import type { ChartOption } from "@/components/app/charts/presets.ts";
 import type { ChartTheme } from "@/components/app/charts/theme.ts";
 import { PageHeader } from "@/components/app/PageHeader.tsx";

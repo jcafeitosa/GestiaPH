@@ -33,9 +33,7 @@ import { buttonVariants } from "@/ui/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/ui/card.tsx";
 import { Input } from "@/ui/input.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select.tsx";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/ui/sheet.tsx";
 import { Skeleton } from "@/ui/skeleton.tsx";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ui/tabs.tsx";
 import {
   type Pqrs,
   type PqrsStatus,
@@ -473,6 +471,7 @@ function PqrsSection() {
       title={pqrs.title}
       description={pqrs.description}
       caption={pqrs.caption}
+      actions={<ExportPqrsButton />}
       columns={pqrsColumns}
       rows={query.data?.items}
       getRowId={(row) => row.id}
@@ -628,11 +627,13 @@ export default function AdminPage() {
       ) : (
         <>
           {(canReadPqrs || canReadSac) && (
-            <KpiGrid>
-              {canReadPqrs && <PqrsKpis />}
-              {canReadSac && <SacKpi />}
-            </KpiGrid>
+            <DashboardGrid>
+              {canReadPqrs && <PqrsStats />}
+              {canReadSac && <SacStat />}
+            </DashboardGrid>
           )}
+          {canReadPqrs && <PqrsCharts />}
+          {canReadSac && <SacStatusChart />}
 
           <div className="grid gap-6 lg:grid-cols-3 lg:items-start">
             {canCreatePqrs && (

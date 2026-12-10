@@ -8,7 +8,7 @@ import { readChartTheme, type ChartTheme } from "./theme";
 /** Data table for screen readers and copy-paste. Rendered next to the chart, not inside it. */
 export type ChartTable = {
   caption: string;
-  headers: string[];
+  headers: readonly string[];
   rows: (string | number)[][];
 };
 

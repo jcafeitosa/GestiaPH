@@ -20,7 +20,7 @@ import { statusTone } from "@/lib/status-tones.ts";
 import { esCO } from "@/locales/es-CO.ts";
 import { porteriaEs } from "@/locales/es-CO/porteria.ts";
 import { Alert, AlertDescription } from "@/ui/alert";
-import { Card, CardContent, CardHeader, CardTitle } from "@/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ui/tabs";
 import { Textarea } from "@/ui/textarea";
@@ -67,7 +67,7 @@ export default function PorteriaPage() {
   const membership = useActiveMembership();
   const copropertyId = useActiveCopropertyId();
   const queryClient = useQueryClient();
-  const roles = membership.roles;
+  const roles = membership.active?.roles ?? [];
   const canSeeGate = roles.includes("porteria") || roles.includes("admin_ph");
   const canRegister = canSeeGate || roles.includes("staff");
   const canReadIncidents = canRegister || roles.includes("presidente_consejo") || roles.includes("consejero");
