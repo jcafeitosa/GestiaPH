@@ -608,7 +608,7 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now
  * inserts. The reset advances each sequence past its fixtures, so the next generated id cannot
  * collide with a seeded primary key.
  */
-export function fixtureSequenceCounts(): Record<string, number> {
+export function fixtureSequenceCounts(): Record<"pqrs_id_seq" | "reservation_id_seq" | "security_incident_id_seq", number> {
   return {
     pqrs_id_seq: PQRS_FIXTURES.length,
     reservation_id_seq: RESERVATION_FIXTURES.length,
