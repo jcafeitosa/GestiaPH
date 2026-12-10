@@ -57,7 +57,21 @@ owner: CTO
 | 0078 | 1798004100000 | M48 OCR facturas | F7 |
 | 0079 | 1798004200000 | M37 observabilidad | F7 |
 | 0080 | 1798004300000 | M38 Google Workspace | F7 |
-| 0081 | 1798004400000 | próximo livre | — |
+| 0081 | 1798004400000 | PR #234 platform_support_session INSERT guard (era 0069 provisório) | plataforma |
+| 0082 | 1798004500000 | PR #237 revoke de grants em tabelas de tenancy (era 0070 provisório) | plataforma |
+| 0083 | 1798004600000 | PR #240 pilot lead intake M61 (era 0072 provisório) | plataforma |
+| 0084 | 1798004700000 | ampliar CHECKs memberships_roles_check e membership_invitation_roles_check (supervisor_seguridad, sac_agent, helpdesk_admin, legal_external, legal_ops_l1, comité de convivencia) | F1 (CTO), coordena com F2 e F6 |
+| 0085 | 1798004800000 | M5 PQRS | F2 |
+| 0086 | 1798004900000 | M72 trabajadores por unidad | F2 |
+| 0087 | 1798005000000 | M33 SAC | F2 |
+| 0088 | 1798005100000 | M25 convivencia | F2 |
+| 0089 | 1798005200000 | próximo livre | — |
+
+## Ordem de merge e `when`
+
+O número identifica a migração; a ordem de merge manda no `when`. Ao rebasear para o merge, o dono troca o `when` para o maior da main mais 100000 e regenera o snapshot, então um número alto que entra antes de um baixo não faz o Drizzle pular nada (o Drizzle aplica por `when`). Os `when` da tabela são provisórios.
+
+Prioridade de merge, nesta ordem: 0052 (#189), 0074 (P0 de RLS, #241), 0081 (#234), 0082 (#237), 0083 (#240); depois a fila por número. Quem tinha número provisório diferente (#234, #237, #240) renomeia para os acima.
 
 Ordem de merge: 0052 (#189) primeiro, depois 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065, 0066, 0067 e 0068, cada um só depois do anterior estar na `main`. Quem merge primeiro leva o número; as demais rebaseiam e regeneram o snapshot.
 
