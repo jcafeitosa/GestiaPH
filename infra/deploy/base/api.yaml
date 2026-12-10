@@ -86,9 +86,10 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 3
+          # /health also checks the database and returns 503 when it degrades; using it for liveness
+          # would restart every pod on a DB blip. TCP until /livez exists (observability PR).
           livenessProbe:
-            httpGet:
-              path: /health
+            tcpSocket:
               port: http
             initialDelaySeconds: 20
             periodSeconds: 20
