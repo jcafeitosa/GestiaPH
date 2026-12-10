@@ -130,3 +130,28 @@ describe("production boundaries", () => {
     expect(stdout).toBe("LOADED");
   });
 });
+
+describe("SHUTDOWN_TIMEOUT_MS", () => {
+  const readTimeout = (vars: Record<string, string>) =>
+    runChild(["-e", `const { env } = await import(${JSON.stringify(envModule)}); console.log(env.SHUTDOWN_TIMEOUT_MS);`], vars);
+
+  test("defaults to 25000 ms when unset", async () => {
+    const { exitCode, stdout } = await readTimeout({});
+    expect(exitCode).toBe(0);
+    expect(stdout).toBe("25000");
+  });
+
+  test("accepts a positive integer", async () => {
+    const { exitCode, stdout } = await readTimeout({ SHUTDOWN_TIMEOUT_MS: "5000" });
+    expect(exitCode).toBe(0);
+    expect(stdout).toBe("5000");
+  });
+
+  test("refuses zero, negative, fractional and non-numeric values", async () => {
+    for (const bad of ["0", "-1", "2.5", "soon"]) {
+      const { exitCode, stderr } = await readTimeout({ SHUTDOWN_TIMEOUT_MS: bad });
+      expect(exitCode).not.toBe(0);
+      expect(stderr).toContain("SHUTDOWN_TIMEOUT_MS must be a positive integer number of milliseconds");
+    }
+  });
+});

@@ -25,7 +25,7 @@
 - [Jornadas de usuario](programa/jornadas-usuario.md)
 - [GTM Colombia](programa/gtm-es-co.md)
 - [Índice dos debates](programa/debates/README.md) · **Onda 2:** [COO](programa/debates/debate-coo.md) ([detalle es-CO](programa/debates/debate-coo-detalle-es-co.md)) · [CSO](programa/debates/debate-cso.md) · [CHRO](programa/debates/debate-chro.md) ([detalle es-CO](programa/debates/debate-chro-detalle-es-co.md)) · [CCO](programa/debates/debate-cco.md) · [CCS](programa/debates/debate-ccs.md) ([detalle es-CO](programa/debates/debate-ccs-detalle-es-co.md))
-- [SOP agentes Orca (skills)](sop/agent-orchestration-orca.md) · [runbook portería/MQTT](ops/runbook-porteria-mqtt.md) · [runbook rol dueño BD (G-TENANT)](ops/runbook-db-owner-role.md)
+- [SOP agentes Orca (skills)](sop/agent-orchestration-orca.md) · [runbook portería/MQTT](ops/runbook-porteria-mqtt.md) · [runbook rol dueño BD (G-TENANT)](ops/runbook-db-owner-role.md) · [runbook graceful shutdown da API](ops/runbook-graceful-shutdown.md)
 - **Debates Orca (7 roles):** [CTO](programa/debates/debate-cto.md) · [CMO](programa/debates/debate-cmo.md) · [CPO](programa/debates/debate-cpo.md) · [CFO](programa/debates/debate-cfo.md) · [Crítico](programa/debates/debate-critic.md) · [Legal](programa/debates/debate-legal.md) · [Integrações](programa/debates/debate-integracoes.md)
 - [Brief revisión asesor legal CO](programa/debates/brief-revision-asesor-legal-co.md) (dictamen externo pendiente)
 
