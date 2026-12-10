@@ -45,10 +45,12 @@ import {
 } from "@gestiaph/contracts/patrimonio";
 import {
   nasApiKeyRotatedSchema,
-  nasDeviceCreateBodySchema,
-  nasDeviceCreatedSchema,
+  nasCreateBodySchema,
+  nasCreatedSchema,
   nasRadiusSecretRotatedSchema,
-} from "@gestiaph/contracts/wifi";
+  radiusAuthorizeBodySchema,
+  radiusAuthorizeResponseSchema,
+} from "@gestiaph/contracts/wifi-nas";
 import { rolesFor } from "../modules/patrimonio/rules.ts";
 import type { RouteKey, RouteMeta } from "./types.ts";
 
@@ -211,6 +213,12 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "List walkie-talkie channels",
     roles: [Role.PORTERIA, Role.STAFF, Role.ADMIN_PH],
   },
+  "POST /v1/calls/walkie/channels": {
+    access: "tenant",
+    tag: "calls",
+    summary: "Create a walkie-talkie channel",
+    roles: [Role.ADMIN_PH],
+  },
   "POST /v1/calls/recording/consent": {
     access: "tenant",
     tag: "calls",
@@ -222,6 +230,11 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "calls",
     summary: "Start an assembly recording once all participants consented",
     roles: [Role.SECRETARIO_CONSEJO],
+  },
+  "POST /v1/livekit/webhook": {
+    access: "secret",
+    tag: "calls",
+    summary: "Receive a signed LiveKit server webhook",
   },
   "POST /v1/security/alerts": {
     access: "tenant",
@@ -390,10 +403,37 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "Revoke a wifi credential",
     roles: RESIDENT_ROLES,
   },
+  "POST /v1/wifi/nas-devices": {
+    access: "tenant",
+    tag: "wifi",
+    summary: "Register a NAS device (access point controller); credentials are shown once",
+    roles: [Role.ADMIN_PH],
+    body: nasCreateBodySchema,
+    response: nasCreatedSchema,
+    successStatus: 201,
+  },
+  "POST /v1/wifi/nas-devices/:id/rotate-api-key": {
+    access: "tenant",
+    tag: "wifi",
+    summary: "Rotate the API key of a NAS device",
+    roles: [Role.ADMIN_PH],
+    noBody: true,
+    response: nasApiKeyRotatedSchema,
+  },
+  "POST /v1/wifi/nas-devices/:id/rotate-radius-secret": {
+    access: "tenant",
+    tag: "wifi",
+    summary: "Rotate the RADIUS shared secret of a NAS device",
+    roles: [Role.ADMIN_PH],
+    noBody: true,
+    response: nasRadiusSecretRotatedSchema,
+  },
   "POST /v1/internal/radius/:coproperty_id/authorize": {
     access: "secret",
     tag: "wifi",
-    summary: "Authorize a resident wifi login for FreeRADIUS",
+    summary: "Authorize a resident wifi login for FreeRADIUS (per-NAS Bearer key + X-Radius-Nas header)",
+    body: radiusAuthorizeBodySchema,
+    response: radiusAuthorizeResponseSchema,
   },
   "GET /v1/wifi/guest-password": {
     access: "tenant",
@@ -402,30 +442,6 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.PORTERIA, Role.ADMIN_PH],
   },
 
-  // On-call contacts
-  "POST /v1/wifi/nas-devices": {
-    access: "tenant",
-    tag: "wifi",
-    summary: "Register a Wi-Fi NAS device and return its one-time credentials",
-    roles: [Role.ADMIN_PH],
-    body: nasDeviceCreateBodySchema,
-    response: nasDeviceCreatedSchema,
-    successStatus: 201,
-  },
-  "POST /v1/wifi/nas-devices/:id/rotate-api-key": {
-    access: "tenant",
-    tag: "wifi",
-    summary: "Rotate the API key of a NAS device; the previous key stops working",
-    roles: [Role.ADMIN_PH],
-    response: nasApiKeyRotatedSchema,
-  },
-  "POST /v1/wifi/nas-devices/:id/rotate-radius-secret": {
-    access: "tenant",
-    tag: "wifi",
-    summary: "Rotate the RADIUS shared secret of a NAS device",
-    roles: [Role.ADMIN_PH],
-    response: nasRadiusSecretRotatedSchema,
-  },
   // Documents (M16): folders, assets, versions, review workflow, publication, downloads
   "GET /v1/documents/folders": {
     access: "tenant",

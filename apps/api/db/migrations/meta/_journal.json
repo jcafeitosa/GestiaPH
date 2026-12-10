@@ -334,15 +334,29 @@
     {
       "idx": 57,
       "version": "7",
-      "when": 1798002000000,
+      "when": 1798001550000,
       "tag": "0057_m16_documentos",
       "breakpoints": true
     },
     {
       "idx": 75,
       "version": "7",
-      "when": 1798003800000,
+      "when": 1798001560000,
       "tag": "0075_m23_patrimonio",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798001600000,
+      "tag": "0081_platform_support_session_insert_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798001700000,
+      "tag": "0082_tenant_tables_least_privilege",
       "breakpoints": true
     }
   ]

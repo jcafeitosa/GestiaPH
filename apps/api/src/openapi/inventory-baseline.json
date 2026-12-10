@@ -44,6 +44,7 @@
     "POST /v1/calls/recording/consent",
     "POST /v1/calls/recording/start",
     "POST /v1/calls/token",
+    "POST /v1/calls/walkie/channels",
     "POST /v1/coefficients/versions",
     "POST /v1/coefficients/versions/:id/publish",
     "POST /v1/documents/assets/:id/archive",
@@ -53,7 +54,7 @@
     "POST /v1/documents/drive-links",
     "POST /v1/governance/approvals/:id/vote",
     "POST /v1/integrations/openbot/tool/:toolId",
-    "POST /v1/internal/radius/:coproperty_id/authorize",
+    "POST /v1/livekit/webhook",
     "POST /v1/memberships/invitations",
     "POST /v1/memberships/invitations/accept",
     "POST /v1/onboarding/imports",
@@ -83,8 +84,6 @@
     "POST /v1/units",
     "POST /v1/webhooks/wompi",
     "POST /v1/wifi/credentials",
-    "POST /v1/wifi/nas-devices/:id/rotate-api-key",
-    "POST /v1/wifi/nas-devices/:id/rotate-radius-secret",
     "PUT /v1/wifi/credentials/:id/password"
   ],
   "missingTest": [
