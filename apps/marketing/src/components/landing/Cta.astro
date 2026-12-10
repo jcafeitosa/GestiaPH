@@ -1,0 +1,52 @@
+---
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import Icon from "./Icon.astro";
+
+interface Props {
+  entrar: string;
+  cadastro: string;
+}
+
+const { entrar, cadastro } = Astro.props;
+const arrowPath = "M5 12h14M13 6l6 6-6 6";
+const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-foreground";
+---
+
+<section class="py-20 sm:py-24" aria-labelledby="cta-title">
+  <div class="mx-auto w-full max-w-6xl px-5 sm:px-8">
+    <div class="reveal overflow-hidden rounded-lg bg-primary px-6 pt-14 text-center text-primary-foreground sm:px-14">
+      <h2 id="cta-title" class="mx-auto max-w-2xl font-display text-3xl font-bold tracking-tight text-balance sm:text-4xl">
+        Lleve la operación de su copropiedad a un solo lugar
+      </h2>
+      <p class="mt-4 text-base">Entre al portal con su cuenta o cree una nueva.</p>
+      <div class="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
+        <a
+          class={cn(buttonVariants({ size: "lg" }), "h-11 bg-primary-foreground text-primary hover:bg-primary-foreground/90", focusRing)}
+          href={cadastro}
+        >
+          Crear cuenta
+          <Icon d={arrowPath} />
+        </a>
+        <a
+          class={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-11 border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground", focusRing)}
+          href={entrar}
+        >
+          Entrar al portal
+        </a>
+      </div>
+
+      <figure class="mx-auto mt-14 max-w-4xl overflow-hidden rounded-t-lg border border-b-0 border-primary-foreground/20">
+        <img
+          src="/product/porteria-dark.png"
+          alt="Vista de portería en GestiaPH, modo oscuro"
+          width="2400"
+          height="1500"
+          loading="lazy"
+          decoding="async"
+          class="aspect-[16/8] w-full object-cover object-top"
+        />
+      </figure>
+    </div>
+  </div>
+</section>

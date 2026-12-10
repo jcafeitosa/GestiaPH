@@ -93,7 +93,7 @@ Planejado:
 
 Escrita de `dashboard_event` é append. Nenhum campo de nome, documento, telefone ou e-mail (RN-4). Métrica não tem dado de tenant.
 
-Fixture com PII (estado atual, a remover): `visitor_name` em `apps/api/src/modules/domain/dev-fixtures.ts:112` (tipo) e valor `"Carlos Méndez"` em `:284`. Não pode alimentar dashboard nem log.
+Fixture com PII (estado atual, a remover): `visitor_name` em `apps/api/src/modules/domain/dev-fixtures.ts` (tipo) e valor `"Carlos Méndez"` em `:284`. Não pode alimentar dashboard nem log.
 
 ## 6. API
 
@@ -148,7 +148,7 @@ Observabilidade técnica não é evento de negócio: métricas são amostras de 
 - `apps/api/src/app.ts:124`: `GET /v1/council/dashboard-summary` (fixture do M14).
 - `apps/api/package.json`: sem dependência de OpenTelemetry. `apps/api/src`: sem referência a `opentelemetry` (busca vazia). Nenhum ADR de OTel em `docs/architecture/adr/`.
 - `apps/api/src/modules/council/handlers.ts:19-33`: `hasCouncilShellAccess` (RBAC do shell do consejo; não de observabilidade).
-- `apps/api/src/modules/domain/dev-fixtures.ts:112` e `:284`: `visitor_name` (PII em fixture).
+- `apps/api/src/modules/domain/dev-fixtures.ts` e `:284`: `visitor_name` (PII em fixture).
 - Não existe: `dashboard_event`, `retention_policy`, `metric_sample`, nenhum shell listado na seção 6, nenhum `trace_id` em log.
 
 Estado de evidência: `spec-only`.
@@ -196,7 +196,7 @@ Decisões (D-n):
 | D-1 | OpenTelemetry ou logger próprio (ADR) | G-OBS-DASHBOARD; critico-revisao-onda-2-m37-m38.md | pendente CTO |
 | D-2 | Política de mascaramento de PII no logger e em evento | RN-4; T-1 | aceita (critério de aceite) |
 | D-3 | Retenção de 24 meses para evento de uso | modulo-auditoria-observabilidad-dashboards.md (retenção); Ley 1581 | pendente CEO + asesor |
-| D-4 | Acesso de L0 aos shells de conjunto | G-PLATFORM-ADMIN | pendente CEO (CTO + Crítico) |
+| D-4 | Acesso de L0 aos shells de conjunto | G-PLATFORM-ADMIN | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): L0 vê só agregados; sem acesso aos shells de conjunto por padrão: privacidade por tenant |
 | D-5 | SIEM fora do sistema; copy sem promessa de SIEM | critico-revisao-onda-2-m37-m38.md | aceita (técnica); copy pendente asesor (Q-4) |
 | D-6 | APM comercial embutido na UI fora do sistema | seção 1 e 14 | pendente CEO (dono CEO + CMO) |
 | D-7 | Gravação de tela fora do sistema | seção 1 e 14 | pendente CEO (dono CSO + DP) |

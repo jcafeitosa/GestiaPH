@@ -1,0 +1,128 @@
+import { useState, type FormEvent } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import { MapPin } from "lucide-react";
+import { errorMessage } from "@/api/client.ts";
+import { FormField } from "@/components/app/FormField.tsx";
+import { PageHeader } from "@/components/app/PageHeader.tsx";
+import { SubmitButton } from "@/components/app/SubmitButton.tsx";
+import { Button } from "@/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/ui/card";
+import { Input } from "@/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
+import { residenteEs } from "@/locales/es-CO/residente.ts";
+import { createResidentePqrs, PQRS_TYPE_CODES, type PqrsTypeCode } from "../api.ts";
+
+const t = residenteEs.home;
+
+export default function ResidentePage() {
+  const [typeCode, setTypeCode] = useState<PqrsTypeCode>("PQRS-PET");
+  const [subject, setSubject] = useState("");
+  const [subjectError, setSubjectError] = useState<string | undefined>();
+  const [success, setSuccess] = useState(false);
+
+  const mutation = useMutation({
+    mutationFn: createResidentePqrs,
+    onSuccess: () => {
+      setSubject("");
+      setSuccess(true);
+    },
+  });
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSuccess(false);
+    if (subject.trim().length < 3) {
+      setSubjectError(residenteEs.home.pqrs.subjectHint);
+      return;
+    }
+    setSubjectError(undefined);
+    mutation.mutate({ subject: subject.trim(), typeCode });
+  }
+
+  const submitError = mutation.isError ? errorMessage(mutation.error) : undefined;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader title={t.title} description={t.description} />
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Card className="rounded-xl">
+          <CardHeader>
+            <CardTitle>{t.pqrs.title}</CardTitle>
+            <CardDescription>{t.pqrs.description}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+              <FormField id="pqrs-type" label={t.pqrs.typeLabel}>
+                {(control) => (
+                  <Select value={typeCode} onValueChange={(value) => setTypeCode(value as PqrsTypeCode)}>
+                    <SelectTrigger id={control.id} className="min-h-11 w-full md:min-h-9" aria-describedby={control["aria-describedby"]}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PQRS_TYPE_CODES.map((code) => (
+                        <SelectItem key={code} value={code}>
+                          {t.pqrs.typeOptions[code]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </FormField>
+
+              <FormField id="pqrs-subject" label={t.pqrs.subjectLabel} hint={t.pqrs.subjectHint} error={subjectError}>
+                {(control) => (
+                  <Input
+                    {...control}
+                    value={subject}
+                    onChange={(event) => setSubject(event.target.value)}
+                    className="min-h-11 md:min-h-9"
+                    autoComplete="off"
+                  />
+                )}
+              </FormField>
+
+              {success ? (
+                <p role="status" className="text-sm text-success">
+                  {t.pqrs.success}
+                </p>
+              ) : null}
+              {submitError ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {submitError}
+                </p>
+              ) : null}
+
+              <div>
+                <SubmitButton
+                  pending={mutation.isPending}
+                  done={mutation.isSuccess}
+                  pendingLabel={t.pqrs.submitPending}
+                  doneLabel={t.pqrs.submitDone}
+                  className="min-h-11 md:min-h-9"
+                >
+                  {t.pqrs.submit}
+                </SubmitButton>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-xl">
+          <CardHeader>
+            <CardTitle>{t.shortcuts.title}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Button asChild variant="outline" className="min-h-11 w-full justify-start md:min-h-9">
+              <Link to="/residente/zonas">
+                <MapPin aria-hidden="true" />
+                {t.shortcuts.zonas}
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

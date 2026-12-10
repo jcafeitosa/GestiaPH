@@ -86,6 +86,16 @@ export const tenantErrors = {
     message: "Ya existe un registro con esos datos en esta copropiedad.",
     status: 409,
   },
+  oncallContactNotFound: {
+    code: "oncall_contact_not_found",
+    message: "El contacto de plantón no existe en esta copropiedad.",
+    status: 404,
+  },
+  oncallOrderTaken: {
+    code: "oncall_order_taken",
+    message: "Ya existe un contacto de plantón con ese orden de escalonamiento.",
+    status: 409,
+  },
   forbiddenRole: {
     code: "forbidden_role",
     message:
@@ -126,6 +136,11 @@ export const tenantErrors = {
     code: "invitation_pending",
     message: "Ya existe una invitación pendiente para este correo en esta copropiedad.",
     status: 409,
+  },
+  invitationEmailFailed: {
+    code: "invitation_email_failed",
+    message: "No pudimos enviar la invitación por correo. Intente de nuevo en unos minutos.",
+    status: 502,
   },
   emailNotVerified: {
     code: "email_not_verified",

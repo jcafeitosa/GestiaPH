@@ -206,7 +206,7 @@ Verificado com grep em `apps/api/src`, `apps/web/src`, `packages/contracts/src`,
 - Tabelas: `apps/api/src/db/schema.ts` (`managementCompanies`), `:29` (`coproperties`), `:50` (`memberships`). Nenhuma tabela `vendors`, `contracts`, `purchase_orders`, `vendor_evaluations`. Migrations `0000_better_auth_core.sql`, `0001_tenant_rls.sql` sem proveedores.
 - Rotas: `apps/api/src/app.ts:95-96` (lista `procurement.vendorBid`), `:174` (`GET /v1/public/vendor-bids/:token`). Nenhuma `/v1/vendors`, `/v1/contracts`, `/v1/purchase-orders`.
 - Handler: `apps/api/src/modules/procurement/handlers.ts:1-22` (`handlePublicVendorBid`, marcado "Stub E1"). Este é M43, não M24.
-- Fixture: `apps/api/src/modules/domain/dev-fixtures.ts:123` (tipo `VendorBidSession`), `:298-303` (fixture `vendorBid`, token de demonstração), `:504-507` (`getVendorBidByToken`). Teste: `apps/api/src/modules/p0-p1-routes.test.ts:85-89`.
+- Fixture: `apps/api/src/modules/domain/dev-fixtures.ts` (tipo `VendorBidSession`), `:298-303` (fixture `vendorBid`, token de demonstração), `:504-507` (`getVendorBidByToken`). Teste: `apps/api/src/modules/p0-p1-routes.test.ts:85-89`.
 - RLS: `apps/api/src/tenant/rls.ts:20-29` (`withUserContext`), `:31-` (`withTenantContext`, `coproperty_id`).
 - Papéis: `apps/api/src/auth/roles.ts:6-19`; `COUNCIL_SHELL_ROLES` em `:25`; `FISCAL_OVERSIGHT_ROLES` em `:32`. Sem papel `purchasing`.
 - Contratos: `packages/contracts/src/` sem `vendors.ts`, `purchase-orders.ts` nem `contracts.ts`. `operations.ts:3-12` (`obligationSchema`, M44) não é de M24.

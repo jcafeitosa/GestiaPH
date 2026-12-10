@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { WompiConfig } from "../wompi/config.ts";
-import { handleWompiCheckoutSignature, handleWompiWebhook } from "./wompi-routes.ts";
+import { handleWompiCheckoutSignature, handleWompiMerchantConfig, handleWompiWebhook } from "./wompi-routes.ts";
 import type { WompiEventStore } from "./wompi-events.ts";
 
 const config: WompiConfig = {
@@ -64,12 +64,13 @@ describe("wompi checkout signature", () => {
     expect(res.status).toBe(400);
   });
 
-  test("explicit COP is signed", async () => {
+  test("explicit COP answers 501 and signs nothing", async () => {
     const res = await handleWompiCheckoutSignature(
       checkoutRequest({ reference: "ref-1", amountInCents: 100, currency: "COP" }),
       config,
     );
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(501);
+    expect(await res.json()).toEqual({ error: "payment_intents_required" });
   });
 });
 
@@ -83,5 +84,87 @@ describe("wompi webhook event shape", () => {
   test("data as a string answers 400 invalid_event_shape", async () => {
     const res = await handleWompiWebhook(webhookRequest("x"), config, unusedStore);
     expect(res.status).toBe(400);
+  });
+});
+
+describe("wompi webhook checksum", () => {
+  test("bad checksum answers 403 and never reaches the store", async () => {
+    const res = await handleWompiWebhook(
+      webhookRequest({ transaction: { id: "tx-1" } }),
+      config,
+      unusedStore,
+    );
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "invalid_checksum" });
+  });
+});
+
+describe("wompi merchant acceptance", () => {
+  const merchantBody = {
+    data: {
+      presigned_acceptance: { acceptance_token: "accept-token", permalink: "https://example.test/a", type: "END_USER" },
+      presigned_personal_data_auth: { acceptance_token: "personal-token", permalink: "https://example.test/p", type: "END_USER" },
+    },
+  };
+
+  test("upstream failure answers a fixed 502 body without upstream detail", async () => {
+    const server = Bun.serve({
+      port: 0,
+      fetch: () => new Response("upstream-detail-do-not-leak", { status: 500 }),
+    });
+    try {
+      const res = await handleWompiMerchantConfig({
+        ...config,
+        apiBaseUrl: `http://127.0.0.1:${server.port}`,
+      });
+      expect(res.status).toBe(502);
+      const text = await res.text();
+      expect(JSON.parse(text)).toEqual({ error: "wompi_merchant_error" });
+      expect(text).not.toContain("upstream-detail");
+    } finally {
+      server.stop(true);
+    }
+  });
+
+  test("concurrent cold requests share one upstream fetch", async () => {
+    let hits = 0;
+    const server = Bun.serve({
+      port: 0,
+      fetch: () => {
+        hits++;
+        return Response.json(merchantBody);
+      },
+    });
+    try {
+      const merchantConfig = { ...config, apiBaseUrl: `http://127.0.0.1:${server.port}` };
+      const responses = await Promise.all(
+        Array.from({ length: 5 }, () => handleWompiMerchantConfig(merchantConfig)),
+      );
+      expect(responses.map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
+      expect(hits).toBe(1);
+    } finally {
+      server.stop(true);
+    }
+  });
+
+  test("a failed cold fetch is not cached: the next call refetches", async () => {
+    let hits = 0;
+    const server = Bun.serve({
+      port: 0,
+      fetch: () => {
+        hits++;
+        return hits === 1 ? new Response("boom", { status: 500 }) : Response.json(merchantBody);
+      },
+    });
+    try {
+      const merchantConfig = { ...config, apiBaseUrl: `http://127.0.0.1:${server.port}` };
+      const first = await handleWompiMerchantConfig(merchantConfig);
+      expect(first.status).toBe(502);
+      const second = await handleWompiMerchantConfig(merchantConfig);
+      expect(second.status).toBe(200);
+      expect(hits).toBe(2);
+    } finally {
+      server.stop(true);
+    }
   });
 });
