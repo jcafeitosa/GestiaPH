@@ -1,6 +1,6 @@
 # M59 Administración de clientes (L0): especificação técnica
 
-Status de evidência: `spec-only`. Existe a tabela `coproperties` (tenant) e a rota `/platform` de uma página em PR #102; não há ciclo de vida de cliente L0.
+Status de evidência: `spec-only`. Existe a tabela `coproperties` (tenant) e a rota `/plataforma` de uma página em PR #102; não há ciclo de vida de cliente L0.
 Status de preparação: `bloqueado` (G-PLATFORM-ADMIN, G-TENANT; decisões D-1 a D-6 abaixo).
 Jurisdição: `CO`. Contexto: plataforma (ver `docs/programa/ecosistemas-plataforma-y-clientes.md`).
 
@@ -71,7 +71,7 @@ Retenção do histórico: conforme M34. Fuso `America/Bogota`. Textos ao usuári
 ## 9. Estado real no repo
 
 - `apps/api/db/migrations/0021_platform_roles.sql` (PR #102, em draft): papéis L0.
-- `apps/web/src/App.tsx` (main): sem rota `/platform`; a rota existe só no PR #102.
+- `apps/web/src/App.tsx` (main): sem rota `/plataforma`; a rota existe só no PR #102.
 - Sem tabela `platform_client_account` no repo.
 
 ## 10. Testes

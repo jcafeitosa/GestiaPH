@@ -233,4 +233,4 @@ Decididas pelo coordenador, por delegação de Julio, em 2026-12-10. Julio pode 
 
 1. Validar esta matriz com Julio antes de criar papéis novos no código.
 2. Gerar specs dos perfis proponentes (prestador, parceiro) no padrão de 15 seções, em lote com M54–M58 quando o PR #91 for aceito.
-3. Só depois, a UI de plataforma (`/platform/*`) segue esta matriz para decidir o que mostrar em cada contexto.
+3. Só depois, a UI de plataforma (`/plataforma/*`) segue esta matriz para decidir o que mostrar em cada contexto.

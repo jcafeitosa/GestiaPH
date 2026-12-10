@@ -256,8 +256,8 @@ Módulos novos do contexto **plataforma** (operação da própria GestiaPH). Eco
 
 | ID | Nombre (es-CO) | Descripción breve | Doc producto | Superficie | P. demo | Épica ing. | Épica UX doc |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **M59** | Administración de clientes L0 | Ciclo de vida de la cuenta cliente GestiaPH, planes, licencias, estado | [spec](../specs/modulos/M59-administracion-clientes-l0.md) | Web `/platform/administracion` | P2 | E1 ext. | — |
-| **M60** | Facturación y finanzas SaaS L0 | Suscripción, factura electrónica de la GestiaPH, MRR, notas de crédito | [spec](../specs/modulos/M60-facturacion-saas-l0.md) | Web `/platform/finanzas` | P2 | E4 ext. | — |
-| **M61** | Ventas y CRM L0 | Leads B2B, pipeline, propuestas, handoff a onboarding | [spec](../specs/modulos/M61-ventas-crm-l0.md) | Web `/platform/ventas` | P2 | E6 ext. | — |
-| **M62** | Onboarding de clientes L0 | Provisionamiento de administradora o conjunto y checklist de go-live | [spec](../specs/modulos/M62-onboarding-clientes-l0.md) | Web `/platform/onboarding` | P2 | E1 ext. | — |
-| **M63** | Operaciones de plataforma L0 | Salud por servicio, incidentes, feature flags, jobs | [spec](../specs/modulos/M63-operaciones-plataforma-l0.md) | Web `/platform/operaciones` | P2 | E2 ext. | — |
+| **M59** | Administración de clientes L0 | Ciclo de vida de la cuenta cliente GestiaPH, planes, licencias, estado | [spec](../specs/modulos/M59-administracion-clientes-l0.md) | Web `/plataforma/administracion` | P2 | E1 ext. | — |
+| **M60** | Facturación y finanzas SaaS L0 | Suscripción, factura electrónica de la GestiaPH, MRR, notas de crédito | [spec](../specs/modulos/M60-facturacion-saas-l0.md) | Web `/plataforma/finanzas` | P2 | E4 ext. | — |
+| **M61** | Ventas y CRM L0 | Leads B2B, pipeline, propuestas, handoff a onboarding | [spec](../specs/modulos/M61-ventas-crm-l0.md) | Web `/plataforma/ventas` | P2 | E6 ext. | — |
+| **M62** | Onboarding de clientes L0 | Provisionamiento de administradora o conjunto y checklist de go-live | [spec](../specs/modulos/M62-onboarding-clientes-l0.md) | Web `/plataforma/onboarding` | P2 | E1 ext. | — |
+| **M63** | Operaciones de plataforma L0 | Salud por servicio, incidentes, feature flags, jobs | [spec](../specs/modulos/M63-operaciones-plataforma-l0.md) | Web `/plataforma/operaciones` | P2 | E2 ext. | — |

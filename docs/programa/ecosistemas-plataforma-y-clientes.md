@@ -65,7 +65,7 @@ Padrão: `<contexto>.<departamento>` com o contexto sempre explícito quando o d
 | --- | --- | --- | --- | --- | --- |
 | Exemplo de departamento | `platform.finance` | `management_company.finance` | `coproperty.finance` | `resident.finance` | `partner.billing` |
 | Shell (`shell_id`) | `DB-0` | `DB-A` | `DB-B`/`DB-C`/`DB-D` | `DB-E`/`DB-F` | a definir por contrato (D-E13) |
-| Rota web | `/platform/*` | `/director/*` | `/admin/*`, `/contador/*`, `/consejo/*` | apps nativas | `/parceiro/*` (D-E13) |
+| Rota web | `/plataforma/*` | `/director/*` | `/admin/*`, `/contador/*`, `/consejo/*` | apps nativas | `/parceiro/*` (D-E13) |
 | Pacote de API | `apps/api/src/modules/platform/` | `apps/api/src/modules/management-company/` | `apps/api/src/modules/<domínio>/` | `apps/api/src/modules/resident/` | `apps/api/src/modules/partner/` |
 | Tabelas SQL | prefixo `platform_` (ex.: `platform_role_grant`, `platform_support_session`) | prefixo `mc_` (ex.: `mc_portfolio_account`) | sem prefixo, com `coproperty_id` | sem prefixo, com `unit_id` | prefixo `partner_` |
 | Chave de tenant | `platform_id` | `management_company_id` | `coproperty_id` | `unit_id` + `coproperty_id` | vínculo com `coproperty_id` ou `partner_id` |
@@ -106,22 +106,22 @@ Sem mudança. Ver `docs/product/personas-consejo-roles-rbac.md` e `apps/api/src/
 
 ## 5. Árvores de rotas
 
-### 5.1 Plataforma (`/platform`, shell DB-0)
+### 5.1 Plataforma (`/plataforma`, shell DB-0)
 
 ```
-/platform                          Inicio (KPIs agregados, alertas, pendências)
-/platform/administracion           Clientes: lista, filtros, estado
-/platform/administracion/:id       Ficha do cliente (plano, licenças, usuários por contagem)
-/platform/administracion/:id/soporte   Sessão de suporte (somente com sessão ativa)
-/platform/finanzas                 MRR, cobros de licencias, conciliación, notas de crédito
-/platform/ventas                   Pipeline, leads, propostas
-/platform/onboarding               Clientes em provisionamento e checklist de go-live
-/platform/soporte                  Mesa L0: tickets, sessões, SLA
-/platform/cumplimiento             Auditoria, pedidos de titular, retenção, DPA
-/platform/operaciones              Saúde, incidentes, filas, MQTT, Wompi (orquestração)
-/platform/observabilidad           Métricas técnicas e SLA da plataforma (M37)
-/platform/marketplace              Administração do marketplace (M27–M30)
-/platform/sistema                  Papéis, feature flags, metadados de segredos (sem valores)
+/plataforma                          Inicio (KPIs agregados, alertas, pendências)
+/plataforma/administracion           Clientes: lista, filtros, estado
+/plataforma/administracion/:id       Ficha do cliente (plano, licenças, usuários por contagem)
+/plataforma/administracion/:id/soporte   Sessão de suporte (somente com sessão ativa)
+/plataforma/finanzas                 MRR, cobros de licencias, conciliación, notas de crédito
+/plataforma/ventas                   Pipeline, leads, propostas
+/plataforma/onboarding               Clientes em provisionamento e checklist de go-live
+/plataforma/soporte                  Mesa L0: tickets, sessões, SLA
+/plataforma/cumplimiento             Auditoria, pedidos de titular, retenção, DPA
+/plataforma/operaciones              Saúde, incidentes, filas, MQTT, Wompi (orquestração)
+/plataforma/observabilidad           Métricas técnicas e SLA da plataforma (M37)
+/plataforma/marketplace              Administração do marketplace (M27–M30)
+/plataforma/sistema                  Papéis, feature flags, metadados de segredos (sem valores)
 ```
 
 Cada área tem **um único** caminho. Subrotas só existem quando a área tem spec `pronto` ou código real. Nesta entrega existem as cascas (shells) de todas as áreas acima; o conteúdo de cada uma depende do módulo correspondente.
@@ -140,7 +140,7 @@ Cada área tem **um único** caminho. Subrotas só existem quando a área tem sp
 
 ### 5.3 Entrada única
 
-Login único (`/entrar`) e redirecionamento ao shell do papel (PR #90). Papel `platform_*` vai a `/platform`; papel de cliente vai ao shell do seu escopo. Quem tem os dois papéis escolhe o ecossistema no seletor do cabeçalho; a escolha não cria escopo novo.
+Login único (`/entrar`) e redirecionamento ao shell do papel (PR #90). Papel `platform_*` vai a `/plataforma`; papel de cliente vai ao shell do seu escopo. Quem tem os dois papéis escolhe o ecossistema no seletor do cabeçalho; a escolha não cria escopo novo.
 
 ## 6. Separação de dados
 
@@ -167,12 +167,12 @@ Decididas pelo coordenador como CEO delegado, em 2026-12-10, por delegação de 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
 | D-E1 | Dois ecossistemas com namespaces, rotas, papéis e telas separados. Nenhum papel L0 herda L1/L2. | Pedido de Julio (2026-12-10); `dashboard-plataforma-saas.md` §2 | aceita |
-| D-E2 | Rota L0 é `/platform/*`. O pedido do coordenador sugeria `/plataforma/*`; prevaleceu a regra de identificadores de rota em inglês (`docs/specs/modulos/README.md`, "Regras de redação") e a rota já documentada em `dashboard-plataforma-saas.md`. | Regra de redação; D-E2 | aceita |
+| D-E2 | Rota L0 é `/plataforma/*`, em espanhol, como as rotas já publicadas (`/entrar`, `/admin`, `/porteria`) e o redirecionamento de papel do PR #90. Identificadores de código seguem em inglês. Esta decisão substitui a versão anterior `/platform/*`, a pedido do coordenador (2026-12-10). | Pedido do coordenador (2026-12-10); PR #90 | aceita |
 | D-E3 | Papéis L0: `platform_operator`, `platform_support`, `platform_finance`, `platform_compliance`. Substitui `support`/`finance`/`compliance` do rascunho. Segue os ids de `roles.ts` no PR #102. | PR #102; `dashboard-plataforma-saas.md` §2 | aceita |
 | D-E4 | Tabelas L0 usam prefixo `platform_` e não têm RLS por `coproperty_id`, mas não guardam dado pessoal de residente. Leitura de tenant só por sessão de suporte. | Sec. 6 | aceita |
 | D-E5 | Sessão de suporte: TTL máximo de 4 h, sem renovação silenciosa (nova sessão exige novo motivo). | `dashboard-plataforma-saas.md` §2 (4 h); renovação decidida aqui | aceita; prazo jurídico [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] |
 | D-E6 | Módulos L0 novos recebem **M59–M63**. Os IDs M54–M58 ficam com as propostas do PR #91 (concorrência). | `docs/specs/propostas/README.md`; PR #91 | aceita |
-| D-E7 | Cascas `/platform/*` usam a estrutura do bloco shadcn `dashboard-01` (barra lateral, cabeçalho, cartões). Enquanto o shadcn não estiver na `main` (PRs #81/#82/#84), usam-se os primitivos locais com a mesma estrutura; a troca é mecânica. | Padrão do projeto (UI); estado da `main` | aceita |
+| D-E7 | Cascas `/plataforma/*` usam a estrutura do bloco shadcn `dashboard-01` (barra lateral, cabeçalho, cartões). Enquanto o shadcn não estiver na `main` (PRs #81/#82/#84), usam-se os primitivos locais com a mesma estrutura; a troca é mecânica. | Padrão do projeto (UI); estado da `main` | aceita |
 | D-E8 | Jurídico L0 entra em M34. RH interno da GestiaPH fica fora do produto. | Escopo; `catalogo-modulos.md` (M34) | aceita |
 | D-E9 | As faturas de assinatura que a GestiaPH emite a seus clientes são documentos fiscais da GestiaPH (FE). Fluxo e obrigações em M60. | Ley 1581/DIAN fora desta decisão; regra fiscal em M60 | aceita; regra fiscal [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] |
 | D-E10 | Mesa L0 (M33 nível L0) atende o cliente administrador, não o residente. Residente fala com o SAC do conjunto. | `modulo-atencion-sac-multinivel.md` | aceita |
@@ -197,7 +197,7 @@ Qualquer parecer sobre retenção de dados pessoais de residentes em logs L0 seg
 ## 9. Estado e entrega
 
 - Documentos: este arquivo; módulos M59–M63 em `docs/specs/modulos/`; linhas no catálogo em `docs/programa/catalogo-modulos.md` (seção "Plataforma L0").
-- Código: árvore `/platform/*` e cascas de dashboard em `apps/web/src/platform/` (ver PR desta entrega). Nenhuma consulta de dados. Nenhum endpoint L0 novo.
+- Código: árvore `/plataforma/*` e cascas de dashboard em `apps/web/src/platform/` (ver PR desta entrega). Nenhuma consulta de dados. Nenhum endpoint L0 novo.
 - Dependências: role guard real depende de PR #90 (login único e redirecionamento) e PR #102 (papéis L0). Dados reais dependem de G-TENANT e G-PLATFORM-ADMIN.
 - Fora desta entrega: migrations L0, endpoints de administração, sessão de suporte de UI, tudo que depende de decisão `pendente CEO`.
 

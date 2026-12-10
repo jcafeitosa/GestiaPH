@@ -106,12 +106,12 @@ export function App() {
                       <Route path="/admin/reservas" element={<AdminReservasPage />} />
                       <Route path="/admin/tareas" element={<AdminTareasPage />} />
                       <Route path="/porteria" element={<PorteriaPage />} />
-                      <Route path="/platform" element={<PlatformLayout />}>
+                      <Route path="/plataforma" element={<PlatformLayout />}>
                         <Route index element={<PlatformHomePage />} />
                         {PLATFORM_AREAS.map((area) => (
                           <Route
                             key={area.id}
-                            path={area.path.slice("/platform/".length)}
+                            path={area.path.slice("/plataforma/".length)}
                             element={<PlatformAreaPage area={area} />}
                           />
                         ))}
