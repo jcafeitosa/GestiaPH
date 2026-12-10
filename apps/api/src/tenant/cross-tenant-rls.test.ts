@@ -216,8 +216,8 @@ const PROBES: Probe[] = [
     table: "coproperty_management",
     parents: async () => {},
     // A is linked through the dev management company. B is linked through MC_OTHER. The attack writes a link to B
-    // through A's own management company; the INSERT policy (migration 0074) refuses it, since the link is born only
-    // under the coproperty's own scope.
+    // through A's own management company. Migration 0074 revokes INSERT from gestiaph_app, so the write is refused by
+    // the grant (permission denied); the generic probe reads that from privilegesOf. Only the owner connection creates links.
     seedManagementCompany: (co) => (co === B ? MC_OTHER : DEV_MANAGEMENT_COMPANY_ID),
     insert: async (tx, co, ctx) => {
       // The id is generated here, not read back with RETURNING (see affected()).

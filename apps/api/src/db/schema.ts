@@ -598,10 +598,11 @@ export const coefficientValues = pgTable(
 ).enableRLS();
 
 // Management company ↔ coproperty link. Tenant keys: both columns (spec M1). Read is allowed to
-// the coproperty and to its management company. A management company never creates the link by itself:
-// the INSERT is allowed only under the coproperty's own scope (the coproperty accepted an invitation, or a
-// platform operator acted on the owner connection). The management company changes status and ended_at of its
-// own links; the coproperty may end its link. Nobody deletes a link: it is terminated via status/ended_at.
+// the coproperty and to its management company. Nobody in the application creates the link: gestiaph_app has no INSERT
+// grant, and the owner connection (platform operator, under the coproperty's scope) is the only writer for now; the
+// invitation-acceptance flow is a follow-up. The management company and the coproperty each change status and ended_at
+// of their own links, through separate UPDATE policies. The status guard trigger (migration 0074) limits the transitions
+// and makes TERMINATED final. Nobody deletes a link: it is terminated via status/ended_at.
 // The column grant (migration 0074) limits UPDATE to status and ended_at, so coproperty_id and
 // management_company_id cannot change, and gestiaph_app has no DELETE.
 export const copropertyManagements = pgTable(
@@ -632,11 +633,12 @@ export const copropertyManagements = pgTable(
       to: "public",
       using: sql`${t.copropertyId} = ${currentCoproperty} or ${t.managementCompanyId} = ${currentManagementCompany}`,
     }),
-    // Only the coproperty's own scope can create a link. A management-company-only session fails this check.
-    pgPolicy("coproperty_management_coproperty_insert", {
+    // Owner only (migration 0074). gestiaph_app has no INSERT grant, so no application session creates a link, whatever
+    // its app.coproperty_id is. FORCE RLS applies this policy to the owner connection, so it needs this policy too.
+    pgPolicy("coproperty_management_owner_insert", {
       as: "permissive",
       for: "insert",
-      to: "public",
+      to: "gestiaph_owner",
       withCheck: sql`${t.copropertyId} = ${currentCoproperty}`,
     }),
     // The management company updates its own links only. WITH CHECK keeps the row on its own management company.

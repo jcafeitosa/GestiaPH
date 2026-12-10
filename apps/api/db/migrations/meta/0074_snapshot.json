@@ -965,12 +965,12 @@
           ],
           "using": "\"coproperty_management\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid or \"coproperty_management\".\"management_company_id\" = nullif(current_setting('app.management_company_id', true), '')::uuid"
         },
-        "coproperty_management_coproperty_insert": {
-          "name": "coproperty_management_coproperty_insert",
+        "coproperty_management_owner_insert": {
+          "name": "coproperty_management_owner_insert",
           "as": "PERMISSIVE",
           "for": "INSERT",
           "to": [
-            "public"
+            "gestiaph_owner"
           ],
           "withCheck": "\"coproperty_management\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
         },
