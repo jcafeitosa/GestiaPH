@@ -110,7 +110,7 @@ Clave de tenant: `coproperty_id uuid not null` en todas las tablas de dominio, c
 | location_zone | text | no | No | Torre / sótano / zona |
 | install_date | date | sí | No | |
 | warranty_until | date | sí | No | |
-| value_ref_minor | bigint | sí | No | Valor referencial en unidades menores; sin depreciación (RN-5, D-4) |
+| value_ref_minor | bigint | sí | No | Valor referencial en centavos de COP (pesos × 100, §16.2); sin depreciación (RN-5, D-4) |
 | currency_code | char(3) | sí | No | Moneda de la jurisdicción; no asumida universal |
 | status | enum | no | No | `operational`, `in_maintenance`, `out_of_service`, `decommissioned` (etiqueta Baja); D-8 |
 | responsible_staff_id | uuid | sí | Indirecto | Colaborador responsable |
@@ -184,7 +184,7 @@ Consumidores escriben solo en sus tablas y en `processed_event`; dedupe por `eve
 
 - Modelo `assets`, estados, RBAC, `asset_activity`, eventos y export: sin constantes de país.
 - Categorías, zonas y labels de estado: datos de configuración por `country_code`.
-- Moneda: `currency_code` por jurisdicción; valor en unidades menores (`value_ref_minor`).
+- Moneda: `currency_code` por jurisdicción; valor en la unidad menor de esa moneda (`*_minor`). Para COP, la unidad menor es el centavo (§16.2).
 - Reglas de depreciación, inspección y aprobación de baja: `jurisdiction_rule` por país (sección 5.3).
 - Integración fiscal (M13) y documentos (M16): referenciar [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) cuando entren.
 
@@ -371,6 +371,7 @@ Esta sección registra lo que se implementó en la rama `f7-m23` y las decisione
   - **Desvinculación de OT (M6).** `POST /v1/patrimonio/assets/:id/work-orders/:link_id/unlink` marca `asset_work_link.unlinked_at`. La fila queda en el historial, la orden de M11 no cambia, y la orden puede volver a vincularse. Evento `asset.work.unlinked.v1`. Activo dado de baja: 409.
   - **Baja y aprobación M36 (H3).** Cada aprobación del consejo respalda como máximo una baja (`asset_decommission_approval_use`, único por copropiedad y aprobación, mismo patrón que `document_approval_use`). Segunda baja con la misma aprobación: 409 `council_approval_already_used`.
   - **Estado terminal (L6).** Trigger `assets_decommissioned_terminal` en la base: un activo `decommissioned` no puede cambiar de estado, ni por SQL directo.
+  - **Unidad de los campos `*_minor` (f7-m23).** `acquisition_value_minor`, `value_ref_minor` y `totalValueRefMinor` (reporte) guardan **centavos de COP** (pesos × 100): `150000000` es $1.500.000,00. Un valor en pesos enteros se guarda multiplicado por 100. La API recibe y devuelve centavos sin convertir. La web muestra el valor dividido entre 100 (`formatMinor`, 2 decimales) y multiplica por 100 lo que el usuario escribe en pesos al enviar el formulario (`pesosToMinor`, hasta 2 decimales). El CSV de inventario conserva los centavos en las columnas `*_minor`. Se mantiene el nombre `*_minor`.
   - **Lecturas en la matriz M53 (M3).** `critical-actions.ts` solo clasifica mutaciones. Las dos lecturas con datos sensibles se listan en `READ_ROUTES`: exportación de inventario (crítica: valores y ids de responsable) y reporte resumen (rutina: solo agregados).
 - Web: `apps/web/src/features/patrimonio` (inventario, ficha, alertas, reporte), copy en `apps/web/src/locales/es-CO/patrimonio.ts`.
 - Pendiente: QR (M23-6, fuera de la fase), asiento en M13 (M23-5, bloqueado por G-FISC), reporte de huecos de OT sin `asset_id` (D-6, depende de M11), integración con M14 (solo endpoint de reporte), proveedor como FK a M24 (hoy `vendor_id` es uuid simple), director y revisor fiscal (Q-6).

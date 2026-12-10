@@ -466,7 +466,10 @@ export type SummaryReport = {
   valueReferential: { currencyCode: string; assetCount: number; totalValueRefMinor: number; label: typeof VALUE_LABEL }[];
 };
 
-/** Council report (M23-4, D-4): counts by status and category, and referential value totals per currency. */
+/**
+ * Council report (M23-4, D-4): counts by status and category, and referential value totals per currency.
+ * `totalValueRefMinor` is in centavos of COP (pesos x 100); the web formats it for display.
+ */
 export async function summaryReport(ctx: TenantContext): Promise<SummaryReport> {
   return withTenantContext(ctx, async (tx) => {
     const statusRows = await tx
@@ -513,7 +516,10 @@ export async function summaryReport(ctx: TenantContext): Promise<SummaryReport> 
   });
 }
 
-/** CSV of the inventory (M23-7, anexo para asamblea). Value columns only for the value capability. Writes an audit event. */
+/**
+ * CSV of the inventory (M23-7, anexo para asamblea). Value columns only for the value capability. Writes an audit event.
+ * The `*_minor` columns are raw centavos of COP (pesos x 100), exactly as stored; the header keeps the `_minor` name.
+ */
 export async function exportInventory(ctx: TenantContext): Promise<{ csv: string; count: number; includesValue: boolean }> {
   return withTenantContext(ctx, async (tx) => {
     const countryCode = await copropertyCountry(tx, ctx);

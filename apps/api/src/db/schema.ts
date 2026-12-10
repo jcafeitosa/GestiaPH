@@ -1429,7 +1429,7 @@ export const assets = pgTable(
     /** Acquisition value and estimated useful life are data fields only (D-4). No depreciation is computed (D-5). */
     acquisitionValueMinor: bigint("acquisition_value_minor", { mode: "number" }),
     usefulLifeMonths: integer("useful_life_months"),
-    /** Referential value for the council report (RN-5), in minor units of `currency_code`. */
+    /** Referential value for the council report (RN-5). `*_minor` = centavos of COP (pesos x 100), never whole pesos. */
     valueRefMinor: bigint("value_ref_minor", { mode: "number" }),
     currencyCode: char("currency_code", { length: 3 }),
     status: text("status").notNull().default("operational"),

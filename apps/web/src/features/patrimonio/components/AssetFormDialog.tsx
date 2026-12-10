@@ -11,6 +11,8 @@ import { useCreateAsset, useUpdateAsset, newIdempotencyKey, type Asset, type Ass
 import {
   ASSET_CATEGORIES,
   hasErrors,
+  minorToPesosInput,
+  pesosToMinor,
   validateDraft,
   type AssetCategory,
   type AssetDraft,
@@ -27,9 +29,9 @@ function draftFrom(asset: Asset | null): AssetDraft {
     location_zone: asset?.locationZone ?? "",
     install_date: asset?.installDate ?? "",
     warranty_until: asset?.warrantyUntil ?? "",
-    acquisition_value_minor: asset?.value?.acquisitionValueMinor?.toString() ?? "",
+    acquisition_value_minor: asset?.value?.acquisitionValueMinor != null ? minorToPesosInput(asset.value.acquisitionValueMinor) : "",
     useful_life_months: asset?.value?.usefulLifeMonths?.toString() ?? "",
-    value_ref_minor: asset?.value?.valueRefMinor?.toString() ?? "",
+    value_ref_minor: asset?.value?.valueRefMinor != null ? minorToPesosInput(asset.value.valueRefMinor) : "",
     responsible_staff_id: asset?.responsibleStaffId ?? "",
     vendor_id: asset?.vendorId ?? "",
   };
@@ -50,6 +52,8 @@ const ERROR_TEXT: Record<NonNullable<DraftErrors[keyof AssetDraft]>, string> = {
 /** Builds the request body. Create sends every filled field; edit sends only the fields that changed, null clears one. */
 function bodyFor(draft: AssetDraft, asset: Asset | null): AssetWriteBody {
   const num = (raw: string) => (raw.trim() === "" ? null : Number(raw));
+  // The form takes pesos; the API takes `*_minor` (centavos, COP x 100). Validation has already rejected invalid input.
+  const minor = (raw: string) => (raw.trim() === "" ? null : pesosToMinor(raw));
   const text = (raw: string) => (raw.trim() === "" ? null : raw.trim());
   const next: AssetWriteBody = {
     name: draft.name.trim(),
@@ -57,9 +61,9 @@ function bodyFor(draft: AssetDraft, asset: Asset | null): AssetWriteBody {
     location_zone: draft.location_zone.trim(),
     install_date: text(draft.install_date),
     warranty_until: text(draft.warranty_until),
-    acquisition_value_minor: num(draft.acquisition_value_minor),
+    acquisition_value_minor: minor(draft.acquisition_value_minor),
     useful_life_months: num(draft.useful_life_months),
-    value_ref_minor: num(draft.value_ref_minor),
+    value_ref_minor: minor(draft.value_ref_minor),
     responsible_staff_id: text(draft.responsible_staff_id),
     vendor_id: text(draft.vendor_id),
   };
@@ -135,7 +139,7 @@ function AssetForm({ asset, onCancel, onDone }: { asset: Asset | null; onCancel:
     }
   };
 
-  const field = (key: keyof AssetDraft, label: string, opts: { hint?: string; optional?: boolean; type?: string; inputMode?: "numeric" } = {}) => (
+  const field = (key: keyof AssetDraft, label: string, opts: { hint?: string; optional?: boolean; type?: string; inputMode?: "numeric" | "decimal" } = {}) => (
     <FormField
       id={`asset-${key}`}
       label={`${label} (${opts.optional ? t.optional : t.required})`}
@@ -175,9 +179,9 @@ function AssetForm({ asset, onCancel, onDone }: { asset: Asset | null; onCancel:
       {field("location_zone", t.zone, { hint: t.zoneHint })}
       {field("install_date", t.installDate, { type: "date", optional: true })}
       {field("warranty_until", t.warrantyUntil, { type: "date", optional: true })}
-      {field("acquisition_value_minor", t.acquisitionValue, { optional: true, inputMode: "numeric" })}
+      {field("acquisition_value_minor", t.acquisitionValue, { optional: true, inputMode: "decimal" })}
       {field("useful_life_months", t.usefulLife, { optional: true, inputMode: "numeric" })}
-      {field("value_ref_minor", t.valueRef, { optional: true, inputMode: "numeric" })}
+      {field("value_ref_minor", t.valueRef, { optional: true, inputMode: "decimal" })}
       {field("responsible_staff_id", t.responsible, { optional: true })}
       {field("vendor_id", t.vendor, { optional: true })}
 

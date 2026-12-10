@@ -84,6 +84,28 @@ export const WARRANTY_ALERT_DAYS = 60;
 const ASSET_CODE = /^[A-Za-z0-9][A-Za-z0-9-]{1,31}$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Pesos typed in a form: digits, optional decimal separator (`.` or `,`), up to 2 decimals (centavos). */
+const PESOS_INPUT = /^(\d+)(?:[.,](\d{1,2}))?$/;
+
+/**
+ * Pesos typed by the user -> `*_minor` (centavos of COP, COP x 100). Parsed from the string, not multiplied as a float,
+ * so "12,5" is exactly 1250. Returns null when the input is not a valid non-negative amount in the safe integer range.
+ */
+export function pesosToMinor(raw: string): number | null {
+  const m = PESOS_INPUT.exec(raw.trim());
+  if (!m) return null;
+  const pesos = Number(m[1]);
+  const cents = m[2] ? Number(m[2].padEnd(2, "0")) : 0;
+  const minor = pesos * 100 + cents;
+  return Number.isSafeInteger(minor) ? minor : null;
+}
+
+/** `*_minor` (centavos) -> the pesos string shown in a form field: "1500000" when whole, "1500000.50" otherwise. */
+export function minorToPesosInput(minor: number): string {
+  const pesos = Math.trunc(minor / 100);
+  const cents = minor - pesos * 100;
+  return cents === 0 ? String(pesos) : `${pesos}.${String(cents).padStart(2, "0")}`;
+}
 
 export type AssetDraft = {
   asset_code: string;
@@ -124,7 +146,7 @@ export function validateDraft(draft: AssetDraft, options: { requireCode: boolean
   }
   for (const key of ["acquisition_value_minor", "value_ref_minor"] as const) {
     const raw = draft[key].trim();
-    if (raw && !/^\d+$/.test(raw)) errors[key] = "minor";
+    if (raw && pesosToMinor(raw) === null) errors[key] = "minor";
   }
   const life = draft.useful_life_months.trim();
   if (life) {

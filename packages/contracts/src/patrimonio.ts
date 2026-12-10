@@ -3,6 +3,8 @@ import { z } from "zod";
 // M23 patrimonio y activos (apps/api/src/modules/patrimonio). Enum values mirror ASSET_CATEGORIES and ASSET_STATUSES in the
 // API schema. Responses are the views the service returns. Value fields appear only for callers with the value capability,
 // always labelled `referencial`: this module never returns a depreciation or a book value (M23 RN-5, D-4, D-5).
+// Money units: every `*_minor` field is an integer in centavos of COP (pesos x 100). The API sends and receives centavos;
+// the web divides by 100 to display and multiplies by 100 when it submits a form. Never whole pesos.
 
 export const patrimonioCategorySchema = z.enum([
   "vertical_transport",
@@ -21,8 +23,8 @@ export const patrimonioStatusSchema = z.enum(["operational", "in_maintenance", "
 
 export const patrimonioValueSchema = z.object({
   label: z.literal("referencial"),
-  valueRefMinor: z.number().int().nonnegative().nullable(),
-  acquisitionValueMinor: z.number().int().nonnegative().nullable(),
+  valueRefMinor: z.number().int().nonnegative().nullable().describe("Centavos of COP (pesos x 100)."),
+  acquisitionValueMinor: z.number().int().nonnegative().nullable().describe("Centavos of COP (pesos x 100)."),
   usefulLifeMonths: z.number().int().positive().nullable(),
   currencyCode: z.string().length(3).nullable(),
 });
@@ -66,7 +68,7 @@ export const patrimonioAssetsQuerySchema = patrimonioPagingQuerySchema.extend({
   status: patrimonioStatusSchema.optional(),
 });
 
-/** POST /v1/patrimonio/assets. Dates are ISO yyyy-mm-dd; values are integers in minor units of the country currency. */
+/** POST /v1/patrimonio/assets. Dates are ISO yyyy-mm-dd; `*_minor` values are integers in centavos of COP (pesos x 100). */
 export const patrimonioCreateBodySchema = z.object({
   asset_code: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{1,31}$/).describe("Unique per coproperty. Stored in upper case, for example ASC-T1-01."),
   name: z.string().min(1).max(120),
@@ -74,9 +76,9 @@ export const patrimonioCreateBodySchema = z.object({
   location_zone: z.string().min(1).max(120).describe("Tower, basement, floor or common zone."),
   install_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   warranty_until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
-  acquisition_value_minor: z.number().int().nonnegative().nullable().optional(),
+  acquisition_value_minor: z.number().int().nonnegative().nullable().optional().describe("Centavos of COP (pesos x 100). 150000000 is $1.500.000,00."),
   useful_life_months: z.number().int().min(1).max(1200).nullable().optional(),
-  value_ref_minor: z.number().int().nonnegative().nullable().optional(),
+  value_ref_minor: z.number().int().nonnegative().nullable().optional().describe("Centavos of COP (pesos x 100). 150000000 is $1.500.000,00."),
   responsible_staff_id: z.string().uuid().nullable().optional(),
   vendor_id: z.string().uuid().nullable().optional(),
 });
@@ -89,9 +91,9 @@ export const patrimonioPatchBodySchema = z
     location_zone: z.string().min(1).max(120).optional(),
     install_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
     warranty_until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
-    acquisition_value_minor: z.number().int().nonnegative().nullable().optional(),
+    acquisition_value_minor: z.number().int().nonnegative().nullable().optional().describe("Centavos of COP (pesos x 100)."),
     useful_life_months: z.number().int().min(1).max(1200).nullable().optional(),
-    value_ref_minor: z.number().int().nonnegative().nullable().optional(),
+    value_ref_minor: z.number().int().nonnegative().nullable().optional().describe("Centavos of COP (pesos x 100)."),
     responsible_staff_id: z.string().uuid().nullable().optional(),
     vendor_id: z.string().uuid().nullable().optional(),
     status: z.enum(["operational", "in_maintenance", "out_of_service"]).optional().describe("Decommission has its own route."),
@@ -185,7 +187,11 @@ export const patrimonioInventoryExportSchema = z.object({
   contentType: z.literal("text/csv"),
   count: z.number().int().nonnegative(),
   includesValue: z.boolean(),
-  csv: z.string().describe("RFC 4180 CSV with a header row. Formula-like cells are prefixed with an apostrophe."),
+  csv: z
+    .string()
+    .describe(
+      "RFC 4180 CSV with a header row. Formula-like cells are prefixed with an apostrophe. Value columns (*_minor) are centavos of COP (pesos x 100).",
+    ),
 });
 
 export const patrimonioAlertsSchema = z.object({
@@ -208,7 +214,7 @@ export const patrimonioSummaryReportSchema = z.object({
     z.object({
       currencyCode: z.string(),
       assetCount: z.number().int().nonnegative(),
-      totalValueRefMinor: z.number().int().nonnegative(),
+      totalValueRefMinor: z.number().int().nonnegative().describe("Centavos of COP (pesos x 100)."),
       label: z.literal("referencial"),
     }),
   ),

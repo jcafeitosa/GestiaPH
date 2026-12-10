@@ -1,15 +1,41 @@
 import { describe, expect, test } from "bun:test";
+import { formatMinor } from "./format.ts";
 import {
   can,
   canMoveStatus,
   hasErrors,
   isDecommissionReasonValid,
   isIsoDate,
+  minorToPesosInput,
+  pesosToMinor,
   rolesFor,
   validateDraft,
   type AssetDraft,
   type Capability,
 } from "./rules.ts";
+
+describe("money units: *_minor is centavos of COP (COP x 100)", () => {
+  test("the form's pesos become centavos when submitted", () => {
+    expect(pesosToMinor("1500000")).toBe(150000000);
+    expect(pesosToMinor("12,5")).toBe(1250);
+    expect(pesosToMinor("12.50")).toBe(1250);
+    expect(pesosToMinor("0.01")).toBe(1);
+    expect(pesosToMinor("12.345")).toBeNull();
+    expect(pesosToMinor("abc")).toBeNull();
+  });
+
+  test("stored centavos are shown as pesos when edited", () => {
+    expect(minorToPesosInput(150000000)).toBe("1500000");
+    expect(minorToPesosInput(125050)).toBe("1250.50");
+    expect(minorToPesosInput(1)).toBe("0.01");
+    expect(minorToPesosInput(0)).toBe("0");
+  });
+
+  test("the display divides by 100 and keeps 2 decimals", () => {
+    expect(formatMinor(150000000)).toBe("1.500.000,00");
+    expect(formatMinor(1250)).toBe("12,50");
+  });
+});
 
 const ALL_ROLES = [
   "platform_operator",
@@ -141,9 +167,11 @@ describe("draft validation", () => {
     expect(validateDraft({ ...VALID, warranty_until: "2019-01-01" }, { requireCode: true }).warranty_until).toBe("warranty");
   });
 
-  test("values are whole non-negative numbers, life is 1 to 1200 months", () => {
-    expect(validateDraft({ ...VALID, acquisition_value_minor: "12.5" }, { requireCode: true }).acquisition_value_minor).toBe("minor");
+  test("values are pesos with at most 2 decimals, non-negative; life is 1 to 1200 months", () => {
+    expect(validateDraft({ ...VALID, acquisition_value_minor: "12.5" }, { requireCode: true }).acquisition_value_minor).toBeUndefined();
+    expect(validateDraft({ ...VALID, acquisition_value_minor: "12.345" }, { requireCode: true }).acquisition_value_minor).toBe("minor");
     expect(validateDraft({ ...VALID, value_ref_minor: "-1" }, { requireCode: true }).value_ref_minor).toBe("minor");
+    expect(validateDraft({ ...VALID, value_ref_minor: "1.500.000" }, { requireCode: true }).value_ref_minor).toBe("minor");
     expect(validateDraft({ ...VALID, useful_life_months: "0" }, { requireCode: true }).useful_life_months).toBe("life");
     expect(validateDraft({ ...VALID, useful_life_months: "1201" }, { requireCode: true }).useful_life_months).toBe("life");
   });

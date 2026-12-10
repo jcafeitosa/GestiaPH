@@ -123,6 +123,11 @@ describe("M23 input validation", () => {
     }
   });
 
+  test("*_minor is stored as received: centavos of COP, so one centavo is valid and a fractional centavo is not", () => {
+    expect(parseNewAsset({ ...base, value_ref_minor: 1 })).toMatchObject({ ok: true, value: { valueRefMinor: 1 } });
+    expect(parseNewAsset({ ...base, value_ref_minor: 0.5 })).toEqual({ ok: false, field: "value_ref_minor" });
+  });
+
   test("a bad code, an unknown category, a negative value and a warranty before install are refused by field", () => {
     expect(parseNewAsset({ ...base, asset_code: "x" })).toEqual({ ok: false, field: "asset_code" });
     expect(parseNewAsset({ ...base, category: "bogus" })).toEqual({ ok: false, field: "category" });

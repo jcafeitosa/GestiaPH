@@ -15,7 +15,10 @@ export const WARRANTY_ALERT_DAYS = 60;
 export const RECURRING_MAINTENANCE_COUNT = 3;
 export const RECURRING_MAINTENANCE_WINDOW_MONTHS = 12;
 
-/** Values are integers in minor units. Capped at the safe integer range, the JSON number limit used by the contracts. */
+/**
+ * `*_minor` values are integers in centavos of COP (pesos x 100): 150000000 is $1.500.000,00. Capped at the safe integer
+ * range, the JSON number limit used by the contracts.
+ */
 export const MAX_MINOR_UNITS = Number.MAX_SAFE_INTEGER;
 export const MAX_USEFUL_LIFE_MONTHS = 1200;
 
