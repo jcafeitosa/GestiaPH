@@ -70,6 +70,9 @@ services:
       GMAIL_USER: ${GMAIL_USER:-}
       GMAIL_APP_PASSWORD: ${GMAIL_APP_PASSWORD:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
       WOMPI_ENV: ${WOMPI_ENV:?set WOMPI_ENV to sandbox or production}
       WOMPI_PUBLIC_KEY: ${WOMPI_PUBLIC_KEY:-}
       WOMPI_PRIVATE_KEY: ${WOMPI_PRIVATE_KEY:-}
@@ -88,6 +91,20 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+    networks: [app]
+
+  livekit:
+    # Real-time media (ADR-028). Pinned to the newest stable tag seen on Docker Hub (2026-10-26 snapshot); re-verify before bumping.
+    image: livekit/livekit-server:v1.13.11
+    command: ["--config", "/etc/livekit/livekit.yaml"]
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:?set LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET}"
+    volumes:
+      - ./infra/livekit/livekit.yaml:/etc/livekit/livekit.yaml:ro
+    ports:
+      - "127.0.0.1:7880:7880"   # signaling (HTTP/WS), proxied to wss in production
+      - "127.0.0.1:7881:7881"   # RTC over TCP fallback
+      - "127.0.0.1:50000-50100:50000-50100/udp"  # RTC media (local dev range)
     networks: [app]
 
   web:

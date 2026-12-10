@@ -18,7 +18,7 @@ locale: pt-BR
 ## Decisión
 
 1. **LiveKit es el único motor de medios en tiempo real del producto** (audio, video, datos, grabación, telefonía SIP). Ningún módulo abre WebRTC propio ni usa otro SFU.
-2. **Despliegue self-hosted como default.** El servidor LiveKit (SFU) corre en infraestructura controlada por GestiaPH, en contenedor (compose en local con OrbStack; en producción en la región elegida por el ADR de infra). LiveKit Cloud queda como alternativa de contingencia, no como default. `[NÃO VERIFICADO]` la licencia del servidor (se espera Apache-2.0); confirmar en el repo oficial antes de la primera release.
+2. **Despliegue self-hosted como default.** El servidor LiveKit (SFU) corre en infraestructura controlada por GestiaPH, en contenedor (compose en local con OrbStack; en producción en la región elegida por el ADR de infra). LiveKit Cloud queda como alternativa de contingencia, no como default. Licencia del servidor verificada en el `LICENSE` del repo oficial `livekit/livekit`: **Apache License 2.0** (consulta 2026-12-10). Imagen fijada en `livekit/livekit-server:v1.13.11` (última estable vista en Docker Hub, snapshot 2026-10-26; re-verificar antes de subir la versión).
 3. **Motivos del self-hosted:** residencia de datos y control de grabaciones de asambleas (Ley 1581, Ley 675); costo previsible por minuto de conexión en escala de conjuntos; sin dependencia de un proveedor SaaS para el intercom de seguridad. El costo de operación queda aceptado: un nodo con TLS, TURN y backups.
 4. **Ningún cliente conecta con credenciales del servidor.** El cliente pide un token a la API de GestiaPH. La API:
    - autentica con Better Auth (ADR-025);
@@ -45,11 +45,15 @@ locale: pt-BR
 - Negativas: operación de un servicio con UDP, TURN y certificados; dependencia de la versión del SDK (regla de stack latest, `docs/engineering/stack-catalog.md`); obliga a una capa de tokens y webhooks bien probada.
 - Riesgo registrado: licencia y modelo de soporte de LiveKit verificados en fuentes oficiales antes de la primera release; `[PENDENTE-ASESOR]` solo si el uso comercial del servidor exige parecer.
 
+## Región provisoria (CEO, 2026-12-10)
+
+- Región de producción **provisoria**: la región de baja latencia más cercana a Colombia con cumplimiento de protección de datos. Registrada como `AWS sa-east-1` o un proveedor con región en Bogotá, a cerrar con la decisión de infra. `[RESOLVIDO-PROVISÓRIO]`.
+
 ## No decidido
 
-- Región y proveedor de infraestructura de producción (ADR de infra).
+- Región definitiva y proveedor de infraestructura de producción (ADR de infra).
 - Ciclo de retención de grabaciones y validez probatoria (dependen de asesoría y de `jurisdiction_rule`).
-- Proveedor SIP para telefonía (slice posterior).
+- Proveedor SIP para telefonía (slice posterior; el proveedor queda enchufable por diseño, CEO 2026-12-10).
 - Esquema de tablas de sala y de sesión (spec M65 y migración propia, con número libre verificado al abrir el PR).
 
 ## Referencias
