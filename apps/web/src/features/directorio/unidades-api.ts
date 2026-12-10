@@ -1,7 +1,8 @@
 import { ApiError, apiGet, apiPatch, apiPost } from "@/api/client";
 import { directorioUnidadesEs } from "@/locales/es-CO/directorio-unidades";
 
-export const UNIT_TYPES = ["apartamento", "local", "parqueadero", "deposito"] as const;
+// Mirrors isUnitType in apps/api/src/modules/directorio/onboarding.ts. "casa" is the house type of a casas condominio.
+export const UNIT_TYPES = ["apartamento", "casa", "local", "parqueadero", "deposito"] as const;
 export type UnitType = (typeof UNIT_TYPES)[number];
 
 export type Unit = {
