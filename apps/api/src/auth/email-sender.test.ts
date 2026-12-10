@@ -63,4 +63,17 @@ describe("createSmtpSender", () => {
       { from: "GestiaPH <bot@gmail.test>", to: message.to, subject: message.subject, text: message.text },
     ]);
   });
+
+  test("sends the password reset message through the same transport", async () => {
+    const sent: unknown[] = [];
+    const transport = {
+      sendMail: async (mail: unknown) => {
+        sent.push(mail);
+        return {};
+      },
+    };
+    const reset = { to: message.to, subject: "Restablecer contraseña", text: "Enlace", resetUrl: "https://app.test/r" };
+    await createSmtpSender(transport, "GestiaPH <bot@gmail.test>").sendPasswordResetEmail(reset);
+    expect(sent).toEqual([{ from: "GestiaPH <bot@gmail.test>", to: reset.to, subject: reset.subject, text: reset.text }]);
+  });
 });

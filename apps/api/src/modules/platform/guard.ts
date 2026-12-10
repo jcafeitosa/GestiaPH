@@ -26,8 +26,10 @@ async function resolveCallerUserId(request: Request): Promise<string | Response>
 /**
  * Runs `fn` for a platform operator in one transaction.
  *
- * Returns 401 without a session and 403 `forbidden_role` when the caller has no
- * `platform_operator` grant. The operator's own identity is read before the role switch
+ * Returns 401 without a session, 403 `forbidden_role` when the caller has no
+ * `platform_operator` grant, and 403 `mfa_required` when the operator has not enabled two-factor
+ * authentication (M2 D-2: MFA is mandatory for platform roles; the check also applies under E0 dev auth).
+ * The operator's own identity is read before the role switch
  * (the `user` table is not granted to the RLS role); the grant check then runs as
  * `gestiaph_app`, so `platform_role_grant` self-select RLS is the source of truth.
  * Everything `fn` writes commits or rolls back together with the grant check.
@@ -46,7 +48,7 @@ export async function runAsPlatformOperator(
     await setTenantScope(tx, { userId, copropertyId: NO_COPROPERTY, managementCompanyId: NO_COPROPERTY });
 
     const [account] = await tx
-      .select({ id: user.id, name: user.name, email: user.email })
+      .select({ id: user.id, name: user.name, email: user.email, twoFactorEnabled: user.twoFactorEnabled })
       .from(user)
       .where(eq(user.id, userId))
       .limit(1);
@@ -64,6 +66,8 @@ export async function runAsPlatformOperator(
       )
       .limit(1);
     if (!grant) return errorResponse("forbiddenRole");
+    // M2 D-2: platform roles must have a verified second factor (set by the Better Auth twoFactor plugin).
+    if (account.twoFactorEnabled !== true) return errorResponse("mfaRequired");
 
     return fn(tx, { userId, name: account.name, email: account.email });
   });

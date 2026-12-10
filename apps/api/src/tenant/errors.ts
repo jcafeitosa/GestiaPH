@@ -92,6 +92,11 @@ export const tenantErrors = {
       "Tu rol no tiene acceso a esta función. Contacta al administrador del conjunto.",
     status: 403,
   },
+  mfaRequired: {
+    code: "mfa_required",
+    message: "Activa la verificación en dos pasos para usar esta función.",
+    status: 403,
+  },
   devAuthUnsupported: {
     code: "dev_auth_unsupported",
     message: "Esta función requiere una sesión real y no está disponible con autenticación de desarrollo.",

@@ -16,6 +16,7 @@ async function json<T>(res: Response): Promise<T> {
 
 describe.skipIf(!enabled)("platform routes (Postgres)", () => {
   const operatorId = crypto.randomUUID();
+  const noMfaOperatorId = crypto.randomUUID();
   const plainId = crypto.randomUUID();
   const adminId = crypto.randomUUID();
   const mcId = crypto.randomUUID();
@@ -35,18 +36,22 @@ describe.skipIf(!enabled)("platform routes (Postgres)", () => {
   beforeAll(async () => {
     const now = new Date();
     await db.insert(user).values([
-      { id: operatorId, name: "Operador Prueba", email: operatorEmail, emailVerified: true, createdAt: now, updatedAt: now },
+      { id: operatorId, name: "Operador Prueba", email: operatorEmail, emailVerified: true, twoFactorEnabled: true, createdAt: now, updatedAt: now },
+      { id: noMfaOperatorId, name: "Operador Sin MFA", email: `${noMfaOperatorId}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
       { id: plainId, name: "Propietario Prueba", email: `${plainId}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
       { id: adminId, name: "Administrador Prueba", email: `${adminId}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
     ]);
-    await db.insert(platformRoleGrants).values({ userId: operatorId, role: "platform_operator" });
+    await db.insert(platformRoleGrants).values([
+      { userId: operatorId, role: "platform_operator" },
+      { userId: noMfaOperatorId, role: "platform_operator" },
+    ]);
     await db.insert(managementCompanies).values({ id: mcId, legalName: "Platform test" });
     await db.insert(coproperties).values({ id: coId, managementCompanyId: mcId, displayName: "Conjunto Platform", countryCode: "EC" });
     await db.insert(memberships).values({ userId: adminId, copropertyId: coId, managementCompanyId: mcId, roles: ["admin_ph"] });
   });
 
   afterAll(async () => {
-    await db.delete(user).where(sql`id in (${operatorId}, ${plainId}, ${adminId})`);
+    await db.delete(user).where(sql`id in (${operatorId}, ${noMfaOperatorId}, ${plainId}, ${adminId})`);
   });
 
   test("request without a session is rejected with 401", async () => {
@@ -68,6 +73,24 @@ describe.skipIf(!enabled)("platform routes (Postgres)", () => {
     });
     expect(res.status).toBe(403);
     expect(await res.json()).toMatchObject({ error: "forbidden_role" });
+  });
+
+  test("platform_operator without MFA gets 403 mfa_required on the listing (M2 D-2)", async () => {
+    const res = await call("/v1/platform/coproperties?country_code=EC", { userId: noMfaOperatorId });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "mfa_required" });
+  });
+
+  test("platform_operator without MFA cannot start a support session and leaves no event", async () => {
+    const res = await call("/v1/platform/support-sessions", {
+      method: "POST",
+      userId: noMfaOperatorId,
+      body: JSON.stringify({ coproperty_id: coId, reason }),
+    });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "mfa_required" });
+    const events = await db.select({ seq: eventStore.seq }).from(eventStore).where(eq(eventStore.streamId, `access:${noMfaOperatorId}`));
+    expect(events).toHaveLength(0);
   });
 
   test("a user without the platform_operator grant gets 403 on the listing", async () => {
