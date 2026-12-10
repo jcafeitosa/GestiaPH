@@ -162,6 +162,20 @@
       "when": 1797082474384,
       "tag": "0022_platform_support_session",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797168874384,
+      "tag": "0023_platform_support_session_read",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797255274384,
+      "tag": "0024_platform_finance_read",
+      "breakpoints": true
     }
   ]
 }
