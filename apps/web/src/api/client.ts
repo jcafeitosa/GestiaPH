@@ -41,6 +41,8 @@ function requestHeaders(): Record<string, string> {
 export type CallOptions = {
   /** Skip the global 401 handler for this call; the ApiError is still thrown. */
   skipUnauthorizedHandler?: boolean;
+  /** Extra request headers, e.g. Idempotency-Key for POST endpoints that require one. */
+  headers?: Record<string, string>;
 };
 
 // Better Auth session cookie is sent automatically (same origin, see nginx /api/auth/).
@@ -83,7 +85,7 @@ export function apiPost<T = unknown>(path: string, body?: unknown, options?: Cal
     path,
     {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...options?.headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     },
     options,
