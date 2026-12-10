@@ -98,6 +98,10 @@ export const proveedorStrings = {
       roleA: "Primer papel",
       roleB: "Segundo papel",
       rolesDistinct: "Los dos papeles deben ser distintos.",
+      userA: "Persona del primer papel (ID de usuario)",
+      userB: "Persona del segundo papel (ID de usuario)",
+      userIdInvalid: "Ingresa el ID de usuario de la persona, con formato UUID.",
+      usersDistinct: "Cada papel debe estar a cargo de una persona distinta.",
       submit: "Abrir sobre",
       confirmTitle: "¿Abrir este sobre?",
       confirmDescription:
@@ -110,7 +114,7 @@ export const proveedorStrings = {
     },
     errors: {
       forbidden: "Tu rol no permite esta acción.",
-      dualApproval: "Se requieren dos papeles distintos del consejo para abrir el sobre.",
+      dualApproval: "Se requieren dos papeles distintos del consejo y dos personas distintas para abrir el sobre.",
       notFound: "La propuesta ya no existe o no está disponible.",
       invalidData: "Revisa los datos e intenta de nuevo.",
     },

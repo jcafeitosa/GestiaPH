@@ -1,6 +1,7 @@
 // M43 persistence port for the vendor portal (spec §5-§7). Pure contract plus an in-memory
 // implementation for tests. The Drizzle implementation and its migration come after a migration number is allocated.
 // Atomic methods receive the domain events and append them only when the state change succeeds (outbox semantics).
+import { isBidClosed } from "./vendor-bid-domain.ts";
 
 /** Event topics from spec §7. Payloads never carry amount_cop or contact_email (RN-2, PII). */
 export type VendorEventTopic =
@@ -39,16 +40,24 @@ export type BidRecord = {
   openedAt: Date | null;
   openedByRoleA: string | null;
   openedByRoleB: string | null;
+  /** Two distinct people (RN-4, D-3). Internal to the opening record; never echoed in event payloads. */
+  openedByUserIdA: string | null;
+  openedByUserIdB: string | null;
 };
 
-export type NewBid = Omit<BidRecord, "openedAt" | "openedByRoleA" | "openedByRoleB">;
+export type NewBid = Omit<
+  BidRecord,
+  "openedAt" | "openedByRoleA" | "openedByRoleB" | "openedByUserIdA" | "openedByUserIdB"
+>;
 
 export type SubmitBidOutcome =
   | { kind: "created"; bid: BidRecord }
   /** A bid already exists for this invitation; the caller decides between replay and 409. */
   | { kind: "already_submitted"; bid: BidRecord }
   /** Unknown, expired or used invitation, checked atomically with the write. */
-  | { kind: "invitation_unavailable" };
+  | { kind: "invitation_unavailable" }
+  /** The bid window closed at closes_at, checked atomically with the write (410 bid_closed). */
+  | { kind: "closed" };
 
 export type OpenBidOutcome =
   | { kind: "opened"; bid: BidRecord }
@@ -79,7 +88,14 @@ export interface VendorBidRepository {
 
   /** Records the opening once; a second opening of the same bid returns `already_opened`. */
   openBid(
-    input: { bidId: string; openedByRoleA: string; openedByRoleB: string; openedAt: Date },
+    input: {
+      bidId: string;
+      openedByRoleA: string;
+      openedByRoleB: string;
+      openedByUserIdA: string;
+      openedByUserIdB: string;
+      openedAt: Date;
+    },
     events: readonly DomainEvent[],
   ): Promise<OpenBidOutcome>;
 }
@@ -129,6 +145,7 @@ export class InMemoryVendorBidRepository implements VendorBidRepository {
     if (!invitation || invitation.usedAt !== null || invitation.expiresAt.getTime() <= input.now.getTime()) {
       return { kind: "invitation_unavailable" };
     }
+    if (isBidClosed(invitation.closesAt, input.now)) return { kind: "closed" };
 
     invitation.usedAt = input.now;
     const record: BidRecord = {
@@ -136,6 +153,8 @@ export class InMemoryVendorBidRepository implements VendorBidRepository {
       openedAt: null,
       openedByRoleA: null,
       openedByRoleB: null,
+      openedByUserIdA: null,
+      openedByUserIdB: null,
     };
     this.bids.set(record.id, record);
     this.outbox.push(...events);
@@ -149,7 +168,14 @@ export class InMemoryVendorBidRepository implements VendorBidRepository {
   }
 
   async openBid(
-    input: { bidId: string; openedByRoleA: string; openedByRoleB: string; openedAt: Date },
+    input: {
+      bidId: string;
+      openedByRoleA: string;
+      openedByRoleB: string;
+      openedByUserIdA: string;
+      openedByUserIdB: string;
+      openedAt: Date;
+    },
     events: readonly DomainEvent[],
   ): Promise<OpenBidOutcome> {
     const bid = this.bids.get(input.bidId);
@@ -159,6 +185,8 @@ export class InMemoryVendorBidRepository implements VendorBidRepository {
     bid.openedAt = input.openedAt;
     bid.openedByRoleA = input.openedByRoleA;
     bid.openedByRoleB = input.openedByRoleB;
+    bid.openedByUserIdA = input.openedByUserIdA;
+    bid.openedByUserIdB = input.openedByUserIdB;
     this.outbox.push(...events);
     return { kind: "opened", bid: clone(bid) };
   }

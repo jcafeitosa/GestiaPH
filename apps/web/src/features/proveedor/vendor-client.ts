@@ -47,6 +47,9 @@ export type VendorRole = "presidente_consejo" | "secretario_consejo";
 export type VendorBidOpeningInput = {
   opener_role_a: VendorRole;
   opener_role_b: VendorRole;
+  /** Two different people: one user cannot hold both roles and open alone (D-3). */
+  opener_user_id_a: string;
+  opener_user_id_b: string;
 };
 
 /** Opened bid as shown in the admin table. Assumed fields until the 200 contract of the opening is fixed. */
@@ -119,7 +122,7 @@ export function createVendorInvitation(input: VendorInvitationInput): Promise<Ve
 }
 
 /**
- * POST /v1/vendor-bids/:id/opening. Requires two distinct consejo roles (D-3).
+ * POST /v1/vendor-bids/:id/opening. Requires two distinct consejo roles and two distinct people (D-3).
  * `idempotencyKey` is mandatory for this endpoint.
  */
 export function openVendorBid(

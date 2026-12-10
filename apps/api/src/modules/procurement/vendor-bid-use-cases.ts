@@ -6,6 +6,7 @@ import {
   checkBidOpening,
   checkInvitation,
   hashInvitationToken,
+  isBidClosed,
   type InvitationState,
   issueInvitationToken,
 } from "./vendor-bid-domain.ts";
@@ -35,6 +36,7 @@ export const MESSAGES = {
   forbiddenRole: "Tu rol no tiene permiso para esta acción.",
   humanOnlyAction: "Esta acción solo puede realizarla una persona.",
   bidNotFound: "Enlace de cotización inválido o vencido.",
+  bidClosed: "La cotización ya cerró.",
   alreadySubmitted: "Ya se envió una propuesta con este enlace.",
   idempotencyKeyReused: "La clave de idempotencia ya se usó con otra propuesta.",
   missingIdempotencyKey: `Idempotency-Key es obligatorio (${IDEMPOTENCY_KEY_MIN} a ${IDEMPOTENCY_KEY_MAX} caracteres).`,
@@ -43,7 +45,7 @@ export const MESSAGES = {
   invalidContactEmail: "El correo de contacto no es válido.",
   invalidScopeTitle: "Indica el alcance de la convocatoria.",
   invalidClosesAt: "La fecha de cierre debe ser posterior a hoy.",
-  dualApprovalRequired: "La apertura requiere dos roles distintos del consejo.",
+  dualApprovalRequired: "La apertura requiere dos roles distintos del consejo y dos personas distintas.",
   bidNotFoundInCoproperty: "La propuesta no existe en esta copropiedad.",
   bidAlreadyOpened: "La propuesta ya fue abierta.",
 } as const;
@@ -197,7 +199,8 @@ export type GetInvitationInput = { token: string; now: Date };
 
 /**
  * Public read by token (no session). Unknown, expired and used tokens get the same 404, so the
- * response never reveals whether a token existed (RN-1).
+ * response never reveals whether a token existed (RN-1). A usable token whose bid window has closed
+ * (after closes_at) answers 410 bid_closed.
  */
 export async function getInvitationByToken(
   repo: VendorBidRepository,
@@ -207,6 +210,7 @@ export async function getInvitationByToken(
   if (!invitation || checkInvitation(toInvitationState(invitation), input.now) !== "ok") {
     return fail(404, "bid_not_found", MESSAGES.bidNotFound);
   }
+  if (isBidClosed(invitation.closesAt, input.now)) return fail(410, "bid_closed", MESSAGES.bidClosed);
   return ok({ scopeTitle: invitation.scopeTitle, closesAt: invitation.closesAt });
 }
 
@@ -245,6 +249,7 @@ export async function submitBid(repo: VendorBidRepository, input: SubmitBidInput
   if (existing) return resolveExistingBid(existing, { amountCop: input.amountCop, documentRef, idempotencyKey });
 
   if (!canSubmitBid(toInvitationState(invitation), input.now)) return fail(404, "bid_not_found", MESSAGES.bidNotFound);
+  if (isBidClosed(invitation.closesAt, input.now)) return fail(410, "bid_closed", MESSAGES.bidClosed);
 
   const bidId = randomUUID();
   const event: DomainEvent = {
@@ -280,6 +285,7 @@ export async function submitBid(repo: VendorBidRepository, input: SubmitBidInput
   if (outcome.kind === "already_submitted") {
     return resolveExistingBid(outcome.bid, { amountCop: input.amountCop, documentRef, idempotencyKey });
   }
+  if (outcome.kind === "closed") return fail(410, "bid_closed", MESSAGES.bidClosed);
   return fail(404, "bid_not_found", MESSAGES.bidNotFound);
 }
 
@@ -301,17 +307,21 @@ export type OpenBidInput = {
   bidId: string;
   openerRoleA: string;
   openerRoleB: string;
+  /** Wire names opener_user_id_a / opener_user_id_b. Must belong to two different people. */
+  openerUserIdA: string;
+  openerUserIdB: string;
   now: Date;
 };
 
 /**
- * Opens one sealed bid (RN-4, D-3). Agents get human_only_action (RN-5). Two distinct consejo roles are required.
+ * Opens one sealed bid (RN-4, D-3). Agents get human_only_action (RN-5). Two distinct consejo roles and two
+ * distinct people (user ids) are required; the same user twice is 409 dual_approval_required.
  * Opening is recorded once and emits vendor_bid.opened.v1 in the same atomic write.
  */
 export async function openBid(repo: VendorBidRepository, input: OpenBidInput): Promise<Result<OpenedBid>> {
   if (input.actor.kind === "agent") return fail(403, "human_only_action", MESSAGES.humanOnlyAction);
 
-  const decision = checkBidOpening(input.openerRoleA, input.openerRoleB);
+  const decision = checkBidOpening(input.openerRoleA, input.openerRoleB, input.openerUserIdA, input.openerUserIdB);
   if (!decision.ok) {
     return decision.error === "forbidden_role"
       ? fail(403, "forbidden_role", MESSAGES.forbiddenRole)
@@ -336,6 +346,8 @@ export async function openBid(repo: VendorBidRepository, input: OpenBidInput): P
       bidId: bid.id,
       openedByRoleA: input.openerRoleA,
       openedByRoleB: input.openerRoleB,
+      openedByUserIdA: input.openerUserIdA,
+      openedByUserIdB: input.openerUserIdB,
       openedAt: input.now,
     },
     [event],

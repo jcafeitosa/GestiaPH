@@ -49,10 +49,23 @@ export type OpeningDecision =
   | { ok: true }
   | { ok: false; error: "forbidden_role" | "dual_approval_required" };
 
-/** Opening requires two distinct roles from the consejo, both allowed to open (RN-4, D-3). */
-export function checkBidOpening(roleA: string, roleB: string): OpeningDecision {
+/**
+ * Opening requires two distinct consejo roles AND two distinct people (different user ids), both allowed
+ * to open (RN-4, D-3). One user holding both roles cannot open alone. A missing user id cannot prove a
+ * second person, so it is treated as not dual-approved.
+ */
+export function checkBidOpening(roleA: string, roleB: string, userIdA: string, userIdB: string): OpeningDecision {
   const allowed = new Set<string>(OPENING_ROLES);
   if (!allowed.has(roleA) || !allowed.has(roleB)) return { ok: false, error: "forbidden_role" };
   if (roleA === roleB) return { ok: false, error: "dual_approval_required" };
+  if (!userIdA || !userIdB || userIdA === userIdB) return { ok: false, error: "dual_approval_required" };
   return { ok: true };
+}
+
+/**
+ * A bid window closes strictly after closes_at (the instant itself is still open). Used by the atomic
+ * submit and by the public GET, so both sides agree on the boundary.
+ */
+export function isBidClosed(closesAt: Date, now: Date): boolean {
+  return now.getTime() > closesAt.getTime();
 }

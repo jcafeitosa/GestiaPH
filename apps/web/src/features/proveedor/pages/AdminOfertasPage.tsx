@@ -36,34 +36,49 @@ function openingError(err: unknown): string {
   return common.serverError;
 }
 
-type OpenInput = { bidId: string; roleA: VendorRole; roleB: VendorRole };
+type OpenInput = { bidId: string; roleA: VendorRole; roleB: VendorRole; userIdA: string; userIdB: string };
 
 export default function AdminOfertasPage() {
   const [bidId, setBidId] = useState("");
   const [roleA, setRoleA] = useState<VendorRole>("presidente_consejo");
   const [roleB, setRoleB] = useState<VendorRole>("secretario_consejo");
+  const [userIdA, setUserIdA] = useState("");
+  const [userIdB, setUserIdB] = useState("");
   const [bidError, setBidError] = useState<string | undefined>();
   const [rolesError, setRolesError] = useState<string | undefined>();
+  const [userIdAError, setUserIdAError] = useState<string | undefined>();
+  const [userIdBError, setUserIdBError] = useState<string | undefined>();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pendingOpen, setPendingOpen] = useState<OpenInput | null>(null);
   const [opened, setOpened] = useState<VendorBidOpening[]>([]);
   const [lastOpened, setLastOpened] = useState<string | null>(null);
 
-  // A retry of the same opening reuses its key; changing the bid or the roles starts a new logical opening.
+  // A retry of the same opening reuses its key; changing the bid, the roles or the people starts a new logical opening.
   const keyRef = useRef<{ signature: string; key: string } | null>(null);
   const keyFor = (input: OpenInput): string => {
-    const signature = `${input.bidId}|${input.roleA}|${input.roleB}`;
+    const signature = `${input.bidId}|${input.roleA}|${input.roleB}|${input.userIdA}|${input.userIdB}`;
     if (keyRef.current?.signature !== signature) keyRef.current = { signature, key: createIdempotencyKey() };
     return keyRef.current.key;
   };
 
   const mutation = useMutation({
     mutationFn: (input: OpenInput) =>
-      openVendorBid(input.bidId, { opener_role_a: input.roleA, opener_role_b: input.roleB }, keyFor(input)),
+      openVendorBid(
+        input.bidId,
+        {
+          opener_role_a: input.roleA,
+          opener_role_b: input.roleB,
+          opener_user_id_a: input.userIdA,
+          opener_user_id_b: input.userIdB,
+        },
+        keyFor(input),
+      ),
     onSuccess: (result) => {
       setOpened((current) => [result, ...current.filter((row) => row.bid_id !== result.bid_id)]);
       setLastOpened(result.reference_code ?? result.bid_id);
       setBidId("");
+      setUserIdA("");
+      setUserIdB("");
       keyRef.current = null;
     },
   });
@@ -73,10 +88,20 @@ export default function AdminOfertasPage() {
     const normalizedId = bidId.trim();
     const nextBidError = UUID.test(normalizedId) ? undefined : t.bidIdInvalid;
     const nextRolesError = roleA === roleB ? t.rolesDistinct : undefined;
+    const normalizedUserA = userIdA.trim();
+    const normalizedUserB = userIdB.trim();
+    const nextUserAError = UUID.test(normalizedUserA) ? undefined : t.userIdInvalid;
+    const nextUserBError = UUID.test(normalizedUserB)
+      ? normalizedUserB.toLowerCase() === normalizedUserA.toLowerCase()
+        ? t.usersDistinct
+        : undefined
+      : t.userIdInvalid;
     setBidError(nextBidError);
     setRolesError(nextRolesError);
-    if (nextBidError || nextRolesError) return;
-    setPendingOpen({ bidId: normalizedId, roleA, roleB });
+    setUserIdAError(nextUserAError);
+    setUserIdBError(nextUserBError);
+    if (nextBidError || nextRolesError || nextUserAError || nextUserBError) return;
+    setPendingOpen({ bidId: normalizedId, roleA, roleB, userIdA: normalizedUserA, userIdB: normalizedUserB });
     setConfirmOpen(true);
   };
 
@@ -115,6 +140,41 @@ export default function AdminOfertasPage() {
                 />
               )}
             </FormField>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField id="offer-user-a" label={t.userA} error={userIdAError}>
+                {(control) => (
+                  <Input
+                    {...control}
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={userIdA}
+                    className="min-h-11 font-mono text-xs sm:min-h-9"
+                    onChange={(event) => {
+                      setUserIdA(event.target.value);
+                      setUserIdAError(undefined);
+                      setUserIdBError(undefined);
+                    }}
+                  />
+                )}
+              </FormField>
+              <FormField id="offer-user-b" label={t.userB} error={userIdBError}>
+                {(control) => (
+                  <Input
+                    {...control}
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={userIdB}
+                    className="min-h-11 font-mono text-xs sm:min-h-9"
+                    onChange={(event) => {
+                      setUserIdB(event.target.value);
+                      setUserIdBError(undefined);
+                      setUserIdAError(undefined);
+                    }}
+                  />
+                )}
+              </FormField>
+            </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField id="offer-role-a" label={t.roleA} error={rolesError}>

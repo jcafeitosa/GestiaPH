@@ -6,6 +6,7 @@ import {
   checkBidOpening,
   checkInvitation,
   hashInvitationToken,
+  isBidClosed,
   issueInvitationToken,
 } from "./vendor-bid-domain.ts";
 
@@ -45,19 +46,49 @@ describe("bid submission", () => {
 });
 
 describe("bid opening (dual approval)", () => {
-  test("two distinct consejo roles may open", () => {
-    expect(checkBidOpening("presidente_consejo", "secretario_consejo")).toEqual({ ok: true });
+  test("two distinct consejo roles held by two distinct people may open", () => {
+    expect(checkBidOpening("presidente_consejo", "secretario_consejo", "user-a", "user-b")).toEqual({ ok: true });
   });
 
   test("the same role twice is rejected", () => {
-    expect(checkBidOpening("presidente_consejo", "presidente_consejo")).toEqual({
+    expect(checkBidOpening("presidente_consejo", "presidente_consejo", "user-a", "user-b")).toEqual({
+      ok: false,
+      error: "dual_approval_required",
+    });
+  });
+
+  test("one user holding both roles cannot open alone", () => {
+    expect(checkBidOpening("presidente_consejo", "secretario_consejo", "user-a", "user-a")).toEqual({
+      ok: false,
+      error: "dual_approval_required",
+    });
+  });
+
+  test("a missing user id cannot prove a second person", () => {
+    expect(checkBidOpening("presidente_consejo", "secretario_consejo", "user-a", "")).toEqual({
       ok: false,
       error: "dual_approval_required",
     });
   });
 
   test("roles outside the consejo are rejected", () => {
-    expect(checkBidOpening("presidente_consejo", "admin_ph")).toEqual({ ok: false, error: "forbidden_role" });
-    expect(checkBidOpening("agent", "secretario_consejo")).toEqual({ ok: false, error: "forbidden_role" });
+    expect(checkBidOpening("presidente_consejo", "admin_ph", "user-a", "user-b")).toEqual({
+      ok: false,
+      error: "forbidden_role",
+    });
+    expect(checkBidOpening("agent", "secretario_consejo", "user-a", "user-b")).toEqual({
+      ok: false,
+      error: "forbidden_role",
+    });
+  });
+});
+
+describe("bid window closing (410 after closes_at)", () => {
+  const closesAt = new Date("2026-12-31T23:00:00Z");
+
+  test("the instant closes_at itself is still open; one millisecond later the window is closed", () => {
+    expect(isBidClosed(closesAt, closesAt)).toBe(false);
+    expect(isBidClosed(closesAt, new Date(closesAt.getTime() + 1))).toBe(true);
+    expect(isBidClosed(closesAt, new Date(closesAt.getTime() - 1))).toBe(false);
   });
 });

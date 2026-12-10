@@ -16,6 +16,9 @@ const closesAt = new Date("2026-12-31T23:00:00Z");
 const copropertyId = "11111111-1111-4111-8111-111111111111";
 const contactEmail = "proveedor.contacto@example.com";
 const KEY = "idem-key-0001";
+// Two distinct people (D-3): opener_user_id_a / opener_user_id_b on the wire.
+const USER_A = "user-presidente-0001";
+const USER_B = "user-secretario-0002";
 
 const admin: Actor = { kind: "human", role: "admin_ph" };
 const presidente: Actor = { kind: "human", role: "presidente_consejo" };
@@ -320,7 +323,7 @@ describe("RN-2 sealed bids: invisible until the registered opening", () => {
       actor: presidente,
       bidId: submitted.value.bid.id,
       openerRoleA: "presidente_consejo",
-      openerRoleB: "secretario_consejo",
+      openerUserIdA: USER_A, openerUserIdB: USER_B, openerRoleB: "secretario_consejo",
       now: new Date(now.getTime() + 3_600_000),
     });
     expect(opened.ok).toBe(true);
@@ -344,7 +347,7 @@ describe("RN-2 sealed bids: invisible until the registered opening", () => {
       actor: presidente,
       bidId: submitted.value.bid.id,
       openerRoleA: "presidente_consejo",
-      openerRoleB: "secretario_consejo",
+      openerUserIdA: USER_A, openerUserIdB: USER_B, openerRoleB: "secretario_consejo",
       now,
     });
     expect(
@@ -368,7 +371,7 @@ describe("RN-4 dual opening by distinct consejo roles", () => {
       actor: presidente,
       bidId,
       openerRoleA: "presidente_consejo",
-      openerRoleB: "secretario_consejo",
+      openerUserIdA: USER_A, openerUserIdB: USER_B, openerRoleB: "secretario_consejo",
       now,
     });
     expect(result.ok).toBe(true);
@@ -381,7 +384,7 @@ describe("RN-4 dual opening by distinct consejo roles", () => {
     const repo = setup();
     const bidId = await submittedBidId(repo);
     expect(
-      await openBid(repo, { actor: presidente, bidId, openerRoleA: "presidente_consejo", openerRoleB: "presidente_consejo", now }),
+      await openBid(repo, { actor: presidente, bidId, openerRoleA: "presidente_consejo", openerUserIdA: USER_A, openerUserIdB: USER_B, openerRoleB: "presidente_consejo", now }),
     ).toMatchObject({ ok: false, status: 409, error: "dual_approval_required" });
     expect(repo.bids.get(bidId)!.openedAt).toBeNull();
   });
@@ -390,7 +393,7 @@ describe("RN-4 dual opening by distinct consejo roles", () => {
     const repo = setup();
     const bidId = await submittedBidId(repo);
     expect(
-      await openBid(repo, { actor: admin, bidId, openerRoleA: "presidente_consejo", openerRoleB: "admin_ph", now }),
+      await openBid(repo, { actor: admin, bidId, openerRoleA: "presidente_consejo", openerUserIdA: USER_A, openerUserIdB: USER_B, openerRoleB: "admin_ph", now }),
     ).toMatchObject({ ok: false, status: 403, error: "forbidden_role" });
   });
 
@@ -402,7 +405,7 @@ describe("RN-4 dual opening by distinct consejo roles", () => {
         actor: { kind: "human", role: "tesorero_consejo" },
         bidId,
         openerRoleA: "presidente_consejo",
-        openerRoleB: "tesorero_consejo",
+        openerUserIdA: USER_A, openerUserIdB: USER_B, openerRoleB: "tesorero_consejo",
         now,
       }),
     ).toMatchObject({ ok: false, status: 403, error: "forbidden_role" });
@@ -411,7 +414,7 @@ describe("RN-4 dual opening by distinct consejo roles", () => {
   test("a bid opens once: a second opening is 409 bid_already_opened", async () => {
     const repo = setup();
     const bidId = await submittedBidId(repo);
-    const input = { actor: presidente, bidId, openerRoleA: "presidente_consejo", openerRoleB: "secretario_consejo", now };
+    const input = { actor: presidente, bidId, openerRoleA: "presidente_consejo", openerUserIdA: USER_A, openerUserIdB: USER_B, openerRoleB: "secretario_consejo", now };
     expect((await openBid(repo, input)).ok).toBe(true);
     expect(await openBid(repo, input)).toMatchObject({ ok: false, status: 409, error: "bid_already_opened" });
     expect(repo.outbox.filter((item) => item.topic === "vendor_bid.opened.v1")).toHaveLength(1);
@@ -424,7 +427,7 @@ describe("RN-4 dual opening by distinct consejo roles", () => {
         actor: presidente,
         bidId: "33333333-3333-4333-8333-333333333333",
         openerRoleA: "presidente_consejo",
-        openerRoleB: "secretario_consejo",
+        openerUserIdA: USER_A, openerUserIdB: USER_B, openerRoleB: "secretario_consejo",
         now,
       }),
     ).toMatchObject({ ok: false, status: 404, error: "vendor_bid_not_found" });
@@ -442,11 +445,130 @@ describe("RN-5 agents never open bids", () => {
       actor: { kind: "agent", role: "presidente_consejo" },
       bidId: submitted.value.bid.id,
       openerRoleA: "presidente_consejo",
-      openerRoleB: "secretario_consejo",
+      openerUserIdA: USER_A, openerUserIdB: USER_B, openerRoleB: "secretario_consejo",
       now,
     });
     expect(result).toMatchObject({ ok: false, status: 403, error: "human_only_action" });
     expect(repo.bids.get(submitted.value.bid.id)!.openedAt).toBeNull();
     expect(repo.outbox.some((item) => item.topic === "vendor_bid.opened.v1")).toBe(false);
+  });
+});
+
+describe("RN-4 two distinct people (D-3)", () => {
+  async function submittedBidId(repo: InMemoryVendorBidRepository): Promise<string> {
+    const token = await issuedToken(repo);
+    const submitted = await submitBid(repo, submitInput(token));
+    if (!submitted.ok) throw new Error("setup failed");
+    return submitted.value.bid.id;
+  }
+
+  test("one user holding both consejo roles cannot open alone: 409 dual_approval_required, bid stays sealed", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    const result = await openBid(repo, {
+      actor: presidente,
+      bidId,
+      openerRoleA: "presidente_consejo",
+      openerRoleB: "secretario_consejo",
+      openerUserIdA: USER_A,
+      openerUserIdB: USER_A,
+      now,
+    });
+    expect(result).toMatchObject({ ok: false, status: 409, error: "dual_approval_required" });
+    expect(repo.bids.get(bidId)!.openedAt).toBeNull();
+    expect(repo.outbox.some((item) => item.topic === "vendor_bid.opened.v1")).toBe(false);
+  });
+
+  test("the opening record persists both user ids and their roles; the list view does not expose user ids", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    const result = await openBid(repo, {
+      actor: presidente,
+      bidId,
+      openerRoleA: "presidente_consejo",
+      openerRoleB: "secretario_consejo",
+      openerUserIdA: USER_A,
+      openerUserIdB: USER_B,
+      now,
+    });
+    expect(result.ok).toBe(true);
+    const stored = repo.bids.get(bidId)!;
+    expect(stored.openedByUserIdA).toBe(USER_A);
+    expect(stored.openedByUserIdB).toBe(USER_B);
+    expect(stored.openedByRoleA).toBe("presidente_consejo");
+    expect(stored.openedByRoleB).toBe("secretario_consejo");
+    if (!result.ok) return;
+    expect(JSON.stringify(result.value)).not.toContain(USER_A);
+    expect(JSON.stringify(repo.outbox)).not.toContain(USER_A);
+  });
+});
+
+describe("RN-1/RN-2 bid window closes at closes_at (410 bid_closed)", () => {
+  const afterClose = new Date(closesAt.getTime() + 1);
+
+  test("public GET after closes_at answers 410 bid_closed, not 404 and not 200", async () => {
+    const repo = setup();
+    const token = await issuedToken(repo);
+    expect(await getInvitationByToken(repo, { token, now: afterClose })).toEqual({
+      ok: false,
+      status: 410,
+      error: "bid_closed",
+      message: "La cotización ya cerró.",
+    });
+  });
+
+  test("public GET at exactly closes_at is still open", async () => {
+    const repo = setup();
+    const token = await issuedToken(repo);
+    expect(await getInvitationByToken(repo, { token, now: closesAt })).toMatchObject({ ok: true });
+  });
+
+  test("submit after closes_at answers 410 bid_closed and stores nothing", async () => {
+    const repo = setup();
+    const token = await issuedToken(repo);
+    expect(await submitBid(repo, submitInput(token, { now: afterClose }))).toEqual({
+      ok: false,
+      status: 410,
+      error: "bid_closed",
+      message: "La cotización ya cerró.",
+    });
+    expect(repo.bids.size).toBe(0);
+    expect([...repo.invitations.values()][0]!.usedAt).toBeNull();
+    expect(repo.outbox.some((item) => item.topic === "vendor_bid.submitted.v1")).toBe(false);
+  });
+
+  test("the atomic repository write also refuses a submit after closes_at (race with the pre-check)", async () => {
+    const repo = setup();
+    const token = await issuedToken(repo);
+    const invitation = [...repo.invitations.values()][0]!;
+    const outcome = await repo.submitBid(
+      {
+        invitationId: invitation.id,
+        now: afterClose,
+        bid: {
+          id: "44444444-4444-4444-8444-444444444444",
+          copropertyId,
+          invitationId: invitation.id,
+          amountCop: 4_500_000,
+          documentRef: "COT-RACE",
+          idempotencyKey: KEY,
+          submittedAt: afterClose,
+        },
+      },
+      [],
+    );
+    expect(outcome).toEqual({ kind: "closed" });
+    expect(repo.bids.size).toBe(0);
+    expect(await submitBid(repo, submitInput(token, { now: afterClose }))).toMatchObject({ status: 410 });
+  });
+
+  test("a replay of an already-stored bid still returns it after closes_at", async () => {
+    const repo = setup();
+    const token = await issuedToken(repo);
+    const first = await submitBid(repo, submitInput(token));
+    const replay = await submitBid(repo, submitInput(token, { now: afterClose }));
+    expect(first.ok).toBe(true);
+    expect(replay).toMatchObject({ ok: true, value: { replayed: true } });
+    expect(repo.bids.size).toBe(1);
   });
 });
