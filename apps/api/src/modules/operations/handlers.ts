@@ -21,7 +21,7 @@ import {
   listSecurityIncidents,
   listVisitors,
   listWorkTasks,
-  updateWorkTaskStatus,
+  updateWorkTask,
 } from "./store.ts";
 import {
   normalizePqrsTypeCode,
@@ -335,16 +335,16 @@ export async function handlePatchWorkTask(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  // CEO decision 2026-12-10: director updates work tasks. Staff is removed for now: its decision
-  // is "update only its own tasks", but work_task has no assignee column, so no task is its own yet.
-  // Re-enable staff once an assignee exists (needs a migration).
-  if (!hasAnyRole(ctxOrErr.roles, [Role.ADMIN_PH, Role.DIRECTOR])) {
+  // CEO decision 2026-12-10: admin_ph and director update any task and assign it. Staff updates the
+  // status of tasks assigned to it (migration 0030), and cannot assign.
+  const manager = hasAnyRole(ctxOrErr.roles, [Role.ADMIN_PH, Role.DIRECTOR]);
+  if (!manager && !hasAnyRole(ctxOrErr.roles, [Role.STAFF])) {
     return errorResponse("forbiddenRole");
   }
 
-  let body: { status?: string };
+  let body: { status?: string; assignee_user_id?: string | null };
   try {
-    body = (await request.json()) as { status?: string };
+    body = (await request.json()) as { status?: string; assignee_user_id?: string | null };
   } catch {
     return Response.json(
       { error: "invalid_json", message: "Cuerpo JSON inválido." },
@@ -372,10 +372,24 @@ export async function handlePatchWorkTask(
     );
   }
 
-  const row = await updateWorkTaskStatus(
+  if (body.assignee_user_id !== undefined) {
+    if (!manager) return errorResponse("forbiddenRole");
+    if (body.assignee_user_id !== null && typeof body.assignee_user_id !== "string") {
+      return Response.json(
+        { error: "invalid_payload", message: "Asignado inválido." },
+        { status: 400 },
+      );
+    }
+  }
+
+  const row = await updateWorkTask(
     ctxOrErr,
     taskId,
-    body.status as (typeof statuses)[number],
+    {
+      status: body.status as (typeof statuses)[number],
+      ...(body.assignee_user_id !== undefined ? { assigneeUserId: body.assignee_user_id } : {}),
+    },
+    { ownOnly: !manager },
   );
   if (!row) {
     return Response.json(

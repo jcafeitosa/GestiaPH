@@ -49,11 +49,16 @@ await db
 
 const userA = await ensureUser("dev-a@gestiaph.local", "Dev A");
 const userB = await ensureUser("dev-b@gestiaph.local", "Dev B");
+// CEO 2026-12-10: staff and accountant dev users in copropiedad A, same password as the other seed users.
+const userStaff = await ensureUser("dev-staff@gestiaph.local", "Dev Personal");
+const userAccountant = await ensureUser("dev-accountant@gestiaph.local", "Dev Contador");
 
 // memberships is forced under RLS (migration 0020): each insert runs inside its own coproperty scope.
 for (const row of [
   { userId: userA, copropertyId: CO_A, managementCompanyId: MC_ID, roles: ["copropietario"] },
   { userId: userB, copropertyId: CO_B, managementCompanyId: MC_ID, roles: ["copropietario"] },
+  { userId: userStaff, copropertyId: CO_A, managementCompanyId: MC_ID, roles: ["staff"] },
+  { userId: userAccountant, copropertyId: CO_A, managementCompanyId: MC_ID, roles: ["accountant"] },
 ]) {
   await db.transaction(async (tx) => {
     await enterOwnerTenantScope(tx, row.copropertyId);
