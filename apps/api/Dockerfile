@@ -8,11 +8,12 @@ COPY apps/web/package.json apps/web/
 COPY apps/marketing/package.json apps/marketing/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/openbot-plugin/package.json packages/openbot-plugin/
+# @gestiaph/contracts is a file: dependency. Its sources must exist before install: bun copies file: deps
+# into node_modules, so sources copied after the install leave "@gestiaph/contracts/tenant" unresolvable at runtime.
+COPY packages/contracts packages/contracts
+
 # --ignore-scripts: skip the root postinstall (Graphify bootstrap), not needed at runtime.
 RUN bun install --frozen-lockfile --ignore-scripts --production
-
-# @gestiaph/contracts is a file: dependency resolved at runtime, so its sources ship with the API.
-COPY packages/contracts packages/contracts
 
 WORKDIR /repo/apps/api
 COPY apps/api/src ./src
