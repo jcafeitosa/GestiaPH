@@ -102,7 +102,7 @@ Tests de RLS:
 
 Fixtures en memoria:
 - `apps/api/src/tenant/dev-store.ts:14-53`: memberships hardcoded y `activeSessions` Map. **Fixture en memoria, sin tabla.**
-- `apps/api/src/modules/domain/dev-fixtures.ts:515-533`: `resetDomainFixtures`. **Fixture en memoria, sin tabla.**
+- `apps/api/src/modules/domain/dev-fixtures.ts`: fixtures de domínio em memória (`getRendicionOpenPeriod`, `getVendorBidByToken`). **Fixture em memória, sem tabela.**
 
 Inconsistencias observadas:
 1. Compose monta Postgres en `/var/lib/postgresql` (`compose.yaml:12`); la ruta de datos del contenedor oficial de Postgres depende de la versión: [INFERENCE] verificar en el job de CI antes de confiar en el volumen.
@@ -122,7 +122,7 @@ Inconsistencias observadas:
 2. RLS no activo en `jurisdiction_rule`; cualquier tabla nueva sin política expone datos (G-TENANT).
 3. Dependencia de Postgres 16+ y de la semántica `SET LOCAL ROLE` (ver `rls.ts`).
 4. Sin audit log ni retención definida (G-COMPLIANCE-AUDIT, Ley 1581: sin validación legal en el repo; [PENDENTE-ASESOR]).
-5. Webhook Wompi persiste eventos idempotentes (`apps/api/src/payments/wompi-routes.ts:137-149`); la conciliación con cartera/PaymentIntent sigue pendiente (sin código).
+5. Webhook Wompi persiste eventos idempotentes (`apps/api/src/payments/wompi-routes.ts`); la conciliación con cartera/PaymentIntent sigue pendiente (sin código).
 
 ## Fora de escopo nesta fase
 - Tablas de M1–M48 de negocio (excepto las de tenant, auth, coeficientes, unidades/personas, event store y webhook Wompi).

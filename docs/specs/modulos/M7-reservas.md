@@ -1,5 +1,7 @@
 # M7 Reservas de zonas comunes: spec técnica
 
+> Resoluções jurídicas **provisórias** (não é parecer): `docs/programa/resolucoes-juridicas-provisorias-2026-12-10.md` (PA-xx por tema). Revisão do asesor pendente.
+
 Status de evidência: `parcial`. Áreas comuns e reservas persistidas em Postgres, com checagem de capacidade e sobreposição sob lock (migration `apps/api/db/migrations/0013_operations_tenant_tables.sql`, tabela `common_area` e `reservation` com RLS por `coproperty_id`; acesso via `apps/api/src/modules/operations/store.ts` em transação de tenant; isolamento coberto por `apps/api/src/modules/operations/tenant-isolation.test.ts`, verificado em Postgres limpo em 2026-12-09: 286 pass, 0 fail). Seed de desenvolvimento em `seedOperationsFixtures`. Sem as regras de negócio da spec: ver seções 4 e 9.
 Status de preparação: `bloqueado` (gates G-TENANT, G-HW-OEM, G-OPS abertos; decisões pendentes CEO: D-1 (com CFO), D-2, D-3, D-4, D-5, D-8; `aceita`: D-6, D-7).
 
@@ -25,7 +27,7 @@ Entra no planejado (não implementado):
 
 Não entra (módulo dono; itens fora do sistema estão em §14):
 - Cobro de depósito ou multa: decisão D-1; cargo em M8 e cobro em M9; depende de G-PAY e G-FISC.
-- Penalidades por no-show: M25; [PENDENTE-ASESOR] (Q-4).
+- Penalidades por no-show: M25; [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] (Q-4).
 
 ## 2. Bloqueios
 
@@ -76,7 +78,7 @@ Regras de parâmetro (não jurídicas; valores sem fonte legal, parametrizáveis
 | RN-9 Anticipación | 24 h a 90 dias | Canônico (default COO) | Parametrizável; sem validação legal. |
 | RN-10 Reservas activas por unidad | 2 | Canônico, marcado "sugerido" | pendente CEO (D-2). |
 | RN-11 Duração máxima BBQ/salón | 4 h | Só na duplicata [modulo-reservas.md](../../product/modulo-reservas.md) L23 ("Por zona") | pendente CEO (D-4). |
-| RN-12 Penalidade por no-show | Não definida | [modulo-convivencia-sanciones.md](../../product/modulo-convivencia-sanciones.md) L39: multa a cargo de M8 "si acta lo autoriza" | [PENDENTE-ASESOR] (Q-4). |
+| RN-12 Penalidade por no-show | Não definida | [modulo-convivencia-sanciones.md](../../product/modulo-convivencia-sanciones.md) L39: multa a cargo de M8 "si acta lo autoriza" | [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] (Q-4). |
 | RN-13 Depósito ou multa de reserva | Não definido | [modulo-pagos-residente.md](../../product/modulo-pagos-residente.md) L15: rótulo de prioridade "opcional fase 2" (conflito com `modulo-reservas.md` L24) | pendente CEO + CFO (D-1). |
 
 ## 5. Modelo de dados
@@ -143,12 +145,12 @@ Integrações:
 - Concorrência: `createReservation` (`store.ts:256`) toma `pg_advisory_xact_lock` por (copropiedade, zona) antes de checar sobreposição e aforo, então dois pedidos concorrentes para a mesma zona não passam juntos. Não há restrição `EXCLUDE` no banco: a garantia depende desse lock; o `id` vem de sequence (`reservation_id_seq`).
 - Fuso e formato: armazenar `timestamptz` em UTC; apresentar no fuso do `country_code` da copropiedad (`CO` → `America/Bogota`); mensagens no locale do país (`CO` → es-CO).
 - Auditoría: toda mutação grava ator, ação e motivo quando houver reserva em nome (M34).
-- Privacidade: `guest_count`, `unit_id` e `motivo` são dados pessoais. Retenção e base legal em [PENDENTE-ASESOR] (Q-5).
+- Privacidade: `guest_count`, `unit_id` e `motivo` são dados pessoais. Retenção e base legal em [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] (Q-5).
 - Desempenho: listas paginadas no planejado. Nenhum SLA numérico de latência existe; KPIs COO ficam em G-OPS.
 
-- Jurisdição: aplicável `CO`. Específico da Colômbia (não reaproveitar sem asesor do país): Ley 675 de 2001 (reglamento PH; penalidades e reservas, [PENDENTE-ASESOR]); Ley 1581 de 2012 (Habeas Data; retenção de `motivo` e `guest_count`, [PENDENTE-ASESOR]); Ley 2300 (horário de avisos via M6, G-LEGAL-COMMS-HORARIO); COP e NIT, DIAN e factura electrónica, Wompi COP (só se D-1 aprovar cobro; G-PAY, G-FISC); `America/Bogota`; locale es-CO.
+- Jurisdição: aplicável `CO`. Específico da Colômbia (não reaproveitar sem asesor do país): Ley 675 de 2001 (reglamento PH; penalidades e reservas, [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]); Ley 1581 de 2012 (Habeas Data; retenção de `motivo` e `guest_count`, [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]); Ley 2300 (horário de avisos via M6, G-LEGAL-COMMS-HORARIO); COP e NIT, DIAN e factura electrónica, Wompi COP (só se D-1 aprovar cobro; G-PAY, G-FISC); `America/Bogota`; locale es-CO.
 - Reaproveitável em outro país sem mudança de código (só dados por jurisdição): modelo de tenant (`coproperty_id`), estados e transições, EXCLUDE de solapamento, `reservation_rules` (anticipación, limite, duração), blackouts, eventos via outbox, matriz de permissões e testes T-1 a T-14.
-- Trocar por país: moeda, documento fiscal, autoridade de proteção de dados, horário de aviso, idioma, fuso e regras de penalidad. Cada país novo exige ADR própria e revisão de gates legais; residência de dados e transferência internacional ficam `[PENDENTE-ASESOR]` por país.
+- Trocar por país: moeda, documento fiscal, autoridade de proteção de dados, horário de aviso, idioma, fuso e regras de penalidad. Cada país novo exige ADR própria e revisão de gates legais; residência de dados e transferência internacional ficam `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` por país.
 
 ## 9. Estado real no repo (evidência)
 
@@ -202,7 +204,7 @@ Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o
 | CCO | Sem impacto: sem menção a M7 no debate comercial; reservas não alteram canal. | debate-cco.md (sem menção) |
 | CCS | Reservas entram nos dados operativos do traspaso M31 (`coproperty_id` obrigatório); P-COP "Reservas / avanzado". | [debate-ccs.md](../../programa/debates/debate-ccs.md) L225, L323 |
 | CSO | Escopo M7 com M3/M4/M11; PII de reserva (unit, guest_count) exige retenção definida. | [debate-cso.md](../../programa/debates/debate-cso.md) L144 |
-| Legal | Ley 675 referenciada; cobro, penalidad, no-show e retención → [PENDENTE-ASESOR]. Sem parecer jurídico aqui. | [modulo-reservas-zonas-comunes.md](../../product/modulo-reservas-zonas-comunes.md) L13; [debate-legal.md](../../programa/debates/debate-legal.md) (sem menção a M7) |
+| Legal | Ley 675 referenciada; cobro, penalidad, no-show e retención → [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]. Sem parecer jurídico aqui. | [modulo-reservas-zonas-comunes.md](../../product/modulo-reservas-zonas-comunes.md) L13; [debate-legal.md](../../programa/debates/debate-legal.md) (sem menção a M7) |
 | Crítico | E2 "NO-GO GA" por G-HW-OEM (inadequado para reservas); E3 com "Reservas" conflitando; auto-aprobación sem aforo; "reservas só doc" (R48). | [debate-critic.md](../../programa/debates/debate-critic.md) L34, L326, L359; `critico-consolidado.md` L186 |
 
 ### Decisões pendentes (D-n)
@@ -226,7 +228,7 @@ Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o
 | C-2 | COO | Auto-aprovação ignora aforo físico | Regra RN-4 e T-7; D-3 |
 | C-3 | CTO | Otimismo de UI pode mostrar reserva que o servidor recusa | Exibir estado do servidor; mutação otimista só com rollback |
 | C-4 | Crítico | E2 vincula M7 a G-HW-OEM (hardware) sem razão técnica | Reclassificar em Q-10 com CTO e CEO |
-| C-5 | CSO/Legal | Reserva em nome com motivo livre é PII | Q-5, [PENDENTE-ASESOR] |
+| C-5 | CSO/Legal | Reserva em nome com motivo livre é PII | Q-5, [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] |
 
 ## 12. Perguntas abertas (Q-n)
 
@@ -235,10 +237,10 @@ Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o
 | Q-1 | Cobro de depósito e multa: entra em M8? Com qual regra de cobro? | CEO + CFO (contador) |
 | Q-2 | Quais zonas são sensíveis (aprovação manual)? | CEO + COO |
 | Q-3 | Confirmar 2 reservas activas, 24 h a 90 dias e 4 h (D-2, D-4). | CEO + COO |
-| Q-4 | Penalidad por no-show: base em reglamento Ley 675 e via M25. | [PENDENTE-ASESOR] |
-| Q-5 | Retención de registros e base legal do motivo de reserva (Ley 1581). | [PENDENTE-ASESOR] |
+| Q-4 | Penalidad por no-show: base em reglamento Ley 675 e via M25. | [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] |
+| Q-5 | Retención de registros e base legal do motivo de reserva (Ley 1581). | [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] |
 | Q-6 | Notificação ao titular em reserva feita por terceiro: é PII adicional? | CSO + Legal |
-| Q-7 | Política de cancelación (prazo e penalidad). | CEO; penalidad [PENDENTE-ASESOR] |
+| Q-7 | Política de cancelación (prazo e penalidad). | CEO; penalidad [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] |
 | Q-8 | Reconciliação de `modulo-reservas.md` "Completo" (D-5). | CEO |
 | Q-9 | Horário de recordatorios M6. | COO + Legal (G-LEGAL-COMMS-HORARIO) |
 | Q-10 | Reclassificar M7 de E2 (com G-HW-OEM) para épica de software. | CTO + CEO |

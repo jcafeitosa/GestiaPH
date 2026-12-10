@@ -382,7 +382,7 @@ Evidência `spec-only`: nenhum controle de M53 implementado.
 | Migração de RLS de domínio | `apps/api/db/migrations/0001_tenant_rls.sql` (mapa §5, `:250`) | sem tabela de domínio |
 | Papéis | `apps/api/src/auth/roles.ts:6-20` | `real` (sem role de agente; sem `purchasing`, `auditor`) |
 | Tabelas de domínio | `apps/api/src/db/schema.ts` (3 tabelas; sem `audit_log`) | `spec-only` para M53 |
-| Aprovação | `apps/api/src/modules/domain/dev-fixtures.ts:7-18` (`ApprovalRecord` fixture; sem uso real) | `fixture` |
+| Aprovação | `apps/api/src/modules/domain/dev-fixtures.ts` (`ApprovalRecord` fixture; sem uso real) | `fixture` |
 | Gate de agente | `critico-consolidado.md:74` (G-AGENT-OPS) | `en progreso` |
 | Trilha de agente | `critico-consolidado.md:36` (G-AGENT-OS) | `abierto` |
 | CI de fuga de tenant | `.github/workflows/ci.yml:63` (`tenant-rls`) | `parcial` (job existe; teste de domínio não) |
@@ -436,14 +436,14 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | M53 entra no catálogo e recebe épica. Hoje não consta em `catalogo-modulos.md`. | `catalogo-modulos.md` (M1–M40 e M42–M48); `grep` sem ocorrência | pendente CEO |
+| D-1 | M53 entra no catálogo e recebe épica. Hoje não consta em `catalogo-modulos.md`. | `catalogo-modulos.md` (M1–M40 e M42–M48); `grep` sem ocorrência | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): M53 entra no catálogo como transversal, P2, dependente de G-AGENT-OPS: catálogo precisa de entrada para o módulo |
 | D-2 | Limite de ação do agente: retenção preventiva sem liberação automática; liberação só por `ApprovalRequest` humano. | RN-13; pesquisa §7 nota; Q-10 | pendente CEO + CFO |
 | D-3 | Limiares de cruzamento (S-04, S-06, S-12, S-19, S-22) calibrados com CFO e Legal. | pesquisa §4 (`[INFERENCIA]`); ADR-019 consequência | pendente CFO + asesor |
 | D-4 | Escrita do agente no conhecimento global proibida; publicação com revisão humana. | `mapa:320`; D-KB-1 | pendente CEO + CTO |
 | D-5 | Titular da conta de recebimento (NIT da copropiedad × conta da administradora). | C-4 (`mapa:217`); M9 | pendente CEO + CFO |
 | D-6 | Papel que valida anulação e reverso de pagamento (diferente do emissor). | C-2, C-3 (`mapa:215–216`) | pendente CFO |
-| D-7 | Conteúdo do painel do proprietário e periodicidade. | RN-18 | parcial: CPO decidiu conteúdo e periodicidade ([DC-5](../../programa/decisoes-cpo-2026-12-09.md)); asesor pendente (disclaimer, RN-19) |
-| D-8 | Resumo para assembleia: obrigatoriedade e disclaimer. | G-LEGAL-ASM (`critico-consolidado.md:29`) | pendente asesor |
+| D-7 | Conteúdo do painel do proprietário e periodicidade. | RN-18 | parcial: CPO decidiu conteúdo e periodicidade ([DC-5](../../programa/decisoes-cpo-2026-12-09.md)); disclaimer `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`, texto sujeito a validação humana ([resolução](../../programa/resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md#antifraude-m53)) |
+| D-8 | Resumo para assembleia: obrigatoriedade e disclaimer. | G-LEGAL-ASM (`critico-consolidado.md:29`) | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: sem dever legal encontrado ([resolução](../../programa/resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md#antifraude-m53)) |
 | D-9 | Role de agente em `roles.ts` (cargo sem superusuário). | M52 D-17 (`M52-equipo-operativo.md`); M52 RN-14 | pendente CTO + CEO |
 | D-10 | Fonte de verificação de fornecedor (registro, DIAN) para `vendor`. Nenhuma fonte verificada no repo. | `mapa §5` (`:248–255`) | pendente CTO + CFO |
 | D-11 | Detecção biométrica e de geolocalização de residentes ou colaboradores: fora de M53 até G-DPA-BIO e G-DPA-GEO. | seção 1; G-DPA-BIO; G-DPA-GEO | `pendente CEO` + DP |

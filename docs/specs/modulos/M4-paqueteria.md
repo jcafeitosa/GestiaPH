@@ -168,7 +168,7 @@ Integración con M3: un visitante puede retirar paquete si tiene visita activa y
 - `apps/api/src/app.ts:88` (índice) y `:150-151` (`GET /v1/parcels/pending`).
 - `apps/api/src/modules/operations/store.ts:92` (tipo `ParcelPending`: `id`, `copropertyId`, `recipient_unit`, `received_at`; sin estado). `listParcels` `:374` lee `parcel` bajo RLS; semilla de desarrollo `pkg-001` en `seedOperationsFixtures` (`:381`). **parcial** (persistido, sólo lectura).
 - `apps/web/src/api/operations.ts:65-66`: `fetchParcels` → `/v1/parcels/pending`.
-- `apps/web/src/pages/PorteriaPage.tsx:20-22` (query `["parcels"]`) y `:85-95` (lista con `recipient_unit`).
+- `apps/web/src/features/porteria/pages/PorteriaPage.tsx:20-22` (query `["parcels"]`) y `:85-95` (lista con `recipient_unit`).
 - `apps/web/src/locales/es-CO.ts:96`: `parcels: "Paquetes pendientes (M4)"`. Expone ID de módulo al usuario; a corregir.
 - Ausente: tablas `parcels` en `apps/api/db/migrations/`, `apps/api/src/db/schema.ts`, `packages/contracts/src/`; `Idempotency-Key` en `apps/api/src`; OTP; tests de paquetes (`apps/api/src/modules/*.test.ts`; solo visitantes en `p0-p1-routes.test.ts:58-68`).
 
@@ -219,7 +219,7 @@ Debate simulado con la equipe completa. No es decisión del CEO (ver [debate-cto
 | D-4 | SLA notificación ≤ 15 min; meta entrega 48 h. | [debate-coo-detalle-es-co.md:82-106](../../programa/debates/debate-coo-detalle-es-co.md) | `aceita` | COO |
 | D-5 | Alerta > 72 h (G-OPS-04). ID fuera de la tabla canónica. | [departamento-administrativo-operaciones.md:61](../../product/departamento-administrativo-operaciones.md) | `aceita` (umbral); ID en conflicto | COO |
 | D-6 | Entrega con OTP o firma configurable; `delivered_to_person` obligatorio. | [debate-coo-detalle-es-co.md:82-106](../../programa/debates/debate-coo-detalle-es-co.md) | `aceita` | COO |
-| D-7 | Retención de registros y fotos de paquetes. | [debate-legal.md:63-86](../../programa/debates/debate-legal.md) | `pendente asesor` | asesor |
+| D-7 | Retención de registros y fotos de paquetes. | [debate-legal.md:63-86](../../programa/debates/debate-legal.md) | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: sem prazo legal; parâmetro por copropiedad, padrão 90 dias ([resolução](../../programa/resolucoes-juridicas-retencao-2026-12-10.md#m3-d-7-e-m4-d-7-retenção-de-visitante-e-de-paquetes)) | asesor |
 | D-8 | Foto del paquete: no persistir hasta G-DPA-BIO. | [debate-coo.md:215-221](../../programa/debates/debate-coo.md) | `pendente CEO` (+ G-DPA-BIO) | CEO + Legal |
 | D-9 | WhatsApp: notificación M4 separada del canal transaccional hasta G-OPS; numeración INT-WhatsApp/M24 en conflicto (catálogo M24 = Proveedores). | [debate-coo.md:215-221](../../programa/debates/debate-coo.md); [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md) | `pendente CEO` | CEO + COO |
 | D-10 | App Campo nativa depende de G-MOBILE-STORE; owner conflicto CPO + CTO. | [cluster-hardware-movel-integraciones.md](../../programa/gates/cluster-hardware-movel-integraciones.md) | `pendente CEO` | CEO |

@@ -15,9 +15,10 @@ import type { ChartTheme } from "@/components/app/charts/theme.ts";
 import { type DataColumn, DataTable } from "@/components/app/DataTable.tsx";
 import { FormField } from "@/components/app/FormField.tsx";
 import { ChartCard } from "@/components/app/dashboard/ChartCard.tsx";
-import { bogotaWeekKey, countBy } from "@/components/app/dashboard/aggregate.ts";
+import { bogotaDayKey, bogotaWeekKey, countBy } from "@/components/app/dashboard/aggregate.ts";
+import { ChartAreaInteractive, type DailyPoint } from "@/components/app/dashboard/shadcn/ChartAreaInteractive.tsx";
+import { SectionCard as KpiCard } from "@/components/app/dashboard/shadcn/SectionCards.tsx";
 import { DashboardGrid, DashboardItem } from "@/components/app/dashboard/DashboardGrid.tsx";
-import { StatCard } from "@/components/app/dashboard/StatCard.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
 import { SectionTabs } from "@/components/app/SectionTabs.tsx";
 import { StateMessage } from "@/components/app/StateMessage.tsx";
@@ -148,6 +149,18 @@ function buildPqrsCharts(items: readonly Pqrs[], now: number) {
   };
 }
 
+const DAY_COUNT = 90;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** One point per Bogotá day over the last 90 days, so every range is a slice of the same series. */
+function buildDailyPoints(items: readonly Pqrs[], now: number): DailyPoint[] {
+  const counts = countBy(items, (item) => bogotaDayKey(item.created_at));
+  return Array.from({ length: DAY_COUNT }, (_, index) => {
+    const date = bogotaDayKey(now - (DAY_COUNT - 1 - index) * DAY_MS);
+    return { date, value: counts.get(date) ?? 0 };
+  });
+}
+
 // Horizontal bars put the first category at the bottom, so the list is sorted ascending.
 function barWithTopHighlight(
   theme: ChartTheme,
@@ -171,7 +184,7 @@ function barWithTopHighlight(
   };
 }
 
-function PqrsStats() {
+function PqrsSectionCards() {
   const query = usePqrsList();
   const items = query.data?.items;
   const count = (status: PqrsStatus) => items?.filter((item) => item.status === status).length;
@@ -179,30 +192,23 @@ function PqrsStats() {
   return (
     <>
       {PQRS_STATUSES.map((status) => (
-        <DashboardItem key={status} span={3}>
-          <StatCard
-            label={PQRS_STAT_LABELS[status]}
-            value={statValue(count(status))}
-            loading={query.isPending}
-          />
-        </DashboardItem>
+        <KpiCard
+          key={status}
+          label={PQRS_STAT_LABELS[status]}
+          value={statValue(count(status))}
+          loading={query.isPending}
+        />
       ))}
     </>
   );
 }
 
-function SacStat() {
+function SacSectionCard() {
   const query = useSacTickets();
   const escalated = query.data?.items.filter((item) => item.status === "escalated").length;
 
   return (
-    <DashboardItem span={3}>
-      <StatCard
-        label={kpi.sacEscalated}
-        value={statValue(escalated)}
-        loading={query.isPending}
-      />
-    </DashboardItem>
+    <KpiCard label={kpi.sacEscalated} value={statValue(escalated)} loading={query.isPending} />
   );
 }
 
@@ -210,6 +216,7 @@ function PqrsCharts() {
   const query = usePqrsList();
   const items = query.data?.items ?? NO_PQRS;
   const charts = useMemo(() => buildPqrsCharts(items, Date.now()), [items]);
+  const dailyPoints = useMemo(() => buildDailyPoints(items, Date.now()), [items]);
   const status = chartStatus(query, items.length > 0);
   const onRetry = () => void query.refetch();
 
@@ -239,6 +246,14 @@ function PqrsCharts() {
   return (
     <DashboardGrid>
       <DashboardItem span={8}>
+        {status === "ready" ? (
+          <ChartAreaInteractive
+            title={dash.charts.trend.title}
+            description={dash.charts.trend.description}
+            points={dailyPoints}
+            labels={dash.charts.trend}
+          />
+        ) : (
         <ChartCard
           title={dash.charts.weekly.title}
           description={dash.charts.weekly.description}
@@ -261,6 +276,7 @@ function PqrsCharts() {
             }}
           />
         </ChartCard>
+        )}
       </DashboardItem>
       <DashboardItem span={4}>
         <ChartCard
@@ -627,10 +643,10 @@ export default function AdminPage() {
       ) : (
         <>
           {(canReadPqrs || canReadSac) && (
-            <DashboardGrid>
-              {canReadPqrs && <PqrsStats />}
-              {canReadSac && <SacStat />}
-            </DashboardGrid>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {canReadPqrs && <PqrsSectionCards />}
+              {canReadSac && <SacSectionCard />}
+            </div>
           )}
           {canReadPqrs && <PqrsCharts />}
           {canReadSac && <SacStatusChart />}

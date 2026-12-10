@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { db } from "../db/client.ts";
 import { sql } from "drizzle-orm";
 
@@ -37,10 +38,31 @@ export async function enterTenantContext(tx: DbTx, scope: TenantScope): Promise<
  * and switches to the RLS role so policies are enforced even for privileged connections.
  * Without context (no set_config) policies evaluate to NULL and return no rows (fail closed).
  */
+/**
+ * The transaction of the tenant request in progress (criterion 2, G-TENANT: one transaction per request). Opened by
+ * runInRequestTx around each tenant handler in app.ts. withTenantContext and withUserContext called inside it join that
+ * transaction through a savepoint, so one request commits or rolls back as a whole and a caught error inside it does
+ * not abort the rest of the request.
+ */
+const requestTx = new AsyncLocalStorage<DbTx>();
+
+export function runInRequestTx<T>(fn: () => T | Promise<T>): Promise<T> {
+  return db.transaction((tx) => requestTx.run(tx, async () => fn()));
+}
+
 export function withUserContext<T>(
   userId: string,
   fn: (tx: DbTx) => Promise<T>,
 ): Promise<T> {
+  const outer = requestTx.getStore();
+  if (outer) {
+    return outer.transaction((sub) =>
+      requestTx.run(sub, async () => {
+        await enterUserContext(sub, userId);
+        return fn(sub);
+      }),
+    );
+  }
   return db.transaction(async (tx) => {
     await enterUserContext(tx, userId);
     return fn(tx);
@@ -57,9 +79,28 @@ export function withTenantContext<T>(
   scope: TenantScope,
   fn: (tx: DbTx) => Promise<T>,
 ): Promise<T> {
+  const outer = requestTx.getStore();
+  if (outer) {
+    return outer.transaction((sub) =>
+      requestTx.run(sub, async () => {
+        await enterUserContext(sub, scope.userId);
+        await enterTenantContext(sub, scope);
+        return fn(sub);
+      }),
+    );
+  }
   return db.transaction(async (tx) => {
     await enterUserContext(tx, scope.userId);
     await enterTenantContext(tx, scope);
     return fn(tx);
   });
+}
+
+/**
+ * Tenant scope for owner-connection statements: seeds and dev/test resets only. It sets app.coproperty_id without the
+ * role switch. Since migration 0020 (FORCE ROW LEVEL SECURITY) the table owner is subject to the tenant policies, so
+ * an owner statement on a tenant table without this scope sees and writes no rows. Call inside a transaction.
+ */
+export async function enterOwnerTenantScope(tx: DbTx, copropertyId: string): Promise<void> {
+  await tx.execute(sql`select set_config('app.coproperty_id', ${copropertyId}, true)`);
 }
