@@ -63,3 +63,12 @@ export function grantFor(kind: RoomKind, roles: readonly string[]): RoomGrant | 
   }
   return result;
 }
+
+/** Inverse of buildRoomName. Returns null for any name that is not exactly one of ours (webhooks, M65 §5). */
+export function parseRoomName(room: string): { copropertyId: string; kind: RoomKind; resourceId: string } | null {
+  const parts = room.split(":");
+  if (parts.length !== 4 || parts[0] !== "gp") return null;
+  const [, copropertyId, kind, resourceId] = parts as [string, string, string, string];
+  if (!UUID_RE.test(copropertyId) || !UUID_RE.test(resourceId) || !isRoomKind(kind)) return null;
+  return { copropertyId: copropertyId.toLowerCase(), kind, resourceId: resourceId.toLowerCase() };
+}
