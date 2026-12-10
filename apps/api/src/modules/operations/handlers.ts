@@ -22,8 +22,14 @@ import {
   listSecurityIncidents,
   listVisitors,
   listWorkTasks,
+  registerWalkInVisitor,
   updateWorkTask,
 } from "./store.ts";
+import {
+  canPreAuthorize,
+  canRegisterEntry,
+  checkWalkInIdentity,
+} from "./visitor-policy.ts";
 import {
   normalizePqrsTypeCode,
   routeForPqrsType,
@@ -561,6 +567,94 @@ export async function handleListVisitors(
   }
 
   return Response.json({ items: await listVisitors(ctxOrErr) });
+}
+
+const VISITOR_IDENTITY_MESSAGES: Record<string, string> = {
+  name_required: "El nombre del visitante es obligatorio.",
+  document_required: "El documento del visitante es obligatorio.",
+};
+
+/**
+ * POST /v1/porteria/visits. Walk-in entries (RN-1) are registered by portería and admin. Pre-authorization needs
+ * a user-to-unit link that the code does not have yet, so only admin and portería may pre-authorize, and the
+ * route answers 501 after the gate: the visits table (M3-1) does not exist.
+ */
+export async function handleRegisterVisit(request: Request): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  let body: { kind?: unknown; visitor_name?: unknown; document_number?: unknown };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return Response.json(
+      { error: "invalid_json", message: "Cuerpo JSON inválido." },
+      { status: 400 },
+    );
+  }
+  if (typeof body !== "object" || body === null) {
+    return Response.json(
+      { error: "invalid_payload", message: "Cuerpo JSON inválido." },
+      { status: 400 },
+    );
+  }
+
+  const kind = body.kind ?? "walk_in";
+  if (kind !== "walk_in" && kind !== "pre_registered") {
+    return Response.json(
+      { error: "invalid_kind", message: "Tipo de visita inválido." },
+      { status: 400 },
+    );
+  }
+
+  if (kind === "pre_registered") {
+    // No user-to-unit link exists yet, so residents are refused here and told why.
+    const gate = canPreAuthorize({ roles: ctxOrErr.roles, hasUnitLink: false, unitIsOwn: false });
+    if (!gate.ok) {
+      return Response.json(
+        {
+          error: "pre_authorization_forbidden",
+          message:
+            "Solo administración o portería pueden pre-autorizar visitas. Los residentes podrán hacerlo cuando su usuario quede vinculado a su unidad.",
+        },
+        { status: 403 },
+      );
+    }
+    return Response.json(
+      {
+        error: "visit_storage_pending",
+        message: "La pre-autorización de visitas aún no está disponible.",
+      },
+      { status: 501 },
+    );
+  }
+
+  if (!canRegisterEntry(ctxOrErr.roles)) return errorResponse("forbiddenRole");
+
+  const identity = checkWalkInIdentity(body);
+  if (!identity.ok) {
+    return Response.json(
+      {
+        error: identity.code,
+        message: VISITOR_IDENTITY_MESSAGES[identity.code] ?? "Datos del visitante inválidos.",
+      },
+      { status: 400 },
+    );
+  }
+
+  const row = await registerWalkInVisitor(ctxOrErr, body.visitor_name as string);
+  return Response.json(
+    {
+      visit: {
+        id: row.id,
+        kind: "walk_in",
+        status: "checked_in",
+        visitor_name: row.visitor_name,
+        checked_in_at: row.checked_in_at,
+      },
+    },
+    { status: 201 },
+  );
 }
 
 export async function handleListParcels(request: Request): Promise<Response> {

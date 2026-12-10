@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { and, eq, gt, lt, max, notInArray, sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
 import {
@@ -528,6 +529,28 @@ export function listVisitors(ctx: TenantContext): Promise<VisitorLog[]> {
   return withTenantContext(ctx, async (tx) =>
     (await tx.select().from(visitorLog).where(eq(visitorLog.copropertyId, ctx.copropertyId)).orderBy(visitorLog.id)).map(toVisitor),
   );
+}
+
+/**
+ * Registers a walk-in entry on visitor_log (the only visit row the current schema has). The row records the name and
+ * the entry instant. The document is validated by the caller (RN-1) but NOT stored: visitor_log has no document
+ * column, and storing it needs the migration and the RN-9 retention decision. The app role has no INSERT grant on
+ * visitor_log yet (migration 0013 grants SELECT only), so this call fails until the grant is applied.
+ */
+export function registerWalkInVisitor(ctx: TenantContext, visitorName: string, now: Date = new Date()): Promise<VisitorLog> {
+  return withTenantContext(ctx, async (tx) => {
+    const [row] = await tx
+      .insert(visitorLog)
+      .values({
+        id: `vis-${randomUUID()}`,
+        copropertyId: ctx.copropertyId,
+        visitorName: visitorName.trim(),
+        checkedInAt: now,
+      })
+      .returning();
+    if (!row) throw new Error("insert returned no row");
+    return toVisitor(row);
+  });
 }
 
 export function listParcels(ctx: TenantContext): Promise<ParcelPending[]> {

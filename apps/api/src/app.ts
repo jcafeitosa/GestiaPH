@@ -50,6 +50,7 @@ import {
   handleListSecurityIncidents,
   handleListVisitors,
   handleListWorkTasks,
+  handleRegisterVisit,
   handlePatchWorkTask,
 } from "./modules/operations/handlers.ts";
 import { handlePublicVendorBid } from "./modules/procurement/handlers.ts";
@@ -167,7 +168,7 @@ const ROUTE_LIST = {
     obligations: "GET /v1/obligations",
     pqrs: "GET|POST /v1/pqrs, GET /v1/pqrs/:id, PATCH /v1/pqrs/:id/status",
     sac: "GET /v1/sac/tickets",
-    porteria: "GET /v1/porteria/visitors",
+    porteria: "GET /v1/porteria/visitors, POST /v1/porteria/visits",
     parcels: "GET /v1/parcels/pending",
     commonAreas: "GET /v1/common-areas",
     reservations: "GET|POST /v1/reservations",
@@ -282,6 +283,9 @@ export function createApp() {
     )
     .get("/v1/porteria/visitors", async ({ request }) =>
       handleListVisitors(request),
+    )
+    .post("/v1/porteria/visits", async ({ request }) =>
+      handleRegisterVisit(request),
     )
     .get("/v1/parcels/pending", async ({ request }) =>
       handleListParcels(request),
