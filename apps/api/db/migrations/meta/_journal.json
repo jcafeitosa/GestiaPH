@@ -297,17 +297,17 @@
       "breakpoints": true
     },
     {
-      "idx": 46,
-      "version": "7",
-      "when": 1798000900000,
-      "tag": "0046_push_subscription",
-      "breakpoints": true
-    },
-    {
       "idx": 47,
       "version": "7",
       "when": 1798001000000,
       "tag": "0047_wifi_credential",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798001300000,
+      "tag": "0050_push_subscription",
       "breakpoints": true
     }
   ]
