@@ -10,6 +10,7 @@
     "packages/*"
   ],
   "scripts": {
+    "db:check-journal": "bun scripts/check-migration-journal.mjs",
     "docs:check": "bun scripts/docs-check.mjs",
     "brain:bootstrap": "bun scripts/bootstrap-brain.mjs",
     "compose:build": "docker compose build",
@@ -24,7 +25,7 @@
     "typecheck:web": "bun run --cwd apps/web typecheck",
     "build:web": "bun run --cwd apps/web build",
     "build:marketing": "bun run --cwd apps/marketing build",
-    "verify": "bun run docs:check && bun run graphify:check && bun run test:api && bun run test:contracts && bun run typecheck:web && bun run build:web && bun run compose:build",
+    "verify": "bun run db:check-journal && bun run docs:check && bun run graphify:check && bun run test:api && bun run test:contracts && bun run typecheck:web && bun run build:web && bun run compose:build",
     "ci:local": "bash scripts/ci-local.sh"
   },
   "repository": {

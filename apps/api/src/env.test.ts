@@ -100,6 +100,27 @@ describe("production boundaries", () => {
     expect(stderr).toContain("WEB_ORIGIN is required");
   });
 
+  test("the HTTP server refuses a localhost public origin in production", async () => {
+    const vars = { ...PRODUCTION_VARS, WEB_ORIGIN: "http://localhost:8080" };
+    const { exitCode, stderr } = await runChild(["src/index.ts"], vars);
+    expect(exitCode).not.toBe(0);
+    expect(stderr).toContain("WEB_ORIGIN must use https in production");
+  });
+
+  test("the HTTP server refuses a BETTER_AUTH_URL with a path in production", async () => {
+    const vars = { ...PRODUCTION_VARS, BETTER_AUTH_URL: "https://app.example.test/api/auth" };
+    const { exitCode, stderr } = await runChild(["src/index.ts"], vars);
+    expect(exitCode).not.toBe(0);
+    expect(stderr).toContain("BETTER_AUTH_URL must be an origin without path");
+  });
+
+  test("the HTTP server refuses a non-URL public origin in production", async () => {
+    const vars = { ...PRODUCTION_VARS, PUBLIC_APP_URL: "app.example.test" };
+    const { exitCode, stderr } = await runChild(["src/index.ts"], vars);
+    expect(exitCode).not.toBe(0);
+    expect(stderr).toContain("PUBLIC_APP_URL must be an absolute URL in production");
+  });
+
   test("DB tooling loads in production without WEB_ORIGIN or any HTTP variable", async () => {
     const { exitCode, stdout } = await loadEnv({
       APP_ENV: "production",

@@ -74,6 +74,7 @@ Identificadores **M\*** são contrato de produto; código usa inglês (`porteria
 | **M56** | Parqueadero tarifado | Tarifas por franja y estadías vinculadas a acceso M3. **Propuesta (backlog 3.º)** | [spec](../specs/propostas/M56-parqueadero-tarifado.md) | — | P2 | E1 ext. / E3 | G-PAY, G-OPS |
 | **M57** | Actas y convocatorias asistidas por IA | Borradores con fuente por trecho y aprobación humana obligatoria. **Propuesta (backlog 4.º)** | [spec](../specs/propostas/M57-actas-asistidas-ia.md) | — | P2 | E6 | G-IA, G-LEGAL-ASM |
 | **M58** | Score de morosidad explicable | Priorización de cobranza con factores explícitos; sin efecto en acceso. **Propuesta, post-piloto (backlog 5.º)** | [spec](../specs/propostas/M58-score-morosidad.md) | — | P2 | E5 ext. | G-OBS-DASHBOARD, G-LEGAL-COBRANZA |
+| **M66** | Señales del entorno desde la app de residentes | Medición de ruido iniciada por el residente como evidencia para PQRS, cobertura celular y Wi-Fi, y sensores fixos vía MQTT. Sin audio bruto, sin trilha individual, sin temperatura desde el celular. **Propuesta (CEO delegado 2026-12-10, revocable por Julio)** | [spec](../specs/propostas/M66-sensores-celular-residentes.md) | — | P2 | E5 ext. | G-MOBILE-STORE, G-DPA-SENSORES (nuevo, propuesto), G-DPA-GEO, G-TENANT |
 
 **Ecosistema:** [modulo-ecossistema-marketplace.md](../product/modulo-ecossistema-marketplace.md) (M27–M30).
 
