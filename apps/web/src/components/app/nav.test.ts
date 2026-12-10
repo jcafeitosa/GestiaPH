@@ -21,6 +21,10 @@ describe("dashboardFor", () => {
     expect(dashboardFor([], true)).toBe("/plataforma");
   });
 
+  test("a platform operator with copropiedad roles still lands on plataforma (CEO 2026-12-10)", () => {
+    expect(dashboardFor(["admin_ph"], true)).toBe("/plataforma");
+  });
+
   test("a user with no visible dashboard falls back to the home route", () => {
     expect(dashboardFor([], false)).toBe("/");
   });

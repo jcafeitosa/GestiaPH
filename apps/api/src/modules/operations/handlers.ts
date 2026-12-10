@@ -195,8 +195,10 @@ export async function handleListCommonAreas(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
+  // CEO decision 2026-12-10: director reads and writes common areas' operations (reservations, tasks).
   const allowed: string[] = [
     Role.ADMIN_PH,
+    Role.DIRECTOR,
     Role.RESIDENTE,
     Role.COPROPIETARIO,
     Role.PORTERIA,
@@ -216,9 +218,12 @@ export async function handleListReservations(
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
   // Residentes and copropietarios have no user→unit link, so a list would expose every unit's reservations.
+  // CEO decision 2026-12-10: director reads all reservations and staff reads them too (read-only).
   const allowed: string[] = [
     Role.ADMIN_PH,
+    Role.DIRECTOR,
     Role.PORTERIA,
+    Role.STAFF,
   ];
   if (!ctxOrErr.roles.some((r) => allowed.includes(r))) {
     return errorResponse("forbiddenRole");
@@ -235,6 +240,7 @@ export async function handleCreateReservation(
 
   const allowed: string[] = [
     Role.ADMIN_PH,
+    Role.DIRECTOR,
     Role.RESIDENTE,
     Role.COPROPIETARIO,
   ];
@@ -314,7 +320,7 @@ export async function handleListWorkTasks(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  const allowed: string[] = [Role.ADMIN_PH, Role.STAFF, Role.PORTERIA];
+  const allowed: string[] = [Role.ADMIN_PH, Role.DIRECTOR, Role.STAFF, Role.PORTERIA];
   if (!ctxOrErr.roles.some((r) => allowed.includes(r))) {
     return errorResponse("forbiddenRole");
   }
@@ -329,7 +335,10 @@ export async function handlePatchWorkTask(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  if (!ctxOrErr.roles.includes(Role.ADMIN_PH) && !ctxOrErr.roles.includes(Role.STAFF)) {
+  // CEO decision 2026-12-10: director updates work tasks. Staff is removed for now: its decision
+  // is "update only its own tasks", but work_task has no assignee column, so no task is its own yet.
+  // Re-enable staff once an assignee exists (needs a migration).
+  if (!hasAnyRole(ctxOrErr.roles, [Role.ADMIN_PH, Role.DIRECTOR])) {
     return errorResponse("forbiddenRole");
   }
 
