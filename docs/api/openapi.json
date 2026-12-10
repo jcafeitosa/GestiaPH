@@ -2099,6 +2099,57 @@
         "x-roles": []
       }
     },
+    "/v1/livekit/webhook": {
+      "post": {
+        "operationId": "postV1LivekitWebhook",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sharedSecret": []
+          }
+        ],
+        "summary": "Receive a signed LiveKit server webhook",
+        "tags": [
+          "calls"
+        ],
+        "x-access": "secret",
+        "x-roles": []
+      }
+    },
     "/v1/me": {
       "get": {
         "operationId": "getV1Me",
