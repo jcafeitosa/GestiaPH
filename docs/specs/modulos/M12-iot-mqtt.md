@@ -35,7 +35,7 @@ Fuentes principales: [modulo-control-acceso-hardware.md](../../product/modulo-co
 | --- | --- | --- | --- | --- |
 | **G-HW-OEM** | `abierto` (D-O3 §3; `en progreso` em critico:34,115,137 vs `abierto` em :89,336; falta lab) | Bloquea escritura/apertura en GA y certificación de OEM | [critico-consolidado.md:34](../../programa/critico-consolidado.md), [judge:32](../../programa/judge-avaliacao-decisoes.md) | Integraciones + CTO |
 | **G-TENANT** | `abierto` (D-O3 §3; `en progreso` em :25,80,109,127 vs `abierto` em :327; falta RLS integrado y prefijo Redis/MQTT) | Bloquea modelo de datos y ACL por tenant | [critico-consolidado.md:21](../../programa/critico-consolidado.md), `:80`, `:127` | CTO |
-| **G-STAGING** | `abierto` | Staging sin listener anónimo y con TLS desde primer deploy nombrado | [critico-consolidado.md:26](../../programa/critico-consolidado.md), [judge:152](../../programa/judge-avaliacao-decisoes.md) | CTO + Ops |
+| **G-STAGING** | `decidido` (definição, 2026-12-10; provisionamento é tarefa PLAT-7 a PLAT-10) | Staging sin listener anónimo y con TLS desde primer deploy nombrado | [critico-consolidado.md:26](../../programa/critico-consolidado.md), [judge:152](../../programa/judge-avaliacao-decisoes.md) | CTO + Ops |
 | **G-OPS** | `abierto` (D-O3 §3; `en progreso` em :33,88,114,136 vs `abierto` em :335; runbook borrador) | Modo degradado y apertura manual cuando el broker cae | [critico-consolidado.md:33](../../programa/critico-consolidado.md), [runbook-porteria-mqtt.md](../../ops/runbook-porteria-mqtt.md) | CMO + Ops |
 | **G-DPA-BIO** | `abierto` | Biometría OFF por defecto; sin activación | [critico-consolidado.md:71](../../programa/critico-consolidado.md) | Legal + CPO |
 | **ADR-001** (RLS multi-tenant) | `accepted` | Fuente de la clave de tenant; no cubre MQTT (ver D-7) | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) | CTO |
@@ -225,7 +225,7 @@ Evidencia: `spec-only`.
 
 **Broker (`infra/mqtt/mosquitto.conf`):**
 
-- `:1` `listener 1883`: sin TLS.
+- `:1` `listener 8883`: TLS (`cafile`/`certfile`/`keyfile`, TLS 1.2+). El listener en texto puro 1883 fue retirado (G-TENANT, PR #101).
 - `:2` `allow_anonymous true`: **viola D5 y ADR-004** (anónimo en prod). Solo válido como scaffold local.
 - `:3` `persistence true`; `:4` `persistence_location /mosquitto/data/`; `:5` `log_dest stdout`.
 - Sin `password_file`, sin `acl_file`.
@@ -234,7 +234,7 @@ Evidencia: `spec-only`.
 
 - `:36` imagen `eclipse-mosquitto:latest` (no pinada).
 - `:38` monta `./infra/mqtt/mosquitto.conf` en modo solo lectura.
-- `:41` publica `127.0.0.1:1883:1883` (solo local en host). Mitigación parcial del anónimo.
+- `:41` publica `127.0.0.1:8883:8883` (solo local en host, TLS). Anónimo denegado en el broker.
 - `:61` `MQTT_BROKER` en el servicio `api`, sin consumo en código (ver abajo).
 
 **API y dominio:**

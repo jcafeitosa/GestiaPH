@@ -107,6 +107,14 @@ export const env = {
   get SEED_DEV_PASSWORD(): string | undefined {
     return process.env.SEED_DEV_PASSWORD;
   },
+  /** LiveKit server URL and keys as a plain record; loadLiveKitConfig takes it as an injectable source (ADR-028). */
+  get LIVEKIT() {
+    return {
+      LIVEKIT_URL: process.env.LIVEKIT_URL,
+      LIVEKIT_API_KEY: process.env.LIVEKIT_API_KEY,
+      LIVEKIT_API_SECRET: process.env.LIVEKIT_API_SECRET,
+    };
+  },
   /** Wompi keys and mode as a plain record; loadWompiConfigFromEnv takes it as an injectable source. */
   get WOMPI() {
     return {

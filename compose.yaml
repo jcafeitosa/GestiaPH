@@ -5,7 +5,7 @@ x-api-build: &api-build
   context: .
   dockerfile: apps/api/Dockerfile
 
-x-database-url: &database-url ${DATABASE_URL:-postgres://${POSTGRES_USER:-gestiaph}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
+x-database-url: &database-url ${DATABASE_URL:-postgres://gestiaph_owner:${POSTGRES_OWNER_PASSWORD:?set POSTGRES_OWNER_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
 
 services:
   db:
@@ -14,8 +14,11 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-gestiaph}
       POSTGRES_USER: ${POSTGRES_USER:-gestiaph}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_OWNER_PASSWORD: ${POSTGRES_OWNER_PASSWORD:?set POSTGRES_OWNER_PASSWORD}
     volumes:
       - db-data:/var/lib/postgresql
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+      - ./infra/postgres/sql:/opt/gestiaph/sql:ro
     ports:
       - "127.0.0.1:5432:5432"
     healthcheck:
@@ -68,6 +71,9 @@ services:
       GMAIL_USER: ${GMAIL_USER:-}
       GMAIL_APP_PASSWORD: ${GMAIL_APP_PASSWORD:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
       WOMPI_ENV: ${WOMPI_ENV:?set WOMPI_ENV to sandbox or production}
       WOMPI_PUBLIC_KEY: ${WOMPI_PUBLIC_KEY:-}
       WOMPI_PRIVATE_KEY: ${WOMPI_PRIVATE_KEY:-}
@@ -88,6 +94,21 @@ services:
       start_period: 15s
     networks: [app]
 
+  livekit:
+    # Real-time media (ADR-028). Pinned to the newest stable tag seen on Docker Hub (2026-10-26 snapshot); re-verify before bumping.
+    image: livekit/livekit-server:v1.13.11
+    command: ["--config", "/etc/livekit/livekit.yaml"]
+    environment:
+      # Empty keys make the server refuse to start, so an unset dev key fails loudly at `up`, not at config parse (CI config check).
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-}: ${LIVEKIT_API_SECRET:-}"
+    volumes:
+      - ./infra/livekit/livekit.yaml:/etc/livekit/livekit.yaml:ro
+    ports:
+      - "127.0.0.1:7880:7880"   # signaling (HTTP/WS), proxied to wss in production
+      - "127.0.0.1:7881:7881"   # RTC over TCP fallback
+      - "127.0.0.1:50000-50100:50000-50100/udp"  # RTC media (local dev range)
+    networks: [app]
+
   web:
     build:
       context: .
@@ -99,6 +120,22 @@ services:
       - "127.0.0.1:${WEB_PORT:-8080}:80"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/health >/dev/null"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    networks: [app]
+
+  site:
+    build:
+      context: .
+      dockerfile: apps/marketing/Dockerfile
+      args:
+        PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://localhost:4321}
+        PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:8080}
+    ports:
+      - "127.0.0.1:${SITE_PORT:-4321}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null"]
       interval: 30s
       timeout: 3s
       retries: 3

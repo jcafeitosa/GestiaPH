@@ -5,6 +5,9 @@
 
 export const Role = {
   PLATFORM_OPERATOR: "platform_operator",
+  PLATFORM_SUPPORT: "platform_support",
+  PLATFORM_FINANCE: "platform_finance",
+  PLATFORM_COMPLIANCE: "platform_compliance",
   DIRECTOR: "director",
   ADMIN_PH: "admin_ph",
   ACCOUNTANT: "accountant",
@@ -36,6 +39,9 @@ export const ROLE_LABEL_ES_CO: Record<RoleId, string> = {
   staff: "Personal",
   residente: "Residente",
   copropietario: "Copropietario",
+  platform_support: "Soporte de plataforma",
+  platform_finance: "Finanzas de plataforma",
+  platform_compliance: "Cumplimiento de plataforma",
 };
 
 /** DB-D / council shell (M14 + M32 + M36). */
