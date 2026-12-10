@@ -766,7 +766,7 @@ export const accessAuditLog = pgTable(
     index("access_audit_log_coproperty_occurred_idx").on(t.copropertyId, t.occurredAt),
     check(
       "access_audit_log_action_check",
-      sql`${t.action} in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open')`,
+      sql`${t.action} in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open','vendor.bid.unseal_failed')`,
     ),
     copropertyIsolation("access_audit_log_tenant_isolation", t.copropertyId),
   ],
@@ -1294,6 +1294,24 @@ export const bidOpeningApprovals = pgTable(
     copropertyIsolation("bid_opening_approvals_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
+
+/**
+ * Key-check value per bid-seal master version (spec M43 §5, CISO M3 §2). One row per version, written at the first boot
+ * that sees the version and compared on every later boot (assertSealKeyring). The value is an HMAC of the master, not
+ * the master: it identifies the key without revealing it. Global (no coproperty_id): the keys are not tenant data.
+ */
+export const vendorBidSealKeys = pgTable(
+  "vendor_bid_seal_keys",
+  {
+    keyVersion: integer("key_version").primaryKey(),
+    keyCheck: text("key_check").notNull(),
+    registeredAt: timestamp("registered_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check("vendor_bid_seal_keys_version_check", sql`${t.keyVersion} >= 1`),
+    check("vendor_bid_seal_keys_check_format", sql`${t.keyCheck} ~ '^[0-9a-f]{32}$'`),
+  ],
+);
 
 // M70 fatia 2b (pre-prod): un NAS por fila, ligado a una copropiedad. La API key de FreeRADIUS se guarda solo como
 // SHA-256 (alta entropía, sin sal necesaria). El secreto RADIUS del NAS debe ser recuperable por el protocolo, así

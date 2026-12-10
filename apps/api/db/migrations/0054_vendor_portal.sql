@@ -124,10 +124,23 @@ GRANT SELECT, INSERT ON "vendor_bids", "bid_openings" TO gestiaph_app;--> statem
 GRANT SELECT, INSERT, DELETE ON "bid_opening_approvals" TO gestiaph_app;--> statement-breakpoint
 REVOKE UPDATE, DELETE ON "vendor_bids", "bid_openings" FROM gestiaph_app;--> statement-breakpoint
 -- Vendor-portal actions in the access audit trail (tenant/audit.ts). The token and contact data never go in it.
+-- vendor.bid.unseal_failed: a countersignature refused by the integrity check (vendor-bid-seal.ts).
 ALTER TABLE "access_audit_log" DROP CONSTRAINT "access_audit_log_action_check";--> statement-breakpoint
-ALTER TABLE "access_audit_log" ADD CONSTRAINT "access_audit_log_action_check" CHECK ("access_audit_log"."action" in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open'));--> statement-breakpoint
+ALTER TABLE "access_audit_log" ADD CONSTRAINT "access_audit_log_action_check" CHECK ("access_audit_log"."action" in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open','vendor.bid.unseal_failed'));--> statement-breakpoint
 -- Public quotas (security/public-rate-limit.ts) share rate_limit with Better Auth. UNIQUE(key) makes the counter upsert
 -- race-safe. Duplicates left by the old non-unique index are removed first, keeping the newest counter per key.
 DELETE FROM "rate_limit" AS a USING "rate_limit" AS b WHERE a."key" = b."key" AND (a."last_request" < b."last_request" OR (a."last_request" = b."last_request" AND a."id" < b."id"));--> statement-breakpoint
 DROP INDEX IF EXISTS "rate_limit_key_idx";--> statement-breakpoint
 ALTER TABLE "rate_limit" ADD CONSTRAINT "rate_limit_key_unique" UNIQUE("key");
+--> statement-breakpoint
+-- Global key-check table (no coproperty_id, no RLS): the app reads a version's check at boot and registers a new one.
+-- Rows are never updated or deleted: a version's check is fixed once registered (assertSealKeyring, vendor-bid-seal-keys.ts).
+CREATE TABLE "vendor_bid_seal_keys" (
+	"key_version" integer PRIMARY KEY NOT NULL,
+	"key_check" text NOT NULL,
+	"registered_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "vendor_bid_seal_keys_version_check" CHECK ("vendor_bid_seal_keys"."key_version" >= 1),
+	CONSTRAINT "vendor_bid_seal_keys_check_format" CHECK ("vendor_bid_seal_keys"."key_check" ~ '^[0-9a-f]{32}$')
+);
+--> statement-breakpoint
+GRANT SELECT, INSERT ON "vendor_bid_seal_keys" TO gestiaph_app;

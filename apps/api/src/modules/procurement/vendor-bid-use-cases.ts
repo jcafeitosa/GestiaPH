@@ -17,7 +17,7 @@ import {
   VENDOR_COUNTRY_CODE,
   VENDOR_CURRENCY,
 } from "./vendor-bid-domain.ts";
-import { openBidPayload, sealBidPayload, type BidSealKeyring } from "./vendor-bid-seal.ts";
+import { BidSealError, openBidPayload, sealBidPayload, type BidSealKeyring } from "./vendor-bid-seal.ts";
 import type {
   BidRecord,
   DomainEvent,
@@ -68,6 +68,7 @@ export const MESSAGES = {
   invalidOpenerRole: "El rol para abrir debe ser presidente o secretario del consejo.",
   bidUnsealFailed:
     "No se pudo abrir la propuesta: la verificación de integridad falló. La propuesta sigue sellada; avisa al administrador.",
+  sealUnavailable: "El cifrado de propuestas no está configurado. Avisa al administrador.",
 } as const;
 
 /** Maps the persisted record to the shape the pure domain rules read (snake_case, see vendor-bid-domain.ts). */
@@ -246,8 +247,12 @@ export type SubmitBidInput = {
   amountMinor: unknown;
   documentRef: unknown;
   now: Date;
-  /** Master keys for sealing the payload (CISO M3 §2). The clear amount is sealed here, before the repository. */
-  keyring: BidSealKeyring;
+  /**
+   * Master keys for sealing the payload (CISO M3 §2), loaded lazily: only after the token and the invitation are known to
+   * be usable. An anonymous caller with a dead or unknown link never reaches the seal configuration, so it cannot probe
+   * it. A BidSealError from the loader answers 500 vendor_bid_seal_unavailable (nothing is stored).
+   */
+  keyring: () => BidSealKeyring;
 };
 
 /**
@@ -279,10 +284,18 @@ export async function submitBid(repo: VendorBidRepository, input: SubmitBidInput
   if (state !== "ok") return fail(404, "bid_not_found", MESSAGES.bidNotFound);
   if (isBidClosed(invitation.closesAt, input.now)) return fail(410, "bid_closed", MESSAGES.bidClosed);
 
+  let keyring: BidSealKeyring;
+  try {
+    keyring = input.keyring();
+  } catch (err) {
+    if (err instanceof BidSealError) return fail(500, "vendor_bid_seal_unavailable", MESSAGES.sealUnavailable);
+    throw err;
+  }
+
   const bidId = randomUUID();
   // Sealed before the repository is called: the port and the table only ever see the ciphertext (RN-2).
   const sealed = sealBidPayload(
-    input.keyring,
+    keyring,
     { copropertyId: invitation.copropertyId, invitationId: invitation.id, bidId },
     { amount_minor: input.amountMinor, currency: VENDOR_CURRENCY, document_ref: documentRef },
   );
@@ -431,12 +444,20 @@ export type CountersignOpeningInput = {
  */
 function revealSealedBid(keyring: BidSealKeyring): (sealed: SealedBidRow) => RevealedBidPayload {
   return (sealed) => {
-    const payload = openBidPayload(
-      keyring,
-      { copropertyId: sealed.copropertyId, invitationId: sealed.invitationId, bidId: sealed.id },
-      { ciphertext: sealed.sealedPayloadEnc, keyVersion: sealed.keyVersion },
-    );
-    return { amountMinor: payload.amount_minor, currency: payload.currency, documentRef: payload.document_ref };
+    try {
+      const payload = openBidPayload(
+        keyring,
+        { copropertyId: sealed.copropertyId, invitationId: sealed.invitationId, bidId: sealed.id },
+        { ciphertext: sealed.sealedPayloadEnc, keyVersion: sealed.keyVersion },
+      );
+      return { amountMinor: payload.amount_minor, currency: payload.currency, documentRef: payload.document_ref };
+    } catch (err) {
+      // The warning carries the reason and the bid id only: never the payload, the ciphertext or the key.
+      if (err instanceof BidSealError) {
+        console.warn("vendor_bid_unseal_failed", { reason: err.reason, bidId: sealed.id });
+      }
+      throw err;
+    }
   };
 }
 

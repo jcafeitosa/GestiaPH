@@ -9,7 +9,7 @@
 //     bid_opening_approvals, and the countersignature by the FK in bid_openings.
 // Atomic methods receive the domain events and the audit entry, and write both only when the state change succeeds
 // (outbox and audit in the same transaction).
-import { isBidClosed, OPENING_ROLES } from "./vendor-bid-domain.ts";
+import { isBidClosed, OPENING_ROLES, VENDOR_COUNTRY_CODE } from "./vendor-bid-domain.ts";
 
 /**
  * Event topics (ADR-020 §2 `<contexto>.<agregado>.<fato>.v<n>`). The spec's three-segment names were respelled because
@@ -31,7 +31,9 @@ export type VendorAuditAction =
   | "vendor.invitation.create"
   | "vendor.bid.submit"
   | "vendor.bid.open_request"
-  | "vendor.bid.open";
+  | "vendor.bid.open"
+  /** A countersignature refused because the sealed payload did not open. The bid stays sealed (no amount in the row). */
+  | "vendor.bid.unseal_failed";
 
 /**
  * One audit row, written in the same transaction as the state change. Carries no token, no contact data, no amount and
@@ -419,6 +421,7 @@ export class InMemoryVendorBidRepository implements VendorBidRepository {
     try {
       revealed = input.unseal(clone(bid));
     } catch {
+      this.auditTrail.push({ ...unsealFailedAudit(input.tenant) });
       return { kind: "unseal_failed" };
     }
 
@@ -453,6 +456,16 @@ export class InMemoryVendorBidRepository implements VendorBidRepository {
  * role must differ from A's (D-3). B's role is the one of his that differs from A's; if he holds only A's role, the
  * outcome is dual_approval_required (same role twice), and if he holds none, opener_not_member.
  */
+/** The audit row for a refused countersignature whose sealed payload did not open (both repositories write it). */
+export function unsealFailedAudit(tenant: TenantRef): VendorAuditEntry {
+  return {
+    action: "vendor.bid.unseal_failed",
+    userId: tenant.userId,
+    copropertyId: tenant.copropertyId,
+    countryCode: VENDOR_COUNTRY_CODE,
+  };
+}
+
 export function countersignDecision(
   approval: { openerUserId: string; openerRole: string },
   countersignerUserId: string,

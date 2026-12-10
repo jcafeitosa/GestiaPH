@@ -68,7 +68,7 @@ function submitInput(
     amountMinor: AMOUNT_MINOR,
     documentRef: "COT-2026-014-A",
     now,
-    keyring: KEYRING,
+    keyring: () => KEYRING,
     ...overrides,
   };
 }

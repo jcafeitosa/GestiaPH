@@ -1,10 +1,12 @@
 // M43 sealed bid payload (CISO M3 §2): AES-256-GCM, per-tenant HKDF keys, AAD binding, key rotation, fail-closed keys.
 // Pure tests (no database). The database-level guarantees are in vendor-bid-seal-db.test.ts.
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { redactForLog } from "../../observability/redact.ts";
 import { handleSubmitVendorBid, type VendorPortalDeps } from "./handlers.ts";
+import { assertSealKeyring, type SealKeyStore } from "./vendor-bid-seal-keys.ts";
 import {
   BidSealError,
+  keyCheckValue,
   loadBidSealKeyring,
   openBidPayload,
   sealBidPayload,
@@ -188,9 +190,52 @@ describe("master key loading fails closed outside development and test", () => {
     expect(() => loadBidSealKeyring({}, "")).toThrow(BidSealError);
   });
 
-  test("development and test use the fixed development key when none is configured", () => {
-    expect(loadBidSealKeyring({}, "development").currentVersion).toBe(1);
-    expect(loadBidSealKeyring({}, "test").masters.get(1)!.length).toBe(32);
+  test("development and test use the fixed development key only when it is opted in", () => {
+    expect(loadBidSealKeyring({ VENDOR_BID_SEAL_ALLOW_DEV_KEY: "1" }, "development").currentVersion).toBe(1);
+    expect(loadBidSealKeyring({ VENDOR_BID_SEAL_ALLOW_DEV_KEY: "1" }, "test").masters.get(1)!.length).toBe(32);
+  });
+
+  test("NODE_ENV=development or test alone does not enable the development key (key_missing)", () => {
+    for (const nodeEnv of ["development", "test"]) {
+      for (const source of [{}, { VENDOR_BID_SEAL_ALLOW_DEV_KEY: "0" }, { VENDOR_BID_SEAL_ALLOW_DEV_KEY: "true" }]) {
+        expect(() => loadBidSealKeyring(source, nodeEnv)).toThrow(BidSealError);
+        try {
+          loadBidSealKeyring(source, nodeEnv);
+        } catch (err) {
+          expect((err as BidSealError).reason).toBe("key_missing");
+        }
+      }
+    }
+  });
+
+  test("the opt-in is refused on production-like hosts (dev_key_refused), and a configured key wins over it", () => {
+    for (const nodeEnv of ["production", "staging", ""]) {
+      try {
+        loadBidSealKeyring({ VENDOR_BID_SEAL_ALLOW_DEV_KEY: "1" }, nodeEnv);
+        throw new Error("expected a failure");
+      } catch (err) {
+        expect((err as BidSealError).reason).toBe("dev_key_refused");
+      }
+    }
+    const configured = loadBidSealKeyring({ VENDOR_BID_SEAL_KEY: FIXTURE_MASTER_KEY_V1, VENDOR_BID_SEAL_ALLOW_DEV_KEY: "1" }, "production");
+    expect(configured.masters.get(1)!.equals(Buffer.alloc(32, 7))).toBe(true);
+  });
+
+  test("the master key is checked against strict base64 before its length (a lenient decoder would accept this one)", () => {
+    // 43 valid characters and one "!": Buffer.from(..., "base64") skips the "!" and still yields 32 bytes.
+    const lenient = Buffer.alloc(32, 7).toString("base64").slice(0, 43) + "!";
+    expect(Buffer.from(lenient, "base64").length).toBe(32);
+    expect(() => loadBidSealKeyring({ VENDOR_BID_SEAL_KEY: lenient }, "production")).toThrow(BidSealError);
+    try {
+      loadBidSealKeyring({ VENDOR_BID_SEAL_KEY: lenient }, "production");
+    } catch (err) {
+      expect((err as BidSealError).reason).toBe("key_invalid");
+    }
+    // Unpadded or misplaced padding is refused too; the canonical form still loads.
+    for (const bad of [Buffer.alloc(32, 7).toString("base64").replace(/=+$/, ""), "AAAA=AAA", "a b"]) {
+      expect(() => loadBidSealKeyring({ VENDOR_BID_SEAL_KEY: bad }, "production")).toThrow(BidSealError);
+    }
+    expect(loadBidSealKeyring({ VENDOR_BID_SEAL_KEY: FIXTURE_MASTER_KEY_V1 }, "production").currentVersion).toBe(1);
   });
 
   test("a key that is not 32 bytes, a bad version or a duplicate retired version is key_invalid", () => {
@@ -278,7 +323,7 @@ describe("countersignature refuses a payload that does not open", () => {
       amountMinor: CANARY_AMOUNT,
       documentRef: CANARY_DOCUMENT,
       now,
-      keyring,
+      keyring: () => keyring,
     });
     if (!bid.ok) throw new Error(bid.message);
     const requested = await requestBidOpening(repo, {
@@ -345,5 +390,186 @@ describe("redaction: sealed fields never reach a log", () => {
     expect(text).not.toContain(String(CANARY_AMOUNT));
     expect(text).not.toContain(CANARY_DOCUMENT);
     expect(text).not.toContain("v1:");
+  });
+});
+
+describe("key-check registry: a master is verified against the value registered for its version", () => {
+  /** In-memory store with the same contract as the table (a version's check is written once). */
+  function memoryStore(initial: Record<number, string> = {}) {
+    const rows = new Map<number, string>(Object.entries(initial).map(([k, v]) => [Number(k), v]));
+    const store: SealKeyStore = {
+      async readCheck(version) {
+        return rows.get(version) ?? null;
+      },
+      async registerCheck(version, check) {
+        if (!rows.has(version)) rows.set(version, check);
+      },
+    };
+    return { store, rows };
+  }
+  const v1 = () => testBidSealKeyring();
+
+  test("the first boot registers the check of each version; a second boot with the same master passes", async () => {
+    const { store, rows } = memoryStore();
+    await assertSealKeyring(v1(), store);
+    expect(rows.get(1)).toBe(keyCheckValue(Buffer.alloc(32, 7), 1));
+    expect(rows.get(1)).toMatch(/^[0-9a-f]{32}$/);
+    await expect(assertSealKeyring(v1(), store)).resolves.toBeUndefined();
+  });
+
+  test("a different master under a registered version fails with key_check_mismatch (caught at boot)", async () => {
+    const { store } = memoryStore({ 1: keyCheckValue(Buffer.alloc(32, 7), 1) });
+    const wrong = loadBidSealKeyring({ VENDOR_BID_SEAL_KEY: Buffer.alloc(32, 9).toString("base64") }, "production");
+    try {
+      await assertSealKeyring(wrong, store);
+      throw new Error("expected a failure");
+    } catch (err) {
+      expect((err as BidSealError).reason).toBe("key_check_mismatch");
+    }
+  });
+
+  test("the check is per version: the same master at another version does not match the registered one", () => {
+    expect(keyCheckValue(Buffer.alloc(32, 7), 1)).not.toBe(keyCheckValue(Buffer.alloc(32, 7), 2));
+  });
+
+  test("a retired master kept in the keyring still verifies its own version", async () => {
+    const { store } = memoryStore({ 1: keyCheckValue(Buffer.alloc(32, 7), 1) });
+    const rotated = loadBidSealKeyring(
+      {
+        VENDOR_BID_SEAL_KEY: Buffer.alloc(32, 9).toString("base64"),
+        VENDOR_BID_SEAL_KEY_VERSION: "2",
+        VENDOR_BID_SEAL_RETIRED_KEYS: `1:${FIXTURE_MASTER_KEY_V1}`,
+      },
+      "production",
+    );
+    await expect(assertSealKeyring(rotated, store)).resolves.toBeUndefined();
+  });
+});
+
+describe("the seal keyring is loaded only for a usable link (fix 6)", () => {
+  const broken = () => {
+    throw new BidSealError("key_missing");
+  };
+
+  test("an unknown, used or closed link never reaches the keyring: 404, 409 and 410 as before", async () => {
+    const repo = new InMemoryVendorBidRepository();
+    const issued = await issueInvitation(repo, {
+      actor: { kind: "human", role: "admin_ph", userId: "user-admin-0001" },
+      copropertyId: COPROPERTY,
+      scopeTitle: "Mantenimiento",
+      contactEmail: "contacto@proveedor.test",
+      closesAt: new Date("2026-12-31T23:00:00Z"),
+      now: new Date("2026-12-10T12:00:00Z"),
+    });
+    if (!issued.ok) throw new Error(issued.message);
+    let calls = 0;
+    const keyring = () => {
+      calls++;
+      return broken();
+    };
+    const post = (token: string) =>
+      handleSubmitVendorBid(
+        new Request("http://localhost/v1/public/vendor-bids/submit", {
+          method: "POST",
+          headers: { "content-type": "application/json", "idempotency-key": "idem-key-0001", "x-vendor-token": token, "x-real-ip": "203.0.113.7" },
+          body: JSON.stringify({ amount_minor: 1000, document_ref: "COT-1" }),
+        }),
+        { repo, consumeQuota: async () => true, now: () => new Date("2026-12-10T12:00:00Z"), keyring },
+      );
+
+    expect((await post("no-such-token-value")).status).toBe(404);
+    expect(calls).toBe(0);
+
+    // Used link: consume it with a working keyring first, then probe it with the broken one.
+    const working = { repo, consumeQuota: async () => true, now: () => new Date("2026-12-10T12:00:00Z"), keyring: () => testBidSealKeyring() };
+    const first = await handleSubmitVendorBid(
+      new Request("http://localhost/v1/public/vendor-bids/submit", {
+        method: "POST",
+        headers: { "content-type": "application/json", "idempotency-key": "idem-key-0002", "x-vendor-token": issued.value.token, "x-real-ip": "203.0.113.7" },
+        body: JSON.stringify({ amount_minor: 1000, document_ref: "COT-1" }),
+      }),
+      working,
+    );
+    expect(first.status).toBe(201);
+    const used = await post(issued.value.token);
+    expect(used.status).toBe(409);
+    expect(calls).toBe(0);
+  });
+
+  test("a live link with a broken seal configuration answers 500 vendor_bid_seal_unavailable and logs the reason", async () => {
+    const repo = new InMemoryVendorBidRepository();
+    const issued = await issueInvitation(repo, {
+      actor: { kind: "human", role: "admin_ph", userId: "user-admin-0001" },
+      copropertyId: COPROPERTY,
+      scopeTitle: "Mantenimiento",
+      contactEmail: "contacto@proveedor.test",
+      closesAt: new Date("2026-12-31T23:00:00Z"),
+      now: new Date("2026-12-10T12:00:00Z"),
+    });
+    if (!issued.ok) throw new Error(issued.message);
+    const errors: unknown[][] = [];
+    const spy = spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+      errors.push(args);
+    });
+    try {
+      const res = await handleSubmitVendorBid(
+        new Request("http://localhost/v1/public/vendor-bids/submit", {
+          method: "POST",
+          headers: { "content-type": "application/json", "idempotency-key": "idem-key-0003", "x-vendor-token": issued.value.token, "x-real-ip": "203.0.113.7" },
+          body: JSON.stringify({ amount_minor: 1000, document_ref: "COT-1" }),
+        }),
+        { repo, consumeQuota: async () => true, now: () => new Date("2026-12-10T12:00:00Z"), keyring: () => { throw new BidSealError("key_missing"); } },
+      );
+      expect(res.status).toBe(500);
+      expect(await res.json()).toMatchObject({ error: "vendor_bid_seal_unavailable" });
+      expect(errors).toEqual([["vendor_bid_seal_unavailable", { reason: "key_missing" }]]);
+      expect(repo.bids.size).toBe(0);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe("unseal failure: structured warning and refusal audit (fix 4)", () => {
+  const admin: Actor = { kind: "human", role: "admin_ph", userId: "user-admin-0001" };
+  const presidente: Actor = { kind: "human", role: "presidente_consejo", userId: "user-pres-0001" };
+  const secretario: Actor = { kind: "human", role: "secretario_consejo", userId: "user-sec-0002" };
+  const now = new Date("2026-12-10T12:00:00Z");
+
+  test("a tampered row logs vendor_bid_unseal_failed with reason and bid id, never the payload or ciphertext", async () => {
+    const repo = new InMemoryVendorBidRepository();
+    repo.grantMembership(COPROPERTY, presidente.userId, ["presidente_consejo"]);
+    repo.grantMembership(COPROPERTY, secretario.userId, ["secretario_consejo"]);
+    const issued = await issueInvitation(repo, { actor: admin, copropertyId: COPROPERTY, scopeTitle: "M", contactEmail: "contacto@proveedor.test", closesAt: new Date("2026-12-31T23:00:00Z"), now });
+    if (!issued.ok) throw new Error(issued.message);
+    const keyring = testBidSealKeyring();
+    const bid = await submitBid(repo, { token: issued.value.token, idempotencyKey: "idem-key-0004", amountMinor: CANARY_AMOUNT, documentRef: CANARY_DOCUMENT, now, keyring: () => keyring });
+    if (!bid.ok) throw new Error(bid.message);
+    await requestBidOpening(repo, { actor: presidente, copropertyId: COPROPERTY, bidId: bid.value.id, heldRoles: ["presidente_consejo"], idempotencyKey: "open-key-0004", now });
+    const row = repo.bids.get(bid.value.id)!;
+    const ciphertext = flipSegment(row.sealedPayloadEnc, 3);
+    row.sealedPayloadEnc = ciphertext;
+
+    const logged: unknown[][] = [];
+    const spy = spyOn(console, "warn").mockImplementation((...args: unknown[]) => {
+      logged.push(args);
+    });
+    try {
+      const result = await countersignBidOpening(repo, { actor: secretario, copropertyId: COPROPERTY, bidId: bid.value.id, now, keyring });
+      expect(result).toMatchObject({ ok: false, status: 500, error: "bid_unseal_failed" });
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(logged).toEqual([["vendor_bid_unseal_failed", { reason: "integrity_failed", bidId: bid.value.id }]]);
+    const text = JSON.stringify(logged);
+    expect(text).not.toContain(ciphertext);
+    expect(text).not.toContain(String(CANARY_AMOUNT));
+    expect(text).not.toContain(CANARY_DOCUMENT);
+    // The refusal is audited, and the approval stays pending.
+    expect(repo.auditTrail.filter((item) => item.action === "vendor.bid.unseal_failed")).toEqual([
+      { action: "vendor.bid.unseal_failed", userId: secretario.userId, copropertyId: COPROPERTY, countryCode: "CO" },
+    ]);
+    expect(repo.approvals.has(bid.value.id)).toBe(true);
   });
 });

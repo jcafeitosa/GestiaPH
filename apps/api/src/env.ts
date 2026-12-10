@@ -15,7 +15,8 @@
 // PORT (3000) -> index.ts
 // GESTIAPH_VERSION (0.1.0) -> health.ts
 // SEED_DEV_PASSWORD (required by seed, >= 12 chars) -> db/seed.ts
-// VENDOR_BID_SEAL_KEY (required outside development/test), VENDOR_BID_SEAL_KEY_VERSION (1), VENDOR_BID_SEAL_RETIRED_KEYS (empty)
+// VENDOR_BID_SEAL_KEY (required outside development/test), VENDOR_BID_SEAL_KEY_VERSION (1), VENDOR_BID_SEAL_RETIRED_KEYS (empty),
+//   VENDOR_BID_SEAL_ALLOW_DEV_KEY (off; "1" opts in to the development key, honoured only under development/test)
 //   -> modules/procurement/vendor-bid-seal.ts (sealed M43 bids; never in the database or the repository)
 // WOMPI_ENV, WOMPI_PUBLIC_KEY, WOMPI_PRIVATE_KEY, WOMPI_INTEGRITY_SECRET, WOMPI_EVENTS_SECRET (unset = Wompi off) -> wompi/config.ts
 //
@@ -163,6 +164,7 @@ export const env = {
       VENDOR_BID_SEAL_KEY: process.env.VENDOR_BID_SEAL_KEY,
       VENDOR_BID_SEAL_KEY_VERSION: process.env.VENDOR_BID_SEAL_KEY_VERSION,
       VENDOR_BID_SEAL_RETIRED_KEYS: process.env.VENDOR_BID_SEAL_RETIRED_KEYS,
+      VENDOR_BID_SEAL_ALLOW_DEV_KEY: process.env.VENDOR_BID_SEAL_ALLOW_DEV_KEY,
     };
   },
   /** Wompi keys and mode as a plain record; loadWompiConfigFromEnv takes it as an injectable source. */

@@ -57,3 +57,29 @@ export const vendorBidPendingOpeningSchema = z.object({
 export const vendorBidsListSchema = z.object({
   items: z.array(z.union([vendorBidOpenedSchema, vendorBidPendingOpeningSchema])),
 });
+
+/** Body of POST /v1/public/vendor-bids/submit (X-Vendor-Token, Idempotency-Key). Whole minor units; validated by the use case. */
+export const vendorBidSubmitBodySchema = z.object({
+  amount_minor: z.number().int(),
+  document_ref: z.string(),
+});
+
+/** Response of POST /v1/public/vendor-bids/submit. The sealed payload is never returned. */
+export const vendorBidSubmittedSchema = z.object({
+  id: z.string().uuid(),
+  submitted_at: z.string(),
+});
+
+/** Response of GET /v1/public/vendor-bids/lookup (X-Vendor-Token): the scope and the closing date only. */
+export const vendorInvitationPublicSchema = z.object({
+  scope_title: z.string(),
+  closes_at: z.string(),
+});
+
+/** Query of GET /v1/public/vendor-bids/lookup: none. Strict, so an unexpected parameter is visible in the spec. */
+export const vendorNoQuerySchema = z.object({}).strict();
+
+/** Query of GET /v1/vendor-bids: status selects the opened list (default) or the pending openings. */
+export const vendorBidsListQuerySchema = z.object({
+  status: z.enum(["opened", "pending_opening"]).optional(),
+});

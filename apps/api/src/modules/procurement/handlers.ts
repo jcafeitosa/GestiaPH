@@ -78,6 +78,22 @@ function sealKeyringOrFailure(deps: VendorPortalDeps): BidSealKeyring | Response
   }
 }
 
+/**
+ * Lazy keyring for the submit route: the use case calls it only after the token and the invitation are usable (fix 6),
+ * so a seal configuration error is never visible to a caller without a live link. The failure is logged here and
+ * answered as vendor_bid_seal_unavailable by the use case.
+ */
+function lazySealKeyring(deps: VendorPortalDeps): () => BidSealKeyring {
+  return () => {
+    try {
+      return deps.keyring();
+    } catch (err) {
+      if (err instanceof BidSealError) console.error("vendor_bid_seal_unavailable", { reason: err.reason });
+      throw err;
+    }
+  };
+}
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_TOKEN_LENGTH = 256;
 
@@ -241,15 +257,13 @@ export async function handleSubmitVendorBid(
   const body = await readJsonObject(request);
   if (!body) return Response.json({ error: "invalid_body", message: "El cuerpo debe ser un objeto JSON." }, { status: 400 });
 
-  const keyring = sealKeyringOrFailure(deps);
-  if (keyring instanceof Response) return keyring;
   const result = await submitBid(deps.repo, {
     token,
     idempotencyKey: request.headers.get("idempotency-key"),
     amountMinor: body.amount_minor,
     documentRef: body.document_ref,
     now: deps.now(),
-    keyring,
+    keyring: lazySealKeyring(deps),
   });
   if (!result.ok) return failure(result);
   return Response.json(

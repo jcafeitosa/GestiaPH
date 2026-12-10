@@ -21,6 +21,7 @@ import { withUserContext, type DbTx } from "../../tenant/rls.ts";
 import { checkBidOpening, isBidClosed, VENDOR_ANONYMOUS_USER, VENDOR_COUNTRY_CODE } from "./vendor-bid-domain.ts";
 import {
   countersignDecision,
+  unsealFailedAudit,
   type BidRecord,
   type CountersignInput,
   type CountersignOutcome,
@@ -85,6 +86,30 @@ async function setTokenHash(tx: DbTx, tokenHash: string): Promise<void> {
 
 async function setCountersignBid(tx: DbTx, bidId: string): Promise<void> {
   await tx.execute(sql`select set_config(${COUNTERSIGN_BID_SETTING}, ${bidId}, true)`);
+}
+
+/**
+ * Reads the sealed row of one bid for the countersignature. The GUC opens the restrictive policy for this bid only, and
+ * it is cleared right after the read (set to '', which the policy reads as no bid), so the rest of the transaction runs
+ * without it. A foreign-tenant bid id in the GUC still reads nothing: the tenant policy requires the coproperty.
+ */
+export async function readSealedRow(tx: DbTx, copropertyId: string, bidId: string) {
+  await setCountersignBid(tx, bidId);
+  const [sealed] = await tx
+    .select({
+      id: vendorBids.id,
+      copropertyId: vendorBids.copropertyId,
+      invitationId: vendorBids.invitationId,
+      sealedPayloadEnc: vendorBids.sealedPayloadEnc,
+      keyVersion: vendorBids.keyVersion,
+      idempotencyKey: vendorBids.idempotencyKey,
+      submittedAt: vendorBids.submittedAt,
+    })
+    .from(vendorBids)
+    .where(and(eq(vendorBids.id, bidId), eq(vendorBids.copropertyId, copropertyId)))
+    .limit(1);
+  await setCountersignBid(tx, "");
+  return sealed;
 }
 
 async function setCopropertyScope(tx: DbTx, copropertyId: string): Promise<void> {
@@ -475,20 +500,7 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
 
           // The sealed row is hidden from every session until a bid_openings row exists. This transaction, having
           // consumed the approval and checked both openers, opens the policy for this one bid and reads it.
-          await setCountersignBid(sub, input.bidId);
-          const [sealed] = await sub
-            .select({
-              id: vendorBids.id,
-              copropertyId: vendorBids.copropertyId,
-              invitationId: vendorBids.invitationId,
-              sealedPayloadEnc: vendorBids.sealedPayloadEnc,
-              keyVersion: vendorBids.keyVersion,
-              idempotencyKey: vendorBids.idempotencyKey,
-              submittedAt: vendorBids.submittedAt,
-            })
-            .from(vendorBids)
-            .where(and(eq(vendorBids.id, input.bidId), eq(vendorBids.copropertyId, tenant.copropertyId)))
-            .limit(1);
+          const sealed = await readSealedRow(sub, tenant.copropertyId, input.bidId);
           if (!sealed) throw new CountersignRefused("not_requested");
           let revealed: RevealedBidPayload;
           try {
@@ -516,7 +528,11 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
           await appendAudit(sub, audit);
         });
       } catch (err) {
-        if (err instanceof CountersignRefused) return { kind: err.outcome } as const;
+        if (err instanceof CountersignRefused) {
+          // The savepoint rolled the opening back; this audit row is written outside it, so the refusal is recorded.
+          if (err.outcome === "unseal_failed") await appendAudit(tx, unsealFailedAudit(tenant));
+          return { kind: err.outcome } as const;
+        }
         if (isUniqueViolation(err) && violatedConstraint(err) === CONSTRAINT.openingBidUnique) {
           return { kind: "already_opened" } as const;
         }

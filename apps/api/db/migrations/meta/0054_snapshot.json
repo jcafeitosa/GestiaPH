@@ -108,7 +108,7 @@
       "checkConstraints": {
         "access_audit_log_action_check": {
           "name": "access_audit_log_action_check",
-          "value": "\"access_audit_log\".\"action\" in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open')"
+          "value": "\"access_audit_log\".\"action\" in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open','vendor.bid.unseal_failed')"
         }
       },
       "isRLSEnabled": true
@@ -4138,6 +4138,47 @@
       },
       "checkConstraints": {},
       "isRLSEnabled": true
+    },
+    "public.vendor_bid_seal_keys": {
+      "name": "vendor_bid_seal_keys",
+      "schema": "",
+      "columns": {
+        "key_version": {
+          "name": "key_version",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "key_check": {
+          "name": "key_check",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "registered_at": {
+          "name": "registered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "vendor_bid_seal_keys_version_check": {
+          "name": "vendor_bid_seal_keys_version_check",
+          "value": "\"vendor_bid_seal_keys\".\"key_version\" >= 1"
+        },
+        "vendor_bid_seal_keys_check_format": {
+          "name": "vendor_bid_seal_keys_check_format",
+          "value": "\"vendor_bid_seal_keys\".\"key_check\" ~ '^[0-9a-f]{32}$'"
+        }
+      },
+      "isRLSEnabled": false
     },
     "public.vendor_bids": {
       "name": "vendor_bids",

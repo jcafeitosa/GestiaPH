@@ -9,7 +9,8 @@ export type AccessAuditAction =
   | "vendor.invitation.create"
   | "vendor.bid.submit"
   | "vendor.bid.open_request"
-  | "vendor.bid.open";
+  | "vendor.bid.open"
+  | "vendor.bid.unseal_failed";
 
 /**
  * Appends one row to access_audit_log. Call inside the tenant transaction of the coproperty the action touches,
