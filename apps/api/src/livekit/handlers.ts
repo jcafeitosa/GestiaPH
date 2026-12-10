@@ -10,6 +10,7 @@ import { loadLiveKitConfig } from "./config.ts";
 import { buildRoomName, grantFor, isRoomKind, type RoomKind } from "./rooms.ts";
 import { mintJoinToken, MAX_TOKEN_TTL_SECONDS } from "./tokens.ts";
 import { walkieChannels } from "../db/schema.ts";
+import { assemblyExists, decideAssemblyAdmission, hasAnyActiveUnitMembership } from "./assembly-access.ts";
 
 /** Roles that may start an intercom call from the portería side. Everyone else joins as a callee. */
 const CALLER_ROLES = ["porteria", "staff", "admin_ph"] as const;
@@ -95,8 +96,14 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
       let roomResourceId: string;
       let countryCode: string;
       if (kind === "assembly") {
-        // Assembly rooms are named by the assembly id under the caller's coproperty, which is in the room name. There is
-        // no assembly table yet (M10 is spec-only), so existence and membership are not checked here. Tracked as a gap.
+        // The assembly must exist under this coproperty and the caller must be entitled to attend it. Fail closed
+        // until the M10 table lands (see assembly-access.ts). Same 404 for an unknown or foreign assembly.
+        const admission = decideAssemblyAdmission({
+          assemblyExists: await assemblyExists(tx, resourceId.toLowerCase()),
+          roles: ctxOrErr.roles,
+          hasActiveUnitMembership: await hasAnyActiveUnitMembership(tx, ctxOrErr.userId),
+        });
+        if (!admission.ok) return Response.json({ error: admission.error }, { status: admission.status });
         roomResourceId = resourceId.toLowerCase();
         countryCode = "CO";
       } else if (kind === "walkie") {

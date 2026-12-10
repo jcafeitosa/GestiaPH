@@ -100,6 +100,7 @@ Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Deb
 | --- | --- | --- |
 | **LiveKit React** | Componentes e hooks React do LiveKit para `apps/web` (`@livekit/components-react` 2.9.26) e cliente `livekit-client` 2.26.3 (npm, verificado 2026-12-10) | https://docs.livekit.io/reference/components/react/ · https://docs.livekit.io/reference/client-sdk-js/ |
 | **LiveKit** | Servidor SFU WebRTC (ADR-028, licença Apache-2.0 verificada no repo oficial); SDK server `livekit-server-sdk` 2.20.2 (npm, verificado 2026-12-10); imagem `livekit/livekit-server:v1.13.11` (Docker Hub, snapshot 2026-10-26) | https://docs.livekit.io/ · https://github.com/livekit/livekit · https://docs.livekit.io/reference/server-sdk-js/ |
+| **Web Push (VAPID)** | Notificações push web/PWA, self-hosted, atrás de `PushProvider` (FCM e APNs depois); biblioteca `web-push` 4.0.0 (npm, verificado 2026-12-10) | https://github.com/web-push-libs/web-push · https://developer.mozilla.org/en-US/docs/Web/API/Push_API · RFC 8292 (VAPID): https://www.rfc-editor.org/rfc/rfc8292 |
 | **Wompi** | Pasarela pagos COP | https://docs.wompi.co/ |
 | **WhatsApp Business Platform** | Mensajería conjunto | https://developers.facebook.com/documentation/business-messaging/whatsapp/ |
 | **DIAN / PT facturación** | Factura electrónica (tenant) | Documentación del PT elegido + normativa DIAN vigente |
@@ -155,6 +156,7 @@ Ao incluir qualquer pacote **não listado**, adicione uma linha nesta tabela (PR
 | --- | --- |
 | **OpenKnowledge** | https://docs.inkeep.com/open-knowledge (schema projeto: `.ok/config.yml`) |
 | **Graphify** | https://github.com/Graphify-Labs/graphify + [`docs/graphify/README.md`](../graphify/README.md) |
+| **Spectral** (`@stoplight/spectral-cli` 6.17.1, devDependency na raiz; latest verificada 2026-12-10 via `npm view`) | Lint do OpenAPI (`bun run openapi:lint`, regras em [`.spectral.yaml`](../../.spectral.yaml)). Doc: https://docs.stoplight.io/docs/spectral/ |
 | **Renovate** | https://docs.renovatebot.com/ |
 | **Release Please** | https://github.com/googleapis/release-please |
 | **GitHub Actions** | https://docs.github.com/en/actions |
