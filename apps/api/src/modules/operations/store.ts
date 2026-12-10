@@ -12,7 +12,7 @@ import {
   workTask,
 } from "../../db/schema.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B } from "../../tenant/dev-store.ts";
-import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
+import { enterOwnerTenantScope, withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { canTransitionPqrs, type PqrsStatus } from "./pqrs-status.ts";
 
@@ -429,6 +429,7 @@ export function listParcels(ctx: TenantContext): Promise<ParcelPending[]> {
 
 /** Dev fixture rows for one coproperty. Idempotent: existing ids are left as they are. */
 export async function seedOperationsFixtures(tx: DbTx, copropertyId: string): Promise<void> {
+  await enterOwnerTenantScope(tx, copropertyId);
   await tx
     .insert(obligation)
     .values([
@@ -527,12 +528,15 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string): Pr
  */
 export async function resetOperationsFixtures(): Promise<void> {
   await db.transaction(async (tx) => {
+    await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
     for (const table of [reservation, commonArea, pqrs, workTask, securityIncident, obligation, sacTicket, visitorLog, parcel]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
     }
     // pqrs_id_seq is shared by every coproperty and restarts below, so PQRS rows that tests create in the second dev
     // coproperty are cleared too; otherwise a restarted id collides with them on (coproperty_id, id).
+    await enterOwnerTenantScope(tx, DEV_COPROPERTY_B);
     await tx.delete(pqrs).where(eq(pqrs.copropertyId, DEV_COPROPERTY_B));
+    await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
     for (const seq of ["pqrs_id_seq", "reservation_id_seq", "security_incident_id_seq"]) {
       await tx.execute(sql`select setval(${seq}::regclass, 2, false)`);
     }

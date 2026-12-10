@@ -63,3 +63,12 @@ export function withTenantContext<T>(
     return fn(tx);
   });
 }
+
+/**
+ * Tenant scope for owner-connection statements: seeds and dev/test resets only. It sets app.coproperty_id without the
+ * role switch. Since migration 0020 (FORCE ROW LEVEL SECURITY) the table owner is subject to the tenant policies, so
+ * an owner statement on a tenant table without this scope sees and writes no rows. Call inside a transaction.
+ */
+export async function enterOwnerTenantScope(tx: DbTx, copropertyId: string): Promise<void> {
+  await tx.execute(sql`select set_config('app.coproperty_id', ${copropertyId}, true)`);
+}

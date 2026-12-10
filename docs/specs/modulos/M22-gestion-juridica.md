@@ -1,7 +1,7 @@
 # M22 Gestión jurídica: spec técnica
 
 Status de evidência: `spec-only`. Nada de M22 está implementado no repo (seção 9).
-Status de preparação: `bloqueado` (gates G-LEGAL-OPS, G-LEGAL-COBRANZA e G-LEGAL-MSA sem dictamen; D-1 a D-14 pendentes; ver seção 2).
+Status de preparação: `bloqueado` (gates G-LEGAL-OPS, G-LEGAL-COBRANZA e G-LEGAL-MSA sem dictamen; D-1 e D-3 a D-14 pendentes, D-2 e D-4 resolvidos; ver seção 2).
 Jurisdição: `CO` (Colômbia). Brasil fora do sistema (D-O1); nenhum requisito, termo ou integração brasileira.
 Épica: `E6 ext.` segundo `docs/programa/catalogo-modulos.md:59,109`; a spec anterior dizia `E5 ext.` (D-1).
 Estado de produto: `accepted` (`docs/product/modulo-gestion-juridica.md:3`; `docs/product/modulo-dashboard-asesoria-juridica-cobranza.md:3,10`).
@@ -50,7 +50,7 @@ Regra: M22-4 e M22-6 não entram em desenvolvimento antes de dictamen do asesor 
 
 ## 3. Atores e permissões
 
-Roles reais em `apps/api/src/auth/roles.ts:6-19`: `platform_operator`, `director`, `admin_ph`, `accountant`, `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`, `revisor_fiscal`, `porteria`, `staff`, `residente`, `copropietario`. Nenhum role jurídico existe.
+Roles reais no símbolo `Role` em `apps/api/src/auth/roles.ts` (13 valores): `platform_operator`, `director`, `admin_ph`, `accountant`, `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`, `revisor_fiscal`, `porteria`, `staff`, `residente`, `copropietario`. Nenhum role jurídico existe.
 
 Roles planejados no produto (não existem no código, D-6): `legal_ops_l1` (sugerido), `legal_external` (citado), `consejo` (nome de produto; no código existem `presidente_consejo` e `consejero`).
 
@@ -70,7 +70,7 @@ Regra RLS: em modo A, a equipe L1 vê `coproperty_id` apenas com `legal_service_
 ## 4. Histórias e regras
 
 - US-1: Como admin PH, crio um expediente por tipo, com radicado interno, partes e cuantía.
-  - RN-1: `radicado` é único por `coproperty_id` e gerado pelo servidor. Atenção: `radicado` já é status de incidente de segurança em `apps/api/src/modules/domain/dev-fixtures.ts:93` e `packages/contracts/src/security.ts:10` (D-7).
+  - RN-1: `radicado` é único por `coproperty_id` e gerado pelo servidor. Atenção: `radicado` já é status de incidente de segurança em `packages/contracts/src/security.ts` L10 e em `apps/api/src/modules/operations/store.ts` (`createSecurityIncident`) (D-7).
   - RN-2: `cobro_cartera_judicial` exige `judicial_authorization` com `acta_id` aprovada (seção 6). Sem acta, status `judicial` é recusado.
 - US-2: Como director L1 ou admin PH, registro plazos e recebo alertas.
   - RN-3: alertas nas ventanas `[90, 60, 30]` dias (valor de produto, D-8); cada par (`legal_deadline`, ventana) gera no máximo um alerta.
@@ -101,7 +101,7 @@ Regra RLS: em modo A, a equipe L1 vê `coproperty_id` apenas com `legal_service_
 | `legal_deadline_alert` | `deadline_id`, `threshold_days`, `sent_at`; unique (`deadline_id`, `threshold_days`) | não (herda) | Garante RN-3. |
 | `legal_service_contract` | `id`, `management_company_id`, `coproperty_id`, `service_legal_enabled`, `service_collections_enabled`, `pricing_model` (`fixed_monthly`, `per_case`, `percent_recovered`, `mixed`), `fee_legal_monthly_minor`, `fee_per_collection_case_minor`, `percent_recovered_cap numeric(5,2)`, `currency`, `acceptance_record_id`, `accepted_at`, `accepted_by_user_id`, `status` | sim | Campos do `dashboard…md:61-67`. Modelo de contrato: `plantilla…l1-l2.md`. |
 | `judicial_authorization` | `id`, `legal_case_id`, `acta_id` (M10/M36), `approved_by_body`, `approved_at` | não (herda) | Sem acta aprovada, não há autorização (RN-2). |
-| `jurisdiction_rule` | `country_code`, `rule_key`, `value jsonb`, `legal_status` (`producto` ou `pendente-asesor` ou `validada`), `source_ref`, `version`, `valid_from` | sim | Tabela compartilhada (multi-país §3.6). Código lê regra, não constante. |
+| `jurisdiction_rule` | `country_code`, `rule_key`, `rule_value jsonb`, `source_ref`, `valid_from` (colunas reais em `0003_m1_directorio_e0.sql`). `value`, `legal_status` e `version` `[PENDENTE] (motivo: colunas não existem na migration 0003)` | sim | Tabela compartilhada (multi-país §3.6). Código lê regra, não constante. |
 
 Regras de dado em `jurisdiction_rule` para M22 (todas CO, nenhuma no código):
 
@@ -169,13 +169,13 @@ Não funcional:
 
 ## 9. Estado real no repo (evidência)
 
-Verificado por leitura e grep em `/tmp/wt-gates`:
-- `apps/api/src/modules/domain/dev-fixtures.ts:37`: enum `area` com `"LEGAL"`. Fixture em memória, sem expediente.
-- `apps/api/src/modules/domain/dev-fixtures.ts:34-38` e `:164-190`: `ObligationRecord` e obrigações de exemplo (fixture). Obrigação `Informe exógena DIAN` em `:186-188` (`area: "DIAN"`).
-- `apps/api/src/modules/domain/dev-fixtures.ts:93` e `:485`; `packages/contracts/src/security.ts:10`: `radicado` como status de `SecurityIncident` (M21). Não é expediente jurídico (D-7).
-- `apps/api/src/auth/roles.ts:6-19`: 13 roles; nenhum jurídico.
+Verificado por leitura e grep no repositório principal (`apps/`, `packages/`):
+- `packages/contracts/src/operations.ts` L8 e `apps/api/src/db/schema.ts` (`obligation_area_check`, L539): enum `area` com `"LEGAL"`. Sem expediente jurídico.
+- `apps/api/src/modules/operations/store.ts` L19 (`ObligationRecord`) e obrigação de exemplo `obl-002` em L436 (`area: "DIAN"`, "Informe exógena DIAN"). Fixture de desenvolvimento.
+- `packages/contracts/src/security.ts` L10 e `apps/api/src/modules/operations/store.ts` L404: `radicado` como status de `SecurityIncident` (M21). Não é expediente jurídico (D-7).
+- `apps/api/src/auth/roles.ts`, símbolo `Role`: 13 valores; nenhum jurídico.
 - `apps/api/src/db/schema.ts`: sem tabela jurídica. Único match de `legal` é `legal_name` (`schema.ts`), campo de razão social, não é M22.
-- `apps/api/db/migrations/`: sem tabela ou coluna jurídica; sem `country_code` nem `jurisdiction_rule`.
+- `apps/api/db/migrations/`: sem tabela ou coluna jurídica própria. `jurisdiction_rule` (com `country_code`) existe em `0003_m1_directorio_e0.sql`, como tabela compartilhada.
 - `apps/api/src/app.ts`: nenhuma rota `/v1/legal/*`.
 - `apps/api/src/integrations/openbot/tools.ts`: sem ferramenta jurídica.
 - `apps/web/src/locales/es-CO.ts`: sem copy de centro jurídico nem de disclaimer.
@@ -229,7 +229,7 @@ Decisões (D-n):
 
 | ID | Decisão | Dono | Estado |
 | --- | --- | --- | --- |
-| D-1 | Épica do M22: `E6 ext.` (`catalogo-modulos.md:59,109`) ou `E5 ext.` (spec anterior). | CEO | `pendente CEO` |
+| D-1 | Épica do M22: `E6 ext.` (`catalogo-modulos.md:59,109`) ou `E5 ext.` (spec anterior). | CEO | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): épica E6 ext., conforme o catálogo principal: o catálogo é a fonte canônica |
 | D-2 | ID M22: `catalogo-modulos.md:59` (gestión jurídica) vence; pasarela (`:271`) → INT-* (Pasarela); "Bitácora operativa" (`debate-cso.md:15`) → M21 (D-O3(4)). | D-O3(4) | `resolvido` |
 | D-3 | Rotas do centro jurídico: `/centro-juridico` (catálogo) × `/director/centro-juridico` e `/admin/centro-juridico` (produto). | CTO + CPO | `pendente CEO` |
 | D-4 | Estado de G-LEGAL-COBRANZA e de G-LEGAL-MKT entre as tabelas de `critico-consolidado.md`: `abierto` (D-O3(2), sem dossiê datado; regra mais restritiva). | D-O3(2) | `resolvido` |
@@ -241,7 +241,7 @@ Decisões (D-n):
 | D-10 | Exclusões da §14 (asesoría automatizada, embargo simulado, scoring externo, "Cumple Ley 675", presentación en juzgados) como exclusões permanentes do sistema. | CEO + Legal | `pendente CEO` |
 | D-11 | Retenção e custódia de expedientes judiciais e de convivência (Q-9). | Asesor CO + DP | `pendente asesor` |
 | D-12 | Export com link assinado de vida curta; `platform_operator` sem acesso a conteúdo (proposta; `[INFERÊNCIA]`). | CEO + SA | `pendente CEO` |
-| D-13 | Certificação de administradora ou de abogado fora do sistema (M28 não certifica; `debate-legal.md:213`). | CEO | `pendente CEO` |
+| D-13 | Certificação de administradora ou de abogado fora do sistema (M28 não certifica; `debate-legal.md:213`). | CEO | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): certificação de administradora ou advogado fica fora do sistema: fora de escopo, sem fonte de demanda |
 | D-14 | Cobro automático em conta sem mandato expreso do residente fora do sistema. | CEO + Legal | `pendente CEO` |
 
 Objeções do Crítico:

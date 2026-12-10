@@ -72,7 +72,7 @@ RBAC por colaborador o proveedor (solo tareas asignadas): **planeado, no impleme
 | RN-2 | `PATCH` solo para `admin_ph` o `staff`. | `handlers.ts:230-278` | fixture |
 | RN-3 | `GET` solo para `admin_ph`, `staff` o `porteria`. | `handlers.ts:216-228` | fixture |
 | RN-4 | PQRS con asunto de mantenimiento (ascensor, filtración, fuga, agua, aire, mantenimiento, avería, eléctrico, gas, SST) → `routed_to = "M11"`. | `routing.ts:34-39`; `handlers.ts:97-99` | fixture |
-| RN-5 | Listado y escritura filtrados por `coproperty_id` del contexto. | `apps/api/src/modules/domain/dev-fixtures.ts:448-463` | parcial; RLS en `work_task`, GA sigue regido por G-TENANT |
+| RN-5 | Listado y escritura filtrados por `coproperty_id` del contexto. | `apps/api/src/modules/domain/dev-fixtures.ts` | parcial; RLS en `work_task`, GA sigue regido por G-TENANT |
 | RN-6 | Transición de estado válida (máquina de estados). | No existe en código (`dev-fixtures.ts:448-463` no valida transición) | planeado, D-1 |
 | RN-7 | Debounce de eventos MQTT de 15 minutos antes de crear OT. | `debate-coo.md` Rodada 3 (`:109`) | planeado, D-7 |
 | RN-8 | Asignación de emergencia en menos de 2 horas. | `debate-coo.md` Rodada 3 (`:91-111`) | proposta operacional, D-6 (no es regla legal) |
@@ -201,14 +201,14 @@ Consumidores: escriben solo en sus tablas y en `processed_event` (`plataforma-�
 | Rutas GET/PATCH | `apps/api/src/app.ts:162-167` | fixture |
 | Listado con roles | `apps/api/src/modules/operations/handlers.ts:216-228` | fixture |
 | PATCH con validación de estado | `apps/api/src/modules/operations/handlers.ts:230-278` (`:251-260`) | fixture |
-| PQRS → M11 (regex) | `apps/api/src/modules/operations/routing.ts:34-39`; `handlers.ts:97-106` | fixture |
+| PQRS → M11 (regex) | `apps/api/src/modules/operations/routing.ts`; `handlers.ts:97-106` | fixture |
 | Tipo y tabla de WorkTask | `apps/api/src/modules/operations/store.ts:56`; `apps/api/src/db/schema.ts:607` | parcial |
 | `createPqrs` persiste el caso, sin crear WorkTask | `apps/api/src/modules/operations/store.ts:224` | parcial |
 | Listado y PATCH de estado persistidos | `apps/api/src/modules/operations/store.ts:313`, `:319`; `handlers.ts:237`, `:251` | parcial |
 | Schema de contrato | `packages/contracts/src/workforce.ts:3-18`, `:20-22` | real (contrato) |
 | Test PQRS → M11 | `apps/api/src/modules/e2-operations-slice.test.ts:31-49` | fixture |
 | Test admin lista y PATCH → 200 | `apps/api/src/modules/e2-operations-slice.test.ts:74-96` | fixture |
-| Pantalla admin de tareas | `apps/web/src/App.tsx:70`; `apps/web/src/pages/AdminTareasPage.tsx` (lista, sin PATCH) | fixture |
+| Pantalla admin de tareas | `apps/web/src/App.tsx`; `apps/web/src/pages/AdminTareasPage.tsx` (lista, sin PATCH) | fixture |
 | Label de menú | `apps/web/src/locales/es-CO.ts:75` | real (copy) |
 | Tablas `work_task`, `work_order`, `task_activity` | No existe en `apps/api/src/db/schema.ts` | ausente |
 | `POST /v1/work-orders` | No existe | ausente |
@@ -264,15 +264,15 @@ Cada papel registra posición o "sin impacto" con motivo. Debate de simulación;
 | ID | Decisión | Fuente(s) | Estado |
 |----|----------|-----------|--------|
 | D-1 | Modelo de estados de tarea y OT: 5 estados kanban de producto (`submodulo-enrutamiento-novedades-m5-m21-m11.md:44`: Por hacer · En curso · En revisión · Hecho · Bloqueado), que prevalecen sobre 3 estados (debate-cpo) e OT de 6 estados (spec antigua, sem fonte) (D-O3 §4). `workforce.ts:7-13`: conferir nomes; divergência = defeito-código (D-O4, CTO). | `submodulo…md:44`; `workforce.ts:7-13`; `debate-cpo.md:232` | resolvido (produto); defeito-código se o código divergir |
-| D-2 | ¿Tarea y OT son entidades separadas o una sola? | `modulo-personal-colaboradores.md` (WorkTask, `:193`); `debate-coo.md` (`:91-111`) | pendente CEO |
+| D-2 | ¿Tarea y OT son entidades separadas o una sola? | `modulo-personal-colaboradores.md` (WorkTask, `:193`); `debate-coo.md` (`:91-111`) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): entidade única work_task com tipo (tarefa ou OT): a migração já tem work_task; evita duas entidades para o mesmo fluxo |
 | D-3 | ¿PQRS de mantenimiento crea WorkTask (OT, `source_type: pqrs`) o solo `routed_to = "M11"`? | `submodulo…md:35` (produto: filtración/ascensor/SST → OT M11); código sin WorkTask (`handlers.ts:97-106`; `dev-fixtures.ts:370-387`) | resolvido (produto, D-O3 §4); lacuna de código = defeito-código (D-O4, CTO) |
 | D-4 | ID de patrimonio: M23 (`catalogo-modulos.md:60`, D-O3 §5); M15 (`debate-coo.md:103`) perde o ID; novo ID livre por LotFontes. | `catalogo-modulos.md:60`; `debate-coo.md:103`; `debate-coo-detalle-es-co.md:120` | resolvido (catálogo) |
 | D-5 | IDs duplicados em catálogo: M15 (citofonía `:52` vs patrimonio `:267`), M16 (documentos `:53` vs proveedores `:268`), M24 (`:61`), M26 (seguros `:63` vs MQTT `:256`). Catálogo prevalece; perdedores recebem ID livre (D-O3 §5). | [catalogo-modulos.md](../../programa/catalogo-modulos.md) | resolvido (catálogo); IDs novos por LotFontes |
-| D-6 | SLA de emergencia < 2 h: propuesta operacional, sin fuente legal. | `debate-coo.md` (`:91-111`) | pendente CEO |
+| D-6 | SLA de emergencia < 2 h: propuesta operacional, sin fuente legal. | `debate-coo.md` (`:91-111`) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): 2 h como padrão operacional, configurável por conjunto: proposta operacional sem fonte legal, marcada como configurável |
 | D-7 | Debounce MQTT de 15 min (G-OPS-02). | `debate-coo.md` (`:109`); `critico-consolidado.md` (`:33`) | pendente CEO + COO |
-| D-8 | ¿Proveedor (vendor) accede a la app con alcance limitado en M11? | `modulo-personal-colaboradores.md` (`:47`, `:52-53`) | pendente CEO |
+| D-8 | ¿Proveedor (vendor) accede a la app con alcance limitado en M11? | `modulo-personal-colaboradores.md` (`:47`, `:52-53`) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): fornecedor sem acesso à app do M11 na v1; atendimento via M43 ou admin PH: escopo mínimo de acesso para terceiro |
 | D-9 | MQTT, hardware de portería y cerraduras fuera de M11 (M12; G-HW-OEM). | Sección 14 | pendente CEO + CTO |
-| D-10 | App Campo nativa fuera de M11; PWA Campo es la decisión provisoria de producto. | [modulo-apps-moviles-nativas.md](../../product/modulo-apps-moviles-nativas.md) | pendente CEO |
+| D-10 | App Campo nativa fuera de M11; PWA Campo es la decisión provisoria de producto. | [modulo-apps-moviles-nativas.md](../../product/modulo-apps-moviles-nativas.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): app Campo nativa fora do M11; PWA Campo é a decisão de produto: já é a decisão provisória do produto |
 | D-11 | Costo, compras, facturas y pagos fuera de M11 (M24, M16). | Sección 14; `debate-cfo` | pendente CEO + CFO |
 | D-12 | Calendario preventivo y bloqueo de M7 por OT fuera de M11. | [submodulo-enrutamiento-novedades-m5-m21-m11.md](../../product/submodulo-enrutamiento-novedades-m5-m21-m11.md) | pendente CEO + CPO |
 | D-13 | Cálculo de cumplimiento legal de plazos PQRS (`[PENDENTE-ASESOR]`, Q-3). | [matriz-pqrs-tipos-plazos.md](../../product/matriz-pqrs-tipos-plazos.md) | pendente asesor |
