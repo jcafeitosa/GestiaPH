@@ -183,11 +183,11 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | --- | --- | --- | --- |
 | D-1 | Rota pública: singular ou plural, uma só | `app.ts:174` vs doc | `aceita` (CEO, 2026-12-10): rota no plural (`vendor-bids`) (doc adota plural = código; confirmação do dono) |
 | D-2 | Emissão de convocatória: somente admin_ph | `modulo-portal-proveedor-cotizaciones.md` | aceita |
-| D-3 | Apertura: dois papéis distintos do consejo (presidente e secretario) | M32-B; M53 RN-11 | CEO 2026-12-10: abertura por dois papéis distintos do consejo (presidente e secretario); pendente asesor |
+| D-3 | Apertura: dois papéis distintos do consejo (presidente e secretario) | M32-B; M53 RN-11 | CEO 2026-12-10: abertura por dois papéis distintos do consejo (presidente e secretario); pendente asesor · **Delegada 2026-12-10:** regra de produto de dois papéis distintos mantida; validade legal e ata seguem com o asesor ([detalhe](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) |
 | D-4 | Token 30 dias, uso único | `modulo-portal-proveedor-cotizaciones.md` | aceita |
 | D-5 | Dados bancários fora do portal; cadastro e pagamento separados | `mapa-superficies-fraude.md:214`; M53 RN-1, RN-3 | aceita |
 | D-6 | Proposta aceita gera registro M24 e não pagamento | `modulo-portal-proveedor-cotizaciones.md` (doc exclui pagamento) | aceita |
-| D-7 | Login de proveedor e portal autenticado fora do módulo | `modulo-portal-proveedor-cotizaciones.md`; §1 | `aceita` (CEO, 2026-12-10): login de proveedor e portal autenticado entram no M43 |
+| D-7 | Login de proveedor e portal autenticado fora do módulo | `modulo-portal-proveedor-cotizaciones.md`; §1 | `aceita` (CEO, 2026-12-10): login de proveedor e portal autenticado entram no M43 · **Delegada 2026-12-10:** identidade separada: conta global de proveedor com permissão por proposta, fora de `memberships` ([detalhe](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) |
 | D-8 | Brasil fora do sistema (D-O1); demais países por pacote de país | Jurisdição desta spec; ADR-017; D-O1 | `aceita` |
 
 ## 12. Perguntas abertas
