@@ -1,0 +1,8 @@
+[Unit]
+Description=Update GestiaPH instance %i
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/gestiaph-docker/instances/gestiaph-instance update-request %i
+TimeoutStartSec=45min

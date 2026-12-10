@@ -1,0 +1,19 @@
+services:
+  gestiaph:
+    image: gestiaph-openbot:local
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        APPIMAGE: ${GESTIAPH_APPIMAGE:?set GESTIAPH_APPIMAGE to dist/GestiaPH-<version>-<arch>.AppImage}
+    restart: unless-stopped
+    security_opt:
+      - seccomp=./seccomp.json
+      - no-new-privileges:true
+    shm_size: 1g
+    stop_grace_period: 60s
+    volumes:
+      - gestiaph-data:/data
+
+volumes:
+  gestiaph-data:
