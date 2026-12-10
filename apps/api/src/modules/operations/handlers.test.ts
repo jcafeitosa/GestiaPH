@@ -54,6 +54,15 @@ const cases: Array<{ method: string; path: string; user: string; body?: unknown 
     user: DEV_USER_DELTA,
     body: { subject: "Fuga en el parqueadero", type_code: "PET" },
   },
+  // Allowed: same roles as the PQRS list.
+  { method: "GET", path: "/v1/pqrs/pqrs-001", user: DEV_USER_DELTA },
+  // Allowed: admin_ph, staff.
+  {
+    method: "PATCH",
+    path: "/v1/pqrs/pqrs-001/status",
+    user: DEV_USER_ZETA,
+    body: { to_status: "closed" },
+  },
   // Allowed: admin_ph, residente, copropietario, porteria, staff.
   { method: "GET", path: "/v1/common-areas", user: DEV_USER_EPSILON },
   // Allowed: admin_ph, residente, copropietario, porteria.

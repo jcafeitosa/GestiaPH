@@ -26,7 +26,9 @@ import {
 } from "./modules/governance/handlers.ts";
 import { handleMonthClose } from "./modules/finance/handlers.ts";
 import {
+  handleChangePqrsStatus,
   handleCreatePqrs,
+  handleGetPqrs,
   handleCreateReservation,
   handleCreateSecurityIncident,
   handleListCommonAreas,
@@ -99,7 +101,7 @@ const ROUTE_LIST = {
   },
   operations: {
     obligations: "GET /v1/obligations",
-    pqrs: "GET|POST /v1/pqrs",
+    pqrs: "GET|POST /v1/pqrs, GET /v1/pqrs/:id, PATCH /v1/pqrs/:id/status",
     sac: "GET /v1/sac/tickets",
     porteria: "GET /v1/porteria/visitors",
     parcels: "GET /v1/parcels/pending",
@@ -183,6 +185,10 @@ export function createApp() {
     )
     .get("/v1/pqrs", async ({ request }) => handleListPqrs(request))
     .post("/v1/pqrs", async ({ request }) => handleCreatePqrs(request))
+    .get("/v1/pqrs/:id", async ({ request, params }) => handleGetPqrs(request, params.id))
+    .patch("/v1/pqrs/:id/status", async ({ request, params }) =>
+      handleChangePqrsStatus(request, params.id),
+    )
     .get("/v1/units", async ({ request }) => handleListUnits(request))
     .post("/v1/units", async ({ request }) => handleCreateUnit(request))
     .patch("/v1/units/:id", async ({ request, params }) => handleUpdateUnit(request, params.id))

@@ -546,6 +546,8 @@ export const pqrs = pgTable(
   {
     id: text("id").notNull().default(sql`'pqrs-' || lpad(nextval('pqrs_id_seq')::text, 3, '0')`),
     copropertyId: uuid("coproperty_id").notNull(),
+    // Per-coproperty radicado (#n), assigned by the API under an advisory lock; never reused (migration 0018).
+    radicadoNumber: integer("radicado_number").notNull(),
     subject: text("subject").notNull(),
     typeCode: text("type_code").notNull(),
     routedTo: text("routed_to").notNull(),
@@ -554,6 +556,8 @@ export const pqrs = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.copropertyId, t.id] }),
+    unique("pqrs_coproperty_radicado_unique").on(t.copropertyId, t.radicadoNumber),
+    check("pqrs_radicado_number_check", sql`${t.radicadoNumber} > 0`),
     check("pqrs_routed_to_check", sql`${t.routedTo} in ('M5', 'M11', 'M21', 'M25', 'M33')`),
     check("pqrs_status_check", sql`${t.status} in ('open', 'in_progress', 'closed')`),
     copropertyIsolation("pqrs_tenant_isolation", t.copropertyId),

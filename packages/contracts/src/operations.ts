@@ -16,6 +16,7 @@ export const obligationsListSchema = z.object({
 export const pqrsSchema = z.object({
   id: z.string(),
   copropertyId: z.string().uuid(),
+  radicado_number: z.number().int().positive(),
   subject: z.string(),
   type_code: z.string(),
   routed_to: z.enum(["M5", "M11", "M21", "M25", "M33"]),

@@ -7,7 +7,9 @@ import {
   FISCAL_OVERSIGHT_ROLES,
 } from "../../auth/roles.ts";
 import {
+  changePqrsStatus,
   createPqrs,
+  getPqrs,
   createReservation,
   createSecurityIncident,
   listCommonAreas,
@@ -26,6 +28,25 @@ import {
   routeForPqrsType,
   suggestsWorkOrderFromSubject,
 } from "./routing.ts";
+import { isPqrsStatus } from "./pqrs-status.ts";
+
+const PQRS_READ_ROLES: string[] = [
+  Role.ADMIN_PH,
+  Role.STAFF,
+  Role.RESIDENTE,
+  Role.COPROPIETARIO,
+  Role.PRESIDENTE_CONSEJO,
+  Role.CONSEJERO,
+];
+
+const PQRS_STATUS_ROLES: string[] = [Role.ADMIN_PH, Role.STAFF];
+
+function pqrsNotFound(): Response {
+  return Response.json(
+    { error: "pqrs_not_found", message: "PQRS no encontrada." },
+    { status: 404 },
+  );
+}
 
 export async function handleListObligations(
   request: Request,
@@ -47,19 +68,71 @@ export async function handleListPqrs(request: Request): Promise<Response> {
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  const allowed: string[] = [
-    Role.ADMIN_PH,
-    Role.STAFF,
-    Role.RESIDENTE,
-    Role.COPROPIETARIO,
-    Role.PRESIDENTE_CONSEJO,
-    Role.CONSEJERO,
-  ];
-  if (!ctxOrErr.roles.some((r) => allowed.includes(r))) {
+  if (!ctxOrErr.roles.some((r) => PQRS_READ_ROLES.includes(r))) {
     return errorResponse("forbiddenRole");
   }
 
   return Response.json({ items: await listPqrs(ctxOrErr) });
+}
+
+export async function handleGetPqrs(request: Request, id: string): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  if (!ctxOrErr.roles.some((r) => PQRS_READ_ROLES.includes(r))) {
+    return errorResponse("forbiddenRole");
+  }
+
+  const row = await getPqrs(ctxOrErr, id);
+  if (!row) return pqrsNotFound();
+  return Response.json({ pqrs: row });
+}
+
+export async function handleChangePqrsStatus(
+  request: Request,
+  id: string,
+): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  if (!ctxOrErr.roles.some((r) => PQRS_STATUS_ROLES.includes(r))) {
+    return errorResponse("forbiddenRole");
+  }
+
+  let body: { to_status?: unknown };
+  try {
+    body = (await request.json()) as { to_status?: unknown };
+  } catch {
+    return Response.json(
+      { error: "invalid_json", message: "Cuerpo JSON inválido." },
+      { status: 400 },
+    );
+  }
+  if (typeof body !== "object" || body === null) {
+    return Response.json(
+      { error: "invalid_payload", message: "Cuerpo JSON inválido." },
+      { status: 400 },
+    );
+  }
+  if (!isPqrsStatus(body.to_status)) {
+    return Response.json(
+      { error: "invalid_status", message: "Estado de PQRS inválido." },
+      { status: 400 },
+    );
+  }
+
+  const result = await changePqrsStatus(ctxOrErr, id, body.to_status);
+  if (!result.ok) {
+    if (result.code === "not_found") return pqrsNotFound();
+    return Response.json(
+      {
+        error: "invalid_transition",
+        message: "La PQRS no puede pasar a ese estado desde su estado actual.",
+      },
+      { status: 409 },
+    );
+  }
+  return Response.json({ pqrs: result.pqrs });
 }
 
 export async function handleCreatePqrs(request: Request): Promise<Response> {

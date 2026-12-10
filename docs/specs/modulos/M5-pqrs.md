@@ -109,13 +109,13 @@ Rotas existentes (persistidas em Postgres sob RLS):
 | --- | --- | --- | --- | --- | --- | --- |
 | GET | `/v1/pqrs` | ver seção 3 | — (contexto `coproperty`) | `{ items: PqrsRecord[] }` | 403 `forbidden_role` (`tenant/errors.ts:24-27`) | existe (`app.ts:142`) |
 | POST | `/v1/pqrs` | residente, copropietario, admin | `{ subject, type_code? }` | 201 `{ pqrs }` | 400 `invalid_json`; 400 `invalid_subject`; 403 `forbidden_role` | existe (`app.ts:143`, `handlers.ts:65-108`) |
+| GET | `/v1/pqrs/:id` | mesmos papéis da listagem (sem filtro por dono até D-4) | — | 200 `{ pqrs }` | 403 `forbidden_role`; 404 `pqrs_not_found` (inclui caso de outra copropiedad) | existe (sem `events[]`: `pqrs_event` segue planejado) |
+| PATCH | `/v1/pqrs/:id/status` | admin, staff | `{ to_status }` | 200 `{ pqrs }` | 400 `invalid_status`; 404 `pqrs_not_found`; 409 `invalid_transition`; 403 `forbidden_role` | existe; transições `open→in_progress`, `open→closed`, `in_progress→closed` (`operations/pqrs-status.ts`); `closed` é terminal |
 
 Rotas planejadas:
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros | Idempotency-Key |
 | --- | --- | --- | --- | --- | --- | --- |
-| GET | `/v1/pqrs/:id` | ver seção 3 (dono ou admin, D-4) | — | `pqrs` + `events[]` | 403 `forbidden_role`; 404 `pqrs_not_found` | não |
-| PATCH | `/v1/pqrs/:id/status` | admin, staff | `{ to_status, note? }` | 200 `pqrs` | 409 `invalid_transition`; 403 `forbidden_role` | não (opcional) |
 | GET | `/v1/pqrs/types` | todos os autenticados da copropiedad | — | lista de `pqrs_type_rules` vigentes | 403 | não |
 | PUT | `/v1/pqrs/types/:code` | legal tenant | `{ response_days_business, legal_basis_hint, … }` | 200 | 403 `forbidden_role`; 422 `response_days_invalid` | não |
 
@@ -164,7 +164,8 @@ Evidência (`fixture`):
 - Contrato: `packages/contracts/src/operations.ts:16-28` (`pqrsSchema`, `pqrsListSchema`).
 - Web: `apps/web/src/pages/AdminPage.tsx:17-35` (listar e criar), `:61-63` (renderização); `apps/web/src/api/operations.ts:16-21`.
 - Testes: `apps/api/src/modules/p0-p1-routes.test.ts:70` (residente cria PQRS); `apps/api/src/modules/e2-operations-slice.test.ts:31-48` (assunto de manutenção roteia a M11).
-- Sem eventos de PQRS (produtor ausente), sem RBAC por estado, sem histórico, sem plazo calculado, sem `pqrs_event` nem `pqrs_type_rules`.
+- `radicado_number` por copropiedad (migration `0018_pqrs_radicado_status.sql`, único `(coproperty_id, radicado_number)`, atribuído sob advisory lock), `GET /v1/pqrs/:id` e `PATCH /v1/pqrs/:id/status` com regra de transição. Testes: `apps/api/src/modules/operations/pqrs.test.ts` (T-1, T-2, T-4, T-6 sem histórico, T-10) e `pqrs-status.test.ts`.
+- Sem eventos de PQRS (produtor ausente), sem histórico, sem plazo calculado, sem `pqrs_event` nem `pqrs_type_rules`.
 - Dados: `fixture`. Não usar em produção (perda total a cada reinício).
 
 Divergências entre código e fontes:

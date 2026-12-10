@@ -1,4 +1,4 @@
-import { and, eq, gt, lt, notInArray, sql } from "drizzle-orm";
+import { and, eq, gt, lt, max, notInArray, sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
 import {
   commonArea,
@@ -11,9 +11,10 @@ import {
   visitorLog,
   workTask,
 } from "../../db/schema.ts";
-import { DEV_COPROPERTY_A } from "../../tenant/dev-store.ts";
+import { DEV_COPROPERTY_A, DEV_COPROPERTY_B } from "../../tenant/dev-store.ts";
 import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
+import { canTransitionPqrs, type PqrsStatus } from "./pqrs-status.ts";
 
 export type ObligationRecord = {
   id: string;
@@ -27,10 +28,11 @@ export type ObligationRecord = {
 export type PqrsRecord = {
   id: string;
   copropertyId: string;
+  radicado_number: number;
   subject: string;
   type_code: string;
   routed_to: "M5" | "M11" | "M21" | "M25" | "M33";
-  status: "open" | "in_progress" | "closed";
+  status: PqrsStatus;
   created_at: string;
 };
 
@@ -125,6 +127,7 @@ function toPqrs(row: typeof pqrs.$inferSelect): PqrsRecord {
   return {
     id: row.id,
     copropertyId: row.copropertyId,
+    radicado_number: row.radicadoNumber,
     subject: row.subject,
     type_code: row.typeCode,
     routed_to: row.routedTo as PqrsRecord["routed_to"],
@@ -228,12 +231,59 @@ export function createPqrs(
   routedTo: PqrsRecord["routed_to"],
 ): Promise<PqrsRecord> {
   return withTenantContext(ctx, async (tx) => {
+    // Serializes radicado assignment per coproperty; the unique (coproperty_id, radicado_number) is the backstop.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`pqrs:${ctx.copropertyId}`}, 0))`);
+    const [last] = await tx
+      .select({ max: max(pqrs.radicadoNumber) })
+      .from(pqrs)
+      .where(eq(pqrs.copropertyId, ctx.copropertyId));
+    const radicadoNumber = (last?.max ?? 0) + 1;
     const [row] = await tx
       .insert(pqrs)
-      .values({ copropertyId: ctx.copropertyId, subject, typeCode, routedTo, status: "open" })
+      .values({ copropertyId: ctx.copropertyId, radicadoNumber, subject, typeCode, routedTo, status: "open" })
       .returning();
     if (!row) throw new Error("insert returned no row");
     return toPqrs(row);
+  });
+}
+
+export function getPqrs(ctx: TenantContext, id: string): Promise<PqrsRecord | null> {
+  return withTenantContext(ctx, async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(pqrs)
+      .where(and(eq(pqrs.copropertyId, ctx.copropertyId), eq(pqrs.id, id)));
+    return row ? toPqrs(row) : null;
+  });
+}
+
+export type PqrsStatusChangeResult =
+  | { ok: true; pqrs: PqrsRecord }
+  | { ok: false; code: "not_found" }
+  | { ok: false; code: "invalid_transition"; from: PqrsStatus };
+
+/** Locks the case row, checks the transition rule, then updates the status in the same transaction. */
+export function changePqrsStatus(
+  ctx: TenantContext,
+  id: string,
+  toStatus: PqrsStatus,
+): Promise<PqrsStatusChangeResult> {
+  return withTenantContext(ctx, async (tx): Promise<PqrsStatusChangeResult> => {
+    const [current] = await tx
+      .select()
+      .from(pqrs)
+      .where(and(eq(pqrs.copropertyId, ctx.copropertyId), eq(pqrs.id, id)))
+      .for("update");
+    if (!current) return { ok: false, code: "not_found" };
+    const from = current.status as PqrsStatus;
+    if (!canTransitionPqrs(from, toStatus)) return { ok: false, code: "invalid_transition", from };
+    const [row] = await tx
+      .update(pqrs)
+      .set({ status: toStatus })
+      .where(and(eq(pqrs.copropertyId, ctx.copropertyId), eq(pqrs.id, id)))
+      .returning();
+    if (!row) throw new Error("update returned no row");
+    return { ok: true, pqrs: toPqrs(row) };
   });
 }
 
@@ -391,6 +441,7 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string): Pr
     .values({
       id: "pqrs-001",
       copropertyId,
+      radicadoNumber: 1,
       subject: "Ruido en zona común",
       typeCode: "PQRS-QUE",
       routedTo: "M5",
@@ -471,7 +522,7 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string): Pr
 }
 
 /**
- * Dev and test only: deletes the operations rows of the dev coproperty, restarts the generated-id
+ * Dev and test only: deletes the operations rows of the dev coproperty (and the PQRS rows of the second one), restarts the generated-id
  * sequences, and seeds the fixture rows again.
  */
 export async function resetOperationsFixtures(): Promise<void> {
@@ -479,6 +530,9 @@ export async function resetOperationsFixtures(): Promise<void> {
     for (const table of [reservation, commonArea, pqrs, workTask, securityIncident, obligation, sacTicket, visitorLog, parcel]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
     }
+    // pqrs_id_seq is shared by every coproperty and restarts below, so PQRS rows that tests create in the second dev
+    // coproperty are cleared too; otherwise a restarted id collides with them on (coproperty_id, id).
+    await tx.delete(pqrs).where(eq(pqrs.copropertyId, DEV_COPROPERTY_B));
     for (const seq of ["pqrs_id_seq", "reservation_id_seq", "security_incident_id_seq"]) {
       await tx.execute(sql`select setval(${seq}::regclass, 2, false)`);
     }
