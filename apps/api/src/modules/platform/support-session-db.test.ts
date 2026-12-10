@@ -8,10 +8,13 @@ const operatorId = "support-db-test-operator";
 const otherId = "support-db-test-other";
 const coId = "aaaaaaaa-0000-4000-8000-00000000c0de";
 
-async function insertSession(startedInterval: string, expiresInterval: string, reason = "motivo de prueba DB") {
+/** Inserts a session that started `startHours` ago and ends `endHours` ago (negative = in the future). */
+async function insertSession(startHours: number, endHours: number, reason = "motivo de prueba DB") {
   await db.execute(sql`
     insert into platform_support_session (operator_user_id, coproperty_id, reason, started_at, expires_at)
-    values (${operatorId}, ${coId}, ${reason}, now() - ${sql.raw(`interval '${startedInterval}'`)}, now() - ${sql.raw(`interval '${expiresInterval}'`)})
+    values (${operatorId}, ${coId}, ${reason},
+            now() - make_interval(hours => ${startHours}),
+            now() - make_interval(hours => ${endHours}))
   `);
 }
 
@@ -31,15 +34,15 @@ describe.skipIf(!enabled)("platform_support_session (DB rules)", () => {
   });
 
   test("TTL longer than 4 hours is rejected by CHECK", async () => {
-    await expect(insertSession("5 hours", "5 minutes")).rejects.toThrow();
+    await expect(insertSession(5, 0)).rejects.toThrow();
   });
 
   test("reason shorter than 10 characters is rejected", async () => {
-    await expect(insertSession("1 hour", "0 minutes", "corto")).rejects.toThrow();
+    await expect(insertSession(1, 0, "corto")).rejects.toThrow();
   });
 
   test("a session written with the full 4 hour window is accepted", async () => {
-    await insertSession("4 hours", "0 minutes");
+    await insertSession(4, 0);
     const rows = await db.execute(sql`select count(*)::int as n from platform_support_session where operator_user_id = ${operatorId}`);
     expect(Number((rows[0] as { n: number }).n)).toBeGreaterThanOrEqual(1);
   });

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, count, eq, sql } from "drizzle-orm";
 import { coproperties, eventStore } from "../../db/schema.ts";
 import { appendEvents, StreamVersionConflictError } from "../../events/event-store.ts";
 import { isUuidV4 } from "../../tenant/auth-dev.ts";
@@ -185,4 +185,27 @@ export async function handleStartSupportSession(request: Request): Promise<Respo
     }
     throw err;
   }
+}
+
+/**
+ * GET /v1/platform/finance/coproperties?country_code=CO
+ * Count of coproperties per country, for platform_finance (PLAT-15). Reads metadata only through
+ * the coproperties_platform_finance_read policy; no tenant table is read.
+ */
+export function handleFinanceCoproperties(request: Request): Promise<Response> {
+  return runAsPlatformRole(request, [Role.PLATFORM_FINANCE], async (tx) => {
+    const countryCode = new URL(request.url).searchParams.get("country_code") ?? "";
+    if (!/^[A-Z]{2}$/.test(countryCode)) {
+      return platformError(
+        "invalid_country_code",
+        "country_code es obligatorio: código ISO de dos letras en mayúsculas (ej. CO).",
+        400,
+      );
+    }
+    const [row] = await tx
+      .select({ total: count() })
+      .from(coproperties)
+      .where(eq(coproperties.countryCode, countryCode));
+    return Response.json({ country_code: countryCode, coproperties: Number(row?.total ?? 0) });
+  });
 }
