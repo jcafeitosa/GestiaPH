@@ -436,7 +436,7 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | M53 entra no catálogo e recebe épica. Hoje não consta em `catalogo-modulos.md`. | `catalogo-modulos.md` (M1–M40 e M42–M48); `grep` sem ocorrência | pendente CEO |
+| D-1 | M53 entra no catálogo e recebe épica. Hoje não consta em `catalogo-modulos.md`. | `catalogo-modulos.md` (M1–M40 e M42–M48); `grep` sem ocorrência | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): M53 entra no catálogo como transversal, P2, dependente de G-AGENT-OPS: catálogo precisa de entrada para o módulo |
 | D-2 | Limite de ação do agente: retenção preventiva sem liberação automática; liberação só por `ApprovalRequest` humano. | RN-13; pesquisa §7 nota; Q-10 | pendente CEO + CFO |
 | D-3 | Limiares de cruzamento (S-04, S-06, S-12, S-19, S-22) calibrados com CFO e Legal. | pesquisa §4 (`[INFERENCIA]`); ADR-019 consequência | pendente CFO + asesor |
 | D-4 | Escrita do agente no conhecimento global proibida; publicação com revisão humana. | `mapa:320`; D-KB-1 | pendente CEO + CTO |

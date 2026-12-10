@@ -328,13 +328,13 @@ Decisões pendentes (D-n):
 | D-2 | Colisão de ID M22: `catalogo-modulos.md:59` (gestión jurídica) vence; pasarela (`:271`) → INT-* (D-O3(4)); bitácora "M22" de produto L15 → M21. | D-O3(4) | `resolvido` |
 | D-3 | Papéis `vigilancia`, `supervisor_seguridad`, `coordinador_seguridad` existem no produto e no debate, não no `roles.ts` | CSO + CEO (RBAC com SA) | `pendente CEO` |
 | D-4 | Taxonomia `kind`: produto e debate CSO têm 7 tipos (`intrusion`, `domestic`, `medical`, `fire`, `panic_button`, `equipment_failure`, `other`); código tem 4 (`novedad`, `incidente`, `hallazgo`, `entrega_turno`) | CSO + CEO | `pendente CEO` |
-| D-5 | Fase: catálogo L58 "P1 slice"; produto L217 "E5 ext. (API incidentes + pánico MVP)"; produto L96–100 "E1 doc / E2"; crítico R48 "Slice E2 dev M7/M11/M21" | CEO | `pendente CEO` |
+| D-5 | Fase: catálogo L58 "P1 slice"; produto L217 "E5 ext. (API incidentes + pánico MVP)"; produto L96–100 "E1 doc / E2"; crítico R48 "Slice E2 dev M7/M11/M21" | CEO | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): épica E5 ext. e slice P1 (pânico e incidentes), conforme o catálogo: o catálogo é a fonte de prioridade |
 | D-6 | Metas KPI-S1 a KPI-S6 são piloto e não validadas (produto L83–90) | CSO + COO | `pendente CSO` |
 | D-7 | Retenção de metadados de incidente (proposta 60 dias), fotos de visitante, clips CCTV | Asesor CO + CSO | `pendente asesor` (`[PENDENTE-ASESOR]`) |
 | D-8 | Consejo (`presidente_consejo`, `consejero`) lê incidentes hoje (`handleListSecurityIncidents`, array `allowed`); produto L179 diz "vigilante solo su turno". Definir visão do consejo e redação de PII | CSO + Legal | `pendente CSO` |
 | D-9 | Estado de G-LEGAL-MKT e G-HW-OEM diverge entre `en progreso` e `abierto` em [critico-consolidado.md](../../programa/critico-consolidado.md) | CEO (registro de gates) | `pendente CEO` |
 | D-10 | Pânico: residente pode disparar? Rate limit por usuário e copropiedad; confirmação obrigatória (produto L146 "opcional residente") | CSO + CTO | `pendente CSO` |
-| D-11 | Status de [debate-cso.md](../../programa/debates/debate-cso.md): índice diz `accepted (CEO)`, front matter diz `status: draft` | CEO | `pendente CEO` |
+| D-11 | Status de [debate-cso.md](../../programa/debates/debate-cso.md): índice diz `accepted (CEO)`, front matter diz `status: draft` | CEO | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): debate-cso.md fica como `draft` até o registro de aceite do CEO: o front matter é o estado oficial, não o índice |
 | D-12 | Despacho automático a Policía, bomberos ou CAI fora do sistema (RN-04). | CSO + Legal | `aceita` |
 | D-13 | Central de alarmas certificada e monitoramento de vídeo em tempo real fora do sistema. | CSO | `aceita` |
 | D-14 | Gravação e VOD de CCTV em nuvem GestiaPH fora do sistema (RN-10). | CSO + Legal | `aceita` |

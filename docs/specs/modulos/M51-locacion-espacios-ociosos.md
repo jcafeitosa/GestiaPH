@@ -364,7 +364,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO. Papel sem impact
 | D-11 | EXCLUDE de período com `btree_gist` e restrição de sobreposição no banco. | Engenharia (padrão de [M7](./M7-reservas.md) EXCLUDE) | aceita (engenharia) |
 | D-12 | Nome do campo monetário: `amount_minor bigint` em todo o domínio de M51; M8 `amount_cents` e M23 `value_ref_minor` ficam para renomear ou mapear. | Pedido (`amount_minor`); [M8](./M8-cartera.md) RN-9; [M23](./M23-patrimonio.md) RN-5 | pendente CTO + CFO |
 | D-13 | Gates com dois estados em `critico-consolidado.md`: G-PAY (L32 vs L87), G-FISC (L31 vs L86), G-LEGAL-ASM (L29 vs L84), G-LEGAL-MKT (L27 vs L82). Qual estado vale para o plano de M51. | [critico-consolidado.md](../../programa/critico-consolidado.md) | pendente CEO |
-| D-14 | Estacionamento de visitante por tempo e cupo ligado à visita: fora de M51; fica em M7 ext. (U15). | [catálogo](../../programa/catalogo-modulos.md) L236 | pendente CEO |
+| D-14 | Estacionamento de visitante por tempo e cupo ligado à visita: fora de M51; fica em M7 ext. (U15). | [catálogo](../../programa/catalogo-modulos.md) L236 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): estacionamento de visitante fica fora do M51 (M7 ext.): fronteira já definida |
 | D-15 | Vagas ligadas a unidade privada: fora de M51 (RN-1). | Análise R2; RN-1 desta spec | pendente CEO + asesor |
 | D-16 | Seguros coletivos e comissão de seguro (D-R6 da análise): fora de M51; fica em M26. | [Análise](../../programa/analise-receitas-condominio.md) D-R6 | pendente CEO + CFO |
 | D-17 | Texto jurídico do contrato de locação: fora do sistema; GestiaPH não substitui o contrato. | [Copropiedad mixta](../../product/modulo-copropiedad-mixta-centro-comercial.md) L49 | pendente asesor + CEO |
