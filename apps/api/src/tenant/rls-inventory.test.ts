@@ -5,6 +5,9 @@
 //
 // 1. Inventory: every public table with a coproperty_id column has RLS enabled and at least one policy. The table
 //    list comes from information_schema, so a new tenant table is checked without editing this file.
+// 1b. Policy shape: every tenant table has a write policy with WITH CHECK; no policy is USING (true) or WITH CHECK (true)
+//     unless allow-listed with a reason (TRUE_POLICY_ALLOW). Root tables without FORCE (coproperties,
+//     management_companies, migration 0001) are a known gap: test.todo, and a live check that the gap is exactly that.
 // 2. Role: RLS_APP_ROLE is neither superuser nor BYPASSRLS. Either flag would make every policy a no-op.
 // 3. Fail closed: as RLS_APP_ROLE, with no app.coproperty_id set, every tenant table returns 0 rows, even where the
 //    owner connection sees rows, scoped to one coproperty. Unscoped, the owner sees none (FORCE, migration 0020).
@@ -56,6 +59,69 @@ describe.skipIf(!DB_TESTS)("G-TENANT 1: every table with coproperty_id has RLS a
       throw new Error(`tenant tables without RLS or without a policy: ${offenders.join("; ")}`);
     }
   });
+});
+
+// Public tables whose policy is USING (true) or WITH CHECK (true) on purpose. Each entry needs a reason. An entry whose
+// table no longer has such a policy fails (stale), so the list cannot rot.
+const TRUE_POLICY_ALLOW: Record<string, string> = {
+  jurisdiction_rule:
+    "global reference data (jurisdiction rules), no coproperty_id and no tenant rows. gestiaph_app has SELECT only (grant in 0003), and the policy jurisdiction_rule_app_read (0015) is USING (true). No write grant.",
+};
+
+// Tenant root tables: they carry the tenant key as their own id (no coproperty_id column), so the inventory above does
+// not see them. Migration 0001_tenant_rls.sql enables RLS on them without FORCE, and 0020_force_rls_tenant.sql, which
+// forces every coproperty_id table, does not list them. Under FORCE the owner would be subject to the policy too.
+const ROOT_TENANT_TABLES = ["coproperties", "management_companies"] as const;
+
+describe.skipIf(!DB_TESTS)("G-TENANT 1b: policy shape", () => {
+  test("every tenant table has a write policy (ALL, INSERT or UPDATE) with a WITH CHECK clause", async () => {
+    const rows = await db.execute<{ table_name: string; write_checks: number }>(sql`
+      select c.relname as table_name,
+             (select count(*)::int from pg_policies p
+               where p.schemaname = 'public' and p.tablename = c.relname
+                 and p.cmd in ('ALL', 'INSERT', 'UPDATE') and p.with_check is not null) as write_checks
+        from pg_class c
+        join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind = 'r'
+         and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'coproperty_id' and not a.attisdropped)
+       order by 1`);
+    expect(rows.length).toBeGreaterThan(0);
+    const offenders = rows.filter((r) => Number(r.write_checks) < 1).map((r) => r.table_name);
+    if (offenders.length > 0) {
+      throw new Error(`tenant tables without a write policy that has WITH CHECK: ${offenders.join(", ")}`);
+    }
+  });
+
+  test("no public policy has qual or with_check exactly 'true', except the allow-list", async () => {
+    const rows = await db.execute<{ tablename: string; policyname: string; cmd: string; qual: string | null; with_check: string | null }>(sql`
+      select tablename, policyname, cmd, qual, with_check
+        from pg_policies
+       where schemaname = 'public' and (qual = 'true' or with_check = 'true')
+       order by tablename, policyname`);
+    const offenders = rows
+      .filter((r) => !Object.hasOwn(TRUE_POLICY_ALLOW, r.tablename))
+      .map((r) => `${r.tablename}.${r.policyname} (${r.cmd}, qual=${r.qual}, with_check=${r.with_check})`);
+    const tablesWithTruePolicy = new Set(rows.map((r) => r.tablename));
+    const stale = Object.keys(TRUE_POLICY_ALLOW).filter((t) => !tablesWithTruePolicy.has(t));
+    expect({ offenders, stale }).toEqual({ offenders: [], stale: [] });
+  });
+
+  test("the root tenant tables without FORCE are exactly the known migration gap", async () => {
+    const rows = await db.execute<{ relname: string }>(sql`
+      select c.relname
+        from pg_class c
+        join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind = 'r'
+         and c.relname in ('coproperties', 'management_companies')
+         and c.relrowsecurity and not c.relforcerowsecurity
+       order by 1`);
+    // Fails when the gap closes too, so the test.todo below gets promoted to a real test.
+    expect(rows.map((r) => r.relname)).toEqual([...ROOT_TENANT_TABLES]);
+  });
+
+  test.todo(
+    "FORCE ROW LEVEL SECURITY on coproperties and management_companies: migration gap. 0001_tenant_rls.sql enables RLS without FORCE, and 0020_force_rls_tenant.sql does not list these tables",
+  );
 });
 
 describe.skipIf(!DB_TESTS)("G-TENANT 2: the RLS application role cannot bypass policies", () => {
