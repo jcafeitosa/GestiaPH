@@ -28,7 +28,7 @@ Cada arquivo `M<n>-<slug>.md` segue esta estrutura. "Pronto para desenvolvimento
 ## Seções obrigatórias
 
 1. **Escopo**: entra / não entra, público, épica.
-2. **Bloqueios**: gates `G-*` e ADRs que impedem a liberação, com estado e link.
+2. **Bloqueios**: gates `G-*` e ADRs que impedem a liberação, com estado e link. O estado que a spec escreve é uma **cópia datada**; o estado vigente de cada gate está em [decisoes-autonomas.md](../../programa/gates/decisoes-autonomas.md). Se os dois divergirem, vale o registro canônico.
 3. **Atores e permissões**: matriz papel × ação (`✔`, `✖`, `✔ própria unidade`).
 4. **Histórias e regras de negócio**: `US-<n>` (quem, quer, para quê) e `RN-<n>` (regra com fonte). Regra jurídica marcada `[PENDENTE-ASESOR]`.
 5. **Modelo de dados**: tabelas com colunas (nome, tipo, nulo, PII sim/não), chave de tenant (`coproperty_id` ou `management_company_id`), `country_code` (ISO 3166-1 alpha-2, em toda entidade que carrega regra ou valor de jurisdição), índices, restrições de unicidade e idempotência. Só nomes planejados; evidência de existência com `path:line`.
