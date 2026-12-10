@@ -3,11 +3,11 @@ import Icon from "./Icon.astro";
 import ProductShowcase from "./ProductShowcase.astro";
 
 interface Props {
-  cadastro: string;
+  registro: string;
   facts: string[];
 }
 
-const { cadastro, facts } = Astro.props;
+const { registro, facts } = Astro.props;
 const checkPath = "M5 12l4 4 10-10";
 const arrowPath = "M5 12h14M13 6l6 6-6 6";
 const ctaPrimary =
@@ -37,7 +37,7 @@ const ctaSecondary =
       su rol y ve lo que le corresponde.
     </p>
     <div class="mt-8 flex flex-col justify-center gap-3 sm:flex-row sm:items-center">
-      <a class={ctaPrimary} href={cadastro}>
+      <a class={ctaPrimary} href={registro}>
         Crear cuenta
         <Icon d={arrowPath} />
       </a>

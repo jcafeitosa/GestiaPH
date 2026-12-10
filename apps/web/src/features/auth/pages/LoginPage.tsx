@@ -174,7 +174,7 @@ export default function LoginPage() {
         <Link to="/recuperar" className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline">
           {t.forgot}
         </Link>
-        <Link to="/cadastro" className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline">
+        <Link to="/registro" className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline">
           {t.goSignUp}
         </Link>
       </nav>

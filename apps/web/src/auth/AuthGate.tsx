@@ -4,11 +4,13 @@ import { Navigate, useNavigate } from "react-router-dom";
 import { errorMessage, setUnauthorizedHandler } from "@/api/client";
 import { esCO } from "@/locales/es-CO";
 import { Button } from "@/ui/button";
+import { StateMessage } from "@/components/app/StateMessage.tsx";
 import { authClient } from "./client";
 import { DEV_AUTH_BYPASS } from "./dev-auth";
-import { copropertyLabel, useActiveMembership, type Membership } from "./session";
+import { copropertyLabel, useActiveMembership, useMemberships, type Membership } from "./session";
 import { endSessionCache } from "./active-coproperty";
 import { switchCoproperty } from "./switch-coproperty";
+import { SessionActions, SessionSkeleton } from "./session-states.tsx";
 
 /**
  * Requires a Better Auth session (skipped only under the dev bypass) and an active coproperty
@@ -32,21 +34,34 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
 function SessionGate({ children }: { children: ReactNode }) {
   const session = authClient.useSession();
-  if (session.isPending) return <p role="status">{esCO.auth.sessionLoading}</p>;
+  if (session.isPending) return <SessionSkeleton />;
   if (!session.data) return <Navigate to="/entrar" replace />;
   return <CopropertyGate>{children}</CopropertyGate>;
 }
 
 function CopropertyGate({ children }: { children: ReactNode }) {
-  const { isPending, isError, memberships, active } = useActiveMembership();
-  if (isPending) return <p role="status">{esCO.auth.sessionLoading}</p>;
-  if (isError) return <p role="alert">{esCO.shell.membershipsError}</p>;
+  const { isPending, isError, memberships, active, refetch } = useActiveMembership();
+  if (isPending) return <SessionSkeleton />;
+  if (isError) {
+    return (
+      <div className="mx-auto max-w-md p-6">
+        <StateMessage
+          variant="error"
+          message={esCO.shell.membershipsError}
+          retryLabel={esCO.common.retry}
+          onRetry={() => void refetch()}
+          action={<SessionActions />}
+        />
+      </div>
+    );
+  }
   if (active) return children;
   return <CopropertyPicker memberships={memberships} />;
 }
 
 function CopropertyPicker({ memberships }: { memberships: Membership[] }) {
   const qc = useQueryClient();
+  const { refetch } = useMemberships();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const autoSelected = useRef(false);
@@ -70,7 +85,15 @@ function CopropertyPicker({ memberships }: { memberships: Membership[] }) {
   }, [memberships, choose]);
 
   if (memberships.length === 0) {
-    return <p role="status">{esCO.shell.noMemberships}</p>;
+    return (
+      <div className="mx-auto max-w-md p-6">
+        <StateMessage
+          variant="empty"
+          message={esCO.shell.noMemberships}
+          action={<SessionActions onRetry={() => void refetch()} />}
+        />
+      </div>
+    );
   }
 
   return (
@@ -95,11 +118,7 @@ function CopropertyPicker({ memberships }: { memberships: Membership[] }) {
           </li>
         ))}
       </ul>
-      {error && (
-        <p role="alert" className="text-sm text-status-danger">
-          {error}
-        </p>
-      )}
+      {error && <StateMessage variant="error" message={error} />}
     </section>
   );
 }

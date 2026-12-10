@@ -260,22 +260,22 @@ const faqs = [
       class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:text-foreground focus:shadow-lg focus:outline-2 focus:outline-ring"
     >Ir al contenido</a>
 
-    <Header nav={nav} entrar={appLink("/entrar", "header")} cadastro={appLink("/cadastro", "header")} />
+    <Header nav={nav} entrar={appLink("/entrar", "header")} registro={appLink("/registro", "header")} />
 
     <main id="contenido">
-      <Hero cadastro={appLink("/cadastro", "hero")} facts={facts} />
+      <Hero registro={appLink("/registro", "hero")} facts={facts} />
       <Steps steps={steps} />
       <Profiles profiles={profiles} />
       <Modules modules={modules} />
       <Trust trust={trust} limits={limits} />
-      <Actors actors={actors} cta={(campaign) => appLink("/cadastro", campaign)} />
-      <Plans plans={plans} cta={(campaign) => appLink("/cadastro", campaign)} />
+      <Actors actors={actors} cta={(campaign) => appLink("/registro", campaign)} />
+      <Plans plans={plans} cta={(campaign) => appLink("/registro", campaign)} />
       <Faq faqs={faqs} />
-      <Cta entrar={appLink("/entrar", "cta-final")} cadastro={appLink("/cadastro", "cta-final")} />
+      <Cta entrar={appLink("/entrar", "cta-final")} registro={appLink("/registro", "cta-final")} />
     </main>
 
     <!-- BLOCKED BY G-LEGAL-MKT: the notice below stays until the legal checklist is signed. -->
-    <Footer entrar={appLink("/entrar", "footer")} cadastro={appLink("/cadastro", "footer")} />
+    <Footer entrar={appLink("/entrar", "footer")} registro={appLink("/registro", "footer")} />
   </body>
 </html>
 <!-- BLOCKED BY G-LEGAL-MKT: do not publish until the legal checklist is signed. -->

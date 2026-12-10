@@ -6,10 +6,10 @@ import Icon from "./Icon.astro";
 interface Props {
   nav: { href: string; label: string }[];
   entrar: string;
-  cadastro: string;
+  registro: string;
 }
 
-const { nav, entrar, cadastro } = Astro.props;
+const { nav, entrar, registro } = Astro.props;
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const linkClass = `hdr-fg inline-flex min-h-11 items-center whitespace-nowrap rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground ${focusRing}`;
@@ -45,7 +45,7 @@ const brandClass = `hdr-fg inline-flex min-h-11 items-center gap-2 rounded-md fo
         <svg data-icon="system" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8M12 17v4" /></svg>
       </button>
       <a class={cn(buttonVariants({ variant: "ghost" }), "hdr-fg hidden h-11 sm:inline-flex sm:h-9")} href={entrar}>Entrar</a>
-      <a class={cn(buttonVariants({ variant: "default" }), "hidden h-11 sm:inline-flex sm:h-9")} href={cadastro}>Crear cuenta</a>
+      <a class={cn(buttonVariants({ variant: "default" }), "hidden h-11 sm:inline-flex sm:h-9")} href={registro}>Crear cuenta</a>
       <button
         type="button"
         class={cn(buttonVariants({ variant: "ghost", size: "icon" }), "hdr-fg size-11 xl:hidden")}
@@ -66,7 +66,7 @@ const brandClass = `hdr-fg inline-flex min-h-11 items-center gap-2 rounded-md fo
         {nav.map((n) => <li><a class={mobileLinkClass} href={n.href}>{n.label}</a></li>)}
       </ul>
       <div class="mt-4 grid gap-3">
-        <a class={cn(buttonVariants({ variant: "default", size: "lg" }), "h-11 w-full")} href={cadastro}>Crear cuenta</a>
+        <a class={cn(buttonVariants({ variant: "default", size: "lg" }), "h-11 w-full")} href={registro}>Crear cuenta</a>
         <a class={cn(buttonVariants({ variant: "ghost", size: "lg" }), "h-11 w-full")} href={entrar}>Entrar al portal</a>
       </div>
     </div>
