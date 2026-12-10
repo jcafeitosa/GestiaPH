@@ -65,7 +65,8 @@ owner: CTO
 | 0086 | 1798004900000 | M72 trabajadores por unidad | F2 |
 | 0087 | 1798005000000 | M33 SAC | F2 |
 | 0088 | 1798005100000 | M25 convivencia | F2 |
-| 0089 | 1798005200000 | próximo livre | — |
+| 0089 | 1798005200000 | edge_announce (M71 P2, enrolamento zero-touch; tabela global sem RLS por tenant, acesso só por hash de código) | segurança vídeo |
+| 0090 | 1798005300000 | próximo livre | — |
 
 ## Ordem de merge e `when`
 
