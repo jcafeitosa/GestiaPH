@@ -33,6 +33,15 @@ owner: CTO
 | 0056 | 1798001900000 | M52 núcleo equipe (thread F8) | reservado |
 | 0057 | 1798002000000 | M16 documentos (thread F7) | reservado |
 | 0058 | 1798002100000 | M8 cartera (thread F3, PR #195) | reservado |
-| 0059 | 1798002200000 | próximo livre | — |
+| 0059 | 1798002200000 | M10 asambleas (thread F4; sem criar `jurisdiction_rule`, que já existe) | reservado |
+| 0060 | 1798002300000 | M44 calendario de obligaciones (thread F4) | reservado |
+| 0061 | 1798002400000 | M34-1 compliance (thread F4) | reservado |
+| 0062 | 1798002500000 | M9 pagos en línea (thread F3) | reservado |
+| 0063 | 1798002600000 | M13 fiscal y contabilidad (thread F3) | reservado |
+| 0064 | 1798002700000 | próximo livre | — |
 
-Ordem de merge: 0052 (#189) primeiro, depois 0053, 0054, 0055, 0056, 0057 e 0058, cada um só depois do anterior estar na `main`. Quem merge primeiro leva o número; as demais rebaseiam e regeneram o snapshot.
+Ordem de merge: 0052 (#189) primeiro, depois 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062 e 0063, cada um só depois do anterior estar na `main`. Quem merge primeiro leva o número; as demais rebaseiam e regeneram o snapshot.
+
+## Primitiva compartilhada: relay do outbox
+
+O `event_store` e o `appendEvents` já existem (`apps/api/src/events/event-store.ts`, ADR-024); a coluna `published_at` e o índice de não publicados também. Falta o relay que entrega os eventos. Ele vive em `apps/api/src/events/outbox-relay.ts`, com registro de handlers por prefixo de tipo de evento, e é construído pela frente F4. As demais frentes só registram handlers; nenhuma cria outro relay nem tabela de outbox própria. Não exige migração.
