@@ -93,7 +93,7 @@ Relé de cancela/portão ◄── ESP32 ou controladora IP ◄── comando da
 ## 4. Isolamento por tenant (inegociável)
 
 - Cada nó tem `device_id` e certificado de cliente emitido no enrolamento com `coproperty_id` no subject.
-- Broker MQTT: ACL por nó. Um nó só publica e assina em `gp/<coproperty_id>/edge/<device_id>/#`. Teste cross-tenant ao vivo (como o job `mqtt-tenant` do G-TENANT): nó A não publica nem recebe em B.
+- Broker MQTT: ACL por nó, no prefixo comum `gestiaph/<coproperty_id>/` (alinhado com a M12, 2026-12-10). O nó de borda escreve `event`, `health` e `ack` e lê só `command`, sempre do próprio `device_id`: `gestiaph/<coproperty_id>/{event,health,ack,command}/edge/<device_id>`. O agente da nuvem escreve `command` e lê `event`, `health` e `ack`. Teste cross-tenant ao vivo (como o job `mqtt-tenant` do G-TENANT): nó A não publica nem recebe em B, e o nó A1 não lê o `command` do nó A2 do mesmo tenant.
 - API: `coproperty_id` do evento deve bater com o do certificado. Divergência → rejeitar, registrar alarme técnico, não persistir.
 - Tabelas de câmera, evento e cancela: RLS FORCE por `coproperty_id`; teste A→B em `WITH CHECK`.
 - Nenhum tópico ou token usa `coproperty_id` vindo do cliente sem validação contra o certificado ou a sessão.
@@ -102,7 +102,7 @@ Relé de cancela/portão ◄── ESP32 ou controladora IP ◄── comando da
 
 ### 5.1 Evento de detecção (borda → nuvem)
 
-Tópico: `gp/<coproperty_id>/edge/<device_id>/event`
+Tópico: `gestiaph/<coproperty_id>/event/edge/<device_id>`
 
 ```json
 {
@@ -129,11 +129,11 @@ Tópico: `gp/<coproperty_id>/edge/<device_id>/event`
 
 ### 5.2 Heartbeat
 
-Tópico: `gp/<coproperty_id>/edge/<device_id>/health`, a cada 60 s: versão do agente, Frigate, MediaMTX, disco livre, temperatura, câmeras online/offline. Sem heartbeat por 3 min → incidente técnico e alerta ao admin_ph.
+Tópico: `gestiaph/<coproperty_id>/health/edge/<device_id>`, a cada 60 s: versão do agente, Frigate, MediaMTX, disco livre, temperatura, câmeras online/offline. Sem heartbeat por 3 min → incidente técnico e alerta ao admin_ph.
 
 ### 5.3 Comando de cancela (nuvem → borda)
 
-Tópico: `gp/<coproperty_id>/edge/<device_id>/command`, com `command_id`, `action: "open_gate"`, `gate_key`, `requested_by`, `reason`, `expires_at` (≤ 15 s). A borda rejeita comando expirado ou duplicado. Resposta em `…/ack`.
+Tópico: `gestiaph/<coproperty_id>/command/edge/<device_id>`, com `command_id`, `action: "open_gate"`, `gate_key`, `requested_by`, `reason`, `expires_at` (≤ 15 s). A borda rejeita comando expirado ou duplicado. Resposta em `gestiaph/<coproperty_id>/ack/edge/<device_id>`.
 
 ### 5.4 Endpoints da API (P3 e P5)
 
