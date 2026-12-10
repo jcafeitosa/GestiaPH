@@ -81,3 +81,41 @@ Recomendo **GKE** como ponto de partida: GKE Sandbox (gVisor) nativo para o pool
 
 ## Decisões que exigem Julio
 Conta e cobrança do provedor, orçamento mensal máximo, acesso ao registrador de domínio para os registros DNS e aceite da revisão jurídica sobre transferência internacional de dados.
+
+## Anexo A: comparação de provedores (2026-12-10)
+
+Fatos verificados em páginas oficiais na data; **custos são estimativas de ordem de grandeza** a validar nas calculadoras dos provedores antes de decidir.
+
+### Região e residência
+| Provedor | Mais perto da Colômbia | Observação |
+| --- | --- | --- |
+| GCP | Não há região na Colômbia. Santiago (`southamerica-west1`) e São Paulo (`southamerica-east1`) | Dados fora da Colômbia: transferência internacional (Ley 1581), **[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]** |
+| AWS | Existe **Local Zone em Bogotá**, mas ligada à região N. Virginia e com serviços limitados (EC2, EBS, ELB, VPC, ECS/EKS; sem banco gerenciado listado). Região completa mais próxima: São Paulo | Local Zone serve latência de borda, não residência nem Postgres gerenciado |
+| Azure | Chile Central (GA) e Brazil South | Sem região colombiana |
+| Oracle (OCI) | Região em Bogotá (parceria com Claro, anunciada em 2023) | Única opção com região colombiana; ecossistema Kubernetes (OKE) e serviços gerenciados menores. Vale uma avaliação se a residência na Colômbia virar exigência |
+
+### Kubernetes gerenciado: tarifas públicas
+| Item | GKE | EKS | AKS |
+| --- | --- | --- | --- |
+| Plano de controle | US$ 0,10/cluster-hora; crédito grátis de US$ 74,40/mês por conta cobre um cluster zonal ou Autopilot | US$ 0,10/cluster-hora (suporte padrão); US$ 0,60 em suporte estendido | Camada Free sem custo de plano de controle (sem SLA); Standard e Premium com preço por cluster, não confirmado |
+| Nós com sandbox forte | GKE Sandbox (gVisor) nativo | Sem gVisor nativo; exigiria Kata/Firecracker próprio ou Fargate | Pod Sandboxing (Kata) disponível, a confirmar |
+| Autopilot / serverless | Autopilot: US$ 0,0445/vCPU-h e US$ 0,0049225/GiB-h (tabela da página, região de referência não rotulada; regiões sul-americanas costumam custar mais) | Fargate / Auto Mode, tarifas na página própria | Sem equivalente direto |
+| Postgres gerenciado com PITR | Cloud SQL | RDS/Aurora | Azure Database for PostgreSQL |
+
+### Estimativa mensal (ordem de grandeza, preço de lista, sem descontos)
+Premissas: preços de tabela do Autopilot acima; sem tráfego pesado; Cloud SQL, balanceador, logs e saída de rede estimados por faixa, não verificados.
+
+| Cenário | Premissa | GKE estimado |
+| --- | --- | --- |
+| Staging | ~6 vCPU e 24 GiB sempre ligados, 1 Postgres pequeno, sem HA | ~US$ 400 a 500 |
+| 50 copropiedades | plataforma ~12 vCPU/48 GiB, 2 nós de tempo real, Postgres com HA, NATS e Redis, ~10 instâncias de agente ativas ~8 h/dia, observabilidade | ~US$ 1.500 a 2.000 |
+
+EKS e AKS ficam na mesma faixa para compute equivalente; a diferença relevante está no plano de controle (EKS cobra US$ 74/mês por cluster, AKS Free não cobra, GKE tem o primeiro cluster coberto pelo crédito), no sandbox e nas regiões, não no preço de compute.
+
+### Recomendação
+**GKE em São Paulo ou Santiago** continua a opção provisória: sandbox nativo para o pool de agentes, Autopilot para o pool `platform` (menos operação), Cloud SQL com PITR e primeiro plano de controle grátis. Condição: validar a transferência internacional e o preço real da região escolhida no calculador. Se a residência na Colômbia for obrigatória, a alternativa é OCI Bogotá, com custo de operação e de ecossistema maior.
+
+### Pedidos a Julio (para a lista consolidada pelo CFO)
+1. Criar a conta de cobrança do provedor escolhido e definir o **orçamento mensal máximo** (sugestão de teto inicial: US$ 600 para staging e I0 a I2).
+2. Dar acesso ao **registrador do domínio** `gestiaph.co` (ou delegar o DNS à zona gerenciada) e confirmar os aliases `gestiaph.com` e `gestiaph.com.co`.
+3. Autorizar a decisão de região e a revisão da transferência internacional de dados (Ley 1581), hoje provisória.
