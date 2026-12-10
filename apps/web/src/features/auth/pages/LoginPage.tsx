@@ -47,6 +47,9 @@ export default function LoginPage() {
         return;
       }
       setPassword("");
+      // Refresh the shared session before navigating: AuthGate reads the same cache, and a stale null
+      // there would bounce the user back to /entrar without `next`.
+      await session.refetch();
       navigate(next, { replace: true });
     } catch {
       setError(t.error);
