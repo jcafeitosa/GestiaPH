@@ -20,6 +20,7 @@ import {
   authHandler,
 } from "./tenant/routes.ts";
 import { runInRequestTx } from "./tenant/rls.ts";
+import { handleMintCallToken } from "./livekit/handlers.ts";
 import { handleAcceptInvitation, handleCreateInvitation } from "./tenant/invitations.ts";
 import { handleCouncilDashboardSummary } from "./modules/council/handlers.ts";
 import {
@@ -72,6 +73,12 @@ import {
   handleCreateCoefficientVersion,
   handlePublishCoefficientVersion,
 } from "./modules/directorio/handlers.ts";
+import {
+  handleCreateOncallContact,
+  handleDeleteOncallContact,
+  handleListOncallContacts,
+  handleUpdateOncallContact,
+} from "./modules/oncall/handlers.ts";
 
 const wompiConfig = getWompiConfig();
 
@@ -195,6 +202,7 @@ export function createApp() {
     .get("/v1/obligations", async ({ request }) =>
       handleListObligations(request),
     )
+    .post("/v1/calls/token", async ({ request }) => runInRequestTx(() => handleMintCallToken(request)))
     .get("/v1/pqrs", async ({ request }) => runInRequestTx(() => handleListPqrs(request)))
     .post("/v1/pqrs", async ({ request }) => runInRequestTx(() => handleCreatePqrs(request)))
     .get("/v1/pqrs/:id", async ({ request, params }) => runInRequestTx(() => handleGetPqrs(request, params.id)))
@@ -241,6 +249,14 @@ export function createApp() {
     )
     .post("/v1/security/incidents", async ({ request }) =>
       handleCreateSecurityIncident(request),
+    )
+    .get("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleListOncallContacts(request)))
+    .post("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleCreateOncallContact(request)))
+    .patch("/v1/oncall-contacts/:id", async ({ request, params }) =>
+      runInRequestTx(() => handleUpdateOncallContact(request, params.id)),
+    )
+    .delete("/v1/oncall-contacts/:id", async ({ request, params }) =>
+      runInRequestTx(() => handleDeleteOncallContact(request, params.id)),
     )
     .get("/v1/platform/coproperties", async ({ request }) =>
       handleListPlatformCoproperties(request),
