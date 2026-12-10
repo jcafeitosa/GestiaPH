@@ -173,6 +173,11 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "Start an assembly recording once all participants consented",
     roles: [Role.SECRETARIO_CONSEJO],
   },
+  "POST /v1/livekit/webhook": {
+    access: "secret",
+    tag: "calls",
+    summary: "Receive a signed LiveKit server webhook",
+  },
   "POST /v1/security/alerts": {
     access: "tenant",
     tag: "security",
