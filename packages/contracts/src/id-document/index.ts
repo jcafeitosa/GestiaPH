@@ -21,6 +21,8 @@ import type {
   VisitorIdRecord,
 } from "./types.ts";
 
+export { isPersonName, normalizePersonName } from "./normalize.ts";
+
 export type {
   IdDocumentErrorCode,
   IdDocumentResult,

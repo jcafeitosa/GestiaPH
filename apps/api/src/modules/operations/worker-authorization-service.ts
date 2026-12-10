@@ -43,6 +43,7 @@ import {
   visitEnteredEvent,
   visitExitedEvent,
 } from "./worker-authorization-events.ts";
+import type { SealedDocument } from "./worker-authorization-privacy.ts";
 import type {
   AccessEventRecord,
   AuthorizationRecord,
@@ -72,8 +73,8 @@ export type ServiceDeps = {
   newId: () => string;
   /** Per-coproperty HMAC pepper, from a secret store. Never kept in the database next to the keys it protects. */
   pepperFor: (coPropertyId: string) => Promise<string>;
-  /** Encryption at rest for the document number. The key lives outside the service. */
-  sealDocument: (plain: string) => Promise<string>;
+  /** Encryption at rest for the document number (AES-256-GCM, AAD = coproperty, row, column). Keys live outside. */
+  sealDocument: (coPropertyId: string, rowId: string, column: string, plaintext: string) => Promise<SealedDocument>;
   supplierLinkActive: (coPropertyId: string, supplierId: string) => Promise<boolean>;
   /** Domain events out to the event store (ADR-024). Built by worker-authorization-events.ts. */
   emit: (coPropertyId: string, event: NewEvent) => Promise<void>;
@@ -249,11 +250,14 @@ export function createWorkerAuthorizationService(deps: ServiceDeps) {
       );
       let worker: WorkerRecord | null = await repo.findWorkerByLookupKey(coId, key);
       if (worker === null) {
+        const workerId = newId();
+        const sealed = await deps.sealDocument(coId, workerId, "document_enc", number);
         worker = {
-          id: newId(),
+          id: workerId,
           documentType: input.documentType,
           documentLookupKey: key,
-          documentEnc: await deps.sealDocument(number),
+          documentEnc: sealed.ciphertext,
+          documentKeyVersion: sealed.keyVersion,
           firstName: input.firstName,
           secondName: input.secondName,
           firstSurname: input.firstSurname,

@@ -41,7 +41,10 @@ function setup(options: { approvalMode?: WorkerSettings["approvalMode"] } = {}) 
     clock: () => now,
     newId: () => `id-${++counter}`,
     pepperFor: async (coId) => `${PEPPER}${coId}`,
-    sealDocument: async (plain) => `sealed:${plain.split("").reverse().join("")}`,
+    sealDocument: async (_coId, _rowId, _column, plain) => ({
+      ciphertext: `sealed:${plain.split("").reverse().join("")}`,
+      keyVersion: 1,
+    }),
     supplierLinkActive: async (_coId, supplierId) => activeSuppliers.has(supplierId),
     emit: async (coId, event) => {
       events.push({ coId, event });

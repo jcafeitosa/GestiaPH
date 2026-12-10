@@ -7,7 +7,7 @@ import {
   parseAuthorizationRequest,
   parseGateBody,
   parseRevokeBody,
-  parseScanBody,
+  parseDocumentBody,
 } from "./worker-authorization-requests.ts";
 import {
   WORKER_EVENT_TYPES,
@@ -76,20 +76,87 @@ describe("parseAuthorizationRequest", () => {
   });
 });
 
-describe("parseScanBody", () => {
-  test("a missing or non-string scan is refused without echoing anything", () => {
-    expect(parseScanBody({}, NOW)).toMatchObject({ ok: false, errors: [{ field: "scan" }] });
-    expect(parseScanBody({ scan: 42 }, NOW)).toMatchObject({ ok: false });
+describe("parseDocumentBody (P1: the device sends parsed fields only)", () => {
+  const doc = () => ({
+    document_type: "CC",
+    document_number: "1020304050",
+    first_name: "Ana",
+    first_surname: "Prueba",
+    reader: "pdf417_cedula",
   });
 
-  test("an unreadable scan maps to an es-CO message; the scan text is not in the error", () => {
-    const scan = "CC 1020304050 RH O+ FINGER";
-    const r = parseScanBody({ scan }, NOW);
+  test("the parsed minimal fields are accepted and normalized", () => {
+    const r = parseDocumentBody({ ...doc(), document_number: "01020.304050", second_name: "María", client_event_id: randomUUID() });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.documentNumber).toBe("1020304050");
+    expect(r.value.secondName).toBe("María");
+    expect(r.value.secondSurname).toBeNull();
+    expect(r.value.reader).toBe("pdf417_cedula");
+  });
+
+  test("manual typing works for every document type, and the reader can be manual", () => {
+    expect(parseDocumentBody({ ...doc(), reader: "manual", document_type: "CE", document_number: "AB12CD34" }).ok).toBe(true);
+    expect(parseDocumentBody({ ...doc(), reader: "manual" }).ok).toBe(true);
+  });
+
+  test("a scanner reader is refused for a non-cédula document type", () => {
+    expect(parseDocumentBody({ ...doc(), document_type: "PA", document_number: "AB12CD34" })).toMatchObject({ ok: false });
+  });
+
+  test("CC numbers must be digits within the length range; a non-CC number keeps the general format", () => {
+    expect(parseDocumentBody({ ...doc(), document_number: "12ab56" })).toMatchObject({ ok: false, errors: [{ field: "document_number" }] });
+    expect(parseDocumentBody({ ...doc(), document_number: "123" })).toMatchObject({ ok: false, errors: [{ field: "document_number" }] });
+    expect(parseDocumentBody({ ...doc(), document_number: "12" , reader: "manual", document_type: "PA"})).toMatchObject({ ok: false });
+  });
+
+  test("names keep Spanish letters and reject digits or symbols", () => {
+    expect(parseDocumentBody({ ...doc(), first_name: "José Ñúñez" }).ok).toBe(true);
+    expect(parseDocumentBody({ ...doc(), first_name: "Ana2" })).toMatchObject({ ok: false, errors: [{ field: "first_name" }] });
+  });
+
+  test("birth_date, blood type, RH, minutiae, raw and photo are refused as invalid_field", () => {
+    for (const key of ["raw", "rh", "minutiae", "birth_date", "blood_type", "photo", "scan"]) {
+      const r = parseDocumentBody({ ...doc(), [key]: "x" });
+      expect(r).toEqual({ ok: false, errors: [{ field: "invalid_field", message: expect.any(String) }] });
+    }
+  });
+
+  test("a non-object body is refused", () => {
+    expect(parseDocumentBody("CC 1020304050")).toMatchObject({ ok: false });
+  });
+});
+
+describe("canary: values sent outside the schema never reach the result", () => {
+  const CANARY_RAW = "ZZ+CANARY-RH";
+  const CANARY_MINUTIAE = "CANARY-MINUTIAE";
+
+  test("extra fields with canary values are refused and no canary appears in the result", () => {
+    const r = parseDocumentBody({
+      document_type: "CC",
+      document_number: "1020304050",
+      first_name: "Ana",
+      first_surname: "Prueba",
+      reader: "pdf417_cedula",
+      raw: `PubDSK_1|${CANARY_RAW}`,
+      rh: CANARY_RAW,
+      minutiae: CANARY_MINUTIAE,
+      birth_date: "2001-01-01",
+      blood_type: CANARY_RAW,
+      photo: CANARY_MINUTIAE,
+    });
     expect(r.ok).toBe(false);
-    if (r.ok) return;
-    expect(r.errors[0]?.message).toContain("Use la cédula amarilla");
+    const dump = JSON.stringify(r);
+    expect(dump).not.toContain("CANARY");
+    expect(dump).not.toContain("ZZ+");
+  });
+
+  test("a scan string in a field is refused without echo", () => {
+    const scan = `PubDSK_1|1020304050|${CANARY_RAW}`;
+    const r = parseDocumentBody({ document_type: "CC", document_number: scan, first_name: scan, first_surname: "Prueba", reader: "manual" });
+    expect(r.ok).toBe(false);
+    expect(JSON.stringify(r)).not.toContain("CANARY");
     expect(JSON.stringify(r)).not.toContain("1020304050");
-    expect(JSON.stringify(r)).not.toContain("RH");
   });
 });
 
