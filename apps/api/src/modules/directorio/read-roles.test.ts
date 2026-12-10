@@ -2,6 +2,7 @@
 // without contact data; consejo reads units, coefficients and person names of its own coproperty.
 // Writes stay admin_ph only. Role and coproperty denials run without a database; the field
 // projections run against Postgres and are skipped without TEST_DATABASE_URL.
+import { ownerTx } from "../../tenant/owner-write.ts";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { inArray } from "drizzle-orm";
 import { createApp } from "../../app.ts";
@@ -116,14 +117,14 @@ describe.skipIf(!enabled)("M1 directorio reads by role (Postgres)", () => {
         countryCode: "CO",
       })
       .onConflictDoNothing();
-    await db.insert(units).values({
+    await ownerTx(DEV_COPROPERTY_A, (tx) => tx.insert(units).values({
       id: unitId,
       copropertyId: DEV_COPROPERTY_A,
       countryCode: "CO",
       unitCode: `dc2-${crypto.randomUUID()}`,
       unitType: "apartamento",
-    });
-    await db.insert(persons).values({
+    }));
+    await ownerTx(DEV_COPROPERTY_A, (tx) => tx.insert(persons).values({
       id: personId,
       copropertyId: DEV_COPROPERTY_A,
       countryCode: "CO",
@@ -132,7 +133,7 @@ describe.skipIf(!enabled)("M1 directorio reads by role (Postgres)", () => {
       fullName: personName,
       email: "dc2@example.co",
       phone: "+573001112233",
-    });
+    }));
   });
 
   afterAll(async () => {

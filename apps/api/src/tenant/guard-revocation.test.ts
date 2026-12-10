@@ -13,6 +13,7 @@ const guardModule = resolve(import.meta.dir, "./guard.ts");
 const clientModule = resolve(import.meta.dir, "../db/client.ts");
 const schemaModule = resolve(import.meta.dir, "../db/schema.ts");
 const authSchemaModule = resolve(import.meta.dir, "../db/auth-schema.ts");
+const rlsModule = resolve(import.meta.dir, "./rls.ts");
 
 const mcId = crypto.randomUUID();
 const coId = crypto.randomUUID();
@@ -40,7 +41,11 @@ const mcId = ${JSON.stringify(mcId)};
 const created = await auth.api.signUpEmail({ body: { email, password, name: "Revocada" } });
 const userId = created.user.id;
 await db.update(user).set({ emailVerified: true }).where(eq(user.id, userId));
-await db.insert(memberships).values({ userId, copropertyId: coId, managementCompanyId: mcId, roles: ["copropietario"] });
+const { enterOwnerTenantScope } = await import(${JSON.stringify(rlsModule)});
+await db.transaction(async (tx) => {
+  await enterOwnerTenantScope(tx, coId);
+  await tx.insert(memberships).values({ userId, copropertyId: coId, managementCompanyId: mcId, roles: ["copropietario"] });
+});
 
 const signIn = await auth.api.signInEmail({ body: { email, password }, returnHeaders: true });
 const cookie = signIn.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
