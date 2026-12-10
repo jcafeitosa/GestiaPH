@@ -76,6 +76,8 @@ Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Deb
 | **TanStack Query** | Cache/fetch REST API | https://tanstack.com/query/latest | `apps/web` |
 | **Tailwind CSS** | Estilos marketing + app (no instalado: ningún `package.json` declara tailwind) | https://tailwindcss.com/docs | `apps/marketing`, `apps/web` |
 | **React Router** (ou TanStack Router) | Routing SPA por persona | https://reactrouter.com/ | `apps/web` |
+| **shadcn/ui (CLI, componentes copiados)** | Gera componentes em `apps/web/src/ui` (sem runtime de biblioteca). Versão **4.24.1** (latest publicada em 2026-12-04; usar `bunx shadcn@latest` ao adicionar componentes) | https://ui.shadcn.com/docs (CLI: https://ui.shadcn.com/docs/cli · MCP do registry: https://ui.shadcn.com/docs/registry/mcp) | `apps/web` (dev) |
+| **Tailwind CSS + @tailwindcss/vite** | Estilos dos componentes shadcn. Versão **4.3.5** (latest publicada; verificado 2026-12-10) | https://tailwindcss.com/docs/installation/using-vite | `apps/web` |
 
 ## Integrações externas (Colombia — doc oficial antes de código)
 
