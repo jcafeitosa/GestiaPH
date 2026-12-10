@@ -1,6 +1,6 @@
 {
   "id": "a6d2a02e-4601-4ecb-90e8-a34a74e01e1b",
-  "prevId": "6783169f-5671-4e7f-8eb1-de9c2b9e1436",
+  "prevId": "efe6d3ae-af1a-4efa-bd29-93fc9648ebc9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2070,110 +2070,6 @@
       },
       "isRLSEnabled": true
     },
-    "public.push_subscription": {
-      "name": "push_subscription",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "endpoint": {
-          "name": "endpoint",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "p256dh": {
-          "name": "p256dh",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "auth": {
-          "name": "auth",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "push_subscription_coproperty_id_coproperties_id_fk": {
-          "name": "push_subscription_coproperty_id_coproperties_id_fk",
-          "tableFrom": "push_subscription",
-          "tableTo": "coproperties",
-          "columnsFrom": [
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "push_subscription_user_id_user_id_fk": {
-          "name": "push_subscription_user_id_user_id_fk",
-          "tableFrom": "push_subscription",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "push_subscription_user_endpoint_unique": {
-          "name": "push_subscription_user_endpoint_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "user_id",
-            "endpoint"
-          ]
-        }
-      },
-      "policies": {
-        "push_subscription_tenant_isolation": {
-          "name": "push_subscription_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"push_subscription\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"push_subscription\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {},
-      "isRLSEnabled": true
-    },
     "public.recording_consent": {
       "name": "recording_consent",
       "schema": "",
@@ -4010,6 +3906,110 @@
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
+    },
+    "public.push_subscription": {
+      "name": "push_subscription",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "endpoint": {
+          "name": "endpoint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "p256dh": {
+          "name": "p256dh",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "auth": {
+          "name": "auth",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "push_subscription_coproperty_id_coproperties_id_fk": {
+          "name": "push_subscription_coproperty_id_coproperties_id_fk",
+          "tableFrom": "push_subscription",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "push_subscription_user_id_user_id_fk": {
+          "name": "push_subscription_user_id_user_id_fk",
+          "tableFrom": "push_subscription",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "push_subscription_user_endpoint_unique": {
+          "name": "push_subscription_user_endpoint_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "user_id",
+            "endpoint"
+          ]
+        }
+      },
+      "policies": {
+        "push_subscription_tenant_isolation": {
+          "name": "push_subscription_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"push_subscription\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"push_subscription\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
     }
   },
   "enums": {},

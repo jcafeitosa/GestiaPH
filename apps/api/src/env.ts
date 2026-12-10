@@ -146,6 +146,12 @@ export const env = {
       LIVEKIT_API_SECRET: process.env.LIVEKIT_API_SECRET,
     };
   },
+  /** Wi-Fi de áreas comuns (M70 §5.2). La chave mestra só deriva a senha diária do convidado; nunca sai do servidor. */
+  get WIFI() {
+    return {
+      WIFI_GUEST_MASTER_KEY: process.env.WIFI_GUEST_MASTER_KEY,
+    };
+  },
   /** Wompi keys and mode as a plain record; loadWompiConfigFromEnv takes it as an injectable source. */
   get WOMPI() {
     return {
