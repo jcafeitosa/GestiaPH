@@ -28,7 +28,7 @@ Fontes técnicas (verificadas em 2026-12-10):
 
 Entra:
 - Coleta **opcional, com consentimento por sensor**, de sinais do celular do residente, **só dentro do condomínio**, reduzidos no aparelho a agregados por zona e janela de tempo.
-- Casos de uso priorizados (ver seção 4): evidência de ruído para PQRS, mapa de cobertura celular e Wi-Fi, e sinais de iluminação em áreas comuns.
+- Casos de uso priorizados (ver seção 4): sentinela de ruído opcional com mapa de calor anônimo, evidência de ruído para PQRS com consentimento do próprio residente, mapa de cobertura celular e Wi-Fi, e sinais de iluminação e vibração em áreas comuns.
 - Arquitetura de ingestão em lote, isolamento por tenant e painéis agregados em shadcn dashboard-01.
 - Recomendação de complementar com sensores fixos baratos via MQTT (M12), porque o celular é esparso e enviesado.
 
@@ -62,7 +62,7 @@ Jurisdição: `CO`. Enquadramento legal em seção 11, com marcações.
 
 | Sinal | iOS | Android | Viável para o produto? | Observação |
 | --- | --- | --- | --- | --- |
-| Microfone, nível dB | Só em foreground ou com modo de áudio em background (App Review rejeita uso passivo fora de caso legítimo, `[verificar]`) | Só em foreground, ou FGS de microfone iniciado a partir de tela visível (API 34+) | Sim, **como medição iniciada pelo usuário** (10 a 30 s) | Nunca passivo. Nunca áudio bruto. Sem gravação. |
+| Microfone, nível dB | Sem captura passiva. Com app em foreground e tela ligada, sim. Modo `audio` em background existe, mas o App Review exige finalidade de áudio e rejeita monitoramento de ruído `[verificar 2.5.4 e 5.1.1]`. Live Activity só mostra estado, não captura áudio `[verificar]` | Foreground service do tipo microfone, iniciado pelo usuário a partir de tela visível, com notificação persistente. Sem captura em background sem essa ação (API 34+) | Sim, em duas modalidades: **sentinela opt-in** (Android, seção 4.1) e **medição pontual** iniciada pelo residente (ambas as plataformas) | Nunca grava nem transmite áudio. dB calculado no aparelho e descartado. No iOS, a sentinela contínua fica como sessão em foreground, não como promessa de background. |
 | Acelerômetro e giroscópio (vibração) | Core Motion; entrega em background muito limitada | Sensor disponível; entrega em background restrita | Fraco | Um celular no bolso não mede vibração do elevador nem da bomba. Ruído alto. Usar sensor fixo (fase 3). |
 | Magnetômetro | Core Motion | Disponível | Não | Sem uso de produto claro. |
 | Barômetro | `CMAltimeter` | Pressão (opcional) | Baixo | Altitude relativa por andar é possível, mas sensível e pouco precisa. Descartado na fase 1. |
@@ -81,7 +81,10 @@ Terremoto: o celular não é fonte confiável (sensores de baixa qualidade, sem 
 | Caso | Sinal | Quem usa | Forma de entrega | Fase |
 | --- | --- | --- | --- | --- |
 | Evidência de ruído para PQRS (ruído noturno, obra, bar) | Medição de dB iniciada pelo residente, 10 a 30 s, com zona | Residente gera; admin e consejo veem | Anexo à PQRS com hora, zona e nível agregado. Não substitui medição oficial. | 1 |
-| Mapa de ruído por zona (agregado) | Medições do item acima, somente com k mínimo | Consejo e admin | Heatmap por zona e hora, com contagem de amostras | 2 |
+| Mapa de calor de ruído acima do limite | Eventos da sentinela: "limite excedido em T, zona Z, nível L", agregados e com ruído diferencial | Consejo e admin (agregado) | Heatmap por zona e minuto-bucket, com contagem de dispositivos e piso de k | 2 |
+| Triangulação de fonte provável | Eventos correlacionados de ≥ N dispositivos independentes na mesma janela | Admin, consejo | Zona provável de origem, nunca unidade nem pessoa. Hipótese para inspeção, não prova. | 2 |
+| Vibração correlacionada entre dispositivos | Acelerômetro, só quando ativo em foreground e em sessão | Admin, M21 | Evento coletivo de vibração para triagem de sismo ou obra. Sismo oficial vem do SGC. | 2 |
+| Luz em áreas comuns | Sensor de luz do Android em sessão, ou sensor fixo (fase 3) | Admin, M11 | Falha de iluminação por zona. Sensor fixo é a fonte confiável. | 3 |
 | Mapa de cobertura celular e Wi-Fi | Teste sob demanda: throughput, latência, tipo de rede | Admin, consejo, administradora | Mapa por zona de áreas comuns | 2 |
 | Presença agregada em áreas comuns | Geofence de zona + BLE beacon da área comum | Admin (ocupação) | Contagem por hora, sem identidade | 4 |
 | Falha de iluminação em áreas comuns | Sensor fixo de luz (MQTT), não celular | Admin, mantenimiento (M11) | Alerta por zona | 3 |
@@ -91,6 +94,21 @@ Terremoto: o celular não é fonte confiável (sensores de baixa qualidade, sem 
 
 Regra de produto: sinal de celular é sempre **evidência de tendência** e nunca fato. Todo painel mostra a quantidade de amostras e a cobertura antes do valor.
 
+
+### 4.1 Sentinela de ruído (opt-in, mapa de calor)
+
+Modo opcional, desligado por default, ativado pelo residente dentro do condomínio.
+
+- **Android:** foreground service de microfone iniciado pelo residente em tela visível, com notificação persistente visível e botão de parar. Calcula nível em dB em janelas curtas. Só dispara evento quando o nível passa do limite configurado da copropiedad.
+- **iOS:** sem sentinela passiva. Opções honestas: (a) sessão ativa com o app em foreground e tela ligada, com aviso claro de que o monitoramento para ao bloquear; (b) modo `audio` em background só se o App Review aceitar a finalidade, o que não deve ser contado como premissa `[verificar]`. O produto não promete monitoramento contínuo no iOS.
+- **Evento enviado:** somente `{zona, minuto_bucket, nível_dB_arredondado, limite_da_copropiedad}`. Sem áudio, sem espectro, sem timestamp por amostra, sem identificador persistente de dispositivo (token rotacionado por janela, sem vínculo com a unidade).
+- **Triangulação:** o servidor só gera zona provável quando há ≥ N dispositivos independentes (proposta: N = 3) na mesma janela e zona. Peso por zona e, quando houver, por sinal BLE de beacon de área comum. **Limite técnico:** o nível medido indica onde o ruído é ouvido, não de onde vem. Sem RSSI confiável dentro de prédio, a triangulação é estimativa grosseira por zona.
+- **Heat map:** contagens por zona e hora passam por ruído diferencial (Laplace, sensibilidade 1 por dispositivo e janela), com orçamento de privacidade por dia (ε proposto = 1, `[validar com CTO]`) e piso de k (proposta: 5) antes de publicar.
+- **Horário de silêncio:** limites configuráveis por copropiedad, por faixa horária, alinhados ao reglamento e à norma de ruído aplicável (`[PENDENTE-ASESOR]`).
+- **Salvaguardas contra abuso:** o mapa nunca aponta uma unidade específica; eventos de uma mesma zona são limitados por taxa; o admin vê só agregados; nenhum evento vira sanção automática (D-M66-7).
+- **PQRS com evidência:** só com consentimento do próprio residente que reportou, no momento do reporte, e apenas com o dado dele (nível, hora, zona). Nunca se usa a sentinela de outros residentes para instruir uma PQRS individual sem consentimento deles.
+- **Recomendação complementar:** sensores fixos de ruído via MQTT em pontos de maior incidência (piscina, salão social, portaria, parqueadero), que dão cobertura contínua e reduzem o viés do celular (fase 3).
+
 ---
 
 ## 5. Atores e permissões
@@ -98,7 +116,8 @@ Regra de produto: sinal de celular é sempre **evidência de tendência** e nunc
 | Ação | Residente | Admin PH | Consejo | Administradora (mandato) | Plataforma |
 | --- | --- | --- | --- | --- | --- |
 | Ativar ou revogar sensor próprio | ✔ | ✖ | ✖ | ✖ | ✖ |
-| Iniciar medição de ruído | ✔ | ✖ | ✖ | ✖ | ✖ |
+| Iniciar medição de ruído ou sentinela | ✔ | ✖ | ✖ | ✖ | ✖ |
+| Configurar limites de ruído e horário de silêncio | ✖ | ✔ | ✔ (aprovação) | ✖ | ✖ |
 | Ver próprios dados brutos (últimas 24 h) | ✔ | ✖ | ✖ | ✖ | ✖ |
 | Ver agregados por zona (k ≥ mínimo) | ✔ (zona própria) | ✔ | ✔ | ✔ (agregado) | ✖ |
 | Ver amostras ou contagem individual | ✖ | ✖ | ✖ | ✖ | ✖ |
@@ -127,6 +146,17 @@ Armazenamento: decisão de série temporal (P3). Recomendação inicial: **Postg
 
 RLS: todas as tabelas com `coproperty_id` com `FORCE ROW LEVEL SECURITY` (padrão do G-TENANT). Teste cross-tenant obrigatório (ver seção 10).
 
+
+### 6.1 Eventos de sentinela e limites
+
+| Tabela | Colunas-chave | Tenant | PII | Observações |
+| --- | --- | --- | --- | --- |
+| `noise_thresholds` | coproperty_id, zone_id, quiet_hours, limit_db, version, approved_by | sim | não | Configurável; versionada; aprovação do consejo. |
+| `noise_events` | coproperty_id, zone_id, minute_bucket, level_db_rounded, device_token (rotacionado), received_at | sim | não direta | Retenção curta (7 dias) e só para triangulação; sem vínculo com unidade. |
+| `noise_heatmap_cells` | coproperty_id, zone_id, hour, n_devices, noisy_count (com DP), epsilon_day | sim | não | Única tabela publicada; só lê o que passou pelo piso k. |
+
+Dado bruto de evento (`noise_events`) é acessível só pelo job de triangulação, nunca por API de leitura.
+
 ---
 
 ## 7. API e ingestão (planejada)
@@ -137,6 +167,9 @@ RLS: todas as tabelas com `coproperty_id` com `FORCE ROW LEVEL SECURITY` (padrã
 | POST | `/v1/telemetry/consents` | residente | 201; revogação com `DELETE` |
 | GET | `/v1/telemetry/zones/:zone_id/rollups?from=&to=` | admin, consejo, residente (zona própria) | 200; `n_devices` abaixo de k vira 204 sem valor |
 | POST | `/v1/telemetry/requests/pqrs` | residente | 201; vincula medição a PQRS (M5) |
+| POST | `/v1/telemetry/noise/events` | residente (sentinela ativa) | 202; 429 por dispositivo e por zona; 400 se houver campo de áudio ou timestamp por amostra |
+| PUT | `/v1/telemetry/noise/thresholds` | admin (aprovação do consejo) | 200 com versão; 403 para outros papéis |
+| GET | `/v1/telemetry/noise/heatmap?zone=&day=` | admin, consejo | 200 com células publicadas; células abaixo de k omitidas |
 
 Regras de ingestão:
 - O aparelho envia só buckets. Qualquer campo que pareça amostra crua (lista de valores de áudio, timestamp por amostra) gera 400.
@@ -192,7 +225,7 @@ Decisões tomadas pelo coordenador como CEO delegado (revogáveis por Julio):
 | ID | Decisão | Motivo |
 | --- | --- | --- |
 | D-M66-1 | Nenhum áudio bruto em nenhuma fase. Só nível em dB calculado no aparelho. | Minimização e risco de gravação de conversas. |
-| D-M66-2 | Medição de ruído é iniciada pelo residente, nunca passiva no iOS e nunca em background no Android. | Limites de plataforma (seção 3). |
+| D-M66-2 | **Revisado em 2026-12-10 por pedido de Julio.** Sentinela de ruído existe como opt-in: no Android, foreground service iniciado pelo residente com notificação persistente; no iOS, só sessão em foreground, sem promessa de background. Nunca passiva e sem áudio. | Pedido de Julio; limites de plataforma (seção 3). Revogável por Julio. |
 | D-M66-3 | Sem trilha de posição individual. Presença só como zona (dentro ou fora) e contagem agregada. | Minimização e risco de perfilagem. |
 | D-M66-4 | Temperatura ambiente sai do escopo de celular. Vem de sensor fixo (fase 3). | Sensor opcional e bateria como proxy fraco. |
 | D-M66-5 | Vibração de elevador e bomba vem de sensor fixo MQTT, não de celular. | Celular no bolso não mede o equipamento. |
@@ -204,6 +237,13 @@ Decisões tomadas pelo coordenador como CEO delegado (revogáveis por Julio):
 | D-M66-11 | Postgres particionado antes de nova infra de série temporal. | Não adicionar serviço sem necessidade comprovada. |
 | D-M66-12 | Sismo fora do celular; usar feed externo. | Confiabilidade. |
 | D-M66-13 | Fases: 0 validação; 1 ruído por PQRS; 2 cobertura; 3 sensores fixos; 4 BLE de presença. | Valor com menor risco primeiro. |
+| D-M66-14 | Sentinela e triangulação exigem ≥ N = 3 dispositivos independentes por zona e janela antes de qualquer saída. | Evitar que um único aparelho defina um mapa. Revogável. |
+| D-M66-15 | Heat map com ruído diferencial (Laplace, ε = 1 por dia, `[validar]`) e piso de k = 5 antes de publicar. | Anonimato verificável. Valores a validar com CTO e asesor. |
+| D-M66-16 | Evento enviado sem áudio, sem timestamp por amostra e com token rotacionado por janela. | Minimização e impossibilidade de reconstruir trajetória. |
+| D-M66-17 | Triangulação entrega zona provável, nunca unidade nem pessoa; sempre rotulada como hipótese para inspeção. | Evitar perfilagem e acusação indevida. |
+| D-M66-18 | Limites e horário de silêncio são configuráveis por copropiedad, com aprovação do consejo. | Reglamento e norma de ruído variam por condomínio. |
+| D-M66-19 | PQRS só com consentimento do residente que reporta, e só com o dado dele. | Não usar dado de terceiros sem base. |
+| D-M66-20 | Sensores fixos de ruído via MQTT nos pontos de maior incidência, como complemento contínuo ao celular. | Cobertura confiável; viés do celular. |
 
 ---
 
@@ -215,6 +255,9 @@ Decisões tomadas pelo coordenador como CEO delegado (revogáveis por Julio):
 - **P4 (jurídica):** base legal para presença por zona e natureza de dado de localização dentro do condomínio. `[PENDENTE-ASESOR]`.
 - **P5 (jurídica):** uso de áreas comuns para sensores fixos exige decisão da assembleia ou do consejo, conforme o reglamento de propiedad horizontal (Ley 675 de 2001). `[PENDENTE-ASESOR]`.
 - **P6 (produto):** o consejo quer agregado por zona ou por torre. Responsável: CPO, na fase 0.
+- **P7 (técnica):** o App Review aceita modo `audio` em background para monitoramento de ruído? Provavelmente não; confirmar antes de prometer algo no iOS. Responsável: CTO, fase 0.
+- **P8 (técnica):** precisão real de zona por RSSI dentro do prédio, medida em piloto. Responsável: CTO, fase 1b.
+- **P9 (jurídica):** limite de ruído aplicável (Resolución 0627 de 2006 do MADS e Código de Policía, Lei 1801/2016) e papel do reglamento da copropiedad na fiscalização. `[PENDENTE-ASESOR]`.
 
 ---
 
@@ -234,6 +277,9 @@ Base legal verificada em fontes oficiais (Función Pública e Cancillería, 2026
 - Arts. 26 e 27: responsabilidade demonstrada perante a SIC; medidas proporcionais ao risco.
 - Decreto 1377/2013 regulamenta essas regras (texto verificado na Cancillería). Enquadramento de presença por zona como dado sensível ou equiparado: `[PENDENTE-ASESOR]`.
 - **Risco de loja:** App Store e Google Play rejeitam coleta passiva. Mitigação: nenhuma coleta passiva (D-M66-2).
+- **Vigilância entre vizinhos:** o mapa pode virar ferramenta para denunciar alguém. Mitigação: sem unidade, sem pessoa, com piso de k, com limite de taxa e com proibição de uso individual (D-M66-17).
+- **Falsos positivos:** obra, festa e tráfego são medidos igual. Mitigação: horário de silêncio, rótulo de hipótese e revisão humana.
+- **Viés de amostragem agravado pela sentinela:** quem fica em casa mede mais e quem está fora não contribui. Mitigação: exibir contagem de dispositivos e cobertura por zona.
 - **Dependência:** app de residentes (M4, G-MOBILE-STORE), G-TENANT, M12 para fase 3.
 
 ---
@@ -254,6 +300,8 @@ Base legal verificada em fontes oficiais (Función Pública e Cancillería, 2026
 **Fase 0 (sem código, 2 a 3 semanas):** validar com 3 consejos e 1 administradora; parecer do asesor sobre base legal, aviso e retenção; ADR de privacidade para telemetria; responder P1 a P6.
 
 **Fase 1 (ruído por PQRS):** consentimento por sensor; medição de 10 a 30 s iniciada pelo residente; anexo na PQRS; testes de contrato e anonimização; medição de bateria.
+
+**Fase 1b (sentinela e mapa de calor, só Android no início):** foreground service com notificação; eventos de limite; triangulação com N = 3; ruído diferencial; piso de k; horário de silêncio por copropiedad; piloto com 1 condomínio e validação de precisão (P8).
 
 **Fase 2 (cobertura e mapa de ruído agregado):** teste de rede sob demanda; rollups com k e m; painel dashboard-01 com cobertura de amostras; decisão P3.
 
