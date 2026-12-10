@@ -336,3 +336,33 @@ Debate de simulación con la equipo completa. Cada papel registra posición o "s
 | M23-5 | Alta contable en M13 | E4 ext. | G-FISC; Q-3; D-5 |
 | M23-6 | Etiqueta QR opcional por activo | E5 ext. | M23-1 |
 | M23-7 | Export CSV del inventario para asamblea anual | E5 ext. | M23-1 |
+
+---
+
+## 16. Decisiones de implementación y estado (f7-m23)
+
+Esta sección registra lo que se implementó en la rama `f7-m23` y las decisiones que el código toma para los D-n pendientes. Cada decisión es revocable: si el CEO o el asesor deciden otra cosa, se cambia la regla y esta tabla.
+
+| ID | Decisión | Marca | Consecuencia en código |
+|----|----------|-------|------------------------|
+| D-3 | Baja: solo `admin_ph`. Confirmación del consejo opcional, debe ser una aprobación M36 aprobada de la misma copropiedad, y queda registrada en `decommission_council_approval_id`. | `[DECIDIDO-CEO 2026-12-10, revogável]` | `POST /v1/patrimonio/assets/:id/decommission`; 422 `council_approval_invalid` si el identificador no es válido |
+| D-4 | No se calcula ni persiste depreciación. Se guardan valor de adquisición y vida útil como datos, siempre etiquetados `referencial`. | `[DECIDIDO-CEO 2026-12-10, revogável]` | Campos `acquisition_value_minor`, `useful_life_months`, `value_ref_minor`; sin columnas de valor contable |
+| D-5 | Alta contable y depreciación pertenecen a M13. M23 no escribe asientos. Parámetros NIIF/PUC: no definidos en código. | `[DECIDIDO-CEO 2026-12-10, revogável]` · límite de frontera `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` | `jurisdiction_rule` `asset.depreciation` (owner M13) sin valores; `legalStatus` `PENDENTE-ASESOR` |
+| D-6 | Vínculo de OT correctiva opcional. M23 guarda su propio historial de órdenes (`asset_work_link`) por id de M11 y no cambia la tabla de M11. | `[DECIDIDO-CEO 2026-12-10, revogável]` (reafirma delegación del 2026-12-10) | `POST/GET /v1/patrimonio/assets/:id/work-orders`; reporte de huecos pendiente de M11 (M23-2) |
+| D-7 | CCTV como activo con metadatos (ubicación, contrato de mantenimiento). Sin grabaciones, sin bookmarks de video. | `[DECIDIDO-CEO 2026-12-10, revogável]` | Categoría `security_cctv` sin campos de media |
+| D-8 | Cuatro estados: `Operativo`, `En mantenimiento`, `Fuera de servicio`, `Baja`. `En reparación` no es un estado nuevo; se trata como alias de texto de `En mantenimiento`. | `[DECIDIDO-CEO 2026-12-10, revogável]` | `ASSET_STATUSES` de cuatro valores; `Baja` solo por la ruta de baja |
+| D-9 | No se crea el rol `maintenance_lead`. El jefe de mantenimiento es `staff` con cambio de estado y vínculo de órdenes, sin edición de ficha ni valores. | `[DECIDIDO-CEO 2026-12-10, revogável]` · cambio de rol pendiente de CTO | Matriz `changeStatus`, `linkWork` para `staff` |
+| D-10 | Alerta de garantía: vence en 60 días. Alerta de mantenimiento recurrente: 3 o más entradas a `En mantenimiento` en 12 meses. Valores configurables en código; no tienen fuente externa. | `[DECIDIDO-CEO 2026-12-10, revogável]` | `WARRANTY_ALERT_DAYS = 60`; `RECURRING_MAINTENANCE_COUNT = 3` en 12 meses |
+| D-11 | Pólizas y siniestros fuera de M23 (M26). | `[DECIDIDO-CEO 2026-12-10, revogável]` | Sin tablas de pólizas |
+| D-12 | Porteria, residente, copropietario, director, secretario, tesorero y revisor fiscal no tienen acceso al módulo. | `[DECIDIDO-CEO 2026-12-10, revogável]` (provisional para Q-6) | Ningún capability para esos roles en `CAPABILITY_ROLES` |
+
+### 16.1 Puntos legales
+
+- Valores fiscales, parámetros NIIF/PUC y plazos de conservación de activos: no se inventan. El pacote CO (`asset.package`, `asset.decommission_approval`, `asset.inspection`) queda con `legalStatus` `PENDENTE-ASESOR` y sin valores normativos. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`
+- Moneda: `COP` desde `asset.package`. Si falta la regla, la API responde 422 `jurisdiction_rule_missing`.
+
+### 16.2 Estado de implementación
+
+- Backend: tablas `assets`, `asset_activity`, `asset_work_link`, `asset_document_link` con RLS forzado, migración `0075_m23_patrimonio`, rutas `/v1/patrimonio/*`, eventos `asset.record.created.v1`, `asset.status.changed.v1`, `asset.work.linked.v1`, `asset.document.linked.v1`, `asset.document.unlinked.v1`, `asset.inventory.exported.v1`.
+- Web: `apps/web/src/features/patrimonio` (inventario, ficha, alertas, reporte), copy en `apps/web/src/locales/es-CO/patrimonio.ts`.
+- Pendiente: QR (M23-6, fuera de la fase), asiento en M13 (M23-5, bloqueado por G-FISC), reporte de huecos de OT sin `asset_id` (D-6, depende de M11), integración con M14 (solo endpoint de reporte), proveedor como FK a M24 (hoy `vendor_id` es uuid simple), director y revisor fiscal (Q-6).

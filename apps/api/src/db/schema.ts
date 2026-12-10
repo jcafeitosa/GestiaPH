@@ -1390,3 +1390,203 @@ export const documentDownloadGrants = pgTable(
     copropertyIsolation("document_download_grant_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
+
+// M23 patrimonio y activos (docs/specs/modulos/M23-patrimonio.md §5). Common-property assets of the coproperty. Tenant
+// data: RLS by coproperty_id, FORCE in migration 0075. Depreciation and the accounting entry belong to M13 and are never
+// stored here (D-4, D-5). Links point to M16 document assets and M11 work tasks by id only (no storage, no copies).
+export const ASSET_CATEGORIES = [
+  "vertical_transport",
+  "hvac",
+  "electrical",
+  "hydraulic",
+  "pumping",
+  "furniture",
+  "security_cctv",
+  "fencing",
+  "gym_equipment",
+  "other",
+] as const;
+export type AssetCategory = (typeof ASSET_CATEGORIES)[number];
+export const ASSET_STATUSES = ["operational", "in_maintenance", "out_of_service", "decommissioned"] as const;
+export type AssetStatus = (typeof ASSET_STATUSES)[number];
+export const ASSET_CHANGE_TYPES = ["create", "status", "location", "responsible", "value", "record", "decommission"] as const;
+export type AssetChangeType = (typeof ASSET_CHANGE_TYPES)[number];
+
+export const assets = pgTable(
+  "assets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    assetCode: text("asset_code").notNull(),
+    name: text("name").notNull(),
+    category: text("category").notNull(),
+    locationZone: text("location_zone").notNull(),
+    installDate: date("install_date"),
+    warrantyUntil: date("warranty_until"),
+    /** Acquisition value and estimated useful life are data fields only (D-4). No depreciation is computed (D-5). */
+    acquisitionValueMinor: bigint("acquisition_value_minor", { mode: "number" }),
+    usefulLifeMonths: integer("useful_life_months"),
+    /** Referential value for the council report (RN-5), in minor units of `currency_code`. */
+    valueRefMinor: bigint("value_ref_minor", { mode: "number" }),
+    currencyCode: char("currency_code", { length: 3 }),
+    status: text("status").notNull().default("operational"),
+    /** Staff member in charge of the asset (indirect personal data). Not a foreign key: staff records live in M1/M2. */
+    responsibleStaffId: uuid("responsible_staff_id"),
+    /** Maintenance contractor (M24 vendor). Not a foreign key: M24 is not built yet. */
+    vendorId: uuid("vendor_id"),
+    statusChangedAt: timestamp("status_changed_at", { withTimezone: true }).defaultNow().notNull(),
+    decommissionedAt: timestamp("decommissioned_at", { withTimezone: true }),
+    decommissionReason: text("decommission_reason"),
+    /** Optional council confirmation of a decommission (D-3): an M36 approval of this coproperty, recorded as evidence. */
+    decommissionCouncilApprovalId: text("decommission_council_approval_id"),
+    createdBy: text("created_by").notNull(),
+    idempotencyKey: text("idempotency_key"),
+    requestHash: char("request_hash", { length: 64 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("assets_id_coproperty_unique").on(t.id, t.copropertyId),
+    unique("assets_code_unique").on(t.copropertyId, t.assetCode),
+    uniqueIndex("assets_idempotency_unique")
+      .on(t.copropertyId, t.idempotencyKey)
+      .where(sql`${t.idempotencyKey} is not null`),
+    index("assets_status_idx").on(t.copropertyId, t.status),
+    index("assets_category_idx").on(t.copropertyId, t.category),
+    check("assets_code_check", sql`${t.assetCode} ~ '^[A-Z0-9][A-Z0-9-]{1,31}$'`),
+    check("assets_name_check", sql`char_length(${t.name}) between 1 and 120`),
+    check("assets_zone_check", sql`char_length(${t.locationZone}) between 1 and 120`),
+    check("assets_category_check", sql`${t.category} in ('vertical_transport','hvac','electrical','hydraulic','pumping','furniture','security_cctv','fencing','gym_equipment','other')`),
+    check("assets_status_check", sql`${t.status} in ('operational','in_maintenance','out_of_service','decommissioned')`),
+    check(
+      "assets_decommission_consistency_check",
+      sql`(${t.status} = 'decommissioned') = (${t.decommissionedAt} is not null)`,
+    ),
+    check(
+      "assets_warranty_order_check",
+      sql`${t.warrantyUntil} is null or ${t.installDate} is null or ${t.warrantyUntil} >= ${t.installDate}`,
+    ),
+    check("assets_value_ref_check", sql`${t.valueRefMinor} is null or ${t.valueRefMinor} >= 0`),
+    check("assets_acquisition_check", sql`${t.acquisitionValueMinor} is null or ${t.acquisitionValueMinor} >= 0`),
+    check("assets_useful_life_check", sql`${t.usefulLifeMonths} is null or ${t.usefulLifeMonths} between 1 and 1200`),
+    check(
+      "assets_value_currency_check",
+      sql`(${t.valueRefMinor} is null and ${t.acquisitionValueMinor} is null) or ${t.currencyCode} is not null`,
+    ),
+    copropertyIsolation("assets_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Append-only history of the asset record (spec §5.2). The app role has SELECT and INSERT only; a trigger rejects UPDATE
+// and DELETE for every role (see migration 0075).
+export const assetActivity = pgTable(
+  "asset_activity",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    assetId: uuid("asset_id").notNull(),
+    actorUserId: text("actor_user_id").notNull(),
+    changeType: text("change_type").notNull(),
+    /** Column that changed (for example value_ref_minor, responsible_staff_id); null for the creation row. */
+    fieldName: text("field_name"),
+    fromValue: text("from_value"),
+    toValue: text("to_value"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.assetId, t.copropertyId],
+      foreignColumns: [assets.id, assets.copropertyId],
+      name: "asset_activity_asset_fk",
+    }),
+    index("asset_activity_asset_idx").on(t.copropertyId, t.assetId, t.createdAt),
+    check(
+      "asset_activity_change_type_check",
+      sql`${t.changeType} in ('create','status','location','responsible','value','record','decommission')`,
+    ),
+    copropertyIsolation("asset_activity_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Historial de servicio (US-3): an M11 work task linked to an asset by id. The M11 table is not changed (the link is
+// M23's, backlog M23-2). One task belongs to at most one asset.
+export const assetWorkLinks = pgTable(
+  "asset_work_link",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    assetId: uuid("asset_id").notNull(),
+    workTaskId: text("work_task_id").notNull(),
+    linkedBy: text("linked_by").notNull(),
+    idempotencyKey: text("idempotency_key"),
+    requestHash: char("request_hash", { length: 64 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.assetId, t.copropertyId],
+      foreignColumns: [assets.id, assets.copropertyId],
+      name: "asset_work_link_asset_fk",
+    }),
+    foreignKey({
+      columns: [t.copropertyId, t.workTaskId],
+      foreignColumns: [workTask.copropertyId, workTask.id],
+      name: "asset_work_link_task_fk",
+    }).onDelete("cascade"),
+    unique("asset_work_link_task_unique").on(t.copropertyId, t.workTaskId),
+    index("asset_work_link_asset_idx").on(t.copropertyId, t.assetId),
+    uniqueIndex("asset_work_link_idempotency_unique")
+      .on(t.copropertyId, t.idempotencyKey)
+      .where(sql`${t.idempotencyKey} is not null`),
+    copropertyIsolation("asset_work_link_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Reference to an M16 document asset by id (spec §5, M23-3). M16 owns the file, its access and its log. Unlinking sets
+// unlinked_at; the row stays for the history.
+export const assetDocumentLinks = pgTable(
+  "asset_document_link",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    assetId: uuid("asset_id").notNull(),
+    documentAssetId: uuid("document_asset_id").notNull(),
+    linkedBy: text("linked_by").notNull(),
+    linkedAt: timestamp("linked_at", { withTimezone: true }).defaultNow().notNull(),
+    idempotencyKey: text("idempotency_key"),
+    requestHash: char("request_hash", { length: 64 }),
+    unlinkedAt: timestamp("unlinked_at", { withTimezone: true }),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.assetId, t.copropertyId],
+      foreignColumns: [assets.id, assets.copropertyId],
+      name: "asset_document_link_asset_fk",
+    }),
+    foreignKey({
+      columns: [t.documentAssetId, t.copropertyId],
+      foreignColumns: [documentAssets.id, documentAssets.copropertyId],
+      name: "asset_document_link_document_fk",
+    }),
+    uniqueIndex("asset_document_link_active_unique")
+      .on(t.assetId, t.documentAssetId)
+      .where(sql`${t.unlinkedAt} is null`),
+    index("asset_document_link_asset_idx").on(t.copropertyId, t.assetId),
+    uniqueIndex("asset_document_link_idempotency_unique")
+      .on(t.copropertyId, t.idempotencyKey)
+      .where(sql`${t.idempotencyKey} is not null`),
+    copropertyIsolation("asset_document_link_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();

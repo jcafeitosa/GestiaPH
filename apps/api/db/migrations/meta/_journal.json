@@ -337,6 +337,13 @@
       "when": 1798002000000,
       "tag": "0057_m16_documentos",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798003800000,
+      "tag": "0075_m23_patrimonio",
+      "breakpoints": true
     }
   ]
 }
