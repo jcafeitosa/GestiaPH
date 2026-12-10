@@ -536,6 +536,39 @@ export function listParcels(ctx: TenantContext): Promise<ParcelPending[]> {
   );
 }
 
+/** Parcels of one recipient unit in the caller's coproperty. Needs the staff lookup role (see parcel-policy.ts). */
+export function listParcelsForUnit(ctx: TenantContext, recipientUnit: string): Promise<ParcelPending[]> {
+  return withTenantContext(ctx, async (tx) =>
+    (
+      await tx
+        .select()
+        .from(parcel)
+        .where(and(eq(parcel.copropertyId, ctx.copropertyId), eq(parcel.recipientUnit, recipientUnit)))
+        .orderBy(parcel.id)
+    ).map(toParcel),
+  );
+}
+
+/**
+ * Registers a parcel at the gate. Needs INSERT on `parcel` for gestiaph_app, which migration 0013 does not grant
+ * (see the M4 report). The id is generated here; the coproperty comes from the session, never from the body.
+ */
+export function insertParcel(ctx: TenantContext, recipientUnit: string, now: Date = new Date()): Promise<ParcelPending> {
+  return withTenantContext(ctx, async (tx) => {
+    const [row] = await tx
+      .insert(parcel)
+      .values({
+        id: `pkg-${crypto.randomUUID()}`,
+        copropertyId: ctx.copropertyId,
+        recipientUnit,
+        receivedAt: now,
+      })
+      .returning();
+    if (!row) throw new Error("insert returned no row");
+    return toParcel(row);
+  });
+}
+
 /** Dev fixture rows for one coproperty. Idempotent: existing ids are left as they are. */
 // The seeded reservation sits 7 days after load, 18:00 UTC, so it is always inside the RN-9 window and
 // tests can overlap it without depending on the calendar date.
