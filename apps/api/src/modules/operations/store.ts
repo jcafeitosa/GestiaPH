@@ -64,6 +64,7 @@ export type WorkTask = {
   source_type: "manual" | "pqrs" | "mqtt" | "inspection" | "preventive_plan";
   source_id: string | null;
   due_at: string | null;
+  assignee_user_id: string | null;
 };
 
 export type SecurityIncident = {
@@ -169,6 +170,7 @@ function toWorkTask(row: typeof workTask.$inferSelect): WorkTask {
     source_type: row.sourceType as WorkTask["source_type"],
     source_id: row.sourceId,
     due_at: row.dueAt ? iso(row.dueAt) : null,
+    assignee_user_id: row.assigneeUserId,
   };
 }
 
@@ -366,16 +368,32 @@ export function listWorkTasks(ctx: TenantContext): Promise<WorkTask[]> {
   );
 }
 
-export function updateWorkTaskStatus(
+export type WorkTaskPatch = { status: WorkTask["status"]; assigneeUserId?: string | null };
+
+/**
+ * Updates a work task (CEO decision 2026-12-10). `ownOnly` (staff) limits the write to tasks assigned to
+ * ctx.userId: a task that is not theirs matches no row and answers null, the same as a missing task.
+ * Only admin_ph and director may change the assignee; the handler checks that before calling this.
+ */
+export function updateWorkTask(
   ctx: TenantContext,
   taskId: string,
-  status: WorkTask["status"],
+  patch: WorkTaskPatch,
+  options: { ownOnly: boolean },
 ): Promise<WorkTask | null> {
+  const set: Partial<typeof workTask.$inferInsert> = { status: patch.status };
+  if (patch.assigneeUserId !== undefined) set.assigneeUserId = patch.assigneeUserId;
   return withTenantContext(ctx, async (tx) => {
     const [row] = await tx
       .update(workTask)
-      .set({ status })
-      .where(and(eq(workTask.copropertyId, ctx.copropertyId), eq(workTask.id, taskId)))
+      .set(set)
+      .where(
+        and(
+          eq(workTask.copropertyId, ctx.copropertyId),
+          eq(workTask.id, taskId),
+          options.ownOnly ? eq(workTask.assigneeUserId, ctx.userId) : undefined,
+        ),
+      )
       .returning();
     return row ? toWorkTask(row) : null;
   });
