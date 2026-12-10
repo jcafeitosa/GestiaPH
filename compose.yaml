@@ -49,6 +49,22 @@ services:
       start_period: 5s
     networks: [app]
 
+  # M70 fatia 1-2: FreeRADIUS multi-tenant (NAS por copropiedad). Imagem fixada na latest estável 3.2.x (Docker Hub).
+  # Clientes NAS e a leitura de credenciais chegam na fatia 2; aqui só sobe o daemon com a configuração padrão.
+  radius:
+    image: freeradius/freeradius-server:3.2.11-alpine
+    ports:
+      - "127.0.0.1:1812:1812/udp"
+      - "127.0.0.1:1813:1813/udp"
+    # Checagem de configuração: radiusd -C sai 0 quando a configuração carrega. Não toca a rede.
+    healthcheck:
+      test: ["CMD", "radiusd", "-C"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks: [app]
+
   migrate:
     build: *api-build
     command: ["bun", "run", "db:migrate"]
