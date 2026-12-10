@@ -121,6 +121,13 @@ import {
   handleListOncallContacts,
   handleUpdateOncallContact,
 } from "./modules/oncall/handlers.ts";
+import {
+  handleChangeWifiPassword,
+  handleCreateWifiCredential,
+  handleGuestPasswordWidget,
+  handleListWifiCredentials,
+  handleRevokeWifiCredential,
+} from "./modules/wifi/handlers.ts";
 
 const wompiConfig = getWompiConfig();
 
@@ -296,6 +303,15 @@ export function createApp() {
     .post("/v1/security/incidents", async ({ request }) =>
       handleCreateSecurityIncident(request),
     )
+    .get("/v1/wifi/credentials", async ({ request }) => runInRequestTx(() => handleListWifiCredentials(request)))
+    .post("/v1/wifi/credentials", async ({ request }) => runInRequestTx(() => handleCreateWifiCredential(request)))
+    .put("/v1/wifi/credentials/:id/password", async ({ request, params }) =>
+      runInRequestTx(() => handleChangeWifiPassword(request, params.id)),
+    )
+    .delete("/v1/wifi/credentials/:id", async ({ request, params }) =>
+      runInRequestTx(() => handleRevokeWifiCredential(request, params.id)),
+    )
+    .get("/v1/wifi/guest-password", async ({ request }) => runInRequestTx(() => handleGuestPasswordWidget(request)))
     .get("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleListOncallContacts(request)))
     .post("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleCreateOncallContact(request)))
     .patch("/v1/oncall-contacts/:id", async ({ request, params }) =>
