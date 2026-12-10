@@ -25,30 +25,25 @@ import {
   listWorkTasks,
   updateWorkTask,
 } from "./store.ts";
-import {
-  normalizePqrsTypeCode,
-  routeForPqrsType,
-  suggestsWorkOrderFromSubject,
-} from "./routing.ts";
+import { normalizePqrsTypeCode } from "./routing.ts";
 import { isPqrsStatus } from "./pqrs-status.ts";
+import {
+  canChangePqrsStatus,
+  canCreatePqrs,
+  planPqrsEscalation,
+  pqrsReadScope,
+  storedRoutedTo,
+} from "./pqrs-policy.ts";
 import { unitsOfUser } from "../directorio/service.ts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Roles that book and cancel for any unit of the coproperty. A resident with only resident roles is limited to own units. */
 const UNIT_WIDE_ROLES: string[] = [Role.ADMIN_PH, Role.DIRECTOR];
 
-// Read (list and read-one) is limited to roles that handle or oversee every case of the coproperty.
-// Residente and copropietario are left out on purpose (spec M5 C-1): the pqrs table has no requester
-// column yet, so the API cannot tell a resident's own case from a neighbour's, and the subject carries
-// personal data. Owner-scoped reads for residents return once D-4 is decided and the requester link exists.
-const PQRS_READ_ROLES: string[] = [
-  Role.ADMIN_PH,
-  Role.STAFF,
-  Role.PRESIDENTE_CONSEJO,
-  Role.CONSEJERO,
-];
-
-const PQRS_STATUS_ROLES: string[] = [Role.ADMIN_PH, Role.STAFF];
+// Read (list and read-one) needs scope "all" (spec M5 C-1, D-4). Residente and copropietario get scope
+// "own" from the policy, but reads for them stay 403 until the pqrs table has a requester link: without it
+// the API cannot tell a resident's own case from a neighbour's. canReadPqrs enforces the per-case rule once
+// the link exists.
 
 function pqrsNotFound(): Response {
   return Response.json(
@@ -77,9 +72,7 @@ export async function handleListPqrs(request: Request): Promise<Response> {
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  if (!ctxOrErr.roles.some((r) => PQRS_READ_ROLES.includes(r))) {
-    return errorResponse("forbiddenRole");
-  }
+  if (pqrsReadScope(ctxOrErr.roles) !== "all") return errorResponse("forbiddenRole");
 
   return Response.json({ items: await listPqrs(ctxOrErr) });
 }
@@ -88,9 +81,7 @@ export async function handleGetPqrs(request: Request, id: string): Promise<Respo
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  if (!ctxOrErr.roles.some((r) => PQRS_READ_ROLES.includes(r))) {
-    return errorResponse("forbiddenRole");
-  }
+  if (pqrsReadScope(ctxOrErr.roles) !== "all") return errorResponse("forbiddenRole");
 
   const row = await getPqrs(ctxOrErr, id);
   if (!row) return pqrsNotFound();
@@ -104,9 +95,7 @@ export async function handleChangePqrsStatus(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  if (!ctxOrErr.roles.some((r) => PQRS_STATUS_ROLES.includes(r))) {
-    return errorResponse("forbiddenRole");
-  }
+  if (!canChangePqrsStatus(ctxOrErr.roles)) return errorResponse("forbiddenRole");
 
   let body: { to_status?: unknown };
   try {
@@ -148,10 +137,7 @@ export async function handleCreatePqrs(request: Request): Promise<Response> {
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  const allowed: string[] = [Role.ADMIN_PH, Role.RESIDENTE, Role.COPROPIETARIO];
-  if (!ctxOrErr.roles.some((r) => allowed.includes(r))) {
-    return errorResponse("forbiddenRole");
-  }
+  if (!canCreatePqrs(ctxOrErr.roles)) return errorResponse("forbiddenRole");
 
   let body: { subject?: string; type_code?: string };
   try {
@@ -187,12 +173,8 @@ export async function handleCreatePqrs(request: Request): Promise<Response> {
       { status: 400 },
     );
   }
-  let routed_to = routeForPqrsType(type_code);
-  if (suggestsWorkOrderFromSubject(subject)) {
-    routed_to = "M11";
-  }
-
-  const row = await createPqrs(ctxOrErr, subject, type_code, routed_to);
+  const plan = planPqrsEscalation({ typeCode: type_code, subject });
+  const row = await createPqrs(ctxOrErr, subject, type_code, storedRoutedTo(plan));
   return Response.json({ pqrs: row }, { status: 201 });
 }
 
