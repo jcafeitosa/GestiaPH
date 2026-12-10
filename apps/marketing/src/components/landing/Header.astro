@@ -7,9 +7,11 @@ interface Props {
   nav: { href: string; label: string }[];
   entrar: string;
   pilot: string;
+  // Pages without the dark hero (legal pages) keep the solid header at all scroll positions.
+  solid?: boolean;
 }
 
-const { nav, entrar, pilot } = Astro.props;
+const { nav, entrar, pilot, solid = false } = Astro.props;
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const linkClass = `hdr-fg inline-flex min-h-11 items-center whitespace-nowrap rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground ${focusRing}`;
@@ -18,7 +20,7 @@ const themeBtn = `hdr-fg inline-flex size-11 items-center justify-center rounded
 const brandClass = `hdr-fg inline-flex min-h-11 items-center gap-2 rounded-md font-display text-lg font-bold text-primary ${focusRing}`;
 ---
 
-<header data-site-header data-solid="false" class="fixed inset-x-0 top-0 z-40 border-b border-border bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70 transition-colors duration-300">
+<header data-site-header data-solid={solid ? "true" : "false"} data-always-solid={solid ? "" : undefined} class="fixed inset-x-0 top-0 z-40 border-b border-border bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70 transition-colors duration-300">
   <div class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
     <a class={brandClass} href="/" aria-label="GestiaPH, inicio">
       <svg class="size-7" viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M48 48 H144 A64 64 0 0 0 208 112 V208 H48 Z" /></svg>
@@ -155,7 +157,7 @@ const brandClass = `hdr-fg inline-flex min-h-11 items-center gap-2 rounded-md fo
   (() => {
     const header = document.querySelector("[data-site-header]");
     const syncSolid = () => {
-      header.dataset.solid = String(window.scrollY > 16);
+      header.dataset.solid = String(header.hasAttribute("data-always-solid") || window.scrollY > 16);
     };
     syncSolid();
     window.addEventListener("scroll", syncSolid, { passive: true });
