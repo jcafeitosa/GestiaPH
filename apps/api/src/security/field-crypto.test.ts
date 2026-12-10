@@ -278,6 +278,8 @@ describe("STAFF_PII_KEY format and boot rules", () => {
       PUBLIC_SITE_URL: "https://www.example.com",
       PUBLIC_APP_URL: "https://app.example.com",
       API_PUBLIC_URL: "https://api.example.com",
+      PORTERIA_DOC_MASTER_KEY: randomBytes(32).toString("base64"),
+      WORKER_DOC_MASTER_KEY: randomBytes(32).toString("base64"),
     };
     const run = async (env: Record<string, string>) => {
       const proc = Bun.spawn([process.execPath, "-e", `import { assertServerEnv } from ${JSON.stringify(envPath)}; assertServerEnv();`], {
