@@ -68,7 +68,7 @@ Histórias:
 - US-3: como `secretario_consejo`, quero o envelope de acta com ordem `sequential`, para firmar após o presidente.
 - US-4: como `revisor_fiscal`, quero o pacote de evidência de um ato, para auditar.
 - US-5: como `admin_ph`, quero criar um fluxo sem votar nele, para manter a segregação.
-- US-6: como membro do `consejo`, quero ser notificado de um ato suspeito vindo de M53 e votar para autorizar ou não, para que nenhum ato suspeito siga sem decisão do consejo.
+- US-6: como membro do `consejo`, quero ser notificado dos atos de risco elevado avaliados por M53 antes de produzirem efeito e votar para autorizar ou não, para decidir antes do prejuízo.
 
 Regras de negócio:
 - RN-1: cada modo tem regra de conclusão. `SINGLE`: 1 aprovação. `DUAL`: 2 pessoas distintas. `TRIPLE`: 3 pessoas distintas. `BOARD_ALL`: todos os elegíveis; um rechazo detém o fluxo. `BOARD_MAJORITY`: percentual configurado (50%+1 ou 2/3) `[PENDENTE-ASESOR]` quanto ao quórum de lei. `BOARD_QUORUM`: quórum de M10.
@@ -82,7 +82,7 @@ Regras de negócio:
 - RN-9: M32 RN-2: rendição `completed` só com M36 `completado` (409 `signature_not_completed`). M51 RN-4: contrato ativo só com `document.signing.completed` (mapa §2.18). M45: movimento sem aprovação M36 é bloqueado (mapa §2.14). M39: `OvertimePreApproval` via M36 (mapa §2.13).
 - RN-10: valores em `amount_minor` e `currency_code` (`COP` no contrato `amountCop` atual é legado; migração em M36-1).
 - RN-11: pacote de evidência inclui hash do PDF original, hash do PDF selado, IP, user agent, timestamp e OTP hash. Não inclui OTP em claro.
-- RN-12: M36 consome `fraud.alert.opened.v1` (M53) e abre um fluxo `module_ref` M53 em `BOARD_MAJORITY` (D-11), notifica todos os membros do consejo (M6) e exige ciência registrada. Membro com vínculo com o ato é excluído do voto e fica registrado. Sem quórum no prazo, o fluxo expira e o ato fica retido. M36 emite `approval.completed` e M53 libera ou mantém a retenção. Requisito do Julio, 2026-12-10.
+- RN-12: M36 consome `fraud.alert.opened.v1` (M53) e abre um fluxo `module_ref` M53 em `BOARD_MAJORITY` (D-11), notifica todos os membros do consejo (M6) e exige ciência registrada. O ato já está retido por M53 desde o pedido (avaliação preventiva, M53 RN-28). Membro com vínculo com o ato é excluído do voto e fica registrado. O quórum e o percentual vêm de `quorum_rule`, configurável pela regra do consejo. Sem quórum no prazo, o fluxo expira e o ato fica retido. M36 emite `approval.completed` e M53 libera ou mantém a retenção. Requisito do Julio, 2026-12-10.
 
 ## 5. Modelo de dados
 
@@ -182,7 +182,7 @@ Especificação de aceite (nenhum existe hoje).
 - T-8 (RN-9, M32): rendição sem M36 `completado` recebe 409 `signature_not_completed`. Falha se publicar.
 - T-9 (RN-8, ADR-019): agente chamando voto ou firma recebe 403. Falha se votar.
 - T-10 (G-TENANT): consejo do conjunto A não vê envelope do conjunto B. Falha se vazar.
-- T-11 (RN-12, M53 RN-28): `fraud.alert.opened.v1` de severidade `high` abre fluxo M53, todos os membros do consejo recebem notificação, membro vinculado não vota, sem quórum o ato segue retido. Falha se algum membro não for notificado ou se o ato for liberado sem `approval.completed`.
+- T-11 (RN-12, M53 RN-28): ato retido por M53 desde o pedido abre fluxo M53 com todos os membros do consejo notificados, membro vinculado não vota, `quorum_rule` configurável aplica o quórum, sem quórum o ato segue retido. Falha se algum membro não for notificado ou se o ato for liberado sem `approval.completed`.
 
 ## 11. Debate e decisões
 
@@ -220,7 +220,7 @@ Decisões (D-n):
 | D-8 | Certificado de assinatura qualificada próprio da GestiaPH (CSD) fora do sistema | seção 1 e 14 | pendente CEO (dono CEO + asesor) |
 | D-9 | Integração com ZapSign ou DocuSign fora do sistema (ADR-005 define a nativa) | ADR-005 | aceita |
 | D-10 | Notificação judicial fora do sistema | seção 1 e 14 | pendente CEO (dono CEO + asesor) |
-| D-11 | Ato suspeito de M53 abre votação do consejo: `BOARD_MAJORITY` com ciência de todos, sem quórum o ato fica retido; alternativa `BOARD_ALL`. | requisito Julio 2026-12-10; M53 D-19; RN-12 | `[DECIDIDO-CEO 2026-12-10, revogável]`; percentual de lei `[PENDENTE-ASESOR]` |
+| D-11 | Ato de risco elevado avaliado por M53 antes do efeito abre votação do consejo: `BOARD_MAJORITY` com ciência de todos, quórum por `quorum_rule` configurável conforme a regra do consejo, sem quórum o ato fica retido; alternativa `BOARD_ALL`. | requisito Julio 2026-12-10; M53 D-19; RN-12 | `[DECIDIDO-CEO 2026-12-10, revogável]` `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` |
 
 Objeções do Crítico (C-n):
 - C-1: `castApprovalVote` conta voto sem identidade. Ação: RN-2, RN-7, T-2, M36-6.
@@ -263,4 +263,4 @@ Objeções do Crítico (C-n):
 | M36-4 | E5 ext. | Captura de assinatura, selo e pacote de evidência (RN-11, T-7) | G-LEGAL-ESIGN; Q-3 |
 | M36-5 | E5 ext. | API `/v1/sign/*` e outbox de eventos (seção 6 e 7; T-8, T-9) | M36-1; M36-2 |
 | M36-6 | E4 ext. | Correção de voto duplicado antes de sair de fixture (RN-2, RN-7, T-2, T-10) | M34-1 (trilha) |
-| M36-7 | E4 ext. | Fluxo de votação do consejo para ato suspeito de M53 (US-6, RN-12, T-11, D-11) | M36-2; M53-11; M6 |
+| M36-7 | E4 ext. | Fluxo de votação do consejo para ato retido por M53 (US-6, RN-12, T-11, D-11) | M36-2; M53-11; M6 |

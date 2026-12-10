@@ -113,7 +113,7 @@ Agentes com cargo, função, supervisor humano e mesmas regras e permissões de 
 - **US-5.** Como `agente-cruzamento-financeiro`, quero cruzar pagamento, contrato e fornecedor a cada lote, para abrir alerta antes da liberação.
 - **US-6.** Como `agente-conocimiento`, quero consultar tipologias e regras globais, para explicar um alerta sem ver dados de outro tenant.
 - **US-7.** Como `consejo`, quero um resumo de controles para assembleia (M10), para votar com base em dados verificados.
-- **US-8.** Como membro do `consejo`, quero ser notificado de todo ato marcado como suspeito e votar para autorizar ou não o ato, para que nenhum ato suspeito siga sem a ciência e a decisão do consejo (requisito do Julio, 2026-12-10).
+- **US-8.** Como membro do `consejo`, quero que o sistema avalie cada ato, caso a caso e antes de ele produzir efeito, e que os atos de risco elevado me cheguem para ciência e votação, para que o consejo autorize ou não antes do prejuízo (requisito do Julio, 2026-12-10).
 
 ### 4.2 Regras de negócio (RN-n)
 
@@ -160,7 +160,7 @@ Cada regra tem fonte. Regra jurídica fica `[PENDENTE-ASESOR]`. Limiar sem fonte
 | RN-25 | Agente lê global e tenant da sessão; agente de cruzamento lê tenant e escreve alerta no tenant, nunca no global. | `mapa:314–322` (5A.5) |
 | RN-26 | Escrita do agente no conhecimento global é proibida. Ele propõe; publicação exige revisão humana (CPO para tipologia, Legal para caso, CTO para regra e agregado). | `mapa:320` (5A.5); D-KB-1 |
 | RN-27 | Caso público publicado: sem nome de pessoa acusada, empresa ou conjunto; cidade e ano só com revisão de Legal. | `pesquisa §6` (`:300–311`); D-KB-2 |
-| RN-28 | Ato suspeito com severidade `high` ou acima abre `ApprovalRequest` em M36 (`module_ref` M53, modo `BOARD_MAJORITY`, D-19) e retém o ato (`payment_hold` ou bloqueio do ato) até a conclusão. Todos os membros do consejo recebem notificação e registram ciência; cada um vota `approve`, `reject` ou `abstain`. Membro com vínculo declarado ou detectado com o ato (RN-4) é excluído do voto e fica registrado. Sem quórum no prazo, o ato permanece retido (fail-closed). A liberação segue humana (RN-12) e só depois de `approval.completed` com `approved`. | requisito Julio 2026-12-10; M36 RN-12 |
+| RN-28 | Avaliação preventiva e caso a caso. Todo ato sensível (pagamento, alteração de conta bancária do fornecedor, alteração de fornecedor ou de perfil, reverso, contrato) é avaliado por M53 no pedido, antes de produzir efeito; o ato fica `pending` até a avaliação. O risco é calculado por ato (tipologia, valor, beneficiário, vínculo com RN-4, horário, histórico), sem lista fixa. Exemplo: a troca da conta bancária de um fornecedor é em si um ato suspeito e dispara a avaliação na troca (`vendor.bank_changed`), antes de qualquer pagamento. Risco acima do limiar (D-3) retém o ato e abre `ApprovalRequest` em M36 (`module_ref` M53, `BOARD_MAJORITY`, D-19). Todos os membros do consejo são notificados e registram ciência, e cada um vota `approve`, `reject` ou `abstain`. Membro com vínculo com o ato é excluído do voto e fica registrado. Sem quórum no prazo, o ato permanece retido (fail-closed). Liberação humana (RN-12) só após `approval.completed` com `approved`. Risco abaixo do limiar segue e fica registrado. | requisito Julio 2026-12-10; M36 RN-12 |
 
 ### 4.3 Regras de cruzamento (agente)
 
@@ -403,7 +403,7 @@ Cada teste falha com defeito plausível de consumidor (isolamento de tenant, ide
 - **T-8 (RN-22):** agregado não contém `tax_id` nem hash; defeito: NIT reversível.
 - **T-9 (RN-16, RN-17):** `UPDATE` e `DELETE` em `audit_log` negados pelo banco; defeito: trilha alterada.
 - **T-10 (RN-18):** painel do proprietário não contém nome de fornecedor, residente, funcionário nem valor de caso; defeito: exposição de PII.
-- **T-11 (RN-28):** alerta `high` abre votação do consejo em M36, todos os membros são notificados, membro vinculado ao ato não vota, sem quórum o ato segue retido; defeito: ato liberado sem `approval.completed` ou membro sem notificação.
+- **T-11 (RN-28):** troca da conta bancária de um fornecedor deixa o pagamento seguinte `pending` e abre votação do consejo; todos os membros são notificados, membro vinculado não vota, sem quórum o ato segue retido; ato de risco baixo segue e fica registrado; defeito: pagamento feito antes da avaliação, ato liberado sem `approval.completed` ou membro sem notificação.
 - **T-11 (RN-9):** cobrança extraordinária sem ata → bloqueio de emissão; defeito: cobrança sem base.
 - **T-12 (RN-25):** agente de cruzamento do tenant A não lê dados do tenant B (RLS); defeito: vazamento cruzado.
 - **T-13 (RN-15):** alerta é roteado a papel distinto do alvo; defeito: alerta visível a quem gerou o fato.
@@ -457,7 +457,7 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 | D-16 | Pontuação individual de risco de pessoa (score por pessoa) sem decisão de CEO. | pesquisa §6-7 | `pendente CEO` + CSO + Legal |
 | D-17 | Conteúdo de marketing sobre fraude. | seção 14 | `pendente CEO` + CMO |
 | D-18 | Caso público com nome de pessoa acusada, empresa ou conjunto: não entra em nenhuma base. | pesquisa §6 | `pendente CEO` + Legal |
-| D-19 | Ato suspeito abre votação do consejo no M36: todos notificados, ciência obrigatória, voto de autorização por `BOARD_MAJORITY` (percentual e quórum `[PENDENTE-ASESOR]`), vínculo exclui o votante, sem quórum o ato fica retido, prazo configurável com dono. Alternativa: `BOARD_ALL` (um rechazo veta). | requisito Julio 2026-12-10; M36 RN-1 e D-4 | `[DECIDIDO-CEO 2026-12-10, revogável]`: recomendação do CPO adotada; percentual de lei `[PENDENTE-ASESOR]` |
+| D-19 | Avaliação preventiva caso a caso: o ato sensível é avaliado antes do efeito, e risco acima do limiar abre votação do consejo no M36, com todos notificados, ciência obrigatória, `BOARD_MAJORITY`, vínculo exclui o votante, sem quórum o ato fica retido. O quórum e o percentual seguem a regra do consejo (reglamento), configurável em `quorum_rule`. Alternativa: `BOARD_ALL`. | requisito Julio 2026-12-10; M36 RN-1 e D-4 | `[DECIDIDO-CEO 2026-12-10, revogável]` `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` |
 | D-KB-1…D-KB-10 | Base compartilhada (ver `mapa §5A.6`). | `mapa:325–338` | pendente (ver mapa) |
 
 ### 11.3 Conflitos de fonte
@@ -534,6 +534,6 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 - M53-8: trilha exportável para `revisor_fiscal` e consejo (M34). Depende de G-COMPLIANCE-AUDIT.
 - M53-9: verificação de vínculo beneficiário × declaração de conflito (RN-4). Depende de D-10, Q-12.
 - M53-10: calibração de limiares com CFO e Legal (D-3). Depende de Q-5 e de M53-1.
-- M53-11: ato suspeito abre votação do consejo (US-8, RN-28, D-19). M53 emite `fraud.alert.opened.v1`; M36 abre o fluxo, notifica e coleta votos; M53 retém e libera conforme o resultado. Depende de M53-2, M53-3, M36-2 e M6 (notificação). Frente de M36 (F4) implementa o lado de M36.
+- M53-11: avaliação preventiva de ato sensível e votação do consejo para risco acima do limiar (US-8, RN-28, D-19). M53 avalia o pedido do ato antes do efeito e emite `fraud.alert.opened.v1`; M36 abre o fluxo, notifica e coleta votos; M53 retém e libera conforme o resultado. Depende de M53-2, M53-3, M53-10, M36-2 e M6. Frente F7 (M53) e F4 (M36).
 
 Links relativos deste arquivo verificados contra `docs/` no momento da escrita. Arquivos citados: `README.md` da pasta, `M8-cartera.md`, `M34-compliance.md`, `M36-firma-aprobaciones.md`, `M42-agent-os.md`, `M52-equipo-operativo.md`, `docs/programa/critico-consolidado.md`, `docs/programa/mapa-superficies-fraude.md`, `docs/programa/pesquisa-fraudes-administracion-ph.md`, `docs/programa/catalogo-modulos.md`, `docs/architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md`.
