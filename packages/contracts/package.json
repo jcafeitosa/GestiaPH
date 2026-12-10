@@ -12,7 +12,8 @@
     "./workforce": "./src/workforce.ts",
     "./staff": "./src/staff.ts",
     "./security": "./src/security.ts",
-    "./tenant": "./src/tenant.ts"
+    "./tenant": "./src/tenant.ts",
+    "./wifi-nas": "./src/wifi-nas.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"
