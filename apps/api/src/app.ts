@@ -48,7 +48,9 @@ import {
   handleListReservations,
   handleAssignSacTicket,
   handleChangeSacStatus,
+  handleChangeSacPriority,
   handleCommentSacTicket,
+  handleEscalateSacTicket,
   handleCreateSacTicket,
   handleGetSacTicket,
   handleListSacTickets,
@@ -290,6 +292,8 @@ export function createApp() {
     .patch("/v1/sac/tickets/:id/status", async ({ request, params }) => runInRequestTx(() => handleChangeSacStatus(request, params.id)))
     .post("/v1/sac/tickets/:id/assign", async ({ request, params }) => runInRequestTx(() => handleAssignSacTicket(request, params.id)))
     .post("/v1/sac/tickets/:id/comments", async ({ request, params }) => runInRequestTx(() => handleCommentSacTicket(request, params.id)))
+    .patch("/v1/sac/tickets/:id/priority", async ({ request, params }) => runInRequestTx(() => handleChangeSacPriority(request, params.id)))
+    .post("/v1/sac/tickets/:id/escalate", async ({ request, params }) => runInRequestTx(() => handleEscalateSacTicket(request, params.id)))
     .get("/v1/porteria/visitors", async ({ request }) =>
       handleListVisitors(request),
     )

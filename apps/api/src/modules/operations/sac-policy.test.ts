@@ -5,12 +5,16 @@ import { Role } from "../../auth/roles.ts";
 import {
   addBusinessMinutes,
   canAssignInTier,
+  canEscalateFrom,
   canSetPriority,
+  nextTierFor,
+  SAC_OPENING_PRIORITY,
   canViewTier,
   checkCsat,
   checkEscalation,
   checkSacTransition,
   computeSlaDeadlines,
+  deadlinesForTicket,
   isSacPriority,
   isSlaBreached,
   maskDocument,
@@ -22,6 +26,7 @@ import {
   SAC_ROLE,
   type BusinessCalendar,
   type SacCategory,
+  type SacStatus,
   type SlaPolicy,
 } from "./sac-policy.ts";
 
@@ -88,10 +93,23 @@ describe("opening tickets and priority (RN-3 to RN-5 context)", () => {
     expect(canSetPriority([Role.PLATFORM_SUPPORT])).toBe(true);
   });
 
-  test("only P1 to P4 are priorities", () => {
-    expect(["P1", "P2", "P3", "P4"].every(isSacPriority)).toBe(true);
-    expect(isSacPriority("P0")).toBe(false);
+  test("only P0 to P3 are priorities (the COO SLA matrix scale)", () => {
+    expect(["P0", "P1", "P2", "P3"].every(isSacPriority)).toBe(true);
+    expect(isSacPriority("P4")).toBe(false);
+    expect(isSacPriority("P1 ")).toBe(false);
     expect(isSacPriority(1)).toBe(false);
+  });
+
+  test("escalation leaves from worked or escalado tickets only, never from pendiente_cliente, resuelto or cerrado", () => {
+    expect(["nuevo", "en_proceso", "escalado"].every((st) => canEscalateFrom(st as SacStatus))).toBe(true);
+    expect(["pendiente_cliente", "resuelto", "cerrado"].some((st) => canEscalateFrom(st as SacStatus))).toBe(false);
+  });
+
+  test("a ticket opens at P3 and escalates one tier at a time, stopping at L0", () => {
+    expect(SAC_OPENING_PRIORITY).toBe("P3");
+    expect(nextTierFor("L2")).toBe("L1");
+    expect(nextTierFor("L1")).toBe("L0");
+    expect(nextTierFor("L0")).toBeNull();
   });
 });
 
@@ -264,7 +282,42 @@ describe("SLA policy resolution and business-time calendar (RN-6, RN-7, D-4, D-9
       calendar: null,
     });
     expect(firstResponseDueAt.getTime()).toBe(openedAt.getTime() + 60 * MIN);
-    expect(resolutionDueAt.getTime()).toBe(openedAt.getTime() + 1440 * MIN);
+    expect(resolutionDueAt?.getTime()).toBe(openedAt.getTime() + 1440 * MIN);
+  });
+
+  test("no resolution target leaves resolutionDueAt null (L0 P0)", () => {
+    const openedAt = local("2026-12-11T16:30:00");
+    const { firstResponseDueAt, resolutionDueAt } = computeSlaDeadlines(openedAt, {
+      firstResponseMinutes: 15,
+      resolutionMinutes: null,
+      calendar: null,
+    });
+    expect(firstResponseDueAt.getTime()).toBe(openedAt.getTime() + 15 * MIN);
+    expect(resolutionDueAt).toBeNull();
+  });
+
+  test("no matching policy yields no deadline instead of a guessed one", () => {
+    const openedAt = local("2026-12-11T16:30:00");
+    expect(deadlinesForTicket([], { tier: "L2", priority: "P3", countryCode: "CO", scopeId: "x" }, openedAt)).toEqual({
+      firstResponseDueAt: null,
+      resolutionDueAt: null,
+    });
+  });
+
+  test("a Friday 17:30 opening with 60 business minutes is due Monday 08:30 local", () => {
+    const openedAt = local("2026-12-11T17:30:00");
+    const policy: SlaPolicy = {
+      tier: "L0",
+      priority: "P1",
+      countryCode: "CO",
+      scopeId: null,
+      firstResponseMinutes: 60,
+      resolutionMinutes: 480,
+      // The COO matrix window is Mon to Fri 08:00 to 18:00 COT (docs/ops/matriz-sla-canonica.md section 2).
+      calendar: { ...CO_CALENDAR, workdayEndMinute: 18 * 60 },
+    };
+    const { firstResponseDueAt } = deadlinesForTicket([policy], { tier: "L0", priority: "P1", countryCode: "CO", scopeId: "x" }, openedAt);
+    expect(firstResponseDueAt?.getTime()).toBe(local("2026-12-14T08:30:00").getTime());
   });
 
   test("a breach is a milestone completed, or still open, after its due instant", () => {

@@ -7,17 +7,33 @@ import {
   parcel,
   pqrs,
   reservation,
+  sacCategory,
+  sacSlaPolicy,
   sacTicket,
   sacTicketEvent,
   securityIncident,
   visitorLog,
   workTask,
 } from "../../db/schema.ts";
+import { colombianHolidays } from "../../comms/contact-window.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B } from "../../tenant/dev-store.ts";
 import { enterOwnerTenantScope, withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { canTransitionPqrs, type PqrsStatus } from "./pqrs-status.ts";
-import { checkSacTransition, type SacStatus } from "./sac-policy.ts";
+import {
+  type BusinessCalendar,
+  canEscalateFrom,
+  checkEscalation,
+  checkSacTransition,
+  deadlinesForTicket,
+  type EscalationError,
+  nextTierFor,
+  SAC_OPENING_PRIORITY,
+  type SacPriority,
+  type SacStatus,
+  type SacTier,
+  type SlaPolicy,
+} from "./sac-policy.ts";
 import {
   checkActiveLimit,
   checkAnticipation,
@@ -92,7 +108,7 @@ export type SecurityIncident = {
 export type SacTicket = {
   id: string;
   copropertyId: string;
-  tier: "L2";
+  tier: SacTier;
   subject: string;
   status: SacStatus;
   priority: string | null;
@@ -108,9 +124,11 @@ export type SacTicket = {
 
 export type SacTicketEvent = {
   seq: number;
-  action: "open" | "status" | "assign" | "comment";
+  action: "open" | "status" | "assign" | "comment" | "priority" | "escalate";
   from_status: string | null;
   to_status: string | null;
+  tier_from: string | null;
+  tier_to: string | null;
   actor_user_id: string;
   payload: Record<string, unknown>;
   created_at: string;
@@ -236,7 +254,7 @@ function toSacTicket(row: typeof sacTicket.$inferSelect): SacTicket {
   return {
     id: row.id,
     copropertyId: row.copropertyId,
-    tier: row.tier as SacTicket["tier"],
+    tier: row.tier as SacTier,
     subject: row.subject,
     status: row.status as SacStatus,
     priority: row.priority,
@@ -257,6 +275,8 @@ function toSacTicketEvent(row: typeof sacTicketEvent.$inferSelect): SacTicketEve
     action: row.action as SacTicketEvent["action"],
     from_status: row.fromStatus,
     to_status: row.toStatus,
+    tier_from: row.tierFrom,
+    tier_to: row.tierTo,
     actor_user_id: row.actorUserId,
     payload: row.payload as Record<string, unknown>,
     created_at: iso(row.createdAt),
@@ -591,12 +611,60 @@ export function listSacTicketEvents(ctx: TenantContext, ticketId: string): Promi
   );
 }
 
+/** Country of the SAC product (D-13: Colombia only). Selects the SLA rows and the holiday calendar. */
+const SAC_COUNTRY = "CO";
+
+/** Holiday dates of the calendar's country for the years a deadline can reach (RN-7). Unknown country fails loudly. */
+function holidaysOf(calendar: { holidayCountry: string }, now: Date): Set<string> {
+  if (calendar.holidayCountry !== "CO") throw new Error(`no holiday calendar for ${calendar.holidayCountry}`);
+  const year = now.getUTCFullYear();
+  return new Set([...colombianHolidays(year), ...colombianHolidays(year + 1)]);
+}
+
+/**
+ * The SLA policies visible to the tenant in scope, mapped to the pure shape (sac-policy.ts). RLS returns the platform
+ * defaults plus the coproperty's own overrides (D-9); resolveSlaPolicy picks the override when one matches.
+ */
+async function slaPoliciesFor(tx: DbTx, now: Date): Promise<SlaPolicy[]> {
+  const rows = await tx.select().from(sacSlaPolicy).where(eq(sacSlaPolicy.countryCode, SAC_COUNTRY));
+  return rows.map((row): SlaPolicy => {
+    const raw = row.calendar as
+      | { utcOffsetMinutes: number; workingWeekdays: number[]; workdayStartMinute: number; workdayEndMinute: number; holidayCountry: string }
+      | null;
+    const calendar: BusinessCalendar | null = raw
+      ? {
+          utcOffsetMinutes: raw.utcOffsetMinutes,
+          workingWeekdays: raw.workingWeekdays,
+          workdayStartMinute: raw.workdayStartMinute,
+          workdayEndMinute: raw.workdayEndMinute,
+          holidays: holidaysOf(raw, now),
+        }
+      : null;
+    return {
+      tier: row.tier as SacTier,
+      priority: row.priority as SacPriority,
+      countryCode: row.countryCode,
+      scopeId: row.copropertyId,
+      firstResponseMinutes: row.firstResponseMinutes,
+      resolutionMinutes: row.resolutionMinutes,
+      calendar,
+    };
+  });
+}
+
 /**
  * Opens an L2 ticket in status nuevo, requested by the actor, and writes the `open` event in the same transaction.
- * The tier is fixed to L2 here; the route decides who may open (openTierFor).
+ * The tier is fixed to L2 here; the route decides who may open (openTierFor). The deadlines come from the SLA policy
+ * for L2 and the opening priority (SAC_OPENING_PRIORITY), measured from `now`.
  */
-export function createSacTicket(ctx: TenantContext, subject: string): Promise<SacTicket> {
+export function createSacTicket(ctx: TenantContext, subject: string, now: Date = new Date()): Promise<SacTicket> {
   return withTenantContext(ctx, async (tx) => {
+    const policies = await slaPoliciesFor(tx, now);
+    const dues = deadlinesForTicket(
+      policies,
+      { tier: "L2", priority: SAC_OPENING_PRIORITY, countryCode: SAC_COUNTRY, scopeId: ctx.copropertyId },
+      now,
+    );
     const [row] = await tx
       .insert(sacTicket)
       .values({
@@ -605,7 +673,11 @@ export function createSacTicket(ctx: TenantContext, subject: string): Promise<Sa
         tier: "L2",
         subject: subject.trim(),
         status: "nuevo",
+        priority: SAC_OPENING_PRIORITY,
         requesterUserId: ctx.userId,
+        openedAt: now,
+        firstResponseDueAt: dues.firstResponseDueAt,
+        resolutionDueAt: dues.resolutionDueAt,
       })
       .returning();
     if (!row) throw new Error("insert returned no row");
@@ -729,6 +801,125 @@ export function addSacTicketComment(ctx: TenantContext, id: string, body: string
       .returning();
     if (!row) throw new Error("insert returned no row");
     return { ok: true, event: toSacTicketEvent(row) };
+  });
+}
+
+export type SacPriorityChangeResult =
+  | { ok: true; ticket: SacTicket }
+  | { ok: false; code: "not_found" | "ticket_closed" };
+
+/**
+ * Sets the priority of an open ticket and recomputes both deadlines from its opening instant with the policy of its
+ * current tier and the new priority (RN-6). Writes one `priority` event with the previous and the new value.
+ */
+export function changeSacTicketPriority(
+  ctx: TenantContext,
+  id: string,
+  priority: SacPriority,
+  now: Date = new Date(),
+): Promise<SacPriorityChangeResult> {
+  return withTenantContext(ctx, async (tx): Promise<SacPriorityChangeResult> => {
+    const [current] = await tx
+      .select()
+      .from(sacTicket)
+      .where(and(eq(sacTicket.copropertyId, ctx.copropertyId), eq(sacTicket.id, id)))
+      .for("update");
+    if (!current) return { ok: false, code: "not_found" };
+    if (current.status === "cerrado") return { ok: false, code: "ticket_closed" };
+    const policies = await slaPoliciesFor(tx, now);
+    const dues = deadlinesForTicket(
+      policies,
+      { tier: current.tier as SacTier, priority, countryCode: SAC_COUNTRY, scopeId: ctx.copropertyId },
+      current.openedAt,
+    );
+    const [row] = await tx
+      .update(sacTicket)
+      .set({ priority, firstResponseDueAt: dues.firstResponseDueAt, resolutionDueAt: dues.resolutionDueAt })
+      .where(and(eq(sacTicket.copropertyId, ctx.copropertyId), eq(sacTicket.id, id)))
+      .returning();
+    if (!row) throw new Error("update returned no row");
+    await tx.insert(sacTicketEvent).values({
+      copropertyId: ctx.copropertyId,
+      ticketId: id,
+      action: "priority",
+      actorUserId: ctx.userId,
+      payload: { from: current.priority, to: priority },
+    });
+    return { ok: true, ticket: toSacTicket(row) };
+  });
+}
+
+export type SacEscalationResult =
+  | { ok: true; ticket: SacTicket }
+  | { ok: false; code: "not_found" | "ticket_closed" | "invalid_transition" | "category_not_found" | EscalationError };
+
+/**
+ * Moves a ticket one tier up (RN-3, RN-5) and keeps its id, its history and the origin tier in the event (RN-4).
+ * The status becomes escalado, and both deadlines are recomputed from the opening instant with the new tier's policy
+ * (a ticket with no priority keeps NULL deadlines). The category must belong to the tier being left, and for L0 it
+ * must be flagged escalable. All in one transaction.
+ */
+export function escalateSacTicket(
+  ctx: TenantContext,
+  id: string,
+  categoryId: string | null,
+  now: Date = new Date(),
+): Promise<SacEscalationResult> {
+  return withTenantContext(ctx, async (tx): Promise<SacEscalationResult> => {
+    const [current] = await tx
+      .select()
+      .from(sacTicket)
+      .where(and(eq(sacTicket.copropertyId, ctx.copropertyId), eq(sacTicket.id, id)))
+      .for("update");
+    if (!current) return { ok: false, code: "not_found" };
+    if (current.status === "cerrado") return { ok: false, code: "ticket_closed" };
+    const fromTier = current.tier as SacTier;
+    const toTier = nextTierFor(fromTier);
+    if (toTier === null) return { ok: false, code: "invalid_transition" };
+
+    let category: { id: string; tier: SacTier; escalableToL0: boolean } | null = null;
+    if (categoryId !== null) {
+      const [row] = await tx.select().from(sacCategory).where(eq(sacCategory.id, categoryId));
+      if (!row) return { ok: false, code: "category_not_found" };
+      category = { id: row.id, tier: row.tier as SacTier, escalableToL0: row.escalableToL0 };
+    }
+    const escalation = checkEscalation({ fromTier, toTier, roles: ctx.roles, category });
+    if (!escalation.ok) return { ok: false, code: escalation.code };
+
+    if (!canEscalateFrom(current.status as SacStatus)) return { ok: false, code: "invalid_transition" };
+
+    const policies = await slaPoliciesFor(tx, now);
+    const dues =
+      current.priority === null
+        ? { firstResponseDueAt: null, resolutionDueAt: null }
+        : deadlinesForTicket(
+            policies,
+            { tier: toTier, priority: current.priority as SacPriority, countryCode: SAC_COUNTRY, scopeId: ctx.copropertyId },
+            current.openedAt,
+          );
+    const [row] = await tx
+      .update(sacTicket)
+      .set({
+        tier: toTier,
+        status: "escalado",
+        firstResponseDueAt: dues.firstResponseDueAt,
+        resolutionDueAt: dues.resolutionDueAt,
+      })
+      .where(and(eq(sacTicket.copropertyId, ctx.copropertyId), eq(sacTicket.id, id)))
+      .returning();
+    if (!row) throw new Error("update returned no row");
+    await tx.insert(sacTicketEvent).values({
+      copropertyId: ctx.copropertyId,
+      ticketId: id,
+      action: "escalate",
+      fromStatus: current.status,
+      toStatus: "escalado",
+      tierFrom: fromTier,
+      tierTo: toTier,
+      actorUserId: ctx.userId,
+      payload: { category_id: categoryId },
+    });
+    return { ok: true, ticket: toSacTicket(row) };
   });
 }
 
@@ -857,6 +1048,9 @@ async function clearSacTicketsOf(tx: DbTx, copropertyId: string): Promise<void> 
   await tx.delete(sacTicketEvent).where(eq(sacTicketEvent.copropertyId, copropertyId));
   await tx.execute(sql`set local session_replication_role = origin`);
   await tx.delete(sacTicket).where(eq(sacTicket.copropertyId, copropertyId));
+  // Tenant overrides only: the platform defaults (coproperty_id NULL) are migration data and stay.
+  await tx.delete(sacSlaPolicy).where(eq(sacSlaPolicy.copropertyId, copropertyId));
+  await tx.delete(sacCategory).where(eq(sacCategory.copropertyId, copropertyId));
 }
 
 /**

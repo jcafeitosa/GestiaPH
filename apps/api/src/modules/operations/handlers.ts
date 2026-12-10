@@ -12,6 +12,8 @@ import {
   getPqrs,
   createReservation,
   addSacTicketComment,
+  changeSacTicketPriority,
+  escalateSacTicket,
   assignSacTicket,
   changeSacTicketStatus,
   createSacTicket,
@@ -36,7 +38,15 @@ import {
   suggestsWorkOrderFromSubject,
 } from "./routing.ts";
 import { isPqrsStatus } from "./pqrs-status.ts";
-import { canAssignInTier, canViewTier, openTierFor, SAC_STATUSES, type SacStatus } from "./sac-policy.ts";
+import {
+  canAssignInTier,
+  canSetPriority,
+  canViewTier,
+  isSacPriority,
+  openTierFor,
+  SAC_STATUSES,
+  type SacStatus,
+} from "./sac-policy.ts";
 
 // Read (list and read-one) is limited to roles that handle or oversee every case of the coproperty.
 // Residente and copropietario are left out on purpose (spec M5 C-1): the pqrs table has no requester
@@ -705,6 +715,53 @@ export async function handleCommentSacTicket(request: Request, id: string): Prom
     return sacChangeConflict(result.code);
   }
   return Response.json({ event: result.event }, { status: 201 });
+}
+
+/** PATCH /v1/sac/tickets/:id/priority. Body { priority: "P0" | "P1" | "P2" | "P3" }. Agents only (sac-policy canSetPriority). */
+export async function handleChangeSacPriority(request: Request, id: string): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!canSetPriority(ctxOrErr.roles)) return errorResponse("forbiddenRole");
+
+  const body = await readJsonObject(request);
+  if (body instanceof Response) return body;
+  if (!isSacPriority(body.priority)) {
+    return Response.json({ error: "invalid_priority", message: "La prioridad debe ser P0, P1, P2 o P3." }, { status: 400 });
+  }
+
+  const result = await changeSacTicketPriority(ctxOrErr, id, body.priority);
+  if (!result.ok) {
+    if (result.code === "not_found") return sacTicketNotFound();
+    return sacChangeConflict(result.code);
+  }
+  return Response.json({ ticket: result.ticket });
+}
+
+/** Escalation answers: the category rules (RN-3, RN-5) are 400 and 422, a path or state conflict is 409. */
+const SAC_ESCALATION_ERRORS: Readonly<Record<string, { status: number; message: string }>> = {
+  category_required: { status: 400, message: "El escalamiento exige una categoría." },
+  category_not_found: { status: 400, message: "La categoría no existe para este conjunto." },
+  category_wrong_tier: { status: 422, message: "La categoría no pertenece al nivel de origen." },
+  category_not_escalable: { status: 422, message: "La categoría no es escalable a la plataforma." },
+  invalid_path: { status: 409, message: "El escalamiento no es un paso válido de nivel." },
+};
+
+/** POST /v1/sac/tickets/:id/escalate. Body { category_id }. Keeps the ticket and its history (RN-4). */
+export async function handleEscalateSacTicket(request: Request, id: string): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  const body = await readJsonObject(request);
+  if (body instanceof Response) return body;
+  const categoryId = typeof body.category_id === "string" && body.category_id.trim() !== "" ? body.category_id.trim() : null;
+
+  const result = await escalateSacTicket(ctxOrErr, id, categoryId);
+  if (result.ok) return Response.json({ ticket: result.ticket });
+  if (result.code === "not_found") return sacTicketNotFound();
+  if (result.code === "forbidden") return errorResponse("forbiddenRole");
+  if (result.code === "ticket_closed" || result.code === "invalid_transition") return sacChangeConflict(result.code);
+  const mapped = SAC_ESCALATION_ERRORS[result.code] ?? { status: 409, message: "El escalamiento no está permitido." };
+  return Response.json({ error: result.code, message: mapped.message }, { status: mapped.status });
 }
 
 export async function handleListVisitors(

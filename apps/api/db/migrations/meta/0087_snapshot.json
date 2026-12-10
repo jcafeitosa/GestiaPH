@@ -1,5 +1,5 @@
 {
-  "id": "7c477353-43fb-421b-a898-9cba42b48ebd",
+  "id": "eb487fa6-5ec9-408f-8929-4492277da217",
   "prevId": "50f47eef-e244-4ef8-a83f-cd016b58ecfe",
   "version": "7",
   "dialect": "postgresql",
@@ -2938,6 +2938,187 @@
       },
       "isRLSEnabled": true
     },
+    "public.sac_category": {
+      "name": "sac_category",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tier": {
+          "name": "tier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label_key": {
+          "name": "label_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'CO'"
+        },
+        "escalable_to_l0": {
+          "name": "escalable_to_l0",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "sac_category_scope_key": {
+          "name": "sac_category_scope_key",
+          "nullsNotDistinct": true,
+          "columns": [
+            "coproperty_id",
+            "tier",
+            "key",
+            "country_code"
+          ]
+        }
+      },
+      "policies": {
+        "sac_category_tenant_isolation": {
+          "name": "sac_category_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "(\"sac_category\".\"coproperty_id\" is null and nullif(current_setting('app.coproperty_id', true), '')::uuid is not null) or \"sac_category\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"sac_category\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "sac_category_tier_check": {
+          "name": "sac_category_tier_check",
+          "value": "\"sac_category\".\"tier\" in ('L0', 'L1', 'L2')"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.sac_sla_policy": {
+      "name": "sac_sla_policy",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tier": {
+          "name": "tier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "priority": {
+          "name": "priority",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'CO'"
+        },
+        "first_response_minutes": {
+          "name": "first_response_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "resolution_minutes": {
+          "name": "resolution_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "calendar": {
+          "name": "calendar",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "sac_sla_policy_scope_key": {
+          "name": "sac_sla_policy_scope_key",
+          "nullsNotDistinct": true,
+          "columns": [
+            "coproperty_id",
+            "tier",
+            "priority",
+            "country_code"
+          ]
+        }
+      },
+      "policies": {
+        "sac_sla_policy_tenant_isolation": {
+          "name": "sac_sla_policy_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "(\"sac_sla_policy\".\"coproperty_id\" is null and nullif(current_setting('app.coproperty_id', true), '')::uuid is not null) or \"sac_sla_policy\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"sac_sla_policy\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "sac_sla_policy_tier_check": {
+          "name": "sac_sla_policy_tier_check",
+          "value": "\"sac_sla_policy\".\"tier\" in ('L0', 'L1', 'L2')"
+        },
+        "sac_sla_policy_priority_check": {
+          "name": "sac_sla_policy_priority_check",
+          "value": "\"sac_sla_policy\".\"priority\" in ('P0', 'P1', 'P2', 'P3')"
+        },
+        "sac_sla_policy_minutes_check": {
+          "name": "sac_sla_policy_minutes_check",
+          "value": "\"sac_sla_policy\".\"first_response_minutes\" >= 0 and (\"sac_sla_policy\".\"resolution_minutes\" is null or \"sac_sla_policy\".\"resolution_minutes\" >= 0)"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "public.sac_ticket": {
       "name": "sac_ticket",
       "schema": "",
@@ -3055,7 +3236,7 @@
       "checkConstraints": {
         "sac_ticket_tier_check": {
           "name": "sac_ticket_tier_check",
-          "value": "\"sac_ticket\".\"tier\" in ('L2')"
+          "value": "\"sac_ticket\".\"tier\" in ('L0', 'L1', 'L2')"
         },
         "sac_ticket_status_check": {
           "name": "sac_ticket_status_check",
@@ -3063,7 +3244,7 @@
         },
         "sac_ticket_priority_check": {
           "name": "sac_ticket_priority_check",
-          "value": "\"sac_ticket\".\"priority\" is null or \"sac_ticket\".\"priority\" in ('P1', 'P2', 'P3', 'P4')"
+          "value": "\"sac_ticket\".\"priority\" is null or \"sac_ticket\".\"priority\" in ('P0', 'P1', 'P2', 'P3')"
         }
       },
       "isRLSEnabled": true
@@ -3115,6 +3296,18 @@
         },
         "to_status": {
           "name": "to_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tier_from": {
+          "name": "tier_from",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tier_to": {
+          "name": "tier_to",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -3203,7 +3396,7 @@
       "checkConstraints": {
         "sac_ticket_event_action_check": {
           "name": "sac_ticket_event_action_check",
-          "value": "\"sac_ticket_event\".\"action\" in ('open', 'status', 'assign', 'comment')"
+          "value": "\"sac_ticket_event\".\"action\" in ('open', 'status', 'assign', 'comment', 'priority', 'escalate')"
         }
       },
       "isRLSEnabled": true
