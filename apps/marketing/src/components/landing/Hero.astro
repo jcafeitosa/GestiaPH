@@ -1,0 +1,138 @@
+---
+import Icon from "./Icon.astro";
+import ProductShowcase from "./ProductShowcase.astro";
+
+interface Props {
+  cadastro: string;
+  facts: string[];
+}
+
+const { cadastro, facts } = Astro.props;
+const checkPath = "M5 12l4 4 10-10";
+const arrowPath = "M5 12h14M13 6l6 6-6 6";
+const ctaPrimary =
+  "inline-flex h-11 items-center justify-center gap-2 rounded-md bg-white px-5 text-sm font-semibold text-[#0b1220] transition-[background-color,transform] duration-200 hover:bg-[#e2ecf7] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8db8e3]";
+const ctaSecondary =
+  "glass-pill inline-flex h-11 items-center justify-center rounded-md px-5 text-sm font-semibold text-white transition-[background-color,transform] duration-200 hover:bg-white/10 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8db8e3]";
+---
+
+<section class="hero relative isolate overflow-hidden text-white" aria-labelledby="hero-title">
+  <!-- Decorative aurora: static under prefers-reduced-motion (see style below). Never carries content. -->
+  <div class="aurora pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
+    <span class="aurora-blob aurora-blob-a"></span>
+    <span class="aurora-blob aurora-blob-b"></span>
+    <span class="aurora-blob aurora-blob-c"></span>
+    <span class="aurora-grid"></span>
+  </div>
+
+  <div class="relative z-10 mx-auto w-full max-w-3xl px-5 pt-28 text-center sm:px-8 sm:pt-32">
+    <p class="glass-pill inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium text-[#cfe2f5]">
+      Para conjuntos y edificios de Colombia
+    </p>
+    <h1 id="hero-title" class="mt-5 font-display text-4xl font-bold leading-[1.05] tracking-tight text-balance sm:text-6xl">
+      Su copropiedad en <span class="bg-gradient-to-r from-[#8db8e3] via-[#b9a6ff] to-[#6ee7d5] bg-clip-text text-transparent">un solo portal</span>
+    </h1>
+    <p class="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[#cbd5e1] sm:text-lg">
+      Portería, PQRS con radicado, reservas y aprobaciones del consejo. Cada persona entra con
+      su rol y ve lo que le corresponde.
+    </p>
+    <div class="mt-8 flex flex-col justify-center gap-3 sm:flex-row sm:items-center">
+      <a class={ctaPrimary} href={cadastro}>
+        Crear cuenta
+        <Icon d={arrowPath} />
+      </a>
+      <a class={ctaSecondary} href="#como">Ver cómo funciona</a>
+    </div>
+  </div>
+
+  <div class="relative z-10 mt-14 sm:mt-16">
+    <ProductShowcase />
+  </div>
+
+  <ul class="relative z-10 mx-auto mt-14 flex max-w-4xl flex-wrap justify-center gap-2 px-5 pb-20 sm:px-8 sm:pb-24" aria-label="Hecho para Colombia">
+    {facts.map((fact) => (
+      <li class="glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-[#dbe8f5]">
+        <Icon d={checkPath} class="size-3.5 text-[#8db8e3]" />
+        {fact}
+      </li>
+    ))}
+  </ul>
+</section>
+
+<style>
+  .hero {
+    background: linear-gradient(180deg, #0b1220 0%, #0f2a45 100%);
+  }
+
+  /* Aurora: blurred brand-blue, violet and teal light. GPU-friendly transform/opacity animation only. */
+  .aurora-blob {
+    position: absolute;
+    width: 42rem;
+    height: 42rem;
+    border-radius: 9999px;
+    filter: blur(90px);
+    opacity: 0.45;
+    will-change: transform;
+  }
+  .aurora-blob-a {
+    top: -14rem;
+    left: -10rem;
+    background: #1f4e79;
+  }
+  .aurora-blob-b {
+    top: -8rem;
+    right: -12rem;
+    background: #6d5bd0;
+    opacity: 0.35;
+  }
+  .aurora-blob-c {
+    bottom: -20rem;
+    left: 30%;
+    background: #14b8a6;
+    opacity: 0.22;
+  }
+  .aurora-grid {
+    position: absolute;
+    inset: 0;
+    background-image: linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse at 50% 0%, #000 30%, transparent 75%);
+  }
+
+  /* Glass pills: translucent surface with a hairline edge. Text colors above keep AA contrast on both layers. */
+  .glass-pill {
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .aurora-blob-a {
+      animation: aurora-drift-a 18s ease-in-out infinite alternate;
+    }
+    .aurora-blob-b {
+      animation: aurora-drift-b 22s ease-in-out infinite alternate;
+    }
+    .aurora-blob-c {
+      animation: aurora-drift-c 26s ease-in-out infinite alternate;
+    }
+  }
+
+  @keyframes aurora-drift-a {
+    to {
+      transform: translate3d(8rem, 4rem, 0) scale(1.08);
+    }
+  }
+  @keyframes aurora-drift-b {
+    to {
+      transform: translate3d(-6rem, 3rem, 0) scale(0.94);
+    }
+  }
+  @keyframes aurora-drift-c {
+    to {
+      transform: translate3d(5rem, -4rem, 0) scale(1.12);
+    }
+  }
+</style>

@@ -12,6 +12,8 @@ Espacio para **debates ejecutivos**, GTM y análisis de mercado. **No** incluye 
 | Documento | Descripción |
 | --- | --- |
 | **Desenho integral** | [desenho-projeto-completo.md](../architecture/desenho-projeto-completo.md) |
+| Alocação de migrações | [migracoes-alocacao.md](migracoes-alocacao.md) |
+| Plano de execução por módulos | [plano-execucao-modulos-2026-12-10.md](plano-execucao-modulos-2026-12-10.md) |
 | Orquestração | [ceo-orquestracao.md](ceo-orquestracao.md) |
 | Equipe Orca | [equipe-contratada.md](equipe-contratada.md) |
 | Módulos M1–M39 · E0–E6 · UX-D1–UX-D9 | [catalogo-modulos.md](catalogo-modulos.md) |

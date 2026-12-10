@@ -7,7 +7,7 @@ Jurisdição aplicável: `CO` (CST e Ley 2101/2021). Ver "## Jurisdição (multi
 Evidência verificada:
 - Sem rotas de asistencia em `apps/api/src/app.ts`.
 - `apps/api/src/db/schema.ts` só tem `managementCompanies`, `coproperties` e `memberships`.
-- Wireframes com rotas planejadas (`app://campo/marcacion`, `/admin/asistencia/*`, `/director/asistencia`): `docs/programa/wireframes-texto-m39-asistencia.md`. Sem rota no `apps/web/src/App.tsx:57-71`.
+- Wireframes com rotas planejadas (`app://campo/marcacion`, `/admin/asistencia/*`, `/director/asistencia`): `docs/programa/wireframes-texto-m39-asistencia.md`. Sem rota no `apps/web/src/App.tsx`.
 
 ## 1. Escopo
 

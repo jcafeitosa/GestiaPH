@@ -50,7 +50,8 @@ api.gestiaph.co      → apps/api
 - **React** (no Svelte/Next como default): ecosistema TanStack, hiring, componentes accesibles maduros.
 - **Estado servidor:** TanStack Query; formularios con Zod compartido.
 - **i18n:** `es-CO` único E0; estructura `src/locales/es-CO/*.json`.
-- **Auth:** cookies HTTP-only Better Auth; rutas `/login`, `/platform`, `/director`, `/admin`, `/contador` según [modelo-clientes-dashboards-integrados.md](../../programa/modelo-clientes-dashboards-integrados.md).
+- **Auth:** cookies HTTP-only Better Auth (fluxos em [ADR-025](ADR-025-better-auth-ponta-a-ponta.md)). Rotas da SPA registradas em `apps/web/src/features/registry.ts`: `/entrar`, `/cadastro`, `/recuperar`, `/restablecer` e `/invitacion` (`features/auth/routes.ts`); `/` (inicio); `/admin*`, `/consejo*`, `/directorio/*`, `/residente*`, `/porteria`, `/plataforma`; `/proveedor/:token` (página pública de oferta, `ProveedorBidPage.tsx`). A API gera os links `/invitacion` (`apps/api/src/tenant/invitations.ts:96`) e `/restablecer` (`apps/api/src/auth/auth.ts:20`). A rota `/proveedor/:token` existe na SPA, mas a API ainda não gera esse link; `GET /v1/public/vendor-bids/:token` é stub (M43) e não retorna 200. Perfis e rotas por persona: [modelo-clientes-dashboards-integrados.md](../../programa/modelo-clientes-dashboards-integrados.md).
+- **Contrato UTM de CTA:** links do sitio público para a SPA levam `utm_source=gestiaph.co&utm_medium=landing&utm_campaign=<origem>`, com `<origem>` = `header`, `hero`, `cta-final`, `perfil`, `footer`.
 
 ## Consecuencias
 

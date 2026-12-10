@@ -2,11 +2,12 @@
 // runs in child processes. The child replaces Better Auth's getSession with headers (x-test-user, x-test-email,
 // x-test-verified). Rows are real Postgres rows: gated on TEST_DATABASE_URL.
 // access_audit_log is append-only, so this suite leaves its audit rows behind; coproperties are never deleted.
+import { ownerTx } from "./owner-write.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { db } from "../db/client.ts";
 import {
   accessAuditLog,
   coproperties,
@@ -15,6 +16,7 @@ import {
   membershipInvitations,
   user,
 } from "../db/schema.ts";
+import { env } from "../env.ts";
 import { hashInvitationToken } from "./invitations.ts";
 import { withTenantContext } from "./rls.ts";
 
@@ -176,22 +178,24 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
     const now = new Date();
     const future = new Date(now.getTime() + 60_000);
     const past = new Date(now.getTime() - 60_000);
-    await db.insert(user).values([
+    await ownerTx(coA, (tx) => tx.insert(user).values([
       { id: adminA, email: adminEmail },
       { id: memberA, email: memberEmail },
       { id: invitee, email: inviteeEmail },
       { id: otherUser, email: otherEmail },
       { id: racer, email: raceEmail },
-    ].map(({ id, email }) => ({ id, name: `Usuario ${id}`, email, emailVerified: true, createdAt: now, updatedAt: now })));
-    await db.insert(managementCompanies).values({ id: mcId, legalName: "Invitation test" });
-    await db.insert(coproperties).values([
+    ].map(({ id, email }) => ({ id, name: `Usuario ${id}`, email, emailVerified: true, createdAt: now, updatedAt: now }))));
+    await ownerTx(coA, (tx) => tx.insert(managementCompanies).values({ id: mcId, legalName: "Invitation test" }));
+    await ownerTx(coA, (tx) => tx.insert(coproperties).values([
       { id: coA, managementCompanyId: mcId, displayName: "Conjunto Invitaciones A", countryCode: "EC" },
       { id: coB, managementCompanyId: mcId, displayName: "Conjunto Invitaciones B", countryCode: "CO" },
-    ]);
-    await db.insert(memberships).values([
+    ]));
+    for (const row of [
       { userId: adminA, copropertyId: coA, managementCompanyId: mcId, roles: ["admin_ph"] },
       { userId: memberA, copropertyId: coA, managementCompanyId: mcId, roles: ["copropietario"] },
-    ]);
+    ]) {
+      await ownerTx(row.copropertyId, (tx) => tx.insert(memberships).values(row));
+    }
     const seed = (email: string, token: string, expiresAt: Date) => ({
       copropertyId: coA,
       managementCompanyId: mcId,
@@ -202,18 +206,20 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
       expiresAt,
       createdBy: adminA,
     });
-    await db.insert(membershipInvitations).values([
+    for (const row of [
       seed(expiredEmail, expiredToken, past),
       { ...seed(expiredEmail, sweptToken, past), status: "expired" },
       seed(memberEmail, memberToken, future),
       seed(raceEmail, raceToken, future),
-    ]);
+    ]) {
+      await ownerTx(row.copropertyId, (tx) => tx.insert(membershipInvitations).values(row));
+    }
     results = await runSteps();
     race = await runRace();
   });
 
   afterAll(async () => {
-    await db.delete(user).where(inArray(user.id, [adminA, memberA, invitee, otherUser, racer]));
+    await ownerTx(coA, (tx) => tx.delete(user).where(inArray(user.id, [adminA, memberA, invitee, otherUser, racer])));
   });
 
   test("create returns 201 with the token once, expiry 7 days out, and stores only the hash", async () => {
@@ -222,12 +228,23 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
     expect(token.length).toBeGreaterThanOrEqual(40);
     const expiresAt = new Date(results["create"]?.body.expires_at as string).getTime();
     expect(Math.abs(expiresAt - (Date.now() + 7 * 24 * 60 * 60 * 1000))).toBeLessThan(60_000);
-    const [row] = await db
+    const [row] = await ownerTx(coA, (tx) => tx
       .select({ tokenHash: membershipInvitations.tokenHash })
       .from(membershipInvitations)
-      .where(eq(membershipInvitations.tokenHash, hashInvitationToken(token)));
+      .where(eq(membershipInvitations.tokenHash, hashInvitationToken(token))));
     expect(row?.tokenHash).toBe(hashInvitationToken(token));
     expect(row?.tokenHash).not.toBe(token);
+  });
+
+  test("create sends the invitation e-mail with the token link and the role label in es-CO", async () => {
+    const token = results["create"]?.body.invitation_token as string;
+    const outbox = (await readFile(env.EMAIL_OUTBOX_FILE, "utf8")).trim().split("\n");
+    const sent = outbox
+      .map((line) => JSON.parse(line) as { to: string; text: string; invitationUrl?: string })
+      .filter((mail) => mail.to === inviteeEmail)
+      .at(-1);
+    expect(sent?.invitationUrl).toBe(`${env.WEB_ORIGIN}/invitacion?token=${encodeURIComponent(token)}`);
+    expect(sent?.text).toContain("Residente");
   });
 
   test("a second live invitation for the same e-mail is rejected", () => {
@@ -259,24 +276,24 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
 
   test("accept by a verified invitee creates the membership, marks the invitation accepted, and audits it", async () => {
     expect(results["accept ok"]).toMatchObject({ status: 201, body: { coproperty_id: coA, roles: ["residente"] } });
-    const [m] = await db
+    const [m] = await ownerTx(coA, (tx) => tx
       .select({ roles: memberships.roles })
       .from(memberships)
-      .where(and(eq(memberships.userId, invitee), eq(memberships.copropertyId, coA)));
+      .where(and(eq(memberships.userId, invitee), eq(memberships.copropertyId, coA))));
     expect(m?.roles).toEqual(["residente"]);
-    const [inv] = await db
+    const [inv] = await ownerTx(coA, (tx) => tx
       .select({ status: membershipInvitations.status, acceptedBy: membershipInvitations.acceptedBy })
       .from(membershipInvitations)
-      .where(eq(membershipInvitations.email, inviteeEmail));
+      .where(eq(membershipInvitations.email, inviteeEmail)));
     expect(inv).toEqual({ status: "accepted", acceptedBy: invitee });
   });
 
   test("accept by an existing member is refused and rolls back: the invitation stays pending", async () => {
     expect(results["accept already member"]).toMatchObject({ status: 409, body: { error: "membership_exists" } });
-    const [inv] = await db
+    const [inv] = await ownerTx(coA, (tx) => tx
       .select({ status: membershipInvitations.status })
       .from(membershipInvitations)
-      .where(eq(membershipInvitations.email, memberEmail));
+      .where(eq(membershipInvitations.email, memberEmail)));
     expect(inv?.status).toBe("pending");
   });
 
@@ -288,10 +305,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
     const statuses = race.map((r) => r.status).sort();
     expect(statuses).toEqual([201, 409]);
     expect(race.find((r) => r.status === 409)?.body.error).toBe("invitation_not_pending");
-    const rows = await db
+    const rows = await ownerTx(coA, (tx) => tx
       .select({ userId: memberships.userId })
       .from(memberships)
-      .where(and(eq(memberships.userId, racer), eq(memberships.copropertyId, coA)));
+      .where(and(eq(memberships.userId, racer), eq(memberships.copropertyId, coA))));
     expect(rows).toHaveLength(1);
   });
 
@@ -345,19 +362,19 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
 
   test("a terminal invitation cannot change state, even from the table owner", async () => {
     // db connects as the owner, so the column grant does not apply: only the 0011 state guard does.
-    const message = await db
+    const message = await ownerTx(coA, (tx) => tx
       .update(membershipInvitations)
       .set({ status: "pending" })
       .where(eq(membershipInvitations.email, inviteeEmail))
-      .then(
-        () => "",
-        (err: { cause?: { message?: string }; message: string }) => err.cause?.message ?? err.message,
-      );
+    ).then(
+      () => "",
+      (err: { cause?: { message?: string }; message: string }) => err.cause?.message ?? err.message,
+    );
     expect(message).toContain("state is terminal");
-    const [inv] = await db
+    const [inv] = await ownerTx(coA, (tx) => tx
       .select({ status: membershipInvitations.status })
       .from(membershipInvitations)
-      .where(eq(membershipInvitations.email, inviteeEmail));
+      .where(eq(membershipInvitations.email, inviteeEmail)));
     expect(inv?.status).toBe("accepted");
   });
 
@@ -403,9 +420,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
       return "no error";
     };
     expect(
-      await text(() => db.update(accessAuditLog).set({ action: "coproperty.switch" }).where(eq(accessAuditLog.copropertyId, coA))),
+      await text(() => ownerTx(coA, (tx) => tx.update(accessAuditLog).set({ action: "coproperty.switch" }).where(eq(accessAuditLog.copropertyId, coA)))),
     ).toContain("access_audit_log is append-only");
-    expect(await text(() => db.delete(accessAuditLog).where(eq(accessAuditLog.copropertyId, coA)))).toContain(
+    expect(await text(() => ownerTx(coA, (tx) => tx.delete(accessAuditLog).where(eq(accessAuditLog.copropertyId, coA))))).toContain(
       "access_audit_log is append-only",
     );
   });

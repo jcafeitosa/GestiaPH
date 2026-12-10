@@ -67,8 +67,9 @@ const cases: Array<{ method: string; path: string; user: string; body?: unknown 
   },
   // Allowed: admin_ph, residente, copropietario, porteria, staff.
   { method: "GET", path: "/v1/common-areas", user: DEV_USER_EPSILON },
-  // Allowed: admin_ph, residente, copropietario, porteria.
+  // Allowed: admin_ph, porteria. Residentes have no user→unit link, so they cannot be scoped to their own reservations.
   { method: "GET", path: "/v1/reservations", user: DEV_USER_EPSILON },
+  { method: "GET", path: "/v1/reservations", user: DEV_USER_ZETA },
   // Allowed: admin_ph, residente, copropietario.
   {
     method: "POST",
