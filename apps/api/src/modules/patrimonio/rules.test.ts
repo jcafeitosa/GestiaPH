@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { Role } from "../../auth/roles.ts";
 import {
   addDaysIso,
+  bogotaIsoDate,
   can,
   type Capability,
   csvCell,
@@ -197,5 +198,23 @@ describe("M23 dates and export helpers", () => {
     expect(csvCell("+1")).toBe("'+1");
     expect(csvCell(null)).toBe("");
     expect(csvCell(150)).toBe("150");
+  });
+});
+
+describe("M23 M5 and M4 input rules", () => {
+  test("M5: the alert day is the Bogota calendar day, so 20:00 Bogota is still today there and the next day in UTC", () => {
+    expect(bogotaIsoDate(new Date("2026-12-11T01:00:00Z"))).toBe("2026-12-10");
+    expect(bogotaIsoDate(new Date("2026-12-11T04:59:59Z"))).toBe("2026-12-10");
+    expect(bogotaIsoDate(new Date("2026-12-11T05:00:00Z"))).toBe("2026-12-11");
+  });
+
+  test("M4: vendor_id is accepted only as a uuid (no suppliers table yet; the FK to M24 is a spec §16 follow-up)", () => {
+    const base = { asset_code: "AS-1", name: "Bomba", category: "pumping", location_zone: "Sótano" };
+    expect(parseNewAsset({ ...base, vendor_id: "proveedor-m24" })).toEqual({ ok: false, field: "vendor_id" });
+    expect(parseNewAsset({ ...base, vendor_id: 42 })).toEqual({ ok: false, field: "vendor_id" });
+    const uuid = "7f1d2c3a-4b5e-4f60-8a71-92b3c4d5e6f7";
+    const ok = parseNewAsset({ ...base, vendor_id: uuid });
+    expect(ok.ok && ok.value.vendorId).toBe(uuid);
+    expect(parseAssetPatch({ vendor_id: "no-es-uuid" })).toEqual({ ok: false, field: "vendor_id" });
   });
 });

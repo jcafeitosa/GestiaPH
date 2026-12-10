@@ -140,6 +140,15 @@ export function addDaysIso(isoDate: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Calendar day of the coproperty in Colombia (M23 §8.1, M5). Alerts count days from this date, never from the DB clock. */
+export const ASSET_TIME_ZONE = "America/Bogota";
+const BOGOTA_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: ASSET_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
+
+/** ISO date (yyyy-mm-dd) of `now` in America/Bogota. Fixed UTC-5 in Colombia, so 20:00 Bogota is already the next UTC day. */
+export function bogotaIsoDate(now: Date): string {
+  return BOGOTA_DAY.format(now);
+}
+
 function optionalDate(value: unknown): { ok: true; value: string | null } | { ok: false } {
   if (value === undefined) return { ok: true, value: null };
   if (value === null) return { ok: true, value: null };

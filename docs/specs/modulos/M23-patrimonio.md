@@ -363,6 +363,14 @@ Esta sección registra lo que se implementó en la rama `f7-m23` y las decisione
 
 ### 16.2 Estado de implementación
 
-- Backend: tablas `assets`, `asset_activity`, `asset_work_link`, `asset_document_link` con RLS forzado, migración `0075_m23_patrimonio`, rutas `/v1/patrimonio/*`, eventos `asset.record.created.v1`, `asset.status.changed.v1`, `asset.work.linked.v1`, `asset.document.linked.v1`, `asset.document.unlinked.v1`, `asset.inventory.exported.v1`.
+- Backend: tablas `assets`, `asset_activity`, `asset_work_link`, `asset_document_link`, `asset_decommission_approval_use` con RLS forzado, migración `0075_m23_patrimonio`, rutas `/v1/patrimonio/*`, eventos `asset.record.created.v1`, `asset.status.changed.v1`, `asset.work.linked.v1`, `asset.work.unlinked.v1`, `asset.document.linked.v1`, `asset.document.unlinked.v1`, `asset.inventory.exported.v1`.
+- Revisión del crítico (f7-m23), decisiones de implementación:
+  - **Responsable (M4).** `responsible_staff_id` es el id de una persona (M1 `person`) de la copropiedad cuyo usuario tiene membresía en esa copropiedad. Persona sin usuario vinculado, o de otra copropiedad, responde 422 `responsible_staff_invalid`. Las membresías no tienen campo de estado: la fila de membresía es lo que significa "activo" aquí. Revocable: si M2 o M52 publican un modelo de colaborador propio, cambia esta regla.
+  - **Proveedor (M4).** `vendor_id` solo exige forma uuid. Seguimiento: FK a la tabla de proveedores de M24 cuando exista (hoy no hay tabla `supplier` ni M24 en código).
+  - **Alertas (M5).** La ventana de garantía se cuenta desde la fecha de hoy en `America/Bogota`, no desde `current_date` de la base de datos (a las 20:00 de Bogota el día UTC ya cambió).
+  - **Desvinculación de OT (M6).** `POST /v1/patrimonio/assets/:id/work-orders/:link_id/unlink` marca `asset_work_link.unlinked_at`. La fila queda en el historial, la orden de M11 no cambia, y la orden puede volver a vincularse. Evento `asset.work.unlinked.v1`. Activo dado de baja: 409.
+  - **Baja y aprobación M36 (H3).** Cada aprobación del consejo respalda como máximo una baja (`asset_decommission_approval_use`, único por copropiedad y aprobación, mismo patrón que `document_approval_use`). Segunda baja con la misma aprobación: 409 `council_approval_already_used`.
+  - **Estado terminal (L6).** Trigger `assets_decommissioned_terminal` en la base: un activo `decommissioned` no puede cambiar de estado, ni por SQL directo.
+  - **Lecturas en la matriz M53 (M3).** `critical-actions.ts` solo clasifica mutaciones. Las dos lecturas con datos sensibles se listan en `READ_ROUTES`: exportación de inventario (crítica: valores y ids de responsable) y reporte resumen (rutina: solo agregados).
 - Web: `apps/web/src/features/patrimonio` (inventario, ficha, alertas, reporte), copy en `apps/web/src/locales/es-CO/patrimonio.ts`.
 - Pendiente: QR (M23-6, fuera de la fase), asiento en M13 (M23-5, bloqueado por G-FISC), reporte de huecos de OT sin `asset_id` (D-6, depende de M11), integración con M14 (solo endpoint de reporte), proveedor como FK a M24 (hoy `vendor_id` es uuid simple), director y revisor fiscal (Q-6).

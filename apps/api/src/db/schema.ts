@@ -1530,6 +1530,8 @@ export const assetWorkLinks = pgTable(
     idempotencyKey: text("idempotency_key"),
     requestHash: char("request_hash", { length: 64 }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    /** Soft unlink (M23 M6): the row stays for the history. A task may be linked again once its link is unlinked. */
+    unlinkedAt: timestamp("unlinked_at", { withTimezone: true }),
   },
   (t) => [
     foreignKey({
@@ -1542,7 +1544,9 @@ export const assetWorkLinks = pgTable(
       foreignColumns: [workTask.copropertyId, workTask.id],
       name: "asset_work_link_task_fk",
     }).onDelete("cascade"),
-    unique("asset_work_link_task_unique").on(t.copropertyId, t.workTaskId),
+    uniqueIndex("asset_work_link_task_active_unique")
+      .on(t.copropertyId, t.workTaskId)
+      .where(sql`${t.unlinkedAt} is null`),
     index("asset_work_link_asset_idx").on(t.copropertyId, t.assetId),
     uniqueIndex("asset_work_link_idempotency_unique")
       .on(t.copropertyId, t.idempotencyKey)
@@ -1588,5 +1592,29 @@ export const assetDocumentLinks = pgTable(
       .on(t.copropertyId, t.idempotencyKey)
       .where(sql`${t.idempotencyKey} is not null`),
     copropertyIsolation("asset_document_link_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M36 approval consumed by a decommission (M23 H3). Mirrors document_approval_use: one approval backs at most one asset,
+// so a council confirmation cannot decommission several assets. Rows are never updated or deleted by the app role.
+export const assetDecommissionApprovalUses = pgTable(
+  "asset_decommission_approval_use",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    approvalId: text("approval_id").notNull(),
+    assetId: uuid("asset_id").notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.assetId, t.copropertyId],
+      foreignColumns: [assets.id, assets.copropertyId],
+      name: "asset_decommission_approval_use_asset_fk",
+    }),
+    unique("asset_decommission_approval_use_unique").on(t.copropertyId, t.approvalId),
+    copropertyIsolation("asset_decommission_approval_use_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();

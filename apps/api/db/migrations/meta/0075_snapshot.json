@@ -1,5 +1,5 @@
 {
-  "id": "32d53114-be54-4ca4-92d6-517aa8ac7bdf",
+  "id": "e1e62a63-1e86-44eb-aabf-8e991e66851c",
   "prevId": "33ccd8ef-79e8-4919-b3e2-1ac6878152d2",
   "version": "7",
   "dialect": "postgresql",
@@ -452,6 +452,100 @@
       },
       "isRLSEnabled": true
     },
+    "public.asset_decommission_approval_use": {
+      "name": "asset_decommission_approval_use",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "approval_id": {
+          "name": "approval_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "used_at": {
+          "name": "used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "asset_decommission_approval_use_coproperty_id_coproperties_id_fk": {
+          "name": "asset_decommission_approval_use_coproperty_id_coproperties_id_fk",
+          "tableFrom": "asset_decommission_approval_use",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "asset_decommission_approval_use_asset_fk": {
+          "name": "asset_decommission_approval_use_asset_fk",
+          "tableFrom": "asset_decommission_approval_use",
+          "tableTo": "assets",
+          "columnsFrom": [
+            "asset_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "asset_decommission_approval_use_unique": {
+          "name": "asset_decommission_approval_use_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "approval_id"
+          ]
+        }
+      },
+      "policies": {
+        "asset_decommission_approval_use_tenant_isolation": {
+          "name": "asset_decommission_approval_use_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"asset_decommission_approval_use\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"asset_decommission_approval_use\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
     "public.asset_document_link": {
       "name": "asset_document_link",
       "schema": "",
@@ -707,9 +801,37 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "unlinked_at": {
+          "name": "unlinked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
+        "asset_work_link_task_active_unique": {
+          "name": "asset_work_link_task_active_unique",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "work_task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"asset_work_link\".\"unlinked_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "asset_work_link_asset_idx": {
           "name": "asset_work_link_asset_idx",
           "columns": [
@@ -800,16 +922,7 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "asset_work_link_task_unique": {
-          "name": "asset_work_link_task_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "coproperty_id",
-            "work_task_id"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {
         "asset_work_link_tenant_isolation": {
           "name": "asset_work_link_tenant_isolation",

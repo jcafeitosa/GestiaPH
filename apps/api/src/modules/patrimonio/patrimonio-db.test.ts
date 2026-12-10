@@ -7,9 +7,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
+import { user } from "../../db/auth-schema.ts";
 import {
   approval,
   assetActivity,
+  assetDecommissionApprovalUses,
   assetDocumentLinks,
   assetWorkLinks,
   assets,
@@ -17,6 +19,8 @@ import {
   documentAssets,
   documentFolders,
   managementCompanies,
+  memberships,
+  persons,
   workTask,
 } from "../../db/schema.ts";
 import { ownerTx } from "../../tenant/owner-write.ts";
@@ -41,7 +45,9 @@ import {
   AssetDocumentNotFoundError,
   AssetLinkNotFoundError,
   AssetNotFoundError,
+  AssetResponsibleInvalidError,
   CouncilApprovalInvalidError,
+  CouncilApprovalUsedError,
   createAsset,
   decommissionAsset,
   exportInventory,
@@ -57,11 +63,12 @@ import {
   listWorkLinks,
   summaryReport,
   unlinkDocumentAsset,
+  unlinkWorkTask,
   updateAsset,
   WorkTaskLinkedError,
   WorkTaskNotFoundError,
 } from "./service.ts";
-import { parseAssetPatch, parseDecommission, parseNewAsset, type NewAsset } from "./rules.ts";
+import { bogotaIsoDate, parseAssetPatch, parseDecommission, parseNewAsset, type NewAsset } from "./rules.ts";
 import {
   handleCreateAsset,
   handleDecommissionAsset,
@@ -75,6 +82,7 @@ import {
   handlePatchAsset,
   handleSummaryReport,
   handleUnlinkDocument,
+  handleUnlinkWorkTask,
   handleListDocumentLinks,
   handleListWorkLinks,
 } from "./handlers.ts";
@@ -151,6 +159,41 @@ async function workTaskRow(co: string, title = "Reparar ascensor"): Promise<stri
   const id = `wt-m23-${uid()}`;
   await ownerTx(co, (tx) =>
     tx.insert(workTask).values({ id, copropertyId: co, title, status: "todo", priority: "routine", sourceType: "manual", dueAt: null }),
+  );
+  return id;
+}
+
+/**
+ * A fresh Better Auth user, optionally a member of `co` with `roles` (memberships table, used by the M4 check). Dev auth
+ * reads the in-memory dev store, so these rows change no other test's access.
+ */
+async function userRow(co: string | null, roles: string[] = ["staff"]): Promise<string> {
+  const id = `m23-user-${uid()}`;
+  const now = new Date();
+  await ownerTx(CO_A, (tx) =>
+    tx.insert(user).values({ id, name: "Colaborador M23", email: `${id}@test.local`, emailVerified: true, createdAt: now, updatedAt: now }),
+  );
+  if (co) {
+    await ownerTx(co, (tx) =>
+      tx.insert(memberships).values({ userId: id, copropertyId: co, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, roles }),
+    );
+  }
+  return id;
+}
+
+/** An M1 person (the record a responsible staff id points to), linked to `userId` or not. */
+async function personRow(co: string, userId: string | null): Promise<string> {
+  const id = uid();
+  await ownerTx(co, (tx) =>
+    tx.insert(persons).values({
+      id,
+      copropertyId: co,
+      countryCode: "CO",
+      documentType: "CC",
+      documentNumber: `m23-${uid().slice(0, 12)}`,
+      userId,
+      fullName: "Colaborador M23",
+    }),
   );
   return id;
 }
@@ -688,8 +731,8 @@ describe.skipIf(!DB_TESTS)("M23 patrimonio y activos (Postgres): service, HTTP, 
     );
   });
 
-  test("the four M23 tables have FORCE RLS, a tenant policy on coproperty_id, no DELETE for the app role, and the history trigger", async () => {
-    const tables = ["assets", "asset_activity", "asset_work_link", "asset_document_link"];
+  test("the five M23 tables have FORCE RLS, a tenant policy on coproperty_id, no DELETE for the app role, and the history and terminal triggers", async () => {
+    const tables = ["assets", "asset_activity", "asset_work_link", "asset_document_link", "asset_decommission_approval_use"];
     const list = sql.join(tables.map((t) => sql`${t}`), sql`, `);
     const rls = await db.execute<{ relname: string; relrowsecurity: boolean; relforcerowsecurity: boolean }>(sql`
       select c.relname, c.relrowsecurity, c.relforcerowsecurity
@@ -705,15 +748,174 @@ describe.skipIf(!DB_TESTS)("M23 patrimonio y activos (Postgres): service, HTTP, 
       const p = policies.find((x) => x.tablename === t && x.policyname === `${t}_tenant_isolation`);
       expect({ table: t, hasPolicy: Boolean(p), usesScope: p?.qual.includes("app.coproperty_id") ?? false }).toEqual({ table: t, hasPolicy: true, usesScope: true });
     }
-    const [trg] = await db.execute<{ n: number }>(sql`select count(*)::int as n from pg_trigger where tgname = 'asset_activity_no_update' and not tgisinternal`);
-    expect(trg?.n).toBe(1);
-    const [g] = await db.execute<{ assets_del: boolean; links_del: boolean; doc_del: boolean; activity_upd: boolean; activity_del: boolean }>(sql`
+    for (const name of ["asset_activity_no_update", "assets_decommissioned_terminal"]) {
+      const [trg] = await db.execute<{ n: number }>(sql`select count(*)::int as n from pg_trigger where tgname = ${name} and not tgisinternal`);
+      expect({ name, n: trg?.n }).toEqual({ name, n: 1 });
+    }
+    const [g] = await db.execute<{
+      assets_del: boolean;
+      links_del: boolean;
+      doc_del: boolean;
+      approval_use_del: boolean;
+      approval_use_upd: boolean;
+      activity_upd: boolean;
+      activity_del: boolean;
+    }>(sql`
       select has_table_privilege('gestiaph_app', 'assets', 'DELETE') as assets_del,
              has_table_privilege('gestiaph_app', 'asset_work_link', 'DELETE') as links_del,
              has_table_privilege('gestiaph_app', 'asset_document_link', 'DELETE') as doc_del,
+             has_table_privilege('gestiaph_app', 'asset_decommission_approval_use', 'DELETE') as approval_use_del,
+             has_table_privilege('gestiaph_app', 'asset_decommission_approval_use', 'UPDATE') as approval_use_upd,
              has_table_privilege('gestiaph_app', 'asset_activity', 'UPDATE') as activity_upd,
              has_table_privilege('gestiaph_app', 'asset_activity', 'DELETE') as activity_del`);
-    expect(g).toEqual({ assets_del: false, links_del: false, doc_del: false, activity_upd: false, activity_del: false });
+    expect(g).toEqual({
+      assets_del: false,
+      links_del: false,
+      doc_del: false,
+      approval_use_del: false,
+      approval_use_upd: false,
+      activity_upd: false,
+      activity_del: false,
+    });
+  });
+
+  // ---- M4: responsible staff is an active member of this coproperty (vendor_id is a uuid; FK follow-up in spec §16) --------------
+
+  test("M4: responsible_staff_id must be a person of this coproperty whose user holds a membership here (create and edit)", async () => {
+    const member = await userRow(CO_A, ["staff"]);
+    const ok = await personRow(CO_A, member);
+    const created1 = await createAsset(admin(CO_A), newInput({ responsibleStaffId: ok }), null);
+    expect(created1.value.responsibleStaffId).toBe(ok);
+
+    expect(await errorName(createAsset(admin(CO_A), newInput({ responsibleStaffId: uid() }), null))).toBe(AssetResponsibleInvalidError.name);
+    const noUser = await personRow(CO_A, null);
+    expect(await errorName(createAsset(admin(CO_A), newInput({ responsibleStaffId: noUser }), null))).toBe(AssetResponsibleInvalidError.name);
+    const outsider = await personRow(CO_A, await userRow(null));
+    expect(await errorName(createAsset(admin(CO_A), newInput({ responsibleStaffId: outsider }), null))).toBe(AssetResponsibleInvalidError.name);
+    const memberB = await userRow(CO_B, ["staff"]);
+    const personB = await personRow(CO_B, memberB);
+    expect(await errorName(createAsset(admin(CO_A), newInput({ responsibleStaffId: personB }), null))).toBe(AssetResponsibleInvalidError.name);
+
+    const a = await created(admin(CO_A));
+    expect(await errorName(updateAsset(admin(CO_A), a.id, patch({ responsible_staff_id: personB })))).toBe(AssetResponsibleInvalidError.name);
+    expect((await getAsset(admin(CO_A), a.id)).responsibleStaffId).toBeNull();
+    expect((await updateAsset(admin(CO_A), a.id, patch({ responsible_staff_id: ok }))).responsibleStaffId).toBe(ok);
+    expect((await updateAsset(admin(CO_A), a.id, patch({ responsible_staff_id: null }))).responsibleStaffId).toBeNull();
+  });
+
+  test("M4 HTTP: an invalid responsible is 422 responsible_staff_invalid and no asset is written", async () => {
+    const body = { asset_code: code(), name: "Portón", category: "fencing", location_zone: "Acceso", responsible_staff_id: uid() };
+    const res = await handleCreateAsset(req("POST", "/v1/patrimonio/assets", DEV_USER_ALPHA, CO_A, json(body)));
+    expect(res.status).toBe(422);
+    expect(await bodyOf(res)).toMatchObject({ error: "responsible_staff_invalid" });
+    const rows = await withTenantContext(admin(CO_A), (tx) => tx.select().from(assets).where(eq(assets.assetCode, body.asset_code)));
+    expect(rows).toEqual([]);
+  });
+
+  // ---- M5: alerts count from today in America/Bogota, not from the database clock --------------------------------------------------
+
+  test("M5: at 20:00 in Bogota the warranty window starts on the Bogota date (fake clock), not on the UTC date", async () => {
+    // 2026-12-10 20:00 in Bogota (UTC-5) is 2026-12-11 01:00 UTC. The DB's current_date would already be the 11th there.
+    const clock = new Date("2026-12-11T01:00:00Z");
+    expect(bogotaIsoDate(clock)).toBe("2026-12-10");
+    const c = admin(CO_A);
+    const install = "2020-01-01";
+    const dueToday = await created(c, { warrantyUntil: "2026-12-10", installDate: install });
+    const dueYesterday = await created(c, { warrantyUntil: "2026-12-09", installDate: install });
+    const dueLastDay = await created(c, { warrantyUntil: "2027-02-08", installDate: install }); // today + 60 (WARRANTY_ALERT_DAYS)
+    const dueAfterWindow = await created(c, { warrantyUntil: "2027-02-09", installDate: install });
+    const ids = (await listAlerts(staff(CO_A), clock)).warranty.map((a) => a.id);
+    expect(ids).toContain(dueToday.id);
+    expect(ids).not.toContain(dueYesterday.id);
+    expect(ids).toContain(dueLastDay.id);
+    expect(ids).not.toContain(dueAfterWindow.id);
+  });
+
+  // ---- M6: soft unlink of an M11 work task (asset_work_link.unlinked_at, asset.work.unlinked.v1) ----------------------------------
+
+  test("M6: unlink keeps the row, hides the link from the history, writes the event, and lets the task be linked again", async () => {
+    const c = admin(CO_A);
+    const a = await created(c);
+    const task = await workTaskRow(CO_A);
+    const { value } = await linkWorkTask(c, a.id, task, null);
+    const res = await unlinkWorkTask(c, a.id, value.id);
+    expect(res).toMatchObject({ id: value.id, workTaskId: task });
+    expect(res.unlinkedAt).toBeTruthy();
+    expect((await listWorkLinks(staff(CO_A), a.id, { limit: 10, offset: 0 })).items.map((i) => i.workTaskId)).not.toContain(task);
+    const rows = await withTenantContext(c, (tx) => tx.select().from(assetWorkLinks).where(eq(assetWorkLinks.assetId, a.id)));
+    expect(rows.map((r) => r.unlinkedAt !== null)).toEqual([true]);
+    expect(await eventCount(CO_A, `asset:${a.id}`, "asset.work.unlinked.v1")).toBe(1);
+    expect(await errorName(unlinkWorkTask(c, a.id, value.id))).toBe(AssetLinkNotFoundError.name);
+    const again = await linkWorkTask(c, a.id, task, null);
+    expect(again.replayed).toBe(false);
+    expect((await listWorkLinks(staff(CO_A), a.id, { limit: 10, offset: 0 })).items.map((i) => i.workTaskId)).toEqual([task]);
+  });
+
+  test("M6: unlink is 404 for another tenant and for an unknown link, 403 for accountant, 404 for a non-uuid link, and 409 on a decommissioned asset", async () => {
+    const a = await created(admin(CO_A));
+    const task = await workTaskRow(CO_A);
+    const { value } = await linkWorkTask(admin(CO_A), a.id, task, null);
+    await expect(unlinkWorkTask(admin(CO_B), a.id, value.id)).rejects.toBeInstanceOf(AssetNotFoundError);
+    expect(await errorName(unlinkWorkTask(admin(CO_A), a.id, uid()))).toBe(AssetLinkNotFoundError.name);
+    const denied = await handleUnlinkWorkTask(req("POST", `/v1/patrimonio/assets/${a.id}/work-orders/${value.id}/unlink`, DEV_USER_IOTA, CO_A), a.id, value.id);
+    expect(denied.status).toBe(403);
+    const malformed = await handleUnlinkWorkTask(req("POST", `/v1/patrimonio/assets/${a.id}/work-orders/x/unlink`, DEV_USER_THETA, CO_A), a.id, "x");
+    expect(malformed.status).toBe(404);
+    const ok = await handleUnlinkWorkTask(req("POST", `/v1/patrimonio/assets/${a.id}/work-orders/${value.id}/unlink`, DEV_USER_THETA, CO_A), a.id, value.id);
+    expect(ok.status).toBe(200);
+    expect(((await bodyOf(ok)).link as { unlinkedAt: string }).unlinkedAt).toBeTruthy();
+
+    const b = await created(admin(CO_A));
+    const taskB = await workTaskRow(CO_A);
+    const linkB = await linkWorkTask(admin(CO_A), b.id, taskB, null);
+    await decommissionAsset(admin(CO_A), b.id, { reason: "Retirado del servicio", councilApprovalId: null });
+    expect(await errorName(unlinkWorkTask(admin(CO_A), b.id, linkB.value.id))).toBe(AssetDecommissionedError.name);
+  });
+
+  // ---- L6 / RN-3: decommissioned is terminal in the database too ---------------------------------------------------------------------
+
+  test("L6: a decommissioned asset cannot leave that status, by the owner or the app role (trigger assets_decommissioned_terminal)", async () => {
+    const a = await created(admin(CO_A));
+    await decommissionAsset(admin(CO_A), a.id, { reason: "Baja definitiva", councilApprovalId: null });
+    // decommissioned_at is cleared too, so the consistency CHECK passes and only the terminal trigger can refuse the edit.
+    expect(
+      await errorText(
+        ownerTx(CO_A, (tx) => tx.update(assets).set({ status: "operational", decommissionedAt: null }).where(eq(assets.id, a.id))),
+      ),
+    ).toMatch(/status is terminal/);
+    expect(
+      await errorText(
+        withTenantContext(admin(CO_A), (tx) => tx.update(assets).set({ status: "in_maintenance", decommissionedAt: null }).where(eq(assets.id, a.id))),
+      ),
+    ).toMatch(/status is terminal/);
+    expect((await getAsset(admin(CO_A), a.id)).status).toBe("decommissioned");
+  });
+
+  // ---- H3: one M36 approval decommissions one asset (mirrors document_approval_use) --------------------------------------------------
+
+  test("H3: one council approval backs one decommission; a second baja with it is 409 and writes nothing; the app role cannot rewrite the use", async () => {
+    const approved = await approvalRow(CO_A, "approved");
+    const first = await created(admin(CO_A));
+    const second = await created(admin(CO_A));
+    const d = await decommissionAsset(admin(CO_A), first.id, { reason: "Primera baja", councilApprovalId: approved });
+    expect(d.status).toBe("decommissioned");
+    expect(await errorName(decommissionAsset(admin(CO_A), second.id, { reason: "Segunda baja", councilApprovalId: approved }))).toBe(
+      CouncilApprovalUsedError.name,
+    );
+    expect((await getAsset(admin(CO_A), second.id)).status).toBe("operational");
+    const uses = await ownerTx(CO_A, (tx) => tx.select().from(assetDecommissionApprovalUses).where(eq(assetDecommissionApprovalUses.approvalId, approved)));
+    expect(uses.map((u) => u.assetId)).toEqual([first.id]);
+    expect(
+      await errorText(withTenantContext(admin(CO_A), (tx) => tx.delete(assetDecommissionApprovalUses).where(eq(assetDecommissionApprovalUses.approvalId, approved)))),
+    ).toMatch(/permission denied/);
+
+    const third = await created(admin(CO_A));
+    const res = await handleDecommissionAsset(
+      req("POST", `/v1/patrimonio/assets/${third.id}/decommission`, DEV_USER_ALPHA, CO_A, json({ reason: "Tercera baja", council_approval_id: approved })),
+      third.id,
+    );
+    expect(res.status).toBe(409);
+    expect(await bodyOf(res)).toMatchObject({ error: "council_approval_already_used" });
   });
 
   test("the parse helpers accept what the handlers send (contract between rules and service)", () => {

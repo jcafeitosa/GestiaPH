@@ -284,6 +284,16 @@ export const tenantErrors = {
     message: "El vínculo no existe en este activo.",
     status: 404,
   },
+  assetResponsibleInvalid: {
+    code: "responsible_staff_invalid",
+    message: "El responsable no es un colaborador activo de esta copropiedad.",
+    status: 422,
+  },
+  assetApprovalUsed: {
+    code: "council_approval_already_used",
+    message: "Esta aprobación del consejo ya se usó para dar de baja otro activo.",
+    status: 409,
+  },
 } as const;
 
 export function errorResponse(

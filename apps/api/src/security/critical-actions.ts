@@ -78,6 +78,7 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
   { method: "POST", path: "/v1/patrimonio/assets/:id/documents", module: "M23", action: "patrimonio.asset.document.link", classification: "routine", risk: "low", signals: [], holdRecommended: false, humanOnly: false, reason: "Adds a reference to an M16 document id on an asset; the document, its approval and its access stay in M16 and nothing is copied." },
   { method: "DELETE", path: "/v1/patrimonio/assets/:id/documents/:link_id", module: "M23", action: "patrimonio.asset.document.unlink", classification: "routine", risk: "low", signals: [], holdRecommended: false, humanOnly: false, reason: "Unlinks an M16 document reference from an asset (soft: kept in history); the M16 document itself is not touched." },
   { method: "POST", path: "/v1/patrimonio/assets/:id/work-orders", module: "M23", action: "patrimonio.asset.work.link", classification: "routine", risk: "low", signals: [], holdRecommended: false, humanOnly: false, reason: "Adds an existing M11 work task to an asset's service history; no money, access, value or disposal effect." },
+  { method: "POST", path: "/v1/patrimonio/assets/:id/work-orders/:link_id/unlink", module: "M23", action: "patrimonio.asset.work.unlink", classification: "routine", risk: "low", signals: [], holdRecommended: false, humanOnly: false, reason: "Soft-unlinks an M11 work task from an asset (kept in history, the task is not touched); no money, access, value or disposal effect." },
   { method: "POST", path: "/v1/payments/wompi/checkout-signature", module: "M9", action: "payment.checkout.sign", classification: "critical", risk: "high", signals: ["amount_from_client", "amount_outlier", "payment_initiation"], holdRecommended: false, holdMode: "conditional", humanOnly: false, reason: "Signs a checkout for an amount taken from the request body (amountInCents), which starts a payment at the PSP; the amount and the payer are what M53 checks." },
   { method: "POST", path: "/v1/persons", module: "M1", action: "directory.person.create", classification: "critical", risk: "medium", signals: ["identity_change", "new_beneficiary"], holdRecommended: false, holdMode: "conditional", humanOnly: false, reason: "Creates a person with identity document data; persons are the base for roles, invitations and payments." },
   { method: "POST", path: "/v1/platform/clients/:id/reactivate", module: "platform", action: "platform.client.reactivate", classification: "critical", risk: "critical", signals: ["tenant_status_change", "privilege_change"], holdRecommended: false, holdMode: "conditional", humanOnly: false, reason: "conditional: never hold incident response; evaluate after effect. Reactivates a suspended tenant and restores access for all its users." },
@@ -115,6 +116,27 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
   { method: "DELETE", path: "/v1/wifi/credentials/:id", module: "M70", action: "wifi.credential.revoke", classification: "critical", risk: "medium", signals: ["access_credential"], holdRecommended: false, holdMode: "never", humanOnly: false, reason: "Revokes a hotspot credential, which cuts network access. Revocation reduces privilege, so it is never held." },
   { method: "PUT", path: "/v1/wifi/credentials/:id/password", module: "M70", action: "wifi.credential.password.change", classification: "critical", risk: "medium", signals: ["access_credential", "credential_reset"], holdRecommended: false, holdMode: "conditional", humanOnly: false, reason: "Changes the password of a hotspot credential, which is an access secret." },
   { method: "PATCH", path: "/v1/workforce/tasks/:id", module: "M52", action: "workforce.task.update", classification: "routine", risk: "low", signals: [], holdRecommended: false, humanOnly: false, reason: "Updates a task's status or assignment; admin and director assign, staff update their own tasks; no money, access or data effect." },
+];
+
+/**
+ * Read routes that M53 classifies explicitly (M3). CRITICAL_ACTIONS covers mutations only (MutationMethod has no GET), so a
+ * read that moves bulk or valued data is listed here with its classification and reason. critical-actions.test.ts checks
+ * that each entry is a registered GET in app.ts.
+ */
+export type ReadRouteEntry = {
+  method: "GET";
+  path: string;
+  module: string;
+  action: string;
+  classification: ActionClassification;
+  risk: ActionRisk;
+  signals: string[];
+  reason: string;
+};
+
+export const READ_ROUTES: readonly ReadRouteEntry[] = [
+  { method: "GET", path: "/v1/patrimonio/export/inventory.csv", module: "M23", action: "patrimonio.inventory.export", classification: "critical", risk: "high", signals: ["mass_export", "asset_value_read", "staff_identifier_export"], reason: "Downloads the whole asset inventory as CSV; for admin_ph and accountant it includes the referential value columns and responsible staff ids, so it is a bulk export of valued and personal data (the assembly annex). Writes an audit event." },
+  { method: "GET", path: "/v1/patrimonio/reports/summary", module: "M23", action: "patrimonio.report.summary", classification: "routine", risk: "low", signals: [], reason: "Aggregate council report: counts by status and category and referential value totals per currency. No row-level asset data and no personal data leave the route." },
 ];
 
 /** Looks up the classification of a mutable route. Returns undefined when the route is not in CRITICAL_ACTIONS. */

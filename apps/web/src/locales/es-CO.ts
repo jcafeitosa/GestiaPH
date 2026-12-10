@@ -290,6 +290,8 @@ export const esCO = {
       asset_code_duplicated: "Ya existe un activo con ese código en la copropiedad.",
       asset_decommissioned: "Este activo ya fue dado de baja y no admite cambios.",
       council_approval_invalid: "La aprobación del consejo no es válida para esta baja. Revisa el identificador.",
+      responsible_staff_invalid: "El responsable debe ser un colaborador activo de esta copropiedad.",
+      council_approval_already_used: "Esta aprobación del consejo ya se usó para dar de baja otro activo.",
       work_task_not_found: "La orden de trabajo ya no está disponible.",
       work_task_already_linked: "Esta orden ya está vinculada a este activo.",
       document_not_found: "El documento ya no está disponible.",

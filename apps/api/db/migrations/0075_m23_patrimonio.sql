@@ -37,10 +37,20 @@ CREATE TABLE "asset_work_link" (
 	"idempotency_key" text,
 	"request_hash" char(64),
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "asset_work_link_task_unique" UNIQUE("coproperty_id","work_task_id")
+	"unlinked_at" timestamp with time zone
 );
 --> statement-breakpoint
 ALTER TABLE "asset_work_link" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "asset_decommission_approval_use" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"coproperty_id" uuid NOT NULL,
+	"approval_id" text NOT NULL,
+	"asset_id" uuid NOT NULL,
+	"used_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "asset_decommission_approval_use_unique" UNIQUE("coproperty_id","approval_id")
+);
+--> statement-breakpoint
+ALTER TABLE "asset_decommission_approval_use" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "assets" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"coproperty_id" uuid NOT NULL,
@@ -92,11 +102,14 @@ ALTER TABLE "asset_work_link" ADD CONSTRAINT "asset_work_link_coproperty_id_copr
 ALTER TABLE "asset_work_link" ADD CONSTRAINT "asset_work_link_asset_fk" FOREIGN KEY ("asset_id","coproperty_id") REFERENCES "public"."assets"("id","coproperty_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "asset_work_link" ADD CONSTRAINT "asset_work_link_task_fk" FOREIGN KEY ("coproperty_id","work_task_id") REFERENCES "public"."work_task"("coproperty_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "assets" ADD CONSTRAINT "assets_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "asset_decommission_approval_use" ADD CONSTRAINT "asset_decommission_approval_use_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "asset_decommission_approval_use" ADD CONSTRAINT "asset_decommission_approval_use_asset_fk" FOREIGN KEY ("asset_id","coproperty_id") REFERENCES "public"."assets"("id","coproperty_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "asset_activity_asset_idx" ON "asset_activity" USING btree ("coproperty_id","asset_id","created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "asset_document_link_active_unique" ON "asset_document_link" USING btree ("asset_id","document_asset_id") WHERE "asset_document_link"."unlinked_at" is null;--> statement-breakpoint
 CREATE INDEX "asset_document_link_asset_idx" ON "asset_document_link" USING btree ("coproperty_id","asset_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "asset_document_link_idempotency_unique" ON "asset_document_link" USING btree ("coproperty_id","idempotency_key") WHERE "asset_document_link"."idempotency_key" is not null;--> statement-breakpoint
 CREATE INDEX "asset_work_link_asset_idx" ON "asset_work_link" USING btree ("coproperty_id","asset_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "asset_work_link_task_active_unique" ON "asset_work_link" USING btree ("coproperty_id","work_task_id") WHERE "asset_work_link"."unlinked_at" is null;--> statement-breakpoint
 CREATE UNIQUE INDEX "asset_work_link_idempotency_unique" ON "asset_work_link" USING btree ("coproperty_id","idempotency_key") WHERE "asset_work_link"."idempotency_key" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX "assets_idempotency_unique" ON "assets" USING btree ("coproperty_id","idempotency_key") WHERE "assets"."idempotency_key" is not null;--> statement-breakpoint
 CREATE INDEX "assets_status_idx" ON "assets" USING btree ("coproperty_id","status");--> statement-breakpoint
@@ -104,6 +117,7 @@ CREATE INDEX "assets_category_idx" ON "assets" USING btree ("coproperty_id","cat
 CREATE POLICY "asset_activity_tenant_isolation" ON "asset_activity" AS PERMISSIVE FOR ALL TO public USING ("asset_activity"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("asset_activity"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "asset_document_link_tenant_isolation" ON "asset_document_link" AS PERMISSIVE FOR ALL TO public USING ("asset_document_link"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("asset_document_link"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "asset_work_link_tenant_isolation" ON "asset_work_link" AS PERMISSIVE FOR ALL TO public USING ("asset_work_link"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("asset_work_link"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "asset_decommission_approval_use_tenant_isolation" ON "asset_decommission_approval_use" AS PERMISSIVE FOR ALL TO public USING ("asset_decommission_approval_use"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("asset_decommission_approval_use"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "assets_tenant_isolation" ON "assets" AS PERMISSIVE FOR ALL TO public USING ("assets"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("assets"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);
 --> statement-breakpoint
 -- M23 (docs/specs/modulos/M23-patrimonio.md §5, RN-1): G-TENANT FORCE, grants and append-only history.
@@ -112,12 +126,15 @@ ALTER TABLE "assets" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "asset_activity" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "asset_work_link" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "asset_document_link" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "asset_decommission_approval_use" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 GRANT SELECT, INSERT ON "assets" TO gestiaph_app;--> statement-breakpoint
 GRANT UPDATE ("name", "category", "location_zone", "install_date", "warranty_until", "acquisition_value_minor", "useful_life_months", "value_ref_minor", "currency_code", "status", "responsible_staff_id", "vendor_id", "status_changed_at", "decommissioned_at", "decommission_reason", "decommission_council_approval_id", "updated_at") ON "assets" TO gestiaph_app;--> statement-breakpoint
 GRANT SELECT, INSERT ON "asset_activity" TO gestiaph_app;--> statement-breakpoint
 GRANT SELECT, INSERT ON "asset_work_link" TO gestiaph_app;--> statement-breakpoint
+GRANT UPDATE ("unlinked_at") ON "asset_work_link" TO gestiaph_app;--> statement-breakpoint
 GRANT SELECT, INSERT ON "asset_document_link" TO gestiaph_app;--> statement-breakpoint
 GRANT UPDATE ("unlinked_at") ON "asset_document_link" TO gestiaph_app;--> statement-breakpoint
+GRANT SELECT, INSERT ON "asset_decommission_approval_use" TO gestiaph_app;--> statement-breakpoint
 CREATE OR REPLACE FUNCTION "asset_activity_append_only"() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   RAISE EXCEPTION 'asset_activity is append-only';
@@ -125,6 +142,18 @@ END;
 $$;--> statement-breakpoint
 CREATE TRIGGER "asset_activity_no_update" BEFORE UPDATE OR DELETE ON "asset_activity"
   FOR EACH ROW EXECUTE FUNCTION "asset_activity_append_only"();--> statement-breakpoint
+-- M23 L6 / RN-3: `decommissioned` is terminal for every role. The application refuses it too (409), but the database
+-- refuses a status edit that leaves it, so no direct SQL can bring a decommissioned asset back into service.
+CREATE OR REPLACE FUNCTION "assets_decommissioned_is_terminal"() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF OLD.status = 'decommissioned' AND NEW.status IS DISTINCT FROM OLD.status THEN
+    RAISE EXCEPTION 'asset % is decommissioned: status is terminal', OLD.id USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END;
+$$;--> statement-breakpoint
+CREATE TRIGGER "assets_decommissioned_terminal" BEFORE UPDATE OF "status" ON "assets"
+  FOR EACH ROW EXECUTE FUNCTION "assets_decommissioned_is_terminal"();--> statement-breakpoint
 -- Country package for CO (M23 §8). `asset.package` is the presence marker the application checks before it accepts an
 -- asset for a country (422 JURISDICTION_RULE_MISSING). Currency comes from this row, never from code (RN-6).
 -- Legal values are not invented: decommission approval and inspection requirements stay PENDENTE-ASESOR (Q-4, Q-5).

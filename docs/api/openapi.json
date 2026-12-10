@@ -8158,6 +8158,147 @@
         "x-tenant-scoped": true
       }
     },
+    "/v1/patrimonio/assets/{id}/work-orders/{link_id}/unlink": {
+      "post": {
+        "operationId": "postV1PatrimonioAssetsByIdWork-ordersByLink_idUnlink",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "link_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "No fields. The route acts on the path ids; send {}.",
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "link": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "unlinkedAt": {
+                          "type": "string"
+                        },
+                        "workTaskId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "workTaskId",
+                        "unlinkedAt"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "link"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Unlink an M11 work task from an asset (soft, kept in history; the task may be linked again)",
+        "tags": [
+          "patrimonio"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "staff"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
     "/v1/patrimonio/export/inventory.csv": {
       "get": {
         "operationId": "getV1PatrimonioExportInventoryCsv",

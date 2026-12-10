@@ -26,7 +26,9 @@ import {
   AssetInvalidTransitionError,
   AssetLinkNotFoundError,
   AssetNotFoundError,
+  AssetResponsibleInvalidError,
   CouncilApprovalInvalidError,
+  CouncilApprovalUsedError,
   decommissionAsset,
   exportInventory,
   getAsset,
@@ -42,6 +44,7 @@ import {
   createAsset,
   summaryReport,
   unlinkDocumentAsset,
+  unlinkWorkTask,
   updateAsset,
   WorkTaskLinkedError,
   WorkTaskNotFoundError,
@@ -86,6 +89,8 @@ function mapError(err: unknown): Response {
   if (err instanceof AssetDocumentNotFoundError) return errorResponse("assetDocumentNotFound");
   if (err instanceof AssetDocumentLinkedError) return errorResponse("assetDocumentLinked");
   if (err instanceof AssetLinkNotFoundError) return errorResponse("assetLinkNotFound");
+  if (err instanceof AssetResponsibleInvalidError) return errorResponse("assetResponsibleInvalid");
+  if (err instanceof CouncilApprovalUsedError) return errorResponse("assetApprovalUsed");
   if (err instanceof JurisdictionRuleMissingError) return errorResponse("jurisdictionRuleMissing");
   if (err instanceof IdempotencyConflictError) return errorResponse("idempotencyConflict");
   throw err;
@@ -222,6 +227,14 @@ export function handleLinkWorkTask(request: Request, id: string): Promise<Respon
     if (!parsed.ok) return errorResponse("validationFailed", { field: parsed.field });
     const { value, replayed } = await linkWorkTask(ctx, id, parsed.value.workTaskId, idem.key);
     return Response.json({ link: value }, { status: 201, headers: replayHeaders(replayed) });
+  });
+}
+
+/** Soft unlink of an M11 work task (M6). Same capability as the link: admin_ph and staff. */
+export function handleUnlinkWorkTask(request: Request, id: string, linkId: string): Promise<Response> {
+  return withAsset(request, "linkWork", id, async (ctx) => {
+    if (!isUuid(linkId)) return errorResponse("assetLinkNotFound");
+    return Response.json({ link: await unlinkWorkTask(ctx, id, linkId) });
   });
 }
 

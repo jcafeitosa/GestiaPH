@@ -161,6 +161,14 @@ export const patrimonioWorkLinksListSchema = z.object({
 
 export const patrimonioWorkLinkResponseSchema = z.object({ link: patrimonioWorkLinkSchema });
 
+/** Body of POST .../work-orders/:link_id/unlink: none. The route acts on the path ids; the body is ignored. */
+export const patrimonioEmptyBodySchema = z.object({}).describe("No fields. The route acts on the path ids; send {}.");
+
+/** POST .../work-orders/:link_id/unlink. Soft: the link stays in the history with `unlinkedAt`; the M11 task is untouched. */
+export const patrimonioWorkUnlinkResponseSchema = z.object({
+  link: z.object({ id: z.string(), workTaskId: z.string(), unlinkedAt: z.string() }),
+});
+
 export const patrimonioDocumentLinksListSchema = z.object({
   items: z.array(patrimonioDocumentLinkSchema),
   total: z.number().int().nonnegative(),

@@ -164,6 +164,7 @@ import {
   handlePatchAsset,
   handleSummaryReport,
   handleUnlinkDocument,
+  handleUnlinkWorkTask,
 } from "./modules/patrimonio/handlers.ts";
 
 const wompiConfig = getWompiConfig();
@@ -401,6 +402,9 @@ export function createApp() {
     )
     .post("/v1/patrimonio/assets/:id/work-orders", async ({ request, params }) =>
       runInRequestTx(() => handleLinkWorkTask(request, params.id)),
+    )
+    .post("/v1/patrimonio/assets/:id/work-orders/:link_id/unlink", async ({ request, params }) =>
+      runInRequestTx(() => handleUnlinkWorkTask(request, params.id, params.link_id)),
     )
     .get("/v1/patrimonio/assets/:id/documents", async ({ request, params }) =>
       runInRequestTx(() => handleListDocumentLinks(request, params.id)),

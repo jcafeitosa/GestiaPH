@@ -40,6 +40,8 @@ import {
   patrimonioWorkLinkBodySchema,
   patrimonioWorkLinkResponseSchema,
   patrimonioWorkLinksListSchema,
+  patrimonioEmptyBodySchema,
+  patrimonioWorkUnlinkResponseSchema,
 } from "@gestiaph/contracts/patrimonio";
 import {
   nasApiKeyRotatedSchema,
@@ -611,6 +613,14 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     body: patrimonioWorkLinkBodySchema,
     response: patrimonioWorkLinkResponseSchema,
     successStatus: 201,
+  },
+  "POST /v1/patrimonio/assets/:id/work-orders/:link_id/unlink": {
+    access: "tenant",
+    tag: "patrimonio",
+    summary: "Unlink an M11 work task from an asset (soft, kept in history; the task may be linked again)",
+    roles: rolesFor("linkWork"),
+    body: patrimonioEmptyBodySchema,
+    response: patrimonioWorkUnlinkResponseSchema,
   },
   "GET /v1/patrimonio/assets/:id/documents": {
     access: "tenant",

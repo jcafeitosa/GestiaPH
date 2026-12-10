@@ -7,12 +7,15 @@ import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import {
   approval,
   assetActivity,
+  assetDecommissionApprovalUses,
   assetDocumentLinks,
   assetWorkLinks,
   assets,
   coproperties,
   documentAssets,
   jurisdictionRules,
+  memberships,
+  persons,
   workTask,
 } from "../../db/schema.ts";
 import type { AssetStatus, AssetCategory, AssetChangeType } from "../../db/schema.ts";
@@ -21,6 +24,7 @@ import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import {
   ASSET_STATUSES,
+  bogotaIsoDate,
   canDecommission,
   can,
   csvCell,
@@ -53,6 +57,10 @@ export class AssetDocumentLinkedError extends Error {}
 export class AssetLinkNotFoundError extends Error {}
 export class JurisdictionRuleMissingError extends Error {}
 export class IdempotencyConflictError extends Error {}
+/** M4: the responsible staff member must be a person of this coproperty whose user holds a membership here. */
+export class AssetResponsibleInvalidError extends Error {}
+/** H3: one M36 approval backs at most one decommission (RN-7 pattern of M16). */
+export class CouncilApprovalUsedError extends Error {}
 
 // ---- country package (M23 §8, RN-6) ----------------------------------------------------------------------------------------------
 
@@ -89,6 +97,25 @@ async function copropertyCountry(tx: DbTx, ctx: TenantContext): Promise<string> 
     .limit(1);
   if (!row) throw new AssetNotFoundError("coproperty");
   return row.countryCode;
+}
+
+/**
+ * M4: `responsible_staff_id` names a person of this coproperty (M1 `person`) whose Better Auth user holds a membership in
+ * the same coproperty. A person with no linked user, or a person of another coproperty, is refused. Memberships carry no
+ * status flag in this schema, so a membership row is what "active" means here. Null clears the field and needs no check.
+ */
+async function assertActiveResponsible(tx: DbTx, ctx: TenantContext, staffId: string | null): Promise<void> {
+  if (staffId === null) return;
+  const [row] = await tx
+    .select({ id: persons.id })
+    .from(persons)
+    .innerJoin(
+      memberships,
+      and(eq(memberships.userId, persons.userId), eq(memberships.copropertyId, persons.copropertyId)),
+    )
+    .where(and(eq(persons.id, staffId), eq(persons.copropertyId, ctx.copropertyId)))
+    .limit(1);
+  if (!row) throw new AssetResponsibleInvalidError(staffId);
 }
 
 // ---- views ------------------------------------------------------------------------------------------------------------------------
@@ -243,7 +270,14 @@ async function emit(
   ctx: TenantContext,
   countryCode: string,
   streamId: string,
-  type: "asset.record.created.v1" | "asset.status.changed.v1" | "asset.work.linked.v1" | "asset.document.linked.v1" | "asset.document.unlinked.v1" | "asset.inventory.exported.v1",
+  type:
+    | "asset.record.created.v1"
+    | "asset.status.changed.v1"
+    | "asset.work.linked.v1"
+    | "asset.work.unlinked.v1"
+    | "asset.document.linked.v1"
+    | "asset.document.unlinked.v1"
+    | "asset.inventory.exported.v1",
   payload: Record<string, unknown>,
 ): Promise<void> {
   const [{ v } = { v: 0 }] = await tx.execute<{ v: number }>(
@@ -332,7 +366,7 @@ export async function listActivity(ctx: TenantContext, id: string, opts: { limit
 export async function listWorkLinks(ctx: TenantContext, id: string, opts: { limit: number; offset: number }): Promise<{ items: WorkLinkView[]; total: number }> {
   return withTenantContext(ctx, async (tx) => {
     await loadAsset(tx, ctx, id);
-    const where = and(eq(assetWorkLinks.copropertyId, ctx.copropertyId), eq(assetWorkLinks.assetId, id));
+    const where = and(eq(assetWorkLinks.copropertyId, ctx.copropertyId), eq(assetWorkLinks.assetId, id), isNull(assetWorkLinks.unlinkedAt));
     const [{ n } = { n: 0 }] = await tx.select({ n: sql<number>`count(*)::int` }).from(assetWorkLinks).where(where);
     const rows = await tx
       .select({ link: assetWorkLinks, task: workTask })
@@ -379,10 +413,15 @@ export type AlertsView = {
   outOfService: AssetSummaryView[];
 };
 
-/** Alerts (spec §3 screen 3, D-10): warranty ending within the window, recurring maintenance, and out-of-service count. */
-export async function listAlerts(ctx: TenantContext): Promise<AlertsView> {
+/**
+ * Alerts (spec §3 screen 3, D-10): warranty ending within the window, recurring maintenance, and out-of-service count.
+ * The window is counted from today in America/Bogota (M5), passed in as a date: the DB clock (current_date) is not used,
+ * because at 20:00 Bogota the UTC date is already the next day and would move the window by one day.
+ */
+export async function listAlerts(ctx: TenantContext, now: Date = new Date()): Promise<AlertsView> {
   return withTenantContext(ctx, async (tx) => {
     const base = eq(assets.copropertyId, ctx.copropertyId);
+    const today = bogotaIsoDate(now);
     const warranty = await tx
       .select()
       .from(assets)
@@ -390,8 +429,8 @@ export async function listAlerts(ctx: TenantContext): Promise<AlertsView> {
         and(
           base,
           sql`${assets.status} <> 'decommissioned'`,
-          sql`${assets.warrantyUntil} >= current_date`,
-          sql`${assets.warrantyUntil} <= current_date + make_interval(days => ${WARRANTY_ALERT_DAYS})`,
+          sql`${assets.warrantyUntil} >= ${today}::date`,
+          sql`${assets.warrantyUntil} <= ${today}::date + make_interval(days => ${WARRANTY_ALERT_DAYS})`,
         ),
       )
       .orderBy(asc(assets.warrantyUntil), asc(assets.id));
@@ -538,6 +577,7 @@ export async function createAsset(ctx: TenantContext, input: NewAsset, idempoten
       .where(and(eq(assets.copropertyId, ctx.copropertyId), eq(assets.assetCode, input.assetCode)))
       .limit(1);
     if (dup) throw new AssetCodeDuplicatedError(input.assetCode);
+    await assertActiveResponsible(tx, ctx, input.responsibleStaffId);
 
     const hasValue = input.valueRefMinor !== null || input.acquisitionValueMinor !== null;
     const id = crypto.randomUUID();
@@ -630,6 +670,7 @@ export async function updateAsset(ctx: TenantContext, id: string, parsed: Parsed
       track("record", "warranty_until", row.warrantyUntil, p.warrantyUntil);
     }
     if (p.responsibleStaffId !== undefined && p.responsibleStaffId !== row.responsibleStaffId) {
+      await assertActiveResponsible(tx, ctx, p.responsibleStaffId);
       set.responsibleStaffId = p.responsibleStaffId;
       track("responsible", "responsible_staff_id", row.responsibleStaffId, p.responsibleStaffId);
     }
@@ -707,6 +748,13 @@ export async function decommissionAsset(ctx: TenantContext, id: string, input: D
         .where(and(eq(approval.copropertyId, ctx.copropertyId), eq(approval.id, input.councilApprovalId)))
         .limit(1);
       if (!a || a.moduleRef !== "M36" || a.status !== "approved") throw new CouncilApprovalInvalidError(input.councilApprovalId);
+      // H3: the approval is consumed by this asset. Unique per coproperty, so a second baja with it fails (rolls back the tx).
+      const [use] = await tx
+        .insert(assetDecommissionApprovalUses)
+        .values({ copropertyId: ctx.copropertyId, approvalId: input.councilApprovalId, assetId: id })
+        .onConflictDoNothing()
+        .returning({ id: assetDecommissionApprovalUses.id });
+      if (!use) throw new CouncilApprovalUsedError(input.councilApprovalId);
     }
     const now = new Date();
     const [updated] = await tx
@@ -783,7 +831,7 @@ export async function linkWorkTask(
     const [taken] = await tx
       .select({ id: assetWorkLinks.id })
       .from(assetWorkLinks)
-      .where(and(eq(assetWorkLinks.copropertyId, ctx.copropertyId), eq(assetWorkLinks.workTaskId, workTaskId)))
+      .where(and(eq(assetWorkLinks.copropertyId, ctx.copropertyId), eq(assetWorkLinks.workTaskId, workTaskId), isNull(assetWorkLinks.unlinkedAt)))
       .limit(1);
     if (taken) throw new WorkTaskLinkedError(workTaskId);
 
@@ -803,6 +851,40 @@ export async function linkWorkTask(
     if (!link) throw new WorkTaskLinkedError(workTaskId);
     await emit(tx, ctx, countryCode, `asset:${id}`, "asset.work.linked.v1", { asset_id: id, work_task_id: workTaskId });
     return { value: await linkView(link.id, link.createdAt), replayed: false };
+  });
+}
+
+/**
+ * M6: soft unlink of an M11 work task from an asset. The row keeps `unlinked_at` for the history, the task itself is not
+ * touched, and the task may be linked again afterwards. A decommissioned asset takes no changes (RN-3), so it is refused.
+ */
+export async function unlinkWorkTask(
+  ctx: TenantContext,
+  id: string,
+  linkId: string,
+): Promise<{ id: string; workTaskId: string; unlinkedAt: string }> {
+  return withTenantContext(ctx, async (tx) => {
+    const row = await loadAsset(tx, ctx, id, true);
+    if (!isAssignable(row.status as AssetStatus)) throw new AssetDecommissionedError(id);
+    const [updated] = await tx
+      .update(assetWorkLinks)
+      .set({ unlinkedAt: new Date() })
+      .where(
+        and(
+          eq(assetWorkLinks.copropertyId, ctx.copropertyId),
+          eq(assetWorkLinks.assetId, id),
+          eq(assetWorkLinks.id, linkId),
+          isNull(assetWorkLinks.unlinkedAt),
+        ),
+      )
+      .returning({ id: assetWorkLinks.id, workTaskId: assetWorkLinks.workTaskId, unlinkedAt: assetWorkLinks.unlinkedAt });
+    if (!updated) throw new AssetLinkNotFoundError(linkId);
+    await emit(tx, ctx, row.countryCode, `asset:${id}`, "asset.work.unlinked.v1", {
+      asset_id: id,
+      link_id: linkId,
+      work_task_id: updated.workTaskId,
+    });
+    return { id: updated.id, workTaskId: updated.workTaskId, unlinkedAt: updated.unlinkedAt!.toISOString() };
   });
 }
 
