@@ -1,6 +1,6 @@
 # M65 Comunicación en tiempo real (LiveKit): especificación técnica
 
-Status de evidência: `parcial`. Slice 1 (en PR empilhado sobre #128): `POST /v1/calls/token` con emisión de token por la API, validación de `kind` y `resource_id`, grants por rol (solo intercom, lado portería) y tests unitarios. Sin tablas, sin webhooks, sin UI todavía.
+Status de evidência: `parcial`. Slices 1 y 1b (PRs #128, #130 y el PR de intercom residente): `POST /v1/calls/token` con validación de `kind` y `resource_id`, unidad resuelta bajo RLS, membresía activa de unidad para el lado residente, evento `call.token.issued.v1` en event_store, vínculo `person.user_id` (migración 0033) al aceptar invitación, y página `/intercomunicador/:unitId` con componentes React de LiveKit y shadcn. Webhooks y grabación siguen pendientes.
 Status de preparación: `parcial`. Plataforma decidida en [ADR-028](../../architecture/adr/ADR-028-livekit-comunicacion-tiempo-real.md) (`proposed`). Gates de seguridad abajo son obligatorios antes de cualquier merge a producción.
 Épica: E6 ext. (propuesta). Jurisdición: `CO`. Dueño de decisión: CEO (coordinador), revocable por Julio Cezar.
 No es parecer jurídico. Grabación, retención y validez probatoria: `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
@@ -101,8 +101,8 @@ Migración: se toma el próximo número libre al abrir el PR, después de verifi
 | D-LK-3 | Quién puede publicar video en asamblea virtual (regla M10) | CEO | pendiente, `[PENDENTE-ASESOR]` |
 | D-LK-4 | Proveedor SIP para residentes sin app | CEO | diferido a slice 4 |
 | D-LK-5 | Licencia del servidor LiveKit | Coordinador | verificada: Apache-2.0 (2026-12-10) |
-| D-LK-6 | Lado receptor (residente) del intercom: exige chequeo de unidad bajo RLS | Coordinador | slice 1b |
-| D-LK-7 | Registro de `call.token.issued.v1` en event_store al emitir token | Coordinador | slice 1b (pendiente en este PR) |
+| D-LK-6 | Lado receptor (residente) del intercom: checagem de membresía de unidad bajo RLS | Coordinador | hecho en el PR de intercom residente |
+| D-LK-7 | Registro de `call.token.issued.v1` en event_store | Coordinador | hecho en slice 1b |
 
 ## 9. Referencias
 

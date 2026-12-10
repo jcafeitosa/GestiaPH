@@ -1,7 +1,7 @@
 // POST /v1/calls/token (ADR-028 §4, M65 §2). Slice 1b: intercom caller side (portería) with a unit check under RLS,
 // and every issuance appended to the event store in the same transaction.
-import { eq, sql } from "drizzle-orm";
-import { eventStore, units } from "../db/schema.ts";
+import { and, eq, sql } from "drizzle-orm";
+import { eventStore, persons, unitMemberships, units } from "../db/schema.ts";
 import { appendEvents, EVENT_TYPE_PATTERN } from "../events/event-store.ts";
 import { requireTenantContext } from "../tenant/guard.ts";
 import { isUuidV4 } from "../tenant/auth-dev.ts";
@@ -9,6 +9,30 @@ import { withTenantContext, type DbTx } from "../tenant/rls.ts";
 import { loadLiveKitConfig } from "./config.ts";
 import { buildRoomName, grantFor, isRoomKind, type RoomKind } from "./rooms.ts";
 import { mintJoinToken, MAX_TOKEN_TTL_SECONDS } from "./tokens.ts";
+
+/** Roles that may start an intercom call from the portería side. Everyone else joins as a callee. */
+const CALLER_ROLES = ["porteria", "staff", "admin_ph"] as const;
+
+/**
+ * Callee check (M65 §2): the caller's user must be the person of an active unit membership of this unit.
+ * The person link is set on invitation acceptance (same verified email). RLS scopes every table here.
+ */
+export async function hasActiveUnitMembership(tx: DbTx, unitId: string, userId: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: unitMemberships.id })
+    .from(unitMemberships)
+    .innerJoin(persons, and(eq(persons.id, unitMemberships.personId), eq(persons.copropertyId, unitMemberships.copropertyId)))
+    .where(
+      and(
+        eq(unitMemberships.unitId, unitId),
+        eq(persons.userId, userId),
+        sql`${unitMemberships.validFrom} <= current_date`,
+        sql`(${unitMemberships.validTo} is null or ${unitMemberships.validTo} >= current_date)`,
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
+}
 
 /** Kinds that the endpoint may mint in this slice. Other kinds wait for their module rules (M65 §8). */
 const ENABLED_KINDS: readonly RoomKind[] = ["intercom"];
@@ -68,6 +92,11 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
     async (tx) => {
       const unit = await findCallUnit(tx, resourceId);
       if (!unit) return Response.json({ error: "unitNotFound" }, { status: 404 });
+      const isCaller = ctxOrErr.roles.some((r) => (CALLER_ROLES as readonly string[]).includes(r));
+      if (!isCaller && !(await hasActiveUnitMembership(tx, unit.id, ctxOrErr.userId))) {
+        // Same answer as an unknown unit: a resident learns nothing about units they do not live in.
+        return Response.json({ error: "unitNotFound" }, { status: 404 });
+      }
 
       const room = buildRoomName({ copropertyId: ctxOrErr.copropertyId, kind, resourceId: unit.id });
       await appendEvents(tx, {

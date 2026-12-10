@@ -197,6 +197,8 @@ export const persons = pgTable(
     countryCode: char("country_code", { length: 2 }).notNull(),
     documentType: text("document_type").notNull(),
     documentNumber: text("document_number").notNull(),
+    /** Link to the Better Auth user of this resident (M65 §2). Set on invitation acceptance; null until then. */
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
     fullName: text("full_name").notNull(),
     email: text("email"),
     phone: text("phone"),
@@ -210,6 +212,8 @@ export const persons = pgTable(
       t.documentNumber,
     ),
     unique("person_id_coproperty_unique").on(t.id, t.copropertyId),
+    // One person row per user inside a coproperty. Null (no link yet) is not constrained.
+    unique("person_coproperty_user_unique").on(t.copropertyId, t.userId),
     copropertyIsolation("person_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();

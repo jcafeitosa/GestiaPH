@@ -43,8 +43,14 @@ describe("role grants", () => {
     });
   });
 
-  test("a resident gets no intercom grant in slice 1 (the callee side waits for the unit check)", () => {
-    expect(grantFor("intercom", ["residente", "copropietario"])).toBeNull();
+  test("a resident gets a callee grant on intercom (the handler still checks the unit membership)", () => {
+    expect(grantFor("intercom", ["residente"])).toEqual({
+      canPublish: true,
+      canSubscribe: true,
+      canPublishData: false,
+      roomAdmin: false,
+    });
+    expect(grantFor("intercom", ["copropietario"])?.roomAdmin).toBe(false);
   });
 
   test("kinds without rules get no grant at all", () => {
