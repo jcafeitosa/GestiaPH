@@ -176,9 +176,13 @@ async function withAsset(
   request: Request,
   id: string,
   run: (ctx: TenantContext, asset: Awaited<ReturnType<typeof getAsset>>) => Promise<Response>,
+  allowed?: (roles: readonly string[]) => boolean,
 ): Promise<Response> {
   const ctx = await context(request);
   if (ctx instanceof Response) return ctx;
+  // Role-only capabilities are checked before the asset is loaded, so a role without the capability gets 403 for any id and
+  // cannot probe which assets exist.
+  if (allowed && !allowed(ctx.roles)) return errorResponse("forbiddenRole");
   if (!UUID_RE.test(id)) return errorResponse("documentNotFound");
   try {
     const asset = await getAsset(ctx, id);
@@ -220,7 +224,6 @@ export function handleReturnToDraft(request: Request, id: string): Promise<Respo
 
 export function handleApprove(request: Request, id: string): Promise<Response> {
   return withAsset(request, id, async (ctx, asset) => {
-    if (!canDo(ctx.roles, "approve")) return errorResponse("forbiddenRole");
     // §3: the treasurer council member approves FIN only; president and councillors approve per matrix.
     const generalApprover = ctx.roles.some((r) => r === Role.CONSEJERO || r === Role.PRESIDENTE_CONSEJO);
     if (!generalApprover && asset.category !== "FIN") return errorResponse("forbiddenRole");
@@ -228,32 +231,29 @@ export function handleApprove(request: Request, id: string): Promise<Response> {
     const envelopeId = body?.envelope_id;
     if (typeof envelopeId !== "string" || envelopeId.length < 1 || envelopeId.length > 64) return errorResponse("validationFailed", { field: "envelope_id" });
     return Response.json({ asset: await approveAsset(ctx, id, envelopeId) });
-  });
+  }, (roles) => canDo(roles, "approve"));
 }
 
 export function handlePublish(request: Request, id: string): Promise<Response> {
   return withAsset(request, id, async (ctx) => {
-    if (!canDo(ctx.roles, "publish")) return errorResponse("forbiddenRole");
     const body = await readJson(request);
     const versionId = body?.version_id;
     if (typeof versionId !== "string" || !UUID_RE.test(versionId)) return errorResponse("validationFailed", { field: "version_id" });
     return Response.json({ publication: await publishAsset(ctx, id, versionId) }, { status: 201 });
-  });
+  }, (roles) => canDo(roles, "publish"));
 }
 
 export function handleArchive(request: Request, id: string): Promise<Response> {
   return withAsset(request, id, async (ctx) => {
-    if (!canDo(ctx.roles, "archive")) return errorResponse("forbiddenRole");
     return Response.json({ asset: await archiveAsset(ctx, id) });
-  });
+  }, (roles) => canDo(roles, "archive"));
 }
 
 export function handleDeleteAsset(request: Request, id: string): Promise<Response> {
   return withAsset(request, id, async (ctx) => {
-    if (!canDo(ctx.roles, "archive")) return errorResponse("forbiddenRole");
     await softDeleteAsset(ctx, id);
     return new Response(null, { status: 204 });
-  });
+  }, (roles) => canDo(roles, "archive"));
 }
 
 export function handleDownload(request: Request, id: string): Promise<Response> {
@@ -264,21 +264,19 @@ export function handleDownload(request: Request, id: string): Promise<Response> 
 
 export function handleAccessLog(request: Request, id: string): Promise<Response> {
   return withAsset(request, id, async (ctx) => {
-    if (!canDo(ctx.roles, "log")) return errorResponse("forbiddenRole");
     const paging = page(new URL(request.url));
     if (!paging) return errorResponse("validationFailed", { field: "limit" });
     return Response.json(await listAccessLog(ctx, id, paging));
-  });
+  }, (roles) => canDo(roles, "log"));
 }
 
 /** G-LEGAL-ESIGN (M16 RN-8, T-5): no envelope is created while the gate is closed. The gate comes from configuration. */
 export function handleSignatureRequest(request: Request, id: string): Promise<Response> {
-  return withAsset(request, id, async (ctx) => {
-    if (!ctx.roles.includes(Role.ADMIN_PH)) return errorResponse("forbiddenRole");
+  return withAsset(request, id, async () => {
     if (!env.DOCUMENTS.DOCUMENT_ESIGN_GATE_OPEN) return errorResponse("signatureGateClosed");
     // The gate is open but the M36 envelope flow does not exist yet (F4). Fail closed instead of faking an envelope.
     return Response.json({ error: "signature_flow_unavailable", message: "El flujo de firma de M36 aún no está disponible." }, { status: 501 });
-  });
+  }, (roles) => roles.includes(Role.ADMIN_PH));
 }
 
 /** M38 bridge (RN-6, T-7): metadata only, and only after Google is connected. Nothing is connected yet (G-GOOGLE-WORKSPACE). */
