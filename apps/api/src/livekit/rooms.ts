@@ -1,7 +1,7 @@
 // LiveKit room naming and role grants (ADR-028 §5, M65 §2). Pure functions: no I/O, no environment.
 // A room name is derived here from validated ids only. The client never supplies a room name.
 
-export const ROOM_KINDS = ["intercom", "assembly", "support", "on_call"] as const;
+export const ROOM_KINDS = ["intercom", "assembly", "support", "on_call", "walkie"] as const;
 export type RoomKind = (typeof ROOM_KINDS)[number];
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -34,7 +34,15 @@ const INTERCOM_CALLER: RoomGrant = { canPublish: true, canSubscribe: true, canPu
 /** Callee side: the resident answers and talks. The handler also requires an active unit membership (M65 §2). */
 const INTERCOM_CALLEE: RoomGrant = { canPublish: true, canSubscribe: true, canPublishData: false, roomAdmin: false };
 
+/** Walkie channels are staff only (M65 §8b): publish and subscribe, data for presence. Residents get no grant. */
+const WALKIE_STAFF: RoomGrant = { canPublish: true, canSubscribe: true, canPublishData: true, roomAdmin: false };
+
 const GRANTS: Partial<Record<RoomKind, Partial<Record<string, RoomGrant>>>> = {
+  walkie: {
+    porteria: WALKIE_STAFF,
+    staff: WALKIE_STAFF,
+    admin_ph: WALKIE_STAFF,
+  },
   intercom: {
     porteria: INTERCOM_CALLER,
     staff: INTERCOM_CALLER,

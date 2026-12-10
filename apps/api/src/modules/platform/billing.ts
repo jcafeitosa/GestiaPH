@@ -12,7 +12,7 @@ import { runAsPlatformRole } from "./guard.ts";
 /** Plan prices in whole pesos (COP). Stored as cents (x100). Placeholder list until the commercial catalog exists. */
 export const PLAN_PRICES_COP: Readonly<Record<string, number>> = { basic: 290_000, pro: 590_000 };
 
-/** IVA on SaaS, in basis points (19%). [PENDENTE-ASESOR]: confirm the rate and the e-invoicing (FE) flow with the legal advisor. */
+/** IVA on SaaS, in basis points (19%). [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]: 19% is the general rate (Estatuto Tributario art. 468); the e-invoicing (FE) flow follows the DIAN rules. */
 export const TAX_RATE_BPS = 1900;
 
 const READ_ROLES = [Role.PLATFORM_FINANCE, Role.PLATFORM_OPERATOR, Role.PLATFORM_COMPLIANCE];
@@ -177,7 +177,7 @@ export function handleListInvoices(request: Request): Promise<Response> {
 
 /**
  * POST /v1/platform/finance/credit-notes {invoice_id, reason}. Full credit of the invoice total (RN-1: the invoice
- * itself is never changed). One credit note per invoice. The M60 spec's second approver is not built yet.
+ * itself is never changed). One credit note per invoice. [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] Double approval: the spec's second approver is not built in this PR; one finance approver issues it for now.
  */
 export function handleCreditNote(request: Request): Promise<Response> {
   return runAsPlatformRole(request, [Role.PLATFORM_FINANCE], async (tx, operator) => {

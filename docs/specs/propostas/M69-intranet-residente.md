@@ -4,7 +4,7 @@ Estado de preparação: `documentado` (proposta). Não é `pronto`: debate de 15
 Estado de evidência: `spec-only` para os itens novos. O shell de residente já existe em `apps/web` (ex.: `apps/web/src/locales/es-CO/residente.ts`), mas sem as features aqui descritas.
 Estende: M6 (comunicaciones), M1 (directorio), M7 (reservas), M14 (dashboards), M16 (documentos), M19 (IA y canales), M24 e M43 (proveedores), M27 e M30 (vitrina y catálogo de parceiros), M25 (convivencia), M32 (rendición y transparencia), M35 (finanzas), M51 (locación de espacios), M65 (LiveKit, intercom).
 Decisões de origem: pedido de Julio Cezar (2026-12-10), via coordenador como CEO delegado. **Todas as decisões deste documento são revogáveis por Julio.**
-Gates novos propostos: **G-INTRANET** (conteúdo publicado e permissões por rol), **G-REGLAMENTO-REGLAS** (regras de moderação configuráveis, ver seção 6), **G-CLASIFICADOS** (anúncios entre residentes, ver seção 4). Gates existentes que bloqueiam: G-TENANT, G-MARKETPLACE, G-ADS, G-IA, G-LEGAL-COMMS-HORARIO, G-MOBILE-STORE, G-PAY.
+Gates novos propostos: **G-CURSOS** (certificados e conteúdo de terceiros), **G-INTRANET** (conteúdo publicado e permissões por rol), **G-REGLAMENTO-REGLAS** (regras de moderação configuráveis, ver seção 6), **G-CLASIFICADOS** (anúncios entre residentes, ver seção 4). Gates existentes que bloqueiam: G-TENANT, G-MARKETPLACE, G-ADS, G-IA, G-LEGAL-COMMS-HORARIO, G-MOBILE-STORE, G-PAY.
 
 ---
 
@@ -19,6 +19,8 @@ Entra (proposta):
 - **Notificaciones:** in-app, e-mail e push (quando a app de residentes estiver em loja), com preferências por tipo. Todas as notificações administrativas seguem a janela de contato de M6 e de G-LEGAL-COMMS-HORARIO.
 - **Marketplace de prestadores cadastrados:** catálogo de prestadores com verificação documental e reseñas, sobre M24/M43 e M30 (seção 3).
 - **Clasificados:** (a) área exclusiva para venda e aluguel de apartamentos, restrita a residentes e proprietários da copropiedad; (b) área para venda de objetos e serviços entre residentes, habilitada só quando o reglamento permitir (seção 4).
+- **Cursos:** LMS-lite com cursos para residentes (convivencia, seguridad y evacuación, uso de áreas comunes), cursos de prestadores cadastrados e da administradora, certificados quando aplicável e cursos gratuitos ou pagos (seção 1.1).
+- **Centro documental:** todos os documentos da copropiedad disponíveis conforme o rol: actas, reglamento/regimento, manuales, políticas, seguros e estados financieros, com versionamento, busca e acesso por papel (seção 1.2).
 - **Demais serviços:** parqueadero (M56), paquetería (M4), intercom (M65), PQRS (M5), SAC (M33), convivência (M25), seguros (M26) e espaços ociosos (M51), todos como cartões de atalho da intranet.
 - **IA do dashboard do residente:** assistente com fontes (seção 8).
 
@@ -33,6 +35,26 @@ Público: P-RES (residente, proprietário e arrendatário), P-CON (consejo), P-A
 Jurisdição: `CO`. Regras legais entram como dado (`jurisdiction_rule`, `country_code`), nunca como constante no código.
 
 ---
+
+### 1.1 Cursos (LMS-lite)
+
+- Modelo: curso (`course`) com módulos, aulas em vídeo ou texto, avaliação e certificado. Escopo por `coproperty_id` e, opcionalmente, por rol ou por unidade.
+- Origem do curso: a própria copropiedad (ex.: evacuación), a administradora com mandato, ou um prestador cadastrado (seção 3). Prestador só publica curso se a categoria estiver aprovada e o conteúdo passar pela moderação da seção 6.
+- Conteúdo obrigatório (ex.: convivencia, evacuación) pode ser marcado como obrigatório pelo consejo; o sistema registra conclusão e não aplica sanção automática por não conclusão (sanção só via M25).
+- Certificado com código verificável, nome, data e carga horária. Não emitir certificado de formação profissional ou de competência legal sem respaldo normativo `[a verificar]`; o texto padrão diz "constancia de asistencia".
+- Preço: curso gratuito ou pago. Curso pago passa pela cobrança de M9 e não entra em produção antes de G-PAY; até lá, só gratuito. Prestador não recebe dados de quem concluiu, só o total agregado de conclusões.
+- Dados pessoais: nota e progresso visíveis só ao próprio residente e ao administrador (finalidade declarada, Ley 1581).
+- Riscos: conteúdo de terceiros com informação incorreta sobre normas (mitigação: curso sobre normas exige revisão da administração); vazamento de progresso entre copropiedades (G-TENANT).
+
+### 1.2 Centro documental
+
+- Tipos: actas (M10/M46, versão aprovada e assinada via M36), reglamento e regimento interno (com histórico de reformas), manuales, políticas, pólizas (M26), estados financieros e informes de rendición (M32/M35), contratos de proveedores publicados conforme a regra do reglamento (M16).
+- Versionamento: cada documento tem versão, data de vigência e status (`borrador`, `vigente`, `derogado`). Versão derogada continua acessível como histórico, sinalizada como tal. Não há substituição silenciosa de arquivo.
+- Busca: full-text dentro da copropiedad, com filtro por tipo, ano e status. Só documentos que o usuário pode ver aparecem nos resultados (filtro por rol aplicado na consulta, não só na interface).
+- Acesso por rol: regras em `reglamento_rule` (seção 6) e por tipo de documento. Documento confidencial (ex.: contratos com dados de terceiros, listas de unidades) só para consejo ou administración. Sem marca d'água, a cópia fica sob responsabilidade do residente; avaliar marca d'água por usuário `[a verificar]`.
+- Fonte oficial: a versão assinada é a referência. Documento de origem externa (ex.: póliza) guarda o link ao original.
+- Relação com M16: M16 continua dono do ciclo de contrato e de assinatura; o centro documental é a camada de publicação e consulta para residentes, sem duplicar arquivo.
+- Retenção: conforme seção 7, com TRD (PA-27) para guarda documental.
 
 ## 2. Bloqueios
 
@@ -167,6 +189,8 @@ Regra comum: receita que venha de áreas comuns ou de publicidade ao conjunto pr
 | 1. Informação | Novedades, comunicados, contactos, normas, documentos publicados, notificações in-app e e-mail. | G-TENANT, G-LEGAL-COMMS-HORARIO | Uso mensal por residente e taxa de leitura de comunicados. |
 | 2. Eventos y transparencia | Agenda, ICS, reservas (M7), painéis de cierre e rendición (M32, M35). | G-TENANT, G-OBS-DASHBOARD | Cierres publicados no prazo; zero dado pessoal em painéis. |
 | 3. Marketplace | Prestadores com vetting, reseñas moderadas, categorias (M24, M30). | G-MARKETPLACE, G-REGLAMENTO-REGLAS | Número de prestadores verificados; taxa de reseñas válidas. |
+| 3b. Cursos | LMS-lite gratuito (cursos da copropiedad e de prestadores aprovados); pago só após G-PAY. | G-TENANT, G-CURSOS `[proposto]`, G-PAY (só para pagos) | Taxa de conclusão de cursos obrigatórios; zero certificado sem fonte. |
+| 3c. Centro documental | Publicação de actas, reglamento e demais documentos com versão, busca e rol. Pode vir antes do marketplace. | G-TENANT, G-INTRANET | Documentos vigentes publicados no prazo; zero vazamento entre roles em teste. |
 | 4. Clasificados | Área exclusiva de inmuebles; objetos e serviços só com regra ativa. | G-CLASIFICADOS, G-LEGAL-ANUNCIO `[a verificar]` | Denúncias por 100 anúncios abaixo do limiar definido. |
 | 5. IA | Assistente com fontes e rascunhos de PQRS. | G-IA, G-TENANT, PA-64 | Teste de vazamento entre tenants zero; precisão de citação medida. |
 
@@ -230,4 +254,6 @@ Todas as decisões acima estão em `pendente CEO`, com recomendação registrada
 - M69-6: clasificados de inmuebles com vínculo comprovado por unidade.
 - M69-7: clasificados internos com regra ativa.
 - M69-8: assistente de IA com fontes e RLS por usuário.
+- M69-10: centro documental com versionamento, busca e rol, sobre M16 e M10/M46.
+- M69-11: LMS-lite (cursos, certificados e cursos pagos após G-PAY).
 - M69-9: testes cross-tenant e de vazamento para cada superfície nova.

@@ -161,6 +161,61 @@ export const memberships = pgTable(
 // Composite (id, coproperty_id) unique keys let child tables reference a parent only within the
 // same coproperty, so a row cannot link to another tenant's unit even if a caller passes a valid id.
 
+// M67 / ADR-029: configurable spatial tree of a copropiedad (torre, bloque, manzana, etapa, piso, ...).
+// The root is the coproperty itself (no row). depth 1 = direct child of the coproperty; max 6.
+// Parent and child always belong to the same coproperty (composite FK), so the tree cannot cross tenants.
+export const SPACE_NODE_KINDS = [
+  "etapa",
+  "agrupacion",
+  "torre",
+  "bloque",
+  "manzana",
+  "sector",
+  "piso",
+  "nivel",
+  "zona",
+] as const;
+export const SPACE_NODE_MAX_DEPTH = 6;
+
+export const spaceNodes = pgTable(
+  "space_node",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    parentId: uuid("parent_id"),
+    kind: text("kind").notNull(),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    depth: integer("depth").notNull(),
+    sort: integer("sort").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("space_node_id_coproperty_unique").on(t.id, t.copropertyId),
+    uniqueIndex("space_node_sibling_code_unique").on(
+      t.copropertyId,
+      sql`coalesce(${t.parentId}, '00000000-0000-0000-0000-000000000000'::uuid)`,
+      t.code,
+    ),
+    foreignKey({
+      name: "space_node_parent_coproperty_fk",
+      columns: [t.copropertyId, t.parentId],
+      foreignColumns: [t.copropertyId, t.id],
+    }).onDelete("restrict"),
+    check(
+      "space_node_kind_check",
+      sql`${t.kind} in (${sql.raw(SPACE_NODE_KINDS.map((k) => `'${k}'`).join(", "))})`,
+    ),
+    check("space_node_depth_check", sql`${t.depth} between 1 and ${sql.raw(String(SPACE_NODE_MAX_DEPTH))}`),
+    check("space_node_code_check", sql`char_length(btrim(${t.code})) between 1 and 40`),
+    check("space_node_name_check", sql`char_length(btrim(${t.name})) between 1 and 200`),
+    copropertyIsolation("space_node_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
 export const units = pgTable(
   "unit",
   {
@@ -172,6 +227,8 @@ export const units = pgTable(
     unitCode: text("unit_code").notNull(),
     unitType: text("unit_type").notNull(),
     floor: integer("floor"),
+    // M67 / ADR-029: node that contains the unit (piso, lote, nivel). Null while the tree is not configured.
+    nodeId: uuid("node_id"),
     areaM2: numeric("area_m2", { precision: 10, scale: 2 }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -181,8 +238,13 @@ export const units = pgTable(
     unique("unit_id_coproperty_unique").on(t.id, t.copropertyId),
     check(
       "unit_type_check",
-      sql`${t.unitType} in ('apartamento', 'local', 'parqueadero', 'deposito')`,
+      sql`${t.unitType} in ('apartamento', 'casa', 'local', 'parqueadero', 'deposito')`,
     ),
+    foreignKey({
+      name: "unit_node_coproperty_fk",
+      columns: [t.copropertyId, t.nodeId],
+      foreignColumns: [spaceNodes.copropertyId, spaceNodes.id],
+    }),
     copropertyIsolation("unit_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -239,6 +301,27 @@ export const recordingConsents = pgTable(
   (t) => [
     unique("recording_consent_room_user_unique").on(t.copropertyId, t.room, t.userId),
     copropertyIsolation("recording_consent_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * Walkie-talkie channels per coproperty (M65 slice 10). Defaults are inserted on first use; admins add more. Each row's id
+ * is the channel id in the room name, so a channel from another coproperty never resolves (RLS).
+ */
+export const walkieChannels = pgTable(
+  "walkie_channel",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull(),
+    displayName: text("display_name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("walkie_channel_slug_unique").on(t.copropertyId, t.slug),
+    copropertyIsolation("walkie_channel_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
 
