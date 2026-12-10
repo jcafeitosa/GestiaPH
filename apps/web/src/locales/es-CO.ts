@@ -197,6 +197,7 @@ export const esCO = {
     },
     workspaceSwitch: "Cambiar de copropiedad",
     noMemberships: "Tu cuenta no pertenece a ninguna copropiedad. Pide a tu administrador que te invite.",
+    noDashboard: "Tu rol no tiene un panel disponible. Pide a tu administrador que revise tus permisos.",
     copropertyNotMember: "La copropiedad activa ya no está disponible para tu cuenta. Elige otra.",
     copropertyFallback: "Copropiedad",
     membershipsError: "No pudimos cargar tus copropiedades. Recarga la página para intentarlo de nuevo.",
