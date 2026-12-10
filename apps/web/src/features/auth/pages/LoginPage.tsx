@@ -5,7 +5,7 @@ import { FormField } from "@/components/app/FormField.tsx";
 import { SubmitButton } from "@/components/app/SubmitButton.tsx";
 import { Alert, AlertDescription } from "@/ui/alert.tsx";
 import { Button } from "@/ui/button.tsx";
-import { ThemeIconButton } from "@/components/app/ThemeIconButton.tsx";
+import { ThemeToggle } from "@/components/app/ThemeToggle.tsx";
 import { Input } from "@/ui/input.tsx";
 import { safeNext } from "../safe-next.ts";
 import { authStrings } from "../strings.ts";
@@ -80,7 +80,7 @@ export default function LoginPage() {
           <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
           <p className="text-sm text-muted-foreground">{t.subtitle}</p>
         </div>
-        <ThemeIconButton />
+        <ThemeToggle />
       </header>
 
       {verified && (

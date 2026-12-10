@@ -146,7 +146,10 @@ const brandClass = `hdr-fg inline-flex min-h-11 items-center gap-2 rounded-md fo
       render();
       window.dispatchEvent(new Event("gestiaph-theme"));
     });
-    media.addEventListener("change", render);
+    media.addEventListener("change", () => {
+      if (current() === "system") root.classList.toggle("dark", media.matches);
+      render();
+    });
     render();
   })();
 </script>

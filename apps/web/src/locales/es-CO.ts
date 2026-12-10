@@ -227,6 +227,7 @@ export const esCO = {
     light: "Claro",
     dark: "Oscuro",
     system: "Sistema",
+    cycle: "Cambiar a",
   },
   table: {
     all: "Todos",
