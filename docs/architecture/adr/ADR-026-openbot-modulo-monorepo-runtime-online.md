@@ -1,5 +1,5 @@
 ---
-title: ADR-025 — Fork do OpenBot absorvido ao monorepo como módulo; runtime de agente online e cliente local integrado
+title: ADR-026 — Fork do OpenBot absorvido ao monorepo como módulo; runtime de agente online e cliente local integrado
 status: accepted
 decision_date: 2026-12-10
 decided_by: coordenador (CEO delegado), por instrução de Julio Cezar
@@ -8,7 +8,7 @@ depends_on: ADR-001 (RLS), ADR-013 (Agent OS), ADR-016 (MCP/A2A), ADR-020 (NATS/
 locale: pt-BR
 ---
 
-# ADR-025: Fork do OpenBot absorvido ao monorepo como módulo; runtime de agente online e cliente local integrado
+# ADR-026: Fork do OpenBot absorvido ao monorepo como módulo; runtime de agente online e cliente local integrado
 
 ## Contexto
 

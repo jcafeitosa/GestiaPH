@@ -1,8 +1,8 @@
 # M64 Barramento e registro de agentes (agentes da plataforma e do app no mesmo ambiente): especificação técnica
 
 Status de evidência: `spec-only`. Nenhum registro, barramento, identidade de agente ou tabela de M64 existe no código. Esta spec não cria código.
-Status de preparação: `bloqueado` (depende de M42 G-AGENT-OS, G-IA, G-TENANT, G-PLATFORM-ADMIN; ADR-025 (emenda ADR-021) aceito; decisões D-1 a D-8 abaixo pendentes).
-Arquitetura de runtime: [ADR-025](../../architecture/adr/ADR-025-openbot-modulo-monorepo-runtime-online.md). Fronteira de comunicação: a organização (administradora ou copropiedad).
+Status de preparação: `bloqueado` (depende de M42 G-AGENT-OS, G-IA, G-TENANT, G-PLATFORM-ADMIN; ADR-026 (emenda ADR-021) aceito; decisões D-1 a D-8 abaixo pendentes).
+Arquitetura de runtime: [ADR-026](../../architecture/adr/ADR-026-openbot-modulo-monorepo-runtime-online.md). Fronteira de comunicação: a organização (administradora ou copropiedad).
 Decisões de produto e técnicas: delegadas ao coordenador (CEO delegado). Questões jurídicas: marcadas `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` ou `[PENDENTE-ASESOR]`.
 Jurisdição: `CO`.
 
@@ -45,7 +45,7 @@ Público: P-PLT (operadores e suporte L0), P-ADM (administradora), P-COP (coprop
 | G-AGENT-OS (M42) | `abierto` | Bloqueia qualquer `AiRun` em produção, portanto qualquer agente. |
 | G-TENANT | `abierto` | Bloqueia RLS por `coproperty_id` e a regra de não cruzar tenant no barramento. |
 | G-PLATFORM-ADMIN | `abierto` | Bloqueia o acesso de agente L0 a dado de cliente (§10). |
-| ADR-025 (emenda ADR-021) | `accepted` (coordenador, 2026-12-10) | O fork do OpenBot roda como runtime por usuário em contêiner. O ciclo de vida do contêiner e a substituição dos controles originais (§11) são pré-requisitos. |
+| ADR-026 (emenda ADR-021) | `accepted` (coordenador, 2026-12-10) | O fork do OpenBot roda como runtime por usuário em contêiner. O ciclo de vida do contêiner e a substituição dos controles originais (§11) são pré-requisitos. |
 | D-1 a D-8 | pendentes (§14) | Nenhuma tabela ou endpoint de M64 é criado antes delas. |
 
 ## 3. Atores e permissões
@@ -129,11 +129,11 @@ Uma mensagem de agente pode carregar texto de um PQRS, de um e-mail ou de um doc
 
 ## 11. Runtime e cliente local integrado
 
-- `apps/agent-runtime` (serviço separado, fork do OpenBot absorvido ao monorepo, ADR-025) executa os agentes em contêiner por usuário. Fala com `apps/api` por HTTP com o token do usuário e com o barramento NATS da organização.
+- `apps/agent-runtime` (serviço separado, fork do OpenBot absorvido ao monorepo, ADR-026) executa os agentes em contêiner por usuário. Fala com `apps/api` por HTTP com o token do usuário e com o barramento NATS da organização.
 - `apps/web` oferece as mesmas capacidades online: chat de agente, workspaces e ferramentas.
 - `apps/desktop` é cliente integrado local: renderiza a interface local, recebe notificações e envia pedidos ao runtime. Acesso a pasta local só com concessão explícita do usuário.
 - Não guarda dado de tenant persistente. Cache, se existir, é cifrado, limitado por sessão e apagado ao sair.
-- Substituições obrigatórias no fork (ADR-021, emendado por ADR-025):
+- Substituições obrigatórias no fork (ADR-021, emendado por ADR-026):
   - Autenticação: Better Auth no lugar do login local com senha (`src/main/team-store.ts`) e da conta central OpenBot. Identidade do agente segue §6.
   - Dados: SQLite local do upstream não guarda dado de tenant. Estado do agente vive no servidor, por `coproperty_id`. Cache local, se houver, é cifrado e apagado ao sair.
   - Acesso ao host: `danger-full-access` é desligado. O agente acessa o GestiaPH só por ferramentas tipadas (§7), com token do usuário e tenant fixado pelo servidor (RN-4).
@@ -166,7 +166,7 @@ Uma mensagem de agente pode carregar texto de um PQRS, de um e-mail ou de um doc
 | D-4 | Agente L0 fala com agente de app só em sessão de suporte | CEO delegado e CSO | Sim |
 | D-5 | Fila por tenant e dead-letter com alerta ao supervisor | CTO | Sim |
 | D-6 | Retenção de `AgentMessage` e de `on_behalf_of_user_id` | Legal `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` | Retenção curta do corpo, trilha longa sem conteúdo |
-| D-7 | Runtime `apps/agent-runtime` (ADR-025) como único runtime de agente de app | Coordenador (CEO delegado) | Sim, já decidido por ADR-025; manter só a confirmação de D-9 |
+| D-7 | Runtime `apps/agent-runtime` (ADR-026) como único runtime de agente de app | Coordenador (CEO delegado) | Sim, já decidido por ADR-026; manter só a confirmação de D-9 |
 | D-9 | Agente L0 no barramento de uma organização só com vínculo de atribuição (interpretação de "mesma empresa") | Julio, via coordenador | Sim |
 | D-8 | Janela de revogação (60 s) | CSO | Aceitar, com teste |
 
