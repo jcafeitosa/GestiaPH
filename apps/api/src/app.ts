@@ -55,6 +55,7 @@ import {
   handleToolInvoke,
 } from "./integrations/agents/handlers.ts";
 import {
+  handleFinanceCoproperties,
   handleListPlatformCoproperties,
   handleStartSupportSession,
 } from "./modules/platform/handlers.ts";
@@ -234,6 +235,7 @@ export function createApp() {
     .get("/v1/platform/coproperties", async ({ request }) =>
       handleListPlatformCoproperties(request),
     )
+    .get("/v1/platform/finance/coproperties", async ({ request }) => handleFinanceCoproperties(request))
     .post("/v1/platform/support-sessions", async ({ request }) =>
       handleStartSupportSession(request),
     )
