@@ -1,5 +1,7 @@
 # M2 Acceso y roles: especificación técnica
 
+> Resoluções jurídicas **provisórias** (não é parecer): `docs/programa/resolucoes-juridicas-provisorias-2026-12-10.md` (PA-xx por tema). Revisão do asesor pendente.
+
 **Estado de evidencia:** `parcial`. Auth, roles, guard y RLS existen en el repo; la prueba de RLS depende de `TEST_DATABASE_URL`; el tenant de desarrollo es `fixture`.
 **Estado de preparação:** `bloqueado` (G-TENANT y G-STAGING abiertos; decisiones pendientes: CEO para D-1, D-2 (con CTO) y D-4; CTO para D-3; CPO para D-5; D-7 pendente CEO).
 **Épica:** E0 (Auth multi-tenant, RBAC por copropiedad). Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (M2, P0, E0).
@@ -71,8 +73,8 @@ Matriz de papel × acción. `✔` permitido, `✖` negado, `✔ propia` solo sob
 **RN-4** Antes de cualquier consulta de dominio se fija el contexto RLS con `app.user_id`, `app.coproperty_id` y `app.management_company_id` (`apps/api/src/tenant/rls.ts:20-46`; ADR-001 "Tenant context").
 **RN-5** Cada tabla de dominio tiene RLS con `coproperty_id` (`apps/api/db/migrations/0001_tenant_rls.sql:1-11`; `schema.ts`, `39-46`, `67-79`). Tabla nueva sin RLS es defecto de PR (ADR-001 Consecuencias).
 **RN-6** Rol sin permiso por handler responde 403 `forbidden_role` (`errors.ts:24-29`; `council/handlers.ts:29-31`). Un rol que no está en la lista de un handler no gana acceso por estar en `memberships`.
-**RN-7** Login exige e-mail verificado: `requireEmailVerification: true` (`apps/api/src/auth/auth.ts:16`, verificado 2026-12-10). A versão anterior desta spec dizia `false`, e estava errada. Exceção por `country_code`: [PENDENTE-ASESOR] y D-3 (CTO/CEO).
-**RN-8** Retención de logs de acceso y sesión por `country_code` (pacote): [PENDENTE-ASESOR] (Q-3).
+**RN-7** Login exige e-mail verificado: `requireEmailVerification: true` (`apps/api/src/auth/auth.ts:16`, verificado 2026-12-10). A versão anterior desta spec dizia `false`, e estava errada. Exceção por `country_code`: [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] y D-3 (CTO/CEO).
+**RN-8** Retención de logs de acceso y sesión por `country_code` (pacote): [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] (Q-3).
 **RN-9** Mapeamento P-* → roles: decidido pelo CPO em [decisoes-cpo-2026-12-09.md](../../programa/decisoes-cpo-2026-12-09.md) (DC-1). Perfil P-* não é role; a autorização é por role em `memberships.roles[]` por copropiedad.
 
 **RN-10** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) MFA por TOTP com códigos de backup, via plugin `two-factor` do Better Auth 1.7.30. Configurado em `apps/api/src/auth/auth.ts:65` (`twoFactor({ issuer: "GestiaPH" })`, `TWO_FACTOR_ISSUER` em `auth.ts:10`); endpoints do plugin em `/api/auth/two-factor/*` (`enable`, `verify-totp`, `verify-backup-code`, `disable`, `generate-backup-codes`, `get-totp-uri`). A ativação só vale depois de um código TOTP válido (`skipVerificationOnEnable` padrão `false`). Obligatorio para papeles de plataforma: `runAsPlatformOperator` responde 403 `mfa_required` se `user.two_factor_enabled` não for `true` (`apps/api/src/modules/platform/guard.ts:69-70`; erro em `apps/api/src/tenant/errors.ts:95-99`); vale também com dev auth. Opcional para papeles de tenant (sem checagem). Estado: implementado no backend; UI web pendente.
@@ -99,7 +101,7 @@ Migrations: `apps/api/db/migrations/0000_better_auth_core.sql` y `0001_tenant_rl
 
 **Implementado (`0019`):** `user.two_factor_enabled` y tabla `two_factor` (`apps/api/db/migrations/0019_two_factor.sql`), columnas del schema del plugin (`better-auth/dist/plugins/two-factor/schema.mjs`). Tablas de auth sin grant a `gestiaph_app`.
 
-**Implementado (`0010`, `0011`):** `membership_invitation` (copropiedad, e-mail, roles, `expires_at`, estado; solo hash del token; RLS; transiciones `pending -> accepted|expired` protegidas por trigger) y `access_audit_log` (user, copropiedad, acción, IP, timestamp; `country_code` obligatorio; append-only por grants y trigger; sin FK en `user_id`). Retención [PENDENTE-ASESOR] (Q-3).
+**Implementado (`0010`, `0011`):** `membership_invitation` (copropiedad, e-mail, roles, `expires_at`, estado; solo hash del token; RLS; transiciones `pending -> accepted|expired` protegidas por trigger) y `access_audit_log` (user, copropiedad, acción, IP, timestamp; `country_code` obligatorio; append-only por grants y trigger; sin FK en `user_id`). Retención [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] (Q-3).
 
 **Regra multi-país:** o núcleo não contém constantes de país. Campos de jurisdição (`country_code`, moeda, documento, fiscal, retenção) vêm do `country pack` ([multi-pais §4](../../architecture/multi-pais-nucleo-y-adaptadores.md)); adicionar país não altera este modelo.
 
@@ -130,7 +132,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 ## 8. Requisitos no funcionales
 
 - **Núcleo reaproveitável (qualquer país LATAM, exceto Brasil (fora do sistema, D-O1)):** timestamps em UTC; apresentação na zona horaria e no locale do `country pack` (campos `timezone` e `locale`, [multi-pais §4](../../architecture/multi-pais-nucleo-y-adaptadores.md)); textos ao usuário com chave de tradução, sem texto fixo de país; retenção, autoridade de proteção de dados e regras de verificação de identidade lidas do pacote por `country_code`.
-- **Específico Colômbia (pacote `CO`, `status` `ativo` ou `planejado`):** zona `America/Bogota`; locale `es-CO`; mensagem de exemplo «No tienes permiso para ver esta copropiedad. Solicita acceso al administrador.» (ADR-001); Habeas Data e retenção de logs `[PENDENTE-ASESOR]` (Q-3); autoridade de proteção de dados `[PENDENTE-ASESOR]`. Nenhum desses valores fica no código do núcleo.
+- **Específico Colômbia (pacote `CO`, `status` `ativo` ou `planejado`):** zona `America/Bogota`; locale `es-CO`; mensagem de exemplo «No tienes permiso para ver esta copropiedad. Solicita acceso al administrador.» (ADR-001); Habeas Data e retenção de logs `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Q-3); autoridade de proteção de dados `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`. Nenhum desses valores fica no código do núcleo.
 - **Sessão:** duração 7 días (`auth.ts:17`); cookie com prefixo `gestiaph` (`auth.ts:28`) (nome de produto, não de país). Cookies HTTP-only e rotação de refresh (ADR-001): **não verificado no repo** (Q-4).
 - **Auditoria:** trilha de acesso imutável (planejada, G-COMPLIANCE-AUDIT); cada registro com `country_code` da copropiedade.
 - **Segurança:** segredos e tokens fora de logs; sem tokens em `localStorage` (blueprint, seção de web).
@@ -175,7 +177,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | T-3 | Login sin e-mail verificado se rechaza (cuando se active) | RN-7 | Cuenta falsa con membership | planeado |
 | T-4 | Cada handler con datos por rol tiene test 403 (hoy solo consejo) | RN-6 | Handler sin check de rol | Implementado (D-5 mapping P-* sigue pendiente CPO) |
 | T-5 | Sin `GESTIAPH_E0_DEV_AUTH=1`, header `x-dev-user-id` no autentica | RN-1 | Fixture activa en producción | `dev-auth.test.ts` (401 con flag ausente, `0`, `true`) |
-| T-6 | Cambio de copropiedad activa exige membership y registra auditoría (`coproperty.switch`, `access_audit_log`, append-only) | US-3, RN-3 | Cambio sin membership; auditoría faltante | `tenant/invitations.test.ts` (403 sin fila de auditoría; fila con país y actor). Gap: ruta dev (`GESTIAPH_E0_DEV_AUTH=1`) no audita; web no llama `/v1/session/active-coproperty`; retención [PENDENTE-ASESOR] (Q-3) |
+| T-6 | Cambio de copropiedad activa exige membership y registra auditoría (`coproperty.switch`, `access_audit_log`, append-only) | US-3, RN-3 | Cambio sin membership; auditoría faltante | `tenant/invitations.test.ts` (403 sin fila de auditoría; fila con país y actor). Gap: ruta dev (`GESTIAPH_E0_DEV_AUTH=1`) no audita; web no llama `/v1/session/active-coproperty`; retención [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] (Q-3) |
 | T-7 | Invitación expirada/usada/de otro e-mail/sin e-mail verificado no crea membership; creación solo `admin_ph`; token solo como hash SHA-256 | US-4, RN-7 | Invitación reusable; token en claro | `tenant/invitations.test.ts`; `tenant/contracts-parity.test.ts`. Gap: sin envío de e-mail (el token se devuelve una vez al admin_ph); TTL 7 días provisional |
 | T-8 | 2FA: activar exige TOTP válido; login con MFA activo pide segundo factor (`twoFactorRedirect`); código de respaldo vale una vez; desactivar | RN-10 (D-2) | Activación sin verificación; código de respaldo reutilizable | `auth/recovery-mfa.test.ts:142` (`MFA: enabling needs a valid TOTP, ...`) |
 | T-9 | `platform_operator` sin MFA recibe 403 `mfa_required` en listado y en sesión de soporte (sin evento) | RN-10 (D-2) | Ruta de plataforma sin segundo factor | `modules/platform/platform.test.ts:78`, `:84` |
@@ -200,7 +202,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | CCO | Administradora consolidada depende de G-TENANT y RLS por `management_company_id`. | Reportes consolidados solo con `SECURITY DEFINER` o vistas (ADR-001). |
 | CCS | Acceso al SAC según rol; sin impacto en el flujo de atención. | — |
 | CSO | PII de sesión (IP, userAgent, `auth-schema.ts`); trilha de acceso; secretos fuera de logs. | C-1 y C-3 abajo. |
-| Legal | Retención y consentimiento de datos (Habeas Data) sin fuente: [PENDENTE-ASESOR]. | Q-3. |
+| Legal | Retención y consentimiento de datos (Habeas Data) sin fuente: [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]. | Q-3. |
 | Crítico | G-TENANT, fixture confundible (`dev-store.ts`), suite RLS saltada por defecto (`tenant-rls.test.ts:9`). | C-1, C-2, C-3, C-4. |
 
 **Decisiones (D-n):**
@@ -230,7 +232,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | --- | --- | --- | --- |
 | Q-1 | ¿Cuál es la tabla P-* → role oficial? | CPO | antes de E1; resolvido (CPO): [DC-1](../../programa/decisoes-cpo-2026-12-09.md) |
 | Q-2 | ¿Qué pasa con cuentas sin e-mail verificado: bloqueo o aviso? | CTO | antes de E1 |
-| Q-3 | Retención de logs de acceso y sesión; base legal de la trilha. [PENDENTE-ASESOR] | asesor legal | antes de E1 |
+| Q-3 | Retención de logs de acceso y sesión; base legal de la trilha. [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] | asesor legal | antes de E1 |
 | Q-4 | ¿Cookies HTTP-only y refresh rotativo (ADR-001) están implementados? No hay evidencia en `auth.ts`. | ingeniería | antes de staging |
 | Q-5 | ¿El job `tenant-rls` de CI es merge blocker en branch protection? Repo no lo muestra. | CTO | antes de producción |
 
