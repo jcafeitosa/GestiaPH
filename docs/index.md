@@ -132,6 +132,7 @@
 - [Guia de módulos por público (draft)](product/guia-modulos-por-publico.md)
 - [Arquitetura (visão)](architecture/overview.md)
 - [Versionamento e updates automáticos](ops/versioning-and-updates.md)
+- [Runbook — staging local (I0, ADR-033)](operacao/runbook-staging-local.md)
 - [Graphify](graphify/README.md)
 - [SOP OpenKnowledge + Graphify](sop/openknowledge-graphify.md)
 
