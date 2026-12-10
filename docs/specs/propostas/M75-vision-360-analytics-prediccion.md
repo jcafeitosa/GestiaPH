@@ -195,4 +195,4 @@ PR-A (CTO/F4): índice e particionamento do `event_store`, contrato do relay (co
 
 **Dependências**: #241 (0074, RLS de `coproperty_management`), #229 (sondas A→B), #197 (relay), #244 (LlmProvider), M73/M74/ADR-034 (CTO). PR1 só mergeia com #241 e #229 na `main`.
 
-**Para o CEO decidir** (propostas aqui): D-1 benchmark opt-in e 40 % de participação máxima; D-2 retenção 5 anos; D-3 saliente perde leitura no cutover; D-4 DoD de módulo passa a exigir emissão dos eventos do catálogo; D-5 rotação de equipe atrás de flag até parecer jurídico.
+**Decididos pelo CEO em 2026-12-10 [DECIDIDO-CEO, revogável]: D-1 a D-5 como propostos; D-4 está em [docs/sop/dod-modulos-eventos-analiticos.md](../../sop/dod-modulos-eventos-analiticos.md).** Decisões (propostas aqui): D-1 benchmark opt-in e 40 % de participação máxima; D-2 retenção 5 anos; D-3 saliente perde leitura no cutover; D-4 DoD de módulo passa a exigir emissão dos eventos do catálogo; D-5 rotação de equipe atrás de flag até parecer jurídico.
