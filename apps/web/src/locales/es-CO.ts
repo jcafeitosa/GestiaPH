@@ -9,11 +9,6 @@ export const esCO = {
   },
   auth: {
     sessionLoading: "Verificando tu sesión…",
-    themeLabel: "Tema",
-    themeSystem: "Sistema",
-    themeLight: "Claro",
-    themeDark: "Oscuro",
-    themeCycle: "Cambiar a",
     signIn: "Iniciar sesión",
     email: "Correo electrónico",
     password: "Contraseña",
