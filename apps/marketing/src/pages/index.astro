@@ -1,5 +1,7 @@
 ---
 // Copy under G-LEGAL-MKT review: do not publish until the legal review is approved.
+// Only describe what the system does today. No DIAN, NIIF, Ley 675, certification, guarantees,
+// customer logos, testimonials, metrics or prices until written authorization exists.
 // The portal link must point at the real app. A development fallback here would reach
 // localhost from a public page, so production builds fail instead of guessing.
 const appUrl = import.meta.env.PUBLIC_APP_URL;
@@ -8,44 +10,101 @@ if (import.meta.env.PROD && !appUrl) {
 }
 const portal = appUrl ?? "http://127.0.0.1:8080";
 
-const roles = [
+const profiles = [
   {
-    title: "Administradoras",
-    items: ["Portería, paquetería y reservas por copropiedad", "PQRS y SAC con seguimiento", "Acceso y roles del equipo"],
+    id: "administradora",
+    label: "Administradora",
+    title: "Toda la operación de la copropiedad en una vista",
+    items: [
+      "Portería, paquetería y reservas por copropiedad.",
+      "PQRS y servicio al cliente con seguimiento de cada caso.",
+      "Asigna roles y define qué ve cada persona del equipo.",
+    ],
   },
   {
-    title: "Consejo",
-    items: ["Aprobaciones pendientes y votos registrados", "Calendario de obligaciones", "Resumen con su estado actual"],
+    id: "consejo",
+    label: "Consejo",
+    title: "Decisiones con votos registrados",
+    items: [
+      "Aprobaciones pendientes y votos registrados por decisión.",
+      "Calendario de obligaciones con vencimientos y responsables.",
+      "Acceso propio para presidente, consejeros, tesorero y secretario.",
+    ],
   },
   {
-    title: "Portería",
-    items: ["Registro de visitantes y hora de ingreso", "Novedades de seguridad con severidad", "Paquetes pendientes por unidad"],
+    id: "porteria",
+    label: "Portería",
+    title: "El turno, sin cuaderno",
+    items: [
+      "Registro de visitantes con hora de ingreso.",
+      "Novedades de seguridad con nivel de severidad.",
+      "Paquetes pendientes de entrega por unidad.",
+    ],
   },
   {
-    title: "Residentes",
-    items: ["Radicación de PQRS con número de seguimiento", "Consulta de reservas de zonas comunes"],
+    id: "residente",
+    label: "Residente",
+    title: "Solicitudes con número de radicado",
+    items: [
+      "Radica PQRS y consulta su estado con el número de radicado.",
+      "Consulta las reservas de zonas comunes.",
+      "Entra con su correo confirmado y ve solo lo de su rol.",
+    ],
+  },
+  {
+    id: "contador",
+    label: "Contador",
+    title: "Consulta con un rol propio",
+    items: [
+      "Rol de contador con acceso de consulta.",
+      "Calendario de obligaciones con vencimientos y responsables.",
+      "El cierre contable mensual todavía no está disponible.",
+    ],
+  },
+  {
+    id: "abogado",
+    label: "Abogado",
+    title: "Lo que hay hoy, sin exagerar",
+    items: [
+      "Hoy no existe un rol específico para abogados.",
+      "La administración decide qué puede consultar cada persona.",
+      "El sistema no calcula plazos legales ni reemplaza su concepto.",
+    ],
   },
 ];
 
 const modules = [
-  { name: "Portería y acceso", desc: "Visitantes, novedades y turnos.", status: "Disponible" },
-  { name: "Paquetería", desc: "Paquetes pendientes por unidad.", status: "Disponible" },
-  { name: "Reservas", desc: "Zonas comunes con inicio, fin y personas.", status: "Disponible" },
-  { name: "Mantenimiento", desc: "Órdenes de trabajo con estado y prioridad.", status: "Disponible" },
-  { name: "PQRS con radicado", desc: "Solicitudes con asunto, estado y seguimiento.", status: "Disponible" },
-  { name: "Servicio al cliente", desc: "Casos con niveles de atención.", status: "Disponible" },
-  { name: "Aprobaciones", desc: "Votos registrados y quórum por decisión.", status: "Disponible" },
-  { name: "Obligaciones", desc: "Vencimientos, responsables y firma del consejo.", status: "Disponible" },
-  { name: "Roles y accesos", desc: "Cada persona entra con su rol.", status: "Disponible" },
-  { name: "Pagos en línea", desc: "En validación.", status: "En desarrollo" },
-  { name: "Dashboards ejecutivos", desc: "Versión ampliada en desarrollo.", status: "En desarrollo" },
-  { name: "Portal de proveedores", desc: "En desarrollo.", status: "En desarrollo" },
+  { name: "Portería y acceso", desc: "Visitantes con hora de ingreso, novedades de seguridad por severidad y turnos.", wide: true, icon: "M4 20V8l8-4 8 4v12M9 20v-6h6v6" },
+  { name: "Paquetería", desc: "Paquetes pendientes de entrega, organizados por unidad.", icon: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" },
+  { name: "Reservas", desc: "Zonas comunes con hora de inicio, hora de fin y número de personas.", icon: "M5 6h14v14H5zM5 10h14M9 4v4M15 4v4" },
+  { name: "PQRS con radicado", desc: "Cada solicitud recibe un número de radicado, con asunto, estado y seguimiento hasta el cierre.", wide: true, icon: "M6 4h9l3 3v13H6zM9 11h6M9 15h6" },
+  { name: "Mantenimiento", desc: "Órdenes de trabajo con estado y prioridad.", icon: "M14 6l4 4-8 8H6v-4zM12 8l4 4" },
+  { name: "Servicio al cliente", desc: "Casos con niveles de atención.", icon: "M5 6h14v9H9l-4 4z" },
+  { name: "Aprobaciones del consejo", desc: "Votos registrados y quórum por decisión.", icon: "M5 12l4 4 10-10" },
+  { name: "Calendario de obligaciones", desc: "Vencimientos y responsables, con la firma del consejo cuando aplica.", wide: true, icon: "M5 6h14v14H5zM5 10h14M9 14h2M13 14h2M9 17h2" },
+  { name: "Roles y accesos", desc: "Cada persona entra con su rol y ve lo que le corresponde.", icon: "M12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 20a6 6 0 0 1 12 0" },
 ];
 
 const steps = [
-  { title: "Crea tu cuenta", desc: "Confirma tu correo antes de entrar." },
-  { title: "Recibe tu rol", desc: "La administración asigna lo que puedes ver y hacer." },
-  { title: "Trabaja por áreas", desc: "Cada área tiene su vista y su historial de atención." },
+  { title: "Crea tu cuenta", desc: "Regístrate y confirma tu correo antes de entrar." },
+  { title: "Recibe tu rol", desc: "La administración asigna lo que puedes ver y hacer en cada copropiedad." },
+  { title: "Trabaja por áreas", desc: "Cada área tiene su vista y el historial de lo que se atendió." },
+];
+
+const limits = [
+  { title: "No calcula plazos legales", desc: "Registra las fechas que informa la administración. No las determina." },
+  { title: "No reemplaza a sus asesores", desc: "Las decisiones contables y jurídicas siguen en manos de su contador y su abogado." },
+  { title: "No procesa pagos en línea", desc: "El recaudo en línea no está disponible en esta versión." },
+  { title: "No hace el cierre contable", desc: "El cierre mensual y la conciliación bancaria todavía no están disponibles." },
+];
+
+const faqs = [
+  { q: "¿Qué módulos funcionan hoy?", a: "Portería, paquetería, PQRS, reservas, mantenimiento, servicio al cliente, aprobaciones del consejo, calendario de obligaciones y roles. Todos siguen en desarrollo, así que algunas funciones de cada módulo todavía no están." },
+  { q: "¿Necesito instalar algo?", a: "No. GestiaPH se usa desde el navegador." },
+  { q: "¿Cómo se separan los datos de cada copropiedad?", a: "Cada copropiedad tiene su propio espacio de datos. La separación se verifica con pruebas automáticas." },
+  { q: "¿Qué ve cada persona?", a: "Lo que su rol permite. La administración asigna los roles: portería no ve lo mismo que el consejo ni que un residente." },
+  { q: "¿Calcula los plazos legales?", a: "No. El sistema registra las fechas que informa la administración." },
+  { q: "¿Reemplaza a mi contador o a mi abogado?", a: "No. Las decisiones contables y jurídicas siguen en manos de sus asesores." },
 ];
 ---
 <!doctype html>
@@ -53,183 +112,340 @@ const steps = [
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>GestiaPH — Software de administración de propiedad horizontal</title>
+    <title>GestiaPH: software de administración de propiedad horizontal</title>
     <meta
       name="description"
-      content="Portería, PQRS con radicado, reservas, mantenimiento y aprobaciones del consejo para copropiedades en Colombia, en un solo portal."
+      content="Portería, paquetería, PQRS con radicado, reservas, mantenimiento y aprobaciones del consejo para copropiedades en Colombia, en un solo portal."
     />
     <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath fill='%231f4e79' d='M48 48H144A64 64 0 0 0 208 112V208H48Z'/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600..800&family=Source+Sans+3:wght@400;600&display=swap"
+    />
     <style>
       :root {
         color-scheme: light dark;
-        --bg: light-dark(#ffffff, #0d0f12);
-        --surface: light-dark(#f6f7f9, #161a20);
-        --text: light-dark(#0f172a, #f1f5f9);
-        --muted: light-dark(#475569, #b6c0cc);
-        --line: light-dark(#e2e8f0, #262d37);
-        --brand: light-dark(#1f4e79, #8db8e3);
-        --brand-ink: light-dark(#ffffff, #0d0f12);
-        --ok: light-dark(#166534, #86efac);
-        --warn: light-dark(#92400e, #fcd34d);
-        --focus: var(--brand);
-        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-        line-height: 1.55;
+        --bg: light-dark(#ffffff, #0d1520);
+        --surface: light-dark(#f5f7fa, #142030);
+        --brand-subtle: light-dark(#e8f0f8, #1a2b40);
+        --border: light-dark(#d9e0e8, #2a3a4e);
+        --border-strong: light-dark(#7a8796, #5b6b7f);
+        --text: light-dark(#0f1b2a, #e8eef5);
+        --text-muted: light-dark(#4a5868, #a3b1c2);
+        --primary: light-dark(#1f4e79, #8db8e3);
+        --primary-hover: light-dark(#173c5e, #b3d0ee);
+        --on-primary: light-dark(#ffffff, #0d1520);
+        --success: light-dark(#1e6b3a, #8fd1a5);
+        --warning: light-dark(#8a5a00, #e8c27a);
+
+        --font-head: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+        --font-body: "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+        --dur-fast: 150ms;
+        --dur-base: 250ms;
+        --dur-slow: 400ms;
+        --ease: cubic-bezier(0.2, 0, 0, 1);
+
+        font-family: var(--font-body);
+        font-size: 100%;
+        line-height: 1.6;
       }
-      * { box-sizing: border-box; }
-      body { margin: 0; background: var(--bg); color: var(--text); }
-      a { color: inherit; }
-      :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
-      .skip { position: absolute; left: 1rem; top: -4rem; background: var(--text); color: var(--bg); padding: 0.5rem 0.75rem; border-radius: 6px; }
-      .skip:focus { top: 1rem; }
-      .wrap { max-width: 72rem; margin-inline: auto; padding: 0 1.25rem; }
-      .section { padding-block: clamp(3.5rem, 8vw, 6rem); }
+      *, *::before, *::after { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); overflow-x: clip; }
+      a { color: var(--primary); }
+      a:hover { color: var(--primary-hover); }
+      :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+      h1, h2, h3 { font-family: var(--font-head); color: var(--text); text-wrap: balance; }
+      h1 { font-size: clamp(2.25rem, 4.5vw, 3.5rem); line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 1.25rem; max-width: 18ch; }
+      h2 { font-size: clamp(1.75rem, 3vw, 2.5rem); line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 1rem; max-width: 26ch; }
+      h3 { font-size: 1.25rem; line-height: 1.3; font-weight: 600; margin: 0 0 0.5rem; }
+      p { text-wrap: pretty; }
+
+      .skip { position: absolute; left: 1rem; top: -4rem; z-index: 10; background: var(--text); color: var(--bg); padding: 0.5rem 0.75rem; border-radius: 6px; }
+      .skip:focus { top: 1rem; color: var(--bg); }
+      .wrap { max-width: 72rem; margin-inline: auto; padding-inline: 1rem; }
+      @media (min-width: 40rem) { .wrap { padding-inline: 1.5rem; } }
+      .section { padding-block: clamp(4rem, 9vw, 6.5rem); }
       .section--alt { background: var(--surface); }
-      .eyebrow { font-size: 0.85rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--brand); margin: 0 0 0.75rem; }
-      h1 { font-size: clamp(2.25rem, 5.4vw, 3.9rem); line-height: 1.08; letter-spacing: -0.02em; margin: 0 0 1.25rem; max-width: 16ch; }
-      h2 { font-size: clamp(1.7rem, 3.6vw, 2.4rem); line-height: 1.15; letter-spacing: -0.015em; margin: 0 0 0.75rem; max-width: 24ch; }
-      h3 { font-size: 1.05rem; margin: 0 0 0.4rem; }
-      .lead { font-size: clamp(1.05rem, 1.6vw, 1.2rem); color: var(--muted); max-width: 40rem; margin: 0; }
-      .sub { color: var(--muted); max-width: 40rem; margin: 0 0 2.5rem; }
+      .lead { font-size: 1.125rem; line-height: 1.55; color: var(--text-muted); max-width: 40rem; margin: 0; }
+      .intro { margin-bottom: 2.5rem; }
+      .intro p { color: var(--text-muted); max-width: 40rem; margin: 0; }
 
       /* Header */
-      .top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1rem; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-      .brand { display: inline-flex; align-items: center; gap: 0.55rem; font-weight: 700; text-decoration: none; font-size: 1.1rem; }
-      .brand svg { width: 1.6rem; height: 1.6rem; color: var(--brand); }
-      .top nav ul { display: flex; gap: 1.25rem; list-style: none; margin: 0; padding: 0; font-size: 0.95rem; flex-wrap: wrap; }
-      .top nav a { color: var(--muted); text-decoration: none; }
-      .top nav a:hover { color: var(--text); }
+      .top { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--border); }
+      .top__row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 4rem; }
+      .brand { display: inline-flex; align-items: center; gap: 0.5rem; font-family: var(--font-head); font-weight: 800; font-size: 1.125rem; color: var(--text); text-decoration: none; }
+      .brand:hover { color: var(--text); }
+      .brand svg { width: 1.5rem; height: 1.5rem; color: var(--primary); }
+      .nav { display: none; }
+      .nav ul { display: flex; gap: 1.5rem; list-style: none; margin: 0; padding: 0; }
+      .nav a { color: var(--text-muted); text-decoration: none; font-weight: 600; }
+      .nav a:hover { color: var(--text); }
+      .top__actions { display: flex; align-items: center; gap: 0.75rem; }
+      .menu { position: relative; }
+      .menu summary { list-style: none; cursor: pointer; min-height: 2.75rem; display: inline-flex; align-items: center; padding: 0 0.75rem; border: 1px solid var(--border-strong); border-radius: 8px; font-weight: 600; }
+      .menu summary::-webkit-details-marker { display: none; }
+      .menu ul { position: absolute; right: 0; top: calc(100% + 0.5rem); min-width: 13rem; list-style: none; margin: 0; padding: 0.5rem; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 12px 24px -16px rgb(15 27 42 / 0.4); }
+      .menu li a { display: block; padding: 0.625rem 0.75rem; color: var(--text); text-decoration: none; border-radius: 6px; }
+      .menu li a:hover { background: var(--surface); }
+      .top .btn--primary { display: none; }
+      @media (min-width: 30rem) { .top .btn--primary { display: inline-flex; } }
+      @media (min-width: 56rem) {
+        .nav { display: block; }
+        .menu { display: none; }
+      }
 
       /* Buttons */
       .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-top: 2rem; }
-      .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0.6rem 1.15rem; border-radius: 8px; font-weight: 600; text-decoration: none; border: 1px solid transparent; }
-      .btn--primary { background: var(--brand); color: var(--brand-ink); }
-      .btn--primary:hover { filter: brightness(1.07); }
-      .btn--ghost { border-color: var(--line); color: var(--text); }
-      .btn--ghost:hover { background: var(--surface); }
+      .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0.625rem 1.25rem; border-radius: 8px; font-family: var(--font-body); font-size: 1rem; line-height: 1; font-weight: 600; text-decoration: none; border: 1px solid transparent; transition: transform var(--dur-fast) var(--ease); }
+      .btn--primary { background: var(--primary); color: var(--on-primary); }
+      .btn--primary:hover { background: var(--primary-hover); color: var(--on-primary); }
+      .btn--ghost { border-color: var(--border-strong); color: var(--text); background: transparent; }
+      .btn--ghost:hover { background: var(--surface); color: var(--text); }
+      .btn:active { transform: translateY(1px); }
 
-      /* Hero + product preview */
-      .hero { display: grid; gap: 3rem; align-items: center; padding-block: clamp(3rem, 7vw, 5.5rem); grid-template-columns: 1fr; }
-      @media (min-width: 60rem) { .hero { grid-template-columns: 1fr 1.15fr; } }
-      .note { font-size: 0.85rem; color: var(--muted); margin: 1rem 0 0; }
-      .mock { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); box-shadow: 0 18px 40px -22px rgba(15, 23, 42, 0.35); }
-      .mock__bar { display: flex; align-items: center; gap: 0.4rem; padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--line); background: var(--bg); }
-      .mock__dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--line); }
-      .mock__body { display: grid; grid-template-columns: 9rem 1fr; min-height: 16rem; }
+      /* Hero */
+      .hero { display: grid; gap: 3rem; align-items: center; padding-block: clamp(3rem, 7vw, 5.5rem); grid-template-columns: minmax(0, 1fr); }
+      @media (min-width: 60rem) { .hero { grid-template-columns: 1fr 1.1fr; } }
+      .hero__text { animation: rise var(--dur-slow) var(--ease) both; }
+      .hero__facts { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; list-style: none; margin: 1.75rem 0 0; padding: 0; color: var(--text-muted); font-size: 0.875rem; }
+      .hero__facts li { display: inline-flex; align-items: center; gap: 0.375rem; }
+      .hero__facts svg { width: 1rem; height: 1rem; color: var(--success); flex: none; }
+
+      /* Illustrative product view */
+      .mock { margin: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface); box-shadow: 0 24px 48px -32px rgb(15 27 42 / 0.45); animation: rise var(--dur-slow) var(--ease) 80ms both; }
+      .mock__bar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.625rem 1rem; border-bottom: 1px solid var(--border); background: var(--bg); }
+      .mock__title { font-weight: 600; font-size: 0.875rem; color: var(--text-muted); }
+      .mock__label { font-size: 0.875rem; font-weight: 600; color: var(--primary); background: var(--brand-subtle); padding: 0.125rem 0.625rem; border-radius: 999px; }
+      .mock__body { display: grid; grid-template-columns: 9rem minmax(0, 1fr); min-height: 17rem; }
+      .mock__side { border-right: 1px solid var(--border); padding: 1rem; font-size: 0.875rem; color: var(--text-muted); display: grid; gap: 0.625rem; align-content: start; }
+      .mock__side span[aria-current] { color: var(--primary); font-weight: 600; }
       @media (max-width: 36rem) { .mock__body { grid-template-columns: minmax(0, 1fr); } .mock__side { display: none; } }
-      .mock__side { border-right: 1px solid var(--line); padding: 0.9rem; font-size: 0.85rem; color: var(--muted); display: grid; gap: 0.5rem; align-content: start; }
-      .mock__side span[aria-current] { color: var(--text); font-weight: 600; }
-      .mock__main { padding: 1rem; display: grid; gap: 0.75rem; min-width: 0; }
-      .kpis { display: grid; gap: 0.5rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-      .kpi { border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem; background: var(--bg); }
-      .kpi__label { font-size: 0.72rem; color: var(--muted); }
-      .kpi__value { font-size: 1.25rem; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
-      .rows { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
-      .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 0.75rem; padding: 0.55rem 0.7rem; font-size: 0.85rem; border-bottom: 1px solid var(--line); min-width: 0; }
+      .mock__main { padding: 1rem; display: grid; gap: 0.75rem; align-content: start; min-width: 0; }
+      .kpis { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); }
+      .kpi { border: 1px solid var(--border); border-radius: 8px; padding: 0.625rem 0.75rem; background: var(--bg); }
+      .kpi__label { font-size: 0.875rem; line-height: 1.3; color: var(--text-muted); }
+      .kpi__value { font-family: var(--font-head); font-size: 1.5rem; font-weight: 700; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+      .rows { border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
+      .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; padding: 0.625rem 0.75rem; font-size: 0.9375rem; border-bottom: 1px solid var(--border); min-width: 0; }
       .row:last-child { border-bottom: 0; }
-      .row small { color: var(--muted); }
-      .tag { font-size: 0.72rem; padding: 0.1rem 0.45rem; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
-      .tag--ok { color: var(--ok); }
-      .tag--warn { color: var(--warn); }
-      .mock__caption { font-size: 0.75rem; color: var(--muted); padding: 0.5rem 0.9rem; border-top: 1px solid var(--line); }
+      .row small { color: var(--text-muted); font-size: 0.875rem; }
+      .tag { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.875rem; font-weight: 600; white-space: nowrap; color: var(--text-muted); }
+      .tag svg { width: 0.875rem; height: 0.875rem; }
+      .tag--ok { color: var(--success); }
+      .tag--warn { color: var(--warning); }
+      .mock__caption { font-size: 0.875rem; color: var(--text-muted); padding: 0.625rem 1rem; border-top: 1px solid var(--border); background: var(--bg); }
 
-      /* Cards */
-      .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
-      .card { border: 1px solid var(--line); border-radius: 12px; padding: 1.25rem; background: var(--bg); }
-      .card ul { margin: 0.6rem 0 0; padding-left: 1.1rem; color: var(--muted); font-size: 0.95rem; }
-      .card li + li { margin-top: 0.35rem; }
-      .card p { margin: 0; color: var(--muted); font-size: 0.95rem; }
-      .badge { display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 0.15rem 0.5rem; border-radius: 999px; margin-bottom: 0.6rem; }
-      .badge--ok { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
-      .badge--dev { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
-      .steps { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); counter-reset: s; list-style: none; padding: 0; margin: 0; }
-      .steps li { counter-increment: s; border-top: 2px solid var(--brand); padding-top: 1rem; }
-      .steps li::before { content: counter(s, decimal-leading-zero); display: block; font-weight: 700; color: var(--brand); font-size: 0.85rem; margin-bottom: 0.4rem; }
-      .steps p { margin: 0; color: var(--muted); }
-      .trust { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
-      .trust div { border-left: 3px solid var(--brand); padding-left: 1rem; }
-      .trust p { margin: 0.3rem 0 0; color: var(--muted); font-size: 0.95rem; }
-      .faq details { border-bottom: 1px solid var(--line); padding-block: 1rem; }
-      .faq summary { cursor: pointer; font-weight: 600; }
-      .faq p { color: var(--muted); margin: 0.6rem 0 0; max-width: 46rem; }
+      /* Profile tabs */
+      .tabs__list { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 2rem; }
+      .tab { min-height: 2.75rem; padding: 0.5rem 1rem; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--text-muted); font-family: var(--font-body); font-size: 1rem; font-weight: 600; cursor: pointer; }
+      .tab:hover { color: var(--text); }
+      .tab[aria-selected="true"] { background: var(--brand-subtle); color: var(--text); border-color: var(--primary); }
+      .panel { display: grid; gap: 1.5rem 3rem; grid-template-columns: minmax(0, 1fr); }
+      @media (min-width: 48rem) { .panel { grid-template-columns: 1fr 1.4fr; align-items: start; } }
+      .panel[hidden] { display: none; }
+      .panel:not([hidden]) { animation: fade var(--dur-base) var(--ease); }
+      .panel h3 { font-size: 1.5rem; max-width: 20ch; }
+      .panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
+      .panel li { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); gap: 0.75rem; font-size: 1.0625rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border); }
+      .panel li:last-child { border-bottom: 0; padding-bottom: 0; }
+      .panel li svg { width: 1.25rem; height: 1.25rem; margin-top: 0.2rem; color: var(--primary); }
+
+      /* Bento modules */
+      .bento { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; }
+      @media (min-width: 40rem) { .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      @media (min-width: 64rem) { .bento { grid-template-columns: repeat(3, minmax(0, 1fr)); } .bento__item--wide { grid-column: span 2; } }
+      .bento__item { display: flex; flex-direction: column; gap: 0.5rem; padding: 1.5rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); transition: transform 200ms var(--ease); }
+      .bento__item:hover { transform: translateY(-2px); border-color: var(--primary); }
+      .bento__head { display: flex; align-items: center; gap: 0.625rem; }
+      .bento__head svg { width: 1.5rem; height: 1.5rem; color: var(--primary); flex: none; }
+      .bento__head h3 { margin: 0; }
+      .bento__item p { margin: 0; color: var(--text-muted); max-width: 52ch; }
+      .bento__item--wide h3 { font-size: 1.5rem; }
+      .bento__item--wide p { font-size: 1.125rem; }
+      .note { margin: 1.5rem 0 0; color: var(--text-muted); font-size: 0.9375rem; max-width: 60ch; }
+
+      /* Steps */
+      .steps { display: grid; gap: 2rem; grid-template-columns: minmax(0, 1fr); counter-reset: step; list-style: none; padding: 0; margin: 0; }
+      @media (min-width: 48rem) { .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+      .steps li { counter-increment: step; display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: 1rem; align-items: start; }
+      .steps li::before { content: counter(step); display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--primary); color: var(--on-primary); font-family: var(--font-head); font-weight: 700; }
+      .steps h3 { margin-top: 0.375rem; }
+      .steps p { margin: 0; color: var(--text-muted); }
+
+      /* Limits */
+      .limits { display: grid; gap: 0; grid-template-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+      @media (min-width: 48rem) { .limits { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 3rem; } }
+      .limits li { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); gap: 0.75rem; padding-block: 1.25rem; border-bottom: 1px solid var(--border); }
+      .limits svg { width: 1.25rem; height: 1.25rem; margin-top: 0.25rem; color: var(--text-muted); }
+      .limits h3 { font-size: 1.125rem; margin-bottom: 0.25rem; }
+      .limits p { margin: 0; color: var(--text-muted); }
+
+      /* FAQ */
+      .faq__list { max-width: 48rem; border-top: 1px solid var(--border); }
+      .faq details { border-bottom: 1px solid var(--border); }
+      .faq summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-block: 1.125rem; font-weight: 600; font-size: 1.0625rem; }
+      .faq summary::-webkit-details-marker { display: none; }
+      .faq summary svg { width: 1.25rem; height: 1.25rem; flex: none; color: var(--primary); transition: transform 200ms var(--ease); }
+      .faq details[open] summary svg { transform: rotate(180deg); }
+      .faq details p { margin: 0 0 1.25rem; color: var(--text-muted); max-width: 44rem; }
+      .faq details[open] p { animation: fade 200ms var(--ease); }
+
+      /* Final CTA */
       .cta { text-align: center; }
+      .cta h2, .cta p { margin-inline: auto; }
+      .cta p { color: var(--text-muted); max-width: 36rem; margin-top: 0; }
       .cta .actions { justify-content: center; }
-      footer { border-top: 1px solid var(--line); padding-block: 2rem; font-size: 0.9rem; color: var(--muted); }
-      footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; }
-      @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+      /* Footer */
+      footer { border-top: 1px solid var(--border); padding-block: 2.5rem; color: var(--text-muted); font-size: 0.9375rem; }
+      .foot { display: grid; gap: 2rem; grid-template-columns: minmax(0, 1fr); }
+      @media (min-width: 48rem) { .foot { grid-template-columns: 1.4fr 1fr 1fr; } }
+      .foot h2 { font-size: 1rem; margin: 0 0 0.75rem; }
+      .foot ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+      .foot p { margin: 0.5rem 0 0; max-width: 40ch; }
+      .foot__legal { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--border); font-size: 0.875rem; }
+
+      @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+      @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { animation: none !important; transition: none !important; }
+        .bento__item:hover, .btn:active { transform: none; }
+        .faq details[open] summary svg { transform: none; }
+      }
     </style>
   </head>
   <body>
     <a class="skip" href="#contenido">Ir al contenido</a>
 
-    <header class="wrap top">
-      <a class="brand" href="/" aria-label="GestiaPH, inicio">
-        <svg viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M48 48 H144 A64 64 0 0 0 208 112 V208 H48 Z" /></svg>
-        GestiaPH
-      </a>
-      <nav aria-label="Principal">
-        <ul>
-          <li><a href="#modulos">Módulos</a></li>
-          <li><a href="#roles">Para quién</a></li>
-          <li><a href="#como">Cómo funciona</a></li>
-          <li><a href="#preguntas">Preguntas</a></li>
-        </ul>
-      </nav>
+    <header class="top">
+      <div class="wrap top__row">
+        <a class="brand" href="/" aria-label="GestiaPH, inicio">
+          <svg viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M48 48 H144 A64 64 0 0 0 208 112 V208 H48 Z" /></svg>
+          GestiaPH
+        </a>
+        <nav class="nav" aria-label="Principal">
+          <ul>
+            <li><a href="#perfiles">Por perfil</a></li>
+            <li><a href="#modulos">Módulos</a></li>
+            <li><a href="#como">Cómo funciona</a></li>
+            <li><a href="#preguntas">Preguntas</a></li>
+          </ul>
+        </nav>
+        <div class="top__actions">
+          <a class="btn btn--primary" href={portal}>Entrar al portal</a>
+          <details class="menu">
+            <summary>Menú</summary>
+            <nav aria-label="Principal, móvil">
+              <ul>
+                <li><a href="#perfiles">Por perfil</a></li>
+                <li><a href="#modulos">Módulos</a></li>
+                <li><a href="#como">Cómo funciona</a></li>
+                <li><a href="#preguntas">Preguntas</a></li>
+                <li><a href={portal}>Entrar al portal</a></li>
+              </ul>
+            </nav>
+          </details>
+        </div>
+      </div>
     </header>
 
     <main id="contenido">
       <section class="wrap hero" aria-labelledby="hero-title">
-        <div>
-          <p class="eyebrow">Software para propiedad horizontal</p>
+        <div class="hero__text">
           <h1 id="hero-title">Administra tu copropiedad en un solo portal</h1>
           <p class="lead">
-            Portería, PQRS con radicado, reservas, mantenimiento y aprobaciones del consejo.
-            Cada persona ve lo que le corresponde.
+            Portería, paquetería, PQRS con radicado, reservas, mantenimiento y aprobaciones del consejo.
+            Cada persona entra con su rol y ve lo que le corresponde.
           </p>
           <div class="actions">
             <a class="btn btn--primary" href={portal}>Entrar al portal</a>
-            <a class="btn btn--ghost" href="#modulos">Ver módulos</a>
+            <a class="btn btn--ghost" href="#como">Ver cómo funciona</a>
           </div>
-          <p class="note">Vista de ejemplo. Los datos reales dependen de cada copropiedad.</p>
+          <ul class="hero__facts">
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M5 12l4 4 10-10" /></svg>En español de Colombia</li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M5 12l4 4 10-10" /></svg>Se usa desde el navegador</li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M5 12l4 4 10-10" /></svg>Datos separados por copropiedad</li>
+          </ul>
         </div>
 
-        <figure class="mock" aria-label="Vista de ejemplo del panel de administración">
-          <div class="mock__bar" aria-hidden="true"><span class="mock__dot"></span><span class="mock__dot"></span><span class="mock__dot"></span></div>
-          <div class="mock__body">
-            <aside class="mock__side" aria-hidden="true">
+        <figure class="mock" aria-label="Ejemplo ilustrativo del panel de administración, sin datos reales">
+          <div class="mock__bar">
+            <span class="mock__title" aria-hidden="true">Panel de administración</span>
+            <span class="mock__label">Ejemplo</span>
+          </div>
+          <div class="mock__body" aria-hidden="true">
+            <div class="mock__side">
               <span aria-current="page">Inicio</span>
               <span>Portería</span>
               <span>PQRS</span>
               <span>Reservas</span>
               <span>Consejo</span>
-            </aside>
+            </div>
             <div class="mock__main">
-              <div class="kpis" aria-hidden="true">
+              <div class="kpis">
                 <div class="kpi"><div class="kpi__label">Visitantes hoy</div><div class="kpi__value">—</div></div>
                 <div class="kpi"><div class="kpi__label">PQRS abiertas</div><div class="kpi__value">—</div></div>
                 <div class="kpi"><div class="kpi__label">Aprobaciones</div><div class="kpi__value">—</div></div>
               </div>
-              <div class="rows" aria-hidden="true">
-                <div class="row"><span>Reserva salón social <small>Torre 2</small></span><span class="tag tag--ok">Confirmada</span></div>
-                <div class="row"><span>PQRS #2041 <small>Alumbrado</small></span><span class="tag tag--warn">En trámite</span></div>
-                <div class="row"><span>Votación presupuesto <small>Consejo</small></span><span class="tag">Pendiente</span></div>
+              <div class="rows">
+                <div class="row">
+                  <span>Reserva salón social <small>Torre 2</small></span>
+                  <span class="tag tag--ok"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M5 12l4 4 10-10" /></svg>Confirmada</span>
+                </div>
+                <div class="row">
+                  <span>PQRS radicada <small>Alumbrado</small></span>
+                  <span class="tag tag--warn"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" d="M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></svg>En trámite</span>
+                </div>
+                <div class="row">
+                  <span>Votación presupuesto <small>Consejo</small></span>
+                  <span class="tag"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></svg>Pendiente</span>
+                </div>
               </div>
             </div>
           </div>
-          <figcaption class="mock__caption">Ejemplo ilustrativo de la interfaz.</figcaption>
+          <figcaption class="mock__caption">Ejemplo ilustrativo de la interfaz. Las cifras aparecen con raya porque no son datos reales.</figcaption>
         </figure>
       </section>
 
-      <section id="roles" class="section section--alt" aria-labelledby="roles-title">
+      <section id="perfiles" class="section section--alt" aria-labelledby="perfiles-title">
         <div class="wrap">
-          <p class="eyebrow">Para quién</p>
-          <h2 id="roles-title">Una vista para cada rol</h2>
-          <p class="sub">Cada persona entra con su rol y ve solo lo que necesita para su trabajo.</p>
-          <div class="grid">
-            {roles.map((r) => (
-              <article class="card">
-                <h3>{r.title}</h3>
-                <ul>{r.items.map((i) => <li>{i}</li>)}</ul>
-              </article>
+          <div class="intro">
+            <h2 id="perfiles-title">Una vista para cada perfil</h2>
+            <p>Elija su perfil para ver lo que el sistema le ofrece hoy.</p>
+          </div>
+          <div class="tabs">
+            <div class="tabs__list" role="tablist" aria-label="Perfiles">
+              {profiles.map((p, i) => (
+                <button
+                  class="tab"
+                  type="button"
+                  role="tab"
+                  id={`tab-${p.id}`}
+                  aria-controls={`panel-${p.id}`}
+                  aria-selected={i === 0 ? "true" : "false"}
+                  tabindex={i === 0 ? "0" : "-1"}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            {profiles.map((p, i) => (
+              <div class="panel" role="tabpanel" id={`panel-${p.id}`} aria-labelledby={`tab-${p.id}`} tabindex="0" hidden={i !== 0}>
+                <h3>{p.title}</h3>
+                <ul>
+                  {p.items.map((item) => (
+                    <li>
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M5 12l4 4 10-10" /></svg>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
           </div>
         </div>
@@ -237,89 +453,86 @@ const steps = [
 
       <section id="modulos" class="section" aria-labelledby="modulos-title">
         <div class="wrap">
-          <p class="eyebrow">Módulos</p>
-          <h2 id="modulos-title">Módulos del sistema</h2>
-          <p class="sub">Lo que está disponible hoy y lo que está en desarrollo, con su estado.</p>
-          <div class="grid">
-            {modules.map((m) => (
-              <article class="card">
-                <span class={`badge ${m.status === "Disponible" ? "badge--ok" : "badge--dev"}`}>{m.status}</span>
-                <h3>{m.name}</h3>
-                <p>{m.desc}</p>
-              </article>
-            ))}
+          <div class="intro">
+            <h2 id="modulos-title">Módulos que ya funcionan</h2>
+            <p>Todos funcionan hoy y siguen en desarrollo: algunas funciones de cada módulo todavía no están.</p>
           </div>
+          <ul class="bento">
+            {modules.map((m) => (
+              <li class={`bento__item${m.wide ? " bento__item--wide" : ""}`}>
+                <div class="bento__head">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" d={m.icon} /></svg>
+                  <h3>{m.name}</h3>
+                </div>
+                <p>{m.desc}</p>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
       <section id="como" class="section section--alt" aria-labelledby="como-title">
         <div class="wrap">
-          <p class="eyebrow">Cómo funciona</p>
-          <h2 id="como-title">Así funciona</h2>
-          <p class="sub">Tres pasos para que cada área empiece a trabajar.</p>
+          <div class="intro">
+            <h2 id="como-title">Cómo funciona</h2>
+            <p>Tres pasos para que cada área empiece a trabajar.</p>
+          </div>
           <ol class="steps">
             {steps.map((s) => (
               <li>
-                <h3>{s.title}</h3>
-                <p>{s.desc}</p>
+                <div>
+                  <h3>{s.title}</h3>
+                  <p>{s.desc}</p>
+                </div>
               </li>
             ))}
           </ol>
         </div>
       </section>
 
-      <section class="section" aria-labelledby="confianza-title">
+      <section id="limites" class="section" aria-labelledby="limites-title">
         <div class="wrap">
-          <p class="eyebrow">Confianza</p>
-          <h2 id="confianza-title">Lo que el sistema hace y lo que no</h2>
-          <div class="trust">
-            <div>
-              <h3>Cada copropiedad en su espacio</h3>
-              <p>Los datos de una copropiedad no se mezclan con los de otra. Lo verificamos con pruebas automáticas.</p>
-            </div>
-            <div>
-              <h3>Acceso con correo confirmado</h3>
-              <p>La cuenta se activa solo después de confirmar el correo.</p>
-            </div>
-            <div>
-              <h3>Lo que no hace</h3>
-              <p>No calcula plazos legales ni reemplaza a su contador o abogado. La facturación electrónica DIAN no está incluida en esta versión.</p>
-            </div>
+          <div class="intro">
+            <h2 id="limites-title">Lo que el sistema no hace</h2>
+            <p>Preferimos decirlo antes de que lo descubra usted.</p>
           </div>
+          <ul class="limits">
+            {limits.map((l) => (
+              <li>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" d="M7 7l10 10M17 7L7 17" /></svg>
+                <div>
+                  <h3>{l.title}</h3>
+                  <p>{l.desc}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
       <section id="preguntas" class="section section--alt faq" aria-labelledby="faq-title">
         <div class="wrap">
-          <p class="eyebrow">Preguntas</p>
-          <h2 id="faq-title">Preguntas frecuentes</h2>
-          <details>
-            <summary>¿Calcula los plazos legales?</summary>
-            <p>No. El sistema registra las fechas que informa la administración.</p>
-          </details>
-          <details>
-            <summary>¿Reemplaza a mi contador o a mi abogado?</summary>
-            <p>No. Las decisiones legales y contables siguen en manos de sus asesores.</p>
-          </details>
-          <details>
-            <summary>¿Emite facturas electrónicas DIAN?</summary>
-            <p>No. La facturación electrónica no está incluida en esta versión.</p>
-          </details>
-          <details>
-            <summary>¿Cómo se separan los datos de cada copropiedad?</summary>
-            <p>Cada copropiedad tiene su propio espacio de datos, verificado con pruebas automáticas.</p>
-          </details>
-          <details>
-            <summary>¿Necesito instalar algo?</summary>
-            <p>No. Se usa desde el navegador.</p>
-          </details>
+          <div class="intro">
+            <h2 id="faq-title">Preguntas frecuentes</h2>
+          </div>
+          <div class="faq__list">
+            {faqs.map((f) => (
+              <details>
+                <summary>
+                  {f.q}
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6" /></svg>
+                </summary>
+                <p>{f.a}</p>
+              </details>
+            ))}
+          </div>
         </div>
       </section>
 
       <section class="section cta" aria-labelledby="cta-title">
         <div class="wrap">
-          <h2 id="cta-title">Empieza a administrar tu copropiedad hoy</h2>
-          <p class="sub" style="margin-inline:auto">Entra al portal con tu cuenta o crea una nueva.</p>
+          <h2 id="cta-title">Lleve la operación de su copropiedad a un solo lugar</h2>
+          <p>Entre al portal con su cuenta o cree una nueva.</p>
           <div class="actions">
             <a class="btn btn--primary" href={portal}>Entrar al portal</a>
             <a class="btn btn--ghost" href={`${portal}/cadastro`}>Crear cuenta</a>
@@ -330,9 +543,61 @@ const steps = [
 
     <footer>
       <div class="wrap">
-        <span>GestiaPH · Colombia</span>
-        <a href={portal}>Portal de la copropiedad</a>
+        <div class="foot">
+          <div>
+            <a class="brand" href="/" aria-label="GestiaPH, inicio">
+              <svg viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M48 48 H144 A64 64 0 0 0 208 112 V208 H48 Z" /></svg>
+              GestiaPH
+            </a>
+            <p>Software de administración de propiedad horizontal. Colombia.</p>
+          </div>
+          <div>
+            <h2>Producto</h2>
+            <ul>
+              <li><a href="#perfiles">Por perfil</a></li>
+              <li><a href="#modulos">Módulos</a></li>
+              <li><a href="#limites">Lo que no hace</a></li>
+            </ul>
+          </div>
+          <div>
+            <h2>Acceso</h2>
+            <ul>
+              <li><a href={portal}>Portal de la copropiedad</a></li>
+              <li><a href={`${portal}/cadastro`}>Crear cuenta</a></li>
+            </ul>
+          </div>
+        </div>
+        <p class="foot__legal">Texto interino en revisión jurídica. La información de esta página describe el estado actual del producto y puede cambiar.</p>
       </div>
     </footer>
+
+    <script is:inline>
+      (() => {
+        const list = document.querySelector('[role="tablist"]');
+        if (!list) return;
+        const tabs = Array.from(list.querySelectorAll('[role="tab"]'));
+        const select = (tab, focus) => {
+          for (const t of tabs) {
+            const on = t === tab;
+            t.setAttribute("aria-selected", String(on));
+            t.tabIndex = on ? 0 : -1;
+            document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+          }
+          if (focus) tab.focus();
+        };
+        list.addEventListener("click", (e) => {
+          const tab = e.target.closest('[role="tab"]');
+          if (tab) select(tab, false);
+        });
+        list.addEventListener("keydown", (e) => {
+          const i = tabs.indexOf(document.activeElement);
+          if (i < 0) return;
+          const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+          if (next === undefined) return;
+          e.preventDefault();
+          select(tabs[(next + tabs.length) % tabs.length], true);
+        });
+      })();
+    </script>
   </body>
 </html>
