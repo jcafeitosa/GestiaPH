@@ -1,0 +1,697 @@
+import { describe, expect, test } from "bun:test";
+import {
+  computeFundBalance,
+  type Fund,
+  FundsRuleError,
+  type FundsPolicy,
+  type FundsRuleCode,
+  type FundMovement,
+  planInflow,
+  planOutflow,
+  planReversal,
+  planTransfer,
+  reconcileMovement,
+  requiresApprovalRecord,
+  assertSpendingApproval,
+  summarizeFundMonth,
+} from "./funds.ts";
+
+const POLICY: FundsPolicy = {
+  spendingApprovalThreshold: 1_000_000n,
+  allowedApproverRoles: ["presidente", "secretario", "consejero"],
+  allowedReconcilerRoles: ["revisor_fiscal", "accountant"],
+};
+
+const CURRENCY = "COP";
+
+function makeFund(overrides: Partial<Fund> = {}): Fund {
+  return {
+    id: "f-imp",
+    coPropertyId: "cp-a",
+    kind: "imprevistos",
+    currency: CURRENCY,
+    status: "abierto",
+    openingBalance: 0n,
+    ...overrides,
+  };
+}
+
+/** Turns a draft into a persisted movement with a fixed id. */
+function persist(
+  draft: Omit<FundMovement, "id" | "reconciledByRole">,
+  id: string,
+): FundMovement {
+  return { ...draft, id, reconciledByRole: null };
+}
+
+function expectRuleError(fn: () => unknown, code: FundsRuleCode): void {
+  let caught: unknown = null;
+  try {
+    fn();
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(FundsRuleError);
+  if (caught instanceof FundsRuleError) expect(caught.code).toBe(code);
+}
+
+/** One inflow of 500_000 posted on 2026-10-05 by the tesorero, backed by acta A-1. */
+function inflowMovement(id = "m-in-1", amount = 500_000n): FundMovement {
+  return {
+    id,
+    coPropertyId: "cp-a",
+    fundId: "f-imp",
+    kind: "inflow",
+    amount,
+    sourceRef: `acta-${id}`,
+    transferId: null,
+    reversesId: null,
+    reason: null,
+    registeredByRole: "tesorero_consejo",
+    reconciledByRole: null,
+    postedOn: "2026-10-05",
+  };
+}
+
+describe("computeFundBalance", () => {
+  test("is opening balance plus the signed sum of movements", () => {
+    const fund = makeFund({ openingBalance: 100_000n });
+    const movements: FundMovement[] = [
+      inflowMovement("m1", 500_000n),
+      { ...inflowMovement("m2"), id: "m2", kind: "outflow", amount: -200_000n, sourceRef: "ap-2" },
+    ];
+    expect(computeFundBalance(fund, movements)).toBe(400_000n);
+  });
+
+  test("ignores movements of other funds", () => {
+    const fund = makeFund();
+    const other = { ...inflowMovement("m-other"), fundId: "f-extra" };
+    expect(computeFundBalance(fund, [inflowMovement(), other])).toBe(500_000n);
+  });
+
+  test("an empty ledger returns the opening balance", () => {
+    expect(computeFundBalance(makeFund({ openingBalance: 7n }), [])).toBe(7n);
+  });
+
+  test("rejects a movement that belongs to another coproperty (tenant isolation)", () => {
+    const leaked = { ...inflowMovement(), coPropertyId: "cp-b" };
+    expectRuleError(() => computeFundBalance(makeFund(), [leaked]), "tenant_mismatch");
+  });
+
+  test("rejects a persisted ledger whose balance would be negative", () => {
+    const outflow = { ...inflowMovement("m-out"), kind: "outflow" as const, amount: -1n };
+    expectRuleError(() => computeFundBalance(makeFund(), [outflow]), "ledger_inconsistent");
+  });
+
+  test("rejects duplicate movement ids", () => {
+    const movements = [inflowMovement("dup"), inflowMovement("dup")];
+    expectRuleError(() => computeFundBalance(makeFund(), movements), "ledger_inconsistent");
+  });
+
+  test("rejects zero amounts and sign that contradicts the kind", () => {
+    expectRuleError(
+      () => computeFundBalance(makeFund(), [inflowMovement("z", 0n)]),
+      "invalid_input",
+    );
+    const wrongSign = { ...inflowMovement("w"), amount: -5n };
+    expectRuleError(() => computeFundBalance(makeFund(), [wrongSign]), "invalid_input");
+  });
+
+  test("rejects a movement with a calendar-invalid date", () => {
+    const bad = { ...inflowMovement("d"), postedOn: "2026-02-31" };
+    expectRuleError(() => computeFundBalance(makeFund(), [bad]), "invalid_date");
+  });
+
+  test("rejects a non-bigint amount (no float money)", () => {
+    const floaty = { ...inflowMovement("f"), amount: 5.5 as unknown as bigint };
+    expectRuleError(() => computeFundBalance(makeFund(), [floaty]), "invalid_input");
+  });
+
+  test("rejects a currency that is not a 3-letter uppercase ISO code", () => {
+    for (const currency of ["cop", "COPX", "", "C0P"]) {
+      expectRuleError(() => computeFundBalance(makeFund({ currency }), []), "invalid_input");
+    }
+  });
+
+  test("accepts the currency injected by the caller, not only COP", () => {
+    expect(computeFundBalance(makeFund({ currency: "USD", openingBalance: 3n }), [])).toBe(3n);
+  });
+
+  test("rejects a negative opening balance and an unknown fund kind", () => {
+    expectRuleError(() => computeFundBalance(makeFund({ openingBalance: -1n }), []), "invalid_input");
+    expectRuleError(
+      () => computeFundBalance(makeFund({ kind: "reserva" as unknown as Fund["kind"] }), []),
+      "invalid_input",
+    );
+  });
+});
+
+describe("calendar dates (YYYY-MM-DD only)", () => {
+  test("rejects 2026-02-31, 2025-02-29, month 13 and malformed input", () => {
+    const withDate = (postedOn: string) => ({ ...inflowMovement("x"), postedOn });
+    for (const postedOn of ["2026-02-31", "2025-02-29", "2026-13-01", "2026-1-1", "26-10-05"]) {
+      expectRuleError(() => computeFundBalance(makeFund(), [withDate(postedOn)]), "invalid_date");
+    }
+  });
+
+  test("accepts 2028-02-29 (leap day)", () => {
+    const leap = { ...inflowMovement("leap"), postedOn: "2028-02-29" };
+    expect(computeFundBalance(makeFund(), [leap])).toBe(500_000n);
+  });
+});
+
+describe("planInflow (RN-1: authorizing record mandatory)", () => {
+  test("creates a positive inflow tied to the acta", () => {
+    const draft = planInflow({
+      fund: makeFund(),
+      movements: [],
+      amount: 300_000n,
+      sourceRef: "acta-M10-2026-07",
+      registeredByRole: "tesorero_consejo",
+      postedOn: "2026-10-05",
+    });
+    expect(draft.kind).toBe("inflow");
+    expect(draft.amount).toBe(300_000n);
+    expect(draft.sourceRef).toBe("acta-M10-2026-07");
+    expect(draft.coPropertyId).toBe("cp-a");
+    expect(draft.fundId).toBe("f-imp");
+  });
+
+  test("rejects a missing, null or blank source (409 source_required)", () => {
+    for (const sourceRef of [null, "", "   "]) {
+      expectRuleError(
+        () =>
+          planInflow({
+            fund: makeFund(),
+            movements: [],
+            amount: 1n,
+            sourceRef,
+            registeredByRole: "tesorero_consejo",
+            postedOn: "2026-10-05",
+          }),
+        "source_required",
+      );
+    }
+  });
+
+  test("rejects a source already used in the same coproperty, allows it in another", () => {
+    const movements = [inflowMovement("m-1")];
+    const input = {
+      fund: makeFund(),
+      movements,
+      amount: 1n,
+      sourceRef: "acta-m-1",
+      registeredByRole: "tesorero_consejo",
+      postedOn: "2026-10-05",
+    };
+    expectRuleError(() => planInflow(input), "source_already_used");
+    // Uniqueness is per coproperty: the other coproperty has its own ledger.
+    expect(() =>
+      planInflow({ ...input, fund: makeFund({ coPropertyId: "cp-b" }), movements: [] }),
+    ).not.toThrow();
+  });
+
+  test("rejects zero and negative amounts", () => {
+    for (const amount of [0n, -10n]) {
+      expectRuleError(
+        () =>
+          planInflow({
+            fund: makeFund(),
+            movements: [],
+            amount,
+            sourceRef: "acta-z",
+            registeredByRole: "tesorero_consejo",
+            postedOn: "2026-10-05",
+          }),
+        "invalid_input",
+      );
+    }
+  });
+
+  test("rejects a closed fund", () => {
+    expectRuleError(
+      () =>
+        planInflow({
+          fund: makeFund({ status: "cerrado" }),
+          movements: [],
+          amount: 1n,
+          sourceRef: "acta-c",
+          registeredByRole: "tesorero_consejo",
+          postedOn: "2026-10-05",
+        }),
+      "fund_closed",
+    );
+  });
+});
+
+describe("planOutflow (RN-5: no overdraft, dual approval, spending threshold)", () => {
+  const fund = makeFund();
+  const movements = [inflowMovement("m-1", 500_000n)];
+
+  function outflowInput(overrides: Partial<Parameters<typeof planOutflow>[0]> = {}) {
+    return {
+      fund,
+      movements,
+      amount: 200_000n,
+      approvalRecordId: null,
+      approverRoles: ["presidente", "consejero"],
+      registeredByRole: "tesorero_consejo",
+      postedOn: "2026-11-01",
+      policy: POLICY,
+      ...overrides,
+    };
+  }
+
+  test("creates a negative outflow when dual approval is present", () => {
+    const draft = planOutflow(outflowInput());
+    expect(draft.kind).toBe("outflow");
+    expect(draft.amount).toBe(-200_000n);
+  });
+
+  test("allows withdrawing exactly the balance and rejects one unit more", () => {
+    expect(planOutflow(outflowInput({ amount: 500_000n })).amount).toBe(-500_000n);
+    expectRuleError(
+      () => planOutflow(outflowInput({ amount: 500_001n })),
+      "insufficient_balance",
+    );
+  });
+
+  test("needs two distinct approving roles", () => {
+    expectRuleError(
+      () => planOutflow(outflowInput({ approverRoles: ["presidente"] })),
+      "dual_approval_required",
+    );
+    expectRuleError(
+      () => planOutflow(outflowInput({ approverRoles: ["presidente", " presidente "] })),
+      "dual_approval_required",
+    );
+  });
+
+  test("rejects a role that is not allowed to approve", () => {
+    expectRuleError(
+      () => planOutflow(outflowInput({ approverRoles: ["presidente", "tesorero_consejo"] })),
+      "forbidden_role",
+    );
+  });
+
+  test("the registrant cannot approve its own outflow", () => {
+    const policy: FundsPolicy = {
+      ...POLICY,
+      allowedApproverRoles: [...POLICY.allowedApproverRoles, "tesorero_consejo"],
+    };
+    expectRuleError(
+      () =>
+        planOutflow(
+          outflowInput({ approverRoles: ["presidente", "tesorero_consejo"], policy }),
+        ),
+      "dual_approval_required",
+    );
+  });
+
+  test("above the council threshold an approval record id is mandatory", () => {
+    const big = { ...movements[0], amount: 2_000_000n } as FundMovement;
+    const bigMovements = [big];
+    expectRuleError(
+      () => planOutflow(outflowInput({ movements: bigMovements, amount: 1_000_001n })),
+      "approval_record_required",
+    );
+    const draft = planOutflow(
+      outflowInput({
+        movements: bigMovements,
+        amount: 1_000_001n,
+        approvalRecordId: "approval-42",
+      }),
+    );
+    expect(draft.sourceRef).toBe("approval-42");
+  });
+
+  test("at exactly the threshold no approval record id is needed", () => {
+    const draft = planOutflow(
+      outflowInput({ movements: [{ ...movements[0], amount: 2_000_000n } as FundMovement], amount: 1_000_000n }),
+    );
+    expect(draft.amount).toBe(-1_000_000n);
+  });
+
+  test("the same approval record cannot authorize two outflows", () => {
+    const first = persist({ ...planOutflow(outflowInput({ approvalRecordId: "approval-9", amount: 1n })), postedOn: "2026-11-01" }, "m-out-1");
+    expectRuleError(
+      () =>
+        planOutflow(
+          outflowInput({ approvalRecordId: "approval-9", movements: [...movements, first] }),
+        ),
+      "source_already_used",
+    );
+  });
+
+  test("rejects a closed fund", () => {
+    expectRuleError(
+      () => planOutflow(outflowInput({ fund: makeFund({ status: "cerrado" }) })),
+      "fund_closed",
+    );
+  });
+});
+
+describe("spending approval threshold", () => {
+  test("requiresApprovalRecord is strictly above the threshold", () => {
+    expect(requiresApprovalRecord(100n, 100n)).toBe(false);
+    expect(requiresApprovalRecord(101n, 100n)).toBe(true);
+  });
+
+  test("rejects a negative threshold and a non-positive amount", () => {
+    expectRuleError(() => requiresApprovalRecord(1n, -1n), "invalid_input");
+    expectRuleError(() => requiresApprovalRecord(0n, 1n), "invalid_input");
+  });
+
+  test("assertSpendingApproval accepts a non-blank record id above threshold", () => {
+    expect(() =>
+      assertSpendingApproval({ amount: 5n, threshold: 1n, approvalRecordId: "a-1" }),
+    ).not.toThrow();
+    expectRuleError(
+      () => assertSpendingApproval({ amount: 5n, threshold: 1n, approvalRecordId: " " }),
+      "approval_record_required",
+    );
+  });
+});
+
+describe("planReversal (RN-3: reason, distinct role, dual approval, no overdraft)", () => {
+  const fund = makeFund();
+  const original = inflowMovement("m-orig", 500_000n);
+
+  function reversalInput(overrides: Partial<Parameters<typeof planReversal>[0]> = {}) {
+    return {
+      fund,
+      movements: [original],
+      original,
+      reason: "  cotización duplicada  ",
+      approverRoles: ["presidente", "secretario"],
+      registeredByRole: "presidente",
+      postedOn: "2026-10-20",
+      policy: POLICY,
+      ...overrides,
+    };
+  }
+
+  test("reverses by an opposite movement that references the original", () => {
+    const draft = planReversal(reversalInput());
+    expect(draft.kind).toBe("reversal");
+    expect(draft.amount).toBe(-500_000n);
+    expect(draft.reversesId).toBe("m-orig");
+    expect(draft.reason).toBe("cotización duplicada");
+  });
+
+  test("requires a non-blank reason", () => {
+    expectRuleError(() => planReversal(reversalInput({ reason: "   " })), "reason_required");
+  });
+
+  test("the requesting role must be one of the approving roles", () => {
+    expectRuleError(
+      () => planReversal(reversalInput({ approverRoles: ["presidente", "secretario"], registeredByRole: "consejero" })),
+      "dual_approval_required",
+    );
+  });
+
+  test("the original registrant's role cannot approve the reversal (409 dual_approval_required)", () => {
+    const policy: FundsPolicy = {
+      ...POLICY,
+      allowedApproverRoles: [...POLICY.allowedApproverRoles, "tesorero_consejo"],
+    };
+    expectRuleError(
+      () =>
+        planReversal(
+          reversalInput({
+            approverRoles: ["tesorero_consejo", "presidente"],
+            registeredByRole: "tesorero_consejo",
+            policy,
+          }),
+        ),
+      "dual_approval_required",
+    );
+  });
+
+  test("a movement can be reversed only once", () => {
+    const reversal = persist(planReversal(reversalInput()), "m-rev");
+    expectRuleError(
+      () => planReversal(reversalInput({ movements: [original, reversal] })),
+      "already_reversed",
+    );
+  });
+
+  test("reversals and transfer legs cannot be reversed", () => {
+    const reversal = persist(planReversal(reversalInput()), "m-rev");
+    expectRuleError(
+      () =>
+        planReversal(
+          reversalInput({ original: reversal, movements: [original, reversal] }),
+        ),
+      "not_reversible",
+    );
+    const leg = { ...original, id: "m-leg", kind: "transfer_in" as const, transferId: "t-1", sourceRef: null };
+    expectRuleError(
+      () => planReversal(reversalInput({ original: leg, movements: [leg] })),
+      "not_reversible",
+    );
+  });
+
+  test("an original that is not in the ledger is rejected", () => {
+    expectRuleError(
+      () => planReversal(reversalInput({ movements: [] })),
+      "invalid_input",
+    );
+  });
+
+  test("a reversal that would overdraw the fund is rejected", () => {
+    const spent = persist(
+      {
+        coPropertyId: "cp-a",
+        fundId: "f-imp",
+        kind: "outflow",
+        amount: -400_000n,
+        sourceRef: "approval-spend",
+        transferId: null,
+        reversesId: null,
+        reason: null,
+        registeredByRole: "tesorero_consejo",
+        postedOn: "2026-10-10",
+      },
+      "m-spent",
+    );
+    expectRuleError(
+      () => planReversal(reversalInput({ movements: [original, spent] })),
+      "insufficient_balance",
+    );
+  });
+});
+
+describe("planTransfer (balanced, reason, authorizing record, no overdraft)", () => {
+  const source = makeFund({ id: "f-imp", kind: "imprevistos" });
+  const destination = makeFund({ id: "f-ext", kind: "extraordinario" });
+  const seed = inflowMovement("m-seed", 900_000n);
+
+  function transferInput(overrides: Partial<Parameters<typeof planTransfer>[0]> = {}) {
+    return {
+      sourceFund: source,
+      destinationFund: destination,
+      movements: [seed],
+      amount: 250_000n,
+      reason: "cubrir cotización extraordinaria",
+      authorizingRecordId: "acta-M10-T-1",
+      transferId: "tr-1",
+      approverRoles: ["presidente", "consejero"],
+      registeredByRole: "tesorero_consejo",
+      postedOn: "2026-11-02",
+      policy: POLICY,
+      ...overrides,
+    };
+  }
+
+  test("produces one debit and one credit of the same amount, linked by transferId", () => {
+    const plan = planTransfer(transferInput());
+    expect(plan.debit.amount + plan.credit.amount).toBe(0n);
+    expect(plan.debit.amount).toBe(-250_000n);
+    expect(plan.credit.amount).toBe(250_000n);
+    expect(plan.debit.fundId).toBe("f-imp");
+    expect(plan.credit.fundId).toBe("f-ext");
+    expect(plan.debit.transferId).toBe("tr-1");
+    expect(plan.credit.transferId).toBe("tr-1");
+    expect(plan.debit.kind).toBe("transfer_out");
+    expect(plan.credit.kind).toBe("transfer_in");
+  });
+
+  test("the authorizing record sits on the debit only, so it is not used twice", () => {
+    const plan = planTransfer(transferInput());
+    expect(plan.debit.sourceRef).toBe("acta-M10-T-1");
+    expect(plan.credit.sourceRef).toBeNull();
+  });
+
+  test("rejects a transfer to the same fund", () => {
+    expectRuleError(() => planTransfer(transferInput({ destinationFund: source })), "same_fund");
+  });
+
+  test("rejects funds from different coproperties", () => {
+    expectRuleError(
+      () => planTransfer(transferInput({ destinationFund: makeFund({ id: "f-ext", coPropertyId: "cp-b", kind: "extraordinario" }) })),
+      "tenant_mismatch",
+    );
+  });
+
+  test("rejects funds in different currencies", () => {
+    expectRuleError(
+      () => planTransfer(transferInput({ destinationFund: makeFund({ id: "f-ext", currency: "USD", kind: "extraordinario" }) })),
+      "currency_mismatch",
+    );
+  });
+
+  test("requires a reason and an authorizing record", () => {
+    expectRuleError(() => planTransfer(transferInput({ reason: " " })), "reason_required");
+    expectRuleError(
+      () => planTransfer(transferInput({ authorizingRecordId: "" })),
+      "approval_record_required",
+    );
+  });
+
+  test("requires dual approval", () => {
+    expectRuleError(
+      () => planTransfer(transferInput({ approverRoles: ["presidente"] })),
+      "dual_approval_required",
+    );
+  });
+
+  test("cannot overdraw the source fund", () => {
+    expectRuleError(
+      () => planTransfer(transferInput({ amount: 900_001n })),
+      "insufficient_balance",
+    );
+  });
+
+  test("rejects a closed source or destination fund", () => {
+    expectRuleError(
+      () => planTransfer(transferInput({ destinationFund: makeFund({ id: "f-ext", kind: "extraordinario", status: "cerrado" }) })),
+      "fund_closed",
+    );
+    expectRuleError(
+      () => planTransfer(transferInput({ sourceFund: makeFund({ status: "cerrado" }) })),
+      "fund_closed",
+    );
+  });
+
+  test("rejects zero amounts and blank transfer ids", () => {
+    expectRuleError(() => planTransfer(transferInput({ amount: 0n })), "invalid_input");
+    expectRuleError(() => planTransfer(transferInput({ transferId: " " })), "invalid_input");
+  });
+});
+
+describe("reconcileMovement (RN-4: distinct role from the registrant)", () => {
+  const movement = persist(
+    {
+      coPropertyId: "cp-a",
+      fundId: "f-imp",
+      kind: "inflow",
+      amount: 10n,
+      sourceRef: "acta-r",
+      transferId: null,
+      reversesId: null,
+      reason: null,
+      registeredByRole: "tesorero_consejo",
+      postedOn: "2026-10-05",
+    },
+    "m-rec",
+  );
+
+  test("an allowed reconciler sets reconciledByRole and returns a new object", () => {
+    const reconciled = reconcileMovement({ movement, reconcilerRole: "revisor_fiscal", policy: POLICY });
+    expect(reconciled.reconciledByRole).toBe("revisor_fiscal");
+    expect(movement.reconciledByRole).toBeNull();
+  });
+
+  test("the registrant cannot reconcile its own movement (409 same_role_as_registrant)", () => {
+    const policy: FundsPolicy = {
+      ...POLICY,
+      allowedReconcilerRoles: [...POLICY.allowedReconcilerRoles, "tesorero_consejo"],
+    };
+    expectRuleError(
+      () => reconcileMovement({ movement, reconcilerRole: "tesorero_consejo", policy }),
+      "same_role_as_registrant",
+    );
+  });
+
+  test("a role outside the reconciler list is forbidden", () => {
+    expectRuleError(
+      () => reconcileMovement({ movement, reconcilerRole: "presidente", policy: POLICY }),
+      "forbidden_role",
+    );
+  });
+
+  test("a movement is reconciled only once", () => {
+    const done = { ...movement, reconciledByRole: "accountant" };
+    expectRuleError(
+      () => reconcileMovement({ movement: done, reconcilerRole: "revisor_fiscal", policy: POLICY }),
+      "already_reconciled",
+    );
+  });
+});
+
+describe("summarizeFundMonth (must reconcile with movements)", () => {
+  const fund = makeFund({ openingBalance: 100_000n });
+  const movements: FundMovement[] = [
+    persist({ ...inflowMovement("x", 300_000n), postedOn: "2026-11-30" }, "m-nov-30"),
+    persist({ ...inflowMovement("x", 500_000n), postedOn: "2026-12-01" }, "m-dec-01"),
+    persist(
+      {
+        ...inflowMovement("x"),
+        kind: "outflow",
+        amount: -150_000n,
+        sourceRef: "approval-dec",
+        postedOn: "2026-12-15",
+      },
+      "m-dec-15",
+    ),
+    persist({ ...inflowMovement("x", 80_000n), postedOn: "2026-12-31" }, "m-dec-31"),
+    persist({ ...inflowMovement("x", 999n), postedOn: "2027-01-01" }, "m-jan-01"),
+  ];
+
+  test("opening, inflows, outflows and closing reconcile", () => {
+    const summary = summarizeFundMonth(fund, movements, "2026-12");
+    expect(summary.opening).toBe(400_000n);
+    expect(summary.inflows).toBe(580_000n);
+    expect(summary.outflows).toBe(-150_000n);
+    expect(summary.closing).toBe(830_000n);
+    expect(summary.movementCount).toBe(3);
+  });
+
+  test("closing equals the balance computed from all movements through month end", () => {
+    const summary = summarizeFundMonth(fund, movements, "2026-12");
+    expect(summary.closing).toBe(
+      computeFundBalance(fund, movements.filter((m) => m.postedOn <= "2026-12-31")),
+    );
+  });
+
+  test("month boundaries: first day included, last day included, next month excluded", () => {
+    expect(summarizeFundMonth(fund, movements, "2026-11").closing).toBe(400_000n);
+    expect(summarizeFundMonth(fund, movements, "2026-11").movementCount).toBe(1);
+  });
+
+  test("a month with no movements keeps opening equal to closing", () => {
+    const summary = summarizeFundMonth(fund, movements, "2026-09");
+    expect(summary.opening).toBe(100_000n);
+    expect(summary.closing).toBe(100_000n);
+    expect(summary.movementCount).toBe(0);
+  });
+
+  test("February of a leap year ends on the 29th", () => {
+    const leap = [persist({ ...inflowMovement("x", 5n), postedOn: "2028-02-29" }, "m-leap")];
+    const summary = summarizeFundMonth(makeFund(), leap, "2028-02");
+    expect(summary.inflows).toBe(5n);
+    expect(summarizeFundMonth(makeFund(), leap, "2028-03").opening).toBe(5n);
+  });
+
+  test("rejects malformed or out-of-range months", () => {
+    for (const month of ["2026-13", "2026-00", "2026-1", "2026-12-01", "abril"]) {
+      expectRuleError(() => summarizeFundMonth(fund, movements, month), "invalid_month");
+    }
+  });
+
+  test("an inconsistent ledger throws instead of summarizing", () => {
+    const broken = [persist({ ...inflowMovement("x", 1n), coPropertyId: "cp-b" }, "m-bad")];
+    expectRuleError(() => summarizeFundMonth(fund, broken, "2026-12"), "tenant_mismatch");
+  });
+});
