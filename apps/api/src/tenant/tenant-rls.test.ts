@@ -1,6 +1,6 @@
 // RLS isolation against a real Postgres. Runs only when TEST_DATABASE_URL is set and
 // migrations are applied (db/migrations/0001_tenant_rls.sql). Without it the suite is skipped.
-import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "./owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive, ownerTx } from "./owner-write.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
@@ -77,6 +77,9 @@ describe.skipIf(!enabled)("tenant RLS (Postgres)", () => {
       { id: coA, managementCompanyId: mcId, displayName: "A", countryCode: "CO" },
       { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
     ]);
+    // The guard derives the scope from an ACTIVE link (P0, 0092): without it findDbMembership fails closed.
+    await ownerLinkActive(coA, mcId);
+    await ownerLinkActive(coB, mcId);
     for (const row of [
       { userId: userA, copropertyId: coA, managementCompanyId: mcId, roles: ["copropietario"] },
       { userId: userB, copropertyId: coB, managementCompanyId: mcId, roles: ["copropietario"] },

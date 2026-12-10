@@ -337,6 +337,13 @@
       "when": 1798003700000,
       "tag": "0074_coproperty_management_link_birth",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1798005500000,
+      "tag": "0092_membership_active_link_scope",
+      "breakpoints": true
     }
   ]
 }

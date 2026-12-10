@@ -1,7 +1,7 @@
 // GET /v1/session/memberships in production mode (dev auth off). The flag is read once at module load,
 // so the app runs in a child process. The child replaces Better Auth's getSession; the membership rows
 // are real Postgres rows, so the suite is gated on TEST_DATABASE_URL like the other DB suites.
-import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "./owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive, ownerTx } from "./owner-write.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 import { resolve } from "node:path";
@@ -95,6 +95,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("GET /v1/session/memberships (pr
       { id: coB, managementCompanyId: mcId, displayName: "Conjunto Beta", countryCode: "EC" },
       { id: coOther, managementCompanyId: mcId, displayName: "Conjunto Ajeno", countryCode: "EC" },
     ]);
+    // The production guard grants the scope only through an ACTIVE link (P0, 0092).
+    for (const co of [coA, coB, coOther]) await ownerLinkActive(co, mcId);
     for (const row of [
       { userId: userTwo, copropertyId: coA, managementCompanyId: mcId, roles: ["copropietario"] },
       { userId: userTwo, copropertyId: coB, managementCompanyId: mcId, roles: ["admin_ph"] },

@@ -1,9 +1,9 @@
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { auth } from "../auth/auth.ts";
 import { coproperties, memberships, platformRoleGrants, user } from "../db/schema.ts";
 import { db } from "../db/client.ts";
 import { withTenantContext, withUserContext } from "./rls.ts";
-import { requireTenantContext } from "./guard.ts";
+import { findDbMembership, requireTenantContext } from "./guard.ts";
 import { withTenantRequest } from "./request-tx.ts";
 import {
   getActiveCoproperty,
@@ -156,14 +156,8 @@ async function handleSetActiveCopropertyFromSession(req: Request): Promise<Respo
   if (!parsed.success) return errorResponse("invalidCopropertyId");
   const copropertyId = parsed.data.coproperty_id;
 
-  const rows = await withUserContext(userId, (tx) =>
-    tx
-      .select({ managementCompanyId: memberships.managementCompanyId })
-      .from(memberships)
-      .where(and(eq(memberships.userId, userId), eq(memberships.copropertyId, copropertyId)))
-      .limit(1),
-  );
-  const membership = rows[0];
+  // Same scope rule as the tenant guard (P0, 0092): no ACTIVE coproperty_management link, no switch.
+  const membership = await findDbMembership(userId, copropertyId);
   if (!membership) return errorResponse("forbiddenCoproperty");
 
   const switchedAt = new Date();
