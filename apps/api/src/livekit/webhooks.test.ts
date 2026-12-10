@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { AccessToken } from "livekit-server-sdk";
-import { handleLiveKitWebhook, verifyWebhook } from "./webhooks.ts";
+import { handleLiveKitWebhook, verifyWebhook, webhookEventType, WEBHOOK_ACTOR } from "./webhooks.ts";
 import { LIVEKIT_CLIENT_OPTIONS } from "./config.ts";
 import { parseRoomName } from "./rooms.ts";
 
@@ -61,27 +61,44 @@ describe("verifyWebhook", () => {
 });
 
 describe("handleLiveKitWebhook", () => {
+  const noPersist = async () => "stored" as const;
   const req = (b: string, auth?: string) =>
     new Request("http://x/v1/livekit/webhook", { method: "POST", body: b, headers: auth ? { authorization: auth } : {} });
 
   test("503 when LiveKit is not configured", async () => {
-    expect((await handleLiveKitWebhook(req(body), null)).status).toBe(503);
+    expect((await handleLiveKitWebhook(req(body), null, noPersist)).status).toBe(503);
   });
 
   test("401 without a signature or with a wrong one", async () => {
-    expect((await handleLiveKitWebhook(req(body), config)).status).toBe(401);
-    expect((await handleLiveKitWebhook(req(body, await signedHeader(body, "other-secret-0123456789abcdefghijklmn")), config)).status).toBe(401);
+    expect((await handleLiveKitWebhook(req(body), config, noPersist)).status).toBe(401);
+    expect((await handleLiveKitWebhook(req(body, await signedHeader(body, "other-secret-0123456789abcdefghijklmn")), config, noPersist)).status).toBe(401);
   });
 
   test("401 when the body does not match the signed hash", async () => {
     const auth = await signedHeader(body);
-    expect((await handleLiveKitWebhook(req(body + " ", auth), config)).status).toBe(401);
+    expect((await handleLiveKitWebhook(req(body + " ", auth), config, noPersist)).status).toBe(401);
   });
 
   test("202 for a verified event of ours, 204 for a foreign room", async () => {
-    expect((await handleLiveKitWebhook(req(body, await signedHeader(body)), config)).status).toBe(202);
+    expect((await handleLiveKitWebhook(req(body, await signedHeader(body)), config, noPersist)).status).toBe(202);
     const foreign = JSON.stringify({ event: "room_started", room: { name: "random-room", sid: "RM_2" }, createdAt: 1 });
-    expect((await handleLiveKitWebhook(req(foreign, await signedHeader(foreign)), config)).status).toBe(204);
+    expect((await handleLiveKitWebhook(req(foreign, await signedHeader(foreign)), config, noPersist)).status).toBe(204);
+  });
+});
+
+describe("webhook persistence seam", () => {
+  const req = (b: string, auth: string) => new Request("http://x/v1/livekit/webhook", { method: "POST", body: b, headers: { authorization: auth } });
+
+  test("an unknown tenant is dropped with 204, a storage failure answers 500 so LiveKit retries", async () => {
+    const auth = await signedHeader(body);
+    expect((await handleLiveKitWebhook(req(body, auth), config, async () => "unknownTenant")).status).toBe(204);
+    expect((await handleLiveKitWebhook(req(body, auth), config, async () => { throw new Error("db down"); })).status).toBe(500);
+  });
+
+  test("only the listed room and egress events are stored, under call.room.<fact>.v1", () => {
+    expect(webhookEventType("room_started")).toBe("call.room.room_started.v1");
+    expect(webhookEventType("track_published")).toBeNull();
+    expect(WEBHOOK_ACTOR).toBe("system:livekit-webhook");
   });
 });
 
