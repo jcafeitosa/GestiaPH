@@ -98,3 +98,12 @@ Threads ativas verificadas em 2026-12-10 18:32Z: CTO, CMO, CISO, e as frentes F2
 2. Enviar ao CEO o item 1 a 5 acima, em resumo curto para brainstorm.
 3. Pedir ao coordenador a criação das threads de CFO e jurídico e o fechamento da duplicata de F4.
 4. Após cada PR de frente, conferir se a marca `[DECIDIDO-CEO]` foi aplicada e atualizar este registro.
+
+## Decisões do CEO de 2026-12-10 (pós-revisão) [DECIDIDO-CEO 2026-12-10, revogável]
+
+1. **Dinheiro** sempre em unidade menor inteira (`bigint`, centavos de COP, `amount_minor`). Reverte M14 D-5 e M13 D-4. M45 e M43 migram de `numeric`. Dono: CFO e frentes.
+2. **PII fora do payload do `event_store`:** o evento leva só referência; a PII vai para tabela própria com crypto-shredding por titular. CISO e CTO implementam antes de qualquer dado real.
+3. **Purga do `retention.ts`** desligada por feature flag até a revisão jurídica do Julio. O código pode existir.
+4. **Receita da plataforma** (ads, destaque, comissão) emitida pela GestiaPH, com NIT e conta Wompi próprios, separada da copropiedad por split de pagamento. CFO detalha. A assinatura do contrato Wompi é com o Julio.
+5. **G-TENANT** conta como cumprido depois do P0-1 do SRE (superusuário no `.env.example`). CTO alinha as specs.
+6. **Regra da recomendação aplicada** aos `pendente-ceo-sem-evidencia`, exceto 12 de confiança baixa (M4 D-10, M14 D-11, M34 D-8, M29 D-5 e D-12, M45 D-4, M5 D-14, M22 D-7, M53 D-KB-4 e D-KB-5, M27 D-3, M38 D-10), que ficam abertos para o CEO. Nas 29 linhas aplicadas, a classe no TSV passa a `decidida-ceo-spec` e o texto leva a marca. As frentes ainda devem espelhar a marca nas specs ao fechar cada D-n.
