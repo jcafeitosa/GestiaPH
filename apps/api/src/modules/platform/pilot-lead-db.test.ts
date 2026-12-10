@@ -1,0 +1,132 @@
+// M61 public pilot lead against Postgres: intake, dedupe, honeypot, rate limit, consent trail and RBAC.
+// Gated on TEST_DATABASE_URL.
+import { beforeAll, describe, expect, test } from "bun:test";
+import { sql } from "drizzle-orm";
+import { createApp } from "../../app.ts";
+import { db } from "../../db/client.ts";
+import { platformRoleGrants, user } from "../../db/schema.ts";
+
+const enabled = Boolean(process.env.TEST_DATABASE_URL);
+const RUN = crypto.randomUUID().slice(0, 8);
+
+describe.skipIf(!enabled)("M61 public pilot lead (Postgres)", () => {
+  const salesId = crypto.randomUUID();
+  const app = createApp();
+  const body = (over: Record<string, unknown> = {}) => ({
+    name: "Rosa Mena",
+    email: `piloto.${RUN}@admin.test`,
+    company: `Administraciones ${RUN}`,
+    coproperty_count: 8,
+    consent: true,
+    consent_text: "Autorizo el tratamiento de mis datos personales conforme a la Ley 1581 de 2012.",
+    consent_version: "2026-12",
+    ...over,
+  });
+  const post = (b: unknown, ip: string) =>
+    Promise.resolve(
+      app.handle(
+        new Request("http://localhost/v1/public/pilot-leads", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-real-ip": ip },
+          body: JSON.stringify(b),
+        }),
+      ),
+    );
+  const countLeads = async (email: string): Promise<number> =>
+    db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${salesId}, true)`);
+      await tx.execute(sql`SET LOCAL ROLE gestiaph_app`);
+      const rows = await tx.execute(sql`select count(*)::int as n from platform_lead where contact_email = ${email}`);
+      return Number((rows[0] as { n: number }).n);
+    });
+
+  beforeAll(async () => {
+    const now = new Date();
+    await db.insert(user).values({ id: salesId, name: "Ventas", email: `${salesId}@test.local`, emailVerified: true, twoFactorEnabled: true, createdAt: now, updatedAt: now });
+    await db.insert(platformRoleGrants).values({ userId: salesId, role: "platform_sales" });
+  });
+
+  test("stores an unassigned new lead with the consent trail and answers 202, with no session", async () => {
+    const b = body();
+    const res = await post(b, `10.1.0.${Math.floor(Math.random() * 200) + 1}`);
+    expect(res.status).toBe(202);
+    expect(await countLeads(b.email)).toBe(1);
+
+    const rows = await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${salesId}, true)`);
+      await tx.execute(sql`SET LOCAL ROLE gestiaph_app`);
+      return tx.execute(sql`
+        select l.stage, l.source, l.owner_id, c.consent_version, c.coproperty_count, length(c.ip_hash) as ip_len
+          from platform_lead l join platform_lead_consent c on c.lead_id = l.id
+         where l.contact_email = ${b.email}
+      `);
+    });
+    const row = rows[0] as { stage: string; source: string; owner_id: string | null; consent_version: string; coproperty_count: number; ip_len: number };
+    expect(row.stage).toBe("new");
+    expect(row.source).toBe("pilot_form");
+    expect(row.owner_id).toBeNull();
+    expect(row.consent_version).toBe("2026-12");
+    expect(row.coproperty_count).toBe(8);
+    expect(row.ip_len).toBe(64);
+  });
+
+  test("a duplicate answers 202 and does not create a second lead", async () => {
+    const b = body({ email: `dup.${RUN}@admin.test` });
+    expect((await post(b, "10.2.0.1")).status).toBe(202);
+    expect((await post(b, "10.2.0.2")).status).toBe(202);
+    expect(await countLeads(b.email)).toBe(1);
+  });
+
+  test("a filled honeypot answers 202 and stores nothing", async () => {
+    const b = body({ email: `bot.${RUN}@admin.test`, website: "http://spam.example" });
+    expect((await post(b, "10.3.0.1")).status).toBe(202);
+    expect(await countLeads(b.email)).toBe(0);
+  });
+
+  test("invalid input is 422 and stores nothing", async () => {
+    const b = body({ email: `bad.${RUN}@admin.test`, consent: false });
+    const res = await post(b, "10.4.0.1");
+    expect(res.status).toBe(422);
+    expect(await countLeads(b.email)).toBe(0);
+  });
+
+  test("the sixth submission from one IP in an hour is 429", async () => {
+    const ip = `10.5.${Math.floor(Math.random() * 200) + 1}.9`;
+    for (let i = 0; i < 5; i += 1) {
+      expect((await post(body({ email: `rl${i}.${RUN}@admin.test` }), ip)).status).toBe(202);
+    }
+    const sixth = await post(body({ email: `rl5.${RUN}@admin.test` }), ip);
+    expect(sixth.status).toBe(429);
+    expect(sixth.headers.get("retry-after")).toBe("3600");
+    expect(await countLeads(`rl5.${RUN}@admin.test`)).toBe(0);
+  });
+
+  test("the intake path cannot write without the handler's marker or with other values", async () => {
+    const attempt = (mutate: string) =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`SET LOCAL ROLE gestiaph_app`);
+        if (mutate === "assigned") {
+          await tx.execute(sql`select set_config('app.platform_intake', 'pilot_form', true)`);
+          await tx.execute(sql`insert into platform_lead (company_name, contact_name, contact_email, source, stage, owner_id, country_code)
+            values ('Empresa X', 'Ana', ${`x1.${RUN}@a.test`}, 'pilot_form', 'new', ${salesId}, 'CO')`);
+        } else if (mutate === "won") {
+          await tx.execute(sql`select set_config('app.platform_intake', 'pilot_form', true)`);
+          await tx.execute(sql`insert into platform_lead (company_name, contact_name, contact_email, source, stage, owner_id, country_code)
+            values ('Empresa X', 'Ana', ${`x2.${RUN}@a.test`}, 'pilot_form', 'won', null, 'CO')`);
+        } else {
+          await tx.execute(sql`insert into platform_lead (company_name, contact_name, contact_email, source, stage, owner_id, country_code)
+            values ('Empresa X', 'Ana', ${`x3.${RUN}@a.test`}, 'pilot_form', 'new', null, 'CO')`);
+        }
+      });
+    for (const m of ["assigned", "won", "nomarker"]) await expect(attempt(m)).rejects.toThrow();
+  });
+
+  test("the consent trail is append-only", async () => {
+    await expect(
+      db.transaction(async (tx) => {
+        await tx.execute(sql`select set_config('app.user_id', ${salesId}, true)`);
+        await tx.execute(sql`update platform_lead_consent set consent_version = 'x'`);
+      }),
+    ).rejects.toThrow();
+  });
+});

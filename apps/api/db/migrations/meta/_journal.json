@@ -323,6 +323,13 @@
       "when": 1798001400000,
       "tag": "0051_edge_device_registry",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798002400000,
+      "tag": "0072_platform_pilot_lead_intake",
+      "breakpoints": true
     }
   ]
 }

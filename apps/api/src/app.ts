@@ -65,6 +65,7 @@ import {
   handleListPlatformCoproperties,
   handleStartSupportSession,
 } from "./modules/platform/handlers.ts";
+import { handlePilotLead } from "./modules/platform/pilot-lead.ts";
 import { handleComplianceSupportSessions } from "./modules/platform/compliance.ts";
 import {
   handleGetClient,
@@ -362,6 +363,7 @@ export function createApp() {
     .post("/v1/platform/support-sessions", async ({ request }) =>
       handleStartSupportSession(request),
     )
+    .post("/v1/public/pilot-leads", async ({ request }) => handlePilotLead(request))
     .get("/v1/public/vendor-bids/:token", ({ params }) =>
       handlePublicVendorBid(params.token),
     )
