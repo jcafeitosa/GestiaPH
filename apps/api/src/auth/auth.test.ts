@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { user } from "../db/schema.ts";
+import { env } from "../env.ts";
 import { createAuth } from "./auth.ts";
 import { createOutboxSender, type OutgoingEmail } from "./email-sender.ts";
 
@@ -122,10 +123,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("e-mail verification and passwor
     await auth.api.signUpEmail({ body: { email: resetEmail, password, name: "Recuperación" } });
     await db.update(user).set({ emailVerified: true }).where(eq(user.email, resetEmail));
 
-    knownResetResponse = await auth.api.requestPasswordReset({ body: { email: resetEmail } });
+    knownResetResponse = await auth.api.requestPasswordReset({
+      body: { email: resetEmail, redirectTo: `${env.WEB_ORIGIN}/restablecer` },
+    });
 
+    // Better Auth mails its own reset URL; it redirects to the web page with ?token= (see recovery-mfa.test.ts).
     const [message] = await waitForMail(resetEmail, (m) => m.resetUrl !== undefined);
-    expect(message?.resetUrl).toContain("/restablecer?token=");
+    expect(message?.resetUrl).toStartWith(`${env.BETTER_AUTH_URL}/api/auth/reset-password/`);
   });
 
   test("password reset answers the same for an unknown address and sends nothing", async () => {
@@ -139,7 +143,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("e-mail verification and passwor
   test("a valid reset token sets the new password; the old password stops working", async () => {
     const newPassword = "clave-nueva-456-xyz";
     const [message] = await waitForMail(resetEmail, (m) => m.resetUrl !== undefined);
-    const token = new URL(message?.resetUrl ?? "").searchParams.get("token") ?? "";
+    const token = new URL(message?.resetUrl ?? "").pathname.split("/").at(-1) ?? "";
     expect(token).not.toBe("");
 
     await auth.api.resetPassword({ body: { newPassword, token } });
