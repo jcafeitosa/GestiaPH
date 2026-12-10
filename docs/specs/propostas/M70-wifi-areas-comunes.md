@@ -334,3 +334,18 @@ Pedido de Julio Cezar (2026-12-10, revogável por ele). Quando uma área comum (
 - [D-9] Buffers padrão de antes e depois da reserva.
 - [D-10] SSID próprio de evento quando o equipamento não restringe por SSID ou AP.
 - [D-11] Regeneração e revisão da senha de evento pelo residente.
+
+---
+
+## 17. Fatia 2 implementada: autorização por rlm_rest
+
+- **Endpoint interno**: `POST /v1/internal/radius/:coproperty_id/authorize`. O `coproperty_id` vem da URL, que o FreeRADIUS gera a partir da configuração do NAS. O cuerpo não define o tenant.
+- **Autenticação do chamador**: cabeçalho `x-radius-shared-secret`, comparado em tempo constante contra `RADIUS_REST_SECRET` (mínimo 32 caracteres). Sem o segredo, a rota recusa antes de tocar a base.
+- **Verificação**: a senha é conferida contra o hash bcrypt da credencial ativa daquela copropiedad. Usuário inexistente gasta o mesmo tempo de verificação e recebe a mesma recusa.
+- **Resposta**: `200` com `control.Auth-Type = Accept`, ou `401` com `Reject`. A senha nunca entra em log.
+- **Por que sem busca cross-tenant**: a tabela de NAS não é consultada na autorização. O mapeamento NAS → copropiedad fica na configuração gerada pela plataforma (fatia 2b), o que mantém o RLS forçado em toda consulta.
+
+Limites desta fatia:
+- O daemon FreeRADIUS ainda não está ligado a este endpoint. A configuração `rlm_rest` por NAS é o próximo passo e precisa do perfil `wifi-lab` para validação ponta a ponta.
+- O segredo é único para todos os NAS. Segredo por NAS entra com a configuração de equipamentos.
+- A consulta usa identidade de sistema `radius-system` sem `management_company_id`. Antes de produção, isso deve virar um papel de serviço dedicado, com teste de RLS próprio.

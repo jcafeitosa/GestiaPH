@@ -122,6 +122,7 @@ import {
   handleListWifiCredentials,
   handleRevokeWifiCredential,
 } from "./modules/wifi/handlers.ts";
+import { handleRadiusAuthorize } from "./modules/wifi/radius-handlers.ts";
 
 const wompiConfig = getWompiConfig();
 
@@ -304,6 +305,9 @@ export function createApp() {
     )
     .delete("/v1/wifi/credentials/:id", async ({ request, params }) =>
       runInRequestTx(() => handleRevokeWifiCredential(request, params.id)),
+    )
+    .post("/v1/internal/radius/:coproperty_id/authorize", async ({ request, params }) =>
+      runInRequestTx(() => handleRadiusAuthorize(request, params.coproperty_id)),
     )
     .get("/v1/wifi/guest-password", async ({ request }) => runInRequestTx(() => handleGuestPasswordWidget(request)))
     .get("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleListOncallContacts(request)))
