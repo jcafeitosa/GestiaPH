@@ -41,10 +41,14 @@ describe.skipIf(!enabled)("platform_compliance and platform_finance (Postgres)",
     ]);
     await db.insert(managementCompanies).values({ id: mcId, legalName: "Compliance L0 test" });
     await db.insert(coproperties).values({ id: coId, managementCompanyId: mcId, displayName: "Conjunto compliance", countryCode: "PE" });
-    await db.execute(sql`
-      insert into platform_support_session (operator_user_id, coproperty_id, reason, started_at, expires_at)
-      values (${operatorId}, ${coId}, 'Sesión registrada para revisión de cumplimiento', now(), now() + interval '1 hour')
-    `);
+    // The log is append-only and RLS-scoped: the insert must run as the operator who owns the row.
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
+      await tx.execute(sql`
+        insert into platform_support_session (operator_user_id, coproperty_id, reason, started_at, expires_at)
+        values (${operatorId}, ${coId}, 'Sesión registrada para revisión de cumplimiento', now(), now() + interval '1 hour')
+      `);
+    });
   });
 
   test("platform_compliance lists the support-session log with allowlisted fields only", async () => {
