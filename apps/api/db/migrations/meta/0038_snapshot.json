@@ -1,6 +1,6 @@
 {
-  "id": "f93e6112-3caf-49ca-97c0-75785c1cd85e",
-  "prevId": "81a0f639-c7c5-436c-8f86-7521d3098b87",
+  "id": "a8b7a4dd-4a81-4502-9aff-99de47ba23f4",
+  "prevId": "8f65771d-0b95-4e37-bbb2-e1c48e330144",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2435,6 +2435,177 @@
       },
       "isRLSEnabled": true
     },
+    "public.space_node": {
+      "name": "space_node",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "depth": {
+          "name": "depth",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sort": {
+          "name": "sort",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "space_node_sibling_code_unique": {
+          "name": "space_node_sibling_code_unique",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "coalesce(\"parent_id\", '00000000-0000-0000-0000-000000000000'::uuid)",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "space_node_coproperty_id_coproperties_id_fk": {
+          "name": "space_node_coproperty_id_coproperties_id_fk",
+          "tableFrom": "space_node",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "space_node_parent_coproperty_fk": {
+          "name": "space_node_parent_coproperty_fk",
+          "tableFrom": "space_node",
+          "tableTo": "space_node",
+          "columnsFrom": [
+            "coproperty_id",
+            "parent_id"
+          ],
+          "columnsTo": [
+            "coproperty_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "space_node_id_coproperty_unique": {
+          "name": "space_node_id_coproperty_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "coproperty_id"
+          ]
+        }
+      },
+      "policies": {
+        "space_node_tenant_isolation": {
+          "name": "space_node_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"space_node\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"space_node\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "space_node_kind_check": {
+          "name": "space_node_kind_check",
+          "value": "\"space_node\".\"kind\" in ('etapa', 'agrupacion', 'torre', 'bloque', 'manzana', 'sector', 'piso', 'nivel', 'zona')"
+        },
+        "space_node_depth_check": {
+          "name": "space_node_depth_check",
+          "value": "\"space_node\".\"depth\" between 1 and 6"
+        },
+        "space_node_code_check": {
+          "name": "space_node_code_check",
+          "value": "char_length(btrim(\"space_node\".\"code\")) between 1 and 40"
+        },
+        "space_node_name_check": {
+          "name": "space_node_name_check",
+          "value": "char_length(btrim(\"space_node\".\"name\")) between 1 and 200"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "public.unit_membership": {
       "name": "unit_membership",
       "schema": "",
@@ -2617,6 +2788,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "node_id": {
+          "name": "node_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "area_m2": {
           "name": "area_m2",
           "type": "numeric(10, 2)",
@@ -2651,6 +2828,21 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "unit_node_coproperty_fk": {
+          "name": "unit_node_coproperty_fk",
+          "tableFrom": "unit",
+          "tableTo": "space_node",
+          "columnsFrom": [
+            "coproperty_id",
+            "node_id"
+          ],
+          "columnsTo": [
+            "coproperty_id",
+            "id"
+          ],
+          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },
@@ -2688,7 +2880,7 @@
       "checkConstraints": {
         "unit_type_check": {
           "name": "unit_type_check",
-          "value": "\"unit\".\"unit_type\" in ('apartamento', 'local', 'parqueadero', 'deposito')"
+          "value": "\"unit\".\"unit_type\" in ('apartamento', 'casa', 'local', 'parqueadero', 'deposito')"
         }
       },
       "isRLSEnabled": true
