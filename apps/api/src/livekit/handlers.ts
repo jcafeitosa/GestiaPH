@@ -9,7 +9,7 @@ import { withTenantContext, type DbTx } from "../tenant/rls.ts";
 import { loadLiveKitConfig } from "./config.ts";
 import { buildRoomName, grantFor, isRoomKind, type RoomKind } from "./rooms.ts";
 import { mintJoinToken, MAX_TOKEN_TTL_SECONDS } from "./tokens.ts";
-import { isWalkieChannel } from "./walkie.ts";
+import { walkieChannels } from "../db/schema.ts";
 
 /** Roles that may start an intercom call from the portería side. Everyone else joins as a callee. */
 const CALLER_ROLES = ["porteria", "staff", "admin_ph"] as const;
@@ -80,9 +80,6 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
   if (typeof resourceId !== "string" || !isUuidV4(resourceId)) {
     return Response.json({ error: "invalidResourceId" }, { status: 422 });
   }
-  if (kind === "walkie" && !isWalkieChannel(resourceId)) {
-    return Response.json({ error: "channelNotFound" }, { status: 404 });
-  }
 
   const grant = grantFor(kind, ctxOrErr.roles);
   if (!grant) return Response.json({ error: "forbiddenRole" }, { status: 403 });
@@ -98,7 +95,14 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
       let roomResourceId: string;
       let countryCode: string;
       if (kind === "walkie") {
-        roomResourceId = resourceId.toLowerCase();
+        // The channel is a row of this coproperty (RLS): another coproperty's channel id resolves to nothing.
+        const [channel] = await tx
+          .select({ id: walkieChannels.id })
+          .from(walkieChannels)
+          .where(eq(walkieChannels.id, resourceId.toLowerCase()))
+          .limit(1);
+        if (!channel) return Response.json({ error: "channelNotFound" }, { status: 404 });
+        roomResourceId = channel.id;
         countryCode = "CO";
       } else {
         const unit = await findCallUnit(tx, resourceId);

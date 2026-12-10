@@ -1,20 +1,20 @@
 import { describe, expect, test } from "bun:test";
-import { isWalkieChannel, WALKIE_CHANNELS } from "./walkie.ts";
+import { DEFAULT_WALKIE_CHANNELS } from "./walkie.ts";
 import { buildRoomName, grantFor, isRoomKind, parseRoomName } from "./rooms.ts";
 
 const COPRO = "11111111-1111-4111-8111-111111111111";
+const CHANNEL = "a0000001-0000-4000-8000-000000000001";
 
-describe("walkie channels (M65 slice 10)", () => {
-  test("every fixed channel is a valid walkie room for a coproperty", () => {
-    for (const c of WALKIE_CHANNELS) {
-      expect(isWalkieChannel(c.id)).toBe(true);
-      const room = buildRoomName({ copropertyId: COPRO, kind: "walkie", resourceId: c.id });
-      expect(parseRoomName(room)).toEqual({ copropertyId: COPRO, kind: "walkie", resourceId: c.id });
-    }
+describe("walkie (M65 slice 10)", () => {
+  test("default channels have unique slugs and es-CO names", () => {
+    const slugs = DEFAULT_WALKIE_CHANNELS.map((c) => c.slug);
+    expect(new Set(slugs).size).toBe(slugs.length);
+    expect(DEFAULT_WALKIE_CHANNELS.find((c) => c.slug === "porteria")?.displayName).toBe("Portería");
   });
 
-  test("an unknown id is not a channel", () => {
-    expect(isWalkieChannel("99999999-9999-4999-8999-999999999999")).toBe(false);
+  test("a channel id forms a walkie room that parses back", () => {
+    const room = buildRoomName({ copropertyId: COPRO, kind: "walkie", resourceId: CHANNEL });
+    expect(parseRoomName(room)).toEqual({ copropertyId: COPRO, kind: "walkie", resourceId: CHANNEL });
   });
 
   test("walkie is a room kind", () => {
