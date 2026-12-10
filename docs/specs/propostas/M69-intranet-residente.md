@@ -1,0 +1,233 @@
+# M69 Intranet del residente por copropiedad: especificação técnica (proposta)
+
+Estado de preparação: `documentado` (proposta). Não é `pronto`: debate de 15 papéis pendente, decisões `D-n` pendentes e pareceres jurídicos marcados.
+Estado de evidência: `spec-only` para os itens novos. O shell de residente já existe em `apps/web` (ex.: `apps/web/src/locales/es-CO/residente.ts`), mas sem as features aqui descritas.
+Estende: M6 (comunicaciones), M1 (directorio), M7 (reservas), M14 (dashboards), M16 (documentos), M19 (IA y canales), M24 e M43 (proveedores), M27 e M30 (vitrina y catálogo de parceiros), M25 (convivencia), M32 (rendición y transparencia), M35 (finanzas), M51 (locación de espacios), M65 (LiveKit, intercom).
+Decisões de origem: pedido de Julio Cezar (2026-12-10), via coordenador como CEO delegado. **Todas as decisões deste documento são revogáveis por Julio.**
+Gates novos propostos: **G-INTRANET** (conteúdo publicado e permissões por rol), **G-REGLAMENTO-REGLAS** (regras de moderação configuráveis, ver seção 6), **G-CLASIFICADOS** (anúncios entre residentes, ver seção 4). Gates existentes que bloqueiam: G-TENANT, G-MARKETPLACE, G-ADS, G-IA, G-LEGAL-COMMS-HORARIO, G-MOBILE-STORE, G-PAY.
+
+---
+
+## 1. Escopo
+
+A intranet é a home autenticada do residente dentro de uma copropiedad. Cada copropiedad tem a sua; nada cruza entre copropiedades (`coproperty_id` em toda tabela e RLS, como no resto do produto).
+
+Entra (proposta):
+- **Información y utilidades:** novedades e comunicados (publicados pela administração), contactos útiles (portería, emergencias, administración, plantón), normas de convivencia vigentes, horarios de zonas comuns, documentos publicados (reglamento, actas aprobadas, presupuesto).
+- **Eventos y agendas:** calendário da copropiedad (asambleas, mantenimientos, reuniones, eventos sociales), reservas de zonas comuns (M7) e exportação ICS / integração com Google Calendar (M38).
+- **Transparencia y prestación de cuentas en tiempo real:** estado de cartera agregada, ejecución presupuestal, cierre mensual e fondos, a partir de M32 e M35, sempre com estado de publicação (`borrador`, `publicado`, `aprobado por asamblea`) e sem dados pessoais de outros residentes.
+- **Notificaciones:** in-app, e-mail e push (quando a app de residentes estiver em loja), com preferências por tipo. Todas as notificações administrativas seguem a janela de contato de M6 e de G-LEGAL-COMMS-HORARIO.
+- **Marketplace de prestadores cadastrados:** catálogo de prestadores com verificação documental e reseñas, sobre M24/M43 e M30 (seção 3).
+- **Clasificados:** (a) área exclusiva para venda e aluguel de apartamentos, restrita a residentes e proprietários da copropiedad; (b) área para venda de objetos e serviços entre residentes, habilitada só quando o reglamento permitir (seção 4).
+- **Demais serviços:** parqueadero (M56), paquetería (M4), intercom (M65), PQRS (M5), SAC (M33), convivência (M25), seguros (M26) e espaços ociosos (M51), todos como cartões de atalho da intranet.
+- **IA do dashboard do residente:** assistente com fontes (seção 8).
+
+Não entra:
+- Rede social aberta, feed de terceiros ou chat livre entre residentes sem moderação. Mensagens diretas entre residentes ficam fora desta fase.
+- Anúncios de terceiros não-prestadores (isso é M29, somente Capa C e G-ADS).
+- Perfil de residente visível a outros residentes além de nome e unidade quando o próprio residente autorizar.
+- Decisão automática de sanção, bloqueio de acesso ou cobrança a partir de qualquer conteúdo publicado (ver seção 6 e PA-138).
+
+Público: P-RES (residente, proprietário e arrendatário), P-CON (consejo), P-ADM (administração da copropiedad), P-ADM-EXT (administradora com mandato, somente leitura de agregados e moderação quando delegada), P-PRV (prestador cadastrado, somente o próprio perfil).
+
+Jurisdição: `CO`. Regras legais entram como dado (`jurisdiction_rule`, `country_code`), nunca como constante no código.
+
+---
+
+## 2. Bloqueios
+
+- G-TENANT: RLS com `FORCE` e teste cross-tenant em toda tabela nova (conteúdo, eventos, reseñas, anúncios, mensagens de moderação).
+- G-LEGAL-COMMS-HORARIO: janela de contato (PA-73 a PA-75) para notificações e avisos operativos.
+- G-MARKETPLACE e G-ADS: abertos (já citados em M27, M28, M29, M30).
+- G-IA: avaliação de risco, provedor e retenção antes de qualquer IA (seção 8).
+- G-MOBILE-STORE: push e app nativa dependem de privacidade e conta de demonstração para as lojas.
+- Ordem de dependência: M1 (unidades e roles) e M2 (RBAC) precisam estar estáveis para o recorte por rol.
+
+---
+
+## 3. Prestadores cadastrados: vetting e reseñas
+
+Base: M24 (proveedores, `vendors`), M43 (portal do prestador) e M30 (catálogo aprovado no app residente, modelo Capa B, sem revenue share nesta fase).
+
+Acrescentado por esta proposta:
+- **Verificação (vetting)** em camadas, com estado por documento: identidade e representante legal, RUT, certificado de existência ou matrícula mercantil, seguridad social e parafiscales quando aplicável, licencias específicas da categoria (ex.: técnicos com RETIE) e seguro de responsabilidade civil quando o reglamento exigir. A validação é registrada por revisor humano. O sistema não afirma certificação que não exista (PA-13, PA-21).
+- **Ficha pública** com categoria, área de atuação, documentos verificados (com data de validade), tarifas indicativas e garantias oferecidas (Ley 1480, art. 29 `[a verificar]` para informação ao consumidor).
+- **Reseñas** só de residentes que contrataram o prestador por um pedido registrado na copropiedad (registro de ordem ou reserva). Uma reseña por ordem. Texto e nota são moderados antes de publicar (seção 6). O prestador pode responder uma vez.
+- **Nota agregada** com contagem mínima (ex.: 5 reseñas) antes de exibir média, para evitar manipulação com poucos votos.
+- **Suspensão** por queixas repetidas, com vínculo opcional a M25 e registro de auditoria. Sem perda de dados de reseñas já publicadas sem decisão motivada.
+- **Comunicação do prestador:** qualquer contato comercial iniciado pelo prestador com residente é contato comercial da Ley 2300 (art. 5 `[a verificar]`) e segue as janelas de PA-74. Contato iniciado pelo residente não tem essa restrição.
+
+Riscos específicos: falsas reseñas, conflito de interesse do consejo com um prestador, e prestador que usa a base de residentes para venda. Mitigações: vínculo por ordem, bloqueio de prestador que tenha vínculo com membro do consejo sem declaração (campo de declaração de conflito, não decisão automática), e proibição de exportar lista de residentes.
+
+---
+
+## 4. Clasificados
+
+### 4.1 Venda e aluguel de apartamentos (área exclusiva)
+
+- Acesso restrito a residentes e proprietários da copropiedad. Visitantes externos não veem anúncios.
+- Anúncio vinculado a uma unidade (M1). O anunciante prova vínculo como proprietário ou mandatário (documento de tradição ou poder escrito, PA-81 para poder). Anúncio sem vínculo não publica.
+- Campos padronizados e proibidos: dados do locatário ou comprador anterior, fotos com rostos sem autorização (PA-51), dados do proprietário fora do canal de contato da intranet (o contato passa por mensagem mediada, sem telefone exposto por padrão).
+- Locação de curta duração (tipo Airbnb) é regulada pelo reglamento. Por padrão, a plataforma oferece a categoria "locação de longa duração" e só habilita "curta duração" se o reglamento ativar a regra `short_term_rental` (D-3). Ver PA-107 e PA-130 para tributação de locações `[a verificar]`.
+- A plataforma não intermedeia contrato de locação nem de compra e venda. Documento de contrato segue M16 e fica fora da intranet (PA-17 e PA-105 aplicam por analogia).
+- Lead comercial para administradora ou imobiliária externa só com consentimento expresso do anunciante (Ley 1581, PA-44 e PA-41).
+
+### 4.2 Venda de objetos e serviços entre residentes
+
+- Habilitada por copropiedad com a regra `internal_classifieds_enabled`, aprovada pela asamblea ou prevista no reglamento. Se a regra estiver desligada, a área não aparece.
+- Itens permitidos e proibidos vêm do reglamento como dado: ex.: sem comércio que gere ruído, sem atividade proibida no uso residencial, sem armazenamento de bens comuns (PA-106, PA-107).
+- Anúncio de serviço de residente com atividade comercial sujeita a registro de prestador (seção 3) quando a regra exigir.
+- Pagamento sempre fora da plataforma nesta fase. Não há custódia nem intermediação financeira (G-PAY não se aplica; ver seção 9).
+
+### 4.3 Outros anúncios
+
+Anúncios de prestadores fora do marketplace (M29) não entram. Locação de espaços ociosos das áreas comuns continua em M51 (PA-99 e PA-107 dão a receita ao conjunto).
+
+---
+
+## 5. Eventos, agendas e transparência em tempo real
+
+- **Eventos:** modelo de evento com `coproperty_id`, `space_node` (M67) quando houver local, visibilidade (`todos`, `rol`, `unidad`), RSVP opcional e exportação ICS. Asambleas vêm de M10 e mantêm o estado de convocatoria com 15 días calendario (PA-80) e não são editáveis após o envio.
+- **Reservas:** integração direta com M7, sem duplicar a regra de disponibilidade.
+- **Transparencia en tiempo real:** painéis agregados, alimentados por eventos de M35 (cierre mensual) e M32 (rendición). Cada indicador tem fonte, data de corte e estado (`preliminar` ou `aprobado`). Dados aprovados em asamblea são imutáveis e versionados. Sem dado individual de outro residente. Sem recalcular cifras de períodos fechados.
+- **Tempo real** significa atualização por evento assim que o cierre é publicado, não contabilidade em tempo real. A proposta não cria nova fonte contábil (PA-129: OFX ou CSV não são prova contábil por si).
+- **Prestación de cuentas:** a rendición anual segue Ley 675 (PA-09) e aprovação por mayoría simple (PA-79). A intranet mostra o estado de aprovação, não o substitui.
+
+---
+
+## 6. Moderação e regras do reglamento, por copropiedad
+
+Princípio: a copropiedad decide as regras, a plataforma aplica como dado. Nenhuma regra de moderação é fixa no código.
+
+Modelo:
+- Tabela `reglamento_rule` (por `coproperty_id`): `rule_key`, `scope` (`classifieds`, `marketplace`, `news`, `events`, `reviews`), `value` (booleano, lista ou limite), `source_clause` (referência ao artigo do reglamento), `approved_by_acta_id` (ancorada em acta aprovada por M36/M10), `vigente_desde`, `vigente_hasta`.
+- Regras aplicadas em três camadas: (1) **pré-publicação** (lista de palavras e categorias proibidas, dados pessoais detectados, limites de frequência); (2) **fila de revisão humana** para categorias sensíveis, reseñas com nota baixa e denúncias; (3) **revisão pós-publicação** por denúncia de residente, com prazo interno de resposta (SLA a definir, sem prazo legal, PA-26).
+- **Denúncia** por qualquer residente, com motivo em lista fechada. Denúncia gera registro em M5 (PA-28) e pode gerar caso em M25.
+- **Sanção** só pelo processo de convivência (M25), com descargos e decisão humana. A intranet nunca oculta conteúdo de forma definitiva sem revisão humana (PA-138). Ocultação preventiva é temporária, com registro e direito de resposta.
+- **Multas** só se o reglamento previr e nos limites da Ley 675 (PA-100: até 2 expensas por multa e 10 no total, art. 59 `[texto lido]`).
+- **Reforma de regras** que mudem o reglamento exige 70% (PA-79), e a intranet só aplica a regra depois de aprovada por acta.
+
+Papéis de moderação: admin da copropiedad (primário), consejo (apelação), administradora com mandato (delegável), nunca o prestador sobre seu próprio conteúdo.
+
+---
+
+## 7. Privacidade e Ley 1581
+
+Base: Ley 1581 de 2012 e Decreto 1377 de 2013. Texto lido em fontes verificadas, ver [resoluções provisórias](../../programa/resolucoes-juridicas-provisorias-2026-12-10.md).
+
+- **Finalidade e autorização prévia** para cada tipo de dado (PA-32, art. 4 b/c e art. 9). Uso de nome e unidade para publicar nas áreas da intranet tem finalidade declarada no aviso de privacidade.
+- **Minimização:** telefone, e-mail e número de documento não aparecem em listagens. O contato é mediado.
+- **Dados sensíveis** (menores, biometria, saúde, geolocalização precisa): fora desta proposta. Menores: sem perfil (PA-53). Localização de geofence para avisos de presença depende de G-DPA-GEO.
+- **Retenção:** conteúdo publicado pelo prazo de vigência e arquivo da copropiedad; reseñas enquanto o prestador estiver ativo mais o prazo de prescrição `[a verificar]`; logs de moderação conforme PA-31 (12 meses, sem prazo legal no texto) e PA-39 para conteúdo de IA (90 dias).
+- **Transferência:** processamento na Colômbia ou região adequada. Envio a provedor de IA fora do país exige autorização expressa do titular (PA-64, Ley 1581 art. 26), o que não se aplica por DPA sozinho.
+- **Direitos do titular:** consulta, correção e supressão pelo canal da intranet, com prazos da Ley 1581 `[a verificar]`.
+- **Imagens:** sem rostos de terceiros sem autorização (PA-51). Fotos de unidade em anúncio precisam de consentimento do titular da unidade.
+- **Aviso de privacidade e autorização** são textos de produto em es-CO, com revisão do asesor `[PENDENTE-ASESOR]`.
+
+Status jurídico desta seção: [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]. Itens marcados `[a verificar]` ainda não têm texto lido.
+
+---
+
+## 8. IA do dashboard do residente
+
+Escopo inicial (fase 5):
+- **Assistente com fontes:** responde perguntas sobre normas, horários, contactos, documentos publicados e calendário, sempre com citação do item de origem. Sem fonte, responde que não encontrou.
+- **Dados pessoais só do próprio residente**, filtrados por RLS no momento da consulta, com registro de uso.
+- **Resumo de actas e comunicados** com link para o texto aprovado. O texto aprovado prevalece sobre o resumo.
+- **Rascunho de PQRS** (M5) e de reseña, sempre revisado pelo residente antes de enviar.
+
+Proibido na IA da intranet:
+- Decisão individual de sanção, acesso, cobrança ou score (ver M58 e M25).
+- Perfilamento de residentes para venda ou publicidade.
+- Envio de conteúdo a provedor fora da Colômbia sem autorização expressa (PA-64).
+
+Condições técnicas: recuperação restrita por `coproperty_id` e pelo papel do usuário, índice de busca por copropiedad, sem treino de modelo com dados de residentes, avaliação de qualidade e de vazamento entre tenants antes de ativar. Gate G-IA e gate G-TENANT.
+
+---
+
+## 9. Monetização (opções para decisão)
+
+| Opção | Descrição | Risco principal | Recomendação |
+| --- | --- | --- | --- |
+| A. Add-on de intranet por copropiedad | Cobrança recorrente acima do plano base, por unidade ou por copropiedad. | Preço percebido frente ao plano. | **Recomendada primeiro.** Sem dependência de pagamentos. |
+| B. Taxa de listagem de prestador | Assinatura do prestador no catálogo, modelo Capa B de M30. | Captura de prestadores de baixa qualidade sem vetting. | **Recomendada** junto com seção 3. |
+| C. Comissão por transação de serviço | Percentual sobre contrato fechado via plataforma. | Intermediação financeira, DIAN e tratamento fiscal (PA-124, PA-130). | **Não nesta fase.** Depende de G-PAY e de parecer fiscal. |
+| D. Patrocínio de categoria | Destaque de prestador ou marca em categoria. | Publicidade e revenue split. Depende de M29 e G-ADS; receita de publicidade é do conjunto (PA-99). | **Não nesta fase.** |
+| E. Taxa de lead imobiliário | Cobrança à imobiliária por contato de anunciante. | Comissionamento e consentimento (seção 4.1). | **Não nesta fase.** |
+
+Regra comum: receita que venha de áreas comuns ou de publicidade ao conjunto precisa de acordo com a copropiedad. Revenue share e comissão seguem D-2 e D-3 do CFO, como em M30.
+
+---
+
+## 10. Rollout por fases
+
+| Fase | Entrega | Gates | Saída |
+| --- | --- | --- | --- |
+| 0. Validação | Protótipo clicável com 3 copropiedades-piloto, sem dados reais. Teste de permissões por rol e de moderação. | G-INTRANET | Entrevistas com consejo e admin; decisão de avanço. |
+| 1. Informação | Novedades, comunicados, contactos, normas, documentos publicados, notificações in-app e e-mail. | G-TENANT, G-LEGAL-COMMS-HORARIO | Uso mensal por residente e taxa de leitura de comunicados. |
+| 2. Eventos y transparencia | Agenda, ICS, reservas (M7), painéis de cierre e rendición (M32, M35). | G-TENANT, G-OBS-DASHBOARD | Cierres publicados no prazo; zero dado pessoal em painéis. |
+| 3. Marketplace | Prestadores com vetting, reseñas moderadas, categorias (M24, M30). | G-MARKETPLACE, G-REGLAMENTO-REGLAS | Número de prestadores verificados; taxa de reseñas válidas. |
+| 4. Clasificados | Área exclusiva de inmuebles; objetos e serviços só com regra ativa. | G-CLASIFICADOS, G-LEGAL-ANUNCIO `[a verificar]` | Denúncias por 100 anúncios abaixo do limiar definido. |
+| 5. IA | Assistente com fontes e rascunhos de PQRS. | G-IA, G-TENANT, PA-64 | Teste de vazamento entre tenants zero; precisão de citação medida. |
+
+Cada fase é um PR pequeno por área, com typecheck, testes, `docs:check` e scanners (CodeQL/Semgrep) passando.
+
+---
+
+## 11. Debate e decisões
+
+Debate de 15 papéis: **não realizado**. Sem ele, esta proposta não pode virar `pronto`.
+
+Decisões `D-n` (recomendação entre parênteses):
+- **D-1** Clasificados de inmuebles abrem para não residentes? (não; só residentes e proprietários).
+- **D-2** Marketplace processa pagamento na fase 3? (não; pagamento fora da plataforma).
+- **D-3** Locação de curta duração: habilitar por padrão? (não; só se o reglamento ativar a regra).
+- **D-4** Reseñas identificadas ou anônimas para o consejo? (identificadas para o administrador; públicas com nome do residente abreviado, mais apelido opcional).
+- **D-5** Assistente de IA usa dados pessoais do residente na fase 5? (só do próprio residente, com RLS).
+- **D-6** Notificação de prestador a residente é contato comercial? (sim, aplica Ley 2300 `[PENDENTE-ASESOR]`).
+- **D-7** Quem pode aprovar regra de moderação? (admin com ata do consejo; reforma de reglamento por asamblea).
+
+Todas as decisões acima estão em `pendente CEO`, com recomendação registrada. Nenhuma está aceita.
+
+---
+
+## 12. Perguntas abertas
+
+- P1: a copropiedad pode exigir que o prestador seja residente, ou isso é discriminação? Pedir parecer `[PENDENTE-ASESOR]`.
+- P2: prazo de retenção de reseñas e de anúncios após o fim da vigência. Sem fonte no texto lido.
+- P3: Ley 1480 e Ley 2300 aplicam-se às reseñas e às comunicações de prestador exatamente como descrito? Ler texto oficial antes da fase 3.
+- P4: o modelo de consejo com acesso a painel de moderação cria conflito quando um membro é prestador? Tratar com declaração (seção 3) ou regra mais dura.
+
+---
+
+## 13. Riscos e dependências (máx. 5)
+
+1. **Vazamento entre copropiedades** em buscas, anúncios e IA. Mitigação: RLS `FORCE`, teste cross-tenant obrigatório em cada fase (G-TENANT).
+2. **Uso da base de residentes para venda ou assédio.** Mitigação: minimização, contato mediado, proibição de exportação.
+3. **Reseñas falsas ou manipulação de nota.** Mitigação: vínculo por ordem, mínimo de reseñas, revisão humana.
+4. **Conflito entre regra da plataforma e reglamento real.** Mitigação: regras como dado com fonte (`source_clause`) e vigência.
+5. **Dependência de jurisprudência e de lojas de app** para push e privacidade (G-MOBILE-STORE).
+
+---
+
+## 14. Fora de escopo
+
+- Mensagens diretas entre residentes e rede social.
+- Pagamento, custódia e intermediação financeira entre residentes e prestadores.
+- Publicidade de terceiros (M29).
+- Recomendação de sanção ou score de residente.
+- Câmeras, reconhecimento facial e biometria (G-DPA-BIO).
+
+---
+
+## 15. Backlog (IDs `M69-<n>`, rascunho)
+
+- M69-1: modelo de conteúdo publicado (novedades, comunicados, documentos) com permissões por rol.
+- M69-2: `reglamento_rule` e motor de regras de moderação em três camadas.
+- M69-3: eventos e ICS sobre M7 e M67.
+- M69-4: painel de transparência alimentado por eventos de M35 e M32.
+- M69-5: vetting de prestador e reseñas com nota agregada mínima.
+- M69-6: clasificados de inmuebles com vínculo comprovado por unidade.
+- M69-7: clasificados internos com regra ativa.
+- M69-8: assistente de IA com fontes e RLS por usuário.
+- M69-9: testes cross-tenant e de vazamento para cada superfície nova.
