@@ -297,7 +297,14 @@
       "breakpoints": true
     },
     {
-      "idx": 45,
+      "idx": 47,
+      "version": "7",
+      "when": 1798001000000,
+      "tag": "0047_wifi_credential",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
       "version": "7",
       "when": 1798001100000,
       "tag": "0048_edge_device_registry",
