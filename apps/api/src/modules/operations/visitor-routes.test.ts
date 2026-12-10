@@ -91,3 +91,13 @@ describe("kind and pre-authorization", () => {
     expect(await res.json()).toMatchObject({ error: "invalid_json" });
   });
 });
+
+describe("offline idempotency: client_event_id is validated before any write", () => {
+  test("a malformed client_event_id answers 400 invalid_client_event_id", async () => {
+    const res = await app.handle(
+      post(DEV_USER_DELTA, { visitor_name: "Ana", document_number: "1020", client_event_id: "no-es-uuid" }),
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: "invalid_client_event_id" });
+  });
+});
