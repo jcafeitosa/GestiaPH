@@ -105,19 +105,42 @@ export const createStaffInputSchema = z
   })
   .strict();
 
-export const createAssignmentInputSchema = z
+const assignmentFieldsSchema = z
   .object({
-    staffId: z.string().uuid(),
     teamCode: z.enum(STAFF_TEAM_CODES),
     roleCode,
     supervisorStaffId: z.string().uuid().nullable().optional(),
     validFrom: isoDate,
     validTo: isoDate.nullable().optional(),
   })
+  .strict();
+
+const validToNotBeforeValidFrom = {
+  check: (a: { validFrom: string; validTo?: string | null }) => !a.validTo || a.validTo >= a.validFrom,
+  params: { message: "validTo must be on or after validFrom", path: ["validTo"] },
+};
+
+/** Body of POST /v1/workforce/staff/:id/assignments. The staff id is in the path, and the body may repeat it. */
+export const createAssignmentBodySchema = assignmentFieldsSchema
+  .extend({ staffId: z.string().uuid().optional() })
   .strict()
-  .refine((a) => !a.validTo || a.validTo >= a.validFrom, {
-    message: "validTo must be on or after validFrom",
-    path: ["validTo"],
+  .refine(validToNotBeforeValidFrom.check, validToNotBeforeValidFrom.params);
+
+/** Assignment for a given staff id (the staffId field is required here). */
+export const createAssignmentInputSchema = assignmentFieldsSchema
+  .extend({ staffId: z.string().uuid() })
+  .strict()
+  .refine(validToNotBeforeValidFrom.check, validToNotBeforeValidFrom.params);
+
+/** Body of PATCH /v1/workforce/staff/:id/assignments/:aid: end it (validTo) and/or change its status; at least one. */
+export const updateStaffAssignmentInputSchema = z
+  .object({
+    validTo: isoDate.optional(),
+    status: z.enum(STAFF_ASSIGNMENT_STATUSES).optional(),
+  })
+  .strict()
+  .refine((p) => p.validTo !== undefined || p.status !== undefined, {
+    message: "send validTo or status",
   });
 
 // Event: staff.assignment.changed.v1 = domain.entity.action.vN (the format event_store_type_check requires).
@@ -154,6 +177,12 @@ export const createStaffResponseSchema = z.object({
 
 /** POST /v1/workforce/staff/:id/assignments. */
 export const createAssignmentResponseSchema = z.object({ assignment: staffAssignmentSchema });
+
+/** GET /v1/workforce/staff/me: the caller's own member, with its assignments. */
+export const staffOwnResponseSchema = z.object({ staff: staffRowSchema });
+
+/** PATCH /v1/workforce/staff/:id/assignments/:aid. */
+export const updateAssignmentResponseSchema = z.object({ assignment: staffAssignmentSchema });
 
 export type StaffTeamDto = z.infer<typeof staffTeamSchema>;
 export type StaffRoleDto = z.infer<typeof staffRoleSchema>;
