@@ -11,7 +11,9 @@ import {
   createPqrs,
   getPqrs,
   createReservation,
+  createSacTicket,
   createSecurityIncident,
+  getSacTicket,
   transitionReservation,
   listCommonAreas,
   listObligations,
@@ -30,6 +32,7 @@ import {
   suggestsWorkOrderFromSubject,
 } from "./routing.ts";
 import { isPqrsStatus } from "./pqrs-status.ts";
+import { canViewTier, openTierFor } from "./sac-policy.ts";
 
 // Read (list and read-one) is limited to roles that handle or oversee every case of the coproperty.
 // Residente and copropietario are left out on purpose (spec M5 C-1): the pqrs table has no requester
@@ -536,18 +539,74 @@ export async function handleCreateSecurityIncident(
   return Response.json({ incident: row }, { status: 201 });
 }
 
+// M33: the tenant routes serve only the L2 queue. L0 is the platform desk and never reaches a tenant route (sac-policy.ts).
 export async function handleListSacTickets(
   request: Request,
 ): Promise<Response> {
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  const allowed: string[] = [Role.ADMIN_PH, Role.DIRECTOR, Role.STAFF];
-  if (!ctxOrErr.roles.some((r) => allowed.includes(r))) {
+  if (!canViewTier(ctxOrErr.roles, "L2")) {
     return errorResponse("forbiddenRole");
   }
 
   return Response.json({ items: await listSacTickets(ctxOrErr) });
+}
+
+function sacTicketNotFound(): Response {
+  return Response.json(
+    { error: "sac_ticket_not_found", message: "Ticket no encontrado." },
+    { status: 404 },
+  );
+}
+
+export async function handleGetSacTicket(request: Request, id: string): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  if (!canViewTier(ctxOrErr.roles, "L2")) {
+    return errorResponse("forbiddenRole");
+  }
+
+  const row = await getSacTicket(ctxOrErr, id);
+  if (!row) return sacTicketNotFound();
+  return Response.json({ ticket: row });
+}
+
+/** RN-1 / US-1 / US-2: a residente or admin_ph opens an L2 ticket. The tier comes from the actor, never from the body. */
+export async function handleCreateSacTicket(request: Request): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  if (openTierFor(ctxOrErr.roles) === null) {
+    return errorResponse("forbiddenRole");
+  }
+
+  let body: { subject?: unknown };
+  try {
+    body = (await request.json()) as { subject?: unknown };
+  } catch {
+    return Response.json(
+      { error: "invalid_json", message: "Cuerpo JSON inválido." },
+      { status: 400 },
+    );
+  }
+  if (typeof body !== "object" || body === null) {
+    return Response.json(
+      { error: "invalid_payload", message: "Cuerpo JSON inválido." },
+      { status: 400 },
+    );
+  }
+  const subject = typeof body.subject === "string" ? body.subject.trim() : "";
+  if (subject.length < 3) {
+    return Response.json(
+      { error: "invalid_subject", message: "El asunto debe tener al menos 3 caracteres." },
+      { status: 400 },
+    );
+  }
+
+  const row = await createSacTicket(ctxOrErr, subject);
+  return Response.json({ ticket: row }, { status: 201 });
 }
 
 export async function handleListVisitors(

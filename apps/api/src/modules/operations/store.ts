@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { and, eq, gt, lt, max, notInArray, sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
 import {
@@ -522,6 +523,32 @@ export function listSacTickets(ctx: TenantContext): Promise<SacTicket[]> {
   return withTenantContext(ctx, async (tx) =>
     (await tx.select().from(sacTicket).where(eq(sacTicket.copropertyId, ctx.copropertyId)).orderBy(sacTicket.id)).map(toSacTicket),
   );
+}
+
+/** One ticket of the coproperty in scope. Another coproperty's id answers null: RLS hides the row (RN-1). */
+export function getSacTicket(ctx: TenantContext, id: string): Promise<SacTicket | null> {
+  return withTenantContext(ctx, async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(sacTicket)
+      .where(and(eq(sacTicket.copropertyId, ctx.copropertyId), eq(sacTicket.id, id)));
+    return row ? toSacTicket(row) : null;
+  });
+}
+
+/**
+ * Opens an L2 ticket in status open, the only tier and status the sac_ticket CHECK accepts today.
+ * Needs INSERT on sac_ticket for gestiaph_app, which migration 0013 does not grant (see the report).
+ */
+export function createSacTicket(ctx: TenantContext, subject: string): Promise<SacTicket> {
+  return withTenantContext(ctx, async (tx) => {
+    const [row] = await tx
+      .insert(sacTicket)
+      .values({ id: `sac-${randomUUID()}`, copropertyId: ctx.copropertyId, tier: "L2", subject: subject.trim(), status: "open" })
+      .returning();
+    if (!row) throw new Error("insert returned no row");
+    return toSacTicket(row);
+  });
 }
 
 export function listVisitors(ctx: TenantContext): Promise<VisitorLog[]> {

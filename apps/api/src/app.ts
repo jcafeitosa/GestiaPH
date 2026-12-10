@@ -46,6 +46,8 @@ import {
   handleListParcels,
   handleListPqrs,
   handleListReservations,
+  handleCreateSacTicket,
+  handleGetSacTicket,
   handleListSacTickets,
   handleListSecurityIncidents,
   handleListVisitors,
@@ -280,6 +282,8 @@ export function createApp() {
     .get("/v1/sac/tickets", async ({ request }) =>
       handleListSacTickets(request),
     )
+    .post("/v1/sac/tickets", async ({ request }) => runInRequestTx(() => handleCreateSacTicket(request)))
+    .get("/v1/sac/tickets/:id", async ({ request, params }) => runInRequestTx(() => handleGetSacTicket(request, params.id)))
     .get("/v1/porteria/visitors", async ({ request }) =>
       handleListVisitors(request),
     )
