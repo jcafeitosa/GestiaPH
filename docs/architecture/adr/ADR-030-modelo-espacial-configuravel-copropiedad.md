@@ -19,7 +19,7 @@ locale: pt-BR
 1. **Árvore de nós espaciais.** Tabela `space_node` com `coproperty_id`, `parent_id`, `kind`, `code`, `name`, `sort`. Profundidade máxima 6. Consulta por subárvore com ruta materializada. `unit.node_id` aponta para o nó que contém a unidad (piso, lote, nivel). `unit.floor` vira campo derivado e é mantido por compatibilidade durante a migração.
 2. **Catálogo de tipos de unidad.** Tabela `unit_kind` com código estável em inglês, etiqueta en español (Colombia) e `domain`. Valores semilla: `apartamento`, `casa`, `lote`, `local`, `local_ancla`, `oficina`, `bodega`, `parqueadero`, `deposito`, `parcela`, `habitacion_turistica`, `apartamento_turistico`. A migração mapeia `unit_type` atual para `unit_kind` sem perda (G-DATA).
 3. **Sectores.** Tabela `sector` (`kind`: residencial, comercial, oficinas, industrial, club, parqueadero, general). Um sector tem nós associados, um set de coeficientes próprio opcional, uma asamblea sectorial quando o reglamento a prevê, e representación no consejo.
-4. **Sets de coeficientes.** Tabela `coefficient_set` com `basis` (`area_privada`, `modulo_contribucion`, `manual`) e `scope` (`general`, `sector`, `etapa`). `coefficient_version` passa a pertencer a um set. Mantém a imutabilidade do RN-3. A tolerância de soma é configurável por copropiedad; o default continua exato (100) até fechar Q-2.
+4. **Sets de coeficientes.** Tabela `coefficient_set` com `basis` (`area_privada`, `modulo_contribucion`, `manual`) e `scope` (`general`, `sector`, `etapa`). `coefficient_version` passa a pertencer a um set. Mantém a imutabilidade do RN-3. A soma de cada set debe ser exacta a 100%, con tolerancia de ±0.0001 por set (decisión CEO 2026-12-10, `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`).
 5. **Federación como relação entre tenants.** Uma copropiedad hija é um tenant independente. A relação `federation_link` declara o escopo de dados compartilhado (agregados em leitura). Nunca há linhas de dois tenants sob o mesmo `coproperty_id`. Isso preserva o RLS e o teste cross-tenant (G-TENANT).
 6. **Módulos configuráveis.** Tabela `coproperty_module_config` (`module_key`, `sector_id` opcional, `enabled`, `params` jsonb). Plantillas por tipología (T1 a T14) definem o default no onboarding. Portería e intercom (M3, M65) ganham `gate` e `node_id`, permitindo multi-portería e intercom por torre.
 7. **Régimen legal por copropiedad.** Campo `coproperty.legal_regime` (`ph_ley_675`, `uic`, `otro`). `jurisdiction_rule` ganha override por copropiedad com fonte citada. Default: `ph_ley_675`.
@@ -50,6 +50,8 @@ locale: pt-BR
 
 ## Legal (provisório)
 
+- Consejo obligatorio con más de 30 unidades (art. 53) y revisor fiscal en PH comercial y de uso mixto (art. 56): decisión del CEO 2026-12-10, `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`, revocable por Julio.
+
 - Coeficientes por área e cálculo: Ley 675/2001, arts. 25 a 26. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`. Texto oficial: https://www.cancilleria.gov.co/sites/default/files/Normograma/docs/pdf/ley_0675_2001.pdf
 - Uso mixto y módulos de contribución: arts. 27 y 31 (numeração a confirmar). `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
 - NIIF por grupo: marco Decreto 2420/2015 y modificaciones; a confirmar con CTCP. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
@@ -57,8 +59,7 @@ locale: pt-BR
 
 ## Não decidido
 
-- Tolerância de soma de coeficientes (Q-2).
-- Limiares de consejo y revisor fiscal por tamaño.
+- Confirmación literal de los umbrales de consejo (> 30 unidades, art. 53) y revisor fiscal (art. 56) en el texto oficial.
 - Modelo exato de asamblea sectorial (representación y quórum).
 - Tabela de ruta materializada (`ltree` ou `path` simples).
 

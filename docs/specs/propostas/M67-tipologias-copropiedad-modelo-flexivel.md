@@ -47,6 +47,7 @@ Convenção: jerarquia = nós do modelo espacial (ADR-030). `→` indica conten�
 
 - **Coeficientes por área**: Ley 675/2001, arts. 25 a 26 (coeficientes de copropiedad y cálculo por área privada construida). `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`. Fonte: texto oficial, Normograma Cancillería, https://www.cancilleria.gov.co/sites/default/files/Normograma/docs/pdf/ley_0675_2001.pdf
 - **Uso mixto y comercial, módulos de contribución**: Ley 675/2001, arts. 27 y 31 (conforme extração do texto oficial em 2026-12-10, a numeração deve ser confirmada na revisão). `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
+- **Consejo (> 30 unidades, art. 53) y revisor fiscal (comercial y uso mixto, art. 56)**: decisión del CEO del 2026-12-10 sobre la base del texto oficial. Confirmar literalmente en el normograma antes de cerrar. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
 - **Asamblea, consejo, administrador, revisor fiscal**: Ley 675/2001, asamblea (art. 37), administrador (art. 50 e seguintes), consejo e revisor fiscal (arts. 53 a 56, aprox.). Verificar limiares de obligatoriedad del consejo y del revisor fiscal por tamaño. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
 - **Etapas**: a Ley 675 permite constitución por etapas; a adición al reglamento exige escritura y recálculo de coeficientes. Artículo exacto a confirmar. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
 - **UIC (no PH)**: régimen de unidades inmobiliarias cerradas, distinto de la propiedad horizontal; artículos a confirmar. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
@@ -152,8 +153,9 @@ UI: shadcn dashboard-01, español (Colombia), dark/light/system, inspiración li
 | D-M67-2 | Árbol espacial con `space_node` y `unit.node_id` (ADR-030) | aceptada, revocable |
 | D-M67-3 | Federación como relación entre tenants, sin filas compartidas | aceptada, revocable |
 | D-M67-4 | Wizard es M67 y M62 queda como alias | aceptada, revocable |
-| D-M67-5 | Tolerancia de suma de coeficientes | pendiente CEO (Q-2) |
-| D-M67-6 | Umbrales de consejo y revisor fiscal por tamaño | pendiente revisión jurídica |
+| D-M67-5 | Suma de coeficientes exacta a 100%, con tolerancia de ±0.0001 por set (cierra Q-2) | decidida por CEO, `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Ley 675), revocable |
+| D-M67-6 | Consejo de administración obligatorio con más de 30 unidades, opcional en otro caso (Ley 675, art. 53) | decidida por CEO, `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`, revocable |
+| D-M67-7 | Revisor fiscal obligatorio en PH comercial y de uso mixto (art. 56); opcional en residencial salvo decisión de la asamblea | decidida por CEO, `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`, revocable |
 
 ## 7. Qué no entra en este PR
 
