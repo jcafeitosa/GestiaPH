@@ -259,6 +259,8 @@ const ALLOWLIST: Record<string, string> = {
     "resetOperationsFixtures: dev and test reset on the owner connection (the app role has no DELETE grant). Not imported by any request handler; the only callers are tests.",
   "modules/governance/store.ts":
     "resetApprovalFixtures: dev and test reset on the owner connection (approval_vote has no DELETE grant for the app role). Not imported by any request handler; the only callers are tests.",
+  "tenant/cross-tenant-probe.ts":
+    "Test-only A→B probe harness. Its raw db calls run as the owner (ownerTx) or as the app role inside a rolled-back transaction (asTenantA). Only *.test.ts suites import it; no request handler does.",
 };
 
 // Open findings: real raw access to tenant tables outside withTenantContext / withTenantRequest. Not fixed here.
