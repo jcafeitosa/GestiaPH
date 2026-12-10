@@ -55,6 +55,23 @@ Matriz de papel × acción. `✔` permitido, `✖` negado, `✔ propia` solo sob
 | Invitar/remover membership (planeado) | ✖ | ✖ | ✔ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ |
 | Rutas `/v1/platform/*` (planeado, G-PLATFORM-ADMIN) | ✔ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ |
 
+**Decisiones CEO 2026-12-10** (revocables por Julio; registradas aquí y en el PR de RBAC):
+
+| Acción | director | accountant | staff | platform_operator |
+| --- | --- | --- | --- | --- |
+| Leer unidades (`GET /v1/units`) | ✔ | ✖ | ✔ | ✖ |
+| Crear/editar unidades y importar (`POST/PATCH /v1/units`, import) | ✔ | ✖ | ✖ | ✖ |
+| Leer zonas comunes, reservas (`GET /v1/common-areas`, `GET /v1/reservations`) | ✔ | ✖ | ✔ | ✖ |
+| Crear reservas (`POST /v1/reservations`) | ✔ | ✖ | ✖ | ✖ |
+| Leer y actualizar tareas de personal (`GET /v1/workforce/tasks`, `PATCH …/:id`) | ✔ | ✖ | ✖ (sin asignado; ver abajo) | ✖ |
+| Leer aprobaciones y rendición (`GET /v1/governance/approvals`, `rendicion-status`) | ✖ | ✔ solo lectura | ✖ | ✖ |
+| Votar aprobaciones | ✖ | ✖ | ✖ | ✖ |
+| Rutas `/v1/platform/*` y `/plataforma` | ✖ | ✖ | ✖ | ✔ solo con 2FA activo (D-2) |
+
+- **Staff y tareas:** la decisión es que staff solo actualice sus propias tareas, pero `work_task` no tiene columna de asignado. Hasta que la tenga (requiere migración), staff no puede actualizar tareas. Pendiente.
+- **Operador de plataforma:** aterriza en `/plataforma`. La sonda de la web deja de llamar a `/v1/platform/coproperties` y lee `platform_roles` y `two_factor_enabled` de `/v1/session/memberships`. Sin 2FA, la web muestra un aviso en lugar de la página. Falta la pantalla de inscripción de 2FA.
+- **Brecha de pruebas:** no hay usuarios de desarrollo para staff ni accountant. Sus casos positivos necesitan un usuario sembrado bajo `TEST_DATABASE_URL`.
+
 **Nota:** la matriz de consejo (council ∪ revisor_fiscal ∪ accountant ∪ admin_ph) viene de [personas-consejo-roles-rbac.md](../../product/personas-consejo-roles-rbac.md) y de `handlers.ts:25-31`. La verificación es por handler, no en el guard (`guard.ts`). Un usuario puede tener varios roles en `memberships.roles[]` (`schema.ts`).
 
 ## 4. Historias y reglas de negocio
