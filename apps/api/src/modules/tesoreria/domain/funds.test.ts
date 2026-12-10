@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
   assertBalancedTransfer,
+  assertFundAllowedForExpense,
   computeFundBalance,
   type Fund,
+  type FundKind,
   FundsRuleError,
   type FundsPolicy,
   type FundsRuleCode,
@@ -15,7 +17,10 @@ import {
   requiresApprovalRecord,
   assertSpendingApproval,
   summarizeFundMonth,
+  validateReservePolicy,
 } from "./funds.ts";
+
+const ALL_FUND_KINDS: readonly FundKind[] = ["imprevistos", "extraordinario"];
 
 const POLICY: FundsPolicy = {
   spendingApprovalThreshold: 1_000_000n,
@@ -298,6 +303,7 @@ describe("planOutflow (RN-5: no overdraft, dual approval, spending threshold)", 
       registeredByRole: "tesorero_consejo",
       postedOn: "2026-11-01",
       policy: POLICY,
+      allowedFundKinds: ALL_FUND_KINDS,
       ...overrides,
     };
   }
@@ -407,6 +413,156 @@ describe("planOutflow (RN-5: no overdraft, dual approval, spending threshold)", 
       "fund_closed",
     );
   });
+
+  test("an outflow from a fund kind outside the allow-list is rejected", () => {
+    // Contingency fund, but the expense type only allows the extraordinario fund.
+    expectRuleError(
+      () => planOutflow(outflowInput({ allowedFundKinds: ["extraordinario"] })),
+      "fund_kind_not_allowed",
+    );
+  });
+
+  test("an outflow from an allowed fund kind is accepted", () => {
+    expect(planOutflow(outflowInput({ allowedFundKinds: ["imprevistos"] })).amount).toBe(-200_000n);
+  });
+
+  test("omitting the allow-list throws the module error, not a TypeError", () => {
+    expectRuleError(
+      () =>
+        planOutflow(
+          outflowInput({ allowedFundKinds: undefined as unknown as readonly FundKind[] }),
+        ),
+      "invalid_input",
+    );
+  });
+});
+
+describe("assertFundAllowedForExpense (fund kind allow-list per expense type)", () => {
+  test("accepts a fund kind that is in the allow-list", () => {
+    expect(() => assertFundAllowedForExpense("extraordinario", ["extraordinario"])).not.toThrow();
+  });
+
+  test("an extraordinary-works expense cannot be paid from the contingency fund unless allowed", () => {
+    expectRuleError(
+      () => assertFundAllowedForExpense("imprevistos", ["extraordinario"]),
+      "fund_kind_not_allowed",
+    );
+    expect(() =>
+      assertFundAllowedForExpense("imprevistos", ["extraordinario", "imprevistos"]),
+    ).not.toThrow();
+  });
+
+  test("an empty allow-list rejects every fund kind", () => {
+    expectRuleError(() => assertFundAllowedForExpense("imprevistos", []), "fund_kind_not_allowed");
+    expectRuleError(() => assertFundAllowedForExpense("extraordinario", []), "fund_kind_not_allowed");
+  });
+
+  test("unknown kinds in the fund or in the allow-list are invalid input", () => {
+    expectRuleError(
+      () => assertFundAllowedForExpense("reserva" as unknown as FundKind, ALL_FUND_KINDS),
+      "invalid_input",
+    );
+    expectRuleError(
+      () => assertFundAllowedForExpense("imprevistos", ["reserva" as unknown as FundKind]),
+      "invalid_input",
+    );
+  });
+
+  test("a missing allow-list is invalid input, not a TypeError", () => {
+    expectRuleError(
+      () => assertFundAllowedForExpense("imprevistos", undefined as unknown as readonly FundKind[]),
+      "invalid_input",
+    );
+  });
+});
+
+describe("validateReservePolicy (Ley 675 art. 35, 1% minimum, provisional)", () => {
+  test("exactly 1% of the annual budget is accepted", () => {
+    expect(
+      validateReservePolicy({ annualBudget: 1_000_000n, reserveBudget: 10_000n }),
+    ).toBe(10_000n);
+  });
+
+  test("one minor unit below 1% is rejected", () => {
+    expectRuleError(
+      () => validateReservePolicy({ annualBudget: 1_000_000n, reserveBudget: 9_999n }),
+      "reserve_below_minimum",
+    );
+  });
+
+  test("the required minimum is rounded up to the next minor unit", () => {
+    // 1% of 1_000_001 is 10_001.01, so 10_001 is the minimum.
+    expectRuleError(
+      () => validateReservePolicy({ annualBudget: 1_000_001n, reserveBudget: 10_000n }),
+      "reserve_below_minimum",
+    );
+    expect(
+      validateReservePolicy({ annualBudget: 1_000_001n, reserveBudget: 10_001n }),
+    ).toBe(10_001n);
+  });
+
+  test("a reserve above the minimum is accepted (editable upward)", () => {
+    expect(
+      validateReservePolicy({ annualBudget: 1_000_000n, reserveBudget: 25_000n }),
+    ).toBe(10_000n);
+  });
+
+  test("zero annual budget is invalid input; zero reserve is below the minimum", () => {
+    expectRuleError(
+      () => validateReservePolicy({ annualBudget: 0n, reserveBudget: 0n }),
+      "invalid_input",
+    );
+    expectRuleError(
+      () => validateReservePolicy({ annualBudget: 1_000_000n, reserveBudget: 0n }),
+      "reserve_below_minimum",
+    );
+  });
+
+  test("a negative reserve is invalid input", () => {
+    expectRuleError(
+      () => validateReservePolicy({ annualBudget: 1_000_000n, reserveBudget: -1n }),
+      "invalid_input",
+    );
+  });
+
+  test("non-bigint budgets are invalid input (no float money)", () => {
+    expectRuleError(
+      () =>
+        validateReservePolicy({
+          annualBudget: 1_000_000 as unknown as bigint,
+          reserveBudget: 10_000n,
+        }),
+      "invalid_input",
+    );
+    expectRuleError(
+      () =>
+        validateReservePolicy({
+          annualBudget: 1_000_000n,
+          reserveBudget: "10000" as unknown as bigint,
+        }),
+      "invalid_input",
+    );
+  });
+
+  test("an injected minBps replaces the 100 bps default", () => {
+    // 5% of 1_000_000 is 50_000.
+    expect(
+      validateReservePolicy({ annualBudget: 1_000_000n, reserveBudget: 50_000n, minBps: 500n }),
+    ).toBe(50_000n);
+    expectRuleError(
+      () =>
+        validateReservePolicy({ annualBudget: 1_000_000n, reserveBudget: 49_999n, minBps: 500n }),
+      "reserve_below_minimum",
+    );
+  });
+
+  test("minBps above 100% is invalid input", () => {
+    expectRuleError(
+      () =>
+        validateReservePolicy({ annualBudget: 1_000_000n, reserveBudget: 0n, minBps: 10_001n }),
+      "invalid_input",
+    );
+  });
 });
 
 describe("spending approval threshold", () => {
@@ -418,6 +574,34 @@ describe("spending approval threshold", () => {
   test("rejects a negative threshold and a non-positive amount", () => {
     expectRuleError(() => requiresApprovalRecord(1n, -1n), "invalid_input");
     expectRuleError(() => requiresApprovalRecord(0n, 1n), "invalid_input");
+  });
+
+  test("omitting the threshold throws the module error, not a TypeError", () => {
+    const missing = undefined as unknown as bigint;
+    expectRuleError(() => requiresApprovalRecord(5n, missing), "threshold_required");
+    expectRuleError(
+      () => assertSpendingApproval({ amount: 5n, threshold: missing, approvalRecordId: "a-1" }),
+      "threshold_required",
+    );
+    const policyWithoutThreshold = {
+      ...POLICY,
+      spendingApprovalThreshold: undefined,
+    } as unknown as FundsPolicy;
+    expectRuleError(
+      () =>
+        planOutflow({
+          fund: makeFund(),
+          movements: [inflowMovement("m-1", 500_000n)],
+          amount: 200_000n,
+          approvalRecordId: null,
+          approverRoles: ["presidente", "consejero"],
+          registeredByRole: "tesorero_consejo",
+          postedOn: "2026-11-01",
+          policy: policyWithoutThreshold,
+          allowedFundKinds: ALL_FUND_KINDS,
+        }),
+      "threshold_required",
+    );
   });
 
   test("assertSpendingApproval accepts a non-blank record id above threshold", () => {
@@ -654,6 +838,29 @@ describe("planTransfer (balanced, reason, authorizing record, no overdraft)", ()
   test("rejects zero amounts and blank transfer ids", () => {
     expectRuleError(() => planTransfer(transferInput({ amount: 0n })), "invalid_input");
     expectRuleError(() => planTransfer(transferInput({ transferId: " " })), "invalid_input");
+  });
+
+  test("a backdated transfer that overdraws the source on an earlier date is rejected", () => {
+    // Seed inflow of 900_000 on 2026-10-05. A 250_000 transfer dated 2026-10-01
+    // leaves -250_000 on that day, although the final source balance is 650_000.
+    expectRuleError(
+      () => planTransfer(transferInput({ postedOn: "2026-10-01" })),
+      "insufficient_balance",
+    );
+  });
+
+  test("a backdated transfer is accepted when the source stays non-negative on every date", () => {
+    // Opening 300_000: 300_000 - 200_000 = 100_000 on 2026-10-01, then +900_000 on 10-05.
+    const plan = planTransfer(
+      transferInput({
+        sourceFund: makeFund({ id: "f-imp", openingBalance: 300_000n }),
+        amount: 200_000n,
+        postedOn: "2026-10-01",
+      }),
+    );
+    expect(plan.debit.amount).toBe(-200_000n);
+    expect(plan.debit.postedOn).toBe("2026-10-01");
+    expect(plan.credit.postedOn).toBe("2026-10-01");
   });
 });
 

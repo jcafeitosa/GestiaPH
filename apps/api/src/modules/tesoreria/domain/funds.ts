@@ -10,7 +10,8 @@
  *
  * Scope (M45 section 1): only imprevistos and extraordinario funds. Reserve
  * funds and investment income are out of scope (D-1, D-R5), so no kind exists
- * for them here. Ley 675 reserve percentages are not defined in this module.
+ * for them here. The Ley 675 art. 35 minimum for the contingency fund is
+ * checked by validateReservePolicy (provisional, see its comment).
  */
 
 export type Cents = bigint;
@@ -56,7 +57,10 @@ export type FundsRuleCode =
   | "not_reversible"
   | "already_reconciled"
   | "ledger_inconsistent"
-  | "reconciliation_mismatch";
+  | "reconciliation_mismatch"
+  | "threshold_required"
+  | "reserve_below_minimum"
+  | "fund_kind_not_allowed";
 
 export class FundsRuleError extends Error {
   readonly code: FundsRuleCode;
@@ -71,7 +75,9 @@ export class FundsRuleError extends Error {
 export interface FundsPolicy {
   /**
    * Council threshold in minor units. An outflow above it needs an approval
-   * record id. Injected, no default: the council sets the value.
+   * record id. Injected, no default: the reglamento or the assembly sets it
+   * per tenant. Omitting it throws FundsRuleError("threshold_required").
+   * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]
    */
   spendingApprovalThreshold: Cents;
   /**
@@ -276,10 +282,25 @@ export function computeFundBalance(fund: Fund, movements: readonly FundMovement[
   return balance;
 }
 
+/**
+ * The spending threshold has no global default: each tenant gets it from its
+ * reglamento or assembly. A missing value is a rule error, never a TypeError.
+ * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]
+ */
+function assertThresholdProvided(value: unknown): asserts value is Cents {
+  if (value === undefined || value === null) {
+    throw new FundsRuleError(
+      "threshold_required",
+      "spendingApprovalThreshold is required: the reglamento or the assembly sets it per tenant",
+    );
+  }
+  assertNonNegative(value, "spendingApprovalThreshold");
+}
+
 /** True when an outflow of this amount needs an approval record id (spending rule). */
 export function requiresApprovalRecord(amount: Cents, threshold: Cents): boolean {
   assertPositive(amount, "amount");
-  assertNonNegative(threshold, "spendingApprovalThreshold");
+  assertThresholdProvided(threshold);
   return amount > threshold;
 }
 
@@ -296,6 +317,36 @@ export function assertSpendingApproval(input: {
 function assertOpen(fund: Fund): void {
   if (fund.status !== FUND_STATUS.ABIERTO) {
     throw new FundsRuleError("fund_closed", `fund ${fund.id} is closed`);
+  }
+}
+
+/**
+ * An expense may only be charged to a fund whose kind is in the allow-list
+ * for that expense type. Example: an extraordinary-works expense cannot be
+ * paid from the contingency fund unless the allow-list says so.
+ * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]
+ */
+export function assertFundAllowedForExpense(
+  fundKind: FundKind,
+  allowedKinds: readonly FundKind[],
+): void {
+  const known = Object.values(FUND_KIND) as string[];
+  if (!known.includes(fundKind)) {
+    throw new FundsRuleError("invalid_input", `unknown fund kind: ${String(fundKind)}`);
+  }
+  if (!Array.isArray(allowedKinds)) {
+    throw new FundsRuleError("invalid_input", "allowedFundKinds must be a list of fund kinds");
+  }
+  for (const kind of allowedKinds) {
+    if (!known.includes(kind)) {
+      throw new FundsRuleError("invalid_input", `unknown fund kind in allow-list: ${String(kind)}`);
+    }
+  }
+  if (!allowedKinds.includes(fundKind)) {
+    throw new FundsRuleError(
+      "fund_kind_not_allowed",
+      `expense cannot be paid from a ${fundKind} fund`,
+    );
   }
 }
 
@@ -429,12 +480,19 @@ export interface OutflowInput {
   registeredByRole: string;
   postedOn: string;
   policy: FundsPolicy;
+  /**
+   * Fund kinds allowed to pay this expense type. Injected per expense type,
+   * no default. The fund's kind must be in the list.
+   * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]
+   */
+  allowedFundKinds: readonly FundKind[];
 }
 
 /** Withdrawal from a fund: dual approval, no overdraft, threshold rule (RN-5). */
 export function planOutflow(input: OutflowInput): MovementDraft {
   const balance = computeFundBalance(input.fund, input.movements);
   assertOpen(input.fund);
+  assertFundAllowedForExpense(input.fund.kind, input.allowedFundKinds);
   assertPositive(input.amount, "amount");
   requireText(input.registeredByRole, "invalid_input", "registeredByRole");
   assertCalendarDate(input.postedOn, "postedOn");
@@ -583,6 +641,11 @@ export function planTransfer(input: TransferInput): TransferPlan {
   assertDualApproval(input.approverRoles, [input.registeredByRole], input.policy);
   const sourceBalance = computeFundBalance(input.sourceFund, input.movements);
   assertCanDebit(sourceBalance, input.amount);
+  // Same backdating rule as planOutflow: the source must stay non-negative on every date.
+  assertTimelineNeverNegative(input.sourceFund, input.movements, {
+    postedOn: input.postedOn,
+    amount: -input.amount,
+  });
   assertSourceUnused(input.movements, input.sourceFund.coPropertyId, authorizingRecordId);
 
   const debit = buildDraft(input.sourceFund, {
@@ -645,6 +708,47 @@ export function assertBalancedTransfer(
   if (source.amount + destination.amount !== 0n) {
     throw new FundsRuleError("ledger_inconsistent", "transfer legs must have the same absolute amount");
   }
+}
+
+export interface ReservePolicyInput {
+  /** Annual common-expense budget in minor units. Must be > 0. */
+  annualBudget: Cents;
+  /** Contingency reserve budget in minor units. Must be >= 0. */
+  reserveBudget: Cents;
+  /** Minimum share of the annual budget in basis points. Defaults to 100n (1%). */
+  minBps?: Cents;
+}
+
+const DEFAULT_RESERVE_MIN_BPS: Cents = 100n;
+const BASIS_POINTS_DENOMINATOR: Cents = 10_000n;
+
+/**
+ * Ley 675 de 2001 art. 35 asks the contingency fund to hold at least 1% of the
+ * annual common-expense budget. [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]
+ * The article text has not been read yet; 1% is the provisional reading and
+ * minBps is injectable so the figure can change without code changes.
+ *
+ * The required minimum is rounded up to the next minor unit. A reserve above
+ * the minimum is accepted (the policy is editable upward). Returns the required
+ * minimum in minor units.
+ */
+export function validateReservePolicy(input: ReservePolicyInput): Cents {
+  assertPositive(input.annualBudget, "annualBudget");
+  assertNonNegative(input.reserveBudget, "reserveBudget");
+  const minBps = input.minBps ?? DEFAULT_RESERVE_MIN_BPS;
+  assertNonNegative(minBps, "minBps");
+  if (minBps > BASIS_POINTS_DENOMINATOR) {
+    throw new FundsRuleError("invalid_input", "minBps must be <= 10000");
+  }
+  const required =
+    (input.annualBudget * minBps + BASIS_POINTS_DENOMINATOR - 1n) / BASIS_POINTS_DENOMINATOR;
+  if (input.reserveBudget < required) {
+    throw new FundsRuleError(
+      "reserve_below_minimum",
+      `contingency reserve ${input.reserveBudget} is below the minimum ${required}`,
+    );
+  }
+  return required;
 }
 
 export interface ReconcileInput {
