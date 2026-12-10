@@ -7,7 +7,7 @@ import {
   DEV_USER_ZETA,
   resetDevTenantStore,
 } from "../tenant/dev-store.ts";
-import { resetOperationsFixtures } from "./operations/store.ts";
+import { resetOperationsFixtures, reservationFixtureSlot } from "./operations/store.ts";
 
 // Queries Postgres: runs only when TEST_DATABASE_URL is set (the tenant-rls CI job sets it).
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
@@ -21,6 +21,12 @@ const headers = (userId: string) => ({
   "x-dev-user-id": userId,
   "x-coproperty-id": DEV_COPROPERTY_A,
 });
+
+/** The exact window the BBQ fixture occupies, so the request must collide with it. */
+const overlapSlot = () => {
+  const { startsAt, endsAt } = reservationFixtureSlot("res-001");
+  return { starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString() };
+};
 
 describe.skipIf(!DB_TESTS)("E2 operations slice (M7, M11, M21, PQRS routing)", () => {
   test("pqrs with maintenance subject routes to M11", async () => {
@@ -55,8 +61,7 @@ describe.skipIf(!DB_TESTS)("E2 operations slice (M7, M11, M21, PQRS routing)", (
         body: JSON.stringify({
           area_id: "area-bbq",
           unit_id: "1501",
-          starts_at: "2025-12-15T19:00:00.000Z",
-          ends_at: "2025-12-15T21:00:00.000Z",
+          ...overlapSlot(),
           guest_count: 4,
         }),
       }),
