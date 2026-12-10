@@ -5,6 +5,9 @@
 
 export const Role = {
   PLATFORM_OPERATOR: "platform_operator",
+  PLATFORM_SUPPORT: "platform_support",
+  PLATFORM_FINANCE: "platform_finance",
+  PLATFORM_COMPLIANCE: "platform_compliance",
   DIRECTOR: "director",
   ADMIN_PH: "admin_ph",
   ACCOUNTANT: "accountant",

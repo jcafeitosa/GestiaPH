@@ -148,6 +148,13 @@
       "when": 1796909674384,
       "tag": "0020_force_rls_tenant",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796996074384,
+      "tag": "0021_platform_roles",
+      "breakpoints": true
     }
   ]
 }

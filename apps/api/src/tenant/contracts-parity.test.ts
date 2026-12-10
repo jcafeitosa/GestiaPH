@@ -4,9 +4,9 @@ import { expect, test } from "bun:test";
 import { INVITABLE_ROLES } from "@gestiaph/contracts/tenant";
 import { Role } from "../auth/roles.ts";
 
-test("INVITABLE_ROLES equals the canonical roles minus platform_operator", () => {
+test("INVITABLE_ROLES equals the canonical roles minus the platform_* roles", () => {
   const expected = Object.values(Role)
-    .filter((role) => role !== Role.PLATFORM_OPERATOR)
+    .filter((role) => !role.startsWith("platform_"))
     .sort();
   expect([...INVITABLE_ROLES].sort()).toEqual(expected);
 });
