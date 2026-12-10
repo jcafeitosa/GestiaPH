@@ -56,7 +56,7 @@ function uniqueViolationConstraint(err: unknown): string | null {
   return null;
 }
 
-async function writeOrDuplicate<T>(fn: () => Promise<T>): Promise<T> {
+export async function writeOrDuplicate<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (err) {
