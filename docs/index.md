@@ -122,6 +122,7 @@
 
 - [Catálogo de stacks e docs oficiais](engineering/stack-catalog.md) — **obrigatório para agentes**
 - [SOP: latest + documentação oficial](sop/agent-stack-policy.md)
+- [SOP: skills `mattpocock-skills` (uso por necessidade, adaptações ao projeto)](sop/mattpocock-skills.md)
 - [Arquitetura (visão)](architecture/overview.md)
 - [Versionamento e updates automáticos](ops/versioning-and-updates.md)
 - [Graphify](graphify/README.md)
