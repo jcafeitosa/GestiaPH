@@ -23,7 +23,7 @@ Público: administradora (`management_company`, admin_ph), directorio lido por c
 | Gate | Estado | Efeito em M1 | Evidência |
 | --- | --- | --- | --- |
 | G-TENANT | `en progreso` na linha de estado; `abierto` na tabela 2026-12-08 | Sem RLS verificado para tabelas de unidad e persona; nenhuma escrita de produção antes do fechamento | `docs/programa/critico-consolidado.md:21` (en progreso) e `:327` (abierto). Conflito em D-1 |
-| G-STAGING | `abierto` | Demo de onboarding (UX-D1, < 10 min) e import de piloto dependem de ambiente de staging | `critico-consolidado.md:26,81,128,328` |
+| G-STAGING | `decidido` (definição, 2026-12-10; provisionamento é tarefa PLAT-7 a PLAT-10) | Demo de onboarding (UX-D1, < 10 min) e import de piloto dependem de ambiente de staging | `critico-consolidado.md:26,81,128,328` |
 | G-DOC-E0 | `cumplido` | Documentação E0 disponível; não libera código | `critico-consolidado.md:40` |
 | G-LEGAL-OPS | `abierto` | Cobre expedientes, comparendos e multas a cartera. **Não cobre coeficientes nem quórum.** Regra de coeficiente fica com `[PENDENTE-ASESOR]` (Q-2) | `critico-consolidado.md:43`; `docs/programa/gates/cluster-juridico-privacidade.md:26` |
 | M2 | Spec-only | Autorização por papel e auditoria de acesso a dados de persona dependem de M2 | `docs/specs/modulos/M2-acceso-roles.md` |

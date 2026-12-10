@@ -29,7 +29,7 @@ Data de referência: 2026-12-09. Fonte: blocos "Decisão" dos dossiês em `docs/
 | G-RH-LABORAL / G-RH-EVAL / G-RH-PAYROLL-EXPORT | sem mudança de estado; critérios GO pendentes | `cluster-rh-talento.md` | Critérios ampliados dependem de CEO | sim |
 | G-COMMS-PLATFORM | `propuesto` | `cluster-plataforma.md` L162; ADR-020 frontmatter `proposed` | ADR-020 com 9 itens não decididos | sim (status do ADR-020) |
 | G-COMMS-EMAIL-SMS | `abierto` | `cluster-plataforma.md` L162 | Sem provedor no stack-catalog nem cliente no código | sim (orçamento) |
-| G-STAGING | `abierto` | `cluster-plataforma.md` L18 | Sem ambiente; `compose.yaml` ativa dev auth por padrão | sim |
+| G-STAGING | `decidido` (definição, 2026-12-10, por delegação do dono ao coordenador) | `cluster-plataforma.md` L18 e seção G-STAGING | Definição: ambiente `staging` nomeado, isolado de dev, com dev auth desligada (`GESTIAPH_E0_DEV_AUTH=0` com teste de boot), tags fixadas, segredos fora do repo, dados sintéticos. Provedor e custo: CTO/Ops e CFO. Provisionamento vira tarefa PLAT-7 a PLAT-10, sem bloquear documentação | não (tarefa de infra) |
 | G-PLATFORM-ADMIN | `abierto` | `cluster-plataforma.md` L20 | Depende de G-TENANT em tabelas de plataforma | não |
 | G-HW-OEM | `abierto` | `cluster-hardware-movel-integraciones.md` L308 | Lab H1-P1 datado antes da aprovação | sim (reemitir datas) |
 | G-BANK-MCP | `abierto` | `cluster-hardware-movel-integraciones.md` L262 | Sem sandbox bancário | sim |

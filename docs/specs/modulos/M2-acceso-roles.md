@@ -33,7 +33,7 @@
 | Gate / ADR | Estado (fuente) | Impacto en M2 | Liberación |
 | --- | --- | --- | --- |
 | G-TENANT (RLS en dominio, test de fuga como merge blocker, prefijo tenant Redis/MQTT) | `en progreso` en [critico-consolidado.md:21](../../programa/critico-consolidado.md), `:80`, `:109`, `:127`. Conflicto: `abierto` en `:327`. Ver D-1 | Bloquea producción y E1+ | CTO + CEO (D-1) |
-| G-STAGING | `abierto` en [critico-consolidado.md:26](../../programa/critico-consolidado.md), `:81`, `:128` | Bloquea E0 con datos reales | CTO |
+| G-STAGING | `decidido` (definição, 2026-12-10; provisionamento é tarefa PLAT-7 a PLAT-10) en [critico-consolidado.md:26](../../programa/critico-consolidado.md), `:81`, `:128` | Bloquea E0 con datos reales | CTO |
 | G-PLATFORM-ADMIN | `abierto` en [critico-consolidado.md:63](../../programa/critico-consolidado.md); detalle en [gates/cluster-plataforma.md](../../programa/gates/cluster-plataforma.md) | Bloquea roles L0 y `/v1/platform/*` | CEO (D-4) |
 | G-COMPLIANCE-AUDIT | `en progreso` en [critico-consolidado.md:79](../../programa/critico-consolidado.md) | Bloquea trilha de auditoría de acceso | CSO + Legal |
 | G-OBS-DASHBOARD | `abierto` en [gates/cluster-plataforma.md](../../programa/gates/cluster-plataforma.md) | Bloquea métricas de acceso | CTO |
