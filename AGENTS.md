@@ -35,6 +35,7 @@ Leitura obrigatória para feature de produto:
 | **OpenKnowledge** | Specs, ADRs, pesquisa em `brain/` (MCP `open-knowledge`, `.mcp.json`) |
 | **Graphify** | Grafo AST do repositório; ver [docs/graphify/README.md](docs/graphify/README.md) |
 | **Orca orchestration** | Workers do programa CEO: **`skill://orchestration`** + **`skill://orca-cli`**; [docs/sop/agent-orchestration-orca.md](docs/sop/agent-orchestration-orca.md) |
+| **Skills `mattpocock-skills`** | Agentes as usam **conforme a necessidade**, sem pedir autorização; mudança de ambiente e publicação externa seguem o SOP: [docs/sop/mattpocock-skills.md](docs/sop/mattpocock-skills.md) |
 | **Docker Compose** | Stack local e base para deploy conteinerizado |
 
 Prioridade de exploração: **doc oficial (catálogo)** → Graphify → `docs/` + `brain/` → busca direta em arquivos.
