@@ -1,0 +1,44 @@
+.gestiaph-chart-candlestick {
+  --chart-candle-up: var(--chart-3);
+  --chart-candle-down: var(--chart-8);
+  --chart-candle-volume-opacity: 0.35;
+  --chart-candle-fade: var(--gestiaph-duration-normal);
+  --chart-candle-grow: 800ms;
+}
+
+.gestiaph-chart-candle {
+  transition: opacity var(--chart-candle-fade) var(--gestiaph-ease-in-out);
+}
+
+.gestiaph-chart-candle.is-dimmed {
+  opacity: var(--chart-dim-opacity);
+}
+
+.gestiaph-chart-candle-body {
+  stroke-width: 1;
+}
+
+.gestiaph-chart-candle-volume {
+  opacity: var(--chart-candle-volume-opacity);
+}
+
+.gestiaph-chart-candle-enter {
+  animation: gestiaph-chart-fade-in var(--gestiaph-duration-normal) var(--gestiaph-ease-out) var(--chart-candle-delay)
+    both;
+}
+
+.gestiaph-chart-candle-enter > rect {
+  transform-box: view-box;
+  animation: gestiaph-chart-grow-y var(--chart-candle-grow) var(--gestiaph-ease-out) var(--chart-candle-delay) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gestiaph-chart-candlestick .gestiaph-chart-candle-enter,
+  .gestiaph-chart-candlestick .gestiaph-chart-candle-enter > rect {
+    animation: none;
+  }
+
+  .gestiaph-chart-candlestick .gestiaph-chart-candle {
+    transition: none;
+  }
+}

@@ -1,0 +1,108 @@
+.gestiaph-chart-sparkline {
+  --chart-sparkline-enter: 900ms;
+
+  gap: 0;
+}
+
+.gestiaph-chart-sparkline-plot {
+  border-radius: 0;
+}
+
+.gestiaph-chart-sparkline-plot.is-static {
+  cursor: default;
+}
+
+.gestiaph-chart-sparkline-marks {
+  opacity: var(--chart-sparkline-inactive, 1);
+  transition: opacity var(--chart-dim-duration) var(--gestiaph-ease-in-out);
+}
+
+.gestiaph-chart-sparkline-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.gestiaph-chart-sparkline-highlight,
+.gestiaph-chart-sparkline-focus {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--chart-dim-duration) var(--gestiaph-ease-in-out);
+}
+
+.gestiaph-chart-sparkline-focus {
+  transition-duration: var(--gestiaph-duration-overlay);
+}
+
+.gestiaph-chart-sparkline-highlight.is-visible,
+.gestiaph-chart-sparkline-focus.is-visible {
+  opacity: 1;
+}
+
+.gestiaph-chart-sparkline-crosshair {
+  stroke: var(--chart-crosshair);
+  stroke-width: 1;
+}
+
+.gestiaph-chart-sparkline-crosshair.is-dashed {
+  stroke-dasharray: 2 2;
+}
+
+.gestiaph-chart-sparkline-dot {
+  stroke: var(--chart-surface, var(--gestiaph-bg-canvas));
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+.gestiaph-chart-sparkline-draw {
+  stroke-dasharray: 1;
+  animation: gestiaph-chart-sparkline-draw var(--chart-sparkline-enter) var(--gestiaph-ease-in-out) both;
+}
+
+.gestiaph-chart-sparkline-wipe {
+  animation: gestiaph-chart-reveal var(--chart-sparkline-enter) var(--gestiaph-ease-in-out) both;
+}
+
+.gestiaph-chart-sparkline-grow {
+  transform-box: view-box;
+  animation: gestiaph-chart-sparkline-grow var(--chart-sparkline-enter) var(--gestiaph-ease-in-out) both;
+}
+
+.gestiaph-chart-sparkline .gestiaph-chart-tooltip {
+  min-width: 0;
+}
+
+@keyframes gestiaph-chart-sparkline-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes gestiaph-chart-sparkline-grow {
+  from {
+    clip-path: inset(0 100% 0 0);
+    transform: scaleY(0);
+  }
+
+  to {
+    clip-path: inset(0 0 0 0);
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gestiaph-chart-sparkline
+    :is(.gestiaph-chart-sparkline-draw, .gestiaph-chart-sparkline-wipe, .gestiaph-chart-sparkline-grow) {
+    stroke-dasharray: none;
+    animation: gestiaph-chart-fade-in var(--gestiaph-duration-overlay) var(--gestiaph-ease-out) both;
+  }
+
+  .gestiaph-chart-sparkline
+    :is(.gestiaph-chart-sparkline-marks, .gestiaph-chart-sparkline-highlight, .gestiaph-chart-sparkline-focus) {
+    transition: none;
+  }
+}

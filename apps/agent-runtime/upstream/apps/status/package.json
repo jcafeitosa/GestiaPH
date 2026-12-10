@@ -1,0 +1,28 @@
+{
+  "name": "@gestiaph/status",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite",
+    "typecheck": "bun ../../scripts/type-checker.ts --noEmit -p tsconfig.json",
+    "notify": "bun scripts/notify.ts",
+    "update": "bun scripts/update.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.1",
+    "@gestiaph/brand": "workspace:*",
+    "@gestiaph/logging": "workspace:*",
+    "@solidjs/web": "^2.0.5",
+    "effect": "catalog:",
+    "lucide-solid": "^1.89.0",
+    "solid-js": "^2.0.5"
+  },
+  "devDependencies": {
+    "@solidjs/vite-plugin": "catalog:",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite": "^8.4.2"
+  }
+}

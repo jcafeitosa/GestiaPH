@@ -1,0 +1,114 @@
+.sidebar-tabs-root {
+  display: contents;
+}
+
+.sidebar-tab-panel {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  outline: 0;
+}
+
+.sidebar-tabs {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin: 0 4px 4px;
+  padding-inline-end: 4px;
+  box-shadow: inset 0 -1px 0 var(--gestiaph-hover);
+}
+
+.sidebar-compact .sidebar-tabs {
+  display: none;
+}
+
+.sidebar-tabs-scroll {
+  --sidebar-tabs-fade-start: 0px;
+  --sidebar-tabs-fade-end: 0px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  mask-image: linear-gradient(
+    to right,
+    var(--gestiaph-transparent),
+    var(--gestiaph-text-primary) var(--sidebar-tabs-fade-start),
+    var(--gestiaph-text-primary) calc(100% - var(--sidebar-tabs-fade-end)),
+    var(--gestiaph-transparent)
+  );
+}
+
+.sidebar-tabs-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.sidebar-tabs-hidden-start {
+  --sidebar-tabs-fade-start: 16px;
+}
+
+.sidebar-tabs-hidden-end {
+  --sidebar-tabs-fade-end: 16px;
+}
+
+.sidebar-tabs-list.ui-sliding-tabs {
+  width: max-content;
+  gap: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.sidebar-tabs-list .ui-sliding-tabs-pill {
+  display: none;
+}
+
+.sidebar-tab.ui-sliding-tabs-trigger[aria-selected="true"]::after {
+  position: absolute;
+  bottom: 0;
+  height: 2px;
+  border-radius: var(--gestiaph-radius-pill);
+  background: var(--gestiaph-text-primary);
+  content: "";
+  inset-inline: 0;
+}
+
+.sidebar-tab.ui-sliding-tabs-trigger {
+  display: inline-flex;
+  height: var(--gestiaph-control-md);
+  align-items: center;
+  gap: var(--gestiaph-space-1);
+  padding-inline: 6px;
+  border-radius: 0;
+  font-size: var(--gestiaph-text-sm);
+  font-weight: var(--gestiaph-weight-medium);
+}
+
+.sidebar-tab.ui-sliding-tabs-trigger:focus-visible {
+  border-radius: var(--gestiaph-radius-sm);
+}
+
+.sidebar-tab-count.z-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 var(--gestiaph-space-1);
+  background: var(--gestiaph-bg-control-active);
+  color: var(--gestiaph-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.sidebar-tab[aria-selected="true"] .sidebar-tab-count.z-badge {
+  background: var(--gestiaph-accent);
+  color: var(--gestiaph-text-on-accent);
+}
+
+.sidebar-tabs-edit.sidebar-icon-button {
+  border-radius: var(--gestiaph-radius-pill);
+}
+
+.sidebar-tabs-edit svg {
+  width: var(--gestiaph-icon-md);
+  height: var(--gestiaph-icon-md);
+}

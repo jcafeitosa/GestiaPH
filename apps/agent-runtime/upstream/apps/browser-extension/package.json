@@ -1,0 +1,30 @@
+{
+  "name": "@gestiaph/browser-extension",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "scripts": {
+    "dev": "vite build --watch --mode development",
+    "build": "vite build",
+    "typecheck": "bun ../../scripts/type-checker.ts --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.1",
+    "@gestiaph/brand": "workspace:*",
+    "@gestiaph/contracts": "workspace:*",
+    "@gestiaph/i18n": "workspace:*",
+    "@gestiaph/telemetry": "workspace:*",
+    "@gestiaph/team-client": "workspace:*",
+    "@gestiaph/ui": "workspace:*",
+    "@solidjs/signals": "catalog:",
+    "@solidjs/web": "^2.0.5",
+    "solid-js": "^2.0.5"
+  },
+  "devDependencies": {
+    "@solidjs/vite-plugin": "catalog:",
+    "@tailwindcss/vite": "catalog:",
+    "tailwindcss": "catalog:",
+    "vite": "^8.4.2"
+  }
+}

@@ -1,0 +1,217 @@
+.marketplace-suggestion.ui-block-card {
+  max-width: 520px;
+}
+
+.marketplace-suggestion .marketplace-suggestion-icon {
+  width: var(--gestiaph-control-lg);
+  height: var(--gestiaph-control-lg);
+  flex: none;
+  border: 1px solid var(--gestiaph-border);
+  border-radius: var(--gestiaph-radius-md);
+  background: var(--gestiaph-bg-surface-raised);
+  color: var(--gestiaph-text-primary);
+}
+
+.marketplace-suggestion .marketplace-suggestion-icon img {
+  border-radius: inherit;
+}
+
+.marketplace-suggestion .marketplace-suggestion-icon > .connector-brand-tile {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.marketplace-suggestion .ui-block-title,
+.marketplace-suggestion .ui-block-subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.marketplace-suggestion .marketplace-suggestion-name {
+  display: inline-block;
+  height: auto;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.marketplace-suggestion-controls {
+  display: contents;
+}
+
+.marketplace-suggestion-question {
+  margin: 0;
+  color: var(--gestiaph-text-secondary);
+  font-size: var(--gestiaph-text-sm);
+  line-height: var(--gestiaph-leading-sm);
+  overflow-wrap: anywhere;
+}
+
+.marketplace-suggestion-action {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+.marketplace-suggestion .marketplace-suggestion-button {
+  overflow: clip;
+}
+
+.marketplace-suggestion .marketplace-suggestion-button.ui-button[data-state="connected"],
+.marketplace-suggestion .marketplace-suggestion-button.ui-button[data-state="connected"]:hover {
+  border-color: transparent;
+  background: var(--gestiaph-success);
+  color: var(--gestiaph-text-on-light);
+  cursor: default;
+}
+
+:root[data-gestiaph-color-scheme="light"]
+  .marketplace-suggestion
+  .marketplace-suggestion-button.ui-button[data-state="connected"] {
+  background: var(--gestiaph-success-text);
+}
+
+.marketplace-suggestion-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  justify-items: center;
+}
+
+.marketplace-suggestion-layer {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  gap: var(--gestiaph-space-1-5);
+  white-space: nowrap;
+}
+
+.marketplace-suggestion-button[data-state="connected"] [data-layer="start"],
+.marketplace-suggestion-button:not([data-state="connected"]) [data-layer="done"] {
+  opacity: 0;
+}
+
+.marketplace-suggestion-layer > svg {
+  width: var(--gestiaph-icon-sm);
+  height: var(--gestiaph-icon-sm);
+}
+
+.marketplace-suggestion-spinner {
+  display: inline-flex;
+  width: 0;
+  margin-inline-end: calc(-1 * var(--gestiaph-space-1-5));
+  opacity: 0;
+}
+
+.marketplace-suggestion-button[data-state="busy"] .marketplace-suggestion-spinner {
+  width: auto;
+  margin-inline-end: 0;
+  opacity: 1;
+}
+
+.marketplace-suggestion-controls[data-state="connected"] .marketplace-suggestion-dismiss {
+  width: 0;
+  min-width: 0;
+  margin-inline-start: calc(-1 * var(--gestiaph-space-2));
+  overflow: hidden;
+  border-width: 0;
+  padding: 0;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.marketplace-suggestion-controls[data-motion] .marketplace-suggestion-button.ui-button {
+  transition:
+    background-color var(--gestiaph-duration-slow) var(--gestiaph-ease-out),
+    color var(--gestiaph-duration-slow) var(--gestiaph-ease-out),
+    opacity var(--gestiaph-duration-normal) var(--gestiaph-ease-out);
+}
+
+.marketplace-suggestion-controls[data-motion] .marketplace-suggestion-layer {
+  transition: opacity var(--gestiaph-duration-normal) var(--gestiaph-ease-out);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .marketplace-suggestion-controls[data-motion] .marketplace-suggestion-stage {
+    transition: width var(--gestiaph-duration-slow) var(--gestiaph-ease-out);
+  }
+
+  .marketplace-suggestion-controls[data-motion] .marketplace-suggestion-layer {
+    transition:
+      opacity var(--gestiaph-duration-normal) var(--gestiaph-ease-out),
+      transform var(--gestiaph-duration-slow) var(--gestiaph-ease-out);
+  }
+
+  .marketplace-suggestion-button[data-state="connected"] [data-layer="start"] {
+    transform: translateY(-40%);
+  }
+
+  .marketplace-suggestion-button:not([data-state="connected"]) [data-layer="done"] {
+    transform: translateY(40%);
+  }
+
+  .marketplace-suggestion-controls[data-motion] .marketplace-suggestion-layer > svg path {
+    stroke-dasharray: 14 14;
+    stroke-dashoffset: -14;
+    transition: stroke-dashoffset var(--gestiaph-duration-overlay) var(--gestiaph-ease-out)
+      var(--gestiaph-duration-fast);
+  }
+
+  .marketplace-suggestion-controls[data-motion] .marketplace-suggestion-button[data-state="connected"] svg path {
+    stroke-dashoffset: 0;
+  }
+
+  .marketplace-suggestion-controls[data-motion] .marketplace-suggestion-spinner {
+    transform: scale(0.6);
+    transition:
+      opacity var(--gestiaph-duration-normal) var(--gestiaph-ease-out),
+      transform var(--gestiaph-duration-normal) var(--gestiaph-ease-out);
+  }
+
+  .marketplace-suggestion-controls[data-motion]
+    .marketplace-suggestion-button[data-state="busy"]
+    .marketplace-suggestion-spinner {
+    transform: none;
+  }
+
+  .marketplace-suggestion-controls[data-motion] .marketplace-suggestion-dismiss {
+    transition:
+      opacity var(--gestiaph-duration-fast) var(--gestiaph-ease-out),
+      width var(--gestiaph-duration-slow) var(--gestiaph-ease-out),
+      margin var(--gestiaph-duration-slow) var(--gestiaph-ease-out),
+      visibility 0s linear var(--gestiaph-duration-slow);
+  }
+}
+
+.marketplace-suggestion-unavailable {
+  display: flex;
+  margin: 0;
+  gap: var(--gestiaph-space-2);
+  color: var(--gestiaph-text-secondary);
+  font-size: var(--gestiaph-text-sm);
+  line-height: var(--gestiaph-leading-sm);
+}
+
+.marketplace-suggestion-unavailable svg {
+  width: var(--gestiaph-icon-sm);
+  height: var(--gestiaph-icon-sm);
+  flex: 0 0 auto;
+  margin-top: var(--gestiaph-space-0-5);
+  color: var(--gestiaph-text-muted);
+}
+
+.marketplace-suggestion-dismissed {
+  display: flex;
+  align-items: center;
+  gap: var(--gestiaph-space-2);
+  color: var(--gestiaph-text-muted);
+  font-size: var(--gestiaph-text-sm);
+  line-height: var(--gestiaph-leading-sm);
+}

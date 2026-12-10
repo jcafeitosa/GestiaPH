@@ -1,0 +1,135 @@
+@import "tailwindcss";
+@import "uniwind";
+
+@import "heroui-native/styles";
+
+@import "@gestiaph/brand/tokens.css";
+@import "@gestiaph/brand/tokens-native.css";
+
+@theme inline {
+  --color-sheet: var(--gestiaph-bg-sheet);
+  --color-grouped: var(--gestiaph-bg-grouped);
+  --color-grouped-secondary: var(--gestiaph-text-grouped-secondary);
+  --color-grouped-border: var(--gestiaph-border-grouped);
+  --radius-grouped: var(--gestiaph-radius-grouped);
+  --color-canvas: var(--gestiaph-bg-native-canvas);
+  --color-sidebar: var(--gestiaph-bg-native-sidebar);
+  --color-control: var(--gestiaph-bg-control);
+  --color-control-active: var(--gestiaph-bg-control-active);
+  --color-raised: var(--gestiaph-bg-surface-raised);
+  --color-text-secondary: var(--gestiaph-text-secondary);
+  --color-text-dim: var(--gestiaph-text-dim);
+  --color-accent-text: var(--gestiaph-accent-text);
+  --color-success-text: var(--gestiaph-success-text);
+  --color-warning-text: var(--gestiaph-warning-text);
+  --color-danger-text: var(--gestiaph-danger-text);
+  --color-brand-logo: var(--gestiaph-logo-production);
+  --color-action: var(--gestiaph-action);
+  --color-action-foreground: var(--gestiaph-action-foreground);
+  --color-drawer-scrim: var(--gestiaph-drawer-scrim);
+  --color-scroll-edge-overlay: var(--gestiaph-scroll-edge-overlay);
+
+  --text-display: 2rem;
+  --text-display--line-height: 2.375rem;
+  --text-title: 1.375rem;
+  --text-title--line-height: 1.75rem;
+  --text-heading: 1.5rem;
+  --text-heading--line-height: 1.875rem;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.125rem;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+
+  --tracking-gestiaph-tight: var(--gestiaph-tracking-tight);
+  --tracking-gestiaph-wide: var(--gestiaph-tracking-wide);
+}
+
+@theme static {
+  --color-accent-hover: color-mix(in oklab, var(--gestiaph-action) 90%, var(--gestiaph-action-foreground) 10%);
+}
+
+@layer components {
+  .button__root--variant-primary {
+    background-color: var(--color-action);
+  }
+
+  .button__label--variant-primary {
+    color: var(--color-action-foreground);
+  }
+
+  .button__label--variant-secondary {
+    color: var(--color-default-foreground);
+    font-family: var(--font-semibold);
+    font-weight: 600;
+  }
+}
+
+@layer theme {
+  :root {
+    color-scheme: light dark;
+
+    @variant dark {
+      --background: var(--gestiaph-bg-native-canvas);
+      --overlay: var(--gestiaph-bg-surface-raised);
+    }
+
+    --foreground: var(--gestiaph-text-primary);
+    --surface: var(--gestiaph-bg-surface);
+    --surface-foreground: var(--gestiaph-text-primary);
+    --surface-secondary: var(--gestiaph-bg-control);
+    --surface-secondary-foreground: var(--gestiaph-text-primary);
+    --surface-tertiary: var(--gestiaph-bg-surface-raised);
+    --surface-tertiary-foreground: var(--gestiaph-text-primary);
+    --overlay-foreground: var(--gestiaph-text-primary);
+    --backdrop: var(--gestiaph-bg-overlay);
+    --muted: var(--gestiaph-text-muted);
+    --default: var(--gestiaph-bg-control);
+    --default-foreground: var(--gestiaph-text-primary);
+    --accent: var(--gestiaph-accent);
+    --accent-foreground: var(--gestiaph-text-on-accent);
+    --success: var(--gestiaph-success);
+    --success-foreground: var(--gestiaph-text-on-status);
+    --warning: var(--gestiaph-warning);
+    --warning-foreground: var(--gestiaph-text-on-status);
+    --danger: var(--gestiaph-danger);
+    --danger-foreground: var(--gestiaph-text-on-accent);
+    --border: var(--gestiaph-border);
+    --separator: var(--gestiaph-border-strong);
+    --focus: var(--gestiaph-accent);
+    --link: var(--gestiaph-accent-text);
+    --field-background: var(--gestiaph-bg-control);
+    --field-foreground: var(--gestiaph-text-primary);
+    --field-placeholder: var(--gestiaph-text-muted);
+    --field-border: var(--gestiaph-border-strong);
+
+    --radius: 0.25rem;
+    --field-radius: 0.75rem;
+    --surface-shadow: var(--gestiaph-shadow-card);
+    --overlay-shadow: var(--gestiaph-shadow-overlay);
+    --field-shadow: 0 0 0 0 transparent inset;
+  }
+}
+
+@media ios {
+  :root {
+    --font-sans: Inter;
+    --font-normal: Inter;
+    --font-medium: Inter;
+    --font-semibold: Inter;
+    --font-bold: Inter;
+    --font-mono: ui-monospace;
+  }
+}
+
+@media android {
+  :root {
+    --font-sans: Inter;
+    --font-normal: Inter;
+    --font-medium: Inter;
+    --font-semibold: Inter;
+    --font-bold: Inter;
+    --font-mono: monospace;
+  }
+}
