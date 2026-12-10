@@ -1,8 +1,10 @@
 // G-TENANT criterion 2: one transaction per tenant request. Tenant calls made inside runInRequestTx join its transaction
 // through savepoints, so a request commits or rolls back as a whole, and a caught error inside it leaves the request
 // usable. Needs TEST_DATABASE_URL (same as the other RLS suites).
-import { describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 import { inArray } from "drizzle-orm";
+import { db } from "../db/client.ts";
+import { coproperties, managementCompanies } from "../db/schema.ts";
 import { accessAuditLog } from "../db/schema.ts";
 import { DEV_COPROPERTY_A, DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA } from "./dev-store.ts";
 import { runInRequestTx, withTenantContext } from "./rls.ts";
@@ -42,6 +44,18 @@ async function visibleIds(ids: string[]): Promise<string[]> {
 }
 
 describe.skipIf(!DB_TESTS)("G-TENANT 2: one transaction per tenant request", () => {
+  // access_audit_log references coproperties: make the dev coproperty exist regardless of the suite order.
+  beforeAll(async () => {
+    await db
+      .insert(managementCompanies)
+      .values({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." })
+      .onConflictDoNothing();
+    await db
+      .insert(coproperties)
+      .values({ id: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" })
+      .onConflictDoNothing();
+  });
+
   test("writes made by several tenant calls in one request commit together", async () => {
     const ids = await runInRequestTx(async () => [
       await insertAudit("coproperty.switch"),
