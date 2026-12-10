@@ -332,3 +332,30 @@ Itens que não entram no sistema nesta spec (ver Escopo, "Não entra", para iten
 - M3-6: exportação de bitácora com trilha de auditoria. Épica E1. Depende de G-TENANT, RN-9.
 - M3-7: apertura remota com motivo e visitante por QR ou credencial OEM. Épica E2. Depende de G-HW-OEM, D5, D-11.
 - M3-8: lista negra de visitantes. Épica E2. Depende de D-13 (asesor).
+
+## 16. Cédula digital: QR
+
+Pesquisa feita em 2026-12-10 (`WebSearch` e `WebFetch`). Confiança: **alta** de que as fontes públicas acessíveis não definem o payload do QR; **média-baixa** de que não exista especificação técnica pública. Não confirmado com a Registraduría.
+
+- Circular Única de Registro e Identificación, versão 1 de 2023 (Cancillería, normograma, texto `circular_registraduria_0001_2023.htm`): trata o QR como código de verificação de **recibos** do EIS (seção 15.5.2 e 15.5.3) e como item cujo prazo de validade mudou (seção 18.4). Remete a "manuales técnicos" RAMN04 e RAMN05, que não fazem parte do texto. Não descreve conteúdo, codificação, assinatura nem método de verificação do QR da cédula digital.
+- Folleto de activación de la cédula digital (Registraduría, 2023-06-08): a busca o retornou, mas o `WebFetch` foi redirecionado à página inicial da Registraduría e o conteúdo não foi lido.
+- Folleto de la cédula digital (Registraduría, 2021-05-21): o `WebFetch` retornou erro do site; conteúdo não lido.
+- Busca por especificação técnica, validação ou app verificador: só retornou notícias e guias de trâmite. Nenhuma fonte pública descreve o payload.
+
+Conclusão: o formato do QR da cédula digital **não está documentado publicamente** nas fontes consultadas. Não se deve assumir que seja um URL, um JSON nem uma credencial assinada. Tratamento no código:
+
+- `packages/contracts/src/id-document/index.ts` e o hook de captura rejeitam o QR como `unsupported_format` sem interpretar o conteúdo. Não há leitura de dados pessoais offline a partir do QR.
+- O caminho principal para a cédula digital é a MRZ TD1 (3 linhas de 30 caracteres, ICAO 9303), com validação de dígitos de verificação.
+- Se a Registraduría publicar o formato, ou se o lab de hardware (G-HW-OEM) confirmar uma cédula real, reabrir esta seção. Até lá, nenhum requisito de produto pode depender de ler o QR offline.
+
+Fontes consultadas:
+- [Circular Única de Registro e Identificación 1 de 2023 (Cancillería)](https://cancilleria.gov.co/normograma/compilacion/docs/circular_registraduria_0001_2023.htm)
+- [Folleto activación cédula digital (Registraduría)](https://wapp.registraduria.gov.co/identificacion/cedula-digital/files/pdf/20230608_folleto_activacion_cedula_digital.pdf) (não lido: redirecionamento)
+- [Folleto cédula digital 2021 (Registraduría)](https://www.registraduria.gov.co:443/IMG/pdf/20210521_folleto-cedula-digital.pdf) (não lido: erro do site)
+
+### Lectura MRZ sin conexión
+
+- Motor: tesseract.js 7.0.0 (Apache-2.0), com idioma `eng` `4.0.0_best_int` de `@tesseract.js-data/eng` 1.0.0. Escolhido em vez de um leitor WASM de MRZ por ser mantido e de licença permissiva. Nenhum leitor WASM MRZ mantido com licença MIT/Apache/BSD foi verificado na pesquisa.
+- Ativos servidos do próprio origin, copiados no build por `apps/web/vite.config.ts`: `ocr/worker.min.js` (111 KB), `ocr/core/tesseract-core-simd-lstm.wasm.js` (3,9 MB) e `ocr/lang/eng.traineddata.gz` (2,9 MB). Total aproximado de 7 MB, carregados só após o clique "Leer cédula digital".
+- CSP: `script-src 'self' 'wasm-unsafe-eval'` em `apps/web/nginx.conf`. Sem `unsafe-eval`.
+- Não verificado: leitura com câmera real, documentos reais e taxa de acerto na MRZ impressa do policarbonato.
