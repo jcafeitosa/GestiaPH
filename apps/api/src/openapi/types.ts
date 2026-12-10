@@ -24,6 +24,8 @@ export interface RouteMeta {
   roles?: readonly string[];
   /** Zod schema of the JSON request body, when the route takes one. */
   body?: ZodType;
+  /** True when a POST/PUT/PATCH/DELETE route reads no request body (the inventory then does not require `body`). */
+  noBody?: true;
   /** Zod schema of the query string, when the route takes one. */
   query?: ZodType;
   /** Zod schema of the 2xx JSON response. */
