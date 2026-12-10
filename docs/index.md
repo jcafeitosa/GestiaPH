@@ -144,6 +144,7 @@
 - [Arquitetura (visão)](architecture/overview.md)
 - [Versionamento e updates automáticos](ops/versioning-and-updates.md)
 - [Gestión de secretos (claves maestras de documentos, custodia y rotación)](ops/gestion-de-secretos.md)
+- [Analytics del sitio público (Umami self-hosted, sin cookies)](ops/analytics-sitio.md)
 - [Backup y restauración de Postgres (RPO/RTO, drill trimestral)](operacao/runbook-backup-restore.md)
 - [Graphify](graphify/README.md)
 - [SOP OpenKnowledge + Graphify](sop/openknowledge-graphify.md)

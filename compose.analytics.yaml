@@ -1,0 +1,47 @@
+# Self-hosted, cookieless web analytics for the public site (Umami). Opt-in:
+#   docker compose -f compose.yaml -f compose.analytics.yaml up -d analytics
+# It has its OWN Postgres and network: it never touches the tenant database or the `app` network.
+# Runbook: docs/ops/analytics-sitio.md
+services:
+  analytics-db:
+    image: postgres:19
+    environment:
+      POSTGRES_DB: umami
+      POSTGRES_USER: umami
+      POSTGRES_PASSWORD: ${ANALYTICS_DB_PASSWORD:?set ANALYTICS_DB_PASSWORD}
+    volumes:
+      - analytics-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U umami -d umami"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+    networks: [analytics]
+
+  analytics:
+    # Pinned by tag and digest (multi-arch index). Update both together; see the runbook.
+    image: ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0
+    environment:
+      DATABASE_URL: postgresql://umami:${ANALYTICS_DB_PASSWORD:?set ANALYTICS_DB_PASSWORD}@analytics-db:5432/umami
+      APP_SECRET: ${ANALYTICS_APP_SECRET:?set ANALYTICS_APP_SECRET (openssl rand -hex 32)}
+      DISABLE_TELEMETRY: "1"
+    depends_on:
+      analytics-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${ANALYTICS_PORT:-3100}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/heartbeat >/dev/null"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+    networks: [analytics]
+
+volumes:
+  analytics-db-data:
+
+networks:
+  analytics:
+    driver: bridge
