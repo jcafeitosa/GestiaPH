@@ -10,7 +10,7 @@
     "packages/*"
   ],
   "scripts": {
-    "db:check-journal": "bun scripts/check-migration-journal.mjs && bun run --cwd apps/api db:check-snapshots",
+    "db:check-journal": "bun scripts/check-migration-journal.mjs && bun run --cwd apps/api db:check-snapshots && bun scripts/check-migration-drift.mjs",
     "docs:check": "bun scripts/docs-check.mjs",
     "brain:bootstrap": "bun scripts/bootstrap-brain.mjs",
     "compose:build": "docker compose build",
