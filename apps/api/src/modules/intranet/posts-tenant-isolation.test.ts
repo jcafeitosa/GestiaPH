@@ -8,7 +8,7 @@ import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID, DEV_USER
 import { ownerTx } from "../../tenant/owner-write.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { createPost, listPostsForAdmin, listPostsForReader, PostTransitionError, updatePost } from "./posts-service.ts";
+import { createPost, InvalidCursorError, listPostsForAdmin, listPostsForReader, PostTransitionError, updatePost } from "./posts-service.ts";
 import type { PostInput } from "./posts-validate.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
@@ -108,6 +108,15 @@ describe.skipIf(!DB_TESTS)("M69 posts (Postgres, RLS)", () => {
     expect(seen).toHaveLength(5);
     expect(new Set(seen).size).toBe(5);
     expect(seen[0]).toBe("n1");
+  });
+
+  test("crafted cursors are rejected as invalid instead of reaching SQL", async () => {
+    const enc = (v: unknown[]) => Buffer.from(JSON.stringify(v)).toString("base64url");
+    const bad = [enc([false, "2020-01-01T00:00:00.000Z", "not-a-uuid"]), enc([false, "2020", "00000000-0000-0000-0000-000000000000"])];
+    for (const cursor of bad) {
+      await expect(listPostsForReader(ctxA, { limit: 2, includeOwnersOnly: false, cursor })).rejects.toBeInstanceOf(InvalidCursorError);
+    }
+    await expect(listPostsForAdmin(ctxA, { limit: 2, cursor: enc(["2020-01-01T00:00:00.000Z", "nope"]) })).rejects.toBeInstanceOf(InvalidCursorError);
   });
 
   test("lifecycle: draft to published to archived; invalid transitions are refused; each change is audited", async () => {

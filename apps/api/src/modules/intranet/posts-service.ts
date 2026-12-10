@@ -4,7 +4,9 @@ import { and, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { intranetPost, intranetPostAudit } from "../../db/schema.ts";
 import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { decodeCursor, encodeCursor } from "./cursor.ts";
+import { UUID_RE, decodeCursor, encodeCursor } from "./cursor.ts";
+
+const ISO_MS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 import type { PostAudience, PostInput, PostKind, PostPatch, PostStatus } from "./posts-validate.ts";
 
 export class PostTransitionError extends Error {
@@ -84,7 +86,7 @@ export function listPostsForReader(
     if (!q.includeOwnersOnly) conds.push(eq(intranetPost.audience, "all"));
     if (q.cursor) {
       const c = decodeCursor(q.cursor, 3);
-      if (!c || typeof c[0] !== "boolean" || typeof c[1] !== "string" || typeof c[2] !== "string") {
+      if (!c || typeof c[0] !== "boolean" || typeof c[1] !== "string" || typeof c[2] !== "string" || !ISO_MS_RE.test(c[1]) || !UUID_RE.test(c[2])) {
         throw new InvalidCursorError();
       }
       const at = new Date(c[1]);
@@ -118,7 +120,7 @@ export function listPostsForAdmin(
     if (q.status) conds.push(eq(intranetPost.status, q.status));
     if (q.cursor) {
       const c = decodeCursor(q.cursor, 2);
-      if (!c || typeof c[0] !== "string" || typeof c[1] !== "string") throw new InvalidCursorError();
+      if (!c || typeof c[0] !== "string" || typeof c[1] !== "string" || !ISO_MS_RE.test(c[0]) || !UUID_RE.test(c[1])) throw new InvalidCursorError();
       const at = new Date(c[0]);
       if (Number.isNaN(at.getTime())) throw new InvalidCursorError();
       conds.push(sql`(${intranetPost.createdAt}, ${intranetPost.id}) < (${at.toISOString()}::timestamptz, ${c[1]}::uuid)`);
