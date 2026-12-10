@@ -182,6 +182,10 @@ export const esCO = {
     account: "Cuenta de la sesión",
     roles: {
       platform_operator: "Operador de plataforma",
+      platform_support: "Soporte de plataforma",
+      platform_finance: "Finanzas de plataforma",
+      platform_compliance: "Cumplimiento de plataforma",
+      platform_sales: "Equipo comercial",
       director: "Director",
       admin_ph: "Administrador PH",
       accountant: "Contador",

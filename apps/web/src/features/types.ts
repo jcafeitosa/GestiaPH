@@ -4,6 +4,10 @@ import type { LucideIcon } from "lucide-react";
 // Mirrors the 13 role ids in apps/api/src/auth/roles.ts.
 export type Role =
   | "platform_operator"
+  | "platform_support"
+  | "platform_finance"
+  | "platform_compliance"
+  | "platform_sales"
   | "director"
   | "admin_ph"
   | "accountant"
