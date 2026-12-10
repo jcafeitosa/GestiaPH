@@ -46,7 +46,9 @@ export type VisitError =
   | "code_consumed"
   | "code_expired"
   | "invalid_ttl"
-  | "invalid_client_event_id";
+  | "invalid_client_event_id"
+  | "invalid_field"
+  | "invalid_document_number";
 
 export type VisitResult = { ok: true } | { ok: false; code: VisitError };
 
@@ -133,6 +135,34 @@ export function checkWalkInIdentity(input: { visitor_name?: unknown; document_nu
   if (typeof input.visitor_name !== "string" || input.visitor_name.trim().length === 0) return fail("name_required");
   if (typeof input.document_number !== "string" || input.document_number.trim().length === 0) {
     return fail("document_required");
+  }
+  return OK;
+}
+
+/**
+ * Strict body of a walk-in (CISO review P1). Only these keys are accepted; any other key, including the raw scan
+ * (`raw`), RH, minutiae, birth date or photo, is refused. The unit reference is not a walk-in field today.
+ */
+export const WALK_IN_ALLOWED_FIELDS: readonly string[] = [
+  "document_type",
+  "document_number",
+  "visitor_name",
+  "client_event_id",
+  "kind",
+  "reason",
+];
+
+/**
+ * Rejects any key outside the walk-in allow-list, and the optional fields that have a fixed shape. The answer is a
+ * code only: it never names the key or echoes the value.
+ */
+export function checkWalkInFields(body: Record<string, unknown>): VisitResult {
+  for (const key of Object.keys(body)) {
+    if (!WALK_IN_ALLOWED_FIELDS.includes(key)) return fail("invalid_field");
+  }
+  if (body.document_type !== undefined && body.document_type !== "CC") return fail("invalid_field");
+  if (body.reason !== undefined && (typeof body.reason !== "string" || body.reason.length > 200)) {
+    return fail("invalid_field");
   }
   return OK;
 }
