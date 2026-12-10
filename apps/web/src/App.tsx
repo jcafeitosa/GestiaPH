@@ -37,6 +37,10 @@ const AdminTareasPage = lazyNamed(
   () => import("./pages/AdminTareasPage.tsx"),
   "AdminTareasPage",
 );
+const AdminPlantonPage = lazyNamed(
+  () => import("./pages/AdminPlantonPage.tsx"),
+  "AdminPlantonPage",
+);
 const PorteriaPage = lazyNamed(() => import("./pages/PorteriaPage.tsx"), "PorteriaPage");
 
 export function App() {
@@ -102,6 +106,7 @@ export function App() {
                       <Route path="/admin" element={<AdminPage />} />
                       <Route path="/admin/reservas" element={<AdminReservasPage />} />
                       <Route path="/admin/tareas" element={<AdminTareasPage />} />
+                      <Route path="/admin/planton" element={<AdminPlantonPage />} />
                       <Route path="/porteria" element={<PorteriaPage />} />
                     </Routes>
                   </Suspense>

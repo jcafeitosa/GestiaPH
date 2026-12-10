@@ -56,6 +56,7 @@ export function AdminPage() {
       <nav className="subnav" aria-label={t.subnav}>
         <Link to="/admin/reservas">{t.reservasLink}</Link>
         <Link to="/admin/tareas">{t.tareasLink}</Link>
+        <Link to="/admin/planton">{t.plantonLink}</Link>
       </nav>
       <h2>{t.pqrs}</h2>
       <form
