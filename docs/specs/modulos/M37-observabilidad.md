@@ -196,7 +196,7 @@ Decisões (D-n):
 | D-1 | OpenTelemetry ou logger próprio (ADR) | G-OBS-DASHBOARD; critico-revisao-onda-2-m37-m38.md | pendente CTO |
 | D-2 | Política de mascaramento de PII no logger e em evento | RN-4; T-1 | aceita (critério de aceite) |
 | D-3 | Retenção de 24 meses para evento de uso | modulo-auditoria-observabilidad-dashboards.md (retenção); Ley 1581 | pendente CEO + asesor |
-| D-4 | Acesso de L0 aos shells de conjunto | G-PLATFORM-ADMIN | pendente CEO (CTO + Crítico) |
+| D-4 | Acesso de L0 aos shells de conjunto | G-PLATFORM-ADMIN | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): L0 vê só agregados; sem acesso aos shells de conjunto por padrão: privacidade por tenant |
 | D-5 | SIEM fora do sistema; copy sem promessa de SIEM | critico-revisao-onda-2-m37-m38.md | aceita (técnica); copy pendente asesor (Q-4) |
 | D-6 | APM comercial embutido na UI fora do sistema | seção 1 e 14 | pendente CEO (dono CEO + CMO) |
 | D-7 | Gravação de tela fora do sistema | seção 1 e 14 | pendente CEO (dono CSO + DP) |

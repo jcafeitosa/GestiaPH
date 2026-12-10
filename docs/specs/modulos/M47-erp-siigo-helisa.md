@@ -209,13 +209,13 @@ Decisões (D-n):
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | Escopo do piloto: export de período fechado e import com dry-run; sincronização viva fora do escopo do módulo (dono: CEO) | Este documento; catálogo (`catalogo-modulos.md:83`, E4 ext.) | pendente CEO |
+| D-1 | Escopo do piloto: export de período fechado e import com dry-run; sincronização viva fora do escopo do módulo (dono: CEO) | Este documento; catálogo (`catalogo-modulos.md:83`, E4 ext.) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): piloto com export de período fechado e import com dry-run; sincronização viva fora: escopo mínimo e reversível |
 | D-2 | Formato de arquivo Siigo e Helisa (campos, separadores, codificação) e dono de GAP-C01 | GAP-C01; Q-1 | pendente CEO + CFO |
 | D-3 | Base legal e retenção de dado de terceiros exportado ao ERP (NIT de pessoa natural) | Ley 1581; M10 Q-9 (padrão de retenção) | pendente asesor |
 | D-4 | Versão do plano de contas do pacote CO e migração de dados (M1 U32) | `catalogo-modulos.md:83`; M13 | pendente CFO + contador |
 | D-5 | Agente de contabilidade: apenas preparação; aplicação e exportação para terceiro exigem `ApprovalRequest` | ADR-019 §2, §3 | aceita |
 | D-6 | Credenciais do ERP no vault por tenant, sem arquivo no repositório | ADR-017 | aceita |
-| D-7 | ERPs além de Siigo e Helisa fora do escopo deste módulo; novo provedor exige adaptador e decisão de produto (dono: CEO) | ADR-017; `docs/architecture/multi-pais-nucleo-y-adaptadores.md` | pendente CEO |
+| D-7 | ERPs além de Siigo e Helisa fora do escopo deste módulo; novo provedor exige adaptador e decisão de produto (dono: CEO) | ADR-017; `docs/architecture/multi-pais-nucleo-y-adaptadores.md` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): outros ERPs fora; novo provedor exige adaptador e decisão de produto: escopo |
 | D-8 | Brasil fora do sistema (D-O1); GestiaPH opera somente CO neste módulo (dono: CEO) | README, seção Jurisdição (multi-país); D-O1 | aceita |
 
 Objeções do Crítico (C-n):

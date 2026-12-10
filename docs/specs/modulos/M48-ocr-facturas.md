@@ -210,7 +210,7 @@ Decisões (D-n):
 | D-3 | Base legal, retenção e acesso a arquivo e payload com NIT de pessoa natural | Ley 1581; M10 Q-9 (padrão) | pendente asesor |
 | D-4 | Limiar de confiança para marcar campo como `needs_review` | Este documento (RN-3) | pendente CFO + asesor |
 | D-5 | Tolerância de duplicidade (diferença de caractere, zero à esquerda no número) | Este documento (RN-6) | pendente CFO |
-| D-6 | Escopo de M48: RADIAN fora deste módulo; conferência em M48-4 só depois de G-FISC (dono: CEO) | `docs/engineering/dian-radian-recepcion-fe.md`; G-FISC | pendente CEO |
+| D-6 | Escopo de M48: RADIAN fora deste módulo; conferência em M48-4 só depois de G-FISC (dono: CEO) | `docs/engineering/dian-radian-recepcion-fe.md`; G-FISC | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): RADIAN fora do M48; conferência só após G-FISC: dependência de gate |
 | D-7 | Confirmação humana obrigatória para criar CxP | M48 atual (capacidade "confirmação humana registrada"); ADR-019 §2 | aceita |
 | D-8 | Brasil fora do sistema (D-O1); GestiaPH opera somente CO neste módulo (dono: CEO) | README, seção Jurisdição (multi-país); D-O1 | aceita |
 
