@@ -11,20 +11,7 @@ Fontes:
 - [Catálogo de módulos](../../programa/catalogo-modulos.md) (M7 aparece em duas linhas com o mesmo ID; ver Conflitos de fonte).
 - [Pagos de residentes](../../product/modulo-pagos-residente.md) (reservas como cobro opcional; rótulo de prioridade da fonte, ver D-1).
 
-## Bloqueios
-
-| Gate | Estado | Efeito em M7 | Evidência |
-| --- | --- | --- | --- |
-| G-TENANT | abierto | Bloqueia GA E1–E6. `common_area` e `reservation` têm RLS por `coproperty_id` (migration `0013_operations_tenant_tables.sql`, `schema.ts:563`, `:579`; prova em `operations/tenant-isolation.test.ts`); falta `unit_id` como FK a unidades (M1). | [critico-consolidado.md](../../programa/critico-consolidado.md) L25, L80 |
-| G-HW-OEM | en progreso | Catálogo põe M7 em E2 junto com M12 (MQTT/OEM). Veredicto: NO-GO GA hardware. Reservas não dependem de hardware; o vínculo é de agrupamento de épica (ver C-n Crítico). | `critico-consolidado.md` L115, L150; [debate-critic.md](../../programa/debates/debate-critic.md) L326 |
-| G-OPS | en progreso | R48: "Reservas/taskboard/seguridad só doc"; pede slice E2 dev para M7/M11/M21. | `critico-consolidado.md` L186 (R48) |
-| G-PAY | en progreso | Só se o cobro de reserva entrar (D-1). | `critico-consolidado.md` L32 |
-| G-FISC | en progreso | Recibo de cobro de reserva ≠ factura electrónica. Só se D-1 aprovar cobro. | `critico-consolidado.md` L31 |
-| G-LEGAL-MKT | en progreso | Copy de reservas em marketing sem aprovação. | `critico-consolidado.md` L27 |
-| G-COMMS-PLATFORM | propuesto | Recordatorios e cancelaciones por M6 exigem envelope de evento (ADR-020). | `critico-consolidado.md` L75; [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) |
-| G-LEGAL-COMMS-HORARIO | abierto | Horario de avisos a residentes (recordatorios). | `critico-consolidado.md` L77 |
-
-## Escopo
+## 1. Escopo
 
 Entra hoje (fixture): listar zonas comunes, listar reservas, criar reserva com validação de aforo e de solapamento.
 
@@ -40,7 +27,20 @@ Não entra (módulo dono; itens fora do sistema estão em §14):
 - Cobro de depósito ou multa: decisão D-1; cargo em M8 e cobro em M9; depende de G-PAY e G-FISC.
 - Penalidades por no-show: M25; [PENDENTE-ASESOR] (Q-4).
 
-## Atores e permissões
+## 2. Bloqueios
+
+| Gate | Estado | Efeito em M7 | Evidência |
+| --- | --- | --- | --- |
+| G-TENANT | abierto | Bloqueia GA E1–E6. `common_area` e `reservation` têm RLS por `coproperty_id` (migration `0013_operations_tenant_tables.sql`, `schema.ts:563`, `:579`; prova em `operations/tenant-isolation.test.ts`); falta `unit_id` como FK a unidades (M1). | [critico-consolidado.md](../../programa/critico-consolidado.md) L25, L80 |
+| G-HW-OEM | en progreso | Catálogo põe M7 em E2 junto com M12 (MQTT/OEM). Veredicto: NO-GO GA hardware. Reservas não dependem de hardware; o vínculo é de agrupamento de épica (ver C-n Crítico). | `critico-consolidado.md` L115, L150; [debate-critic.md](../../programa/debates/debate-critic.md) L326 |
+| G-OPS | en progreso | R48: "Reservas/taskboard/seguridad só doc"; pede slice E2 dev para M7/M11/M21. | `critico-consolidado.md` L186 (R48) |
+| G-PAY | en progreso | Só se o cobro de reserva entrar (D-1). | `critico-consolidado.md` L32 |
+| G-FISC | en progreso | Recibo de cobro de reserva ≠ factura electrónica. Só se D-1 aprovar cobro. | `critico-consolidado.md` L31 |
+| G-LEGAL-MKT | en progreso | Copy de reservas em marketing sem aprovação. | `critico-consolidado.md` L27 |
+| G-COMMS-PLATFORM | propuesto | Recordatorios e cancelaciones por M6 exigem envelope de evento (ADR-020). | `critico-consolidado.md` L75; [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) |
+| G-LEGAL-COMMS-HORARIO | abierto | Horario de avisos a residentes (recordatorios). | `critico-consolidado.md` L77 |
+
+## 3. Atores e permissões
 
 Matriz derivada de `apps/api/src/modules/operations/handlers.ts`. Coluna "Estado" indica se existe no código ou é planejada.
 
@@ -57,7 +57,7 @@ Matriz derivada de `apps/api/src/modules/operations/handlers.ts`. Coluna "Estado
 
 Papéis mencionados no código: `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`, `PORTERIA`, `STAFF` (enum em `apps/api/src/auth/roles.ts` L6–20). Nota: `copropietario` não residente não deve pagar nem reservar como residente (CPO, [debate-cpo.md](../../programa/debates/debate-cpo.md) L56–57).
 
-## Histórias e regras de negócio
+## 4. Histórias e regras de negócio
 
 | ID | História | Regra | Fonte e estado |
 | --- | --- | --- | --- |
@@ -79,7 +79,7 @@ Regras de parâmetro (não jurídicas; valores sem fonte legal, parametrizáveis
 | RN-12 Penalidade por no-show | Não definida | [modulo-convivencia-sanciones.md](../../product/modulo-convivencia-sanciones.md) L39: multa a cargo de M8 "si acta lo autoriza" | [PENDENTE-ASESOR] (Q-4). |
 | RN-13 Depósito ou multa de reserva | Não definido | [modulo-pagos-residente.md](../../product/modulo-pagos-residente.md) L15: rótulo de prioridade "opcional fase 2" (conflito com `modulo-reservas.md` L24) | pendente CEO + CFO (D-1). |
 
-## Modelo de dados
+## 5. Modelo de dados
 
 Parcial. Existem `common_area` (`apps/api/src/db/schema.ts:563`) e `reservation` (`:579`), com RLS, `CHECK` de intervalo (`starts_at < ends_at`) e de estado, FK composta `reservation_area_fk` para a zona e `id` gerado por sequence (migration `0013_operations_tenant_tables.sql`). As demais entidades desta seção são planejadas. Não há tabela de unidades (`memberships` não tem `unit_id`; ver [M1-directorio.md](./M1-directorio.md)).
 
@@ -94,7 +94,7 @@ Observação: o código compara ISO como texto (`dev-fixtures.ts` L389–395: `a
 
 `country_code` (ISO 3166-1 alpha-2) está em todas as tabelas acima porque cada uma carrega regra ou valor de jurisdição (fuso de exibição, duração, anticipación, limite de reservas, penalidad via M25). A regra vem da linha de dados do país; o código proposto não contém constante de país nem `if (country === 'CO')`.
 
-## API e contratos
+## 6. API e contratos
 
 Existente (fixture, `apps/api/src/app.ts` L153–160):
 
@@ -118,7 +118,7 @@ Planejado (não existe):
 
 `Idempotency-Key` só se aplica se D-1 aprovar cobro. Hoje o `POST` não o exige.
 
-## Integrações e eventos
+## 7. Integrações e eventos
 
 Hoje: nenhum evento é emitido pelas rotas de reserva (`handlers.ts` L149–214 não publica nada). Sem envelope de evento no repo ([cluster-plataforma.md](../../programa/gates/cluster-plataforma.md) L92).
 
@@ -137,7 +137,7 @@ Integrações:
 - M25: no-show ([modulo-convivencia-sanciones.md](../../product/modulo-convivencia-sanciones.md) L39).
 - M34: auditoría de criação, aprovação, cancelación e reserva em nome ([M34-compliance.md](./M34-compliance.md)).
 
-## Requisitos não funcionais
+## 8. Requisitos não funcionais
 
 - Tenant: toda leitura e escrita com `coproperty_id` obrigatório, vindo do header validado (DP: não confiar no body, [debate-dp.md](../../programa/debates/debate-dp.md) L41). Hoje o `unit_id` vem do body sem validação (lacuna).
 - Concorrência: `createReservation` (`store.ts:256`) toma `pg_advisory_xact_lock` por (copropiedade, zona) antes de checar sobreposição e aforo, então dois pedidos concorrentes para a mesma zona não passam juntos. Não há restrição `EXCLUDE` no banco: a garantia depende desse lock; o `id` vem de sequence (`reservation_id_seq`).
@@ -150,7 +150,7 @@ Integrações:
 - Reaproveitável em outro país sem mudança de código (só dados por jurisdição): modelo de tenant (`coproperty_id`), estados e transições, EXCLUDE de solapamento, `reservation_rules` (anticipación, limite, duração), blackouts, eventos via outbox, matriz de permissões e testes T-1 a T-14.
 - Trocar por país: moeda, documento fiscal, autoridade de proteção de dados, horário de aviso, idioma, fuso e regras de penalidad. Cada país novo exige ADR própria e revisão de gates legais; residência de dados e transferência internacional ficam `[PENDENTE-ASESOR]` por país.
 
-## Estado real no repo (evidência)
+## 9. Estado real no repo (evidência)
 
 - Rotas: `apps/api/src/app.ts` L153–160.
 - Handlers: `apps/api/src/modules/operations/handlers.ts` L110–214.
@@ -162,7 +162,7 @@ Integrações:
 - Lacunas confirmadas no handler: (a) `unit_id` não vinculado ao caller, qualquer RESIDENTE pode reservar por qualquer unit (L149–214); (b) `ends_at > starts_at` não validado; (c) `guest_count` aceita negativo ou zero (só checa `undefined`); (d) `starts_at`/`ends_at` não validados como ISO.
 - Migrações: migration `0013_operations_tenant_tables.sql` (`common_area`, `reservation`, sequence `reservation_id_seq`).
 
-## Testes
+## 10. Testes
 
 Todos os T-n abaixo são planejados, salvo indicação. Cada um deve falhar com um defeito plausível.
 
@@ -183,7 +183,7 @@ Todos os T-n abaixo são planejados, salvo indicação. Cada um deve falhar com 
 | T-13 | RN-2 | Solapamento com `starts_at` em `Z` e `-05:00` | Comparação textual falha |
 | T-14 | US-4, RN-5 | Reserva `cancelled` não bloqueia o horário | Horário preso após cancelación |
 
-## Debate e decisões
+## 11. Debate e decisões
 
 Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o motivo.
 
@@ -228,7 +228,7 @@ Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o
 | C-4 | Crítico | E2 vincula M7 a G-HW-OEM (hardware) sem razão técnica | Reclassificar em Q-10 com CTO e CEO |
 | C-5 | CSO/Legal | Reserva em nome com motivo livre é PII | Q-5, [PENDENTE-ASESOR] |
 
-## Perguntas abertas (Q-n)
+## 12. Perguntas abertas (Q-n)
 
 | ID | Pergunta | Dono |
 | --- | --- | --- |
@@ -243,7 +243,7 @@ Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o
 | Q-9 | Horário de recordatorios M6. | COO + Legal (G-LEGAL-COMMS-HORARIO) |
 | Q-10 | Reclassificar M7 de E2 (com G-HW-OEM) para épica de software. | CTO + CEO |
 
-## Riscos e dependências
+## 13. Riscos e dependências
 
 1. Dupla reserva sob concorrência: `id` não único e sem EXCLUDE (alta).
 2. Residente reserva por unidad alheia: `unit_id` sem vínculo (alta).
@@ -251,24 +251,13 @@ Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o
 4. Auto-aprovação de zona sensível ignora aforo (média).
 5. GA de M7 depende de G-TENANT, G-OPS e da classificação E2/G-HW-OEM (alta).
 
-## Fora de escopo
+## 14. Fora de escopo
 
 - Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-6).
 - Reserva por linguagem natural (IA-06): dono CEO. Estado: `aceita` (D-7).
 - App residente nativa, marketplace e sincronização com calendários externos: dono CEO. Estado: `pendente CEO` (D-8).
 
-## Conflitos de fonte
-
-- Duas linhas com ID M7 no catálogo: `catalogo-modulos.md` L33 (canônico) e L39 (PWA duplicata), mais L41 (mercado).
-- Épica de M7: `catalogo-modulos.md` L100 "E2 M12, M7 (opc.)"; [debate-critic.md](../../programa/debates/debate-critic.md) L34 "Post-MVP"; L326 "E2 GO diseño / NO-GO GA hardware"; L359 "E3 Reservas".
-- G-TENANT: versão anterior deste arquivo dizia "abierto"; `critico-consolidado.md` L25 diz "en progreso" (2026-12-09).
-- `critico-consolidado.md` L150 "E2 M12, M7" sem "(opc.)" do catálogo L100.
-- Ordem: [debate-coo-detalle-es-co.md](../../programa/debates/debate-coo-detalle-es-co.md) L192 (M3→M4→M6→M7→M11+M23→M24) vs catálogo E1–E2.
-- IDs de módulo: [debate-coo.md](../../programa/debates/debate-coo.md) usa M15–M17 para patrimonio/proveedores/multi-sede; debate-coo-detalle G0-1 usa M23/M24 e reserva M15–M18.
-- Duplicata PWA: "Completo" (`modulo-reservas.md` L1–3) vs fixture (D-5).
-- Shell DB: versão anterior deste arquivo dizia DB-A/DB-B sem atribuir; `modulo-reservas.md` L65 pede export de plantilla DB-B.
-
-## Backlog
+## 15. Backlog
 
 | ID | Item | Depende de |
 | --- | --- | --- |
@@ -281,6 +270,17 @@ Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o
 | M7-7 | Reconciliar `modulo-reservas.md` e as linhas M7 do catálogo (D-5) | CEO |
 | M7-8 | Cobro de depósito (só se D-1 aprovar) | D-1; G-PAY; G-FISC; `Idempotency-Key` |
 
-## Verificação de links
+## Anexo: Conflitos de fonte
+
+- Duas linhas com ID M7 no catálogo: `catalogo-modulos.md` L33 (canônico) e L39 (PWA duplicata), mais L41 (mercado).
+- Épica de M7: `catalogo-modulos.md` L100 "E2 M12, M7 (opc.)"; [debate-critic.md](../../programa/debates/debate-critic.md) L34 "Post-MVP"; L326 "E2 GO diseño / NO-GO GA hardware"; L359 "E3 Reservas".
+- G-TENANT: versão anterior deste arquivo dizia "abierto"; `critico-consolidado.md` L25 diz "en progreso" (2026-12-09).
+- `critico-consolidado.md` L150 "E2 M12, M7" sem "(opc.)" do catálogo L100.
+- Ordem: [debate-coo-detalle-es-co.md](../../programa/debates/debate-coo-detalle-es-co.md) L192 (M3→M4→M6→M7→M11+M23→M24) vs catálogo E1–E2.
+- IDs de módulo: [debate-coo.md](../../programa/debates/debate-coo.md) usa M15–M17 para patrimonio/proveedores/multi-sede; debate-coo-detalle G0-1 usa M23/M24 e reserva M15–M18.
+- Duplicata PWA: "Completo" (`modulo-reservas.md` L1–3) vs fixture (D-5).
+- Shell DB: versão anterior deste arquivo dizia DB-A/DB-B sem atribuir; `modulo-reservas.md` L65 pede export de plantilla DB-B.
+
+## Anexo: Verificação de links
 
 Links relativos verificados por existência de arquivo antes da entrega (ver resposta final).
