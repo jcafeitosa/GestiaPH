@@ -14,7 +14,7 @@
     "./tenant": "./src/tenant.ts",
     "./documents": "./src/documents.ts",
     "./insurance": "./src/insurance.ts",
-    "./wifi": "./src/wifi.ts"
+    "./wifi-nas": "./src/wifi-nas.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

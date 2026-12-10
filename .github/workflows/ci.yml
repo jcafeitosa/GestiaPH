@@ -123,6 +123,8 @@ jobs:
 
       - name: Test API
         working-directory: apps/api
+        env:
+          REQUIRE_DB: "1"
         run: bun test
 
   contracts:
@@ -156,6 +158,38 @@ jobs:
 
       - name: Typecheck web
         run: bun run typecheck:web
+
+      - name: Test web
+        run: bun run test:web
+
+  e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Install Playwright Chromium
+        run: bunx playwright install --with-deps chromium
+
+      - name: Run E2E suite
+        env:
+          CI: "true"
+        run: bun run test:e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
 
   tenant-rls:
     name: Tenant RLS (Postgres)
@@ -210,6 +244,8 @@ jobs:
 
       - name: Test API with RLS
         working-directory: apps/api
+        env:
+          REQUIRE_DB: "1"
         run: bun test
 
   backup-restore-drill:
@@ -334,6 +370,7 @@ jobs:
       - name: Cross-tenant ACL against the live broker
         working-directory: apps/api
         env:
+          REQUIRE_MQTT: "1"
           MQTT_TEST_HOST: 127.0.0.1
           MQTT_TEST_TLS_PORT: "8883"
           MQTT_TEST_CA: ${{ github.workspace }}/infra/mqtt/secrets/tls/ca.crt
@@ -350,6 +387,62 @@ jobs:
       - name: Stop broker
         if: always()
         run: docker rm -f mqtt-ci || true
+
+  mqtt-live:
+    name: MQTT live broker
+    runs-on: ubuntu-latest
+    env:
+      # Throwaway credentials for this job's own broker; the test probes with different ones.
+      MQTT_TEST_PASSWORD: gestiaph-ci-ephemeral
+      MQTT_TEST_HOST: 127.0.0.1
+      MQTT_TEST_PORT: 1883
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      # Part B of mqtt-isolation.test.ts needs a live broker with anonymous access denied.
+      - name: Start broker
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/mqtt
+          # The file is created as root; mosquitto runs as its own user and must be able to read it.
+          docker run --rm -e PW="$MQTT_TEST_PASSWORD" -v /tmp/mqtt:/mosquitto/config eclipse-mosquitto:2 \
+            sh -c 'mosquitto_passwd -c -b /mosquitto/config/passwd isolation-probe-nobody "$PW" && chmod 0644 /mosquitto/config/passwd'
+          cat > /tmp/mqtt/mosquitto.conf <<'CONF'
+          listener 1883
+          allow_anonymous false
+          password_file /mosquitto/config/passwd
+          persistence false
+          log_dest stdout
+          CONF
+          docker run -d --name gestiaph-ci-mqtt \
+            -v /tmp/mqtt:/mosquitto/config \
+            -p 127.0.0.1:1883:1883 eclipse-mosquitto:2
+
+      - name: Wait for the broker
+        run: |
+          # Probe the listener itself: a rejected config exits the container, so the port never opens.
+          for _ in $(seq 1 30); do
+            nc -w 2 -z 127.0.0.1 1883 && exit 0
+            sleep 1
+          done
+          echo "broker did not open port 1883"
+          docker logs gestiaph-ci-mqtt
+          exit 1
+
+      - name: Test MQTT isolation
+        working-directory: apps/api
+        run: bun test src/tenant/mqtt-isolation.test.ts
+
+      - name: Broker logs
+        if: failure()
+        run: docker logs gestiaph-ci-mqtt
 
   containers:
     name: Docker build

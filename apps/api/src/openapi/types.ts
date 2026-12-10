@@ -28,6 +28,8 @@ export interface RouteMeta {
   bodyContentType?: "application/json" | "multipart/form-data";
   /** Media type of a 2xx response without a zod schema, such as a file download. Documented as an opaque binary string. */
   responseContentType?: string;
+  /** True when a POST/PUT/PATCH/DELETE route reads no request body (the inventory then does not require `body`). */
+  noBody?: true;
   /** Zod schema of the query string, when the route takes one. */
   query?: ZodType;
   /** Zod schema of the 2xx JSON response. */

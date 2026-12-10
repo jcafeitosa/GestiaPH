@@ -113,6 +113,7 @@ Agentes com cargo, função, supervisor humano e mesmas regras e permissões de 
 - **US-5.** Como `agente-cruzamento-financeiro`, quero cruzar pagamento, contrato e fornecedor a cada lote, para abrir alerta antes da liberação.
 - **US-6.** Como `agente-conocimiento`, quero consultar tipologias e regras globais, para explicar um alerta sem ver dados de outro tenant.
 - **US-7.** Como `consejo`, quero um resumo de controles para assembleia (M10), para votar com base em dados verificados.
+- **US-8.** Como membro do `consejo`, quero que o sistema avalie cada ato, caso a caso e antes de ele produzir efeito, e que os atos de risco elevado me cheguem para ciência e votação, para que o consejo autorize ou não antes do prejuízo (requisito do Julio, 2026-12-10).
 
 ### 4.2 Regras de negócio (RN-n)
 
@@ -159,6 +160,8 @@ Cada regra tem fonte. Regra jurídica fica `[PENDENTE-ASESOR]`. Limiar sem fonte
 | RN-25 | Agente lê global e tenant da sessão; agente de cruzamento lê tenant e escreve alerta no tenant, nunca no global. | `mapa:314–322` (5A.5) |
 | RN-26 | Escrita do agente no conhecimento global é proibida. Ele propõe; publicação exige revisão humana (CPO para tipologia, Legal para caso, CTO para regra e agregado). | `mapa:320` (5A.5); D-KB-1 |
 | RN-27 | Caso público publicado: sem nome de pessoa acusada, empresa ou conjunto; cidade e ano só com revisão de Legal. | `pesquisa §6` (`:300–311`); D-KB-2 |
+| RN-28 | Avaliação preventiva e caso a caso. Todo ato sensível (pagamento, alteração de conta bancária do fornecedor, alteração de fornecedor ou de perfil, reverso, contrato) é avaliado por M53 no pedido, antes de produzir efeito; o ato fica `pending` até a avaliação. O risco é calculado por ato (tipologia, valor, beneficiário, vínculo com RN-4, horário, histórico), sem lista fixa. Exemplo: a troca da conta bancária de um fornecedor é em si um ato suspeito e dispara a avaliação na troca (`vendor.bank_changed`), antes de qualquer pagamento. Risco acima do limiar (D-3) retém o ato e abre `ApprovalRequest` em M36 (`module_ref` M53, `BOARD_MAJORITY`, D-19). Todos os membros do consejo são notificados e registram ciência, e cada um vota `approve`, `reject` ou `abstain`. Membro com vínculo com o ato é excluído do voto e fica registrado. Sem quórum no prazo, o ato permanece retido (fail-closed). Liberação humana (RN-12) só após `governance.`governance.approval.completed.v1`.v1` com `approved`. Risco abaixo do limiar segue e fica registrado. | requisito Julio 2026-12-10; M36 RN-12 |
+| RN-29 | A avaliação preventiva de RN-28 é feita por um agente de IA (`agente-avaliacao-preventiva`) como `AiRun` do M42 sobre o `LlmProvider` do M19. O agente só pode reter o ato (`payment_hold` ou bloqueio do ato) e abrir o `ApprovalRequest` do consejo. Nunca libera, nunca aprova e nunca reverte (RN-12, RN-13). Fail-closed: falha do agente, timeout, cota de IA excedida (`ai_quota_exceeded`), kill switch ativo ou resposta inválida mantêm o ato retido e o encaminham ao consejo; nada segue por ausência de resposta. Toda avaliação grava `AiRun`, `ToolCall` e a justificativa (append-only, M34). | decisão Julio 2026-12-10; M42 RN-5; ADR-019 |
 
 ### 4.3 Regras de cruzamento (agente)
 
@@ -336,7 +339,7 @@ Entrega por outbox (`FOR UPDATE SKIP LOCKED`, lote ≤ 100, `Nats-Msg-Id = event
 
 | Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
 | --- | --- | --- | --- | --- |
-| `fraud.alert.opened.v1` | M53 | M36 (aprovação), painel (M14), M34 (trilha) | `event_id`, `coproperty_id`, `alert_id`, `typology_code`, `severity` | outbox |
+| `fraud.alert.opened.v1` | M53 | M36 (abre votação do consejo, RN-28), painel (M14), M34 (trilha) | `event_id`, `coproperty_id`, `alert_id`, `subject_type`, `subject_id`, `hold_id`, `typology_code`, `severity`, `risk_score`, `reasons` (lista de `code` e `summary` legível, sem PII) | outbox |
 | `fraud.hold.applied.v1` | M53 | M9 (bloqueio de liberação), M34 | `event_id`, `coproperty_id`, `payment_intent_id`, `reason_code` | outbox |
 | `fraud.hold.released.v1` | M53 | M9, M34 | `event_id`, `coproperty_id`, `payment_intent_id`, `approval_request_id` | outbox |
 | `fraud.kill_switch.changed.v1` | M53 | M42 (agente), M34 | `event_id`, `module_code`, `state`, `coproperty_id` ou `null` | outbox |
@@ -401,6 +404,8 @@ Cada teste falha com defeito plausível de consumidor (isolamento de tenant, ide
 - **T-8 (RN-22):** agregado não contém `tax_id` nem hash; defeito: NIT reversível.
 - **T-9 (RN-16, RN-17):** `UPDATE` e `DELETE` em `audit_log` negados pelo banco; defeito: trilha alterada.
 - **T-10 (RN-18):** painel do proprietário não contém nome de fornecedor, residente, funcionário nem valor de caso; defeito: exposição de PII.
+- **T-11 (RN-28):** troca da conta bancária de um fornecedor deixa o pagamento seguinte `pending` e abre votação do consejo; todos os membros são notificados, membro vinculado não vota, sem quórum o ato segue retido; ato de risco baixo segue e fica registrado; defeito: pagamento feito antes da avaliação, ato liberado sem `governance.`governance.approval.completed.v1`.v1` ou membro sem notificação.
+- **T-12 (RN-29):** agente indisponível, em timeout ou sem cota mantém o ato retido e o envia ao consejo; agente tentando liberar ou aprovar recebe 403 `human_only_action`; defeito: ato liberado por falha do agente ou agente que libera.
 - **T-11 (RN-9):** cobrança extraordinária sem ata → bloqueio de emissão; defeito: cobrança sem base.
 - **T-12 (RN-25):** agente de cruzamento do tenant A não lê dados do tenant B (RLS); defeito: vazamento cruzado.
 - **T-13 (RN-15):** alerta é roteado a papel distinto do alvo; defeito: alerta visível a quem gerou o fato.
@@ -442,8 +447,8 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 | D-4 | Escrita do agente no conhecimento global proibida; publicação com revisão humana. | `mapa:320`; D-KB-1 | pendente CEO + CTO |
 | D-5 | Titular da conta de recebimento (NIT da copropiedad × conta da administradora). | C-4 (`mapa:217`); M9 | pendente CEO + CFO |
 | D-6 | Papel que valida anulação e reverso de pagamento (diferente do emissor). | C-2, C-3 (`mapa:215–216`) | pendente CFO |
-| D-7 | Conteúdo do painel do proprietário e periodicidade. | RN-18 | parcial: CPO decidiu conteúdo e periodicidade ([DC-5](../../programa/decisoes-cpo-2026-12-09.md)); asesor pendente (disclaimer, RN-19) |
-| D-8 | Resumo para assembleia: obrigatoriedade e disclaimer. | G-LEGAL-ASM (`critico-consolidado.md:29`) | pendente asesor |
+| D-7 | Conteúdo do painel do proprietário e periodicidade. | RN-18 | parcial: CPO decidiu conteúdo e periodicidade ([DC-5](../../programa/decisoes-cpo-2026-12-09.md)); disclaimer `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`, texto sujeito a validação humana ([resolução](../../programa/resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md#antifraude-m53)) |
+| D-8 | Resumo para assembleia: obrigatoriedade e disclaimer. | G-LEGAL-ASM (`critico-consolidado.md:29`) | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: sem dever legal encontrado ([resolução](../../programa/resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md#antifraude-m53)) |
 | D-9 | Role de agente em `roles.ts` (cargo sem superusuário). | M52 D-17 (`M52-equipo-operativo.md`); M52 RN-14 | pendente CTO + CEO |
 | D-10 | Fonte de verificação de fornecedor (registro, DIAN) para `vendor`. Nenhuma fonte verificada no repo. | `mapa §5` (`:248–255`) | pendente CTO + CFO |
 | D-11 | Detecção biométrica e de geolocalização de residentes ou colaboradores: fora de M53 até G-DPA-BIO e G-DPA-GEO. | seção 1; G-DPA-BIO; G-DPA-GEO | `pendente CEO` + DP |
@@ -454,6 +459,8 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 | D-16 | Pontuação individual de risco de pessoa (score por pessoa) sem decisão de CEO. | pesquisa §6-7 | `pendente CEO` + CSO + Legal |
 | D-17 | Conteúdo de marketing sobre fraude. | seção 14 | `pendente CEO` + CMO |
 | D-18 | Caso público com nome de pessoa acusada, empresa ou conjunto: não entra em nenhuma base. | pesquisa §6 | `pendente CEO` + Legal |
+| D-19 | Avaliação preventiva caso a caso: o ato sensível é avaliado antes do efeito, e risco acima do limiar abre votação do consejo no M36, com todos notificados, ciência obrigatória, `BOARD_MAJORITY`, vínculo exclui o votante, sem quórum o ato fica retido. O quórum e o percentual seguem a regra do consejo (reglamento), configurável em `quorum_rule`. Alternativa: `BOARD_ALL`. | requisito Julio 2026-12-10; M36 RN-1 e D-4 | `[DECIDIDO-CEO 2026-12-10, revogável]` `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` |
+| D-20 | A avaliação preventiva é feita por agente de IA (`AiRun` do M42 sobre o `LlmProvider` do M19): só retém, nunca libera, fail-closed (RN-29). Limiar determinístico de D-3 continua como piso: o agente pode elevar o risco, não reduzi-lo abaixo do limiar. | decisão Julio 2026-12-10; RN-29 | `[DECIDIDO-CEO 2026-12-10, revogável]`; depende de G-AGENT-OPS e G-IA |
 | D-KB-1…D-KB-10 | Base compartilhada (ver `mapa §5A.6`). | `mapa:325–338` | pendente (ver mapa) |
 
 ### 11.3 Conflitos de fonte
@@ -530,5 +537,7 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 - M53-8: trilha exportável para `revisor_fiscal` e consejo (M34). Depende de G-COMPLIANCE-AUDIT.
 - M53-9: verificação de vínculo beneficiário × declaração de conflito (RN-4). Depende de D-10, Q-12.
 - M53-10: calibração de limiares com CFO e Legal (D-3). Depende de Q-5 e de M53-1.
+- M53-11: avaliação preventiva de ato sensível e votação do consejo para risco acima do limiar (US-8, RN-28, D-19). M53 avalia o pedido do ato antes do efeito e emite `fraud.alert.opened.v1`; M36 abre o fluxo, notifica e coleta votos; M53 retém e libera conforme o resultado. Depende de M53-2, M53-3, M53-10, M36-2 e M6. Frente F7 (M53) e F4 (M36).
+- M53-12: agente de avaliação preventiva (`AiRun` M42 sobre `LlmProvider` M19, RN-29, D-20, T-12), só retém, fail-closed. Depende de M53-11, M42-1, M42-5, M19-5 e G-AGENT-OPS.
 
 Links relativos deste arquivo verificados contra `docs/` no momento da escrita. Arquivos citados: `README.md` da pasta, `M8-cartera.md`, `M34-compliance.md`, `M36-firma-aprobaciones.md`, `M42-agent-os.md`, `M52-equipo-operativo.md`, `docs/programa/critico-consolidado.md`, `docs/programa/mapa-superficies-fraude.md`, `docs/programa/pesquisa-fraudes-administracion-ph.md`, `docs/programa/catalogo-modulos.md`, `docs/architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md`.
