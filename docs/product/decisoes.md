@@ -20,7 +20,7 @@ Este arquivo é o registro único das decisões `D-n` das specs de módulos. Ele
 - **24 `D-n` da fila sem linha no registro:** M1 (D-1 a D-6), M2 (D-1, D-2, D-4, D-7), M7 (D-1 a D-5, D-8), M43 (D-1, D-3, D-7), M44 (D-1, D-3, D-4, D-6, D-7). O registro está incompleto nesses módulos.
 - **Confiança:** 290 `alta`, 255 `media`, 17 `baixa`. As 17 `baixa` estão na seção "Para o CEO".
 - **Marcação ainda não aplicada:** nenhum arquivo em `docs/` traz a marca `[DECIDIDO-CEO 2026-12-10, revogável]`. A regra do CEO (adotar a recomendação da spec com essa marca) não foi materializada nas specs. Cada frente deve aplicá-la ao fechar um `D-n`.
-- **Decisões de alto impacto já fechadas:** 82 `decidida` nos temas `dinero-fiscal-dian` e `ley-1581-retencion-auditoria` (retenção, auditoria, dados pessoais e fiscal). Mudar depois custa migração, reprocessamento ou nova comunicação ao titular. Tratá-las como difíceis de reverter.
+- **Decisões de alto impacto já fechadas:** 82 `decidida` nos temas `dinero-fiscal-dian` (57) e `ley-1581-retencion-auditoria` (25). Na revisão de 2026-12-10, as 25 de Ley 1581 são minimizações (biometria desligada, sem scoring, sem gravação), não prazos de retenção. Os prazos de retenção seguem `pendente-asesor`. Detalhe e erros achados em [revisão CPO](../revisao/2026-12-10-cpo.md).
 - **Jurídico sem dono humano:** não há asesor jurídico no projeto. As 76 `pendente-asesor` e as 19 `pendente-externo` devem ser resolvidas por pesquisa em fontes oficiais colombianas, com o agente `legal-co`, marcadas `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
 - **Contabilidade sem dono:** as 26 `pendente-contador` (22 delas em fiscal/DIAN) não têm responsável nomeado. Precisam de uma frente de CFO ou contador (ver "Time" abaixo).
 
@@ -78,7 +78,7 @@ Itens que pedem decisão humana. Ordenados por impacto. Cada item é uma recomen
    - M27 D-3: limite por categoria sem fonte de mercado.
    - M38 D-10: iframe do Gmail depende de verificar X-Frame-Options. Enquanto isso, só integração por API.
    - M32 D-5 e M29 D-2 estão `decidida` e são coerentes com outros módulos. Não exigem ação.
-3. **Decisões fiscais e de dados já fechadas (82).** Revisar uma amostra antes de liberar M13, M8 e M9 para desenvolvimento. Em especial retenções, prazos de guarda e fatura eletrônica.
+3. **Decisões fiscais já fechadas (57) e unidade monetária.** Há contradição P0 na unidade do dinheiro (M14 D-5 contra M8/M9). Ver P0 em [revisão CPO](../revisao/2026-12-10-cpo.md) antes de liberar M13, M8 e M9.
 4. **Desbalanceamento de dono.** 419 dos 586 itens estão com `ceo` ou `ceo+`. Sugestão: delegar o `ceo` ao dono de tema (CPO para produto e UX, CTO para arquitetura, CISO para segurança e RLS, CFO para fiscal) e manter no CEO só o que é decisão de negócio.
 5. **Completar o registro.** Autorizar que o CPO inclua as 24 linhas faltantes (M1, M2, M7, M43, M44) com a recomendação da spec, marcadas como `decidida` (classe `inferida-spec`).
 
