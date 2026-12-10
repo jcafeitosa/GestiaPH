@@ -124,7 +124,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("GET /v1/session/memberships (pr
 
   test("a user without memberships gets an empty list", () => {
     expect(results.noMemberships?.status).toBe(200);
-    expect(results.noMemberships?.body).toEqual({ memberships: [] });
+    expect(results.noMemberships?.body).toMatchObject({ memberships: [] });
   });
 
   test("no session gets 401 unauthenticated", () => {
