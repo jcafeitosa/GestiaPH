@@ -209,7 +209,7 @@ Decisões (D-n):
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
 | D-1 | Conteúdo dos programas LEY675-GOV, LEY675-FIN, HABEAS-1581, DIAN-OPS, SST-REF e CONTRATACION (itens e fontes) | modulo-compliance P1 (L19–32); critico L101 | pendente asesor |
-| D-2 | Prazos de retenção (10 anos financeiro e governança; 5 anos operativo) e base legal por categoria | modulo-compliance L43; critico L79 | pendente asesor |
+| D-2 | Prazos de retenção (10 anos financeiro e governança; 5 anos operativo) e base legal por categoria | modulo-compliance L43; critico L79 | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: 10 anos financeiro e governança, 5 anos operativo ([resolução](../../programa/resolucoes-juridicas-retencao-2026-12-10.md#m34-d-2-retenção-de-compliance-e-auditoria)) |
 | D-3 | Imutabilidade: hash encadeado em Postgres com papel sem UPDATE/DELETE (E2), ou WORM (E5) | modulo-compliance L59–63 (`WORM`); mapa §2.12 | pendente CEO (decisão CTO) |
 | D-4 | Contexto `compliance` separado de `governance`; consome eventos pelo bus | modulo-compliance L595 | aceita (rodada CEO M34) |
 | D-5 | Bloqueio de pontuação por conflito: hard (não participa) ou soft (abstenção registrada) | modulo-compliance L36–38 | pendente CEO |
