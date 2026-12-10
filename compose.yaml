@@ -5,7 +5,7 @@ x-api-build: &api-build
   context: .
   dockerfile: apps/api/Dockerfile
 
-x-database-url: &database-url ${DATABASE_URL:-postgres://${POSTGRES_USER:-gestiaph}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
+x-database-url: &database-url ${DATABASE_URL:-postgres://gestiaph_owner:${POSTGRES_OWNER_PASSWORD:?set POSTGRES_OWNER_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
 
 services:
   db:
@@ -14,8 +14,11 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-gestiaph}
       POSTGRES_USER: ${POSTGRES_USER:-gestiaph}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_OWNER_PASSWORD: ${POSTGRES_OWNER_PASSWORD:?set POSTGRES_OWNER_PASSWORD}
     volumes:
       - db-data:/var/lib/postgresql
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+      - ./infra/postgres/sql:/opt/gestiaph/sql:ro
     ports:
       - "127.0.0.1:5432:5432"
     healthcheck:
@@ -32,9 +35,18 @@ services:
       - ./infra/mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - ./infra/mqtt/secrets/passwd:/mosquitto/config/passwd:ro
       - ./infra/mqtt/secrets/acl:/mosquitto/config/acl:ro
+      - ./infra/mqtt/secrets/tls:/mosquitto/config/tls:ro
       - mqtt-data:/mosquitto/data
     ports:
-      - "127.0.0.1:1883:1883"
+      - "127.0.0.1:8883:8883"
+    # TLS check: a TLS handshake against the broker's own CA, then the expected rejection of an anonymous client
+    # (mosquitto_sub exit 5 = "not authorised"). Any other exit (TLS failure, no listener) marks the container unhealthy.
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_sub -h 127.0.0.1 -p 8883 --cafile /mosquitto/config/tls/ca.crt -t healthcheck -C 1 -W 2 >/dev/null 2>&1; [ $? -eq 5 ]"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
     networks: [app]
 
   migrate:
@@ -67,6 +79,9 @@ services:
       GMAIL_USER: ${GMAIL_USER:-}
       GMAIL_APP_PASSWORD: ${GMAIL_APP_PASSWORD:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
       WOMPI_ENV: ${WOMPI_ENV:?set WOMPI_ENV to sandbox or production}
       WOMPI_PUBLIC_KEY: ${WOMPI_PUBLIC_KEY:-}
       WOMPI_PRIVATE_KEY: ${WOMPI_PRIVATE_KEY:-}
@@ -87,6 +102,70 @@ services:
       start_period: 15s
     networks: [app]
 
+  redis:
+    # Shared by livekit-server, egress, ingress and SIP (ADR-028 addendum). Pinned to the tag run on the Mac (OrbStack).
+    image: redis:8.12.2
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [app]
+
+  seaweedfs:
+    # S3-compatible recording store for dev (ADR-028 addendum). Apache-2.0. Data encrypted at rest (-s3.encryptVolumeData).
+    # Pin verified before merge: [VERIFICAR] tag (Docker Hub lists 4.57_large_disk as the newest seen on 2026-12-10).
+    image: chrislusf/seaweedfs:4.57
+    command: ["server", "-s3", "-s3.encryptVolumeData", "-dir=/data", "-volume.max=0"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${RECORDING_S3_ACCESS_KEY:-}
+      AWS_SECRET_ACCESS_KEY: ${RECORDING_S3_SECRET_KEY:-}
+    volumes:
+      - seaweedfs-data:/data
+    ports:
+      - "127.0.0.1:8333:8333"   # S3 API, local only
+    networks: [app]
+
+  egress:
+    # Recording and streaming worker (M65 slice 4). Pinned to the newest stable tag seen on Docker Hub (2026-09 snapshot, v1.14.1); [VERIFICAR] before merge.
+    image: livekit/egress:v1.14.1
+    depends_on:
+      redis:
+        condition: service_healthy
+      livekit:
+        condition: service_started
+      seaweedfs:
+        condition: service_started
+    environment:
+      EGRESS_CONFIG_FILE: /etc/egress/egress.yaml
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      LIVEKIT_WS_URL: ws://livekit:7880
+      AWS_ACCESS_KEY_ID: ${RECORDING_S3_ACCESS_KEY:-}
+      AWS_SECRET_ACCESS_KEY: ${RECORDING_S3_SECRET_KEY:-}
+      AWS_DEFAULT_REGION: us-east-1
+    volumes:
+      - ./infra/livekit/egress.yaml:/etc/egress/egress.yaml:ro
+    networks: [app]
+
+  livekit:
+    # Real-time media (ADR-028). Pinned to the newest stable tag seen on Docker Hub (2026-10-26 snapshot); re-verify before bumping.
+    image: livekit/livekit-server:v1.14.0
+    command: ["--config", "/etc/livekit/livekit.yaml"]
+    environment:
+      # Empty keys make the server refuse to start, so an unset dev key fails loudly at `up`, not at config parse (CI config check).
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-}: ${LIVEKIT_API_SECRET:-}"
+    volumes:
+      - ./infra/livekit/livekit.yaml:/etc/livekit/livekit.yaml:ro
+    ports:
+      - "127.0.0.1:7880:7880"   # signaling (HTTP/WS), proxied to wss in production
+      - "127.0.0.1:7881:7881"   # RTC over TCP fallback
+      - "127.0.0.1:50000-50100:50000-50100/udp"  # RTC media (local dev range)
+    networks: [app]
+
   web:
     build:
       context: .
@@ -103,7 +182,25 @@ services:
       retries: 3
     networks: [app]
 
+  site:
+    build:
+      context: .
+      dockerfile: apps/marketing/Dockerfile
+      args:
+        PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://localhost:4321}
+        PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:8080}
+    ports:
+      - "127.0.0.1:${SITE_PORT:-4321}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    networks: [app]
+
 volumes:
+  redis-data:
+  seaweedfs-data:
   db-data:
   mqtt-data:
 

@@ -1,0 +1,50 @@
+# Propostas de spec (oportunidades 2026-12)
+
+Rascunhos de spec para oportunidades que a análise de concorrência de 2026-12 identificou e que **ainda não têm módulo próprio** no catálogo M1–M53. IDs M54–M58 atribuídos em 2026-12-10. Seguem o padrão de 15 seções de [docs/specs/modulos/README.md](../modulos/README.md).
+
+## Estado destes documentos
+
+- Estado de preparação: `documentado` (rascunho), **nunca** `pronto`. Nenhum destes arquivos é aceito para desenvolvimento por agentes.
+- Estado de evidência: `spec-only` (sem código).
+- O debate de 15 papéis da seção 11 **não foi realizado**. Fica registrado como pendente em cada arquivo. Sem ele, nenhuma proposta pode virar `pronto`.
+- Decisões `D-n` estão em `pendente CEO` ou `pendente asesor`. Nada aqui é decisão.
+- IDs M54–M58 foram atribuídos em 2026-12-10 pelo CEO delegado (ver decisões abaixo). Estão no `catalogo-modulos.md` (2026-12-10).
+
+## Decisões do CEO (2026-12-10)
+
+| Proposta | ID | Decisão | Ordem no backlog |
+| --- | --- | --- | --- |
+| Cobranza compatible con Ley 2300 | M54 | Entra no backlog | 1 (primeiro) |
+| Pagos y conciliación por Bre-B | M55 | Entra no backlog | 2 |
+| Parqueadero tarifado | M56 | Entra no backlog | 3 |
+| Actas asistidas por IA | M57 | Entra no backlog | 4 |
+| Score de morosidad explicable | M58 | Entra no backlog | 5 |
+| Señales del entorno desde la app de residentes | M66 | Entra como propuesta, revocable por Julio; fase 0 de validación antes de qualquer código | 6 |
+
+A decisão **não** torna nenhuma spec `pronto`. Cada uma ainda precisa do debate de 15 papéis (seção 11) e das decisões `D-n` de asesor e CEO. Os pontos jurídicos, Ley 2300 incluída, seguem `[PENDENTE-ASESOR]`.
+- Texto jurídico (Ley 2300, Ley 675, DIAN) não é parecer. Tudo que depende de interpretação legal está marcado `[PENDENTE-ASESOR]`.
+
+## Índice e ordem sugerida (valor × esforço)
+
+| ID | Proposta | Estende | Gate principal | Valor | Esforço |
+| --- | --- | --- | --- | --- | --- |
+| [M54](M54-cobranza-ley-2300.md) | Cobranza compatible con Ley 2300 | M8, M22, M6 | G-LEGAL-COBRANZA | Alto (risco jurídico direto) | Médio |
+| [M55](M55-bre-b-pagos-conciliacion.md) | Pagos y conciliación por Bre-B | M9, M35 | G-PAY, G-FIN-RECON | Alto | Médio |
+| [M56](M56-parqueadero-tarifado.md) | Tarifa y cobro de parqueadero por tiempo | M3, M8 | G-PAY, G-OPS | Médio | Baixo-médio |
+| [M57](M57-actas-asistidas-ia.md) | Redacción asistida de actas y convocatorias | M10, M46, M19 | G-IA, G-LEGAL-ASM | Médio | Médio |
+| [M58](M58-score-morosidad.md) | Score de morosidad explicable | M8, M14 | G-OBS-DASHBOARD, G-LEGAL-COBRANZA | Médio | Alto (depende de histórico) |
+| [M66](M66-sensores-celular-residentes.md) | Señales del entorno desde la app de residentes | M4, M5, M12, M21 | G-MOBILE-STORE, G-DPA-SENSORES | Alto (evidência de ruído) | Médio-alto |
+| [M68](M68-catalogo-sensores-fijos.md) | Catálogo de sensores fijos e integración con módulos | M3, M7, M8, M9, M11, M13, M14, M21, M64 | G-MQTT-DISPOSITIVOS, G-TENANT, G-SAFETY-LOCAL | Alto | Alto (hardware e integração) |
+
+Síntese de mercado, gaps e ranking: [docs/product/oportunidades-concorrencia-2026-12.md](../../product/oportunidades-concorrencia-2026-12.md).
+
+## Regras comuns a todas as propostas
+
+- Isolamento por tenant: toda tabela nova carrega `coproperty_id` (ou `management_company_id` quando for visão de administradora) e RLS, como as demais.
+- Jurisdição: `country_code = 'CO'` em toda entidade que carrega regra ou valor. Nenhum `if (country === 'CO')` no domínio.
+- Dinheiro: centavos em inteiro (`bigint`), moeda COP, sem ponto flutuante.
+- Escritas financeiras exigem `Idempotency-Key`.
+- Textos ao usuário em es-CO; identificadores em inglês.
+
+- [M69 Intranet del residente por copropiedad](M69-intranet-residente.md): home autenticada com informação, agenda, transparência, cursos, centro documental, prestadores, clasificados e IA com fontes. Rascunho, `documentado`. Proposta de 2026-12-10, revogável por Julio.
+- [M67 Tipologias de copropiedad y modelo espacial configurable](M67-tipologias-copropiedad-modelo-flexivel.md): catálogo T1 a T14, gap analysis y wizard (M62 alias). Rascunho, `documentado`. Decisión en [ADR-030](../../architecture/adr/ADR-030-modelo-espacial-configuravel-copropiedad.md).

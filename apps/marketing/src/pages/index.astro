@@ -1,4 +1,17 @@
 ---
+import "@/styles/global.css";
+import Header from "@/components/landing/Header.astro";
+import Hero from "@/components/landing/Hero.astro";
+import Steps from "@/components/landing/Steps.astro";
+import Modules from "@/components/landing/Modules.astro";
+import Profiles from "@/components/landing/Profiles.astro";
+import Plans from "@/components/landing/Plans.astro";
+import Actors from "@/components/landing/Actors.astro";
+import Trust from "@/components/landing/Trust.astro";
+import Faq from "@/components/landing/Faq.astro";
+import Cta from "@/components/landing/Cta.astro";
+import Footer from "@/components/landing/Footer.astro";
+
 // BLOCKED BY G-LEGAL-MKT: copy under legal review. Do not publish this page until the
 // G-LEGAL-MKT checklist is signed (docs/specs/apps-marketing.md, MKT-2).
 // Only describe what the system does today. No DIAN, NIIF, Ley 675, certification, guarantees,
@@ -10,13 +23,24 @@ const appUrl = import.meta.env.PUBLIC_APP_URL;
 if (import.meta.env.PROD && !appUrl) {
   throw new Error("PUBLIC_APP_URL is required for the public site build.");
 }
-const portal = appUrl ?? "http://127.0.0.1:8080";
-const signup = `${portal}/cadastro`;
+const portal = (appUrl ?? "http://127.0.0.1:8080").replace(/\/$/, "");
+// Links into the app carry the ADR-009 UTM parameters so each landing section that sends a visitor is recorded.
+const appLink = (path: string, campaign: string) => {
+  const url = new URL(`${portal}${path}`);
+  url.searchParams.set("utm_source", "gestiaph.co");
+  url.searchParams.set("utm_medium", "landing");
+  url.searchParams.set("utm_campaign", campaign);
+  return url.toString();
+};
+const abs = (path: string) => (Astro.site ? new URL(path, Astro.site).href : path);
+const description =
+  "Portería, paquetería, PQRS con radicado, reservas, mantenimiento y aprobaciones del consejo para copropiedades en Colombia, en un solo portal.";
 
 const nav = [
   { href: "#como", label: "Cómo funciona" },
-  { href: "#modulos", label: "Módulos" },
-  { href: "#perfiles", label: "Perfiles" },
+  { href: "#perfiles", label: "Producto" },
+  { href: "#actores", label: "Casos de uso" },
+  { href: "#planes", label: "Planes" },
   { href: "#confianza", label: "Datos y accesos" },
   { href: "#preguntas", label: "Preguntas" },
 ];
@@ -35,14 +59,14 @@ const steps = [
 ];
 
 const modules = [
-  { name: "Portería y acceso", desc: "Visitantes con hora de ingreso, novedades de seguridad por severidad y turnos.", wide: true, icon: "M4 20V8l8-4 8 4v12M9 20v-6h6v6" },
-  { name: "Paquetería", desc: "Paquetes pendientes de entrega, organizados por unidad.", icon: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" },
-  { name: "Reservas", desc: "Zonas comunes con hora de inicio, hora de fin y número de personas.", icon: "M5 6h14v14H5zM5 10h14M9 4v4M15 4v4" },
-  { name: "PQRS con radicado", desc: "Cada solicitud recibe un número de radicado, con asunto, estado y seguimiento hasta el cierre.", wide: true, icon: "M6 4h9l3 3v13H6zM9 11h6M9 15h6" },
-  { name: "Aprobaciones del consejo", desc: "Votos registrados y quórum por decisión.", wide: true, icon: "M5 12l4 4 10-10" },
-  { name: "Mantenimiento", desc: "Órdenes de trabajo con estado y prioridad.", icon: "M14 6l4 4-8 8H6v-4zM12 8l4 4" },
-  { name: "Servicio al cliente", desc: "Casos con niveles de atención.", icon: "M5 6h14v9H9l-4 4z" },
-  { name: "Calendario de obligaciones", desc: "Vencimientos y responsables, con la firma del consejo cuando aplica.", wide: true, icon: "M5 6h14v14H5zM5 10h14M9 14h2M13 14h2M9 17h2" },
+  { name: "Portería y acceso", tag: "Acceso", desc: "Visitantes con hora de ingreso, novedades de seguridad por severidad y turnos.", icon: "M4 20V8l8-4 8 4v12M9 20v-6h6v6" },
+  { name: "Paquetería", tag: "Operación", desc: "Paquetes recibidos y pendientes de entrega, por unidad destinataria.", icon: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" },
+  { name: "Reservas", tag: "Espacios", desc: "Zonas comunes con hora de inicio, hora de fin y número de personas.", icon: "M5 6h14v14H5zM5 10h14M9 4v4M15 4v4" },
+  { name: "PQRS con radicado", tag: "Atención", desc: "Cada solicitud recibe un número de radicado, con asunto, estado y seguimiento hasta el cierre.", icon: "M6 4h9l3 3v13H6zM9 11h6M9 15h6" },
+  { name: "Aprobaciones del consejo", tag: "Gobierno", desc: "Votos registrados y quórum por decisión.", icon: "M5 12l4 4 10-10" },
+  { name: "Mantenimiento", tag: "Operación", desc: "Órdenes de trabajo con estado y prioridad.", icon: "M14 6l4 4-8 8H6v-4zM12 8l4 4" },
+  { name: "Servicio al cliente", tag: "Atención", desc: "Casos con asunto y estado: abierto o escalado.", icon: "M5 6h14v9H9l-4 4z" },
+  { name: "Calendario de obligaciones", tag: "Gobierno", desc: "Vencimientos por área, con la firma del consejo cuando aplica.", icon: "M5 6h14v14H5zM5 10h14M9 14h2M13 14h2M9 17h2" },
 ];
 
 const profiles = [
@@ -55,6 +79,8 @@ const profiles = [
       "PQRS y servicio al cliente con seguimiento de cada caso.",
       "Invita a cada persona por correo y define su rol.",
     ],
+    img: "/product/unidades-light.png",
+    alt: "Vista de unidades de la copropiedad en GestiaPH, modo claro",
   },
   {
     id: "consejo",
@@ -62,9 +88,11 @@ const profiles = [
     title: "Decisiones con votos registrados",
     items: [
       "Aprobaciones pendientes y votos registrados por decisión.",
-      "Calendario de obligaciones con vencimientos y responsables.",
+      "Calendario de obligaciones con vencimientos por área.",
       "Acceso propio para presidente, consejeros, tesorero y secretario.",
     ],
+    img: "/product/consejo-light.png",
+    alt: "Vista del consejo en GestiaPH, modo claro",
   },
   {
     id: "porteria",
@@ -75,6 +103,8 @@ const profiles = [
       "Novedades de seguridad con nivel de severidad.",
       "Paquetes pendientes de entrega por unidad.",
     ],
+    img: "/product/porteria-light.png",
+    alt: "Vista de portería en GestiaPH, modo claro",
   },
   {
     id: "residente",
@@ -85,16 +115,69 @@ const profiles = [
       "Consulta las reservas de zonas comunes.",
       "Entra con su correo confirmado y ve solo lo de su rol.",
     ],
+    img: "/product/pqrs-light.png",
+    alt: "Vista de PQRS con número de radicado en GestiaPH, modo claro",
   },
   {
     id: "contador",
     label: "Contador",
     title: "Consulta con un rol propio",
     items: [
-      "Rol de contador con acceso de consulta.",
-      "Calendario de obligaciones con vencimientos y responsables.",
+      "Rol de contador con acceso a la información financiera.",
+      "Calendario de obligaciones con vencimientos por área.",
       "El cierre contable mensual todavía no está disponible.",
     ],
+    img: "/product/tareas-light.png",
+    alt: "Vista de tareas en GestiaPH, modo claro",
+  },
+];
+
+const plans = [
+  {
+    id: "esencial",
+    name: "Esencial",
+    desc: "Para empezar con la atención diaria de la copropiedad.",
+    includes: ["Portería y acceso", "Paquetería", "Reservas de zonas comunes", "PQRS con número de radicado"],
+  },
+  {
+    id: "operacion",
+    name: "Operación",
+    desc: "Para equipos que coordinan mantenimiento y servicio.",
+    includes: ["Todo lo del plan Esencial", "Mantenimiento con órdenes de trabajo", "Servicio al cliente con casos"],
+    featured: true,
+  },
+  {
+    id: "consejo",
+    name: "Consejo",
+    desc: "Para la administración que necesita gobierno y trazabilidad.",
+    includes: ["Todo lo del plan Operación", "Aprobaciones del consejo con votos registrados", "Calendario de obligaciones por área"],
+  },
+];
+
+const actors = [
+  {
+    id: "administradora",
+    label: "Administradora",
+    title: "Opera la copropiedad desde una vista",
+    items: ["Portería, paquetería y reservas por copropiedad.", "PQRS con seguimiento hasta el cierre.", "Invita a cada persona y define su rol."],
+    icon: "M4 20V8l8-4 8 4v12M9 20v-6h6v6",
+    campaign: "actor-administradora",
+  },
+  {
+    id: "condominio",
+    label: "Condominio",
+    title: "Decisiones del consejo con votos registrados",
+    items: ["Aprobaciones pendientes y quórum por decisión.", "Calendario de obligaciones con vencimientos por área.", "Acceso propio para cada consejero y cargo."],
+    icon: "M5 12l4 4 10-10",
+    campaign: "actor-condominio",
+  },
+  {
+    id: "residente",
+    label: "Residente",
+    title: "Solicitudes con número de radicado",
+    items: ["Radica PQRS y consulta su estado.", "Consulta las reservas de zonas comunes.", "Ve solo lo que corresponde a su rol."],
+    icon: "M6 4h9l3 3v13H6zM9 11h6M9 15h6",
+    campaign: "actor-residente",
   },
 ];
 
@@ -120,631 +203,79 @@ const faqs = [
   { q: "¿Calcula los plazos legales?", a: "No. El sistema registra las fechas que informa la administración." },
   { q: "¿Reemplaza a mi contador o a mi abogado?", a: "No. Las decisiones contables y jurídicas siguen en manos de sus asesores." },
 ];
-
-const check = "M5 12l4 4 10-10";
 ---
+
 <!doctype html>
 <html lang="es-CO">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>GestiaPH: software de administración de propiedad horizontal</title>
-    <meta
-      name="description"
-      content="Portería, paquetería, PQRS con radicado, reservas, mantenimiento y aprobaciones del consejo para copropiedades en Colombia, en un solo portal."
-    />
+    <meta name="description" content={description} />
+    <link rel="canonical" href={abs("/")} />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_CO" />
+    <meta property="og:title" content="GestiaPH: software de administración de propiedad horizontal" />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={abs("/")} />
+    <meta property="og:image" content={abs("/product/consejo-light.png")} />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath fill='%231f4e79' d='M48 48H144A64 64 0 0 0 208 112V208H48Z'/%3E%3C/svg%3E" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600..800&family=Source+Sans+3:wght@400;600&display=swap"
-    />
     <script is:inline>
+      // Apply the saved theme before first paint. Absent key = follow the OS setting.
       try {
         const t = localStorage.getItem("gestiaph-theme");
-        if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+        const dark = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", dark);
       } catch {}
     </script>
-    <style>
-      /* Approved tokens (docs/design/direcao-visual-saas.md). Hex values live only here. */
-      :root {
-        color-scheme: light dark;
-        --bg: light-dark(#ffffff, #0d1520);
-        --surface: light-dark(#f5f7fa, #142030);
-        --brand-subtle: light-dark(#e8f0f8, #1a2b40);
-        --border: light-dark(#d9e0e8, #2a3a4e);
-        --border-strong: light-dark(#7a8796, #5b6b7f);
-        --text: light-dark(#0f1b2a, #e8eef5);
-        --text-muted: light-dark(#4a5868, #a3b1c2);
-        --primary: light-dark(#1f4e79, #8db8e3);
-        --primary-hover: light-dark(#173c5e, #b3d0ee);
-        --on-primary: light-dark(#ffffff, #0d1520);
-        --success: light-dark(#1e6b3a, #8fd1a5);
-        --warning: light-dark(#8a5a00, #e8c27a);
-        --shadow: color-mix(in srgb, var(--text) 22%, transparent);
-
-        --font-head: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-        --font-body: "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif;
-
-        --dur-fast: 150ms;
-        --dur-base: 250ms;
-        --dur-slow: 400ms;
-        --ease: cubic-bezier(0.2, 0, 0, 1);
-        --radius: 12px;
-
-        font-family: var(--font-body);
-        font-size: 100%;
-        line-height: 1.6;
-      }
-      :root[data-theme="light"] { color-scheme: light; }
-      :root[data-theme="dark"] { color-scheme: dark; }
-
-      *, *::before, *::after { box-sizing: border-box; }
-      html { scroll-padding-top: 5rem; }
-      body { margin: 0; background: var(--bg); color: var(--text); overflow-x: clip; }
-      a { color: var(--primary); }
-      a:hover { color: var(--primary-hover); }
-      :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
-      h1, h2, h3 { font-family: var(--font-head); color: var(--text); text-wrap: balance; margin: 0; }
-      h2 { font-size: clamp(1.75rem, 3.4vw, 2.75rem); line-height: 1.1; font-weight: 800; letter-spacing: -0.03em; max-width: 22ch; }
-      h3 { font-size: 1.25rem; line-height: 1.3; font-weight: 700; letter-spacing: -0.01em; }
-      p { text-wrap: pretty; }
-      svg.i { width: 1.25rem; height: 1.25rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-
-      .skip { position: absolute; left: 1rem; top: -4rem; z-index: 20; background: var(--text); color: var(--bg); padding: 0.5rem 0.75rem; border-radius: 6px; }
-      .skip:focus { top: 1rem; color: var(--bg); }
-      .wrap { max-width: 72rem; margin-inline: auto; padding-inline: 1rem; }
-      @media (min-width: 40rem) { .wrap { padding-inline: 1.5rem; } }
-
-      .band { padding-block: clamp(4.5rem, 10vw, 7.5rem); border-top: 1px solid var(--border); }
-      .band--alt { background: var(--surface); }
-      .head { display: grid; gap: 1rem; margin-bottom: clamp(2.5rem, 5vw, 3.5rem); }
-      .head p { margin: 0; color: var(--text-muted); font-size: 1.125rem; line-height: 1.55; max-width: 42rem; }
-
-      /* Buttons */
-      .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.75rem; padding: 0.625rem 1.25rem; border-radius: 10px; font-family: var(--font-body); font-size: 1rem; line-height: 1; font-weight: 600; text-decoration: none; border: 1px solid transparent; cursor: pointer; transition: transform var(--dur-fast) var(--ease); }
-      .btn--primary { background: var(--primary); color: var(--on-primary); }
-      .btn--primary:hover { background: var(--primary-hover); color: var(--on-primary); }
-      .btn--ghost { border-color: var(--border-strong); color: var(--text); background: var(--bg); }
-      .btn--ghost:hover { background: var(--surface); color: var(--text); }
-      .btn--lg { min-height: 3rem; padding-inline: 1.5rem; font-size: 1.0625rem; }
-      .btn:active { transform: translateY(1px); }
-      .btn svg.i { width: 1.125rem; height: 1.125rem; transition: transform var(--dur-base) var(--ease); }
-      .btn:hover svg.i { transform: translateX(2px); }
-
-      /* Header */
-      .top { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 94%, transparent); border-bottom: 1px solid var(--border); }
-      .top__row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 4rem; }
-      .brand { display: inline-flex; align-items: center; gap: 0.5rem; font-family: var(--font-head); font-weight: 800; font-size: 1.125rem; letter-spacing: -0.02em; color: var(--text); text-decoration: none; }
-      .brand:hover { color: var(--text); }
-      .brand svg { width: 1.5rem; height: 1.5rem; color: var(--primary); }
-      .nav { display: none; }
-      .nav ul { display: flex; gap: 0.25rem; list-style: none; margin: 0; padding: 0; }
-      .nav a { display: inline-flex; align-items: center; min-height: 2.75rem; padding-inline: 0.75rem; color: var(--text-muted); text-decoration: none; font-weight: 600; border-radius: 8px; }
-      .nav a:hover { color: var(--text); background: var(--surface); }
-      .top__actions { display: flex; align-items: center; gap: 0.5rem; }
-      .top__actions .btn { min-height: 2.5rem; padding-inline: 1rem; }
-      .top__enter { display: none; }
-      .menu-btn { display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg); color: var(--text); cursor: pointer; }
-      .menu-btn svg.i { width: 1.375rem; height: 1.375rem; }
-      .menu-btn .close { display: none; }
-      .menu-btn[aria-expanded="true"] .open { display: none; }
-      .menu-btn[aria-expanded="true"] .close { display: block; }
-      .mnav { border-top: 1px solid var(--border); background: var(--bg); }
-      .mnav[hidden] { display: none; }
-      .mnav:not([hidden]) { animation: drop var(--dur-base) var(--ease); }
-      .mnav ul { list-style: none; margin: 0; padding: 0.5rem 0 1rem; display: grid; }
-      .mnav a { display: flex; align-items: center; min-height: 3rem; padding-inline: 0.25rem; color: var(--text); font-weight: 600; text-decoration: none; border-bottom: 1px solid var(--border); }
-      .mnav .btn { margin-top: 1rem; width: 100%; border-bottom: 0; }
-      .mnav .btn--primary { color: var(--on-primary); }
-      @media (min-width: 30rem) { .top__enter { display: inline-flex; } }
-      @media (min-width: 60rem) {
-        .nav { display: block; }
-        .menu-btn, .mnav { display: none !important; }
-      }
-
-      /* Hero */
-      .hero { padding-block: clamp(4rem, 10vw, 7rem) 0; text-align: center; overflow: hidden; }
-      .hero__text { display: grid; justify-items: center; gap: 1.5rem; animation: rise var(--dur-slow) var(--ease) both; }
-      .hero h1 { font-size: clamp(2.5rem, 7vw, 4.75rem); line-height: 1.02; font-weight: 800; letter-spacing: -0.045em; max-width: 14ch; }
-      .hero h1 span { display: block; color: var(--primary); }
-      .lead { margin: 0; font-size: clamp(1.125rem, 1.6vw, 1.25rem); line-height: 1.55; color: var(--text-muted); max-width: 38rem; }
-      .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: center; }
-
-      /* Product view in perspective */
-      .stage { perspective: 1800px; margin-top: clamp(3rem, 7vw, 4.5rem); padding-inline: 0.5rem; }
-      .mock { position: relative; margin: 0 auto; max-width: 64rem; text-align: left; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--bg); box-shadow: 0 40px 80px -48px var(--shadow), 0 2px 6px -2px var(--shadow); transform-origin: 50% 0; transform: rotateX(10deg); animation: tilt 900ms var(--ease) 120ms both; }
-      @media (max-width: 40rem) { .mock { transform: none; animation: rise var(--dur-slow) var(--ease) 80ms both; } }
-      .mock__bar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.625rem 1rem; border-bottom: 1px solid var(--border); background: var(--surface); }
-      .mock__title { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 0.875rem; color: var(--text-muted); }
-      .mock__dots { display: inline-flex; gap: 0.375rem; }
-      .mock__dots i { width: 0.625rem; height: 0.625rem; border-radius: 50%; background: var(--border); }
-      .mock__label { font-size: 0.875rem; font-weight: 600; color: var(--primary); background: var(--brand-subtle); padding: 0.125rem 0.625rem; border-radius: 999px; white-space: nowrap; }
-      .mock__body { display: grid; grid-template-columns: 11rem minmax(0, 1fr); }
-      .mock__side { border-right: 1px solid var(--border); padding: 1rem 0.75rem; font-size: 0.875rem; color: var(--text-muted); display: grid; gap: 0.25rem; align-content: start; background: var(--surface); }
-      .mock__side span { padding: 0.375rem 0.625rem; border-radius: 6px; }
-      .mock__side span[aria-current] { color: var(--primary); background: var(--brand-subtle); font-weight: 600; }
-      .mock__main { padding: 1rem 1.25rem 1.25rem; display: grid; gap: 1rem; min-width: 0; }
-      .mock__filters { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-      .chip { font-size: 0.875rem; padding: 0.25rem 0.75rem; border: 1px solid var(--border); border-radius: 999px; color: var(--text-muted); }
-      .chip--on { border-color: var(--primary); color: var(--primary); background: var(--brand-subtle); font-weight: 600; }
-      .kpis { display: grid; gap: 0.75rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-      .kpi { border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem; display: grid; gap: 0.5rem; }
-      .kpi__label { font-size: 0.875rem; line-height: 1.3; color: var(--text-muted); }
-      .bar { display: block; height: 0.75rem; border-radius: 4px; background: var(--border); }
-      .bar--s { width: 40%; height: 1.25rem; }
-      .tbl { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-      .tbl th { text-align: left; font-weight: 600; color: var(--text-muted); padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border); background: var(--surface); }
-      .tbl td { padding: 0.625rem 0.75rem; border-bottom: 1px solid var(--border); white-space: nowrap; }
-      .tbl tr:last-child td { border-bottom: 0; }
-      .tblwrap { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-      .tag { display: inline-flex; align-items: center; gap: 0.25rem; font-weight: 600; color: var(--text-muted); }
-      .tag svg.i { width: 0.875rem; height: 0.875rem; stroke-width: 2.5; }
-      .tag--ok { color: var(--success); }
-      .tag--warn { color: var(--warning); }
-      .mock__caption { position: relative; z-index: 1; margin: 1rem auto 0; max-width: 64rem; font-size: 0.875rem; color: var(--text-muted); text-align: center; }
-      @media (max-width: 48rem) {
-        .mock__body { grid-template-columns: minmax(0, 1fr); }
-        .mock__side { display: none; }
-        .col-opt { display: none; }
-      }
-      @media (max-width: 30rem) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi:last-child { display: none; } }
-
-      /* Facts strip */
-      .facts { list-style: none; margin: clamp(3rem, 7vw, 4.5rem) 0 0; padding: 1.5rem 0; display: grid; gap: 0.75rem 2rem; grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--border); }
-      @media (min-width: 36rem) { .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-      @media (min-width: 60rem) { .facts { grid-template-columns: repeat(4, auto); justify-content: space-between; } }
-      .facts li { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; color: var(--text); }
-      .facts svg.i { color: var(--success); stroke-width: 2.5; width: 1.125rem; height: 1.125rem; }
-
-      /* Steps */
-      .steps { display: grid; gap: 1px; grid-template-columns: minmax(0, 1fr); counter-reset: step; list-style: none; padding: 0; margin: 0; background: var(--border); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-      @media (min-width: 48rem) { .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-      .steps li { counter-increment: step; display: grid; gap: 0.75rem; align-content: start; padding: 2rem 1.75rem; background: var(--bg); }
-      .steps li::before { content: counter(step, decimal-leading-zero); font-family: var(--font-head); font-weight: 800; font-size: 2.25rem; line-height: 1; letter-spacing: -0.04em; color: var(--primary); }
-      .steps p { margin: 0; color: var(--text-muted); }
-
-      /* Bento modules */
-      .bento { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; }
-      @media (min-width: 40rem) { .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-      @media (min-width: 64rem) { .bento { grid-template-columns: repeat(3, minmax(0, 1fr)); } .bento__item--wide { grid-column: span 2; } }
-      .bento__item { display: grid; gap: 0.75rem; align-content: start; padding: 1.75rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); transition: transform 200ms var(--ease); }
-      .bento__item:hover { transform: translateY(-2px); border-color: var(--primary); }
-      .bento__ico { display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 10px; background: var(--brand-subtle); color: var(--primary); }
-      .bento__item p { margin: 0; color: var(--text-muted); max-width: 52ch; }
-      .bento__item--wide h3 { font-size: 1.5rem; letter-spacing: -0.02em; }
-      .bento__item--wide p { font-size: 1.125rem; }
-
-      /* Profile tabs */
-      .tabs__list { display: flex; gap: 0.25rem; margin-bottom: 2.5rem; padding: 0.25rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); width: fit-content; max-width: 100%; overflow-x: auto; }
-      .tab { flex: none; min-height: 2.75rem; padding: 0.5rem 1.125rem; border-radius: 9px; border: 1px solid transparent; background: transparent; color: var(--text-muted); font-family: var(--font-body); font-size: 1rem; font-weight: 600; cursor: pointer; }
-      .tab:hover { color: var(--text); }
-      .tab[aria-selected="true"] { background: var(--bg); color: var(--text); border-color: var(--border-strong); }
-      .panel { display: grid; gap: 1.5rem 4rem; grid-template-columns: minmax(0, 1fr); }
-      @media (min-width: 52rem) { .panel { grid-template-columns: 1fr 1.3fr; align-items: start; } }
-      .panel[hidden] { display: none; }
-      .panel:not([hidden]) { animation: fade var(--dur-base) var(--ease); }
-      .panel h3 { font-size: clamp(1.5rem, 2.6vw, 2rem); line-height: 1.15; letter-spacing: -0.03em; max-width: 18ch; }
-      .panel ul { list-style: none; margin: 0; padding: 0; display: grid; border-top: 1px solid var(--border); }
-      .panel li { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); gap: 0.75rem; font-size: 1.0625rem; padding-block: 1rem; border-bottom: 1px solid var(--border); }
-      .panel li svg.i { margin-top: 0.2rem; color: var(--primary); stroke-width: 2.5; }
-
-      /* Trust */
-      .trust { display: grid; gap: 2.5rem 3rem; grid-template-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; }
-      @media (min-width: 44rem) { .trust { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-      .trust li { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: 1rem; }
-      .trust p { margin: 0.375rem 0 0; color: var(--text-muted); }
-      .limits-title { margin-top: clamp(3.5rem, 7vw, 5rem); margin-bottom: 1.25rem; font-size: 1.25rem; }
-      .limits { display: grid; grid-template-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
-      @media (min-width: 48rem) { .limits { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 3rem; } }
-      .limits li { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); gap: 0.75rem; padding-block: 1.125rem; border-bottom: 1px solid var(--border); }
-      .limits svg.i { margin-top: 0.2rem; color: var(--text-muted); stroke-width: 2.25; }
-      .limits h4 { margin: 0 0 0.125rem; font-family: var(--font-head); font-size: 1.0625rem; font-weight: 700; }
-      .limits p { margin: 0; color: var(--text-muted); }
-
-      /* FAQ */
-      .faq { display: grid; gap: 2.5rem 4rem; grid-template-columns: minmax(0, 1fr); }
-      @media (min-width: 56rem) { .faq { grid-template-columns: 1fr 1.6fr; align-items: start; } .faq .head { margin-bottom: 0; } }
-      .faq__list { border-top: 1px solid var(--border); }
-      .faq details { border-bottom: 1px solid var(--border); }
-      .faq summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 3rem; padding-block: 1.125rem; font-weight: 600; font-size: 1.0625rem; }
-      .faq summary::-webkit-details-marker { display: none; }
-      .faq summary svg.i { color: var(--primary); transition: transform 200ms var(--ease); }
-      .faq details[open] summary svg.i { transform: rotate(45deg); }
-      .faq details p { margin: 0 0 1.25rem; color: var(--text-muted); max-width: 44rem; }
-      .faq details[open] p { animation: fade 200ms var(--ease); }
-
-      /* Final CTA */
-      .cta { text-align: center; display: grid; justify-items: center; gap: 1.25rem; }
-      .cta h2 { max-width: 18ch; font-size: clamp(2rem, 4.6vw, 3.5rem); letter-spacing: -0.04em; line-height: 1.04; }
-      .cta p { margin: 0; color: var(--text-muted); font-size: 1.125rem; max-width: 34rem; }
-      .cta .actions { margin-top: 0.75rem; }
-
-      /* Footer */
-      footer { border-top: 1px solid var(--border); padding-block: 3rem 2.5rem; color: var(--text-muted); font-size: 0.9375rem; }
-      .foot { display: grid; gap: 2rem; grid-template-columns: minmax(0, 1fr); }
-      @media (min-width: 48rem) { .foot { grid-template-columns: 1.5fr 1fr 1fr 1fr; } }
-      .foot h2 { font-size: 0.9375rem; letter-spacing: 0; margin: 0 0 0.75rem; }
-      .foot ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
-      .foot a { color: var(--text-muted); text-decoration: none; }
-      .foot a:hover { color: var(--text); text-decoration: underline; }
-      .foot .brand { color: var(--text); }
-      .foot p { margin: 0.75rem 0 0; max-width: 36ch; }
-      .theme { display: inline-flex; gap: 0.25rem; padding: 0.25rem; border: 1px solid var(--border); border-radius: 10px; }
-      .theme button { min-height: 2.75rem; padding-inline: 0.75rem; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--text-muted); font: inherit; font-weight: 600; cursor: pointer; }
-      .theme button[aria-pressed="true"] { background: var(--surface); color: var(--text); border-color: var(--border-strong); }
-      .foot__legal { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--border); font-size: 0.875rem; max-width: 72ch; }
-
-      /* Motion: transform and opacity only. */
-      @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-      @keyframes tilt { from { opacity: 0; transform: rotateX(24deg) translateY(24px); } to { opacity: 1; transform: rotateX(10deg); } }
-      @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-      @keyframes drop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-      @supports (animation-timeline: view()) {
-        @media (prefers-reduced-motion: no-preference) {
-          .reveal { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 35%; }
+    <style is:global>
+      /* Scroll reveals: only where the browser supports scroll-driven animations and the user allows motion.
+         Without support the content stays fully visible. */
+      @media (prefers-reduced-motion: no-preference) {
+        @supports (animation-timeline: view()) {
+          .reveal {
+            animation: landing-reveal linear both;
+            animation-timeline: view();
+            animation-range: entry 0% entry 35%;
+          }
         }
       }
-      @media (prefers-reduced-motion: reduce) {
-        *, *::before, *::after { animation: none !important; transition: none !important; }
-        .btn:active, .btn:hover svg.i, .bento__item:hover { transform: none; }
-        .faq details[open] summary svg.i { transform: none; }
+      @keyframes landing-reveal {
+        from {
+          opacity: 0;
+          translate: 0 2rem;
+        }
+        to {
+          opacity: 1;
+          translate: 0 0;
+        }
       }
     </style>
   </head>
-  <body>
-    <a class="skip" href="#contenido">Ir al contenido</a>
+  <body class="bg-background font-sans text-foreground antialiased">
+    <a
+      href="#contenido"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:text-foreground focus:shadow-lg focus:outline-2 focus:outline-ring"
+    >Ir al contenido</a>
 
-    <header class="top">
-      <div class="wrap top__row">
-        <a class="brand" href="/" aria-label="GestiaPH, inicio">
-          <svg viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M48 48 H144 A64 64 0 0 0 208 112 V208 H48 Z" /></svg>
-          GestiaPH
-        </a>
-        <nav class="nav" aria-label="Principal">
-          <ul>
-            {nav.map((n) => <li><a href={n.href}>{n.label}</a></li>)}
-          </ul>
-        </nav>
-        <div class="top__actions">
-          <a class="btn btn--ghost top__enter" href={portal}>Entrar</a>
-          <a class="btn btn--primary top__enter" href={signup}>Crear cuenta</a>
-          <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu-movil" aria-label="Abrir menú">
-            <svg class="i open" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
-            <svg class="i close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-          </button>
-        </div>
-      </div>
-      <nav class="mnav" id="menu-movil" aria-label="Principal, móvil" hidden>
-        <div class="wrap">
-          <ul>
-            {nav.map((n) => <li><a href={n.href}>{n.label}</a></li>)}
-            <li><a class="btn btn--primary" href={signup}>Crear cuenta</a></li>
-            <li><a class="btn btn--ghost" href={portal}>Entrar al portal</a></li>
-          </ul>
-        </div>
-      </nav>
-    </header>
+    <Header nav={nav} entrar={appLink("/entrar", "header")} cadastro={appLink("/cadastro", "header")} />
 
     <main id="contenido">
-      <section class="hero" aria-labelledby="hero-title">
-        <div class="wrap">
-          <div class="hero__text">
-            <h1 id="hero-title">Su copropiedad <span>en un solo portal</span></h1>
-            <p class="lead">
-              Portería, PQRS con radicado, reservas y aprobaciones del consejo. Cada persona entra con
-              su rol y ve lo que le corresponde.
-            </p>
-            <div class="actions">
-              <a class="btn btn--primary btn--lg" href={signup}>
-                Crear cuenta
-                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-              </a>
-              <a class="btn btn--ghost btn--lg" href="#como">Ver cómo funciona</a>
-            </div>
-          </div>
-        </div>
-
-        <div class="stage">
-          <figure class="mock" aria-labelledby="mock-cap">
-            <div class="mock__bar" aria-hidden="true">
-              <span class="mock__title"><span class="mock__dots"><i></i><i></i><i></i></span>Panel de administración</span>
-              <span class="mock__label">Ejemplo</span>
-            </div>
-            <div class="mock__body" aria-hidden="true">
-              <div class="mock__side">
-                <span aria-current="page">Inicio</span>
-                <span>Portería</span>
-                <span>Paquetería</span>
-                <span>PQRS</span>
-                <span>Reservas</span>
-                <span>Consejo</span>
-              </div>
-              <div class="mock__main">
-                <div class="mock__filters">
-                  <span class="chip chip--on">Hoy</span>
-                  <span class="chip">Torre 1</span>
-                  <span class="chip">Torre 2</span>
-                </div>
-                <div class="kpis">
-                  <div class="kpi"><span class="kpi__label">Visitantes</span><span class="bar bar--s"></span></div>
-                  <div class="kpi"><span class="kpi__label">PQRS abiertas</span><span class="bar bar--s"></span></div>
-                  <div class="kpi"><span class="kpi__label">Aprobaciones</span><span class="bar bar--s"></span></div>
-                </div>
-                <div class="tblwrap">
-                  <table class="tbl">
-                    <thead><tr><th>Asunto</th><th class="col-opt">Área</th><th>Estado</th></tr></thead>
-                    <tbody>
-                      <tr><td>Reserva salón social</td><td class="col-opt">Reservas</td><td><span class="tag tag--ok"><svg class="i" viewBox="0 0 24 24"><path d={check} /></svg>Confirmada</span></td></tr>
-                      <tr><td>PQRS de alumbrado</td><td class="col-opt">PQRS</td><td><span class="tag tag--warn"><svg class="i" viewBox="0 0 24 24"><path d="M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></svg>En trámite</span></td></tr>
-                      <tr><td>Paquete en portería</td><td class="col-opt">Paquetería</td><td><span class="tag"><svg class="i" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></svg>Pendiente</span></td></tr>
-                      <tr><td>Votación de presupuesto</td><td class="col-opt">Consejo</td><td><span class="tag"><svg class="i" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></svg>Pendiente</span></td></tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          </figure>
-          <p class="mock__caption" id="mock-cap">Ejemplo ilustrativo de la interfaz, sin datos reales.</p>
-        </div>
-
-        <div class="wrap">
-          <ul class="facts" aria-label="Hecho para Colombia">
-            {facts.map((f) => (
-              <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d={check} /></svg>{f}</li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <section id="como" class="band band--alt" aria-labelledby="como-title">
-        <div class="wrap">
-          <div class="head reveal">
-            <h2 id="como-title">Tres pasos para que cada área empiece a trabajar</h2>
-            <p>Sin instalar nada. La administración define quién entra y qué ve.</p>
-          </div>
-          <ol class="steps reveal">
-            {steps.map((s) => (
-              <li>
-                <h3>{s.title}</h3>
-                <p>{s.desc}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      <section id="modulos" class="band" aria-labelledby="modulos-title">
-        <div class="wrap">
-          <div class="head reveal">
-            <h2 id="modulos-title">Módulos que ya funcionan</h2>
-            <p>Todos funcionan hoy y siguen en desarrollo: algunas funciones de cada módulo todavía no están.</p>
-          </div>
-          <ul class="bento">
-            {modules.map((m) => (
-              <li class={`bento__item reveal${m.wide ? " bento__item--wide" : ""}`}>
-                <span class="bento__ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d={m.icon} /></svg></span>
-                <h3>{m.name}</h3>
-                <p>{m.desc}</p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <section id="perfiles" class="band band--alt" aria-labelledby="perfiles-title">
-        <div class="wrap">
-          <div class="head reveal">
-            <h2 id="perfiles-title">Una vista para cada perfil</h2>
-            <p>Elija un perfil para ver lo que el sistema le ofrece hoy.</p>
-          </div>
-          <div class="tabs__list" role="tablist" aria-label="Perfiles">
-            {profiles.map((p, i) => (
-              <button
-                class="tab"
-                type="button"
-                role="tab"
-                id={`tab-${p.id}`}
-                aria-controls={`panel-${p.id}`}
-                aria-selected={i === 0 ? "true" : "false"}
-                tabindex={i === 0 ? "0" : "-1"}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-          {profiles.map((p, i) => (
-            <div class="panel" role="tabpanel" id={`panel-${p.id}`} aria-labelledby={`tab-${p.id}`} tabindex="0" hidden={i !== 0}>
-              <h3>{p.title}</h3>
-              <ul>
-                {p.items.map((item) => (
-                  <li>
-                    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d={check} /></svg>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section id="confianza" class="band" aria-labelledby="confianza-title">
-        <div class="wrap">
-          <div class="head reveal">
-            <h2 id="confianza-title">Lo que el sistema hace hoy con sus datos y accesos</h2>
-            <p>Sin sellos ni promesas: solo lo que ya está en el producto.</p>
-          </div>
-          <ul class="trust">
-            {trust.map((t) => (
-              <li class="reveal">
-                <span class="bento__ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d={t.icon} /></svg></span>
-                <div>
-                  <h3>{t.title}</h3>
-                  <p>{t.desc}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-
-          <h3 class="limits-title" id="limites">Lo que el sistema no hace</h3>
-          <ul class="limits" aria-labelledby="limites">
-            {limits.map((l) => (
-              <li>
-                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg>
-                <div>
-                  <h4>{l.title}</h4>
-                  <p>{l.desc}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <section id="preguntas" class="band band--alt" aria-labelledby="faq-title">
-        <div class="wrap faq">
-          <div class="head">
-            <h2 id="faq-title">Preguntas frecuentes</h2>
-            <p>Lo que más preguntan las administraciones antes de empezar.</p>
-          </div>
-          <div class="faq__list">
-            {faqs.map((f) => (
-              <details>
-                <summary>
-                  {f.q}
-                  <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-                </summary>
-                <p>{f.a}</p>
-              </details>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section class="band" aria-labelledby="cta-title">
-        <div class="wrap cta reveal">
-          <h2 id="cta-title">Lleve la operación de su copropiedad a un solo lugar</h2>
-          <p>Entre al portal con su cuenta o cree una nueva.</p>
-          <div class="actions">
-            <a class="btn btn--primary btn--lg" href={signup}>
-              Crear cuenta
-              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-            </a>
-            <a class="btn btn--ghost btn--lg" href={portal}>Entrar al portal</a>
-          </div>
-        </div>
-      </section>
+      <Hero cadastro={appLink("/cadastro", "hero")} facts={facts} />
+      <Steps steps={steps} />
+      <Profiles profiles={profiles} />
+      <Modules modules={modules} />
+      <Trust trust={trust} limits={limits} />
+      <Actors actors={actors} cta={(campaign) => appLink("/cadastro", campaign)} />
+      <Plans plans={plans} cta={(campaign) => appLink("/cadastro", campaign)} />
+      <Faq faqs={faqs} />
+      <Cta entrar={appLink("/entrar", "cta-final")} cadastro={appLink("/cadastro", "cta-final")} />
     </main>
 
     <!-- BLOCKED BY G-LEGAL-MKT: the notice below stays until the legal checklist is signed. -->
-    <footer>
-      <div class="wrap">
-        <div class="foot">
-          <div>
-            <a class="brand" href="/" aria-label="GestiaPH, inicio">
-              <svg viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M48 48 H144 A64 64 0 0 0 208 112 V208 H48 Z" /></svg>
-              GestiaPH
-            </a>
-            <p>Software de administración de propiedad horizontal. Colombia.</p>
-          </div>
-          <div>
-            <h2>Producto</h2>
-            <ul>
-              <li><a href="#modulos">Módulos</a></li>
-              <li><a href="#perfiles">Perfiles</a></li>
-              <li><a href="#limites">Lo que no hace</a></li>
-            </ul>
-          </div>
-          <div>
-            <h2>Acceso</h2>
-            <ul>
-              <li><a href={portal}>Portal de la copropiedad</a></li>
-              <li><a href={signup}>Crear cuenta</a></li>
-            </ul>
-          </div>
-          <div>
-            <h2 id="tema-title">Tema</h2>
-            <div class="theme" role="group" aria-labelledby="tema-title">
-              <button type="button" data-theme-set="system" aria-pressed="true">Sistema</button>
-              <button type="button" data-theme-set="light" aria-pressed="false">Claro</button>
-              <button type="button" data-theme-set="dark" aria-pressed="false">Oscuro</button>
-            </div>
-          </div>
-        </div>
-        <p class="foot__legal">Texto interino en revisión jurídica. La información de esta página describe el estado actual del producto y puede cambiar.</p>
-      </div>
-    </footer>
-
-    <script is:inline>
-      (() => {
-        // Mobile menu
-        const btn = document.querySelector(".menu-btn");
-        const menu = document.getElementById("menu-movil");
-        if (btn && menu) {
-          const set = (open, focusBtn) => {
-            btn.setAttribute("aria-expanded", String(open));
-            btn.setAttribute("aria-label", open ? "Cerrar menú" : "Abrir menú");
-            menu.hidden = !open;
-            if (!open && focusBtn) btn.focus();
-          };
-          btn.addEventListener("click", () => set(btn.getAttribute("aria-expanded") !== "true", false));
-          menu.addEventListener("click", (e) => { if (e.target.closest("a")) set(false, false); });
-          document.addEventListener("keydown", (e) => {
-            if (e.key === "Escape" && btn.getAttribute("aria-expanded") === "true") set(false, true);
-          });
-        }
-
-        // Profile tabs (WAI-ARIA tabs, automatic activation)
-        const list = document.querySelector('[role="tablist"]');
-        if (list) {
-          const tabs = Array.from(list.querySelectorAll('[role="tab"]'));
-          const select = (tab, focus) => {
-            for (const t of tabs) {
-              const on = t === tab;
-              t.setAttribute("aria-selected", String(on));
-              t.tabIndex = on ? 0 : -1;
-              document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
-            }
-            if (focus) tab.focus();
-          };
-          list.addEventListener("click", (e) => {
-            const tab = e.target.closest('[role="tab"]');
-            if (tab) select(tab, false);
-          });
-          list.addEventListener("keydown", (e) => {
-            const i = tabs.indexOf(document.activeElement);
-            if (i < 0) return;
-            const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
-            if (next === undefined) return;
-            e.preventDefault();
-            select(tabs[(next + tabs.length) % tabs.length], true);
-          });
-        }
-
-        // Theme selector: system by default, light or dark on request.
-        const root = document.documentElement;
-        const buttons = Array.from(document.querySelectorAll("[data-theme-set]"));
-        const paint = (value) => {
-          for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.themeSet === value));
-        };
-        paint(root.dataset.theme ?? "system");
-        for (const b of buttons) {
-          b.addEventListener("click", () => {
-            const value = b.dataset.themeSet;
-            if (value === "system") delete root.dataset.theme;
-            else root.dataset.theme = value;
-            try {
-              if (value === "system") localStorage.removeItem("gestiaph-theme");
-              else localStorage.setItem("gestiaph-theme", value);
-            } catch {}
-            paint(value);
-          });
-        }
-      })();
-    </script>
+    <Footer entrar={appLink("/entrar", "footer")} cadastro={appLink("/cadastro", "footer")} />
   </body>
 </html>
 <!-- BLOCKED BY G-LEGAL-MKT: do not publish until the legal checklist is signed. -->

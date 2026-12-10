@@ -3,10 +3,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Building2, ChevronRight, ChevronsUpDown, Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 import { useMemo } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { Link, Navigate, NavLink, useLocation } from "react-router-dom";
 import { errorMessage } from "@/api/client";
 import { SidebarAccount } from "@/auth/SidebarAccount";
-import { copropertyLabel, useActiveMembership, usePlatformOperator } from "@/auth/session";
+import { copropertyLabel, useActiveMembership, usePlatformOperator, usePlatformTwoFactor } from "@/auth/session";
 import { switchCoproperty } from "@/auth/switch-coproperty";
 import { DevSessionPanel } from "@/components/DevSessionPanel";
 import { breadcrumbFor, routeAccess, visibleGroups } from "@/components/app/nav";
@@ -77,6 +77,7 @@ function RouteGate({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const membership = useActiveMembership();
   const operator = usePlatformOperator();
+  const twoFactor = usePlatformTwoFactor();
   const failed = membership.isError ? membership : operator.isError ? operator : null;
   if (failed) {
     return (
@@ -88,7 +89,11 @@ function RouteGate({ children }: { children: ReactNode }) {
       />
     );
   }
-  if (membership.isPending || operator.isPending) return <Skeleton className="h-40 w-full" />;
+  if (membership.isPending || operator.isPending || twoFactor.isPending) return <Skeleton className="h-40 w-full" />;
+  // CEO decision 2026-12-10 (M2 D-2): plataforma stays closed to an operator until two-factor auth is on.
+  if (pathname.startsWith("/plataforma") && operator.data === true && twoFactor.data !== true) {
+    return <Navigate to="/cuenta/seguridad" replace />;
+  }
   const access = routeAccess(pathname, membership.active?.roles ?? [], operator.data === true);
   if (access.allowed) return <>{children}</>;
   return (

@@ -25,7 +25,7 @@
 - [Jornadas de usuario](programa/jornadas-usuario.md)
 - [GTM Colombia](programa/gtm-es-co.md)
 - [Índice dos debates](programa/debates/README.md) · **Onda 2:** [COO](programa/debates/debate-coo.md) ([detalle es-CO](programa/debates/debate-coo-detalle-es-co.md)) · [CSO](programa/debates/debate-cso.md) · [CHRO](programa/debates/debate-chro.md) ([detalle es-CO](programa/debates/debate-chro-detalle-es-co.md)) · [CCO](programa/debates/debate-cco.md) · [CCS](programa/debates/debate-ccs.md) ([detalle es-CO](programa/debates/debate-ccs-detalle-es-co.md))
-- [SOP agentes Orca (skills)](sop/agent-orchestration-orca.md) · [runbook portería/MQTT](ops/runbook-porteria-mqtt.md)
+- [SOP agentes Orca (skills)](sop/agent-orchestration-orca.md) · [runbook portería/MQTT](ops/runbook-porteria-mqtt.md) · [runbook rol dueño BD (G-TENANT)](ops/runbook-db-owner-role.md)
 - **Debates Orca (7 roles):** [CTO](programa/debates/debate-cto.md) · [CMO](programa/debates/debate-cmo.md) · [CPO](programa/debates/debate-cpo.md) · [CFO](programa/debates/debate-cfo.md) · [Crítico](programa/debates/debate-critic.md) · [Legal](programa/debates/debate-legal.md) · [Integrações](programa/debates/debate-integracoes.md)
 - [Brief revisión asesor legal CO](programa/debates/brief-revision-asesor-legal-co.md) (dictamen externo pendiente)
 
@@ -40,6 +40,7 @@
 - [Inventario competencia + oportunidades](product/inventario-concorrentes-y-oportunidades.md)
 - [Posicionamiento: intersección, diferenciais e soma](product/posicionamento-soma-competidores.md)
 - [Cobertura 100 % concorrentes → GestiaPH](product/cobertura-100-concorrentes.md)
+- [Oportunidades de concorrência 2026-12 — síntese, ranking e specs propostas](product/oportunidades-concorrencia-2026-12.md) · [propostas de spec M54 a M58](specs/propostas/README.md)
 - [Reanálisis competencia 2026-12 — gaps y oportunidades](product/reanalisis-competencia-gaps-oportunidades-2026-12.md)
 - [Módulo personal y colaboradores](product/modulo-personal-colaboradores.md)
 - [Control de asistencia y marcación Colombia M39](product/modulo-control-asistencia-ponto-colombia.md) · [benchmark GeoVictoria/Buk](product/benchmark-asistencia-geovictoria-buk.md) · [reloj biométrico](engineering/integracion-reloj-biometrico-asistencia.md) · [ADR-007](architecture/adr/ADR-007-colombian-labor-time-engine.md) · [wireframes M39](programa/wireframes-texto-m39-asistencia.md) · [disclaimers M39](product/disclaimers-m39-asistencia-laboral-ui.md) · [anexo biometría staff](product/anexo-biometria-colaborador-habeas.md)
@@ -142,6 +143,7 @@
 - [Programa — debate CSO](programa/debates/debate-cso.md)
 
 - [Inventário backend + frontend](engineering/inventario-stacks-backend-frontend.md) · [Análise oficial Bun/Elysia/Better Auth](engineering/analise-oficial-bun-elysia-better-auth.md) · [Debate stacks (Astro + SaaS)](programa/debates/debate-stacks-fullstack.md) · [ADR-009 Astro/SPA](architecture/adr/ADR-009-astro-public-saas-spa.md)
+- [ADR-025 Better Auth ponta a ponta](architecture/adr/ADR-025-better-auth-ponta-a-ponta.md)
 - [Integraciones — checklists (G-PAY)](integrations/README.md)
 - [Integración Wompi (pagos)](engineering/integracion-wompi.md)
 - [Ingeniería facturación DIAN](engineering/dian-facturacion-electronica.md)

@@ -54,7 +54,10 @@ export const platformRoleGrants = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.role] }),
-    check("platform_role_grant_role_check", sql`${t.role} in ('platform_operator')`),
+    check(
+      "platform_role_grant_role_check",
+      sql`${t.role} in ('platform_operator', 'platform_support', 'platform_finance', 'platform_compliance')`,
+    ),
     pgPolicy("platform_role_grant_self_select", {
       as: "permissive",
       for: "select",
@@ -158,6 +161,84 @@ export const memberships = pgTable(
 // Composite (id, coproperty_id) unique keys let child tables reference a parent only within the
 // same coproperty, so a row cannot link to another tenant's unit even if a caller passes a valid id.
 
+// M67 / ADR-029: configurable spatial tree of a copropiedad (torre, bloque, manzana, etapa, piso, ...).
+// The root is the coproperty itself (no row). depth 1 = direct child of the coproperty; max 6.
+// Parent and child always belong to the same coproperty (composite FK), so the tree cannot cross tenants.
+export const SPACE_NODE_KINDS = [
+  "etapa",
+  "agrupacion",
+  "torre",
+  "bloque",
+  "manzana",
+  "sector",
+  "piso",
+  "nivel",
+  "zona",
+] as const;
+export const SPACE_NODE_MAX_DEPTH = 6;
+
+export const spaceNodes = pgTable(
+  "space_node",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    parentId: uuid("parent_id"),
+    kind: text("kind").notNull(),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    depth: integer("depth").notNull(),
+    sort: integer("sort").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("space_node_id_coproperty_unique").on(t.id, t.copropertyId),
+    uniqueIndex("space_node_sibling_code_unique").on(
+      t.copropertyId,
+      sql`coalesce(${t.parentId}, '00000000-0000-0000-0000-000000000000'::uuid)`,
+      t.code,
+    ),
+    foreignKey({
+      name: "space_node_parent_coproperty_fk",
+      columns: [t.copropertyId, t.parentId],
+      foreignColumns: [t.copropertyId, t.id],
+    }).onDelete("restrict"),
+    check(
+      "space_node_kind_check",
+      sql`${t.kind} in (${sql.raw(SPACE_NODE_KINDS.map((k) => `'${k}'`).join(", "))})`,
+    ),
+    check("space_node_depth_check", sql`${t.depth} between 1 and ${sql.raw(String(SPACE_NODE_MAX_DEPTH))}`),
+    check("space_node_code_check", sql`char_length(btrim(${t.code})) between 1 and 40`),
+    check("space_node_name_check", sql`char_length(btrim(${t.name})) between 1 and 200`),
+    copropertyIsolation("space_node_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// ADR-030 / M67 S2: catalogue of unit kinds. Global (not tenant data): codes are stable identifiers in English,
+// labels are es-CO for the UI. A unit points to one kind; unit_type stays as the legacy column until the API stops
+// writing it. Seed rows live in migration 0040_unit_kind.
+export const UNIT_KIND_DOMAINS = ["residencial", "comercial", "oficina", "industrial", "parqueadero", "turistico"] as const;
+
+export const unitKinds = pgTable(
+  "unit_kind",
+  {
+    code: text("code").primaryKey(),
+    label: text("label").notNull(),
+    domain: text("domain").notNull(),
+    sort: integer("sort").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check(
+      "unit_kind_domain_check",
+      sql`${t.domain} in (${sql.raw(UNIT_KIND_DOMAINS.map((d) => `'${d}'`).join(", "))})`,
+    ),
+    check("unit_kind_code_check", sql`${t.code} ~ '^[a-z][a-z_]{1,39}$'`),
+  ],
+);
+
 export const units = pgTable(
   "unit",
   {
@@ -168,7 +249,11 @@ export const units = pgTable(
     countryCode: char("country_code", { length: 2 }).notNull(),
     unitCode: text("unit_code").notNull(),
     unitType: text("unit_type").notNull(),
+    // ADR-030 / M67 S2: kind from unit_kind. Backfilled from unit_type in 0040 (identity for the 5 legacy values).
+    kindCode: text("kind_code").notNull(),
     floor: integer("floor"),
+    // M67 / ADR-029: node that contains the unit (piso, lote, nivel). Null while the tree is not configured.
+    nodeId: uuid("node_id"),
     areaM2: numeric("area_m2", { precision: 10, scale: 2 }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -178,8 +263,18 @@ export const units = pgTable(
     unique("unit_id_coproperty_unique").on(t.id, t.copropertyId),
     check(
       "unit_type_check",
-      sql`${t.unitType} in ('apartamento', 'local', 'parqueadero', 'deposito')`,
+      sql`${t.unitType} in ('apartamento', 'casa', 'local', 'parqueadero', 'deposito')`,
     ),
+    foreignKey({
+      name: "unit_kind_fk",
+      columns: [t.kindCode],
+      foreignColumns: [unitKinds.code],
+    }),
+    foreignKey({
+      name: "unit_node_coproperty_fk",
+      columns: [t.copropertyId, t.nodeId],
+      foreignColumns: [spaceNodes.copropertyId, spaceNodes.id],
+    }),
     copropertyIsolation("unit_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -194,6 +289,8 @@ export const persons = pgTable(
     countryCode: char("country_code", { length: 2 }).notNull(),
     documentType: text("document_type").notNull(),
     documentNumber: text("document_number").notNull(),
+    /** Link to the Better Auth user of this resident (M65 §2). Set on invitation acceptance; null until then. */
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
     fullName: text("full_name").notNull(),
     email: text("email"),
     phone: text("phone"),
@@ -207,7 +304,54 @@ export const persons = pgTable(
       t.documentNumber,
     ),
     unique("person_id_coproperty_unique").on(t.id, t.copropertyId),
+    // One person row per user inside a coproperty. Null (no link yet) is not constrained.
+    unique("person_coproperty_user_unique").on(t.copropertyId, t.userId),
     copropertyIsolation("person_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * Recording consent per participant and room (M65 slice 4, G-LK-REC). A recording may start only when every
+ * participant has a row here for the room. Provisional legal rules: RESOLVIDO-PROVISÓRIO, revisão jurídica pendente.
+ */
+export const recordingConsents = pgTable(
+  "recording_consent",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    room: text("room").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    noticeVersion: text("notice_version").notNull(),
+    consentedAt: timestamp("consented_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("recording_consent_room_user_unique").on(t.copropertyId, t.room, t.userId),
+    copropertyIsolation("recording_consent_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * Walkie-talkie channels per coproperty (M65 slice 10). Defaults are inserted on first use; admins add more. Each row's id
+ * is the channel id in the room name, so a channel from another coproperty never resolves (RLS).
+ */
+export const walkieChannels = pgTable(
+  "walkie_channel",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull(),
+    displayName: text("display_name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("walkie_channel_slug_unique").on(t.copropertyId, t.slug),
+    copropertyIsolation("walkie_channel_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
 
@@ -619,6 +763,8 @@ export const workTask = pgTable(
     sourceType: text("source_type").notNull(),
     sourceId: text("source_id"),
     dueAt: timestamp("due_at", { withTimezone: true }),
+    // Migration 0030. Staff may update only the tasks assigned to it (CEO decision 2026-12-10).
+    assigneeUserId: text("assignee_user_id"),
   },
   (t) => [
     primaryKey({ columns: [t.copropertyId, t.id] }),
@@ -714,3 +860,49 @@ export type Person = typeof persons.$inferSelect;
 export type MembershipInvitation = typeof membershipInvitations.$inferSelect;
 
 export * from "./auth-schema.ts";
+
+// M52-14: contactos de plantão por copropiedad (migración 0029). Solo admin_ph escribe; la API lo verifica.
+export const oncallContact = pgTable(
+  "oncall_contact",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    fullName: text("full_name").notNull(),
+    phone: text("phone").notNull(),
+    schedule: text("schedule").notNull(),
+    escalationOrder: integer("escalation_order").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("oncall_contact_order_unique").on(t.copropertyId, t.escalationOrder),
+    check("oncall_contact_name_check", sql`char_length(btrim(${t.fullName})) between 1 and 200`),
+    check("oncall_contact_phone_check", sql`char_length(btrim(${t.phone})) between 1 and 40`),
+    check("oncall_contact_schedule_check", sql`char_length(btrim(${t.schedule})) between 1 and 200`),
+    check("oncall_contact_order_check", sql`${t.escalationOrder} between 1 and 10`),
+    copropertyIsolation("oncall_contact_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const oncallContactAudit = pgTable(
+  "oncall_contact_audit",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    contactId: uuid("contact_id").notNull(),
+    action: text("action").notNull(),
+    actorUserId: text("actor_user_id").notNull(),
+    before: jsonb("before"),
+    after: jsonb("after"),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("oncall_contact_audit_coproperty_occurred_idx").on(t.copropertyId, t.occurredAt),
+    check("oncall_contact_audit_action_check", sql`${t.action} in ('create', 'update', 'delete')`),
+    copropertyIsolation("oncall_contact_audit_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();

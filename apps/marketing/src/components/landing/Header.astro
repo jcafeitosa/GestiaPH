@@ -1,0 +1,192 @@
+---
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import Icon from "./Icon.astro";
+
+interface Props {
+  nav: { href: string; label: string }[];
+  entrar: string;
+  cadastro: string;
+}
+
+const { nav, entrar, cadastro } = Astro.props;
+
+const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const linkClass = `hdr-fg inline-flex min-h-11 items-center whitespace-nowrap rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground ${focusRing}`;
+const mobileLinkClass = `flex min-h-11 items-center rounded-md px-3 text-base font-medium text-foreground hover:bg-accent ${focusRing}`;
+const themeBtn = `hdr-fg inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground ${focusRing}`;
+const brandClass = `hdr-fg inline-flex min-h-11 items-center gap-2 rounded-md font-display text-lg font-bold text-primary ${focusRing}`;
+---
+
+<header data-site-header data-solid="false" class="fixed inset-x-0 top-0 z-40 border-b border-border bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70 transition-colors duration-300">
+  <div class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
+    <a class={brandClass} href="/" aria-label="GestiaPH, inicio">
+      <svg class="size-7" viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M48 48 H144 A64 64 0 0 0 208 112 V208 H48 Z" /></svg>
+      GestiaPH
+    </a>
+
+    <nav aria-label="Principal" class="hidden xl:block">
+      <ul class="flex items-center gap-1">
+        {nav.map((n) => <li><a class={linkClass} href={n.href}>{n.label}</a></li>)}
+      </ul>
+    </nav>
+
+    <div class="flex items-center gap-2">
+      <button
+        type="button"
+        class={themeBtn}
+        data-theme-cycle
+        data-mode="system"
+        aria-label="Tema: sistema. Cambiar a claro"
+        title="Tema: sistema"
+      >
+        <svg data-icon="light" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></svg>
+        <svg data-icon="dark" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" /></svg>
+        <svg data-icon="system" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8M12 17v4" /></svg>
+      </button>
+      <a class={cn(buttonVariants({ variant: "ghost" }), "hdr-fg hidden h-11 sm:inline-flex sm:h-9")} href={entrar}>Entrar</a>
+      <a class={cn(buttonVariants({ variant: "default" }), "hidden h-11 sm:inline-flex sm:h-9")} href={cadastro}>Crear cuenta</a>
+      <button
+        type="button"
+        class={cn(buttonVariants({ variant: "ghost", size: "icon" }), "hdr-fg size-11 xl:hidden")}
+        aria-expanded="false"
+        aria-controls="menu-movil"
+        aria-label="Abrir menú"
+        data-menu-toggle
+      >
+        <Icon data-icon-open d="M4 7h16M4 12h16M4 17h16" />
+        <Icon data-icon-close d="M6 6l12 12M18 6L6 18" hidden />
+      </button>
+    </div>
+  </div>
+
+  <nav id="menu-movil" class="border-t border-border bg-background xl:hidden" aria-label="Principal, móvil" hidden>
+    <div class="mx-auto w-full max-w-6xl px-5 py-4 sm:px-8">
+      <ul class="grid gap-1">
+        {nav.map((n) => <li><a class={mobileLinkClass} href={n.href}>{n.label}</a></li>)}
+      </ul>
+      <div class="mt-4 grid gap-3">
+        <a class={cn(buttonVariants({ variant: "default", size: "lg" }), "h-11 w-full")} href={cadastro}>Crear cuenta</a>
+        <a class={cn(buttonVariants({ variant: "ghost", size: "lg" }), "h-11 w-full")} href={entrar}>Entrar al portal</a>
+      </div>
+    </div>
+  </nav>
+</header>
+
+<style>
+  /* Transparent over the dark hero until the page scrolls; the hero is always dark, so the light foreground holds in both themes. */
+  header[data-solid="false"] {
+    border-color: transparent;
+    background-color: transparent;
+    backdrop-filter: none;
+  }
+
+  header[data-solid="false"] .hdr-fg {
+    color: #e2e8f0;
+  }
+
+  /* Theme icon: show only the icon for the current mode. */
+  [data-theme-cycle] [data-icon] {
+    display: none;
+  }
+  [data-theme-cycle][data-mode="light"] [data-icon="light"],
+  [data-theme-cycle][data-mode="dark"] [data-icon="dark"],
+  [data-theme-cycle][data-mode="system"] [data-icon="system"] {
+    display: block;
+  }
+
+  header[data-solid="false"] .hdr-fg:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+  }
+
+  header[data-solid="false"] .hdr-fg[href^="/"] {
+    color: #8db8e3;
+  }
+</style>
+
+<style is:global>
+  /* The header is fixed, so in-page anchors must land below it. */
+  html {
+    scroll-padding-top: 4.5rem;
+  }
+</style>
+
+<script is:inline>
+  (() => {
+    // One icon button cycles light, dark, system. Same storage key as the footer and login.
+    const KEY = "gestiaph-theme";
+    const root = document.documentElement;
+    const media = matchMedia("(prefers-color-scheme: dark)");
+    const btn = document.querySelector("[data-theme-cycle]");
+    const labels = { light: "claro", dark: "oscuro", system: "sistema" };
+    const next = { light: "dark", dark: "system", system: "light" };
+    const current = () => {
+      try {
+        const v = localStorage.getItem(KEY);
+        return v === "light" || v === "dark" ? v : "system";
+      } catch {
+        return "system";
+      }
+    };
+    const render = () => {
+      const mode = current();
+      btn.dataset.mode = mode;
+      const text = `Tema: ${labels[mode]}. Cambiar a ${labels[next[mode]]}`;
+      btn.setAttribute("aria-label", text);
+      btn.title = `Tema: ${labels[mode]}`;
+    };
+    btn.addEventListener("click", () => {
+      const mode = next[current()];
+      try {
+        if (mode === "system") localStorage.removeItem(KEY);
+        else localStorage.setItem(KEY, mode);
+      } catch {}
+      root.classList.toggle("dark", mode === "dark" || (mode === "system" && media.matches));
+      render();
+      window.dispatchEvent(new Event("gestiaph-theme"));
+    });
+    media.addEventListener("change", render);
+    render();
+  })();
+</script>
+
+<script is:inline>
+  (() => {
+    const header = document.querySelector("[data-site-header]");
+    const syncSolid = () => {
+      header.dataset.solid = String(window.scrollY > 16);
+    };
+    syncSolid();
+    window.addEventListener("scroll", syncSolid, { passive: true });
+
+    const toggle = document.querySelector("[data-menu-toggle]");
+    const menu = document.getElementById("menu-movil");
+    if (!toggle || !menu) return;
+    const openIcon = toggle.querySelector("[data-icon-open]");
+    const closeIcon = toggle.querySelector("[data-icon-close]");
+    const desktop = matchMedia("(min-width: 1280px)");
+
+    const setOpen = (open) => {
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.setAttribute("aria-label", open ? "Cerrar menú" : "Abrir menú");
+      menu.hidden = !open;
+      openIcon.hidden = open;
+      closeIcon.hidden = !open;
+    };
+
+    toggle.addEventListener("click", () => setOpen(menu.hidden));
+    menu.addEventListener("click", (event) => {
+      if (event.target.closest("a")) setOpen(false);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !menu.hidden) {
+        setOpen(false);
+        toggle.focus();
+      }
+    });
+    desktop.addEventListener("change", (event) => {
+      if (event.matches) setOpen(false);
+    });
+  })();
+</script>

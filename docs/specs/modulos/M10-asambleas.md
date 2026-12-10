@@ -1,7 +1,7 @@
 # M10 Asambleas (convocatoria, quórum, votación, acta): spec técnica
 
 Status: `spec-only`. Preparação: `bloqueado` (G-LEGAL-ASM sem dictamen; M1 coeficiente não implementado; M16 poderes não implementado; M34 e M36 dependem deste módulo). Dono: CEO (D-1, D-2, D-3, D-5, D-7, D-8, D-10); asesor e Legal ext. (D-4, D-6, D-11).
-Evidência: nenhuma tabela, rota ou teste de assembleia existe. Só há fixtures de aprovação em memória, rotuladas como fixture (`apps/api/src/modules/domain/dev-fixtures.ts:130-153`, `:321-331`).
+Evidência: nenhuma tabela, rota ou teste de assembleia existe. Só há fixtures de aprovação em memória, rotuladas como fixture (`apps/api/src/modules/domain/dev-fixtures.ts`, `:321-331`).
 Jurisdição: `CO` (Colombia). Não é parecer jurídico. Toda regra de Ley 675, decretos de asamblea virtual, quórum, mayorías, plazos e identificação do votante fica `[PENDENTE-ASESOR]` até fonte verificada.
 Fontes principais: [modulo-asambleas-copropiedad](../../product/modulo-asambleas-copropiedad.md), [integracion-firma-actas-rendicion-m10-m32](../../product/integracion-firma-actas-rendicion-m10-m32.md), [departamento-gobierno-asambleas](../../product/departamento-gobierno-asambleas.md), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 
@@ -207,10 +207,10 @@ Outros RNF:
 
 Verificado (`grep` em `/tmp/wt-gates`):
 - Roles de consejo existem: `apps/api/src/auth/roles.ts:6-19`. `Role.PRESIDENTE_CONSEJO`, `CONSEJERO`, `TESORERO_CONSEJO`, `SECRETARIO_CONSEJO`, `ADMIN_PH`, `COPROPIETARIO`, `RESIDENTE`.
-- Fixture de aprovação com `module_ref: "M10"` (tipo): `apps/api/src/modules/domain/dev-fixtures.ts:14`. Aprovações fixture: `:130` (array), `:321-331` (`castApprovalVote` incrementa `votes_cast` sem identidade, sem dedupe, sem coeficiente).
+- Fixture de aprovação com `module_ref: "M10"` (tipo): `apps/api/src/modules/domain/dev-fixtures.ts`. Aprovações fixture: `:130` (array), `:321-331` (`castApprovalVote` incrementa `votes_cast` sem identidade, sem dedupe, sem coeficiente).
 - Contrato: `packages/contracts/src/governance.ts:3-13`. `quorum: double|triple|plenary` e `module_ref` com `M10`. Sem coeficiente, sem pessoa.
 - Rotas existentes: `GET /v1/governance/approvals`, `POST /v1/governance/approvals/:id/vote` (`apps/api/src/app.ts:127-130`). Não há `/v1/assemblies*`.
-- Shell do consejo: `apps/web/src/pages/ConsejoPage.tsx` (rota `/consejo`; aba "Asambleas" é planejada no RBAC, não verificada como funcional).
+- Shell do consejo: `apps/web/src/features/consejo/pages/ConsejoPage.tsx` (rota `/consejo`; aba "Asambleas" é planejada no RBAC, não verificada como funcional).
 - Schema: `apps/api/src/db/schema.ts`, `:29-37`, `:50` (management_companies, coproperties, memberships). Sem tabela de assembleia. RLS: `apps/api/db/migrations/0001_tenant_rls.sql:1-8`.
 - Sem teste de assembleia, sem `outbox`, sem `Idempotency-Key`, sem `country_code`, sem `jurisdiction_rule` no código (grep). Estado: `spec-only`.
 

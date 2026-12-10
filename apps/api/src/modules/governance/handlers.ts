@@ -37,7 +37,10 @@ export async function handleListApprovals(request: Request): Promise<Response> {
   const canRead =
     hasCouncilShellAccess(ctxOrErr.roles) ||
     ctxOrErr.roles.includes(Role.ADMIN_PH) ||
-    ctxOrErr.roles.includes(Role.REVISOR_FISCAL);
+    ctxOrErr.roles.includes(Role.REVISOR_FISCAL) ||
+    // CEO decision 2026-12-10 (revocable by Julio): the accountant prepares the accounts, so it reads
+    // approvals and rendición status. It never votes (canVoteOnApproval stays council-only).
+    ctxOrErr.roles.includes(Role.ACCOUNTANT);
 
   if (!canRead) return errorResponse("forbiddenRole");
 
@@ -85,7 +88,10 @@ export async function handleRendicionStatus(
   const canRead =
     hasCouncilShellAccess(ctxOrErr.roles) ||
     ctxOrErr.roles.includes(Role.ADMIN_PH) ||
-    ctxOrErr.roles.includes(Role.REVISOR_FISCAL);
+    ctxOrErr.roles.includes(Role.REVISOR_FISCAL) ||
+    // CEO decision 2026-12-10 (revocable by Julio): the accountant prepares the accounts, so it reads
+    // approvals and rendición status. It never votes (canVoteOnApproval stays council-only).
+    ctxOrErr.roles.includes(Role.ACCOUNTANT);
 
   if (!canRead) return errorResponse("forbiddenRole");
 
