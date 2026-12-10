@@ -1245,3 +1245,32 @@ export const bidOpenings = pgTable(
     copropertyIsolation("bid_openings_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
+
+// M70 fatia 2b (pre-prod): un NAS por fila, ligado a una copropiedad. La API key de FreeRADIUS se guarda solo como
+// SHA-256 (alta entropía, sin sal necesaria). El secreto RADIUS del NAS debe ser recuperable por el protocolo, así
+// que se guarda cifrado con AES-256-GCM (radius_secret_enc), nunca en claro.
+export const wifiNasDevice = pgTable(
+  "wifi_nas_device",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    nasIdentifier: text("nas_identifier").notNull(),
+    model: text("model").notNull(),
+    apiKeyHash: text("api_key_hash").notNull(),
+    apiKeyVersion: integer("api_key_version").notNull().default(1),
+    radiusSecretEnc: text("radius_secret_enc").notNull(),
+    radiusSecretVersion: integer("radius_secret_version").notNull().default(1),
+    status: text("status").notNull().default("active"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    rotatedAt: timestamp("rotated_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("wifi_nas_device_identifier_unique").on(t.copropertyId, t.nasIdentifier),
+    check("wifi_nas_device_model_check", sql`${t.model} in ('mikrotik', 'unifi')`),
+    check("wifi_nas_device_status_check", sql`${t.status} in ('active', 'disabled')`),
+    check("wifi_nas_device_identifier_check", sql`${t.nasIdentifier} ~ '^[A-Za-z0-9._-]{1,64}$'`),
+    copropertyIsolation("wifi_nas_device_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();

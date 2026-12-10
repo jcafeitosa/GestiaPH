@@ -4,6 +4,7 @@ import { authMacro } from "./auth/session.ts";
 import { DEV_NODE_ENVS, env } from "./env.ts";
 import { openapi } from "@elysiajs/openapi";
 import { createReadinessBody } from "./health.ts";
+import { redactForLog } from "./observability/redact.ts";
 import { db } from "./db/client.ts";
 import { sql } from "drizzle-orm";
 import {
@@ -137,6 +138,7 @@ import {
   handleRevokeWifiCredential,
 } from "./modules/wifi/handlers.ts";
 import { handleRadiusAuthorize } from "./modules/wifi/radius-handlers.ts";
+import { handleCreateNasDevice, handleRotateNasApiKey, handleRotateRadiusSecret } from "./modules/wifi/nas-handlers.ts";
 
 const wompiConfig = getWompiConfig();
 
@@ -210,13 +212,15 @@ const ROUTE_LIST = {
 export function createApp() {
   const app = new Elysia({ name: "gestiaph-api" })
     .use(cors({ origin: env.WEB_ORIGIN, credentials: true }))
-    .use(openapi())
+    .use(openapi({ enabled: ROUTE_LIST_VISIBLE }))
     .use(authMacro)
     .onError({ as: "global" }, ({ code, error, request }) => {
       if (CLIENT_ERROR_CODES[code] === true) return;
-      // Path and error text go through the redactor: a public vendor-portal path or a message can carry a token.
-      const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
-      console.error(`[api] ${request.method} ${redactText(new URL(request.url).pathname)} failed:`, redactText(detail));
+      // The pathname can carry a public vendor-portal token, so it goes through the redactor too.
+      console.error(
+        `[api] ${request.method} ${redactText(new URL(request.url).pathname)} failed:`,
+        redactForLog(error),
+      );
       return Response.json(
         { error: "internal", message: "Ocurrió un error interno. Intenta de nuevo más tarde." },
         { status: 500 },
@@ -325,6 +329,13 @@ export function createApp() {
     )
     .delete("/v1/wifi/credentials/:id", async ({ request, params }) =>
       runInRequestTx(() => handleRevokeWifiCredential(request, params.id)),
+    )
+    .post("/v1/wifi/nas-devices", async ({ request }) => runInRequestTx(() => handleCreateNasDevice(request)))
+    .post("/v1/wifi/nas-devices/:id/rotate-api-key", async ({ request, params }) =>
+      runInRequestTx(() => handleRotateNasApiKey(request, params.id)),
+    )
+    .post("/v1/wifi/nas-devices/:id/rotate-radius-secret", async ({ request, params }) =>
+      runInRequestTx(() => handleRotateRadiusSecret(request, params.id)),
     )
     .post("/v1/internal/radius/:coproperty_id/authorize", async ({ request, params }) =>
       runInRequestTx(() => handleRadiusAuthorize(request, params.coproperty_id)),

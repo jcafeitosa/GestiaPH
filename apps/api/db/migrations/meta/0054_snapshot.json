@@ -1,6 +1,6 @@
 {
-  "id": "7e235db5-de91-4702-8b72-b8f6257be1ca",
-  "prevId": "50f47eef-e244-4ef8-a83f-cd016b58ecfe",
+  "id": "44a1b397-6483-46be-a79d-df1a7f905167",
+  "prevId": "287650df-031a-4d39-bb2d-3e90ce8ec3c1",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4613,6 +4613,137 @@
         "wifi_credential_hash_check": {
           "name": "wifi_credential_hash_check",
           "value": "char_length(\"wifi_credential\".\"password_hash\") between 20 and 200"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.wifi_nas_device": {
+      "name": "wifi_nas_device",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nas_identifier": {
+          "name": "nas_identifier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "api_key_hash": {
+          "name": "api_key_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "api_key_version": {
+          "name": "api_key_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "radius_secret_enc": {
+          "name": "radius_secret_enc",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "radius_secret_version": {
+          "name": "radius_secret_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "rotated_at": {
+          "name": "rotated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "wifi_nas_device_coproperty_id_coproperties_id_fk": {
+          "name": "wifi_nas_device_coproperty_id_coproperties_id_fk",
+          "tableFrom": "wifi_nas_device",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "wifi_nas_device_identifier_unique": {
+          "name": "wifi_nas_device_identifier_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "nas_identifier"
+          ]
+        }
+      },
+      "policies": {
+        "wifi_nas_device_tenant_isolation": {
+          "name": "wifi_nas_device_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"wifi_nas_device\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"wifi_nas_device\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "wifi_nas_device_model_check": {
+          "name": "wifi_nas_device_model_check",
+          "value": "\"wifi_nas_device\".\"model\" in ('mikrotik', 'unifi')"
+        },
+        "wifi_nas_device_status_check": {
+          "name": "wifi_nas_device_status_check",
+          "value": "\"wifi_nas_device\".\"status\" in ('active', 'disabled')"
+        },
+        "wifi_nas_device_identifier_check": {
+          "name": "wifi_nas_device_identifier_check",
+          "value": "\"wifi_nas_device\".\"nas_identifier\" ~ '^[A-Za-z0-9._-]{1,64}$'"
         }
       },
       "isRLSEnabled": true
