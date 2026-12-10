@@ -34,6 +34,7 @@
 | [ADR-030](ADR-030-modelo-espacial-configuravel-copropiedad.md) | Modelo espacial configurável por copropiedad (árvore de nós, tipos de unidad, sets de coeficientes, módulos por sector) | proposed |
 | [ADR-031](ADR-031-video-seguridad-frigate-mediamtx.md) | Vídeo de segurança: Frigate NVR na borda e MediaMTX para visualização sob demanda | proposed |
 | [ADR-032](ADR-032-openbot-modulo-plataforma-integracao.md) | OpenBot como módulo da plataforma (M64): fronteira de dados, SSO, eventos NATS por organização, UI embutida e fatias | proposed |
+| [ADR-050](ADR-050-onboarding-casco-do-tenant.md) | Onboarding (M62): a plataforma cria só o casco do tenant (função SECURITY DEFINER auditada) | accepted (CEO 2026-12-10) |
 
 **Nota:** nomes canônicos únicos por ADR. Não adicionar ficheiros paralelos com sufixos diferentes para o mesmo número (conteúdo de webhooks/MQTT vive dentro de ADR-002 e ADR-004).
 

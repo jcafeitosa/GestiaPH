@@ -27,8 +27,42 @@ const READ_ROLES = [Role.PLATFORM_OPERATOR, Role.PLATFORM_SUPPORT];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KEY_MIN = 8;
 const KEY_MAX = 128;
-/** Step handlers that exist today. The others need the tenant-creation flow, wired in a later PR; they fail with handler_not_wired. */
-const WIRED_STEPS: readonly StepCode[] = ["account_linked"];
+/** Step handlers that exist today. The others are wired in later PRs and fail with handler_not_wired. */
+const WIRED_STEPS: readonly StepCode[] = ["account_linked", "tenant_created"];
+
+type StepOutcome = { ok: true } | { ok: false; code: string };
+
+/**
+ * tenant_created: creates the management_companies shell through platform_create_tenant_shell (SECURITY DEFINER,
+ * platform_operator only, audited) and links the account. The legal name is the company of the lead that was won.
+ * Validation runs before the function, so a failure never aborts the transaction.
+ */
+async function runTenantCreated(tx: DbTx, accountId: string): Promise<StepOutcome> {
+  const accounts = await tx.execute(sql`select kind, ref_id from platform_client_account where id = ${accountId}`);
+  const [account] = accounts as unknown as { kind: string; ref_id: string | null }[];
+  if (!account) return { ok: false, code: "account_not_found" };
+  if (account.kind !== "management_company") return { ok: false, code: "account_kind_unsupported" };
+  if (account.ref_id) return { ok: true };
+
+  const leads = await tx.execute(sql`
+    select l.company_name
+    from platform_outbox_event e
+    join platform_lead l on l.id = (e.payload ->> 'lead_id')::uuid
+    where e.topic = 'platform.lead.won' and e.payload ->> 'account_id' = ${accountId}
+    order by e.created_at desc limit 1
+  `);
+  const [lead] = leads as unknown as { company_name: string }[];
+  if (!lead) return { ok: false, code: "lead_not_found" };
+  const name = lead.company_name.trim();
+  if (name.length < 2 || name.length > 200) return { ok: false, code: "legal_name_invalid" };
+
+  await tx.execute(sql`select platform_create_tenant_shell(${accountId}::uuid, ${name})`);
+  return { ok: true };
+}
+
+const STEP_RUNNERS: Partial<Record<StepCode, (tx: DbTx, accountId: string) => Promise<StepOutcome>>> = {
+  tenant_created: runTenantCreated,
+};
 
 function err(code: string, message: string, status: number, extra: Record<string, unknown> = {}): Response {
   return Response.json({ error: code, message, ...extra }, { status });
@@ -167,8 +201,10 @@ export function handleRetryStep(request: Request, runId: string, code: string): 
     let status: "done" | "failed";
     let lastError: string | null;
     if (WIRED_STEPS.includes(code)) {
-      status = "done";
-      lastError = null;
+      const runner = STEP_RUNNERS[code];
+      const outcome: StepOutcome = runner ? await runner(tx, String(run.account_id)) : { ok: true };
+      status = outcome.ok ? "done" : "failed";
+      lastError = outcome.ok ? null : outcome.code;
     } else {
       status = "failed";
       lastError = "handler_not_wired";
