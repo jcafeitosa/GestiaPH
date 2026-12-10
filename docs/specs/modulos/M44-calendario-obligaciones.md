@@ -168,13 +168,13 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | Quem fecha obrigação: admin_ph; consejo quando assinatura | `modulo-calendario-obligaciones-regulatorias.md` | pendente CEO |
+| D-1 | Quem fecha obrigação: admin_ph; consejo quando assinatura | `modulo-calendario-obligaciones-regulatorias.md` | `aceita` (CEO, 2026-12-10): `admin_ph` e consejo (quando a obrigação exige assinatura) |
 | D-2 | Calendário não substitui inspeção SST nem revisor fiscal | `modulo-calendario-obligaciones-regulatorias.md` | aceita |
 | D-3 | Lembrete antes do vencimento com número de dias por asesor | `[PENDENTE-ASESOR]` | pendente asesor |
-| D-4 | Leitura por `from`/`to` e inclusão de `director` no papel | doc vs `operations/handlers.ts:30-44` | pendente CEO |
+| D-4 | Leitura por `from`/`to` e inclusão de `director` no papel | doc vs `operations/handlers.ts:30-44` | `aceita` (CEO, 2026-12-10): filtro `from`/`to` e papel `director` |
 | D-5 | Estados `pendiente`, `vencida`, `cumplida` (doc aceito; a tabela `obligation` não tem status) | doc vs `apps/api/src/db/schema.ts:527` | aceita (M44-5 alinha) |
 | D-6 | Cálculo automático de prazos legais fora do sistema (RN-4) | `modulo-calendario-obligaciones-regulatorias.md`; C-1 | `pendente asesor` (Q-1) |
-| D-7 | Emissão e envio de documentos fiscais fora deste módulo (M13) | §1; G-FISC | `pendente CEO` + revisor fiscal |
+| D-7 | Emissão e envio de documentos fiscais fora deste módulo (M13) | §1; G-FISC | CEO 2026-12-10: emissão e envio de documentos fiscais entram no M44; pendente revisor fiscal |
 | D-8 | Brasil fora do sistema (D-O1); demais países somente por pacote de país | Jurisdição desta spec; ADR-017; D-O1 | `aceita` |
 
 ## 12. Perguntas abertas

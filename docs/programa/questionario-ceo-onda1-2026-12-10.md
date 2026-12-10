@@ -146,7 +146,7 @@ A spec cita "2 reservas ativas por unidade" como sugestão, sem fonte legal.
 
 ### 13. Quais zonas exigem aprovação manual? (M7 D-3)
 
-No fixture, o salão é manual e o BBQ é automático. A aprovação automática hoje **ignora o aforo físico** (lotação).
+No fixture, o salão é manual e o BBQ é automático. **Correção (2026-12-10):** a spec dizia que a aprovação automática ignora o aforo físico (lotação), mas o código atual rejeita a reserva quando `guest_count` passa de `max_occupancy`, em qualquer modo de aprovação (`operations/store.ts`, `createReservation`).
 
 - **A.** Regra configurável por zona, sempre checando o aforo.
 - **B.** Todas manuais.

@@ -8,7 +8,7 @@ owner: CEO
 
 # Pedido de reavaliação do G-TENANT — 2026-12-10
 
-**Para:** CEO. **De:** time de engenharia (agentes). **A decisão é sua**: este documento reúne a evidência e não altera o estado de nenhum gate.
+**Para:** CEO. **De:** time de engenharia (agentes). **A decisão é sua**: este documento reúne a evidência. **Decisão do CEO em 2026-12-10: opção B (`en progreso`)**, registrada em [respostas-ceo-onda1-2026-12-10.md](respostas-ceo-onda1-2026-12-10.md) e no registro de gates.
 
 ## 1. Pergunta
 

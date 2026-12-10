@@ -10,6 +10,8 @@ owner: CEO
 
 Gerada pela faixa livre do [plano de retomada](plano-retomada-2026-12-10.md). Base: as **tabelas de decisões** das specs em [docs/specs/modulos/](../specs/modulos/README.md), lidas por agentes e conferidas por contagem. Lista completa, uma decisão por linha: [fila-decisoes-2026-12-10.tsv](fila-decisoes-2026-12-10.tsv).
 
+**Atualização 2026-12-10:** esta fila é um retrato anterior às respostas do CEO. As 20 decisões da onda 1 respondidas estão em [respostas-ceo-onda1-2026-12-10.md](respostas-ceo-onda1-2026-12-10.md).
+
 **Limites desta fila:** o tema de cada decisão foi atribuído por modelo (Haiku) e não foi revisado por pessoa; o tema `otro` mostra onde a classificação ficou fraca. Decisões que a spec descreve só em prosa e não lista na tabela ficam de fora. O M2 passou de 5 para 4 porque a D-3 e a D-5 já constam como `decidido` na tabela. Isto é uma lista para o CEO e o asesor; **nada aqui é decisão**.
 
 ## 1. Totais
