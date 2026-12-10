@@ -21,6 +21,10 @@ date: 2026-12-10
 
 ## Fontes verificadas nesta sessão
 
+Rodada 2 (2026-12-10 14:30): Ley 675 arts. 29, 30 (texto), Ley 1581 arts. 4 b/c e 9 (texto), Res. DIAN 165 art. 7 (texto). Ley 2300 art. 2 não obtido (site bloqueado). CCo 28 e ET 632 por fonte secundária.
+
+Rodada 1:
+
 | Norma | Link oficial | Usado para |
 | --- | --- | --- |
 | Ley 675 de 2001 (PH) | https://www.cancilleria.gov.co/sites/default/files/Normograma/docs/pdf/ley_0675_2001.pdf | PA-30, PA-79, PA-80, PA-100 |
@@ -51,7 +55,7 @@ Notas de verificação:
 | PA-05 | Nível de firma para atas, contratos e poderes | Ley 527 art. 7 (texto lido): mensagem de dados atende exigência de firma se identifica o emissor, mostra aprovação e o método é confiável. Ley 527 art. 28 (texto lido): firma digital tem a força da manuscrita se for única, verificável, de controle exclusivo, ligada ao conteúdo e conforme regulamento. Provisório: **firma electrónica** com aceite registrado (identidade, hora, hash) vale para atos entre partes; firma digital certificada só quando a norma exigir. Atas de asamblea: manter Ley 675. | A |
 | PA-119 | Validade de atas, contratos, poderes, comunicados e Drive | Mesma regra de PA-05 (Ley 527 arts. 7 e 28, texto lido). Documentos do Drive **não** têm valor de firma por si. | A/B |
 | PA-118 | Validade de proposta recebida por portal (M43) | Provisório: proposta enviada pelo portal é **oferta com prazo de cierre definido pelo convocante** e tem validade enquanto o prazo estiver aberto; aceite formal exige ata ou ato do órgão competente. Não tratar como contrato até assinatura. | Código de Comercio (oferta) — a verificar; Ley 675 art. 50 (competência) — a verificar | C |
-| PA-124 | Emissor da factura electrónica | Provisório: **emissor = NIT da copropiedad** quando ela é o contribuinte; administradora emite apenas se for ela a prestadora do serviço, com mandato. Confirmar com contador antes de emissão real. | Res. DIAN 000165/2023 — a verificar | C |
+| PA-124 | Emissor da factura electrónica | Res. DIAN 000165/2023 art. 7 (texto lido): obrigados a emitir fatura são IVA, consumo, comerciantes e prestadores de serviço (num. 3–4), **propriedad horizontal não é citada**. Enquadramento depende de caso. Provisório: emissor = NIT da copropiedad se ela for prestadora; administradora só com mandato. Confirmar com contador. | C |
 | PA-126 | Calendário tributário por tenant | Provisório: calendário por NIT do tenant, carregado do catálogo validado (já previsto em M44 RN-4). Sem cálculo automático de prazo legal pelo sistema. | M44 RN-4; calendário DIAN publicado anualmente | B |
 
 ### Onda 1 — M1 (coeficientes) e M44 (calendário)
@@ -61,15 +65,15 @@ Notas de verificação:
 | PA-81 | Coeficiente compartido e poder | Provisório: coeficiente compartido conta **uma vez**, vota por quem o titular indicar em documento escrito (poder). Poder de apoderado por escrito, com data e unidade identificada. | Ley 675 art. 37 (voto por coeficiente) — texto lido parcialmente; regra de poder — a verificar | B/C |
 | M1 D-2/D-3 (RN-2/RN-4) | Tolerância da soma de coeficientes (100%) e unidade com coeficiente zero | Provisório: soma deve ser **100%** exatamente (tolerância de arredondamento de **0,0001%**, parametrizável por copropiedad); unidade com coeficiente zero **não vota nem integra quórum**, mas aparece no cadastro. Efeito de voto do residente: **não vota** (só copropietario titular), conforme Ley 675 art. 37/45 (voto por coeficiente de propietario). | Ley 675 arts. 37, 45 (texto lido) | B |
 | PA-111 | Tipo de obrigação em M44 gerada pelo vencimento de contrato de bien común | Provisório: vencimento de contrato gera **obrigação de gestão** (renovação/resolução), não obrigação tributária. Não gera cobrança automática. | Regra interina | C |
-| PA-30 (parte M44) | Retenção de obrigações e evidências | Provisório: **10 anos** para documentos contábeis e comerciais (Código de Comercio art. 28 — a verificar) e **5 anos** para soportes tributários (Estatuto Tributario art. 632 — a verificar), o que for maior, por tenant. | CCo 28; ET 632 — a verificar | B |
+| PA-30 (parte de retenção geral) | Retenção documental | **Código de Comercio art. 28** (livros e papéis do comerciante, 10 anos) e **ET art. 632** (soportes contábeis, 5 anos), por fonte secundária (Supersociedades, oficio 220-017568/2017 e análises publicadas). Texto literal não lido. Provisório: o maior prazo, por tenant. | B |
 
 ### Onda 1 — M7 (reservas) e M2 (acesso)
 
 | ID | Tema | Resolução provisória | Base | Conf. |
 | --- | --- | --- | --- | --- |
-| PA-44 | Base legal do motivo de reserva e aviso a titular quando terceiro reserva | Provisório: finalidade = gestão da zona comum (interesse legítimo/contrato de uso). **Motivo livre não é obrigatório**; campo opcional com aviso de dado pessoal. Terceiro que reserva em nome de residente: notificar o titular pelo canal de contato registrado. | Ley 1581 arts. 4, 9 (princípios e autorização) — a verificar | C |
+| PA-44 | Base legal do motivo de reserva e aviso a titular quando terceiro reserva | Ley 1581 art. 4 b/c e art. 9 (texto lido): finalidade e autorização prévia. Provisório: motivo livre não obrigatório; terceiro que reserva em nome de residente: notificar o titular pelo canal registrado. | C |
 | PA-112 | Penalidade por no-show e política de cancelamento | **Decisão CEO delegada (recomendação):** sem penalidade padrão. Só existe se o reglamento de Ley 675 a prever e a asamblea aprovar; cobrança via M25 (sanção), nunca direta. Prazo de cancelamento parametrizável por copropiedad. | C |
-| PA-31 | Retenção de logs de acesso e sessão | Provisório: **12 meses** para logs de autenticação e acesso administrativo; registros de auditoria de segurança e fraude **pelo prazo de prescrição** da responsabilidade (provisório: 5 anos). Base: segurança da informação e interesse legítimo (Ley 1581). | Ley 1581 art. 4 — a verificar | C |
+| PA-31 | Retenção de logs de acesso e sessão | Ley 1581 art. 4, letras b (finalidade) e c (consentimento prévio): texto lido. Prazo de retenção **não** está no texto. Provisório: 12 meses para autenticação e acesso administrativo; trilha de fraude pelo prazo de prescrição (5 anos, provisório). | C |
 
 ---
 
@@ -107,11 +111,11 @@ Resolução provisória e confiança. Itens sem norma primária verificada estã
 | PA-27 | Retenção de PQRS | Ley 594/2000 (tabela de retenção documental) — a verificar; provisório: 5 anos após resolução. | C |
 | PA-28 | Denúncia gera radicado em M5 | Sim, copia de radicado em M5 para rastreabilidade. | C |
 | PA-29 | Prazo de PQRS de manutenção | Mesmo regime de PA-23. | B |
-| PA-32 | Retenção de dados de copropietarios/residentes | Duração do vínculo + prazo de prescrição aplicável (provisório: 5 anos); supressão mediante pedido (Ley 1581 art. 8). | C |
+| PA-32 | Retenção de dados de copropietarios/residentes | Ley 1581 art. 4 b/c (finalidade e consentimento) e art. 9 (autorização prévia e informada), texto lido. Prazo de retenção não consta do texto; provisório: duração do vínculo + 5 anos; supressão por pedido (art. 8 e). | C |
 | PA-33 | Fotos e notas de OT; task_activity | Retenção pelo ciclo da OT + 1 ano; supressão de dados pessoais em notas livres mediante pedido. | C |
 | PA-34 | Visitante, paquetes, clips, CCTV, incidentes | Visitante e paquetes: 90 dias; CCTV: 30 dias; incidentes: prazo de prescrição. Provisório, sem fonte. | C |
 | PA-35 | Dados de terceiros (fornecedores PN, asegurados etc.) | Dados pessoais (Ley 1581). Base: contrato/obrigação legal. Retenção pelo prazo de guarda fiscal. | B |
-| PA-36 | Registros de pagamento | Guarda fiscal de 5 anos (ET art. 632 — a verificar); PAN mascarado. | B |
+| PA-36 | Registros de pagamento | Guarda de soportes 5 anos (ET art. 632, fonte secundária, B). PAN mascarado; sem dado de cartão no sistema. | B |
 | PA-37 | Responsável por chargeback | Contratual, gateway e titular do contrato; provisório: conjunto. | C |
 | PA-38 | PCI e Habeas Data do pagador | SAQ A (redirecionamento hospedado) como alvo; sem dados de cartão no sistema. | C |
 | PA-39 | Retenção de comunicações e IA | Logs de entrega: 12 meses; conteúdo de IA: 90 dias; dados pessoais minimizados. | C |
@@ -173,7 +177,7 @@ Resolução provisória e confiança. Itens sem norma primária verificada estã
 | PA-100 | Juros de mora e multas | **Juros de mora: 1,5 vezes o interés bancario corriente** (Ley 675 art. 30, texto lido). **Multas**: até 2 expensas mensais por multa e 10 no total (art. 59, texto lido). | A |
 | PA-101 | Faixas de mora | Provisório: 1–30, 31–60, 61–90, prejurídico, judicial. Conflito com M8 "31 días = mora" resolvido a favor das faixas. | C |
 | PA-102 | Imputação de pagamentos | Ordem: mora, vigente, extraordinária (Código Civil imputação — a verificar); saldo a favor em cargos futuros. | B |
-| PA-103 | Base de cuotas | Ley 675 arts. 29–30 (a verificar). | B |
+| PA-103 | Base de cuotas | **Ley 675 art. 25 num. 3** (cuotas de administración e extraordinarias, texto lido em resumo), **art. 29** (contribuição às expensas necessárias, solidariedade entre proprietário e tenedor, texto lido), **art. 3** (definição de expensas, citada). Regra de cálculo e aprovação: ver art. 25 e reglamento. | A |
 | PA-104 | Scoring e centrais de risco | Ley 1266/2008 (habeas data financeiro) — a verificar. Provisório: **não** entra no sistema. | C |
 | PA-105 | Contrato de uso de bien común | Forma escrita, prazo do reglamento, aprovação conforme PA-91. | C |
 | PA-106 | Propriedade comum e privada | Conforme reglamento e escritura; Ley 675 art. 3 (bienes comunes) — a verificar. | B |
