@@ -49,7 +49,7 @@ function workerFixture(): WorkerRecord {
     documentType: "CC",
     documentLookupKey: lookupKey(),
     documentEnc: `sealed-${randomUUID()}`,
-    documentKeyVersion: 1,
+    keyId: "v1",
     firstName: "Ana",
     secondName: null,
     firstSurname: "Prueba",

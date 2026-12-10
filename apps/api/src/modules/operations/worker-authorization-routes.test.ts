@@ -396,7 +396,7 @@ describe("M72 routes: resident request, administration decision, gate, revocatio
     expect(stored.w).toBeDefined();
     expect(stored.w?.documentLookupKey).not.toContain(DOC);
     expect(stored.w?.documentEnc).not.toContain(DOC);
-    expect(stored.w?.documentKeyVersion).toBe(1);
+    expect(stored.w?.keyId).toBe("v1");
     // Entry, exit, then the denied entry after revocation. Replays and "already inside" answers write no row.
     expect(stored.log.map((r) => r.kind)).toEqual(["entry", "exit", "denied"]);
     expect(JSON.stringify(stored.log)).not.toContain(DOC);

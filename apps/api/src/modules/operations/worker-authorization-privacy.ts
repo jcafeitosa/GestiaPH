@@ -21,8 +21,12 @@ export const RETENTION_POLICY = {
   maxDays: 180,
 } as const;
 
-export type SealedDocument = { ciphertext: string; keyVersion: number };
-export type TenantKey = { key: Buffer; keyVersion: number };
+/** Key ids name master keys (see worker-authorization-keys.ts): lowercase letters and digits, 1 to 16 characters. */
+export const KEY_ID_PATTERN = /^[a-z0-9]{1,16}$/;
+
+/** `ciphertext` is the envelope stored in worker.document_enc: "<keyId>:<base64(iv || tag || ciphertext)>". */
+export type SealedDocument = { ciphertext: string; keyId: string };
+export type TenantKey = { key: Buffer; keyId: string };
 
 /**
  * Additional authenticated data binds the ciphertext to its tenant, row and column: a value copied from another
@@ -61,29 +65,38 @@ export function openWithKey(key: Buffer, aad: Buffer, sealed: string): string | 
   }
 }
 
+/** Envelope: "<keyId>:<sealed>". Returns the parts, or null when the envelope is not in that shape. */
+export function parseEnvelope(envelope: string): { keyId: string; sealed: string } | null {
+  const sep = envelope.indexOf(":");
+  if (sep < 0) return null;
+  const keyId = envelope.slice(0, sep);
+  if (!KEY_ID_PATTERN.test(keyId)) return null;
+  return { keyId, sealed: envelope.slice(sep + 1) };
+}
+
 /**
- * Column-level sealing for the document number. `current` supplies the write key (per-tenant, unwrapped from the
- * master key by the caller's key store). `byVersion` supplies the key for an older key_version during rotation.
+ * Column-level sealing for the document number. `current` supplies the write key and its key id. `byKeyId` supplies
+ * the key a stored envelope names, so during rotation old and new key ids both open. The key id travels inside the
+ * envelope: open() never guesses which key to try.
  */
 export function createDocumentCipher(keys: {
   current: (coPropertyId: string) => Promise<TenantKey>;
-  byVersion: (coPropertyId: string, keyVersion: number) => Promise<Buffer | null>;
+  byKeyId: (coPropertyId: string, keyId: string) => Promise<Buffer | null>;
 }) {
   return {
     async seal(coPropertyId: string, rowId: string, column: string, plaintext: string): Promise<SealedDocument> {
-      const { key, keyVersion } = await keys.current(coPropertyId);
-      const ciphertext = sealWithKey(key, documentAad(coPropertyId, rowId, column), plaintext);
-      return { ciphertext, keyVersion };
+      const { key, keyId } = await keys.current(coPropertyId);
+      if (!KEY_ID_PATTERN.test(keyId)) throw new RangeError("createDocumentCipher: invalid key id");
+      const sealed = sealWithKey(key, documentAad(coPropertyId, rowId, column), plaintext);
+      return { ciphertext: `${keyId}:${sealed}`, keyId };
     },
-    async open(
-      coPropertyId: string,
-      rowId: string,
-      column: string,
-      sealed: SealedDocument,
-    ): Promise<string | null> {
-      const key = await keys.byVersion(coPropertyId, sealed.keyVersion);
+    /** Takes the stored envelope (worker.document_enc). Returns null for an unknown key id or a bad envelope. */
+    async open(coPropertyId: string, rowId: string, column: string, envelope: string): Promise<string | null> {
+      const parts = parseEnvelope(envelope);
+      if (parts === null) return null;
+      const key = await keys.byKeyId(coPropertyId, parts.keyId);
       if (key === null) return null;
-      return openWithKey(key, documentAad(coPropertyId, rowId, column), sealed.ciphertext);
+      return openWithKey(key, documentAad(coPropertyId, rowId, column), parts.sealed);
     },
   };
 }

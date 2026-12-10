@@ -72,7 +72,7 @@ describe("canary: RH and minutiae never leave the device", () => {
       clock: () => now,
       newId: () => `id-${++counter}`,
       pepperFor: async () => "p".repeat(40),
-      sealDocument: async (_co, _row, _col, plain) => ({ ciphertext: `sealed:${plain.length}`, keyVersion: 1 }),
+      sealDocument: async (_co, _row, _col, plain) => ({ ciphertext: `v1:sealed:${plain.length}`, keyId: "v1" }),
       supplierLinkActive: async () => true,
       emit: async (_co, event) => {
         events.push(event);

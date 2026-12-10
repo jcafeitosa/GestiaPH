@@ -59,17 +59,20 @@ describe("AES-256-GCM sealing with AAD (CISO item 2)", () => {
     expect(openWithKey(Buffer.alloc(16), documentAad(CO_A, ROW, COLUMN), "AAAA")).toBeNull();
   });
 
-  test("the cipher facade seals with the current key version and opens with the matching one", async () => {
+  test("the envelope names its key id, and the cipher opens by that id", async () => {
     const keys = {
-      current: async (co: string) => (co === CO_A ? { key: KEY_A, keyVersion: 2 } : { key: KEY_B, keyVersion: 1 }),
-      byVersion: async (co: string, v: number) => (co === CO_A && v === 2 ? KEY_A : null),
+      current: async (co: string) => (co === CO_A ? { key: KEY_A, keyId: "k2" } : { key: KEY_B, keyId: "k1" }),
+      byKeyId: async (co: string, id: string) => (co === CO_A && id === "k2" ? KEY_A : null),
     };
     const cipher = createDocumentCipher(keys);
     const sealed = await cipher.seal(CO_A, ROW, COLUMN, DOC);
-    expect(sealed.keyVersion).toBe(2);
-    expect(await cipher.open(CO_A, ROW, COLUMN, sealed)).toBe(DOC);
-    expect(await cipher.open(CO_B, ROW, COLUMN, sealed)).toBeNull();
-    expect(await cipher.open(CO_A, ROW, COLUMN, { ciphertext: sealed.ciphertext, keyVersion: 9 })).toBeNull();
+    expect(sealed.keyId).toBe("k2");
+    expect(sealed.ciphertext.startsWith("k2:")).toBe(true);
+    expect(await cipher.open(CO_A, ROW, COLUMN, sealed.ciphertext)).toBe(DOC);
+    expect(await cipher.open(CO_B, ROW, COLUMN, sealed.ciphertext)).toBeNull();
+    expect(await cipher.open(CO_A, ROW, COLUMN, sealed.ciphertext.replace(/^k2:/, "k9:"))).toBeNull();
+    expect(await cipher.open(CO_A, ROW, COLUMN, "not-an-envelope")).toBeNull();
+    expect(await cipher.open(CO_A, ROW, COLUMN, "K2:" + sealed.ciphertext.slice(3))).toBeNull();
   });
 });
 
