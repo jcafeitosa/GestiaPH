@@ -176,6 +176,13 @@
       "when": 1797255274384,
       "tag": "0026_platform_finance_read",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797341674384,
+      "tag": "0031_platform_compliance_support_log",
+      "breakpoints": true
     }
   ]
 }
