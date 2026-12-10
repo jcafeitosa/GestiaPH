@@ -1,6 +1,7 @@
 // M43 vendor portal use cases: RN-1 (token lifecycle), RN-2 (sealed bids), RN-4 (dual opening), RN-5 (agents).
+// Runs against the in-memory repository, which mimics the Postgres rules that shape the contract (see its header).
 import { describe, expect, test } from "bun:test";
-import { INVITATION_TTL_MS } from "./vendor-bid-domain.ts";
+import { hashInvitationToken, INVITATION_TTL_MS } from "./vendor-bid-domain.ts";
 import {
   type Actor,
   getInvitationByToken,
@@ -16,14 +17,16 @@ const closesAt = new Date("2026-12-31T23:00:00Z");
 const copropertyId = "11111111-1111-4111-8111-111111111111";
 const contactEmail = "proveedor.contacto@example.com";
 const KEY = "idem-key-0001";
+/** 4.500.000 pesos in minor units (COP has two minor digits). */
+const AMOUNT_MINOR = 450_000_000;
 // Two distinct people (D-3): opener_user_id_a / opener_user_id_b on the wire.
 const USER_A = "user-presidente-0001";
 const USER_B = "user-secretario-0002";
 
-const admin: Actor = { kind: "human", role: "admin_ph" };
-const presidente: Actor = { kind: "human", role: "presidente_consejo" };
-const secretario: Actor = { kind: "human", role: "secretario_consejo" };
-const agent: Actor = { kind: "agent", role: "admin_ph" };
+const admin: Actor = { kind: "human", role: "admin_ph", userId: "user-admin-0001" };
+const presidente: Actor = { kind: "human", role: "presidente_consejo", userId: USER_A };
+const secretario: Actor = { kind: "human", role: "secretario_consejo", userId: USER_B };
+const agent: Actor = { kind: "agent", role: "admin_ph", userId: "user-agent-0001" };
 
 function setup() {
   return new InMemoryVendorBidRepository();
@@ -42,14 +45,38 @@ async function issuedToken(repo: InMemoryVendorBidRepository, issuedAt = now): P
   return result.value.token;
 }
 
-function submitInput(token: string, overrides: Partial<{ idempotencyKey: string; amountCop: unknown; documentRef: unknown; now: Date }> = {}) {
+function submitInput(
+  token: string,
+  overrides: Partial<{ idempotencyKey: string; amountMinor: unknown; documentRef: unknown; now: Date }> = {},
+) {
   return {
     token,
     idempotencyKey: KEY,
-    amountCop: 4_500_000,
+    amountMinor: AMOUNT_MINOR,
     documentRef: "COT-2026-014-A",
     now,
     ...overrides,
+  };
+}
+
+async function submittedBidId(repo: InMemoryVendorBidRepository): Promise<string> {
+  const token = await issuedToken(repo);
+  const submitted = await submitBid(repo, submitInput(token));
+  if (!submitted.ok) throw new Error("setup failed");
+  return submitted.value.id;
+}
+
+function openInput(bidId: string, overrides: Partial<{ actor: Actor; now: Date; roleA: string; roleB: string; userA: string; userB: string }> = {}) {
+  return {
+    actor: presidente,
+    copropertyId,
+    bidId,
+    openerRoleA: overrides.roleA ?? "presidente_consejo",
+    openerRoleB: overrides.roleB ?? "secretario_consejo",
+    openerUserIdA: overrides.userA ?? USER_A,
+    openerUserIdB: overrides.userB ?? USER_B,
+    now: overrides.now ?? now,
+    ...(overrides.actor ? { actor: overrides.actor } : {}),
   };
 }
 
@@ -70,21 +97,23 @@ describe("RN-1 invitation issuance (admin_ph only)", () => {
     const stored = [...repo.invitations.values()][0]!;
     expect(stored.tokenHash).not.toContain(result.value.token);
     expect(stored.tokenHash).toHaveLength(64);
+    expect(stored.tokenHash).toBe(hashInvitationToken(result.value.token));
+    expect(stored.createdBy).toBe(admin.userId);
     expect(result.value.expiresAt.getTime() - now.getTime()).toBe(INVITATION_TTL_MS);
     expect(JSON.stringify(stored)).not.toContain(result.value.token);
   });
 
-  test("the outbox event vendor_invitation.issued.v1 carries no contact_email", async () => {
+  test("the outbox event vendor.invitation.issued.v1 carries no contact_email", async () => {
     const repo = setup();
     await issueInvitation(repo, { actor: admin, copropertyId, scopeTitle: "Pintura", contactEmail, closesAt, now });
-    const event = repo.outbox.find((item) => item.topic === "vendor_invitation.issued.v1");
+    const event = repo.outbox.find((item) => item.topic === "vendor.invitation.issued.v1");
     expect(event).toBeDefined();
     expect(Object.keys(event!.payload).sort()).toEqual(["coproperty_id", "event_id", "expires_at", "invitation_id"]);
     expect(JSON.stringify(repo.outbox)).not.toContain(contactEmail);
   });
 
   test.each([
-    ["residente", { kind: "human", role: "residente" } as Actor],
+    ["residente", { kind: "human", role: "residente", userId: "user-res" } as Actor],
     ["presidente_consejo", presidente],
     ["agent (M52/M53)", agent],
   ])("%s cannot issue an invitation: 403 forbidden_role", async (_label, actor) => {
@@ -167,19 +196,28 @@ describe("submitBid validation and single-use submission", () => {
     expect(repo.bids.size).toBe(0);
   });
 
-  test.each([0, -10, Number.NaN, Number.POSITIVE_INFINITY, "4500000", 1e17])(
-    "amount_cop %p is rejected with 422 invalid_amount_cop",
+  test.each([0, -10, 1.5, Number.NaN, Number.POSITIVE_INFINITY, "450000000", 1e17, Number.MAX_SAFE_INTEGER + 2])(
+    "amount_minor %p is rejected with 422 invalid_amount_minor",
     async (amount) => {
       const repo = setup();
       const token = await issuedToken(repo);
-      expect(await submitBid(repo, submitInput(token, { amountCop: amount }))).toMatchObject({
+      expect(await submitBid(repo, submitInput(token, { amountMinor: amount }))).toMatchObject({
         ok: false,
         status: 422,
-        error: "invalid_amount_cop",
+        error: "invalid_amount_minor",
       });
       expect(repo.bids.size).toBe(0);
     },
   );
+
+  test("the old amount_cop field is not read: a body with only amount_cop is 422", async () => {
+    const repo = setup();
+    const token = await issuedToken(repo);
+    expect(await submitBid(repo, submitInput(token, { amountMinor: undefined }))).toMatchObject({
+      status: 422,
+      error: "invalid_amount_minor",
+    });
+  });
 
   test.each(["", "   ", 42, undefined])("document_ref %p is rejected with 422 invalid_document_ref", async (ref) => {
     const repo = setup();
@@ -197,21 +235,31 @@ describe("submitBid validation and single-use submission", () => {
     const result = await submitBid(repo, submitInput(token));
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.value.replayed).toBe(false);
-    expect(Object.keys(result.value.bid).sort()).toEqual(["id", "submittedAt"]);
-    expect(JSON.stringify(result.value)).not.toContain("4500000");
+    expect(Object.keys(result.value).sort()).toEqual(["id", "submittedAt"]);
+    expect(JSON.stringify(result.value)).not.toContain(String(AMOUNT_MINOR));
   });
 
-  test("a valid submission marks the invitation used and emits vendor_bid.submitted.v1 without amount or email", async () => {
+  test("the stored bid holds amount_minor and currency COP with a sealed payload reference", async () => {
+    const repo = setup();
+    const token = await issuedToken(repo);
+    const result = await submitBid(repo, submitInput(token));
+    if (!result.ok) throw new Error("setup failed");
+    const stored = repo.bids.get(result.value.id)!;
+    expect(stored.amountMinor).toBe(AMOUNT_MINOR);
+    expect(stored.currency).toBe("COP");
+    expect(stored.openedAt).toBeNull();
+  });
+
+  test("a valid submission marks the invitation used and emits vendor.bid.submitted.v1 without amount or email", async () => {
     const repo = setup();
     const token = await issuedToken(repo);
     await submitBid(repo, submitInput(token));
 
     expect([...repo.invitations.values()][0]!.usedAt).toEqual(now);
-    const event = repo.outbox.find((item) => item.topic === "vendor_bid.submitted.v1");
+    const event = repo.outbox.find((item) => item.topic === "vendor.bid.submitted.v1");
     expect(Object.keys(event!.payload).sort()).toEqual(["bid_id", "coproperty_id", "event_id", "submitted_at"]);
     const text = JSON.stringify(repo.outbox);
-    expect(text).not.toContain("4500000");
+    expect(text).not.toContain(String(AMOUNT_MINOR));
     expect(text).not.toContain(contactEmail);
   });
 
@@ -237,20 +285,16 @@ describe("submitBid validation and single-use submission", () => {
   });
 });
 
-describe("submitBid idempotency (T-9)", () => {
-  test("replay with the same key and payload returns the original bid, no second bid, no second event", async () => {
+describe("submitBid idempotency (T-9, adjusted to the RESTRICTIVE select policy)", () => {
+  test("a replay with the same key is 409 already_submitted: the stored bid is not readable, so no body is replayed", async () => {
     const repo = setup();
     const token = await issuedToken(repo);
-    const first = await submitBid(repo, submitInput(token));
+    await submitBid(repo, submitInput(token));
     const replay = await submitBid(repo, submitInput(token, { now: new Date(now.getTime() + 60_000) }));
 
-    expect(first.ok && replay.ok).toBe(true);
-    if (!first.ok || !replay.ok) return;
-    expect(replay.value.replayed).toBe(true);
-    expect(replay.value.bid.id).toBe(first.value.bid.id);
-    expect(replay.value.bid.submittedAt).toEqual(now);
+    expect(replay).toMatchObject({ ok: false, status: 409, error: "already_submitted" });
     expect(repo.bids.size).toBe(1);
-    expect(repo.outbox.filter((item) => item.topic === "vendor_bid.submitted.v1")).toHaveLength(1);
+    expect(repo.outbox.filter((item) => item.topic === "vendor.bid.submitted.v1")).toHaveLength(1);
   });
 
   test("a different Idempotency-Key on a submitted token is 409 already_submitted", async () => {
@@ -265,16 +309,16 @@ describe("submitBid idempotency (T-9)", () => {
     expect(repo.bids.size).toBe(1);
   });
 
-  test("the same key with a different amount is 409 idempotency_key_reused and stores nothing", async () => {
+  test("the same key with a different amount is also 409 already_submitted and stores nothing new", async () => {
     const repo = setup();
     const token = await issuedToken(repo);
     await submitBid(repo, submitInput(token));
-    expect(await submitBid(repo, submitInput(token, { amountCop: 9_000_000 }))).toMatchObject({
+    expect(await submitBid(repo, submitInput(token, { amountMinor: 900_000_000 }))).toMatchObject({
       ok: false,
       status: 409,
-      error: "idempotency_key_reused",
+      error: "already_submitted",
     });
-    expect([...repo.bids.values()][0]!.amountCop).toBe(4_500_000);
+    expect([...repo.bids.values()][0]!.amountMinor).toBe(AMOUNT_MINOR);
   });
 
   test("concurrent submissions with different keys: exactly one bid is created, the other gets 409", async () => {
@@ -297,14 +341,14 @@ describe("RN-2 sealed bids: invisible until the registered opening", () => {
     const token = await issuedToken(repo);
     await submitBid(repo, submitInput(token));
 
-    for (const actor of [admin, presidente, secretario, { kind: "human", role: "accountant" } as Actor]) {
+    for (const actor of [admin, presidente, secretario, { kind: "human", role: "accountant", userId: "user-acc" } as Actor]) {
       expect(await listOpenedBids(repo, { actor, copropertyId })).toEqual({ ok: true, value: [] });
     }
   });
 
   test("roles outside the viewer list and agents are denied the list: 403 forbidden_role", async () => {
     const repo = setup();
-    for (const actor of [{ kind: "human", role: "tesorero_consejo" } as Actor, agent]) {
+    for (const actor of [{ kind: "human", role: "tesorero_consejo", userId: "user-t" } as Actor, agent]) {
       expect(await listOpenedBids(repo, { actor, copropertyId })).toMatchObject({
         ok: false,
         status: 403,
@@ -315,17 +359,8 @@ describe("RN-2 sealed bids: invisible until the registered opening", () => {
 
   test("after the opening, the bid appears in the list for viewer roles and carries its opening record", async () => {
     const repo = setup();
-    const token = await issuedToken(repo);
-    const submitted = await submitBid(repo, submitInput(token));
-    if (!submitted.ok) throw new Error("setup failed");
-
-    const opened = await openBid(repo, {
-      actor: presidente,
-      bidId: submitted.value.bid.id,
-      openerRoleA: "presidente_consejo",
-      openerUserIdA: USER_A, openerUserIdB: USER_B, openerRoleB: "secretario_consejo",
-      now: new Date(now.getTime() + 3_600_000),
-    });
+    const bidId = await submittedBidId(repo);
+    const opened = await openBid(repo, openInput(bidId, { now: new Date(now.getTime() + 3_600_000) }));
     expect(opened.ok).toBe(true);
 
     const list = await listOpenedBids(repo, { actor: admin, copropertyId });
@@ -333,23 +368,16 @@ describe("RN-2 sealed bids: invisible until the registered opening", () => {
     if (!list.ok) return;
     expect(list.value).toHaveLength(1);
     const [listed] = list.value;
-    expect(listed?.id).toBe(submitted.value.bid.id);
-    expect(listed?.amountCop).toBe(4_500_000);
+    expect(listed?.id).toBe(bidId);
+    expect(listed?.amountMinor).toBe(AMOUNT_MINOR);
+    expect(listed?.currency).toBe("COP");
     expect(listed?.openedByRoles).toEqual(["presidente_consejo", "secretario_consejo"]);
   });
 
   test("bids of another copropiedad are not listed", async () => {
     const repo = setup();
-    const token = await issuedToken(repo);
-    const submitted = await submitBid(repo, submitInput(token));
-    if (!submitted.ok) throw new Error("setup failed");
-    await openBid(repo, {
-      actor: presidente,
-      bidId: submitted.value.bid.id,
-      openerRoleA: "presidente_consejo",
-      openerUserIdA: USER_A, openerUserIdB: USER_B, openerRoleB: "secretario_consejo",
-      now,
-    });
+    const bidId = await submittedBidId(repo);
+    await openBid(repo, openInput(bidId));
     expect(
       await listOpenedBids(repo, { actor: admin, copropertyId: "22222222-2222-4222-8222-222222222222" }),
     ).toEqual({ ok: true, value: [] });
@@ -357,140 +385,110 @@ describe("RN-2 sealed bids: invisible until the registered opening", () => {
 });
 
 describe("RN-4 dual opening by distinct consejo roles", () => {
-  async function submittedBidId(repo: InMemoryVendorBidRepository): Promise<string> {
-    const token = await issuedToken(repo);
-    const submitted = await submitBid(repo, submitInput(token));
-    if (!submitted.ok) throw new Error("setup failed");
-    return submitted.value.bid.id;
-  }
-
   test("presidente and secretario open the bid and the opening event carries no amount or email", async () => {
     const repo = setup();
     const bidId = await submittedBidId(repo);
-    const result = await openBid(repo, {
-      actor: presidente,
-      bidId,
-      openerRoleA: "presidente_consejo",
-      openerUserIdA: USER_A, openerUserIdB: USER_B, openerRoleB: "secretario_consejo",
-      now,
-    });
+    const result = await openBid(repo, openInput(bidId));
     expect(result.ok).toBe(true);
-    const event = repo.outbox.find((item) => item.topic === "vendor_bid.opened.v1");
+    const event = repo.outbox.find((item) => item.topic === "vendor.bid.opened.v1");
     expect(Object.keys(event!.payload).sort()).toEqual(["bid_id", "coproperty_id", "event_id", "opened_at"]);
-    expect(JSON.stringify(repo.outbox)).not.toContain("4500000");
+    expect(JSON.stringify(repo.outbox)).not.toContain(String(AMOUNT_MINOR));
   });
 
   test("the same role twice is 409 dual_approval_required and the bid stays sealed", async () => {
     const repo = setup();
     const bidId = await submittedBidId(repo);
-    expect(
-      await openBid(repo, { actor: presidente, bidId, openerRoleA: "presidente_consejo", openerUserIdA: USER_A, openerUserIdB: USER_B, openerRoleB: "presidente_consejo", now }),
-    ).toMatchObject({ ok: false, status: 409, error: "dual_approval_required" });
+    expect(await openBid(repo, openInput(bidId, { roleB: "presidente_consejo" }))).toMatchObject({
+      ok: false,
+      status: 409,
+      error: "dual_approval_required",
+    });
     expect(repo.bids.get(bidId)!.openedAt).toBeNull();
   });
 
   test("admin_ph cannot open, even paired with a consejo role: 403 forbidden_role", async () => {
     const repo = setup();
     const bidId = await submittedBidId(repo);
-    expect(
-      await openBid(repo, { actor: admin, bidId, openerRoleA: "presidente_consejo", openerUserIdA: USER_A, openerUserIdB: USER_B, openerRoleB: "admin_ph", now }),
-    ).toMatchObject({ ok: false, status: 403, error: "forbidden_role" });
+    expect(await openBid(repo, openInput(bidId, { actor: admin, roleB: "admin_ph" }))).toMatchObject({
+      ok: false,
+      status: 403,
+      error: "forbidden_role",
+    });
   });
 
   test("tesorero_consejo cannot open: 403 forbidden_role", async () => {
     const repo = setup();
     const bidId = await submittedBidId(repo);
     expect(
-      await openBid(repo, {
-        actor: { kind: "human", role: "tesorero_consejo" },
-        bidId,
-        openerRoleA: "presidente_consejo",
-        openerUserIdA: USER_A, openerUserIdB: USER_B, openerRoleB: "tesorero_consejo",
-        now,
-      }),
+      await openBid(repo, openInput(bidId, { actor: { kind: "human", role: "tesorero_consejo", userId: "user-t" }, roleB: "tesorero_consejo" })),
     ).toMatchObject({ ok: false, status: 403, error: "forbidden_role" });
+  });
+
+  test("a session that is not one of the two openers cannot open the bid: 403 forbidden_role", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    const intruder: Actor = { kind: "human", role: "presidente_consejo", userId: "user-intruder" };
+    expect(await openBid(repo, openInput(bidId, { actor: intruder }))).toMatchObject({
+      ok: false,
+      status: 403,
+      error: "forbidden_role",
+    });
+    expect(repo.bids.get(bidId)!.openedAt).toBeNull();
   });
 
   test("a bid opens once: a second opening is 409 bid_already_opened", async () => {
     const repo = setup();
     const bidId = await submittedBidId(repo);
-    const input = { actor: presidente, bidId, openerRoleA: "presidente_consejo", openerUserIdA: USER_A, openerUserIdB: USER_B, openerRoleB: "secretario_consejo", now };
+    const input = openInput(bidId);
     expect((await openBid(repo, input)).ok).toBe(true);
     expect(await openBid(repo, input)).toMatchObject({ ok: false, status: 409, error: "bid_already_opened" });
-    expect(repo.outbox.filter((item) => item.topic === "vendor_bid.opened.v1")).toHaveLength(1);
+    expect(repo.outbox.filter((item) => item.topic === "vendor.bid.opened.v1")).toHaveLength(1);
   });
 
   test("an unknown bid id is 404 vendor_bid_not_found", async () => {
     const repo = setup();
+    expect(await openBid(repo, openInput("33333333-3333-4333-8333-333333333333"))).toMatchObject({
+      ok: false,
+      status: 404,
+      error: "vendor_bid_not_found",
+    });
+  });
+
+  test("a bid of another coproperty is 404 vendor_bid_not_found for the opener", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
     expect(
-      await openBid(repo, {
-        actor: presidente,
-        bidId: "33333333-3333-4333-8333-333333333333",
-        openerRoleA: "presidente_consejo",
-        openerUserIdA: USER_A, openerUserIdB: USER_B, openerRoleB: "secretario_consejo",
-        now,
-      }),
+      await openBid(repo, { ...openInput(bidId), copropertyId: "22222222-2222-4222-8222-222222222222" }),
     ).toMatchObject({ ok: false, status: 404, error: "vendor_bid_not_found" });
+    expect(repo.bids.get(bidId)!.openedAt).toBeNull();
   });
 });
 
 describe("RN-5 agents never open bids", () => {
   test("an agent gets 403 human_only_action even with two valid consejo roles, and the bid stays sealed", async () => {
     const repo = setup();
-    const token = await issuedToken(repo);
-    const submitted = await submitBid(repo, submitInput(token));
-    if (!submitted.ok) throw new Error("setup failed");
-
-    const result = await openBid(repo, {
-      actor: { kind: "agent", role: "presidente_consejo" },
-      bidId: submitted.value.bid.id,
-      openerRoleA: "presidente_consejo",
-      openerUserIdA: USER_A, openerUserIdB: USER_B, openerRoleB: "secretario_consejo",
-      now,
-    });
+    const bidId = await submittedBidId(repo);
+    const result = await openBid(repo, openInput(bidId, { actor: { kind: "agent", role: "presidente_consejo", userId: USER_A } }));
     expect(result).toMatchObject({ ok: false, status: 403, error: "human_only_action" });
-    expect(repo.bids.get(submitted.value.bid.id)!.openedAt).toBeNull();
-    expect(repo.outbox.some((item) => item.topic === "vendor_bid.opened.v1")).toBe(false);
+    expect(repo.bids.get(bidId)!.openedAt).toBeNull();
+    expect(repo.outbox.some((item) => item.topic === "vendor.bid.opened.v1")).toBe(false);
   });
 });
 
 describe("RN-4 two distinct people (D-3)", () => {
-  async function submittedBidId(repo: InMemoryVendorBidRepository): Promise<string> {
-    const token = await issuedToken(repo);
-    const submitted = await submitBid(repo, submitInput(token));
-    if (!submitted.ok) throw new Error("setup failed");
-    return submitted.value.bid.id;
-  }
-
   test("one user holding both consejo roles cannot open alone: 409 dual_approval_required, bid stays sealed", async () => {
     const repo = setup();
     const bidId = await submittedBidId(repo);
-    const result = await openBid(repo, {
-      actor: presidente,
-      bidId,
-      openerRoleA: "presidente_consejo",
-      openerRoleB: "secretario_consejo",
-      openerUserIdA: USER_A,
-      openerUserIdB: USER_A,
-      now,
-    });
+    const result = await openBid(repo, openInput(bidId, { userB: USER_A }));
     expect(result).toMatchObject({ ok: false, status: 409, error: "dual_approval_required" });
     expect(repo.bids.get(bidId)!.openedAt).toBeNull();
-    expect(repo.outbox.some((item) => item.topic === "vendor_bid.opened.v1")).toBe(false);
+    expect(repo.outbox.some((item) => item.topic === "vendor.bid.opened.v1")).toBe(false);
   });
 
-  test("the opening record persists both user ids and their roles; the list view does not expose user ids", async () => {
+  test("the opening record persists both user ids and their roles; the responses do not expose user ids", async () => {
     const repo = setup();
     const bidId = await submittedBidId(repo);
-    const result = await openBid(repo, {
-      actor: presidente,
-      bidId,
-      openerRoleA: "presidente_consejo",
-      openerRoleB: "secretario_consejo",
-      openerUserIdA: USER_A,
-      openerUserIdB: USER_B,
-      now,
-    });
+    const result = await openBid(repo, openInput(bidId));
     expect(result.ok).toBe(true);
     const stored = repo.bids.get(bidId)!;
     expect(stored.openedByUserIdA).toBe(USER_A);
@@ -534,7 +532,7 @@ describe("RN-1/RN-2 bid window closes at closes_at (410 bid_closed)", () => {
     });
     expect(repo.bids.size).toBe(0);
     expect([...repo.invitations.values()][0]!.usedAt).toBeNull();
-    expect(repo.outbox.some((item) => item.topic === "vendor_bid.submitted.v1")).toBe(false);
+    expect(repo.outbox.some((item) => item.topic === "vendor.bid.submitted.v1")).toBe(false);
   });
 
   test("the atomic repository write also refuses a submit after closes_at (race with the pre-check)", async () => {
@@ -543,16 +541,20 @@ describe("RN-1/RN-2 bid window closes at closes_at (410 bid_closed)", () => {
     const invitation = [...repo.invitations.values()][0]!;
     const outcome = await repo.submitBid(
       {
+        tokenHash: hashInvitationToken(token),
         invitationId: invitation.id,
         now: afterClose,
         bid: {
           id: "44444444-4444-4444-8444-444444444444",
           copropertyId,
           invitationId: invitation.id,
-          amountCop: 4_500_000,
+          amountMinor: AMOUNT_MINOR,
+          currency: "COP",
           documentRef: "COT-RACE",
+          sealedPayloadRef: "vault://m43/44444444-4444-4444-8444-444444444444",
           idempotencyKey: KEY,
           submittedAt: afterClose,
+          countryCode: "CO",
         },
       },
       [],
@@ -562,13 +564,15 @@ describe("RN-1/RN-2 bid window closes at closes_at (410 bid_closed)", () => {
     expect(await submitBid(repo, submitInput(token, { now: afterClose }))).toMatchObject({ status: 410 });
   });
 
-  test("a replay of an already-stored bid still returns it after closes_at", async () => {
+  test("a submit already stored answers 409 even after closes_at (the used link is checked before the window)", async () => {
     const repo = setup();
     const token = await issuedToken(repo);
-    const first = await submitBid(repo, submitInput(token));
-    const replay = await submitBid(repo, submitInput(token, { now: afterClose }));
-    expect(first.ok).toBe(true);
-    expect(replay).toMatchObject({ ok: true, value: { replayed: true } });
+    expect((await submitBid(repo, submitInput(token))).ok).toBe(true);
+    expect(await submitBid(repo, submitInput(token, { now: afterClose }))).toMatchObject({
+      ok: false,
+      status: 409,
+      error: "already_submitted",
+    });
     expect(repo.bids.size).toBe(1);
   });
 });

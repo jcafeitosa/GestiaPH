@@ -1,9 +1,31 @@
 // M43 domain rules for the vendor portal (pure, no I/O).
 // Spec: docs/specs/modulos/M43-portal-proveedor.md (RN-1, RN-2, RN-4, RN-5).
 // [DECIDIDO-CEO 2026-12-10, revogável] D-3: opening needs two distinct consejo roles.
+// [DECIDIDO-CEO 2026-12-10, revogável] Money is always amount_minor (integer minor units) plus currency. Never numeric.
 import { createHash, randomBytes } from "node:crypto";
 
 export const INVITATION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Jurisdiction of the vendor portal (spec M43, "Jurisdição aplicável: CO"). */
+export const VENDOR_COUNTRY_CODE = "CO";
+/** ISO 4217 code. COP has two minor digits: amount_minor = pesos * 100. */
+export const VENDOR_CURRENCY = "COP";
+
+/**
+ * Largest accepted amount_minor. Bounded by Number.MAX_SAFE_INTEGER because the Drizzle column maps bigint to a JS
+ * number; a larger value would lose precision on the way in and out.
+ */
+export const AMOUNT_MINOR_MAX = Number.MAX_SAFE_INTEGER;
+
+/** amount_minor is a positive safe integer in minor units. Strings, floats and NaN are rejected. */
+export function isValidAmountMinor(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value <= AMOUNT_MINOR_MAX;
+}
+
+/** Sealed payload reference (RN-2). The payload itself lives in encrypted storage; only this reference is stored. */
+export function sealedPayloadRefFor(bidId: string): string {
+  return `vault://m43/${bidId}`;
+}
 
 export const OPENING_ROLES = ["presidente_consejo", "secretario_consejo"] as const;
 export type OpeningRole = (typeof OPENING_ROLES)[number];

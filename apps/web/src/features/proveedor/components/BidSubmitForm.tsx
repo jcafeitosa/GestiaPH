@@ -7,7 +7,7 @@ import { SubmitButton } from "@/components/app/SubmitButton.tsx";
 import { cn } from "@/lib/utils.ts";
 import { Alert, AlertDescription } from "@/ui/alert.tsx";
 import { Input } from "@/ui/input.tsx";
-import { formatCop, parseCopInput } from "../format.ts";
+import { formatCopMinor, parseCopInput } from "../format.ts";
 import { proveedorStrings } from "../strings.ts";
 import { createIdempotencyKey, submitVendorBid, type VendorBidReceipt } from "../vendor-client.ts";
 
@@ -49,7 +49,7 @@ export function BidSubmitForm({
   const [idempotencyKey] = useState(createIdempotencyKey);
 
   const mutation = useMutation({
-    mutationFn: (input: { amount_cop: string; document_ref: string }) =>
+    mutationFn: (input: { amount_minor: number; document_ref: string }) =>
       submitVendorBid(token, input, idempotencyKey),
     onSuccess: (receipt) => onSubmitted(receipt),
   });
@@ -72,7 +72,7 @@ export function BidSubmitForm({
     setRefError(nextRefError);
     setTermsError(nextTermsError);
     if (nextAmountError || nextRefError || nextTermsError || !parsedAmount) return;
-    mutation.mutate({ amount_cop: parsedAmount, document_ref: trimmedRef });
+    mutation.mutate({ amount_minor: parsedAmount, document_ref: trimmedRef });
   };
 
   return (
@@ -107,7 +107,7 @@ export function BidSubmitForm({
           )}
         </FormField>
         {parsedAmount && (
-          <p className="-mt-4 text-sm text-muted-foreground">{t.amountPreview(formatCop(parsedAmount))}</p>
+          <p className="-mt-4 text-sm text-muted-foreground">{t.amountPreview(formatCopMinor(parsedAmount))}</p>
         )}
 
         <FormField

@@ -1,7 +1,7 @@
 import { DataTable, type DataColumn } from "@/components/app/DataTable.tsx";
 import { StatusBadge } from "@/components/app/StatusBadge.tsx";
 import { formatDateTime } from "@/lib/format.ts";
-import { formatCop } from "../format.ts";
+import { formatCopMinor } from "../format.ts";
 import { proveedorStrings } from "../strings.ts";
 import type { VendorBidOpening } from "../vendor-client.ts";
 
@@ -17,9 +17,9 @@ const columns: DataColumn<VendorBidOpening>[] = [
   {
     id: "amount",
     header: t.columns.amount,
-    cell: (row) => <span className="tabular-nums">{formatCop(row.amount_cop)}</span>,
+    cell: (row) => <span className="tabular-nums">{formatCopMinor(row.amount_minor)}</span>,
     className: "text-right",
-    sortValue: (row) => Number(row.amount_cop ?? 0),
+    sortValue: (row) => row.amount_minor ?? 0,
   },
   {
     id: "document",

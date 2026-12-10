@@ -15,8 +15,8 @@ export type VendorBidInvitation = {
 };
 
 export type VendorBidInput = {
-  /** Decimal string for numeric(18,2), e.g. "1500000.00". */
-  amount_cop: string;
+  /** Integer minor units (COP cents): 1500000 pesos are sent as 150000000. Money is never a decimal (CEO rule). */
+  amount_minor: number;
   document_ref: string;
 };
 
@@ -52,14 +52,18 @@ export type VendorBidOpeningInput = {
   opener_user_id_b: string;
 };
 
-/** Opened bid as shown in the admin table. Assumed fields until the 200 contract of the opening is fixed. */
+/** Opened bid as shown in the admin table (API: POST /v1/vendor-bids/:id/opening and GET /v1/vendor-bids). */
 export type VendorBidOpening = {
   bid_id: string;
+  /** Confirmation code for the table. Assumed: the API does not return it yet. */
   reference_code?: string;
-  amount_cop: string | null;
+  /** Integer minor units, with currency. */
+  amount_minor: number | null;
+  currency: string | null;
   document_ref: string | null;
   submitted_at: string;
   opened_at: string;
+  opened_by_roles: [VendorRole, VendorRole];
 };
 
 function newIdempotencyKey(): string {

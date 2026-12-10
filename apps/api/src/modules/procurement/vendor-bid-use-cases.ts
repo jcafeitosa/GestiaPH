@@ -2,18 +2,21 @@
 // No HTTP here: handlers map the Result to responses. User-facing messages are es-CO; identifiers are English.
 import { randomUUID } from "node:crypto";
 import {
-  canSubmitBid,
   checkBidOpening,
   checkInvitation,
   hashInvitationToken,
   isBidClosed,
-  type InvitationState,
+  isValidAmountMinor,
   issueInvitationToken,
+  sealedPayloadRefFor,
+  type InvitationState,
+  VENDOR_COUNTRY_CODE,
+  VENDOR_CURRENCY,
 } from "./vendor-bid-domain.ts";
 import type { BidRecord, DomainEvent, InvitationRecord, VendorBidRepository } from "./vendor-bid-repository.ts";
 
 /** Human or agent (M52/M53). Agents propose; they never open bids or emit invitations (RN-5, ADR-019 §3). */
-export type Actor = { kind: "human" | "agent"; role: string };
+export type Actor = { kind: "human" | "agent"; role: string; userId: string };
 
 export type Failure = { ok: false; status: number; error: string; message: string };
 export type Success<T> = { ok: true; value: T };
@@ -30,7 +33,6 @@ export const BID_VIEWER_ROLES: readonly string[] = [
 
 export const IDEMPOTENCY_KEY_MIN = 8;
 export const IDEMPOTENCY_KEY_MAX = 128;
-export const AMOUNT_COP_MAX = 9_999_999_999_999_999.99; // numeric(18,2)
 
 export const MESSAGES = {
   forbiddenRole: "Tu rol no tiene permiso para esta acción.",
@@ -38,9 +40,8 @@ export const MESSAGES = {
   bidNotFound: "Enlace de cotización inválido o vencido.",
   bidClosed: "La cotización ya cerró.",
   alreadySubmitted: "Ya se envió una propuesta con este enlace.",
-  idempotencyKeyReused: "La clave de idempotencia ya se usó con otra propuesta.",
   missingIdempotencyKey: `Idempotency-Key es obligatorio (${IDEMPOTENCY_KEY_MIN} a ${IDEMPOTENCY_KEY_MAX} caracteres).`,
-  invalidAmountCop: "El monto de la propuesta debe ser mayor que cero.",
+  invalidAmountMinor: "El monto de la propuesta debe ser un número entero de centavos mayor que cero.",
   invalidDocumentRef: "Indica la referencia del documento de la propuesta.",
   invalidContactEmail: "El correo de contacto no es válido.",
   invalidScopeTitle: "Indica el alcance de la convocatoria.",
@@ -64,7 +65,7 @@ function ok<T>(value: T): Success<T> {
 }
 
 // ---------------------------------------------------------------------------
-// Views (what callers may see). None of them carries contact_email or coproperty-wide data by default.
+// Views (what callers may see). None of them carries contact_email or the sealed payload reference.
 // ---------------------------------------------------------------------------
 
 export type IssuedInvitation = {
@@ -89,8 +90,8 @@ export type SubmittedBid = {
 
 export type OpenedBid = {
   id: string;
-  copropertyId: string;
-  amountCop: number;
+  amountMinor: number;
+  currency: string;
   documentRef: string;
   submittedAt: Date;
   openedAt: Date;
@@ -103,8 +104,8 @@ function toOpenedBid(bid: BidRecord): OpenedBid {
   }
   return {
     id: bid.id,
-    copropertyId: bid.copropertyId,
-    amountCop: bid.amountCop,
+    amountMinor: bid.amountMinor,
+    currency: bid.currency,
     documentRef: bid.documentRef,
     submittedAt: bid.submittedAt,
     openedAt: bid.openedAt,
@@ -122,10 +123,6 @@ export function isValidIdempotencyKey(key: string | undefined | null): key is st
   if (typeof key !== "string") return false;
   const length = key.trim().length;
   return length >= IDEMPOTENCY_KEY_MIN && length <= IDEMPOTENCY_KEY_MAX;
-}
-
-function isValidAmountCop(amount: unknown): amount is number {
-  return typeof amount === "number" && Number.isFinite(amount) && amount > 0 && amount <= AMOUNT_COP_MAX;
 }
 
 // ---------------------------------------------------------------------------
@@ -163,7 +160,7 @@ export async function issueInvitation(
   const issued = issueInvitationToken(input.now);
   const id = randomUUID();
   const event: DomainEvent = {
-    topic: "vendor_invitation.issued.v1",
+    topic: "vendor.invitation.issued.v1",
     payload: {
       event_id: randomUUID(),
       invitation_id: id,
@@ -181,6 +178,8 @@ export async function issueInvitation(
       contactEmail,
       closesAt: input.closesAt,
       expiresAt: issued.expiresAt,
+      createdBy: input.actor.userId,
+      countryCode: VENDOR_COUNTRY_CODE,
     },
     [event],
   );
@@ -217,43 +216,44 @@ export async function getInvitationByToken(
 export type SubmitBidInput = {
   token: string;
   idempotencyKey: string | undefined | null;
-  amountCop: unknown;
+  /** Integer minor units (COP cents). The form converts whole pesos to this before the call. */
+  amountMinor: unknown;
   documentRef: unknown;
   now: Date;
 };
 
-export type SubmitBidValue = { bid: SubmittedBid; replayed: boolean };
-
 /**
- * Sealed-bid submission (RN-2). Requires Idempotency-Key. A repeated call with the same key and the same
- * payload returns the original bid without a new event (replay). A different key, or the same key with a
- * different payload, is rejected: 409 already_submitted or idempotency_key_reused.
+ * Sealed-bid submission (RN-2). Requires Idempotency-Key. One bid per token.
+ *
+ * Replay is not served: the stored bid is invisible to the vendor's session (RESTRICTIVE policy, migration 0054),
+ * so a repeated call with the same key gets the same 409 already_submitted as a second key. A used token is 409 too,
+ * because the token was consumed by a bid. Unknown, expired and closed tokens keep their 404 and 410.
  */
-export async function submitBid(repo: VendorBidRepository, input: SubmitBidInput): Promise<Result<SubmitBidValue>> {
+export async function submitBid(repo: VendorBidRepository, input: SubmitBidInput): Promise<Result<SubmittedBid>> {
   if (!isValidIdempotencyKey(input.idempotencyKey)) {
     return fail(400, "missing_idempotency_key", MESSAGES.missingIdempotencyKey);
   }
-  if (!isValidAmountCop(input.amountCop)) {
-    return fail(422, "invalid_amount_cop", MESSAGES.invalidAmountCop);
+  if (!isValidAmountMinor(input.amountMinor)) {
+    return fail(422, "invalid_amount_minor", MESSAGES.invalidAmountMinor);
   }
   const documentRef = typeof input.documentRef === "string" ? input.documentRef.trim() : "";
   if (documentRef.length === 0 || documentRef.length > 255) {
     return fail(422, "invalid_document_ref", MESSAGES.invalidDocumentRef);
   }
   const idempotencyKey = input.idempotencyKey.trim();
+  const tokenHash = hashInvitationToken(input.token);
 
-  const invitation = await repo.findInvitationByTokenHash(hashInvitationToken(input.token));
+  const invitation = await repo.findInvitationByTokenHash(tokenHash);
   if (!invitation) return fail(404, "bid_not_found", MESSAGES.bidNotFound);
 
-  const existing = await repo.findBidByInvitationId(invitation.id);
-  if (existing) return resolveExistingBid(existing, { amountCop: input.amountCop, documentRef, idempotencyKey });
-
-  if (!canSubmitBid(toInvitationState(invitation), input.now)) return fail(404, "bid_not_found", MESSAGES.bidNotFound);
+  const state = checkInvitation(toInvitationState(invitation), input.now);
+  if (state === "used") return fail(409, "already_submitted", MESSAGES.alreadySubmitted);
+  if (state !== "ok") return fail(404, "bid_not_found", MESSAGES.bidNotFound);
   if (isBidClosed(invitation.closesAt, input.now)) return fail(410, "bid_closed", MESSAGES.bidClosed);
 
   const bidId = randomUUID();
   const event: DomainEvent = {
-    topic: "vendor_bid.submitted.v1",
+    topic: "vendor.bid.submitted.v1",
     payload: {
       event_id: randomUUID(),
       bid_id: bidId,
@@ -264,46 +264,34 @@ export async function submitBid(repo: VendorBidRepository, input: SubmitBidInput
 
   const outcome = await repo.submitBid(
     {
+      tokenHash,
       invitationId: invitation.id,
       now: input.now,
       bid: {
         id: bidId,
         copropertyId: invitation.copropertyId,
         invitationId: invitation.id,
-        amountCop: input.amountCop,
+        amountMinor: input.amountMinor,
+        currency: VENDOR_CURRENCY,
         documentRef,
+        sealedPayloadRef: sealedPayloadRefFor(bidId),
         idempotencyKey,
         submittedAt: input.now,
+        countryCode: VENDOR_COUNTRY_CODE,
       },
     },
     [event],
   );
 
-  if (outcome.kind === "created") {
-    return ok({ bid: { id: outcome.bid.id, submittedAt: outcome.bid.submittedAt }, replayed: false });
-  }
-  if (outcome.kind === "already_submitted") {
-    return resolveExistingBid(outcome.bid, { amountCop: input.amountCop, documentRef, idempotencyKey });
-  }
+  if (outcome.kind === "created") return ok({ id: outcome.bidId, submittedAt: outcome.submittedAt });
+  if (outcome.kind === "already_submitted") return fail(409, "already_submitted", MESSAGES.alreadySubmitted);
   if (outcome.kind === "closed") return fail(410, "bid_closed", MESSAGES.bidClosed);
   return fail(404, "bid_not_found", MESSAGES.bidNotFound);
 }
 
-function resolveExistingBid(
-  existing: BidRecord,
-  incoming: { amountCop: number; documentRef: string; idempotencyKey: string },
-): Result<SubmitBidValue> {
-  if (existing.idempotencyKey !== incoming.idempotencyKey) {
-    return fail(409, "already_submitted", MESSAGES.alreadySubmitted);
-  }
-  if (existing.amountCop !== incoming.amountCop || existing.documentRef !== incoming.documentRef) {
-    return fail(409, "idempotency_key_reused", MESSAGES.idempotencyKeyReused);
-  }
-  return ok({ bid: { id: existing.id, submittedAt: existing.submittedAt }, replayed: true });
-}
-
 export type OpenBidInput = {
   actor: Actor;
+  copropertyId: string;
   bidId: string;
   openerRoleA: string;
   openerRoleB: string;
@@ -315,8 +303,10 @@ export type OpenBidInput = {
 
 /**
  * Opens one sealed bid (RN-4, D-3). Agents get human_only_action (RN-5). Two distinct consejo roles and two
- * distinct people (user ids) are required; the same user twice is 409 dual_approval_required.
- * Opening is recorded once and emits vendor_bid.opened.v1 in the same atomic write.
+ * distinct people (user ids) are required; the same user twice is 409 dual_approval_required. The caller must be
+ * one of the two openers, so a session cannot open a bid on behalf of two people it does not represent.
+ * The second opener is asserted in the request, not verified against a second session (open point, see spec §9).
+ * Opening is recorded once and emits vendor.bid.opened.v1 in the same atomic write.
  */
 export async function openBid(repo: VendorBidRepository, input: OpenBidInput): Promise<Result<OpenedBid>> {
   if (input.actor.kind === "agent") return fail(403, "human_only_action", MESSAGES.humanOnlyAction);
@@ -327,23 +317,24 @@ export async function openBid(repo: VendorBidRepository, input: OpenBidInput): P
       ? fail(403, "forbidden_role", MESSAGES.forbiddenRole)
       : fail(409, "dual_approval_required", MESSAGES.dualApprovalRequired);
   }
-
-  const bid = await repo.findBidById(input.bidId);
-  if (!bid) return fail(404, "vendor_bid_not_found", MESSAGES.bidNotFoundInCoproperty);
+  if (input.actor.userId !== input.openerUserIdA && input.actor.userId !== input.openerUserIdB) {
+    return fail(403, "forbidden_role", MESSAGES.forbiddenRole);
+  }
 
   const event: DomainEvent = {
-    topic: "vendor_bid.opened.v1",
+    topic: "vendor.bid.opened.v1",
     payload: {
       event_id: randomUUID(),
-      bid_id: bid.id,
-      coproperty_id: bid.copropertyId,
+      bid_id: input.bidId,
+      coproperty_id: input.copropertyId,
       opened_at: input.now.toISOString(),
     },
   };
 
   const outcome = await repo.openBid(
     {
-      bidId: bid.id,
+      tenant: { copropertyId: input.copropertyId, userId: input.actor.userId },
+      bidId: input.bidId,
       openedByRoleA: input.openerRoleA,
       openedByRoleB: input.openerRoleB,
       openedByUserIdA: input.openerUserIdA,
@@ -368,6 +359,6 @@ export async function listOpenedBids(repo: VendorBidRepository, input: ListBidsI
   if (input.actor.kind === "agent" || !BID_VIEWER_ROLES.includes(input.actor.role)) {
     return fail(403, "forbidden_role", MESSAGES.forbiddenRole);
   }
-  const bids = await repo.listOpenedBids(input.copropertyId);
+  const bids = await repo.listOpenedBids({ copropertyId: input.copropertyId, userId: input.actor.userId });
   return ok(bids.map(toOpenedBid));
 }

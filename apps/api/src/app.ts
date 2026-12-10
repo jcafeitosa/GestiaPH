@@ -49,7 +49,13 @@ import {
   handleListWorkTasks,
   handlePatchWorkTask,
 } from "./modules/operations/handlers.ts";
-import { handlePublicVendorBid } from "./modules/procurement/handlers.ts";
+import {
+  handleCreateVendorInvitation,
+  handleListVendorBids,
+  handleOpenVendorBid,
+  handlePublicVendorBid,
+  handleSubmitVendorBid,
+} from "./modules/procurement/handlers.ts";
 import {
   handleAgentCard,
   handleAuthorizationServerMetadata,
@@ -174,6 +180,10 @@ const ROUTE_LIST = {
   },
   procurement: {
     vendorBid: "GET /v1/public/vendor-bids/:token",
+    vendorBidSubmit: "POST /v1/public/vendor-bids/:token/submit (Idempotency-Key)",
+    vendorInvitations: "POST /v1/vendor-invitations (admin_ph)",
+    vendorBidOpening: "POST /v1/vendor-bids/:id/opening (Idempotency-Key, dual consejo)",
+    vendorBidsOpened: "GET /v1/vendor-bids?status=opened",
   },
   payments: {
     wompiMerchant: "GET /v1/payments/wompi/merchant-config",
@@ -362,9 +372,14 @@ export function createApp() {
     .post("/v1/platform/support-sessions", async ({ request }) =>
       handleStartSupportSession(request),
     )
-    .get("/v1/public/vendor-bids/:token", ({ params }) =>
-      handlePublicVendorBid(params.token),
-    )
+    .get("/v1/public/vendor-bids/:token", ({ request, params }) =>
+      runInRequestTx(() => handlePublicVendorBid(request, params.token)))
+    .post("/v1/public/vendor-bids/:token/submit", ({ request, params }) =>
+      runInRequestTx(() => handleSubmitVendorBid(request, params.token)))
+    .post("/v1/vendor-invitations", ({ request }) => runInRequestTx(() => handleCreateVendorInvitation(request)))
+    .post("/v1/vendor-bids/:id/opening", ({ request, params }) =>
+      runInRequestTx(() => handleOpenVendorBid(request, params.id)))
+    .get("/v1/vendor-bids", ({ request }) => runInRequestTx(() => handleListVendorBids(request)))
     .all("/api/auth/*", ({ request }) => authHandler(request))
     .get("/v1/me", ({ user }) => ({ id: user.id, email: user.email, name: user.name }), { auth: true })
     .get("/v1/payments/wompi/merchant-config", async () =>

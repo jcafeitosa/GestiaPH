@@ -79,16 +79,16 @@ describe.skipIf(!DB_TESTS)("P0/P1 domain routes (dev fixtures)", () => {
     expect(res.status).toBe(201);
   });
 
-  test("public vendor bid whose closes_at is past answers 410 bid_closed", async () => {
+  test("public vendor bid with an unknown token answers 404 bid_not_found (no demo fixture)", async () => {
     const app = createApp();
     const res = await app.handle(
       new Request(
         "http://localhost/v1/public/vendor-bids/demo-vendor-bid-token-a",
       ),
     );
-    expect(res.status).toBe(410);
+    expect(res.status).toBe(404);
     const body = (await res.json()) as any;
-    expect(body.error).toBe("bid_closed");
+    expect(body.error).toBe("bid_not_found");
   });
 
   test("admin_ph month close answers 501 until persisted", async () => {

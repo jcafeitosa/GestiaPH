@@ -25,21 +25,20 @@ const COP_FORMATTER = new Intl.NumberFormat("es-CO", {
   maximumFractionDigits: 0,
 });
 
-/** Formats a numeric(18,2) value sent as a decimal string ("1500000.00") for es-CO users. */
-export function formatCop(amount: string | null | undefined): string {
-  if (amount === null || amount === undefined) return "—";
-  const value = Number(amount);
-  return Number.isFinite(value) ? COP_FORMATTER.format(value) : "—";
+/** Formats an amount_minor value (integer COP cents) for es-CO users. Two minor digits: 150000000 is $1.500.000. */
+export function formatCopMinor(amountMinor: number | null | undefined): string {
+  if (amountMinor === null || amountMinor === undefined) return "—";
+  return Number.isSafeInteger(amountMinor) ? COP_FORMATTER.format(amountMinor / 100) : "—";
 }
 
-const COP_INPUT = /^[1-9]\d{0,15}$/;
-
 /**
- * Parses the COP input. Only whole pesos are accepted (no separators, no leading zero).
- * Returns the decimal string the API expects for numeric(18,2), or null when invalid.
+ * Whole pesos from the form, converted to amount_minor (pesos * 100). Only digits, no leading zero, and at most 13
+ * digits so that the minor value stays a safe integer. Returns null when invalid.
  */
-export function parseCopInput(raw: string): string | null {
+const COP_INPUT = /^[1-9]\d{0,12}$/;
+export function parseCopInput(raw: string): number | null {
   const digits = raw.trim();
   if (!COP_INPUT.test(digits)) return null;
-  return `${digits}.00`;
+  const minor = Number(digits) * 100;
+  return Number.isSafeInteger(minor) ? minor : null;
 }

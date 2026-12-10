@@ -9,3 +9,14 @@ export function isUniqueViolation(err: unknown): boolean {
   }
   return false;
 }
+
+/** True when err (or a cause within 5 levels) is a Postgres foreign_key_violation (SQLSTATE 23503). */
+export function isForeignKeyViolation(err: unknown): boolean {
+  let cur: unknown = err;
+  for (let depth = 0; cur && depth < 5; depth++) {
+    const e = cur as { code?: unknown; errno?: unknown; cause?: unknown };
+    if ((e.errno ?? e.code) === "23503") return true;
+    cur = e.cause;
+  }
+  return false;
+}
