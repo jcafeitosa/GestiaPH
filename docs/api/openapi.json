@@ -6735,6 +6735,317 @@
         "x-tenant-scoped": true
       }
     },
+    "/v1/workforce/staff": {
+      "get": {
+        "operationId": "getV1WorkforceStaff",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "List staff members with their assignments",
+        "tags": [
+          "workforce"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph"
+        ],
+        "x-tenant-scoped": true
+      },
+      "post": {
+        "operationId": "postV1WorkforceStaff",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Create a staff member, optionally with a first assignment",
+        "tags": [
+          "workforce"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/workforce/staff/me": {
+      "get": {
+        "operationId": "getV1WorkforceStaffMe",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Get the caller's own staff record",
+        "tags": [
+          "workforce"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "staff"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/workforce/staff/{id}/assignments": {
+      "post": {
+        "operationId": "postV1WorkforceStaffByIdAssignments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Add a staff assignment",
+        "tags": [
+          "workforce"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/workforce/staff/{id}/assignments/{aid}": {
+      "patch": {
+        "operationId": "patchV1WorkforceStaffByIdAssignmentsByAid",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "aid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "End or change a staff assignment",
+        "tags": [
+          "workforce"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
     "/v1/workforce/tasks": {
       "get": {
         "operationId": "getV1WorkforceTasks",
@@ -6943,6 +7254,64 @@
           "admin_ph",
           "director",
           "staff"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/workforce/teams": {
+      "get": {
+        "operationId": "getV1WorkforceTeams",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "List staff teams and the role catalog",
+        "tags": [
+          "workforce"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "porteria"
         ],
         "x-tenant-scoped": true
       }
