@@ -906,3 +906,32 @@ export const oncallContactAudit = pgTable(
     copropertyIsolation("oncall_contact_audit_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
+
+// M70 Wi-Fi áreas comunes, fatia 1: credenciales de hotspot de residentes. Solo se guarda el hash bcrypt (PAP en RADIUS).
+// La senha de convidado nunca se persiste: se deriva en el momento de la lectura (ver modules/wifi/guest-password.ts).
+export const wifiCredential = pgTable(
+  "wifi_credential",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    username: text("username").notNull(),
+    passwordHash: text("password_hash").notNull(),
+    hashVersion: integer("hash_version").notNull().default(1),
+    status: text("status").notNull().default("active"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    rotatedAt: timestamp("rotated_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("wifi_credential_username_unique").on(t.copropertyId, t.username),
+    check("wifi_credential_status_check", sql`${t.status} in ('active', 'revoked')`),
+    check("wifi_credential_username_check", sql`${t.username} ~ '^[a-z0-9._-]{3,32}$'`),
+    check("wifi_credential_hash_check", sql`char_length(${t.passwordHash}) between 20 and 200`),
+    copropertyIsolation("wifi_credential_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();

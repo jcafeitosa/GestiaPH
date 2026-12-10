@@ -267,6 +267,13 @@
       "when": 1798000400000,
       "tag": "0040_unit_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1798000900000,
+      "tag": "0046_wifi_credential",
+      "breakpoints": true
     }
   ]
 }

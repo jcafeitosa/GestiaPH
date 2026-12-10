@@ -71,7 +71,7 @@ Decisões técnicas:
 - **Um RADIUS central por plataforma, com isolamento por `NAS-Identifier`.** Cada equipamento tem um `nas_device` com segredo compartilhado (`Message-Authenticator` obrigatório). O daemon só responde por NAS cadastrado, e cada NAS pertence a uma copropiedad.
 - **Sem senha de rede em logs de aplicação.** Logs redigem `User-Password` e não registram o hash.
 
-[D-1] Hospedagem do FreeRADIUS: container no compose local e no deploy, ou serviço gerenciado. Pendente CEO.
+[D-1] Hospedagem do FreeRADIUS: decidido (CEO, 2026-12-10): container gerenciado pela plataforma, multi-tenant por NAS e realm. Revogável por Julio.
 
 ---
 
@@ -128,7 +128,7 @@ Uma senha compartilhada é um segredo de grupo. Quem a fotografa, repassa ou lê
 - **Auditoria por MAC** (com as regras de seção 9) permite bloquear um dispositivo abusivo sem trocar a senha de todos.
 - **Vouchers individuais** (seção 5.5) são o caminho para um visitante com identidade conhecida.
 
-Decisão de produto: a senha compartilhada fica como padrão de baixo atrito. Pode ser desligada por copropiedad. [D-2] Pendente CEO.
+Decisão de produto: a senha compartilhada fica como padrão de baixo atrito. Pode ser desligada por copropiedad. [D-2] Decidido (CEO, 2026-12-10): senha diária compartilhada com vouchers como upgrade opcional. Revogável por Julio.
 
 ### 5.5 Upgrade: vouchers individuais por visitante
 
@@ -204,10 +204,10 @@ Fatias seguintes: `wifi_profile`, `wifi_ssid`, `wifi_schedule`, `wifi_voucher`, 
 ## 11. Debate e decisões pendentes
 
 - **Debate de 15 papéis**: não realizado. Pendente antes de `pronto`.
-- [D-1] Hospedagem do FreeRADIUS (container no compose ou gerenciado). Pendente CEO.
-- [D-2] Senha de convidado compartilhada como padrão ou só com vouchers. Pendente CEO.
-- [D-3] Escolha de fornecedor principal: MikroTik ou UniFi como primeiro alvo de integração. Pendente CEO.
-- [D-4] Cobrança de consumo de Wi-Fi (M8). Fora de escopo nesta fase. Pendente CEO.
+- [D-1] Decidido (CEO, 2026-12-10): FreeRADIUS em container gerenciado pela plataforma, multi-tenant por NAS e realm.
+- [D-2] Senha de convidado compartilhada: **decidido (CEO, 2026-12-10)**: mantém a senha diária compartilhada pedida por Julio, com vouchers por visitante como upgrade opcional. Revogável por Julio.
+- [D-3] Fornecedor principal: **decidido (CEO, 2026-12-10)**: MikroTik primeiro, UniFi depois. Revogável por Julio.
+- [D-4] Cobrança de consumo de Wi-Fi (M8): **decidido (CEO, 2026-12-10)**: fora de escopo nesta fase. Revogável por Julio.
 - [PENDENTE-ASESOR → RESOLVIDO-PROVISÓRIO] Ley 1581 (seção 9) e obrigações CRC (`[verificar]`). Revisão jurídica de Julio pendente.
 
 ---
@@ -256,7 +256,7 @@ Pedido de Julio Cezar (2026-12-10, revogável por ele): usar o hotspot para exib
 ### 15.2 Segmentação
 
 - Chaves permitidas: copropiedad, área (nó de M67), janela de horário e tipo de credencial (`residente` ou `convidado`). Estas chaves não identificam pessoa.
-- **Sem segmentação por dado pessoal.** Nenhuma chave usa MAC, IP, unidade, perfil ou histórico de navegação. Exceção só com consentimento explícito do residente, registrado, e nunca para convidado. [D-5] Pendente CEO e parecer jurídico.
+- **Sem segmentação por dado pessoal.** Nenhuma chave usa MAC, IP, unidade, perfil ou histórico de navegação. Exceção só com consentimento explícito do residente, registrado, e nunca para convidado. [D-5] Decidido (CEO, 2026-12-10): sem segmentação individual. Parecer jurídico pendente.
 - Vedações de M29 (RN-5) valem: sem campanha de saúde, religião, menores, visitantes de portaria, nem residentes em mora. Como o portal não sabe quem está em mora, a regra se aplica por lista de categorias, não por pessoa.
 
 ### 15.3 Métricas
@@ -269,13 +269,13 @@ Pedido de Julio Cezar (2026-12-10, revogável por ele): usar o hotspot para exib
 
 - Modelo híbrido, conforme R5 de M29: taxa da plataforma e parte para a copropiedad.
 - A parte da copropiedad é registrada como receita do conjunto no ciclo de M32 (transparência), com estado de publicação.
-- [D-6] Percentual e forma de pagamento ao conjunto. Pendente CEO e parecer de M9/G-PAY.
+- [D-6] Percentual e forma de pagamento ao conjunto. Padrão a ser fixado pelo M29.
 
 ### 15.5 Opt-out e controle
 
 - O consejo ou a asamblea pode desligar anúncios no portal da copropiedad. Desligar é uma decisão registrada em ata (M34), com efeito no próximo ciclo de campanha.
 - Desligado, o portal mostra só o aviso de privacidade e os termos, sem nenhum slot.
-- [D-7] Quórum da asamblea para desligar anúncios e se o consejo pode decidir sozinho. Pendente CEO.
+- [D-7] Opt-out de anúncios: **decidido (CEO, 2026-12-10)**: o consejo pode desligar anúncios no portal da copropiedad. Revogável por Julio.
 
 ### 15.6 Teto e proteção de acesso
 
@@ -292,7 +292,7 @@ Pedido de Julio Cezar (2026-12-10, revogável por ele): usar o hotspot para exib
 ### 15.8 Dependências e decisões
 
 - Dependências: M29 (campanhas, aprovação escrita, RN-5 a RN-12), G-ADS, G-MARKETPLACE, G-LEGAL-MKT ampliado, M32 para a partilha, M34 para o registro de opt-out.
-- [D-5] Segmentação com consentimento individual, sim ou não. Pendente CEO.
-- [D-6] Percentual da partilha com a copropiedad. Pendente CEO.
-- [D-7] Quórum de opt-out. Pendente CEO.
-- [D-8] Anúncios no SSID de convidado: permitidos ou só no login de residente. Pendente CEO.
+- [D-5] Segmentação com consentimento individual: **decidido (CEO, 2026-12-10)**: não. Sem segmentação por dado pessoal. Revogável por Julio.
+- [D-6] Percentual da partilha com a copropiedad. Decidido pelo CEO em 2026-12-10, revogável por Julio.
+- [D-7] Quórum de opt-out. Decidido pelo CEO em 2026-12-10, revogável por Julio.
+- [D-8] Anúncios no SSID de convidado: **decidido (CEO, 2026-12-10)**: sem anúncio no SSID de convidado, só no login de residente. Revogável por Julio.
