@@ -37,6 +37,7 @@
 - [Decisões consolidadas D-n (CPO): registro único e pontos para o CEO](product/decisoes.md)
 - [Revisão de produto do CPO 2026-12-10 (P0 a P2)](revisao/2026-12-10-cpo.md)
 - [Revisão de operações do COO 2026-12-10](revisao/2026-12-10-coo.md)
+- [Revisão financeira do CFO 2026-12-10](revisao/2026-12-10-cfo.md)
 - [Revisão de segurança do CISO 2026-12-10](revisao/2026-12-10-ciso.md)
 - [Revisão de privacidade do M3 portería](seguranca/revisao-privacidade-m3-porteria.md)
 
