@@ -47,3 +47,6 @@ Thumbs.db
 
 # MQTT credentials (infra/mqtt/provision-agent.sh)
 infra/mqtt/secrets/
+
+# Local Postgres backups (scripts/backup/pg-backup.sh). Dumps contain personal data.
+/backups/

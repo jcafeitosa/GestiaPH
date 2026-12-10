@@ -49,10 +49,10 @@ describe.skipIf(!DB_TESTS)("G-LK: calls resolve units only inside the caller's c
     unitA = randomUUID();
     unitB = randomUUID();
     await ownerTx(DEV_COPROPERTY_A, (tx) =>
-      tx.insert(units).values({ id: unitA, copropertyId: DEV_COPROPERTY_A, countryCode: "CO", unitCode: `A-${unitA.slice(0, 6)}`, unitType: "apartamento" }),
+      tx.insert(units).values({ id: unitA, copropertyId: DEV_COPROPERTY_A, countryCode: "CO", unitCode: `A-${unitA.slice(0, 6)}`, unitType: "apartamento", kindCode: "apartamento" }),
     );
     await ownerTx(DEV_COPROPERTY_B, (tx) =>
-      tx.insert(units).values({ id: unitB, copropertyId: DEV_COPROPERTY_B, countryCode: "CO", unitCode: `B-${unitB.slice(0, 6)}`, unitType: "apartamento" }),
+      tx.insert(units).values({ id: unitB, copropertyId: DEV_COPROPERTY_B, countryCode: "CO", unitCode: `B-${unitB.slice(0, 6)}`, unitType: "apartamento", kindCode: "apartamento" }),
     );
   });
 

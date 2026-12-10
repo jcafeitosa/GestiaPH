@@ -9,6 +9,7 @@ import { withTenantContext, type DbTx } from "../tenant/rls.ts";
 import { loadLiveKitConfig } from "./config.ts";
 import { buildRoomName, grantFor, isRoomKind, type RoomKind } from "./rooms.ts";
 import { mintJoinToken, MAX_TOKEN_TTL_SECONDS } from "./tokens.ts";
+import { walkieChannels } from "../db/schema.ts";
 
 /** Roles that may start an intercom call from the portería side. Everyone else joins as a callee. */
 const CALLER_ROLES = ["porteria", "staff", "admin_ph"] as const;
@@ -35,7 +36,7 @@ export async function hasActiveUnitMembership(tx: DbTx, unitId: string, userId: 
 }
 
 /** Kinds that the endpoint may mint in this slice. Other kinds wait for their module rules (M65 §8). */
-const ENABLED_KINDS: readonly RoomKind[] = ["intercom"];
+const ENABLED_KINDS: readonly RoomKind[] = ["intercom", "walkie", "assembly"];
 
 /** Event type for a minted join token (ADR-020 envelope, `<contexto>.<agregado>.<fato>.v<n>`). */
 export const CALL_TOKEN_ISSUED = "call.token.issued.v1";
@@ -90,24 +91,46 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
   return withTenantContext(
     { userId: ctxOrErr.userId, copropertyId: ctxOrErr.copropertyId, managementCompanyId: ctxOrErr.managementCompanyId },
     async (tx) => {
-      const unit = await findCallUnit(tx, resourceId);
-      if (!unit) return Response.json({ error: "unitNotFound" }, { status: 404 });
-      const isCaller = ctxOrErr.roles.some((r) => (CALLER_ROLES as readonly string[]).includes(r));
-      if (!isCaller && !(await hasActiveUnitMembership(tx, unit.id, ctxOrErr.userId))) {
-        // Same answer as an unknown unit: a resident learns nothing about units they do not live in.
-        return Response.json({ error: "unitNotFound" }, { status: 404 });
+      // Walkie channels are fixed ids, so no unit lookup. The grant above already limits them to staff roles.
+      let roomResourceId: string;
+      let countryCode: string;
+      if (kind === "assembly") {
+        // Assembly rooms are named by the assembly id under the caller's coproperty, which is in the room name. There is
+        // no assembly table yet (M10 is spec-only), so existence and membership are not checked here. Tracked as a gap.
+        roomResourceId = resourceId.toLowerCase();
+        countryCode = "CO";
+      } else if (kind === "walkie") {
+        // The channel is a row of this coproperty (RLS): another coproperty's channel id resolves to nothing.
+        const [channel] = await tx
+          .select({ id: walkieChannels.id })
+          .from(walkieChannels)
+          .where(eq(walkieChannels.id, resourceId.toLowerCase()))
+          .limit(1);
+        if (!channel) return Response.json({ error: "channelNotFound" }, { status: 404 });
+        roomResourceId = channel.id;
+        countryCode = "CO";
+      } else {
+        const unit = await findCallUnit(tx, resourceId);
+        if (!unit) return Response.json({ error: "unitNotFound" }, { status: 404 });
+        const isCaller = ctxOrErr.roles.some((r) => (CALLER_ROLES as readonly string[]).includes(r));
+        if (!isCaller && !(await hasActiveUnitMembership(tx, unit.id, ctxOrErr.userId))) {
+          // Same answer as an unknown unit: a resident learns nothing about units they do not live in.
+          return Response.json({ error: "unitNotFound" }, { status: 404 });
+        }
+        roomResourceId = unit.id;
+        countryCode = unit.countryCode;
       }
 
-      const room = buildRoomName({ copropertyId: ctxOrErr.copropertyId, kind, resourceId: unit.id });
+      const room = buildRoomName({ copropertyId: ctxOrErr.copropertyId, kind, resourceId: roomResourceId });
       await appendEvents(tx, {
         copropertyId: ctxOrErr.copropertyId,
-        countryCode: unit.countryCode,
+        countryCode,
         streamId,
         expectedVersion: await currentStreamVersion(tx, streamId),
         events: [
           {
             type: CALL_TOKEN_ISSUED,
-            payload: { kind, resource_id: unit.id, room },
+            payload: { kind, resource_id: roomResourceId, room },
             actorUserId: ctxOrErr.userId,
           },
         ],
