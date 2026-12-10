@@ -1,7 +1,7 @@
 // M72 request validation: body parsing and es-CO messages, ready to wire to routes once the migration exists.
 // Format checks only. Business rules (period, schedule, roles, links) run in the service and are mapped here to
 // es-CO text. Errors carry field names and messages, never the submitted document or scan.
-import { parseIdDocument } from "@gestiaph/contracts/id-document";
+import { isPersonName, normalizePersonName } from "@gestiaph/contracts/id-document";
 import { checkClientEventId, checkReason } from "./visitor-policy.ts";
 import {
   DOCUMENT_TYPES_ALLOWED,
@@ -48,12 +48,6 @@ export const DENIAL_MESSAGE_ES_CO: Record<DenialReason, string> = {
   outside_window: "Fuera del día u horario autorizado.",
   revoked: "La autorización fue revocada.",
   expired: "La autorización venció.",
-};
-
-export const SCAN_MESSAGE_ES_CO: Record<string, string> = {
-  unsupported_format: "Este documento no se puede leer. Use la cédula amarilla (PDF417) o el código MRZ.",
-  malformed: "No pudimos leer el documento. Intente de nuevo.",
-  bad_check_digit: "El dígito de verificación no coincide. Vuelva a escanear el documento.",
 };
 
 export function messageFor(code: string): string {
@@ -172,20 +166,108 @@ export function parseAuthorizationRequest(body: unknown): Parsed<AuthorizationIn
   };
 }
 
+/** Fields the client sends after parsing the document on the device. Anything else is refused (P1). */
+export const DOCUMENT_BODY_FIELDS: readonly string[] = [
+  "document_type",
+  "document_number",
+  "first_name",
+  "second_name",
+  "first_surname",
+  "second_surname",
+  "reader",
+  "client_event_id",
+];
+
+export type DocumentBody = {
+  documentType: DocumentType;
+  documentNumber: string;
+  firstName: string;
+  secondName: string | null;
+  firstSurname: string;
+  secondSurname: string | null;
+  reader: ReaderKind;
+  clientEventId: string | null;
+};
+
+const INVALID_FIELD_MESSAGE = "Envíe solo los campos permitidos para leer el documento.";
+// [PROVISORIO, longitud de la cédula de ciudadanía: pendente de validação com o número real]
+const CC_NUMBER = /^\d{6,10}$/;
+
 /**
- * POST /v1/porteria/worker-check body: `{ scan }` is the raw reader output. It is parsed here and the scan is dropped:
- * only the document number leaves this function, and birth date and names are not requested from the parser.
+ * POST /v1/porteria/worker-check body. The device parses the scan and sends only these fields. The server never
+ * receives the raw scan (P1): any other key, including raw, rh, minutiae, birth_date, blood_type or photo, is refused
+ * with `invalid_field`, and the message never lists or echoes keys or values.
  */
-export function parseScanBody(body: unknown, now: Date): Parsed<{ documentType: "CC"; documentNumber: string }> {
-  if (!isRecord(body) || typeof body.scan !== "string") {
-    return { ok: false, errors: [{ field: "scan", message: "Escanee el documento." }] };
+export function parseDocumentBody(body: unknown): Parsed<DocumentBody> {
+  if (!isRecord(body)) return { ok: false, errors: [{ field: "body", message: "Envíe los datos del documento." }] };
+  if (Object.keys(body).some((key) => !DOCUMENT_BODY_FIELDS.includes(key))) {
+    return { ok: false, errors: [{ field: "invalid_field", message: INVALID_FIELD_MESSAGE }] };
   }
-  const result = parseIdDocument(body.scan, { now, includeBirthDate: false });
-  if (!result.ok) {
-    const message = SCAN_MESSAGE_ES_CO[result.error] ?? "No pudimos leer el documento. Intente de nuevo.";
-    return { ok: false, errors: [{ field: "scan", message }] };
+  const errors: FieldError[] = [];
+
+  const documentType = body.document_type;
+  if (typeof documentType !== "string" || !(DOCUMENT_TYPES_ALLOWED as readonly string[]).includes(documentType)) {
+    errors.push({ field: "document_type", message: "Seleccione el tipo de documento." });
   }
-  return { ok: true, value: { documentType: "CC", documentNumber: result.record.documentNumber } };
+
+  const number = normalizeDocumentNumber(body.document_number);
+  const numberValid =
+    number !== null && (documentType !== "CC" || CC_NUMBER.test(number)) && typeof documentType === "string";
+  if (!numberValid) {
+    errors.push({ field: "document_number", message: "Indique un número de documento válido." });
+  }
+
+  const firstName = documentName(body.first_name, "first_name", "Indique el primer nombre.", errors);
+  const firstSurname = documentName(body.first_surname, "first_surname", "Indique el primer apellido.", errors);
+  const secondName = optionalDocumentName(body.second_name, "second_name", errors);
+  const secondSurname = optionalDocumentName(body.second_surname, "second_surname", errors);
+
+  const reader = body.reader;
+  if (typeof reader !== "string" || !(READERS as readonly string[]).includes(reader)) {
+    errors.push({ field: "reader", message: "Indique cómo se leyó el documento." });
+  } else if (reader !== "manual" && documentType !== "CC") {
+    errors.push({ field: "reader", message: "Ese lector solo aplica a la cédula de ciudadanía. Digite el documento." });
+  }
+
+  const clientEventId = body.client_event_id;
+  if (clientEventId !== undefined && clientEventId !== null) {
+    if (typeof clientEventId !== "string" || !checkClientEventId(clientEventId).ok) {
+      errors.push({ field: "client_event_id", message: messageFor("invalid_client_event_id") });
+    }
+  }
+
+  if (errors.length > 0) return { ok: false, errors };
+  return {
+    ok: true,
+    value: {
+      documentType: documentType as DocumentType,
+      documentNumber: number as string,
+      firstName,
+      secondName,
+      firstSurname,
+      secondSurname,
+      reader: reader as ReaderKind,
+      clientEventId: typeof clientEventId === "string" ? clientEventId : null,
+    },
+  };
+}
+
+function documentName(value: unknown, field: string, message: string, errors: FieldError[]): string {
+  if (typeof value !== "string") {
+    errors.push({ field, message });
+    return "";
+  }
+  const name = normalizePersonName(value);
+  if (name === "" || name.length > NAME_MAX || !isPersonName(name)) {
+    errors.push({ field, message });
+    return "";
+  }
+  return name;
+}
+
+function optionalDocumentName(value: unknown, field: string, errors: FieldError[]): string | null {
+  if (value === undefined || value === null || value === "") return null;
+  return documentName(value, field, "Revise el nombre o apellido: solo letras, espacios, apóstrofes o guiones.", errors) || null;
 }
 
 const READERS: readonly ReaderKind[] = ["pdf417_cedula", "mrz_td1", "manual"];
