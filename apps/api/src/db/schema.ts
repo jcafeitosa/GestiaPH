@@ -1095,3 +1095,217 @@ export const wifiCredential = pgTable(
     copropertyIsolation("wifi_credential_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
+
+// M16 documentos y contratos (docs/specs/modulos/M16-documentos-contratos.md §5). Every table is tenant data: RLS by
+// coproperty_id, FORCE in migration 0057. Bytes never enter the database: document_version.storage_ref is a
+// tenant-scoped key resolved by the storage adapter (RN-5). The jurisdiction rules the module reads live in the
+// global jurisdiction_rule table (rule_key `document.package`, `retention.<category>`).
+export const DOCUMENT_CATEGORIES = ["GOV", "REG", "LEG", "FIN", "PRV", "INS", "SST"] as const;
+export type DocumentCategory = (typeof DOCUMENT_CATEGORIES)[number];
+export const DOCUMENT_STATUSES = ["draft", "in_review", "approved", "published", "superseded", "archived"] as const;
+export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number];
+
+export const documentFolders = pgTable(
+  "document_folder",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    category: text("category").notNull(),
+    name: text("name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("document_folder_unique").on(t.copropertyId, t.category, t.name),
+    unique("document_folder_id_coproperty_unique").on(t.id, t.copropertyId),
+    check("document_folder_category_check", sql`${t.category} in ('GOV','REG','LEG','FIN','PRV','INS','SST')`),
+    check("document_folder_name_check", sql`char_length(${t.name}) between 1 and 120`),
+    copropertyIsolation("document_folder_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const documentAssets = pgTable(
+  "document_asset",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    folderId: uuid("folder_id").notNull(),
+    title: text("title").notNull(),
+    status: text("status").notNull().default("draft"),
+    currentVersionId: uuid("current_version_id"),
+    /** M36 approval that moved the asset to `approved` (RN-7). One approval backs at most one asset. */
+    approvalId: text("approval_id"),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdBy: text("created_by").notNull(),
+    idempotencyKey: text("idempotency_key"),
+    requestHash: char("request_hash", { length: 64 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.folderId, t.copropertyId],
+      foreignColumns: [documentFolders.id, documentFolders.copropertyId],
+      name: "document_asset_folder_fk",
+    }),
+    index("document_asset_status_idx").on(t.copropertyId, t.status),
+    index("document_asset_folder_idx").on(t.copropertyId, t.folderId),
+    unique("document_asset_id_coproperty_unique").on(t.id, t.copropertyId),
+    uniqueIndex("document_asset_idempotency_unique")
+      .on(t.copropertyId, t.idempotencyKey)
+      .where(sql`${t.idempotencyKey} is not null`),
+    uniqueIndex("document_asset_approval_unique")
+      .on(t.copropertyId, t.approvalId)
+      .where(sql`${t.approvalId} is not null`),
+    check(
+      "document_asset_status_check",
+      sql`${t.status} in ('draft','in_review','approved','published','superseded','archived')`,
+    ),
+    check("document_asset_title_check", sql`char_length(${t.title}) between 1 and 200`),
+    copropertyIsolation("document_asset_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const documentVersions = pgTable(
+  "document_version",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    assetId: uuid("asset_id").notNull(),
+    versionNo: integer("version_no").notNull(),
+    storageRef: text("storage_ref").notNull(),
+    sha256: char("sha256", { length: 64 }).notNull(),
+    sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
+    mimeType: text("mime_type").notNull(),
+    fileName: text("file_name"),
+    createdBy: text("created_by").notNull(),
+    idempotencyKey: text("idempotency_key"),
+    requestHash: char("request_hash", { length: 64 }),
+    /** Set when a newer version of the same asset is published (version-level `superseded`, M16 D-11). */
+    supersededAt: timestamp("superseded_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.assetId, t.copropertyId],
+      foreignColumns: [documentAssets.id, documentAssets.copropertyId],
+      name: "document_version_asset_fk",
+    }),
+    unique("document_version_asset_no_unique").on(t.assetId, t.versionNo),
+    unique("document_version_id_coproperty_unique").on(t.id, t.copropertyId),
+    index("document_version_sha_idx").on(t.copropertyId, t.sha256),
+    uniqueIndex("document_version_idempotency_unique")
+      .on(t.copropertyId, t.idempotencyKey)
+      .where(sql`${t.idempotencyKey} is not null`),
+    check("document_version_no_check", sql`${t.versionNo} >= 1`),
+    check("document_version_sha_check", sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),
+    check("document_version_size_check", sql`${t.sizeBytes} > 0`),
+    // RN-5: the storage key is a relative, tenant-scoped path made of the three ids; no traversal, no absolute path.
+    check(
+      "document_version_storage_ref_check",
+      sql`${t.storageRef} ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}$'`,
+    ),
+    copropertyIsolation("document_version_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const documentPublications = pgTable(
+  "document_publication",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    assetId: uuid("asset_id").notNull(),
+    versionId: uuid("version_id").notNull(),
+    publishedBy: text("published_by").notNull(),
+    publishedAt: timestamp("published_at", { withTimezone: true }).defaultNow().notNull(),
+    audience: text("audience").notNull().default("residents"),
+    /** Set when a newer publication of the same asset replaces this one, or the asset is archived. */
+    retiredAt: timestamp("retired_at", { withTimezone: true }),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.assetId, t.copropertyId],
+      foreignColumns: [documentAssets.id, documentAssets.copropertyId],
+      name: "document_publication_asset_fk",
+    }),
+    foreignKey({
+      columns: [t.versionId, t.copropertyId],
+      foreignColumns: [documentVersions.id, documentVersions.copropertyId],
+      name: "document_publication_version_fk",
+    }),
+    uniqueIndex("document_publication_active_unique")
+      .on(t.versionId)
+      .where(sql`${t.retiredAt} is null`),
+    index("document_publication_asset_idx").on(t.copropertyId, t.assetId),
+    check("document_publication_audience_check", sql`${t.audience} in ('residents')`),
+    copropertyIsolation("document_publication_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// RN-11: append-only. gestiaph_app has SELECT and INSERT only, and a trigger rejects UPDATE and DELETE for every role.
+export const documentAccessLog = pgTable(
+  "document_access_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    assetId: uuid("asset_id").notNull(),
+    versionId: uuid("version_id"),
+    actorUserId: text("actor_user_id").notNull(),
+    action: text("action").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.assetId, t.copropertyId],
+      foreignColumns: [documentAssets.id, documentAssets.copropertyId],
+      name: "document_access_log_asset_fk",
+    }),
+    index("document_access_log_asset_idx").on(t.copropertyId, t.assetId, t.createdAt),
+    check("document_access_log_action_check", sql`${t.action} in ('view','download')`),
+    copropertyIsolation("document_access_log_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Mirror of an M36 signature envelope (RN-7). Rows exist only after G-LEGAL-ESIGN opens; the status is copied from M36
+// and never decides the document state on its own.
+export const documentSignatureRequests = pgTable(
+  "document_signature_request",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    versionId: uuid("version_id").notNull(),
+    m36EnvelopeId: text("m36_envelope_id").notNull(),
+    mirroredStatus: text("mirrored_status").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.versionId, t.copropertyId],
+      foreignColumns: [documentVersions.id, documentVersions.copropertyId],
+      name: "document_signature_request_version_fk",
+    }),
+    unique("document_signature_request_envelope_unique").on(t.copropertyId, t.m36EnvelopeId),
+    check(
+      "document_signature_request_status_check",
+      sql`${t.mirroredStatus} in ('pending','completed','declined','expired')`,
+    ),
+    copropertyIsolation("document_signature_request_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();

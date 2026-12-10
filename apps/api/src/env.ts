@@ -153,6 +153,19 @@ export const env = {
       RADIUS_REST_SECRET: process.env.RADIUS_REST_SECRET,
     };
   },
+  /**
+   * Documentos (M16). DOCUMENT_STORAGE_DIR is the root of the filesystem storage adapter (tenant-scoped keys below it);
+   * production deployments point it at a mounted volume until the S3-compatible adapter lands (M16 D-1).
+   * DOCUMENT_URL_SECRET signs the short-lived download URLs; without it the key derives from BETTER_AUTH_SECRET.
+   * DOCUMENT_ESIGN_GATE_OPEN stays unset while G-LEGAL-ESIGN is open (signature requests answer 409).
+   */
+  get DOCUMENTS() {
+    return {
+      DOCUMENT_STORAGE_DIR: process.env.DOCUMENT_STORAGE_DIR?.trim() || join(tmpdir(), "gestiaph-documents"),
+      DOCUMENT_URL_SECRET: process.env.DOCUMENT_URL_SECRET?.trim() || null,
+      DOCUMENT_ESIGN_GATE_OPEN: process.env.DOCUMENT_ESIGN_GATE_OPEN === "true",
+    };
+  },
   /** Wompi keys and mode as a plain record; loadWompiConfigFromEnv takes it as an injectable source. */
   get WOMPI() {
     return {

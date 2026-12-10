@@ -129,6 +129,24 @@ import {
   handleRevokeWifiCredential,
 } from "./modules/wifi/handlers.ts";
 import { handleRadiusAuthorize } from "./modules/wifi/radius-handlers.ts";
+import {
+  handleAccessLog,
+  handleAddVersion,
+  handleApprove,
+  handleArchive,
+  handleCreateAsset,
+  handleDeleteAsset,
+  handleDownload,
+  handleDriveLink,
+  handleFile,
+  handleGetAsset,
+  handleListAssets,
+  handleListFolders,
+  handlePublish,
+  handleReturnToDraft,
+  handleSignatureRequest,
+  handleSubmitReview,
+} from "./modules/documents/handlers.ts";
 
 const wompiConfig = getWompiConfig();
 
@@ -316,6 +334,34 @@ export function createApp() {
       runInRequestTx(() => handleRadiusAuthorize(request, params.coproperty_id)),
     )
     .get("/v1/wifi/guest-password", async ({ request }) => runInRequestTx(() => handleGuestPasswordWidget(request)))
+    .get("/v1/documents/folders", async ({ request }) => runInRequestTx(() => handleListFolders(request)))
+    .post("/v1/documents/assets", async ({ request }) => runInRequestTx(() => handleCreateAsset(request)))
+    .get("/v1/documents/assets", async ({ request }) => runInRequestTx(() => handleListAssets(request)))
+    .get("/v1/documents/assets/:id", async ({ request, params }) => runInRequestTx(() => handleGetAsset(request, params.id)))
+    .delete("/v1/documents/assets/:id", async ({ request, params }) => runInRequestTx(() => handleDeleteAsset(request, params.id)))
+    .post("/v1/documents/assets/:id/versions", async ({ request, params }) =>
+      runInRequestTx(() => handleAddVersion(request, params.id)),
+    )
+    .post("/v1/documents/assets/:id/submit-review", async ({ request, params }) =>
+      runInRequestTx(() => handleSubmitReview(request, params.id)),
+    )
+    .post("/v1/documents/assets/:id/return-draft", async ({ request, params }) =>
+      runInRequestTx(() => handleReturnToDraft(request, params.id)),
+    )
+    .post("/v1/documents/assets/:id/approve", async ({ request, params }) => runInRequestTx(() => handleApprove(request, params.id)))
+    .post("/v1/documents/assets/:id/publish", async ({ request, params }) => runInRequestTx(() => handlePublish(request, params.id)))
+    .post("/v1/documents/assets/:id/archive", async ({ request, params }) => runInRequestTx(() => handleArchive(request, params.id)))
+    .get("/v1/documents/assets/:id/download", async ({ request, params }) => runInRequestTx(() => handleDownload(request, params.id)))
+    .get("/v1/documents/assets/:id/access-log", async ({ request, params }) =>
+      runInRequestTx(() => handleAccessLog(request, params.id)),
+    )
+    .post("/v1/documents/assets/:id/signature-requests", async ({ request, params }) =>
+      runInRequestTx(() => handleSignatureRequest(request, params.id)),
+    )
+    .post("/v1/documents/drive-links", async ({ request }) => runInRequestTx(() => handleDriveLink(request)))
+    .get("/v1/documents/files/:coproperty_id/:asset_id/:version_id", async ({ request, params }) =>
+      handleFile(request, params.coproperty_id, params.asset_id, params.version_id),
+    )
     .get("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleListOncallContacts(request)))
     .post("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleCreateOncallContact(request)))
     .patch("/v1/oncall-contacts/:id", async ({ request, params }) =>

@@ -106,6 +106,19 @@ export function apiDelete<T = unknown>(path: string, options?: CallOptions): Pro
   return request<T>(path, { method: "DELETE" }, options);
 }
 
+/**
+ * multipart/form-data POST. No Content-Type is set here: the browser adds the boundary itself.
+ * `headers` carries per-request headers such as Idempotency-Key.
+ */
+export function apiPostForm<T = unknown>(
+  path: string,
+  body: FormData,
+  headers?: Record<string, string>,
+  options?: CallOptions,
+): Promise<T> {
+  return request<T>(path, { method: "POST", body, headers }, options);
+}
+
 export function apiPostText<T = unknown>(path: string, text: string, contentType: string, options?: CallOptions): Promise<T> {
   return request<T>(path, { method: "POST", headers: { "content-type": contentType }, body: text }, options);
 }

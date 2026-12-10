@@ -359,3 +359,15 @@ Decisões:
 - M16-5: ponte M38 somente metadados (prioridade de produto P3). Dependência de gate: G-GOOGLE-WORKSPACE, G-LEGAL-MSA, Q-4, D-10.
 - M16-6: solicitud de firma via M36 e espelho de estado (prioridade de produto P3). Dependência de gate: G-LEGAL-ESIGN, Q-1, Q-7, D-2, D-3.
 - M16-7: `jurisdiction_rule` e registro de `SignatureValidityPolicy` com CO como única implementação (prioridade de produto P3). Dependência de gate: D-7 (ADR-022, D-J1), Q-1.
+
+## 16. Implementação (2026-12-10) e decisões [DECIDIDO-CEO 2026-12-10, revogável]
+
+Estado de evidência: `parcial` (backend, migração 0057, UI e testes entregues; ver PR). Código em `apps/api/src/modules/documents/`, UI em `apps/web/src/features/documentos/`.
+
+- D-11 `superseded` é por versão (`document_version.superseded_at`), não por ativo. Nova versão de um ativo `published` leva o ativo a `draft` e reabre a revisão; a publicação anterior segue visível até a nova ser publicada. Isto reinterpreta T-3: `published → draft` direto continua proibido, só há reabertura por nova versão.
+- D-1 a D-4 armazenamento: interface `DocumentStorage` com adaptador de sistema de arquivos tenant-scoped; adaptador S3-compatível depois. Limite de upload 25 MiB, MIME permitido: PDF, PNG, JPEG, DOCX, XLSX.
+- `DELETE /v1/documents/assets/:id` (soft delete, RN-3) para `director` e `admin_ph`, necessário para T-8.
+- Aprovação: `envelope_id` é o id de uma aprovação M36 em estado `approved`; `tesorero_consejo` aprova só FIN; LEG e FIN não são publicáveis a residentes.
+- Códigos de erro em snake_case (convenção do repositório).
+- Pacote CO: `jurisdiction_rule` com `document.package` e `retention.*` (valores legais `PENDENTE-ASESOR`, [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]).
+- Consumo do poder de apoderado (M10, RN-6): contrato de leitura por `person_id` + `unit_id` + data; dono é M1/M2, M16 não cria tabela de poderes.
