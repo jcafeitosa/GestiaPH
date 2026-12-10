@@ -6,6 +6,7 @@
 - [Orquestração e rodadas](programa/ceo-orquestracao.md)
 - [**Plano de retomada do desenvolvimento (goal, ondas, G-TENANT)**](programa/plano-retomada-2026-12-10.md)
 - [Revisão de infraestrutura e SRE (P0–P2, 2026-12-10)](revisao/2026-12-10-sre.md)
+- [Revisión COO (P0–P2, 2026-12-10)](revisao/2026-12-10-coo.md)
 - [Fila de decisões pendentes por tema e por dono (586)](programa/fila-decisoes-2026-12-10.md)
 - [Matriz spec × código dos 16 módulos com código (drift)](programa/matriz-spec-codigo-2026-12-10.md)
 - [Registro verificado de lacunas frente à concorrência (corrige a análise de origem)](programa/registro-lacunas-concorrencia-2026-12-10.md)
