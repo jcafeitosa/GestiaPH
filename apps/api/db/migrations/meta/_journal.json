@@ -330,6 +330,13 @@
       "when": 1798001500000,
       "tag": "0052_wifi_nas_device",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798003500000,
+      "tag": "0072_outbox_relay_functions",
+      "breakpoints": true
     }
   ]
 }

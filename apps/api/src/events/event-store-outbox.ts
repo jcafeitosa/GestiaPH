@@ -1,27 +1,31 @@
 // Outbox adapter over event_store (ADR-024: one table for store and outbox; ADR-020 §3: the relay
 // reads `published_at IS NULL` ordered by seq, with FOR UPDATE SKIP LOCKED, and sets published_at per row).
 //
-// Scope: the relay reads ALL coproperties, so it is cross-tenant. There is no such scope in the
-// database today: event_store has only the tenant policy (`coproperty_id = app.coproperty_id`) and
-// gestiaph_app gets SELECT, INSERT and UPDATE(published_at) only. The caller supplies `runInTx`, which
-// must open a transaction on a connection whose role/session can read and update every row of
-// event_store. That scope must be added in a migration (for example a relay role with a policy on
-// `current_setting('app.relay_scope')`, or a SECURITY DEFINER function). Without it, fetch returns
-// nothing and markPublished updates nothing, so the relay silently does no work.
+// Production relay (relayPendingTenants, migration 0072_outbox_relay_functions.sql), per pass:
+//   1. listTenantsWithPending: runs as gestiaph_app and calls outbox_list_tenants_with_pending(limit). The function
+//      returns coproperty ids only (no payload), oldest pending event first.
+//   2. For each tenant: TenantScopedOutbox opens withTenantContext(tenant). Fetch reads that tenant's unpublished rows
+//      through the normal tenant policy with FOR UPDATE SKIP LOCKED. Mark calls outbox_mark_published, which refuses
+//      any tenant other than the one in app.coproperty_id.
+// There is no cross-tenant role, BYPASSRLS, or global credential in the relay path. The only cross-tenant read is the
+// list function, which returns ids.
 //
-// Concurrency: each method runs in its own transaction. SKIP LOCKED only prevents two relays from
-// fetching the same rows while one fetch transaction is open. Once it commits, another relay can fetch
-// the same rows before they are marked. Delivery is at-least-once, so handlers must be idempotent.
+// EventStoreOutbox is the single-scope adapter: the caller's runInTx decides the scope (tests use ownerTx(tenant)).
+//
+// Concurrency: each method runs in its own transaction. SKIP LOCKED only prevents two relays from fetching the same
+// rows while one fetch transaction is open. Once it commits, another relay can fetch the same rows before they are
+// marked. Delivery is at-least-once, so handlers must be idempotent.
 import { and, asc, inArray, isNull, sql } from "drizzle-orm";
+import { db } from "../db/client.ts";
 import { eventStore } from "../db/schema.ts";
-import type { DbTx } from "../tenant/rls.ts";
-import type { OutboxEvent, OutboxStore } from "./outbox-relay.ts";
+import { type DbTx, RLS_APP_ROLE, type TenantScope, withTenantContext } from "../tenant/rls.ts";
+import { type HandlerRegistry, type OutboxEvent, type OutboxStore, type RelayOptions, type RelayResult, relayOnce } from "./outbox-relay.ts";
 
 export type RunInTx = <R>(fn: (tx: DbTx) => Promise<R>) => Promise<R>;
 
 export class EventStoreOutbox implements OutboxStore {
   /**
-   * @param runInTx opens a new transaction per call with the cross-tenant relay scope (see header).
+   * @param runInTx opens a new transaction per call with the scope the caller chose (see header).
    */
   constructor(private readonly runInTx: RunInTx) {}
 
@@ -61,4 +65,95 @@ export class EventStoreOutbox implements OutboxStore {
         .where(and(inArray(eventStore.seq, seqs), isNull(eventStore.publishedAt))),
     );
   }
+}
+
+/** System actor of the relay. It is not a user: no membership matches it, and the relay touches event_store only. */
+const RELAY_USER_ID = "outbox-relay";
+
+/** The relay has no management company. An empty GUC reads back as NULL (nullif), so that table stays closed to it. */
+function relayScope(copropertyId: string): TenantScope {
+  return { userId: RELAY_USER_ID, copropertyId, managementCompanyId: "" };
+}
+
+/**
+ * Coproperties with at least one unpublished event, oldest pending first, via outbox_list_tenants_with_pending.
+ * Runs as gestiaph_app with no tenant context: the function is the only cross-tenant step, and it returns ids only.
+ */
+export async function listTenantsWithPending(limit: number): Promise<string[]> {
+  if (!Number.isInteger(limit) || limit < 1) throw new Error("listTenantsWithPending: limit must be an integer >= 1");
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(RLS_APP_ROLE)}`);
+    const rows = await tx.execute<{ coproperty_id: string }>(
+      sql`select o as coproperty_id from outbox_list_tenants_with_pending(${limit}::integer) as o`,
+    );
+    return rows.map((r) => r.coproperty_id);
+  });
+}
+
+/**
+ * OutboxStore for one tenant. Every call opens withTenantContext for that tenant, so the tenant policy limits fetch
+ * and the outbox_mark_published check limits mark (fail closed, as in the database).
+ */
+export class TenantScopedOutbox implements OutboxStore {
+  constructor(private readonly copropertyId: string) {}
+
+  async fetchUnpublished(limit: number): Promise<OutboxEvent[]> {
+    if (!Number.isInteger(limit) || limit < 1) throw new Error("fetchUnpublished: limit must be an integer >= 1");
+    return withTenantContext(relayScope(this.copropertyId), (tx) =>
+      tx
+        .select({
+          seq: eventStore.seq,
+          eventId: eventStore.eventId,
+          copropertyId: eventStore.copropertyId,
+          countryCode: eventStore.countryCode,
+          streamId: eventStore.streamId,
+          streamVersion: eventStore.streamVersion,
+          type: eventStore.type,
+          payload: eventStore.payload,
+          occurredAt: eventStore.occurredAt,
+          correlationId: eventStore.correlationId,
+        })
+        .from(eventStore)
+        .where(isNull(eventStore.publishedAt))
+        .orderBy(asc(eventStore.seq))
+        .limit(limit)
+        .for("update", { skipLocked: true }),
+    );
+  }
+
+  async markPublished(seqs: bigint[]): Promise<void> {
+    if (seqs.length === 0) return;
+    const list = sql.join(
+      seqs.map((s) => sql`${s.toString()}::bigint`),
+      sql`, `,
+    );
+    await withTenantContext(relayScope(this.copropertyId), (tx) =>
+      tx.execute(sql`select outbox_mark_published(${this.copropertyId}::uuid, array[${list}]::bigint[])`),
+    );
+  }
+}
+
+export type RelayPendingOptions = RelayOptions & {
+  /** Maximum tenants per pass (clamped to 500 by the database function). Default 100. */
+  tenantLimit?: number;
+};
+
+/**
+ * One relay pass over every tenant with pending events: one batch per tenant (batchSize), with the same handler
+ * semantics as relayOnce (handler failures are reported in `failed` and held back per stream). A database error
+ * aborts the pass; the next pass retries, since unmarked rows stay pending.
+ */
+export async function relayPendingTenants(
+  registry: HandlerRegistry,
+  options: RelayPendingOptions = {},
+): Promise<RelayResult & { tenants: number }> {
+  const tenants = await listTenantsWithPending(options.tenantLimit ?? 100);
+  const total: RelayResult & { tenants: number } = { published: 0, failed: [], heldBack: 0, tenants: tenants.length };
+  for (const copropertyId of tenants) {
+    const res = await relayOnce(new TenantScopedOutbox(copropertyId), registry, options);
+    total.published += res.published;
+    total.failed.push(...res.failed);
+    total.heldBack += res.heldBack;
+  }
+  return total;
 }
