@@ -43,6 +43,9 @@ jobs:
       - name: Graphify (doctor + AST index)
         run: bun run graphify:check
 
+      - name: Migration journal is monotonic (drizzle skips out-of-order entries)
+        run: bun run db:check-journal
+
   api:
     name: API tests
     runs-on: ubuntu-latest
