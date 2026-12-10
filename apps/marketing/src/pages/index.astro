@@ -6,6 +6,7 @@ import Steps from "@/components/landing/Steps.astro";
 import Modules from "@/components/landing/Modules.astro";
 import Profiles from "@/components/landing/Profiles.astro";
 import Plans from "@/components/landing/Plans.astro";
+import Actors from "@/components/landing/Actors.astro";
 import Trust from "@/components/landing/Trust.astro";
 import Faq from "@/components/landing/Faq.astro";
 import Cta from "@/components/landing/Cta.astro";
@@ -37,8 +38,9 @@ const description =
 
 const nav = [
   { href: "#como", label: "Cómo funciona" },
-  { href: "#modulos", label: "Módulos" },
-  { href: "#perfiles", label: "Perfiles" },
+  { href: "#perfiles", label: "Producto" },
+  { href: "#actores", label: "Casos de uso" },
+  { href: "#planes", label: "Planes" },
   { href: "#confianza", label: "Datos y accesos" },
   { href: "#preguntas", label: "Preguntas" },
 ];
@@ -152,6 +154,33 @@ const plans = [
   },
 ];
 
+const actors = [
+  {
+    id: "administradora",
+    label: "Administradora",
+    title: "Opera la copropiedad desde una vista",
+    items: ["Portería, paquetería y reservas por copropiedad.", "PQRS con seguimiento hasta el cierre.", "Invita a cada persona y define su rol."],
+    icon: "M4 20V8l8-4 8 4v12M9 20v-6h6v6",
+    campaign: "actor-administradora",
+  },
+  {
+    id: "condominio",
+    label: "Condominio",
+    title: "Decisiones del consejo con votos registrados",
+    items: ["Aprobaciones pendientes y quórum por decisión.", "Calendario de obligaciones con vencimientos por área.", "Acceso propio para cada consejero y cargo."],
+    icon: "M5 12l4 4 10-10",
+    campaign: "actor-condominio",
+  },
+  {
+    id: "residente",
+    label: "Residente",
+    title: "Solicitudes con número de radicado",
+    items: ["Radica PQRS y consulta su estado.", "Consulta las reservas de zonas comunes.", "Ve solo lo que corresponde a su rol."],
+    icon: "M6 4h9l3 3v13H6zM9 11h6M9 15h6",
+    campaign: "actor-residente",
+  },
+];
+
 const trust = [
   { title: "Datos separados por copropiedad", desc: "Cada copropiedad tiene su propio espacio de datos. La base de datos aplica la separación y pruebas automáticas la verifican.", icon: "M4 6h16v5H4zM4 13h16v5H4zM8 8.5h.01M8 15.5h.01" },
   { title: "Un rol para cada persona", desc: "Portería no ve lo mismo que el consejo ni que un residente. La administración asigna los roles.", icon: "M12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 20a6 6 0 0 1 12 0" },
@@ -242,10 +271,11 @@ const faqs = [
     <main id="contenido">
       <Hero cadastro={appLink("/cadastro", "hero")} facts={facts} />
       <Steps steps={steps} />
-      <Modules modules={modules} />
       <Profiles profiles={profiles} />
-      <Plans plans={plans} cta={(campaign) => appLink("/cadastro", campaign)} />
+      <Modules modules={modules} />
       <Trust trust={trust} limits={limits} />
+      <Actors actors={actors} cta={(campaign) => appLink("/cadastro", campaign)} />
+      <Plans plans={plans} cta={(campaign) => appLink("/cadastro", campaign)} />
       <Faq faqs={faqs} />
       <Cta entrar={appLink("/entrar", "cta-final")} cadastro={appLink("/cadastro", "cta-final")} />
     </main>
