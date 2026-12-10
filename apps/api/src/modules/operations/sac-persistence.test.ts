@@ -67,7 +67,7 @@ async function privilegeProbe(probe: string): Promise<boolean> {
 }
 
 describe("M33 SAC persistence: grants on gestiaph_app", () => {
-  test("sac_ticket: SELECT and INSERT, column UPDATE only on status, assignee and status-driven timestamps, no DELETE", async () => {
+  test("sac_ticket: SELECT and INSERT, column UPDATE only on the route fields (status, assignee, tier, priority, deadlines, timestamps), no DELETE", async () => {
     const role = RLS_APP_ROLE;
     expect(await privilegeProbe(`select has_table_privilege('${role}', 'sac_ticket', 'SELECT') as ok`)).toBe(true);
     expect(await privilegeProbe(`select has_table_privilege('${role}', 'sac_ticket', 'INSERT') as ok`)).toBe(true);
@@ -75,7 +75,21 @@ describe("M33 SAC persistence: grants on gestiaph_app", () => {
     expect(await privilegeProbe(`select has_column_privilege('${role}', 'sac_ticket', 'status', 'UPDATE') as ok`)).toBe(true);
     expect(await privilegeProbe(`select has_column_privilege('${role}', 'sac_ticket', 'assignee_user_id', 'UPDATE') as ok`)).toBe(true);
     expect(await privilegeProbe(`select has_column_privilege('${role}', 'sac_ticket', 'subject', 'UPDATE') as ok`)).toBe(false);
-    expect(await privilegeProbe(`select has_column_privilege('${role}', 'sac_ticket', 'tier', 'UPDATE') as ok`)).toBe(false);
+    expect(await privilegeProbe(`select has_column_privilege('${role}', 'sac_ticket', 'tier', 'UPDATE') as ok`)).toBe(true);
+    expect(await privilegeProbe(`select has_column_privilege('${role}', 'sac_ticket', 'priority', 'UPDATE') as ok`)).toBe(true);
+    expect(await privilegeProbe(`select has_column_privilege('${role}', 'sac_ticket', 'resolution_due_at', 'UPDATE') as ok`)).toBe(true);
+    expect(await privilegeProbe(`select has_column_privilege('${role}', 'sac_ticket', 'opened_at', 'UPDATE') as ok`)).toBe(false);
+    expect(await privilegeProbe(`select has_column_privilege('${role}', 'sac_ticket', 'requester_user_id', 'UPDATE') as ok`)).toBe(false);
+  });
+
+  test("sac_sla_policy and sac_category: SELECT only for gestiaph_app", async () => {
+    const role = RLS_APP_ROLE;
+    for (const table of ["sac_sla_policy", "sac_category"]) {
+      expect(await privilegeProbe(`select has_table_privilege('${role}', '${table}', 'SELECT') as ok`)).toBe(true);
+      expect(await privilegeProbe(`select has_table_privilege('${role}', '${table}', 'INSERT') as ok`)).toBe(false);
+      expect(await privilegeProbe(`select has_table_privilege('${role}', '${table}', 'UPDATE') as ok`)).toBe(false);
+      expect(await privilegeProbe(`select has_table_privilege('${role}', '${table}', 'DELETE') as ok`)).toBe(false);
+    }
   });
 
   test("sac_ticket_event: SELECT and INSERT only for gestiaph_app", async () => {

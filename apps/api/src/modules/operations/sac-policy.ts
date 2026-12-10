@@ -10,8 +10,15 @@ import { hasAnyRole, Role } from "../../auth/roles.ts";
 export const SAC_TIERS = ["L0", "L1", "L2"] as const;
 export type SacTier = (typeof SAC_TIERS)[number];
 
-export const SAC_PRIORITIES = ["P1", "P2", "P3", "P4"] as const;
+/** P0 to P3 is the runbook scale (SAC-L0) and the COO SLA matrix (docs/ops/matriz-sla-canonica.md section 1). */
+export const SAC_PRIORITIES = ["P0", "P1", "P2", "P3"] as const;
 export type SacPriority = (typeof SAC_PRIORITIES)[number];
+
+/**
+ * Priority a ticket opens with. A requester cannot set priority, so the ticket takes the lowest one until an agent triages
+ * it (the matrix gives L1/L2 P3 the L0 P3 targets). [SEM-FONTE: confirm the opening priority with COO/CPO.]
+ */
+export const SAC_OPENING_PRIORITY: SacPriority = "P3";
 
 export function isSacPriority(value: unknown): value is SacPriority {
   return typeof value === "string" && (SAC_PRIORITIES as readonly string[]).includes(value);
@@ -61,6 +68,11 @@ const ESCALATOR_ROLES: Partial<Record<SacTier, readonly string[]>> = {
 
 const NEXT_TIER: Partial<Record<SacTier, SacTier>> = { L2: "L1", L1: "L0" };
 
+/** The tier one escalation step above `tier` (RN-3, RN-5), or null when there is none (L0). */
+export function nextTierFor(tier: SacTier): SacTier | null {
+  return NEXT_TIER[tier] ?? null;
+}
+
 /** Desk separation: platform staff work the L0 desk; a customer-organisation role never reaches L0. */
 export function isPlatformDeskRole(roles: readonly string[]): boolean {
   return hasAnyRole(roles, [Role.PLATFORM_OPERATOR, Role.PLATFORM_SUPPORT]);
@@ -79,7 +91,7 @@ export function openTierFor(roles: readonly string[]): SacTier | null {
   return hasAnyRole(roles, OPENER_ROLES) ? "L2" : null;
 }
 
-/** Priority (P1 to P4) is set by agents only. A requester cannot raise its own ticket. [SEM-FONTE: confirm with CPO]. */
+/** Priority (P0 to P3) is set by agents only. A requester cannot raise its own ticket. [SEM-FONTE: confirm with CPO]. */
 export function canSetPriority(roles: readonly string[]): boolean {
   return SAC_TIERS.some((tier) => canAssignInTier(roles, tier));
 }
@@ -114,6 +126,17 @@ export function checkSacTransition(from: SacStatus, to: SacStatus, actor: SacAct
   if (!SAC_TRANSITIONS[from].includes(to)) return { ok: false, code: "invalid_transition" };
   if (actor === "agent") return { ok: true };
   return REQUESTER_MOVES.has(`${from}>${to}`) ? { ok: true } : { ok: false, code: "forbidden" };
+}
+
+/**
+ * Statuses an escalation may leave from. It is not a status edge: a ticket that is still worked (nuevo, en_proceso) or
+ * already escalado (L1 escalates again to L0 without taking the ticket back) may go up; pendiente_cliente, resuelto and
+ * cerrado may not. [SEM-FONTE: confirm with CPO.]
+ */
+const ESCALATABLE_FROM: ReadonlySet<SacStatus> = new Set<SacStatus>(["nuevo", "en_proceso", "escalado"]);
+
+export function canEscalateFrom(status: SacStatus): boolean {
+  return ESCALATABLE_FROM.has(status);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -176,7 +199,8 @@ export type SlaPolicy = {
   /** null is the default for the country; a scope id overrides it for one coproperty or management company (D-9). */
   scopeId: string | null;
   firstResponseMinutes: number;
-  resolutionMinutes: number;
+  /** null: no numeric resolution target (L0 P0 is fixed in the postmortem, matrix section 2). */
+  resolutionMinutes: number | null;
   /** null means elapsed time. The caller picks it per policy; a missing calendar must not default to elapsed silently. */
   calendar: BusinessCalendar | null;
 };
@@ -228,12 +252,26 @@ export function addBusinessMinutes(start: Date, minutes: number, calendar: Busin
 export function computeSlaDeadlines(
   openedAt: Date,
   policy: Pick<SlaPolicy, "firstResponseMinutes" | "resolutionMinutes" | "calendar">,
-): { firstResponseDueAt: Date; resolutionDueAt: Date } {
+): { firstResponseDueAt: Date; resolutionDueAt: Date | null } {
   const due = (minutes: number): Date =>
     policy.calendar
       ? addBusinessMinutes(openedAt, minutes, policy.calendar)
       : new Date(openedAt.getTime() + minutes * MINUTE_MS);
-  return { firstResponseDueAt: due(policy.firstResponseMinutes), resolutionDueAt: due(policy.resolutionMinutes) };
+  return {
+    firstResponseDueAt: due(policy.firstResponseMinutes),
+    resolutionDueAt: policy.resolutionMinutes === null ? null : due(policy.resolutionMinutes),
+  };
+}
+
+/** Both deadlines for a ticket opened at `openedAt`, or NULLs when no policy matches (no target is guessed). */
+export function deadlinesForTicket(
+  policies: readonly SlaPolicy[],
+  selector: SlaSelector,
+  openedAt: Date,
+): { firstResponseDueAt: Date | null; resolutionDueAt: Date | null } {
+  const policy = resolveSlaPolicy(policies, selector);
+  if (policy === null) return { firstResponseDueAt: null, resolutionDueAt: null };
+  return computeSlaDeadlines(openedAt, policy);
 }
 
 /** A milestone is breached when it was completed (or is still open) after its due instant. */
