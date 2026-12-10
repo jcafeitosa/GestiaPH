@@ -94,6 +94,12 @@ jobs:
       - name: Typecheck API
         run: bun run --cwd apps/api typecheck
 
+      - name: OpenAPI spec is up to date
+        run: bun run openapi:check
+
+      - name: Lint OpenAPI
+        run: bun run openapi:lint
+
       # The API runs as a non-superuser owner, as in production: a superuser bypasses RLS even under FORCE.
       # The superuser creates the owner and grants it gestiaph_app (infra/postgres/sql/owner-bootstrap.sql) before any
       # migration. The owner password is generated per run, masked, and exported for the later steps only.
