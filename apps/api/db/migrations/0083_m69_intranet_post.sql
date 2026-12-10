@@ -1,6 +1,6 @@
 -- M69 intranet del residente, fatia 1: novedades, comunicados y utilidades publicadas por la administración.
 -- Solo admin_ph escribe (checado en la API). Cada cambio escribe una fila de auditoría de solo anexado.
--- Numeración: bloque 0060 reservado a M69 (otras hebras usan 0053-0057 y 0065+ en ramas sin fusionar).
+-- Numeración: 0083, siguiente libre en main al rebasar (la hebra CTO asigna los números).
 CREATE TABLE "intranet_post" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"coproperty_id" uuid NOT NULL,

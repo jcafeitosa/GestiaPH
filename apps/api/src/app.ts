@@ -52,6 +52,16 @@ import {
   handleListWorkTasks,
   handlePatchWorkTask,
 } from "./modules/operations/handlers.ts";
+import {
+  handleClosePoll,
+  handleCreatePoll,
+  handleGetPoll,
+  handleListPolls,
+  handlePollExport,
+  handlePollResults,
+  handlePublishPoll,
+  handleVote,
+} from "./modules/polls/handlers.ts";
 import { handlePublicVendorBid } from "./modules/procurement/handlers.ts";
 import {
   handleAgentCard,
@@ -274,6 +284,14 @@ export function createApp() {
     .patch("/v1/pqrs/:id/status", async ({ request, params }) =>
       handleChangePqrsStatus(request, params.id),
     )
+    .get("/v1/polls", async ({ request }) => runInRequestTx(() => handleListPolls(request)))
+    .post("/v1/polls", async ({ request }) => runInRequestTx(() => handleCreatePoll(request)))
+    .get("/v1/polls/:id", async ({ request, params }) => runInRequestTx(() => handleGetPoll(request, params.id)))
+    .post("/v1/polls/:id/publish", async ({ request, params }) => runInRequestTx(() => handlePublishPoll(request, params.id)))
+    .post("/v1/polls/:id/close", async ({ request, params }) => runInRequestTx(() => handleClosePoll(request, params.id)))
+    .post("/v1/polls/:id/votes", async ({ request, params }) => runInRequestTx(() => handleVote(request, params.id)))
+    .get("/v1/polls/:id/results", async ({ request, params }) => runInRequestTx(() => handlePollResults(request, params.id)))
+    .get("/v1/polls/:id/export", async ({ request, params }) => runInRequestTx(() => handlePollExport(request, params.id)))
     .get("/v1/units", async ({ request }) => runInRequestTx(() => handleListUnits(request)))
     .post("/v1/units", async ({ request }) => runInRequestTx(() => handleCreateUnit(request)))
     .patch("/v1/units/:id", async ({ request, params }) => runInRequestTx(() => handleUpdateUnit(request, params.id)))
