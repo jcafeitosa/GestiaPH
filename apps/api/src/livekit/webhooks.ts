@@ -30,3 +30,22 @@ export async function verifyWebhook(
   if (!parsed) return null;
   return { event: event.event, ...parsed, raw: event };
 }
+
+/**
+ * POST /v1/livekit/webhook. LiveKit signs the raw body, so it is read as text and never parsed before verification.
+ * Bad or missing signature: 401. A signed event for a room that is not ours: 204. A verified event of ours: 202.
+ * Persistence into event_store waits on the webhook-actor decision (M65 §8); until then a verified event is acknowledged
+ * only, so LiveKit does not retry. No tenant data is read or written here, and no pool connection is held.
+ */
+export async function handleLiveKitWebhook(request: Request, config: LiveKitConfig | null): Promise<Response> {
+  if (!config) return Response.json({ error: "livekitNotConfigured" }, { status: 503 });
+  const body = await request.text();
+  let verified: VerifiedWebhook | null;
+  try {
+    verified = await verifyWebhook(config, body, request.headers.get("authorization") ?? undefined);
+  } catch {
+    return Response.json({ error: "invalidSignature" }, { status: 401 });
+  }
+  if (!verified) return new Response(null, { status: 204 });
+  return Response.json({ accepted: true, event: verified.event }, { status: 202 });
+}

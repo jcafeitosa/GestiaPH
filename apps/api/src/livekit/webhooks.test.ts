@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { AccessToken } from "livekit-server-sdk";
-import { verifyWebhook } from "./webhooks.ts";
+import { handleLiveKitWebhook, verifyWebhook } from "./webhooks.ts";
+import { LIVEKIT_CLIENT_OPTIONS } from "./config.ts";
 import { parseRoomName } from "./rooms.ts";
 
 const config = { url: "wss://lk.test.invalid", apiKey: "APItestkey", apiSecret: "test-secret-0123456789abcdefghijklmnop" };
@@ -56,5 +57,37 @@ describe("verifyWebhook", () => {
   test("returns null for a signed event whose room is not ours", async () => {
     const foreign = JSON.stringify({ event: "room_started", room: { name: "other-room", sid: "RM_2" }, createdAt: 1 });
     expect(await verifyWebhook(config, foreign, await signedHeader(foreign))).toBeNull();
+  });
+});
+
+describe("handleLiveKitWebhook", () => {
+  const req = (b: string, auth?: string) =>
+    new Request("http://x/v1/livekit/webhook", { method: "POST", body: b, headers: auth ? { authorization: auth } : {} });
+
+  test("503 when LiveKit is not configured", async () => {
+    expect((await handleLiveKitWebhook(req(body), null)).status).toBe(503);
+  });
+
+  test("401 without a signature or with a wrong one", async () => {
+    expect((await handleLiveKitWebhook(req(body), config)).status).toBe(401);
+    expect((await handleLiveKitWebhook(req(body, await signedHeader(body, "other-secret-0123456789abcdefghijklmn")), config)).status).toBe(401);
+  });
+
+  test("401 when the body does not match the signed hash", async () => {
+    const auth = await signedHeader(body);
+    expect((await handleLiveKitWebhook(req(body + " ", auth), config)).status).toBe(401);
+  });
+
+  test("202 for a verified event of ours, 204 for a foreign room", async () => {
+    expect((await handleLiveKitWebhook(req(body, await signedHeader(body)), config)).status).toBe(202);
+    const foreign = JSON.stringify({ event: "room_started", room: { name: "random-room", sid: "RM_2" }, createdAt: 1 });
+    expect((await handleLiveKitWebhook(req(foreign, await signedHeader(foreign)), config)).status).toBe(204);
+  });
+});
+
+describe("LiveKit client options", () => {
+  test("every client call is bounded to a few seconds", () => {
+    expect(LIVEKIT_CLIENT_OPTIONS.requestTimeout).toBeGreaterThan(0);
+    expect(LIVEKIT_CLIENT_OPTIONS.requestTimeout).toBeLessThanOrEqual(10);
   });
 });
