@@ -130,6 +130,7 @@ import {
   handleListWifiCredentials,
   handleRevokeWifiCredential,
 } from "./modules/wifi/handlers.ts";
+import { handlePortalBanner } from "./modules/wifi/portal-handlers.ts";
 import { handleRadiusAuthorize } from "./modules/wifi/radius-handlers.ts";
 import { handleCreateNasDevice, handleRotateNasApiKey, handleRotateRadiusSecret } from "./modules/wifi/nas-handlers.ts";
 
@@ -321,6 +322,9 @@ export function createApp() {
     )
     .post("/v1/wifi/nas-devices/:id/rotate-radius-secret", async ({ request, params }) =>
       runInRequestTx(() => handleRotateRadiusSecret(request, params.id)),
+    )
+    .get("/v1/internal/wifi/portal/:coproperty_id/banner", async ({ request, params }) =>
+      runInRequestTx(() => handlePortalBanner(request, params.coproperty_id)),
     )
     .post("/v1/internal/radius/:coproperty_id/authorize", async ({ request, params }) =>
       runInRequestTx(() => handleRadiusAuthorize(request, params.coproperty_id)),

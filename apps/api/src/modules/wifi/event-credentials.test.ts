@@ -6,7 +6,8 @@ import { Role } from "../../auth/roles.ts";
 import { db } from "../../db/client.ts";
 import { coproperties, managementCompanies, user, wifiEventCredential, wifiNasDevice } from "../../db/schema.ts";
 import type { OutboxEvent } from "../../events/outbox-relay.ts";
-import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA } from "../../tenant/dev-store.ts";
+import { createApp } from "../../app.ts";
+import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA, DEV_USER_ZETA } from "../../tenant/dev-store.ts";
 import { ownerTx } from "../../tenant/owner-write.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { onReservationCancelled, onReservationConfirmed } from "./event-handlers.ts";
@@ -81,6 +82,10 @@ describe.skipIf(!DB_TESTS)("event wifi credentials (Postgres, FORCE RLS)", () =>
     await db
       .insert(user)
       .values({ id: DEV_USER_ALPHA, name: "Residente Dev", email: "wifi-test-alpha@example.test", createdAt: new Date() })
+      .onConflictDoNothing();
+    await db
+      .insert(user)
+      .values({ id: DEV_USER_ZETA, name: "Residente Zeta", email: "wifi-test-zeta@example.test", createdAt: new Date() })
       .onConflictDoNothing();
   });
 
@@ -167,5 +172,22 @@ describe.skipIf(!DB_TESTS)("event wifi credentials (Postgres, FORCE RLS)", () =>
     await onReservationCancelled({ ...confirmed(rid), type: "reservation.booking.cancelled.v1" });
     expect((await authReq(DEV_COPROPERTY_A, nasA, cred!.username, cred!.password)).status).toBe(401);
     expect(await listBookerEventCredentials(ctxFor(DEV_COPROPERTY_A), KEY)).toHaveLength(0);
+  });
+
+  test("HTTP: the booker lists and regenerates through the routes; other residents see nothing", async () => {
+    const app = createApp();
+    const call = (path: string, user: string, method = "GET") =>
+      app.handle(new Request(`http://localhost${path}`, { method, headers: { "x-dev-user-id": user, "x-coproperty-id": DEV_COPROPERTY_A } }));
+    const rid = randomUUID();
+    await onReservationConfirmed(confirmed(rid, { bookerUserId: DEV_USER_ZETA }));
+    const listed = (await (await call("/v1/wifi/event-credentials", DEV_USER_ZETA)).json()) as { credentials: Array<{ id: string; password: string }> };
+    expect(listed.credentials).toHaveLength(1);
+    const regenerated = await call(`/v1/wifi/event-credentials/${listed.credentials[0]!.id}/regenerate`, DEV_USER_ZETA, "POST");
+    expect(regenerated.status).toBe(200);
+    expect(regenerated.headers.get("cache-control")).toBe("no-store");
+    const next = (await regenerated.json()) as { credential: { password: string } };
+    expect(next.credential.password).not.toBe(listed.credentials[0]!.password);
+    // DEV_USER_ALPHA is not the booker and holds no resident role in A.
+    expect((await call("/v1/wifi/event-credentials", DEV_USER_ALPHA)).status).toBe(403);
   });
 });

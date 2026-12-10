@@ -18,6 +18,21 @@ function bearer(request: Request): string | null {
   return token.length >= 40 ? token : null;
 }
 
+/** Autentica la petición de un NAS (URL de copropiedad + x-radius-nas + API key). Reutilizable por otras rutas internas. */
+export async function authenticateNasRequest(
+  request: Request,
+  copropertyId: string,
+): Promise<{ managementCompanyId: string } | null> {
+  if (!UUID_RE.test(copropertyId)) return null;
+  const nasIdentifier = request.headers.get("x-radius-nas") ?? "";
+  const apiKey = bearer(request);
+  if (!apiKey || !NAS_ID_RE.test(nasIdentifier)) return null;
+  const scope = await resolveCopropertyScope(copropertyId);
+  if (!scope) return null;
+  const nas = await authenticateNas({ copropertyId, managementCompanyId: scope.managementCompanyId, nasIdentifier, apiKey });
+  return nas ? { managementCompanyId: scope.managementCompanyId } : null;
+}
+
 export async function handleRadiusAuthorize(request: Request, copropertyId: string): Promise<Response> {
   if (!UUID_RE.test(copropertyId)) return REJECT();
   if (!radiusCopropertyLimiter.allow(copropertyId)) return TOO_MANY(radiusCopropertyLimiter.retryAfterSeconds(copropertyId));

@@ -49,6 +49,21 @@ const CALL_TOKEN_ROLES = [
 /** Roles that may read or write wifi resident credentials. */
 const RESIDENT_ROLES = [Role.RESIDENTE, Role.COPROPIETARIO] as const;
 
+const portalBannerResponseSchema = z.object({
+  banner: z
+    .union([
+      z.object({ kind: z.literal("communique"), id: z.string(), title: z.string(), body: z.string() }),
+      z.object({
+        kind: z.literal("ad"),
+        campaignId: z.string(),
+        label: z.literal("Patrocinado"),
+        advertiser: z.string(),
+        imageUrl: z.string(),
+        clickUrl: z.string().optional(),
+      }),
+    ])
+    .nullable(),
+});
 const eventCredentialSchema = z.object({
   id: z.string().uuid(),
   reservationId: z.string().uuid(),
@@ -371,6 +386,12 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "Authorize a resident wifi login for FreeRADIUS (per-NAS Bearer key + X-Radius-Nas header)",
     body: radiusAuthorizeBodySchema,
     response: radiusAuthorizeResponseSchema,
+  },
+  "GET /v1/internal/wifi/portal/:coproperty_id/banner": {
+    access: "secret",
+    tag: "wifi",
+    summary: "Read the captive portal banner (communique first, then a labeled sponsored ad)",
+    response: portalBannerResponseSchema,
   },
   "GET /v1/wifi/event-credentials": {
     access: "tenant",

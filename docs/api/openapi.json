@@ -2045,6 +2045,149 @@
         "x-roles": []
       }
     },
+    "/v1/internal/wifi/portal/{coproperty_id}/banner": {
+      "get": {
+        "operationId": "getV1InternalWifiPortalByCoproperty_idBanner",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "coproperty_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "banner": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "body": {
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "const": "communique",
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "id",
+                                "title",
+                                "body"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "advertiser": {
+                                  "type": "string"
+                                },
+                                "campaignId": {
+                                  "type": "string"
+                                },
+                                "clickUrl": {
+                                  "type": "string"
+                                },
+                                "imageUrl": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "const": "ad",
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "const": "Patrocinado",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "campaignId",
+                                "label",
+                                "advertiser",
+                                "imageUrl"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "banner"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sharedSecret": []
+          }
+        ],
+        "summary": "Read the captive portal banner (communique first, then a labeled sponsored ad)",
+        "tags": [
+          "wifi"
+        ],
+        "x-access": "secret",
+        "x-roles": []
+      }
+    },
     "/v1/me": {
       "get": {
         "operationId": "getV1Me",
