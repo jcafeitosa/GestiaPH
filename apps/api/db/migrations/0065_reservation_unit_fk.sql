@@ -1,9 +1,9 @@
 -- M7 reservas (reserved number 0065, when 1798002800000, after 0055).
 -- reservation.unit_id moves from free text to uuid with a composite FK to unit(id, coproperty_id).
 -- Rows whose unit_id is not a uuid keep their value in legacy_unit_ref and get unit_id NULL. No row is deleted.
--- row_security = off: this migration reads and writes every tenant row. A role without BYPASSRLS fails here
--- instead of silently touching zero rows (migration 0020 applies FORCE RLS to the owner as well).
-SET LOCAL row_security = off;--> statement-breakpoint
+-- This migration reads and writes every tenant row, so FORCE RLS is lifted for the owner during the migration and restored
+-- at the end (the owner needs no superuser or BYPASSRLS; SET row_security = off fails for such a role). RLS stays ENABLED.
+ALTER TABLE "reservation" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "reservation" ADD COLUMN "legacy_unit_ref" text;--> statement-breakpoint
 -- Booker of the reservation (RN-6 created_by_user_id). Plain text, as the other user references in operations tables.
 ALTER TABLE "reservation" ADD COLUMN "booked_by_user_id" text;--> statement-breakpoint
@@ -36,3 +36,5 @@ EXCEPTION WHEN foreign_key_violation THEN
 	RAISE NOTICE 'reservation_unit_fk stays NOT VALID: some reservation.unit_id has no unit in its coproperty';
 END $$;--> statement-breakpoint
 CREATE INDEX "reservation_unit_idx" ON "reservation" ("coproperty_id", "unit_id");
+--> statement-breakpoint
+ALTER TABLE "reservation" FORCE ROW LEVEL SECURITY;
