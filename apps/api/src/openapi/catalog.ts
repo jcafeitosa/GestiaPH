@@ -6,6 +6,12 @@ import { obligationsListSchema, pqrsListSchema } from "@gestiaph/contracts/opera
 import { councilDashboardSummarySchema } from "@gestiaph/contracts/council";
 import { approvalsListSchema, rendicionStatusSchema } from "@gestiaph/contracts/governance";
 import { commonAreasListSchema, reservationsListSchema } from "@gestiaph/contracts/reservations";
+import {
+  intranetPostCreateBodySchema,
+  intranetPostEnvelopeSchema,
+  intranetPostPageSchema,
+  intranetPostPatchBodySchema,
+} from "@gestiaph/contracts/intranet";
 import { workTasksListSchema } from "@gestiaph/contracts/workforce";
 import { securityIncidentsListSchema } from "@gestiaph/contracts/security";
 import {
@@ -56,6 +62,14 @@ const CALL_TOKEN_ROLES = [
 const RESIDENT_ROLES = [Role.RESIDENTE, Role.COPROPIETARIO] as const;
 
 /** Roles that may read the on-call list (writes stay admin_ph). */
+const INTRANET_READ_ROLES = [
+  Role.RESIDENTE,
+  Role.COPROPIETARIO,
+  Role.ADMIN_PH,
+  Role.STAFF,
+  Role.PORTERIA,
+  ...COUNCIL_SHELL_ROLES,
+] as const;
 const ONCALL_READ_ROLES = [Role.ADMIN_PH, Role.PORTERIA, Role.STAFF, ...COUNCIL_SHELL_ROLES] as const;
 
 export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
@@ -470,6 +484,38 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "oncall",
     summary: "Delete an on-call contact",
     roles: [Role.ADMIN_PH],
+  },
+
+  // M69 intranet: news, notices and utilities
+  "GET /v1/intranet/posts": {
+    access: "tenant",
+    tag: "intranet",
+    summary: "List published intranet posts (news, notices, utilities)",
+    roles: INTRANET_READ_ROLES,
+    response: intranetPostPageSchema,
+  },
+  "GET /v1/intranet/posts/manage": {
+    access: "tenant",
+    tag: "intranet",
+    summary: "List intranet posts of every status for administration",
+    roles: [Role.ADMIN_PH],
+    response: intranetPostPageSchema,
+  },
+  "POST /v1/intranet/posts": {
+    access: "tenant",
+    tag: "intranet",
+    summary: "Create an intranet post",
+    roles: [Role.ADMIN_PH],
+    response: intranetPostEnvelopeSchema,
+    body: intranetPostCreateBodySchema,
+  },
+  "PATCH /v1/intranet/posts/:id": {
+    access: "tenant",
+    tag: "intranet",
+    summary: "Update, publish or archive an intranet post",
+    roles: [Role.ADMIN_PH],
+    response: intranetPostEnvelopeSchema,
+    body: intranetPostPatchBodySchema,
   },
 
   // Platform: coproperties and finance
