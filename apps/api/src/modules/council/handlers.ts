@@ -7,13 +7,13 @@ import {
   FISCAL_OVERSIGHT_ROLES,
 } from "../../auth/roles.ts";
 import {
-  countPendingApprovals,
   DEV_FIXTURES_ENABLED,
   getRendicionOpenPeriod,
   portalTransparenciaNivel,
   prestacionAdministradoraPending,
   persistenceNotImplementedResponse,
 } from "../domain/dev-fixtures.ts";
+import { countPendingApprovals } from "../governance/store.ts";
 
 /**
  * GET /v1/council/dashboard-summary — DB-D shell (M14); widgets M32/M36 dev fixtures E1.
@@ -40,7 +40,7 @@ export async function handleCouncilDashboardSummary(
     coproperty_id: ctxOrErr.copropertyId,
     roles: ctxOrErr.roles,
     widgets: {
-      pending_approvals_m36: countPendingApprovals(ctxOrErr.copropertyId),
+      pending_approvals_m36: await countPendingApprovals(ctxOrErr),
       rendicion_period_open_m32: openRendicion?.period ?? null,
       prestacion_administradora_pending: prestacionAdministradoraPending(
         ctxOrErr.copropertyId,

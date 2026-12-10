@@ -5,17 +5,18 @@ import {
   Role,
 } from "../../auth/roles.ts";
 import {
+  DEV_FIXTURES_ENABLED,
+  getRendicionOpenPeriod,
+  persistenceNotImplementedResponse,
+} from "../domain/dev-fixtures.ts";
+import {
   ApprovalAlreadyVotedError,
   type ApprovalRecord,
   castApprovalVote,
-  DEV_FIXTURES_ENABLED,
-  getRendicionOpenPeriod,
   listApprovals,
-  persistenceNotImplementedResponse,
-} from "../domain/dev-fixtures.ts";
+} from "./store.ts";
 
 export async function handleListApprovals(request: Request): Promise<Response> {
-  if (!DEV_FIXTURES_ENABLED) return persistenceNotImplementedResponse();
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
@@ -26,16 +27,13 @@ export async function handleListApprovals(request: Request): Promise<Response> {
 
   if (!canRead) return errorResponse("forbiddenRole");
 
-  return Response.json({
-    items: listApprovals(ctxOrErr.copropertyId),
-  });
+  return Response.json({ items: await listApprovals(ctxOrErr) });
 }
 
 export async function handleVoteApproval(
   request: Request,
   approvalId: string,
 ): Promise<Response> {
-  if (!DEV_FIXTURES_ENABLED) return persistenceNotImplementedResponse();
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
