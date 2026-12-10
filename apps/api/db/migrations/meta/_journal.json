@@ -176,6 +176,20 @@
       "when": 1797255274384,
       "tag": "0026_platform_finance_read",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797700027000,
+      "tag": "0027_meta_snapshot_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796914683494,
+      "tag": "0028_auth_rate_limit",
+      "breakpoints": true
     }
   ]
 }
