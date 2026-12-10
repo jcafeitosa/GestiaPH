@@ -1,0 +1,45 @@
+import { Building2, Percent, Upload, Users } from "lucide-react";
+import { directorioUnidadesEs } from "@/locales/es-CO/directorio-unidades.ts";
+import type { FeatureRoute, Role } from "../types.ts";
+
+const t = directorioUnidadesEs.sections;
+
+// Mirrors the backend readContext (apps/api/src/modules/directorio/handlers.ts):
+// admin, director and council shell roles only. Fiscal roles get 403 on these reads.
+const DIRECTORIO_READ: Role[] = [
+  "admin_ph",
+  "director",
+  "presidente_consejo",
+  "consejero",
+  "tesorero_consejo",
+  "secretario_consejo",
+];
+
+const DIRECTORIO_ADMIN: Role[] = ["admin_ph"];
+
+export const routes: FeatureRoute[] = [
+  {
+    path: "/directorio/unidades",
+    load: () => import("./pages/UnidadesPage.tsx").then((m) => ({ default: m.UnidadesPage })),
+    access: "app",
+    nav: { group: "directorio", label: t.unidades, icon: Building2, roles: DIRECTORIO_READ, order: 0 },
+  },
+  {
+    path: "/directorio/coeficientes",
+    load: () => import("./pages/CoeficientesPage.tsx").then((m) => ({ default: m.CoeficientesPage })),
+    access: "app",
+    nav: { group: "directorio", label: t.coeficientes, icon: Percent, roles: DIRECTORIO_READ, order: 1 },
+  },
+  {
+    path: "/directorio/personas",
+    load: () => import("./pages/PersonasPage.tsx").then((m) => ({ default: m.PersonasPage })),
+    access: "app",
+    nav: { group: "directorio", label: t.personas, icon: Users, roles: DIRECTORIO_READ, order: 2 },
+  },
+  {
+    path: "/directorio/importar",
+    load: () => import("./pages/ImportarPage.tsx").then((m) => ({ default: m.ImportarPage })),
+    access: "app",
+    nav: { group: "directorio", label: t.importar, icon: Upload, roles: DIRECTORIO_ADMIN, order: 3 },
+  },
+];

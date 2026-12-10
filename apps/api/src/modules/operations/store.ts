@@ -12,7 +12,7 @@ import {
   workTask,
 } from "../../db/schema.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B } from "../../tenant/dev-store.ts";
-import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
+import { enterOwnerTenantScope, withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { canTransitionPqrs, type PqrsStatus } from "./pqrs-status.ts";
 
@@ -64,6 +64,7 @@ export type WorkTask = {
   source_type: "manual" | "pqrs" | "mqtt" | "inspection" | "preventive_plan";
   source_id: string | null;
   due_at: string | null;
+  assignee_user_id: string | null;
 };
 
 export type SecurityIncident = {
@@ -169,6 +170,7 @@ function toWorkTask(row: typeof workTask.$inferSelect): WorkTask {
     source_type: row.sourceType as WorkTask["source_type"],
     source_id: row.sourceId,
     due_at: row.dueAt ? iso(row.dueAt) : null,
+    assignee_user_id: row.assigneeUserId,
   };
 }
 
@@ -366,16 +368,32 @@ export function listWorkTasks(ctx: TenantContext): Promise<WorkTask[]> {
   );
 }
 
-export function updateWorkTaskStatus(
+export type WorkTaskPatch = { status: WorkTask["status"]; assigneeUserId?: string | null };
+
+/**
+ * Updates a work task (CEO decision 2026-12-10). `ownOnly` (staff) limits the write to tasks assigned to
+ * ctx.userId: a task that is not theirs matches no row and answers null, the same as a missing task.
+ * Only admin_ph and director may change the assignee; the handler checks that before calling this.
+ */
+export function updateWorkTask(
   ctx: TenantContext,
   taskId: string,
-  status: WorkTask["status"],
+  patch: WorkTaskPatch,
+  options: { ownOnly: boolean },
 ): Promise<WorkTask | null> {
+  const set: Partial<typeof workTask.$inferInsert> = { status: patch.status };
+  if (patch.assigneeUserId !== undefined) set.assigneeUserId = patch.assigneeUserId;
   return withTenantContext(ctx, async (tx) => {
     const [row] = await tx
       .update(workTask)
-      .set({ status })
-      .where(and(eq(workTask.copropertyId, ctx.copropertyId), eq(workTask.id, taskId)))
+      .set(set)
+      .where(
+        and(
+          eq(workTask.copropertyId, ctx.copropertyId),
+          eq(workTask.id, taskId),
+          options.ownOnly ? eq(workTask.assigneeUserId, ctx.userId) : undefined,
+        ),
+      )
       .returning();
     return row ? toWorkTask(row) : null;
   });
@@ -429,6 +447,7 @@ export function listParcels(ctx: TenantContext): Promise<ParcelPending[]> {
 
 /** Dev fixture rows for one coproperty. Idempotent: existing ids are left as they are. */
 export async function seedOperationsFixtures(tx: DbTx, copropertyId: string): Promise<void> {
+  await enterOwnerTenantScope(tx, copropertyId);
   await tx
     .insert(obligation)
     .values([
@@ -527,12 +546,15 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string): Pr
  */
 export async function resetOperationsFixtures(): Promise<void> {
   await db.transaction(async (tx) => {
+    await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
     for (const table of [reservation, commonArea, pqrs, workTask, securityIncident, obligation, sacTicket, visitorLog, parcel]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
     }
     // pqrs_id_seq is shared by every coproperty and restarts below, so PQRS rows that tests create in the second dev
     // coproperty are cleared too; otherwise a restarted id collides with them on (coproperty_id, id).
+    await enterOwnerTenantScope(tx, DEV_COPROPERTY_B);
     await tx.delete(pqrs).where(eq(pqrs.copropertyId, DEV_COPROPERTY_B));
+    await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
     for (const seq of ["pqrs_id_seq", "reservation_id_seq", "security_incident_id_seq"]) {
       await tx.execute(sql`select setval(${seq}::regclass, 2, false)`);
     }

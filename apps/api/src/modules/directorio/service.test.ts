@@ -1,8 +1,8 @@
 // M1 directorio services against a real Postgres: tenant isolation and unique constraints.
 // Runs only when TEST_DATABASE_URL is set and migrations are applied.
+import { ownerTx } from "../../tenant/owner-write.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { and, eq } from "drizzle-orm";
-import { db } from "../../db/client.ts";
 import {
   coefficientValues,
   coefficientVersions,
@@ -51,11 +51,11 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
   const page = { limit: 50, offset: 0 };
 
   beforeAll(async () => {
-    await db.insert(managementCompanies).values({ id: mcId, legalName: "M1 svc test" });
-    await db.insert(coproperties).values([
+    await ownerTx(coA, (tx) => tx.insert(managementCompanies).values({ id: mcId, legalName: "M1 svc test" }));
+    await ownerTx(coA, (tx) => tx.insert(coproperties).values([
       { id: coA, managementCompanyId: mcId, displayName: "A", countryCode: "CO" },
       { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
-    ]);
+    ]));
   });
 
   afterAll(async () => {
@@ -164,24 +164,24 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
 
   test("memberships roles outside the RBAC catalogue are rejected by the database", async () => {
     const text = await errorChain(() =>
-      db.insert(memberships).values({
+      ownerTx(coA, (tx) => tx.insert(memberships).values({
         userId: `m1svc-x-${crypto.randomUUID()}`,
         copropertyId: coA,
         managementCompanyId: mcId,
         roles: ["superuser"],
-      }),
+      })),
     );
     expect(text).toContain("memberships_roles_check");
   });
 
   test("memberships with an empty roles array are rejected by the database", async () => {
     const text = await errorChain(() =>
-      db.insert(memberships).values({
+      ownerTx(coA, (tx) => tx.insert(memberships).values({
         userId: `m1svc-e-${crypto.randomUUID()}`,
         copropertyId: coA,
         managementCompanyId: mcId,
         roles: [],
-      }),
+      })),
     );
     expect(text).toContain("memberships_roles_check");
   });
@@ -244,17 +244,17 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
       const current = await getCurrentCoefficients(scopeA);
       expect(current?.version.id).toBe(v2.version.id);
 
-      const old = await db
+      const old = await ownerTx(coA, (tx) => tx
         .select({ status: coefficientVersions.status, validTo: coefficientVersions.validTo })
         .from(coefficientVersions)
-        .where(eq(coefficientVersions.id, v1));
+        .where(eq(coefficientVersions.id, v1)));
       expect(old[0]?.status).toBe("superseded");
       expect(old[0]?.validTo).toBe("2030-12-31");
 
-      const oldValues = await db
+      const oldValues = await ownerTx(coA, (tx) => tx
         .select({ unitId: coefficientValues.unitId, value: coefficientValues.value })
         .from(coefficientValues)
-        .where(eq(coefficientValues.versionId, v1));
+        .where(eq(coefficientValues.versionId, v1)));
       expect(oldValues.map((r) => r.value).sort()).toEqual(["40.000000", "60.000000"]);
     });
 
@@ -286,10 +286,10 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
       await expect(publishCoefficientVersion(scopeA, off.version.id)).rejects.toBeInstanceOf(
         CoefficientSumError,
       );
-      const [row] = await db
+      const [row] = await ownerTx(coA, (tx) => tx
         .select({ status: coefficientVersions.status })
         .from(coefficientVersions)
-        .where(eq(coefficientVersions.id, off.version.id));
+        .where(eq(coefficientVersions.id, off.version.id)));
       expect(row?.status).toBe("draft");
     });
 
@@ -308,7 +308,7 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
         publishCoefficientVersion(scopeA, a.version.id),
         publishCoefficientVersion(scopeA, b.version.id),
       ]);
-      const published = await db
+      const published = await ownerTx(coA, (tx) => tx
         .select({ id: coefficientVersions.id })
         .from(coefficientVersions)
         .where(
@@ -316,12 +316,12 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
             eq(coefficientVersions.copropertyId, coA),
             eq(coefficientVersions.status, "published"),
           ),
-        );
+        ));
       expect(published).toHaveLength(1);
     });
 
     test("published version validity end cannot be rewritten in the database (RN-3 trigger)", async () => {
-      const [published] = await db
+      const [published] = await ownerTx(coA, (tx) => tx
         .select({ id: coefficientVersions.id })
         .from(coefficientVersions)
         .where(
@@ -329,27 +329,31 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
             eq(coefficientVersions.copropertyId, coA),
             eq(coefficientVersions.status, "published"),
           ),
-        );
+        ));
       expect(published).toBeDefined();
       const msg = await errorChain(() =>
-        db
-          .update(coefficientVersions)
-          .set({ validTo: "2099-01-01" })
-          .where(eq(coefficientVersions.id, published!.id)),
+        ownerTx(coA, (tx) =>
+          tx
+            .update(coefficientVersions)
+            .set({ validTo: "2099-01-01" })
+            .where(eq(coefficientVersions.id, published!.id)),
+        ),
       );
       expect(msg).toMatch(/valid_to frozen/);
     });
 
     test("published values cannot be changed in the database (RN-3 trigger)", async () => {
       const updateMsg = await errorChain(() =>
-        db
-          .update(coefficientValues)
-          .set({ value: "99.000000" })
-          .where(eq(coefficientValues.versionId, v1)),
+        ownerTx(coA, (tx) =>
+          tx
+            .update(coefficientValues)
+            .set({ value: "99.000000" })
+            .where(eq(coefficientValues.versionId, v1)),
+        ),
       );
       expect(updateMsg).toMatch(/immutable/);
       const deleteMsg = await errorChain(() =>
-        db.delete(coefficientVersions).where(eq(coefficientVersions.id, v1)),
+        ownerTx(coA, (tx) => tx.delete(coefficientVersions).where(eq(coefficientVersions.id, v1))),
       );
       expect(deleteMsg).toMatch(/cannot be deleted/);
     });

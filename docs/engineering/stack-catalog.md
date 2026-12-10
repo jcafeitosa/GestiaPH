@@ -1,7 +1,7 @@
 ---
 title: Catálogo de stacks — documentação oficial
 status: accepted
-last_verified: 2026-12-09
+last_verified: 2026-12-10
 ---
 
 # Catálogo de stacks e bibliotecas
@@ -70,22 +70,31 @@ Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Deb
 
 | Stack | Papel | Documentação oficial | App |
 | --- | --- | --- | --- |
-| **Astro** | Sitio público CO (SSG) | https://docs.astro.build/ | `apps/marketing` (`astro@7.x`, verificado 2026-12-08) |
+| **Astro** | Sitio público CO (SSG) | https://docs.astro.build/ | `apps/marketing` (`astro@7.4.14`, verificado 2026-12-10) |
+| **@astrojs/react** | Ilhas React no sitio público. Versão **7.1.9**, verificada 2026-12-10 | https://docs.astro.build/en/guides/integrations-guide/react/ | `apps/marketing` |
 | **Vite** | Build SPA SaaS | https://vite.dev/ | `apps/web` |
-| **React** | UI autenticada (dashboards) | https://react.dev/ | `apps/web` |
+| **React** | UI autenticada (dashboards) e ilhas do sitio público. Latest npm `react` e `react-dom` 19.3.1 (verificado 2026-12-10). Por app: `apps/web` declara `^19.2.1`; `apps/marketing` declara `^19.3.1` | https://react.dev/ | `apps/web`, `apps/marketing` |
 | **TanStack Query** | Cache/fetch REST API | https://tanstack.com/query/latest | `apps/web` |
-| **Tailwind CSS** | Estilos marketing + app (no instalado: ningún `package.json` declara tailwind) | https://tailwindcss.com/docs | `apps/marketing`, `apps/web` |
-| **React Router** (ou TanStack Router) | Routing SPA por persona | https://reactrouter.com/ | `apps/web` |
-| **shadcn/ui (CLI, componentes copiados)** | Gera componentes em `apps/web/src/ui` (sem runtime de biblioteca). Versão **4.24.1** (latest publicada em 2026-12-04; usar `bunx shadcn@latest` ao adicionar componentes) | https://ui.shadcn.com/docs (CLI: https://ui.shadcn.com/docs/cli · MCP do registry: https://ui.shadcn.com/docs/registry/mcp) | `apps/web` (dev) |
-| **Tailwind CSS + @tailwindcss/vite** | Estilos dos componentes shadcn. Versão **4.3.5** (latest publicada; verificado 2026-12-10) | https://tailwindcss.com/docs/installation/using-vite | `apps/web` |
+| **TanStack Table** 9.3.1 | Tablas headless: orden, paginación y visibilidad de columnas en `DataTable`. Verificado 2026-12-10 | https://tanstack.com/table/latest | `apps/web` |
+| **Tailwind CSS + @tailwindcss/vite** | Estilos marketing + app. `tailwindcss` 4.3.5 e `@tailwindcss/vite` 4.3.5 (dev), verificados 2026-12-10. `apps/web/src/styles.css` e `apps/marketing/src/styles/global.css` importam `tailwindcss` (preflight completo) e `tw-animate-css` 1.4.0 (dev) | https://tailwindcss.com/docs/installation/using-vite | `apps/marketing`, `apps/web` |
+| **React Router DOM** | Routing SPA por persona. `apps/web` declara `^7.9.5`; latest publicada **7.18.7** (`npm view react-router-dom version`, verificado 2026-12-10). Subir a faixa em PR dedicado | https://reactrouter.com/ | `apps/web` |
+| **shadcn/ui (CLI, componentes copiados)** | Gera componentes em `apps/web/src/ui` (sem runtime de biblioteca). Versão **4.24.1** (latest publicada em 2026-12-04; usar `bunx shadcn@latest` ao adicionar componentes). Os imports usam `@/lib/utils` (`cn()` local em cada app). A CLI sugere o pacote npm `cn`: não adotado | https://ui.shadcn.com/docs (CLI: https://ui.shadcn.com/docs/cli · MCP do registry: https://ui.shadcn.com/docs/registry/mcp) | `apps/web` (dev) |
 | **motion** (animação React, substitui framer-motion) | Animações dos componentes do SaaS (`apps/web`). Versão **15.0.2**, latest verificada no npm em 2026-12-10. Import oficial: `motion/react`. Requisito: React 18.2 ou superior | https://motion.dev/docs/react-installation | `apps/web` |
 | **Plus Jakarta Sans** (fonte, Tokotype) | Títulos do sitio público. Licença **SIL Open Font License 1.1** (`license: "OFL"` em `google/fonts/ofl/plusjakartasans/METADATA.pb`, verificado 2026-12-09). Variável, `wght` 200–800; usamos 600–800. Carregada pelo Google Fonts CSS2 com `display=swap` (sem arquivos de fonte no repo) | https://fonts.google.com/specimen/Plus+Jakarta+Sans · https://github.com/google/fonts/tree/main/ofl/plusjakartasans · https://openfontlicense.org | `apps/marketing` |
 | **Source Sans 3** (fonte, Paul D. Hunt / Adobe) | Corpo e UI do sitio público. Licença **SIL Open Font License 1.1** (`license: "OFL"` em `google/fonts/ofl/sourcesans3/METADATA.pb`, verificado 2026-12-09). Variável, `wght` 200–900; usamos 400 e 600. Carregada pelo Google Fonts CSS2 com `display=swap` (sem arquivos de fonte no repo) | https://fonts.google.com/specimen/Source+Sans+3 · https://github.com/google/fonts/tree/main/ofl/sourcesans3 · https://openfontlicense.org | `apps/marketing` |
+| **radix-ui** (monopacote, primitives do shadcn) | Primitives acessíveis (Dialog, DropdownMenu, AlertDialog, Slot) usados por `apps/web/src/ui`. Usa o pacote unificado `radix-ui`, não `@radix-ui/react-*` por pacote. Versão **1.8.4**, verificada 2026-12-10 | https://www.radix-ui.com/primitives/docs/overview/introduction | `apps/web`, `apps/marketing` |
+| **tw-animate-css** | Animações utilitárias importadas por `apps/web/src/styles.css`. Versão **1.4.0** (dev), verificada 2026-12-10 | https://www.npmjs.com/package/tw-animate-css | `apps/web` (dev), `apps/marketing` (dev) |
+| **lucide-react** | Ícones dos componentes. Versão **1.89.0**, verificada 2026-12-10 | https://lucide.dev/guide/packages/lucide-react | `apps/web`, `apps/marketing` |
+| **class-variance-authority** | Variantes de componentes (`cva`). Versão **0.7.1**, verificada 2026-12-10 | https://cva.style/docs | `apps/web`, `apps/marketing` |
+| **clsx** e **tailwind-merge** | Composição de classes via `cn()` em `src/lib/utils.ts` de cada app (função local, não o pacote npm `cn`). Versões **clsx 2.1.1** e **tailwind-merge 3.7.3**, verificadas 2026-12-10 | https://github.com/lukeed/clsx · https://github.com/dcastil/tailwind-merge | `apps/web`, `apps/marketing` |
+| **Apache ECharts** (`echarts`, tree-shaken por `echarts/core`) | Gráficos del dashboard SaaS. Versión **6.1.0** (`npm view echarts version`), verificada 2026-12-10. Sin wrappers de terceros (`echarts-for-react` no adoptado). Carga diferida en chunk propio | https://echarts.apache.org/en/index.html · https://echarts.apache.org/handbook/en/basics/import | `apps/web` |
 
 ## Integrações externas (Colombia — doc oficial antes de código)
 
 | Serviço | Papel | Documentação oficial |
 | --- | --- | --- |
+| **LiveKit React** | Componentes e hooks React do LiveKit para `apps/web` (`@livekit/components-react` 2.9.26) e cliente `livekit-client` 2.26.3 (npm, verificado 2026-12-10) | https://docs.livekit.io/reference/components/react/ · https://docs.livekit.io/reference/client-sdk-js/ |
+| **LiveKit** | Servidor SFU WebRTC (ADR-028, licença Apache-2.0 verificada no repo oficial); SDK server `livekit-server-sdk` 2.20.2 (npm, verificado 2026-12-10); imagem `livekit/livekit-server:v1.13.11` (Docker Hub, snapshot 2026-10-26) | https://docs.livekit.io/ · https://github.com/livekit/livekit · https://docs.livekit.io/reference/server-sdk-js/ |
 | **Wompi** | Pasarela pagos COP | https://docs.wompi.co/ |
 | **WhatsApp Business Platform** | Mensajería conjunto | https://developers.facebook.com/documentation/business-messaging/whatsapp/ |
 | **DIAN / PT facturación** | Factura electrónica (tenant) | Documentación del PT elegido + normativa DIAN vigente |
@@ -105,9 +114,9 @@ Guías internas: [integracion-wompi.md](integracion-wompi.md), [integracion-comu
 | **TypeScript** | Tipagem front/API | https://www.typescriptlang.org/docs/ | `typescript@^7.0.2` em `apps/api` (`npm view typescript version` = 7.0.2, verificado 2026-12-09). `apps/web` ainda em `^5.9.3`: alinhar em PR dedicado |
 | **Biome** | Lint da API (`bun run --cwd apps/api lint`) | https://biomejs.dev/linter/ | `@biomejs/biome@^2.6.10` em `apps/api` (`npm view @biomejs/biome version` = 2.6.10, verificado 2026-12-09). Sem `biome.json`: regras recommended padrão |
 | **nodemailer** | Correo de verificación en producción: SMTP Gmail (`smtp.gmail.com:465`, TLS, app password) detrás de `EmailSender` (`apps/api/src/auth/email-sender.ts`). Dev/test: outbox local | https://nodemailer.com/ · [Gmail](https://nodemailer.com/usage/using-gmail/) | `nodemailer@^10.6.5` em `apps/api` (`npm view nodemailer version` = 10.6.5, verificado 2026-12-08). Tipos incluídos no pacote. Node ≥ 20. Decisão do dono: Gmail em produção, com risco aceito |
-| **Zod** | Validação dos contratos compartilhados | https://zod.dev/ | `zod@^4.6.7` em `packages/contracts` e `packages/openbot-plugin`. Mantido por ser consumido por `apps/web` (não migrado para `t` do Elysia) |
+| **Zod** | Validação dos contratos compartilhados | https://zod.dev/ | `zod@^4.6.7` em `packages/contracts`, `packages/openbot-plugin` e `apps/web` (`apps/web/package.json:25`). Mantido por ser consumido por `apps/web` (não migrado para `t` do Elysia) |
 | **Drizzle ORM** | Migrations / SQL type-safe | https://orm.drizzle.team/docs/connect-bun-sql | `drizzle-orm/bun-sql` sobre `Bun.SQL` (sem `pg`). Verificado: consulta real ao Postgres 19 |
-| **Better Auth** | Autenticação multi-tenant (server `better-auth` 1.7.30, `basePath` padrão `/api/auth`, sessão via macro Elysia `auth: true`) | https://www.better-auth.com/docs/integrations/elysia | Server em `apps/api/src/auth/auth.ts`. Client React em `apps/web/src/auth/client.ts` (`better-auth/react`, `basePath` padrão, mesma origem via proxy Vite `/api/auth`). Versão do client igual à do server |
+| **Better Auth** | Autenticação multi-tenant (server `better-auth` 1.7.30, `basePath` padrão `/api/auth`). Macro Elysia `auth: true` cobre só `GET /v1/me`; as rotas de domínio usam `requireTenantContext`. Decisão e fluxos em [ADR-025](../architecture/adr/ADR-025-better-auth-ponta-a-ponta.md) | https://www.better-auth.com/docs/integrations/elysia | Server em `apps/api/src/auth/auth.ts`. Client React em `apps/web/src/auth/client.ts` (`better-auth/react`, `basePath` padrão, mesma origem via proxy Vite `/api/auth`). Versão do client igual à do server |
 | **@modelcontextprotocol/sdk** | MCP stdio bridge (`packages/openbot-plugin`) | https://modelcontextprotocol.io/ · spec [2025-06-18](https://modelcontextprotocol.io/specification/2025-06-18) · `npm view @modelcontextprotocol/sdk version` |
 | **MCP Streamable HTTP** | Servidor canónico `POST\|GET /v1/agents/mcp` | [Transports](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports) · [Authorization](https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization) · [ADR-016](../architecture/adr/ADR-016-agent-connectivity-mcp-a2a.md) |
 | **OAuth 2.1 + RFC 9728/8414** | Descoberta MCP Bearer | https://datatracker.ietf.org/doc/html/rfc9728 · https://datatracker.ietf.org/doc/html/rfc8414 |

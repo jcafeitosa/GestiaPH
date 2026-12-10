@@ -5,20 +5,7 @@ Fuente canónica de producto: [modulo-paqueteria-correspondencia.md](../../produ
 Estado de preparação: **bloqueado** (D-1, D-2, D-3, D-8, D-9, D-13, D-14 y D-15 pendientes de CEO; D-7 pendiente de asesor).
 Estado de evidencia: **parcial** (tabla `parcel` con RLS, `schema.ts:691`, migration `0013_operations_tenant_tables.sql`; sólo lectura: `GET /v1/parcels/pending` vía `listParcels`, `store.ts:374`; sin escritura, sin estados). Aislamiento de tenant cubierto por `operations/tenant-isolation.test.ts`.
 
-## Bloqueios
-
-| Gate / ADR | Impacto en M4 | Estado | Fuente | Dueño |
-| --- | --- | --- | --- | --- |
-| G-TENANT | Aislamiento por `coproperty_id` antes de GA E1 | `en progreso` (tabla 2026-12-09) / `abierto` (tabla 2026-12-08); conflicto registrado | [critico-consolidado.md:21](../../programa/critico-consolidado.md), [:327](../../programa/critico-consolidado.md) | CTO |
-| G-OPS | SLA de notificación y alerta de paquetes > 72 h (E1 GA) | `en progreso` / `abierto` en otra fuente; conflicto registrado | [critico-consolidado.md:33](../../programa/critico-consolidado.md), [gates/README.md:39](../../programa/gates/README.md) | COO |
-| G-OPS-04 | Reporte de paquetes > 72 h en bodega (M4 reporte + M6 aviso) | ID no aparece en la tabla canónica de gates; conflicto registrado | [departamento-administrativo-operaciones.md:61](../../product/departamento-administrativo-operaciones.md), [gates/README.md:44](../../programa/gates/README.md) | COO |
-| G-DPA-BIO | Foto del paquete en portería (aviso de portería aprobado) | `abierto` ([critico-consolidado.md:71](../../programa/critico-consolidado.md)); `en progreso` en [critico-consolidado.md:133](../../programa/critico-consolidado.md), conflicto registrado | [debate-coo.md](../../programa/debates/debate-coo.md) R2 | Legal + CPO |
-| G-MOBILE-STORE | Solo si se elige App Campo nativa (D-1) | `abierto` ([critico-consolidado.md:56](../../programa/critico-consolidado.md)) | [cluster-hardware-movel-integraciones.md](../../programa/gates/cluster-hardware-movel-integraciones.md) | CPO + CTO (dueño sin CPO en el cluster; conflicto) |
-| G-LEGAL-MKT | Textos de notificación y copy de paquetes antes de publicar | `en progreso` ([critico-consolidado.md:27](../../programa/critico-consolidado.md)) | [debate-legal.md](../../programa/debates/debate-legal.md) | CMO + Legal externo |
-| ADR-020 | Outbox y eventos `Parcel*` | `proposed` ([ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md), frontmatter) | ADR-020 | CTO |
-| ADR-001 | RLS por tenant | `accepted`; implementación en curso ([ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md)) | ADR-001 | CTO |
-
-## Escopo
+## 1. Escopo
 
 **Entra (fuente canónica):**
 
@@ -36,7 +23,20 @@ Estado de evidencia: **parcial** (tabla `parcel` con RLS, `schema.ts:691`, migra
 
 **Jurisdicción:** `CO` (implementación actual). Expansión prevista: América Latina sin Brasil, fuera del sistema (D-O1); cada país requiere ADR propia y revisión de gates legales (ver README, sección «Jurisdição (multi-país)»).
 
-## Atores e permissões
+## 2. Bloqueios
+
+| Gate / ADR | Impacto en M4 | Estado | Fuente | Dueño |
+| --- | --- | --- | --- | --- |
+| G-TENANT | Aislamiento por `coproperty_id` antes de GA E1 | `en progreso` (tabla 2026-12-09) / `abierto` (tabla 2026-12-08); conflicto registrado | [critico-consolidado.md:21](../../programa/critico-consolidado.md), [:327](../../programa/critico-consolidado.md) | CTO |
+| G-OPS | SLA de notificación y alerta de paquetes > 72 h (E1 GA) | `en progreso` / `abierto` en otra fuente; conflicto registrado | [critico-consolidado.md:33](../../programa/critico-consolidado.md), [gates/README.md:39](../../programa/gates/README.md) | COO |
+| G-OPS-04 | Reporte de paquetes > 72 h en bodega (M4 reporte + M6 aviso) | ID no aparece en la tabla canónica de gates; conflicto registrado | [departamento-administrativo-operaciones.md:61](../../product/departamento-administrativo-operaciones.md), [gates/README.md:44](../../programa/gates/README.md) | COO |
+| G-DPA-BIO | Foto del paquete en portería (aviso de portería aprobado) | `abierto` ([critico-consolidado.md:71](../../programa/critico-consolidado.md)); `en progreso` en [critico-consolidado.md:133](../../programa/critico-consolidado.md), conflicto registrado | [debate-coo.md](../../programa/debates/debate-coo.md) R2 | Legal + CPO |
+| G-MOBILE-STORE | Solo si se elige App Campo nativa (D-1) | `abierto` ([critico-consolidado.md:56](../../programa/critico-consolidado.md)) | [cluster-hardware-movel-integraciones.md](../../programa/gates/cluster-hardware-movel-integraciones.md) | CPO + CTO (dueño sin CPO en el cluster; conflicto) |
+| G-LEGAL-MKT | Textos de notificación y copy de paquetes antes de publicar | `en progreso` ([critico-consolidado.md:27](../../programa/critico-consolidado.md)) | [debate-legal.md](../../programa/debates/debate-legal.md) | CMO + Legal externo |
+| ADR-020 | Outbox y eventos `Parcel*` | `proposed` ([ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md), frontmatter) | ADR-020 | CTO |
+| ADR-001 | RLS por tenant | `accepted`; implementación en curso ([ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md)) | ADR-001 | CTO |
+
+## 3. Atores e permissões
 
 Matriz basada en roles existentes en `apps/api/src/auth/roles.ts` (`PORTERIA`, `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`, `STAFF`) y en la fuente canónica. «administradora» es rol planeado de la empresa administradora (vista agregada, DB-A).
 
@@ -53,7 +53,7 @@ Matriz basada en roles existentes en `apps/api/src/auth/roles.ts` (`PORTERIA`, `
 
 Nota: hoy `handleListParcels` acepta `PORTERIA` y `ADMIN_PH` (`apps/api/src/modules/operations/handlers.ts:382-390`); el resto es planeado.
 
-## Histórias e regras de negócio
+## 4. Histórias e regras de negócio
 
 **Histórias**
 
@@ -78,7 +78,7 @@ Nota: hoy `handleListParcels` acepta `PORTERIA` y `ADMIN_PH` (`apps/api/src/modu
 - RN-11: Notificación por WhatsApp no sale del canal transaccional hasta G-OPS y opt-in (D-9). Fuente: [debate-coo.md:215-221](../../programa/debates/debate-coo.md) R2.
 - RN-12: Todo cambio de estado registra actor (`received_by_staff_id` o usuario), instante (`America/Bogota`) y estado previo. Fuente: [modulo-paqueteria.md](../../product/modulo-paqueteria.md) (criterio de bitácora, duplicado; aceptado por consistencia con el canónico).
 
-## Modelo de dados
+## 5. Modelo de dados
 
 Existe una sola tabla, mínima: `parcel` (`id`, `coproperty_id`, `recipient_unit`, `received_at`; `apps/api/src/db/schema.ts:691`, migration `0013_operations_tenant_tables.sql`) con RLS por `coproperty_id` (ADR-001). Las demás tablas de esta sección son **planeadas** y no existen. Entidades con regla o valor de jurisdicción llevan `country_code` (ISO 3166-1 alpha-2; `CO` hoy).
 
@@ -116,7 +116,7 @@ Unicidad: `(parcel_id, kind)` en `parcel_notifications` para idempotencia (RN-4)
 
 Transición con compare-and-set: `UPDATE parcels SET status = $to ... WHERE id = $id AND status = $from`; 0 filas = 409. Propuesta de engenharia.
 
-## API e contratos
+## 6. API e contratos
 
 Ningún endpoint de escritura existe hoy. Solo `GET /v1/parcels/pending` (`apps/api/src/app.ts:150-151`).
 
@@ -133,7 +133,7 @@ Formato de error: el repo usa `{ "error": "<code>", "message": "<es-CO>" }` vía
 
 Notas: `Idempotency-Key` es obligatoria en escrituras de custodia (entrega y devolución); la fuente no la exige por ser financiera, se aplica por engenharia (D-11). `received_by_staff_id` se deriva de la sesión, nunca del cuerpo. Un paquete de otra copropiedad responde 404, no 403, para no revelar existencia.
 
-## Integrações e eventos
+## 7. Integrações e eventos
 
 Entrega por outbox transaccional según ADR-020 (`domain_event`, relay con `FOR UPDATE SKIP LOCKED`, JetStream con `Nats-Msg-Id = event_id`). Pendiente de aceptación de ADR-020 (`proposed`).
 
@@ -148,7 +148,7 @@ Sin datos personales en payload (RN-9). Consumidores idempotentes por `event_id`
 
 Integración con M3: un visitante puede retirar paquete si tiene visita activa y autorización; timeline compartida M3+M4 ([debate-coo.md:215-221](../../programa/debates/debate-coo.md) R2). Integración con M1: unidad y residentes ([modulo-paqueteria-correspondencia.md:57-64](../../product/modulo-paqueteria-correspondencia.md)).
 
-## Requisitos não funcionais
+## 8. Requisitos não funcionais
 
 - **Retención:** `[PENDENTE-ASESOR]` (Q-2). Debate legal: configurable, con borrado programado y logs de acceso ([debate-legal.md:63-86](../../programa/debates/debate-legal.md)). Fotos sin retención indefinida (RN-8).
 - **Auditoría:** `parcel_transitions` y accesos a `delivered_to_person` / `photo_ref` registrados.
@@ -162,17 +162,17 @@ Integración con M3: un visitante puede retirar paquete si tiene visita activa y
 - **Límites de tasa:** no aplica (sin API pública).
 - **SLA operativo:** notificación ≤ 15 min (RN-1); meta de entrega 48 h ([debate-coo-detalle-es-co.md:82-106](../../programa/debates/debate-coo-detalle-es-co.md)); alerta > 72 h (RN-7). Los números son de COO sin datos de campo en Colombia (riesgo R-2).
 
-## Estado real no repo (evidência)
+## 9. Estado real no repo (evidência)
 
 - `apps/api/src/modules/operations/handlers.ts:382-390`: `handleListParcels`, exige `PORTERIA` o `ADMIN_PH`, responde `{ items: listParcels(copropertyId) }`. **fixture**.
 - `apps/api/src/app.ts:88` (índice) y `:150-151` (`GET /v1/parcels/pending`).
 - `apps/api/src/modules/operations/store.ts:92` (tipo `ParcelPending`: `id`, `copropertyId`, `recipient_unit`, `received_at`; sin estado). `listParcels` `:374` lee `parcel` bajo RLS; semilla de desarrollo `pkg-001` en `seedOperationsFixtures` (`:381`). **parcial** (persistido, sólo lectura).
 - `apps/web/src/api/operations.ts:65-66`: `fetchParcels` → `/v1/parcels/pending`.
-- `apps/web/src/pages/PorteriaPage.tsx:20-22` (query `["parcels"]`) y `:85-95` (lista con `recipient_unit`).
+- `apps/web/src/features/porteria/pages/PorteriaPage.tsx:20-22` (query `["parcels"]`) y `:85-95` (lista con `recipient_unit`).
 - `apps/web/src/locales/es-CO.ts:96`: `parcels: "Paquetes pendientes (M4)"`. Expone ID de módulo al usuario; a corregir.
 - Ausente: tablas `parcels` en `apps/api/db/migrations/`, `apps/api/src/db/schema.ts`, `packages/contracts/src/`; `Idempotency-Key` en `apps/api/src`; OTP; tests de paquetes (`apps/api/src/modules/*.test.ts`; solo visitantes en `p0-p1-routes.test.ts:58-68`).
 
-## Testes
+## 10. Testes
 
 - T-1 (US-1, RN-6): registrar paquete sin `unit_id` crea registro con `recipient_free_text` y aparece en búsqueda «Sin identificar». Falla si el paquete se pierde del listado.
 - T-2 (RN-2): transición `Recibido → Devuelto` directa responde 409 y no cambia `status`.
@@ -187,7 +187,7 @@ Integración con M3: un visitante puede retirar paquete si tiene visita activa y
 - T-11 (fixture): `GET /v1/parcels/pending` con datos de fixture no se usa en producción (flag de entorno). Falla si el fixture filtra datos reales.
 - T-12 (RN-10): registro offline sincronizado dos veces no duplica paquete (`Idempotency-Key`).
 
-## Debate e decisões
+## 11. Debate e decisões
 
 Debate simulado con la equipe completa. No es decisión del CEO (ver [debate-cto.md](../../programa/debates/debate-cto.md) y demás). Un papel sin impacto registra motivo.
 
@@ -232,7 +232,7 @@ Debate simulado con la equipe completa. No es decisión del CEO (ver [debate-cto
 
 **Objeções do Crítico:** C-1 a C-5 arriba, sin resolver. Ver riesgos.
 
-## Perguntas abertas
+## 12. Perguntas abertas
 
 | ID | Pregunta | Dueño | Plazo |
 | --- | --- | --- | --- |
@@ -244,7 +244,7 @@ Debate simulado con la equipe completa. No es decisión del CEO (ver [debate-cto
 | Q-6 | ¿Cómo se resuelven los estados conflictivos de G-TENANT, G-OPS y G-DPA-BIO entre tablas de `critico-consolidado.md`? | CTO + COO | pendiente |
 | Q-7 | ¿Qué ID corresponde a G-OPS-02 y G-OPS-04 en la tabla canónica de gates? (D-5) | COO | pendiente |
 
-## Riscos e dependências (máx 5)
+## 13. Riscos e dependências (máx 5)
 
 1. **R-1 — Foto y retención sin fuente (G-DPA-BIO, retención):** persistir imagen antes de aviso aprobado expone datos de visitantes y destinatarios. Mitigación: `photo_ref` nulo (RN-8).
 2. **R-2 — SLA 48 h sin datos de campo en Colombia:** la meta se publica sin medición. Mitigación: medir piloto antes de prometer al residente.
@@ -252,7 +252,7 @@ Debate simulado con la equipe completa. No es decisión del CEO (ver [debate-cto
 4. **R-4 — Estados de gates y ADR inconsistentes:** G-TENANT, G-OPS, G-DPA-BIO aparecen con dos estados en `critico-consolidado.md`. Mitigación: Q-6.
 5. **R-5 — Canal WhatsApp sin opt-in:** notificación por canal no habilitado. Mitigación: RN-11 y D-9.
 
-## Fora de escopo
+## 14. Fora de escopo
 
 - Integração com API de transportadoras, tracking externo e gestão de courier externo. Dono: CEO + CMO. Estado: `pendente CEO` (D-14).
 - Facturación logística e retención legal aduanera. Dono: CEO + CFO. Estado: `pendente CEO` (D-15).
@@ -260,7 +260,7 @@ Debate simulado con la equipe completa. No es decisión del CEO (ver [debate-cto
 - Biometria em portería, fora de G-DPA-BIO (foto segue D-8). Dono: CEO + Legal. Estado: `pendente CEO` (D-8).
 - Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-16).
 
-## Backlog (IDs `<ID>-<n>`)
+## 15. Backlog (IDs `<ID>-<n>`)
 
 | ID | Historia / tarea | Épica | Dependencia de gate |
 | --- | --- | --- | --- |

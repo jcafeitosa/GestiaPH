@@ -21,7 +21,7 @@ import {
   listSecurityIncidents,
   listVisitors,
   listWorkTasks,
-  updateWorkTaskStatus,
+  updateWorkTask,
 } from "./store.ts";
 import {
   normalizePqrsTypeCode,
@@ -195,8 +195,10 @@ export async function handleListCommonAreas(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
+  // CEO decision 2026-12-10: director reads and writes common areas' operations (reservations, tasks).
   const allowed: string[] = [
     Role.ADMIN_PH,
+    Role.DIRECTOR,
     Role.RESIDENTE,
     Role.COPROPIETARIO,
     Role.PORTERIA,
@@ -215,11 +217,13 @@ export async function handleListReservations(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
+  // Residentes and copropietarios have no user→unit link, so a list would expose every unit's reservations.
+  // CEO decision 2026-12-10: director reads all reservations and staff reads them too (read-only).
   const allowed: string[] = [
     Role.ADMIN_PH,
-    Role.RESIDENTE,
-    Role.COPROPIETARIO,
+    Role.DIRECTOR,
     Role.PORTERIA,
+    Role.STAFF,
   ];
   if (!ctxOrErr.roles.some((r) => allowed.includes(r))) {
     return errorResponse("forbiddenRole");
@@ -236,6 +240,7 @@ export async function handleCreateReservation(
 
   const allowed: string[] = [
     Role.ADMIN_PH,
+    Role.DIRECTOR,
     Role.RESIDENTE,
     Role.COPROPIETARIO,
   ];
@@ -315,7 +320,7 @@ export async function handleListWorkTasks(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  const allowed: string[] = [Role.ADMIN_PH, Role.STAFF, Role.PORTERIA];
+  const allowed: string[] = [Role.ADMIN_PH, Role.DIRECTOR, Role.STAFF, Role.PORTERIA];
   if (!ctxOrErr.roles.some((r) => allowed.includes(r))) {
     return errorResponse("forbiddenRole");
   }
@@ -330,13 +335,16 @@ export async function handlePatchWorkTask(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  if (!ctxOrErr.roles.includes(Role.ADMIN_PH) && !ctxOrErr.roles.includes(Role.STAFF)) {
+  // CEO decision 2026-12-10: admin_ph and director update any task and assign it. Staff updates the
+  // status of tasks assigned to it (migration 0030), and cannot assign.
+  const manager = hasAnyRole(ctxOrErr.roles, [Role.ADMIN_PH, Role.DIRECTOR]);
+  if (!manager && !hasAnyRole(ctxOrErr.roles, [Role.STAFF])) {
     return errorResponse("forbiddenRole");
   }
 
-  let body: { status?: string };
+  let body: { status?: string; assignee_user_id?: string | null };
   try {
-    body = (await request.json()) as { status?: string };
+    body = (await request.json()) as { status?: string; assignee_user_id?: string | null };
   } catch {
     return Response.json(
       { error: "invalid_json", message: "Cuerpo JSON inválido." },
@@ -364,10 +372,24 @@ export async function handlePatchWorkTask(
     );
   }
 
-  const row = await updateWorkTaskStatus(
+  if (body.assignee_user_id !== undefined) {
+    if (!manager) return errorResponse("forbiddenRole");
+    if (body.assignee_user_id !== null && typeof body.assignee_user_id !== "string") {
+      return Response.json(
+        { error: "invalid_payload", message: "Asignado inválido." },
+        { status: 400 },
+      );
+    }
+  }
+
+  const row = await updateWorkTask(
     ctxOrErr,
     taskId,
-    body.status as (typeof statuses)[number],
+    {
+      status: body.status as (typeof statuses)[number],
+      ...(body.assignee_user_id !== undefined ? { assigneeUserId: body.assignee_user_id } : {}),
+    },
+    { ownOnly: !manager },
   );
   if (!row) {
     return Response.json(

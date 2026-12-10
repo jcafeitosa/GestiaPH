@@ -54,7 +54,10 @@ export const platformRoleGrants = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.role] }),
-    check("platform_role_grant_role_check", sql`${t.role} in ('platform_operator')`),
+    check(
+      "platform_role_grant_role_check",
+      sql`${t.role} in ('platform_operator', 'platform_support', 'platform_finance', 'platform_compliance')`,
+    ),
     pgPolicy("platform_role_grant_self_select", {
       as: "permissive",
       for: "select",
@@ -194,6 +197,8 @@ export const persons = pgTable(
     countryCode: char("country_code", { length: 2 }).notNull(),
     documentType: text("document_type").notNull(),
     documentNumber: text("document_number").notNull(),
+    /** Link to the Better Auth user of this resident (M65 §2). Set on invitation acceptance; null until then. */
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
     fullName: text("full_name").notNull(),
     email: text("email"),
     phone: text("phone"),
@@ -207,6 +212,8 @@ export const persons = pgTable(
       t.documentNumber,
     ),
     unique("person_id_coproperty_unique").on(t.id, t.copropertyId),
+    // One person row per user inside a coproperty. Null (no link yet) is not constrained.
+    unique("person_coproperty_user_unique").on(t.copropertyId, t.userId),
     copropertyIsolation("person_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -619,6 +626,8 @@ export const workTask = pgTable(
     sourceType: text("source_type").notNull(),
     sourceId: text("source_id"),
     dueAt: timestamp("due_at", { withTimezone: true }),
+    // Migration 0030. Staff may update only the tasks assigned to it (CEO decision 2026-12-10).
+    assigneeUserId: text("assignee_user_id"),
   },
   (t) => [
     primaryKey({ columns: [t.copropertyId, t.id] }),
@@ -714,3 +723,49 @@ export type Person = typeof persons.$inferSelect;
 export type MembershipInvitation = typeof membershipInvitations.$inferSelect;
 
 export * from "./auth-schema.ts";
+
+// M52-14: contactos de plantão por copropiedad (migración 0029). Solo admin_ph escribe; la API lo verifica.
+export const oncallContact = pgTable(
+  "oncall_contact",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    fullName: text("full_name").notNull(),
+    phone: text("phone").notNull(),
+    schedule: text("schedule").notNull(),
+    escalationOrder: integer("escalation_order").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("oncall_contact_order_unique").on(t.copropertyId, t.escalationOrder),
+    check("oncall_contact_name_check", sql`char_length(btrim(${t.fullName})) between 1 and 200`),
+    check("oncall_contact_phone_check", sql`char_length(btrim(${t.phone})) between 1 and 40`),
+    check("oncall_contact_schedule_check", sql`char_length(btrim(${t.schedule})) between 1 and 200`),
+    check("oncall_contact_order_check", sql`${t.escalationOrder} between 1 and 10`),
+    copropertyIsolation("oncall_contact_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const oncallContactAudit = pgTable(
+  "oncall_contact_audit",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    contactId: uuid("contact_id").notNull(),
+    action: text("action").notNull(),
+    actorUserId: text("actor_user_id").notNull(),
+    before: jsonb("before"),
+    after: jsonb("after"),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("oncall_contact_audit_coproperty_occurred_idx").on(t.copropertyId, t.occurredAt),
+    check("oncall_contact_audit_action_check", sql`${t.action} in ('create', 'update', 'delete')`),
+    copropertyIsolation("oncall_contact_audit_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();

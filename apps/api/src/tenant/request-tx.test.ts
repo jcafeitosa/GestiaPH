@@ -1,5 +1,6 @@
 // Per-request tenant transaction against a real Postgres (TEST_DATABASE_URL, migrations applied).
 // Skipped without TEST_DATABASE_URL.
+import { ownerTx } from "./owner-write.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { eq, sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
@@ -93,11 +94,13 @@ describe.skipIf(!enabled)("per-request tenant transaction (Postgres)", () => {
       { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
       { id: coW, managementCompanyId: mcId, displayName: "W", countryCode: "CO" },
     ]);
-    await db.insert(memberships).values([
+    for (const row of [
       { userId: userA, copropertyId: coA, managementCompanyId: mcId, roles: ["copropietario"] },
       { userId: userA, copropertyId: coW, managementCompanyId: mcId, roles: ["copropietario"] },
       { userId: userB, copropertyId: coB, managementCompanyId: mcId, roles: ["copropietario"] },
-    ]);
+    ]) {
+      await ownerTx(row.copropertyId, (tx) => tx.insert(memberships).values(row));
+    }
   });
 
   afterAll(async () => {

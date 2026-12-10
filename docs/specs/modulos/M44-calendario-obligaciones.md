@@ -1,5 +1,7 @@
 # M44 Calendario de obligaciones regulatorias
 
+> Resoluções jurídicas **provisórias** (não é parecer): `docs/programa/resolucoes-juridicas-provisorias-2026-12-10.md` (PA-xx por tema). Revisão do asesor pendente.
+
 Status de evidência: `parcial`. Listagem de obrigações persistida em Postgres (migration `apps/api/db/migrations/0013_operations_tenant_tables.sql`, tabela `obligation` com RLS por `coproperty_id`; acesso via `apps/api/src/modules/operations/store.ts` em transação de tenant; isolamento coberto por `apps/api/src/modules/operations/tenant-isolation.test.ts`, verificado em Postgres limpo em 2026-12-09: 286 pass, 0 fail). Seed de desenvolvimento em `seedOperationsFixtures`. Sem as regras de negócio da spec: ver seções 4 e 9.
 Preparação: `bloqueado` (G-TENANT, G-LEGAL-COMMS-HORARIO, G-OBS-DASHBOARD; D-1, D-4 e D-7 pendentes CEO; D-3, D-6 e Q-1 pendentes asesor).
 Épica: E5 ext. · Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (linha 80) · Prioridade: P2
@@ -18,7 +20,7 @@ Fontes de produto: [modulo-calendario-obligaciones-regulatorias.md](../../produc
 | Gate | Estado (`critico-consolidado.md`) | Efeito neste módulo | Evidência |
 | --- | --- | --- | --- |
 | G-OBLIGATIONS-CAL | `doc cumplido` (`:49`) | Documento de produto aceito; GA exige calendário unificado | [modulo-calendario-obligaciones-regulatorias.md](../../product/modulo-calendario-obligaciones-regulatorias.md) |
-| G-TENANT | `abierto` (`:25`); `abierto` na tabela de hitos (`:327`) | Isolamento de obrigações por tenant | `.github/workflows/ci.yml:63` |
+| G-TENANT | `en progreso` (`:25`); `abierto` na tabela de hitos (`:327`) | Isolamento de obrigações por tenant | `.github/workflows/ci.yml:63` |
 | G-LEGAL-COMMS-HORARIO | `abierto` (`:77`) | Lembretes e franja de contato (Ley 2300) bloqueados | `critico-consolidado.md:77` |
 | G-COMPLIANCE-AUDIT | `en progreso` (`:79`) | Fechamento com trilha append-only | `critico-consolidado.md:79` |
 | G-OBS-DASHBOARD | `abierto` (`:54`) | PII em log bloqueia GA de painel | `critico-consolidado.md:54` |
@@ -52,8 +54,8 @@ Papel `director` aparece na matriz porque é o papel de M52 que não tem leitura
 - **RN-1** Calendário é organizador, não substitui inspeção SST nem parecer do revisor fiscal (`modulo-calendario-obligaciones-regulatorias.md`).
 - **RN-2** Fechamento exige `evidence_document_id` (M16). Sem evidência, o estado não muda para `cumplida`.
 - **RN-3** Quando `council_signature_required = true`, o fechamento exige assinatura do consejo via M36; assinatura jurídica depende de G-LEGAL-ESIGN (`:50`).
-- **RN-4** Datas legais entram por catálogo validado por asesor; o sistema não calcula prazo legal (`[PENDENTE-ASESOR]`, Q-1).
-- **RN-5** Lembrete padrão antes do vencimento: número de dias `[PENDENTE-ASESOR]` (Q-2). Envio só dentro da franja que o asesor definir (G-LEGAL-COMMS-HORARIO).
+- **RN-4** Datas legais entram por catálogo validado por asesor; o sistema não calcula prazo legal (`[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`, Q-1).
+- **RN-5** Lembrete padrão antes do vencimento: número de dias `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Q-2). Envio só dentro da franja que o asesor definir (G-LEGAL-COMMS-HORARIO).
 - **RN-6** Obrigação de seguro nasce de apólice vencida (M26); a origem é registrada em `source_ref` para evitar duplicidade (T-6).
 - **RN-7** Agente pode criar proposta de obrigação e lembrete, mas não fecha obrigação (ADR-019 §3; M53 RN-12).
 - **RN-8** Obrigação carrega `country_code`; `CO` é o único valor aceito nesta spec (Jurisdição).
@@ -102,7 +104,7 @@ Só nomes planejados. Existência real: somente o fixture `ObligationRecord`.
 
 ## 8. Requisitos não funcionais
 
-- **Retenção:** obrigações e evidências pelo prazo de guarda do tenant; `[PENDENTE-ASESOR]` (Q-3).
+- **Retenção:** obrigações e evidências pelo prazo de guarda do tenant; `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Q-3).
 - **Auditoria:** cada criação, anexo e fechamento gera linha em M34 `audit_log` append-only (M53 RN-16/RN-17).
 - **Fuso:** `America/Bogota` para `due_date` e exibição de lembretes.
 - **Locale:** es-CO para títulos e mensagens ao usuário (chave `calendario` em `apps/web/src/locales/es-CO.ts:51`).
@@ -114,7 +116,7 @@ Só nomes planejados. Existência real: somente o fixture `ObligationRecord`.
 - **Específico Colômbia:** Ley 675 (administração e consejo), Ley 2300 (horário de contato), obrigações DIAN (exógena, etc.), obrigações SST, `America/Bogota`.
 - **Reaproveitável:** modelo de obrigação com responsável, evidência, assinatura do órgão e trilha de fechamento.
 - **Variável por país:** catálogo de obrigações, autoridade fiscal, prazos, franja de contato, documento de cobrança. Nenhum catálogo é universal.
-- **Dados de residentes de outros países:** `[PENDENTE-ASESOR]` por país.
+- **Dados de residentes de outros países:** `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` por país.
 - **Brasil:** fora do sistema (D-O1).
 - **País via pacote:** [ADR-017](../../architecture/adr/ADR-017-external-services-mcp-adapters.md); [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 
@@ -126,7 +128,7 @@ Só nomes planejados. Existência real: somente o fixture `ObligationRecord`.
 | Handler com RBAC | `apps/api/src/modules/operations/handlers.ts:30-44` (`forbiddenRole` em `:43`) | real |
 | Contrato Zod | `packages/contracts/src/operations.ts:3-12` | real |
 | Obrigações persistidas | `apps/api/src/db/schema.ts:527`, `apps/api/src/modules/operations/store.ts:18`, `:212` | `parcial` |
-| Página web | `apps/web/src/App.tsx:64` (`/consejo/calendario`); `apps/web/src/pages/ConsejoCalendarioPage.tsx` | real (fixture de dados) |
+| Página web | `apps/web/src/App.tsx` (`/consejo/calendario`); `apps/web/src/pages/ConsejoCalendarioPage.tsx` | real (fixture de dados) |
 | Textos es-CO | `apps/web/src/locales/es-CO.ts:51-54` | real |
 | Tabela `obligations` | `apps/api/src/db/schema.ts` | inexistente |
 | Fechamento e evidência | — | inexistente |
@@ -154,11 +156,11 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | SA | Origem por `source_ref` e fechamento por evento | Condição: outbox (seção 7) |
 | DP | Evidência pode conter dado pessoal de funcionário | Condição: M16 aplica retenção (Q-3) |
 | CPO | Calendário compartilhado reduz esquecimento | Condição: filtro por área e por responsável |
-| CFO | Obrigação DIAN tem consequência financeira | Condição: CFO define quais áreas entram (`[PENDENTE-ASESOR]`) |
+| CFO | Obrigação DIAN tem consequência financeira | Condição: CFO define quais áreas entram (`[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`) |
 | COO | Responsável por obrigação precisa de papel nomeado | Condição: `owner_role` obrigatório (RN-2) |
 | CMO | `[INFERÊNCIA]` sem impacto comercial direto | Motivo: módulo de conformidade interna |
 | CHRO | Sem impacto: cargos de equipe são de M52 | Motivo: M52 define cargos; M44 só referencia |
-| CCO | `[INFERÊNCIA]` lembrete a residente pode gerar reclamação | Condição: lembrete só a administração (`[PENDENTE-ASESOR]`) |
+| CCO | `[INFERÊNCIA]` lembrete a residente pode gerar reclamação | Condição: lembrete só a administração (`[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`) |
 | CCS | Administradora precisa de alerta antes do vencimento | Condição: RN-5 com franja |
 | CSO | Evidência tem dado pessoal e deve ter controle de acesso | Condição: RLS e trilha (M34) |
 | Legal | Calendário não substitui parecer; prazos e franja por asesor | Condição: Q-1, Q-2; sem parecer |
@@ -170,7 +172,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | --- | --- | --- | --- |
 | D-1 | Quem fecha obrigação: admin_ph; consejo quando assinatura | `modulo-calendario-obligaciones-regulatorias.md` | `aceita` (CEO, 2026-12-10): `admin_ph` e consejo (quando a obrigação exige assinatura) |
 | D-2 | Calendário não substitui inspeção SST nem revisor fiscal | `modulo-calendario-obligaciones-regulatorias.md` | aceita |
-| D-3 | Lembrete antes do vencimento com número de dias por asesor | `[PENDENTE-ASESOR]` | pendente asesor · **Delegada 2026-12-10:** lista configurável de dias por tipo; padrão um aviso 7 dias antes (padrão do sistema, não exigência legal verificada) ([detalhe](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) |
+| D-3 | Lembrete antes do vencimento com número de dias por asesor | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` | pendente asesor · **Delegada 2026-12-10:** lista configurável de dias por tipo; padrão um aviso 7 dias antes (padrão do sistema, não exigência legal verificada) ([detalhe](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) |
 | D-4 | Leitura por `from`/`to` e inclusão de `director` no papel | doc vs `operations/handlers.ts:30-44` | `aceita` (CEO, 2026-12-10): filtro `from`/`to` e papel `director` |
 | D-5 | Estados `pendiente`, `vencida`, `cumplida` (doc aceito; a tabela `obligation` não tem status) | doc vs `apps/api/src/db/schema.ts:527` | aceita (M44-5 alinha) |
 | D-6 | Cálculo automático de prazos legais fora do sistema (RN-4) | `modulo-calendario-obligaciones-regulatorias.md`; C-1 | `pendente asesor` (Q-1) · **Delegada 2026-12-10:** o sistema só registra a data informada e não calcula prazo legal; mostra aviso de que não substitui assessoria ([detalhe](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) |

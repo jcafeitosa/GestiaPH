@@ -53,7 +53,7 @@ Receitas M49–M51: não aplica. Cobrança ou locação ficam em M8 e M51 com ma
 | G-IA | `abierto` (`:90`; `:35` diz `en progreso`) | Bloqueia AOS-03 e AOS-04 (IA-02+) | `critico-consolidado.md:35`, `:90` |
 | G-AGENT-OPS | `en progreso` | Bloqueia cargos e supervisão de agente (RN-1, RN-2) | `critico-consolidado.md:74` |
 | G-PLATFORM-ADMIN | `abierto` | Bloqueia painel L0 (AOS-07, M42-7) | `critico-consolidado.md:63` |
-| G-TENANT | `abierto` | Bloqueia RLS por `coproperty_id` e kill switch por tenant | `critico-consolidado.md:21`, `:109`, `:127`, `:327` |
+| G-TENANT | `en progreso` | Bloqueia RLS por `coproperty_id` e kill switch por tenant | `critico-consolidado.md:21`, `:109`, `:127`, `:327` |
 | M52 D-16 | `pendente CEO` + CHRO + Legal + CTO | Modelo "agente como colaborador" é proposta, não accepted | `M52-equipo-operativo.md` (D-16) |
 | M52 D-14 / D-15 / D-17 | pendentes | Dono de `ApprovalRequest`, umbrales, roles de agente | `M52-equipo-operativo.md` (D-14, D-15, D-17) |
 | ADR-021 | `accepted` no front-matter; pendências no corpo | Canal de fork (via B) não pode virar GAOS sem decisão (D-6) | `docs/architecture/adr/ADR-021-fork-openbot-servidor-contenedor.md` |
@@ -161,7 +161,7 @@ RLS por `coproperty_id` ou `management_company_id` (G-TENANT). Tabelas append-on
 ## 6. API e contratos
 
 Existente (canal de integração, não GAOS):
-- `POST|GET /v1/agents/mcp` (`apps/api/src/app.ts:200-201`), servidor `gestiaph-mcp` (`apps/api/src/integrations/agents/constants.ts:14`).
+- `POST|GET /v1/agents/mcp` (`apps/api/src/app.ts:200-201`), servidor `gestiaph-mcp` (`apps/api/src/integrations/agents/constants.ts`, `MCP_SERVER_NAME`).
 - `POST /v1/agents/tool/:toolId` (`app.ts:205`).
 - `POST /v1/agents/oauth/authorize|token|register` (`app.ts:202-204`) respondem `handleOAuthNotReady` (OAuth não pronto).
 - Tools permitidos (`apps/api/src/integrations/openbot/tools.ts:73-79`): `gestiaph_list_coproperties`, `gestiaph_list_pqrs_open`, `gestiaph_portfolio_summary`, `gestiaph_draft_pqrs_reply`, `gestiaph_open_portal_pin`. Coincidem em parte com o doc (`list_pqrs_open`, `draft_pqrs_reply`). Não há `portfolio_delinquency_summary`, `create_communication_draft` nem `trigger_niif_pack`.
