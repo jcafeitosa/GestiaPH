@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./ai": "./src/ai.ts",
     "./council": "./src/council.ts",
     "./governance": "./src/governance.ts",
     "./finance": "./src/finance.ts",

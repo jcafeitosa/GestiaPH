@@ -25,6 +25,12 @@ const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 // Tables that must hold rows in the fixtures, so the fail-closed check cannot pass vacuously.
 const FIXTURE_TABLES = ["pqrs", "reservation", "approval"] as const;
 
+// Tables whose policy deliberately exposes some rows without a tenant context. Only those rows are excluded from the
+// fail-closed counts; the rest of the table must still read as empty. kill_switch: global rows (coproperty_id null,
+// migration 0093) are visible to every tenant by design, and only the gestiaph_platform role writes them. The exclusion
+// applies to the app role without context only; the owner's unscoped check counts every row.
+const GLOBAL_ROW_PREDICATES: Record<string, string> = { kill_switch: "scope = 'global'" };
+
 type InventoryRow = { table_name: string; rls_enabled: boolean; policy_count: number };
 
 describe.skipIf(!DB_TESTS)("G-TENANT 1: every table with coproperty_id has RLS and a policy", () => {
@@ -106,6 +112,7 @@ describe.skipIf(!DB_TESTS)("G-TENANT 3: without tenant context, the RLS role rea
       console.warn("[G-TENANT] connection role is a superuser: FORCE RLS does not apply to it, unscoped check skipped");
     } else {
       const unscopedOwner = new Map<string, number>();
+      // No global-row exclusion here: the owner (no role switch, no context) must see zero rows in every table.
       for (const table of tables) unscopedOwner.set(table, await countRows(db, table));
       const ownerLeaks = tables.filter((table) => (unscopedOwner.get(table) ?? 0) !== 0);
       if (ownerLeaks.length > 0) {
@@ -134,7 +141,7 @@ describe.skipIf(!DB_TESTS)("G-TENANT 3: without tenant context, the RLS role rea
           table,
           await db.transaction(async (tx) => {
             await enterUserContext(tx, DEV_USER_ALPHA);
-            return countRows(tx, table);
+            return countRows(tx, table, true);
           }),
         );
       } catch (err) {
@@ -317,8 +324,10 @@ async function tenantTableInventory(): Promise<InventoryRow[]> {
   return rows as InventoryRow[];
 }
 
-async function countRows(q: Queryable, table: string): Promise<number> {
-  const [row] = await q.execute<{ n: number }>(sql`select count(*)::int as n from ${sql.identifier(table)}`);
+async function countRows(q: Queryable, table: string, excludeGlobal = false): Promise<number> {
+  const predicate = excludeGlobal && GLOBAL_ROW_PREDICATES[table] ? sql.raw(GLOBAL_ROW_PREDICATES[table]) : null;
+  const where = predicate ? sql` where not (${predicate})` : sql``;
+  const [row] = await q.execute<{ n: number }>(sql`select count(*)::int as n from ${sql.identifier(table)}${where}`);
   return row?.n ?? 0;
 }
 

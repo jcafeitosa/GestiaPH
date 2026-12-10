@@ -330,6 +330,13 @@
       "when": 1798001500000,
       "tag": "0052_wifi_nas_device",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798005600000,
+      "tag": "0093_m42_agent_os_core",
+      "breakpoints": true
     }
   ]
 }

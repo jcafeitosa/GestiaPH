@@ -26,6 +26,14 @@ CREATE ROLE gestiaph_owner LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD :'owner_passwo
 -- 3. Membership with INHERIT and SET. Re-granting upgrades an existing membership (set_option = false from CREATE ROLE).
 GRANT gestiaph_app TO gestiaph_owner WITH INHERIT TRUE, SET TRUE;
 
+-- 3b. Platform role for global kill_switch writes (migration 0093). NOLOGIN. The owner gets it with INHERIT FALSE, so it
+-- must SET ROLE explicitly; a plain owner connection does not write global rows. gestiaph_app is not a member.
+SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'gestiaph_platform') AS platform_missing \gset
+\if :platform_missing
+CREATE ROLE gestiaph_platform NOLOGIN;
+\endif
+GRANT gestiaph_platform TO gestiaph_owner WITH INHERIT FALSE, SET TRUE;
+
 -- 4. The owner owns the database and the public schema, so migrations can ALTER the tables they create.
 ALTER DATABASE :"dbname" OWNER TO gestiaph_owner;
 ALTER SCHEMA public OWNER TO gestiaph_owner;

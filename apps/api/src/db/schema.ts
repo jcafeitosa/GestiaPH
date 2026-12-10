@@ -1124,3 +1124,255 @@ export const wifiNasDevice = pgTable(
     copropertyIsolation("wifi_nas_device_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
+
+// ---- M42 Agent OS core (migration 0093; PR2): mandates, runs, tool calls, approvals, kill switch.
+// Rules: tool_calls is append-only (triggers on UPDATE, DELETE and TRUNCATE; no grant beyond SELECT and INSERT);
+// ai_runs and approval_requests and kill_switch change only granted columns, through transition triggers; no table
+// grants DELETE to the app role. Money: value_limit_minor is COP minor unit; cost_micro_usd is micro-USD (bigint).
+// No free text in tool_calls: only hashes and identifiers.
+
+// Mandate approved by the coproperty for an agent: which modules and tools, and up to what value (COP minor unit).
+export const agentMandates = pgTable(
+  "agent_mandates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    agentId: uuid("agent_id").notNull(),
+    modules: text("modules").array().notNull(),
+    tools: text("tools").array().notNull(),
+    valueLimitMinor: bigint("value_limit_minor", { mode: "number" }).notNull(),
+    approvedTextRef: text("approved_text_ref").notNull(),
+    status: text("status").notNull().default("active"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("agent_mandates_coproperty_id_id_unique").on(t.copropertyId, t.id),
+    uniqueIndex("agent_mandates_active_agent_unique")
+      .on(t.agentId, t.copropertyId)
+      .where(sql`${t.status} = 'active'`),
+    check("agent_mandates_status_check", sql`${t.status} in ('active', 'suspended', 'revoked')`),
+    check("agent_mandates_value_limit_check", sql`${t.valueLimitMinor} >= 0`),
+    copropertyIsolation("agent_mandates_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// One agent run under a mandate. ended_at is set only in terminal states, and every terminal state has it. Transitions
+// are enforced by trigger ai_runs_guard_update (table ai_run_transition_allowed, same map as RUN_TRANSITIONS).
+export const aiRuns = pgTable(
+  "ai_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    mandateId: uuid("mandate_id").notNull(),
+    agentId: uuid("agent_id").notNull(),
+    moduleCode: text("module_code").notNull(),
+    status: text("status").notNull().default("queued"),
+    // micro-USD (1e-6 USD), not COP: the provider bill is in USD.
+    costMicroUsd: bigint("cost_micro_usd", { mode: "number" }).notNull().default(0),
+    idempotencyKey: text("idempotency_key").notNull(),
+    purposeCode: text("purpose_code").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("ai_runs_coproperty_id_id_unique").on(t.copropertyId, t.id),
+    unique("ai_runs_idempotency_unique").on(t.copropertyId, t.idempotencyKey),
+    foreignKey({
+      name: "ai_runs_mandate_fk",
+      columns: [t.copropertyId, t.mandateId],
+      foreignColumns: [agentMandates.copropertyId, agentMandates.id],
+    }).onDelete("restrict"),
+    check("ai_runs_module_code_check", sql`${t.moduleCode} ~ '^[a-z][a-z_]{1,39}$'`),
+    check(
+      "ai_runs_status_check",
+      sql`${t.status} in ('queued', 'running', 'awaiting_approval', 'paused', 'completed', 'failed', 'cancelled', 'killed')`,
+    ),
+    check("ai_runs_cost_check", sql`${t.costMicroUsd} >= 0`),
+    check("ai_runs_purpose_check", sql`${t.purposeCode} ~ '^[a-z][a-z_]{1,63}$'`),
+    check("ai_runs_idempotency_check", sql`char_length(${t.idempotencyKey}) between 8 and 128`),
+    check(
+      "ai_runs_ended_only_terminal_check",
+      sql`${t.endedAt} is null or ${t.status} in ('completed', 'failed', 'cancelled', 'killed')`,
+    ),
+    check(
+      "ai_runs_terminal_has_ended_check",
+      sql`${t.status} not in ('completed', 'failed', 'cancelled', 'killed') or ${t.endedAt} is not null`,
+    ),
+    copropertyIsolation("ai_runs_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Record of each tool call, chained by hash. seq = 1 is the genesis link: prev_hash is NULL there and set afterwards
+// (CHECK tool_calls_genesis_check). hash covers ai_run_id, seq, tool_id, risk_class, input_hash, output_hash, prev_hash.
+// Append-only: the app role has SELECT and INSERT; triggers reject UPDATE, DELETE and TRUNCATE (event_store, 0004).
+export const toolCalls = pgTable(
+  "tool_calls",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    aiRunId: uuid("ai_run_id").notNull(),
+    seq: integer("seq").notNull(),
+    toolId: text("tool_id").notNull(),
+    riskClass: text("risk_class").notNull(),
+    inputHash: text("input_hash").notNull(),
+    outputHash: text("output_hash").notNull(),
+    prevHash: text("prev_hash"),
+    hash: text("hash").notNull(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "tool_calls_ai_run_fk",
+      columns: [t.copropertyId, t.aiRunId],
+      foreignColumns: [aiRuns.copropertyId, aiRuns.id],
+    }).onDelete("restrict"),
+    unique("tool_calls_coproperty_id_id_unique").on(t.copropertyId, t.id),
+    unique("tool_calls_run_seq_unique").on(t.aiRunId, t.seq),
+    unique("tool_calls_run_idempotency_unique").on(t.aiRunId, t.idempotencyKey),
+    check("tool_calls_seq_check", sql`${t.seq} >= 1`),
+    check("tool_calls_genesis_check", sql`(${t.seq} = 1) = (${t.prevHash} is null)`),
+    check("tool_calls_risk_class_check", sql`${t.riskClass} in ('read', 'draft', 'write', 'escalate')`),
+    check("tool_calls_tool_id_check", sql`char_length(${t.toolId}) between 1 and 80 and ${t.toolId} ~ '^[a-z][a-z0-9_.]*$'`),
+    check("tool_calls_input_hash_check", sql`${t.inputHash} ~ '^[0-9a-f]{64}$'`),
+    check("tool_calls_output_hash_check", sql`${t.outputHash} ~ '^[0-9a-f]{64}$'`),
+    check("tool_calls_prev_hash_check", sql`${t.prevHash} is null or ${t.prevHash} ~ '^[0-9a-f]{64}$'`),
+    check("tool_calls_hash_check", sql`${t.hash} ~ '^[0-9a-f]{64}$'`),
+    check("tool_calls_idempotency_check", sql`char_length(${t.idempotencyKey}) between 8 and 128`),
+    copropertyIsolation("tool_calls_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Human approval of a risky tool call. Starts pending; trigger approval_requests_guard allows only
+// pending -> approved | rejected | expired, and the decided row is immutable. Decided (approved/rejected) iff
+// decided_by_user_id is set. The M42 spec (RN-9) only forbids an agent from deciding; it does not require the decider
+// to differ from owner_user_id, so only "decided_by_user_id not null when decided" is enforced here.
+export const approvalRequests = pgTable(
+  "approval_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    aiRunId: uuid("ai_run_id").notNull(),
+    toolCallId: uuid("tool_call_id").notNull(),
+    requestedByAgentId: uuid("requested_by_agent_id").notNull(),
+    ownerUserId: text("owner_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    reasonCode: text("reason_code").notNull(),
+    status: text("status").notNull().default("pending"),
+    dueAt: timestamp("due_at", { withTimezone: true }).notNull(),
+    decidedByUserId: text("decided_by_user_id").references(() => user.id, { onDelete: "restrict" }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "approval_requests_ai_run_fk",
+      columns: [t.copropertyId, t.aiRunId],
+      foreignColumns: [aiRuns.copropertyId, aiRuns.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "approval_requests_tool_call_fk",
+      columns: [t.copropertyId, t.toolCallId],
+      foreignColumns: [toolCalls.copropertyId, toolCalls.id],
+    }).onDelete("restrict"),
+    unique("approval_requests_coproperty_id_id_unique").on(t.copropertyId, t.id),
+    unique("approval_requests_tool_call_unique").on(t.copropertyId, t.toolCallId),
+    check("approval_requests_reason_code_check", sql`${t.reasonCode} ~ '^[a-z][a-z0-9_]{2,63}$'`),
+    check("approval_requests_status_check", sql`${t.status} in ('pending', 'approved', 'rejected', 'expired')`),
+    check(
+      "approval_requests_decided_by_check",
+      sql`(${t.decidedByUserId} is not null) = (${t.status} in ('approved', 'rejected'))`,
+    ),
+    check(
+      "approval_requests_decided_at_check",
+      sql`(${t.decidedAt} is not null) = (${t.decidedByUserId} is not null)`,
+    ),
+    copropertyIsolation("approval_requests_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Kill switch. Vocabulary: state 'active' (M53 "on") or 'released' (M53 "off"). Scope is global (coproperty_id null),
+// tenant, module or agent. Only active -> released is allowed (trigger kill_switch_guard), and it needs an approved
+// ApprovalRequest of the same coproperty (composite FK). Global rows are readable by every tenant and written only by
+// the gestiaph_platform role; a global switch cannot be released yet (see the migration header).
+export const killSwitch = pgTable(
+  "kill_switch",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    scope: text("scope").notNull(),
+    copropertyId: uuid("coproperty_id").references(() => coproperties.id, { onDelete: "restrict" }),
+    moduleCode: text("module_code"),
+    agentId: uuid("agent_id"),
+    state: text("state").notNull().default("active"),
+    reasonCode: text("reason_code").notNull(),
+    activatedBy: text("activated_by")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    activatedAt: timestamp("activated_at", { withTimezone: true }).defaultNow().notNull(),
+    releasedBy: text("released_by").references(() => user.id, { onDelete: "restrict" }),
+    releasedAt: timestamp("released_at", { withTimezone: true }),
+    releaseApprovalRequestId: uuid("release_approval_request_id"),
+  },
+  (t) => [
+    foreignKey({
+      name: "kill_switch_release_approval_fk",
+      columns: [t.copropertyId, t.releaseApprovalRequestId],
+      foreignColumns: [approvalRequests.copropertyId, approvalRequests.id],
+    }).onDelete("restrict"),
+    uniqueIndex("kill_switch_active_target_unique")
+      .on(
+        t.scope,
+        sql`coalesce(${t.copropertyId}, '00000000-0000-0000-0000-000000000000'::uuid)`,
+        sql`coalesce(${t.moduleCode}, '')`,
+        sql`coalesce(${t.agentId}, '00000000-0000-0000-0000-000000000000'::uuid)`,
+      )
+      .where(sql`${t.state} = 'active'`),
+    check("kill_switch_scope_check", sql`${t.scope} in ('global', 'tenant', 'module', 'agent')`),
+    check("kill_switch_state_check", sql`${t.state} in ('active', 'released')`),
+    check(
+      "kill_switch_target_check",
+      sql`(${t.scope} = 'global' and ${t.copropertyId} is null and ${t.moduleCode} is null and ${t.agentId} is null)
+        or (${t.scope} = 'tenant' and ${t.copropertyId} is not null and ${t.moduleCode} is null and ${t.agentId} is null)
+        or (${t.scope} = 'module' and ${t.copropertyId} is not null and ${t.moduleCode} is not null and ${t.agentId} is null)
+        or (${t.scope} = 'agent' and ${t.copropertyId} is not null and ${t.moduleCode} is null and ${t.agentId} is not null)`,
+    ),
+    check("kill_switch_module_code_check", sql`${t.moduleCode} is null or ${t.moduleCode} ~ '^[a-z][a-z_]{1,39}$'`),
+    check("kill_switch_reason_check", sql`${t.reasonCode} ~ '^[a-z][a-z0-9_]{2,63}$'`),
+    check(
+      "kill_switch_release_check",
+      sql`(${t.state} = 'active' and ${t.releasedAt} is null and ${t.releasedBy} is null and ${t.releaseApprovalRequestId} is null)
+        or (${t.state} = 'released' and ${t.copropertyId} is not null and ${t.releasedAt} is not null
+            and ${t.releasedBy} is not null and ${t.releaseApprovalRequestId} is not null)`,
+    ),
+    pgPolicy("kill_switch_tenant_isolation", {
+      as: "permissive",
+      for: "all",
+      to: "public",
+      using: sql`${t.copropertyId} = ${currentCoproperty}`,
+      withCheck: sql`${t.copropertyId} = ${currentCoproperty}`,
+    }),
+    pgPolicy("kill_switch_global_read", {
+      as: "permissive",
+      for: "select",
+      to: "public",
+      using: sql`${t.scope} = 'global'`,
+    }),
+    pgPolicy("kill_switch_platform_write", {
+      as: "permissive",
+      for: "all",
+      to: "gestiaph_platform",
+      using: sql`${t.scope} = 'global'`,
+      withCheck: sql`${t.scope} = 'global'`,
+    }),
+  ],
+).enableRLS();
