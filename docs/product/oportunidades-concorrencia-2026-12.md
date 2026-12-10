@@ -3,7 +3,7 @@ title: Oportunidades de concorrência 2026-12 — síntese, ranking e specs prop
 status: draft
 locale: pt-BR (produto em es-CO)
 date: 2026-12-10
-owner: CEO (decisão), CPO (priorização), CFO e Legal (gates)
+owner: CEO delegado (decisão em 2026-12-10), CPO (priorização), CFO e Legal (gates)
 sources:
   - reanalisis-competencia-gaps-oportunidades-2026-12.md
   - competencia-ph-colombia.md
@@ -39,13 +39,13 @@ Lista completa de competidores e ficha: [cobertura-100-concorrentes.md](cobertur
 
 | Ranking | Proposta | Valor | Esforço | Gate | Módulo que estende |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [P-02 Cobranza compatible con Ley 2300](../specs/propostas/P-02-cobranza-ley-2300.md) | Alto: risco jurídico direto e argumento contra SmartPH | Médio | G-LEGAL-COBRANZA | M8, M22, M6 |
-| 2 | [P-01 Pagos y conciliación por Bre-B](../specs/propostas/P-01-bre-b-pagos-conciliacion.md) | Alto: medio que o residente pede e que 2 concorrentes declaram | Médio | G-PAY, G-FIN-RECON | M9, M35 |
-| 3 | [P-05 Parqueadero tarifado](../specs/propostas/P-05-parqueadero-tarifado.md) | Médio: ingreso direto | Baixo-médio | G-PAY, G-OPS | M3, M8 |
-| 4 | [P-04 Actas y convocatorias asistidas por IA](../specs/propostas/P-04-actas-asistidas-ia.md) | Médio: popular, mas dependente de revisão humana | Médio | G-IA, G-LEGAL-ASM | M10, M46, M19 |
-| 5 | [P-03 Score de morosidad explicable](../specs/propostas/P-03-score-morosidad.md) | Médio: útil só com histórico | Alto | G-OBS-DASHBOARD | M8, M14 |
+| 1 | [M54 Cobranza compatible con Ley 2300](../specs/propostas/M54-cobranza-ley-2300.md) | Alto: risco jurídico direto e argumento contra SmartPH | Médio | G-LEGAL-COBRANZA | M8, M22, M6 |
+| 2 | [M55 Pagos y conciliación por Bre-B](../specs/propostas/M55-bre-b-pagos-conciliacion.md) | Alto: medio que o residente pede e que 2 concorrentes declaram | Médio | G-PAY, G-FIN-RECON | M9, M35 |
+| 3 | [M56 Parqueadero tarifado](../specs/propostas/M56-parqueadero-tarifado.md) | Médio: ingreso direto | Baixo-médio | G-PAY, G-OPS | M3, M8 |
+| 4 | [M57 Actas y convocatorias asistidas por IA](../specs/propostas/M57-actas-asistidas-ia.md) | Médio: popular, mas dependente de revisão humana | Médio | G-IA, G-LEGAL-ASM | M10, M46, M19 |
+| 5 | [M58 Score de morosidad explicable](../specs/propostas/M58-score-morosidad.md) | Médio: útil só com histórico | Alto | G-OBS-DASHBOARD | M8, M14 |
 
-**Por que essa ordem:** P-02 vem primeiro porque é risco jurídico existente, não só oportunidade. P-01 vem em seguida porque tem valor claro e depende de uma verificação técnica barata (API Bre-B). P-03 fica por último porque não tem dado suficiente antes do piloto.
+**Por que essa ordem:** M54 vem primeiro porque é risco jurídico existente, não só oportunidade. M55 vem em seguida porque tem valor claro e depende de uma verificação técnica barata (API Bre-B). M58 fica por último porque não tem dado suficiente antes do piloto.
 
 ## 4. Ideias sem spec ainda (backlog)
 
@@ -61,16 +61,16 @@ Estas ideias vêm da análise de 2026-12-08 e não foram transformadas em spec n
 | N12 | Registro de chaves e cartões de proximidade | M3 | Sem módulo |
 | N13 | Propietario ausente e mandato de cobro ao arrendatário | M18 | Gap interno de censo |
 | N14 | Recaudo em efectivo por corresponsal (Efecty, Baloto) | M9 | Sem cobertura |
-| N10 | Painel multi-copropiedad para administradora com score | M28, M14 | Depende de P-03 |
+| N10 | Painel multi-copropiedad para administradora com score | M28, M14 | Depende de M58 |
 
 **Não construir nesta fase:** reconhecimento facial na portaria. Riscos de biometria e custo de consentimento superam o ganho. Ver [reanalisis §5](reanalisis-competencia-gaps-oportunidades-2026-12.md).
 
 ## 5. Perguntas que bloqueiam o próximo passo
 
-1. **CEO:** entram P-01 e P-02 no backlog de desenvolvimento? (D-1 de cada spec)
-2. **Asesor:** franjas, dias, frequência e canais de cobrança (Q-1 de P-02). Sem isso, P-02 não sai de `documentado`.
-3. **CTO:** Wompi ou outro procesador expõe Bre-B por API? (Q-1 de P-01)
-4. **CEO:** atribuir IDs de módulo para as propostas (M54+) ou mantê-las como `P-` até decisão.
+1. **CEO (decidido 2026-12-10):** M54 (Ley 2300) entra primeiro no backlog, depois M55 (Bre-B), M56, M57 e M58. Continuam `documentado` até o debate de 15 papéis.
+2. **Asesor:** franjas, dias, frequência e canais de cobrança (Q-1 de M54). Sem isso, M54 não sai de `documentado`.
+3. **CTO:** Wompi ou outro procesador expõe Bre-B por API? (Q-1 de M55)
+4. **CEO (decidido 2026-12-10):** IDs M54 a M58 atribuídos. Inclusão no catálogo fica para rodada própria.
 
 ## 6. O que não foi feito nesta rodada
 

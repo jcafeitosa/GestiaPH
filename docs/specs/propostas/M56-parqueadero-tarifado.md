@@ -1,4 +1,4 @@
-# P-05 Tarifa y cobro de parqueadero por tiempo: spec técnica (rascunho)
+# M56 Tarifa y cobro de parqueadero por tiempo: spec técnica (rascunho)
 
 Estado de preparação: `documentado` (rascunho). Não é `pronto`: debate de 15 papéis pendente e decisões `D-n` pendentes.
 Estado de evidência: `spec-only`.
@@ -77,7 +77,7 @@ Jurisdição: `CO`. Moneda COP en centavos. Valores de tarifa são decisão do c
 
 ## 7. Eventos
 
-- `parking.stay.closed` (produtor: P-05; consumidores: M8 cria cargo si autorizado; M37 auditoria).
+- `parking.stay.closed` (produtor: M56; consumidores: M8 cria cargo si autorizado; M37 auditoria).
 - `parking.stay.overdue` (produtor: job diário; consumidor: admin y portería).
 
 ## 8. Requisitos não funcionais
@@ -149,8 +149,8 @@ Decisões:
 
 | ID | Tarefa | Épica | Gate |
 | --- | --- | --- | --- |
-| P05-1 | Decidir D-1 a D-4 | — | CEO / asesor |
-| P05-2 | Tarifas por franja e estadias (T-1, T-6) | E1 | G-TENANT |
-| P05-3 | Registro de entrada/salida en M3 (T-4) | E1 | G-OPS |
-| P05-4 | Cargo a cartera con autorización (T-3, T-5) | E3 | G-PAY |
-| P05-5 | Isenção com motivo (T-2) | E1 | — |
+| M56-1 | Decidir D-1 a D-4 | — | CEO / asesor |
+| M56-2 | Tarifas por franja e estadias (T-1, T-6) | E1 | G-TENANT |
+| M56-3 | Registro de entrada/salida en M3 (T-4) | E1 | G-OPS |
+| M56-4 | Cargo a cartera con autorización (T-3, T-5) | E3 | G-PAY |
+| M56-5 | Isenção com motivo (T-2) | E1 | — |

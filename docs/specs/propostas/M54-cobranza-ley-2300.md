@@ -1,4 +1,4 @@
-# P-02 Cobranza compatible con Ley 2300: spec técnica (rascunho)
+# M54 Cobranza compatible con Ley 2300: spec técnica (rascunho)
 
 Estado de preparação: `documentado` (rascunho). Não é `pronto`: debate de 15 papéis pendente (seção 11) e decisões `D-n` pendentes de asesor e CEO.
 Estado de evidência: `spec-only`.
@@ -24,7 +24,7 @@ Entra:
 - Bloqueio automático de envio para deudor que informou acuerdo de pago, reclamo ou que solicitou no contactar (opt-out quando a lei o permitir, `[PENDENTE-ASESOR]`).
 - Relatório de evidência de cobrança para o conselho e para a administradora.
 
-Não entra: cálculo de intereses e topes de mora (M8 e asesor); cobrança judicial (M22); análise de score (P-03).
+Não entra: cálculo de intereses e topes de mora (M8 e asesor); cobrança judicial (M22); análise de score (M58).
 
 Público: admin PH, administradora (cobrança delegada), asesor jurídico (leitura de evidência), residente deudor (recebe comunicação, não configura).
 
@@ -161,16 +161,16 @@ Objeções do Crítico: C-1 (ver seção 11, linha Crítico).
 
 - Cobrança judicial e processos: M22 (sem recorte de fase; ver M22).
 - Cálculo de mora e topes: M8 e asesor.
-- Score de morosidade: P-03.
+- Score de morosidade: M58.
 - Outros países: fora do escopo desta fase (D-O1 e pacote de país futuro).
 
 ## 15. Backlog (proposto)
 
 | ID | Tarefa | Épica | Gate |
 | --- | --- | --- | --- |
-| P02-1 | Parecer asesor sobre D-1 a D-4 | — | G-LEGAL-COBRANZA |
-| P02-2 | Modelo de `collection_contact_rules` e seed CO em modo `pendiente` | E3 | G-TENANT |
-| P02-3 | Log append-only e testes T-3, T-7 | E3 | G-TENANT |
-| P02-4 | Motor de envio com fail closed (T-1, T-2) | E3 | G-LEGAL-COBRANZA |
-| P02-5 | Plantillas com aprovação e versão (T-5, T-6) | E6 | G-LEGAL-COBRANZA |
-| P02-6 | Relatório de evidência para conselho e asesor | E6 | G-OBS-DASHBOARD |
+| M54-1 | Parecer asesor sobre D-1 a D-4 | — | G-LEGAL-COBRANZA |
+| M54-2 | Modelo de `collection_contact_rules` e seed CO em modo `pendiente` | E3 | G-TENANT |
+| M54-3 | Log append-only e testes T-3, T-7 | E3 | G-TENANT |
+| M54-4 | Motor de envio com fail closed (T-1, T-2) | E3 | G-LEGAL-COBRANZA |
+| M54-5 | Plantillas com aprovação e versão (T-5, T-6) | E6 | G-LEGAL-COBRANZA |
+| M54-6 | Relatório de evidência para conselho e asesor | E6 | G-OBS-DASHBOARD |

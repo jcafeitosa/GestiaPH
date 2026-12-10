@@ -1,4 +1,4 @@
-# P-04 Redacción asistida de actas y convocatorias con revisión humana: spec técnica (rascunho)
+# M57 Redacción asistida de actas y convocatorias con revisión humana: spec técnica (rascunho)
 
 Estado de preparação: `documentado` (rascunho). Não é `pronto`: debate de 15 papéis pendente, decisões `D-n` pendentes de asesor e CEO.
 Estado de evidência: `spec-only`.
@@ -75,8 +75,8 @@ Restrição: `UNIQUE (draft_id, version)`. Aprovado não pode ser editado (trigg
 
 ## 7. Eventos
 
-- `minutes.draft.generated` (produtor: P-04; consumidor: M37 auditoria).
-- `minutes.draft.approved` (produtor: P-04; consumidores: M10, M36 para firma, M38 para arquivo no Drive do conjunto).
+- `minutes.draft.generated` (produtor: M57; consumidor: M37 auditoria).
+- `minutes.draft.approved` (produtor: M57; consumidores: M10, M36 para firma, M38 para arquivo no Drive do conjunto).
 
 ## 8. Requisitos não funcionais
 
@@ -149,8 +149,8 @@ Decisões:
 
 | ID | Tarefa | Épica | Gate |
 | --- | --- | --- | --- |
-| P04-1 | Parecer sobre D-3 y D-4 | — | G-LEGAL-ASM |
-| P04-2 | Política de IA e modelo (D-2) | — | G-IA |
-| P04-3 | Modelo de drafts e fontes, com imutabilidade (T-3) | E6 | G-TENANT |
-| P04-4 | Geração com mascaramento (T-4, T-5, T-6) | E6 | G-IA |
-| P04-5 | Fluxo de aprovação e bloqueio de publicação (T-1, T-2) | E6 | G-LEGAL-ASM |
+| M57-1 | Parecer sobre D-3 y D-4 | — | G-LEGAL-ASM |
+| M57-2 | Política de IA e modelo (D-2) | — | G-IA |
+| M57-3 | Modelo de drafts e fontes, com imutabilidade (T-3) | E6 | G-TENANT |
+| M57-4 | Geração com mascaramento (T-4, T-5, T-6) | E6 | G-IA |
+| M57-5 | Fluxo de aprovação e bloqueio de publicação (T-1, T-2) | E6 | G-LEGAL-ASM |

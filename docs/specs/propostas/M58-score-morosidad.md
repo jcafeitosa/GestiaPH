@@ -1,12 +1,12 @@
-# P-03 Score de morosidad explicable: spec técnica (rascunho)
+# M58 Score de morosidad explicable: spec técnica (rascunho)
 
 Estado de preparação: `documentado` (rascunho). Não é `pronto`: debate de 15 papéis pendente e decisões `D-n` pendentes.
 Estado de evidência: `spec-only`.
-Estende: M8 (cartera), M14 (dashboards ejecutivos). Relacionado com P-02 (cobranza) e M22.
+Estende: M8 (cartera), M14 (dashboards ejecutivos). Relacionado com M54 (cobranza) e M22.
 
 Gates:
 - G-OBS-DASHBOARD: `aberto`. Bloqueia painel de score.
-- G-LEGAL-COBRANZA: `aberto`. Priorização de cobro depende das regras de P-02.
+- G-LEGAL-COBRANZA: `aberto`. Priorização de cobro depende das regras de M54.
 - G-TENANT: `aberto`.
 - Pré-requisito de dados: histórico mínimo de 6 meses de cartera por unidad (CTO, análise de 2026-12-08).
 
@@ -34,7 +34,7 @@ Jurisdição: `CO`. Habeas data (Ley 1581 de 2012) e tratamiento de datos financ
 
 - Histórico insuficiente: sem 6 meses por unidad, o score não é calculado (estado `sin_historial`).
 - G-OBS-DASHBOARD e G-TENANT.
-- G-LEGAL-COBRANZA: priorização de cobro só depois de P-02 estar aprovado.
+- G-LEGAL-COBRANZA: priorização de cobro só depois de M54 estar aprovado.
 - Parecer de habeas data sobre perfilagem `[PENDENTE-ASESOR]`.
 
 ## 3. Atores e permissões
@@ -151,9 +151,9 @@ Decisões:
 
 | ID | Tarefa | Épica | Gate |
 | --- | --- | --- | --- |
-| P03-1 | Parecer habeas data (D-2) | — | asesor |
-| P03-2 | Auditoria de histórico disponível no piloto (Q-2) | — | G-TENANT |
-| P03-3 | Modelo, versões e fatores (T-3, T-5) | E5 | G-OBS-DASHBOARD |
-| P03-4 | Estado sin_historial e API (T-1) | E5 | G-TENANT |
-| P03-5 | Teste de viés e contrato de não-restrição (T-2) | E5 | G-OBS-DASHBOARD |
-| P03-6 | Revisão pelo residente (T-6) | E5 | asesor |
+| M58-1 | Parecer habeas data (D-2) | — | asesor |
+| M58-2 | Auditoria de histórico disponível no piloto (Q-2) | — | G-TENANT |
+| M58-3 | Modelo, versões e fatores (T-3, T-5) | E5 | G-OBS-DASHBOARD |
+| M58-4 | Estado sin_historial e API (T-1) | E5 | G-TENANT |
+| M58-5 | Teste de viés e contrato de não-restrição (T-2) | E5 | G-OBS-DASHBOARD |
+| M58-6 | Revisão pelo residente (T-6) | E5 | asesor |

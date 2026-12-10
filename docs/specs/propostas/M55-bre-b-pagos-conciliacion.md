@@ -1,4 +1,4 @@
-# P-01 Pagos y conciliación por Bre-B: spec técnica (rascunho)
+# M55 Pagos y conciliación por Bre-B: spec técnica (rascunho)
 
 Estado de preparação: `documentado` (rascunho). Não é `pronto`: debate de 15 papéis pendente e decisões `D-n` pendentes.
 Estado de evidência: `spec-only`.
@@ -80,8 +80,8 @@ Erros: `CHARGE_ALREADY_PAID`, `AMOUNT_EXCEEDS_BALANCE`, `INVALID_SIGNATURE`, `RE
 
 ## 7. Eventos
 
-- `payment.bre_b.settled` (produtor: P-01; consumidores: M8 para baixa de cargo, M35 para conciliación, M37 para auditoria). Entrega por outbox.
-- `reconciliation.item.queued` (produtor: P-01; consumidor: M35 y dashboard de contador).
+- `payment.bre_b.settled` (produtor: M55; consumidores: M8 para baixa de cargo, M35 para conciliación, M37 para auditoria). Entrega por outbox.
+- `reconciliation.item.queued` (produtor: M55; consumidor: M35 y dashboard de contador).
 
 ## 8. Requisitos não funcionais
 
@@ -158,8 +158,8 @@ Decisões:
 
 | ID | Tarefa | Épica | Gate |
 | --- | --- | --- | --- |
-| P01-1 | Confirmar API Bre-B no procesador (Q-1) | — | G-PAY |
-| P01-2 | Modelo de intents, settlements y cola | E3 | G-TENANT |
-| P01-3 | Webhook con assinatura e idempotência (T-2, T-5) | E3 | G-PAY |
-| P01-4 | Conciliação automática y cola manual (T-1) | E4 | G-FIN-RECON |
-| P01-5 | Llaves hasheadas y varredura de log (T-6) | E3 | G-TENANT |
+| M55-1 | Confirmar API Bre-B no procesador (Q-1) | — | G-PAY |
+| M55-2 | Modelo de intents, settlements y cola | E3 | G-TENANT |
+| M55-3 | Webhook con assinatura e idempotência (T-2, T-5) | E3 | G-PAY |
+| M55-4 | Conciliação automática y cola manual (T-1) | E4 | G-FIN-RECON |
+| M55-5 | Llaves hasheadas y varredura de log (T-6) | E3 | G-TENANT |
