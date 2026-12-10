@@ -293,6 +293,24 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH, Role.PORTERIA, Role.STAFF],
   },
 
+  // Edge video security (M71): zero-touch pairing
+  "POST /v1/edge/announce": {
+    access: "public",
+    tag: "security",
+    summary: "Announce an edge appliance and receive a pairing code",
+  },
+  "GET /v1/edge/announce/status": {
+    access: "public",
+    tag: "security",
+    summary: "Poll the pairing status of an announced edge appliance",
+  },
+  "POST /v1/seguridad/video/pairing/claim": {
+    access: "tenant",
+    tag: "security",
+    summary: "Claim an edge appliance with its pairing code",
+    roles: [Role.ADMIN_PH, Role.PORTERIA],
+  },
+
   // Wifi and RADIUS
   "GET /v1/wifi/credentials": {
     access: "tenant",
