@@ -10,6 +10,7 @@ import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID, DEV_USER
 import { ownerTx } from "../../tenant/owner-write.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { handleRadiusAuthorize } from "./radius-handlers.ts";
+import { radiusCopropertyLimiter, radiusUserLimiter } from "./rate-limit.ts";
 import { createNasDevice, rotateNasApiKey, type NasCredentials } from "./nas-service.ts";
 import { createResidentCredential } from "./service.ts";
 
@@ -57,6 +58,8 @@ describe.skipIf(!DB_TESTS)("RADIUS authorize: per-NAS keys bound to a coproperty
   });
 
   beforeEach(async () => {
+    radiusCopropertyLimiter.reset();
+    radiusUserLimiter.reset();
     for (const c of [DEV_COPROPERTY_A, DEV_COPROPERTY_B]) {
       await ownerTx(c, async (tx) => {
         await tx.delete(wifiCredential);
@@ -83,6 +86,19 @@ describe.skipIf(!DB_TESTS)("RADIUS authorize: per-NAS keys bound to a coproperty
 
   test("rejects a wrong resident password", async () => {
     expect((await authReq(DEV_COPROPERTY_A, nasA, { username: "alpha.casa", password: "wrong horse 42!" })).status).toBe(401);
+  });
+
+  test("guessing a resident password is rate limited per user, and the limit needs a valid NAS key", async () => {
+    const wrong = { username: "alpha.casa", password: "wrong horse 42!" };
+    for (let i = 0; i < 10; i++) expect((await authReq(DEV_COPROPERTY_A, nasA, wrong)).status).toBe(401);
+    const blocked = await authReq(DEV_COPROPERTY_A, nasA, wrong);
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers.get("retry-after")).not.toBeNull();
+    // A caller without a valid key cannot burn the user's budget for someone else.
+    radiusUserLimiter.reset();
+    const bad = { nasIdentifier: nasA.nasIdentifier, apiKey: "x".repeat(43) };
+    for (let i = 0; i < 12; i++) expect((await authReq(DEV_COPROPERTY_A, bad, wrong)).status).toBe(401);
+    expect((await authReq(DEV_COPROPERTY_A, nasA, { username: "alpha.casa", password: PASSWORD })).status).toBe(200);
   });
 
   test("a NAS key of copropiedad A is refused when presented on copropiedad B's URL", async () => {

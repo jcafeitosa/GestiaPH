@@ -1,11 +1,15 @@
 // Endpoint interno para rlm_rest de FreeRADIUS (M70 fatia 2). Cada NAS llama con su propia API key y su identificador,
 // dentro de la URL de su copropiedad. La rota solo es alcanzable desde la red interna (ver spec M70 sección 17).
+import { radiusCopropertyLimiter, radiusUserLimiter } from "./rate-limit.ts";
 import { authorizeResidentLogin } from "./radius-authorize.ts";
 import { authenticateNas, resolveCopropertyScope } from "./nas-service.ts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NAS_ID_RE = /^[A-Za-z0-9._-]{1,64}$/;
 const REJECT = () => Response.json({ control: { "Auth-Type": "Reject" } }, { status: 401 });
+
+const TOO_MANY = (retryAfter: number) =>
+  Response.json({ control: { "Auth-Type": "Reject" } }, { status: 429, headers: { "retry-after": String(retryAfter) } });
 
 function bearer(request: Request): string | null {
   const h = request.headers.get("authorization");
@@ -16,6 +20,7 @@ function bearer(request: Request): string | null {
 
 export async function handleRadiusAuthorize(request: Request, copropertyId: string): Promise<Response> {
   if (!UUID_RE.test(copropertyId)) return REJECT();
+  if (!radiusCopropertyLimiter.allow(copropertyId)) return TOO_MANY(radiusCopropertyLimiter.retryAfterSeconds(copropertyId));
   const nasIdentifier = request.headers.get("x-radius-nas") ?? "";
   const apiKey = bearer(request);
   if (!apiKey || !NAS_ID_RE.test(nasIdentifier)) return REJECT();
@@ -30,6 +35,10 @@ export async function handleRadiusAuthorize(request: Request, copropertyId: stri
   if (!scope) return REJECT();
   const nas = await authenticateNas({ copropertyId, managementCompanyId: scope.managementCompanyId, nasIdentifier, apiKey });
   if (!nas) return REJECT();
+
+  // Solo un NAS autenticado consume el límite por usuario: un tercero sin API key no puede bloquear a un residente.
+  const userKey = `${copropertyId}|${username.toLowerCase()}`;
+  if (!radiusUserLimiter.allow(userKey)) return TOO_MANY(radiusUserLimiter.retryAfterSeconds(userKey));
 
   const ok = await authorizeResidentLogin({ copropertyId, managementCompanyId: scope.managementCompanyId, username, password });
   if (!ok) return REJECT();
