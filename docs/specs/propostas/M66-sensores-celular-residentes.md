@@ -100,7 +100,12 @@ Regra de produto: sinal de celular é sempre **evidência de tendência** e nunc
 Modo opcional, desligado por default, ativado pelo residente dentro do condomínio.
 
 - **Android:** foreground service de microfone iniciado pelo residente em tela visível, com notificação persistente visível e botão de parar. Calcula nível em dB em janelas curtas. Só dispara evento quando o nível passa do limite configurado da copropiedad.
-- **iOS:** sem sentinela passiva. Opções honestas: (a) sessão ativa com o app em foreground e tela ligada, com aviso claro de que o monitoramento para ao bloquear; (b) modo `audio` em background só se o App Review aceitar a finalidade, o que não deve ser contado como premissa `[verificar]`. O produto não promete monitoramento contínuo no iOS.
+- **iOS (módulo Swift nativo `NoiseSentinel`, verificado em 2026-12-10):**
+  - **Modo A, sessão em foreground (aprovado para a fase 1b):** `AVAudioEngine` com `AVAudioSession` na categoria `playAndRecord`, ativado com o app em primeiro plano e a tela ligada, com indicador visível no app e aviso de que o monitoramento para ao sair. Mic do sistema mostra o indicador de uso.
+  - **Modo B, sessão em background com o modo `audio` (não aprovado; bloqueado até parecer da App Review):** a documentação da Apple diz que o `playAndRecord` continua com o modo `audio` ao ir para background, mas o modo é descrito para áudio tocado ou gravado como função principal. A Guideline 2.5.4 aceita background para "audio playback, VoIP, location..." e a diretriz de uso do modo pede economia de bateria. Medição contínua de dB para mapa de calor não se encaixa nesse propósito. Risco de rejeição alto. Interrupções (chamadas, Siri, outro áudio) não estão verificadas e tratam-se como fim da sessão.
+  - **Descartado:** `BGTaskScheduler` para sentinela. São tarefas agendadas pelo sistema, não fluxo contínuo de áudio.
+  - **Opcional, sem mudança de regra:** `SoundAnalysis` (classificação de sons no aparelho, a partir da entrada do microfone) pode rodar no Modo A e enviar só o rótulo e o nível, nunca o áudio.
+  - **Indicador de estado:** Live Activity pode mostrar "sentinela ativa", mas não captura áudio `[verificar]`.
 - **Evento enviado:** somente `{zona, minuto_bucket, nível_dB_arredondado, limite_da_copropiedad}`. Sem áudio, sem espectro, sem timestamp por amostra, sem identificador persistente de dispositivo (token rotacionado por janela, sem vínculo com a unidade).
 - **Triangulação:** o servidor só gera zona provável quando há ≥ N dispositivos independentes (proposta: N = 3) na mesma janela e zona. Peso por zona e, quando houver, por sinal BLE de beacon de área comum. **Limite técnico:** o nível medido indica onde o ruído é ouvido, não de onde vem. Sem RSSI confiável dentro de prédio, a triangulação é estimativa grosseira por zona.
 - **Heat map:** contagens por zona e hora passam por ruído diferencial (Laplace, sensibilidade 1 por dispositivo e janela), com orçamento de privacidade por dia (ε proposto = 1, `[validar com CTO]`) e piso de k (proposta: 5) antes de publicar.
@@ -245,6 +250,7 @@ Decisões tomadas pelo coordenador como CEO delegado (revogáveis por Julio):
 | D-M66-19 | PQRS só com consentimento do residente que reporta, e só com o dado dele. | Não usar dado de terceiros sem base. |
 | D-M66-20 | Sensores fixos de ruído via MQTT nos pontos de maior incidência, como complemento contínuo ao celular. | Cobertura confiável; viés do celular. |
 | D-M66-21 | Sensores fixos em elevadores (vibração, ruído agregado, temperatura da casa de máquinas, paradas agregadas) entram no roadmap como fase futura, após a fase 3. Aprovado por Julio em 2026-12-10. | Maior confiabilidade para manutenção; sem identificação de usuários. Revogável por Julio. |
+| D-M66-22 | Veredito sobre iOS em background (2026-12-10, pedido de Julio): módulo Swift nativo entra com Modo A (sessão em foreground). Modo B (background com modo `audio`) fica bloqueado até parecer de viabilidade da App Review, porque a finalidade não é áudio tocado e a Guideline 2.5.4 limita background a finalidades listadas. Revisão quando houver parecer. | Viabilidade técnica existe no SDK, mas risco de rejeição alto e sem precedente documentado. Revogável por Julio. |
 
 ---
 
