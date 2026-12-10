@@ -1,25 +1,322 @@
 ---
-const appUrl = import.meta.env.PUBLIC_APP_URL ?? "http://127.0.0.1:8080";
+// Copy under G-LEGAL-MKT review: do not publish until the legal review is approved.
+// The portal link must point at the real app. A development fallback here would reach
+// localhost from a public page, so production builds fail instead of guessing.
+const appUrl = import.meta.env.PUBLIC_APP_URL;
+if (import.meta.env.PROD && !appUrl) {
+  throw new Error("PUBLIC_APP_URL is required for the public site build.");
+}
+const portal = appUrl ?? "http://127.0.0.1:8080";
 ---
-<!doctype html>
-<html lang="es-CO">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>GestiaPH — Propiedad horizontal</title>
+    <title>GestiaPH — Administración de propiedad horizontal</title>
     <meta
       name="description"
-      content="Plataforma para copropiedades en Colombia. Portal para administradores, consejos y residentes."
+      content="Portería, PQRS con radicado, reservas, mantenimiento, aprobaciones del consejo y calendario de obligaciones para copropiedades en Colombia."
     />
+    <meta name="color-scheme" content="light dark" />
+    <style>
+      /* Tokens: paper and ink. Contrast measured against WCAG 2.2 (normal text ≥ 4.5:1). */
+      :root {
+        color-scheme: light dark;
+        --paper: light-dark(#faf8f3, #15140f);
+        --ink: light-dark(#1d1c19, #f1efe8);
+        --ink-muted: light-dark(#4f4c44, #c7c3b8);
+        --accent: light-dark(#1f4e79, #8db8e3);
+        --rule: light-dark(#d9d4c7, #3a372f);
+        --focus: light-dark(#1f4e79, #8db8e3);
+        --measure: 62ch;
+        font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+        line-height: 1.6;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-size: 1.125rem;
+      }
+      a { color: var(--accent); text-underline-offset: 0.2em; }
+      :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+      .skip {
+        position: absolute; left: 1rem; top: -4rem;
+        background: var(--ink); color: var(--paper); padding: 0.5rem 0.75rem;
+      }
+      .skip:focus { top: 1rem; }
+      .wrap { max-width: 68rem; margin-inline: auto; padding: 0 1.25rem; }
+      header.wrap {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 1rem; padding-block: 1.5rem; border-bottom: 1px solid var(--rule);
+      }
+      .brand { font-weight: 700; font-size: 1.25rem; color: var(--ink); text-decoration: none; }
+      nav ul { display: flex; gap: 1.5rem; list-style: none; margin: 0; padding: 0; font-size: 1rem; }
+      nav a { color: var(--ink-muted); text-decoration: none; }
+      nav a:hover { color: var(--ink); text-decoration: underline; }
+      .hero { padding-block: clamp(3rem, 8vw, 6rem) clamp(2rem, 5vw, 4rem); }
+      .eyebrow { font-size: 0.9rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted); margin: 0 0 1rem; }
+      h1 {
+        font-size: clamp(2.25rem, 5.5vw, 3.75rem); line-height: 1.1;
+        margin: 0 0 1.25rem; max-width: 20ch; font-weight: 700;
+      }
+      .lede { font-size: 1.25rem; max-width: var(--measure); margin: 0 0 2rem; color: var(--ink-muted); }
+      .actions { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: center; }
+      .btn {
+        display: inline-block; padding: 0.8rem 1.25rem; border-radius: 0.25rem;
+        background: var(--accent); color: var(--paper); text-decoration: none; font-weight: 600;
+      }
+      .btn:hover { text-decoration: underline; }
+      .btn-quiet { color: var(--ink); text-decoration: underline; text-underline-offset: 0.25em; }
+      section { padding-block: clamp(2.5rem, 6vw, 4.5rem); border-top: 1px solid var(--rule); }
+      h2 { font-size: clamp(1.5rem, 3vw, 2rem); margin: 0 0 1.5rem; max-width: 30ch; }
+      .grid { display: grid; gap: 2rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+      .grid h3 { font-size: 1.125rem; margin: 0 0 0.5rem; }
+      .grid p { margin: 0; color: var(--ink-muted); font-size: 1rem; }
+      .steps { counter-reset: step; list-style: none; padding: 0; margin: 0; max-width: var(--measure); }
+      .steps li { counter-increment: step; padding-left: 2.5rem; position: relative; margin-bottom: 1.25rem; }
+      .steps li::before {
+        content: counter(step); position: absolute; left: 0; top: 0;
+        font-weight: 700; color: var(--accent);
+      }
+      footer { border-top: 1px solid var(--rule); padding-block: 2rem; font-size: 0.95rem; color: var(--ink-muted); }
+      footer .wrap { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; }
+      @media (max-width: 640px) {
+        header.wrap { flex-direction: column; align-items: flex-start; }
+        nav ul { flex-wrap: wrap; gap: 0.75rem 1rem; }
+      }
+      @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+    <style>
+      /* Tokens: paper and ink. Contrast measured against WCAG 2.2 (normal text ≥ 4.5:1). */
+      :root {
+        color-scheme: light dark;
+        --paper: light-dark(#faf8f3, #15140f);
+        --ink: light-dark(#1d1c19, #f1efe8);
+        --ink-muted: light-dark(#4f4c44, #c7c3b8);
+        --accent: light-dark(#1f4e79, #8db8e3);
+        --rule: light-dark(#d9d4c7, #3a372f);
+        --focus: light-dark(#1f4e79, #8db8e3);
+        --measure: 62ch;
+        font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+        line-height: 1.6;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-size: 1.125rem;
+      }
+      a { color: var(--accent); text-underline-offset: 0.2em; }
+      :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+      .skip {
+        position: absolute; left: 1rem; top: -4rem;
+        background: var(--ink); color: var(--paper); padding: 0.5rem 0.75rem;
+      }
+      .skip:focus { top: 1rem; }
+      .wrap { max-width: 68rem; margin-inline: auto; padding: 0 1.25rem; }
+      header.wrap {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 1rem; padding-block: 1.5rem; border-bottom: 1px solid var(--rule);
+      }
+      .brand { font-weight: 700; font-size: 1.25rem; color: var(--ink); text-decoration: none; }
+      nav ul { display: flex; gap: 1.5rem; list-style: none; margin: 0; padding: 0; font-size: 1rem; }
+      nav a { color: var(--ink-muted); text-decoration: none; }
+      nav a:hover { color: var(--ink); text-decoration: underline; }
+      .hero { padding-block: clamp(3rem, 8vw, 6rem) clamp(2rem, 5vw, 4rem); }
+      .eyebrow { font-size: 0.9rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted); margin: 0 0 1rem; }
+      h1 {
+        font-size: clamp(2.25rem, 5.5vw, 3.75rem); line-height: 1.1;
+        margin: 0 0 1.25rem; max-width: 20ch; font-weight: 700;
+      }
+      .lede { font-size: 1.25rem; max-width: var(--measure); margin: 0 0 2rem; color: var(--ink-muted); }
+      .actions { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: center; }
+      .btn {
+        display: inline-block; padding: 0.8rem 1.25rem; border-radius: 0.25rem;
+        background: var(--accent); color: var(--paper); text-decoration: none; font-weight: 600;
+      }
+      .btn:hover { text-decoration: underline; }
+      .btn-quiet { color: var(--ink); text-decoration: underline; text-underline-offset: 0.25em; }
+      section { padding-block: clamp(2.5rem, 6vw, 4.5rem); border-top: 1px solid var(--rule); }
+      h2 { font-size: clamp(1.5rem, 3vw, 2rem); margin: 0 0 1.5rem; max-width: 30ch; }
+      .grid { display: grid; gap: 2rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+      .grid h3 { font-size: 1.125rem; margin: 0 0 0.5rem; }
+      .grid p { margin: 0; color: var(--ink-muted); font-size: 1rem; }
+      .steps { counter-reset: step; list-style: none; padding: 0; margin: 0; max-width: var(--measure); }
+      .steps li { counter-increment: step; padding-left: 2.5rem; position: relative; margin-bottom: 1.25rem; }
+      .steps li::before {
+        content: counter(step); position: absolute; left: 0; top: 0;
+        font-weight: 700; color: var(--accent);
+      }
+      footer { border-top: 1px solid var(--rule); padding-block: 2rem; font-size: 0.95rem; color: var(--ink-muted); }
+      footer .wrap { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; }
+      @media (max-width: 640px) {
+        header.wrap { flex-direction: column; align-items: flex-start; }
+        nav ul { flex-wrap: wrap; gap: 0.75rem 1rem; }
+      }
+      @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+      .roles details { border-top: 1px solid var(--rule); padding: 1rem 0; }
+      .roles summary { cursor: pointer; font-size: 1.25rem; font-weight: 600; }
+      .roles summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+      .roles ul, .list { margin: 0.75rem 0 0; padding-left: 1.25rem; color: var(--ink-muted); }
+      .modules { display: grid; gap: 2rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+      .modules h3 { font-size: 1.125rem; margin: 0 0 0.75rem; }
+      .modules li { margin-bottom: 0.6rem; }
+      .modules span { color: var(--ink-muted); font-size: 0.95rem; display: block; }
+      .faq details { border-top: 1px solid var(--rule); padding: 1rem 0; }
+      .faq summary { cursor: pointer; font-weight: 600; }
+      .faq p { color: var(--ink-muted); margin: 0.5rem 0 0; max-width: var(--measure); }
+      .chip { display: inline-block; font-size: 0.8rem; padding: 0.1rem 0.5rem; border: 1px solid var(--rule); border-radius: 999px; color: var(--ink-muted); }
+    </style>
   </head>
   <body>
-    <main>
-      <h1>GestiaPH</h1>
-      <p>Gestión inteligente para tu copropiedad (es-CO).</p>
-      <p>
-        <a href={appUrl}>Ir al portal</a>
-      </p>
-      <p><small>Marketing E0.3 — copy interino hasta dictamen Legal (G-LEGAL-MKT).</small></p>
+    <a class="skip" href="#contenido">Ir al contenido</a>
+    <header class="wrap">
+      <a class="brand" href="/">GestiaPH</a>
+      <nav aria-label="Principal">
+        <ul>
+          <li><a href="#para-quien">Para quién</a></li>
+          <li><a href="#modulos">Módulos</a></li>
+          <li><a href="#como-funciona">Cómo funciona</a></li>
+          <li><a href="#preguntas">Preguntas</a></li>
+        </ul>
+      </nav>
+    </header>
+
+    <main id="contenido">
+      <div class="wrap hero">
+        <p class="eyebrow">Propiedad horizontal en Colombia</p>
+        <h1>Gestión inteligente para tu copropiedad</h1>
+        <p class="lede">
+          Portería, PQRS con radicado, reservas, mantenimiento, aprobaciones del consejo y
+          calendario de obligaciones, en un solo portal. Cada persona ve lo que le corresponde.
+        </p>
+        <div class="actions">
+          <a class="btn" href={portal}>Entrar al portal</a>
+          <a class="btn-quiet" href="#modulos">Ver los módulos</a>
+        </div>
+      </div>
+
+      <section id="para-quien" class="wrap">
+        <h2>Un sistema, una vista para cada rol</h2>
+        <div class="roles">
+          <details open>
+            <summary>Administradoras</summary>
+            <ul>
+              <li>Operan portería, paquetería, PQRS, reservas y órdenes de trabajo de cada copropiedad.</li>
+              <li>Atienden casos del servicio al cliente (SAC) con seguimiento.</li>
+              <li>Gestionan el acceso y los roles de su equipo.</li>
+            </ul>
+          </details>
+          <details>
+            <summary>Consejo de administración</summary>
+            <ul>
+              <li>Ven las aprobaciones pendientes y registran su voto.</li>
+              <li>Siguen el calendario de obligaciones y sus responsables.</li>
+              <li>Consultan el resumen del consejo con su estado actual.</li>
+            </ul>
+          </details>
+          <details>
+            <summary>Portería</summary>
+            <ul>
+              <li>Registran visitantes y su hora de ingreso.</li>
+              <li>Reportan novedades de seguridad con severidad y estado.</li>
+              <li>Ven los paquetes pendientes de cada unidad.</li>
+            </ul>
+          </details>
+          <details>
+            <summary>Residentes</summary>
+            <ul>
+              <li>Radican PQRS y siguen su estado con el número de radicado.</li>
+              <li>Consultan las reservas de zonas comunes.</li>
+            </ul>
+          </details>
+        </div>
+      </section>
+
+      <section id="modulos" class="wrap">
+        <h2>Módulos disponibles</h2>
+        <div class="modules">
+          <div>
+            <h3>Operación diaria</h3>
+            <ul class="list">
+              <li><strong>Portería y acceso</strong><span>Visitantes, novedades y turnos.</span></li>
+              <li><strong>Paquetería</strong><span>Paquetes pendientes por unidad.</span></li>
+              <li><strong>Reservas de zonas comunes</strong><span>Inicio, fin, personas y estado.</span></li>
+              <li><strong>Mantenimiento</strong><span>Órdenes de trabajo con estado y prioridad.</span></li>
+            </ul>
+          </div>
+          <div>
+            <h3>Atención a residentes</h3>
+            <ul class="list">
+              <li><strong>PQRS con radicado</strong><span>Cada solicitud con asunto, estado y número de seguimiento.</span></li>
+              <li><strong>Servicio al cliente (SAC)</strong><span>Casos con seguimiento y niveles de atención.</span></li>
+            </ul>
+          </div>
+          <div>
+            <h3>Gobierno y obligaciones</h3>
+            <ul class="list">
+              <li><strong>Aprobaciones del consejo</strong><span>Votos registrados y quórum requerido por decisión.</span></li>
+              <li><strong>Calendario de obligaciones</strong><span>Vencimientos, área responsable y si requiere firma del consejo.</span></li>
+            </ul>
+          </div>
+          <div>
+            <h3>Acceso y seguridad</h3>
+            <ul class="list">
+              <li><strong>Roles y accesos</strong><span>Cada persona entra con su rol dentro de la copropiedad.</span></li>
+              <li><strong>Seguridad del conjunto</strong><span>Novedades y su estado de atención.</span></li>
+            </ul>
+          </div>
+        </div>
+        <h3 style="margin-top:2.5rem">En desarrollo</h3>
+        <ul class="list">
+          <li>Pagos en línea <span class="chip">en validación</span></li>
+          <li>Dashboards ejecutivos ampliados <span class="chip">en desarrollo</span></li>
+          <li>Portal de proveedores <span class="chip">en desarrollo</span></li>
+        </ul>
+      </section>
+
+      <section id="como-funciona" class="wrap">
+        <h2>Cómo funciona</h2>
+        <ol class="steps">
+          <li><strong>Crea tu cuenta y confirma tu correo.</strong> Sin confirmar el correo no se puede entrar.</li>
+          <li><strong>La administración te asigna un rol.</strong> El rol define lo que puedes ver y hacer.</li>
+          <li><strong>Cada área trabaja en su parte.</strong> Portería, administración, consejo y residentes usan sus propias vistas.</li>
+          <li><strong>El consejo aprueba y registra los votos.</strong> Cada decisión muestra el quórum requerido y los votos emitidos.</li>
+        </ol>
+      </section>
+
+      <section id="preguntas" class="wrap faq">
+        <h2>Preguntas frecuentes</h2>
+        <details>
+          <summary>¿Calcula los plazos legales?</summary>
+          <p>No. El sistema registra las fechas que informa la administración y no calcula plazos legales.</p>
+        </details>
+        <details>
+          <summary>¿Reemplaza a mi contador o a mi abogado?</summary>
+          <p>No. GestiaPH organiza la operación; las decisiones legales y contables siguen en manos de sus asesores.</p>
+        </details>
+        <details>
+          <summary>¿Emite facturas electrónicas DIAN?</summary>
+          <p>No. La facturación electrónica no está incluida en esta versión.</p>
+        </details>
+        <details>
+          <summary>¿Cómo se separan los datos de cada copropiedad?</summary>
+          <p>Cada copropiedad tiene su propio espacio de datos. El acceso se valida con pruebas automáticas, y la revisión de seguridad sigue en curso.</p>
+        </details>
+        <details>
+          <summary>¿Necesito instalar algo?</summary>
+          <p>No. Se usa desde el navegador.</p>
+        </details>
+      </section>
     </main>
+
+    <footer>
+      <div class="wrap">
+        <span>GestiaPH · Colombia</span>
+        <span><a href={portal}>Portal de la copropiedad</a></span>
+      </div>
+    </footer>
   </body>
 </html>
