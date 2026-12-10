@@ -38,7 +38,7 @@ describe.skipIf(!enabled)("platform_support_session (DB rules)", () => {
              (${otherId}, 'Test Other', ${otherId + "@test.local"}, true, now(), now())
       on conflict (id) do nothing
     `);
-    // The insert policy (migration 0069) needs a platform role on the writer.
+    // The insert policy (migration 0081) needs a platform role on the writer.
     await db.insert(platformRoleGrants).values({ userId: operatorId, role: "platform_operator" }).onConflictDoNothing();
     await db.execute(sql`
       insert into coproperties (id, display_name, country_code, management_company_id, created_at)

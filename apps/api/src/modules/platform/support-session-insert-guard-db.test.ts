@@ -1,5 +1,5 @@
 // The database refuses support sessions from anyone who is not platform staff, and for any coproperty
-// other than the one the transaction is scoped to (migration 0069). Gated on TEST_DATABASE_URL.
+// other than the one the transaction is scoped to (migration 0081). Gated on TEST_DATABASE_URL.
 import { beforeAll, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
