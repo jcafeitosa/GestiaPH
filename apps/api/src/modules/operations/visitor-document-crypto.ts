@@ -77,10 +77,54 @@ export function open(key: Buffer, sealed: Buffer, aad: Buffer): Buffer {
 
 /** Blind index for equality checks (duplicates, future lists) without storing the number. Per-tenant key. */
 export function blindIndex(blindKey: Buffer, documentType: string, documentNumber: string): Buffer {
-  return createHmac("sha256", blindKey).update(`${documentType}|${documentNumber}`, "utf8").digest();
+  return createHmac("sha256", blindKey).update(`${documentType}|${normalizeDocumentNumber(documentNumber)}`, "utf8").digest();
 }
 
 /** AAD for a wrapped tenant key. Binds the wrapped bytes to the tenant, the key version and the key kind. */
-export function keyWrapAad(copropertyId: string, keyVersion: number, kind: "dek" | "blind"): Buffer {
-  return Buffer.from(`key|${copropertyId.toLowerCase()}|${keyVersion}|${kind}`, "utf8");
+export function keyWrapAad(copropertyId: string, keyVersion: number, kind: "dek" | "blind", keyId: string): Buffer {
+  return Buffer.from(`key|${copropertyId.toLowerCase()}|${keyVersion}|${keyId}|${kind}`, "utf8");
+}
+
+// Document envelope (visitor_log.document_number_enc), format v1:
+//   version(1 = 0x01) | key_id length(1) | key_id (ASCII) | iv(12) | tag(16) | ciphertext
+// The key_id names the tenant key that sealed the value, so rotation can pick it. It is also bound as AAD, so a
+// header edited to name another key fails to open. Random key ids are 16 lowercase hex characters.
+const ENVELOPE_VERSION = 0x01;
+const KEY_ID_PATTERN = /^[0-9a-f]{16}$/;
+
+/** A fresh random key id for a tenant key row (64 bits, lowercase hex). */
+export function newKeyId(): string {
+  return randomBytes(8).toString("hex");
+}
+
+function documentBoundAad(aad: Buffer, keyId: string): Buffer {
+  return Buffer.concat([aad, Buffer.from(`|key_id=${keyId}`, "utf8")]);
+}
+
+/** Seals a document number under the tenant key `dek` identified by `keyId`. Returns the v1 envelope. */
+export function sealDocument(dek: Buffer, keyId: string, plaintext: Buffer, aad: Buffer): Buffer {
+  if (!KEY_ID_PATTERN.test(keyId)) throw new DocumentCryptoError("malformed key id");
+  const body = seal(dek, plaintext, documentBoundAad(aad, keyId));
+  return Buffer.concat([Buffer.from([ENVELOPE_VERSION, keyId.length]), Buffer.from(keyId, "ascii"), body]);
+}
+
+/** Reads the key_id from a v1 envelope without opening it. Throws when the envelope is malformed. */
+export function documentKeyId(sealed: Buffer): string {
+  if (sealed.length < 2 || sealed[0] !== ENVELOPE_VERSION) throw new DocumentCryptoError("unknown envelope version");
+  const idLength = sealed[1] ?? 0;
+  const keyId = sealed.subarray(2, 2 + idLength).toString("ascii");
+  if (idLength !== 16 || !KEY_ID_PATTERN.test(keyId)) throw new DocumentCryptoError("malformed key id");
+  return keyId;
+}
+
+/** Opens a v1 envelope with the tenant key `dek`. The key id inside the envelope is bound as AAD. */
+export function openDocument(dek: Buffer, sealed: Buffer, aad: Buffer): string {
+  const keyId = documentKeyId(sealed);
+  const body = sealed.subarray(2 + keyId.length);
+  return open(dek, body, documentBoundAad(aad, keyId)).toString("utf8");
+}
+
+/** Normalises a document number before it is sealed or blind-indexed: no spaces, dots or dashes, uppercase. */
+export function normalizeDocumentNumber(raw: string): string {
+  return raw.replace(/[\s.-]+/g, "").toUpperCase();
 }

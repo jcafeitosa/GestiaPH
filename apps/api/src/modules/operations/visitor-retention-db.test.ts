@@ -2,7 +2,8 @@
 import { describe, expect, test } from "bun:test";
 import { eq, sql } from "drizzle-orm";
 import { Role } from "../../auth/roles.ts";
-import { visitorLog } from "../../db/schema.ts";
+import { randomUUID } from "node:crypto";
+import { units, visitorLog, visits } from "../../db/schema.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_COPROPERTY_B,
@@ -13,7 +14,7 @@ import {
 import { ownerTx } from "../../tenant/owner-write.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { openWalkInDocumentNumber, purgeExpiredVisitorDocuments, registerWalkIn } from "./porteria-store.ts";
+import { createPreAuthorization, openWalkInDocumentNumber, purgeExpiredVisitorDocuments, registerWalkIn } from "./porteria-store.ts";
 import { resetOperationsFixtures } from "./store.ts";
 
 const DAY = 86_400_000;
@@ -49,6 +50,131 @@ async function checkedOutWalkIn(inDays: number, outDays: number): Promise<string
   );
   return row.id;
 }
+
+/** A walk-in checked in `inDays` days ago and never checked out (CISO review P1-2). */
+async function neverCheckedOutWalkIn(inDays: number): Promise<string> {
+  const { row } = await registerWalkIn(ctxA, {
+    visitorName: "Sin salida",
+    documentType: "CC",
+    documentNumber: DOC,
+    clientEventId: null,
+    now: new Date(Date.now() - inDays * DAY),
+  });
+  return row.id;
+}
+
+/** A pre-authorized visit of unit `unitId` that entered `inDays` ago and left `outDays` ago. */
+async function visitLeftAgo(unitId: string, inDays: number, outDays: number | null): Promise<string> {
+  const created = await createPreAuthorization(ctxA, {
+    unitId,
+    visitorName: "Visita Pre",
+    validFrom: new Date(Date.now() - (inDays + 1) * DAY),
+    validTo: new Date(Date.now() - inDays * DAY + DAY),
+    clientEventId: null,
+    hostUserId: DEV_USER_DELTA,
+  });
+  if (!created.ok) throw new Error("visit not created");
+  await ownerTx(DEV_COPROPERTY_A, (tx) =>
+    tx
+      .update(visits)
+      .set({
+        status: outDays === null ? "checked_in" : "checked_out",
+        checkedInAt: new Date(Date.now() - inDays * DAY),
+        checkedOutAt: outDays === null ? null : new Date(Date.now() - outDays * DAY),
+      })
+      .where(sql`${visits.id} = ${created.visit.id}`),
+  );
+  return created.visit.id;
+}
+
+async function freshUnit(): Promise<string> {
+  const [row] = await ownerTx(DEV_COPROPERTY_A, (tx) =>
+    tx
+      .insert(units)
+      .values({
+        copropertyId: DEV_COPROPERTY_A,
+        countryCode: "CO",
+        unitCode: `R-${randomUUID().slice(0, 8)}`,
+        unitType: "apartamento",
+        kindCode: "apartamento",
+      })
+      .returning({ id: units.id }),
+  );
+  if (!row) throw new Error("unit not created");
+  return row.id;
+}
+
+describe("retention purge, CISO review P1-1 and P1-2", () => {
+  test("a walk-in with no check-out is purged 24 h after retention from its check-in (P1-2)", async () => {
+    resetDevTenantStore();
+    await resetOperationsFixtures();
+    const old = await neverCheckedOutWalkIn(100 + 2);
+    const recent = await neverCheckedOutWalkIn(50);
+    await purgeExpiredVisitorDocuments(ctxA, 90);
+    const [oldRow] = await withTenantContext(ctxA, (tx) => tx.select().from(visitorLog).where(eq(visitorLog.id, old)));
+    const [recentRow] = await withTenantContext(ctxA, (tx) => tx.select().from(visitorLog).where(eq(visitorLog.id, recent)));
+    expect(oldRow?.purgedAt).toBeInstanceOf(Date);
+    expect(oldRow?.visitorName).toBeNull();
+    expect(recentRow?.purgedAt).toBeNull();
+  });
+
+  test("a walk-in between retention and retention + 24 h without check-out is not yet purged", async () => {
+    resetDevTenantStore();
+    await resetOperationsFixtures();
+    const id = await neverCheckedOutWalkIn(90 + 0.5);
+    await purgeExpiredVisitorDocuments(ctxA, 90);
+    const [row] = await withTenantContext(ctxA, (tx) => tx.select().from(visitorLog).where(eq(visitorLog.id, id)));
+    expect(row?.purgedAt).toBeNull();
+  });
+
+  test("a purged walk-in takes no check-out afterwards (guard)", async () => {
+    resetDevTenantStore();
+    await resetOperationsFixtures();
+    const id = await neverCheckedOutWalkIn(200);
+    await purgeExpiredVisitorDocuments(ctxA, 90);
+    await expectError(
+      ownerTx(DEV_COPROPERTY_A, (tx) => tx.update(visitorLog).set({ checkedOutAt: new Date() }).where(eq(visitorLog.id, id))),
+      /append-only/,
+    );
+  });
+
+  test("a pre-authorized visit's name is anonymised after retention; the visit row stays", async () => {
+    resetDevTenantStore();
+    await resetOperationsFixtures();
+    const unitId = await freshUnit();
+    const gone = await visitLeftAgo(unitId, 150, 120);
+    const kept = await visitLeftAgo(unitId, 30, 20);
+    // Never entered: a planned pre-authorization whose window ended more than the retention ago.
+    const never = await createPreAuthorization(ctxA, {
+      unitId,
+      visitorName: "Nunca llegó",
+      validFrom: new Date(Date.now() - 130 * DAY),
+      validTo: new Date(Date.now() - 120 * DAY),
+      clientEventId: null,
+      hostUserId: DEV_USER_DELTA,
+    });
+    if (!never.ok) throw new Error("visit not created");
+    await purgeExpiredVisitorDocuments(ctxA, 90);
+    const rows = await withTenantContext(ctxA, (tx) =>
+      tx.select().from(visits).where(sql`${visits.id} in (${gone}, ${kept}, ${never.visit.id})`),
+    );
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    expect(byId.get(gone)?.visitorName).toBeNull();
+    expect(byId.get(gone)?.purgedAt).toBeInstanceOf(Date);
+    expect(byId.get(gone)?.unitId).toBe(unitId);
+    expect(byId.get(kept)?.visitorName).toBe("Visita Pre");
+    expect(byId.get(never.visit.id)?.visitorName).toBeNull();
+  });
+
+  test("the purge returns the rows anonymised in both tables", async () => {
+    resetDevTenantStore();
+    await resetOperationsFixtures();
+    const unitId = await freshUnit();
+    await visitLeftAgo(unitId, 150, 120);
+    await neverCheckedOutWalkIn(200);
+    expect(await purgeExpiredVisitorDocuments(ctxA, 90)).toBeGreaterThanOrEqual(2);
+  });
+});
 
 describe("retention purge (default 90 days after check-out)", () => {
   test("a walk-in checked out 100 days ago is anonymised; the row stays and the number is gone", async () => {

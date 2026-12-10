@@ -1002,6 +1002,7 @@ export const visitorLog = pgTable(
     // Document number sealed with AES-256-GCM (AAD: coproperty_id | id | document_number). Never clear text.
     documentNumberEnc: bytea("document_number_enc"),
     documentNumberKeyVersion: integer("document_number_key_version"),
+    documentNumberKeyId: text("document_number_key_id"),
     documentBlindIndex: bytea("document_blind_index"),
     purgedAt: timestamp("purged_at", { withTimezone: true }),
   },
@@ -1119,13 +1120,17 @@ export const visitorDocKey = pgTable(
   {
     copropertyId: uuid("coproperty_id").notNull(),
     keyVersion: integer("key_version").notNull(),
+    // Random 16-hex id; the document envelope names it so rotation can pick the key (migration 0067).
+    keyId: text("key_id").notNull(),
     wrappedDek: bytea("wrapped_dek").notNull(),
     wrappedBlindKey: bytea("wrapped_blind_key").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     primaryKey({ columns: [t.copropertyId, t.keyVersion] }),
+    unique("visitor_doc_key_id_unique").on(t.copropertyId, t.keyId),
     check("visitor_doc_key_version_check", sql`${t.keyVersion} >= 1`),
+    check("visitor_doc_key_id_check", sql`${t.keyId} ~ '^[0-9a-f]{16}$'`),
     copropertyIsolation("visitor_doc_key_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -1138,7 +1143,8 @@ export const visits = pgTable(
     countryCode: char("country_code", { length: 2 }).notNull(),
     unitId: uuid("unit_id").notNull(),
     hostUserId: text("host_user_id"),
-    visitorName: text("visitor_name").notNull(),
+    // Null only after the retention purge (purged_at set). See migration 0067.
+    visitorName: text("visitor_name"),
     kind: text("kind").notNull(),
     status: text("status").notNull(),
     validFrom: timestamp("valid_from", { withTimezone: true }).notNull(),
@@ -1146,6 +1152,7 @@ export const visits = pgTable(
     checkedInAt: timestamp("checked_in_at", { withTimezone: true }),
     checkedOutAt: timestamp("checked_out_at", { withTimezone: true }),
     clientEventId: uuid("client_event_id"),
+    purgedAt: timestamp("purged_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
@@ -1160,6 +1167,8 @@ export const visits = pgTable(
     check("visits_range_check", sql`${t.validFrom} < ${t.validTo}`),
     check("visits_kind_check", sql`${t.kind} in ('pre_registered', 'walk_in')`),
     check("visits_status_check", sql`${t.status} in ('planned', 'checked_in', 'checked_out', 'expired', 'revoked')`),
+    check("visits_name_check", sql`${t.visitorName} is not null or ${t.purgedAt} is not null`),
+    check("visits_purge_check", sql`${t.purgedAt} is null or ${t.visitorName} is null`),
     copropertyIsolation("visits_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -1191,8 +1200,12 @@ export const visitEvents = pgTable(
       sql`${t.type} in ('created', 'checked_in', 'checked_out', 'revoked', 'expired', 'escalated', 'remote_unlock')`,
     ),
     check(
-      "visit_events_reason_check",
-      sql`${t.type} not in ('revoked', 'remote_unlock') or btrim(coalesce(${t.reason}, '')) <> ''`,
+      "visit_events_reason_required_check",
+      sql`${t.type} not in ('revoked', 'remote_unlock') or ${t.reason} is not null`,
+    ),
+    check(
+      "visit_events_reason_code_check",
+      sql`${t.reason} is null or ${t.reason} in ('security_incident', 'resident_request', 'visit_cancelled', 'credential_lost', 'technical_fault', 'emergency_access', 'administrative_decision', 'other')`,
     ),
     copropertyIsolation("visit_events_tenant_isolation", t.copropertyId),
   ],
