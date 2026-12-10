@@ -36,7 +36,7 @@ export async function hasActiveUnitMembership(tx: DbTx, unitId: string, userId: 
 }
 
 /** Kinds that the endpoint may mint in this slice. Other kinds wait for their module rules (M65 §8). */
-const ENABLED_KINDS: readonly RoomKind[] = ["intercom", "walkie"];
+const ENABLED_KINDS: readonly RoomKind[] = ["intercom", "walkie", "assembly"];
 
 /** Event type for a minted join token (ADR-020 envelope, `<contexto>.<agregado>.<fato>.v<n>`). */
 export const CALL_TOKEN_ISSUED = "call.token.issued.v1";
@@ -94,7 +94,12 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
       // Walkie channels are fixed ids, so no unit lookup. The grant above already limits them to staff roles.
       let roomResourceId: string;
       let countryCode: string;
-      if (kind === "walkie") {
+      if (kind === "assembly") {
+        // Assembly rooms are named by the assembly id under the caller's coproperty, which is in the room name. There is
+        // no assembly table yet (M10 is spec-only), so existence and membership are not checked here. Tracked as a gap.
+        roomResourceId = resourceId.toLowerCase();
+        countryCode = "CO";
+      } else if (kind === "walkie") {
         // The channel is a row of this coproperty (RLS): another coproperty's channel id resolves to nothing.
         const [channel] = await tx
           .select({ id: walkieChannels.id })
