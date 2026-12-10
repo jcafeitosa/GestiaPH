@@ -18,6 +18,8 @@ const copy = {
   mute: "Silenciar",
   unmute: "Activar micrófono",
   leave: "Colgar",
+  cameraOn: "Activar cámara",
+  cameraOff: "Apagar cámara",
   error: "No fue posible iniciar la llamada. Intenta de nuevo.",
   retry: "Reintentar",
   back: "Volver",
@@ -58,6 +60,7 @@ export default function IntercomPage() {
               connect
               audio
               video={false}
+              // Camera is opt-in per call (slice 3): the participant turns it on from the controls.
               onDisconnected={() => navigate(-1)}
             >
               <RoomAudioRenderer />
@@ -74,7 +77,7 @@ export default function IntercomPage() {
 }
 
 function IntercomControls({ onLeave }: { onLeave: () => void }) {
-  const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
+  const { localParticipant, isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant();
   const state = useConnectionState();
   const label =
     state === ConnectionState.Connected ? copy.connected
@@ -93,6 +96,13 @@ function IntercomControls({ onLeave }: { onLeave: () => void }) {
         >
           {isMicrophoneEnabled ? <Mic className="size-4" /> : <MicOff className="size-4" />}
           {isMicrophoneEnabled ? copy.mute : copy.unmute}
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={() => localParticipant.setCameraEnabled(!isCameraEnabled)}
+          aria-pressed={isCameraEnabled}
+        >
+          {isCameraEnabled ? copy.cameraOff : copy.cameraOn}
         </Button>
         <Button variant="destructive" onClick={onLeave}>
           <PhoneOff className="size-4" />
