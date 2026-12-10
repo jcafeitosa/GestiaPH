@@ -7,6 +7,7 @@ import { approvalsListSchema, rendicionStatusSchema } from "@gestiaph/contracts/
 import { commonAreasListSchema, reservationsListSchema } from "@gestiaph/contracts/reservations";
 import { workTasksListSchema } from "@gestiaph/contracts/workforce";
 import { securityIncidentsListSchema } from "@gestiaph/contracts/security";
+import { z } from "zod";
 import type { RouteKey, RouteMeta } from "./types.ts";
 
 /** Roles that may read the PQRS list and detail. */
@@ -39,6 +40,19 @@ const CALL_TOKEN_ROLES = [
 
 /** Roles that may read or write wifi resident credentials. */
 const RESIDENT_ROLES = [Role.RESIDENTE, Role.COPROPIETARIO] as const;
+
+/** Body of POST /v1/wifi/nas-devices (mirrors NAS_ID_RE in wifi/nas-handlers.ts). */
+const createNasDeviceBodySchema = z.object({
+  nasIdentifier: z.string().regex(/^[A-Za-z0-9._-]{1,64}$/),
+  model: z.enum(["mikrotik", "unifi"]),
+});
+
+const nasCredentialsResponseSchema = z.object({
+  nas: z.object({ id: z.string().uuid(), nasIdentifier: z.string(), apiKey: z.string(), radiusSecret: z.string() }),
+});
+const nasApiKeyResponseSchema = z.object({ apiKey: z.string() });
+const nasRadiusSecretResponseSchema = z.object({ radiusSecret: z.string() });
+const emptyBodySchema = z.object({});
 
 /** Roles that may read the on-call list (writes stay admin_ph). */
 const ONCALL_READ_ROLES = [Role.ADMIN_PH, Role.PORTERIA, Role.STAFF, ...COUNCIL_SHELL_ROLES] as const;
@@ -321,7 +335,32 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   "POST /v1/internal/radius/:coproperty_id/authorize": {
     access: "secret",
     tag: "wifi",
-    summary: "Authorize a resident wifi login for FreeRADIUS",
+    summary: "Authorize a resident wifi login for FreeRADIUS (per-NAS API key)",
+  },
+  "POST /v1/wifi/nas-devices": {
+    access: "tenant",
+    tag: "wifi",
+    summary: "Register a wifi NAS and return its API key and RADIUS secret once",
+    roles: [Role.ADMIN_PH],
+    body: createNasDeviceBodySchema,
+    response: nasCredentialsResponseSchema,
+    successStatus: 201,
+  },
+  "POST /v1/wifi/nas-devices/:id/rotate-api-key": {
+    access: "tenant",
+    tag: "wifi",
+    summary: "Rotate the API key of a wifi NAS",
+    roles: [Role.ADMIN_PH],
+    body: emptyBodySchema,
+    response: nasApiKeyResponseSchema,
+  },
+  "POST /v1/wifi/nas-devices/:id/rotate-radius-secret": {
+    access: "tenant",
+    tag: "wifi",
+    summary: "Rotate the RADIUS shared secret of a wifi NAS",
+    roles: [Role.ADMIN_PH],
+    body: emptyBodySchema,
+    response: nasRadiusSecretResponseSchema,
   },
   "GET /v1/wifi/guest-password": {
     access: "tenant",
