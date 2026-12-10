@@ -3,8 +3,10 @@
 import { and, eq, sql } from "drizzle-orm";
 import { eventStore, persons, unitMemberships, units } from "../db/schema.ts";
 import { appendEvents, EVENT_TYPE_PATTERN } from "../events/event-store.ts";
+import { retryOnStreamConflict } from "../events/retry-on-conflict.ts";
 import { requireTenantContext } from "../tenant/guard.ts";
 import { isUuidV4 } from "../tenant/auth-dev.ts";
+import { errorResponse } from "../tenant/errors.ts";
 import { withTenantContext, type DbTx } from "../tenant/rls.ts";
 import { loadLiveKitConfig } from "./config.ts";
 import { buildRoomName, grantFor, isRoomKind, type RoomKind } from "./rooms.ts";
@@ -88,56 +90,61 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
   if (!config) return Response.json({ error: "livekitNotConfigured" }, { status: 503 });
 
   const streamId = `call_token:${ctxOrErr.userId}`;
-  return withTenantContext(
-    { userId: ctxOrErr.userId, copropertyId: ctxOrErr.copropertyId, managementCompanyId: ctxOrErr.managementCompanyId },
-    async (tx) => {
-      // Walkie channels are fixed ids, so no unit lookup. The grant above already limits them to staff roles.
-      let roomResourceId: string;
-      let countryCode: string;
-      if (kind === "assembly") {
-        // Assembly rooms are named by the assembly id under the caller's coproperty, which is in the room name. There is
-        // no assembly table yet (M10 is spec-only), so existence and membership are not checked here. Tracked as a gap.
-        roomResourceId = resourceId.toLowerCase();
-        countryCode = "CO";
-      } else if (kind === "walkie") {
-        // The channel is a row of this coproperty (RLS): another coproperty's channel id resolves to nothing.
-        const [channel] = await tx
-          .select({ id: walkieChannels.id })
-          .from(walkieChannels)
-          .where(eq(walkieChannels.id, resourceId.toLowerCase()))
-          .limit(1);
-        if (!channel) return Response.json({ error: "channelNotFound" }, { status: 404 });
-        roomResourceId = channel.id;
-        countryCode = "CO";
-      } else {
-        const unit = await findCallUnit(tx, resourceId);
-        if (!unit) return Response.json({ error: "unitNotFound" }, { status: 404 });
-        const isCaller = ctxOrErr.roles.some((r) => (CALLER_ROLES as readonly string[]).includes(r));
-        if (!isCaller && !(await hasActiveUnitMembership(tx, unit.id, ctxOrErr.userId))) {
-          // Same answer as an unknown unit: a resident learns nothing about units they do not live in.
-          return Response.json({ error: "unitNotFound" }, { status: 404 });
+  // A conflicting append rolls the whole transaction back, so the retry re-runs it from the start.
+  const outcome = await retryOnStreamConflict(() =>
+    withTenantContext(
+      { userId: ctxOrErr.userId, copropertyId: ctxOrErr.copropertyId, managementCompanyId: ctxOrErr.managementCompanyId },
+      async (tx) => {
+        // Walkie channels are fixed ids, so no unit lookup. The grant above already limits them to staff roles.
+        let roomResourceId: string;
+        let countryCode: string;
+        if (kind === "assembly") {
+          // Assembly rooms are named by the assembly id under the caller's coproperty, which is in the room name. There is
+          // no assembly table yet (M10 is spec-only), so existence and membership are not checked here. Tracked as a gap.
+          roomResourceId = resourceId.toLowerCase();
+          countryCode = "CO";
+        } else if (kind === "walkie") {
+          // The channel is a row of this coproperty (RLS): another coproperty's channel id resolves to nothing.
+          const [channel] = await tx
+            .select({ id: walkieChannels.id })
+            .from(walkieChannels)
+            .where(eq(walkieChannels.id, resourceId.toLowerCase()))
+            .limit(1);
+          if (!channel) return Response.json({ error: "channelNotFound" }, { status: 404 });
+          roomResourceId = channel.id;
+          countryCode = "CO";
+        } else {
+          const unit = await findCallUnit(tx, resourceId);
+          if (!unit) return Response.json({ error: "unitNotFound" }, { status: 404 });
+          const isCaller = ctxOrErr.roles.some((r) => (CALLER_ROLES as readonly string[]).includes(r));
+          if (!isCaller && !(await hasActiveUnitMembership(tx, unit.id, ctxOrErr.userId))) {
+            // Same answer as an unknown unit: a resident learns nothing about units they do not live in.
+            return Response.json({ error: "unitNotFound" }, { status: 404 });
+          }
+          roomResourceId = unit.id;
+          countryCode = unit.countryCode;
         }
-        roomResourceId = unit.id;
-        countryCode = unit.countryCode;
-      }
 
-      const room = buildRoomName({ copropertyId: ctxOrErr.copropertyId, kind, resourceId: roomResourceId });
-      await appendEvents(tx, {
-        copropertyId: ctxOrErr.copropertyId,
-        countryCode,
-        streamId,
-        expectedVersion: await currentStreamVersion(tx, streamId),
-        events: [
-          {
-            type: CALL_TOKEN_ISSUED,
-            payload: { kind, resource_id: roomResourceId, room },
-            actorUserId: ctxOrErr.userId,
-          },
-        ],
-      });
+        const room = buildRoomName({ copropertyId: ctxOrErr.copropertyId, kind, resourceId: roomResourceId });
+        await appendEvents(tx, {
+          copropertyId: ctxOrErr.copropertyId,
+          countryCode,
+          streamId,
+          expectedVersion: await currentStreamVersion(tx, streamId),
+          events: [
+            {
+              type: CALL_TOKEN_ISSUED,
+              payload: { kind, resource_id: roomResourceId, room },
+              actorUserId: ctxOrErr.userId,
+            },
+          ],
+        });
 
-      const token = await mintJoinToken(config, { identity: ctxOrErr.userId, room, grant });
-      return Response.json({ url: config.url, room, token, expiresInSeconds: MAX_TOKEN_TTL_SECONDS });
-    },
+        const token = await mintJoinToken(config, { identity: ctxOrErr.userId, room, grant });
+        return Response.json({ url: config.url, room, token, expiresInSeconds: MAX_TOKEN_TTL_SECONDS });
+      },
+    ),
   );
+  if (!outcome.ok) return errorResponse("streamConflict");
+  return outcome.value;
 }

@@ -3,6 +3,8 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { eventStore, securityAlerts } from "../db/schema.ts";
 import { appendEvents } from "../events/event-store.ts";
+import { retryOnStreamConflict } from "../events/retry-on-conflict.ts";
+import { errorResponse } from "../tenant/errors.ts";
 import { requireTenantContext } from "../tenant/guard.ts";
 import { withTenantContext, type DbTx } from "../tenant/rls.ts";
 import { ALERT_RAISED, canRaiseAlert, isPanicInCooldown, validateAlertInput } from "./alert-rules.ts";
@@ -32,47 +34,53 @@ export async function handleRaiseSecurityAlert(request: Request): Promise<Respon
     return Response.json({ error: "forbiddenRole" }, { status: 403 });
   }
 
-  return withTenantContext(
-    { userId: ctxOrErr.userId, copropertyId: ctxOrErr.copropertyId, managementCompanyId: ctxOrErr.managementCompanyId },
-    async (tx) => {
-      if (input.kind === "panic") {
-        const [last] = await tx
-          .select({ createdAt: securityAlerts.createdAt })
-          .from(securityAlerts)
-          .where(and(eq(securityAlerts.raisedByUserId, ctxOrErr.userId), eq(securityAlerts.kind, "panic")))
-          .orderBy(desc(securityAlerts.createdAt))
-          .limit(1);
-        if (isPanicInCooldown(last?.createdAt ?? null, new Date())) {
-          return Response.json({ error: "panicCooldown" }, { status: 429 });
+  // A concurrent append to the same stream aborts the whole transaction (alert row included), so the retry
+  // re-runs it from the start. When retries run out the alert is not stored and the client gets 409 stream_conflict.
+  const outcome = await retryOnStreamConflict(() =>
+    withTenantContext(
+      { userId: ctxOrErr.userId, copropertyId: ctxOrErr.copropertyId, managementCompanyId: ctxOrErr.managementCompanyId },
+      async (tx) => {
+        if (input.kind === "panic") {
+          const [last] = await tx
+            .select({ createdAt: securityAlerts.createdAt })
+            .from(securityAlerts)
+            .where(and(eq(securityAlerts.raisedByUserId, ctxOrErr.userId), eq(securityAlerts.kind, "panic")))
+            .orderBy(desc(securityAlerts.createdAt))
+            .limit(1);
+          if (isPanicInCooldown(last?.createdAt ?? null, new Date())) {
+            return Response.json({ error: "panicCooldown" }, { status: 429 });
+          }
         }
-      }
-      const [row] = await tx
-        .insert(securityAlerts)
-        .values({
-          copropertyId: ctxOrErr.copropertyId,
-          kind: input.kind,
-          raisedByUserId: ctxOrErr.userId,
-          message: input.message,
-          location: input.location,
-        })
-        .returning({ id: securityAlerts.id, createdAt: securityAlerts.createdAt });
-      if (!row) return Response.json({ error: "alertNotCreated" }, { status: 500 });
+        const [row] = await tx
+          .insert(securityAlerts)
+          .values({
+            copropertyId: ctxOrErr.copropertyId,
+            kind: input.kind,
+            raisedByUserId: ctxOrErr.userId,
+            message: input.message,
+            location: input.location,
+          })
+          .returning({ id: securityAlerts.id, createdAt: securityAlerts.createdAt });
+        if (!row) return Response.json({ error: "alertNotCreated" }, { status: 500 });
 
-      const streamId = `security_alert:${ctxOrErr.copropertyId}`;
-      await appendEvents(tx, {
-        copropertyId: ctxOrErr.copropertyId,
-        countryCode: "CO",
-        streamId,
-        expectedVersion: await currentStreamVersion(tx, streamId),
-        events: [
-          {
-            type: ALERT_RAISED,
-            payload: { alert_id: row.id, kind: input.kind },
-            actorUserId: ctxOrErr.userId,
-          },
-        ],
-      });
-      return Response.json({ id: row.id, kind: input.kind, createdAt: row.createdAt }, { status: 201 });
-    },
+        const streamId = `security_alert:${ctxOrErr.copropertyId}`;
+        await appendEvents(tx, {
+          copropertyId: ctxOrErr.copropertyId,
+          countryCode: "CO",
+          streamId,
+          expectedVersion: await currentStreamVersion(tx, streamId),
+          events: [
+            {
+              type: ALERT_RAISED,
+              payload: { alert_id: row.id, kind: input.kind },
+              actorUserId: ctxOrErr.userId,
+            },
+          ],
+        });
+        return Response.json({ id: row.id, kind: input.kind, createdAt: row.createdAt }, { status: 201 });
+      },
+    ),
   );
+  if (!outcome.ok) return errorResponse("streamConflict");
+  return outcome.value;
 }
