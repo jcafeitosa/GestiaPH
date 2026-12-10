@@ -59,3 +59,7 @@ Este repositório entrega **imagens** e **compose de referência**. Em produçã
 
 - Desenvolvimento: `.env` (gitignored), copiar de `.env.example`.
 - CI/CD: GitHub Actions secrets + OIDC para GHCR (workflow já prevê `GITHUB_TOKEN`).
+### Firma y prueba en seco
+
+- Las imágenes publicadas se firman por digest con cosign keyless (OIDC de GitHub Actions); no requiere secreto. Verificación: `cosign verify <imagen>@<digest> --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity-regexp '^https://github.com/<owner>/<repo>/.github/workflows/'`.
+- Prueba en seco (tras el merge a `main`): `gh workflow run container-publish.yml -f tag=<vX.Y.Z existente> -f dry_run=true`. Construye, sube la etiqueta `candidate-<sha>` y ejecuta Trivy, pero no promueve etiquetas de release ni firma.
