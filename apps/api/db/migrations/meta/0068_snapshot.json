@@ -1,5 +1,5 @@
 {
-  "id": "5fafbcb1-20ce-49ea-be56-f6b684fb53dd",
+  "id": "69b5225a-6dbc-49f1-a4e4-b8efc331db9d",
   "prevId": "50f47eef-e244-4ef8-a83f-cd016b58ecfe",
   "version": "7",
   "dialect": "postgresql",
@@ -2304,8 +2304,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "delivered_to": {
-          "name": "delivered_to",
+        "delivered_to_person": {
+          "name": "delivered_to_person",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -2315,6 +2315,31 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "signature_ref": {
+          "name": "signature_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "otp_hash": {
+          "name": "otp_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "otp_expires_at": {
+          "name": "otp_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "otp_attempts": {
+          "name": "otp_attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "client_event_id": {
           "name": "client_event_id",
@@ -2438,7 +2463,23 @@
         },
         "parcel_delivered_proof_check": {
           "name": "parcel_delivered_proof_check",
-          "value": "\"parcel\".\"status\" <> 'delivered' or (\"parcel\".\"delivered_at\" is not null and \"parcel\".\"delivered_to\" is not null and \"parcel\".\"delivery_proof_method\" is not null)"
+          "value": "\"parcel\".\"status\" <> 'delivered' or (\"parcel\".\"delivered_at\" is not null and \"parcel\".\"delivered_to_person\" is not null and \"parcel\".\"delivery_proof_method\" is not null)"
+        },
+        "parcel_signature_ref_check": {
+          "name": "parcel_signature_ref_check",
+          "value": "(\"parcel\".\"signature_ref\" is null or \"parcel\".\"delivery_proof_method\" = 'signature') and (\"parcel\".\"status\" <> 'delivered' or \"parcel\".\"delivery_proof_method\" <> 'signature' or \"parcel\".\"signature_ref\" is not null)"
+        },
+        "parcel_otp_pair_check": {
+          "name": "parcel_otp_pair_check",
+          "value": "(\"parcel\".\"otp_hash\" is null) = (\"parcel\".\"otp_expires_at\" is null)"
+        },
+        "parcel_otp_required_check": {
+          "name": "parcel_otp_required_check",
+          "value": "\"parcel\".\"status\" = 'received' or \"parcel\".\"otp_hash\" is not null"
+        },
+        "parcel_otp_attempts_check": {
+          "name": "parcel_otp_attempts_check",
+          "value": "\"parcel\".\"otp_attempts\" >= 0"
         }
       },
       "isRLSEnabled": true
@@ -2500,6 +2541,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "client_event_id": {
+          "name": "client_event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -2533,7 +2586,16 @@
       },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "parcel_event_client_event_unique": {
+          "name": "parcel_event_client_event_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "client_event_id"
+          ]
+        }
+      },
       "policies": {
         "parcel_event_tenant_isolation": {
           "name": "parcel_event_tenant_isolation",
@@ -2554,6 +2616,14 @@
         "parcel_event_from_status_check": {
           "name": "parcel_event_from_status_check",
           "value": "\"parcel_event\".\"from_status\" is null or \"parcel_event\".\"from_status\" in ('received', 'notified', 'delivered', 'returned')"
+        },
+        "parcel_event_reason_check": {
+          "name": "parcel_event_reason_check",
+          "value": "\"parcel_event\".\"reason\" is null or \"parcel_event\".\"reason\" in ('plazo_vencido', 'rechazo', 'otro')"
+        },
+        "parcel_event_return_reason_check": {
+          "name": "parcel_event_return_reason_check",
+          "value": "(\"parcel_event\".\"to_status\" = 'returned') = (\"parcel_event\".\"reason\" is not null)"
         }
       },
       "isRLSEnabled": true

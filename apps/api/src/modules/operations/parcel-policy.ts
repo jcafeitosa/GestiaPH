@@ -48,6 +48,11 @@ export function checkTransition(
   return { ok: true };
 }
 
+/** Role gate for a custody action, checked before the parcel is loaded so a wrong role never learns the parcel state. */
+export function canRunAction(action: ParcelAction, roles: readonly string[]): boolean {
+  return hasAnyRole(roles, ACTIONS[action].roles);
+}
+
 /**
  * RN-4: a repeated notify on an already notified parcel is a no-op (200, no second send).
  * Returns true only when the caller should skip the send; the role check still applies.

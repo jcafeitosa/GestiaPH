@@ -182,12 +182,19 @@ describe.skipIf(!DB_TESTS)("least-privilege grants for gestiaph_app", () => {
   });
 });
 
+/** A notified parcel always carries an OTP hash and expiry (migration 0068, parcel_otp_required_check). */
+const notifyPatch = () => ({
+  notifiedAt: new Date(),
+  otpHash: "ab".repeat(32),
+  otpExpiresAt: new Date(Date.now() + 72 * 60 * 60 * 1000),
+});
+
 describe.skipIf(!DB_TESTS)("custody moves (compare-and-set) and the status guard", () => {
-  const proof = { deliveredAt: new Date("2026-12-10T15:00:00.000Z"), deliveredTo: "Ana Pérez", deliveryProofMethod: "otp" as const };
+  const proof = { deliveredAt: new Date("2026-12-10T15:00:00.000Z"), deliveredToPerson: "Ana Pérez", deliveryProofMethod: "otp" as const };
 
   test("received -> notified -> delivered writes one event per move, in order", async () => {
     const { parcel: row } = await register(portA, { recipientUnit: "7110", unitId: null, carrier: null, tracking: null, clientEventId: null });
-    expect(await transitionParcel(portA, row.id, "received", "notified", { notifiedAt: new Date() })).toBe("ok");
+    expect(await transitionParcel(portA, row.id, "received", "notified", notifyPatch())).toBe("ok");
     expect(await transitionParcel(portA, row.id, "notified", "delivered", proof)).toBe("ok");
 
     const events = await ownerTx(DEV_COPROPERTY_A, (tx) =>
@@ -204,8 +211,8 @@ describe.skipIf(!DB_TESTS)("custody moves (compare-and-set) and the status guard
 
   test("a second move from the same state is a conflict and writes no event (CAS)", async () => {
     const { parcel: row } = await register(portA, { recipientUnit: "7111", unitId: null, carrier: null, tracking: null, clientEventId: null });
-    expect(await transitionParcel(portA, row.id, "received", "notified", { notifiedAt: new Date() })).toBe("ok");
-    expect(await transitionParcel(portA, row.id, "received", "notified", { notifiedAt: new Date() })).toBe("conflict");
+    expect(await transitionParcel(portA, row.id, "received", "notified", notifyPatch())).toBe("ok");
+    expect(await transitionParcel(portA, row.id, "received", "notified", notifyPatch())).toBe("conflict");
     const n = await ownerTx(DEV_COPROPERTY_A, (tx) =>
       tx.execute(sql`select count(*)::int as n from parcel_event where parcel_id = ${row.id}`),
     );
@@ -220,14 +227,14 @@ describe.skipIf(!DB_TESTS)("custody moves (compare-and-set) and the status guard
 
   test("delivered without the recipient, time and proof is refused by the check (RN-3)", async () => {
     const { parcel: row } = await register(portA, { recipientUnit: "7113", unitId: null, carrier: null, tracking: null, clientEventId: null });
-    await transitionParcel(portA, row.id, "received", "notified", { notifiedAt: new Date() });
+    await transitionParcel(portA, row.id, "received", "notified", notifyPatch());
     expect(await dbError(transitionParcel(portA, row.id, "notified", "delivered"))).toMatch(/parcel_delivered_proof_check/);
     expect((await listParcelsForUnit(portA, "7113"))[0]?.status).toBe("notified");
   });
 
   test("cross-tenant: coproperty B cannot move A's parcel", async () => {
     const { parcel: row } = await register(portA, { recipientUnit: "7114", unitId: null, carrier: null, tracking: null, clientEventId: null });
-    expect(await transitionParcel(portB, row.id, "received", "notified", { notifiedAt: new Date() })).toBe("not_found");
+    expect(await transitionParcel(portB, row.id, "received", "notified", notifyPatch())).toBe("not_found");
     expect((await listParcelsForUnit(portA, "7114"))[0]?.status).toBe("received");
   });
 });
