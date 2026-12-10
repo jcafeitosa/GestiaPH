@@ -490,6 +490,31 @@ export const edgeEvents = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * Web push subscriptions per user and coproperty (M65 push slice). Rows are scoped to the coproperty by RLS and to the
+ * user by the handlers. The endpoint is unique per user, so re-subscribing the same browser updates nothing.
+ */
+export const pushSubscriptions = pgTable(
+  "push_subscription",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("push_subscription_user_endpoint_unique").on(t.userId, t.endpoint),
+    copropertyIsolation("push_subscription_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
 export const unitMemberships = pgTable(
   "unit_membership",
   {
