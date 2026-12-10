@@ -271,6 +271,8 @@ services:
       args:
         PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://localhost:4321}
         PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:8080}
+        PUBLIC_API_URL: ${PUBLIC_API_URL:-}
+        PUBLIC_ENVIRONMENT: ${PUBLIC_ENVIRONMENT:-development}
     ports:
       - "127.0.0.1:${SITE_PORT:-4321}:80"
     healthcheck:
