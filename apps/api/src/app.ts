@@ -46,6 +46,7 @@ import {
   handleVoteApproval,
 } from "./modules/governance/handlers.ts";
 import { handleMonthClose } from "./modules/finance/handlers.ts";
+import { handleListParcelsByUnit, handleRegisterParcel } from "./modules/operations/parcel-handlers.ts";
 import {
   handleChangePqrsStatus,
   handleCreatePqrs,
@@ -247,7 +248,7 @@ const ROUTE_LIST = {
     pqrs: "GET|POST /v1/pqrs, GET /v1/pqrs/:id, PATCH /v1/pqrs/:id/status",
     sac: "GET /v1/sac/tickets",
     porteria: "GET /v1/porteria/visitors",
-    parcels: "GET /v1/parcels/pending",
+    parcels: "GET /v1/parcels/pending, GET /v1/parcels/by-unit, POST /v1/parcels",
     commonAreas: "GET /v1/common-areas",
     reservations: "GET|POST /v1/reservations",
     reservationsMine: "GET /v1/reservations/mine",
@@ -455,6 +456,12 @@ export function createApp() {
     )
     .get("/v1/parcels/pending", async ({ request }) =>
       handleListParcels(request),
+    )
+    .get("/v1/parcels/by-unit", async ({ request }) =>
+      handleListParcelsByUnit(request),
+    )
+    .post("/v1/parcels", async ({ request }) =>
+      handleRegisterParcel(request),
     )
     .get("/v1/common-areas", async ({ request }) =>
       handleListCommonAreas(request),
