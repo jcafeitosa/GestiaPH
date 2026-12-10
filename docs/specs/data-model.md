@@ -63,7 +63,7 @@ Entidades reales (`apps/api/src/db/schema.ts`):
 | user (auth) | id text | email, name | sin grant a gestiaph_app |
 | session, account, verification | id | Better Auth | sin grant a gestiaph_app |
 
-Tablas que NO existen (sin tabla; fixture en memoria en `apps/api/src/modules/domain/dev-fixtures.ts`): obligaciones (M44), aprobaciones (M36), rendiciones (M32), cierres de mes (M35), PQRS (M5), zonas comunes y reservas (M7), visitantes y paquetes (M3/M4), tareas (M11), incidentes (M21), tickets SAC (M33), pujas de proveedor (M43), audit log (M34), transacciones Wompi de cartera (M9, sólo se persiste el webhook).
+Tablas de dominio con RLS por `coproperty_id` (migrations `0013` y `0016`): `obligation` (M44), `pqrs` (M5), `common_area` y `reservation` (M7), `work_task` (M11), `security_incident` (M21), `sac_ticket` (M33), `visitor_log` (M3), `parcel` (M4), `approval` y `approval_vote` (M36). Siguen sin tabla (fixture en memoria en `apps/api/src/modules/domain/dev-fixtures.ts`): rendiciones (M32), cierres de mes (M35), pujas de proveedor (M43). Sin tabla y sin fixture: audit log de M34 (existe sólo `access_audit_log` de M2) y transacciones Wompi de cartera (M9, sólo se persiste el webhook).
 
 Discrepancia de tipos (resuelta): `memberships.user_id` era `UUID` en el skeleton eliminado; `user.id` es `text` en Better Auth. `0001_tenant_rls.sql` corrige a `text`.
 
@@ -139,5 +139,5 @@ Inconsistencias observadas:
 - DM-6: Tabla de transacciones Wompi: parcial, `wompi_webhook_events` con `checksum` único; falta conciliación de cartera (M9). E3. G-FIN-RECON.
 - DM-7: Audit log append-only (M34). E4. G-COMPLIANCE-AUDIT.
 - DM-8: Tablas de visitantes con retención y aviso (M3). E1. G-DPA-BIO.
-- DM-9: Tablas de aprobaciones y votos (M36). E4. G-COUNCIL-SHELL.
+- DM-9: Tablas de aprobaciones y votos (M36). E4. G-COUNCIL-SHELL. **Hecho** (`0016_approval_m36.sql`); falta creación de aprobaciones vía API y envelope de firma.
 - DM-10: Remover `dev-store` y `dev-fixtures` del camino de producción. E1. G-TENANT.

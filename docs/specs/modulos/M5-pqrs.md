@@ -1,6 +1,6 @@
 # M5 PQRS: especificação técnica
 
-Status de evidência: `fixture`. Rotas reais existem (`apps/api/src/app.ts:142-143`), mas os dados são em memória (`apps/api/src/modules/domain/dev-fixtures.ts:193-203`, `:366-388`). Nenhuma tabela `pqrs` existe.
+Status de evidência: `parcial`. Listagem e radicação persistidas em Postgres (migration `apps/api/db/migrations/0013_operations_tenant_tables.sql`, tabela `pqrs` com RLS por `coproperty_id`; acesso via `apps/api/src/modules/operations/store.ts` em transação de tenant; isolamento coberto por `apps/api/src/modules/operations/tenant-isolation.test.ts`, verificado em Postgres limpo em 2026-12-09: 286 pass, 0 fail). Seed de desenvolvimento em `seedOperationsFixtures`. Sem as regras de negócio da spec: ver seções 4 e 9.
 Status de preparação: `bloqueado` (gates G-LEGAL-PQRS, G-TENANT, G-IA; decisões pendentes CEO: D-1, D-2, D-3, D-4, D-6, D-10, D-12, D-13, D-14; pendente asesor: D-5).
 
 Fonte de produto: [matriz PQRS](../../product/matriz-pqrs-tipos-plazos.md) (`status: draft_pending_counsel`), [enrutamiento M5/M11/M21/M25/M33](../../product/submodulo-enrutamiento-novedades-m5-m21-m11.md) (`status: accepted`), [catálogo de módulos](../../programa/catalogo-modulos.md) (linha M5, `:31` e `:37`).

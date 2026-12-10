@@ -1,6 +1,6 @@
 # M33 SAC multinivel: especificação técnica
 
-Status de evidência: `fixture`. Existe uma rota de listagem (`GET /v1/sac/tickets`) sobre dados em memória com um único ticket de nível L2. Não há tabela, L0, L1, SLA, escalamento, base de conhecimento, CSAT nem criação de ticket (seção 9).
+Status de evidência: `parcial`. Listagem de tickets (nível L2) persistida em Postgres (migration `apps/api/db/migrations/0013_operations_tenant_tables.sql`, tabela `sac_ticket` com RLS por `coproperty_id`; acesso via `apps/api/src/modules/operations/store.ts` em transação de tenant; isolamento coberto por `apps/api/src/modules/operations/tenant-isolation.test.ts`, verificado em Postgres limpo em 2026-12-09: 286 pass, 0 fail). Seed de desenvolvimento em `seedOperationsFixtures`. Sem as regras de negócio da spec: ver seções 4 e 9.
 Status de preparação: `bloqueado` (G-SAC-TIER, G-TENANT, G-OPS e G-PLATFORM-ADMIN abertos; decisões D-1, D-3 a D-13 pendentes).
 Jurisdição: `CO`. O núcleo é neutro: nenhuma constante de país no código; SLA, calendário de festivos, categorias de escalamento e regras de retenção entram como dado (`country_code`, `jurisdiction_rule`, `country_pack`). Ver seção 7.
 
