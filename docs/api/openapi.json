@@ -4881,7 +4881,7 @@
             "coproperty": []
           }
         ],
-        "summary": "Open a claim against a policy in force on the loss date (idempotent with Idempotency-Key)",
+        "summary": "Open a claim against a policy in force on the loss date (Idempotency-Key required; replays by key)",
         "tags": [
           "insurance"
         ],
@@ -5857,7 +5857,7 @@
             "coproperty": []
           }
         ],
-        "summary": "Record an insurer payment in the append-only ledger (idempotent with Idempotency-Key)",
+        "summary": "Record an insurer payment in the append-only ledger; needs a payee kind (Idempotency-Key required; replays by key)",
         "tags": [
           "insurance"
         ],
@@ -6660,7 +6660,7 @@
             "coproperty": []
           }
         ],
-        "summary": "Register an insurance policy (idempotent with Idempotency-Key)",
+        "summary": "Register an insurance policy (Idempotency-Key required; replays by key)",
         "tags": [
           "insurance"
         ],
@@ -7846,7 +7846,7 @@
             "coproperty": []
           }
         ],
-        "summary": "Renew a policy as a new record, with an approved council acta (idempotent with Idempotency-Key)",
+        "summary": "Renew a policy as a new record, with an approved council acta (Idempotency-Key required; replays by key)",
         "tags": [
           "insurance"
         ],

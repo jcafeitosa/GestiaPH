@@ -1438,8 +1438,9 @@ export const insurancePolicies = pgTable(
     /** Set once by the daily job when policy.expired is appended to the event store (M44 consumes it). */
     expiryNotifiedAt: timestamp("expiry_notified_at", { withTimezone: true }),
     createdBy: text("created_by").notNull(),
-    idempotencyKey: text("idempotency_key"),
-    requestHash: char("request_hash", { length: 64 }),
+    /** Mandatory (M26 §6, H2): every write that moves an amount is replayable by key. */
+    idempotencyKey: text("idempotency_key").notNull(),
+    requestHash: char("request_hash", { length: 64 }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -1451,9 +1452,7 @@ export const insurancePolicies = pgTable(
       name: "insurance_policy_renewed_from_fk",
     }),
     index("insurance_policy_end_idx").on(t.copropertyId, t.endDate, t.id),
-    uniqueIndex("insurance_policy_idempotency_unique")
-      .on(t.copropertyId, t.idempotencyKey)
-      .where(sql`${t.idempotencyKey} is not null`),
+    uniqueIndex("insurance_policy_idempotency_unique").on(t.copropertyId, t.idempotencyKey),
     check("insurance_policy_dates_check", sql`${t.endDate} >= ${t.startDate}`),
     check("insurance_policy_premium_check", sql`${t.premiumMinor} >= 0`),
     check("insurance_policy_deductible_check", sql`${t.deductibleMinor} >= 0`),
@@ -1548,8 +1547,8 @@ export const insuranceClaims = pgTable(
     /** Neutral reference of the payee (for example a supplier id). Never a personal name (Q-3, Ley 1581 pending). */
     payeeRef: text("payee_ref"),
     createdBy: text("created_by").notNull(),
-    idempotencyKey: text("idempotency_key"),
-    requestHash: char("request_hash", { length: 64 }),
+    idempotencyKey: text("idempotency_key").notNull(),
+    requestHash: char("request_hash", { length: 64 }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -1566,9 +1565,7 @@ export const insuranceClaims = pgTable(
       name: "insurance_claim_incident_fk",
     }).onDelete("restrict"),
     index("insurance_claim_policy_idx").on(t.copropertyId, t.policyId, t.occurredOn, t.id),
-    uniqueIndex("insurance_claim_idempotency_unique")
-      .on(t.copropertyId, t.idempotencyKey)
-      .where(sql`${t.idempotencyKey} is not null`),
+    uniqueIndex("insurance_claim_idempotency_unique").on(t.copropertyId, t.idempotencyKey),
     check("insurance_claim_amount_check", sql`${t.amountClaimedMinor} > 0`),
     check(
       "insurance_claim_paid_check",
@@ -1587,6 +1584,8 @@ export const insuranceClaims = pgTable(
       "insurance_claim_payee_kind_check",
       sql`${t.payeeKind} is null or ${t.payeeKind} in ('copropiedad', 'proveedor', 'tercero')`,
     ),
+    // M2: a payment cannot exist without a declared payee kind (the payout must name who receives it).
+    check("insurance_claim_payee_before_payment_check", sql`${t.amountPaidMinor} is null or ${t.payeeKind} is not null`),
     check("insurance_claim_payee_ref_check", sql`${t.payeeRef} is null or char_length(${t.payeeRef}) between 1 and 64`),
     check("insurance_claim_description_check", sql`char_length(btrim(${t.description})) between 1 and 2000`),
     check(
@@ -1642,8 +1641,8 @@ export const insuranceClaimPayments = pgTable(
     amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
     cumulativeMinor: bigint("cumulative_minor", { mode: "number" }).notNull(),
     createdBy: text("created_by").notNull(),
-    idempotencyKey: text("idempotency_key"),
-    requestHash: char("request_hash", { length: 64 }),
+    idempotencyKey: text("idempotency_key").notNull(),
+    requestHash: char("request_hash", { length: 64 }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
@@ -1652,9 +1651,7 @@ export const insuranceClaimPayments = pgTable(
       foreignColumns: [insuranceClaims.id, insuranceClaims.copropertyId],
       name: "insurance_claim_payment_claim_fk",
     }).onDelete("restrict"),
-    uniqueIndex("insurance_claim_payment_idempotency_unique")
-      .on(t.copropertyId, t.idempotencyKey)
-      .where(sql`${t.idempotencyKey} is not null`),
+    uniqueIndex("insurance_claim_payment_idempotency_unique").on(t.copropertyId, t.idempotencyKey),
     check("insurance_claim_payment_amount_check", sql`${t.amountMinor} > 0`),
     check("insurance_claim_payment_cumulative_check", sql`${t.cumulativeMinor} >= ${t.amountMinor}`),
     copropertyIsolation("insurance_claim_payment_tenant_isolation", t.copropertyId),

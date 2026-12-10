@@ -299,6 +299,21 @@ export const tenantErrors = {
     message: "El documento no existe o fue eliminado en esta copropiedad.",
     status: 422,
   },
+  insuranceIdempotencyKeyRequired: {
+    code: "idempotency_key_required",
+    message: "Esta operación requiere la cabecera Idempotency-Key (8 a 128 caracteres).",
+    status: 400,
+  },
+  insurancePayeeRequired: {
+    code: "payee_required",
+    message: "Define el tipo de beneficiario del siniestro antes de registrar un pago.",
+    status: 409,
+  },
+  insuranceAssetRefNotFound: {
+    code: "asset_ref_not_found",
+    message: "El activo no existe en esta copropiedad.",
+    status: 422,
+  },
 } as const;
 
 export function errorResponse(

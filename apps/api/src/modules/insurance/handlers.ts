@@ -56,9 +56,10 @@ async function authorize(request: Request, allowed: Guard): Promise<TenantContex
   return ctx;
 }
 
-function idempotencyKey(request: Request): { key: string | null } | Response {
+/** H2: every route that moves an amount requires the header; a missing key is 400 before the body is read. */
+function idempotencyKey(request: Request): { key: string } | Response {
   const raw = request.headers.get("idempotency-key");
-  if (raw === null) return { key: null };
+  if (raw === null || raw.trim().length === 0) return errorResponse("insuranceIdempotencyKeyRequired");
   const key = raw.trim();
   if (key.length < IDEMPOTENCY_MIN || key.length > IDEMPOTENCY_MAX) return errorResponse("validationFailed", { field: "Idempotency-Key" });
   return { key };

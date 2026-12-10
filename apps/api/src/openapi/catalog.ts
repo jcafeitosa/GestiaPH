@@ -579,7 +579,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   "POST /v1/insurance/policies": {
     access: "tenant",
     tag: "insurance",
-    summary: "Register an insurance policy (idempotent with Idempotency-Key)",
+    summary: "Register an insurance policy (Idempotency-Key required; replays by key)",
     roles: INSURANCE_WRITE_ROLES,
     body: insurancePolicyCreateSchema,
     response: insurancePolicyCreatedSchema,
@@ -595,7 +595,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   "POST /v1/insurance/policies/:id/renewals": {
     access: "tenant",
     tag: "insurance",
-    summary: "Renew a policy as a new record, with an approved council acta (idempotent with Idempotency-Key)",
+    summary: "Renew a policy as a new record, with an approved council acta (Idempotency-Key required; replays by key)",
     roles: INSURANCE_WRITE_ROLES,
     body: insurancePolicyRenewalSchema,
     response: insurancePolicyCreatedSchema,
@@ -637,7 +637,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   "POST /v1/insurance/claims": {
     access: "tenant",
     tag: "insurance",
-    summary: "Open a claim against a policy in force on the loss date (idempotent with Idempotency-Key)",
+    summary: "Open a claim against a policy in force on the loss date (Idempotency-Key required; replays by key)",
     roles: INSURANCE_WRITE_ROLES,
     body: insuranceClaimCreateSchema,
     response: insuranceClaimCreatedSchema,
@@ -669,7 +669,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   "POST /v1/insurance/claims/:id/payments": {
     access: "tenant",
     tag: "insurance",
-    summary: "Record an insurer payment in the append-only ledger (idempotent with Idempotency-Key)",
+    summary: "Record an insurer payment in the append-only ledger; needs a payee kind (Idempotency-Key required; replays by key)",
     roles: INSURANCE_WRITE_ROLES,
     body: insuranceClaimPaymentBodySchema,
     response: insuranceClaimPaymentCreatedSchema,

@@ -325,6 +325,71 @@ async function consumeCouncilApproval(
   if (used.length === 0) throw new InsuranceError("insuranceCouncilApprovalInvalid");
 }
 
+/** H2: every write that moves an amount is replayable, so its Idempotency-Key is mandatory. The handler maps a missing key to 400. */
+function requireKey(key: string | null | undefined): string {
+  if (!key) throw new InsuranceError("insuranceIdempotencyKeyRequired");
+  return key;
+}
+
+/** M1: the row that holds the key must carry the same request hash; otherwise the key was reused for another body (409). */
+function settleReplay<T extends { requestHash: string }>(prior: T | undefined, hash: string): T {
+  if (!prior || prior.requestHash !== hash) throw new InsuranceError("idempotencyConflict");
+  return prior;
+}
+
+async function policyByKey(tx: DbTx, ctx: TenantContext, key: string): Promise<PolicyRow | undefined> {
+  const [row] = await tx
+    .select()
+    .from(insurancePolicies)
+    .where(and(eq(insurancePolicies.copropertyId, ctx.copropertyId), eq(insurancePolicies.idempotencyKey, key)))
+    .limit(1);
+  return row;
+}
+
+async function claimByKey(tx: DbTx, ctx: TenantContext, key: string): Promise<ClaimRow | undefined> {
+  const [row] = await tx
+    .select()
+    .from(insuranceClaims)
+    .where(and(eq(insuranceClaims.copropertyId, ctx.copropertyId), eq(insuranceClaims.idempotencyKey, key)))
+    .limit(1);
+  return row;
+}
+
+async function paymentByKey(tx: DbTx, ctx: TenantContext, key: string) {
+  const [row] = await tx
+    .select()
+    .from(insuranceClaimPayments)
+    .where(and(eq(insuranceClaimPayments.copropertyId, ctx.copropertyId), eq(insuranceClaimPayments.idempotencyKey, key)))
+    .limit(1);
+  return row;
+}
+
+// ---- asset references (M23, H1) ---------------------------------------------------------------------------------------------------------
+
+/**
+ * An asset id must belong to the tenant. M23 is built in another branch and its `assets` table is not in this build, so the
+ * check is an injectable lookup. The default lookup refuses every id (fail closed): no link to an asset is written until a
+ * lookup is registered. Follow-up (M23 branch): add a composite FK (asset_id, coproperty_id) to the assets table and register
+ * the table-backed lookup, or replace the lookup with the FK.
+ */
+export type AssetLookup = (tx: DbTx, ctx: TenantContext, assetId: string) => Promise<boolean>;
+
+/** Refuses every asset id. This is the default lookup (fail closed) and the lookup tests use to check that default. */
+export const failClosedAssetLookup: AssetLookup = async () => false;
+
+let assetLookup: AssetLookup = failClosedAssetLookup;
+
+/** Registers the asset lookup (M23 wiring, tests). Returns the previous one so callers can restore it. */
+export function setAssetLookup(lookup: AssetLookup): AssetLookup {
+  const previous = assetLookup;
+  assetLookup = lookup;
+  return previous;
+}
+
+async function assertAssetInTenant(tx: DbTx, ctx: TenantContext, assetId: string): Promise<void> {
+  if (!(await assetLookup(tx, ctx, assetId))) throw new InsuranceError("insuranceAssetRefNotFound");
+}
+
 function policyValues(input: PolicyInput, pack: InsurancePack, countryCode: string, ctx: TenantContext) {
   return {
     copropertyId: ctx.copropertyId,
@@ -490,75 +555,70 @@ export async function listRiskItems(
 
 // ---- policies (§6, RN-1, RN-3, RN-5, RN-9) ---------------------------------------------------------------------------------------------
 
-/** POST /v1/insurance/policies. Idempotent by Idempotency-Key: the same key and body return the policy created first (§6). */
+/**
+ * POST /v1/insurance/policies. Idempotency-Key is mandatory (H2). A replay of the same key and body returns the policy created
+ * first; a race with the same key waits on the unique key and replays too (M1), never a 500 or a second row.
+ */
 export async function createPolicy(
   ctx: TenantContext,
   body: Record<string, unknown>,
-  idempotencyKey: string | null,
+  idempotencyKeyValue: string | null,
 ): Promise<WriteResult<PolicyView>> {
+  const idempotencyKey = requireKey(idempotencyKeyValue);
   return withTenantContext(ctx, async (tx) => {
     const countryCode = await copropertyCountry(tx, ctx.copropertyId);
     const pack = await loadInsurancePack(tx, countryCode);
     const today = localDate(new Date(), pack.timeZone);
     const hash = fingerprint("policy", canonicalJson(body));
-    if (idempotencyKey) {
-      const [prior] = await tx
-        .select()
-        .from(insurancePolicies)
-        .where(and(eq(insurancePolicies.copropertyId, ctx.copropertyId), eq(insurancePolicies.idempotencyKey, idempotencyKey)))
-        .limit(1);
-      if (prior) {
-        if (prior.requestHash !== hash) throw new InsuranceError("idempotencyConflict");
-        return { value: policyView(prior, today), replayed: true };
-      }
-    }
+    const prior = await policyByKey(tx, ctx, idempotencyKey);
+    if (prior) return { value: policyView(settleReplay(prior, hash), today), replayed: true };
     const parsed = parsePolicyInput(body, pack.policyKinds);
     if (!parsed.ok) throw new InsuranceError("validationFailed", issueField(parsed.issue));
     const input = parsed.value;
     const [row] = await tx
       .insert(insurancePolicies)
       .values({ ...policyValues(input, pack, countryCode, ctx), status: "vigente", idempotencyKey, requestHash: hash })
+      .onConflictDoNothing()
       .returning();
-    await emit(tx, ctx.copropertyId, countryCode, ctx.userId, { kind: "insurance_policy", id: row!.id }, "insurance.policy.created.v1", {
-      policy_id: row!.id,
+    if (!row) {
+      const raced = await policyByKey(tx, ctx, idempotencyKey);
+      return { value: policyView(settleReplay(raced, hash), today), replayed: true };
+    }
+    await emit(tx, ctx.copropertyId, countryCode, ctx.userId, { kind: "insurance_policy", id: row.id }, "insurance.policy.created.v1", {
+      policy_id: row.id,
     });
-    return { value: policyView(row!, today), replayed: false };
+    return { value: policyView(row, today), replayed: false };
   });
 }
 
 /**
  * POST /v1/insurance/policies/:id/renewals (RN-3). Creates a new policy with renewed_from_policy_id and marks the previous one
  * `renovada`; the previous row is never overwritten. Assets linked to the previous policy are linked to the new one.
+ * Idempotency-Key is mandatory (H2). The key is checked before and again under the lock of the previous policy, so a
+ * concurrent request with the same key gets the renewal already created (replay), not 409 (M1).
  */
 export async function renewPolicy(
   ctx: TenantContext,
   previousId: string,
   body: Record<string, unknown>,
-  idempotencyKey: string | null,
+  idempotencyKeyValue: string | null,
 ): Promise<WriteResult<PolicyView>> {
+  const idempotencyKey = requireKey(idempotencyKeyValue);
   return withTenantContext(ctx, async (tx) => {
     const countryCode = await copropertyCountry(tx, ctx.copropertyId);
     const pack = await loadInsurancePack(tx, countryCode);
     const today = localDate(new Date(), pack.timeZone);
     const hash = fingerprint("renewal", previousId, canonicalJson(body));
-    // Idempotency first: a replay of the same request returns the renewal it created, even though the old policy is now renovada.
-    if (idempotencyKey) {
-      const [prior] = await tx
-        .select()
-        .from(insurancePolicies)
-        .where(and(eq(insurancePolicies.copropertyId, ctx.copropertyId), eq(insurancePolicies.idempotencyKey, idempotencyKey)))
-        .limit(1);
-      if (prior) {
-        if (prior.requestHash !== hash) throw new InsuranceError("idempotencyConflict");
-        return { value: policyView(prior, today), replayed: true };
-      }
-    }
+    // Replay first: the old policy is renovada after the first call, so the status check would refuse a true replay.
+    const prior = await policyByKey(tx, ctx, idempotencyKey);
+    if (prior) return { value: policyView(settleReplay(prior, hash), today), replayed: true };
     const previous = await loadPolicy(tx, ctx, previousId, { forUpdate: true });
+    const raced = await policyByKey(tx, ctx, idempotencyKey);
+    if (raced) return { value: policyView(settleReplay(raced, hash), today), replayed: true };
     if (previous.status !== "vigente") throw new InsuranceError("insurancePolicyNotRenewable");
     const parsed = parseRenewalInput(body, pack.policyKinds, previous.endDate);
     if (!parsed.ok) throw new InsuranceError("validationFailed", issueField(parsed.issue));
     const input = parsed.value;
-    await consumeCouncilApproval(tx, ctx, countryCode, input.councilApprovalId, "renewal", previousId);
     const [created] = await tx
       .insert(insurancePolicies)
       .values({
@@ -568,7 +628,14 @@ export async function renewPolicy(
         idempotencyKey,
         requestHash: hash,
       })
+      .onConflictDoNothing()
       .returning();
+    if (!created) {
+      const again = await policyByKey(tx, ctx, idempotencyKey);
+      return { value: policyView(settleReplay(again, hash), today), replayed: true };
+    }
+    // The approval is consumed only after the renewal row exists, so a replayed or conflicting request never uses it.
+    await consumeCouncilApproval(tx, ctx, countryCode, input.councilApprovalId, "renewal", previousId);
     const assets = await tx
       .select({ assetId: insurancePolicyAssets.assetId })
       .from(insurancePolicyAssets)
@@ -578,18 +645,18 @@ export async function renewPolicy(
         assets.map((a) => ({
           copropertyId: ctx.copropertyId,
           countryCode,
-          policyId: created!.id,
+          policyId: created.id,
           assetId: a.assetId,
           createdBy: ctx.userId,
         })),
       );
     }
     await tx.update(insurancePolicies).set({ status: "renovada", updatedAt: sql`now()` }).where(eq(insurancePolicies.id, previousId));
-    await emit(tx, ctx.copropertyId, countryCode, ctx.userId, { kind: "insurance_policy", id: created!.id }, "insurance.policy.renewed.v1", {
-      policy_id: created!.id,
+    await emit(tx, ctx.copropertyId, countryCode, ctx.userId, { kind: "insurance_policy", id: created.id }, "insurance.policy.renewed.v1", {
+      policy_id: created.id,
       renewed_from_policy_id: previousId,
     });
-    return { value: policyView(created!, today), replayed: false };
+    return { value: policyView(created, today), replayed: false };
   });
 }
 
@@ -615,10 +682,11 @@ export async function cancelPolicy(ctx: TenantContext, id: string, councilApprov
   });
 }
 
-/** POST /v1/insurance/policies/:id/assets. The asset is an M23 id: stored as a plain uuid, no FK until M23 exists. */
+/** POST /v1/insurance/policies/:id/assets. The asset must belong to the tenant (H1, see assertAssetInTenant); one link per pair. */
 export async function linkPolicyAsset(ctx: TenantContext, policyId: string, assetId: string): Promise<{ policyId: string; assetId: string }> {
   return withTenantContext(ctx, async (tx) => {
     await loadPolicy(tx, ctx, policyId);
+    await assertAssetInTenant(tx, ctx, assetId);
     const countryCode = await copropertyCountry(tx, ctx.copropertyId);
     try {
       await tx.insert(insurancePolicyAssets).values({ copropertyId: ctx.copropertyId, countryCode, policyId, assetId, createdBy: ctx.userId });
@@ -634,29 +702,22 @@ export async function linkPolicyAsset(ctx: TenantContext, policyId: string, asse
 
 /**
  * POST /v1/insurance/claims. RN-4: a policy in force on `occurred_on` must exist in this coproperty, or the answer is 409.
- * This records the claim; it does not decide whether the policy covers it.
+ * This records the claim; it does not decide whether the policy covers it. Idempotency-Key is mandatory (H2) and a race with
+ * the same key replays the claim created first (M1).
  */
 export async function openClaim(
   ctx: TenantContext,
   body: Record<string, unknown>,
-  idempotencyKey: string | null,
+  idempotencyKeyValue: string | null,
 ): Promise<WriteResult<ClaimView>> {
+  const idempotencyKey = requireKey(idempotencyKeyValue);
   return withTenantContext(ctx, async (tx) => {
     const countryCode = await copropertyCountry(tx, ctx.copropertyId);
     const pack = await loadInsurancePack(tx, countryCode);
     const today = localDate(new Date(), pack.timeZone);
     const hash = fingerprint("claim", canonicalJson(body));
-    if (idempotencyKey) {
-      const [prior] = await tx
-        .select()
-        .from(insuranceClaims)
-        .where(and(eq(insuranceClaims.copropertyId, ctx.copropertyId), eq(insuranceClaims.idempotencyKey, idempotencyKey)))
-        .limit(1);
-      if (prior) {
-        if (prior.requestHash !== hash) throw new InsuranceError("idempotencyConflict");
-        return { value: claimView(prior), replayed: true };
-      }
-    }
+    const prior = await claimByKey(tx, ctx, idempotencyKey);
+    if (prior) return { value: claimView(settleReplay(prior, hash)), replayed: true };
     const parsed = parseClaimInput(body, today);
     if (!parsed.ok) throw new InsuranceError("validationFailed", issueField(parsed.issue));
     const input = parsed.value;
@@ -670,6 +731,7 @@ export async function openClaim(
         .limit(1);
       if (!incident) throw new InsuranceError("insuranceIncidentNotFound");
     }
+    if (input.assetId) await assertAssetInTenant(tx, ctx, input.assetId);
     const [row] = await tx
       .insert(insuranceClaims)
       .values({
@@ -687,13 +749,18 @@ export async function openClaim(
         idempotencyKey,
         requestHash: hash,
       })
+      .onConflictDoNothing()
       .returning();
-    await emit(tx, ctx.copropertyId, countryCode, ctx.userId, { kind: "insurance_claim", id: row!.id }, "insurance.claim.opened.v1", {
-      claim_id: row!.id,
+    if (!row) {
+      const raced = await claimByKey(tx, ctx, idempotencyKey);
+      return { value: claimView(settleReplay(raced, hash)), replayed: true };
+    }
+    await emit(tx, ctx.copropertyId, countryCode, ctx.userId, { kind: "insurance_claim", id: row.id }, "insurance.claim.opened.v1", {
+      claim_id: row.id,
       policy_id: input.policyId,
       incident_id: input.incidentId,
     });
-    return { value: claimView(row!), replayed: false };
+    return { value: claimView(row), replayed: false };
   });
 }
 
@@ -728,32 +795,33 @@ export async function changeClaimStatus(
 }
 
 /**
- * POST /v1/insurance/claims/:id/payments: one ledger row per payment (append-only), idempotent by Idempotency-Key. The claim's
- * amount_paid_minor is the cumulative total, updated in the same transaction (RN-8: integers, no float).
+ * POST /v1/insurance/claims/:id/payments: one ledger row per payment (append-only). Idempotency-Key is mandatory (H2). The
+ * claim is locked first, so payments on one claim are serialized and the key check reads a settled ledger (M1). A payment
+ * needs a declared payee kind (M2). The claim's amount_paid_minor is the cumulative total, updated in the same transaction
+ * (RN-8: integers, no float).
  */
 export async function recordClaimPayment(
   ctx: TenantContext,
   id: string,
   amountMinor: number,
-  idempotencyKey: string | null,
+  idempotencyKeyValue: string | null,
   bodyFingerprint: string,
 ): Promise<WriteResult<{ claim: ClaimView; payment: { id: string; amountMinor: number; cumulativeMinor: number } }>> {
+  const idempotencyKey = requireKey(idempotencyKeyValue);
   return withTenantContext(ctx, async (tx) => {
     const countryCode = await copropertyCountry(tx, ctx.copropertyId);
     const hash = fingerprint("payment", id, bodyFingerprint);
-    if (idempotencyKey) {
-      const [prior] = await tx
-        .select()
-        .from(insuranceClaimPayments)
-        .where(and(eq(insuranceClaimPayments.copropertyId, ctx.copropertyId), eq(insuranceClaimPayments.idempotencyKey, idempotencyKey)))
-        .limit(1);
-      if (prior) {
-        if (prior.requestHash !== hash) throw new InsuranceError("idempotencyConflict");
-        const claim = await loadClaim(tx, ctx, prior.claimId);
-        return { value: { claim: claimView(claim), payment: { id: prior.id, amountMinor: prior.amountMinor, cumulativeMinor: prior.cumulativeMinor } }, replayed: true };
-      }
-    }
     const row = await loadClaim(tx, ctx, id, { forUpdate: true });
+    const replay = async () => {
+      const settled = settleReplay(await paymentByKey(tx, ctx, idempotencyKey), hash);
+      const claim = await loadClaim(tx, ctx, settled.claimId);
+      return {
+        value: { claim: claimView(claim), payment: { id: settled.id, amountMinor: settled.amountMinor, cumulativeMinor: settled.cumulativeMinor } },
+        replayed: true,
+      };
+    };
+    if (await paymentByKey(tx, ctx, idempotencyKey)) return replay();
+    if (row.payeeKind === null) throw new InsuranceError("insurancePayeeRequired");
     const cumulative = (row.amountPaidMinor ?? 0) + amountMinor;
     const next = statusAfterPayment(row.insurerStatus as InsuranceClaimStatus, row.amountClaimedMinor, cumulative);
     if (!next) throw new InsuranceError("insurancePaymentInvalid");
@@ -769,7 +837,9 @@ export async function recordClaimPayment(
         idempotencyKey,
         requestHash: hash,
       })
+      .onConflictDoNothing()
       .returning();
+    if (!payment) return replay();
     const [updated] = await tx
       .update(insuranceClaims)
       .set({ amountPaidMinor: cumulative, insurerStatus: next, updatedAt: sql`now()` })
@@ -782,7 +852,7 @@ export async function recordClaimPayment(
       });
     }
     return {
-      value: { claim: claimView(updated!), payment: { id: payment!.id, amountMinor, cumulativeMinor: cumulative } },
+      value: { claim: claimView(updated!), payment: { id: payment.id, amountMinor, cumulativeMinor: cumulative } },
       replayed: false,
     };
   });

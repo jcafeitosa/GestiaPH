@@ -45,6 +45,7 @@ import { addDays, localDate } from "./rules.ts";
 import {
   attachClaimDocument,
   cancelPolicy,
+  failClosedAssetLookup,
   changeClaimPayee,
   changeClaimStatus,
   createPolicy,
@@ -59,6 +60,7 @@ import {
   recordClaimPayment,
   renewPolicy,
   runInsuranceDailyJob,
+  setAssetLookup,
   updateRiskItem,
 } from "./service.ts";
 
@@ -68,6 +70,20 @@ const KINDS_OK = "todo_riesgo";
 
 const uid = () => crypto.randomUUID();
 const short = () => uid().slice(0, 8);
+/** A fresh Idempotency-Key (8 to 128 characters). Every money-moving write in these tests carries one (H2). */
+const k = () => `idem-${short()}-${short()}`;
+
+/** Assets known per coproperty for the injected lookup (H1). M23 is not in this build, so the tests stand in for its table. */
+const knownAssets = new Map<string, Set<string>>();
+/** Registers an asset of the coproperty and returns its id. */
+function assetOf(co: string): string {
+  const id = uid();
+  const set = knownAssets.get(co) ?? new Set<string>();
+  set.add(id);
+  knownAssets.set(co, set);
+  return id;
+}
+setAssetLookup(async (_tx, ctx, assetId) => knownAssets.get(ctx.copropertyId)?.has(assetId) ?? false);
 
 function ctx(copropertyId: string, userId: string, roles: string[]): TenantContext {
   return { userId, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, copropertyId, roles: roles as TenantContext["roles"] };
@@ -120,7 +136,7 @@ async function approvalRow(co: string, status: "pending" | "approved" | "rejecte
 }
 
 async function policyOf(co: string, body: Record<string, unknown> = {}) {
-  const { value } = await createPolicy(admin(co), body.insurer_name ? body : policyBody(body), null);
+  const { value } = await createPolicy(admin(co), body.insurer_name ? body : policyBody(body), k());
   return value;
 }
 
@@ -182,6 +198,8 @@ async function insertPolicyRow(co: string, endDate: string, extra: Partial<typeo
       currencyCode: "COP",
       status: "vigente",
       createdBy: DEV_USER_ALPHA,
+      idempotencyKey: k(),
+      requestHash: "0".repeat(64),
       ...extra,
     }),
   );
@@ -192,6 +210,10 @@ async function insertPolicyRow(co: string, endDate: string, extra: Partial<typeo
 
 const app = createApp();
 
+/** POST routes that move an amount: H2 requires the header on each of them. */
+const KEYED_POST = /^\/v1\/insurance\/(policies|policies\/[^/]+\/renewals|claims|claims\/[^/]+\/payments)$/;
+
+/** Sends a request through the router. A keyed POST gets a fresh Idempotency-Key unless the test passes its own; "" sends none. */
 function call(
   method: string,
   path: string,
@@ -200,6 +222,7 @@ function call(
   body?: unknown,
   headers: Record<string, string> = {},
 ): Promise<Response> {
+  const autoKey: Record<string, string> = method === "POST" && KEYED_POST.test(path) && !("Idempotency-Key" in headers) ? { "Idempotency-Key": k() } : {};
   return app.handle(
     new Request(`http://localhost${path}`, {
       method,
@@ -207,6 +230,7 @@ function call(
         "x-dev-user-id": userId,
         "x-coproperty-id": co,
         ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...autoKey,
         ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -230,8 +254,8 @@ describe.skipIf(!DB_TESTS)("M26 seguros (Postgres): policies, renewals, cancella
     // Validation first: a missing end_date is a field error, an inverted range too.
     const noEnd = policyBody();
     delete noEnd.end_date;
-    expect(await keyOf(createPolicy(admin(co), noEnd, null))).toBe("validationFailed");
-    expect(await keyOf(createPolicy(admin(co), policyBody({ start_date: "2026-06-02", end_date: "2026-06-01" }), null))).toBe("validationFailed");
+    expect(await keyOf(createPolicy(admin(co), noEnd, k()))).toBe("validationFailed");
+    expect(await keyOf(createPolicy(admin(co), policyBody({ start_date: "2026-06-02", end_date: "2026-06-01" }), k()))).toBe("validationFailed");
     // The database CHECK holds even if the API were bypassed (T-3, second layer).
     await expect(
       ownerTx(co, async (tx) =>
@@ -247,6 +271,8 @@ describe.skipIf(!DB_TESTS)("M26 seguros (Postgres): policies, renewals, cancella
           deductibleMinor: 0,
           currencyCode: "COP",
           createdBy: DEV_USER_ALPHA,
+          idempotencyKey: k(),
+          requestHash: "0".repeat(64),
         }),
       ),
     ).rejects.toThrow();
@@ -254,9 +280,9 @@ describe.skipIf(!DB_TESTS)("M26 seguros (Postgres): policies, renewals, cancella
 
   test("RN-1: a policy kind outside the country package list is refused; a country with no package gets 422 and no row", async () => {
     const co = await freshCoproperty();
-    expect(await keyOf(createPolicy(admin(co), policyBody({ policy_kind: "vida" }), null))).toBe("validationFailed");
+    expect(await keyOf(createPolicy(admin(co), policyBody({ policy_kind: "vida" }), k()))).toBe("validationFailed");
     const mx = await freshCoproperty("MX");
-    expect(await keyOf(createPolicy(admin(mx), policyBody(), null))).toBe("jurisdictionRuleMissing");
+    expect(await keyOf(createPolicy(admin(mx), policyBody(), k()))).toBe("jurisdictionRuleMissing");
     const rows = await ownerTx(mx, async (tx) => tx.select().from(insurancePolicies).where(eq(insurancePolicies.copropertyId, mx)));
     expect(rows).toHaveLength(0);
   });
@@ -280,11 +306,11 @@ describe.skipIf(!DB_TESTS)("M26 seguros (Postgres): policies, renewals, cancella
   test("T-5 (RN-3): a renewal is a new record linked to the old one; the old one becomes renovada and keeps its data; assets carry over", async () => {
     const co = await freshCoproperty();
     const old = await policyOf(co);
-    const asset = uid();
+    const asset = assetOf(co);
     await linkPolicyAsset(admin(co), old.id, asset);
     const apr = await approvalRow(co);
     const newEnd = addDays(old.endDate, 365);
-    const { value } = await renewPolicy(admin(co), old.id, { ...policyBody({ start_date: addDays(old.endDate, 1), end_date: newEnd }), council_approval_id: apr }, null);
+    const { value } = await renewPolicy(admin(co), old.id, { ...policyBody({ start_date: addDays(old.endDate, 1), end_date: newEnd }), council_approval_id: apr }, k());
     expect(value.renewedFromPolicyId).toBe(old.id);
     expect(value.endDate).toBe(newEnd);
     const detail = await getPolicy(admin(co), old.id);
@@ -301,7 +327,7 @@ describe.skipIf(!DB_TESTS)("M26 seguros (Postgres): policies, renewals, cancella
   test("D-3: a renewal or a cancellation needs an approved M36 acta, used once, for that coproperty only", async () => {
     const co = await freshCoproperty();
     const pol = await policyOf(co);
-    expect(await keyOf(renewPolicy(admin(co), pol.id, { ...policyBody({ start_date: addDays(pol.endDate, 1), end_date: addDays(pol.endDate, 400) }), council_approval_id: "apr-none" }, null))).toBe("insuranceCouncilApprovalInvalid");
+    expect(await keyOf(renewPolicy(admin(co), pol.id, { ...policyBody({ start_date: addDays(pol.endDate, 1), end_date: addDays(pol.endDate, 400) }), council_approval_id: "apr-none" }, k()))).toBe("insuranceCouncilApprovalInvalid");
     const pending = await approvalRow(co, "pending");
     expect(await keyOf(cancelPolicy(admin(co), pol.id, pending))).toBe("insuranceCouncilApprovalInvalid");
     const notCouncil = await approvalRow(co, "approved", "M10");
@@ -329,7 +355,7 @@ describe.skipIf(!DB_TESTS)("M26 seguros (Postgres): policies, renewals, cancella
     expect(detail.cancelledOn).toBe(todayBogota());
     const apr2 = await approvalRow(co);
     expect(await keyOf(cancelPolicy(admin(co), pol.id, apr2))).toBe("insurancePolicyNotRenewable");
-    expect(await keyOf(renewPolicy(admin(co), pol.id, { ...policyBody({ end_date: addDays(pol.endDate, 400) }), council_approval_id: apr2 }, null))).toBe("insurancePolicyNotRenewable");
+    expect(await keyOf(renewPolicy(admin(co), pol.id, { ...policyBody({ end_date: addDays(pol.endDate, 400) }), council_approval_id: apr2 }, k()))).toBe("insurancePolicyNotRenewable");
   });
 
   test("T-12 (G-TENANT): a policy of coproperty A is 404 from B in the service and missing from B's list", async () => {
@@ -364,6 +390,8 @@ describe.skipIf(!DB_TESTS)("M26 seguros (Postgres): policies, renewals, cancella
           deductibleMinor: 0,
           currencyCode: "COP",
           createdBy: DEV_USER_BETA,
+          idempotencyKey: k(),
+          requestHash: "0".repeat(64),
         }),
       ),
     ).rejects.toThrow();
@@ -382,9 +410,9 @@ describe.skipIf(!DB_TESTS)("M26 siniestros (Postgres): RN-4, claim states, payme
     const co = await freshCoproperty();
     const pol = await policyOf(co, { start_date: "2025-01-01", end_date: "2025-12-31" });
     const before = { policyId: pol.id, occurredOn: "2024-12-31", description: "Daño anterior", amountClaimedMinor: 100, incidentId: null, assetId: null, insurerClaimNumber: null };
-    expect(await keyOf(openClaimWire(admin(co), before, null))).toBe("insurancePolicyNotInForce");
+    expect(await keyOf(openClaimWire(admin(co), before, k()))).toBe("insurancePolicyNotInForce");
     const after = { ...before, occurredOn: "2026-01-01" };
-    expect(await keyOf(openClaimWire(admin(co), after, null))).toBe("insurancePolicyNotInForce");
+    expect(await keyOf(openClaimWire(admin(co), after, k()))).toBe("insurancePolicyNotInForce");
     const rows = await ownerTx(co, async (tx) => tx.select().from(insuranceClaims).where(eq(insuranceClaims.copropertyId, co)));
     expect(rows).toHaveLength(0);
     const inside = await openClaimWire(admin(co), { ...before, occurredOn: "2025-06-01", description: "Filtración" }, `claim-${short()}-${short()}`);
@@ -398,24 +426,24 @@ describe.skipIf(!DB_TESTS)("M26 siniestros (Postgres): RN-4, claim states, payme
     const pol = await policyOf(co, { start_date: addDays(todayBogota(), -10), end_date: addDays(todayBogota(), 200) });
     await cancelPolicy(admin(co), pol.id, await approvalRow(co));
     const onToday = { policyId: pol.id, occurredOn: todayBogota(), description: "Después de cancelar", amountClaimedMinor: 100 };
-    expect(await keyOf(openClaimWire(admin(co), onToday, null))).toBe("insurancePolicyNotInForce");
+    expect(await keyOf(openClaimWire(admin(co), onToday, k()))).toBe("insurancePolicyNotInForce");
     const beforeCancel = { ...onToday, occurredOn: addDays(todayBogota(), -1) };
-    expect((await openClaimWire(admin(co), beforeCancel, null)).value.occurredOn).toBe(addDays(todayBogota(), -1));
+    expect((await openClaimWire(admin(co), beforeCancel, k())).value.occurredOn).toBe(addDays(todayBogota(), -1));
   });
 
   test("M21 link: an incident of the same coproperty is linked by id; an unknown one is 422", async () => {
     const co = await freshCoproperty();
     const pol = await policyOf(co, { start_date: "2025-01-01", end_date: "2025-12-31" });
     const incident = await incidentOf(co);
-    const linked = await openClaimWire(admin(co), { policyId: pol.id, occurredOn: "2025-03-03", description: "Caída de ascensor", amountClaimedMinor: 900, incidentId: incident, assetId: null, insurerClaimNumber: null }, null);
+    const linked = await openClaimWire(admin(co), { policyId: pol.id, occurredOn: "2025-03-03", description: "Caída de ascensor", amountClaimedMinor: 900, incidentId: incident, assetId: null, insurerClaimNumber: null }, k());
     expect(linked.value.incidentId).toBe(incident);
-    expect(await keyOf(openClaimWire(admin(co), { policyId: pol.id, occurredOn: "2025-03-03", description: "x", amountClaimedMinor: 1, incidentId: "inc-nope", assetId: null, insurerClaimNumber: null }, null))).toBe("insuranceIncidentNotFound");
+    expect(await keyOf(openClaimWire(admin(co), { policyId: pol.id, occurredOn: "2025-03-03", description: "x", amountClaimedMinor: 1, incidentId: "inc-nope", assetId: null, insurerClaimNumber: null }, k()))).toBe("insuranceIncidentNotFound");
   });
 
   test("the claim state table: reported to paid is refused; a manual move to partially_paid is refused; under review then approved is allowed", async () => {
     const co = await freshCoproperty();
     const pol = await policyOf(co, { start_date: "2025-01-01", end_date: "2025-12-31" });
-    const claim = (await openClaimWire(admin(co), { policyId: pol.id, occurredOn: "2025-02-02", description: "Muro", amountClaimedMinor: 1000, incidentId: null, assetId: null, insurerClaimNumber: null }, null)).value;
+    const claim = (await openClaimWire(admin(co), { policyId: pol.id, occurredOn: "2025-02-02", description: "Muro", amountClaimedMinor: 1000, incidentId: null, assetId: null, insurerClaimNumber: null }, k())).value;
     expect(await keyOf(changeClaimStatus(admin(co), claim.id, "paid", undefined))).toBe("insuranceInvalidTransition");
     expect(await keyOf(changeClaimStatus(admin(co), claim.id, "partially_paid", undefined))).toBe("insuranceInvalidTransition");
     const review = await changeClaimStatus(admin(co), claim.id, "under_review", "RAD-2026-17");
@@ -429,9 +457,10 @@ describe.skipIf(!DB_TESTS)("M26 siniestros (Postgres): RN-4, claim states, payme
   test("payments (T-9, RN-8): amounts accumulate in a ledger, status follows the total, overpay is refused, replay does not duplicate", async () => {
     const co = await freshCoproperty();
     const pol = await policyOf(co, { start_date: "2025-01-01", end_date: "2025-12-31" });
-    const claim = (await openClaimWire(admin(co), { policyId: pol.id, occurredOn: "2025-02-02", description: "Muro", amountClaimedMinor: 1000, incidentId: null, assetId: null, insurerClaimNumber: null }, null)).value;
+    const claim = (await openClaimWire(admin(co), { policyId: pol.id, occurredOn: "2025-02-02", description: "Muro", amountClaimedMinor: 1000, incidentId: null, assetId: null, insurerClaimNumber: null }, k())).value;
     await changeClaimStatus(admin(co), claim.id, "under_review", undefined);
     await changeClaimStatus(admin(co), claim.id, "approved", undefined);
+    await changeClaimPayee(admin(co), claim.id, "copropiedad", null);
     const key = `pay-${short()}-${short()}`;
     const first = await recordClaimPayment(admin(co), claim.id, 400, key, "body-40");
     expect(first.value.claim.insurerStatus).toBe("partially_paid");
@@ -442,11 +471,11 @@ describe.skipIf(!DB_TESTS)("M26 siniestros (Postgres): RN-4, claim states, payme
     expect(await keyOf(recordClaimPayment(admin(co), claim.id, 400, key, "other-body"))).toBe("idempotencyConflict");
     // Payee is locked once money has moved.
     expect(await keyOf(changeClaimPayee(admin(co), claim.id, "tercero", "ref-1"))).toBe("insuranceClaimPaymentRecorded");
-    expect(await keyOf(recordClaimPayment(admin(co), claim.id, 700, null, "over"))).toBe("insurancePaymentInvalid");
-    const last = await recordClaimPayment(admin(co), claim.id, 600, null, "last");
+    expect(await keyOf(recordClaimPayment(admin(co), claim.id, 700, k(), "over"))).toBe("insurancePaymentInvalid");
+    const last = await recordClaimPayment(admin(co), claim.id, 600, k(), "last");
     expect(last.value.claim.insurerStatus).toBe("paid");
     expect(last.value.claim.amountPaidMinor).toBe(1000);
-    expect(await keyOf(recordClaimPayment(admin(co), claim.id, 1, null, "after"))).toBe("insurancePaymentInvalid");
+    expect(await keyOf(recordClaimPayment(admin(co), claim.id, 1, k(), "after"))).toBe("insurancePaymentInvalid");
     const detail = await getClaim(admin(co), claim.id);
     expect(detail.payments.map((p) => p.cumulativeMinor)).toEqual([400, 1000]);
     expect(await keyOf(changeClaimStatus(admin(co), claim.id, "closed", undefined))).toBe("resolved");
@@ -455,10 +484,11 @@ describe.skipIf(!DB_TESTS)("M26 siniestros (Postgres): RN-4, claim states, payme
   test("the payment ledger is append-only for every role: UPDATE and DELETE fail for the app role and for the owner", async () => {
     const co = await freshCoproperty();
     const pol = await policyOf(co, { start_date: "2025-01-01", end_date: "2025-12-31" });
-    const claim = (await openClaimWire(admin(co), { policyId: pol.id, occurredOn: "2025-02-02", description: "Muro", amountClaimedMinor: 1000, incidentId: null, assetId: null, insurerClaimNumber: null }, null)).value;
+    const claim = (await openClaimWire(admin(co), { policyId: pol.id, occurredOn: "2025-02-02", description: "Muro", amountClaimedMinor: 1000, incidentId: null, assetId: null, insurerClaimNumber: null }, k())).value;
     await changeClaimStatus(admin(co), claim.id, "under_review", undefined);
     await changeClaimStatus(admin(co), claim.id, "approved", undefined);
-    const { value } = await recordClaimPayment(admin(co), claim.id, 100, null, "p");
+    await changeClaimPayee(admin(co), claim.id, "copropiedad", null);
+    const { value } = await recordClaimPayment(admin(co), claim.id, 100, k(), "p");
     await expect(withTenantContext(admin(co), async (tx) => tx.update(insuranceClaimPayments).set({ amountMinor: 1 }).where(eq(insuranceClaimPayments.id, value.payment.id)))).rejects.toThrow();
     await expect(ownerTx(co, async (tx) => tx.execute(sql`delete from insurance_claim_payment where id = ${value.payment.id}`))).rejects.toThrow();
   });
@@ -466,14 +496,14 @@ describe.skipIf(!DB_TESTS)("M26 siniestros (Postgres): RN-4, claim states, payme
   test("the database refuses a claim the insurer reports as paid without the full amount (second layer of the state rules)", async () => {
     const co = await freshCoproperty();
     const pol = await policyOf(co, { start_date: "2025-01-01", end_date: "2025-12-31" });
-    const claim = (await openClaimWire(admin(co), { policyId: pol.id, occurredOn: "2025-02-02", description: "Muro", amountClaimedMinor: 1000, incidentId: null, assetId: null, insurerClaimNumber: null }, null)).value;
+    const claim = (await openClaimWire(admin(co), { policyId: pol.id, occurredOn: "2025-02-02", description: "Muro", amountClaimedMinor: 1000, incidentId: null, assetId: null, insurerClaimNumber: null }, k())).value;
     await expect(ownerTx(co, async (tx) => tx.update(insuranceClaims).set({ insurerStatus: "paid" }).where(eq(insuranceClaims.id, claim.id)))).rejects.toThrow();
   });
 
   test("payee: a neutral reference and a kind, changeable until the first payment", async () => {
     const co = await freshCoproperty();
     const pol = await policyOf(co, { start_date: "2025-01-01", end_date: "2025-12-31" });
-    const claim = (await openClaimWire(admin(co), { policyId: pol.id, occurredOn: "2025-02-02", description: "Muro", amountClaimedMinor: 1000, incidentId: null, assetId: null, insurerClaimNumber: null }, null)).value;
+    const claim = (await openClaimWire(admin(co), { policyId: pol.id, occurredOn: "2025-02-02", description: "Muro", amountClaimedMinor: 1000, incidentId: null, assetId: null, insurerClaimNumber: null }, k())).value;
     const set = await changeClaimPayee(admin(co), claim.id, "proveedor", "sup-17");
     expect(set.payeeKind).toBe("proveedor");
     expect(set.payeeRef).toBe("sup-17");
@@ -484,7 +514,7 @@ describe.skipIf(!DB_TESTS)("M26 siniestros (Postgres): RN-4, claim states, payme
   test("M16 link by asset id: a document of the coproperty attaches once with its role; another coproperty's asset is 422", async () => {
     const co = await freshCoproperty();
     const pol = await policyOf(co, { start_date: "2025-01-01", end_date: "2025-12-31" });
-    const claim = (await openClaimWire(admin(co), { policyId: pol.id, occurredOn: "2025-02-02", description: "Muro", amountClaimedMinor: 1000, incidentId: null, assetId: null, insurerClaimNumber: null }, null)).value;
+    const claim = (await openClaimWire(admin(co), { policyId: pol.id, occurredOn: "2025-02-02", description: "Muro", amountClaimedMinor: 1000, incidentId: null, assetId: null, insurerClaimNumber: null }, k())).value;
     const doc = await documentAssetOf(co);
     const attached = await attachClaimDocument(admin(co), claim.id, doc, "peritaje");
     expect(attached.kind).toBe("peritaje");
@@ -500,7 +530,7 @@ describe.skipIf(!DB_TESTS)("M26 siniestros (Postgres): RN-4, claim states, payme
     const co = await freshCoproperty();
     const pol = await policyOf(co, { start_date: "2025-01-01", end_date: "2025-12-31" });
     for (const day of ["2025-03-01", "2025-03-02", "2025-03-03"]) {
-      await openClaimWire(admin(co), { policyId: pol.id, occurredOn: day, description: `Evento ${day}`, amountClaimedMinor: 10, incidentId: null, assetId: null, insurerClaimNumber: null }, null);
+      await openClaimWire(admin(co), { policyId: pol.id, occurredOn: day, description: `Evento ${day}`, amountClaimedMinor: 10, incidentId: null, assetId: null, insurerClaimNumber: null }, k());
     }
     const page1 = await listClaims(admin(co), { policyId: pol.id, cursor: null, limit: 2 });
     expect(page1.items).toHaveLength(2);
@@ -564,7 +594,7 @@ describe.skipIf(!DB_TESTS)("M26 vencimientos y job diario (Postgres, fake clock 
     const co = await freshCoproperty();
     const pol = await insertPolicyRow(co, "2026-11-01");
     const apr = await approvalRow(co);
-    await renewPolicy(admin(co), pol, { ...policyBody({ start_date: "2026-11-02", end_date: "2027-11-01" }), council_approval_id: apr }, null);
+    await renewPolicy(admin(co), pol, { ...policyBody({ start_date: "2026-11-02", end_date: "2027-11-01" }), council_approval_id: apr }, k());
     await runInsuranceDailyJob(new Date("2026-11-10T15:00:00Z"), [co]);
     expect((await eventsOf(co, `insurance_policy:${pol}`)).some((e) => e.type === "insurance.policy.expired.v1")).toBe(false);
   });
@@ -698,11 +728,15 @@ describe.skipIf(!DB_TESTS)("M26 HTTP (createApp): role matrix cell by cell, cros
   test("POST /v1/insurance/policies/:id/assets links an M23 id once; the second link is 409", async () => {
     const mine = await call("POST", "/v1/insurance/policies", DEV_USER_ALPHA, DEV_COPROPERTY_A, policyBody());
     const id = ((await mine.json()) as { policy: { id: string } }).policy.id;
-    const asset = uid();
+    const asset = assetOf(DEV_COPROPERTY_A);
     expect((await call("POST", `/v1/insurance/policies/${id}/assets`, DEV_USER_ALPHA, DEV_COPROPERTY_A, { asset_id: asset })).status).toBe(201);
     const dup = await call("POST", `/v1/insurance/policies/${id}/assets`, DEV_USER_ALPHA, DEV_COPROPERTY_A, { asset_id: asset });
     expect(dup.status).toBe(409);
     expect(((await dup.json()) as { error: string }).error).toBe("duplicate_record");
+    // H1: an id that is not an asset of this coproperty is refused (422), whatever the role.
+    const unknown = await call("POST", `/v1/insurance/policies/${id}/assets`, DEV_USER_ALPHA, DEV_COPROPERTY_A, { asset_id: uid() });
+    expect(unknown.status).toBe(422);
+    expect(((await unknown.json()) as { error: string }).error).toBe("asset_ref_not_found");
   });
 
   test("GET /v1/insurance/claims: admin, director and the council read; the accountant and the fiscal reviewer get 403; bad paging is 400", async () => {
@@ -740,6 +774,11 @@ describe.skipIf(!DB_TESTS)("M26 HTTP (createApp): role matrix cell by cell, cros
     expect((await call("POST", `/v1/insurance/claims/${claimId}/documents`, DEV_USER_GAMMA, DEV_COPROPERTY_A, {})).status).toBe(403);
     const toReview = await call("PATCH", `/v1/insurance/claims/${claimId}/status`, DEV_USER_ALPHA, DEV_COPROPERTY_A, { insurer_status: "under_review" });
     expect(toReview.status).toBe(200);
+    // M2: no payment before the payee kind is declared.
+    const noPayee = await call("POST", `/v1/insurance/claims/${claimId}/payments`, DEV_USER_ALPHA, DEV_COPROPERTY_A, { amount_minor: 10 });
+    expect(noPayee.status).toBe(409);
+    expect(((await noPayee.json()) as { error: string }).error).toBe("payee_required");
+    expect((await call("PATCH", `/v1/insurance/claims/${claimId}/payee`, DEV_USER_ALPHA, DEV_COPROPERTY_A, { payee_kind: "copropiedad" })).status).toBe(200);
     const pay = await call("POST", `/v1/insurance/claims/${claimId}/payments`, DEV_USER_ALPHA, DEV_COPROPERTY_A, { amount_minor: 10 });
     expect(pay.status).toBe(422); // under review, not approved: the ledger refuses the payment
     expect(((await pay.json()) as { error: string }).error).toBe("payment_invalid");
@@ -773,5 +812,149 @@ describe.skipIf(!DB_TESTS)("M26 HTTP (createApp): role matrix cell by cell, cros
 
   test("the commission route refuses the resident before anything else, and no policy row is written by it", async () => {
     expect((await call("POST", `/v1/insurance/policies/${uid()}/commissions`, DEV_USER_ZETA, DEV_COPROPERTY_A, {})).status).toBe(403);
+  });
+
+  test("H2 over HTTP: an empty Idempotency-Key on a money route is 400 idempotency_key_required before validation; the role check still comes first", async () => {
+    const none = { "Idempotency-Key": "" };
+    const refused = [
+      await call("POST", "/v1/insurance/policies", DEV_USER_ALPHA, DEV_COPROPERTY_A, {}, none),
+      await call("POST", `/v1/insurance/policies/${uid()}/renewals`, DEV_USER_ALPHA, DEV_COPROPERTY_A, {}, none),
+      await call("POST", "/v1/insurance/claims", DEV_USER_ALPHA, DEV_COPROPERTY_A, {}, none),
+      await call("POST", `/v1/insurance/claims/${uid()}/payments`, DEV_USER_ALPHA, DEV_COPROPERTY_A, { amount_minor: 10 }, none),
+    ];
+    for (const res of refused) {
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { error: string }).error).toBe("idempotency_key_required");
+    }
+    expect((await call("POST", "/v1/insurance/policies", DEV_USER_ZETA, DEV_COPROPERTY_A, {}, none)).status).toBe(403);
+  });
+});
+
+describe.skipIf(!DB_TESTS)("M26 revisión crítica (Postgres): H1 asset refs, H2 keys, M1 replay under race, M2 payee before payment", () => {
+  const claimInput = (policyId: string, assetId: string | null = null) => ({
+    policyId,
+    occurredOn: "2025-02-02",
+    description: "Muro",
+    amountClaimedMinor: 1000,
+    incidentId: null,
+    assetId,
+    insurerClaimNumber: null,
+  });
+
+  /** An approved claim with its payee declared, ready for payments. */
+  async function approvedClaim(co: string, payee: string | null = "copropiedad") {
+    const pol = await policyOf(co, { start_date: "2025-01-01", end_date: "2025-12-31" });
+    const { value } = await openClaimWire(admin(co), claimInput(pol.id), k());
+    await changeClaimStatus(admin(co), value.id, "under_review", undefined);
+    await changeClaimStatus(admin(co), value.id, "approved", undefined);
+    if (payee) await changeClaimPayee(admin(co), value.id, payee, null);
+    return { pol, claim: value };
+  }
+
+  test("H1: an asset must belong to the tenant: a foreign or unknown id is 422 for a link and for a claim, and nothing is written", async () => {
+    const co = await freshCoproperty();
+    const other = await freshCoproperty();
+    const pol = await policyOf(co, { start_date: "2025-01-01", end_date: "2025-12-31" });
+    const foreign = assetOf(other);
+    expect(await keyOf(linkPolicyAsset(admin(co), pol.id, foreign))).toBe("insuranceAssetRefNotFound");
+    expect(await keyOf(linkPolicyAsset(admin(co), pol.id, uid()))).toBe("insuranceAssetRefNotFound");
+    expect(await ownerTx(co, (tx) => tx.select().from(insurancePolicyAssets).where(eq(insurancePolicyAssets.policyId, pol.id)))).toHaveLength(0);
+    expect(await keyOf(openClaimWire(admin(co), claimInput(pol.id, foreign), k()))).toBe("insuranceAssetRefNotFound");
+    expect(await ownerTx(co, (tx) => tx.select().from(insuranceClaims).where(eq(insuranceClaims.policyId, pol.id)))).toHaveLength(0);
+    // An asset of this coproperty passes both checks.
+    const own = assetOf(co);
+    await linkPolicyAsset(admin(co), pol.id, own);
+    const claim = await openClaimWire(admin(co), claimInput(pol.id, own), k());
+    expect(claim.value.assetId).toBe(own);
+  });
+
+  test("H1: the fail-closed default refuses every asset until M23 registers a lookup", async () => {
+    const co = await freshCoproperty();
+    const pol = await policyOf(co);
+    const own = assetOf(co);
+    const registered = setAssetLookup(failClosedAssetLookup);
+    try {
+      expect(await keyOf(linkPolicyAsset(admin(co), pol.id, own))).toBe("insuranceAssetRefNotFound");
+    } finally {
+      setAssetLookup(registered);
+    }
+    await linkPolicyAsset(admin(co), pol.id, own);
+  });
+
+  test("H2: a money-moving write without Idempotency-Key is refused before it runs; nothing is written", async () => {
+    const co = await freshCoproperty();
+    const pol = await policyOf(co, { start_date: "2025-01-01", end_date: "2025-12-31" });
+    expect(await keyOf(createPolicy(admin(co), policyBody(), null))).toBe("insuranceIdempotencyKeyRequired");
+    expect(await keyOf(openClaimWire(admin(co), claimInput(pol.id), null))).toBe("insuranceIdempotencyKeyRequired");
+    const renewal = { ...policyBody({ start_date: addDays(pol.endDate, 1), end_date: addDays(pol.endDate, 400) }), council_approval_id: await approvalRow(co) };
+    expect(await keyOf(renewPolicy(admin(co), pol.id, renewal, null))).toBe("insuranceIdempotencyKeyRequired");
+    expect(await ownerTx(co, (tx) => tx.select().from(insurancePolicies).where(eq(insurancePolicies.copropertyId, co)))).toHaveLength(1);
+
+    const { claim } = await approvedClaim(co);
+    expect(await keyOf(recordClaimPayment(admin(co), claim.id, 100, null, "no-key"))).toBe("insuranceIdempotencyKeyRequired");
+    expect(await ownerTx(co, (tx) => tx.select().from(insuranceClaimPayments).where(eq(insuranceClaimPayments.claimId, claim.id)))).toHaveLength(0);
+  });
+
+  test("M1: two concurrent creates with one key make one policy; the second answers as a replay", async () => {
+    const co = await freshCoproperty();
+    const key = k();
+    const body = policyBody();
+    const [a, b] = await Promise.all([createPolicy(admin(co), body, key), createPolicy(admin(co), body, key)]);
+    expect([a.replayed, b.replayed].sort()).toEqual([false, true]);
+    expect(a.value.id).toBe(b.value.id);
+    expect(await ownerTx(co, (tx) => tx.select().from(insurancePolicies).where(eq(insurancePolicies.copropertyId, co)))).toHaveLength(1);
+  });
+
+  test("M1: two concurrent renewals with one key make one renewal and use the acta once; the loser replays, not 409", async () => {
+    const co = await freshCoproperty();
+    const first = await policyOf(co);
+    const apr = await approvalRow(co);
+    const body = { ...policyBody({ start_date: addDays(first.endDate, 1), end_date: addDays(first.endDate, 365) }), council_approval_id: apr };
+    const key = k();
+    const [a, b] = await Promise.all([renewPolicy(admin(co), first.id, body, key), renewPolicy(admin(co), first.id, body, key)]);
+    expect([a.replayed, b.replayed].sort()).toEqual([false, true]);
+    expect(a.value.id).toBe(b.value.id);
+    expect(await ownerTx(co, (tx) => tx.select().from(insurancePolicies).where(eq(insurancePolicies.renewedFromPolicyId, first.id)))).toHaveLength(1);
+    expect(await ownerTx(co, (tx) => tx.select().from(insuranceApprovalUses).where(eq(insuranceApprovalUses.approvalId, apr)))).toHaveLength(1);
+  });
+
+  test("M1: two concurrent openings with one key make one claim", async () => {
+    const co = await freshCoproperty();
+    const pol = await policyOf(co, { start_date: "2025-01-01", end_date: "2025-12-31" });
+    const key = k();
+    const [a, b] = await Promise.all([openClaimWire(admin(co), claimInput(pol.id), key), openClaimWire(admin(co), claimInput(pol.id), key)]);
+    expect([a.replayed, b.replayed].sort()).toEqual([false, true]);
+    expect(a.value.id).toBe(b.value.id);
+    expect(await ownerTx(co, (tx) => tx.select().from(insuranceClaims).where(eq(insuranceClaims.policyId, pol.id)))).toHaveLength(1);
+  });
+
+  test("M1: two concurrent payments with one key move the total once and make one ledger row", async () => {
+    const co = await freshCoproperty();
+    const { claim } = await approvedClaim(co);
+    const key = k();
+    const [a, b] = await Promise.all([recordClaimPayment(admin(co), claim.id, 400, key, "same"), recordClaimPayment(admin(co), claim.id, 400, key, "same")]);
+    expect([a.replayed, b.replayed].sort()).toEqual([false, true]);
+    expect(a.value.payment.id).toBe(b.value.payment.id);
+    const detail = await getClaim(admin(co), claim.id);
+    expect(detail.amountPaidMinor).toBe(400);
+    expect(detail.payments).toHaveLength(1);
+  });
+
+  test("M2: a payment needs a payee kind first: 409 payee_required and no row; once the payee is set the payment is recorded", async () => {
+    const co = await freshCoproperty();
+    const { claim } = await approvedClaim(co, null);
+    expect(await keyOf(recordClaimPayment(admin(co), claim.id, 100, k(), "before-payee"))).toBe("insurancePayeeRequired");
+    expect(await ownerTx(co, (tx) => tx.select().from(insuranceClaimPayments).where(eq(insuranceClaimPayments.claimId, claim.id)))).toHaveLength(0);
+    await changeClaimPayee(admin(co), claim.id, "tercero", "ref-9");
+    const paid = await recordClaimPayment(admin(co), claim.id, 100, k(), "after-payee");
+    expect(paid.value.claim.amountPaidMinor).toBe(100);
+  });
+
+  test("M2 (database layer): a claim cannot carry a paid amount while its payee kind is null", async () => {
+    const co = await freshCoproperty();
+    const { claim } = await approvedClaim(co, null);
+    const err = await ownerTx(co, (tx) => tx.update(insuranceClaims).set({ amountPaidMinor: 100 }).where(eq(insuranceClaims.id, claim.id))).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(String((err as { cause?: { constraint?: string } }).cause?.constraint)).toBe("insurance_claim_payee_before_payment_check");
   });
 });
