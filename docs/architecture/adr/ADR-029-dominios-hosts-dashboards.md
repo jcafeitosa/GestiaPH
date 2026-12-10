@@ -32,7 +32,7 @@ precisa cobrir roteamento, cookies, CORS/CSP, tenancy, MQTT, LiveKit e a marca.
 ### Problemas encontrados
 
 1. **CSP bloqueia LiveKit.** `connect-src 'self'` impede o WebSocket `wss://` para o host do LiveKit. A tela de
-   intercomunicador falha em produção enquanto a CSP não listar o host. Ação na seção "Consequências".
+   intercomunicador falha em produção enquanto a CSP não listar o host. Ação na seção "Consequências" (PR #142 cobre).
 2. **`BETTER_AUTH_URL` e `WEB_ORIGIN` têm default `localhost`.** Em produção, um esquecimento deixa cookies e
    `trustedOrigins` apontando para o host errado. Precisa ser validado no boot (`NODE_ENV=production`).
 3. **Análise anterior (ADR-025 / `analise-oficial-bun-elysia-better-auth.md`) sugeria `app.` + `api.` com
@@ -111,6 +111,9 @@ Não entra em E0/E1. Fica como gate `G-DOM-CUSTOM` com este desenho proposto:
 ### 6. CSP e tempo real
 
 - `apps/web/nginx.conf`: `connect-src 'self' wss://livekit.gestiaph.co` em produção. Em dev, `ws://localhost:7880`.
+  Estado: PR #142 (draft, `claude/livekit-intercom-video`) já resolve isso sem host fixo. O nginx vira template e
+  `LIVEKIT_CSP_CONNECT` é preenchido a partir de `LIVEKIT_URL` (ws/wss e http/https) no start do container. Para
+  produção basta definir `LIVEKIT_CSP_CONNECT=wss://livekit.gestiaph.co https://livekit.gestiaph.co`. Esta ADR não duplica a mudança.
   Mantém-se `default-src 'self'`.
 - MQTT não passa pelo browser (sem WebSocket listener). Não precisa de CSP. Se um dia houver WebSocket MQTT, entra
   como novo gate.
@@ -129,8 +132,8 @@ Não entra em E0/E1. Fica como gate `G-DOM-CUSTOM` com este desenho proposto:
 - **Negativas:** `app.gestiaph.co` concentra todos os papéis, então a segurança depende da RLS e do MFA obrigatório
   da plataforma (já implementado em `modules/platform/guard.ts`). O console da plataforma em host próprio fica como
   opção futura.
-- **Ação imediata (código, fora desta ADR):** ajustar `connect-src` do nginx com o host LiveKit antes de habilitar
-  intercomunicador em produção, e validar `BETTER_AUTH_URL`/`WEB_ORIGIN` no boot quando `APP_ENV=production`.
+- **Ação imediata (código, fora desta ADR):** mergear PR #142 (CSP do LiveKit por `LIVEKIT_CSP_CONNECT`) antes de
+  habilitar intercomunicador em produção, e validar `BETTER_AUTH_URL`/`WEB_ORIGIN` no boot quando `APP_ENV=production`.
 - **Ação humana (Ops):** registrar `gestiaph.co` e `app.`/`api.`/`livekit.`/`mqtt.`; decidir alias `gestiaph.com`
   e `gestiaph.com.co`; ativar `status.` quando a status page existir.
 
