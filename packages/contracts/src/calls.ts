@@ -34,6 +34,15 @@ export const walkieChannelsSchema = z.object({
   ),
 });
 
+/** POST /v1/calls/walkie/channels body: lowercase slug (2 to 40 chars, starts with a letter) and a free display name. */
+export const walkieChannelCreateBodySchema = z.object({
+  slug: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/),
+  displayName: z.string().trim().min(1).max(60),
+});
+export const walkieChannelCreatedSchema = z.object({
+  channel: z.object({ id: z.string(), slug: z.string(), displayName: z.string() }),
+});
+
 /** Body of the recording routes: the assembly room name. Other kinds answer 422 kindNotRecordable. */
 export const recordingRoomBodySchema = z.object({
   room: z.string().regex(ASSEMBLY_ROOM),
