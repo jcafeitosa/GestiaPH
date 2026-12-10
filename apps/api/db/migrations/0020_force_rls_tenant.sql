@@ -41,15 +41,10 @@ BEGIN
 END;
 $$;
 --> statement-breakpoint
--- The migration owner runs SET LOCAL ROLE gestiaph_app on every tenant transaction. A non-superuser owner needs membership
--- for that (a superuser has it implicitly). Idempotent; the grant is the owner's own role.
+-- The migration owner runs SET LOCAL ROLE gestiaph_app on every tenant transaction. A non-superuser owner needs a
+-- membership with SET for that (a superuser has it implicitly). CREATE ROLE in 0001 already gives the creator a
+-- membership without SET, so the grant must upgrade it: WITH SET TRUE applies to an existing membership too.
+-- Idempotent; the grant is the owner's own role.
 DO $$ BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_auth_members m
-      JOIN pg_roles r ON r.oid = m.roleid
-      JOIN pg_roles u ON u.oid = m.member
-     WHERE r.rolname = 'gestiaph_app' AND u.rolname = current_user
-  ) THEN
-    EXECUTE format('GRANT gestiaph_app TO %I', current_user);
-  END IF;
+  EXECUTE format('GRANT gestiaph_app TO %I WITH INHERIT TRUE, SET TRUE', current_user);
 END $$;
