@@ -5,6 +5,8 @@ on:
     branches: [main]
   # No base filter: stacked PRs (base is another feature branch) must get CI too.
   pull_request:
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read
@@ -459,3 +461,30 @@ jobs:
 
       - name: Build images
         run: docker compose build
+
+  migration-queue:
+    name: migration-queue
+    # Only PRs and merge queue entries have a base to compare against; a push to main has none.
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    steps:
+      # Full history so the base ref (origin/<base> or the merge group base sha) is available.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Check migration queue (pull request, against its base branch)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: bun run --cwd apps/api db:check-queue "origin/$BASE_REF"
+
+      - name: Check migration queue (merge group, against its base sha)
+        if: github.event_name == 'merge_group'
+        env:
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: bun run --cwd apps/api db:check-queue "$BASE_SHA"
