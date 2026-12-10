@@ -1,4 +1,11 @@
+import { apiPost } from "@/api/client.ts";
 import { fetchSecurityIncidents } from "@/api/operations.ts";
+import type { WalkInVisitorInput } from "@gestiaph/contracts/id-document";
+
+/** POST /v1/porteria/visits for a walk-in. The body is the API allow-list only; the answer is not needed by the screen. */
+export async function registerWalkInVisit(body: WalkInVisitorInput): Promise<void> {
+  await apiPost("/v1/porteria/visits", body);
+}
 
 export const porteriaKeys = {
   visitors: (copropertyId: string | null) => ["porteria", copropertyId, "visitors"] as const,
