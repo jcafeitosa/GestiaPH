@@ -1,5 +1,5 @@
 import { Badge } from "@/ui/badge.tsx";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/ui/card.tsx";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/ui/card.tsx";
 import { Skeleton } from "@/ui/skeleton.tsx";
 
 export type SectionCardItem = {
@@ -7,6 +7,8 @@ export type SectionCardItem = {
   value: string;
   /** Short context shown as a badge, e.g. "Requiere atención". */
   badge?: string;
+  /** Short explanation shown under the value, e.g. what the number counts. */
+  hint?: string;
   loading?: boolean;
 };
 
@@ -14,7 +16,7 @@ export type SectionCardItem = {
  * One KPI card in the shadcn dashboard-01 layout: a description, a large tabular value and an
  * optional badge in the header. The value is formatted by the caller. Place it in a grid.
  */
-export function SectionCard({ label, value, badge, loading }: SectionCardItem) {
+export function SectionCard({ label, value, badge, hint, loading }: SectionCardItem) {
   return (
     <Card className="@container/card">
       <CardHeader>
@@ -28,6 +30,11 @@ export function SectionCard({ label, value, badge, loading }: SectionCardItem) {
           </div>
         )}
       </CardHeader>
+      {hint && !loading && (
+        <CardContent>
+          <p className="text-xs text-muted-foreground">{hint}</p>
+        </CardContent>
+      )}
     </Card>
   );
 }
