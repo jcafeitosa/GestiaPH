@@ -21,3 +21,6 @@ ALTER TABLE "wifi_credential" ADD CONSTRAINT "wifi_credential_user_id_user_id_fk
 CREATE POLICY "wifi_credential_tenant_isolation" ON "wifi_credential" AS PERMISSIVE FOR ALL TO public USING ("wifi_credential"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("wifi_credential"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "wifi_credential" TO gestiaph_app;
+
+--> statement-breakpoint
+ALTER TABLE "wifi_credential" FORCE ROW LEVEL SECURITY;
