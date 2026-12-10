@@ -47,3 +47,4 @@ Thumbs.db
 
 # MQTT credentials (infra/mqtt/provision-agent.sh)
 infra/mqtt/secrets/
+infra/seaweedfs/secrets/
