@@ -1,4 +1,5 @@
 ---
+// Copy under G-LEGAL-MKT review: do not publish until the legal review is approved.
 // The portal link must point at the real app. A development fallback here would reach
 // localhost from a public page, so production builds fail instead of guessing.
 const appUrl = import.meta.env.PUBLIC_APP_URL;
@@ -105,14 +106,14 @@ const portal = appUrl ?? "http://127.0.0.1:8080";
     <main id="contenido">
       <div class="wrap hero">
         <p class="eyebrow">Propiedad horizontal en Colombia</p>
-        <h1>Una sola herramienta para la administración de tu copropiedad</h1>
+        <h1>Gestión inteligente para tu copropiedad</h1>
         <p class="lede">
-          Portería, PQRS con radicado y comunicaciones con los residentes, en un solo lugar.
-          Cada acción queda registrada.
+          Portería, PQRS con radicado, reservas de zonas comunes y seguimiento de
+          obligaciones, en un solo portal para administradoras, consejos y residentes.
         </p>
         <div class="actions">
           <a class="btn" href={portal}>Entrar al portal</a>
-          <a class="btn-quiet" href="#como-funciona">Ver cómo funciona</a>
+          <a class="btn-quiet" href="#que-hace">Ver qué incluye</a>
         </div>
       </div>
 
@@ -120,16 +121,28 @@ const portal = appUrl ?? "http://127.0.0.1:8080";
         <h2>Lo que resuelve cada día</h2>
         <div class="grid">
           <article>
-            <h3>Portería con registro</h3>
-            <p>Visitantes, paquetes y novedades del turno, con la hora y la persona que registró cada entrada.</p>
+            <h3>Portería y novedades</h3>
+            <p>Registro de visitantes y novedades de seguridad, con tipo, severidad y estado.</p>
+          </article>
+          <article>
+            <h3>Paquetes por unidad</h3>
+            <p>Lista de paquetes pendientes para cada unidad de la copropiedad.</p>
           </article>
           <article>
             <h3>PQRS con radicado</h3>
-            <p>Cada solicitud recibe un número de radicado y queda en el historial de la copropiedad.</p>
+            <p>Cada solicitud se registra con su asunto y su estado, para hacer seguimiento.</p>
           </article>
           <article>
-            <h3>Comunicados a residentes</h3>
-            <p>Avisos a la copropiedad o a grupos concretos de residentes, desde un solo panel.</p>
+            <h3>Reservas de zonas comunes</h3>
+            <p>Inicio, fin, número de personas y estado de cada reserva.</p>
+          </article>
+          <article>
+            <h3>Órdenes de trabajo</h3>
+            <p>Tareas de mantenimiento y operación con estado y prioridad.</p>
+          </article>
+          <article>
+            <h3>Obligaciones y calendario</h3>
+            <p>Vencimientos, área responsable y si requieren firma del consejo.</p>
           </article>
         </div>
       </section>
@@ -137,9 +150,9 @@ const portal = appUrl ?? "http://127.0.0.1:8080";
       <section id="como-funciona" class="wrap">
         <h2>Cómo funciona</h2>
         <ol class="steps">
-          <li><strong>Se configura la copropiedad.</strong> Unidades, residentes y roles del consejo y de la administración.</li>
-          <li><strong>Cada área trabaja en su parte.</strong> Portería, administración y consejo ven lo que les corresponde.</li>
-          <li><strong>Todo queda registrado.</strong> Cada decisión y cada cambio tiene autor y fecha.</li>
+          <li><strong>Entra con tu cuenta.</strong> El acceso depende del rol que te asignó la administración.</li>
+          <li><strong>Cada área ve lo que le corresponde.</strong> Portería, administración, consejo y residentes trabajan en sus propias vistas.</li>
+          <li><strong>Las aprobaciones se votan en el sistema.</strong> El consejo registra cada voto y el quórum requerido de cada decisión.</li>
         </ol>
       </section>
 
@@ -148,17 +161,26 @@ const portal = appUrl ?? "http://127.0.0.1:8080";
         <div class="grid">
           <article>
             <h3>Administradoras</h3>
-            <p>Gestionan varias copropiedades desde una cuenta, con permisos separados por conjunto.</p>
+            <p>Operan la portería, las PQRS, las reservas y las órdenes de trabajo de cada copropiedad.</p>
           </article>
           <article>
             <h3>Consejos de administración</h3>
-            <p>Consultan la información que les corresponde y votan en el portal cuando la ley lo permite.</p>
+            <p>Revisan aprobaciones pendientes, votan y siguen el calendario de obligaciones.</p>
           </article>
           <article>
             <h3>Residentes</h3>
-            <p>Reciben comunicados, radican sus PQRS y siguen su estado con el número de radicado.</p>
+            <p>Radican PQRS y siguen su estado con el número de radicado.</p>
           </article>
         </div>
+      </section>
+
+      <section id="limites" class="wrap">
+        <h2>Lo que GestiaPH no reemplaza</h2>
+        <ul class="steps">
+          <li>No calcula plazos legales: registra las fechas que informa la administración.</li>
+          <li>No reemplaza a su asesor jurídico ni a su contador.</li>
+          <li>Algunas funciones están en desarrollo y se activan según cada copropiedad.</li>
+        </ul>
       </section>
     </main>
 
