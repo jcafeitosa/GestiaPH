@@ -3,8 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
+  # No base filter: stacked PRs (base is another feature branch) must get CI too.
   pull_request:
-    branches: [main]
 
 permissions:
   contents: read
@@ -46,6 +46,27 @@ jobs:
   api:
     name: API tests
     runs-on: ubuntu-latest
+    # Tenant routes run inside a request transaction (runInRequestTx), so the suite needs Postgres.
+    # Superuser here (as before the owner role): RLS-specific checks run as the owner in the Tenant RLS job.
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgres://gestiaph:gestiaph-ci-ephemeral@127.0.0.1:5432/gestiaph
+      TEST_DATABASE_URL: postgres://gestiaph:gestiaph-ci-ephemeral@127.0.0.1:5432/gestiaph
+    services:
+      postgres:
+        image: postgres:19
+        # Throwaway password for this job's own service container; not a secret.
+        env:
+          POSTGRES_USER: gestiaph
+          POSTGRES_PASSWORD: gestiaph-ci-ephemeral
+          POSTGRES_DB: gestiaph
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gestiaph -d gestiaph"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
 
@@ -61,6 +82,10 @@ jobs:
 
       - name: Typecheck API
         run: bun run --cwd apps/api typecheck
+
+      - name: Apply migrations
+        working-directory: apps/api
+        run: bun run db:migrate
 
       - name: Test API
         working-directory: apps/api
@@ -137,6 +162,77 @@ jobs:
       - name: Test API with RLS
         working-directory: apps/api
         run: bun test
+
+  mqtt-tenant:
+    name: MQTT cross-tenant (Mosquitto TLS)
+    runs-on: ubuntu-latest
+    env:
+      NODE_ENV: test
+      COPROPERTY_A: 11111111-1111-4111-8111-111111111111
+      COPROPERTY_B: 22222222-2222-4222-8222-222222222222
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Generate broker TLS material (CI only)
+        run: bash infra/mqtt/gen-tls.sh
+
+      - name: Provision two tenant agents and start the broker
+        run: |
+          set -euo pipefail
+          bash infra/mqtt/provision-agent.sh agent-a "$COPROPERTY_A" > /tmp/agent-a.txt
+          bash infra/mqtt/provision-agent.sh agent-b "$COPROPERTY_B" > /tmp/agent-b.txt
+          pa="$(sed -n 's/^senha (exibida uma vez): //p' /tmp/agent-a.txt)"
+          pb="$(sed -n 's/^senha (exibida uma vez): //p' /tmp/agent-b.txt)"
+          echo "::add-mask::$pa"
+          echo "::add-mask::$pb"
+          echo "MQTT_TEST_PASS_A=$pa" >> "$GITHUB_ENV"
+          echo "MQTT_TEST_PASS_B=$pb" >> "$GITHUB_ENV"
+          docker run -d --name mqtt-ci -p 127.0.0.1:8883:8883 \
+            -v "$PWD/infra/mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" \
+            -v "$PWD/infra/mqtt/secrets/passwd:/mosquitto/config/passwd:ro" \
+            -v "$PWD/infra/mqtt/secrets/acl:/mosquitto/config/acl:ro" \
+            -v "$PWD/infra/mqtt/secrets/tls:/mosquitto/config/tls:ro" \
+            eclipse-mosquitto:2
+          # Falha cedo se o broker morrer ao subir (antes, a espera passava e os testes davam ECONNREFUSED).
+          for _ in $(seq 60); do
+            if [ "$(docker inspect -f '{{.State.Running}}' mqtt-ci)" != "true" ]; then
+              docker logs mqtt-ci || true
+              echo "::error::Mosquitto container exited before listening on 8883"
+              exit 1
+            fi
+            if (echo > /dev/tcp/127.0.0.1/8883) 2>/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          (echo > /dev/tcp/127.0.0.1/8883) 2>/dev/null
+
+      - name: Cross-tenant ACL against the live broker
+        working-directory: apps/api
+        env:
+          MQTT_TEST_HOST: 127.0.0.1
+          MQTT_TEST_TLS_PORT: "8883"
+          MQTT_TEST_CA: ${{ github.workspace }}/infra/mqtt/secrets/tls/ca.crt
+          MQTT_TEST_USER_A: agent-a
+          MQTT_TEST_USER_B: agent-b
+          MQTT_TEST_COPROPERTY_A: ${{ env.COPROPERTY_A }}
+          MQTT_TEST_COPROPERTY_B: ${{ env.COPROPERTY_B }}
+        run: bun test src/tenant/mqtt-cross-tenant.test.ts src/tenant/mqtt-isolation.test.ts
+
+      - name: Broker logs
+        if: failure()
+        run: docker logs mqtt-ci || true
+
+      - name: Stop broker
+        if: always()
+        run: docker rm -f mqtt-ci || true
 
   containers:
     name: Docker build
