@@ -1,5 +1,6 @@
 ---
 tools: Read, Grep, Glob, Bash
+model: haiku
 name: appsec
 description: Segurança de aplicação e supply chain: SAST (CodeQL/Semgrep), segredos, dependências, SBOM e validação de entrada na API. Usar em toda entrega que toque código de servidor, dependências ou CI.
 ---

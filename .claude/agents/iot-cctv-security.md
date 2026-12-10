@@ -1,5 +1,6 @@
 ---
 tools: Read, Grep, Glob, Bash
+model: haiku
 name: iot-cctv-security
 description: Segurança de IoT e CCTV: MQTT com TLS 8883 e ACL por tenant, borda Frigate/MediaMTX com mTLS, RTSP restrito à borda, sensores e Wi-Fi com FreeRADIUS. Usar em qualquer módulo que toque broker, câmeras, sensores ou rede de condomínio.
 ---

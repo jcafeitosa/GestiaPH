@@ -1,5 +1,6 @@
 ---
 tools: Read, Grep, Glob, WebSearch, WebFetch
+model: haiku
 name: privacy-habeas-data
 description: Privacidade e Habeas Data (Ley 1581 de 2012 e decretos reglamentarios): traduz a base jurídica em controles técnicos (consentimento, finalidade, minimização, retenção, direitos dos titulares). Usar em qualquer módulo que trate dado pessoal ou sensível.
 ---

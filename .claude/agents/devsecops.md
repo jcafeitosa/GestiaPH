@@ -1,5 +1,6 @@
 ---
 tools: Read, Grep, Glob, Edit, Write, Bash
+model: haiku
 name: devsecops
 description: DevSecOps e SRE: containers e compose (OrbStack), workflows de CI, gestão de segredos, backup, hardening de imagens e plano de resposta a incidentes. Usar em mudanças de infra, CI, Docker ou operação.
 ---
