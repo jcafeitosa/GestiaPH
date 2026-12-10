@@ -90,6 +90,11 @@ export function toCatalogKey(method: string, path: string): string {
   return `${method.toUpperCase()} ${path.replace(/\{(\w+)\}/g, ":$1")}`;
 }
 
+/** OpenAPI path templating is {param}; the catalog spells the same params as :param. */
+export function toOpenApiPath(path: string): string {
+  return path.replace(/:(\w+)/g, "{$1}");
+}
+
 export function splitKey(key: string): { method: string; path: string } {
   const at = key.indexOf(" ");
   return { method: key.slice(0, at), path: key.slice(at + 1) };
@@ -107,7 +112,7 @@ export function isDocumented(key: string, meta: RouteMeta): boolean {
 /** Whether a parsed spec has the catalog entry. "ALL /path" (Better Auth catch-all) counts when any method exists. */
 export function specHasRoute(spec: { paths?: Record<string, Record<string, unknown>> }, key: string): boolean {
   const { method, path } = splitKey(key);
-  const ops = spec.paths?.[path];
+  const ops = spec.paths?.[toOpenApiPath(path)];
   if (ops === undefined) return false;
   return method === "ALL" ? Object.keys(ops).length > 0 : ops[method.toLowerCase()] !== undefined;
 }
@@ -241,6 +246,7 @@ export async function buildOpenApiSpec(app: SpecSource): Promise<JsonObject> {
     const meta = ROUTE_CATALOG[key];
     if (meta === undefined || !isDocumented(key, meta)) continue;
     const { method, path } = splitKey(key);
+    const openApiPath = toOpenApiPath(path);
     // ALL has no OpenAPI spelling: expand it to the methods Elysia registers for the same path.
     const methods =
       method === "ALL"
@@ -253,10 +259,14 @@ export async function buildOpenApiSpec(app: SpecSource): Promise<JsonObject> {
       const pathParams = baseOperation
         ? (baseOperation.parameters ?? []).filter((param) => param.in === "path")
         : pathParamsFromPath(path);
-      const operationId = baseOperation?.operationId ?? fallbackOperationId(httpMethod, path);
+      // An ALL expansion shares one Elysia operationId across its methods, so each method gets its own.
+      const operationId =
+        method === "ALL"
+          ? fallbackOperationId(httpMethod, path)
+          : (baseOperation?.operationId ?? fallbackOperationId(httpMethod, path));
 
-      paths[path] ??= {};
-      paths[path][httpMethod] = buildOperation(meta, operationId, pathParams);
+      paths[openApiPath] ??= {};
+      paths[openApiPath][httpMethod] = buildOperation(meta, operationId, pathParams);
     }
     tags.add(meta.tag);
   }

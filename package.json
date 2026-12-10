@@ -14,6 +14,7 @@
     "docs:check": "bun scripts/docs-check.mjs",
     "openapi:generate": "bun run --cwd apps/api openapi:generate",
     "openapi:check": "bun run --cwd apps/api openapi:check",
+    "openapi:lint": "spectral lint docs/api/openapi.json --fail-severity=error",
     "brain:bootstrap": "bun scripts/bootstrap-brain.mjs",
     "compose:build": "docker compose build",
     "compose:down": "docker compose down",
@@ -34,5 +35,8 @@
     "type": "git",
     "url": "git+https://github.com/jcafeitosa/GestiaPH.git"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "@stoplight/spectral-cli": "6.17.1"
+  }
 }

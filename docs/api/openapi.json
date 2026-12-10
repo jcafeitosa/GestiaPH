@@ -159,7 +159,7 @@
     },
     "/api/auth/*": {
       "delete": {
-        "operationId": "allApiAuth*",
+        "operationId": "deleteApiAuth",
         "responses": {
           "200": {
             "description": "Success"
@@ -184,7 +184,7 @@
         "x-roles": []
       },
       "get": {
-        "operationId": "allApiAuth*",
+        "operationId": "getApiAuth",
         "responses": {
           "200": {
             "description": "Success"
@@ -209,7 +209,7 @@
         "x-roles": []
       },
       "head": {
-        "operationId": "allApiAuth*",
+        "operationId": "headApiAuth",
         "responses": {
           "200": {
             "description": "Success"
@@ -234,7 +234,7 @@
         "x-roles": []
       },
       "options": {
-        "operationId": "allApiAuth*",
+        "operationId": "optionsApiAuth",
         "responses": {
           "200": {
             "description": "Success"
@@ -259,7 +259,7 @@
         "x-roles": []
       },
       "patch": {
-        "operationId": "allApiAuth*",
+        "operationId": "patchApiAuth",
         "responses": {
           "200": {
             "description": "Success"
@@ -284,7 +284,7 @@
         "x-roles": []
       },
       "post": {
-        "operationId": "allApiAuth*",
+        "operationId": "postApiAuth",
         "responses": {
           "200": {
             "description": "Success"
@@ -309,7 +309,7 @@
         "x-roles": []
       },
       "put": {
-        "operationId": "allApiAuth*",
+        "operationId": "putApiAuth",
         "responses": {
           "200": {
             "description": "Success"
@@ -334,7 +334,7 @@
         "x-roles": []
       },
       "trace": {
-        "operationId": "allApiAuth*",
+        "operationId": "traceApiAuth",
         "responses": {
           "200": {
             "description": "Success"
@@ -574,7 +574,7 @@
         "x-roles": []
       }
     },
-    "/v1/agents/tool/:toolId": {
+    "/v1/agents/tool/{toolId}": {
       "post": {
         "operationId": "postV1AgentsToolByToolId",
         "parameters": [
@@ -1000,7 +1000,7 @@
         "x-tenant-scoped": true
       }
     },
-    "/v1/coefficients/versions/:id/publish": {
+    "/v1/coefficients/versions/{id}/publish": {
       "post": {
         "operationId": "postV1CoefficientsVersionsByIdPublish",
         "parameters": [
@@ -1521,7 +1521,7 @@
         "x-tenant-scoped": true
       }
     },
-    "/v1/governance/approvals/:id/vote": {
+    "/v1/governance/approvals/{id}/vote": {
       "post": {
         "operationId": "postV1GovernanceApprovalsByIdVote",
         "parameters": [
@@ -1844,7 +1844,7 @@
         "x-roles": []
       }
     },
-    "/v1/integrations/openbot/tool/:toolId": {
+    "/v1/integrations/openbot/tool/{toolId}": {
       "post": {
         "operationId": "postV1IntegrationsOpenbotToolByToolId",
         "parameters": [
@@ -1909,7 +1909,7 @@
         "x-tenant-scoped": true
       }
     },
-    "/v1/internal/radius/:coproperty_id/authorize": {
+    "/v1/internal/radius/{coproperty_id}/authorize": {
       "post": {
         "operationId": "postV1InternalRadiusByCoproperty_idAuthorize",
         "parameters": [
@@ -2528,7 +2528,7 @@
         "x-tenant-scoped": true
       }
     },
-    "/v1/oncall-contacts/:id": {
+    "/v1/oncall-contacts/{id}": {
       "delete": {
         "operationId": "deleteV1Oncall-contactsById",
         "parameters": [
@@ -2969,7 +2969,7 @@
         ]
       }
     },
-    "/v1/platform/clients/:id": {
+    "/v1/platform/clients/{id}": {
       "get": {
         "operationId": "getV1PlatformClientsById",
         "parameters": [
@@ -3035,7 +3035,7 @@
         ]
       }
     },
-    "/v1/platform/clients/:id/reactivate": {
+    "/v1/platform/clients/{id}/reactivate": {
       "post": {
         "operationId": "postV1PlatformClientsByIdReactivate",
         "parameters": [
@@ -3098,7 +3098,7 @@
         ]
       }
     },
-    "/v1/platform/clients/:id/suspend": {
+    "/v1/platform/clients/{id}/suspend": {
       "post": {
         "operationId": "postV1PlatformClientsByIdSuspend",
         "parameters": [
@@ -3588,7 +3588,7 @@
         ]
       }
     },
-    "/v1/platform/onboarding/runs/:id": {
+    "/v1/platform/onboarding/runs/{id}": {
       "get": {
         "operationId": "getV1PlatformOnboardingRunsById",
         "parameters": [
@@ -3652,7 +3652,7 @@
         ]
       }
     },
-    "/v1/platform/onboarding/runs/:id/checklist/:item": {
+    "/v1/platform/onboarding/runs/{id}/checklist/{item}": {
       "post": {
         "operationId": "postV1PlatformOnboardingRunsByIdChecklistByItem",
         "parameters": [
@@ -3723,7 +3723,7 @@
         ]
       }
     },
-    "/v1/platform/onboarding/runs/:id/ready": {
+    "/v1/platform/onboarding/runs/{id}/ready": {
       "post": {
         "operationId": "postV1PlatformOnboardingRunsByIdReady",
         "parameters": [
@@ -3786,7 +3786,7 @@
         ]
       }
     },
-    "/v1/platform/onboarding/runs/:id/steps/:code/retry": {
+    "/v1/platform/onboarding/runs/{id}/steps/{code}/retry": {
       "post": {
         "operationId": "postV1PlatformOnboardingRunsByIdStepsByCodeRetry",
         "parameters": [
@@ -3857,7 +3857,7 @@
         ]
       }
     },
-    "/v1/platform/ops/flags/:key": {
+    "/v1/platform/ops/flags/{key}": {
       "patch": {
         "operationId": "patchV1PlatformOpsFlagsByKey",
         "parameters": [
@@ -4029,7 +4029,7 @@
         ]
       }
     },
-    "/v1/platform/ops/incidents/:id": {
+    "/v1/platform/ops/incidents/{id}": {
       "patch": {
         "operationId": "patchV1PlatformOpsIncidentsById",
         "parameters": [
@@ -4093,7 +4093,7 @@
         ]
       }
     },
-    "/v1/platform/ops/jobs/:code/retry": {
+    "/v1/platform/ops/jobs/{code}/retry": {
       "post": {
         "operationId": "postV1PlatformOpsJobsByCodeRetry",
         "parameters": [
@@ -4210,7 +4210,7 @@
         ]
       }
     },
-    "/v1/platform/sales/leads/:id/contact-reveal": {
+    "/v1/platform/sales/leads/{id}/contact-reveal": {
       "post": {
         "operationId": "postV1PlatformSalesLeadsByIdContact-reveal",
         "parameters": [
@@ -4273,7 +4273,7 @@
         ]
       }
     },
-    "/v1/platform/sales/leads/:id/proposals": {
+    "/v1/platform/sales/leads/{id}/proposals": {
       "get": {
         "operationId": "getV1PlatformSalesLeadsByIdProposals",
         "parameters": [
@@ -4399,7 +4399,7 @@
         ]
       }
     },
-    "/v1/platform/sales/leads/:id/stage": {
+    "/v1/platform/sales/leads/{id}/stage": {
       "patch": {
         "operationId": "patchV1PlatformSalesLeadsByIdStage",
         "parameters": [
@@ -4462,7 +4462,7 @@
         ]
       }
     },
-    "/v1/platform/sales/leads/:id/won": {
+    "/v1/platform/sales/leads/{id}/won": {
       "post": {
         "operationId": "postV1PlatformSalesLeadsByIdWon",
         "parameters": [
@@ -4580,7 +4580,7 @@
         ]
       }
     },
-    "/v1/platform/sales/proposals/:id/status": {
+    "/v1/platform/sales/proposals/{id}/status": {
       "patch": {
         "operationId": "patchV1PlatformSalesProposalsByIdStatus",
         "parameters": [
@@ -4944,7 +4944,7 @@
         "x-tenant-scoped": true
       }
     },
-    "/v1/pqrs/:id": {
+    "/v1/pqrs/{id}": {
       "get": {
         "operationId": "getV1PqrsById",
         "parameters": [
@@ -5014,7 +5014,7 @@
         "x-tenant-scoped": true
       }
     },
-    "/v1/pqrs/:id/status": {
+    "/v1/pqrs/{id}/status": {
       "patch": {
         "operationId": "patchV1PqrsByIdStatus",
         "parameters": [
@@ -5082,7 +5082,7 @@
         "x-tenant-scoped": true
       }
     },
-    "/v1/public/vendor-bids/:token": {
+    "/v1/public/vendor-bids/{token}": {
       "get": {
         "operationId": "getV1PublicVendor-bidsByToken",
         "parameters": [
@@ -5924,7 +5924,7 @@
         "x-tenant-scoped": true
       }
     },
-    "/v1/units/:id": {
+    "/v1/units/{id}": {
       "patch": {
         "operationId": "patchV1UnitsById",
         "parameters": [
@@ -6157,7 +6157,7 @@
         "x-tenant-scoped": true
       }
     },
-    "/v1/wifi/credentials/:id": {
+    "/v1/wifi/credentials/{id}": {
       "delete": {
         "operationId": "deleteV1WifiCredentialsById",
         "parameters": [
@@ -6225,7 +6225,7 @@
         "x-tenant-scoped": true
       }
     },
-    "/v1/wifi/credentials/:id/password": {
+    "/v1/wifi/credentials/{id}/password": {
       "put": {
         "operationId": "putV1WifiCredentialsByIdPassword",
         "parameters": [
@@ -6494,7 +6494,7 @@
         "x-tenant-scoped": true
       }
     },
-    "/v1/workforce/tasks/:id": {
+    "/v1/workforce/tasks/{id}": {
       "patch": {
         "operationId": "patchV1WorkforceTasksById",
         "parameters": [
