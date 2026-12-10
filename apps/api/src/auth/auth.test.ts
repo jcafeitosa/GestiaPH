@@ -4,11 +4,11 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { user } from "../db/schema.ts";
 import { createAuth } from "./auth.ts";
-import { createOutboxSender, type VerificationEmail } from "./email-sender.ts";
+import { createOutboxSender, type OutgoingEmail } from "./email-sender.ts";
 
 const apiRoot = resolve(import.meta.dir, "../..");
 
@@ -62,23 +62,38 @@ test("NODE_ENV=production boots with the Gmail sender configured", async () => {
   expect(exitCode).toBe(0);
 });
 
-describe.skipIf(!process.env.TEST_DATABASE_URL)("e-mail verification gates login (Postgres)", () => {
+type SentEmail = OutgoingEmail & { verificationUrl?: string; resetUrl?: string };
+
+describe.skipIf(!process.env.TEST_DATABASE_URL)("e-mail verification and password reset (Postgres)", () => {
   const outboxFile = join(tmpdir(), `gestiaph-auth-test-${crypto.randomUUID()}.jsonl`);
   const auth = createAuth({ emailSender: createOutboxSender(outboxFile) });
   const email = `verify-${crypto.randomUUID()}@test.local`;
+  const resetEmail = `reset-${crypto.randomUUID()}@test.local`;
+  const unknownEmail = `nobody-${crypto.randomUUID()}@test.local`;
   const password = "clave-de-prueba-123";
+  let knownResetResponse: Awaited<ReturnType<typeof auth.api.requestPasswordReset>>;
 
-  async function sentTo(address: string): Promise<VerificationEmail[]> {
+  async function sentTo(address: string): Promise<SentEmail[]> {
     const raw = await readFile(outboxFile, "utf8").catch(() => "");
     return raw
       .split("\n")
       .filter(Boolean)
-      .map((line) => JSON.parse(line) as VerificationEmail)
+      .map((line) => JSON.parse(line) as SentEmail)
       .filter((message) => message.to === address);
   }
 
+  // Integration test: background sends (sign-up verification, reset) have no completion handle, so the outbox is polled.
+  async function waitForMail(address: string, pick: (message: SentEmail) => boolean): Promise<SentEmail[]> {
+    const deadline = Date.now() + 5_000;
+    for (;;) {
+      const found = (await sentTo(address)).filter(pick);
+      if (found.length > 0 || Date.now() > deadline) return found;
+      await Bun.sleep(50); // real-time poll of the outbox; the send has no awaitable signal
+    }
+  }
+
   afterAll(async () => {
-    await db.delete(user).where(eq(user.email, email));
+    await db.delete(user).where(inArray(user.email, [email, resetEmail]));
     await rm(outboxFile, { force: true });
   });
 
@@ -91,14 +106,51 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("e-mail verification gates login
     );
     expect((rejected as { body?: { code?: string } } | null)?.body?.code).toBe("EMAIL_NOT_VERIFIED");
 
-    const [message] = await sentTo(email);
-    expect(message?.verificationUrl).toContain("/api/auth/verify-email?token=");
+    const [message] = await waitForMail(email, (m) => m.verificationUrl !== undefined);
+    const verificationUrl = message?.verificationUrl ?? "";
+    expect(verificationUrl).toContain("/api/auth/verify-email?token=");
 
-    await auth.handler(new Request(message!.verificationUrl));
+    await auth.handler(new Request(verificationUrl));
     const [row] = await db.select({ emailVerified: user.emailVerified }).from(user).where(eq(user.email, email));
     expect(row?.emailVerified).toBe(true);
 
     const session = await auth.api.signInEmail({ body: { email, password } });
     expect(session.user.email).toBe(email);
+  });
+
+  test("password reset mails a restablecer link to an existing account", async () => {
+    await auth.api.signUpEmail({ body: { email: resetEmail, password, name: "Recuperación" } });
+    await db.update(user).set({ emailVerified: true }).where(eq(user.email, resetEmail));
+
+    knownResetResponse = await auth.api.requestPasswordReset({ body: { email: resetEmail } });
+
+    const [message] = await waitForMail(resetEmail, (m) => m.resetUrl !== undefined);
+    expect(message?.resetUrl).toContain("/restablecer?token=");
+  });
+
+  test("password reset answers the same for an unknown address and sends nothing", async () => {
+    const response = await auth.api.requestPasswordReset({ body: { email: unknownEmail } });
+    expect(response).toEqual(knownResetResponse);
+    // Negative check: no send has an awaitable signal, so give the background task a real window to run.
+    await Bun.sleep(100);
+    expect(await sentTo(unknownEmail)).toEqual([]);
+  });
+
+  test("a valid reset token sets the new password; the old password stops working", async () => {
+    const newPassword = "clave-nueva-456-xyz";
+    const [message] = await waitForMail(resetEmail, (m) => m.resetUrl !== undefined);
+    const token = new URL(message?.resetUrl ?? "").searchParams.get("token") ?? "";
+    expect(token).not.toBe("");
+
+    await auth.api.resetPassword({ body: { newPassword, token } });
+
+    const oldPassword = await auth.api.signInEmail({ body: { email: resetEmail, password } }).then(
+      () => "accepted",
+      () => "rejected",
+    );
+    expect(oldPassword).toBe("rejected");
+
+    const session = await auth.api.signInEmail({ body: { email: resetEmail, password: newPassword } });
+    expect(session.user.email).toBe(resetEmail);
   });
 });

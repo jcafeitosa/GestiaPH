@@ -16,10 +16,18 @@ export type PasswordResetEmail = {
   resetUrl: string;
 };
 
+export type InvitationEmail = {
+  to: string;
+  subject: string;
+  text: string;
+  invitationUrl: string;
+};
+
 /** Port for outgoing mail. Production sends through Gmail SMTP; development and test use the local outbox. */
 export interface EmailSender {
   sendVerificationEmail(message: VerificationEmail): Promise<void>;
   sendPasswordResetEmail(message: PasswordResetEmail): Promise<void>;
+  sendInvitationEmail(message: InvitationEmail): Promise<void>;
 }
 
 export class EmailProviderNotConfiguredError extends Error {
@@ -31,13 +39,16 @@ export class EmailProviderNotConfiguredError extends Error {
 
 /** Development and test sender: appends each message as one JSON line. Nothing leaves the machine. */
 export function createOutboxSender(file: string): EmailSender {
-  const append = (message: VerificationEmail | PasswordResetEmail) =>
+  const append = (message: VerificationEmail | PasswordResetEmail | InvitationEmail) =>
     appendFile(file, `${JSON.stringify({ sentAt: new Date().toISOString(), ...message })}\n`);
   return {
     async sendVerificationEmail(message) {
       await append(message);
     },
     async sendPasswordResetEmail(message) {
+      await append(message);
+    },
+    async sendInvitationEmail(message) {
       await append(message);
     },
   };
@@ -56,6 +67,9 @@ export function createSmtpSender(transport: MailTransport, from: string): EmailS
       await send(message);
     },
     async sendPasswordResetEmail(message) {
+      await send(message);
+    },
+    async sendInvitationEmail(message) {
       await send(message);
     },
   };
