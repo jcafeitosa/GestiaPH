@@ -74,6 +74,7 @@ describe.skipIf(!enabled)("L0 roles and support read (Postgres)", () => {
 
   test("an active support session lets the operator read the coproperty's tenant rows", async () => {
     await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
       await enterOwnerTenantScope(tx, coId);
       await tx.execute(sql`
         insert into platform_support_session (operator_user_id, coproperty_id, reason, started_at, expires_at)

@@ -9,11 +9,17 @@ const operatorId = "support-db-test-operator";
 const otherId = "support-db-test-other";
 const coId = "aaaaaaaa-0000-4000-8000-00000000c0de";
 
+/** Operator context for the insert policy (operator_user_id = app.user_id) plus the tenant scope. */
+async function enterOperatorScope(tx: Parameters<Parameters<typeof db.transaction>[0]>[0]): Promise<void> {
+  await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
+  await enterOwnerTenantScope(tx, coId);
+}
+
 /** Inserts a session that started `startHours` ago and ends `endHours` ago (negative = in the future). */
 async function insertSession(startHours: number, endHours: number, reason = "motivo de prueba DB") {
   // FORCE RLS applies to the fixture owner: enter the tenant scope first (see enterOwnerTenantScope).
   await db.transaction(async (tx) => {
-    await enterOwnerTenantScope(tx, coId);
+    await enterOperatorScope(tx);
     await tx.execute(sql`
       insert into platform_support_session (operator_user_id, coproperty_id, reason, started_at, expires_at)
       values (${operatorId}, ${coId}, ${reason},
@@ -49,7 +55,7 @@ describe.skipIf(!enabled)("platform_support_session (DB rules)", () => {
   test("a session written with the full 4 hour window is accepted", async () => {
     await insertSession(4, 0);
     const rows = await db.transaction(async (tx) => {
-      await enterOwnerTenantScope(tx, coId);
+      await enterOperatorScope(tx);
       return tx.execute(sql`select count(*)::int as n from platform_support_session where operator_user_id = ${operatorId}`);
     });
     expect(Number((rows[0] as { n: number }).n)).toBeGreaterThanOrEqual(1);
@@ -59,7 +65,10 @@ describe.skipIf(!enabled)("platform_support_session (DB rules)", () => {
     // drizzle wraps driver errors; the PostgreSQL message lives in the cause chain.
     const appendOnlyError = async (q: ReturnType<typeof sql>): Promise<string> => {
       try {
-        await db.execute(q);
+        await db.transaction(async (tx) => {
+          await enterOperatorScope(tx);
+          await tx.execute(q);
+        });
       } catch (err) {
         return String(err) + String((err as { cause?: unknown }).cause ?? "");
       }
