@@ -4,6 +4,15 @@ import { useActiveCopropertyId } from "@/auth/active-coproperty";
 import { PageHeader } from "@/components/app/PageHeader";
 import { StateMessage } from "@/components/app/StateMessage";
 import {
+  CoefficientsStep,
+  ModulesStep,
+  PublishStep,
+  SectorsStep,
+  UnitsStep,
+  ValidationStep,
+} from "@/features/directorio/configuracion-steps";
+import { fetchAllUnits, fetchCurrentCoefficients, unitsQueryKey } from "@/features/directorio/unidades-api";
+import {
   applySpaceTemplate,
   fetchSpaceNodes,
   spaceNodeErrorMessage,
@@ -12,7 +21,6 @@ import {
   type TypologyId,
 } from "@/features/directorio/configuracion-api";
 import { directorioConfiguracionEs } from "@/locales/es-CO/directorio-configuracion";
-import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/ui/card";
 import { Input } from "@/ui/input";
@@ -22,15 +30,15 @@ const t = directorioConfiguracionEs;
 
 type StepId = "typology" | "tree" | "units" | "coefficients" | "sectors" | "modules" | "validation" | "publish";
 
-const STEPS: { id: StepId; label: string; enabled: boolean }[] = [
-  { id: "typology", label: t.steps.typology, enabled: true },
-  { id: "tree", label: t.steps.tree, enabled: true },
-  { id: "units", label: t.steps.units, enabled: false },
-  { id: "coefficients", label: t.steps.coefficients, enabled: false },
-  { id: "sectors", label: t.steps.sectors, enabled: false },
-  { id: "modules", label: t.steps.modules, enabled: false },
-  { id: "validation", label: t.steps.validation, enabled: false },
-  { id: "publish", label: t.steps.publish, enabled: false },
+const STEPS: { id: StepId; label: string }[] = [
+  { id: "typology", label: t.steps.typology },
+  { id: "tree", label: t.steps.tree },
+  { id: "units", label: t.steps.units },
+  { id: "coefficients", label: t.steps.coefficients },
+  { id: "sectors", label: t.steps.sectors },
+  { id: "modules", label: t.steps.modules },
+  { id: "validation", label: t.steps.validation },
+  { id: "publish", label: t.steps.publish },
 ];
 
 const TYPOLOGIES: { id: TypologyId; label: string; description: string }[] = [
@@ -58,13 +66,23 @@ export function ConfiguracionPage() {
   });
   const nodes = nodesQuery.data ?? [];
 
+  const unitsQuery = useQuery({
+    queryKey: unitsQueryKey(copropertyId),
+    queryFn: fetchAllUnits,
+    enabled: Boolean(copropertyId),
+  });
+  const coefficientsQuery = useQuery({
+    queryKey: ["coefficients-current", copropertyId ?? ""],
+    queryFn: fetchCurrentCoefficients,
+    enabled: Boolean(copropertyId),
+  });
+
   const applyMutation = useMutation({
     mutationFn: (input: TemplateInput) => applySpaceTemplate(input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: spaceNodesQueryKey(copropertyId ?? "") }),
   });
 
   const step = STEPS[stepIndex] ?? STEPS[0]!;
-  const enabledSteps = STEPS.filter((s) => s.enabled).length;
   const progress = Math.round((stepIndex / (STEPS.length - 1)) * 100);
 
   function buildTemplate(): TemplateInput | null {
@@ -120,14 +138,10 @@ export function ConfiguracionPage() {
                     <span>
                       {i + 1}. {s.label}
                     </span>
-                    {!s.enabled && <Badge variant="outline">{t.pending}</Badge>}
                   </button>
                 </li>
               ))}
             </ol>
-            <p className="mt-3 text-xs text-muted-foreground">
-              {enabledSteps} de {STEPS.length} pasos disponibles.
-            </p>
           </CardContent>
         </Card>
 
@@ -228,9 +242,16 @@ export function ConfiguracionPage() {
               </div>
             )}
 
-            {!step.enabled && (
-              <StateMessage variant="empty" message={t.pendingHint} />
+            {step.id === "units" && <UnitsStep units={unitsQuery.data} isPending={unitsQuery.isPending} />}
+            {step.id === "coefficients" && (
+              <CoefficientsStep current={coefficientsQuery.data} isPending={coefficientsQuery.isPending} />
             )}
+            {step.id === "sectors" && <SectorsStep nodes={nodes} />}
+            {step.id === "modules" && <ModulesStep typology={typology} />}
+            {step.id === "validation" && (
+              <ValidationStep nodes={nodes} units={unitsQuery.data} coefficients={coefficientsQuery.data} />
+            )}
+            {step.id === "publish" && <PublishStep />}
 
             <div className="flex justify-between gap-2 border-t pt-4">
               <Button variant="outline" onClick={() => setStepIndex((i) => Math.max(0, i - 1))} disabled={stepIndex === 0}>
