@@ -382,6 +382,115 @@ export const securityAlerts = pgTable(
 ).enableRLS();
 
 /**
+ * Edge appliances (ADR-031, M71 P1): one Frigate + MediaMTX box per coproperty. The appliance enrolls with a one-time
+ * code, then authenticates with a client certificate whose fingerprint is stored here. Tenant bound (RLS).
+ */
+export const edgeDevices = pgTable(
+  "edge_device",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    status: text("status").notNull().default("pending"),
+    enrollmentCodeHash: text("enrollment_code_hash"),
+    enrollmentExpiresAt: timestamp("enrollment_expires_at", { withTimezone: true }),
+    certFingerprint: text("cert_fingerprint"),
+    lastHeartbeatAt: timestamp("last_heartbeat_at", { withTimezone: true }),
+    health: jsonb("health"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check("edge_device_status_check", sql`${t.status} in ('pending', 'enrolled', 'disabled')`),
+    uniqueIndex("edge_device_coproperty_name_uq").on(t.copropertyId, t.name),
+    uniqueIndex("edge_device_cert_fingerprint_uq").on(t.certFingerprint),
+    unique("edge_device_id_coproperty_uq").on(t.id, t.copropertyId),
+    copropertyIsolation("edge_device_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * Cameras behind an edge appliance. Stores only the logical key and metadata. The RTSP URL, with its credentials,
+ * stays on the appliance and is never written here (ADR-031 §8).
+ */
+export const cameras = pgTable(
+  "camera",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    deviceId: uuid("device_id")
+      .notNull()
+      .references(() => edgeDevices.id, { onDelete: "cascade" }),
+    cameraKey: text("camera_key").notNull(),
+    name: text("name").notNull(),
+    location: text("location"),
+    purpose: text("purpose").notNull(),
+    zoneKey: text("zone_key"),
+    enabled: boolean("enabled").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check("camera_purpose_check", sql`${t.purpose} in ('porteria', 'entrada', 'area_comun', 'perimetro', 'otro')`),
+    uniqueIndex("camera_device_key_uq").on(t.deviceId, t.cameraKey),
+    index("camera_coproperty_idx").on(t.copropertyId),
+    unique("camera_id_coproperty_uq").on(t.id, t.copropertyId),
+    foreignKey({
+      columns: [t.deviceId, t.copropertyId],
+      foreignColumns: [edgeDevices.id, edgeDevices.copropertyId],
+      name: "camera_device_same_coproperty_fk",
+    }).onDelete("cascade"),
+    copropertyIsolation("camera_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * Detection events received from an edge appliance (gp.edge.event.v1). Idempotent per coproperty by event_id.
+ * The plate is stored only as an HMAC (plate_hash), never in clear text (M71 §5.1).
+ */
+export const edgeEvents = pgTable(
+  "edge_event",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    deviceId: uuid("device_id")
+      .notNull()
+      .references(() => edgeDevices.id, { onDelete: "cascade" }),
+    cameraId: uuid("camera_id").references(() => cameras.id, { onDelete: "set null" }),
+    eventId: uuid("event_id").notNull(),
+    kind: text("kind").notNull(),
+    label: text("label").notNull(),
+    score: numeric("score", { precision: 4, scale: 3 }).notNull(),
+    plateHash: text("plate_hash"),
+    snapshotRef: text("snapshot_ref"),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+    receivedAt: timestamp("received_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check("edge_event_kind_check", sql`${t.kind} in ('person', 'vehicle', 'lpr', 'perimeter', 'other')`),
+    check("edge_event_score_check", sql`${t.score} >= 0 and ${t.score} <= 1`),
+    uniqueIndex("edge_event_coproperty_event_uq").on(t.copropertyId, t.eventId),
+    index("edge_event_coproperty_occurred_idx").on(t.copropertyId, t.occurredAt),
+    foreignKey({
+      columns: [t.deviceId, t.copropertyId],
+      foreignColumns: [edgeDevices.id, edgeDevices.copropertyId],
+      name: "edge_event_device_same_coproperty_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.cameraId, t.copropertyId],
+      foreignColumns: [cameras.id, cameras.copropertyId],
+      name: "edge_event_camera_same_coproperty_fk",
+    }),
+    copropertyIsolation("edge_event_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
  * Web push subscriptions per user and coproperty (M65 push slice). Rows are scoped to the coproperty by RLS and to the
  * user by the handlers. The endpoint is unique per user, so re-subscribing the same browser updates nothing.
  */
