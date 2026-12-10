@@ -1,6 +1,5 @@
 import type { WompiConfig } from "../wompi/config.ts";
 import { loadWompiConfigFromEnv } from "../wompi/config.ts";
-import { wompiCheckoutIntegritySignature } from "../wompi/integrity.ts";
 import type { WompiWebhookEnvelope } from "../wompi/webhook.ts";
 import { verifyWompiEventChecksum, wompiEventChecksum } from "../wompi/webhook.ts";
 import { wompiEventStore, type WompiEventStore } from "./wompi-events.ts";
@@ -48,8 +47,8 @@ export async function handleWompiMerchantConfig(
       },
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "wompi_merchant_error";
-    return json({ error: "wompi_merchant_error", message }, 502);
+    console.error("wompi_merchant_failed", err);
+    return json({ error: "wompi_merchant_error" }, 502);
   }
 }
 
@@ -80,19 +79,8 @@ export async function handleWompiCheckoutSignature(
   if (currency !== "COP") {
     return json({ error: "invalid_input", message: "currency must be COP" }, 400);
   }
-  const integrity = wompiCheckoutIntegritySignature({
-    reference,
-    amountInCents,
-    currency,
-    integritySecret: config.integritySecret,
-  });
-  return json({
-    reference,
-    amountInCents,
-    currency,
-    publicKey: config.publicKey,
-    signatureIntegrity: integrity,
-  });
+  // Checkout signing requires a payment intent first (M9 D-7). Sign nothing until then.
+  return json({ error: "payment_intents_required" }, 501);
 }
 
 export async function handleWompiWebhook(
