@@ -33,6 +33,7 @@
 | [ADR-029](ADR-029-dominios-hosts-dashboards.md) | Domínios, hosts e modelo de DNS dos dashboards dos clientes | proposed |
 | [ADR-030](ADR-030-modelo-espacial-configuravel-copropiedad.md) | Modelo espacial configurável por copropiedad (árvore de nós, tipos de unidad, sets de coeficientes, módulos por sector) | proposed |
 | [ADR-031](ADR-031-video-seguridad-frigate-mediamtx.md) | Vídeo de segurança: Frigate NVR na borda e MediaMTX para visualização sob demanda | proposed |
+| [ADR-033](ADR-033-orquestrador-deploy-ambientes.md) | Orquestrador, deploy e ambientes (Kubernetes gerenciado, GitOps, staging e produção; fecha a hospedagem do ADR-029) | proposed |
 
 **Nota:** nomes canônicos únicos por ADR. Não adicionar ficheiros paralelos com sufixos diferentes para o mesmo número (conteúdo de webhooks/MQTT vive dentro de ADR-002 e ADR-004).
 
