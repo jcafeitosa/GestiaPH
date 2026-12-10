@@ -3,9 +3,10 @@
  * Pure functions, no I/O, no provider vocabulary.
  *
  * Money is integer minor units as bigint. Never float (M13 RN-1).
- * Account codes, currency and period status are INPUTS: this module never
- * hard-codes a chart of accounts, a tax rate or a country (M13 RN-8, RN-16,
- * C-1). Persistence, idempotency keys and RLS live outside this file.
+ * Account codes, currency, fund kinds, tax rates and commission values are
+ * INPUTS: this module never hard-codes a chart of accounts, a tax rate, a
+ * commission or a country (M13 RN-8, RN-16, C-1). Persistence, idempotency
+ * keys and RLS live outside this file.
  */
 
 export type Minor = bigint;
@@ -32,6 +33,11 @@ export interface JournalLine {
   credit: Minor;
   /** Traceability only (e.g. charge id). Not used for balancing. */
   reference?: string;
+  /**
+   * Fund the line belongs to (e.g. ordinario, reserva). Keeps funds separate
+   * in the ledger. Trimmed, non-empty when present. Not used for balancing.
+   */
+  fundKind?: string;
 }
 
 export interface JournalEntryDraft {
@@ -66,15 +72,31 @@ export interface ApprovedPaymentInput {
   currency: string;
   /** Calendar date YYYY-MM-DD of the receipt. Competence is independent (RN-9). */
   entryDate: string;
-  /** Total money received, > 0. */
+  /**
+   * Gross money received, > 0. The merchant of record is the copropiedad
+   * (its NIT). [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]: decided by
+   * the CFO; the gateway commission is an expense of the copropiedad, and the
+   * receivable is credited for this gross amount.
+   */
   amount: Minor;
+  /**
+   * Gateway commission, >= 0 and <= amount. Booked as an expense on its own
+   * line. When 0n no commission line is emitted.
+   * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]: the value is injected
+   * from the gateway settlement; this module never computes a rate.
+   */
+  commission: Minor;
   /** Output of the cartera allocation, one entry per charge. */
   allocations: readonly ChargeAllocationInput[];
   /** Part of amount that no charge absorbed, >= 0. */
   unapplied: Minor;
-  /** Injected cash or bank account code (debit). */
+  /** Fund kind, non-empty. Placed on every line so funds stay separate. */
+  fundKind: string;
+  /** Injected bank account code (debit, for the net amount). */
   cashAccountCode: string;
-  /** Injected receivable account code (credit). */
+  /** Injected commission expense account code (debit). Required when commission > 0. */
+  commissionExpenseAccountCode?: string;
+  /** Injected receivable account code (credit, for the gross amount). */
   receivableAccountCode: string;
   /**
    * Injected account for the unapplied credit (credit). Required only when
@@ -83,6 +105,22 @@ export interface ApprovedPaymentInput {
    * contador must confirm; this module only keeps the credit balanced.
    */
   unappliedAccountCode?: string;
+}
+
+/** Input for the monthly fee accrual (causación de la cuota), independent of collection. */
+export interface FeeAccrualInput {
+  /** Fee amount, > 0. */
+  amount: Minor;
+  /** Fund kind, non-empty. Placed on every line. */
+  fundKind: string;
+  /** ISO 4217 style code. Supplied by configuration. */
+  currency: string;
+  /** Injected receivable account code (debit). */
+  receivableAccount: string;
+  /** Injected income account code (credit). */
+  incomeAccount: string;
+  /** Calendar date YYYY-MM-DD of the accrual. */
+  date: string;
 }
 
 /** A journal entry as persisted, with its lifecycle state (spec T-1). */
@@ -121,6 +159,27 @@ export interface ReversalPlan {
   entry: ValidatedJournalEntry;
 }
 
+/** Fee kind (cuota de administración). Never eligible for an electronic invoice. */
+export const FEE_KIND = "fee";
+
+export type InvoiceRefusalReason = "empty_kind" | "fee_not_invoiceable" | "kind_not_taxable";
+
+/** Typed result of the invoice eligibility guard. */
+export type InvoiceEligibility =
+  | { eligible: true }
+  | { eligible: false; reason: InvoiceRefusalReason };
+
+/**
+ * Injected withholding rule (retención). A rule without a sourceRef is
+ * refused: every withholding must trace back to its legal or configured source.
+ */
+export interface WithholdingRule {
+  /** Legal or configuration source that justifies the rule. Non-empty. */
+  sourceRef: string;
+  /** Rate in basis points (1 bp = 0.01%), 0..10000, injected by configuration. */
+  rateBps: Minor;
+}
+
 export class JournalRuleError extends Error {
   constructor(message: string) {
     super(message);
@@ -130,6 +189,7 @@ export class JournalRuleError extends Error {
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const CURRENCY = /^[A-Z]{3}$/;
+const BASIS_POINTS_DENOMINATOR = 10_000n;
 
 /** Parses YYYY-MM-DD and rejects calendar-invalid dates such as 2026-02-31. */
 function parseIsoDate(value: string): void {
@@ -156,6 +216,7 @@ function assertMinor(value: unknown, label: string): asserts value is Minor {
 }
 
 function assertNonEmpty(value: string, label: string): string {
+  if (typeof value !== "string") throw new JournalRuleError(`${label} is required`);
   const trimmed = value.trim();
   if (trimmed.length === 0) throw new JournalRuleError(`${label} is required`);
   return trimmed;
@@ -205,11 +266,13 @@ export function validateJournalEntry(draft: JournalEntryDraft): ValidatedJournal
 
     totalDebit += line.debit;
     totalCredit += line.credit;
-    lines.push(
-      line.reference === undefined
-        ? { accountCode, debit: line.debit, credit: line.credit }
-        : { accountCode, debit: line.debit, credit: line.credit, reference: line.reference },
-    );
+
+    const normalized: JournalLine = { accountCode, debit: line.debit, credit: line.credit };
+    if (line.reference !== undefined) normalized.reference = line.reference;
+    if (line.fundKind !== undefined) {
+      normalized.fundKind = assertNonEmpty(line.fundKind, `fund kind of line ${index + 1}`);
+    }
+    lines.push(normalized);
   });
 
   if (totalDebit !== totalCredit) {
@@ -291,16 +354,23 @@ export function closePeriod(current: PeriodStatus, pendingDraftCount: number): P
 }
 
 /**
- * Builds the balanced draft for an approved payment applied to charges:
- * debit cash/bank for the amount received, credit receivable per allocation,
- * and credit the injected unapplied account for any overpayment.
- * Account codes are injected; nothing is hard-coded.
+ * Builds the balanced draft for an approved payment applied to charges.
+ * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]: the merchant of record is
+ * the copropiedad (CFO decision). The entry is:
+ *   debit bank for the NET amount (gross minus commission),
+ *   debit commission expense for the commission (omitted when 0n),
+ *   credit receivable per allocation (gross amount in total),
+ *   credit the injected unapplied account for any overpayment.
+ * When the commission equals the gross amount the net is 0n and no bank line
+ * is emitted, since a line carries an amount on one side only.
+ * Every line carries the fundKind. Account codes are injected; nothing is hard-coded.
  */
 export function buildApprovedPaymentEntry(input: ApprovedPaymentInput): JournalEntryDraft {
   if (input.approved !== true) {
     throw new JournalRuleError("only an approved payment can produce a journal entry");
   }
   const paymentRef = assertNonEmpty(input.paymentRef, "payment reference");
+  const fundKind = assertNonEmpty(input.fundKind, "fund kind");
   const cashAccountCode = assertNonEmpty(input.cashAccountCode, "cash account code");
   const receivableAccountCode = assertNonEmpty(
     input.receivableAccountCode,
@@ -312,7 +382,22 @@ export function buildApprovedPaymentEntry(input: ApprovedPaymentInput): JournalE
 
   assertMinor(input.amount, "payment amount");
   assertMinor(input.unapplied, "unapplied amount");
+  assertMinor(input.commission, "commission");
   if (input.amount <= 0n) throw new JournalRuleError("payment amount must be > 0");
+  if (input.commission > input.amount) {
+    throw new JournalRuleError("commission must not exceed the payment amount");
+  }
+
+  const commissionAccountCode =
+    input.commission > 0n
+      ? assertNonEmpty(input.commissionExpenseAccountCode ?? "", "commission expense account code")
+      : undefined;
+  if (
+    commissionAccountCode !== undefined &&
+    (commissionAccountCode === cashAccountCode || commissionAccountCode === receivableAccountCode)
+  ) {
+    throw new JournalRuleError("commission expense must be a different account from bank and receivable");
+  }
 
   const seen = new Set<string>();
   let allocated = 0n;
@@ -331,15 +416,33 @@ export function buildApprovedPaymentEntry(input: ApprovedPaymentInput): JournalE
     throw new JournalRuleError("allocations plus unapplied must equal the payment amount");
   }
 
-  const lines: JournalLine[] = [
-    { accountCode: cashAccountCode, debit: input.amount, credit: 0n, reference: paymentRef },
-  ];
+  const netMinor = input.amount - input.commission;
+  const lines: JournalLine[] = [];
+  if (netMinor > 0n) {
+    lines.push({
+      accountCode: cashAccountCode,
+      debit: netMinor,
+      credit: 0n,
+      reference: paymentRef,
+      fundKind,
+    });
+  }
+  if (commissionAccountCode !== undefined) {
+    lines.push({
+      accountCode: commissionAccountCode,
+      debit: input.commission,
+      credit: 0n,
+      reference: paymentRef,
+      fundKind,
+    });
+  }
   for (const allocation of input.allocations) {
     lines.push({
       accountCode: receivableAccountCode,
       debit: 0n,
       credit: allocation.amount,
       reference: allocation.chargeId,
+      fundKind,
     });
   }
   if (input.unapplied > 0n) {
@@ -352,6 +455,7 @@ export function buildApprovedPaymentEntry(input: ApprovedPaymentInput): JournalE
       debit: 0n,
       credit: input.unapplied,
       reference: paymentRef,
+      fundKind,
     });
   }
 
@@ -363,6 +467,81 @@ export function buildApprovedPaymentEntry(input: ApprovedPaymentInput): JournalE
   // Self-check: the builder must never emit an unbalanced or invalid entry.
   validateJournalEntry(draft);
   return draft;
+}
+
+/**
+ * Causación de la cuota (monthly fee accrual): debit receivable, credit income.
+ * It is independent of collection (RN-9) and is produced earlier than any payment.
+ * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]: the DIAN treats the cuota
+ * as a contribution not subject to VAT (Oficio 901578/2020, text not verified).
+ * The accrual therefore carries no tax line; the tax treatment must be confirmed
+ * by the asesor before any change here.
+ */
+export function buildFeeAccrual(input: FeeAccrualInput): JournalEntryDraft {
+  const fundKind = assertNonEmpty(input.fundKind, "fund kind");
+  const receivableAccount = assertNonEmpty(input.receivableAccount, "receivable account code");
+  const incomeAccount = assertNonEmpty(input.incomeAccount, "income account code");
+  if (receivableAccount === incomeAccount) {
+    throw new JournalRuleError("receivable and income must be different accounts");
+  }
+  assertMinor(input.amount, "fee amount");
+  if (input.amount <= 0n) throw new JournalRuleError("fee amount must be > 0");
+
+  const draft: JournalEntryDraft = {
+    currency: input.currency,
+    entryDate: input.date,
+    lines: [
+      { accountCode: receivableAccount, debit: input.amount, credit: 0n, fundKind },
+      { accountCode: incomeAccount, debit: 0n, credit: input.amount, fundKind },
+    ],
+  };
+  validateJournalEntry(draft);
+  return draft;
+}
+
+/**
+ * Electronic invoice (FE) guard. The fee kind (cuota de administración) is never
+ * invoiceable, even when it appears in the allow-list. Other kinds are eligible
+ * only when they are listed in the injected taxable allow-list.
+ * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]: the allow-list is configuration
+ * that the asesor must confirm; this module does not decide which income is taxable.
+ * DIAN transport is out of scope.
+ */
+export function checkInvoiceEligibility(
+  kind: string,
+  taxableKinds: readonly string[],
+): InvoiceEligibility {
+  if (typeof kind !== "string" || kind.trim().length === 0) {
+    return { eligible: false, reason: "empty_kind" };
+  }
+  const normalized = kind.trim();
+  if (normalized.toLowerCase() === FEE_KIND) {
+    return { eligible: false, reason: "fee_not_invoiceable" };
+  }
+  const listed = taxableKinds.some((taxable) => typeof taxable === "string" && taxable.trim() === normalized);
+  if (!listed) return { eligible: false, reason: "kind_not_taxable" };
+  return { eligible: true };
+}
+
+/**
+ * Applies an injected withholding rule (retención) to a base. The result is
+ * rounded down to the minor unit (bigint division truncates toward zero, and the
+ * base is non-negative). A rule without a non-empty sourceRef is refused.
+ * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]: no rate is hard-coded here;
+ * the rate and its legal source come from the injected rule.
+ */
+export function applyWithholding(base: Minor, rule: WithholdingRule): Minor {
+  if (typeof rule !== "object" || rule === null) {
+    throw new JournalRuleError("withholding rule is required");
+  }
+  if (typeof rule.sourceRef !== "string" || rule.sourceRef.trim().length === 0) {
+    throw new JournalRuleError("withholding rule requires a sourceRef");
+  }
+  assertMinor(base, "withholding base");
+  if (typeof rule.rateBps !== "bigint" || rule.rateBps < 0n || rule.rateBps > BASIS_POINTS_DENOMINATOR) {
+    throw new JournalRuleError("withholding rate must be a bigint in basis points, 0..10000");
+  }
+  return (base * rule.rateBps) / BASIS_POINTS_DENOMINATOR;
 }
 
 /**
@@ -396,16 +575,12 @@ export function buildReversal(request: ReversalRequest): ReversalPlan {
   }
   assertPeriodOpen(reversalPeriod, request.reversalPeriodStatus);
 
-  const swapped: JournalLine[] = original.lines.map((line) =>
-    line.reference === undefined
-      ? { accountCode: line.accountCode, debit: line.credit, credit: line.debit }
-      : {
-          accountCode: line.accountCode,
-          debit: line.credit,
-          credit: line.debit,
-          reference: line.reference,
-        },
-  );
+  // Spread keeps reference and fundKind on the mirrored lines.
+  const swapped: JournalLine[] = original.lines.map((line) => ({
+    ...line,
+    debit: line.credit,
+    credit: line.debit,
+  }));
 
   const entry = validateJournalEntry({
     currency: original.currency,

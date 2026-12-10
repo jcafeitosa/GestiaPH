@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import {
+  applyWithholding,
   assertJournalTransition,
   assertPeriodOpen,
   buildApprovedPaymentEntry,
+  buildFeeAccrual,
   buildReversal,
+  checkInvoiceEligibility,
   closePeriod,
   JOURNAL_STATE,
   JournalRuleError,
@@ -15,11 +18,14 @@ import {
   postDraftEntry,
   postJournalEntry,
   validateJournalEntry,
+  type WithholdingRule,
 } from "./journal.ts";
 
 const CASH = "1105";
 const RECEIVABLE = "1305";
 const UNAPPLIED = "2805";
+const COMMISSION = "5195";
+const FUND = "ordinario";
 
 const balanced: JournalEntryDraft = {
   currency: "COP",
@@ -151,6 +157,27 @@ describe("validateJournalEntry (RN-1)", () => {
     expect(entry.lines[1]?.reference).toBeUndefined();
   });
 
+  test("keeps the fund kind on each line and refuses a blank one", () => {
+    const entry = validateJournalEntry({
+      ...balanced,
+      lines: [
+        { accountCode: CASH, debit: 5n, credit: 0n, fundKind: " reserva " },
+        { accountCode: RECEIVABLE, debit: 0n, credit: 5n },
+      ],
+    });
+    expect(entry.lines[0]?.fundKind).toBe("reserva");
+    expect(entry.lines[1]?.fundKind).toBeUndefined();
+    expect(() =>
+      validateJournalEntry({
+        ...balanced,
+        lines: [
+          { accountCode: CASH, debit: 5n, credit: 0n, fundKind: "  " },
+          { accountCode: RECEIVABLE, debit: 0n, credit: 5n },
+        ],
+      }),
+    ).toThrow(/fund kind of line 1/);
+  });
+
   test("rejects a JS number where a bigint minor-unit amount is required", () => {
     const draft = {
       ...balanced,
@@ -270,30 +297,39 @@ describe("period-close guard (RN-2)", () => {
   });
 });
 
-describe("buildApprovedPaymentEntry (cash in, receivable out)", () => {
+describe("buildApprovedPaymentEntry (gross to cartera, net to bank, commission expensed)", () => {
   const base = {
     paymentRef: "pay-100",
     approved: true,
     currency: "COP",
     entryDate: "2026-12-10",
     amount: 700_000n,
+    commission: 0n,
     allocations: [
       { chargeId: "c-oct", amount: 300_000n },
       { chargeId: "c-nov", amount: 300_000n },
       { chargeId: "c-dec", amount: 100_000n },
     ],
     unapplied: 0n,
+    fundKind: FUND,
     cashAccountCode: CASH,
     receivableAccountCode: RECEIVABLE,
   };
 
-  test("debits cash for the total and credits receivable per charge", () => {
+  const withCommission = {
+    ...base,
+    commission: 14_000n,
+    commissionExpenseAccountCode: COMMISSION,
+  };
+
+  test("with no commission, debits bank for the gross and credits receivable per charge", () => {
     const draft = buildApprovedPaymentEntry(base);
     expect(draft.lines[0]).toEqual({
       accountCode: CASH,
       debit: 700_000n,
       credit: 0n,
       reference: "pay-100",
+      fundKind: FUND,
     });
     expect(draft.lines.slice(1).map((l) => [l.accountCode, l.credit, l.reference])).toEqual([
       [RECEIVABLE, 300_000n, "c-oct"],
@@ -303,9 +339,73 @@ describe("buildApprovedPaymentEntry (cash in, receivable out)", () => {
     expect(validateJournalEntry(draft).totalMinor).toBe(700_000n);
   });
 
-  test("an overpayment credits the injected unapplied account and stays balanced", () => {
+  test("a commission of 0n emits no commission line", () => {
+    const draft = buildApprovedPaymentEntry(base);
+    expect(draft.lines.map((l) => l.accountCode)).not.toContain(COMMISSION);
+    expect(draft.lines).toHaveLength(4);
+  });
+
+  test("debits bank for the NET amount, expenses the commission, credits receivable for the GROSS", () => {
+    const draft = buildApprovedPaymentEntry(withCommission);
+    expect(draft.lines[0]).toEqual({
+      accountCode: CASH,
+      debit: 686_000n,
+      credit: 0n,
+      reference: "pay-100",
+      fundKind: FUND,
+    });
+    expect(draft.lines[1]).toEqual({
+      accountCode: COMMISSION,
+      debit: 14_000n,
+      credit: 0n,
+      reference: "pay-100",
+      fundKind: FUND,
+    });
+    const receivableCredits = draft.lines
+      .filter((l) => l.accountCode === RECEIVABLE)
+      .reduce((sum, l) => sum + l.credit, 0n);
+    expect(receivableCredits).toBe(700_000n);
+    expect(validateJournalEntry(draft).totalMinor).toBe(700_000n);
+  });
+
+  test("the entry balances for every commission split from 0n to the gross", () => {
+    for (let commission = 0n; commission <= 700_000n; commission += 35_000n) {
+      const draft = buildApprovedPaymentEntry({
+        ...withCommission,
+        commission,
+        commissionExpenseAccountCode: COMMISSION,
+      });
+      expect(() => validateJournalEntry(draft)).not.toThrow();
+    }
+  });
+
+  test("when the commission equals the gross, no bank line is emitted and the entry still balances", () => {
+    const draft = buildApprovedPaymentEntry({ ...withCommission, commission: 700_000n });
+    expect(draft.lines.some((l) => l.accountCode === CASH)).toBe(false);
+    expect(draft.lines[0]).toEqual({
+      accountCode: COMMISSION,
+      debit: 700_000n,
+      credit: 0n,
+      reference: "pay-100",
+      fundKind: FUND,
+    });
+    expect(() => validateJournalEntry(draft)).not.toThrow();
+  });
+
+  test("every line carries the fund kind", () => {
     const draft = buildApprovedPaymentEntry({
-      ...base,
+      ...withCommission,
+      amount: 900_000n,
+      unapplied: 200_000n,
+      unappliedAccountCode: UNAPPLIED,
+    });
+    expect(draft.lines.length).toBeGreaterThan(0);
+    for (const line of draft.lines) expect(line.fundKind).toBe(FUND);
+  });
+
+  test("an overpayment with commission credits the injected unapplied account and stays balanced", () => {
+    const draft = buildApprovedPaymentEntry({
+      ...withCommission,
       amount: 900_000n,
       unapplied: 200_000n,
       unappliedAccountCode: UNAPPLIED,
@@ -316,14 +416,15 @@ describe("buildApprovedPaymentEntry (cash in, receivable out)", () => {
       debit: 0n,
       credit: 200_000n,
       reference: "pay-100",
+      fundKind: FUND,
     });
     expect(() => validateJournalEntry(draft)).not.toThrow();
   });
 
   test("an overpayment without an unapplied account is refused", () => {
-    expect(() => buildApprovedPaymentEntry({ ...base, amount: 800_000n, unapplied: 100_000n })).toThrow(
-      /unapplied credit account/,
-    );
+    expect(() =>
+      buildApprovedPaymentEntry({ ...base, amount: 800_000n, unapplied: 100_000n }),
+    ).toThrow(/unapplied credit account/);
     expect(() =>
       buildApprovedPaymentEntry({
         ...base,
@@ -371,6 +472,33 @@ describe("buildApprovedPaymentEntry (cash in, receivable out)", () => {
     ).toThrow(/must be > 0/);
   });
 
+  test("refuses a negative commission and a commission above the gross", () => {
+    expect(() => buildApprovedPaymentEntry({ ...withCommission, commission: -1n })).toThrow(
+      /commission must not be negative/,
+    );
+    expect(() => buildApprovedPaymentEntry({ ...withCommission, commission: 700_001n })).toThrow(
+      /commission must not exceed the payment amount/,
+    );
+  });
+
+  test("a commission above zero requires an injected commission expense account", () => {
+    expect(() =>
+      buildApprovedPaymentEntry({ ...withCommission, commissionExpenseAccountCode: undefined }),
+    ).toThrow(/commission expense account code is required/);
+    expect(() =>
+      buildApprovedPaymentEntry({ ...withCommission, commissionExpenseAccountCode: " " }),
+    ).toThrow(JournalRuleError);
+  });
+
+  test("the commission expense account must differ from bank and receivable", () => {
+    expect(() =>
+      buildApprovedPaymentEntry({ ...withCommission, commissionExpenseAccountCode: CASH }),
+    ).toThrow(/different account/);
+    expect(() =>
+      buildApprovedPaymentEntry({ ...withCommission, commissionExpenseAccountCode: RECEIVABLE }),
+    ).toThrow(/different account/);
+  });
+
   test("refuses duplicate charge ids", () => {
     expect(() =>
       buildApprovedPaymentEntry({
@@ -387,15 +515,18 @@ describe("buildApprovedPaymentEntry (cash in, receivable out)", () => {
     expect(() =>
       buildApprovedPaymentEntry({ ...base, amount: 700_000 as unknown as bigint }),
     ).toThrow(/bigint/);
+    expect(() =>
+      buildApprovedPaymentEntry({ ...withCommission, commission: 14_000 as unknown as bigint }),
+    ).toThrow(/commission must be a bigint/);
   });
 
   test("refuses the same cash and receivable account", () => {
-    expect(() =>
-      buildApprovedPaymentEntry({ ...base, receivableAccountCode: CASH }),
-    ).toThrow(/different accounts/);
+    expect(() => buildApprovedPaymentEntry({ ...base, receivableAccountCode: CASH })).toThrow(
+      /different accounts/,
+    );
   });
 
-  test("refuses empty injected account codes and an empty payment reference", () => {
+  test("refuses empty injected account codes, an empty fund kind and an empty payment reference", () => {
     expect(() => buildApprovedPaymentEntry({ ...base, cashAccountCode: "" })).toThrow(
       JournalRuleError,
     );
@@ -403,6 +534,8 @@ describe("buildApprovedPaymentEntry (cash in, receivable out)", () => {
       JournalRuleError,
     );
     expect(() => buildApprovedPaymentEntry({ ...base, paymentRef: "" })).toThrow(JournalRuleError);
+    expect(() => buildApprovedPaymentEntry({ ...base, fundKind: "" })).toThrow(/fund kind/);
+    expect(() => buildApprovedPaymentEntry({ ...base, fundKind: "   " })).toThrow(/fund kind/);
   });
 
   test("the receipt date is taken as given; the entry period follows it", () => {
@@ -414,6 +547,139 @@ describe("buildApprovedPaymentEntry (cash in, receivable out)", () => {
     expect(() => buildApprovedPaymentEntry({ ...base, entryDate: "2026-02-31" })).toThrow(
       JournalRuleError,
     );
+  });
+});
+
+describe("buildFeeAccrual (causación de la cuota, independent of collection)", () => {
+  const accrual = {
+    amount: 250_000n,
+    fundKind: FUND,
+    currency: "COP",
+    receivableAccount: RECEIVABLE,
+    incomeAccount: "4135",
+    date: "2026-11-30",
+  };
+
+  test("debits receivable and credits income for the same amount, balanced, with fund kind on each line", () => {
+    const draft = buildFeeAccrual(accrual);
+    expect(draft.entryDate).toBe("2026-11-30");
+    expect(draft.lines).toEqual([
+      { accountCode: RECEIVABLE, debit: 250_000n, credit: 0n, fundKind: FUND },
+      { accountCode: "4135", debit: 0n, credit: 250_000n, fundKind: FUND },
+    ]);
+    expect(validateJournalEntry(draft).period).toBe("2026-11");
+  });
+
+  test("refuses a zero or negative fee and a non-bigint fee", () => {
+    expect(() => buildFeeAccrual({ ...accrual, amount: 0n })).toThrow(/fee amount must be > 0/);
+    expect(() => buildFeeAccrual({ ...accrual, amount: -5n })).toThrow(JournalRuleError);
+    expect(() => buildFeeAccrual({ ...accrual, amount: 250_000 as unknown as bigint })).toThrow(
+      /bigint/,
+    );
+  });
+
+  test("refuses the same receivable and income account, and an empty fund kind or account", () => {
+    expect(() => buildFeeAccrual({ ...accrual, incomeAccount: RECEIVABLE })).toThrow(
+      /different accounts/,
+    );
+    expect(() => buildFeeAccrual({ ...accrual, fundKind: " " })).toThrow(/fund kind/);
+    expect(() => buildFeeAccrual({ ...accrual, receivableAccount: "" })).toThrow(JournalRuleError);
+    expect(() => buildFeeAccrual({ ...accrual, incomeAccount: "" })).toThrow(JournalRuleError);
+  });
+
+  test("refuses an invalid accrual date", () => {
+    expect(() => buildFeeAccrual({ ...accrual, date: "2026-02-31" })).toThrow(JournalRuleError);
+  });
+});
+
+describe("checkInvoiceEligibility (FE guard, fee never invoiceable)", () => {
+  const taxable = ["servicio-parqueadero", "arriendo-salon"];
+
+  test("a fee is refused even when the fee kind is in the taxable allow-list", () => {
+    expect(checkInvoiceEligibility("fee", [...taxable, "fee"])).toEqual({
+      eligible: false,
+      reason: "fee_not_invoiceable",
+    });
+    expect(checkInvoiceEligibility(" FEE ", ["FEE"])).toEqual({
+      eligible: false,
+      reason: "fee_not_invoiceable",
+    });
+  });
+
+  test("a taxable kind listed in the allow-list is eligible", () => {
+    expect(checkInvoiceEligibility("servicio-parqueadero", taxable)).toEqual({ eligible: true });
+    expect(checkInvoiceEligibility(" arriendo-salon ", taxable)).toEqual({ eligible: true });
+  });
+
+  test("a kind that is not in the allow-list is refused", () => {
+    expect(checkInvoiceEligibility("intereses-mora", taxable)).toEqual({
+      eligible: false,
+      reason: "kind_not_taxable",
+    });
+    expect(checkInvoiceEligibility("servicio-parqueadero", [])).toEqual({
+      eligible: false,
+      reason: "kind_not_taxable",
+    });
+  });
+
+  test("an empty kind is refused with a typed reason", () => {
+    expect(checkInvoiceEligibility("", taxable)).toEqual({ eligible: false, reason: "empty_kind" });
+    expect(checkInvoiceEligibility("   ", taxable)).toEqual({
+      eligible: false,
+      reason: "empty_kind",
+    });
+  });
+});
+
+describe("applyWithholding (retención, injected rule with sourceRef)", () => {
+  const rule: WithholdingRule = { sourceRef: "cfg:retencion-servicios", rateBps: 350n };
+
+  test("applies the injected rate and rounds down to the minor unit", () => {
+    // 333 * 3.5% = 11.655 -> 11
+    expect(applyWithholding(333n, rule)).toBe(11n);
+    // 9999 * 2.5% = 249.975 -> 249
+    expect(applyWithholding(9_999n, { sourceRef: "cfg:x", rateBps: 250n })).toBe(249n);
+    // exact division is unchanged
+    expect(applyWithholding(10_000n, { sourceRef: "cfg:x", rateBps: 250n })).toBe(250n);
+  });
+
+  test("a different injected rule gives a different result (no hard-coded rate)", () => {
+    expect(applyWithholding(10_000n, rule)).toBe(350n);
+    expect(applyWithholding(10_000n, { sourceRef: "cfg:other", rateBps: 1100n })).toBe(1_100n);
+  });
+
+  test("a zero base or zero rate withholds nothing", () => {
+    expect(applyWithholding(0n, rule)).toBe(0n);
+    expect(applyWithholding(10_000n, { sourceRef: "cfg:x", rateBps: 0n })).toBe(0n);
+  });
+
+  test("refuses a rule without a non-empty sourceRef", () => {
+    expect(() =>
+      applyWithholding(10_000n, { rateBps: 350n } as unknown as WithholdingRule),
+    ).toThrow(/sourceRef/);
+    expect(() => applyWithholding(10_000n, { sourceRef: "", rateBps: 350n })).toThrow(
+      JournalRuleError,
+    );
+    expect(() => applyWithholding(10_000n, { sourceRef: "   ", rateBps: 350n })).toThrow(
+      JournalRuleError,
+    );
+  });
+
+  test("refuses a rate outside 0..10000 basis points or a non-bigint rate", () => {
+    expect(() => applyWithholding(10_000n, { sourceRef: "cfg:x", rateBps: 10_001n })).toThrow(
+      /basis points/,
+    );
+    expect(() => applyWithholding(10_000n, { sourceRef: "cfg:x", rateBps: -1n })).toThrow(
+      /basis points/,
+    );
+    expect(() =>
+      applyWithholding(10_000n, { sourceRef: "cfg:x", rateBps: 350 as unknown as bigint }),
+    ).toThrow(/basis points/);
+  });
+
+  test("refuses a negative or non-bigint base", () => {
+    expect(() => applyWithholding(-1n, rule)).toThrow(/must not be negative/);
+    expect(() => applyWithholding(333 as unknown as bigint, rule)).toThrow(/bigint/);
   });
 });
 
@@ -449,6 +715,20 @@ describe("buildReversal (mirror with swapped sides, mandatory reason)", () => {
       { accountCode: CASH, debit: 0n, credit: 400_000n, reference: "pay-9" },
       { accountCode: RECEIVABLE, debit: 400_000n, credit: 0n, reference: "c-nov" },
     ]);
+  });
+
+  test("keeps the fund kind on the mirrored lines so funds stay separate", () => {
+    const plan = buildReversal({
+      ...request,
+      original: {
+        ...original,
+        lines: [
+          { accountCode: CASH, debit: 400_000n, credit: 0n, fundKind: FUND },
+          { accountCode: RECEIVABLE, debit: 0n, credit: 400_000n, fundKind: FUND },
+        ],
+      },
+    });
+    expect(plan.entry.lines.map((l) => l.fundKind)).toEqual([FUND, FUND]);
   });
 
   test("the original lines are not mutated", () => {
@@ -513,9 +793,7 @@ describe("buildReversal (mirror with swapped sides, mandatory reason)", () => {
   });
 
   test("the reversal goes to an open period only", () => {
-    expect(() => buildReversal({ ...request, reversalPeriodStatus: "closed" })).toThrow(
-      /closed/,
-    );
+    expect(() => buildReversal({ ...request, reversalPeriodStatus: "closed" })).toThrow(/closed/);
   });
 
   test("the reversal date must be a calendar-valid date", () => {
