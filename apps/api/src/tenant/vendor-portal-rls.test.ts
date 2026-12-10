@@ -1,0 +1,328 @@
+// M43 Portal del proveedor: tenant isolation and the sealed-bid rule against a real Postgres (migration 0054).
+// Runs only when TEST_DATABASE_URL is set and migrations are applied. Without it: skipped.
+// Fixtures are written through the owner connection (ownerTx); reads and writes that must be policed run as the app
+// role through withTenantContext / withUserContext.
+import { describe, expect, test, beforeAll } from "bun:test";
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { db } from "../db/client.ts";
+import { user } from "../db/auth-schema.ts";
+import {
+  bidOpenings,
+  coproperties,
+  managementCompanies,
+  vendorAccounts,
+  vendorBids,
+  vendorInvitations,
+} from "../db/schema.ts";
+import { ownerTx } from "./owner-write.ts";
+import { enterUserContext, withTenantContext, withUserContext } from "./rls.ts";
+
+const enabled = Boolean(process.env.TEST_DATABASE_URL);
+const MIGRATED_TABLES = ["vendor_accounts", "vendor_invitations", "vendor_bids", "bid_openings"] as const;
+
+/** Error text including the driver cause, because drizzle wraps the Postgres message. */
+async function errorText(run: () => Promise<unknown>): Promise<string> {
+  try {
+    await run();
+  } catch (err) {
+    const e = err as Error & { cause?: Error };
+    return `${e.message} ${e.cause?.message ?? ""}`;
+  }
+  return "";
+}
+
+describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
+  const mcId = randomUUID();
+  const coA = randomUUID();
+  const coB = randomUUID();
+  const adminA = `m43-admin-a-${randomUUID()}`;
+  const adminB = `m43-admin-b-${randomUUID()}`;
+  const vendorX = `m43-vendor-x-${randomUUID()}`;
+  const vendorY = `m43-vendor-y-${randomUUID()}`;
+  const scopeA = { userId: adminA, copropertyId: coA, managementCompanyId: mcId };
+  const scopeB = { userId: adminB, copropertyId: coB, managementCompanyId: mcId };
+
+  const invB = randomUUID();
+  const tokenHashB = `m43-token-${randomUUID()}`;
+  const bidB = randomUUID();
+  let vendorXAccount = "";
+  let vendorYAccount = "";
+
+  beforeAll(async () => {
+    const now = new Date();
+    for (const [id, name] of [
+      [adminA, "M43 admin A"],
+      [adminB, "M43 admin B"],
+      [vendorX, "M43 vendor X"],
+      [vendorY, "M43 vendor Y"],
+    ] as const) {
+      await db
+        .insert(user)
+        .values({ id, name, email: `${id}@test.local`, createdAt: now, updatedAt: now })
+        .onConflictDoNothing();
+    }
+    await db.insert(managementCompanies).values({ id: mcId, legalName: "M43 test" }).onConflictDoNothing();
+    await db
+      .insert(coproperties)
+      .values([
+        { id: coA, managementCompanyId: mcId, displayName: "M43 A", countryCode: "CO" },
+        { id: coB, managementCompanyId: mcId, displayName: "M43 B", countryCode: "CO" },
+      ])
+      .onConflictDoNothing();
+
+    await ownerTx(coB, (tx) =>
+      tx.insert(vendorInvitations).values({
+        id: invB,
+        copropertyId: coB,
+        tokenHash: tokenHashB,
+        scopeTitle: "Mantenimiento ascensores",
+        closesAt: new Date(Date.now() + 7 * 86_400_000),
+        expiresAt: new Date(Date.now() + 30 * 86_400_000),
+        contactEmail: `vendor-${invB.slice(0, 8)}@test.local`,
+        createdBy: adminB,
+        countryCode: "CO",
+      }),
+    );
+    // A sealed bid in B. Owner writes are subject to FORCE RLS, so this uses B's scope.
+    await ownerTx(coB, (tx) =>
+      tx.insert(vendorBids).values({
+        id: bidB,
+        copropertyId: coB,
+        invitationId: invB,
+        amountMinor: 125_000_000,
+        currency: "COP",
+        sealedPayloadRef: `vault://m43/${bidB}`,
+        idempotencyKey: `idem-${bidB}`,
+        countryCode: "CO",
+      }),
+    );
+
+    // Global vendor accounts: each vendor writes its own row as itself.
+    const [accX] = await withUserContext(vendorX, (tx) =>
+      tx
+        .insert(vendorAccounts)
+        .values({ authUserId: vendorX, legalName: "Proveedor X S.A.S.", countryCode: "CO" })
+        .returning({ id: vendorAccounts.id }),
+    );
+    const [accY] = await withUserContext(vendorY, (tx) =>
+      tx
+        .insert(vendorAccounts)
+        .values({ authUserId: vendorY, legalName: "Proveedor Y S.A.S.", countryCode: "CO" })
+        .returning({ id: vendorAccounts.id }),
+    );
+    vendorXAccount = accX!.id;
+    vendorYAccount = accY!.id;
+  });
+
+  test("every M43 table has RLS enabled, FORCE and at least one policy", async () => {
+    const rows = await db.execute<{ table_name: string; enabled: boolean; forced: boolean; policies: number }>(sql`
+      select c.relname as table_name,
+             c.relrowsecurity as enabled,
+             c.relforcerowsecurity as forced,
+             (select count(*)::int from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname) as policies
+        from pg_class c
+        join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relname in ${sql.raw(`(${MIGRATED_TABLES.map((t) => `'${t}'`).join(", ")})`)}`);
+    expect(rows.map((r) => r.table_name).sort()).toEqual([...MIGRATED_TABLES].sort());
+    for (const r of rows) {
+      expect({ table: r.table_name, enabled: r.enabled, forced: r.forced }).toEqual({
+        table: r.table_name,
+        enabled: true,
+        forced: true,
+      });
+      expect(r.policies).toBeGreaterThan(0);
+    }
+  });
+
+  test("tenant A cannot read B's invitation and cannot insert an invitation into B", async () => {
+    const seen = await withTenantContext(scopeA, (tx) =>
+      tx.select({ id: vendorInvitations.id }).from(vendorInvitations).where(sql`${vendorInvitations.id} = ${invB}`),
+    );
+    expect(seen).toHaveLength(0);
+
+    const err = await errorText(() =>
+      withTenantContext(scopeA, (tx) =>
+        tx.insert(vendorInvitations).values({
+          copropertyId: coB,
+          tokenHash: `m43-x-${randomUUID()}`,
+          scopeTitle: "Intento cruzado",
+          closesAt: new Date(),
+          expiresAt: new Date(),
+          createdBy: adminA,
+          countryCode: "CO",
+        }),
+      ),
+    );
+    expect(err).toMatch(/row-level security/i);
+  });
+
+  test("token lookup: the row is found only with its own token hash and without a tenant scope", async () => {
+    const lookup = (hash: string) =>
+      db.transaction(async (tx) => {
+        await enterUserContext(tx, `anon-${randomUUID()}`);
+        await tx.execute(sql`select set_config('app.vendor_invitation_token_hash', ${hash}, true)`);
+        return tx
+          .select({ id: vendorInvitations.id, scopeTitle: vendorInvitations.scopeTitle })
+          .from(vendorInvitations);
+      });
+
+    const found = await lookup(tokenHashB);
+    expect(found.map((r) => r.id)).toEqual([invB]);
+
+    const wrong = await lookup(`m43-other-${randomUUID()}`);
+    expect(wrong).toHaveLength(0);
+
+    const noToken = await db.transaction(async (tx) => {
+      await enterUserContext(tx, `anon-${randomUUID()}`);
+      return tx.select({ id: vendorInvitations.id }).from(vendorInvitations);
+    });
+    expect(noToken).toHaveLength(0);
+  });
+
+  test("the sealed bid is invisible to every role before opening, the owner included", async () => {
+    const asB = await withTenantContext(scopeB, (tx) => tx.select({ id: vendorBids.id }).from(vendorBids));
+    expect(asB).toHaveLength(0);
+
+    const asA = await withTenantContext(scopeA, (tx) => tx.select({ id: vendorBids.id }).from(vendorBids));
+    expect(asA).toHaveLength(0);
+
+    const asOwner = await ownerTx(coB, (tx) => tx.select({ id: vendorBids.id }).from(vendorBids));
+    expect(asOwner).toHaveLength(0);
+  });
+
+  test("after a dual opening, the bid is visible to its own tenant only", async () => {
+    const opened = randomUUID();
+    const openedInvitation = await createInvitation(coB, adminB);
+    await ownerTx(coB, (tx) =>
+      tx.insert(vendorBids).values({
+        id: opened,
+        copropertyId: coB,
+        invitationId: openedInvitation,
+        amountMinor: 90_000_000,
+        sealedPayloadRef: `vault://m43/${opened}`,
+        idempotencyKey: `idem-${opened}`,
+        countryCode: "CO",
+      }),
+    );
+    await ownerTx(coB, (tx) =>
+      tx.insert(bidOpenings).values({
+        copropertyId: coB,
+        bidId: opened,
+        openedByRoleA: "presidente",
+        openedByRoleB: "secretario",
+        openedByUserIdA: adminB,
+        openedByUserIdB: vendorY, // any second user id; the check is that the two ids differ
+      }),
+    );
+
+    const seenB = await withTenantContext(scopeB, (tx) =>
+      tx.select({ id: vendorBids.id, amountMinor: vendorBids.amountMinor }).from(vendorBids).where(sql`${vendorBids.id} = ${opened}`),
+    );
+    expect(seenB.map((r) => r.id)).toEqual([opened]);
+    expect(Number(seenB[0]!.amountMinor)).toBe(90_000_000);
+
+    const seenA = await withTenantContext(scopeA, (tx) =>
+      tx.select({ id: vendorBids.id }).from(vendorBids).where(sql`${vendorBids.id} = ${opened}`),
+    );
+    expect(seenA).toHaveLength(0);
+
+    // The bid opened here stays hidden from A, and B's still-sealed bid stays hidden too.
+    const stillSealed = await withTenantContext(scopeB, (tx) =>
+      tx.select({ id: vendorBids.id }).from(vendorBids).where(sql`${vendorBids.id} = ${bidB}`),
+    );
+    expect(stillSealed).toHaveLength(0);
+  });
+
+  test("bid_openings refuses the same consejo role twice and the same user twice", async () => {
+    const bidRole = randomUUID();
+    const bidUser = randomUUID();
+    for (const id of [bidRole, bidUser]) {
+      const invitationId = await createInvitation(coB, adminB);
+      await ownerTx(coB, (tx) =>
+        tx.insert(vendorBids).values({
+          id,
+          copropertyId: coB,
+          invitationId,
+          amountMinor: 1,
+          sealedPayloadRef: `vault://m43/${id}`,
+          idempotencyKey: `idem-${id}`,
+          countryCode: "CO",
+        }),
+      );
+    }
+
+    const sameRole = await errorText(() =>
+      ownerTx(coB, (tx) =>
+        tx.insert(bidOpenings).values({
+          copropertyId: coB,
+          bidId: bidRole,
+          openedByRoleA: "presidente",
+          openedByRoleB: "presidente",
+          openedByUserIdA: adminB,
+          openedByUserIdB: vendorY,
+        }),
+      ),
+    );
+    expect(sameRole).toMatch(/bid_openings_roles_check/);
+
+    const sameUser = await errorText(() =>
+      ownerTx(coB, (tx) =>
+        tx.insert(bidOpenings).values({
+          copropertyId: coB,
+          bidId: bidUser,
+          openedByRoleA: "presidente",
+          openedByRoleB: "secretario",
+          openedByUserIdA: adminB,
+          openedByUserIdB: adminB,
+        }),
+      ),
+    );
+    expect(sameUser).toMatch(/bid_openings_users_check/);
+  });
+
+  test("the app role cannot update or delete a bid, even one it can see", async () => {
+    const update = await errorText(() =>
+      withTenantContext(scopeB, (tx) => tx.update(vendorBids).set({ amountMinor: 1 }).where(sql`${vendorBids.id} = ${bidB}`)),
+    );
+    expect(update).toMatch(/permission denied/i);
+
+    const remove = await errorText(() =>
+      withTenantContext(scopeB, (tx) => tx.delete(vendorBids).where(sql`${vendorBids.id} = ${bidB}`)),
+    );
+    expect(remove).toMatch(/permission denied/i);
+  });
+
+  test("a vendor reads and writes only its own global account row", async () => {
+    const seenByX = await withUserContext(vendorX, (tx) => tx.select({ id: vendorAccounts.id }).from(vendorAccounts));
+    expect(seenByX.map((r) => r.id)).toEqual([vendorXAccount]);
+
+    const seenByY = await withUserContext(vendorY, (tx) => tx.select({ id: vendorAccounts.id }).from(vendorAccounts));
+    expect(seenByY.map((r) => r.id)).toEqual([vendorYAccount]);
+
+    const takeover = await errorText(() =>
+      withUserContext(vendorX, (tx) =>
+        tx.insert(vendorAccounts).values({ authUserId: vendorY, legalName: "Suplantacion", countryCode: "CO" }),
+      ),
+    );
+    expect(takeover).toMatch(/row-level security/i);
+  });
+
+  // Creates an invitation in a coproperty and returns its id, so each bid in a test has its own (one bid per token).
+  async function createInvitation(copropertyId: string, createdBy: string): Promise<string> {
+    const id = randomUUID();
+    await ownerTx(copropertyId, (tx) =>
+      tx.insert(vendorInvitations).values({
+        id,
+        copropertyId,
+        tokenHash: `m43-inv-${id}`,
+        scopeTitle: "Convocatoria de prueba",
+        closesAt: new Date(Date.now() + 86_400_000),
+        expiresAt: new Date(Date.now() + 30 * 86_400_000),
+        createdBy,
+        countryCode: "CO",
+      }),
+    );
+    return id;
+  }
+});

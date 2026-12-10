@@ -1095,3 +1095,153 @@ export const wifiCredential = pgTable(
     copropertyIsolation("wifi_credential_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
+
+// M43 Portal del proveedor (docs/specs/modulos/M43-portal-proveedor.md §5). Migration 0054_vendor_portal.sql.
+// Money is always amount_minor (bigint, minor units) plus currency (ISO 4217, default COP). Never numeric.
+
+/**
+ * Global vendor identity (RN-8): a verified account separate from `memberships`. No coproperty_id, because a vendor
+ * is not a member of any coproperty; its permission is per bid. RLS: a vendor reads and writes only its own row.
+ */
+export const vendorAccounts = pgTable(
+  "vendor_accounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    authUserId: text("auth_user_id")
+      .notNull()
+      .unique()
+      .references(() => user.id, { onDelete: "cascade" }),
+    legalName: text("legal_name").notNull(),
+    taxId: text("tax_id"),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    pgPolicy("vendor_accounts_self", {
+      as: "permissive",
+      for: "all",
+      to: "public",
+      using: sql`${t.authUserId} = ${currentUser}`,
+      withCheck: sql`${t.authUserId} = ${currentUser}`,
+    }),
+  ],
+).enableRLS();
+
+/**
+ * Convocatoria por enlace (RN-1, D-4). Only the SHA-256 of the token is stored. The public lookup by token runs with
+ * app.vendor_invitation_token_hash set (transaction-local), the same pattern as membership_invitation (migration 0020).
+ */
+export const vendorInvitations = pgTable(
+  "vendor_invitations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    scopeTitle: text("scope_title").notNull(),
+    closesAt: timestamp("closes_at", { withTimezone: true }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    contactEmail: text("contact_email"),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => user.id),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("vendor_invitation_token_hash_unique").on(t.tokenHash),
+    unique("vendor_invitation_id_coproperty_uq").on(t.id, t.copropertyId),
+    index("vendor_invitation_coproperty_expires_idx").on(t.copropertyId, t.expiresAt),
+    copropertyIsolation("vendor_invitation_tenant_isolation", t.copropertyId),
+    pgPolicy("vendor_invitation_token_lookup", {
+      as: "permissive",
+      for: "select",
+      to: "public",
+      using: sql`${t.tokenHash} = nullif(current_setting('app.vendor_invitation_token_hash', true), '')`,
+    }),
+  ],
+).enableRLS();
+
+/**
+ * Sobre cerrado (RN-2). The amount and the sealed payload reference are invisible to every tenant role until a
+ * bid_openings row exists for the bid: the restrictive SELECT policy below hides the whole row before opening.
+ * Bids are append-only for the app role: no UPDATE or DELETE grant.
+ */
+export const vendorBids = pgTable(
+  "vendor_bids",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    invitationId: uuid("invitation_id").notNull(),
+    vendorAccountId: uuid("vendor_account_id").references(() => vendorAccounts.id, { onDelete: "set null" }),
+    amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
+    currency: char("currency", { length: 3 }).notNull().default("COP"),
+    documentRef: text("document_ref"),
+    sealedPayloadRef: text("sealed_payload_ref").notNull(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }).defaultNow().notNull(),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+  },
+  (t) => [
+    unique("vendor_bids_invitation_unique").on(t.invitationId),
+    unique("vendor_bids_id_coproperty_uq").on(t.id, t.copropertyId),
+    unique("vendor_bids_idempotency_unique").on(t.copropertyId, t.idempotencyKey),
+    index("vendor_bids_coproperty_invitation_idx").on(t.copropertyId, t.invitationId),
+    check("vendor_bids_amount_check", sql`${t.amountMinor} >= 0`),
+    check("vendor_bids_currency_check", sql`${t.currency} ~ '^[A-Z]{3}$'`),
+    foreignKey({
+      columns: [t.invitationId, t.copropertyId],
+      foreignColumns: [vendorInvitations.id, vendorInvitations.copropertyId],
+      name: "vendor_bids_invitation_same_coproperty_fk",
+    }).onDelete("restrict"),
+    copropertyIsolation("vendor_bids_tenant_isolation", t.copropertyId),
+    pgPolicy("vendor_bids_hidden_until_opened", {
+      as: "restrictive",
+      for: "select",
+      to: "public",
+      using: sql`exists (select 1 from "bid_openings" as o where o.bid_id = "vendor_bids"."id")`,
+    }),
+  ],
+).enableRLS();
+
+/**
+ * Apertura en dupla (RN-4, D-3): two distinct consejo roles and two distinct users open one bid. Append-only.
+ */
+export const bidOpenings = pgTable(
+  "bid_openings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    bidId: uuid("bid_id").notNull(),
+    openedByRoleA: text("opened_by_role_a").notNull(),
+    openedByRoleB: text("opened_by_role_b").notNull(),
+    openedByUserIdA: text("opened_by_user_id_a")
+      .notNull()
+      .references(() => user.id),
+    openedByUserIdB: text("opened_by_user_id_b")
+      .notNull()
+      .references(() => user.id),
+    openedAt: timestamp("opened_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("bid_openings_bid_unique").on(t.bidId),
+    check(
+      "bid_openings_roles_check",
+      sql`${t.openedByRoleA} in ('presidente', 'secretario') and ${t.openedByRoleB} in ('presidente', 'secretario') and ${t.openedByRoleA} <> ${t.openedByRoleB}`,
+    ),
+    check("bid_openings_users_check", sql`${t.openedByUserIdA} <> ${t.openedByUserIdB}`),
+    foreignKey({
+      columns: [t.bidId, t.copropertyId],
+      foreignColumns: [vendorBids.id, vendorBids.copropertyId],
+      name: "bid_openings_bid_same_coproperty_fk",
+    }).onDelete("restrict"),
+    copropertyIsolation("bid_openings_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
