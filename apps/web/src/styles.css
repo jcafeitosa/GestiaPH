@@ -252,3 +252,48 @@ nav {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* Tables: the wrapper scrolls on narrow screens so the page itself never scrolls sideways. */
+.table-wrap {
+  overflow-x: auto;
+  margin: var(--space-4) 0;
+  border-top: 1px solid var(--border);
+}
+
+.table-wrap:focus-visible {
+  outline: 2px solid Highlight;
+  outline-offset: 2px;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.data-table caption {
+  text-align: left;
+  font-weight: 600;
+  padding: var(--space-3) 0;
+  font-size: var(--text-base);
+}
+
+.data-table th,
+.data-table td {
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.data-table th {
+  font-weight: 600;
+  color: color-mix(in srgb, CanvasText 75%, transparent);
+}
+
+.data-table__empty {
+  text-align: center;
+  color: color-mix(in srgb, CanvasText 65%, transparent);
+  padding: var(--space-6) var(--space-3);
+}
