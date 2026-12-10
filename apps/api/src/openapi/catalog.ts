@@ -148,6 +148,12 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "List walkie-talkie channels",
     roles: [Role.PORTERIA, Role.STAFF, Role.ADMIN_PH],
   },
+  "POST /v1/calls/walkie/channels": {
+    access: "tenant",
+    tag: "calls",
+    summary: "Create a walkie-talkie channel",
+    roles: [Role.ADMIN_PH],
+  },
   "POST /v1/calls/recording/consent": {
     access: "tenant",
     tag: "calls",

@@ -23,6 +23,18 @@ como dueño. Las tablas siguen siendo del superusuario.
 
 **No ejecutar en producción.** Cambia el dueño de cada objeto de esa base.
 
+## Guarda de arranque de la API
+
+`apps/api/src/index.ts` consulta el rol de conexión antes de escuchar (`apps/api/src/db/role-guard.ts`):
+
+`SELECT rolsuper OR rolbypassrls AS unsafe FROM pg_roles WHERE rolname = current_user`
+
+- `APP_ENV=production` (o `NODE_ENV=production`): si `unsafe` es `true`, o si la consulta no devuelve fila, la API aborta
+  el arranque con `refusing to start: ... gestiaph_owner`. Nunca arranca como superusuario o `BYPASSRLS` en producción.
+- Desarrollo y test: solo emite `console.warn`, para no romper `bun test` ni el CI.
+- Si la guarda falla al arrancar en producción, conecte la API con `DATABASE_URL` del dueño `gestiaph_owner`
+  (ver `.env.example`). No la desactive.
+
 ## Verificación
 
 - `select rolname, rolsuper, rolbypassrls from pg_roles where rolname like 'gestiaph%'`: el dueño debe estar en `f` y `f`.
