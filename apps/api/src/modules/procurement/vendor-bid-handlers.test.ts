@@ -4,9 +4,9 @@
 import { describe, expect, test } from "bun:test";
 import {
   actorKindOf,
-  handleLegacyVendorBidPath,
   handlePublicVendorBidLookup,
   handleSubmitVendorBid,
+  ipQuotaKey,
   PUBLIC_VENDOR_LIMITS,
   type VendorPortalDeps,
 } from "./handlers.ts";
@@ -65,7 +65,7 @@ describe("public route admission: IP quota first, token quota only for a real li
     const res = await handlePublicVendorBidLookup(lookup("tok"), deps);
     expect(res.status).toBe(429);
     expect(await res.json()).toEqual({ error: "rate_limited", message: "Demasiados intentos. Intenta de nuevo más tarde." });
-    expect(keys).toEqual([`vendor-bid:ip:203.0.113.7`]);
+    expect(keys).toEqual([ipQuotaKey("203.0.113.7")]);
   });
 
   test("an unknown token is charged to the IP bucket only: no token quota row is ever created for it", async () => {
@@ -73,7 +73,7 @@ describe("public route admission: IP quota first, token quota only for a real li
     const keys: string[] = [];
     const res = await handlePublicVendorBidLookup(lookup("no-such-token-value"), depsWith(repo, () => true, keys));
     expect(res.status).toBe(404);
-    expect(keys).toEqual(["vendor-bid:ip:203.0.113.7"]);
+    expect(keys).toEqual([ipQuotaKey("203.0.113.7")]);
     expect(keys.some((key) => key.startsWith("vendor-bid:token:"))).toBe(false);
   });
 
@@ -143,14 +143,20 @@ describe("public route admission: IP quota first, token quota only for a real li
   });
 });
 
-describe("old token-in-path shapes (B3)", () => {
-  test("the legacy path answers the same 404 body as an unknown link and reads no segment", async () => {
-    const legacy = handleLegacyVendorBidPath();
-    expect(legacy.status).toBe(404);
-    expect(await legacy.json()).toEqual({
-      error: "bid_not_found",
-      message: "Enlace de cotización inválido o vencido.",
-    });
+describe("the rate-limit key never holds the client IP (spec §8)", () => {
+  test("the IP bucket key is the SHA-256 of the address, stable per client and free of the address", () => {
+    const key = ipQuotaKey("203.0.113.7");
+    expect(key).toMatch(/^vendor-bid:ip:[0-9a-f]{64}$/);
+    expect(key).not.toContain("203.0.113.7");
+    expect(ipQuotaKey("203.0.113.7")).toBe(key);
+    expect(ipQuotaKey("203.0.113.8")).not.toBe(key);
+  });
+
+  test("a lookup charges the hashed key, not the address", async () => {
+    const keys: string[] = [];
+    await handlePublicVendorBidLookup(lookup("no-such-token-value"), depsWith(new InMemoryVendorBidRepository(), () => true, keys));
+    expect(keys).toEqual([ipQuotaKey("203.0.113.7")]);
+    expect(keys.join("|")).not.toContain("203.0.113.7");
   });
 });
 

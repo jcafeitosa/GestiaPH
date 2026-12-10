@@ -10,7 +10,13 @@ import { esCO } from "@/locales/es-CO.ts";
 import { formatDateTime } from "@/lib/format.ts";
 import { BidSubmitForm } from "../components/BidSubmitForm.tsx";
 import { isFutureInstant } from "../format.ts";
-import { clearTokenFragment, tokenFromFragment } from "../invitation-token.ts";
+import {
+  clearTokenFragment,
+  forgetInvitationToken,
+  readStoredInvitationToken,
+  storeInvitationToken,
+  tokenFromFragment,
+} from "../invitation-token.ts";
 import { proveedorStrings } from "../strings.ts";
 import { fetchVendorBidInvitation, type VendorBidReceipt } from "../vendor-client.ts";
 
@@ -33,10 +39,18 @@ function lookupFailure(err: unknown): { message: string; retryable: boolean } {
 
 /**
  * Public landing for a vendor invitation, /proveedor/invitacion#<token>. No account, no session. The token is read from
- * the fragment on mount and then removed from the address bar (B3). It is kept in state, so the removal does not lose it.
+ * the fragment, kept for this tab in sessionStorage, and then removed from the address bar (B3). A reload therefore keeps
+ * the link (the fragment is already gone); the stored token is forgotten after a successful submission.
  */
 export default function InvitacionPage() {
-  const [token] = useState(() => tokenFromFragment(window.location.hash));
+  const [token] = useState(() => {
+    const fromFragment = tokenFromFragment(window.location.hash);
+    if (fromFragment) {
+      storeInvitationToken(window.sessionStorage, fromFragment);
+      return fromFragment;
+    }
+    return readStoredInvitationToken(window.sessionStorage);
+  });
   const [step, setStep] = useState<Step>("landing");
   const [receipt, setReceipt] = useState<VendorBidReceipt | null>(null);
 
@@ -102,6 +116,7 @@ export default function InvitacionPage() {
         <BidSubmitForm
           token={token}
           onSubmitted={(next) => {
+            forgetInvitationToken(window.sessionStorage);
             setReceipt(next);
             setStep("confirmed");
           }}

@@ -44,12 +44,25 @@ export type VendorInvitationIssued = {
 
 export type VendorRole = "presidente_consejo" | "secretario_consejo";
 
-export type VendorBidOpeningInput = {
-  opener_role_a: VendorRole;
-  opener_role_b: VendorRole;
-  /** Two different people: one user cannot hold both roles and open alone (D-3). */
-  opener_user_id_a: string;
-  opener_user_id_b: string;
+/**
+ * Step 1 of the opening (D-12): opener A's pending approval. The approval expires 24 h after it is requested. Only the
+ * requester's role is named here; the requester is the signed-in person.
+ */
+export type VendorBidOpeningRequest = {
+  bid_id: string;
+  opener_role: VendorRole;
+  status: "pending";
+  requested_at: string;
+  expires_at: string;
+};
+
+/** A pending approval, as the consejo sees it. The requester's identity is not shown, only whether it is the viewer. */
+export type PendingVendorBidOpening = {
+  bid_id: string;
+  opener_role: VendorRole;
+  requested_at: string;
+  expires_at: string;
+  requested_by_you: boolean;
 };
 
 /** Opened bid as shown in the admin table (API: POST /v1/vendor-bids/:id/opening and GET /v1/vendor-bids). */
@@ -131,19 +144,38 @@ export function createVendorInvitation(input: VendorInvitationInput): Promise<Ve
 }
 
 /**
- * POST /v1/vendor-bids/:id/opening. Requires two distinct consejo roles and two distinct people (D-3).
- * `idempotencyKey` is mandatory for this endpoint.
+ * Step 1 (opener A): POST /v1/vendor-bids/:id/opening. Records a pending approval with A's id and role from the session.
+ * `role` is optional when the session holds one consejo role. `idempotencyKey` is stored with the approval: a retry with the
+ * same key returns the same approval.
  */
-export function openVendorBid(
+export function requestVendorBidOpening(
   bidId: string,
-  input: VendorBidOpeningInput,
+  role: VendorRole | undefined,
   idempotencyKey: string = newIdempotencyKey(),
-): Promise<VendorBidOpening> {
-  return send<VendorBidOpening>("POST", `/v1/vendor-bids/${encodeURIComponent(bidId)}/opening`, {
-    body: input,
+): Promise<VendorBidOpeningRequest> {
+  return send<VendorBidOpeningRequest>("POST", `/v1/vendor-bids/${encodeURIComponent(bidId)}/opening`, {
+    body: role === undefined ? {} : { role },
     headers: { "Idempotency-Key": idempotencyKey },
     authenticated: true,
   });
+}
+
+/**
+ * Step 2 (opener B, in his own session): POST /v1/vendor-bids/:id/opening/countersign. Completes the opening. No body: the
+ * second person is the signed-in one, and the first comes from the pending approval.
+ */
+export function countersignVendorBidOpening(bidId: string): Promise<VendorBidOpening> {
+  return send<VendorBidOpening>("POST", `/v1/vendor-bids/${encodeURIComponent(bidId)}/opening/countersign`, {
+    authenticated: true,
+  });
+}
+
+/** GET /v1/vendor-bids?status=pending_opening. Pending approvals of unopened bids, for the consejo roles. */
+export async function fetchPendingVendorBidOpenings(): Promise<PendingVendorBidOpening[]> {
+  const body = await send<{ items: PendingVendorBidOpening[] }>("GET", "/v1/vendor-bids?status=pending_opening", {
+    authenticated: true,
+  });
+  return body.items;
 }
 
 /** Fresh key for one logical submission. Create it once per form mount and reuse it on retries. */

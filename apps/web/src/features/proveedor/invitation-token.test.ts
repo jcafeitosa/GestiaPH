@@ -1,6 +1,12 @@
 // M43 B3: the invitation token travels in the URL fragment and is removed from the address bar after it is read.
 import { describe, expect, test } from "bun:test";
-import { clearTokenFragment, tokenFromFragment } from "./invitation-token.ts";
+import {
+  clearTokenFragment,
+  forgetInvitationToken,
+  readStoredInvitationToken,
+  storeInvitationToken,
+  tokenFromFragment,
+} from "./invitation-token.ts";
 import { fetchVendorBidInvitation, submitVendorBid } from "./vendor-client.ts";
 
 function fakeWindow(url: string) {
@@ -64,5 +70,50 @@ describe("vendor client sends the token in a header, never in the path", () => {
     expect(calls[1]?.url).toBe("/v1/public/vendor-bids/submit");
     expect(new Headers(calls[1]?.init.headers).get("X-Vendor-Token")).toBe("secret-token");
     expect(calls.some((c) => c.url.includes("secret-token"))).toBe(false);
+  });
+});
+
+describe("the token survives a reload and is forgotten after submit (sessionStorage per tab)", () => {
+  function memoryStore() {
+    const data = new Map<string, string>();
+    return {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => void data.set(key, value),
+      removeItem: (key: string) => void data.delete(key),
+    };
+  }
+
+  test("a token read from the fragment is stored, so a reload (fragment already removed) still finds it", () => {
+    const store = memoryStore();
+    storeInvitationToken(store, "tok-abc");
+    expect(readStoredInvitationToken(store)).toBe("tok-abc");
+  });
+
+  test("with nothing stored the token is empty", () => {
+    expect(readStoredInvitationToken(memoryStore())).toBe("");
+  });
+
+  test("a successful submission forgets the token", () => {
+    const store = memoryStore();
+    storeInvitationToken(store, "tok-abc");
+    forgetInvitationToken(store);
+    expect(readStoredInvitationToken(store)).toBe("");
+  });
+
+  test("unavailable storage (privacy modes) does not throw; the token is then simply not kept", () => {
+    const broken = {
+      getItem: () => {
+        throw new Error("denied");
+      },
+      setItem: () => {
+        throw new Error("denied");
+      },
+      removeItem: () => {
+        throw new Error("denied");
+      },
+    };
+    expect(() => storeInvitationToken(broken, "tok")).not.toThrow();
+    expect(readStoredInvitationToken(broken)).toBe("");
+    expect(() => forgetInvitationToken(broken)).not.toThrow();
   });
 });

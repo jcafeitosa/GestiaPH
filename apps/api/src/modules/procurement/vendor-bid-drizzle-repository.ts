@@ -5,27 +5,34 @@
 // Limits of the schema, handled here and reflected in the port:
 //   - vendor_bids has a RESTRICTIVE select policy (hidden until bid_openings exists): no RETURNING on it, no read-back
 //     after a submit. Unique violations are mapped by constraint name (see submitBid).
-//   - bid_openings references vendor_bids by (bid_id, coproperty_id). The FK check ignores RLS, so an opening of a
-//     sealed bid works without a prior read, and an unknown or foreign bid fails with its FK constraint (not_found).
+//   - bid_opening_approvals and bid_openings reference vendor_bids by (bid_id, coproperty_id). The FK check ignores RLS, so
+//     a request on a sealed bid works without a prior read, and an unknown or foreign bid fails with its FK (not_found).
+//   - The opening is two steps (D-12). Each step checks the memberships of its opener under FOR SHARE in the same
+//     transaction as its write, so a role cannot be revoked between the check and the write.
 import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { isForeignKeyViolation, isUniqueViolation, violatedConstraint } from "../../db/pg-errors.ts";
-import { bidOpenings, eventStore, memberships, vendorBids, vendorInvitations } from "../../db/schema.ts";
+import { bidOpeningApprovals, bidOpenings, eventStore, memberships, vendorBids, vendorInvitations } from "../../db/schema.ts";
 import { appendEvents } from "../../events/event-store.ts";
 import { recordAccessAudit } from "../../tenant/audit.ts";
 import { withUserContext, type DbTx } from "../../tenant/rls.ts";
-import { isBidClosed, VENDOR_ANONYMOUS_USER, VENDOR_COUNTRY_CODE } from "./vendor-bid-domain.ts";
-import type {
-  BidRecord,
-  DomainEvent,
-  InvitationRecord,
-  NewBid,
-  NewInvitation,
-  OpenBidInput,
-  OpenBidOutcome,
-  SubmitBidOutcome,
-  TenantRef,
-  VendorAuditEntry,
-  VendorBidRepository,
+import { checkBidOpening, isBidClosed, VENDOR_ANONYMOUS_USER, VENDOR_COUNTRY_CODE } from "./vendor-bid-domain.ts";
+import {
+  countersignDecision,
+  type BidRecord,
+  type CountersignInput,
+  type CountersignOutcome,
+  type DomainEvent,
+  type InvitationRecord,
+  type NewBid,
+  type NewInvitation,
+  type OpeningApproval,
+  type PendingOpening,
+  type RequestOpeningInput,
+  type RequestOpeningOutcome,
+  type SubmitBidOutcome,
+  type TenantRef,
+  type VendorAuditEntry,
+  type VendorBidRepository,
 } from "./vendor-bid-repository.ts";
 
 /** Context user for public (sessionless) statements. No vendor_accounts row can match it. */
@@ -36,8 +43,9 @@ export const CONSTRAINT = {
   invitationTokenUnique: "vendor_invitation_token_hash_unique",
   bidInvitationUnique: "vendor_bids_invitation_unique",
   bidIdempotencyUnique: "vendor_bids_idempotency_unique",
+  approvalBidUnique: "bid_opening_approvals_bid_unique",
+  approvalBidFk: "bid_opening_approvals_bid_same_coproperty_fk",
   openingBidUnique: "bid_openings_bid_unique",
-  openingBidFk: "bid_openings_bid_same_coproperty_fk",
 } as const;
 
 /** Thrown inside a savepoint to undo the write when the invitation was consumed by a concurrent submit. */
@@ -48,11 +56,11 @@ class InvitationConsumed extends Error {
   }
 }
 
-/** Thrown inside the opening's transaction when an opener is not a member with the declared role. Rolls back. */
-class OpenerNotMember extends Error {
-  constructor() {
-    super("opener is not a member with the declared role");
-    this.name = "OpenerNotMember";
+/** Thrown inside a countersignature's transaction to roll it back, so the pending approval stays pending. */
+class CountersignRefused extends Error {
+  constructor(readonly outcome: "not_requested" | "expired" | "dual_approval_required" | "opener_not_member" | "already_opened") {
+    super(`countersignature refused: ${outcome}`);
+    this.name = "CountersignRefused";
   }
 }
 
@@ -140,6 +148,28 @@ function toBidRecord(row: JoinedBidRow): BidRecord {
     openedByRoleB: row.openedByRoleB,
     openedByUserIdA: row.openedByUserIdA,
     openedByUserIdB: row.openedByUserIdB,
+  };
+}
+
+const approvalColumns = {
+  bidId: bidOpeningApprovals.bidId,
+  copropertyId: bidOpeningApprovals.copropertyId,
+  openerUserId: bidOpeningApprovals.openerUserId,
+  openerRole: bidOpeningApprovals.openerRole,
+  idempotencyKey: bidOpeningApprovals.idempotencyKey,
+  requestedAt: bidOpeningApprovals.requestedAt,
+  expiresAt: bidOpeningApprovals.expiresAt,
+};
+
+function toApproval(row: OpeningApproval): OpeningApproval {
+  return {
+    bidId: row.bidId,
+    copropertyId: row.copropertyId,
+    openerUserId: row.openerUserId,
+    openerRole: row.openerRole,
+    idempotencyKey: row.idempotencyKey,
+    requestedAt: row.requestedAt,
+    expiresAt: row.expiresAt,
   };
 }
 
@@ -274,12 +304,15 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
       } catch (err) {
         if (err instanceof InvitationConsumed) return { kind: "already_submitted" } as const;
         if (isUniqueViolation(err)) {
-          // Each unique index has its own answer: a used invitation is already_submitted, a reused key is a conflict.
+          // One bid per invitation, and the key is unique per invitation: both mean this link has already submitted.
           const constraint = violatedConstraint(err);
-          if (constraint === CONSTRAINT.bidInvitationUnique || constraint === CONSTRAINT.invitationTokenUnique) {
+          if (
+            constraint === CONSTRAINT.bidInvitationUnique ||
+            constraint === CONSTRAINT.bidIdempotencyUnique ||
+            constraint === CONSTRAINT.invitationTokenUnique
+          ) {
             return { kind: "already_submitted" } as const;
           }
-          if (constraint === CONSTRAINT.bidIdempotencyUnique) return { kind: "idempotency_key_conflict" } as const;
         }
         throw err;
       }
@@ -300,37 +333,136 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
     });
   }
 
-  async openBid(input: OpenBidInput, events: readonly DomainEvent[], audit: VendorAuditEntry): Promise<OpenBidOutcome> {
+  async requestOpening(
+    input: RequestOpeningInput,
+    events: readonly DomainEvent[],
+    audit: VendorAuditEntry,
+  ): Promise<RequestOpeningOutcome> {
+    const { tenant } = input;
+    return withUserContext(tenant.userId, async (tx) => {
+      await setCopropertyScope(tx, tenant.copropertyId);
+      // The requester's own membership, locked for the duration of the transaction (FOR SHARE, RLS-scoped).
+      const [mine] = await tx
+        .select({ roles: memberships.roles })
+        .from(memberships)
+        .where(and(eq(memberships.copropertyId, tenant.copropertyId), eq(memberships.userId, tenant.userId)))
+        .for("share");
+      if (!(mine?.roles ?? []).includes(input.openerRole)) return { kind: "opener_not_member" } as const;
+
+      const [pending] = await tx
+        .select(approvalColumns)
+        .from(bidOpeningApprovals)
+        .where(and(eq(bidOpeningApprovals.bidId, input.bidId), eq(bidOpeningApprovals.copropertyId, tenant.copropertyId)))
+        .limit(1);
+      if (pending) {
+        if (pending.expiresAt.getTime() > input.requestedAt.getTime()) {
+          const sameRequest = pending.openerUserId === tenant.userId && pending.idempotencyKey === input.idempotencyKey;
+          return sameRequest
+            ? ({ kind: "replayed", approval: toApproval(pending) } as const)
+            : ({ kind: "already_requested" } as const);
+        }
+        // An expired approval is replaced by this request.
+        await tx.delete(bidOpeningApprovals).where(eq(bidOpeningApprovals.bidId, input.bidId));
+      }
+
+      const [opened] = await tx
+        .select({ id: bidOpenings.id })
+        .from(bidOpenings)
+        .where(and(eq(bidOpenings.bidId, input.bidId), eq(bidOpenings.copropertyId, tenant.copropertyId)))
+        .limit(1);
+      if (opened) return { kind: "already_opened" } as const;
+
+      try {
+        const [row] = await tx.transaction(async (sub) => {
+          const inserted = await sub
+            .insert(bidOpeningApprovals)
+            .values({
+              copropertyId: tenant.copropertyId,
+              bidId: input.bidId,
+              openerUserId: tenant.userId,
+              openerRole: input.openerRole,
+              idempotencyKey: input.idempotencyKey,
+              requestedAt: input.requestedAt,
+              expiresAt: input.expiresAt,
+            })
+            .returning(approvalColumns);
+          await appendAll(sub, tenant.copropertyId, VENDOR_COUNTRY_CODE, events, (streamId) =>
+            currentStreamVersion(sub, tenant.copropertyId, streamId),
+          );
+          await appendAudit(sub, audit);
+          return inserted;
+        });
+        return { kind: "requested", approval: toApproval(row!) } as const;
+      } catch (err) {
+        if (isForeignKeyViolation(err) && violatedConstraint(err) === CONSTRAINT.approvalBidFk) {
+          return { kind: "not_found" } as const;
+        }
+        if (isUniqueViolation(err) && violatedConstraint(err) === CONSTRAINT.approvalBidUnique) {
+          return { kind: "already_requested" } as const;
+        }
+        throw err;
+      }
+    });
+  }
+
+  async countersignOpening(
+    input: CountersignInput,
+    events: readonly DomainEvent[],
+    audit: VendorAuditEntry,
+  ): Promise<CountersignOutcome> {
     const { tenant } = input;
     return withUserContext(tenant.userId, async (tx) => {
       await setCopropertyScope(tx, tenant.copropertyId);
       try {
         await tx.transaction(async (sub) => {
-          // Both openers must be members of this coproperty with the role declared for their slot. memberships is
-          // read under RLS (memberships_tenant_isolation), so a user of another coproperty has no row here.
+          const [opened] = await sub
+            .select({ id: bidOpenings.id })
+            .from(bidOpenings)
+            .where(and(eq(bidOpenings.bidId, input.bidId), eq(bidOpenings.copropertyId, tenant.copropertyId)))
+            .limit(1);
+          if (opened) throw new CountersignRefused("already_opened");
+
+          // Consumes the approval. The delete takes the row lock, so two countersignatures cannot both succeed.
+          const [approval] = await sub
+            .delete(bidOpeningApprovals)
+            .where(and(eq(bidOpeningApprovals.bidId, input.bidId), eq(bidOpeningApprovals.copropertyId, tenant.copropertyId)))
+            .returning(approvalColumns);
+          if (!approval) throw new CountersignRefused("not_requested");
+          if (approval.expiresAt.getTime() <= input.now.getTime()) throw new CountersignRefused("expired");
+
+          // Both openers' memberships, locked (FOR SHARE) until this transaction ends.
           const rows = await sub
             .select({ userId: memberships.userId, roles: memberships.roles })
             .from(memberships)
             .where(
               and(
                 eq(memberships.copropertyId, tenant.copropertyId),
-                inArray(memberships.userId, [input.openedByUserIdA, input.openedByUserIdB]),
+                inArray(memberships.userId, [approval.openerUserId, tenant.userId]),
               ),
-            );
+            )
+            .for("share");
           const rolesOf = new Map(rows.map((row) => [row.userId, row.roles]));
-          const openerOk = (userId: string, role: string) => (rolesOf.get(userId) ?? []).includes(role);
-          if (!openerOk(input.openedByUserIdA, input.openedByRoleA) || !openerOk(input.openedByUserIdB, input.openedByRoleB)) {
-            throw new OpenerNotMember();
+          const decision = countersignDecision(
+            approval,
+            tenant.userId,
+            rolesOf.get(approval.openerUserId) ?? [],
+            rolesOf.get(tenant.userId) ?? [],
+          );
+          if (!decision.ok) {
+            throw new CountersignRefused(decision.error === "opener_not_member" ? "opener_not_member" : "dual_approval_required");
           }
+          // The domain rule is checked on the stored pair as well, so the table's checks and the code agree.
+          const pair = checkBidOpening(approval.openerRole, decision.roleB, approval.openerUserId, tenant.userId);
+          if (!pair.ok) throw new CountersignRefused("dual_approval_required");
 
           await sub.insert(bidOpenings).values({
             copropertyId: tenant.copropertyId,
             bidId: input.bidId,
-            openedByRoleA: input.openedByRoleA,
-            openedByRoleB: input.openedByRoleB,
-            openedByUserIdA: input.openedByUserIdA,
-            openedByUserIdB: input.openedByUserIdB,
-            openedAt: input.openedAt,
+            openedByRoleA: approval.openerRole,
+            openedByRoleB: decision.roleB,
+            openedByUserIdA: approval.openerUserId,
+            openedByUserIdB: tenant.userId,
+            openedAt: input.now,
           });
           await appendAll(sub, tenant.copropertyId, VENDOR_COUNTRY_CODE, events, (streamId) =>
             currentStreamVersion(sub, tenant.copropertyId, streamId),
@@ -338,12 +470,9 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
           await appendAudit(sub, audit);
         });
       } catch (err) {
-        if (err instanceof OpenerNotMember) return { kind: "opener_not_member" } as const;
+        if (err instanceof CountersignRefused) return { kind: err.outcome } as const;
         if (isUniqueViolation(err) && violatedConstraint(err) === CONSTRAINT.openingBidUnique) {
           return { kind: "already_opened" } as const;
-        }
-        if (isForeignKeyViolation(err) && violatedConstraint(err) === CONSTRAINT.openingBidFk) {
-          return { kind: "not_found" } as const;
         }
         throw err;
       }
@@ -355,8 +484,32 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
         .innerJoin(bidOpenings, eq(bidOpenings.bidId, vendorBids.id))
         .where(and(eq(vendorBids.id, input.bidId), eq(vendorBids.copropertyId, tenant.copropertyId)))
         .limit(1);
-      if (!row) return { kind: "not_found" } as const;
+      if (!row) return { kind: "not_requested" } as const;
       return { kind: "opened", bid: toBidRecord(row as JoinedBidRow) } as const;
+    });
+  }
+
+  async listPendingOpenings(tenant: TenantRef, now: Date): Promise<PendingOpening[]> {
+    return withUserContext(tenant.userId, async (tx) => {
+      await setCopropertyScope(tx, tenant.copropertyId);
+      const rows = await tx
+        .select({
+          bidId: bidOpeningApprovals.bidId,
+          openerRole: bidOpeningApprovals.openerRole,
+          requestedAt: bidOpeningApprovals.requestedAt,
+          expiresAt: bidOpeningApprovals.expiresAt,
+          requestedByUserId: bidOpeningApprovals.openerUserId,
+        })
+        .from(bidOpeningApprovals)
+        .where(
+          and(
+            eq(bidOpeningApprovals.copropertyId, tenant.copropertyId),
+            gt(bidOpeningApprovals.expiresAt, now),
+            sql`not exists (select 1 from ${bidOpenings} as o where o.bid_id = ${bidOpeningApprovals.bidId})`,
+          ),
+        )
+        .orderBy(bidOpeningApprovals.requestedAt);
+      return rows;
     });
   }
 }

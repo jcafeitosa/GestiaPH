@@ -1,118 +1,154 @@
 import { useRef, useState, type FormEvent } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/api/client.ts";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog.tsx";
 import { FormField } from "@/components/app/FormField.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
 import { StateMessage } from "@/components/app/StateMessage.tsx";
 import { SubmitButton } from "@/components/app/SubmitButton.tsx";
+import { DataTable, type DataColumn } from "@/components/app/DataTable.tsx";
+import { formatDateTime } from "@/lib/format.ts";
 import { Alert, AlertDescription } from "@/ui/alert.tsx";
+import { Button } from "@/ui/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/ui/card.tsx";
 import { Input } from "@/ui/input.tsx";
 import { NativeSelect, NativeSelectOption } from "@/ui/native-select.tsx";
 import { VendorBidsTable } from "../components/VendorBidsTable.tsx";
 import { proveedorStrings } from "../strings.ts";
 import {
+  countersignVendorBidOpening,
   createIdempotencyKey,
-  openVendorBid,
+  fetchPendingVendorBidOpenings,
+  requestVendorBidOpening,
+  type PendingVendorBidOpening,
   type VendorBidOpening,
+  type VendorBidOpeningRequest,
   type VendorRole,
 } from "../vendor-client.ts";
 
 const t = proveedorStrings.admin.offers;
+const e = proveedorStrings.admin.errors;
 const common = proveedorStrings.common;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ROLES: VendorRole[] = ["presidente_consejo", "secretario_consejo"];
+const PENDING_KEY = ["vendor-pending-openings"] as const;
 
+/** Maps a failed opening step to a user-facing message. 409 is split by the error code the API sends. */
 function openingError(err: unknown): string {
   if (err instanceof ApiError) {
-    if (err.status === 403) return proveedorStrings.admin.errors.forbidden;
-    if (err.code === "dual_approval_required" || err.status === 409) return proveedorStrings.admin.errors.dualApproval;
-    if (err.status === 404) return proveedorStrings.admin.errors.notFound;
-    if (err.status === 422) return proveedorStrings.admin.errors.invalidData;
+    if (err.code === "opening_already_requested") return e.alreadyRequested;
+    if (err.code === "opening_not_requested") return e.notRequested;
+    if (err.code === "opening_approval_expired") return e.expired;
+    if (err.code === "dual_approval_required") return e.dualApproval;
+    if (err.code === "bid_already_opened") return e.alreadyOpened;
+    if (err.status === 403) return e.forbidden;
+    if (err.status === 404) return e.notFound;
+    if (err.status === 422 || err.status === 400) return e.invalidData;
     if (err.status >= 500) return common.serverError;
   }
   if (err instanceof TypeError) return common.networkError;
   return common.serverError;
 }
 
-type OpenInput = { bidId: string; roleA: VendorRole; roleB: VendorRole; userIdA: string; userIdB: string };
+function requesterLabel(row: PendingVendorBidOpening): string {
+  return row.requested_by_you ? t.requestedByYou : t.requestedByOther;
+}
+
+const pendingColumns: DataColumn<PendingVendorBidOpening>[] = [
+  {
+    id: "bid",
+    header: t.pendingColumns.bid,
+    cell: (row) => <span className="font-mono text-xs">{row.bid_id.slice(0, 8)}</span>,
+    sortValue: (row) => row.bid_id,
+  },
+  {
+    id: "role",
+    header: t.pendingColumns.role,
+    cell: (row) => proveedorStrings.roles[row.opener_role],
+  },
+  {
+    id: "by",
+    header: t.pendingColumns.by,
+    cell: (row) => requesterLabel(row),
+  },
+  {
+    id: "requested",
+    header: t.pendingColumns.requestedAt,
+    cell: (row) => formatDateTime(row.requested_at),
+    sortValue: (row) => row.requested_at,
+  },
+  {
+    id: "expires",
+    header: t.pendingColumns.expiresAt,
+    cell: (row) => formatDateTime(row.expires_at),
+    sortValue: (row) => row.expires_at,
+  },
+];
 
 export default function AdminOfertasPage() {
+  const queryClient = useQueryClient();
   const [bidId, setBidId] = useState("");
-  const [roleA, setRoleA] = useState<VendorRole>("presidente_consejo");
-  const [roleB, setRoleB] = useState<VendorRole>("secretario_consejo");
-  const [userIdA, setUserIdA] = useState("");
-  const [userIdB, setUserIdB] = useState("");
+  const [role, setRole] = useState<VendorRole>("presidente_consejo");
   const [bidError, setBidError] = useState<string | undefined>();
-  const [rolesError, setRolesError] = useState<string | undefined>();
-  const [userIdAError, setUserIdAError] = useState<string | undefined>();
-  const [userIdBError, setUserIdBError] = useState<string | undefined>();
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [pendingOpen, setPendingOpen] = useState<OpenInput | null>(null);
+  const [lastRequest, setLastRequest] = useState<VendorBidOpeningRequest | null>(null);
+  const [confirming, setConfirming] = useState<PendingVendorBidOpening | null>(null);
   const [opened, setOpened] = useState<VendorBidOpening[]>([]);
   const [lastOpened, setLastOpened] = useState<string | null>(null);
 
-  // A retry of the same opening reuses its key; changing the bid, the roles or the people starts a new logical opening.
+  // A retry of the same request reuses its key; changing the bid or the role starts a new logical request.
   const keyRef = useRef<{ signature: string; key: string } | null>(null);
-  const keyFor = (input: OpenInput): string => {
-    const signature = `${input.bidId}|${input.roleA}|${input.roleB}|${input.userIdA}|${input.userIdB}`;
+  const keyFor = (input: { bidId: string; role: VendorRole }): string => {
+    const signature = `${input.bidId}|${input.role}`;
     if (keyRef.current?.signature !== signature) keyRef.current = { signature, key: createIdempotencyKey() };
     return keyRef.current.key;
   };
 
-  const mutation = useMutation({
-    mutationFn: (input: OpenInput) =>
-      openVendorBid(
-        input.bidId,
-        {
-          opener_role_a: input.roleA,
-          opener_role_b: input.roleB,
-          opener_user_id_a: input.userIdA,
-          opener_user_id_b: input.userIdB,
-        },
-        keyFor(input),
-      ),
+  const pending = useQuery({
+    queryKey: PENDING_KEY,
+    queryFn: fetchPendingVendorBidOpenings,
+    retry: false,
+  });
+  const pendingIsForbidden = pending.error instanceof ApiError && pending.error.status === 403;
+
+  const requestMutation = useMutation({
+    mutationFn: (input: { bidId: string; role: VendorRole }) => requestVendorBidOpening(input.bidId, input.role, keyFor(input)),
     onSuccess: (result) => {
-      setOpened((current) => [result, ...current.filter((row) => row.bid_id !== result.bid_id)]);
-      setLastOpened(result.reference_code ?? result.bid_id);
+      setLastRequest(result);
       setBidId("");
-      setUserIdA("");
-      setUserIdB("");
       keyRef.current = null;
+      void queryClient.invalidateQueries({ queryKey: PENDING_KEY });
     },
   });
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const countersignMutation = useMutation({
+    mutationFn: (row: PendingVendorBidOpening) => countersignVendorBidOpening(row.bid_id),
+    onSuccess: (result) => {
+      setOpened((current) => [result, ...current.filter((item) => item.bid_id !== result.bid_id)]);
+      setLastOpened(result.reference_code ?? result.bid_id);
+      void queryClient.invalidateQueries({ queryKey: PENDING_KEY });
+    },
+  });
+
+  const handleRequest = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const normalizedId = bidId.trim();
     const nextBidError = UUID.test(normalizedId) ? undefined : t.bidIdInvalid;
-    const nextRolesError = roleA === roleB ? t.rolesDistinct : undefined;
-    const normalizedUserA = userIdA.trim();
-    const normalizedUserB = userIdB.trim();
-    const nextUserAError = UUID.test(normalizedUserA) ? undefined : t.userIdInvalid;
-    const nextUserBError = UUID.test(normalizedUserB)
-      ? normalizedUserB.toLowerCase() === normalizedUserA.toLowerCase()
-        ? t.usersDistinct
-        : undefined
-      : t.userIdInvalid;
     setBidError(nextBidError);
-    setRolesError(nextRolesError);
-    setUserIdAError(nextUserAError);
-    setUserIdBError(nextUserBError);
-    if (nextBidError || nextRolesError || nextUserAError || nextUserBError) return;
-    setPendingOpen({ bidId: normalizedId, roleA, roleB, userIdA: normalizedUserA, userIdB: normalizedUserB });
-    setConfirmOpen(true);
+    if (nextBidError) return;
+    setLastRequest(null);
+    requestMutation.mutate({ bidId: normalizedId, role });
   };
 
   const confirmOpening = () => {
-    if (!pendingOpen) return;
-    setConfirmOpen(false);
+    if (!confirming) return;
+    const target = confirming;
+    setConfirming(null);
     setLastOpened(null);
-    mutation.mutate(pendingOpen);
+    countersignMutation.mutate(target);
   };
 
-  const failure = mutation.isError ? openingError(mutation.error) : null;
+  const requestFailure = requestMutation.isError ? openingError(requestMutation.error) : null;
+  const countersignFailure = countersignMutation.isError ? openingError(countersignMutation.error) : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -120,11 +156,11 @@ export default function AdminOfertasPage() {
 
       <Card className="max-w-2xl">
         <CardHeader>
-          <CardTitle>{t.openTitle}</CardTitle>
-          <CardDescription>{t.openDescription}</CardDescription>
+          <CardTitle>{t.requestTitle}</CardTitle>
+          <CardDescription>{t.requestDescription}</CardDescription>
         </CardHeader>
         <CardContent>
-          <form className="flex flex-col gap-6" onSubmit={handleSubmit} noValidate>
+          <form className="flex flex-col gap-6" onSubmit={handleRequest} noValidate>
             <FormField id="offer-bid-id" label={t.bidId} error={bidError}>
               {(control) => (
                 <Input
@@ -141,110 +177,100 @@ export default function AdminOfertasPage() {
               )}
             </FormField>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField id="offer-user-a" label={t.userA} error={userIdAError}>
-                {(control) => (
-                  <Input
-                    {...control}
-                    autoComplete="off"
-                    spellCheck={false}
-                    value={userIdA}
-                    className="min-h-11 font-mono text-xs sm:min-h-9"
-                    onChange={(event) => {
-                      setUserIdA(event.target.value);
-                      setUserIdAError(undefined);
-                      setUserIdBError(undefined);
-                    }}
-                  />
-                )}
-              </FormField>
-              <FormField id="offer-user-b" label={t.userB} error={userIdBError}>
-                {(control) => (
-                  <Input
-                    {...control}
-                    autoComplete="off"
-                    spellCheck={false}
-                    value={userIdB}
-                    className="min-h-11 font-mono text-xs sm:min-h-9"
-                    onChange={(event) => {
-                      setUserIdB(event.target.value);
-                      setUserIdBError(undefined);
-                      setUserIdAError(undefined);
-                    }}
-                  />
-                )}
-              </FormField>
-            </div>
+            <FormField id="offer-role" label={t.role}>
+              {(control) => (
+                <NativeSelect
+                  {...control}
+                  value={role}
+                  className="min-h-11 sm:min-h-9"
+                  onChange={(event) => setRole(event.target.value as VendorRole)}
+                >
+                  {ROLES.map((item) => (
+                    <NativeSelectOption key={item} value={item}>
+                      {proveedorStrings.roles[item]}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              )}
+            </FormField>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField id="offer-role-a" label={t.roleA} error={rolesError}>
-                {(control) => (
-                  <NativeSelect
-                    {...control}
-                    value={roleA}
-                    className="min-h-11 sm:min-h-9"
-                    onChange={(event) => {
-                      setRoleA(event.target.value as VendorRole);
-                      setRolesError(undefined);
-                    }}
-                  >
-                    {ROLES.map((role) => (
-                      <NativeSelectOption key={role} value={role}>
-                        {proveedorStrings.roles[role]}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                )}
-              </FormField>
-              <FormField id="offer-role-b" label={t.roleB}>
-                {(control) => (
-                  <NativeSelect
-                    {...control}
-                    value={roleB}
-                    className="min-h-11 sm:min-h-9"
-                    onChange={(event) => {
-                      setRoleB(event.target.value as VendorRole);
-                      setRolesError(undefined);
-                    }}
-                  >
-                    {ROLES.map((role) => (
-                      <NativeSelectOption key={role} value={role}>
-                        {proveedorStrings.roles[role]}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                )}
-              </FormField>
-            </div>
-
-            {failure && <StateMessage variant="error" message={failure} />}
-            {lastOpened && !failure && (
+            {requestFailure && <StateMessage variant="error" message={requestFailure} />}
+            {lastRequest && !requestFailure && (
               <Alert>
-                <AlertDescription>{t.opened(lastOpened)}</AlertDescription>
+                <AlertDescription>
+                  {t.requested(lastRequest.bid_id.slice(0, 8), formatDateTime(lastRequest.expires_at))}
+                </AlertDescription>
               </Alert>
             )}
 
             <SubmitButton
               className="min-h-11 self-start sm:min-h-8"
-              pending={mutation.isPending}
-              done={mutation.isSuccess}
-              pendingLabel={t.pending}
-              doneLabel={t.done}
+              pending={requestMutation.isPending}
+              done={requestMutation.isSuccess}
+              pendingLabel={t.requestPending}
+              doneLabel={t.requestDone}
             >
-              {t.submit}
+              {t.requestSubmit}
             </SubmitButton>
           </form>
         </CardContent>
       </Card>
 
-      <VendorBidsTable rows={opened} isLoading={mutation.isPending} />
+      <Card className="max-w-3xl">
+        <CardHeader>
+          <CardTitle>{t.pendingTitle}</CardTitle>
+          <CardDescription>{t.pendingDescription}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {pendingIsForbidden ? (
+            <StateMessage variant="empty" message={t.consejoOnly} />
+          ) : pending.isError ? (
+            <StateMessage variant="error" message={t.pendingLoadError} retryLabel={common.retry} onRetry={() => void pending.refetch()} />
+          ) : (
+            <DataTable<PendingVendorBidOpening>
+              title={t.pendingTitle}
+              caption={t.pendingTitle}
+              columns={[
+                ...pendingColumns,
+                {
+                  id: "action",
+                  header: "",
+                  cell: (row) =>
+                    row.requested_by_you ? null : (
+                      <Button size="sm" className="min-h-11 sm:min-h-8" onClick={() => setConfirming(row)}>
+                        {t.countersign}
+                      </Button>
+                    ),
+                },
+              ]}
+              rows={pending.data ?? []}
+              getRowId={(row) => row.bid_id}
+              getSearchText={(row) => row.bid_id}
+              isLoading={pending.isPending}
+              emptyMessage={t.pendingEmpty}
+              pageSize={10}
+              dense
+            />
+          )}
+          {countersignFailure && <StateMessage variant="error" message={countersignFailure} />}
+          {lastOpened && !countersignFailure && (
+            <Alert>
+              <AlertDescription>{t.opened(lastOpened)}</AlertDescription>
+            </Alert>
+          )}
+        </CardContent>
+      </Card>
+
+      <VendorBidsTable rows={opened} isLoading={countersignMutation.isPending} />
 
       <ConfirmDialog
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        title={t.confirmTitle}
-        description={t.confirmDescription}
-        confirmLabel={t.confirm}
+        open={confirming !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirming(null);
+        }}
+        title={t.countersignTitle}
+        description={t.countersignDescription}
+        confirmLabel={t.countersignConfirm}
         cancelLabel={t.cancel}
         onConfirm={confirmOpening}
       />

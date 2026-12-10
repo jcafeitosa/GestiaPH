@@ -2,25 +2,31 @@
 // Public routes (token, no session) carry the token in the X-Vendor-Token header, never in the path, so it stays out of
 // access logs and proxy logs (B3). They are rate limited per client IP and per token (spec §8). Tenant routes resolve
 // the caller with requireTenantContext, like the other modules.
+// The opening is two requests (D-12): opener A requests it, opener B countersigns it in his own session. No request
+// body names a second opener.
+import { createHash } from "node:crypto";
 import { Role } from "../../auth/roles.ts";
 import { consumePublicQuota, type QuotaLimit } from "../../security/public-rate-limit.ts";
 import { clientIp } from "../../tenant/audit.ts";
 import { requireTenantContext } from "../../tenant/guard.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { DrizzleVendorBidRepository } from "./vendor-bid-drizzle-repository.ts";
-import { hashInvitationToken } from "./vendor-bid-domain.ts";
+import { hashInvitationToken, isOpeningRole } from "./vendor-bid-domain.ts";
 import type { VendorBidRepository } from "./vendor-bid-repository.ts";
 import {
   BID_VIEWER_ROLES,
+  countersignBidOpening,
   getInvitationByToken,
-  isValidIdempotencyKey,
   issueInvitation,
   listOpenedBids,
-  openBid,
+  listPendingBidOpenings,
+  requestBidOpening,
   submitBid,
   type Actor,
   type Failure,
   type OpenedBid,
+  type OpeningApprovalView,
+  type PendingOpeningView,
   type Result,
 } from "./vendor-bid-use-cases.ts";
 
@@ -73,6 +79,15 @@ function notFoundFailure(): Failure {
   return { ok: false, status: 404, error: "bid_not_found", message: "Enlace de cotización inválido o vencido." };
 }
 
+/**
+ * Rate-limit key for a client IP (spec §8). The IP is hashed, so the rate_limit table never holds it in clear. An
+ * unkeyed SHA-256 of an IPv4 address can be enumerated, so this keeps the table free of plain addresses but is not a
+ * secret-keyed pseudonym.
+ */
+export function ipQuotaKey(ip: string): string {
+  return `vendor-bid:ip:${createHash("sha256").update(ip, "utf8").digest("hex")}`;
+}
+
 function bidNotFoundFailure(): Failure {
   return { ok: false, status: 404, error: "vendor_bid_not_found", message: "La propuesta no existe en esta copropiedad." };
 }
@@ -94,7 +109,7 @@ async function admitPublicRequest(request: Request, token: string, deps: VendorP
       { status: 400 },
     );
   }
-  if (!(await deps.consumeQuota(`vendor-bid:ip:${ip}`, PUBLIC_VENDOR_LIMITS.ip))) return rateLimited();
+  if (!(await deps.consumeQuota(ipQuotaKey(ip), PUBLIC_VENDOR_LIMITS.ip))) return rateLimited();
 
   if (token.length === 0 || token.length > MAX_TOKEN_LENGTH) return bidNotFound();
   const tokenHash = hashInvitationToken(token);
@@ -112,6 +127,32 @@ function readVendorToken(request: Request): string {
 async function readJsonObject(request: Request): Promise<Record<string, unknown> | null> {
   const parsed: unknown = await request.json().catch(() => undefined);
   return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
+}
+
+/** The first consejo role the session holds, as the actor's role (the use cases re-check what they need). */
+function openingRoleOf(roles: readonly string[]): string {
+  return roles.find((role) => isOpeningRole(role)) ?? "";
+}
+
+/** Wire shape of a pending opening approval (the requester's user id is never sent). */
+function toWireApproval(approval: OpeningApprovalView) {
+  return {
+    bid_id: approval.bidId,
+    opener_role: approval.openerRole,
+    status: "pending",
+    requested_at: approval.requestedAt.toISOString(),
+    expires_at: approval.expiresAt.toISOString(),
+  };
+}
+
+function toWirePending(row: PendingOpeningView) {
+  return {
+    bid_id: row.bidId,
+    opener_role: row.openerRole,
+    requested_at: row.requestedAt.toISOString(),
+    expires_at: row.expiresAt.toISOString(),
+    requested_by_you: row.requestedByYou,
+  };
 }
 
 function asString(value: unknown): string {
@@ -164,8 +205,8 @@ export async function handlePublicVendorBidLookup(
 /**
  * POST /v1/public/vendor-bids/submit, header X-Vendor-Token. Requires Idempotency-Key and body
  * { amount_minor, document_ref }. 201 with the bid id and submission time. A used link answers 409 already_submitted
- * (its bid is not readable by the vendor, so no replay body is served). A reused Idempotency-Key answers 409
- * idempotency_key_conflict.
+ * (its bid is not readable by the vendor, so no replay body is served). The Idempotency-Key is unique per invitation
+ * (fix 7): the same key on another invitation is accepted.
  */
 export async function handleSubmitVendorBid(
   request: Request,
@@ -190,15 +231,6 @@ export async function handleSubmitVendorBid(
     { id: result.value.id, submitted_at: result.value.submittedAt.toISOString() },
     { status: 201 },
   );
-}
-
-/**
- * The old token-in-path shapes (GET /v1/public/vendor-bids/:token and POST .../:token/submit). They answer the same 404
- * as an unknown link, and never read the path segment, so a link pasted into the old shape reveals nothing and stores
- * nothing. The path is still logged; log redaction masks it (observability/redact.ts).
- */
-export function handleLegacyVendorBidPath(): Response {
-  return bidNotFound();
 }
 
 // ---------------------------------------------------------------------------
@@ -241,12 +273,11 @@ export async function handleCreateVendorInvitation(
 }
 
 /**
- * POST /v1/vendor-bids/:id/opening. Idempotency-Key required. Body: opener_role_a, opener_role_b, opener_user_id_a,
- * opener_user_id_b. The caller must be one of the two openers and hold the role declared for their slot. Both openers
- * are then checked as members of this coproperty with their roles, inside the opening's transaction (B1). A second
- * opening of the same bid is 409 bid_already_opened (the unique index is the idempotency guard).
+ * POST /v1/vendor-bids/:id/opening (opener A). Records a pending approval for the bid, with A's user id and role taken
+ * from this session (the optional body `role` picks one of A's consejo roles). Requires Idempotency-Key, stored with the
+ * approval. 201 when recorded, 200 when the same request is repeated with the same key. Expires in 24 h (D-12).
  */
-export async function handleOpenVendorBid(
+export async function handleRequestVendorBidOpening(
   request: Request,
   bidId: string,
   deps: VendorPortalDeps = defaultVendorPortalDeps(),
@@ -255,51 +286,76 @@ export async function handleOpenVendorBid(
   const ctx = await requireTenantContext(request);
   if (ctx instanceof Response) return ctx;
 
-  if (!isValidIdempotencyKey(request.headers.get("idempotency-key"))) {
-    return failure({
-      ok: false,
-      status: 400,
-      error: "missing_idempotency_key",
-      message: "Idempotency-Key es obligatorio (8 a 128 caracteres).",
-    });
-  }
-  const body = await readJsonObject(request);
-  if (!body) return Response.json({ error: "invalid_body", message: "El cuerpo debe ser un objeto JSON." }, { status: 400 });
+  const body = (await readJsonObject(request)) ?? {};
+  const result = await requestBidOpening(deps.repo, {
+    actor: { kind: actorKindOf(ctx), role: openingRoleOf(ctx.roles), userId: ctx.userId },
+    copropertyId: ctx.copropertyId,
+    bidId,
+    heldRoles: ctx.roles,
+    requestedRole: body.role === undefined ? undefined : asString(body.role),
+    idempotencyKey: request.headers.get("idempotency-key"),
+    now: deps.now(),
+  });
+  if (!result.ok) return failure(result);
+  return Response.json(toWireApproval(result.value.approval), { status: result.value.replayed ? 200 : 201 });
+}
 
-  const roleA = asString(body.opener_role_a);
-  const roleB = asString(body.opener_role_b);
-  const userIdA = asString(body.opener_user_id_a);
-  const userIdB = asString(body.opener_user_id_b);
-  const callerRole = userIdA === ctx.userId ? roleA : userIdB === ctx.userId ? roleB : null;
-  if (!callerRole || !(ctx.roles as string[]).includes(callerRole)) {
+/**
+ * POST /v1/vendor-bids/:id/opening/countersign (opener B, his own session). Completes the opening of a bid with a pending
+ * approval: B's user id and role come from this session, A's from the approval. No body. 200 with the opened bid.
+ */
+export async function handleCountersignVendorBidOpening(
+  request: Request,
+  bidId: string,
+  deps: VendorPortalDeps = defaultVendorPortalDeps(),
+): Promise<Response> {
+  if (!UUID_PATTERN.test(bidId)) return failure(bidNotFoundFailure());
+  const ctx = await requireTenantContext(request);
+  if (ctx instanceof Response) return ctx;
+  if (!ctx.roles.some((role) => isOpeningRole(role))) {
     return failure({ ok: false, status: 403, error: "forbidden_role", message: "Tu rol no tiene permiso para esta acción." });
   }
 
-  const result = await openBid(deps.repo, {
-    actor: { kind: actorKindOf(ctx), role: callerRole, userId: ctx.userId },
+  const result = await countersignBidOpening(deps.repo, {
+    actor: { kind: actorKindOf(ctx), role: openingRoleOf(ctx.roles), userId: ctx.userId },
     copropertyId: ctx.copropertyId,
     bidId,
-    openerRoleA: roleA,
-    openerRoleB: roleB,
-    openerUserIdA: userIdA,
-    openerUserIdB: userIdB,
     now: deps.now(),
   });
   if (!result.ok) return failure(result);
   return Response.json(toWireOpenedBid(result.value));
 }
 
-/** GET /v1/vendor-bids?status=opened. Opened bids only, for the viewer roles of the coproperty (RN-2). */
+/**
+ * GET /v1/vendor-bids?status=opened | pending_opening.
+ *  - opened: opened bids, for the viewer roles of the coproperty (RN-2).
+ *  - pending_opening: pending opening approvals (no amounts), for the two consejo roles only (D-12).
+ */
 export async function handleListVendorBids(
   request: Request,
   deps: VendorPortalDeps = defaultVendorPortalDeps(),
 ): Promise<Response> {
-  const status = new URL(request.url).searchParams.get("status");
-  if (status !== "opened") {
-    return failure({ ok: false, status: 422, error: "invalid_status", message: "El estado debe ser opened." });
+  // No status means the opened list (the original GET shape); auth and coproperty checks still run first below.
+  const status = new URL(request.url).searchParams.get("status") ?? "opened";
+  if (status !== "opened" && status !== "pending_opening") {
+    return failure({ ok: false, status: 422, error: "invalid_status", message: "El estado debe ser opened o pending_opening." });
   }
   const ctx = await requireTenantContext(request);
   if (ctx instanceof Response) return ctx;
+
+  if (status === "pending_opening") {
+    const role = openingRoleOf(ctx.roles);
+    if (!role) {
+      return failure({ ok: false, status: 403, error: "forbidden_role", message: "Tu rol no tiene permiso para esta acción." });
+    }
+    const pending = await listPendingBidOpenings(deps.repo, {
+      actor: { kind: actorKindOf(ctx), role, userId: ctx.userId },
+      copropertyId: ctx.copropertyId,
+      now: deps.now(),
+    });
+    if (!pending.ok) return failure(pending);
+    return Response.json({ items: pending.value.map(toWirePending) });
+  }
 
   const viewerRole = ctx.roles.find((role) => BID_VIEWER_ROLES.includes(role));
   if (!viewerRole) {

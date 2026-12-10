@@ -8,6 +8,7 @@ export type AccessAuditAction =
   // M43 vendor portal (migration 0054 extends access_audit_log_action_check to match).
   | "vendor.invitation.create"
   | "vendor.bid.submit"
+  | "vendor.bid.open_request"
   | "vendor.bid.open";
 
 /**

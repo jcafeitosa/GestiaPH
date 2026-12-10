@@ -79,12 +79,12 @@ describe.skipIf(!DB_TESTS)("P0/P1 domain routes (dev fixtures)", () => {
     expect(res.status).toBe(201);
   });
 
-  test("public vendor bid with an unknown token answers 404 bid_not_found (no demo fixture)", async () => {
+  test("public vendor lookup with an unknown token answers 404 bid_not_found (no demo fixture)", async () => {
     const app = createApp();
     const res = await app.handle(
-      new Request(
-        "http://localhost/v1/public/vendor-bids/demo-vendor-bid-token-a",
-      ),
+      new Request("http://localhost/v1/public/vendor-bids/lookup", {
+        headers: { "x-vendor-token": "demo-vendor-bid-token-a", "x-real-ip": "198.51.100.9" },
+      }),
     );
     expect(res.status).toBe(404);
     const body = (await res.json()) as any;

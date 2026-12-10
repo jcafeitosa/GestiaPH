@@ -1,21 +1,30 @@
-// M43 DrizzleVendorBidRepository against Postgres (migration 0054). Runs only when TEST_DATABASE_URL is set.
-// Covers the rules the in-memory double mimics: token-only lookup, sealed bids, the outcome of each unique index,
-// opening by FK, membership of both openers under RLS (B1), audit rows (S8) and one event stream per aggregate.
+// M43 DrizzleVendorBidRepository against Postgres (migrations 0054). Runs only when TEST_DATABASE_URL is set.
+// Covers the rules the in-memory double mimics: token-only lookup, sealed bids, the outcome of each unique index, the
+// two-step opening (D-12) with both openers verified under FOR SHARE (B1), the expiry of an approval, audit rows (S8)
+// and one event stream per aggregate.
 import { describe, expect, test, beforeAll } from "bun:test";
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
 import { user } from "../../db/auth-schema.ts";
-import { coproperties, eventStore, managementCompanies, memberships, vendorBids } from "../../db/schema.ts";
+import {
+  bidOpeningApprovals,
+  coproperties,
+  eventStore,
+  managementCompanies,
+  memberships,
+  vendorBids,
+} from "../../db/schema.ts";
 import { ownerTx } from "../../tenant/owner-write.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import { DrizzleVendorBidRepository } from "./vendor-bid-drizzle-repository.ts";
-import { hashInvitationToken, VENDOR_ANONYMOUS_USER, VENDOR_COUNTRY_CODE, sealedPayloadRefFor } from "./vendor-bid-domain.ts";
+import { hashInvitationToken, OPENING_APPROVAL_TTL_MS, VENDOR_ANONYMOUS_USER, VENDOR_COUNTRY_CODE, sealedPayloadRefFor } from "./vendor-bid-domain.ts";
 import type { DomainEvent, NewBid, NewInvitation, VendorAuditAction, VendorAuditEntry } from "./vendor-bid-repository.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const now = new Date();
 const inDays = (days: number) => new Date(now.getTime() + days * 86_400_000);
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
   const repo = new DrizzleVendorBidRepository();
@@ -25,11 +34,15 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
   const admin = `drz-admin-${randomUUID()}`;
   const presidente = `drz-pres-${randomUUID()}`;
   const secretario = `drz-sec-${randomUUID()}`;
+  /** A second presidente in coproperty A, to test the same role held by two people. */
+  const presidenteTwo = `drz-pres2-${randomUUID()}`;
   /** A consejo member of coproperty B only: must never be accepted as an opener of coproperty A (B1). */
   const outsider = `drz-outsider-${randomUUID()}`;
+  /** A member of coproperty A with a role that is not a consejo opening role. */
+  const tesorero = `drz-tes-${randomUUID()}`;
 
   beforeAll(async () => {
-    for (const id of [admin, presidente, secretario, outsider]) {
+    for (const id of [admin, presidente, secretario, presidenteTwo, outsider, tesorero]) {
       await db.insert(user).values({ id, name: id, email: `${id}@test.local`, createdAt: now, updatedAt: now }).onConflictDoNothing();
     }
     await db.insert(managementCompanies).values({ id: mcId, legalName: "Drizzle repo test" }).onConflictDoNothing();
@@ -46,6 +59,8 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
         .values([
           { userId: presidente, copropertyId: coA, managementCompanyId: mcId, roles: ["presidente_consejo"] },
           { userId: secretario, copropertyId: coA, managementCompanyId: mcId, roles: ["secretario_consejo"] },
+          { userId: presidenteTwo, copropertyId: coA, managementCompanyId: mcId, roles: ["presidente_consejo"] },
+          { userId: tesorero, copropertyId: coA, managementCompanyId: mcId, roles: ["tesorero_consejo"] },
         ])
         .onConflictDoNothing(),
     );
@@ -106,6 +121,13 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
     };
   }
 
+  function requestEvent(bidId: string, copropertyId: string): DomainEvent {
+    return {
+      topic: "vendor.bid.opening_requested.v1",
+      payload: { event_id: randomUUID(), bid_id: bidId, coproperty_id: copropertyId, requested_at: now.toISOString() },
+    };
+  }
+
   function openEvent(bidId: string, copropertyId: string): DomainEvent {
     return {
       topic: "vendor.bid.opened.v1",
@@ -127,16 +149,40 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
     return { outcome, bid };
   }
 
-  function opening(bidId: string, copropertyId: string, overrides: Partial<{ userA: string; userB: string; roleA: string; roleB: string }> = {}) {
+  /** Step 1. The requester's user id is the session's (here: the `userId` argument), never a body field. */
+  function requestInput(
+    bidId: string,
+    overrides: Partial<{ copropertyId: string; userId: string; role: string; key: string; requestedAt: Date; expiresAt: Date }> = {},
+  ) {
     return {
-      tenant: { copropertyId, userId: admin },
+      tenant: { copropertyId: overrides.copropertyId ?? coA, userId: overrides.userId ?? presidente },
       bidId,
-      openedByRoleA: overrides.roleA ?? "presidente_consejo",
-      openedByRoleB: overrides.roleB ?? "secretario_consejo",
-      openedByUserIdA: overrides.userA ?? presidente,
-      openedByUserIdB: overrides.userB ?? secretario,
-      openedAt: now,
+      openerRole: overrides.role ?? "presidente_consejo",
+      idempotencyKey: overrides.key ?? "open-drz-0001",
+      requestedAt: overrides.requestedAt ?? now,
+      expiresAt: overrides.expiresAt ?? new Date((overrides.requestedAt ?? now).getTime() + OPENING_APPROVAL_TTL_MS),
     };
+  }
+
+  function requestAs(bidId: string, overrides: Parameters<typeof requestInput>[1] = {}) {
+    const input = requestInput(bidId, overrides);
+    return repo.requestOpening(input, [requestEvent(bidId, input.tenant.copropertyId)], audit("vendor.bid.open_request", input.tenant.copropertyId, input.tenant.userId));
+  }
+
+  /** Step 2. The countersigner's user id is the session's. */
+  function countersignAs(bidId: string, userId = secretario, copropertyId = coA, at = now) {
+    return repo.countersignOpening(
+      { tenant: { copropertyId, userId }, bidId, now: at },
+      [openEvent(bidId, copropertyId)],
+      audit("vendor.bid.open", copropertyId, userId),
+    );
+  }
+
+  async function approvalsFor(bidId: string, copropertyId = coA): Promise<number> {
+    const rows = await withTenantContext({ userId: admin, copropertyId, managementCompanyId: mcId }, (tx) =>
+      tx.select({ id: bidOpeningApprovals.id }).from(bidOpeningApprovals).where(eq(bidOpeningApprovals.bidId, bidId)),
+    );
+    return rows.length;
   }
 
   async function countEvents(copropertyId: string, streamId: string): Promise<number> {
@@ -201,17 +247,13 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
     expect(await countEvents(coA, `vendor_bid:${replay.bid.id}`)).toBe(0);
   });
 
-  test("a key already used by another invitation of the coproperty is idempotency_key_conflict, not already_submitted", async () => {
+  test("the submit Idempotency-Key is unique per invitation: the same key on two invitations of one coproperty is accepted", async () => {
     const first = newInvitation(coA);
     const second = newInvitation(coA);
     await issue(first.invitation);
     await issue(second.invitation);
     expect((await submit(first.token, first.invitation.id, coA, "idem-drz-shared")).outcome.kind).toBe("created");
-    expect((await submit(second.token, second.invitation.id, coA, "idem-drz-shared")).outcome).toEqual({
-      kind: "idempotency_key_conflict",
-    });
-    const second2 = await repo.findInvitationByTokenHash(hashInvitationToken(second.token));
-    expect(second2!.usedAt).toBeNull();
+    expect((await submit(second.token, second.invitation.id, coA, "idem-drz-shared")).outcome.kind).toBe("created");
   });
 
   test("an expired invitation is invitation_unavailable and nothing is stored", async () => {
@@ -229,78 +271,196 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
     expect((await repo.findInvitationByTokenHash(hashInvitationToken(token)))!.usedAt).toBeNull();
   });
 
-  test("opening: the bid becomes readable with amount_minor and the opening record; a second opening is already_opened", async () => {
+  test("D-12 step 1: a request records one pending approval with the requester's id and role; nothing opens yet", async () => {
+    const { invitation, token } = newInvitation(coA);
+    await issue(invitation);
+    const { bid } = await submit(token, invitation.id, coA, "idem-drz-req");
+
+    const outcome = await requestAs(bid.id);
+    expect(outcome).toMatchObject({ kind: "requested", approval: { bidId: bid.id, openerUserId: presidente, openerRole: "presidente_consejo" } });
+    expect(await approvalsFor(bid.id)).toBe(1);
+    expect(await repo.listOpenedBids({ copropertyId: coA, userId: admin })).toEqual([]);
+    expect(await auditActions(coA)).toContain("vendor.bid.open_request");
+    expect(await countEvents(coA, `vendor_bid:${bid.id}`)).toBe(2);
+
+    const pending = await repo.listPendingOpenings({ copropertyId: coA, userId: secretario }, now);
+    expect(pending.map((row) => row.bidId)).toContain(bid.id);
+    expect(pending.find((row) => row.bidId === bid.id)!.requestedByUserId).toBe(presidente);
+  });
+
+  test("D-12 step 2: the countersignature opens the bid with both user ids from the two sessions, and the approval is consumed", async () => {
     const { invitation, token } = newInvitation(coA);
     await issue(invitation);
     const { bid } = await submit(token, invitation.id, coA, "idem-drz-open", 123_456_789);
+    await requestAs(bid.id);
 
-    const open = opening(bid.id, coA);
-    const outcome = await repo.openBid(open, [openEvent(bid.id, coA)], audit("vendor.bid.open", coA, presidente));
+    const outcome = await countersignAs(bid.id);
     expect(outcome.kind).toBe("opened");
     if (outcome.kind !== "opened") return;
     expect(outcome.bid.amountMinor).toBe(123_456_789);
     expect(outcome.bid.currency).toBe("COP");
-    // The stored role names are the domain names (migration 0054 check, S7): no translation at the boundary.
+    // Roles and user ids are the stored ones: no translation at the boundary, and the pair is distinct.
     expect(outcome.bid.openedByRoleA).toBe("presidente_consejo");
+    expect(outcome.bid.openedByRoleB).toBe("secretario_consejo");
+    expect(outcome.bid.openedByUserIdA).toBe(presidente);
+    expect(outcome.bid.openedByUserIdB).toBe(secretario);
 
     const listed = await repo.listOpenedBids({ copropertyId: coA, userId: admin });
-    expect(listed.map((item) => item.id)).toContain(bid.id);
     expect(listed.find((item) => item.id === bid.id)!.amountMinor).toBe(123_456_789);
-
-    expect(await repo.openBid(open, [openEvent(bid.id, coA)], audit("vendor.bid.open", coA, presidente))).toEqual({
-      kind: "already_opened",
-    });
-    // One submitted event and one opened event in the bid's stream: versions 1 and 2.
-    expect(await countEvents(coA, `vendor_bid:${bid.id}`)).toBe(2);
+    expect(await approvalsFor(bid.id)).toBe(0);
+    expect(await countEvents(coA, `vendor_bid:${bid.id}`)).toBe(3);
     expect(await auditActions(coA)).toContain("vendor.bid.open");
   });
 
-  test("B1: a second opener who is a member only of another coproperty is opener_not_member; the bid stays sealed", async () => {
+  test("a second countersignature after the opening is already_opened, and a second request is already_opened too", async () => {
+    const { invitation, token } = newInvitation(coA);
+    await issue(invitation);
+    const { bid } = await submit(token, invitation.id, coA, "idem-drz-twice");
+    await requestAs(bid.id);
+    await countersignAs(bid.id);
+    expect(await countersignAs(bid.id)).toEqual({ kind: "already_opened" });
+    expect(await requestAs(bid.id, { key: "open-drz-0009" })).toEqual({ kind: "already_opened" });
+  });
+
+  test("a repeated request by the same requester with the same key is replayed, and writes nothing", async () => {
+    const { invitation, token } = newInvitation(coA);
+    await issue(invitation);
+    const { bid } = await submit(token, invitation.id, coA, "idem-drz-replay");
+    await requestAs(bid.id);
+    const eventsBefore = await countEvents(coA, `vendor_bid:${bid.id}`);
+    const replay = await requestAs(bid.id);
+    expect(replay).toMatchObject({ kind: "replayed", approval: { openerUserId: presidente } });
+    expect(await countEvents(coA, `vendor_bid:${bid.id}`)).toBe(eventsBefore);
+    expect(await approvalsFor(bid.id)).toBe(1);
+  });
+
+  test("a different key while a request is pending is already_requested, and the stored key is unchanged", async () => {
+    const { invitation, token } = newInvitation(coA);
+    await issue(invitation);
+    const { bid } = await submit(token, invitation.id, coA, "idem-drz-other-key");
+    await requestAs(bid.id, { key: "open-drz-first" });
+    expect(await requestAs(bid.id, { key: "open-drz-second" })).toEqual({ kind: "already_requested" });
+    expect(await requestAs(bid.id, { userId: secretario, role: "secretario_consejo", key: "open-drz-first" })).toEqual({
+      kind: "already_requested",
+    });
+  });
+
+  test("an expired approval is replaced by a new request", async () => {
+    const { invitation, token } = newInvitation(coA);
+    await issue(invitation);
+    const { bid } = await submit(token, invitation.id, coA, "idem-drz-replace");
+    const past = inDays(-2);
+    await requestAs(bid.id, { requestedAt: past, expiresAt: inDays(-1), key: "open-drz-old" });
+    expect(await requestAs(bid.id, { key: "open-drz-new" })).toMatchObject({ kind: "requested" });
+    expect(await approvalsFor(bid.id)).toBe(1);
+  });
+
+  test("the requester must hold the declared role in this coproperty: a non-member or a wrong role is opener_not_member", async () => {
+    const { invitation, token } = newInvitation(coA);
+    await issue(invitation);
+    const { bid } = await submit(token, invitation.id, coA, "idem-drz-req-role");
+    expect(await requestAs(bid.id, { userId: outsider, role: "secretario_consejo" })).toEqual({ kind: "opener_not_member" });
+    expect(await requestAs(bid.id, { userId: tesorero, role: "presidente_consejo" })).toEqual({ kind: "opener_not_member" });
+    expect(await approvalsFor(bid.id)).toBe(0);
+  });
+
+  test("an unknown bid, or a bid of another coproperty, is not_found on request (the FK is same-coproperty)", async () => {
+    const { invitation, token } = newInvitation(coB);
+    await issue(invitation);
+    const { bid } = await submit(token, invitation.id, coB, "idem-drz-foreign");
+    expect(await requestAs(randomUUID())).toEqual({ kind: "not_found" });
+    expect(await requestAs(bid.id, { copropertyId: coA })).toEqual({ kind: "not_found" });
+  });
+
+  test("B1: a countersigner who is a member only of another coproperty is opener_not_member; the approval stays pending", async () => {
     const { invitation, token } = newInvitation(coA);
     await issue(invitation);
     const { bid } = await submit(token, invitation.id, coA, "idem-drz-b1-other");
+    await requestAs(bid.id);
 
-    const outcome = await repo.openBid(
-      opening(bid.id, coA, { userB: outsider, roleB: "secretario_consejo" }),
-      [],
-      audit("vendor.bid.open", coA, presidente),
-    );
-    expect(outcome).toEqual({ kind: "opener_not_member" });
+    expect(await countersignAs(bid.id, outsider)).toEqual({ kind: "opener_not_member" });
+    expect(await approvalsFor(bid.id)).toBe(1);
     const rows = await withTenantContext(
       { userId: admin, copropertyId: coA, managementCompanyId: mcId },
       (tx) => tx.select({ id: vendorBids.id }).from(vendorBids).where(sql`${vendorBids.id} = ${bid.id}`),
     );
     expect(rows).toHaveLength(0);
-    expect(await countEvents(coA, `vendor_bid:${bid.id}`)).toBe(1);
+    expect(await countEvents(coA, `vendor_bid:${bid.id}`)).toBe(2);
   });
 
-  test("B1: a second opener who is a member with the wrong role is opener_not_member", async () => {
+  test("a countersigner with a non-consejo role is opener_not_member", async () => {
     const { invitation, token } = newInvitation(coA);
     await issue(invitation);
     const { bid } = await submit(token, invitation.id, coA, "idem-drz-b1-role");
-    const outcome = await repo.openBid(
-      opening(bid.id, coA, { roleB: "tesorero_consejo" }),
-      [],
-      audit("vendor.bid.open", coA, presidente),
-    );
-    expect(outcome).toEqual({ kind: "opener_not_member" });
+    await requestAs(bid.id);
+    expect(await countersignAs(bid.id, tesorero)).toEqual({ kind: "opener_not_member" });
   });
 
-  test("opening an unknown bid, or a bid of another coproperty, is not_found (the FK is same-coproperty)", async () => {
-    const { invitation, token } = newInvitation(coB);
+  test("the same user cannot countersign his own request: dual_approval_required, and the approval survives", async () => {
+    const { invitation, token } = newInvitation(coA);
     await issue(invitation);
-    const { bid } = await submit(token, invitation.id, coB, "idem-drz-foreign");
-    const base = opening(bid.id, coA);
-    expect(await repo.openBid({ ...base, tenant: { copropertyId: coA, userId: admin } }, [], audit("vendor.bid.open", coA, presidente))).toEqual({
-      kind: "not_found",
+    const { bid } = await submit(token, invitation.id, coA, "idem-drz-same-user");
+    await requestAs(bid.id);
+    expect(await countersignAs(bid.id, presidente)).toEqual({ kind: "dual_approval_required" });
+    expect(await approvalsFor(bid.id)).toBe(1);
+    expect((await countersignAs(bid.id, secretario)).kind).toBe("opened");
+  });
+
+  test("the same role twice, by two people, is dual_approval_required", async () => {
+    const { invitation, token } = newInvitation(coA);
+    await issue(invitation);
+    const { bid } = await submit(token, invitation.id, coA, "idem-drz-same-role");
+    await requestAs(bid.id);
+    expect(await countersignAs(bid.id, presidenteTwo)).toEqual({ kind: "dual_approval_required" });
+    expect(await approvalsFor(bid.id)).toBe(1);
+  });
+
+  test("an expired approval is expired and nothing is opened; the expired row is kept for the replacement rule", async () => {
+    const { invitation, token } = newInvitation(coA);
+    await issue(invitation);
+    const { bid } = await submit(token, invitation.id, coA, "idem-drz-expired-ap");
+    await requestAs(bid.id, { requestedAt: inDays(-2), expiresAt: inDays(-1) });
+    expect(await countersignAs(bid.id)).toEqual({ kind: "expired" });
+    expect(await approvalsFor(bid.id)).toBe(1);
+    expect(await repo.listOpenedBids({ copropertyId: coA, userId: admin })).not.toContainEqual(expect.objectContaining({ id: bid.id }));
+  });
+
+  test("a countersignature with no pending approval is not_requested", async () => {
+    const { invitation, token } = newInvitation(coA);
+    await issue(invitation);
+    const { bid } = await submit(token, invitation.id, coA, "idem-drz-none");
+    expect(await countersignAs(bid.id)).toEqual({ kind: "not_requested" });
+    expect(await countersignAs(randomUUID())).toEqual({ kind: "not_requested" });
+  });
+
+  test("FOR SHARE: the countersignature waits while another transaction holds the countersigner's membership row", async () => {
+    const { invitation, token } = newInvitation(coA);
+    await issue(invitation);
+    const { bid } = await submit(token, invitation.id, coA, "idem-drz-lock");
+    await requestAs(bid.id);
+
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    // Holds an exclusive row lock on the countersigner's membership until the gate opens.
+    const holder = ownerTx(coA, async (tx) => {
+      await tx.execute(
+        sql`select 1 from memberships where coproperty_id = ${coA}::uuid and user_id = ${secretario} for update`,
+      );
+      await gate;
     });
-    expect(
-      await repo.openBid(
-        { ...opening(randomUUID(), coB), tenant: { copropertyId: coB, userId: admin } },
-        [],
-        audit("vendor.bid.open", coB, presidente),
-      ),
-    ).toEqual({ kind: "not_found" });
+    await sleep(150);
+
+    let settled = false;
+    const pending = countersignAs(bid.id).then((outcome) => {
+      settled = true;
+      return outcome;
+    });
+    await sleep(400);
+    // A plain read would not wait here. The FOR SHARE on the membership row does, so the check cannot race a change.
+    expect(settled).toBe(false);
+    release();
+    await holder;
+    expect((await pending).kind).toBe("opened");
   });
 
   test("amount_minor is a bigint column: a value above 2^31 round-trips exactly", async () => {
@@ -308,8 +468,22 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
     await issue(invitation);
     const amount = 9_000_000_000_000_000 - 1; // just under Number.MAX_SAFE_INTEGER
     const { bid } = await submit(token, invitation.id, coA, "idem-drz-bigint", amount);
-    await repo.openBid(opening(bid.id, coA), [], audit("vendor.bid.open", coA, presidente));
+    await requestAs(bid.id);
+    await countersignAs(bid.id);
     const listed = await repo.listOpenedBids({ copropertyId: coA, userId: admin });
     expect(listed.find((item) => item.id === bid.id)!.amountMinor).toBe(amount);
+  });
+
+  test("RLS: a delete of a pending approval under another coproperty's scope removes nothing", async () => {
+    const { invitation, token } = newInvitation(coA);
+    await issue(invitation);
+    const { bid } = await submit(token, invitation.id, coA, "idem-drz-scope");
+    await requestAs(bid.id);
+    const deletedElsewhere = await withTenantContext(
+      { userId: admin, copropertyId: coB, managementCompanyId: mcId },
+      (tx) => tx.delete(bidOpeningApprovals).where(eq(bidOpeningApprovals.bidId, bid.id)).returning({ id: bidOpeningApprovals.id }),
+    );
+    expect(deletedElsewhere).toHaveLength(0);
+    expect(await approvalsFor(bid.id)).toBe(1);
   });
 });

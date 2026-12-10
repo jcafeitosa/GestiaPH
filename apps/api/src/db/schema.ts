@@ -766,7 +766,7 @@ export const accessAuditLog = pgTable(
     index("access_audit_log_coproperty_occurred_idx").on(t.copropertyId, t.occurredAt),
     check(
       "access_audit_log_action_check",
-      sql`${t.action} in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open')`,
+      sql`${t.action} in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open')`,
     ),
     copropertyIsolation("access_audit_log_tenant_isolation", t.copropertyId),
   ],
@@ -1190,7 +1190,8 @@ export const vendorBids = pgTable(
   (t) => [
     unique("vendor_bids_invitation_unique").on(t.invitationId),
     unique("vendor_bids_id_coproperty_uq").on(t.id, t.copropertyId),
-    unique("vendor_bids_idempotency_unique").on(t.copropertyId, t.idempotencyKey),
+    // Per invitation (spec M43 §5): a key is only ever unique within the one link that carries it.
+    unique("vendor_bids_idempotency_unique").on(t.invitationId, t.idempotencyKey),
     index("vendor_bids_coproperty_invitation_idx").on(t.copropertyId, t.invitationId),
     check("vendor_bids_amount_check", sql`${t.amountMinor} >= 0`),
     check("vendor_bids_currency_check", sql`${t.currency} ~ '^[A-Z]{3}$'`),
@@ -1243,6 +1244,45 @@ export const bidOpenings = pgTable(
       name: "bid_openings_bid_same_coproperty_fk",
     }).onDelete("restrict"),
     copropertyIsolation("bid_openings_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * Pending opening approval (spec M43 §6, D-12). The first consejo member (opener A) requests the opening; the other
+ * consejo member, in his own session, countersigns it and the opening is completed in the same transaction. Holds the
+ * requester's user id and role and the request's Idempotency-Key. Expires 24 h after the request. A row is deleted when
+ * it is countersigned or replaced once expired; it is never updated. No amount is stored here: a sealed bid stays
+ * sealed until bid_openings exists.
+ */
+export const bidOpeningApprovals = pgTable(
+  "bid_opening_approvals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    bidId: uuid("bid_id").notNull(),
+    openerUserId: text("opener_user_id")
+      .notNull()
+      .references(() => user.id),
+    openerRole: text("opener_role").notNull(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    requestedAt: timestamp("requested_at", { withTimezone: true }).defaultNow().notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    unique("bid_opening_approvals_bid_unique").on(t.bidId),
+    check(
+      "bid_opening_approvals_role_check",
+      sql`${t.openerRole} in ('presidente_consejo', 'secretario_consejo')`,
+    ),
+    check("bid_opening_approvals_expiry_check", sql`${t.expiresAt} > ${t.requestedAt}`),
+    foreignKey({
+      columns: [t.bidId, t.copropertyId],
+      foreignColumns: [vendorBids.id, vendorBids.copropertyId],
+      name: "bid_opening_approvals_bid_same_coproperty_fk",
+    }).onDelete("restrict"),
+    copropertyIsolation("bid_opening_approvals_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
 

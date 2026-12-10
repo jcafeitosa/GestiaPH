@@ -13,6 +13,21 @@ CREATE TABLE "bid_openings" (
 );
 --> statement-breakpoint
 ALTER TABLE "bid_openings" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "bid_opening_approvals" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"coproperty_id" uuid NOT NULL,
+	"bid_id" uuid NOT NULL,
+	"opener_user_id" text NOT NULL,
+	"opener_role" text NOT NULL,
+	"idempotency_key" text NOT NULL,
+	"requested_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"expires_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "bid_opening_approvals_bid_unique" UNIQUE("bid_id"),
+	CONSTRAINT "bid_opening_approvals_role_check" CHECK ("bid_opening_approvals"."opener_role" in ('presidente_consejo', 'secretario_consejo')),
+	CONSTRAINT "bid_opening_approvals_expiry_check" CHECK ("bid_opening_approvals"."expires_at" > "bid_opening_approvals"."requested_at")
+);
+--> statement-breakpoint
+ALTER TABLE "bid_opening_approvals" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "vendor_accounts" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"auth_user_id" text NOT NULL,
@@ -39,7 +54,7 @@ CREATE TABLE "vendor_bids" (
 	"country_code" char(2) NOT NULL,
 	CONSTRAINT "vendor_bids_invitation_unique" UNIQUE("invitation_id"),
 	CONSTRAINT "vendor_bids_id_coproperty_uq" UNIQUE("id","coproperty_id"),
-	CONSTRAINT "vendor_bids_idempotency_unique" UNIQUE("coproperty_id","idempotency_key"),
+	CONSTRAINT "vendor_bids_idempotency_unique" UNIQUE("invitation_id","idempotency_key"),
 	CONSTRAINT "vendor_bids_amount_check" CHECK ("vendor_bids"."amount_minor" >= 0),
 	CONSTRAINT "vendor_bids_currency_check" CHECK ("vendor_bids"."currency" ~ '^[A-Z]{3}$')
 );
@@ -66,6 +81,9 @@ ALTER TABLE "bid_openings" ADD CONSTRAINT "bid_openings_coproperty_id_coproperti
 ALTER TABLE "bid_openings" ADD CONSTRAINT "bid_openings_opened_by_user_id_a_user_id_fk" FOREIGN KEY ("opened_by_user_id_a") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "bid_openings" ADD CONSTRAINT "bid_openings_opened_by_user_id_b_user_id_fk" FOREIGN KEY ("opened_by_user_id_b") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "bid_openings" ADD CONSTRAINT "bid_openings_bid_same_coproperty_fk" FOREIGN KEY ("bid_id","coproperty_id") REFERENCES "public"."vendor_bids"("id","coproperty_id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "bid_opening_approvals" ADD CONSTRAINT "bid_opening_approvals_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "bid_opening_approvals" ADD CONSTRAINT "bid_opening_approvals_opener_user_id_user_id_fk" FOREIGN KEY ("opener_user_id") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "bid_opening_approvals" ADD CONSTRAINT "bid_opening_approvals_bid_same_coproperty_fk" FOREIGN KEY ("bid_id","coproperty_id") REFERENCES "public"."vendor_bids"("id","coproperty_id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "vendor_accounts" ADD CONSTRAINT "vendor_accounts_auth_user_id_user_id_fk" FOREIGN KEY ("auth_user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "vendor_bids" ADD CONSTRAINT "vendor_bids_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "vendor_bids" ADD CONSTRAINT "vendor_bids_vendor_account_id_vendor_accounts_id_fk" FOREIGN KEY ("vendor_account_id") REFERENCES "public"."vendor_accounts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -75,6 +93,7 @@ ALTER TABLE "vendor_invitations" ADD CONSTRAINT "vendor_invitations_created_by_u
 CREATE INDEX "vendor_bids_coproperty_invitation_idx" ON "vendor_bids" USING btree ("coproperty_id","invitation_id");--> statement-breakpoint
 CREATE INDEX "vendor_invitation_coproperty_expires_idx" ON "vendor_invitations" USING btree ("coproperty_id","expires_at");--> statement-breakpoint
 CREATE POLICY "bid_openings_tenant_isolation" ON "bid_openings" AS PERMISSIVE FOR ALL TO public USING ("bid_openings"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("bid_openings"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "bid_opening_approvals_tenant_isolation" ON "bid_opening_approvals" AS PERMISSIVE FOR ALL TO public USING ("bid_opening_approvals"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("bid_opening_approvals"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "vendor_accounts_self" ON "vendor_accounts" AS PERMISSIVE FOR ALL TO public USING ("vendor_accounts"."auth_user_id" = current_setting('app.user_id', true)) WITH CHECK ("vendor_accounts"."auth_user_id" = current_setting('app.user_id', true));--> statement-breakpoint
 CREATE POLICY "vendor_bids_tenant_isolation" ON "vendor_bids" AS PERMISSIVE FOR ALL TO public USING ("vendor_bids"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("vendor_bids"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "vendor_bids_hidden_until_opened" ON "vendor_bids" AS RESTRICTIVE FOR SELECT TO public USING (exists (select 1 from "bid_openings" as o where o.bid_id = "vendor_bids"."id"));--> statement-breakpoint
@@ -87,6 +106,7 @@ ALTER TABLE "vendor_accounts" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "vendor_invitations" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "vendor_bids" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "bid_openings" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "bid_opening_approvals" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 -- Bids are sealed and append-only for the app role: no UPDATE or DELETE. Openings are append-only too (RN-4, audit).
 -- The app marks an invitation used by updating only used_at (single-use token, RN-1).
 GRANT SELECT, INSERT, UPDATE ON "vendor_accounts" TO gestiaph_app;--> statement-breakpoint
@@ -96,10 +116,13 @@ GRANT INSERT ON "vendor_invitations" TO gestiaph_app;--> statement-breakpoint
 GRANT SELECT ("id", "coproperty_id", "token_hash", "scope_title", "closes_at", "expires_at", "used_at", "created_by", "country_code", "created_at") ON "vendor_invitations" TO gestiaph_app;--> statement-breakpoint
 GRANT UPDATE ("used_at") ON "vendor_invitations" TO gestiaph_app;--> statement-breakpoint
 GRANT SELECT, INSERT ON "vendor_bids", "bid_openings" TO gestiaph_app;--> statement-breakpoint
+-- A pending opening approval (presidente or secretario requests, the other one countersigns) is read, inserted and
+-- deleted (consumed by the countersignature, or replaced once expired). It is never updated, so its terms cannot change.
+GRANT SELECT, INSERT, DELETE ON "bid_opening_approvals" TO gestiaph_app;--> statement-breakpoint
 REVOKE UPDATE, DELETE ON "vendor_bids", "bid_openings" FROM gestiaph_app;--> statement-breakpoint
 -- Vendor-portal actions in the access audit trail (tenant/audit.ts). The token and contact data never go in it.
 ALTER TABLE "access_audit_log" DROP CONSTRAINT "access_audit_log_action_check";--> statement-breakpoint
-ALTER TABLE "access_audit_log" ADD CONSTRAINT "access_audit_log_action_check" CHECK ("access_audit_log"."action" in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open'));--> statement-breakpoint
+ALTER TABLE "access_audit_log" ADD CONSTRAINT "access_audit_log_action_check" CHECK ("access_audit_log"."action" in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open'));--> statement-breakpoint
 -- Public quotas (security/public-rate-limit.ts) share rate_limit with Better Auth. UNIQUE(key) makes the counter upsert
 -- race-safe. Duplicates left by the old non-unique index are removed first, keeping the newest counter per key.
 DELETE FROM "rate_limit" AS a USING "rate_limit" AS b WHERE a."key" = b."key" AND (a."last_request" < b."last_request" OR (a."last_request" = b."last_request" AND a."id" < b."id"));--> statement-breakpoint

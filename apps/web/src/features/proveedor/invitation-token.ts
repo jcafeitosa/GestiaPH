@@ -20,3 +20,39 @@ export function clearTokenFragment(win: FragmentWindow): void {
   if (win.location.hash === "") return;
   win.history.replaceState(win.history.state, "", `${win.location.pathname}${win.location.search}`);
 }
+
+/**
+ * Keeps the token for the rest of the tab's session (sessionStorage), so a reload keeps the link after the fragment has
+ * been removed from the address bar (spec M43 §6, B3). sessionStorage is per tab and is cleared when the tab closes; it
+ * is not shared with other tabs or sessions. It is readable by script on this origin, so the CSP's no-inline,
+ * same-origin script rule is what keeps it safe. The token is forgotten after a successful submission.
+ */
+export const VENDOR_TOKEN_STORAGE_KEY = "gestiaph.vendorInvitationToken";
+
+/** The part of Storage used here, so the rule can be tested without a browser. */
+export type TokenStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+export function storeInvitationToken(store: TokenStore, token: string): void {
+  try {
+    store.setItem(VENDOR_TOKEN_STORAGE_KEY, token);
+  } catch {
+    // Storage can be unavailable (privacy modes). The token then lives in page state only, as before.
+  }
+}
+
+/** The token kept for this tab, or "" when there is none or storage is unavailable. */
+export function readStoredInvitationToken(store: TokenStore): string {
+  try {
+    return store.getItem(VENDOR_TOKEN_STORAGE_KEY)?.trim() ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function forgetInvitationToken(store: TokenStore): void {
+  try {
+    store.removeItem(VENDOR_TOKEN_STORAGE_KEY);
+  } catch {
+    // Nothing to forget when storage is unavailable.
+  }
+}

@@ -5,16 +5,21 @@
 // until a bid_openings row exists. Consequences:
 //   - a submit cannot read back what it wrote (no INSERT ... RETURNING on vendor_bids);
 //   - an idempotent replay cannot read the stored bid, so the conflict is reported without a body;
-//   - an unopened bid is never returned by any read, so an opening is validated by the FK in bid_openings.
+//   - an unopened bid is never returned by any read, so an opening request is validated by the FK in
+//     bid_opening_approvals, and the countersignature by the FK in bid_openings.
 // Atomic methods receive the domain events and the audit entry, and write both only when the state change succeeds
 // (outbox and audit in the same transaction).
-import { isBidClosed } from "./vendor-bid-domain.ts";
+import { isBidClosed, OPENING_ROLES } from "./vendor-bid-domain.ts";
 
 /**
  * Event topics (ADR-020 §2 `<contexto>.<agregado>.<fato>.v<n>`). The spec's three-segment names were respelled because
  * event_store rejects them (CHECK event_store_type_check). Payloads never carry amount_minor or contact_email (RN-2, PII).
  */
-export type VendorEventTopic = "vendor.invitation.issued.v1" | "vendor.bid.submitted.v1" | "vendor.bid.opened.v1";
+export type VendorEventTopic =
+  | "vendor.invitation.issued.v1"
+  | "vendor.bid.submitted.v1"
+  | "vendor.bid.opening_requested.v1"
+  | "vendor.bid.opened.v1";
 
 export type DomainEvent = {
   topic: VendorEventTopic;
@@ -22,7 +27,11 @@ export type DomainEvent = {
 };
 
 /** Actions recorded in access_audit_log (migration 0054 extends its action check). */
-export type VendorAuditAction = "vendor.invitation.create" | "vendor.bid.submit" | "vendor.bid.open";
+export type VendorAuditAction =
+  | "vendor.invitation.create"
+  | "vendor.bid.submit"
+  | "vendor.bid.open_request"
+  | "vendor.bid.open";
 
 /**
  * One audit row, written in the same transaction as the state change. Carries no token, no contact data, no amount and
@@ -95,35 +104,78 @@ export type NewBid = {
 
 export type SubmitBidOutcome =
   | { kind: "created"; bidId: string; submittedAt: Date }
-  /** The invitation was already used (its one bid exists). The bid is not readable by the vendor. */
+  /**
+   * The invitation was already used (its one bid exists), or the Idempotency-Key was already used on this invitation.
+   * Either way the bid is not readable by the vendor.
+   */
   | { kind: "already_submitted" }
-  /** The Idempotency-Key is already used by another bid of this coproperty (vendor_bids_idempotency_unique). */
-  | { kind: "idempotency_key_conflict" }
   /** Unknown, expired or used invitation, checked atomically with the write. */
   | { kind: "invitation_unavailable" }
   /** The bid window closed at closes_at, checked atomically with the write (410 bid_closed). */
   | { kind: "closed" };
 
-export type OpenBidInput = {
-  tenant: TenantRef;
+/** A pending opening approval, as opener A requested it (D-12). Holds no amount. */
+export type OpeningApproval = {
   bidId: string;
-  openedByRoleA: string;
-  openedByRoleB: string;
-  openedByUserIdA: string;
-  openedByUserIdB: string;
-  openedAt: Date;
+  copropertyId: string;
+  openerUserId: string;
+  openerRole: string;
+  idempotencyKey: string;
+  requestedAt: Date;
+  expiresAt: Date;
 };
 
-export type OpenBidOutcome =
-  | { kind: "opened"; bid: BidRecord }
-  | { kind: "already_opened" }
-  /** Unknown bid, or a bid of another coproperty (the FK bid_openings -> vendor_bids is same-coproperty). */
+/** One row of the pending list. The requester's user id stays inside the repository and the use case. */
+export type PendingOpening = {
+  bidId: string;
+  openerRole: string;
+  requestedAt: Date;
+  expiresAt: Date;
+  requestedByUserId: string;
+};
+
+export type RequestOpeningInput = {
+  /** The requester (opener A) is the tenant user: the approval's user id comes from the session, never from a body. */
+  tenant: TenantRef;
+  bidId: string;
+  openerRole: string;
+  idempotencyKey: string;
+  requestedAt: Date;
+  expiresAt: Date;
+};
+
+export type RequestOpeningOutcome =
+  | { kind: "requested"; approval: OpeningApproval }
+  /** Same requester and same Idempotency-Key while the approval is pending: the stored approval, no new write. */
+  | { kind: "replayed"; approval: OpeningApproval }
+  /** Another approval for this bid is pending (or the key or the requester differ). */
+  | { kind: "already_requested" }
+  /** Unknown bid, or a bid of another coproperty (the FK bid_opening_approvals -> vendor_bids is same-coproperty). */
   | { kind: "not_found" }
-  /**
-   * One of the two openers has no membership in the active coproperty, or lacks the consejo role declared for their slot.
-   * Checked inside the write's transaction under RLS, so a user of another coproperty is never a valid second opener.
-   */
+  | { kind: "already_opened" }
+  /** The requester has no membership in the active coproperty with the declared consejo role (verified under FOR SHARE). */
   | { kind: "opener_not_member" };
+
+export type CountersignInput = {
+  /** The countersigner (opener B) is the tenant user, from his own session. */
+  tenant: TenantRef;
+  bidId: string;
+  now: Date;
+};
+
+export type CountersignOutcome =
+  | { kind: "opened"; bid: BidRecord }
+  /**
+   * No pending approval for this bid: never requested, already countersigned, or an unknown bid. The sealed bid is not
+   * readable, so an unknown bid and a bid never requested give the same answer.
+   */
+  | { kind: "not_requested" }
+  | { kind: "expired" }
+  /** Same user as the requester, or no consejo role distinct from the requester's (RN-4, D-3). */
+  | { kind: "dual_approval_required" }
+  /** The countersigner, or the requester, does not hold a consejo role in this coproperty (checked under FOR SHARE). */
+  | { kind: "opener_not_member" }
+  | { kind: "already_opened" };
 
 export interface VendorBidRepository {
   /** Public lookup by token hash. Runs with the token hash as the only scope (RLS token_lookup policy). */
@@ -150,10 +202,29 @@ export interface VendorBidRepository {
   listOpenedBids(tenant: TenantRef): Promise<BidRecord[]>;
 
   /**
-   * Checks both openers as members of the tenant with their declared roles, records the opening once, then appends the
-   * events and the audit row, all in one transaction.
+   * Step 1 of the opening (D-12). Checks the requester's membership under FOR SHARE, records one pending approval per bid
+   * (replacing an expired one), then appends the events and the audit row, all in one transaction.
    */
-  openBid(input: OpenBidInput, events: readonly DomainEvent[], audit: VendorAuditEntry): Promise<OpenBidOutcome>;
+  requestOpening(
+    input: RequestOpeningInput,
+    events: readonly DomainEvent[],
+    audit: VendorAuditEntry,
+  ): Promise<RequestOpeningOutcome>;
+
+  /**
+   * Step 2 of the opening (D-12). In one transaction: takes the pending approval (consuming it), checks it is not expired,
+   * checks both openers' memberships under FOR SHARE, checks the two openers with checkBidOpening, records the opening
+   * with both user ids (requester from the approval, countersigner from the session), then appends events and audit.
+   * A failed check rolls the whole transaction back, so the approval stays pending.
+   */
+  countersignOpening(
+    input: CountersignInput,
+    events: readonly DomainEvent[],
+    audit: VendorAuditEntry,
+  ): Promise<CountersignOutcome>;
+
+  /** Pending, unexpired approvals of unopened bids, for the tenant. Visible to the consejo roles only (use case). */
+  listPendingOpenings(tenant: TenantRef, now: Date): Promise<PendingOpening[]>;
 }
 
 /** Stored invitation as the in-memory double keeps it: includes the hash and contact data, like the table does. */
@@ -168,14 +239,16 @@ export function membershipKey(copropertyId: string, userId: string): string {
 
 /**
  * In-memory implementation for tests. Mimics the Postgres rules that affect the contract:
- * the token hash is the lookup key, unopened bids are invisible to every read, the invitation and the idempotency key
- * are each unique, and a second opening returns the same outcome as the unique index. Each method is synchronous
- * internally, so it is atomic per call.
+ * the token hash is the lookup key, unopened bids are invisible to every read, the invitation is unique, a bid holds at
+ * most one pending approval, and a second opening returns the same outcome as the unique index. Each method is
+ * synchronous internally, so it is atomic per call (the FOR SHARE lock is implicit in that).
  */
 export class InMemoryVendorBidRepository implements VendorBidRepository {
   readonly invitations = new Map<string, StoredInvitation>();
   /** Every bid row, opened or not. Tests may inspect it; the port never returns an unopened one. */
   readonly bids = new Map<string, BidRecord>();
+  /** Pending opening approvals by bid id (bid_opening_approvals_bid_unique). */
+  readonly approvals = new Map<string, OpeningApproval>();
   /** Memberships by membershipKey(coproperty, user) -> roles. Stands in for memberships under RLS. */
   readonly memberships = new Map<string, readonly string[]>();
   /** Events appended by successful writes, in order. */
@@ -218,13 +291,13 @@ export class InMemoryVendorBidRepository implements VendorBidRepository {
     if (invitation.expiresAt.getTime() <= input.now.getTime()) return { kind: "invitation_unavailable" };
     if (isBidClosed(invitation.closesAt, input.now)) return { kind: "closed" };
 
-    // Unique indexes: one bid per invitation (vendor_bids_invitation_unique), one key per coproperty (idempotency).
+    // Unique indexes: one bid per invitation (vendor_bids_invitation_unique), one key per invitation (idempotency).
     const invitationTaken = [...this.bids.values()].some((item) => item.invitationId === input.bid.invitationId);
     if (invitationTaken) return { kind: "already_submitted" };
     const keyTaken = [...this.bids.values()].some(
-      (item) => item.copropertyId === input.bid.copropertyId && item.idempotencyKey === input.bid.idempotencyKey,
+      (item) => item.invitationId === input.bid.invitationId && item.idempotencyKey === input.bid.idempotencyKey,
     );
-    if (keyTaken) return { kind: "idempotency_key_conflict" };
+    if (keyTaken) return { kind: "already_submitted" };
 
     invitation.usedAt = input.now;
     const record: BidRecord = {
@@ -247,30 +320,108 @@ export class InMemoryVendorBidRepository implements VendorBidRepository {
       .map((item) => clone(item));
   }
 
-  async openBid(input: OpenBidInput, events: readonly DomainEvent[], audit: VendorAuditEntry): Promise<OpenBidOutcome> {
+  async requestOpening(
+    input: RequestOpeningInput,
+    events: readonly DomainEvent[],
+    audit: VendorAuditEntry,
+  ): Promise<RequestOpeningOutcome> {
     const copropertyId = input.tenant.copropertyId;
-    const openers = [
-      { userId: input.openedByUserIdA, role: input.openedByRoleA },
-      { userId: input.openedByUserIdB, role: input.openedByRoleB },
-    ];
-    for (const opener of openers) {
-      const roles = this.memberships.get(membershipKey(copropertyId, opener.userId)) ?? [];
-      if (!roles.includes(opener.role)) return { kind: "opener_not_member" };
-    }
+    const held = this.memberships.get(membershipKey(copropertyId, input.tenant.userId)) ?? [];
+    if (!held.includes(input.openerRole)) return { kind: "opener_not_member" };
 
     const bid = this.bids.get(input.bidId);
     if (!bid || bid.copropertyId !== copropertyId) return { kind: "not_found" };
     if (bid.openedAt !== null) return { kind: "already_opened" };
 
-    bid.openedAt = input.openedAt;
-    bid.openedByRoleA = input.openedByRoleA;
-    bid.openedByRoleB = input.openedByRoleB;
-    bid.openedByUserIdA = input.openedByUserIdA;
-    bid.openedByUserIdB = input.openedByUserIdB;
+    const existing = this.approvals.get(input.bidId);
+    if (existing && existing.expiresAt.getTime() > input.requestedAt.getTime()) {
+      const sameRequest = existing.openerUserId === input.tenant.userId && existing.idempotencyKey === input.idempotencyKey;
+      return sameRequest ? { kind: "replayed", approval: toApproval(existing) } : { kind: "already_requested" };
+    }
+
+    const approval = {
+      bidId: input.bidId,
+      copropertyId,
+      openerUserId: input.tenant.userId,
+      openerRole: input.openerRole,
+      idempotencyKey: input.idempotencyKey,
+      requestedAt: input.requestedAt,
+      expiresAt: input.expiresAt,
+    };
+    this.approvals.set(input.bidId, approval); // replaces an expired approval, if any
+    this.outbox.push(...events);
+    this.auditTrail.push({ ...audit });
+    return { kind: "requested", approval: toApproval(approval) };
+  }
+
+  async countersignOpening(
+    input: CountersignInput,
+    events: readonly DomainEvent[],
+    audit: VendorAuditEntry,
+  ): Promise<CountersignOutcome> {
+    const copropertyId = input.tenant.copropertyId;
+    const bid = this.bids.get(input.bidId);
+    if (bid && bid.copropertyId === copropertyId && bid.openedAt !== null) return { kind: "already_opened" };
+
+    const approval = this.approvals.get(input.bidId);
+    if (!approval || !bid || bid.copropertyId !== copropertyId) return { kind: "not_requested" };
+    if (approval.expiresAt.getTime() <= input.now.getTime()) return { kind: "expired" };
+
+    const heldA = this.memberships.get(membershipKey(copropertyId, approval.openerUserId)) ?? [];
+    const heldB = this.memberships.get(membershipKey(copropertyId, input.tenant.userId)) ?? [];
+    const decision = countersignDecision(approval, input.tenant.userId, heldA, heldB);
+    if (!decision.ok) {
+      if (decision.error === "opener_not_member") return { kind: "opener_not_member" };
+      return { kind: "dual_approval_required" };
+    }
+
+    this.approvals.delete(input.bidId); // consumed by the countersignature
+    bid.openedAt = input.now;
+    bid.openedByRoleA = approval.openerRole;
+    bid.openedByRoleB = decision.roleB;
+    bid.openedByUserIdA = approval.openerUserId;
+    bid.openedByUserIdB = input.tenant.userId;
     this.outbox.push(...events);
     this.auditTrail.push({ ...audit });
     return { kind: "opened", bid: clone(bid) };
   }
+
+  async listPendingOpenings(tenant: TenantRef, now: Date): Promise<PendingOpening[]> {
+    return [...this.approvals.values()]
+      .filter((item) => item.copropertyId === tenant.copropertyId && item.expiresAt.getTime() > now.getTime())
+      .filter((item) => this.bids.get(item.bidId)?.openedAt == null)
+      .map((item) => ({
+        bidId: item.bidId,
+        openerRole: item.openerRole,
+        requestedAt: item.requestedAt,
+        expiresAt: item.expiresAt,
+        requestedByUserId: item.openerUserId,
+      }));
+  }
+}
+
+/**
+ * The countersignature rule shared with the Drizzle repository: B must hold a consejo role of this coproperty, and that
+ * role must differ from A's (D-3). B's role is the one of his that differs from A's; if he holds only A's role, the
+ * outcome is dual_approval_required (same role twice), and if he holds none, opener_not_member.
+ */
+export function countersignDecision(
+  approval: { openerUserId: string; openerRole: string },
+  countersignerUserId: string,
+  heldByRequester: readonly string[],
+  heldByCountersigner: readonly string[],
+): { ok: true; roleB: string } | { ok: false; error: "opener_not_member" | "dual_approval_required" } {
+  if (!heldByRequester.includes(approval.openerRole)) return { ok: false, error: "opener_not_member" };
+  const heldB = OPENING_ROLES.filter((role) => heldByCountersigner.includes(role));
+  if (heldB.length === 0) return { ok: false, error: "opener_not_member" };
+  if (approval.openerUserId === countersignerUserId) return { ok: false, error: "dual_approval_required" };
+  const roleB = heldB.find((role) => role !== approval.openerRole);
+  if (!roleB) return { ok: false, error: "dual_approval_required" };
+  return { ok: true, roleB };
+}
+
+function toApproval(stored: OpeningApproval): OpeningApproval {
+  return { ...clone(stored) };
 }
 
 function toPublicInvitation(stored: StoredInvitation): InvitationRecord {

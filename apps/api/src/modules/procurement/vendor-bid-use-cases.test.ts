@@ -1,13 +1,16 @@
-// M43 vendor portal use cases: RN-1 (token lifecycle), RN-2 (sealed bids), RN-4 (dual opening), RN-5 (agents).
+// M43 vendor portal use cases: RN-1 (token lifecycle), RN-2 (sealed bids), RN-4 and D-12 (opening in two steps:
+// request by opener A, countersignature by opener B in his own session), RN-5 (agents).
 // Runs against the in-memory repository, which mimics the Postgres rules that shape the contract (see its header).
 import { describe, expect, test } from "bun:test";
-import { hashInvitationToken, INVITATION_TTL_MS } from "./vendor-bid-domain.ts";
+import { hashInvitationToken, INVITATION_TTL_MS, OPENING_APPROVAL_TTL_MS } from "./vendor-bid-domain.ts";
 import {
   type Actor,
+  countersignBidOpening,
   getInvitationByToken,
   issueInvitation,
   listOpenedBids,
-  openBid,
+  listPendingBidOpenings,
+  requestBidOpening,
   submitBid,
 } from "./vendor-bid-use-cases.ts";
 import { InMemoryVendorBidRepository, membershipKey } from "./vendor-bid-repository.ts";
@@ -15,18 +18,20 @@ import { InMemoryVendorBidRepository, membershipKey } from "./vendor-bid-reposit
 const now = new Date("2026-12-10T12:00:00Z");
 const closesAt = new Date("2026-12-31T23:00:00Z");
 const copropertyId = "11111111-1111-4111-8111-111111111111";
+const OTHER_COPROPERTY = "22222222-2222-4222-8222-222222222222";
 const contactEmail = "proveedor.contacto@example.com";
 const KEY = "idem-key-0001";
+const OPEN_KEY = "open-key-0001";
 /** 4.500.000 pesos in minor units (COP has two minor digits). */
 const AMOUNT_MINOR = 450_000_000;
-// Two distinct people (D-3): opener_user_id_a / opener_user_id_b on the wire.
+// Two distinct people (D-3). Their user ids come from their sessions, never from a request body.
 const USER_A = "user-presidente-0001";
 const USER_B = "user-secretario-0002";
 
 const admin: Actor = { kind: "human", role: "admin_ph", userId: "user-admin-0001" };
 const presidente: Actor = { kind: "human", role: "presidente_consejo", userId: USER_A };
 const secretario: Actor = { kind: "human", role: "secretario_consejo", userId: USER_B };
-const agent: Actor = { kind: "agent", role: "admin_ph", userId: "user-agent-0001" };
+const agent: Actor = { kind: "agent", role: "presidente_consejo", userId: "user-agent-0001" };
 
 /** A repository where both openers are members of the coproperty with their declared roles (B1). */
 function setup() {
@@ -63,25 +68,41 @@ function submitInput(
   };
 }
 
-async function submittedBidId(repo: InMemoryVendorBidRepository): Promise<string> {
+async function submittedBidId(repo: InMemoryVendorBidRepository, key = KEY): Promise<string> {
   const token = await issuedToken(repo);
-  const submitted = await submitBid(repo, submitInput(token));
+  const submitted = await submitBid(repo, submitInput(token, { idempotencyKey: key }));
   if (!submitted.ok) throw new Error("setup failed");
   return submitted.value.id;
 }
 
-function openInput(bidId: string, overrides: Partial<{ actor: Actor; now: Date; roleA: string; roleB: string; userA: string; userB: string }> = {}) {
+/** Step 1 by opener A (his own session, held roles from the membership). */
+function requestBy(
+  bidId: string,
+  overrides: Partial<{ actor: Actor; heldRoles: string[]; requestedRole: string; key: string | undefined; now: Date }> = {},
+) {
   return {
-    actor: presidente,
+    actor: overrides.actor ?? presidente,
     copropertyId,
     bidId,
-    openerRoleA: overrides.roleA ?? "presidente_consejo",
-    openerRoleB: overrides.roleB ?? "secretario_consejo",
-    openerUserIdA: overrides.userA ?? USER_A,
-    openerUserIdB: overrides.userB ?? USER_B,
+    heldRoles: overrides.heldRoles ?? ["presidente_consejo"],
+    ...(overrides.requestedRole !== undefined ? { requestedRole: overrides.requestedRole } : {}),
+    idempotencyKey: "key" in overrides ? overrides.key : OPEN_KEY,
     now: overrides.now ?? now,
-    ...(overrides.actor ? { actor: overrides.actor } : {}),
   };
+}
+
+/** Step 2 by opener B in his own session. */
+function countersignBy(bidId: string, overrides: Partial<{ actor: Actor; now: Date }> = {}) {
+  return { actor: overrides.actor ?? secretario, copropertyId, bidId, now: overrides.now ?? now };
+}
+
+/** Both steps, as the two consejo members would run them. Fails the test if either step is refused. */
+async function openInTwoSteps(repo: InMemoryVendorBidRepository, bidId: string) {
+  const requested = await requestBidOpening(repo, requestBy(bidId));
+  if (!requested.ok) throw new Error(`request refused: ${requested.error}`);
+  const opened = await countersignBidOpening(repo, countersignBy(bidId));
+  if (!opened.ok) throw new Error(`countersign refused: ${opened.error}`);
+  return opened.value;
 }
 
 describe("RN-1 invitation issuance (admin_ph only)", () => {
@@ -289,7 +310,7 @@ describe("submitBid validation and single-use submission", () => {
   });
 });
 
-describe("submitBid idempotency (T-9, adjusted to the RESTRICTIVE select policy)", () => {
+describe("submitBid idempotency (T-9, scoped per invitation)", () => {
   test("a replay with the same key is 409 already_submitted: the stored bid is not readable, so no body is replayed", async () => {
     const repo = setup();
     const token = await issuedToken(repo);
@@ -337,6 +358,15 @@ describe("submitBid idempotency (T-9, adjusted to the RESTRICTIVE select policy)
     expect(results.filter((item) => !item.ok && item.status === 409)).toHaveLength(1);
     expect(repo.bids.size).toBe(1);
   });
+
+  test("the same key on two different invitations of one coproperty is accepted: the key is scoped per invitation", async () => {
+    const repo = setup();
+    const tokenA = await issuedToken(repo);
+    const tokenB = await issuedToken(repo);
+    expect((await submitBid(repo, submitInput(tokenA))).ok).toBe(true);
+    expect((await submitBid(repo, submitInput(tokenB))).ok).toBe(true);
+    expect(repo.bids.size).toBe(2);
+  });
 });
 
 describe("RN-2 sealed bids: invisible until the registered opening", () => {
@@ -364,8 +394,7 @@ describe("RN-2 sealed bids: invisible until the registered opening", () => {
   test("after the opening, the bid appears in the list for viewer roles and carries its opening record", async () => {
     const repo = setup();
     const bidId = await submittedBidId(repo);
-    const opened = await openBid(repo, openInput(bidId, { now: new Date(now.getTime() + 3_600_000) }));
-    expect(opened.ok).toBe(true);
+    await openInTwoSteps(repo, bidId);
 
     const list = await listOpenedBids(repo, { actor: admin, copropertyId });
     expect(list.ok).toBe(true);
@@ -381,28 +410,296 @@ describe("RN-2 sealed bids: invisible until the registered opening", () => {
   test("bids of another copropiedad are not listed", async () => {
     const repo = setup();
     const bidId = await submittedBidId(repo);
-    await openBid(repo, openInput(bidId));
-    expect(
-      await listOpenedBids(repo, { actor: admin, copropertyId: "22222222-2222-4222-8222-222222222222" }),
-    ).toEqual({ ok: true, value: [] });
+    await openInTwoSteps(repo, bidId);
+    expect(await listOpenedBids(repo, { actor: admin, copropertyId: OTHER_COPROPERTY })).toEqual({ ok: true, value: [] });
+  });
+
+  test("the pending list shows the bid and the requester's role but no amount, and never the requester's user id", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    await requestBidOpening(repo, requestBy(bidId));
+    const pending = await listPendingBidOpenings(repo, { actor: secretario, copropertyId, now });
+    expect(pending.ok).toBe(true);
+    if (!pending.ok) return;
+    expect(pending.value).toHaveLength(1);
+    expect(pending.value[0]).toMatchObject({ bidId, openerRole: "presidente_consejo", requestedByYou: false });
+    const text = JSON.stringify(pending.value);
+    expect(text).not.toContain(String(AMOUNT_MINOR));
+    expect(text).not.toContain(USER_A);
+  });
+
+  test("admin_ph and agents cannot read the pending list: 403 forbidden_role", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    await requestBidOpening(repo, requestBy(bidId));
+    for (const actor of [admin, agent]) {
+      expect(await listPendingBidOpenings(repo, { actor, copropertyId, now })).toMatchObject({
+        ok: false,
+        status: 403,
+        error: "forbidden_role",
+      });
+    }
+  });
+
+  test("expired and opened approvals are not listed as pending", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    await requestBidOpening(repo, requestBy(bidId));
+    const later = new Date(now.getTime() + OPENING_APPROVAL_TTL_MS + 1);
+    expect(await listPendingBidOpenings(repo, { actor: secretario, copropertyId, now: later })).toEqual({ ok: true, value: [] });
   });
 });
 
-describe("RN-4 dual opening by distinct consejo roles", () => {
-  test("presidente and secretario open the bid and the opening event carries no amount or email", async () => {
+describe("D-12 step 1: opener A requests the opening", () => {
+  test("a consejo member records one pending approval: his id and role from the session, 24 h expiry, no amount", async () => {
     const repo = setup();
     const bidId = await submittedBidId(repo);
-    const result = await openBid(repo, openInput(bidId));
-    expect(result.ok).toBe(true);
+    const result = await requestBidOpening(repo, requestBy(bidId));
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        replayed: false,
+        approval: {
+          bidId,
+          openerRole: "presidente_consejo",
+          requestedAt: now,
+          expiresAt: new Date(now.getTime() + OPENING_APPROVAL_TTL_MS),
+        },
+      },
+    });
+    const stored = repo.approvals.get(bidId)!;
+    expect(stored.openerUserId).toBe(USER_A);
+    expect(stored.idempotencyKey).toBe(OPEN_KEY);
+    expect(repo.bids.get(bidId)!.openedAt).toBeNull();
+  });
+
+  test("the request emits vendor.bid.opening_requested.v1 with no user id, role or amount, and one audit row", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    await requestBidOpening(repo, requestBy(bidId));
+    const event = repo.outbox.find((item) => item.topic === "vendor.bid.opening_requested.v1");
+    expect(Object.keys(event!.payload).sort()).toEqual(["bid_id", "coproperty_id", "event_id", "requested_at"]);
+    expect(JSON.stringify(repo.outbox)).not.toContain(USER_A);
+    expect(JSON.stringify(repo.outbox)).not.toContain(String(AMOUNT_MINOR));
+    expect(repo.auditTrail.map((row) => row.action)).toEqual(["vendor.invitation.create", "vendor.bid.submit", "vendor.bid.open_request"]);
+    expect(repo.auditTrail.at(-1)!.userId).toBe(USER_A);
+  });
+
+  test("the secretario can be opener A too; the role is the one he holds", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    const result = await requestBidOpening(repo, requestBy(bidId, { actor: secretario, heldRoles: ["secretario_consejo"] }));
+    expect(result).toMatchObject({ ok: true, value: { approval: { openerRole: "secretario_consejo" } } });
+  });
+
+  test("a session holding both consejo roles picks the one named in the request, and only one of the held roles", async () => {
+    const repo = setup();
+    repo.grantMembership(copropertyId, USER_A, ["presidente_consejo", "secretario_consejo"]);
+    const bidId = await submittedBidId(repo);
+    const held = { heldRoles: ["presidente_consejo", "secretario_consejo"] };
+    expect(await requestBidOpening(repo, requestBy(bidId, { ...held, requestedRole: "secretario_consejo" }))).toMatchObject({
+      ok: true,
+      value: { approval: { openerRole: "secretario_consejo" } },
+    });
+  });
+
+  test("a requested role the session does not hold is 403 forbidden_role", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    expect(await requestBidOpening(repo, requestBy(bidId, { requestedRole: "secretario_consejo" }))).toMatchObject({
+      ok: false,
+      status: 403,
+      error: "forbidden_role",
+    });
+    expect(repo.approvals.size).toBe(0);
+  });
+
+  test("a requested role that is not a consejo opening role is 422 invalid_opener_role", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    expect(await requestBidOpening(repo, requestBy(bidId, { requestedRole: "admin_ph" }))).toMatchObject({
+      ok: false,
+      status: 422,
+      error: "invalid_opener_role",
+    });
+  });
+
+  test.each([
+    ["residente", { kind: "human", role: "residente", userId: "user-res" } as Actor, ["residente"]],
+    ["admin_ph", admin, ["admin_ph"]],
+    ["tesorero_consejo", { kind: "human", role: "tesorero_consejo", userId: "user-t" } as Actor, ["tesorero_consejo"]],
+  ])("%s cannot request an opening: 403 forbidden_role", async (_label, actor, roles) => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    expect(await requestBidOpening(repo, requestBy(bidId, { actor, heldRoles: roles }))).toMatchObject({
+      ok: false,
+      status: 403,
+      error: "forbidden_role",
+    });
+    expect(repo.approvals.size).toBe(0);
+  });
+
+  test("the Idempotency-Key is required: missing or too short is 400 missing_idempotency_key", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    expect(await requestBidOpening(repo, requestBy(bidId, { key: undefined }))).toMatchObject({
+      ok: false,
+      status: 400,
+      error: "missing_idempotency_key",
+    });
+    expect(await requestBidOpening(repo, requestBy(bidId, { key: "short" }))).toMatchObject({ status: 400 });
+  });
+
+  test("the same requester repeating the same key gets the stored approval back: replayed, no second event or audit row", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    await requestBidOpening(repo, requestBy(bidId));
+    const eventsBefore = repo.outbox.length;
+    const auditBefore = repo.auditTrail.length;
+    const replay = await requestBidOpening(repo, requestBy(bidId, { now: new Date(now.getTime() + 60_000) }));
+    expect(replay).toMatchObject({ ok: true, value: { replayed: true, approval: { openerRole: "presidente_consejo" } } });
+    expect(repo.outbox.length).toBe(eventsBefore);
+    expect(repo.auditTrail.length).toBe(auditBefore);
+    expect(repo.approvals.size).toBe(1);
+  });
+
+  test("a different key while one approval is pending is 409 opening_already_requested", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    await requestBidOpening(repo, requestBy(bidId));
+    expect(await requestBidOpening(repo, requestBy(bidId, { key: "open-key-0002" }))).toMatchObject({
+      ok: false,
+      status: 409,
+      error: "opening_already_requested",
+    });
+  });
+
+  test("the other consejo member cannot take over a pending approval with his own key: 409 opening_already_requested", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    await requestBidOpening(repo, requestBy(bidId));
+    expect(
+      await requestBidOpening(repo, requestBy(bidId, { actor: secretario, heldRoles: ["secretario_consejo"] })),
+    ).toMatchObject({ ok: false, status: 409, error: "opening_already_requested" });
+    expect(repo.approvals.get(bidId)!.openerUserId).toBe(USER_A);
+  });
+
+  test("an expired approval is replaced by a new request", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    await requestBidOpening(repo, requestBy(bidId));
+    const later = new Date(now.getTime() + OPENING_APPROVAL_TTL_MS + 1);
+    const again = await requestBidOpening(repo, requestBy(bidId, { key: "open-key-0003", now: later }));
+    expect(again).toMatchObject({ ok: true, value: { replayed: false } });
+    expect(repo.approvals.get(bidId)!.idempotencyKey).toBe("open-key-0003");
+  });
+
+  test("an agent cannot request an opening: 403 human_only_action", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    expect(await requestBidOpening(repo, requestBy(bidId, { actor: agent, heldRoles: ["presidente_consejo"] }))).toMatchObject({
+      ok: false,
+      status: 403,
+      error: "human_only_action",
+    });
+    expect(repo.approvals.size).toBe(0);
+  });
+
+  test("the requester must still be a member of the coproperty with the role, checked by the repository: 403", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    repo.memberships.delete(membershipKey(copropertyId, USER_A));
+    expect(await requestBidOpening(repo, requestBy(bidId))).toMatchObject({ ok: false, status: 403, error: "forbidden_role" });
+    expect(repo.approvals.size).toBe(0);
+  });
+
+  test("an unknown bid is 404 vendor_bid_not_found, and a bid of another coproperty too", async () => {
+    const repo = setup();
+    expect(await requestBidOpening(repo, requestBy("33333333-3333-4333-8333-333333333333"))).toMatchObject({
+      ok: false,
+      status: 404,
+      error: "vendor_bid_not_found",
+    });
+    const bidId = await submittedBidId(repo);
+    repo.grantMembership(OTHER_COPROPERTY, USER_A, ["presidente_consejo"]);
+    expect(await requestBidOpening(repo, { ...requestBy(bidId), copropertyId: OTHER_COPROPERTY })).toMatchObject({
+      ok: false,
+      status: 404,
+      error: "vendor_bid_not_found",
+    });
+  });
+
+  test("a request on an opened bid is 409 bid_already_opened", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    await openInTwoSteps(repo, bidId);
+    expect(await requestBidOpening(repo, requestBy(bidId, { key: "open-key-9999" }))).toMatchObject({
+      ok: false,
+      status: 409,
+      error: "bid_already_opened",
+    });
+  });
+});
+
+describe("D-12 step 2: opener B countersigns in his own session", () => {
+  test("B's countersignature completes the opening: both roles, both user ids from the sessions, one opened event", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    await requestBidOpening(repo, requestBy(bidId));
+    const result = await countersignBidOpening(repo, countersignBy(bidId));
+    expect(result).toMatchObject({
+      ok: true,
+      value: { id: bidId, amountMinor: AMOUNT_MINOR, currency: "COP", openedByRoles: ["presidente_consejo", "secretario_consejo"] },
+    });
+    const stored = repo.bids.get(bidId)!;
+    expect(stored.openedByUserIdA).toBe(USER_A);
+    expect(stored.openedByUserIdB).toBe(USER_B);
+    expect(stored.openedByRoleA).toBe("presidente_consejo");
+    expect(stored.openedByRoleB).toBe("secretario_consejo");
+    expect(repo.approvals.has(bidId)).toBe(false);
     const event = repo.outbox.find((item) => item.topic === "vendor.bid.opened.v1");
     expect(Object.keys(event!.payload).sort()).toEqual(["bid_id", "coproperty_id", "event_id", "opened_at"]);
     expect(JSON.stringify(repo.outbox)).not.toContain(String(AMOUNT_MINOR));
+    expect(JSON.stringify(repo.outbox)).not.toContain(USER_A);
+    expect(JSON.stringify(result)).not.toContain(USER_A);
+    expect(JSON.stringify(result)).not.toContain(USER_B);
   });
 
-  test("the same role twice is 409 dual_approval_required and the bid stays sealed", async () => {
+  test("the countersignature writes the vendor.bid.open audit row for B", async () => {
     const repo = setup();
     const bidId = await submittedBidId(repo);
-    expect(await openBid(repo, openInput(bidId, { roleB: "presidente_consejo" }))).toMatchObject({
+    await openInTwoSteps(repo, bidId);
+    expect(repo.auditTrail.map((row) => row.action)).toEqual([
+      "vendor.invitation.create",
+      "vendor.bid.submit",
+      "vendor.bid.open_request",
+      "vendor.bid.open",
+    ]);
+    expect(repo.auditTrail.at(-1)!.userId).toBe(USER_B);
+  });
+
+  test("the same user cannot countersign his own request: 409 dual_approval_required, and the approval stays pending", async () => {
+    const repo = setup();
+    repo.grantMembership(copropertyId, USER_A, ["presidente_consejo", "secretario_consejo"]);
+    const bidId = await submittedBidId(repo);
+    await requestBidOpening(repo, requestBy(bidId));
+    expect(await countersignBidOpening(repo, countersignBy(bidId, { actor: presidente }))).toMatchObject({
+      ok: false,
+      status: 409,
+      error: "dual_approval_required",
+    });
+    expect(repo.bids.get(bidId)!.openedAt).toBeNull();
+    // The approval survived the refusal, so the other member can still complete it.
+    expect(repo.approvals.has(bidId)).toBe(true);
+    expect(await countersignBidOpening(repo, countersignBy(bidId))).toMatchObject({ ok: true });
+  });
+
+  test("a countersigner holding only the requester's role is 409 dual_approval_required (same role twice)", async () => {
+    const repo = setup();
+    repo.grantMembership(copropertyId, USER_B, ["presidente_consejo"]);
+    const bidId = await submittedBidId(repo);
+    await requestBidOpening(repo, requestBy(bidId));
+    expect(await countersignBidOpening(repo, countersignBy(bidId))).toMatchObject({
       ok: false,
       status: 409,
       error: "dual_approval_required",
@@ -410,100 +707,94 @@ describe("RN-4 dual opening by distinct consejo roles", () => {
     expect(repo.bids.get(bidId)!.openedAt).toBeNull();
   });
 
-  test("admin_ph cannot open, even paired with a consejo role: 403 forbidden_role", async () => {
+  test("a countersigner who is a member only of another coproperty is 403 forbidden_role; the approval stays pending", async () => {
     const repo = setup();
     const bidId = await submittedBidId(repo);
-    expect(await openBid(repo, openInput(bidId, { actor: admin, roleB: "admin_ph" }))).toMatchObject({
-      ok: false,
-      status: 403,
-      error: "forbidden_role",
-    });
+    await requestBidOpening(repo, requestBy(bidId));
+    repo.memberships.delete(membershipKey(copropertyId, USER_B));
+    repo.grantMembership(OTHER_COPROPERTY, USER_B, ["secretario_consejo"]);
+    expect(await countersignBidOpening(repo, countersignBy(bidId))).toMatchObject({ ok: false, status: 403, error: "forbidden_role" });
+    expect(repo.bids.get(bidId)!.openedAt).toBeNull();
+    expect(repo.approvals.has(bidId)).toBe(true);
+    expect(repo.outbox.some((item) => item.topic === "vendor.bid.opened.v1")).toBe(false);
   });
 
-  test("tesorero_consejo cannot open: 403 forbidden_role", async () => {
+  test("a countersigner without a consejo role in this coproperty is 403 forbidden_role", async () => {
     const repo = setup();
     const bidId = await submittedBidId(repo);
-    expect(
-      await openBid(repo, openInput(bidId, { actor: { kind: "human", role: "tesorero_consejo", userId: "user-t" }, roleB: "tesorero_consejo" })),
-    ).toMatchObject({ ok: false, status: 403, error: "forbidden_role" });
+    await requestBidOpening(repo, requestBy(bidId));
+    repo.grantMembership(copropertyId, USER_B, ["tesorero_consejo"]);
+    expect(await countersignBidOpening(repo, countersignBy(bidId))).toMatchObject({ ok: false, status: 403, error: "forbidden_role" });
   });
 
-  test("a session that is not one of the two openers cannot open the bid: 403 forbidden_role", async () => {
+  test("a requester whose membership was revoked after requesting cannot be completed: 403, and the bid stays sealed", async () => {
     const repo = setup();
     const bidId = await submittedBidId(repo);
-    const intruder: Actor = { kind: "human", role: "presidente_consejo", userId: "user-intruder" };
-    expect(await openBid(repo, openInput(bidId, { actor: intruder }))).toMatchObject({
+    await requestBidOpening(repo, requestBy(bidId));
+    repo.memberships.delete(membershipKey(copropertyId, USER_A));
+    expect(await countersignBidOpening(repo, countersignBy(bidId))).toMatchObject({ ok: false, status: 403, error: "forbidden_role" });
+    expect(repo.bids.get(bidId)!.openedAt).toBeNull();
+  });
+
+  test("an expired approval is 409 opening_approval_expired and nothing is opened", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    await requestBidOpening(repo, requestBy(bidId));
+    const later = new Date(now.getTime() + OPENING_APPROVAL_TTL_MS + 1);
+    expect(await countersignBidOpening(repo, countersignBy(bidId, { now: later }))).toMatchObject({
       ok: false,
-      status: 403,
-      error: "forbidden_role",
+      status: 409,
+      error: "opening_approval_expired",
     });
     expect(repo.bids.get(bidId)!.openedAt).toBeNull();
   });
 
-  test("a bid opens once: a second opening is 409 bid_already_opened", async () => {
+  test("an approval exactly at its expiry is expired (the instant is not open)", async () => {
     const repo = setup();
     const bidId = await submittedBidId(repo);
-    const input = openInput(bidId);
-    expect((await openBid(repo, input)).ok).toBe(true);
-    expect(await openBid(repo, input)).toMatchObject({ ok: false, status: 409, error: "bid_already_opened" });
+    await requestBidOpening(repo, requestBy(bidId));
+    const atExpiry = new Date(now.getTime() + OPENING_APPROVAL_TTL_MS);
+    expect(await countersignBidOpening(repo, countersignBy(bidId, { now: atExpiry }))).toMatchObject({ status: 409, error: "opening_approval_expired" });
+  });
+
+  test("no pending approval (never requested, or an unknown bid) is 409 opening_not_requested", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    expect(await countersignBidOpening(repo, countersignBy(bidId))).toMatchObject({ ok: false, status: 409, error: "opening_not_requested" });
+    expect(await countersignBidOpening(repo, countersignBy("33333333-3333-4333-8333-333333333333"))).toMatchObject({
+      ok: false,
+      status: 409,
+      error: "opening_not_requested",
+    });
+  });
+
+  test("an approval is consumed by its countersignature: a second countersignature is 409 bid_already_opened", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    await openInTwoSteps(repo, bidId);
+    expect(await countersignBidOpening(repo, countersignBy(bidId))).toMatchObject({ ok: false, status: 409, error: "bid_already_opened" });
     expect(repo.outbox.filter((item) => item.topic === "vendor.bid.opened.v1")).toHaveLength(1);
   });
 
-  test("an unknown bid id is 404 vendor_bid_not_found", async () => {
+  test("an agent cannot countersign: 403 human_only_action, and the approval stays pending", async () => {
     const repo = setup();
-    expect(await openBid(repo, openInput("33333333-3333-4333-8333-333333333333"))).toMatchObject({
+    const bidId = await submittedBidId(repo);
+    await requestBidOpening(repo, requestBy(bidId));
+    expect(await countersignBidOpening(repo, countersignBy(bidId, { actor: { ...agent, role: "secretario_consejo" } }))).toMatchObject({
       ok: false,
-      status: 404,
-      error: "vendor_bid_not_found",
+      status: 403,
+      error: "human_only_action",
     });
-  });
-
-  test("a bid of another coproperty is 404 vendor_bid_not_found for openers who are members there", async () => {
-    const repo = setup();
-    const bidId = await submittedBidId(repo);
-    repo.grantMembership("22222222-2222-4222-8222-222222222222", USER_A, ["presidente_consejo"]);
-    repo.grantMembership("22222222-2222-4222-8222-222222222222", USER_B, ["secretario_consejo"]);
-    expect(
-      await openBid(repo, { ...openInput(bidId), copropertyId: "22222222-2222-4222-8222-222222222222" }),
-    ).toMatchObject({ ok: false, status: 404, error: "vendor_bid_not_found" });
+    expect(repo.approvals.has(bidId)).toBe(true);
     expect(repo.bids.get(bidId)!.openedAt).toBeNull();
   });
-});
 
-describe("RN-5 agents never open bids", () => {
-  test("an agent gets 403 human_only_action even with two valid consejo roles, and the bid stays sealed", async () => {
+  test("a bid cannot be opened without the two-step: no approval means no opening, whatever the second session claims", async () => {
     const repo = setup();
     const bidId = await submittedBidId(repo);
-    const result = await openBid(repo, openInput(bidId, { actor: { kind: "agent", role: "presidente_consejo", userId: USER_A } }));
-    expect(result).toMatchObject({ ok: false, status: 403, error: "human_only_action" });
+    expect(await countersignBidOpening(repo, countersignBy(bidId))).toMatchObject({ ok: false, status: 409 });
     expect(repo.bids.get(bidId)!.openedAt).toBeNull();
     expect(repo.outbox.some((item) => item.topic === "vendor.bid.opened.v1")).toBe(false);
-  });
-});
-
-describe("RN-4 two distinct people (D-3)", () => {
-  test("one user holding both consejo roles cannot open alone: 409 dual_approval_required, bid stays sealed", async () => {
-    const repo = setup();
-    const bidId = await submittedBidId(repo);
-    const result = await openBid(repo, openInput(bidId, { userB: USER_A }));
-    expect(result).toMatchObject({ ok: false, status: 409, error: "dual_approval_required" });
-    expect(repo.bids.get(bidId)!.openedAt).toBeNull();
-    expect(repo.outbox.some((item) => item.topic === "vendor.bid.opened.v1")).toBe(false);
-  });
-
-  test("the opening record persists both user ids and their roles; the responses do not expose user ids", async () => {
-    const repo = setup();
-    const bidId = await submittedBidId(repo);
-    const result = await openBid(repo, openInput(bidId));
-    expect(result.ok).toBe(true);
-    const stored = repo.bids.get(bidId)!;
-    expect(stored.openedByUserIdA).toBe(USER_A);
-    expect(stored.openedByUserIdB).toBe(USER_B);
-    expect(stored.openedByRoleA).toBe("presidente_consejo");
-    expect(stored.openedByRoleB).toBe("secretario_consejo");
-    if (!result.ok) return;
-    expect(JSON.stringify(result.value)).not.toContain(USER_A);
-    expect(JSON.stringify(repo.outbox)).not.toContain(USER_A);
   });
 });
 
@@ -584,79 +875,18 @@ describe("RN-1/RN-2 bid window closes at closes_at (410 bid_closed)", () => {
   });
 });
 
-const OTHER_COPROPERTY = "22222222-2222-4222-8222-222222222222";
-
-describe("B1 the second opener must be a member of this coproperty with the declared role", () => {
-  test("a second opener who belongs to another coproperty is 403 forbidden_role; the bid stays sealed", async () => {
-    const repo = setup();
-    const bidId = await submittedBidId(repo);
-    repo.memberships.delete(membershipKey(copropertyId, USER_B));
-    repo.grantMembership(OTHER_COPROPERTY, USER_B, ["secretario_consejo"]);
-
-    expect(await openBid(repo, openInput(bidId))).toMatchObject({ ok: false, status: 403, error: "forbidden_role" });
-    expect(repo.bids.get(bidId)!.openedAt).toBeNull();
-    expect(repo.outbox.some((item) => item.topic === "vendor.bid.opened.v1")).toBe(false);
-  });
-
-  test("a second opener without the declared consejo role is 403 forbidden_role", async () => {
-    const repo = setup();
-    const bidId = await submittedBidId(repo);
-    repo.grantMembership(copropertyId, USER_B, ["tesorero_consejo"]);
-    expect(await openBid(repo, openInput(bidId))).toMatchObject({ ok: false, status: 403, error: "forbidden_role" });
-    expect(repo.bids.get(bidId)!.openedAt).toBeNull();
-  });
-
-  test("a second opener with no membership at all is 403 forbidden_role", async () => {
-    const repo = setup();
-    const bidId = await submittedBidId(repo);
-    repo.memberships.delete(membershipKey(copropertyId, USER_B));
-    expect(await openBid(repo, openInput(bidId))).toMatchObject({ ok: false, status: 403, error: "forbidden_role" });
-  });
-
-  test("the first opener's membership is checked too: a presidente without the role is 403", async () => {
-    const repo = setup();
-    const bidId = await submittedBidId(repo);
-    repo.grantMembership(copropertyId, USER_A, ["revisor_fiscal"]);
-    expect(await openBid(repo, openInput(bidId))).toMatchObject({ ok: false, status: 403, error: "forbidden_role" });
-  });
-});
-
-describe("S6 unique violations are answered by their constraint", () => {
-  test("a key already used by another invitation of the coproperty is 409 idempotency_key_conflict, and the second link stays unused", async () => {
-    const repo = setup();
-    const tokenA = await issuedToken(repo);
-    const tokenB = await issuedToken(repo);
-    expect((await submitBid(repo, submitInput(tokenA))).ok).toBe(true);
-    expect(await submitBid(repo, submitInput(tokenB))).toMatchObject({
-      ok: false,
-      status: 409,
-      error: "idempotency_key_conflict",
-    });
-    expect([...repo.invitations.values()].filter((item) => item.usedAt !== null)).toHaveLength(1);
-  });
-
-  test("a second bid on a used invitation is already_submitted, not idempotency_key_conflict", async () => {
-    const repo = setup();
-    const token = await issuedToken(repo);
-    await submitBid(repo, submitInput(token));
-    expect(await submitBid(repo, submitInput(token, { idempotencyKey: "idem-key-0009" }))).toMatchObject({
-      ok: false,
-      error: "already_submitted",
-    });
-  });
-});
-
-describe("S8 audit trail: one row per issuance, submission and opening", () => {
-  test("the three actions write audit rows in order, and the rows carry no token, contact email or amount", async () => {
+describe("S8 audit trail: one row per issuance, submission, opening request and opening", () => {
+  test("the four actions write audit rows in order, and the rows carry no token, contact email or amount", async () => {
     const repo = setup();
     const token = await issuedToken(repo);
     const submitted = await submitBid(repo, submitInput(token));
     if (!submitted.ok) throw new Error("setup failed");
-    expect((await openBid(repo, openInput(submitted.value.id))).ok).toBe(true);
+    await openInTwoSteps(repo, submitted.value.id);
 
     expect(repo.auditTrail.map((row) => row.action)).toEqual([
       "vendor.invitation.create",
       "vendor.bid.submit",
+      "vendor.bid.open_request",
       "vendor.bid.open",
     ]);
     const text = JSON.stringify(repo.auditTrail);

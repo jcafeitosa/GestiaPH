@@ -1,6 +1,7 @@
 // M43 domain rules for the vendor portal (pure, no I/O).
-// Spec: docs/specs/modulos/M43-portal-proveedor.md (RN-1, RN-2, RN-4, RN-5).
+// Spec: docs/specs/modulos/M43-portal-proveedor.md (RN-1, RN-2, RN-4, RN-5, D-12).
 // [DECIDIDO-CEO 2026-12-10, revogável] D-3: opening needs two distinct consejo roles.
+// Opening is countersigned (D-12): opener A requests it, opener B countersigns it in his own session.
 // [DECIDIDO-CEO 2026-12-10, revogável] Money is always amount_minor (integer minor units) plus currency. Never numeric.
 import { createHash, randomBytes } from "node:crypto";
 
@@ -35,6 +36,28 @@ export function sealedPayloadRefFor(bidId: string): string {
 
 export const OPENING_ROLES = ["presidente_consejo", "secretario_consejo"] as const;
 export type OpeningRole = (typeof OPENING_ROLES)[number];
+
+export function isOpeningRole(value: unknown): value is OpeningRole {
+  return typeof value === "string" && (OPENING_ROLES as readonly string[]).includes(value);
+}
+
+/** A pending opening approval expires this long after it is requested (D-12). */
+export const OPENING_APPROVAL_TTL_MS = 24 * 60 * 60 * 1000;
+
+export function openingApprovalExpiry(requestedAt: Date): Date {
+  return new Date(requestedAt.getTime() + OPENING_APPROVAL_TTL_MS);
+}
+
+/**
+ * The consejo role opener A requests the opening with. The role named in the request, when given, must be held;
+ * otherwise the first consejo role held (presidente, then secretario). Null when the session holds none.
+ */
+export function requesterRoleFor(heldRoles: readonly string[], requested?: string): OpeningRole | null {
+  if (requested !== undefined) {
+    return isOpeningRole(requested) && heldRoles.includes(requested) ? requested : null;
+  }
+  return OPENING_ROLES.find((role) => heldRoles.includes(role)) ?? null;
+}
 
 export type InvitationState = {
   expires_at: Date;

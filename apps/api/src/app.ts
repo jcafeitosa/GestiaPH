@@ -51,11 +51,11 @@ import {
   handlePatchWorkTask,
 } from "./modules/operations/handlers.ts";
 import {
+  handleCountersignVendorBidOpening,
   handleCreateVendorInvitation,
   handleListVendorBids,
-  handleOpenVendorBid,
-  handleLegacyVendorBidPath,
   handlePublicVendorBidLookup,
+  handleRequestVendorBidOpening,
   handleSubmitVendorBid,
 } from "./modules/procurement/handlers.ts";
 import { redactText } from "./observability/redact.ts";
@@ -186,7 +186,9 @@ const ROUTE_LIST = {
     vendorBidLookup: "GET /v1/public/vendor-bids/lookup (X-Vendor-Token)",
     vendorBidSubmit: "POST /v1/public/vendor-bids/submit (X-Vendor-Token, Idempotency-Key)",
     vendorInvitations: "POST /v1/vendor-invitations (admin_ph)",
-    vendorBidOpening: "POST /v1/vendor-bids/:id/opening (Idempotency-Key, dual consejo)",
+    vendorBidOpeningRequest: "POST /v1/vendor-bids/:id/opening (opener A, Idempotency-Key)",
+    vendorBidOpeningCountersign: "POST /v1/vendor-bids/:id/opening/countersign (opener B, own session)",
+    vendorBidsPendingOpening: "GET /v1/vendor-bids?status=pending_opening (consejo)",
     vendorBidsOpened: "GET /v1/vendor-bids?status=opened",
   },
   payments: {
@@ -387,17 +389,17 @@ export function createApp() {
     .post("/v1/platform/support-sessions", async ({ request }) =>
       handleStartSupportSession(request),
     )
-    // Token in the X-Vendor-Token header, never in the path (B3). The old token-in-path shapes answer the same 404 as
-    // an unknown link; the static segments below take precedence over the :token catch.
-    .get("/v1/public/vendor-bids/lookup", ({ request }) =>
-      runInRequestTx(() => handlePublicVendorBidLookup(request)))
-    .post("/v1/public/vendor-bids/submit", ({ request }) =>
-      runInRequestTx(() => handleSubmitVendorBid(request)))
-    .all("/v1/public/vendor-bids/:token", () => handleLegacyVendorBidPath())
-    .all("/v1/public/vendor-bids/:token/submit", () => handleLegacyVendorBidPath())
+    // Token in the X-Vendor-Token header, never in the path (B3). No route takes the token in the path; the old shapes
+    // are not routes (nginx answers them 404 as well).
+    // The public routes open no request transaction: the quota and the repository each take their own connection, and
+    // holding one while taking another starves the pool (see the M43 pool test). Tenant routes keep runInRequestTx.
+    .get("/v1/public/vendor-bids/lookup", ({ request }) => handlePublicVendorBidLookup(request))
+    .post("/v1/public/vendor-bids/submit", ({ request }) => handleSubmitVendorBid(request))
     .post("/v1/vendor-invitations", ({ request }) => runInRequestTx(() => handleCreateVendorInvitation(request)))
     .post("/v1/vendor-bids/:id/opening", ({ request, params }) =>
-      runInRequestTx(() => handleOpenVendorBid(request, params.id)))
+      runInRequestTx(() => handleRequestVendorBidOpening(request, params.id)))
+    .post("/v1/vendor-bids/:id/opening/countersign", ({ request, params }) =>
+      runInRequestTx(() => handleCountersignVendorBidOpening(request, params.id)))
     .get("/v1/vendor-bids", ({ request }) => runInRequestTx(() => handleListVendorBids(request)))
     .all("/api/auth/*", ({ request }) => authHandler(request))
     .get("/v1/me", ({ user }) => ({ id: user.id, email: user.email, name: user.name }), { auth: true })

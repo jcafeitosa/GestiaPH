@@ -37,7 +37,7 @@ Legenda: `✔` permitido; `✖` negado; `✔ com dupla` exige dois papéis disti
 | Emitir convocatoria | ✖ | ✔ | ✖ | ✖ | ✖ | ✖ | ✖ (propõe; humano emite) | planejado |
 | Enviar propuesta (header `X-Vendor-Token`) | ✔ (uma vez por token) | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | real (`procurement/handlers.ts`) |
 | Ver propuestas antes da apertura | ✖ | ✖ (lista vazia, `GET /v1/vendor-bids` responde 200 sem itens) | ✖ | ✖ | ✖ | ✖ | ✖ | real (`handlers.ts`, RN-2) |
-| Abrir sobres | ✖ | ✖ | ✔ com dupla | ✖ | ✖ | ✖ | ✖ (`HUMAN_ONLY` por decisão) | planejado |
+| Solicitar apertura (A) e confirmar apertura (B, na própria sessão) | ✖ | ✖ | ✔ com dupla (papéis distintos, D-12) | ✖ | ✖ | ✖ | ✖ (`human_only_action`) | real (D-12) |
 | Ver propuestas abertas | ✖ | ✔ | ✔ | ✖ | ✔ (auditoria) | ✖ | ✖ | planejado |
 | Criar ficha do proveedor (M24) | ✖ | ✔ | ✖ | ✖ | ✖ | ✖ | ✖ | fora deste módulo |
 | Aprovar OC ou pagamento do proveedor | ✖ | ✖ (quem criou a ficha) | ✖ | ✖ | ✖ | ✖ | ✖ | M53 RN-1 |
@@ -56,7 +56,7 @@ Legenda: `✔` permitido; `✖` negado; `✔ com dupla` exige dois papéis disti
 - **RN-1** Token válido por 30 dias e de uso único para envio (`modulo-portal-proveedor-cotizaciones.md`, seção de token). Token vencido ou usado retorna 404 com `bid_not_found`, sem revelar se o token existiu (`procurement/handlers.ts:4-22`).
 - **RN-2** Proposta não é visível para ninguém (inclusive administradora) até a apertura registrada (sobre cerrado). Regra de isolamento depende de G-TENANT.
 - **RN-3** Cadastro de fornecedor e pagamento são separados. O portal não cria ficha de proveedor de pagamento nem recebe conta bancária; uma proposta aceita gera registro para M24, criado por papel distinto do que aprova OC ou pagamento (mapa C-1, `mapa-superficies-fraude.md:214`; M53 RN-1).
-- **RN-4** Apertura exige dupla participação de papéis distintos do consejo (D-3). Registro em `access_audit_log` (trilha de acesso, M34), uma linha por emissão, envio e apertura, na mesma transação (ações `vendor.invitation.create`, `vendor.bid.submit`, `vendor.bid.open`; migração 0054 estende o `CHECK`).
+- **RN-4** Apertura exige dupla participação de papéis distintos do consejo (D-3), em dois passos (D-12): o opener A solicita (presidente ou secretario, pela própria sessão; a solicitação fica pendente por 24 h e guarda a `Idempotency-Key`); o opener B, outro usuário com o outro papel, confirma pela própria sessão e completa a apertura na mesma transação. Nenhum corpo de requisição nomeia o segundo abridor. Registro em `access_audit_log` (trilha de acesso, M34), uma linha por emissão, envio, solicitação e apertura, na mesma transação (ações `vendor.invitation.create`, `vendor.bid.submit`, `vendor.bid.open_request`, `vendor.bid.open`; migração 0054 estende o `CHECK`).
 - **RN-5** Agente não abre sobres, não aprova propostas e não altera convocatória publicada (ADR-019 §3; M53 RN-12).
 - **RN-6** Validade jurídica de proposta recebida por portal e de prazo de cierre: `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Q-1).
 - **RN-7** Mensagens e datas exibidas em `America/Bogota`, textos em es-CO (seção 8).
@@ -84,18 +84,24 @@ Estado: **existe** desde a migração `apps/api/db/migrations/0054_vendor_portal
 | | `currency` | char(3) | não | não | | | padrão `COP` |
 | | `document_ref` | text | sim | não | | | |
 | | `sealed_payload_ref` | text | não | sim | | | referência ao sobre cifrado (armazenamento cifrado ainda não existe; ver seção 9) |
-| | `idempotency_key` | text | não | não | | | único por `(coproperty_id, idempotency_key)` |
+| | `idempotency_key` | text | não | não | | | único por convocatória `(invitation_id, idempotency_key)` (D-10, fix 7) |
 | | `submitted_at`, `country_code` | timestamptz / char(2) | não | não | | sim | |
 | `bid_openings` | `id`, `coproperty_id`, `bid_id` (único) | uuid | não | não | sim | | FK `(bid_id, coproperty_id)` para `vendor_bids`: mesma copropiedade |
 | | `opened_by_role_a` / `opened_by_role_b` | text | não | não | | | distintos; o banco aceita `presidente` e `secretario` (ver seção 9) |
 | | `opened_by_user_id_a` / `_b` | text | não | não | | | duas pessoas distintas (RN-4, D-3) |
 | | `opened_at` | timestamptz | não | não | | | `America/Bogota` na exibição |
+| `bid_opening_approvals` | `id`, `coproperty_id`, `bid_id` (único) | uuid | não | não | sim | | FK `(bid_id, coproperty_id)` para `vendor_bids`; RLS com FORCE pela copropiedade |
+| | `opener_user_id` | text | não | não | | | id do opener A, tomado da sessão (nunca do corpo); FK para `user` |
+| | `opener_role` | text | não | não | | | `presidente_consejo` ou `secretario_consejo` (CHECK) |
+| | `idempotency_key` | text | não | não | | | `Idempotency-Key` da solicitação, guardada com a aprovação (nit 9) |
+| | `requested_at`, `expires_at` | timestamptz | não | não | | | `expires_at = requested_at + 24 h`; CHECK `expires_at > requested_at` |
+| | | | | | | | Sem valor: a proposta segue lacrada até existir `bid_openings`. O app lê, insere e apaga a linha (confirmação ou vencimento); não atualiza (sem `UPDATE`). |
 
-**Visibilidade do sobre (RN-2):** `vendor_bids` tem uma política RESTRICTIVE de `SELECT` que só mostra a linha quando existe `bid_openings` para ela. Consequências no código: sem `INSERT ... RETURNING` em `vendor_bids`; a repetição do envio não consegue ler a proposta guardada (ver D-10); a apertura valida a proposta pela FK, sem leitura prévia. `UPDATE` e `DELETE` são revogados ao papel do app nas duas tabelas de propostas.
+**Visibilidade do sobre (RN-2):** a aprovação pendente não carrega valor; a proposta segue invisível até a confirmação. `vendor_bids` tem uma política RESTRICTIVE de `SELECT` que só mostra a linha quando existe `bid_openings` para ela. Consequências no código: sem `INSERT ... RETURNING` em `vendor_bids`; a repetição do envio não consegue ler a proposta guardada (ver D-10); a apertura valida a proposta pela FK, sem leitura prévia. `UPDATE` e `DELETE` são revogados ao papel do app nas duas tabelas de propostas.
 
 **Índices:** `vendor_invitations (coproperty_id, expires_at)`; `vendor_bids (coproperty_id, invitation_id)`.
-**Unicidade:** `vendor_invitations (token_hash)`; `vendor_bids (invitation_id)` (uma proposta por token); `vendor_bids (coproperty_id, idempotency_key)`; `bid_openings (bid_id)` (abertura única).
-**Idempotência:** envio com `Idempotency-Key` (seção 6); abertura com `Idempotency-Key` obrigatório, de-duplicada pela unicidade de `bid_openings`.
+**Unicidade:** `vendor_invitations (token_hash)`; `vendor_bids (invitation_id)` (uma proposta por token); `vendor_bids (invitation_id, idempotency_key)` (chave por convocatória); `bid_opening_approvals (bid_id)` (uma solicitação pendente por proposta); `bid_openings (bid_id)` (abertura única).
+**Idempotência:** envio com `Idempotency-Key` (seção 6), único por convocatória; solicitação de apertura com `Idempotency-Key` obrigatório, guardada na aprovação (repetir a mesma chave pelo mesmo opener devolve a aprovação, sem nova escrita); confirmação de apertura de-duplicada pela unicidade de `bid_openings` e pela remoção da aprovação.
 
 **Evidência de existência:** `apps/api/src/modules/procurement/vendor-bid-drizzle-repository.ts` (repositório real) e `vendor-bid-drizzle-repository.test.ts` (integração, pula sem `TEST_DATABASE_URL`). A fixture de token demo foi removida (antes em `dev-fixtures.ts`).
 
@@ -103,14 +109,16 @@ Estado: **existe** desde a migração `apps/api/db/migrations/0054_vendor_portal
 
 Rotas reais (D-1: plural, `/v1/vendor-bids`; a rota `/v1/vendor-bid/:token/submit` da versão anterior fica substituída). Registradas em `apps/api/src/app.ts` e `ROUTE_LIST`. Handlers em `apps/api/src/modules/procurement/handlers.ts`.
 
-**Token fora do caminho (B3):** o token viaja só no header `X-Vendor-Token`, nunca na URL da API. Motivo: caminhos ficam em logs de acesso e de proxy. O enlace da convocatória é `/proveedor/invitacion#<token>` (fragmento, que não chega ao servidor); a SPA lê o fragmento e o remove com `history.replaceState`. As formas antigas com token no caminho (`/v1/public/vendor-bids/:token` e `.../:token/submit`) respondem o mesmo 404 `bid_not_found` de um enlace desconhecido, em produção. A redação de logs mascara esses caminhos e o header (`observability/redact.ts`).
+**Token fora do caminho (B3):** o token viaja só no header `X-Vendor-Token`, nunca na URL da API. Motivo: caminhos ficam em logs de acesso e de proxy. O enlace da convocatória é `/proveedor/invitacion#<token>` (fragmento, que não chega ao servidor); a SPA lê o fragmento, guarda-o no `sessionStorage` da aba (para que um recarregamento não o perca), remove o fragmento com `history.replaceState` e esquece o token depois do envio com sucesso. As formas antigas com token no caminho (`/v1/public/vendor-bids/:token` e `.../:token/submit`) não são rotas: a API não as registra e o nginx (`apps/web/nginx.conf`) responde 404 para esse padrão sem registrar o caminho; a página `/proveedor/` também não tem log de acesso. A redação de logs mascara esses caminhos e o header (`observability/redact.ts`).
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros | Estado |
 | --- | --- | --- | --- | --- | --- | --- |
 | GET | `/v1/public/vendor-bids/lookup` (header `X-Vendor-Token`) | sem sessão (token) | — | 200 `{ scope_title, closes_at }` | 404 `bid_not_found` (desconhecido, vencido ou usado: mesma resposta); 410 `bid_closed`; 429 `rate_limited` | real |
 | POST | `/v1/public/vendor-bids/submit` (header `X-Vendor-Token`) | sem sessão (token) | header `Idempotency-Key` (8 a 128); corpo `{ amount_minor, document_ref }` | 201 `{ id, submitted_at }` | 400 `missing_idempotency_key`; 404 `bid_not_found`; 409 `already_submitted` (também para token já usado e para repetição); 410 `bid_closed`; 422 `invalid_amount_minor`, `invalid_document_ref`; 429 | real |
 | POST | `/v1/vendor-invitations` | admin_ph | `{ scope_title, contact_email, closes_at }` | 201 `{ id, scope_title, closes_at, expires_at, token }` (token em claro só nesta resposta) | 403 `forbidden_role`; 422 `invalid_scope_title`, `invalid_contact_email`, `invalid_closes_at` | real |
-| POST | `/v1/vendor-bids/:id/opening` | presidente ou secretario, em dupla; o chamador é um dos dois abridores; os dois são verificados em `memberships` desta copropiedade, com o papel declarado (B1) | header `Idempotency-Key`; corpo `{ opener_role_a, opener_role_b, opener_user_id_a, opener_user_id_b }` | 200 `{ bid_id, amount_minor, currency, document_ref, submitted_at, opened_at, opened_by_roles }` | 400 `missing_idempotency_key`; 403 `forbidden_role` (inclui segundo abridor sem membresía ou sem o papel, B1), `human_only_action` (agente); 404 `vendor_bid_not_found`; 409 `dual_approval_required`, `bid_already_opened` | real |
+| POST | `/v1/vendor-bids/:id/opening` | opener A: presidente ou secretario, pela própria sessão (`X-Coproperty-Id`); corpo opcional `{ role }` quando a sessão tem os dois papéis | header `Idempotency-Key` (8 a 128); nenhum dado de outro opener | 201 `{ bid_id, opener_role, status: "pending", requested_at, expires_at }`; 200 na repetição com a mesma chave e o mesmo opener | 400 `missing_idempotency_key`; 403 `forbidden_role` (sem papel do consejo, ou papel não confirmado sob `FOR SHARE`), `human_only_action` (agente); 404 `vendor_bid_not_found`; 409 `opening_already_requested` (outra solicitação pendente), `bid_already_opened`; 422 `invalid_opener_role` | real (D-12) |
+| POST | `/v1/vendor-bids/:id/opening/countersign` | opener B: o outro papel do consejo, pela própria sessão de outra pessoa; sem corpo | nenhum header obrigatório | 200 `{ bid_id, amount_minor, currency, document_ref, submitted_at, opened_at, opened_by_roles }` | 403 `forbidden_role` (sem papel do consejo nesta copropiedade, sob `FOR SHARE`, para qualquer dos dois), `human_only_action` (agente); 409 `opening_not_requested` (sem aprovação pendente), `opening_approval_expired` (aprovação vencida; fica pendente até ser substituída), `dual_approval_required` (mesmo usuário, ou mesmo papel), `bid_already_opened`; a recusa desfaz a transação e a aprovação segue pendente | real (D-12) |
+| GET | `/v1/vendor-bids?status=pending_opening` | presidente ou secretario | query `status=pending_opening` | 200 `{ items: [{ bid_id, opener_role, requested_at, expires_at, requested_by_you }] }` (sem valor e sem id do solicitante) | 403 `forbidden_role`; 422 `invalid_status` | real (D-12) |
 | GET | `/v1/vendor-bids?status=opened` | admin_ph, presidente, secretario, accountant, revisor_fiscal | query `status=opened` | 200 `{ items: [...] }` (só propostas abertas) | 403 `forbidden_role`; 422 `invalid_status` | real |
 
 Erros de domínio seguem `forbidden_role` e `human_only_action` (M53 §6). Limites de taxa das rotas públicas: seção 8.
@@ -123,6 +131,7 @@ Tópicos no padrão ADR-020 `<contexto>.<agregado>.<fato>.v<n>`, gravados em `ev
 | --- | --- | --- | --- | --- |
 | `vendor.invitation.issued.v1` | M43 | M34 (audit), M6 (e-mail ao proveedor) | `event_id`, `invitation_id`, `coproperty_id`, `expires_at` | `event_store` (mesma transação) |
 | `vendor.bid.submitted.v1` | M43 | M34, M32-B | `event_id`, `bid_id`, `coproperty_id`, `submitted_at` | `event_store` |
+| `vendor.bid.opening_requested.v1` | M43 | M34 (aviso ao consejo) | `event_id`, `bid_id`, `coproperty_id`, `requested_at` (sem papel, sem id de usuário, sem valor) | `event_store` (mesma transação da aprovação) |
 | `vendor.bid.opened.v1` | M43 | M34, M32-B, M10 (se ato assemblear) | `event_id`, `bid_id`, `coproperty_id`, `opened_at` | `event_store` |
 
 Payload sem `amount_minor`, sem `contact_email` e sem `sealed_payload_ref` (RN-2; PII).
@@ -133,7 +142,7 @@ Payload sem `amount_minor`, sem `contact_email` e sem `sealed_payload_ref` (RN-2
 - **Auditoria:** `access_audit_log` append-only (M34; M53 RN-16/RN-17): uma linha por emissão de convocatória, envio e apertura, gravada na mesma transação da mudança. A linha não leva token, e-mail de contato, valor nem IP.
 - **Fuso:** `America/Bogota` para `closes_at` e `opened_at` na exibição.
 - **Locale:** es-CO para textos ao usuário (landing de token, carga de propuesta, confirmação com referência `LIC-2026-014`, `W-M43-1` a `W-M43-3`).
-- **Limites de taxa:** rotas públicas limitadas por IP (60 requisições em 10 min) e por token (20 em 60 min), janela fixa, contadores na tabela `rate_limit` compartilhada com o Better Auth (vale entre instâncias; sem migração nova). Valores provisórios `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: `apps/api/src/modules/procurement/handlers.ts` (`PUBLIC_VENDOR_LIMITS`). Cota consumida antes de qualquer consulta de token, então 429 não revela se o token existe.
+- **Limites de taxa:** rotas públicas limitadas por IP (60 requisições em 10 min) e por token (20 em 60 min), janela fixa, contadores na tabela `rate_limit` compartilhada com o Better Auth (vale entre instâncias; sem migração nova). A chave do IP leva o SHA-256 do endereço (`vendor-bid:ip:<sha256>`, `handlers.ts` `ipQuotaKey`), nunca o endereço em claro; por ser um SHA-256 sem chave, o espaço de IPv4 é enumerável, resíduo a fechar com HMAC de segredo de servidor. A purga é determinística (mais antigas primeiro) e o sorteio que a dispara é injetável nos testes. As rotas públicas não abrem transação de requisição: a cota e o repositório pegam, cada um, a sua conexão (teste de concorrência `vendor-bid-pool.test.ts`). Valores provisórios `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: `apps/api/src/modules/procurement/handlers.ts` (`PUBLIC_VENDOR_LIMITS`). Cota consumida antes de qualquer consulta de token, então 429 não revela se o token existe.
 - **Segurança:** token armazenado só como hash (seção 5); resposta de token inválido sem distinguir expirado de inexistente.
 
 ## Jurisdição (multi-país)
@@ -165,9 +174,9 @@ Verificado em 2026-12-10 com o banco local (Postgres 16) e `bun test` da API.
 **Divergências e pendências abertas (não resolvidas aqui):**
 
 1. **Papéis da apertura (S7, resolvido):** a migração 0054 grava `presidente_consejo` e `secretario_consejo` (`bid_openings_roles_check`), igual ao domínio e ao `Role`. Não há tradução no repositório.
-2. **Segundo abridor verificado (B1, resolvido):** o repositório confere, dentro da transação da apertura e sob RLS, que os dois abridores são membros desta copropiedade com o papel declarado. Um usuário de outra copropiedade, ou sem o papel, recebe 403 `forbidden_role` e a proposta fica lacrada. Testes: `vendor-bid-drizzle-repository.test.ts` (B1) e `vendor-bid-use-cases.test.ts`.
+2. **Segundo abridor verificado (B1, D-12, resolvido):** a abertura é em dois passos. O repositório confere, dentro da transação de cada passo e sob RLS, com `FOR SHARE` nas linhas de `memberships` dos dois, que cada opener é membro desta copropiedade com o papel. A confirmação vem da sessão do opener B, nunca de um corpo de requisição. Um usuário de outra copropiedade, ou sem o papel, recebe 403 `forbidden_role` e a aprovação fica pendente. Testes: `vendor-bid-drizzle-repository.test.ts` (inclui o teste de `FOR SHARE`) e `vendor-bid-use-cases.test.ts`.
 3. **Repetição do envio:** a resposta é 409 `already_submitted` (D-10), não o corpo original. Um cliente que perdeu a resposta 201 não recupera o `id`.
-4. **Chave de idempotência única por copropiedade:** a mesma chave usada em outra convocatória da mesma copropiedade responde 409 `idempotency_key_conflict` (não `already_submitted`). A distinção vem do nome da constraint (S6).
+4. **Chave de idempotência única por convocatória (fix 7):** a unicidade do envio é `(invitation_id, idempotency_key)`. A mesma chave em outra convocatória da copropiedade é aceita (cada enlace tem sua chave); a repetição na mesma convocatória responde 409 `already_submitted`. O código `idempotency_key_conflict` foi removido.
 
 ## 10. Testes
 
@@ -175,11 +184,14 @@ Verificado em 2026-12-10 com o banco local (Postgres 16) e `bun test` da API.
 - **T-2** (US-2, RN-1): `POST /v1/vendor-invitations` por `residente` retorna 403 `forbidden_role`; defeito: convocatória emitida por papel sem mandato.
 - **T-3** (US-3, RN-2): consulta de propostas por `admin_ph` antes da apertura retorna 200 com lista vazia (nenhum item, nem contagem); defeito: vazamento de sobre cerrado. Coberto em `vendor-bid-use-cases.test.ts` ("no role sees an unopened bid").
 - **T-4** (US-3, RN-3): proposta aceita não cria `bank_account` nem campo bancário no registro M24; defeito: pagamento a conta não validada.
-- **T-5** (US-4, RN-4): apertura com dois papéis iguais retorna 409 `dual_approval_required`; defeito: apertura por uma pessoa.
+- **T-5** (US-4, RN-4, D-12): a abertura é em dois passos. A solicitação de A cria uma aprovação pendente; a confirmação de B, na própria sessão, abre o sobre. Recusas que deixam o sobre lacrado e a aprovação pendente: mesmo usuário nos dois papéis (409 `dual_approval_required`), mesmo papel duas vezes (409 `dual_approval_required`), B sem membresía ou sem papel (403 `forbidden_role`), aprovação vencida (409 `opening_approval_expired`), bid já aberto (409 `bid_already_opened`). Defeito: apertura por uma pessoa, por um usuário em duas sessões, ou um segundo abridor nomeado num corpo. Coberto em `vendor-bid-use-cases.test.ts` e `vendor-bid-drizzle-repository.test.ts`.
 - **T-6** (RN-5): agente tentando `POST /v1/vendor-bids/:id/opening` retorna 403 `human_only_action`; defeito: agente abre sobres.
 - **T-7** (US-5, RN-4): cada apertura gera linha em `audit_log` e não pode ser atualizada; defeito: trilha reescrita.
 - **T-8** (RN-3, seção 7): payload de `vendor.bid.submitted.v1` não contém `amount_minor` nem `contact_email`; defeito: PII em barramento. Coberto em `vendor-bid-use-cases.test.ts`.
-- **T-9** (`Idempotency-Key`, seção 6): reenvio com mesma chave não duplica `vendor_bids` (coberto: 409 `already_submitted`, sem replay do corpo, por D-10); defeito: proposta dupla. Coberto em `vendor-bid-use-cases.test.ts` e `vendor-bid-drizzle-repository.test.ts`.
+- **T-9** (`Idempotency-Key`, seção 6): reenvio com mesma chave não duplica `vendor_bids` (coberto: 409 `already_submitted`, sem replay do corpo, por D-10); defeito: proposta dupla. Coberto em `vendor-bid-use-cases.test.ts`, `vendor-bid-drizzle-repository.test.ts` e `vendor-portal-rls.test.ts`. A chave vale por convocatória (a mesma chave em outra convocatória é aceita).
+- **T-10** (BLOCKER 2, seção 8): 30 requisições públicas concorrentes terminam com o pool de 10 conexões; defeito: rota que segura uma conexão enquanto a cota pede outra (pool travado). Coberto em `vendor-bid-pool.test.ts`.
+- **T-11** (B3, seção 6): os caminhos antigos com token no caminho não são rotas (404, nunca o corpo `bid_not_found`); o nginx responde 404 sem log para eles e não registra a página `/proveedor/`. Coberto em `procurement/handlers.test.ts` e `apps/web/src/features/proveedor/nginx-config.test.ts`.
+- **T-12** (RN-4, D-12, `FOR SHARE`): a confirmação espera enquanto outra transação segura a linha de membresía do confirmador; defeito: checagem de papel por leitura simples, que pode correr contra uma revogação. Coberto em `vendor-bid-drizzle-repository.test.ts`.
 
 ## 11. Debate e decisões
 
@@ -216,9 +228,9 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | D-7 | Login de proveedor e portal autenticado fora do módulo | `modulo-portal-proveedor-cotizaciones.md`; §1 | `aceita` (CEO, 2026-12-10): login de proveedor e portal autenticado entram no M43 · **Delegada 2026-12-10:** identidade separada: conta global de proveedor com permissão por proposta, fora de `memberships` ([detalhe](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) |
 | D-8 | Brasil fora do sistema (D-O1); demais países por pacote de país | Jurisdição desta spec; ADR-017; D-O1 | `aceita` |
 | D-9 | Dinheiro sempre `amount_minor` (bigint, centavos) mais `currency`; nunca `numeric` nem `amount_cop` | CEO (regra) | [DECIDIDO-CEO 2026-12-10, revogável] |
-| D-10 | Repetição de envio com o mesmo token responde 409 `already_submitted`, sem replay do corpo; uso de token também 409. Chave já usada em outra convocatória da copropiedade responde 409 `idempotency_key_conflict` | Consequência de `vendor_bids_hidden_until_opened` (migração 0054), imposta pela RLS | pendente de confirmação do CEO; revogável |
+| D-10 | Repetição de envio com o mesmo token responde 409 `already_submitted`, sem replay do corpo; uso de token também 409. A chave de envio é única por convocatória: a mesma chave em outra convocatória é aceita (fix 7, revisão crítica M43) | Consequência de `vendor_bids_hidden_until_opened` (migração 0054), imposta pela RLS; escopo da chave: revisão crítica | pendente de confirmação do CEO; revogável |
 | D-11 | Tópicos de evento em grafia ADR-020 (`vendor.bid.submitted.v1`), não de três segmentos | `event_store_type_check` (migração 0004) | pendente de confirmação do CEO; revogável |
-| D-12 | Abertura: o chamador deve ser um dos dois abridores e ter o papel declarado para o seu slot | Regra de sessão própria, decorrente de RN-4 | pendente de confirmação do CEO; revogável |
+| D-12 | Abertura em dois passos por contra-assinatura: o opener A (presidente ou secretario) solicita pela própria sessão, com aprovação pendente de 24 h e `Idempotency-Key` guardada; o opener B, outra pessoa com o outro papel, confirma pela própria sessão e completa a abertura na mesma transação. Nenhum corpo nomeia o segundo abridor. Papéis e membresía verificados sob `FOR SHARE` | Regra de sessão própria, decorrente de RN-4 e da revisão crítica (BLOCKER 1) | pendente de confirmação do CEO; revogável |
 
 ## 12. Perguntas abertas
 

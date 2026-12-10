@@ -16,6 +16,8 @@ const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const PREFIX = `test-quota-${randomUUID()}:`;
 const now = Date.UTC(2026, 11, 10, 12, 0, 0);
 const hour = 60 * 60_000;
+/** A draw that never triggers the opportunistic purge (0.99 * PURGE_ONE_IN >= 1), so these tests see only their own rows. */
+const NO_PURGE = () => 0.99;
 
 describe.skipIf(!enabled)("public quota (Postgres)", () => {
   afterAll(async () => {
@@ -26,16 +28,16 @@ describe.skipIf(!enabled)("public quota (Postgres)", () => {
     const key = `${PREFIX}window`;
     const limit = { max: 3, windowMs: 10 * 60_000 };
     const admitted = [];
-    for (let i = 0; i < 4; i++) admitted.push(await consumePublicQuota(key, limit, now + i));
+    for (let i = 0; i < 4; i++) admitted.push(await consumePublicQuota(key, limit, { nowMs: now + i, random: NO_PURGE }));
     expect(admitted).toEqual([true, true, true, false]);
 
-    expect(await consumePublicQuota(key, limit, now + limit.windowMs + 1)).toBe(true);
+    expect(await consumePublicQuota(key, limit, { nowMs: now + limit.windowMs + 1, random: NO_PURGE })).toBe(true);
   });
 
   test("UNIQUE(key): concurrent first requests on one key keep one counter row and exactly max admissions", async () => {
     const key = `${PREFIX}race`;
     const limit = { max: 5, windowMs: hour };
-    const results = await Promise.all(Array.from({ length: 20 }, (_, i) => consumePublicQuota(key, limit, now + i)));
+    const results = await Promise.all(Array.from({ length: 20 }, (_, i) => consumePublicQuota(key, limit, { nowMs: now + i, random: NO_PURGE })));
     expect(results.filter(Boolean)).toHaveLength(5);
 
     const rows = await db.select({ id: rateLimit.id }).from(rateLimit).where(eq(rateLimit.key, key));
@@ -66,6 +68,23 @@ describe.skipIf(!enabled)("public quota (Postgres)", () => {
 
     expect(await db.select({ id: rateLimit.id }).from(rateLimit).where(eq(rateLimit.key, stale))).toHaveLength(0);
     expect(await db.select({ id: rateLimit.id }).from(rateLimit).where(eq(rateLimit.key, fresh))).toHaveLength(1);
+  });
+
+  test("the purge is deterministic: a draw under 1/PURGE_ONE_IN purges expired rows, a larger draw does not", async () => {
+    const limit = { max: 3, windowMs: 10 * 60_000 };
+    const kept = `${PREFIX}draw-kept`;
+    const purged = `${PREFIX}draw-purged`;
+    // Lowest possible timestamp: the oldest row, so the oldest-first batch always reaches it.
+    await db.insert(rateLimit).values([
+      { id: randomUUID(), key: kept, count: 1, lastRequest: 1 },
+      { id: randomUUID(), key: purged, count: 1, lastRequest: 1 },
+    ]);
+
+    await consumePublicQuota(`${PREFIX}draw-trigger-a`, limit, { nowMs: now, random: NO_PURGE });
+    expect(await db.select({ id: rateLimit.id }).from(rateLimit).where(eq(rateLimit.key, kept))).toHaveLength(1);
+
+    await consumePublicQuota(`${PREFIX}draw-trigger-b`, limit, { nowMs: now, random: () => 0 });
+    expect(await db.select({ id: rateLimit.id }).from(rateLimit).where(eq(rateLimit.key, purged))).toHaveLength(0);
   });
 
   test("the purge is bounded: one call deletes at most PURGE_BATCH_SIZE rows, and repeated calls drain the rest", async () => {

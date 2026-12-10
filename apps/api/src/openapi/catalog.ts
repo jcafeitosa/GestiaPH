@@ -7,6 +7,15 @@ import { approvalsListSchema, rendicionStatusSchema } from "@gestiaph/contracts/
 import { commonAreasListSchema, reservationsListSchema } from "@gestiaph/contracts/reservations";
 import { workTasksListSchema } from "@gestiaph/contracts/workforce";
 import { securityIncidentsListSchema } from "@gestiaph/contracts/security";
+import {
+  vendorInvitationCreateBodySchema,
+  vendorBidOpeningApprovalSchema,
+  vendorBidOpeningCountersignBodySchema,
+  vendorBidOpeningRequestBodySchema,
+  vendorBidOpenedSchema,
+  vendorBidsListSchema,
+  vendorInvitationIssuedSchema,
+} from "@gestiaph/contracts/procurement";
 import type { RouteKey, RouteMeta } from "./types.ts";
 
 /** Roles that may read the PQRS list and detail. */
@@ -541,11 +550,47 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.PLATFORM_OPERATOR, Role.PLATFORM_SUPPORT],
   },
 
-  // Procurement (public vendor bids)
-  "GET /v1/public/vendor-bids/:token": {
+  // Procurement (M43 vendor portal). The public token travels in the X-Vendor-Token header, never in the path (B3).
+  "GET /v1/public/vendor-bids/lookup": {
     access: "public",
     tag: "procurement",
-    summary: "Read a vendor bid by its public token",
+    summary: "Read a vendor invitation by its token (X-Vendor-Token): scope and closing date",
+  },
+  "POST /v1/public/vendor-bids/submit": {
+    access: "public",
+    tag: "procurement",
+    summary: "Submit a sealed bid with the invitation token (X-Vendor-Token, Idempotency-Key)",
+  },
+  "POST /v1/vendor-invitations": {
+    access: "tenant",
+    tag: "procurement",
+    summary: "Issue a vendor invitation (admin_ph); the clear token is returned once",
+    roles: [Role.ADMIN_PH],
+    body: vendorInvitationCreateBodySchema,
+    response: vendorInvitationIssuedSchema,
+  },
+  "POST /v1/vendor-bids/:id/opening": {
+    access: "tenant",
+    tag: "procurement",
+    summary: "Request the opening of a sealed bid (opener A, Idempotency-Key); pending for 24 h",
+    roles: [Role.PRESIDENTE_CONSEJO, Role.SECRETARIO_CONSEJO],
+    body: vendorBidOpeningRequestBodySchema,
+    response: vendorBidOpeningApprovalSchema,
+  },
+  "POST /v1/vendor-bids/:id/opening/countersign": {
+    access: "tenant",
+    tag: "procurement",
+    summary: "Countersign a pending opening in the countersigner's own session (opener B); opens the bid",
+    roles: [Role.PRESIDENTE_CONSEJO, Role.SECRETARIO_CONSEJO],
+    body: vendorBidOpeningCountersignBodySchema,
+    response: vendorBidOpenedSchema,
+  },
+  "GET /v1/vendor-bids": {
+    access: "tenant",
+    tag: "procurement",
+    summary: "List opened bids (status=opened) or pending opening approvals (status=pending_opening)",
+    roles: [Role.ADMIN_PH, Role.PRESIDENTE_CONSEJO, Role.SECRETARIO_CONSEJO, Role.ACCOUNTANT, Role.REVISOR_FISCAL],
+    response: vendorBidsListSchema,
   },
 
   // Better Auth

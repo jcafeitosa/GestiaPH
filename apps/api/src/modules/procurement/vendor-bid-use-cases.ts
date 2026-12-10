@@ -2,14 +2,18 @@
 // No HTTP here: handlers map the Result to responses. User-facing messages are es-CO; identifiers are English.
 import { randomUUID } from "node:crypto";
 import {
-  checkBidOpening,
+  isBidClosed,
+  isOpeningRole,
   checkInvitation,
   hashInvitationToken,
-  isBidClosed,
   isValidAmountMinor,
   issueInvitationToken,
+  OPENING_ROLES,
+  openingApprovalExpiry,
+  requesterRoleFor,
   sealedPayloadRefFor,
   type InvitationState,
+  type OpeningRole,
   VENDOR_ANONYMOUS_USER,
   VENDOR_COUNTRY_CODE,
   VENDOR_CURRENCY,
@@ -56,7 +60,10 @@ export const MESSAGES = {
   dualApprovalRequired: "La apertura requiere dos roles distintos del consejo y dos personas distintas.",
   bidNotFoundInCoproperty: "La propuesta no existe en esta copropiedad.",
   bidAlreadyOpened: "La propuesta ya fue abierta.",
-  idempotencyKeyConflict: "Esa clave de envío ya se usó en otra convocatoria de esta copropiedad.",
+  openingAlreadyRequested: "Ya hay una solicitud de apertura pendiente para esta propuesta.",
+  openingNotRequested: "No hay una solicitud de apertura pendiente para esta propuesta.",
+  openingApprovalExpired: "La solicitud de apertura venció. Vuelve a solicitarla.",
+  invalidOpenerRole: "El rol para abrir debe ser presidente o secretario del consejo.",
 } as const;
 
 /** Maps the persisted record to the shape the pure domain rules read (snake_case, see vendor-bid-domain.ts). */
@@ -307,53 +314,122 @@ export async function submitBid(repo: VendorBidRepository, input: SubmitBidInput
 
   if (outcome.kind === "created") return ok({ id: outcome.bidId, submittedAt: outcome.submittedAt });
   if (outcome.kind === "already_submitted") return fail(409, "already_submitted", MESSAGES.alreadySubmitted);
-  if (outcome.kind === "idempotency_key_conflict") {
-    return fail(409, "idempotency_key_conflict", MESSAGES.idempotencyKeyConflict);
-  }
   if (outcome.kind === "closed") return fail(410, "bid_closed", MESSAGES.bidClosed);
   return fail(404, "bid_not_found", MESSAGES.bidNotFound);
 }
 
-export type OpenBidInput = {
+// ---------------------------------------------------------------------------
+// Opening in two steps (D-12). A consejo member (opener A) requests the opening; the other consejo member (opener B),
+// in his own session, countersigns it. Neither step takes a second person from a request body: A's identity and role
+// come from A's session, B's from B's session. Both are checked against memberships under FOR SHARE (in the repository).
+// ---------------------------------------------------------------------------
+
+export type OpeningApprovalView = {
+  bidId: string;
+  openerRole: string;
+  requestedAt: Date;
+  expiresAt: Date;
+};
+
+export type RequestOpeningInput = {
   actor: Actor;
   copropertyId: string;
   bidId: string;
-  openerRoleA: string;
-  openerRoleB: string;
-  /** Wire names opener_user_id_a / opener_user_id_b. Must belong to two different people. */
-  openerUserIdA: string;
-  openerUserIdB: string;
+  /** Consejo roles the session holds in the active coproperty (requireTenantContext). */
+  heldRoles: readonly string[];
+  /** The role A opens with, when the session holds more than one consejo role. */
+  requestedRole?: string;
+  idempotencyKey: string | undefined | null;
   now: Date;
 };
 
 /**
- * Opens one sealed bid (RN-4, D-3). Agents get human_only_action (RN-5). Two distinct consejo roles and two
- * distinct people (user ids) are required; the same user twice is 409 dual_approval_required. The caller must be
- * one of the two openers, so a session cannot open a bid on behalf of two people it does not represent.
- * The second opener is not a session: the request names them. The repository checks, inside the opening's transaction
- * and under RLS, that both openers are members of this coproperty with their declared role (B1, spec §9). A user of
- * another coproperty, or one without the role, gets 403 forbidden_role and the bid stays sealed.
- * Opening is recorded once and emits vendor.bid.opened.v1 in the same atomic write.
+ * Step 1 (opener A). Records one pending approval for the bid (RN-4, D-12). Expires 24 h later. The Idempotency-Key is
+ * stored with the approval: the same requester repeating the same key gets the stored approval back (`replayed`); any
+ * other request while one is pending is 409 opening_already_requested. Agents never request an opening (RN-5).
  */
-export async function openBid(repo: VendorBidRepository, input: OpenBidInput): Promise<Result<OpenedBid>> {
+export async function requestBidOpening(
+  repo: VendorBidRepository,
+  input: RequestOpeningInput,
+): Promise<Result<{ approval: OpeningApprovalView; replayed: boolean }>> {
   if (input.actor.kind === "agent") return fail(403, "human_only_action", MESSAGES.humanOnlyAction);
-
-  const decision = checkBidOpening(input.openerRoleA, input.openerRoleB, input.openerUserIdA, input.openerUserIdB);
-  if (!decision.ok) {
-    return decision.error === "forbidden_role"
-      ? fail(403, "forbidden_role", MESSAGES.forbiddenRole)
-      : fail(409, "dual_approval_required", MESSAGES.dualApprovalRequired);
+  // Authorization before input validation: a caller with no consejo role gets 403, whatever the rest of the request says.
+  if (!input.heldRoles.some((role) => isOpeningRole(role))) return fail(403, "forbidden_role", MESSAGES.forbiddenRole);
+  if (!isValidIdempotencyKey(input.idempotencyKey)) {
+    return fail(400, "missing_idempotency_key", MESSAGES.missingIdempotencyKey);
   }
-  if (input.actor.userId !== input.openerUserIdA && input.actor.userId !== input.openerUserIdB) {
-    return fail(403, "forbidden_role", MESSAGES.forbiddenRole);
+  if (input.requestedRole !== undefined && !isOpeningRole(input.requestedRole)) {
+    return fail(422, "invalid_opener_role", MESSAGES.invalidOpenerRole);
   }
+  const openerRole: OpeningRole | null = requesterRoleFor(input.heldRoles, input.requestedRole);
+  if (!openerRole) return fail(403, "forbidden_role", MESSAGES.forbiddenRole);
 
+  const requestedAt = input.now;
+  const event: DomainEvent = {
+    topic: "vendor.bid.opening_requested.v1",
+    payload: {
+      event_id: randomUUID(),
+      bid_id: input.bidId,
+      coproperty_id: input.copropertyId,
+      requested_at: requestedAt.toISOString(),
+    },
+  };
   const audit: VendorAuditEntry = {
-    action: "vendor.bid.open",
+    action: "vendor.bid.open_request",
     userId: input.actor.userId,
     copropertyId: input.copropertyId,
     countryCode: VENDOR_COUNTRY_CODE,
   };
+
+  const outcome = await repo.requestOpening(
+    {
+      tenant: { copropertyId: input.copropertyId, userId: input.actor.userId },
+      bidId: input.bidId,
+      openerRole,
+      idempotencyKey: input.idempotencyKey.trim(),
+      requestedAt,
+      expiresAt: openingApprovalExpiry(requestedAt),
+    },
+    [event],
+    audit,
+  );
+
+  if (outcome.kind === "requested" || outcome.kind === "replayed") {
+    return ok({
+      approval: toApprovalView(outcome.approval),
+      replayed: outcome.kind === "replayed",
+    });
+  }
+  if (outcome.kind === "already_requested") return fail(409, "opening_already_requested", MESSAGES.openingAlreadyRequested);
+  if (outcome.kind === "opener_not_member") return fail(403, "forbidden_role", MESSAGES.forbiddenRole);
+  if (outcome.kind === "already_opened") return fail(409, "bid_already_opened", MESSAGES.bidAlreadyOpened);
+  return fail(404, "vendor_bid_not_found", MESSAGES.bidNotFoundInCoproperty);
+}
+
+export type CountersignOpeningInput = {
+  actor: Actor;
+  copropertyId: string;
+  bidId: string;
+  now: Date;
+};
+
+/**
+ * Step 2 (opener B, his own session). Completes the opening in one transaction (repository): consumes the pending
+ * approval, checks the approval has not expired, checks both openers under FOR SHARE, and records the opening with the
+ * requester's user id (from the approval) and the countersigner's (from this session). Refusals roll the transaction
+ * back, so the approval stays pending.
+ *   - same user twice, or the same role twice: 409 dual_approval_required;
+ *   - a user without a consejo role in this coproperty: 403 forbidden_role;
+ *   - no pending approval (never requested, already countersigned, unknown bid): 409 opening_not_requested;
+ *   - expired approval: 409 opening_approval_expired;
+ *   - already opened: 409 bid_already_opened.
+ */
+export async function countersignBidOpening(
+  repo: VendorBidRepository,
+  input: CountersignOpeningInput,
+): Promise<Result<OpenedBid>> {
+  if (input.actor.kind === "agent") return fail(403, "human_only_action", MESSAGES.humanOnlyAction);
+
   const event: DomainEvent = {
     topic: "vendor.bid.opened.v1",
     payload: {
@@ -363,25 +439,66 @@ export async function openBid(repo: VendorBidRepository, input: OpenBidInput): P
       opened_at: input.now.toISOString(),
     },
   };
+  const audit: VendorAuditEntry = {
+    action: "vendor.bid.open",
+    userId: input.actor.userId,
+    copropertyId: input.copropertyId,
+    countryCode: VENDOR_COUNTRY_CODE,
+  };
 
-  const outcome = await repo.openBid(
+  const outcome = await repo.countersignOpening(
     {
       tenant: { copropertyId: input.copropertyId, userId: input.actor.userId },
       bidId: input.bidId,
-      openedByRoleA: input.openerRoleA,
-      openedByRoleB: input.openerRoleB,
-      openedByUserIdA: input.openerUserIdA,
-      openedByUserIdB: input.openerUserIdB,
-      openedAt: input.now,
+      now: input.now,
     },
     [event],
     audit,
   );
 
   if (outcome.kind === "opened") return ok(toOpenedBid(outcome.bid));
+  if (outcome.kind === "not_requested") return fail(409, "opening_not_requested", MESSAGES.openingNotRequested);
+  if (outcome.kind === "expired") return fail(409, "opening_approval_expired", MESSAGES.openingApprovalExpired);
+  if (outcome.kind === "dual_approval_required") return fail(409, "dual_approval_required", MESSAGES.dualApprovalRequired);
   if (outcome.kind === "opener_not_member") return fail(403, "forbidden_role", MESSAGES.forbiddenRole);
-  if (outcome.kind === "already_opened") return fail(409, "bid_already_opened", MESSAGES.bidAlreadyOpened);
-  return fail(404, "vendor_bid_not_found", MESSAGES.bidNotFoundInCoproperty);
+  return fail(409, "bid_already_opened", MESSAGES.bidAlreadyOpened);
+}
+
+export type PendingOpeningView = OpeningApprovalView & {
+  /** True when the viewer is the one who requested it (only the countersigner can complete it). */
+  requestedByYou: boolean;
+};
+
+export type ListPendingInput = { actor: Actor; copropertyId: string; now: Date };
+
+/**
+ * Pending opening approvals of the coproperty, for the consejo roles only (D-12). Shows the bid id, the requester's role
+ * and the expiry, never an amount. The requester's user id is not returned; only whether it is the viewer.
+ */
+export async function listPendingBidOpenings(
+  repo: VendorBidRepository,
+  input: ListPendingInput,
+): Promise<Result<PendingOpeningView[]>> {
+  if (input.actor.kind === "agent" || !(OPENING_ROLES as readonly string[]).includes(input.actor.role)) {
+    return fail(403, "forbidden_role", MESSAGES.forbiddenRole);
+  }
+  const rows = await repo.listPendingOpenings(
+    { copropertyId: input.copropertyId, userId: input.actor.userId },
+    input.now,
+  );
+  return ok(
+    rows.map((row) => ({
+      bidId: row.bidId,
+      openerRole: row.openerRole,
+      requestedAt: row.requestedAt,
+      expiresAt: row.expiresAt,
+      requestedByYou: row.requestedByUserId === input.actor.userId,
+    })),
+  );
+}
+
+function toApprovalView(approval: { bidId: string; openerRole: string; requestedAt: Date; expiresAt: Date }): OpeningApprovalView {
+  return { bidId: approval.bidId, openerRole: approval.openerRole, requestedAt: approval.requestedAt, expiresAt: approval.expiresAt };
 }
 
 export type ListBidsInput = { actor: Actor; copropertyId: string };

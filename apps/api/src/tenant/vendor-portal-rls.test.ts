@@ -8,6 +8,7 @@ import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { user } from "../db/auth-schema.ts";
 import {
+  bidOpeningApprovals,
   bidOpenings,
   coproperties,
   managementCompanies,
@@ -19,7 +20,7 @@ import { ownerTx } from "./owner-write.ts";
 import { enterUserContext, withTenantContext, withUserContext } from "./rls.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
-const MIGRATED_TABLES = ["vendor_accounts", "vendor_invitations", "vendor_bids", "bid_openings"] as const;
+const MIGRATED_TABLES = ["vendor_accounts", "vendor_invitations", "vendor_bids", "bid_openings", "bid_opening_approvals"] as const;
 
 /** Error text including the driver cause, because drizzle wraps the Postgres message. */
 async function errorText(run: () => Promise<unknown>): Promise<string> {
@@ -279,6 +280,130 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
       ),
     );
     expect(sameUser).toMatch(/bid_openings_users_check/);
+  });
+
+  test("D-12: a pending approval is visible and deletable only in its own coproperty, and never updatable by the app role", async () => {
+    const bidAp = randomUUID();
+    const invitationAp = await createInvitation(coB, adminB);
+    await ownerTx(coB, (tx) =>
+      tx.insert(vendorBids).values({
+        id: bidAp,
+        copropertyId: coB,
+        invitationId: invitationAp,
+        amountMinor: 1,
+        sealedPayloadRef: `vault://m43/${bidAp}`,
+        idempotencyKey: `idem-${bidAp}`,
+        countryCode: "CO",
+      }),
+    );
+    const requestedAt = new Date();
+    await ownerTx(coB, (tx) =>
+      tx.insert(bidOpeningApprovals).values({
+        copropertyId: coB,
+        bidId: bidAp,
+        openerUserId: adminB,
+        openerRole: "presidente_consejo",
+        idempotencyKey: "open-key-rls",
+        requestedAt,
+        expiresAt: new Date(requestedAt.getTime() + 86_400_000),
+      }),
+    );
+
+    const seenByA = await withTenantContext(scopeA, (tx) =>
+      tx.select({ id: bidOpeningApprovals.id }).from(bidOpeningApprovals).where(sql`${bidOpeningApprovals.bidId} = ${bidAp}`),
+    );
+    expect(seenByA).toHaveLength(0);
+    const deletedByA = await withTenantContext(scopeA, (tx) =>
+      tx.delete(bidOpeningApprovals).where(sql`${bidOpeningApprovals.bidId} = ${bidAp}`).returning({ id: bidOpeningApprovals.id }),
+    );
+    expect(deletedByA).toHaveLength(0);
+
+    const update = await errorText(() =>
+      withTenantContext(scopeB, (tx) =>
+        tx.update(bidOpeningApprovals).set({ openerRole: "secretario_consejo" }).where(sql`${bidOpeningApprovals.bidId} = ${bidAp}`),
+      ),
+    );
+    expect(update).toMatch(/permission denied/i);
+  });
+
+  test("D-12: the approval refuses a role outside the consejo and an expiry not after its request", async () => {
+    const bidChk = randomUUID();
+    const invitationChk = await createInvitation(coB, adminB);
+    await ownerTx(coB, (tx) =>
+      tx.insert(vendorBids).values({
+        id: bidChk,
+        copropertyId: coB,
+        invitationId: invitationChk,
+        amountMinor: 1,
+        sealedPayloadRef: `vault://m43/${bidChk}`,
+        idempotencyKey: `idem-${bidChk}`,
+        countryCode: "CO",
+      }),
+    );
+    const requestedAt = new Date();
+    const badRole = await errorText(() =>
+      ownerTx(coB, (tx) =>
+        tx.insert(bidOpeningApprovals).values({
+          copropertyId: coB,
+          bidId: bidChk,
+          openerUserId: adminB,
+          openerRole: "admin_ph",
+          idempotencyKey: "open-key-chk-1",
+          requestedAt,
+          expiresAt: new Date(requestedAt.getTime() + 86_400_000),
+        }),
+      ),
+    );
+    expect(badRole).toMatch(/bid_opening_approvals_role_check/);
+
+    const badExpiry = await errorText(() =>
+      ownerTx(coB, (tx) =>
+        tx.insert(bidOpeningApprovals).values({
+          copropertyId: coB,
+          bidId: bidChk,
+          openerUserId: adminB,
+          openerRole: "presidente_consejo",
+          idempotencyKey: "open-key-chk-2",
+          requestedAt,
+          expiresAt: requestedAt,
+        }),
+      ),
+    );
+    expect(badExpiry).toMatch(/bid_opening_approvals_expiry_check/);
+  });
+
+  test("the submit Idempotency-Key is unique per invitation, not per coproperty", async () => {
+    const sharedKey = `shared-${randomUUID()}`;
+    const invitationOne = await createInvitation(coB, adminB);
+    const invitationTwo = await createInvitation(coB, adminB);
+    const bidOne = randomUUID();
+    await ownerTx(coB, (tx) =>
+      tx.insert(vendorBids).values({
+        id: bidOne,
+        copropertyId: coB,
+        invitationId: invitationOne,
+        amountMinor: 1,
+        sealedPayloadRef: `vault://m43/${bidOne}`,
+        idempotencyKey: sharedKey,
+        countryCode: "CO",
+      }),
+    );
+    // The same key on another invitation of the same coproperty is allowed (the key is scoped to its link).
+    const bidTwo = randomUUID();
+    const otherInvitation = await errorText(() =>
+      ownerTx(coB, (tx) =>
+        tx.insert(vendorBids).values({
+          id: bidTwo,
+          copropertyId: coB,
+          invitationId: invitationTwo,
+          amountMinor: 1,
+          sealedPayloadRef: `vault://m43/${bidTwo}`,
+          idempotencyKey: sharedKey,
+          countryCode: "CO",
+        }),
+      ),
+    );
+    expect(otherInvitation).toBe("");
   });
 
   test("the app role cannot update or delete a bid, even one it can see", async () => {

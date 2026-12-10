@@ -1,5 +1,5 @@
 {
-  "id": "44a1b397-6483-46be-a79d-df1a7f905167",
+  "id": "d7663cb1-4749-4f55-961c-97da00249e57",
   "prevId": "287650df-031a-4d39-bb2d-3e90ce8ec3c1",
   "version": "7",
   "dialect": "postgresql",
@@ -108,7 +108,7 @@
       "checkConstraints": {
         "access_audit_log_action_check": {
           "name": "access_audit_log_action_check",
-          "value": "\"access_audit_log\".\"action\" in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open')"
+          "value": "\"access_audit_log\".\"action\" in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open')"
         }
       },
       "isRLSEnabled": true
@@ -302,6 +302,139 @@
         }
       },
       "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.bid_opening_approvals": {
+      "name": "bid_opening_approvals",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bid_id": {
+          "name": "bid_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opener_user_id": {
+          "name": "opener_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opener_role": {
+          "name": "opener_role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requested_at": {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "bid_opening_approvals_coproperty_id_coproperties_id_fk": {
+          "name": "bid_opening_approvals_coproperty_id_coproperties_id_fk",
+          "tableFrom": "bid_opening_approvals",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "bid_opening_approvals_opener_user_id_user_id_fk": {
+          "name": "bid_opening_approvals_opener_user_id_user_id_fk",
+          "tableFrom": "bid_opening_approvals",
+          "tableTo": "user",
+          "columnsFrom": [
+            "opener_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bid_opening_approvals_bid_same_coproperty_fk": {
+          "name": "bid_opening_approvals_bid_same_coproperty_fk",
+          "tableFrom": "bid_opening_approvals",
+          "tableTo": "vendor_bids",
+          "columnsFrom": [
+            "bid_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "bid_opening_approvals_bid_unique": {
+          "name": "bid_opening_approvals_bid_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "bid_id"
+          ]
+        }
+      },
+      "policies": {
+        "bid_opening_approvals_tenant_isolation": {
+          "name": "bid_opening_approvals_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"bid_opening_approvals\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"bid_opening_approvals\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "bid_opening_approvals_role_check": {
+          "name": "bid_opening_approvals_role_check",
+          "value": "\"bid_opening_approvals\".\"opener_role\" in ('presidente_consejo', 'secretario_consejo')"
+        },
+        "bid_opening_approvals_expiry_check": {
+          "name": "bid_opening_approvals_expiry_check",
+          "value": "\"bid_opening_approvals\".\"expires_at\" > \"bid_opening_approvals\".\"requested_at\""
+        }
+      },
       "isRLSEnabled": true
     },
     "public.bid_openings": {
@@ -4141,7 +4274,7 @@
           "name": "vendor_bids_idempotency_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "coproperty_id",
+            "invitation_id",
             "idempotency_key"
           ]
         }
