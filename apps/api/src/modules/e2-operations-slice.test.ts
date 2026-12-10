@@ -7,7 +7,7 @@ import {
   DEV_USER_ZETA,
   resetDevTenantStore,
 } from "../tenant/dev-store.ts";
-import { resetOperationsFixtures } from "./operations/store.ts";
+import { resetOperationsFixtures, SEED_RESERVATION_START } from "./operations/store.ts";
 
 // Queries Postgres: runs only when TEST_DATABASE_URL is set (the tenant-rls CI job sets it).
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
@@ -55,8 +55,9 @@ describe.skipIf(!DB_TESTS)("E2 operations slice (M7, M11, M21, PQRS routing)", (
         body: JSON.stringify({
           area_id: "area-bbq",
           unit_id: "1501",
-          starts_at: "2025-12-15T19:00:00.000Z",
-          ends_at: "2025-12-15T21:00:00.000Z",
+          // Overlaps the seeded reservation (18:00-22:00 UTC, 7 days ahead).
+          starts_at: new Date(SEED_RESERVATION_START.getTime() + 3_600_000).toISOString(),
+          ends_at: new Date(SEED_RESERVATION_START.getTime() + 3 * 3_600_000).toISOString(),
           guest_count: 4,
         }),
       }),

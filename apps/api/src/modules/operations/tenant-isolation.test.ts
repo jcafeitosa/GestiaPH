@@ -50,8 +50,9 @@ async function createReservationUnderA(): Promise<string> {
   const result = await createReservation(ctxA, {
     area_id: "area-bbq",
     unit_id: "1204",
-    starts_at: "2026-12-20T10:00:00.000Z",
-    ends_at: "2026-12-20T12:00:00.000Z",
+    // Relative to now so the RN-9 window (24 h to 90 days) never turns this test into a time bomb.
+    starts_at: new Date(Date.now() + 10 * 86_400_000).toISOString(),
+    ends_at: new Date(Date.now() + 10 * 86_400_000 + 2 * 3_600_000).toISOString(),
     guest_count: 2,
   });
   if (!result.ok) throw new Error(`reservation not created: ${result.code}`);

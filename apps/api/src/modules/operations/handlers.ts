@@ -12,6 +12,7 @@ import {
   getPqrs,
   createReservation,
   createSecurityIncident,
+  transitionReservation,
   listCommonAreas,
   listObligations,
   listParcels,
@@ -304,14 +305,61 @@ export async function handleCreateReservation(
       overlap: "Este horario ya no está disponible.",
       capacity: "El número de invitados supera el aforo de la zona.",
       unknown_area: "Zona común no encontrada.",
+      too_long: "La reserva supera la duración máxima de la zona.",
+      too_soon: "La reserva debe hacerse con al menos 24 horas de anticipación.",
+      too_far: "La reserva no puede hacerse con más de 90 días de anticipación.",
+      active_limit: "La unidad ya tiene el máximo de reservas activas.",
     };
+    const status = result.code === "invalid_range" || result.code.startsWith("too_") ? 400 : 409;
     return Response.json(
       { error: result.code, message: messages[result.code] },
-      { status: result.code === "invalid_range" ? 400 : 409 },
+      { status },
     );
   }
 
   return Response.json({ reservation: result.reservation }, { status: 201 });
+}
+
+// M7 RN-4b / RN-5: approve, reject and cancel. Only ADMIN_PH approves or rejects. Cancelling by the holder
+// needs the user-to-unit link from M1, so until then only the admin can cancel (no cross-unit access).
+const RESERVATION_ACTION_ROLES: string[] = [Role.ADMIN_PH];
+
+async function handleReservationAction(
+  request: Request,
+  id: string,
+  to: "confirmed" | "rejected" | "cancelled",
+): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  if (!ctxOrErr.roles.some((r) => RESERVATION_ACTION_ROLES.includes(r))) {
+    return errorResponse("forbiddenRole");
+  }
+
+  const result = await transitionReservation(ctxOrErr, id, to, "admin");
+  if (!result.ok) {
+    if (result.code === "not_found") {
+      return Response.json({ error: "not_found", message: "Reserva no encontrada." }, { status: 404 });
+    }
+    if (result.code === "forbidden") return errorResponse("forbiddenRole");
+    return Response.json(
+      { error: "invalid_transition", message: "La reserva no puede cambiar a ese estado." },
+      { status: 409 },
+    );
+  }
+  return Response.json({ reservation: result.reservation });
+}
+
+export function handleApproveReservation(request: Request, id: string): Promise<Response> {
+  return handleReservationAction(request, id, "confirmed");
+}
+
+export function handleRejectReservation(request: Request, id: string): Promise<Response> {
+  return handleReservationAction(request, id, "rejected");
+}
+
+export function handleCancelReservation(request: Request, id: string): Promise<Response> {
+  return handleReservationAction(request, id, "cancelled");
 }
 
 export async function handleListWorkTasks(

@@ -15,6 +15,15 @@ import { DEV_COPROPERTY_A, DEV_COPROPERTY_B } from "../../tenant/dev-store.ts";
 import { enterOwnerTenantScope, withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { canTransitionPqrs, type PqrsStatus } from "./pqrs-status.ts";
+import {
+  checkActiveLimit,
+  checkAnticipation,
+  checkDuration,
+  checkTransition,
+  initialStatus,
+  type ReservationActor,
+  type ReservationStatus,
+} from "./reservation-policy.ts";
 
 export type ObligationRecord = {
   id: string;
@@ -109,7 +118,22 @@ export type ReservationCreateInput = {
 
 export type ReservationCreateResult =
   | { ok: true; reservation: Reservation }
-  | { ok: false; code: "invalid_range" | "overlap" | "capacity" | "unknown_area" };
+  | {
+      ok: false;
+      code:
+        | "invalid_range"
+        | "too_long"
+        | "too_soon"
+        | "too_far"
+        | "overlap"
+        | "capacity"
+        | "active_limit"
+        | "unknown_area";
+    };
+
+export type ReservationTransitionResult =
+  | { ok: true; reservation: Reservation }
+  | { ok: false; code: "not_found" | "invalid_transition" | "forbidden" };
 
 const iso = (d: Date): string => d.toISOString();
 
@@ -308,6 +332,7 @@ export function listReservations(ctx: TenantContext): Promise<Reservation[]> {
 export function createReservation(
   ctx: TenantContext,
   input: ReservationCreateInput,
+  now: Date = new Date(),
 ): Promise<ReservationCreateResult> {
   const startsAt = new Date(input.starts_at);
   const endsAt = new Date(input.ends_at);
@@ -317,6 +342,14 @@ export function createReservation(
     startsAt >= endsAt
   ) {
     return Promise.resolve({ ok: false, code: "invalid_range" });
+  }
+  // M7 rules that need no database: duration cap (D-4) and anticipation window (RN-9).
+  const window = { startsAt, endsAt };
+  const duration = checkDuration(window);
+  if (!duration.ok) return Promise.resolve({ ok: false, code: "too_long" });
+  const anticipation = checkAnticipation(window, now);
+  if (!anticipation.ok) {
+    return Promise.resolve({ ok: false, code: anticipation.code === "too_soon" ? "too_soon" : "too_far" });
   }
 
   return withTenantContext(ctx, async (tx): Promise<ReservationCreateResult> => {
@@ -345,6 +378,25 @@ export function createReservation(
       .limit(1);
     if (conflict) return { ok: false, code: "overlap" };
 
+    // D-2: the unit lock serialises concurrent requests of one unit across areas, before the count.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`reservation-unit:${ctx.copropertyId}:${input.unit_id}`}, 0))`,
+    );
+    const [{ active = 0 } = {}] = await tx
+      .select({ active: sql<number>`count(*)::int` })
+      .from(reservation)
+      .where(
+        and(
+          eq(reservation.copropertyId, ctx.copropertyId),
+          eq(reservation.unitId, input.unit_id),
+          notInArray(reservation.status, ["cancelled", "rejected"]),
+          // Only reservations that have not ended count as active (D-2); past ones do not hold a slot.
+          gt(reservation.endsAt, now),
+        ),
+      );
+    const limit = checkActiveLimit(Number(active));
+    if (!limit.ok) return { ok: false, code: "active_limit" };
+
     const [row] = await tx
       .insert(reservation)
       .values({
@@ -354,13 +406,52 @@ export function createReservation(
         startsAt,
         endsAt,
         guestCount: input.guest_count,
-        status: area.approvalMode === "auto" ? "confirmed" : "pending",
+        status: initialStatus(area.approvalMode === "auto" ? "auto" : "manual"),
       })
       .returning();
     if (!row) throw new Error("insert returned no row");
     return { ok: true, reservation: toReservation(row) };
   });
 }
+
+/**
+ * Moves a reservation through checkTransition (RN-4b, RN-5). The update is guarded by the status that was read,
+ * so two admins cannot both confirm, or confirm and cancel, the same reservation.
+ */
+export function transitionReservation(
+  ctx: TenantContext,
+  id: string,
+  to: ReservationStatus,
+  actor: ReservationActor,
+): Promise<ReservationTransitionResult> {
+  return withTenantContext(ctx, async (tx): Promise<ReservationTransitionResult> => {
+    const [row] = await tx
+      .select()
+      .from(reservation)
+      .where(and(eq(reservation.copropertyId, ctx.copropertyId), eq(reservation.id, id)));
+    if (!row) return { ok: false, code: "not_found" };
+    const check = checkTransition(row.status as ReservationStatus, to, actor);
+    if (!check.ok) {
+      return { ok: false, code: check.code === "forbidden" ? "forbidden" : "invalid_transition" };
+    }
+    const [updated] = await tx
+      .update(reservation)
+      .set({ status: to })
+      .where(
+        and(
+          eq(reservation.copropertyId, ctx.copropertyId),
+          eq(reservation.id, id),
+          // Optimistic guard: the app role has no row lock (only UPDATE(status)), so a concurrent change
+          // that already moved the row makes this update touch nothing.
+          eq(reservation.status, row.status),
+        ),
+      )
+      .returning();
+    if (!updated) return { ok: false, code: "invalid_transition" };
+    return { ok: true, reservation: toReservation(updated) };
+  });
+}
+
 
 export function listWorkTasks(ctx: TenantContext): Promise<WorkTask[]> {
   return withTenantContext(ctx, async (tx) =>
@@ -446,6 +537,14 @@ export function listParcels(ctx: TenantContext): Promise<ParcelPending[]> {
 }
 
 /** Dev fixture rows for one coproperty. Idempotent: existing ids are left as they are. */
+// The seeded reservation sits 7 days after load, 18:00 UTC, so it is always inside the RN-9 window and
+// tests can overlap it without depending on the calendar date.
+export const SEED_RESERVATION_START = (() => {
+  const d = new Date();
+  d.setUTCHours(18, 0, 0, 0);
+  return new Date(d.getTime() + 7 * 86_400_000);
+})();
+
 export async function seedOperationsFixtures(tx: DbTx, copropertyId: string): Promise<void> {
   await enterOwnerTenantScope(tx, copropertyId);
   await tx
@@ -482,8 +581,8 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string): Pr
       copropertyId,
       areaId: "area-bbq",
       unitId: "1204",
-      startsAt: new Date("2025-12-15T18:00:00.000Z"),
-      endsAt: new Date("2025-12-15T22:00:00.000Z"),
+      startsAt: SEED_RESERVATION_START,
+      endsAt: new Date(SEED_RESERVATION_START.getTime() + 4 * 3_600_000),
       guestCount: 8,
       status: "confirmed",
     })
