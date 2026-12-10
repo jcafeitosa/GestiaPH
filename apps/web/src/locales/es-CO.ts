@@ -13,6 +13,7 @@ export const esCO = {
     themeSystem: "Sistema",
     themeLight: "Claro",
     themeDark: "Oscuro",
+    themeCycle: "Cambiar a",
     signIn: "Iniciar sesión",
     email: "Correo electrónico",
     password: "Contraseña",
