@@ -18,7 +18,7 @@ Este ADR complementa o ADR-026 (runtime do fork e paridade, PRs #113 e #120) e f
 
 ### 1. Fronteira de dados
 - **Opções:** (a) fork lê o banco da plataforma; (b) réplica de leitura; (c) só API e MCP públicos de `apps/api`.
-- **Proposta:** (c). O fork só chama a API pública e o MCP. O banco do fork guarda só estado de agente, com `org_id` em toda tabela. Cache de dado PH é efêmero, com TTL. O banco do fork fica fora do RLS e da retenção da plataforma, então precisa de política própria de retenção e de direitos do titular.
+- **Proposta:** (c). O fork só chama a API pública e o MCP. O banco do fork guarda só estado de agente: uma instância de banco por organização, e `org_id` mantido em toda tabela como defesa em profundidade (as duas coisas não se contradizem: a instância isola, o `org_id` protege contra erro de roteamento). Cache de dado PH é efêmero, com TTL. O banco do fork fica fora do RLS e da retenção da plataforma, então precisa de política própria de retenção e de direitos do titular.
 
 ### 2. SSO com Better Auth
 - **Opções:** cookie compartilhado; token exchange; OIDC completo.
@@ -35,10 +35,22 @@ Este ADR complementa o ADR-026 (runtime do fork e paridade, PRs #113 e #120) e f
 - **Proposta:** iframe sandboxed em subdomínio dedicado (`agents.gestiaph.co`), com `postMessage` tipado e `frame-src`/`frame-ancestors` ajustados. Module federation e proxy quebram o isolamento de origem.
 
 ### 5. Ordem das fatias
-S0 ADRs e emendas, S1 runtime em contêiner, S2 SSO, S3 API pública para o fork, S4 NATS (em paralelo a S3), S5 eventos, S6 iframe, S7 desktop, S8 hardening e jurídico. Caminho crítico: S0 → S1 → S2 → S3 → S5.
+S0 ADRs e emendas, S1b plataforma de execução, cofre de segredos e staging (SRE), S1 runtime em contêiner, S2 SSO, S3 API pública para o fork, fatia vertical somente leitura, S4 NATS (só depois da S1b), S5 eventos, S6 iframe, S7 desktop, S8 hardening e jurídico. Caminho crítico: S0 → S1b → S1 → S2 → S3 → leitura → S5.
 
 ### 6. Estratégia de testes
 Matriz cross-org bloqueante em CI (API, NATS e banco do fork); testes de contrato com Zod para cada evento e rota; E2E com Playwright (iframe, OIDC, desktop); verificação de segredos na imagem.
+
+## Ajustes aprovados pelo CEO e pareceres (2026-12-10)
+
+**CEO (a partir do SRE):**
+- A instância por organização é sob demanda, com hibernação, limites por instância e teto de custo de LLM por organização.
+- A S1b (plataforma de execução, cofre de segredos e staging) fica antes da S1, sob responsabilidade do SRE. O orquestrador é decidido pelo SRE em ADR próprio, que fecha também o ADR-029.
+
+**SRE:** runtime não divide host nem rede com API e banco; ciclo de vida do volume (criptografia por organização, backup e restore, exclusão por Ley 1581, nunca apagar sem aprovação); NATS por account exige modo operator/JWT com resolver completo, provisionamento automatizado, custódia de chaves, limites por account, cluster de 3 nós, backup de JetStream e host no ADR-029. O agent-runtime entra no pipeline de publicação do PR #213.
+
+**CPO:** (1) matriz de paridade (funcionalidade do fork, equivalente, teste) como gate da S1 e da S7; (2) jornadas por ator com critério de aceite, login único sem segunda tela no iframe ou no desktop, tema e español no iframe; o agente da administradora lê de forma agregada entre copropiedades e age sempre dentro de uma copropiedad; (3) uma fatia vertical somente leitura entre S3 e S5, e o núcleo de R5 e R6 antes de qualquer escrita por agente (agentes somente leitura até lá); (4) plano comercial e teto de custo de LLM por organização antes da S6; (5) o ID M64 colide com o "M64" citado na spec do M65, fixar no catálogo; (6) emendas da S0 registradas como [DECIDIDO-CEO 2026-12-10, revogável].
+
+**CISO:** (1) definir "organização" (administradora versus copropiedad) antes da S2, e a API com RLS impõe o escopo, nunca o fork; (2) token OIDC curto (5 a 10 min), PKCE, `aud` restrito, sem refresh para o agente, downscoping, claims `act` e `mandate_id`, kill switch; (3) o relay do outbox não tem credencial global, usa uma por account; (4) iframe com cookies host-only, sandbox mínimo, `frame-ancestors` e `frame-src` exatos, `postMessage` com origem checada e sem token; (5) Computer Use desligado por construção, com asserção no boot e teste de CI, contêiner sem privilégios e egress por allowlist. Gate G-OPENBOT-SEC por fatia (S1, S2, S4/S5, S6, S8). Sem bloqueio para S0 e S1 além de C18, C19, C21 e C4.
 
 ## Riscos que bloqueiam a execução (do crítico)
 
