@@ -332,3 +332,33 @@ nav {
   font-size: var(--text-lg);
   max-width: 40rem;
 }
+
+/* Public access pages (login, sign-up): one column, tokens from :root above. */
+.auth-page { max-width: 24rem; margin: 2.5rem auto; padding: 0 1rem; }
+.auth-form { display: grid; gap: 1rem; margin-top: 1.25rem; }
+.auth-field { display: grid; gap: 0.35rem; }
+.auth-field input { font: inherit; color: CanvasText; background: Canvas; }
+.auth-page .meta { margin-top: 1rem; }
+
+/* Project tokens used by the UI primitives, then shadcn semantic tokens mapped onto them.
+   --border already exists above (color-mix of CanvasText); nothing here redefines it. */
+:root {
+  --bg: Canvas;
+  --text: CanvasText;
+  --line: var(--border);
+  --surface-ink: color-mix(in srgb, CanvasText 70%, transparent);
+  --muted-ink: var(--surface-ink);
+  --brand: light-dark(#1f4e79, #8db8e3);
+  --background: var(--bg);
+  --foreground: var(--text);
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --primary: var(--brand);
+  --primary-foreground: var(--bg);
+  --muted: var(--surface);
+  --muted-foreground: var(--muted-ink);
+  --accent-foreground: var(--text);
+  --input: var(--border);
+  --ring: var(--brand);
+  --radius: 0.5rem;
+}
