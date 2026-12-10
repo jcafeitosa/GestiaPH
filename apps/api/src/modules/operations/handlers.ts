@@ -29,8 +29,10 @@ import {
   canPreAuthorize,
   canRegisterEntry,
   checkClientEventId,
+  checkWalkInFields,
   checkWalkInIdentity,
 } from "./visitor-policy.ts";
+import { normalizeManualDocumentNumber } from "@gestiaph/contracts/id-document";
 import {
   normalizePqrsTypeCode,
   routeForPqrsType,
@@ -574,6 +576,8 @@ const VISITOR_IDENTITY_MESSAGES: Record<string, string> = {
   name_required: "El nombre del visitante es obligatorio.",
   document_required: "El documento del visitante es obligatorio.",
   invalid_client_event_id: "El identificador del evento no es válido.",
+  invalid_field: "La solicitud contiene campos no permitidos.",
+  invalid_document_number: "El número de documento no tiene un formato válido.",
 };
 
 /**
@@ -594,9 +598,19 @@ export async function handleRegisterVisit(request: Request): Promise<Response> {
       { status: 400 },
     );
   }
-  if (typeof body !== "object" || body === null) {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
     return Response.json(
       { error: "invalid_payload", message: "Cuerpo JSON inválido." },
+      { status: 400 },
+    );
+  }
+
+  // Strict schema first (CISO review P1): any key outside the allow-list is refused before anything else runs.
+  // The answer names no key and no value, so a raw scan sent by mistake is never echoed.
+  const fields = checkWalkInFields(body as Record<string, unknown>);
+  if (!fields.ok) {
+    return Response.json(
+      { error: "invalid_field", message: VISITOR_IDENTITY_MESSAGES.invalid_field },
       { status: 400 },
     );
   }
@@ -640,6 +654,13 @@ export async function handleRegisterVisit(request: Request): Promise<Response> {
         error: identity.code,
         message: VISITOR_IDENTITY_MESSAGES[identity.code] ?? "Datos del visitante inválidos.",
       },
+      { status: 400 },
+    );
+  }
+  // Typed by hand: format only (same rule as the scan parser). The number is not stored by this route yet.
+  if (normalizeManualDocumentNumber(body.document_number) === null) {
+    return Response.json(
+      { error: "invalid_document_number", message: VISITOR_IDENTITY_MESSAGES.invalid_document_number },
       { status: 400 },
     );
   }

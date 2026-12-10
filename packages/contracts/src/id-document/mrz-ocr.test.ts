@@ -5,6 +5,7 @@ import { mrzCandidatesFromOcr, correctNumericFields } from "./mrz-ocr.ts";
 
 // All fixtures are synthetic: fake names ("PRUEBA", "ANA") and fake document numbers. No real personal data.
 const OPTIONS: ParseOptions = { now: new Date(Date.UTC(2030, 5, 1)) };
+const WITH_BIRTH: ParseOptions = { now: new Date(Date.UTC(2030, 5, 1)), includeBirthDate: true }; // opt-in
 
 type Td1Input = { doc?: string; birth?: string; expiry?: string; sex?: string; surnames?: string; givenNames?: string };
 
@@ -31,7 +32,7 @@ function replaceAt(line: string, index: number, char: string): string {
 
 describe("MRZ OCR: clean input", () => {
   test("a clean OCR text gives the same record as the parser", () => {
-    const result = parseMrzOcrText(joinLines(td1()), OPTIONS);
+    const result = parseMrzOcrText(joinLines(td1()), WITH_BIRTH);
     expect(result).toEqual({
       ok: true,
       record: {
@@ -75,7 +76,7 @@ describe("MRZ OCR: confusions in numeric fields are corrected", () => {
     const ocrUpper = replaceAt(replaceAt(l1, 6, "O"), 8, "O");
     // Birth "950812" sits at 0-5: index 2 is '0', 3 is '8', 4 is '1'. Expiry "350101" sits at 8-13: 9 is '5', 11 is '1'.
     const ocrMiddle = replaceAt(replaceAt(replaceAt(replaceAt(replaceAt(l2, 2, "O"), 3, "B"), 4, "I"), 9, "S"), 11, "I");
-    const result = parseMrzOcrText(joinLines([ocrUpper, ocrMiddle, l3]), OPTIONS);
+    const result = parseMrzOcrText(joinLines([ocrUpper, ocrMiddle, l3]), WITH_BIRTH);
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.record.documentNumber).toBe("10203040");
     if (result.ok) expect(result.record.birthDate).toBe("1995-08-12");

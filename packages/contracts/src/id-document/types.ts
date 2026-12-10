@@ -24,8 +24,24 @@ export type IdDocumentResult =
 export type ParseOptions = {
   /** Injected clock. Needed only to resolve the 2-digit year of an MRZ birth date. */
   now: Date;
-  /** Defaults to true. When false the `birthDate` key is absent from the record. */
+  /**
+   * Opt-in. Defaults to false: the `birthDate` key is absent from the record unless the caller passes true.
+   * The front desk does not need the birth date (CISO review, P1 rule 3; M3 RN-11 is open).
+   */
   includeBirthDate?: boolean;
+};
+
+/**
+ * Minimal body of a walk-in registration (POST /v1/porteria/visits). The device sends only these fields; the API
+ * rejects any other key with `invalid_field`. The offline queue (US-10, not built yet) must store only this shape.
+ */
+export type WalkInVisitorInput = {
+  document_type?: "CC";
+  document_number: string;
+  visitor_name: string;
+  client_event_id?: string;
+  kind?: "walk_in";
+  reason?: string;
 };
 
 /** Internal result of a format-specific parser. Never leaves this module tree except through index.ts. */
