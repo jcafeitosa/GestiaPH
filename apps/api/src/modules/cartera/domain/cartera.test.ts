@@ -2,12 +2,11 @@ import { describe, expect, test } from "bun:test";
 import {
   agingStatus,
   allocatePayment,
-  assertReversalReason,
   CARTERA_STATUS,
-  canApplyWompiTransaction,
   CarteraRuleError,
   daysPastDue,
-  wompiEffect,
+  planReversal,
+  canApplySettledPayment,
   type OpenCharge,
 } from "./cartera.ts";
 
@@ -21,6 +20,13 @@ describe("daysPastDue", () => {
   test("rejects malformed dates", () => {
     expect(() => daysPastDue("2026-1-1", "2026-12-10")).toThrow(CarteraRuleError);
   });
+
+  test("rejects calendar-invalid dates instead of rolling them over", () => {
+    expect(() => daysPastDue("2026-02-31", "2026-12-10")).toThrow(CarteraRuleError);
+    expect(() => daysPastDue("2026-13-01", "2026-12-10")).toThrow(CarteraRuleError);
+    expect(() => daysPastDue("2025-02-29", "2026-12-10")).toThrow(CarteraRuleError);
+    expect(daysPastDue("2028-02-29", "2028-03-01")).toBe(1);
+  });
 });
 
 describe("agingStatus (D-2 default bands)", () => {
@@ -29,7 +35,7 @@ describe("agingStatus (D-2 default bands)", () => {
     expect(agingStatus(0)).toBe(CARTERA_STATUS.AL_DIA);
   });
 
-  test("31 days is mora_31_60, not mora_1_30 (dashboard bands)", () => {
+  test("bands follow 1-30 / 31-60 / 61-90", () => {
     expect(agingStatus(1)).toBe(CARTERA_STATUS.MORA_1_30);
     expect(agingStatus(30)).toBe(CARTERA_STATUS.MORA_1_30);
     expect(agingStatus(31)).toBe(CARTERA_STATUS.MORA_31_60);
@@ -82,9 +88,15 @@ describe("allocatePayment (D-1 default: antigüedad)", () => {
     ]);
   });
 
-  test("rejects zero, negative and fractional-looking amounts", () => {
+  test("rejects zero and negative amounts", () => {
     expect(() => allocatePayment(0n, charges)).toThrow(CarteraRuleError);
     expect(() => allocatePayment(-1n, charges)).toThrow(CarteraRuleError);
+  });
+
+  test("rejects a JS number where minor-unit bigint is required", () => {
+    expect(() => allocatePayment(100 as unknown as bigint, charges)).toThrow(CarteraRuleError);
+    const bad = [{ id: "x", dueDate: "2026-01-01", kind: "ordinaria", outstanding: 5 }];
+    expect(() => allocatePayment(1n, bad as unknown as OpenCharge[])).toThrow(CarteraRuleError);
   });
 
   test("rejects a charge with no outstanding balance", () => {
@@ -93,36 +105,63 @@ describe("allocatePayment (D-1 default: antigüedad)", () => {
     ).toThrow(CarteraRuleError);
   });
 
+  test("rejects duplicate charge ids", () => {
+    const dup: OpenCharge[] = [
+      { id: "x", dueDate: "2026-01-01", kind: "ordinaria", outstanding: 1n },
+      { id: "x", dueDate: "2026-02-01", kind: "ordinaria", outstanding: 1n },
+    ];
+    expect(() => allocatePayment(1n, dup)).toThrow(CarteraRuleError);
+  });
+
+  test("rejects invalid due dates", () => {
+    const bad: OpenCharge[] = [
+      { id: "x", dueDate: "2026-02-31", kind: "ordinaria", outstanding: 1n },
+    ];
+    expect(() => allocatePayment(1n, bad)).toThrow(CarteraRuleError);
+  });
+
   test("is deterministic regardless of input order", () => {
     const reversed = [...charges].reverse();
     expect(allocatePayment(700_000n, reversed)).toEqual(allocatePayment(700_000n, charges));
   });
 });
 
-describe("Wompi rules (RN-1, RN-2)", () => {
-  test("only APPROVED moves money", () => {
-    expect(wompiEffect("APPROVED")).toBe("apply");
-    expect(wompiEffect("DECLINED")).toBe("record_only");
-    expect(wompiEffect("VOIDED")).toBe("record_only");
-    expect(wompiEffect("ERROR")).toBe("record_only");
-    expect(wompiEffect("PENDING")).toBe("wait");
-  });
-
-  test("unknown status fails closed", () => {
-    expect(() => wompiEffect("SOMETHING" as never)).toThrow(CarteraRuleError);
-  });
-
-  test("a transaction already applied is never applied again", () => {
-    expect(canApplyWompiTransaction("APPROVED", false)).toBe(true);
-    expect(canApplyWompiTransaction("APPROVED", true)).toBe(false);
-    expect(canApplyWompiTransaction("DECLINED", false)).toBe(false);
+describe("canApplySettledPayment (RN-1)", () => {
+  test("applies a settled payment once", () => {
+    expect(canApplySettledPayment({ settled: true, alreadyApplied: false })).toBe(true);
+    expect(canApplySettledPayment({ settled: true, alreadyApplied: true })).toBe(false);
+    expect(canApplySettledPayment({ settled: false, alreadyApplied: false })).toBe(false);
   });
 });
 
-describe("assertReversalReason (RN-3)", () => {
-  test("requires a non-empty reason and trims it", () => {
-    expect(assertReversalReason("  pago duplicado  ")).toBe("pago duplicado");
-    expect(() => assertReversalReason("   ")).toThrow(CarteraRuleError);
-    expect(() => assertReversalReason("")).toThrow(CarteraRuleError);
+describe("planReversal (RN-3)", () => {
+  const base = {
+    originalAmount: 100_000n,
+    alreadyReversed: 0n,
+    requested: 40_000n,
+    reason: "  pago duplicado  ",
+    actorUserId: "user-1",
+  };
+
+  test("returns the trimmed reason and amount when valid", () => {
+    expect(planReversal(base)).toEqual({ reason: "pago duplicado", amount: 40_000n });
+  });
+
+  test("requires a non-empty reason and an actor", () => {
+    expect(() => planReversal({ ...base, reason: "   " })).toThrow(CarteraRuleError);
+    expect(() => planReversal({ ...base, actorUserId: "" })).toThrow(CarteraRuleError);
+  });
+
+  test("cannot exceed what is still reversible", () => {
+    expect(() => planReversal({ ...base, requested: 60_001n, alreadyReversed: 40_000n })).toThrow(
+      CarteraRuleError,
+    );
+    expect(planReversal({ ...base, requested: 60_000n, alreadyReversed: 40_000n }).amount).toBe(
+      60_000n,
+    );
+  });
+
+  test("rejects non-positive requested amounts", () => {
+    expect(() => planReversal({ ...base, requested: 0n })).toThrow(CarteraRuleError);
   });
 });
