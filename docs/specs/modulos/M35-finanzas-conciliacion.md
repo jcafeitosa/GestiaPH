@@ -204,7 +204,7 @@ Decisões (D-n):
 | D-2 | Piloto bancário com banco real antes de GA (G-FIN-RECON) | critico L45 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): piloto com banco real antes do GA (G-FIN-RECON): conciliação sem banco real não prova o fluxo |
 | D-3 | Ordem de bancos no piloto (BCOL, DAV, BBOG) | critico L46; integracion-bancos-colombia-top3-mcp.md | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): BCOL primeiro, depois DAV e BBOG; ordem a confirmar com dado de mercado: ordem de piloto operacional |
 | D-4 | Reabertura de período exige papel distinto do que fechou | M35 RN-6; mapa C-8 | aceita (proposta de regra de segregação) |
-| D-5 | Titular da conta Wompi: NIT da copropiedad ou conta da administradora | mapa C-4 (M9 x M31) | `pendente CEO` (sinalizado ao dono; recomendação do coordenador: titular da conta Wompi é a copropiedade (NIT do conjunto)) |
+| D-5 | Titular da conta Wompi: NIT da copropiedad ou conta da administradora | mapa C-4 (M9 x M31) | `aceita` (decidida pelo coordenador, por delegação do dono, 2026-12-10): titular da conta Wompi é a copropiedade (NIT do conjunto); aspectos fiscais e contratuais sujeitos à revisão do asesor |
 | D-6 | Retirar `month-close` de fixture antes de GA | dev-fixtures.ts:164-171; handlers.ts:32-39 | aceita (requisito de GA) |
 | D-7 | Pagamentos salientes (saída de dinheiro) fora do sistema | G-BANK-MCP; RN-9 | pendente CEO (dono CEO + CFO) |
 | D-8 | Inversão de carteira e produtos financeiros fora do sistema | seção 1 e 14 | pendente CEO (dono CEO + CFO) |
