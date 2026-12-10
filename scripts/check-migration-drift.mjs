@@ -4,7 +4,7 @@
 // files do not describe schema.ts. Generation writes into the working tree, so the directory is restored
 // to its previous contents before the script exits, whatever the result.
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -15,10 +15,11 @@ const migrationsDir = join(apiDir, "db/migrations");
 function readTree(dir) {
   const files = new Map();
   const walk = (d) => {
-    for (const name of readdirSync(d)) {
-      const p = join(d, name);
-      if (statSync(p).isDirectory()) walk(p);
-      else files.set(p, readFileSync(p, "utf8"));
+    // Dirent types come from the directory listing, so there is no stat-then-read window.
+    for (const entry of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, entry.name);
+      if (entry.isDirectory()) walk(p);
+      else if (entry.isFile()) files.set(p, readFileSync(p, "utf8"));
     }
   };
   walk(dir);
