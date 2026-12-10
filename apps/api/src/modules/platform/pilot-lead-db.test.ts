@@ -130,3 +130,49 @@ describe.skipIf(!enabled)("M61 public pilot lead (Postgres)", () => {
     ).rejects.toThrow();
   });
 });
+
+describe.skipIf(!enabled)("M61 public pilot lead CORS (Postgres)", () => {
+  const app = createApp();
+  const marketing = "http://localhost:4321";
+  const preflight = (origin: string) =>
+    Promise.resolve(
+      app.handle(
+        new Request("http://localhost/v1/public/pilot-leads", {
+          method: "OPTIONS",
+          headers: { origin, "access-control-request-method": "POST", "access-control-request-headers": "content-type" },
+        }),
+      ),
+    );
+
+  test("the marketing origin may preflight this route", async () => {
+    const res = await preflight(marketing);
+    expect(res.status).toBe(204);
+    expect(res.headers.get("access-control-allow-origin")).toBe(marketing);
+    expect(res.headers.get("access-control-allow-methods")).toContain("POST");
+  });
+
+  test("other origins, including the web app, get no allow-origin on this route", async () => {
+    for (const origin of ["http://evil.test", "http://localhost:5173"]) {
+      expect((await preflight(origin)).headers.get("access-control-allow-origin")).toBeNull();
+    }
+  });
+
+  test("the POST answer names the marketing origin and never allows credentials", async () => {
+    const res = await app.handle(
+      new Request("http://localhost/v1/public/pilot-leads", {
+        method: "POST",
+        headers: { origin: marketing, "content-type": "application/json", "x-real-ip": "10.77.0.1" },
+        body: "{}",
+      }),
+    );
+    expect(res.status).toBe(422);
+    expect(res.headers.get("access-control-allow-origin")).toBe(marketing);
+    expect(res.headers.get("access-control-allow-credentials")).toBeNull();
+  });
+
+  test("the rest of the API keeps credentialed CORS for the web origin only", async () => {
+    const res = await app.handle(new Request("http://localhost/health", { headers: { origin: "http://localhost:5173" } }));
+    expect(res.headers.get("access-control-allow-origin")).toBe("http://localhost:5173");
+    expect(res.headers.get("access-control-allow-credentials")).toBe("true");
+  });
+});

@@ -65,7 +65,7 @@ import {
   handleListPlatformCoproperties,
   handleStartSupportSession,
 } from "./modules/platform/handlers.ts";
-import { handlePilotLead } from "./modules/platform/pilot-lead.ts";
+import { PILOT_LEAD_PATH, handlePilotLead, pilotLeadPreflight, withPilotLeadCors } from "./modules/platform/pilot-lead.ts";
 import { handleComplianceSupportSessions } from "./modules/platform/compliance.ts";
 import {
   handleGetClient,
@@ -198,7 +198,23 @@ const ROUTE_LIST = {
 
 export function createApp() {
   const app = new Elysia({ name: "gestiaph-api" })
+    // Public pilot-lead form: the marketing origin may preflight and POST this one route, without credentials.
+    // Registered before the global CORS so its preflight is answered here.
+    .onRequest(({ request }) => {
+      if (request.method === "OPTIONS" && new URL(request.url).pathname === PILOT_LEAD_PATH) {
+        return pilotLeadPreflight(request);
+      }
+    })
     .use(cors({ origin: env.WEB_ORIGIN, credentials: true }))
+    // The global CORS adds Allow-Credentials to every response. The pilot-lead route never takes credentials.
+    .mapResponse({ as: "global" }, ({ request, response, set }) => {
+      if (new URL(request.url).pathname !== PILOT_LEAD_PATH) return;
+      delete set.headers["access-control-allow-credentials"];
+      if (response instanceof Response) {
+        response.headers.delete("access-control-allow-credentials");
+        return response;
+      }
+    })
     .use(openapi())
     .use(authMacro)
     .onError({ as: "global" }, ({ code, error, request }) => {
@@ -363,7 +379,7 @@ export function createApp() {
     .post("/v1/platform/support-sessions", async ({ request }) =>
       handleStartSupportSession(request),
     )
-    .post("/v1/public/pilot-leads", async ({ request }) => handlePilotLead(request))
+    .post(PILOT_LEAD_PATH, async ({ request }) => withPilotLeadCors(request, await handlePilotLead(request)))
     .get("/v1/public/vendor-bids/:token", ({ params }) =>
       handlePublicVendorBid(params.token),
     )

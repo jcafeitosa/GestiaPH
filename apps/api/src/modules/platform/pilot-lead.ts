@@ -126,3 +126,31 @@ export async function handlePilotLead(request: Request): Promise<Response> {
   });
   return Response.json({ accepted: true }, { status: 202 });
 }
+
+export const PILOT_LEAD_PATH = "/v1/public/pilot-leads";
+
+/** CORS for this route only: the marketing origin, POST, no credentials. Empty MARKETING_ORIGIN means no cross-origin access. */
+function pilotLeadCorsHeaders(request: Request): Record<string, string> {
+  const origin = request.headers.get("origin");
+  if (!env.MARKETING_ORIGIN || origin !== env.MARKETING_ORIGIN) return {};
+  return { "access-control-allow-origin": origin, vary: "origin" };
+}
+
+export function pilotLeadPreflight(request: Request): Response {
+  const headers = pilotLeadCorsHeaders(request);
+  if (!headers["access-control-allow-origin"]) return new Response(null, { status: 204 });
+  return new Response(null, {
+    status: 204,
+    headers: {
+      ...headers,
+      "access-control-allow-methods": "POST, OPTIONS",
+      "access-control-allow-headers": "content-type",
+      "access-control-max-age": "600",
+    },
+  });
+}
+
+export function withPilotLeadCors(request: Request, response: Response): Response {
+  for (const [k, v] of Object.entries(pilotLeadCorsHeaders(request))) response.headers.set(k, v);
+  return response;
+}

@@ -90,6 +90,7 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:${WEB_PORT:-8080}}
       PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://localhost:4321}
+      MARKETING_ORIGIN: ${MARKETING_ORIGIN:-http://localhost:4321}
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:${WEB_PORT:-8080}}
       API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:${API_PORT:-3000}}
       GMAIL_USER: ${GMAIL_USER:-}
