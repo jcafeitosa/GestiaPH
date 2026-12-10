@@ -71,9 +71,13 @@ Matriz de papel × acción. `✔` permitido, `✖` negado, `✔ propia` solo sob
 **RN-4** Antes de cualquier consulta de dominio se fija el contexto RLS con `app.user_id`, `app.coproperty_id` y `app.management_company_id` (`apps/api/src/tenant/rls.ts:20-46`; ADR-001 "Tenant context").
 **RN-5** Cada tabla de dominio tiene RLS con `coproperty_id` (`apps/api/db/migrations/0001_tenant_rls.sql:1-11`; `schema.ts`, `39-46`, `67-79`). Tabla nueva sin RLS es defecto de PR (ADR-001 Consecuencias).
 **RN-6** Rol sin permiso por handler responde 403 `forbidden_role` (`errors.ts:24-29`; `council/handlers.ts:29-31`). Un rol que no está en la lista de un handler no gana acceso por estar en `memberships`.
-**RN-7** Cuenta sin e-mail verificado: hoy se permite login (`auth.ts:14` `requireEmailVerification: false`). Regra objetivo por `country_code`: [PENDENTE-ASESOR] y D-3 (decisión CTO/CEO).
+**RN-7** Login exige e-mail verificado: `requireEmailVerification: true` (`apps/api/src/auth/auth.ts:16`, verificado 2026-12-10). A versão anterior desta spec dizia `false`, e estava errada. Exceção por `country_code`: [PENDENTE-ASESOR] y D-3 (CTO/CEO).
 **RN-8** Retención de logs de acceso y sesión por `country_code` (pacote): [PENDENTE-ASESOR] (Q-3).
 **RN-9** Mapeamento P-* → roles: decidido pelo CPO em [decisoes-cpo-2026-12-09.md](../../programa/decisoes-cpo-2026-12-09.md) (DC-1). Perfil P-* não é role; a autorização é por role em `memberships.roles[]` por copropiedad.
+
+**RN-10** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) MFA por TOTP com códigos de backup, via plugin `two-factor` do Better Auth. Está instalado em `better-auth` 1.7.30, mas **não configurado** em `auth.ts`. Obligatorio para papeles de plataforma; opcional para papeles de tenant. Estado: planejado.
+**RN-11** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) SSO em duas fatias: (1) OIDC com `generic-oauth`, instalado e não configurado; (2) SAML sob demanda, que exige `@better-auth/sso`. Esse pacote **não está instalado**, e precisa de linha no [stack-catalog](../../engineering/stack-catalog.md) antes do uso. Estado: planejado.
+**RN-12** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) Papéis de plataforma: `superadmin`, `platform_operator`, `platform_support`, `platform_finance`, `platform_compliance`. Hoje só `platform_operator` existe (`apps/api/src/auth/roles.ts`, constraint `memberships_roles_check`). Incluir os novos exige migration. A matriz de permissões por papel é pendente do CPO. Estado: planejado.
 
 ## 5. Modelo de datos
 
@@ -190,7 +194,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | CCS | Acceso al SAC según rol; sin impacto en el flujo de atención. | — |
 | CSO | PII de sesión (IP, userAgent, `auth-schema.ts`); trilha de acceso; secretos fuera de logs. | C-1 y C-3 abajo. |
 | Legal | Retención y consentimiento de datos (Habeas Data) sin fuente: [PENDENTE-ASESOR]. | Q-3. |
-| Crítico | G-TENANT, e-mail no verificado (`auth.ts:14`), fixture confundible (`dev-store.ts`), suite RLS saltada por defecto (`tenant-rls.test.ts:9`). | C-1, C-2, C-3, C-4. |
+| Crítico | G-TENANT, fixture confundible (`dev-store.ts`), suite RLS saltada por defecto (`tenant-rls.test.ts:9`). | C-1, C-2, C-3, C-4. |
 
 **Decisiones (D-n):**
 
@@ -227,7 +231,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 
 1. **G-TENANT abierto o inconsistente:** fuga cross-tenant si hay endpoint sin RLS (ADR-001).
 2. **Fixture dev confundible con producto:** `dev-store.ts` y `x-dev-user-id` (C-1).
-3. **E-mail no verificado:** cuenta falsa con membership (`auth.ts:14`).
+3. **E-mail no verificado:** **fechado** (verificado 2026-12-10: `requireEmailVerification: true` em `auth.ts:16`). Mantido aqui como registro do risco.
 4. **Mapeo P-* y roles L0 sin código:** acceso mal asignado en E1 (D-4, D-5).
 5. **Divergencia entre docs:** estado de G-TENANT y migrations citadas en otros docs (C-2, D-1).
 
