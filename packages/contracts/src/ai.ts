@@ -358,3 +358,30 @@ export const aiKillSwitchChangedPayloadSchema = z
     const issue = killSwitchTargetIssue(p.scope, p.target_id);
     if (issue) ctx.addIssue({ code: "custom", message: issue, path: ["target_id"] });
   });
+
+// ---------- Route responses (/v1/ai) ----------
+// Every response is strict and carries entities only (no free text). Dates are ISO 8601 with offset.
+
+export const aiChainVerificationSchema = z
+  .object({
+    ok: z.boolean(),
+    index: z.number().int().nonnegative().optional(),
+    reason: z.enum(["genesis_mismatch", "run_mismatch", "seq_gap", "prev_hash_mismatch", "hash_mismatch"]).optional(),
+  })
+  .strict();
+export type AiChainVerification = z.infer<typeof aiChainVerificationSchema>;
+
+export const aiRunResponseSchema = z.object({ run: aiRunSchema }).strict();
+export const aiRunDetailResponseSchema = z
+  .object({
+    run: aiRunSchema,
+    tool_calls: z.array(toolCallSchema),
+    chain: aiChainVerificationSchema,
+  })
+  .strict();
+export const toolCallResponseSchema = z.object({ tool_call: toolCallSchema }).strict();
+export const approvalRequestResponseSchema = z
+  .object({ approval_request: approvalRequestSchema, run: aiRunSchema })
+  .strict();
+export const killSwitchResponseSchema = z.object({ kill_switch: killSwitchSchema }).strict();
+export const killSwitchListResponseSchema = z.object({ kill_switches: z.array(killSwitchSchema) }).strict();

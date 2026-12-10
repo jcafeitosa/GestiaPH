@@ -25,6 +25,7 @@ const SECURITY_BY_ACCESS: Record<RouteAccess, JsonObject[]> = {
   public: [],
   delegated: [],
   secret: [{ sharedSecret: [] }],
+  agent: [{ agentToken: [] }],
 };
 
 const SECURITY_SCHEMES: JsonObject = {
@@ -39,6 +40,12 @@ const SECURITY_SCHEMES: JsonObject = {
     in: "header",
     name: "X-Coproperty-Id",
     description: "Active coproperty. Tenant routes are always scoped to it.",
+  },
+  agentToken: {
+    type: "apiKey",
+    in: "header",
+    name: "X-Agent-Token",
+    description: "Signed agent token (M42): carries agent_id, mandate_id and coproperty_id. Short-lived; minted internally.",
   },
   sharedSecret: {
     type: "http",

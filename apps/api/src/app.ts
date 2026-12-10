@@ -125,6 +125,19 @@ import {
   handleUpdateOncallContact,
 } from "./modules/oncall/handlers.ts";
 import {
+  handleCancelAiRun,
+  handleCompleteRun,
+  handleDecideApproval,
+  handleEngageGlobalKillSwitch,
+  handleEngageKillSwitch,
+  handleGetAiRun,
+  handleListKillSwitches,
+  handleOpenAiRun,
+  handleRecordToolCall,
+  handleReleaseKillSwitch,
+  handleRequestApproval,
+} from "./modules/ai/handlers.ts";
+import {
   handleChangeWifiPassword,
   handleCreateWifiCredential,
   handleGuestPasswordWidget,
@@ -336,6 +349,29 @@ export function createApp() {
     .delete("/v1/oncall-contacts/:id", async ({ request, params }) =>
       runInRequestTx(() => handleDeleteOncallContact(request, params.id)),
     )
+    .post("/v1/ai/runs", async ({ request }) => runInRequestTx(() => handleOpenAiRun(request)))
+    .post("/v1/ai/runs/:id/tool-calls", async ({ request, params }) =>
+      runInRequestTx(() => handleRecordToolCall(request, params.id)),
+    )
+    .post("/v1/ai/runs/:id/approval-requests", async ({ request, params }) =>
+      runInRequestTx(() => handleRequestApproval(request, params.id)),
+    )
+    .post("/v1/ai/runs/:id/complete", async ({ request, params }) =>
+      runInRequestTx(() => handleCompleteRun(request, params.id)),
+    )
+    .get("/v1/ai/runs/:id", async ({ request, params }) => runInRequestTx(() => handleGetAiRun(request, params.id)))
+    .post("/v1/ai/runs/:id/cancel", async ({ request, params }) =>
+      runInRequestTx(() => handleCancelAiRun(request, params.id)),
+    )
+    .post("/v1/ai/approval-requests/:id/decision", async ({ request, params }) =>
+      runInRequestTx(() => handleDecideApproval(request, params.id)),
+    )
+    .post("/v1/ai/kill-switch", async ({ request }) => runInRequestTx(() => handleEngageKillSwitch(request)))
+    .get("/v1/ai/kill-switch", async ({ request }) => runInRequestTx(() => handleListKillSwitches(request)))
+    .post("/v1/ai/kill-switch/:id/release", async ({ request, params }) =>
+      runInRequestTx(() => handleReleaseKillSwitch(request, params.id)),
+    )
+    .post("/v1/platform/ai/kill-switch", async ({ request }) => handleEngageGlobalKillSwitch(request))
     .get("/v1/platform/coproperties", async ({ request }) =>
       handleListPlatformCoproperties(request),
     )

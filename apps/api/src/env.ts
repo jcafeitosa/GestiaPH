@@ -16,6 +16,7 @@
 // GESTIAPH_VERSION (0.1.0) -> health.ts
 // SEED_DEV_PASSWORD (required by seed, >= 12 chars) -> db/seed.ts
 // PORTERIA_DOC_MASTER_KEY, WORKER_DOC_MASTER_KEY (base64, 32 bytes, distinct; required by assertServerEnv in production, validated if set elsewhere) -> F2 M3 porteria / M72 workers document encryption
+// AI_AGENT_TOKEN_SECRET (>= 32 chars; required in production; AI_AGENT_TOKEN_ALLOW_DEV_KEY=1 for a dev key in dev/test) -> ai/agent-token
 // WOMPI_ENV, WOMPI_PUBLIC_KEY, WOMPI_PRIVATE_KEY, WOMPI_INTEGRITY_SECRET, WOMPI_EVENTS_SECRET (unset = Wompi off) -> wompi/config.ts
 //
 // Boot checks, run when this module loads:
@@ -110,6 +111,25 @@ export function assertPublicOriginsForProduction(source: Record<string, string |
   }
 }
 
+/** Dev-only signing key for agent tokens (M42). Used only with AI_AGENT_TOKEN_ALLOW_DEV_KEY=1 in development or test. */
+const AI_AGENT_TOKEN_DEV_KEY = "dev-only-ai-agent-token-key-do-not-use-in-production";
+
+/**
+ * Secret that signs the agent tokens of M42 (AgentPrincipal). Production requires AI_AGENT_TOKEN_SECRET (>= 32 chars).
+ * The dev key is used only when AI_AGENT_TOKEN_ALLOW_DEV_KEY=1 and the environment is development or test.
+ */
+export function resolveAiAgentTokenSecret(source: Record<string, string | undefined> = process.env, dev = IS_DEV): string {
+  const raw = source.AI_AGENT_TOKEN_SECRET?.trim();
+  if (raw) {
+    if (raw.length < 32) throw new Error("AI_AGENT_TOKEN_SECRET must be at least 32 characters");
+    return raw;
+  }
+  if (dev && source.AI_AGENT_TOKEN_ALLOW_DEV_KEY === "1") return AI_AGENT_TOKEN_DEV_KEY;
+  throw new Error(
+    "AI_AGENT_TOKEN_SECRET is required (AI_AGENT_TOKEN_ALLOW_DEV_KEY=1 allows a dev key in development and test only)",
+  );
+}
+
 const DOC_MASTER_KEY_VARS = ["PORTERIA_DOC_MASTER_KEY", "WORKER_DOC_MASTER_KEY"] as const;
 
 /**
@@ -143,6 +163,7 @@ export function assertServerEnv(): void {
   assertDocMasterKeys(process.env, true);
   for (const name of SERVER_REQUIRED) required(name);
   assertPublicOriginsForProduction(process.env);
+  resolveAiAgentTokenSecret(process.env, false);
 }
 
 export const env = {
@@ -183,6 +204,10 @@ export const env = {
     };
   },
   /** Document-encryption master keys (F2: M3 portería, M72 workers). Validated at boot by assertDocMasterKeys. */
+  /** HMAC secret of the M42 agent tokens. Read lazily; production refuses to boot without it (assertServerEnv). */
+  get AI_AGENT_TOKEN_SECRET(): string {
+    return resolveAiAgentTokenSecret();
+  },
   get DOC_KEYS() {
     return {
       PORTERIA_DOC_MASTER_KEY: process.env.PORTERIA_DOC_MASTER_KEY,
