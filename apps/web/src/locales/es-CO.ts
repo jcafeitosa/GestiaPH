@@ -103,6 +103,7 @@ export const esCO = {
     visitorsCaption: "Visitantes del día",
     incidentsCaption: "Novedades de seguridad",
     parcelsCaption: "Paquetes pendientes por unidad",
+    entryNav: "Entrada de visitantes",
   },
   labels: {
     approvalStatus: {
