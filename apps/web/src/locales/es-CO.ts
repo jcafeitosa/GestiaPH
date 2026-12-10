@@ -75,6 +75,11 @@ export const esCO = {
     votes: "Votos",
     status: "Estado",
     vote: "Registrar voto",
+    empty: "No hay aprobaciones pendientes.",
+    caption: "Aprobaciones del consejo",
+    colTitle: "Asunto",
+    colVotes: "Votos",
+    colAction: "Acción",
   },
   calendario: {
     title: "Calendario de obligaciones",
@@ -82,6 +87,11 @@ export const esCO = {
     error: "No pudimos cargar el calendario. Intenta de nuevo.",
     due: "Vence",
     signature: "Requiere firma del consejo",
+    empty: "No hay obligaciones en el calendario.",
+    caption: "Obligaciones del conjunto",
+    colObligation: "Obligación",
+    colArea: "Área",
+    colSignature: "Firma",
   },
   finanzas: {
     title: "Cierre de mes",

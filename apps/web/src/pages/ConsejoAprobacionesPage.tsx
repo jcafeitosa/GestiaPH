@@ -2,6 +2,54 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DevSessionPanel } from "../components/DevSessionPanel.tsx";
 import { fetchApprovals, voteApproval } from "../api/governance.ts";
 import { esCO } from "../locales/es-CO.ts";
+import { DataTable, type Column } from "../ui/DataTable.tsx";
+import { StateMessage } from "../ui/StateMessage.tsx";
+
+type Quorum = keyof typeof esCO.labels.quorum;
+type ApprovalStatus = keyof typeof esCO.labels.approvalStatus;
+type ApprovalRow = {
+  id: string;
+  title: string;
+  quorum: Quorum;
+  votes_cast: number;
+  votes_required: number;
+  status: ApprovalStatus;
+};
+
+function approvalColumns(
+  t: typeof esCO.aprobaciones,
+  votePending: boolean,
+  onVote: (id: string) => void,
+): Column<ApprovalRow>[] {
+  return [
+    { key: "title", header: t.colTitle, render: (r) => r.title },
+    {
+      key: "quorum",
+      header: t.quorumRequired,
+      render: (r) => esCO.labels.quorum[r.quorum],
+    },
+    {
+      key: "votes",
+      header: t.colVotes,
+      render: (r) => `${r.votes_cast}/${r.votes_required}`,
+    },
+    {
+      key: "status",
+      header: t.status,
+      render: (r) => esCO.labels.approvalStatus[r.status],
+    },
+    {
+      key: "action",
+      header: t.colAction,
+      render: (r) =>
+        r.status === "pending" ? (
+          <button type="button" disabled={votePending} onClick={() => onVote(r.id)}>
+            {t.vote}
+          </button>
+        ) : null,
+    },
+  ];
+}
 
 export function ConsejoAprobacionesPage() {
   const t = esCO.aprobaciones;
@@ -23,41 +71,17 @@ export function ConsejoAprobacionesPage() {
     <section className="page" aria-labelledby="aprob-title">
       <h1 id="aprob-title">{t.title}</h1>
       <DevSessionPanel />
-      {isPending && <p role="status">{t.loading}</p>}
-      {isError && (
-        <p className="error" role="alert">
-          {t.error}
-        </p>
-      )}
-      {vote.isError && (
-        <p className="error" role="alert">
-          {t.voteError}
-        </p>
-      )}
+      {isPending && <StateMessage kind="loading">{t.loading}</StateMessage>}
+      {isError && <StateMessage kind="error">{t.error}</StateMessage>}
+      {vote.isError && <StateMessage kind="error">{t.voteError}</StateMessage>}
       {data && (
-        <ul className="list-cards">
-          {data.items.map((item) => (
-            <li key={item.id} className="card">
-              <h2>{item.title}</h2>
-              <p className="meta">
-                {t.quorumRequired}: {esCO.labels.quorum[item.quorum]} · {t.votes}:{" "}
-                {item.votes_cast}/{item.votes_required}
-              </p>
-              <p className="meta">
-                {t.status}: {esCO.labels.approvalStatus[item.status]}
-              </p>
-              {item.status === "pending" && (
-                <button
-                  type="button"
-                  disabled={vote.isPending}
-                  onClick={() => vote.mutate(item.id)}
-                >
-                  {t.vote}
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
+        <DataTable
+          caption={t.caption}
+          columns={approvalColumns(t, vote.isPending, (id) => vote.mutate(id))}
+          rows={data.items}
+          rowKey={(row) => row.id}
+          emptyText={t.empty}
+        />
       )}
     </section>
   );
