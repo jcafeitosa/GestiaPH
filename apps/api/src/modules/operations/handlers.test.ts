@@ -45,8 +45,9 @@ function req(method: string, path: string, user: string, body?: unknown): Reques
 const cases: Array<{ method: string; path: string; user: string; body?: unknown }> = [
   // Allowed: council shell, fiscal oversight, admin_ph.
   { method: "GET", path: "/v1/obligations", user: DEV_USER_ZETA },
-  // Allowed: admin_ph, staff, residente, copropietario, presidente, consejero.
+  // Allowed: admin_ph, staff, presidente, consejero. Residente/copropietario blocked until D-4 (C-1).
   { method: "GET", path: "/v1/pqrs", user: DEV_USER_DELTA },
+  { method: "GET", path: "/v1/pqrs", user: DEV_USER_ZETA },
   // Allowed: admin_ph, residente, copropietario.
   {
     method: "POST",
@@ -56,6 +57,7 @@ const cases: Array<{ method: string; path: string; user: string; body?: unknown 
   },
   // Allowed: same roles as the PQRS list.
   { method: "GET", path: "/v1/pqrs/pqrs-001", user: DEV_USER_DELTA },
+  { method: "GET", path: "/v1/pqrs/pqrs-001", user: DEV_USER_ZETA },
   // Allowed: admin_ph, staff.
   {
     method: "PATCH",

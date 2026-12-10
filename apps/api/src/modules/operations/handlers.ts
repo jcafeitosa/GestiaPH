@@ -30,11 +30,13 @@ import {
 } from "./routing.ts";
 import { isPqrsStatus } from "./pqrs-status.ts";
 
+// Read (list and read-one) is limited to roles that handle or oversee every case of the coproperty.
+// Residente and copropietario are left out on purpose (spec M5 C-1): the pqrs table has no requester
+// column yet, so the API cannot tell a resident's own case from a neighbour's, and the subject carries
+// personal data. Owner-scoped reads for residents return once D-4 is decided and the requester link exists.
 const PQRS_READ_ROLES: string[] = [
   Role.ADMIN_PH,
   Role.STAFF,
-  Role.RESIDENTE,
-  Role.COPROPIETARIO,
   Role.PRESIDENTE_CONSEJO,
   Role.CONSEJERO,
 ];
