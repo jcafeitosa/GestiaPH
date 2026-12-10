@@ -3,6 +3,14 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
 
+html.light {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+}
+
+/* Theme: no class follows prefers-color-scheme; html.light and html.dark pin it (set by index.html and ThemeToggle). */
 :root {
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
@@ -339,6 +347,11 @@ nav {
 .auth-field { display: grid; gap: 0.35rem; }
 .auth-field input { font: inherit; color: CanvasText; background: Canvas; width: 100%; min-width: 0; box-sizing: border-box; }
 .auth-glass h1 { margin-top: 0; }
+.auth-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.auth-theme { display: inline-flex; flex-shrink: 0; padding: 0.2rem; border-radius: 999px; border: 1px solid var(--border); }
+.auth-theme button { font: inherit; font-size: 0.75rem; padding: 0.25rem 0.6rem; border: 0; border-radius: 999px; background: transparent; color: inherit; min-height: 2rem; cursor: pointer; }
+.auth-theme button[aria-pressed="true"] { background: var(--surface); font-weight: 600; }
+.auth-theme button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .auth-page .meta { margin-top: 1rem; }
 
 /* Public access pages (login, sign-up): a dark brand backdrop with a glass card. Only these classes change, the app tokens do not.

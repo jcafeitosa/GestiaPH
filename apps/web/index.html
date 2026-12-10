@@ -4,6 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>GestiaPH</title>
+    <script>
+      // Apply the saved theme before first paint. Absent key = follow prefers-color-scheme (no class).
+      try {
+        const t = localStorage.getItem("gestiaph-theme");
+        if (t === "light" || t === "dark") document.documentElement.classList.add(t);
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

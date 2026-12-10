@@ -14,6 +14,7 @@ const { nav, entrar, cadastro } = Astro.props;
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const linkClass = `hdr-fg inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground ${focusRing}`;
 const mobileLinkClass = `flex min-h-11 items-center rounded-md px-3 text-base font-medium text-foreground hover:bg-accent ${focusRing}`;
+const themeBtn = `hdr-fg min-h-8 rounded px-2 text-xs font-medium text-muted-foreground aria-pressed:bg-accent aria-pressed:text-foreground ${focusRing}`;
 const brandClass = `hdr-fg inline-flex min-h-11 items-center gap-2 rounded-md font-display text-lg font-bold text-primary ${focusRing}`;
 ---
 
@@ -31,6 +32,11 @@ const brandClass = `hdr-fg inline-flex min-h-11 items-center gap-2 rounded-md fo
     </nav>
 
     <div class="flex items-center gap-2">
+      <div role="group" aria-label="Tema" class="hidden items-center gap-0.5 rounded-md border border-border p-0.5 md:flex">
+        <button type="button" class={themeBtn} data-theme-set="system" aria-pressed="true">Sistema</button>
+        <button type="button" class={themeBtn} data-theme-set="light" aria-pressed="false">Claro</button>
+        <button type="button" class={themeBtn} data-theme-set="dark" aria-pressed="false">Oscuro</button>
+      </div>
       <a class={cn(buttonVariants({ variant: "ghost" }), "hdr-fg hidden h-11 sm:inline-flex sm:h-9")} href={entrar}>Entrar</a>
       <a class={cn(buttonVariants({ variant: "default" }), "hidden h-11 sm:inline-flex sm:h-9")} href={cadastro}>Crear cuenta</a>
       <button
