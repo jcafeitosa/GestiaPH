@@ -22,6 +22,7 @@ Entra (proposta):
 - **Botão Convidado/Visitante** no portal cativo. Entra com o usuário `gest` e uma senha diária, mostrada na tela da portaria (seção 5).
 - **Configuração administrativa**: SSIDs por área (nós de M67), horários, perfis de largura de banda, limite de dispositivos por unidade.
 - **Métricas e alertas** de uso, com regras de privacidade para MAC e IP (seção 9).
+- **Wi-Fi de evento vinculado a reservas** (seção 16): quem reserva um salón, churrasquera ou outra área recebe login e senha temporários para os convidados, com limite de dispositivos igual à ocupação máxima da área.
 - **Publicidade no portal cativo** (M29): slots na tela de login e no splash pós-login, com segmentação por copropiedad, área e horário, opt-out do consejo e teto que nunca bloqueia o acesso (seção 15).
 
 Não entra:
@@ -71,7 +72,7 @@ Decisões técnicas:
 - **Um RADIUS central por plataforma, com isolamento por `NAS-Identifier`.** Cada equipamento tem um `nas_device` com segredo compartilhado (`Message-Authenticator` obrigatório). O daemon só responde por NAS cadastrado, e cada NAS pertence a uma copropiedad.
 - **Sem senha de rede em logs de aplicação.** Logs redigem `User-Password` e não registram o hash.
 
-[D-1] Hospedagem do FreeRADIUS: container no compose local e no deploy, ou serviço gerenciado. Pendente CEO.
+[D-1] Hospedagem do FreeRADIUS: decidido (CEO, 2026-12-10): container gerenciado pela plataforma, multi-tenant por NAS e realm. Revogável por Julio.
 
 ---
 
@@ -128,7 +129,7 @@ Uma senha compartilhada é um segredo de grupo. Quem a fotografa, repassa ou lê
 - **Auditoria por MAC** (com as regras de seção 9) permite bloquear um dispositivo abusivo sem trocar a senha de todos.
 - **Vouchers individuais** (seção 5.5) são o caminho para um visitante com identidade conhecida.
 
-Decisão de produto: a senha compartilhada fica como padrão de baixo atrito. Pode ser desligada por copropiedad. [D-2] Pendente CEO.
+Decisão de produto: a senha compartilhada fica como padrão de baixo atrito. Pode ser desligada por copropiedad. [D-2] Decidido (CEO, 2026-12-10): senha diária compartilhada com vouchers como upgrade opcional. Revogável por Julio.
 
 ### 5.5 Upgrade: vouchers individuais por visitante
 
@@ -189,7 +190,7 @@ Métricas exibidas ao consejo são só agregados, sem MAC nem IP.
 
 ---
 
-## 10. Modelo de dados (fatia 1, `0046`)
+## 10. Modelo de dados (fatia 1, `0047`)
 
 Todas as tabelas com `coproperty_id`, RLS `FORCE` e `tenant_isolation`, como as demais.
 
@@ -204,10 +205,10 @@ Fatias seguintes: `wifi_profile`, `wifi_ssid`, `wifi_schedule`, `wifi_voucher`, 
 ## 11. Debate e decisões pendentes
 
 - **Debate de 15 papéis**: não realizado. Pendente antes de `pronto`.
-- [D-1] Hospedagem do FreeRADIUS (container no compose ou gerenciado). Pendente CEO.
-- [D-2] Senha de convidado compartilhada como padrão ou só com vouchers. Pendente CEO.
-- [D-3] Escolha de fornecedor principal: MikroTik ou UniFi como primeiro alvo de integração. Pendente CEO.
-- [D-4] Cobrança de consumo de Wi-Fi (M8). Fora de escopo nesta fase. Pendente CEO.
+- [D-1] Decidido (CEO, 2026-12-10): FreeRADIUS em container gerenciado pela plataforma, multi-tenant por NAS e realm.
+- [D-2] Senha de convidado compartilhada: **decidido (CEO, 2026-12-10)**: mantém a senha diária compartilhada pedida por Julio, com vouchers por visitante como upgrade opcional. Revogável por Julio.
+- [D-3] Fornecedor principal: **decidido (CEO, 2026-12-10)**: MikroTik primeiro, UniFi depois. Revogável por Julio.
+- [D-4] Cobrança de consumo de Wi-Fi (M8): **decidido (CEO, 2026-12-10)**: fora de escopo nesta fase. Revogável por Julio.
 - [PENDENTE-ASESOR → RESOLVIDO-PROVISÓRIO] Ley 1581 (seção 9) e obrigações CRC (`[verificar]`). Revisão jurídica de Julio pendente.
 
 ---
@@ -226,10 +227,12 @@ Fatias seguintes: `wifi_profile`, `wifi_ssid`, `wifi_schedule`, `wifi_voucher`, 
 ## 13. Plano de entrega
 
 - **Fatia 0 (esta PR)**: esta especificação, sem código.
-- **Fatia 1**: `wifi_credential` (migração `0046`, RLS, teste cross-tenant), hash bcrypt, endpoints de credencial do residente (seção 4.2), serviço de senha diária de convidado (seção 5.2) com teste de rotação à meia-noite em `America/Bogota`, e endpoint `GET /v1/wifi/guest-password` para o widget da portaria (papel `porteria`).
-- **Fatia 2**: adaptador MikroTik e configuração de NAS.
+- **Fatia 1** (em PR #179): `wifi_credential` (migração `0047`, RLS; teste cross-tenant na fatia 2), hash bcrypt, endpoints de credencial do residente (seção 4.2), serviço de senha diária de convidado (seção 5.2) com teste de rotação à meia-noite em `America/Bogota`, e endpoint `GET /v1/wifi/guest-password` para o widget da portaria (papel `porteria`).
+- **Fatia 2**: FreeRADIUS lendo `wifi_credential` (rlm_rest ou rlm_sql), clientes NAS por copropiedad, adaptador MikroTik e configuração de NAS.
+- **Fatia 2b (Wi-Fi de evento, seção 16)**: credencial temporária ligada à reserva, revogação automática e cartão do residente no app.
 - **Fatia 3**: portal de convidado e adaptador UniFi.
-- **Fatia 4**: vouchers e métricas.
+- **Fatia 3b**: portería vê credenciais de evento ativas.
+- **Fatia 4**: vouchers, métricas e publicidade (M29, quando liberado).
 
 ---
 
@@ -256,7 +259,7 @@ Pedido de Julio Cezar (2026-12-10, revogável por ele): usar o hotspot para exib
 ### 15.2 Segmentação
 
 - Chaves permitidas: copropiedad, área (nó de M67), janela de horário e tipo de credencial (`residente` ou `convidado`). Estas chaves não identificam pessoa.
-- **Sem segmentação por dado pessoal.** Nenhuma chave usa MAC, IP, unidade, perfil ou histórico de navegação. Exceção só com consentimento explícito do residente, registrado, e nunca para convidado. [D-5] Pendente CEO e parecer jurídico.
+- **Sem segmentação por dado pessoal.** Nenhuma chave usa MAC, IP, unidade, perfil ou histórico de navegação. Exceção só com consentimento explícito do residente, registrado, e nunca para convidado. [D-5] Decidido (CEO, 2026-12-10): sem segmentação individual. Parecer jurídico pendente.
 - Vedações de M29 (RN-5) valem: sem campanha de saúde, religião, menores, visitantes de portaria, nem residentes em mora. Como o portal não sabe quem está em mora, a regra se aplica por lista de categorias, não por pessoa.
 
 ### 15.3 Métricas
@@ -269,13 +272,13 @@ Pedido de Julio Cezar (2026-12-10, revogável por ele): usar o hotspot para exib
 
 - Modelo híbrido, conforme R5 de M29: taxa da plataforma e parte para a copropiedad.
 - A parte da copropiedad é registrada como receita do conjunto no ciclo de M32 (transparência), com estado de publicação.
-- [D-6] Percentual e forma de pagamento ao conjunto. Pendente CEO e parecer de M9/G-PAY.
+- [D-6] Percentual e forma de pagamento ao conjunto. Padrão a ser fixado pelo M29.
 
 ### 15.5 Opt-out e controle
 
 - O consejo ou a asamblea pode desligar anúncios no portal da copropiedad. Desligar é uma decisão registrada em ata (M34), com efeito no próximo ciclo de campanha.
 - Desligado, o portal mostra só o aviso de privacidade e os termos, sem nenhum slot.
-- [D-7] Quórum da asamblea para desligar anúncios e se o consejo pode decidir sozinho. Pendente CEO.
+- [D-7] Opt-out de anúncios: **decidido (CEO, 2026-12-10)**: o consejo pode desligar anúncios no portal da copropiedad. Revogável por Julio.
 
 ### 15.6 Teto e proteção de acesso
 
@@ -292,7 +295,42 @@ Pedido de Julio Cezar (2026-12-10, revogável por ele): usar o hotspot para exib
 ### 15.8 Dependências e decisões
 
 - Dependências: M29 (campanhas, aprovação escrita, RN-5 a RN-12), G-ADS, G-MARKETPLACE, G-LEGAL-MKT ampliado, M32 para a partilha, M34 para o registro de opt-out.
-- [D-5] Segmentação com consentimento individual, sim ou não. Pendente CEO.
-- [D-6] Percentual da partilha com a copropiedad. Pendente CEO.
-- [D-7] Quórum de opt-out. Pendente CEO.
-- [D-8] Anúncios no SSID de convidado: permitidos ou só no login de residente. Pendente CEO.
+- [D-5] Segmentação com consentimento individual: **decidido (CEO, 2026-12-10)**: não. Sem segmentação por dado pessoal. Revogável por Julio.
+- [D-6] Percentual da partilha com a copropiedad. Decidido pelo CEO em 2026-12-10, revogável por Julio.
+- [D-7] Quórum de opt-out. Decidido pelo CEO em 2026-12-10, revogável por Julio.
+- [D-8] Anúncios no SSID de convidado: **decidido (CEO, 2026-12-10)**: sem anúncio no SSID de convidado, só no login de residente. Revogável por Julio.
+
+---
+
+## 16. Wi-Fi de evento vinculado a reservas
+
+Pedido de Julio Cezar (2026-12-10, revogável por ele). Quando uma área comum (salón de fiestas, churrasquera ou outra) é reservada pelo módulo de reservas (M7), quem reservou recebe um login e senha temporários para os convidados. Esta seção é proposta e depende de M7 e da fatia 2 (leitura do RADIUS).
+
+### 16.1 Regras
+
+- **Ocupação máxima como teto de dispositivos.** A quantidade de dispositivos e sessões simultâneas do login de evento é limitada por `common_area.max_occupancy`, configurada no próprio módulo da área (M67 nó espacial e M7). Se o campo ainda não existe no módulo, ele é adicionado ali, não aqui. Proposta: 1 dispositivo por pessoa como teto padrão; fator configurável por área, nunca acima da ocupação máxima.
+- **Janela de validade.** A credencial vale de `reservation.starts_at − buffer_antes` até `reservation.ends_at + buffer_depois`. Os buffers são configuráveis por área (`event_wifi_buffer_before_min`, `event_wifi_buffer_after_min`). Padrão proposto: 30 minutos antes e 30 depois. [D-9] Valores padrão pendentes de decisão.
+- **Revogação automática.** Ao cancelar a reserva (`status = cancelled`) ou ao fim da janela, a credencial é revogada no mesmo evento de domínio. Ela também é revogada se a reserva for rejeitada.
+- **Restrição de rede.** A credencial só autentica nos SSIDs ou APs da área (M67) quando o equipamento permite `Called-Station-Id` no RADIUS. Onde o hardware não permite, a área usa SSID próprio de evento. [D-10] Estratégia por modelo de equipamento pendente.
+- **Quem reservou.** Só o residente titular da reserva (`reservation.unit_id`) recebe a credencial. Não se transfere a outra unidade sem nova reserva.
+- **Compartilhamento.** O residente vê a credencial no app de residentes e pode copiá-la ou compartilhá-la com os convidados. Ver também a regra de senha de residente: a credencial de evento é diferente da credencial pessoal e não a substitui.
+- **Portería.** Vê as credenciais de evento ativas da copropiedad (nome da área, unidade, janela de validade e quantidade de dispositivos em uso), sem ver a senha em claro depois de criada.
+
+### 16.2 Modelo de dados (proposta, fatia 2b)
+
+- `wifi_event_credential`: `coproperty_id`, `reservation_id`, `area_id`, `unit_id`, `username`, `password_hash`, `valid_from`, `valid_until`, `max_devices`, `status` (`active` | `revoked` | `expired`), `created_at`, `revoked_at`. RLS `FORCE` por `coproperty_id`.
+- A senha de evento é mostrada ao residente uma vez na criação e pode ser regenerada enquanto a reserva estiver ativa. Como a credencial pessoal, é guardada só como hash bcrypt; a senha em claro existe apenas no retorno da API. [D-11] Se o residente precisa rever a senha depois, a regra de geração pendente CEO.
+- `common_area`: campos novos `event_wifi_enabled`, `event_wifi_buffer_before_min`, `event_wifi_buffer_after_min`.
+
+### 16.3 Critérios de aceite (fatia 2b)
+
+- Cancelar uma reserva revoga a credencial de evento em até 1 minuto.
+- Uma credencial de evento não autentica depois de `valid_until`.
+- O teto de dispositivos é igual ao `max_occupancy` da área e não pode ser ultrapassado por outra credencial de evento.
+- Residente de outra unidade não vê nem regenera a credencial (teste cross-tenant e cross-unidade).
+
+### 16.4 Decisões novas (proposta, pendente CEO)
+
+- [D-9] Buffers padrão de antes e depois da reserva.
+- [D-10] SSID próprio de evento quando o equipamento não restringe por SSID ou AP.
+- [D-11] Regeneração e revisão da senha de evento pelo residente.
