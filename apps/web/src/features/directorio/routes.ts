@@ -15,14 +15,17 @@ const DIRECTORIO_READ: Role[] = [
   "secretario_consejo",
 ];
 
-const DIRECTORIO_ADMIN: Role[] = ["admin_ph"];
+// Import writes units, so it follows the unit write rule (CEO decision 2026-12-10): admin_ph and director.
+const DIRECTORIO_IMPORT: Role[] = ["admin_ph", "director"];
+// Units are the one directorio read that staff gets (CEO decision 2026-12-10); persons and coefficients stay out.
+const DIRECTORIO_UNIDADES: Role[] = [...DIRECTORIO_READ, "staff"];
 
 export const routes: FeatureRoute[] = [
   {
     path: "/directorio/unidades",
     load: () => import("./pages/UnidadesPage.tsx").then((m) => ({ default: m.UnidadesPage })),
     access: "app",
-    nav: { group: "directorio", label: t.unidades, icon: Building2, roles: DIRECTORIO_READ, order: 0 },
+    nav: { group: "directorio", label: t.unidades, icon: Building2, roles: DIRECTORIO_UNIDADES, order: 0 },
   },
   {
     path: "/directorio/coeficientes",
@@ -40,6 +43,6 @@ export const routes: FeatureRoute[] = [
     path: "/directorio/importar",
     load: () => import("./pages/ImportarPage.tsx").then((m) => ({ default: m.ImportarPage })),
     access: "app",
-    nav: { group: "directorio", label: t.importar, icon: Upload, roles: DIRECTORIO_ADMIN, order: 3 },
+    nav: { group: "directorio", label: t.importar, icon: Upload, roles: DIRECTORIO_IMPORT, order: 3 },
   },
 ];

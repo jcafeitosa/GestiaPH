@@ -47,7 +47,7 @@ describe("dashboardFor", () => {
     expect(dashboardFor(["residente", "admin_ph"], false)).toMatch(/^\/admin/);
   });
 
-  test("a platform operator who also has an admin role still lands on administracion first", () => {
-    expect(dashboardFor(["admin_ph"], true)).toMatch(/^\/admin/);
+  test("a platform operator who also has an admin role still lands on plataforma (CEO 2026-12-10)", () => {
+    expect(dashboardFor(["admin_ph"], true)).toBe("/plataforma");
   });
 });

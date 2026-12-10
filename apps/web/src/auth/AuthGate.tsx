@@ -6,7 +6,7 @@ import { esCO } from "@/locales/es-CO";
 import { Button } from "@/ui/button";
 import { authClient } from "./client";
 import { DEV_AUTH_BYPASS } from "./dev-auth";
-import { copropertyLabel, useActiveMembership, type Membership } from "./session";
+import { copropertyLabel, usePlatformOperator, useActiveMembership, type Membership } from "./session";
 import { endSessionCache } from "./active-coproperty";
 import { switchCoproperty } from "./switch-coproperty";
 
@@ -39,9 +39,14 @@ function SessionGate({ children }: { children: ReactNode }) {
 
 function CopropertyGate({ children }: { children: ReactNode }) {
   const { isPending, isError, memberships, active } = useActiveMembership();
+  const operator = usePlatformOperator();
   if (isPending) return <p role="status">{esCO.auth.sessionLoading}</p>;
   if (isError) return <p role="alert">{esCO.shell.membershipsError}</p>;
   if (active) return children;
+  // CEO decision 2026-12-10: a platform operator with no copropiedad membership works in plataforma.
+  // Wait for the grant read before deciding, so the gate never flashes the picker.
+  if (memberships.length === 0 && operator.isPending) return <p role="status">{esCO.auth.sessionLoading}</p>;
+  if (memberships.length === 0 && operator.data === true) return children;
   return <CopropertyPicker memberships={memberships} />;
 }
 
