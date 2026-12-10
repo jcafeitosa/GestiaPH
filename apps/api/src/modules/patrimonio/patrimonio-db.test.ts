@@ -257,10 +257,12 @@ async function created(c: TenantContext, overrides: Partial<NewAsset> = {}) {
 }
 
 async function eventCount(co: string, streamId: string, type: string): Promise<number> {
-  const [row] = await db.execute<{ n: number }>(
-    sql`select count(*)::int as n from event_store where coproperty_id = ${co}::uuid and stream_id = ${streamId} and type = ${type}`,
-  );
-  return row?.n ?? 0;
+  return ownerTx(co, async (tx) => {
+    const [row] = await tx.execute<{ n: number }>(
+      sql`select count(*)::int as n from event_store where coproperty_id = ${co}::uuid and stream_id = ${streamId} and type = ${type}`,
+    );
+    return row?.n ?? 0;
+  });
 }
 
 // ---- suite --------------------------------------------------------------------------------------------------------------------------------
