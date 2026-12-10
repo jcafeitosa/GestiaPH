@@ -76,9 +76,8 @@ export function createAuth({ emailSender }: { emailSender: EmailSender }) {
 }
 
 // Throws at import when NODE_ENV=production and no provider is wired (fail-fast boot).
-export const auth = createAuth({
-  emailSender: resolveEmailSender(env.NODE_ENV, env.EMAIL_OUTBOX_FILE),
-});
+export const emailSender = resolveEmailSender(env.NODE_ENV, env.EMAIL_OUTBOX_FILE);
+export const auth = createAuth({ emailSender });
 
 export type Session = typeof auth.$Infer.Session;
 export type User = Session["user"];

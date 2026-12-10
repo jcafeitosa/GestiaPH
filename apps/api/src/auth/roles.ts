@@ -5,6 +5,9 @@
 
 export const Role = {
   PLATFORM_OPERATOR: "platform_operator",
+  PLATFORM_SUPPORT: "platform_support",
+  PLATFORM_FINANCE: "platform_finance",
+  PLATFORM_COMPLIANCE: "platform_compliance",
   DIRECTOR: "director",
   ADMIN_PH: "admin_ph",
   ACCOUNTANT: "accountant",
@@ -20,6 +23,26 @@ export const Role = {
 } as const;
 
 export type RoleId = (typeof Role)[keyof typeof Role];
+
+/** es-CO display labels for user-facing copy (invitation e-mail). Keys are exhaustive. */
+export const ROLE_LABEL_ES_CO: Record<RoleId, string> = {
+  platform_operator: "Operador de plataforma",
+  director: "Director",
+  admin_ph: "Administrador PH",
+  accountant: "Contador",
+  presidente_consejo: "Presidente del consejo",
+  consejero: "Consejero",
+  tesorero_consejo: "Tesorero del consejo",
+  secretario_consejo: "Secretario del consejo",
+  revisor_fiscal: "Revisor fiscal",
+  porteria: "Portería",
+  staff: "Personal",
+  residente: "Residente",
+  copropietario: "Copropietario",
+  platform_support: "Soporte de plataforma",
+  platform_finance: "Finanzas de plataforma",
+  platform_compliance: "Cumplimiento de plataforma",
+};
 
 /** DB-D / council shell (M14 + M32 + M36). */
 export const COUNCIL_SHELL_ROLES: readonly RoleId[] = [
