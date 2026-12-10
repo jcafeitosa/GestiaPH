@@ -22,6 +22,7 @@ Entra (proposta):
 - **Botão Convidado/Visitante** no portal cativo. Entra com o usuário `gest` e uma senha diária, mostrada na tela da portaria (seção 5).
 - **Configuração administrativa**: SSIDs por área (nós de M67), horários, perfis de largura de banda, limite de dispositivos por unidade.
 - **Métricas e alertas** de uso, com regras de privacidade para MAC e IP (seção 9).
+- **Wi-Fi de evento vinculado a reservas** (seção 16): quem reserva um salón, churrasquera ou outra área recebe login e senha temporários para os convidados, com limite de dispositivos igual à ocupação máxima da área.
 - **Publicidade no portal cativo** (M29): slots na tela de login e no splash pós-login, com segmentação por copropiedad, área e horário, opt-out do consejo e teto que nunca bloqueia o acesso (seção 15).
 
 Não entra:
@@ -226,10 +227,12 @@ Fatias seguintes: `wifi_profile`, `wifi_ssid`, `wifi_schedule`, `wifi_voucher`, 
 ## 13. Plano de entrega
 
 - **Fatia 0 (esta PR)**: esta especificação, sem código.
-- **Fatia 1**: `wifi_credential` (migração `0047`, RLS; teste cross-tenant na fatia 2), hash bcrypt, endpoints de credencial do residente (seção 4.2), serviço de senha diária de convidado (seção 5.2) com teste de rotação à meia-noite em `America/Bogota`, e endpoint `GET /v1/wifi/guest-password` para o widget da portaria (papel `porteria`).
-- **Fatia 2**: adaptador MikroTik e configuração de NAS.
+- **Fatia 1** (em PR #179): `wifi_credential` (migração `0047`, RLS; teste cross-tenant na fatia 2), hash bcrypt, endpoints de credencial do residente (seção 4.2), serviço de senha diária de convidado (seção 5.2) com teste de rotação à meia-noite em `America/Bogota`, e endpoint `GET /v1/wifi/guest-password` para o widget da portaria (papel `porteria`).
+- **Fatia 2**: FreeRADIUS lendo `wifi_credential` (rlm_rest ou rlm_sql), clientes NAS por copropiedad, adaptador MikroTik e configuração de NAS.
+- **Fatia 2b (Wi-Fi de evento, seção 16)**: credencial temporária ligada à reserva, revogação automática e cartão do residente no app.
 - **Fatia 3**: portal de convidado e adaptador UniFi.
-- **Fatia 4**: vouchers e métricas.
+- **Fatia 3b**: portería vê credenciais de evento ativas.
+- **Fatia 4**: vouchers, métricas e publicidade (M29, quando liberado).
 
 ---
 
@@ -296,3 +299,38 @@ Pedido de Julio Cezar (2026-12-10, revogável por ele): usar o hotspot para exib
 - [D-6] Percentual da partilha com a copropiedad. Decidido pelo CEO em 2026-12-10, revogável por Julio.
 - [D-7] Quórum de opt-out. Decidido pelo CEO em 2026-12-10, revogável por Julio.
 - [D-8] Anúncios no SSID de convidado: **decidido (CEO, 2026-12-10)**: sem anúncio no SSID de convidado, só no login de residente. Revogável por Julio.
+
+---
+
+## 16. Wi-Fi de evento vinculado a reservas
+
+Pedido de Julio Cezar (2026-12-10, revogável por ele). Quando uma área comum (salón de fiestas, churrasquera ou outra) é reservada pelo módulo de reservas (M7), quem reservou recebe um login e senha temporários para os convidados. Esta seção é proposta e depende de M7 e da fatia 2 (leitura do RADIUS).
+
+### 16.1 Regras
+
+- **Ocupação máxima como teto de dispositivos.** A quantidade de dispositivos e sessões simultâneas do login de evento é limitada por `common_area.max_occupancy`, configurada no próprio módulo da área (M67 nó espacial e M7). Se o campo ainda não existe no módulo, ele é adicionado ali, não aqui. Proposta: 1 dispositivo por pessoa como teto padrão; fator configurável por área, nunca acima da ocupação máxima.
+- **Janela de validade.** A credencial vale de `reservation.starts_at − buffer_antes` até `reservation.ends_at + buffer_depois`. Os buffers são configuráveis por área (`event_wifi_buffer_before_min`, `event_wifi_buffer_after_min`). Padrão proposto: 30 minutos antes e 30 depois. [D-9] Valores padrão pendentes de decisão.
+- **Revogação automática.** Ao cancelar a reserva (`status = cancelled`) ou ao fim da janela, a credencial é revogada no mesmo evento de domínio. Ela também é revogada se a reserva for rejeitada.
+- **Restrição de rede.** A credencial só autentica nos SSIDs ou APs da área (M67) quando o equipamento permite `Called-Station-Id` no RADIUS. Onde o hardware não permite, a área usa SSID próprio de evento. [D-10] Estratégia por modelo de equipamento pendente.
+- **Quem reservou.** Só o residente titular da reserva (`reservation.unit_id`) recebe a credencial. Não se transfere a outra unidade sem nova reserva.
+- **Compartilhamento.** O residente vê a credencial no app de residentes e pode copiá-la ou compartilhá-la com os convidados. Ver também a regra de senha de residente: a credencial de evento é diferente da credencial pessoal e não a substitui.
+- **Portería.** Vê as credenciais de evento ativas da copropiedad (nome da área, unidade, janela de validade e quantidade de dispositivos em uso), sem ver a senha em claro depois de criada.
+
+### 16.2 Modelo de dados (proposta, fatia 2b)
+
+- `wifi_event_credential`: `coproperty_id`, `reservation_id`, `area_id`, `unit_id`, `username`, `password_hash`, `valid_from`, `valid_until`, `max_devices`, `status` (`active` | `revoked` | `expired`), `created_at`, `revoked_at`. RLS `FORCE` por `coproperty_id`.
+- A senha de evento é mostrada ao residente uma vez na criação e pode ser regenerada enquanto a reserva estiver ativa. Como a credencial pessoal, é guardada só como hash bcrypt; a senha em claro existe apenas no retorno da API. [D-11] Se o residente precisa rever a senha depois, a regra de geração pendente CEO.
+- `common_area`: campos novos `event_wifi_enabled`, `event_wifi_buffer_before_min`, `event_wifi_buffer_after_min`.
+
+### 16.3 Critérios de aceite (fatia 2b)
+
+- Cancelar uma reserva revoga a credencial de evento em até 1 minuto.
+- Uma credencial de evento não autentica depois de `valid_until`.
+- O teto de dispositivos é igual ao `max_occupancy` da área e não pode ser ultrapassado por outra credencial de evento.
+- Residente de outra unidade não vê nem regenera a credencial (teste cross-tenant e cross-unidade).
+
+### 16.4 Decisões novas (proposta, pendente CEO)
+
+- [D-9] Buffers padrão de antes e depois da reserva.
+- [D-10] SSID próprio de evento quando o equipamento não restringe por SSID ou AP.
+- [D-11] Regeneração e revisão da senha de evento pelo residente.
