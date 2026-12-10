@@ -16,6 +16,7 @@
 // PORT (3000) -> index.ts
 // SHUTDOWN_TIMEOUT_MS (25000; positive integer ms) -> shutdown.ts, read by index.ts at boot
 // GESTIAPH_VERSION (0.1.0) -> health.ts
+// WORKER_DOC_MASTER_KEY (unset: M72 worker routes answer 503) -> modules/operations/worker-authorization-keys.ts
 // SEED_DEV_PASSWORD (required by seed, >= 12 chars) -> db/seed.ts
 // VENDOR_BID_SEAL_KEY (required outside development/test), VENDOR_BID_SEAL_KEY_VERSION (1), VENDOR_BID_SEAL_RETIRED_KEYS (empty),
 //   VENDOR_BID_SEAL_ALLOW_DEV_KEY (off; "1" opts in to the development key, honoured only under development/test)
@@ -315,6 +316,10 @@ export const env = {
 			PORTERIA_DOC_MASTER_KEY: process.env.PORTERIA_DOC_MASTER_KEY,
 			WORKER_DOC_MASTER_KEY: process.env.WORKER_DOC_MASTER_KEY,
 		};
+	},
+	/** M72 master key (32+ chars): derives the per-tenant document key and blind-index pepper. Unset = worker routes 503. */
+	get WORKER() {
+		return { WORKER_DOC_MASTER_KEY: process.env.WORKER_DOC_MASTER_KEY };
 	},
 	/** Wompi keys and mode as a plain record; loadWompiConfigFromEnv takes it as an injectable source. */
 	get WOMPI() {

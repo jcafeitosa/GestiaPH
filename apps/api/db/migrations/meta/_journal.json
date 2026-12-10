@@ -388,6 +388,13 @@
       "breakpoints": true
     },
     {
+      "idx": 86,
+      "version": "7",
+      "when": 1798004900000,
+      "tag": "0086_worker_authorization",
+      "breakpoints": true
+    },
+    {
       "idx": 87,
       "version": "7",
       "when": 1798002500000,
