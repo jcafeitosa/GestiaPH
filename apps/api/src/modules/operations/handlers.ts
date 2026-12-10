@@ -21,8 +21,8 @@ import {
   listSacTickets,
   listSecurityIncidents,
   listVisitors,
+  changeWorkTaskStatus,
   listWorkTasks,
-  updateWorkTask,
 } from "./store.ts";
 import {
   normalizePqrsTypeCode,
@@ -30,6 +30,7 @@ import {
   suggestsWorkOrderFromSubject,
 } from "./routing.ts";
 import { isPqrsStatus } from "./pqrs-status.ts";
+import { isWorkTaskStatus, workTaskScope } from "./work-order-policy.ts";
 
 // Read (list and read-one) is limited to roles that handle or oversee every case of the coproperty.
 // Residente and copropietario are left out on purpose (spec M5 C-1): the pqrs table has no requester
@@ -383,16 +384,12 @@ export async function handlePatchWorkTask(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  // CEO decision 2026-12-10: admin_ph and director update any task and assign it. Staff updates the
-  // status of tasks assigned to it (migration 0030), and cannot assign.
-  const manager = hasAnyRole(ctxOrErr.roles, [Role.ADMIN_PH, Role.DIRECTOR]);
-  if (!manager && !hasAnyRole(ctxOrErr.roles, [Role.STAFF])) {
-    return errorResponse("forbiddenRole");
-  }
+  // Role gate first (work-order-policy.ts): porteria, accountant and residentes are refused before the body is read.
+  if (!workTaskScope(ctxOrErr.roles, false).ok) return errorResponse("forbiddenRole");
 
-  let body: { status?: string; assignee_user_id?: string | null };
+  let body: { status?: unknown; assignee_user_id?: unknown };
   try {
-    body = (await request.json()) as { status?: string; assignee_user_id?: string | null };
+    body = (await request.json()) as { status?: unknown; assignee_user_id?: unknown };
   } catch {
     return Response.json(
       { error: "invalid_json", message: "Cuerpo JSON inválido." },
@@ -406,47 +403,53 @@ export async function handlePatchWorkTask(
     );
   }
 
-  const statuses = [
-    "todo",
-    "in_progress",
-    "in_review",
-    "done",
-    "blocked",
-  ] as const;
-  if (!body.status || !statuses.includes(body.status as (typeof statuses)[number])) {
+  if (!isWorkTaskStatus(body.status)) {
     return Response.json(
       { error: "invalid_status", message: "Estado de tarea inválido." },
       { status: 400 },
     );
   }
 
+  let assigneeUserId: string | null | undefined;
   if (body.assignee_user_id !== undefined) {
-    if (!manager) return errorResponse("forbiddenRole");
+    // Only admin_ph and director assign (CEO decision 2026-12-10); staff gets 403 here.
+    const assign = workTaskScope(ctxOrErr.roles, true);
+    if (!assign.ok) return errorResponse("forbiddenRole");
     if (body.assignee_user_id !== null && typeof body.assignee_user_id !== "string") {
       return Response.json(
         { error: "invalid_payload", message: "Asignado inválido." },
         { status: 400 },
       );
     }
+    assigneeUserId = body.assignee_user_id;
   }
 
-  const row = await updateWorkTask(
+  const scope = workTaskScope(ctxOrErr.roles, assigneeUserId !== undefined);
+  if (!scope.ok) return errorResponse("forbiddenRole");
+
+  const result = await changeWorkTaskStatus(
     ctxOrErr,
     taskId,
-    {
-      status: body.status as (typeof statuses)[number],
-      ...(body.assignee_user_id !== undefined ? { assigneeUserId: body.assignee_user_id } : {}),
-    },
-    { ownOnly: !manager },
+    { status: body.status, ...(assigneeUserId !== undefined ? { assigneeUserId } : {}) },
+    scope.scope,
   );
-  if (!row) {
+  if (!result.ok) {
+    if (result.code === "not_found") {
+      return Response.json({ error: "not_found", message: "Tarea no encontrada." }, { status: 404 });
+    }
+    if (result.code === "invalid_transition") {
+      return Response.json(
+        { error: "invalid_transition", message: "La tarea no puede pasar a ese estado desde su estado actual." },
+        { status: 409 },
+      );
+    }
     return Response.json(
-      { error: "not_found", message: "Tarea no encontrada." },
-      { status: 404 },
+      { error: "conflict", message: "La tarea cambió mientras se actualizaba. Recargue e intente de nuevo." },
+      { status: 409 },
     );
   }
 
-  return Response.json({ task: row });
+  return Response.json({ task: result.task });
 }
 
 export async function handleListSecurityIncidents(

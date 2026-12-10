@@ -16,6 +16,13 @@ import { enterOwnerTenantScope, withTenantContext, type DbTx } from "../../tenan
 import type { TenantContext } from "../../tenant/types.ts";
 import { canTransitionPqrs, type PqrsStatus } from "./pqrs-status.ts";
 import {
+  checkWorkTaskTransition,
+  pqrsTaskSource,
+  type WorkTaskPriority,
+  type WorkTaskScope,
+  type WorkTaskStatus,
+} from "./work-order-policy.ts";
+import {
   checkActiveLimit,
   checkAnticipation,
   checkDuration,
@@ -68,8 +75,8 @@ export type WorkTask = {
   id: string;
   copropertyId: string;
   title: string;
-  status: "todo" | "in_progress" | "in_review" | "done" | "blocked";
-  priority: "routine" | "high" | "emergency";
+  status: WorkTaskStatus;
+  priority: WorkTaskPriority;
   source_type: "manual" | "pqrs" | "mqtt" | "inspection" | "preventive_plan";
   source_id: string | null;
   due_at: string | null;
@@ -459,22 +466,37 @@ export function listWorkTasks(ctx: TenantContext): Promise<WorkTask[]> {
   );
 }
 
-export type WorkTaskPatch = { status: WorkTask["status"]; assigneeUserId?: string | null };
+export type WorkTaskPatch = { status: WorkTaskStatus; assigneeUserId?: string | null };
+
+export type WorkTaskUpdateResult =
+  | { ok: true; task: WorkTask }
+  | { ok: false; code: "not_found" | "invalid_transition" | "conflict" };
 
 /**
- * Updates a work task (CEO decision 2026-12-10). `ownOnly` (staff) limits the write to tasks assigned to
- * ctx.userId: a task that is not theirs matches no row and answers null, the same as a missing task.
- * Only admin_ph and director may change the assignee; the handler checks that before calling this.
+ * Changes a work task's status (RN-6) and, when given, its assignee, in one transaction. The row is read first, so the
+ * transition rule runs on the stored status. The update is guarded by that status (the app role has no row lock), so a
+ * concurrent change answers "conflict". `scope: "assigned"` (staff) limits both read and write to tasks assigned to
+ * ctx.userId: a task that is not theirs answers "not_found", the same as a missing task. The handler checks who may
+ * assign (workTaskScope) before calling this.
  */
-export function updateWorkTask(
+export function changeWorkTaskStatus(
   ctx: TenantContext,
   taskId: string,
   patch: WorkTaskPatch,
-  options: { ownOnly: boolean },
-): Promise<WorkTask | null> {
-  const set: Partial<typeof workTask.$inferInsert> = { status: patch.status };
-  if (patch.assigneeUserId !== undefined) set.assigneeUserId = patch.assigneeUserId;
-  return withTenantContext(ctx, async (tx) => {
+  scope: WorkTaskScope,
+): Promise<WorkTaskUpdateResult> {
+  const assigneeFilter = scope === "assigned" ? eq(workTask.assigneeUserId, ctx.userId) : undefined;
+  return withTenantContext(ctx, async (tx): Promise<WorkTaskUpdateResult> => {
+    const [current] = await tx
+      .select()
+      .from(workTask)
+      .where(and(eq(workTask.copropertyId, ctx.copropertyId), eq(workTask.id, taskId), assigneeFilter));
+    if (!current) return { ok: false, code: "not_found" };
+    const from = current.status as WorkTaskStatus;
+    if (!checkWorkTaskTransition(from, patch.status).ok) return { ok: false, code: "invalid_transition" };
+
+    const set: Partial<typeof workTask.$inferInsert> = { status: patch.status };
+    if (patch.assigneeUserId !== undefined) set.assigneeUserId = patch.assigneeUserId;
     const [row] = await tx
       .update(workTask)
       .set(set)
@@ -482,11 +504,71 @@ export function updateWorkTask(
         and(
           eq(workTask.copropertyId, ctx.copropertyId),
           eq(workTask.id, taskId),
-          options.ownOnly ? eq(workTask.assigneeUserId, ctx.userId) : undefined,
+          eq(workTask.status, from),
+          assigneeFilter,
         ),
       )
       .returning();
-    return row ? toWorkTask(row) : null;
+    if (!row) return { ok: false, code: "conflict" };
+    return { ok: true, task: toWorkTask(row) };
+  });
+}
+
+export type PqrsTaskResult =
+  | { ok: true; task: WorkTask; created: boolean }
+  | { ok: false; code: "pqrs_not_found" | "not_maintenance" | "conflict" };
+
+/**
+ * D-3 / RN-10: creates the maintenance task of a PQRS routed to M11. Under an advisory lock per case it returns the
+ * existing task when there is one, so a case never yields two tasks. The task id is derived from the case id, which
+ * backs the rule with the primary key. Title carries the radicado number only, never the subject (it may hold personal
+ * data, spec 5.1). Needs INSERT on work_task for gestiaph_app, which migration 0013 does not grant.
+ */
+export function createTaskFromPqrs(
+  ctx: TenantContext,
+  pqrsId: string,
+  options: { priority: WorkTaskPriority },
+): Promise<PqrsTaskResult> {
+  return withTenantContext(ctx, async (tx): Promise<PqrsTaskResult> => {
+    const [caseRow] = await tx
+      .select()
+      .from(pqrs)
+      .where(and(eq(pqrs.copropertyId, ctx.copropertyId), eq(pqrs.id, pqrsId)));
+    if (!caseRow) return { ok: false, code: "pqrs_not_found" };
+    const source = pqrsTaskSource(toPqrs(caseRow));
+    if (!source.ok) return { ok: false, code: "not_maintenance" };
+
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`work-task-pqrs:${ctx.copropertyId}:${pqrsId}`}, 0))`,
+    );
+    const [existing] = await tx
+      .select()
+      .from(workTask)
+      .where(
+        and(
+          eq(workTask.copropertyId, ctx.copropertyId),
+          eq(workTask.sourceType, source.source_type),
+          eq(workTask.sourceId, source.source_id),
+        ),
+      );
+    if (existing) return { ok: true, task: toWorkTask(existing), created: false };
+
+    const [row] = await tx
+      .insert(workTask)
+      .values({
+        id: `task-${pqrsId}`,
+        copropertyId: ctx.copropertyId,
+        title: `Atender PQRS radicado ${caseRow.radicadoNumber}`,
+        status: "todo",
+        priority: options.priority,
+        sourceType: source.source_type,
+        sourceId: source.source_id,
+        dueAt: null,
+      })
+      .onConflictDoNothing()
+      .returning();
+    if (!row) return { ok: false, code: "conflict" };
+    return { ok: true, task: toWorkTask(row), created: true };
   });
 }
 
