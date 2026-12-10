@@ -15,6 +15,7 @@
 // PORT (3000) -> index.ts
 // GESTIAPH_VERSION (0.1.0) -> health.ts
 // SEED_DEV_PASSWORD (required by seed, >= 12 chars) -> db/seed.ts
+// PORTERIA_DOC_MASTER_KEY, WORKER_DOC_MASTER_KEY (base64, 32 bytes, distinct; required by assertServerEnv in production, validated if set elsewhere) -> F2 M3 porteria / M72 workers document encryption
 // WOMPI_ENV, WOMPI_PUBLIC_KEY, WOMPI_PRIVATE_KEY, WOMPI_INTEGRITY_SECRET, WOMPI_EVENTS_SECRET (unset = Wompi off) -> wompi/config.ts
 //
 // Boot checks, run when this module loads:
@@ -109,9 +110,37 @@ export function assertPublicOriginsForProduction(source: Record<string, string |
   }
 }
 
+const DOC_MASTER_KEY_VARS = ["PORTERIA_DOC_MASTER_KEY", "WORKER_DOC_MASTER_KEY"] as const;
+
+/**
+ * Master keys that encrypt identity-document data (M3 portería, M72 workers). Each must be 32 random bytes in base64
+ * and the two must differ (key separation: leaking one domain must not open the other). `required` is true in
+ * production; elsewhere a key may be absent, but a malformed one still fails fast. Values are never echoed.
+ */
+export function assertDocMasterKeys(source: Record<string, string | undefined> = process.env, required = true): void {
+  const seen = new Map<string, string>();
+  for (const name of DOC_MASTER_KEY_VARS) {
+    const raw = source[name]?.trim();
+    if (!raw) {
+      if (required) throw new Error(`${name} is required in production (generate with: openssl rand -base64 32)`);
+      continue;
+    }
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(raw) || Buffer.from(raw, "base64").length !== 32) {
+      throw new Error(`${name} must be 32 random bytes encoded as base64 (openssl rand -base64 32)`);
+    }
+    const clash = seen.get(raw);
+    if (clash) throw new Error(`${name} must differ from ${clash} (separate keys per data domain)`);
+    seen.set(raw, name);
+  }
+}
+
 /** HTTP server boot (src/index.ts): outside development/test these have no defaults and must be set. */
 export function assertServerEnv(): void {
-  if (IS_DEV) return;
+  if (IS_DEV) {
+    assertDocMasterKeys(process.env, false);
+    return;
+  }
+  assertDocMasterKeys(process.env, true);
   for (const name of SERVER_REQUIRED) required(name);
   assertPublicOriginsForProduction(process.env);
 }
@@ -170,6 +199,13 @@ export const env = {
       DOCUMENT_S3_ACCESS_KEY: process.env.DOCUMENT_S3_ACCESS_KEY?.trim() || null,
       DOCUMENT_S3_SECRET_KEY: process.env.DOCUMENT_S3_SECRET_KEY?.trim() || null,
       DOCUMENT_S3_REGION: process.env.DOCUMENT_S3_REGION?.trim() || "us-east-1",
+    };
+  },
+  /** Document-encryption master keys (F2: M3 portería, M72 workers). Validated at boot by assertDocMasterKeys. */
+  get DOC_KEYS() {
+    return {
+      PORTERIA_DOC_MASTER_KEY: process.env.PORTERIA_DOC_MASTER_KEY,
+      WORKER_DOC_MASTER_KEY: process.env.WORKER_DOC_MASTER_KEY,
     };
   },
   /** Wompi keys and mode as a plain record; loadWompiConfigFromEnv takes it as an injectable source. */

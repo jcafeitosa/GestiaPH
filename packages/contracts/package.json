@@ -13,7 +13,7 @@
     "./security": "./src/security.ts",
     "./tenant": "./src/tenant.ts",
     "./documents": "./src/documents.ts",
-    "./wifi": "./src/wifi.ts"
+    "./wifi-nas": "./src/wifi-nas.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

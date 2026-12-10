@@ -41,10 +41,10 @@ const SECURITY_SCHEMES: JsonObject = {
     description: "Active coproperty. Tenant routes are always scoped to it.",
   },
   sharedSecret: {
-    type: "apiKey",
-    in: "header",
-    name: "X-Radius-Shared-Secret",
-    description: "Machine-to-machine secret or signature, per route.",
+    type: "http",
+    scheme: "bearer",
+    description:
+      "Machine-to-machine credential, per route: RADIUS sends the per-NAS API key as a Bearer token plus the X-Radius-Nas header; the Wompi routes are authenticated by the provider's signature.",
   },
 };
 

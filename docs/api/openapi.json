@@ -36,10 +36,9 @@
         "type": "apiKey"
       },
       "sharedSecret": {
-        "description": "Machine-to-machine secret or signature, per route.",
-        "in": "header",
-        "name": "X-Radius-Shared-Secret",
-        "type": "apiKey"
+        "description": "Machine-to-machine credential, per route: RADIUS sends the per-NAS API key as a Bearer token plus the X-Radius-Nas header; the Wompi routes are authenticated by the provider's signature.",
+        "scheme": "bearer",
+        "type": "http"
       }
     }
   },
@@ -876,6 +875,61 @@
         "x-roles": [
           "porteria",
           "staff",
+          "admin_ph"
+        ],
+        "x-tenant-scoped": true
+      },
+      "post": {
+        "operationId": "postV1CallsWalkieChannels",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Create a walkie-talkie channel",
+        "tags": [
+          "calls"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
           "admin_ph"
         ],
         "x-tenant-scoped": true
@@ -4579,6 +4633,133 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  },
+                  "username": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "username",
+                  "password"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "control": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "Auth-Type": {
+                          "enum": [
+                            "Accept",
+                            "Reject"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "Auth-Type"
+                      ],
+                      "type": "object"
+                    },
+                    "reply": {
+                      "additionalProperties": false,
+                      "properties": {},
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "control"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sharedSecret": []
+          }
+        ],
+        "summary": "Authorize a resident wifi login for FreeRADIUS (per-NAS Bearer key + X-Radius-Nas header)",
+        "tags": [
+          "wifi"
+        ],
+        "x-access": "secret",
+        "x-roles": []
+      }
+    },
+    "/v1/livekit/webhook": {
+      "post": {
+        "operationId": "postV1LivekitWebhook",
         "responses": {
           "200": {
             "description": "Success"
@@ -4619,9 +4800,9 @@
             "sharedSecret": []
           }
         ],
-        "summary": "Authorize a resident wifi login for FreeRADIUS",
+        "summary": "Receive a signed LiveKit server webhook",
         "tags": [
-          "wifi"
+          "calls"
         ],
         "x-access": "secret",
         "x-roles": []
@@ -9024,7 +9205,6 @@
                     "type": "string"
                   },
                   "nasIdentifier": {
-                    "description": "NAS identifier, unique within the coproperty.",
                     "pattern": "^[A-Za-z0-9._-]{1,64}$",
                     "type": "string"
                   }
@@ -9050,17 +9230,17 @@
                       "additionalProperties": false,
                       "properties": {
                         "apiKey": {
-                          "description": "Clear-text API key. Shown once; only its hash is stored.",
                           "type": "string"
                         },
                         "id": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                           "type": "string"
                         },
                         "nasIdentifier": {
                           "type": "string"
                         },
                         "radiusSecret": {
-                          "description": "Clear-text RADIUS shared secret. Shown once; stored encrypted.",
                           "type": "string"
                         }
                       },
@@ -9141,7 +9321,7 @@
             "coproperty": []
           }
         ],
-        "summary": "Register a Wi-Fi NAS device and return its one-time credentials",
+        "summary": "Register a NAS device (access point controller); credentials are shown once",
         "tags": [
           "wifi"
         ],
@@ -9173,7 +9353,6 @@
                   "additionalProperties": false,
                   "properties": {
                     "apiKey": {
-                      "description": "New clear-text API key. The previous key stops working immediately.",
                       "type": "string"
                     }
                   },
@@ -9225,7 +9404,7 @@
             "coproperty": []
           }
         ],
-        "summary": "Rotate the API key of a NAS device; the previous key stops working",
+        "summary": "Rotate the API key of a NAS device",
         "tags": [
           "wifi"
         ],
@@ -9257,7 +9436,6 @@
                   "additionalProperties": false,
                   "properties": {
                     "radiusSecret": {
-                      "description": "New clear-text RADIUS secret. The NAS and the daemon must be reconfigured together.",
                       "type": "string"
                     }
                   },
