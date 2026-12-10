@@ -12,6 +12,7 @@ Espacio para **debates ejecutivos**, GTM y análisis de mercado. **No** incluye 
 | Documento | Descripción |
 | --- | --- |
 | **Desenho integral** | [desenho-projeto-completo.md](../architecture/desenho-projeto-completo.md) |
+| Revisão técnica do CTO | [../revisao/2026-12-10-cto.md](../revisao/2026-12-10-cto.md) |
 | Plano de execução por módulos | [plano-execucao-modulos-2026-12-10.md](plano-execucao-modulos-2026-12-10.md) |
 | Orquestração | [ceo-orquestracao.md](ceo-orquestracao.md) |
 | Equipe Orca | [equipe-contratada.md](equipe-contratada.md) |
