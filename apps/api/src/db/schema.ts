@@ -1197,3 +1197,75 @@ export const pollBallot = pgTable(
     copropertyIsolation("poll_ballot_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
+
+// M18 Mudanzas (PR 1, move core). Spec docs/specs/modulos/M18-mudanzas-censos.md §5.
+// move_policy: one row per coproperty. A NULL limit means that rule is off; no legal default lives in code (C-3).
+// [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] values for quota, lead time and blackout are set by the administration.
+export const movePolicy = pgTable(
+  "move_policy",
+  {
+    copropertyId: uuid("coproperty_id")
+      .primaryKey()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    maxMovesPerDay: integer("max_moves_per_day"),
+    // Minutes after 00:00 in America/Bogota. Both NULL (off) or both set with start < end.
+    allowedStartMinute: integer("allowed_start_minute"),
+    allowedEndMinute: integer("allowed_end_minute"),
+    blackoutDates: date("blackout_dates").array(),
+    leadTimeDays: integer("lead_time_days"),
+    updatedBy: text("updated_by"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check("move_policy_max_moves_check", sql`${t.maxMovesPerDay} is null or ${t.maxMovesPerDay} > 0`),
+    check("move_policy_lead_time_check", sql`${t.leadTimeDays} is null or ${t.leadTimeDays} >= 0`),
+    check(
+      "move_policy_hours_check",
+      sql`(${t.allowedStartMinute} is null and ${t.allowedEndMinute} is null) or (${t.allowedStartMinute} is not null and ${t.allowedEndMinute} is not null and ${t.allowedStartMinute} >= 0 and ${t.allowedEndMinute} <= 1440 and ${t.allowedStartMinute} < ${t.allowedEndMinute})`,
+    ),
+    copropertyIsolation("move_policy_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// move_request: one solicitud of entry or exit for one unit. The clear plate is never stored: only an HMAC (vehicle_plate_hash).
+// token_hash is the SHA-256 of the gate QR token, shown once at approval. client_event_id makes creation idempotent per coproperty.
+export const moveRequest = pgTable(
+  "move_request",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    unitId: uuid("unit_id").notNull(),
+    direction: text("direction").notNull(),
+    status: text("status").notNull().default("requested"),
+    windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+    windowEnd: timestamp("window_end", { withTimezone: true }).notNull(),
+    companyName: text("company_name").notNull(),
+    vehiclePlateHash: text("vehicle_plate_hash"),
+    requestedBy: text("requested_by").notNull(),
+    decidedBy: text("decided_by"),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    decisionReason: text("decision_reason"),
+    tokenHash: text("token_hash"),
+    clientEventId: text("client_event_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "move_request_unit_fk",
+      columns: [t.unitId, t.copropertyId],
+      foreignColumns: [units.id, units.copropertyId],
+    }),
+    check("move_request_direction_check", sql`${t.direction} in ('in', 'out')`),
+    check(
+      "move_request_status_check",
+      sql`${t.status} in ('requested', 'approved', 'rejected', 'scheduled', 'in_progress', 'completed', 'cancelled')`,
+    ),
+    check("move_request_window_check", sql`${t.windowEnd} > ${t.windowStart}`),
+    unique("move_request_client_event_unique").on(t.copropertyId, t.clientEventId),
+    unique("move_request_token_hash_unique").on(t.tokenHash),
+    index("move_request_window_idx").on(t.copropertyId, t.windowStart),
+    copropertyIsolation("move_request_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();

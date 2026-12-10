@@ -15,6 +15,7 @@
 // PORT (3000) -> index.ts
 // GESTIAPH_VERSION (0.1.0) -> health.ts
 // SEED_DEV_PASSWORD (required by seed, >= 12 chars) -> db/seed.ts
+// MOVE_PLATE_HMAC_KEY (unset = plates refused with 503; min 32 chars) -> modules/moves/move-rules.ts (plate HMAC, M18)
 // WOMPI_ENV, WOMPI_PUBLIC_KEY, WOMPI_PRIVATE_KEY, WOMPI_INTEGRITY_SECRET, WOMPI_EVENTS_SECRET (unset = Wompi off) -> wompi/config.ts
 //
 // Boot checks, run when this module loads:
@@ -134,6 +135,10 @@ export const env = {
   },
   get GESTIAPH_VERSION() {
     return process.env.GESTIAPH_VERSION ?? "0.1.0";
+  },
+  /** HMAC key for vehicle plates in move requests (M18). The clear plate is never stored. */
+  get MOVE_PLATE_HMAC_KEY(): string | undefined {
+    return optional("MOVE_PLATE_HMAC_KEY");
   },
   get SEED_DEV_PASSWORD(): string | undefined {
     return process.env.SEED_DEV_PASSWORD;
