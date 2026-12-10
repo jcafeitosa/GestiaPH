@@ -374,8 +374,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/mqtt
-          docker run --rm -v /tmp/mqtt:/mosquitto/config eclipse-mosquitto:2 \
-            mosquitto_passwd -c -b /mosquitto/config/passwd isolation-probe-nobody "$MQTT_TEST_PASSWORD"
+          # The file is created as root; mosquitto runs as its own user and must be able to read it.
+          docker run --rm -e PW="$MQTT_TEST_PASSWORD" -v /tmp/mqtt:/mosquitto/config eclipse-mosquitto:2 \
+            sh -c 'mosquitto_passwd -c -b /mosquitto/config/passwd isolation-probe-nobody "$PW" && chmod 0644 /mosquitto/config/passwd'
           cat > /tmp/mqtt/mosquitto.conf <<'CONF'
           listener 1883
           allow_anonymous false

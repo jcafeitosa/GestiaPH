@@ -60,8 +60,8 @@ done
 # Broker for Part B of mqtt-isolation.test.ts: auth required, no anonymous access. The password
 # must differ from the one the test probes with, otherwise the wrong-credential case would pass.
 MQTT_CONFIG="$(mktemp -d)"
-docker run --rm --name "$MQTT_CONTAINER" -v "$MQTT_CONFIG:/mosquitto/config" eclipse-mosquitto:2 \
-  mosquitto_passwd -c -b /mosquitto/config/passwd isolation-probe-nobody "$MQTT_PASSWORD" >/dev/null
+docker run --rm --name "$MQTT_CONTAINER" -e PW="$MQTT_PASSWORD" -v "$MQTT_CONFIG:/mosquitto/config" eclipse-mosquitto:2 \
+  sh -c 'mosquitto_passwd -c -b /mosquitto/config/passwd isolation-probe-nobody "$PW" && chmod 0644 /mosquitto/config/passwd' >/dev/null
 cat > "$MQTT_CONFIG/mosquitto.conf" <<EOF
 listener $MQTT_PORT
 allow_anonymous false
