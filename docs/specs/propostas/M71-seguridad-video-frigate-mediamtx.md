@@ -132,19 +132,19 @@ Erro de isolamento responde 403 sem revelar a existência do recurso em outra co
 ## 6. Abertura de cancela (LPR) — fail-safe
 
 - Padrão **fechado**: sem resposta, sem regra, placa não cadastrada, unidade inadimplente sem regra de visitante, nó offline ou comando expirado → cancela fechada.
-- Regras de autorização: placa cadastrada em unidade ativa, ou visitante com janela de validade criada pela portaria. A regra de adimplência depende de decisão do CEO e de G-LEGAL-COMMS-HORARIO; não bloqueia P7 se a regra for "somente cadastro ativo".
+- Regras de autorização: placa cadastrada em unidade ativa, ou visitante com janela de validade criada pela portaria. **A abertura depende somente de cadastro ativo, nunca de adimplência** (decisão do CEO, 2026-12-10). Jurisprudência colombiana restringe cortar acesso ou serviços a residentes por cotas em atraso. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
 - Toda tentativa gera registro append-only em `gate_open_log`: ator (sistema ou usuário), motivo, `gate_key`, `device_id`, resultado, `plate_hash`, `occurred_at`. Sem placa em claro no log.
 - Abertura manual pela portaria exige motivo e fica no mesmo log.
 - Testes obrigatórios: placa de outra copropiedad não abre; token ou certificado trocado não abre; comando expirado não abre; falha de relé deixa fechado e alerta.
 
 ## 7. Privacidade e retenção
 
-- Placas e imagens de pessoas são dados pessoais (Ley 1581 de 2012). Finalidade declarada: controle de acesso da copropiedad. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
-- Retenção default proposta: eventos e snapshots 30 dias; clipes de incidente 90 dias ou até o fechamento do incidente, o que for menor; logs de abertura de cancela pelo prazo de auditoria do produto. **Prazos `[PENDENTE-ASESOR]`** até fonte oficial revisada.
-- Câmeras de áreas comuns (piscina, gimnasio) podem ser vistas por moradores somente com base em reglamento ou decisão de asamblea registrada (P9). Sem essa base, a visualização fica restrita à administração e à segurança. `[PENDENTE-ASESOR]`.
+- Placas e imagens de pessoas são dados pessoais (Ley 1581 de 2012, regulada pelo Decreto 1377 de 2013). Finalidade declarada: controle de acesso da copropiedad. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`. Fontes: Decreto 1377 de 2013 e Concepto SIC 23-281341 sobre videovigilância em propiedades horizontales; a SIC também publicou concepto em 2026 (N0584456). Estas fontes foram lidas em resumo de pesquisa e devem ser lidas em texto integral na revisão jurídica.
+- Retenção default proposta: eventos e snapshots 30 dias; clipes de incidente 90 dias ou até o fechamento do incidente, o que for menor; logs de abertura de cancela pelo prazo de auditoria do produto. Prazos e base na SIC e no Decreto 1377 `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
+- Câmeras de áreas comuns (piscina, gimnasio) podem ser vistas por moradores somente com base em reglamento ou decisão de asamblea registrada (P9). Sem essa base, a visualização fica restrita à administração e à segurança. Base em Ley 675 de 2001 (propiedad horizontal) e Decreto 1377 `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
 - Aviso visível de videovigilância nas áreas monitoradas (texto a validar com legal).
 - Sem reconhecimento facial. Sem biometria (G-DPA-BIO).
-- Diretrizes de videovigilância da SIC e Ley 1581 são as fontes a serem citadas na revisão jurídica. Esta spec não afirma conformidade.
+- Fontes: Decreto 1377 de 2013, Ley 1581 de 2012, Concepto SIC 23-281341 e Concepto SIC 2026 N0584456. Esta spec não afirma conformidade; a revisão jurídica fica pendente.
 
 ## 8. Hardware e operação (a verificar)
 
@@ -164,8 +164,8 @@ Erro de isolamento responde 403 sem revelar a existência do recurso em outra co
 
 - D-1 (CEO): aceitar a sequência de PRs da seção 1.1.
 - D-2 (CEO): mapeamento de `vigilancia` (M21) para o código atual.
-- D-3 (asesor): base legal de visualização de áreas comuns por moradores; retenção.
-- D-4 (CEO): regra de cancela por adimplência (bloquear ou só cadastro ativo).
+- D-3 (CEO): base legal de visualização de áreas comuns e retenção, marcadas RESOLVIDO-PROVISÓRIO (decisão de 2026-12-10).
+- D-4 (CEO): regra de cancela por cadastro ativo, sem adimplência (decidido em 2026-12-10).
 - D-6 (CEO): o papel `vigilancia` do M21 passa a ser criado para ler câmeras de segurança (P5).
 - D-5 (CEO): tabela `camera` do migration 0045 passa ao módulo M71; LiveKit thread ajusta.
 
