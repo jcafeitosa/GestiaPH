@@ -32,6 +32,7 @@ owner: CTO
 | 0055 | 1798001800000 | M7 reservas (thread F2, espera o modelo de unidade do M1) | reservado |
 | 0056 | 1798001900000 | M52 núcleo equipe (thread F8) | reservado |
 | 0057 | 1798002000000 | M16 documentos (thread F7) | reservado |
-| 0058 | 1798002100000 | próximo livre | — |
+| 0058 | 1798002100000 | M8 cartera (thread F3, PR #195) | reservado |
+| 0059 | 1798002200000 | próximo livre | — |
 
-Ordem de merge: 0052 (#189) primeiro, depois 0053, 0054, 0055, 0056 e 0057, cada um só depois do anterior estar na `main`. Quem merge primeiro leva o número; as demais rebaseiam e regeneram o snapshot. As demais rebaseiam e regeneram o snapshot antes do merge, uma por vez.
+Ordem de merge: 0052 (#189) primeiro, depois 0053, 0054, 0055, 0056, 0057 e 0058, cada um só depois do anterior estar na `main`. Quem merge primeiro leva o número; as demais rebaseiam e regeneram o snapshot.
