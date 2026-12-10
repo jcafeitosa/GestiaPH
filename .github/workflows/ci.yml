@@ -5,6 +5,8 @@ on:
     branches: [main]
   # No base filter: stacked PRs (base is another feature branch) must get CI too.
   pull_request:
+  # GitHub merge queue runs the required checks on the queue's temporary branch.
+  merge_group:
 
 permissions:
   contents: read
