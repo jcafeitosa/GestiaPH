@@ -37,8 +37,9 @@ describe("M61 lead input", () => {
 describe("M61 stage transitions (RN-1)", () => {
   test("T-1: an invalid move fails with 409", async () => {
     const res = checkStageTransition("new", "proposal");
-    expect(res?.status).toBe(409);
-    expect(((await res?.json()) as { error: string }).error).toBe("invalid_transition");
+    if (!res) throw new Error("expected a 409 response");
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toBe("invalid_transition");
   });
 
   test("valid moves pass", () => {
