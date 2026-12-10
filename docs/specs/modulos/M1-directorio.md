@@ -24,7 +24,7 @@ Público: administradora (`management_company`, admin_ph), directorio lido por c
 
 | Gate | Estado | Efeito em M1 | Evidência |
 | --- | --- | --- | --- |
-| G-TENANT | `en progreso` na linha de estado; `abierto` na tabela 2026-12-08 | Sem RLS verificado para tabelas de unidad e persona; nenhuma escrita de produção antes do fechamento | `docs/programa/critico-consolidado.md:21` (en progreso) e `:327` (abierto). Conflito em D-1 |
+| G-TENANT | `cumplido` (CEO, 2026-12-10) | Fechado; RLS forçado e teste cross-tenant em CI | PRs #101, #103, #104, #105, #106, #107, #108, #109 y #127 en `main`. CI verde en head `64a0dce` (API tests, Tenant RLS, MQTT cross-tenant, Contracts). Suite API en Postgres 16 como dueño no superusuario: 455 pass, 0 fail, 7 skip. Ref.: `docs/programa/critico-consolidado.md:21` |
 | G-STAGING | `decidido` (definição, 2026-12-10; provisionamento é tarefa PLAT-7 a PLAT-10) | Demo de onboarding (UX-D1, < 10 min) e import de piloto dependem de ambiente de staging | `critico-consolidado.md:26,81,128,328` |
 | G-DOC-E0 | `cumplido` | Documentação E0 disponível; não libera código | `critico-consolidado.md:40` |
 | G-LEGAL-OPS | `abierto` | Cobre expedientes, comparendos e multas a cartera. **Não cobre coeficientes nem quórum.** Regra de coeficiente fica com `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Q-2) | `critico-consolidado.md:43`; `docs/programa/gates/cluster-juridico-privacidade.md:26` |
@@ -87,7 +87,7 @@ Todas as tabelas abaixo são **planejadas**; não existem no repo. Toda tabela d
 
 Índice planejado: `(coproperty_id, unit_code)` (já coberto pela unicidade) e `(coproperty_id, unit_id)` em `unit_membership`.
 
-Evidência de pontos de partida: `reservations.unit_id` é texto livre sem FK (`apps/api/src/modules/operations/handlers.ts:166,182-195`; fixture `apps/api/src/modules/domain/dev-fixtures.ts:227`, valor `"1204"`). Quando M1 existir, o campo precisa virar FK para `unit.id` (migração planejada; decisão de escopo em Q-6; registrado em M1-2).
+Evidência de pontos de partida: `reservations.unit_id` é texto livre sem FK (`apps/api/src/modules/operations/handlers.ts:166,182-195`; fixture `apps/api/src/modules/operations/handlers.ts:253`, valor `"1204"`). Quando M1 existir, o campo precisa virar FK para `unit.id` (migração planejada; decisão de escopo em Q-6; registrado em M1-2).
 
 ## 6. API e contratos
 
@@ -149,7 +149,7 @@ Integração com legado (Excel, Siigo, ERP) é parte de M13 e U32/U36; M1 só fo
 | Rotas de unidad, persona, onboarding, coeficiente | parcial | GET/POST/PATCH `/v1/units`, GET/POST `/v1/persons` e `POST /v1/onboarding/imports` (CSV de unidades, atômico, 422 por linha) em `apps/api/src/modules/directorio/` (só admin_ph; sem Excel, sem `Idempotency-Key`, sem 202/`import_id`, sem coeficiente) |
 | Schema de contrato de unidad | ausente | `packages/contracts/src/` (council, finance, governance, operations, reservations, security, tenant, workforce) |
 | Rótulo de interface "Unidad" | parcial | `apps/web/src/locales/es-CO.ts:97` |
-| `unit_id` em reservas | fixture | `apps/api/src/modules/operations/handlers.ts:166,182-195`; `apps/api/src/modules/domain/dev-fixtures.ts:227` |
+| `unit_id` em reservas | fixture | `apps/api/src/modules/operations/handlers.ts:166,182-195`; `apps/api/src/modules/operations/handlers.ts:253` |
 | Membros de teste por papel | fixture | `apps/api/src/tenant/dev-store.ts:14-51` |
 
 ## 10. Testes

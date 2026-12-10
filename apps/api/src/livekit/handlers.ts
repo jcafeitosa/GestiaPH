@@ -1,0 +1,143 @@
+// POST /v1/calls/token (ADR-028 §4, M65 §2). Slice 1b: intercom caller side (portería) with a unit check under RLS,
+// and every issuance appended to the event store in the same transaction.
+import { and, eq, sql } from "drizzle-orm";
+import { eventStore, persons, unitMemberships, units } from "../db/schema.ts";
+import { appendEvents, EVENT_TYPE_PATTERN } from "../events/event-store.ts";
+import { requireTenantContext } from "../tenant/guard.ts";
+import { isUuidV4 } from "../tenant/auth-dev.ts";
+import { withTenantContext, type DbTx } from "../tenant/rls.ts";
+import { loadLiveKitConfig } from "./config.ts";
+import { buildRoomName, grantFor, isRoomKind, type RoomKind } from "./rooms.ts";
+import { mintJoinToken, MAX_TOKEN_TTL_SECONDS } from "./tokens.ts";
+import { walkieChannels } from "../db/schema.ts";
+
+/** Roles that may start an intercom call from the portería side. Everyone else joins as a callee. */
+const CALLER_ROLES = ["porteria", "staff", "admin_ph"] as const;
+
+/**
+ * Callee check (M65 §2): the caller's user must be the person of an active unit membership of this unit.
+ * The person link is set on invitation acceptance (same verified email). RLS scopes every table here.
+ */
+export async function hasActiveUnitMembership(tx: DbTx, unitId: string, userId: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: unitMemberships.id })
+    .from(unitMemberships)
+    .innerJoin(persons, and(eq(persons.id, unitMemberships.personId), eq(persons.copropertyId, unitMemberships.copropertyId)))
+    .where(
+      and(
+        eq(unitMemberships.unitId, unitId),
+        eq(persons.userId, userId),
+        sql`${unitMemberships.validFrom} <= current_date`,
+        sql`(${unitMemberships.validTo} is null or ${unitMemberships.validTo} >= current_date)`,
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
+}
+
+/** Kinds that the endpoint may mint in this slice. Other kinds wait for their module rules (M65 §8). */
+const ENABLED_KINDS: readonly RoomKind[] = ["intercom", "walkie", "assembly"];
+
+/** Event type for a minted join token (ADR-020 envelope, `<contexto>.<agregado>.<fato>.v<n>`). */
+export const CALL_TOKEN_ISSUED = "call.token.issued.v1";
+if (!EVENT_TYPE_PATTERN.test(CALL_TOKEN_ISSUED)) throw new Error("invalid CALL_TOKEN_ISSUED event type");
+
+/**
+ * Looks the unit up under the current tenant scope. RLS (unit_tenant_isolation) hides rows of other
+ * coproperties, so a unit id from another tenant returns null, indistinguishable from a missing one.
+ */
+export async function findCallUnit(tx: DbTx, unitId: string): Promise<{ id: string; countryCode: string } | null> {
+  const [row] = await tx
+    .select({ id: units.id, countryCode: units.countryCode })
+    .from(units)
+    .where(eq(units.id, unitId))
+    .limit(1);
+  return row ?? null;
+}
+
+async function currentStreamVersion(tx: DbTx, streamId: string): Promise<number> {
+  const [row] = await tx
+    .select({ max: sql<number>`coalesce(max(${eventStore.streamVersion}), 0)` })
+    .from(eventStore)
+    .where(eq(eventStore.streamId, streamId));
+  return Number(row?.max ?? 0);
+}
+
+export async function handleMintCallToken(request: Request): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ error: "invalidBody" }, { status: 400 });
+  }
+  const { kind, resourceId } = (body ?? {}) as { kind?: unknown; resourceId?: unknown };
+  if (!isRoomKind(kind) || !ENABLED_KINDS.includes(kind)) {
+    return Response.json({ error: "roomKindNotEnabled" }, { status: 422 });
+  }
+  if (typeof resourceId !== "string" || !isUuidV4(resourceId)) {
+    return Response.json({ error: "invalidResourceId" }, { status: 422 });
+  }
+
+  const grant = grantFor(kind, ctxOrErr.roles);
+  if (!grant) return Response.json({ error: "forbiddenRole" }, { status: 403 });
+
+  const config = loadLiveKitConfig();
+  if (!config) return Response.json({ error: "livekitNotConfigured" }, { status: 503 });
+
+  const streamId = `call_token:${ctxOrErr.userId}`;
+  return withTenantContext(
+    { userId: ctxOrErr.userId, copropertyId: ctxOrErr.copropertyId, managementCompanyId: ctxOrErr.managementCompanyId },
+    async (tx) => {
+      // Walkie channels are fixed ids, so no unit lookup. The grant above already limits them to staff roles.
+      let roomResourceId: string;
+      let countryCode: string;
+      if (kind === "assembly") {
+        // Assembly rooms are named by the assembly id under the caller's coproperty, which is in the room name. There is
+        // no assembly table yet (M10 is spec-only), so existence and membership are not checked here. Tracked as a gap.
+        roomResourceId = resourceId.toLowerCase();
+        countryCode = "CO";
+      } else if (kind === "walkie") {
+        // The channel is a row of this coproperty (RLS): another coproperty's channel id resolves to nothing.
+        const [channel] = await tx
+          .select({ id: walkieChannels.id })
+          .from(walkieChannels)
+          .where(eq(walkieChannels.id, resourceId.toLowerCase()))
+          .limit(1);
+        if (!channel) return Response.json({ error: "channelNotFound" }, { status: 404 });
+        roomResourceId = channel.id;
+        countryCode = "CO";
+      } else {
+        const unit = await findCallUnit(tx, resourceId);
+        if (!unit) return Response.json({ error: "unitNotFound" }, { status: 404 });
+        const isCaller = ctxOrErr.roles.some((r) => (CALLER_ROLES as readonly string[]).includes(r));
+        if (!isCaller && !(await hasActiveUnitMembership(tx, unit.id, ctxOrErr.userId))) {
+          // Same answer as an unknown unit: a resident learns nothing about units they do not live in.
+          return Response.json({ error: "unitNotFound" }, { status: 404 });
+        }
+        roomResourceId = unit.id;
+        countryCode = unit.countryCode;
+      }
+
+      const room = buildRoomName({ copropertyId: ctxOrErr.copropertyId, kind, resourceId: roomResourceId });
+      await appendEvents(tx, {
+        copropertyId: ctxOrErr.copropertyId,
+        countryCode,
+        streamId,
+        expectedVersion: await currentStreamVersion(tx, streamId),
+        events: [
+          {
+            type: CALL_TOKEN_ISSUED,
+            payload: { kind, resource_id: roomResourceId, room },
+            actorUserId: ctxOrErr.userId,
+          },
+        ],
+      });
+
+      const token = await mintJoinToken(config, { identity: ctxOrErr.userId, room, grant });
+      return Response.json({ url: config.url, room, token, expiresInSeconds: MAX_TOKEN_TTL_SECONDS });
+    },
+  );
+}
