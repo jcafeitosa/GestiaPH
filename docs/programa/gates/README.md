@@ -25,7 +25,7 @@ Os conflitos abaixo aparecem em mais de uma linha de `critico-consolidado.md` ou
 
 | Gate | Conflito | Fonte |
 | --- | --- | --- |
-| G-TENANT | `abierto` (D-O3 regla 3; `critico-consolidado.md:21` sincronizado). O job `tenant-rls` existe em `.github/workflows/ci.yml:63` | critico-consolidado.md |
+| G-TENANT | **Resolvido em 2026-12-10**: o CEO decidiu `en progreso` (ver [pedido-reavaliacao-g-tenant-2026-12-10.md](../pedido-reavaliacao-g-tenant-2026-12-10.md)). Outras linhas de `critico-consolidado.md` podem ainda citar `abierto`: vale o registro canônico em `decisoes-autonomas.md`. | critico-consolidado.md |
 | G-SCOPE | `cumplido` (L38), `abierto` (L91, L338), `en progreso` (L126) | critico-consolidado.md |
 | G-FISC | 5 linhas com estados diferentes | critico-consolidado.md |
 | G-PAY | 4 linhas, 3 critérios GO diferentes | critico-consolidado.md |

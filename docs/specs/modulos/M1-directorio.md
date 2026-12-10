@@ -193,12 +193,12 @@ Conflitos de fonte e decisões pendentes (D-<n>):
 
 | D-n | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | G-TENANT: `en progreso` na linha de estado e `abierto` na tabela de 2026-12-08. Estado canônico para liberar M1-1 e M1-5. | `critico-consolidado.md:21` (en progreso); `:327` (abierto) | `pendente CEO` |
+| D-1 | G-TENANT: `en progreso` na linha de estado e `abierto` na tabela de 2026-12-08. Estado canônico para liberar M1-1 e M1-5. | `critico-consolidado.md:21` (en progreso); `:327` (abierto) | `aceita` (CEO, 2026-12-10): G-TENANT = `en progreso` |
 | D-2 | Gate de coeficiente: o texto anterior usava G-LEGAL-OPS, que não cobre coeficientes nem quórum. | `cluster-juridico-privacidade.md:26` | `pendente asesor` |
 | D-3 | Tolerância de soma de coeficientes e tratamento de unidad com coeficiente zero. Sem fonte. | Sem fonte (Q-2) | `pendente asesor` |
-| D-4 | Versionamento de coeficiente com vigencia entra em E0 ou depois. | `debate-cfo.md:34`; `catalogo-modulos.md:27` | `pendente CEO` |
-| D-5 | Homônimo "Directorio": M1 e M28. Nome de produto. | `catalogo-modulos.md:27`, `:65` | `pendente CEO` |
-| D-6 | Export de directorio por Company Admin: quem pode e com que auditoria. | `debate-ccs.md:135` | `pendente CEO` |
+| D-4 | Versionamento de coeficiente com vigencia entra em E0 ou depois. | `debate-cfo.md:34`; `catalogo-modulos.md:27` | `aceita` (CEO, 2026-12-10): vigência por data entra agora (E0) |
+| D-5 | Homônimo "Directorio": M1 e M28. Nome de produto. | `catalogo-modulos.md:27`, `:65` | `aceita` (CEO, 2026-12-10): renomear o M1 (nome novo a definir) |
+| D-6 | Export de directorio por Company Admin: quem pode e com que auditoria. | `debate-ccs.md:135` | `aceita` (CEO, 2026-12-10): administrador e consejo exportam, com registro em log de auditoria |
 | D-7 | Brasil (`BR`) fora do sistema (D-O1); nenhuma regra ou dado brasileiro entra no módulo. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |
 
 ## Perguntas abertas

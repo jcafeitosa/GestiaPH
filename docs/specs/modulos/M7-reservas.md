@@ -209,14 +209,14 @@ Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o
 
 | ID | Tema | Estado | Fontes em conflito |
 | --- | --- | --- | --- |
-| D-1 | Cobro de depósito ou multa de reserva: entra em M8 (cargo) e com qual regra de cobro? | pendente CEO (+ CFO/contador) | `modulo-pagos-residente.md` L15 "opcional fase 2" (rótulo de prioridade); `modulo-reservas.md` L24 "fuera MVP, solo flag manual" (rótulo de prioridade; conflito entre as fontes); `modulo-reservas-zonas-comunes.md` (M8 opcional); [M8-cartera.md](./M8-cartera.md) não contempla reserva |
-| D-2 | Limite de 2 reservas activas por unidad | pendente CEO | Canônico marca "sugerido"; sem fonte legal |
-| D-3 | Aprovação manual por zona sensível | pendente CEO | Canônico: manual para zonas sensíveis; fixture: salón manual, BBQ auto (`dev-fixtures.ts` L205–220); COO: auto ignora aforo |
-| D-4 | Duração máxima 4 h BBQ/salón | pendente CEO | Só na duplicata (`modulo-reservas.md` L23) |
-| D-5 | Estado "Completo" de `modulo-reservas.md` vs fixture | pendente CEO (reconciliação, M7-7) | `modulo-reservas.md` L1–3 "Completo (2026-12-08)"; código fixture |
+| D-1 | Cobro de depósito ou multa de reserva: entra em M8 (cargo) e com qual regra de cobro? | CEO 2026-12-10: entra na cartera como cargo; regra de cobro a definir; pendente CFO (+ CFO/contador) | `modulo-pagos-residente.md` L15 "opcional fase 2" (rótulo de prioridade); `modulo-reservas.md` L24 "fuera MVP, solo flag manual" (rótulo de prioridade; conflito entre as fontes); `modulo-reservas-zonas-comunes.md` (M8 opcional); [M8-cartera.md](./M8-cartera.md) não contempla reserva |
+| D-2 | Limite de 2 reservas activas por unidad | `aceita` (CEO, 2026-12-10): limite parametrizável por copropriedade | Canônico marca "sugerido"; sem fonte legal |
+| D-3 | Aprovação manual por zona sensível | `aceita` (CEO, 2026-12-10): todas as zonas com aprovação automática (a checagem de aforo continua no código) | Canônico: manual para zonas sensíveis; fixture: salón manual, BBQ auto (`dev-fixtures.ts` L205–220); COO: auto ignora aforo |
+| D-4 | Duração máxima 4 h BBQ/salón | `aceita` (CEO, 2026-12-10): duração máxima parametrizável por zona | Só na duplicata (`modulo-reservas.md` L23) |
+| D-5 | Estado "Completo" de `modulo-reservas.md` vs fixture | `aceita` (CEO, 2026-12-10): marcar `modulo-reservas.md` como duplicata e apontar para a spec técnica (reconciliação, M7-7) | `modulo-reservas.md` L1–3 "Completo (2026-12-08)"; código fixture |
 | D-6 | Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou canal brasileiro. | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) | `docs/specs/modulos/README.md`, seção Jurisdição |
 | D-7 | Reserva por linguagem natural (IA-06) fora do sistema. | `aceita` (dono CEO) | [modulo-ia-canales-multicanal.md](../../product/modulo-ia-canales-multicanal.md) L29 ("No") |
-| D-8 | App residente nativa, marketplace e sincronização com calendários externos fora do sistema. | `pendente CEO` | [INFERÊNCIA]: lista "Fora de escopo nesta fase" da versão anterior deste arquivo; sem fonte de decisão localizada |
+| D-8 | App residente nativa, marketplace e sincronização com calendários externos fora do sistema. | `aceita` (CEO, 2026-12-10): app nativo do residente, marketplace e sincronização com calendários externos entram no escopo | [INFERÊNCIA]: lista "Fora de escopo nesta fase" da versão anterior deste arquivo; sem fonte de decisão localizada |
 
 ### Objeções (C-n)
 

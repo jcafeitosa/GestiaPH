@@ -43,7 +43,7 @@ Medição, a cada censo: módulos `pronto` ≥ 8, módulos `real` ≥ 8, decisõ
 
 Reserva se a onda 3 travar no asesor: M46, M47, M37 e M48.
 
-## 5. G-TENANT (estado canônico: `abierto`; a decisão é do CEO)
+## 5. G-TENANT (estado canônico: `en progreso`, decidido pelo CEO em 2026-12-10; antes `abierto`)
 
 Motivo registrado em [decisoes-autonomas.md](gates/decisoes-autonomas.md): "faltam prefixo Redis/MQTT, cobertura de todas as tabelas de domínio e CI verde comprovada".
 
@@ -101,7 +101,7 @@ O loop **não decide nada**: gera uma lista curta para o CEO.
 
 | # | Decisão | Estado |
 | --- | --- | --- |
-| 1 | Estado canônico do G-TENANT (opções do item 5) | pendente |
+| 1 | Estado canônico do G-TENANT (opções do item 5) | **decidido em 2026-12-10: `en progreso`** |
 | 2 | Aprovar o `pronto` por fatia funcional (seção 2, item 3) | pendente |
 | 3 | Confirmar ou ajustar a meta e a data (seção 3) | pendente |
 | 4 | Ativar o loop semanal (seção 8) | pendente |
