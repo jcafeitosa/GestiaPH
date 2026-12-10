@@ -2,6 +2,7 @@
   "_comment": "Ratchet for route-inventory.test.ts. Regenerate: UPDATE_INVENTORY=1 bun test src/openapi/route-inventory.test.ts",
   "missingSchema": [
     "DELETE /v1/oncall-contacts/:id",
+    "DELETE /v1/push/subscriptions",
     "DELETE /v1/wifi/credentials/:id",
     "GET /v1/agents/mcp",
     "GET /v1/calls/walkie/channels",
@@ -25,6 +26,7 @@
     "GET /v1/platform/sales/pipeline",
     "GET /v1/porteria/visitors",
     "GET /v1/pqrs/:id",
+    "GET /v1/push/vapid-public-key",
     "GET /v1/sac/tickets",
     "GET /v1/session/memberships",
     "GET /v1/tenant/ping",
@@ -70,6 +72,7 @@
     "POST /v1/platform/sales/leads/:id/won",
     "POST /v1/platform/support-sessions",
     "POST /v1/pqrs",
+    "POST /v1/push/subscriptions",
     "POST /v1/reservations",
     "POST /v1/security/alerts",
     "POST /v1/security/incidents",
@@ -80,13 +83,16 @@
     "PUT /v1/wifi/credentials/:id/password"
   ],
   "missingTest": [
+    "DELETE /v1/push/subscriptions",
     "GET /openapi",
     "GET /openapi/json",
     "GET /v1/me",
     "GET /v1/payments/wompi/merchant-config",
+    "GET /v1/push/vapid-public-key",
     "POST /v1/coefficients/versions/:id/publish",
     "POST /v1/integrations/openbot/tool/:toolId",
     "POST /v1/payments/wompi/checkout-signature",
+    "POST /v1/push/subscriptions",
     "POST /v1/wifi/nas-devices",
     "POST /v1/wifi/nas-devices/:id/rotate-api-key",
     "POST /v1/wifi/nas-devices/:id/rotate-radius-secret"

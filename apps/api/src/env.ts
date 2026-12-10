@@ -146,6 +146,14 @@ export const env = {
       LIVEKIT_API_SECRET: process.env.LIVEKIT_API_SECRET,
     };
   },
+  /** Web Push (VAPID). Empty = push off (the push routes answer 503). Keys are generated per environment, never committed. */
+  get VAPID() {
+    return {
+      VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY,
+      VAPID_SUBJECT: process.env.VAPID_SUBJECT,
+    };
+  },
   /** Wi-Fi de áreas comuns (M70 §5.2). La chave mestra só deriva a senha diária do convidado; nunca sai do servidor. */
   get WIFI() {
     return {
