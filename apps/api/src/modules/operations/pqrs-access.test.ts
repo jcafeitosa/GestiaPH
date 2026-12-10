@@ -73,7 +73,7 @@ beforeEach(async () => {
 	if (DB_TESTS) await resetOperationsFixtures();
 });
 
-describe.skipIf(!DB_TESTS)("M5 role gates (section 3)", () => {
+describe("M5 role gates (section 3)", () => {
 	test("the council (read-only) cannot change a case's status: 403 forbidden_role, status unchanged", async () => {
 		const created = await radicar("Caso que el consejo no puede mover");
 		const res = await call(
@@ -130,7 +130,7 @@ describe.skipIf(!DB_TESTS)("M5 role gates (section 3)", () => {
 	});
 });
 
-describe.skipIf(!DB_TESTS)(
+describe(
 	"M5 deadline secrecy (C-2) and routing (D-1)",
 	() => {
 		test("the created case exposes no response deadline before D-5 is approved", async () => {
@@ -142,6 +142,10 @@ describe.skipIf(!DB_TESTS)(
 			for (const key of [
 				"due_date",
 				"dueDate",
+				"due_at",
+				"dueAt",
+				"received_at",
+				"receivedAt",
 				"response_days_business",
 				"responseDaysBusiness",
 			]) {
@@ -149,14 +153,20 @@ describe.skipIf(!DB_TESTS)(
 			}
 			expect(Object.keys(created).sort()).toEqual(
 				[
+					"answer_text",
+					"answered_at",
+					"assignee_user_id",
 					"copropertyId",
 					"created_at",
+					"escalated_at",
+					"escalation_target",
 					"id",
 					"radicado_number",
 					"routed_to",
 					"status",
 					"subject",
 					"type_code",
+					"unit_id",
 				].sort(),
 			);
 		});
@@ -178,7 +188,7 @@ describe.skipIf(!DB_TESTS)(
 	},
 );
 
-describe.skipIf(!DB_TESTS)(
+describe(
 	"M5 cross-tenant access for administration and staff (G-TENANT)",
 	() => {
 		test("staff of coproperty A cannot read or change a case of coproperty B", async () => {
