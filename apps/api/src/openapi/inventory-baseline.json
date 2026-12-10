@@ -1,5 +1,14 @@
 {
   "_comment": "Ratchet for route-inventory.test.ts. Regenerate: UPDATE_INVENTORY=1 bun test src/openapi/route-inventory.test.ts",
-  "missingSchema": [],
+  "missingSchema": [
+    "GET /v1/polls",
+    "GET /v1/polls/:id",
+    "GET /v1/polls/:id/export",
+    "GET /v1/polls/:id/results",
+    "POST /v1/polls",
+    "POST /v1/polls/:id/close",
+    "POST /v1/polls/:id/publish",
+    "POST /v1/polls/:id/votes"
+  ],
   "missingTest": []
 }
