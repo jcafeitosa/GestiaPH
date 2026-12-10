@@ -202,7 +202,12 @@ function assertFundShape(fund: Fund): void {
   assertNonNegative(fund.openingBalance, "openingBalance");
 }
 
-function assertMovementShape(movement: FundMovement): void {
+/**
+ * Checks one persisted movement. When the movement reverses another one and
+ * that original is available, the reversal must carry the opposite sign and
+ * the same absolute amount.
+ */
+function assertMovementShape(movement: FundMovement, original?: FundMovement): void {
   assertBigint(movement.amount, "movement amount");
   if (movement.amount === 0n) {
     throw new FundsRuleError("invalid_input", "movement amount must not be zero");
@@ -228,6 +233,12 @@ function assertMovementShape(movement: FundMovement): void {
         throw new FundsRuleError("invalid_input", "reversal must reference the original movement");
       }
       requireText(movement.reason, "reason_required", "reversal reason");
+      if (original !== undefined && movement.amount !== -original.amount) {
+        throw new FundsRuleError(
+          "invalid_input",
+          "reversal must have the opposite sign and the same absolute amount as the original",
+        );
+      }
       break;
     default:
       throw new FundsRuleError("invalid_input", "unknown movement kind");
@@ -252,7 +263,11 @@ export function computeFundBalance(fund: Fund, movements: readonly FundMovement[
     if (movement.coPropertyId !== fund.coPropertyId) {
       throw new FundsRuleError("tenant_mismatch", `movement ${movement.id} belongs to another coproperty`);
     }
-    assertMovementShape(movement);
+    const original =
+      movement.reversesId === null
+        ? undefined
+        : movements.find((candidate) => candidate.id === movement.reversesId);
+    assertMovementShape(movement, original);
     balance += movement.amount;
   }
   if (balance < 0n) {
@@ -326,6 +341,41 @@ function assertCanDebit(balance: Cents, amount: Cents): void {
   }
 }
 
+/** Id used for the candidate movement in the timeline walk. Never persisted. */
+const CANDIDATE_ID = "(candidate)";
+
+/**
+ * Walks the fund timeline in date order (then id, as a stable tiebreaker) with
+ * the candidate movement included, and throws if the running balance is ever
+ * negative. A backdated movement can overdraw an earlier date even when the
+ * final balance is fine, so checking only the total is not enough.
+ */
+function assertTimelineNeverNegative(
+  fund: Fund,
+  movements: readonly FundMovement[],
+  candidate: Pick<MovementDraft, "postedOn" | "amount">,
+): void {
+  const entries = movements
+    .filter((movement) => movement.fundId === fund.id)
+    .map((movement) => ({ id: movement.id, postedOn: movement.postedOn, amount: movement.amount }));
+  entries.push({ id: CANDIDATE_ID, postedOn: candidate.postedOn, amount: candidate.amount });
+  entries.sort((a, b) => {
+    if (a.postedOn !== b.postedOn) return a.postedOn < b.postedOn ? -1 : 1;
+    if (a.id === b.id) return 0;
+    return a.id < b.id ? -1 : 1;
+  });
+  let balance = fund.openingBalance;
+  for (const entry of entries) {
+    balance += entry.amount;
+    if (balance < 0n) {
+      throw new FundsRuleError(
+        "insufficient_balance",
+        `fund balance would be negative on ${entry.postedOn}`,
+      );
+    }
+  }
+}
+
 function buildDraft(
   fund: Fund,
   fields: Pick<
@@ -395,6 +445,10 @@ export function planOutflow(input: OutflowInput): MovementDraft {
     approvalRecordId: input.approvalRecordId,
   });
   assertCanDebit(balance, input.amount);
+  assertTimelineNeverNegative(input.fund, input.movements, {
+    postedOn: input.postedOn,
+    amount: -input.amount,
+  });
   const sourceRef = input.approvalRecordId?.trim() || null;
   assertSourceUnused(input.movements, input.fund.coPropertyId, sourceRef);
   return buildDraft(input.fund, {
@@ -456,6 +510,10 @@ export function planReversal(input: ReversalInput): MovementDraft {
   if (balance + reversalAmount < 0n) {
     throw new FundsRuleError("insufficient_balance", "reversal would overdraw the fund");
   }
+  assertTimelineNeverNegative(input.fund, input.movements, {
+    postedOn: input.postedOn,
+    amount: reversalAmount,
+  });
   return buildDraft(input.fund, {
     kind: MOVEMENT_KIND.REVERSAL,
     amount: reversalAmount,
@@ -550,7 +608,50 @@ export function planTransfer(input: TransferInput): TransferPlan {
   return { transferId, debit, credit };
 }
 
+/**
+ * Verifies that two persisted ledger movements form a balanced transfer: same
+ * transfer id, equal absolute amount, opposite signs, each leg on its own fund,
+ * two different funds, the same currency and the same tenant. Throws on any
+ * mismatch; returns nothing when the pair is valid.
+ */
+export function assertBalancedTransfer(
+  source: FundMovement,
+  destination: FundMovement,
+  sourceFund: Fund,
+  destinationFund: Fund,
+): void {
+  if (sourceFund.id === destinationFund.id) {
+    throw new FundsRuleError("same_fund", "transfer legs must sit on different funds");
+  }
+  if (
+    sourceFund.coPropertyId !== destinationFund.coPropertyId ||
+    source.coPropertyId !== sourceFund.coPropertyId ||
+    destination.coPropertyId !== destinationFund.coPropertyId
+  ) {
+    throw new FundsRuleError("tenant_mismatch", "transfer legs must belong to one coproperty");
+  }
+  if (sourceFund.currency !== destinationFund.currency) {
+    throw new FundsRuleError("currency_mismatch", "transfer legs must share one currency");
+  }
+  if (source.fundId !== sourceFund.id || destination.fundId !== destinationFund.id) {
+    throw new FundsRuleError("ledger_inconsistent", "each transfer leg must sit on its own fund");
+  }
+  if (source.transferId === null || source.transferId !== destination.transferId) {
+    throw new FundsRuleError("ledger_inconsistent", "transfer legs must share one transferId");
+  }
+  if (source.amount >= 0n || destination.amount <= 0n) {
+    throw new FundsRuleError("ledger_inconsistent", "transfer legs must be a debit and a credit");
+  }
+  if (source.amount + destination.amount !== 0n) {
+    throw new FundsRuleError("ledger_inconsistent", "transfer legs must have the same absolute amount");
+  }
+}
+
 export interface ReconcileInput {
+  /** The fund the reconciliation is run for. The movement must belong to it. */
+  fund: Fund;
+  /** The tenant the reconciliation is run for. The movement and fund must belong to it. */
+  coPropertyId: string;
   movement: FundMovement;
   reconcilerRole: string;
   policy: FundsPolicy;
@@ -562,6 +663,20 @@ export interface ReconcileInput {
  * Returns a new object; the input is not mutated.
  */
 export function reconcileMovement(input: ReconcileInput): FundMovement {
+  assertFundShape(input.fund);
+  const coPropertyId = requireText(input.coPropertyId, "invalid_input", "coPropertyId");
+  if (input.fund.coPropertyId !== coPropertyId || input.movement.coPropertyId !== coPropertyId) {
+    throw new FundsRuleError(
+      "tenant_mismatch",
+      `movement ${input.movement.id} is outside coproperty ${coPropertyId}`,
+    );
+  }
+  if (input.movement.fundId !== input.fund.id) {
+    throw new FundsRuleError(
+      "invalid_input",
+      `movement ${input.movement.id} does not belong to fund ${input.fund.id}`,
+    );
+  }
   assertMovementShape(input.movement);
   const reconcilerRole = requireText(input.reconcilerRole, "invalid_input", "reconcilerRole");
   if (!input.policy.allowedReconcilerRoles.includes(reconcilerRole)) {
@@ -577,38 +692,47 @@ export function reconcileMovement(input: ReconcileInput): FundMovement {
 }
 
 /**
- * Monthly summary of one fund. Opening is the balance before the first day of
- * the month. Closing is opening + inflows + outflows. It is cross-checked
- * against the balance computed from all movements up to month end, so a
- * summary that does not reconcile throws instead of reporting.
+ * Monthly summary of one fund. The opening is the balance before the first day
+ * of the month, derived from the movements dated before it. Unless the caller
+ * passes a stored opening (for example the persisted previous closing), it is
+ * derived. The summary is valid only if opening + the month's movements equals
+ * the balance computed from all movements up to month end. Otherwise it throws.
  */
 export function summarizeFundMonth(
   fund: Fund,
   movements: readonly FundMovement[],
   month: string,
+  storedOpening?: Cents,
 ): MonthlyTreasurySummary {
   const { start, end } = monthBounds(month);
   computeFundBalance(fund, movements);
-  let opening = fund.openingBalance;
+  if (storedOpening !== undefined) assertNonNegative(storedOpening, "storedOpening");
+  const ownMovements = movements.filter((movement) => movement.fundId === fund.id);
+  const beforeStart = ownMovements.filter((movement) => movement.postedOn < start);
+  const inMonth = ownMovements.filter(
+    (movement) => movement.postedOn >= start && movement.postedOn <= end,
+  );
+  const throughEnd = ownMovements.filter((movement) => movement.postedOn <= end);
+
+  const opening = storedOpening ?? computeFundBalance(fund, beforeStart);
   let inflows = 0n;
   let outflows = 0n;
-  let movementCount = 0;
-  const throughEnd: FundMovement[] = [];
-  for (const movement of movements) {
-    if (movement.fundId !== fund.id) continue;
-    if (movement.postedOn <= end) throughEnd.push(movement);
-    if (movement.postedOn < start) {
-      opening += movement.amount;
-    } else if (movement.postedOn <= end) {
-      movementCount += 1;
-      if (movement.amount > 0n) inflows += movement.amount;
-      else outflows += movement.amount;
-    }
+  for (const movement of inMonth) {
+    if (movement.amount > 0n) inflows += movement.amount;
+    else outflows += movement.amount;
   }
-  const closing = opening + inflows + outflows;
-  const expected = computeFundBalance(fund, throughEnd);
+  const expected = opening + inflows + outflows;
+  const closing = computeFundBalance(fund, throughEnd);
   if (closing !== expected) {
     throw new FundsRuleError("reconciliation_mismatch", `summary for ${month} does not reconcile`);
   }
-  return { fundId: fund.id, month, opening, inflows, outflows, closing, movementCount };
+  return {
+    fundId: fund.id,
+    month,
+    opening,
+    inflows,
+    outflows,
+    closing,
+    movementCount: inMonth.length,
+  };
 }
