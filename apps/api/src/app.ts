@@ -79,6 +79,20 @@ import {
   handleWinLead,
 } from "./modules/platform/sales.ts";
 import {
+  handleChecklistItem,
+  handleGetRun,
+  handleReady,
+  handleRetryStep,
+  handleStartRun,
+} from "./modules/platform/onboarding.ts";
+import {
+  handleHealth,
+  handleMoveIncident,
+  handleOpenIncident,
+  handleRetryJob,
+  handleSetFlag,
+} from "./modules/platform/ops.ts";
+import {
   handleCreditNote,
   handleIssueInvoice,
   handleListInvoices,
@@ -308,6 +322,18 @@ export function createApp() {
     .patch("/v1/platform/sales/leads/:id/stage", async ({ request, params }) => handleSetLeadStage(request, params.id))
     .post("/v1/platform/sales/leads/:id/won", async ({ request, params }) => handleWinLead(request, params.id))
     .get("/v1/platform/sales/pipeline", async ({ request }) => handlePipeline(request))
+    .post("/v1/platform/onboarding/runs", async ({ request }) => handleStartRun(request))
+    .get("/v1/platform/onboarding/runs/:id", async ({ request, params }) => handleGetRun(request, params.id))
+    .post("/v1/platform/onboarding/runs/:id/steps/:code/retry", async ({ request, params }) =>
+      handleRetryStep(request, params.id, params.code))
+    .post("/v1/platform/onboarding/runs/:id/checklist/:item", async ({ request, params }) =>
+      handleChecklistItem(request, params.id, params.item))
+    .post("/v1/platform/onboarding/runs/:id/ready", async ({ request, params }) => handleReady(request, params.id))
+    .get("/v1/platform/ops/health", async ({ request }) => handleHealth(request))
+    .post("/v1/platform/ops/incidents", async ({ request }) => handleOpenIncident(request))
+    .patch("/v1/platform/ops/incidents/:id", async ({ request, params }) => handleMoveIncident(request, params.id))
+    .patch("/v1/platform/ops/flags/:key", async ({ request, params }) => handleSetFlag(request, params.key))
+    .post("/v1/platform/ops/jobs/:code/retry", async ({ request, params }) => handleRetryJob(request, params.code))
     .get("/v1/platform/clients", async ({ request }) => handleListClients(request))
     .get("/v1/platform/clients/:id", async ({ request, params }) => handleGetClient(request, params.id))
     .get("/v1/platform/finance/invoices", async ({ request }) => handleListInvoices(request))
