@@ -245,3 +245,4 @@
 - [Análise taskboard Dashi](programa/analise-taskboard-dashi.md) · [Pacote asesor — pendentes](programa/paquete-asesor-pendientes.md) · [Rascunho matriz de papéis da plataforma](programa/rascunho-matriz-papeis-plataforma.md) · [Integração entre módulos (receitas de equipe)](architecture/integracion-modulos-receitas-equipo.md)
 - [Direção visual do SaaS (aprovada 2026-12-10)](design/direcao-visual-saas.md)
 - [Plano de módulos full-stack por lotes (draft, 2026-12-10)](programa/plano-modulos-fullstack-2026-12-10.md)
+- [Mapeamento dos componentes Aceternity para o GestiaPH (draft)](design/mapeamento-componentes-aceternity.md)
