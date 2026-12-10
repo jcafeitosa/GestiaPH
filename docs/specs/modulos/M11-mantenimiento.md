@@ -72,7 +72,7 @@ RBAC por colaborador o proveedor (solo tareas asignadas): **planeado, no impleme
 | RN-2 | `PATCH` solo para `admin_ph` o `staff`. | `handlers.ts:230-278` | fixture |
 | RN-3 | `GET` solo para `admin_ph`, `staff` o `porteria`. | `handlers.ts:216-228` | fixture |
 | RN-4 | PQRS con asunto de mantenimiento (ascensor, filtración, fuga, agua, aire, mantenimiento, avería, eléctrico, gas, SST) → `routed_to = "M11"`. | `routing.ts:34-39`; `handlers.ts:97-99` | fixture |
-| RN-5 | Listado y escritura filtrados por `coproperty_id` del contexto. | `apps/api/src/modules/domain/dev-fixtures.ts:448-463` | fixture; RLS real pendiente (G-TENANT) |
+| RN-5 | Listado y escritura filtrados por `coproperty_id` del contexto. | `apps/api/src/modules/domain/dev-fixtures.ts:448-463` | parcial; RLS en `work_task`, GA sigue regido por G-TENANT |
 | RN-6 | Transición de estado válida (máquina de estados). | No existe en código (`dev-fixtures.ts:448-463` no valida transición) | planeado, D-1 |
 | RN-7 | Debounce de eventos MQTT de 15 minutos antes de crear OT. | `debate-coo.md` Rodada 3 (`:109`) | planeado, D-7 |
 | RN-8 | Asignación de emergencia en menos de 2 horas. | `debate-coo.md` Rodada 3 (`:91-111`) | proposta operacional, D-6 (no es regla legal) |
@@ -83,7 +83,7 @@ RBAC por colaborador o proveedor (solo tareas asignadas): **planeado, no impleme
 
 ## 5. Modelo de datos
 
-Hoy no existe tabla de tareas ni de OT en Postgres. `apps/api/src/db/schema.ts` no tiene tabla de tareas ni OT. Las tablas siguientes son **planeadas**.
+Hoy existe una tabla de tareas en Postgres: `work_task` (`apps/api/src/db/schema.ts:607`, migration `0013_operations_tenant_tables.sql`) con RLS por `coproperty_id`. No existe tabla de OT ni de actividad. Las tablas siguientes son **planeadas**, salvo `work_task` en su forma actual.
 
 Clave de tenant: `coproperty_id uuid not null` en todas las tablas de dominio, con RLS por `current_setting('app.coproperty_id')` ([ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md)). `country_code` (ISO 3166-1 alfa-2, valor `CO`) en entidades con valor o regla de jurisdicción.
 
@@ -202,9 +202,9 @@ Consumidores: escriben solo en sus tablas y en `processed_event` (`plataforma-�
 | Listado con roles | `apps/api/src/modules/operations/handlers.ts:216-228` | fixture |
 | PATCH con validación de estado | `apps/api/src/modules/operations/handlers.ts:230-278` (`:251-260`) | fixture |
 | PQRS → M11 (regex) | `apps/api/src/modules/operations/routing.ts:34-39`; `handlers.ts:97-106` | fixture |
-| Tipo y fixtures de WorkTask | `apps/api/src/modules/domain/dev-fixtures.ts:70-84`, `:235-256` | fixture |
-| `createPqrs` en memoria, sin WorkTask | `apps/api/src/modules/domain/dev-fixtures.ts:370-387` | fixture |
-| Listado y PATCH en memoria | `apps/api/src/modules/domain/dev-fixtures.ts:448-463` | fixture |
+| Tipo y tabla de WorkTask | `apps/api/src/modules/operations/store.ts:56`; `apps/api/src/db/schema.ts:607` | parcial |
+| `createPqrs` persiste el caso, sin crear WorkTask | `apps/api/src/modules/operations/store.ts:224` | parcial |
+| Listado y PATCH de estado persistidos | `apps/api/src/modules/operations/store.ts:313`, `:319`; `handlers.ts:237`, `:251` | parcial |
 | Schema de contrato | `packages/contracts/src/workforce.ts:3-18`, `:20-22` | real (contrato) |
 | Test PQRS → M11 | `apps/api/src/modules/e2-operations-slice.test.ts:31-49` | fixture |
 | Test admin lista y PATCH → 200 | `apps/api/src/modules/e2-operations-slice.test.ts:74-96` | fixture |
@@ -288,7 +288,7 @@ Cada papel registra posición o "sin impacto" con motivo. Debate de simulación;
 | ID | Hallazgo | Fuente | Acción |
 |----|----------|--------|--------|
 | C-1 | E5 "GO condicionado G-TENANT"; sin RLS real, M11 no pasa a GA. | [debate-critic.md](../../programa/debates/debate-critic.md) (`:329`) | Bloqueo de GA |
-| C-2 | Sin tabla de tareas ni OT en Postgres; persistencia solo en memoria. | `apps/api/src/db/schema.ts`; `dev-fixtures.ts` | Crear tablas tras D-1/D-2 |
+| C-2 | Existe `work_task` en Postgres, pero sin tabla de OT ni de actividad; sin validación de transición de estado. | `apps/api/src/db/schema.ts:607`; `store.ts:319` | Crear OT y actividad tras D-1/D-2 |
 | C-3 | PQRS → M11 sin WorkTask: critério "crea tarea" del submódulo no tiene evidencia. | `handlers.ts:97-106` | Registrar como lacuna real (D-3) |
 | C-4 | MQTT y debounce dependen de G-OPS y G-HW-OEM. | `critico-consolidado.md` (`:33-34`, `:186`) | Fuera de E5 |
 | C-5 | Duplicidad de IDs en catálogo (D-4, D-5). | `catalogo-modulos.md` | Resolver antes de cerrar IDs de backlog |

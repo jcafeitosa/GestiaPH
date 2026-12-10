@@ -29,7 +29,7 @@ Jurisdição (multi-país):
 
 | ID | Gate ou ADR | Estado (fonte) | Dono | Efeito em M21 |
 | --- | --- | --- | --- | --- |
-| G-TENANT | Gate | `abierto` (D-O3(2): `en progreso` em [critico-consolidado.md](../../programa/critico-consolidado.md) L25, L80 sem dossiê datado) | CTO | RLS Postgres integrado e prefixo Redis/MQTT pendentes. Bloqueia GA E1–E6. Sem RLS, incidentes e visitantes dependem de filtro em código (`dev-fixtures.ts:468`). |
+| G-TENANT | Gate | `abierto` (D-O3(2): `en progreso` em [critico-consolidado.md](../../programa/critico-consolidado.md) L25, L80 sem dossiê datado) | CTO | RLS Postgres integrado e prefixo Redis/MQTT pendentes. Bloqueia GA E1–E6. `security_incident` e `visitor_log` já têm RLS (`schema.ts:634`, `:677`; prova em `operations/tenant-isolation.test.ts`); falta o prefixo Redis/MQTT. |
 | G-OPS | Gate | `en progreso` (L33, L114) | CMO / Ops | Runbook P1 de portería e MQTT. Sem runbook, o pânico em E1 é "GO documental frágil" ([debate-cso.md](../../programa/debates/debate-cso.md) Rodada 6). |
 | G-LEGAL-MKT | Gate | `abierto` (L82, L110; `en progreso` em L27 sem dossiê datado: D-O3(2)) | CMO + Legal externo | Copy de escalamento e de pânico. Proibido "conectamos con la Policía". |
 | G-HW-OEM | Gate | `abierto` (L89; `en progreso` em L34 sem dossiê datado; `judge-avaliacao-decisoes.md:133` mantém aberto até acta lab H1: D-O3(2)) | Integrações + CTO | NO-GO para GA de escrita M12 (aperura remota). Leitura certificada somente após acta lab H1 ([acta-lab-h1-hardware.md](../../programa/acta-lab-h1-hardware.md)). |
@@ -85,7 +85,7 @@ Regras de trabalho:
 | --- | --- | --- | --- |
 | RN-01 | Toda ação segue a matriz da seção 3. Negação com `forbiddenRole`. | [handlers.ts](../../../apps/api/src/modules/operations/handlers.ts) L293–295, L307–309 | Código parcial |
 | RN-02 | Todo dado M21 está escopado por `coproperty_id`. Nenhuma leitura cruza copropiedades. | Produto L179; [critico-consolidado.md](../../programa/critico-consolidado.md) G-TENANT | Planejado (RLS) |
-| RN-03 | Incidente nasce em `radicado`. | [dev-fixtures.ts](../../../apps/api/src/modules/domain/dev-fixtures.ts) L485 | Fixture |
+| RN-03 | Incidente nasce em `radicado`. | [store.ts](../../../apps/api/src/modules/operations/store.ts) L354 | Persistido (`parcial`) |
 | RN-04 | GestiaPH não despacha autoridades. Só registra o contacto manual e exporta minuta. | Produto L51, L104; [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 1 | Planejado |
 | RN-05 | Pânico cria incidente `critical`, envia push ao supervisor e grava `staff_id`. O relé MQTT é opcional (M12). | Produto L146–147; [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 1 | Planejado |
 | RN-06 | Pânico exige confirmação na UI antes de enviar. Disparo repetido com a mesma `Idempotency-Key` não cria novo incidente. | [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 1; Rodada 2 (cola idempotente) | Planejado |
@@ -101,7 +101,7 @@ Regras de trabalho:
 
 ## 5. Modelo de dados
 
-Planejado. Nenhuma tabela de M21 existe nas migrations (`apps/api/db/migrations/`, só `0000_better_auth_core.sql` e `0001_tenant_rls.sql`). Chave de tenant: `coproperty_id uuid NOT NULL` com RLS (ADR-001, G-TENANT). `country_code CHAR(2) NOT NULL` em toda entidade que tem regra ou valor de jurisdição (retenção, contatos de emergência, horário). Timestamps `timestamptz` (padrão do schema, [schema.ts](../../../apps/api/src/db/schema.ts) L16, L37).
+Parcial. Existe `security_incident` (`apps/api/src/db/schema.ts:634`, migration `0013_operations_tenant_tables.sql`) com RLS e `CHECK` de tipo, severidade e estado. As demais tabelas de M21 são planejadas. Chave de tenant: `coproperty_id uuid NOT NULL` com RLS (ADR-001, G-TENANT). `country_code CHAR(2) NOT NULL` em toda entidade que tem regra ou valor de jurisdição (retenção, contatos de emergência, horário); a tabela atual ainda não o tem. Timestamps `timestamptz` (padrão do schema, [schema.ts](../../../apps/api/src/db/schema.ts)).
 
 ### security_incidents
 
@@ -183,13 +183,13 @@ Dado de país (nunca código): `jurisdiction_rule` com `country_code`, `rule_key
 
 | Item | Path:line | Evidência |
 | --- | --- | --- |
-| Tipo `SecurityIncident` (fixture) | [dev-fixtures.ts](../../../apps/api/src/modules/domain/dev-fixtures.ts) L86–99 | kind 4 valores; status 5 valores; sem `country_code` |
-| Dado inicial inc-001 | dev-fixtures.ts L258–268 | `en_investigacion`, `DEV_COPROPERTY_A` (fixture) |
-| Listagem por tenant | dev-fixtures.ts L465–469 | `scope(…, copropertyId)` (filtro em código, não RLS) |
-| Criação em memória | dev-fixtures.ts L471–490 | estado `radicado` L485 |
-| Reset de fixture | dev-fixtures.ts L532 | `while (securityIncidents.length > 1) pop()` |
+| Tipo `SecurityIncident` | [store.ts](../../../apps/api/src/modules/operations/store.ts) L67 | kind 4 valores; status 5 valores; sem `country_code` |
+| Dado inicial inc-001 | `seedOperationsFixtures` (`store.ts:381`) | `en_investigacion`, `DEV_COPROPERTY_A` (semente de desenvolvimento) |
+| Listagem por tenant | `listSecurityIncidents` (`store.ts:334`) | leitura de `security_incident` sob RLS |
+| Criação persistida | `createSecurityIncident` (`store.ts:342`) | estado `radicado` (`store.ts:354`) |
+| Reset de dados de desenvolvimento | `resetOperationsFixtures` (`store.ts:477`) | apaga e semeia a copropiedade de desenvolvimento |
 | Schema contratos | [security.ts](../../../packages/contracts/src/security.ts) L3–21 | `securityIncidentSchema`, lista `{ items }`; sem schema de criação |
-| Migrations | `apps/api/db/migrations/` | sem tabela de incidentes |
+| Migrations | `apps/api/db/migrations/0013_operations_tenant_tables.sql` | `security_incident` e sequence `security_incident_id_seq` |
 
 ## 6. API
 
@@ -270,7 +270,7 @@ Evidência (path:line), sem presumir a existência de nada fora da lista:
 | Handler criação | handlers.ts L300–353 | Existe; 201 em L352 |
 | Validação `summary` ≥ 5 | handlers.ts L325–334 | Existe |
 | Papéis reais | [roles.ts](../../../apps/api/src/auth/roles.ts) L6–20 | Sem `vigilancia`, `supervisor_seguridad`, `coordinador_seguridad` |
-| Fixture em memória | dev-fixtures.ts L86–99, L258–268, L465–490, L532 | Existe, em memória |
+| Persistência parcial | `store.ts:67`, `:334`, `:342`; `schema.ts:634` | Existe, em Postgres com RLS |
 | Schema | [security.ts](../../../packages/contracts/src/security.ts) L3–21 | Existe, só leitura |
 | Teste E2E de criação | [e2-operations-slice.test.ts](../../../apps/api/src/modules/e2-operations-slice.test.ts) L98–115 | Existe (porteria cria, espera 201) |
 | Frontend | [PorteriaPage.tsx](../../../apps/web/src/pages/PorteriaPage.tsx) L24–39, L63, L76–83 | Existe; sem rondas, pânico ou KPI |

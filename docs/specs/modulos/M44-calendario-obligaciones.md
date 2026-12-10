@@ -80,7 +80,7 @@ Só nomes planejados. Existência real: somente o fixture `ObligationRecord`.
 **Índices:** `obligations (coproperty_id, due_date)`; `obligations (coproperty_id, status)`.
 **Unicidade:** `obligations (coproperty_id, source_ref)` quando `source_ref` não é nulo (idempotência da origem, RN-6).
 
-**Evidência de existência:** `apps/api/src/modules/domain/dev-fixtures.ts:32-39` (`ObligationRecord`, campos `area`, `council_signature_required`); fixture `obl-001` (SEGURO) e `obl-002` (DIAN) em `dev-fixtures.ts:174-191`.
+**Evidência de existência:** tabela `obligation` com RLS (`apps/api/src/db/schema.ts:527`, migration `0013_operations_tenant_tables.sql`); tipo `ObligationRecord` em `apps/api/src/modules/operations/store.ts:18` (campos `area`, `council_signature_required`); listagem `listObligations` `:212`; semente de desenvolvimento `obl-001` (SEGURO) e `obl-002` (DIAN) em `seedOperationsFixtures` (`:381`).
 
 ## 6. API
 
@@ -125,7 +125,7 @@ Só nomes planejados. Existência real: somente o fixture `ObligationRecord`.
 | Rota de leitura | `apps/api/src/app.ts:139-140` | real |
 | Handler com RBAC | `apps/api/src/modules/operations/handlers.ts:30-44` (`forbiddenRole` em `:43`) | real |
 | Contrato Zod | `packages/contracts/src/operations.ts:3-12` | real |
-| Fixture de obrigações | `apps/api/src/modules/domain/dev-fixtures.ts:32-39`, `:174-191` | `fixture` |
+| Obrigações persistidas | `apps/api/src/db/schema.ts:527`, `apps/api/src/modules/operations/store.ts:18`, `:212` | `parcial` |
 | Página web | `apps/web/src/App.tsx:64` (`/consejo/calendario`); `apps/web/src/pages/ConsejoCalendarioPage.tsx` | real (fixture de dados) |
 | Textos es-CO | `apps/web/src/locales/es-CO.ts:51-54` | real |
 | Tabela `obligations` | `apps/api/src/db/schema.ts` | inexistente |
@@ -172,7 +172,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | D-2 | Calendário não substitui inspeção SST nem revisor fiscal | `modulo-calendario-obligaciones-regulatorias.md` | aceita |
 | D-3 | Lembrete antes do vencimento com número de dias por asesor | `[PENDENTE-ASESOR]` | pendente asesor |
 | D-4 | Leitura por `from`/`to` e inclusão de `director` no papel | doc vs `operations/handlers.ts:30-44` | pendente CEO |
-| D-5 | Estados `pendiente`, `vencida`, `cumplida` (doc aceito; fixture sem status) | doc vs `dev-fixtures.ts:32-39` | aceita (M44-5 alinha) |
+| D-5 | Estados `pendiente`, `vencida`, `cumplida` (doc aceito; a tabela `obligation` não tem status) | doc vs `apps/api/src/db/schema.ts:527` | aceita (M44-5 alinha) |
 | D-6 | Cálculo automático de prazos legais fora do sistema (RN-4) | `modulo-calendario-obligaciones-regulatorias.md`; C-1 | `pendente asesor` (Q-1) |
 | D-7 | Emissão e envio de documentos fiscais fora deste módulo (M13) | §1; G-FISC | `pendente CEO` + revisor fiscal |
 | D-8 | Brasil fora do sistema (D-O1); demais países somente por pacote de país | Jurisdição desta spec; ADR-017; D-O1 | `aceita` |

@@ -15,7 +15,7 @@ Fontes:
 
 | Gate | Estado | Efeito em M7 | Evidência |
 | --- | --- | --- | --- |
-| G-TENANT | abierto | Bloqueia GA E1–E6. Reservas sem tabela nem RLS: `coproperty_id` só filtra em memória. | [critico-consolidado.md](../../programa/critico-consolidado.md) L25, L80 |
+| G-TENANT | abierto | Bloqueia GA E1–E6. `common_area` e `reservation` têm RLS por `coproperty_id` (migration `0013_operations_tenant_tables.sql`, `schema.ts:563`, `:579`; prova em `operations/tenant-isolation.test.ts`); falta `unit_id` como FK a unidades (M1). | [critico-consolidado.md](../../programa/critico-consolidado.md) L25, L80 |
 | G-HW-OEM | en progreso | Catálogo põe M7 em E2 junto com M12 (MQTT/OEM). Veredicto: NO-GO GA hardware. Reservas não dependem de hardware; o vínculo é de agrupamento de épica (ver C-n Crítico). | `critico-consolidado.md` L115, L150; [debate-critic.md](../../programa/debates/debate-critic.md) L326 |
 | G-OPS | en progreso | R48: "Reservas/taskboard/seguridad só doc"; pede slice E2 dev para M7/M11/M21. | `critico-consolidado.md` L186 (R48) |
 | G-PAY | en progreso | Só se o cobro de reserva entrar (D-1). | `critico-consolidado.md` L32 |
@@ -81,7 +81,7 @@ Regras de parâmetro (não jurídicas; valores sem fonte legal, parametrizáveis
 
 ## Modelo de dados
 
-Planejado. Nenhuma tabela de reservas existe nas migrações (`apps/api/db/migrations/0000_better_auth_core.sql`, `0001_tenant_rls.sql`). `apps/api/src/db/schema.ts` só tem `managementCompanies`, `coproperties` e `memberships`. Não há tabela de unidades (`memberships` não tem `unit_id`, `schema.ts` L50–65; ver [M1-directorio.md](./M1-directorio.md)).
+Parcial. Existem `common_area` (`apps/api/src/db/schema.ts:563`) e `reservation` (`:579`), com RLS, `CHECK` de intervalo (`starts_at < ends_at`) e de estado, FK composta `reservation_area_fk` para a zona e `id` gerado por sequence (migration `0013_operations_tenant_tables.sql`). As demais entidades desta seção são planejadas. Não há tabela de unidades (`memberships` não tem `unit_id`; ver [M1-directorio.md](./M1-directorio.md)).
 
 | Tabela (planejada) | Colunas principais | Tenant | Restrições |
 | --- | --- | --- | --- |
@@ -140,7 +140,7 @@ Integrações:
 ## Requisitos não funcionais
 
 - Tenant: toda leitura e escrita com `coproperty_id` obrigatório, vindo do header validado (DP: não confiar no body, [debate-dp.md](../../programa/debates/debate-dp.md) L41). Hoje o `unit_id` vem do body sem validação (lacuna).
-- Concorrência: solapamento garantido pelo banco (EXCLUDE). Hoje o `id` é `res-${length+1}` (`dev-fixtures.ts`, `createReservation`) e não é único sob concorrência.
+- Concorrência: `createReservation` (`store.ts:256`) toma `pg_advisory_xact_lock` por (copropiedade, zona) antes de checar sobreposição e aforo, então dois pedidos concorrentes para a mesma zona não passam juntos. Não há restrição `EXCLUDE` no banco: a garantia depende desse lock; o `id` vem de sequence (`reservation_id_seq`).
 - Fuso e formato: armazenar `timestamptz` em UTC; apresentar no fuso do `country_code` da copropiedad (`CO` → `America/Bogota`); mensagens no locale do país (`CO` → es-CO).
 - Auditoría: toda mutação grava ator, ação e motivo quando houver reserva em nome (M34).
 - Privacidade: `guest_count`, `unit_id` e `motivo` são dados pessoais. Retenção e base legal em [PENDENTE-ASESOR] (Q-5).
@@ -154,13 +154,13 @@ Integrações:
 
 - Rotas: `apps/api/src/app.ts` L153–160.
 - Handlers: `apps/api/src/modules/operations/handlers.ts` L110–214.
-- Fixture: `apps/api/src/modules/domain/dev-fixtures.ts` L205–233 (zonas e reserva `res-001`, unit `"1204"`), L389–395 (`rangesOverlap`), L414–441 (`createReservation`). Dados de fixture, não produção.
+- Persistência: `apps/api/src/modules/operations/store.ts` — `listCommonAreas` `:240`, `listReservations` `:246`, `createReservation` `:256`; tabelas `schema.ts:563` e `:579`; semente de desenvolvimento (zonas e `res-001`, unit `"1204"`) em `seedOperationsFixtures` (`:381`).
 - Contratos: `packages/contracts/src/reservations.ts` L3–26.
 - Web: `apps/web/src/api/operations.ts` L24–37; rota `/admin/reservas` em `apps/web/src/App.tsx` L69; `apps/web/src/pages/AdminReservasPage.tsx` L19–22 (demo com `area-salon`, `unit_id: "admin-demo"`, data fixa `2026-01-10`); textos `apps/web/src/locales/es-CO.ts` L81–85. Não há tela de reserva para residente.
 - Testes: `apps/api/src/modules/e2-operations-slice.test.ts` L51–72 cobre só o 409 `overlap` (usa `DEV_USER_ZETA`, unit `"1501"`, 19:00–21:00 sobre `res-001`).
 - Correção ao texto anterior deste arquivo: `apps/api/src/modules/p0-p1-routes.test.ts` **não** cobre reservas (grep sem resultados). Não há teste para `capacity`, `unknown_area`, `approval_mode` nem para residente com unidad alheia.
 - Lacunas confirmadas no handler: (a) `unit_id` não vinculado ao caller, qualquer RESIDENTE pode reservar por qualquer unit (L149–214); (b) `ends_at > starts_at` não validado; (c) `guest_count` aceita negativo ou zero (só checa `undefined`); (d) `starts_at`/`ends_at` não validados como ISO.
-- Migrações: `0000_better_auth_core.sql` e `0001_tenant_rls.sql` sem tabelas de reserva.
+- Migrações: migration `0013_operations_tenant_tables.sql` (`common_area`, `reservation`, sequence `reservation_id_seq`).
 
 ## Testes
 

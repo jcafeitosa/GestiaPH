@@ -9,7 +9,7 @@ Status (ver legenda): `real` · `parcial` · `fixture` · `spec-only`.
 - `fixture`: rotas e handlers existem, mas os dados são em memória (`apps/api/src/modules/domain/dev-fixtures.ts`, `tenant/dev-store.ts`) e não há tabela em `apps/api/src/db/schema.ts`.
 - `spec-only`: sem código.
 
-Estado no momento: **0 `real`**, **10 `parcial`**, **5 `fixture`**, **37 `spec-only`** (recontagem 2026-12-09: M3, M5, M7, M11, M21, M33, M36 e M44 passaram de `fixture` a `parcial` por persistirem em Postgres; M4 também tem tabela `parcel`, a spec ainda não registra evidência) (52 módulos: M1–M53 sem M41, que não existe no catálogo). Preparo: **52 `bloqueado`**, 0 `documentado` ou `pronto`. Fonte: campo `Status`/`Estado` no topo de cada spec.
+Estado no momento: **0 `real`**, **11 `parcial`**, **4 `fixture`**, **37 `spec-only`** (recontagem 2026-12-09: M3, M5, M7, M11, M21, M33, M36 e M44 passaram de `fixture` a `parcial` por persistirem em Postgres; M4 passou a `parcial` na sincronização de 2026-12-10 (tabela `parcel`, só leitura)) (52 módulos: M1–M53 sem M41, que não existe no catálogo). Preparo: **52 `bloqueado`**, 0 `documentado` ou `pronto`. Fonte: campo `Status`/`Estado` no topo de cada spec.
 
 ## Aplicações e pacotes
 
@@ -32,7 +32,7 @@ Ordem numérica. Evidência e preparo vêm do cabeçalho de cada spec. Gates = I
 | M1 | Directorio y onboarding | spec-only | bloqueado | G-DOC-E0, G-LEGAL-OPS, G-STAGING, G-TENANT | [M1](modulos/M1-directorio.md) |
 | M2 | Acceso y roles | parcial | bloqueado | G-COMPLIANCE-AUDIT, G-OBS-DASHBOARD, G-PLATFORM-ADMIN, G-STAGING, G-TENANT | [M2](modulos/M2-acceso-roles.md) |
 | M3 | Portería y acceso | parcial | bloqueado | G-DPA-BIO, G-HW-OEM, G-LEGAL-COMMS-HORARIO, G-OPS, G-TENANT | [M3](modulos/M3-porteria.md) |
-| M4 | Paquetería | fixture | bloqueado | G-DPA-BIO, G-LEGAL-MKT, G-MOBILE-STORE, G-OPS, G-OPS-04, G-TENANT | [M4](modulos/M4-paqueteria.md) |
+| M4 | Paquetería | parcial | bloqueado | G-DPA-BIO, G-LEGAL-MKT, G-MOBILE-STORE, G-OPS, G-OPS-04, G-TENANT | [M4](modulos/M4-paqueteria.md) |
 | M5 | PQRS | parcial | bloqueado | G-AGENT-OPS, G-COMMS-RETENCION, G-IA, G-LEGAL-PQRS, G-OPS, G-TENANT | [M5](modulos/M5-pqrs.md) |
 | M6 | Comunicaciones | spec-only | bloqueado | G-COMMS-EMAIL-SMS, G-COMMS-LIMITES, G-COMMS-PLATFORM, G-COMMS-RETENCION, G-LEGAL-COMMS-HORARIO, G-LEGAL-MKT, G-LEGAL-PQRS, G-LEGAL-WHATSAPP, G-NATS-BUN, G-OPS, G-TENANT, G-WA-TEMPLATE | [M6](modulos/M6-comunicaciones.md) |
 | M7 | Reservas de zonas comunes | parcial | bloqueado | G-COMMS-PLATFORM, G-FISC, G-HW-OEM, G-LEGAL-COMMS-HORARIO, G-LEGAL-MKT, G-OPS, G-PAY, G-TENANT | [M7](modulos/M7-reservas.md) |

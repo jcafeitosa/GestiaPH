@@ -38,3 +38,8 @@ Base: branch `docs/module-readiness` (HEAD `9950a95`). 395 arquivos `.md`, 52 m�
 4. **Gates textuais divergentes**: a spec M5 ainda lista G-TENANT como `abierto` mesmo com RLS em `pqrs`; confirmar com o registro canônico de gates.
 5. **159 arquivos sem front matter / `status:`** na base anterior; não recontados nesta branch.
 6. Bloqueios externos (dictámenes Legal e CFO, laboratório de hardware) fora do alcance de agentes.
+7. **Referências `arquivo:linha` obsoletas em specs: 35.** Código move mais rápido que spec (por exemplo, `dev-fixtures.ts` foi de 532 para 76 linhas quando as aprovações e as operações foram para o banco). `bun run docs:check` agora avisa, sem falhar; `DOCS_CHECK_STRICT_REFS=1` faz falhar. Corrigidas as das 8 specs com persistência (M3, M4, M5, M7, M11, M21, M33, M44); o restante (M9, M13, M32, M35 e outras) exige o contexto de cada módulo.
+
+## Atualização 2026-12-10 — sincronização de evidência
+
+M3, M4, M5, M7, M11, M21, M33 e M44 passaram a descrever o que existe: tabela com RLS (`schema.ts`), acesso por `operations/store.ts` e prova de isolamento em `operations/tenant-isolation.test.ts`. Estado dos gates e decisões D-n não foram alterados. M4 passou de `fixture` a `parcial` (tabela `parcel`, só leitura), o que muda a contagem de `specs/README.md`.

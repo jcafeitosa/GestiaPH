@@ -99,11 +99,11 @@ Regras de negócio:
 
 ## 5. Modelo de dados
 
-Status: planejado. Nenhuma tabela existe hoje (sem `sac_ticket` em `apps/api/src/db/schema.ts`).
+Status: parcial. Existe a tabela `sac_ticket` (`apps/api/src/db/schema.ts:660`, migration `0013_operations_tenant_tables.sql`) com RLS e `tier` restrito a `L2` por `CHECK`. As demais tabelas desta seção são planejadas.
 
 Evidência atual (fixture):
-- `SacTicket` (`apps/api/src/modules/domain/dev-fixtures.ts:101-107`) com `tier: "L2"` e `status: "open" | "escalated"`. Sem L0 e L1, sem prioridade, sem SLA, sem histórico.
-- Seed `sac-001` «Demora en respuesta PQRS» (`dev-fixtures.ts:270-278`).
+- `SacTicket` (`apps/api/src/modules/operations/store.ts:77`) com `tier: "L2"` e `status: "open" | "escalated"`. Sem L0 e L1, sem prioridade, sem SLA, sem histórico.
+- Semente de desenvolvimento `sac-001` «Demora en respuesta PQRS» em `seedOperationsFixtures` (`store.ts:381`).
 
 Tabelas planejadas (todas com RLS por escopo, ADR-001; entidades com regra ou valor de jurisdição têm `country_code`):
 
@@ -122,7 +122,7 @@ Auditoria de sessão de suporte L0 pertence a M34 (`support_session_audit`), nã
 ## 6. API
 
 Real (evidência):
-- `GET /v1/sac/tickets` (`apps/api/src/app.ts:144-145` → `handleListSacTickets`, `apps/api/src/modules/operations/handlers.ts:355-367`). Retorna `{ items }` filtrado por `copropertyId` a partir de fixture (`dev-fixtures.ts:492-493`). Aceita `ADMIN_PH`, `DIRECTOR` e `STAFF`.
+- `GET /v1/sac/tickets` (`apps/api/src/app.ts:197` → `handleListSacTickets`, `apps/api/src/modules/operations/handlers.ts:394`). Retorna `{ items }` lido de `sac_ticket` sob RLS (`listSacTickets`, `store.ts:362`). Aceita `ADMIN_PH`, `DIRECTOR` e `STAFF`.
 - Cliente web: `apps/web/src/api/operations.ts:57-58` (`fetchSacTickets`, tipo `unknown[]`, sem contrato) e `apps/web/src/pages/AdminPage.tsx:22-25`, `:70-73`.
 
 Planejado (não implementado; nenhum contrato em `packages/contracts/src/`):
@@ -187,7 +187,7 @@ Não funcionais planejados:
 Evidência verificada (status `fixture`):
 - Rota: `apps/api/src/app.ts:86` (índice `sac: "GET /v1/sac/tickets"`) e `:144-145`.
 - Handler: `apps/api/src/modules/operations/handlers.ts:355-367`, papéis permitidos na linha 361.
-- Fixture: `SacTicket` em `apps/api/src/modules/domain/dev-fixtures.ts:101-107`; seed `sac-001` em `:270-278`; listagem em `:492-493`.
+- Persistência: `SacTicket` em `apps/api/src/modules/operations/store.ts:77`; tabela `apps/api/src/db/schema.ts:660`; listagem `:362`; isolamento em `operations/tenant-isolation.test.ts`.
 - Tabela: nenhuma (`apps/api/src/db/schema.ts` sem `sac_ticket`).
 - Papéis: `apps/api/src/auth/roles.ts:6-20` sem papéis SAC nem L0/L1 separados (apenas `platform_operator`).
 - Contrato: nenhum em `packages/contracts/src/`.

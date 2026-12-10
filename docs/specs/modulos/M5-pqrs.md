@@ -82,9 +82,9 @@ Regras:
 
 ## 5. Modelo de dados
 
-Hoje não há tabela de PQRS. `apps/api/src/db/schema.ts` tem `managementCompanies` (`:11`), `coproperties` (`:29`) e `memberships` (`:50`). `apps/api/db/migrations/` tem `0000_better_auth_core.sql` e `0001_tenant_rls.sql`, sem tabela de PQRS.
+Existe uma tabela mínima de PQRS: `pqrs` (`apps/api/src/db/schema.ts:544`, migration `0013_operations_tenant_tables.sql`) com `id` texto gerado por sequence (`pqrs-001`…), `coproperty_id`, `subject`, `type_code`, `routed_to`, `status` e `created_at`, com RLS por `coproperty_id`. As demais tabelas desta seção (eventos, regras de plazo, histórico) são planejadas e não existem.
 
-Fixture atual (evidência, não produto): `PqrsRecord` em `dev-fixtures.ts:41-49` com `id`, `copropertyId`, `subject`, `type_code`, `routed_to` (`M5|M11|M21|M25|M33`), `status`, `created_at`.
+Tipo atual (evidência, não produto): `PqrsRecord` em `apps/api/src/modules/operations/store.ts:27` com `id`, `copropertyId`, `subject`, `type_code`, `routed_to` (`M5|M11|M21|M25|M33`), `status`, `created_at`.
 
 Tabelas planejadas (proposta de engenharia, D-8). Nomes ainda não existem no repo.
 
@@ -99,11 +99,11 @@ Campos explicitamente não previstos hoje: `response_days_business`, `legal_basi
 
 PII: `subject`, `note` e vínculo ao requerente. Telefone e e-mail não entram na tabela (eventos e payload, seção 7).
 
-Chave de tenant: `coproperty_id` (todas as tabelas acima). Sem RLS validado (G-TENANT), nenhuma tabela pode ir a produção.
+Chave de tenant: `coproperty_id` (todas as tabelas acima). A tabela `pqrs` já tem RLS com prova de isolamento (`operations/tenant-isolation.test.ts`); o gate G-TENANT segue regido pelo registro canônico de gates.
 
 ## 6. API
 
-Rotas existentes (fixture em memória):
+Rotas existentes (persistidas em Postgres sob RLS):
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros | Estado |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -160,11 +160,11 @@ Evidência (`fixture`):
 - Rotas: `apps/api/src/app.ts:85` (catálogo), `:142-143`.
 - Handlers: `apps/api/src/modules/operations/handlers.ts:46-63` (listar), `:65-108` (criar), `:107` (201).
 - Roteamento: `apps/api/src/modules/operations/routing.ts:5-14` (tipos), `:17-20` (normalizar), `:22-30` (rotear), `:33` (palavras de manutenção).
-- Fixture: tipo `dev-fixtures.ts:41-49`; seed `pqrs-001` "Ruido en zona común", `PQRS-QUE`, `M5`, `open` em `:193-203`; listar `:366-368`; criar `:371-388`; reset mantém só a primeira `:526-529`.
+- Persistência: tipo `store.ts:27`; `listPqrs` `:218`; `createPqrs` `:224`; semente de desenvolvimento `pqrs-001` "Ruido en zona común", `PQRS-QUE`, `M5`, `open` em `seedOperationsFixtures` (`:381`); tabela `schema.ts:544`.
 - Contrato: `packages/contracts/src/operations.ts:16-28` (`pqrsSchema`, `pqrsListSchema`).
 - Web: `apps/web/src/pages/AdminPage.tsx:17-35` (listar e criar), `:61-63` (renderização); `apps/web/src/api/operations.ts:16-21`.
 - Testes: `apps/api/src/modules/p0-p1-routes.test.ts:70` (residente cria PQRS); `apps/api/src/modules/e2-operations-slice.test.ts:31-48` (assunto de manutenção roteia a M11).
-- Sem tabela `pqrs` em `apps/api/src/db/schema.ts`; sem migration de PQRS; sem produtor de eventos PQRS; sem RBAC por estado; sem histórico; sem plazo calculado.
+- Sem eventos de PQRS (produtor ausente), sem RBAC por estado, sem histórico, sem plazo calculado, sem `pqrs_event` nem `pqrs_type_rules`.
 - Dados: `fixture`. Não usar em produção (perda total a cada reinício).
 
 Divergências entre código e fontes:
@@ -253,7 +253,7 @@ Objeções do Crítico (C-n):
 ## 13. Riscos e dependências
 
 1. Plazos e base legal sem validação de advogado (G-LEGAL-PQRS). Não prometer prazo, nem validade jurídica.
-2. Dados em memória: perda total a cada reinício; não usar em produção. Migração para `pqrs` depende de G-TENANT.
+2. Persistência mínima: a tabela `pqrs` guarda só os campos acima; sem plazo, histórico nem eventos. GA depende de G-TENANT, G-LEGAL-PQRS e das decisões D-1 a D-4.
 3. Roteamento para M25 e M11 depende de D-1 e D-2 e de G-LEGAL-OPS (M25).
 4. Visibilidade entre residentes (D-4) gera exposição de PII na copropiedad.
 5. Dependência de G-AGENT-OPS e G-IA para qualquer automação de resposta.
