@@ -94,8 +94,8 @@ Debate simulado com a equipe completa (não são decisões do CEO). CFO: emissã
 | D-2 | Fatura imutável; correção por nota de crédito | RN-1 | aceita (CEO delegado) |
 | D-3 | Idempotência obrigatória em escrita financeira | RN-3; política do programa | aceita (CEO delegado) |
 | D-4 | Enquadramento da FE da GestiaPH | DIAN | pendente asesor `[PENDENTE-ASESOR]` |
-| D-5 | Emissão automática ou manual no primeiro ciclo | Debate CFO | pendente CEO |
-| D-6 | Revenue share de Ads (M29) entra neste módulo ou em M35 | M29 | pendente CEO |
+| D-5 | Primeiro ciclo emitido manualmente com revisão; a partir do segundo, emissão automática | Debate CFO | aceita (CEO, 2026-12-10) |
+| D-6 | Revenue share de Ads (M29) fica em M35; M60 cobre só a assinatura SaaS | M29, M35 | aceita (CEO, 2026-12-10) |
 
 C-1 (Crítico): fatura de um cliente aparecer no painel de outro. Resposta: a fatura é consultada por `account_id` e o teste T-4 e um teste de isolamento por conta cobrem.
 

@@ -90,7 +90,7 @@ Debate simulado com a equipe completa (não são decisões do CEO). CSO: o fluxo
 | D-2 | Coeficientes validados antes de criar unidade | RN-2; M1 | aceita (CEO delegado) |
 | D-3 | Pronto para operar exige checklist completo | RN-3 | aceita (CEO delegado) |
 | D-4 | Validação de coeficiente de propiedad horizontal segundo a Ley 675 | M1 | pendente asesor `[PENDENTE-ASESOR]` |
-| D-5 | Limite de linhas por importação | Operação | pendente CEO |
+| D-5 | Limite de 5.000 linhas por arquivo de importação, a revisar com dados reais de operação | Operação | aceita (CEO, 2026-12-10) |
 
 C-1 (Crítico): dados de demonstração em produção. Resposta: ambiente separado por `platform_environment` e teste de bloqueio.
 

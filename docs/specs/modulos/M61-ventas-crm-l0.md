@@ -84,7 +84,7 @@ Debate simulado com a equipe completa (não são decisões do CEO). CCO: pipelin
 | D-n | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
 | D-1 | Lead é contexto plataforma e B2B apenas | RN-4; D-E1 | aceita (CEO delegado) |
-| D-2 | Novo papel `platform_sales` | Debate CCO | pendente CEO (ver D-E3) |
+| D-2 | Criar o papel `platform_sales` para a equipe comercial, além dos quatro de D-E3 | Debate CCO | aceita (CEO, 2026-12-10) |
 | D-3 | Ganhar lead dispara M59 e M62 | RN-2 | aceita (CEO delegado) |
 | D-4 | Base legal para contato comercial de administrador | Ley 1581 | pendente asesor `[PENDENTE-ASESOR]` |
 | D-5 | Retenção de lead perdido | RN-8 | pendente asesor `[PENDENTE-ASESOR]` |

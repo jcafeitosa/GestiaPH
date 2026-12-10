@@ -90,7 +90,7 @@ Regras de nome:
 | `platform_finance` | Financeiro interno | MRR, conciliação de licenças, revenue share de Ads (agregados) | Notas de crédito e ajustes com dupla aprovação | Dados de pagamento de residentes |
 | `platform_compliance` | Compliance e DPO interno | Trilha de auditoria, registros Ley 1581, pedidos de titular | Pedidos de retenção e exclusão; achados | Alterar configuração de cliente |
 
-Nomes definitivos: ver D-E3. O rascunho `docs/programa/rascunho-matriz-papeis-plataforma.md` usava `support`, `finance` e `compliance`; fica substituído por estes ids.
+Nomes definitivos: ver D-E3. Papel comercial `platform_sales` acrescentado pela spec M61 (D-2, aceita pelo CEO em 2026-12-10). O rascunho `docs/programa/rascunho-matriz-papeis-plataforma.md` usava `support`, `finance` e `compliance`; fica substituído por estes ids.
 
 ### 4.2 Regras transversais
 

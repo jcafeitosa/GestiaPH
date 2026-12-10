@@ -92,7 +92,8 @@ Debate simulado com a equipe completa (registro de papéis; não são decisões 
 | D-3 | Alteração de plano exige aprovação de `platform_finance` | Debate CFO | aceita (CEO delegado) |
 | D-4 | Encerramento depende de compliance | Debate Legal | aceita (CEO delegado) |
 | D-5 | Prazo de retenção antes da purga | RN-3 | pendente asesor `[PENDENTE-ASESOR]` |
-| D-6 | Número de clientes por administradora e migração entre carteiras | M31 | pendente CEO |
+| D-6 | Migração de carteira entre administradoras só pelo fluxo de M31; M59 não move dados entre clientes | M31 | aceita (CEO, 2026-12-10) |
+| D-7 | Confirmação dupla para suspensão em massa acima de 10 clientes | Riscos §3 | aceita (CEO, 2026-12-10) |
 
 C-1 (Crítico): sem o gate G-PLATFORM-ADMIN, o botão de suspender fica exposto a quem não deveria. Resposta: a API é a barreira, não a UI.
 
@@ -105,7 +106,7 @@ C-1 (Crítico): sem o gate G-PLATFORM-ADMIN, o botão de suspender fica exposto 
 
 1. Dependência de PR #102 e G-PLATFORM-ADMIN.
 2. Contagens agregadas podem divergir do dado real; mitigação: recálculo diário e marca de `computed_at`.
-3. Suspensão em massa por erro de operação; mitigação: confirmação dupla acima de 10 clientes (D-7, pendente CEO).
+3. Suspensão em massa por erro de operação; mitigação: confirmação dupla acima de 10 clientes (D-7).
 
 ## 14. Fora de escopo
 

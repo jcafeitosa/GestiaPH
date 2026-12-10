@@ -91,8 +91,8 @@ Debate simulado com a equipe completa (não são decisões do CEO). CTO: saúde 
 | D-1 | Painel sem payload nem PII | RN-3; ADR-025 | aceita (CEO delegado) |
 | D-2 | Flag com registro e escopo | RN-2 | aceita (CEO delegado) |
 | D-3 | Incidente com dono e linha do tempo | RN-1 | aceita (CEO delegado) |
-| D-4 | Painel de dado técnico com PII depende de G-OBS-DASHBOARD | M37 | pendente CEO |
-| D-5 | Meta de disponibilidade do painel | RN NFR | pendente CEO |
+| D-4 | Painel L0 nunca mostra PII; dado técnico com identificador pessoal fica fora do painel. G-OBS-DASHBOARD continua como gate de qualquer expansão | M37, RN-3 | aceita (CEO, 2026-12-10) |
+| D-5 | Meta de disponibilidade do painel de 99,5% mensal | RN NFR | aceita (CEO, 2026-12-10) |
 
 C-1 (Crítico): flag global por engano derrubar o serviço para todos. Resposta: flag global exige dupla confirmação e registro.
 
