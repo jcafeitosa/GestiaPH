@@ -1309,6 +1309,60 @@
         "x-tenant-scoped": true
       }
     },
+    "/v1/edge/announce": {
+      "post": {
+        "operationId": "postV1EdgeAnnounce",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [],
+        "summary": "Announce an edge appliance and receive a pairing code",
+        "tags": [
+          "security"
+        ],
+        "x-access": "public",
+        "x-roles": []
+      }
+    },
+    "/v1/edge/announce/status": {
+      "get": {
+        "operationId": "getV1EdgeAnnounceStatus",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [],
+        "summary": "Poll the pairing status of an announced edge appliance",
+        "tags": [
+          "security"
+        ],
+        "x-access": "public",
+        "x-roles": []
+      }
+    },
     "/v1/finance/month-close": {
       "get": {
         "operationId": "getV1FinanceMonth-close",
@@ -5679,6 +5733,64 @@
           "admin_ph",
           "porteria",
           "staff"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
+    "/v1/seguridad/video/pairing/claim": {
+      "post": {
+        "operationId": "postV1SeguridadVideoPairingClaim",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Claim an edge appliance with its pairing code",
+        "tags": [
+          "security"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "porteria"
         ],
         "x-tenant-scoped": true
       }
