@@ -7,6 +7,9 @@
 //     after a submit. Unique violations are mapped by constraint name (see submitBid).
 //   - bid_opening_approvals and bid_openings reference vendor_bids by (bid_id, coproperty_id). The FK check ignores RLS, so
 //     a request on a sealed bid works without a prior read, and an unknown or foreign bid fails with its FK (not_found).
+//   - The sealed payload (amount, document reference) is read only by the countersignature transaction: it sets
+//     app.vendor_countersign_bid_id for that one bid, which the restrictive policy admits (see migration 0054). The
+//     decryption runs inside that transaction; a failure rolls the approval back and the bid stays sealed.
 //   - The opening is two steps (D-12). Each step checks the memberships of its opener under FOR SHARE in the same
 //     transaction as its write, so a role cannot be revoked between the check and the write.
 import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
@@ -29,6 +32,7 @@ import {
   type PendingOpening,
   type RequestOpeningInput,
   type RequestOpeningOutcome,
+  type RevealedBidPayload,
   type SubmitBidOutcome,
   type TenantRef,
   type VendorAuditEntry,
@@ -48,6 +52,9 @@ export const CONSTRAINT = {
   openingBidUnique: "bid_openings_bid_unique",
 } as const;
 
+/** Transaction-local GUC that opens the countersignature path to one sealed row (migration 0054 policy). */
+export const COUNTERSIGN_BID_SETTING = "app.vendor_countersign_bid_id";
+
 /** Thrown inside a savepoint to undo the write when the invitation was consumed by a concurrent submit. */
 class InvitationConsumed extends Error {
   constructor() {
@@ -58,7 +65,15 @@ class InvitationConsumed extends Error {
 
 /** Thrown inside a countersignature's transaction to roll it back, so the pending approval stays pending. */
 class CountersignRefused extends Error {
-  constructor(readonly outcome: "not_requested" | "expired" | "dual_approval_required" | "opener_not_member" | "already_opened") {
+  constructor(
+    readonly outcome:
+      | "not_requested"
+      | "expired"
+      | "dual_approval_required"
+      | "opener_not_member"
+      | "already_opened"
+      | "unseal_failed",
+  ) {
     super(`countersignature refused: ${outcome}`);
     this.name = "CountersignRefused";
   }
@@ -66,6 +81,10 @@ class CountersignRefused extends Error {
 
 async function setTokenHash(tx: DbTx, tokenHash: string): Promise<void> {
   await tx.execute(sql`select set_config('app.vendor_invitation_token_hash', ${tokenHash}, true)`);
+}
+
+async function setCountersignBid(tx: DbTx, bidId: string): Promise<void> {
+  await tx.execute(sql`select set_config(${COUNTERSIGN_BID_SETTING}, ${bidId}, true)`);
 }
 
 async function setCopropertyScope(tx: DbTx, copropertyId: string): Promise<void> {
@@ -123,7 +142,7 @@ type JoinedBidRow = {
   invitationId: string;
   amountMinor: number;
   currency: string;
-  documentRef: string | null;
+  documentRef: string;
   idempotencyKey: string;
   submittedAt: Date;
   openedAt: Date;
@@ -140,7 +159,7 @@ function toBidRecord(row: JoinedBidRow): BidRecord {
     invitationId: row.invitationId,
     amountMinor: Number(row.amountMinor),
     currency: row.currency,
-    documentRef: row.documentRef ?? "",
+    documentRef: row.documentRef,
     idempotencyKey: row.idempotencyKey,
     submittedAt: row.submittedAt,
     openedAt: row.openedAt,
@@ -173,13 +192,14 @@ function toApproval(row: OpeningApproval): OpeningApproval {
   };
 }
 
+/** Opened bids: the amount, currency and reference come from bid_openings (revealed), never from the sealed row. */
 const joinedBidColumns = {
   id: vendorBids.id,
   copropertyId: vendorBids.copropertyId,
   invitationId: vendorBids.invitationId,
-  amountMinor: vendorBids.amountMinor,
-  currency: vendorBids.currency,
-  documentRef: vendorBids.documentRef,
+  amountMinor: bidOpenings.amountMinor,
+  currency: bidOpenings.currency,
+  documentRef: bidOpenings.documentRef,
   idempotencyKey: vendorBids.idempotencyKey,
   submittedAt: vendorBids.submittedAt,
   openedAt: bidOpenings.openedAt,
@@ -289,10 +309,8 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
             id: bid.id,
             copropertyId: bid.copropertyId,
             invitationId: bid.invitationId,
-            amountMinor: bid.amountMinor,
-            currency: bid.currency,
-            documentRef: bid.documentRef,
-            sealedPayloadRef: bid.sealedPayloadRef,
+            sealedPayloadEnc: bid.sealedPayloadEnc,
+            keyVersion: bid.keyVersion,
             idempotencyKey: bid.idempotencyKey,
             submittedAt: bid.submittedAt,
             countryCode: bid.countryCode,
@@ -455,6 +473,31 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
           const pair = checkBidOpening(approval.openerRole, decision.roleB, approval.openerUserId, tenant.userId);
           if (!pair.ok) throw new CountersignRefused("dual_approval_required");
 
+          // The sealed row is hidden from every session until a bid_openings row exists. This transaction, having
+          // consumed the approval and checked both openers, opens the policy for this one bid and reads it.
+          await setCountersignBid(sub, input.bidId);
+          const [sealed] = await sub
+            .select({
+              id: vendorBids.id,
+              copropertyId: vendorBids.copropertyId,
+              invitationId: vendorBids.invitationId,
+              sealedPayloadEnc: vendorBids.sealedPayloadEnc,
+              keyVersion: vendorBids.keyVersion,
+              idempotencyKey: vendorBids.idempotencyKey,
+              submittedAt: vendorBids.submittedAt,
+            })
+            .from(vendorBids)
+            .where(and(eq(vendorBids.id, input.bidId), eq(vendorBids.copropertyId, tenant.copropertyId)))
+            .limit(1);
+          if (!sealed) throw new CountersignRefused("not_requested");
+          let revealed: RevealedBidPayload;
+          try {
+            revealed = input.unseal(sealed);
+          } catch {
+            // Tampered, moved or unknown key: the whole transaction rolls back, so the approval stays pending.
+            throw new CountersignRefused("unseal_failed");
+          }
+
           await sub.insert(bidOpenings).values({
             copropertyId: tenant.copropertyId,
             bidId: input.bidId,
@@ -463,6 +506,9 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
             openedByUserIdA: approval.openerUserId,
             openedByUserIdB: tenant.userId,
             openedAt: input.now,
+            amountMinor: revealed.amountMinor,
+            currency: revealed.currency,
+            documentRef: revealed.documentRef,
           });
           await appendAll(sub, tenant.copropertyId, VENDOR_COUNTRY_CODE, events, (streamId) =>
             currentStreamVersion(sub, tenant.copropertyId, streamId),

@@ -7,7 +7,12 @@ CREATE TABLE "bid_openings" (
 	"opened_by_user_id_a" text NOT NULL,
 	"opened_by_user_id_b" text NOT NULL,
 	"opened_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"amount_minor" bigint NOT NULL,
+	"currency" char(3) NOT NULL,
+	"document_ref" text NOT NULL,
 	CONSTRAINT "bid_openings_bid_unique" UNIQUE("bid_id"),
+	CONSTRAINT "bid_openings_amount_check" CHECK ("bid_openings"."amount_minor" >= 0),
+	CONSTRAINT "bid_openings_currency_check" CHECK ("bid_openings"."currency" ~ '^[A-Z]{3}$'),
 	CONSTRAINT "bid_openings_roles_check" CHECK ("bid_openings"."opened_by_role_a" in ('presidente_consejo', 'secretario_consejo') and "bid_openings"."opened_by_role_b" in ('presidente_consejo', 'secretario_consejo') and "bid_openings"."opened_by_role_a" <> "bid_openings"."opened_by_role_b"),
 	CONSTRAINT "bid_openings_users_check" CHECK ("bid_openings"."opened_by_user_id_a" <> "bid_openings"."opened_by_user_id_b")
 );
@@ -45,18 +50,16 @@ CREATE TABLE "vendor_bids" (
 	"coproperty_id" uuid NOT NULL,
 	"invitation_id" uuid NOT NULL,
 	"vendor_account_id" uuid,
-	"amount_minor" bigint NOT NULL,
-	"currency" char(3) DEFAULT 'COP' NOT NULL,
-	"document_ref" text,
-	"sealed_payload_ref" text NOT NULL,
+	"sealed_payload_enc" text NOT NULL,
+	"key_version" integer NOT NULL,
 	"idempotency_key" text NOT NULL,
 	"submitted_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"country_code" char(2) NOT NULL,
 	CONSTRAINT "vendor_bids_invitation_unique" UNIQUE("invitation_id"),
 	CONSTRAINT "vendor_bids_id_coproperty_uq" UNIQUE("id","coproperty_id"),
 	CONSTRAINT "vendor_bids_idempotency_unique" UNIQUE("invitation_id","idempotency_key"),
-	CONSTRAINT "vendor_bids_amount_check" CHECK ("vendor_bids"."amount_minor" >= 0),
-	CONSTRAINT "vendor_bids_currency_check" CHECK ("vendor_bids"."currency" ~ '^[A-Z]{3}$')
+	CONSTRAINT "vendor_bids_key_version_check" CHECK ("vendor_bids"."key_version" >= 1),
+	CONSTRAINT "vendor_bids_sealed_format_check" CHECK ("vendor_bids"."sealed_payload_enc" like 'v1:%')
 );
 --> statement-breakpoint
 ALTER TABLE "vendor_bids" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -96,7 +99,7 @@ CREATE POLICY "bid_openings_tenant_isolation" ON "bid_openings" AS PERMISSIVE FO
 CREATE POLICY "bid_opening_approvals_tenant_isolation" ON "bid_opening_approvals" AS PERMISSIVE FOR ALL TO public USING ("bid_opening_approvals"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("bid_opening_approvals"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "vendor_accounts_self" ON "vendor_accounts" AS PERMISSIVE FOR ALL TO public USING ("vendor_accounts"."auth_user_id" = current_setting('app.user_id', true)) WITH CHECK ("vendor_accounts"."auth_user_id" = current_setting('app.user_id', true));--> statement-breakpoint
 CREATE POLICY "vendor_bids_tenant_isolation" ON "vendor_bids" AS PERMISSIVE FOR ALL TO public USING ("vendor_bids"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("vendor_bids"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "vendor_bids_hidden_until_opened" ON "vendor_bids" AS RESTRICTIVE FOR SELECT TO public USING (exists (select 1 from "bid_openings" as o where o.bid_id = "vendor_bids"."id"));--> statement-breakpoint
+CREATE POLICY "vendor_bids_hidden_until_opened" ON "vendor_bids" AS RESTRICTIVE FOR SELECT TO public USING (exists (select 1 from "bid_openings" as o where o.bid_id = "vendor_bids"."id") or "vendor_bids"."id" = nullif(current_setting('app.vendor_countersign_bid_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "vendor_invitation_tenant_isolation" ON "vendor_invitations" AS PERMISSIVE FOR ALL TO public USING ("vendor_invitations"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("vendor_invitations"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "vendor_invitation_token_lookup" ON "vendor_invitations" AS PERMISSIVE FOR SELECT TO public USING ("vendor_invitations"."token_hash" = nullif(current_setting('app.vendor_invitation_token_hash', true), ''));
 --> statement-breakpoint

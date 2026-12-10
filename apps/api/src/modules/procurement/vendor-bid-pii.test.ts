@@ -4,6 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { handlePublicVendorBidLookup, handleSubmitVendorBid, type VendorPortalDeps } from "./handlers.ts";
 import { issueInvitation, type Actor } from "./vendor-bid-use-cases.ts";
 import { InMemoryVendorBidRepository } from "./vendor-bid-repository.ts";
+import { testBidSealKeyring } from "./vendor-bid-seal-fixture.ts";
 
 const FORBIDDEN = ["coproperty_id", "management_company_id", "bid_id", "vendor_id", "amount", "amount_minor", "contact_email", "sealed_payload_ref"];
 const copropertyId = "11111111-1111-4111-8111-111111111111";
@@ -12,7 +13,7 @@ const closesAt = new Date("2026-12-31T23:00:00Z");
 const admin: Actor = { kind: "human", role: "admin_ph", userId: "user-admin-0001" };
 
 function deps(repo: InMemoryVendorBidRepository): VendorPortalDeps {
-  return { repo, consumeQuota: async () => true, now: () => now };
+  return { repo, consumeQuota: async () => true, now: () => now, keyring: () => testBidSealKeyring() };
 }
 
 async function issue(repo: InMemoryVendorBidRepository): Promise<string> {

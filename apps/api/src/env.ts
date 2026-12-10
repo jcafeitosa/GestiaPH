@@ -15,6 +15,8 @@
 // PORT (3000) -> index.ts
 // GESTIAPH_VERSION (0.1.0) -> health.ts
 // SEED_DEV_PASSWORD (required by seed, >= 12 chars) -> db/seed.ts
+// VENDOR_BID_SEAL_KEY (required outside development/test), VENDOR_BID_SEAL_KEY_VERSION (1), VENDOR_BID_SEAL_RETIRED_KEYS (empty)
+//   -> modules/procurement/vendor-bid-seal.ts (sealed M43 bids; never in the database or the repository)
 // WOMPI_ENV, WOMPI_PUBLIC_KEY, WOMPI_PRIVATE_KEY, WOMPI_INTEGRITY_SECRET, WOMPI_EVENTS_SECRET (unset = Wompi off) -> wompi/config.ts
 //
 // Boot checks, run when this module loads:
@@ -77,6 +79,8 @@ const SERVER_REQUIRED = [
   "PUBLIC_APP_URL",
   "API_PUBLIC_URL",
   "DATABASE_URL",
+  // M43 sealed bids: a missing master key outside development/test refuses to boot (fail closed, CISO M3 §2).
+  "VENDOR_BID_SEAL_KEY",
 ] as const;
 
 /** Public origins the browser, Better Auth cookies and outbound links depend on (ADR-030). */
@@ -151,6 +155,14 @@ export const env = {
     return {
       WIFI_GUEST_MASTER_KEY: process.env.WIFI_GUEST_MASTER_KEY,
       RADIUS_NAS_SECRET_KEY: process.env.RADIUS_NAS_SECRET_KEY,
+    };
+  },
+  /** M43 sealed vendor bids (CISO M3 §2): master key and rotation, read by procurement/vendor-bid-seal.ts. */
+  get VENDOR_BID_SEAL() {
+    return {
+      VENDOR_BID_SEAL_KEY: process.env.VENDOR_BID_SEAL_KEY,
+      VENDOR_BID_SEAL_KEY_VERSION: process.env.VENDOR_BID_SEAL_KEY_VERSION,
+      VENDOR_BID_SEAL_RETIRED_KEYS: process.env.VENDOR_BID_SEAL_RETIRED_KEYS,
     };
   },
   /** Wompi keys and mode as a plain record; loadWompiConfigFromEnv takes it as an injectable source. */

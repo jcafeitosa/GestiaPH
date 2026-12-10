@@ -54,7 +54,7 @@ Legenda: `✔` permitido; `✖` negado; `✔ com dupla` exige dois papéis disti
 **Regras**
 
 - **RN-1** Token válido por 30 dias e de uso único para envio (`modulo-portal-proveedor-cotizaciones.md`, seção de token). Token vencido ou usado retorna 404 com `bid_not_found`, sem revelar se o token existiu (`procurement/handlers.ts:4-22`).
-- **RN-2** Proposta não é visível para ninguém (inclusive administradora) até a apertura registrada (sobre cerrado). Regra de isolamento depende de G-TENANT.
+- **RN-2** Proposta não é visível para ninguém (inclusive administradora) até a apertura registrada (sobre cerrado). Regra de isolamento depende de G-TENANT. **Cifragem real (CISO, revisão M3 §2):** o valor e a referência do documento são cifrados na aplicação antes da escrita: `{amount_minor, currency, document_ref}` vai em `vendor_bids.sealed_payload_enc` com AES-256-GCM (formato `v1:<iv>:<tag>:<ciphertext>`, como `modules/wifi/nas-crypto.ts`), com chave por tenant derivada por HKDF-SHA256 (salt = `coproperty_id`, info = `m43-bid-seal:<key_version>`) de uma chave mestra fora do banco (`VENDOR_BID_SEAL_KEY`; obrigatória fora de development/test, falha fechada). AAD = `coproperty_id|invitation_id|bid_id|sealed_payload_enc`. O texto cifrado de outra proposta, convocatória ou copropiedade é recusado. Os valores em claro só existem na transação da confirmação, que os grava em `bid_openings`; a leitura posterior não precisa da chave. Implementação: `apps/api/src/modules/procurement/vendor-bid-seal.ts`. [DECISÃO TÉCNICA, revisão CISO pendente] (D-13).
 - **RN-3** Cadastro de fornecedor e pagamento são separados. O portal não cria ficha de proveedor de pagamento nem recebe conta bancária; uma proposta aceita gera registro para M24, criado por papel distinto do que aprova OC ou pagamento (mapa C-1, `mapa-superficies-fraude.md:214`; M53 RN-1).
 - **RN-4** Apertura exige dupla participação de papéis distintos do consejo (D-3), em dois passos (D-12): o opener A solicita (presidente ou secretario, pela própria sessão; a solicitação fica pendente por 24 h e guarda a `Idempotency-Key`); o opener B, outro usuário com o outro papel, confirma pela própria sessão e completa a apertura na mesma transação. Nenhum corpo de requisição nomeia o segundo abridor. Registro em `access_audit_log` (trilha de acesso, M34), uma linha por emissão, envio, solicitação e apertura, na mesma transação (ações `vendor.invitation.create`, `vendor.bid.submit`, `vendor.bid.open_request`, `vendor.bid.open`; migração 0054 estende o `CHECK`).
 - **RN-5** Agente não abre sobres, não aprova propostas e não altera convocatória publicada (ADR-019 §3; M53 RN-12).
@@ -67,7 +67,7 @@ Legenda: `✔` permitido; `✖` negado; `✔ com dupla` exige dois papéis disti
 
 Estado: **existe** desde a migração `apps/api/db/migrations/0054_vendor_portal.sql` (Drizzle: `apps/api/src/db/schema.ts`, seção M43). RLS com `FORCE` nas quatro tabelas; teste de integração em `apps/api/src/tenant/vendor-portal-rls.test.ts`.
 
-**Dinheiro:** sempre `amount_minor` (bigint, centavos de COP) mais `currency` (ISO 4217, padrão `COP`). Nunca `numeric`, nunca `amount_cop`. [DECIDIDO-CEO 2026-12-10, revogável] (D-9). O formulário aceita pesos inteiros e converte para `amount_minor` (pesos × 100) antes de enviar.
+**Dinheiro:** sempre `amount_minor` (bigint, centavos de COP) mais `currency` (ISO 4217, `COP`). Nunca `numeric`, nunca `amount_cop`. [DECIDIDO-CEO 2026-12-10, revogável] (D-9). O formulário aceita pesos inteiros e converte para `amount_minor` (pesos × 100) antes de enviar. Enquanto a proposta está lacrada, `amount_minor`, `currency` e `document_ref` existem só dentro de `sealed_payload_enc` (cifrado, RN-2); `vendor_bids` não tem coluna `currency`.
 
 | Tabela | Coluna | Tipo | Nulo | PII | Chave de tenant | `country_code` | Observação |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -80,16 +80,15 @@ Estado: **existe** desde a migração `apps/api/db/migrations/0054_vendor_portal
 | | `country_code` | char(2) | não | não | | sim | `CO` |
 | `vendor_bids` | `id`, `coproperty_id`, `invitation_id` (único) | uuid | não | não | sim | | uma proposta por convocatória |
 | | `vendor_account_id` | uuid | sim | não | | | `set null`; vazio no fluxo por token |
-| | `amount_minor` | bigint | não | não | | | centavos de COP; `>= 0` |
-| | `currency` | char(3) | não | não | | | padrão `COP` |
-| | `document_ref` | text | sim | não | | | |
-| | `sealed_payload_ref` | text | não | sim | | | referência ao sobre cifrado (armazenamento cifrado ainda não existe; ver seção 9) |
+| | `sealed_payload_enc` | text | não | sim | | | sobre cifrado: AES-256-GCM de `{amount_minor, currency, document_ref}`, formato `v1:<iv>:<tag>:<ciphertext>` (RN-2); `CHECK` prefixo `v1:` |
+| | `key_version` | integer | não | não | | | versão da chave mestra usada para selar (rotação); `>= 1` |
 | | `idempotency_key` | text | não | não | | | único por convocatória `(invitation_id, idempotency_key)` (D-10, fix 7) |
 | | `submitted_at`, `country_code` | timestamptz / char(2) | não | não | | sim | |
 | `bid_openings` | `id`, `coproperty_id`, `bid_id` (único) | uuid | não | não | sim | | FK `(bid_id, coproperty_id)` para `vendor_bids`: mesma copropiedade |
 | | `opened_by_role_a` / `opened_by_role_b` | text | não | não | | | distintos; o banco aceita `presidente` e `secretario` (ver seção 9) |
 | | `opened_by_user_id_a` / `_b` | text | não | não | | | duas pessoas distintas (RN-4, D-3) |
 | | `opened_at` | timestamptz | não | não | | | `America/Bogota` na exibição |
+| | `amount_minor`, `currency`, `document_ref` | bigint / char(3) / text | não | sim (documento) | | | revelados na confirmação, na mesma transação do sobre; `>= 0`, `currency` ISO 4217 |
 | `bid_opening_approvals` | `id`, `coproperty_id`, `bid_id` (único) | uuid | não | não | sim | | FK `(bid_id, coproperty_id)` para `vendor_bids`; RLS com FORCE pela copropiedade |
 | | `opener_user_id` | text | não | não | | | id do opener A, tomado da sessão (nunca do corpo); FK para `user` |
 | | `opener_role` | text | não | não | | | `presidente_consejo` ou `secretario_consejo` (CHECK) |
@@ -97,7 +96,7 @@ Estado: **existe** desde a migração `apps/api/db/migrations/0054_vendor_portal
 | | `requested_at`, `expires_at` | timestamptz | não | não | | | `expires_at = requested_at + 24 h`; CHECK `expires_at > requested_at` |
 | | | | | | | | Sem valor: a proposta segue lacrada até existir `bid_openings`. O app lê, insere e apaga a linha (confirmação ou vencimento); não atualiza (sem `UPDATE`). |
 
-**Visibilidade do sobre (RN-2):** a aprovação pendente não carrega valor; a proposta segue invisível até a confirmação. `vendor_bids` tem uma política RESTRICTIVE de `SELECT` que só mostra a linha quando existe `bid_openings` para ela. Consequências no código: sem `INSERT ... RETURNING` em `vendor_bids`; a repetição do envio não consegue ler a proposta guardada (ver D-10); a apertura valida a proposta pela FK, sem leitura prévia. `UPDATE` e `DELETE` são revogados ao papel do app nas duas tabelas de propostas.
+**Visibilidade do sobre (RN-2):** a aprovação pendente não carrega valor; a proposta segue invisível até a confirmação. `vendor_bids` tem uma política RESTRICTIVE de `SELECT` que só mostra a linha quando existe `bid_openings` para ela, ou quando a transação de confirmação define `app.vendor_countersign_bid_id` com o id dessa proposta (a GUC é local à transação, definida só depois de consumir a aprovação e conferir os dois abridores; ver `vendor-bid-drizzle-repository.ts`). Essa exceção é a única forma de ler o selado antes da abertura e precisa de revisão do CISO. Consequências no código: sem `INSERT ... RETURNING` em `vendor_bids`; a repetição do envio não consegue ler a proposta guardada (ver D-10); a apertura valida a proposta pela FK, sem leitura prévia. `UPDATE` e `DELETE` são revogados ao papel do app nas duas tabelas de propostas.
 
 **Índices:** `vendor_invitations (coproperty_id, expires_at)`; `vendor_bids (coproperty_id, invitation_id)`.
 **Unicidade:** `vendor_invitations (token_hash)`; `vendor_bids (invitation_id)` (uma proposta por token); `vendor_bids (invitation_id, idempotency_key)` (chave por convocatória); `bid_opening_approvals (bid_id)` (uma solicitação pendente por proposta); `bid_openings (bid_id)` (abertura única).
@@ -114,10 +113,10 @@ Rotas reais (D-1: plural, `/v1/vendor-bids`; a rota `/v1/vendor-bid/:token/submi
 | Método | Caminho | Papel | Entrada | Resposta | Erros | Estado |
 | --- | --- | --- | --- | --- | --- | --- |
 | GET | `/v1/public/vendor-bids/lookup` (header `X-Vendor-Token`) | sem sessão (token) | — | 200 `{ scope_title, closes_at }` | 404 `bid_not_found` (desconhecido, vencido ou usado: mesma resposta); 410 `bid_closed`; 429 `rate_limited` | real |
-| POST | `/v1/public/vendor-bids/submit` (header `X-Vendor-Token`) | sem sessão (token) | header `Idempotency-Key` (8 a 128); corpo `{ amount_minor, document_ref }` | 201 `{ id, submitted_at }` | 400 `missing_idempotency_key`; 404 `bid_not_found`; 409 `already_submitted` (também para token já usado e para repetição); 410 `bid_closed`; 422 `invalid_amount_minor`, `invalid_document_ref`; 429 | real |
+| POST | `/v1/public/vendor-bids/submit` (header `X-Vendor-Token`) | sem sessão (token) | header `Idempotency-Key` (8 a 128); corpo `{ amount_minor, document_ref }` | 201 `{ id, submitted_at }` | 400 `missing_idempotency_key`; 404 `bid_not_found`; 409 `already_submitted` (também para token já usado e para repetição); 410 `bid_closed`; 422 `invalid_amount_minor`, `invalid_document_ref`; 429; 500 `vendor_bid_seal_unavailable` (sem chave mestra: nada é gravado) | real |
 | POST | `/v1/vendor-invitations` | admin_ph | `{ scope_title, contact_email, closes_at }` | 201 `{ id, scope_title, closes_at, expires_at, token }` (token em claro só nesta resposta) | 403 `forbidden_role`; 422 `invalid_scope_title`, `invalid_contact_email`, `invalid_closes_at` | real |
 | POST | `/v1/vendor-bids/:id/opening` | opener A: presidente ou secretario, pela própria sessão (`X-Coproperty-Id`); corpo opcional `{ role }` quando a sessão tem os dois papéis | header `Idempotency-Key` (8 a 128); nenhum dado de outro opener | 201 `{ bid_id, opener_role, status: "pending", requested_at, expires_at }`; 200 na repetição com a mesma chave e o mesmo opener | 400 `missing_idempotency_key`; 403 `forbidden_role` (sem papel do consejo, ou papel não confirmado sob `FOR SHARE`), `human_only_action` (agente); 404 `vendor_bid_not_found`; 409 `opening_already_requested` (outra solicitação pendente), `bid_already_opened`; 422 `invalid_opener_role` | real (D-12) |
-| POST | `/v1/vendor-bids/:id/opening/countersign` | opener B: o outro papel do consejo, pela própria sessão de outra pessoa; sem corpo | nenhum header obrigatório | 200 `{ bid_id, amount_minor, currency, document_ref, submitted_at, opened_at, opened_by_roles }` | 403 `forbidden_role` (sem papel do consejo nesta copropiedade, sob `FOR SHARE`, para qualquer dos dois), `human_only_action` (agente); 409 `opening_not_requested` (sem aprovação pendente), `opening_approval_expired` (aprovação vencida; fica pendente até ser substituída), `dual_approval_required` (mesmo usuário, ou mesmo papel), `bid_already_opened`; a recusa desfaz a transação e a aprovação segue pendente | real (D-12) |
+| POST | `/v1/vendor-bids/:id/opening/countersign` | opener B: o outro papel do consejo, pela própria sessão de outra pessoa; sem corpo | nenhum header obrigatório | 200 `{ bid_id, amount_minor, currency, document_ref, submitted_at, opened_at, opened_by_roles }` | 403 `forbidden_role` (sem papel do consejo nesta copropiedade, sob `FOR SHARE`, para qualquer dos dois), `human_only_action` (agente); 409 `opening_not_requested` (sem aprovação pendente), `opening_approval_expired` (aprovação vencida; fica pendente até ser substituída), `dual_approval_required` (mesmo usuário, ou mesmo papel), `bid_already_opened`; 500 `bid_unseal_failed` (o sobre não passou na verificação de integridade: adulterado, movido de outra proposta ou chave desconhecida; a proposta segue lacrada); a recusa desfaz a transação e a aprovação segue pendente | real (D-12) |
 | GET | `/v1/vendor-bids?status=pending_opening` | presidente ou secretario | query `status=pending_opening` | 200 `{ items: [{ bid_id, opener_role, requested_at, expires_at, requested_by_you }] }` (sem valor e sem id do solicitante) | 403 `forbidden_role`; 422 `invalid_status` | real (D-12) |
 | GET | `/v1/vendor-bids?status=opened` | admin_ph, presidente, secretario, accountant, revisor_fiscal | query `status=opened` | 200 `{ items: [...] }` (só propostas abertas) | 403 `forbidden_role`; 422 `invalid_status` | real |
 
@@ -134,7 +133,7 @@ Tópicos no padrão ADR-020 `<contexto>.<agregado>.<fato>.v<n>`, gravados em `ev
 | `vendor.bid.opening_requested.v1` | M43 | M34 (aviso ao consejo) | `event_id`, `bid_id`, `coproperty_id`, `requested_at` (sem papel, sem id de usuário, sem valor) | `event_store` (mesma transação da aprovação) |
 | `vendor.bid.opened.v1` | M43 | M34, M32-B, M10 (se ato assemblear) | `event_id`, `bid_id`, `coproperty_id`, `opened_at` | `event_store` |
 
-Payload sem `amount_minor`, sem `contact_email` e sem `sealed_payload_ref` (RN-2; PII).
+Payload sem `amount_minor`, sem `contact_email`, sem `document_ref` e sem `sealed_payload_enc` (RN-2; PII). A trilha `access_audit_log` também não leva valor nem referência (teste de canário, T-17).
 
 ## 8. Requisitos não funcionais
 
@@ -144,6 +143,7 @@ Payload sem `amount_minor`, sem `contact_email` e sem `sealed_payload_ref` (RN-2
 - **Locale:** es-CO para textos ao usuário (landing de token, carga de propuesta, confirmação com referência `LIC-2026-014`, `W-M43-1` a `W-M43-3`).
 - **Limites de taxa:** rotas públicas limitadas por IP (60 requisições em 10 min) e por token (20 em 60 min), janela fixa, contadores na tabela `rate_limit` compartilhada com o Better Auth (vale entre instâncias; sem migração nova). A chave do IP leva o SHA-256 do endereço (`vendor-bid:ip:<sha256>`, `handlers.ts` `ipQuotaKey`), nunca o endereço em claro; por ser um SHA-256 sem chave, o espaço de IPv4 é enumerável, resíduo a fechar com HMAC de segredo de servidor. A purga é determinística (mais antigas primeiro) e o sorteio que a dispara é injetável nos testes. As rotas públicas não abrem transação de requisição: a cota e o repositório pegam, cada um, a sua conexão (teste de concorrência `vendor-bid-pool.test.ts`). Valores provisórios `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: `apps/api/src/modules/procurement/handlers.ts` (`PUBLIC_VENDOR_LIMITS`). Cota consumida antes de qualquer consulta de token, então 429 não revela se o token existe.
 - **Segurança:** token armazenado só como hash (seção 5); resposta de token inválido sem distinguir expirado de inexistente.
+- **Sobre cifrado (CISO M3 §2, D-13):** AES-256-GCM na aplicação, chave por tenant por HKDF, chave mestra `VENDOR_BID_SEAL_KEY` fora do banco e do repositório (`VENDOR_BID_SEAL_KEY_VERSION`, `VENDOR_BID_SEAL_RETIRED_KEYS` para rotação). Em produção a chave é obrigatória: o servidor não sobe sem ela (`env.ts`), e a rota de envio responde 500 sem gravar nada se ela faltar ou estiver malformada. Desenvolvimento e teste usam uma chave fixa de desenvolvimento, que nunca vale fora desses ambientes. A chave em claro não vai a logs (`observability/redact.ts`: `amountMinor`, `documentRef`, `sealedPayloadEnc`). Limite conhecido: a chave mestra vive em variável de ambiente, sem cofre; migrar para cofre é condição de GA.
 
 ## Jurisdição (multi-país)
 
@@ -169,7 +169,7 @@ Verificado em 2026-12-10 com o banco local (Postgres 16) e `bun test` da API.
 | Rotas de admin: convocatória, apertura e lista | `apps/api/src/app.ts`; `handlers.ts` | real |
 | Fixture de token demo (`demo-vendor-bid-token-a`) | removida de `dev-fixtures.ts` | removida (produção e dev respondem 404) |
 | Telas do proveedor | `apps/web/src/features/proveedor/` (es-CO); valor enviado como `amount_minor` | existe; rotas do App e lista de aberturas no admin não verificadas nesta etapa |
-| Armazenamento cifrado do sobre | — | **não existe**: `sealed_payload_ref` é só referência (`vault://m43/<id>`), nenhum conteúdo é guardado |
+| Armazenamento cifrado do sobre | `apps/api/src/modules/procurement/vendor-bid-seal.ts`; migração 0054 (`sealed_payload_enc`, `key_version`) | real (D-13): AES-256-GCM, chave por tenant (HKDF), AAD, rotação; testes em `vendor-bid-seal.test.ts` e `vendor-bid-seal-db.test.ts` |
 
 **Divergências e pendências abertas (não resolvidas aqui):**
 
@@ -192,6 +192,13 @@ Verificado em 2026-12-10 com o banco local (Postgres 16) e `bun test` da API.
 - **T-10** (BLOCKER 2, seção 8): 30 requisições públicas concorrentes terminam com o pool de 10 conexões; defeito: rota que segura uma conexão enquanto a cota pede outra (pool travado). Coberto em `vendor-bid-pool.test.ts`.
 - **T-11** (B3, seção 6): os caminhos antigos com token no caminho não são rotas (404, nunca o corpo `bid_not_found`); o nginx responde 404 sem log para eles e não registra a página `/proveedor/`. Coberto em `procurement/handlers.test.ts` e `apps/web/src/features/proveedor/nginx-config.test.ts`.
 - **T-12** (RN-4, D-12, `FOR SHARE`): a confirmação espera enquanto outra transação segura a linha de membresía do confirmador; defeito: checagem de papel por leitura simples, que pode correr contra uma revogação. Coberto em `vendor-bid-drizzle-repository.test.ts`.
+- **T-13** (RN-2, D-13): round trip do sobre (selar, abrir, mesmos três valores); o texto cifrado tem formato `v1:` e não contém o valor nem a referência; dois selos do mesmo valor diferem (IV aleatório). Defeito: valor em claro ou IV reaproveitado. `vendor-bid-seal.test.ts`.
+- **T-14** (RN-2, D-13): byte alterado no corpo, na tag ou no IV é recusado (`integrity_failed`); na confirmação, a proposta segue lacrada e a aprovação pendente (409/500 `bid_unseal_failed`). Defeito: sobre adulterado aberto. `vendor-bid-seal.test.ts` e `vendor-bid-seal-db.test.ts`.
+- **T-15** (RN-2, AAD): texto cifrado copiado para outra proposta, convocatória ou copropiedade é recusado (AAD e chave por tenant). Defeito: troca de sobre entre tenants. `vendor-bid-seal.test.ts` e `vendor-bid-seal-db.test.ts`.
+- **T-16** (RN-2, linha no banco): a linha de `vendor_bids` não tem `amount_minor`, `currency`, `document_ref` nem `sealed_payload_ref`; após a confirmação, o texto da linha não contém o valor nem a referência. Defeito: coluna em claro reaparece. `vendor-bid-seal-db.test.ts`.
+- **T-17** (RN-2, canário): valor e referência reconhecíveis não aparecem em `event_store`, `access_audit_log` nem nos logs do fluxo completo; o teste confirma antes que os eventos e as linhas de auditoria existem. Defeito: vazamento por evento ou log (verificado por mutação: incluir o valor num evento faz o teste falhar). `vendor-bid-seal-db.test.ts`.
+- **T-18** (D-13, rotação): sobre selado com a versão 1 abre depois de a chave passar à versão 2; a linha mantém `key_version = 1`; sem a versão da linha, a recusa é `unknown_key_version`. Defeito: perda de acesso a propostas antigas após rotação. `vendor-bid-seal.test.ts` e `vendor-bid-seal-db.test.ts`.
+- **T-19** (D-13, falha fechada): sem `VENDOR_BID_SEAL_KEY` fora de development e test, o servidor não sobe (`env.test.ts`), o carregador recusa (`key_missing`) e a rota de envio responde 500 sem gravar (`vendor-bid-seal.test.ts`); chave malformada ou versão duplicada é `key_invalid`. Defeito: proposta gravada sem cifra. Dentro de development/test, a chave fixa existe só para dev e teste.
 
 ## 11. Debate e decisões
 
@@ -202,7 +209,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | CEO | Portal entra só com token e sobre cerrado (escopo do produto) | Condição: D-1 e D-3 decididos antes de GA |
 | CTO | Rota singular ou plural deve ser uma só | Condição: alinhar código e doc (D-1); RLS de domínio antes de sobre cerrado (G-TENANT) |
 | SD | Token armazenado como hash; sem token em claro | Condição: T-1 e T-9 como testes de regressão |
-| SA | Sobre cerrado exige payload cifrado com referência, não campo em claro | Condição: T-8 e `sealed_payload_ref` |
+| SA | Sobre cerrado exige payload cifrado, não campo em claro | Condição: T-8, T-13 a T-17 (sobre cifrado, teste de canário) |
 | DP | Dados de contato de proveedor são PII (Ley 1581) | Condição: retenção `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Q-2) |
 | CPO | Proveedor sem conta reduz atrito; consejo precisa de rastro | Condição: UX de token com validade visível |
 | CFO | Cadastro e pagamento separados (C-1) | Condição: M24 aprova ficha; OC e pagamento por papel distinto (M53 RN-1) |

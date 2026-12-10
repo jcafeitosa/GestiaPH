@@ -55,6 +55,11 @@ const SENSITIVE_KEYS = new Set(
     "rawPayload",
     "barcode",
     "mrz",
+    // M43 sealed bids (CISO M3 §2): the amount, the document reference and the ciphertext never reach a log.
+    "amountMinor",
+    "documentRef",
+    "sealedPayloadEnc",
+    "sealedPayloadRef",
   ].map(normalizeKey),
 );
 

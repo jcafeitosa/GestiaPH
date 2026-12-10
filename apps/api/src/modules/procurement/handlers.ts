@@ -6,6 +6,7 @@
 // body names a second opener.
 import { createHash } from "node:crypto";
 import { Role } from "../../auth/roles.ts";
+import { env } from "../../env.ts";
 import { consumePublicQuota, type QuotaLimit } from "../../security/public-rate-limit.ts";
 import { clientIp } from "../../tenant/audit.ts";
 import { requireTenantContext } from "../../tenant/guard.ts";
@@ -13,6 +14,7 @@ import type { TenantContext } from "../../tenant/types.ts";
 import { DrizzleVendorBidRepository } from "./vendor-bid-drizzle-repository.ts";
 import { hashInvitationToken, isOpeningRole } from "./vendor-bid-domain.ts";
 import type { VendorBidRepository } from "./vendor-bid-repository.ts";
+import { BidSealError, loadBidSealKeyring, type BidSealKeyring } from "./vendor-bid-seal.ts";
 import {
   BID_VIEWER_ROLES,
   countersignBidOpening,
@@ -46,6 +48,8 @@ export type VendorPortalDeps = {
   repo: VendorBidRepository;
   consumeQuota: (key: string, limit: QuotaLimit) => Promise<boolean>;
   now: () => Date;
+  /** Master keys for the sealed payload (CISO M3 §2). Throws BidSealError when they are missing or malformed. */
+  keyring: () => BidSealKeyring;
 };
 
 export function defaultVendorPortalDeps(): VendorPortalDeps {
@@ -53,7 +57,25 @@ export function defaultVendorPortalDeps(): VendorPortalDeps {
     repo: new DrizzleVendorBidRepository(),
     consumeQuota: (key, limit) => consumePublicQuota(key, limit),
     now: () => new Date(),
+    keyring: () => loadBidSealKeyring(env.VENDOR_BID_SEAL, env.NODE_ENV),
   };
+}
+
+/**
+ * Fails closed: with no usable master key the request gets a 500 and nothing is stored (no clear fallback).
+ * The message names the missing configuration, never a value.
+ */
+function sealKeyringOrFailure(deps: VendorPortalDeps): BidSealKeyring | Response {
+  try {
+    return deps.keyring();
+  } catch (err) {
+    if (!(err instanceof BidSealError)) throw err;
+    console.error("vendor_bid_seal_unavailable", { reason: err.reason });
+    return Response.json(
+      { error: "vendor_bid_seal_unavailable", message: "El cifrado de propuestas no está configurado. Avisa al administrador." },
+      { status: 500 },
+    );
+  }
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -219,12 +241,15 @@ export async function handleSubmitVendorBid(
   const body = await readJsonObject(request);
   if (!body) return Response.json({ error: "invalid_body", message: "El cuerpo debe ser un objeto JSON." }, { status: 400 });
 
+  const keyring = sealKeyringOrFailure(deps);
+  if (keyring instanceof Response) return keyring;
   const result = await submitBid(deps.repo, {
     token,
     idempotencyKey: request.headers.get("idempotency-key"),
     amountMinor: body.amount_minor,
     documentRef: body.document_ref,
     now: deps.now(),
+    keyring,
   });
   if (!result.ok) return failure(result);
   return Response.json(
@@ -316,11 +341,14 @@ export async function handleCountersignVendorBidOpening(
     return failure({ ok: false, status: 403, error: "forbidden_role", message: "Tu rol no tiene permiso para esta acción." });
   }
 
+  const keyring = sealKeyringOrFailure(deps);
+  if (keyring instanceof Response) return keyring;
   const result = await countersignBidOpening(deps.repo, {
     actor: { kind: actorKindOf(ctx), role: openingRoleOf(ctx.roles), userId: ctx.userId },
     copropertyId: ctx.copropertyId,
     bidId,
     now: deps.now(),
+    keyring,
   });
   if (!result.ok) return failure(result);
   return Response.json(toWireOpenedBid(result.value));

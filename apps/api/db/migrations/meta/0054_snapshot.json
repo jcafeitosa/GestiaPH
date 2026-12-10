@@ -490,6 +490,24 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "amount_minor": {
+          "name": "amount_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_ref": {
+          "name": "document_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
         }
       },
       "indexes": {},
@@ -579,6 +597,14 @@
         "bid_openings_users_check": {
           "name": "bid_openings_users_check",
           "value": "\"bid_openings\".\"opened_by_user_id_a\" <> \"bid_openings\".\"opened_by_user_id_b\""
+        },
+        "bid_openings_amount_check": {
+          "name": "bid_openings_amount_check",
+          "value": "\"bid_openings\".\"amount_minor\" >= 0"
+        },
+        "bid_openings_currency_check": {
+          "name": "bid_openings_currency_check",
+          "value": "\"bid_openings\".\"currency\" ~ '^[A-Z]{3}$'"
         }
       },
       "isRLSEnabled": true
@@ -4142,28 +4168,15 @@
           "primaryKey": false,
           "notNull": false
         },
-        "amount_minor": {
-          "name": "amount_minor",
-          "type": "bigint",
+        "sealed_payload_enc": {
+          "name": "sealed_payload_enc",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "currency": {
-          "name": "currency",
-          "type": "char(3)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'COP'"
-        },
-        "document_ref": {
-          "name": "document_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sealed_payload_ref": {
-          "name": "sealed_payload_ref",
-          "type": "text",
+        "key_version": {
+          "name": "key_version",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
@@ -4297,17 +4310,17 @@
           "to": [
             "public"
           ],
-          "using": "exists (select 1 from \"bid_openings\" as o where o.bid_id = \"vendor_bids\".\"id\")"
+          "using": "exists (select 1 from \"bid_openings\" as o where o.bid_id = \"vendor_bids\".\"id\") or \"vendor_bids\".\"id\" = nullif(current_setting('app.vendor_countersign_bid_id', true), '')::uuid"
         }
       },
       "checkConstraints": {
-        "vendor_bids_amount_check": {
-          "name": "vendor_bids_amount_check",
-          "value": "\"vendor_bids\".\"amount_minor\" >= 0"
+        "vendor_bids_key_version_check": {
+          "name": "vendor_bids_key_version_check",
+          "value": "\"vendor_bids\".\"key_version\" >= 1"
         },
-        "vendor_bids_currency_check": {
-          "name": "vendor_bids_currency_check",
-          "value": "\"vendor_bids\".\"currency\" ~ '^[A-Z]{3}$'"
+        "vendor_bids_sealed_format_check": {
+          "name": "vendor_bids_sealed_format_check",
+          "value": "\"vendor_bids\".\"sealed_payload_enc\" like 'v1:%'"
         }
       },
       "isRLSEnabled": true

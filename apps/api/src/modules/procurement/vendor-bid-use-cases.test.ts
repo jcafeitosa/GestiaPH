@@ -14,6 +14,10 @@ import {
   submitBid,
 } from "./vendor-bid-use-cases.ts";
 import { InMemoryVendorBidRepository, membershipKey } from "./vendor-bid-repository.ts";
+import { openBidPayload, sealBidPayload } from "./vendor-bid-seal.ts";
+import { testBidSealKeyring } from "./vendor-bid-seal-fixture.ts";
+
+const KEYRING = testBidSealKeyring();
 
 const now = new Date("2026-12-10T12:00:00Z");
 const closesAt = new Date("2026-12-31T23:00:00Z");
@@ -64,6 +68,7 @@ function submitInput(
     amountMinor: AMOUNT_MINOR,
     documentRef: "COT-2026-014-A",
     now,
+    keyring: KEYRING,
     ...overrides,
   };
 }
@@ -93,7 +98,7 @@ function requestBy(
 
 /** Step 2 by opener B in his own session. */
 function countersignBy(bidId: string, overrides: Partial<{ actor: Actor; now: Date }> = {}) {
-  return { actor: overrides.actor ?? secretario, copropertyId, bidId, now: overrides.now ?? now };
+  return { actor: overrides.actor ?? secretario, copropertyId, bidId, now: overrides.now ?? now, keyring: KEYRING };
 }
 
 /** Both steps, as the two consejo members would run them. Fails the test if either step is refused. */
@@ -264,14 +269,17 @@ describe("submitBid validation and single-use submission", () => {
     expect(JSON.stringify(result.value)).not.toContain(String(AMOUNT_MINOR));
   });
 
-  test("the stored bid holds amount_minor and currency COP with a sealed payload reference", async () => {
+  test("the stored bid holds only the sealed payload and key version, never the clear amount or reference", async () => {
     const repo = setup();
     const token = await issuedToken(repo);
     const result = await submitBid(repo, submitInput(token));
     if (!result.ok) throw new Error("setup failed");
     const stored = repo.bids.get(result.value.id)!;
-    expect(stored.amountMinor).toBe(AMOUNT_MINOR);
-    expect(stored.currency).toBe("COP");
+    expect(stored.sealedPayloadEnc.startsWith("v1:")).toBe(true);
+    expect(stored.sealedPayloadEnc).not.toContain(String(AMOUNT_MINOR));
+    expect(stored.sealedPayloadEnc).not.toContain("COT-2026-014-A");
+    expect(stored.keyVersion).toBe(1);
+    expect(stored).not.toHaveProperty("amountMinor");
     expect(stored.openedAt).toBeNull();
   });
 
@@ -343,7 +351,11 @@ describe("submitBid idempotency (T-9, scoped per invitation)", () => {
       status: 409,
       error: "already_submitted",
     });
-    expect([...repo.bids.values()][0]!.amountMinor).toBe(AMOUNT_MINOR);
+    const row = [...repo.bids.values()][0]!;
+    expect(
+      openBidPayload(KEYRING, { copropertyId, invitationId: row.invitationId, bidId: row.id }, { ciphertext: row.sealedPayloadEnc, keyVersion: row.keyVersion })
+        .amount_minor,
+    ).toBe(AMOUNT_MINOR);
   });
 
   test("concurrent submissions with different keys: exactly one bid is created, the other gets 409", async () => {
@@ -845,10 +857,12 @@ describe("RN-1/RN-2 bid window closes at closes_at (410 bid_closed)", () => {
           id: "44444444-4444-4444-8444-444444444444",
           copropertyId,
           invitationId: invitation.id,
-          amountMinor: AMOUNT_MINOR,
-          currency: "COP",
-          documentRef: "COT-RACE",
-          sealedPayloadRef: "vault://m43/44444444-4444-4444-8444-444444444444",
+          sealedPayloadEnc: sealBidPayload(
+            KEYRING,
+            { copropertyId, invitationId: invitation.id, bidId: "44444444-4444-4444-8444-444444444444" },
+            { amount_minor: AMOUNT_MINOR, currency: "COP", document_ref: "COT-RACE" },
+          ).ciphertext,
+          keyVersion: 1,
           idempotencyKey: KEY,
           submittedAt: afterClose,
           countryCode: "CO",

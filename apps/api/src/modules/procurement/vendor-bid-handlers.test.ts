@@ -1,6 +1,7 @@
 // M43 public route admission (spec §8, B2, B3): the IP quota is charged for every request, a token quota only for a link
 // that exists, and a denied token quota answers the same 404 as an unknown link. The token travels in X-Vendor-Token.
 // Uses injected dependencies, no database.
+import { testBidSealKeyring } from "./vendor-bid-seal-fixture.ts";
 import { describe, expect, test } from "bun:test";
 import {
   actorKindOf,
@@ -31,6 +32,7 @@ function depsWith(repo: VendorPortalDeps["repo"], quota: (key: string) => boolea
   return {
     repo,
     now: () => now,
+    keyring: () => testBidSealKeyring(),
     consumeQuota: async (key) => {
       keys.push(key);
       return quota(key);

@@ -18,7 +18,9 @@ import {
 import { ownerTx } from "../../tenant/owner-write.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import { DrizzleVendorBidRepository } from "./vendor-bid-drizzle-repository.ts";
-import { hashInvitationToken, OPENING_APPROVAL_TTL_MS, VENDOR_ANONYMOUS_USER, VENDOR_COUNTRY_CODE, sealedPayloadRefFor } from "./vendor-bid-domain.ts";
+import { hashInvitationToken, OPENING_APPROVAL_TTL_MS, VENDOR_ANONYMOUS_USER, VENDOR_COUNTRY_CODE } from "./vendor-bid-domain.ts";
+import { openBidPayload, sealBidPayload, type BidSealKeyring } from "./vendor-bid-seal.ts";
+import { testBidSealKeyring } from "./vendor-bid-seal-fixture.ts";
 import type { DomainEvent, NewBid, NewInvitation, VendorAuditAction, VendorAuditEntry } from "./vendor-bid-repository.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
@@ -98,16 +100,31 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
     return { action, userId, copropertyId, countryCode: VENDOR_COUNTRY_CODE };
   }
 
+  const KEYRING: BidSealKeyring = testBidSealKeyring();
+
+  /** The unseal step the countersignature runs in its transaction (the use case builds the same one). */
+  function unsealWithKeyring(row: { id: string; copropertyId: string; invitationId: string; sealedPayloadEnc: string; keyVersion: number }) {
+    const p = openBidPayload(
+      KEYRING,
+      { copropertyId: row.copropertyId, invitationId: row.invitationId, bidId: row.id },
+      { ciphertext: row.sealedPayloadEnc, keyVersion: row.keyVersion },
+    );
+    return { amountMinor: p.amount_minor, currency: p.currency, documentRef: p.document_ref };
+  }
+
   function newBid(invitationId: string, copropertyId: string, idempotencyKey: string, amountMinor = 450_000_000): NewBid {
     const id = randomUUID();
+    const sealed = sealBidPayload(
+      KEYRING,
+      { copropertyId, invitationId, bidId: id },
+      { amount_minor: amountMinor, currency: "COP", document_ref: "COT-DRZ-1" },
+    );
     return {
       id,
       copropertyId,
       invitationId,
-      amountMinor,
-      currency: "COP",
-      documentRef: "COT-DRZ-1",
-      sealedPayloadRef: sealedPayloadRefFor(id),
+      sealedPayloadEnc: sealed.ciphertext,
+      keyVersion: sealed.keyVersion,
       idempotencyKey,
       submittedAt: now,
       countryCode: VENDOR_COUNTRY_CODE,
@@ -172,7 +189,7 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
   /** Step 2. The countersigner's user id is the session's. */
   function countersignAs(bidId: string, userId = secretario, copropertyId = coA, at = now) {
     return repo.countersignOpening(
-      { tenant: { copropertyId, userId }, bidId, now: at },
+      { tenant: { copropertyId, userId }, bidId, now: at, unseal: unsealWithKeyring },
       [openEvent(bidId, copropertyId)],
       audit("vendor.bid.open", copropertyId, userId),
     );

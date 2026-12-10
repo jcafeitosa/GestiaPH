@@ -29,11 +29,6 @@ export function isValidAmountMinor(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value <= AMOUNT_MINOR_MAX;
 }
 
-/** Sealed payload reference (RN-2). The payload itself lives in encrypted storage; only this reference is stored. */
-export function sealedPayloadRefFor(bidId: string): string {
-  return `vault://m43/${bidId}`;
-}
-
 export const OPENING_ROLES = ["presidente_consejo", "secretario_consejo"] as const;
 export type OpeningRole = (typeof OPENING_ROLES)[number];
 

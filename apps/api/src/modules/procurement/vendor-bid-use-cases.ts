@@ -11,17 +11,19 @@ import {
   OPENING_ROLES,
   openingApprovalExpiry,
   requesterRoleFor,
-  sealedPayloadRefFor,
   type InvitationState,
   type OpeningRole,
   VENDOR_ANONYMOUS_USER,
   VENDOR_COUNTRY_CODE,
   VENDOR_CURRENCY,
 } from "./vendor-bid-domain.ts";
+import { openBidPayload, sealBidPayload, type BidSealKeyring } from "./vendor-bid-seal.ts";
 import type {
   BidRecord,
   DomainEvent,
   InvitationRecord,
+  RevealedBidPayload,
+  SealedBidRow,
   VendorAuditEntry,
   VendorBidRepository,
 } from "./vendor-bid-repository.ts";
@@ -64,6 +66,8 @@ export const MESSAGES = {
   openingNotRequested: "No hay una solicitud de apertura pendiente para esta propuesta.",
   openingApprovalExpired: "La solicitud de apertura venció. Vuelve a solicitarla.",
   invalidOpenerRole: "El rol para abrir debe ser presidente o secretario del consejo.",
+  bidUnsealFailed:
+    "No se pudo abrir la propuesta: la verificación de integridad falló. La propuesta sigue sellada; avisa al administrador.",
 } as const;
 
 /** Maps the persisted record to the shape the pure domain rules read (snake_case, see vendor-bid-domain.ts). */
@@ -242,6 +246,8 @@ export type SubmitBidInput = {
   amountMinor: unknown;
   documentRef: unknown;
   now: Date;
+  /** Master keys for sealing the payload (CISO M3 §2). The clear amount is sealed here, before the repository. */
+  keyring: BidSealKeyring;
 };
 
 /**
@@ -274,6 +280,12 @@ export async function submitBid(repo: VendorBidRepository, input: SubmitBidInput
   if (isBidClosed(invitation.closesAt, input.now)) return fail(410, "bid_closed", MESSAGES.bidClosed);
 
   const bidId = randomUUID();
+  // Sealed before the repository is called: the port and the table only ever see the ciphertext (RN-2).
+  const sealed = sealBidPayload(
+    input.keyring,
+    { copropertyId: invitation.copropertyId, invitationId: invitation.id, bidId },
+    { amount_minor: input.amountMinor, currency: VENDOR_CURRENCY, document_ref: documentRef },
+  );
   const audit: VendorAuditEntry = {
     action: "vendor.bid.submit",
     userId: VENDOR_ANONYMOUS_USER,
@@ -299,10 +311,8 @@ export async function submitBid(repo: VendorBidRepository, input: SubmitBidInput
         id: bidId,
         copropertyId: invitation.copropertyId,
         invitationId: invitation.id,
-        amountMinor: input.amountMinor,
-        currency: VENDOR_CURRENCY,
-        documentRef,
-        sealedPayloadRef: sealedPayloadRefFor(bidId),
+        sealedPayloadEnc: sealed.ciphertext,
+        keyVersion: sealed.keyVersion,
         idempotencyKey,
         submittedAt: input.now,
         countryCode: VENDOR_COUNTRY_CODE,
@@ -411,7 +421,24 @@ export type CountersignOpeningInput = {
   copropertyId: string;
   bidId: string;
   now: Date;
+  /** Master keys for opening the sealed payload (CISO M3 §2). Used only by this step. */
+  keyring: BidSealKeyring;
 };
+
+/**
+ * The unseal step the repository runs inside the countersignature transaction. The context is the stored row's own
+ * identity, so a ciphertext moved to another bid, invitation or tenant fails authentication (AAD).
+ */
+function revealSealedBid(keyring: BidSealKeyring): (sealed: SealedBidRow) => RevealedBidPayload {
+  return (sealed) => {
+    const payload = openBidPayload(
+      keyring,
+      { copropertyId: sealed.copropertyId, invitationId: sealed.invitationId, bidId: sealed.id },
+      { ciphertext: sealed.sealedPayloadEnc, keyVersion: sealed.keyVersion },
+    );
+    return { amountMinor: payload.amount_minor, currency: payload.currency, documentRef: payload.document_ref };
+  };
+}
 
 /**
  * Step 2 (opener B, his own session). Completes the opening in one transaction (repository): consumes the pending
@@ -451,6 +478,7 @@ export async function countersignBidOpening(
       tenant: { copropertyId: input.copropertyId, userId: input.actor.userId },
       bidId: input.bidId,
       now: input.now,
+      unseal: revealSealedBid(input.keyring),
     },
     [event],
     audit,
@@ -461,6 +489,7 @@ export async function countersignBidOpening(
   if (outcome.kind === "expired") return fail(409, "opening_approval_expired", MESSAGES.openingApprovalExpired);
   if (outcome.kind === "dual_approval_required") return fail(409, "dual_approval_required", MESSAGES.dualApprovalRequired);
   if (outcome.kind === "opener_not_member") return fail(403, "forbidden_role", MESSAGES.forbiddenRole);
+  if (outcome.kind === "unseal_failed") return fail(500, "bid_unseal_failed", MESSAGES.bidUnsealFailed);
   return fail(409, "bid_already_opened", MESSAGES.bidAlreadyOpened);
 }
 

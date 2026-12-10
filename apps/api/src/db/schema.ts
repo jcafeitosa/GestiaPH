@@ -1166,8 +1166,9 @@ export const vendorInvitations = pgTable(
 ).enableRLS();
 
 /**
- * Sobre cerrado (RN-2). The amount and the sealed payload reference are invisible to every tenant role until a
- * bid_openings row exists for the bid: the restrictive SELECT policy below hides the whole row before opening.
+ * Sobre cerrado (RN-2). The sealed payload (AES-256-GCM, vendor-bid-seal.ts) is invisible to every tenant role until a
+ * bid_openings row exists for the bid: the restrictive SELECT policy below hides the whole row before opening. The amount
+ * and the document reference are not stored here at all; they are revealed into bid_openings at countersignature.
  * Bids are append-only for the app role: no UPDATE or DELETE grant.
  */
 export const vendorBids = pgTable(
@@ -1179,10 +1180,10 @@ export const vendorBids = pgTable(
       .references(() => coproperties.id, { onDelete: "cascade" }),
     invitationId: uuid("invitation_id").notNull(),
     vendorAccountId: uuid("vendor_account_id").references(() => vendorAccounts.id, { onDelete: "set null" }),
-    amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
-    currency: char("currency", { length: 3 }).notNull().default("COP"),
-    documentRef: text("document_ref"),
-    sealedPayloadRef: text("sealed_payload_ref").notNull(),
+    /** AES-256-GCM ciphertext of {amount_minor, currency, document_ref} (procurement/vendor-bid-seal.ts). No clear amount. */
+    sealedPayloadEnc: text("sealed_payload_enc").notNull(),
+    /** Master key version the payload was sealed with (rotation, CISO M3 §2). */
+    keyVersion: integer("key_version").notNull(),
     idempotencyKey: text("idempotency_key").notNull(),
     submittedAt: timestamp("submitted_at", { withTimezone: true }).defaultNow().notNull(),
     countryCode: char("country_code", { length: 2 }).notNull(),
@@ -1193,19 +1194,21 @@ export const vendorBids = pgTable(
     // Per invitation (spec M43 §5): a key is only ever unique within the one link that carries it.
     unique("vendor_bids_idempotency_unique").on(t.invitationId, t.idempotencyKey),
     index("vendor_bids_coproperty_invitation_idx").on(t.copropertyId, t.invitationId),
-    check("vendor_bids_amount_check", sql`${t.amountMinor} >= 0`),
-    check("vendor_bids_currency_check", sql`${t.currency} ~ '^[A-Z]{3}$'`),
+    check("vendor_bids_key_version_check", sql`${t.keyVersion} >= 1`),
+    check("vendor_bids_sealed_format_check", sql`${t.sealedPayloadEnc} like 'v1:%'`),
     foreignKey({
       columns: [t.invitationId, t.copropertyId],
       foreignColumns: [vendorInvitations.id, vendorInvitations.copropertyId],
       name: "vendor_bids_invitation_same_coproperty_fk",
     }).onDelete("restrict"),
     copropertyIsolation("vendor_bids_tenant_isolation", t.copropertyId),
+    // The countersignature transaction opens the policy for its own bid only (app.vendor_countersign_bid_id, set after the
+    // approval is consumed and both openers are checked). See vendor-bid-drizzle-repository.ts.
     pgPolicy("vendor_bids_hidden_until_opened", {
       as: "restrictive",
       for: "select",
       to: "public",
-      using: sql`exists (select 1 from "bid_openings" as o where o.bid_id = "vendor_bids"."id")`,
+      using: sql`exists (select 1 from "bid_openings" as o where o.bid_id = "vendor_bids"."id") or "vendor_bids"."id" = nullif(current_setting('app.vendor_countersign_bid_id', true), '')::uuid`,
     }),
   ],
 ).enableRLS();
@@ -1230,9 +1233,15 @@ export const bidOpenings = pgTable(
       .notNull()
       .references(() => user.id),
     openedAt: timestamp("opened_at", { withTimezone: true }).defaultNow().notNull(),
+    /** Revealed at countersignature, in the same transaction, from the sealed payload. Later reads need no key. */
+    amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
+    currency: char("currency", { length: 3 }).notNull(),
+    documentRef: text("document_ref").notNull(),
   },
   (t) => [
     unique("bid_openings_bid_unique").on(t.bidId),
+    check("bid_openings_amount_check", sql`${t.amountMinor} >= 0`),
+    check("bid_openings_currency_check", sql`${t.currency} ~ '^[A-Z]{3}$'`),
     check(
       "bid_openings_roles_check",
       sql`${t.openedByRoleA} in ('presidente_consejo', 'secretario_consejo') and ${t.openedByRoleB} in ('presidente_consejo', 'secretario_consejo') and ${t.openedByRoleA} <> ${t.openedByRoleB}`,

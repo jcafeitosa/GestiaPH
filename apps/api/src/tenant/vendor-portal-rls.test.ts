@@ -18,8 +18,16 @@ import {
 } from "../db/schema.ts";
 import { ownerTx } from "./owner-write.ts";
 import { enterUserContext, withTenantContext, withUserContext } from "./rls.ts";
+import { sealBidPayload } from "../modules/procurement/vendor-bid-seal.ts";
+import { testBidSealKeyring } from "../modules/procurement/vendor-bid-seal-fixture.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
+/** A well-formed sealed payload for fixtures that never open the bid (vendor-bid-seal.ts format v1). */
+const SEALED_FIXTURE = sealBidPayload(
+  testBidSealKeyring(),
+  { copropertyId: "00000000-0000-4000-8000-000000000000", invitationId: "00000000-0000-4000-8000-000000000001", bidId: "00000000-0000-4000-8000-000000000002" },
+  { amount_minor: 1, currency: "COP", document_ref: "FIXTURE" },
+).ciphertext;
 const MIGRATED_TABLES = ["vendor_accounts", "vendor_invitations", "vendor_bids", "bid_openings", "bid_opening_approvals"] as const;
 
 /** Error text including the driver cause, because drizzle wraps the Postgres message. */
@@ -91,9 +99,8 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
         id: bidB,
         copropertyId: coB,
         invitationId: invB,
-        amountMinor: 125_000_000,
-        currency: "COP",
-        sealedPayloadRef: `vault://m43/${bidB}`,
+        sealedPayloadEnc: SEALED_FIXTURE,
+        keyVersion: 1,
         idempotencyKey: `idem-${bidB}`,
         countryCode: "CO",
       }),
@@ -200,8 +207,8 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
         id: opened,
         copropertyId: coB,
         invitationId: openedInvitation,
-        amountMinor: 90_000_000,
-        sealedPayloadRef: `vault://m43/${opened}`,
+        sealedPayloadEnc: SEALED_FIXTURE,
+        keyVersion: 1,
         idempotencyKey: `idem-${opened}`,
         countryCode: "CO",
       }),
@@ -209,6 +216,9 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
     await ownerTx(coB, (tx) =>
       tx.insert(bidOpenings).values({
         copropertyId: coB,
+        amountMinor: 90_000_000,
+        currency: "COP",
+        documentRef: "FIXTURE",
         bidId: opened,
         openedByRoleA: "presidente_consejo",
         openedByRoleB: "secretario_consejo",
@@ -218,10 +228,14 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
     );
 
     const seenB = await withTenantContext(scopeB, (tx) =>
-      tx.select({ id: vendorBids.id, amountMinor: vendorBids.amountMinor }).from(vendorBids).where(sql`${vendorBids.id} = ${opened}`),
+      tx.select({ id: vendorBids.id }).from(vendorBids).where(sql`${vendorBids.id} = ${opened}`),
     );
     expect(seenB.map((r) => r.id)).toEqual([opened]);
-    expect(Number(seenB[0]!.amountMinor)).toBe(90_000_000);
+    // The amount is revealed into bid_openings at countersignature (the sealed row carries no amount).
+    const revealedB = await withTenantContext(scopeB, (tx) =>
+      tx.select({ amountMinor: bidOpenings.amountMinor }).from(bidOpenings).where(sql`${bidOpenings.bidId} = ${opened}`),
+    );
+    expect(Number(revealedB[0]!.amountMinor)).toBe(90_000_000);
 
     const seenA = await withTenantContext(scopeA, (tx) =>
       tx.select({ id: vendorBids.id }).from(vendorBids).where(sql`${vendorBids.id} = ${opened}`),
@@ -245,8 +259,8 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
           id,
           copropertyId: coB,
           invitationId,
-          amountMinor: 1,
-          sealedPayloadRef: `vault://m43/${id}`,
+          sealedPayloadEnc: SEALED_FIXTURE,
+        keyVersion: 1,
           idempotencyKey: `idem-${id}`,
           countryCode: "CO",
         }),
@@ -257,6 +271,9 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
       ownerTx(coB, (tx) =>
         tx.insert(bidOpenings).values({
           copropertyId: coB,
+          amountMinor: 90_000_000,
+          currency: "COP",
+          documentRef: "FIXTURE",
           bidId: bidRole,
           openedByRoleA: "presidente_consejo",
           openedByRoleB: "presidente_consejo",
@@ -271,6 +288,9 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
       ownerTx(coB, (tx) =>
         tx.insert(bidOpenings).values({
           copropertyId: coB,
+          amountMinor: 90_000_000,
+          currency: "COP",
+          documentRef: "FIXTURE",
           bidId: bidUser,
           openedByRoleA: "presidente_consejo",
           openedByRoleB: "secretario_consejo",
@@ -290,8 +310,8 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
         id: bidAp,
         copropertyId: coB,
         invitationId: invitationAp,
-        amountMinor: 1,
-        sealedPayloadRef: `vault://m43/${bidAp}`,
+        sealedPayloadEnc: SEALED_FIXTURE,
+        keyVersion: 1,
         idempotencyKey: `idem-${bidAp}`,
         countryCode: "CO",
       }),
@@ -334,8 +354,8 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
         id: bidChk,
         copropertyId: coB,
         invitationId: invitationChk,
-        amountMinor: 1,
-        sealedPayloadRef: `vault://m43/${bidChk}`,
+        sealedPayloadEnc: SEALED_FIXTURE,
+        keyVersion: 1,
         idempotencyKey: `idem-${bidChk}`,
         countryCode: "CO",
       }),
@@ -382,8 +402,8 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
         id: bidOne,
         copropertyId: coB,
         invitationId: invitationOne,
-        amountMinor: 1,
-        sealedPayloadRef: `vault://m43/${bidOne}`,
+        sealedPayloadEnc: SEALED_FIXTURE,
+        keyVersion: 1,
         idempotencyKey: sharedKey,
         countryCode: "CO",
       }),
@@ -396,8 +416,8 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
           id: bidTwo,
           copropertyId: coB,
           invitationId: invitationTwo,
-          amountMinor: 1,
-          sealedPayloadRef: `vault://m43/${bidTwo}`,
+          sealedPayloadEnc: SEALED_FIXTURE,
+        keyVersion: 1,
           idempotencyKey: sharedKey,
           countryCode: "CO",
         }),
@@ -408,7 +428,7 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
 
   test("the app role cannot update or delete a bid, even one it can see", async () => {
     const update = await errorText(() =>
-      withTenantContext(scopeB, (tx) => tx.update(vendorBids).set({ amountMinor: 1 }).where(sql`${vendorBids.id} = ${bidB}`)),
+      withTenantContext(scopeB, (tx) => tx.update(vendorBids).set({ sealedPayloadEnc: SEALED_FIXTURE }).where(sql`${vendorBids.id} = ${bidB}`)),
     );
     expect(update).toMatch(/permission denied/i);
 

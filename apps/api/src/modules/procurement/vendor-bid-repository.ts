@@ -71,14 +71,30 @@ export type NewInvitation = {
   countryCode: string;
 };
 
-export type BidRecord = {
-  id: string;
-  copropertyId: string;
-  invitationId: string;
+/** The values sealed in vendor_bids.sealed_payload_enc. Revealed only at countersignature (RN-2, CISO M3 §2). */
+export type RevealedBidPayload = {
   /** Integer minor units (COP cents). Money is never numeric (CEO rule). */
   amountMinor: number;
   currency: string;
   documentRef: string;
+};
+
+/** A stored bid as the sealed table holds it: no amount, no document reference, only the ciphertext. */
+export type SealedBidRow = {
+  id: string;
+  copropertyId: string;
+  invitationId: string;
+  sealedPayloadEnc: string;
+  keyVersion: number;
+  idempotencyKey: string;
+  submittedAt: Date;
+};
+
+/** An opened bid: the sealed row plus the values revealed into bid_openings at countersignature. */
+export type BidRecord = RevealedBidPayload & {
+  id: string;
+  copropertyId: string;
+  invitationId: string;
   idempotencyKey: string;
   submittedAt: Date;
   openedAt: Date | null;
@@ -93,10 +109,9 @@ export type NewBid = {
   id: string;
   copropertyId: string;
   invitationId: string;
-  amountMinor: number;
-  currency: string;
-  documentRef: string;
-  sealedPayloadRef: string;
+  /** The sealed payload (vendor-bid-seal.ts). The port never receives the clear amount or document reference. */
+  sealedPayloadEnc: string;
+  keyVersion: number;
   idempotencyKey: string;
   submittedAt: Date;
   countryCode: string;
@@ -161,6 +176,11 @@ export type CountersignInput = {
   tenant: TenantRef;
   bidId: string;
   now: Date;
+  /**
+   * Opens the sealed row inside the countersignature transaction. Throws (BidSealError) when the payload fails
+   * authentication; the repository then rolls the whole transaction back and the bid stays sealed.
+   */
+  unseal: (sealed: SealedBidRow) => RevealedBidPayload;
 };
 
 export type CountersignOutcome =
@@ -175,7 +195,9 @@ export type CountersignOutcome =
   | { kind: "dual_approval_required" }
   /** The countersigner, or the requester, does not hold a consejo role in this coproperty (checked under FOR SHARE). */
   | { kind: "opener_not_member" }
-  | { kind: "already_opened" };
+  | { kind: "already_opened" }
+  /** The sealed payload did not open (tampered, moved or unknown key). The approval stays pending, the bid sealed. */
+  | { kind: "unseal_failed" };
 
 export interface VendorBidRepository {
   /** Public lookup by token hash. Runs with the token hash as the only scope (RLS token_lookup policy). */
@@ -227,6 +249,16 @@ export interface VendorBidRepository {
   listPendingOpenings(tenant: TenantRef, now: Date): Promise<PendingOpening[]>;
 }
 
+/** A stored bid as the in-memory double keeps it: the sealed row plus the opening, when there is one. */
+export type InMemoryBid = SealedBidRow & {
+  openedAt: Date | null;
+  openedByRoleA: string | null;
+  openedByRoleB: string | null;
+  openedByUserIdA: string | null;
+  openedByUserIdB: string | null;
+  revealed: RevealedBidPayload | null;
+};
+
 /** Stored invitation as the in-memory double keeps it: includes the hash and contact data, like the table does. */
 type StoredInvitation = InvitationRecord & { tokenHash: string; contactEmail: string; createdBy: string; countryCode: string };
 
@@ -245,8 +277,8 @@ export function membershipKey(copropertyId: string, userId: string): string {
  */
 export class InMemoryVendorBidRepository implements VendorBidRepository {
   readonly invitations = new Map<string, StoredInvitation>();
-  /** Every bid row, opened or not. Tests may inspect it; the port never returns an unopened one. */
-  readonly bids = new Map<string, BidRecord>();
+  /** Every bid row, opened or not, sealed as the table holds it. Tests may inspect it; the port never returns an unopened one. */
+  readonly bids = new Map<string, InMemoryBid>();
   /** Pending opening approvals by bid id (bid_opening_approvals_bid_unique). */
   readonly approvals = new Map<string, OpeningApproval>();
   /** Memberships by membershipKey(coproperty, user) -> roles. Stands in for memberships under RLS. */
@@ -300,13 +332,20 @@ export class InMemoryVendorBidRepository implements VendorBidRepository {
     if (keyTaken) return { kind: "already_submitted" };
 
     invitation.usedAt = input.now;
-    const record: BidRecord = {
-      ...clone(input.bid),
+    const record: InMemoryBid = {
+      id: input.bid.id,
+      copropertyId: input.bid.copropertyId,
+      invitationId: input.bid.invitationId,
+      sealedPayloadEnc: input.bid.sealedPayloadEnc,
+      keyVersion: input.bid.keyVersion,
+      idempotencyKey: input.bid.idempotencyKey,
+      submittedAt: input.bid.submittedAt,
       openedAt: null,
       openedByRoleA: null,
       openedByRoleB: null,
       openedByUserIdA: null,
       openedByUserIdB: null,
+      revealed: null,
     };
     this.bids.set(record.id, record);
     this.outbox.push(...events);
@@ -316,8 +355,8 @@ export class InMemoryVendorBidRepository implements VendorBidRepository {
 
   async listOpenedBids(tenant: TenantRef): Promise<BidRecord[]> {
     return [...this.bids.values()]
-      .filter((item) => item.copropertyId === tenant.copropertyId && item.openedAt !== null)
-      .map((item) => clone(item));
+      .filter((item) => item.copropertyId === tenant.copropertyId && item.openedAt !== null && item.revealed !== null)
+      .map((item) => toBidRecord(item));
   }
 
   async requestOpening(
@@ -375,15 +414,24 @@ export class InMemoryVendorBidRepository implements VendorBidRepository {
       return { kind: "dual_approval_required" };
     }
 
+    // Opening before the approval is consumed: a failed unseal leaves the approval pending, as the transaction does.
+    let revealed: RevealedBidPayload;
+    try {
+      revealed = input.unseal(clone(bid));
+    } catch {
+      return { kind: "unseal_failed" };
+    }
+
     this.approvals.delete(input.bidId); // consumed by the countersignature
     bid.openedAt = input.now;
     bid.openedByRoleA = approval.openerRole;
     bid.openedByRoleB = decision.roleB;
     bid.openedByUserIdA = approval.openerUserId;
     bid.openedByUserIdB = input.tenant.userId;
+    bid.revealed = { ...revealed };
     this.outbox.push(...events);
     this.auditTrail.push({ ...audit });
-    return { kind: "opened", bid: clone(bid) };
+    return { kind: "opened", bid: toBidRecord(bid) };
   }
 
   async listPendingOpenings(tenant: TenantRef, now: Date): Promise<PendingOpening[]> {
@@ -418,6 +466,26 @@ export function countersignDecision(
   const roleB = heldB.find((role) => role !== approval.openerRole);
   if (!roleB) return { ok: false, error: "dual_approval_required" };
   return { ok: true, roleB };
+}
+
+/** The opened view of a stored bid. Only called once the bid is opened and revealed. */
+function toBidRecord(stored: InMemoryBid): BidRecord {
+  if (!stored.revealed || !stored.openedAt) throw new Error("toBidRecord called on a sealed bid");
+  return {
+    id: stored.id,
+    copropertyId: stored.copropertyId,
+    invitationId: stored.invitationId,
+    amountMinor: stored.revealed.amountMinor,
+    currency: stored.revealed.currency,
+    documentRef: stored.revealed.documentRef,
+    idempotencyKey: stored.idempotencyKey,
+    submittedAt: stored.submittedAt,
+    openedAt: stored.openedAt,
+    openedByRoleA: stored.openedByRoleA!,
+    openedByRoleB: stored.openedByRoleB!,
+    openedByUserIdA: stored.openedByUserIdA!,
+    openedByUserIdB: stored.openedByUserIdB!,
+  };
 }
 
 function toApproval(stored: OpeningApproval): OpeningApproval {
