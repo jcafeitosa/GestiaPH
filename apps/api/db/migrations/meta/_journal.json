@@ -127,6 +127,13 @@
       "when": 1797500000000,
       "tag": "0017_approval_m36",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797600000000,
+      "tag": "0018_pqrs_radicado_status",
+      "breakpoints": true
     }
   ]
 }
