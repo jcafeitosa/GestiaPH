@@ -246,7 +246,7 @@ Evidencia: `spec-only`.
 
 **Fixtures y contratos (fixture, no implementado):**
 
-- `apps/api/src/modules/domain/dev-fixtures.ts:79`: `"mqtt"` en enum (fixture).
+- `apps/api/src/modules/domain/dev-fixtures.ts`: `"mqtt"` en enum (fixture).
 - `packages/contracts/src/workforce.ts:15`: `source_type` con `"mqtt"` (contrato de asistencia, no M12).
 
 **Documentación de hardware:** "Hoy: diseño solamente" en [integracion-hardware-acceso.md:242,245](../../engineering/integracion-hardware-acceso.md). Lab no montado: [acta-lab-h1-hardware.md:7](../../programa/acta-lab-h1-hardware.md).

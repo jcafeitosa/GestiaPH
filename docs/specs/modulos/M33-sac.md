@@ -123,7 +123,7 @@ Auditoria de sessão de suporte L0 pertence a M34 (`support_session_audit`), nã
 
 Real (evidência):
 - `GET /v1/sac/tickets` (`apps/api/src/app.ts:197` → `handleListSacTickets`, `apps/api/src/modules/operations/handlers.ts:394`). Retorna `{ items }` lido de `sac_ticket` sob RLS (`listSacTickets`, `store.ts:362`). Aceita `ADMIN_PH`, `DIRECTOR` e `STAFF`.
-- Cliente web: `apps/web/src/api/operations.ts:57-58` (`fetchSacTickets`, tipo `unknown[]`, sem contrato) e `apps/web/src/pages/AdminPage.tsx:22-25`, `:70-73`.
+- Cliente web: `apps/web/src/api/operations.ts:57-58` (`fetchSacTickets`, tipo `unknown[]`, sem contrato) e `apps/web/src/features/administracion/pages/AdminPage.tsx:22-25`, `:70-73`.
 
 Planejado (não implementado; nenhum contrato em `packages/contracts/src/`):
 
@@ -191,7 +191,7 @@ Evidência verificada (status `fixture`):
 - Tabela: nenhuma (`apps/api/src/db/schema.ts` sem `sac_ticket`).
 - Papéis: `apps/api/src/auth/roles.ts:6-20` sem papéis SAC nem L0/L1 separados (apenas `platform_operator`).
 - Contrato: nenhum em `packages/contracts/src/`.
-- Web: `apps/web/src/api/operations.ts:57-58`, `apps/web/src/pages/AdminPage.tsx:22-25`, `:70-73`.
+- Web: `apps/web/src/api/operations.ts:57-58`, `apps/web/src/features/administracion/pages/AdminPage.tsx:22-25`, `:70-73`.
 - Testes: nenhum teste de SAC nas suítes de `apps/api/src`.
 
 Não implementado: criação de ticket, escalamento, SLA, KB, CSAT, PII mascarada, RLS por escopo para SAC, filas L0 e L1, cadastro de categorias e de políticas.

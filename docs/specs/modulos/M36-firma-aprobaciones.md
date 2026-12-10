@@ -84,7 +84,7 @@ Regras de negócio:
 
 ## 5. Modelo de dados
 
-Existente (fixture): `ApprovalRecord` (`apps/api/src/modules/domain/dev-fixtures.ts:5-15`); `listApprovals` (`:312-314`); `countPendingApprovals` (`:316-318`); `castApprovalVote` (`:321-332`), que incrementa `votes_cast` sem identidade e sem dedupe; `status` vira `approved` quando `votes_cast >= votes_required`. Contrato: `packages/contracts/src/governance.ts:3-13` (`approvalRecordSchema`; `quorum` `double|triple|plenary`; `amountCop`; `module_ref` `M36|M32|M10`). Esse contrato não cobre os modos de M36 nem ADR-005.
+Existente (fixture): `ApprovalRecord` (`apps/api/src/modules/domain/dev-fixtures.ts`); `listApprovals` (`:312-314`); `countPendingApprovals` (`:316-318`); `castApprovalVote` (`:321-332`), que incrementa `votes_cast` sem identidade e sem dedupe; `status` vira `approved` quando `votes_cast >= votes_required`. Contrato: `packages/contracts/src/governance.ts:3-13` (`approvalRecordSchema`; `quorum` `double|triple|plenary`; `amountCop`; `module_ref` `M36|M32|M10`). Esse contrato não cobre os modos de M36 nem ADR-005.
 
 Widget: `apps/api/src/modules/council/handlers.ts:35-47` (`pending_approvals_m36`).
 
@@ -157,7 +157,7 @@ Sem MQTT para evento de aprovação. Conclusão e rechazo sempre por outbox.
 - `apps/api/src/auth/roles.ts:6-19`: enum `Role`. `:25-30` `COUNCIL_SHELL_ROLES`. `:32-35` `FISCAL_OVERSIGHT_ROLES`.
 - `apps/api/src/modules/governance/handlers.ts:13-26`: lista de aprovações. `:29-40`: voto (só council shell).
 - `apps/api/src/app.ts:127`: `GET /v1/governance/approvals`. `app.ts:130`: `POST .../vote`.
-- `apps/api/src/modules/domain/dev-fixtures.ts:5-15`: tipo `ApprovalRecord`. `:312-314` `listApprovals`. `:316-318` `countPendingApprovals`. `:321-332` `castApprovalVote` (sem identidade, sem dedupe).
+- `apps/api/src/modules/domain/dev-fixtures.ts`: tipo `ApprovalRecord`. `:312-314` `listApprovals`. `:316-318` `countPendingApprovals`. `:321-332` `castApprovalVote` (sem identidade, sem dedupe).
 - `apps/api/src/modules/council/handlers.ts:35-47`: widget `pending_approvals_m36`.
 - `packages/contracts/src/governance.ts:3-13`: `approvalRecordSchema` (sem modos de M36).
 - `apps/api/src/signatures/`: não existe.

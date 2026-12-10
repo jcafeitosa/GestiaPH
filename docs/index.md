@@ -143,6 +143,7 @@
 - [Programa — debate CSO](programa/debates/debate-cso.md)
 
 - [Inventário backend + frontend](engineering/inventario-stacks-backend-frontend.md) · [Análise oficial Bun/Elysia/Better Auth](engineering/analise-oficial-bun-elysia-better-auth.md) · [Debate stacks (Astro + SaaS)](programa/debates/debate-stacks-fullstack.md) · [ADR-009 Astro/SPA](architecture/adr/ADR-009-astro-public-saas-spa.md)
+- [ADR-025 Better Auth ponta a ponta](architecture/adr/ADR-025-better-auth-ponta-a-ponta.md)
 - [Integraciones — checklists (G-PAY)](integrations/README.md)
 - [Integración Wompi (pagos)](engineering/integracion-wompi.md)
 - [Ingeniería facturación DIAN](engineering/dian-facturacion-electronica.md)

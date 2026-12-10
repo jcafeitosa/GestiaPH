@@ -90,7 +90,7 @@ Só nomes planejados. Nenhuma tabela existe hoje; `apps/api/src/db/schema.ts` co
 **Unicidade:** `vendor_invitations (token_hash)`; `vendor_bids (invitation_id)` (uma proposta por token).
 **Idempotência:** envio com `Idempotency-Key` (seção 6).
 
-**Evidência de existência:** token fixo em fixture, `apps/api/src/modules/domain/dev-fixtures.ts:298-303` (`demo-vendor-bid-token-a`, `closes_at` 2026-01-20; fixture, não produção).
+**Evidência de existência:** token fixo em fixture, `apps/api/src/modules/domain/dev-fixtures.ts` (`demo-vendor-bid-token-a`, `closes_at` 2026-01-20; fixture, não produção).
 
 ## 6. API
 
@@ -140,7 +140,7 @@ Payload sem `amount_cop` nem `contact_email` (RN-2; PII).
 | --- | --- | --- |
 | Rota pública de convocatória | `apps/api/src/app.ts:174-175` | real (stub) |
 | Handler de convocatória com `_note` de stub | `apps/api/src/modules/procurement/handlers.ts:4-22` | real (stub; envio não implementado) |
-| Token fixo de demonstração | `apps/api/src/modules/domain/dev-fixtures.ts:298-303` | `fixture` |
+| Token fixo de demonstração | `apps/api/src/modules/domain/dev-fixtures.ts` | `fixture` |
 | Tabelas de convocatória | `apps/api/src/db/schema.ts` | inexistente |
 | Página de proveedor no web | `apps/web/src/App.tsx` (sem rota `/proveedor/invitacion/:token`) | inexistente |
 | Wireframes | [wireframes-texto-m43-portal-proveedor.md](../../programa/wireframes-texto-m43-portal-proveedor.md) | spec-only |

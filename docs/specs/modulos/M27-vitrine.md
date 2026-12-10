@@ -235,7 +235,7 @@ Brasil fora do sistema (D-O1): nenhum requisito, termo ou integração brasileir
 Verificado com grep em `apps/api/src`, `apps/web/src`, `packages/contracts/src` e `apps/api/db/migrations` por `vitrine|professional|habeas`: nenhum resultado.
 - Rota de procurement: `apps/api/src/app.ts:96` (`vendorBid: "GET /v1/public/vendor-bids/:token"`) e `apps/api/src/app.ts:174` (`.get("/v1/public/vendor-bids/:token", ...)`). É M43 (stub), não vitrine.
 - Papéis: `apps/api/src/auth/roles.ts:6-19`. Sem papel de profissional.
-- Web: `apps/web/src/App.tsx:57-71` lista as rotas `/`, `/consejo*`, `/admin*`, `/porteria`. Nenhuma rota de vitrine.
+- Web: `apps/web/src/App.tsx` lista as rotas `/`, `/consejo*`, `/admin*`, `/porteria`. Nenhuma rota de vitrine.
 - Tabelas: nenhuma tabela de perfil, consentimento, listagem ou denúncia em `apps/api/src/db/schema.ts` nem nas migrations.
 - Contratos: nenhum schema de vitrine em `packages/contracts/src`.
 

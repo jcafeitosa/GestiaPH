@@ -22,7 +22,7 @@ Fontes: [modulo-tesoreria-consejo-fondos-m45.md](../../product/modulo-tesoreria-
 | G-FISC | `en progreso` (`:31`) | Movimento de fundo com efeito fiscal depende de habilitação | `critico-consolidado.md:31` |
 | G-TENANT | `en progreso` (`:25`); `abierto` na tabela de hitos (`:327`) | Sub-ledger por tenant e RLS | `.github/workflows/ci.yml:63` |
 | G-PAY | `en progreso` (`:32`) | Titular da conta de pagamento do conjunto (C-4) | `critico-consolidado.md:32` |
-| M36 em PostgreSQL | pendente (slice M35/M36) | `ApprovalRecord` real não existe; fixture apenas | `apps/api/src/modules/domain/dev-fixtures.ts:7-18` |
+| M36 em PostgreSQL | pendente (slice M35/M36) | `ApprovalRecord` real não existe; fixture apenas | `apps/api/src/modules/domain/dev-fixtures.ts` |
 
 M45 não tem gate próprio no catálogo (`catalogo-modulos.md:81`); D-6 pede decisão sobre criar um.
 
@@ -91,7 +91,7 @@ Só nomes planejados. Nenhuma tabela de fundos existe no repo.
 **Idempotência:** registro e saída com `Idempotency-Key` (seção 6).
 **Restrição:** `amount_cop` nunca editado; correção é reversão (RN-2, RN-3).
 
-**Evidência de existência:** nenhuma tabela. Schema real tem apenas `managementCompanies`, `coproperties`, `memberships` (`apps/api/src/db/schema.ts`). `ApprovalRecord` existe em fixture (`apps/api/src/modules/domain/dev-fixtures.ts:7-18`, `module_ref` M36|M32|M10).
+**Evidência de existência:** nenhuma tabela. Schema real tem apenas `managementCompanies`, `coproperties`, `memberships` (`apps/api/src/db/schema.ts`). `ApprovalRecord` existe em fixture (`apps/api/src/modules/domain/dev-fixtures.ts`, `module_ref` M36|M32|M10).
 
 ## 6. API
 
@@ -140,9 +140,9 @@ Payload sem nome de pessoa nem conta bancária.
 | --- | --- | --- |
 | Role `tesorero_consejo` | `apps/api/src/auth/roles.ts:13` | real |
 | `COUNCIL_SHELL_ROLES` (inclui tesorero) | `apps/api/src/auth/roles.ts:25-30` | real |
-| Acesso a month-close | `apps/api/src/modules/finance/handlers.ts:17-19` | real |
-| Página de finanças do consejo | `apps/web/src/pages/ConsejoFinanzasPage.tsx` (só month-close) | real (sem fundos) |
-| `ApprovalRecord` | `apps/api/src/modules/domain/dev-fixtures.ts:7-18` | `fixture` |
+| Acesso a month-close | `apps/api/src/modules/finance/handlers.ts` | real |
+| Página de finanças do consejo | `apps/web/src/features/consejo/pages/ConsejoFinanzasPage.tsx` (só month-close) | real (sem fundos) |
+| `ApprovalRecord` | `apps/api/src/modules/domain/dev-fixtures.ts` | `fixture` |
 | Tabelas de fundos | `apps/api/src/db/schema.ts` | inexistente |
 | Endpoints de fundos | — | inexistente |
 

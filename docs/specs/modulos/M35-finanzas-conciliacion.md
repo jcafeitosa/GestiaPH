@@ -49,7 +49,7 @@ Pendências de gate listadas como fato: G-FIN-RECON está como `doc cumplido`, o
 
 ## 3. Atores e permissões
 
-Papéis reais: `Role` em `apps/api/src/auth/roles.ts:6-19`. O papel `treasurer_l2` citado no documento de produto não existe no código. Papel de tesouraria real: `tesorero_consejo` (`roles.ts:13`, `COUNCIL_SHELL_ROLES` `:25-30`). Papel `accountant` e `revisor_fiscal` em `FISCAL_OVERSIGHT_ROLES` (`roles.ts:32-35`). Leitura real de `month-close` aceita council shell, fiscal, `admin_ph`, `director` e `accountant` (`apps/api/src/modules/finance/handlers.ts:17-22`).
+Papéis reais: `Role` em `apps/api/src/auth/roles.ts:6-19`. O papel `treasurer_l2` citado no documento de produto não existe no código. Papel de tesouraria real: `tesorero_consejo` (`roles.ts:13`, `COUNCIL_SHELL_ROLES` `:25-30`). Papel `accountant` e `revisor_fiscal` em `FISCAL_OVERSIGHT_ROLES` (`roles.ts:32-35`). Leitura real de `month-close` aceita council shell, fiscal, `admin_ph`, `director` e `accountant` (`apps/api/src/modules/finance/handlers.ts`).
 
 | Ação | platform_operator | director | admin_ph | accountant | revisor_fiscal | tesorero_consejo | consejo (demais) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -88,7 +88,7 @@ Regras de negócio:
 
 ## 5. Modelo de dados
 
-Só nomes planejados. Existente hoje: somente o tipo fixture `MonthCloseSnapshot` (`apps/api/src/modules/domain/dev-fixtures.ts:24-30`) e a fixture do período `2025-11` com `bank_reconciled: false` (`dev-fixtures.ts:164-171`).
+Só nomes planejados. Existente hoje: somente o tipo fixture `MonthCloseSnapshot` (`apps/api/src/modules/domain/dev-fixtures.ts`) e a fixture do período `2025-11` com `bank_reconciled: false` (`dev-fixtures.ts:164-171`).
 
 | Tabela | Colunas principais (nome, tipo, nulo, PII) | Chave de tenant | `country_code` | Índices e unicidade |
 | --- | --- | --- | --- | --- |
@@ -107,7 +107,7 @@ Nota: nomes de coluna são planejados. `coproperty_id` é o tenant de L2; L1 usa
 ## 6. API
 
 Existente:
-- `GET /v1/finance/month-close?period=YYYY-MM` (`apps/api/src/app.ts:136-138`; `apps/api/src/modules/finance/handlers.ts:11-49`). Sem snapshot: devolve `bank_reconciled`, `wompi_matched` e `ledger_closed` como `false` (`handlers.ts:31-48`). Com snapshot: devolve a fixture (`handlers.ts:32-39`). Contrato: `packages/contracts/src/finance.ts:3-9` (`monthCloseSchema`).
+- `GET /v1/finance/month-close?period=YYYY-MM` (`apps/api/src/app.ts:136-138`; `apps/api/src/modules/finance/handlers.ts`). Sem snapshot: devolve `bank_reconciled`, `wompi_matched` e `ledger_closed` como `false` (`handlers.ts:31-48`). Com snapshot: devolve a fixture (`handlers.ts:32-39`). Contrato: `packages/contracts/src/finance.ts:3-9` (`monthCloseSchema`).
 - Erro atual: 403 `forbiddenRole` (`errorResponse`, `handlers.ts:24`).
 
 Planejada (sem rota implementada):
@@ -147,16 +147,16 @@ Sem MQTT para dado financeiro.
 
 ## 9. Estado real no repo
 
-- `apps/api/src/modules/domain/dev-fixtures.ts:24-30`: tipo `MonthCloseSnapshot` (fixture).
-- `apps/api/src/modules/domain/dev-fixtures.ts:164-171`: snapshot do período 2025-11 com `bank_reconciled: false` (fixture).
-- `apps/api/src/modules/finance/handlers.ts:11-49`: handler; `:17-22` papéis de leitura; `:31-48` sem snapshot devolve tudo `false`; `:32-39` devolve a fixture.
+- `apps/api/src/modules/domain/dev-fixtures.ts`: tipo `MonthCloseSnapshot` (fixture).
+- `apps/api/src/modules/domain/dev-fixtures.ts`: snapshot do período 2025-11 com `bank_reconciled: false` (fixture).
+- `apps/api/src/modules/finance/handlers.ts`: handler; `:17-22` papéis de leitura; `:31-48` sem snapshot devolve tudo `false`; `:32-39` devolve a fixture.
 - `apps/api/src/app.ts:136-138`: rota `GET /v1/finance/month-close`.
 - `packages/contracts/src/finance.ts:3-9`: contrato `monthCloseSchema` (sem regra de cierre).
-- `apps/web/src/App.tsx:67`: rota `/consejo/finanzas`.
+- `apps/web/src/App.tsx`: rota `/consejo/finanzas`.
 - `apps/web/src/api/finance.ts:4-8`: cliente `fetchMonthClose`.
-- `apps/web/src/pages/ConsejoFinanzasPage.tsx:9`: período padrão `2025-11` (fixture); `:10-13` consulta.
+- `apps/web/src/features/consejo/pages/ConsejoFinanzasPage.tsx:9`: período padrão `2025-11` (fixture); `:10-13` consulta.
 - `apps/api/src/modules/p0-p1-routes.test.ts:96-105`: teste que afirma `wompi_matched === true` vindo da fixture. Este teste valida a fixture, não o match real; deve ser reescrito junto com a remoção da fixture.
-- `apps/api/src/payments/wompi-routes.ts:100-156`: webhook Wompi verifica checksum (`:122-123`) e persiste idempotente (`:137-149`); falta match com cartera/PaymentIntent.
+- `apps/api/src/payments/wompi-routes.ts`: webhook Wompi verifica checksum (`:122-123`) e persiste idempotente (`:137-149`); falta match com cartera/PaymentIntent.
 - Não existe: importação OFX/CSV, adaptador MCP de banco (`packages/mcp-adapters/` não existe; `packages/` tem `contracts` e `openbot-plugin`), motor de match, tabela de movimento, cierre real.
 
 Estado de evidência: `fixture`.
