@@ -107,6 +107,13 @@ export const esCO = {
     pqrsHint: "Escribe al menos 3 caracteres.",
     save: "Radicar",
     sac: "Atención al cliente (SAC)",
+    loading: "Cargando…",
+    pqrsEmpty: "No hay PQRS radicadas.",
+    sacEmpty: "No hay casos de atención abiertos.",
+    pqrsCaption: "PQRS radicadas",
+    sacCaption: "Casos de atención al cliente",
+    colSubject: "Asunto",
+    colStatus: "Estado",
   },
   reservas: {
     title: "Reservas de zonas comunes",
