@@ -5,7 +5,7 @@ import { errorResponse } from "../../tenant/errors.ts";
 import { requireTenantContext } from "../../tenant/guard.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { unitsOfUser } from "../directorio/units-of-user.ts";
-import { createCalendar } from "./convivencia-calendar.ts";
+import { COLOMBIA_CALENDAR } from "./colombia-holidays.ts";
 import { createPostgresCaseRepository } from "./convivencia-pg-repository.ts";
 import { CO_CONVIVENCIA_PACK } from "./convivencia-jurisdiction.ts";
 import type {
@@ -28,8 +28,8 @@ export const ROLE_PRESIDENTE_COMITE_CONVIVENCIA = "presidente_comite_convivencia
 const CONSEJO_ROLES: readonly string[] = [Role.PRESIDENTE_CONSEJO, Role.CONSEJERO];
 const RESIDENT_ROLES: readonly string[] = [Role.RESIDENTE, Role.COPROPIETARIO];
 
-/** Holidays are injected, not hard-coded (convivencia-calendar.ts). Empty until the feriados source is wired. */
-const CO_CALENDAR = createCalendar([]);
+/** Colombian festivos computed per year (Ley 51 de 1983). [RESOLVIDO-PROVISORIO, revisao juridica pendente] */
+const CO_CALENDAR = COLOMBIA_CALENDAR;
 
 /** Pure role mapping: which domain actor an HTTP role set plays for an office. Null when the roles do not allow it. */
 export function staffActorRole(
