@@ -1,6 +1,6 @@
 {
   "id": "53e25ce3-1c91-4e2b-82ed-db1041aaf25f",
-  "prevId": "287650df-031a-4d39-bb2d-3e90ce8ec3c1",
+  "prevId": "d0457205-9bc7-4177-a585-c50bb78d48f8",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2542,6 +2542,443 @@
           "value": "\"platform_role_grant\".\"role\" in ('platform_operator', 'platform_support', 'platform_finance', 'platform_compliance', 'platform_sales')"
         }
       },
+      "isRLSEnabled": true
+    },
+    "public.poll": {
+      "name": "poll",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'draft'"
+        },
+        "opens_at": {
+          "name": "opens_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "closes_at": {
+          "name": "closes_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "disclaimer_key": {
+          "name": "disclaimer_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "one_vote_per_unit": {
+          "name": "one_vote_per_unit",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "allow_change": {
+          "name": "allow_change",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "anonymous": {
+          "name": "anonymous",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "max_choices": {
+          "name": "max_choices",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "allow_residents": {
+          "name": "allow_residents",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "live_results": {
+          "name": "live_results",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "poll_coproperty_id_unique": {
+          "name": "poll_coproperty_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {
+        "poll_tenant_isolation": {
+          "name": "poll_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"poll\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"poll\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "poll_kind_check": {
+          "name": "poll_kind_check",
+          "value": "\"poll\".\"kind\" in ('sondeo', 'votacion_simple', 'votacion_multiple', 'likert')"
+        },
+        "poll_status_check": {
+          "name": "poll_status_check",
+          "value": "\"poll\".\"status\" in ('draft', 'published', 'closed')"
+        },
+        "poll_window_check": {
+          "name": "poll_window_check",
+          "value": "\"poll\".\"closes_at\" > \"poll\".\"opens_at\""
+        },
+        "poll_max_choices_check": {
+          "name": "poll_max_choices_check",
+          "value": "\"poll\".\"max_choices\" >= 1"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.poll_ballot": {
+      "name": "poll_ballot",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "poll_id": {
+          "name": "poll_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "receipt_id": {
+          "name": "receipt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "option_ids": {
+          "name": "option_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "poll_ballot_poll_idx": {
+          "name": "poll_ballot_poll_idx",
+          "columns": [
+            {
+              "expression": "poll_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "poll_ballot_poll_fk": {
+          "name": "poll_ballot_poll_fk",
+          "tableFrom": "poll_ballot",
+          "tableTo": "poll",
+          "columnsFrom": [
+            "coproperty_id",
+            "poll_id"
+          ],
+          "columnsTo": [
+            "coproperty_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "poll_ballot_tenant_isolation": {
+          "name": "poll_ballot_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"poll_ballot\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"poll_ballot\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.poll_option": {
+      "name": "poll_option",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "poll_id": {
+          "name": "poll_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "poll_option_poll_idx": {
+          "name": "poll_option_poll_idx",
+          "columns": [
+            {
+              "expression": "poll_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "poll_option_poll_fk": {
+          "name": "poll_option_poll_fk",
+          "tableFrom": "poll_option",
+          "tableTo": "poll",
+          "columnsFrom": [
+            "coproperty_id",
+            "poll_id"
+          ],
+          "columnsTo": [
+            "coproperty_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "poll_option_position_unique": {
+          "name": "poll_option_position_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "poll_id",
+            "position"
+          ]
+        }
+      },
+      "policies": {
+        "poll_option_tenant_isolation": {
+          "name": "poll_option_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"poll_option\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"poll_option\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.poll_vote": {
+      "name": "poll_vote",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "poll_id": {
+          "name": "poll_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unit_id": {
+          "name": "unit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "voter_person_id": {
+          "name": "voter_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "submitted_at": {
+          "name": "submitted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "poll_vote_poll_fk": {
+          "name": "poll_vote_poll_fk",
+          "tableFrom": "poll_vote",
+          "tableTo": "poll",
+          "columnsFrom": [
+            "coproperty_id",
+            "poll_id"
+          ],
+          "columnsTo": [
+            "coproperty_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "poll_vote_unit_unique": {
+          "name": "poll_vote_unit_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "poll_id",
+            "unit_id"
+          ]
+        }
+      },
+      "policies": {
+        "poll_vote_tenant_isolation": {
+          "name": "poll_vote_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"poll_vote\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"poll_vote\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
       "isRLSEnabled": true
     },
     "public.pqrs": {

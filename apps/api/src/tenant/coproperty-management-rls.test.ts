@@ -1,6 +1,6 @@
 // coproperty_management (the management company <-> coproperty link), real Postgres, as the non-superuser owner.
 // Product rule: a management company never creates the link by itself, and no application session creates one. Migration
-// 0074 (decision after the security review of #241):
+// 0083 (decision after the security review of #241):
 //   - INSERT: REVOKE for gestiaph_app (no grant, so every application session is refused, whatever its GUCs). The only
 //     policy is for gestiaph_owner, scoped by app.coproperty_id (the platform operator's path). A GUC check cannot tell
 //     management-company staff inside coproperty X from the coproperty, so no GUC policy is granted to the app role.
@@ -69,7 +69,7 @@ function errorText(err: unknown): string {
 const isRlsRefusal = (err: unknown) => /row-level security/i.test(errorText(err));
 const isPermissionDenied = (err: unknown) => /permission denied/i.test(errorText(err));
 
-describe.skipIf(!DB_TESTS)("coproperty_management: a link is born only under the coproperty's scope (migration 0074)", () => {
+describe.skipIf(!DB_TESTS)("coproperty_management: a link is born only under the coproperty's scope (migration 0083)", () => {
   const mcOwn = randomUUID();
   const mcOther = randomUUID();
   const coA = randomUUID();
@@ -290,7 +290,7 @@ describe.skipIf(!DB_TESTS)("coproperty_management: a link is born only under the
   });
 });
 
-describe.skipIf(!DB_TESTS)("coproperty_management: status guard (migration 0074 trigger)", () => {
+describe.skipIf(!DB_TESTS)("coproperty_management: status guard (migration 0083 trigger)", () => {
   const mc = randomUUID();
   const coOf = new Map<string, string>(); // link id -> its coproperty
   const created: string[] = [];

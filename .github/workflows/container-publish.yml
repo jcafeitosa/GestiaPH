@@ -65,6 +65,8 @@ jobs:
             dockerfile: apps/api/Dockerfile
           - name: web
             dockerfile: apps/web/Dockerfile
+          - name: marketing
+            dockerfile: apps/marketing/Dockerfile
     env:
       TAG: ${{ inputs.tag }}
       # The `env` context is not available in job-level env, so spell the prefix out.
@@ -111,6 +113,12 @@ jobs:
           push: true
           tags: ${{ env.CANDIDATE }}
           labels: ${{ steps.meta.outputs.labels }}
+          # Only the marketing Dockerfile declares these; other builds warn-free ignore unknown build args.
+          build-args: |
+            PUBLIC_SITE_URL=${{ vars.PUBLIC_SITE_URL || 'https://gestiaph.co' }}
+            PUBLIC_APP_URL=${{ vars.PUBLIC_APP_URL || 'https://app.gestiaph.co' }}
+            PUBLIC_API_URL=${{ vars.PUBLIC_API_URL || 'https://api.gestiaph.co' }}
+            PUBLIC_ENVIRONMENT=${{ vars.PUBLIC_ENVIRONMENT || 'production' }}
           provenance: mode=max
           sbom: true
 

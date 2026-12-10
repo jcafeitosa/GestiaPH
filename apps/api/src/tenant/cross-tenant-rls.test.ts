@@ -126,7 +126,7 @@ function isPermissionDenied(err: unknown): boolean {
 type Privileges = { select: boolean; insert: boolean; update: boolean; delete: boolean };
 
 async function privilegesOf(table: string): Promise<Privileges> {
-  // UPDATE counts a column grant too: coproperty_management grants UPDATE on status and ended_at only (migration 0074).
+  // UPDATE counts a column grant too: coproperty_management grants UPDATE on status and ended_at only (migration 0083).
   const [row] = await db.execute<{ s: boolean; i: boolean; u: boolean; d: boolean }>(sql`
     select has_table_privilege(${RLS_APP_ROLE}, ${table}, 'SELECT') as s,
            has_table_privilege(${RLS_APP_ROLE}, ${table}, 'INSERT') as i,
@@ -216,7 +216,7 @@ const PROBES: Probe[] = [
     table: "coproperty_management",
     parents: async () => {},
     // A is linked through the dev management company. B is linked through MC_OTHER. The attack writes a link to B
-    // through A's own management company. Migration 0074 revokes INSERT from gestiaph_app, so the write is refused by
+    // through A's own management company. Migration 0083 revokes INSERT from gestiaph_app, so the write is refused by
     // the grant (permission denied); the generic probe reads that from privilegesOf. Only the owner connection creates links.
     seedManagementCompany: (co) => (co === B ? MC_OTHER : DEV_MANAGEMENT_COMPANY_ID),
     insert: async (tx, co, ctx) => {
@@ -396,6 +396,10 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
   oncall_contact_audit: "not seeded here. Referenced by modules/oncall/tenant-isolation.test.ts, not verified here.",
   parcel: "not seeded here. Referenced by modules/operations/tenant-isolation.test.ts, not verified here.",
   person: "not seeded here. Referenced by tenant/m1-directorio-rls.test.ts, not verified here.",
+  poll: "not seeded here. Referenced by modules/polls/polls-rls.test.ts and polls-http.test.ts, not verified here.",
+  poll_ballot: "not seeded here. Referenced by modules/polls/polls-rls.test.ts and polls-http.test.ts, not verified here.",
+  poll_option: "not seeded here. Referenced by modules/polls/polls-rls.test.ts and polls-http.test.ts, not verified here.",
+  poll_vote: "not seeded here. Referenced by modules/polls/polls-rls.test.ts and polls-http.test.ts, not verified here.",
   platform_support_session: "not seeded here. Referenced by modules/platform/support-session-db.test.ts, not verified here.",
   pqrs: "not seeded here. Referenced by modules/operations/tenant-isolation.test.ts, not verified here.",
   recording_consent: "not seeded here. Referenced by livekit/recording-consent.test.ts, not verified here.",
@@ -416,7 +420,7 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
  * Removes the mutable probe fixtures. Other suites expect some coproperties to be empty (approval-store.test.ts lists
  * B's approvals and expects none), so these rows are deleted through the owner with each coproperty's scope. Rows of
  * the append-only tables (event_store, access_audit_log) and of coproperty_management cannot be deleted: no session
- * has a DELETE policy there (links end by status, migration 0074). They stay, as in the rest of this suite.
+ * has a DELETE policy there (links end by status, migration 0083). They stay, as in the rest of this suite.
  */
 async function cleanupProbeFixtures(): Promise<void> {
   for (const co of [A, B]) {

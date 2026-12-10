@@ -2,6 +2,7 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
+import { platformRoleGrants } from "../../db/schema.ts";
 import { enterOwnerTenantScope } from "../../tenant/rls.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
@@ -37,6 +38,8 @@ describe.skipIf(!enabled)("platform_support_session (DB rules)", () => {
              (${otherId}, 'Test Other', ${otherId + "@test.local"}, true, now(), now())
       on conflict (id) do nothing
     `);
+    // The insert policy (migration 0081) needs a platform role on the writer.
+    await db.insert(platformRoleGrants).values({ userId: operatorId, role: "platform_operator" }).onConflictDoNothing();
     await db.transaction(async (tx) => {
       await tx.execute(sql`select set_config('app.coproperty_id', ${coId}, true)`);
       await tx.execute(sql`

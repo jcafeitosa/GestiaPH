@@ -16,7 +16,7 @@ type ManagementCompanyRow = typeof managementCompanies.$inferInsert;
 type CopropertyRow = typeof coproperties.$inferInsert;
 
 /**
- * Root rows of the tenant tree carry their tenant key as their own id. Under FORCE RLS (migration 0074) the owner may
+ * Root rows of the tenant tree carry their tenant key as their own id. Under FORCE RLS (migration 0083) the owner may
  * insert a management company only with app.management_company_id set to its id, and a coproperty only with
  * app.coproperty_id set to its id. One transaction per row. Existing rows are left as they are.
  */

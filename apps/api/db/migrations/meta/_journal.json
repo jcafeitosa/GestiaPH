@@ -332,10 +332,31 @@
       "breakpoints": true
     },
     {
-      "idx": 74,
+      "idx": 53,
       "version": "7",
-      "when": 1798003700000,
-      "tag": "0074_coproperty_management_link_birth",
+      "when": 1798001550000,
+      "tag": "0053_m17_polls",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798001600000,
+      "tag": "0081_platform_support_session_insert_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798001700000,
+      "tag": "0082_tenant_tables_least_privilege",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1798001800000,
+      "tag": "0083_coproperty_management_link_birth",
       "breakpoints": true
     }
   ]

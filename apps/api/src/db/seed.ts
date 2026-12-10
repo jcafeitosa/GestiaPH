@@ -35,7 +35,7 @@ async function ensureUser(email: string, name: string, pass: string = password):
   return id;
 }
 
-// Root rows carry their tenant key as their id: under FORCE RLS (migration 0074) each one is written in its own scope.
+// Root rows carry their tenant key as their id: under FORCE RLS (migration 0083) each one is written in its own scope.
 await ownerInsertManagementCompanies({ id: MC_ID, legalName: "Administradora Dev S.A.S." });
 await ownerInsertCoproperties([
   { id: CO_A, managementCompanyId: MC_ID, displayName: "Conjunto Dev A", countryCode: "CO" },

@@ -6,7 +6,7 @@ import { eventStore, recordingConsents } from "../db/schema.ts";
 import { appendEvents, EVENT_TYPE_PATTERN } from "../events/event-store.ts";
 import { requireTenantContext } from "../tenant/guard.ts";
 import { withTenantContext, type DbTx } from "../tenant/rls.ts";
-import { loadLiveKitConfig } from "./config.ts";
+import { LIVEKIT_CLIENT_OPTIONS, loadLiveKitConfig } from "./config.ts";
 import { checkRecordingRoom, toHttpHost } from "./recording-room.ts";
 import { decideRecordingStart } from "./recording-policy.ts";
 import { RECORDING_DEFAULTS } from "./recording-retention.ts";
@@ -104,7 +104,7 @@ export async function handleRecordingStart(request: Request): Promise<Response> 
   // Participants come from the LiveKit server. Identities are the user ids minted in the join token.
   let participantUserIds: string[];
   try {
-    const roomService = new RoomServiceClient(toHttpHost(config.url), config.apiKey, config.apiSecret);
+    const roomService = new RoomServiceClient(toHttpHost(config.url), config.apiKey, config.apiSecret, LIVEKIT_CLIENT_OPTIONS);
     const participants = await roomService.listParticipants(room);
     participantUserIds = participants.map((p) => p.identity);
   } catch {
@@ -127,7 +127,7 @@ export async function handleRecordingStart(request: Request): Promise<Response> 
       });
       if (!decision.allowed) return Response.json({ error: decision.reason }, { status: 403 });
 
-      const egress = new EgressClient(toHttpHost(config.url), config.apiKey, config.apiSecret);
+      const egress = new EgressClient(toHttpHost(config.url), config.apiKey, config.apiSecret, LIVEKIT_CLIENT_OPTIONS);
       let egressId: string;
       try {
         const output = new EncodedFileOutput({
