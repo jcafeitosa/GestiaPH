@@ -132,6 +132,7 @@ describe.skipIf(!enabled)("M1 directorio reads by role (Postgres)", () => {
       countryCode: "CO",
       unitCode: `dc2-${crypto.randomUUID()}`,
       unitType: "apartamento",
+      kindCode: "apartamento",
     }));
     await ownerTx(DEV_COPROPERTY_A, (tx) => tx.insert(persons).values({
       id: personId,

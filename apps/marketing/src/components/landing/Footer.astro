@@ -11,14 +11,13 @@ const { entrar, cadastro } = Astro.props;
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const linkClass = `inline-flex min-h-11 min-w-11 items-center text-sm text-muted-foreground transition-colors hover:text-foreground ${focusRing}`;
-const themeClass = `min-h-11 px-3 text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground sm:min-h-8 ${focusRing}`;
 const brandClass = `inline-flex min-h-11 items-center gap-2 rounded-md font-display text-lg font-bold text-primary ${focusRing}`;
 const headingClass = "font-display text-sm font-bold text-foreground";
 ---
 
 <footer class="border-t border-border bg-background">
   <div class="mx-auto w-full max-w-6xl px-5 py-16 sm:px-8">
-    <div class="grid gap-12 sm:grid-cols-2 lg:grid-cols-5 lg:gap-10">
+    <div class="grid gap-12 sm:grid-cols-2 xl:grid-cols-4 xl:gap-10">
       <div class="sm:col-span-2 lg:col-span-1">
         <a class={brandClass} href="/" aria-label="GestiaPH, inicio">
           <svg class="size-7" viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M48 48 H144 A64 64 0 0 0 208 112 V208 H48 Z" /></svg>
@@ -53,14 +52,6 @@ const headingClass = "font-display text-sm font-bold text-foreground";
         </ul>
       </div>
 
-      <div>
-        <h2 id="tema-title" class={headingClass}>Tema</h2>
-        <div class="mt-3 inline-flex items-center gap-1 rounded-lg border border-border bg-background p-1" role="group" aria-labelledby="tema-title">
-          <button type="button" class={cn(buttonVariants({ variant: "ghost", size: "sm" }), themeClass)} data-theme-set="system" aria-pressed="true">Sistema</button>
-          <button type="button" class={cn(buttonVariants({ variant: "ghost", size: "sm" }), themeClass)} data-theme-set="light" aria-pressed="false">Claro</button>
-          <button type="button" class={cn(buttonVariants({ variant: "ghost", size: "sm" }), themeClass)} data-theme-set="dark" aria-pressed="false">Oscuro</button>
-        </div>
-      </div>
     </div>
 
     <div class="mt-14 border-t border-border pt-6">
@@ -69,43 +60,3 @@ const headingClass = "font-display text-sm font-bold text-foreground";
   </div>
 </footer>
 
-<script is:inline>
-  (() => {
-    // Theme choice: "system" clears the stored key; "light"/"dark" persist it.
-    const KEY = "gestiaph-theme";
-    const root = document.documentElement;
-    const media = matchMedia("(prefers-color-scheme: dark)");
-    const buttons = Array.from(document.querySelectorAll("[data-theme-set]"));
-
-    const stored = () => {
-      try {
-        const value = localStorage.getItem(KEY);
-        return value === "light" || value === "dark" ? value : null;
-      } catch {
-        return null;
-      }
-    };
-
-    const render = () => {
-      const choice = stored();
-      root.classList.toggle("dark", choice === "dark" || (choice === null && media.matches));
-      for (const button of buttons) {
-        button.setAttribute("aria-pressed", String(button.dataset.themeSet === (choice ?? "system")));
-      }
-    };
-
-    for (const button of buttons) {
-      button.addEventListener("click", () => {
-        const mode = button.dataset.themeSet;
-        try {
-          if (mode === "system") localStorage.removeItem(KEY);
-          else localStorage.setItem(KEY, mode);
-        } catch {}
-        render();
-      });
-    }
-
-    media.addEventListener("change", render);
-    render();
-  })();
-</script>

@@ -262,6 +262,13 @@
       "breakpoints": true
     },
     {
+      "idx": 40,
+      "version": "7",
+      "when": 1798000400000,
+      "tag": "0040_unit_kind",
+      "breakpoints": true
+    },
+    {
       "idx": 42,
       "version": "7",
       "when": 1798000600000,
