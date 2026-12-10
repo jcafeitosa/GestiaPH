@@ -1,0 +1,134 @@
+// Edge pairing (ADR-031, M71 P2 slice 2). The service flow needs a migrated Postgres (TEST_DATABASE_URL); the handler
+// input checks run everywhere.
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { sql } from "drizzle-orm";
+import { db } from "../db/client.ts";
+import { withTenantContext, enterOwnerTenantScope } from "../tenant/rls.ts";
+import type { TenantContext } from "../tenant/types.ts";
+import { announceLimiter, handleEdgeAnnounce, handleEdgeAnnounceStatus } from "./pairing-handlers.ts";
+import {
+  EdgeDeviceNameTakenError,
+  EdgePairingInvalidError,
+  announceDevice,
+  announceStatus,
+  claimPairing,
+} from "./pairing-service.ts";
+
+const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
+
+describe("edge pairing handlers: input checks", () => {
+  test("announce rejects a body without a valid device_key", async () => {
+    announceLimiter.reset();
+    const res = await handleEdgeAnnounce(
+      new Request("http://x/v1/edge/announce", { method: "POST", body: JSON.stringify({ device_key: "nope" }) }),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  test("status without a bearer token is unauthenticated", async () => {
+    const res = await handleEdgeAnnounceStatus(new Request("http://x/v1/edge/announce/status"));
+    expect(res.status).toBe(401);
+  });
+
+  test("announce is rate limited per client address", async () => {
+    announceLimiter.reset();
+    let last = 0;
+    for (let i = 0; i < 12; i++) {
+      const res = await handleEdgeAnnounce(
+        new Request("http://x/v1/edge/announce", {
+          method: "POST",
+          headers: { "x-forwarded-for": "203.0.113.9" },
+          body: JSON.stringify({ device_key: "nope" }),
+        }),
+      );
+      last = res.status;
+    }
+    expect(last).toBe(429);
+    announceLimiter.reset();
+  });
+});
+
+const MC = "cccccccc-cccc-4ccc-8ccc-cccccccccccd";
+const COP_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab1";
+const COP_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1";
+
+function ctx(copropertyId: string): TenantContext {
+  return { userId: "u-edge-test", managementCompanyId: MC, copropertyId, roles: ["admin_ph"] } as unknown as TenantContext;
+}
+
+describe.skipIf(!DB_TESTS)("edge pairing service (Postgres)", () => {
+  beforeAll(async () => {
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`insert into management_companies (id, legal_name) values (${MC}, 'Edge pairing MC') on conflict (id) do nothing`);
+      for (const [id, name] of [
+        [COP_A, "Pairing A"],
+        [COP_B, "Pairing B"],
+      ] as const) {
+        await tx.execute(sql`insert into coproperties (id, management_company_id, display_name, country_code)
+          values (${id}, ${MC}, ${name}, 'CO') on conflict (id) do nothing`);
+      }
+    });
+  });
+
+  afterAll(async () => {
+    await db.execute(sql`delete from edge_announce where bound_coproperty_id in (${COP_A}, ${COP_B})`);
+    await db.transaction(async (tx) => {
+      for (const id of [COP_A, COP_B]) {
+        await enterOwnerTenantScope(tx, id);
+        await tx.execute(sql`delete from edge_device where coproperty_id = ${id}`);
+      }
+    });
+  });
+
+  test("announce, claim in tenant A, then the appliance sees its device and coproperty", async () => {
+    const a = await announceDevice("11111111-1111-4111-8111-111111111111");
+    expect(await announceStatus(a.pollToken)).toMatchObject({ status: "waiting" });
+
+    const device = await claimPairing(ctx(COP_A), { code: a.code, name: "portería-a" });
+    expect(device.status).toBe("pending");
+
+    const status = await announceStatus(a.pollToken);
+    expect(status).toMatchObject({ status: "claimed", deviceId: device.id, copropertyId: COP_A });
+  });
+
+  test("the claimed device is invisible to tenant B (RLS)", async () => {
+    const a = await announceDevice("22222222-2222-4222-8222-222222222222");
+    const device = await claimPairing(ctx(COP_A), { code: a.code, name: "portería-a2" });
+    const seenByB = await withTenantContext(ctx(COP_B), (tx) => tx.execute(sql`select id from edge_device`));
+    const ids = (seenByB as unknown as { id: string }[]).map((r) => r.id);
+    expect(ids).not.toContain(device.id);
+  });
+
+  test("a code is single use", async () => {
+    const a = await announceDevice("33333333-3333-4333-8333-333333333333");
+    await claimPairing(ctx(COP_A), { code: a.code, name: "portería-a3" });
+    await expect(claimPairing(ctx(COP_B), { code: a.code, name: "portería-b" })).rejects.toBeInstanceOf(
+      EdgePairingInvalidError,
+    );
+  });
+
+  test("an expired code is refused and an unknown code looks the same", async () => {
+    const a = await announceDevice("44444444-4444-4444-8444-444444444444", new Date(Date.now() - 60 * 60 * 1000));
+    await expect(claimPairing(ctx(COP_A), { code: a.code, name: "late" })).rejects.toBeInstanceOf(EdgePairingInvalidError);
+    await expect(claimPairing(ctx(COP_A), { code: "ZZZZZZZZ", name: "ghost" })).rejects.toBeInstanceOf(
+      EdgePairingInvalidError,
+    );
+    expect(await announceStatus(a.pollToken)).toEqual({ status: "expired" });
+  });
+
+  test("a device name is unique inside a coproperty and a failed claim does not consume the code", async () => {
+    const a = await announceDevice("55555555-5555-4555-8555-555555555555");
+    await claimPairing(ctx(COP_A), { code: a.code, name: "dup-name" });
+    const b = await announceDevice("66666666-6666-4666-8666-666666666666");
+    await expect(claimPairing(ctx(COP_A), { code: b.code, name: "dup-name" })).rejects.toBeInstanceOf(
+      EdgeDeviceNameTakenError,
+    );
+    // Same code, another name: the failed attempt rolled back, so the code still works.
+    const device = await claimPairing(ctx(COP_A), { code: b.code, name: "dup-name-2" });
+    expect(device.name).toBe("dup-name-2");
+  });
+
+  test("an unknown poll token is reported as expired, not as an error", async () => {
+    expect(await announceStatus("x".repeat(43))).toEqual({ status: "expired" });
+  });
+});

@@ -491,6 +491,32 @@ export const edgeEvents = pgTable(
 ).enableRLS();
 
 /**
+ * Pre-tenant announcements from edge appliances (ADR-031, M71 §1.2). An appliance that has no tenant yet cannot be
+ * found through edge_device under FORCE RLS, so its one-time pairing code lives here, in a global table with no
+ * coproperty_id. Rows hold only hashes (code and poll token). When an admin_ph or porteria user claims the code,
+ * the row is bound to that coproperty and to the new edge_device. Access is by hash only; nothing lists this table.
+ */
+export const edgeAnnounces = pgTable(
+  "edge_announce",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    deviceKey: uuid("device_key").notNull(),
+    codeHash: text("code_hash").notNull(),
+    pollTokenHash: text("poll_token_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    boundCopropertyId: uuid("bound_coproperty_id").references(() => coproperties.id, { onDelete: "set null" }),
+    deviceId: uuid("device_id").references(() => edgeDevices.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("edge_announce_code_hash_uq").on(t.codeHash),
+    uniqueIndex("edge_announce_poll_token_hash_uq").on(t.pollTokenHash),
+    index("edge_announce_expires_idx").on(t.expiresAt),
+  ],
+);
+
+/**
  * Web push subscriptions per user and coproperty (M65 push slice). Rows are scoped to the coproperty by RLS and to the
  * user by the handlers. The endpoint is unique per user, so re-subscribing the same browser updates nothing.
  */
