@@ -283,7 +283,7 @@ Debate de 15 papéis: **não realizado**.
 
 **Fase 0 (sem código):** validar catálogo com 3 consejos e 1 administradora; escolher protocolo (P1); pedir parecer sobre medidor individual e normas (P4, P5); cotar 3 fornecedores.
 
-**Fase 1 (água e bomba):** tanque, bomba, vazamento; regras de limiar; ordem preventiva no M11; teste cross-tenant por tópico.
+**Fase 1 (água, bomba e piscina, com protótipo GP-Node-A e GP-Node-B):** tanque, bomba, vazamento; regras de limiar; ordem preventiva no M11; teste cross-tenant por tópico.
 
 **Fase 2 (segurança e medição):** gás e sala elétrica com alarme local; portería; medidores individuais após G-DPA-MEDIDORES.
 
@@ -292,5 +292,107 @@ Debate de 15 papéis: **não realizado**.
 **Fase 4 (conforto e serviços):** piscina, salón e gimnasio, lixo, jardins, qualidade do ar.
 
 **Futuro:** elevadores (M66) e integração com agentes (M64) depois de dados medidos.
+
+## 16. Áreas comuns prioritárias, hardware próprio e integração de terceiros (adendo 2026-12-10)
+
+Pedido de Julio: aprofundar piscina e demais amenidades, reservatório de água, elevadores, acesso restrito, com hardware próprio em ESP32 e Arduino e integração com hardware proprietário de fornecedores.
+
+### 16.1 Áreas comuns prioritárias (detalhe)
+
+| Área | Sensores e atuadores de leitura | O que detecta | Alertas | Consumidores | Gate |
+| --- | --- | --- | --- | --- | --- |
+| **Piscina** | Temperatura da água; nível (ultrassônico ou pressão); pH; ORP ou cloro livre (com calibração); turbidez (opcional); fluxo e estado da bomba de filtragem; contato do portão; contador de ocupação por feixe | Qualidade da água fora de faixa; nível baixo (bomba seca); uso fora de horário; falha de filtragem | pH ou cloro fora de faixa; nível baixo; acesso fora de horário; bomba parada | M7 (reserva e horário real), M11, M21, M14 | G-SAFETY-LOCAL para bomba seca; normas sanitárias `[verificar]` |
+| **Reservatório de água** | Nível ultrassônico ou por pressão; vazão de entrada e de saída; cloro residual (opcional); turbidez (opcional); contato de tampa; bóia de transbordo; temperatura | Nível crítico; transbordo; perda por balanço de vazão (entrada menos saída, com janela noturna); tampa aberta | Nível crítico; transbordo; perda acima de limite; tampa aberta | M11 (preventiva e limpeza), M21, M13 (custo de água) | G-SAFETY-LOCAL para transbordo; qualidade da água para consumo `[verificar, Res. 2115/2007]` |
+| **Elevadores** (complementa M66) | Casa de máquinas: vibração, temperatura, corrente; cabina: contador de viagens agregado; ruído agregado (M66); estado de porta por contato (somente leitura) | Desgaste, superaquecimento, paradas anormais | Vibração ou corrente fora de faixa; falha de porta; parada presa | M11 (preventiva), M21 | Sensor **somente leitura**. Não toca a cadeia de segurança do elevador. Norma de ascensores `[verificar]` |
+| **Acesso restrito** (sala de máquinas, sala de bombas, cuarto eléctrico, depósito de gás, azotea, cuarto de basura, sala técnica) | Contato de porta com tempo de porta aberta; sensor de vibração contra arrombamento; leitura de evento de acesso do M3 (cartão ou teclado); gás e CO onde aplicável | Porta aberta por tempo excessivo; arrombamento; acesso sem registro; gás | Porta aberta; arrombamento; acesso fora de horário; gás | M3 (log), M21 (protocolo), M11 | G-SAFETY-LOCAL para gás. Identidade do acesso é dado já coberto por M3 (G-DPA-BIO para biometria) |
+| **Gimnasio e salón social** | Contador de ocupação; CO2; temperatura; ruído agregado (M66) | Lotação; ventilação; ruído | CO2 alto; lotação acima de limite | M7, M14, M15/M65 | G-DPA-SENSORES para ruído |
+
+Regras comuns das áreas comuns:
+- Sensor de amenidade nunca identifica quem usa. Ocupação é contagem por feixe ou por vaga.
+- Acesso fora de horário gera alerta, não sanção. Qualquer sanção passa por M25 com processo.
+- Atuação (bombear, fechar válvula, desligar bomba) não é automática. Fica para M11 com confirmação humana (D-M68-6).
+
+### 16.2 Hardware próprio (referências)
+
+Regra de arquitetura: **só ESP32 e outros microcontroladores com pilha TLS fazem nó de rede.** Arduino clássico baseado em AVR (Uno, Nano clássico, Mega) não tem TLS nem memória para isso. Serve somente como MCU de sensor atrás de um nó ESP32, via I2C, UART ou SPI. Arduino com ESP32 embutido (família Nano ESP32, ou equivalente) pode ser nó direto.
+
+| Referência | Base | Interfaces | Uso | Observações |
+| --- | --- | --- | --- | --- |
+| **GP-Node-A** | ESP32-S3 | Wi-Fi, BLE, 1-Wire, ADC, entradas digitais isoladas | Temperatura, nível simples, contato de porta, ambiente | Caixa IP54; alimentação 12 ou 24 V com regulador |
+| **GP-Node-B** | ESP32-S3 | RS-485 (Modbus RTU), transformadores de corrente, entradas isoladas, saída de relé para sinalização | Bombas, casa de máquinas, quadros elétricos | Trilho DIN; isolamento galvânico |
+| **GP-Node-C** | Arduino com ESP32 embutido ou ESP32-C3 | I2C para sensores, entradas de pulso | Contadores de vaga, feixes, medidores de pulso | Pequeno e barato |
+| **GP-Sensor-Mcu** | Arduino clássico (AVR) | I2C ou UART para ESP32 | Só leitura de sensor atrás de nó ESP32 | Nunca conecta à rede |
+| **GP-Gas-Gateway** | ESP32-S3 + relé + sirene local + bateria | Entrada do detector certificado, sirene, relé | Gás e CO com **detector certificado** | O detector é certificado; nosso nó só transmite e aciona sirene local `[verificar norma]` |
+
+Firmware de referência (ESP-IDF, com equivalente em Arduino para GP-Node-C):
+- Cliente MQTT com TLS (esp-mqtt sobre mbedTLS), reconexão com backoff e buffer local com limite de tamanho.
+- Credencial por dispositivo: chave privada gerada no dispositivo ou em elemento seguro dedicado (ex.: ATECC608 ou equivalente) `[verificar escolha, P8]`. A chave nunca sai do dispositivo.
+- Boot seguro (secure boot) e criptografia de flash habilitados por eFuse na produção. Versão e procedimento de eFuse `[verificar com a documentação do fabricante]`.
+- OTA com imagem assinada, partições A e B e rollback automático se o heartbeat falhar após atualização.
+- Watchdog, last will, heartbeat, telemetria em lote, carimbo de tempo por NTP ou sincronização via broker.
+- Log local sem dado pessoal; logs de erro enviados no heartbeat.
+
+### 16.3 Contrato de dispositivo (SDK e protocolo v1)
+
+Mensagem de telemetria (JSON ou CBOR, schema versionado):
+- `schema_version`, `seq` (contador monotônico por dispositivo), `ts` (UTC), `metric` (do catálogo), `value`, `unit`, `quality` (`good`, `uncertain`, `bad`).
+- Identidade vem da credencial, não do payload. Payload com campo de tenant ou de device é rejeitado.
+
+Tópicos (v1): `gp/{coproperty_id}/{device_id}/telemetry`, `/health`, `/alarm`, `/cmd` (assinado, somente leitura para o dispositivo), `/ota/manifest`.
+
+SDK de referência:
+- Componente ESP-IDF em C com as funções `gp_init`, `gp_publish_telemetry`, `gp_publish_alarm`, `gp_on_command` (comandos permitidos por lista branca), `gp_ota_check`.
+- Biblioteca Arduino-compatível para GP-Node-C com a mesma API.
+- Especificação de protocolo publicada como documento de contrato. Fornecedor terceiro pode implementar sem nosso SDK.
+
+### 16.4 Integração com hardware de terceiros
+
+Quatro padrões de integração, escolhidos por fornecedor:
+
+1. **MQTT nativo.** Dispositivo do fornecedor publica no broker com credencial emitida por nós. Preferido. Exige cumprir o contrato v1.
+2. **Webhook do fornecedor.** Nuvem do fornecedor envia eventos para nosso endpoint de ingestão. Assinatura HMAC por fornecedor. O tenant sai do registro de `vendor_device_id` → `device_id`, nunca do corpo.
+3. **Adaptador de API (pull).** Serviço próprio por fornecedor que consulta a API do fornecedor, com credenciais em cofre de segredos, rate limit e reconciliação. Cada adaptador é auditado.
+4. **Gateway de protocolo industrial.** Modbus TCP ou RTU, e BACnet/IP, por gateway de borda (nosso GP-Node-B ou caixa do fornecedor). O gateway traduz para MQTT com escopo de tenant. **Escrita via gateway desligada por padrão.** BACnet somente leitura até parecer de segurança.
+
+Cada adaptador declara capacidades: `read`, `write` (padrão desligado), classes de dado e retenção. Sem declaração, não entra.
+
+Checklist de fornecedor (pré-requisito de homologação):
+- TLS 1.2 ou superior; certificado por dispositivo ou por gateway; atualização de firmware assinada.
+- Política de retenção, lista de subprocessadores e local do armazenamento (transferência internacional, Ley 1581 `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`).
+- Homologação de rádio no país (Wi-Fi, BLE, LoRa) `[verificar com MinTIC/CRC]`.
+- Acordo de nível de serviço para disponibilidade e suporte.
+
+### 16.5 BOM e custos indicativos por kit
+
+Faixas em COP, sem cotação. Não incluem instalação, mão de obra, cabos longos e frete. Validar com 3 fornecedores antes de decidir. `[estimativa, validar]`.
+
+| Kit | Conteúdo principal | Faixa indicativa | Notas |
+| --- | --- | --- | --- |
+| Kit ponto de agua (GP-Node-A) | Nó ESP32-S3, sensor ultrassônico, sonda de temperatura, fonte, caixa IP54 | COP 250 mil a 450 mil | Ponto simples |
+| Kit bomba (GP-Node-B) | Nó com RS-485, 2 transformadores de corrente, entradas isoladas, DIN | COP 500 mil a 900 mil | Por bomba |
+| Kit reservatório | Ultrassônico, 2 sensores de vazão, pressão, bóia de transbordo, contato de tampa, cloro residual opcional | COP 1,5 milhão a 3 milhões | Cloro residual é o item mais caro |
+| Kit piscina | Sondas de pH e ORP ou cloro com amplificador, temperatura, nível, contato de portão, contador por feixe, kit de calibração | COP 1,2 milhão a 2,5 milhões | Calibração recorrente é custo de operação |
+| Kit acesso restrito | 2 contatos de porta, tamper, nó GP-Node-A, leitor do fornecedor (opcional) | COP 300 mil a 600 mil | Leitor é do M3 |
+| Kit gás | Detector certificado, sirene local, relé, GP-Gas-Gateway, bateria | COP 600 mil a 1,2 milhão | Detector certificado domina o custo |
+| Kit elevador (leitura) | Nó GP-Node-B, vibração, temperatura, corrente, contato de porta | COP 700 mil a 1,5 milhão por cabina | Só leitura |
+| Vaga de parqueadero | Sensor magnético ou ultrassônico por vaga, GP-Node-C por grupo | COP 80 mil a 200 mil por vaga | Sem placa |
+
+### 16.6 Decisões (adendo)
+
+| ID | Decisão | Motivo |
+| --- | --- | --- |
+| D-M68-12 | Arduino AVR nunca é nó de rede; só MCU de sensor atrás de ESP32 ou ESP32 com Arduino embutido. | Sem TLS no AVR. |
+| D-M68-13 | Gás usa detector certificado; nosso nó só transmite e aciona sirene local. | Segurança e normas. |
+| D-M68-14 | Elevadores: sensor somente leitura; nunca toca a cadeia de segurança. | Segurança de pessoas. |
+| D-M68-15 | Escrita via gateway desligada por padrão; BACnet somente leitura até parecer. | Risco operacional. |
+| D-M68-16 | Integração de terceiros em quatro padrões, com capacidades declaradas. | Escalar sem abrir o sistema. |
+| D-M68-17 | Chave privada do dispositivo nunca sai do dispositivo; elemento seguro preferido. | Identidade por tenant. |
+| D-M68-18 | Custos da seção 16.5 são faixas indicativas, não cotação. | Sem fornecedor ainda. |
+
+### 16.7 Perguntas abertas (adendo)
+
+- **P7 (técnica):** cloro residual e pH em piscina e reservatório exigem calibração frequente. Quem opera a calibração? Responsável: CTO e Operação, fase 1.
+- **P8 (técnica):** elemento seguro (ATECC608 ou equivalente) ou chave em flash cifrada para o GP-Node. Responsável: CTO, antes do protótipo.
+- **P9 (jurídica/normativa):** homologação de rádio, normas de gás, de piscina e de qualidade de água para consumo. `[PENDENTE-ASESOR]`.
 
 Estado: `documentado`. Não entra em desenvolvimento por agentes até o debate de 15 papéis e os pareceres.
