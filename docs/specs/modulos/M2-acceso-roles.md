@@ -32,7 +32,7 @@
 
 | Gate / ADR | Estado (fuente) | Impacto en M2 | Liberación |
 | --- | --- | --- | --- |
-| G-TENANT (RLS en dominio, test de fuga como merge blocker, prefijo tenant Redis/MQTT) | `en progreso` en [critico-consolidado.md:21](../../programa/critico-consolidado.md), `:80`, `:109`, `:127`. Conflicto: `abierto` en `:327`. Ver D-1 | Bloquea producción y E1+ | CTO + CEO (D-1) |
+| G-TENANT (RLS en dominio, test de fuga como merge blocker, prefijo tenant Redis/MQTT) | `cumplido` (CEO, 2026-12-10), ver [critico-consolidado.md:21](../../programa/critico-consolidado.md). PRs #101, #103, #104, #105, #106, #107, #108, #109 y #127 en `main`. CI verde en head `64a0dce` (API tests, Tenant RLS, MQTT cross-tenant, Contracts). Suite API en Postgres 16 como dueño no superusuario: 455 pass, 0 fail, 7 skip | Bloquea producción y E1+ | CTO + CEO (D-1) |
 | G-STAGING | `decidido` (definição, 2026-12-10; provisionamento é tarefa PLAT-7 a PLAT-10) en [critico-consolidado.md:26](../../programa/critico-consolidado.md), `:81`, `:128` | Bloquea E0 con datos reales | CTO |
 | G-PLATFORM-ADMIN | `abierto` en [critico-consolidado.md:63](../../programa/critico-consolidado.md); detalle en [gates/cluster-plataforma.md](../../programa/gates/cluster-plataforma.md) | Bloquea roles L0 y `/v1/platform/*` | CEO (D-4) |
 | G-COMPLIANCE-AUDIT | `en progreso` en [critico-consolidado.md:79](../../programa/critico-consolidado.md) | Bloquea trilha de auditoría de acceso | CSO + Legal |
@@ -267,7 +267,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 
 | ID | Épica | Entrega | Dependencia de gate | Estado |
 | --- | --- | --- | --- | --- |
-| M2-1 | E0 | Correr `tenant-rls.test.ts` en CI con Postgres y `TEST_DATABASE_URL` como blocker | G-TENANT | pendiente (job existe, `ci.yml:63-99`) |
+| M2-1 | E0 | Correr `tenant-rls.test.ts` en CI con Postgres y `TEST_DATABASE_URL` como blocker | G-TENANT | hecho: job `tenant-rls` en CI como dueño no superusuario (PR #127) |
 | M2-2 | E0 | Reemplazar `dev-store.ts` por memberships reales en dev/staging | G-STAGING | pendiente |
 | M2-3 | E0 | Verificación de e-mail (`auth.ts`). Implementado en `59e4c37`. Falta adaptador de proveedor; sin él, producción no inicia. | D-3 (CTO: proveedor) | parcial |
 | M2-4 | E0 | Documentar y probar mapa P-* → roles | G-TENANT, D-5 | documentado (CPO, [DC-1](../../programa/decisoes-cpo-2026-12-09.md)); prueba pendiente |
