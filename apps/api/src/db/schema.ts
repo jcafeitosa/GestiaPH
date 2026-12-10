@@ -975,11 +975,24 @@ export const sacTicket = pgTable(
     tier: text("tier").notNull(),
     subject: text("subject").notNull(),
     status: text("status").notNull(),
+    priority: text("priority"),
+    requesterUserId: text("requester_user_id"),
+    assigneeUserId: text("assignee_user_id"),
+    openedAt: timestamp("opened_at", { withTimezone: true }).defaultNow().notNull(),
+    firstResponseDueAt: timestamp("first_response_due_at", { withTimezone: true }),
+    resolutionDueAt: timestamp("resolution_due_at", { withTimezone: true }),
+    firstRespondedAt: timestamp("first_responded_at", { withTimezone: true }),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
   },
   (t) => [
     primaryKey({ columns: [t.copropertyId, t.id] }),
     check("sac_ticket_tier_check", sql`${t.tier} in ('L2')`),
-    check("sac_ticket_status_check", sql`${t.status} in ('open', 'escalated')`),
+    check(
+      "sac_ticket_status_check",
+      sql`${t.status} in ('nuevo', 'en_proceso', 'pendiente_cliente', 'escalado', 'resuelto', 'cerrado')`,
+    ),
+    check("sac_ticket_priority_check", sql`${t.priority} is null or ${t.priority} in ('P1', 'P2', 'P3', 'P4')`),
     copropertyIsolation("sac_ticket_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -1093,5 +1106,31 @@ export const wifiCredential = pgTable(
     check("wifi_credential_username_check", sql`${t.username} ~ '^[a-z0-9._-]{3,32}$'`),
     check("wifi_credential_hash_check", sql`char_length(${t.passwordHash}) between 20 and 200`),
     copropertyIsolation("wifi_credential_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M33 SAC: append-only history of one ticket (migration 0087). The trigger rejects UPDATE and DELETE for every role.
+export const sacTicketEvent = pgTable(
+  "sac_ticket_event",
+  {
+    seq: bigint("seq", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    ticketId: text("ticket_id").notNull(),
+    action: text("action").notNull(),
+    fromStatus: text("from_status"),
+    toStatus: text("to_status"),
+    actorUserId: text("actor_user_id").notNull(),
+    payload: jsonb("payload").notNull().default(sql`'{}'::jsonb`),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "sac_ticket_event_ticket_fk",
+      columns: [t.copropertyId, t.ticketId],
+      foreignColumns: [sacTicket.copropertyId, sacTicket.id],
+    }).onDelete("restrict"),
+    index("sac_ticket_event_ticket_idx").on(t.copropertyId, t.ticketId, t.seq),
+    check("sac_ticket_event_action_check", sql`${t.action} in ('open', 'status', 'assign', 'comment')`),
+    copropertyIsolation("sac_ticket_event_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();

@@ -1,10 +1,7 @@
 // M33 SAC tickets against Postgres: role checks on the routes, tenant isolation (RN-1) and the L2-only tier rule.
-// Rows are seeded with the owner connection (ownerTx), as the isolation test does. The insert path needs INSERT on
-// sac_ticket for gestiaph_app, which migration 0013 does not grant: those tests skip until the grant exists.
+// Rows are seeded with the owner connection (ownerTx), as the isolation test does. Writes go through gestiaph_app (0087).
 import { beforeEach, describe, expect, test } from "bun:test";
-import { sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
-import { db } from "../../db/client.ts";
 import { sacTicket } from "../../db/schema.ts";
 import {
   DEV_COPROPERTY_A,
@@ -15,23 +12,10 @@ import {
   DEV_USER_ETA,
   DEV_USER_ZETA,
 } from "../../tenant/dev-store.ts";
-import { RLS_APP_ROLE } from "../../tenant/rls.ts";
 import { ownerTx } from "../../tenant/owner-write.ts";
 import { createSacTicket, getSacTicket, listSacTickets, resetOperationsFixtures } from "./store.ts";
 import { Role } from "../../auth/roles.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-
-const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
-
-async function hasInsertGrant(): Promise<boolean> {
-  const rows = (await db.execute(
-    sql`select has_table_privilege(${RLS_APP_ROLE}, 'sac_ticket', 'INSERT') as ok`,
-  )) as unknown as Array<{ ok: boolean }>;
-  return rows[0]?.ok === true;
-}
-
-// Top-level await: the insert tests are skipped, not failed, while the grant is missing (known gap, see report).
-const CAN_INSERT_SAC = DB_TESTS && (await hasInsertGrant());
 
 const ctxFor = (copropertyId: string, userId = DEV_USER_ALPHA): TenantContext => ({
   userId,
@@ -44,11 +28,11 @@ const ctxB = ctxFor(DEV_COPROPERTY_B);
 
 async function seedTicketUnderA(id: string): Promise<void> {
   await ownerTx(DEV_COPROPERTY_A, (tx) =>
-    tx.insert(sacTicket).values({ id, copropertyId: DEV_COPROPERTY_A, tier: "L2", subject: "Ruido nocturno", status: "open" }),
+    tx.insert(sacTicket).values({ id, copropertyId: DEV_COPROPERTY_A, tier: "L2", subject: "Ruido nocturno", status: "nuevo" }),
   );
 }
 
-describe.skipIf(!DB_TESTS)("M33 SAC tickets: store reads under tenant isolation", () => {
+describe("M33 SAC tickets: store reads under tenant isolation", () => {
   beforeEach(resetOperationsFixtures);
 
   test("a ticket of coproperty A is readable by id under A and null under B (RN-1)", async () => {
@@ -64,7 +48,7 @@ describe.skipIf(!DB_TESTS)("M33 SAC tickets: store reads under tenant isolation"
   });
 });
 
-describe.skipIf(!DB_TESTS)("M33 SAC routes: role checks and tenant scope", () => {
+describe("M33 SAC routes: role checks and tenant scope", () => {
   const app = createApp();
   const get = (path: string, headers: Record<string, string>) =>
     app.handle(new Request(`http://localhost${path}`, { method: "GET", headers }));
@@ -130,7 +114,7 @@ describe.skipIf(!DB_TESTS)("M33 SAC routes: role checks and tenant scope", () =>
   });
 });
 
-describe.skipIf(!CAN_INSERT_SAC)("M33 SAC create (needs INSERT on sac_ticket, see report)", () => {
+describe("M33 SAC create: the tier comes from the actor and the row is written under RLS", () => {
   const app = createApp();
 
   beforeEach(resetOperationsFixtures);
@@ -150,7 +134,7 @@ describe.skipIf(!CAN_INSERT_SAC)("M33 SAC create (needs INSERT on sac_ticket, se
     expect(res.status).toBe(201);
     const { ticket } = (await res.json()) as { ticket: { id: string; tier: string; status: string } };
     expect(ticket.tier).toBe("L2");
-    expect(ticket.status).toBe("open");
+    expect(ticket.status).toBe("nuevo");
     expect((await getSacTicket(ctxA, ticket.id))?.subject).toBe("Demora en respuesta");
   });
 

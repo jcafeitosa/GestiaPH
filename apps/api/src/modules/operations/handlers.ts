@@ -11,9 +11,13 @@ import {
   createPqrs,
   getPqrs,
   createReservation,
+  addSacTicketComment,
+  assignSacTicket,
+  changeSacTicketStatus,
   createSacTicket,
   createSecurityIncident,
   getSacTicket,
+  listSacTicketEvents,
   transitionReservation,
   listCommonAreas,
   listObligations,
@@ -32,7 +36,7 @@ import {
   suggestsWorkOrderFromSubject,
 } from "./routing.ts";
 import { isPqrsStatus } from "./pqrs-status.ts";
-import { canViewTier, openTierFor } from "./sac-policy.ts";
+import { canAssignInTier, canViewTier, openTierFor, SAC_STATUSES, type SacStatus } from "./sac-policy.ts";
 
 // Read (list and read-one) is limited to roles that handle or oversee every case of the coproperty.
 // Residente and copropietario are left out on purpose (spec M5 C-1): the pqrs table has no requester
@@ -570,7 +574,7 @@ export async function handleGetSacTicket(request: Request, id: string): Promise<
 
   const row = await getSacTicket(ctxOrErr, id);
   if (!row) return sacTicketNotFound();
-  return Response.json({ ticket: row });
+  return Response.json({ ticket: row, events: await listSacTicketEvents(ctxOrErr, id) });
 }
 
 /** RN-1 / US-1 / US-2: a residente or admin_ph opens an L2 ticket. The tier comes from the actor, never from the body. */
@@ -607,6 +611,100 @@ export async function handleCreateSacTicket(request: Request): Promise<Response>
 
   const row = await createSacTicket(ctxOrErr, subject);
   return Response.json({ ticket: row }, { status: 201 });
+}
+
+/** Parses a JSON object body; answers the es-CO 400 otherwise. */
+async function readJsonObject(request: Request): Promise<Record<string, unknown> | Response> {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ error: "invalid_json", message: "Cuerpo JSON inválido." }, { status: 400 });
+  }
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return Response.json({ error: "invalid_payload", message: "Cuerpo JSON inválido." }, { status: 400 });
+  }
+  return body as Record<string, unknown>;
+}
+
+/** Status, assign and comment are agent actions (sac-policy canAssignInTier at L2). Requester moves wait for own-ticket reads. */
+function sacChangeConflict(code: string): Response {
+  if (code === "ticket_closed") {
+    return Response.json({ error: "ticket_closed", message: "El ticket está cerrado." }, { status: 409 });
+  }
+  return Response.json(
+    { error: "invalid_transition", message: "La transición de estado no está permitida." },
+    { status: 409 },
+  );
+}
+
+/** PATCH /v1/sac/tickets/:id/status. Body { status }. Edges come from sac-policy checkSacTransition. */
+export async function handleChangeSacStatus(request: Request, id: string): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!canAssignInTier(ctxOrErr.roles, "L2")) return errorResponse("forbiddenRole");
+
+  const body = await readJsonObject(request);
+  if (body instanceof Response) return body;
+  const status = body.status;
+  if (typeof status !== "string" || !(SAC_STATUSES as readonly string[]).includes(status)) {
+    return Response.json({ error: "invalid_status", message: "Estado de ticket no válido." }, { status: 400 });
+  }
+
+  const result = await changeSacTicketStatus(ctxOrErr, id, status as SacStatus);
+  if (!result.ok) {
+    if (result.code === "not_found") return sacTicketNotFound();
+    return sacChangeConflict(result.code);
+  }
+  return Response.json({ ticket: result.ticket });
+}
+
+/** POST /v1/sac/tickets/:id/assign. Body { assignee_user_id }. The assignee is not checked against memberships yet (report). */
+export async function handleAssignSacTicket(request: Request, id: string): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!canAssignInTier(ctxOrErr.roles, "L2")) return errorResponse("forbiddenRole");
+
+  const body = await readJsonObject(request);
+  if (body instanceof Response) return body;
+  const assignee = typeof body.assignee_user_id === "string" ? body.assignee_user_id.trim() : "";
+  if (assignee.length < 1 || assignee.length > 128) {
+    return Response.json(
+      { error: "invalid_assignee", message: "El responsable no es válido." },
+      { status: 400 },
+    );
+  }
+
+  const result = await assignSacTicket(ctxOrErr, id, assignee);
+  if (!result.ok) {
+    if (result.code === "not_found") return sacTicketNotFound();
+    return sacChangeConflict(result.code);
+  }
+  return Response.json({ ticket: result.ticket });
+}
+
+/** POST /v1/sac/tickets/:id/comments. Body { body }, 1 to 2000 characters after trimming. */
+export async function handleCommentSacTicket(request: Request, id: string): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!canAssignInTier(ctxOrErr.roles, "L2")) return errorResponse("forbiddenRole");
+
+  const parsed = await readJsonObject(request);
+  if (parsed instanceof Response) return parsed;
+  const text = typeof parsed.body === "string" ? parsed.body.trim() : "";
+  if (text.length < 1 || text.length > 2000) {
+    return Response.json(
+      { error: "invalid_comment", message: "El comentario debe tener entre 1 y 2000 caracteres." },
+      { status: 400 },
+    );
+  }
+
+  const result = await addSacTicketComment(ctxOrErr, id, text);
+  if (!result.ok) {
+    if (result.code === "not_found") return sacTicketNotFound();
+    return sacChangeConflict(result.code);
+  }
+  return Response.json({ event: result.event }, { status: 201 });
 }
 
 export async function handleListVisitors(

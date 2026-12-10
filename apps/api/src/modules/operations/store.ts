@@ -8,6 +8,7 @@ import {
   pqrs,
   reservation,
   sacTicket,
+  sacTicketEvent,
   securityIncident,
   visitorLog,
   workTask,
@@ -16,6 +17,7 @@ import { DEV_COPROPERTY_A, DEV_COPROPERTY_B } from "../../tenant/dev-store.ts";
 import { enterOwnerTenantScope, withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { canTransitionPqrs, type PqrsStatus } from "./pqrs-status.ts";
+import { checkSacTransition, type SacStatus } from "./sac-policy.ts";
 import {
   checkActiveLimit,
   checkAnticipation,
@@ -92,7 +94,26 @@ export type SacTicket = {
   copropertyId: string;
   tier: "L2";
   subject: string;
-  status: "open" | "escalated";
+  status: SacStatus;
+  priority: string | null;
+  requester_user_id: string | null;
+  assignee_user_id: string | null;
+  opened_at: string;
+  first_response_due_at: string | null;
+  resolution_due_at: string | null;
+  first_responded_at: string | null;
+  resolved_at: string | null;
+  closed_at: string | null;
+};
+
+export type SacTicketEvent = {
+  seq: number;
+  action: "open" | "status" | "assign" | "comment";
+  from_status: string | null;
+  to_status: string | null;
+  actor_user_id: string;
+  payload: Record<string, unknown>;
+  created_at: string;
 };
 
 export type VisitorLog = {
@@ -217,7 +238,28 @@ function toSacTicket(row: typeof sacTicket.$inferSelect): SacTicket {
     copropertyId: row.copropertyId,
     tier: row.tier as SacTicket["tier"],
     subject: row.subject,
-    status: row.status as SacTicket["status"],
+    status: row.status as SacStatus,
+    priority: row.priority,
+    requester_user_id: row.requesterUserId,
+    assignee_user_id: row.assigneeUserId,
+    opened_at: iso(row.openedAt),
+    first_response_due_at: row.firstResponseDueAt ? iso(row.firstResponseDueAt) : null,
+    resolution_due_at: row.resolutionDueAt ? iso(row.resolutionDueAt) : null,
+    first_responded_at: row.firstRespondedAt ? iso(row.firstRespondedAt) : null,
+    resolved_at: row.resolvedAt ? iso(row.resolvedAt) : null,
+    closed_at: row.closedAt ? iso(row.closedAt) : null,
+  };
+}
+
+function toSacTicketEvent(row: typeof sacTicketEvent.$inferSelect): SacTicketEvent {
+  return {
+    seq: row.seq,
+    action: row.action as SacTicketEvent["action"],
+    from_status: row.fromStatus,
+    to_status: row.toStatus,
+    actor_user_id: row.actorUserId,
+    payload: row.payload as Record<string, unknown>,
+    created_at: iso(row.createdAt),
   };
 }
 
@@ -536,18 +578,157 @@ export function getSacTicket(ctx: TenantContext, id: string): Promise<SacTicket 
   });
 }
 
+/** The append-only history of one ticket, oldest first. Empty for another coproperty's ticket (RLS). */
+export function listSacTicketEvents(ctx: TenantContext, ticketId: string): Promise<SacTicketEvent[]> {
+  return withTenantContext(ctx, async (tx) =>
+    (
+      await tx
+        .select()
+        .from(sacTicketEvent)
+        .where(and(eq(sacTicketEvent.copropertyId, ctx.copropertyId), eq(sacTicketEvent.ticketId, ticketId)))
+        .orderBy(sacTicketEvent.seq)
+    ).map(toSacTicketEvent),
+  );
+}
+
 /**
- * Opens an L2 ticket in status open, the only tier and status the sac_ticket CHECK accepts today.
- * Needs INSERT on sac_ticket for gestiaph_app, which migration 0013 does not grant (see the report).
+ * Opens an L2 ticket in status nuevo, requested by the actor, and writes the `open` event in the same transaction.
+ * The tier is fixed to L2 here; the route decides who may open (openTierFor).
  */
 export function createSacTicket(ctx: TenantContext, subject: string): Promise<SacTicket> {
   return withTenantContext(ctx, async (tx) => {
     const [row] = await tx
       .insert(sacTicket)
-      .values({ id: `sac-${randomUUID()}`, copropertyId: ctx.copropertyId, tier: "L2", subject: subject.trim(), status: "open" })
+      .values({
+        id: `sac-${randomUUID()}`,
+        copropertyId: ctx.copropertyId,
+        tier: "L2",
+        subject: subject.trim(),
+        status: "nuevo",
+        requesterUserId: ctx.userId,
+      })
       .returning();
     if (!row) throw new Error("insert returned no row");
+    await tx.insert(sacTicketEvent).values({
+      copropertyId: ctx.copropertyId,
+      ticketId: row.id,
+      action: "open",
+      toStatus: "nuevo",
+      actorUserId: ctx.userId,
+    });
     return toSacTicket(row);
+  });
+}
+
+export type SacTicketChangeResult =
+  | { ok: true; ticket: SacTicket }
+  | { ok: false; code: "not_found" }
+  | { ok: false; code: "invalid_transition"; from: SacStatus }
+  | { ok: false; code: "ticket_closed" };
+
+/**
+ * Moves a ticket to `toStatus` as an agent (sac-policy checkSacTransition). Locks the row, checks the edge, updates the
+ * status and the timestamps it drives, and appends one `status` event, all in one transaction.
+ */
+export function changeSacTicketStatus(ctx: TenantContext, id: string, toStatus: SacStatus): Promise<SacTicketChangeResult> {
+  return withTenantContext(ctx, async (tx): Promise<SacTicketChangeResult> => {
+    const [current] = await tx
+      .select()
+      .from(sacTicket)
+      .where(and(eq(sacTicket.copropertyId, ctx.copropertyId), eq(sacTicket.id, id)))
+      .for("update");
+    if (!current) return { ok: false, code: "not_found" };
+    const from = current.status as SacStatus;
+    const check = checkSacTransition(from, toStatus, "agent");
+    if (!check.ok) return { ok: false, code: "invalid_transition", from };
+    const now = new Date();
+    const [row] = await tx
+      .update(sacTicket)
+      .set({
+        status: toStatus,
+        firstRespondedAt: current.firstRespondedAt ?? now,
+        resolvedAt: toStatus === "resuelto" ? now : current.resolvedAt,
+        closedAt: toStatus === "cerrado" ? now : current.closedAt,
+      })
+      .where(and(eq(sacTicket.copropertyId, ctx.copropertyId), eq(sacTicket.id, id)))
+      .returning();
+    if (!row) throw new Error("update returned no row");
+    await tx.insert(sacTicketEvent).values({
+      copropertyId: ctx.copropertyId,
+      ticketId: id,
+      action: "status",
+      fromStatus: from,
+      toStatus,
+      actorUserId: ctx.userId,
+    });
+    return { ok: true, ticket: toSacTicket(row) };
+  });
+}
+
+/** Sets the assignee of an open ticket and appends an `assign` event. A closed ticket is not reassigned. */
+export function assignSacTicket(
+  ctx: TenantContext,
+  id: string,
+  assigneeUserId: string,
+): Promise<SacTicketChangeResult> {
+  return withTenantContext(ctx, async (tx): Promise<SacTicketChangeResult> => {
+    const [current] = await tx
+      .select()
+      .from(sacTicket)
+      .where(and(eq(sacTicket.copropertyId, ctx.copropertyId), eq(sacTicket.id, id)))
+      .for("update");
+    if (!current) return { ok: false, code: "not_found" };
+    if (current.status === "cerrado") return { ok: false, code: "ticket_closed" };
+    const [row] = await tx
+      .update(sacTicket)
+      .set({ assigneeUserId })
+      .where(and(eq(sacTicket.copropertyId, ctx.copropertyId), eq(sacTicket.id, id)))
+      .returning();
+    if (!row) throw new Error("update returned no row");
+    await tx.insert(sacTicketEvent).values({
+      copropertyId: ctx.copropertyId,
+      ticketId: id,
+      action: "assign",
+      actorUserId: ctx.userId,
+      payload: { assignee_user_id: assigneeUserId },
+    });
+    return { ok: true, ticket: toSacTicket(row) };
+  });
+}
+
+export type SacCommentResult =
+  | { ok: true; event: SacTicketEvent }
+  | { ok: false; code: "not_found" }
+  | { ok: false; code: "ticket_closed" };
+
+/** Appends a `comment` event with the body. An agent comment counts as the first response when none is recorded yet. */
+export function addSacTicketComment(ctx: TenantContext, id: string, body: string): Promise<SacCommentResult> {
+  return withTenantContext(ctx, async (tx): Promise<SacCommentResult> => {
+    const [current] = await tx
+      .select()
+      .from(sacTicket)
+      .where(and(eq(sacTicket.copropertyId, ctx.copropertyId), eq(sacTicket.id, id)))
+      .for("update");
+    if (!current) return { ok: false, code: "not_found" };
+    if (current.status === "cerrado") return { ok: false, code: "ticket_closed" };
+    if (!current.firstRespondedAt) {
+      await tx
+        .update(sacTicket)
+        .set({ firstRespondedAt: new Date() })
+        .where(and(eq(sacTicket.copropertyId, ctx.copropertyId), eq(sacTicket.id, id)));
+    }
+    const [row] = await tx
+      .insert(sacTicketEvent)
+      .values({
+        copropertyId: ctx.copropertyId,
+        ticketId: id,
+        action: "comment",
+        actorUserId: ctx.userId,
+        payload: { body },
+      })
+      .returning();
+    if (!row) throw new Error("insert returned no row");
+    return { ok: true, event: toSacTicketEvent(row) };
   });
 }
 
@@ -644,7 +825,7 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string): Pr
     .onConflictDoNothing();
   await tx
     .insert(sacTicket)
-    .values({ id: "sac-001", copropertyId, tier: "L2", subject: "Demora en respuesta PQRS", status: "open" })
+    .values({ id: "sac-001", copropertyId, tier: "L2", subject: "Demora en respuesta PQRS", status: "nuevo" })
     .onConflictDoNothing();
   await tx
     .insert(visitorLog)
@@ -667,19 +848,33 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string): Pr
 }
 
 /**
+ * Dev and test only. sac_ticket_event is append-only (migration 0087 trigger), so the reset clears it with triggers off
+ * for this transaction only (session_replication_role, superuser connection). Events go first: they reference the tickets.
+ */
+async function clearSacTicketsOf(tx: DbTx, copropertyId: string): Promise<void> {
+  await enterOwnerTenantScope(tx, copropertyId);
+  await tx.execute(sql`set local session_replication_role = replica`);
+  await tx.delete(sacTicketEvent).where(eq(sacTicketEvent.copropertyId, copropertyId));
+  await tx.execute(sql`set local session_replication_role = origin`);
+  await tx.delete(sacTicket).where(eq(sacTicket.copropertyId, copropertyId));
+}
+
+/**
  * Dev and test only: deletes the operations rows of the dev coproperty (and the PQRS rows of the second one), restarts the generated-id
  * sequences, and seeds the fixture rows again.
  */
 export async function resetOperationsFixtures(): Promise<void> {
   await db.transaction(async (tx) => {
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
-    for (const table of [reservation, commonArea, pqrs, workTask, securityIncident, obligation, sacTicket, visitorLog, parcel]) {
+    for (const table of [reservation, commonArea, pqrs, workTask, securityIncident, obligation, visitorLog, parcel]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
     }
+    await clearSacTicketsOf(tx, DEV_COPROPERTY_A);
     // pqrs_id_seq is shared by every coproperty and restarts below, so PQRS rows that tests create in the second dev
     // coproperty are cleared too; otherwise a restarted id collides with them on (coproperty_id, id).
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_B);
     await tx.delete(pqrs).where(eq(pqrs.copropertyId, DEV_COPROPERTY_B));
+    await clearSacTicketsOf(tx, DEV_COPROPERTY_B);
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
     for (const seq of ["pqrs_id_seq", "reservation_id_seq", "security_incident_id_seq"]) {
       await tx.execute(sql`select setval(${seq}::regclass, 2, false)`);

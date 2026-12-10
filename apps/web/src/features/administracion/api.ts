@@ -23,7 +23,7 @@ export interface SacTicket {
   copropertyId: string;
   tier: "L2";
   subject: string;
-  status: "open" | "escalated";
+  status: "nuevo" | "en_proceso" | "pendiente_cliente" | "escalado" | "resuelto" | "cerrado";
 }
 
 export interface Invitation {
