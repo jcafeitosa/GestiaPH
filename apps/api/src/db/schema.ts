@@ -304,6 +304,27 @@ export const recordingConsents = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * Walkie-talkie channels per coproperty (M65 slice 10). Defaults are inserted on first use; admins add more. Each row's id
+ * is the channel id in the room name, so a channel from another coproperty never resolves (RLS).
+ */
+export const walkieChannels = pgTable(
+  "walkie_channel",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull(),
+    displayName: text("display_name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("walkie_channel_slug_unique").on(t.copropertyId, t.slug),
+    copropertyIsolation("walkie_channel_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
 export const unitMemberships = pgTable(
   "unit_membership",
   {
