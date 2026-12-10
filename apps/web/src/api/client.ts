@@ -102,6 +102,10 @@ export function apiPatch<T = unknown>(path: string, body?: unknown, options?: Ca
   );
 }
 
+export function apiDelete<T = unknown>(path: string, options?: CallOptions): Promise<T> {
+  return request<T>(path, { method: "DELETE" }, options);
+}
+
 export function apiPostText<T = unknown>(path: string, text: string, contentType: string, options?: CallOptions): Promise<T> {
   return request<T>(path, { method: "POST", headers: { "content-type": contentType }, body: text }, options);
 }
