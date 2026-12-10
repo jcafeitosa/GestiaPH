@@ -70,7 +70,7 @@ Regra RLS: em modo A, a equipe L1 vê `coproperty_id` apenas com `legal_service_
 ## 4. Histórias e regras
 
 - US-1: Como admin PH, crio um expediente por tipo, com radicado interno, partes e cuantía.
-  - RN-1: `radicado` é único por `coproperty_id` e gerado pelo servidor. Atenção: `radicado` já é status de incidente de segurança em `apps/api/src/modules/domain/dev-fixtures.ts:93` e `packages/contracts/src/security.ts:10` (D-7).
+  - RN-1: `radicado` é único por `coproperty_id` e gerado pelo servidor. Atenção: `radicado` já é status de incidente de segurança em `apps/api/src/modules/domain/dev-fixtures.ts` e `packages/contracts/src/security.ts:10` (D-7).
   - RN-2: `cobro_cartera_judicial` exige `judicial_authorization` com `acta_id` aprovada (seção 6). Sem acta, status `judicial` é recusado.
 - US-2: Como director L1 ou admin PH, registro plazos e recebo alertas.
   - RN-3: alertas nas ventanas `[90, 60, 30]` dias (valor de produto, D-8); cada par (`legal_deadline`, ventana) gera no máximo um alerta.
@@ -170,9 +170,9 @@ Não funcional:
 ## 9. Estado real no repo (evidência)
 
 Verificado por leitura e grep em `/tmp/wt-gates`:
-- `apps/api/src/modules/domain/dev-fixtures.ts:37`: enum `area` com `"LEGAL"`. Fixture em memória, sem expediente.
-- `apps/api/src/modules/domain/dev-fixtures.ts:34-38` e `:164-190`: `ObligationRecord` e obrigações de exemplo (fixture). Obrigação `Informe exógena DIAN` em `:186-188` (`area: "DIAN"`).
-- `apps/api/src/modules/domain/dev-fixtures.ts:93` e `:485`; `packages/contracts/src/security.ts:10`: `radicado` como status de `SecurityIncident` (M21). Não é expediente jurídico (D-7).
+- `apps/api/src/modules/domain/dev-fixtures.ts`: enum `area` com `"LEGAL"`. Fixture em memória, sem expediente.
+- `apps/api/src/modules/domain/dev-fixtures.ts` e `:164-190`: `ObligationRecord` e obrigações de exemplo (fixture). Obrigação `Informe exógena DIAN` em `:186-188` (`area: "DIAN"`).
+- `apps/api/src/modules/domain/dev-fixtures.ts` e `:485`; `packages/contracts/src/security.ts:10`: `radicado` como status de `SecurityIncident` (M21). Não é expediente jurídico (D-7).
 - `apps/api/src/auth/roles.ts:6-19`: 13 roles; nenhum jurídico.
 - `apps/api/src/db/schema.ts`: sem tabela jurídica. Único match de `legal` é `legal_name` (`schema.ts`), campo de razão social, não é M22.
 - `apps/api/db/migrations/`: sem tabela ou coluna jurídica; sem `country_code` nem `jurisdiction_rule`.

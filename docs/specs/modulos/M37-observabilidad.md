@@ -93,7 +93,7 @@ Planejado:
 
 Escrita de `dashboard_event` é append. Nenhum campo de nome, documento, telefone ou e-mail (RN-4). Métrica não tem dado de tenant.
 
-Fixture com PII (estado atual, a remover): `visitor_name` em `apps/api/src/modules/domain/dev-fixtures.ts:112` (tipo) e valor `"Carlos Méndez"` em `:284`. Não pode alimentar dashboard nem log.
+Fixture com PII (estado atual, a remover): `visitor_name` em `apps/api/src/modules/domain/dev-fixtures.ts` (tipo) e valor `"Carlos Méndez"` em `:284`. Não pode alimentar dashboard nem log.
 
 ## 6. API
 
@@ -148,7 +148,7 @@ Observabilidade técnica não é evento de negócio: métricas são amostras de 
 - `apps/api/src/app.ts:124`: `GET /v1/council/dashboard-summary` (fixture do M14).
 - `apps/api/package.json`: sem dependência de OpenTelemetry. `apps/api/src`: sem referência a `opentelemetry` (busca vazia). Nenhum ADR de OTel em `docs/architecture/adr/`.
 - `apps/api/src/modules/council/handlers.ts:19-33`: `hasCouncilShellAccess` (RBAC do shell do consejo; não de observabilidade).
-- `apps/api/src/modules/domain/dev-fixtures.ts:112` e `:284`: `visitor_name` (PII em fixture).
+- `apps/api/src/modules/domain/dev-fixtures.ts` e `:284`: `visitor_name` (PII em fixture).
 - Não existe: `dashboard_event`, `retention_policy`, `metric_sample`, nenhum shell listado na seção 6, nenhum `trace_id` em log.
 
 Estado de evidência: `spec-only`.

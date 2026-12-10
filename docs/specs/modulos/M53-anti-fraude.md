@@ -382,7 +382,7 @@ Evidência `spec-only`: nenhum controle de M53 implementado.
 | Migração de RLS de domínio | `apps/api/db/migrations/0001_tenant_rls.sql` (mapa §5, `:250`) | sem tabela de domínio |
 | Papéis | `apps/api/src/auth/roles.ts:6-20` | `real` (sem role de agente; sem `purchasing`, `auditor`) |
 | Tabelas de domínio | `apps/api/src/db/schema.ts` (3 tabelas; sem `audit_log`) | `spec-only` para M53 |
-| Aprovação | `apps/api/src/modules/domain/dev-fixtures.ts:7-18` (`ApprovalRecord` fixture; sem uso real) | `fixture` |
+| Aprovação | `apps/api/src/modules/domain/dev-fixtures.ts` (`ApprovalRecord` fixture; sem uso real) | `fixture` |
 | Gate de agente | `critico-consolidado.md:74` (G-AGENT-OPS) | `en progreso` |
 | Trilha de agente | `critico-consolidado.md:36` (G-AGENT-OS) | `abierto` |
 | CI de fuga de tenant | `.github/workflows/ci.yml:63` (`tenant-rls`) | `parcial` (job existe; teste de domínio não) |

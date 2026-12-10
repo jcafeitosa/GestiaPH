@@ -6,7 +6,7 @@ Jurisdição aplicável: `CO`. Ver "## Jurisdição (multi-país)".
 
 Evidência verificada:
 - `grep -rln "googleapis\|google-auth\|gmail\|accounts.google" apps packages` (sem `node_modules`) retorna vazio.
-- Rotas `/director/google` e `/admin/google` não existem: `apps/web/src/App.tsx:57-71`.
+- Rotas `/director/google` e `/admin/google` não existem: `apps/web/src/App.tsx`.
 - Sem tabela Google em `apps/api/src/db/schema.ts` (só `managementCompanies`, `coproperties`, `memberships`).
 - Sem role de Google em `apps/api/src/auth/roles.ts:6-19`.
 
@@ -140,7 +140,7 @@ Sem token, sem conteúdo de e-mail e sem nome de remetente no payload.
 
 - Existe: documentação (`docs/product/modulo-google-workspace-conjunto.md`, `docs/engineering/integracion-google-workspace.md`, `docs/programa/wireframes-texto-m38-google-workspace.md`, ADR-006, ADR-018).
 - Não existe: código de OAuth, SDK do Google, rota, tabela, contrato `packages/contracts/src/` para Google, tela `/director/google` ou `/admin/google`.
-- Existe no repo, sem relação com Google: `apps/web/src/App.tsx:57-71` (rotas de shell, sem Google); `apps/api/src/tenant/guard.ts` (`X-Coproperty-Id`).
+- Existe no repo, sem relação com Google: `apps/web/src/App.tsx` (rotas de shell, sem Google); `apps/api/src/tenant/guard.ts` (`X-Coproperty-Id`).
 - Fixture: nenhuma.
 
 ## 10. Testes

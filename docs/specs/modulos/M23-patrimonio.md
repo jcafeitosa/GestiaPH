@@ -207,7 +207,7 @@ Consumidores escriben solo en sus tablas y en `processed_event`; dedupe por `eve
 | Contrato de activo | `packages/contracts/src/`: sin schema de activos | ausente |
 | Roles | `apps/api/src/auth/roles.ts:9-12`, `:16-18` | real |
 | Helper de sesión por tenant | `apps/api/src/db/schema.ts` | real (helper); RLS de dominio no implementado (G-TENANT) |
-| `WorkTask` sin relación con activo | `apps/api/src/modules/domain/dev-fixtures.ts:70-84` | fixture |
+| `WorkTask` sin relación con activo | `apps/api/src/modules/domain/dev-fixtures.ts` | fixture |
 
 Lacunas reales: sin tabla, sin ruta, sin contrato, sin RBAC de M23, sin vínculo `asset_id` en OT.
 

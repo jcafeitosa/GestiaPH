@@ -72,7 +72,7 @@ RBAC por colaborador o proveedor (solo tareas asignadas): **planeado, no impleme
 | RN-2 | `PATCH` solo para `admin_ph` o `staff`. | `handlers.ts:230-278` | fixture |
 | RN-3 | `GET` solo para `admin_ph`, `staff` o `porteria`. | `handlers.ts:216-228` | fixture |
 | RN-4 | PQRS con asunto de mantenimiento (ascensor, filtración, fuga, agua, aire, mantenimiento, avería, eléctrico, gas, SST) → `routed_to = "M11"`. | `routing.ts:34-39`; `handlers.ts:97-99` | fixture |
-| RN-5 | Listado y escritura filtrados por `coproperty_id` del contexto. | `apps/api/src/modules/domain/dev-fixtures.ts:448-463` | parcial; RLS en `work_task`, GA sigue regido por G-TENANT |
+| RN-5 | Listado y escritura filtrados por `coproperty_id` del contexto. | `apps/api/src/modules/domain/dev-fixtures.ts` | parcial; RLS en `work_task`, GA sigue regido por G-TENANT |
 | RN-6 | Transición de estado válida (máquina de estados). | No existe en código (`dev-fixtures.ts:448-463` no valida transición) | planeado, D-1 |
 | RN-7 | Debounce de eventos MQTT de 15 minutos antes de crear OT. | `debate-coo.md` Rodada 3 (`:109`) | planeado, D-7 |
 | RN-8 | Asignación de emergencia en menos de 2 horas. | `debate-coo.md` Rodada 3 (`:91-111`) | proposta operacional, D-6 (no es regla legal) |
@@ -201,14 +201,14 @@ Consumidores: escriben solo en sus tablas y en `processed_event` (`plataforma-�
 | Rutas GET/PATCH | `apps/api/src/app.ts:162-167` | fixture |
 | Listado con roles | `apps/api/src/modules/operations/handlers.ts:216-228` | fixture |
 | PATCH con validación de estado | `apps/api/src/modules/operations/handlers.ts:230-278` (`:251-260`) | fixture |
-| PQRS → M11 (regex) | `apps/api/src/modules/operations/routing.ts:34-39`; `handlers.ts:97-106` | fixture |
+| PQRS → M11 (regex) | `apps/api/src/modules/operations/routing.ts`; `handlers.ts:97-106` | fixture |
 | Tipo y tabla de WorkTask | `apps/api/src/modules/operations/store.ts:56`; `apps/api/src/db/schema.ts:607` | parcial |
 | `createPqrs` persiste el caso, sin crear WorkTask | `apps/api/src/modules/operations/store.ts:224` | parcial |
 | Listado y PATCH de estado persistidos | `apps/api/src/modules/operations/store.ts:313`, `:319`; `handlers.ts:237`, `:251` | parcial |
 | Schema de contrato | `packages/contracts/src/workforce.ts:3-18`, `:20-22` | real (contrato) |
 | Test PQRS → M11 | `apps/api/src/modules/e2-operations-slice.test.ts:31-49` | fixture |
 | Test admin lista y PATCH → 200 | `apps/api/src/modules/e2-operations-slice.test.ts:74-96` | fixture |
-| Pantalla admin de tareas | `apps/web/src/App.tsx:70`; `apps/web/src/pages/AdminTareasPage.tsx` (lista, sin PATCH) | fixture |
+| Pantalla admin de tareas | `apps/web/src/App.tsx`; `apps/web/src/pages/AdminTareasPage.tsx` (lista, sin PATCH) | fixture |
 | Label de menú | `apps/web/src/locales/es-CO.ts:75` | real (copy) |
 | Tablas `work_task`, `work_order`, `task_activity` | No existe en `apps/api/src/db/schema.ts` | ausente |
 | `POST /v1/work-orders` | No existe | ausente |

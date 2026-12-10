@@ -41,8 +41,8 @@ No aplica. Sin persistencia.
 - Tools (`src/tools.ts:4-10`): `GESTIAPH_TOOL_IDS` declara las mismas 5 ids que `apps/api/src/integrations/openbot/tools.ts`. Comentario de sincronía: "keep in sync with apps/api integrations/openbot/tools.ts" (`tools.ts:3`). Sincronía verificada por inspección: iguales.
 - Schemas de entrada en `src/tools.ts:14-41` (Zod). El servidor MCP (`mcp-stdio.ts`) redeclara los schemas en `server.tool(…)` y no usa `toolSchemas`.
 - API destino: `POST /v1/integrations/openbot/tool/:toolId` (`apps/api/src/app.ts:221`) y el alias `/v1/agents/tool/:toolId` (`app.ts:205`).
-- Endpoint MCP del catálogo: `https://api.gestiaph.co/v1/agents/mcp` (`catalog/plugin.json:26`). Hoy `POST /v1/agents/mcp` acepta cualquier `Bearer` de más de 10 caracteres (`apps/api/src/integrations/agents/handlers.ts:46-49`).
-- OAuth del catálogo: `/v1/agents/oauth/*` y `/v1/integrations/openbot/oauth/*` devuelven 501 (`apps/api/src/integrations/agents/handlers.ts:139-149`).
+- Endpoint MCP del catálogo: `https://api.gestiaph.co/v1/agents/mcp` (`catalog/plugin.json:26`). `POST /v1/agents/mcp` sin sesión responde 401 con `WWW-Authenticate` en `tools/call`: `apps/api/src/integrations/agents/mcp-http.ts:61,103–105`, vía `requireTenantContext` (`apps/api/src/tenant/guard.ts`), que valida la cookie de sesión. No hay plugin Bearer en Better Auth, así que un token externo no autentica.
+- OAuth del catálogo: `/v1/agents/oauth/*` y `/v1/integrations/openbot/oauth/*` devuelven 501 (`apps/api/src/integrations/agents/handlers.ts:139-143`).
 
 ## Integrações e eventos
 - OpenBot marketplace: `catalog/plugin.json` es la plantilla de PR (`README.md:11`). No hay envío automatizado.
@@ -50,13 +50,13 @@ No aplica. Sin persistencia.
 - Sin eventos.
 
 ## Estado real no repo (evidência)
-- `packages/openbot-plugin/package.json:1-17`: `"type": "module"`, script `mcp` = `bun run src/mcp-stdio.ts`; dependencias `@modelcontextprotocol/sdk ^1.32.2`, `zod ^4.6.7`.
+- `packages/openbot-plugin/package.json:1-15`: `"type": "module"` (`:6`), script `mcp` = `bun run src/mcp-stdio.ts` (`:9`); dependencias `@modelcontextprotocol/sdk ^1.32.2` (`:12`), `zod ^4.6.7` (`:13`).
 - `README.md:5`: "Status: E5 alpha — catalog + stdio MCP + API tool proxy".
 - `src/mcp-stdio.ts:94-97`: `void GESTIAPH_TOOL_IDS` (código muerto para "docs parity"); `toolSchemas` de `tools.ts:14` no se usa en ningún archivo (grep). `src/api-client.ts` `apiGet` no se importa en ningún archivo.
 - Tests: ninguno en `packages/openbot-plugin`.
 - Backend de las tools (`apps/api/src/integrations/openbot/tools.ts:9-79`): `gestiaph_list_coproperties` real vía membresías; `gestiaph_list_pqrs_open` stub (items []); `gestiaph_portfolio_summary` stub (delinquent_units 0); `gestiaph_draft_pqrs_reply` 422 `not_implemented`; `gestiaph_open_portal_pin` real (URL = PUBLIC_APP_URL + módulo).
 - Autenticación en API: `requireTenantContext` (`apps/api/src/tenant/guard.ts:10-59`). En producción usa sesión por cookie de Better Auth; `apps/api/src/auth/auth.ts` no incluye plugin `bearer`. [INFERENCE] El PAT del stdio no se acepta en producción.
-- Versión: `catalog/plugin.json:9` "0.1.0"; `apps/api` MCP `serverInfo` "0.2.0" (`apps/api/src/integrations/agents/constants.ts:16`); `.release-please-manifest.json` ".": "0.2.1".
+- Versión: `packages/openbot-plugin/catalog/plugin.json:9` "0.1.0"; `apps/api` MCP `serverInfo` "0.2.0" (`apps/api/src/integrations/agents/constants.ts`, `MCP_SERVER_VERSION`); `.release-please-manifest.json` ".": "0.3.0".
 
 ## Critérios de aceite para desenvolvimento
 1. `bun run mcp` con `GESTIAPH_PAT` válido y la API en dev llama a `tools/call` y recibe la respuesta de `gestiaph_list_coproperties` (test de integración con API en dev).

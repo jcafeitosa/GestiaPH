@@ -136,7 +136,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 ## 9. Estado real en el repo (evidencia)
 
 **Real:**
-- Better Auth con Drizzle/pg, email+contraseña, sin verificación de e-mail: `apps/api/src/auth/auth.ts:7-15`, `14`.
+- Better Auth con Drizzle/pg, email+contraseña, verificación de e-mail obligatoria (`apps/api/src/auth/auth.ts:16`) y revocación de sesiones al restablecer la contraseña (`auth.ts:18`). Diseño en [ADR-025](../../architecture/adr/ADR-025-better-auth-ponta-a-ponta.md).
 - Macro de sesión: `apps/api/src/auth/session.ts:4-12`.
 - Roles (13 ids): `apps/api/src/auth/roles.ts:6-20`; `COUNCIL_SHELL_ROLES` `:25-30`; `FISCAL_OVERSIGHT_ROLES` `:32-35`; `hasAnyRole` `:37`; `hasCouncilShellAccess` `:45`.
 - Guard: `apps/api/src/tenant/guard.ts:10-59` (dev `:13-30`; producción `:32-58`).
@@ -167,11 +167,11 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | --- | --- | --- | --- | --- |
 | T-1 | Contexto A no lê filas de B; insert en B falla; sin contexto, cero filas | RN-4, RN-5, US-2 | Tabla sin RLS o policy mal escrita | `tenant-rls.test.ts` (skip sin `TEST_DATABASE_URL`) |
 | T-2 | Header B con membership solo en A devuelve 403 sin fugar datos | RN-3, US-2 | Guard que confía en header | `tenant-guard.test.ts:30-43` |
-| T-3 | Login sin e-mail verificado se rechaza (cuando se active) | RN-7 | Cuenta falsa con membership | planeado |
+| T-3 | Login sin e-mail verificado se rechaza | RN-7 | Cuenta falsa con membership | Config `auth/auth.ts:16`; test de login sin verificar pendiente |
 | T-4 | Cada handler con datos por rol tiene test 403 (hoy solo consejo) | RN-6 | Handler sin check de rol | Implementado (D-5 mapping P-* sigue pendiente CPO) |
 | T-5 | Sin `GESTIAPH_E0_DEV_AUTH=1`, header `x-dev-user-id` no autentica | RN-1 | Fixture activa en producción | `dev-auth.test.ts` (401 con flag ausente, `0`, `true`) |
-| T-6 | Cambio de copropiedad activa exige membership y registra auditoría (`coproperty.switch`, `access_audit_log`, append-only) | US-3, RN-3 | Cambio sin membership; auditoría faltante | `tenant/invitations.test.ts` (403 sin fila de auditoría; fila con país y actor). Gap: ruta dev (`GESTIAPH_E0_DEV_AUTH=1`) no audita; web no llama `/v1/session/active-coproperty`; retención [PENDENTE-ASESOR] (Q-3) |
-| T-7 | Invitación expirada/usada/de otro e-mail/sin e-mail verificado no crea membership; creación solo `admin_ph`; token solo como hash SHA-256 | US-4, RN-7 | Invitación reusable; token en claro | `tenant/invitations.test.ts`; `tenant/contracts-parity.test.ts`. Gap: sin envío de e-mail (el token se devuelve una vez al admin_ph); TTL 7 días provisional |
+| T-6 | Cambio de copropiedad activa exige membership y registra auditoría (`coproperty.switch`, `access_audit_log`, append-only) | US-3, RN-3 | Cambio sin membership; auditoría faltante | `tenant/invitations.test.ts` (403 sin fila de auditoría; fila con país y actor). Web llama `/v1/session/active-coproperty` (`apps/web/src/auth/switch-coproperty.ts:7`). Gap: ruta dev (`GESTIAPH_E0_DEV_AUTH=1`) no audita; retención [PENDENTE-ASESOR] (Q-3) |
+| T-7 | Invitación expirada/usada/de otro e-mail/sin e-mail verificado no crea membership; creación solo `admin_ph`; token solo como hash SHA-256 | US-4, RN-7 | Invitación reusable; token en claro | `tenant/invitations.test.ts`; `tenant/contracts-parity.test.ts`. Envío de e-mail en `tenant/invitations.ts:105` (`sendInvitationEmail`); TTL 7 días (ADR-025) |
 | T-8 | 2FA: login exige segundo factor | MFA/2FA (D-2) | — | no aplica sin D-2 |
 
 ## 11. Debate y decisiones
