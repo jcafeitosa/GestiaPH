@@ -261,6 +261,27 @@ Planejados (nenhum existe). Mapeados a US e RN. Cada um falha com um defeito pla
 
 ## 11. Debate e decisões
 
+### Decisões pendentes (D-n) — índice da fila de 2026-12-10
+
+Índice gerado a partir de [fila-decisoes-2026-12-10.tsv](../../programa/fila-decisoes-2026-12-10.tsv). Estado de todas: `pendente` (a fila não registra estado; a resposta, quando houver, vai para a linha correspondente). Mantém os IDs `D-n` já citados no texto da spec.
+
+| D-n | Decisão | Dono (fila) | Estado |
+| --- | --- | --- | --- |
+| D-10 | Definir se descoberta cross-tenant é padrão ou exige opt-in separado | CEO | `pendente CEO` |
+| D-11 | Definir fonte de colaboradores: M11 conforme produto ou catálogo | CEO | `pendente CEO` |
+| D-12 | Definir quem verifica documento e qual documento aceita verificação | CEO | `pendente CEO` |
+| D-13 | Manter verificação expedita (Capa C) fora desta spec até D-4 | CEO+CFO | `pendente CEO` |
+| D-14 | Manter avaliação pública aberta e reputação externa fora do sistema | CEO+CCO | `pendente CEO` |
+| D-15 | Confirmar pagamento do destaque só via adaptador de pagamento por país | CEO+CFO | `pendente CEO` |
+| D-16 | Confirmar M30, M29 e M28 como módulos próprios fora de M27 | CEO | `pendente CEO` |
+| D-2 | Definir significado de "M24 operativo" para ativar vitrine (Capa B) | CEO | `pendente CEO` |
+| D-3 | Definir limite de perfis ativos por categoria no listado básico Capa B | CEO+CFO | `pendente CEO` |
+| D-4 | Validar fee mensal do destaque Capa C em COP | CEO+CFO | `pendente CEO` |
+| D-5 | Definir canal de contato: só lead ou telefone direto pela política do conjunto | CEO | `pendente CEO` |
+| D-6 | Definir texto do badge: "registrado en conjunto" ou "conjuntos que recomendam" | CEO | `pendente CEO` |
+| D-7 | Definir listado público anônimo ou só para residentes autenticados | CEO | `pendente CEO` |
+| D-8 | Confirmar prazo de 24 h para saída da vitrine após revogação | CEO | `pendente CEO` |
+
 Debate é simulação, não decisão do CEO. Fontes: [debate-cco](../../programa/debates/debate-cco.md) (rodadas 2 e 5, anexo G-MARKETPLACE), [debate-cco-detalle-es-co](../../programa/debates/debate-cco-detalle-es-co.md), [debate-legal](../../programa/debates/debate-legal.md) (rodada 5), [gtm-es-co](../../programa/gtm-es-co.md). Papel sem fonte marca [INFERÊNCIA].
 
 | Papel | Posição (simulação) | Impacto |
