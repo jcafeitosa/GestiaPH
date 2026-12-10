@@ -232,11 +232,6 @@ export const tenantErrors = {
     message: "Verifica tu correo electrónico antes de aceptar la invitación.",
     status: 403,
   },
-  streamConflict: {
-    code: "stream_conflict",
-    message: "Otra operación modificó este registro al mismo tiempo. Intenta de nuevo.",
-    status: 409,
-  },
   membershipExists: {
     code: "membership_exists",
     message: "Ya perteneces a esta copropiedad.",

@@ -4,11 +4,9 @@ import { EgressClient, EncodedFileOutput, EncodedFileType, RoomServiceClient } f
 import { and, eq, sql } from "drizzle-orm";
 import { eventStore, recordingConsents } from "../db/schema.ts";
 import { appendEvents, EVENT_TYPE_PATTERN } from "../events/event-store.ts";
-import { retryOnStreamConflict } from "../events/retry-on-conflict.ts";
-import { errorResponse } from "../tenant/errors.ts";
 import { requireTenantContext } from "../tenant/guard.ts";
 import { withTenantContext, type DbTx } from "../tenant/rls.ts";
-import { loadLiveKitConfig } from "./config.ts";
+import { LIVEKIT_CLIENT_OPTIONS, loadLiveKitConfig } from "./config.ts";
 import { checkRecordingRoom, toHttpHost } from "./recording-room.ts";
 import { decideRecordingStart } from "./recording-policy.ts";
 import { RECORDING_DEFAULTS } from "./recording-retention.ts";
@@ -55,39 +53,34 @@ export async function handleRecordingConsent(request: Request): Promise<Response
 
   const room = (body as { room: string }).room;
   const streamId = `call_recording:${room}`;
-  // A conflicting append rolls the whole transaction back, so the retry re-runs it from the start.
-  const outcome = await retryOnStreamConflict(() =>
-    withTenantContext(
-      { userId: ctxOrErr.userId, copropertyId: ctxOrErr.copropertyId, managementCompanyId: ctxOrErr.managementCompanyId },
-      async (tx) => {
-        await tx
-          .insert(recordingConsents)
-          .values({
-            copropertyId: ctxOrErr.copropertyId,
-            room,
-            userId: ctxOrErr.userId,
-            noticeVersion: RECORDING_NOTICE_VERSION,
-          })
-          .onConflictDoNothing();
-        await appendEvents(tx, {
+  return withTenantContext(
+    { userId: ctxOrErr.userId, copropertyId: ctxOrErr.copropertyId, managementCompanyId: ctxOrErr.managementCompanyId },
+    async (tx) => {
+      await tx
+        .insert(recordingConsents)
+        .values({
           copropertyId: ctxOrErr.copropertyId,
-          countryCode: "CO",
-          streamId,
-          expectedVersion: await currentStreamVersion(tx, streamId),
-          events: [
-            {
-              type: RECORDING_CONSENTED,
-              payload: { room, notice_version: RECORDING_NOTICE_VERSION },
-              actorUserId: ctxOrErr.userId,
-            },
-          ],
-        });
-        return Response.json({ room, consented: true }, { status: 201 });
-      },
-    ),
+          room,
+          userId: ctxOrErr.userId,
+          noticeVersion: RECORDING_NOTICE_VERSION,
+        })
+        .onConflictDoNothing();
+      await appendEvents(tx, {
+        copropertyId: ctxOrErr.copropertyId,
+        countryCode: "CO",
+        streamId,
+        expectedVersion: await currentStreamVersion(tx, streamId),
+        events: [
+          {
+            type: RECORDING_CONSENTED,
+            payload: { room, notice_version: RECORDING_NOTICE_VERSION },
+            actorUserId: ctxOrErr.userId,
+          },
+        ],
+      });
+      return Response.json({ room, consented: true }, { status: 201 });
+    },
   );
-  if (!outcome.ok) return errorResponse("streamConflict");
-  return outcome.value;
 }
 
 /** POST /v1/calls/recording/start. Only the secretary, only when every participant consented (decideRecordingStart). */
@@ -111,76 +104,62 @@ export async function handleRecordingStart(request: Request): Promise<Response> 
   // Participants come from the LiveKit server. Identities are the user ids minted in the join token.
   let participantUserIds: string[];
   try {
-    const roomService = new RoomServiceClient(toHttpHost(config.url), config.apiKey, config.apiSecret);
+    const roomService = new RoomServiceClient(toHttpHost(config.url), config.apiKey, config.apiSecret, LIVEKIT_CLIENT_OPTIONS);
     const participants = await roomService.listParticipants(room);
     participantUserIds = participants.map((p) => p.identity);
   } catch {
     return Response.json({ error: "roomNotActive" }, { status: 409 });
   }
 
-  const egress = new EgressClient(toHttpHost(config.url), config.apiKey, config.apiSecret);
   const streamId = `call_recording:${room}`;
-  // The egress starts at most once. A retried transaction reuses the id from the first attempt, so a retry never
-  // starts a second recording. A holder object keeps the value visible after the retry loop.
-  const started: { egressId?: string } = {};
-  const outcome = await retryOnStreamConflict(() =>
-    withTenantContext(
-      { userId: ctxOrErr.userId, copropertyId: ctxOrErr.copropertyId, managementCompanyId: ctxOrErr.managementCompanyId },
-      async (tx: DbTx) => {
-        const consented = await tx
-          .select({ userId: recordingConsents.userId })
-          .from(recordingConsents)
-          .where(and(eq(recordingConsents.room, room), eq(recordingConsents.copropertyId, ctxOrErr.copropertyId)));
-        const decision = decideRecordingStart({
-          kind: "assembly",
-          starterRoles: ctxOrErr.roles,
-          participantUserIds,
-          consentedUserIds: new Set(consented.map((c) => c.userId)),
+  return withTenantContext(
+    { userId: ctxOrErr.userId, copropertyId: ctxOrErr.copropertyId, managementCompanyId: ctxOrErr.managementCompanyId },
+    async (tx: DbTx) => {
+      const consented = await tx
+        .select({ userId: recordingConsents.userId })
+        .from(recordingConsents)
+        .where(and(eq(recordingConsents.room, room), eq(recordingConsents.copropertyId, ctxOrErr.copropertyId)));
+      const decision = decideRecordingStart({
+        kind: "assembly",
+        starterRoles: ctxOrErr.roles,
+        participantUserIds,
+        consentedUserIds: new Set(consented.map((c) => c.userId)),
+      });
+      if (!decision.allowed) return Response.json({ error: decision.reason }, { status: 403 });
+
+      const egress = new EgressClient(toHttpHost(config.url), config.apiKey, config.apiSecret, LIVEKIT_CLIENT_OPTIONS);
+      let egressId: string;
+      try {
+        const output = new EncodedFileOutput({
+          fileType: EncodedFileType.MP4,
+          filepath: `${ctxOrErr.copropertyId}/${check.resourceId}/${Date.now()}.mp4`,
         });
-        if (!decision.allowed) return Response.json({ error: decision.reason }, { status: 403 });
+        const info = await egress.startRoomCompositeEgress(room, output);
+        egressId = info.egressId;
+      } catch {
+        return Response.json({ error: "egressFailed" }, { status: 502 });
+      }
 
-        if (started.egressId === undefined) {
-          try {
-            const output = new EncodedFileOutput({
-              fileType: EncodedFileType.MP4,
-              filepath: `${ctxOrErr.copropertyId}/${check.resourceId}/${Date.now()}.mp4`,
-            });
-            const info = await egress.startRoomCompositeEgress(room, output);
-            started.egressId = info.egressId;
-          } catch {
-            return Response.json({ error: "egressFailed" }, { status: 502 });
-          }
-        }
-
-        await appendEvents(tx, {
-          copropertyId: ctxOrErr.copropertyId,
-          countryCode: "CO",
-          streamId,
-          expectedVersion: await currentStreamVersion(tx, streamId),
-          events: [
-            {
-              type: RECORDING_STARTED,
-              payload: {
-                room,
-                egress_id: started.egressId,
-                participants: participantUserIds.length,
-                retention: RECORDING_DEFAULTS.assembly?.retention ?? null,
-                provisional: true,
-              },
-              actorUserId: ctxOrErr.userId,
+      await appendEvents(tx, {
+        copropertyId: ctxOrErr.copropertyId,
+        countryCode: "CO",
+        streamId,
+        expectedVersion: await currentStreamVersion(tx, streamId),
+        events: [
+          {
+            type: RECORDING_STARTED,
+            payload: {
+              room,
+              egress_id: egressId,
+              participants: participantUserIds.length,
+              retention: RECORDING_DEFAULTS.assembly?.retention ?? null,
+              provisional: true,
             },
-          ],
-        });
-        return Response.json({ room, egressId: started.egressId }, { status: 202 });
-      },
-    ),
+            actorUserId: ctxOrErr.userId,
+          },
+        ],
+      });
+      return Response.json({ room, egressId }, { status: 202 });
+    },
   );
-  if (!outcome.ok) {
-    // The egress runs but its start event was rolled back. Stop it (best effort) so no recording goes unlogged.
-    if (started.egressId !== undefined) {
-      await egress.stopEgress(started.egressId).catch(() => undefined);
-    }
-    return errorResponse("streamConflict");
-  }
-  return outcome.value;
 }

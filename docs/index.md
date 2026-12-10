@@ -34,6 +34,13 @@
 
 ## Produto
 
+- [Decisões consolidadas D-n (CPO): registro único e pontos para o CEO](product/decisoes.md)
+- [Revisão de produto do CPO 2026-12-10 (P0 a P2)](revisao/2026-12-10-cpo.md)
+- [Revisão de operações do COO 2026-12-10](revisao/2026-12-10-coo.md)
+- [Revisão financeira do CFO 2026-12-10](revisao/2026-12-10-cfo.md)
+- [Revisão de segurança do CISO 2026-12-10](revisao/2026-12-10-ciso.md)
+- [Revisão de privacidade do M3 portería](seguranca/revisao-privacidade-m3-porteria.md)
+
 - [Mercado inicial: Colombia](product/mercado-inicial-colombia.md)
 - [Glosario es-CO](product/glossario-es-co.md)
 - [Marca — GestiaPH](product/marca-gestiaph.md)
@@ -135,6 +142,7 @@
 - [Guia de módulos por público (draft)](product/guia-modulos-por-publico.md)
 - [Arquitetura (visão)](architecture/overview.md)
 - [Versionamento e updates automáticos](ops/versioning-and-updates.md)
+- [Gestión de secretos (claves maestras de documentos, custodia y rotación)](ops/gestion-de-secretos.md)
 - [Backup y restauración de Postgres (RPO/RTO, drill trimestral)](operacao/runbook-backup-restore.md)
 - [Graphify](graphify/README.md)
 - [SOP OpenKnowledge + Graphify](sop/openknowledge-graphify.md)
@@ -252,3 +260,4 @@
 - [Direção visual do SaaS (aprovada 2026-12-10)](design/direcao-visual-saas.md)
 - [Plano de módulos full-stack por lotes (draft, 2026-12-10)](programa/plano-modulos-fullstack-2026-12-10.md)
 - [Mapeamento dos componentes Aceternity para o GestiaPH (draft)](design/mapeamento-componentes-aceternity.md)
+- [Política de Tratamiento de Datos Personales (provisória)](legal/politica-tratamiento-datos-personales.md) · [Términos y Condiciones (provisório)](legal/terminos-y-condiciones.md) — textos para /privacidad y /terminos, pendente revisão jurídica

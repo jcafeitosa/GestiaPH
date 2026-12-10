@@ -729,3 +729,4 @@ Conclusão: divergências em D-20 (atendimento humano), D-22 e D-23 (horário e 
 - M52-11: simulacros periódicos (`panic_drills`) e evento `panic_drill.closed.v1`. Depende de D-29 e de `is_drill` em M21.
 - M52-12: agente de triagem `agente-seguridad-triaje`, só triagem e escalonamento, sem ack. Depende de D-20, D-17, G-AGENT-OPS e M42.
 - M52-13: plano B de canal e dispositivo físico (M12). Depende de D-28, D5 e G-HW-OEM.
+- M52-14: configuração de plantão por copropiedade. Admin PH cadastra contatos de plantão do conjunto (nome, telefone, horário, ordem de escalonamento) como configuração do tenant, com `coproperty_id` e RLS. Só `admin_ph` escreve; cada alteração registra quem mudou e quando (audit). Telefones ficam no banco do tenant, nunca no repositório ou em atas. Plantão da plataforma GestiaPH é outro cadastro, em `/platform`, com Julio como plantão provisório. Depende de M52-10 e G-TENANT. Teste: um tenant não lê nem altera o plantão de outro.
