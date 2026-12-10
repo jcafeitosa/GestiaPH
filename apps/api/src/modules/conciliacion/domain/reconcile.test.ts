@@ -230,6 +230,116 @@ describe("reconcile: invariants, ties and edge cases", () => {
     });
     expect(debitLine.matches).toHaveLength(1);
   });
+
+  test("a ledger entry without direction is a credit: a debit line does not match it", () => {
+    const undirected = entry("l1", "2026-11-03", 100n, "R");
+
+    const debitLine = reconcile({
+      statementLines: [line("s1", "2026-11-03", 100n, "R", "debit")],
+      ledgerEntries: [undirected],
+      layers: [EXACT],
+    });
+    expect(debitLine.matches).toEqual([]);
+    expect(debitLine.unmatchedLines).toEqual([{ statementLineId: "s1", reason: "no_candidate" }]);
+
+    const creditLine = reconcile({
+      statementLines: [line("s1", "2026-11-03", 100n, "R", "credit")],
+      ledgerEntries: [undirected],
+      layers: [EXACT],
+    });
+    expect(creditLine.matches).toHaveLength(1);
+  });
+
+  test("an entry consumed in layer 1 is never offered again in layer 2", () => {
+    const result = reconcile({
+      statementLines: [line("s1", "2026-11-03", 100n, "R"), line("s2", "2026-11-03", 100n)],
+      ledgerEntries: [entry("l1", "2026-11-03", 100n, "R")],
+      layers: [EXACT, NEAR],
+    });
+    expect(result.matches).toEqual([{ statementLineId: "s1", ledgerEntryId: "l1", layer: "reference_amount" }]);
+    expect(result.unmatchedLines).toEqual([{ statementLineId: "s2", reason: "no_candidate" }]);
+    expect(result.unmatchedLedgerEntryIds).toEqual([]);
+  });
+
+  test("a unique best entry that is tied for another line is not auto-matched", () => {
+    // Line a (2026-11-04) sees only l1 at distance 1. Line b (2026-11-06) ties l1 and
+    // l2 at distance 1, so l1 is contested: neither line may take it in this layer.
+    const result = reconcile({
+      statementLines: [line("a", "2026-11-04", 100n), line("b", "2026-11-06", 100n)],
+      ledgerEntries: [entry("l1", "2026-11-05", 100n), entry("l2", "2026-11-07", 100n)],
+      layers: [NEAR],
+    });
+    expect(result.matches).toEqual([]);
+    expect(result.unmatchedLines).toEqual([
+      { statementLineId: "a", reason: "ambiguous" },
+      { statementLineId: "b", reason: "ambiguous" },
+    ]);
+    expect(result.unmatchedLedgerEntryIds).toEqual(["l1", "l2"]);
+  });
+
+  test("a line tied in an earlier layer with no candidate in the last one reports no_candidate", () => {
+    const result = reconcile({
+      statementLines: [line("s1", "2026-11-02", 100n, "X")],
+      ledgerEntries: [entry("l1", "2026-11-01", 100n), entry("l2", "2026-11-03", 100n)],
+      layers: [NEAR, EXACT],
+    });
+    expect(result.matches).toEqual([]);
+    expect(result.unmatchedLines).toEqual([{ statementLineId: "s1", reason: "no_candidate" }]);
+  });
+
+  test("a line still tied in the last layer where it was evaluated stays ambiguous", () => {
+    const result = reconcile({
+      statementLines: [line("s1", "2026-11-02", 100n)],
+      ledgerEntries: [entry("l1", "2026-11-01", 100n), entry("l2", "2026-11-03", 100n)],
+      layers: [NEAR, { ...NEAR, name: "amount_date_again" }],
+    });
+    expect(result.unmatchedLines).toEqual([{ statementLineId: "s1", reason: "ambiguous" }]);
+  });
+});
+
+describe("reconcile: reference and flag validation", () => {
+  const valid = {
+    statementLines: [line("s1", "2026-11-03", 100n)],
+    ledgerEntries: [entry("l1", "2026-11-03", 100n)],
+    layers: [NEAR],
+  };
+
+  test("rejects a non-string reference on a statement line, even when no layer uses it", () => {
+    expect(() =>
+      reconcile({
+        ...valid,
+        statementLines: [{ ...line("s1", "2026-11-03", 100n), reference: 42 as unknown as string }],
+      }),
+    ).toThrow(ConciliacionRuleError);
+  });
+
+  test("rejects a missing reference on a ledger entry", () => {
+    expect(() =>
+      reconcile({
+        ...valid,
+        ledgerEntries: [{ ...entry("l1", "2026-11-03", 100n), reference: undefined as unknown as string }],
+      }),
+    ).toThrow(ConciliacionRuleError);
+  });
+
+  test("rejects a non-boolean matchReference instead of treating it as truthy", () => {
+    expect(() =>
+      reconcile({ ...valid, layers: [{ ...NEAR, matchReference: "yes" as unknown as boolean }] }),
+    ).toThrow(ConciliacionRuleError);
+  });
+
+  test("dedupe key rejects a non-string reference with the module error", () => {
+    expect(() =>
+      statementLineDedupeKey({
+        bankConnectionId: "conn-1",
+        fitid: null,
+        date: "2026-11-03",
+        amount: 100n,
+        direction: "credit",
+        reference: undefined as unknown as string,
+      }),
+    ).toThrow(ConciliacionRuleError);
+  });
 });
 
 describe("reconcile: input validation", () => {

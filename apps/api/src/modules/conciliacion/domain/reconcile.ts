@@ -32,8 +32,9 @@ export interface LedgerEntry {
   amount: Minor;
   reference: string;
   /**
-   * Optional sign. When present it must equal the line direction to match.
-   * When absent (and for the month-close total) the entry is treated as a credit.
+   * Optional sign. When absent, the entry is treated as a credit everywhere: it matches
+   * only credit lines, and it counts as positive in the month-close total. When present
+   * it must equal the line direction to match.
    * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] the sign convention of M13 entries
    * is not in the spec; this is the minimal reading needed to compare totals.
    */
@@ -162,6 +163,14 @@ function assertDirection(value: unknown, label: string): asserts value is Direct
   }
 }
 
+function assertString(value: unknown, label: string): asserts value is string {
+  if (typeof value !== "string") throw new ConciliacionRuleError(`${label} must be a string`);
+}
+
+function assertBoolean(value: unknown, label: string): asserts value is boolean {
+  if (typeof value !== "boolean") throw new ConciliacionRuleError(`${label} must be a boolean`);
+}
+
 function assertCurrency(value: unknown, label: string): asserts value is string {
   if (typeof value !== "string" || !CURRENCY_CODE.test(value)) {
     throw new ConciliacionRuleError(`${label} must be an ISO 4217 code`);
@@ -210,6 +219,7 @@ function compareByDateThenId(a: { date: string; id: string }, b: { date: string;
 function validateStatementLines(lines: readonly StatementLine[]): StatementLine[] {
   for (const line of lines) {
     assertNonEmptyString(line.id, "statement line");
+    assertString(line.reference, `reference of statement line ${line.id}`);
     parseIsoDate(line.date, `date of statement line ${line.id}`);
     assertPositiveAmount(line.amount, `amount of statement line ${line.id}`);
     assertDirection(line.direction, `direction of statement line ${line.id}`);
@@ -225,6 +235,7 @@ function validateStatementLines(lines: readonly StatementLine[]): StatementLine[
 function validateLedgerEntries(entries: readonly LedgerEntry[]): LedgerEntry[] {
   for (const entry of entries) {
     assertNonEmptyString(entry.id, "ledger entry");
+    assertString(entry.reference, `reference of ledger entry ${entry.id}`);
     parseIsoDate(entry.date, `date of ledger entry ${entry.id}`);
     assertPositiveAmount(entry.amount, `amount of ledger entry ${entry.id}`);
     if (entry.direction !== undefined) {
@@ -253,6 +264,7 @@ function validateLayers(layers: readonly MatchLayer[]): MatchLayer[] {
   if (layers.length === 0) throw new ConciliacionRuleError("at least one match layer is required");
   for (const layer of layers) {
     assertNonEmptyString(layer.name, "match layer name");
+    assertBoolean(layer.matchReference, `matchReference of layer ${layer.name}`);
     assertNonNegativeAmount(layer.amountTolerance, `amountTolerance of layer ${layer.name}`);
     if (layer.dateToleranceDays !== null) {
       if (!Number.isInteger(layer.dateToleranceDays) || layer.dateToleranceDays < 0) {
@@ -275,7 +287,9 @@ interface Candidate {
 
 /** Returns the candidate for a line in a layer, or null when the entry does not fit. */
 function candidateFor(line: StatementLine, entry: LedgerEntry, layer: MatchLayer): Candidate | null {
-  if (entry.direction !== undefined && entry.direction !== line.direction) return null;
+  // An entry without direction is a credit (see LedgerEntry.direction).
+  const entryDirection = entry.direction ?? "credit";
+  if (entryDirection !== line.direction) return null;
 
   const amountDiff = absBigint(line.amount - entry.amount);
   if (amountDiff > layer.amountTolerance) return null;
@@ -306,9 +320,14 @@ function compareCandidates(a: Candidate, b: Candidate): number {
 
 /**
  * Runs the layers in order and returns deterministic matches. Each line and each
- * ledger entry is used at most once. A tie for the best candidate, or two lines
- * claiming the same entry in one layer, produces no match: the lines stay unmatched
- * with reason "ambiguous" and may still match in a later layer.
+ * ledger entry is used at most once, and an entry consumed by an earlier layer is
+ * never offered again. A tie for the best candidate produces no match. So does a
+ * contested best entry: if line A's unique best entry X is also among the best
+ * candidates of another line B, A is not auto-matched to X and is marked "ambiguous"
+ * too. [DECIDIDO-CEO 2026-12-10, revogável] conservative tie rule: a contested entry
+ * is never auto-matched in the layer where it is contested.
+ * The reason of an unmatched line reflects its last evaluation: "ambiguous" only if
+ * it was still ambiguous in the last layer where it was evaluated.
  * Output does not depend on the input order.
  */
 export function reconcile(input: ReconcileInput): ReconciliationResult {
@@ -319,13 +338,16 @@ export function reconcile(input: ReconcileInput): ReconciliationResult {
 
   const matchByLine = new Map<string, Match>();
   const usedEntries = new Set<string>();
-  const ambiguousLines = new Set<string>();
+  const reasonByLine = new Map<string, UnmatchedReason>();
 
   for (const layer of layers) {
-    const claims = new Map<string, string[]>();
+    /** Entry id -> ids of every line that has the entry among its best candidates. */
+    const contenders = new Map<string, Set<string>>();
+    const ranked: { lineId: string; best: Candidate; tiedEntryIds: string[] }[] = [];
 
     for (const line of lines) {
       if (matchByLine.has(line.id)) continue;
+      reasonByLine.set(line.id, "no_candidate");
 
       const candidates: Candidate[] = [];
       for (const entry of entries) {
@@ -335,33 +357,28 @@ export function reconcile(input: ReconcileInput): ReconciliationResult {
       }
       candidates.sort(compareCandidates);
 
-      const [best, runnerUp] = candidates;
+      const [best] = candidates;
       if (best === undefined) continue;
-      if (runnerUp !== undefined && compareRank(best, runnerUp) === 0) {
-        ambiguousLines.add(line.id);
-        continue;
-      }
-
-      const claim = claims.get(best.entry.id);
-      if (claim === undefined) {
-        claims.set(best.entry.id, [line.id]);
-      } else {
-        claim.push(line.id);
+      const tiedEntryIds = candidates
+        .filter((candidate) => compareRank(best, candidate) === 0)
+        .map((candidate) => candidate.entry.id);
+      ranked.push({ lineId: line.id, best, tiedEntryIds });
+      for (const entryId of tiedEntryIds) {
+        const lineIds = contenders.get(entryId) ?? new Set<string>();
+        lineIds.add(line.id);
+        contenders.set(entryId, lineIds);
       }
     }
 
-    for (const [entryId, lineIds] of claims) {
-      const [onlyLineId] = lineIds;
-      if (lineIds.length === 1 && onlyLineId !== undefined) {
-        matchByLine.set(onlyLineId, {
-          statementLineId: onlyLineId,
-          ledgerEntryId: entryId,
-          layer: layer.name,
-        });
-        usedEntries.add(entryId);
-      } else {
-        for (const lineId of lineIds) ambiguousLines.add(lineId);
+    for (const { lineId, best, tiedEntryIds } of ranked) {
+      const entryId = best.entry.id;
+      const uncontested = tiedEntryIds.length === 1 && contenders.get(entryId)?.size === 1;
+      if (!uncontested) {
+        reasonByLine.set(lineId, "ambiguous");
+        continue;
       }
+      matchByLine.set(lineId, { statementLineId: lineId, ledgerEntryId: entryId, layer: layer.name });
+      usedEntries.add(entryId);
     }
   }
 
@@ -374,7 +391,7 @@ export function reconcile(input: ReconcileInput): ReconciliationResult {
     } else {
       unmatchedLines.push({
         statementLineId: line.id,
-        reason: ambiguousLines.has(line.id) ? "ambiguous" : "no_candidate",
+        reason: reasonByLine.get(line.id) ?? "no_candidate",
       });
     }
   }
@@ -454,6 +471,7 @@ export function statementLineDedupeKey(input: StatementLineIdentity): string {
   parseIsoDate(input.date, "statement line date");
   assertPositiveAmount(input.amount, "statement line amount");
   assertDirection(input.direction, "statement line direction");
+  assertString(input.reference, "statement line reference");
 
   const fitid = typeof input.fitid === "string" ? input.fitid.trim() : "";
   if (fitid.length > 0) {
