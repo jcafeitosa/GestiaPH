@@ -252,3 +252,4 @@
 - [Direção visual do SaaS (aprovada 2026-12-10)](design/direcao-visual-saas.md)
 - [Plano de módulos full-stack por lotes (draft, 2026-12-10)](programa/plano-modulos-fullstack-2026-12-10.md)
 - [Mapeamento dos componentes Aceternity para o GestiaPH (draft)](design/mapeamento-componentes-aceternity.md)
+- [Política de Tratamiento de Datos Personales (provisória)](legal/politica-tratamiento-datos-personales.md) · [Términos y Condiciones (provisório)](legal/terminos-y-condiciones.md) — textos para /privacidad y /terminos, pendente revisão jurídica
