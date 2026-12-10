@@ -62,6 +62,7 @@ import {
   handleListPlatformCoproperties,
   handleStartSupportSession,
 } from "./modules/platform/handlers.ts";
+import { handleComplianceSupportSessions } from "./modules/platform/compliance.ts";
 import {
   handleCreatePerson,
   handleCreateUnit,
@@ -262,6 +263,7 @@ export function createApp() {
       handleListPlatformCoproperties(request),
     )
     .get("/v1/platform/finance/coproperties", async ({ request }) => handleFinanceCoproperties(request))
+    .get("/v1/platform/compliance/support-sessions", async ({ request }) => handleComplianceSupportSessions(request))
     .post("/v1/platform/support-sessions", async ({ request }) =>
       handleStartSupportSession(request),
     )
