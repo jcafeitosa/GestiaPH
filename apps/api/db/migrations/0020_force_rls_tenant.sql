@@ -40,3 +40,16 @@ BEGIN
   RETURN QUERY SELECT * FROM membership_invitation WHERE token_hash = p_token_hash;
 END;
 $$;
+--> statement-breakpoint
+-- The migration owner runs SET LOCAL ROLE gestiaph_app on every tenant transaction. A non-superuser owner needs membership
+-- for that (a superuser has it implicitly). Idempotent; the grant is the owner's own role.
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_auth_members m
+      JOIN pg_roles r ON r.oid = m.roleid
+      JOIN pg_roles u ON u.oid = m.member
+     WHERE r.rolname = 'gestiaph_app' AND u.rolname = current_user
+  ) THEN
+    EXECUTE format('GRANT gestiaph_app TO %I', current_user);
+  END IF;
+END $$;
