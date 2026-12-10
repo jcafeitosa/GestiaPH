@@ -193,7 +193,7 @@ export async function handleNotifyParcel(request: Request, rawParcelId: string):
   if (ctxOrErr instanceof Response) return ctxOrErr;
   if (!canRunAction("notify", ctxOrErr.roles)) return Response.json(FORBIDDEN_ACTION, { status: 403 });
 
-  const result = await notifyParcel(ctxOrErr, parcelIdOf(rawParcelId), env.BETTER_AUTH_SECRET, new Date());
+  const result = await notifyParcel(ctxOrErr, parcelIdOf(rawParcelId), env.PARCEL_OTP_PEPPER, new Date());
   return custodyResponse(result, 200);
 }
 
@@ -236,7 +236,7 @@ export async function handleDeliverParcel(request: Request, rawParcelId: string)
     ctxOrErr,
     parcelIdOf(rawParcelId),
     { deliveredToPerson: name, proof, clientEventId },
-    env.BETTER_AUTH_SECRET,
+    env.PARCEL_OTP_PEPPER,
     new Date(),
   );
   return custodyResponse(result, 200);
