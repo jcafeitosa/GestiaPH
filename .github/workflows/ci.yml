@@ -175,7 +175,19 @@ jobs:
             -v "$PWD/infra/mqtt/secrets/acl:/mosquitto/config/acl:ro" \
             -v "$PWD/infra/mqtt/secrets/tls:/mosquitto/config/tls:ro" \
             eclipse-mosquitto:2
-          timeout 60 bash -c 'until (echo > /dev/tcp/127.0.0.1/8883) 2>/dev/null; do sleep 1; done'
+          # Falha cedo se o broker morrer ao subir (antes, a espera passava e os testes davam ECONNREFUSED).
+          for _ in $(seq 60); do
+            if [ "$(docker inspect -f '{{.State.Running}}' mqtt-ci)" != "true" ]; then
+              docker logs mqtt-ci || true
+              echo "::error::Mosquitto container exited before listening on 8883"
+              exit 1
+            fi
+            if (echo > /dev/tcp/127.0.0.1/8883) 2>/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          (echo > /dev/tcp/127.0.0.1/8883) 2>/dev/null
 
       - name: Cross-tenant ACL against the live broker
         working-directory: apps/api
