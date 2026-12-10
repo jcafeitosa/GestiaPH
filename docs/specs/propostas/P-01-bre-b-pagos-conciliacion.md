@@ -1,0 +1,165 @@
+# P-01 Pagos y conciliación por Bre-B: spec técnica (rascunho)
+
+Estado de preparação: `documentado` (rascunho). Não é `pronto`: debate de 15 papéis pendente e decisões `D-n` pendentes.
+Estado de evidência: `spec-only`.
+Estende: M9 (pagos en línea), M35 (finanzas y conciliación), M8 (cartera).
+
+Gates:
+- G-PAY: `en progreso`. Bloqueia GA de pagos. Contrato e KYC piloto Wompi pendentes.
+- G-FIN-RECON: `aberto`. Bloqueia conciliação automática (M35).
+- G-TENANT: `aberto`.
+
+Fontes:
+- Bre-B, sistema de pagos inmediatos interoperado (Banco de la República): [¿Qué es Bre-B?](https://banrep.gov.co/es/bre-b/que-es). Segundo o Banrep, o sistema já opera com milhões de transações diárias e uma segunda fase para pagos empresariais e do governo (fonte: [noticia Banrep](https://banrep.gov.co/es/noticias/bre-b-cumple-un-anio-en-colombia)).
+- Concorrência que declara Bre-B: TREBET e ConjuntosApp (ver [oportunidades-concorrencia-2026-12.md](../../product/oportunidades-concorrencia-2026-12.md)). Declaração de landing, não verificada em produção.
+- Módulos: [M9](../modulos/M9-pagos-en-linea.md), [M35](../modulos/M35-finanzas-conciliacion.md), [ADR-002](../../architecture/adr/ADR-002-wompi-payment-flow.md).
+
+## 1. Escopo
+
+Entra:
+- Cobro a la unidad mediante llave Bre-B (teléfono, e-mail, documento o llave de comercio) con código QR o link de pago, como medio adicional a Wompi.
+- Llave del conjunto (llave de recaudo) asociada a la cuenta de la copropiedad, con referencia única por unidad.
+- Conciliación automática: el abono se asocia a la unidad por referencia, sin correo bancario.
+- Recibo de pago al residente (no factura electrónica; M13 cubre DIAN).
+- Pago parcial, igual que M9 (D-11 de M9).
+
+No entra: adquirencia y KYC del procesador (depende del proveedor elegido); factura electrónica (M13); recaudo en efectivo (N14, sin propuesta aún).
+
+Público: residente, admin PH, contador (conciliación), administradora (vista consolidada de solo lectura).
+
+Jurisdição: `CO`. Bre-B é sistema colombiano; em outro país não se reaproveita, entra como adaptador de pagamento por país.
+
+Épica: sugerida E3 (intents y settlement) con extensión a E4 (conciliación). `[PENDENTE-CEO]`.
+
+## 2. Bloqueios
+
+- G-PAY: sem contrato e sem confirmação de API Bre-B no procesador escolhido, não há cobro real. Só mock.
+- G-FIN-RECON: conciliação automática precisa de regra aprovada pelo CFO.
+- G-TENANT: isolamento da llave y de la referencia por tenant.
+- Ação CTO antes de desenho: confirmar se Wompi (ou outro proveedor) expõe Bre-B por API. Hoje sem evidência no repo.
+
+## 3. Atores e permissões
+
+| Ação | Residente | Admin PH | Contador | Administradora |
+| --- | --- | --- | --- | --- |
+| Pagar cuota propia con Bre-B | ✔ própria unidad | ✖ | ✖ | ✖ |
+| Configurar llave del conjunto | ✖ | ✔ | ✖ | ✖ (salvo mandato) |
+| Ver conciliación | ✖ | ✔ | ✔ | ✔ leitura |
+| Conciliar manualmente | ✖ | ✔ | ✔ | ✖ |
+
+## 4. Histórias e regras de negócio
+
+- US-1: Como residente, quero pagar mi cuota con mi llave Bre-B, para pagar al instante desde mi app bancaria.
+- US-2: Como contador, quero que cada abono llegue ya asociado a su unidad, para cerrar sin digitar.
+- RN-1: Cada cobro Bre-B tiene referencia única por unidad y cargo; el abono sin referencia válida va a cola de conciliación manual, nunca a una unidad por aproximación.
+- RN-2: Monto cobrado igual o menor al saldo del cargo (como M9 RN-11).
+- RN-3: Abono duplicado (mismo id de transacción Bre-B) no genera segundo settlement (idempotencia).
+- RN-4: Recibo se emite al confirmarse el abono; no hay recibo por intento.
+- RN-5: Registro de cada conciliación manual con usuario y motivo.
+
+## 5. Modelo de dados (planejado)
+
+| Tabela | Colunas-chave | Tenant | PII | Observações |
+| --- | --- | --- | --- | --- |
+| `bre_b_keys` | id, coproperty_id, key_type, key_hash, status, created_at | sim | sim (llave, hasheada) | Llave en claro solo en respuesta puntual; nunca en log |
+| `bre_b_payment_intents` | id, coproperty_id, unit_id, charge_id, amount_cop_cents bigint, reference, status, expires_at | sim | não | Índice único (coproperty_id, reference) |
+| `bre_b_settlements` | id, coproperty_id, intent_id, provider_tx_id, amount_cop_cents, received_at, country_code='CO' | sim | não | UNIQUE (provider_tx_id) |
+| `reconciliation_queue` | id, coproperty_id, settlement_id, reason, resolved_by, resolved_at | sim | não | Abonos sin referencia válida |
+
+## 6. API (planejada)
+
+| Método | Caminho | Papel | Resposta / erros |
+| --- | --- | --- | --- |
+| POST | `/v1/bre-b/intents` | residente | 201; 409 `CHARGE_ALREADY_PAID`; header `Idempotency-Key` |
+| GET | `/v1/bre-b/intents/:id` | residente, admin | 200; 404 fora do tenant |
+| POST | `/v1/bre-b/webhooks` | proveedor (assinatura) | 200 só após commit; 401 assinatura inválida |
+| GET | `/v1/conciliacion/cola` | admin, contador | 200 paginado |
+| POST | `/v1/conciliacion/cola/:id/resolver` | admin, contador | 200; 409 se já resolvido; `Idempotency-Key` |
+
+Erros: `CHARGE_ALREADY_PAID`, `AMOUNT_EXCEEDS_BALANCE`, `INVALID_SIGNATURE`, `REFERENCE_NOT_FOUND`.
+
+## 7. Eventos
+
+- `payment.bre_b.settled` (produtor: P-01; consumidores: M8 para baixa de cargo, M35 para conciliación, M37 para auditoria). Entrega por outbox.
+- `reconciliation.item.queued` (produtor: P-01; consumidor: M35 y dashboard de contador).
+
+## 8. Requisitos não funcionais
+
+- Idempotência em todo webhook e em todo intent.
+- Assinatura do webhook validada antes de qualquer escrita.
+- Retenção de transacciones: `[PENDENTE-ASESOR]` (fiscal y contable).
+- Fuso `America/Bogota`; moneda COP en centavos (`bigint`).
+- Nenhum dado de llave em log.
+
+## 9. Estado real no repo
+
+- Não há menção a Bre-B em `docs/` antes deste documento (grep "Bre-B" em `docs/product`: 0 resultados, segundo a análise de 2026-12-08).
+- M9 tem checagem de checksum de webhook Wompi e `200` sem persistir (ver M9 seção 9). Essa base pode ser reaproveitada como padrão de webhook.
+
+## 10. Testes (planejados)
+
+- T-1 (RN-1): abono sem referencia válida vai a `reconciliation_queue`, não a unidade alguma.
+- T-2 (RN-3): mesmo `provider_tx_id` entregue duas vezes gera um só settlement.
+- T-3 (RN-2): intent acima do saldo retorna 409.
+- T-4 (tenant): llave de tenant A não resolve referencia de tenant B.
+- T-5 (webhook): assinatura inválida retorna 401 e não escreve.
+- T-6 (log): nenhuma llave em claro em log (teste de varredura).
+
+## 11. Debate e decisões
+
+Debate de 15 papéis: **pendente**. Pontos de partida (de `reanalisis-competencia-gaps-oportunidades-2026-12.md`, pergunta 1):
+
+| Papel | Ponto de partida |
+| --- | --- |
+| CEO | Entra como medio adicional, não como substituto de Wompi. |
+| CTO | Depende de API Bre-B no procesador. Sem evidência hoje. |
+| SD / SA | Referência única por cargo; settlement com UNIQUE na transacción. |
+| DP | Llave hasheada. Sem llave em log. |
+| CPO | Medio que el residente pide; diferencial de conciliación. |
+| CFO | Reduce costo de conciliación; procesador y comisión a cotizar. |
+| COO | Cola de conciliación manual obligatória. |
+| CMO / CCO / CCS / CSO | Sem impacto até GA. |
+| CHRO | Sem impacto. |
+| Legal | Sem objeção se o flujo fica registrado y con recibo (asesor confirma). |
+| Crítico | Risco: aceitar abono sem referencia e atribuir a unidad errada. Mitigação: RN-1 fail closed. |
+
+Decisões:
+
+| ID | Decisão | Fonte | Estado |
+| --- | --- | --- | --- |
+| D-1 | Bre-B entra no backlog como fase de M9 | Reanálisis, pergunta 1 | pendente CEO |
+| D-2 | Procesador de Bre-B (Wompi u otro) | G-PAY | pendente CEO |
+| D-3 | Comisión y quién la paga (residente o conjunto) | CFO | pendente CEO |
+| D-4 | Retención de transacciones y de llaves | Fiscal y DP | pendente asesor |
+| D-5 | Llave de recaudo por conjunto o por unidad | Producto | pendente CEO |
+
+## 12. Perguntas abertas
+
+- Q-1 (CTO): Wompi u otro procesador expone Bre-B por API para cobro y para conciliación? Prazo: antes de qualquer desenho.
+- Q-2 (CFO): quem absorve a comisión do meio Bre-B? (D-3)
+- Q-3 (asesor): requisitos de recibo e de retenção para pagos inmediatos. `[PENDENTE-ASESOR]`
+
+## 13. Riscos e dependências
+
+1. API Bre-B indisponível no procesador escolhido: a proposta fica em mock.
+2. Abono mal atribuído: mitigado por RN-1 e cola manual.
+3. Dependência de G-PAY (KYC y contrato).
+4. Concorrentes já declaram o meio; o diferencial precisa estar na conciliação, não no meio.
+5. Custo de comisión pode afetar a tarifa ao residente.
+
+## 14. Fora de escopo
+
+- Recaudo en efectivo (Efecty, Baloto): proposta N14, sem spec ainda.
+- Nómina por Bre-B (pagos empresariales): fora deste escopo; relevante só para M11/M39 futuros.
+- Factura electrónica: M13.
+- Outros países: fora desta fase.
+
+## 15. Backlog (proposto)
+
+| ID | Tarefa | Épica | Gate |
+| --- | --- | --- | --- |
+| P01-1 | Confirmar API Bre-B no procesador (Q-1) | — | G-PAY |
+| P01-2 | Modelo de intents, settlements y cola | E3 | G-TENANT |
+| P01-3 | Webhook con assinatura e idempotência (T-2, T-5) | E3 | G-PAY |
+| P01-4 | Conciliação automática y cola manual (T-1) | E4 | G-FIN-RECON |
+| P01-5 | Llaves hasheadas y varredura de log (T-6) | E3 | G-TENANT |

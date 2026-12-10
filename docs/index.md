@@ -40,6 +40,7 @@
 - [Inventario competencia + oportunidades](product/inventario-concorrentes-y-oportunidades.md)
 - [Posicionamiento: intersección, diferenciais e soma](product/posicionamento-soma-competidores.md)
 - [Cobertura 100 % concorrentes → GestiaPH](product/cobertura-100-concorrentes.md)
+- [Oportunidades de concorrência 2026-12 — síntese, ranking e specs propostas](product/oportunidades-concorrencia-2026-12.md) · [propostas de spec P-01 a P-05](specs/propostas/README.md)
 - [Reanálisis competencia 2026-12 — gaps y oportunidades](product/reanalisis-competencia-gaps-oportunidades-2026-12.md)
 - [Módulo personal y colaboradores](product/modulo-personal-colaboradores.md)
 - [Control de asistencia y marcación Colombia M39](product/modulo-control-asistencia-ponto-colombia.md) · [benchmark GeoVictoria/Buk](product/benchmark-asistencia-geovictoria-buk.md) · [reloj biométrico](engineering/integracion-reloj-biometrico-asistencia.md) · [ADR-007](architecture/adr/ADR-007-colombian-labor-time-engine.md) · [wireframes M39](programa/wireframes-texto-m39-asistencia.md) · [disclaimers M39](product/disclaimers-m39-asistencia-laboral-ui.md) · [anexo biometría staff](product/anexo-biometria-colaborador-habeas.md)
