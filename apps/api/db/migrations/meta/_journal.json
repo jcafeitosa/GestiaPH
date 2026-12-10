@@ -334,8 +334,15 @@
     {
       "idx": 53,
       "version": "7",
-      "when": 1798001600000,
+      "when": 1798001550000,
       "tag": "0053_m17_polls",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798001600000,
+      "tag": "0081_platform_support_session_insert_guard",
       "breakpoints": true
     }
   ]
