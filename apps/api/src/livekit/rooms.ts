@@ -1,0 +1,60 @@
+// LiveKit room naming and role grants (ADR-028 §5, M65 §2). Pure functions: no I/O, no environment.
+// A room name is derived here from validated ids only. The client never supplies a room name.
+
+export const ROOM_KINDS = ["intercom", "assembly", "support", "on_call"] as const;
+export type RoomKind = (typeof ROOM_KINDS)[number];
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isRoomKind(value: unknown): value is RoomKind {
+  return typeof value === "string" && (ROOM_KINDS as readonly string[]).includes(value);
+}
+
+/** `gp:<coproperty_id>:<kind>:<resource_id>`. Both ids must be UUIDs, so no separator can be injected. */
+export function buildRoomName(input: { copropertyId: string; kind: RoomKind; resourceId: string }): string {
+  if (!UUID_RE.test(input.copropertyId)) throw new RangeError("copropertyId must be a UUID");
+  if (!UUID_RE.test(input.resourceId)) throw new RangeError("resourceId must be a UUID");
+  return `gp:${input.copropertyId.toLowerCase()}:${input.kind}:${input.resourceId.toLowerCase()}`;
+}
+
+export type RoomGrant = {
+  canPublish: boolean;
+  canSubscribe: boolean;
+  canPublishData: boolean;
+  roomAdmin: boolean;
+};
+
+/**
+ * Minimum grant per copropiedad role for a room kind. A role absent from the map gets no grant.
+ * Slice 1 enables only `intercom`, and only for the caller side (portería and administration).
+ * Other kinds stay unassigned until M10/M46 and M5 decide their rules (M65 §8, D-LK-3).
+ */
+const INTERCOM_CALLER: RoomGrant = { canPublish: true, canSubscribe: true, canPublishData: false, roomAdmin: false };
+
+const GRANTS: Partial<Record<RoomKind, Partial<Record<string, RoomGrant>>>> = {
+  intercom: {
+    porteria: INTERCOM_CALLER,
+    staff: INTERCOM_CALLER,
+    admin_ph: INTERCOM_CALLER,
+  },
+};
+
+export function grantFor(kind: RoomKind, roles: readonly string[]): RoomGrant | null {
+  const table = GRANTS[kind];
+  if (!table) return null;
+  // Most permissive grant among the caller's roles. Each field is OR-ed, so roomAdmin needs an explicit role.
+  let result: RoomGrant | null = null;
+  for (const role of roles) {
+    const g = table[role];
+    if (!g) continue;
+    result = result
+      ? {
+          canPublish: result.canPublish || g.canPublish,
+          canSubscribe: result.canSubscribe || g.canSubscribe,
+          canPublishData: result.canPublishData || g.canPublishData,
+          roomAdmin: result.roomAdmin || g.roomAdmin,
+        }
+      : { ...g };
+  }
+  return result;
+}
