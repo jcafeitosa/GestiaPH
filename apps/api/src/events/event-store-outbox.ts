@@ -3,8 +3,8 @@
 //
 // Production relay (relayPendingTenants, migration 0072_outbox_relay_functions.sql), per pass:
 //   1. listTenantsWithPending: runs as gestiaph_app and calls outbox_list_tenants_with_pending(limit). The function
-//      returns coproperty ids only (no payload), oldest pending event first.
-//   2. For each tenant: TenantScopedOutbox opens withTenantContext(tenant). Fetch reads that tenant's unpublished rows
+//      returns coproperty ids only (no payload), in pending_seq order (first pending tenant first).
+//   2. For each tenant (at most maxPerTenant events, default 100, per pass): TenantScopedOutbox opens withTenantContext(tenant). Fetch reads that tenant's unpublished rows
 //      through the normal tenant policy with FOR UPDATE SKIP LOCKED. Mark calls outbox_mark_published, which refuses
 //      any tenant other than the one in app.coproperty_id.
 // There is no cross-tenant role, BYPASSRLS, or global credential in the relay path. The only cross-tenant read is the
@@ -76,7 +76,7 @@ function relayScope(copropertyId: string): TenantScope {
 }
 
 /**
- * Coproperties with at least one unpublished event, oldest pending first, via outbox_list_tenants_with_pending.
+ * Coproperties with at least one unpublished event, in pending_seq order, via outbox_list_tenants_with_pending.
  * Runs as gestiaph_app with no tenant context: the function is the only cross-tenant step, and it returns ids only.
  */
 export async function listTenantsWithPending(limit: number): Promise<string[]> {
@@ -133,27 +133,52 @@ export class TenantScopedOutbox implements OutboxStore {
   }
 }
 
-export type RelayPendingOptions = RelayOptions & {
-  /** Maximum tenants per pass (clamped to 500 by the database function). Default 100. */
+export type RelayPendingOptions = Omit<RelayOptions, "batchSize"> & {
+  /** Maximum tenants listed per pass (clamped to 500 by the database function). Default 100. */
   tenantLimit?: number;
+  /**
+   * Maximum events taken from one tenant per pass, so a noisy tenant cannot starve the others. Each tenant gets one
+   * fetch of this size per pass; its remaining events wait for the next pass. Default 100.
+   */
+  maxPerTenant?: number;
 };
 
 /**
- * One relay pass over every tenant with pending events: one batch per tenant (batchSize), with the same handler
- * semantics as relayOnce (handler failures are reported in `failed` and held back per stream). A database error
- * aborts the pass; the next pass retries, since unmarked rows stay pending.
+ * One relay pass over the given tenants: at most `maxPerTenant` events per tenant, with the same handler semantics as
+ * relayOnce (handler failures are reported in `failed` and held back per stream). `storeFor` picks the store of a
+ * tenant; the default is the production TenantScopedOutbox.
+ */
+export async function relayTenants(
+  tenants: readonly string[],
+  registry: HandlerRegistry,
+  options: RelayPendingOptions = {},
+  storeFor: (copropertyId: string) => OutboxStore = (copropertyId) => new TenantScopedOutbox(copropertyId),
+): Promise<RelayResult & { tenants: number }> {
+  const maxPerTenant = options.maxPerTenant ?? 100;
+  if (!Number.isInteger(maxPerTenant) || maxPerTenant < 1) {
+    throw new Error("relayTenants: maxPerTenant must be an integer >= 1");
+  }
+  const total: RelayResult & { tenants: number } = { published: 0, failed: [], heldBack: 0, tenants: tenants.length };
+  for (const copropertyId of tenants) {
+    const res = await relayOnce(storeFor(copropertyId), registry, {
+      batchSize: maxPerTenant,
+      unhandled: options.unhandled,
+    });
+    total.published += res.published;
+    total.failed.push(...res.failed);
+    total.heldBack += res.heldBack;
+  }
+  return total;
+}
+
+/**
+ * One relay pass over every tenant with pending events (in pending_seq order), capped per tenant by
+ * maxPerTenant. A database error aborts the pass; the next pass retries, since unmarked rows stay pending.
  */
 export async function relayPendingTenants(
   registry: HandlerRegistry,
   options: RelayPendingOptions = {},
 ): Promise<RelayResult & { tenants: number }> {
   const tenants = await listTenantsWithPending(options.tenantLimit ?? 100);
-  const total: RelayResult & { tenants: number } = { published: 0, failed: [], heldBack: 0, tenants: tenants.length };
-  for (const copropertyId of tenants) {
-    const res = await relayOnce(new TenantScopedOutbox(copropertyId), registry, options);
-    total.published += res.published;
-    total.failed.push(...res.failed);
-    total.heldBack += res.heldBack;
-  }
-  return total;
+  return relayTenants(tenants, registry, options);
 }

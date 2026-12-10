@@ -7,8 +7,8 @@ import { coproperties, eventStore, managementCompanies } from "../db/schema.ts";
 import { ownerTx } from "../tenant/owner-write.ts";
 import { type DbTx, withTenantContext } from "../tenant/rls.ts";
 import { appendEvents, appendEventsWithRetry, currentStreamVersion } from "./event-store.ts";
-import { EventStoreOutbox } from "./event-store-outbox.ts";
-import { HandlerRegistry, relayOnce } from "./outbox-relay.ts";
+import { EventStoreOutbox, relayTenants } from "./event-store-outbox.ts";
+import { HandlerRegistry, type OutboxEvent, type OutboxStore, relayOnce } from "./outbox-relay.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -98,3 +98,77 @@ describe.skipIf(!enabled)("event store outbox and retry (Postgres)", () => {
     expect(version).toBe(2);
   });
 });
+
+/** In-memory store for the per-tenant cap: records every fetch limit, and serves `pending` events once. */
+function fakeStore(pending: OutboxEvent[], fetches: number[], published: bigint[]): OutboxStore {
+  let remaining = [...pending];
+  return {
+    async fetchUnpublished(limit: number) {
+      fetches.push(limit);
+      const batch = remaining.slice(0, limit);
+      remaining = remaining.slice(limit);
+      return batch;
+    },
+    async markPublished(seqs: bigint[]) {
+      published.push(...seqs);
+    },
+  };
+}
+
+function fakeEvent(seq: number, copropertyId: string): OutboxEvent {
+  return {
+    seq: BigInt(seq),
+    eventId: crypto.randomUUID(),
+    copropertyId,
+    countryCode: "CO",
+    streamId: `coefficient:${seq}`,
+    streamVersion: 1,
+    type: "coefficient.version.drafted.v1",
+    payload: {},
+    occurredAt: new Date(0),
+    correlationId: null,
+  };
+}
+
+describe("relayTenants per-tenant cap (no database)", () => {
+  const noisy = "00000000-0000-4000-8000-00000000000a";
+  const quiet = "00000000-0000-4000-8000-00000000000b";
+
+  test("a pass takes at most maxPerTenant events from each tenant, so a noisy tenant cannot starve the others", async () => {
+    const registry = new HandlerRegistry();
+    const fetchesBy = new Map<string, number[]>();
+    const publishedBy = new Map<string, bigint[]>();
+    const pendingBy = new Map<string, OutboxEvent[]>([
+      [noisy, Array.from({ length: 10 }, (_, i) => fakeEvent(i + 1, noisy))],
+      [quiet, [fakeEvent(100, quiet)]],
+    ]);
+    const res = await relayTenants([noisy, quiet], registry, { maxPerTenant: 3 }, (id) => {
+      const fetches = fetchesBy.get(id) ?? [];
+      const published = publishedBy.get(id) ?? [];
+      fetchesBy.set(id, fetches);
+      publishedBy.set(id, published);
+      return fakeStore(pendingBy.get(id) ?? [], fetches, published);
+    });
+    expect(fetchesBy.get(noisy)).toEqual([3]);
+    expect(fetchesBy.get(quiet)).toEqual([3]);
+    expect(publishedBy.get(noisy)?.length).toBe(3);
+    expect(publishedBy.get(quiet)?.length).toBe(1);
+    expect(res.published).toBe(4);
+    expect(res.tenants).toBe(2);
+  });
+
+  test("the default cap is 100 events per tenant per pass", async () => {
+    const fetches: number[] = [];
+    await relayTenants([noisy], new HandlerRegistry(), {}, () => fakeStore([], fetches, []));
+    expect(fetches).toEqual([100]);
+  });
+
+  test("maxPerTenant must be an integer >= 1", async () => {
+    for (const bad of [0, -1, 1.5, Number.NaN]) {
+      await expect(relayTenants([noisy], new HandlerRegistry(), { maxPerTenant: bad }, () => fakeStore([], [], []))).rejects.toThrow(
+        "maxPerTenant must be an integer >= 1",
+      );
+    }
+  });
+});
+

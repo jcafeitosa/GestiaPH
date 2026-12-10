@@ -280,6 +280,19 @@ function scanForRawTenantAccess(): Finding[] {
   return findings;
 }
 
+describe.skipIf(!DB_TESTS)("G-TENANT 1b: event_store_pending_tenant holds only ids and an identity sequence", () => {
+  // The table has no RLS (NO_RLS_TENANT_TABLES) and so is the one place where a stray column could leak data unnoticed.
+  // Any new column, a timestamp included, must be a deliberate change to this test.
+  test("the columns are exactly coproperty_id and pending_seq (order irrelevant)", async () => {
+    const rows = await db.execute<{ column_name: string }>(sql`
+      select column_name
+        from information_schema.columns
+       where table_schema = 'public' and table_name = 'event_store_pending_tenant'`);
+    const names = rows.map((r) => r.column_name).sort();
+    expect(names).toEqual(["coproperty_id", "pending_seq"]);
+  });
+});
+
 describe("G-TENANT 4: static guard against raw db access to tenant tables", () => {
   test("tenant table set is derived from schema.ts and includes the fixture tables", () => {
     const tenantTables = tenantTableExports();

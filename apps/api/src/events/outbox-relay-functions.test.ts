@@ -252,7 +252,7 @@ describe.skipIf(!enabled)("outbox relay functions (0072, Postgres)", () => {
     );
     expect(ins).toContain("permission denied");
     const upd = await rejectionText(
-      asAppRoleNoTenant((tx) => tx.execute(sql`update event_store_pending_tenant set pending_since = now()`)),
+      asAppRoleNoTenant((tx) => tx.execute(sql`update event_store_pending_tenant set pending_seq = default`)),
     );
     expect(upd).toContain("permission denied");
     const del = await rejectionText(asAppRoleNoTenant((tx) => tx.execute(sql`delete from event_store_pending_tenant`)));
@@ -294,8 +294,42 @@ describe.skipIf(!enabled)("outbox relay functions (0072, Postgres)", () => {
     expect(rows.length).toBe(1);
     expect(rows[0]?.secdef).toBe(true);
     expect(rows[0]?.cfg?.some((c: string) => c.startsWith("search_path="))).toBe(true);
+    expect(rows[0]?.cfg).toContain("search_path=pg_catalog, public, pg_temp");
+    expect(rows[0]?.cfg).toContain("lock_timeout=3s");
     expect(rows[0]?.pub).toBe(false);
     expect(rows[0]?.app).toBe(false);
+  });
+
+  test("the list function and mark function pin search_path with pg_temp last", async () => {
+    const rows = await db.execute<{ name: string; cfg: string[] | null }>(sql`
+      select p.proname as name, p.proconfig as cfg
+        from pg_proc p
+        join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public' and p.proname in ('outbox_list_tenants_with_pending', 'outbox_mark_published')`);
+    expect(rows.length).toBe(2);
+    for (const row of rows) expect(row.cfg).toContain("search_path=pg_catalog, public, pg_temp");
+  });
+
+  test("the pending table has no timestamp column and orders by pending_seq (identity)", async () => {
+    const cols = await db.execute<{ column_name: string; data_type: string; is_identity: string }>(sql`
+      select column_name, data_type, is_identity
+        from information_schema.columns
+       where table_schema = 'public' and table_name = 'event_store_pending_tenant'`);
+    const byName = new Map(cols.map((c) => [c.column_name, c]));
+    expect(byName.get("pending_seq")?.data_type).toBe("bigint");
+    expect(byName.get("pending_seq")?.is_identity).toBe("YES");
+    for (const c of cols) expect(c.data_type).not.toContain("timestamp");
+
+    const fresh = await newTenant();
+    const other = await newTenant();
+    await appendOne(fresh);
+    await appendOne(other);
+    const ids = await asAppRoleNoTenant((tx) =>
+      tx.execute<{ id: string }>(sql`select o as id from outbox_list_tenants_with_pending(500) as o`),
+    );
+    const order = ids.map((r) => r.id);
+    expect(order.indexOf(fresh.copropertyId)).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf(fresh.copropertyId)).toBeLessThan(order.indexOf(other.copropertyId));
   });
 
   test("a role other than gestiaph_app cannot EXECUTE (end to end, when the connection may create a role)", async () => {
@@ -345,12 +379,130 @@ describe.skipIf(!enabled)("outbox relay functions (0072, Postgres)", () => {
     const registry = new HandlerRegistry();
     registry.register("coefficient", "relay-test-probe", (e) => void seen.push(e.streamId));
 
-    const res = await relayPendingTenants(registry, { batchSize: 1000, tenantLimit: 500 });
+    const res = await relayPendingTenants(registry, { maxPerTenant: 1000, tenantLimit: 500 });
     expect(res.failed).toEqual([]);
     expect(res.tenants).toBeGreaterThan(0);
     expect(seen).toContain(streamA);
     expect(seen).toContain(streamB);
     expect(await unpublishedCount(coA, streamA)).toBe(0);
     expect(await unpublishedCount(coB, streamB)).toBe(0);
+  });
+
+  /** Lock key the trigger takes for a tenant: hashtextextended(salt || ':' || coproperty_id), salt read as the owner. */
+  async function triggerLockKey(copropertyId: string): Promise<string> {
+    const rows = await db.execute<{ k: string }>(sql`
+      select hashtextextended((select l.salt from event_store_lock_salt as l) || ':' || ${copropertyId}::uuid::text, 0)::text as k`);
+    return rows[0]?.k ?? "";
+  }
+
+  /** Lock key of the pre-salt design, hashtextextended('event_store_pending_tenant:' || coproperty_id). */
+  async function oldLockKey(copropertyId: string): Promise<string> {
+    const rows = await db.execute<{ k: string }>(sql`
+      select hashtextextended('event_store_pending_tenant:' || ${copropertyId}::uuid::text, 0)::text as k`);
+    return rows[0]?.k ?? "";
+  }
+
+  /**
+   * Opens a gestiaph_app transaction that takes an exclusive advisory lock on key and holds it until release() is
+   * called. acquired resolves once the lock is held.
+   */
+  function holdExclusive(key: string): { acquired: Promise<void>; release: () => void; done: Promise<void> } {
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let markAcquired!: () => void;
+    const acquired = new Promise<void>((resolve) => {
+      markAcquired = resolve;
+    });
+    const done = db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(RLS_APP_ROLE)}`);
+      await tx.execute(sql`select pg_advisory_xact_lock(${key}::bigint)`);
+      markAcquired();
+      await hold;
+    });
+    return { acquired, release, done };
+  }
+
+  test("gestiaph_app has no privilege on event_store_lock_salt and cannot SELECT, INSERT, UPDATE or DELETE it", async () => {
+    const privs = await db.execute<{ s: boolean; i: boolean; u: boolean; d: boolean; pub: boolean }>(sql`
+      select has_table_privilege(${RLS_APP_ROLE}, 'event_store_lock_salt', 'SELECT') as s,
+             has_table_privilege(${RLS_APP_ROLE}, 'event_store_lock_salt', 'INSERT') as i,
+             has_table_privilege(${RLS_APP_ROLE}, 'event_store_lock_salt', 'UPDATE') as u,
+             has_table_privilege(${RLS_APP_ROLE}, 'event_store_lock_salt', 'DELETE') as d,
+             has_table_privilege('public', 'event_store_lock_salt', 'SELECT') as pub`);
+    expect(privs[0]).toEqual({ s: false, i: false, u: false, d: false, pub: false });
+
+    const sel = await rejectionText(
+      asAppRoleNoTenant((tx) => tx.execute(sql`select salt from event_store_lock_salt`)),
+    );
+    expect(sel).toContain("permission denied");
+    const ins = await rejectionText(
+      asAppRoleNoTenant((tx) => tx.execute(sql`insert into event_store_lock_salt (id, salt) values (false, 'x')`)),
+    );
+    expect(ins).toContain("permission denied");
+    const upd = await rejectionText(
+      asAppRoleNoTenant((tx) => tx.execute(sql`update event_store_lock_salt set salt = 'x'`)),
+    );
+    expect(upd).toContain("permission denied");
+    const del = await rejectionText(asAppRoleNoTenant((tx) => tx.execute(sql`delete from event_store_lock_salt`)));
+    expect(del).toContain("permission denied");
+  });
+
+  test("event_store_lock_salt holds exactly one row, with id true and a non-empty salt", async () => {
+    const rows = await db.execute<{ n: number; id: boolean; salt_len: number }>(sql`
+      select count(*)::int as n, bool_and(id) as id, max(length(salt))::int as salt_len from event_store_lock_salt`);
+    expect(Number(rows[0]?.n)).toBe(1);
+    expect(rows[0]?.id).toBe(true);
+    expect(Number(rows[0]?.salt_len)).toBeGreaterThan(0);
+  });
+
+  test("the pre-salt key is not the key the trigger takes", async () => {
+    const fresh = await newTenant();
+    const oldKey = await oldLockKey(fresh.copropertyId);
+    const newKey = await triggerLockKey(fresh.copropertyId);
+    expect(oldKey).not.toBe("");
+    expect(newKey).not.toBe("");
+    expect(newKey).not.toBe(oldKey);
+  });
+
+  test("an exclusive lock on the pre-salt key does not block a tenant append (not blocked within 1 second)", async () => {
+    const fresh = await newTenant();
+    const holder = holdExclusive(await oldLockKey(fresh.copropertyId));
+    await holder.acquired;
+    try {
+      const started = performance.now();
+      await appendOne(fresh);
+      const elapsed = performance.now() - started;
+      expect(elapsed).toBeLessThan(1000);
+    } finally {
+      holder.release();
+      await holder.done;
+    }
+    expect(await pendingCount(fresh.copropertyId)).toBe(1);
+  });
+
+  test("control: an exclusive lock on the salted key does block the append until it is released", async () => {
+    const fresh = await newTenant();
+    const holder = holdExclusive(await triggerLockKey(fresh.copropertyId));
+    await holder.acquired;
+    let appended = false;
+    const pending = appendOne(fresh).then(() => {
+      appended = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    const blockedWhileHeld = appended === false;
+    holder.release();
+    await holder.done;
+    await pending;
+    expect(blockedWhileHeld).toBe(true);
+    expect(appended).toBe(true);
+  });
+
+  test("an append works normally: the event is stored unpublished and the tenant is listed as pending", async () => {
+    const fresh = await newTenant();
+    const stream = await appendOne(fresh);
+    expect(await unpublishedCount(fresh.copropertyId, stream)).toBe(1);
+    expect(await pendingCount(fresh.copropertyId)).toBe(1);
   });
 });
