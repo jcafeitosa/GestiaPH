@@ -1,6 +1,6 @@
 {
-  "id": "c049b354-5059-4d27-86ac-9b18a4f42401",
-  "prevId": "8f65771d-0b95-4e37-bbb2-e1c48e330144",
+  "id": "0b5d354e-ecbd-4578-99bc-69dec26fa61e",
+  "prevId": "a8b7a4dd-4a81-4502-9aff-99de47ba23f4",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2606,60 +2606,6 @@
       },
       "isRLSEnabled": true
     },
-    "public.unit_kind": {
-      "name": "unit_kind",
-      "schema": "",
-      "columns": {
-        "code": {
-          "name": "code",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "label": {
-          "name": "label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "domain": {
-          "name": "domain",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sort": {
-          "name": "sort",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "unit_kind_domain_check": {
-          "name": "unit_kind_domain_check",
-          "value": "\"unit_kind\".\"domain\" in ('residencial', 'comercial', 'oficina', 'industrial', 'parqueadero', 'turistico')"
-        },
-        "unit_kind_code_check": {
-          "name": "unit_kind_code_check",
-          "value": "\"unit_kind\".\"code\" ~ '^[a-z][a-z_]{1,39}$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.unit_membership": {
       "name": "unit_membership",
       "schema": "",
@@ -3009,6 +2955,85 @@
           ],
           "using": "\"visitor_log\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"visitor_log\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.walkie_channel": {
+      "name": "walkie_channel",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "walkie_channel_coproperty_id_coproperties_id_fk": {
+          "name": "walkie_channel_coproperty_id_coproperties_id_fk",
+          "tableFrom": "walkie_channel",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "walkie_channel_slug_unique": {
+          "name": "walkie_channel_slug_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "slug"
+          ]
+        }
+      },
+      "policies": {
+        "walkie_channel_tenant_isolation": {
+          "name": "walkie_channel_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"walkie_channel\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"walkie_channel\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
         }
       },
       "checkConstraints": {},
@@ -3703,6 +3728,60 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.unit_kind": {
+      "name": "unit_kind",
+      "schema": "",
+      "columns": {
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "domain": {
+          "name": "domain",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sort": {
+          "name": "sort",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "unit_kind_domain_check": {
+          "name": "unit_kind_domain_check",
+          "value": "\"unit_kind\".\"domain\" in ('residencial', 'comercial', 'oficina', 'industrial', 'parqueadero', 'turistico')"
+        },
+        "unit_kind_code_check": {
+          "name": "unit_kind_code_check",
+          "value": "\"unit_kind\".\"code\" ~ '^[a-z][a-z_]{1,39}$'"
+        }
+      },
       "isRLSEnabled": false
     }
   },
