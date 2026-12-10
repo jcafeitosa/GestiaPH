@@ -155,6 +155,13 @@
       "when": 1796996074384,
       "tag": "0021_platform_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797082474384,
+      "tag": "0022_platform_support_session",
+      "breakpoints": true
     }
   ]
 }

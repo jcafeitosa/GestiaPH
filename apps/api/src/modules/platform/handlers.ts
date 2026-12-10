@@ -4,8 +4,10 @@ import { coproperties, eventStore } from "../../db/schema.ts";
 import { appendEvents, StreamVersionConflictError } from "../../events/event-store.ts";
 import { isUuidV4 } from "../../tenant/auth-dev.ts";
 import { setTenantScope, type DbTx } from "../../tenant/rls.ts";
-import { runAsPlatformOperator } from "./guard.ts";
+import { runAsPlatformRole } from "./guard.ts";
+import { Role } from "../../auth/roles.ts";
 import { maskEmail, maskName } from "./mask.ts";
+import { supportSessionExpiresAt } from "./support-session.ts";
 
 const DEFAULT_LIST_LIMIT = 50;
 const MAX_LIST_LIMIT = 100;
@@ -25,7 +27,10 @@ function platformError(code: string, message: string, status: number): Response 
  * listing must be traced is open (G-COMPLIANCE-AUDIT); see the platform module report.
  */
 export function handleListPlatformCoproperties(request: Request): Promise<Response> {
-  return runAsPlatformOperator(request, async (tx) => {
+  return runAsPlatformRole(
+    request,
+    [Role.PLATFORM_OPERATOR, Role.PLATFORM_SUPPORT, Role.PLATFORM_COMPLIANCE],
+    async (tx) => {
     const url = new URL(request.url);
     const countryCode = url.searchParams.get("country_code") ?? "";
     if (!/^[A-Z]{2}$/.test(countryCode)) {
@@ -65,7 +70,8 @@ export function handleListPlatformCoproperties(request: Request): Promise<Respon
         created_at: r.createdAt.toISOString(),
       })),
     });
-  });
+    },
+  );
 }
 
 type SupportSessionInput = { coproperty_id: string; reason: string };
@@ -110,7 +116,7 @@ async function currentStreamVersion(tx: DbTx, streamId: string): Promise<number>
  */
 export async function handleStartSupportSession(request: Request): Promise<Response> {
   try {
-    return await runAsPlatformOperator(request, async (tx, operator) => {
+    return await runAsPlatformRole(request, [Role.PLATFORM_OPERATOR, Role.PLATFORM_SUPPORT], async (tx, operator) => {
       const input = await parseSupportSessionBody(request);
       if (input instanceof Response) return input;
 
@@ -132,7 +138,14 @@ export async function handleStartSupportSession(request: Request): Promise<Respo
         copropertyId: target.id,
         managementCompanyId: target.managementCompanyId,
       });
+      const startedAt = new Date();
+      const expiresAt = supportSessionExpiresAt(startedAt);
       const streamId = `access:${operator.userId}`;
+      // DB-side record (migration 0022): the window is enforced by CHECK and read by platform_support_session_active().
+      await tx.execute(sql`
+        insert into platform_support_session (operator_user_id, coproperty_id, reason, started_at, expires_at)
+        values (${operator.userId}, ${target.id}, ${input.reason}, ${startedAt.toISOString()}, ${expiresAt.toISOString()})
+      `);
       await appendEvents(tx, {
         copropertyId: target.id,
         countryCode: target.countryCode,
@@ -141,7 +154,7 @@ export async function handleStartSupportSession(request: Request): Promise<Respo
         events: [
           {
             type: SUPPORT_SESSION_STARTED,
-            payload: { reason: input.reason },
+            payload: { reason: input.reason, expires_at: expiresAt.toISOString() },
             actorUserId: operator.userId,
             correlationId: randomUUID(),
           },
@@ -154,6 +167,7 @@ export async function handleStartSupportSession(request: Request): Promise<Respo
             coproperty_id: target.id,
             country_code: target.countryCode,
             reason: input.reason,
+            expires_at: expiresAt.toISOString(),
             // Operator identity is masked; the raw e-mail and name never leave the server.
             operator: {
               id: operator.userId,
