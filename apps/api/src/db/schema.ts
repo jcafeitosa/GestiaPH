@@ -216,6 +216,29 @@ export const spaceNodes = pgTable(
   ],
 ).enableRLS();
 
+// ADR-030 / M67 S2: catalogue of unit kinds. Global (not tenant data): codes are stable identifiers in English,
+// labels are es-CO for the UI. A unit points to one kind; unit_type stays as the legacy column until the API stops
+// writing it. Seed rows live in migration 0040_unit_kind.
+export const UNIT_KIND_DOMAINS = ["residencial", "comercial", "oficina", "industrial", "parqueadero", "turistico"] as const;
+
+export const unitKinds = pgTable(
+  "unit_kind",
+  {
+    code: text("code").primaryKey(),
+    label: text("label").notNull(),
+    domain: text("domain").notNull(),
+    sort: integer("sort").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check(
+      "unit_kind_domain_check",
+      sql`${t.domain} in (${sql.raw(UNIT_KIND_DOMAINS.map((d) => `'${d}'`).join(", "))})`,
+    ),
+    check("unit_kind_code_check", sql`${t.code} ~ '^[a-z][a-z_]{1,39}$'`),
+  ],
+);
+
 export const units = pgTable(
   "unit",
   {
@@ -226,6 +249,8 @@ export const units = pgTable(
     countryCode: char("country_code", { length: 2 }).notNull(),
     unitCode: text("unit_code").notNull(),
     unitType: text("unit_type").notNull(),
+    // ADR-030 / M67 S2: kind from unit_kind. Backfilled from unit_type in 0040 (identity for the 5 legacy values).
+    kindCode: text("kind_code").notNull(),
     floor: integer("floor"),
     // M67 / ADR-029: node that contains the unit (piso, lote, nivel). Null while the tree is not configured.
     nodeId: uuid("node_id"),
@@ -240,6 +265,11 @@ export const units = pgTable(
       "unit_type_check",
       sql`${t.unitType} in ('apartamento', 'casa', 'local', 'parqueadero', 'deposito')`,
     ),
+    foreignKey({
+      name: "unit_kind_fk",
+      columns: [t.kindCode],
+      foreignColumns: [unitKinds.code],
+    }),
     foreignKey({
       name: "unit_node_coproperty_fk",
       columns: [t.copropertyId, t.nodeId],

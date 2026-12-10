@@ -59,7 +59,7 @@ describe.skipIf(!enabled)("M67 space_node RLS (Postgres)", () => {
         copropertyId: coA,
         countryCode: "CO",
         unitCode: "X1",
-        unitType: "apartamento",
+        unitType: "apartamento", kindCode: "apartamento",
         nodeId: torreB,
       }),
     );

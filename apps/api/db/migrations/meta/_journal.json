@@ -260,6 +260,13 @@
       "when": 1798000300000,
       "tag": "0039_platform_saas_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798000400000,
+      "tag": "0040_unit_kind",
+      "breakpoints": true
     }
   ]
 }

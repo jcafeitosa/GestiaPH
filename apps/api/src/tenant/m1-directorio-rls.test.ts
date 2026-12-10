@@ -35,8 +35,8 @@ describe.skipIf(!enabled)("M1 directorio RLS (Postgres)", () => {
       { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
     ]);
     for (const row of [
-      { id: unitA, copropertyId: coA, countryCode: "CO", unitCode: "101", unitType: "apartamento" },
-      { id: unitB, copropertyId: coB, countryCode: "CO", unitCode: "101", unitType: "apartamento" },
+      { id: unitA, copropertyId: coA, countryCode: "CO", unitCode: "101", unitType: "apartamento", kindCode: "apartamento" },
+      { id: unitB, copropertyId: coB, countryCode: "CO", unitCode: "101", unitType: "apartamento", kindCode: "apartamento" },
     ]) {
       await ownerTx(row.copropertyId, (tx) => tx.insert(units).values(row));
     }
@@ -65,7 +65,7 @@ describe.skipIf(!enabled)("M1 directorio RLS (Postgres)", () => {
         copropertyId: coB,
         countryCode: "CO",
         unitCode: "999",
-        unitType: "local",
+        unitType: "local", kindCode: "local",
       }),
     );
     await expect(attempt).rejects.toThrow();
