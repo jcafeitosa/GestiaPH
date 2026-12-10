@@ -12,6 +12,8 @@
   "scripts": {
     "db:check-journal": "bun scripts/check-migration-journal.mjs && bun run --cwd apps/api db:check-snapshots && bun scripts/check-migration-drift.mjs",
     "docs:check": "bun scripts/docs-check.mjs",
+    "openapi:generate": "bun run --cwd apps/api openapi:generate",
+    "openapi:check": "bun run --cwd apps/api openapi:check",
     "brain:bootstrap": "bun scripts/bootstrap-brain.mjs",
     "compose:build": "docker compose build",
     "compose:down": "docker compose down",

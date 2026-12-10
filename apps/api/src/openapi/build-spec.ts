@@ -1,0 +1,275 @@
+import { z } from "zod";
+import { ROUTE_CATALOG } from "./catalog.ts";
+import type { RouteAccess, RouteMeta } from "./types.ts";
+
+// Builds the committed OpenAPI 3.1 document. The output depends only on the route catalog and the routes the app
+// registers, never on the environment: callers run it under the test preload (see cli.ts).
+
+export const OPENAPI_VERSION = "3.1.0";
+// Fixed on purpose: a release bump must not change the committed spec.
+export const SPEC_INFO = { title: "GestiaPH API", version: "1.0.0" } as const;
+
+/** Anything with Elysia's handle(): the app under test or the generator's app. */
+export interface SpecSource {
+  handle(request: Request): Response | Promise<Response>;
+}
+
+type JsonObject = Record<string, unknown>;
+
+const HTTP_METHODS = new Set(["get", "post", "put", "patch", "delete", "head", "options", "trace"]);
+
+const SECURITY_BY_ACCESS: Record<RouteAccess, JsonObject[]> = {
+  tenant: [{ sessionCookie: [] }, { coproperty: [] }],
+  platform: [{ sessionCookie: [] }],
+  session: [{ sessionCookie: [] }],
+  public: [],
+  delegated: [],
+  secret: [{ sharedSecret: [] }],
+};
+
+const SECURITY_SCHEMES: JsonObject = {
+  sessionCookie: {
+    type: "apiKey",
+    in: "cookie",
+    name: "gestiaph.session_token",
+    description: "Better Auth session cookie (cookiePrefix gestiaph).",
+  },
+  coproperty: {
+    type: "apiKey",
+    in: "header",
+    name: "X-Coproperty-Id",
+    description: "Active coproperty. Tenant routes are always scoped to it.",
+  },
+  sharedSecret: {
+    type: "apiKey",
+    in: "header",
+    name: "X-Radius-Shared-Secret",
+    description: "Machine-to-machine secret or signature, per route.",
+  },
+};
+
+const ERROR_SCHEMA: JsonObject = {
+  type: "object",
+  required: ["message"],
+  properties: {
+    error: { type: "string", description: "Machine-readable error class, e.g. internal." },
+    code: { type: "string", description: "Stable error code, when the route defines one." },
+    message: { type: "string", description: "Human-readable message (Spanish)." },
+  },
+};
+
+const ERROR_REF: JsonObject = { $ref: "#/components/schemas/Error" };
+
+const ERROR_DESCRIPTIONS: Record<string, string> = {
+  "400": "Malformed request",
+  "401": "Not authenticated",
+  "403": "Forbidden: missing role, or coproperty mismatch",
+  "422": "Validation failed",
+  "500": "Internal error",
+};
+
+/** Sorts object keys recursively so that JSON output is byte-stable. Array order is kept. */
+export function sortKeys<T>(value: T): T {
+  if (Array.isArray(value)) return value.map((item) => sortKeys(item)) as T;
+  if (value !== null && typeof value === "object") {
+    const source = value as JsonObject;
+    const out: JsonObject = {};
+    for (const key of Object.keys(source).sort()) out[key] = sortKeys(source[key]);
+    return out as T;
+  }
+  return value;
+}
+
+/** The committed file format: sorted keys, two-space indent, trailing newline. */
+export function serializeSpec(spec: unknown): string {
+  return `${JSON.stringify(sortKeys(spec), null, 2)}\n`;
+}
+
+/** Elysia spells path params as {id}; the catalog spells them as :id ("METHOD /path/:param"). */
+export function toCatalogKey(method: string, path: string): string {
+  return `${method.toUpperCase()} ${path.replace(/\{(\w+)\}/g, ":$1")}`;
+}
+
+export function splitKey(key: string): { method: string; path: string } {
+  const at = key.indexOf(" ");
+  return { method: key.slice(0, at), path: key.slice(at + 1) };
+}
+
+/**
+ * Whether a catalog entry belongs in the spec. Devonly routes are never published. OPTIONS entries are CORS
+ * preflight, which Elysia's plugin also leaves out. The /openapi routes are the spec's own UI and JSON.
+ */
+export function isDocumented(key: string, meta: RouteMeta): boolean {
+  const { method, path } = splitKey(key);
+  return meta.devOnly !== true && method !== "OPTIONS" && !path.startsWith("/openapi");
+}
+
+/** Whether a parsed spec has the catalog entry. "ALL /path" (Better Auth catch-all) counts when any method exists. */
+export function specHasRoute(spec: { paths?: Record<string, Record<string, unknown>> }, key: string): boolean {
+  const { method, path } = splitKey(key);
+  const ops = spec.paths?.[path];
+  if (ops === undefined) return false;
+  return method === "ALL" ? Object.keys(ops).length > 0 : ops[method.toLowerCase()] !== undefined;
+}
+
+/** Operation keys ("METHOD /path/:param") of a parsed spec, in catalog spelling. */
+export function operationKeys(spec: { paths?: Record<string, Record<string, unknown>> }): Set<string> {
+  const keys = new Set<string>();
+  for (const [path, ops] of Object.entries(spec.paths ?? {})) {
+    for (const method of Object.keys(ops)) {
+      if (HTTP_METHODS.has(method)) keys.add(toCatalogKey(method, path));
+    }
+  }
+  return keys;
+}
+
+/** zod v4 to JSON Schema for OpenAPI 3.1 (draft 2020-12). The $schema marker is dropped from embedded schemas. */
+function toSchema(schema: z.ZodType, io: "input" | "output"): JsonObject {
+  const json = z.toJSONSchema(schema, { target: "draft-2020-12", io }) as JsonObject;
+  delete json.$schema;
+  return json;
+}
+
+function queryParameters(schema: z.ZodType): JsonObject[] {
+  const json = toSchema(schema, "input");
+  const properties = (json.properties ?? {}) as Record<string, JsonObject>;
+  const required = new Set((json.required ?? []) as string[]);
+  return Object.keys(properties)
+    .sort()
+    .map((name) => ({
+      name,
+      in: "query",
+      required: required.has(name),
+      schema: properties[name] ?? {},
+    }));
+}
+
+function pathParamsFromPath(path: string): JsonObject[] {
+  return path
+    .split("/")
+    .filter((segment) => segment.startsWith(":"))
+    .map((segment) => ({ name: segment.slice(1), in: "path", required: true, schema: { type: "string" } }));
+}
+
+/** Used only for catalog routes the Elysia plugin does not list (it skips every path that contains a dot). */
+function fallbackOperationId(method: string, path: string): string {
+  const words = path.split(/[/:{}*.\-_]+/).filter((word) => word.length > 0);
+  return method.toLowerCase() + words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join("");
+}
+
+function errorResponse(status: string): JsonObject {
+  const description = ERROR_DESCRIPTIONS[status] ?? "Error";
+  return { description, content: { "application/json": { schema: ERROR_REF } } };
+}
+
+function buildOperation(meta: RouteMeta, operationId: string, pathParams: JsonObject[]): JsonObject {
+  const isOpen = meta.access === "public" || meta.access === "delegated";
+  const successStatus = String(meta.successStatus ?? 200);
+
+  const responses: JsonObject = {
+    [successStatus]: meta.response
+      ? { description: "Success", content: { "application/json": { schema: toSchema(meta.response, "output") } } }
+      : { description: "Success" },
+  };
+  if (!isOpen) {
+    responses["401"] = errorResponse("401");
+    responses["403"] = errorResponse("403");
+  }
+  if (meta.body || meta.query) {
+    responses["400"] = errorResponse("400");
+    responses["422"] = errorResponse("422");
+  }
+  responses["500"] = errorResponse("500");
+
+  const parameters = [...pathParams, ...(meta.query ? queryParameters(meta.query) : [])];
+  const operation: JsonObject = {
+    operationId,
+    summary: meta.summary,
+    tags: [meta.tag],
+    security: SECURITY_BY_ACCESS[meta.access],
+    responses,
+    "x-access": meta.access,
+    "x-roles": [...(meta.roles ?? [])],
+  };
+  if (parameters.length > 0) operation.parameters = parameters;
+  if (meta.body) {
+    operation.requestBody = {
+      required: true,
+      content: { "application/json": { schema: toSchema(meta.body, "input") } },
+    };
+  }
+  if (meta.access === "tenant") operation["x-tenant-scoped"] = true;
+  return operation;
+}
+
+interface BaseOperation {
+  operationId?: string;
+  parameters?: JsonObject[];
+}
+
+/** Operations the Elysia plugin registers, keyed by catalog key. Skips the plugin's own /openapi routes. */
+async function baseOperations(app: SpecSource): Promise<Map<string, BaseOperation>> {
+  const response = await app.handle(new Request("http://localhost/openapi/json"));
+  if (!response.ok) throw new Error(`OpenAPI base spec unavailable: HTTP ${response.status}`);
+  const spec = (await response.json()) as { paths?: Record<string, Record<string, BaseOperation>> };
+  const operations = new Map<string, BaseOperation>();
+  for (const [path, ops] of Object.entries(spec.paths ?? {})) {
+    if (path === "/openapi" || path.startsWith("/openapi/")) continue;
+    for (const [method, operation] of Object.entries(ops)) {
+      if (HTTP_METHODS.has(method)) operations.set(toCatalogKey(method, path), operation);
+    }
+  }
+  return operations;
+}
+
+/**
+ * Builds the OpenAPI 3.1 document: the Elysia base (paths, path params, operationIds) overlaid with ROUTE_CATALOG.
+ * Throws when the app registers a route the catalog does not describe, so a new route cannot ship undocumented.
+ */
+export async function buildOpenApiSpec(app: SpecSource): Promise<JsonObject> {
+  const base = await baseOperations(app);
+  for (const key of base.keys()) {
+    const { path } = splitKey(key);
+    if (ROUTE_CATALOG[key] === undefined && ROUTE_CATALOG[`ALL ${path}`] === undefined) {
+      throw new Error(`Route not in ROUTE_CATALOG (add it to apps/api/src/openapi/catalog.ts): ${key}`);
+    }
+  }
+
+  const paths: Record<string, JsonObject> = {};
+  const tags = new Set<string>();
+  for (const key of Object.keys(ROUTE_CATALOG).sort()) {
+    const meta = ROUTE_CATALOG[key];
+    if (meta === undefined || !isDocumented(key, meta)) continue;
+    const { method, path } = splitKey(key);
+    // ALL has no OpenAPI spelling: expand it to the methods Elysia registers for the same path.
+    const methods =
+      method === "ALL"
+        ? [...base.keys()].filter((k) => splitKey(k).path === path).map((k) => splitKey(k).method.toLowerCase())
+        : [method.toLowerCase()];
+    if (methods.length === 0) throw new Error(`ALL route with no registered methods: ${key}`);
+
+    for (const httpMethod of methods) {
+      const baseOperation = base.get(toCatalogKey(httpMethod, path));
+      const pathParams = baseOperation
+        ? (baseOperation.parameters ?? []).filter((param) => param.in === "path")
+        : pathParamsFromPath(path);
+      const operationId = baseOperation?.operationId ?? fallbackOperationId(httpMethod, path);
+
+      paths[path] ??= {};
+      paths[path][httpMethod] = buildOperation(meta, operationId, pathParams);
+    }
+    tags.add(meta.tag);
+  }
+
+  return sortKeys({
+    openapi: OPENAPI_VERSION,
+    info: { ...SPEC_INFO },
+    servers: [],
+    tags: [...tags].sort().map((name) => ({ name })),
+    paths,
+    components: {
+      securitySchemes: SECURITY_SCHEMES,
+      schemas: { Error: ERROR_SCHEMA },
+    },
+  });
+}
