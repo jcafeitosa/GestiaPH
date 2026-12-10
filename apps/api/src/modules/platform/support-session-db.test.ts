@@ -2,6 +2,7 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
+import { enterOwnerTenantScope } from "../../tenant/rls.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const operatorId = "support-db-test-operator";
@@ -10,12 +11,16 @@ const coId = "aaaaaaaa-0000-4000-8000-00000000c0de";
 
 /** Inserts a session that started `startHours` ago and ends `endHours` ago (negative = in the future). */
 async function insertSession(startHours: number, endHours: number, reason = "motivo de prueba DB") {
-  await db.execute(sql`
-    insert into platform_support_session (operator_user_id, coproperty_id, reason, started_at, expires_at)
-    values (${operatorId}, ${coId}, ${reason},
-            now() - make_interval(hours => ${startHours}),
-            now() - make_interval(hours => ${endHours}))
-  `);
+  // FORCE RLS applies to the fixture owner: enter the tenant scope first (see enterOwnerTenantScope).
+  await db.transaction(async (tx) => {
+    await enterOwnerTenantScope(tx, coId);
+    await tx.execute(sql`
+      insert into platform_support_session (operator_user_id, coproperty_id, reason, started_at, expires_at)
+      values (${operatorId}, ${coId}, ${reason},
+              now() - make_interval(hours => ${startHours}),
+              now() - make_interval(hours => ${endHours}))
+    `);
+  });
 }
 
 describe.skipIf(!enabled)("platform_support_session (DB rules)", () => {
@@ -43,7 +48,10 @@ describe.skipIf(!enabled)("platform_support_session (DB rules)", () => {
 
   test("a session written with the full 4 hour window is accepted", async () => {
     await insertSession(4, 0);
-    const rows = await db.execute(sql`select count(*)::int as n from platform_support_session where operator_user_id = ${operatorId}`);
+    const rows = await db.transaction(async (tx) => {
+      await enterOwnerTenantScope(tx, coId);
+      return tx.execute(sql`select count(*)::int as n from platform_support_session where operator_user_id = ${operatorId}`);
+    });
     expect(Number((rows[0] as { n: number }).n)).toBeGreaterThanOrEqual(1);
   });
 
