@@ -27,8 +27,11 @@ owner: CTO
 | 0050 | 1798001300000 | push_subscription | na `main` |
 | 0051 | 1798001400000 | edge_device_registry (Frigate) | na `main` |
 | 0052 | 1798001500000 | wifi_nas_device (PR #189, wifi slice 2b) | reservado, PR aberto |
-| 0053 | 1798001600000 | M7 reservas (thread F2) | reservado |
+| 0053 | 1798001600000 | M17 encuestas (thread F6) | reservado, primeiro da fila |
 | 0054 | 1798001700000 | M43 fornecedores e marketplace (thread F5) | reservado |
-| 0055 | 1798001800000 | próximo livre | — |
+| 0055 | 1798001800000 | M7 reservas (thread F2, espera o modelo de unidade do M1) | reservado |
+| 0056 | 1798001900000 | M52 núcleo equipe (thread F8) | reservado |
+| 0057 | 1798002000000 | M16 documentos (thread F7) | reservado |
+| 0058 | 1798002100000 | próximo livre | — |
 
-Ordem de merge: a primeira que ficar verde e rebasear sobre a `main` leva o número. As demais rebaseiam e regeneram o snapshot antes do merge, uma por vez.
+Ordem de merge: 0052 (#189) primeiro, depois 0053, 0054, 0055, 0056 e 0057, cada um só depois do anterior estar na `main`. Quem merge primeiro leva o número; as demais rebaseiam e regeneram o snapshot. As demais rebaseiam e regeneram o snapshot antes do merge, uma por vez.
