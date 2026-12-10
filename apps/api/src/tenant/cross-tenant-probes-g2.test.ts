@@ -50,6 +50,8 @@ const PROBES: Probe[] = [
         radicadoNumber: 1_000_000_000 + Math.floor(Math.random() * 1_000_000_000),
         subject: "cross-g2",
         typeCode: "PQRS-QUE",
+        receivedAt: new Date(),
+        responseDaysBusiness: 15,
         routedTo: "M5",
         status: "open",
       });

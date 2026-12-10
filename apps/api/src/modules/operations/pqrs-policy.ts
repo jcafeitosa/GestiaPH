@@ -277,7 +277,7 @@ export type PqrsReadScope = "all" | "own" | "none";
 
 /**
  * [DECIDIDO-CEO 2026-12-10, revogavel] D-4: a resident or copropietario reads only the cases they radicated.
- * The rule is implemented here; the HTTP layer keeps 403 for "own" until the requester link exists (C-1).
+ * The rule is implemented here and in the HTTP layer: the list filters by requester_user_id (migration 0085 link).
  */
 export function pqrsReadScope(roles: readonly string[]): PqrsReadScope {
 	if (roles.some((r) => ALL_CASES_ROLES.includes(r))) return "all";
@@ -285,7 +285,7 @@ export function pqrsReadScope(roles: readonly string[]): PqrsReadScope {
 	return "none";
 }
 
-/** Per-case read check. `requesterUserId` is null for anonymous cases and for every case until the link exists. */
+/** Per-case read check. `requesterUserId` is the radicating user; null (no link) reads as "not theirs". */
 export function canReadPqrs(
 	roles: readonly string[],
 	userId: string,
@@ -398,5 +398,75 @@ export function pqrsStatusChangedPayload(input: {
 		from_status: input.fromStatus,
 		to_status: input.toStatus,
 		actor: input.actorUserId,
+	};
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Provisional response days and assignment, escalation rules (M5 persistence, migration 0085).
+// ---------------------------------------------------------------------------------------------------------
+
+/**
+ * [RESOLVIDO-PROVISORIO, revisao juridica pendente] Default business days per type, copied from the "Plazo orientativo
+ * default" column of docs/product/matriz-pqrs-tipos-plazos.md. Not validated by counsel (D-5, Q-1). Snapshotted on
+ * each case at radicado time and never exposed by the API until the matriz is approved (C-2).
+ */
+export const PROVISIONAL_RESPONSE_DAYS_BY_TYPE: Readonly<Record<string, number>> = {
+	"PQRS-PET": 15,
+	"PQRS-QUE": 15,
+	"PQRS-REC": 15,
+	"PQRS-SUG": 30,
+	"PQRS-DEN": 10,
+	"PQRS-ACC": 5,
+	"PQRS-PAG": 10,
+	"PQRS-ASM": 20,
+	"PQRS-DAT": 10,
+};
+
+export function provisionalResponseDays(typeCode: string): number {
+	return PROVISIONAL_RESPONSE_DAYS_BY_TYPE[typeCode] ?? 15;
+}
+
+/** Modules a case can be escalated to. M5 is the case's own module and is not an escalation target. */
+export const ESCALATION_TARGETS = ["M11", "M21", "M25", "M33"] as const;
+export type EscalationTarget = (typeof ESCALATION_TARGETS)[number];
+
+export function isEscalationTarget(value: unknown): value is EscalationTarget {
+	return typeof value === "string" && (ESCALATION_TARGETS as readonly string[]).includes(value);
+}
+
+/** Assignment follows the status-change matrix: admin_ph and staff (section 3 of the spec). */
+export function canAssignPqrs(roles: readonly string[]): boolean {
+	return canChangePqrsStatus(roles);
+}
+
+export function canEscalatePqrs(roles: readonly string[]): boolean {
+	return canChangePqrsStatus(roles);
+}
+
+export type PqrsCaseEscalatedV1 = {
+	pqrs_id: string;
+	coproperty_id: string;
+	radicado_number: number;
+	target_module: EscalationTarget;
+	actor: string;
+	occurred_at: string;
+};
+
+/** Minimal payload (spec section 7): no subject, no requester, no answer text. */
+export function pqrsCaseEscalatedPayload(input: {
+	pqrsId: string;
+	copropertyId: string;
+	radicadoNumber: number;
+	targetModule: EscalationTarget;
+	actorUserId: string;
+	occurredAt: Date;
+}): PqrsCaseEscalatedV1 {
+	return {
+		pqrs_id: input.pqrsId,
+		coproperty_id: input.copropertyId,
+		radicado_number: input.radicadoNumber,
+		target_module: input.targetModule,
+		actor: input.actorUserId,
+		occurred_at: input.occurredAt.toISOString(),
 	};
 }
