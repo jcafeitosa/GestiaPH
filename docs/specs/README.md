@@ -81,6 +81,7 @@ Ordem numérica. Evidência e preparo vêm do cabeçalho de cada spec. Gates = I
 | M51 | Locación de espacios ociosos (provisório) | spec-only | bloqueado | G-COMPLIANCE-AUDIT, G-FIN-RECON, G-FISC, G-LEGAL-ASM, G-LEGAL-COBRANZA, G-LEGAL-ESIGN, G-MARKETPLACE, G-PAY, G-TENANT | [M51](modulos/M51-locacion-espacios-ociosos.md) |
 | M52 | Equipo operativo y administrativo (provisório) | spec-only | bloqueado | G-AGENT-OPS, G-AGENT-OS, G-COMMS-PLATFORM, G-DPA-BIO-STAFF, G-DPA-GEO, G-DPA-GEO-RES, G-LEGAL-COMMS-HORARIO, G-OPS, G-PANICO-HUMANO, G-RH-EVAL, G-RH-LABORAL, G-RH-PAYROLL-EXPORT, G-RH-TIME-ENGINE, G-TENANT | [M52](modulos/M52-equipo-operativo.md) |
 | M53 | Anti-fraude (provisório) | spec-only | bloqueado | G-ACCOUNTABILITY, G-AGENT-OPS, G-AGENT-OS, G-COMPLIANCE-AUDIT, G-DPA-BIO-STAFF, G-DPA-GEO, G-FISC, G-LEGAL-ASM, G-LEGAL-COBRANZA, G-LEGAL-ESIGN, G-LEGAL-MSA, G-MARKETPLACE, G-MIGRATION-ADMIN, G-OBS-DASHBOARD, G-PAY, G-PLATFORM-ADMIN, G-TENANT | [M53](modulos/M53-anti-fraude.md) |
+| M65 | Comunicación en tiempo real (LiveKit) | spec-only | parcial | G-LK-TOKEN, G-LK-CROSS, G-LK-WEBHOOK, G-LK-REC, G-LK-TLS, G-LK-SECRETS, G-LK-PII, G-TENANT | [M65](modulos/M65-comunicacion-tiempo-real-livekit.md) |
 
 ## Gates
 

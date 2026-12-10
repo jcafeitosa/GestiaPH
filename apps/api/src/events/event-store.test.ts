@@ -1,9 +1,9 @@
 // Event store against a real Postgres (ADR-024). Runs only when TEST_DATABASE_URL is set and
 // migrations are applied (0004_event_store.sql). Rows are immutable, so the test coproperties are
 // not deleted afterwards; every run uses fresh UUIDs.
+import { ownerTx } from "../tenant/owner-write.ts";
 import { describe, expect, test, beforeAll } from "bun:test";
 import { sql } from "drizzle-orm";
-import { db } from "../db/client.ts";
 import { coproperties, eventStore, managementCompanies } from "../db/schema.ts";
 import { withTenantContext } from "../tenant/rls.ts";
 import { appendEvents, readStream, StreamVersionConflictError } from "./event-store.ts";
@@ -31,11 +31,11 @@ describe.skipIf(!enabled)("event store (Postgres)", () => {
   const stream = `coefficient:${crypto.randomUUID()}`;
 
   beforeAll(async () => {
-    await db.insert(managementCompanies).values({ id: mcId, legalName: "event store test" });
-    await db.insert(coproperties).values([
+    await ownerTx(coA, (tx) => tx.insert(managementCompanies).values({ id: mcId, legalName: "event store test" }));
+    await ownerTx(coA, (tx) => tx.insert(coproperties).values([
       { id: coA, managementCompanyId: mcId, displayName: "A", countryCode: "CO" },
       { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
-    ]);
+    ]));
   });
 
   test("two writers with the same expectedVersion: one commits, the other gets StreamVersionConflictError", async () => {
@@ -151,11 +151,11 @@ describe.skipIf(!enabled)("event store (Postgres)", () => {
   });
 
   test("app role cannot UPDATE payload or DELETE; published_at may change", async () => {
-    const [row] = await db
+    const [row] = await ownerTx(coA, (tx) => tx
       .select({ eventId: eventStore.eventId })
       .from(eventStore)
       .where(sql`${eventStore.streamId} = ${stream}`)
-      .limit(1);
+      .limit(1));
     if (!row) throw new Error("no event row for the stream");
 
     const updateText = await rejectionText(
@@ -198,20 +198,20 @@ describe.skipIf(!enabled)("event store (Postgres)", () => {
   });
 
   test("trigger blocks UPDATE of payload and DELETE even for the owner connection", async () => {
-    const [row] = await db
+    const [row] = await ownerTx(coA, (tx) => tx
       .select({ eventId: eventStore.eventId })
       .from(eventStore)
       .where(sql`${eventStore.streamId} = ${stream}`)
-      .limit(1);
+      .limit(1));
     if (!row) throw new Error("no event row for the stream");
 
     const updateText = await rejectionText(
-      db.execute(sql`update event_store set payload = '{"x":1}' where event_id = ${row.eventId}`),
+      ownerTx(coA, (tx) => tx.execute(sql`update event_store set payload = '{"x":1}' where event_id = ${row.eventId}`)),
     );
     expect(updateText).toContain("append-only");
 
     const deleteText = await rejectionText(
-      db.execute(sql`delete from event_store where event_id = ${row.eventId}`),
+      ownerTx(coA, (tx) => tx.execute(sql`delete from event_store where event_id = ${row.eventId}`)),
     );
     expect(deleteText).toContain("append-only");
   });
