@@ -37,7 +37,8 @@ locale: pt-BR
    - **LiveKit** continua para **chamadas** (intercom, walkie, vídeo entre pessoas, assembleia, gravação de assembleia). O LiveKit não ingere câmeras de segurança contínuas.
    - **LiveKit Ingress** (PR #174, `rtsp`/`rtmp`/`whip`): **não** será usado para câmeras de segurança do edge. As regras de `camera-rules.ts` ficam como estão para o caso de câmera de terceiros não gerenciada pelo Frigate, até decisão própria. A tabela `camera` do migration 0045 passa a ser do módulo de segurança (ver M71), e a thread do LiveKit deve ajustar o schema, não duplicar.
 10. **Governança de dados pessoais:** placas, rostos e imagens de pessoas são dado pessoal. Retenção, finalidade e acesso de moradores a câmeras de áreas comuns (piscina, gimnasio) dependem de reglamento ou decisão de asamblea. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`. Orientação da SIC sobre videovigilância e Ley 1581 são fontes a serem citadas na revisão jurídica.
-11. **Abertura de cancela (LPR) é fail-safe:** qualquer falha (sem resposta, token inválido, placa não cadastrada, nó offline) mantém a cancela fechada e registra evento. Toda abertura, manual ou automática, grava registro de auditoria append-only com ator, motivo, placa mascarada no log e resultado.
+11. **Escopo completo, sem MVP (decisão de Julio, 2026-12-10).** Todas as funções da spec M71 entram; a entrega é em sequência de PRs pequenos.
+12. **Abertura de cancela (LPR) é fail-safe:** qualquer falha (sem resposta, token inválido, placa não cadastrada, nó offline) mantém a cancela fechada e registra evento. Toda abertura, manual ou automática, grava registro de auditoria append-only com ator, motivo, placa mascarada no log e resultado.
 
 ## Consequências
 

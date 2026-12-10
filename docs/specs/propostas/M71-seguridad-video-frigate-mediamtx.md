@@ -9,16 +9,39 @@ Gates: **G-TENANT** (bloqueante: MQTT ACL por tenant e teste cross-tenant), **G-
 
 ## 1. Escopo
 
-Módulo que conecta câmeras de cada copropiedad a um appliance de borda (Frigate + MediaMTX) e à nuvem GestiaPH por eventos, snapshots e sessões de visualização.
+Sistema completo de vídeo de segurança por copropiedad: appliance de borda (Frigate + MediaMTX) conectado à nuvem GestiaPH por eventos, snapshots, clipes sob demanda e sessões de visualização, com interface de administração. **Decisão de Julio (2026-12-10): sem MVP. Todas as funções abaixo entram no escopo completo.** A ordem abaixo é a sequência de entrega em PRs pequenos e revisáveis, não um corte de escopo. Nenhuma função fica adiada sem data.
 
-Entra no MVP, na ordem de decisão do CEO:
+Funções:
 
-1. **Slice 1 — Enrolamento de borda e ingestão de eventos.** Registro de dispositivo de borda ligado à copropiedad; recepção de eventos do Frigate (MQTT ou webhook) que viram **incidentes** com snapshot na M21.
-2. **Slice 2 — Visualização sob demanda na portaria** e câmera da entrada no intercom (M65), via MediaMTX WebRTC com token de curta duração.
-3. **Slice 3 — Abertura de cancela por placa (LPR).**
-4. **Slice 4 — Visualização de áreas comuns pelo residente** (depende de reglamento ou asamblea; ver seção 9).
+1. **Enrolamento de borda e ingestão de eventos.** Registro de dispositivo ligado à copropiedad (código de uso único, certificado de cliente, rotação), recepção de eventos Frigate (MQTT ou webhook) que viram incidentes com snapshot na M21.
+2. **Vídeo ao vivo sob demanda na portaria e câmera da entrada no intercom (M65).** MediaMTX WebRTC com token de curta duração emitido pela API; a câmera da entrada aparece na chamada de intercom sincronizada com o áudio.
+3. **Abertura de cancela por placa (LPR).** Regras de placa por unidade e visitante, relé via ESP32 ou controladora IP, fail-safe fechado, auditoria de cada abertura (seção 6).
+4. **Vídeo de áreas comuns para residentes** (piscina, gimnasio, quadra). Liberação por câmera conforme reglamento ou decisão de asamblea (seção 7).
+5. **Alertas de intrusão perimetral.** Detecção fora de horário configurado cria incidente M21 com clipe de 10 s anexado, sob pedido de incidente.
+6. **Retenção e privacidade.** Prazos configuráveis por copropiedad dentro de limites do produto, exclusão, aviso de videovigilância, registro de acesso a vídeo (seção 7).
+7. **Interface de administração.** Painel de dispositivos e saúde, câmeras, zonas, regras de cancela, retenção e registro de acesso, no shell shadcn dashboard-01 (tema claro e escuro).
 
-Fora do MVP: gravação contínua em nuvem; reconhecimento facial (exige G-DPA-BIO); despacho automático a autoridades (M21 §1); streaming de câmera de terceiros sem appliance.
+Fora do escopo: gravação contínua em nuvem; reconhecimento facial (exige G-DPA-BIO); despacho automático a autoridades (M21 §1); streaming de câmera de terceiros sem appliance.
+
+### 1.1 Sequência de entrega (PRs)
+
+| PR | Conteúdo | Depende de |
+| --- | --- | --- |
+| P0 | Esta proposta (ADR-031 e M71) | — |
+| P1 | Migração 0048: dispositivo de borda, certificado, eventos, `processed_event`; RLS FORCE; testes cross-tenant | G-TENANT |
+| P2 | Migração 0045: tabela de câmeras (o contrato de `camera-rules.ts` segue; sem URL RTSP na nuvem) | P1 |
+| P3 | API de enrolamento e ingestão de eventos → incidente M21 com snapshot | P1 |
+| P4 | Ambiente local Frigate + MediaMTX no compose, com streams de exemplo | — |
+| P5 | Sessões de vídeo (MediaMTX, JWT de curta duração) e visualização na portaria | P2, P4 |
+| P6 | Câmera da entrada no intercom (M65) | P5 |
+| P7 | Regras LPR, comando de cancela, fail-safe e auditoria `gate_open_log` | P3 |
+| P8 | Intrusão perimetral e clipe de 10 s | P3, P5 |
+| P9 | Vídeo de áreas comuns para residentes com regra de liberação | P5 |
+| P10 | Retenção, exclusão, aviso e registro de acesso a vídeo | P3 |
+| P11 | UI de administração (dispositivos, câmeras, cancela, retenção, auditoria) | P3, P7, P10 |
+| P12 | Agente de borda: OTA assinado, heartbeat, rollback (cada um com seu PR) | P1 |
+
+Cada PR passa por typecheck, testes, `docs:check`, `db:check-journal` e scanners (CodeQL/Semgrep) antes do merge.
 
 ## 2. Atores e permissões
 
@@ -28,7 +51,7 @@ Fora do MVP: gravação contínua em nuvem; reconhecimento facial (exige G-DPA-B
 | `staff` | Conforme configuração | Do turno | Não | Não | Não |
 | `vigilancia` (M21) | Sim, câmeras de segurança | Sim | Não | Não | Não |
 | `admin_ph` | Sim | Sim | Sim (enrolamento) | Configura regras | Sim |
-| `residente` | Só câmeras liberadas por reglamento (slice 4) | Não | Não | Não | Não |
+| `residente` | Só câmeras liberadas por reglamento (P9) | Não | Não | Não | Não |
 | `platform_operator` | Não | Não | Não | Não | Não (sem acesso a dado de copropiedad) |
 
 Observação: o código atual usa `staff` e `admin_ph` para câmeras (`CAMERA_MANAGER_ROLES`). O papel `vigilancia` é do M21 e ainda não existe no código; até existir, o mapeamento segue a regra do M21 §3.
@@ -93,7 +116,7 @@ Tópico: `gp/<coproperty_id>/edge/<device_id>/health`, a cada 60 s: versão do a
 
 Tópico: `gp/<coproperty_id>/edge/<device_id>/command`, com `command_id`, `action: "open_gate"`, `gate_key`, `requested_by`, `reason`, `expires_at` (≤ 15 s). A borda rejeita comando expirado ou duplicado. Resposta em `…/ack`.
 
-### 5.4 Endpoints da API (slice 1 e 2)
+### 5.4 Endpoints da API (P3 e P5)
 
 | Método | Rota | Papel | Função |
 | --- | --- | --- | --- |
@@ -101,15 +124,15 @@ Tópico: `gp/<coproperty_id>/edge/<device_id>/command`, com `command_id`, `actio
 | POST | `/api/seguridad/video/devices/enroll` | agente (código) | Troca código por certificado de cliente |
 | GET | `/api/seguridad/video/devices` | admin_ph, vigilancia | Lista e saúde |
 | POST | `/api/seguridad/video/events` | nó (mTLS) | Ingestão de evento em lote (alternativa webhook HTTPS assinado) |
-| POST | `/api/seguridad/video/sessions` | porteria, vigilancia, admin_ph | Abre sessão de visualização (slice 2) |
-| POST | `/api/seguridad/video/gates/:gateKey/open` | porteria (com motivo) | Comando de cancela (slice 3) |
+| POST | `/api/seguridad/video/sessions` | porteria, vigilancia, admin_ph | Abre sessão de visualização (P5) |
+| POST | `/api/seguridad/video/gates/:gateKey/open` | porteria (com motivo) | Comando de cancela (P7) |
 
 Erro de isolamento responde 403 sem revelar a existência do recurso em outra copropiedad (404 para leitura de recurso alheio).
 
 ## 6. Abertura de cancela (LPR) — fail-safe
 
 - Padrão **fechado**: sem resposta, sem regra, placa não cadastrada, unidade inadimplente sem regra de visitante, nó offline ou comando expirado → cancela fechada.
-- Regras de autorização: placa cadastrada em unidade ativa, ou visitante com janela de validade criada pela portaria. A regra de adimplência depende de decisão do CEO e de G-LEGAL-COMMS-HORARIO; não bloqueia o slice 3 se a regra for "somente cadastro ativo".
+- Regras de autorização: placa cadastrada em unidade ativa, ou visitante com janela de validade criada pela portaria. A regra de adimplência depende de decisão do CEO e de G-LEGAL-COMMS-HORARIO; não bloqueia P7 se a regra for "somente cadastro ativo".
 - Toda tentativa gera registro append-only em `gate_open_log`: ator (sistema ou usuário), motivo, `gate_key`, `device_id`, resultado, `plate_hash`, `occurred_at`. Sem placa em claro no log.
 - Abertura manual pela portaria exige motivo e fica no mesmo log.
 - Testes obrigatórios: placa de outra copropiedad não abre; token ou certificado trocado não abre; comando expirado não abre; falha de relé deixa fechado e alerta.
@@ -118,7 +141,7 @@ Erro de isolamento responde 403 sem revelar a existência do recurso em outra co
 
 - Placas e imagens de pessoas são dados pessoais (Ley 1581 de 2012). Finalidade declarada: controle de acesso da copropiedad. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
 - Retenção default proposta: eventos e snapshots 30 dias; clipes de incidente 90 dias ou até o fechamento do incidente, o que for menor; logs de abertura de cancela pelo prazo de auditoria do produto. **Prazos `[PENDENTE-ASESOR]`** até fonte oficial revisada.
-- Câmeras de áreas comuns (piscina, gimnasio) podem ser vistas por moradores somente com base em reglamento ou decisão de asamblea registrada (slice 4). Sem essa base, a visualização fica restrita à administração e à segurança. `[PENDENTE-ASESOR]`.
+- Câmeras de áreas comuns (piscina, gimnasio) podem ser vistas por moradores somente com base em reglamento ou decisão de asamblea registrada (P9). Sem essa base, a visualização fica restrita à administração e à segurança. `[PENDENTE-ASESOR]`.
 - Aviso visível de videovigilância nas áreas monitoradas (texto a validar com legal).
 - Sem reconhecimento facial. Sem biometria (G-DPA-BIO).
 - Diretrizes de videovigilância da SIC e Ley 1581 são as fontes a serem citadas na revisão jurídica. Esta spec não afirma conformidade.
@@ -139,14 +162,15 @@ Erro de isolamento responde 403 sem revelar a existência do recurso em outra co
 
 ## 10. Decisões pendentes
 
-- D-1 (CEO): aceitar a ordem de slices da seção 1.
+- D-1 (CEO): aceitar a sequência de PRs da seção 1.1.
 - D-2 (CEO): mapeamento de `vigilancia` (M21) para o código atual.
 - D-3 (asesor): base legal de visualização de áreas comuns por moradores; retenção.
 - D-4 (CEO): regra de cancela por adimplência (bloquear ou só cadastro ativo).
+- D-6 (CEO): o papel `vigilancia` do M21 passa a ser criado para ler câmeras de segurança (P5).
 - D-5 (CEO): tabela `camera` do migration 0045 passa ao módulo M71; LiveKit thread ajusta.
 
 ## 11. Entregas da fase de proposta
 
 - ADR-031 (esta fase).
 - Esta spec.
-- Pendente de implementação: slice 1, depois de merge da proposta e de gate G-TENANT verde para MQTT.
+- Pendente de implementação: sequência P1–P12 (seção 1.1), depois do merge desta proposta e de G-TENANT verde para MQTT.
