@@ -382,7 +382,7 @@ Evidência `spec-only`: nenhum controle de M53 implementado.
 | Migração de RLS de domínio | `apps/api/db/migrations/0001_tenant_rls.sql` (mapa §5, `:250`) | sem tabela de domínio |
 | Papéis | `apps/api/src/auth/roles.ts:6-20` | `real` (sem role de agente; sem `purchasing`, `auditor`) |
 | Tabelas de domínio | `apps/api/src/db/schema.ts` (3 tabelas; sem `audit_log`) | `spec-only` para M53 |
-| Aprovação | `apps/api/src/modules/domain/dev-fixtures.ts:7-18` (`ApprovalRecord` fixture; sem uso real) | `fixture` |
+| Aprovação | `apps/api/src/modules/domain/dev-fixtures.ts` (`ApprovalRecord` fixture; sem uso real) | `fixture` |
 | Gate de agente | `critico-consolidado.md:74` (G-AGENT-OPS) | `en progreso` |
 | Trilha de agente | `critico-consolidado.md:36` (G-AGENT-OS) | `abierto` |
 | CI de fuga de tenant | `.github/workflows/ci.yml:63` (`tenant-rls`) | `parcial` (job existe; teste de domínio não) |
@@ -436,7 +436,7 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | M53 entra no catálogo e recebe épica. Hoje não consta em `catalogo-modulos.md`. | `catalogo-modulos.md` (M1–M40 e M42–M48); `grep` sem ocorrência | pendente CEO |
+| D-1 | M53 entra no catálogo e recebe épica. Hoje não consta em `catalogo-modulos.md`. | `catalogo-modulos.md` (M1–M40 e M42–M48); `grep` sem ocorrência | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): M53 entra no catálogo como transversal, P2, dependente de G-AGENT-OPS: catálogo precisa de entrada para o módulo |
 | D-2 | Limite de ação do agente: retenção preventiva sem liberação automática; liberação só por `ApprovalRequest` humano. | RN-13; pesquisa §7 nota; Q-10 | pendente CEO + CFO |
 | D-3 | Limiares de cruzamento (S-04, S-06, S-12, S-19, S-22) calibrados com CFO e Legal. | pesquisa §4 (`[INFERENCIA]`); ADR-019 consequência | pendente CFO + asesor |
 | D-4 | Escrita do agente no conhecimento global proibida; publicação com revisão humana. | `mapa:320`; D-KB-1 | pendente CEO + CTO |

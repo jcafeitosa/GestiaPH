@@ -1,0 +1,15 @@
+# LiveKit server config for local development (ADR-028). Keys come from LIVEKIT_KEYS in compose (env, never this file).
+# Production: TLS in front (wss), a fixed region, TURN with TLS, and recording storage configured separately (M65 §3).
+port: 7880
+rtc:
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 50100
+  use_external_ip: false
+logging:
+  level: info
+  json: true
+# Webhooks are wired in slice 2 (signed, mapped to coproperty_id). Not enabled here.
+# Shared Redis for egress, ingress and SIP (ADR-028 addendum).
+redis:
+  address: redis:6379

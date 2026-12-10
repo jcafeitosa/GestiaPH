@@ -154,12 +154,12 @@ Desempenho e segurança: listagens paginadas por `coproperty_id`; URLs de adjunt
 ## 9. Estado real no repo
 
 Evidência de código (`spec-only`):
-- `apps/api/src/modules/operations/routing.ts:3` inclui `M25` em `RoutedModule`.
-- `apps/api/src/modules/operations/routing.ts:24-25`: `PQRS-DEN` → `M25`.
+- `apps/api/src/modules/operations/routing.ts` inclui `M25` em `RoutedModule`.
+- `apps/api/src/modules/operations/routing.ts`: `PQRS-DEN` → `M25`.
 - `packages/contracts/src/operations.ts:21`: `routed_to` aceita `M25`.
 - `apps/api/src/auth/roles.ts:6-20`: nenhum papel de comité.
 - Busca por `convivencia`, `comparendo`, `expediente`, `sancion` e `multa` em `apps/api/src`, `apps/web/src`, `packages/contracts/src` e `apps/api/db/migrations`: sem resultados de produto.
-- Fixture (não é produto M25): `apps/api/src/modules/domain/dev-fixtures.ts:46` tipa `routed_to` com `M25`; registros PQRS de demonstração em `dev-fixtures.ts:193`.
+- Fixture (não é produto M25): `apps/api/src/modules/domain/dev-fixtures.ts` tipa `routed_to` com `M25`; registros PQRS de demonstração em `dev-fixtures.ts:193`.
 
 Nenhuma tabela, rota, evento ou tela de convivência existe. Todo conteúdo das seções 3 a 7 é planejado.
 
@@ -214,16 +214,16 @@ Decisões:
 | D-1 | ID de M25: "Convivencia y sanciones" (acta G0-1) vs "Edge acceso en conjunto" (catálogo `:274`, citado como L255). Resolvido por D-O3(4): o Edge perde o ID M25 e vira INT-* (acta G0-1 §1). | [acta G0-1](../../programa/acta-g0-1-renumeracion-catalogo.md); [catálogo](../../programa/catalogo-modulos.md) `:274` | resolvido (D-O3(4)); correção do catálogo fora do lote |
 | D-2 | Quem aprova sanción económica: produto "Consejo aprueba sanciones" (§Capacidades 3) × workflow "consejo ratifica após recomendação de comité e acta de asamblea para multa". Conflito jurídico: vale o mais restritivo (D-O3(5)): ratificação do consejo e acta de asamblea para multa. Órgão e quórum `[PENDENTE-ASESOR]` Q-2. | [modulo-convivencia-sanciones](../../product/modulo-convivencia-sanciones.md) §Capacidades 3; [workflow](../../product/modulo-comite-convivencia-workflow.md) | resolvido no estado (mais restritivo); `pendente asesor` (Q-2) + CEO |
 | D-3 | Estado de G-LEGAL-PQRS: `abierto` por D-O3(2) (sem dossiê datado; `en progreso` em critico L30, L131 cede ao mais restritivo). Afeta a entrada PQRS-DEN. | [critico-consolidado](../../programa/critico-consolidado.md) | estado resolvido; dono do gate `pendente CEO` |
-| D-4 | Criar papéis `miembro_comite_convivencia` e `presidente_comite_convivencia` em `roles.ts` (ausentes hoje). | [workflow](../../product/modulo-comite-convivencia-workflow.md); `roles.ts:6-20`; critico R47 (L195 e L184–185) | pendente CEO |
+| D-4 | Criar papéis `miembro_comite_convivencia` e `presidente_comite_convivencia` em `roles.ts` (ausentes hoje). | [workflow](../../product/modulo-comite-convivencia-workflow.md); `roles.ts:6-20`; critico R47 (L195 e L184–185) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): criar os papéis miembro_comite_convivencia e presidente_comite_convivencia em roles.ts: papéis exigidos pelo módulo |
 | D-5 | Cobrança de multa: M8 com acta (product, "cargo a cartera M8 si acta lo autoriza") vs aprovação via M36 (workflow). Escolher o caminho de aprovação. | [modulo-convivencia-sanciones](../../product/modulo-convivencia-sanciones.md); [M36](M36-firma-aprobaciones.md) | pendente CEO |
 | D-6 | Incidente M21 e caso M25: vínculo por `linked_id` ou cópia. | [M5](M5-pqrs.md) (SD) | decidido (CPO): `linked_id` ([DC-4](../../programa/decisoes-cpo-2026-12-09.md)); SD confirma |
 | D-7 | Multa: nenhum evento de cobrança sem `approval_acta_id`. | G-LEGAL-OPS (critério a) | pendente CEO |
-| D-8 | Países além de `CO`: pacote de país (D-J1, multi-país) antes de qualquer regra de outro país. | [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) | pendente CEO |
+| D-8 | Países além de `CO`: pacote de país (D-J1, multi-país) antes de qualquer regra de outro país. | [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): outros países só com pacote de jurisdição; nenhuma regra de outro país agora: regra multi-país |
 | D-9 | Notificação com dados pessoais em comunicado massivo fora do sistema (C-2). | [debate-critic](../../programa/debates/debate-critic.md) | pendente CEO + DP |
 | D-10 | Multa automática e cobrança sem acta fora do sistema (RN-1). | [modulo-convivencia-sanciones](../../product/modulo-convivencia-sanciones.md) | pendente CEO + CFO |
-| D-11 | Calificação de residentes sobre vigilantes ou portería fora do sistema (RN-11). | [debate-chro](../../programa/debates/debate-chro.md) L62, L74 | pendente CEO |
+| D-11 | Calificação de residentes sobre vigilantes ou portería fora do sistema (RN-11). | [debate-chro](../../programa/debates/debate-chro.md) L62, L74 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): qualificação de vigilantes ou portaria fica fora do sistema: fora de escopo |
 | D-12 | "Tribunal interno" e substituição de autoridade fora do sistema. | [workflow](../../product/modulo-comite-convivencia-workflow.md) | pendente asesor + CEO |
-| D-13 | Escalada judicial automática fora do sistema (M22; C-5). | [debate-critic](../../programa/debates/debate-critic.md) | pendente CEO |
+| D-13 | Escalada judicial automática fora do sistema (M22; C-5). | [debate-critic](../../programa/debates/debate-critic.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): escalada judicial automática fica fora do sistema (M22): fronteira já definida |
 | D-14 | Decisões de asamblea (M10) e cobrança de cartera (M8) fora de M25. | [modulo-convivencia-sanciones](../../product/modulo-convivencia-sanciones.md) | pendente CEO |
 
 ## 12. Perguntas abertas

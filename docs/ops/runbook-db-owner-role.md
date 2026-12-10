@@ -1,0 +1,30 @@
+# Runbook: rol dueño de base de datos (gestiaph_owner)
+
+Contexto: G-TENANT. La API y las migraciones corren como `gestiaph_owner`, un dueño **no superusuario**. Un superusuario
+salta RLS aunque la tabla tenga FORCE, así que ningún entorno debe conectarse como superusuario una vez creado el dueño.
+
+## Orden obligatorio
+
+1. El superusuario crea el dueño y concede a `gestiaph_app` la membresía con `SET`. Es idempotente:
+   `psql -v ON_ERROR_STOP=1 -v owner_password=... -f infra/postgres/sql/owner-bootstrap.sql`
+2. Solo después, las migraciones y la API corren como `gestiaph_owner`.
+
+Dev (`compose.yaml`) lo hace solo en la primera inicialización del volumen, con `infra/postgres/init/10-owner-role.sh`.
+Requiere `POSTGRES_OWNER_PASSWORD`. CI (`.github/workflows/ci.yml`) lo hace en los jobs `api` y `tenant-rls`.
+
+## Reparar una base de dev migrada antes por el superusuario
+
+Síntoma: `permission denied to set role "gestiaph_app"` o `permission denied to grant role "gestiaph_app"` al migrar
+como dueño. Las tablas siguen siendo del superusuario.
+
+1. Corre el paso 1 de arriba contra esa base.
+2. Corre una vez: `psql -v ON_ERROR_STOP=1 -U gestiaph -d gestiaph -f infra/postgres/sql/repair-existing-dev-owner.sql`
+   Reasigna al dueño todos los objetos del superusuario en esa base. Es idempotente.
+
+**No ejecutar en producción.** Cambia el dueño de cada objeto de esa base.
+
+## Verificación
+
+- `select rolname, rolsuper, rolbypassrls from pg_roles where rolname like 'gestiaph%'`: el dueño debe estar en `f` y `f`.
+- `select pg_get_userbyid(relowner) from pg_class ... where relkind = 'r'` en `public`: solo `gestiaph_owner`.
+- `bun test src/tenant/rls-inventory.test.ts` con `TEST_DATABASE_URL` del dueño: 7 pass.

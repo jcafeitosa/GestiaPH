@@ -1,0 +1,63 @@
+---
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+interface Props {
+  entrar: string;
+  pilot: string;
+}
+
+const { entrar, pilot } = Astro.props;
+
+const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const linkClass = `inline-flex min-h-11 min-w-11 items-center text-sm text-muted-foreground transition-colors hover:text-foreground ${focusRing}`;
+const brandClass = `inline-flex min-h-11 items-center gap-2 rounded-md font-display text-lg font-bold text-primary ${focusRing}`;
+const headingClass = "font-display text-sm font-bold text-foreground";
+---
+
+<footer class="border-t border-border bg-background">
+  <div class="mx-auto w-full max-w-6xl px-5 py-16 sm:px-8">
+    <div class="grid gap-12 sm:grid-cols-2 xl:grid-cols-4 xl:gap-10">
+      <div class="sm:col-span-2 lg:col-span-1">
+        <a class={brandClass} href="/" aria-label="GestiaPH, inicio">
+          <svg class="size-7" viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M48 48 H144 A64 64 0 0 0 208 112 V208 H48 Z" /></svg>
+          GestiaPH
+        </a>
+        <p class="mt-4 max-w-xs text-sm text-muted-foreground">Software de administración de propiedad horizontal. Colombia.</p>
+      </div>
+
+      <div>
+        <h2 class={headingClass}>Producto</h2>
+        <ul class="mt-3 grid">
+          <li><a class={linkClass} href="#como">Cómo funciona</a></li>
+          <li><a class={linkClass} href="#modulos">Módulos</a></li>
+          <li><a class={linkClass} href="#perfiles">Perfiles</a></li>
+          <li><a class={linkClass} href="#piloto">Piloto de 60 días</a></li>
+          <li><a class={linkClass} href="#preguntas">Preguntas</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <h2 class={headingClass}>Acceso</h2>
+        <ul class="mt-3 grid">
+          <li><a class={linkClass} href={pilot}>Solicitar piloto</a></li>
+          <li><a class={linkClass} href={entrar}>Ya tengo cuenta</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <h2 class={headingClass}>Datos y accesos</h2>
+        <ul class="mt-3 grid">
+          <li><a class={linkClass} href="#confianza">Cómo se protegen los datos</a></li>
+          <li><a class={linkClass} href="#limites">Lo que no hace</a></li>
+        </ul>
+      </div>
+
+    </div>
+
+    <div class="mt-14 border-t border-border pt-6">
+      <p class="max-w-3xl text-xs leading-relaxed text-muted-foreground">Texto interino en revisión jurídica. La información de esta página describe el estado actual del producto y puede cambiar.</p>
+    </div>
+  </div>
+</footer>
+

@@ -2,8 +2,9 @@
 // Production only: invitations are Postgres rows, and dev auth has no Better Auth user to accept them.
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, lt, sql } from "drizzle-orm";
-import { auth } from "../auth/auth.ts";
-import { Role, type RoleId } from "../auth/roles.ts";
+import { auth, emailSender } from "../auth/auth.ts";
+import { ROLE_LABEL_ES_CO, Role, type RoleId } from "../auth/roles.ts";
+import { env } from "../env.ts";
 import { db } from "../db/client.ts";
 import { isUniqueViolation } from "../db/pg-errors.ts";
 import { coproperties, memberships, membershipInvitations } from "../db/schema.ts";
@@ -13,8 +14,9 @@ import { isDevAuthEnabled } from "./auth-dev.ts";
 import { errorResponse } from "./errors.ts";
 import { requireTenantContext } from "./guard.ts";
 import { withTenantContext } from "./rls.ts";
+import { redactForLog } from "../observability/redact.ts";
 
-// Provisional: invitation lifetime is an owner/legal decision not yet recorded. 7 days is a placeholder default.
+// Invitation validity: 7 days from creation.
 export const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function hashInvitationToken(token: string): string {
@@ -23,8 +25,8 @@ export function hashInvitationToken(token: string): string {
 
 /**
  * POST /v1/memberships/invitations. Caller must be admin_ph in the active coproperty (X-Coproperty-Id).
- * The token is returned once: no e-mail delivery exists yet, so the admin relays the accept link.
- * Only its SHA-256 hash is stored.
+ * The accept link is e-mailed to the invitee; the response also returns the raw token once.
+ * Only its SHA-256 hash is stored. A failed delivery marks the invitation expired, so none stays pending unsent.
  */
 export async function handleCreateInvitation(req: Request): Promise<Response> {
   if (isDevAuthEnabled()) return errorResponse("devAuthUnsupported");
@@ -48,7 +50,7 @@ export async function handleCreateInvitation(req: Request): Promise<Response> {
       { userId: ctx.userId, copropertyId: ctx.copropertyId, managementCompanyId: ctx.managementCompanyId },
       async (tx) => {
         const [co] = await tx
-          .select({ countryCode: coproperties.countryCode })
+          .select({ countryCode: coproperties.countryCode, displayName: coproperties.displayName })
           .from(coproperties)
           .where(eq(coproperties.id, ctx.copropertyId))
           .limit(1);
@@ -78,6 +80,7 @@ export async function handleCreateInvitation(req: Request): Promise<Response> {
             createdBy: ctx.userId,
           })
           .returning({ id: membershipInvitations.id });
+        if (!inv) throw new Error("insert returned no row");
 
         await recordAccessAudit(tx, {
           userId: ctx.userId,
@@ -86,10 +89,37 @@ export async function handleCreateInvitation(req: Request): Promise<Response> {
           action: "invitation.create",
           ip: clientIp(req),
         });
-        return inv;
+        return { id: inv.id, displayName: co.displayName };
       },
     );
     if (!created) return errorResponse("copropertyNotFound");
+
+    const invitationUrl = `${env.WEB_ORIGIN}/invitacion?token=${encodeURIComponent(token)}`;
+    const roleLabels = roles.map((role) => ROLE_LABEL_ES_CO[role]).join(", ");
+    const expiryLabel = expiresAt.toLocaleDateString("es-CO", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "America/Bogota",
+    });
+    try {
+      await emailSender.sendInvitationEmail({
+        to: email,
+        subject: `Lo invitaron a ${created.displayName} — GestiaPH`,
+        text: `Hola,\n\nLo invitaron a ${created.displayName} con el rol de ${roleLabels}.\n\nPara aceptar la invitación, abra este enlace e inicie sesión con este mismo correo:\n${invitationUrl}\n\nLa invitación vence el ${expiryLabel}. Si no esperaba este mensaje, puede ignorarlo.`,
+        invitationUrl,
+      });
+    } catch (err) {
+      // An undelivered invitation must not stay pending until it expires; the admin can issue a new one.
+      await withTenantContext(
+        { userId: ctx.userId, copropertyId: ctx.copropertyId, managementCompanyId: ctx.managementCompanyId },
+        async (tx) => {
+          await tx.update(membershipInvitations).set({ status: "expired" }).where(eq(membershipInvitations.id, created.id));
+        },
+      );
+      console.error("invitation e-mail delivery failed", redactForLog(err));
+      return errorResponse("invitationEmailFailed");
+    }
 
     return Response.json(
       { id: created.id, email, roles, expires_at: expiresAt.toISOString(), invitation_token: token },
@@ -166,6 +196,21 @@ export async function handleAcceptInvitation(req: Request): Promise<Response> {
           managementCompanyId: row.management_company_id,
           roles: accepted.roles,
         });
+
+        // M65 §2: a resident who accepts links to the person row of the same coproperty with the same verified email.
+        // The identity check above (session email == invitation email, verified) makes this link trustworthy.
+        // No person row for that email: nothing is linked, and the resident side of calls stays closed.
+        if (accepted.roles.some((r) => r === "residente" || r === "copropietario")) {
+          await tx.execute(sql`
+            update person set user_id = ${userId}
+             where id = (
+               select id from person
+                where coproperty_id = ${row.coproperty_id}
+                  and lower(email) = ${row.email}
+                  and user_id is null
+                limit 1
+             )`);
+        }
 
         const [co] = await tx
           .select({ countryCode: coproperties.countryCode })

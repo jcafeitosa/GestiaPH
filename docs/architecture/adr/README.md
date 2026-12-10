@@ -24,9 +24,16 @@
 | [ADR-018](ADR-018-google-titularidad-cuenta-y-dominio.md) | Titularidad de la cuenta Google del conjunto y modelo de dominio de correo (emenda ADR-006) | accepted |
 | [ADR-019](ADR-019-operacion-por-agentes-humanos-residuales.md) | Operación por agentes; humanos sólo como alimentación y residuo | accepted (CEO 2026-12-08) |
 | [ADR-020](ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) | Plataforma de comunicaciones, notificaciones y eventos (outbox, envelope, preferencias, entrega) | proposed |
-| [ADR-024](ADR-024-event-store-postgres.md) | Event store em PostgreSQL (fonte de verdade de eventos; outbox de ADR-020); EventStoreDB descartado nesta fase | proposed |
 | [ADR-021](ADR-021-fork-openbot-servidor-contenedor.md) | Fork próprio OpenBot como servidor em contêiner | accepted |
+| [ADR-027](ADR-027-opentelemetry-observabilidade.md) | OpenTelemetry como exportador de observabilidade e política de retenção de telemetria | proposed |
 | [ADR-023](ADR-023-computer-use.md) | Computer Use como capacidade do sistema (servidor, não cliente); emenda ADR-012 §45, ADR-013 §53, ADR-021 §36 | accepted (implementação bloqueada até G-CU-SEC e G-CU-LEGAL) |
+| [ADR-024](ADR-024-event-store-postgres.md) | Event store em PostgreSQL (fonte de verdade de eventos; outbox de ADR-020); EventStoreDB descartado nesta fase | proposed |
+| [ADR-025](ADR-025-better-auth-ponta-a-ponta.md) | Better Auth ponta a ponta (verificação, reset, convite, seleção de copropriedade; delta de ADR-001) | proposed |
+| [ADR-028](ADR-028-livekit-comunicacion-tiempo-real.md) | LiveKit como plataforma de comunicación em tempo real (self-hosted por default; tokens só pela API; salas por copropriedad) | proposed |
+| [ADR-029](ADR-029-dominios-hosts-dashboards.md) | Domínios, hosts e modelo de DNS dos dashboards dos clientes | proposed |
+| [ADR-030](ADR-030-modelo-espacial-configuravel-copropiedad.md) | Modelo espacial configurável por copropiedad (árvore de nós, tipos de unidad, sets de coeficientes, módulos por sector) | proposed |
+| [ADR-031](ADR-031-video-seguridad-frigate-mediamtx.md) | Vídeo de segurança: Frigate NVR na borda e MediaMTX para visualização sob demanda | proposed |
+| [ADR-032](ADR-032-openbot-modulo-plataforma-integracao.md) | OpenBot como módulo da plataforma (M64): fronteira de dados, SSO, eventos NATS por organização, UI embutida e fatias | proposed |
 
 **Nota:** nomes canônicos únicos por ADR. Não adicionar ficheiros paralelos com sufixos diferentes para o mesmo número (conteúdo de webhooks/MQTT vive dentro de ADR-002 e ADR-004).
 
