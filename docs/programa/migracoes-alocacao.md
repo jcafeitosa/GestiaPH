@@ -69,7 +69,12 @@ owner: CTO
 | 0090 | 1798005300000 | M75 núcleo analytics_* (fatos diários, idempotência, insights, RLS FORCE com política de carteira; depende do #241) | M75 Visión 360 |
 | 0091 | 1798005400000 | M75 forecast e regras de alerta | M75 Visión 360 |
 | 0092 | 1798005500000 | P0 follow-up do #241: memberships (WITH CHECK por vínculo ACTIVE, UPDATE por coluna), privilégios de coproperties e management_companies, escopo derivado do vínculo | F1 (CTO) |
-| 0093 | 1798005600000 | próximo livre | — |
+| 0093 | 1798005600000 | M42 núcleo (ai_runs, tool_calls, agent_mandates, approval_requests, kill_switch) | F8 |
+| 0094 | 1798005700000 | ONB-1 função SECURITY DEFINER de criação de tenant (platform_create_tenant_shell + auditoria; era 0090 provisório) | plataforma |
+| 0095 | 1798005800000 | ONB-2 aceite do cliente (DPA, versão, IP, hash; append-only) | plataforma |
+| 0096 | 1798005900000 | ONB-5 estados failed e cancelled da corrida e do passo | plataforma |
+| 0097 | 1798006000000 | vínculo e convite no nível da administradora (tabelas próprias, ver abaixo) | plataforma com F1 |
+| 0098 | 1798006100000 | próximo livre | — |
 
 ## Ordem de merge e `when`
 
