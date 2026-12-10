@@ -200,8 +200,10 @@ export function createApp() {
   const app = new Elysia({ name: "gestiaph-api" })
     // Public pilot-lead form: the marketing origin may preflight and POST this one route, without credentials.
     // Registered before the global CORS so its preflight is answered here.
-    .onRequest(({ request }) => {
+    .onRequest(({ request, set }) => {
       if (request.method === "OPTIONS" && new URL(request.url).pathname === PILOT_LEAD_PATH) {
+        // The global CORS may already have staged Allow-Credentials; this route never takes credentials.
+        delete set.headers["access-control-allow-credentials"];
         return pilotLeadPreflight(request);
       }
     })

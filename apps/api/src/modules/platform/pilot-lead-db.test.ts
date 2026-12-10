@@ -149,6 +149,7 @@ describe.skipIf(!enabled)("M61 public pilot lead CORS (Postgres)", () => {
     expect(res.status).toBe(204);
     expect(res.headers.get("access-control-allow-origin")).toBe(marketing);
     expect(res.headers.get("access-control-allow-methods")).toContain("POST");
+    expect(res.headers.get("access-control-allow-credentials")).toBeNull();
   });
 
   test("other origins, including the web app, get no allow-origin on this route", async () => {
