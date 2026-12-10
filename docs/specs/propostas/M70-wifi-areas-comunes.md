@@ -309,9 +309,9 @@ Pedido de Julio Cezar (2026-12-10, revogável por ele). Quando uma área comum (
 ### 16.1 Regras
 
 - **Ocupação máxima como teto de dispositivos.** A quantidade de dispositivos e sessões simultâneas do login de evento é limitada por `common_area.max_occupancy`, configurada no próprio módulo da área (M67 nó espacial e M7). Se o campo ainda não existe no módulo, ele é adicionado ali, não aqui. Proposta: 1 dispositivo por pessoa como teto padrão; fator configurável por área, nunca acima da ocupação máxima.
-- **Janela de validade.** A credencial vale de `reservation.starts_at − buffer_antes` até `reservation.ends_at + buffer_depois`. Os buffers são configuráveis por área (`event_wifi_buffer_before_min`, `event_wifi_buffer_after_min`). Padrão proposto: 30 minutos antes e 30 depois. [D-9] Valores padrão pendentes de decisão.
+- **Janela de validade.** A credencial vale de `reservation.starts_at − buffer_antes` até `reservation.ends_at + buffer_depois`. Os buffers são configuráveis por área (`event_wifi_buffer_before_min`, `event_wifi_buffer_after_min`). Padrão: 30 minutos antes e 30 depois, configurável por área. [D-9] Decidido (CEO, 2026-12-10). Revogável por Julio.
 - **Revogação automática.** Ao cancelar a reserva (`status = cancelled`) ou ao fim da janela, a credencial é revogada no mesmo evento de domínio. Ela também é revogada se a reserva for rejeitada.
-- **Restrição de rede.** A credencial só autentica nos SSIDs ou APs da área (M67) quando o equipamento permite `Called-Station-Id` no RADIUS. Onde o hardware não permite, a área usa SSID próprio de evento. [D-10] Estratégia por modelo de equipamento pendente.
+- **Restrição de rede.** A credencial só autentica nos SSIDs ou APs da área (M67) quando o equipamento permite `Called-Station-Id` no RADIUS. Onde o hardware não permite, a área usa SSID próprio de evento. [D-10] Decidido (CEO, 2026-12-10): sim, SSID de evento dedicado quando o equipamento não restringe por AP. Revogável por Julio.
 - **Quem reservou.** Só o residente titular da reserva (`reservation.unit_id`) recebe a credencial. Não se transfere a outra unidade sem nova reserva.
 - **Compartilhamento.** O residente vê a credencial no app de residentes e pode copiá-la ou compartilhá-la com os convidados. Ver também a regra de senha de residente: a credencial de evento é diferente da credencial pessoal e não a substitui.
 - **Portería.** Vê as credenciais de evento ativas da copropiedad (nome da área, unidade, janela de validade e quantidade de dispositivos em uso), sem ver a senha em claro depois de criada.
@@ -319,7 +319,7 @@ Pedido de Julio Cezar (2026-12-10, revogável por ele). Quando uma área comum (
 ### 16.2 Modelo de dados (proposta, fatia 2b)
 
 - `wifi_event_credential`: `coproperty_id`, `reservation_id`, `area_id`, `unit_id`, `username`, `password_hash`, `valid_from`, `valid_until`, `max_devices`, `status` (`active` | `revoked` | `expired`), `created_at`, `revoked_at`. RLS `FORCE` por `coproperty_id`.
-- A senha de evento é mostrada ao residente uma vez na criação e pode ser regenerada enquanto a reserva estiver ativa. Como a credencial pessoal, é guardada só como hash bcrypt; a senha em claro existe apenas no retorno da API. [D-11] Se o residente precisa rever a senha depois, a regra de geração pendente CEO.
+- A senha de evento é mostrada ao residente uma vez na criação e pode ser regenerada enquanto a reserva estiver ativa. Como a credencial pessoal, é guardada só como hash bcrypt; a senha em claro existe apenas no retorno da API. [D-11] Decidido (CEO, 2026-12-10): o residente pode regenerar a senha de evento a qualquer momento durante a reserva, e a senha anterior é revogada. Revogável por Julio.
 - `common_area`: campos novos `event_wifi_enabled`, `event_wifi_buffer_before_min`, `event_wifi_buffer_after_min`.
 
 ### 16.3 Critérios de aceite (fatia 2b)
@@ -331,9 +331,9 @@ Pedido de Julio Cezar (2026-12-10, revogável por ele). Quando uma área comum (
 
 ### 16.4 Decisões novas (proposta, pendente CEO)
 
-- [D-9] Buffers padrão de antes e depois da reserva.
-- [D-10] SSID próprio de evento quando o equipamento não restringe por SSID ou AP.
-- [D-11] Regeneração e revisão da senha de evento pelo residente.
+- [D-9] Decidido: buffers de 30 min antes e 30 min depois, configuráveis por área.
+- [D-10] Decidido: SSID de evento dedicado quando o equipamento não restringe por AP.
+- [D-11] Decidido: o residente regenera a senha de evento a qualquer momento durante a reserva, e a anterior é revogada.
 
 ---
 
