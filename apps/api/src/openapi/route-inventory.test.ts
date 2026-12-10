@@ -146,7 +146,7 @@ function hasSchema(key: string, meta: RouteMeta): boolean {
   if (isPublicTrivial(meta)) return true;
   if (meta.response === undefined) return false;
   const { method } = splitKey(key);
-  return !METHODS_WITH_BODY.has(method) || meta.body !== undefined;
+  return !METHODS_WITH_BODY.has(method) || meta.body !== undefined || meta.noBody === true;
 }
 
 function measure(): Measured {
