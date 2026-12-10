@@ -1,5 +1,5 @@
 {
-  "id": "ad9eaaac-2102-4d19-ac3c-6b8ce3db3bce",
+  "id": "4c645de8-bb4d-4808-8d49-d297a5e82a11",
   "prevId": "50f47eef-e244-4ef8-a83f-cd016b58ecfe",
   "version": "7",
   "dialect": "postgresql",
@@ -4166,10 +4166,38 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "unit_id": {
+          "name": "unit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "destination": {
+          "name": "destination",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
-      "foreignKeys": {},
+      "foreignKeys": {
+        "visitor_log_unit_fk": {
+          "name": "visitor_log_unit_fk",
+          "tableFrom": "visitor_log",
+          "tableTo": "unit",
+          "columnsFrom": [
+            "unit_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {
         "visitor_log_coproperty_id_id_pk": {
           "name": "visitor_log_coproperty_id_id_pk",
@@ -4201,7 +4229,12 @@
           "withCheck": "\"visitor_log\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
         }
       },
-      "checkConstraints": {},
+      "checkConstraints": {
+        "visitor_log_destination_check": {
+          "name": "visitor_log_destination_check",
+          "value": "\"visitor_log\".\"destination\" is null or char_length(\"visitor_log\".\"destination\") between 1 and 80"
+        }
+      },
       "isRLSEnabled": true
     },
     "public.visits": {

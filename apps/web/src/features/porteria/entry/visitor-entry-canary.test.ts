@@ -23,7 +23,8 @@ const ALLOWED_KEYS = [
 	"document_number",
 	"visitor_name",
 	"client_event_id",
-	"reason",
+	"unit_id",
+	"destination",
 ];
 const NOW = new Date(Date.UTC(2030, 5, 1));
 
@@ -71,7 +72,7 @@ function scannedDraft(): { draft: EntryDraft; raw: string } {
 	if (!result.ok) throw new Error(`fixture did not parse: ${result.error}`);
 	const draft = {
 		...draftFromScan(result.record, "keyboard"),
-		unitCode: "101",
+		unitId: "6f1c2a3e-4b5d-4e6f-8a9b-0c1d2e3f4a5b",
 		destination: "Domicilio",
 	};
 	return { draft, raw };
@@ -184,7 +185,7 @@ describe("submitVisitorEntry state machine", () => {
 		const outcome = await submitVisitorEntry(emptyDraft(), d);
 		expect(outcome).toEqual({
 			kind: "invalid",
-			errors: ["visitorName", "documentNumber", "unitCode"],
+			errors: ["visitorName", "documentNumber", "unitId"],
 		});
 		expect(sent).toHaveLength(0);
 	});

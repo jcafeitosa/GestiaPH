@@ -12,6 +12,8 @@ import {
 	type EntryDraft,
 } from "./visitor-entry-model.ts";
 
+const UNIT_ID = "6f1c2a3e-4b5d-4e6f-8a9b-0c1d2e3f4a5b";
+
 const UUID_V4 =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -19,7 +21,7 @@ const filled: EntryDraft = {
 	source: "manual",
 	visitorName: "  Ana   Prueba ",
 	documentNumber: "0099999999",
-	unitCode: "101",
+	unitId: UNIT_ID,
 	destination: " Domicilio ",
 };
 
@@ -42,7 +44,7 @@ describe("draftFromScan", () => {
 			source: "keyboard",
 			visitorName: "ANA MARIA PRUEBA TEST",
 			documentNumber: "99999999",
-			unitCode: "",
+			unitId: "",
 			destination: "",
 		});
 		expect(Object.keys(draft)).not.toContain("birthDate");
@@ -81,7 +83,7 @@ describe("validateEntry", () => {
 			value: {
 				visitorName: "Ana Prueba",
 				documentNumber: "99999999",
-				unitCode: "101",
+				unitId: UNIT_ID,
 				destination: "Domicilio",
 			},
 		});
@@ -91,7 +93,7 @@ describe("validateEntry", () => {
 		const result = validateEntry(emptyDraft());
 		expect(result).toEqual({
 			ok: false,
-			errors: ["visitorName", "documentNumber", "unitCode"],
+			errors: ["visitorName", "documentNumber", "unitId"],
 		});
 	});
 
@@ -105,8 +107,8 @@ describe("validateEntry", () => {
 		);
 	});
 
-	test("rejects a destination above the limit", () => {
-		expect(validateEntry({ ...filled, destination: "x".repeat(121) })).toEqual({
+	test("rejects a destination above the limit (80, as the API)", () => {
+		expect(validateEntry({ ...filled, destination: "x".repeat(81) })).toEqual({
 			ok: false,
 			errors: ["destination"],
 		});
@@ -126,8 +128,9 @@ describe("buildWalkInBody", () => {
 				"client_event_id",
 				"document_number",
 				"document_type",
+				"destination",
 				"kind",
-				"reason",
+				"unit_id",
 				"visitor_name",
 			].sort(),
 		);
@@ -137,14 +140,17 @@ describe("buildWalkInBody", () => {
 			document_number: "99999999",
 			visitor_name: "Ana Prueba",
 			client_event_id: "11111111-2222-4333-8444-555555555555",
-			reason: "Unidad 101 - Domicilio",
+			unit_id: UNIT_ID,
+			destination: "Domicilio",
 		});
 	});
 
-	test("omits the destination from reason when it is empty", () => {
+	test("omits destination when it is empty and still sends unit_id", () => {
 		const valid = validateEntry({ ...filled, destination: "" });
 		if (!valid.ok) throw new Error("fixture must be valid");
-		expect(buildWalkInBody(valid.value, "id").reason).toBe("Unidad 101");
+		const body = buildWalkInBody(valid.value, "id");
+		expect(body).not.toHaveProperty("destination");
+		expect(body.unit_id).toBe(UNIT_ID);
 	});
 });
 

@@ -12,7 +12,7 @@ function body(id: string): WalkInVisitorInput {
 		document_number: "99999999",
 		visitor_name: "Ana Prueba",
 		client_event_id: id,
-		reason: "Unidad 101",
+		unit_id: "6f1c2a3e-4b5d-4e6f-8a9b-0c1d2e3f4a5b",
 	};
 }
 
