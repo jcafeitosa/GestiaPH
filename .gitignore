@@ -47,3 +47,7 @@ Thumbs.db
 
 # MQTT credentials (infra/mqtt/provision-agent.sh)
 infra/mqtt/secrets/
+
+# Playwright (E2E): reports and run artifacts
+playwright-report/
+test-results/

@@ -21,6 +21,7 @@
     "graphify:index": "bun scripts/graphify-index.mjs",
     "postinstall": "bun scripts/ensure-graphify.mjs",
     "test:api": "bun run --cwd apps/api test",
+    "test:e2e": "playwright test --trace off",
     "test:contracts": "bun test packages/contracts",
     "typecheck:web": "bun run --cwd apps/web typecheck",
     "build:web": "bun run --cwd apps/web build",
@@ -32,5 +33,10 @@
     "type": "git",
     "url": "git+https://github.com/jcafeitosa/GestiaPH.git"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "1.63.0",
+    "@types/node": "26.6.11"
+  }
 }
