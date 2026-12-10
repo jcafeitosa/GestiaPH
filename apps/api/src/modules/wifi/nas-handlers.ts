@@ -46,14 +46,9 @@ export async function handleRotateNasApiKey(request: Request, id: string): Promi
   const ctxOrErr = await adminContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
   if (!UUID_RE.test(id)) return errorResponse("wifiCredentialNotFound");
-  try {
-    const rotated = await rotateNasApiKey(ctxOrErr, id, encryptionKey());
-    if (!rotated) return errorResponse("wifiCredentialNotFound");
-    return Response.json({ apiKey: rotated.apiKey }, { headers: { "cache-control": "no-store" } });
-  } catch (err) {
-    if (err instanceof NasKeyMissingError) return errorResponse("wifiCredentialNotFound");
-    throw err;
-  }
+  const rotated = await rotateNasApiKey(ctxOrErr, id);
+  if (!rotated) return errorResponse("wifiCredentialNotFound");
+  return Response.json({ apiKey: rotated.apiKey }, { headers: { "cache-control": "no-store" } });
 }
 
 export async function handleRotateRadiusSecret(request: Request, id: string): Promise<Response> {

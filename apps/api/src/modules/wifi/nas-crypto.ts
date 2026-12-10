@@ -1,7 +1,9 @@
 // Material criptográfico de los NAS (M70 fatia 2b). Sin dependencias: node:crypto.
-import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 
 const GCM_TAG_LENGTH = 16;
+const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 } as const;
+const SCRYPT_KEY_LENGTH = 32;
 
 /** API key de FreeRADIUS para un NAS: 32 bytes aleatorios en base64url. Se muestra una sola vez. */
 export function generateNasApiKey(): string {
@@ -14,18 +16,21 @@ export function generateRadiusSecret(): string {
 }
 
 /**
- * Hash keyed (HMAC-SHA256) de la API key del NAS. La API key tiene 256 bits de entropía,
- * así que no necesita un KDF lento por fila; la clave de HMAC (pepper, derivada de
- * RADIUS_NAS_SECRET_KEY) impide verificar candidatos fuera de la base de datos.
+ * Hash de la API key con scrypt y sal por fila. Formato: scrypt$<salt>$<hash>, en base64.
+ * Verificar requiere el hash guardado; la clave en claro no se almacena.
  */
-export function hashNasApiKey(apiKey: string, pepper: Buffer): string {
-  return createHmac("sha256", pepper).update(`nas-api-key|${apiKey}`, "utf8").digest("hex");
+export function hashNasApiKey(apiKey: string): string {
+  const salt = randomBytes(16);
+  const hash = scryptSync(apiKey, salt, SCRYPT_KEY_LENGTH, SCRYPT_PARAMS);
+  return `scrypt$${salt.toString("base64")}$${hash.toString("base64")}`;
 }
 
-export function apiKeyMatches(presented: string, storedHash: string, pepper: Buffer): boolean {
-  const a = Buffer.from(hashNasApiKey(presented, pepper), "hex");
-  const b = Buffer.from(storedHash, "hex");
-  return a.length === b.length && timingSafeEqual(a, b);
+export function apiKeyMatches(presented: string, stored: string): boolean {
+  const [scheme, saltB64, hashB64] = stored.split("$");
+  if (scheme !== "scrypt" || !saltB64 || !hashB64) return false;
+  const expected = Buffer.from(hashB64, "base64");
+  const actual = scryptSync(presented, Buffer.from(saltB64, "base64"), expected.length, SCRYPT_PARAMS);
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
 /** Clave de cifrado de secretos RADIUS: 32 bytes en base64 (RADIUS_NAS_SECRET_KEY). */

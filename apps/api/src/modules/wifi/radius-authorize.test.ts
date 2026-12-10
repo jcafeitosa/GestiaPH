@@ -16,7 +16,6 @@ import { createResidentCredential } from "./service.ts";
 const PASSWORD = "correct horse 42";
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 const KEY = randomBytes(32);
-process.env.RADIUS_NAS_SECRET_KEY = KEY.toString("base64");
 
 const ctxFor = (copropertyId: string): TenantContext => ({
   userId: DEV_USER_ALPHA,
@@ -91,7 +90,7 @@ describe.skipIf(!DB_TESTS)("RADIUS authorize: per-NAS keys bound to a coproperty
   });
 
   test("a rotated API key stops working at once; the new one works", async () => {
-    const fresh = await rotateNasApiKey(ctxFor(DEV_COPROPERTY_A), nasA.id, KEY);
+    const fresh = await rotateNasApiKey(ctxFor(DEV_COPROPERTY_A), nasA.id);
     expect(fresh).not.toBeNull();
     expect((await authReq(DEV_COPROPERTY_A, nasA, { username: "alpha.casa", password: PASSWORD })).status).toBe(401);
     const newCreds = { nasIdentifier: nasA.nasIdentifier, apiKey: fresh!.apiKey };

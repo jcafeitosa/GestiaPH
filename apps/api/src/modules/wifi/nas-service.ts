@@ -45,7 +45,6 @@ export async function authenticateNas(input: {
   managementCompanyId: string;
   nasIdentifier: string;
   apiKey: string;
-  pepper: Buffer;
 }): Promise<NasRow | null> {
   return withTenantContext(
     { userId: RADIUS_SERVICE_USER_ID, copropertyId: input.copropertyId, managementCompanyId: input.managementCompanyId },
@@ -56,7 +55,7 @@ export async function authenticateNas(input: {
         .where(and(eq(wifiNasDevice.nasIdentifier, input.nasIdentifier), eq(wifiNasDevice.status, "active")))
         .limit(1);
       if (!row) return null;
-      return apiKeyMatches(input.apiKey, row.apiKeyHash, input.pepper) ? row : null;
+      return apiKeyMatches(input.apiKey, row.apiKeyHash) ? row : null;
     },
   );
 }
@@ -85,7 +84,7 @@ export function createNasDevice(
           copropertyId: ctx.copropertyId,
           nasIdentifier: input.nasIdentifier,
           model: input.model,
-          apiKeyHash: hashNasApiKey(apiKey, encryptionKey),
+          apiKeyHash: hashNasApiKey(apiKey),
           radiusSecretEnc: encryptRadiusSecret(radiusSecret, encryptionKey),
         })
         .returning({ id: wifiNasDevice.id });
@@ -98,17 +97,12 @@ export function createNasDevice(
 }
 
 /** Rota la API key del NAS. La anterior deja de servir de inmediato. Devuelve null si el NAS no es de la copropiedad. */
-export function rotateNasApiKey(
-  ctx: TenantContext,
-  id: string,
-  encryptionKey: Buffer | null,
-): Promise<{ apiKey: string } | null> {
-  if (!encryptionKey) throw new NasKeyMissingError();
+export function rotateNasApiKey(ctx: TenantContext, id: string): Promise<{ apiKey: string } | null> {
   const apiKey = generateNasApiKey();
   return withTenantContext(ctx, async (tx: DbTx) => {
     const [row] = await tx
       .update(wifiNasDevice)
-      .set({ apiKeyHash: hashNasApiKey(apiKey, encryptionKey), apiKeyVersion: sql`${wifiNasDevice.apiKeyVersion} + 1`, rotatedAt: new Date() })
+      .set({ apiKeyHash: hashNasApiKey(apiKey), apiKeyVersion: sql`${wifiNasDevice.apiKeyVersion} + 1`, rotatedAt: new Date() })
       .where(eq(wifiNasDevice.id, id))
       .returning({ id: wifiNasDevice.id });
     return row ? { apiKey } : null;
