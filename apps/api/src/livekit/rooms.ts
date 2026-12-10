@@ -37,11 +37,34 @@ const INTERCOM_CALLEE: RoomGrant = { canPublish: true, canSubscribe: true, canPu
 /** Walkie channels are staff only (M65 §8b): publish and subscribe, data for presence. Residents get no grant. */
 const WALKIE_STAFF: RoomGrant = { canPublish: true, canSubscribe: true, canPublishData: true, roomAdmin: false };
 
+/*
+ * Assembly media grants (M65 slice 7, PROVISIONAL, revogável por Julio). These only shape the LiveKit room. Voting,
+ * quorum and acta rules are M10 and stay `[PENDENTE-ASESOR]` / D-3 there. A moderator can mute others (roomAdmin).
+ */
+/** Presiding officers (presidente, secretario) run the room: speak, hand-raise data, and moderate. */
+const ASSEMBLY_MODERATOR: RoomGrant = { canPublish: true, canSubscribe: true, canPublishData: true, roomAdmin: true };
+/** Council members who speak in the room (consejero, tesorero). No moderation. */
+const ASSEMBLY_SPEAKER: RoomGrant = { canPublish: true, canSubscribe: true, canPublishData: true, roomAdmin: false };
+/** Owners and residents listen and raise a hand through data; they cannot publish media until a moderator allows it. */
+const ASSEMBLY_ATTENDEE: RoomGrant = { canPublish: false, canSubscribe: true, canPublishData: true, roomAdmin: false };
+/** Listen only: admin_ph (no vote, no delegation per M10) and revisor_fiscal. */
+const ASSEMBLY_LISTENER: RoomGrant = { canPublish: false, canSubscribe: true, canPublishData: false, roomAdmin: false };
+
 const GRANTS: Partial<Record<RoomKind, Partial<Record<string, RoomGrant>>>> = {
   walkie: {
     porteria: WALKIE_STAFF,
     staff: WALKIE_STAFF,
     admin_ph: WALKIE_STAFF,
+  },
+  assembly: {
+    presidente_consejo: ASSEMBLY_MODERATOR,
+    secretario_consejo: ASSEMBLY_MODERATOR,
+    consejero: ASSEMBLY_SPEAKER,
+    tesorero_consejo: ASSEMBLY_SPEAKER,
+    copropietario: ASSEMBLY_ATTENDEE,
+    residente: ASSEMBLY_ATTENDEE,
+    admin_ph: ASSEMBLY_LISTENER,
+    revisor_fiscal: ASSEMBLY_LISTENER,
   },
   intercom: {
     porteria: INTERCOM_CALLER,
