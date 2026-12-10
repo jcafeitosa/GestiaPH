@@ -2,16 +2,21 @@ import { appendFile } from "node:fs/promises";
 import { createTransport } from "nodemailer";
 import { DEV_NODE_ENVS, env } from "../env.ts";
 
-export type VerificationEmail = {
+export type OutgoingEmail = {
   to: string;
   subject: string;
   text: string;
-  verificationUrl: string;
 };
+
+export type VerificationEmail = OutgoingEmail & { verificationUrl: string };
+export type PasswordResetEmail = OutgoingEmail & { resetUrl: string };
+export type InvitationEmail = OutgoingEmail & { invitationUrl: string };
 
 /** Port for outgoing mail. Production sends through Gmail SMTP; development and test use the local outbox. */
 export interface EmailSender {
   sendVerificationEmail(message: VerificationEmail): Promise<void>;
+  sendPasswordResetEmail(message: PasswordResetEmail): Promise<void>;
+  sendInvitationEmail(message: InvitationEmail): Promise<void>;
 }
 
 export class EmailProviderNotConfiguredError extends Error {
@@ -23,10 +28,13 @@ export class EmailProviderNotConfiguredError extends Error {
 
 /** Development and test sender: appends each message as one JSON line. Nothing leaves the machine. */
 export function createOutboxSender(file: string): EmailSender {
+  const deliver = async (message: object) => {
+    await appendFile(file, `${JSON.stringify({ sentAt: new Date().toISOString(), ...message })}\n`);
+  };
   return {
-    async sendVerificationEmail(message) {
-      await appendFile(file, `${JSON.stringify({ sentAt: new Date().toISOString(), ...message })}\n`);
-    },
+    sendVerificationEmail: deliver,
+    sendPasswordResetEmail: deliver,
+    sendInvitationEmail: deliver,
   };
 }
 
@@ -36,10 +44,13 @@ export type MailTransport = {
 };
 
 export function createSmtpSender(transport: MailTransport, from: string): EmailSender {
+  const deliver = async (message: OutgoingEmail) => {
+    await transport.sendMail({ from, to: message.to, subject: message.subject, text: message.text });
+  };
   return {
-    async sendVerificationEmail(message) {
-      await transport.sendMail({ from, to: message.to, subject: message.subject, text: message.text });
-    },
+    sendVerificationEmail: deliver,
+    sendPasswordResetEmail: deliver,
+    sendInvitationEmail: deliver,
   };
 }
 

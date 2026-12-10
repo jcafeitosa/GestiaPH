@@ -14,6 +14,17 @@ export function createAuth({ emailSender }: { emailSender: EmailSender }) {
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
+      resetPasswordTokenExpiresIn: 60 * 60, // 1 hour
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, token }) => {
+        const resetUrl = `${env.WEB_ORIGIN}/restablecer?token=${encodeURIComponent(token)}`;
+        await emailSender.sendPasswordResetEmail({
+          to: user.email,
+          subject: "Restablezca su contraseña — GestiaPH",
+          text: `Hola,\n\nRecibimos una solicitud para restablecer la contraseña de su cuenta en GestiaPH. Abra este enlace para crear una nueva contraseña:\n${resetUrl}\n\nEl enlace vence en 1 hora. Si no solicitó este cambio, ignore este mensaje; su contraseña no cambiará.`,
+          resetUrl,
+        });
+      },
     },
     emailVerification: {
       sendOnSignUp: true,
@@ -23,7 +34,7 @@ export function createAuth({ emailSender }: { emailSender: EmailSender }) {
         await emailSender.sendVerificationEmail({
           to: user.email,
           subject: "Verifique su correo electrónico — GestiaPH",
-          text: `Hola ${user.name},\n\nConfirme su correo para iniciar sesión en GestiaPH:\n${url}\n\nEl enlace vence en 1 hora. Si no creó esta cuenta, ignore este mensaje.`,
+          text: `Hola,\n\nConfirme su correo para iniciar sesión en GestiaPH:\n${url}\n\nEl enlace vence en 1 hora. Si no creó esta cuenta, ignore este mensaje.`,
           verificationUrl: url,
         });
       },
@@ -44,14 +55,18 @@ export function createAuth({ emailSender }: { emailSender: EmailSender }) {
       crossSubDomainCookies: {
         enabled: false,
       },
+      backgroundTasks: {
+        // Reset and verification mail run off the request path, so response timing does not reveal whether an account exists.
+        handler: () => undefined,
+      },
     },
   });
 }
 
 // Throws at import when NODE_ENV=production and no provider is wired (fail-fast boot).
-export const auth = createAuth({
-  emailSender: resolveEmailSender(env.NODE_ENV, env.EMAIL_OUTBOX_FILE),
-});
+export const emailSender = resolveEmailSender(env.NODE_ENV, env.EMAIL_OUTBOX_FILE);
+
+export const auth = createAuth({ emailSender });
 
 export type Session = typeof auth.$Infer.Session;
 export type User = Session["user"];

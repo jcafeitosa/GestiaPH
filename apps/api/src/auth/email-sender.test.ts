@@ -47,6 +47,32 @@ describe("resolveEmailSender", () => {
       await rm(file, { force: true });
     }
   });
+
+  test("writes password reset and invitation links to the outbox", async () => {
+    const file = join(tmpdir(), `gestiaph-outbox-${crypto.randomUUID()}.jsonl`);
+    const sender = resolveEmailSender("test", file);
+    try {
+      await sender.sendPasswordResetEmail({
+        to: message.to,
+        subject: "Restablezca su contraseña — GestiaPH",
+        text: "Enlace de restablecimiento",
+        resetUrl: "https://app.test/restablecer?token=reset-1",
+      });
+      await sender.sendInvitationEmail({
+        to: message.to,
+        subject: "Lo invitaron a Conjunto Test — GestiaPH",
+        text: "Invitación",
+        invitationUrl: "https://app.test/invitacion?token=invite-1",
+      });
+      const lines = (await readFile(file, "utf8")).trim().split("\n").map((line) => JSON.parse(line));
+      expect(lines).toMatchObject([
+        { resetUrl: "https://app.test/restablecer?token=reset-1" },
+        { invitationUrl: "https://app.test/invitacion?token=invite-1" },
+      ]);
+    } finally {
+      await rm(file, { force: true });
+    }
+  });
 });
 
 describe("createSmtpSender", () => {
@@ -61,6 +87,33 @@ describe("createSmtpSender", () => {
     await createSmtpSender(transport, "GestiaPH <bot@gmail.test>").sendVerificationEmail(message);
     expect(sent).toEqual([
       { from: "GestiaPH <bot@gmail.test>", to: message.to, subject: message.subject, text: message.text },
+    ]);
+  });
+
+  test("sends password reset and invitation messages through the transport", async () => {
+    const sent: { subject: string }[] = [];
+    const transport = {
+      sendMail: async (mail: { subject: string }) => {
+        sent.push(mail);
+        return {};
+      },
+    };
+    const sender = createSmtpSender(transport, "GestiaPH <bot@gmail.test>");
+    await sender.sendPasswordResetEmail({
+      to: message.to,
+      subject: "Restablezca su contraseña — GestiaPH",
+      text: "Enlace de restablecimiento",
+      resetUrl: "https://app.test/restablecer?token=reset-1",
+    });
+    await sender.sendInvitationEmail({
+      to: message.to,
+      subject: "Lo invitaron a Conjunto Test — GestiaPH",
+      text: "Invitación",
+      invitationUrl: "https://app.test/invitacion?token=invite-1",
+    });
+    expect(sent.map((mail) => mail.subject)).toEqual([
+      "Restablezca su contraseña — GestiaPH",
+      "Lo invitaron a Conjunto Test — GestiaPH",
     ]);
   });
 });

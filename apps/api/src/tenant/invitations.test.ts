@@ -5,6 +5,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { db } from "../db/client.ts";
 import {
@@ -15,6 +16,7 @@ import {
   membershipInvitations,
   user,
 } from "../db/schema.ts";
+import { env } from "../env.ts";
 import { hashInvitationToken } from "./invitations.ts";
 import { withTenantContext } from "./rls.ts";
 
@@ -228,6 +230,17 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
       .where(eq(membershipInvitations.tokenHash, hashInvitationToken(token)));
     expect(row?.tokenHash).toBe(hashInvitationToken(token));
     expect(row?.tokenHash).not.toBe(token);
+  });
+
+  test("create sends the invitation e-mail with the token link and the role label in es-CO", async () => {
+    const token = results["create"]?.body.invitation_token as string;
+    const outbox = (await readFile(env.EMAIL_OUTBOX_FILE, "utf8")).trim().split("\n");
+    const sent = outbox
+      .map((line) => JSON.parse(line) as { to: string; text: string; invitationUrl?: string })
+      .filter((mail) => mail.to === inviteeEmail)
+      .at(-1);
+    expect(sent?.invitationUrl).toBe(`${env.WEB_ORIGIN}/invitacion?token=${encodeURIComponent(token)}`);
+    expect(sent?.text).toContain("Residente");
   });
 
   test("a second live invitation for the same e-mail is rejected", () => {
