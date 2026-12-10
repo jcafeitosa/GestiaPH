@@ -1097,7 +1097,7 @@ export const wifiCredential = pgTable(
 ).enableRLS();
 
 // M70 fatia 2b (pre-prod): un NAS por fila, ligado a una copropiedad. La API key de FreeRADIUS se guarda solo como
-// scrypt con sal por fila (formato scrypt$sal$hash). El secreto RADIUS del NAS debe ser recuperable por el protocolo, así
+// SHA-256 (alta entropía, sin sal necesaria). El secreto RADIUS del NAS debe ser recuperable por el protocolo, así
 // que se guarda cifrado con AES-256-GCM (radius_secret_enc), nunca en claro.
 export const wifiNasDevice = pgTable(
   "wifi_nas_device",
@@ -1125,42 +1125,63 @@ export const wifiNasDevice = pgTable(
   ],
 ).enableRLS();
 
-// M70 Wi-Fi de evento: una credencial por reserva confirmada (evento reservation.booking.confirmed.v1 del M7). Un solo
-// usuario para los invitados, válido en la ventana de la reserva más los buffers, con tope de sesiones simultáneas igual a
-// la ocupación máxima del espacio. La contraseña se guarda como hash bcrypt (para RADIUS) y cifrada (AES-256-GCM) para que
-// quien reservó pueda volver a verla mientras la reserva esté activa. No hay FK a reservation: la tabla es del M7.
-export const wifiEventCredential = pgTable(
-  "wifi_event_credential",
+// M69 intranet del residente, fatia 1 (migración 0083): novedades, comunicados y utilidades de la copropiedad.
+export const intranetPost = pgTable(
+  "intranet_post",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     copropertyId: uuid("coproperty_id")
       .notNull()
       .references(() => coproperties.id, { onDelete: "restrict" }),
-    reservationId: uuid("reservation_id").notNull(),
-    bookerUserId: text("booker_user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "restrict" }),
-    sourceEventId: uuid("source_event_id").notNull(),
-    username: text("username").notNull(),
-    passwordHash: text("password_hash").notNull(),
-    passwordEnc: text("password_enc").notNull(),
-    maxGuests: integer("max_guests").notNull(),
-    validFrom: timestamp("valid_from", { withTimezone: true }).notNull(),
-    validUntil: timestamp("valid_until", { withTimezone: true }).notNull(),
-    status: text("status").notNull().default("active"),
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    audience: text("audience").notNull().default("all"),
+    status: text("status").notNull().default("draft"),
+    pinned: boolean("pinned").notNull().default(false),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    authorUserId: text("author_user_id").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    rotatedAt: timestamp("rotated_at", { withTimezone: true }),
-    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
-    unique("wifi_event_credential_username_unique").on(t.copropertyId, t.username),
-    unique("wifi_event_credential_reservation_unique").on(t.copropertyId, t.reservationId),
-    unique("wifi_event_credential_source_event_unique").on(t.copropertyId, t.sourceEventId),
-    check("wifi_event_credential_status_check", sql`${t.status} in ('active', 'revoked')`),
-    check("wifi_event_credential_username_check", sql`${t.username} ~ '^[a-z0-9._-]{3,32}$'`),
-    check("wifi_event_credential_guests_check", sql`${t.maxGuests} between 1 and 5000`),
-    check("wifi_event_credential_window_check", sql`${t.validUntil} > ${t.validFrom}`),
-    copropertyIsolation("wifi_event_credential_tenant_isolation", t.copropertyId),
+    index("intranet_post_feed_idx").on(t.copropertyId, t.status, t.pinned.desc(), t.publishedAt.desc(), t.id.desc()),
+    check("intranet_post_kind_check", sql`${t.kind} in ('news', 'notice', 'utility')`),
+    check("intranet_post_audience_check", sql`${t.audience} in ('all', 'owners')`),
+    check("intranet_post_status_check", sql`${t.status} in ('draft', 'published', 'archived')`),
+    check("intranet_post_title_check", sql`char_length(btrim(${t.title})) between 1 and 200`),
+    check("intranet_post_body_check", sql`char_length(btrim(${t.body})) between 1 and 20000`),
+    check(
+      "intranet_post_published_check",
+      sql`(${t.status} = 'published') = (${t.publishedAt} is not null) or ${t.status} = 'archived'`,
+    ),
+    check(
+      "intranet_post_expiry_check",
+      sql`${t.expiresAt} is null or ${t.publishedAt} is null or ${t.expiresAt} > ${t.publishedAt}`,
+    ),
+    copropertyIsolation("intranet_post_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const intranetPostAudit = pgTable(
+  "intranet_post_audit",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    postId: uuid("post_id").notNull(),
+    action: text("action").notNull(),
+    actorUserId: text("actor_user_id").notNull(),
+    before: jsonb("before"),
+    after: jsonb("after"),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("intranet_post_audit_coproperty_occurred_idx").on(t.copropertyId, t.occurredAt),
+    check("intranet_post_audit_action_check", sql`${t.action} in ('create', 'update', 'publish', 'archive')`),
+    copropertyIsolation("intranet_post_audit_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
 
@@ -1263,5 +1284,44 @@ export const pollBallot = pgTable(
       foreignColumns: [poll.copropertyId, poll.id],
     }).onDelete("cascade"),
     copropertyIsolation("poll_ballot_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M70 Wi-Fi de evento: una credencial por reserva confirmada (evento reservation.booking.confirmed.v1 del M7). Un solo
+// usuario para los invitados, válido en la ventana de la reserva más los buffers, con tope de sesiones simultáneas igual a
+// la ocupación máxima del espacio. La contraseña se guarda como hash bcrypt (para RADIUS) y cifrada (AES-256-GCM) para que
+// quien reservó pueda volver a verla mientras la reserva esté activa. No hay FK a reservation: la tabla es del M7.
+export const wifiEventCredential = pgTable(
+  "wifi_event_credential",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    reservationId: uuid("reservation_id").notNull(),
+    bookerUserId: text("booker_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    sourceEventId: uuid("source_event_id").notNull(),
+    username: text("username").notNull(),
+    passwordHash: text("password_hash").notNull(),
+    passwordEnc: text("password_enc").notNull(),
+    maxGuests: integer("max_guests").notNull(),
+    validFrom: timestamp("valid_from", { withTimezone: true }).notNull(),
+    validUntil: timestamp("valid_until", { withTimezone: true }).notNull(),
+    status: text("status").notNull().default("active"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    rotatedAt: timestamp("rotated_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("wifi_event_credential_username_unique").on(t.copropertyId, t.username),
+    unique("wifi_event_credential_reservation_unique").on(t.copropertyId, t.reservationId),
+    unique("wifi_event_credential_source_event_unique").on(t.copropertyId, t.sourceEventId),
+    check("wifi_event_credential_status_check", sql`${t.status} in ('active', 'revoked')`),
+    check("wifi_event_credential_username_check", sql`${t.username} ~ '^[a-z0-9._-]{3,32}$'`),
+    check("wifi_event_credential_guests_check", sql`${t.maxGuests} between 1 and 5000`),
+    check("wifi_event_credential_window_check", sql`${t.validUntil} > ${t.validFrom}`),
+    copropertyIsolation("wifi_event_credential_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
