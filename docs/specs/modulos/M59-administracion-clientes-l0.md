@@ -1,0 +1,124 @@
+# M59 Administración de clientes (L0): especificação técnica
+
+Status de evidência: `spec-only`. Existe a tabela `coproperties` (tenant) e a rota `/platform` de uma página em PR #102; não há ciclo de vida de cliente L0.
+Status de preparação: `bloqueado` (G-PLATFORM-ADMIN, G-TENANT; decisões D-1 a D-6 abaixo).
+Jurisdição: `CO`. Contexto: plataforma (ver `docs/programa/ecosistemas-plataforma-y-clientes.md`).
+
+## 1. Escopo
+
+Entra: cadastro da conta cliente GestiaPH (administradora ou conjunto autogestionado), plano e licenças, estado (ativo, suspenso, encerrado), contagem de unidades e usuários, histórico de estados, transferências de carteira entre administradoras (coordenação com M31).
+Não entra: faturação e cobrança da assinatura (M60); provisionamento inicial (M62); dados de residentes (contexto cliente); tickets (M33 L0).
+Público: `platform_operator` (escrita), `platform_support` e `platform_finance` (leitura).
+Épica: E1 ext. (ver backlog).
+
+## 2. Bloqueios
+
+| Gate | Estado | Efeito |
+| --- | --- | --- |
+| G-TENANT | `en progreso` | A contagem de unidades e usuários só é agregada após o gate. |
+| G-PLATFORM-ADMIN | `abierto` | Papéis L0 sem separação validada (PR #102 em draft). |
+
+## 3. Atores e permissões
+
+| Ação | platform_operator | platform_support | platform_finance | platform_compliance | Cliente |
+| --- | --- | --- | --- | --- | --- |
+| Listar clientes e estado | ✔ | ✔ | ✔ | ✔ | ✖ |
+| Ver ficha (plano, licenças, contagens) | ✔ | ✔ | ✔ | ✔ | ✖ |
+| Suspender ou reativar | ✔ | ✖ | ✖ | ✖ | ✖ |
+| Alterar plano | ✔ | ✖ | ✔ (com aprovação dupla) | ✖ | ✖ |
+| Encerrar conta | ✔ (com aprovação de compliance) | ✖ | ✖ | ✔ (aprova) | ✖ |
+
+## 4. Histórias e regras de negócio
+
+- US-1: Como operador, quero ver todos os clientes e seu estado, para priorizar a operação.
+- US-2: Como operador, quero suspender um cliente com motivo, para cumprir inadimplência acordada.
+- RN-1: Toda mudança de estado grava motivo, ator e data (`platform_account_status_history`).
+- RN-2: Suspensão não apaga dados do cliente; bloqueia escrita e mantém leitura para o próprio cliente.
+- RN-3: Encerramento exige período de retenção antes de purga; o prazo é `[PENDENTE-ASESOR]` (ver M34, compliance L0).
+- RN-4: Um cliente tem exatamente uma administradora responsável ativa por conjunto (ver M31).
+
+## 5. Modelo de dados
+
+| Tabela | Colunas principais | Tenant | PII | Notas |
+| --- | --- | --- | --- | --- |
+| `platform_client_account` | id, kind (`management_company` \| `coproperty`), ref_id, status, plan_code, country_code, created_at | `platform_id` | não | `ref_id` aponta para a tabela de tenant, sem copiar dados dela |
+| `platform_account_status_history` | id, account_id, from_status, to_status, reason, actor_id, at | `platform_id` | não | append-only |
+| `platform_account_counts` | account_id, units_active, users_active, computed_at | `platform_id` | não | agregado por job; sem `JOIN` em tabela de tenant |
+
+Índices: `(status, plan_code)`; `unique(kind, ref_id)`.
+
+## 6. API
+
+| Método | Caminho | Papel | Entrada | Resposta | Erros |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/v1/platform/clients` | operador, suporte, financeiro, compliance | filtros `status`, `kind`, paginação | lista | 401, 403 |
+| GET | `/v1/platform/clients/:id` | idem | — | ficha | 404 |
+| POST | `/v1/platform/clients/:id/suspend` | operador | `reason` | estado | 409 (já suspenso) |
+| POST | `/v1/platform/clients/:id/reactivate` | operador | `reason` | estado | 409 |
+
+Sem escrita financeira; `Idempotency-Key` não exigido nesta spec (ver M60).
+
+## 7. Eventos
+
+| Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
+| --- | --- | --- | --- | --- |
+| `platform.client.status_changed` | M59 | M60 (cobrança), M63 (MQTT ACL), M33 | account_id, from, to | outbox |
+
+## 8. Requisitos não funcionais
+
+Retenção do histórico: conforme M34. Fuso `America/Bogota`. Textos ao usuário em es-CO. Latência de listagem p95 menor que 300 ms para 10 mil clientes (meta a validar). Suspensão propaga ACL MQTT em até 60 s.
+
+## 9. Estado real no repo
+
+- `apps/api/db/migrations/0021_platform_roles.sql` (PR #102, em draft): papéis L0.
+- `apps/web/src/App.tsx` (main): sem rota `/platform`; a rota existe só no PR #102.
+- Sem tabela `platform_client_account` no repo.
+
+## 10. Testes
+
+- T-1 (RN-1): mudança de estado sem motivo falha com 400.
+- T-2 (US-2): `platform_support` tentando suspender recebe 403.
+- T-3 (RN-2): cliente suspenso mantém leitura do próprio dado e recebe 423 em escrita.
+- T-4 (isolamento): papel de cliente chamando `/v1/platform/*` recebe 403 (proteção contra escalada).
+
+## 11. Debate e decisões
+
+Debate simulado com a equipe completa (registro de papéis; não são decisões do CEO). Resumo: CFO exige que plano e licença tenham dupla aprovação; Legal pede prazo de retenção antes de encerrar; SD pede que `ref_id` nunca copie PII; Crítico aponta que suspensão sem motivo é o principal risco de disputa.
+
+| D-n | Decisão | Fonte | Estado |
+| --- | --- | --- | --- |
+| D-1 | Contexto `platform`, tabelas `platform_client_account` sem copiar PII | D-E4, D-E14 | aceita |
+| D-2 | Suspender exige motivo e fica no histórico | RN-1 | aceita (CEO delegado) |
+| D-3 | Alteração de plano exige aprovação de `platform_finance` | Debate CFO | aceita (CEO delegado) |
+| D-4 | Encerramento depende de compliance | Debate Legal | aceita (CEO delegado) |
+| D-5 | Prazo de retenção antes da purga | RN-3 | pendente asesor `[PENDENTE-ASESOR]` |
+| D-6 | Número de clientes por administradora e migração entre carteiras | M31 | pendente CEO |
+
+C-1 (Crítico): sem o gate G-PLATFORM-ADMIN, o botão de suspender fica exposto a quem não deveria. Resposta: a API é a barreira, não a UI.
+
+## 12. Perguntas abertas
+
+- Qual o prazo de retenção antes de purgar cliente encerrado? Dono: asesor (`[PENDENTE-ASESOR]`).
+- Quem aprova encerramento: compliance sozinho ou compliance mais operador? Dono: CEO.
+
+## 13. Riscos e dependências
+
+1. Dependência de PR #102 e G-PLATFORM-ADMIN.
+2. Contagens agregadas podem divergir do dado real; mitigação: recálculo diário e marca de `computed_at`.
+3. Suspensão em massa por erro de operação; mitigação: confirmação dupla acima de 10 clientes (D-7, pendente CEO).
+
+## 14. Fora de escopo
+
+- Faturação da assinatura: M60.
+- Provisionamento: M62.
+- Tickets L0: M33.
+- Transferência de carteira entre administradoras com consentimento: M31 (ciclo de contratação do cliente).
+
+## 15. Backlog
+
+| ID | Item | Épica | Dependência |
+| --- | --- | --- | --- |
+| M59-1 | Tabelas `platform_client_account` e histórico | E1 ext. | G-TENANT |
+| M59-2 | Endpoints de listagem e ficha | E1 ext. | M59-1, PR #102 |
+| M59-3 | Suspensão e reativação com histórico | E1 ext. | M59-2, G-PLATFORM-ADMIN |
+| M59-4 | Job de contagens agregadas | E1 ext. | G-TENANT |

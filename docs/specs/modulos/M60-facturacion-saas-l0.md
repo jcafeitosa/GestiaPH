@@ -1,0 +1,127 @@
+# M60 Facturación y finanzas SaaS (L0): especificação técnica
+
+Status de evidência: `spec-only`. Não há tabela de assinatura nem de fatura SaaS no repo.
+Status de preparação: `bloqueado` (G-PLATFORM-ADMIN; G-TENANT para agregados; decisões D-1 a D-6).
+Jurisdição: `CO` (DIAN, faturação eletrônica; COP). Contexto: plataforma.
+
+## 1. Escopo
+
+Entra: assinatura e licenças dos clientes GestiaPH (administradora e copropiedad autogestionada), faturação mensal ou anual, emissão de fatura eletrônica da própria GestiaPH, cobrança da assinatura, conciliação de pagamentos de licença, MRR e receita, notas de crédito, revenue share de Ads (M29) em agregado.
+Não entra: cota de residente e cartera do conjunto (M8, contexto copropiedad); pagamento de residente (M9); faturação de honorários da administradora ao conjunto (M35, contexto administradora); tesouraria L0 (M35).
+Público: `platform_finance` (escrita), `platform_operator` (leitura), `platform_compliance` (leitura de documentos fiscais).
+Épica: E4 ext.
+
+## 2. Bloqueios
+
+| Gate | Estado | Efeito |
+| --- | --- | --- |
+| G-PLATFORM-ADMIN | `abierto` | Papel `platform_finance` ainda não validado. |
+| G-TENANT | `en progreso` | Agregados por cliente dependem de RLS validada. |
+| G-FISCAL-PT | `[PENDENTE-ASESOR]` | Enquadramento final da FE da GestiaPH. |
+
+## 3. Atores e permissões
+
+| Ação | platform_finance | platform_operator | platform_compliance | Cliente |
+| --- | --- | --- | --- | --- |
+| Ver fatura e MRR | ✔ | ✔ (leitura) | ✔ | ✔ própria conta (fatura da assinatura) |
+| Emitir fatura | ✔ | ✖ | ✖ | ✖ |
+| Nota de crédito | ✔ com dupla aprovação | ✖ | ✔ aprova | ✖ |
+| Ver documentos fiscais | ✔ | ✖ | ✔ | ✔ própria conta |
+| Ver dado de pagamento de residente | ✖ | ✖ | ✖ | ✖ (fora do L0) |
+
+## 4. Histórias e regras de negócio
+
+- US-1: Como financeiro, quero emitir a fatura mensal de cada cliente, para cobrar a assinatura.
+- US-2: Como financeiro, quero ver MRR por plano e por país, para decidir.
+- RN-1: Fatura emitida é imutável; correção é nota de crédito mais nova fatura.
+- RN-2: Cada fatura carrega `country_code` e moeda (COP nesta fase).
+- RN-3: Cobrança de licença usa `Idempotency-Key` por período.
+- RN-4: O L0 não recebe pagamento de residente: pagamentos de cota ficam no contexto copropiedad (D-E11).
+
+## 5. Modelo de dados
+
+| Tabela | Colunas principais | Tenant | PII | Notas |
+| --- | --- | --- | --- | --- |
+| `platform_subscription` | id, account_id, plan_code, period, status, starts_at, ends_at | `platform_id` | não | FK `platform_client_account` (M59) |
+| `platform_invoice` | id, account_id, number, period, subtotal_cents, tax_cents, total_cents, currency, country_code, status, issued_at, fe_cufe | `platform_id` | não | imutável após emissão |
+| `platform_invoice_line` | id, invoice_id, description, amount_cents | `platform_id` | não | |
+| `platform_payment` | id, invoice_id, provider_ref, amount_cents, status, received_at | `platform_id` | não | `provider_ref` sem dado de cartão |
+| `platform_credit_note` | id, invoice_id, amount_cents, reason, approved_by | `platform_id` | não | dupla aprovação |
+
+Índices: `unique(account_id, period)` em `platform_subscription`; `unique(number)` em `platform_invoice`.
+
+## 6. API
+
+| Método | Caminho | Papel | Entrada | Resposta | Erros |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/v1/platform/finance/invoices` | finanças, operador, compliance | filtros | lista | 403 |
+| POST | `/v1/platform/finance/invoices` | finanças | `account_id`, `period` | fatura | 409 (período já faturado) |
+| POST | `/v1/platform/finance/credit-notes` | finanças | `invoice_id`, `reason` | nota | 409, 422 |
+| GET | `/v1/platform/finance/mrr` | finanças, operador | `period` | agregado | 403 |
+
+`Idempotency-Key` obrigatório em POST de fatura e nota de crédito.
+
+## 7. Eventos
+
+| Tópico | Produtor | Consumidores | Payload | Entrega |
+| --- | --- | --- | --- | --- |
+| `platform.invoice.issued` | M60 | M59 (estado de cobrança), e-mail ao cliente | invoice_id, account_id, total | outbox |
+| `platform.payment.received` | M60 | M59, M63 | invoice_id, status | outbox |
+
+## 8. Requisitos não funcionais
+
+Auditoria de toda emissão e nota (M34). Retenção de documentos fiscais conforme Código de Comércio, art. 28 (`[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`). Fuso `America/Bogota`. Valores em centavos inteiros. Textos ao cliente em es-CO.
+
+## 9. Estado real no repo
+
+Nada específico de assinatura L0. Pagamento de cliente existe em `apps/api` para Wompi (`docs/engineering/integracion-wompi.md`), voltado a cotas e não a assinatura.
+
+## 10. Testes
+
+- T-1 (RN-1): alterar fatura emitida falha com 409.
+- T-2 (RN-3): repetir POST com a mesma `Idempotency-Key` não emite segunda fatura.
+- T-3 (RN-4): payload de pagamento de residente é rejeitado pela API L0.
+- T-4 (permissão): `platform_operator` tentando emitir recebe 403.
+- T-5 (valor): soma de linhas diferente do total falha (valor monetário).
+
+## 11. Debate e decisões
+
+Debate simulado com a equipe completa (não são decisões do CEO). CFO: emissão mensal automática com aprovação; Legal: FE e prazo de guarda `[PENDENTE-ASESOR]`; CTO: idempotência obrigatória; Crítico: receita por cliente vazar para o cliente errado.
+
+| D-n | Decisão | Fonte | Estado |
+| --- | --- | --- | --- |
+| D-1 | Assinatura e fatura no contexto plataforma, sem dado de residente | D-E9, D-E11 | aceita (CEO delegado) |
+| D-2 | Fatura imutável; correção por nota de crédito | RN-1 | aceita (CEO delegado) |
+| D-3 | Idempotência obrigatória em escrita financeira | RN-3; política do programa | aceita (CEO delegado) |
+| D-4 | Enquadramento da FE da GestiaPH | DIAN | pendente asesor `[PENDENTE-ASESOR]` |
+| D-5 | Emissão automática ou manual no primeiro ciclo | Debate CFO | pendente CEO |
+| D-6 | Revenue share de Ads (M29) entra neste módulo ou em M35 | M29 | pendente CEO |
+
+C-1 (Crítico): fatura de um cliente aparecer no painel de outro. Resposta: a fatura é consultada por `account_id` e o teste T-4 e um teste de isolamento por conta cobrem.
+
+## 12. Perguntas abertas
+
+- A GestiaPH emite FE por cada assinatura ou por lote mensal? Dono: asesor `[PENDENTE-ASESOR]`.
+- Qual o período de faturação padrão (mensal ou anual) por plano? Dono: CEO.
+
+## 13. Riscos e dependências
+
+1. Enquadramento fiscal indefinido (mitigação: emissão bloqueada até D-4).
+2. Dependência de M59 (conta cliente).
+3. Divergência entre pagamento e licença; mitigação: conciliação diária.
+
+## 14. Fora de escopo
+
+- Cota e cartera do conjunto: M8 (contexto copropiedad).
+- Pagamento de residente: M9.
+- Honorários da administradora: M35.
+- Tesouraria L0: M35.
+
+## 15. Backlog
+
+| ID | Item | Épica | Dependência |
+| --- | --- | --- | --- |
+| M60-1 | Tabelas de assinatura, fatura e linha | E4 ext. | M59-1 |
+| M60-2 | Emissão com idempotência e imutabilidade | E4 ext. | M60-1, D-4 |
+| M60-3 | Nota de crédito com dupla aprovação | E4 ext. | M60-2 |
+| M60-4 | MRR agregado | E4 ext. | G-TENANT |

@@ -3,6 +3,9 @@ import { NavLink, Route, Routes } from "react-router-dom";
 import { AccountBar, AuthGate } from "./auth/AuthGate.tsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { esCO } from "./locales/es-CO.ts";
+import { PlatformLayout } from "./platform/PlatformLayout.tsx";
+import { PlatformAreaPage, PlatformHomePage } from "./platform/PlatformPages.tsx";
+import { PLATFORM_AREAS } from "./platform/nav.ts";
 
 // Each page module exports a named component; lazy() needs a default export.
 function lazyNamed<K extends string>(
@@ -103,6 +106,16 @@ export function App() {
                       <Route path="/admin/reservas" element={<AdminReservasPage />} />
                       <Route path="/admin/tareas" element={<AdminTareasPage />} />
                       <Route path="/porteria" element={<PorteriaPage />} />
+                      <Route path="/platform" element={<PlatformLayout />}>
+                        <Route index element={<PlatformHomePage />} />
+                        {PLATFORM_AREAS.map((area) => (
+                          <Route
+                            key={area.id}
+                            path={area.path.slice("/platform/".length)}
+                            element={<PlatformAreaPage area={area} />}
+                          />
+                        ))}
+                      </Route>
                     </Routes>
                   </Suspense>
                 </AuthGate>

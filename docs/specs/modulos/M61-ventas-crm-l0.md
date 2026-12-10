@@ -1,0 +1,117 @@
+# M61 Ventas y CRM (L0): especificação técnica
+
+Status de evidência: `spec-only`. Não existe modelo de lead ou pipeline no repo.
+Status de preparação: `bloqueado` (decisões D-1 a D-5; sem gate técnico próprio, depende de M59 para handoff).
+Jurisdição: `CO`. Contexto: plataforma.
+
+## 1. Escopo
+
+Entra: captação de leads (administradoras, conjuntos, parceiros), qualificação, pipeline por etapa, propostas e preço do plano, handoff ao onboarding (M62) ao fechar.
+Não entra: onboarding técnico (M62); cobrança (M60); conteúdo de tickets (M33); campanhas de marketing e site público (contexto marketing, `apps/marketing`).
+Público: equipe comercial da GestiaPH (novo papel `platform_sales`, a propor em D-2).
+Épica: E6 ext.
+
+## 2. Bloqueios
+
+| Gate | Estado | Efeito |
+| --- | --- | --- |
+| G-PLATFORM-ADMIN | `abierto` | Papel comercial ainda não existe. |
+| LGPD/Ley 1581 de contatos comerciais | `[PENDENTE-ASESOR]` | Base legal para tratar contato de administrador como dado comercial. |
+
+## 3. Atores e permissões
+
+| Ação | platform_sales | platform_operator | platform_finance | Cliente |
+| --- | --- | --- | --- | --- |
+| Criar lead | ✔ | ✔ | ✖ | ✖ |
+| Mudar etapa | ✔ | ✖ | ✖ | ✖ |
+| Ver pipeline | ✔ | ✔ | ✔ | ✖ |
+| Gerar proposta | ✔ | ✖ | ✔ (aprova preço) | ✔ (aceita, link) |
+
+## 4. Histórias e regras de negócio
+
+- US-1: Como comercial, quero registrar um lead de administradora com origem, para acompanhar a venda.
+- US-2: Como comercial, quero ver o pipeline por etapa, para prever receita.
+- RN-1: Etapas: `new`, `qualified`, `proposal`, `won`, `lost`.
+- RN-2: Ganhar um lead cria o cliente em M59 com estado `provisioning` e dispara M62.
+- RN-3: Preço fora da tabela de planos exige aprovação de finanças.
+- RN-4: Lead de pessoa física não é aceito; o produto é B2B.
+
+## 5. Modelo de dados
+
+| Tabela | Colunas principais | Tenant | PII | Notas |
+| --- | --- | --- | --- | --- |
+| `platform_lead` | id, company_name, contact_name, contact_email, contact_phone, source, stage, owner_id, country_code, created_at | `platform_id` | sim (contato comercial) | máscara na UI de lista |
+| `platform_opportunity` | id, lead_id, plan_code, amount_cents, stage, expected_close | `platform_id` | não | |
+| `platform_proposal` | id, opportunity_id, version, status, sent_at, accepted_at | `platform_id` | não | |
+
+Índices: `(stage, owner_id)`; `unique(contact_email, company_name)`.
+
+## 6. API
+
+| Método | Caminho | Papel | Entrada | Resposta | Erros |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/v1/platform/sales/leads` | comercial, operador | dados do lead | lead | 422 |
+| PATCH | `/v1/platform/sales/leads/:id/stage` | comercial | `stage` | lead | 409 (transição inválida) |
+| POST | `/v1/platform/sales/leads/:id/won` | comercial | `plan_code` | conta | 409 |
+| GET | `/v1/platform/sales/pipeline` | comercial, operador, finanças | filtros | agregado | 403 |
+
+## 7. Eventos
+
+| Tópico | Produtor | Consumidores | Payload | Entrega |
+| --- | --- | --- | --- | --- |
+| `platform.lead.won` | M61 | M59, M62 | lead_id, plan_code | outbox |
+
+## 8. Requisitos não funcionais
+
+Dado de contato em repouso criptografado conforme política de PII do projeto. Retenção de lead perdido: `[PENDENTE-ASESOR]`. Fuso `America/Bogota`. Textos ao usuário em es-CO.
+
+## 9. Estado real no repo
+
+Sem tabela, rota ou tela de CRM. O site público (`apps/marketing`) captura interesse por formulário, sem persistência de lead L0.
+
+## 10. Testes
+
+- T-1 (RN-1): transição inválida de etapa falha com 409.
+- T-2 (RN-2): ganhar lead cria conta e evento `platform.lead.won`.
+- T-3 (RN-4): lead sem empresa é rejeitado.
+- T-4 (permissão): cliente chamando endpoint comercial recebe 403.
+- T-5 (PII): listagem não expõe e-mail completo para `platform_sales` sem clique de revelação.
+
+## 11. Debate e decisões
+
+Debate simulado com a equipe completa (não são decisões do CEO). CCO: pipeline com etapas fixas; CSO: handoff para M62 automático; Legal: base legal do contato comercial `[PENDENTE-ASESOR]`; Crítico: lead de pessoa física viraria dado de residente sem base.
+
+| D-n | Decisão | Fonte | Estado |
+| --- | --- | --- | --- |
+| D-1 | Lead é contexto plataforma e B2B apenas | RN-4; D-E1 | aceita (CEO delegado) |
+| D-2 | Novo papel `platform_sales` | Debate CCO | pendente CEO (ver D-E3) |
+| D-3 | Ganhar lead dispara M59 e M62 | RN-2 | aceita (CEO delegado) |
+| D-4 | Base legal para contato comercial de administrador | Ley 1581 | pendente asesor `[PENDENTE-ASESOR]` |
+| D-5 | Retenção de lead perdido | RN-8 | pendente asesor `[PENDENTE-ASESOR]` |
+
+C-1 (Crítico): pipeline vazando para outra copropiedad. Resposta: o pipeline é só L0 e não contém dado de tenant.
+
+## 12. Perguntas abertas
+
+- Qual a base legal de contato comercial de administradora? Dono: asesor.
+- Qual o período de retenção de lead perdido? Dono: asesor.
+
+## 13. Riscos e dependências
+
+1. Base legal de contato comercial (mitigação: não importar lista externa até D-4).
+2. Dependência de M59 e M62 para o handoff.
+3. Papel comercial sem definição (mitigação: D-2).
+
+## 14. Fora de escopo
+
+- Campanhas e site público: contexto marketing.
+- Onboarding técnico: M62.
+- Cobrança: M60.
+
+## 15. Backlog
+
+| ID | Item | Épica | Dependência |
+| --- | --- | --- | --- |
+| M61-1 | Tabelas de lead, oportunidade e proposta | E6 ext. | D-2 |
+| M61-2 | Pipeline e transições | E6 ext. | M61-1 |
+| M61-3 | Handoff ao onboarding | E6 ext. | M62, M59 |
