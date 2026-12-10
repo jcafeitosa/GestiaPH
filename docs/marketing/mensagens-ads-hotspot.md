@@ -297,3 +297,14 @@ Objeções para tratar sem prometer:
 ---
 
 Revisão: CMO. Jurídico, CFO e produto revisam as seções 3.3, 4 e 6 antes de qualquer uso externo.
+
+## Decisões do CEO sobre o portal de visitante (2026-12-10, [DECIDIDO-CEO 2026-12-10, revogável])
+
+Resolvem o conflito D-7/D-8 do M70 para fins de mensagem. O registro no spec do M70 fica com a thread do Wi-Fi.
+
+- O portal de visitante do Wi-Fi mostra um banner de anúncio via M29.
+- Sem segmentação por dados pessoais do visitante.
+- O anúncio nunca bloqueia o acesso ao Wi-Fi.
+- O banner leva aviso claro de publicidade («Patrocinado»).
+- O comunicado do condomínio tem prioridade sobre o anúncio no portal.
+- Estado: nada disso existe no código hoje (portal cautivo e M29 estão «en desarrollo»); não prometer em material comercial.

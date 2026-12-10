@@ -329,3 +329,8 @@ Nenhuma meta numérica entra em documento externo nem em apresentação antes de
 - [Copy marketing interino es-CO](../product/copy-marketing-interino-es-co.md)
 - [Matriz PQRS (gate G-LEGAL-PQRS)](../product/matriz-pqrs-tipos-plazos.md)
 - [Battlecards es-CO](../product/battlecards-competencia-es-co.md)
+
+## Decisões do CEO que ajustam este plano (2026-12-10, [DECIDIDO-CEO 2026-12-10, revogável])
+
+- **PQRS:** o conteúdo não promete consulta pública de PQRS por radicado. Texto padrão: «consulta con tu cuenta» (a consulta exige login). Vale para páginas pilar, artigos e metadescrições.
+- **Copy interino vencido:** o texto atual segue em uso até a thread jurídica renová-lo como [RESOLVIDO-PROVISÓRIO] com base em fontes oficiais. Nenhum conteúdo novo vai a produção pública antes disso e do fechamento do G-LEGAL-MKT.
