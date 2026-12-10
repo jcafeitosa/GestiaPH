@@ -48,3 +48,11 @@ export const recordingStartSchema = z.object({
   room: z.string(),
   egressId: z.string(),
 });
+
+/** LiveKit server webhook: the signed raw JSON body (Authorization carries the JWT); only `event` is read by the handler. */
+export const livekitWebhookBodySchema = z.object({ event: z.string() }).passthrough();
+export const livekitWebhookAcceptedSchema = z.object({
+  accepted: z.literal(true),
+  event: z.string(),
+  result: z.string(),
+});

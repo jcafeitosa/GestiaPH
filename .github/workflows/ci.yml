@@ -123,6 +123,8 @@ jobs:
 
       - name: Test API
         working-directory: apps/api
+        env:
+          REQUIRE_DB: "1"
         run: bun test
 
   contracts:
@@ -156,6 +158,9 @@ jobs:
 
       - name: Typecheck web
         run: bun run typecheck:web
+
+      - name: Test web
+        run: bun run test:web
 
   tenant-rls:
     name: Tenant RLS (Postgres)
@@ -210,6 +215,8 @@ jobs:
 
       - name: Test API with RLS
         working-directory: apps/api
+        env:
+          REQUIRE_DB: "1"
         run: bun test
 
   backup-restore-drill:
@@ -334,6 +341,7 @@ jobs:
       - name: Cross-tenant ACL against the live broker
         working-directory: apps/api
         env:
+          REQUIRE_MQTT: "1"
           MQTT_TEST_HOST: 127.0.0.1
           MQTT_TEST_TLS_PORT: "8883"
           MQTT_TEST_CA: ${{ github.workspace }}/infra/mqtt/secrets/tls/ca.crt

@@ -60,6 +60,8 @@ import {
   recordingRoomBodySchema,
   recordingStartSchema,
   walkieChannelsSchema,
+  livekitWebhookAcceptedSchema,
+  livekitWebhookBodySchema,
 } from "@gestiaph/contracts/calls";
 import {
   clientResponseSchema,
@@ -312,6 +314,14 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.SECRETARIO_CONSEJO],
     body: recordingRoomBodySchema,
     response: recordingStartSchema,
+    successStatus: 202,
+  },
+  "POST /v1/livekit/webhook": {
+    access: "secret",
+    tag: "calls",
+    summary: "Receive a signed LiveKit server webhook (202 accepted; 204 for unverified or unknown-tenant events)",
+    body: livekitWebhookBodySchema,
+    response: livekitWebhookAcceptedSchema,
     successStatus: 202,
   },
   "POST /v1/security/alerts": {
