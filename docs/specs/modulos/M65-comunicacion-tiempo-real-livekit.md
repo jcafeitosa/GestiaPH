@@ -125,6 +125,13 @@ Cada capacidade de LiveKit mapeada a un actor. Estado: `hecho` (en repo), `slice
 | Transcripción | LiveKit Agents | secretario | acta (M57) | slice 7 |
 | Agente de voz | LiveKit Agents worker | residente, portería | concierge IA con M64 | slice 8 |
 | Push de llamada entrante | app móvil/desktop + SDK | residente | llamada con app cerrada | slice 9 (G-MOBILE-STORE) |
+| Walkie-talkie: canales PTT por copropiedad | livekit-server + SDK | staff, mantenimiento, aseo, seguridad, portería | radio interna con canales configurables por admin | slice 10 |
+| Presencia y quién habla | data channel + participant events | staff | ver quién está en cada canal y quién transmite | slice 10 |
+| Llamada 1:1 privada | sala `walkie` de dos participantes | staff | comunicación directa entre dos personas | slice 10 |
+| Segundo plano y pantalla bloqueada (móvil) | app nativa + push/CallKit/ConnectionService | staff | recibir y hablar con la app cerrada | slice 10 (G-MOBILE-STORE, `[NÃO VERIFICADO]` en plataforma) |
+| Botón PTT Bluetooth | app nativa | staff | botón físico de radio | slice 10, sujeto a hardware `[NÃO VERIFICADO]` |
+| Grabación opcional por canal con auditoría | egress | secretario o admin | política por canal, activada por admin | slice 10 (depende de slice 4) |
+| Difusión de emergencia a todos los canales | sala de difusión con prioridad | portería, seguridad | anular canales y avisar a todo el personal | slice 10 |
 
 Dependencias de infraestructura (compose local):
 - `redis` (imagen oficial de Redis): obligatorio para egress, ingress y SIP, y recomendado para livekit-server (`redis.address`, con la misma dirección en todos).
@@ -132,7 +139,9 @@ Dependencias de infraestructura (compose local):
 - Egress requiere al menos 4 CPU y 4 GB de memoria por instancia (docs oficiales).
 - Ingress: puertos RTMP 1935, WHIP 8080 y UDP 7885 para sesiones WHIP; `ingress.rtmp_base_url` y `ingress.whip_base_url` en la config del server.
 
-Orden de implementación: 3 (video intercom) → 4 (egress + consentimiento) → 5 (seguridad) → 6 (SIP) → 7 (asamblea) → 8 (agentes) → 9 (push). Cada slice trae sus tests G-LK de aislamiento entre tenants antes de ser activado.
+Orden de implementación: 3 (video intercom) → 4 (egress + consentimiento) → 5 (seguridad) → 6 (SIP) → 7 (asamblea) → 8 (agentes) → 9 (push) → 10 (walkie-talkie del staff).
+
+Walkie-talkie (slice 10): cada canal es una sala `walkie:<channel_id>` dentro del namespace de la copropiedad, con `kind` nuevo en `ROOM_KINDS`. Los canales base son general, mantenimiento, aseo, seguridad y portería, y el admin puede crear más. La difusión de emergencia usa una sala aparte que solo portería y seguridad pueden publicar. Cada token de canal se emite solo si el usuario es miembro del canal. Cambiar de canal o grabar queda en auditoría. Cada slice trae sus tests G-LK de aislamiento entre tenants antes de ser activado.
 
 ## 9. Referencias
 
