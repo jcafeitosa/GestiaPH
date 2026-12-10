@@ -18,7 +18,7 @@ Fontes de produto: [modulo-calendario-obligaciones-regulatorias.md](../../produc
 | Gate | Estado (`critico-consolidado.md`) | Efeito neste módulo | Evidência |
 | --- | --- | --- | --- |
 | G-OBLIGATIONS-CAL | `doc cumplido` (`:49`) | Documento de produto aceito; GA exige calendário unificado | [modulo-calendario-obligaciones-regulatorias.md](../../product/modulo-calendario-obligaciones-regulatorias.md) |
-| G-TENANT | `abierto` (`:25`); `abierto` na tabela de hitos (`:327`) | Isolamento de obrigações por tenant | `.github/workflows/ci.yml:63` |
+| G-TENANT | `en progreso` (`:25`); `abierto` na tabela de hitos (`:327`) | Isolamento de obrigações por tenant | `.github/workflows/ci.yml:63` |
 | G-LEGAL-COMMS-HORARIO | `abierto` (`:77`) | Lembretes e franja de contato (Ley 2300) bloqueados | `critico-consolidado.md:77` |
 | G-COMPLIANCE-AUDIT | `en progreso` (`:79`) | Fechamento com trilha append-only | `critico-consolidado.md:79` |
 | G-OBS-DASHBOARD | `abierto` (`:54`) | PII em log bloqueia GA de painel | `critico-consolidado.md:54` |
