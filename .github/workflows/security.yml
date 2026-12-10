@@ -91,7 +91,8 @@ jobs:
   upload-sarif:
     name: Upload SARIF to Code scanning
     needs: [codeql, semgrep]
-    if: always() && (needs.codeql.result != 'skipped') && (needs.semgrep.result != 'skipped')
+    # Not on cancelled runs: a run superseded by a newer push has no artifacts to download.
+    if: ${{ !cancelled() && needs.codeql.result != 'skipped' && needs.semgrep.result != 'skipped' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
