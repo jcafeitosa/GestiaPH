@@ -66,7 +66,9 @@ owner: CTO
 | 0087 | 1798005000000 | M33 SAC | F2 |
 | 0088 | 1798005100000 | M25 convivencia | F2 |
 | 0089 | 1798005200000 | edge_announce (M71 P2, enrolamento zero-touch; tabela global sem RLS por tenant, acesso só por hash de código) | segurança vídeo |
-| 0090 | 1798005300000 | próximo livre | — |
+| 0090 | 1798005300000 | M75 núcleo analytics_* (fatos diários, idempotência, insights, RLS FORCE com política de carteira; depende do #241) | M75 Visión 360 |
+| 0091 | 1798005400000 | M75 forecast e regras de alerta | M75 Visión 360 |
+| 0092 | 1798005500000 | próximo livre | — |
 
 ## Ordem de merge e `when`
 
