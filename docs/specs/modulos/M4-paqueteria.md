@@ -168,7 +168,7 @@ Integración con M3: un visitante puede retirar paquete si tiene visita activa y
 - `apps/api/src/app.ts:88` (índice) y `:150-151` (`GET /v1/parcels/pending`).
 - `apps/api/src/modules/operations/store.ts:92` (tipo `ParcelPending`: `id`, `copropertyId`, `recipient_unit`, `received_at`; sin estado). `listParcels` `:374` lee `parcel` bajo RLS; semilla de desarrollo `pkg-001` en `seedOperationsFixtures` (`:381`). **parcial** (persistido, sólo lectura).
 - `apps/web/src/api/operations.ts:65-66`: `fetchParcels` → `/v1/parcels/pending`.
-- `apps/web/src/pages/PorteriaPage.tsx:20-22` (query `["parcels"]`) y `:85-95` (lista con `recipient_unit`).
+- `apps/web/src/features/porteria/pages/PorteriaPage.tsx:20-22` (query `["parcels"]`) y `:85-95` (lista con `recipient_unit`).
 - `apps/web/src/locales/es-CO.ts:96`: `parcels: "Paquetes pendientes (M4)"`. Expone ID de módulo al usuario; a corregir.
 - Ausente: tablas `parcels` en `apps/api/db/migrations/`, `apps/api/src/db/schema.ts`, `packages/contracts/src/`; `Idempotency-Key` en `apps/api/src`; OTP; tests de paquetes (`apps/api/src/modules/*.test.ts`; solo visitantes en `p0-p1-routes.test.ts:58-68`).
 

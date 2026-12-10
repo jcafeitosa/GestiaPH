@@ -66,7 +66,7 @@ Evidência parcial: `apps/api/src/modules/operations/handlers.ts:375` permite a 
 | US-1 | Como residente, quero autorizar uma visita para uma data e horário, para que a portería a reconheça. | [modulo-control-acceso-hardware.md](../../product/modulo-control-acceso-hardware.md) (fluxo "Residente — invitar visitante") |
 | US-2 | Como portero, quero registrar um visitante walk-in, para que a entrada fique na bitácora. | produto (fluxo "Portería — ingreso walk-in"); debate-cpo UX-D2 |
 | US-3 | Como portero, quero registrar ingresso e saída, para que a bitácora reflita a presença. | debate-coo (bitácora OPS-WF02) |
-| US-4 | Como portero, quero ver a lista do meu turno, para atender rapidamente. | código existente: `apps/web/src/pages/PorteriaPage.tsx:45-52` |
+| US-4 | Como portero, quero ver a lista do meu turno, para atender rapidamente. | código existente: `apps/web/src/features/porteria/pages/PorteriaPage.tsx:45-52` |
 | US-5 | Como admin PH, quero revogar um acesso, para encerrar uma autorização indevida. | produto (fluxo "Administrador — revocar acceso") |
 | US-6 | Como residente, quero ver a timeline de visitas e paquetes da minha unidade. | [modulo-paqueteria-correspondencia.md](../../product/modulo-paqueteria-correspondencia.md); debate-coo R2 |
 | US-7 | Como portero, quero escalar um incidente de visitante a seguridad, para que o caso vá à cola de M21. | debate-cso R5 (handoff "Escalar seguridad") |
@@ -206,7 +206,7 @@ Tópicos MQTT: o padrão `gestiaph/{coproperty_id}/access/...` vem de [integraci
 | Listado de visitantes persistido | `parcial` | `apps/api/src/db/schema.ts:677` (`visitor_log`), `apps/api/src/modules/operations/store.ts:368` (`listVisitors`); semilla `vis-001` en `:381` |
 | Store de dev E0 in-memory | `fixture` | `apps/api/src/tenant/dev-store.ts:3`; usuário de dev com papel `porteria` em `:34-37` |
 | Papel `porteria` | `real` | `apps/api/src/auth/roles.ts:16` |
-| Tela de visitantes | `parcial` | `apps/web/src/pages/PorteriaPage.tsx:45-52`; `apps/web/src/api/operations.ts:61-62` |
+| Tela de visitantes | `parcial` | `apps/web/src/features/porteria/pages/PorteriaPage.tsx:45-52`; `apps/web/src/api/operations.ts:61-62` |
 | Teste de listagem por `porteria` | `parcial` | `apps/api/src/modules/p0-p1-routes.test.ts:58-68` |
 | Incidente de segurança por `porteria` (não é visitante) | `parcial` | `apps/api/src/modules/e2-operations-slice.test.ts:98` |
 | Registro de visita, check-in/out, revogação | `spec-only` | sem rota em `apps/api/src/app.ts` |

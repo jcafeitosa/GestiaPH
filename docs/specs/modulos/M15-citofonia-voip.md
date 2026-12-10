@@ -195,8 +195,8 @@ Outros requisitos:
 ## 9. Estado real no repo (evidência)
 
 - Papéis: `apps/api/src/auth/roles.ts:16` (`porteria`), `:17` (`staff`), `:18` (`residente`).
-- Única rota relacionada: `GET /v1/porteria/visitors` (`apps/api/src/app.ts:147-149`) → `handleListVisitors` (`apps/api/src/modules/operations/handlers.ts:369-379`), que lê `listVisitors` (`apps/api/src/modules/domain/dev-fixtures.ts:496`). **Fixture**: dados em memória, não produto. Nenhuma rota de chamada em `app.ts`.
-- Tela de portería: `apps/web/src/pages/PorteriaPage.tsx:16-27` lista visitantes, encomendas e incidentes. Não tem discador nem ação de chamada (`grep` por `call`, `llamar`, `citofon` em `apps/web/src` sem coincidência de chamada).
+- Única rota relacionada: `GET /v1/porteria/visitors` (`apps/api/src/app.ts:147-149`) → `handleListVisitors` (`apps/api/src/modules/operations/handlers.ts:369-379`), que lê `listVisitors` (`apps/api/src/modules/domain/dev-fixtures.ts`). **Fixture**: dados em memória, não produto. Nenhuma rota de chamada em `app.ts`.
+- Tela de portería: `apps/web/src/features/porteria/pages/PorteriaPage.tsx:16-27` lista visitantes, encomendas e incidentes. Não tem discador nem ação de chamada (`grep` por `call`, `llamar`, `citofon` em `apps/web/src` sem coincidência de chamada).
 - Schema: `apps/api/src/db/schema.ts` (`managementCompanies`, `coproperties`, `memberships`); sem tabela de chamada.
 - Migrations: `apps/api/db/migrations/0000_better_auth_core.sql`, `0001_tenant_rls.sql`; nenhuma de voz.
 - Push: `apps/api/src/integrations/agents/agent-card.ts:33` declara `push_notifications: false`. Não há FCM nem APNs no código.

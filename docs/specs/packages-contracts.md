@@ -37,7 +37,7 @@ No aplica: los contratos no autorizan nada. Los enums de rol no están en este p
 No aplica. Los schemas describen respuestas de API, no tablas. Ver `data-model.md` para tablas reales (tenant, auth, directorio y eventos; ver `data-model.md`).
 
 ## API e contratos
-- Consumo real: `apps/web/src/api/council.ts:20`, `finance.ts:8`, `governance.ts:9,21`, `operations.ts:12,…` (`obligationsListSchema`, `pqrsListSchema`), `operations.ts:5-7` (reservations, workforce, security).
+- Consumo real: `apps/web/src/api/council.ts`, `finance.ts:8`, `governance.ts:9,21`, `operations.ts:12,…` (`obligationsListSchema`, `pqrsListSchema`), `operations.ts:5-7` (reservations, workforce, security).
 - Consumo API: sólo `tenant` (`apps/api/src/tenant/routes.ts:12`). Las demás rutas devuelven objetos armados a mano; no pasan por `parse` antes de responder. [INFERENCE: sin validación de salida].
 - Dependencia declarada en `apps/api/package.json` y `apps/web/package.json` como `file:../../packages/contracts`.
 - Exports por subpath (`package.json:exports`): `./council`, `./governance`, `./finance`, `./operations`, `./reservations`, `./workforce`, `./security`, `./tenant`. Apuntan a `.ts` sin build.
