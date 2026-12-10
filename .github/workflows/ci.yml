@@ -3,8 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
+  # No base filter: stacked PRs (base is another feature branch) must get CI too.
   pull_request:
-    branches: [main]
 
 permissions:
   contents: read
