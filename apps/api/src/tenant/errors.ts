@@ -137,6 +137,11 @@ export const tenantErrors = {
     message: "Ya existe una invitación pendiente para este correo en esta copropiedad.",
     status: 409,
   },
+  invitationEmailFailed: {
+    code: "invitation_email_failed",
+    message: "No pudimos enviar la invitación por correo. Intente de nuevo en unos minutos.",
+    status: 502,
+  },
   emailNotVerified: {
     code: "email_not_verified",
     message: "Verifica tu correo electrónico antes de aceptar la invitación.",

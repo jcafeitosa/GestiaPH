@@ -215,10 +215,9 @@ export async function handleListReservations(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
+  // Residentes and copropietarios have no user→unit link, so a list would expose every unit's reservations.
   const allowed: string[] = [
     Role.ADMIN_PH,
-    Role.RESIDENTE,
-    Role.COPROPIETARIO,
     Role.PORTERIA,
   ];
   if (!ctxOrErr.roles.some((r) => allowed.includes(r))) {

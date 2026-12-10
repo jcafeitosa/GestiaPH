@@ -3,7 +3,9 @@ import { cors } from "@elysiajs/cors";
 import { authMacro } from "./auth/session.ts";
 import { DEV_NODE_ENVS, env } from "./env.ts";
 import { openapi } from "@elysiajs/openapi";
-import { createHealthBody } from "./health.ts";
+import { createReadinessBody } from "./health.ts";
+import { db } from "./db/client.ts";
+import { sql } from "drizzle-orm";
 import {
   getWompiConfig,
   handleWompiCheckoutSignature,
@@ -55,6 +57,7 @@ import {
   handleToolInvoke,
 } from "./integrations/agents/handlers.ts";
 import {
+  handleFinanceCoproperties,
   handleListPlatformCoproperties,
   handleStartSupportSession,
 } from "./modules/platform/handlers.ts";
@@ -154,7 +157,15 @@ export function createApp() {
         { status: 500 },
       );
     })
-    .get("/health", () => createHealthBody());
+    .get("/health", async ({ set }) => {
+      const body = await createReadinessBody({
+        database: async () => {
+          await db.execute(sql`select 1`);
+        },
+      });
+      if (body.status !== "ok") set.status = 503;
+      return body;
+    });
   if (env.GESTIAPH_E0_DEV_AUTH) app.get("/v1/dev/auth-status", () => runInRequestTx(() => handleDevAuthStatus()));
   return app
     .get("/v1", () => ({
@@ -248,6 +259,7 @@ export function createApp() {
     .get("/v1/platform/coproperties", async ({ request }) =>
       handleListPlatformCoproperties(request),
     )
+    .get("/v1/platform/finance/coproperties", async ({ request }) => handleFinanceCoproperties(request))
     .post("/v1/platform/support-sessions", async ({ request }) =>
       handleStartSupportSession(request),
     )

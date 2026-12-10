@@ -152,6 +152,21 @@ Vía plataforma de comunicaciones ([ADR-020](../../architecture/adr/ADR-020-plat
 
 ## 11. Debate (equipo completo, simulado)
 
+### Decisões pendentes (D-n) — índice da fila de 2026-12-10
+
+Índice gerado a partir de [fila-decisoes-2026-12-10.tsv](../../programa/fila-decisoes-2026-12-10.tsv). Estado de todas: `pendente` (a fila não registra estado; a resposta, quando houver, vai para a linha correspondente). Mantém os IDs `D-n` já citados no texto da spec.
+
+| D-n | Decisão | Dono (fila) | Estado |
+| --- | --- | --- | --- |
+| D-2 | Definir modelo de voto: poll_vote da spec ou PollResponse com voter_person_id | CEO | `pendente CEO` |
+| D-3 | Definir se o voto é por unidade ou por pessoa, com RBAC para consejero | CEO | `pendente CEO` |
+| D-4 | Decidir se o voto pode ser trocado (allow_change) | CEO | `pendente CEO` |
+| D-5 | Confirmar fase do módulo: P2 do catálogo ou P1 do produto | CEO | `pendente CEO` |
+| D-6 | Confirmar que quórum, acta e asamblea virtual ficam fora de M17 | CEO | `pendente CEO` |
+| D-7 | Confirmar que firma electrónica de resultados fica fora de M17 | CEO | `pendente CEO` |
+| D-8 | Confirmar que CSAT de SAC fica fora de M17 | CEO | `pendente CEO` |
+| D-9 | Confirmar que pagos ou cobro ficam fora de M17 | CEO | `pendente CEO` |
+
 Debate simulado; no es decisión del CEO.
 
 | Papel | Posición | Impacto |
