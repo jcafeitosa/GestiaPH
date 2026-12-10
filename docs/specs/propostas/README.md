@@ -45,3 +45,5 @@ Síntese de mercado, gaps e ranking: [docs/product/oportunidades-concorrencia-20
 - Dinheiro: centavos em inteiro (`bigint`), moeda COP, sem ponto flutuante.
 - Escritas financeiras exigem `Idempotency-Key`.
 - Textos ao usuário em es-CO; identificadores em inglês.
+
+- [M67 Tipologias de copropiedad y modelo espacial configurable](M67-tipologias-copropiedad-modelo-flexivel.md): catálogo T1 a T14, gap analysis y wizard (M62 alias). Rascunho, `documentado`. Decisión en [ADR-030](../../architecture/adr/ADR-030-modelo-espacial-configuravel-copropiedad.md).
