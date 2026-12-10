@@ -64,6 +64,12 @@ import {
 } from "./modules/platform/handlers.ts";
 import { handleComplianceSupportSessions } from "./modules/platform/compliance.ts";
 import {
+  handleGetClient,
+  handleListClients,
+  handleReactivateClient,
+  handleSuspendClient,
+} from "./modules/platform/clients.ts";
+import {
   handleCreatePerson,
   handleCreateUnit,
   handleListPersons,
@@ -263,6 +269,12 @@ export function createApp() {
       handleListPlatformCoproperties(request),
     )
     .get("/v1/platform/finance/coproperties", async ({ request }) => handleFinanceCoproperties(request))
+    .get("/v1/platform/clients", async ({ request }) => handleListClients(request))
+    .get("/v1/platform/clients/:id", async ({ request, params }) => handleGetClient(request, params.id))
+    .post("/v1/platform/clients/:id/suspend", async ({ request, params }) => handleSuspendClient(request, params.id))
+    .post("/v1/platform/clients/:id/reactivate", async ({ request, params }) =>
+      handleReactivateClient(request, params.id),
+    )
     .get("/v1/platform/compliance/support-sessions", async ({ request }) => handleComplianceSupportSessions(request))
     .post("/v1/platform/support-sessions", async ({ request }) =>
       handleStartSupportSession(request),
