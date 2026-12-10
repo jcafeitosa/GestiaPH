@@ -51,7 +51,6 @@
     "POST /v1/coefficients/versions/:id/publish",
     "POST /v1/governance/approvals/:id/vote",
     "POST /v1/integrations/openbot/tool/:toolId",
-    "POST /v1/internal/radius/:coproperty_id/authorize",
     "POST /v1/memberships/invitations",
     "POST /v1/memberships/invitations/accept",
     "POST /v1/onboarding/imports",
@@ -94,6 +93,9 @@
     "GET /v1/payments/wompi/merchant-config",
     "POST /v1/coefficients/versions/:id/publish",
     "POST /v1/integrations/openbot/tool/:toolId",
-    "POST /v1/payments/wompi/checkout-signature"
+    "POST /v1/payments/wompi/checkout-signature",
+    "POST /v1/wifi/nas-devices",
+    "POST /v1/wifi/nas-devices/:id/rotate-api-key",
+    "POST /v1/wifi/nas-devices/:id/rotate-radius-secret"
   ]
 }
