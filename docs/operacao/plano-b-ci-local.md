@@ -12,6 +12,13 @@ locale: es-CO
 ## 1. Qué es
 Un runner de GitHub Actions **efímero** (un job y se destruye) en un contenedor de OrbStack en el Mac de Julio, solo para `jcafeitosa/GestiaPH` y solo para los jobs pesados: API tests, Tenant RLS, MQTT, Docker build y CodeQL. Archivos: `infra/ci-runner/compose.yaml` y `infra/ci-runner/.env.example`.
 
+## 1b. Condiciones del CISO (bloqueantes antes de pedir el Mac o el token)
+1. **El control real contra forks es de configuración, no de `runs-on`.** El workflow de un PR de fork es el del propio PR, así que una expresión `runs-on` en el repositorio no protege. Julio debe confirmar en Settings → Actions → General → *Fork pull request workflows*: **"Require approval for all outside collaborators"**; es un paso obligatorio de activación.
+2. **`dind` privilegiado equivale a root en la VM de OrbStack para quien controle un job.** El runner solo atiende `push` y PRs de ramas del propio repositorio; **nunca** release ni publish (`container-publish.yml` y `release-please.yml` quedan en runners hospedados).
+3. **Sin almacén de imágenes persistente:** `/var/lib/docker` del `dind` va en `tmpfs` (se borra al recrear). Fijar `docker:dind` y el runner por digest.
+4. **Bloquear egress** del contenedor hacia `host.docker.internal`, la LAN y otros proyectos compose; permitir solo GitHub, registros y paquetes necesarios. **Prueba de aceptación obligatoria:** un job de prueba debe fallar al conectar al host y a la LAN.
+5. **El PAT con *Administration: Read and write* equivale a la llave del repositorio:** vigencia máxima de 30 días, guardado en el Keychain (no en un `.env` en claro) y, de preferencia, un registrador de runners separado (GitHub App con solo ese permiso).
+
 ## 2. Riesgo principal: el repositorio es público
 Un runner self-hosted en un repo público puede ejecutar código de cualquier PR de un fork. Reglas obligatorias antes de activar:
 1. **Ningún job de un fork usa el runner.** `runs-on` elige el runner local solo si el evento no es `pull_request` o si `github.event.pull_request.head.repo.full_name == github.repository`; en otro caso, `ubuntu-latest`. El interruptor es la variable de repositorio `CI_RUNS_ON`: vacía, todo corre en GitHub; con valor, solo los PRs de ramas del propio repositorio y los push van al runner local. No requiere PR para apagarlo.
