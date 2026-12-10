@@ -2,15 +2,31 @@
 // Reads app.ts as source text, so no database or server is needed. Other threads add routes concurrently; a new
 // route without a classification fails here with the instruction to add one.
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { classifyRoute, CRITICAL_ACTIONS } from "./critical-actions.ts";
 
 const APP_SOURCE = readFileSync(fileURLToPath(new URL("../app.ts", import.meta.url)), "utf8");
+const SRC_ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 // Matches registrations such as `.post("/v1/persons", ...` and `.delete("/v1/wifi/credentials/:id", ...`.
-// Read routes (.get, .all) are not matched: they change no state.
+// Read routes (.get) change no state; .all is handled separately by the catch-all rule below.
 const MUTABLE_ROUTE_RE = /\.(post|put|patch|delete)\(\s*"([^"]+)"/g;
+
+// Any string-literal path registered with a mutating verb, in any file (used by the scan of other files).
+const MUTABLE_PATH_ANYWHERE_RE = /\.(post|put|patch|delete)\(\s*["'`](\/[^"'`]*)["'`]/g;
+
+// Catch-all registrations (`.all(`) are not classified per route, so each one must be listed here with a reason.
+// A new `.all(` in app.ts fails the test until it is added with a reason that says why it is safe.
+const ALLOWED_CATCH_ALL: readonly { path: string; reason: string }[] = [
+  {
+    path: "/api/auth/*",
+    reason:
+      "Authentication library handler (sign-in, sign-up, session and OAuth endpoints). Its mutations are the auth " +
+      "library's own flows, not platform actions, so they are not in CRITICAL_ACTIONS; review them under the auth module.",
+  },
+];
 
 function mutableRoutesInApp(): { method: string; path: string }[] {
   const routes: { method: string; path: string }[] = [];
@@ -18,6 +34,23 @@ function mutableRoutesInApp(): { method: string; path: string }[] {
     routes.push({ method: method.toUpperCase(), path });
   }
   return routes;
+}
+
+function catchAllRoutesInApp(): string[] {
+  return [...APP_SOURCE.matchAll(/\.all\(\s*"([^"]+)"/g)].map(([, path = ""]) => path);
+}
+
+/** Every non-test .ts file under apps/api/src, except app.ts (which is scanned by the rules above). */
+function sourceFilesOutsideApp(dir: string = SRC_ROOT, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) {
+      sourceFilesOutsideApp(full, out);
+    } else if (name.endsWith(".ts") && !name.endsWith(".test.ts") && full !== join(SRC_ROOT, "app.ts")) {
+      out.push(full);
+    }
+  }
+  return out;
 }
 
 const key = (method: string, path: string) => `${method} ${path}`;
@@ -85,5 +118,67 @@ describe("critical actions inventory", () => {
   test("classifyRoute finds a route by method and path", () => {
     expect(classifyRoute("post", "/v1/documents/assets/:id/publish")?.classification).toBe("critical");
     expect(classifyRoute("POST", "/v1/does-not-exist")).toBeUndefined();
+  });
+
+  test("(a) holdMode is set on every critical entry and agrees with holdRecommended", () => {
+    const problems = CRITICAL_ACTIONS.filter((entry) => entry.classification === "critical").flatMap((entry) => {
+      const label = `${entry.method} ${entry.path} (${entry.action})`;
+      const out: string[] = [];
+      if (entry.holdMode === undefined) out.push(`${label} is critical but has no holdMode.`);
+      if (entry.holdMode === "before" && !entry.holdRecommended) {
+        out.push(`${label} has holdMode "before" but holdRecommended is false.`);
+      }
+      if (entry.holdRecommended && entry.holdMode !== "before") {
+        out.push(`${label} has holdRecommended true but holdMode is "${entry.holdMode}" (expected "before").`);
+      }
+      return out;
+    });
+    expect(problems).toEqual([]);
+  });
+
+  test("(b) critical entries with risk high or critical list at least two signals", () => {
+    const problems = CRITICAL_ACTIONS.filter(
+      (entry) => entry.classification === "critical" && (entry.risk === "high" || entry.risk === "critical"),
+    )
+      .filter((entry) => entry.signals.length < 2)
+      .map((entry) => `${entry.method} ${entry.path} (${entry.action}) is ${entry.risk} with ${entry.signals.length} signal(s); list at least two.`);
+    expect(problems).toEqual([]);
+  });
+
+  test("(c) routine entries list zero signals", () => {
+    const problems = CRITICAL_ACTIONS.filter((entry) => entry.classification === "routine" && entry.signals.length > 0).map(
+      (entry) => `${entry.method} ${entry.path} (${entry.action}) is routine but lists signals; routine entries must have none.`,
+    );
+    expect(problems).toEqual([]);
+  });
+
+  test("(d) no route is registered with a mutating verb outside app.ts", () => {
+    const outside: string[] = [];
+    for (const file of sourceFilesOutsideApp()) {
+      const text = readFileSync(file, "utf8");
+      for (const [match, method = "", path = ""] of text.matchAll(MUTABLE_PATH_ANYWHERE_RE)) {
+        outside.push(`${file.slice(SRC_ROOT.length)}: ${method.toUpperCase()} ${path} (${match.slice(0, 60)})`);
+      }
+    }
+    // Any hit here is a route that M53 would not see through app.ts. Move it into app.ts or classify it.
+    expect(outside).toEqual([]);
+  });
+
+  test("(e) every .all( catch-all in app.ts is listed in ALLOWED_CATCH_ALL with a reason", () => {
+    const allowed = new Map(ALLOWED_CATCH_ALL.map((entry) => [entry.path, entry.reason.trim()]));
+    const problems = catchAllRoutesInApp().flatMap((path) => {
+      const reason = allowed.get(path);
+      if (reason === undefined) {
+        return [
+          `.all("${path}") is registered in app.ts but not in ALLOWED_CATCH_ALL. A catch-all can carry mutable ` +
+            `behaviour; add it with a reason, or register explicit methods.`,
+        ];
+      }
+      return reason.length === 0 ? [`ALLOWED_CATCH_ALL entry for "${path}" has an empty reason.`] : [];
+    });
+    const stale = ALLOWED_CATCH_ALL.filter((entry) => !catchAllRoutesInApp().includes(entry.path)).map(
+      (entry) => `ALLOWED_CATCH_ALL lists "${entry.path}" but app.ts no longer registers it. Remove the entry.`,
+    );
+    expect([...problems, ...stale]).toEqual([]);
   });
 });
