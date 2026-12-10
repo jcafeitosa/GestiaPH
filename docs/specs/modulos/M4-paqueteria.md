@@ -3,7 +3,7 @@
 Fuente canónica de producto: [modulo-paqueteria-correspondencia.md](../../product/modulo-paqueteria-correspondencia.md) (`status: accepted`, `owner_decision: CEO 2026-12-08`). El duplicado [modulo-paqueteria.md](../../product/modulo-paqueteria.md) no se usa como fuente de estados (ver D-2).
 
 Estado de preparação: **bloqueado** (D-1, D-2, D-3, D-8, D-9, D-13, D-14 y D-15 pendientes de CEO; D-7 pendiente de asesor).
-Estado de evidencia: **fixture** (un único `GET /v1/parcels/pending` sobre datos de desarrollo; sin escritura, sin estados, sin tabla).
+Estado de evidencia: **parcial** (tabla `parcel` con RLS, `schema.ts:691`, migration `0013_operations_tenant_tables.sql`; sólo lectura: `GET /v1/parcels/pending` vía `listParcels`, `store.ts:374`; sin escritura, sin estados). Aislamiento de tenant cubierto por `operations/tenant-isolation.test.ts`.
 
 ## Bloqueios
 
@@ -80,7 +80,7 @@ Nota: hoy `handleListParcels` acepta `PORTERIA` y `ADMIN_PH` (`apps/api/src/modu
 
 ## Modelo de dados
 
-Todas las tablas son **planeadas**; no existen en `apps/api/db/migrations/` (`0000`–`0009` sin tablas de paquetes) ni en `apps/api/src/db/schema.ts`. Clave de tenant: `coproperty_id` con RLS (ADR-001). Entidades con regla o valor de jurisdicción llevan `country_code` (ISO 3166-1 alpha-2; `CO` hoy).
+Existe una sola tabla, mínima: `parcel` (`id`, `coproperty_id`, `recipient_unit`, `received_at`; `apps/api/src/db/schema.ts:691`, migration `0013_operations_tenant_tables.sql`) con RLS por `coproperty_id` (ADR-001). Las demás tablas de esta sección son **planeadas** y no existen. Entidades con regla o valor de jurisdicción llevan `country_code` (ISO 3166-1 alpha-2; `CO` hoy).
 
 **`parcels`** (planeada)
 
@@ -166,7 +166,7 @@ Integración con M3: un visitante puede retirar paquete si tiene visita activa y
 
 - `apps/api/src/modules/operations/handlers.ts:382-390`: `handleListParcels`, exige `PORTERIA` o `ADMIN_PH`, responde `{ items: listParcels(copropertyId) }`. **fixture**.
 - `apps/api/src/app.ts:88` (índice) y `:150-151` (`GET /v1/parcels/pending`).
-- `apps/api/src/modules/domain/dev-fixtures.ts:116-121` (tipo `ParcelPending`: `id`, `copropertyId`, `recipient_unit`, `received_at`; sin estado). Fixture `:289-296` (`pkg-001`, `recipient_unit: "1204"`). `listParcels` `:500-501` filtra por `copropertyId` (`scope()` `:305-309`). **fixture**.
+- `apps/api/src/modules/operations/store.ts:92` (tipo `ParcelPending`: `id`, `copropertyId`, `recipient_unit`, `received_at`; sin estado). `listParcels` `:374` lee `parcel` bajo RLS; semilla de desarrollo `pkg-001` en `seedOperationsFixtures` (`:381`). **parcial** (persistido, sólo lectura).
 - `apps/web/src/api/operations.ts:65-66`: `fetchParcels` → `/v1/parcels/pending`.
 - `apps/web/src/pages/PorteriaPage.tsx:20-22` (query `["parcels"]`) y `:85-95` (lista con `recipient_unit`).
 - `apps/web/src/locales/es-CO.ts:96`: `parcels: "Paquetes pendientes (M4)"`. Expone ID de módulo al usuario; a corregir.

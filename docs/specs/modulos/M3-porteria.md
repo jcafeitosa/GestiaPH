@@ -10,7 +10,7 @@ Jurisdição: `CO` (implementação atual). Expansão prevista: toda a América 
 
 | Gate / ADR | Estado | Efeito em M3 | Evidência |
 | --- | --- | --- | --- |
-| G-TENANT | `abierto` | Sem RLS real nas tabelas de visita e bitácora; bloqueia GA E1 | [critico-consolidado.md](../../programa/critico-consolidado.md) (L25, L80, L109) |
+| G-TENANT | `abierto` | RLS real existe en `visitor_log` (`schema.ts:677`, migration `0013_operations_tenant_tables.sql`, prueba de aislamiento en `operations/tenant-isolation.test.ts`); faltan las tablas de visita, bitácora y documento planeadas. Bloquea GA E1 | [critico-consolidado.md](../../programa/critico-consolidado.md) (L25, L80, L109) |
 | G-OPS | `en progreso` | Runbook de portería e SLA sem cifras até acta Ops; bloqueia GA E1 | [critico-consolidado.md](../../programa/critico-consolidado.md) (L33, L88, L168); [runbook-porteria-mqtt.md](../../ops/runbook-porteria-mqtt.md) |
 | G-DPA-BIO | `abierto` / `en progreso` (estado divergente, D-9) | Biometria off por padrão; avisos de portería e retenção de dados de visitante pendentes | [critico-consolidado.md](../../programa/critico-consolidado.md) (L71, L92, L123, L133); [debate-legal.md](../../programa/debates/debate-legal.md) R2 |
 | G-HW-OEM | `en progreso` | Escritura de visitante QR e apertura remota só após lab físico (GA E2/E6) | [critico-consolidado.md](../../programa/critico-consolidado.md) (L34); [acta-lab-h1-hardware.md](../../programa/acta-lab-h1-hardware.md) (L7: laboratório não montado) |
@@ -134,7 +134,7 @@ Permissão planejada: `INSERT` e `SELECT`; sem `UPDATE` e sem `DELETE` para a ro
 
 `access_devices`, `access_events`, `access_sync_jobs` (E2, planejadas, detalhe em [M12-iot-mqtt.md](M12-iot-mqtt.md) e [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md)): `access_events` com unicidade `(device_id, vendor_event_id)`; `access_sync_jobs` com estados `pending`, `in_progress`, `succeeded`, `failed`, `dead_letter`. Todas carregam `coproperty_id` e `country_code`.
 
-Fixture existente (rotulada): `VisitorLog` em `apps/api/src/modules/domain/dev-fixtures.ts:109-114` com `id`, `copropertyId`, `visitor_name`, `checked_in_at`. Não tem documento, janela de validade nem estado; não serve de modelo para a tabela real.
+Tabla existente: `visitor_log` (`apps/api/src/db/schema.ts:677`) con `id`, `coproperty_id`, `visitor_name`, `checked_in_at` y RLS; tipo `VisitorLog` en `apps/api/src/modules/operations/store.ts:85`. No tiene documento, ventana de validez ni estado; no sirve de modelo para la tabla final.
 
 ## API e contratos
 
@@ -203,7 +203,7 @@ Tópicos MQTT: o padrão `gestiaph/{coproperty_id}/access/...` vem de [integraci
 | Item | Estado | Evidência |
 | --- | --- | --- |
 | Listagem de visitantes (`GET /v1/porteria/visitors`) | `fixture` | `apps/api/src/app.ts:87,147-148`; `apps/api/src/modules/operations/handlers.ts:369-380` |
-| Dados de visitante em memória | `fixture` | `apps/api/src/modules/domain/dev-fixtures.ts:109-114` (tipo), `:280-287` (`vis-001`), `:496-497` (`listVisitors`) |
+| Listado de visitantes persistido | `parcial` | `apps/api/src/db/schema.ts:677` (`visitor_log`), `apps/api/src/modules/operations/store.ts:368` (`listVisitors`); semilla `vis-001` en `:381` |
 | Store de dev E0 in-memory | `fixture` | `apps/api/src/tenant/dev-store.ts:3`; usuário de dev com papel `porteria` em `:34-37` |
 | Papel `porteria` | `real` | `apps/api/src/auth/roles.ts:16` |
 | Tela de visitantes | `parcial` | `apps/web/src/pages/PorteriaPage.tsx:45-52`; `apps/web/src/api/operations.ts:61-62` |
@@ -212,7 +212,7 @@ Tópicos MQTT: o padrão `gestiaph/{coproperty_id}/access/...` vem de [integraci
 | Registro de visita, check-in/out, revogação | `spec-only` | sem rota em `apps/api/src/app.ts` |
 | Tabelas `visits`, `visit_events` | `spec-only` | migrações: somente `0000_better_auth_core.sql` e `0001_tenant_rls.sql` |
 | MQTT de produção, ACL, TLS | `spec-only` | `infra/mqtt/mosquitto.conf:1-2` (1883 anônimo); `compose.yaml:61` (`MQTT_BROKER`) não lido por `apps/api/src/env.ts` |
-| Mensagens MQTT de acesso | `fixture` | `apps/api/src/modules/domain/dev-fixtures.ts:79` e `packages/contracts/src/workforce.ts:15` (`source_type: "mqtt"`) |
+| Mensagens MQTT de acesso | `fixture` | `packages/contracts/src/workforce.ts:15` (`source_type: "mqtt"`); sem consumidor MQTT no código |
 | `apps/api/src/access/` e `apps/access-agent/` | `spec-only` | não existem no repo |
 
 ## Testes
