@@ -8,7 +8,7 @@ Rascunhos de spec para oportunidades que a análise de concorrência de 2026-12 
 - Estado de evidência: `spec-only` (sem código).
 - O debate de 15 papéis da seção 11 **não foi realizado**. Fica registrado como pendente em cada arquivo. Sem ele, nenhuma proposta pode virar `pronto`.
 - Decisões `D-n` estão em `pendente CEO` ou `pendente asesor`. Nada aqui é decisão.
-- IDs M54–M58 foram atribuídos em 2026-12-10 pelo CEO delegado (ver decisões abaixo). Ainda não estão no `catalogo-modulos.md`; a inclusão no catálogo fica para uma rodada própria.
+- IDs M54–M58 foram atribuídos em 2026-12-10 pelo CEO delegado (ver decisões abaixo). Estão no `catalogo-modulos.md` (2026-12-10).
 
 ## Decisões do CEO (2026-12-10)
 

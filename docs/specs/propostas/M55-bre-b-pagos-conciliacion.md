@@ -1,6 +1,6 @@
 # M55 Pagos y conciliación por Bre-B: spec técnica (rascunho)
 
-Estado de preparação: `documentado` (rascunho). Não é `pronto`: debate de 15 papéis pendente e decisões `D-n` pendentes.
+Estado de preparação: `documentado`. Não é `pronto`: decisões CEO fechadas em 2026-12-10 (CEO delegado); D-4 de asesor segue aberta e Q-1 (CTO) bloqueia desenho.
 Estado de evidência: `spec-only`.
 Estende: M9 (pagos en línea), M35 (finanzas y conciliación), M8 (cartera).
 
@@ -107,7 +107,7 @@ Erros: `CHARGE_ALREADY_PAID`, `AMOUNT_EXCEEDS_BALANCE`, `INVALID_SIGNATURE`, `RE
 
 ## 11. Debate e decisões
 
-Debate de 15 papéis: **pendente**. Pontos de partida (de `reanalisis-competencia-gaps-oportunidades-2026-12.md`, pergunta 1):
+Debate de 15 papéis: **registrado por escrito pelo CEO delegado em 2026-12-10** (não é uma sessão com os 15 agentes). Pontos de partida (de `reanalisis-competencia-gaps-oportunidades-2026-12.md`, pergunta 1):
 
 | Papel | Ponto de partida |
 | --- | --- |
@@ -127,16 +127,16 @@ Decisões:
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | Bre-B entra no backlog como fase de M9 | Reanálisis, pergunta 1 | pendente CEO |
-| D-2 | Procesador de Bre-B (Wompi u otro) | G-PAY | pendente CEO |
-| D-3 | Comisión y quién la paga (residente o conjunto) | CFO | pendente CEO |
-| D-4 | Retención de transacciones y de llaves | Fiscal y DP | pendente asesor |
-| D-5 | Llave de recaudo por conjunto o por unidad | Producto | pendente CEO |
+| D-1 | Bre-B entra no backlog como fase de M9 | Reanálisis, pergunta 1 | aceita CEO (delegado, 2026-12-10), condicionada a Q-1 |
+| D-2 | Procesador de Bre-B | G-PAY | aceita CEO (delegado): Wompi se a API expuser Bre-B; senão, nova decisão após Q-1 |
+| D-3 | Comisión e quem paga | CFO | aceita CEO (delegado): comissão não é repassada ao residente na v1; valor a cotizar com CFO |
+| D-4 | Retenção de transações e de llaves | Fiscal e DP | pendente asesor |
+| D-5 | Llave de recaudo por conjunto ou por unidad | Producto | aceita CEO (delegado): llave do conjunto com referência por unidad |
 
 ## 12. Perguntas abertas
 
 - Q-1 (CTO): Wompi u otro procesador expone Bre-B por API para cobro y para conciliación? Prazo: antes de qualquer desenho.
-- Q-2 (CFO): quem absorve a comisión do meio Bre-B? (D-3)
+- Q-2 (CFO): cotizar a comissão do procesador e confirmar que não é repassada ao residente (D-3, valor pendente).
 - Q-3 (asesor): requisitos de recibo e de retenção para pagos inmediatos. `[PENDENTE-ASESOR]`
 
 ## 13. Riscos e dependências

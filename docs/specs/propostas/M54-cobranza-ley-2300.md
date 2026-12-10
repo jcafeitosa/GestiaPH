@@ -1,6 +1,6 @@
 # M54 Cobranza compatible con Ley 2300: spec técnica (rascunho)
 
-Estado de preparação: `documentado` (rascunho). Não é `pronto`: debate de 15 papéis pendente (seção 11) e decisões `D-n` pendentes de asesor e CEO.
+Estado de preparação: `documentado`. Não é `pronto`: decisões CEO fechadas em 2026-12-10 (CEO delegado); decisões D-1 a D-4 de asesor seguem abertas.
 Estado de evidência: `spec-only`.
 Estende: M8 (cartera), M22 (gestión jurídica / cobranza), M6 (comunicaciones).
 
@@ -115,7 +115,7 @@ Erros: `CONTACT_WINDOW_CLOSED`, `SUSPENDED`, `NO_APPROVED_TEMPLATE`, `RULE_MISSI
 
 ## 11. Debate e decisões
 
-Debate de 15 papéis: **pendente** (não realizado). Posições abaixo são pontos de partida, não votos.
+Debate de 15 papéis: **registrado por escrito pelo CEO delegado em 2026-12-10** (não é uma sessão com os 15 agentes; a posição de cada papel é recomendação, não voto). Revisão do asesor pendente para os pontos de Legal.
 
 | Papel | Ponto de partida |
 | --- | --- |
@@ -128,7 +128,7 @@ Debate de 15 papéis: **pendente** (não realizado). Posições abaixo são pont
 | COO | Operação precisa de fila de envio com visibilidade. |
 | CMO / CCO / CCS / CSO | Copy e canais dependem do parecer. Sem impacto em aquisição até lá. |
 | CHRO | Sem impacto. |
-| Legal | Parecer obrigatório sobre horários, frequência, canais e copy. |
+| Legal | Parecer obrigatório sobre horários, frequência, canais e copy. Abertos D-1 a D-4. |
 | Crítico | Risco: dar por "conforme" algo que o asesor não aprovou. Mitigação: estado `pendiente` padrão. |
 
 Decisões:
@@ -139,7 +139,7 @@ Decisões:
 | D-2 | Opt-out e prevalência de acuerdo de pago sobre cobrança automática | Ley 2300 | pendente asesor |
 | D-3 | Canal WhatsApp permitido para cobrança | G-LEGAL-WHATSAPP | pendente asesor |
 | D-4 | Retenção do registro de contatos | Prescrição e queja | pendente asesor |
-| D-5 | Entra cobrança automática ou só manual no GA | Produto | pendente CEO |
+| D-5 | Entra cobrança automática ou só manual no GA | Produto | aceita CEO (delegado, 2026-12-10): no GA só cobrança manual dentro da janela; automática depois do parecer de D-1 a D-3 |
 
 Objeções do Crítico: C-1 (ver seção 11, linha Crítico).
 
