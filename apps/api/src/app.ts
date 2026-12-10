@@ -129,6 +129,7 @@ import {
   handleRevokeWifiCredential,
 } from "./modules/wifi/handlers.ts";
 import { handleRadiusAuthorize } from "./modules/wifi/radius-handlers.ts";
+import { handleCreateNasDevice, handleRotateNasApiKey, handleRotateRadiusSecret } from "./modules/wifi/nas-handlers.ts";
 
 const wompiConfig = getWompiConfig();
 
@@ -198,7 +199,7 @@ const ROUTE_LIST = {
 export function createApp() {
   const app = new Elysia({ name: "gestiaph-api" })
     .use(cors({ origin: env.WEB_ORIGIN, credentials: true }))
-    .use(openapi())
+    .use(openapi({ enabled: ROUTE_LIST_VISIBLE }))
     .use(authMacro)
     .onError({ as: "global" }, ({ code, error, request }) => {
       if (CLIENT_ERROR_CODES[code] === true) return;
@@ -311,6 +312,13 @@ export function createApp() {
     )
     .delete("/v1/wifi/credentials/:id", async ({ request, params }) =>
       runInRequestTx(() => handleRevokeWifiCredential(request, params.id)),
+    )
+    .post("/v1/wifi/nas-devices", async ({ request }) => runInRequestTx(() => handleCreateNasDevice(request)))
+    .post("/v1/wifi/nas-devices/:id/rotate-api-key", async ({ request, params }) =>
+      runInRequestTx(() => handleRotateNasApiKey(request, params.id)),
+    )
+    .post("/v1/wifi/nas-devices/:id/rotate-radius-secret", async ({ request, params }) =>
+      runInRequestTx(() => handleRotateRadiusSecret(request, params.id)),
     )
     .post("/v1/internal/radius/:coproperty_id/authorize", async ({ request, params }) =>
       runInRequestTx(() => handleRadiusAuthorize(request, params.coproperty_id)),
