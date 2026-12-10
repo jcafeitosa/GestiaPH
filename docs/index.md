@@ -31,6 +31,8 @@
 
 ## Produto
 
+- [Decisões consolidadas D-n (CPO): registro único e pontos para o CEO](product/decisoes.md)
+
 - [Mercado inicial: Colombia](product/mercado-inicial-colombia.md)
 - [Glosario es-CO](product/glossario-es-co.md)
 - [Marca — GestiaPH](product/marca-gestiaph.md)
