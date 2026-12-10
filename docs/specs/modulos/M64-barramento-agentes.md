@@ -30,7 +30,7 @@ Entra:
 
 Não entra:
 - Agente que controla a tela do usuário fora de Computer Use (M42 §2 G-CU-SEC).
-- Qualquer runtime de terceiros como base de negócio (ADR-014). O OpenBot só aparece como host externo (ADR-015, ADR-021) e não é dependência de M64.
+- Runtime de terceiros como base de negócio (ADR-014). O runtime de agente de app é o fork do OpenBot em contêiner por usuário (ADR-021), com os controles de M64 substituindo os originais (§11). Licença PolyForm Noncommercial registrada como risco (§15).
 - Execução de código arbitrário enviado por outro agente.
 - Mensagens entre tenants. Não existe canal entre tenants, nem por exceção (ver §4).
 
@@ -43,7 +43,7 @@ Público: P-PLT (operadores e suporte L0), P-ADM (administradora), P-COP (coprop
 | G-AGENT-OS (M42) | `abierto` | Bloqueia qualquer `AiRun` em produção, portanto qualquer agente. |
 | G-TENANT | `abierto` | Bloqueia RLS por `coproperty_id` e a regra de não cruzar tenant no barramento. |
 | G-PLATFORM-ADMIN | `abierto` | Bloqueia o acesso de agente L0 a dado de cliente (§10). |
-| ADR-021 | `accepted`, aprovação do CEO pendente no corpo | Se o agente do app usar o contêiner do fork, o ciclo de vida do contêiner entra aqui. |
+| ADR-021 | `accepted` (decisão mantida pelo coordenador) | O fork do OpenBot roda como runtime por usuário em contêiner. O ciclo de vida do contêiner e a substituição dos controles originais (§11) são pré-requisitos. |
 | D-1 a D-8 | pendentes (§14) | Nenhuma tabela ou endpoint de M64 é criado antes delas. |
 
 ## 3. Atores e permissões
@@ -127,9 +127,13 @@ Uma mensagem de agente pode carregar texto de um PQRS, de um e-mail ou de um doc
 
 - O app ou desktop é cliente: renderiza a interface, recebe notificações e envia pedidos ao servidor.
 - Não guarda dado de tenant persistente. Cache, se existir, é cifrado, limitado por sessão e apagado ao sair.
-- Não executa código de agente nem tem acesso total ao disco (ADR-021 exclui comandos com acesso total ao host).
-- Local-first é aceito só para o estado da interface. Dado de negócio fica no servidor (ADR-001).
-- Se o cliente local for o contêiner do fork (ADR-021), o escopo de Computer Use segue M42 §2 e G-CU-SEC.
+- Runtime do fork OpenBot (ADR-021) roda por usuário em contêiner, com estas substituições obrigatórias em relação ao upstream:
+  - Autenticação: Better Auth no lugar do login local com senha (`src/main/team-store.ts`) e da conta central OpenBot. Identidade do agente segue §6.
+  - Dados: SQLite local do upstream não guarda dado de tenant. Estado do agente vive no servidor, por `coproperty_id`. Cache local, se houver, é cifrado e apagado ao sair.
+  - Acesso ao host: `danger-full-access` é desligado. O agente acessa o GestiaPH só por ferramentas tipadas (§7), com token do usuário e tenant fixado pelo servidor (RN-4).
+  - Rede e terminal: saída restrita ao GestiaPH e aos provedores de modelo contratados. Terminal e OAuth MCP livres ficam desligados.
+  - Computer Use segue M42 §2 e G-CU-SEC, executado só no contêiner.
+- Local-first aceito só para o estado da interface. Dado de negócio fica no servidor (ADR-001).
 
 ## 12. Métricas e observabilidade
 
@@ -165,5 +169,7 @@ Uma mensagem de agente pode carregar texto de um PQRS, de um e-mail ou de um doc
 - Risco principal: um agente com delegação ampla lendo dado de vários tenants. Mitigado por RN-3, RN-4 e RN-5.
 - Risco secundário: custo de chamadas encadeadas. Mitigado por limite de saltos e custo por plano (M42 RN-15).
 - Risco de produto: sem casos de uso de agente entre tenants, o barramento só adiciona superfície. Por isso o escopo começa só no tenant.
+- Risco de licença (registrado, não bloqueante por decisão do coordenador): o código herdado do upstream é PolyForm Noncommercial 1.0.0. Uso comercial exige licença do titular original. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`. Gate de comercialização da M64 depende disso.
+- Risco de manutenção do fork: o upstream muda quase diariamente. Atualizações passam por revisão de diff nos pontos de §11.
 
 Limite desta spec: rascunho sem código e sem validação com o time. Fica em `bloqueado` até D-1 a D-8 e os gates de M42.
