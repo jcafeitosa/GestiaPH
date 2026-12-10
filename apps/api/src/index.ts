@@ -1,10 +1,18 @@
+import { sql } from "drizzle-orm";
 import { assertServerEnv, env } from "./env.ts";
 import { createApp } from "./app.ts";
-import { closePool } from "./db/client.ts";
+import { closePool, db } from "./db/client.ts";
+import { assertApiDatabaseRole } from "./db/role-guard.ts";
 import { createShutdown, installShutdownHandlers } from "./shutdown.ts";
 
 // The HTTP server needs its production variables; migrate, seed and drizzle-kit do not (see env.ts).
 assertServerEnv();
+
+// A superuser or BYPASSRLS role skips FORCE RLS: production refuses to boot as one (G-TENANT).
+await assertApiDatabaseRole({
+  run: async (statement) => (await db.execute(sql.raw(statement))) as unknown as { unsafe: boolean | null }[],
+  nodeEnv: env.NODE_ENV,
+});
 
 const port = env.PORT;
 // Read at boot so an invalid SHUTDOWN_TIMEOUT_MS stops the process before it starts listening.
