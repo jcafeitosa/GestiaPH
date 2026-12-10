@@ -51,7 +51,13 @@ owner: CTO
 | 0072 | 1798003500000 | papel `gestiaph_relay` + policy cross-tenant do relay do outbox | F4 |
 | 0073 | 1798003600000 | unificação de `platform_outbox_event` (seq, published_at) | F4 |
 | 0074 | 1798003700000 | P0 vínculo administradora↔copropiedad: policy de `coproperty_management` + FORCE RLS em `coproperties` e `management_companies` (prioridade máxima, pode entrar à frente da fila; a fila vira lacuna legítima) | F1 (CTO) |
-| 0075 | 1798003800000 | próximo livre | — |
+| 0075 | 1798003800000 | M23 patrimonio | F7 |
+| 0076 | 1798003900000 | M26 seguros | F7 |
+| 0077 | 1798004000000 | M53 anti-fraude | F7 |
+| 0078 | 1798004100000 | M48 OCR facturas | F7 |
+| 0079 | 1798004200000 | M37 observabilidad | F7 |
+| 0080 | 1798004300000 | M38 Google Workspace | F7 |
+| 0081 | 1798004400000 | próximo livre | — |
 
 Ordem de merge: 0052 (#189) primeiro, depois 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065, 0066, 0067 e 0068, cada um só depois do anterior estar na `main`. Quem merge primeiro leva o número; as demais rebaseiam e regeneram o snapshot.
 
