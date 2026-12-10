@@ -6,12 +6,12 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DOWNLOAD_URL_TTL_SECONDS } from "./rules.ts";
 import {
+  type GrantBinding,
   FilesystemDocumentStorage,
   getDocumentStorage,
-  keyCoproperty,
-  signDownload,
+  signGrant,
   storageKey,
-  verifyDownload,
+  verifyGrant,
 } from "./storage.ts";
 
 let root: string;
@@ -32,10 +32,10 @@ const VERSION = crypto.randomUUID();
 const REF = `${CO}/${ASSET}/${VERSION}`;
 const BYTES = new TextEncoder().encode("%PDF-1.4 acta de asamblea");
 
-describe("storageKey and keyCoproperty (RN-5)", () => {
-  test("builds <coproperty>/<asset>/<version> from three uuids", () => {
+describe("storageKey (RN-5)", () => {
+  test("builds <coproperty>/<asset>/<version> from three uuids, coproperty first", () => {
     expect(storageKey(CO, ASSET, VERSION)).toBe(REF);
-    expect(keyCoproperty(REF)).toBe(CO);
+    expect(REF.split("/")[0]).toBe(CO);
   });
 
   test("rejects a coproperty id that is not a uuid shape", () => {
@@ -124,57 +124,83 @@ describe("key validation: traversal is rejected before any filesystem access", (
   });
 });
 
-describe("signed download URLs (§6 download, §8 short-lived capability)", () => {
+describe("signed download grants (§6 download, §8 short-lived capability, single use enforced by the grant row)", () => {
   const NOW = 1_800_000_000_000; // fixed clock, ms
+  const EXPIRES = Math.floor(NOW / 1000) + DOWNLOAD_URL_TTL_SECONDS;
+  const binding = (over: Partial<GrantBinding> = {}): GrantBinding => ({
+    grantId: crypto.randomUUID(),
+    copropertyId: CO,
+    assetId: ASSET,
+    versionId: VERSION,
+    actorUserId: "user_alpha",
+    ...over,
+  });
+  const B = binding();
+  const SIG = signGrant(B, EXPIRES);
 
-  test("a freshly signed URL verifies", () => {
-    const { expires, signature } = signDownload(REF, DOWNLOAD_URL_TTL_SECONDS, NOW);
-    expect(verifyDownload(REF, expires, signature, NOW)).toBe(true);
+  test("a freshly signed grant verifies", () => {
+    expect(verifyGrant(B, EXPIRES, SIG, NOW)).toBe(true);
   });
 
-  test("expiry is now + ttl", () => {
-    const { expires } = signDownload(REF, DOWNLOAD_URL_TTL_SECONDS, NOW);
-    expect(expires).toBe(Math.floor(NOW / 1000) + DOWNLOAD_URL_TTL_SECONDS);
+  test("the signature is hex sha256 (64 chars)", () => {
+    expect(SIG).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  test("expiry is now + ttl (the value the service writes into the URL)", () => {
+    expect(EXPIRES).toBe(Math.floor(NOW / 1000) + DOWNLOAD_URL_TTL_SECONDS);
   });
 
   test("still valid one second before expiry", () => {
-    const { expires, signature } = signDownload(REF, 120, NOW);
-    expect(verifyDownload(REF, expires, signature, expires * 1000 - 1000)).toBe(true);
+    expect(verifyGrant(B, EXPIRES, SIG, EXPIRES * 1000 - 1000)).toBe(true);
   });
 
-  test("expired URL is rejected (T-expired)", () => {
-    const { expires, signature } = signDownload(REF, 120, NOW);
-    expect(verifyDownload(REF, expires, signature, expires * 1000 + 1)).toBe(false);
+  test("expired grant is rejected (T-expired)", () => {
+    expect(verifyGrant(B, EXPIRES, SIG, EXPIRES * 1000 + 1)).toBe(false);
   });
 
-  test("tampered key is rejected", () => {
-    const { expires, signature } = signDownload(REF, 120, NOW);
-    const other = `${CO}/${ASSET}/${crypto.randomUUID()}`;
-    expect(verifyDownload(other, expires, signature, NOW)).toBe(false);
+  test("a grant for version V does not verify for the wrong version W of the same asset", () => {
+    const other = crypto.randomUUID();
+    expect(verifyGrant({ ...B, versionId: other }, EXPIRES, SIG, NOW)).toBe(false);
+  });
+
+  test("tampered grant id is rejected", () => {
+    expect(verifyGrant({ ...B, grantId: crypto.randomUUID() }, EXPIRES, SIG, NOW)).toBe(false);
+  });
+
+  test("tampered coproperty is rejected (tenant binding)", () => {
+    expect(verifyGrant({ ...B, copropertyId: crypto.randomUUID() }, EXPIRES, SIG, NOW)).toBe(false);
+  });
+
+  test("tampered asset is rejected", () => {
+    expect(verifyGrant({ ...B, assetId: crypto.randomUUID() }, EXPIRES, SIG, NOW)).toBe(false);
+  });
+
+  test("tampered version is rejected", () => {
+    expect(verifyGrant({ ...B, versionId: crypto.randomUUID() }, EXPIRES, SIG, NOW)).toBe(false);
+  });
+
+  test("tampered actor is rejected", () => {
+    expect(verifyGrant({ ...B, actorUserId: "user_beta" }, EXPIRES, SIG, NOW)).toBe(false);
   });
 
   test("tampered signature (one hex digit flipped) is rejected", () => {
-    const { expires, signature } = signDownload(REF, 120, NOW);
-    const flipped = (signature[0] === "0" ? "1" : "0") + signature.slice(1);
-    expect(verifyDownload(REF, expires, flipped, NOW)).toBe(false);
+    const flipped = (SIG[0] === "0" ? "1" : "0") + SIG.slice(1);
+    expect(verifyGrant(B, EXPIRES, flipped, NOW)).toBe(false);
   });
 
   test("signature of the wrong length is rejected without throwing", () => {
-    const { expires, signature } = signDownload(REF, 120, NOW);
-    expect(verifyDownload(REF, expires, signature.slice(0, 10), NOW)).toBe(false);
-    expect(verifyDownload(REF, expires, "", NOW)).toBe(false);
-    expect(verifyDownload(REF, expires, "zz-not-hex", NOW)).toBe(false);
+    expect(verifyGrant(B, EXPIRES, SIG.slice(0, 10), NOW)).toBe(false);
+    expect(verifyGrant(B, EXPIRES, "", NOW)).toBe(false);
+    expect(verifyGrant(B, EXPIRES, "zz-not-hex", NOW)).toBe(false);
   });
 
   test("tampered expiry is rejected: extending the TTL invalidates the signature", () => {
-    const { expires, signature } = signDownload(REF, 120, NOW);
-    expect(verifyDownload(REF, expires + 3600, signature, NOW)).toBe(false);
+    expect(verifyGrant(B, EXPIRES + 3600, SIG, NOW)).toBe(false);
   });
 
   test("non-integer expiry is rejected", () => {
-    const { signature } = signDownload(REF, 120, NOW);
-    expect(verifyDownload(REF, NaN, signature, NOW)).toBe(false);
-    expect(verifyDownload(REF, 1.5, signature, NOW)).toBe(false);
+    expect(verifyGrant(B, NaN, SIG, NOW)).toBe(false);
+    expect(verifyGrant(B, 1.5, SIG, NOW)).toBe(false);
   });
 
   describe("signing secret", () => {
@@ -184,13 +210,13 @@ describe("signed download URLs (§6 download, §8 short-lived capability)", () =
       else process.env.DOCUMENT_URL_SECRET = original;
     });
 
-    test("a URL signed under one secret does not verify under another", () => {
+    test("a grant signed under one secret does not verify under another", () => {
       process.env.DOCUMENT_URL_SECRET = "secret-one-0123456789-0123456789-abc";
-      const { expires, signature } = signDownload(REF, 120, NOW);
+      const sig = signGrant(B, EXPIRES);
       process.env.DOCUMENT_URL_SECRET = "secret-two-0123456789-0123456789-abc";
-      expect(verifyDownload(REF, expires, signature, NOW)).toBe(false);
+      expect(verifyGrant(B, EXPIRES, sig, NOW)).toBe(false);
       process.env.DOCUMENT_URL_SECRET = "secret-one-0123456789-0123456789-abc";
-      expect(verifyDownload(REF, expires, signature, NOW)).toBe(true);
+      expect(verifyGrant(B, EXPIRES, sig, NOW)).toBe(true);
     });
   });
 });
@@ -198,16 +224,21 @@ describe("signed download URLs (§6 download, §8 short-lived capability)", () =
 describe("getDocumentStorage default adapter", () => {
   test("the configured adapter round-trips bytes under DOCUMENT_STORAGE_DIR", async () => {
     const dir = join(parent, "configured");
-    const original = process.env.DOCUMENT_STORAGE_DIR;
+    const originalDir = process.env.DOCUMENT_STORAGE_DIR;
+    const originalBucket = process.env.DOCUMENT_S3_BUCKET;
     process.env.DOCUMENT_STORAGE_DIR = dir;
+    // This case is about the filesystem default. A DOCUMENT_S3_BUCKET in the environment (S3 runs) would select S3 instead.
+    delete process.env.DOCUMENT_S3_BUCKET;
     try {
       const ref = storageKey(CO, ASSET, crypto.randomUUID());
       await getDocumentStorage().put(ref, BYTES);
       expect((await getDocumentStorage().get(ref))!.byteLength).toBe(BYTES.byteLength);
       expect((await stat(join(dir, ref))).isFile()).toBe(true);
     } finally {
-      if (original === undefined) delete process.env.DOCUMENT_STORAGE_DIR;
-      else process.env.DOCUMENT_STORAGE_DIR = original;
+      if (originalDir === undefined) delete process.env.DOCUMENT_STORAGE_DIR;
+      else process.env.DOCUMENT_STORAGE_DIR = originalDir;
+      if (originalBucket === undefined) delete process.env.DOCUMENT_S3_BUCKET;
+      else process.env.DOCUMENT_S3_BUCKET = originalBucket;
     }
   });
 });

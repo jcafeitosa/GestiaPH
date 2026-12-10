@@ -34,12 +34,12 @@ import {
   listFolders,
   publishAsset,
   QuorumNotMetError,
+  redeemDownloadGrant,
   returnToDraft,
   softDeleteAsset,
   submitForReview,
   type UploadInput,
 } from "./service.ts";
-import { getDocumentStorage, keyCoproperty, verifyDownload } from "./storage.ts";
 
 const IDEMPOTENCY_MIN = 8;
 const IDEMPOTENCY_MAX = 128;
@@ -290,20 +290,22 @@ export async function handleDriveLink(request: Request): Promise<Response> {
 }
 
 /**
- * Serves the bytes of a signed URL. No session: the HMAC over key and expiry is the capability, and the key starts with the
- * coproperty id. It always answers as an attachment of an opaque type so uploaded content never executes in the app origin.
+ * Serves the bytes of a single-use signed URL. No session: the HMAC covers grant, coproperty, asset, version, actor and expiry,
+ * and the grant row is consumed atomically. Always an attachment of an opaque type so uploaded content never runs in the app origin.
  */
-export async function handleFile(request: Request, copropertyId: string, assetId: string, versionId: string): Promise<Response> {
+export async function handleFile(request: Request, copropertyId: string, grantId: string): Promise<Response> {
   const url = new URL(request.url);
-  const ref = `${copropertyId}/${assetId}/${versionId}`;
+  const assetId = url.searchParams.get("asset") ?? "";
+  const versionId = url.searchParams.get("version") ?? "";
+  const actorUserId = url.searchParams.get("actor") ?? "";
   const expires = Number(url.searchParams.get("expires"));
   const sig = url.searchParams.get("sig") ?? "";
-  if (![copropertyId, assetId, versionId].every((p) => UUID_RE.test(p)) || keyCoproperty(ref) !== copropertyId) {
+  if (![copropertyId, grantId, assetId, versionId].every((p) => UUID_RE.test(p)) || actorUserId.length === 0 || !/^[0-9a-f]+$/.test(sig)) {
     return errorResponse("documentNotFound");
   }
-  if (!verifyDownload(ref, expires, sig)) return errorResponse("documentNotFound");
-  const bytes = await getDocumentStorage().get(ref);
-  if (!bytes) return errorResponse("documentNotFound");
+  const result = await redeemDownloadGrant({ grantId, copropertyId, assetId, versionId, actorUserId }, expires, sig);
+  if (!result) return errorResponse("documentNotFound");
+  const { bytes } = result;
   return new Response(bytes, {
     headers: {
       "content-type": "application/octet-stream",

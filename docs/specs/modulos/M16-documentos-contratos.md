@@ -371,3 +371,6 @@ Estado de evidência: `parcial` (backend, migração 0057, UI e testes entregues
 - Códigos de erro em snake_case (convenção do repositório).
 - Pacote CO: `jurisdiction_rule` com `document.package` e `retention.*` (valores legais `PENDENTE-ASESOR`, [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]).
 - Consumo do poder de apoderado (M10, RN-6): contrato de leitura por `person_id` + `unit_id` + data; dono é M1/M2, M16 não cria tabela de poderes.
+- Download: URL de uso único (`document_download_grant`), amarrada a ativo, versão, ator e copropiedad, vida de 120 s, consumida de forma atômica na rota de arquivo [DECIDIDO-CEO 2026-12-10, revogável].
+- Armazenamento: adaptador S3 (`S3DocumentStorage`, SeaweedFS do compose) quando `DOCUMENT_S3_BUCKET` está definido; o adaptador de sistema de arquivos fica só para dev e testes. Testado contra SeaweedFS 4.57 local.
+- Aprovação M36 consumida uma vez (`document_approval_use`), criada depois da versão; residente lê a publicação ativa e nunca metadados de rascunho.

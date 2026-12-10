@@ -15,6 +15,7 @@ import {
   coproperties,
   documentAccessLog,
   documentAssets,
+  documentDownloadGrants,
   documentFolders,
   documentPublications,
   documentSignatureRequests,
@@ -44,6 +45,7 @@ import {
   listFolders,
   publishAsset,
   QuorumNotMetError,
+  redeemDownloadGrant,
   returnToDraft,
   sha256Hex,
   softDeleteAsset,
@@ -66,7 +68,7 @@ import {
   handleSignatureRequest,
   handleSubmitReview,
 } from "./handlers.ts";
-import { FilesystemDocumentStorage, setDocumentStorage } from "./storage.ts";
+import { FilesystemDocumentStorage, setDocumentStorage, signGrant } from "./storage.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 const CO_A = DEV_COPROPERTY_A;
@@ -169,7 +171,8 @@ describe.skipIf(!DB_TESTS)("M16 documentos (Postgres): T-1..T-12, approval, LEG/
   beforeAll(async () => {
     storageParent = await mkdtemp(join(tmpdir(), "gestiaph-m16-db-"));
     storageDir = join(storageParent, "documents");
-    setDocumentStorage(new FilesystemDocumentStorage(storageDir));
+    // Filesystem adapter by default. With DOCUMENT_S3_BUCKET set the suite runs against the configured S3 adapter instead.
+    if (!process.env.DOCUMENT_S3_BUCKET) setDocumentStorage(new FilesystemDocumentStorage(storageDir));
     await db.insert(managementCompanies).values({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." }).onConflictDoNothing();
     await db
       .insert(coproperties)
@@ -376,7 +379,11 @@ describe.skipIf(!DB_TESTS)("M16 documentos (Postgres): T-1..T-12, approval, LEG/
   test("T-9 (RN-11): a download writes document_access_log for the actor in the same transaction", async () => {
     const { asset } = await publishedAsset(CO_A, "GOV", `T9 ${uid()}`);
     const grant = await grantDownload(admin(CO_A), asset.id);
-    expect(grant.url.startsWith(`/v1/documents/files/${CO_A}/${asset.id}/${grant.versionId}?`)).toBe(true);
+    // Single-use grant URL: /v1/documents/files/<coproperty>/<grant>?expires&sig&asset&version&actor
+    const granted = new URL(`http://localhost${grant.url}`);
+    expect(granted.pathname).toMatch(new RegExp(`^/v1/documents/files/${CO_A}/[0-9a-f-]{36}$`));
+    expect(granted.searchParams.get("asset")).toBe(asset.id);
+    expect(granted.searchParams.get("version")).toBe(grant.versionId);
     const logs = await rowsOwner(CO_A, (tx) => tx.select().from(documentAccessLog).where(eq(documentAccessLog.assetId, asset.id)));
     expect(logs).toHaveLength(1);
     expect(logs[0]).toMatchObject({ action: "download", actorUserId: DEV_USER_ALPHA, versionId: grant.versionId });
@@ -647,24 +654,125 @@ describe.skipIf(!DB_TESTS)("M16 documentos (Postgres): T-1..T-12, approval, LEG/
     expect(still?.title).not.toBe("hackeado");
   });
 
-  test("T-12 (G-TENANT): a signed download URL of A is 404 when replayed under B", async () => {
+  // Single-use grant route: /v1/documents/files/<coproperty>/<grant>?expires&sig&asset&version&actor
+  function fileRoute(grantUrl: string) {
+    const url = new URL(`http://localhost${grantUrl}`);
+    const [, , , , co, grantId] = url.pathname.split("/");
+    return { url, co: co!, grantId: grantId! };
+  }
+
+  test("T-12 (G-TENANT): a download grant of A cannot be redeemed under B, and the B attempt does not consume it", async () => {
     const { asset } = await publishedAsset(CO_A, "GOV", `T12 file ${uid()}`);
     const grant = await grantDownload(admin(CO_A), asset.id);
-    const url = new URL(`http://localhost${grant.url}`);
-    // path: /v1/documents/files/<coproperty>/<asset>/<version>
-    const [, , , , coPath, assetPath, versionPath] = url.pathname.split("/");
-    expect(coPath).toBe(CO_A);
+    const { url, co, grantId } = fileRoute(grant.url);
+    expect(co).toBe(CO_A);
 
-    const ok = await handleFile(new Request(url.toString()), CO_A, assetPath!, versionPath!);
-    expect(ok.status).toBe(200);
-    expect(ok.headers.get("content-disposition")).toBe("attachment");
-    expect(ok.headers.get("content-security-policy")).toBe("sandbox");
-    expect(new TextDecoder().decode(new Uint8Array(await ok.arrayBuffer()))).toContain("%PDF-1.4");
-
-    const underB = await handleFile(new Request(url.toString()), CO_B, assetPath!, versionPath!);
+    const underB = await handleFile(new Request(url.toString()), CO_B, grantId);
     expect(underB.status).toBe(404);
-    const tampered = await handleFile(new Request(url.toString().replace(/sig=./, (m) => (m === "sig=0" ? "sig=1" : "sig=0"))), CO_A, assetPath!, versionPath!);
-    expect(tampered.status).toBe(404);
+    const [row] = await rowsOwner(CO_A, (tx) => tx.select().from(documentDownloadGrants).where(eq(documentDownloadGrants.id, grantId)));
+    expect(row?.consumedAt).toBeNull();
+
+    const ok = await handleFile(new Request(url.toString()), CO_A, grantId);
+    expect(ok.status).toBe(200);
+    expect(new TextDecoder().decode(new Uint8Array(await ok.arrayBuffer()))).toContain("%PDF-1.4");
+  });
+
+  test("T-12 (G-TENANT): a grant of A carrying B's coproperty in the path is 404 and writes nothing under B", async () => {
+    const { asset } = await publishedAsset(CO_A, "GOV", `T12 path ${uid()}`);
+    const grant = await grantDownload(admin(CO_A), asset.id);
+    const { url, grantId } = fileRoute(grant.url);
+    const rewritten = url.toString().replace(`/files/${CO_A}/`, `/files/${CO_B}/`);
+    expect(rewritten).not.toBe(url.toString());
+    expect((await handleFile(new Request(rewritten), CO_B, grantId)).status).toBe(404);
+    const grantRows = await rowsOwner(CO_A, (tx) => tx.select().from(documentDownloadGrants).where(eq(documentDownloadGrants.id, grantId)));
+    expect(grantRows).toHaveLength(1);
+    expect(grantRows[0]?.consumedAt).toBeNull();
+  });
+
+  test("T-12 (G-TENANT) table layer: a correctly signed B-bound binding cannot consume A's grant row", async () => {
+    // The HMAC alone would stop a B-bound URL. This proves the row itself is out of reach: even with a valid signature
+    // (as if the secret leaked), the UPDATE finds no row under B and A's grant stays unconsumed.
+    const { asset } = await publishedAsset(CO_A, "GOV", `T12 table ${uid()}`);
+    const grant = await grantDownload(admin(CO_A), asset.id);
+    const { grantId } = fileRoute(grant.url);
+    const expires = Number(new URL(`http://localhost${grant.url}`).searchParams.get("expires"));
+    const forged = { grantId, copropertyId: CO_B, assetId: asset.id, versionId: grant.versionId, actorUserId: DEV_USER_ALPHA };
+    expect(await redeemDownloadGrant(forged, expires, signGrant(forged, expires))).toBeNull();
+    const [row] = await rowsOwner(CO_A, (tx) => tx.select().from(documentDownloadGrants).where(eq(documentDownloadGrants.id, grantId)));
+    expect(row?.consumedAt).toBeNull();
+    // The genuine A binding still redeems the grant once.
+    expect((await handleFile(new Request(new URL(`http://localhost${grant.url}`).toString()), CO_A, grantId)).status).toBe(200);
+  });
+
+  test("download grant works once: the second fetch of the same URL is 404 and the row is consumed", async () => {
+    const { asset } = await publishedAsset(CO_A, "GOV", `T12 once ${uid()}`);
+    const grant = await grantDownload(admin(CO_A), asset.id);
+    const { url, co, grantId } = fileRoute(grant.url);
+    const first = await handleFile(new Request(url.toString()), co, grantId);
+    expect(first.status).toBe(200);
+    const second = await handleFile(new Request(url.toString()), co, grantId);
+    expect(second.status).toBe(404);
+    expect(((await second.json()) as { error: string }).error).toBe("not_found");
+    const [row] = await rowsOwner(CO_A, (tx) => tx.select().from(documentDownloadGrants).where(eq(documentDownloadGrants.id, grantId)));
+    expect(row?.consumedAt).not.toBeNull();
+  });
+
+  test("the file route answers attachment, application/octet-stream, nosniff, no-store and a sandbox CSP", async () => {
+    const { asset } = await publishedAsset(CO_A, "GOV", `T12 headers ${uid()}`);
+    const grant = await grantDownload(admin(CO_A), asset.id);
+    const { url, co, grantId } = fileRoute(grant.url);
+    const res = await handleFile(new Request(url.toString()), co, grantId);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/octet-stream");
+    expect(res.headers.get("content-disposition")).toBe("attachment");
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(res.headers.get("content-security-policy")).toBe("sandbox");
+    expect(res.headers.get("content-length")).toBe(String((await res.clone().arrayBuffer()).byteLength));
+  });
+
+  test("tampered sig, asset, version or actor each fail (404), and none of them consumes the grant", async () => {
+    const { asset } = await publishedAsset(CO_A, "GOV", `T12 tamper ${uid()}`);
+    const grant = await grantDownload(admin(CO_A), asset.id);
+    const { url, co, grantId } = fileRoute(grant.url);
+    const sig = url.searchParams.get("sig")!;
+    const variants: [string, string][] = [
+      ["sig", (sig[0] === "0" ? "1" : "0") + sig.slice(1)],
+      ["asset", uid()],
+      ["version", uid()],
+      ["actor", DEV_USER_BETA],
+    ];
+    for (const [param, value] of variants) {
+      const t = new URL(url.toString());
+      t.searchParams.set(param, value);
+      const res = await handleFile(new Request(t.toString()), co, grantId);
+      expect({ param, status: res.status }).toEqual({ param, status: 404 });
+    }
+    const genuine = await handleFile(new Request(url.toString()), co, grantId);
+    expect(genuine.status).toBe(200);
+  });
+
+  test("wrong-version binding: a grant for version 2 does not redeem with version 1 of the same asset", async () => {
+    const asset = await uploadAs(admin(CO_A), "GOV", `T12 version ${uid()}`);
+    const v1 = asset.currentVersion!.id;
+    await addVersion(admin(CO_A), asset.id, input(bytesOf("v2 de la misma acta")));
+    const grant = await grantDownload(admin(CO_A), asset.id);
+    expect(grant.versionId).not.toBe(v1);
+    const { url, co, grantId } = fileRoute(grant.url);
+    const swapped = new URL(url.toString());
+    swapped.searchParams.set("version", v1);
+    expect((await handleFile(new Request(swapped.toString()), co, grantId)).status).toBe(404);
+    expect((await handleFile(new Request(url.toString()), co, grantId)).status).toBe(200);
+  });
+
+  test("an expired grant is 404 even with a valid signature: the row expiry is enforced on redeem", async () => {
+    const { asset } = await publishedAsset(CO_A, "GOV", `T12 expired ${uid()}`);
+    const grant = await grantDownload(admin(CO_A), asset.id);
+    const { url, co, grantId } = fileRoute(grant.url);
+    await ownerTx(CO_A, (tx) =>
+      tx.update(documentDownloadGrants).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(documentDownloadGrants.id, grantId)),
+    );
+    expect((await handleFile(new Request(url.toString()), co, grantId)).status).toBe(404);
   });
 
   // ---- HTTP role matrix (§3, handler layer) -----------------------------------------------------------------------------------------
@@ -772,9 +880,8 @@ describe.skipIf(!DB_TESTS)("M16 documentos (Postgres): T-1..T-12, approval, LEG/
     const { download } = (await dl.json()) as { download: { url: string; sha256: string } };
     expect(download.sha256).toBe(sha256Hex(bytes));
 
-    const url = new URL(`http://localhost${download.url}`);
-    const [, , , , co, a, v] = url.pathname.split("/");
-    const file = await handleFile(new Request(url.toString()), co!, a!, v!);
+    const { url, co, grantId } = fileRoute(download.url);
+    const file = await handleFile(new Request(url.toString()), co, grantId);
     expect(file.status).toBe(200);
     expect(new Uint8Array(await file.arrayBuffer())).toEqual(bytes);
   });

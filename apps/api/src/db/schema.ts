@@ -1334,3 +1334,30 @@ export const documentApprovalUses = pgTable(
     copropertyIsolation("document_approval_use_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
+
+// Single-use download grant (CEO decision 2026-12-10): the signed URL carries the grant id, bound to one asset and one
+// version. The file route consumes the grant atomically, so a copied URL fails the second time.
+export const documentDownloadGrants = pgTable(
+  "document_download_grant",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    assetId: uuid("asset_id").notNull(),
+    versionId: uuid("version_id").notNull(),
+    actorUserId: text("actor_user_id").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.versionId, t.copropertyId],
+      foreignColumns: [documentVersions.id, documentVersions.copropertyId],
+      name: "document_download_grant_version_fk",
+    }),
+    index("document_download_grant_expiry_idx").on(t.copropertyId, t.expiresAt),
+    copropertyIsolation("document_download_grant_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();

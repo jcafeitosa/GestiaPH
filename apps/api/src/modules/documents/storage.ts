@@ -2,6 +2,7 @@
 // tenant-scoped key `<coproperty_id>/<asset_id>/<version_id>` and the adapter maps it to bytes. The filesystem
 // adapter is the first implementation; an S3-compatible adapter fits the same interface (M16 D-1,
 // [DECIDIDO-CEO 2026-12-10, revogável]: no provider is imposed before the CEO picks one).
+import { S3Client } from "bun";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
@@ -24,10 +25,6 @@ export function storageKey(copropertyId: string, assetId: string, versionId: str
   return ref;
 }
 
-/** Copropiedad prefix of a key (the first path segment). */
-export function keyCoproperty(ref: string): string {
-  return ref.split("/")[0] ?? "";
-}
 
 export class FilesystemDocumentStorage implements DocumentStorage {
   private readonly root: string;
@@ -65,16 +62,68 @@ export class FilesystemDocumentStorage implements DocumentStorage {
   }
 }
 
+/**
+ * S3-compatible adapter (SeaweedFS in dev, any S3 provider in production). The key layout is the same tenant-scoped
+ * `<coproperty_id>/<asset_id>/<version_id>`. Objects stay encrypted at rest by the backend (compose runs SeaweedFS with
+ * -s3.encryptVolumeData); no public ACLs are ever set, reads go through this API only.
+ */
+export class S3DocumentStorage implements DocumentStorage {
+  private readonly client: S3Client;
+  constructor(opts: { endpoint: string; bucket: string; accessKeyId: string; secretAccessKey: string; region: string }) {
+    this.client = new S3Client({ ...opts });
+  }
+
+  private check(ref: string): string {
+    if (!KEY_RE.test(ref)) throw new Error("invalid storage key");
+    return ref;
+  }
+
+  async put(ref: string, bytes: Uint8Array): Promise<void> {
+    await this.client.write(this.check(ref), bytes);
+  }
+
+  async get(ref: string): Promise<Uint8Array | null> {
+    const file = this.client.file(this.check(ref));
+    if (!(await file.exists())) return null;
+    return new Uint8Array(await file.arrayBuffer());
+  }
+
+  async remove(ref: string): Promise<void> {
+    await this.client.delete(this.check(ref));
+  }
+}
+
 let override: DocumentStorage | null = null;
+let cached: { key: string; storage: DocumentStorage } | null = null;
 
 /** Test seam: swap the adapter. Passing null restores the configured one. */
 export function setDocumentStorage(storage: DocumentStorage | null): void {
   override = storage;
 }
 
+/** S3 when DOCUMENT_S3_BUCKET is configured, the filesystem adapter otherwise (dev and tests only). */
 export function getDocumentStorage(): DocumentStorage {
   if (override) return override;
-  return new FilesystemDocumentStorage(env.DOCUMENTS.DOCUMENT_STORAGE_DIR);
+  const c = env.DOCUMENTS;
+  const key = JSON.stringify([c.DOCUMENT_S3_BUCKET, c.DOCUMENT_S3_ENDPOINT, c.DOCUMENT_STORAGE_DIR]);
+  if (cached?.key === key) return cached.storage;
+  let storage: DocumentStorage;
+  if (c.DOCUMENT_S3_BUCKET) {
+    if (!c.DOCUMENT_S3_ENDPOINT || !c.DOCUMENT_S3_ACCESS_KEY || !c.DOCUMENT_S3_SECRET_KEY) {
+      throw new Error("DOCUMENT_S3_BUCKET needs DOCUMENT_S3_ENDPOINT, DOCUMENT_S3_ACCESS_KEY and DOCUMENT_S3_SECRET_KEY");
+    }
+    storage = new S3DocumentStorage({
+      endpoint: c.DOCUMENT_S3_ENDPOINT,
+      bucket: c.DOCUMENT_S3_BUCKET,
+      accessKeyId: c.DOCUMENT_S3_ACCESS_KEY,
+      secretAccessKey: c.DOCUMENT_S3_SECRET_KEY,
+      region: c.DOCUMENT_S3_REGION,
+    });
+  } else {
+    storage = new FilesystemDocumentStorage(c.DOCUMENT_STORAGE_DIR);
+  }
+  cached = { key, storage };
+  return storage;
 }
 
 // ---- signed download URLs ---------------------------------------------------------------------------------------------------
@@ -83,24 +132,25 @@ function urlKey(): string {
   return env.DOCUMENTS.DOCUMENT_URL_SECRET ?? `document-url:v1:${env.BETTER_AUTH_SECRET}`;
 }
 
-function sign(ref: string, expiresAt: number): string {
-  return createHmac("sha256", urlKey()).update(`${ref}\n${expiresAt}`).digest("hex");
+/** The URL signature covers every binding of a grant: grant, coproperty, asset, version, actor and expiry. */
+function sign(parts: readonly string[], expiresAt: number): string {
+  return createHmac("sha256", urlKey()).update(`${parts.join("\n")}\n${expiresAt}`).digest("hex");
 }
 
-/** Query string of a short-lived download URL for `ref`. The HMAC covers the key and the expiry. */
-export function signDownload(ref: string, ttlSeconds: number, now = Date.now()): { expires: number; signature: string } {
-  const expires = Math.floor(now / 1000) + ttlSeconds;
-  return { expires, signature: sign(ref, expires) };
+export type GrantBinding = { grantId: string; copropertyId: string; assetId: string; versionId: string; actorUserId: string };
+
+function bindingParts(b: GrantBinding): string[] {
+  return [b.grantId, b.copropertyId, b.assetId, b.versionId, b.actorUserId];
 }
 
-export function verifyDownload(ref: string, expires: number, signature: string, now = Date.now()): boolean {
-  if (!Number.isInteger(expires) || expires * 1000 < now) return false;
-  const expected = Buffer.from(sign(ref, expires), "hex");
-  let given: Buffer;
-  try {
-    given = Buffer.from(signature, "hex");
-  } catch {
-    return false;
-  }
+/** Query signature of a single-use download URL. Single use is enforced by the grant row, not by this HMAC. */
+export function signGrant(b: GrantBinding, expiresAtSeconds: number): string {
+  return sign(bindingParts(b), expiresAtSeconds);
+}
+
+export function verifyGrant(b: GrantBinding, expiresAtSeconds: number, signature: string, now = Date.now()): boolean {
+  if (!Number.isInteger(expiresAtSeconds) || expiresAtSeconds * 1000 < now) return false;
+  const expected = Buffer.from(sign(bindingParts(b), expiresAtSeconds), "hex");
+  const given = Buffer.from(signature, "hex");
   return given.length === expected.length && timingSafeEqual(given, expected);
 }

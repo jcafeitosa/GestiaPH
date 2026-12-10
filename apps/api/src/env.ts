@@ -164,6 +164,12 @@ export const env = {
       DOCUMENT_STORAGE_DIR: process.env.DOCUMENT_STORAGE_DIR?.trim() || join(tmpdir(), "gestiaph-documents"),
       DOCUMENT_URL_SECRET: process.env.DOCUMENT_URL_SECRET?.trim() || null,
       DOCUMENT_ESIGN_GATE_OPEN: process.env.DOCUMENT_ESIGN_GATE_OPEN === "true",
+      /** S3-compatible backend (SeaweedFS in compose, ADR-028 addendum). Set DOCUMENT_S3_BUCKET to switch off the filesystem adapter. */
+      DOCUMENT_S3_ENDPOINT: process.env.DOCUMENT_S3_ENDPOINT?.trim() || null,
+      DOCUMENT_S3_BUCKET: process.env.DOCUMENT_S3_BUCKET?.trim() || null,
+      DOCUMENT_S3_ACCESS_KEY: process.env.DOCUMENT_S3_ACCESS_KEY?.trim() || null,
+      DOCUMENT_S3_SECRET_KEY: process.env.DOCUMENT_S3_SECRET_KEY?.trim() || null,
+      DOCUMENT_S3_REGION: process.env.DOCUMENT_S3_REGION?.trim() || "us-east-1",
     };
   },
   /** Wompi keys and mode as a plain record; loadWompiConfigFromEnv takes it as an injectable source. */

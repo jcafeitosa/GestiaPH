@@ -359,8 +359,8 @@ export function createApp() {
       runInRequestTx(() => handleSignatureRequest(request, params.id)),
     )
     .post("/v1/documents/drive-links", async ({ request }) => runInRequestTx(() => handleDriveLink(request)))
-    .get("/v1/documents/files/:coproperty_id/:asset_id/:version_id", async ({ request, params }) =>
-      handleFile(request, params.coproperty_id, params.asset_id, params.version_id),
+    .get("/v1/documents/files/:coproperty_id/:grant_id", async ({ request, params }) =>
+      handleFile(request, params.coproperty_id, params.grant_id),
     )
     .get("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleListOncallContacts(request)))
     .post("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleCreateOncallContact(request)))

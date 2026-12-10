@@ -8,6 +8,7 @@ import {
   coproperties,
   documentAccessLog,
   documentApprovalUses,
+  documentDownloadGrants,
   documentAssets,
   documentFolders,
   documentPublications,
@@ -29,7 +30,7 @@ import {
   type DocumentCategory,
   type DocumentStatus,
 } from "./rules.ts";
-import { getDocumentStorage, signDownload, storageKey } from "./storage.ts";
+import { getDocumentStorage, signGrant, storageKey, verifyGrant, type GrantBinding } from "./storage.ts";
 
 // ---- errors (handlers map them to the error catalog) -----------------------------------------------------------------------
 
@@ -632,14 +633,59 @@ export async function grantDownload(ctx: TenantContext, assetId: string): Promis
       actorUserId: ctx.userId,
       action: "download",
     });
-    const { expires, signature } = signDownload(version.storageRef, DOWNLOAD_URL_TTL_SECONDS);
+    // Single-use grant bound to this asset and this version (CEO decision 2026-12-10). The row is consumed by the file route.
+    const expiresAtMs = Date.now() + DOWNLOAD_URL_TTL_SECONDS * 1000;
+    const expires = Math.floor(expiresAtMs / 1000);
+    const [grant] = await tx
+      .insert(documentDownloadGrants)
+      .values({
+        copropertyId: ctx.copropertyId,
+        assetId,
+        versionId: version.id,
+        actorUserId: ctx.userId,
+        expiresAt: new Date(expires * 1000),
+      })
+      .returning({ id: documentDownloadGrants.id });
+    const binding: GrantBinding = { grantId: grant!.id, copropertyId: ctx.copropertyId, assetId, versionId: version.id, actorUserId: ctx.userId };
+    const signature = signGrant(binding, expires);
     return {
-      url: `/v1/documents/files/${version.storageRef}?expires=${expires}&sig=${signature}`,
+      url: `/v1/documents/files/${ctx.copropertyId}/${grant!.id}?expires=${expires}&sig=${signature}&asset=${assetId}&version=${version.id}&actor=${encodeURIComponent(ctx.userId)}`,
       expiresAt: new Date(expires * 1000).toISOString(),
       versionId: version.id,
       sha256: version.sha256,
       mimeType: version.mimeType,
     };
+  });
+}
+
+/**
+ * Redeems a download grant: verifies the HMAC over every binding, then consumes the row atomically (a second use finds
+ * no unconsumed row) and returns the bytes. Runs as the grant's actor so RLS and the append-only log stay in force.
+ */
+export async function redeemDownloadGrant(binding: GrantBinding, expires: number, signature: string): Promise<{ bytes: Uint8Array } | null> {
+  if (!verifyGrant(binding, expires, signature)) return null;
+  const ctx = { userId: binding.actorUserId, copropertyId: binding.copropertyId, managementCompanyId: "", roles: [] as TenantContext["roles"] };
+  return withTenantContext(ctx, async (tx) => {
+    const consumed = await tx
+      .update(documentDownloadGrants)
+      .set({ consumedAt: sql`now()` })
+      .where(
+        and(
+          eq(documentDownloadGrants.id, binding.grantId),
+          eq(documentDownloadGrants.copropertyId, binding.copropertyId),
+          eq(documentDownloadGrants.assetId, binding.assetId),
+          eq(documentDownloadGrants.versionId, binding.versionId),
+          eq(documentDownloadGrants.actorUserId, binding.actorUserId),
+          isNull(documentDownloadGrants.consumedAt),
+          sql`${documentDownloadGrants.expiresAt} > now()`,
+        ),
+      )
+      .returning({ id: documentDownloadGrants.id });
+    if (consumed.length === 0) return null;
+    const version = await loadVersion(tx, ctx, binding.versionId);
+    if (!version || version.assetId !== binding.assetId) return null;
+    const bytes = await getDocumentStorage().get(version.storageRef);
+    return bytes ? { bytes } : null;
   });
 }
 
