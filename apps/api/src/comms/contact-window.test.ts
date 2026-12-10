@@ -152,9 +152,37 @@ describe("evaluateOutboundContact", () => {
     expect(decision.allowed === false && decision.reason).toBe("outside_window");
   });
 
-  test("emergency contact bypasses the window and the daily cap", () => {
+  test("physical-safety crisis bypasses the window and the daily cap, with an audit record", () => {
+    const at = bogota("2026-12-13T23:00:00");
     expect(
-      evaluateOutboundContact({ at: bogota("2026-12-13T23:00:00"), purpose: "emergency", collectionContactsToday: 5 }),
-    ).toEqual({ allowed: true, reason: "emergency_bypass" });
+      evaluateOutboundContact({
+        at,
+        purpose: "emergency",
+        collectionContactsToday: 5,
+        crisis: { category: "physical_safety", onDutyAdminId: "admin-1", reason: "incendio torre 3" },
+      }),
+    ).toEqual({
+      allowed: true,
+      reason: "crisis_bypass",
+      audit: { category: "physical_safety", onDutyAdminId: "admin-1", reason: "incendio torre 3", approvedAt: at },
+    });
+  });
+
+  test("emergency without physical-safety category gets no bypass", () => {
+    const decision = evaluateOutboundContact({
+      at: bogota("2026-12-13T23:00:00"),
+      purpose: "emergency",
+    });
+    expect(decision.allowed).toBe(false);
+  });
+
+  test("crisis bypass without an on-duty admin or reason is refused", () => {
+    expect(() =>
+      evaluateOutboundContact({
+        at: bogota("2026-12-13T23:00:00"),
+        purpose: "emergency",
+        crisis: { category: "physical_safety", onDutyAdminId: "", reason: "x" },
+      }),
+    ).toThrow();
   });
 });

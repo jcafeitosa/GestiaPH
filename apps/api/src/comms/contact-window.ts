@@ -4,8 +4,9 @@
  * Rule set decided by the CEO coordinator on 2026-12-10, provisionally resolved:
  * - Mon–Fri 07:00–19:00 and Sat 08:00–15:00, America/Bogota. No Sundays, no Colombian public holidays.
  * - Collection (cobranza) contacts: at most one per local calendar day (Ley 2300 art. 3).
- * - `emergency` contacts bypass the window and the daily cap. The `crisis` exception stays blocked
- *   until legal review, so callers must not use it for ordinary messages.
+ * - Crisis bypass (PA-75, provisional): only `physical_safety` emergencies skip the window and the cap.
+ *   The on-duty admin approves automatically, the contact is logged, and opt-out does not block it.
+ *   Any other `emergency` gets no bypass.
  *
  * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] Applicability to PH and the exact
  * emergency definition still need legal review before go-live.
@@ -17,8 +18,25 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type ContactPurpose = "collection" | "operational" | "emergency";
 
+/**
+ * Crisis exception (PA-75, provisional, PR #97): only physical-safety emergencies bypass the window.
+ * The on-duty admin auto-approves, the contact is logged, and opt-out does not block it.
+ */
+export type CrisisException = {
+  category: "physical_safety";
+  onDutyAdminId: string;
+  reason: string;
+};
+
+export type CrisisAuditRecord = {
+  category: "physical_safety";
+  onDutyAdminId: string;
+  reason: string;
+  approvedAt: Date;
+};
+
 export type ContactDecision =
-  | { allowed: true; reason: "in_window" | "emergency_bypass" }
+  | { allowed: true; reason: "in_window" | "crisis_bypass"; audit?: CrisisAuditRecord }
   | { allowed: false; reason: "outside_window" | "daily_collection_limit"; nextAllowedAt: Date };
 
 type OpenHours = { startHour: number; endHour: number };
@@ -161,11 +179,28 @@ export type EvaluateContactInput = {
   purpose: ContactPurpose;
   /** Collection contacts already sent to this recipient on the same Bogota calendar day. */
   collectionContactsToday?: number;
+  /** Required for the crisis bypass. Other emergencies get no bypass. */
+  crisis?: CrisisException;
 };
 
 /** Decides whether one outbound contact may be sent now. Pure: the caller supplies the daily count. */
 export function evaluateOutboundContact(input: EvaluateContactInput): ContactDecision {
-  if (input.purpose === "emergency") return { allowed: true, reason: "emergency_bypass" };
+  if (input.purpose === "emergency" && input.crisis?.category === "physical_safety") {
+    const reason = input.crisis.reason.trim();
+    if (!input.crisis.onDutyAdminId || reason.length === 0) {
+      throw new Error("crisis bypass needs an on-duty admin id and a reason");
+    }
+    return {
+      allowed: true,
+      reason: "crisis_bypass",
+      audit: {
+        category: "physical_safety",
+        onDutyAdminId: input.crisis.onDutyAdminId,
+        reason,
+        approvedAt: input.at,
+      },
+    };
+  }
 
   if (!isInContactWindow(input.at)) {
     return { allowed: false, reason: "outside_window", nextAllowedAt: nextContactWindowOpen(input.at) };
