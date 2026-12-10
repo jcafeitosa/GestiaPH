@@ -24,9 +24,10 @@
 | [ADR-018](ADR-018-google-titularidad-cuenta-y-dominio.md) | Titularidad de la cuenta Google del conjunto y modelo de dominio de correo (emenda ADR-006) | accepted |
 | [ADR-019](ADR-019-operacion-por-agentes-humanos-residuales.md) | Operación por agentes; humanos sólo como alimentación y residuo | accepted (CEO 2026-12-08) |
 | [ADR-020](ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) | Plataforma de comunicaciones, notificaciones y eventos (outbox, envelope, preferencias, entrega) | proposed |
-| [ADR-024](ADR-024-event-store-postgres.md) | Event store em PostgreSQL (fonte de verdade de eventos; outbox de ADR-020); EventStoreDB descartado nesta fase | proposed |
 | [ADR-021](ADR-021-fork-openbot-servidor-contenedor.md) | Fork próprio OpenBot como servidor em contêiner | accepted |
 | [ADR-023](ADR-023-computer-use.md) | Computer Use como capacidade do sistema (servidor, não cliente); emenda ADR-012 §45, ADR-013 §53, ADR-021 §36 | accepted (implementação bloqueada até G-CU-SEC e G-CU-LEGAL) |
+| [ADR-024](ADR-024-event-store-postgres.md) | Event store em PostgreSQL (fonte de verdade de eventos; outbox de ADR-020); EventStoreDB descartado nesta fase | proposed |
+| [ADR-025](ADR-025-better-auth-ponta-a-ponta.md) | Better Auth ponta a ponta (verificação, reset, convite, seleção de copropriedade; delta de ADR-001) | proposed |
 
 **Nota:** nomes canônicos únicos por ADR. Não adicionar ficheiros paralelos com sufixos diferentes para o mesmo número (conteúdo de webhooks/MQTT vive dentro de ADR-002 e ADR-004).
 
