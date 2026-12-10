@@ -52,16 +52,21 @@ describe("M2 T-4: governance handlers answer 403 forbidden_role", () => {
   });
 });
 
-describe("approval state outside development", () => {
-  test("list, vote and rendicion status answer 501 not_implemented_persistence", async () => {
+describe("persistence outside development", () => {
+  test("approvals are served from Postgres: without a session list and vote answer 401, not 501", async () => {
     const res = await probeProductionApp({
       list: { path: "/v1/governance/approvals" },
       vote: { method: "POST", path: "/v1/governance/approvals/appr-001/vote" },
-      rendicion: { path: "/v1/governance/rendicion-status" },
     });
     for (const r of Object.values(res)) {
-      expect(r.status).toBe(501);
-      expect(JSON.parse(r.body).error).toBe("not_implemented_persistence");
+      expect(r.status).toBe(401);
+      expect(JSON.parse(r.body).error).toBe("unauthenticated");
     }
+  });
+
+  test("rendicion status (M32, still a fixture) answers 501 not_implemented_persistence", async () => {
+    const res = await probeProductionApp({ rendicion: { path: "/v1/governance/rendicion-status" } });
+    expect(res.rendicion.status).toBe(501);
+    expect(JSON.parse(res.rendicion.body).error).toBe("not_implemented_persistence");
   });
 });

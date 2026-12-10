@@ -18,7 +18,7 @@ CEO (2026-12-08): **não** usar **Orca** nem **qualquer OpenBot** no sistema ent
 | OpenBot CopilotKit | [CopilotKit/OpenBot](https://github.com/CopilotKit/OpenBot) |
 | Orca | [stablyai/orca](https://github.com/stablyai/orca) como runtime, IDE ou orquestrador **dentro** da plataforma |
 
-Debates OCC / fork M40 / integração Orca↔GAOS ficam **histórico** ([ADR-012](ADR-012-desktop-nightly-openbot.md), [debate OCC](../programa/debates/debate-cto-openbot-cerebro-plataforma.md)).
+Debates OCC / fork M40 / integração Orca↔GAOS ficam **histórico** ([ADR-012](ADR-012-desktop-nightly-openbot.md), [debate OCC](../../programa/debates/debate-cto-openbot-cerebro-plataforma.md)).
 
 ## Decisión
 

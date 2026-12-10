@@ -468,8 +468,34 @@ export const accessAuditLog = pgTable(
   ],
 ).enableRLS();
 
-// One vote per (approval, voter). approval_id is the fixture approval id (text, not a FK: approvals are not yet in the DB).
-// No FK on coproperty_id: the tenant store is the source of truth for copropertyId in dev auth.
+// M36 approvals. votes_cast is not stored: it is the count of approval_vote rows, so the counter and the votes
+// cannot disagree. Ids keep the fixture format (`appr-001`) and are unique per coproperty (same as the operations tables).
+// No FK on coproperty_id: the dev tenant store is the source of truth for copropertyId in dev auth.
+export const approval = pgTable(
+  "approval",
+  {
+    id: text("id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    title: text("title").notNull(),
+    amountCop: bigint("amount_cop", { mode: "number" }),
+    quorum: text("quorum").notNull(),
+    votesRequired: integer("votes_required").notNull(),
+    status: text("status").notNull().default("pending"),
+    moduleRef: text("module_ref").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.copropertyId, t.id] }),
+    check("approval_quorum_check", sql`${t.quorum} in ('double', 'triple', 'plenary')`),
+    check("approval_votes_required_check", sql`${t.votesRequired} > 0`),
+    check("approval_status_check", sql`${t.status} in ('pending', 'approved', 'rejected')`),
+    check("approval_module_ref_check", sql`${t.moduleRef} in ('M36', 'M32', 'M10')`),
+    check("approval_amount_check", sql`${t.amountCop} is null or ${t.amountCop} >= 0`),
+    copropertyIsolation("approval_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// One vote per (approval, voter). The composite FK ties a vote to an approval of the same coproperty.
 export const approvalVote = pgTable(
   "approval_vote",
   {
@@ -481,6 +507,11 @@ export const approvalVote = pgTable(
   },
   (t) => [
     unique("approval_vote_approval_voter_unique").on(t.copropertyId, t.approvalId, t.voterUserId),
+    foreignKey({
+      columns: [t.copropertyId, t.approvalId],
+      foreignColumns: [approval.copropertyId, approval.id],
+      name: "approval_vote_approval_fk",
+    }).onDelete("restrict"),
     copropertyIsolation("approval_vote_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
