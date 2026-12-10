@@ -332,10 +332,17 @@
       "breakpoints": true
     },
     {
-      "idx": 69,
+      "idx": 81,
       "version": "7",
-      "when": 1798003200000,
-      "tag": "0069_wifi_event_credential",
+      "when": 1798001600000,
+      "tag": "0081_platform_support_session_insert_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798003300000,
+      "tag": "0082_wifi_event_credential",
       "breakpoints": true
     }
   ]

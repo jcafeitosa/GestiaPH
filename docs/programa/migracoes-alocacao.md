@@ -46,6 +46,7 @@ owner: CTO
 | 0067 | 1798003000000 | M3 visits, visit_events, códigos de uso único, GRANT visitor_log (thread F2) | reservado |
 | 0068 | 1798003100000 | M4 parcel completo e tabelas auxiliares (thread F2) | reservado |
 | 0069 | 1798003200000 | próximo livre | — |
+| 0082 | 1798003300000 | wifi_event_credential (M70, PR #284; a 0081 entrou na main fora desta tabela) | reservado |
 
 Ordem de merge: 0052 (#189) primeiro, depois 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065, 0066, 0067 e 0068, cada um só depois do anterior estar na `main`. Quem merge primeiro leva o número; as demais rebaseiam e regeneram o snapshot.
 
