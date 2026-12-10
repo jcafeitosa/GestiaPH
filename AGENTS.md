@@ -61,3 +61,6 @@ docker compose up -d --build
 - [docs/sop/agent-stack-policy.md](docs/sop/agent-stack-policy.md)
 - [docs/sop/openknowledge-graphify.md](docs/sop/openknowledge-graphify.md)
 - [docs/ops/versioning-and-updates.md](docs/ops/versioning-and-updates.md)
+## Delegação e modelos
+
+Líderes de frente delegam a workers e especialistas (`.claude/agents/`), sempre com o modelo `haiku`; as revisões usam `sonnet`. Detalhe em `.claude/agents/README.md`.
