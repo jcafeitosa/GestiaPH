@@ -73,6 +73,12 @@ import {
   handleSuspendClient,
 } from "./modules/platform/clients.ts";
 import {
+  handleCreateLead,
+  handlePipeline,
+  handleSetLeadStage,
+  handleWinLead,
+} from "./modules/platform/sales.ts";
+import {
   handleCreditNote,
   handleIssueInvoice,
   handleListInvoices,
@@ -282,6 +288,10 @@ export function createApp() {
       handleListPlatformCoproperties(request),
     )
     .get("/v1/platform/finance/coproperties", async ({ request }) => handleFinanceCoproperties(request))
+    .post("/v1/platform/sales/leads", async ({ request }) => handleCreateLead(request))
+    .patch("/v1/platform/sales/leads/:id/stage", async ({ request, params }) => handleSetLeadStage(request, params.id))
+    .post("/v1/platform/sales/leads/:id/won", async ({ request, params }) => handleWinLead(request, params.id))
+    .get("/v1/platform/sales/pipeline", async ({ request }) => handlePipeline(request))
     .get("/v1/platform/clients", async ({ request }) => handleListClients(request))
     .get("/v1/platform/clients/:id", async ({ request, params }) => handleGetClient(request, params.id))
     .get("/v1/platform/finance/invoices", async ({ request }) => handleListInvoices(request))

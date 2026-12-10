@@ -7,7 +7,7 @@ import { useActiveCopropertyId } from "@/auth/active-coproperty.ts";
 import { EChart } from "@/components/app/charts/EChart";
 import { barOptions, donutOptions, formatValue } from "@/components/app/charts/presets";
 import { ChartCard, type ChartCardStatus } from "@/components/app/dashboard/ChartCard";
-import { StatCard } from "@/components/app/dashboard/StatCard";
+import { SectionCard } from "@/components/app/dashboard/shadcn/SectionCards";
 import { countBy, topN } from "@/components/app/dashboard/aggregate";
 import { DataTable, type DataColumn } from "@/components/app/DataTable";
 import { FormField } from "@/components/app/FormField";
@@ -196,14 +196,14 @@ export default function PorteriaPage() {
 
         <TabsContent value="turno" className="space-y-6">
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-            <StatCard
+            <SectionCard
               label={porteriaEs.kpiVisitors}
               value={formatValue(visitorRows.length)}
               comparison={weekly}
               comparisonLabel={porteriaEs.comparisonWeek}
               loading={visitors.isPending}
             />
-            <StatCard
+            <SectionCard
               label={porteriaEs.kpiPeakHour}
               value={visitorRows.length === 0 ? "—" : `${HOUR_LABELS[peakHour]}:00`}
               hint={visitorRows.length === 0 ? porteriaEs.peakEmpty : porteriaEs.peakHint}
@@ -243,12 +243,12 @@ export default function PorteriaPage() {
 
         <TabsContent value="novedades" className="space-y-6">
           <div className="grid grid-cols-2 gap-4">
-            <StatCard
+            <SectionCard
               label={porteriaEs.kpiOpenIncidents}
               value={formatValue(openIncidents.length)}
               loading={incidents.isPending}
             />
-            <StatCard
+            <SectionCard
               label={porteriaEs.kpiCriticalIncidents}
               value={formatValue(criticalOpen)}
               hint={porteriaEs.kpiCriticalHint}
@@ -305,7 +305,7 @@ export default function PorteriaPage() {
 
         <TabsContent value="paquetes" className="space-y-6">
           <div className="grid grid-cols-2 gap-4">
-            <StatCard label={porteriaEs.kpiParcels} value={formatValue(parcelRows.length)} loading={parcels.isPending} />
+            <SectionCard label={porteriaEs.kpiParcels} value={formatValue(parcelRows.length)} loading={parcels.isPending} />
           </div>
           <div className="grid gap-6 lg:grid-cols-3">
             <div className="min-w-0 lg:col-span-1">

@@ -9,6 +9,7 @@
     "test": "bun test",
     "seed": "bun src/db/seed.ts",
     "db:migrate": "bun src/db/migrate.ts",
+    "db:check-snapshots": "DATABASE_URL=postgres://check:check@localhost:5432/check drizzle-kit check",
     "lint": "biome lint ./src",
     "typecheck": "tsc --noEmit"
   },
