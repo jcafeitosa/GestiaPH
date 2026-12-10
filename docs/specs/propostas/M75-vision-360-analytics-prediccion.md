@@ -82,7 +82,7 @@ Decisões-chave (detalhe e alternativas no ADR-035):
 
 Payload só com chaves de métrica, janela, valores agregados e ids de insight. Nunca PII.
 
-## 4. Modelo de dados (nomes planejados; migrações 0090 núcleo e 0091 forecast/alertas, reservadas pelo CTO em #226)
+## 4. Modelo de dados (nomes planejados; migrações itens 41 (núcleo) e 42 (forecast/alertas) da fila do CTO em #226, alvos 0123 e 0124; número e `when` definidos pela ordem de merge)
 
 Todas as tabelas tenant: `coproperty_id uuid not null`, RLS `ENABLE` e `FORCE`, grant mínimo a `gestiaph_app`, `current_setting('app.coproperty_id')` com `nullif` (padrão 0006/0016).
 
@@ -143,7 +143,7 @@ Por domínio, estado `verde|amarillo|rojo|sin_datos` por limiares do catálogo (
 - D-3 (sem predição individual de pessoas): proposta firme.
 - D-4 (LLM só narra, nunca calcula): proposta firme.
 - D-5 (limiar mínimo de histórico por modelo): proposta com valores no catálogo.
-- D-6 (ADR-035; migrações 0090 `when` 1798005300000 e 0091 `when` 1798005400000, trocados no rebase): CTO, confirmado.
+- D-6 (ADR-035; migrações itens 41 e 42, número e `when` no turno de merge): CTO, confirmado.
 
 ## 10. Riscos
 
@@ -191,7 +191,7 @@ Os três revisores (Sonnet 5.5) deram parecer. Mudanças adotadas neste desenho;
 - M71: emissor é projetor do ingest de `edge_event` (contrato `gp.edge.event.v1`), não o MQTT direto. M70: Wi-Fi sessions dependem de RADIUS accounting inexistente, prioridade P3.
 
 **Sequência de PRs ajustada**
-PR-A (CTO/F4): índice e particionamento do `event_store`, contrato do relay (comutatividade, DLQ, lag de replay). PR0 docs. PR1 migração 0090 (partição, `metric_latest`, `agg`, `withPortfolioContext`, função de carteira, `fact_hourly`, `revision`, `dlq`) com testes cross-tenant. PR2 projetores. PR3 coletores e reconciliador. **Teste de carga antes do PR4**. PR4 API. PR5 UI admin. PR6 UI director e consejo. PR7 predição (0091). PR8 alertas M74. PR9 narrativa e NL. PR10+ domínios por prontidão de dado (primeiro os com tabela: PQRS, OT, reservas, paquetes, visitantes, seguridad, obrigações, aprovações; depois finanzas, pessoal, governança, fornecedores, comunicações, Wi-Fi). PR11 benchmark. PR12 plataforma. PR13 hardening.
+PR-A (CTO/F4): índice e particionamento do `event_store`, contrato do relay (comutatividade, DLQ, lag de replay). PR0 docs. PR1 migração (item 41) (partição, `metric_latest`, `agg`, `withPortfolioContext`, função de carteira, `fact_hourly`, `revision`, `dlq`) com testes cross-tenant. PR2 projetores. PR3 coletores e reconciliador. **Teste de carga antes do PR4**. PR4 API. PR5 UI admin. PR6 UI director e consejo. PR7 predição (item 42). PR8 alertas M74. PR9 narrativa e NL. PR10+ domínios por prontidão de dado (primeiro os com tabela: PQRS, OT, reservas, paquetes, visitantes, seguridad, obrigações, aprovações; depois finanzas, pessoal, governança, fornecedores, comunicações, Wi-Fi). PR11 benchmark. PR12 plataforma. PR13 hardening.
 
 **Dependências**: #241 (0074, RLS de `coproperty_management`), #229 (sondas A→B), #197 (relay), #244 (LlmProvider), M73/M74/ADR-034 (CTO). PR1 só mergeia com #241 e #229 na `main`.
 
