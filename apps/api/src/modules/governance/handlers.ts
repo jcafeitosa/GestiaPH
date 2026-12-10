@@ -16,6 +16,20 @@ import {
   listApprovals,
 } from "./store.ts";
 
+/**
+ * M36 spec, matriz de papéis: quem vota como consejo. O secretario_consejo não vota (✖); ele redige e
+ * convoca. A leitura do shell do consejo continua aceitando o secretario (hasCouncilShellAccess).
+ */
+export const VOTING_ROLES: readonly string[] = [
+  Role.PRESIDENTE_CONSEJO,
+  Role.CONSEJERO,
+  Role.TESORERO_CONSEJO,
+];
+
+export function canVoteOnApproval(roles: readonly string[]): boolean {
+  return roles.some((r) => VOTING_ROLES.includes(r));
+}
+
 export async function handleListApprovals(request: Request): Promise<Response> {
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
@@ -37,7 +51,7 @@ export async function handleVoteApproval(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  if (!hasCouncilShellAccess(ctxOrErr.roles)) {
+  if (!canVoteOnApproval(ctxOrErr.roles)) {
     return errorResponse("forbiddenRole");
   }
 
