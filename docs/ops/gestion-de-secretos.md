@@ -1,7 +1,7 @@
 # Gestión de secretos
 
 Reglas para generar, guardar, rotar y recuperar los secretos de GestiaPH. Ningún valor real vive en el repositorio:
-`.env.example` solo trae nombres y valores vacíos o de ejemplo. Relacionado: [ADR-033](../architecture/adr/ADR-033-orquestador-deploy-ambientes.md)
+`.env.example` solo trae nombres y valores vacíos o de ejemplo. Relacionado: ADR-033
 (External Secrets en Kubernetes), [runbook de backup](../operacao/runbook-backup-restore.md).
 
 ## Claves maestras de cifrado de documentos (F2)
