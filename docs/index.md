@@ -125,6 +125,7 @@
 - [SOP: latest + documentação oficial](sop/agent-stack-policy.md)
 - [SOP: skills `mattpocock-skills` (uso por necessidade, adaptações ao projeto)](sop/mattpocock-skills.md)
 - [Logo GestiaPH: kit del símbolo y guía de uso (draft)](brand/logo/README.md)
+- [Guia de módulos por público (draft)](product/guia-modulos-por-publico.md)
 - [Arquitetura (visão)](architecture/overview.md)
 - [Versionamento e updates automáticos](ops/versioning-and-updates.md)
 - [Graphify](graphify/README.md)
