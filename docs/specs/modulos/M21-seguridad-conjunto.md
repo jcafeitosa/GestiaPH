@@ -46,7 +46,7 @@ Jurisdição (multi-país):
 
 ## 3. Atores e permissões
 
-Papéis do produto (P-CAM, [modulo-seguridad-conjunto.md](../../product/modulo-seguridad-conjunto.md) L27–36) e papéis reais no código ([roles.ts](../../../apps/api/src/auth/roles.ts) L6–20). Papéis do produto sem equivalente no código estão marcados `*` (D-3).
+Papéis do produto (P-CAM, [modulo-seguridad-conjunto.md](../../product/modulo-seguridad-conjunto.md) L27–36) e papéis reais no código (`Role` em [roles.ts](../../../apps/api/src/auth/roles.ts)). Papéis do produto sem equivalente no código estão marcados `*` (D-3).
 
 | Papel | Shell | Ver incidentes | Criar incidente | Pânico | Rondas | Cerrar `critical` | Escalar (registro) | Config. CCTV e retención | Ver logs CCTV | KPIs |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -83,9 +83,9 @@ Regras de trabalho:
 
 | ID | Regra | Fonte | Estado |
 | --- | --- | --- | --- |
-| RN-01 | Toda ação segue a matriz da seção 3. Negação com `forbiddenRole`. | [handlers.ts](../../../apps/api/src/modules/operations/handlers.ts) L293–295, L307–309 | Código parcial |
+| RN-01 | Toda ação segue a matriz da seção 3. Negação com `forbiddenRole`. | [handlers.ts](../../../apps/api/src/modules/operations/handlers.ts) (`handleListSecurityIncidents`, `handleCreateSecurityIncident`) | Código parcial |
 | RN-02 | Todo dado M21 está escopado por `coproperty_id`. Nenhuma leitura cruza copropiedades. | Produto L179; [critico-consolidado.md](../../programa/critico-consolidado.md) G-TENANT | Planejado (RLS) |
-| RN-03 | Incidente nasce em `radicado`. | [store.ts](../../../apps/api/src/modules/operations/store.ts) L354 | Persistido (`parcial`) |
+| RN-03 | Incidente nasce em `radicado`. | [store.ts](../../../apps/api/src/modules/operations/store.ts) (`createSecurityIncident`) | Persistido (`parcial`) |
 | RN-04 | GestiaPH não despacha autoridades. Só registra o contacto manual e exporta minuta. | Produto L51, L104; [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 1 | Planejado |
 | RN-05 | Pânico cria incidente `critical`, envia push ao supervisor e grava `staff_id`. O relé MQTT é opcional (M12). | Produto L146–147; [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 1 | Planejado |
 | RN-06 | Pânico exige confirmação na UI antes de enviar. Disparo repetido com a mesma `Idempotency-Key` não cria novo incidente. | [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 1; Rodada 2 (cola idempotente) | Planejado |
@@ -103,7 +103,7 @@ Regras de trabalho:
 
 Parcial. Existe `security_incident` (`apps/api/src/db/schema.ts:634`, migration `0013_operations_tenant_tables.sql`) com RLS e `CHECK` de tipo, severidade e estado. As demais tabelas de M21 são planejadas. Chave de tenant: `coproperty_id uuid NOT NULL` com RLS (ADR-001, G-TENANT). `country_code CHAR(2) NOT NULL` em toda entidade que tem regra ou valor de jurisdição (retenção, contatos de emergência, horário); a tabela atual ainda não o tem. Timestamps `timestamptz` (padrão do schema, [schema.ts](../../../apps/api/src/db/schema.ts)).
 
-### security_incidents
+### security_incidents (planejada; hoje só existe `security_incident`)
 
 | Coluna | Tipo | Nulo | PII | Nota |
 | --- | --- | --- | --- | --- |
@@ -127,7 +127,7 @@ Parcial. Existe `security_incident` (`apps/api/src/db/schema.ts:634`, migration 
 
 Transições: `radicado` → `en_investigacion` → `en_tramite` (com autoridade ou interno) → `cerrado` → `archivado`. `cerrado` exige `closure_fields` completos para `critical` (RN-07). Transição inválida: 409 `invalid_transition`.
 
-### security_incident_events (append-only)
+### security_incident_events (planejada, append-only)
 
 | Coluna | Tipo | Nulo | PII | Nota |
 | --- | --- | --- | --- | --- |
@@ -177,30 +177,30 @@ Checkpoints gravados offline usam a cola idempotente da PWA (debate-cso Rodada 2
 | contacts | jsonb | não | Sem número de contato hard-coded no código |
 | version | int | não | |
 
-Dado de país (nunca código): `jurisdiction_rule` com `country_code`, `rule_key`, `value`, `source`, `version`, `valid_from`. Exemplos de chave: `incident_metadata_retention_days`, `cctv_clip_retention_days`, `contact_hours_start`.
+Dado de país (nunca código): `jurisdiction_rule` com `country_code`, `rule_key`, `rule_value`, `source_ref`, `valid_from` (colunas reais em `0003_m1_directorio_e0.sql`). `value`, `source` e `version` são nomes do spec, não existem no migration: `[PENDENTE] (motivo: colunas do spec diferem de 0003)`. Exemplos de chave: `incident_metadata_retention_days`, `cctv_clip_retention_days`, `contact_hours_start`.
 
 ### Estado real no repo (evidência)
 
 | Item | Path:line | Evidência |
 | --- | --- | --- |
-| Tipo `SecurityIncident` | [store.ts](../../../apps/api/src/modules/operations/store.ts) L67 | kind 4 valores; status 5 valores; sem `country_code` |
-| Dado inicial inc-001 | `seedOperationsFixtures` (`store.ts:381`) | `en_investigacion`, `DEV_COPROPERTY_A` (semente de desenvolvimento) |
-| Listagem por tenant | `listSecurityIncidents` (`store.ts:334`) | leitura de `security_incident` sob RLS |
-| Criação persistida | `createSecurityIncident` (`store.ts:342`) | estado `radicado` (`store.ts:354`) |
-| Reset de dados de desenvolvimento | `resetOperationsFixtures` (`store.ts:477`) | apaga e semeia a copropiedade de desenvolvimento |
-| Schema contratos | [security.ts](../../../packages/contracts/src/security.ts) L3–21 | `securityIncidentSchema`, lista `{ items }`; sem schema de criação |
+| Tipo `SecurityIncident` | [store.ts](../../../apps/api/src/modules/operations/store.ts) (`SecurityIncident`) | kind 4 valores; status 5 valores; sem `country_code` |
+| Dado inicial inc-001 | `seedOperationsFixtures` (`store.ts`) | `en_investigacion`, `DEV_COPROPERTY_A` (semente de desenvolvimento) |
+| Listagem por tenant | `listSecurityIncidents` (`store.ts`) | leitura de `security_incident` sob RLS |
+| Criação persistida | `createSecurityIncident` (`store.ts`) | estado `radicado` (`store.ts`) |
+| Reset de dados de desenvolvimento | `resetOperationsFixtures` (`store.ts`) | apaga e semeia a copropiedade de desenvolvimento |
+| Schema contratos | [security.ts](../../../packages/contracts/src/security.ts) (`securityIncidentSchema`) | `securityIncidentSchema`, lista `{ items }`; sem schema de criação |
 | Migrations | `apps/api/db/migrations/0013_operations_tenant_tables.sql` | `security_incident` e sequence `security_incident_id_seq` |
 
 ## 6. API
 
-Existente (fixture, [app.ts](../../../apps/api/src/app.ts) L168–172; listagem em L93):
+Existente (fixture, rotas `GET|POST /v1/security/incidents` em [app.ts](../../../apps/api/src/app.ts): mapa de rotas e registro dos handlers):
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros |
 | --- | --- | --- | --- | --- | --- |
-| GET | `/v1/security/incidents` | `admin_ph`, `porteria`, `staff`, `presidente_consejo`, `consejero` ([handlers.ts](../../../apps/api/src/modules/operations/handlers.ts) L286–292) | — | `200 { items: SecurityIncident[] }` (L297) | 403 `forbiddenRole` (L294) |
+| GET | `/v1/security/incidents` | `admin_ph`, `porteria`, `staff`, `presidente_consejo`, `consejero` ([handlers.ts](../../../apps/api/src/modules/operations/handlers.ts), `handleListSecurityIncidents`) | — | `200 { items: SecurityIncident[] }` | 403 `forbiddenRole` |
 | POST | `/v1/security/incidents` | `admin_ph`, `porteria`, `staff` (L306) | `{ kind?, severity?, summary }` | `201 { incident }` (L352) | 400 `invalid_json` (L319–322); 400 `invalid_summary` (L326–333); 403 `forbiddenRole` (L308) |
 
-Notas da API existente: `kind` e `severity` inválidos caem em `novedad` (L336–340) e `medium` (L341–345) em vez de devolver 400. Pela regra de D-4, isso deve mudar. Os erros usam formato `{ error, message }` sem o padrão de código de erro de `tenant/errors.ts` (ver D-4).
+Notas da API existente: `kind` e `severity` inválidos devolvem 400 `invalid_kind` e `invalid_severity` (`handleCreateSecurityIncident`), sem fallback para `novedad` ou `medium`. Kinds válidos: `novedad`, `incidente`, `hallazgo`, `entrega_turno`; severidades: `low`, `medium`, `high`, `critical`. Os erros usam `{ error, message }` (`errorResponse`, `tenant/errors.ts` L142); o formato `{ error: { code, message_es_co } }` de M8 não existe no código: `[PENDENTE] (motivo: formato de M8 não confirmado no código)`.
 
 Planejado (não existe no código):
 
@@ -238,7 +238,7 @@ Os eventos de M12 entram via adaptador ([ADR-004](../../architecture/adr/ADR-004
 
 ## 8. NFR
 
-Específico CO (em `jurisdiction_rule` e `country_pack`, não no código):
+Específico CO (em `jurisdiction_rule` e `country_pack`, não no código). `[PENDENTE] (motivo: country_pack não existe no código)`:
 - Retenção de incidentes, fotos de visitante, clips e logs de CCTV: `[PENDENTE-ASESOR]` (Q-2, D-7). A proposta de 60 dias do debate CSO não é fonte jurídica.
 - Habeas data (Ley 1581): texto de autorização, finalidade e derechos ARCO para dados de visitante e de CCTV: `[PENDENTE-ASESOR]` (Q-4; [debate-legal.md](../../programa/debates/debate-legal.md) L86).
 - Horário de contato para avisos de crise (Ley 2300): G-LEGAL-COMMS-HORARIO (Q-3).
@@ -264,22 +264,22 @@ Evidência (path:line), sem presumir a existência de nada fora da lista:
 
 | Item | Path:line | Estado |
 | --- | --- | --- |
-| Rotas GET/POST | [app.ts](../../../apps/api/src/app.ts) L168–172 | Existe, fixture |
-| Lista de rotas | app.ts L93 | Existe |
-| Handler lista | [handlers.ts](../../../apps/api/src/modules/operations/handlers.ts) L280–298 | Existe; papéis L286–292 |
-| Handler criação | handlers.ts L300–353 | Existe; 201 em L352 |
-| Validação `summary` ≥ 5 | handlers.ts L325–334 | Existe |
-| Papéis reais | [roles.ts](../../../apps/api/src/auth/roles.ts) L6–20 | Sem `vigilancia`, `supervisor_seguridad`, `coordinador_seguridad` |
-| Persistência parcial | `store.ts:67`, `:334`, `:342`; `schema.ts:634` | Existe, em Postgres com RLS |
+| Rotas GET/POST | [app.ts](../../../apps/api/src/app.ts) (`/v1/security/incidents`) | Existe, fixture |
+| Lista de rotas | app.ts (`securityIncidents`) | Existe |
+| Handler lista | [handlers.ts](../../../apps/api/src/modules/operations/handlers.ts) (`handleListSecurityIncidents`) | Existe; papéis no array `allowed` |
+| Handler criação | handlers.ts (`handleCreateSecurityIncident`) | Existe; 201 na resposta |
+| Validação `summary` ≥ 5 | handlers.ts (`handleCreateSecurityIncident`) | Existe |
+| Papéis reais | [roles.ts](../../../apps/api/src/auth/roles.ts) (`Role`) | Sem `vigilancia`, `supervisor_seguridad`, `coordinador_seguridad` |
+| Persistência parcial | `store.ts` (`createSecurityIncident`, `listSecurityIncidents`); `schema.ts` (`securityIncident`) | Existe, em Postgres com RLS |
 | Schema | [security.ts](../../../packages/contracts/src/security.ts) L3–21 | Existe, só leitura |
-| Teste E2E de criação | [e2-operations-slice.test.ts](../../../apps/api/src/modules/e2-operations-slice.test.ts) L98–115 | Existe (porteria cria, espera 201) |
+| Teste E2E de criação | [e2-operations-slice.test.ts](../../../apps/api/src/modules/e2-operations-slice.test.ts) (caso `POST /v1/security/incidents`) | Existe (porteria cria, espera 201) |
 | Frontend | [PorteriaPage.tsx](../../../apps/web/src/features/porteria/pages/PorteriaPage.tsx) | Existe; sem rondas, pânico ou KPI |
 | Cliente API | [operations.ts](../../../apps/web/src/api/operations.ts) L44–54 | Existe |
 | Textos | [es-CO.ts](../../../apps/web/src/locales/es-CO.ts) L93–95 | "Seguridad e incidentes (M21)" |
-| Tabela de incidentes | `apps/api/db/migrations/` | Não existe |
+| Tabela de incidentes | `apps/api/db/migrations/0013_operations_tenant_tables.sql`; `schema.ts` (`securityIncident`) | Existe (`security_incident`) |
 | Pânico, rondas, CCTV, planes de emergencia | `apps/` e `packages/` (grep "panic", "patrol", "checkpoint", "cctv", "emergency") | Não existem |
 
-Conflito: o teste E2E (e2-operations-slice.test.ts L98–115) cobre só a criação por `porteria`. Não há teste de RBAC para `presidente_consejo` ou `consejero` na leitura.
+Conflito: o teste E2E (caso `POST /v1/security/incidents` em e2-operations-slice.test.ts) cobre só a criação por `porteria`. Não há teste de RBAC para `presidente_consejo` ou `consejero` na leitura.
 
 ## 10. Testes
 
@@ -291,7 +291,7 @@ Planejados. Cada teste falha com um defeito plausível.
 | T-2 | US-2, RN-05, RN-06 | Pânico com a mesma `Idempotency-Key` duas vezes gera um incidente `critical` | Retry offline cria duplicado |
 | T-3 | US-3, RN-07 | Fechar `critical` sem `responsible_id` retorna 422 `closure_fields_missing` | Fechamento sem campos obrigatórios |
 | T-4 | RN-01 | `vigilancia` tenta `PATCH` para `cerrado`: 403 | Escalada de papel |
-| T-5 | US-7, RN-09 | `consejero` lê resumo sem `summary` bruto | Vazamento de PII em listagem (handlers.ts L297 devolve linha completa hoje) |
+| T-5 | US-7, RN-09 | `consejero` lê resumo sem `summary` bruto | Vazamento de PII em listagem (`handleListSecurityIncidents` devolve a linha completa hoje) |
 | T-6 | US-6, RN-10 | Gerar `view-link` grava `cctv_view_logs` | Reprodução sem log (abuso interno) |
 | T-7 | US-4, RN-08 | Ronda cruza meia-noite em `America/Bogota` e gera `patrol.missed` no horário certo | Cálculo em UTC |
 | T-8 | RN-14 | Criar copropiedad com `country_code = 'BR'` é rejeitada | Guarda de país (D-O1; antes D-J3) |
@@ -331,7 +331,7 @@ Decisões pendentes (D-n):
 | D-5 | Fase: catálogo L58 "P1 slice"; produto L217 "E5 ext. (API incidentes + pánico MVP)"; produto L96–100 "E1 doc / E2"; crítico R48 "Slice E2 dev M7/M11/M21" | CEO | `pendente CEO` |
 | D-6 | Metas KPI-S1 a KPI-S6 são piloto e não validadas (produto L83–90) | CSO + COO | `pendente CSO` |
 | D-7 | Retenção de metadados de incidente (proposta 60 dias), fotos de visitante, clips CCTV | Asesor CO + CSO | `pendente asesor` (`[PENDENTE-ASESOR]`) |
-| D-8 | Consejo (`presidente_consejo`, `consejero`) lê incidentes hoje (handlers L290–291); produto L179 diz "vigilante solo su turno". Definir visão do consejo e redação de PII | CSO + Legal | `pendente CSO` |
+| D-8 | Consejo (`presidente_consejo`, `consejero`) lê incidentes hoje (`handleListSecurityIncidents`, array `allowed`); produto L179 diz "vigilante solo su turno". Definir visão do consejo e redação de PII | CSO + Legal | `pendente CSO` |
 | D-9 | Estado de G-LEGAL-MKT e G-HW-OEM diverge entre `en progreso` e `abierto` em [critico-consolidado.md](../../programa/critico-consolidado.md) | CEO (registro de gates) | `pendente CEO` |
 | D-10 | Pânico: residente pode disparar? Rate limit por usuário e copropiedad; confirmação obrigatória (produto L146 "opcional residente") | CSO + CTO | `pendente CSO` |
 | D-11 | Status de [debate-cso.md](../../programa/debates/debate-cso.md): índice diz `accepted (CEO)`, front matter diz `status: draft` | CEO | `pendente CEO` |
@@ -354,7 +354,7 @@ Objeções (C-n):
 | C-3 | `domestic` e `medical` sem minimização conflitam com Ley 1581 | Idem | Campos de texto minimizados; RN-09; D-8 |
 | C-4 | Bookmark de CCTV sem log de quem viu permite abuso interno | [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 4 | RN-10; T-6 |
 | C-5 | Biometría facial sem DPIA expõe o administrador e o SaaS | Idem | RN-12; G-DPA-BIO |
-| C-6 | RLS do vigilante só no turno; consejo lê tudo | [modulo-seguridad-conjunto.md](../../product/modulo-seguridad-conjunto.md) L179; handlers L290–291 | D-8; T-5 |
+| C-6 | RLS do vigilante só no turno; consejo lê tudo | [modulo-seguridad-conjunto.md](../../product/modulo-seguridad-conjunto.md) L179; `handleListSecurityIncidents` | D-8; T-5 |
 | C-7 | Colisão M21–M26 persiste até o CEO renumerar; risco de implementação prematura | [debate-cso.md](../../programa/debates/debate-cso.md) Rodada 6 | D-1; bloqueio de status |
 
 ## 12. Perguntas abertas

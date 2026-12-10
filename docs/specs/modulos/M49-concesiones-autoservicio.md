@@ -49,7 +49,7 @@ Gates próprios de M49: nenhum. Catálogo sem gate (conflito de fonte registrado
 
 ## 3. Atores e permissões
 
-Papéis reais: `apps/api/src/auth/roles.ts:6-19` (`admin_ph`, `director`, `accountant`, `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`, `revisor_fiscal`, `porteria`, `staff`, `residente`, `copropietario`, `platform_operator`). Não existe papel de concesiones. A operadora é ator externo sem login no núcleo (D-11).
+Papéis reais: `Role` em `apps/api/src/auth/roles.ts` (`admin_ph`, `director`, `accountant`, `presidente_consejo`, `consejero`, `tesorero_consejo`, `secretario_consejo`, `revisor_fiscal`, `porteria`, `staff`, `residente`, `copropietario`, `platform_operator`). Não existe papel de concesiones. A operadora é ator externo sem login no núcleo (D-11).
 
 | Ação | admin_ph | director | accountant | consejo (presidente, tesorero, secretario, consejero) | revisor_fiscal | residente / copropietario | operadora (externa) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -63,7 +63,7 @@ Papéis reais: `apps/api/src/auth/roles.ts:6-19` (`admin_ph`, `director`, `accou
 | Ver liquidaciones y destino de receita | ✔ | ✔ | ✔ | ✔ (tesorero; lectura) | ✔ (lectura) | ✖ | ✖ |
 | Ver oferta de concesiones | ✔ | ✔ | ✔ | ✔ | ✔ | ✖ hasta D-7 | ✖ |
 
-Regra de segregação: quem carrega relatório (admin_ph, director) não aprova; quem aprova liquidação é o accountant. Nenhum papel carrega e aprova o mesmo relatório (RN-4; T-8).
+Regra de segregação: quem carrega relatório (admin_ph, director) não aprova; quem aprova liquidação é o accountant. Nenhum papel carrega e aprova o mesmo relatório (RN-4; T-4).
 Nota: `director` = director de administradora. `platform_operator` não lê dados de tenant.
 
 ## 4. Histórias e regras
@@ -173,12 +173,12 @@ Regra por país, não constante: canon, porcentaje, arredondamento, retención, 
 ## 9. Estado real no repo
 
 Verificado com grep em `apps/api/src`, `apps/web/src`, `packages/contracts/src`, `apps/api/db/migrations` (termos: concesi, autoservicio, vending, locker, lavander, parqueadero, laundry, concession):
-- Tabelas: `apps/api/src/db/schema.ts` (`managementCompanies`), `:29` (`coproperties`), `:50` (`memberships`). Nenhuma tabela de concesiones, espacios, relatórios o liquidaciones. Migrations `0000_better_auth_core.sql` e `0001_tenant_rls.sql` sem concesiones.
-- Rotas: `apps/api/src/app.ts:150-151` (`GET /v1/parcels/pending`, M4). Nenhuma `/v1/concessions` ni `/v1/sales-reports`.
+- Tabelas: `apps/api/src/db/schema.ts` (`managementCompanies`, `coproperties`, `memberships`). Nenhuma tabela de concesiones, espacios, relatórios o liquidaciones. Migrations `0000_better_auth_core.sql` e `0001_tenant_rls.sql` sem concesiones.
+- Rotas: `apps/api/src/app.ts` (`GET /v1/parcels/pending`, M4). Nenhuma `/v1/concessions` ni `/v1/sales-reports`.
 - Contratos: `packages/contracts/src/` sin esquema de concesiones.
-- Fixture: `apps/api/src/modules/domain/dev-fixtures.ts` contiene texto "Intento ingreso sin autorización parqueadero" (evento de acceso); no es entidad de M49.
-- RLS: `apps/api/src/tenant/rls.ts:20-29` (`withUserContext`), `:31-` (`withTenantContext`, `coproperty_id`).
-- Papéis: `apps/api/src/auth/roles.ts:6-19`; sin papel de concesiones.
+- Evento de acesso: `apps/api/src/modules/operations/store.ts` contém o texto "Intento ingreso sin autorización parqueadero"; não é entidade de M49.
+- RLS: `apps/api/src/tenant/rls.ts` (`withUserContext`, `withTenantContext`, `coproperty_id`).
+- Papéis: `apps/api/src/auth/roles.ts` (`Role`); sem papel de concesiones.
 - Web: nenhuma tela de concesiones en `apps/web/src`.
 
 Conclusão: `spec-only`.
@@ -234,7 +234,7 @@ Decisões:
 - D-8: Regra de arredondamento e recusa de liquidação com fracción. Fonte: proposta de engenharia (RN-6). Estado: `pendente CFO` + revisor fiscal. Dono: CFO.
 - D-9: Carga manual vs adaptador MCP por operadora (`packages/mcp-adapters/<provider-id>/`, ADR-017). Fonte: [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) §5. Estado: `pendente CTO` + CEO.
 - D-10: Exigência de seguro de responsabilidad civil de la operadora e mínimos (RN-10). Fonte: [M26](M26-seguros.md) (RN-7, RN-8; Q-2). Estado: `pendente asesor` + CCS.
-- D-11: Operadora como ator externo sem login no núcleo; acesso por carga manual ou adaptador conforme D-9. Fonte: `roles.ts:6-19` sem papel de operadora. Estado: `pendente CTO` + CSO.
+- D-11: Operadora como ator externo sem login no núcleo; acesso por carga manual ou adaptador conforme D-9. Fonte: `Role` em `apps/api/src/auth/roles.ts` sem papel de operadora. Estado: `pendente CTO` + CSO.
 - D-12: Gate G-SCOPE com três estados em `critico-consolidado.md` (`:38`, `:91`, `:126`) e catálogo sem gate para M49. Estado: `pendente CEO` + CPO. Dono: CEO.
 - D-13: Factura electrónica da venda e causação tributária da concessão (operadora e M13; RN-7; Q-7). Fonte: RN-7; G-FISC (`critico-consolidado.md:31`). Estado: `pendente CFO` + revisor fiscal. Dono: CFO.
 - D-14: Brasil fora do sistema (D-O1); nenhum campo ou regra BR. Fonte: decisão do dono D-O1 (2026-12-09). Estado: `aceita`. Dono: CEO.
