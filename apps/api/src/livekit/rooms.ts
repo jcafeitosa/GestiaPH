@@ -26,16 +26,21 @@ export type RoomGrant = {
 
 /**
  * Minimum grant per copropiedad role for a room kind. A role absent from the map gets no grant.
- * Slice 1 enables only `intercom`, and only for the caller side (portería and administration).
+ * `intercom`: caller side (portería, staff, admin_ph) and callee side (residente, copropietario). The callee
+ * path needs an active unit membership, which the handler checks; the grant alone does not open a room.
  * Other kinds stay unassigned until M10/M46 and M5 decide their rules (M65 §8, D-LK-3).
  */
 const INTERCOM_CALLER: RoomGrant = { canPublish: true, canSubscribe: true, canPublishData: false, roomAdmin: false };
+/** Callee side: the resident answers and talks. The handler also requires an active unit membership (M65 §2). */
+const INTERCOM_CALLEE: RoomGrant = { canPublish: true, canSubscribe: true, canPublishData: false, roomAdmin: false };
 
 const GRANTS: Partial<Record<RoomKind, Partial<Record<string, RoomGrant>>>> = {
   intercom: {
     porteria: INTERCOM_CALLER,
     staff: INTERCOM_CALLER,
     admin_ph: INTERCOM_CALLER,
+    residente: INTERCOM_CALLEE,
+    copropietario: INTERCOM_CALLEE,
   },
 };
 
