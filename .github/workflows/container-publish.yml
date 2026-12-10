@@ -32,6 +32,11 @@ on:
         description: "Existing release tag to publish (e.g. v1.2.3)."
         required: true
         type: string
+      dry_run:
+        description: "Build, push the candidate and scan only; do not promote release tags or sign."
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -42,7 +47,6 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}/gestiaph
 
 jobs:
   publish:
@@ -52,6 +56,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write # cosign keyless (OIDC), no secret needed
     strategy:
       fail-fast: true
       matrix:
@@ -62,8 +67,9 @@ jobs:
             dockerfile: apps/web/Dockerfile
     env:
       TAG: ${{ inputs.tag }}
-      IMAGE: ${{ env.IMAGE_PREFIX }}-${{ matrix.name }}
-      CANDIDATE: ${{ env.IMAGE_PREFIX }}-${{ matrix.name }}:candidate-${{ github.sha }}
+      # The `env` context is not available in job-level env, so spell the prefix out.
+      IMAGE: ghcr.io/${{ github.repository_owner }}/gestiaph-${{ matrix.name }}
+      CANDIDATE: ghcr.io/${{ github.repository_owner }}/gestiaph-${{ matrix.name }}:candidate-${{ github.sha }}
     steps:
       - name: Validate tag
         run: |
@@ -74,8 +80,10 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.sha }}
+          ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -118,6 +126,7 @@ jobs:
           exit-code: "1"
 
       - name: Promote candidate to release tags
+        if: ${{ !inputs.dry_run }}
         env:
           TAGS: ${{ steps.meta.outputs.tags }}
         run: |
@@ -128,3 +137,11 @@ jobs:
           docker buildx imagetools create "${args[@]}" "$CANDIDATE"
           first_tag="$(head -n 1 <<< "$TAGS")"
           docker buildx imagetools inspect "$first_tag"
+
+      - name: Sign released image by digest (cosign keyless)
+        if: ${{ !inputs.dry_run }}
+        run: |
+          digest="$(docker buildx imagetools inspect "$CANDIDATE" --format '{{json .Manifest}}' | jq -r .digest)"
+          echo "Signing $IMAGE@$digest"
+          cosign sign --yes "$IMAGE@$digest"
+          echo "Verify with: cosign verify $IMAGE@$digest --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity-regexp '^https://github.com/${{ github.repository }}/.github/workflows/'"
