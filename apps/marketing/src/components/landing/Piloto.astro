@@ -14,10 +14,10 @@ const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-
 // [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] G-LEGAL-MKT: this section describes the pilot terms only.
 // It shows no prices or commercial figures; the CTA leads to a pilot request, never to a sign-up form.
 const terms = [
-  { title: "60 días sin costo", desc: "El piloto dura 60 días y no tiene costo para su copropiedad." },
+  { title: "60 días sin costo", desc: "El piloto dura 60 días y no tiene costo para las copropiedades que participen." },
   { title: "Grupo limitado", desc: "Lo iniciamos con un grupo limitado de copropiedades, para acompañar cada una de cerca." },
   { title: "Condiciones por escrito", desc: "Las condiciones de conversión se definen por escrito antes de empezar." },
-  { title: "Propuesta a la medida", desc: "Si el piloto convence, la propuesta se ajusta al tamaño de su portafolio." },
+  { title: "Propuesta a la medida", desc: "Al terminar, conversamos una propuesta ajustada al tamaño de su portafolio." },
 ];
 ---
 
@@ -44,13 +44,15 @@ const terms = [
     </ul>
 
     <div class="reveal mt-10 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
-      <a
-        class={cn(buttonVariants({ size: "lg" }), "h-11 transition-transform active:scale-[0.98]", focusRing)}
-        href={pilot}
-      >
-        Solicitar piloto
-        <Icon d={arrowPath} />
-      </a>
+      {pilot !== "#piloto" && (
+        <a
+          class={cn(buttonVariants({ size: "lg" }), "h-11 transition-transform active:scale-[0.98]", focusRing)}
+          href={pilot}
+        >
+          Solicitar piloto
+          <Icon d={arrowPath} />
+        </a>
+      )}
       <p class="text-sm text-muted-foreground">Se define en reunión según el tamaño de su portafolio.</p>
     </div>
   </div>

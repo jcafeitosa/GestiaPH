@@ -36,7 +36,7 @@ const appLink = (path: string, campaign: string) => {
 const abs = (path: string) => (Astro.site ? new URL(path, Astro.site).href : path);
 const siteTitle = "GestiaPH: software para administradoras en Colombia";
 const description =
-  "Portería, PQRS con radicado, comunicaciones y trazabilidad para administradoras con uno o varios conjuntos en Colombia. Un acceso, varios conjuntos.";
+  "Portería, PQRS con radicado, reservas y registro de accesos para administradoras con uno o varios conjuntos en Colombia. Un acceso, varios conjuntos.";
 
 const nav = [
   { href: "#como", label: "Cómo funciona" },
@@ -67,9 +67,9 @@ const modules = [
   { name: "Reservas", tag: "Espacios", desc: "Zonas comunes con hora de inicio, hora de fin y número de personas.", icon: "M5 6h14v14H5zM5 10h14M9 4v4M15 4v4" },
   { name: "PQRS con radicado", tag: "Atención", desc: "Cada solicitud recibe un número de radicado, con asunto, estado y seguimiento hasta el cierre.", icon: "M6 4h9l3 3v13H6zM9 11h6M9 15h6" },
   { name: "Aprobaciones del consejo", tag: "Gobierno", desc: "Registro de votos por aprobación del consejo (no determina la validez de decisiones ni de asambleas).", icon: "M5 12l4 4 10-10" },
-  { name: "Mantenimiento", tag: "Operación", desc: "Tareas de mantenimiento con estado, prioridad y responsable.", icon: "M14 6l4 4-8 8H6v-4zM12 8l4 4" },
+  { name: "Mantenimiento", tag: "Operación", desc: "Tareas de mantenimiento con estado y responsable.", icon: "M14 6l4 4-8 8H6v-4zM12 8l4 4" },
   { name: "Servicio al cliente", tag: "Atención", desc: "Consulta de casos de servicio al cliente con asunto y estado.", icon: "M5 6h14v9H9l-4 4z" },
-  { name: "Calendario de obligaciones", tag: "Gobierno", desc: "Vencimientos por área que registra la administración. No calcula plazos legales.", icon: "M5 6h14v14H5zM5 10h14M9 14h2M13 14h2M9 17h2" },
+  { name: "Calendario de obligaciones", tag: "Gobierno", desc: "Consulta de vencimientos por área. No calcula plazos legales.", icon: "M5 6h14v14H5zM5 10h14M9 14h2M13 14h2M9 17h2" },
 ];
 
 const profiles = [
@@ -132,7 +132,7 @@ const trust = [
 ];
 
 const limits = [
-  { title: "No calcula plazos legales", desc: "Registra las fechas que informa la administración. No las determina." },
+  { title: "No calcula plazos legales", desc: "Muestra las fechas cargadas. No las determina." },
   { title: "No reemplaza a sus asesores", desc: "Las decisiones contables y jurídicas siguen en manos de sus asesores." },
   { title: "No procesa pagos en línea", desc: "El recaudo en línea no está disponible en esta versión." },
   { title: "No hace el cierre contable", desc: "El cierre mensual y la conciliación bancaria todavía no están disponibles." },
@@ -145,7 +145,7 @@ const faqs = [
   { q: "¿Necesito instalar algo?", a: "No. GestiaPH se usa desde el navegador." },
   { q: "¿Cómo se separan los datos de cada copropiedad?", a: "Cada copropiedad tiene su propio espacio de datos. La separación se aplica en la base de datos y se verifica con pruebas automáticas." },
   { q: "¿Qué ve cada persona?", a: "Lo que su rol permite. La administración asigna los roles: portería no ve lo mismo que el consejo ni que un residente." },
-  { q: "¿Calcula los plazos legales?", a: "No. El sistema registra las fechas que informa la administración." },
+  { q: "¿Calcula los plazos legales?", a: "No. El sistema muestra las fechas cargadas; no las determina." },
   { q: "¿Reemplaza a mi contador o a mi abogado?", a: "No. Las decisiones contables y jurídicas siguen en manos de sus asesores." },
 ];
 ---
