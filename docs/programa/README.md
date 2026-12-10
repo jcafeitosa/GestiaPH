@@ -103,3 +103,7 @@ mandato: doc-only — sin apps/ ni código
 **Siguiente humano:** cerrar acta G-FISC **o** esperar dispatch CEO Wompi con CTO (`ceo-orquestracao.md` ítem 2 en main).
 
 **Agente CFO:** parado; no RFP completo ni edits salvo dispatch CEO.
+
+- [Resoluções jurídicas provisórias (2026-12-10)](resolucoes-juridicas-provisorias-2026-12-10.md): decisões jurídicas provisórias, pendentes de revisão jurídica.
+- [Resoluções jurídicas provisórias: gravações LiveKit e PA-109 (2026-12-10)](resolucoes-juridicas-livekit-2026-12-10.md): gravação de assembleias, citofonía e rádio; PA-109; pendentes de revisão jurídica.
+- [Resoluções jurídicas provisórias: retenção, direitos do titular e receita de bens comuns (2026-12-10)](resolucoes-juridicas-retencao-2026-12-10.md): M3, M4, M5, M16, M29, M34 e M50; pendentes de revisão jurídica.

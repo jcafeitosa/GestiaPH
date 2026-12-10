@@ -9,17 +9,23 @@
     "test": "bun test",
     "seed": "bun src/db/seed.ts",
     "db:migrate": "bun src/db/migrate.ts",
+    "db:check-snapshots": "DATABASE_URL=postgres://check:check@localhost:5432/check drizzle-kit check",
     "lint": "biome lint ./src",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "openapi:generate": "NODE_ENV=test bun --preload ./test/preload.ts src/openapi/cli.ts",
+    "openapi:check": "NODE_ENV=test bun --preload ./test/preload.ts src/openapi/cli.ts --check"
   },
   "dependencies": {
-    "@gestiaph/contracts": "file:../../packages/contracts",
     "@elysiajs/cors": "^1.4.3",
     "@elysiajs/openapi": "^1.4.17",
+    "@gestiaph/contracts": "file:../../packages/contracts",
     "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
     "elysia": "^1.4.32",
-    "nodemailer": "^10.6.5"
+    "livekit-server-sdk": "2.20.2",
+    "nodemailer": "^10.6.5",
+    "web-push": "4.0.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

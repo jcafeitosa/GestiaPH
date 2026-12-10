@@ -1,0 +1,154 @@
+// M60 billing against Postgres: RBAC, idempotency, immutability, MRR. Gated on TEST_DATABASE_URL.
+import { beforeAll, describe, expect, test } from "bun:test";
+import { sql } from "drizzle-orm";
+import { createApp } from "../../app.ts";
+import { db } from "../../db/client.ts";
+import { platformRoleGrants, user } from "../../db/schema.ts";
+
+const enabled = Boolean(process.env.TEST_DATABASE_URL);
+
+describe.skipIf(!enabled)("M60 billing (Postgres)", () => {
+  const financeId = crypto.randomUUID();
+  const operatorId = crypto.randomUUID();
+  const supportId = crypto.randomUUID();
+  const accountId = crypto.randomUUID();
+  const app = createApp();
+
+  function call(path: string, userId: string, init: { method?: string; body?: unknown; key?: string } = {}): Promise<Response> {
+    const headers = new Headers({ "x-dev-user-id": userId });
+    if (init.body !== undefined) headers.set("content-type", "application/json");
+    if (init.key !== undefined) headers.set("idempotency-key", init.key);
+    return Promise.resolve(
+      app.handle(new Request(`http://localhost${path}`, { method: init.method ?? "GET", headers, body: init.body === undefined ? undefined : JSON.stringify(init.body) })),
+    );
+  }
+
+  // Per-run period and keys: the test database is not reset between runs, so every run uses fresh values.
+  const RUN = crypto.randomUUID().slice(0, 8);
+  const PERIOD = `${2040 + Math.floor(Math.random() * 50)}-${String(1 + Math.floor(Math.random() * 11)).padStart(2, "0")}`;
+  const PERIOD_NEXT = `${PERIOD.slice(0, 4)}-${String(Number(PERIOD.slice(5)) === 12 ? 1 : Number(PERIOD.slice(5)) + 1).padStart(2, "0")}`;
+
+  beforeAll(async () => {
+    const now = new Date();
+    const mk = (id: string) => ({ id, name: "Prueba L0", email: `${id}@test.local`, emailVerified: true, twoFactorEnabled: true, createdAt: now, updatedAt: now });
+    await db.insert(user).values([mk(financeId), mk(operatorId), mk(supportId)]);
+    await db.insert(platformRoleGrants).values([
+      { userId: financeId, role: "platform_finance" },
+      { userId: operatorId, role: "platform_operator" },
+      { userId: supportId, role: "platform_support" },
+    ]);
+    // Seed the client account as the operator, since platform_client_account insert is operator-only.
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
+      await tx.execute(sql`
+        insert into platform_client_account (id, kind, ref_id, plan_code, country_code)
+        values (${accountId}, 'coproperty', ${crypto.randomUUID()}, 'basic', 'CO')
+      `);
+    });
+  });
+
+  test("only platform_finance issues invoices", async () => {
+    const body = { account_id: accountId, period: PERIOD };
+    expect((await call("/v1/platform/finance/invoices", operatorId, { method: "POST", body, key: `op-${RUN}-000001` })).status).toBe(403);
+    expect((await call("/v1/platform/finance/invoices", supportId, { method: "POST", body, key: `sp-${RUN}-000001` })).status).toBe(403);
+  });
+
+  test("a POST without Idempotency-Key is refused", async () => {
+    const res = await call("/v1/platform/finance/invoices", financeId, { method: "POST", body: { account_id: accountId, period: PERIOD } });
+    expect(res.status).toBe(400);
+  });
+
+  test("resident or card fields are refused with 422 (RN-4)", async () => {
+    const res = await call("/v1/platform/finance/invoices", financeId, {
+      method: "POST",
+      body: { account_id: accountId, period: PERIOD, card_number: "4111111111111111" },
+      key: `fin-${RUN}-resident`,
+    });
+    expect(res.status).toBe(422);
+  });
+
+  test("issues an invoice: 201, total = subtotal + tax, one line", async () => {
+    const res = await call("/v1/platform/finance/invoices", financeId, {
+      method: "POST",
+      body: { account_id: accountId, period: PERIOD },
+      key: `fin-${RUN}-issue-01`,
+    });
+    expect(res.status).toBe(201);
+    const { invoice } = (await res.json()) as { invoice: { total_cents: number; subtotal_cents: number; tax_cents: number; number: string } };
+    expect(invoice.total_cents).toBe(invoice.subtotal_cents + invoice.tax_cents);
+    expect(invoice.number.startsWith(`GPH-${PERIOD.replace("-", "")}-`)).toBe(true);
+  });
+
+  test("same key and same request replays the stored invoice without a second row", async () => {
+    const res = await call("/v1/platform/finance/invoices", financeId, {
+      method: "POST",
+      body: { account_id: accountId, period: PERIOD },
+      key: `fin-${RUN}-issue-01`,
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { replayed: boolean };
+    expect(body.replayed).toBe(true);
+  });
+
+  test("same key with another request is 409; a second invoice for the period is 409", async () => {
+    const other = await call("/v1/platform/finance/invoices", financeId, {
+      method: "POST",
+      body: { account_id: accountId, period: PERIOD_NEXT },
+      key: `fin-${RUN}-issue-01`,
+    });
+    expect(other.status).toBe(409);
+    const dup = await call("/v1/platform/finance/invoices", financeId, {
+      method: "POST",
+      body: { account_id: accountId, period: PERIOD },
+      key: `fin-${RUN}-issue-02`,
+    });
+    expect(dup.status).toBe(409);
+  });
+
+  test("invoices are immutable: UPDATE and DELETE raise for the owner too", async () => {
+    const update = async () => {
+      await db.execute(sql`update platform_invoice set total_cents = 1`);
+    };
+    const remove = async () => {
+      await db.execute(sql`delete from platform_invoice`);
+    };
+    await expect(update()).rejects.toThrow();
+    await expect(remove()).rejects.toThrow();
+  });
+
+  test("list is visible to finance, operator and compliance, not to support", async () => {
+    expect((await call(`/v1/platform/finance/invoices?period=${PERIOD}`, operatorId)).status).toBe(200);
+    expect((await call("/v1/platform/finance/invoices", financeId)).status).toBe(200);
+    expect((await call("/v1/platform/finance/invoices", supportId)).status).toBe(403);
+  });
+
+  test("MRR sums the period by country and plan", async () => {
+    const res = await call(`/v1/platform/finance/mrr?period=${PERIOD}`, operatorId);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { net_cents: number; breakdown: { country_code: string; plan_code: string; net_cents: number }[] };
+    const co = body.breakdown.find((b) => b.country_code === "CO" && b.plan_code === "basic");
+    expect(co).toBeDefined();
+    expect(body.net_cents).toBeGreaterThan(0);
+    expect((await call("/v1/platform/finance/mrr?period=2031-13", financeId)).status).toBe(400);
+  });
+
+  test("a credit note needs a reason, is written once per invoice, and leaves the invoice unchanged", async () => {
+    const list = (await (await call(`/v1/platform/finance/invoices?period=${PERIOD}`, financeId)).json()) as { invoices: { id: string; total_cents: number }[] };
+    const invoice = list.invoices[0]!;
+    expect((await call("/v1/platform/finance/credit-notes", financeId, { method: "POST", body: { invoice_id: invoice.id, reason: "corta" }, key: `cn-${RUN}-000001` })).status).toBe(422);
+    const first = await call("/v1/platform/finance/credit-notes", financeId, {
+      method: "POST",
+      body: { invoice_id: invoice.id, reason: "error de facturación en el plan" },
+      key: `cn-${RUN}-000002`,
+    });
+    expect(first.status).toBe(201);
+    const again = await call("/v1/platform/finance/credit-notes", financeId, {
+      method: "POST",
+      body: { invoice_id: invoice.id, reason: "segunda nota para la misma fatura" },
+      key: `cn-${RUN}-000003`,
+    });
+    expect(again.status).toBe(409);
+    const mrr = (await (await call(`/v1/platform/finance/mrr?period=${PERIOD}`, financeId)).json()) as { breakdown: { credited_cents: number }[] };
+    expect(mrr.breakdown.some((b) => b.credited_cents === invoice.total_cents)).toBe(true);
+  });
+});

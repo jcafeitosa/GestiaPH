@@ -2,6 +2,7 @@
 // without contact data; consejo reads units, coefficients and person names of its own coproperty.
 // Writes stay admin_ph only. Role and coproperty denials run without a database; the field
 // projections run against Postgres and are skipped without TEST_DATABASE_URL.
+import { ownerTx } from "../../tenant/owner-write.ts";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { inArray } from "drizzle-orm";
 import { createApp } from "../../app.ts";
@@ -12,6 +13,7 @@ import {
   DEV_COPROPERTY_B,
   DEV_MANAGEMENT_COMPANY_ID,
   DEV_USER_ALPHA,
+  DEV_USER_DELTA,
   DEV_USER_ETA,
   DEV_USER_GAMMA,
   resetDevTenantStore,
@@ -47,21 +49,29 @@ function req(
   });
 }
 
-describe("M1 directorio writes stay admin_ph only (no database)", () => {
-  test("director cannot create a unit", async () => {
+describe("M1 directorio writes: admin_ph and director write units; staff and others are refused (no database)", () => {
+  test("porteria cannot create a unit", async () => {
     const res = await app.handle(
-      req("POST", "/v1/units", DEV_USER_ETA, { unit_code: "301", unit_type: "apartamento" }),
+      req("POST", "/v1/units", DEV_USER_DELTA, { unit_code: "301", unit_type: "apartamento" }),
     );
     expect(res.status).toBe(403);
     const body: unknown = await res.json();
     expect(body).toMatchObject({ error: "forbidden_role" });
   });
 
-  test("director cannot update a unit", async () => {
+  test("porteria cannot update a unit", async () => {
+    const res = await app.handle(
+      req("PATCH", `/v1/units/${crypto.randomUUID()}`, DEV_USER_DELTA, { floor: 3 }),
+    );
+    expect(res.status).toBe(403);
+  });
+
+  // Passes the role gate for director, so it needs the database behind the handler.
+  test.skipIf(!process.env.TEST_DATABASE_URL)("director passes the role gate on unit writes (CEO decision 2026-12-10)", async () => {
     const res = await app.handle(
       req("PATCH", `/v1/units/${crypto.randomUUID()}`, DEV_USER_ETA, { floor: 3 }),
     );
-    expect(res.status).toBe(403);
+    expect(res.status).not.toBe(403);
   });
 
   test("consejo cannot create a person", async () => {
@@ -116,14 +126,15 @@ describe.skipIf(!enabled)("M1 directorio reads by role (Postgres)", () => {
         countryCode: "CO",
       })
       .onConflictDoNothing();
-    await db.insert(units).values({
+    await ownerTx(DEV_COPROPERTY_A, (tx) => tx.insert(units).values({
       id: unitId,
       copropertyId: DEV_COPROPERTY_A,
       countryCode: "CO",
       unitCode: `dc2-${crypto.randomUUID()}`,
       unitType: "apartamento",
-    });
-    await db.insert(persons).values({
+      kindCode: "apartamento",
+    }));
+    await ownerTx(DEV_COPROPERTY_A, (tx) => tx.insert(persons).values({
       id: personId,
       copropertyId: DEV_COPROPERTY_A,
       countryCode: "CO",
@@ -132,7 +143,7 @@ describe.skipIf(!enabled)("M1 directorio reads by role (Postgres)", () => {
       fullName: personName,
       email: "dc2@example.co",
       phone: "+573001112233",
-    });
+    }));
   });
 
   afterAll(async () => {
