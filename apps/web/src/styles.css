@@ -337,8 +337,49 @@ nav {
 .auth-page { max-width: 24rem; margin: 2.5rem auto; padding: 0 1rem; }
 .auth-form { display: grid; gap: 1rem; margin-top: 1.25rem; }
 .auth-field { display: grid; gap: 0.35rem; }
-.auth-field input { font: inherit; color: CanvasText; background: Canvas; }
+.auth-field input { font: inherit; color: CanvasText; background: Canvas; width: 100%; min-width: 0; box-sizing: border-box; }
+.auth-glass h1 { margin-top: 0; }
 .auth-page .meta { margin-top: 1rem; }
+
+/* Public access pages (login, sign-up): a dark brand backdrop with a glass card. Only these classes change, the app tokens do not.
+   Contrast: card text uses CanvasText over a translucent Canvas layer, so both themes keep the browser's AA-safe pairing. */
+.auth-public {
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  display: grid;
+  align-items: center;
+  overflow: hidden;
+  background: linear-gradient(180deg, light-dark(#f8fafc, #0b1220) 0%, light-dark(#eef4fb, #0f2a45) 100%);
+}
+.auth-public-glow {
+  position: absolute;
+  inset: -20% -10% auto;
+  height: 60%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(40% 60% at 30% 40%, rgba(31, 78, 121, 0.35), transparent 70%),
+    radial-gradient(35% 55% at 70% 30%, rgba(109, 91, 208, 0.25), transparent 70%);
+  filter: blur(40px);
+}
+.auth-glass {
+  background: color-mix(in srgb, Canvas 82%, transparent);
+  border: 1px solid color-mix(in srgb, CanvasText 14%, transparent);
+  border-radius: 1rem;
+  padding: 2rem 1.5rem;
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: 0 30px 60px -36px rgba(2, 6, 23, 0.55);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .auth-glass {
+    animation: auth-glass-in 320ms ease-out both;
+  }
+}
+@keyframes auth-glass-in {
+  from { opacity: 0; translate: 0 12px; }
+  to { opacity: 1; translate: 0 0; }
+}
 
 /* Project tokens used by the UI primitives, then shadcn semantic tokens mapped onto them.
    --border already exists above (color-mix of CanvasText); nothing here redefines it. */
