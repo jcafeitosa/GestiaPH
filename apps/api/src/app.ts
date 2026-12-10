@@ -3,7 +3,9 @@ import { cors } from "@elysiajs/cors";
 import { authMacro } from "./auth/session.ts";
 import { DEV_NODE_ENVS, env } from "./env.ts";
 import { openapi } from "@elysiajs/openapi";
-import { createHealthBody } from "./health.ts";
+import { createReadinessBody } from "./health.ts";
+import { db } from "./db/client.ts";
+import { sql } from "drizzle-orm";
 import {
   getWompiConfig,
   handleWompiCheckoutSignature,
@@ -18,6 +20,7 @@ import {
   authHandler,
 } from "./tenant/routes.ts";
 import { runInRequestTx } from "./tenant/rls.ts";
+import { handleMintCallToken } from "./livekit/handlers.ts";
 import { handleAcceptInvitation, handleCreateInvitation } from "./tenant/invitations.ts";
 import { handleCouncilDashboardSummary } from "./modules/council/handlers.ts";
 import {
@@ -55,9 +58,11 @@ import {
   handleToolInvoke,
 } from "./integrations/agents/handlers.ts";
 import {
+  handleFinanceCoproperties,
   handleListPlatformCoproperties,
   handleStartSupportSession,
 } from "./modules/platform/handlers.ts";
+import { handleComplianceSupportSessions } from "./modules/platform/compliance.ts";
 import {
   handleCreatePerson,
   handleCreateUnit,
@@ -69,6 +74,12 @@ import {
   handleCreateCoefficientVersion,
   handlePublishCoefficientVersion,
 } from "./modules/directorio/handlers.ts";
+import {
+  handleCreateOncallContact,
+  handleDeleteOncallContact,
+  handleListOncallContacts,
+  handleUpdateOncallContact,
+} from "./modules/oncall/handlers.ts";
 
 const wompiConfig = getWompiConfig();
 
@@ -148,7 +159,15 @@ export function createApp() {
         { status: 500 },
       );
     })
-    .get("/health", () => createHealthBody());
+    .get("/health", async ({ set }) => {
+      const body = await createReadinessBody({
+        database: async () => {
+          await db.execute(sql`select 1`);
+        },
+      });
+      if (body.status !== "ok") set.status = 503;
+      return body;
+    });
   if (env.GESTIAPH_E0_DEV_AUTH) app.get("/v1/dev/auth-status", () => runInRequestTx(() => handleDevAuthStatus()));
   return app
     .get("/v1", () => ({
@@ -184,6 +203,7 @@ export function createApp() {
     .get("/v1/obligations", async ({ request }) =>
       handleListObligations(request),
     )
+    .post("/v1/calls/token", async ({ request }) => runInRequestTx(() => handleMintCallToken(request)))
     .get("/v1/pqrs", async ({ request }) => runInRequestTx(() => handleListPqrs(request)))
     .post("/v1/pqrs", async ({ request }) => runInRequestTx(() => handleCreatePqrs(request)))
     .get("/v1/pqrs/:id", async ({ request, params }) => runInRequestTx(() => handleGetPqrs(request, params.id)))
@@ -231,9 +251,19 @@ export function createApp() {
     .post("/v1/security/incidents", async ({ request }) =>
       handleCreateSecurityIncident(request),
     )
+    .get("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleListOncallContacts(request)))
+    .post("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleCreateOncallContact(request)))
+    .patch("/v1/oncall-contacts/:id", async ({ request, params }) =>
+      runInRequestTx(() => handleUpdateOncallContact(request, params.id)),
+    )
+    .delete("/v1/oncall-contacts/:id", async ({ request, params }) =>
+      runInRequestTx(() => handleDeleteOncallContact(request, params.id)),
+    )
     .get("/v1/platform/coproperties", async ({ request }) =>
       handleListPlatformCoproperties(request),
     )
+    .get("/v1/platform/finance/coproperties", async ({ request }) => handleFinanceCoproperties(request))
+    .get("/v1/platform/compliance/support-sessions", async ({ request }) => handleComplianceSupportSessions(request))
     .post("/v1/platform/support-sessions", async ({ request }) =>
       handleStartSupportSession(request),
     )
