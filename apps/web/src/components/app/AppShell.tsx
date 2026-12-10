@@ -12,7 +12,7 @@ import { DevSessionPanel } from "@/components/DevSessionPanel";
 import { breadcrumbFor, routeAccess, visibleGroups } from "@/components/app/nav";
 import { StateMessage } from "@/components/app/StateMessage";
 import { cn } from "@/lib/utils";
-import { isThemeChoice, themeChoices, useTheme, type ThemeChoice } from "@/lib/theme";
+import { useTheme, type ThemeChoice } from "@/lib/theme";
 import { esCO } from "@/locales/es-CO";
 import { porteriaEs } from "@/locales/es-CO/porteria";
 import { Button } from "@/ui/button";
@@ -20,8 +20,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/ui/dropdown-menu";
 import {
@@ -40,6 +38,7 @@ import {
   SidebarTrigger,
 } from "@/ui/sidebar";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/ui/collapsible";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/ui/tooltip";
 import { Skeleton } from "@/ui/skeleton";
 
 const themeIcon: Record<ThemeChoice, LucideIcon> = { light: Sun, dark: Moon, system: Monitor };
@@ -239,40 +238,35 @@ function Topbar() {
           </ol>
         </nav>
       )}
-      <ThemeMenu />
+      <ThemeToggle />
     </header>
   );
 }
 
-function ThemeMenu() {
+/** Single icon button: shows the current mode and cycles light, dark, system on each click. */
+const nextTheme: Record<ThemeChoice, ThemeChoice> = { light: "dark", dark: "system", system: "light" };
+
+function ThemeToggle() {
   const { choice, setChoice } = useTheme();
   const CurrentIcon = themeIcon[choice];
+  const label = `${esCO.theme.label}: ${esCO.theme[choice]}`;
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={esCO.theme.label} className="size-11 shrink-0 md:size-8">
-          <CurrentIcon aria-hidden="true" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuRadioGroup
-          value={choice}
-          onValueChange={(value) => {
-            if (isThemeChoice(value)) setChoice(value);
-          }}
-        >
-          {themeChoices.map((value) => {
-            const ItemIcon = themeIcon[value];
-            return (
-              <DropdownMenuRadioItem key={value} value={value}>
-                <ItemIcon aria-hidden="true" />
-                {esCO.theme[value]}
-              </DropdownMenuRadioItem>
-            );
-          })}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <TooltipProvider delayDuration={300}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={label}
+            onClick={() => setChoice(nextTheme[choice])}
+            className="size-11 shrink-0 md:size-8"
+          >
+            <CurrentIcon aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{label}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
