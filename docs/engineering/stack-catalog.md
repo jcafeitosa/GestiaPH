@@ -139,6 +139,7 @@ Ao incluir qualquer pacote **não listado**, adicione uma linha nesta tabela (PR
 | **Renovate** | https://docs.renovatebot.com/ |
 | **Release Please** | https://github.com/googleapis/release-please |
 | **GitHub Actions** | https://docs.github.com/en/actions |
+| **Impeccable** (design, plugin Claude Code `impeccable@impeccable`) | https://impeccable.style/ · marketplace `pbakaus/impeccable`. Versão instalada: **plugin 4.13.1** (commit `6b31da1`, 2026-12-09), motor **0.1.35** baixado pelos hooks do GitHub Releases e verificado por SHA-256 em `engine-checksums.txt`. Escopo: projeto. Hooks rodam em toda sessão e em `Edit`/`Write`. Aprovado pelo owner em 2026-12-10 após revisão do pacote (ver `docs/sop/impeccable.md`). |
 
 ## Proibido para agentes
 
