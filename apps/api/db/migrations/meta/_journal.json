@@ -332,7 +332,14 @@
       "breakpoints": true
     },
     {
-      "idx": 60,
+      "idx": 81,
+      "version": "7",
+      "when": 1798001600000,
+      "tag": "0081_platform_support_session_insert_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
       "version": "7",
       "when": 1798002100000,
       "tag": "0060_intranet_post",
