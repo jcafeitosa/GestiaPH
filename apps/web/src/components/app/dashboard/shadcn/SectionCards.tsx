@@ -1,3 +1,6 @@
+import { TrendingDown, TrendingUp } from "lucide-react";
+import { toneClass, type Tone } from "@/lib/status-tones";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/ui/badge.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/ui/card.tsx";
 import { Skeleton } from "@/ui/skeleton.tsx";
@@ -9,6 +12,12 @@ export type SectionCardItem = {
   badge?: string;
   /** Short explanation shown under the value, e.g. what the number counts. */
   hint?: string;
+  /** Month-over-month or week-over-week change. Shown as a trend badge when previous is not 0. */
+  comparison?: { current: number; previous: number };
+  /** Text after the trend badge, e.g. "vs. semana anterior". Required with `comparison`. */
+  comparisonLabel?: string;
+  /** When true, a rise is shown as a bad change (e.g. incidents). */
+  invert?: boolean;
   loading?: boolean;
 };
 
@@ -16,7 +25,27 @@ export type SectionCardItem = {
  * One KPI card in the shadcn dashboard-01 layout: a description, a large tabular value and an
  * optional badge in the header. The value is formatted by the caller. Place it in a grid.
  */
-export function SectionCard({ label, value, badge, hint, loading }: SectionCardItem) {
+export function SectionCard({
+  label,
+  value,
+  badge,
+  hint,
+  comparison,
+  comparisonLabel,
+  invert = false,
+  loading,
+}: SectionCardItem) {
+  const change =
+    comparison && comparison.previous !== 0
+      ? (comparison.current - comparison.previous) / Math.abs(comparison.previous)
+      : undefined;
+  const up = change !== undefined && change > 0;
+  const good = change !== undefined && change !== 0 && up !== invert;
+  const Trend = up ? TrendingUp : TrendingDown;
+  const showTrend = change !== undefined && comparisonLabel !== undefined && !loading;
+  const tone: Tone = change === undefined || change === 0 ? "neutral" : good ? "success" : "danger";
+  const trendLabel = change === undefined ? "" : `${up ? "+" : ""}${Math.round(change * 100)}%`;
+
   return (
     <Card className="@container/card">
       <CardHeader>
@@ -30,9 +59,18 @@ export function SectionCard({ label, value, badge, hint, loading }: SectionCardI
           </div>
         )}
       </CardHeader>
-      {hint && !loading && (
-        <CardContent>
-          <p className="text-xs text-muted-foreground">{hint}</p>
+      {(showTrend || (hint && !loading)) && (
+        <CardContent className="flex flex-col gap-2 text-xs">
+          {showTrend && (
+            <p className="flex flex-wrap items-center gap-1.5">
+              <Badge variant="outline" className={cn("border-transparent", toneClass[tone])}>
+                <Trend aria-hidden="true" />
+                {trendLabel}
+              </Badge>
+              <span className="text-muted-foreground">{comparisonLabel}</span>
+            </p>
+          )}
+          {hint && !loading && <p className="text-muted-foreground">{hint}</p>}
         </CardContent>
       )}
     </Card>
