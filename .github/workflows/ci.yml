@@ -94,6 +94,12 @@ jobs:
       - name: Typecheck API
         run: bun run --cwd apps/api typecheck
 
+      - name: OpenAPI spec is up to date
+        run: bun run openapi:check
+
+      - name: Lint OpenAPI
+        run: bun run openapi:lint
+
       # The API runs as a non-superuser owner, as in production: a superuser bypasses RLS even under FORCE.
       # The superuser creates the owner and grants it gestiaph_app (infra/postgres/sql/owner-bootstrap.sql) before any
       # migration. The owner password is generated per run, masked, and exported for the later steps only.
@@ -117,6 +123,8 @@ jobs:
 
       - name: Test API
         working-directory: apps/api
+        env:
+          REQUIRE_DB: "1"
         run: bun test
 
   contracts:
@@ -150,6 +158,9 @@ jobs:
 
       - name: Typecheck web
         run: bun run typecheck:web
+
+      - name: Test web
+        run: bun run test:web
 
   e2e:
     name: E2E (Playwright)
@@ -233,7 +244,77 @@ jobs:
 
       - name: Test API with RLS
         working-directory: apps/api
+        env:
+          REQUIRE_DB: "1"
         run: bun test
+
+  backup-restore-drill:
+    name: Backup and restore drill (Postgres)
+    runs-on: ubuntu-latest
+    # The drill starts an ephemeral Postgres container and waits for it; 30 minutes bounds a stuck run.
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:19
+        # Per-run password: the CI_PG_PASSWORD secret when set, else derived from the run. Never a literal.
+        env:
+          POSTGRES_USER: gestiaph
+          POSTGRES_PASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
+          POSTGRES_DB: gestiaph
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gestiaph -d gestiaph"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      # Same owner bootstrap as the tenant-rls job: the migrations run as the non-superuser owner.
+      - name: Bootstrap the non-superuser owner
+        env:
+          PGPASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
+        run: |
+          set -euo pipefail
+          owner_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$owner_pass"
+          psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
+            -v owner_password="$owner_pass" -f infra/postgres/sql/owner-bootstrap.sql
+          url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$url"
+          echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
+          echo "TEST_DATABASE_URL=$url" >> "$GITHUB_ENV"
+
+      - name: Apply migrations
+        working-directory: apps/api
+        run: bun run db:migrate
+
+      # pg_dump needs a role that bypasses RLS, so the dump uses the superuser of the CI service (never the owner).
+      # The client runs in a postgres:19 container, because pg_dump refuses a server newer than its own major.
+      - name: Back up the database
+        env:
+          PGPASSWORD_CI: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
+          BACKUP_DIR: ${{ runner.temp }}/gestiaph-backups
+        run: |
+          set -euo pipefail
+          url="postgres://gestiaph:$PGPASSWORD_CI@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$url"
+          DATABASE_URL="$url" bash scripts/backup/pg-backup.sh
+
+      - name: Restore drill (ephemeral Postgres, verified against the manifest)
+        env:
+          BACKUP_DIR: ${{ runner.temp }}/gestiaph-backups
+        run: bash scripts/backup/pg-restore-drill.sh
 
   mqtt-tenant:
     name: MQTT cross-tenant (Mosquitto TLS)
@@ -289,6 +370,7 @@ jobs:
       - name: Cross-tenant ACL against the live broker
         working-directory: apps/api
         env:
+          REQUIRE_MQTT: "1"
           MQTT_TEST_HOST: 127.0.0.1
           MQTT_TEST_TLS_PORT: "8883"
           MQTT_TEST_CA: ${{ github.workspace }}/infra/mqtt/secrets/tls/ca.crt
