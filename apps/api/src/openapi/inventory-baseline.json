@@ -80,34 +80,12 @@
     "PUT /v1/wifi/credentials/:id/password"
   ],
   "missingTest": [
-    "DELETE /v1/wifi/credentials/:id",
-    "GET /.well-known/agent-card.json",
-    "GET /.well-known/gestiaph-mcp-client.json",
-    "GET /.well-known/oauth-authorization-server",
-    "GET /.well-known/oauth-protected-resource/mcp",
     "GET /openapi",
     "GET /openapi/json",
-    "GET /v1/calls/walkie/channels",
-    "GET /v1/integrations/openbot/mcp",
     "GET /v1/me",
     "GET /v1/payments/wompi/merchant-config",
-    "GET /v1/wifi/credentials",
-    "GET /v1/wifi/guest-password",
-    "POST /v1/agents/oauth/authorize",
-    "POST /v1/agents/oauth/register",
-    "POST /v1/agents/oauth/token",
-    "POST /v1/calls/recording/consent",
-    "POST /v1/calls/recording/start",
-    "POST /v1/calls/token",
     "POST /v1/coefficients/versions/:id/publish",
-    "POST /v1/integrations/openbot/mcp",
-    "POST /v1/integrations/openbot/oauth/authorize",
-    "POST /v1/integrations/openbot/oauth/register",
-    "POST /v1/integrations/openbot/oauth/token",
     "POST /v1/integrations/openbot/tool/:toolId",
-    "POST /v1/payments/wompi/checkout-signature",
-    "POST /v1/security/alerts",
-    "POST /v1/wifi/credentials",
-    "PUT /v1/wifi/credentials/:id/password"
+    "POST /v1/payments/wompi/checkout-signature"
   ]
 }
