@@ -234,6 +234,10 @@ export const env = {
 	get BETTER_AUTH_SECRET() {
 		return required("BETTER_AUTH_SECRET");
 	},
+	/** Master key (base64, 32 bytes) that wraps the per-tenant visitor document keys. Read lazily; never stored in the DB. */
+	get PORTERIA_DOC_MASTER_KEY(): string | undefined {
+		return optional("PORTERIA_DOC_MASTER_KEY");
+	},
 	get PUBLIC_SITE_URL() {
 		return required("PUBLIC_SITE_URL");
 	},

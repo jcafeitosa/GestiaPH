@@ -1,5 +1,5 @@
-// M3 POST /v1/porteria/visits: role gates, walk-in identity (RN-1) and the pre-authorization gate. Every answer here
-// comes before the database, so no TEST_DATABASE_URL is needed. The 201 walk-in path is in visitor-walkin.test.ts.
+// M3 POST /v1/porteria/visits: role gates, walk-in identity (RN-1) and the pre-authorization gate. The 201 walk-in path
+// is in visitor-walkin.test.ts; the persisted pre-authorization is in visits-db.test.ts.
 import { beforeEach, describe, expect, test } from "bun:test";
 import { createApp } from "../../app.ts";
 import {
@@ -72,12 +72,17 @@ describe("kind and pre-authorization", () => {
     const res = await app.handle(post(DEV_USER_THETA, { kind: "pre_registered" }));
     expect(res.status).toBe(403);
   });
-  test("admin and portería pass the gate; pre-authorization answers 501 until the visits table exists", async () => {
+  test("admin and portería pass the gate; a pre-authorization without a unit is refused before any write", async () => {
     for (const user of [DEV_USER_ALPHA, DEV_USER_DELTA]) {
-      const res = await app.handle(post(user, { kind: "pre_registered" }));
-      expect(res.status).toBe(501);
-      expect(await res.json()).toMatchObject({ error: "visit_storage_pending" });
+      const res = await app.handle(post(user, { kind: "pre_registered", visitor_name: "Ana" }));
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ error: "unit_required" });
     }
+  });
+  test("a pre-authorization cannot carry a document number (no document before the gate)", async () => {
+    const res = await app.handle(post(DEV_USER_DELTA, { kind: "pre_registered", visitor_name: "Ana", document_number: "1020" }));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: "invalid_field" });
   });
   test("a body that is not JSON answers invalid_json", async () => {
     const res = await app.handle(

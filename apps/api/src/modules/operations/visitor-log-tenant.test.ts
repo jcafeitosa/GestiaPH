@@ -1,5 +1,6 @@
-// visitor_log as the app role sees it: append-only (RN-4) and cross-tenant (B cannot change A's rows). Migration 0013
-// grants gestiaph_app SELECT only, so these pass on the current schema and need no grant. Needs TEST_DATABASE_URL.
+// visitor_log as the app role sees it: append-only (RN-4) and cross-tenant (B cannot change A's rows). Migration 0067
+// grants gestiaph_app INSERT, and UPDATE on checked_out_at only, so visitor_name and DELETE stay denied.
+// Needs TEST_DATABASE_URL.
 import { beforeEach, describe, expect, test } from "bun:test";
 import { eq, sql } from "drizzle-orm";
 import { Role } from "../../auth/roles.ts";
@@ -40,7 +41,7 @@ async function seedRowUnderA(): Promise<void> {
       copropertyId: DEV_COPROPERTY_A,
       visitorName: "Original A",
       checkedInAt: new Date(Date.now() - 3_600_000),
-    }),
+    }).onConflictDoNothing(),
   );
 }
 
