@@ -33,6 +33,8 @@ A decisão **não** torna nenhuma spec `pronto`. Cada uma ainda precisa do debat
 | [M56](M56-parqueadero-tarifado.md) | Tarifa y cobro de parqueadero por tiempo | M3, M8 | G-PAY, G-OPS | Médio | Baixo-médio |
 | [M57](M57-actas-asistidas-ia.md) | Redacción asistida de actas y convocatorias | M10, M46, M19 | G-IA, G-LEGAL-ASM | Médio | Médio |
 | [M58](M58-score-morosidad.md) | Score de morosidad explicable | M8, M14 | G-OBS-DASHBOARD, G-LEGAL-COBRANZA | Médio | Alto (depende de histórico) |
+| [M66](M66-sensores-celular-residentes.md) | Señales del entorno desde la app de residentes | M4, M5, M12, M21 | G-MOBILE-STORE, G-DPA-SENSORES | Alto (evidência de ruído) | Médio-alto |
+| [M68](M68-catalogo-sensores-fijos.md) | Catálogo de sensores fijos e integración con módulos | M3, M7, M8, M9, M11, M13, M14, M21, M64 | G-MQTT-DISPOSITIVOS, G-TENANT, G-SAFETY-LOCAL | Alto | Alto (hardware e integração) |
 
 Síntese de mercado, gaps e ranking: [docs/product/oportunidades-concorrencia-2026-12.md](../../product/oportunidades-concorrencia-2026-12.md).
 
