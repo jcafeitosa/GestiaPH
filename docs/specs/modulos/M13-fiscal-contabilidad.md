@@ -342,16 +342,16 @@ Evidência de código existente (verificada por grep e leitura):
 | Item | Path:line | Observação |
 | --- | --- | --- |
 | Rota month-close | `apps/api/src/app.ts:81`, `:136-138` | Existe |
-| Handler month-close | `apps/api/src/modules/finance/handlers.ts:11-49` | Usa fixture (`getMonthClose`) |
+| Handler month-close | `apps/api/src/modules/finance/handlers.ts` | Valida papel `ACCOUNTANT` (l.25) e responde 501 `not_implemented` (l.31). Sem fixture |
 | Schema do contrato | `packages/contracts/src/finance.ts:3-9` | `monthCloseSchema`: `bank_reconciled`, `wompi_matched`, `ledger_closed` (booleanos) |
 | Cliente web | `apps/web/src/api/finance.ts:4-8` | Existe |
-| Tela do Consejo | `apps/web/src/pages/ConsejoFinanzasPage.tsx:7-12` | Existe |
+| Tela do Consejo | `apps/web/src/features/consejo/pages/ConsejoFinanzasPage.tsx` | Existe; chama `fetchMonthClose` e recebe 501 hoje |
 | Papel `revisor_fiscal` | `apps/api/src/auth/roles.ts:15` | Existe |
 | `FISCAL_OVERSIGHT_ROLES` | `apps/api/src/auth/roles.ts:32-35` | Existe |
 | Uso em council/operations/governance | `apps/api/src/modules/council/handlers.ts:26`; `apps/api/src/modules/operations/handlers.ts:38` | Existe |
 | Usuário de dev com `revisor_fiscal` | `apps/api/src/tenant/dev-store.ts:43` | Fixture |
-| Fixture month-close | `apps/api/src/modules/domain/dev-fixtures.ts:164-171`, `:351-360` | Fixture (período 2025-11, `ledger_closed: false`) |
-| Obrigação "Informe exógena DIAN" | `apps/api/src/modules/domain/dev-fixtures.ts:186-188` | Fixture; área `DIAN` (:37) |
+| Fixture month-close | `apps/api/src/modules/domain/dev-fixtures.ts` | **Não existe**: sem `getMonthClose` nem `MonthCloseSnapshot`; o endpoint responde 501 |
+| Obrigação "Informe exógena DIAN" | `apps/api/src/modules/operations/store.ts:436` | Seed em memória; área `DIAN` |
 | Tabelas | `apps/api/src/db/schema.ts`; migrations `0000_better_auth_core.sql`, `0001_tenant_rls.sql` | Tablas de tenant, auth y directorio (`0003`); sin tabla fiscal |
 
 **Não existe no repo** (grep em `apps/api/src`, `apps/web/src`, `packages/contracts/src`, `apps/api/db/migrations` por `dian`, `invoice`, `PUC`, `journal`): tabelas de diário, fatura ou PUC; `FiscalDocumentProvider`; `ElectronicInvoiceProvider`; integrações DIAN; numeração; RADIAN; exógena; pacote de país.

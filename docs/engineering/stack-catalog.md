@@ -1,7 +1,7 @@
 ---
 title: Catálogo de stacks — documentação oficial
 status: accepted
-last_verified: 2026-12-09
+last_verified: 2026-12-10
 ---
 
 # Catálogo de stacks e bibliotecas
@@ -70,9 +70,10 @@ Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Deb
 
 | Stack | Papel | Documentação oficial | App |
 | --- | --- | --- | --- |
-| **Astro** | Sitio público CO (SSG) | https://docs.astro.build/ | `apps/marketing` (`astro@7.x`, verificado 2026-12-08) |
+| **Astro** | Sitio público CO (SSG) | https://docs.astro.build/ | `apps/marketing` (`astro@7.4.14`, verificado 2026-12-10) |
+| **@astrojs/react** | Ilhas React no sitio público. Versão **7.1.9**, verificada 2026-12-10 | https://docs.astro.build/en/guides/integrations-guide/react/ | `apps/marketing` |
 | **Vite** | Build SPA SaaS | https://vite.dev/ | `apps/web` |
-| **React** | UI autenticada (dashboards) | https://react.dev/ | `apps/web` |
+| **React** | UI autenticada (dashboards) e ilhas do sitio público. Latest npm `react` e `react-dom` 19.3.1 (verificado 2026-12-10). Por app: `apps/web` declara `^19.2.1`; `apps/marketing` declara `^19.3.1` | https://react.dev/ | `apps/web`, `apps/marketing` |
 | **TanStack Query** | Cache/fetch REST API | https://tanstack.com/query/latest | `apps/web` |
 | **TanStack Table** 9.3.1 | Tablas headless: orden, paginación y visibilidad de columnas en `DataTable`. Verificado 2026-12-10 | https://tanstack.com/table/latest | `apps/web` |
 | **Tailwind CSS + @tailwindcss/vite** | Estilos marketing + app. `tailwindcss` 4.3.5 e `@tailwindcss/vite` 4.3.5 (dev), verificados 2026-12-10. `apps/web/src/styles.css` e `apps/marketing/src/styles/global.css` importam `tailwindcss` (preflight completo) e `tw-animate-css` 1.4.0 (dev) | https://tailwindcss.com/docs/installation/using-vite | `apps/marketing`, `apps/web` |
@@ -92,6 +93,8 @@ Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Deb
 
 | Serviço | Papel | Documentação oficial |
 | --- | --- | --- |
+| **LiveKit React** | Componentes e hooks React do LiveKit para `apps/web` (`@livekit/components-react` 2.9.26) e cliente `livekit-client` 2.26.3 (npm, verificado 2026-12-10) | https://docs.livekit.io/reference/components/react/ · https://docs.livekit.io/reference/client-sdk-js/ |
+| **LiveKit** | Servidor SFU WebRTC (ADR-028, licença Apache-2.0 verificada no repo oficial); SDK server `livekit-server-sdk` 2.20.2 (npm, verificado 2026-12-10); imagem `livekit/livekit-server:v1.13.11` (Docker Hub, snapshot 2026-10-26) | https://docs.livekit.io/ · https://github.com/livekit/livekit · https://docs.livekit.io/reference/server-sdk-js/ |
 | **Wompi** | Pasarela pagos COP | https://docs.wompi.co/ |
 | **WhatsApp Business Platform** | Mensajería conjunto | https://developers.facebook.com/documentation/business-messaging/whatsapp/ |
 | **DIAN / PT facturación** | Factura electrónica (tenant) | Documentación del PT elegido + normativa DIAN vigente |
@@ -111,9 +114,9 @@ Guías internas: [integracion-wompi.md](integracion-wompi.md), [integracion-comu
 | **TypeScript** | Tipagem front/API | https://www.typescriptlang.org/docs/ | `typescript@^7.0.2` em `apps/api` (`npm view typescript version` = 7.0.2, verificado 2026-12-09). `apps/web` ainda em `^5.9.3`: alinhar em PR dedicado |
 | **Biome** | Lint da API (`bun run --cwd apps/api lint`) | https://biomejs.dev/linter/ | `@biomejs/biome@^2.6.10` em `apps/api` (`npm view @biomejs/biome version` = 2.6.10, verificado 2026-12-09). Sem `biome.json`: regras recommended padrão |
 | **nodemailer** | Correo de verificación en producción: SMTP Gmail (`smtp.gmail.com:465`, TLS, app password) detrás de `EmailSender` (`apps/api/src/auth/email-sender.ts`). Dev/test: outbox local | https://nodemailer.com/ · [Gmail](https://nodemailer.com/usage/using-gmail/) | `nodemailer@^10.6.5` em `apps/api` (`npm view nodemailer version` = 10.6.5, verificado 2026-12-08). Tipos incluídos no pacote. Node ≥ 20. Decisão do dono: Gmail em produção, com risco aceito |
-| **Zod** | Validação dos contratos compartilhados | https://zod.dev/ | `zod@^4.6.7` em `packages/contracts` e `packages/openbot-plugin`. Mantido por ser consumido por `apps/web` (não migrado para `t` do Elysia) |
+| **Zod** | Validação dos contratos compartilhados | https://zod.dev/ | `zod@^4.6.7` em `packages/contracts`, `packages/openbot-plugin` e `apps/web` (`apps/web/package.json:25`). Mantido por ser consumido por `apps/web` (não migrado para `t` do Elysia) |
 | **Drizzle ORM** | Migrations / SQL type-safe | https://orm.drizzle.team/docs/connect-bun-sql | `drizzle-orm/bun-sql` sobre `Bun.SQL` (sem `pg`). Verificado: consulta real ao Postgres 19 |
-| **Better Auth** | Autenticação multi-tenant (server `better-auth` 1.7.30, `basePath` padrão `/api/auth`, sessão via macro Elysia `auth: true`) | https://www.better-auth.com/docs/integrations/elysia | Server em `apps/api/src/auth/auth.ts`. Client React em `apps/web/src/auth/client.ts` (`better-auth/react`, `basePath` padrão, mesma origem via proxy Vite `/api/auth`). Versão do client igual à do server |
+| **Better Auth** | Autenticação multi-tenant (server `better-auth` 1.7.30, `basePath` padrão `/api/auth`). Macro Elysia `auth: true` cobre só `GET /v1/me`; as rotas de domínio usam `requireTenantContext`. Decisão e fluxos em [ADR-025](../architecture/adr/ADR-025-better-auth-ponta-a-ponta.md) | https://www.better-auth.com/docs/integrations/elysia | Server em `apps/api/src/auth/auth.ts`. Client React em `apps/web/src/auth/client.ts` (`better-auth/react`, `basePath` padrão, mesma origem via proxy Vite `/api/auth`). Versão do client igual à do server |
 | **@modelcontextprotocol/sdk** | MCP stdio bridge (`packages/openbot-plugin`) | https://modelcontextprotocol.io/ · spec [2025-06-18](https://modelcontextprotocol.io/specification/2025-06-18) · `npm view @modelcontextprotocol/sdk version` |
 | **MCP Streamable HTTP** | Servidor canónico `POST\|GET /v1/agents/mcp` | [Transports](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports) · [Authorization](https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization) · [ADR-016](../architecture/adr/ADR-016-agent-connectivity-mcp-a2a.md) |
 | **OAuth 2.1 + RFC 9728/8414** | Descoberta MCP Bearer | https://datatracker.ietf.org/doc/html/rfc9728 · https://datatracker.ietf.org/doc/html/rfc8414 |

@@ -154,12 +154,12 @@ Desempenho e segurança: listagens paginadas por `coproperty_id`; URLs de adjunt
 ## 9. Estado real no repo
 
 Evidência de código (`spec-only`):
-- `apps/api/src/modules/operations/routing.ts:3` inclui `M25` em `RoutedModule`.
-- `apps/api/src/modules/operations/routing.ts:24-25`: `PQRS-DEN` → `M25`.
+- `apps/api/src/modules/operations/routing.ts` inclui `M25` em `RoutedModule`.
+- `apps/api/src/modules/operations/routing.ts`: `PQRS-DEN` → `M25`.
 - `packages/contracts/src/operations.ts:21`: `routed_to` aceita `M25`.
 - `apps/api/src/auth/roles.ts:6-20`: nenhum papel de comité.
 - Busca por `convivencia`, `comparendo`, `expediente`, `sancion` e `multa` em `apps/api/src`, `apps/web/src`, `packages/contracts/src` e `apps/api/db/migrations`: sem resultados de produto.
-- Fixture (não é produto M25): `apps/api/src/modules/domain/dev-fixtures.ts:46` tipa `routed_to` com `M25`; registros PQRS de demonstração em `dev-fixtures.ts:193`.
+- Fixture (não é produto M25): `apps/api/src/modules/domain/dev-fixtures.ts` tipa `routed_to` com `M25`; registros PQRS de demonstração em `dev-fixtures.ts:193`.
 
 Nenhuma tabela, rota, evento ou tela de convivência existe. Todo conteúdo das seções 3 a 7 é planejado.
 

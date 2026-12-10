@@ -4,19 +4,9 @@ Status de evidência: `spec-only`. Não existe módulo de cartera no código.
 Status de preparação: `bloqueado` (decisões pendentes: D-1 (CEO + contador) e D-2 (CEO + asesor); gates abaixo).
 Jurisdição aplicável: `CO` (implementação atual). Expansão prevista para América Latina, exceto Brasil (fora do sistema, D-O1) (D-9); ver Requisitos não funcionais, seção "Jurisdição (multi-país)".
 
-Única evidência de implementação relacionada: o webhook Wompi (M9) valida checksum e persiste idempotente em `wompi_webhook_events` (`apps/api/src/payments/wompi-routes.ts:137-149`, LF-41); falta mapeo a cartera/PaymentIntent. A rota de webhook é `POST /v1/webhooks/wompi` (`apps/api/src/app.ts:185`). O stub `apps/api/src/integrations/openbot/tools.ts:33-37` devolve `delinquent_units: 0` fixo e `note_es_co: "Stub E5: cartera M8 pendiente."`: é fixture, não produto.
+Única evidência de implementação relacionada: o webhook Wompi (M9) valida checksum e persiste idempotente em `wompi_webhook_events` (`apps/api/src/payments/wompi-routes.ts`, LF-41); falta mapeo a cartera/PaymentIntent. A rota de webhook é `POST /v1/webhooks/wompi` (`apps/api/src/app.ts:185`). O stub `apps/api/src/integrations/openbot/tools.ts:33-37` devolve `delinquent_units: 0` fixo e `note_es_co: "Stub E5: cartera M8 pendiente."`: é fixture, não produto.
 
-## Bloqueios
-
-| Gate | Estado | Efeito em M8 | Evidência |
-| --- | --- | --- | --- |
-| G-TENANT | `en progreso` | Sem RLS real por `coproperty_id`; bloqueia E3 (NO-GO) | `docs/programa/critico-consolidado.md:21` |
-| G-PAY | `en progreso` | Sem contrato/KYC piloto Wompi; pagos reales bloqueados | `critico-consolidado.md:32` |
-| G-LEGAL-COBRANZA | `en progreso` | Estados de mora/acuerdo/prejurídico e honorarios sem texto aprobado | `critico-consolidado.md:44`; `docs/product/modulo-dashboard-asesoria-juridica-cobranza.md:194-195` |
-
-Liberação: nenhuma linha de código de cartera de produção antes de G-TENANT e G-PAY. Desenvolvimento em ambiente de teste com dados sintéticos pode começar após D-1 e D-2 fechadas.
-
-## Escopo
+## 1. Escopo
 
 Entra: cargos por unidad (cuota de administración y extraordinarias aprobadas), estado de cuenta por unidad y por residente, aplicación de pagos a cargos (`LedgerAllocation`), aging y clasificación de mora, acuerdos de pago y pagos parciales, consolidado por copropiedad para la administradora.
 
@@ -26,7 +16,17 @@ Fonte de escopo: `docs/product/modulo-pagos-residente.md:11-14,78-82` (conceptos
 
 Épica: E3. Sequência de entrega: P1 lectura + pagos aplicados; P2 acuerdos y pagos parciales (`modulo-pagos-residente.md:124-125`). As duas etapas estão em escopo.
 
-## Atores e permissões
+## 2. Bloqueios
+
+| Gate | Estado | Efeito em M8 | Evidência |
+| --- | --- | --- | --- |
+| G-TENANT | `en progreso` | Sem RLS real por `coproperty_id`; bloqueia E3 (NO-GO) | `docs/programa/critico-consolidado.md:21` |
+| G-PAY | `en progreso` | Sem contrato/KYC piloto Wompi; pagos reales bloqueados | `critico-consolidado.md:32` |
+| G-LEGAL-COBRANZA | `en progreso` | Estados de mora/acuerdo/prejurídico e honorarios sem texto aprobado | `critico-consolidado.md:44`; `docs/product/modulo-dashboard-asesoria-juridica-cobranza.md:194-195` |
+
+Liberação: nenhuma linha de código de cartera de produção antes de G-TENANT e G-PAY. Desenvolvimento em ambiente de teste com dados sintéticos pode começar após D-1 e D-2 fechadas.
+
+## 3. Atores e permissões
 
 | Ação | Residente | Admin PH | Contador | Consejo (`tesorero_consejo`) | Administradora (empresa) |
 | --- | --- | --- | --- | --- | --- |
@@ -38,9 +38,9 @@ Fonte de escopo: `docs/product/modulo-pagos-residente.md:11-14,78-82` (conceptos
 | Crear acuerdo de pago (P2) | ✖ | ✔ | ✖ | ✖ | ✖ |
 | Aceptar acuerdo (P2) | ✔ (propia unidad) | ✖ | ✖ | ✖ | ✖ |
 
-Fonte: `docs/product/modulo-pagos-residente.md:88` (reverso solo contador), `:95-97` (admin, administradora). Papel `tesorero_consejo` existe em `apps/api/src/auth/roles.ts:13`. RBAC de cartera não está implementado; o único controle real é `requireTenantContext` (`apps/api/src/modules/finance/handlers.ts:14`).
+Fonte: `docs/product/modulo-pagos-residente.md:88` (reverso solo contador), `:95-97` (admin, administradora). Papel `tesorero_consejo` existe em `apps/api/src/auth/roles.ts:13`. RBAC de cartera não está implementado; o único controle real é `requireTenantContext` (`apps/api/src/modules/finance/handlers.ts`).
 
-## Histórias e regras de negócio
+## 4. Histórias e regras de negócio
 
 - US-1: como residente, quiero ver mi estado de cuenta, para saber qué debo y desde qué periodo.
 - US-2: como admin PH, quiero que un pago aprobado se aplique a los cargos correctos, para que la cartera refleje el recaudo.
@@ -58,7 +58,7 @@ Fonte: `docs/product/modulo-pagos-residente.md:88` (reverso solo contador), `:95
 - RN-8: honorarios por caso (`fee_per_collection_case`) con tope y acta: `[PENDENTE-ASESOR]` (G-LEGAL-COBRANZA).
 - RN-9: los montos se guardan en centavos de la moneda de la jurisdicción (CO: COP) como entero (`bigint`), igual que Wompi (`integracion-wompi.md`, paso 2). Sin `float`.
 
-## Modelo de dados
+## 5. Modelo de dados
 
 Nenhuma tabela de cartera existe. `apps/api/src/db/schema.ts` tem `managementCompanies` (L11), `coproperties` (L29), `memberships` (L50). As migrations existentes (`apps/api/db/migrations/0000_better_auth_core.sql`, `0001_tenant_rls.sql`) não criam tabelas de cobrança.
 
@@ -79,7 +79,7 @@ Chave de tenant: `coproperty_id` com RLS (G-TENANT). Sem RLS, nenhuma das tabela
 
 Estados do aging (`status` derivado, não armazenado): `al_dia`, `mora_1_30`, `mora_31_60`, `mora_61_90`, `prejuridico`, `judicial`, `acuerdo` (ver D-2).
 
-## API e contratos
+## 6. API e contratos
 
 Nenhuma rota de cartera existe (`apps/api/src/app.ts`). `packages/contracts/src/finance.ts:3-9` só tem `monthCloseSchema`.
 
@@ -94,14 +94,14 @@ Nenhuma rota de cartera existe (`apps/api/src/app.ts`). `packages/contracts/src/
 
 Todas as escritas financeiras exigem `Idempotency-Key`. Formato de erro: `{ error: { code, message_es_co } }`; mensagens ao usuário em es-CO.
 
-## Integrações e eventos
+## 7. Integrações e eventos
 
 - Entrada: webhook do adaptador Wompi (M9; Wompi é o primeiro `PaymentProvider`, ver [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) §1) cria ou atualiza `payment_intents` e chama a aplicação em `ledger_allocations` dentro de uma transação de banco. Hoje o `TODO(cartera)` em `wompi-routes.ts:108` marca o ponto.
 - Saída (planejada): `billing.charge.created`, `billing.allocation.created`, `billing.allocation.reversed`, `billing.statement.updated`. Entrega por outbox no mesmo banco (ADR-020: `docs/architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md`). Sem evidência de emissão de evento no código.
 - Dependência de M13 (contabilidade): o asiento contable da aplicación é consumidor de `billing.allocation.created`. Não implementado.
 - Dependência de M6 (comunicações) para recordatorios de mora: depende de ADR-020 e de G-LEGAL-MKT para plantillas.
 
-## Requisitos não funcionais
+## 8. Requisitos não funcionais
 
 - Idempotência: escrita de pagos por `transaction.id` (RN-1) e por `Idempotency-Key` (API).
 - Consistência: aplicação de pagos e atualização de saldo na mesma transação; saldo nunca negativo sem cargo de crédito explícito (`[PENDENTE-ASESOR]` se houver saldo a favor).
@@ -110,7 +110,8 @@ Todas as escritas financeiras exigem `Idempotency-Key`. Formato de erro: `{ erro
 - Fuso: dado de jurisdição (CO = `America/Bogota`) para `due_date` e cálculo de días de mora.
 - Locale: dado de jurisdição (CO = `es-CO`) para textos ao usuário.
 
-## Jurisdição (multi-país)
+
+### Jurisdição (multi-país)
 
 Jurisdição aplicável: `CO`, implementação atual. Expansão para América Latina exceto Brasil (fora do sistema, D-O1) exige ADR própria e revisão de gates legais por país ([README](README.md), seção "Jurisdição (multi-país)").
 
@@ -129,15 +130,15 @@ Jurisdição aplicável: `CO`, implementação atual. Expansão para América La
 - Regra por país, não constante: faixas de mora (D-2), franjas de contacto (RN-7), prazo de retención (Q-3) e honorarios (RN-8) entram como linhas de `jurisdiction_rule` por `country_code`, com `source_ref`. Nenhum `if (country === 'CO')` no código deste módulo.
 - Por país novo: PSP e adaptador, moeda ISO 4217, documento de cobrança, autoridade de proteção de dados, residência de dados e transferência internacional (`[PENDENTE-ASESOR]` por país). Expansão exige ADR própria.
 
-## Estado real no repo (evidência)
+## 9. Estado real no repo (evidência)
 
-- `apps/api/src/payments/wompi-routes.ts:122-123`: checksum validado (403); persistencia idempotente en `:137-149`; mapeo a cartera pendiente.
+- `apps/api/src/payments/wompi-routes.ts`: checksum validado (403); persistencia idempotente en `:137-149`; mapeo a cartera pendiente.
 - `apps/api/src/app.ts:185`: rota `POST /v1/webhooks/wompi`.
 - `apps/api/src/integrations/openbot/tools.ts:33-37`: stub de fixture.
-- `apps/api/src/modules/finance/handlers.ts:31-48`: `month-close` lê snapshot de fixture; não é cartera.
+- `apps/api/src/modules/finance/handlers.ts`: `month-close` lê snapshot de fixture; não é cartera.
 - Sem `billing_charges`, `ledger_allocations` ou rota `/v1/billing` em `apps/api/src`.
 
-## Testes
+## 10. Testes
 
 - T-1 (RN-1, US-2): um `transaction.id` aprovado cria uma `ledger_allocation` e reduz o saldo; o reenvio do mesmo `transaction.id` não cria segunda linha.
 - T-2 (RN-2): transação `DECLINED` não altera saldo.
@@ -149,7 +150,7 @@ Jurisdição aplicável: `CO`, implementação atual. Expansão para América La
 - T-8 (RN-9): valor com decimal rejeitado na API; soma de cargos com centavos exata.
 - T-9: nenhum valor de cartera de produção vem de fixture (`apps/api/src/integrations/openbot/tools.ts` não é fonte).
 
-## Debate e decisões
+## 11. Debate e decisões
 
 Debate simulado com a equipe completa (CEO, CTO, SD, SA, DP, CPO, CFO, COO, CMO, CHRO, CCO, CCS, CSO, Legal, Crítico). Não é decisão do CEO. Origem: `docs/programa/debates/debate-cfo.md`, `debate-coo.md`, `debate-integracoes.md`.
 
@@ -192,7 +193,7 @@ Objeções do Crítico (C-n):
 - C-2: aging sem regra aprobada gera cobros indebidos. D-2 e RN-5 pendientes; nenhuma mora sem regra.
 - C-3: "acuerdo" sem texto legal valida compromisos sem respaldo. `[PENDENTE-ASESOR]` em RN-6 e RN-8.
 
-## Perguntas abertas
+## 12. Perguntas abertas
 
 | # | Pergunta exata | Dono |
 | --- | --- | --- |
@@ -205,7 +206,7 @@ Objeções do Crítico (C-n):
 | Q-7 | ¿Qué artículos de la Ley 675 de 2001 rigen las cuotas de administración y extraordinarias (base, aprobación y regla de cálculo) para la cobranza de M8? | asesor legal |
 | Q-8 | ¿Scoring externo y reporte a centrales de riesgo entran en el sistema? (D-10, D-11) | CEO + asesor legal |
 
-## Riscos e dependências (máx 5)
+## 13. Riscos e dependências (máx 5)
 
 1. Sem RLS real (G-TENANT): vazamento entre copropiedades.
 2. Depende de M9 persistir pagos; hoje o webhook não persiste nada.
@@ -213,13 +214,13 @@ Objeções do Crítico (C-n):
 4. G-LEGAL-COBRANZA: estados de cobranza e honorarios precisam texto aprobado.
 5. Ley 2300: franjas de contacto são texto de producto, não validez jurídica.
 
-## Fora de escopo
+## 14. Fora de escopo
 
 - Brasil (`BR`) fora do sistema (D-O1). Dono: CEO. Estado: `aceita` (D-9).
 - Scoring externo: dono CEO. Estado: `pendente CEO` (D-10; Q-8).
 - Reporte a centrales de riesgo: dono CEO + asesor legal. Estado: `pendente CEO` (D-11; Q-8, [PENDENTE-ASESOR]).
 
-## Backlog (IDs `<ID>-<n>`)
+## 15. Backlog (IDs `<ID>-<n>`)
 
 - M8-1: tablas `billing_charges`, `ledger_allocations`, con RLS por `coproperty_id`. Épica E3. Depende de G-TENANT.
 - M8-2: consumo de `payment_intents` desde M9 con aplicación idempotente. Épica E3. Depende de G-PAY, D-1.

@@ -1,5 +1,6 @@
 // M1-1 directorio: RLS and integrity against a real Postgres. Runs only when TEST_DATABASE_URL is
 // set and migrations are applied (db/migrations/0003_m1_directorio_e0.sql). Without it: skipped.
+import { ownerTx } from "./owner-write.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
@@ -33,14 +34,18 @@ describe.skipIf(!enabled)("M1 directorio RLS (Postgres)", () => {
       { id: coA, managementCompanyId: mcId, displayName: "A", countryCode: "CO" },
       { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
     ]);
-    await db.insert(units).values([
+    for (const row of [
       { id: unitA, copropertyId: coA, countryCode: "CO", unitCode: "101", unitType: "apartamento" },
       { id: unitB, copropertyId: coB, countryCode: "CO", unitCode: "101", unitType: "apartamento" },
-    ]);
-    await db.insert(persons).values([
+    ]) {
+      await ownerTx(row.copropertyId, (tx) => tx.insert(units).values(row));
+    }
+    for (const row of [
       { id: personA, copropertyId: coA, countryCode: "CO", documentType: "CC", documentNumber: "1", fullName: "A" },
       { id: personB, copropertyId: coB, countryCode: "CO", documentType: "CC", documentNumber: "1", fullName: "B" },
-    ]);
+    ]) {
+      await ownerTx(row.copropertyId, (tx) => tx.insert(persons).values(row));
+    }
   });
 
   afterAll(async () => {

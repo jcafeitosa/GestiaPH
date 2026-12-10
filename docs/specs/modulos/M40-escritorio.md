@@ -18,7 +18,7 @@ Painel "Asistente" (M19) lateral: fora do GA até G-AGENT-OS e G-IA (RN-4). Quan
 
 Não entra: remote desktop (fora do escopo; Computer Use não roda no cliente, D-O2); conta cloud OpenBot e billing upstream (D-9); agentes CLI de terceiros (Codex, Claude Code) para P-ADM (D-10); substituir o app GestiaPH Campo na tablet de portaria (D-11). Computer Use entra no escopo (D-O2, ADR-023): execução só no contêiner do fork OpenBot no servidor (ADR-021), nunca no cliente; controles em §2 (G-CU-SEC, G-CU-LEGAL).
 
-Público: P-ADM e P-COP (desktop). Shell: DB-A (`/director`) e DB-B (`/admin`), ambos sem rota no `apps/web/src/App.tsx:57-71` (ver M14).
+Público: P-ADM e P-COP (desktop). Shell: DB-A (`/director`) e DB-B (`/admin`), ambos sem rota no `apps/web/src/App.tsx` (ver M14).
 
 Duas vias de produto:
 - Via A: cliente nativo `apps/desktop/` (ADR-014, `accepted`), ligado ao GAOS (M42).

@@ -3,7 +3,9 @@ import { cors } from "@elysiajs/cors";
 import { authMacro } from "./auth/session.ts";
 import { DEV_NODE_ENVS, env } from "./env.ts";
 import { openapi } from "@elysiajs/openapi";
-import { createHealthBody } from "./health.ts";
+import { createReadinessBody } from "./health.ts";
+import { db } from "./db/client.ts";
+import { sql } from "drizzle-orm";
 import {
   getWompiConfig,
   handleWompiCheckoutSignature,
@@ -17,6 +19,8 @@ import {
   handleTenantPing,
   authHandler,
 } from "./tenant/routes.ts";
+import { runInRequestTx } from "./tenant/rls.ts";
+import { handleMintCallToken } from "./livekit/handlers.ts";
 import { handleAcceptInvitation, handleCreateInvitation } from "./tenant/invitations.ts";
 import { handleCouncilDashboardSummary } from "./modules/council/handlers.ts";
 import {
@@ -54,9 +58,11 @@ import {
   handleToolInvoke,
 } from "./integrations/agents/handlers.ts";
 import {
+  handleFinanceCoproperties,
   handleListPlatformCoproperties,
   handleStartSupportSession,
 } from "./modules/platform/handlers.ts";
+import { handleComplianceSupportSessions } from "./modules/platform/compliance.ts";
 import {
   handleCreatePerson,
   handleCreateUnit,
@@ -68,6 +74,12 @@ import {
   handleCreateCoefficientVersion,
   handlePublishCoefficientVersion,
 } from "./modules/directorio/handlers.ts";
+import {
+  handleCreateOncallContact,
+  handleDeleteOncallContact,
+  handleListOncallContacts,
+  handleUpdateOncallContact,
+} from "./modules/oncall/handlers.ts";
 
 const wompiConfig = getWompiConfig();
 
@@ -147,8 +159,16 @@ export function createApp() {
         { status: 500 },
       );
     })
-    .get("/health", () => createHealthBody());
-  if (env.GESTIAPH_E0_DEV_AUTH) app.get("/v1/dev/auth-status", () => handleDevAuthStatus());
+    .get("/health", async ({ set }) => {
+      const body = await createReadinessBody({
+        database: async () => {
+          await db.execute(sql`select 1`);
+        },
+      });
+      if (body.status !== "ok") set.status = 503;
+      return body;
+    });
+  if (env.GESTIAPH_E0_DEV_AUTH) app.get("/v1/dev/auth-status", () => runInRequestTx(() => handleDevAuthStatus()));
   return app
     .get("/v1", () => ({
       name: "GestiaPH API",
@@ -162,9 +182,9 @@ export function createApp() {
     .post("/v1/session/active-coproperty", async ({ request }) =>
       handleSetActiveCoproperty(request),
     )
-    .post("/v1/memberships/invitations", ({ request }) => handleCreateInvitation(request))
-    .post("/v1/memberships/invitations/accept", ({ request }) => handleAcceptInvitation(request))
-    .get("/v1/tenant/ping", async ({ request }) => handleTenantPing(request))
+    .post("/v1/memberships/invitations", ({ request }) => runInRequestTx(() => handleCreateInvitation(request)))
+    .post("/v1/memberships/invitations/accept", ({ request }) => runInRequestTx(() => handleAcceptInvitation(request)))
+    .get("/v1/tenant/ping", async ({ request }) => runInRequestTx(() => handleTenantPing(request)))
     .get("/v1/council/dashboard-summary", async ({ request }) =>
       handleCouncilDashboardSummary(request),
     )
@@ -183,23 +203,24 @@ export function createApp() {
     .get("/v1/obligations", async ({ request }) =>
       handleListObligations(request),
     )
-    .get("/v1/pqrs", async ({ request }) => handleListPqrs(request))
-    .post("/v1/pqrs", async ({ request }) => handleCreatePqrs(request))
-    .get("/v1/pqrs/:id", async ({ request, params }) => handleGetPqrs(request, params.id))
+    .post("/v1/calls/token", async ({ request }) => runInRequestTx(() => handleMintCallToken(request)))
+    .get("/v1/pqrs", async ({ request }) => runInRequestTx(() => handleListPqrs(request)))
+    .post("/v1/pqrs", async ({ request }) => runInRequestTx(() => handleCreatePqrs(request)))
+    .get("/v1/pqrs/:id", async ({ request, params }) => runInRequestTx(() => handleGetPqrs(request, params.id)))
     .patch("/v1/pqrs/:id/status", async ({ request, params }) =>
       handleChangePqrsStatus(request, params.id),
     )
-    .get("/v1/units", async ({ request }) => handleListUnits(request))
-    .post("/v1/units", async ({ request }) => handleCreateUnit(request))
-    .patch("/v1/units/:id", async ({ request, params }) => handleUpdateUnit(request, params.id))
-    .get("/v1/coefficients/current", async ({ request }) => handleGetCurrentCoefficients(request))
-    .post("/v1/coefficients/versions", async ({ request }) => handleCreateCoefficientVersion(request))
+    .get("/v1/units", async ({ request }) => runInRequestTx(() => handleListUnits(request)))
+    .post("/v1/units", async ({ request }) => runInRequestTx(() => handleCreateUnit(request)))
+    .patch("/v1/units/:id", async ({ request, params }) => runInRequestTx(() => handleUpdateUnit(request, params.id)))
+    .get("/v1/coefficients/current", async ({ request }) => runInRequestTx(() => handleGetCurrentCoefficients(request)))
+    .post("/v1/coefficients/versions", async ({ request }) => runInRequestTx(() => handleCreateCoefficientVersion(request)))
     .post("/v1/coefficients/versions/:id/publish", async ({ request, params }) =>
       handlePublishCoefficientVersion(request, params.id),
     )
-    .get("/v1/persons", async ({ request }) => handleListPersons(request))
-    .post("/v1/onboarding/imports", async ({ request }) => handleImportUnits(request))
-    .post("/v1/persons", async ({ request }) => handleCreatePerson(request))
+    .get("/v1/persons", async ({ request }) => runInRequestTx(() => handleListPersons(request)))
+    .post("/v1/onboarding/imports", async ({ request }) => runInRequestTx(() => handleImportUnits(request)))
+    .post("/v1/persons", async ({ request }) => runInRequestTx(() => handleCreatePerson(request)))
     .get("/v1/sac/tickets", async ({ request }) =>
       handleListSacTickets(request),
     )
@@ -230,9 +251,19 @@ export function createApp() {
     .post("/v1/security/incidents", async ({ request }) =>
       handleCreateSecurityIncident(request),
     )
+    .get("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleListOncallContacts(request)))
+    .post("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleCreateOncallContact(request)))
+    .patch("/v1/oncall-contacts/:id", async ({ request, params }) =>
+      runInRequestTx(() => handleUpdateOncallContact(request, params.id)),
+    )
+    .delete("/v1/oncall-contacts/:id", async ({ request, params }) =>
+      runInRequestTx(() => handleDeleteOncallContact(request, params.id)),
+    )
     .get("/v1/platform/coproperties", async ({ request }) =>
       handleListPlatformCoproperties(request),
     )
+    .get("/v1/platform/finance/coproperties", async ({ request }) => handleFinanceCoproperties(request))
+    .get("/v1/platform/compliance/support-sessions", async ({ request }) => handleComplianceSupportSessions(request))
     .post("/v1/platform/support-sessions", async ({ request }) =>
       handleStartSupportSession(request),
     )
@@ -262,11 +293,11 @@ export function createApp() {
     .get("/.well-known/agent-card.json", ({ request }) =>
       handleAgentCard(request),
     )
-    .post("/v1/agents/mcp", async ({ request }) => handleMcpPost(request))
-    .get("/v1/agents/mcp", async ({ request }) => handleMcpGet(request))
-    .post("/v1/agents/oauth/authorize", () => handleOAuthNotReady())
-    .post("/v1/agents/oauth/token", () => handleOAuthNotReady())
-    .post("/v1/agents/oauth/register", () => handleOAuthNotReady())
+    .post("/v1/agents/mcp", async ({ request }) => runInRequestTx(() => handleMcpPost(request)))
+    .get("/v1/agents/mcp", async ({ request }) => runInRequestTx(() => handleMcpGet(request)))
+    .post("/v1/agents/oauth/authorize", () => runInRequestTx(() => handleOAuthNotReady()))
+    .post("/v1/agents/oauth/token", () => runInRequestTx(() => handleOAuthNotReady()))
+    .post("/v1/agents/oauth/register", () => runInRequestTx(() => handleOAuthNotReady()))
     .post("/v1/agents/tool/:toolId", async ({ request, params }) =>
       handleToolInvoke(request, params.toolId),
     )
@@ -279,7 +310,7 @@ export function createApp() {
     .post("/v1/integrations/openbot/oauth/authorize", () =>
       handleOAuthNotReady(),
     )
-    .post("/v1/integrations/openbot/oauth/token", () => handleOAuthNotReady())
+    .post("/v1/integrations/openbot/oauth/token", () => runInRequestTx(() => handleOAuthNotReady()))
     .post("/v1/integrations/openbot/oauth/register", () =>
       handleOAuthNotReady(),
     )

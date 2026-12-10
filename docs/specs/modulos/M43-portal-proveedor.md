@@ -1,5 +1,7 @@
 # M43 Portal del proveedor: cotizaciones y licitación
 
+> Resoluções jurídicas **provisórias** (não é parecer): `docs/programa/resolucoes-juridicas-provisorias-2026-12-10.md` (PA-xx por tema). Revisão do asesor pendente.
+
 Status de evidência: `fixture`
 Preparação: `bloqueado` (G-TENANT, G-LEGAL-ESIGN, G-COMPLIANCE-AUDIT; D-1, D-3 e D-7 pendentes).
 Épica: E4 ext. · Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (linha 79) · Prioridade: P2
@@ -23,7 +25,7 @@ Fontes de produto: [modulo-portal-proveedor-cotizaciones.md](../../product/modul
 | G-COMPLIANCE-AUDIT | `en progreso` (`:79`) | Trilha append-only da apertura depende do controle de auditoria | `critico-consolidado.md:79` |
 | G-FIN-RECON | `doc cumplido` (`:45`) | Não bloqueia M43 diretamente; referência para pagamento posterior (M24/M35) | `critico-consolidado.md:45` |
 | D-1, D-3 | `pendente CEO` (seção 11) | Rota da API e regra de apertura sem decisão | seção 11 |
-| G-VENDOR-PII | `abierto` (defeito de código, D-O4: correção é item de gate, não edição de spec; dono CTO) | `GET /v1/public/vendor-bids/:token` retorna `coproperty_id` no stub; remover antes de GA | `apps/api/src/app.ts:174-175`; `apps/api/src/modules/procurement/handlers.ts:3` |
+| G-VENDOR-PII | `cumplido` (teste de regressão em 2026-12-10) | Rota pública sem `coproperty_id` nem dado de bid; coberta por `apps/api/src/modules/procurement/vendor-bid-pii.test.ts` | `apps/api/src/modules/procurement/vendor-bid-pii.test.ts` |
 
 ## 3. Atores e permissões
 
@@ -56,9 +58,9 @@ Legenda: `✔` permitido; `✖` negado; `✔ com dupla` exige dois papéis disti
 - **RN-3** Cadastro de fornecedor e pagamento são separados. O portal não cria ficha de proveedor de pagamento nem recebe conta bancária; uma proposta aceita gera registro para M24, criado por papel distinto do que aprova OC ou pagamento (mapa C-1, `mapa-superficies-fraude.md:214`; M53 RN-1).
 - **RN-4** Apertura exige dupla participação de papéis distintos do consejo (D-3). Registro em M34 `audit_log` append-only (M53 RN-16/RN-17 como padrão de trilha).
 - **RN-5** Agente não abre sobres, não aprova propostas e não altera convocatória publicada (ADR-019 §3; M53 RN-12).
-- **RN-6** Validade jurídica de proposta recebida por portal e de prazo de cierre: `[PENDENTE-ASESOR]` (Q-1).
+- **RN-6** Validade jurídica de proposta recebida por portal e de prazo de cierre: `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Q-1).
 - **RN-7** Mensagens e datas exibidas em `America/Bogota`, textos em es-CO (seção 8).
-- **RN-8** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) Identidade do proveedor: **conta global** (Better Auth, e-mail verificado), **separada de `memberships`**. O proveedor não é membro de copropiedad. A permissão é por proposta, não por copropiedad. O acesso por token continua sendo a entrada inicial. Estado: planejado; sem tabela. `memberships_roles_check` não tem papel de proveedor, por isso não se reaproveita `memberships`. Retenção e base legal dos dados do proveedor: [PENDENTE-ASESOR].
+- **RN-8** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) Identidade do proveedor: **conta global** (Better Auth, e-mail verificado), **separada de `memberships`**. O proveedor não é membro de copropiedad. A permissão é por proposta, não por copropiedad. O acesso por token continua sendo a entrada inicial. Estado: planejado; sem tabela. `memberships_roles_check` não tem papel de proveedor, por isso não se reaproveita `memberships`. Retenção e base legal dos dados do proveedor: [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente].
 - **RN-9** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) O login de proveedor e o portal autenticado **entram** no M43, por resposta do CEO. Dependem de RN-8 e de G-TENANT.
 
 ## 5. Modelo de dados
@@ -90,7 +92,7 @@ Só nomes planejados. Nenhuma tabela existe hoje; `apps/api/src/db/schema.ts` co
 **Unicidade:** `vendor_invitations (token_hash)`; `vendor_bids (invitation_id)` (uma proposta por token).
 **Idempotência:** envio com `Idempotency-Key` (seção 6).
 
-**Evidência de existência:** token fixo em fixture, `apps/api/src/modules/domain/dev-fixtures.ts:298-303` (`demo-vendor-bid-token-a`, `closes_at` 2026-01-20; fixture, não produção).
+**Evidência de existência:** token fixo em fixture, `apps/api/src/modules/domain/dev-fixtures.ts` (`demo-vendor-bid-token-a`, `closes_at` 2026-01-20; fixture, não produção).
 
 ## 6. API
 
@@ -117,11 +119,11 @@ Payload sem `amount_cop` nem `contact_email` (RN-2; PII).
 
 ## 8. Requisitos não funcionais
 
-- **Retenção:** convocatórias e propostas pelo prazo de guarda de documentos do tenant; `[PENDENTE-ASESOR]` (Q-2). Dados de contato sob Ley 1581 (G-LEGAL-MSA).
+- **Retenção:** convocatórias e propostas pelo prazo de guarda de documentos do tenant; `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Q-2). Dados de contato sob Ley 1581 (G-LEGAL-MSA).
 - **Auditoria:** M34 `audit_log` append-only (M53 RN-16/RN-17); trilha inclui token emitido, token usado, apertura.
 - **Fuso:** `America/Bogota` para `closes_at` e `opened_at` na exibição.
 - **Locale:** es-CO para textos ao usuário (landing de token, carga de propuesta, confirmação com referência `LIC-2026-014`, `W-M43-1` a `W-M43-3`).
-- **Limites de taxa:** token público limitado por IP e por token (valor `[PENDENTE-ASESOR]` na operação, não fixado aqui).
+- **Limites de taxa:** token público limitado por IP e por token (valor `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` na operação, não fixado aqui).
 - **Segurança:** token armazenado só como hash (seção 5); resposta de token inválido sem distinguir expirado de inexistente.
 
 ## Jurisdição (multi-país)
@@ -130,7 +132,7 @@ Payload sem `amount_cop` nem `contact_email` (RN-2; PII).
 - **Específico Colômbia:** Ley 675 (regime de copropiedade e decisões do consejo), Ley 1581 (proteção de dados de contato), Ley 527 (validade de mensagem de dados, para G-LEGAL-ESIGN), COP em `amount_cop`, `America/Bogota`.
 - **Reaproveitável:** modelo de convocatória por token, sobre cerrado, apertura com dupla e trilha de auditoria.
 - **Variável por país:** moeda, identificação fiscal do proveedor (NIT em CO), autoridade de proteção de dados, regime de validade eletrônica. Nenhuma regra assume COP ou NIT como universal.
-- **Dados de residentes e fornecedores de outros países:** residência e transferência internacional `[PENDENTE-ASESOR]` por país, antes de qualquer expansão.
+- **Dados de residentes e fornecedores de outros países:** residência e transferência internacional `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` por país, antes de qualquer expansão.
 - **Brasil:** fora do sistema (D-O1); nenhum campo ou regra brasileira.
 - **País via pacote:** [ADR-017](../../architecture/adr/ADR-017-external-services-mcp-adapters.md); [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 
@@ -140,7 +142,7 @@ Payload sem `amount_cop` nem `contact_email` (RN-2; PII).
 | --- | --- | --- |
 | Rota pública de convocatória | `apps/api/src/app.ts:174-175` | real (stub) |
 | Handler de convocatória com `_note` de stub | `apps/api/src/modules/procurement/handlers.ts:4-22` | real (stub; envio não implementado) |
-| Token fixo de demonstração | `apps/api/src/modules/domain/dev-fixtures.ts:298-303` | `fixture` |
+| Token fixo de demonstração | `apps/api/src/modules/domain/dev-fixtures.ts` | `fixture` |
 | Tabelas de convocatória | `apps/api/src/db/schema.ts` | inexistente |
 | Página de proveedor no web | `apps/web/src/App.tsx` (sem rota `/proveedor/invitacion/:token`) | inexistente |
 | Wireframes | [wireframes-texto-m43-portal-proveedor.md](../../programa/wireframes-texto-m43-portal-proveedor.md) | spec-only |
@@ -167,14 +169,14 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | CTO | Rota singular ou plural deve ser uma só | Condição: alinhar código e doc (D-1); RLS de domínio antes de sobre cerrado (G-TENANT) |
 | SD | Token armazenado como hash; sem token em claro | Condição: T-1 e T-9 como testes de regressão |
 | SA | Sobre cerrado exige payload cifrado com referência, não campo em claro | Condição: T-8 e `sealed_payload_ref` |
-| DP | Dados de contato de proveedor são PII (Ley 1581) | Condição: retenção `[PENDENTE-ASESOR]` (Q-2) |
+| DP | Dados de contato de proveedor são PII (Ley 1581) | Condição: retenção `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Q-2) |
 | CPO | Proveedor sem conta reduz atrito; consejo precisa de rastro | Condição: UX de token com validade visível |
 | CFO | Cadastro e pagamento separados (C-1) | Condição: M24 aprova ficha; OC e pagamento por papel distinto (M53 RN-1) |
 | COO | Apertura exige agenda do consejo | Condição: dupla participação com papéis distintos (D-3) |
 | CMO | `[INFERÊNCIA]` convocatória por enlace pode aumentar participação de proveedores | Sem impacto direto de receita neste módulo |
 | CHRO | Sem impacto: não trata cargos de equipe | Motivo: equipe é de M52 |
 | CCO | `[INFERÊNCIA]` sem impacto para cobrança de residentes | Motivo: módulo de licitação |
-| CCS | Proveedor precisa de canal de dúvida sem sessão | Condição: `[PENDENTE-ASESOR]` sobre canal; não confirmado |
+| CCS | Proveedor precisa de canal de dúvida sem sessão | Condição: `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` sobre canal; não confirmado |
 | CSO | Token público é superfície de ataque; limite de taxa e resposta uniforme | Condição: RN-1 e limite por IP (seção 8) |
 | Legal | Validade de proposta por portal e prazo de cierre sem parecer | Condição: Q-1; G-LEGAL-ESIGN antes de assinatura |
 | Crítico | Rota divergente e token fixo podem chegar a produção | C-1: stub `_note` com `coproperty_id` exposto; C-2: apertura sem dupla vira risco de fraude (mapa C-1); C-3: GA sem G-TENANT repete o incidente de vazamento entre tenants |
