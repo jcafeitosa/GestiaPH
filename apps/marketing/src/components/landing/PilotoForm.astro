@@ -18,11 +18,19 @@ const labelClass = "text-sm font-medium";
 const errorClass = "text-sm text-status-danger";
 const hintClass = "text-xs text-muted-foreground";
 // [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] G-LEGAL-MKT: consent text is provisional.
-// It is shown and sent exactly as written here (data-consent-text on the form). Replace it with a link to the
-// data treatment policy once that policy exists. Do not invent a contact email, company name, NIT or policy URL.
-const consentVersion = "provisional-2026-12-10";
-const consentText =
-  "Autorizo a GestiaPH a tratar mis datos personales para contactarme sobre el piloto, conforme a la Ley 1581 de 2012. Puedo consultar, actualizar o solicitar la supresión de mis datos escribiendo al canal de atención que se informará en la política de tratamiento de datos.";
+// Single source for the consent wording: the label renders `before` + link(`linkText`) + `after`, and the
+// plain text (`consentText`) is what the form sends as consent_text. Both come from these parts, so the
+// visible label and the stored text cannot drift apart. Do not invent a contact email, company name, NIT or policy URL.
+const consentVersion = "politica-2026-12-10-provisional";
+const consent = {
+  before:
+    "Autorizo a GestiaPH a tratar mis datos personales para contactarme sobre el piloto, conforme a la ",
+  linkText: "Política de Tratamiento de Datos Personales",
+  linkHref: "/privacidad",
+  after:
+    " de GestiaPH (disponible en /privacidad) y a la Ley 1581 de 2012. Puedo ejercer mis derechos como titular conforme a esa política.",
+};
+const consentText = `${consent.before}${consent.linkText}${consent.after}`;
 ---
 
 <div class="max-w-3xl">
@@ -110,7 +118,7 @@ const consentText =
             required
             class={cn("mt-1 size-4 shrink-0 accent-primary", focusRing)}
           />
-          <label for="piloto-consentimiento" class="text-sm leading-relaxed text-muted-foreground">{consentText}</label>
+          <label for="piloto-consentimiento" class="text-sm leading-relaxed text-muted-foreground">{consent.before}<a href={consent.linkHref} target="_blank" rel="noopener" class="text-primary underline underline-offset-2">{consent.linkText}</a>{consent.after}</label>
         </div>
         <p id="piloto-consentimiento-error" class={errorClass} hidden></p>
       </div>

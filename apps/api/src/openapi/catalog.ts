@@ -1,3 +1,4 @@
+import { POLL_CLOSE_ROLES, POLL_MANAGE_ROLES, POLL_RESULTS_ROLES, POLL_VOTE_ROLES } from "../modules/polls/poll-rules.ts";
 import { Role } from "../auth/roles.ts";
 import { COUNCIL_SHELL_ROLES, FISCAL_OVERSIGHT_ROLES } from "../auth/roles.ts";
 import { activeCopropertyBodySchema, acceptInvitationBodySchema, createInvitationBodySchema } from "@gestiaph/contracts/tenant";
@@ -5,6 +6,12 @@ import { obligationsListSchema, pqrsListSchema } from "@gestiaph/contracts/opera
 import { councilDashboardSummarySchema } from "@gestiaph/contracts/council";
 import { approvalsListSchema, rendicionStatusSchema } from "@gestiaph/contracts/governance";
 import { commonAreasListSchema, reservationsListSchema } from "@gestiaph/contracts/reservations";
+import {
+  intranetPostCreateBodySchema,
+  intranetPostEnvelopeSchema,
+  intranetPostPageSchema,
+  intranetPostPatchBodySchema,
+} from "@gestiaph/contracts/intranet";
 import { workTasksListSchema } from "@gestiaph/contracts/workforce";
 import {
   edgeAnnounceBodySchema,
@@ -56,6 +63,14 @@ const CALL_TOKEN_ROLES = [
 const RESIDENT_ROLES = [Role.RESIDENTE, Role.COPROPIETARIO] as const;
 
 /** Roles that may read the on-call list (writes stay admin_ph). */
+const INTRANET_READ_ROLES = [
+  Role.RESIDENTE,
+  Role.COPROPIETARIO,
+  Role.ADMIN_PH,
+  Role.STAFF,
+  Role.PORTERIA,
+  ...COUNCIL_SHELL_ROLES,
+] as const;
 const ONCALL_READ_ROLES = [Role.ADMIN_PH, Role.PORTERIA, Role.STAFF, ...COUNCIL_SHELL_ROLES] as const;
 
 export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
@@ -197,6 +212,41 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "pqrs",
     summary: "Change the status of a PQRS request",
     roles: [Role.ADMIN_PH, Role.STAFF],
+  },
+
+  // M17 encuestas y votación ligera
+  "GET /v1/polls": {
+    access: "tenant",
+    tag: "polls",
+    summary: "List polls of the coproperty (drafts only for admin_ph and presidente_consejo)",
+    roles: [...POLL_MANAGE_ROLES, ...POLL_RESULTS_ROLES, ...POLL_VOTE_ROLES],
+  },
+  "POST /v1/polls": { access: "tenant", tag: "polls", summary: "Create a poll draft", roles: POLL_MANAGE_ROLES },
+  "GET /v1/polls/:id": {
+    access: "tenant",
+    tag: "polls",
+    summary: "Get a poll with its options",
+    roles: [...POLL_MANAGE_ROLES, ...POLL_RESULTS_ROLES, ...POLL_VOTE_ROLES],
+  },
+  "POST /v1/polls/:id/publish": { access: "tenant", tag: "polls", summary: "Publish a poll", roles: POLL_MANAGE_ROLES },
+  "POST /v1/polls/:id/close": { access: "tenant", tag: "polls", summary: "Close a poll", roles: POLL_CLOSE_ROLES },
+  "POST /v1/polls/:id/votes": {
+    access: "tenant",
+    tag: "polls",
+    summary: "Cast or change the vote of a unit",
+    roles: POLL_VOTE_ROLES,
+  },
+  "GET /v1/polls/:id/results": {
+    access: "tenant",
+    tag: "polls",
+    summary: "Aggregated poll results (suppressed below the minimum respondents)",
+    roles: POLL_RESULTS_ROLES,
+  },
+  "GET /v1/polls/:id/export": {
+    access: "tenant",
+    tag: "polls",
+    summary: "Export aggregated results as CSV after close",
+    roles: POLL_CLOSE_ROLES,
   },
 
   // Directorio: units, persons, coefficients, imports
@@ -427,6 +477,38 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "oncall",
     summary: "Delete an on-call contact",
     roles: [Role.ADMIN_PH],
+  },
+
+  // M69 intranet: news, notices and utilities
+  "GET /v1/intranet/posts": {
+    access: "tenant",
+    tag: "intranet",
+    summary: "List published intranet posts (news, notices, utilities)",
+    roles: INTRANET_READ_ROLES,
+    response: intranetPostPageSchema,
+  },
+  "GET /v1/intranet/posts/manage": {
+    access: "tenant",
+    tag: "intranet",
+    summary: "List intranet posts of every status for administration",
+    roles: [Role.ADMIN_PH],
+    response: intranetPostPageSchema,
+  },
+  "POST /v1/intranet/posts": {
+    access: "tenant",
+    tag: "intranet",
+    summary: "Create an intranet post",
+    roles: [Role.ADMIN_PH],
+    response: intranetPostEnvelopeSchema,
+    body: intranetPostCreateBodySchema,
+  },
+  "PATCH /v1/intranet/posts/:id": {
+    access: "tenant",
+    tag: "intranet",
+    summary: "Update, publish or archive an intranet post",
+    roles: [Role.ADMIN_PH],
+    response: intranetPostEnvelopeSchema,
+    body: intranetPostPatchBodySchema,
   },
 
   // Platform: coproperties and finance
