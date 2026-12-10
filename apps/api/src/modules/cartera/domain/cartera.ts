@@ -15,6 +15,7 @@ export const CARTERA_STATUS = {
   MORA_1_30: "mora_1_30",
   MORA_31_60: "mora_31_60",
   MORA_61_90: "mora_61_90",
+  MORA_MAS_90: "mora_mas_90",
   ACUERDO: "acuerdo",
   PREJURIDICO: "prejuridico",
   JUDICIAL: "judicial",
@@ -23,7 +24,7 @@ export const CARTERA_STATUS = {
 export type CarteraStatus = (typeof CARTERA_STATUS)[keyof typeof CARTERA_STATUS];
 
 /** Statuses derived from days past due. Acuerdo, prejurídico and judicial are set by policy, not by days. */
-export type AgingBandStatus = "mora_1_30" | "mora_31_60" | "mora_61_90";
+export type AgingBandStatus = "mora_1_30" | "mora_31_60" | "mora_61_90" | "mora_mas_90";
 
 export interface AgingBand {
   status: AgingBandStatus;
@@ -33,11 +34,31 @@ export interface AgingBand {
   maxDays: number;
 }
 
-/** D-2 default: bands as in the residente dashboard (1–30, 31–60, 61–90). */
+/**
+ * Open band beyond 90 days, used only by the aging report.
+ * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] The 90-day split is the
+ * residente dashboard convention; it is not a legal threshold. Reporting only.
+ */
+export const MORA_MAS_90_REPORT_BAND: AgingBand = {
+  status: "mora_mas_90",
+  minDays: 91,
+  maxDays: Number.MAX_SAFE_INTEGER,
+};
+
+/**
+ * D-2 default aging bands for the aging REPORT: 1–30, 31–60, 61–90 and an
+ * open band above 90.
+ *
+ * These bands are for reporting only. They never gate interest accrual,
+ * payment allocation or any money movement: late interest keeps accruing
+ * beyond 90 days (see lateInterest). Callers that need a different split
+ * inject their own list into agingStatus.
+ */
 export const DEFAULT_AGING_BANDS: readonly AgingBand[] = [
   { status: "mora_1_30", minDays: 1, maxDays: 30 },
   { status: "mora_31_60", minDays: 31, maxDays: 60 },
   { status: "mora_61_90", minDays: 61, maxDays: 90 },
+  MORA_MAS_90_REPORT_BAND,
 ];
 
 export interface OpenCharge {
@@ -45,12 +66,27 @@ export interface OpenCharge {
   /** Due date as YYYY-MM-DD in the copropiedad's calendar (America/Bogota for CO). */
   dueDate: string;
   kind: "ordinaria" | "extraordinaria";
-  /** Still owed, > 0. */
+  /** Capital still owed, > 0. */
   outstanding: Cents;
+  /** Late interest accrued and unpaid, >= 0 (0n is valid). Paid before capital. */
+  accruedInterest: Cents;
+  /**
+   * Fund that receives the money: operating, reserve or extraordinary. Non-empty.
+   * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] CFO decision: funds stay
+   * separated. The core carries the key and does not define fund names.
+   */
+  fundKind: string;
 }
 
 export interface ChargeAllocation {
   chargeId: string;
+  /** Fund of the charge that received the money. */
+  fundKind: string;
+  /** Part of the allocation that paid accrued late interest. */
+  interestAmount: Cents;
+  /** Part of the allocation that paid capital. */
+  capitalAmount: Cents;
+  /** interestAmount + capitalAmount. */
   amount: Cents;
 }
 
@@ -103,7 +139,8 @@ export function daysPastDue(dueDate: string, asOf: string): number {
 /**
  * Derives the status from days past due (M8 "status derivado, não armazenado").
  * Days beyond the configured bands return SIN_REGLA_APROBADA: no mora is
- * assigned without an approved rule (M8 C-2).
+ * assigned without an approved rule (M8 C-2). The default bands include the
+ * open mora_mas_90 band for reporting; this status does not stop interest.
  */
 export function agingStatus(
   daysLate: number,
@@ -114,6 +151,45 @@ export function agingStatus(
     if (daysLate >= band.minDays && daysLate <= band.maxDays) return band.status;
   }
   return CARTERA_STATUS.SIN_REGLA_APROBADA;
+}
+
+const BASIS_POINTS_DENOMINATOR = 10_000n;
+const DAY_COUNT_BASIS = 365n;
+
+export interface LateInterestInput {
+  /** Capital still owed, minor units, >= 0. */
+  capitalOutstanding: Cents;
+  /** Whole days past due, integer >= 0. */
+  daysLate: number;
+  /**
+   * Annual rate in basis points (10000 = 100%), >= 0. REQUIRED, no default.
+   * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] The legal maximum is the
+   * usury cap certified by Superfinanciera (Ley 675 art. 30, text not read).
+   * It must come from a versioned jurisdiction rule. No rate is defined here.
+   */
+  annualRateBps: bigint;
+}
+
+/**
+ * Simple late interest, rounded down to minor units, bigint arithmetic only:
+ * capital * rateBps * days / (10000 * 365).
+ * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] Simple interest and the
+ * 365-day count are a provisional convention, not verified against the law.
+ * The function applies no cap and no 90-day stop: interest keeps accruing.
+ */
+export function lateInterest(input: LateInterestInput): Cents {
+  const { capitalOutstanding, daysLate, annualRateBps } = input;
+  assertBigint(capitalOutstanding, "capitalOutstanding");
+  assertBigint(annualRateBps, "annualRateBps");
+  if (capitalOutstanding < 0n) throw new CarteraRuleError("capitalOutstanding must be >= 0");
+  if (annualRateBps < 0n) throw new CarteraRuleError("annualRateBps must be >= 0");
+  if (!Number.isSafeInteger(daysLate) || daysLate < 0) {
+    throw new CarteraRuleError("daysLate must be a non-negative integer");
+  }
+  return (
+    (capitalOutstanding * annualRateBps * BigInt(daysLate)) /
+    (BASIS_POINTS_DENOMINATOR * DAY_COUNT_BASIS)
+  );
 }
 
 /**
@@ -128,9 +204,18 @@ function compareCharges(a: OpenCharge, b: OpenCharge): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
+function minBigint(a: Cents, b: Cents): Cents {
+  return a < b ? a : b;
+}
+
 /**
  * Applies one approved payment to open charges. Pure: the caller persists
  * the allocations as LedgerAllocation rows in the same transaction.
+ *
+ * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] Within each charge, in
+ * antigüedad order, accrued late interest is paid before capital. Source note:
+ * Código Civil art. 1653 (text not verified). Each allocation carries the
+ * fundKind of its charge so funds stay separated.
  */
 export function allocatePayment(
   amount: Cents,
@@ -149,6 +234,13 @@ export function allocatePayment(
     if (charge.outstanding <= 0n) {
       throw new CarteraRuleError(`charge ${charge.id} has no outstanding balance`);
     }
+    assertBigint(charge.accruedInterest, `accruedInterest of ${charge.id}`);
+    if (charge.accruedInterest < 0n) {
+      throw new CarteraRuleError(`accruedInterest of ${charge.id} must be >= 0`);
+    }
+    if (typeof charge.fundKind !== "string" || charge.fundKind.trim().length === 0) {
+      throw new CarteraRuleError(`charge ${charge.id} requires a fundKind`);
+    }
     parseIsoDate(charge.dueDate);
   }
 
@@ -157,10 +249,17 @@ export function allocatePayment(
   const allocations: ChargeAllocation[] = [];
   for (const charge of ordered) {
     if (remaining === 0n) break;
-    let take = charge.outstanding;
-    if (remaining < take) take = remaining;
-    allocations.push({ chargeId: charge.id, amount: take });
-    remaining -= take;
+    const interestAmount = minBigint(remaining, charge.accruedInterest);
+    remaining -= interestAmount;
+    const capitalAmount = minBigint(remaining, charge.outstanding);
+    remaining -= capitalAmount;
+    allocations.push({
+      chargeId: charge.id,
+      fundKind: charge.fundKind,
+      interestAmount,
+      capitalAmount,
+      amount: interestAmount + capitalAmount,
+    });
   }
   return { allocations, unapplied: remaining };
 }
