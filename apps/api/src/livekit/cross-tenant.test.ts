@@ -7,7 +7,7 @@ import { coproperties, managementCompanies, units } from "../db/schema.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA } from "../tenant/dev-store.ts";
 import { enterTenantContext, enterUserContext, type DbTx } from "../tenant/rls.ts";
 import { ownerTx } from "../tenant/owner-write.ts";
-import { findCallUnit } from "./handlers.ts";
+import { findCallUnit, hasActiveUnitMembership } from "./handlers.ts";
 import { buildRoomName } from "./rooms.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
@@ -64,6 +64,11 @@ describe.skipIf(!DB_TESTS)("G-LK: calls resolve units only inside the caller's c
   test("tenant A cannot resolve a unit of tenant B, so no call can be issued for it", async () => {
     const found = await asTenantA((tx) => findCallUnit(tx, unitB));
     expect(found).toBeNull();
+  });
+
+  test("tenant A never sees a unit membership of tenant B, even for the same user id", async () => {
+    const member = await asTenantA((tx) => hasActiveUnitMembership(tx, unitB, DEV_USER_ALPHA));
+    expect(member).toBe(false);
   });
 
   test("a room built from B's unit under A's coproperty is not B's room", () => {
