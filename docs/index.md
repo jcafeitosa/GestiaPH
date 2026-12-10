@@ -6,6 +6,7 @@
 - [Orquestração e rodadas](programa/ceo-orquestracao.md)
 - [Dois ecossistemas: plataforma GestiaPH e contextos de clientes (mapa, nomes, papéis, rotas, dados)](programa/ecosistemas-plataforma-y-clientes.md)
 - [Perfis de cliente: módulos compartilhados e exclusivos, acesso e complexidade de backend](programa/perfis-clientes-matriz.md)
+- [Resoluções jurídicas provisórias (2026-12-10), pendentes de revisão de Julio](programa/resolucoes-juridicas-provisorias-2026-12-10.md)
 - [**Plano de retomada do desenvolvimento (goal, ondas, G-TENANT)**](programa/plano-retomada-2026-12-10.md)
 - [Fila de decisões pendentes por tema e por dono (586)](programa/fila-decisoes-2026-12-10.md)
 - [Matriz spec × código dos 16 módulos com código (drift)](programa/matriz-spec-codigo-2026-12-10.md)
