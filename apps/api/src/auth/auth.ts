@@ -71,6 +71,10 @@ export function createAuth({ emailSender }: { emailSender: EmailSender }) {
       crossSubDomainCookies: {
         enabled: false,
       },
+      // Explicit, so the CSRF and origin checks hold in every environment. Better Auth skips them by default under
+      // NODE_ENV=test, which would leave the suites blind to them.
+      disableOriginCheck: false,
+      disableCSRFCheck: false,
     },
   });
 }
