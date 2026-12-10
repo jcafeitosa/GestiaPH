@@ -318,6 +318,24 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "Revoke a wifi credential",
     roles: RESIDENT_ROLES,
   },
+  "POST /v1/wifi/nas-devices": {
+    access: "tenant",
+    tag: "wifi",
+    summary: "Register a NAS device (access point controller)",
+    roles: [Role.ADMIN_PH],
+  },
+  "POST /v1/wifi/nas-devices/:id/rotate-api-key": {
+    access: "tenant",
+    tag: "wifi",
+    summary: "Rotate the API key of a NAS device",
+    roles: [Role.ADMIN_PH],
+  },
+  "POST /v1/wifi/nas-devices/:id/rotate-radius-secret": {
+    access: "tenant",
+    tag: "wifi",
+    summary: "Rotate the RADIUS shared secret of a NAS device",
+    roles: [Role.ADMIN_PH],
+  },
   "POST /v1/internal/radius/:coproperty_id/authorize": {
     access: "secret",
     tag: "wifi",
