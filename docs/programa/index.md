@@ -13,6 +13,7 @@ Espacio para **debates ejecutivos**, GTM y análisis de mercado. **No** incluye 
 | --- | --- |
 | **Desenho integral** | [desenho-projeto-completo.md](../architecture/desenho-projeto-completo.md) |
 | Revisão técnica do CTO | [../revisao/2026-12-10-cto.md](../revisao/2026-12-10-cto.md) |
+| Revisões de liderança 2026-12-10 (CFO, COO, CISO) | [CFO](../revisao/2026-12-10-cfo.md) · [COO](../revisao/2026-12-10-coo.md) · [CISO](../revisao/2026-12-10-ciso.md) · [privacidade M3](../seguranca/revisao-privacidade-m3-porteria.md) |
 | Alocação de migrações | [migracoes-alocacao.md](migracoes-alocacao.md) |
 | Plano de execução por módulos | [plano-execucao-modulos-2026-12-10.md](plano-execucao-modulos-2026-12-10.md) |
 | Orquestração | [ceo-orquestracao.md](ceo-orquestracao.md) |
