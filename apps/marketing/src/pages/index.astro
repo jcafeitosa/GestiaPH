@@ -1,25 +1,172 @@
 ---
-const appUrl = import.meta.env.PUBLIC_APP_URL ?? "http://127.0.0.1:8080";
+// The portal link must point at the real app. A development fallback here would reach
+// localhost from a public page, so production builds fail instead of guessing.
+const appUrl = import.meta.env.PUBLIC_APP_URL;
+if (import.meta.env.PROD && !appUrl) {
+  throw new Error("PUBLIC_APP_URL is required for the public site build.");
+}
+const portal = appUrl ?? "http://127.0.0.1:8080";
 ---
 <!doctype html>
 <html lang="es-CO">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>GestiaPH — Propiedad horizontal</title>
+    <title>GestiaPH — Administración de propiedad horizontal</title>
     <meta
       name="description"
-      content="Plataforma para copropiedades en Colombia. Portal para administradores, consejos y residentes."
+      content="Portería, PQRS con radicado y comunicaciones para administradoras, consejos y residentes de copropiedades en Colombia."
     />
+    <meta name="color-scheme" content="light dark" />
+    <style>
+      /* Tokens: paper and ink. Contrast measured against WCAG 2.2 (normal text ≥ 4.5:1). */
+      :root {
+        color-scheme: light dark;
+        --paper: light-dark(#faf8f3, #15140f);
+        --ink: light-dark(#1d1c19, #f1efe8);
+        --ink-muted: light-dark(#4f4c44, #c7c3b8);
+        --accent: light-dark(#1f4e79, #8db8e3);
+        --rule: light-dark(#d9d4c7, #3a372f);
+        --focus: light-dark(#1f4e79, #8db8e3);
+        --measure: 62ch;
+        font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+        line-height: 1.6;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-size: 1.125rem;
+      }
+      a { color: var(--accent); text-underline-offset: 0.2em; }
+      :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+      .skip {
+        position: absolute; left: 1rem; top: -4rem;
+        background: var(--ink); color: var(--paper); padding: 0.5rem 0.75rem;
+      }
+      .skip:focus { top: 1rem; }
+      .wrap { max-width: 68rem; margin-inline: auto; padding: 0 1.25rem; }
+      header.wrap {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 1rem; padding-block: 1.5rem; border-bottom: 1px solid var(--rule);
+      }
+      .brand { font-weight: 700; font-size: 1.25rem; color: var(--ink); text-decoration: none; }
+      nav ul { display: flex; gap: 1.5rem; list-style: none; margin: 0; padding: 0; font-size: 1rem; }
+      nav a { color: var(--ink-muted); text-decoration: none; }
+      nav a:hover { color: var(--ink); text-decoration: underline; }
+      .hero { padding-block: clamp(3rem, 8vw, 6rem) clamp(2rem, 5vw, 4rem); }
+      .eyebrow { font-size: 0.9rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted); margin: 0 0 1rem; }
+      h1 {
+        font-size: clamp(2.25rem, 5.5vw, 3.75rem); line-height: 1.1;
+        margin: 0 0 1.25rem; max-width: 20ch; font-weight: 700;
+      }
+      .lede { font-size: 1.25rem; max-width: var(--measure); margin: 0 0 2rem; color: var(--ink-muted); }
+      .actions { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: center; }
+      .btn {
+        display: inline-block; padding: 0.8rem 1.25rem; border-radius: 0.25rem;
+        background: var(--accent); color: var(--paper); text-decoration: none; font-weight: 600;
+      }
+      .btn:hover { text-decoration: underline; }
+      .btn-quiet { color: var(--ink); text-decoration: underline; text-underline-offset: 0.25em; }
+      section { padding-block: clamp(2.5rem, 6vw, 4.5rem); border-top: 1px solid var(--rule); }
+      h2 { font-size: clamp(1.5rem, 3vw, 2rem); margin: 0 0 1.5rem; max-width: 30ch; }
+      .grid { display: grid; gap: 2rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+      .grid h3 { font-size: 1.125rem; margin: 0 0 0.5rem; }
+      .grid p { margin: 0; color: var(--ink-muted); font-size: 1rem; }
+      .steps { counter-reset: step; list-style: none; padding: 0; margin: 0; max-width: var(--measure); }
+      .steps li { counter-increment: step; padding-left: 2.5rem; position: relative; margin-bottom: 1.25rem; }
+      .steps li::before {
+        content: counter(step); position: absolute; left: 0; top: 0;
+        font-weight: 700; color: var(--accent);
+      }
+      footer { border-top: 1px solid var(--rule); padding-block: 2rem; font-size: 0.95rem; color: var(--ink-muted); }
+      footer .wrap { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; }
+      @media (max-width: 640px) {
+        header.wrap { flex-direction: column; align-items: flex-start; }
+        nav ul { flex-wrap: wrap; gap: 0.75rem 1rem; }
+      }
+      @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+    </style>
   </head>
   <body>
-    <main>
-      <h1>GestiaPH</h1>
-      <p>Gestión inteligente para tu copropiedad (es-CO).</p>
-      <p>
-        <a href={appUrl}>Ir al portal</a>
-      </p>
-      <p><small>Marketing E0.3 — copy interino hasta dictamen Legal (G-LEGAL-MKT).</small></p>
+    <a class="skip" href="#contenido">Ir al contenido</a>
+    <header class="wrap">
+      <a class="brand" href="/">GestiaPH</a>
+      <nav aria-label="Principal">
+        <ul>
+          <li><a href="#que-hace">Qué hace</a></li>
+          <li><a href="#como-funciona">Cómo funciona</a></li>
+          <li><a href="#para-quien">Para quién</a></li>
+        </ul>
+      </nav>
+    </header>
+
+    <main id="contenido">
+      <div class="wrap hero">
+        <p class="eyebrow">Propiedad horizontal en Colombia</p>
+        <h1>Una sola herramienta para la administración de tu copropiedad</h1>
+        <p class="lede">
+          Portería, PQRS con radicado y comunicaciones con los residentes, en un solo lugar.
+          Cada acción queda registrada.
+        </p>
+        <div class="actions">
+          <a class="btn" href={portal}>Entrar al portal</a>
+          <a class="btn-quiet" href="#como-funciona">Ver cómo funciona</a>
+        </div>
+      </div>
+
+      <section id="que-hace" class="wrap">
+        <h2>Lo que resuelve cada día</h2>
+        <div class="grid">
+          <article>
+            <h3>Portería con registro</h3>
+            <p>Visitantes, paquetes y novedades del turno, con la hora y la persona que registró cada entrada.</p>
+          </article>
+          <article>
+            <h3>PQRS con radicado</h3>
+            <p>Cada solicitud recibe un número de radicado y queda en el historial de la copropiedad.</p>
+          </article>
+          <article>
+            <h3>Comunicados a residentes</h3>
+            <p>Avisos a la copropiedad o a grupos concretos de residentes, desde un solo panel.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="como-funciona" class="wrap">
+        <h2>Cómo funciona</h2>
+        <ol class="steps">
+          <li><strong>Se configura la copropiedad.</strong> Unidades, residentes y roles del consejo y de la administración.</li>
+          <li><strong>Cada área trabaja en su parte.</strong> Portería, administración y consejo ven lo que les corresponde.</li>
+          <li><strong>Todo queda registrado.</strong> Cada decisión y cada cambio tiene autor y fecha.</li>
+        </ol>
+      </section>
+
+      <section id="para-quien" class="wrap">
+        <h2>Para quién es</h2>
+        <div class="grid">
+          <article>
+            <h3>Administradoras</h3>
+            <p>Gestionan varias copropiedades desde una cuenta, con permisos separados por conjunto.</p>
+          </article>
+          <article>
+            <h3>Consejos de administración</h3>
+            <p>Consultan la información que les corresponde y votan en el portal cuando la ley lo permite.</p>
+          </article>
+          <article>
+            <h3>Residentes</h3>
+            <p>Reciben comunicados, radican sus PQRS y siguen su estado con el número de radicado.</p>
+          </article>
+        </div>
+      </section>
     </main>
+
+    <footer>
+      <div class="wrap">
+        <span>GestiaPH · Colombia</span>
+        <span><a href={portal}>Portal de la copropiedad</a></span>
+      </div>
+    </footer>
   </body>
 </html>
