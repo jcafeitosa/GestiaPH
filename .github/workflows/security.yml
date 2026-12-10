@@ -49,6 +49,14 @@ jobs:
           path: codeql-results/*.sarif
           if-no-files-found: error
 
+      # Gate: fail on CodeQL error-level findings. The SARIF is written by Analyze above.
+      - name: Fail on CodeQL error findings
+        run: |
+          f=$(ls codeql-results/*.sarif | head -n1)
+          n=$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(sum(1 for r in d.get('runs',[]) for x in r.get('results',[]) if x.get('level')=='error'))" "$f")
+          echo "CodeQL error-level findings: $n"
+          test "$n" -eq 0
+
   semgrep:
     name: Semgrep (official rules)
     runs-on: ubuntu-latest
@@ -103,14 +111,53 @@ jobs:
           name: sarif-semgrep
           path: sarif/semgrep
 
-      - name: Upload CodeQL SARIF
+      # Upload is non-blocking: scanner gates above decide PR status. A failed upload
+      # (for example GitHub API rate limit) is retried once after a backoff and reported as a warning.
+      - name: Upload CodeQL SARIF (attempt 1)
+        id: codeql-up-1
+        continue-on-error: true
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: sarif/codeql
           category: /language:javascript-typescript
 
-      - name: Upload Semgrep SARIF
+      - name: Backoff before retry (CodeQL)
+        if: steps.codeql-up-1.outcome == 'failure'
+        run: sleep 90
+
+      - name: Upload CodeQL SARIF (attempt 2)
+        id: codeql-up-2
+        if: steps.codeql-up-1.outcome == 'failure'
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: sarif/codeql
+          category: /language:javascript-typescript
+
+      - name: Upload Semgrep SARIF (attempt 1)
+        id: semgrep-up-1
+        continue-on-error: true
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: sarif/semgrep
           category: semgrep
+
+      - name: Backoff before retry (Semgrep)
+        if: steps.semgrep-up-1.outcome == 'failure'
+        run: sleep 90
+
+      - name: Upload Semgrep SARIF (attempt 2)
+        id: semgrep-up-2
+        if: steps.semgrep-up-1.outcome == 'failure'
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: sarif/semgrep
+          category: semgrep
+
+      - name: Warn if SARIF upload failed
+        if: >-
+          (steps.codeql-up-1.outcome == 'failure' && steps.codeql-up-2.outcome != 'success') ||
+          (steps.semgrep-up-1.outcome == 'failure' && steps.semgrep-up-2.outcome != 'success')
+        run: |
+          echo "::warning title=SARIF upload failed::Code scanning did not receive results after retry. Scanner gates still applied; check the job logs and API rate limits."
