@@ -77,10 +77,14 @@ Identificadores **M\*** são contrato de produto; código usa inglês (`porteria
 | **M66** | Señales del entorno desde la app de residentes | Medición de ruido iniciada por el residente como evidencia para PQRS, cobertura celular y Wi-Fi, y sensores fixos vía MQTT. Sin audio bruto, sin trilha individual, sin temperatura desde el celular. **Propuesta (CEO delegado 2026-12-10, revocable por Julio)** | [spec](../specs/propostas/M66-sensores-celular-residentes.md) | — | P2 | E5 ext. | G-MOBILE-STORE, G-DPA-SENSORES (nuevo, propuesto), G-DPA-GEO, G-TENANT |
 | **M69** | Intranet del residente por copropiedad | Home autenticada por copropiedad: novedades, utilidades, agenda, transparencia, notificaciones, prestadores verificados, clasificados (área exclusiva de inmuebles e objetos/servicios según reglamento), cursos (LMS-lite), centro documental y IA con fontes. **Propuesta (CEO delegado 2026-12-10, revocable por Julio)** | [spec](../specs/propostas/M69-intranet-residente.md) | — | P2 | E6 ext. | G-INTRANET, G-REGLAMENTO-REGLAS, G-CLASIFICADOS, G-TENANT, G-MARKETPLACE, G-IA |
 | **M70** | Gestión de Wi-Fi en áreas comunes | Wi-Fi de áreas comunes con MikroTik y UniFi: credenciales de residentes en RADIUS con hash, convidado `gest` con senha diária determinística (rotação à meia-noite local), limites de banda e tempo, SSIDs por área (M67), métricas e privacidade de MAC/IP. **Propuesta (CEO delegado 2026-12-10, revocable por Julio)** | [spec](../specs/propostas/M70-wifi-areas-comunes.md) | — | P2 | E4 ext. | G-WIFI-RADIUS, G-WIFI-CONVIDADO, G-WIFI-LOGS, G-TENANT |
+| **M71** | Seguridad por vídeo y control de acceso en el edge | Frigate + MediaMTX por copropiedad, eventos, snapshots e clipes sob demanda. **Propuesta (CEO delegado 2026-12-10, revocable por Julio)** | [spec](../specs/propostas/M71-seguridad-video-frigate-mediamtx.md) | — | P2 | E5 ext. | G-DPA-VIDEO, G-LPR-LEGAL, G-TENANT |
+| **M72** | Control de trabajadores por unidad | Control de trabajadores (empleados domésticos, contratistas) por unidad. Dona: F2. Spec em preparo. **Propuesta (CEO delegado 2026-12-10, revocable por Julio)** | — | — | P2 | E1 ext. | G-TENANT |
 
 **Ecosistema:** [modulo-ecossistema-marketplace.md](../product/modulo-ecossistema-marketplace.md) (M27–M30).
 
 **Leyenda prioridad demo:** P0 = narrativa obligatoria 15–20 min; P1 = segunda reunión; P2 = post-cierre comercial.
+
+**Numeración:** próximo ID libre **M73** (2026-12-10). M71 y M72 se agregaron en esta fecha; M72 (Control de trabajadores por unidad) es de la frente F2.
 
 > **Nota histórica:** versões anteriores do hub CEO numeravam módulos de forma diferente (ex. PQRS como M4). Use **esta tabela** em dashboards, jornadas e debates novos.
 
