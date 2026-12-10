@@ -281,6 +281,13 @@
       "when": 1798000600000,
       "tag": "0042_security_alert",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798000700000,
+      "tag": "0043_platform_onboarding",
+      "breakpoints": true
     }
   ]
 }
