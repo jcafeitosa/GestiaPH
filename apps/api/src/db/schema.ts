@@ -598,7 +598,12 @@ export const coefficientValues = pgTable(
 ).enableRLS();
 
 // Management company ↔ coproperty link. Tenant keys: both columns (spec M1). Read is allowed to
-// the coproperty and to its management company; write is limited to the management company.
+// the coproperty and to its management company. A management company never creates the link by itself:
+// the INSERT is allowed only under the coproperty's own scope (the coproperty accepted an invitation, or a
+// platform operator acted on the owner connection). The management company changes status and ended_at of its
+// own links; the coproperty may end its link. Nobody deletes a link: it is terminated via status/ended_at.
+// The column grant (migration 0074) limits UPDATE to status and ended_at, so coproperty_id and
+// management_company_id cannot change, and gestiaph_app has no DELETE.
 export const copropertyManagements = pgTable(
   "coproperty_management",
   {
@@ -627,12 +632,28 @@ export const copropertyManagements = pgTable(
       to: "public",
       using: sql`${t.copropertyId} = ${currentCoproperty} or ${t.managementCompanyId} = ${currentManagementCompany}`,
     }),
-    pgPolicy("coproperty_management_company_write", {
+    // Only the coproperty's own scope can create a link. A management-company-only session fails this check.
+    pgPolicy("coproperty_management_coproperty_insert", {
       as: "permissive",
-      for: "all",
+      for: "insert",
+      to: "public",
+      withCheck: sql`${t.copropertyId} = ${currentCoproperty}`,
+    }),
+    // The management company updates its own links only. WITH CHECK keeps the row on its own management company.
+    pgPolicy("coproperty_management_company_update", {
+      as: "permissive",
+      for: "update",
       to: "public",
       using: sql`${t.managementCompanyId} = ${currentManagementCompany}`,
       withCheck: sql`${t.managementCompanyId} = ${currentManagementCompany}`,
+    }),
+    // The coproperty may end its own link. WITH CHECK keeps the row on its own coproperty.
+    pgPolicy("coproperty_management_coproperty_update", {
+      as: "permissive",
+      for: "update",
+      to: "public",
+      using: sql`${t.copropertyId} = ${currentCoproperty}`,
+      withCheck: sql`${t.copropertyId} = ${currentCoproperty}`,
     }),
   ],
 ).enableRLS();
