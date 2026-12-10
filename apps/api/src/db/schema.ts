@@ -650,6 +650,8 @@ export const workTask = pgTable(
     sourceType: text("source_type").notNull(),
     sourceId: text("source_id"),
     dueAt: timestamp("due_at", { withTimezone: true }),
+    // Migration 0030. Staff may update only the tasks assigned to it (CEO decision 2026-12-10).
+    assigneeUserId: text("assignee_user_id"),
   },
   (t) => [
     primaryKey({ columns: [t.copropertyId, t.id] }),
@@ -745,3 +747,49 @@ export type Person = typeof persons.$inferSelect;
 export type MembershipInvitation = typeof membershipInvitations.$inferSelect;
 
 export * from "./auth-schema.ts";
+
+// M52-14: contactos de plantão por copropiedad (migración 0029). Solo admin_ph escribe; la API lo verifica.
+export const oncallContact = pgTable(
+  "oncall_contact",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    fullName: text("full_name").notNull(),
+    phone: text("phone").notNull(),
+    schedule: text("schedule").notNull(),
+    escalationOrder: integer("escalation_order").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("oncall_contact_order_unique").on(t.copropertyId, t.escalationOrder),
+    check("oncall_contact_name_check", sql`char_length(btrim(${t.fullName})) between 1 and 200`),
+    check("oncall_contact_phone_check", sql`char_length(btrim(${t.phone})) between 1 and 40`),
+    check("oncall_contact_schedule_check", sql`char_length(btrim(${t.schedule})) between 1 and 200`),
+    check("oncall_contact_order_check", sql`${t.escalationOrder} between 1 and 10`),
+    copropertyIsolation("oncall_contact_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const oncallContactAudit = pgTable(
+  "oncall_contact_audit",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    contactId: uuid("contact_id").notNull(),
+    action: text("action").notNull(),
+    actorUserId: text("actor_user_id").notNull(),
+    before: jsonb("before"),
+    after: jsonb("after"),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("oncall_contact_audit_coproperty_occurred_idx").on(t.copropertyId, t.occurredAt),
+    check("oncall_contact_audit_action_check", sql`${t.action} in ('create', 'update', 'delete')`),
+    copropertyIsolation("oncall_contact_audit_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();

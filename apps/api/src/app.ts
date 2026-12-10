@@ -62,6 +62,7 @@ import {
   handleListPlatformCoproperties,
   handleStartSupportSession,
 } from "./modules/platform/handlers.ts";
+import { handleComplianceSupportSessions } from "./modules/platform/compliance.ts";
 import {
   handleCreatePerson,
   handleCreateUnit,
@@ -73,6 +74,12 @@ import {
   handleCreateCoefficientVersion,
   handlePublishCoefficientVersion,
 } from "./modules/directorio/handlers.ts";
+import {
+  handleCreateOncallContact,
+  handleDeleteOncallContact,
+  handleListOncallContacts,
+  handleUpdateOncallContact,
+} from "./modules/oncall/handlers.ts";
 
 const wompiConfig = getWompiConfig();
 
@@ -244,10 +251,19 @@ export function createApp() {
     .post("/v1/security/incidents", async ({ request }) =>
       handleCreateSecurityIncident(request),
     )
+    .get("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleListOncallContacts(request)))
+    .post("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleCreateOncallContact(request)))
+    .patch("/v1/oncall-contacts/:id", async ({ request, params }) =>
+      runInRequestTx(() => handleUpdateOncallContact(request, params.id)),
+    )
+    .delete("/v1/oncall-contacts/:id", async ({ request, params }) =>
+      runInRequestTx(() => handleDeleteOncallContact(request, params.id)),
+    )
     .get("/v1/platform/coproperties", async ({ request }) =>
       handleListPlatformCoproperties(request),
     )
     .get("/v1/platform/finance/coproperties", async ({ request }) => handleFinanceCoproperties(request))
+    .get("/v1/platform/compliance/support-sessions", async ({ request }) => handleComplianceSupportSessions(request))
     .post("/v1/platform/support-sessions", async ({ request }) =>
       handleStartSupportSession(request),
     )
