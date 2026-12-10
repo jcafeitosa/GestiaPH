@@ -40,7 +40,7 @@ Público: `accountant` (confirma), `admin_ph` (sobe factura e acompanha), `revis
 | GAP-C10 | `cumplido doc` em `critico-consolidado.md:39` | Documento existe; não é implementação. Não libera M48 para build | [M48 atual](../../product/modulo-ocr-facturas-proveedor-m48.md) |
 | G-IA | `en progreso` em `critico-consolidado.md:35` | Bloqueia escolha de provedor de OCR (M48-1) e qualquer uso de LLM sobre dado de factura | `critico-consolidado.md:35` |
 | G-FISC | `en progreso` em `critico-consolidado.md:31`; `abierto` em `:86` | Bloqueia M48-4 (RADIAN) e conferência de NIT contra factura eletrônica | [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
-| G-TENANT | `abierto` em `critico-consolidado.md:21` | Bloqueia M48-2 (`invoice_ingests`) até RLS testado | [schema.ts](../../../apps/api/src/db/schema.ts) |
+| G-TENANT | `en progreso` em `critico-consolidado.md:21` | Bloqueia M48-2 (`invoice_ingests`) até RLS testado | [schema.ts](../../../apps/api/src/db/schema.ts) |
 | G-COMPLIANCE-AUDIT | `en progreso` em `critico-consolidado.md:79` | Bloqueia M48-5 (trilha em M34) | [M34](M34-compliance.md) |
 | M24 | `docs/specs/modulos/M24-proveedores.md` (spec) | Destino da CxP (`invoices` de M24); sem código | [M24](M24-proveedores.md) |
 | D-1, D-2, D-3 | `pendente CEO + CFO`, `pendente CEO + CTO + Legal`, `pendente asesor` (§11) | Limiar de revisão, provedor de OCR e base legal de dado de NIT de pessoa natural | §11 |
