@@ -22,13 +22,18 @@ import {
   listSecurityIncidents,
   listVisitors,
   listWorkTasks,
-  registerWalkInVisitor,
   updateWorkTask,
 } from "./store.ts";
+import { createPreAuthorization, registerWalkIn } from "./porteria-store.ts";
+import { DocumentKeyUnavailableError } from "./visitor-document-crypto.ts";
+import { unitsOfUser } from "../directorio/unit-access.ts";
+import type { TenantContext } from "../../tenant/types.ts";
 import {
   canPreAuthorize,
   canRegisterEntry,
+  checkAuthorizationWindow,
   checkClientEventId,
+  checkPreAuthorizationFields,
   checkWalkInFields,
   checkWalkInIdentity,
 } from "./visitor-policy.ts";
@@ -580,18 +585,27 @@ const VISITOR_IDENTITY_MESSAGES: Record<string, string> = {
   invalid_document_number: "El número de documento no tiene un formato válido.",
 };
 
+const PRE_AUTH_WINDOW_MESSAGES: Record<string, string> = {
+  invalid_range: "El rango de fechas de la visita no es válido.",
+  window_in_past: "La visita ya terminó. Indique una fecha futura.",
+  too_long: "La autorización supera el plazo máximo permitido.",
+};
+
+const PRE_AUTH_FORBIDDEN_NO_LINK =
+  "Solo administración o portería pueden pre-autorizar visitas. Los residentes podrán hacerlo cuando su usuario quede vinculado a su unidad.";
+
 /**
- * POST /v1/porteria/visits. Walk-in entries (RN-1) are registered by portería and admin. Pre-authorization needs
- * a user-to-unit link that the code does not have yet, so only admin and portería may pre-authorize, and the
- * route answers 501 after the gate: the visits table (M3-1) does not exist.
+ * POST /v1/porteria/visits. Walk-in entries (RN-1) are registered by portería and admin, and the document number is
+ * sealed before it is stored. A pre-authorization (kind pre_registered) is created by admin, portería, or a resident
+ * for a unit they are linked to (M1 membership). A repeated client_event_id answers 200 with the original (RN-6).
  */
 export async function handleRegisterVisit(request: Request): Promise<Response> {
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  let body: { kind?: unknown; visitor_name?: unknown; document_number?: unknown; client_event_id?: unknown };
+  let body: Record<string, unknown>;
   try {
-    body = (await request.json()) as typeof body;
+    body = (await request.json()) as Record<string, unknown>;
   } catch {
     return Response.json(
       { error: "invalid_json", message: "Cuerpo JSON inválido." },
@@ -605,16 +619,6 @@ export async function handleRegisterVisit(request: Request): Promise<Response> {
     );
   }
 
-  // Strict schema first (CISO review P1): any key outside the allow-list is refused before anything else runs.
-  // The answer names no key and no value, so a raw scan sent by mistake is never echoed.
-  const fields = checkWalkInFields(body as Record<string, unknown>);
-  if (!fields.ok) {
-    return Response.json(
-      { error: "invalid_field", message: VISITOR_IDENTITY_MESSAGES.invalid_field },
-      { status: 400 },
-    );
-  }
-
   const kind = body.kind ?? "walk_in";
   if (kind !== "walk_in" && kind !== "pre_registered") {
     return Response.json(
@@ -623,27 +627,20 @@ export async function handleRegisterVisit(request: Request): Promise<Response> {
     );
   }
 
-  if (kind === "pre_registered") {
-    // No user-to-unit link exists yet, so residents are refused here and told why.
-    const gate = canPreAuthorize({ roles: ctxOrErr.roles, hasUnitLink: false, unitIsOwn: false });
-    if (!gate.ok) {
-      return Response.json(
-        {
-          error: "pre_authorization_forbidden",
-          message:
-            "Solo administración o portería pueden pre-autorizar visitas. Los residentes podrán hacerlo cuando su usuario quede vinculado a su unidad.",
-        },
-        { status: 403 },
-      );
-    }
+  // Strict schema first (CISO review P1): any key outside the allow-list is refused before anything else runs.
+  // The answer names no key and no value, so a raw scan sent by mistake is never echoed.
+  const fields =
+    kind === "pre_registered"
+      ? checkPreAuthorizationFields(body)
+      : checkWalkInFields(body);
+  if (!fields.ok) {
     return Response.json(
-      {
-        error: "visit_storage_pending",
-        message: "La pre-autorización de visitas aún no está disponible.",
-      },
-      { status: 501 },
+      { error: "invalid_field", message: VISITOR_IDENTITY_MESSAGES.invalid_field },
+      { status: 400 },
     );
   }
+
+  if (kind === "pre_registered") return handlePreAuthorization(ctxOrErr, body);
 
   if (!canRegisterEntry(ctxOrErr.roles)) return errorResponse("forbiddenRole");
 
@@ -657,14 +654,15 @@ export async function handleRegisterVisit(request: Request): Promise<Response> {
       { status: 400 },
     );
   }
-  // Typed by hand: format only (same rule as the scan parser). The number is not stored by this route yet.
-  if (normalizeManualDocumentNumber(body.document_number) === null) {
+  // Typed by hand: format only (same rule as the scan parser). Only the normalized number is sealed.
+  const documentNumber = normalizeManualDocumentNumber(body.document_number);
+  if (documentNumber === null) {
     return Response.json(
       { error: "invalid_document_number", message: VISITOR_IDENTITY_MESSAGES.invalid_document_number },
       { status: 400 },
     );
   }
-  // Optional offline idempotency key. Validated here; the storage that enforces it is not created yet.
+  // Optional offline idempotency key (RN-6).
   const eventId = checkClientEventId(body.client_event_id);
   if (!eventId.ok) {
     return Response.json(
@@ -673,18 +671,114 @@ export async function handleRegisterVisit(request: Request): Promise<Response> {
     );
   }
 
-  const row = await registerWalkInVisitor(ctxOrErr, body.visitor_name as string);
-  return Response.json(
-    {
-      visit: {
-        id: row.id,
-        kind: "walk_in",
-        status: "checked_in",
-        visitor_name: row.visitor_name,
-        checked_in_at: row.checked_in_at,
+  try {
+    const { row, replayed } = await registerWalkIn(ctxOrErr, {
+      visitorName: body.visitor_name as string,
+      documentType: "CC",
+      documentNumber,
+      clientEventId: typeof body.client_event_id === "string" ? body.client_event_id : null,
+    });
+    return Response.json(
+      {
+        visit: {
+          id: row.id,
+          kind: "walk_in",
+          status: "checked_in",
+          visitor_name: row.visitor_name,
+          checked_in_at: row.checked_in_at,
+        },
       },
-    },
-    { status: 201 },
+      { status: replayed ? 200 : 201 },
+    );
+  } catch (err) {
+    if (err instanceof DocumentKeyUnavailableError) {
+      return Response.json(
+        { error: "document_storage_unavailable", message: "El registro del documento no está disponible en este momento." },
+        { status: 503 },
+      );
+    }
+    throw err;
+  }
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function handlePreAuthorization(ctx: TenantContext, body: Record<string, unknown>): Promise<Response> {
+  const staff = hasAnyRole(ctx.roles, [Role.ADMIN_PH, Role.PORTERIA]);
+  const resident = hasAnyRole(ctx.roles, [Role.RESIDENTE, Role.COPROPIETARIO]);
+  if (!staff && !resident) {
+    return Response.json(
+      { error: "pre_authorization_forbidden", message: PRE_AUTH_FORBIDDEN_NO_LINK },
+      { status: 403 },
+    );
+  }
+
+  // A resident may pre-authorize only for a unit they are linked to (M1 membership, valid today).
+  const units = staff ? [] : await unitsOfUser(ctx.userId, ctx.copropertyId);
+  if (!staff && units.length === 0) {
+    return Response.json(
+      { error: "pre_authorization_forbidden", message: PRE_AUTH_FORBIDDEN_NO_LINK },
+      { status: 403 },
+    );
+  }
+
+  const unitId = typeof body.unit_id === "string" ? body.unit_id : null;
+  if (unitId === null || !UUID_RE.test(unitId)) {
+    return Response.json(
+      { error: "unit_required", message: "Indique la unidad que recibe la visita." },
+      { status: 400 },
+    );
+  }
+  const gate = canPreAuthorize({ roles: ctx.roles, hasUnitLink: units.length > 0, unitIsOwn: units.includes(unitId) });
+  if (!gate.ok) {
+    return Response.json(
+      { error: "pre_authorization_forbidden", message: "Solo puede pre-autorizar visitas para su propia unidad." },
+      { status: 403 },
+    );
+  }
+
+  if (typeof body.visitor_name !== "string" || body.visitor_name.trim().length === 0) {
+    return Response.json(
+      { error: "name_required", message: VISITOR_IDENTITY_MESSAGES.name_required },
+      { status: 400 },
+    );
+  }
+
+  const validFrom = typeof body.valid_from === "string" ? new Date(body.valid_from) : null;
+  const validTo = typeof body.valid_to === "string" ? new Date(body.valid_to) : null;
+  if (validFrom === null || validTo === null) {
+    return Response.json({ error: "invalid_range", message: PRE_AUTH_WINDOW_MESSAGES.invalid_range }, { status: 400 });
+  }
+  const window = checkAuthorizationWindow({ validFrom, validTo }, new Date());
+  if (!window.ok) {
+    return Response.json(
+      { error: window.code, message: PRE_AUTH_WINDOW_MESSAGES[window.code] ?? PRE_AUTH_WINDOW_MESSAGES.invalid_range },
+      { status: 400 },
+    );
+  }
+
+  const eventId = checkClientEventId(body.client_event_id);
+  if (!eventId.ok) {
+    return Response.json(
+      { error: eventId.code, message: VISITOR_IDENTITY_MESSAGES[eventId.code] },
+      { status: 400 },
+    );
+  }
+
+  const result = await createPreAuthorization(ctx, {
+    unitId,
+    visitorName: body.visitor_name,
+    validFrom,
+    validTo,
+    clientEventId: typeof body.client_event_id === "string" ? body.client_event_id : null,
+    hostUserId: ctx.userId,
+  });
+  if (!result.ok) {
+    return Response.json({ error: "not_found", message: "Unidad no encontrada." }, { status: 404 });
+  }
+  return Response.json(
+    { visit: { ...result.visit, kind: "pre_registered" } },
+    { status: result.replayed ? 200 : 201 },
   );
 }
 

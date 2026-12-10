@@ -14,3 +14,5 @@ process.env.BETTER_AUTH_URL ??= "http://127.0.0.1:3000";
 process.env.WEB_ORIGIN ??= "http://localhost:5173";
 process.env.PUBLIC_SITE_URL ??= "https://site.test";
 process.env.PUBLIC_APP_URL ??= "https://app.test";
+// Synthetic master key for the visitor document envelope (M3). Never a real key; production reads the env var.
+process.env.PORTERIA_DOC_MASTER_KEY ??= Buffer.alloc(32, 7).toString("base64");

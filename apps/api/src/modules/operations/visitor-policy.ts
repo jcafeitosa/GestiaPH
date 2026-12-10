@@ -167,6 +167,27 @@ export function checkWalkInFields(body: Record<string, unknown>): VisitResult {
   return OK;
 }
 
+/**
+ * Body of a pre-authorization. The document is not part of it: a host pre-authorizes a name and a window, and the
+ * document is taken at the gate (walk-in), so no document number is stored before the visit happens.
+ */
+export const PRE_AUTHORIZATION_ALLOWED_FIELDS: readonly string[] = [
+  "kind",
+  "unit_id",
+  "visitor_name",
+  "valid_from",
+  "valid_to",
+  "client_event_id",
+];
+
+/** Same rule as checkWalkInFields, for the pre-authorization shape: any other key is refused, value never echoed. */
+export function checkPreAuthorizationFields(body: Record<string, unknown>): VisitResult {
+  for (const key of Object.keys(body)) {
+    if (!PRE_AUTHORIZATION_ALLOWED_FIELDS.includes(key)) return fail("invalid_field");
+  }
+  return OK;
+}
+
 export type BlockKind = "admin_revocation" | "arrears" | "blacklist";
 
 /**

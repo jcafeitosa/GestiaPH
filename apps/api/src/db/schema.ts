@@ -3,6 +3,7 @@ import {
   boolean,
   char,
   check,
+  customType,
   date,
   foreignKey,
   index,
@@ -30,6 +31,9 @@ import { user } from "./auth-schema.ts";
 const currentCoproperty = sql`nullif(current_setting('app.coproperty_id', true), '')::uuid`;
 const currentManagementCompany = sql`nullif(current_setting('app.management_company_id', true), '')::uuid`;
 const currentUser = sql`current_setting('app.user_id', true)`;
+
+/** Raw bytes (ciphertext, HMAC blind index, wrapped keys). Used by the M3 visitor document columns. */
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
 /** Tenant isolation by coproperty_id (ADR-001). Same predicate for read and write. */
 const copropertyIsolation = (name: string, column: PgColumn) =>
@@ -989,11 +993,21 @@ export const visitorLog = pgTable(
   {
     id: text("id").notNull(),
     copropertyId: uuid("coproperty_id").notNull(),
-    visitorName: text("visitor_name").notNull(),
+    // Null only after the retention purge (purged_at set). See migration 0067.
+    visitorName: text("visitor_name"),
     checkedInAt: timestamp("checked_in_at", { withTimezone: true }).notNull(),
+    checkedOutAt: timestamp("checked_out_at", { withTimezone: true }),
+    clientEventId: uuid("client_event_id"),
+    documentType: text("document_type"),
+    // Document number sealed with AES-256-GCM (AAD: coproperty_id | id | document_number). Never clear text.
+    documentNumberEnc: bytea("document_number_enc"),
+    documentNumberKeyVersion: integer("document_number_key_version"),
+    documentBlindIndex: bytea("document_blind_index"),
+    purgedAt: timestamp("purged_at", { withTimezone: true }),
   },
   (t) => [
     primaryKey({ columns: [t.copropertyId, t.id] }),
+    unique("visitor_log_client_event_unique").on(t.copropertyId, t.clientEventId),
     copropertyIsolation("visitor_log_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -1093,5 +1107,119 @@ export const wifiCredential = pgTable(
     check("wifi_credential_username_check", sql`${t.username} ~ '^[a-z0-9._-]{3,32}$'`),
     check("wifi_credential_hash_check", sql`char_length(${t.passwordHash}) between 20 and 200`),
     copropertyIsolation("wifi_credential_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M3 portería (migration 0067). Pre-authorized visits, the append-only visit event log, one-time access codes and the
+// per-tenant data keys for the walk-in document. Spec: docs/specs/modulos/M3-porteria.md section 5.
+
+/** Per-tenant data keys for the visitor document, wrapped by the master key from env (never stored in clear). */
+export const visitorDocKey = pgTable(
+  "visitor_doc_key",
+  {
+    copropertyId: uuid("coproperty_id").notNull(),
+    keyVersion: integer("key_version").notNull(),
+    wrappedDek: bytea("wrapped_dek").notNull(),
+    wrappedBlindKey: bytea("wrapped_blind_key").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.copropertyId, t.keyVersion] }),
+    check("visitor_doc_key_version_check", sql`${t.keyVersion} >= 1`),
+    copropertyIsolation("visitor_doc_key_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const visits = pgTable(
+  "visits",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    unitId: uuid("unit_id").notNull(),
+    hostUserId: text("host_user_id"),
+    visitorName: text("visitor_name").notNull(),
+    kind: text("kind").notNull(),
+    status: text("status").notNull(),
+    validFrom: timestamp("valid_from", { withTimezone: true }).notNull(),
+    validTo: timestamp("valid_to", { withTimezone: true }).notNull(),
+    checkedInAt: timestamp("checked_in_at", { withTimezone: true }),
+    checkedOutAt: timestamp("checked_out_at", { withTimezone: true }),
+    clientEventId: uuid("client_event_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("visits_id_coproperty_unique").on(t.id, t.copropertyId),
+    unique("visits_client_event_unique").on(t.copropertyId, t.clientEventId),
+    index("visits_status_valid_to_idx").on(t.copropertyId, t.status, t.validTo),
+    foreignKey({
+      name: "visits_unit_fk",
+      columns: [t.unitId, t.copropertyId],
+      foreignColumns: [units.id, units.copropertyId],
+    }).onDelete("restrict"),
+    check("visits_range_check", sql`${t.validFrom} < ${t.validTo}`),
+    check("visits_kind_check", sql`${t.kind} in ('pre_registered', 'walk_in')`),
+    check("visits_status_check", sql`${t.status} in ('planned', 'checked_in', 'checked_out', 'expired', 'revoked')`),
+    copropertyIsolation("visits_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const visitEvents = pgTable(
+  "visit_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    visitId: uuid("visit_id").notNull(),
+    type: text("type").notNull(),
+    actorUserId: text("actor_user_id"),
+    reason: text("reason"),
+    clientEventId: uuid("client_event_id"),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+    recordedAt: timestamp("recorded_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("visit_events_client_event_unique").on(t.copropertyId, t.clientEventId),
+    index("visit_events_visit_idx").on(t.copropertyId, t.visitId),
+    foreignKey({
+      name: "visit_events_visit_fk",
+      columns: [t.visitId, t.copropertyId],
+      foreignColumns: [visits.id, visits.copropertyId],
+    }).onDelete("restrict"),
+    check(
+      "visit_events_type_check",
+      sql`${t.type} in ('created', 'checked_in', 'checked_out', 'revoked', 'expired', 'escalated', 'remote_unlock')`,
+    ),
+    check(
+      "visit_events_reason_check",
+      sql`${t.type} not in ('revoked', 'remote_unlock') or btrim(coalesce(${t.reason}, '')) <> ''`,
+    ),
+    copropertyIsolation("visit_events_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const accessCodes = pgTable(
+  "access_codes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    visitId: uuid("visit_id").notNull(),
+    codeHash: bytea("code_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("access_codes_code_unique").on(t.copropertyId, t.codeHash),
+    foreignKey({
+      name: "access_codes_visit_fk",
+      columns: [t.visitId, t.copropertyId],
+      foreignColumns: [visits.id, visits.copropertyId],
+    }).onDelete("restrict"),
+    check("access_codes_country_check", sql`${t.countryCode} ~ '^[A-Z]{2}$'`),
+    check("access_codes_expiry_check", sql`${t.expiresAt} > ${t.createdAt}`),
+    copropertyIsolation("access_codes_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();

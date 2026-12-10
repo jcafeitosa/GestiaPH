@@ -14,6 +14,7 @@
 // EMAIL_OUTBOX_FILE (tmpdir()/gestiaph-email-outbox.jsonl) -> auth/auth
 // PORT (3000) -> index.ts
 // GESTIAPH_VERSION (0.1.0) -> health.ts
+// PORTERIA_DOC_MASTER_KEY (unset = visitor document storage refused, 503) -> operations/visitor-document-crypto.ts
 // SEED_DEV_PASSWORD (required by seed, >= 12 chars) -> db/seed.ts
 // WOMPI_ENV, WOMPI_PUBLIC_KEY, WOMPI_PRIVATE_KEY, WOMPI_INTEGRITY_SECRET, WOMPI_EVENTS_SECRET (unset = Wompi off) -> wompi/config.ts
 //
@@ -125,6 +126,10 @@ export const env = {
   },
   get BETTER_AUTH_SECRET() {
     return required("BETTER_AUTH_SECRET");
+  },
+  /** Master key (base64, 32 bytes) that wraps the per-tenant visitor document keys. Read lazily; never stored in the DB. */
+  get PORTERIA_DOC_MASTER_KEY(): string | undefined {
+    return optional("PORTERIA_DOC_MASTER_KEY");
   },
   get PUBLIC_SITE_URL() {
     return required("PUBLIC_SITE_URL");

@@ -151,7 +151,7 @@ const probes: Probe[] = [
         copropertyId: DEV_COPROPERTY_A,
         visitorName: "Iso visitor",
         checkedInAt: new Date("2026-12-09T08:00:00.000Z"),
-      }));
+      }).onConflictDoNothing());
       return id;
     },
     list: listVisitors,

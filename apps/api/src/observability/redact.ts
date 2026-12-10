@@ -29,6 +29,18 @@ const SENSITIVE_KEYS = new Set(
     "documentNumber",
     "document_number",
     "cedula",
+    // M3 portería (CISO review 2026-12-10): visitor identity and biometric or scan-derived data.
+    "visitor_name",
+    "visitor_document_number",
+    "bloodType",
+    "rh",
+    "birthDate",
+    "dateOfBirth",
+    "minutiae",
+    "fingerprint",
+    "rawPayload",
+    "barcode",
+    "mrz",
   ].map(normalizeKey),
 );
 
