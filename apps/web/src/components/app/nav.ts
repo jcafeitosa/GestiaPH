@@ -71,6 +71,8 @@ export function visibleGroups(roles: readonly Role[], operator: boolean): NavGro
  * route never redirects to itself. "/" when the user sees no dashboard.
  */
 export function dashboardFor(roles: readonly Role[], operator: boolean): string {
+  // CEO decision 2026-12-10: a platform operator lands on plataforma, whatever copropiedad roles it holds.
+  if (operator) return "/plataforma";
   const first = visibleGroups(roles, operator).find((group) => group.id !== "general");
   return first?.items[0]?.to ?? "/";
 }
