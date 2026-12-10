@@ -1,6 +1,6 @@
 // M65 slice 11: pure rules for security alerts. No database needed.
 import { describe, expect, test } from "bun:test";
-import { canRaiseAlert, MAX_ALERT_MESSAGE_LENGTH, validateAlertInput } from "./alert-rules.ts";
+import { canRaiseAlert, isPanicInCooldown, MAX_ALERT_MESSAGE_LENGTH, validateAlertInput } from "./alert-rules.ts";
 
 describe("security alert input", () => {
   test("panic accepts no message and no location", () => {
@@ -41,5 +41,14 @@ describe("security alert roles", () => {
     expect(canRaiseAlert("emergency_broadcast", ["staff"])).toBe(true);
     expect(canRaiseAlert("emergency_broadcast", ["admin_ph"])).toBe(true);
     expect(canRaiseAlert("emergency_broadcast", ["residente", "copropietario"])).toBe(false);
+  });
+});
+
+describe("panic cooldown", () => {
+  test("blocks a second panic within the cooldown and allows it after", () => {
+    const now = new Date("2026-12-10T17:00:00Z");
+    expect(isPanicInCooldown(null, now)).toBe(false);
+    expect(isPanicInCooldown(new Date("2026-12-10T16:59:45Z"), now)).toBe(true);
+    expect(isPanicInCooldown(new Date("2026-12-10T16:59:00Z"), now)).toBe(false);
   });
 });

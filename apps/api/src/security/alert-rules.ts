@@ -12,6 +12,15 @@ export const BROADCAST_ROLES = ["porteria", "staff", "admin_ph"] as const;
 
 export const ALERT_RAISED = "security.alert.raised.v1";
 
+/** Minimum gap between two panic presses by the same user. Limits rate abuse; each press is still audited. */
+export const PANIC_COOLDOWN_SECONDS = 30;
+
+/** True when the last panic by this user is too recent to accept another one. */
+export function isPanicInCooldown(lastPanicAt: Date | null, now: Date): boolean {
+  if (!lastPanicAt) return false;
+  return now.getTime() - lastPanicAt.getTime() < PANIC_COOLDOWN_SECONDS * 1000;
+}
+
 export type AlertInput = { kind: AlertKind; message: string | null; location: string | null };
 
 export type AlertValidation = { ok: true; value: AlertInput } | { ok: false; error: string };
