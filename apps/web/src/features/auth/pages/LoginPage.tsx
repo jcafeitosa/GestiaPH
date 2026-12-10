@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { authClient } from "@/auth/client.ts";
 import { FormField } from "@/components/app/FormField.tsx";
 import { SubmitButton } from "@/components/app/SubmitButton.tsx";
@@ -18,6 +18,7 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const next = safeNext(params.get("next"));
+  const session = authClient.useSession();
   const verified = params.get("verificado") === "1";
   const linkError = params.get("error");
 
@@ -67,6 +68,9 @@ export default function LoginPage() {
   }
 
   const showResend = unverified || linkError === "TOKEN_EXPIRED" || linkError === "INVALID_TOKEN";
+
+  // The single sign-in entry: an already signed-in user never sees the form again.
+  if (session.data) return <Navigate to={next} replace />;
 
   return (
     <div className="grid gap-6">

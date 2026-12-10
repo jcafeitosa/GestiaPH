@@ -67,6 +67,15 @@ export function visibleGroups(roles: readonly Role[], operator: boolean): NavGro
 }
 
 /**
+ * Where a signed-in user lands: the first visible item outside the general group, so the home
+ * route never redirects to itself. "/" when the user sees no dashboard.
+ */
+export function dashboardFor(roles: readonly Role[], operator: boolean): string {
+  const first = visibleGroups(roles, operator).find((group) => group.id !== "general");
+  return first?.items[0]?.to ?? "/";
+}
+
+/**
  * Breadcrumb for the current path. A page with its own nav entry (e.g. `/admin/pqrs/:id`) uses
  * that label; a page without one inherits the label of the longest nav route it nests under.
  * Returns [] when no registered route matches.
