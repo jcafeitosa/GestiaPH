@@ -443,6 +443,41 @@ function fixtureSlot(offsetDays: number, hour: number, now: number): Date {
   return new Date(slot.getTime() + BOGOTA_OFFSET_MS);
 }
 
+/** PQRS history: one or two per week over 8 weeks, spread across types and routed-to modules. */
+const PQRS_FIXTURES = [
+  { offsetDays: 49, type: "PQRS-QUE", route: "M5", subject: "Ruido en zona común", status: "closed" },
+  { offsetDays: 46, type: "PQRS-PET", route: "M11", subject: "Solicitud certificación de residencia", status: "closed" },
+  { offsetDays: 38, type: "PQRS-REC", route: "M5", subject: "Ascensor sin servicio los fines de semana", status: "in_progress" },
+  { offsetDays: 34, type: "PQRS-QUE", route: "M21", subject: "Olores en cuarto de basuras", status: "closed" },
+  { offsetDays: 26, type: "PQRS-CON", route: "M5", subject: "Publicidad no autorizada en el salón comunal", status: "closed" },
+  { offsetDays: 19, type: "PQRS-PET", route: "M11", subject: "Copia del reglamento de propiedad horizontal", status: "closed" },
+  { offsetDays: 13, type: "PQRS-QUE", route: "M25", subject: "Filtración en parqueadero nivel 2", status: "in_progress" },
+  { offsetDays: 9, type: "PQRS-REC", route: "M5", subject: "Iluminación del parque de juegos", status: "closed" },
+  { offsetDays: 5, type: "PQRS-CON", route: "M21", subject: "Recolección de escombros en zona de obra", status: "closed" },
+  { offsetDays: 2, type: "PQRS-QUE", route: "M33", subject: "Mascota suelta en las zonas comunes", status: "open" },
+  { offsetDays: 1, type: "PQRS-PET", route: "M11", subject: "Constancia de paz y salvo", status: "open" },
+] as const;
+
+/** Reservations: confirmed/pending/cancelled past and upcoming, so the window comparison has both sides. */
+const RESERVATION_FIXTURES = [
+  { id: "res-001", areaId: "area-bbq", offsetDays: -12, status: "confirmed", guestCount: 8 },
+  { id: "res-002", areaId: "area-salon", offsetDays: -5, status: "confirmed", guestCount: 30 },
+  { id: "res-003", areaId: "area-juegos", offsetDays: -2, status: "cancelled", guestCount: 6 },
+  { id: "res-004", areaId: "area-bbq", offsetDays: -1, status: "confirmed", guestCount: 10 },
+  { id: "res-005", areaId: "area-salon", offsetDays: 3, status: "pending", guestCount: 24 },
+  { id: "res-006", areaId: "area-gym", offsetDays: 5, status: "confirmed", guestCount: 4 },
+  { id: "res-007", areaId: "area-bbq", offsetDays: 9, status: "pending", guestCount: 12 },
+  { id: "res-008", areaId: "area-salon", offsetDays: 13, status: "rejected", guestCount: 5 },
+] as const;
+
+/** Security incidents covering the open states the porteria dashboard counts. */
+const INCIDENT_FIXTURES = [
+  { id: "inc-001", dayOffset: -7, kind: "incidente", severity: "medium", summary: "Intento ingreso sin autorización parqueadero", status: "en_investigacion" },
+  { id: "inc-002", dayOffset: -4, kind: "novedad", severity: "low", summary: "Vehículo mal estacionado en bahía de visitantes", status: "cerrado" },
+  { id: "inc-003", dayOffset: -2, kind: "hallazgo", severity: "high", summary: "Extintor vencido en cuarto útiles", status: "en_tramite" },
+  { id: "inc-004", dayOffset: -1, kind: "entrega_turno", severity: "low", summary: "Turno nocturno sin novedades", status: "archivado" },
+] as const;
+
 /**
  * Dev fixture rows for one coproperty. Idempotent: existing ids are left as they are.
  * Volume and dates are derived from `now` so the panel charts, deltas and
@@ -457,20 +492,7 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now
   ];
   await tx.insert(obligation).values(obligations).onConflictDoNothing();
 
-  // PQRS: one or two per week over FIXTURE_WEEKS, spread across types and routed-to modules.
-  const pqrsRows = [
-    { offsetDays: 49, type: "PQRS-QUE", route: "M5", subject: "Ruido en zona común", status: "closed" },
-    { offsetDays: 46, type: "PQRS-PET", route: "M11", subject: "Solicitud certificación de residencia", status: "closed" },
-    { offsetDays: 38, type: "PQRS-REC", route: "M5", subject: "Ascensor sin servicio los fines de semana", status: "in_progress" },
-    { offsetDays: 34, type: "PQRS-QUE", route: "M21", subject: "Olores en cuarto de basuras", status: "closed" },
-    { offsetDays: 26, type: "PQRS-CON", route: "M5", subject: "Publicidad no autorizada en el salón comunal", status: "closed" },
-    { offsetDays: 19, type: "PQRS-PET", route: "M11", subject: "Copia del reglamento de propiedad horizontal", status: "closed" },
-    { offsetDays: 13, type: "PQRS-QUE", route: "M25", subject: "Filtración en parqueadero nivel 2", status: "in_progress" },
-    { offsetDays: 9, type: "PQRS-REC", route: "M5", subject: "Iluminación del parque de juegos", status: "closed" },
-    { offsetDays: 5, type: "PQRS-CON", route: "M21", subject: "Recolección de escombros en zona de obra", status: "closed" },
-    { offsetDays: 2, type: "PQRS-QUE", route: "M33", subject: "Mascota suelta en las zonas comunes", status: "open" },
-    { offsetDays: 1, type: "PQRS-PET", route: "M11", subject: "Constancia de paz y salvo", status: "open" },
-  ].map((row, index) => ({
+  const pqrsRows = PQRS_FIXTURES.map((row, index) => ({
     id: `pqrs-${String(index + 1).padStart(3, "0")}`,
     copropertyId,
     radicadoNumber: index + 1,
@@ -491,16 +513,7 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now
   await tx.insert(commonArea).values(areas).onConflictDoNothing();
 
   const reservationUnitCodes = ["1204", "902", "705", "1101", "1402", "803", "606", "1001"] as const;
-  const reservations = [
-    { id: "res-001", areaId: "area-bbq", offsetDays: -12, status: "confirmed", guestCount: 8 },
-    { id: "res-002", areaId: "area-salon", offsetDays: -5, status: "confirmed", guestCount: 30 },
-    { id: "res-003", areaId: "area-juegos", offsetDays: -2, status: "cancelled", guestCount: 6 },
-    { id: "res-004", areaId: "area-bbq", offsetDays: -1, status: "confirmed", guestCount: 10 },
-    { id: "res-005", areaId: "area-salon", offsetDays: 3, status: "pending", guestCount: 24 },
-    { id: "res-006", areaId: "area-gym", offsetDays: 5, status: "confirmed", guestCount: 4 },
-    { id: "res-007", areaId: "area-bbq", offsetDays: 9, status: "pending", guestCount: 12 },
-    { id: "res-008", areaId: "area-salon", offsetDays: 13, status: "rejected", guestCount: 5 },
-  ].map((row, index) => ({
+  const reservations = RESERVATION_FIXTURES.map((row, index) => ({
     id: row.id,
     copropertyId,
     areaId: row.areaId,
@@ -521,12 +534,7 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now
   ];
   await tx.insert(workTask).values(tasks).onConflictDoNothing();
 
-  const incidents = [
-    { id: "inc-001", dayOffset: -7, kind: "incidente", severity: "medium", summary: "Intento ingreso sin autorización parqueadero", status: "en_investigacion" },
-    { id: "inc-002", dayOffset: -4, kind: "novedad", severity: "low", summary: "Vehículo mal estacionado en bahía de visitantes", status: "cerrado" },
-    { id: "inc-003", dayOffset: -2, kind: "hallazgo", severity: "high", summary: "Extintor vencido en cuarto útiles", status: "en_tramite" },
-    { id: "inc-004", dayOffset: -1, kind: "entrega_turno", severity: "low", summary: "Turno nocturno sin novedades", status: "archivado" },
-  ].map((row) => ({
+  const incidents = INCIDENT_FIXTURES.map((row) => ({
     id: row.id,
     copropertyId,
     kind: row.kind,
@@ -577,10 +585,34 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now
 }
 
 /**
+ * Tables whose fixture ids come from a sequence, mapped to the number of fixture rows the seed
+ * inserts. The reset advances each sequence past its fixtures, so the next generated id cannot
+ * collide with a seeded primary key.
+ */
+export function fixtureSequenceCounts(): Record<string, number> {
+  return {
+    pqrs_id_seq: PQRS_FIXTURES.length,
+    reservation_id_seq: RESERVATION_FIXTURES.length,
+    security_incident_id_seq: INCIDENT_FIXTURES.length,
+  };
+}
+
+/**
+ * The seeded slot of a reservation fixture, so tests can request the same window and assert the
+ * overlap conflict without hard-coding a date the fixtures no longer use.
+ */
+export function reservationFixtureSlot(id: string, now = Date.now()): { startsAt: Date; endsAt: Date } {
+  const row = RESERVATION_FIXTURES.find((fixture) => fixture.id === id);
+  if (!row) throw new Error(`unknown reservation fixture: ${id}`);
+  return { startsAt: fixtureSlot(row.offsetDays, 18, now), endsAt: fixtureSlot(row.offsetDays, 22, now) };
+}
+
+/**
  * Dev and test only: deletes the operations rows of the dev coproperty (and the PQRS rows of the second one), restarts the generated-id
- * sequences, and seeds the fixture rows again.
+ * sequences past the seeded fixtures, and seeds the fixture rows again.
  */
 export async function resetOperationsFixtures(): Promise<void> {
+  const counts = fixtureSequenceCounts();
   await db.transaction(async (tx) => {
     for (const table of [reservation, commonArea, pqrs, workTask, securityIncident, obligation, sacTicket, visitorLog, parcel]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
@@ -588,8 +620,11 @@ export async function resetOperationsFixtures(): Promise<void> {
     // pqrs_id_seq is shared by every coproperty and restarts below, so PQRS rows that tests create in the second dev
     // coproperty are cleared too; otherwise a restarted id collides with them on (coproperty_id, id).
     await tx.delete(pqrs).where(eq(pqrs.copropertyId, DEV_COPROPERTY_B));
-    for (const seq of ["pqrs_id_seq", "reservation_id_seq", "security_incident_id_seq"]) {
-      await tx.execute(sql`select setval(${seq}::regclass, 2, false)`);
+    // The fixtures keep ids 1..count, so the first free id is count + 1. `is_called` must be true:
+    // with false, nextval returns the value just set and hands back an existing fixture id.
+    for (const [seq, count] of Object.entries(counts)) {
+      if (count === 0) continue;
+      await tx.execute(sql`select setval(${seq}::regclass, ${count}, true)`);
     }
     await seedOperationsFixtures(tx, DEV_COPROPERTY_A);
   });
