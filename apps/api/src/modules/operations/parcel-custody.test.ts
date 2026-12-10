@@ -1,7 +1,7 @@
 // M4 custody routes against Postgres: notify, deliver (OTP and signature), return. Covers the role matrix, OTP refusal and
 // lock, idempotency on Idempotency-Key, cross-tenant refusal, and that event payloads carry no recipient data (RN-9).
 // Runs only when TEST_DATABASE_URL is set. No manual grants.
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { and, eq, sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { Role } from "../../auth/roles.ts";
@@ -19,6 +19,7 @@ import {
 } from "../../tenant/dev-store.ts";
 import { notifyParcel, deliverParcel, returnParcel } from "./parcel-custody.ts";
 import { hashOtp } from "./parcel-otp.ts";
+import { setParcelOtpDelivery, type ParcelOtpDelivery } from "./parcel-otp-delivery.ts";
 import { resetOperationsFixtures } from "./store.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
@@ -56,13 +57,19 @@ async function notify(id: string, user = DEV_USER_DELTA, coproperty = DEV_COPROP
   return app.handle(call("POST", `/v1/parcels/${id}/notify`, { user, coproperty }));
 }
 
-/** The OTP the resident receives: the code carried by the otp_issued domain event. Test-only read. */
+/** Codes handed to the resident's delivery port, by parcel id. The port is the only place the plain code exists. */
+const delivered = new Map<string, string>();
+const captureDelivery: ParcelOtpDelivery = {
+  async send({ parcelId, code }) {
+    delivered.set(parcelId, code);
+  },
+};
+
+/** The OTP the resident receives: the code captured by the delivery port on notify. Test-only read. */
 async function otpOf(id: string): Promise<string> {
-  const rows = await ownerTx(DEV_COPROPERTY_A, (tx) =>
-    tx.execute(sql`select payload->>'otp_code' as code from event_store where stream_id = ${`parcel:${id}`} and type = 'porteria.parcel.otp_issued.v1'`),
-  );
-  expect(rows).toHaveLength(1);
-  return (rows[0] as { code: string }).code;
+  const code = delivered.get(id);
+  expect(code).toMatch(/^[0-9]{6}$/);
+  return code as string;
 }
 
 async function eventTypes(id: string): Promise<string[]> {
@@ -115,8 +122,12 @@ async function expireOtp(id: string): Promise<void> {
 describe.skipIf(!DB_TESTS)("M4 custody routes (Postgres)", () => {
   beforeEach(async () => {
     resetDevTenantStore();
+    delivered.clear();
+    setParcelOtpDelivery(captureDelivery);
     await resetOperationsFixtures();
   });
+
+  afterAll(() => setParcelOtpDelivery(undefined));
 
   test("notify: portería notifies once, the OTP is stored only as a hash and emitted as a domain event", async () => {
     const id = await registerParcel();
@@ -131,7 +142,7 @@ describe.skipIf(!DB_TESTS)("M4 custody routes (Postgres)", () => {
     const [row] = await ownerTx(DEV_COPROPERTY_A, (tx) =>
       tx.select({ otpHash: parcel.otpHash }).from(parcel).where(eq(parcel.id, id)),
     );
-    expect(row?.otpHash).toBe(hashOtp(env.BETTER_AUTH_SECRET, DEV_COPROPERTY_A, id, code));
+    expect(row?.otpHash).toBe(hashOtp(env.PARCEL_OTP_PEPPER, DEV_COPROPERTY_A, id, code));
     expect(row?.otpHash).not.toBe(code);
     expect(await eventTypes(id)).toEqual(["porteria.parcel.received.v1", "porteria.parcel.notified.v1", "porteria.parcel.otp_issued.v1"]);
   });
@@ -311,8 +322,8 @@ describe.skipIf(!DB_TESTS)("M4 custody routes (Postgres)", () => {
   test("store-level cross-tenant: a porteria context of B gets not_found for A's parcel, from every custody move", async () => {
     const id = await registerParcel();
     const ctxB = { userId: DEV_USER_ALPHA, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, copropertyId: DEV_COPROPERTY_B, roles: [Role.PORTERIA, Role.ADMIN_PH] };
-    expect((await notifyParcel(ctxB, id, env.BETTER_AUTH_SECRET, new Date())).kind).toBe("not_found");
-    const deliverRes = await deliverParcel(ctxB, id, { deliveredToPerson: RESIDENT_NAME, proof: { method: "signature", signatureRef: "r" }, clientEventId: uuid() }, env.BETTER_AUTH_SECRET, new Date());
+    expect((await notifyParcel(ctxB, id, env.PARCEL_OTP_PEPPER, new Date())).kind).toBe("not_found");
+    const deliverRes = await deliverParcel(ctxB, id, { deliveredToPerson: RESIDENT_NAME, proof: { method: "signature", signatureRef: "r" }, clientEventId: uuid() }, env.PARCEL_OTP_PEPPER, new Date());
     expect(deliverRes.kind).toBe("not_found");
     expect((await returnParcel(ctxB, id, { reason: "otro", clientEventId: uuid() }, new Date())).kind).toBe("not_found");
   });

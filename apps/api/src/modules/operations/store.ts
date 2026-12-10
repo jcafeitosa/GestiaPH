@@ -764,9 +764,8 @@ export type ParcelTransitionPatch = {
   deliveryProofMethod?: "otp" | "signature";
   signatureRef?: string;
   otpHash?: string;
+  /** Set on notify only: emits porteria.parcel.otp_issued.v1, whose payload carries the expiry and no code (RN-3, D-6). */
   otpExpiresAt?: Date;
-  /** Plain OTP for the resident. Goes only into the otp_issued domain event; never stored in a row. */
-  otpCode?: string;
   /** Idempotency-Key of deliver and return (parcel_event.client_event_id). */
   clientEventId?: string;
   reason?: "plazo_vencido" | "rechazo" | "otro";
@@ -828,10 +827,11 @@ export function transitionParcel(
     if (patch.reason) extra.reason = patch.reason;
     if (patch.deliveryProofMethod) extra.proof_method = patch.deliveryProofMethod;
     const events: NewEvent[] = [{ type: mainType, payload: parcelPayload(ctx, parcelId, row.unitId, now, extra) }];
-    if (patch.otpCode && patch.otpExpiresAt) {
+    if (patch.otpExpiresAt) {
+      // The code itself is never in the stream: it reaches the resident through ParcelOtpDelivery, not through events.
       events.push({
         type: PARCEL_EVENT_TYPES.otpIssued,
-        payload: parcelPayload(ctx, parcelId, row.unitId, now, { otp_code: patch.otpCode, otp_expires_at: patch.otpExpiresAt.toISOString() }),
+        payload: parcelPayload(ctx, parcelId, row.unitId, now, { otp_expires_at: patch.otpExpiresAt.toISOString() }),
       });
     }
     await appendParcelDomainEvents(tx, ctx, parcelId, events);

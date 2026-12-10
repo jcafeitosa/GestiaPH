@@ -3,6 +3,7 @@
 import type { TenantContext } from "../../tenant/types.ts";
 import { checkDeliveryProof, checkTransition, isRepeatNotify, type DeliveryProof, type ParcelStatus } from "./parcel-policy.ts";
 import { generateOtp, hashOtp, isOtpExpired, isOtpLocked, OTP_POLICY, otpMatches } from "./parcel-otp.ts";
+import { currentParcelOtpDelivery, type ParcelOtpDelivery } from "./parcel-otp-delivery.ts";
 import {
   findCustodyEventByKey,
   findParcelForCustody,
@@ -74,10 +75,17 @@ async function replayByKey(
 }
 
 /**
- * RN-1/RN-4: received -> notified. Generates the OTP, stores only its HMAC and expiry, and emits the OTP to the resident
- * through the domain event. A repeated notify on a notified parcel answers the stored parcel and sends nothing again.
+ * RN-1/RN-4: received -> notified. Generates the OTP, stores only its HMAC and expiry, and hands the plain code to the
+ * delivery port after the move has committed. The code is never written to a row, a domain event or a log. A repeated
+ * notify on a notified parcel answers the stored parcel and sends nothing again.
  */
-export async function notifyParcel(ctx: TenantContext, parcelId: string, secret: string, now: Date): Promise<CustodyResult> {
+export async function notifyParcel(
+  ctx: TenantContext,
+  parcelId: string,
+  pepper: string,
+  now: Date,
+  delivery: ParcelOtpDelivery = currentParcelOtpDelivery(),
+): Promise<CustodyResult> {
   const row = await currentParcel(ctx, parcelId);
   if (!row) return FAIL("not_found");
   if (isRepeatNotify(row.status)) return { kind: "replayed", parcel: row };
@@ -85,20 +93,17 @@ export async function notifyParcel(ctx: TenantContext, parcelId: string, secret:
 
   const otpCode = generateOtp();
   const otpExpiresAt = new Date(now.getTime() + OTP_POLICY.ttlMs);
-  const outcome = await transitionParcel(
-    ctx,
-    parcelId,
-    "received",
-    "notified",
-    {
-      notifiedAt: now,
-      otpHash: hashOtp(secret, ctx.copropertyId, parcelId, otpCode),
-      otpExpiresAt,
-      otpCode,
-    },
-    now,
-  );
-  return afterMove(ctx, parcelId, outcome, "ok", null, "notified");
+  const outcome = await transitionParcel(ctx, parcelId, "received", "notified", {
+    notifiedAt: now,
+    otpHash: hashOtp(pepper, ctx.copropertyId, parcelId, otpCode),
+    otpExpiresAt,
+  }, now);
+  const result = await afterMove(ctx, parcelId, outcome, "ok", null, "notified");
+  // Only the request that moved the parcel delivers the code; a lost race (conflict) delivers nothing.
+  if (outcome === "ok") {
+    await delivery.send({ coproperty: ctx.copropertyId, unitId: row.unit_id, parcelId, code: otpCode, expiresAt: otpExpiresAt });
+  }
+  return result;
 }
 
 export type DeliverInput = { deliveredToPerson: string; proof: DeliveryProof; clientEventId: string };
@@ -111,7 +116,7 @@ export async function deliverParcel(
   ctx: TenantContext,
   parcelId: string,
   input: DeliverInput,
-  secret: string,
+  pepper: string,
   now: Date,
 ): Promise<CustodyResult> {
   const replay = await replayByKey(ctx, parcelId, input.clientEventId, "delivered");
@@ -128,7 +133,7 @@ export async function deliverParcel(
   if (input.proof.method === "otp") {
     if (isOtpLocked(row.otpAttempts)) return FAIL("otp_locked");
     if (isOtpExpired(row.otpExpiresAt, now) || !row.otpHash) return FAIL("otp_expired");
-    const candidate = hashOtp(secret, ctx.copropertyId, parcelId, input.proof.otpCode.trim());
+    const candidate = hashOtp(pepper, ctx.copropertyId, parcelId, input.proof.otpCode.trim());
     if (!otpMatches(row.otpHash, candidate)) {
       const attempts = await recordOtpAttempt(ctx, parcelId);
       return FAIL(isOtpLocked(attempts) ? "otp_locked" : "otp_invalid");
