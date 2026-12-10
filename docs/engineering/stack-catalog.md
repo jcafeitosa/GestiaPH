@@ -78,6 +78,7 @@ Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Deb
 | **React Router** (ou TanStack Router) | Routing SPA por persona | https://reactrouter.com/ | `apps/web` |
 | **shadcn/ui (CLI, componentes copiados)** | Gera componentes em `apps/web/src/ui` (sem runtime de biblioteca). Versão **4.24.1** (latest publicada em 2026-12-04; usar `bunx shadcn@latest` ao adicionar componentes) | https://ui.shadcn.com/docs (CLI: https://ui.shadcn.com/docs/cli · MCP do registry: https://ui.shadcn.com/docs/registry/mcp) | `apps/web` (dev) |
 | **Tailwind CSS + @tailwindcss/vite** | Estilos dos componentes shadcn. Versão **4.3.5** (latest publicada; verificado 2026-12-10) | https://tailwindcss.com/docs/installation/using-vite | `apps/web` |
+| **motion** (animação React, substitui framer-motion) | Animações dos componentes do SaaS (`apps/web`). Versão **15.0.2**, latest verificada no npm em 2026-12-10. Import oficial: `motion/react`. Requisito: React 18.2 ou superior | https://motion.dev/docs/react-installation | `apps/web` |
 
 ## Integrações externas (Colombia — doc oficial antes de código)
 
