@@ -27,7 +27,7 @@ quedan en infraestructura propia.
 
 ## Ley 1581 (provisional)
 
-[RESUELTO-PROVISIONAL, revisión jurídica pendiente]
+[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]
 
 - El tracker de Umami no usa cookies (FAQ oficial de Umami) y no hay terceros: no se comparten datos con otros
   responsables ni se transfieren fuera de la infraestructura de GestiaPH.
