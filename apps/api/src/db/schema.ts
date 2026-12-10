@@ -1197,3 +1197,67 @@ export const pollBallot = pgTable(
     copropertyIsolation("poll_ballot_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
+
+// M19 IA (PR 1): per-tenant daily token budget, append-only run ledger and tool-call log.
+// The ledger stores ids, token counts and hashes only: never a prompt, a reply or resident text (spec M19 RN-11).
+// A missing budget row or a NULL limit means no AI calls (fail closed). Append-only triggers are in the migration
+// (drizzle does not model triggers): UPDATE and DELETE on ai_run and ai_tool_call raise an error (spec T-13).
+export const aiBudget = pgTable(
+  "ai_budget",
+  {
+    copropertyId: uuid("coproperty_id").primaryKey(),
+    dailyTokenLimit: integer("daily_token_limit"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check("ai_budget_limit_check", sql`${t.dailyTokenLimit} is null or ${t.dailyTokenLimit} >= 0`),
+    copropertyIsolation("ai_budget_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const aiRun = pgTable(
+  "ai_run",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    actorUserId: text("actor_user_id").notNull(),
+    purpose: text("purpose").notNull(),
+    modelId: text("model_id").notNull(),
+    status: text("status").notNull(),
+    promptTokens: integer("prompt_tokens").notNull(),
+    completionTokens: integer("completion_tokens").notNull(),
+    inputHash: char("input_hash", { length: 64 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("ai_run_coproperty_id_unique").on(t.copropertyId, t.id),
+    index("ai_run_coproperty_created_idx").on(t.copropertyId, t.createdAt),
+    check("ai_run_purpose_check", sql`${t.purpose} in ('reply', 'classify', 'summarize', 'portero')`),
+    check("ai_run_status_check", sql`${t.status} in ('completed', 'failed')`),
+    check("ai_run_tokens_check", sql`${t.promptTokens} >= 0 and ${t.completionTokens} >= 0`),
+    copropertyIsolation("ai_run_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const aiToolCall = pgTable(
+  "ai_tool_call",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    aiRunId: uuid("ai_run_id").notNull(),
+    toolName: text("tool_name").notNull(),
+    status: text("status").notNull(),
+    argumentHash: char("argument_hash", { length: 64 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("ai_tool_call_run_idx").on(t.copropertyId, t.aiRunId),
+    foreignKey({
+      name: "ai_tool_call_run_fk",
+      columns: [t.copropertyId, t.aiRunId],
+      foreignColumns: [aiRun.copropertyId, aiRun.id],
+    }),
+    check("ai_tool_call_status_check", sql`${t.status} in ('ok', 'denied', 'error')`),
+    copropertyIsolation("ai_tool_call_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();

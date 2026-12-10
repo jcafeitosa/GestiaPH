@@ -1,6 +1,6 @@
 # M19 IA y canales: spec técnica
 
-Status de evidência: `spec-only`. Nenhum código de inbox, IA ou canal existe em `apps/` ou `packages/` (ver seção 9).
+Status de evidência: `parcial`. PR 1 (seam de provedor, ledger `ai_run`, orçamento `ai_budget`, minimizador de PII, `POST /v1/ai/ask`, `GET /v1/ai/usage`) existe em `apps/api`. Inbox, RAG, canais e Portero IA não existem (ver seção 9).
 Status de preparação: `bloqueado` (gates G-IA, G-LEGAL-WHATSAPP, G-TENANT, G-LEGAL-MKT abertos). Dono: CEO (D-1, D-2, D-5, D-6, D-9, D-10, D-14); asesor (D-3, D-4, D-11, D-13); ver seção 2.
 Jurisdição: `CO`. O núcleo é neutro: nenhuma constante de país no código; regras legais entram como dado em `jurisdiction_rule`. Expansão LATAM; Brasil fora do sistema (D-O1).
 
@@ -84,7 +84,7 @@ RN-16 (kill switch): ativação pelo `director` ou `platform_operator` interromp
 
 ## 5. Modelo de dados
 
-Todas as tabelas são planejadas (não existem em `apps/api/db/migrations/`). Tabelas com `coproperty_id` recebem RLS com `current_setting('app.coproperty_id')`, padrão de `apps/api/src/db/schema.ts`. `country_code` é `char(2)` ISO 3166-1 alpha-2 em toda entidade com regra ou valor de jurisdição.
+Tabelas da PR 1 implementadas na migração `0071_m19_ai`: `ai_budget`, `ai_run`, `ai_tool_call` (desvios em relação às colunas abaixo: seção 9). As demais tabelas são planejadas e não existem em `apps/api/db/migrations/`. Tabelas com `coproperty_id` recebem RLS com `current_setting('app.coproperty_id')`, padrão de `apps/api/src/db/schema.ts`. `country_code` é `char(2)` ISO 3166-1 alpha-2 em toda entidade com regra ou valor de jurisdição.
 
 `inbox_thread`
 | Campo | Tipo | Nulo | PII | Notas |
@@ -230,7 +230,7 @@ Configuração de quota (`max_tokens_day`, `max_parallel_runs`) é parâmetro do
 
 ## 6. API
 
-Todas as rotas são planejadas. Nenhuma rota `/v1/ai*` ou `/v1/inbox*` existe em `apps/api/src/app.ts` (seção 9). O prefixo `/v1/ai/*` segue ADR-013; respostas de geração usam SSE (ADR-013).
+Rotas da PR 1 existentes em `apps/api/src/app.ts`: `POST /v1/ai/ask` e `GET /v1/ai/usage`. As demais são planejadas; nenhuma rota `/v1/inbox*` existe (seção 9). O prefixo `/v1/ai/*` segue ADR-013; respostas de geração usam SSE (ADR-013).
 
 Escritas com `Idempotency-Key` obrigatório: envio de mensagem, aceite e rejeição de sugestão, criação de `ai_run`. Mesma chave com corpo igual retorna a resposta original; corpo diferente retorna 409 `IDEMPOTENCY_CONFLICT`. Aceite também exige `expected_version`.
 
@@ -286,22 +286,24 @@ Outros requisitos:
 
 ## 9. Estado real no repo
 
-Evidência (pré-verificada com grep em `apps/` e `packages/`):
-- Fixture: `apps/api/src/integrations/openbot/tools.ts:35` retorna `delinquent_units: 0` (stub). Não é grounding real; deve ser rotulado como fixture.
-- Stub: `apps/api/src/integrations/openbot/tools.ts:26` (`gestiaph_list_pqrs_open`); `:43-45` (`gestiaph_draft_pqrs_reply` retorna `not_implemented`, "Borrador PQRS disponible en fase E5"); `:73-79` lista `OPENBOT_TOOL_IDS`.
-- Rotas reais relacionadas: `apps/api/src/app.ts:208` (`/v1/integrations/openbot/mcp`), `:211` e `:221` (`/tool/:toolId`). Nenhuma rota `/v1/ai*` ou `/v1/inbox*`.
-- Menções a provedores de IA só em texto: `apps/api/src/integrations/agents/constants.ts` (MCP "OpenAI, Claude, OpenBot"); `apps/api/src/integrations/agents/well-known.ts:25` (`client_name`).
-- Nenhum publicador de evento de domínio em `apps/api/src/integrations/agents/` (ADR-020 Contexto).
-- Esquema de banco: `apps/api/src/db/schema.ts` sem tabela de inbox, IA, consentimento ou canal. Migrações: só `apps/api/db/migrations/0001_tenant_rls.sql`.
-- Contratos: nenhum schema de inbox ou IA em `packages/contracts/src/`.
-- Web: nenhuma tela de inbox ou de IA em `apps/web/src/`.
-- Integração WhatsApp (Baileys): nenhum código em `apps/api/src/integrations/whatsapp/` (ADR-010 e engenharia descrevem o desenho).
+Evidência (verificada em `apps/api`, branch `claude/m19-ia-pr1`, PR 1):
+- Implementado: `apps/api/src/integrations/ai/`. `provider.ts` define a interface `LlmProvider` (`complete(request)` devolve texto, uso de tokens e motivo de parada). `models.ts` registra os ids como string (`claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`). `fake-provider.ts` é o provedor roteirizado dos testes. `registry.ts` não configura provedor real: em produção devolve `null`.
+- Implementado: `apps/api/src/modules/ai/`. `ai-rules.ts` tem a guarda de orçamento (sem limite ou com limite NULL, recusa com `aiDisabled`; usado no dia igual ou acima do limite, recusa com `budgetExhausted`), o dia do orçamento em `America/Bogota`, o minimizador de PII (e-mail, celular, CC, NIT, cédula, passaporte, números de 7 a 10 dígitos), a regra de rascunho (respostas e Portero saem como `draft_pending_approval`) e a validação. `service.ts` tem `runAi`: lock `FOR UPDATE` em `ai_budget`, minimização, chamada ao provedor e gravação de `ai_run` na mesma transação.
+- Implementado: `POST /v1/ai/ask` (papéis `admin_ph` e `presidente_consejo`; sem provedor configurado responde 503 `aiNotConfigured`) e `GET /v1/ai/usage` (`admin_ph`). Registro em `apps/api/src/app.ts`.
+- Implementado: tabelas `ai_budget`, `ai_run` e `ai_tool_call`, com RLS `FORCE` e migração `apps/api/db/migrations/0071_m19_ai.sql`. Gatilho append-only (T-13) em `ai_run` e `ai_tool_call`. O app role não tem `UPDATE` nem `DELETE` nessas tabelas.
+- Desvios da seção 5 na PR 1: `ai_run` tem `prompt_tokens` e `completion_tokens` (sem `country_code`, `provider_key`, `thread_id`, `cost_minor`); `status` aceita só `completed` ou `failed`, e uma recusa por orçamento não gera linha. Não existem `ai_run_event`, `ai_source_ref`, `ai_suggestion`, `ai_provider`, `jurisdiction_rule` nem `channel_consent`. Motivo: escopo da PR 1 (provedor, ledger e orçamento).
+- Não implementado (bloqueia gates abertos): RAG e grounding (RN-1, RN-2). A resposta de `POST /v1/ai/ask` não tem fontes citadas; por isso ela sai só como rascunho pendente de aprovação humana, nunca como texto enviado. Também faltam `ai_suggestion` e aceite (RN-4), `jurisdiction_rule` e a guarda `ai.personal_data_basis` (RN-5; a minimização roda sempre, `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`), kill switch (RN-16), cota de execuções simultâneas (`max_parallel_runs`), inbox, consentimento de canal, canais WhatsApp, e-mail e Telegram, e Portero IA.
+- Fixture real, não grounding: `apps/api/src/integrations/openbot/tools.ts`. `gestiaph_list_coproperties` (linha 22) é real, via membresías. `gestiaph_list_pqrs_open` (linha 26), `gestiaph_portfolio_summary` (linha 34) e `gestiaph_draft_pqrs_reply` (linha 42) respondem `not_implemented`. A referência antiga a `delinquent_units: 0` em `tools.ts:35` não existe mais no código: o stub foi removido, e não há mais saldo de cartera fixo.
+- Provedores de IA aparecem só em texto: `apps/api/src/integrations/agents/constants.ts` e `apps/api/src/integrations/agents/well-known.ts:25`. Nenhum SDK de provedor está em `package.json`.
+- Nenhum publicador de evento de domínio de M19 (ADR-020 segue `proposed`).
+- Contratos e web: nenhuma tela de inbox ou de IA em `apps/web/src/`; nenhum schema de IA em `packages/contracts/src/`.
+- Integração WhatsApp (Baileys): nenhum código em `apps/api/src/integrations/whatsapp/`.
 
-Estado de evidência: `spec-only`. Tudo nesta spec é ausente ou `fixture` até que M19-1 entre.
+Estado de evidência: `parcial` (PR 1). Testes da PR 1: `apps/api/src/modules/ai/ai-rules.test.ts` (regras puras, 19 testes), `ai-rls.test.ts` (Postgres: orçamento ausente e esgotado, tokens gravados, PII fora do payload, isolamento entre copropiedades, append-only e corrida de orçamento; 9 testes) e `ai-http.test.ts` (matriz de papéis e códigos HTTP; 19 testes).
 
 ## 10. Testes
 
-Testes planejados (serão escritos com a implementação; não são executados nesta spec, estado `spec-only`). Cada um falha se o defeito indicado existir.
+Testes planejados. Estado na PR 1 (`parcial`), por teste: T-1 parcial (isolamento de `ai_run` e `ai_budget`; o RAG não existe); T-6 parcial (e-mail, celular e documento por padrão; nomes não são detectados); T-12 implementado (quota por `coproperty_id`; o orçamento de outro tenant não é consumido); T-13 implementado. T-5 não implementado (sem `jurisdiction_rule`). T-2, T-3, T-4, T-7 a T-11, T-14 e T-15 não implementados nesta PR. Cada teste abaixo falha se o defeito indicado existir.
 
 - T-1 (RN-12, US-3): residente de copropiedade A pergunta e recebe trecho de FAQ ou documento de B. Falha se o filtro `coproperty_id` ou a RLS faltar no RAG.
 - T-2 (RN-1, RN-2): pergunta sem fonte recuperada não gera texto afirmativo; sugestão sem `ai_source_ref` é rejeitada. Falha se o gerador responder sem grounding.
