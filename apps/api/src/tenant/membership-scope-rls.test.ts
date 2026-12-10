@@ -9,7 +9,7 @@
 // Every session runs in a transaction that always rolls back. Needs TEST_DATABASE_URL.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { copropertyManagements, coproperties, managementCompanies, memberships, user } from "../db/schema.ts";
 import { findDbMembership } from "./guard.ts";
@@ -61,6 +61,26 @@ function errorText(err: unknown): string {
   return `${err.message} ${cause?.message ?? ""}`;
 }
 
+/** Moves the open link of a coproperty to a management company on the owner connection (the operator's path). */
+function setLinkStatus(
+  copropertyId: string,
+  managementCompanyId: string,
+  change: { status: "PENDING_ONBOARDING" | "SUSPENDED" | "TERMINATED"; endedAt?: Date },
+): Promise<void> {
+  return ownerTx(copropertyId, async (tx) => {
+    await tx
+      .update(copropertyManagements)
+      .set(change)
+      .where(
+        and(
+          eq(copropertyManagements.copropertyId, copropertyId),
+          eq(copropertyManagements.managementCompanyId, managementCompanyId),
+          isNull(copropertyManagements.endedAt),
+        ),
+      );
+  });
+}
+
 const isRlsRefusal = (err: unknown) => /row-level security/i.test(errorText(err));
 const isPermissionDenied = (err: unknown) => /permission denied/i.test(errorText(err));
 
@@ -77,7 +97,7 @@ describe.skipIf(!DB_TESTS)("memberships and root tenant rows: a session cannot g
   const userNew = `msc-new-${run}`; // the user the attacker tries to add
   const userPending = `msc-p-${run}`; // member of coPending, under mcOwn (no ACTIVE link)
   const userSuspended = `msc-s-${run}`; // member of coSuspended, under mcOwn (no ACTIVE link)
-  const userNoLink = `msc-n-${run}`; // member of coA naming mcOther (no link between coA and mcOther)
+  const userNoLink = `msc-n-${run}`; // member of coA naming mcOther, whose link to coA is TERMINATED (no ACTIVE link)
   const userIds = [userA, userB, userNew, userPending, userSuspended, userNoLink];
 
   beforeAll(async () => {
@@ -97,14 +117,12 @@ describe.skipIf(!DB_TESTS)("memberships and root tenant rows: a session cannot g
     ]);
     await ownerLinkActive(coA, mcOwn);
     await ownerLinkActive(coB, mcOther);
-    for (const [co, status] of [
-      [coPending, "PENDING_ONBOARDING"],
-      [coSuspended, "SUSPENDED"],
-    ] as const) {
-      await ownerTx(co, (tx) =>
-        tx.insert(copropertyManagements).values({ managementCompanyId: mcOwn, copropertyId: co, status }),
-      );
-    }
+    // 0092 binds the owner connection too (it inherits gestiaph_app, infra/postgres/sql/owner-bootstrap.sql), so a membership
+    // can be written only under an ACTIVE link. Each non-ACTIVE state is reached the way it happens in production: the
+    // link is ACTIVE when the membership is written, then the link moves on (suspended, pending, ended).
+    await ownerLinkActive(coPending, mcOwn);
+    await ownerLinkActive(coSuspended, mcOwn);
+    await ownerLinkActive(coA, mcOther);
     for (const row of [
       { userId: userA, copropertyId: coA, managementCompanyId: mcOwn, roles: ["admin_ph"] },
       { userId: userB, copropertyId: coB, managementCompanyId: mcOther, roles: ["admin_ph"] },
@@ -112,9 +130,11 @@ describe.skipIf(!DB_TESTS)("memberships and root tenant rows: a session cannot g
       { userId: userSuspended, copropertyId: coSuspended, managementCompanyId: mcOwn, roles: ["copropietario"] },
       { userId: userNoLink, copropertyId: coA, managementCompanyId: mcOther, roles: ["copropietario"] },
     ]) {
-      // The owner connection is not restricted by the RESTRICTIVE policy, so these fixtures can name any company.
       await ownerTx(row.copropertyId, (tx) => tx.insert(memberships).values(row));
     }
+    await setLinkStatus(coPending, mcOwn, { status: "PENDING_ONBOARDING" });
+    await setLinkStatus(coSuspended, mcOwn, { status: "SUSPENDED" });
+    await setLinkStatus(coA, mcOther, { status: "TERMINATED", endedAt: new Date() });
   });
 
   afterAll(async () => {

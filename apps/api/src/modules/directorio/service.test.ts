@@ -1,6 +1,6 @@
 // M1 directorio services against a real Postgres: tenant isolation and unique constraints.
 // Runs only when TEST_DATABASE_URL is set and migrations are applied.
-import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive, ownerTx } from "../../tenant/owner-write.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import {
@@ -54,6 +54,9 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
       { id: coA, managementCompanyId: mcId, displayName: "A", countryCode: "CO" },
       { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
     ]);
+    // Memberships name the company only under an ACTIVE link (migration 0092, which binds the owner too).
+    await ownerLinkActive(coA, mcId);
+    await ownerLinkActive(coB, mcId);
   });
 
   afterAll(async () => {
