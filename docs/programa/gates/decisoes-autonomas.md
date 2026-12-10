@@ -27,10 +27,10 @@ Data de referência: 2026-12-09. Fonte: blocos "Decisão" dos dossiês em `docs/
 | G-ACCOUNTABILITY | `doc cumplido` (sem GO de GA) | `cluster-financeiro-fiscal-pagos.md` L231 | Documentação aceita; GA depende de dictamen | sim (nome do estado) |
 | G-RH-TIME-ENGINE | `abierto` | `cluster-rh-talento.md` L197, L229 | Motor de tempo só após T1 com asesor | sim |
 | G-RH-LABORAL / G-RH-EVAL / G-RH-PAYROLL-EXPORT | sem mudança de estado; critérios GO pendentes | `cluster-rh-talento.md` | Critérios ampliados dependem de CEO | sim |
-| G-COMMS-PLATFORM | `propuesto` | `cluster-plataforma.md` L162; ADR-020 frontmatter `proposed` | ADR-020 com 9 itens não decididos | sim (status do ADR-020) |
+| G-COMMS-PLATFORM | `decidido` (aceite do ADR-020, 2026-12-10, por delegação; ver seção "Decisões de gate 2026-12-10") | `cluster-plataforma.md` L162; ADR-020 | Gate de GA continua nos slices CM-0 a CM-5 (código) | não (tarefa de código) |
 | G-COMMS-EMAIL-SMS | `abierto` | `cluster-plataforma.md` L162 | Sem provedor no stack-catalog nem cliente no código | sim (orçamento) |
 | G-STAGING | `decidido` (definição, 2026-12-10, por delegação do dono ao coordenador) | `cluster-plataforma.md` L18 e seção G-STAGING | Definição: ambiente `staging` nomeado, isolado de dev, com dev auth desligada (`GESTIAPH_E0_DEV_AUTH=0` com teste de boot), tags fixadas, segredos fora do repo, dados sintéticos. Provedor e custo: CTO/Ops e CFO. Provisionamento vira tarefa PLAT-7 a PLAT-10, sem bloquear documentação | não (tarefa de infra) |
-| G-PLATFORM-ADMIN | `abierto` | `cluster-plataforma.md` L20 | Depende de G-TENANT em tabelas de plataforma | não |
+| G-PLATFORM-ADMIN | `abierto` (modelo de roles e TTL decididos em 2026-12-10, PLAT-14) | `cluster-plataforma.md` L20 | Fecha com código PLAT-15 a PLAT-17 e G-TENANT em tabelas de plataforma | não (tarefa de código) |
 | G-HW-OEM | `abierto` | `cluster-hardware-movel-integraciones.md` L308 | Lab H1-P1 datado antes da aprovação | sim (reemitir datas) |
 | G-BANK-MCP | `abierto` | `cluster-hardware-movel-integraciones.md` L262 | Sem sandbox bancário | sim |
 | G-GOOGLE-WORKSPACE, G-MOBILE-STORE | `abierto` | `cluster-hardware-movel-integraciones.md` L308 | Sem DWD nem dono | sim |
@@ -42,12 +42,13 @@ Data de referência: 2026-12-09. Fonte: blocos "Decisão" dos dossiês em `docs/
 | G-DESKTOP-NIGHTLY-SYNC | `abierto` | `cluster-agentes-integracoes.md` L304 | ADR-014 vs ADR-021 | sim |
 | G-LEGAL-ASM, G-LEGAL-PQRS, G-LEGAL-COBRANZA, G-DPA-BIO-STAFF | `abierto` | `cluster-juridico-privacidade.md` L36 | Sem envio ao asesor | sim |
 | G-LEGAL-MKT | `en progreso` | `cluster-juridico-privacidade.md` L36 | Decisão CEO interina vigente | sim (copy `valid_until` 2026-03-31 vencido) |
-| G-OPS, G-SAC-TIER, G-COMPLIANCE-AUDIT | `en progreso` | `cluster-operacao-soporte.md` L168 | Documentação e código SAC fora de GA; `ceo-orquestracao.md:273` diz `abierto` | sim (único mecanismo L0 e auditor canônico) |
+| G-OPS, G-SAC-TIER | `en progreso` | `cluster-operacao-soporte.md` L168 | Acta Ops humana e drill P0 | sim (nomes e telefones da operação) |
+| G-COMPLIANCE-AUDIT (operacional) | `en progreso` (OPS-07 e OPS-08 decididos em 2026-12-10; OPS-09 é código) | `cluster-operacao-soporte.md` L168 | Auditor canônico M34; retenção conforme PA-31 | não (teste de fuga, código) |
 | ADR-006 / ADR-008 / ADR-020 / ADR-021 / ADR-007 | manter status do arquivo (`proposed`) até decisão | `cluster-*` | Frontmatter e corpo divergem | sim |
 
 ## Itens que não foram decididos aqui
 
-- Legal: sem asesor no momento. Resoluções provisórias em [resolucoes-juridicas-provisorias-2026-12-10.md](../resolucoes-juridicas-provisorias-2026-12-10.md), marcadas [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] para revisão futura do Julio.
+- Legal: sem asesor no momento. Resoluções provisórias em [resolucoes-juridicas-provisorias-2026-12-10.md](../resolucoes-juridicas-provisorias-2026-12-10.md) (PA-01 a PA-144), marcadas [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] para revisão futura do Julio.
 - Domínio de código fora de E0 (`apps/api/src` com council, finance, operations, `/v1/obligations`, Wompi, SAC): aceitar, isolar ou remover é decisão CEO.
 - Modelo de credencial do agente (PAT `gpt_*` vs OAuth PKCE vs ambos).
 - Hospedagem de staging, orçamento de e-mail/SMS, sandbox Bancolombia e DIAN.
@@ -58,3 +59,31 @@ Data de referência: 2026-12-09. Fonte: blocos "Decisão" dos dossiês em `docs/
 
 - Um segredo `prod_events_…` aparece via `refs/pull/*` e caches do GitHub. Remoção só por suporte do GitHub.
 - Chave Wompi exige rotação. Valores não são repetidos neste documento.
+
+## Decisões de gate 2026-12-10
+
+Decisões tomadas pelo coordenador por delegação do dono, com a recomendação de cada spec. Gate com código pendente continua no estado de origem. A decisão só fecha o item de decisão.
+
+| Gate | Decisão | Base | Pendente (código ou humano) |
+| --- | --- | --- | --- |
+| G-PLATFORM-ADMIN | Roles L0 separados (`platform_operator`, `platform_support`, `platform_finance`, `platform_compliance`). Nenhum herda L1/L2. Sessão de suporte com `support_session_id`, motivo, TTL ≤ 4 h e log imutável (PLAT-14). | `dashboard-plataforma-saas.md:40-48` | PLAT-15 a PLAT-17; G-TENANT nas tabelas de plataforma |
+| G-OBS-DASHBOARD | Retenção: logs de acesso e autenticação 12 meses; auditoria de segurança pelo prazo de prescrição, provisório 5 anos (PA-31); dados de uso 24 meses e métricas 90 dias, como na spec. Exportador OTel, backend pela CTO (PLAT-18, PLAT-19). | PA-31; `cluster-plataforma.md` Rodada 4 | Confirmação jurídica da retenção; PLAT-20 a PLAT-22 (código) |
+| G-COMPLIANCE-AUDIT (operacional) | Auditor canônico da sessão de suporte: M34. Break-glass só para vazamento P0, registrado em M34. Estado `en progreso`, corrigindo o `abierto` de `ceo-orquestracao.md:273` (OPS-07, OPS-08). | `cluster-operacao-soporte.md` Rodada 2 e 5 | OPS-09, teste de fuga na exportação (código) |
+| G-COMMS-PLATFORM | Aceitar ADR-020 (status `accepted`) e marcar o gate como `decidido`. A canonização `propuesto` sai desta data. | `cluster-plataforma.md` Rodada 2 e 5 | Slices CM-0 a CM-5 (código) |
+| G-LEGAL-ESIGN | Firma eletrônica com aceite registrado (identidade, hora, hash) para atas, contratos e poderes. Firma digital só quando a lei exigir. | PA-05, PA-119 (Ley 527/1999) | Revisão jurídica futura |
+| G-LEGAL-COMMS-HORARIO | Contato de cobrança e avisos: seg–sex 7–19 h, sábado 8–15 h, sem domingos nem festivos, no máximo um contato por dia. | PA-73, PA-74 (Ley 2300 art. 3) | Enforcement no envio (código, outra thread) |
+
+## Prontidão da onda 1 (recalculada 2026-12-10)
+
+Módulo é `pronto` quando todos os gates e decisões estão fechados. Nenhum dos cinco está pronto.
+
+| Módulo | Bloqueios restantes |
+| --- | --- |
+| M43 | G-TENANT; G-COMPLIANCE-AUDIT; D-1 e D-3 pendentes. G-LEGAL-ESIGN decidido provisório. G-VENDOR-PII fechado por teste de regressão, a confirmar no branch de integração. |
+| M2 | G-TENANT; G-PLATFORM-ADMIN e G-OBS-DASHBOARD (código PLAT-15 a PLAT-22); G-COMPLIANCE-AUDIT. |
+| M44 | G-TENANT; G-OBS-DASHBOARD; G-COMPLIANCE-AUDIT; G-LEGAL-COMMS-HORARIO (enforcement de código); D-1 e Q-1 pendentes. |
+| M1 | G-TENANT; G-LEGAL-OPS (abierto; PA-23 e PA-29 cobrem prazos de PQRS, não expedientes). |
+| M7 | G-TENANT; G-HW-OEM; G-OPS; G-PAY; G-FISC; G-LEGAL-MKT; G-COMMS-PLATFORM (código CM-0 a CM-5); G-LEGAL-COMMS-HORARIO. |
+
+G-TENANT é o bloqueio comum. Ele está na thread "Fechar o gate de isolamento entre clientes". Nenhum módulo da onda 1 pode virar `pronto` antes dele.
+
