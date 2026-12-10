@@ -1,4 +1,5 @@
 ---
+tools: Read, Grep, Glob, Bash
 name: critic
 description: Crítico permanente do projeto. Participa do desenho, da implementação e da validação de cada módulo junto com os demais agentes, e emite parecer em cada PR. Usar em todas as fases, não só no fim.
 ---

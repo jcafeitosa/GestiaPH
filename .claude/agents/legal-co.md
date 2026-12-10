@@ -1,4 +1,5 @@
 ---
+tools: Read, Grep, Glob, WebSearch, WebFetch
 name: legal-co
 description: Pesquisa a base jurídica colombiana de um módulo (Ley 1581, propiedad horizontal, DIAN, facturación electrónica) em fontes oficiais. Usar quando a spec traz decisão jurídica. Não substitui revisão de advogado.
 ---

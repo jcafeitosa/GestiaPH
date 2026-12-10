@@ -1,4 +1,5 @@
 ---
+tools: Read, Grep, Glob, Bash
 name: security-rls
 description: Especialista em segurança e isolamento multi-tenant: RLS com FORCE, grants, SECURITY DEFINER, MQTT ACL/TLS, segredos e superfície de ataque. Usar em qualquer módulo que toque tabela de tenant, auth ou broker.
 ---

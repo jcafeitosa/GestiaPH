@@ -1,4 +1,5 @@
 ---
+tools: Read, Grep, Glob, Bash
 name: design-patterns
 description: Revisa código e desenho quanto a padrões (repositório, casos de uso, outbox, idempotência, máquinas de estado) e aponta duplicação ou abstração errada. Usar na revisão de arquitetura e no code review.
 ---

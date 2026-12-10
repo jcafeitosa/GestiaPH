@@ -1,4 +1,5 @@
 ---
+tools: Read, Grep, Glob, Edit, Write, Bash
 name: qa-engineer
 description: Valida um módulo antes do merge: cobertura de unit, integração com Postgres, teste cross-tenant e critérios de aceite da spec. Usar em toda entrega de PR.
 ---

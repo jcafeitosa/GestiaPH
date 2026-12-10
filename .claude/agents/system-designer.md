@@ -1,4 +1,5 @@
 ---
+tools: Read, Grep, Glob, Bash
 name: system-designer
 description: Desenha fronteiras de sistema, serviços, contratos de API e modelo de dados de um módulo antes da implementação. Usar na revisão de arquitetura de cada módulo.
 ---

@@ -1,4 +1,5 @@
 ---
+tools: Read, Grep, Glob, Bash
 name: solutions-architect
 description: Integra o módulo ao restante da plataforma (plataforma, administradora, copropiedad, residentes, MQTT, pagos, eventos) e identifica gaps e integrações faltantes. Usar na revisão de arquitetura.
 ---
