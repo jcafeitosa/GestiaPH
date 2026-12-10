@@ -16,6 +16,49 @@ export const administracionEs = {
     pqrsClosed: "PQRS cerradas",
     sacEscalated: "Tickets SAC escalados",
   },
+  dashboard: {
+    tabsLabel: "Vistas del panel de administración",
+    tabs: {
+      resumen: "Resumen",
+      pqrs: "PQRS",
+      sac: "Atención al cliente",
+    },
+    actions: {
+      label: "Acciones rápidas",
+      radicar: "Radicar PQRS",
+      exportCsv: "Exportar CSV",
+    },
+    charts: {
+      empty: "Aún no hay datos para mostrar.",
+      error: "No pudimos cargar este gráfico.",
+      weekly: {
+        title: "PQRS radicadas por semana",
+        description: "Últimas 8 semanas, según la fecha de radicación.",
+        series: "PQRS radicadas",
+        ariaLabel: "Gráfico de líneas con las PQRS radicadas por semana",
+        tableHeaders: ["Semana", "Radicadas"],
+      },
+      byType: {
+        title: "PQRS por tipo",
+        description: "Cantidad de PQRS radicadas por tipo. El tipo con más PQRS aparece en verde.",
+        series: "PQRS",
+        ariaLabel: "Gráfico de barras con las PQRS por tipo",
+        tableHeaders: ["Tipo", "Radicadas"],
+      },
+      byStatus: {
+        title: "PQRS por estado",
+        description: "Distribución de las PQRS según su estado actual.",
+        ariaLabel: "Gráfico de anillo con las PQRS por estado",
+        tableHeaders: ["Estado", "Total"],
+      },
+      sacByStatus: {
+        title: "Tickets SAC por estado",
+        description: "Tickets abiertos y escalados.",
+        ariaLabel: "Gráfico de anillo con los tickets SAC por estado",
+        tableHeaders: ["Estado", "Total"],
+      },
+    },
+  },
   pqrs: {
     title: "PQRS",
     description: "Peticiones, quejas, reclamos y sugerencias con su radicado.",

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, Ban, ClipboardList, Flame } from "lucide-react";
 import { ApiError } from "@/api/client";
+import { useActiveCopropertyId } from "@/auth/active-coproperty";
 import { useActiveMembership } from "@/auth/session";
 import { DataTable, type DataColumn, type DataFilter } from "@/components/app/DataTable";
 import { KpiCard, KpiGrid } from "@/components/app/Kpi";
@@ -94,8 +95,13 @@ export default function AdminTareasPage() {
   const [view, setView] = useState<View>("kanban");
   const [announcement, setAnnouncement] = useState("");
   const queryClient = useQueryClient();
+  const copropertyId = useActiveCopropertyId();
 
-  const tasks = useQuery({ queryKey: ["workforce-tasks"], queryFn: fetchWorkTasks });
+  const tasks = useQuery({
+    queryKey: ["workforce-tasks", copropertyId],
+    queryFn: fetchWorkTasks,
+    enabled: copropertyId !== null,
+  });
   const items = tasks.data?.items ?? [];
 
   const mutation = useMutation({
@@ -105,7 +111,7 @@ export default function AdminTareasPage() {
     onSuccess: (_data, { id, status }) => {
       const task = items.find((row) => row.id === id);
       setAnnouncement(fill(t.updated, { title: task?.title ?? "", status: t.status[status] }));
-      void queryClient.invalidateQueries({ queryKey: ["workforce-tasks"] });
+      void queryClient.invalidateQueries({ queryKey: ["workforce-tasks", copropertyId] });
     },
   });
 

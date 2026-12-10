@@ -42,6 +42,6 @@ export const routes: FeatureRoute[] = [
     path: "/consejo/finanzas",
     load: () => import("./pages/ConsejoFinanzasPage.tsx"),
     access: "app",
-    nav: { group: "consejo", label: esCO.shell.items.cierreMes, icon: Wallet, roles: CONSEJO, order: 4 },
+    nav: { group: "finanzas", label: esCO.shell.items.cierreMes, icon: Wallet, roles: CONSEJO, order: 0 },
   },
 ];

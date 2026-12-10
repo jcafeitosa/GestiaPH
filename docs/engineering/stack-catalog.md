@@ -75,6 +75,7 @@ Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Deb
 | **Vite** | Build SPA SaaS | https://vite.dev/ | `apps/web` |
 | **React** | UI autenticada (dashboards) e ilhas do sitio público. Latest npm `react` e `react-dom` 19.3.1 (verificado 2026-12-10). Por app: `apps/web` declara `^19.2.1`; `apps/marketing` declara `^19.3.1` | https://react.dev/ | `apps/web`, `apps/marketing` |
 | **TanStack Query** | Cache/fetch REST API | https://tanstack.com/query/latest | `apps/web` |
+| **TanStack Table** 9.3.1 | Tablas headless: orden, paginación y visibilidad de columnas en `DataTable`. Verificado 2026-12-10 | https://tanstack.com/table/latest | `apps/web` |
 | **Tailwind CSS + @tailwindcss/vite** | Estilos marketing + app. `tailwindcss` 4.3.5 e `@tailwindcss/vite` 4.3.5 (dev), verificados 2026-12-10. `apps/web/src/styles.css` e `apps/marketing/src/styles/global.css` importam `tailwindcss` (preflight completo) e `tw-animate-css` 1.4.0 (dev) | https://tailwindcss.com/docs/installation/using-vite | `apps/marketing`, `apps/web` |
 | **React Router DOM** | Routing SPA por persona. `apps/web` declara `^7.9.5`; latest publicada **7.18.7** (`npm view react-router-dom version`, verificado 2026-12-10). Subir a faixa em PR dedicado | https://reactrouter.com/ | `apps/web` |
 | **shadcn/ui (CLI, componentes copiados)** | Gera componentes em `apps/web/src/ui` (sem runtime de biblioteca). Versão **4.24.1** (latest publicada em 2026-12-04; usar `bunx shadcn@latest` ao adicionar componentes). Os imports usam `@/lib/utils` (`cn()` local em cada app). A CLI sugere o pacote npm `cn`: não adotado | https://ui.shadcn.com/docs (CLI: https://ui.shadcn.com/docs/cli · MCP do registry: https://ui.shadcn.com/docs/registry/mcp) | `apps/web` (dev) |
@@ -86,6 +87,7 @@ Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Deb
 | **lucide-react** | Ícones dos componentes. Versão **1.89.0**, verificada 2026-12-10 | https://lucide.dev/guide/packages/lucide-react | `apps/web`, `apps/marketing` |
 | **class-variance-authority** | Variantes de componentes (`cva`). Versão **0.7.1**, verificada 2026-12-10 | https://cva.style/docs | `apps/web`, `apps/marketing` |
 | **clsx** e **tailwind-merge** | Composição de classes via `cn()` em `src/lib/utils.ts` de cada app (função local, não o pacote npm `cn`). Versões **clsx 2.1.1** e **tailwind-merge 3.7.3**, verificadas 2026-12-10 | https://github.com/lukeed/clsx · https://github.com/dcastil/tailwind-merge | `apps/web`, `apps/marketing` |
+| **Apache ECharts** (`echarts`, tree-shaken por `echarts/core`) | Gráficos del dashboard SaaS. Versión **6.1.0** (`npm view echarts version`), verificada 2026-12-10. Sin wrappers de terceros (`echarts-for-react` no adoptado). Carga diferida en chunk propio | https://echarts.apache.org/en/index.html · https://echarts.apache.org/handbook/en/basics/import | `apps/web` |
 
 ## Integrações externas (Colombia — doc oficial antes de código)
 

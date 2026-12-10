@@ -18,11 +18,12 @@ export type Role =
   | "copropietario";
 
 export type NavGroupId =
-  | "inicio"
-  | "consejo"
+  | "general"
   | "administracion"
-  | "directorio"
+  | "consejo"
+  | "finanzas"
   | "porteria"
+  | "directorio"
   | "residente"
   | "plataforma";
 

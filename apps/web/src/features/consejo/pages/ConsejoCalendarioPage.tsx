@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { fetchObligations } from "@/api/operations.ts";
+import { useActiveCopropertyId } from "@/auth/active-coproperty.ts";
 import { DataTable, type DataColumn, type DataFilter } from "@/components/app/DataTable.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
 import { SectionTabs } from "@/components/app/SectionTabs.tsx";
@@ -42,7 +43,12 @@ const areaFilter: DataFilter<Obligation> = {
 };
 
 export default function ConsejoCalendarioPage() {
-  const obligations = useQuery({ queryKey: ["obligations"], queryFn: fetchObligations });
+  const copropertyId = useActiveCopropertyId();
+  const obligations = useQuery({
+    queryKey: ["obligations", copropertyId],
+    queryFn: fetchObligations,
+    enabled: copropertyId !== null,
+  });
   const today = todayInBogota();
 
   const columns: DataColumn<Obligation>[] = [

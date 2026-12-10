@@ -1,34 +1,35 @@
-import type { LucideIcon } from "lucide-react";
+import { Briefcase, Building2, DoorOpen, Home, Landmark, LayoutGrid, Server, Wallet, type LucideIcon } from "lucide-react";
 import { matchPath } from "react-router-dom";
 import { featureRoutes } from "@/features/registry.ts";
 import type { FeatureNav, FeatureRoute, NavGroupId, Role } from "@/features/types.ts";
 import { esCO } from "@/locales/es-CO.ts";
 
 export type NavItem = { to: string; label: string; icon: LucideIcon; roles?: readonly Role[] };
-export type NavGroup = { id: NavGroupId; label?: string; items: NavItem[] };
+export type NavGroup = { id: NavGroupId; label: string; icon: LucideIcon; items: NavItem[] };
 export type Crumb = { label: string; to?: string };
 
 // Fixed sidebar order. A group is shown only when at least one route declares nav in it.
 const GROUP_ORDER: readonly NavGroupId[] = [
-  "inicio",
-  "consejo",
+  "general",
   "administracion",
-  "directorio",
+  "consejo",
+  "finanzas",
   "porteria",
+  "directorio",
   "residente",
   "plataforma",
 ];
 
-// Every group has a label. The group title and its breadcrumb crumb show only when the group
-// has two or more items: a single-item group would read "X › X".
-const GROUP_LABEL: Record<NavGroupId, string> = {
-  inicio: esCO.nav.home,
-  consejo: esCO.nav.consejo,
-  administracion: esCO.nav.admin,
-  directorio: esCO.nav.directorio,
-  porteria: esCO.nav.porteria,
-  residente: esCO.nav.residente,
-  plataforma: esCO.nav.plataforma,
+// Each department has its own title and icon in the sidebar.
+const GROUP_META: Record<NavGroupId, { label: string; icon: LucideIcon }> = {
+  general: { label: esCO.nav.groups.general, icon: LayoutGrid },
+  administracion: { label: esCO.nav.groups.administracion, icon: Briefcase },
+  consejo: { label: esCO.nav.groups.consejo, icon: Landmark },
+  finanzas: { label: esCO.nav.groups.finanzas, icon: Wallet },
+  porteria: { label: esCO.nav.groups.porteria, icon: DoorOpen },
+  directorio: { label: esCO.nav.groups.directorio, icon: Building2 },
+  residente: { label: esCO.nav.groups.residente, icon: Home },
+  plataforma: { label: esCO.nav.groups.plataforma, icon: Server },
 };
 
 type NavRoute = FeatureRoute & { nav: FeatureNav };
@@ -50,9 +51,7 @@ export const navGroups: NavGroup[] = GROUP_ORDER.flatMap((id) => {
       icon: route.nav.icon,
       roles: route.nav.roles,
     }));
-  return items.length === 0
-    ? []
-    : [{ id, label: items.length >= 2 ? GROUP_LABEL[id] : undefined, items }];
+  return items.length === 0 ? [] : [{ id, ...GROUP_META[id], items }];
 });
 
 /** Keeps the items the signed-in user may see; a group with no visible item is dropped. */
@@ -60,10 +59,10 @@ export function visibleGroups(roles: readonly Role[], operator: boolean): NavGro
   const granted = new Set<Role>(roles);
   if (operator) granted.add("platform_operator");
   return navGroups
-    .map((group) => {
-      const items = group.items.filter((item) => !item.roles || item.roles.some((role) => granted.has(role)));
-      return { ...group, items, label: items.length >= 2 ? group.label : undefined };
-    })
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => !item.roles || item.roles.some((role) => granted.has(role))),
+    }))
     .filter((group) => group.items.length > 0);
 }
 
@@ -79,7 +78,8 @@ export function breadcrumbFor(pathname: string): Crumb[] {
   if (!route) return [];
   const group = navGroups.find((candidate) => candidate.id === route.nav.group);
   const crumbs: Crumb[] = [];
-  if (group?.label) crumbs.push({ label: group.label });
+  // A single-item group would read "X › X", so its title is left out of the breadcrumb.
+  if (group && group.items.length >= 2) crumbs.push({ label: group.label });
   crumbs.push({ label: route.nav.label, to: route.path });
   return crumbs;
 }

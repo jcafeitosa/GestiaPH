@@ -7,6 +7,6 @@ export const routes: FeatureRoute[] = [
     path: "/",
     load: () => import("./pages/HomePage.tsx"),
     access: "app",
-    nav: { group: "inicio", label: esCO.nav.home, icon: House, end: true, order: 0 },
+    nav: { group: "general", label: esCO.nav.home, icon: House, end: true, order: 0 },
   },
 ];

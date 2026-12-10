@@ -320,12 +320,12 @@ export function UnidadesPage() {
 
                   <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                     {editingUnit && (
-                      <Button type="button" variant="outline" className="min-h-11" onClick={startCreate}>
+                      <Button type="button" variant="outline" className="min-h-11 sm:min-h-9" onClick={startCreate}>
                         {t.form.cancel}
                       </Button>
                     )}
                     <SubmitButton
-                      className="min-h-11"
+                      className="min-h-11 sm:min-h-9"
                       disabled={noChanges}
                       pending={pending}
                       done={done}

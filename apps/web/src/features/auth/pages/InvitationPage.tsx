@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { authClient } from "@/auth/client.ts";
@@ -10,6 +10,9 @@ import { Alert, AlertDescription } from "@/ui/alert.tsx";
 import { Button } from "@/ui/button.tsx";
 import { authStrings } from "../strings.ts";
 import { verificationCallbackUrl } from "../verification.ts";
+
+// Session key: the token survives the login or sign-up round trip but never stays in the URL.
+const TOKEN_KEY = "gestiaph:invitation-token";
 
 const t = authStrings.invitation;
 
@@ -41,12 +44,24 @@ function acceptErrorMessage(err: unknown): string {
   }
 }
 
+
 export default function InvitationPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [params] = useSearchParams();
-  const token = params.get("token")?.trim() ?? "";
+  const urlToken = params.get("token")?.trim() ?? "";
+  const [token, setToken] = useState(() => urlToken || (sessionStorage.getItem(TOKEN_KEY) ?? ""));
   const validToken = token.length >= TOKEN_MIN && token.length <= TOKEN_MAX;
+
+  // The token leaves the address bar: it is kept in sessionStorage and removed from the URL.
+  useEffect(() => {
+    if (!urlToken) return;
+    sessionStorage.setItem(TOKEN_KEY, urlToken);
+    setToken(urlToken);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("token");
+    window.history.replaceState(window.history.state, "", url);
+  }, [urlToken]);
 
   const { data: session, isPending } = authClient.useSession();
 
@@ -58,7 +73,7 @@ export default function InvitationPage() {
     return (
       <div className="grid gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <StateMessage variant="error" message={t.missing} />
+        <StateMessage variant="error" message={token ? t.missing : t.reopen} />
       </div>
     );
   }
@@ -72,7 +87,7 @@ export default function InvitationPage() {
   }
 
   const user = session?.user;
-  const nextPath = `/invitacion?token=${encodeURIComponent(token)}`;
+  const nextPath = "/invitacion";
 
   if (!user) {
     return (
@@ -98,9 +113,11 @@ export default function InvitationPage() {
     setPending(true);
     try {
       const result = await apiPost<AcceptResult>("/v1/memberships/invitations/accept", { token }, { skipUnauthorizedHandler: true });
+      sessionStorage.removeItem(TOKEN_KEY);
       changeActiveCoproperty(qc, result.coproperty_id);
       navigate("/", { replace: true });
     } catch (err) {
+      if (err instanceof ApiError && [404, 409, 410].includes(err.status)) sessionStorage.removeItem(TOKEN_KEY);
       setError(acceptErrorMessage(err));
     } finally {
       setPending(false);

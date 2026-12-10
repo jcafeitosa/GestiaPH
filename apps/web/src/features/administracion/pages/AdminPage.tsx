@@ -1,11 +1,23 @@
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, type ReactNode, useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CheckCircle2, Clock, FileText, ShieldAlert } from "lucide-react";
 import { ApiError, errorMessage } from "@/api/client.ts";
 import { useActiveMembership } from "@/auth/session.ts";
+import { EChart } from "@/components/app/charts/EChart.tsx";
+import {
+  barOptions,
+  type ChartOption,
+  donutOptions,
+  formatDayKey,
+  formatValue,
+  lineAreaOptions,
+} from "@/components/app/charts/presets.ts";
+import type { ChartTheme } from "@/components/app/charts/theme.ts";
 import { type DataColumn, DataTable } from "@/components/app/DataTable.tsx";
 import { FormField } from "@/components/app/FormField.tsx";
-import { KpiCard, KpiGrid } from "@/components/app/Kpi.tsx";
+import { ChartCard } from "@/components/app/dashboard/ChartCard.tsx";
+import { bogotaWeekKey, countBy } from "@/components/app/dashboard/aggregate.ts";
+import { DashboardGrid, DashboardItem } from "@/components/app/dashboard/DashboardGrid.tsx";
+import { StatCard } from "@/components/app/dashboard/StatCard.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
 import { SectionTabs } from "@/components/app/SectionTabs.tsx";
 import { StateMessage } from "@/components/app/StateMessage.tsx";
@@ -63,11 +75,6 @@ function formatDate(iso: string): string {
   return new Intl.DateTimeFormat("es-CO", { dateStyle: "medium" }).format(new Date(iso));
 }
 
-function kpiValue(query: { data: unknown; isError: boolean }, count: number | undefined): ReactNode {
-  if (count !== undefined) return count;
-  return query.isError ? "—" : <Skeleton className="h-7 w-10" />;
-}
-
 function SectionCard({
   title,
   description,
@@ -88,36 +95,302 @@ function SectionCard({
   );
 }
 
-function PqrsKpis() {
+const dash = administracionEs.dashboard;
+const NO_PQRS: readonly Pqrs[] = [];
+const NO_SAC: readonly SacTicket[] = [];
+const WEEK_COUNT = 8;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const CSV_FILE_NAME = "pqrs.csv";
+const PQRS_STAT_LABELS: Record<PqrsStatus, string> = {
+  open: kpi.pqrsOpen,
+  in_progress: kpi.pqrsInProgress,
+  closed: kpi.pqrsClosed,
+};
+
+function statValue(count: number | undefined): string {
+  return count === undefined ? "—" : formatValue(count);
+}
+
+function chartStatus(
+  query: { isPending: boolean; isError: boolean },
+  hasData: boolean,
+): "loading" | "error" | "empty" | "ready" {
+  if (query.isPending) return "loading";
+  if (query.isError) return "error";
+  return hasData ? "ready" : "empty";
+}
+
+function lastWeekKeys(now: number): string[] {
+  return Array.from({ length: WEEK_COUNT }, (_, index) =>
+    bogotaWeekKey(now - (WEEK_COUNT - 1 - index) * WEEK_MS),
+  );
+}
+
+function buildPqrsCharts(items: readonly Pqrs[], now: number) {
+  const weekCounts = countBy(items, (item) => bogotaWeekKey(item.created_at));
+  const weekKeys = lastWeekKeys(now);
+  const typeCounts = countBy(items, (item) => item.type_code);
+  const statusCounts = countBy(items, (item) => item.status);
+  const typeCodes = [...new Set([...Object.keys(pqrsTypes), ...typeCounts.keys()])];
+
+  return {
+    weekly: {
+      labels: weekKeys.map((key) => formatDayKey(key)),
+      values: weekKeys.map((key) => weekCounts.get(key) ?? 0),
+    },
+    byType: typeCodes
+      .map((code) => ({ label: pqrsTypes[code] ?? code, value: typeCounts.get(code) ?? 0 }))
+      .sort((a, b) => a.value - b.value),
+    byStatus: PQRS_STATUSES.map((status) => ({
+      name: esCO.labels.pqrsStatus[status],
+      value: statusCounts.get(status) ?? 0,
+    })),
+  };
+}
+
+// Horizontal bars put the first category at the bottom, so the list is sorted ascending.
+function barWithTopHighlight(
+  theme: ChartTheme,
+  { labels, values, name }: { labels: string[]; values: number[]; name: string },
+): ChartOption {
+  const top = values.indexOf(Math.max(...values));
+  return {
+    ...barOptions(theme, { categories: labels, values, name, horizontal: true }),
+    series: [
+      {
+        type: "bar",
+        name,
+        barMaxWidth: 28,
+        data: values.map((value, index) => ({
+          value,
+          itemStyle: { color: index === top ? theme.success : theme.primary },
+        })),
+        itemStyle: { borderRadius: [0, 4, 4, 0] },
+      },
+    ],
+  };
+}
+
+function PqrsStats() {
   const query = usePqrsList();
   const items = query.data?.items;
-  const count = (status: PqrsStatus) =>
-    items?.filter((item) => item.status === status).length;
+  const count = (status: PqrsStatus) => items?.filter((item) => item.status === status).length;
 
   return (
     <>
-      <KpiCard label={kpi.pqrsOpen} value={kpiValue(query, count("open"))} icon={FileText} />
-      <KpiCard
-        label={kpi.pqrsInProgress}
-        value={kpiValue(query, count("in_progress"))}
-        icon={Clock}
-      />
-      <KpiCard label={kpi.pqrsClosed} value={kpiValue(query, count("closed"))} icon={CheckCircle2} />
+      {PQRS_STATUSES.map((status) => (
+        <DashboardItem key={status} span={3}>
+          <StatCard
+            label={PQRS_STAT_LABELS[status]}
+            value={statValue(count(status))}
+            loading={query.isPending}
+          />
+        </DashboardItem>
+      ))}
     </>
   );
 }
 
-function SacKpi() {
+function SacStat() {
   const query = useSacTickets();
-  const items = query.data?.items;
-  const escalated = items?.filter((item) => item.status === "escalated").length;
+  const escalated = query.data?.items.filter((item) => item.status === "escalated").length;
 
   return (
-    <KpiCard
-      label={kpi.sacEscalated}
-      value={kpiValue(query, escalated)}
-      icon={ShieldAlert}
-    />
+    <DashboardItem span={3}>
+      <StatCard
+        label={kpi.sacEscalated}
+        value={statValue(escalated)}
+        loading={query.isPending}
+      />
+    </DashboardItem>
+  );
+}
+
+function PqrsCharts() {
+  const query = usePqrsList();
+  const items = query.data?.items ?? NO_PQRS;
+  const charts = useMemo(() => buildPqrsCharts(items, Date.now()), [items]);
+  const status = chartStatus(query, items.length > 0);
+  const onRetry = () => void query.refetch();
+
+  const weeklyOption = useCallback(
+    (theme: ChartTheme): ChartOption =>
+      lineAreaOptions(theme, {
+        categories: charts.weekly.labels,
+        series: [{ name: dash.charts.weekly.series, values: charts.weekly.values }],
+        area: true,
+      }),
+    [charts],
+  );
+  const byTypeOption = useCallback(
+    (theme: ChartTheme): ChartOption =>
+      barWithTopHighlight(theme, {
+        labels: charts.byType.map((row) => row.label),
+        values: charts.byType.map((row) => row.value),
+        name: dash.charts.byType.series,
+      }),
+    [charts],
+  );
+  const byStatusOption = useCallback(
+    (theme: ChartTheme): ChartOption => donutOptions(theme, { data: charts.byStatus }),
+    [charts],
+  );
+
+  return (
+    <DashboardGrid>
+      <DashboardItem span={8}>
+        <ChartCard
+          title={dash.charts.weekly.title}
+          description={dash.charts.weekly.description}
+          status={status}
+          emptyMessage={dash.charts.empty}
+          errorMessage={dash.charts.error}
+          onRetry={onRetry}
+          headingLevel={3}
+        >
+          <EChart
+            option={weeklyOption}
+            aria-label={dash.charts.weekly.ariaLabel}
+            table={{
+              caption: dash.charts.weekly.title,
+              headers: dash.charts.weekly.tableHeaders,
+              rows: charts.weekly.labels.map((label, index) => [
+                label,
+                charts.weekly.values[index] ?? 0,
+              ]),
+            }}
+          />
+        </ChartCard>
+      </DashboardItem>
+      <DashboardItem span={4}>
+        <ChartCard
+          title={dash.charts.byStatus.title}
+          description={dash.charts.byStatus.description}
+          status={status}
+          emptyMessage={dash.charts.empty}
+          errorMessage={dash.charts.error}
+          onRetry={onRetry}
+          headingLevel={3}
+        >
+          <EChart
+            option={byStatusOption}
+            aria-label={dash.charts.byStatus.ariaLabel}
+            table={{
+              caption: dash.charts.byStatus.title,
+              headers: dash.charts.byStatus.tableHeaders,
+              rows: charts.byStatus.map((row) => [row.name, row.value]),
+            }}
+          />
+        </ChartCard>
+      </DashboardItem>
+      <DashboardItem span={12}>
+        <ChartCard
+          title={dash.charts.byType.title}
+          description={dash.charts.byType.description}
+          status={status}
+          emptyMessage={dash.charts.empty}
+          errorMessage={dash.charts.error}
+          onRetry={onRetry}
+          headingLevel={3}
+        >
+          <EChart
+            option={byTypeOption}
+            aria-label={dash.charts.byType.ariaLabel}
+            table={{
+              caption: dash.charts.byType.title,
+              headers: dash.charts.byType.tableHeaders,
+              rows: charts.byType.map((row) => [row.label, row.value]),
+            }}
+          />
+        </ChartCard>
+      </DashboardItem>
+    </DashboardGrid>
+  );
+}
+
+function SacStatusChart() {
+  const query = useSacTickets();
+  const items = query.data?.items ?? NO_SAC;
+  const rows = useMemo(() => {
+    const counts = countBy(items, (item) => item.status);
+    return SAC_STATUSES.map((status) => ({
+      name: esCO.labels.sacStatus[status],
+      value: counts.get(status) ?? 0,
+    }));
+  }, [items]);
+  const option = useCallback(
+    (theme: ChartTheme): ChartOption => donutOptions(theme, { data: rows }),
+    [rows],
+  );
+
+  return (
+    <ChartCard
+      title={dash.charts.sacByStatus.title}
+      description={dash.charts.sacByStatus.description}
+      status={chartStatus(query, items.length > 0)}
+      emptyMessage={dash.charts.empty}
+      errorMessage={dash.charts.error}
+      onRetry={() => void query.refetch()}
+      headingLevel={3}
+    >
+      <EChart
+        option={option}
+        aria-label={dash.charts.sacByStatus.ariaLabel}
+        table={{
+          caption: dash.charts.sacByStatus.title,
+          headers: dash.charts.sacByStatus.tableHeaders,
+          rows: rows.map((row) => [row.name, row.value]),
+        }}
+      />
+    </ChartCard>
+  );
+}
+
+function csvField(value: string | number): string {
+  return `"${String(value).replace(/"/g, '""')}"`;
+}
+
+function downloadPqrsCsv(items: readonly Pqrs[]): void {
+  const header = [
+    pqrs.columns.radicado,
+    pqrs.columns.subject,
+    pqrs.columns.type,
+    pqrs.columns.status,
+    pqrs.columns.routedTo,
+    pqrs.columns.createdAt,
+  ];
+  const lines = items.map((row) => [
+    row.radicado_number,
+    row.subject,
+    pqrsTypes[row.type_code] ?? row.type_code,
+    esCO.labels.pqrsStatus[row.status],
+    row.routed_to,
+    formatDate(row.created_at),
+  ]);
+  const csv = `\uFEFF${[header, ...lines].map((line) => line.map(csvField).join(",")).join("\r\n")}`;
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = CSV_FILE_NAME;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function ExportPqrsButton() {
+  const query = usePqrsList();
+  const items = query.data?.items;
+
+  return (
+    <button
+      type="button"
+      className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-11 sm:min-h-9")}
+      disabled={items === undefined}
+      onClick={() => {
+        if (items) downloadPqrsCsv(items);
+      }}
+    >
+      {dash.actions.exportCsv}
+    </button>
   );
 }
 
@@ -152,7 +425,7 @@ const pqrsColumns: DataColumn<Pqrs>[] = [
     cell: (row) => (
       <Link
         to={`/admin/pqrs/${encodeURIComponent(row.id)}`}
-        className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-11")}
+        className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-11 sm:min-h-9")}
       >
         {pqrs.open}
       </Link>
@@ -198,6 +471,7 @@ function PqrsSection() {
       title={pqrs.title}
       description={pqrs.description}
       caption={pqrs.caption}
+      actions={<ExportPqrsButton />}
       columns={pqrsColumns}
       rows={query.data?.items}
       getRowId={(row) => row.id}
@@ -324,7 +598,7 @@ function CreatePqrsCard() {
           done={create.isSuccess}
           pendingLabel={form.pending}
           doneLabel={create.data ? form.created(create.data.pqrs.radicado_number) : form.done}
-          className="min-h-11 w-full sm:w-auto"
+          className="min-h-11 sm:min-h-9 w-full sm:w-auto"
         >
           {form.submit}
         </SubmitButton>
@@ -353,11 +627,13 @@ export default function AdminPage() {
       ) : (
         <>
           {(canReadPqrs || canReadSac) && (
-            <KpiGrid>
-              {canReadPqrs && <PqrsKpis />}
-              {canReadSac && <SacKpi />}
-            </KpiGrid>
+            <DashboardGrid>
+              {canReadPqrs && <PqrsStats />}
+              {canReadSac && <SacStat />}
+            </DashboardGrid>
           )}
+          {canReadPqrs && <PqrsCharts />}
+          {canReadSac && <SacStatusChart />}
 
           <div className="grid gap-6 lg:grid-cols-3 lg:items-start">
             {canCreatePqrs && (

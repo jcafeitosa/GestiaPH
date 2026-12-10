@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, errorMessage, shouldRetryQuery } from "@/api/client.ts";
 import { fetchMonthClose } from "@/api/finance.ts";
+import { useActiveCopropertyId } from "@/auth/active-coproperty.ts";
 import { FormField } from "@/components/app/FormField.tsx";
 import { KpiCard, KpiGrid } from "@/components/app/Kpi.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
@@ -22,14 +23,15 @@ function yesNo(value: boolean): string {
 }
 
 export default function ConsejoFinanzasPage() {
+  const copropertyId = useActiveCopropertyId();
   const [draft, setDraft] = useState(() => currentPeriodInBogota());
   const [period, setPeriod] = useState<string | null>(null);
   const periodValid = PERIOD_REGEX.test(draft);
 
   const monthClose = useQuery({
-    queryKey: ["finance", "month-close", period],
+    queryKey: ["finance", copropertyId, "month-close", period],
     queryFn: () => fetchMonthClose(period as string),
-    enabled: period !== null,
+    enabled: period !== null && copropertyId !== null,
     retry: shouldRetryQuery,
   });
 

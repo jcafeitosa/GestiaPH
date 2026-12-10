@@ -296,7 +296,7 @@ export function CoeficientesPage() {
                   )}
 
                   <SubmitButton
-                    className="min-h-11 w-full"
+                    className="min-h-11 sm:min-h-9 w-full"
                     pending={createDraft.isPending}
                     disabled={hasInvalidValue}
                     done={createDraft.isSuccess}
@@ -334,7 +334,7 @@ export function CoeficientesPage() {
                   )}
                   <Button
                     type="button"
-                    className="min-h-11 w-full"
+                    className="min-h-11 sm:min-h-9 w-full"
                     disabled={!draftReady || publish.isPending}
                     onClick={() => setConfirmOpen(true)}
                   >

@@ -1,9 +1,9 @@
 import { fetchSecurityIncidents } from "@/api/operations.ts";
 
 export const porteriaKeys = {
-  visitors: ["porteria", "visitors"] as const,
-  parcels: ["porteria", "parcels"] as const,
-  incidents: ["porteria", "incidents"] as const,
+  visitors: (copropertyId: string | null) => ["porteria", copropertyId, "visitors"] as const,
+  parcels: (copropertyId: string | null) => ["porteria", copropertyId, "parcels"] as const,
+  incidents: (copropertyId: string | null) => ["porteria", copropertyId, "incidents"] as const,
 };
 
 export const incidentKinds = ["novedad", "incidente", "hallazgo", "entrega_turno"] as const;
