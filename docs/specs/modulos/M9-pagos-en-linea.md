@@ -42,7 +42,7 @@ Jurisdicción: `CO` (implementación actual). Brasil (`BR`) fuera del sistema (D
 | Gate / ADR | Estado | Qué bloquea | Fuente |
 | --- | --- | --- | --- |
 | G-PAY | `en progreso` | GA de pagos E4/E6; contrato Wompi, KYC piloto, titular NIT | `docs/programa/critico-consolidado.md:32` |
-| G-TENANT | `abierto` | Cualquier cobro real E3 (RLS de dominio no existe) | `docs/programa/critico-consolidado.md:21` |
+| G-TENANT | `en progreso` | Cualquier cobro real E3 (RLS de dominio no existe) | `docs/programa/critico-consolidado.md:21` |
 | G-FISC | `en progreso` | Comprobante y reversos en E4 | `docs/programa/critico-consolidado.md:31` |
 | G-LEGAL-MKT | `en progreso` | Copy de pagos, límites y comisiones | `docs/programa/critico-consolidado.md:27` |
 | ADR-002 | `accepted` | Flujo de pago: webhook persistente antes de 200, idempotencia en dos capas | `docs/architecture/adr/ADR-002-wompi-payment-flow.md:36-38` |

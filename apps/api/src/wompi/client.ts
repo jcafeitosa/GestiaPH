@@ -19,14 +19,25 @@ const MERCHANT_CACHE_TTL_MS = 10 * 60_000;
 
 export class WompiClient {
   private merchantCache: { value: WompiMerchantResponse; expiresAt: number } | undefined;
+  private inFlight: Promise<WompiMerchantResponse> | undefined;
 
   constructor(private readonly config: WompiConfig) {}
 
-  /** Caches successful responses only; failures are retried on the next call. */
+  /**
+   * Caches successful responses only; failures are retried on the next call.
+   * Concurrent cold calls share one upstream request.
+   */
   async getMerchantAcceptance(): Promise<WompiMerchantResponse> {
     const cached = this.merchantCache;
     if (cached && cached.expiresAt > Date.now()) return cached.value;
 
+    this.inFlight ??= this.fetchMerchantAcceptance().finally(() => {
+      this.inFlight = undefined;
+    });
+    return this.inFlight;
+  }
+
+  private async fetchMerchantAcceptance(): Promise<WompiMerchantResponse> {
     const url = `${this.config.apiBaseUrl}/merchants/${encodeURIComponent(this.config.publicKey)}`;
     const res = await fetch(url, { signal: AbortSignal.timeout(WOMPI_REQUEST_TIMEOUT_MS) });
     if (!res.ok) {
