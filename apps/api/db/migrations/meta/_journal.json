@@ -325,10 +325,10 @@
       "breakpoints": true
     },
     {
-      "idx": 70,
+      "idx": 82,
       "version": "7",
-      "when": 1798002100000,
-      "tag": "0070_tenant_tables_least_privilege",
+      "when": 1798004200000,
+      "tag": "0082_tenant_tables_least_privilege",
       "breakpoints": true
     }
   ]

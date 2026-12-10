@@ -1,4 +1,4 @@
-// The runtime role keeps only the privileges the API uses on the tenancy anchor tables (migration 0070).
+// The runtime role keeps only the privileges the API uses on the tenancy anchor tables (migration 0082).
 import { describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
