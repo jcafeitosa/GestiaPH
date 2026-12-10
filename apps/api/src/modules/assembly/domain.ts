@@ -127,15 +127,20 @@ export type QuorumResult = {
 
 /**
  * RN-8/RN-9/RN-10. `requiredCoefficient` vem de jurisdiction_rule('quorum.required_coefficient').
- * Comparação "≥" é provisória até Q-1 [PENDENTE-ASESOR].
+ * Lei 675 art. 45: quórum = "más de la mitad" dos coeficientes → required "0.500000" com strictlyMore=true
+ * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]. Segunda convocatória (art. 41) sem mínimo de coeficiente: tratada na fatia M10-2.
  */
-export function computeQuorum(presentCoefficients: readonly string[], requiredCoefficient: string): QuorumResult {
+export function computeQuorum(
+  presentCoefficients: readonly string[],
+  requiredCoefficient: string,
+  options: { strictlyMore?: boolean } = {},
+): QuorumResult {
   const present = presentCoefficients.reduce((acc, c) => acc + coefficientToMicro(c), 0n);
   const required = coefficientToMicro(requiredCoefficient);
   return {
     presentCoefficient: microToCoefficient(present),
     requiredCoefficient: microToCoefficient(required),
-    quorumMet: present >= required,
+    quorumMet: options.strictlyMore ? present > required : present >= required,
   };
 }
 
@@ -191,16 +196,45 @@ export function tallyVotes(votes: ReadonlyArray<{ choice: BallotChoice; coeffici
 }
 
 /**
- * Decide um item com base no limiar de maioria lido de jurisdiction_rule.
- * `thresholdPpm` = fração em partes por milhão sobre (favor + against).
- * Ex.: maioria simple = 500_000 ppm, calificada = 666_667 ppm [PENDENTE-ASESOR, Q-6].
- * Sem votos válidos a favor ou contra → no_decision.
+ * Limiares de maioria (Ley 675 de 2001, arts. 45 e 46) — [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente].
+ * - decisão ordinária: mais da metade (mitad más uno) dos coeficientes representados (art. 45) → 500_000 ppm, estrito.
+ * - decisões do art. 46: 70% dos coeficientes de copropiedad → 700_000 ppm, inclusivo.
+ * - art. 45: nenhuma maioria exigida pode superar 70%, exceto extinção da propiedad horizontal.
+ * Fonte: texto da Lei 675 de 2001 (minambiente.gov.co, cópia oficial). Valores parametrizáveis via jurisdiction_rule.
  */
-export function decideItem(tally: Tally, thresholdPpm: number): ItemResultDecision {
-  const base = tally.favor + tally.against;
-  if (base === 0n) return "no_decision";
-  const ppm = BigInt(thresholdPpm);
-  return tally.favor * 1_000_000n > ppm * base ? "approved" : "rejected";
+export const MAJORITY_CAP_PPM = 700_000;
+
+export type MajorityKind = "ordinary" | "qualified_70";
+
+export const MAJORITY_PPM: Readonly<Record<MajorityKind, { ppm: number; inclusive: boolean }>> = {
+  ordinary: { ppm: 500_000, inclusive: false },
+  qualified_70: { ppm: 700_000, inclusive: true },
+};
+
+/**
+ * Decide um item. O denominador é o total de coeficientes REPRESENTADOS na sessão,
+ * incluindo abstenções e votos em branco (art. 45: "voto favorable ... de los coeficientes representados").
+ * `representedMicro` = soma dos coeficientes presentes (micro-unidades).
+ * Sem coeficientes representados → no_decision.
+ */
+export function decideItem(params: {
+  tally: Tally;
+  representedMicro: bigint;
+  kind: MajorityKind;
+}): ItemResultDecision {
+  if (params.representedMicro === 0n) return "no_decision";
+  const { ppm, inclusive } = MAJORITY_PPM[params.kind];
+  const lhs = params.tally.favor * 1_000_000n;
+  const rhs = BigInt(ppm) * params.representedMicro;
+  const ok = inclusive ? lhs >= rhs : lhs > rhs;
+  return ok ? "approved" : "rejected";
+}
+
+/** Garante que nenhuma maioria passe do teto de 70% (art. 45), salvo extinção. */
+export function assertMajorityWithinCap(ppm: number, isExtinction = false): void {
+  if (!isExtinction && ppm > MAJORITY_CAP_PPM) {
+    throw new DomainError("majority_above_cap", "Maioria acima de 70% não é permitida pela Lei 675");
+  }
 }
 
 // ---- Acta (RN-17) ---------------------------------------------------------

@@ -5,6 +5,7 @@ import {
   assertConvocationNotice,
   assertNoPriorVote,
   assertUnitNotPresent,
+  assertMajorityWithinCap,
   assertVotingOpen,
   coefficientToMicro,
   computeQuorum,
@@ -90,6 +91,11 @@ describe("M10 quórum por coeficiente (RN-8)", () => {
     expect(r.quorumMet).toBe(true);
   });
 
+  test("art. 45: exatamente metade não é quórum, mais da metade é", () => {
+    expect(computeQuorum(["0.5"], "0.5", { strictlyMore: true }).quorumMet).toBe(false);
+    expect(computeQuorum(["0.500001"], "0.5", { strictlyMore: true }).quorumMet).toBe(true);
+  });
+
   test("abaixo do limiar não atinge quórum", () => {
     const r = computeQuorum(["0.25", "0.2"], "0.5");
     expect(r.quorumMet).toBe(false);
@@ -121,21 +127,39 @@ describe("M10 presença e votação (RN-5, RN-11, RN-14)", () => {
     );
   });
 
-  test("tally ponderado e decisão por limiar (RN-12, RN-15)", () => {
-    const t = tallyVotes([
-      { choice: "yes", coefficient: "0.400000" },
-      { choice: "no", coefficient: "0.150000" },
-      { choice: "abstain", coefficient: "0.100000" },
-      { choice: "blank", coefficient: "0.050000" },
-    ]);
+  test("tally ponderado e decisão por maioria (RN-12, RN-15, Lei 675 art. 45)", () => {
+    const votes = [
+      { choice: "yes" as const, coefficient: "0.400000" },
+      { choice: "no" as const, coefficient: "0.150000" },
+      { choice: "abstain" as const, coefficient: "0.100000" },
+      { choice: "blank" as const, coefficient: "0.050000" },
+    ];
+    const t = tallyVotes(votes);
     expect(t.favor).toBe(400_000n);
-    expect(decideItem(t, 500_000)).toBe("approved"); // 0.40 / (0.40+0.15) = 72.7% ≥ 50%
-    expect(decideItem(t, 730_000)).toBe("rejected"); // 72.7% < 73%: rejeitado
+    // representados = 0.70 (inclui abstenção e branco). 0.40 > 0.35 → aprovado por mais da metade.
+    expect(decideItem({ tally: t, representedMicro: 700_000n, kind: "ordinary" })).toBe("approved");
+    // 0.40 < 70% de 0.70 → rejeitado na maioria qualificada.
+    expect(decideItem({ tally: t, representedMicro: 700_000n, kind: "qualified_70" })).toBe("rejected");
+    // abstenções contam no denominador: 0.40 de 0.90 não é mais da metade.
+    expect(decideItem({ tally: t, representedMicro: 900_000n, kind: "ordinary" })).toBe("rejected");
   });
 
-  test("sem votos válidos → no_decision", () => {
-    const t = tallyVotes([{ choice: "abstain", coefficient: "0.5" }]);
-    expect(decideItem(t, 500_000)).toBe("no_decision");
+  test("maioria ordinária é estrita e qualificada é inclusiva", () => {
+    const half = tallyVotes([{ choice: "yes", coefficient: "0.500000" }]);
+    expect(decideItem({ tally: half, representedMicro: 1_000_000n, kind: "ordinary" })).toBe("rejected");
+    const seventy = tallyVotes([{ choice: "yes", coefficient: "0.700000" }]);
+    expect(decideItem({ tally: seventy, representedMicro: 1_000_000n, kind: "qualified_70" })).toBe("approved");
+  });
+
+  test("maioria acima de 70% é recusada, salvo extinção (art. 45)", () => {
+    expect(() => assertMajorityWithinCap(700_000)).not.toThrow();
+    expect(codeOf(() => assertMajorityWithinCap(800_000))).toBe("majority_above_cap");
+    expect(() => assertMajorityWithinCap(800_000, true)).not.toThrow();
+  });
+
+  test("sem coeficientes representados → no_decision", () => {
+    const t = tallyVotes([]);
+    expect(decideItem({ tally: t, representedMicro: 0n, kind: "ordinary" })).toBe("no_decision");
   });
 
   test("mudança de coeficiente posterior não altera o snapshot do voto (RN-12)", () => {
