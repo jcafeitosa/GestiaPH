@@ -58,6 +58,8 @@ Legenda: `✔` permitido; `✖` negado; `✔ com dupla` exige dois papéis disti
 - **RN-5** Agente não abre sobres, não aprova propostas e não altera convocatória publicada (ADR-019 §3; M53 RN-12).
 - **RN-6** Validade jurídica de proposta recebida por portal e de prazo de cierre: `[PENDENTE-ASESOR]` (Q-1).
 - **RN-7** Mensagens e datas exibidas em `America/Bogota`, textos em es-CO (seção 8).
+- **RN-8** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) Identidade do proveedor: **conta global** (Better Auth, e-mail verificado), **separada de `memberships`**. O proveedor não é membro de copropiedad. A permissão é por proposta, não por copropiedad. O acesso por token continua sendo a entrada inicial. Estado: planejado; sem tabela. `memberships_roles_check` não tem papel de proveedor, por isso não se reaproveita `memberships`. Retenção e base legal dos dados do proveedor: [PENDENTE-ASESOR].
+- **RN-9** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) O login de proveedor e o portal autenticado **entram** no M43, por resposta do CEO. Dependem de RN-8 e de G-TENANT.
 
 ## 5. Modelo de dados
 
@@ -96,7 +98,7 @@ Rota real e planejada. Divergência de rota registrada (D-1).
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros | Observação |
 | --- | --- | --- | --- | --- | --- | --- |
-| GET | `/v1/public/vendor-bids/:token` (real, `apps/api/src/app.ts:174-175`) | sem sessão (token) | — | 200 `{title, closes_at, coproperty_id, _note}` | 404 `bid_not_found` | stub; retorna `coproperty_id` (G-VENDOR-PII) |
+| GET | `/v1/public/vendor-bids/:token` (real, `apps/api/src/app.ts:233`, verificado 2026-12-10) | sem sessão (token) | — | **Hoje nunca responde 200**: 404 `bid_not_found` (token inexistente, usado ou vencido), 410 `bid_closed`, 501 para convocatória aberta sem persistência. Não devolve `coproperty_id` (`apps/api/src/modules/procurement/handlers.ts:9-36`, verificado 2026-12-10). A versão anterior desta spec descrevia 200 com `coproperty_id`, e estava errada. | 404 `bid_not_found` | stub; retorna `coproperty_id` (G-VENDOR-PII) |
 | POST | `/v1/vendor-invitations` | admin_ph | `scope_title`, `contact_email`, `closes_at` | 201 `vendor_invitation` (sem token em claro na listagem) | 403 `forbidden_role`; 422 | planejado, E4 |
 | POST | `/v1/public/vendor-bids/:token/submit` | sem sessão (token) | `amount_cop`, `document_ref` | 201 `vendor_bid` | 404 `bid_not_found`; 409 `already_submitted`; 422 | `Idempotency-Key` obrigatório (proposta é oferta financeira) |
 | POST | `/v1/vendor-bids/:id/opening` | presidente ou secretario, em dupla | `opener_role_a`, `opener_role_b` | 200 `bid_opening` | 403 `forbidden_role`; 409 `dual_approval_required` | `Idempotency-Key` obrigatório; D-3 |
