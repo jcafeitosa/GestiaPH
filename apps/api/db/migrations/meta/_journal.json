@@ -190,6 +190,13 @@
       "when": 1796914683494,
       "tag": "0028_auth_rate_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797800000000,
+      "tag": "0032_owner_app_role_grant",
+      "breakpoints": true
     }
   ]
 }

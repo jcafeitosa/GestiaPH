@@ -46,12 +46,10 @@ jobs:
   api:
     name: API tests
     runs-on: ubuntu-latest
-    # Tenant routes run inside a request transaction (runInRequestTx), so the suite needs Postgres.
-    # Superuser here (as before the owner role): RLS-specific checks run as the owner in the Tenant RLS job.
+    # Tenant routes run inside a request transaction (runInRequestTx), so the suite needs Postgres. It runs as the
+    # non-superuser owner, so FORCE RLS is exercised on every route, not only in the Tenant RLS job.
     env:
       NODE_ENV: test
-      DATABASE_URL: postgres://gestiaph:gestiaph-ci-ephemeral@127.0.0.1:5432/gestiaph
-      TEST_DATABASE_URL: postgres://gestiaph:gestiaph-ci-ephemeral@127.0.0.1:5432/gestiaph
     services:
       postgres:
         image: postgres:19
@@ -82,6 +80,23 @@ jobs:
 
       - name: Typecheck API
         run: bun run --cwd apps/api typecheck
+
+      # The API runs as a non-superuser owner, as in production: a superuser bypasses RLS even under FORCE.
+      # The superuser creates the owner and grants it gestiaph_app (infra/postgres/sql/owner-bootstrap.sql) before any
+      # migration. The owner password is generated per run, masked, and exported for the later steps only.
+      - name: Bootstrap the non-superuser owner
+        env:
+          PGPASSWORD: gestiaph-ci-ephemeral
+        run: |
+          set -euo pipefail
+          owner_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$owner_pass"
+          psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
+            -v owner_password="$owner_pass" -f infra/postgres/sql/owner-bootstrap.sql
+          url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$url"
+          echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
+          echo "TEST_DATABASE_URL=$url" >> "$GITHUB_ENV"
 
       - name: Apply migrations
         working-directory: apps/api
@@ -153,9 +168,10 @@ jobs:
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
 
-      # The API connects as a non-superuser owner, as in production: a superuser bypasses RLS even under FORCE.
-      # The owner password is generated per run, masked, and exported for the later steps only.
-      - name: Create the non-superuser owner role
+      # The API runs as a non-superuser owner, as in production: a superuser bypasses RLS even under FORCE.
+      # The superuser creates the owner and grants it gestiaph_app (infra/postgres/sql/owner-bootstrap.sql) before any
+      # migration. The owner password is generated per run, masked, and exported for the later steps only.
+      - name: Bootstrap the non-superuser owner
         env:
           PGPASSWORD: gestiaph-ci-ephemeral
         run: |
@@ -163,8 +179,7 @@ jobs:
           owner_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$owner_pass"
           psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -c "CREATE ROLE gestiaph_owner LOGIN NOSUPERUSER NOBYPASSRLS CREATEROLE PASSWORD '$owner_pass'" \
-            -c "ALTER DATABASE gestiaph OWNER TO gestiaph_owner"
+            -v owner_password="$owner_pass" -f infra/postgres/sql/owner-bootstrap.sql
           url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
           echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
