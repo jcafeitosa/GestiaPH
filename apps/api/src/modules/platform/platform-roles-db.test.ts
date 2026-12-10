@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
-import { enterOwnerTenantScope } from "../../tenant/rls.ts";
+import { enterOwnerTenantScope, enterUserContext } from "../../tenant/rls.ts";
 import { coproperties, managementCompanies, platformRoleGrants, user } from "../../db/schema.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
@@ -74,6 +74,8 @@ describe.skipIf(!enabled)("L0 roles and support read (Postgres)", () => {
 
   test("an active support session lets the operator read the coproperty's tenant rows", async () => {
     await db.transaction(async (tx) => {
+      // The insert policy needs the operator as app.user_id; the owner also needs the coproperty scope.
+      await enterUserContext(tx, operatorId);
       await enterOwnerTenantScope(tx, coId);
       await tx.execute(sql`
         insert into platform_support_session (operator_user_id, coproperty_id, reason, started_at, expires_at)

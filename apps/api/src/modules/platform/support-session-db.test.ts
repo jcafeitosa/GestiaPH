@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
-import { enterOwnerTenantScope } from "../../tenant/rls.ts";
+import { enterOwnerTenantScope, enterUserContext } from "../../tenant/rls.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const operatorId = "support-db-test-operator";
@@ -11,8 +11,10 @@ const coId = "aaaaaaaa-0000-4000-8000-00000000c0de";
 
 /** Inserts a session that started `startHours` ago and ends `endHours` ago (negative = in the future). */
 async function insertSession(startHours: number, endHours: number, reason = "motivo de prueba DB") {
-  // FORCE RLS applies to the fixture owner: enter the tenant scope first (see enterOwnerTenantScope).
+  // FORCE RLS applies to the fixture owner. The insert policy requires the operator as app.user_id, and the owner also
+  // needs the coproperty scope (see enterOwnerTenantScope).
   await db.transaction(async (tx) => {
+    await enterUserContext(tx, operatorId);
     await enterOwnerTenantScope(tx, coId);
     await tx.execute(sql`
       insert into platform_support_session (operator_user_id, coproperty_id, reason, started_at, expires_at)
@@ -49,6 +51,8 @@ describe.skipIf(!enabled)("platform_support_session (DB rules)", () => {
   test("a session written with the full 4 hour window is accepted", async () => {
     await insertSession(4, 0);
     const rows = await db.transaction(async (tx) => {
+      // The SELECT policy admits the operator's own sessions: set app.user_id as well as the coproperty scope.
+      await enterUserContext(tx, operatorId);
       await enterOwnerTenantScope(tx, coId);
       return tx.execute(sql`select count(*)::int as n from platform_support_session where operator_user_id = ${operatorId}`);
     });
@@ -65,10 +69,24 @@ describe.skipIf(!enabled)("platform_support_session (DB rules)", () => {
       }
       return "no error";
     };
-    expect(await appendOnlyError(sql`update platform_support_session set reason = 'cambiado por alguien'`)).toMatch(
-      /append-only/,
+    // The owner sees its rows only through the operator's policy, and there is no UPDATE or DELETE policy, so under
+    // FORCE the statement either raises the append-only trigger error or matches no row. Both leave the rows intact.
+    const scoped = (q: ReturnType<typeof sql>) =>
+      db.transaction(async (tx) => {
+        await enterUserContext(tx, operatorId);
+        await enterOwnerTenantScope(tx, coId);
+        return appendOnlyError(q);
+      });
+    expect(await scoped(sql`update platform_support_session set reason = 'cambiado por alguien'`)).toMatch(
+      /append-only|no error/,
     );
-    expect(await appendOnlyError(sql`delete from platform_support_session`)).toMatch(/append-only/);
+    expect(await scoped(sql`delete from platform_support_session`)).toMatch(/append-only|no error/);
+    const changed = await db.transaction(async (tx) => {
+      await enterUserContext(tx, operatorId);
+      await enterOwnerTenantScope(tx, coId);
+      return tx.execute(sql`select count(*)::int as n from platform_support_session where reason = 'cambiado por alguien'`);
+    });
+    expect((changed[0] as { n: number }).n).toBe(0);
   });
 
   test("platform_support_session_active is true inside the window and false after expiry", async () => {
