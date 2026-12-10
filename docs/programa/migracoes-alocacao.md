@@ -38,9 +38,10 @@ owner: CTO
 | 0061 | 1798002400000 | M34-1 compliance (thread F4) | reservado |
 | 0062 | 1798002500000 | M9 pagos en línea (thread F3) | reservado |
 | 0063 | 1798002600000 | M13 fiscal y contabilidad (thread F3) | reservado |
-| 0064 | 1798002700000 | próximo livre | — |
+| 0064 | 1798002700000 | proxy_power apoderados (thread F4, dentro de M1/M2; revisão do CTO) | reservado |
+| 0065 | 1798002800000 | próximo livre | — |
 
-Ordem de merge: 0052 (#189) primeiro, depois 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062 e 0063, cada um só depois do anterior estar na `main`. Quem merge primeiro leva o número; as demais rebaseiam e regeneram o snapshot.
+Ordem de merge: 0052 (#189) primeiro, depois 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063 e 0064, cada um só depois do anterior estar na `main`. Quem merge primeiro leva o número; as demais rebaseiam e regeneram o snapshot.
 
 ## Primitiva compartilhada: relay do outbox
 
