@@ -27,7 +27,7 @@ sources:
 | Lote | Alcance | Resultado |
 | --- | --- | --- |
 | A | PH Fácil, Propi, Vecindapp, Portea, Kipo, ConjuntosApp, SmartPH, Edifia, Copropio, HogarPH | 9 de 10 con landing o snippet. **HogarPH no encontrado** en ninguna búsqueda. PH Fácil con certificado inválido en `phfacil.com.co`; usado `phfacil.com`. Edifia `/precios` devolvió contacto; precio por snippet. |
-| B | TREBET, MiConjunto, HolaJuntos, Hoomee, DomoNow, Homyco, portea, Helisa, Siigo PH, SIPHO, Edifito, ComunidadFeliz, Neivor, Cuotafy, Condia, Koti, CondoMax, Vivook, Residentia, Ameniti, CondomiSOFT, Comunidad Pro Tech | 18 con precio o funcionalidad verificada. **Bloqueados:** Siigo PH (error TLS), SIPHO (solo snippet). Fuera de alcance: Nuvo (arriendo), Condominio Fácil (Brasil). |
+| B | TREBET, MiConjunto, HolaJuntos, Hoomee, DomoNow, Homyco, portea, Helisa, Siigo PH, SIPHO, Edifito, ComunidadFeliz, Neivor, Cuotafy, Condia, Koti, CondoMax, Vivook, Residentia, Ameniti, CondomiSOFT, Comunidad Pro Tech | 18 con precio o funcionalidad verificada. **Bloqueados:** Siigo PH (error TLS), SIPHO (solo snippet). Fuera de alcance: Nuvo (arriendo), Condominio Fácil (fora do sistema, D-O1). |
 | C | Benchmarks no PH: Buk, GeoVictoria, Bitákora, El Empleado Juan | Solo precios de agregador; sin precio oficial en COP. |
 | Interna | Mapa M1–M48, gates, diferidos e integraciones | Ver §4 y §5. |
 

@@ -17,7 +17,7 @@ Restrições aplicadas: mandato CEO (código só na E0, ADR-001, `apps/api`; sem
 | G-DESKTOP-NIGHTLY-SYNC | M40 manutenção do fork | `aberto` (candidato a retirada; só o CEO retira) | L53 `abierto` (única ocorrência). Critério (subtree/cherry-pick, sync 60d) pertence ao modelo ADR-012 superseded. Conflito com ADR-021 (que propõe container, não subtree). | CTO | **[EXTERNO]** titular da licença upstream (ADR-021), se o fork for retomado. |
 
 Notas de conflito transversais:
-- ADR-021: frontmatter `accepted` (decision_date 2026-12-08) vs `docs/architecture/adr/README.md` `proposed`. Pendência do próprio ADR: aprovação do CEO.
+- ADR-021: frontmatter `accepted` (decision_date 2026-12-08) vs `docs/architecture/adr/README.md` `proposed`. Resolvido por D-O3(1): ADR `accepted` prevalece sobre índice; índice do ADR deve ser corrigido por dono do ADR-021 (fora deste lote). Pendência do próprio ADR: aprovação do CEO (licença, ver linha 71).
 - ADR-008: arquivo `proposed` (last_updated 2026-12-08) vs README `accepted (impl. gated)`.
 - ADR-013 cita "Dois UIs (Solid desktop, React web)", contra ADR-014 (desktop com a mesma stack do SPA, `apps/desktop/` a definir em E5). `apps/desktop` não existe no repo.
 - Nome do pacote: ADR-012 §5 usa `packages/gestiaph-openbot-plugin/`; ADR-015 e a guia usam `packages/openbot-plugin/` (o que existe no repo).
@@ -68,7 +68,7 @@ Docs (doc):
 - ADR-015 (accepted, amends ADR-014/013): plugin `packages/openbot-plugin/`; API `/v1/integrations/openbot/*`; OAuth PKCE ou PAT `gpt_*` (rotação 90d); tabela de 5 tools com modos read/suggest/action. **Inconsistência:** texto do gate diz "5 tools read", tabela inclui `draft_pqrs_reply` (suggest) e `open_portal_pin` (action).
 - ADR-016 (accepted): MCP 2025-06-18; 401 sem Bearer "válido"; validação de Origin; OAuth real (PKCE, registro dinâmico) E5, "hoje 501"; próximo passo: tools/call com PAT escopado; auditoria M42.
 - ADR-019 (accepted, CEO 2026-12-08): mandato por agente (tenant, coproperty_id, módulos, tools, limites de monto); `ApprovalRequest` com prazo e dono; `AiRun`/`ToolCall` append-only; kill switch por módulo e tenant; degradação para humano; §3 lista HUMAN_ONLY (assinatura, dictamen, biometria, traspaso, presença física, DIAN, aprovações Google T3, preços, SAC formal). Ley 2300 arts. 3–5 descritos no ADR; aplicação a PH com dictamen pendente.
-- ADR-021 (frontmatter accepted, 2026-12-08; README diz proposed): fork em repo separado `gestiaph-openbot`; container com seccomp e no-new-privileges; sem Postgres de negócio no container; Better Auth GestiaPH; fora da v1: Computer Use, remote desktop, Marketplace, conectores Slack/Discord/Telegram, CLI full host. **Risco de licença:** upstream PolyForm Noncommercial 1.0.0 proíbe uso comercial; licença comercial do titular é pré-requisito de GA; componentes GPL-3.0 (Sunshine/Moonlight) e AGPL-3.0 exigem parecer [EXTERNO].
+- ADR-021 (frontmatter accepted, 2026-12-08; README diz proposed, ver linha 20): fork em repo separado `gestiaph-openbot`; container com seccomp e no-new-privileges; sem Postgres de negócio no container; Better Auth GestiaPH. **Computer Use entra no escopo (D-O2, ADR-023)**: local = contêiner do fork OpenBot no servidor, nunca no cliente; uso produtivo bloqueado por G-CU-SEC (CSO+CTO) e G-CU-LEGAL (Legal/asesor). Fora da v1 permanecem: remote desktop, Marketplace, conectores Slack/Discord/Telegram, CLI full host. **Risco de licença:** upstream PolyForm Noncommercial 1.0.0 proíbe uso comercial; licença comercial do titular é pré-requisito de GA; componentes GPL-3.0 (Sunshine/Moonlight) e AGPL-3.0 exigem parecer [EXTERNO] / [PENDENTE-ASESOR].
 - ADR-008 (proposed): IA-02..IA-08 bloqueados até G-IA; RAG só sobre publicações do M16 por `coproperty_id`; provedor no stack-catalog antes do código (stack-catalog não verificado); sem treino com dados de clientes; sem voz no GA.
 - `modulo-agent-os-plataforma.md` (M42, accepted): capacidades G1 (AOS-01 fila, AOS-02 pause/cancel), G2 (AOS-03 assistente read-only, AOS-04 rascunhos com Confirm), G3–G5. Nomes de tools da doc (`list_pqrs_open`, `portfolio_delinquency_summary`) diferem dos IDs do código (`gestiaph_*`).
 - `integracion-openbot-plugin.md`: status "accepted"; endpoints (OAuth 501); plano E5 `POST /v1/agents/pat` e `GET /v1/agents/scopes` (não implementados); checklist de segurança (PAT nunca logado; revogação em reset de senha/offboarding; sem tools de shell; teste cross-coproperty). Marca MCP/tools/call como "Done", mas a autenticação é só de presença de header. Referências a `apps/api/src/routes/integrations/openbot/{oauth,pat,audit}.ts` e `docs/programa/plano-integracao-openbot-plugin-e5.md`: **não encontrado no repo**.
@@ -105,7 +105,7 @@ Formato: proposta → crítica → decisão por papel. Papéis: CTO, CSO, CPO, L
 **Crítica (Crítico + CSO):**
 6. `isAuthorizedMcp` (`handlers.ts:46–48`) aceita qualquer string `Bearer` com mais de 10 caracteres. Um cliente sem credencial passa de 401 e recebe a lista completa de tools em `tools/list`. Isso é enumeração e não é um controle de acesso.
 7. O `tools/call` exige `requireTenantContext` (`guard.ts:34`) com cookie Better Auth. Não existe plugin `bearer` (`auth.ts`). Portanto, PAT e OAuth bearer não autenticam em produção, e o caminho do plugin não funciona. O plano de "PAT escopado" (ADR-016) não tem onde se apoiar hoje.
-8. Os endpoints de autorização anunciados em `well-known.ts` e `agent-card.ts:49–50` respondem 501. Um cliente que segue a descoberta falha de forma previsível, mas o `security_requirements` anuncia OAuth que não existe.
+8. Os endpoints de autorização anunciados em `well-known.ts` e `agent-card.ts:49–50` respondem 501. Um cliente que segue a descoberta falha de forma previsível, mas o `security_requirements` anuncia OAuth que não existe. Resuelto: `security_schemes` y `security_requirements` eliminados de `agent-card.ts`.
 9. `gestiaph_portfolio_summary` devolve `delinquent_units: 0` (`tools.ts:35`). Um agente que lê isso pode afirmar que não há inadimplência. É um fake fallback proibido pelas regras do projeto.
 10. `gestiaph_open_portal_pin` monta URL com `mod` sem validação no servidor (`tools.ts:59`). O enum existe só no plugin, que é cliente e pode ser contornado.
 11. `validateMcpOrigin` aceita `Origin: null` quando `GESTIAPH_E0_DEV_AUTH=1` (`mcp-transport.ts:16–17`). O flag de dev precisa estar desligado em produção; isso não está documentado como check de deploy.
@@ -275,13 +275,13 @@ Resposta do CTO às objeções 6–11: aceitas; bloqueio de GA do canal (rodada 
 
 ### G-DESKTOP-CLIENT (M40 GestiaPH Escritorio)
 
-- **Critério GO (fonte, L52):** "Fork **nightly-labs** perfil `gestiaph`; Better Auth; sin Computer Use GA; firma builds". Dono: CSO + CTO. Épica: "Spike S1–S5 + GA Win/Mac/Linux". **Critério obsoleto:** fork nightly-labs é ADR-012 (superseded por ADR-014). Se ADR-014 vale, o critério correto é app própria (`apps/desktop/`, stack a definir em E5).
+- **Critério GO (fonte, L52):** "Fork **nightly-labs** perfil `gestiaph`; Better Auth; Computer Use **en escopo** (D-O2; uso productivo tras G-CU-SEC + G-CU-LEGAL, ADR-023); firma builds". Dono: CSO + CTO. Épica: "Spike S1–S5 + GA Win/Mac/Linux". **Critério obsoleto:** fork nightly-labs é ADR-012 (superseded por ADR-014). Se ADR-014 vale, o critério correto é app própria (`apps/desktop/`, stack a definir em E5). Pendente CEO (registro LF).
 - **Falta para cumprido:**
   - Decisão de stack (Tauri ou Electron + WebView) e de modelo (app própria ou fork): não decidida (ADR-014 deixa para E5; ADR-013 fala em Solid).
   - `apps/desktop/`: não existe no repo.
   - Login Better Auth via deep link (S3): não encontrado.
   - WebView do rail "Mis copropiedades" (S4): não encontrado.
-  - Sem Computer Use GA (ADR-021 e ADR-012 §3 excluem): consistente, mas sem checagem automatizada.
+  - Computer Use: dentro do escopo (D-O2; ADR-023 registra a revogação das exclusões de ADR-012 §45, ADR-013 §53, ADR-021 §36). Uso produtivo bloqueado até G-CU-SEC e G-CU-LEGAL; sem checagem automatizada.
   - Firma de builds: sem certificado; não encontrado.
 - **Decisão CEO necessária:** sim. Pergunta exata: "Confirma que G-DESKTOP-CLIENT usa o modelo ADR-014 (app própria em `apps/desktop/`, stack decidida em E5) e retira o critério de fork nightly-labs do GO? Qual stack: Tauri ou Electron?"
 - **Ação externa:** **[EXTERNO]** certificados de assinatura Apple e Microsoft (só se GO de cliente) [INFERENCE]; responsável CSO. Titular da licença upstream se o fork for mantido (ADR-021).

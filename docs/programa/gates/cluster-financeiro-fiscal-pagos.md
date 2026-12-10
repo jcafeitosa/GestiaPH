@@ -33,7 +33,7 @@ Legenda: **[código]** existe em `apps/`; **[doc]** existe só em documentação
 - **[código]** `apps/api/src/app.ts:179–186`: rotas `GET /v1/payments/wompi/merchant-config`, `POST /v1/payments/wompi/checkout-signature`, `POST /v1/webhooks/wompi`.
 - **[código]** `apps/api/src/payments/wompi-routes.ts:12–20`: 503 `wompi_not_configured` quando faltam `WOMPI_*`.
 - **[código]** `apps/api/src/payments/wompi-routes.ts:44–77`: checkout-signature valida `reference` e `amountInCents` inteiro > 0 (l.56–64) e devolve assinatura de integridade (l.65–71).
-- **[código]** `apps/api/src/payments/wompi-routes.ts:80–116`: webhook valida formato (l.90–97), verifica checksum (l.99–106; inválido → 403 `invalid_checksum`) e **devolve 200 sem persistir**. Linha 108: `// TODO(cartera): map envelope.data.transaction → PaymentIntent + ledger`. Não há idempotência nem ledger neste handler.
+- **[código]** `apps/api/src/payments/wompi-routes.ts:100–156`: webhook valida formato (l.106–119), verifica checksum (l.122–123; inválido → 403 `invalid_checksum`) (auditoria anterior a LF-41: **devolvia 200 sem persistir**; hoje persiste). Linha 108 (histórico, pre-LF-41): `// TODO(cartera): map envelope.data.transaction → PaymentIntent + ledger`. Não há idempotência nem ledger neste handler.
 - **[código]** `apps/api/src/wompi/webhook.ts:44–59`: `verifyWompiEventChecksum` (SHA-256 sobre propriedades + timestamp + secret; aceita checksum do corpo ou do header `X-Event-Checksum`); `timingSafeEqualHex` em l.61–68.
 - **[código]** `apps/api/src/wompi/integrity.ts:4–13`: SHA-256 de `reference + amountInCents + currency + integritySecret`.
 - **[código]** `apps/api/src/wompi/config.ts:18–38`: carrega env. **l.28–30**: se `WOMPI_ENV` não for `production`, cai em `sandbox` silenciosamente.
@@ -86,7 +86,7 @@ Legenda: **[código]** existe em `apps/`; **[doc]** existe só em documentação
 4. **Checklist Wompi duplicado** em `docs/programa/` e `docs/integrations/` (mesmo tema, nomes diferentes).
 5. **ADR-002** cita "gate 4" como condição; a tabela de gates não define "gate 4" com esse nome [INFERENCIA: é a numeração de fases do roadmap; confirmar com Main].
 6. **Ata G-FISC** duplica H3–H6 com ☐ e ✅ (`acta-milestone-g-fisc.md`).
-7. **Webhook Wompi** responde 200 sem persistir (`wompi-routes.ts:108–115`). ADR-002 exige persistir antes de 200. Conflito entre doc aceito e código.
+7. **Webhook Wompi** persiste idempotente (`wompi-routes.ts:137–149`, LF-41); mapeamento a cartera pendente. ADR-002 exige persistir antes de 200. Conflito entre doc aceito e código.
 
 ## Debate
 
@@ -143,7 +143,7 @@ Legenda: **[código]** existe em `apps/`; **[doc]** existe só em documentação
 - *Decisão*: copy em es-CO fica para o gate de pagos; não é pré-requisito do dossiê.
 
 **Crítico**
-- **C4.** O código de webhook aceita evento válido e retorna 200 sem persistir (`wompi-routes.ts:108–115`). Isso é perda silenciosa de pagamento, não só um TODO.
+- **C4.** O código de webhook aceita evento válido e retorna 200 persiste idempotente (`wompi-routes.ts:137–149`, LF-41). Isso é perda silenciosa de pagamento, não só um TODO.
 - **C5.** `WOMPI_ENV` cai em `sandbox` se não estiver definido (`config.ts:28–30`). Em produção sem a variável, o sistema fala com sandbox sem erro.
 - **C6.** G-FISC depende de PT escolhida, mas os nomes PT-A e PT-B não estão preenchidos em nenhum documento. RFP "em 30 dias" (D2) não tem data fixa.
 - **Decisão do Crítico**: G-PAY e G-FISC não avançam para GA até (a) webhook persistente com teste de idempotência, (b) WOMPI_ENV obrigatório em produção, (c) PT nomeada.
@@ -268,7 +268,7 @@ Legenda: **[código]** existe em `apps/`; **[doc]** existe só em documentação
 - **Falta para cumprido**:
   1. Contrato Wompi com titular NIT da copropiedade (D1).
   2. KYC do piloto concluído (checklist `checklist-onboarding-wompi-copropiedad.md` §1–5, em especial §4.1–4.5).
-  3. Webhook persistente com `unique(provider, provider_event_id)` e 200 apenas após commit (`wompi-routes.ts:108–115` hoje não faz isso).
+  3. Webhook persistente com `unique(provider, provider_event_id)` e 200 apenas após commit (`wompi-routes.ts:137–149`: persiste idempotente; falta 200 apenas após commit verificado por teste).
   4. `WOMPI_ENV` obrigatório em produção (`config.ts:28–30` hoje cai em sandbox).
   5. `PaymentIntent` e `PaymentSettlement` implementados (hoje não encontrado no repo).
   6. Recibo separado de FE (critério l.32): recibo interno ≠ factura DIAN.
@@ -376,7 +376,7 @@ IDs `FIN-<n>`. Itens de documento não exigem código. Itens de código ficam pe
 
 1. **Estado canônico dos 5 gates** (tabela deste dossiê): confirmar e autorizar o CCO a remover as cópias de `critico-consolidado.md`.
 2. **Titular Wompi em L1 e M31**: confirmar que D1 (NIT da copropiedade) prevalece sobre "cuenta administradora" (`modulo-cambio-administradora.md:306`).
-3. **Correção do webhook Wompi**: autorizar código em E0 para persistir antes de responder 200 (`wompi-routes.ts:108–115`).
+3. **Correção do webhook Wompi**: autorizar código em E0 para persistir antes de responder 200 (`wompi-routes.ts:137–149`; ya persiste desde LF-41).
 4. **PT-A e PT-B e data do RFP** (D2, ≤ 30 dias).
 5. **Status de `modulo-cambio-contador-abogado.md`** após parecer externo sobre D1–D5.
 6. **Significado de `doc cumplido`** para G-ACCOUNTABILITY: confirmar que não libera GA sem dictamen externo.

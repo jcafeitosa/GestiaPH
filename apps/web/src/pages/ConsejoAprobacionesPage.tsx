@@ -6,7 +6,7 @@ import { esCO } from "../locales/es-CO.ts";
 export function ConsejoAprobacionesPage() {
   const t = esCO.aprobaciones;
   const qc = useQueryClient();
-  const { data, isPending, isError, error } = useQuery({
+  const { data, isPending, isError } = useQuery({
     queryKey: ["governance", "approvals"],
     queryFn: fetchApprovals,
   });
@@ -26,7 +26,12 @@ export function ConsejoAprobacionesPage() {
       {isPending && <p role="status">{t.loading}</p>}
       {isError && (
         <p className="error" role="alert">
-          {t.error} ({error.message})
+          {t.error}
+        </p>
+      )}
+      {vote.isError && (
+        <p className="error" role="alert">
+          {t.voteError}
         </p>
       )}
       {data && (
@@ -35,11 +40,11 @@ export function ConsejoAprobacionesPage() {
             <li key={item.id} className="card">
               <h2>{item.title}</h2>
               <p className="meta">
-                {t.quorum}: {item.quorum} · {t.votes}: {item.votes_cast}/
-                {item.votes_required}
+                {t.quorumRequired}: {esCO.labels.quorum[item.quorum]} · {t.votes}:{" "}
+                {item.votes_cast}/{item.votes_required}
               </p>
               <p className="meta">
-                {t.status}: {item.status}
+                {t.status}: {esCO.labels.approvalStatus[item.status]}
               </p>
               {item.status === "pending" && (
                 <button

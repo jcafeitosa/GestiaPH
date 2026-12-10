@@ -2,7 +2,7 @@
 
 export type RoutedModule = "M5" | "M11" | "M21" | "M25" | "M33";
 
-const PQRS_TYPES = new Set([
+const PQRS_TYPES = [
   "PQRS-PET",
   "PQRS-QUE",
   "PQRS-REC",
@@ -12,28 +12,25 @@ const PQRS_TYPES = new Set([
   "PQRS-PAG",
   "PQRS-ASM",
   "PQRS-DAT",
-]);
+] as const;
 
-export function normalizePqrsTypeCode(raw: string | undefined): string {
-  const code = (raw ?? "PQRS-PET").trim().toUpperCase();
-  return PQRS_TYPES.has(code) ? code : "PQRS-PET";
+/** Absent or non-string code defaults to PQRS-PET; an unknown string code returns null. */
+export function normalizePqrsTypeCode(raw: unknown): string | null {
+  if (typeof raw !== "string") return "PQRS-PET";
+  const code = raw.trim().toUpperCase();
+  return PQRS_TYPES.find((t) => t === code) ?? null;
 }
 
 export function routeForPqrsType(typeCode: string): RoutedModule {
-  switch (typeCode) {
-    case "PQRS-DEN":
-      return "M25";
-    case "PQRS-ACC":
-      return "M5";
-    default:
-      return "M5";
-  }
+  return typeCode === "PQRS-DEN" ? "M25" : "M5";
 }
 
-/** Keywords suggesting maintenance OT after PQRS (es-CO). */
+/**
+ * Keywords suggesting maintenance OT after PQRS (es-CO).
+ * "gas" and "sst" are whole words: as substrings they match "gastos" and "gasolina".
+ */
 export function suggestsWorkOrderFromSubject(subject: string): boolean {
-  const s = subject.toLowerCase();
-  return /(ascensor|filtrac|fuga|agua|aire|mantenimiento|aver[ií]a|el[eé]ctric|gas|sst)/i.test(
-    s,
+  return /(ascensor|filtrac|fuga|agua|aire|mantenimiento|aver[ií]a|el[eé]ctric|\bgas\b|\bsst\b)/i.test(
+    subject,
   );
 }

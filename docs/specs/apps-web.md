@@ -4,7 +4,7 @@ Status: `parcial`. Siete páginas de operación y consejo con rutas reales, cons
 Gates:
 - G-COUNCIL-SHELL: doc cumplido. Bloquea GA UI `/consejo`. Implementación: parcial (rutas y tablero existen; datos fixture).
 - G-LEGAL-MKT: abierto o en progreso (tablas divergentes). Aplica a copy público; la web no tiene copy legal aprobado. Ver `apps-marketing.md`.
-- G-TENANT: en progreso. La web envía `X-Dev-User-Id`/`X-Coproperty-Id` (sólo dev).
+- G-TENANT: abierto. La web envía `X-Dev-User-Id`/`X-Coproperty-Id` (sólo dev).
 - G-OPS: en progreso. Afecta la ruta `/porteria` (runbook P1 portería).
 - G-SAC-TIER: en progreso. Ruta de SAC no existe en web (sólo API).
 - Fuente: `docs/programa/critico-consolidado.md` (tabla 2026-12-09).

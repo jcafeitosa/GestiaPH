@@ -13,55 +13,28 @@ export type WompiMerchantResponse = {
   };
 };
 
-export type WompiCreateTransactionInput = {
-  amount_in_cents: number;
-  currency: string;
-  customer_email: string;
-  reference: string;
-  redirect_url: string;
-  acceptance_token: string;
-  accept_personal_auth: string;
-  payment_method?: Record<string, unknown>;
-};
-
-export type WompiTransactionResponse = {
-  data: {
-    id: string;
-    status: string;
-    reference: string;
-    payment_method_type?: string;
-  };
-};
+const WOMPI_REQUEST_TIMEOUT_MS = 10_000;
+/** Acceptance tokens are long-lived; a short cache avoids a Wompi round trip per checkout. */
+const MERCHANT_CACHE_TTL_MS = 10 * 60_000;
 
 export class WompiClient {
+  private merchantCache: { value: WompiMerchantResponse; expiresAt: number } | undefined;
+
   constructor(private readonly config: WompiConfig) {}
 
+  /** Caches successful responses only; failures are retried on the next call. */
   async getMerchantAcceptance(): Promise<WompiMerchantResponse> {
+    const cached = this.merchantCache;
+    if (cached && cached.expiresAt > Date.now()) return cached.value;
+
     const url = `${this.config.apiBaseUrl}/merchants/${encodeURIComponent(this.config.publicKey)}`;
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(WOMPI_REQUEST_TIMEOUT_MS) });
     if (!res.ok) {
       const body = await res.text();
       throw new Error(`Wompi merchant ${res.status}: ${body.slice(0, 200)}`);
     }
-    return (await res.json()) as WompiMerchantResponse;
-  }
-
-  async createTransaction(
-    body: WompiCreateTransactionInput,
-  ): Promise<WompiTransactionResponse> {
-    const url = `${this.config.apiBaseUrl}/transactions`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${this.config.privateKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) {
-      const text = await res.text();
-      throw new Error(`Wompi transaction ${res.status}: ${text.slice(0, 300)}`);
-    }
-    return (await res.json()) as WompiTransactionResponse;
+    const value = (await res.json()) as WompiMerchantResponse;
+    this.merchantCache = { value, expiresAt: Date.now() + MERCHANT_CACHE_TTL_MS };
+    return value;
   }
 }

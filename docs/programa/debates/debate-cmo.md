@@ -54,7 +54,7 @@ Cada rodada termina con **Crítico**: objeciones que escuchamos en demo, consejo
 ### Mensaje núcleo (es-CO)
 
 - **Propuesta:** *GestiaPH centraliza portería, PQRS y comunicaciones de tu copropiedad — con trazabilidad para el consejo y listo para crecer si administras varios conjuntos.*
-- **Pilares:** (1) **Operación con evidencia** (visitas, paquetes, radicados PQRS); (2) **IoT cuando el conjunto lo necesite** (MQTT, sin vendor lock-in de hardware); (3) **Multi-copropiedad nativa**; (4) **Lenguaje colombiano** (cuota de administración, paz y salvo, asamblea) — ver [glossario es-CO](../product/glossario-es-co.md).
+- **Pilares:** (1) **Operación con evidencia** (visitas, paquetes, radicados PQRS); (2) **IoT cuando el conjunto lo necesite** (MQTT, sin vendor lock-in de hardware); (3) **Multi-copropiedad nativa**; (4) **Lenguaje colombiano** (cuota de administración, paz y salvo, asamblea) — ver [glossario es-CO](../../product/glossario-es-co.md).
 - **No decir:** “reemplazamos a su contador”, “cumplimiento Ley 675 garantizado”, “más barato que todos” sin tabla.
 
 ### Elevadores por rival (sin nombrar en landing principal)

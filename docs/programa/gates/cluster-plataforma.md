@@ -14,7 +14,7 @@ Fonte de verdade: `docs/programa/critico-consolidado.md`. Linhas citadas são da
 
 | Gate | Dimensão | Estado canônico proposto | Estado na tabela fonte (conflitos) | Dono | Dependência externa |
 | --- | --- | --- | --- | --- | --- |
-| G-TENANT | Segurança multi-tenant (RLS, teste de fuga, prefixo Redis/MQTT) | `en progreso` | l.25 `en progreso`; l.80 `abierto`; l.109 `abierto` (diz "falta job CI em repo", contradito por `.github/workflows/ci.yml` job `tenant-rls`); l.127 `abierto`; l.304 veredicto E0 "pool RLS real" pendente. **4 linhas, 2 estados.** | CTO (l.25, 80, 109, 127) | Nenhuma (interna). Revisão CEO do estado. |
+| G-TENANT | Segurança multi-tenant (RLS, teste de fuga, prefixo Redis/MQTT) | `abierto` | l.25 `en progreso`; l.80 `abierto`; l.109 `abierto` (diz "falta job CI em repo", contradito por `.github/workflows/ci.yml` job `tenant-rls`); l.127 `abierto`; l.304 veredicto E0 "pool RLS real" pendente. **4 linhas, 2 estados.** | CTO (l.25, 80, 109, 127) | Nenhuma (interna). Revisão CEO do estado. |
 | G-STAGING | Infra (ambiente espelho) | `abierto` | l.26, l.81, l.128, l.328: todas `abierto`. Sem conflito. Dono CTO / Ops (l.26, 81). | CTO / Ops | Provedor/hospedagem de staging: decisão CEO + Ops. |
 | G-PATTERN-CATALOG | Engenharia (padrões, anti-padrões, checklist de PR) | `en progreso` | l.66 `en progreso` apenas. Sem conflito. Catálogo `accepted` (CEO 2026-12-08). Gate continua aberto por falta de lint/import CI. | DP + CTO | Nenhuma. |
 | G-PLATFORM-ADMIN | Console DB-0 `/platform`: roles L0, sessão de suporte, PII | `abierto` | l.63 `abierto`. Sem conflito. Dono CTO + Crítico. | CTO + Crítico | Nenhuma para doc; política de acesso requer decisão CEO e, para PII, Legal/DPO. |
@@ -100,6 +100,7 @@ Legenda: **[código]** existe em código; **[doc]** existe só em documentação
 - [doc] `docs/engineering/stack-catalog.md`: **nenhum provedor de e-mail ou SMS catalogado** (busca sem resultado).
 - [doc] Spec §13: decisão aberta "provedor de e-mail e SMS" (CTO+CFO); gate l.76 exige "doc oficial, versão latest estável e linha no stack-catalog antes de código".
 - [código] `apps/api`: **não encontrado no repo** qualquer cliente de e-mail ou SMS. `apps/api/src/auth/auth.ts` usa `emailAndPassword` (Better Auth), sem provedor de envio configurado nesse arquivo (`requireEmailVerification: false`).
+- **Nota 2026-12-09 (decisão do dono, comunicada pelo Main):** Gmail em produção como provedor de e-mail, com biblioteca de envio abstrata; pushback registrado em `decisoes-do-dono-2026-12-09.md:57`. Estado `abierto` mantido. Pré-condições antes de código seguem pendentes: doc oficial, linha no `stack-catalog.md`, aprovação de custo do CFO.
 
 ---
 

@@ -1,8 +1,9 @@
-import { sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { auth } from "../auth/auth.ts";
-import { coproperties } from "../db/schema.ts";
-import { withTenantContext } from "./rls.ts";
+import { coproperties, memberships } from "../db/schema.ts";
+import { withTenantContext, withUserContext } from "./rls.ts";
 import { requireTenantContext } from "./guard.ts";
+import { withTenantRequest } from "./request-tx.ts";
 import {
   getActiveCoproperty,
   listMembershipsForUser,
@@ -11,21 +12,74 @@ import {
 import { errorResponse } from "./errors.ts";
 import { activeCopropertyBodySchema } from "@gestiaph/contracts/tenant";
 import { isDevAuthEnabled, resolveUserIdFromRequest } from "./auth-dev.ts";
+import type { ActiveCopropertySession, CopropertyRole, TenantContext } from "./types.ts";
+import { clientIp, recordAccessAudit } from "./audit.ts";
 
-export function handleListMemberships(req: Request): Response {
-  const userOrErr = resolveUserIdFromRequest(req);
-  if (userOrErr instanceof Response) return userOrErr;
-  const rows = listMembershipsForUser(userOrErr);
-  return Response.json({
-    memberships: rows.map((m) => ({
+/**
+ * GET /v1/session/memberships. Dev auth reads the in-memory store. Production requires a Better Auth session and
+ * returns only that user's memberships. Membership rows are read under the user context (memberships_self_select).
+ * Each coproperty name is read inside its own tenant context, because coproperties_tenant_isolation hides the rest.
+ */
+export async function handleListMemberships(req: Request): Promise<Response> {
+  if (isDevAuthEnabled()) {
+    const userOrErr = resolveUserIdFromRequest(req);
+    if (userOrErr instanceof Response) return userOrErr;
+    const rows = listMembershipsForUser(userOrErr);
+    return Response.json({
+      memberships: rows.map((m) => ({
+        management_company_id: m.managementCompanyId,
+        coproperty_id: m.copropertyId,
+        roles: m.roles,
+      })),
+    });
+  }
+
+  const session = await auth.api.getSession({ headers: req.headers, query: { disableCookieCache: true } });
+  if (!session?.user) return errorResponse("unauthenticated");
+  const userId = session.user.id;
+
+  const rows = await withUserContext(userId, (tx) =>
+    tx
+      .select({
+        managementCompanyId: memberships.managementCompanyId,
+        copropertyId: memberships.copropertyId,
+        roles: memberships.roles,
+      })
+      .from(memberships)
+      .where(eq(memberships.userId, userId)),
+  );
+
+  const result: {
+    management_company_id: string;
+    coproperty_id: string;
+    coproperty_name: string;
+    roles: CopropertyRole[];
+  }[] = [];
+  for (const m of rows) {
+    const [co] = await withTenantContext(
+      { userId, copropertyId: m.copropertyId, managementCompanyId: m.managementCompanyId },
+      (tx) =>
+        tx
+          .select({ displayName: coproperties.displayName })
+          .from(coproperties)
+          .where(eq(coproperties.id, m.copropertyId))
+          .limit(1),
+    );
+    // Deleted after the membership read: the FK cascade removes its membership too.
+    if (!co) continue;
+    result.push({
       management_company_id: m.managementCompanyId,
       coproperty_id: m.copropertyId,
-      roles: m.roles,
-    })),
-  });
+      coproperty_name: co.displayName,
+      roles: m.roles as CopropertyRole[],
+    });
+  }
+  return Response.json({ memberships: result });
 }
 
 export async function handleSetActiveCoproperty(req: Request): Promise<Response> {
+  if (!isDevAuthEnabled()) return handleSetActiveCopropertyFromSession(req);
+
   const userOrErr = resolveUserIdFromRequest(req);
   if (userOrErr instanceof Response) return userOrErr;
 
@@ -45,57 +99,103 @@ export async function handleSetActiveCoproperty(req: Request): Promise<Response>
   });
 }
 
+/**
+ * Production switch (T-6): Better Auth session, membership check, then one access_audit_log row
+ * (coproperty.switch) in the target coproperty's tenant transaction. A non-member gets 403 and no row.
+ * The server keeps no active-coproperty state here: clients send X-Coproperty-Id on each request.
+ */
+async function handleSetActiveCopropertyFromSession(req: Request): Promise<Response> {
+  const session = await auth.api.getSession({ headers: req.headers, query: { disableCookieCache: true } });
+  if (!session?.user) return errorResponse("unauthenticated");
+  const userId = session.user.id;
+
+  const json: unknown = await req.json().catch(() => undefined);
+  const parsed = activeCopropertyBodySchema.safeParse(json);
+  if (!parsed.success) return errorResponse("invalidCopropertyId");
+  const copropertyId = parsed.data.coproperty_id;
+
+  const rows = await withUserContext(userId, (tx) =>
+    tx
+      .select({ managementCompanyId: memberships.managementCompanyId })
+      .from(memberships)
+      .where(and(eq(memberships.userId, userId), eq(memberships.copropertyId, copropertyId)))
+      .limit(1),
+  );
+  const membership = rows[0];
+  if (!membership) return errorResponse("forbiddenCoproperty");
+
+  const switchedAt = new Date();
+  const countryCode = await withTenantContext(
+    { userId, copropertyId, managementCompanyId: membership.managementCompanyId },
+    async (tx) => {
+      const [co] = await tx
+        .select({ countryCode: coproperties.countryCode })
+        .from(coproperties)
+        .where(eq(coproperties.id, copropertyId))
+        .limit(1);
+      if (!co) return null;
+      await recordAccessAudit(tx, {
+        userId,
+        copropertyId,
+        countryCode: co.countryCode,
+        action: "coproperty.switch",
+        ip: clientIp(req),
+      });
+      return co.countryCode;
+    },
+  );
+  if (!countryCode) return errorResponse("copropertyNotFound");
+
+  return Response.json({
+    active_coproperty_id: copropertyId,
+    management_company_id: membership.managementCompanyId,
+    updated_at: switchedAt.toISOString(),
+  });
+}
+
 export async function handleTenantPing(req: Request): Promise<Response> {
-  const ctxOrErr = await requireTenantContext(req);
-  if (ctxOrErr instanceof Response) return ctxOrErr;
-
-  const active = getActiveCoproperty(ctxOrErr.userId);
-  const base = {
-    coproperty_id: ctxOrErr.copropertyId,
-    management_company_id: ctxOrErr.managementCompanyId,
-    roles: ctxOrErr.roles,
-    active_coproperty_matches_header: active?.copropertyId === ctxOrErr.copropertyId,
-  };
-
   // Dev auth uses the in-memory store: no tenant rows in Postgres to verify.
   if (isDevAuthEnabled()) {
+    const ctxOrErr = await requireTenantContext(req);
+    if (ctxOrErr instanceof Response) return ctxOrErr;
     return Response.json({
-      ...base,
+      ...tenantBase(ctxOrErr, getActiveCoproperty(ctxOrErr.userId)),
       rls_session: { app_coproperty_id: null, app_management_company_id: null, visible_coproperties: null },
     });
   }
 
-  // Production: read the RLS session back from inside the tenant transaction, and count
-  // the coproperties RLS exposes. Expected: exactly 1 (the active one).
-  const rls = await withTenantContext(
-    {
-      userId: ctxOrErr.userId,
-      copropertyId: ctxOrErr.copropertyId,
-      managementCompanyId: ctxOrErr.managementCompanyId,
-    },
-    async (tx) => {
-      const [vars] = await tx.execute<{ coproperty_id: string | null; management_company_id: string | null }>(
-        sql`select current_setting('app.coproperty_id', true) as coproperty_id,
-                   current_setting('app.management_company_id', true) as management_company_id`,
-      );
-      const visible = await tx.select({ id: coproperties.id }).from(coproperties);
-      return { vars, visibleCount: visible.length };
-    },
-  );
-
-  return Response.json({
-    ...base,
-    rls_session: {
-      app_coproperty_id: rls.vars?.coproperty_id ?? null,
-      app_management_company_id: rls.vars?.management_company_id ?? null,
-      visible_coproperties: rls.visibleCount,
-    },
+  // Production: the RLS session is read back from the same transaction that resolved the
+  // membership. Expected visible_coproperties: exactly 1 (the active one).
+  return withTenantRequest(req, async (tx, ctx) => {
+    const [vars] = await tx.execute<{ coproperty_id: string | null; management_company_id: string | null }>(
+      sql`select current_setting('app.coproperty_id', true) as coproperty_id,
+                 current_setting('app.management_company_id', true) as management_company_id`,
+    );
+    const visible = await tx.select({ id: coproperties.id }).from(coproperties);
+    return Response.json({
+      ...tenantBase(ctx, getActiveCoproperty(ctx.userId)),
+      rls_session: {
+        app_coproperty_id: vars?.coproperty_id ?? null,
+        app_management_company_id: vars?.management_company_id ?? null,
+        visible_coproperties: visible.length,
+      },
+    });
   });
 }
 
+function tenantBase(ctx: TenantContext, active: ActiveCopropertySession | null) {
+  return {
+    coproperty_id: ctx.copropertyId,
+    management_company_id: ctx.managementCompanyId,
+    roles: ctx.roles,
+    active_coproperty_matches_header: active?.copropertyId === ctx.copropertyId,
+  };
+}
+
+// Registered only when GESTIAPH_E0_DEV_AUTH=1 (see createApp).
 export function handleDevAuthStatus(): Response {
   return Response.json({
-    dev_auth: isDevAuthEnabled(),
+    dev_auth: true,
     better_auth: "e0_2_scaffold",
   });
 }

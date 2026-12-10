@@ -8,9 +8,11 @@ import {
 } from "../../auth/roles.ts";
 import {
   countPendingApprovals,
+  DEV_FIXTURES_ENABLED,
   getRendicionOpenPeriod,
   portalTransparenciaNivel,
   prestacionAdministradoraPending,
+  persistenceNotImplementedResponse,
 } from "../domain/dev-fixtures.ts";
 
 /**
@@ -19,6 +21,7 @@ import {
 export async function handleCouncilDashboardSummary(
   request: Request,
 ): Promise<Response> {
+  if (!DEV_FIXTURES_ENABLED) return persistenceNotImplementedResponse();
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 

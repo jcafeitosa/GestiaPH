@@ -19,7 +19,7 @@ last_updated: 2026-12-08
 
 **CPO:** Paridade B-15…B-19 obrigatória para administradoras médias.  
 **CHRO:** Export Buk/Siigo, não competir nómina.  
-**Decisão:** [benchmark](../product/benchmark-asistencia-geovictoria-buk.md); gates G-RH-PAYROLL-EXPORT.
+**Decisão:** [benchmark](../../product/benchmark-asistencia-geovictoria-buk.md); gates G-RH-PAYROLL-EXPORT.
 
 ## Rodada 3 — Hardware e CSO
 

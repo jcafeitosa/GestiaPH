@@ -41,7 +41,7 @@ locale: pt-BR
 
 - Positivas: um ponto de envio, opt-in aplicado uma vez, rastreabilidade por `correlation_id`, reprocesso seguro.
 - Negativas: latência extra de um salto (outbox → stream); mais tabelas e um worker a operar; schema de evento vira contrato público interno.
-- Gates novos: **G-COMMS-PLATFORM** (este ADR accepted), **G-COMMS-EMAIL-SMS** (provedor), **G-LEGAL-COMMS-HORARIO** (extensão da Ley 2300 fora de cobrança), **G-COMMS-RETENCION** (prazo de retenção de eventos e entregas; sem fonte verificada no repo).
+- Gates novos: **G-COMMS-PLATFORM** (este ADR, `proposed`), **G-COMMS-EMAIL-SMS** (provedor), **G-LEGAL-COMMS-HORARIO** (extensão da Ley 2300 fora de cobrança), **G-COMMS-RETENCION** (prazo de retenção de eventos e entregas; sem fonte verificada no repo).
 
 ## Alternativas consideradas
 

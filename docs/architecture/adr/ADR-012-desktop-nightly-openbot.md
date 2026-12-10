@@ -43,6 +43,8 @@ ADR-011 permanece como referencia histórica (API única, sin segundo backend ne
 - Cuenta obligatoria Cloudflare / billing OpenBot.
 - Agentes con `danger-full-access` en perfiles P-ADM/P-COP GA.
 - **Computer Use** / remote desktop (v1).
+
+> **Emenda (ADR-023, 2026-12-09):** exclusão de Computer Use revogada. Computer Use é capacidade do sistema, executada no contêiner do fork OpenBot no servidor (ADR-021), nunca no cliente. Remote desktop permanece fora.
 - Joined servers a hosts OpenBot de terceros.
 - Providers Codex/Claude/etc. en GA — solo **GestiaPH Assistant** + endpoint propio (M19); otros providers opt-in enterprise interno.
 

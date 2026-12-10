@@ -1,6 +1,7 @@
 import { Elysia } from "elysia";
 import { cors } from "@elysiajs/cors";
 import { authMacro } from "./auth/session.ts";
+import { DEV_NODE_ENVS, env } from "./env.ts";
 import { openapi } from "@elysiajs/openapi";
 import { createHealthBody } from "./health.ts";
 import {
@@ -16,6 +17,7 @@ import {
   handleTenantPing,
   authHandler,
 } from "./tenant/routes.ts";
+import { handleAcceptInvitation, handleCreateInvitation } from "./tenant/invitations.ts";
 import { handleCouncilDashboardSummary } from "./modules/council/handlers.ts";
 import {
   handleListApprovals,
@@ -49,70 +51,108 @@ import {
   handleProtectedResourceMetadata,
   handleToolInvoke,
 } from "./integrations/agents/handlers.ts";
+import {
+  handleListPlatformCoproperties,
+  handleStartSupportSession,
+} from "./modules/platform/handlers.ts";
+import {
+  handleCreatePerson,
+  handleCreateUnit,
+  handleListPersons,
+  handleListUnits,
+  handleImportUnits,
+  handleUpdateUnit,
+  handleGetCurrentCoefficients,
+  handleCreateCoefficientVersion,
+  handlePublishCoefficientVersion,
+} from "./modules/directorio/handlers.ts";
 
 const wompiConfig = getWompiConfig();
 
+// Client-side Elysia errors keep their default responses; every other error becomes a generic 500.
+const CLIENT_ERROR_CODES: Record<string, true> = {
+  INVALID_COOKIE_SIGNATURE: true,
+  INVALID_FILE_TYPE: true,
+  NOT_FOUND: true,
+  PARSE: true,
+  VALIDATION: true,
+};
+
+// Route map served by GET /v1. Outside development/test it is omitted: that endpoint is unauthenticated.
+const ROUTE_LIST_VISIBLE = DEV_NODE_ENVS[env.NODE_ENV] === true;
+const ROUTE_LIST = {
+  tenant: {
+    memberships: "GET /v1/session/memberships",
+    activeCoproperty: "POST /v1/session/active-coproperty",
+    ping: "GET /v1/tenant/ping (requires X-Coproperty-Id + dev auth)",
+  },
+  council: {
+    dashboardSummary: "GET /v1/council/dashboard-summary (DB-D; council, fiscal, admin_ph)",
+  },
+  governance: {
+    approvals: "GET /v1/governance/approvals",
+    vote: "POST /v1/governance/approvals/:id/vote",
+    rendicion: "GET /v1/governance/rendicion-status",
+  },
+  finance: {
+    monthClose: "GET /v1/finance/month-close?period=YYYY-MM",
+  },
+  operations: {
+    obligations: "GET /v1/obligations",
+    pqrs: "GET|POST /v1/pqrs",
+    sac: "GET /v1/sac/tickets",
+    porteria: "GET /v1/porteria/visitors",
+    parcels: "GET /v1/parcels/pending",
+    commonAreas: "GET /v1/common-areas",
+    reservations: "GET|POST /v1/reservations",
+    workforceTasks: "GET /v1/workforce/tasks",
+    workforceTaskPatch: "PATCH /v1/workforce/tasks/:id",
+    securityIncidents: "GET|POST /v1/security/incidents",
+  },
+  procurement: {
+    vendorBid: "GET /v1/public/vendor-bids/:token",
+  },
+  payments: {
+    wompiMerchant: "GET /v1/payments/wompi/merchant-config",
+    wompiCheckoutSignature: "POST /v1/payments/wompi/checkout-signature",
+    wompiWebhook: "POST /v1/webhooks/wompi",
+  },
+  auth: {
+    betterAuth: "POST /api/auth/*",
+  },
+  agents: {
+    mcp: "POST|GET /v1/agents/mcp",
+    agentCard: "GET /.well-known/agent-card.json",
+    tools: "POST /v1/agents/tool/:toolId",
+    wellKnown: "/.well-known/oauth-protected-resource/mcp",
+  },
+  openbot: {
+    mcp: "POST /v1/integrations/openbot/mcp (alias)",
+    tools: "POST /v1/integrations/openbot/tool/:toolId (alias)",
+  },
+};
+
 export function createApp() {
-  return new Elysia({ name: "gestiaph-api" })
-    .use(cors())
+  const app = new Elysia({ name: "gestiaph-api" })
+    .use(cors({ origin: env.WEB_ORIGIN, credentials: true }))
     .use(openapi())
     .use(authMacro)
-    .get("/health", () => createHealthBody())
-    .get("/v1/dev/auth-status", () => handleDevAuthStatus())
+    .onError({ as: "global" }, ({ code, error, request }) => {
+      if (CLIENT_ERROR_CODES[code] === true) return;
+      console.error(`[api] ${request.method} ${new URL(request.url).pathname} failed:`, error);
+      return Response.json(
+        { error: "internal", message: "Ocurrió un error interno. Intenta de nuevo más tarde." },
+        { status: 500 },
+      );
+    })
+    .get("/health", () => createHealthBody());
+  if (env.GESTIAPH_E0_DEV_AUTH) app.get("/v1/dev/auth-status", () => handleDevAuthStatus());
+  return app
     .get("/v1", () => ({
       name: "GestiaPH API",
       epic: "E0",
       docs: "/health",
-      tenant: {
-        memberships: "GET /v1/session/memberships",
-        activeCoproperty: "POST /v1/session/active-coproperty",
-        ping: "GET /v1/tenant/ping (requires X-Coproperty-Id + dev auth)",
-      },
-      council: {
-        dashboardSummary:
-          "GET /v1/council/dashboard-summary (DB-D; council, fiscal, admin_ph)",
-      },
-      governance: {
-        approvals: "GET /v1/governance/approvals",
-        vote: "POST /v1/governance/approvals/:id/vote",
-        rendicion: "GET /v1/governance/rendicion-status",
-      },
-      finance: {
-        monthClose: "GET /v1/finance/month-close?period=YYYY-MM",
-      },
-      operations: {
-        obligations: "GET /v1/obligations",
-        pqrs: "GET|POST /v1/pqrs",
-        sac: "GET /v1/sac/tickets",
-        porteria: "GET /v1/porteria/visitors",
-        parcels: "GET /v1/parcels/pending",
-        commonAreas: "GET /v1/common-areas",
-        reservations: "GET|POST /v1/reservations",
-        workforceTasks: "GET /v1/workforce/tasks",
-        workforceTaskPatch: "PATCH /v1/workforce/tasks/:id",
-        securityIncidents: "GET|POST /v1/security/incidents",
-      },
-      procurement: {
-        vendorBid: "GET /v1/public/vendor-bids/:token",
-      },
-      payments: {
-        wompiMerchant: "GET /v1/payments/wompi/merchant-config",
-        wompiCheckoutSignature: "POST /v1/payments/wompi/checkout-signature",
-        wompiWebhook: "POST /v1/webhooks/wompi",
-      },
-      auth: {
-        betterAuth: "POST /api/auth/*",
-      },
-      agents: {
-        mcp: "POST|GET /v1/agents/mcp",
-        agentCard: "GET /.well-known/agent-card.json",
-        tools: "POST /v1/agents/tool/:toolId",
-        wellKnown: "/.well-known/oauth-protected-resource/mcp",
-      },
-      openbot: {
-        mcp: "POST /v1/integrations/openbot/mcp (alias)",
-        tools: "POST /v1/integrations/openbot/tool/:toolId (alias)",
-      },
+      ...(ROUTE_LIST_VISIBLE ? ROUTE_LIST : {}),
     }))
     .get("/v1/session/memberships", ({ request }) =>
       handleListMemberships(request),
@@ -120,6 +160,8 @@ export function createApp() {
     .post("/v1/session/active-coproperty", async ({ request }) =>
       handleSetActiveCoproperty(request),
     )
+    .post("/v1/memberships/invitations", ({ request }) => handleCreateInvitation(request))
+    .post("/v1/memberships/invitations/accept", ({ request }) => handleAcceptInvitation(request))
     .get("/v1/tenant/ping", async ({ request }) => handleTenantPing(request))
     .get("/v1/council/dashboard-summary", async ({ request }) =>
       handleCouncilDashboardSummary(request),
@@ -141,6 +183,17 @@ export function createApp() {
     )
     .get("/v1/pqrs", async ({ request }) => handleListPqrs(request))
     .post("/v1/pqrs", async ({ request }) => handleCreatePqrs(request))
+    .get("/v1/units", async ({ request }) => handleListUnits(request))
+    .post("/v1/units", async ({ request }) => handleCreateUnit(request))
+    .patch("/v1/units/:id", async ({ request, params }) => handleUpdateUnit(request, params.id))
+    .get("/v1/coefficients/current", async ({ request }) => handleGetCurrentCoefficients(request))
+    .post("/v1/coefficients/versions", async ({ request }) => handleCreateCoefficientVersion(request))
+    .post("/v1/coefficients/versions/:id/publish", async ({ request, params }) =>
+      handlePublishCoefficientVersion(request, params.id),
+    )
+    .get("/v1/persons", async ({ request }) => handleListPersons(request))
+    .post("/v1/onboarding/imports", async ({ request }) => handleImportUnits(request))
+    .post("/v1/persons", async ({ request }) => handleCreatePerson(request))
     .get("/v1/sac/tickets", async ({ request }) =>
       handleListSacTickets(request),
     )
@@ -170,6 +223,12 @@ export function createApp() {
     )
     .post("/v1/security/incidents", async ({ request }) =>
       handleCreateSecurityIncident(request),
+    )
+    .get("/v1/platform/coproperties", async ({ request }) =>
+      handleListPlatformCoproperties(request),
+    )
+    .post("/v1/platform/support-sessions", async ({ request }) =>
+      handleStartSupportSession(request),
     )
     .get("/v1/public/vendor-bids/:token", ({ params }) =>
       handlePublicVendorBid(params.token),

@@ -123,10 +123,10 @@ M11 mantenimiento · M13 contabilidad · M24 proveedores · M26 seguro del bien 
 ---
 
 ---
-title: Módulo — Patrimonio y activos (M15)
+title: Módulo — Patrimonio y activos (M23)
 status: draft
 locale_producto: es-CO
-module_id: M15
+module_id: M23
 last_updated: 2026-12-08
 references:
   - modulo-personal-colaboradores.md

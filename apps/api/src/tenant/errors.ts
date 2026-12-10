@@ -21,11 +21,116 @@ export const tenantErrors = {
       "No tienes permiso para ver esta copropiedad. Solicita acceso al administrador.",
     status: 403,
   },
+  importRowsInvalid: {
+    code: "import_rows_invalid",
+    message: "El archivo tiene filas con errores. No se importó ninguna fila.",
+    status: 422,
+  },
+  payloadTooLarge: {
+    code: "payload_too_large",
+    message: "El archivo supera el límite de 1 MiB.",
+    status: 413,
+  },
+  unitCoefficientChange: {
+    code: "coefficient_version_required",
+    message: "El coeficiente cambia solo creando una nueva versión de coeficientes.",
+    status: 409,
+  },
+  coefficientsNotPublished: {
+    code: "coefficients_not_published",
+    message: "La copropiedad no tiene una versión de coeficientes publicada.",
+    status: 404,
+  },
+  versionNotFound: {
+    code: "version_not_found",
+    message: "La versión de coeficientes no existe en esta copropiedad.",
+    status: 404,
+  },
+  versionAlreadyPublished: {
+    code: "version_already_published",
+    message: "La versión ya fue publicada o reemplazada.",
+    status: 409,
+  },
+  versionOrderInvalid: {
+    code: "version_order_invalid",
+    message: "La vigencia debe ser posterior a la versión publicada actual.",
+    status: 409,
+  },
+  coefficientSumInvalid: {
+    code: "coefficient_sum_invalid",
+    message: "Los coeficientes deben sumar exactamente 100 %.",
+    status: 422,
+  },
+  unknownUnits: {
+    code: "unknown_units",
+    message: "Hay unidades que no pertenecen a esta copropiedad.",
+    status: 422,
+  },
+  unitNotFound: {
+    code: "unit_not_found",
+    message: "La unidad no existe en esta copropiedad.",
+    status: 404,
+  },
+  copropertyNotFound: {
+    code: "coproperty_not_found",
+    message: "La copropiedad activa no existe.",
+    status: 404,
+  },
+  validationFailed: {
+    code: "validation_failed",
+    message: "Revisa los datos enviados.",
+    status: 400,
+  },
+  duplicateRecord: {
+    code: "duplicate_record",
+    message: "Ya existe un registro con esos datos en esta copropiedad.",
+    status: 409,
+  },
   forbiddenRole: {
     code: "forbidden_role",
     message:
       "Tu rol no tiene acceso a esta función. Contacta al administrador del conjunto.",
     status: 403,
+  },
+  devAuthUnsupported: {
+    code: "dev_auth_unsupported",
+    message: "Esta función requiere una sesión real y no está disponible con autenticación de desarrollo.",
+    status: 501,
+  },
+  approvalAlreadyVoted: {
+    code: "already_voted",
+    message: "Ya registraste tu voto en esta aprobación.",
+    status: 409,
+  },
+  invitationNotFound: {
+    code: "invitation_not_found",
+    message: "La invitación no existe o ya no es válida.",
+    status: 404,
+  },
+  invitationExpired: {
+    code: "invitation_expired",
+    message: "La invitación venció. Pide al administrador del conjunto una nueva.",
+    status: 410,
+  },
+  invitationNotPending: {
+    code: "invitation_not_pending",
+    message: "La invitación ya fue usada.",
+    status: 409,
+  },
+  invitationPending: {
+    code: "invitation_pending",
+    message: "Ya existe una invitación pendiente para este correo en esta copropiedad.",
+    status: 409,
+  },
+  emailNotVerified: {
+    code: "email_not_verified",
+    message: "Verifica tu correo electrónico antes de aceptar la invitación.",
+    status: 403,
+  },
+  membershipExists: {
+    code: "membership_exists",
+    message: "Ya perteneces a esta copropiedad.",
+    status: 409,
   },
 } as const;
 

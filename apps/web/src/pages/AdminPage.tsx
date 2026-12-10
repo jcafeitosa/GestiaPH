@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { DevSessionPanel } from "../components/DevSessionPanel.tsx";
 import {
@@ -13,6 +13,8 @@ export function AdminPage() {
   const t = esCO.admin;
   const qc = useQueryClient();
   const [subject, setSubject] = useState("");
+  const subjectHintId = useId();
+  const subjectValid = subject.trim().length >= 3;
 
   const pqrs = useQuery({
     queryKey: ["pqrs"],
@@ -25,7 +27,7 @@ export function AdminPage() {
   });
 
   const addPqrs = useMutation({
-    mutationFn: () => createPqrs(subject),
+    mutationFn: () => createPqrs(subject.trim()),
     onSuccess: () => {
       setSubject("");
       void qc.invalidateQueries({ queryKey: ["pqrs"] });
@@ -45,34 +47,55 @@ export function AdminPage() {
         className="dev-form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (subject.trim().length >= 3) addPqrs.mutate();
+          if (subjectValid) addPqrs.mutate();
         }}
       >
-        <label>
-          {t.newPqrs}
-          <input
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-            minLength={3}
-          />
-        </label>
-        <button type="submit">{t.save}</button>
+        <label htmlFor={subjectHintId}>{t.newPqrs}</label>
+        <input
+          id={subjectHintId}
+          value={subject}
+          onChange={(e) => setSubject(e.target.value)}
+          minLength={3}
+          aria-describedby={`${subjectHintId}-hint`}
+          aria-invalid={subject.length > 0 && !subjectValid}
+        />
+        <p id={`${subjectHintId}-hint`} className="meta">
+          {t.pqrsHint}
+        </p>
+        <button type="submit" disabled={!subjectValid || addPqrs.isPending}>
+          {t.save}
+        </button>
       </form>
+      {addPqrs.isError && (
+        <p className="error" role="alert">
+          {esCO.common.saveError}
+        </p>
+      )}
+      {pqrs.isError && (
+        <p className="error" role="alert">
+          {esCO.common.loadError}
+        </p>
+      )}
       {pqrs.data && (
         <ul className="list-cards">
           {pqrs.data.items.map((item) => (
             <li key={item.id} className="card">
-              {item.subject} — {item.status} → {item.routed_to}
+              {item.subject} — {esCO.labels.pqrsStatus[item.status]}
             </li>
           ))}
         </ul>
       )}
       <h2>{t.sac}</h2>
+      {sac.isError && (
+        <p className="error" role="alert">
+          {esCO.common.loadError}
+        </p>
+      )}
       {sac.data && (
         <ul className="list-cards">
-          {sac.data.items.map((item, i) => (
-            <li key={i} className="card">
-              {(item as { subject: string }).subject}
+          {sac.data.items.map((item) => (
+            <li key={item.id} className="card">
+              {item.subject} — {esCO.labels.sacStatus[item.status]}
             </li>
           ))}
         </ul>

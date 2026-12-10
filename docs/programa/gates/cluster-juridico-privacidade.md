@@ -308,6 +308,7 @@ Cada pergunta numerada abaixo é para o asesor externo (CO) e não é parecer ju
   5. Pode enviar mensagens de paquete (debate-coo R2) sem opt-in? Em que condições?
 - **Pronto para desenvolver quando liberado:** critérios: (a) envio bloqueado sem opt-in registrado em `contact_preference`; (b) opt-out respeitado no mesmo tick; (c) runbook de QR e sessão. Testes: envio sem opt-in é rejeitado; opt-out bloqueia envio. ADR: ADR-010 existente; nova decisão se o risco ToS mudar a arquitetura (não criar agora).
 - **Riscos abertos:** (1) bloqueio da conta WhatsApp por ToS; (2) envio sem opt-in; (3) "WhatsApp incluido" prometido sem gate.
+- **Nota 2026-12-09 (decisão do dono, comunicada pelo Main):** o dono mantém Baileys (ADR-010) e aceita o risco de cliente não oficial. G-LEGAL-WHATSAPP segue `abierto` para parecer do asesor (perguntas 1–5 acima). Esta decisão ainda não consta em `decisoes-do-dono-2026-12-09.md`.
 
 ### G-LEGAL-COMMS-HORARIO
 

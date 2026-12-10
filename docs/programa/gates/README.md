@@ -25,7 +25,7 @@ Os conflitos abaixo aparecem em mais de uma linha de `critico-consolidado.md` ou
 
 | Gate | Conflito | Fonte |
 | --- | --- | --- |
-| G-TENANT | `en progreso` (L25) vs `abierto` (L80, L109, L127). O job `tenant-rls` existe em `.github/workflows/ci.yml:63` | critico-consolidado.md |
+| G-TENANT | `abierto` (D-O3 regla 3; `critico-consolidado.md:21` sincronizado). O job `tenant-rls` existe em `.github/workflows/ci.yml:63` | critico-consolidado.md |
 | G-SCOPE | `cumplido` (L38), `abierto` (L91, L338), `en progreso` (L126) | critico-consolidado.md |
 | G-FISC | 5 linhas com estados diferentes | critico-consolidado.md |
 | G-PAY | 4 linhas, 3 critérios GO diferentes | critico-consolidado.md |
@@ -54,9 +54,9 @@ Gates citados em docs de produto e runbook (G-OPS-02, G-OPS-04) que não estão 
 ## Verificado no código (nesta sessão)
 
 - `.github/workflows/ci.yml:63`: job `tenant-rls` existe.
-- `apps/api/src/payments/wompi-routes.ts:107-115`: webhook valida checksum e responde sem persistir (`TODO(cartera)`). G-FIN-RECON não pode estar "cumplido" como integração.
+- `apps/api/src/payments/wompi-routes.ts:100-156`: webhook valida checksum y persiste idempotente en `wompi_webhook_events` (LF-41, `2392002`); falta mapeo a PaymentIntent/ledger. G-FIN-RECON não pode estar "cumplido" como integração.
 - `apps/api/src/db/schema.ts:33`: `managementCompanyId` NOT NULL.
-- `infra/mqtt/mosquitto.conf:2`: `allow_anonymous true`.
+- `infra/mqtt/mosquitto.conf:4`: `allow_anonymous false` (corregido en `f74f9b2`, LF-40).
 - `apps/api/src/app.ts:174`: rota é `/v1/public/vendor-bids/:token` (plural). Spec M43 usa singular.
 - `apps/web/nginx.conf:19-21`: `/auth/` encaminha para `api:3000/auth/`, mas a API serve `/api/auth/*` (`apps/api/src/app.ts:177`). Bug de roteamento.
 - `feat/public-site-shadcn` (PR #45): 14 páginas e `POST /v1/public/contact`; `main` não tem.

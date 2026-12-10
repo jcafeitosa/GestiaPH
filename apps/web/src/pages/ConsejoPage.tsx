@@ -7,7 +7,7 @@ import { esCO } from "../locales/es-CO.ts";
 export function ConsejoPage() {
   const t = esCO.consejo;
 
-  const { data, isPending, isError, error } = useQuery({
+  const { data, isPending, isError } = useQuery({
     queryKey: ["council", "dashboard-summary"],
     queryFn: fetchCouncilDashboardSummary,
   });
@@ -15,7 +15,6 @@ export function ConsejoPage() {
   return (
     <section className="page" aria-labelledby="consejo-title">
       <h1 id="consejo-title">{t.title}</h1>
-      <p className="meta">{t.shell}</p>
       <nav className="subnav" aria-label={t.subnav}>
         <NavLink to="/consejo/aprobaciones">{t.links.aprobaciones}</NavLink>
         <NavLink to="/consejo/calendario">{t.links.calendario}</NavLink>
@@ -26,7 +25,7 @@ export function ConsejoPage() {
       {isPending && <p role="status">{t.loading}</p>}
       {isError && (
         <p className="error" role="alert">
-          {t.error} ({error.message})
+          {t.error}
         </p>
       )}
       {data && (

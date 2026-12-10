@@ -1,14 +1,41 @@
-import { Routes, Route, NavLink } from "react-router-dom";
-import { HomePage } from "./pages/HomePage.tsx";
-import { ConsejoPage } from "./pages/ConsejoPage.tsx";
-import { ConsejoAprobacionesPage } from "./pages/ConsejoAprobacionesPage.tsx";
-import { ConsejoCalendarioPage } from "./pages/ConsejoCalendarioPage.tsx";
-import { ConsejoFinanzasPage } from "./pages/ConsejoFinanzasPage.tsx";
-import { AdminPage } from "./pages/AdminPage.tsx";
-import { AdminReservasPage } from "./pages/AdminReservasPage.tsx";
-import { AdminTareasPage } from "./pages/AdminTareasPage.tsx";
-import { PorteriaPage } from "./pages/PorteriaPage.tsx";
+import { lazy, Suspense, type ComponentType } from "react";
+import { NavLink, Route, Routes } from "react-router-dom";
+import { AccountBar, AuthGate } from "./auth/AuthGate.tsx";
+import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { esCO } from "./locales/es-CO.ts";
+
+// Each page module exports a named component; lazy() needs a default export.
+function lazyNamed<K extends string>(
+  load: () => Promise<Record<K, ComponentType>>,
+  name: K,
+) {
+  return lazy(async () => ({ default: (await load())[name] }));
+}
+
+const HomePage = lazyNamed(() => import("./pages/HomePage.tsx"), "HomePage");
+const ConsejoPage = lazyNamed(() => import("./pages/ConsejoPage.tsx"), "ConsejoPage");
+const ConsejoAprobacionesPage = lazyNamed(
+  () => import("./pages/ConsejoAprobacionesPage.tsx"),
+  "ConsejoAprobacionesPage",
+);
+const ConsejoCalendarioPage = lazyNamed(
+  () => import("./pages/ConsejoCalendarioPage.tsx"),
+  "ConsejoCalendarioPage",
+);
+const ConsejoFinanzasPage = lazyNamed(
+  () => import("./pages/ConsejoFinanzasPage.tsx"),
+  "ConsejoFinanzasPage",
+);
+const AdminPage = lazyNamed(() => import("./pages/AdminPage.tsx"), "AdminPage");
+const AdminReservasPage = lazyNamed(
+  () => import("./pages/AdminReservasPage.tsx"),
+  "AdminReservasPage",
+);
+const AdminTareasPage = lazyNamed(
+  () => import("./pages/AdminTareasPage.tsx"),
+  "AdminTareasPage",
+);
+const PorteriaPage = lazyNamed(() => import("./pages/PorteriaPage.tsx"), "PorteriaPage");
 
 export function App() {
   const t = esCO.nav;
@@ -51,25 +78,32 @@ export function App() {
             {t.porteria}
           </NavLink>
         </nav>
+        <AccountBar />
       </header>
       <main id="main-content">
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/consejo" element={<ConsejoPage />} />
-          <Route
-            path="/consejo/aprobaciones"
-            element={<ConsejoAprobacionesPage />}
-          />
-          <Route
-            path="/consejo/calendario"
-            element={<ConsejoCalendarioPage />}
-          />
-          <Route path="/consejo/finanzas" element={<ConsejoFinanzasPage />} />
-          <Route path="/admin" element={<AdminPage />} />
-          <Route path="/admin/reservas" element={<AdminReservasPage />} />
-          <Route path="/admin/tareas" element={<AdminTareasPage />} />
-          <Route path="/porteria" element={<PorteriaPage />} />
-        </Routes>
+        <ErrorBoundary>
+          <AuthGate>
+            <Suspense fallback={<p role="status">{esCO.common.loading}</p>}>
+              <Routes>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/consejo" element={<ConsejoPage />} />
+                <Route
+                  path="/consejo/aprobaciones"
+                  element={<ConsejoAprobacionesPage />}
+                />
+                <Route
+                  path="/consejo/calendario"
+                  element={<ConsejoCalendarioPage />}
+                />
+                <Route path="/consejo/finanzas" element={<ConsejoFinanzasPage />} />
+                <Route path="/admin" element={<AdminPage />} />
+                <Route path="/admin/reservas" element={<AdminReservasPage />} />
+                <Route path="/admin/tareas" element={<AdminTareasPage />} />
+                <Route path="/porteria" element={<PorteriaPage />} />
+              </Routes>
+            </Suspense>
+          </AuthGate>
+        </ErrorBoundary>
       </main>
     </div>
   );
