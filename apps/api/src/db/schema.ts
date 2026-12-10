@@ -1197,3 +1197,59 @@ export const pollBallot = pgTable(
     copropertyIsolation("poll_ballot_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
+
+// M6 Comunicaciones PR 1: avisos sobre el event store (ADR-020). Layers per spec M6 §4 (patrocinio refused until a later PR).
+// Idempotency-Key is unique per coproperty: a replay with the same key returns the stored row (spec M6 §6).
+export const announcement = pgTable(
+  "announcement",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    layer: text("layer").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    audience: jsonb("audience").notNull(),
+    crisisCategory: text("crisis_category"),
+    justification: text("justification"),
+    createdBy: text("created_by").notNull(),
+    publishedAt: timestamp("published_at", { withTimezone: true }).defaultNow().notNull(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    requestFingerprint: text("request_fingerprint").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("announcement_idempotency_unique").on(t.copropertyId, t.idempotencyKey),
+    index("announcement_coproperty_published_idx").on(t.copropertyId, t.publishedAt),
+    check(
+      "announcement_layer_check",
+      sql`${t.layer} in ('informativo', 'urgente', 'crisis', 'asamblea', 'patrocinio')`,
+    ),
+    check("announcement_title_check", sql`char_length(${t.title}) between 1 and 160`),
+    check("announcement_body_check", sql`char_length(${t.body}) between 1 and 4000`),
+    check("announcement_audience_check", sql`jsonb_typeof(${t.audience}) = 'object'`),
+    check(
+      "announcement_crisis_check",
+      sql`(${t.layer} = 'crisis') = (${t.crisisCategory} is not null) and (${t.crisisCategory} is null or ${t.crisisCategory} = 'physical_safety')`,
+    ),
+    check(
+      "announcement_justification_check",
+      sql`${t.layer} <> 'crisis' or char_length(${t.justification}) between 1 and 500`,
+    ),
+    copropertyIsolation("announcement_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Consumer idempotency (spec M6 §5): one row per (consumer, event) once a consumer has handled an event.
+export const processedEvent = pgTable(
+  "processed_event",
+  {
+    consumer: text("consumer").notNull(),
+    eventId: uuid("event_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    processedAt: timestamp("processed_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "processed_event_pk", columns: [t.consumer, t.eventId] }),
+    copropertyIsolation("processed_event_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();

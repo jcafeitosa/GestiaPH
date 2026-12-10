@@ -330,6 +330,13 @@
       "when": 1798001600000,
       "tag": "0053_m17_polls",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798003200000,
+      "tag": "0069_m6_announcements",
+      "breakpoints": true
     }
   ]
 }

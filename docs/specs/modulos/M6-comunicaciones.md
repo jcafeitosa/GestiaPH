@@ -2,7 +2,7 @@
 
 > Resoluções jurídicas **provisórias** (não é parecer): `docs/programa/resolucoes-juridicas-provisorias-2026-12-10.md` (PA-xx por tema). Revisão do asesor pendente.
 
-Status de evidência: `spec-only`. Não existe código de comunicação no repo: nenhuma tabela de mensagens, nenhuma rota, nenhum contrato de evento, nenhum canal (e-mail, push, WhatsApp) implementado.
+Status de evidência: `parcial`. PR 1 (avisos sobre o event store, backend) implementada: tabelas `announcement` e `processed_event` com RLS, rotas `/v1/communications/announcements`, evento `communications.notice.published.v1`. Sem envio por nenhum canal, sem contratos, sem UI, sem recibos de entrega (detalhe em §9).
 Status de preparação: `bloqueado` (decisões pendentes CEO: D-1, D-3, D-4, D-6, D-7, D-9; pendentes asesor: D-2, D-5, D-8; gates abertos listados abaixo).
 
 Esta especificação não é parecer jurídico. Regras de Ley 2300, retenção e uso do WhatsApp ficam `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
@@ -160,13 +160,17 @@ Broker planejado: NATS JetStream (`@nats-io/jetstream` 3.5.0 e `nats-server` v2.
 
 ## 9. Estado real no repo (evidência)
 
-- `apps/api/src/app.ts` (223 linhas): nenhuma rota de comunicação. Busca por `announce|aviso|outbox|domain_event|notification|whatsapp|baileys|nats|fcm|apns` sem resultado de comunicação.
-- `apps/api/src/db/schema.ts` (87 linhas): nenhuma tabela de mensagem, aviso ou preferência.
-- `apps/api/src/auth/roles.ts:6-20`: papéis de código sem papel de comunicação; `tesorero_consejo` em `:13`.
-- `packages/contracts/src/`: nenhum envelope de evento nem contrato de aviso.
-- Falsos positivos da busca, não são M6: `apps/api/src/integrations/agents/agent-card.ts:33` (`push_notifications: false`); `apps/api/src/integrations/agents/mcp-http.ts:78` (MCP `notifications/initialized`); `apps/api/src/integrations/agents/mcp-transport.ts:40` (SSE placeholder); `apps/api/src/modules/domain/dev-fixtures.ts:385,444,488` (`array.push`).
-- Fixture: nenhuma para M6.
-- Documentação: ADR-020 e plataforma de eventos em status `proposed`; integração WhatsApp em `accepted` (`integracion-comunicaciones-whatsapp.md`).
+Evidência de PR 1 (branch `claude/m6-comunicaciones-pr1`, backend apenas):
+
+- Migração `apps/api/db/migrations/0069_m6_announcements.sql` (journal idx 69, `when` 1798003200000). Cria `announcement` e `processed_event` com `ENABLE` e `FORCE ROW LEVEL SECURITY`, política `coproperty_id` e `GRANT` a `gestiaph_app`. Tabelas em `apps/api/src/db/schema.ts` (fim do arquivo).
+- Módulo `apps/api/src/modules/communications/`: `announcement-rules.ts` (regras puras: camadas, comprimentos, `crisis` só com `physical_safety` e justificativa, papéis, Idempotency-Key de 8 a 128 caracteres, fingerprint do corpo), `store.ts` (inserção com `ON CONFLICT DO NOTHING` sobre `(coproperty_id, idempotency_key)`, evento na mesma transação via `appendEvents`), `handlers.ts`.
+- Rotas em `apps/api/src/app.ts`: `POST /v1/communications/announcements` (admin_ph e presidente_consejo; `crisis` só admin_ph; `Idempotency-Key` obrigatória; mesma chave e mesmo corpo responde 200 com a mesma linha; corpo distinto responde 409 `idempotencyKeyReused`) e `GET /v1/communications/announcements` (qualquer membro do conjunto; não gestores só veem avisos publicados).
+- Evento `communications.notice.published.v1` no `event_store` (stream `announcement:<id>`), payload com `announcement_id`, `layer`, `audience_kind`, `published_at`; sem título nem corpo.
+- Testes: `announcement-rules.test.ts` (regras puras), `announcements-rls.test.ts` (isolamento entre conjuntos, eventos isolados, duplicata concorrente, `processed_event`), `announcements-http.test.ts` (matriz de 403, validação 400/422, replay 200/201, 409, duplicata concorrente por HTTP, isolamento por cabeçalho).
+- Desvios de §5 e §6 nesta PR: não existe `domain_event` (o outbox é `event_store`, ADR-020 com a decisão de reutilizar a tabela); `announcement` não tem `country_code`, `requires_ack` nem `status`; não há paginação por cursor (apenas `limit`, 1 a 100); `asamblea` e `patrocinio` respondem 422 `layerNotAvailable`; não há consumidores, `processed_event` fica sem uso além do teste; `contact-window.ts` não é usado (nada é enviado).
+- Não existe ainda: `notification_request`, `notification_recipient`, `delivery_attempt`, `contact_preference`, `message_template`, `dead_letter`, `jurisdiction_rule`, leitura de aviso (`/read`), recibos (`/deliveries`), preferências, WhatsApp, e-mail, push e SMS (G-COMMS-EMAIL-SMS, G-LEGAL-WHATSAPP).
+
+Evidência anterior, mantida: `apps/api/src/app.ts` não tinha rota de comunicação antes da PR 1; `packages/contracts/src/` não tem envelope de evento nem contrato de aviso; falsos positivos da busca (`agent-card.ts`, `mcp-http.ts`, `mcp-transport.ts`, `dev-fixtures.ts`) continuam não sendo M6.
 
 ## 10. Testes
 

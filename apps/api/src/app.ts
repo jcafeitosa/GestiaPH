@@ -50,6 +50,10 @@ import {
   handlePatchWorkTask,
 } from "./modules/operations/handlers.ts";
 import {
+  handleCreateAnnouncement,
+  handleListAnnouncements,
+} from "./modules/communications/handlers.ts";
+import {
   handleClosePoll,
   handleCreatePoll,
   handleGetPoll,
@@ -273,6 +277,8 @@ export function createApp() {
     .patch("/v1/pqrs/:id/status", async ({ request, params }) =>
       handleChangePqrsStatus(request, params.id),
     )
+    .get("/v1/communications/announcements", async ({ request }) => runInRequestTx(() => handleListAnnouncements(request)))
+    .post("/v1/communications/announcements", async ({ request }) => runInRequestTx(() => handleCreateAnnouncement(request)))
     .get("/v1/polls", async ({ request }) => runInRequestTx(() => handleListPolls(request)))
     .post("/v1/polls", async ({ request }) => runInRequestTx(() => handleCreatePoll(request)))
     .get("/v1/polls/:id", async ({ request, params }) => runInRequestTx(() => handleGetPoll(request, params.id)))

@@ -1,0 +1,92 @@
+// M6 PR 1 HTTP handlers. Roles per spec M6 §3. Errors carry stable codes and es-CO messages.
+import { errorResponse } from "../../tenant/errors.ts";
+import { requireTenantContext } from "../../tenant/guard.ts";
+import {
+  canReadUnpublished,
+  decideAnnounceRoles,
+  fingerprintAnnouncement,
+  parseIdempotencyKey,
+  parseListLimit,
+  validateAnnouncementInput,
+} from "./announcement-rules.ts";
+import { createAnnouncement, listAnnouncements } from "./store.ts";
+
+const MESSAGES: Record<string, { status: number; message: string }> = {
+  invalidBody: { status: 400, message: "Cuerpo de la solicitud inválido." },
+  idempotencyKeyRequired: {
+    status: 400,
+    message: "El encabezado Idempotency-Key es obligatorio (8 a 128 caracteres).",
+  },
+  invalidLimit: { status: 400, message: "El límite debe ser un número entre 1 y 100." },
+  invalidTitle: { status: 422, message: "El título es obligatorio y admite hasta 160 caracteres." },
+  invalidContent: { status: 422, message: "El contenido es obligatorio y admite hasta 4000 caracteres." },
+  invalidLayer: { status: 422, message: "Capa de aviso no válida." },
+  layerNotAvailable: { status: 422, message: "Esa capa de aviso todavía no está disponible." },
+  invalidAudience: { status: 422, message: "Destinatario no válido. Usa conjunto, torre o unidad." },
+  crisisCategoryRequired: { status: 422, message: "Un aviso de crisis requiere su categoría." },
+  invalidCrisisCategory: { status: 422, message: "Categoría de crisis no válida. Solo aplica a seguridad física." },
+  justificationRequired: { status: 422, message: "Un aviso de crisis requiere justificación." },
+  justificationTooLong: { status: 422, message: "La justificación admite hasta 500 caracteres." },
+  justificationNotAllowed: { status: 422, message: "La justificación solo aplica a avisos de crisis." },
+  idempotencyKeyReused: {
+    status: 409,
+    message: "Esa Idempotency-Key ya se usó con otro aviso.",
+  },
+};
+
+function fail(code: string): Response {
+  const entry = MESSAGES[code] ?? { status: 400, message: "Solicitud no válida." };
+  return Response.json({ error: code, message: entry.message }, { status: entry.status });
+}
+
+async function readJson(request: Request): Promise<unknown | Response> {
+  try {
+    return await request.json();
+  } catch {
+    return fail("invalidBody");
+  }
+}
+
+/** POST /v1/communications/announcements. Replay with the same Idempotency-Key returns the stored row with 200. */
+export async function handleCreateAnnouncement(request: Request): Promise<Response> {
+  const ctx = await requireTenantContext(request);
+  if (ctx instanceof Response) return ctx;
+  if (!decideAnnounceRoles("informativo", ctx.roles).ok) return errorResponse("forbiddenRole");
+
+  const key = parseIdempotencyKey(request.headers.get("idempotency-key"));
+  if (!key.ok) return fail(key.error);
+
+  const body = await readJson(request);
+  if (body instanceof Response) return body;
+  const parsed = validateAnnouncementInput(body);
+  if (!parsed.ok) return fail(parsed.error);
+
+  // Crisis narrows the role gate (admin only). Checked after validation so the 403 reflects a well-formed request.
+  if (!decideAnnounceRoles(parsed.value.layer, ctx.roles).ok) return errorResponse("forbiddenRole");
+
+  const result = await createAnnouncement(
+    ctx,
+    parsed.value,
+    { key: key.value, fingerprint: fingerprintAnnouncement(parsed.value) },
+    new Date(),
+  );
+  if (!result.ok) return fail(result.error);
+  return Response.json(
+    { announcement: result.value.record },
+    { status: result.value.created ? 201 : 200 },
+  );
+}
+
+/** GET /v1/communications/announcements. Every tenant member reads; non-managers read published rows only. */
+export async function handleListAnnouncements(request: Request): Promise<Response> {
+  const ctx = await requireTenantContext(request);
+  if (ctx instanceof Response) return ctx;
+  const limit = parseListLimit(new URL(request.url).searchParams.get("limit"));
+  if (!limit.ok) return fail(limit.error);
+  const items = await listAnnouncements(ctx, {
+    includeUnpublished: canReadUnpublished(ctx.roles),
+    limit: limit.value,
+    now: new Date(),
+  });
+  return Response.json({ items });
+}
