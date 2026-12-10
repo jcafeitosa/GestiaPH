@@ -40,6 +40,8 @@ BEGIN
   RAISE EXCEPTION 'platform_account_status_history is append-only';
 END;
 $$;--> statement-breakpoint
-CREATE TRIGGER "platform_account_status_history_no_update_delete" BEFORE UPDATE OR DELETE ON "platform_account_status_history" FOR EACH ROW EXECUTE FUNCTION "platform_account_status_history_append_only"();--> statement-breakpoint
+-- Statement-level: fires even when RLS leaves no row visible to the UPDATE or DELETE, for every role including the owner.
+CREATE TRIGGER "platform_account_status_history_no_update_delete" BEFORE UPDATE OR DELETE ON "platform_account_status_history" FOR EACH STATEMENT EXECUTE FUNCTION "platform_account_status_history_append_only"();--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON "platform_client_account" TO gestiaph_app;--> statement-breakpoint
+REVOKE UPDATE, DELETE ON "platform_account_status_history" FROM gestiaph_app;--> statement-breakpoint
 GRANT SELECT, INSERT ON "platform_account_status_history" TO gestiaph_app;
