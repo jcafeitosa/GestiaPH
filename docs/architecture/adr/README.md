@@ -30,6 +30,7 @@
 | [ADR-024](ADR-024-event-store-postgres.md) | Event store em PostgreSQL (fonte de verdade de eventos; outbox de ADR-020); EventStoreDB descartado nesta fase | proposed |
 | [ADR-025](ADR-025-better-auth-ponta-a-ponta.md) | Better Auth ponta a ponta (verificação, reset, convite, seleção de copropriedade; delta de ADR-001) | proposed |
 | [ADR-028](ADR-028-livekit-comunicacion-tiempo-real.md) | LiveKit como plataforma de comunicación em tempo real (self-hosted por default; tokens só pela API; salas por copropriedad) | proposed |
+| [ADR-029](ADR-029-dominios-hosts-dashboards.md) | Domínios, hosts e modelo de DNS dos dashboards dos clientes | proposed |
 
 **Nota:** nomes canônicos únicos por ADR. Não adicionar ficheiros paralelos com sufixos diferentes para o mesmo número (conteúdo de webhooks/MQTT vive dentro de ADR-002 e ADR-004).
 
