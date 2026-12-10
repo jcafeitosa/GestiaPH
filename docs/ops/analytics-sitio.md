@@ -33,9 +33,7 @@ quedan en infraestructura propia.
   responsables ni se transfieren fuera de la infraestructura de GestiaPH.
 - Se mide: páginas vistas, referente, navegador, sistema operativo, tipo de dispositivo y ubicación aproximada.
   No se miden formularios ni campos; el formulario del piloto no envía eventos al analytics.
-- Pendiente de verificar contra la documentación de Umami antes de afirmarlo en la política: si guarda o no la dirección
-  IP. Hasta verificarlo, la política de tratamiento de datos del sitio (CMO) debe describir la medición como estadística
-  agregada, informar la finalidad y ofrecer el canal de contacto para consultas y reclamos.
+- Verificado en la documentación oficial de Umami (2026-12-10): no usa cookies; procesa la IP para derivar la ubicación y para generar el identificador anónimo de sesión (hash con sal rotativa) y no la guarda como campo de los registros estándar. La política de tratamiento de datos del sitio (CMO) debe describir la medición como estadística agregada, informar la finalidad y ofrecer el canal de contacto para consultas y reclamos.
 - Sin aviso de cookies porque no hay cookies; el aviso de privacidad del sitio debe mencionar la medición.
 
 ## Operación
@@ -43,4 +41,5 @@ quedan en infraestructura propia.
 - Actualizar: cambiar tag y digest juntos en `compose.analytics.yaml` (`docker buildx imagetools inspect`), leer notas de
   versión, probar en local antes de producción.
 - Copia de seguridad: volumen `analytics-db-data`; la pérdida solo borra estadísticas, no datos de clientes.
-- Retención: definir con el CMO (propuesta: 14 meses); Umami permite borrar datos por rango desde el panel.
+- Retención: 14 meses [DECIDIDO-CEO 2026-12-10, revocable]; borrar por rango desde el panel o con rutina programada.
+- Mantener alineada la sección 11 de la política de datos (PR #468) con este documento a cada cambio de versión de Umami: revisar qué se recolecta y cómo se trata la IP antes de actualizar tag y digest.
