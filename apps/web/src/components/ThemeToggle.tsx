@@ -1,3 +1,4 @@
+import { Monitor, Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { esCO } from "../locales/es-CO.ts";
 
@@ -5,6 +6,7 @@ export type ThemeChoice = "system" | "light" | "dark";
 
 // Same storage key as the public site (apps/marketing), so a visitor keeps one choice across both.
 const KEY = "gestiaph-theme";
+const NEXT: Record<ThemeChoice, ThemeChoice> = { light: "dark", dark: "system", system: "light" };
 
 function readChoice(): ThemeChoice {
   try {
@@ -27,7 +29,7 @@ function applyChoice(choice: ThemeChoice) {
   }
 }
 
-/** Three-way theme switch: system (default), light or dark. Keyboard reachable, labelled, persisted. */
+/** One icon button that cycles light, dark, system. The icon shows the current mode; the label names it. */
 export function ThemeToggle() {
   const t = esCO.auth;
   const [choice, setChoice] = useState<ThemeChoice>("system");
@@ -36,27 +38,23 @@ export function ThemeToggle() {
     setChoice(readChoice());
   }, []);
 
-  const options: { value: ThemeChoice; label: string }[] = [
-    { value: "system", label: t.themeSystem },
-    { value: "light", label: t.themeLight },
-    { value: "dark", label: t.themeDark },
-  ];
+  const labels: Record<ThemeChoice, string> = { light: t.themeLight, dark: t.themeDark, system: t.themeSystem };
+  const Icon = choice === "light" ? Sun : choice === "dark" ? Moon : Monitor;
+  const nextLabel = labels[NEXT[choice]];
 
   return (
-    <div role="group" aria-label={t.themeLabel} className="auth-theme">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          aria-pressed={choice === o.value}
-          onClick={() => {
-            applyChoice(o.value);
-            setChoice(o.value);
-          }}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
+    <button
+      type="button"
+      className="auth-theme"
+      title={`${t.themeLabel}: ${labels[choice]}`}
+      aria-label={`${t.themeLabel}: ${labels[choice]}. ${t.themeCycle} ${nextLabel}`}
+      onClick={() => {
+        const next = NEXT[choice];
+        applyChoice(next);
+        setChoice(next);
+      }}
+    >
+      <Icon aria-hidden="true" width={18} height={18} />
+    </button>
   );
 }
