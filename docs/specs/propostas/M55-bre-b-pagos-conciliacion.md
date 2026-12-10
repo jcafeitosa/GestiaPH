@@ -133,6 +133,27 @@ Decisões:
 | D-4 | Retenção de transações e de chaves | Fiscal e DP | **resolvido provisoriamente**: 5 anos para suporte contábil e transações (Estatuto Tributário, conservação de livros e papéis, art. 632, a confirmar). Chaves hasheadas; retenção da chave só enquanto o vínculo estiver ativo. Confirmação: `[PENDENTE-ASESOR]` |
 | D-5 | Llave de recaudo por conjunto ou por unidad | Producto | aceita CEO (delegado): llave do conjunto com referência por unidad |
 
+### M55-B: procesador provisional para cobro Bre-B (CEO delegado, 2026-12-10)
+
+Comparação feita só com documentação oficial dos proveedores. M55-B é pós-v1 e não bloqueia M9.
+
+| Proveedor | Cobro Bre-B documentado | Evidência oficial | Lacunas | Veredicto |
+| --- | --- | --- | --- | --- |
+| Wompi | Não (só desembolsos) | [guía Bre-B](https://docs.wompi.co/en/docs/colombia/guia-integracion-breb/) | Sem cobro | Descartado para cobro |
+| Bamboo Payment | Sim: QR (`BBQ`) e llave dinámica (`BBK`) via API | [docs Bre-B](https://docs.bamboopayment.com/docs/bre-b) | Origem e licença não declaradas na doc; nomes dos eventos de webhook não listados; expiração de llave dinámica máxima 10 min; sem tarifas nem limites | **Escolha provisional** |
+| EBANX | Sim: pay-in `breb` (CO, COP), resposta com QR | [docs EBANX Bre-B](https://docs.ebanx.com/docs/pay-in/processing/payment-methods/country-specific/colombia/breb) | Só URL de sandbox; eventos de webhook não nomeados; expiração padrão não informada; sem tarifas | Alternativa 1 |
+| ePayco | Anunciado na imprensa, sem documentação de API localizada | [Valora Analitik](https://www.valoraanalitik.com/epayco-integra-bre-b-a-su-plataforma-y-habilita-pagos-inmediatos-para-mas-de-15-millones-de-comercios/) | Página de docs redirecionou para outro domínio, não verificado | Alternativa 2, se a verificação de origem e licença exigir proveedor colombiano |
+| Kushki | Não verificado | Portal de docs protegido por senha | Sem evidência | Fora |
+
+**Escolha provisional:** Bamboo Payment para M55-B, por ter o fluxo de cobro Bre-B mais explícito na documentação oficial (QR, llave dinámica, webhook de resultado final, reversão automática quando o valor não bate).
+
+**Condições antes de contratar (CTO):**
+1. Confirmar origem e licença do proveedor. Se a exigência for proveedor colombiano, a alternativa é ePayco, depois de verificar a documentação.
+2. Obter a lista de eventos de webhook e a URL de produção.
+3. Obter tarifas e limites por escrito.
+4. Validar em sandbox a reversão por valor divergente e a expiração.
+
+
 ## 12. Perguntas abertas
 
 - Q-1 (CTO): **respondida pela documentação oficial de Wompi**: Bre-B só para desembolsos. Ação: avaliar procesador com API de cobrança Bre-B documentada (não bloqueia M9 v1).
