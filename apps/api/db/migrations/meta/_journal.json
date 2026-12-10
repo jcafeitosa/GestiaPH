@@ -248,6 +248,13 @@
       "breakpoints": true
     },
     {
+      "idx": 38,
+      "version": "7",
+      "when": 1798000200000,
+      "tag": "0038_walkie_channel",
+      "breakpoints": true
+    },
+    {
       "idx": 40,
       "version": "7",
       "when": 1798000400000,
