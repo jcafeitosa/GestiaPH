@@ -255,6 +255,7 @@ jobs:
     env:
       # Build-time placeholders for compose interpolation only; no container from this build is run here.
       POSTGRES_PASSWORD: gestiaph-ci-ephemeral
+      POSTGRES_OWNER_PASSWORD: ci-build-only-not-a-secret
       BETTER_AUTH_SECRET: ci-build-only-not-a-secret
       WOMPI_ENV: sandbox
       APP_ENV: production
