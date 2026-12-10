@@ -82,7 +82,7 @@ Regras de negócio:
 - RN-9: M32 RN-2: rendição `completed` só com M36 `completado` (409 `signature_not_completed`). M51 RN-4: contrato ativo só com `document.signing.completed` (mapa §2.18). M45: movimento sem aprovação M36 é bloqueado (mapa §2.14). M39: `OvertimePreApproval` via M36 (mapa §2.13).
 - RN-10: valores em `amount_minor` e `currency_code` (`COP` no contrato `amountCop` atual é legado; migração em M36-1).
 - RN-11: pacote de evidência inclui hash do PDF original, hash do PDF selado, IP, user agent, timestamp e OTP hash. Não inclui OTP em claro.
-- RN-12: M36 consome `fraud.alert.opened.v1` (M53) e abre um fluxo `module_ref` M53 em `BOARD_MAJORITY` (D-11), notifica todos os membros do consejo (M6) e exige ciência registrada. O ato já está retido por M53 desde o pedido (avaliação preventiva, M53 RN-28). Membro com vínculo com o ato é excluído do voto e fica registrado. O quórum e o percentual vêm de `quorum_rule`, configurável pela regra do consejo. Sem quórum no prazo, o fluxo expira e o ato fica retido. M36 emite `approval.completed` e M53 libera ou mantém a retenção. Requisito do Julio, 2026-12-10.
+- RN-12: M36 consome `fraud.alert.opened.v1` (M53) e abre um fluxo `module_ref` M53 em `BOARD_MAJORITY` (D-11), notifica todos os membros do consejo (M6) e exige ciência registrada. O ato já está retido por M53 desde o pedido (avaliação preventiva, M53 RN-28). Membro com vínculo com o ato é excluído do voto e fica registrado. O quórum e o percentual vêm de `quorum_rule`, configurável pela regra do consejo. Sem quórum no prazo, o fluxo expira e o ato fica retido. M36 emite `governance.approval.completed.v1` e M53 libera ou mantém a retenção. Requisito do Julio, 2026-12-10.
 
 ## 5. Modelo de dados
 
@@ -133,7 +133,7 @@ Nota: os caminhos `/v1/sign/*` vêm de [modulo-firma-electronica-nativa.md](../.
 | Tópico | Produtor | Consumidores | Payload mínimo | Entrega |
 | --- | --- | --- | --- | --- |
 | `approval.voted` | M36 | M36 (fluxo), M37 (uso) | `approval_flow_id`, `person_id`, `vote` | outbox |
-| `approval.completed` | M36 | M32, M45, M51, M39, M53 | `approval_flow_id`, `module_ref`, `status` | outbox |
+| `governance.approval.completed.v1` | M36 | M32, M45, M51, M39, M53 | `approval_flow_id`, `module_ref`, `decision` (approved ou rejected; sem nomes de votantes); nome anterior `approval.completed` | outbox |
 | `sign.envelope.created` | M36 | M37 | `sign_envelope_id`, `document_id` | outbox |
 | `sign.envelope.completed` | M36 | M32, M46, M51 | `sign_envelope_id`, `sealed_pdf_sha256` | outbox |
 | `sign.envelope.declined` | M36 | M36 (fluxo), M37 | `sign_envelope_id`, `reason` (sem PII) | outbox |
@@ -182,7 +182,7 @@ Especificação de aceite (nenhum existe hoje).
 - T-8 (RN-9, M32): rendição sem M36 `completado` recebe 409 `signature_not_completed`. Falha se publicar.
 - T-9 (RN-8, ADR-019): agente chamando voto ou firma recebe 403. Falha se votar.
 - T-10 (G-TENANT): consejo do conjunto A não vê envelope do conjunto B. Falha se vazar.
-- T-11 (RN-12, M53 RN-28): ato retido por M53 desde o pedido abre fluxo M53 com todos os membros do consejo notificados, membro vinculado não vota, `quorum_rule` configurável aplica o quórum, sem quórum o ato segue retido. Falha se algum membro não for notificado ou se o ato for liberado sem `approval.completed`.
+- T-11 (RN-12, M53 RN-28): ato retido por M53 desde o pedido abre fluxo M53 com todos os membros do consejo notificados, membro vinculado não vota, `quorum_rule` configurável aplica o quórum, sem quórum o ato segue retido. Falha se algum membro não for notificado ou se o ato for liberado sem `governance.approval.completed.v1`.
 
 ## 11. Debate e decisões
 
