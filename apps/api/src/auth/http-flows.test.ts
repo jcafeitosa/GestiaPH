@@ -92,6 +92,30 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Better Auth HTTP flows (Postgre
     expect(await after.json()).toBeNull();
   });
 
+  test("a cookieless sign-in from a foreign origin is refused, even with the right password", async () => {
+    const email = await newVerifiedUser();
+    const res = await auth.handler(
+      new Request(`${env.BETTER_AUTH_URL}/api/auth/sign-in/email`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "https://evil.example" },
+        body: JSON.stringify({ email, password }),
+      }),
+    );
+    expect(res.status).toBe(403);
+    expect(res.headers.getSetCookie().length).toBe(0);
+  });
+
+  test("a POST without an Origin header is refused", async () => {
+    const res = await auth.handler(
+      new Request(`${env.BETTER_AUTH_URL}/api/auth/sign-in/email`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: "x@test.local", password }),
+      }),
+    );
+    expect(res.status).toBe(403);
+  });
+
   test("a state-changing call from a foreign origin that carries a session cookie is refused", async () => {
     const email = await newVerifiedUser();
     const signIn = await post("/sign-in/email", { email, password });
