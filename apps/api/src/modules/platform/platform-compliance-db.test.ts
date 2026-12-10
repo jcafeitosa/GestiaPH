@@ -44,6 +44,8 @@ describe.skipIf(!enabled)("platform_compliance and platform_finance (Postgres)",
     // The log is append-only and RLS-scoped: the insert must run as the operator who owns the row.
     await db.transaction(async (tx) => {
       await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
+      // The insert policy also pins the row to the coproperty the transaction is scoped to (migration 0081).
+      await tx.execute(sql`select set_config('app.coproperty_id', ${coId}, true)`);
       await tx.execute(sql`
         insert into platform_support_session (operator_user_id, coproperty_id, reason, started_at, expires_at)
         values (${operatorId}, ${coId}, 'Sesión registrada para revisión de cumplimiento', now(), now() + interval '1 hour')

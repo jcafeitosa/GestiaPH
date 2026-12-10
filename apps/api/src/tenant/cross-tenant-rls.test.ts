@@ -71,10 +71,10 @@ describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves te
     unitA = randomUUID();
     unitB = randomUUID();
     await ownerTx(A, (tx) =>
-      tx.insert(units).values({ id: unitA, copropertyId: A, countryCode: "CO", unitCode: `A-${unitA.slice(0, 8)}`, unitType: "apartamento" }),
+      tx.insert(units).values({ id: unitA, copropertyId: A, countryCode: "CO", unitCode: `A-${unitA.slice(0, 8)}`, unitType: "apartamento", kindCode: "apartamento" }),
     );
     await ownerTx(B, (tx) =>
-      tx.insert(units).values({ id: unitB, copropertyId: B, countryCode: "CO", unitCode: `B-${unitB.slice(0, 8)}`, unitType: "apartamento" }),
+      tx.insert(units).values({ id: unitB, copropertyId: B, countryCode: "CO", unitCode: `B-${unitB.slice(0, 8)}`, unitType: "apartamento", kindCode: "apartamento" }),
     );
 
     // M2: a pending invitation in B.
@@ -128,7 +128,7 @@ describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves te
     const attempt = await asTenantA((tx) =>
       tx
         .insert(units)
-        .values({ copropertyId: B, countryCode: "CO", unitCode: `X-${randomUUID().slice(0, 8)}`, unitType: "apartamento" })
+        .values({ copropertyId: B, countryCode: "CO", unitCode: `X-${randomUUID().slice(0, 8)}`, unitType: "apartamento", kindCode: "apartamento" })
         .then(
           () => "inserted",
           (err: Error & { cause?: Error }) => err.cause?.message ?? err.message,

@@ -10,6 +10,7 @@ import { loadLiveKitConfig } from "./config.ts";
 import { buildRoomName, grantFor, isRoomKind, type RoomKind } from "./rooms.ts";
 import { mintJoinToken, MAX_TOKEN_TTL_SECONDS } from "./tokens.ts";
 import { walkieChannels } from "../db/schema.ts";
+import { assemblyExists, decideAssemblyAdmission, hasAnyActiveUnitMembership } from "./assembly-access.ts";
 
 /** Roles that may start an intercom call from the portería side. Everyone else joins as a callee. */
 const CALLER_ROLES = ["porteria", "staff", "admin_ph"] as const;
@@ -36,7 +37,7 @@ export async function hasActiveUnitMembership(tx: DbTx, unitId: string, userId: 
 }
 
 /** Kinds that the endpoint may mint in this slice. Other kinds wait for their module rules (M65 §8). */
-const ENABLED_KINDS: readonly RoomKind[] = ["intercom", "walkie"];
+const ENABLED_KINDS: readonly RoomKind[] = ["intercom", "walkie", "assembly"];
 
 /** Event type for a minted join token (ADR-020 envelope, `<contexto>.<agregado>.<fato>.v<n>`). */
 export const CALL_TOKEN_ISSUED = "call.token.issued.v1";
@@ -94,7 +95,18 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
       // Walkie channels are fixed ids, so no unit lookup. The grant above already limits them to staff roles.
       let roomResourceId: string;
       let countryCode: string;
-      if (kind === "walkie") {
+      if (kind === "assembly") {
+        // The assembly must exist under this coproperty and the caller must be entitled to attend it. Fail closed
+        // until the M10 table lands (see assembly-access.ts). Same 404 for an unknown or foreign assembly.
+        const admission = decideAssemblyAdmission({
+          assemblyExists: await assemblyExists(tx, resourceId.toLowerCase()),
+          roles: ctxOrErr.roles,
+          hasActiveUnitMembership: await hasAnyActiveUnitMembership(tx, ctxOrErr.userId),
+        });
+        if (!admission.ok) return Response.json({ error: admission.error }, { status: admission.status });
+        roomResourceId = resourceId.toLowerCase();
+        countryCode = "CO";
+      } else if (kind === "walkie") {
         // The channel is a row of this coproperty (RLS): another coproperty's channel id resolves to nothing.
         const [channel] = await tx
           .select({ id: walkieChannels.id })
