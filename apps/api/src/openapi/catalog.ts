@@ -279,6 +279,42 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "Update a work task",
     roles: [Role.ADMIN_PH, Role.DIRECTOR, Role.STAFF],
   },
+  "GET /v1/workforce/teams": {
+    access: "tenant",
+    tag: "workforce",
+    summary: "List staff teams and the role catalog",
+    roles: [Role.ADMIN_PH, Role.PORTERIA],
+  },
+  "POST /v1/workforce/staff": {
+    access: "tenant",
+    tag: "workforce",
+    summary: "Create a staff member, optionally with a first assignment",
+    roles: [Role.ADMIN_PH],
+  },
+  "GET /v1/workforce/staff": {
+    access: "tenant",
+    tag: "workforce",
+    summary: "List staff members with their assignments",
+    roles: [Role.ADMIN_PH],
+  },
+  "GET /v1/workforce/staff/me": {
+    access: "tenant",
+    tag: "workforce",
+    summary: "Get the caller's own staff record",
+    roles: [Role.STAFF],
+  },
+  "POST /v1/workforce/staff/:id/assignments": {
+    access: "tenant",
+    tag: "workforce",
+    summary: "Add a staff assignment",
+    roles: [Role.ADMIN_PH],
+  },
+  "PATCH /v1/workforce/staff/:id/assignments/:aid": {
+    access: "tenant",
+    tag: "workforce",
+    summary: "End or change a staff assignment",
+    roles: [Role.ADMIN_PH],
+  },
   "GET /v1/security/incidents": {
     access: "tenant",
     tag: "security",
