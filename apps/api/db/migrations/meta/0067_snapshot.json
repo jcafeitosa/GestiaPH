@@ -3993,9 +3993,13 @@
           "name": "visit_events_type_check",
           "value": "\"visit_events\".\"type\" in ('created', 'checked_in', 'checked_out', 'revoked', 'expired', 'escalated', 'remote_unlock')"
         },
-        "visit_events_reason_check": {
-          "name": "visit_events_reason_check",
-          "value": "\"visit_events\".\"type\" not in ('revoked', 'remote_unlock') or btrim(coalesce(\"visit_events\".\"reason\", '')) <> ''"
+        "visit_events_reason_required_check": {
+          "name": "visit_events_reason_required_check",
+          "value": "\"visit_events\".\"type\" not in ('revoked', 'remote_unlock') or \"visit_events\".\"reason\" is not null"
+        },
+        "visit_events_reason_code_check": {
+          "name": "visit_events_reason_code_check",
+          "value": "\"visit_events\".\"reason\" is null or \"visit_events\".\"reason\" in ('security_incident', 'resident_request', 'visit_cancelled', 'credential_lost', 'technical_fault', 'emergency_access', 'administrative_decision', 'other')"
         }
       },
       "isRLSEnabled": true
@@ -4013,6 +4017,12 @@
         "key_version": {
           "name": "key_version",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key_id": {
+          "name": "key_id",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
@@ -4047,7 +4057,16 @@
           ]
         }
       },
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "visitor_doc_key_id_unique": {
+          "name": "visitor_doc_key_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "key_id"
+          ]
+        }
+      },
       "policies": {
         "visitor_doc_key_tenant_isolation": {
           "name": "visitor_doc_key_tenant_isolation",
@@ -4064,6 +4083,10 @@
         "visitor_doc_key_version_check": {
           "name": "visitor_doc_key_version_check",
           "value": "\"visitor_doc_key\".\"key_version\" >= 1"
+        },
+        "visitor_doc_key_id_check": {
+          "name": "visitor_doc_key_id_check",
+          "value": "\"visitor_doc_key\".\"key_id\" ~ '^[0-9a-f]{16}$'"
         }
       },
       "isRLSEnabled": true
@@ -4123,6 +4146,12 @@
         "document_number_key_version": {
           "name": "document_number_key_version",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "document_number_key_id": {
+          "name": "document_number_key_id",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -4214,7 +4243,7 @@
           "name": "visitor_name",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "kind": {
           "name": "kind",
@@ -4255,6 +4284,12 @@
         "client_event_id": {
           "name": "client_event_id",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "purged_at": {
+          "name": "purged_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -4355,6 +4390,14 @@
         "visits_status_check": {
           "name": "visits_status_check",
           "value": "\"visits\".\"status\" in ('planned', 'checked_in', 'checked_out', 'expired', 'revoked')"
+        },
+        "visits_name_check": {
+          "name": "visits_name_check",
+          "value": "\"visits\".\"visitor_name\" is not null or \"visits\".\"purged_at\" is not null"
+        },
+        "visits_purge_check": {
+          "name": "visits_purge_check",
+          "value": "\"visits\".\"purged_at\" is null or \"visits\".\"visitor_name\" is null"
         }
       },
       "isRLSEnabled": true

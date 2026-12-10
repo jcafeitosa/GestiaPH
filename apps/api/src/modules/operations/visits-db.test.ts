@@ -324,6 +324,33 @@ describe("visit_events is append-only (RN-4)", () => {
     await expectError(ownerTx(DEV_COPROPERTY_A, (tx) => tx.execute(sql`delete from visit_events where id = ${id}`)), /append-only/);
   });
 
+  test("visit_events.reason takes only coded values; free text is refused by the table (CISO review P2)", async () => {
+    const unitId = await newUnit(DEV_COPROPERTY_A);
+    const created = await createPreAuthorization(ctxAdminA, {
+      unitId,
+      visitorName: "Ana",
+      validFrom: new Date(Date.now() + DAY),
+      validTo: new Date(Date.now() + 2 * DAY),
+      clientEventId: null,
+      hostUserId: DEV_USER_ALPHA,
+    });
+    if (!created.ok) throw new Error("visit not created");
+    const insertEvent = (type: string, reason: string | null) =>
+      withTenantContext(ctxAdminA, (tx) =>
+        tx.insert(visitEvents).values({
+          copropertyId: DEV_COPROPERTY_A,
+          countryCode: "CO",
+          visitId: created.visit.id,
+          type,
+          reason,
+          occurredAt: new Date(),
+        }),
+      );
+    await expectError(insertEvent("escalated", "Visitante agresivo en portería"), /visit_events_reason_code_check/);
+    await expectError(insertEvent("revoked", null), /visit_events_reason_required_check/);
+    await insertEvent("revoked", "security_incident");
+  });
+
   test("a revocation or remote unlock without a reason is refused by the table (RN-3)", async () => {
     const unitId = await newUnit(DEV_COPROPERTY_A);
     const created = await createPreAuthorization(ctxAdminA, {
@@ -346,7 +373,7 @@ describe("visit_events is append-only (RN-4)", () => {
           occurredAt: new Date(),
         }),
       ),
-      /visit_events_reason_check/,
+      /visit_events_reason_code_check/,
     );
   });
 });

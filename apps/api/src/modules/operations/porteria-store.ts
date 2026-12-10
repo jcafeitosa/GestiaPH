@@ -11,12 +11,17 @@ import {
   blindIndex,
   DOCUMENT_COLUMN,
   documentAad,
+  documentKeyId,
   DocumentCryptoError,
   keyWrapAad,
   masterKey,
   newKey,
+  newKeyId,
+  normalizeDocumentNumber,
   open,
+  openDocument,
   seal,
+  sealDocument,
 } from "./visitor-document-crypto.ts";
 
 export type WalkInRecord = { id: string; visitor_name: string; checked_in_at: string };
@@ -32,26 +37,31 @@ export type PreAuthRecord = {
 
 const iso = (d: Date): string => d.toISOString();
 
-type TenantKeys = { keyVersion: number; dek: Buffer; blindKey: Buffer };
+type TenantKeys = { keyVersion: number; keyId: string; dek: Buffer; blindKey: Buffer };
 
-/** Loads the tenant key row (latest version, or the given one). Null when the tenant has none yet. */
-async function loadKeyRow(tx: DbTx, copropertyId: string, keyVersion?: number) {
+/** Loads the latest tenant key row, or the row with the given key id (used to open a stored envelope). */
+async function loadKeyRow(tx: DbTx, copropertyId: string, keyId?: string) {
   const where =
-    keyVersion === undefined
+    keyId === undefined
       ? eq(visitorDocKey.copropertyId, copropertyId)
-      : and(eq(visitorDocKey.copropertyId, copropertyId), eq(visitorDocKey.keyVersion, keyVersion));
+      : and(eq(visitorDocKey.copropertyId, copropertyId), eq(visitorDocKey.keyId, keyId));
   const [row] = await tx.select().from(visitorDocKey).where(where).orderBy(desc(visitorDocKey.keyVersion)).limit(1);
   return row ?? null;
 }
 
-function unwrapKeys(
-  row: { copropertyId: string; keyVersion: number; wrappedDek: Buffer; wrappedBlindKey: Buffer },
-): TenantKeys {
+function unwrapKeys(row: {
+  copropertyId: string;
+  keyVersion: number;
+  keyId: string;
+  wrappedDek: Buffer;
+  wrappedBlindKey: Buffer;
+}): TenantKeys {
   const master = masterKey();
   return {
     keyVersion: row.keyVersion,
-    dek: open(master, Buffer.from(row.wrappedDek), keyWrapAad(row.copropertyId, row.keyVersion, "dek")),
-    blindKey: open(master, Buffer.from(row.wrappedBlindKey), keyWrapAad(row.copropertyId, row.keyVersion, "blind")),
+    keyId: row.keyId,
+    dek: open(master, Buffer.from(row.wrappedDek), keyWrapAad(row.copropertyId, row.keyVersion, "dek", row.keyId)),
+    blindKey: open(master, Buffer.from(row.wrappedBlindKey), keyWrapAad(row.copropertyId, row.keyVersion, "blind", row.keyId)),
   };
 }
 
@@ -65,13 +75,15 @@ async function tenantKeys(tx: DbTx, copropertyId: string): Promise<TenantKeys> {
   const master = masterKey();
   const dek = newKey();
   const blind = newKey();
+  const keyId = newKeyId();
   await tx
     .insert(visitorDocKey)
     .values({
       copropertyId,
       keyVersion: 1,
-      wrappedDek: seal(master, dek, keyWrapAad(copropertyId, 1, "dek")),
-      wrappedBlindKey: seal(master, blind, keyWrapAad(copropertyId, 1, "blind")),
+      keyId,
+      wrappedDek: seal(master, dek, keyWrapAad(copropertyId, 1, "dek", keyId)),
+      wrappedBlindKey: seal(master, blind, keyWrapAad(copropertyId, 1, "blind", keyId)),
     })
     .onConflictDoNothing();
   const created = await loadKeyRow(tx, copropertyId);
@@ -88,8 +100,9 @@ export type WalkInInput = {
 };
 
 /**
- * Registers a walk-in entry (RN-1). The document number is sealed before the insert. A repeated client_event_id
- * returns the original row (RN-6) and writes nothing, so a replay after a lost connection creates one entry.
+ * Registers a walk-in entry (RN-1). The document number is normalised, then sealed (envelope names the key id) before
+ * the insert. A repeated client_event_id returns the original row (RN-6) and writes nothing, so a replay after a lost
+ * connection creates one entry.
  */
 export function registerWalkIn(ctx: TenantContext, input: WalkInInput): Promise<{ row: WalkInRecord; replayed: boolean }> {
   return withTenantContext(ctx, async (tx) => {
@@ -114,6 +127,7 @@ export function registerWalkIn(ctx: TenantContext, input: WalkInInput): Promise<
     const keys = await tenantKeys(tx, ctx.copropertyId);
     const id = `vis-${randomUUID()}`;
     const aad = documentAad({ copropertyId: ctx.copropertyId, rowId: id, column: DOCUMENT_COLUMN });
+    const documentNumber = normalizeDocumentNumber(input.documentNumber);
     const [inserted] = await tx
       .insert(visitorLog)
       .values({
@@ -123,9 +137,10 @@ export function registerWalkIn(ctx: TenantContext, input: WalkInInput): Promise<
         checkedInAt: input.now ?? new Date(),
         clientEventId: input.clientEventId,
         documentType: input.documentType,
-        documentNumberEnc: seal(keys.dek, Buffer.from(input.documentNumber, "utf8"), aad),
+        documentNumberEnc: sealDocument(keys.dek, keys.keyId, Buffer.from(documentNumber, "utf8"), aad),
         documentNumberKeyVersion: keys.keyVersion,
-        documentBlindIndex: blindIndex(keys.blindKey, input.documentType, input.documentNumber),
+        documentNumberKeyId: keys.keyId,
+        documentBlindIndex: blindIndex(keys.blindKey, input.documentType, documentNumber),
       })
       .onConflictDoNothing({ target: [visitorLog.copropertyId, visitorLog.clientEventId] })
       .returning();
@@ -161,7 +176,7 @@ export function createPreAuthorization(ctx: TenantContext, input: PreAuthInput):
     const toRecord = (v: typeof visits.$inferSelect): PreAuthRecord => ({
       id: v.id,
       unit_id: v.unitId,
-      visitor_name: v.visitorName,
+      visitor_name: v.visitorName ?? "",
       status: v.status,
       valid_from: iso(v.validFrom),
       valid_to: iso(v.validTo),
@@ -222,24 +237,29 @@ export function createPreAuthorization(ctx: TenantContext, input: PreAuthInput):
 }
 
 /**
- * Decrypts the document number of one walk-in row. No route exposes it yet: the detail screen will need an audit
- * record first (CISO review, item 1). Returns null when the row has no document (legacy seed or purged row).
+ * Decrypts the document number of one walk-in row. NOT ROUTED, on purpose: any decrypt route (the detail screen) must
+ * first write an audit record of the read (CISO review P1 / item 1, "no decrypt route without audit"). Do not wire
+ * this function to an HTTP route until that audit record exists. Returns null when the row has no document (purged).
  */
 export function openWalkInDocumentNumber(ctx: TenantContext, rowId: string): Promise<string | null> {
   return withTenantContext(ctx, async (tx) => {
     const [row] = await tx.select().from(visitorLog).where(eq(visitorLog.id, rowId)).limit(1);
-    if (!row?.documentNumberEnc || row.documentNumberKeyVersion === null) return null;
-    const keyRow = await loadKeyRow(tx, ctx.copropertyId, row.documentNumberKeyVersion);
-    if (!keyRow) throw new DocumentCryptoError("no key for this version");
+    if (!row?.documentNumberEnc || row.documentNumberKeyId === null) return null;
+    const sealed = Buffer.from(row.documentNumberEnc);
+    // The key id inside the envelope must be the one the row recorded; the envelope is bound to it as AAD as well.
+    if (documentKeyId(sealed) !== row.documentNumberKeyId) throw new DocumentCryptoError("key id mismatch");
+    const keyRow = await loadKeyRow(tx, ctx.copropertyId, row.documentNumberKeyId);
+    if (!keyRow) throw new DocumentCryptoError("no key for this id");
     const keys = unwrapKeys(keyRow);
     const aad = documentAad({ copropertyId: ctx.copropertyId, rowId: row.id, column: DOCUMENT_COLUMN });
-    return open(keys.dek, Buffer.from(row.documentNumberEnc), aad).toString("utf8");
+    return openDocument(keys.dek, sealed, aad);
   });
 }
 
 /**
- * Retention purge (RN-9, D-7): anonymises walk-ins checked out more than `retentionDays` ago. Runs the SQL function
- * visitor_log_purge_expired, which checks the tenant GUC and keeps the row for statistics. Returns rows purged.
+ * Retention purge (RN-9, D-7, CISO P1-1/P1-2): anonymises walk-ins (visitor_log) and pre-authorized visit names
+ * (visits) past retention. Runs the SQL function visitor_log_purge_expired, which checks the tenant GUC and keeps the
+ * rows for statistics. Returns the number of rows anonymised in both tables.
  */
 export function purgeExpiredVisitorDocuments(ctx: TenantContext, retentionDays = 90): Promise<number> {
   return withTenantContext(ctx, async (tx) => {

@@ -75,6 +75,37 @@ describe("walk-in entry on visitor_log", () => {
     expect(await openWalkInDocumentNumber(ctxA, row.id)).toBe(DOC);
   });
 
+  test("the document is normalised, sealed with a stored key id, and the blind index is the same for two spellings", async () => {
+    const { row } = await registerWalkIn(ctxA, {
+      visitorName: "Normalizada",
+      documentType: "CC",
+      documentNumber: "1.020-304 050",
+      clientEventId: null,
+    });
+    expect(await openWalkInDocumentNumber(ctxA, row.id)).toBe(DOC);
+    const [stored] = await withTenantContext(ctxA, (tx) =>
+      tx.execute<{ enc: Buffer; key_id: string; key_version: number; blind: Buffer }>(
+        sql`select document_number_enc as enc, document_number_key_id as key_id,
+                   document_number_key_version as key_version, document_blind_index as blind
+              from visitor_log where id = ${row.id}`,
+      ),
+    );
+    expect(stored?.key_id).toMatch(/^[0-9a-f]{16}$/);
+    expect(stored?.key_version).toBe(1);
+    // The envelope names the same key id the row records (format v1: version byte, length, key id).
+    expect(Buffer.from(stored?.enc ?? "").subarray(2, 18).toString("ascii")).toBe(stored?.key_id);
+    const { row: spelledOut } = await registerWalkIn(ctxA, {
+      visitorName: "Otra escritura",
+      documentType: "CC",
+      documentNumber: DOC,
+      clientEventId: null,
+    });
+    const [other] = await withTenantContext(ctxA, (tx) =>
+      tx.execute<{ blind: Buffer }>(sql`select document_blind_index as blind from visitor_log where id = ${spelledOut.id}`),
+    );
+    expect(Buffer.from(other?.blind ?? "").equals(Buffer.from(stored?.blind ?? ""))).toBe(true);
+  });
+
   test("a repeated client_event_id returns the original entry and writes nothing (RN-6)", async () => {
     const UUID_1 = randomUUID();
     const first = await registerWalkIn(ctxA, {

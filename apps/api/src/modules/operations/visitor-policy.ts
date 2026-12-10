@@ -7,6 +7,7 @@
 
 import { createHash } from "node:crypto";
 import { Role, hasAnyRole } from "../../auth/roles.ts";
+import { normalizeDocumentNumber } from "./visitor-document-crypto.ts";
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -121,10 +122,34 @@ export function checkVisitTransition(from: VisitStatus, to: VisitStatus, actor: 
   }
 }
 
-/** RN-3 / RN-4: a revocation or a remote unlock needs a non-blank reason. */
+/**
+ * Coded reasons for the visit bitácora (CISO review P2). Free text is not stored: visit_events.reason takes only these
+ * values (CHECK in migration 0067). Keep this list identical to visit_events_reason_code_check.
+ */
+export const VISIT_EVENT_REASON_CODES = [
+  "security_incident",
+  "resident_request",
+  "visit_cancelled",
+  "credential_lost",
+  "technical_fault",
+  "emergency_access",
+  "administrative_decision",
+  "other",
+] as const;
+
+export type VisitEventReasonCode = (typeof VISIT_EVENT_REASON_CODES)[number];
+
+/** RN-3 / RN-4: a revocation or a remote unlock needs a coded reason. */
 export function checkReason(reason: unknown): VisitResult {
-  if (typeof reason !== "string" || reason.trim().length === 0) return fail("reason_required");
+  if (typeof reason !== "string" || !(VISIT_EVENT_REASON_CODES as readonly string[]).includes(reason)) {
+    return fail("reason_required");
+  }
   return OK;
+}
+
+/** Normalised document number (see normalizeDocumentNumber in visitor-document-crypto.ts): 4 to 20 letters or digits. */
+export function checkDocumentNumberShape(normalized: string): VisitResult {
+  return /^[A-Z0-9]{4,20}$/.test(normalized) ? OK : fail("invalid_document_number");
 }
 
 /**
@@ -136,7 +161,7 @@ export function checkWalkInIdentity(input: { visitor_name?: unknown; document_nu
   if (typeof input.document_number !== "string" || input.document_number.trim().length === 0) {
     return fail("document_required");
   }
-  return OK;
+  return checkDocumentNumberShape(normalizeDocumentNumber(input.document_number));
 }
 
 /**

@@ -142,7 +142,11 @@ function AppSidebar() {
                               tooltip={item.label}
                               className="min-h-11 md:min-h-8"
                             >
-                              <NavLink to={item.to} end>
+                              {/* The portería entry screen is reached by full document navigation (reloadDocument renders
+                                  a plain anchor): nginx gives /porteria its own CSP, with 'wasm-unsafe-eval' for the
+                                  on-device MRZ OCR and camera permission, and a client-side route change would keep the
+                                  page under the global CSP. See apps/web/nginx.conf. */}
+                              <NavLink to={item.to} end reloadDocument={item.to === PORTERIA_ENTRY_PATH}>
                                 <Icon aria-hidden="true" />
                                 <span>{item.label}</span>
                               </NavLink>
