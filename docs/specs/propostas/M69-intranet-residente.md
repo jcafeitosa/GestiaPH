@@ -89,7 +89,7 @@ Leitura: as duas plataformas usam a Impact como rede. Rakuten não aparece nas p
 
 **Modelo de receita:**
 - A plataforma recebe a comissão do afiliado. Padrão: 100% fica com a plataforma (D-8).
-- Opção: repasse parcial à administradora com mandato, por contrato escrito, com percentual fixo. Repasse cria conflito de interesse na recomendação de cursos: exige divulgação e aprovação do consejo, e fica `[PENDENTE-ASESOR]`.
+- Opção: repasse parcial à administradora com mandato, por contrato escrito, com percentual fixo. Repasse cria conflito de interesse na recomendação de cursos: exige divulgação e aprovação do consejo, e fica `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
 - Repasse à copropiedad ou a residentes: fora desta proposta.
 - A comissão não altera preço para o residente. Cupom só se o programa permitir, sem prometer desconto não confirmado.
 - Tributação da comissão (IVA, retenção, ISR) segue o regime da plataforma; `[a verificar]` com contador.
@@ -98,7 +98,7 @@ Leitura: as duas plataformas usam a Impact como rede. Rakuten não aparece nas p
 - Texto visível junto de cada link, em es-CO: "Este enlace es de afiliado. GestiaPH puede recibir una comisión si compras el curso, sin costo adicional para ti."
 - A tela da trilha mostra essa divulgação no topo, antes da lista de cursos externos.
 - Sem comparativo de preço ou ranking com dados não verificados (Ley 1480, PA-20).
-- Texto final da divulgação `[PENDENTE-ASESOR]`; base na Ley 1480 e nas regras da SIC `[a verificar]`.
+- Texto final da divulgação `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`; base na Ley 1480 e nas regras da SIC `[a verificar]`.
 
 **Riscos específicos:**
 - Restrição de link direto da Udemy: os links precisam ser os gerados pelo painel de afiliado, não URLs copiadas manualmente.
@@ -261,7 +261,7 @@ Decisões `D-n` (recomendação entre parênteses):
 - **D-4** Reseñas identificadas ou anônimas para o consejo? (identificadas para o administrador; públicas com nome do residente abreviado, mais apelido opcional).
 - **D-5** Assistente de IA usa dados pessoais do residente na fase 5? (só do próprio residente, com RLS).
 - **D-6** Notificação de prestador a residente é contato comercial? (sim, aplica Ley 2300 `[PENDENTE-ASESOR]`).
-- **D-8** Repasse de comissão de afiliado à administradora: 0% por padrão; se houver, percentual fixo em contrato com divulgação ao consejo (recomendação: 0% na fase 3b2).
+- **D-8** Repasse de comissão de afiliado à administradora: 0% por padrão; se houver, percentual fixo em contrato com divulgação ao consejo (recomendação: 0% na fase 3b2). `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`
 - **D-9** Trilha obrigatória pode incluir curso externo pago? (não; só gratuito ou curso próprio).
 - **D-7** Quem pode aprovar regra de moderação? (admin com ata do consejo; reforma de reglamento por asamblea).
 
