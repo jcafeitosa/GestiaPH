@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { LiveKitRoom, RoomAudioRenderer, useLocalParticipant, useConnectionState } from "@livekit/components-react";
-import { ConnectionState } from "livekit-client";
+import { LiveKitRoom, RoomAudioRenderer, VideoTrack, useLocalParticipant, useConnectionState, useTracks } from "@livekit/components-react";
+import { ConnectionState, Track } from "livekit-client";
 import { Mic, MicOff, PhoneOff } from "lucide-react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Button } from "@/ui/button.tsx";
@@ -88,6 +88,7 @@ function IntercomControls({ onLeave }: { onLeave: () => void }) {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm" aria-live="polite">{label}</p>
+      <CameraTiles />
       <div className="flex gap-2">
         <Button
           variant="secondary"
@@ -109,6 +110,23 @@ function IntercomControls({ onLeave }: { onLeave: () => void }) {
           {copy.leave}
         </Button>
       </div>
+    </div>
+  );
+}
+
+// Renders every camera track in the room, local and remote. Audio plays through RoomAudioRenderer.
+function CameraTiles() {
+  const cameraTracks = useTracks([Track.Source.Camera], { onlySubscribed: true });
+  if (cameraTracks.length === 0) return null;
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {cameraTracks.map((trackRef) => (
+        <VideoTrack
+          key={`${trackRef.participant.identity}-${trackRef.publication.trackSid}`}
+          trackRef={trackRef}
+          className="aspect-video w-full rounded-md bg-black object-cover"
+        />
+      ))}
     </div>
   );
 }
