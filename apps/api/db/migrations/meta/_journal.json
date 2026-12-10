@@ -164,17 +164,17 @@
       "breakpoints": true
     },
     {
-      "idx": 23,
+      "idx": 25,
       "version": "7",
       "when": 1797168874384,
-      "tag": "0023_platform_support_session_read",
+      "tag": "0025_platform_support_session_read",
       "breakpoints": true
     },
     {
-      "idx": 24,
+      "idx": 26,
       "version": "7",
       "when": 1797255274384,
-      "tag": "0024_platform_finance_read",
+      "tag": "0026_platform_finance_read",
       "breakpoints": true
     }
   ]
