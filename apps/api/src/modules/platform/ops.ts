@@ -85,7 +85,7 @@ export function handleHealth(request: Request): Promise<Response> {
     });
     const failedJobs = await tx.execute(sql`
       select distinct on (job_code) job_code, status from platform_job_run
-      order by job_code, started_at desc nulls last, id desc
+      order by job_code, requested_at desc, id desc
     `);
     const jobs = failedJobs as unknown as { job_code: string; status: string }[];
     return Response.json({
@@ -234,7 +234,7 @@ export function handleRetryJob(request: Request, code: string): Promise<Response
     if (!(JOB_CODES as readonly string[]).includes(code)) return err("not_found", "Job no encontrado.", 404);
     const rows = await tx.execute(sql`
       select status from platform_job_run where job_code = ${code}
-      order by started_at desc nulls last, id desc limit 1
+      order by requested_at desc, id desc limit 1
     `);
     const [latest] = rows as unknown as { status: string }[];
     if (!latest || latest.status !== "failed") {

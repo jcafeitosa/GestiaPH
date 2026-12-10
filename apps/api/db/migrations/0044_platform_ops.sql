@@ -51,6 +51,7 @@ CREATE TABLE "platform_job_run" (
   "job_code" text NOT NULL,
   "status" text NOT NULL,
   "requested_by" text,
+  "requested_at" timestamp with time zone DEFAULT now() NOT NULL,
   "started_at" timestamp with time zone,
   "finished_at" timestamp with time zone,
   "error_code" text,

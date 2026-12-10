@@ -133,6 +133,11 @@ describe.skipIf(!enabled)("M63 operations (Postgres)", () => {
   });
 
   test("jobs: a retry is allowed only after a failed run; then the queued run blocks another retry", async () => {
+    // Seed a failed run as the latest of its job, so the test also holds on a DB reused between runs.
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
+      await tx.execute(sql`insert into platform_job_run (job_code, status, requested_by) values (${jobCode}, 'failed', ${operatorId})`);
+    });
     expect((await post(`/v1/platform/ops/jobs/${jobCode}/retry`, operatorId)).status).toBe(201);
     expect((await post(`/v1/platform/ops/jobs/${jobCode}/retry`, operatorId)).status).toBe(409);
     expect((await post("/v1/platform/ops/jobs/unknown_job/retry", operatorId)).status).toBe(404);

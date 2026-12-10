@@ -5,8 +5,9 @@ import { checkIncidentMove, validateReason } from "./ops.ts";
 describe("M63 incident transitions (RN-1)", () => {
   test("T-3: investigating without an owner is rejected with 422", async () => {
     const res = checkIncidentMove("open", "investigating", null, null);
-    expect(res?.status).toBe(422);
-    expect(((await res?.json()) as { error: string }).error).toBe("owner_required");
+    if (!res) throw new Error("expected a 422 response");
+    expect(res.status).toBe(422);
+    expect(((await res.json()) as { error: string }).error).toBe("owner_required");
   });
 
   test("open -> investigating with an owner passes", () => {
@@ -15,14 +16,17 @@ describe("M63 incident transitions (RN-1)", () => {
 
   test("resolved needs a root cause", async () => {
     const res = checkIncidentMove("investigating", "resolved", "u-1", null);
-    expect(res?.status).toBe(422);
-    expect(((await res?.json()) as { error: string }).error).toBe("root_cause_required");
+    if (!res) throw new Error("expected a 422 response");
+    expect(res.status).toBe(422);
+    expect(((await res.json()) as { error: string }).error).toBe("root_cause_required");
     expect(checkIncidentMove("investigating", "resolved", "u-1", "Fallo de conexión en el pool de la API")).toBeNull();
   });
 
   test("skipping a step or reopening a resolved incident is 409", () => {
-    expect(checkIncidentMove("open", "resolved", "u-1", "Causa raíz de prueba")?.status).toBe(409);
-    expect(checkIncidentMove("resolved", "investigating", "u-1", null)?.status).toBe(409);
+    const skip = checkIncidentMove("open", "resolved", "u-1", "Causa raíz de prueba");
+    const reopen = checkIncidentMove("resolved", "investigating", "u-1", null);
+    expect(skip?.status ?? 0).toBe(409);
+    expect(reopen?.status ?? 0).toBe(409);
   });
 });
 
