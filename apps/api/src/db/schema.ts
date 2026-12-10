@@ -1129,9 +1129,10 @@ export const worker = pgTable(
     documentType: text("document_type").notNull(),
     /** HMAC-SHA256 blind index of the normalized number, keyed per coproperty. Never the clear number. */
     documentLookupKey: text("document_lookup_key").notNull(),
-    /** base64(iv || tag || ciphertext), AES-256-GCM, AAD = coproperty_id + id + column. */
+    /** "<key_id>:<base64(iv || tag || ciphertext)>", AES-256-GCM, AAD = coproperty_id + id + column. */
     documentEnc: text("document_enc").notNull(),
-    documentKeyVersion: integer("document_key_version").notNull(),
+    /** Master key id that sealed documentEnc (the same id is inside the sealed value). Rotation: see keyring. */
+    keyId: text("key_id").notNull(),
     firstName: text("first_name").notNull(),
     secondName: text("second_name"),
     firstSurname: text("first_surname").notNull(),
@@ -1144,7 +1145,7 @@ export const worker = pgTable(
     unique("worker_document_lookup_unique").on(t.copropertyId, t.documentLookupKey),
     check("worker_document_type_check", sql`${t.documentType} in ('CC', 'CE', 'PA')`),
     check("worker_lookup_key_check", sql`char_length(${t.documentLookupKey}) = 64`),
-    check("worker_key_version_check", sql`${t.documentKeyVersion} >= 1`),
+    check("worker_key_id_check", sql`${t.keyId} ~ '^[a-z0-9]{1,16}$'`),
     check("worker_first_name_check", sql`char_length(${t.firstName}) between 1 and 60`),
     check("worker_first_surname_check", sql`char_length(${t.firstSurname}) between 1 and 60`),
     copropertyIsolation("worker_tenant_isolation", t.copropertyId),

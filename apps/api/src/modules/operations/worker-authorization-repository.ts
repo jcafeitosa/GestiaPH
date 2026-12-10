@@ -17,8 +17,8 @@ export type WorkerRecord = {
   documentLookupKey: string;
   /** Sealed document number. The port never sees a clear number after the service seals it. */
   documentEnc: string;
-  /** key_version of the tenant key that sealed documentEnc (rotation). */
-  documentKeyVersion: number;
+  /** Master key id that sealed documentEnc (rotation). Same id as the prefix of documentEnc. */
+  keyId: string;
   firstName: string;
   secondName: string | null;
   firstSurname: string;

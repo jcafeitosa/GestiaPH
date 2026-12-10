@@ -1,5 +1,7 @@
 -- M72 trabajadores por unidad: autorizaciones de trabajadores, documento cifrado y registro de accesos.
 -- Spec: docs/specs/propostas/M72-trabajadores-por-unidad.md (seccion 4). Reglas: modules/operations/worker-authorization-*.ts.
+-- Sealed document format: "<key_id>:<base64(iv || tag || ciphertext)>" (AES-256-GCM). worker.key_id records the same
+-- key_id outside the sealed value, so rotation progress can be queried without opening documents.
 -- Privacy (CISO, docs/seguranca/revisao-privacidade-m3-porteria.md): the document number is stored only sealed
 -- (AES-256-GCM, AAD = coproperty, row, column) plus an HMAC blind index. No raw scan, RH, biometrics or birth date.
 -- [RESOLVIDO-PROVISORIO, revisao juridica pendente] retention (D-7) is enforced by a job, not by this migration.
@@ -24,7 +26,7 @@ CREATE TABLE "worker" (
 	"document_type" text NOT NULL,
 	"document_lookup_key" text NOT NULL,
 	"document_enc" text NOT NULL,
-	"document_key_version" integer NOT NULL,
+	"key_id" text NOT NULL,
 	"first_name" text NOT NULL,
 	"second_name" text,
 	"first_surname" text NOT NULL,
@@ -35,7 +37,7 @@ CREATE TABLE "worker" (
 	CONSTRAINT "worker_document_lookup_unique" UNIQUE("coproperty_id","document_lookup_key"),
 	CONSTRAINT "worker_document_type_check" CHECK ("worker"."document_type" in ('CC', 'CE', 'PA')),
 	CONSTRAINT "worker_lookup_key_check" CHECK (char_length("worker"."document_lookup_key") = 64),
-	CONSTRAINT "worker_key_version_check" CHECK ("worker"."document_key_version" >= 1),
+	CONSTRAINT "worker_key_id_check" CHECK ("worker"."key_id" ~ '^[a-z0-9]{1,16}$'),
 	CONSTRAINT "worker_first_name_check" CHECK (char_length("worker"."first_name") between 1 and 60),
 	CONSTRAINT "worker_first_surname_check" CHECK (char_length("worker"."first_surname") between 1 and 60)
 );--> statement-breakpoint

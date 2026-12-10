@@ -42,8 +42,8 @@ function setup(options: { approvalMode?: WorkerSettings["approvalMode"] } = {}) 
     newId: () => `id-${++counter}`,
     pepperFor: async (coId) => `${PEPPER}${coId}`,
     sealDocument: async (_coId, _rowId, _column, plain) => ({
-      ciphertext: `sealed:${plain.split("").reverse().join("")}`,
-      keyVersion: 1,
+      ciphertext: `v1:sealed:${plain.split("").reverse().join("")}`,
+      keyId: "v1",
     }),
     supplierLinkActive: async (_coId, supplierId) => activeSuppliers.has(supplierId),
     emit: async (coId, event) => {

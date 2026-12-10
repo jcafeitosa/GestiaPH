@@ -257,7 +257,7 @@ export function createWorkerAuthorizationService(deps: ServiceDeps) {
           documentType: input.documentType,
           documentLookupKey: key,
           documentEnc: sealed.ciphertext,
-          documentKeyVersion: sealed.keyVersion,
+          keyId: sealed.keyId,
           firstName: input.firstName,
           secondName: input.secondName,
           firstSurname: input.firstSurname,

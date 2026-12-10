@@ -394,6 +394,14 @@ describe("access log reading and document lookup key", () => {
     expect(normalizeDocumentNumber(12345678)).toBeNull();
   });
 
+  test("the blind index is computed on the normalized number: spaces, dots, dashes and case do not change it", () => {
+    const pepper = "c".repeat(40);
+    const base = { copropertyId: "11111111-1111-4111-8111-111111111111", documentType: "CE" as const };
+    const plain = documentLookupKey({ ...base, documentNumber: "CE123456" }, pepper);
+    expect(documentLookupKey({ ...base, documentNumber: "ce 123.456" }, pepper)).toBe(plain);
+    expect(documentLookupKey({ ...base, documentNumber: " Ce-123-456 " }, pepper)).toBe(plain);
+  });
+
   const pepperA = "a".repeat(40);
   const pepperB = "b".repeat(40);
   const CO_A = "11111111-1111-4111-8111-111111111111";

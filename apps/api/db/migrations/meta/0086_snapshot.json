@@ -1,5 +1,5 @@
 {
-  "id": "42a60563-7509-4455-82d0-f7cdeedb8b8a",
+  "id": "1cfe98ea-7657-4d7e-a0d0-47b103efc142",
   "prevId": "50f47eef-e244-4ef8-a83f-cd016b58ecfe",
   "version": "7",
   "dialect": "postgresql",
@@ -4230,9 +4230,9 @@
           "primaryKey": false,
           "notNull": true
         },
-        "document_key_version": {
-          "name": "document_key_version",
-          "type": "integer",
+        "key_id": {
+          "name": "key_id",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
@@ -4332,9 +4332,9 @@
           "name": "worker_lookup_key_check",
           "value": "char_length(\"worker\".\"document_lookup_key\") = 64"
         },
-        "worker_key_version_check": {
-          "name": "worker_key_version_check",
-          "value": "\"worker\".\"document_key_version\" >= 1"
+        "worker_key_id_check": {
+          "name": "worker_key_id_check",
+          "value": "\"worker\".\"key_id\" ~ '^[a-z0-9]{1,16}$'"
         },
         "worker_first_name_check": {
           "name": "worker_first_name_check",
