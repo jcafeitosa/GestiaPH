@@ -15,7 +15,7 @@ Pedido: CPO, por decisão do CEO. Complementa [resolucoes-juridicas-provisorias-
 | Ley 791/2002 art. 8 (Código Civil art. 2536) | Ação executiva prescreve em 5 anos; ordinária em 10. | A |
 | Decreto 1443/2014 art. 13 (conteúdo incorporado ao Decreto 1072/2015, art. 2.2.4.6.13) | Registros de SG-SST listados (exames médicos, perfis epidemiológicos, medições, capacitação, EPP): mínimo 20 anos contados do fim da relação de trabalho. | B (número do artigo no Decreto 1072 inferido pelo nome) |
 | Ley 675/2001 arts. 47 e 51 num. 2 | Atas assinadas por presidente e secretário; o administrador mantém o livro de atas e o registro de proprietários e residentes. Nenhum prazo de guarda. | B |
-| Ley 675/2001 art. 19 parágrafo 2 | O reglamento pode autorizar exploração econômica de bens comuns (sem transferir domínio); a receita vai para expensas comuns ou investimento, conforme a asamblea. Redação exata a conferir. | B |
+| Ley 675/2001 art. 19 parágrafo 2 | Texto lido literalmente (PDF da SIC): os reglamentos podem autorizar a exploração econômica de bens comuns, sem negócio que transfira o domínio; a exploração não pode impedir a circulação, afetar a estrutura nem contrariar normas urbanísticas e ambientais; as contraprestações "serán para el beneficio común de la copropiedad" e se destinam a expensas comuns ou a gastos de investimento, conforme a asamblea. | A |
 | Ley 675/2001 arts. 38, 50 e 51 num. 7 | Art. 38 não atribui à asamblea a aprovação geral de contratos; o administrador tem a representação legal e as faculdades de disposição fixadas no reglamento. | B |
 | SIC, conceitos 25-167843 (mai/2025) e 25-584456 (jan/2026) | A copropiedad é responsável pelo tratamento de dados de residentes, visitantes e empregados; guardar imagens "só pelo tempo estritamente necessário". Nenhum prazo numérico. Não vinculantes. | B |
 
@@ -62,17 +62,17 @@ Dados pessoais dentro de documentos retidos por dever legal ou contratual ficam 
 - Receita de **exploração econômica de bem comum físico** (cartelera, tela de elevador, fachada) pertence à copropiedad e vai para expensas comuns ou investimento, conforme a asamblea (Ley 675 art. 19 parágrafo 2). Exige autorização no reglamento.
 - A comissão da plataforma só pode existir como **tarifa de serviço** em contrato escrito aprovado pelo órgão competente da copropiedad, com o valor visível. Não pode ser retida de forma implícita sobre a receita do bem comum.
 - Inventário **digital** do app (sem uso de bem comum) não cai nesse artigo; a divisão da comissão nele segue sendo decisão comercial do CEO e do CFO.
-- A divisão percentual continua `pendente CEO + CFO`. Confiança B.
+- A divisão percentual continua `pendente CEO + CFO`. Confiança A para o destino da receita do bem comum (art. 19 par. 2 lido literalmente).
 
 ### M50 D-M50-1 e D-R2: alçada de contrato e destino da receita
 
 - Não há regra legal geral de alçada por valor. O art. 38 não dá à asamblea a aprovação geral de contratos; o administrador tem a representação e as faculdades fixadas no reglamento (arts. 50 e 51 num. 7).
-- Provisório: contrato que cede direito sobre bem comum (antena, rede, uso exclusivo, exploração econômica) exige a **asamblea**, e o reglamento precisa autorizar (art. 19 par. 2; arts. 22–23). Contrato de fornecimento ordinário dentro do orçamento aprovado fica com o administrador, no limite do reglamento. Acima do limite do reglamento: consejo.
+- Provisório: contrato que cede direito sobre bem comum (antena, rede, uso exclusivo, exploração econômica) exige a **asamblea**, e o reglamento precisa autorizar (art. 19 par. 2; arts. 22–23). A exploração também não pode impedir a circulação, afetar a estrutura nem contrariar normas urbanísticas ou ambientais. Contrato de fornecimento ordinário dentro do orçamento aprovado fica com o administrador, no limite do reglamento. Acima do limite do reglamento: consejo.
 - D-R2: receita de bem comum vai para o fondo ordinario ou para investimento, conforme a asamblea (art. 19 par. 2), nunca para caixa da administradora.
 - Contrato com operador de telecom ou energia pode exigir licença do operador (PA-109, Ley 1341); a Ley 1715 não foi lida.
 
 ## O que não foi verificado
 
-- Estatuto Tributário art. 632 (5 anos de informações fiscais): página não alcançou o artigo.
-- Ley 675 integral: lida por resumo de PDF da SIC; conferir redação literal do art. 19 parágrafo 2.
+- Estatuto Tributário art. 632 (conservação de informações e provas fiscais): **não verificado na fonte oficial**. As compilações da DIAN e da Cancillería ficam truncadas antes do art. 632 e o site do Senado bloqueia leitura automática; só apareceram fontes secundárias. Este documento não depende desse artigo (a base dos 10 anos é o art. 60 do Cód. de Comércio e o art. 8 da Ley 791).
+- Ley 675: arts. 19 (literal), 47 e 51 lidos no PDF da SIC; arts. 38, 45, 46 e 50 lidos por resumo da mesma fonte.
 - Aplicação do art. 60 do Cód. Comércio à PH: usada por analogia, sem fonte que a imponha.
