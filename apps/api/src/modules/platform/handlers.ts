@@ -6,6 +6,7 @@ import { isUuidV4 } from "../../tenant/auth-dev.ts";
 import { setTenantScope, type DbTx } from "../../tenant/rls.ts";
 import { runAsPlatformOperator } from "./guard.ts";
 import { maskEmail, maskName } from "./mask.ts";
+import { supportSessionExpiresAt } from "./support-session.ts";
 
 const DEFAULT_LIST_LIMIT = 50;
 const MAX_LIST_LIMIT = 100;
@@ -132,6 +133,8 @@ export async function handleStartSupportSession(request: Request): Promise<Respo
         copropertyId: target.id,
         managementCompanyId: target.managementCompanyId,
       });
+      const startedAt = new Date();
+      const expiresAt = supportSessionExpiresAt(startedAt);
       const streamId = `access:${operator.userId}`;
       await appendEvents(tx, {
         copropertyId: target.id,
@@ -141,7 +144,7 @@ export async function handleStartSupportSession(request: Request): Promise<Respo
         events: [
           {
             type: SUPPORT_SESSION_STARTED,
-            payload: { reason: input.reason },
+            payload: { reason: input.reason, expires_at: expiresAt.toISOString() },
             actorUserId: operator.userId,
             correlationId: randomUUID(),
           },
@@ -154,6 +157,7 @@ export async function handleStartSupportSession(request: Request): Promise<Respo
             coproperty_id: target.id,
             country_code: target.countryCode,
             reason: input.reason,
+            expires_at: expiresAt.toISOString(),
             // Operator identity is masked; the raw e-mail and name never leave the server.
             operator: {
               id: operator.userId,
