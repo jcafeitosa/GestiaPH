@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 # Cria a CA e o certificado do broker Mosquitto (TLS na 8883, G-TENANT / ADR-004).
 # Saída: infra/mqtt/secrets/tls/ (ignorado pelo git). Uso local e em CI; não é a CA de produção.
-# A chave do broker sai com 644 para o usuário do container ler o bind mount; o diretório secrets/ continua 700.
+# O bind mount é resolvido pelo daemon, mas o processo do Mosquitto roda como outro usuário dentro do
+# container: o diretório tls/ precisa de 755 (x para atravessar) e a chave do broker de 644 (r).
+# Com tls/ em 700 o broker falha com "Unable to load CA certificates ... Permission denied".
+# O diretório secrets/ continua 700.
 set -euo pipefail
 
 dir="$(cd "$(dirname "$0")" && pwd)"
 secrets="$dir/secrets"
 out="$secrets/tls"
 mkdir -p "$out"
-chmod 700 "$secrets" "$out"
+chmod 700 "$secrets"
+chmod 755 "$out"
 
 ext="$(mktemp)"
 trap 'rm -f "$ext"' EXIT
