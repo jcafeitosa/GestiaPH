@@ -1,0 +1,114 @@
+---
+title: Registro consolidado de decisões D-n (CPO)
+status: vigente
+locale: pt-BR
+date: 2026-12-10
+owner: CPO (thread "Liderar produto como CPO")
+fontes:
+  - docs/programa/fila-decisoes-2026-12-10.tsv (586 D-n pendentes)
+  - docs/programa/decisoes-ceo-2026-12-10.tsv (562 linhas com classe, evidência e confiança)
+---
+
+# Registro consolidado de decisões D-n
+
+Este arquivo é o registro único das decisões `D-n` das specs de módulos. Ele não substitui as tabelas `D-n` de cada spec. Ele consolida, audita e aponta o que precisa de olhar do CEO. Atualizar quando uma frente fechar decisões ou quando o CEO revogar alguma.
+
+## Resumo
+
+- **Fila total: 586 `D-n` pendentes** em `docs/programa/fila-decisoes-2026-12-10.tsv`. Dono na fila: 213 `ceo`, 206 `ceo+`, 120 `asesor`, 47 `outros`.
+- **Registro com classe: 562 linhas.** 400 `decidida` (71 %), 162 ainda abertas: 76 `pendente-asesor`, 41 `pendente-ceo-sem-evidencia`, 26 `pendente-contador`, 19 `pendente-externo`.
+- **24 `D-n` da fila sem linha no registro:** M1 (D-1 a D-6), M2 (D-1, D-2, D-4, D-7), M7 (D-1 a D-5, D-8), M43 (D-1, D-3, D-7), M44 (D-1, D-3, D-4, D-6, D-7). O registro está incompleto nesses módulos.
+- **Confiança:** 290 `alta`, 255 `media`, 17 `baixa`. As 17 `baixa` estão na seção "Para o CEO".
+- **Marcação ainda não aplicada:** nenhum arquivo em `docs/` traz a marca `[DECIDIDO-CEO 2026-12-10, revogável]`. A regra do CEO (adotar a recomendação da spec com essa marca) não foi materializada nas specs. Cada frente deve aplicá-la ao fechar um `D-n`.
+- **Decisões de alto impacto já fechadas:** 82 `decidida` nos temas `dinero-fiscal-dian` (57) e `ley-1581-retencion-auditoria` (25). Na revisão de 2026-12-10, as 25 de Ley 1581 são minimizações (biometria desligada, sem scoring, sem gravação), não prazos de retenção. Os prazos de retenção seguem `pendente-asesor`. Detalhe e erros achados em [revisão CPO](../revisao/2026-12-10-cpo.md).
+- **Jurídico sem dono humano:** não há asesor jurídico no projeto. As 76 `pendente-asesor` e as 19 `pendente-externo` devem ser resolvidas por pesquisa em fontes oficiais colombianas, com o agente `legal-co`, marcadas `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
+- **Contabilidade sem dono:** as 26 `pendente-contador` (22 delas em fiscal/DIAN) não têm responsável nomeado. Precisam de uma frente de CFO ou contador (ver "Time" abaixo).
+
+## Por tema
+
+| Tema | Total | decidida | pendente-asesor | pendente-contador | pendente-externo | pendente-ceo-sem-evidencia |
+|---|---:|---:|---:|---:|---:|---:|
+| producto-alcance-ux | 93 | 82 | 8 | 0 | 0 | 3 |
+| dinero-fiscal-dian | 84 | 57 | 0 | 22 | 2 | 3 |
+| arquitectura-tecnica | 77 | 61 | 0 | 0 | 6 | 10 |
+| ley-1581-retencion-auditoria | 58 | 25 | 29 | 0 | 0 | 4 |
+| otro | 52 | 38 | 9 | 0 | 0 | 5 |
+| marketplace-comercial | 42 | 26 | 4 | 0 | 2 | 10 |
+| legal-asamblea-firma | 39 | 26 | 13 | 0 | 0 | 0 |
+| papeis-rbac | 34 | 31 | 0 | 0 | 1 | 2 |
+| ia-agentes | 28 | 24 | 1 | 0 | 0 | 3 |
+| rh-laboral | 19 | 10 | 5 | 4 | 0 | 0 |
+| comunicaciones-notificaciones | 19 | 9 | 6 | 0 | 3 | 1 |
+| hardware-iot | 17 | 11 | 1 | 0 | 5 | 0 |
+
+Os totais conferem: 562 linhas, 400 `decidida`, 76/26/19/41 nas classes pendentes.
+
+## Pendentes por módulo (classe `pendente-ceo-sem-evidencia`: precisa de decisão do CEO)
+
+| Módulo | D-n |
+|---|---|
+| M52 | D-14, D-17, D-21, D-22, D-23 |
+| M53 | D-KB-4, D-KB-5, D-10, D-17 |
+| M30 | D-7, D-8, D-9 |
+| M14 | D-7, D-11 |
+| M27 | D-3, D-4 |
+| M29 | D-5, D-12 |
+| M23 | D-3, D-10 |
+| M38 | D-5, D-10 |
+| M40 | D-1, D-4 |
+| M13, M15, M19, M20, M21, M22, M25, M28, M34, M37, M42, M45, M48, M49, M51, M4, M5 | um `D-n` cada um |
+
+Os `pendente-contador` estão concentrados em M13 (3), M49 (3), M32 (2), M45 (2), M48 (2), M51 (2) e M52 (1). Os `pendente-asesor` estão concentrados em M52, M53, M51, M3 e M31.
+
+## Para o CEO
+
+Itens que pedem decisão humana. Ordenados por impacto. Cada item é uma recomendação, não uma decisão tomada aqui.
+
+1. **Aplicar a regra de recomendação ou não.** Os 41 `pendente-ceo-sem-evidencia` podem seguir a recomendação da spec com a marca `[DECIDIDO-CEO 2026-12-10, revogável]`, como o CEO já determinou. Recomendação do CPO: aplicar, exceto nos itens da lista abaixo, que têm evidência fraca.
+2. **Itens de confiança baixa (17) que não devem seguir a regra às cegas:**
+   - M4 D-10: dono único do gate G-MOBILE-STORE. Ação externa (contas de loja).
+   - M14 D-11: p95 de 800 ms e disponibilidade de 99,5 % sem medição nem staging.
+   - M34 D-8: limite de 1 exportação por tenant por hora, sem dado de uso.
+   - M29 D-5 e D-12: destino da comissão. Depende de modelo comercial e de resposta jurídica sobre a Ley 675.
+   - M45 D-4: titular da conta bancária do fundo.
+   - M50 D-M50-1: órgão que aprova o contrato (questão jurídica).
+   - M5 D-14: prazo de resposta a direitos do titular (questão jurídica).
+   - M22 D-7: restrição do ZIP ao expediente.
+   - M53 D-KB-4 e D-KB-5: técnica de anonimização e atraso de 90 dias. Pedem análise do CTO e fonte de risco de reidentificação.
+   - M27 D-3: limite por categoria sem fonte de mercado.
+   - M38 D-10: iframe do Gmail depende de verificar X-Frame-Options. Enquanto isso, só integração por API.
+   - M32 D-5 e M29 D-2 estão `decidida` e são coerentes com outros módulos. Não exigem ação.
+3. **Decisões fiscais já fechadas (57) e unidade monetária.** Há contradição P0 na unidade do dinheiro (M14 D-5 contra M8/M9). Ver P0 em [revisão CPO](../revisao/2026-12-10-cpo.md) antes de liberar M13, M8 e M9.
+4. **Desbalanceamento de dono.** 419 dos 586 itens estão com `ceo` ou `ceo+`. Sugestão: delegar o `ceo` ao dono de tema (CPO para produto e UX, CTO para arquitetura, CISO para segurança e RLS, CFO para fiscal) e manter no CEO só o que é decisão de negócio.
+5. **Completar o registro.** Autorizar que o CPO inclua as 24 linhas faltantes (M1, M2, M7, M43, M44) com a recomendação da spec, marcadas como `decidida` (classe `inferida-spec`).
+
+## Time: quem falta
+
+Threads ativas verificadas em 2026-12-10 18:32Z: CTO, CMO, CISO, e as frentes F2 (acesso e convivência), F3 (financeiro e cartera), F4 (governo e assembleias), F5 (fornecedores e marketplace), F6 (comunicações e IA), F7 (documentos, dados e compliance), F8 (pessoal e operação).
+
+- **Duplicada:** "Desenvolver governo e assembleias" aparece em duas sessões (F4). O CEO precisa fechar uma das duas para evitar dois PRs no mesmo módulo.
+- **Falta CFO ou contador** (26 `pendente-contador`, 22 em DIAN/fiscal, sem dono).
+- **Falta jurídico** (76 `pendente-asesor` e 19 `pendente-externo`). Sem asesor no projeto, precisa de uma thread "Liderar jurídico" que rode `legal-co` e registre `[RESOLVIDO-PROVISÓRIO]`.
+- **Não é thread, é agente:** QA, arquitetura, segurança RLS, UX shadcn, dados e crítico já existem em `.claude/agents/`. Não precisam de thread própria.
+- **Opcional:** COO para operação de portaria e M52 (39 `D-n`, o maior módulo). Hoje cai em F8 e no `ceo`.
+
+## Próximos passos (CPO)
+
+1. Mesclar este registro e atualizar `docs/index.md`.
+2. Enviar ao CEO o item 1 a 5 acima, em resumo curto para brainstorm.
+3. Pedir ao coordenador a criação das threads de CFO e jurídico e o fechamento da duplicata de F4.
+4. Após cada PR de frente, conferir se a marca `[DECIDIDO-CEO]` foi aplicada e atualizar este registro.
+
+## Decisões do CEO de 2026-12-10 (pós-revisão) [DECIDIDO-CEO 2026-12-10, revogável]
+
+1. **Dinheiro** sempre em unidade menor inteira (`bigint`, centavos de COP, `amount_minor`). Reverte M14 D-5 e M13 D-4. M45 e M43 migram de `numeric`. Dono: CFO e frentes.
+2. **PII fora do payload do `event_store`:** o evento leva só referência; a PII vai para tabela própria com crypto-shredding por titular. CISO e CTO implementam antes de qualquer dado real.
+3. **Purga do `retention.ts`** desligada por feature flag até a revisão jurídica do Julio. O código pode existir.
+4. **Receita da plataforma** (ads, destaque, comissão) emitida pela GestiaPH, com NIT e conta Wompi próprios, separada da copropiedad por split de pagamento. CFO detalha. A assinatura do contrato Wompi é com o Julio.
+5. **G-TENANT** conta como cumprido depois do P0-1 do SRE (superusuário no `.env.example`). CTO alinha as specs.
+6. **Regra da recomendação aplicada** a todos os 41 `pendente-ceo-sem-evidencia`. Em 29 a recomendação é a da spec. Os 12 de confiança baixa foram aprovados pelo CEO com a recomendação do CPO: M4 D-10 (CTO dono técnico, contas de loja em nome do Julio, vira pedido a ele quando necessárias); M14 D-11 (metas provisórias até medir em staging); M34 D-8 (configurável por plano, padrão 1 por hora); M29 D-5 (comissão é receita da GestiaPH, sujeita à Ley 675); M29 D-12 (exigir documento do DB-B); M45 D-4 (conta do fundo da copropiedad, CFO valida); M5 D-14 (JSON e CSV, prazo conforme o jurídico); M22 D-7 (ZIP só do expediente); M53 D-KB-4 (supressão de cauda, CTO confirma); M53 D-KB-5 (90 dias provisório, CISO analisa); M27 D-3 (3 ativos, hipótese de GTM); M38 D-10 (só API). No TSV a classe passa a `decidida-ceo-spec` com a marca. As frentes espelham a marca nas specs ao fechar cada D-n.
+
+## Donos de módulo (nota do CTO, 2026-12-10)
+
+- **M53 Anti-fraude:** frente F7 (documentos, dados e compliance), migração 0077. A avaliação preventiva é feita por agente de IA (`AiRun` do M42 sobre o `LlmProvider` do M19) que só retém e é fail-closed (M53 RN-28, RN-29, D-19, D-20) `[DECIDIDO-CEO 2026-12-10, revogável]`.
+- **M36 Aprobaciones y firma:** frente F4 (governo e assembleias). Dona do motor de votação para onde vão os atos retidos (M36 RN-12, D-11), com o evento de retorno `governance.approval.completed.v1`.
