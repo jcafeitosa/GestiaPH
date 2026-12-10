@@ -33,8 +33,8 @@ CREATE TABLE "insurance_claim_payment" (
 	"amount_minor" bigint NOT NULL,
 	"cumulative_minor" bigint NOT NULL,
 	"created_by" text NOT NULL,
-	"idempotency_key" text,
-	"request_hash" char(64),
+	"idempotency_key" text NOT NULL,
+	"request_hash" char(64) NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "insurance_claim_payment_amount_check" CHECK ("insurance_claim_payment"."amount_minor" > 0),
 	CONSTRAINT "insurance_claim_payment_cumulative_check" CHECK ("insurance_claim_payment"."cumulative_minor" >= "insurance_claim_payment"."amount_minor")
@@ -57,8 +57,8 @@ CREATE TABLE "insurance_claim" (
 	"payee_kind" text,
 	"payee_ref" text,
 	"created_by" text NOT NULL,
-	"idempotency_key" text,
-	"request_hash" char(64),
+	"idempotency_key" text NOT NULL,
+	"request_hash" char(64) NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "insurance_claim_id_coproperty_unique" UNIQUE("id","coproperty_id"),
@@ -67,6 +67,7 @@ CREATE TABLE "insurance_claim" (
 	CONSTRAINT "insurance_claim_status_check" CHECK ("insurance_claim"."insurer_status" in ('reported','under_review','approved','partially_paid','paid','rejected','closed')),
 	CONSTRAINT "insurance_claim_paid_status_check" CHECK ("insurance_claim"."insurer_status" <> 'paid' or ("insurance_claim"."amount_paid_minor" is not null and "insurance_claim"."amount_paid_minor" = "insurance_claim"."amount_claimed_minor")),
 	CONSTRAINT "insurance_claim_payee_kind_check" CHECK ("insurance_claim"."payee_kind" is null or "insurance_claim"."payee_kind" in ('copropiedad', 'proveedor', 'tercero')),
+	CONSTRAINT "insurance_claim_payee_before_payment_check" CHECK ("insurance_claim"."amount_paid_minor" is null or "insurance_claim"."payee_kind" is not null),
 	CONSTRAINT "insurance_claim_payee_ref_check" CHECK ("insurance_claim"."payee_ref" is null or char_length("insurance_claim"."payee_ref") between 1 and 64),
 	CONSTRAINT "insurance_claim_description_check" CHECK (char_length(btrim("insurance_claim"."description")) between 1 and 2000),
 	CONSTRAINT "insurance_claim_number_check" CHECK ("insurance_claim"."insurer_claim_number" is null or char_length("insurance_claim"."insurer_claim_number") between 1 and 60)
@@ -91,8 +92,8 @@ CREATE TABLE "insurance_policy" (
 	"cancelled_on" date,
 	"expiry_notified_at" timestamp with time zone,
 	"created_by" text NOT NULL,
-	"idempotency_key" text,
-	"request_hash" char(64),
+	"idempotency_key" text NOT NULL,
+	"request_hash" char(64) NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "insurance_policy_id_coproperty_unique" UNIQUE("id","coproperty_id"),
@@ -177,11 +178,11 @@ ALTER TABLE "insurance_policy_alert" ADD CONSTRAINT "insurance_policy_alert_poli
 ALTER TABLE "insurance_policy_asset" ADD CONSTRAINT "insurance_policy_asset_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "insurance_policy_asset" ADD CONSTRAINT "insurance_policy_asset_policy_fk" FOREIGN KEY ("policy_id","coproperty_id") REFERENCES "public"."insurance_policy"("id","coproperty_id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "insurance_risk_item" ADD CONSTRAINT "insurance_risk_item_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-CREATE UNIQUE INDEX "insurance_claim_payment_idempotency_unique" ON "insurance_claim_payment" USING btree ("coproperty_id","idempotency_key") WHERE "insurance_claim_payment"."idempotency_key" is not null;--> statement-breakpoint
+CREATE UNIQUE INDEX "insurance_claim_payment_idempotency_unique" ON "insurance_claim_payment" USING btree ("coproperty_id","idempotency_key");--> statement-breakpoint
 CREATE INDEX "insurance_claim_policy_idx" ON "insurance_claim" USING btree ("coproperty_id","policy_id","occurred_on","id");--> statement-breakpoint
-CREATE UNIQUE INDEX "insurance_claim_idempotency_unique" ON "insurance_claim" USING btree ("coproperty_id","idempotency_key") WHERE "insurance_claim"."idempotency_key" is not null;--> statement-breakpoint
+CREATE UNIQUE INDEX "insurance_claim_idempotency_unique" ON "insurance_claim" USING btree ("coproperty_id","idempotency_key");--> statement-breakpoint
 CREATE INDEX "insurance_policy_end_idx" ON "insurance_policy" USING btree ("coproperty_id","end_date","id");--> statement-breakpoint
-CREATE UNIQUE INDEX "insurance_policy_idempotency_unique" ON "insurance_policy" USING btree ("coproperty_id","idempotency_key") WHERE "insurance_policy"."idempotency_key" is not null;--> statement-breakpoint
+CREATE UNIQUE INDEX "insurance_policy_idempotency_unique" ON "insurance_policy" USING btree ("coproperty_id","idempotency_key");--> statement-breakpoint
 CREATE INDEX "insurance_policy_asset_asset_idx" ON "insurance_policy_asset" USING btree ("coproperty_id","asset_id");--> statement-breakpoint
 CREATE INDEX "insurance_risk_item_review_idx" ON "insurance_risk_item" USING btree ("coproperty_id","review_due_on","id");--> statement-breakpoint
 CREATE POLICY "insurance_approval_use_tenant_isolation" ON "insurance_approval_use" AS PERMISSIVE FOR ALL TO public USING ("insurance_approval_use"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("insurance_approval_use"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint

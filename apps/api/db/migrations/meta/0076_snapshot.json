@@ -1,5 +1,5 @@
 {
-  "id": "e1395cef-ee2a-4862-8061-b1a8c391a2bc",
+  "id": "c6dc28f4-3233-4fd4-abfd-2342db51967b",
   "prevId": "33ccd8ef-79e8-4919-b3e2-1ac6878152d2",
   "version": "7",
   "dialect": "postgresql",
@@ -3041,13 +3041,13 @@
           "name": "idempotency_key",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "request_hash": {
           "name": "request_hash",
           "type": "char(64)",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "created_at": {
           "name": "created_at",
@@ -3075,7 +3075,6 @@
             }
           ],
           "isUnique": true,
-          "where": "\"insurance_claim_payment\".\"idempotency_key\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -3237,13 +3236,13 @@
           "name": "idempotency_key",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "request_hash": {
           "name": "request_hash",
           "type": "char(64)",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "created_at": {
           "name": "created_at",
@@ -3311,7 +3310,6 @@
             }
           ],
           "isUnique": true,
-          "where": "\"insurance_claim\".\"idempotency_key\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -3405,6 +3403,10 @@
         "insurance_claim_payee_kind_check": {
           "name": "insurance_claim_payee_kind_check",
           "value": "\"insurance_claim\".\"payee_kind\" is null or \"insurance_claim\".\"payee_kind\" in ('copropiedad', 'proveedor', 'tercero')"
+        },
+        "insurance_claim_payee_before_payment_check": {
+          "name": "insurance_claim_payee_before_payment_check",
+          "value": "\"insurance_claim\".\"amount_paid_minor\" is null or \"insurance_claim\".\"payee_kind\" is not null"
         },
         "insurance_claim_payee_ref_check": {
           "name": "insurance_claim_payee_ref_check",
@@ -3533,13 +3535,13 @@
           "name": "idempotency_key",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "request_hash": {
           "name": "request_hash",
           "type": "char(64)",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "created_at": {
           "name": "created_at",
@@ -3601,7 +3603,6 @@
             }
           ],
           "isUnique": true,
-          "where": "\"insurance_policy\".\"idempotency_key\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
