@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
+import { enterOwnerTenantScope } from "../../tenant/rls.ts";
 import { coproperties, managementCompanies, platformRoleGrants, user } from "../../db/schema.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
@@ -72,10 +73,14 @@ describe.skipIf(!enabled)("L0 roles and support read (Postgres)", () => {
   });
 
   test("an active support session lets the operator read the coproperty's tenant rows", async () => {
-    await db.execute(sql`
-      insert into platform_support_session (operator_user_id, coproperty_id, reason, started_at, expires_at)
-      values (${operatorId}, ${coId}, 'Revisión de soporte para prueba L0', now(), now() + interval '1 hour')
-    `);
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
+      await enterOwnerTenantScope(tx, coId);
+      await tx.execute(sql`
+        insert into platform_support_session (operator_user_id, coproperty_id, reason, started_at, expires_at)
+        values (${operatorId}, ${coId}, 'Revisión de soporte para prueba L0', now(), now() + interval '1 hour')
+      `);
+    });
     const count = await db.transaction(async (tx) => {
       await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
       await tx.execute(sql`set local role gestiaph_app`);
