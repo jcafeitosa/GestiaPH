@@ -98,7 +98,8 @@ services:
     image: livekit/livekit-server:v1.13.11
     command: ["--config", "/etc/livekit/livekit.yaml"]
     environment:
-      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:?set LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET}"
+      # Empty keys make the server refuse to start, so an unset dev key fails loudly at `up`, not at config parse (CI config check).
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-}: ${LIVEKIT_API_SECRET:-}"
     volumes:
       - ./infra/livekit/livekit.yaml:/etc/livekit/livekit.yaml:ro
     ports:
