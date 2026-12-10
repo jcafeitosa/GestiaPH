@@ -1,0 +1,587 @@
+modulo	D-id	decisao	donos	tema	gate	grupo_dono
+M1	D-1	Estado canónico de G-TENANT para liberar M1-1 e M1-5	CEO	arquitectura-tecnica	G-TENANT	ceo
+M1	D-2	Corrigir gate jurídico de coeficiente, pois G-LEGAL-OPS não cobre coeficientes	asesor	legal-asamblea-firma	G-LEGAL-OPS	asesor
+M1	D-3	Tolerância de soma de coeficientes e tratamento de coeficiente zero	asesor	legal-asamblea-firma	-	asesor
+M1	D-4	Versionamento de coeficiente com vigência entra em E0 ou depois	CEO	producto-alcance-ux	-	ceo
+M1	D-5	Nome do produto homônimo "Directorio" frente ao M28	CEO	producto-alcance-ux	-	ceo
+M1	D-6	Quem pode exportar o directorio e com qual auditoria	CEO	ley-1581-retencion-auditoria	-	ceo
+M2	D-1	Estado canónico de G-TENANT (en progreso versus abierto)	CEO	arquitectura-tecnica	G-TENANT	ceo
+M2	D-2	Incluir ou não MFA/2FA no escopo de M2	CEO+CTO	papeis-rbac	-	ceo+
+M2	D-4	Roles de plataforma: superadmin, platform_operator ou support/finance/compliance	CEO+CPO	papeis-rbac	G-PLATFORM-ADMIN	ceo+
+M2	D-7	SSO corporativo (SAML/OIDC) para administradoras e consejos: dentro ou fora	CEO	papeis-rbac	-	ceo
+M3	D-1	Prazo de registro de visitante: até 3 min ou menos de 2 min walk-in	CEO+COO	producto-alcance-ux	-	ceo+
+M3	D-10	Data do ADR-004 posterior à data de revisão (metadado)	CEO	arquitectura-tecnica	-	ceo
+M3	D-11	Matriz OEM marca ZKTeco e Hikvision como certificado sem lab	CEO+Integraciones	hardware-iot	G-HW-OEM	ceo+
+M3	D-12	Proibir bloqueio de visitante por mora até existir ADR de Legal	asesor	dinero-fiscal-dian	-	asesor
+M3	D-13	Lista negra de visitantes sem texto jurídico	asesor	ley-1581-retencion-auditoria	-	asesor
+M3	D-14	Chave de idempotência da escrita de acesso: client_event_id ou Idempotency-Key	CEO	arquitectura-tecnica	-	ceo
+M3	D-16	Placas de veículo em visita: incluir ou manter fora do escopo	CEO+asesor	ley-1581-retencion-auditoria	-	asesor
+M3	D-17	OEM Dahua, HID e Suprema: entram ou não no GA E2	CEO+Integraciones	hardware-iot	G-HW-OEM	ceo+
+M3	D-2	Latência evento para UI: 3 s p95 ou 5 s, sem medição de lab	CEO+CTO	hardware-iot	G-HW-OEM	ceo+
+M3	D-3	Tópico MQTT de portería: porteria/{gate_id} ou access/{device_id}	CEO+CTO	hardware-iot	-	ceo+
+M3	D-4	Numeração M25/M26 do plano de integrações versus catálogo	CEO	otro	-	ceo
+M3	D-5	Forma do app de portería: App Campo nativa ou PWA Campo	CEO+CPO	producto-alcance-ux	-	ceo+
+M3	D-6	Biometria de visitante: desligada ou modo solo registro manual	CEO+asesor	ley-1581-retencion-auditoria	G-DPA-BIO	asesor
+M3	D-7	Retenção de documento, foto e metadados de visitante	asesor	ley-1581-retencion-auditoria	-	asesor
+M3	D-8	SLA de bloqueio de portería: 4 h (contrato) ou 30 min (runbook)	CEO+COO	producto-alcance-ux	-	ceo+
+M3	D-9	Estado divergente de G-DPA-BIO entre seções do Crítico	CEO	ley-1581-retencion-auditoria	G-DPA-BIO	ceo
+M4	D-1	Superfície de campo: App Campo nativa ou PWA Campo	CEO+CPO	producto-alcance-ux	G-MOBILE-STORE	ceo+
+M4	D-10	Dono conflitante do gate de App Campo nativa (CPO ou CTO)	CEO	arquitectura-tecnica	G-MOBILE-STORE	ceo
+M4	D-13	OCR de guías com confirmação humana: fase 2 ou fora do escopo	CEO+CPO	ia-agentes	-	ceo+
+M4	D-14	Integração com transportadoras e tracking externo: sem promessa	CEO+CMO	otro	-	ceo+
+M4	D-15	Faturação logística e retenção aduaneira: fora do escopo sem dono	CEO+CFO	dinero-fiscal-dian	-	ceo+
+M4	D-2	Fonte canónica de paquetes: retirar o duplicado modulo-paqueteria.md	CEO+CTO	otro	-	ceo+
+M4	D-3	Prazo de devolução de paquete por vencimento ou rechazo	CEO+asesor	producto-alcance-ux	-	asesor
+M4	D-7	Retenção de registros e fotos de paquetes	asesor	ley-1581-retencion-auditoria	-	asesor
+M4	D-8	Foto do paquete: não persistir até aprovação de G-DPA-BIO	CEO+Legal	ley-1581-retencion-auditoria	G-DPA-BIO	ceo+
+M4	D-9	Canal WhatsApp para avisos de paquete antes de G-OPS e opt-in	CEO+COO	comunicaciones-notificaciones	G-OPS	ceo+
+M5	D-1	PQRS-DEN: só M25 ou M25 mais cópia do radicado em M5	CEO+CPO	producto-alcance-ux	-	ceo+
+M5	D-10	Tipo de PQRS desconhecido: fallback PQRS-PET ou erro 422	CEO+CPO	producto-alcance-ux	-	ceo+
+M5	D-12	Resposta de fundo sempre humana; agente só classifica e roteia	CEO	ia-agentes	G-AGENT-OPS	ceo
+M5	D-13	Notificação ao consejo quando o tipo exige e campo público M32	CEO+asesor	producto-alcance-ux	-	asesor
+M5	D-14	Anexos, portabilidade e exportação self-service: formato e prazo	CEO+operación	ley-1581-retencion-auditoria	G-OPS	ceo+
+M5	D-2	Assunto de manutenção: vai a M11 sem radicado M5 ou mantém M5	CEO+CPO	producto-alcance-ux	-	ceo+
+M5	D-3	PQRS-ACC e PQRS-PAG: enlace a M3/M4 e M8/M9 ou só M5	CEO+CPO	producto-alcance-ux	-	ceo+
+M5	D-4	Residente vê só as próprias PQRS ou todas da copropiedad	CEO+asesor	ley-1581-retencion-auditoria	-	asesor
+M5	D-5	Plazos de resposta por tipo (15, 30, 10, 5, 20 días) e base legal	asesor	otro	G-LEGAL-PQRS	asesor
+M5	D-6	Estado de G-LEGAL-PQRS e épica de GA (E1 ou E2)	CEO	otro	G-LEGAL-PQRS	ceo
+M6	D-1	Status do ADR-020: proposed no frontmatter ou accepted no texto	CEO	arquitectura-tecnica	G-COMMS-PLATFORM	ceo
+M6	D-2	Horário da Ley 2300 também para avisos operativos e de crise	asesor	comunicaciones-notificaciones	G-LEGAL-COMMS-HORARIO	asesor
+M6	D-3	emergency_override versus crisis: quem fura opt-out e em qual categoria	CEO	comunicaciones-notificaciones	-	ceo
+M6	D-4	SMS fallback no urgente sem provedor de SMS escolhido	CEO	comunicaciones-notificaciones	G-COMMS-EMAIL-SMS	ceo
+M6	D-5	Retenção: histórico de 12 meses versus 60 dias sem base legal	asesor	ley-1581-retencion-auditoria	G-COMMS-RETENCION	asesor
+M6	D-6	Runtime Bun 1.4.5 ou Node >=20 para Baileys, por serviço	CEO	arquitectura-tecnica	G-NATS-BUN	ceo
+M6	D-7	Canal WhatsApp: Baileys (ADR-010) ou BSP/Cloud API	CEO	comunicaciones-notificaciones	-	ceo
+M6	D-8	Quem coleta e responde pelo opt-in de WhatsApp	asesor	comunicaciones-notificaciones	-	asesor
+M6	D-9	Identidade dos IDs de M6 repetidos no catálogo e conflito de M21/M24	CEO	otro	-	ceo
+M7	D-1	Cobrança de depósito ou multa de reserva entra em M8 e com qual regra	CEO+CFO	dinero-fiscal-dian	G-PAY; G-FISC	ceo+
+M7	D-2	Limite de 2 reservas ativas por unidad, sem fonte legal	CEO	producto-alcance-ux	-	ceo
+M7	D-3	Quais zonas exigem aprovação manual (zona sensível)	CEO	producto-alcance-ux	-	ceo
+M7	D-4	Duração máxima de 4 h para BBQ e salón	CEO	producto-alcance-ux	-	ceo
+M7	D-5	Reconciliar o "Completo" de modulo-reservas.md com o fixture	CEO	otro	-	ceo
+M7	D-8	App residente nativa, marketplace e sync com calendários externos	CEO	producto-alcance-ux	-	ceo
+M8	D-1	Ordem de aplicação de pagos: antiguidade ou mora→vigente→extraordinária	CEO+contador	dinero-fiscal-dian	-	ceo+
+M8	D-10	Scoring externo: entra no sistema ou fica fora	CEO+asesor	ley-1581-retencion-auditoria	-	asesor
+M8	D-11	Reporte a centrales de riesgo: entra no sistema ou fica fora	CEO+asesor	ley-1581-retencion-auditoria	-	asesor
+M8	D-2	Faixas de mora: 31 dias como mora ou faixas 1–30/31–60/61–90 do dashboard	CEO+asesor	dinero-fiscal-dian	-	asesor
+M9	D-1	Entidade de entrada de M8: payment_intents ou payment_settlements	CEO+CTO	arquitectura-tecnica	-	ceo+
+M9	D-10	Métodos Nequi e Bancolombia dentro do M9 ou não	CEO+CPO	producto-alcance-ux	-	ceo+
+M9	D-11	Pagamento parcial de cargos dentro do M9 (monto ≤ saldo)	CEO+CTO	dinero-fiscal-dian	-	ceo+
+M9	D-12	Pagamentos salientes fora do sistema	CEO	dinero-fiscal-dian	G-BANK-MCP	ceo
+M9	D-13	Reembolsos automáticos fora do sistema e responsabilidade por chargeback	CEO+asesor	dinero-fiscal-dian	-	asesor
+M9	D-14	Bre-B fora de escopo até haver evidência de API Wompi	CEO+CTO	dinero-fiscal-dian	-	ceo+
+M9	D-2	Titular do Wompi: NIT da copropiedade ou conta da administradora	CEO+CFO	dinero-fiscal-dian	-	ceo+
+M9	D-3	Persistir webhook antes de 200 e corrigir default de WOMPI_ENV	CEO+CTO	arquitectura-tecnica	-	ceo+
+M9	D-4	Casing do status interno: minúsculas ou maiúsculas do ADR-002	CEO+CTO	arquitectura-tecnica	-	ceo+
+M9	D-5	Nome da interface de pagamento e da tabela de idempotência do consumidor	CEO+CTO	arquitectura-tecnica	-	ceo+
+M9	D-6	Apple Pay e Google Pay na fase 1 ou condicionados à certificação PSP	CEO+CPO+CTO	producto-alcance-ux	-	ceo+
+M9	D-7	checkout-signature: assinar apenas intents criados pela API	CEO+CTO	arquitectura-tecnica	-	ceo+
+M9	D-8	Estado canônico de G-PAY: critérios e status do gate	CEO+CFO	dinero-fiscal-dian	G-PAY	ceo+
+M9	D-9	Nome do evento de saída: payment.intent.approved ou payment.settled	CEO+CTO	arquitectura-tecnica	-	ceo+
+M10	D-10	Ordem P1/P2/P3 e M10 fora da demo inicial	CEO	producto-alcance-ux	-	ceo
+M10	D-11	Validade legal de assembleia, acta ou voto	asesor	legal-asamblea-firma	-	asesor
+M10	D-12	Transmissão de vídeo e sala virtual própria	CEO	producto-alcance-ux	-	ceo
+M10	D-13	Votação informal e pesquisa fora da assembleia (M17)	CEO	producto-alcance-ux	-	ceo
+M10	D-15	Cobrança de multa de assembleia (M8/M9)	CEO	dinero-fiscal-dian	-	ceo
+M10	D-16	Hardware de presença física (M12)	CEO+CTO	hardware-iot	-	ceo+
+M10	D-17	Jurisdições além de CO: pacote de país ou só dado	CEO	producto-alcance-ux	-	ceo
+M10	D-2	Snapshot do coeficiente: na convocatoria ou no voto	CEO+asesor	legal-asamblea-firma	-	asesor
+M10	D-3	Quem vota: copropietario habilitado ou consejo	CEO	legal-asamblea-firma	-	ceo
+M10	D-4	Vigência dos Decretos 398/579 e prazo de retenção de voto e acta	asesor	legal-asamblea-firma	-	asesor
+M10	D-5	Publicar voto individual ou PII em acta	CEO+asesor	ley-1581-retencion-auditoria	-	asesor
+M10	D-6	Natureza e valor do prazo de 48 h de revisão do consejo	asesor	legal-asamblea-firma	-	asesor
+M11	D-10	App Campo nativa fora; PWA Campo como decisão provisória	CEO	producto-alcance-ux	-	ceo
+M11	D-11	Custo, compras, faturas e pagamentos fora do M11	CEO+CFO	dinero-fiscal-dian	-	ceo+
+M11	D-12	Calendário preventivo e bloqueio do M7 por OT fora do M11	CEO+CPO	producto-alcance-ux	-	ceo+
+M11	D-13	Cálculo de cumprimento legal dos prazos PQRS	asesor	otro	-	asesor
+M11	D-2	Tarefa e ordem de trabalho: entidades separadas ou uma só	CEO	arquitectura-tecnica	-	ceo
+M11	D-6	SLA de emergência de 2 h como parâmetro operacional	CEO	producto-alcance-ux	-	ceo
+M11	D-7	Debounce de 15 min para eventos MQTT antes de criar OT	CEO+COO	hardware-iot	G-OPS-02	ceo+
+M11	D-8	Fornecedor acessa o app com alcance limitado	CEO	papeis-rbac	-	ceo
+M11	D-9	MQTT, hardware de portaria e fechaduras fora do M11	CEO+CTO	hardware-iot	G-HW-OEM	ceo+
+M12	D-10	Citação de G-OPS-02 sem registro no gate crítico	Crítico	otro	-	outros
+M12	D-11	Idempotency-Key obrigatória na abertura remota	CTO	arquitectura-tecnica	-	outros
+M12	D-12	Evento iot.broker.down ausente nos tópicos de integração	CTO	hardware-iot	-	outros
+M12	D-13	QoS MQTT por tópico (propuesta QoS 1)	CTO	hardware-iot	-	outros
+M12	D-15	OEM não certificados (Dahua, HID, Suprema) fora do M12	CEO+CTO	hardware-iot	-	ceo+
+M12	D-16	Relógio de assistência biométrico fora do M12 (M39)	CEO+CHRO	rh-laboral	-	ceo+
+M12	D-17	Intercom VoIP e abertura pós-chamada fora do M12 (M15)	CEO	comunicaciones-notificaciones	-	ceo
+M12	D-18	QR/NFC de rondas fora do M12 (M21)	CEO+CSO	producto-alcance-ux	-	ceo+
+M12	D-19	Faturação, cobrança e documentos fiscais fora do M12	CEO+CFO	dinero-fiscal-dian	-	ceo+
+M12	D-2	Nome canônico da credencial: access_credential ou Credential	CTO	arquitectura-tecnica	-	outros
+M12	D-20	Mudanças no ADR-001 exigem decisão do CTO	CTO	arquitectura-tecnica	-	outros
+M12	D-3	Prioridade de assistência no M12: P1 ou P2	CEO	producto-alcance-ux	-	ceo
+M12	D-4	Renumerar IDs M21–M26 duplicados no catálogo	CEO	otro	-	ceo
+M12	D-6	Corrigir metadado de data do ADR-004 (posterior ao programa)	CEO	otro	-	ceo
+M12	D-7	Política de broker multi-tenant: ADR-001 não cobre MQTT	CTO	arquitectura-tecnica	-	outros
+M12	D-8	Criar papéis supervisor_seguridad e operador de hardware	CEO	papeis-rbac	-	ceo
+M12	D-9	Biometria no acesso permanece desligada até fechar G-DPA-BIO	Legal+CPO	ley-1581-retencion-auditoria	G-DPA-BIO	outros
+M13	D-1	Modelo de país: pacote mais adaptador (D-J1)	CEO	arquitectura-tecnica	-	ceo
+M13	D-10	Certificado próprio de PT fora até reavaliação em C4+	CEO+CTO	dinero-fiscal-dian	-	ceo+
+M13	D-11	Apresentação automática à DIAN (exógena e impostos) fora do sistema	CEO+asesor	dinero-fiscal-dian	-	asesor
+M13	D-12	Assessoria tributária automática fora do sistema	asesor+CEO	dinero-fiscal-dian	-	asesor
+M13	D-13	Integração Siigo como fonte de dados (M47) fora deste spec	CEO+CMO	dinero-fiscal-dian	-	ceo+
+M13	D-14	OCR de faturas de fornecedor (M48) fora deste módulo	CEO	dinero-fiscal-dian	-	ceo
+M13	D-15	POS (OUT-6) fora do sistema	CEO	dinero-fiscal-dian	-	ceo
+M13	D-2	Nome do adaptador: FiscalDocumentProvider ou ElectronicInvoiceProvider	CTO+CEO	arquitectura-tecnica	-	ceo+
+M13	D-3	Guarda de país na suíte de contrato para pacote incompleto	CEO	arquitectura-tecnica	-	ceo
+M13	D-4	Moeda, arredondamento e formatos fiscais do pacote CO	asesor+CFO	dinero-fiscal-dian	-	asesor
+M13	D-8	Emissor de FE: NIT da copropiedade ou da administradora	asesor+CEO	dinero-fiscal-dian	-	asesor
+M13	D-9	Folha eletrônica DIAN fora do sistema (só export do M39)	CEO+CHRO	rh-laboral	-	ceo+
+M14	D-1	Prioridade do shell DB-D: escopo completo ou fase 2	CEO	producto-alcance-ux	-	ceo
+M14	D-10	Dono de /platform/observability: M37 ou M14	CEO	arquitectura-tecnica	-	ceo
+M14	D-11	Metas de desempenho (p95 800 ms) e disponibilidade (99,5 %)	CEO	arquitectura-tecnica	-	ceo
+M14	D-12	Exceções de grant por copropiedad em dashboard_widget_grant	CEO+CTO	papeis-rbac	-	ceo+
+M14	D-13	Telemetria técnica e trilha de auditoria completa ficam no M37	CEO	arquitectura-tecnica	-	ceo
+M14	D-14	Cálculo de mora e score de morosidade: M8 ou spec pós-piloto	CEO+CFO	dinero-fiscal-dian	-	ceo+
+M14	D-15	Emissão de factura electrónica e relatório fiscal fora do M14 (M13)	CEO	dinero-fiscal-dian	-	ceo
+M14	D-16	Painel de contabilidade DB-C e consolidado NIIF (M13)	CEO+CFO	dinero-fiscal-dian	-	ceo+
+M14	D-17	Exportação para BI externo e construtor livre de dashboards	CEO+CPO	producto-alcance-ux	-	ceo+
+M14	D-19	Telas DB-E e DB-F: só home e widgets listados	CEO+CPO	producto-alcance-ux	-	ceo+
+M14	D-20	Marca branca do L1 no app L3	CEO	marketplace-comercial	-	ceo
+M14	D-3	Papel de operador L0: superadmin ou platform_operator	CEO	papeis-rbac	-	ceo
+M14	D-4	Papéis L0 secundários: nomes e conjunto definitivo	CEO	papeis-rbac	-	ceo
+M14	D-5	Moeda e formato dos valores agregados nos widgets	CEO	dinero-fiscal-dian	-	ceo
+M14	D-6	Retenção dos registros de uso de widgets (24 meses por padrão)	asesor	ley-1581-retencion-auditoria	-	asesor
+M14	D-7	Backend de métricas: OpenTelemetry pendente de ADR	CEO	arquitectura-tecnica	-	ceo
+M14	D-8	Substituir dashboard-summary e definir se rotas /consejo/* entram no catálogo	CEO	arquitectura-tecnica	-	ceo
+M14	D-9	Dono do widget de saúde operativa do conjunto: M14 ou M37	CEO	arquitectura-tecnica	-	ceo
+M15	D-14	Definir guarda de país fora de CO: jurisdiction_rule e adaptador	CEO	arquitectura-tecnica	-	ceo
+M15	D-15	Confirmar PBX completa do conjunto fora do módulo	CEO	producto-alcance-ux	-	ceo
+M15	D-16	Confirmar reposição de linha PSTN do conjunto fora do módulo	CEO	comunicaciones-notificaciones	-	ceo
+M15	D-17	Confirmar gravação em massa sem consentimento fora do módulo	CEO	ley-1581-retencion-auditoria	G-DPA-REC	ceo
+M15	D-18	Confirmar citofonía a provedores externos sem política de jurisdição fora	CEO	comunicaciones-notificaciones	G-LEGAL-COMMS-HORARIO	ceo
+M15	D-19	Confirmar IA de voz substituta de humano fora do módulo	CEO	ia-agentes	G-IA	ceo
+M15	D-2	Escolher modo primário do GA: PSTN (Modo C) ou partner com app	CEO	comunicaciones-notificaciones	G-MOBILE-STORE, G-HW-OEM, G-PAY	ceo
+M15	D-20	Confirmar controle físico (M12) e cobrança (M8) fora do módulo	CEO	producto-alcance-ux	-	ceo
+M15	D-3	Decidir build ou partner para citofonía na ola 4, com shortlist	CEO	arquitectura-tecnica	-	ceo
+M15	D-4	Definir base legal e consentimento para gravação e registrar G-DPA-REC	asesor; CEO	ley-1581-retencion-auditoria	G-DPA-REC	asesor
+M15	D-6	Definir janela e tom fora de horário para chamadas operativas (Ley 2300)	asesor	comunicaciones-notificaciones	G-LEGAL-COMMS-HORARIO	asesor
+M15	D-7	Definir provedor CPaaS, tarifa por minuto em COP e cobrança ao PH	CEO; CFO; CCO	dinero-fiscal-dian	G-PAY	ceo+
+M15	D-8	Resolver numeração do ADR de voz (ADR-008 duplicado)	CEO	arquitectura-tecnica	-	ceo
+M15	D-9	Acrescentar TelephonyProvider ao catálogo de adaptadores por capacidade	CEO	arquitectura-tecnica	-	ceo
+M16	D-1	Decidir custódia dos arquivos oficiais: GestiaPH ou titularidade no Drive	CEO	ley-1581-retencion-auditoria	G-GOOGLE-WORKSPACE	ceo
+M16	D-15	Validar modelos de contrato com advogado local fora do sistema	CEO; asesor	legal-asamblea-firma	G-LEGAL-MSA	asesor
+M16	D-16	Confirmar OCR de faturas fora do módulo (M48)	CEO	producto-alcance-ux	-	ceo
+M16	D-17	Confirmar emissão de documento fiscal fora do módulo (M13/DIAN)	CEO	dinero-fiscal-dian	-	ceo
+M16	D-18	Confirmar biometria e reconhecimento facial fora do sistema	CEO	ley-1581-retencion-auditoria	-	ceo
+M16	D-2	Confirmar mapeamento de estados M36 para M16 (completado vira approved)	CEO	legal-asamblea-firma	-	ceo
+M16	D-3	Confirmar referência de outbox: ADR-005 cita ADR-002, outbox está em ADR-020	CEO	arquitectura-tecnica	ADR-020	ceo
+M16	D-5	Definir períodos de retenção por categoria (FIN, LEG, SST, GOV)	asesor	ley-1581-retencion-auditoria	-	asesor
+M16	D-6	Definir soft-delete de 30 dias e validar prazo	asesor	ley-1581-retencion-auditoria	-	asesor
+M16	D-7	Definir pacote de país para validade de firma e contrato (depende D-J1)	CEO	legal-asamblea-firma	-	ceo
+M16	D-8	Decidir se o papel legal_external (M36) entra em roles.ts	CEO	papeis-rbac	-	ceo
+M16	D-9	Confirmar taxonomia de categorias e status draft do produto	CEO	producto-alcance-ux	-	ceo
+M17	D-2	Definir modelo de voto: poll_vote da spec ou PollResponse com voter_person_id	CEO	producto-alcance-ux	-	ceo
+M17	D-3	Definir se o voto é por unidade ou por pessoa, com RBAC para consejero	CEO	papeis-rbac	-	ceo
+M17	D-4	Decidir se o voto pode ser trocado (allow_change)	CEO	producto-alcance-ux	-	ceo
+M17	D-5	Confirmar fase do módulo: P2 do catálogo ou P1 do produto	CEO	producto-alcance-ux	-	ceo
+M17	D-6	Confirmar que quórum, acta e asamblea virtual ficam fora de M17	CEO	legal-asamblea-firma	-	ceo
+M17	D-7	Confirmar que firma electrónica de resultados fica fora de M17	CEO	legal-asamblea-firma	G-LEGAL-ESIGN	ceo
+M17	D-8	Confirmar que CSAT de SAC fica fora de M17	CEO	producto-alcance-ux	-	ceo
+M17	D-9	Confirmar que pagos ou cobro ficam fora de M17	CEO	dinero-fiscal-dian	-	ceo
+M18	D-1	Definir prioridade do módulo: P1 do produto ou P2 do catálogo	CEO	producto-alcance-ux	-	ceo
+M18	D-10	Confirmar pagamento online de depósito fora deste módulo (M9)	CEO	dinero-fiscal-dian	-	ceo
+M18	D-11	Confirmar biometria e reconhecimento facial fora, off por padrão	CEO; asesor	ley-1581-retencion-auditoria	G-DPA-BIO	asesor
+M18	D-12	Confirmar apertura remota de portão fora deste módulo	CEO; CTO	hardware-iot	G-HW-OEM	ceo+
+M18	D-5	Definir valores legais de cupo, antelación, paz y salvo e retenção	asesor	ley-1581-retencion-auditoria	G-LEGAL-OPS	asesor
+M18	D-6	Confirmar depósito como registro manual, sem integração de cobrança	CEO	dinero-fiscal-dian	-	ceo
+M18	D-7	Confirmar paz y salvo automático fora deste módulo (depende de M8)	CEO	dinero-fiscal-dian	-	ceo
+M18	D-8	Confirmar firma de autorização fora deste módulo (M36)	CEO	legal-asamblea-firma	-	ceo
+M18	D-9	Confirmar comparendos só com enlace a M25 e multa só com acta	CEO; Legal	legal-asamblea-firma	G-LEGAL-OPS	ceo+
+M19	D-1	Escolher provedor de LLM para o módulo	CEO	ia-agentes	G-IA	ceo
+M19	D-11	Definir janela Ley 2300 para cobrança, lembrete e demais categorias	asesor	comunicaciones-notificaciones	G-LEGAL-COMMS-HORARIO	asesor
+M19	D-13	Definir residência de dados do provedor e armazenamento por país	asesor	ley-1581-retencion-auditoria	-	asesor
+M19	D-14	Definir recusa na aplicação sem pacote jurisdiction_rule	CEO	arquitectura-tecnica	-	ceo
+M19	D-15	Confirmar voz em GA fora deste módulo (ADR-008)	CEO	ia-agentes	-	ceo
+M19	D-16	Confirmar marketing e comunicação comercial fora deste módulo (M29)	CEO	marketplace-comercial	G-LEGAL-MKT	ceo
+M19	D-17	Confirmar runtime de agentes e orquestração fora deste módulo (M42)	CEO	ia-agentes	G-AGENT-OS	ceo
+M19	D-18	Confirmar emissão de documento fiscal fora deste módulo (DIAN)	CEO	dinero-fiscal-dian	-	ceo
+M19	D-2	Definir HITL obrigatório ou agente com ApprovalRequest por padrão	CEO	ia-agentes	G-AGENT-OPS	ceo
+M19	D-3	Definir base legal para enviar dado pessoal ao provedor de IA por país	asesor	ley-1581-retencion-auditoria	G-IA	asesor
+M19	D-4	Definir retenção de inbox_message, ai_run, delivery_attempt e ai_suggestion	asesor	ley-1581-retencion-auditoria	G-COMMS-RETENCION	asesor
+M19	D-5	Decidir se e quando o chat aberto a residente entra	CEO	producto-alcance-ux	-	ceo
+M19	D-6	Escolher provedor de e-mail e decidir sobre Telegram	CEO	comunicaciones-notificaciones	G-COMMS-EMAIL-SMS	ceo
+M19	D-9	Confirmar prioridade do módulo: P2 do catálogo ou etapas P1 do produto	CEO	producto-alcance-ux	-	ceo
+M20	D-1	Definir owner único do G-MEDIA entre CCO, Legal, CPO e Integrações	CEO	marketplace-comercial	G-MEDIA	ceo
+M20	D-10	Decidir incluir ou excluir Capa B (hardware partner) do plano de 90 dias	CEO	hardware-iot	G-HW-OEM	ceo
+M20	D-11	Decidir se player nativo em loja fica fora ou com gate próprio	CEO	producto-alcance-ux	G-MOBILE-STORE	ceo
+M20	D-2	Definir owner único do G-ADS entre Legal, CMO, CPO e CCO	CEO	marketplace-comercial	G-ADS	ceo
+M20	D-4	Ratificar limite v1 de 1 slot patrocinado a cada 10 peças	CEO	marketplace-comercial	G-MEDIA	ceo
+M20	D-5	Definir quem dispara emergência: admin PH ou PIN do consejo	CEO	papeis-rbac	-	ceo
+M20	D-6	Definir prefixo do tópico MQTT com coproperty_id por tenant	CEO	arquitectura-tecnica	G-TENANT	ceo
+M20	D-7	Mapear permissões indoor_media:* aos papéis reais de roles.ts	CEO	papeis-rbac	-	ceo
+M21	D-10	Definir se residente dispara pânico, com rate limit e confirmação	CSO; CTO	comunicaciones-notificaciones	G-OPS, G-COMMS-PLATFORM	outros
+M21	D-11	Definir status do debate-cso: accepted no índice ou draft no front matter	CEO	otro	-	ceo
+M21	D-16	Decidir manter biometria ativa excluída até G-DPA-BIO	CSO; Legal	ley-1581-retencion-auditoria	G-DPA-BIO	outros
+M21	D-17	Decidir paridade comercial de 5 OEM fora ou com matriz certificada	CEO; CTO	hardware-iot	G-HW-OEM	ceo+
+M21	D-18	Decidir SIEM e planos de emergência com corpos externos: excluir ou escopo próprio	CEO; CSO	arquitectura-tecnica	-	ceo+
+M21	D-3	Definir papéis vigilancia, supervisor e coordinador no RBAC	CEO; CSO	papeis-rbac	-	ceo+
+M21	D-4	Definir taxonomia kind: 7 tipos do produto ou 4 do código	CEO; CSO	producto-alcance-ux	-	ceo+
+M21	D-5	Definir fase do módulo: P1 slice, E5 ext. ou E1/E2	CEO	producto-alcance-ux	-	ceo
+M21	D-6	Validar metas KPI-S1 a KPI-S6, hoje piloto não validado	CSO; COO	producto-alcance-ux	-	outros
+M21	D-7	Definir retenção de incidentes, fotos de visitante e clips CCTV	asesor; CSO	ley-1581-retencion-auditoria	G-DPA-BIO, G-COMPLIANCE-AUDIT	asesor
+M21	D-8	Definir visão do consejo sobre incidentes e redação de PII	CSO; Legal	papeis-rbac	-	outros
+M21	D-9	Registrar estado único de G-LEGAL-MKT e G-HW-OEM no registro de gates	CEO	otro	G-LEGAL-MKT, G-HW-OEM	ceo
+M22	D-1	Definir épica do M22: E6 ext. ou E5 ext.	CEO	otro	-	ceo
+M22	D-10	Confirmar exclusões permanentes: asesoría automatizada, embargo, scoring, Cumple Ley 675	CEO+Legal	otro	-	ceo+
+M22	D-11	Retenção e custódia de expedientes judiciais e de convivencia	asesor+DP	ley-1581-retencion-auditoria	-	asesor
+M22	D-12	Export com link assinado de vida curta e acesso do platform_operator	CEO+SA	arquitectura-tecnica	-	ceo+
+M22	D-13	Excluir certificação de administradora ou abogado do sistema	CEO	otro	-	ceo
+M22	D-14	Excluir cobro automático en cuenta sin mandato expreso do sistema	CEO+Legal	dinero-fiscal-dian	-	ceo+
+M22	D-3	Confirmar rotas do centro jurídico: catálogo ou /director e /admin	CTO+CPO	producto-alcance-ux	-	outros
+M22	D-5	Definir modos de proveedor A/B/C e política de cobro judicial con acta	CEO+CCO	marketplace-comercial	-	ceo+
+M22	D-6	Criar roles legal_ops_l1, legal_external e consejo ausentes em roles.ts	CTO+CEO	papeis-rbac	-	ceo+
+M22	D-7	Export ZIP com bitácoras M21 e colisão do termo radicado	CSO	ley-1581-retencion-auditoria	-	outros
+M22	D-8	Confirmar que ventanas 90/60/30 são de produto e texto de aviso	asesor	otro	-	asesor
+M22	D-9	Definir base, moeda e faturação dos honorarios com tope	CFO	dinero-fiscal-dian	G-LEGAL-COBRANZA	outros
+M23	D-10	Definir umbral N de alerta de mantenimiento e antelación de garantía	CEO	producto-alcance-ux	-	ceo
+M23	D-11	Manter pólizas e siniestros do bien fora de M23 (fronteira com M26)	CEO	otro	-	ceo
+M23	D-12	Manter controle de acesso e credenciais de portería fora de M23	CEO+CSO+CTO	papeis-rbac	-	ceo+
+M23	D-3	Definir se baja exige confirmação opcional do consejo além do admin_ph	CEO	papeis-rbac	-	ceo
+M23	D-4	Definir se a ficha guarda valor referencial ou aquisição e vida útil	CEO	dinero-fiscal-dian	-	ceo
+M23	D-5	Confirmar alta contable e depreciación em M13, não em M23	CEO+asesor	dinero-fiscal-dian	-	asesor
+M23	D-6	Tornar asset_id obrigatório em OT correctiva ou nullable com reporte de huecos	CEO	arquitectura-tecnica	-	ceo
+M23	D-7	Registrar CCTV como ativo sem gravações e papel de M21 como bookmark	CEO+CSO	hardware-iot	-	ceo+
+M23	D-8	Definir estados: "En mantenimiento" ou "En reparación"	CEO+COO	producto-alcance-ux	-	ceo+
+M23	D-9	Criar rol maintenance_lead, ausente em roles.ts	CEO+CTO	papeis-rbac	-	ceo+
+M24	D-10	Manter portal de cotización e licitação fora de M24 (M43)	CEO	marketplace-comercial	G-VENDOR-PORTAL	ceo
+M24	D-11	Manter pólizas e siniestros fora de M24; M24 só lê estado	CEO	otro	-	ceo
+M24	D-12	Manter vitrine (M27) e marketplace fora de M24	CEO+CCO	marketplace-comercial	G-MARKETPLACE	ceo+
+M24	D-13	Manter repositório documental (M16) fora de M24, vínculo por referência	CEO	arquitectura-tecnica	-	ceo
+M24	D-14	Manter exógena, retenciones e factura electrónica fora de M24 (M13)	CEO+CFO+asesor	dinero-fiscal-dian	G-FISC	asesor
+M24	D-15	Decidir override por sede (DB-B) da plantilla de umbrales	CEO	producto-alcance-ux	-	ceo
+M24	D-2	Definir se o estado Emitida existe no fluxo de OC (produto vs diagrama)	CEO	producto-alcance-ux	-	ceo
+M24	D-3	Definir papel que aprova OC entre umbral 1 e 2: director ou purchasing	CEO	papeis-rbac	-	ceo
+M24	D-4	Validar valores de umbral 1 e 2 em moeda do país	asesor+CFO	dinero-fiscal-dian	-	asesor
+M24	D-5	Confirmar identificação fiscal por país via document_types (CO: NIT/CC/CE)	CEO+asesor	dinero-fiscal-dian	-	asesor
+M24	D-6	Decidir se factura de proveedor vira borrador de CxP em M24 ou só M48	CEO+CFO	dinero-fiscal-dian	G-FISC	ceo+
+M24	D-7	Definir módulo do pessoal de proveedor (employment: vendor) e vínculo	CEO+CHRO+Legal	rh-laboral	-	ceo+
+M24	D-8	Definir quem edita umbrales: admin_ph, presidente_consejo ou consejo com acta	CEO	papeis-rbac	-	ceo
+M24	D-9	Manter pagos salientes e conciliação fora de M24 (M35, M13)	CEO+CFO	dinero-fiscal-dian	G-PAY	ceo+
+M25	D-10	Manter multa automática e cobrança sem acta fora do sistema	CEO+CFO	dinero-fiscal-dian	-	ceo+
+M25	D-11	Manter calificação de residentes sobre vigilantes ou portaria fora do sistema	CEO	rh-laboral	-	ceo
+M25	D-12	Manter "tribunal interno" e substituição de autoridade fora do sistema	asesor+CEO	otro	-	asesor
+M25	D-13	Manter escalada judicial automática fora do sistema (M22)	CEO	otro	-	ceo
+M25	D-14	Manter decisões de asamblea e cobrança de cartera fora de M25	CEO	legal-asamblea-firma	-	ceo
+M25	D-2	Definir quem aprova sanción económica: consejo, asamblea ou comité com ratificação	asesor+CEO	legal-asamblea-firma	-	asesor
+M25	D-3	Decidir status do gate G-LEGAL-PQRS e seu dono	CEO	otro	G-LEGAL-PQRS	ceo
+M25	D-4	Criar papéis miembro_comite e presidente_comite em roles.ts	CEO	papeis-rbac	-	ceo
+M25	D-5	Escolher caminho de aprovação da multa: M8 com acta ou M36	CEO	legal-asamblea-firma	-	ceo
+M25	D-7	Garantir que nenhum evento de cobrança exista sem approval_acta_id	CEO	legal-asamblea-firma	G-LEGAL-OPS	ceo
+M25	D-8	Definir que países além de CO só entram com pacote de país	CEO	arquitectura-tecnica	-	ceo
+M25	D-9	Manter notificação com dados pessoais em comunicado massivo fora do sistema	CEO+DP	comunicaciones-notificaciones	-	ceo+
+M26	D-1	Decidir se tarefa M11 "cotizar renovación" entra ou fica fora (cotización)	CEO	producto-alcance-ux	-	ceo
+M26	D-10	Manter prima causada e contabilização em M13	CFO	dinero-fiscal-dian	G-FISC	outros
+M26	D-11	Manter seguros de pessoal e ARL no módulo de personal	CHRO+CEO	rh-laboral	-	ceo+
+M26	D-2	Definir modelo de comissão de corretagem: percentual, destino, divulgação e acta	asesor+CCS+CEO	marketplace-comercial	G-COMPLIANCE-AUDIT	asesor
+M26	D-3	Definir quem aprova renovação ou troca de seguradora: consejo por acta ou admin	CEO	legal-asamblea-firma	G-ACCOUNTABILITY	ceo
+M26	D-4	Definir estados da póliza (vigente, por_vencer, vencida, renovada, cancelada)	CEO+CPO	producto-alcance-ux	-	ceo+
+M26	D-5	Resolver conflito de gate G-LEGAL-OPS entre produto e catálogo	CEO	otro	G-LEGAL-OPS	ceo
+M26	D-6	Definir se póliza de proveedor fica como documento em M24 ou registro em M26	CEO+CFO	arquitectura-tecnica	-	ceo+
+M26	D-7	Definir visibilidade de matriz de riesgos e siniestros para residentes	CEO+Legal	papeis-rbac	-	ceo+
+M26	D-8	Manter cálculo e interpretação de cobertura fora do sistema	CEO+Legal	otro	-	ceo+
+M26	D-9	Manter intermediação, comparador e API de aseguradora fora do sistema	CEO	marketplace-comercial	-	ceo
+M27	D-10	Definir se descoberta cross-tenant é padrão ou exige opt-in separado	CEO	arquitectura-tecnica	-	ceo
+M27	D-11	Definir fonte de colaboradores: M11 conforme produto ou catálogo	CEO	producto-alcance-ux	-	ceo
+M27	D-12	Definir quem verifica documento e qual documento aceita verificação	CEO	otro	-	ceo
+M27	D-13	Manter verificação expedita (Capa C) fora desta spec até D-4	CEO+CFO	marketplace-comercial	-	ceo+
+M27	D-14	Manter avaliação pública aberta e reputação externa fora do sistema	CEO+CCO	marketplace-comercial	-	ceo+
+M27	D-15	Confirmar pagamento do destaque só via adaptador de pagamento por país	CEO+CFO	dinero-fiscal-dian	-	ceo+
+M27	D-16	Confirmar M30, M29 e M28 como módulos próprios fora de M27	CEO	marketplace-comercial	G-ADS	ceo
+M27	D-2	Definir significado de "M24 operativo" para ativar vitrine (Capa B)	CEO	producto-alcance-ux	-	ceo
+M27	D-3	Definir limite de perfis ativos por categoria no listado básico Capa B	CEO+CFO	marketplace-comercial	-	ceo+
+M27	D-4	Validar fee mensal do destaque Capa C em COP	CEO+CFO	marketplace-comercial	-	ceo+
+M27	D-5	Definir canal de contato: só lead ou telefone direto pela política do conjunto	CEO	producto-alcance-ux	-	ceo
+M27	D-6	Definir texto do badge: "registrado en conjunto" ou "conjuntos que recomendam"	CEO	producto-alcance-ux	-	ceo
+M27	D-7	Definir listado público anônimo ou só para residentes autenticados	CEO	producto-alcance-ux	-	ceo
+M27	D-8	Confirmar prazo de 24 h para saída da vitrine após revogação	CEO	producto-alcance-ux	-	ceo
+M28	D-11	Definir se o fluxo de M31 fica fora do software (MVP) e prazo	CEO	otro	-	ceo
+M28	D-12	Decidir se listado patrocinado é proibido ou aceito na Capa B	CEO	marketplace-comercial	-	ceo
+M28	D-13	Manter due diligence jurídica e parecer fora do sistema	CEO+Legal	otro	-	ceo+
+M28	D-14	Manter intermediação de contrato de administração fora do sistema	CEO+Legal	otro	-	ceo+
+M28	D-15	Manter NPS agregado fora de M28 até decisão de produto	CEO+CPO	producto-alcance-ux	-	ceo+
+M28	D-16	Decidir automação ou manutenção humana da validação de licença	CEO+CCO+asesor	otro	-	asesor
+M28	D-2	Definir ID próprio ou exclusão para ofertas e cupons	CEO	producto-alcance-ux	-	ceo
+M28	D-3	Definir se patrocínio pago fica em M28 Capa C ou em M29	CEO+CMO+Legal	marketplace-comercial	-	ceo+
+M28	D-4	Definir rótulo do patrocínio: "Patrocinado" ou "Patrocinio"	CEO+CMO	marketplace-comercial	-	ceo+
+M28	D-5	Definir nome do estado de licença: LICENSED ou verified	CEO+asesor	producto-alcance-ux	-	asesor
+M28	D-6	Definir público-alvo: autogestionados e consejos ou compradores B2B amplos	CEO+CCO	marketplace-comercial	-	ceo+
+M28	D-7	Definir se o perfil público mostra conteo de conjuntos atendidos	CEO+CPO+DP	marketplace-comercial	-	ceo+
+M28	D-8	Definir nome "Directorio" frente ao homônimo do M1	CEO	producto-alcance-ux	-	ceo
+M28	D-9	Definir escopo GA de G-MARKETPLACE: M27–M28 ou M27 + M30	CEO+Critico	marketplace-comercial	G-MARKETPLACE	ceo+
+M29	D-1	Definir dono único do gate G-ADS (Legal+CMO+CPO ou CCO+CMO+Legal)	CEO	marketplace-comercial	G-ADS	ceo
+M29	D-11	Valor e base legal do limite de frequência por residente	asesor	ley-1581-retencion-auditoria	-	asesor
+M29	D-12	Relatório de receita de M29 em M32/M35: opcional ou obrigatório	CEO	dinero-fiscal-dian	-	ceo
+M29	D-13	Redes programáticas, RTB e pixels: manter fora do sistema até ata CEO	CEO+asesor	marketplace-comercial	G-ADS	asesor
+M29	D-14	Mídia indoor editorial e vitrine com donos próprios; M29 só campanha paga	CEO	producto-alcance-ux	-	ceo
+M29	D-15	Cobrança online de campanha só com adaptador de pagamento da jurisdição	CEO+CFO	dinero-fiscal-dian	-	ceo+
+M29	D-16	Parecer jurídico CO sobre perguntas Q-1 a Q-7 de publicidade	asesor	otro	-	asesor
+M29	D-2	Escopo de GA do G-ADS: só M29–M30 ou também M6/M28/M30	CEO	producto-alcance-ux	G-ADS	ceo
+M29	D-3	Confirmar G-LEGAL-MKT ampliado como pré-requisito de G-ADS; parecer jurídico pendente	asesor	marketplace-comercial	G-LEGAL-MKT	asesor
+M29	D-5	Destino da comissão de publicidade: 100% GestiaPH ou parte ao conjunto	CEO+CFO	dinero-fiscal-dian	-	ceo+
+M29	D-6	Permitir servidor de ads próprio no sistema ou manter fora	CEO	marketplace-comercial	G-ADS	ceo
+M29	D-7	Remarketing com consentimento explícito permitido ou proibido entre conjuntos	CEO	ley-1581-retencion-auditoria	-	ceo
+M29	D-8	Anunciante: conjunto/administradora ou externo com contrato e pagamento	CEO	marketplace-comercial	G-LEGAL-MSA	ceo
+M29	D-9	Fixar texto do rótulo de conteúdo patrocinado e validar com asesor	asesor	producto-alcance-ux	-	asesor
+M30	D-1	Confirmar identidade do ID M30: catálogo de parceiros ou dashboard integrado	CEO	producto-alcance-ux	-	ceo
+M30	D-11	Redes programáticas e ad server fora do sistema (cluster Rodada 4)	CEO+CCO	marketplace-comercial	-	ceo+
+M30	D-2	Comissão de marketplace e mídia: parte ao condomínio ou só GestiaPH	CEO+CFO+CCO	marketplace-comercial	-	ceo+
+M30	D-3	Critério fiscal para revenue share da Capa C (não existe no repo)	CFO	dinero-fiscal-dian	-	outros
+M30	D-4	Umbral de adoção: 40% para abrir piloto ou 60% para banner home	CEO+CMO	producto-alcance-ux	-	ceo+
+M30	D-5	Copy de cupom e frase "Beneficio al conjunto"	asesor+Legal	marketplace-comercial	G-LEGAL-MKT	asesor
+M30	D-6	Quem aprova parceiros: admin PH ou consejo por monto/exclusividade	CEO+asesor	legal-asamblea-firma	-	asesor
+M30	D-7	Identidade de M24 como pré-requisito de G-MARKETPLACE	CEO	marketplace-comercial	G-MARKETPLACE	ceo
+M30	D-8	Change order do asesor para patrocínio, menores, opt-in e contrato de pantalla	CEO	marketplace-comercial	-	ceo
+M30	D-9	Número máximo de ofertas ativas na Capa B (sugestão 10)	CEO+CMO	marketplace-comercial	-	ceo+
+M31	D-1	Definir identidade do traspaso: catálogo (l.68) ou transferências e conciliação	CEO	producto-alcance-ux	-	ceo
+M31	D-10	Retenção de PII e residência de dados no traspaso (Ley 1581)	asesor	ley-1581-retencion-auditoria	-	asesor
+M31	D-11	Modelo e aprovação da acta de corte de saldos	CEO	legal-asamblea-firma	-	ceo
+M31	D-12	Fusão de conjuntos (troca de coproperty_id) fora do sistema	CEO+CTO	arquitectura-tecnica	-	ceo+
+M31	D-13	Migração entre regiões ou shards fora do sistema	CTO	arquitectura-tecnica	-	outros
+M31	D-14	Automação judicial ou notarial do traspaso fora do sistema	CEO+asesor	legal-asamblea-firma	-	asesor
+M31	D-15	Rollback automático após commit fora do sistema	CTO	arquitectura-tecnica	-	outros
+M31	D-2	Nulabilidade de management_company_id: NOT NULL ou nullable em P-AUTO	CEO+CTO	arquitectura-tecnica	-	ceo+
+M31	D-3	Janela de leitura da administradora saliente: 7, 14 ou 30 dias	asesor+CEO	producto-alcance-ux	G-LEGAL-OPS	asesor
+M31	D-4	Nomenclatura dos estados do traspaso (es-CO ou técnico)	CTO	arquitectura-tecnica	-	outros
+M31	D-5	Titular da conta Wompi em L1: NIT do conjunto ou da administradora	CEO	dinero-fiscal-dian	G-PAY	ceo
+M31	D-7	Webhook Wompi responde 200 sem persistir; autorizar correção antes de E0	CEO	dinero-fiscal-dian	-	ceo
+M31	D-8	Quórum e forma de aprovação do consejo ou asamblea do traspaso	asesor	legal-asamblea-firma	-	asesor
+M31	D-9	Emisor fiscal (NIT do conjunto ou administradora) e facturação do corte	CFO+asesor	dinero-fiscal-dian	G-FISC	asesor
+M32	D-1	Estado de G-ACCOUNTABILITY: doc cumplido ou en progreso	CEO	otro	G-ACCOUNTABILITY	ceo
+M32	D-10	Destino da receita de locação e multas: fundo, caixa geral ou rateio	asesor+CFO	dinero-fiscal-dian	-	asesor
+M32	D-11	Comissão de marketplace e mídia: parte do condomínio ou só GestiaPH	CEO+CFO+CCO	marketplace-comercial	-	ceo+
+M32	D-12	Nome de adjudicatário pessoa natural no portal ampliado	asesor+DP	ley-1581-retencion-auditoria	-	asesor
+M32	D-13	Vagas de garagem e rendimentos de fundos: sem módulo no sistema	CEO+CFO	dinero-fiscal-dian	-	ceo+
+M32	D-2	Escopo do bloqueio de GA: exigir dictamen Legal para umbrales e copy	CEO+Legal	legal-asamblea-firma	-	ceo+
+M32	D-3	Valores de UM_MENOR (3M COP) e UM_LICITACION (15M COP) sem dictamen	asesor+CFO	dinero-fiscal-dian	-	asesor
+M32	D-4	Instância que aprova a rendición: consejo, asamblea ou ambos	CEO+asesor	legal-asamblea-firma	G-LEGAL-ASM	asesor
+M32	D-5	Mecanismo de aprovação da rendición: DUAL ou BOARD_MAJORITY	CEO+CTO	arquitectura-tecnica	-	ceo+
+M32	D-6	Dono dos umbrales: tabela de M24 ou tabela própria de M32	CEO+CTO	arquitectura-tecnica	-	ceo+
+M32	D-7	Criar papel de membro de comissão de licitação (ausente em roles.ts)	CEO+CTO	papeis-rbac	-	ceo+
+M33	D-1	Modelo de níveis: L0/L1/L2 da spec ou L0 a L3 do produto	CEO	producto-alcance-ux	-	ceo
+M33	D-10	Retenção Habeas Data por tier (regra jurídica)	asesor	ley-1581-retencion-auditoria	-	asesor
+M33	D-11	Integração com mesa externa de terceiros: fora do sistema	CEO	otro	-	ceo
+M33	D-12	CSAT público só após dictamen Legal antes da exibição	asesor	otro	-	asesor
+M33	D-3	Incluir chat ao vivo no SAC, contra ADR-020 que exclui chat humano	CEO	comunicaciones-notificaciones	-	ceo
+M33	D-4	SLA do produto ou do runbook; valores em sac_sla_policy	CEO	producto-alcance-ux	-	ceo
+M33	D-5	Nomes de papéis: platform_support, helpdesk_admin, sac_agent vs código	CEO	papeis-rbac	-	ceo
+M33	D-7	Gate de M33: sem gate (catálogo) ou G-SAC-TIER	CEO	otro	G-SAC-TIER	ceo
+M33	D-8	Tratar decisão de política de nível 2 como humana (ADR-019)	CEO	ia-agentes	G-SAC-TIER	ceo
+M33	D-9	Calendário de festivos por conjunto ou por administradora	CEO	otro	-	ceo
+M34	D-1	Conteúdo e fontes dos programas LEY675, HABEAS, DIAN, SST e CONTRATACION	asesor	otro	-	asesor
+M34	D-10	SIEM enterprise e APM comercial fora do sistema	CEO	arquitectura-tecnica	-	ceo
+M34	D-11	Captura de tela e gravação de sessão fora do sistema	CEO	ley-1581-retencion-auditoria	-	ceo
+M34	D-2	Prazos de retenção (10 e 5 anos) e base legal por categoria	asesor	ley-1581-retencion-auditoria	-	asesor
+M34	D-3	Imutabilidade: hash encadeado em Postgres ou WORM	CEO+CTO	arquitectura-tecnica	-	ceo+
+M34	D-5	Bloqueio de pontuação por conflito: hard ou soft com abstenção	CEO	legal-asamblea-firma	-	ceo
+M34	D-6	Pacote de país por jurisdição em vez de programas fixos no código	CEO	arquitectura-tecnica	-	ceo
+M34	D-7	Mandato e limites do agente-compliance (proposta)	CEO	ia-agentes	G-AGENT-OPS	ceo
+M34	D-8	Limite de export P6: 1 por tenant por hora	CEO	arquitectura-tecnica	-	ceo
+M34	D-9	Certificação ISO e selos de conformidade fora do sistema	CEO	otro	-	ceo
+M35	D-1	Tolerância padrão de valor e de data na conciliação	CEO+CFO	dinero-fiscal-dian	-	ceo+
+M35	D-10	Parecer sobre NIIF ou DIAN fora do escopo do módulo	asesor	dinero-fiscal-dian	-	asesor
+M35	D-2	Piloto com banco real antes de GA da conciliação	CEO	dinero-fiscal-dian	G-FIN-RECON	ceo
+M35	D-3	Ordem de bancos no piloto: BCOL, DAV ou BBOG	CEO	dinero-fiscal-dian	-	ceo
+M35	D-5	Titular da conta Wompi: NIT da copropiedad ou conta da administradora	CEO	dinero-fiscal-dian	-	ceo
+M35	D-7	Pagamentos salientes (saída de dinheiro) fora do sistema	CEO+CFO	dinero-fiscal-dian	G-BANK-MCP	ceo+
+M35	D-8	Inversão de carteira e produtos financeiros fora do sistema	CEO+CFO	dinero-fiscal-dian	-	ceo+
+M35	D-9	Abertura de conta bancária fora do sistema	CEO	dinero-fiscal-dian	-	ceo
+M36	D-10	Confirmar notificação judicial fora do sistema	CEO+asesor	legal-asamblea-firma	-	asesor
+M36	D-2	Definir copy de firma sem equivalência notarial	asesor	legal-asamblea-firma	G-LEGAL-ESIGN	asesor
+M36	D-3	Definir ordem padrão de assinatura: sequential ou parallel	CEO	producto-alcance-ux	-	ceo
+M36	D-4	Decidir se rechazo em BOARD_ALL veta o fluxo inteiro	CEO	legal-asamblea-firma	-	ceo
+M36	D-5	Escolher canal de OTP (SMS, e-mail ou WhatsApp) por país	CTO+CCO	comunicaciones-notificaciones	-	outros
+M36	D-6	Definir retenção do PDF selado e da evidência de firma	asesor	ley-1581-retencion-auditoria	-	asesor
+M36	D-8	Decidir certificado de assinatura qualificada próprio ou fora do sistema	CEO+asesor	legal-asamblea-firma	-	asesor
+M37	D-1	Escolher OpenTelemetry ou logger próprio, via ADR	CTO	arquitectura-tecnica	G-OBS-DASHBOARD	outros
+M37	D-3	Aprovar retenção de 24 meses para evento de uso	CEO+asesor	ley-1581-retencion-auditoria	-	asesor
+M37	D-4	Definir se L0 pode acessar shells de conjunto	CEO	papeis-rbac	G-PLATFORM-ADMIN	ceo
+M37	D-6	Confirmar APM comercial embutido na UI fora do sistema	CEO+CMO	producto-alcance-ux	-	ceo+
+M37	D-7	Confirmar gravação de tela fora do sistema	CEO+CSO+DP	ley-1581-retencion-auditoria	-	ceo+
+M37	D-8	Confirmar painel de SLA contratual sem medição fora do sistema	CEO+COO	producto-alcance-ux	-	ceo+
+M38	D-1	Escolher rota e header de tenant (/v1/tenants ou X-Coproperty-Id)	CEO+CTO	arquitectura-tecnica	-	ceo+
+M38	D-10	Confirmar iframe do Gmail fora do sistema	CEO+CPO	producto-alcance-ux	-	ceo+
+M38	D-11	Confirmar export de correio e IMAP massivo fora do sistema	CEO+Legal	ley-1581-retencion-auditoria	-	ceo+
+M38	D-12	Confirmar Google Vault fora do sistema	CEO+Legal	ley-1581-retencion-auditoria	-	ceo+
+M38	D-13	Decidir se binário canônico no Drive fica fora do padrão	CTO+CEO	arquitectura-tecnica	-	ceo+
+M38	D-14	Definir operação de correio só por deep link	CEO+CPO	comunicaciones-notificaciones	-	ceo+
+M38	D-2	Definir status do ADR-006 (proposed) frente ao ADR-018	CEO+CTO+Legal	arquitectura-tecnica	-	ceo+
+M38	D-4	Decidir delegação de domínio (DWD) para L1 com contrato enterprise	CEO	arquitectura-tecnica	-	ceo
+M38	D-5	Aprovar compra de add-on pago e provisionamento T3	CFO+CEO	marketplace-comercial	-	ceo+
+M38	D-6	Aprovar indexação de Gmail sob Ley 1581 e DPA Google	asesor	ley-1581-retencion-auditoria	G-GOOGLE-WORKSPACE	asesor
+M38	D-8	Definir quem aprova a conexão L1 (director ou admin PH)	CEO	papeis-rbac	-	ceo
+M38	D-9	Confirmar OAuth misto fora do sistema; tokens L1 e L2 separados	CTO+CEO	arquitectura-tecnica	-	ceo+
+M39	D-1	Confirmar que agente (employment=agent) não tem marcação nem jornada	CEO+CHRO	ia-agentes	-	ceo+
+M39	D-10	Manter nómina electrónica integrada fora do sistema	CEO+CFO+Legal	dinero-fiscal-dian	-	ceo+
+M39	D-11	Proibir "cumplimiento garantizado" em copy e produto	CEO+Legal	rh-laboral	-	ceo+
+M39	D-12	Definir huella (biometria) só após o gate 4	CEO+CHRO	hardware-iot	-	ceo+
+M39	D-2	Aprovar pack CST e Ley 2101 para cálculo de recargos	asesor	rh-laboral	G-RH-TIME-ENGINE	asesor
+M39	D-3	Definir geofence opt-in com default off no tenant	asesor	ley-1581-retencion-auditoria	G-DPA-GEO	asesor
+M39	D-4	Definir retenção de plantilla biométrica e de TimeEntry	asesor	ley-1581-retencion-auditoria	-	asesor
+M39	D-5	Definir dono do turno: StaffShift x shift_plans	CEO+CTO	arquitectura-tecnica	-	ceo+
+M39	D-6	Definir aprovação de hora extra por papel distinto do registrador	CEO+Legal	rh-laboral	-	ceo+
+M39	D-7	Confirmar marcação por QR offline com sincronização posterior	CTO	arquitectura-tecnica	-	outros
+M39	D-8	Limitar Buk e Siigo a export compatível, sem substituição	CEO+CMO	marketplace-comercial	-	ceo+
+M39	D-9	Manter liquidação de nómina e PILA fora do sistema	CEO+Legal	rh-laboral	-	ceo+
+M40	D-1	Escolher stack do cliente desktop (Tauri, Electron ou fork) e ADR definitivo	CEO+CTO	arquitectura-tecnica	G-DESKTOP-CLIENT	ceo+
+M40	D-10	Excluir agentes CLI de terceiros e runtimes de terceiros do cliente	CEO+CTO	ia-agentes	-	ceo+
+M40	D-11	Excluir substituição do app GestiaPH Campo na tablet de portaria	CEO	producto-alcance-ux	-	ceo
+M40	D-12	Decidir web client opcional além do cliente desktop	CEO	producto-alcance-ux	-	ceo
+M40	D-2	Escolher via A (nativo), via B (OpenBot) ou ambas	CEO+Legal	arquitectura-tecnica	-	ceo+
+M40	D-3	Resolver licença PolyForm Noncommercial do código herdado	CEO+Legal	otro	-	ceo+
+M40	D-4	Definir custo e política de sync do fork nightly	CTO	arquitectura-tecnica	G-DESKTOP-NIGHTLY-SYNC	outros
+M40	D-5	Definir política de assinatura de build e auto-update	CTO+COO	arquitectura-tecnica	G-DESKTOP-CLIENT	outros
+M40	D-6	Escolher sessão desktop: cookie gestiaph ou token de dispositivo	CTO	arquitectura-tecnica	-	outros
+M40	D-7	Definir allowlist *.gestiaph para vista web embebida	CTO+CSO	arquitectura-tecnica	-	outros
+M40	D-9	Excluir cloud OpenBot e billing upstream do escopo	CEO+CTO	marketplace-comercial	-	ceo+
+M42	D-1	Definir agente como colaborador com cargo e supervisor (proposta ADR)	CEO+CHRO+Legal+CTO	ia-agentes	-	ceo+
+M42	D-10	Excluir shell de cliente, Codex, Claude Code e Orca do GAOS	CEO+CTO	ia-agentes	-	ceo+
+M42	D-2	Definir roles de agente no RBAC	CTO+CHRO	papeis-rbac	-	outros
+M42	D-3	Definir dono de ApprovalRequest e quem aciona o kill switch	CEO+Legal	papeis-rbac	-	ceo+
+M42	D-4	Definir umbrales de valor e prazo de ApprovalRequest	CFO+Legal	ia-agentes	-	outros
+M42	D-5	Fechar lista HUMAN_ONLY com emendas de M52	CEO+Legal	ia-agentes	-	ceo+
+M42	D-6	Decidir ADR-021 x ADR-014 e canal do fork OpenBot	CEO+Legal+CTO	arquitectura-tecnica	-	ceo+
+M42	D-7	Definir limites de custo por plano (parallel runs e tokens por dia)	CFO+CEO	marketplace-comercial	-	ceo+
+M43	D-1	Escolher rota pública singular ou plural e alinhar código e doc	CEO	arquitectura-tecnica	-	ceo
+M43	D-3	Definir papéis do consejo exigidos na apertura em dupla	CEO+asesor	legal-asamblea-firma	-	asesor
+M43	D-7	Decidir se login de proveedor e portal autenticado ficam fora do módulo	CEO	producto-alcance-ux	-	ceo
+M44	D-1	Definir se fecha obrigação só admin_ph ou também consejo com assinatura	CEO	papeis-rbac	-	ceo
+M44	D-3	Definir número de dias do lembrete antes do vencimento	asesor	comunicaciones-notificaciones	G-LEGAL-COMMS-HORARIO	asesor
+M44	D-4	Aprovar leitura por faixa from/to e inclusão do papel director	CEO	papeis-rbac	-	ceo
+M44	D-6	Confirmar que prazos legais não são calculados automaticamente pelo sistema	asesor	otro	-	asesor
+M44	D-7	Confirmar emissão e envio de documentos fiscais fora deste módulo	CEO+revisor fiscal	dinero-fiscal-dian	G-FISC	ceo+
+M45	D-1	Definir escopo: imprevistos e extraordinárias, sem fundos de reserva	CEO+CFO	producto-alcance-ux	-	ceo+
+M45	D-2	Aprovar M45 como módulo próprio, sem estender M8	CEO+CTO	arquitectura-tecnica	-	ceo+
+M45	D-3	Definir papéis do consejo para dupla aprovação de saída e reversão	CEO+asesor	papeis-rbac	-	asesor
+M45	D-4	Confirmar copropiedade (NIT) como titular da conta do fundo	CEO+CFO	dinero-fiscal-dian	G-PAY	ceo+
+M45	D-5	Definir conciliação por papel distinto de quem registra	CFO	papeis-rbac	-	outros
+M45	D-6	Decidir gate próprio para M45 ou tratá-lo dentro de G-FIN-RECON	CEO	otro	G-FIN-RECON	ceo
+M45	D-R1	Aprovar escopo de receitas e fundos da análise de receitas	CEO+CTO	producto-alcance-ux	-	ceo+
+M45	D-R2	Definir destino da receita de bem comum e de multas	asesor+CFO	dinero-fiscal-dian	-	asesor
+M45	D-R5	Definir destino dos rendimentos de fundos de reserva	asesor+CFO	dinero-fiscal-dian	-	asesor
+M46	D-1	Definir voto do secretario: só como copropietário, sem voto de consejo	CEO+CPO	papeis-rbac	-	ceo+
+M46	D-2	Aprovar disclaimer e texto final de acta e convocatoria	asesor	legal-asamblea-firma	G-LEGAL-ASM	asesor
+M46	D-3	Definir quem revisa rascunho de acta antes da firma e review_status	CEO+asesor	legal-asamblea-firma	-	asesor
+M46	D-5	Definir se envio de convocatoria por agente exige aprovação humana	CEO+Legal	ia-agentes	-	ceo+
+M46	D-6	Decidir se agenda Google fica fora do módulo M46	CEO	arquitectura-tecnica	G-GOOGLE-WORKSPACE	ceo
+M47	D-1	Definir escopo do piloto: export de período e import com dry-run	CEO	producto-alcance-ux	-	ceo
+M47	D-2	Definir formato de arquivo Siigo e Helisa e dono de GAP-C01	CEO+CFO	arquitectura-tecnica	-	ceo+
+M47	D-3	Definir base legal e retenção de NIT de pessoa natural exportado	asesor	ley-1581-retencion-auditoria	-	asesor
+M47	D-4	Definir versão do plano de contas do pacote CO e migração	CFO+contador	dinero-fiscal-dian	-	outros
+M47	D-7	Decidir se ERPs além de Siigo e Helisa ficam fora do escopo	CEO	producto-alcance-ux	-	ceo
+M48	D-1	Definir limiar de valor que exige segunda pessoa na confirmação	CEO+CFO	dinero-fiscal-dian	-	ceo+
+M48	D-2	Escolher provedor de OCR por ADR, com dado saindo do tenant	CEO+CTO+Legal	ia-agentes	G-IA	ceo+
+M48	D-3	Definir base legal, retenção e acesso a arquivo com NIT pessoal	asesor	ley-1581-retencion-auditoria	-	asesor
+M48	D-4	Definir limiar de confiança para marcar campo como needs_review	CFO+asesor	ia-agentes	-	asesor
+M48	D-5	Definir tolerância de duplicidade de número de factura	CFO	dinero-fiscal-dian	-	outros
+M48	D-6	Definir RADIAN fora de M48, com conferência condicionada a G-FISC	CEO	dinero-fiscal-dian	G-FISC	ceo
+M49	D-1	Aprovar M49 como módulo novo ou extensão de M7/M8	CEO+CTO	producto-alcance-ux	-	ceo+
+M49	D-10	Definir seguro de responsabilidade civil da operadora e mínimos	asesor+CCS	otro	-	asesor
+M49	D-11	Tratar operadora como ator externo sem login no núcleo	CTO+CSO	papeis-rbac	-	outros
+M49	D-12	Resolver estados do gate G-SCOPE e gate próprio para M49	CEO+CPO	producto-alcance-ux	G-SCOPE	ceo+
+M49	D-13	Definir factura electrónica e causação tributária da concessão	CFO+revisor fiscal	dinero-fiscal-dian	G-FISC	outros
+M49	D-2	Definir destino da receita de bens comuns: ordinario, reserva ou extraordinario	asesor+CFO	dinero-fiscal-dian	-	asesor
+M49	D-3	Definir modelo económico e porcentaje por categoria	CEO+CFO+asesor	marketplace-comercial	-	asesor
+M49	D-4	Definir órgão que aprova contrato e alteração: consejo, asamblea ou director	asesor+CEO	legal-asamblea-firma	-	asesor
+M49	D-5	Definir modelo de cobrança à operadora fora de unidade	CEO+CFO	dinero-fiscal-dian	-	ceo+
+M49	D-6	Definir estados de concesión e liquidação sem fonte de produto	CEO+CPO	producto-alcance-ux	-	ceo+
+M49	D-7	Definir visibilidade da oferta de concesiones a residentes	CEO+CMO	producto-alcance-ux	-	ceo+
+M49	D-8	Definir regra de arredondamento e recusa de liquidação com fração	CFO+revisor fiscal	dinero-fiscal-dian	-	outros
+M49	D-9	Escolher carga manual ou adaptador MCP por operadora	CTO+CEO	arquitectura-tecnica	-	ceo+
+M50	D-M50-1	Definir alçada de aprovação de contrato: consejo ou administrador	CEO	legal-asamblea-firma	-	ceo
+M50	D-M50-2	Criar gate G-INFRA-LEGAL para telecom, energia e urbanismo	CEO	otro	G-INFRA-LEGAL	ceo
+M50	D-M50-3	Confirmar medição automática (AMI, IoT, inversor) fora do sistema	CEO	hardware-iot	-	ceo
+M50	D-M50-4	Confirmar tarifa, faturamento de kWh e venda de energia fora do sistema	CEO+asesor	otro	-	asesor
+M50	D-M50-5	Confirmar projeto, dimensionamento e laudo técnico fora do sistema	CEO	otro	-	ceo
+M50	D-M50-6	Confirmar intermediação e comparação de operadoras fora do sistema	CEO+CCO	marketplace-comercial	-	ceo+
+M50	D-M50-7	Confirmar licenciamento urbanístico fora do sistema, guardando só documento	CEO	otro	-	ceo
+M50	D-M50-8	Confirmar publicidade externa em fachada como pertencente a M20	CEO	producto-alcance-ux	-	ceo
+M50	D-R1	Aprovar ID M50 e enquadramento como módulo novo ou extensão	CEO+CTO	producto-alcance-ux	-	ceo+
+M50	D-R2	Definir destino da receita de bem comum: fundo, caixa ou rateio	asesor+CFO	dinero-fiscal-dian	-	asesor
+M50	D-R3	Definir se comissão de intermediação é do conjunto ou só GestiaPH	CEO+CFO+CCO	marketplace-comercial	-	ceo+
+M51	D-1	Aprovar M51 como módulo próprio ou estender M7/M8	CEO+CTO	producto-alcance-ux	-	ceo+
+M51	D-10	Terceiro arrendatário sem login, só contrato e link de pagamento	CEO+CTO	arquitectura-tecnica	-	ceo+
+M51	D-12	Padronizar nome e tipo do campo monetário amount_minor no domínio	CTO+CFO	arquitectura-tecnica	-	outros
+M51	D-13	Escolher estado dos gates com dois estados em critico-consolidado	CEO	otro	G-PAY, G-FISC, G-LEGAL-ASM, G-LEGAL-MKT	ceo
+M51	D-14	Manter estacionamento de visitante em M7 ext. e fora de M51	CEO	producto-alcance-ux	-	ceo
+M51	D-15	Manter vagas ligadas a unidade privada fora de M51	CEO+asesor	producto-alcance-ux	-	asesor
+M51	D-16	Manter seguros coletivos e comissão de seguro fora de M51	CEO+CFO	marketplace-comercial	-	ceo+
+M51	D-17	Manter texto jurídico do contrato fora do sistema	asesor+CEO	legal-asamblea-firma	-	asesor
+M51	D-18	Manter rendimentos de fundos de reserva fora de M51	CFO+asesor	dinero-fiscal-dian	-	asesor
+M51	D-19	Manter cobrança judicial de arrendatário fora de M51 (M22)	CEO+Legal	legal-asamblea-firma	-	ceo+
+M51	D-2	Confirmar escopo dos espaços e dono do inventário leasable_spaces	CEO+asesor	producto-alcance-ux	-	asesor
+M51	D-20	Manter operação de máquinas e IoT fora de M51 (M12)	CEO+CTO	hardware-iot	-	ceo+
+M51	D-3	Definir destino da receita de locação de bem comum	asesor+CFO	dinero-fiscal-dian	-	asesor
+M51	D-4	Cobrar contraparte não residente em M8 via counterparty_id	CEO+CFO	dinero-fiscal-dian	-	ceo+
+M51	D-5	Decidir se locação por percentual de faturamento entra no modelo	CFO+asesor	dinero-fiscal-dian	-	asesor
+M51	D-6	Definir tarifas, depósitos, multas no-show e cancelamento por espaço	CEO+CFO	dinero-fiscal-dian	-	ceo+
+M51	D-7	Autorizar locação a terceiro não residente pelo consejo ou asamblea	asesor+CEO	legal-asamblea-firma	-	asesor
+M51	D-8	Definir comissão de marketplace de espaços: condomínio ou só GestiaPH	CEO+CFO+CCO	marketplace-comercial	G-MARKETPLACE	ceo+
+M51	D-9	Incluir fachadas e empenas como extensão de M20 ou excluir	CEO+asesor	producto-alcance-ux	-	asesor
+M52	D-1	Definir ID definitivo do M52 e resolver colisões de catálogo	CEO	otro	-	ceo
+M52	D-10	Resolver IDs de módulo duplicados nas fronteiras de M52	CEO	arquitectura-tecnica	-	ceo
+M52	D-11	Emendar ADR-019 para tornar desligamento de colaborador HUMAN_ONLY	CEO+Legal	rh-laboral	-	ceo+
+M52	D-12	Emendar ADR-019 para tornar sanção disciplinar HUMAN_ONLY	CEO+Legal	rh-laboral	-	ceo+
+M52	D-13	Emendar ADR-019 para tornar dictamen laboral HUMAN_ONLY	CEO+asesor	rh-laboral	-	asesor
+M52	D-14	Definir dono da ApprovalRequest e do kill switch dos agentes	CEO	ia-agentes	-	ceo
+M52	D-15	Definir umbrais de exceção dos agentes de M52	CEO+CFO+Legal	ia-agentes	-	ceo+
+M52	D-16	Aprovar ADR "Agentes como colaboradores" com employment agent	CEO+CHRO+Legal+CTO	ia-agentes	-	ceo+
+M52	D-17	Definir quais roles de roles.ts um agente pode receber	CEO+CTO+CSO	papeis-rbac	-	ceo+
+M52	D-18	Definir role_code de agentes sem role de domínio em roles.ts	CTO+CHRO	papeis-rbac	-	outros
+M52	D-19	Definir quem suspende e revoga agente e se exige ApprovalRequest	CEO+Legal	ia-agentes	-	ceo+
+M52	D-2	Definir dono do cadastro de administrativo da administradora	CEO+asesor	rh-laboral	-	asesor
+M52	D-20	Exigir atendimento humano em tempo real no pânico (emenda ADR-019)	CEO+Legal+CTO	ia-agentes	G-PANICO-HUMANO	ceo+
+M52	D-21	Definir prazos de acionamento até painel e de ack humano	CEO+CTO+COO	otro	-	ceo+
+M52	D-22	Definir posto 24/7 com turno noturno ou plantão fora do posto	CEO+COO+CSO	otro	G-OPS	ceo+
+M52	D-23	Definir segundo nível sem humano 24/7 e seu custo	CEO+COO+CFO+CSO	otro	G-OPS	ceo+
+M52	D-24	Definir prioridade do pânico sobre visita e alerta sonoro no posto	CEO+CPO+CSO	producto-alcance-ux	-	ceo+
+M52	D-25	Decidir silêncio do residente: sem confirmação e sem relé ou sirena	CEO+CSO+Legal+CPO	producto-alcance-ux	-	ceo+
+M52	D-26	Definir consentimento e retenção curta da localização do residente	asesor+CPO+CSO	ley-1581-retencion-auditoria	G-DPA-GEO-RES	asesor
+M52	D-27	Definir limite de falso acionamento e modo treino	CEO+CSO+Legal	producto-alcance-ux	-	ceo+
+M52	D-28	Definir plano B por ligação ao plantão quando o canal estiver offline	CTO+COO+CSO	comunicaciones-notificaciones	G-COMMS-PLATFORM	outros
+M52	D-29	Definir frequência de simulacro e retenção da trilha de pânico	CSO+asesor	ley-1581-retencion-auditoria	-	asesor
+M52	D-3	Confirmar administrativo de conjunto como grupo de primeira classe	CEO	rh-laboral	-	ceo
+M52	D-30	Definir quem pode acionar o pânico: residente, app Campo ou M3	CEO+CSO	producto-alcance-ux	-	ceo+
+M52	D-31	Definir número de emergência por país e texto aprovado de copy	CEO+Legal+asesor	otro	G-LEGAL-MKT	asesor
+M52	D-32	Definir ordem de atendimento: portaria primeiro ou supervisor primeiro	CEO+CSO+CPO	producto-alcance-ux	-	ceo+
+M52	D-33	Confirmar fronteiras de M52 com M39, M11, M21, M3, M24 e outros	CEO+CTO	arquitectura-tecnica	-	ceo+
+M52	D-34	Excluir nómina, PILA e export certificado do produto	CEO+CFO	rh-laboral	G-RH-PAYROLL-EXPORT	ceo+
+M52	D-35	Decidir se reclutamento e seleção entram no produto	CEO	rh-laboral	-	ceo
+M52	D-36	Excluir biometria e geolocalização de colaborador e pânico de M52	CEO+DP+CSO	ley-1581-retencion-auditoria	G-DPA-BIO-STAFF, G-DPA-GEO, G-DPA-BIO	ceo+
+M52	D-37	Definir marcação, folha e responsabilidade civil e penal de agente	CEO+CHRO+Legal	ia-agentes	-	ceo+
+M52	D-38	Decidir se a plataforma aciona autoridades ou 123 automaticamente	CEO+CSO+Legal	otro	-	ceo+
+M52	D-39	Manter dados de empregador e moeda fora de M52	CEO+CFO	dinero-fiscal-dian	-	ceo+
+M52	D-4	Definir dono do turno: StaffShift de M39 ou ShiftPlan de M52	CEO+CTO	arquitectura-tecnica	-	ceo+
+M52	D-5	Definir RBAC para papéis de domínio ausentes em roles.ts	CEO+CTO	papeis-rbac	-	ceo+
+M52	D-6	Definir competências obrigatórias e validades de vigilancia e SST	asesor	rh-laboral	-	asesor
+M52	D-7	Definir escopo da avaliação: roles, rubrica e aprovação do supervisor	asesor+CEO	rh-laboral	G-RH-EVAL	asesor
+M52	D-8	Registrar EPP como competência de M52 ou ativo de M23	CEO+COO	rh-laboral	-	ceo+
+M52	D-9	Cadastro de pessoal de proveedor: só vínculo ou registro completo em M24	CEO+CTO	arquitectura-tecnica	-	ceo+
+M53	D-1	Incluir M53 no catálogo e receber épica	CEO	producto-alcance-ux	-	ceo
+M53	D-10	Definir fonte verificada de cadastro de fornecedor (registro, DIAN)	CTO+CFO	otro	-	outros
+M53	D-11	Manter detecção biométrica e de geolocalização fora de M53	CEO+DP	ley-1581-retencion-auditoria	G-DPA-BIO, G-DPA-GEO	ceo+
+M53	D-12	Manter sanção, denúncia e destituição como decisão humana	CEO+asesor	legal-asamblea-firma	-	asesor
+M53	D-13	Deixar parecer jurídico e enquadramento penal fora de M53	asesor	legal-asamblea-firma	-	asesor
+M53	D-14	Deixar execução de pagamento e conciliação em M9 e M35	CEO+CFO	dinero-fiscal-dian	-	ceo+
+M53	D-16	Decidir se haverá pontuação individual de risco por pessoa	CEO+CSO+Legal	ley-1581-retencion-auditoria	-	ceo+
+M53	D-17	Decidir conteúdo de marketing sobre fraude	CEO+CMO	otro	-	ceo+
+M53	D-18	Excluir caso público com nome de pessoa, empresa ou conjunto	CEO+Legal	ley-1581-retencion-auditoria	-	ceo+
+M53	D-2	Limitar agente a retenção preventiva sem liberação automática	CEO+CFO	ia-agentes	-	ceo+
+M53	D-3	Calibrar limiares de cruzamento com CFO e Legal	CFO+asesor	dinero-fiscal-dian	-	asesor
+M53	D-4	Proibir escrita do agente no conhecimento global; publicação humana	CEO+CTO	ia-agentes	-	ceo+
+M53	D-5	Definir titular da conta de recebimento: NIT do conjunto ou administradora	CEO+CFO	dinero-fiscal-dian	-	ceo+
+M53	D-6	Definir papel que valida anulação e reverso de pagamento	CFO	papeis-rbac	-	outros
+M53	D-7	Definir conteúdo e periodicidade do painel e disclaimer	asesor	producto-alcance-ux	-	asesor
+M53	D-8	Definir se resumo para assembleia é obrigatório e seu disclaimer	asesor	legal-asamblea-firma	G-LEGAL-ASM	asesor
+M53	D-9	Criar role de agente em roles.ts sem superusuário	CEO+CTO	papeis-rbac	-	ceo+
+M53	D-KB-1	Proibir escrita de agente no global; só proposta com aprovação humana	CEO+CTO	ia-agentes	-	ceo+
+M53	D-KB-10	Definir finalidade e opt-in para benchmark de dados entre tenants	Legal+CEO	ley-1581-retencion-auditoria	-	ceo+
+M53	D-KB-2	Definir revisores de caso público (Legal) e de tipologia (CPO)	CPO+Legal	legal-asamblea-firma	-	outros
+M53	D-KB-3	Definir k mínimo de tenants e n mínimo de transações por célula	CTO+Legal	ley-1581-retencion-auditoria	-	outros
+M53	D-KB-4	Escolher técnica de proteção: supressão de cauda, ruído ou ambos	CTO	ley-1581-retencion-auditoria	-	outros
+M53	D-KB-5	Definir atraso mínimo de 90 dias para alerta recorrente agregado	CPO+Legal	ley-1581-retencion-auditoria	-	outros
+M53	D-KB-6	Definir papel de agregação sem acesso às tabelas brutas	CTO	arquitectura-tecnica	-	outros
+M53	D-KB-7	Fechar estado de G-TENANT antes de qualquer uso compartilhado	CTO	arquitectura-tecnica	G-TENANT	outros
+M53	D-KB-8	Definir retenção de agregados e caso público e quem remove	Legal+CTO	ley-1581-retencion-auditoria	-	outros
+M53	D-KB-9	Definir se o agente fecha alerta do tenant ou só propõe fechamento	CEO+CPO	ia-agentes	-	ceo+
