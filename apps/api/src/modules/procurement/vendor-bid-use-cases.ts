@@ -10,10 +10,17 @@ import {
   issueInvitationToken,
   sealedPayloadRefFor,
   type InvitationState,
+  VENDOR_ANONYMOUS_USER,
   VENDOR_COUNTRY_CODE,
   VENDOR_CURRENCY,
 } from "./vendor-bid-domain.ts";
-import type { BidRecord, DomainEvent, InvitationRecord, VendorBidRepository } from "./vendor-bid-repository.ts";
+import type {
+  BidRecord,
+  DomainEvent,
+  InvitationRecord,
+  VendorAuditEntry,
+  VendorBidRepository,
+} from "./vendor-bid-repository.ts";
 
 /** Human or agent (M52/M53). Agents propose; they never open bids or emit invitations (RN-5, ADR-019 §3). */
 export type Actor = { kind: "human" | "agent"; role: string; userId: string };
@@ -49,6 +56,7 @@ export const MESSAGES = {
   dualApprovalRequired: "La apertura requiere dos roles distintos del consejo y dos personas distintas.",
   bidNotFoundInCoproperty: "La propuesta no existe en esta copropiedad.",
   bidAlreadyOpened: "La propuesta ya fue abierta.",
+  idempotencyKeyConflict: "Esa clave de envío ya se usó en otra convocatoria de esta copropiedad.",
 } as const;
 
 /** Maps the persisted record to the shape the pure domain rules read (snake_case, see vendor-bid-domain.ts). */
@@ -159,6 +167,12 @@ export async function issueInvitation(
 
   const issued = issueInvitationToken(input.now);
   const id = randomUUID();
+  const audit: VendorAuditEntry = {
+    action: "vendor.invitation.create",
+    userId: input.actor.userId,
+    copropertyId: input.copropertyId,
+    countryCode: VENDOR_COUNTRY_CODE,
+  };
   const event: DomainEvent = {
     topic: "vendor.invitation.issued.v1",
     payload: {
@@ -182,6 +196,7 @@ export async function issueInvitation(
       countryCode: VENDOR_COUNTRY_CODE,
     },
     [event],
+    audit,
   );
 
   return ok({
@@ -252,6 +267,12 @@ export async function submitBid(repo: VendorBidRepository, input: SubmitBidInput
   if (isBidClosed(invitation.closesAt, input.now)) return fail(410, "bid_closed", MESSAGES.bidClosed);
 
   const bidId = randomUUID();
+  const audit: VendorAuditEntry = {
+    action: "vendor.bid.submit",
+    userId: VENDOR_ANONYMOUS_USER,
+    copropertyId: invitation.copropertyId,
+    countryCode: VENDOR_COUNTRY_CODE,
+  };
   const event: DomainEvent = {
     topic: "vendor.bid.submitted.v1",
     payload: {
@@ -281,10 +302,14 @@ export async function submitBid(repo: VendorBidRepository, input: SubmitBidInput
       },
     },
     [event],
+    audit,
   );
 
   if (outcome.kind === "created") return ok({ id: outcome.bidId, submittedAt: outcome.submittedAt });
   if (outcome.kind === "already_submitted") return fail(409, "already_submitted", MESSAGES.alreadySubmitted);
+  if (outcome.kind === "idempotency_key_conflict") {
+    return fail(409, "idempotency_key_conflict", MESSAGES.idempotencyKeyConflict);
+  }
   if (outcome.kind === "closed") return fail(410, "bid_closed", MESSAGES.bidClosed);
   return fail(404, "bid_not_found", MESSAGES.bidNotFound);
 }
@@ -305,7 +330,9 @@ export type OpenBidInput = {
  * Opens one sealed bid (RN-4, D-3). Agents get human_only_action (RN-5). Two distinct consejo roles and two
  * distinct people (user ids) are required; the same user twice is 409 dual_approval_required. The caller must be
  * one of the two openers, so a session cannot open a bid on behalf of two people it does not represent.
- * The second opener is asserted in the request, not verified against a second session (open point, see spec §9).
+ * The second opener is not a session: the request names them. The repository checks, inside the opening's transaction
+ * and under RLS, that both openers are members of this coproperty with their declared role (B1, spec §9). A user of
+ * another coproperty, or one without the role, gets 403 forbidden_role and the bid stays sealed.
  * Opening is recorded once and emits vendor.bid.opened.v1 in the same atomic write.
  */
 export async function openBid(repo: VendorBidRepository, input: OpenBidInput): Promise<Result<OpenedBid>> {
@@ -321,6 +348,12 @@ export async function openBid(repo: VendorBidRepository, input: OpenBidInput): P
     return fail(403, "forbidden_role", MESSAGES.forbiddenRole);
   }
 
+  const audit: VendorAuditEntry = {
+    action: "vendor.bid.open",
+    userId: input.actor.userId,
+    copropertyId: input.copropertyId,
+    countryCode: VENDOR_COUNTRY_CODE,
+  };
   const event: DomainEvent = {
     topic: "vendor.bid.opened.v1",
     payload: {
@@ -342,9 +375,11 @@ export async function openBid(repo: VendorBidRepository, input: OpenBidInput): P
       openedAt: input.now,
     },
     [event],
+    audit,
   );
 
   if (outcome.kind === "opened") return ok(toOpenedBid(outcome.bid));
+  if (outcome.kind === "opener_not_member") return fail(403, "forbidden_role", MESSAGES.forbiddenRole);
   if (outcome.kind === "already_opened") return fail(409, "bid_already_opened", MESSAGES.bidAlreadyOpened);
   return fail(404, "vendor_bid_not_found", MESSAGES.bidNotFoundInCoproperty);
 }

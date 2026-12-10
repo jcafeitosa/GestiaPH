@@ -71,3 +71,22 @@ describe("RedMetrics (PLAT-22)", () => {
     ]);
   });
 });
+
+describe("M43 B3: vendor-portal paths and tokens never reach the logs", () => {
+  test("the public API path keeps its prefix and loses everything after it", () => {
+    const out = redactText("GET /v1/public/vendor-bids/demo-token-xyz failed");
+    expect(out).not.toContain("demo-token-xyz");
+    expect(out).toContain("/v1/public/vendor-bids/");
+  });
+
+  test("the web invitation link masks the fragment that carries the token", () => {
+    const out = redactText("opened https://app.example.test/proveedor/invitacion#tok-abc_123 today");
+    expect(out).not.toContain("tok-abc_123");
+    expect(out).toContain("/proveedor/invitacion#");
+  });
+
+  test("the X-Vendor-Token header is masked as a sensitive key", () => {
+    const out = redactForLog({ headers: { "x-vendor-token": "tok-abc_123" } }) as { headers: Record<string, unknown> };
+    expect(JSON.stringify(out)).not.toContain("tok-abc_123");
+  });
+});

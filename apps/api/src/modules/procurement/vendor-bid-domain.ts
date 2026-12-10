@@ -12,6 +12,12 @@ export const VENDOR_COUNTRY_CODE = "CO";
 export const VENDOR_CURRENCY = "COP";
 
 /**
+ * Actor written to the access audit trail for sessionless vendor actions (submit). No account can match it: the vendor
+ * has no membership and no vendor_accounts row for this id (RN-8).
+ */
+export const VENDOR_ANONYMOUS_USER = "vendor-portal:anonymous";
+
+/**
  * Largest accepted amount_minor. Bounded by Number.MAX_SAFE_INTEGER because the Drizzle column maps bigint to a JS
  * number; a larger value would lose precision on the way in and out.
  */

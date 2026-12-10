@@ -100,13 +100,18 @@ async function send<T>(
   return (await res.json()) as T;
 }
 
-/** GET /v1/public/vendor-bids/:token. Public: no session. */
+/** Header that carries the single-use invitation token on the public routes (never the path, B3). */
+export const VENDOR_TOKEN_HEADER = "X-Vendor-Token";
+
+/** GET /v1/public/vendor-bids/lookup, token in X-Vendor-Token. Public: no session. */
 export function fetchVendorBidInvitation(token: string): Promise<VendorBidInvitation> {
-  return send<VendorBidInvitation>("GET", `/v1/public/vendor-bids/${encodeURIComponent(token)}`);
+  return send<VendorBidInvitation>("GET", "/v1/public/vendor-bids/lookup", {
+    headers: { [VENDOR_TOKEN_HEADER]: token },
+  });
 }
 
 /**
- * POST /v1/public/vendor-bids/:token/submit. Public: no session.
+ * POST /v1/public/vendor-bids/submit, token in X-Vendor-Token. Public: no session.
  * `idempotencyKey` must be reused on retries of the same submission so the bid is never duplicated.
  */
 export function submitVendorBid(
@@ -114,9 +119,9 @@ export function submitVendorBid(
   input: VendorBidInput,
   idempotencyKey: string,
 ): Promise<VendorBidReceipt> {
-  return send<VendorBidReceipt>("POST", `/v1/public/vendor-bids/${encodeURIComponent(token)}/submit`, {
+  return send<VendorBidReceipt>("POST", "/v1/public/vendor-bids/submit", {
     body: input,
-    headers: { "Idempotency-Key": idempotencyKey },
+    headers: { "Idempotency-Key": idempotencyKey, [VENDOR_TOKEN_HEADER]: token },
   });
 }
 

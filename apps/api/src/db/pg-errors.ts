@@ -1,22 +1,34 @@
-/** True when err (or a cause within 5 levels) is a Postgres unique_violation (SQLSTATE 23505). */
-export function isUniqueViolation(err: unknown): boolean {
-  // The Bun SQL driver reports the SQLSTATE in `errno` (`code` is a generic server-error tag); drizzle wraps it in `cause`.
+/** Postgres SQLSTATE of err, or undefined. Walks the cause chain (drizzle wraps the driver error) up to 5 levels. */
+function sqlState(err: unknown): string | undefined {
+  // The Bun SQL driver reports the SQLSTATE in `errno` (`code` is a generic server-error tag).
   let cur: unknown = err;
   for (let depth = 0; cur && depth < 5; depth++) {
     const e = cur as { code?: unknown; errno?: unknown; cause?: unknown };
-    if ((e.errno ?? e.code) === "23505") return true;
+    const state = e.errno ?? e.code;
+    if (typeof state === "string" && /^[0-9A-Z]{5}$/.test(state)) return state;
     cur = e.cause;
   }
-  return false;
+  return undefined;
+}
+
+/** Name of the violated constraint, or undefined. Read from the driver error or its cause chain. */
+export function violatedConstraint(err: unknown): string | undefined {
+  let cur: unknown = err;
+  for (let depth = 0; cur && depth < 5; depth++) {
+    const e = cur as { constraint?: unknown; constraint_name?: unknown; constraintName?: unknown; cause?: unknown };
+    const name = e.constraint_name ?? e.constraintName ?? e.constraint;
+    if (typeof name === "string" && name.length > 0) return name;
+    cur = e.cause;
+  }
+  return undefined;
+}
+
+/** True when err (or a cause within 5 levels) is a Postgres unique_violation (SQLSTATE 23505). */
+export function isUniqueViolation(err: unknown): boolean {
+  return sqlState(err) === "23505";
 }
 
 /** True when err (or a cause within 5 levels) is a Postgres foreign_key_violation (SQLSTATE 23503). */
 export function isForeignKeyViolation(err: unknown): boolean {
-  let cur: unknown = err;
-  for (let depth = 0; cur && depth < 5; depth++) {
-    const e = cur as { code?: unknown; errno?: unknown; cause?: unknown };
-    if ((e.errno ?? e.code) === "23503") return true;
-    cur = e.cause;
-  }
-  return false;
+  return sqlState(err) === "23503";
 }

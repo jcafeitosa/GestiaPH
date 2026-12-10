@@ -53,9 +53,11 @@ import {
   handleCreateVendorInvitation,
   handleListVendorBids,
   handleOpenVendorBid,
-  handlePublicVendorBid,
+  handleLegacyVendorBidPath,
+  handlePublicVendorBidLookup,
   handleSubmitVendorBid,
 } from "./modules/procurement/handlers.ts";
+import { redactText } from "./observability/redact.ts";
 import {
   handleAgentCard,
   handleAuthorizationServerMetadata,
@@ -179,8 +181,8 @@ const ROUTE_LIST = {
     securityIncidents: "GET|POST /v1/security/incidents",
   },
   procurement: {
-    vendorBid: "GET /v1/public/vendor-bids/:token",
-    vendorBidSubmit: "POST /v1/public/vendor-bids/:token/submit (Idempotency-Key)",
+    vendorBidLookup: "GET /v1/public/vendor-bids/lookup (X-Vendor-Token)",
+    vendorBidSubmit: "POST /v1/public/vendor-bids/submit (X-Vendor-Token, Idempotency-Key)",
     vendorInvitations: "POST /v1/vendor-invitations (admin_ph)",
     vendorBidOpening: "POST /v1/vendor-bids/:id/opening (Idempotency-Key, dual consejo)",
     vendorBidsOpened: "GET /v1/vendor-bids?status=opened",
@@ -212,7 +214,9 @@ export function createApp() {
     .use(authMacro)
     .onError({ as: "global" }, ({ code, error, request }) => {
       if (CLIENT_ERROR_CODES[code] === true) return;
-      console.error(`[api] ${request.method} ${new URL(request.url).pathname} failed:`, error);
+      // Path and error text go through the redactor: a public vendor-portal path or a message can carry a token.
+      const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
+      console.error(`[api] ${request.method} ${redactText(new URL(request.url).pathname)} failed:`, redactText(detail));
       return Response.json(
         { error: "internal", message: "Ocurrió un error interno. Intenta de nuevo más tarde." },
         { status: 500 },
@@ -372,10 +376,14 @@ export function createApp() {
     .post("/v1/platform/support-sessions", async ({ request }) =>
       handleStartSupportSession(request),
     )
-    .get("/v1/public/vendor-bids/:token", ({ request, params }) =>
-      runInRequestTx(() => handlePublicVendorBid(request, params.token)))
-    .post("/v1/public/vendor-bids/:token/submit", ({ request, params }) =>
-      runInRequestTx(() => handleSubmitVendorBid(request, params.token)))
+    // Token in the X-Vendor-Token header, never in the path (B3). The old token-in-path shapes answer the same 404 as
+    // an unknown link; the static segments below take precedence over the :token catch.
+    .get("/v1/public/vendor-bids/lookup", ({ request }) =>
+      runInRequestTx(() => handlePublicVendorBidLookup(request)))
+    .post("/v1/public/vendor-bids/submit", ({ request }) =>
+      runInRequestTx(() => handleSubmitVendorBid(request)))
+    .all("/v1/public/vendor-bids/:token", () => handleLegacyVendorBidPath())
+    .all("/v1/public/vendor-bids/:token/submit", () => handleLegacyVendorBidPath())
     .post("/v1/vendor-invitations", ({ request }) => runInRequestTx(() => handleCreateVendorInvitation(request)))
     .post("/v1/vendor-bids/:id/opening", ({ request, params }) =>
       runInRequestTx(() => handleOpenVendorBid(request, params.id)))

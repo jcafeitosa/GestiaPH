@@ -1,10 +1,12 @@
 // M43 HTTP handlers for the vendor portal. Use cases decide; these map Results to responses and read the request.
-// Public routes (token, no session) are rate limited per client IP and per token (spec §8). Tenant routes resolve the
-// caller with requireTenantContext, like the other modules.
+// Public routes (token, no session) carry the token in the X-Vendor-Token header, never in the path, so it stays out of
+// access logs and proxy logs (B3). They are rate limited per client IP and per token (spec §8). Tenant routes resolve
+// the caller with requireTenantContext, like the other modules.
 import { Role } from "../../auth/roles.ts";
 import { consumePublicQuota, type QuotaLimit } from "../../security/public-rate-limit.ts";
 import { clientIp } from "../../tenant/audit.ts";
 import { requireTenantContext } from "../../tenant/guard.ts";
+import type { TenantContext } from "../../tenant/types.ts";
 import { DrizzleVendorBidRepository } from "./vendor-bid-drizzle-repository.ts";
 import { hashInvitationToken } from "./vendor-bid-domain.ts";
 import type { VendorBidRepository } from "./vendor-bid-repository.ts";
@@ -16,10 +18,14 @@ import {
   listOpenedBids,
   openBid,
   submitBid,
+  type Actor,
   type Failure,
   type OpenedBid,
   type Result,
 } from "./vendor-bid-use-cases.ts";
+
+/** Header that carries the single-use token on the public routes. */
+export const VENDOR_TOKEN_HEADER = "x-vendor-token";
 
 /**
  * Provisional limits (spec M43 §8: "[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]"). Set here so they are visible
@@ -58,13 +64,49 @@ function rateLimited(): Response {
   );
 }
 
-/** Both limits are consumed before any lookup, so a rejected request never reveals whether the token exists. */
-async function passPublicQuota(request: Request, token: string, deps: VendorPortalDeps): Promise<boolean> {
-  const ip = clientIp(request) ?? "unknown";
-  const tokenKey = hashInvitationToken(token);
-  const byIp = await deps.consumeQuota(`vendor-bid:ip:${ip}`, PUBLIC_VENDOR_LIMITS.ip);
-  if (!byIp) return false;
-  return deps.consumeQuota(`vendor-bid:token:${tokenKey}`, PUBLIC_VENDOR_LIMITS.token);
+/** The one 404 for every unusable link: unknown, expired, used, malformed, or a denied token quota (no oracle). */
+function bidNotFound(): Response {
+  return failure(notFoundFailure());
+}
+
+function notFoundFailure(): Failure {
+  return { ok: false, status: 404, error: "bid_not_found", message: "Enlace de cotización inválido o vencido." };
+}
+
+function bidNotFoundFailure(): Failure {
+  return { ok: false, status: 404, error: "vendor_bid_not_found", message: "La propuesta no existe en esta copropiedad." };
+}
+
+/**
+ * Admission for a public request, in this order (no existence oracle):
+ *  1. The client IP must be known. Without it the request fails closed (400); no shared "unknown" bucket.
+ *  2. The IP quota is charged for every request, before any token lookup, so a 429 says nothing about the token.
+ *  3. The token is looked up read-only. An unknown token stops here: no quota row is ever created for it.
+ *  4. A known token is charged to its own quota. When that quota is used up the answer is the same 404 an unknown
+ *     token gets, so a denied quota does not reveal that the token exists.
+ * Returns the response to send when the request is refused, or null when it is admitted.
+ */
+async function admitPublicRequest(request: Request, token: string, deps: VendorPortalDeps): Promise<Response | null> {
+  const ip = clientIp(request);
+  if (!ip) {
+    return Response.json(
+      { error: "client_ip_required", message: "No se pudo identificar la conexión. Intenta de nuevo más tarde." },
+      { status: 400 },
+    );
+  }
+  if (!(await deps.consumeQuota(`vendor-bid:ip:${ip}`, PUBLIC_VENDOR_LIMITS.ip))) return rateLimited();
+
+  if (token.length === 0 || token.length > MAX_TOKEN_LENGTH) return bidNotFound();
+  const tokenHash = hashInvitationToken(token);
+  const known = await deps.repo.findInvitationByTokenHash(tokenHash);
+  if (!known) return bidNotFound();
+  if (!(await deps.consumeQuota(`vendor-bid:token:${tokenHash}`, PUBLIC_VENDOR_LIMITS.token))) return bidNotFound();
+  return null;
+}
+
+/** The token from the X-Vendor-Token header. Missing or blank reads as "" and is then answered as unknown. */
+function readVendorToken(request: Request): string {
+  return request.headers.get(VENDOR_TOKEN_HEADER)?.trim() ?? "";
 }
 
 async function readJsonObject(request: Request): Promise<Record<string, unknown> | null> {
@@ -89,21 +131,30 @@ function toWireOpenedBid(bid: OpenedBid) {
   };
 }
 
+/**
+ * Actor kind for a tenant principal (S5). Only an explicit "human" passes; any other value counts as an agent, so an
+ * unknown principal fails closed (agents never issue invitations or open bids, ADR-019 §3). The session guard sets
+ * "human": no agent can authenticate on this API yet (M52 RN-13/14, D-9).
+ */
+export function actorKindOf(ctx: Pick<TenantContext, "principalKind">): Actor["kind"] {
+  return ctx.principalKind === "human" ? "human" : "agent";
+}
+
 // ---------------------------------------------------------------------------
-// Public routes (no session; the token is the only credential)
+// Public routes (no session; the token is the only credential, sent in X-Vendor-Token)
 // ---------------------------------------------------------------------------
 
 /**
- * GET /v1/public/vendor-bids/:token. 200 with the scope and the closing date for a usable link. Unknown, expired and
- * used links answer the same 404 bid_not_found; a closed window answers 410 bid_closed. No tenant or bid data.
+ * GET /v1/public/vendor-bids/lookup, header X-Vendor-Token. 200 with the scope and the closing date for a usable link.
+ * Unknown, expired and used links answer the same 404 bid_not_found; a closed window answers 410 bid_closed.
  */
-export async function handlePublicVendorBid(
+export async function handlePublicVendorBidLookup(
   request: Request,
-  token: string,
   deps: VendorPortalDeps = defaultVendorPortalDeps(),
 ): Promise<Response> {
-  if (token.length === 0 || token.length > MAX_TOKEN_LENGTH) return failure(notFoundFailure());
-  if (!(await passPublicQuota(request, token, deps))) return rateLimited();
+  const token = readVendorToken(request);
+  const refused = await admitPublicRequest(request, token, deps);
+  if (refused) return refused;
 
   const result = await getInvitationByToken(deps.repo, { token, now: deps.now() });
   if (!result.ok) return failure(result);
@@ -111,17 +162,18 @@ export async function handlePublicVendorBid(
 }
 
 /**
- * POST /v1/public/vendor-bids/:token/submit. Requires Idempotency-Key and body { amount_minor, document_ref }.
- * 201 with the bid id and submission time. A used link (including a retry of a submit that already succeeded)
- * answers 409 already_submitted: the stored bid is not readable by the vendor, so no replay body is served.
+ * POST /v1/public/vendor-bids/submit, header X-Vendor-Token. Requires Idempotency-Key and body
+ * { amount_minor, document_ref }. 201 with the bid id and submission time. A used link answers 409 already_submitted
+ * (its bid is not readable by the vendor, so no replay body is served). A reused Idempotency-Key answers 409
+ * idempotency_key_conflict.
  */
 export async function handleSubmitVendorBid(
   request: Request,
-  token: string,
   deps: VendorPortalDeps = defaultVendorPortalDeps(),
 ): Promise<Response> {
-  if (token.length === 0 || token.length > MAX_TOKEN_LENGTH) return failure(notFoundFailure());
-  if (!(await passPublicQuota(request, token, deps))) return rateLimited();
+  const token = readVendorToken(request);
+  const refused = await admitPublicRequest(request, token, deps);
+  if (refused) return refused;
 
   const body = await readJsonObject(request);
   if (!body) return Response.json({ error: "invalid_body", message: "El cuerpo debe ser un objeto JSON." }, { status: 400 });
@@ -140,8 +192,13 @@ export async function handleSubmitVendorBid(
   );
 }
 
-function notFoundFailure(): Failure {
-  return { ok: false, status: 404, error: "bid_not_found", message: "Enlace de cotización inválido o vencido." };
+/**
+ * The old token-in-path shapes (GET /v1/public/vendor-bids/:token and POST .../:token/submit). They answer the same 404
+ * as an unknown link, and never read the path segment, so a link pasted into the old shape reveals nothing and stores
+ * nothing. The path is still logged; log redaction masks it (observability/redact.ts).
+ */
+export function handleLegacyVendorBidPath(): Response {
+  return bidNotFound();
 }
 
 // ---------------------------------------------------------------------------
@@ -163,7 +220,7 @@ export async function handleCreateVendorInvitation(
   if (!body) return Response.json({ error: "invalid_body", message: "El cuerpo debe ser un objeto JSON." }, { status: 400 });
 
   const result = await issueInvitation(deps.repo, {
-    actor: { kind: "human", role: Role.ADMIN_PH, userId: ctx.userId },
+    actor: { kind: actorKindOf(ctx), role: Role.ADMIN_PH, userId: ctx.userId },
     copropertyId: ctx.copropertyId,
     scopeTitle: asString(body.scope_title),
     contactEmail: asString(body.contact_email),
@@ -185,7 +242,8 @@ export async function handleCreateVendorInvitation(
 
 /**
  * POST /v1/vendor-bids/:id/opening. Idempotency-Key required. Body: opener_role_a, opener_role_b, opener_user_id_a,
- * opener_user_id_b. The caller must be one of the two openers and hold the role declared for their slot. A second
+ * opener_user_id_b. The caller must be one of the two openers and hold the role declared for their slot. Both openers
+ * are then checked as members of this coproperty with their roles, inside the opening's transaction (B1). A second
  * opening of the same bid is 409 bid_already_opened (the unique index is the idempotency guard).
  */
 export async function handleOpenVendorBid(
@@ -218,7 +276,7 @@ export async function handleOpenVendorBid(
   }
 
   const result = await openBid(deps.repo, {
-    actor: { kind: "human", role: callerRole, userId: ctx.userId },
+    actor: { kind: actorKindOf(ctx), role: callerRole, userId: ctx.userId },
     copropertyId: ctx.copropertyId,
     bidId,
     openerRoleA: roleA,
@@ -229,10 +287,6 @@ export async function handleOpenVendorBid(
   });
   if (!result.ok) return failure(result);
   return Response.json(toWireOpenedBid(result.value));
-}
-
-function bidNotFoundFailure(): Failure {
-  return { ok: false, status: 404, error: "vendor_bid_not_found", message: "La propuesta no existe en esta copropiedad." };
 }
 
 /** GET /v1/vendor-bids?status=opened. Opened bids only, for the viewer roles of the coproperty (RN-2). */
@@ -251,8 +305,9 @@ export async function handleListVendorBids(
   if (!viewerRole) {
     return failure({ ok: false, status: 403, error: "forbidden_role", message: "Tu rol no tiene permiso para esta acción." });
   }
+  // Before any opening the list is empty for every role, admin_ph included (RN-2: nothing shows, not even a count).
   const result: Result<OpenedBid[]> = await listOpenedBids(deps.repo, {
-    actor: { kind: "human", role: viewerRole, userId: ctx.userId },
+    actor: { kind: actorKindOf(ctx), role: viewerRole, userId: ctx.userId },
     copropertyId: ctx.copropertyId,
   });
   if (!result.ok) return failure(result);

@@ -1,7 +1,7 @@
 // G-VENDOR-PII regression: the public vendor-bid routes must never expose tenant or bid data.
 // Every answer (404, 410, 429, 201 with its own fields) is checked for the absence of tenant and bid fields.
 import { describe, expect, test } from "bun:test";
-import { handlePublicVendorBid, handleSubmitVendorBid, type VendorPortalDeps } from "./handlers.ts";
+import { handlePublicVendorBidLookup, handleSubmitVendorBid, type VendorPortalDeps } from "./handlers.ts";
 import { issueInvitation, type Actor } from "./vendor-bid-use-cases.ts";
 import { InMemoryVendorBidRepository } from "./vendor-bid-repository.ts";
 
@@ -35,7 +35,12 @@ function assertNoTenantFields(text: string) {
 describe("G-VENDOR-PII: public vendor-bid responses carry no tenant or bid data", () => {
   test("an unknown token returns an error body with exactly error and message", async () => {
     const repo = new InMemoryVendorBidRepository();
-    const res = await handlePublicVendorBid(new Request("http://localhost/v1/public/vendor-bids/no-such-token"), "no-such-token", deps(repo));
+    const res = await handlePublicVendorBidLookup(
+      new Request("http://localhost/v1/public/vendor-bids/lookup", {
+        headers: { "x-vendor-token": "no-such-token", "x-real-ip": "203.0.113.7" },
+      }),
+      deps(repo),
+    );
     expect(res.status).toBe(404);
     const text = await res.text();
     assertNoTenantFields(text);
@@ -45,7 +50,12 @@ describe("G-VENDOR-PII: public vendor-bid responses carry no tenant or bid data"
   test("a usable token returns only scope_title and closes_at", async () => {
     const repo = new InMemoryVendorBidRepository();
     const token = await issue(repo);
-    const res = await handlePublicVendorBid(new Request("http://localhost/x"), token, deps(repo));
+    const res = await handlePublicVendorBidLookup(
+      new Request("http://localhost/v1/public/vendor-bids/lookup", {
+        headers: { "x-vendor-token": token, "x-real-ip": "203.0.113.7" },
+      }),
+      deps(repo),
+    );
     expect(res.status).toBe(200);
     const text = await res.text();
     assertNoTenantFields(text);
@@ -56,12 +66,16 @@ describe("G-VENDOR-PII: public vendor-bid responses carry no tenant or bid data"
     const repo = new InMemoryVendorBidRepository();
     const token = await issue(repo);
     const res = await handleSubmitVendorBid(
-      new Request("http://localhost/x", {
+      new Request("http://localhost/v1/public/vendor-bids/submit", {
         method: "POST",
-        headers: { "content-type": "application/json", "idempotency-key": "idem-key-0001" },
+        headers: {
+          "content-type": "application/json",
+          "idempotency-key": "idem-key-0001",
+          "x-vendor-token": token,
+          "x-real-ip": "203.0.113.7",
+        },
         body: JSON.stringify({ amount_minor: 450_000_000, document_ref: "COT-1" }),
       }),
-      token,
       deps(repo),
     );
     expect(res.status).toBe(201);

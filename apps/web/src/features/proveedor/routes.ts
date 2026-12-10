@@ -6,8 +6,9 @@ const ADMIN_INVITAR: Role[] = ["admin_ph"];
 const ADMIN_OFERTAS: Role[] = ["admin_ph", "presidente_consejo", "secretario_consejo", "revisor_fiscal"];
 
 export const routes: FeatureRoute[] = [
-  { path: "/proveedor/:token", load: () => import("./pages/ProveedorBidPage.tsx"), access: "public" },
-  { path: "/proveedor/invitacion/:token", load: () => import("./pages/InvitacionPage.tsx"), access: "public" },
+  // The token is in the URL fragment (#<token>), never in the path (B3). The old /proveedor/:token and
+  // /proveedor/invitacion/:token shapes are not routes any more and fall through to the app's not-found page.
+  { path: "/proveedor/invitacion", load: () => import("./pages/InvitacionPage.tsx"), access: "public" },
   {
     path: "/admin/proveedores/invitaciones",
     load: () => import("./pages/AdminInvitacionesPage.tsx"),

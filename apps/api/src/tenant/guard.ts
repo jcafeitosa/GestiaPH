@@ -26,6 +26,7 @@ export async function requireTenantContext(
       managementCompanyId: membership.managementCompanyId,
       copropertyId: membership.copropertyId,
       roles: membership.roles,
+      principalKind: "human",
     };
   }
 
@@ -41,6 +42,7 @@ export async function requireTenantContext(
     managementCompanyId: m.managementCompanyId,
     copropertyId: m.copropertyId,
     roles: m.roles as CopropertyRole[],
+    principalKind: "human",
   };
 }
 

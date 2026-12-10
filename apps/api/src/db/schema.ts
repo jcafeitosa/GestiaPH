@@ -766,7 +766,7 @@ export const accessAuditLog = pgTable(
     index("access_audit_log_coproperty_occurred_idx").on(t.copropertyId, t.occurredAt),
     check(
       "access_audit_log_action_check",
-      sql`${t.action} in ('coproperty.switch','invitation.create','invitation.accept')`,
+      sql`${t.action} in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open')`,
     ),
     copropertyIsolation("access_audit_log_tenant_isolation", t.copropertyId),
   ],
@@ -1234,7 +1234,7 @@ export const bidOpenings = pgTable(
     unique("bid_openings_bid_unique").on(t.bidId),
     check(
       "bid_openings_roles_check",
-      sql`${t.openedByRoleA} in ('presidente', 'secretario') and ${t.openedByRoleB} in ('presidente', 'secretario') and ${t.openedByRoleA} <> ${t.openedByRoleB}`,
+      sql`${t.openedByRoleA} in ('presidente_consejo', 'secretario_consejo') and ${t.openedByRoleB} in ('presidente_consejo', 'secretario_consejo') and ${t.openedByRoleA} <> ${t.openedByRoleB}`,
     ),
     check("bid_openings_users_check", sql`${t.openedByUserIdA} <> ${t.openedByUserIdB}`),
     foreignKey({

@@ -1,7 +1,14 @@
 import type { DbTx } from "./rls.ts";
 import { accessAuditLog } from "../db/schema.ts";
 
-export type AccessAuditAction = "coproperty.switch" | "invitation.create" | "invitation.accept";
+export type AccessAuditAction =
+  | "coproperty.switch"
+  | "invitation.create"
+  | "invitation.accept"
+  // M43 vendor portal (migration 0054 extends access_audit_log_action_check to match).
+  | "vendor.invitation.create"
+  | "vendor.bid.submit"
+  | "vendor.bid.open";
 
 /**
  * Appends one row to access_audit_log. Call inside the tenant transaction of the coproperty the action touches,

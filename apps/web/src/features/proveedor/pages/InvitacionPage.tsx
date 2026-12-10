@@ -1,6 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "react-router-dom";
 import { ApiError } from "@/api/client.ts";
 import { StateMessage } from "@/components/app/StateMessage.tsx";
 import { ThemeIconButton } from "@/components/app/ThemeIconButton.tsx";
@@ -11,6 +10,7 @@ import { esCO } from "@/locales/es-CO.ts";
 import { formatDateTime } from "@/lib/format.ts";
 import { BidSubmitForm } from "../components/BidSubmitForm.tsx";
 import { isFutureInstant } from "../format.ts";
+import { clearTokenFragment, tokenFromFragment } from "../invitation-token.ts";
 import { proveedorStrings } from "../strings.ts";
 import { fetchVendorBidInvitation, type VendorBidReceipt } from "../vendor-client.ts";
 
@@ -31,21 +31,31 @@ function lookupFailure(err: unknown): { message: string; retryable: boolean } {
   return { message: t.loadError, retryable: true };
 }
 
-/** Public landing for a vendor invitation, opened by token. No account, no session. */
+/**
+ * Public landing for a vendor invitation, /proveedor/invitacion#<token>. No account, no session. The token is read from
+ * the fragment on mount and then removed from the address bar (B3). It is kept in state, so the removal does not lose it.
+ */
 export default function InvitacionPage() {
-  const { token = "" } = useParams();
+  const [token] = useState(() => tokenFromFragment(window.location.hash));
   const [step, setStep] = useState<Step>("landing");
   const [receipt, setReceipt] = useState<VendorBidReceipt | null>(null);
 
-  // A 404 or 410 will not change on retry, so the query never retries on its own.
+  useEffect(() => {
+    clearTokenFragment(window);
+  }, []);
+
+  // A 404 or 410 will not change on retry, so the query never retries on its own. Without a token nothing is sent.
   const invitation = useQuery({
     queryKey: ["vendor-bid-invitation", token],
     queryFn: () => fetchVendorBidInvitation(token),
     retry: false,
+    enabled: token.length > 0,
   });
 
   let content;
-  if (invitation.isPending) {
+  if (token.length === 0) {
+    content = <StateMessage variant="error" message={proveedorStrings.tokenInvalid} />;
+  } else if (invitation.isPending) {
     content = (
       <div role="status" aria-live="polite" className="grid gap-4">
         <span className="sr-only">{common.loading}</span>

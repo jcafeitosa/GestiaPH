@@ -209,8 +209,8 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
       tx.insert(bidOpenings).values({
         copropertyId: coB,
         bidId: opened,
-        openedByRoleA: "presidente",
-        openedByRoleB: "secretario",
+        openedByRoleA: "presidente_consejo",
+        openedByRoleB: "secretario_consejo",
         openedByUserIdA: adminB,
         openedByUserIdB: vendorY, // any second user id; the check is that the two ids differ
       }),
@@ -257,8 +257,8 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
         tx.insert(bidOpenings).values({
           copropertyId: coB,
           bidId: bidRole,
-          openedByRoleA: "presidente",
-          openedByRoleB: "presidente",
+          openedByRoleA: "presidente_consejo",
+          openedByRoleB: "presidente_consejo",
           openedByUserIdA: adminB,
           openedByUserIdB: vendorY,
         }),
@@ -271,8 +271,8 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
         tx.insert(bidOpenings).values({
           copropertyId: coB,
           bidId: bidUser,
-          openedByRoleA: "presidente",
-          openedByRoleB: "secretario",
+          openedByRoleA: "presidente_consejo",
+          openedByRoleB: "secretario_consejo",
           openedByUserIdA: adminB,
           openedByUserIdB: adminB,
         }),
@@ -306,6 +306,53 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
       ),
     );
     expect(takeover).toMatch(/row-level security/i);
+  });
+
+  test("S4: the app role cannot read contact_email, but can still issue an invitation that carries it", async () => {
+    const denied = await errorText(() =>
+      withTenantContext(scopeB, (tx) => tx.execute(sql`select contact_email from vendor_invitations where id = ${invB}`)),
+    );
+    expect(denied).toMatch(/permission denied/i);
+
+    const issuedId = randomUUID();
+    const issued = await errorText(() =>
+      withTenantContext(scopeB, (tx) =>
+        tx.insert(vendorInvitations).values({
+          id: issuedId,
+          copropertyId: coB,
+          tokenHash: `m43-s4-${issuedId}`,
+          scopeTitle: "Emisión con correo",
+          closesAt: new Date(Date.now() + 86_400_000),
+          expiresAt: new Date(Date.now() + 30 * 86_400_000),
+          contactEmail: "proveedor@test.local",
+          createdBy: adminB,
+          countryCode: "CO",
+        }),
+      ),
+    );
+    expect(issued).toBe("");
+
+    const readable = await withTenantContext(scopeB, (tx) =>
+      tx.select({ id: vendorInvitations.id, scopeTitle: vendorInvitations.scopeTitle }).from(vendorInvitations).where(sql`${vendorInvitations.id} = ${issuedId}`),
+    );
+    expect(readable.map((row) => row.scopeTitle)).toEqual(["Emisión con correo"]);
+  });
+
+  test("S4: the column grants are exactly the app's needs: no SELECT on contact_email, SELECT on the token hash", async () => {
+    const rows = await db.execute<{ contact: boolean; hash: boolean }>(sql`
+      select has_column_privilege('gestiaph_app', 'vendor_invitations', 'contact_email', 'SELECT') as contact,
+             has_column_privilege('gestiaph_app', 'vendor_invitations', 'token_hash', 'SELECT') as hash`);
+    expect(rows[0]).toEqual({ contact: false, hash: true });
+  });
+
+  test("the audit trail is append-only for the app role: it can insert but not update a row", async () => {
+    await withTenantContext(scopeB, (tx) =>
+      tx.execute(sql`insert into access_audit_log (user_id, coproperty_id, action, country_code) values (${adminB}, ${coB}::uuid, 'vendor.invitation.create', 'CO')`),
+    );
+    const update = await errorText(() =>
+      withTenantContext(scopeB, (tx) => tx.execute(sql`update access_audit_log set action = 'invitation.accept'`)),
+    );
+    expect(update).toMatch(/permission denied/i);
   });
 
   // Creates an invitation in a coproperty and returns its id, so each bid in a test has its own (one bid per token).

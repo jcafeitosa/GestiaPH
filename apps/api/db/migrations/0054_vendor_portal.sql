@@ -8,7 +8,7 @@ CREATE TABLE "bid_openings" (
 	"opened_by_user_id_b" text NOT NULL,
 	"opened_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "bid_openings_bid_unique" UNIQUE("bid_id"),
-	CONSTRAINT "bid_openings_roles_check" CHECK ("bid_openings"."opened_by_role_a" in ('presidente', 'secretario') and "bid_openings"."opened_by_role_b" in ('presidente', 'secretario') and "bid_openings"."opened_by_role_a" <> "bid_openings"."opened_by_role_b"),
+	CONSTRAINT "bid_openings_roles_check" CHECK ("bid_openings"."opened_by_role_a" in ('presidente_consejo', 'secretario_consejo') and "bid_openings"."opened_by_role_b" in ('presidente_consejo', 'secretario_consejo') and "bid_openings"."opened_by_role_a" <> "bid_openings"."opened_by_role_b"),
 	CONSTRAINT "bid_openings_users_check" CHECK ("bid_openings"."opened_by_user_id_a" <> "bid_openings"."opened_by_user_id_b")
 );
 --> statement-breakpoint
@@ -90,7 +90,18 @@ ALTER TABLE "bid_openings" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 -- Bids are sealed and append-only for the app role: no UPDATE or DELETE. Openings are append-only too (RN-4, audit).
 -- The app marks an invitation used by updating only used_at (single-use token, RN-1).
 GRANT SELECT, INSERT, UPDATE ON "vendor_accounts" TO gestiaph_app;--> statement-breakpoint
-GRANT SELECT, INSERT ON "vendor_invitations" TO gestiaph_app;--> statement-breakpoint
+-- contact_email (Ley 1581 personal data) is written at issuance and never read back by the app: no SELECT on that column.
+-- The grant is per column, so a later table-level SELECT cannot be added by accident without a new migration.
+GRANT INSERT ON "vendor_invitations" TO gestiaph_app;--> statement-breakpoint
+GRANT SELECT ("id", "coproperty_id", "token_hash", "scope_title", "closes_at", "expires_at", "used_at", "created_by", "country_code", "created_at") ON "vendor_invitations" TO gestiaph_app;--> statement-breakpoint
 GRANT UPDATE ("used_at") ON "vendor_invitations" TO gestiaph_app;--> statement-breakpoint
 GRANT SELECT, INSERT ON "vendor_bids", "bid_openings" TO gestiaph_app;--> statement-breakpoint
-REVOKE UPDATE, DELETE ON "vendor_bids", "bid_openings" FROM gestiaph_app;
+REVOKE UPDATE, DELETE ON "vendor_bids", "bid_openings" FROM gestiaph_app;--> statement-breakpoint
+-- Vendor-portal actions in the access audit trail (tenant/audit.ts). The token and contact data never go in it.
+ALTER TABLE "access_audit_log" DROP CONSTRAINT "access_audit_log_action_check";--> statement-breakpoint
+ALTER TABLE "access_audit_log" ADD CONSTRAINT "access_audit_log_action_check" CHECK ("access_audit_log"."action" in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open'));--> statement-breakpoint
+-- Public quotas (security/public-rate-limit.ts) share rate_limit with Better Auth. UNIQUE(key) makes the counter upsert
+-- race-safe. Duplicates left by the old non-unique index are removed first, keeping the newest counter per key.
+DELETE FROM "rate_limit" AS a USING "rate_limit" AS b WHERE a."key" = b."key" AND (a."last_request" < b."last_request" OR (a."last_request" = b."last_request" AND a."id" < b."id"));--> statement-breakpoint
+DROP INDEX IF EXISTS "rate_limit_key_idx";--> statement-breakpoint
+ALTER TABLE "rate_limit" ADD CONSTRAINT "rate_limit_key_unique" UNIQUE("key");

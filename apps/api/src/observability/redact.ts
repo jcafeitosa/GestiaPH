@@ -29,6 +29,9 @@ const SENSITIVE_KEYS = new Set(
     "documentNumber",
     "document_number",
     "cedula",
+    // M43 vendor portal: the single-use invitation token travels in this header (B3).
+    "x-vendor-token",
+    "vendorToken",
   ].map(normalizeKey),
 );
 
@@ -39,10 +42,19 @@ function normalizeKey(key: string): string {
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const IPV4_RE = /\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g;
 const BEARER_RE = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
+/** M43: the public vendor-portal path. Everything after the prefix is masked (the old shape carried the token there). */
+const VENDOR_PATH_RE = /\/v1\/public\/vendor-bids\/[^\s?#"'`]*/g;
+/** M43: the web invitation link. The token sits in the fragment (#<token>); the fragment and any path tail are masked. */
+const VENDOR_LINK_RE = /\/proveedor\/invitacion(?:[#/?][^\s"'`]*)?/g;
 
-/** Replaces e-mails, IPv4 addresses and bearer tokens inside free text. */
+/** Replaces e-mails, IPv4 addresses, bearer tokens and vendor-portal tokens inside free text. */
 export function redactText(text: string): string {
-  return text.replace(BEARER_RE, `Bearer ${REDACTED}`).replace(EMAIL_RE, REDACTED).replace(IPV4_RE, REDACTED);
+  return text
+    .replace(BEARER_RE, `Bearer ${REDACTED}`)
+    .replace(VENDOR_PATH_RE, `/v1/public/vendor-bids/${REDACTED}`)
+    .replace(VENDOR_LINK_RE, `/proveedor/invitacion#${REDACTED}`)
+    .replace(EMAIL_RE, REDACTED)
+    .replace(IPV4_RE, REDACTED);
 }
 
 /** Recursively redacts a log payload. Plain objects, arrays and strings are handled; other values pass through. */

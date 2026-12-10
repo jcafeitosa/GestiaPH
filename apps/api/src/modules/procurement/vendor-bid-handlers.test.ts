@@ -1,12 +1,24 @@
-// M43 public route quotas (spec §8): a denied IP or token quota answers 429 before any lookup, so a rejected request
-// never reveals whether the token exists. Uses injected dependencies, no database.
+// M43 public route admission (spec §8, B2, B3): the IP quota is charged for every request, a token quota only for a link
+// that exists, and a denied token quota answers the same 404 as an unknown link. The token travels in X-Vendor-Token.
+// Uses injected dependencies, no database.
 import { describe, expect, test } from "bun:test";
-import { handlePublicVendorBid, handleSubmitVendorBid, PUBLIC_VENDOR_LIMITS, type VendorPortalDeps } from "./handlers.ts";
+import {
+  actorKindOf,
+  handleLegacyVendorBidPath,
+  handlePublicVendorBidLookup,
+  handleSubmitVendorBid,
+  PUBLIC_VENDOR_LIMITS,
+  type VendorPortalDeps,
+} from "./handlers.ts";
+import { PUBLIC_QUOTA_RETENTION_MS } from "../../security/public-rate-limit.ts";
+import { issueInvitation, type Actor } from "./vendor-bid-use-cases.ts";
 import { InMemoryVendorBidRepository } from "./vendor-bid-repository.ts";
 
 const now = new Date("2026-12-10T12:00:00Z");
+const copropertyId = "11111111-1111-4111-8111-111111111111";
+const admin: Actor = { kind: "human", role: "admin_ph", userId: "user-admin-0001" };
 
-/** A repository that fails the test if any lookup reaches it. */
+/** A repository that fails the test if a lookup reaches it. */
 function trippingRepo(): InMemoryVendorBidRepository {
   const repo = new InMemoryVendorBidRepository();
   repo.findInvitationByTokenHash = async () => {
@@ -15,63 +27,137 @@ function trippingRepo(): InMemoryVendorBidRepository {
   return repo;
 }
 
-describe("public route quotas (per IP and per token)", () => {
+function depsWith(repo: VendorPortalDeps["repo"], quota: (key: string) => boolean, keys: string[] = []): VendorPortalDeps {
+  return {
+    repo,
+    now: () => now,
+    consumeQuota: async (key) => {
+      keys.push(key);
+      return quota(key);
+    },
+  };
+}
+
+function lookup(token: string | null, ip: string | null = "203.0.113.7"): Request {
+  const headers: Record<string, string> = {};
+  if (token !== null) headers["x-vendor-token"] = token;
+  if (ip !== null) headers["x-real-ip"] = ip;
+  return new Request("http://localhost/v1/public/vendor-bids/lookup", { headers });
+}
+
+async function issue(repo: InMemoryVendorBidRepository): Promise<string> {
+  const result = await issueInvitation(repo, {
+    actor: admin,
+    copropertyId,
+    scopeTitle: "Mantenimiento ascensores",
+    contactEmail: "contacto.proveedor@example.com",
+    closesAt: new Date("2026-12-31T23:00:00Z"),
+    now,
+  });
+  if (!result.ok) throw new Error(result.message);
+  return result.value.token;
+}
+
+describe("public route admission: IP quota first, token quota only for a real link (B2)", () => {
   test("a denied IP quota answers 429 and never reaches the repository", async () => {
-    const seen: string[] = [];
-    const deps: VendorPortalDeps = {
-      repo: trippingRepo(),
-      now: () => now,
-      consumeQuota: async (key) => {
-        seen.push(key);
-        return !key.startsWith("vendor-bid:ip:");
-      },
-    };
-    const res = await handlePublicVendorBid(
-      new Request("http://localhost/v1/public/vendor-bids/tok", { headers: { "x-real-ip": "203.0.113.7" } }),
-      "tok",
-      deps,
-    );
+    const keys: string[] = [];
+    const deps = depsWith(trippingRepo(), (key) => !key.startsWith("vendor-bid:ip:"), keys);
+    const res = await handlePublicVendorBidLookup(lookup("tok"), deps);
     expect(res.status).toBe(429);
     expect(await res.json()).toEqual({ error: "rate_limited", message: "Demasiados intentos. Intenta de nuevo más tarde." });
-    expect(seen[0]).toBe("vendor-bid:ip:203.0.113.7");
+    expect(keys).toEqual([`vendor-bid:ip:203.0.113.7`]);
   });
 
-  test("a denied token quota answers 429 and never reaches the repository", async () => {
-    const deps: VendorPortalDeps = {
-      repo: trippingRepo(),
-      now: () => now,
-      consumeQuota: async (key) => !key.startsWith("vendor-bid:token:"),
-    };
+  test("an unknown token is charged to the IP bucket only: no token quota row is ever created for it", async () => {
+    const repo = new InMemoryVendorBidRepository();
+    const keys: string[] = [];
+    const res = await handlePublicVendorBidLookup(lookup("no-such-token-value"), depsWith(repo, () => true, keys));
+    expect(res.status).toBe(404);
+    expect(keys).toEqual(["vendor-bid:ip:203.0.113.7"]);
+    expect(keys.some((key) => key.startsWith("vendor-bid:token:"))).toBe(false);
+  });
+
+  test("a known token is charged to its own quota, keyed by the hash, never by the clear token", async () => {
+    const repo = new InMemoryVendorBidRepository();
+    const token = await issue(repo);
+    const keys: string[] = [];
+    const res = await handlePublicVendorBidLookup(lookup(token), depsWith(repo, () => true, keys));
+    expect(res.status).toBe(200);
+    expect(keys.find((key) => key.startsWith("vendor-bid:token:"))).toMatch(/^vendor-bid:token:[0-9a-f]{64}$/);
+    expect(keys.some((key) => key.includes(token))).toBe(false);
+  });
+
+  test("a denied token quota on a real link answers the same 404 as an unknown link (no existence oracle)", async () => {
+    const repo = new InMemoryVendorBidRepository();
+    const token = await issue(repo);
+    const denied = depsWith(repo, (key) => !key.startsWith("vendor-bid:token:"));
+    const known = await handlePublicVendorBidLookup(lookup(token), denied);
+    const unknown = await handlePublicVendorBidLookup(lookup("no-such-token-value"), depsWith(repo, () => true));
+    expect(known.status).toBe(404);
+    expect(await known.text()).toBe(await unknown.text());
+  });
+
+  test("a denied token quota on submit also answers 404 before any write", async () => {
+    const repo = new InMemoryVendorBidRepository();
+    const token = await issue(repo);
     const res = await handleSubmitVendorBid(
-      new Request("http://localhost/x", {
+      new Request("http://localhost/v1/public/vendor-bids/submit", {
         method: "POST",
-        headers: { "content-type": "application/json", "idempotency-key": "idem-key-0001" },
+        headers: {
+          "content-type": "application/json",
+          "idempotency-key": "idem-key-0001",
+          "x-real-ip": "203.0.113.7",
+          "x-vendor-token": token,
+        },
         body: JSON.stringify({ amount_minor: 1, document_ref: "x" }),
       }),
-      "tok",
-      deps,
+      depsWith(repo, (key) => !key.startsWith("vendor-bid:token:")),
     );
-    expect(res.status).toBe(429);
+    expect(res.status).toBe(404);
+    expect(repo.bids.size).toBe(0);
   });
 
-  test("the token key stores a hash, never the clear token", async () => {
+  test("a request without a client IP fails closed with 400 and charges nothing", async () => {
     const keys: string[] = [];
-    const deps: VendorPortalDeps = {
-      repo: new InMemoryVendorBidRepository(),
-      now: () => now,
-      consumeQuota: async (key) => {
-        keys.push(key);
-        return true;
-      },
-    };
-    await handlePublicVendorBid(new Request("http://localhost/x"), "clear-token-value", deps);
-    expect(keys.some((key) => key.includes("clear-token-value"))).toBe(false);
-    expect(keys.find((key) => key.startsWith("vendor-bid:token:"))).toMatch(/^vendor-bid:token:[0-9a-f]{64}$/);
+    const res = await handlePublicVendorBidLookup(lookup("tok", null), depsWith(trippingRepo(), () => true, keys));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: "client_ip_required" });
+    expect(keys).toEqual([]);
   });
 
-  test("the configured limits are the provisional values of spec §8 and are positive", () => {
+  test("the token is read from the X-Vendor-Token header; a token in the path alone is not a credential", async () => {
+    const repo = new InMemoryVendorBidRepository();
+    const token = await issue(repo);
+    const pathOnly = new Request(`http://localhost/v1/public/vendor-bids/lookup?token=${token}`, {
+      headers: { "x-real-ip": "203.0.113.7" },
+    });
+    expect((await handlePublicVendorBidLookup(pathOnly, depsWith(repo, () => true))).status).toBe(404);
+    expect((await handlePublicVendorBidLookup(lookup(token), depsWith(repo, () => true))).status).toBe(200);
+  });
+
+  test("the configured windows fit inside the purge retention, so a purge never ends a live window", () => {
+    expect(PUBLIC_VENDOR_LIMITS.ip.windowMs).toBeLessThanOrEqual(PUBLIC_QUOTA_RETENTION_MS);
+    expect(PUBLIC_VENDOR_LIMITS.token.windowMs).toBeLessThanOrEqual(PUBLIC_QUOTA_RETENTION_MS);
     expect(PUBLIC_VENDOR_LIMITS.ip.max).toBeGreaterThan(0);
     expect(PUBLIC_VENDOR_LIMITS.token.max).toBeGreaterThan(0);
-    expect(PUBLIC_VENDOR_LIMITS.token.windowMs).toBeGreaterThan(0);
+  });
+});
+
+describe("old token-in-path shapes (B3)", () => {
+  test("the legacy path answers the same 404 body as an unknown link and reads no segment", async () => {
+    const legacy = handleLegacyVendorBidPath();
+    expect(legacy.status).toBe(404);
+    expect(await legacy.json()).toEqual({
+      error: "bid_not_found",
+      message: "Enlace de cotización inválido o vencido.",
+    });
+  });
+});
+
+describe("S5 actor kind comes from the principal", () => {
+  test("only an explicit human principal is a human actor; anything else fails closed as an agent", () => {
+    expect(actorKindOf({ principalKind: "human" })).toBe("human");
+    expect(actorKindOf({ principalKind: "agent" })).toBe("agent");
+    expect(actorKindOf({})).toBe("agent");
   });
 });

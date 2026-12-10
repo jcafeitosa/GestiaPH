@@ -1,5 +1,5 @@
 {
-  "id": "d331234d-5837-4ee0-a833-032cbf31fa9b",
+  "id": "7e235db5-de91-4702-8b72-b8f6257be1ca",
   "prevId": "50f47eef-e244-4ef8-a83f-cd016b58ecfe",
   "version": "7",
   "dialect": "postgresql",
@@ -108,7 +108,7 @@
       "checkConstraints": {
         "access_audit_log_action_check": {
           "name": "access_audit_log_action_check",
-          "value": "\"access_audit_log\".\"action\" in ('coproperty.switch','invitation.create','invitation.accept')"
+          "value": "\"access_audit_log\".\"action\" in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open')"
         }
       },
       "isRLSEnabled": true
@@ -441,7 +441,7 @@
       "checkConstraints": {
         "bid_openings_roles_check": {
           "name": "bid_openings_roles_check",
-          "value": "\"bid_openings\".\"opened_by_role_a\" in ('presidente', 'secretario') and \"bid_openings\".\"opened_by_role_b\" in ('presidente', 'secretario') and \"bid_openings\".\"opened_by_role_a\" <> \"bid_openings\".\"opened_by_role_b\""
+          "value": "\"bid_openings\".\"opened_by_role_a\" in ('presidente_consejo', 'secretario_consejo') and \"bid_openings\".\"opened_by_role_b\" in ('presidente_consejo', 'secretario_consejo') and \"bid_openings\".\"opened_by_role_a\" <> \"bid_openings\".\"opened_by_role_b\""
         },
         "bid_openings_users_check": {
           "name": "bid_openings_users_check",
@@ -4947,26 +4947,18 @@
           "notNull": true
         }
       },
-      "indexes": {
-        "rate_limit_key_idx": {
-          "name": "rate_limit_key_idx",
-          "columns": [
-            {
-              "expression": "key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "rate_limit_key_unique": {
+          "name": "rate_limit_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "key"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

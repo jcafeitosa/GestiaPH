@@ -42,7 +42,7 @@ export default function AdminInvitacionesPage() {
 
   const issued: VendorInvitationIssued | undefined = mutation.data;
   const inviteLink =
-    issued?.token !== undefined ? `${window.location.origin}/proveedor/invitacion/${issued.token}` : undefined;
+    issued?.token !== undefined ? `${window.location.origin}/proveedor/invitacion#${issued.token}` : undefined;
 
   const update = (key: keyof Fields, value: string) => {
     setFields((current) => ({ ...current, [key]: value }));
