@@ -42,9 +42,12 @@ owner: CTO
 | 0063 | 1798002600000 | M13 fiscal y contabilidad (thread F3) | reservado |
 | 0064 | 1798002700000 | proxy_power apoderados (thread F4, dentro de M1/M2; revisão do CTO) | reservado |
 | 0065 | 1798002800000 | M7 FK de unidade em reservation (thread F2, após a 0055) | reservado |
-| 0066 | 1798002900000 | próximo livre | — |
+| 0066 | 1798002900000 | M11 work_task: colunas, GRANT INSERT e índice único parcial (thread F2) | reservado |
+| 0067 | 1798003000000 | M3 visits, visit_events, códigos de uso único, GRANT visitor_log (thread F2) | reservado |
+| 0068 | 1798003100000 | M4 parcel completo e tabelas auxiliares (thread F2) | reservado |
+| 0069 | 1798003200000 | próximo livre | — |
 
-Ordem de merge: 0052 (#189) primeiro, depois 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064 e 0065, cada um só depois do anterior estar na `main`. Quem merge primeiro leva o número; as demais rebaseiam e regeneram o snapshot.
+Ordem de merge: 0052 (#189) primeiro, depois 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065, 0066, 0067 e 0068, cada um só depois do anterior estar na `main`. Quem merge primeiro leva o número; as demais rebaseiam e regeneram o snapshot.
 
 ## Primitiva compartilhada: relay do outbox
 
