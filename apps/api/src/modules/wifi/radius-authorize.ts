@@ -6,11 +6,7 @@ import { wifiCredential } from "../../db/schema.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import { verifyResidentPassword } from "./credential-password.ts";
 
-/**
- * Identidad de sistema para la consulta de RADIUS: sin usuario humano ni management company. Las políticas de
- * wifi_credential solo filtran por coproperty_id, así que el contexto basta. No se usa para escribir.
- */
-export const RADIUS_SYSTEM_USER = "radius-system";
+import { RADIUS_SERVICE_USER_ID } from "./nas-service.ts";
 
 const PASSWORD_MAX = 128;
 let dummyHash: Promise<string> | null = null;
@@ -22,13 +18,14 @@ function getDummyHash(): Promise<string> {
 
 export async function authorizeResidentLogin(input: {
   copropertyId: string;
+  managementCompanyId: string;
   username: string;
   password: string;
 }): Promise<boolean> {
   if (input.password.length === 0 || input.password.length > PASSWORD_MAX) return false;
   const username = input.username.trim().toLowerCase();
   const row = await withTenantContext(
-    { userId: RADIUS_SYSTEM_USER, copropertyId: input.copropertyId, managementCompanyId: "" },
+    { userId: RADIUS_SERVICE_USER_ID, copropertyId: input.copropertyId, managementCompanyId: input.managementCompanyId },
     async (tx) => {
       const [found] = await tx
         .select({ passwordHash: wifiCredential.passwordHash })
