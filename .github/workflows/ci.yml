@@ -46,7 +46,12 @@ jobs:
   api:
     name: API tests
     runs-on: ubuntu-latest
-    # Tenant routes run inside a request transaction (runInRequestTx), so the suite needs Postgres, as in production.
+    # Tenant routes run inside a request transaction (runInRequestTx), so the suite needs Postgres.
+    # Superuser here (as before the owner role): RLS-specific checks run as the owner in the Tenant RLS job.
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgres://gestiaph:gestiaph-ci-ephemeral@127.0.0.1:5432/gestiaph
+      TEST_DATABASE_URL: postgres://gestiaph:gestiaph-ci-ephemeral@127.0.0.1:5432/gestiaph
     services:
       postgres:
         image: postgres:19
@@ -77,22 +82,6 @@ jobs:
 
       - name: Typecheck API
         run: bun run --cwd apps/api typecheck
-
-      # Same non-superuser owner as the Tenant RLS job: a superuser bypasses RLS even under FORCE.
-      - name: Create the non-superuser owner role
-        env:
-          PGPASSWORD: gestiaph-ci-ephemeral
-        run: |
-          set -euo pipefail
-          owner_pass="$(openssl rand -hex 24)"
-          echo "::add-mask::$owner_pass"
-          psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -c "CREATE ROLE gestiaph_owner LOGIN NOSUPERUSER NOBYPASSRLS CREATEROLE PASSWORD '$owner_pass'" \
-            -c "ALTER DATABASE gestiaph OWNER TO gestiaph_owner"
-          url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
-          echo "::add-mask::$url"
-          echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
-          echo "TEST_DATABASE_URL=$url" >> "$GITHUB_ENV"
 
       - name: Apply migrations
         working-directory: apps/api
