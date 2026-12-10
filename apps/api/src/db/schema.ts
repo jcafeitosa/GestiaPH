@@ -1148,6 +1148,66 @@ export const wifiNasDevice = pgTable(
   ],
 ).enableRLS();
 
+// M69 intranet del residente, fatia 1 (migración 0083): novedades, comunicados y utilidades de la copropiedad.
+export const intranetPost = pgTable(
+  "intranet_post",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    audience: text("audience").notNull().default("all"),
+    status: text("status").notNull().default("draft"),
+    pinned: boolean("pinned").notNull().default(false),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    authorUserId: text("author_user_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("intranet_post_feed_idx").on(t.copropertyId, t.status, t.pinned.desc(), t.publishedAt.desc(), t.id.desc()),
+    check("intranet_post_kind_check", sql`${t.kind} in ('news', 'notice', 'utility')`),
+    check("intranet_post_audience_check", sql`${t.audience} in ('all', 'owners')`),
+    check("intranet_post_status_check", sql`${t.status} in ('draft', 'published', 'archived')`),
+    check("intranet_post_title_check", sql`char_length(btrim(${t.title})) between 1 and 200`),
+    check("intranet_post_body_check", sql`char_length(btrim(${t.body})) between 1 and 20000`),
+    check(
+      "intranet_post_published_check",
+      sql`(${t.status} = 'published') = (${t.publishedAt} is not null) or ${t.status} = 'archived'`,
+    ),
+    check(
+      "intranet_post_expiry_check",
+      sql`${t.expiresAt} is null or ${t.publishedAt} is null or ${t.expiresAt} > ${t.publishedAt}`,
+    ),
+    copropertyIsolation("intranet_post_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const intranetPostAudit = pgTable(
+  "intranet_post_audit",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    postId: uuid("post_id").notNull(),
+    action: text("action").notNull(),
+    actorUserId: text("actor_user_id").notNull(),
+    before: jsonb("before"),
+    after: jsonb("after"),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("intranet_post_audit_coproperty_occurred_idx").on(t.copropertyId, t.occurredAt),
+    check("intranet_post_audit_action_check", sql`${t.action} in ('create', 'update', 'publish', 'archive')`),
+    copropertyIsolation("intranet_post_audit_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
 // M17 Encuestas y votación ligera (spec docs/specs/modulos/M17-encuestas.md §5).
 // Migration number is allocated by the CTO thread; do not generate the migration before it is assigned.
 // Vote identity: poll_vote keeps unit_id (one vote per unit, RN-3). In anonymous mode voter_person_id stays NULL.

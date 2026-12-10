@@ -126,7 +126,7 @@ function isPermissionDenied(err: unknown): boolean {
 type Privileges = { select: boolean; insert: boolean; update: boolean; delete: boolean };
 
 async function privilegesOf(table: string): Promise<Privileges> {
-  // UPDATE counts a column grant too: coproperty_management grants UPDATE on status and ended_at only (migration 0083).
+  // UPDATE counts a column grant too: coproperty_management grants UPDATE on status and ended_at only (migration 0084).
   const [row] = await db.execute<{ s: boolean; i: boolean; u: boolean; d: boolean }>(sql`
     select has_table_privilege(${RLS_APP_ROLE}, ${table}, 'SELECT') as s,
            has_table_privilege(${RLS_APP_ROLE}, ${table}, 'INSERT') as i,
@@ -420,7 +420,7 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
  * Removes the mutable probe fixtures. Other suites expect some coproperties to be empty (approval-store.test.ts lists
  * B's approvals and expects none), so these rows are deleted through the owner with each coproperty's scope. Rows of
  * the append-only tables (event_store, access_audit_log) and of coproperty_management cannot be deleted: no session
- * has a DELETE policy there (links end by status, migration 0083). They stay, as in the rest of this suite.
+ * has a DELETE policy there (links end by status, migration 0084). They stay, as in the rest of this suite.
  */
 async function cleanupProbeFixtures(): Promise<void> {
   for (const co of [A, B]) {
