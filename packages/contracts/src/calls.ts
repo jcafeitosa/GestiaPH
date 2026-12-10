@@ -1,0 +1,50 @@
+import { z } from "zod";
+
+/** The LiveKit room ids are UUIDs; the handler accepts the v4 form only (isUuidV4). */
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+/** Any UUID form, for the coproperty part of a room name (parseRoomName). */
+const UUID_ANY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Room name `gp:<coproperty_id>:assembly:<assembly_id>`, the only kind that can be recorded. */
+const ASSEMBLY_ROOM = new RegExp(`^gp:${UUID_ANY.source.slice(1, -1)}:assembly:${UUID_V4.source.slice(1, -1)}$`, "i");
+
+/**
+ * POST /v1/calls/token. Only intercom, walkie and assembly are minted in this slice; other kinds answer 422
+ * roomKindNotEnabled. resourceId is the unit id (intercom), the channel id (walkie) or the assembly id (assembly).
+ */
+export const callTokenBodySchema = z.object({
+  kind: z.enum(["intercom", "walkie", "assembly"]),
+  resourceId: z.string().regex(UUID_V4),
+});
+
+export const callTokenSchema = z.object({
+  url: z.string(),
+  room: z.string(),
+  token: z.string(),
+  expiresInSeconds: z.number().int().positive(),
+});
+
+export const walkieChannelsSchema = z.object({
+  channels: z.array(
+    z.object({
+      id: z.string(),
+      slug: z.string(),
+      displayName: z.string(),
+    }),
+  ),
+});
+
+/** Body of the recording routes: the assembly room name. Other kinds answer 422 kindNotRecordable. */
+export const recordingRoomBodySchema = z.object({
+  room: z.string().regex(ASSEMBLY_ROOM),
+});
+
+export const recordingConsentSchema = z.object({
+  room: z.string(),
+  consented: z.literal(true),
+});
+
+export const recordingStartSchema = z.object({
+  room: z.string(),
+  egressId: z.string(),
+});
