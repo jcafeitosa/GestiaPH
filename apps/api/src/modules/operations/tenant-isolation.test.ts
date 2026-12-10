@@ -137,7 +137,7 @@ const probes: Probe[] = [
         copropertyId: DEV_COPROPERTY_A,
         tier: "L2",
         subject: "Iso ticket",
-        status: "open",
+        status: "nuevo",
       }));
       return id;
     },
