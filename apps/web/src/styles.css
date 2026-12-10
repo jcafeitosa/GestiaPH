@@ -4,6 +4,11 @@
   line-height: 1.5;
   --border: color-mix(in srgb, CanvasText 18%, transparent);
   --surface: color-mix(in srgb, Canvas 92%, CanvasText);
+  /* Cores de marca e de erro com par claro/escuro. light-dark() segue o color-scheme acima.
+     Contraste medido (WCAG 2.2, texto normal ≥ 4.5:1): accent 8.66 claro / 9.01 escuro;
+     danger 9.29 claro / 9.69 escuro. */
+  --accent: light-dark(#1f4e79, #8db8e3);
+  --danger: light-dark(#8b1a1a, #f2a7a7);
 }
 
 body {
@@ -140,7 +145,7 @@ nav {
 }
 
 .error {
-  color: #b00020;
+  color: var(--danger);
 }
 
 .dev-panel {
