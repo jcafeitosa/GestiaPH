@@ -1,3 +1,4 @@
+import { DEV_AUTH_BYPASS } from "@/auth/dev-auth";
 /**
  * Dev-only identity header for GESTIAPH_E0_DEV_AUTH (ADR-009).
  * Inert in production builds: `devAuthHeaders` returns no headers and the dev panel does not render.
@@ -14,6 +15,6 @@ export function writeDevUserId(userId: string): void {
 }
 
 export function devAuthHeaders(): Record<string, string> {
-  if (!import.meta.env.DEV) return {};
+  if (!DEV_AUTH_BYPASS) return {};
   return { "X-Dev-User-Id": readDevUserId() };
 }

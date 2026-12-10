@@ -1,0 +1,113 @@
+<div class="showcase relative mx-auto w-full max-w-5xl px-5 sm:px-8 [perspective:2200px]">
+  <figure class="showcase-frame relative">
+    <div class="overflow-hidden rounded-2xl border border-border bg-card">
+      <div class="flex items-center gap-4 border-b border-border bg-muted px-4 py-2.5" aria-hidden="true">
+        <span class="flex shrink-0 gap-1.5">
+          <i class="size-2.5 rounded-full bg-border"></i>
+          <i class="size-2.5 rounded-full bg-border"></i>
+          <i class="size-2.5 rounded-full bg-border"></i>
+        </span>
+        <span class="hidden min-w-0 flex-1 truncate rounded-md bg-background px-3 py-1 text-center text-xs text-muted-foreground sm:block">app.gestiaph.co</span>
+        <span class="flex gap-1 rounded-lg bg-background p-1 text-xs font-medium">
+          <span class="rounded-md bg-primary px-2.5 py-1 text-primary-foreground">Consejo</span>
+          <span class="hidden rounded-md px-2.5 py-1 text-muted-foreground sm:inline">Portería</span>
+          <span class="hidden rounded-md px-2.5 py-1 text-muted-foreground md:inline">Aprobaciones</span>
+        </span>
+      </div>
+      <img
+        src="/product/consejo-light.png"
+        width="2400"
+        height="1500"
+        loading="lazy"
+        decoding="async"
+        alt="Panel del consejo de administración en modo claro: resumen de PQRS, reservas y aprobaciones pendientes"
+        class="block h-auto w-full dark:hidden"
+      />
+      <img
+        src="/product/consejo-dark.png"
+        width="2400"
+        height="1500"
+        fetchpriority="high"
+        decoding="async"
+        alt="Panel del consejo de administración en modo oscuro: resumen de PQRS, reservas y aprobaciones pendientes"
+        class="hidden h-auto w-full dark:block"
+      />
+    </div>
+    <figcaption class="mt-4 text-center text-xs text-muted-foreground">Capturas reales del producto, con datos de ejemplo.</figcaption>
+  </figure>
+
+  <figure class="showcase-card absolute -right-2 -top-8 hidden w-72 overflow-hidden rounded-xl border border-border bg-card md:block lg:-right-10">
+    <img
+      src="/product/aprobaciones-light.png"
+      width="2400"
+      height="1500"
+      loading="lazy"
+      decoding="async"
+      alt="Aprobaciones pendientes del consejo"
+      class="block aspect-[16/10] w-full object-cover object-left-top dark:brightness-90"
+    />
+    <figcaption class="flex items-center gap-2 border-t border-border px-3 py-2 text-xs font-semibold text-foreground">
+      <span class="size-2 rounded-full bg-status-warning" aria-hidden="true"></span>
+      Aprobaciones del consejo
+    </figcaption>
+  </figure>
+
+  <figure class="showcase-card absolute -left-2 -bottom-10 hidden w-64 overflow-hidden rounded-xl border border-border bg-card md:block lg:-left-8">
+    <img
+      src="/product/tareas-light.png"
+      width="2400"
+      height="1500"
+      loading="lazy"
+      decoding="async"
+      alt="Tareas asignadas a responsables de la copropiedad"
+      class="block aspect-[16/10] w-full object-cover object-left-top dark:brightness-90"
+    />
+    <figcaption class="flex items-center gap-2 border-t border-border px-3 py-2 text-xs font-semibold text-foreground">
+      <span class="size-2 rounded-full bg-status-success" aria-hidden="true"></span>
+      Tareas con responsable
+    </figcaption>
+  </figure>
+
+  <div class="showcase-phone absolute -bottom-16 right-4 hidden w-48 rounded-[2.25rem] border-[10px] border-[#050a14] bg-[#050a14] lg:block">
+    <img
+      src="/product/consejo-mobile.png"
+      width="780"
+      height="1688"
+      loading="lazy"
+      decoding="async"
+      alt="Vista móvil del portal de la copropiedad"
+      class="block aspect-[780/1688] w-full rounded-[1.5rem] object-cover object-top"
+    />
+  </div>
+</div>
+
+<style>
+  .showcase-frame {
+    transform: perspective(2200px) rotateX(7deg) scale(0.97);
+  }
+
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .showcase-frame {
+        animation: showcase-settle linear both;
+        animation-timeline: view();
+        animation-range: entry 0% cover 45%;
+      }
+    }
+  }
+
+  @keyframes showcase-settle {
+    from {
+      transform: perspective(2200px) rotateX(14deg) scale(0.92);
+    }
+    to {
+      transform: perspective(2200px) rotateX(0deg) scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .showcase-frame {
+      transform: none;
+    }
+  }
+</style>

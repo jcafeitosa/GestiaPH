@@ -1,5 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { esCO } from "../locales/es-CO.ts";
+import { Button } from "@/ui/button";
+import { Card, CardContent, CardFooter, CardHeader } from "@/ui/card";
+import { esCO } from "@/locales/es-CO";
 
 type Props = { children: ReactNode };
 type State = { failed: boolean };
@@ -20,13 +22,19 @@ export class ErrorBoundary extends Component<Props, State> {
     if (!this.state.failed) return this.props.children;
     const t = esCO.errorBoundary;
     return (
-      <section className="page" role="alert">
-        <h1>{t.title}</h1>
-        <p>{t.lead}</p>
-        <button type="button" onClick={() => window.location.reload()}>
-          {t.retry}
-        </button>
-      </section>
+      <Card role="alert" className="mx-auto w-full max-w-lg">
+        <CardHeader>
+          <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground">{t.lead}</p>
+        </CardContent>
+        <CardFooter>
+          <Button className="min-h-11 md:min-h-9" onClick={() => window.location.reload()}>
+            {t.retry}
+          </Button>
+        </CardFooter>
+      </Card>
     );
   }
 }
