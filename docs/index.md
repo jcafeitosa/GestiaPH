@@ -7,6 +7,7 @@
 - [**Plano de retomada do desenvolvimento (goal, ondas, G-TENANT)**](programa/plano-retomada-2026-12-10.md)
 - [Fila de decisões pendentes por tema e por dono (586)](programa/fila-decisoes-2026-12-10.md)
 - [Matriz spec × código dos 16 módulos com código (drift)](programa/matriz-spec-codigo-2026-12-10.md)
+- [Pedido de reavaliação do G-TENANT (critério item a item)](programa/pedido-reavaliacao-g-tenant-2026-12-10.md) · [Questionário do CEO — onda 1 (19 perguntas)](programa/questionario-ceo-onda1-2026-12-10.md) · [Cuestionario para el asesor — ola 1 (6 preguntas)](programa/questionario-asesor-onda1-2026-12-10.md)
 - [Catálogo de módulos M1–M39](programa/catalogo-modulos.md) · [Continuidade programa onda 3](programa/roadmap-programa-continuidade.md)
 - [Análise lacunas governança e serviço](programa/analise-lacunas-areas-governanca.md)
 - [Matriz completitud documentação](programa/matriz-completude-documentacao.md)
