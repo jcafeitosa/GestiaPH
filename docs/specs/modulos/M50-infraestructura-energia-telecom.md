@@ -215,12 +215,12 @@ Decisões pendentes:
 | D-R3 | Comissão de intermediação: parte do conjunto ou só GestiaPH. | CEO + CFO + CCO |
 | D-M50-1 | Alçada de aprovação de contrato (consejo ou administrador). | pendente CEO |
 | D-M50-2 | Gate novo G-INFRA-LEGAL para telecom, energia e urbanismo. | pendente CEO |
-| D-M50-3 | Medição automática (AMI, IoT, telemetria de inversor): fora do sistema desta spec. | pendente CEO |
+| D-M50-3 | Medição automática (AMI, IoT, telemetria de inversor): fora do sistema desta spec. | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): medição automática fica fora do sistema: fora de escopo |
 | D-M50-4 | Tarifa, faturamento de kWh ao residente e venda de energia a terceiros: fora do sistema (R-3, Q-4). | pendente CEO + asesor |
-| D-M50-5 | Projeto, dimensionamento e laudo técnico de solar ou antena: fora do sistema. | pendente CEO |
+| D-M50-5 | Projeto, dimensionamento e laudo técnico de solar ou antena: fora do sistema. | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): projeto e laudo técnico ficam fora do sistema: fora de escopo |
 | D-M50-6 | Intermediação, cotação e comparação de operadoras: fora do sistema. | pendente CEO + CCO |
-| D-M50-7 | Licenciamento urbanístico como processo: fora do sistema; GestiaPH só guarda documento (M16). | pendente CEO |
-| D-M50-8 | Publicidade externa em empena ou fachada: pertence a M20 e à decisão de licença. | pendente CEO |
+| D-M50-7 | Licenciamento urbanístico como processo: fora do sistema; GestiaPH só guarda documento (M16). | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): licenciamento urbanístico como processo fica fora; o M50 só guarda documento (M16): fronteira já definida |
+| D-M50-8 | Publicidade externa em empena ou fachada: pertence a M20 e à decisão de licença. | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): publicidade externa pertence ao M20: fronteira já definida |
 | D-M50-9 | Operação no Brasil: fora do sistema (D-O1). | D-O1 (decisão do dono) | `aceita` |
 
 ---

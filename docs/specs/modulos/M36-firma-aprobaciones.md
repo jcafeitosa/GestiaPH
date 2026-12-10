@@ -209,7 +209,7 @@ Decisões (D-n):
 | --- | --- | --- | --- |
 | D-1 | Modelo de firma nativa ADR-005 para envelope, OTP e selo | ADR-005; modulo-firma-electronica-nativa.md | aceita (técnica); validade jurídica pendente asesor (Q-1) |
 | D-2 | Copy de firma sem equivalência notarial | G-LEGAL-ESIGN | pendente asesor |
-| D-3 | Ordem default: `sequential` ou `parallel` | modulo-workflows-aprobacion-firma-electronica.md L31–37 | pendente CEO |
+| D-3 | Ordem default: `sequential` ou `parallel` | modulo-workflows-aprobacion-firma-electronica.md L31–37 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): ordem padrão sequencial: menos surpresa para o signatário; paralelo como opção |
 | D-4 | `BOARD_ALL`: um rechazo veta o fluxo | modulo-workflows-aprobacion-firma-electronica.md | pendente CEO |
 | D-5 | Canal de OTP (SMS, e-mail ou WhatsApp) por país | ADR-017; M34 | pendente CTO + CCO |
 | D-6 | Retenção do PDF selado e da evidência | Ley 1581 | pendente asesor |

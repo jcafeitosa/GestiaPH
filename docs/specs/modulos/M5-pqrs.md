@@ -31,7 +31,7 @@ Público: residente e copropietário (criar; listar, conforme D-4), administrado
 | Gate | Estado | Efeito em M5 | Evidência |
 | --- | --- | --- | --- |
 | G-LEGAL-PQRS | `en progreso` / `abierto` (divergente entre tabelas) | Matriz de tipos e plazos sem dictamen do asesor; bloqueia GA E2 | `docs/programa/critico-consolidado.md:30`, `:85`, `:112`, `:131`, `:332`; `matriz-pqrs-tipos-plazos.md` (checklist L2 `⬜ Humano`) |
-| G-TENANT | `abierto` / `abierto` | Sem RLS real em `pqrs`; bloqueia GA E1–E6 | `critico-consolidado.md:21`, `:80`, `:109`, `:127`, `:327`; [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
+| G-TENANT | `en progreso` / `abierto` | Sem RLS real em `pqrs`; bloqueia GA E1–E6 | `critico-consolidado.md:21`, `:80`, `:109`, `:127`, `:327`; [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 | G-OPS | `en progreso` | Runbook P1 e SLA de atendimento; condiciona E1 | `critico-consolidado.md:33`, `:114`, `:335`; `docs/programa/gates/cluster-operacao-soporte.md:283` (OPS-02, export/offboarding de PQRS) |
 | G-IA | `en progreso` / `abierto` | Human-in-the-loop obrigatório para qualquer resposta assistida | `critico-consolidado.md:35`, `:90`, `:337`; `docs/programa/debates/debate-critic.md:230` |
 | G-AGENT-OPS | `en progreso` | Mandato por agente, `ApprovalRequest`, kill switch antes de GA de PQRS | `critico-consolidado.md:74`; [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) |
@@ -226,7 +226,7 @@ Decisões:
 | D-9 | `Idempotency-Key` recomendada em `POST /v1/pqrs`. | proposta CTO | `aceita` (engenharia) |
 | D-10 | Tipo desconhecido cai em `PQRS-PET` (código) ou retorna 422 (proposta). | `routing.ts:17-20` | `pendente CEO` + CPO |
 | D-11 | Padronizar contrato em snake_case (`copropertyId` → `coproperty_id`). | `packages/contracts/src/operations.ts:16-28` | `aceita` (engenharia), na migração do contrato |
-| D-12 | Resposta de fundo sempre humana; agente só recebe, classifica e roteia. | [ADR-019 `:55`](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md); matriz "Operación por agente" | `pendente CEO` (G-AGENT-OPS) |
+| D-12 | Resposta de fundo sempre humana; agente só recebe, classifica e roteia. | [ADR-019 `:55`](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md); matriz "Operación por agente" | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): resposta de fundo sempre humana; agente só recebe, classifica e roteia: alinhado ao HUMAN_ONLY do ADR-019 para respostas formais |
 | D-13 | Notificação ao consejo quando o tipo exige (`requires_board_notification`) e campo `public_transparency_m32`: sem texto jurídico. | matriz PQRS (`matriz-pqrs-tipos-plazos.md`); campos ausentes em `PqrsRecord` (seção 5) | `pendente CEO` + asesor |
 | D-14 | Anexos, portabilidade e exportação self-service: formato e prazo não definidos (Q-6); pré-condição de GA. | [cluster-operacao-soporte.md:283](../../programa/gates/cluster-operacao-soporte.md) (OPS-02); [debate-ccs.md:105](../../programa/debates/debate-ccs.md) | `pendente CEO` + operação (OPS-02) |
 | D-15 | Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou campo brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |
