@@ -1,11 +1,8 @@
 // D-3 / RN-10: a PQRS routed to M11 creates one maintenance task, under concurrency too, and coproperty B cannot
-// create a task from A's case. These writes need INSERT on work_task for gestiaph_app, which migration 0013 does not
-// grant. The suite therefore runs only when that grant exists (checked with has_table_privilege), so the default run
-// skips it. To run it on a local database, apply by hand: GRANT INSERT ON "work_task" TO "gestiaph_app";
+// create a task from A's case. INSERT on work_task for gestiaph_app comes from migration 0066.
+// Runs only when TEST_DATABASE_URL is set, like the other Postgres suites.
 import { beforeEach, describe, expect, test } from "bun:test";
-import { sql } from "drizzle-orm";
 import { Role } from "../../auth/roles.ts";
-import { db } from "../../db/client.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_COPROPERTY_B,
@@ -16,16 +13,6 @@ import type { TenantContext } from "../../tenant/types.ts";
 import { createPqrs, createTaskFromPqrs, listWorkTasks, resetOperationsFixtures } from "./store.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
-
-async function hasInsertGrant(): Promise<boolean> {
-  if (!DB_TESTS) return false;
-  const rows = (await db.execute(
-    sql`select has_table_privilege('gestiaph_app', 'work_task', 'INSERT') as ok`,
-  )) as unknown as Array<{ ok: boolean }>;
-  return rows[0]?.ok === true;
-}
-
-const INSERT_GRANTED = await hasInsertGrant();
 
 const ctxFor = (copropertyId: string): TenantContext => ({
   userId: DEV_USER_ALPHA,
@@ -40,7 +27,7 @@ async function tasksFromCase(pqrsId: string) {
   return (await listWorkTasks(ctxA)).filter((t) => t.source_type === "pqrs" && t.source_id === pqrsId);
 }
 
-describe.skipIf(!INSERT_GRANTED)("D-3: PQRS routed to M11 creates its maintenance task", () => {
+describe.skipIf(!DB_TESTS)("D-3: PQRS routed to M11 creates its maintenance task", () => {
   beforeEach(resetOperationsFixtures);
 
   test("a maintenance case yields a task whose source is the case", async () => {

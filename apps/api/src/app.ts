@@ -34,6 +34,7 @@ import {
 import { handleMonthClose } from "./modules/finance/handlers.ts";
 import {
   handleChangePqrsStatus,
+  handleCreateWorkTaskFromPqrs,
   handleCreatePqrs,
   handleGetPqrs,
   handleApproveReservation,
@@ -165,7 +166,7 @@ const ROUTE_LIST = {
   },
   operations: {
     obligations: "GET /v1/obligations",
-    pqrs: "GET|POST /v1/pqrs, GET /v1/pqrs/:id, PATCH /v1/pqrs/:id/status",
+    pqrs: "GET|POST /v1/pqrs, GET /v1/pqrs/:id, PATCH /v1/pqrs/:id/status, POST /v1/pqrs/:id/work-task",
     sac: "GET /v1/sac/tickets",
     porteria: "GET /v1/porteria/visitors",
     parcels: "GET /v1/parcels/pending",
@@ -265,6 +266,9 @@ export function createApp() {
     .get("/v1/pqrs/:id", async ({ request, params }) => runInRequestTx(() => handleGetPqrs(request, params.id)))
     .patch("/v1/pqrs/:id/status", async ({ request, params }) =>
       handleChangePqrsStatus(request, params.id),
+    )
+    .post("/v1/pqrs/:id/work-task", async ({ request, params }) =>
+      runInRequestTx(() => handleCreateWorkTaskFromPqrs(request, params.id)),
     )
     .get("/v1/units", async ({ request }) => runInRequestTx(() => handleListUnits(request)))
     .post("/v1/units", async ({ request }) => runInRequestTx(() => handleCreateUnit(request)))

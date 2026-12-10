@@ -22,6 +22,7 @@ import {
   listSecurityIncidents,
   listVisitors,
   changeWorkTaskStatus,
+  createTaskFromPqrs,
   listWorkTasks,
 } from "./store.ts";
 import {
@@ -30,7 +31,12 @@ import {
   suggestsWorkOrderFromSubject,
 } from "./routing.ts";
 import { isPqrsStatus } from "./pqrs-status.ts";
-import { isWorkTaskStatus, workTaskScope } from "./work-order-policy.ts";
+import {
+  isWorkTaskStatus,
+  WORK_TASK_PRIORITIES,
+  workTaskScope,
+  type WorkTaskPriority,
+} from "./work-order-policy.ts";
 
 // Read (list and read-one) is limited to roles that handle or oversee every case of the coproperty.
 // Residente and copropietario are left out on purpose (spec M5 C-1): the pqrs table has no requester
@@ -450,6 +456,61 @@ export async function handlePatchWorkTask(
   }
 
   return Response.json({ task: result.task });
+}
+
+/**
+ * D-3: POST /v1/pqrs/:id/work-task. Creates the maintenance task of a case routed to M11 (201), or returns the task the
+ * case already has (200, RN-10). Creating and prioritising work is a manager act: the gate is the same as assigning
+ * (workTaskScope with changesAssignee), so admin_ph and director pass and staff, porteria and residents get 403.
+ */
+export async function handleCreateWorkTaskFromPqrs(
+  request: Request,
+  pqrsId: string,
+): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  if (!workTaskScope(ctxOrErr.roles, true).ok) return errorResponse("forbiddenRole");
+
+  let body: { priority?: unknown };
+  try {
+    body = (await request.json()) as { priority?: unknown };
+  } catch {
+    return Response.json(
+      { error: "invalid_json", message: "Cuerpo JSON inválido." },
+      { status: 400 },
+    );
+  }
+  if (typeof body !== "object" || body === null) {
+    return Response.json(
+      { error: "invalid_payload", message: "Cuerpo JSON inválido." },
+      { status: 400 },
+    );
+  }
+  if (!(WORK_TASK_PRIORITIES as readonly unknown[]).includes(body.priority)) {
+    return Response.json(
+      { error: "invalid_priority", message: "Prioridad de tarea inválida." },
+      { status: 400 },
+    );
+  }
+
+  const result = await createTaskFromPqrs(ctxOrErr, pqrsId, {
+    priority: body.priority as WorkTaskPriority,
+  });
+  if (!result.ok) {
+    if (result.code === "pqrs_not_found") return pqrsNotFound();
+    if (result.code === "not_maintenance") {
+      return Response.json(
+        { error: "not_maintenance", message: "La PQRS no está dirigida a mantenimiento." },
+        { status: 422 },
+      );
+    }
+    return Response.json(
+      { error: "conflict", message: "La solicitud cambió mientras se procesaba. Recargue e intente de nuevo." },
+      { status: 409 },
+    );
+  }
+  return Response.json({ task: result.task, created: result.created }, { status: result.created ? 201 : 200 });
 }
 
 export async function handleListSecurityIncidents(

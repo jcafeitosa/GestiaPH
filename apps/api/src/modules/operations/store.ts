@@ -10,6 +10,7 @@ import {
   securityIncident,
   visitorLog,
   workTask,
+  workTaskEvent,
 } from "../../db/schema.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B } from "../../tenant/dev-store.ts";
 import { enterOwnerTenantScope, withTenantContext, type DbTx } from "../../tenant/rls.ts";
@@ -18,6 +19,7 @@ import { canTransitionPqrs, type PqrsStatus } from "./pqrs-status.ts";
 import {
   checkWorkTaskTransition,
   pqrsTaskSource,
+  slaDueAt,
   type WorkTaskPriority,
   type WorkTaskScope,
   type WorkTaskStatus,
@@ -510,6 +512,16 @@ export function changeWorkTaskStatus(
       )
       .returning();
     if (!row) return { ok: false, code: "conflict" };
+    await tx.insert(workTaskEvent).values({
+      copropertyId: ctx.copropertyId,
+      workTaskId: taskId,
+      eventType: "status_changed",
+      fromStatus: from,
+      toStatus: patch.status,
+      fromAssigneeUserId: current.assigneeUserId,
+      toAssigneeUserId: row.assigneeUserId,
+      actorUserId: ctx.userId,
+    });
     return { ok: true, task: toWorkTask(row) };
   });
 }
@@ -553,6 +565,7 @@ export function createTaskFromPqrs(
       );
     if (existing) return { ok: true, task: toWorkTask(existing), created: false };
 
+    // D-6: an emergency task's response deadline runs from the moment the case was reported.
     const [row] = await tx
       .insert(workTask)
       .values({
@@ -563,11 +576,20 @@ export function createTaskFromPqrs(
         priority: options.priority,
         sourceType: source.source_type,
         sourceId: source.source_id,
-        dueAt: null,
+        pqrsId,
+        dueAt: slaDueAt(options.priority, caseRow.createdAt),
       })
       .onConflictDoNothing()
       .returning();
     if (!row) return { ok: false, code: "conflict" };
+    await tx.insert(workTaskEvent).values({
+      copropertyId: ctx.copropertyId,
+      workTaskId: row.id,
+      eventType: "created",
+      toStatus: row.status,
+      toAssigneeUserId: null,
+      actorUserId: ctx.userId,
+    });
     return { ok: true, task: toWorkTask(row), created: true };
   });
 }
@@ -728,12 +750,16 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string): Pr
 export async function resetOperationsFixtures(): Promise<void> {
   await db.transaction(async (tx) => {
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
-    for (const table of [reservation, commonArea, pqrs, workTask, securityIncident, obligation, sacTicket, visitorLog, parcel]) {
+    // work_task_event is append-only (migration 0066): its trigger refuses row DELETE for every role, so the history is
+    // truncated instead. TRUNCATE is not row-level and gestiaph_app does not hold it. Tasks go before the cases they reference.
+    await tx.execute(sql`truncate "work_task_event"`);
+    for (const table of [reservation, commonArea, workTask, pqrs, securityIncident, obligation, sacTicket, visitorLog, parcel]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
     }
     // pqrs_id_seq is shared by every coproperty and restarts below, so PQRS rows that tests create in the second dev
     // coproperty are cleared too; otherwise a restarted id collides with them on (coproperty_id, id).
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_B);
+    await tx.delete(workTask).where(eq(workTask.copropertyId, DEV_COPROPERTY_B));
     await tx.delete(pqrs).where(eq(pqrs.copropertyId, DEV_COPROPERTY_B));
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
     for (const seq of ["pqrs_id_seq", "reservation_id_seq", "security_incident_id_seq"]) {
