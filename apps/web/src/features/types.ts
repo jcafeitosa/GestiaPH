@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import type { LucideIcon } from "lucide-react";
 
-// Mirrors the 13 role ids in apps/api/src/auth/roles.ts.
+// Mirrors the 14 role ids in apps/api/src/auth/roles.ts.
 export type Role =
   | "platform_operator"
   | "director"
@@ -13,6 +13,7 @@ export type Role =
   | "secretario_consejo"
   | "revisor_fiscal"
   | "porteria"
+  | "supervisor_seguridad"
   | "staff"
   | "residente"
   | "copropietario";
