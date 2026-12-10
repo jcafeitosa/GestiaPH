@@ -253,3 +253,4 @@
 - [Plano de módulos full-stack por lotes (draft, 2026-12-10)](programa/plano-modulos-fullstack-2026-12-10.md)
 - [Mapeamento dos componentes Aceternity para o GestiaPH (draft)](design/mapeamento-componentes-aceternity.md)
 - [Revisión CFO 2026-12-10](revisao/2026-12-10-cfo.md) · [Revisión CISO 2026-12-10](revisao/2026-12-10-ciso.md) · [Revisión de privacidad M3 portería](seguranca/revisao-privacidade-m3-porteria.md)
+- [Política de Tratamiento de Datos Personales (provisória)](legal/politica-tratamiento-datos-personales.md) · [Términos y Condiciones (provisório)](legal/terminos-y-condiciones.md) — textos para /privacidad y /terminos, pendente revisão jurídica
