@@ -67,10 +67,15 @@ O Drizzle aplica só as migrações cujo `when` é maior que o da última aplica
 | 40 | 0122 | 1798005700000 | edge_announce (enrolamento zero-touch) | vídeo de segurança, #251 (hoje 0089) |
 | 41 | 0123 | 1798005800000 | M75 núcleo analytics_* | M75 (hoje 0090) |
 | 42 | 0124 | 1798005900000 | M75 forecast e regras de alerta | M75 (hoje 0091) |
-| 43 | 0125 | 1798006000000 | próximo livre | — |
+| 43 | 0125 | 1798006000000 | M69 intranet del residente | intranet, #281 |
+| 44 | 0126 | 1798006100000 | próximo livre | — |
 
 Prioridade: os itens 1 a 5 (P0 de RLS, lead de piloto e relay) vão primeiro. Fora isso, quem estiver verde primeiro entra, e quem ficar para trás renumera no turno. M17 (0053), 0081 e 0082 já estão na `main`; M17 usa `when` 1798001550000 entre 0052 e 0081 (só vale em bancos que ainda não aplicaram a 0081; bancos que aplicaram são cobertos pelo guard de runtime do item 6 das regras).
 
 ## Primitiva compartilhada: relay do outbox
 
 O `event_store` e o `appendEvents` já existem (`apps/api/src/events/event-store.ts`, ADR-024); a coluna `published_at` e o índice de não publicados também. Falta o relay que entrega os eventos. Ele vive em `apps/api/src/events/outbox-relay.ts`, com registro de handlers por prefixo de tipo de evento, e é construído pela frente F4. As demais frentes só registram handlers; nenhuma cria outro relay nem tabela de outbox própria. Não exige migração.
+
+## Fila serial (decisão do CEO, 2026-12-10)
+
+Só o próximo da fila pode mergear PR com migração. O CTO anuncia o turno; o dono faz o merge da `main`, pega o número e o `when` do momento, regenera o snapshot, passa o CI e mergeia. Os demais esperam e não renumeram. Se o dono do turno não mergear em 30 minutos, o turno passa ao seguinte e ele volta ao fim da fila.
