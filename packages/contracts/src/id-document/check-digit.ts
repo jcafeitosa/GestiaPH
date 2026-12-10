@@ -19,7 +19,7 @@ export function mrzCheckDigit(field: string): number | null {
   for (let i = 0; i < field.length; i++) {
     const value = mrzCharValue(field.charAt(i));
     if (value === null) return null;
-    sum += value * WEIGHTS[i % WEIGHTS.length];
+    sum += value * (WEIGHTS[i % WEIGHTS.length] ?? 0);
   }
   return sum % 10;
 }
