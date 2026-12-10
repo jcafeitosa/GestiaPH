@@ -50,7 +50,7 @@ export function assertNoPiiInPayload(payload: unknown, extraForbiddenKeys: reado
 
 function scan(value: unknown, path: string, forbidden: Set<string>): void {
   if (Array.isArray(value)) {
-    value.forEach((item, i) => scan(item, `${path}[${i}]`, forbidden));
+    for (let i = 0; i < value.length; i++) scan(value[i], `${path}[${i}]`, forbidden);
     return;
   }
   if (value !== null && typeof value === "object") {
