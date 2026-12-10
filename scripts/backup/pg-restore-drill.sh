@@ -129,10 +129,13 @@ else:
     check("key_table_rows", manifest["key_table_rows"], restored["key_table_rows"])
     check("tenant_tables", manifest["tenant_tables"], restored["tenant_tables"])
     check("tenant_tables_force_rls", manifest["tenant_tables_force_rls"], restored["tenant_tables_force_rls"])
+    # Tenant tables deliberately without RLS, reviewed by the CISO and listed in
+    # apps/api/src/tenant/no-rls-tables.ts (CODEOWNERS-protected). Keep both lists identical.
+    no_rls_exempt = {"event_store_pending_tenant"}
     check("origin_tenant_tables_without_force_rls", [],
-          sorted(set(manifest["tenant_tables"]) - set(manifest["tenant_tables_force_rls"])))
+          sorted(set(manifest["tenant_tables"]) - set(manifest["tenant_tables_force_rls"]) - no_rls_exempt))
     check("restored_tenant_tables_without_force_rls", [],
-          sorted(set(restored["tenant_tables"]) - set(restored["tenant_tables_force_rls"])))
+          sorted(set(restored["tenant_tables"]) - set(restored["tenant_tables_force_rls"]) - no_rls_exempt))
     report["restored_database_bytes"] = restored["database_bytes"]
 
 report["checks"] = checks
