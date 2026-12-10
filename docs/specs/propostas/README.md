@@ -19,6 +19,7 @@ Rascunhos de spec para oportunidades que a análise de concorrência de 2026-12 
 | Parqueadero tarifado | M56 | Entra no backlog | 3 |
 | Actas asistidas por IA | M57 | Entra no backlog | 4 |
 | Score de morosidad explicable | M58 | Entra no backlog | 5 |
+| Señales del entorno desde la app de residentes | M66 | Entra como propuesta, revocable por Julio; fase 0 de validación antes de qualquer código | 6 |
 
 A decisão **não** torna nenhuma spec `pronto`. Cada uma ainda precisa do debate de 15 papéis (seção 11) e das decisões `D-n` de asesor e CEO. Os pontos jurídicos, Ley 2300 incluída, seguem `[PENDENTE-ASESOR]`.
 - Texto jurídico (Ley 2300, Ley 675, DIAN) não é parecer. Tudo que depende de interpretação legal está marcado `[PENDENTE-ASESOR]`.
