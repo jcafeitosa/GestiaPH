@@ -162,7 +162,7 @@ Estado do gate: `G-TENANT` está `en progreso` (ver `docs/programa/plano-retomad
 
 ## 7. Decisões transversais (D-E)
 
-Decididas pelo coordenador como CEO delegado, em 2026-12-10, por delegação de Julio Cezar. Julio pode revogar qualquer uma.
+Decididas pelo CEO em 2026-12-10: o coordenador decidiu como CEO delegado, por delegação de Julio Cezar, aceitando as opções recomendadas. Julio pode revogar qualquer uma.
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
@@ -178,7 +178,7 @@ Decididas pelo coordenador como CEO delegado, em 2026-12-10, por delegação de 
 | D-E10 | Mesa L0 (M33 nível L0) atende o cliente administrador, não o residente. Residente fala com o SAC do conjunto. | `modulo-atencion-sac-multinivel.md` | aceita |
 | D-E11 | Faturamento L0 armazena valores e vínculo com o cliente. Pagamentos de residentes (Wompi de cota) ficam no ecossistema cliente; L0 vê só agregados. | M8, M9, `integracion-wompi.md` | aceita |
 | D-E12 | Rótulos: cabeçalho L0 diz "Plataforma GestiaPH"; nenhum rótulo L0 e cliente usa o mesmo nome sem o escopo na frente ("Finanzas GestiaPH" x "Finanzas del conjunto"). | Sec. 3 | aceita |
-| D-E13 | Cada ator (plataforma, administradora, copropiedad, residente/campo, outros usuários) é um contexto próprio com seus departamentos. Outros usuários (prestador, parceiro, administradora licenciada) recebem contexto `partner` com shell e rota a definir por contrato; nesta entrega não há casca para eles. | Pedido de Julio (2026-12-10) | aceita; shell do parceiro pendente CEO |
+| D-E13 | Cada ator (plataforma, administradora, copropiedad, residente/campo, outros usuários) é um contexto próprio com seus departamentos. Outros usuários (prestador, parceiro, administradora licenciada) recebem contexto `partner` com shell e rota a definir por contrato; nesta entrega não há casca para eles. | Pedido de Julio (2026-12-10) | aceita (CEO, 2026-12-10); casca do parceiro adiada até as specs de M27 e M30 |
 | D-E14 | Um departamento que existe em mais de um contexto (ex.: financeiro) é modelado como módulos ou escopos separados, nunca como tabela única com ramo por tipo de ator. | Pedido de Julio (2026-12-10); regra de multi-tenant | aceita |
 
 ## 8. Questões jurídicas

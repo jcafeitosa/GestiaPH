@@ -1,6 +1,6 @@
 ---
 title: Perfis de cliente: módulos, acesso e complexidade de backend
-status: proposed (decisões de CEO delegado em §8; revisão de Julio pendente)
+status: accepted (decisões do CEO em 2026-12-10, em §8; revogáveis por Julio)
 locale: pt-BR (rótulos de produto em es-CO)
 last_updated: 2026-12-10
 owner: CEO delegado (coordenador), por delegação de Julio Cezar
@@ -214,9 +214,9 @@ Esta é a lista de capacidades que o backend tem de ter para suportar os perfis 
 | Dados de residente em visão de carteira | Mascaramento e agregação, sem identificação na visão da administradora | Lei 1581 de 2012 (finalidade) | [PENDENTE-ASESOR] |
 | Prazo de retenção de atas, votos e assinaturas | Não definido nesta matriz | M36, M46 | [PENDENTE-ASESOR] |
 
-## 8. Decisões de CEO delegado
+## 8. Decisões do CEO
 
-Decididas pelo coordenador, por delegação de Julio, em 2026-12-10. Julio pode revogar qualquer uma.
+Decididas pelo CEO em 2026-12-10: o coordenador decidiu como CEO delegado, por delegação de Julio Cezar, aceitando as opções recomendadas. Julio pode revogar qualquer uma.
 
 | ID | Decisão | Estado |
 | --- | --- | --- |
@@ -231,6 +231,6 @@ Decididas pelo coordenador, por delegação de Julio, em 2026-12-10. Julio pode 
 
 ## 9. Próximos passos
 
-1. Validar esta matriz com Julio antes de criar papéis novos no código.
+1. Papéis novos (`partner_vendor`, `partner_admin`, `partner_user`, `mc_*`) entram no código na fase de implementação, com a matriz de §3 como referência.
 2. Gerar specs dos perfis proponentes (prestador, parceiro) no padrão de 15 seções, em lote com M54–M58 quando o PR #91 for aceito.
 3. Só depois, a UI de plataforma (`/plataforma/*`) segue esta matriz para decidir o que mostrar em cada contexto.
