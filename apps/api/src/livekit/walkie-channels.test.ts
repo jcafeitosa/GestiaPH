@@ -63,7 +63,8 @@ describe.skipIf(!DB_TESTS)("walkie channels: tenant isolation", () => {
       await enterTenantContext(tx, scopeB);
       return tx.select().from(walkieChannels);
     });
-    expect(seenByB).toEqual([]);
+    // B may hold its own default channels (HTTP suites seed them in the same database); it must see none of A's.
+    expect(seenByB.filter((c) => c.copropertyId === DEV_COPROPERTY_A)).toEqual([]);
   });
 
   test("tenant B cannot write a channel that names coproperty A", async () => {
