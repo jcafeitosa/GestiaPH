@@ -47,6 +47,7 @@
     "POST /v1/coefficients/versions/:id/publish",
     "POST /v1/governance/approvals/:id/vote",
     "POST /v1/integrations/openbot/tool/:toolId",
+    "POST /v1/livekit/webhook",
     "POST /v1/memberships/invitations",
     "POST /v1/memberships/invitations/accept",
     "POST /v1/onboarding/imports",
