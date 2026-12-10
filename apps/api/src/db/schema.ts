@@ -56,7 +56,7 @@ export const platformRoleGrants = pgTable(
     primaryKey({ columns: [t.userId, t.role] }),
     check(
       "platform_role_grant_role_check",
-      sql`${t.role} in ('platform_operator', 'platform_support', 'platform_finance', 'platform_compliance')`,
+      sql`${t.role} in ('platform_operator', 'platform_support', 'platform_finance', 'platform_compliance', 'platform_sales')`,
     ),
     pgPolicy("platform_role_grant_self_select", {
       as: "permissive",
@@ -352,6 +352,32 @@ export const walkieChannels = pgTable(
   (t) => [
     unique("walkie_channel_slug_unique").on(t.copropertyId, t.slug),
     copropertyIsolation("walkie_channel_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * Security alerts per coproperty (M65 slice 11): a panic press or an emergency broadcast raised by a member of the
+ * coproperty. Append-only from the API (insert, resolve); rows never leave their coproperty (RLS).
+ */
+export const securityAlerts = pgTable(
+  "security_alert",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    raisedByUserId: text("raised_by_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    message: text("message"),
+    location: text("location"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("security_alert_coproperty_created_idx").on(t.copropertyId, t.createdAt),
+    copropertyIsolation("security_alert_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
 

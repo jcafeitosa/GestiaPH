@@ -269,10 +269,24 @@
       "breakpoints": true
     },
     {
-      "idx": 46,
+      "idx": 41,
+      "version": "7",
+      "when": 1798000500000,
+      "tag": "0041_platform_sales_crm",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798000600000,
+      "tag": "0042_security_alert",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
       "version": "7",
       "when": 1798000900000,
-      "tag": "0046_wifi_credential",
+      "tag": "0047_wifi_credential",
       "breakpoints": true
     }
   ]

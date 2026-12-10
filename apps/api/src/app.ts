@@ -23,6 +23,7 @@ import { runInRequestTx } from "./tenant/rls.ts";
 import { handleMintCallToken } from "./livekit/handlers.ts";
 import { handleRecordingConsent, handleRecordingStart } from "./livekit/recording-handlers.ts";
 import { handleListWalkieChannels } from "./livekit/walkie-channels.ts";
+import { handleRaiseSecurityAlert } from "./security/alert-handlers.ts";
 import { handleAcceptInvitation, handleCreateInvitation } from "./tenant/invitations.ts";
 import { handleCouncilDashboardSummary } from "./modules/council/handlers.ts";
 import {
@@ -71,6 +72,12 @@ import {
   handleReactivateClient,
   handleSuspendClient,
 } from "./modules/platform/clients.ts";
+import {
+  handleCreateLead,
+  handlePipeline,
+  handleSetLeadStage,
+  handleWinLead,
+} from "./modules/platform/sales.ts";
 import {
   handleCreditNote,
   handleIssueInvoice,
@@ -228,6 +235,7 @@ export function createApp() {
     .get("/v1/calls/walkie/channels", async ({ request }) => runInRequestTx(() => handleListWalkieChannels(request)))
     .post("/v1/calls/recording/consent", async ({ request }) => runInRequestTx(() => handleRecordingConsent(request)))
     .post("/v1/calls/recording/start", async ({ request }) => runInRequestTx(() => handleRecordingStart(request)))
+    .post("/v1/security/alerts", async ({ request }) => runInRequestTx(() => handleRaiseSecurityAlert(request)))
     .get("/v1/pqrs", async ({ request }) => runInRequestTx(() => handleListPqrs(request)))
     .post("/v1/pqrs", async ({ request }) => runInRequestTx(() => handleCreatePqrs(request)))
     .get("/v1/pqrs/:id", async ({ request, params }) => runInRequestTx(() => handleGetPqrs(request, params.id)))
@@ -296,6 +304,10 @@ export function createApp() {
       handleListPlatformCoproperties(request),
     )
     .get("/v1/platform/finance/coproperties", async ({ request }) => handleFinanceCoproperties(request))
+    .post("/v1/platform/sales/leads", async ({ request }) => handleCreateLead(request))
+    .patch("/v1/platform/sales/leads/:id/stage", async ({ request, params }) => handleSetLeadStage(request, params.id))
+    .post("/v1/platform/sales/leads/:id/won", async ({ request, params }) => handleWinLead(request, params.id))
+    .get("/v1/platform/sales/pipeline", async ({ request }) => handlePipeline(request))
     .get("/v1/platform/clients", async ({ request }) => handleListClients(request))
     .get("/v1/platform/clients/:id", async ({ request, params }) => handleGetClient(request, params.id))
     .get("/v1/platform/finance/invoices", async ({ request }) => handleListInvoices(request))

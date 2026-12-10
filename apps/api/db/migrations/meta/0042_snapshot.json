@@ -1,6 +1,6 @@
 {
-  "id": "7ce5cf4d-ac5a-4764-b2e0-cddb6bc382eb",
-  "prevId": "0b5d354e-ecbd-4578-99bc-69dec26fa61e",
+  "id": "6783169f-5671-4e7f-8eb1-de9c2b9e1436",
+  "prevId": "c049b354-5059-4d27-86ac-9b18a4f42401",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3014,222 +3014,6 @@
       "checkConstraints": {},
       "isRLSEnabled": true
     },
-    "public.walkie_channel": {
-      "name": "walkie_channel",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "slug": {
-          "name": "slug",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "display_name": {
-          "name": "display_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "walkie_channel_coproperty_id_coproperties_id_fk": {
-          "name": "walkie_channel_coproperty_id_coproperties_id_fk",
-          "tableFrom": "walkie_channel",
-          "tableTo": "coproperties",
-          "columnsFrom": [
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "walkie_channel_slug_unique": {
-          "name": "walkie_channel_slug_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "coproperty_id",
-            "slug"
-          ]
-        }
-      },
-      "policies": {
-        "walkie_channel_tenant_isolation": {
-          "name": "walkie_channel_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"walkie_channel\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"walkie_channel\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {},
-      "isRLSEnabled": true
-    },
-    "public.wifi_credential": {
-      "name": "wifi_credential",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "username": {
-          "name": "username",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "password_hash": {
-          "name": "password_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "hash_version": {
-          "name": "hash_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'active'"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "rotated_at": {
-          "name": "rotated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revoked_at": {
-          "name": "revoked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "wifi_credential_coproperty_id_coproperties_id_fk": {
-          "name": "wifi_credential_coproperty_id_coproperties_id_fk",
-          "tableFrom": "wifi_credential",
-          "tableTo": "coproperties",
-          "columnsFrom": [
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "wifi_credential_user_id_user_id_fk": {
-          "name": "wifi_credential_user_id_user_id_fk",
-          "tableFrom": "wifi_credential",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "wifi_credential_username_unique": {
-          "name": "wifi_credential_username_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "coproperty_id",
-            "username"
-          ]
-        }
-      },
-      "policies": {
-        "wifi_credential_tenant_isolation": {
-          "name": "wifi_credential_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"wifi_credential\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"wifi_credential\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "wifi_credential_status_check": {
-          "name": "wifi_credential_status_check",
-          "value": "\"wifi_credential\".\"status\" in ('active', 'revoked')"
-        },
-        "wifi_credential_username_check": {
-          "name": "wifi_credential_username_check",
-          "value": "\"wifi_credential\".\"username\" ~ '^[a-z0-9._-]{3,32}$'"
-        },
-        "wifi_credential_hash_check": {
-          "name": "wifi_credential_hash_check",
-          "value": "char_length(\"wifi_credential\".\"password_hash\") between 20 and 200"
-        }
-      },
-      "isRLSEnabled": true
-    },
     "public.wompi_webhook_events": {
       "name": "wompi_webhook_events",
       "schema": "",
@@ -3920,6 +3704,129 @@
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
+    },
+    "public.security_alert": {
+      "name": "security_alert",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "raised_by_user_id": {
+          "name": "raised_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "message": {
+          "name": "message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "location": {
+          "name": "location",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "security_alert_coproperty_created_idx": {
+          "name": "security_alert_coproperty_created_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "security_alert_coproperty_id_coproperties_id_fk": {
+          "name": "security_alert_coproperty_id_coproperties_id_fk",
+          "tableFrom": "security_alert",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "security_alert_raised_by_user_id_user_id_fk": {
+          "name": "security_alert_raised_by_user_id_user_id_fk",
+          "tableFrom": "security_alert",
+          "tableTo": "user",
+          "columnsFrom": [
+            "raised_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "security_alert_tenant_isolation": {
+          "name": "security_alert_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"security_alert\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"security_alert\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
     }
   },
   "enums": {},
