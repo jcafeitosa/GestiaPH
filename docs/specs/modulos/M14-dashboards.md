@@ -24,7 +24,7 @@ Público: L0 operador GestiaPH (`/platform`, DB-0); L1 administradora (`/directo
 
 | Gate | Estado | Efeito em M14 | Evidência |
 | --- | --- | --- | --- |
-| G-TENANT | `abierto` | Sem RLS real nos widgets; nenhum dado real de conjunto antes do gate. | `docs/programa/critico-consolidado.md:21` |
+| G-TENANT | `en progreso` | Sem RLS real nos widgets; nenhum dado real de conjunto antes do gate. | `docs/programa/critico-consolidado.md:21` |
 | G-OBS-DASHBOARD | `abierto` | Widgets de saúde e de uso (M37) com PII; bloqueia RN-8 e §7. | `critico-consolidado.md:54`; R37 em `:175` |
 | G-PLATFORM-ADMIN | `abierto` | Shell DB-0 e sessão de suporte L0 sem papéis separados. | `critico-consolidado.md:63`; `docs/programa/dashboard-plataforma-saas.md` |
 | G-COUNCIL-SHELL | `doc cumplido` | Papéis e API E0 do DB-D documentados; implementação só como fixture. | `critico-consolidado.md:47`; `docs/product/personas-consejo-roles-rbac.md` |

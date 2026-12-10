@@ -10,7 +10,7 @@ Jurisdição aplicável: `CO` (implementação atual). Expansão prevista para A
 
 | Gate | Estado | Efeito em M8 | Evidência |
 | --- | --- | --- | --- |
-| G-TENANT | `abierto` | Sem RLS real por `coproperty_id`; bloqueia E3 (NO-GO) | `docs/programa/critico-consolidado.md:21` |
+| G-TENANT | `en progreso` | Sem RLS real por `coproperty_id`; bloqueia E3 (NO-GO) | `docs/programa/critico-consolidado.md:21` |
 | G-PAY | `en progreso` | Sem contrato/KYC piloto Wompi; pagos reales bloqueados | `critico-consolidado.md:32` |
 | G-LEGAL-COBRANZA | `en progreso` | Estados de mora/acuerdo/prejurídico e honorarios sem texto aprobado | `critico-consolidado.md:44`; `docs/product/modulo-dashboard-asesoria-juridica-cobranza.md:194-195` |
 
