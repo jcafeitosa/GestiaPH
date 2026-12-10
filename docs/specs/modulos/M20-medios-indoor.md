@@ -256,17 +256,17 @@ Decisões:
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | Owner de G-MEDIA: CCO + Legal + CPO (`critico-consolidado.md:42`) vs CCO + Integrações (`:95`) vs Legal + CPO (`:118`). | conflito entre fontes | `pendente CEO` |
-| D-2 | Owner de G-ADS: Legal + CMO + CPO (`:68`) vs CCO + CMO + Legal (`:94`). | conflito entre fontes | `pendente CEO` |
+| D-1 | Owner de G-MEDIA: CCO + Legal + CPO (`critico-consolidado.md:42`) vs CCO + Integrações (`:95`) vs Legal + CPO (`:118`). | conflito entre fontes | `aceita` (delegada pelo dono ao coordenador, 2026-12-10, bloco 1): owner único do G-MEDIA = CCO; Legal e CPO consultados |
+| D-2 | Owner de G-ADS: Legal + CMO + CPO (`:68`) vs CCO + CMO + Legal (`:94`). | conflito entre fontes | `aceita` (delegada pelo dono ao coordenador, 2026-12-10, bloco 1): owner único do G-ADS = CMO; Legal consultado |
 | D-3 | Estado de G-LEGAL-MKT e de G-HW-OEM: `abierto` (D-O3(2), sem dossiê datado; regra mais restritiva). | D-O3(2) | `resolvido` |
-| D-4 | Limite v1 de 1 slot patrocinado a cada 10 peças editoriais (RN-3). Decisão do CCO em debate; não há ratificação do CEO no registro. | `debate-cco-detalle-es-co.md` Rodada 5 | `pendente CEO` |
-| D-5 | Emergência: quem a dispara (somente admin PH ou com PIN do consejo) e se exige registro em ata. | `modulo-medios-indoor.md` (emergência interrompe a lista) | `pendente CEO` |
-| D-6 | Prefixo do tópico MQTT: `gestiaph/{coproperty_id}/indoor/{player_id}/health` (M12) vs `…/indoor/{player_id}/health` (produto, sem tenant). Prefixo de tenant necessário por G-TENANT. | conflito entre fontes | `pendente CEO` |
-| D-7 | Permissões `indoor_media:*` (produto) sem mapeamento para os papéis reais de `roles.ts`. | `modulo-medios-indoor.md`; `roles.ts` | `pendente CEO` |
+| D-4 | Limite v1 de 1 slot patrocinado a cada 10 peças editoriais (RN-3). Decisão do CCO em debate; não há ratificação do CEO no registro. | `debate-cco-detalle-es-co.md` Rodada 5 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10, bloco 1): limite v1 de 1 slot patrocinado a cada 10 peças |
+| D-5 | Emergência: quem a dispara (somente admin PH ou com PIN do consejo) e se exige registro em ata. | `modulo-medios-indoor.md` (emergência interrompe a lista) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10, bloco 1): emergência disparada só pelo admin PH, com registro em ata do conselho |
+| D-6 | Prefixo do tópico MQTT: `gestiaph/{coproperty_id}/indoor/{player_id}/health` (M12) vs `…/indoor/{player_id}/health` (produto, sem tenant). Prefixo de tenant necessário por G-TENANT. | conflito entre fontes | `aceita` (delegada pelo dono ao coordenador, 2026-12-10, bloco 1): prefixo `gestiaph/{coproperty_id}/indoor/{player_id}/health` (isolamento por tenant, G-TENANT) |
+| D-7 | Permissões `indoor_media:*` (produto) sem mapeamento para os papéis reais de `roles.ts`. | `modulo-medios-indoor.md`; `roles.ts` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10, bloco 1): permissões `indoor_media:*` mapeadas a papéis existentes em `roles.ts` |
 | D-8 | Venda de receita por telas bloqueada até G-MEDIA. | `debate-cco.md` Rodada 5 (aceito pelo CEO) | `aceita` |
 | D-9 | Proibição de rede programática (SSP, DSP, RTB, OpenRTB, remarketing) no M20 v1. | `debate-cco.md` (aceito pelo CEO); `modulo-plataforma-publicidad-ads.md` | `aceita` |
-| D-10 | Capa B (hardware partner) no plano de 90 dias: incluir ou excluir do cronograma inicial (`catalogo-modulos.md:116`). | `catalogo-modulos.md:116`; §1 | `pendente CEO` |
-| D-11 | Player nativo em loja (G-MOBILE-STORE): excluído do sistema ou habilitado como item de escopo com gate próprio. | §1; §14 | `pendente CEO` |
+| D-10 | Capa B (hardware partner) no plano de 90 dias: incluir ou excluir do cronograma inicial (`catalogo-modulos.md:116`). | `catalogo-modulos.md:116`; §1 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10, bloco 1): Capa B fora dos 90 dias, enquanto G-HW-OEM estiver aberto |
+| D-11 | Player nativo em loja (G-MOBILE-STORE): excluído do sistema ou habilitado como item de escopo com gate próprio. | §1; §14 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10, bloco 1): player nativo em loja fora da v1, com gate próprio G-MOBILE-STORE |
 | D-12 | Brasil fora do sistema (D-O1): excluído de todo requisito, campo, regra ou integração do M20. | Decisão do dono D-O1; README da pasta de módulos (jurisdição) | `aceita` |
 
 Objeções do Crítico (C-n):
