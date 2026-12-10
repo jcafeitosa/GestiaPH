@@ -1,14 +1,15 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { errorMessage, setUnauthorizedHandler } from "@/api/client";
 import { esCO } from "@/locales/es-CO";
 import { Button } from "@/ui/button";
 import { authClient } from "./client";
 import { DEV_AUTH_BYPASS } from "./dev-auth";
-import { copropertyLabel, useActiveMembership, type Membership } from "./session";
+import { copropertyLabel, useActiveMembership, usePlatformOperator, type Membership } from "./session";
 import { endSessionCache } from "./active-coproperty";
 import { switchCoproperty } from "./switch-coproperty";
+import { safeNext } from "../features/auth/safe-next.ts";
 
 /**
  * Requires a Better Auth session (skipped only under the dev bypass) and an active coproperty
@@ -32,16 +33,28 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
 function SessionGate({ children }: { children: ReactNode }) {
   const session = authClient.useSession();
+  const location = useLocation();
   if (session.isPending) return <p role="status">{esCO.auth.sessionLoading}</p>;
-  if (!session.data) return <Navigate to="/entrar" replace />;
+  if (!session.data) {
+    // Keep the original path so the sign-in page can send the user back to it after login.
+    const next = safeNext(`${location.pathname}${location.search}${location.hash}`);
+    return <Navigate to={`/entrar?${new URLSearchParams({ next })}`} replace />;
+  }
   return <CopropertyGate>{children}</CopropertyGate>;
 }
 
 function CopropertyGate({ children }: { children: ReactNode }) {
   const { isPending, isError, memberships, active } = useActiveMembership();
+  const operator = usePlatformOperator();
   if (isPending) return <p role="status">{esCO.auth.sessionLoading}</p>;
   if (isError) return <p role="alert">{esCO.shell.membershipsError}</p>;
   if (active) return children;
+  // A platform operator with no copropiedad membership goes to plataforma (CEO decision 2026-12-10),
+  // which needs no active coproperty, so the gate lets them through. Everyone else still picks one.
+  if (memberships.length === 0) {
+    if (operator.isPending) return <p role="status">{esCO.auth.sessionLoading}</p>;
+    if (operator.data === true) return children;
+  }
   return <CopropertyPicker memberships={memberships} />;
 }
 
