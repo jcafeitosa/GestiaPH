@@ -10,3 +10,6 @@ logging:
   level: info
   json: true
 # Webhooks are wired in slice 2 (signed, mapped to coproperty_id). Not enabled here.
+# Shared Redis for egress, ingress and SIP (ADR-028 addendum).
+redis:
+  address: redis:6379
