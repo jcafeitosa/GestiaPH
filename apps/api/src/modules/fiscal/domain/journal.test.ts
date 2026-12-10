@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  assertJournalTransition,
   assertPeriodOpen,
   buildApprovedPaymentEntry,
   buildReversal,
@@ -7,9 +8,11 @@ import {
   JOURNAL_STATE,
   JournalRuleError,
   type JournalEntryDraft,
+  type JournalEntryRecord,
   type JournalLine,
   type PostedEntryForReversal,
   periodOf,
+  postDraftEntry,
   postJournalEntry,
   validateJournalEntry,
 } from "./journal.ts";
@@ -203,8 +206,56 @@ describe("period-close guard (RN-2)", () => {
   });
 
   test("closing an open period works once; closing a closed period is refused", () => {
-    expect(closePeriod("open")).toBe("closed");
-    expect(() => closePeriod("closed")).toThrow(JournalRuleError);
+    expect(closePeriod("open", 0)).toBe("closed");
+    expect(() => closePeriod("closed", 0)).toThrow(JournalRuleError);
+  });
+
+  test("refuses to close a period while draft entries are pending", () => {
+    expect(() => closePeriod("open", 1)).toThrow(/1 draft entries are pending/);
+    expect(() => closePeriod("open", 3)).toThrow(JournalRuleError);
+  });
+
+  test("pendingDraftCount must be a non-negative integer", () => {
+    expect(() => closePeriod("open", -1)).toThrow(/non-negative integer/);
+    expect(() => closePeriod("open", 1.5)).toThrow(/non-negative integer/);
+    expect(() => closePeriod("open", Number.NaN)).toThrow(/non-negative integer/);
+  });
+
+  test("a posted entry cannot go back to draft (T-1)", () => {
+    expect(() => assertJournalTransition(JOURNAL_STATE.POSTED, JOURNAL_STATE.DRAFT)).toThrow(
+      /illegal journal state transition/,
+    );
+    expect(() => assertJournalTransition(JOURNAL_STATE.VOIDED, JOURNAL_STATE.DRAFT)).toThrow(
+      JournalRuleError,
+    );
+    expect(() => assertJournalTransition(JOURNAL_STATE.DRAFT, JOURNAL_STATE.POSTED)).not.toThrow();
+  });
+
+  test("postDraftEntry posts a balanced draft in an open period", () => {
+    const record: JournalEntryRecord = { state: JOURNAL_STATE.DRAFT, entry: balanced };
+    const posted = postDraftEntry(record, "open");
+    expect(posted.state).toBe(JOURNAL_STATE.POSTED);
+    expect(posted.entry.period).toBe("2026-12");
+  });
+
+  test("postDraftEntry refuses a posted record, an unbalanced draft or a closed period", () => {
+    const posted: JournalEntryRecord = { state: JOURNAL_STATE.POSTED, entry: balanced };
+    expect(() => postDraftEntry(posted, "open")).toThrow(/illegal journal state transition/);
+
+    const unbalanced: JournalEntryRecord = {
+      state: JOURNAL_STATE.DRAFT,
+      entry: {
+        ...balanced,
+        lines: [
+          { accountCode: CASH, debit: 1n, credit: 0n },
+          { accountCode: RECEIVABLE, debit: 0n, credit: 2n },
+        ],
+      },
+    };
+    expect(() => postDraftEntry(unbalanced, "open")).toThrow(/unbalanced/);
+
+    const draft: JournalEntryRecord = { state: JOURNAL_STATE.DRAFT, entry: balanced };
+    expect(() => postDraftEntry(draft, "closed")).toThrow(/closed/);
   });
 
   test("an unbalanced entry is refused even in an open period", () => {
@@ -371,6 +422,7 @@ describe("buildReversal (mirror with swapped sides, mandatory reason)", () => {
     id: "je-1",
     state: JOURNAL_STATE.POSTED,
     currency: "COP",
+    entryDate: "2026-11-20",
     period: "2026-11",
     lines: [
       { accountCode: CASH, debit: 400_000n, credit: 0n, reference: "pay-9" },
@@ -427,6 +479,37 @@ describe("buildReversal (mirror with swapped sides, mandatory reason)", () => {
     expect(() =>
       buildReversal({ ...request, original: { ...original, alreadyReversed: true } }),
     ).toThrow(/already been reversed/);
+  });
+
+  test("swaps sides on lines without a reference, keeping every amount", () => {
+    const plain: PostedEntryForReversal = {
+      ...original,
+      lines: [
+        { accountCode: CASH, debit: 250_000n, credit: 0n },
+        { accountCode: RECEIVABLE, debit: 0n, credit: 150_000n },
+        { accountCode: UNAPPLIED, debit: 0n, credit: 100_000n },
+      ],
+    };
+    const plan = buildReversal({ ...request, original: plain });
+    expect(plan.entry.lines).toHaveLength(plain.lines.length);
+    plain.lines.forEach((line, index) => {
+      const reversed = plan.entry.lines[index];
+      expect(reversed?.accountCode).toBe(line.accountCode);
+      expect(reversed?.debit).toBe(line.credit);
+      expect(reversed?.credit).toBe(line.debit);
+      expect(reversed?.reference).toBeUndefined();
+    });
+  });
+
+  test("a reversal dated before the original entry date is refused", () => {
+    expect(() => buildReversal({ ...request, reversalDate: "2026-11-19" })).toThrow(
+      /before the original entry date/,
+    );
+  });
+
+  test("a reversal on the same day as the original entry is allowed", () => {
+    const plan = buildReversal({ ...request, reversalDate: "2026-11-20" });
+    expect(plan.entry.entryDate).toBe("2026-11-20");
   });
 
   test("the reversal goes to an open period only", () => {

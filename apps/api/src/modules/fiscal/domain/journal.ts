@@ -85,10 +85,18 @@ export interface ApprovedPaymentInput {
   unappliedAccountCode?: string;
 }
 
+/** A journal entry as persisted, with its lifecycle state (spec T-1). */
+export interface JournalEntryRecord {
+  state: JournalState;
+  entry: JournalEntryDraft;
+}
+
 export interface PostedEntryForReversal {
   id: string;
   state: JournalState;
   currency: string;
+  /** Calendar date YYYY-MM-DD of the original entry. A reversal cannot precede it. */
+  entryDate: string;
   /** Period the original entry belongs to. Kept for the audit trail. */
   period: string;
   lines: readonly JournalLine[];
@@ -242,9 +250,43 @@ export function postJournalEntry(
   return entry;
 }
 
-/** US-3: closing an open period. Closing twice is refused. */
-export function closePeriod(current: PeriodStatus): PeriodStatus {
+/**
+ * Spec T-1: the only lifecycle transition in this module is draft -> posted.
+ * A posted entry can never go back to draft; any other pair is refused.
+ */
+export function assertJournalTransition(from: JournalState, to: JournalState): void {
+  if (from === JOURNAL_STATE.DRAFT && to === JOURNAL_STATE.POSTED) return;
+  throw new JournalRuleError(`illegal journal state transition: ${from} -> ${to}`);
+}
+
+/**
+ * Posts a draft entry (T-1). The record must be a draft, the entry must be
+ * balanced, and its period must be open. Returns the record in state posted.
+ */
+export function postDraftEntry(
+  record: JournalEntryRecord,
+  periodStatus: PeriodStatus,
+): { state: typeof JOURNAL_STATE.POSTED; entry: ValidatedJournalEntry } {
+  assertJournalTransition(record.state, JOURNAL_STATE.POSTED);
+  const entry = postJournalEntry(record.entry, periodStatus);
+  return { state: JOURNAL_STATE.POSTED, entry };
+}
+
+/**
+ * US-3: closing an open period. Closing twice is refused.
+ * [DECIDIDO-CEO 2026-12-10, revogável] A period cannot be closed while any
+ * draft entry in it is still pending.
+ */
+export function closePeriod(current: PeriodStatus, pendingDraftCount: number): PeriodStatus {
   assertPeriodOpen("current", current);
+  if (!Number.isSafeInteger(pendingDraftCount) || pendingDraftCount < 0) {
+    throw new JournalRuleError("pendingDraftCount must be a non-negative integer");
+  }
+  if (pendingDraftCount > 0) {
+    throw new JournalRuleError(
+      `period cannot be closed while ${pendingDraftCount} draft entries are pending`,
+    );
+  }
   return PERIOD_STATUS.CLOSED;
 }
 
@@ -343,6 +385,15 @@ export function buildReversal(request: ReversalRequest): ReversalPlan {
   const actorUserId = assertNonEmpty(request.actorUserId, "reversal actor");
 
   const reversalPeriod = periodOf(request.reversalDate);
+  // [DECIDIDO-CEO 2026-12-10, revogável] A reversal may be dated on or after
+  // the original entry date, never before it. Both dates are validated
+  // YYYY-MM-DD strings, so lexicographic comparison is chronological.
+  periodOf(original.entryDate);
+  if (request.reversalDate < original.entryDate) {
+    throw new JournalRuleError(
+      `reversal date ${request.reversalDate} is before the original entry date ${original.entryDate}`,
+    );
+  }
   assertPeriodOpen(reversalPeriod, request.reversalPeriodStatus);
 
   const swapped: JournalLine[] = original.lines.map((line) =>
