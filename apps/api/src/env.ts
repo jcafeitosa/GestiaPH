@@ -15,6 +15,7 @@
 // PORT (3000) -> index.ts
 // GESTIAPH_VERSION (0.1.0) -> health.ts
 // SEED_DEV_PASSWORD (required by seed, >= 12 chars) -> db/seed.ts
+// AI_DECISION_SUPPORT_ENABLED (off; "1" enables, read per call) -> modules/ai/service runDecisionSupport (M19 gate)
 // WOMPI_ENV, WOMPI_PUBLIC_KEY, WOMPI_PRIVATE_KEY, WOMPI_INTEGRITY_SECRET, WOMPI_EVENTS_SECRET (unset = Wompi off) -> wompi/config.ts
 //
 // Boot checks, run when this module loads:
@@ -173,4 +174,8 @@ export const env = {
   GESTIAPH_E0_DEV_AUTH: DEV_AUTH,
   API_PUBLIC_URL: process.env.API_PUBLIC_URL ?? "",
   NODE_ENV,
+  // Read per call, so tests can switch the gate. Off by default: while off, decision support answers gateClosed.
+  get AI_DECISION_SUPPORT_ENABLED(): boolean {
+    return process.env.AI_DECISION_SUPPORT_ENABLED?.trim() === "1";
+  },
 } as const;

@@ -4,10 +4,13 @@ import { describe, expect, test } from "bun:test";
 import { isKnownModelId, LLM_MODELS } from "../../integrations/ai/models.ts";
 import {
   AI_ASK_ROLES,
+  AI_PURPOSES,
   AI_USAGE_ROLES,
+  ASK_PURPOSES,
   budgetDayStart,
   budgetDecision,
   DEFAULT_MODEL_BY_PURPOSE,
+  FRAUD_RISK_PURPOSE,
   minimizePii,
   resultStatusFor,
   validateAskInput,
@@ -132,5 +135,19 @@ describe("request validation and roles", () => {
     const registered: string[] = Object.values(LLM_MODELS);
     expect(registered.sort()).toEqual(["claude-fable-5-2", "claude-haiku-5-5", "claude-opus-5-5", "claude-sonnet-5-5"]);
     expect(isKnownModelId("gpt-unknown")).toBe(false);
+  });
+});
+
+describe("fraud_risk_assessment purpose: decision support only, never on the ask endpoint", () => {
+  test("the purpose exists, is a known model default, and is excluded from the ask endpoint", () => {
+    expect(AI_PURPOSES).toContain(FRAUD_RISK_PURPOSE);
+    expect(FRAUD_RISK_PURPOSE).toBe("fraud_risk_assessment");
+    expect(ASK_PURPOSES).not.toContain(FRAUD_RISK_PURPOSE);
+    expect(isKnownModelId(DEFAULT_MODEL_BY_PURPOSE.fraud_risk_assessment)).toBe(true);
+    expect(validateAskInput({ question: "x", purpose: "fraud_risk_assessment" })).toEqual({ ok: false, error: "invalidPurpose" });
+  });
+
+  test("its result is internal data, never a draft pending approval", () => {
+    expect(resultStatusFor("fraud_risk_assessment")).toBe("completed");
   });
 });

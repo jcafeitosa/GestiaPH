@@ -1,5 +1,5 @@
 {
-  "id": "78578042-ad5b-4aa2-9738-3c3196fe0c2e",
+  "id": "431aaa7c-52bf-4e25-9339-c8e47c18792d",
   "prevId": "6d3d4686-a252-4237-8e67-21f7f454d75b",
   "version": "7",
   "dialect": "postgresql",
@@ -129,6 +129,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "fraud_risk_daily_token_limit": {
+          "name": "fraud_risk_daily_token_limit",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -157,6 +163,10 @@
         "ai_budget_limit_check": {
           "name": "ai_budget_limit_check",
           "value": "\"ai_budget\".\"daily_token_limit\" is null or \"ai_budget\".\"daily_token_limit\" >= 0"
+        },
+        "ai_budget_fraud_risk_limit_check": {
+          "name": "ai_budget_fraud_risk_limit_check",
+          "value": "\"ai_budget\".\"fraud_risk_daily_token_limit\" is null or \"ai_budget\".\"fraud_risk_daily_token_limit\" >= 0"
         }
       },
       "isRLSEnabled": true
@@ -278,7 +288,7 @@
       "checkConstraints": {
         "ai_run_purpose_check": {
           "name": "ai_run_purpose_check",
-          "value": "\"ai_run\".\"purpose\" in ('reply', 'classify', 'summarize', 'portero')"
+          "value": "\"ai_run\".\"purpose\" in ('reply', 'classify', 'summarize', 'portero', 'fraud_risk_assessment')"
         },
         "ai_run_status_check": {
           "name": "ai_run_status_check",

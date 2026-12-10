@@ -2,6 +2,8 @@
 // One tenant transaction per run. The ai_budget row is locked FOR UPDATE before the budget is read, so two concurrent
 // runs of one tenant run one after the other and cannot both pass a budget with room for one.
 import { createHash } from "node:crypto";
+import { env } from "../../env.ts";
+import { resolveLlmProvider } from "../../integrations/ai/registry.ts";
 import type { LlmProvider, LlmRequest, LlmResponse } from "../../integrations/ai/provider.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
@@ -12,11 +14,28 @@ import {
   budgetDayStart,
   budgetDecision,
   DEFAULT_MODEL_BY_PURPOSE,
+  FRAUD_RISK_PURPOSE,
   MAX_OUTPUT_TOKENS,
   minimizePii,
   resultStatusFor,
 } from "./ai-rules.ts";
-import { dailyTokenLimitOf, insertRun, lockDailyTokenLimit, runsSince, tokensUsedSince } from "./store.ts";
+import {
+  type DecisionInputError,
+  type DecisionSupportOutput,
+  type DecisionSupportRequest,
+  DECISION_SYSTEM_PROMPT,
+  MAX_DECISION_OUTPUT_TOKENS,
+  parseDecisionSupportOutput,
+  validateDecisionSupportInput,
+} from "./decision-support.ts";
+import {
+  dailyTokenLimitOf,
+  insertRun,
+  lockDailyTokenLimit,
+  lockFraudRiskDailyTokenLimit,
+  runsSince,
+  tokensUsedSince,
+} from "./store.ts";
 
 /** Internal instruction sent with every request. Not a substitute for grounding (RN-1, not implemented in PR 1). */
 export const AI_SYSTEM_PROMPT =
@@ -140,4 +159,117 @@ export function aiUsage(ctx: TenantContext, now: Date): Promise<AiUsageView> {
       runs_today: await runsSince(tx, ctx.copropertyId, since),
     };
   });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Decision support (M53 anti-fraud, mode decision_support). Never throws and never blocks the caller's flow: every
+// unavailable state returns ai_unavailable with a reason, and the caller continues with its deterministic rules.
+// The result is structured data only: no free-text draft and no outbound-message content.
+// ---------------------------------------------------------------------------------------------------------------------
+
+export type DecisionUnavailableReason =
+  | "gateClosed"
+  | "noProvider"
+  | "aiDisabled"
+  | "budgetExhausted"
+  | "timeout"
+  | "invalidOutput"
+  | "providerUnavailable"
+  | "serviceError"
+  | DecisionInputError;
+
+export type DecisionSupportResult =
+  | { status: "ai_unavailable"; reason: DecisionUnavailableReason }
+  | { status: "ok"; output: DecisionSupportOutput };
+
+type Completion = { kind: "response"; response: LlmResponse } | { kind: "timeout" } | { kind: "error"; name: string };
+
+/** Races the provider against the timeout. A rejection or a synchronous throw becomes kind "error"; nothing escapes. */
+async function completeWithin(provider: LlmProvider, request: LlmRequest, timeoutMs: number): Promise<Completion> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<Completion>((resolve) => {
+    timer = setTimeout(() => resolve({ kind: "timeout" }), timeoutMs);
+  });
+  const call = (async (): Promise<Completion> => ({ kind: "response", response: await provider.complete(request) }))().catch(
+    (error: unknown): Completion => ({ kind: "error", name: error instanceof Error ? error.name : "unknown" }),
+  );
+  try {
+    return await Promise.race([call, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Runs one fraud-risk assessment for the caller's coproperty. Order: gate (no provider call, no database) -> provider
+ * present -> request validation (no ledger row: nothing executed) -> budget of fraud_risk_assessment (its own column,
+ * fail closed on NULL) -> provider call under timeoutMs -> strict parse. Every execution that reaches the provider is
+ * recorded in ai_run in the same transaction, with status completed only when the output is valid.
+ */
+export async function runDecisionSupport(ctx: TenantContext, request: DecisionSupportRequest): Promise<DecisionSupportResult> {
+  try {
+    if (!env.AI_DECISION_SUPPORT_ENABLED) return { status: "ai_unavailable", reason: "gateClosed" };
+    const provider = resolveLlmProvider();
+    if (!provider) return { status: "ai_unavailable", reason: "noProvider" };
+    const parsed = validateDecisionSupportInput(request);
+    if (!parsed.ok) return { status: "ai_unavailable", reason: parsed.error };
+    const input = parsed.value;
+
+    return await withTenantContext(ctx, async (tx): Promise<DecisionSupportResult> => {
+      const now = new Date();
+      const limit = await lockFraudRiskDailyTokenLimit(tx, ctx.copropertyId);
+      const used = await tokensUsedSince(tx, ctx.copropertyId, budgetDayStart(now), "fraud_risk");
+      const gate = budgetDecision(limit, used);
+      if (!gate.ok) return { status: "ai_unavailable", reason: gate.error };
+
+      // The payload is the validated, minimal request. Only the hash of it is stored.
+      const payload = JSON.stringify({ subjectId: input.subjectId, features: input.features });
+      const modelId = DEFAULT_MODEL_BY_PURPOSE[FRAUD_RISK_PURPOSE];
+      const llmRequest: LlmRequest = {
+        modelId,
+        maxOutputTokens: MAX_DECISION_OUTPUT_TOKENS,
+        messages: [
+          { role: "system", content: DECISION_SYSTEM_PROMPT },
+          { role: "user", content: payload },
+        ],
+      };
+      const inputHash = sha256Hex(payload);
+      const record = (status: "completed" | "failed", promptTokens: number, completionTokens: number) =>
+        insertRun(tx, {
+          copropertyId: ctx.copropertyId,
+          actorUserId: ctx.userId,
+          purpose: FRAUD_RISK_PURPOSE,
+          modelId,
+          status,
+          promptTokens,
+          completionTokens,
+          inputHash,
+        });
+
+      const completion = await completeWithin(provider, llmRequest, input.timeoutMs);
+      if (completion.kind === "timeout") {
+        await record("failed", 0, 0);
+        return { status: "ai_unavailable", reason: "timeout" };
+      }
+      if (completion.kind === "error") {
+        // Log the class only: an upstream message may echo the payload.
+        console.error("[ai] decision support provider call failed", provider.key, completion.name);
+        await record("failed", 0, 0);
+        return { status: "ai_unavailable", reason: "providerUnavailable" };
+      }
+
+      const { promptTokens, completionTokens } = completion.response.usage;
+      const output = parseDecisionSupportOutput(completion.response.text);
+      if (!output.ok) {
+        // The tokens were spent, so they count against the budget even though the output is refused.
+        await record("failed", promptTokens, completionTokens);
+        return { status: "ai_unavailable", reason: output.error };
+      }
+      await record("completed", promptTokens, completionTokens);
+      return { status: "ok", output: output.value };
+    });
+  } catch (error) {
+    console.error("[ai] decision support failed", error instanceof Error ? error.name : "unknown");
+    return { status: "ai_unavailable", reason: "serviceError" };
+  }
 }

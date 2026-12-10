@@ -84,7 +84,7 @@ RN-16 (kill switch): ativação pelo `director` ou `platform_operator` interromp
 
 ## 5. Modelo de dados
 
-Tabelas da PR 1 implementadas na migração `0071_m19_ai`: `ai_budget`, `ai_run`, `ai_tool_call` (desvios em relação às colunas abaixo: seção 9). As demais tabelas são planejadas e não existem em `apps/api/db/migrations/`. Tabelas com `coproperty_id` recebem RLS com `current_setting('app.coproperty_id')`, padrão de `apps/api/src/db/schema.ts`. `country_code` é `char(2)` ISO 3166-1 alpha-2 em toda entidade com regra ou valor de jurisdição.
+Tabelas da PR 1 implementadas na migração `0071_m19_ai`: `ai_budget`, `ai_run`, `ai_tool_call` (desvios em relação às colunas abaixo: seção 9). Decision support (M53): `ai_budget.fraud_risk_daily_token_limit` (integer, nulo, >= 0) é o orçamento diário próprio da finalidade `fraud_risk_assessment`; nulo significa sem chamadas (fail closed). O orçamento geral (`daily_token_limit`) não conta linhas dessa finalidade, e o orçamento de fraude conta só essas linhas. `ai_run.purpose` aceita `fraud_risk_assessment`. As demais tabelas são planejadas e não existem em `apps/api/db/migrations/`. Tabelas com `coproperty_id` recebem RLS com `current_setting('app.coproperty_id')`, padrão de `apps/api/src/db/schema.ts`. `country_code` é `char(2)` ISO 3166-1 alpha-2 em toda entidade com regra ou valor de jurisdição.
 
 `inbox_thread`
 | Campo | Tipo | Nulo | PII | Notas |
@@ -250,6 +250,8 @@ Escritas com `Idempotency-Key` obrigatório: envio de mensagem, aceite e rejeiç
 | POST | `/v1/inbox/channel-consents/:id/revoke` | titular ou `admin_ph` | — | 200 | 409 `INVALID_STATE_TRANSITION` |
 | POST | `/v1/ai/kill-switch` | `director`, `platform_operator` | `active`, `reason` | 200 | 403 `FORBIDDEN_ROLE` |
 
+Modo `decision_support` (M53, sem rota HTTP): `runDecisionSupport(ctx, request)` em `modules/ai/service.ts`. Nunca lança nem bloqueia o fluxo do chamador. Devolve `{ status: 'ok', output }`, com `score` (0 a 1), `severity` (`low`, `medium`, `high`) e até 5 `reasons` com `code` (`^[a-z0-9_]{3,40}$`) e `summary` (até 160 caracteres, sem PII); qualquer falha de parse ou validação é `invalidOutput`. Caso contrário devolve `{ status: 'ai_unavailable', reason }`, com `reason` em `gateClosed` (flag `AI_DECISION_SUPPORT_ENABLED`, padrão desligada; sem chamada ao provedor), `noProvider`, `aiDisabled`, `budgetExhausted`, `timeout` (`timeoutMs`, padrão 8000, máximo 30000), `invalidOutput`, `providerUnavailable`, `serviceError`, ou erro de entrada (`invalidBody`, `invalidSubjectId`, `invalidFeatures`, `featuresNotMinimized`, `invalidTimeout`). A entrada tem `subjectId` (UUID opaco) e `features` (números e strings curtas de até 40 caracteres, sem PII); não há ferramentas, rascunho de texto nem conteúdo de mensagem de saída. Execuções que chegam ao provedor geram `ai_run` (`completed` ou `failed`, com hash da entrada mínima).
+
 Papel `staff` com ação de aprovação de PQRS não existe; PQRS segue M5 (ver seção 14).
 
 ## 7. Eventos
@@ -289,6 +291,7 @@ Outros requisitos:
 Evidência (verificada em `apps/api`, branch `claude/m19-ia-pr1`, PR 1):
 - Implementado: `apps/api/src/integrations/ai/`. `provider.ts` define a interface `LlmProvider` (`complete(request)` devolve texto, uso de tokens e motivo de parada). `models.ts` registra os ids como string (`claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`). `fake-provider.ts` é o provedor roteirizado dos testes. `registry.ts` não configura provedor real: em produção devolve `null`.
 - Implementado: `apps/api/src/modules/ai/`. `ai-rules.ts` tem a guarda de orçamento (sem limite ou com limite NULL, recusa com `aiDisabled`; usado no dia igual ou acima do limite, recusa com `budgetExhausted`), o dia do orçamento em `America/Bogota`, o minimizador de PII (e-mail, celular, CC, NIT, cédula, passaporte, números de 7 a 10 dígitos), a regra de rascunho (respostas e Portero saem como `draft_pending_approval`) e a validação. `service.ts` tem `runAi`: lock `FOR UPDATE` em `ai_budget`, minimização, chamada ao provedor e gravação de `ai_run` na mesma transação.
+- Implementado (decision support, M53): `runDecisionSupport` com gate `AI_DECISION_SUPPORT_ENABLED` (desligado por padrão), orçamento próprio por `fraud_risk_daily_token_limit`, timeout com `Promise.race` (padrão 8000 ms, máximo 30000 ms), parser de saída estrito e ledger `ai_run` para cada execução que chega ao provedor, inclusive falhas. Não há rota HTTP para esse modo.
 - Implementado: `POST /v1/ai/ask` (papéis `admin_ph` e `presidente_consejo`; sem provedor configurado responde 503 `aiNotConfigured`) e `GET /v1/ai/usage` (`admin_ph`). Registro em `apps/api/src/app.ts`.
 - Implementado: tabelas `ai_budget`, `ai_run` e `ai_tool_call`, com RLS `FORCE` e migração `apps/api/db/migrations/0071_m19_ai.sql`. Gatilho append-only (T-13) em `ai_run` e `ai_tool_call`. O app role não tem `UPDATE` nem `DELETE` nessas tabelas.
 - Desvios da seção 5 na PR 1: `ai_run` tem `prompt_tokens` e `completion_tokens` (sem `country_code`, `provider_key`, `thread_id`, `cost_minor`); `status` aceita só `completed` ou `failed`, e uma recusa por orçamento não gera linha. Não existem `ai_run_event`, `ai_source_ref`, `ai_suggestion`, `ai_provider`, `jurisdiction_rule` nem `channel_consent`. Motivo: escopo da PR 1 (provedor, ledger e orçamento).
@@ -298,6 +301,8 @@ Evidência (verificada em `apps/api`, branch `claude/m19-ia-pr1`, PR 1):
 - Nenhum publicador de evento de domínio de M19 (ADR-020 segue `proposed`).
 - Contratos e web: nenhuma tela de inbox ou de IA em `apps/web/src/`; nenhum schema de IA em `packages/contracts/src/`.
 - Integração WhatsApp (Baileys): nenhum código em `apps/api/src/integrations/whatsapp/`.
+
+Decision support (M53, mesmo branch): `apps/api/src/modules/ai/decision-support.ts` (parser e validação puros, `parseDecisionSupportOutput`) e `service.ts` (`runDecisionSupport`). `ai-rules.ts` acrescenta a finalidade `fraud_risk_assessment` (fora de `POST /v1/ai/ask`). Testes: `decision-support.test.ts` (27 testes puros) e `decision-support-rls.test.ts` (18 testes; 4 sem banco: gate, provedor ausente e validação).
 
 Estado de evidência: `parcial` (PR 1). Testes da PR 1: `apps/api/src/modules/ai/ai-rules.test.ts` (regras puras, 19 testes), `ai-rls.test.ts` (Postgres: orçamento ausente e esgotado, tokens gravados, PII fora do payload, isolamento entre copropiedades, append-only e corrida de orçamento; 9 testes) e `ai-http.test.ts` (matriz de papéis e códigos HTTP; 19 testes).
 

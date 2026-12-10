@@ -3,8 +3,22 @@
 import { Role, type RoleId } from "../../auth/roles.ts";
 import { LLM_MODELS, type LlmModelId } from "../../integrations/ai/models.ts";
 
-export const AI_PURPOSES = ["reply", "classify", "summarize", "portero"] as const;
+export const AI_PURPOSES = ["reply", "classify", "summarize", "portero", "fraud_risk_assessment"] as const;
 export type AiPurpose = (typeof AI_PURPOSES)[number];
+
+/** Purpose of the M53 anti-fraud decision support (structured output, no tools). Has its own budget column. */
+export const FRAUD_RISK_PURPOSE = "fraud_risk_assessment" as const;
+
+/** Purposes reachable through POST /v1/ai/ask. The fraud purpose is reached only through runDecisionSupport. */
+export const ASK_PURPOSES = AI_PURPOSES.filter((p): p is Exclude<AiPurpose, typeof FRAUD_RISK_PURPOSE> => p !== FRAUD_RISK_PURPOSE);
+export type AskPurpose = (typeof ASK_PURPOSES)[number];
+
+/**
+ * Which ai_budget column and which ai_run rows a budget counts. "ask" is the general budget (daily_token_limit, every
+ * purpose except fraud_risk_assessment). "fraud_risk" is the decision-support budget (fraud_risk_daily_token_limit,
+ * only fraud_risk_assessment rows). The two budgets never share tokens.
+ */
+export type BudgetScope = "ask" | "fraud_risk";
 
 // Who may ask the assistant (PR 1 scope). Usage metadata is admin only.
 export const AI_ASK_ROLES: readonly RoleId[] = [Role.ADMIN_PH, Role.PRESIDENTE_CONSEJO];
@@ -22,6 +36,7 @@ export const DEFAULT_MODEL_BY_PURPOSE: Record<AiPurpose, LlmModelId> = {
   classify: LLM_MODELS.haiku,
   summarize: LLM_MODELS.sonnet,
   portero: LLM_MODELS.haiku,
+  fraud_risk_assessment: LLM_MODELS.haiku,
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -141,7 +156,8 @@ export function minimizePii(input: string): MinimizeResult {
 export type AskResultStatus = "draft_pending_approval" | "completed";
 
 export function resultStatusFor(purpose: AiPurpose): AskResultStatus {
-  // Replies and portero output are addressed to people, so they are drafts. Classify and summarize stay internal.
+  // Replies and portero output are addressed to people, so they are drafts. Classify, summarize and fraud risk stay
+  // internal (the fraud result is structured data for the caller, never text for a person).
   return purpose === "reply" || purpose === "portero" ? "draft_pending_approval" : "completed";
 }
 
@@ -149,18 +165,18 @@ export function resultStatusFor(purpose: AiPurpose): AskResultStatus {
 // Request validation for POST /v1/ai/ask.
 // ---------------------------------------------------------------------------------------------------------------------
 
-export type AskInput = { purpose: AiPurpose; question: string };
+export type AskInput = { purpose: AskPurpose; question: string };
 export type AskInputError = "invalidBody" | "invalidPurpose" | "invalidQuestion";
 
 export function validateAskInput(body: unknown): { ok: true; value: AskInput } | { ok: false; error: AskInputError } {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return { ok: false, error: "invalidBody" };
   const raw = body as Record<string, unknown>;
   const purpose = raw.purpose === undefined ? "reply" : raw.purpose;
-  if (typeof purpose !== "string" || !(AI_PURPOSES as readonly string[]).includes(purpose)) {
+  if (typeof purpose !== "string" || !(ASK_PURPOSES as readonly string[]).includes(purpose)) {
     return { ok: false, error: "invalidPurpose" };
   }
   if (typeof raw.question !== "string") return { ok: false, error: "invalidQuestion" };
   const question = raw.question.trim();
   if (question.length === 0 || question.length > MAX_QUESTION_LENGTH) return { ok: false, error: "invalidQuestion" };
-  return { ok: true, value: { purpose: purpose as AiPurpose, question } };
+  return { ok: true, value: { purpose: purpose as AskPurpose, question } };
 }

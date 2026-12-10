@@ -1207,10 +1207,16 @@ export const aiBudget = pgTable(
   {
     copropertyId: uuid("coproperty_id").primaryKey(),
     dailyTokenLimit: integer("daily_token_limit"),
+    // Own budget of the fraud_risk_assessment purpose (M19 decision support). NULL means no such calls (fail closed).
+    fraudRiskDailyTokenLimit: integer("fraud_risk_daily_token_limit"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     check("ai_budget_limit_check", sql`${t.dailyTokenLimit} is null or ${t.dailyTokenLimit} >= 0`),
+    check(
+      "ai_budget_fraud_risk_limit_check",
+      sql`${t.fraudRiskDailyTokenLimit} is null or ${t.fraudRiskDailyTokenLimit} >= 0`,
+    ),
     copropertyIsolation("ai_budget_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -1232,7 +1238,10 @@ export const aiRun = pgTable(
   (t) => [
     unique("ai_run_coproperty_id_unique").on(t.copropertyId, t.id),
     index("ai_run_coproperty_created_idx").on(t.copropertyId, t.createdAt),
-    check("ai_run_purpose_check", sql`${t.purpose} in ('reply', 'classify', 'summarize', 'portero')`),
+    check(
+      "ai_run_purpose_check",
+      sql`${t.purpose} in ('reply', 'classify', 'summarize', 'portero', 'fraud_risk_assessment')`,
+    ),
     check("ai_run_status_check", sql`${t.status} in ('completed', 'failed')`),
     check("ai_run_tokens_check", sql`${t.promptTokens} >= 0 and ${t.completionTokens} >= 0`),
     copropertyIsolation("ai_run_tenant_isolation", t.copropertyId),
