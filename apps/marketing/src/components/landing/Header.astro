@@ -12,9 +12,9 @@ interface Props {
 const { nav, entrar, cadastro } = Astro.props;
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-const linkClass = `hdr-fg inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground ${focusRing}`;
+const linkClass = `hdr-fg inline-flex min-h-11 items-center whitespace-nowrap rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground ${focusRing}`;
 const mobileLinkClass = `flex min-h-11 items-center rounded-md px-3 text-base font-medium text-foreground hover:bg-accent ${focusRing}`;
-const themeBtn = `hdr-fg min-h-8 rounded px-2 text-xs font-medium text-muted-foreground aria-pressed:bg-accent aria-pressed:text-foreground ${focusRing}`;
+const themeBtn = `hdr-fg min-h-8 whitespace-nowrap rounded px-2 text-xs font-medium text-muted-foreground aria-pressed:bg-accent aria-pressed:text-foreground ${focusRing}`;
 const brandClass = `hdr-fg inline-flex min-h-11 items-center gap-2 rounded-md font-display text-lg font-bold text-primary ${focusRing}`;
 ---
 
@@ -25,14 +25,14 @@ const brandClass = `hdr-fg inline-flex min-h-11 items-center gap-2 rounded-md fo
       GestiaPH
     </a>
 
-    <nav aria-label="Principal" class="hidden lg:block">
+    <nav aria-label="Principal" class="hidden xl:block">
       <ul class="flex items-center gap-1">
         {nav.map((n) => <li><a class={linkClass} href={n.href}>{n.label}</a></li>)}
       </ul>
     </nav>
 
     <div class="flex items-center gap-2">
-      <div role="group" aria-label="Tema" class="hidden items-center gap-0.5 rounded-md border border-border p-0.5 md:flex">
+      <div role="group" aria-label="Tema" class="hidden items-center gap-0.5 rounded-md border border-border p-0.5 xl:flex">
         <button type="button" class={themeBtn} data-theme-set="system" aria-pressed="true">Sistema</button>
         <button type="button" class={themeBtn} data-theme-set="light" aria-pressed="false">Claro</button>
         <button type="button" class={themeBtn} data-theme-set="dark" aria-pressed="false">Oscuro</button>
@@ -41,7 +41,7 @@ const brandClass = `hdr-fg inline-flex min-h-11 items-center gap-2 rounded-md fo
       <a class={cn(buttonVariants({ variant: "default" }), "hidden h-11 sm:inline-flex sm:h-9")} href={cadastro}>Crear cuenta</a>
       <button
         type="button"
-        class={cn(buttonVariants({ variant: "ghost", size: "icon" }), "hdr-fg size-11 lg:hidden")}
+        class={cn(buttonVariants({ variant: "ghost", size: "icon" }), "hdr-fg size-11 xl:hidden")}
         aria-expanded="false"
         aria-controls="menu-movil"
         aria-label="Abrir menú"
@@ -53,7 +53,7 @@ const brandClass = `hdr-fg inline-flex min-h-11 items-center gap-2 rounded-md fo
     </div>
   </div>
 
-  <nav id="menu-movil" class="border-t border-border bg-background lg:hidden" aria-label="Principal, móvil" hidden>
+  <nav id="menu-movil" class="border-t border-border bg-background xl:hidden" aria-label="Principal, móvil" hidden>
     <div class="mx-auto w-full max-w-6xl px-5 py-4 sm:px-8">
       <ul class="grid gap-1">
         {nav.map((n) => <li><a class={mobileLinkClass} href={n.href}>{n.label}</a></li>)}
@@ -76,6 +76,12 @@ const brandClass = `hdr-fg inline-flex min-h-11 items-center gap-2 rounded-md fo
 
   header[data-solid="false"] .hdr-fg {
     color: #e2e8f0;
+  }
+
+  /* Pressed theme choice over the dark hero: a light tint with white text, readable in both themes. */
+  header[data-solid="false"] [data-theme-set][aria-pressed="true"] {
+    background-color: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
   }
 
   header[data-solid="false"] .hdr-fg:hover {
@@ -109,7 +115,7 @@ const brandClass = `hdr-fg inline-flex min-h-11 items-center gap-2 rounded-md fo
     if (!toggle || !menu) return;
     const openIcon = toggle.querySelector("[data-icon-open]");
     const closeIcon = toggle.querySelector("[data-icon-close]");
-    const desktop = matchMedia("(min-width: 1024px)");
+    const desktop = matchMedia("(min-width: 1280px)");
 
     const setOpen = (open) => {
       toggle.setAttribute("aria-expanded", String(open));
