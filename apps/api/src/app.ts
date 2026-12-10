@@ -4,6 +4,7 @@ import { authMacro } from "./auth/session.ts";
 import { DEV_NODE_ENVS, env } from "./env.ts";
 import { openapi } from "@elysiajs/openapi";
 import { createReadinessBody } from "./health.ts";
+import { redactForLog } from "./observability/redact.ts";
 import { db } from "./db/client.ts";
 import { sql } from "drizzle-orm";
 import {
@@ -222,7 +223,7 @@ export function createApp() {
     .use(authMacro)
     .onError({ as: "global" }, ({ code, error, request }) => {
       if (CLIENT_ERROR_CODES[code] === true) return;
-      console.error(`[api] ${request.method} ${new URL(request.url).pathname} failed:`, error);
+      console.error(`[api] ${request.method} ${new URL(request.url).pathname} failed:`, redactForLog(error));
       return Response.json(
         { error: "internal", message: "Ocurrió un error interno. Intenta de nuevo más tarde." },
         { status: 500 },
