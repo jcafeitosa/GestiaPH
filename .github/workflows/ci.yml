@@ -46,6 +46,27 @@ jobs:
   api:
     name: API tests
     runs-on: ubuntu-latest
+    # Tenant routes run inside a request transaction (runInRequestTx), so the suite needs Postgres.
+    # Superuser here (as before the owner role): RLS-specific checks run as the owner in the Tenant RLS job.
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgres://gestiaph:gestiaph-ci-ephemeral@127.0.0.1:5432/gestiaph
+      TEST_DATABASE_URL: postgres://gestiaph:gestiaph-ci-ephemeral@127.0.0.1:5432/gestiaph
+    services:
+      postgres:
+        image: postgres:19
+        # Throwaway password for this job's own service container; not a secret.
+        env:
+          POSTGRES_USER: gestiaph
+          POSTGRES_PASSWORD: gestiaph-ci-ephemeral
+          POSTGRES_DB: gestiaph
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gestiaph -d gestiaph"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
 
@@ -61,6 +82,10 @@ jobs:
 
       - name: Typecheck API
         run: bun run --cwd apps/api typecheck
+
+      - name: Apply migrations
+        working-directory: apps/api
+        run: bun run db:migrate
 
       - name: Test API
         working-directory: apps/api
