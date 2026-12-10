@@ -28,10 +28,10 @@ Fora do escopo: gravação contínua em nuvem; reconhecimento facial (exige G-DP
 | PR | Conteúdo | Depende de |
 | --- | --- | --- |
 | P0 | Esta proposta (ADR-031 e M71) | — |
-| P1 | Migração 0048: dispositivo de borda, certificado, eventos, `processed_event`; RLS FORCE; testes cross-tenant | G-TENANT |
-| P2 | Migração 0045: tabela de câmeras (o contrato de `camera-rules.ts` segue; sem URL RTSP na nuvem) | P1 |
+| P1 | Migração 0048: dispositivo de borda, tabela de câmeras, eventos; RLS FORCE; contrato gp.edge.event.v1; enrolamento zero-touch (1.2); testes cross-tenant | G-TENANT |
+| P2 | Descoberta ONVIF e configuração automática do Frigate e MediaMTX (1.2) | P1, P4 |
 | P3 | API de enrolamento e ingestão de eventos → incidente M21 com snapshot | P1 |
-| P4 | Ambiente local Frigate + MediaMTX no compose, com streams de exemplo | — |
+| P4 | Stack de teste no compose do OrbStack: Frigate, MediaMTX, agente de borda, câmera RTSP falsa, mesmo projeto, sem duplicação | — |
 | P5 | Sessões de vídeo (MediaMTX, JWT de curta duração) e visualização na portaria | P2, P4 |
 | P6 | Câmera da entrada no intercom (M65) | P5 |
 | P7 | Regras LPR, comando de cancela, fail-safe e auditoria `gate_open_log` | P3 |
@@ -42,6 +42,25 @@ Fora do escopo: gravação contínua em nuvem; reconhecimento facial (exige G-DP
 | P12 | Agente de borda: OTA assinado, heartbeat, rollback (cada um com seu PR) | P1 |
 
 Cada PR passa por typecheck, testes, `docs:check`, `db:check-journal` e scanners (CodeQL/Semgrep) antes do merge.
+
+### 1.2 Enrolamento automático (zero-touch) e ambiente de teste
+
+Requisito de Julio (2026-12-10): a plataforma deve detectar o servidor de borda na rede e configurar-se sozinha. O servidor de borda é uma máquina local com contêineres Docker.
+
+Fluxo de enrolamento:
+
+1. **Anúncio.** Ao subir, o agente de borda anuncia-se na LAN por mDNS/Bonjour (para a UI de portaria) e faz chamada de saída à nuvem com o `device_id` e a versão. A chamada de saída segue pelo túnel da seção 3.
+2. **Pareamento.** A borda mostra um código de pareamento e um QR. Um usuário `admin_ph` ou `porteria` confirma na plataforma; a confirmação vincula o dispositivo à copropiedad. Sem confirmação, o dispositivo fica `pending` e não recebe nada.
+3. **Credenciais.** Após confirmação, a nuvem emite o certificado de cliente mTLS (com `coproperty_id` no subject) e as credenciais MQTT por tópico. A chave privada é gerada na borda e nunca sai dela.
+4. **Descoberta de câmeras.** O agente faz descoberta ONVIF (WS-Discovery) na LAN e propõe câmeras. A confirmação de cada câmera é feita pelo `admin_ph`. A credencial RTSP fica só na borda.
+5. **Configuração automática.** Com câmeras confirmadas, o agente gera a configuração do Frigate e do MediaMTX e reinicia os serviços afetados.
+6. **Saúde.** Heartbeat (seção 5.2) e painel de dispositivo (P11).
+
+Ambiente de teste (P4 e fluxo ponta a ponta):
+
+- Stack completa no `docker compose` do projeto (nome de projeto `gestiaph`, sem contêineres duplicados): `frigate`, `mediamtx`, `edge-agent`, uma câmera RTSP falsa com stream de exemplo, broker MQTT e a API.
+- Execução local no OrbStack, no Mac de Julio. Acesso ao dispositivo pela mesma abordagem da thread do LiveKit/OrbStack, ou por `connect_device` quando for preciso.
+- Critério de aceite: do boot da stack até a primeira câmera visível no painel e o primeiro evento virando incidente, sem edição manual de arquivo.
 
 ## 2. Atores e permissões
 
@@ -167,6 +186,7 @@ Erro de isolamento responde 403 sem revelar a existência do recurso em outra co
 - D-3 (CEO): base legal de visualização de áreas comuns e retenção, marcadas RESOLVIDO-PROVISÓRIO (decisão de 2026-12-10).
 - D-4 (CEO): regra de cancela por cadastro ativo, sem adimplência (decidido em 2026-12-10).
 - D-6 (CEO): o papel `vigilancia` do M21 passa a ser criado para ler câmeras de segurança (P5).
+- D-7 (CEO): migração 0048 agrupa tabela de câmeras e registro de borda; 0045 fica sem uso; uma migração extra, se houver, usa 0050 (realocação de 2026-12-10).
 - D-5 (CEO): tabela `camera` do migration 0045 passa ao módulo M71; LiveKit thread ajusta.
 
 ## 11. Entregas da fase de proposta
