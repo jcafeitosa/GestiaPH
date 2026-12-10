@@ -45,7 +45,12 @@ owner: CTO
 | 0066 | 1798002900000 | M11 work_task: colunas, GRANT INSERT e índice único parcial (thread F2) | reservado |
 | 0067 | 1798003000000 | M3 visits, visit_events, códigos de uso único, GRANT visitor_log (thread F2) | reservado |
 | 0068 | 1798003100000 | M4 parcel completo e tabelas auxiliares (thread F2) | reservado |
-| 0069 | 1798003200000 | próximo livre | — |
+| 0069 | 1798003200000 | M6 comunicações | F6 |
+| 0070 | 1798003300000 | M18 mudanças e censo | F6 |
+| 0071 | 1798003400000 | M19 IA e canais | F6 |
+| 0072 | 1798003500000 | papel `gestiaph_relay` + policy cross-tenant do relay do outbox | F4 |
+| 0073 | 1798003600000 | unificação de `platform_outbox_event` (seq, published_at) | F4 |
+| 0074 | 1798003700000 | próximo livre | — |
 
 Ordem de merge: 0052 (#189) primeiro, depois 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065, 0066, 0067 e 0068, cada um só depois do anterior estar na `main`. Quem merge primeiro leva o número; as demais rebaseiam e regeneram o snapshot.
 
