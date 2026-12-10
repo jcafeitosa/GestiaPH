@@ -4,11 +4,12 @@
 import { eq } from "drizzle-orm";
 import { auth } from "../auth/auth.ts";
 import { db } from "./client.ts";
-import { coproperties, managementCompanies, memberships, user } from "./schema.ts";
+import { coproperties, managementCompanies, memberships, platformRoleGrants, user } from "./schema.ts";
 import { seedApprovalFixtures } from "../modules/governance/store.ts";
 import { seedOperationsFixtures } from "../modules/operations/store.ts";
 import { DEV_COPROPERTY_A } from "../tenant/dev-store.ts";
 import { DEV_NODE_ENVS, env } from "../env.ts";
+import { enterOwnerTenantScope } from "../tenant/rls.ts";
 
 if (DEV_NODE_ENVS[env.NODE_ENV] !== true) {
   throw new Error(`seed.ts solo corre con NODE_ENV=development o test (actual: ${env.NODE_ENV})`);
@@ -25,9 +26,9 @@ const MC_ID = "11111111-1111-4111-8111-111111111111";
 const CO_A = "22222222-2222-4222-8222-222222222222";
 const CO_B = "33333333-3333-4333-8333-333333333333";
 
-async function ensureUser(email: string, name: string): Promise<string> {
+async function ensureUser(email: string, name: string, pass: string = password): Promise<string> {
   const [existing] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
-  const id = existing?.id ?? (await auth.api.signUpEmail({ body: { email, password, name } })).user.id;
+  const id = existing?.id ?? (await auth.api.signUpEmail({ body: { email, password: pass, name } })).user.id;
   // Dev seed only: sign-up leaves the account unverified (RN-7 / D-3); the seed verifies its own users.
   await db.update(user).set({ emailVerified: true }).where(eq(user.id, id));
   return id;
@@ -49,13 +50,37 @@ await db
 const userA = await ensureUser("dev-a@gestiaph.local", "Dev A");
 const userB = await ensureUser("dev-b@gestiaph.local", "Dev B");
 
-await db
-  .insert(memberships)
-  .values([
-    { userId: userA, copropertyId: CO_A, managementCompanyId: MC_ID, roles: ["copropietario"] },
-    { userId: userB, copropertyId: CO_B, managementCompanyId: MC_ID, roles: ["copropietario"] },
-  ])
-  .onConflictDoNothing();
+// memberships is forced under RLS (migration 0020): each insert runs inside its own coproperty scope.
+for (const row of [
+  { userId: userA, copropertyId: CO_A, managementCompanyId: MC_ID, roles: ["copropietario"] },
+  { userId: userB, copropertyId: CO_B, managementCompanyId: MC_ID, roles: ["copropietario"] },
+]) {
+  await db.transaction(async (tx) => {
+    await enterOwnerTenantScope(tx, row.copropertyId);
+    await tx.insert(memberships).values(row).onConflictDoNothing();
+  });
+}
+// Owner (super usuario) opcional: SEED_OWNER_EMAIL + SEED_OWNER_PASSWORD (>= 12 chars) lidos do .env local.
+// Recebe o grant global platform_operator e papel admin_ph na copropiedad A. Nunca registrar a senha em git.
+const ownerEmail = process.env.SEED_OWNER_EMAIL;
+const ownerPassword = process.env.SEED_OWNER_PASSWORD;
+if (ownerEmail || ownerPassword) {
+  if (!ownerEmail || !ownerPassword || ownerPassword.length < 12) {
+    throw new Error("SEED_OWNER_EMAIL and SEED_OWNER_PASSWORD (>= 12 chars) must be set together");
+  }
+  const ownerId = await ensureUser(ownerEmail, process.env.SEED_OWNER_NAME ?? "Owner", ownerPassword);
+  await db
+    .insert(platformRoleGrants)
+    .values({ userId: ownerId, role: "platform_operator" })
+    .onConflictDoNothing();
+  await db.transaction(async (tx) => {
+    await enterOwnerTenantScope(tx, CO_A);
+    await tx
+      .insert(memberships)
+      .values({ userId: ownerId, copropertyId: CO_A, managementCompanyId: MC_ID, roles: ["admin_ph"] })
+      .onConflictDoNothing();
+  });
+}
 await db.transaction((tx) => seedOperationsFixtures(tx, DEV_COPROPERTY_A));
 await db.transaction((tx) => seedApprovalFixtures(tx, DEV_COPROPERTY_A));
 

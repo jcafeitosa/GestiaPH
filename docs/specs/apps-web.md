@@ -4,7 +4,7 @@ Status: `parcial`. Siete páginas de operación y consejo con rutas reales, cons
 Gates:
 - G-COUNCIL-SHELL: doc cumplido. Bloquea GA UI `/consejo`. Implementación: parcial (rutas y tablero existen; datos fixture).
 - G-LEGAL-MKT: abierto o en progreso (tablas divergentes). Aplica a copy público; la web no tiene copy legal aprobado. Ver `apps-marketing.md`.
-- G-TENANT: abierto. La web envía `X-Dev-User-Id`/`X-Coproperty-Id` (sólo dev).
+- G-TENANT: parcial. Login Better Auth en UI y `/api/auth/` en nginx; cabeceras dev (`X-Dev-User-Id`, `X-Coproperty-Id`) sólo con `DEV_AUTH_BYPASS`.
 - G-OPS: en progreso. Afecta la ruta `/porteria` (runbook P1 portería).
 - G-SAC-TIER: en progreso. Ruta de SAC no existe en web (sólo API).
 - Fuente: `docs/programa/critico-consolidado.md` (tabla 2026-12-09).
@@ -12,21 +12,21 @@ Gates:
 Fuentes:
 - [catálogo de módulos](../programa/catalogo-modulos.md) (M14, M32, M33, M35, M36, M44)
 - [personas consejo RBAC](../product/personas-consejo-roles-rbac.md) (referencia)
-- ADR-009 sesión de desarrollo: referencia citada en `apps/web/src/api/dev-session.ts:1`; el archivo `ADR-009-dev-session.md` no existe. El ADR que sí existe es [ADR-009-astro-public-saas-spa.md](../architecture/adr/ADR-009-astro-public-saas-spa.md).
+- ADR-009 (SPA y contrato UTM): [ADR-009-astro-public-saas-spa.md](../architecture/adr/ADR-009-astro-public-saas-spa.md). Login y sesión: [ADR-025](../architecture/adr/ADR-025-better-auth-ponta-a-ponta.md).
 
 ## Escopo
 Entra: SPA React + Vite en `apps/web/src/` (`App.tsx`, `main.tsx`, `pages/`, `api/`, `components/DevSessionPanel.tsx`, `locales/es-CO.ts`), servido por nginx (`apps/web/nginx.conf`).
 
-No entra: sitio público (`apps/marketing`), lógica de negocio (API), login real (no existe).
+No entra: sitio público (`apps/marketing`) y lógica de negocio (API). Login y registro están en alcance (ADR-025); recuperación de contraseña no.
 
 Público: "Shell DB-D" (consejo) y operación administrativa/portería según el catálogo (M14, M33, M35, M36, M44). Sin código de público P-XXX.
 
 ## Atores e permissões
-Ninguna capacidad de login en la UI: `apps/web/src/auth/client.ts:5-7` exporta `authClient`, `useSession`, `signIn`, `signUp`, `signOut`, pero ningún componente los usa (grep en `apps/web/src`: sólo la definición).
+Login real: `LoginPage` y `SignUpPage` (`features/auth/pages/`) llaman `authClient.signIn.email` y `authClient.signUp.email`. `AuthGate` (`auth/AuthGate.tsx:34`) y `SidebarAccount` usan `authClient.useSession`/`signOut`. Recuperación de contraseña no existe en UI.
 
-Identidad real en uso: `DEFAULT_DEV_USER` `00000000-0000-4000-8000-000000000003` y `DEFAULT_DEV_COPROPERTY` `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa` (`apps/web/src/api/dev-session.ts:5-8`), editables en `DevSessionPanel` (`components/DevSessionPanel.tsx:9-49`) y guardados en `localStorage` (`dev-session.ts:21-32`). Cabeceras `X-Dev-User-Id` y `X-Coproperty-Id` en cada llamada (`dev-session.ts:26-32`, `api/client.ts:4`).
+Identidad de desarrollo, sólo con `DEV_AUTH_BYPASS` (`auth/dev-auth.ts:6`): `DEFAULT_DEV_USER` `00000000-0000-4000-8000-000000000003` y `DEFAULT_DEV_COPROPERTY` `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa` (`apps/web/src/api/dev-session.ts:5-8`), editables en `DevSessionPanel` (`components/DevSessionPanel.tsx:9-49`) y guardados en `localStorage` (`dev-session.ts:21-32`). `devAuthHeaders` devuelve `{}` sin bypass (`dev-session.ts:18`).
 
-RBAC en UI: no hay guardas de ruta; la UI depende de que la API devuelva 403 (mensaje en `locales/es-CO.ts` `consejo.error`).
+RBAC en UI: `AuthGate` (`auth/AuthGate.tsx:17-29`) exige sesión y envuelve las rutas (`App.tsx:45-53`). La autorización por rol sigue en la API, que responde 403 (mensaje en `locales/es-CO.ts` `consejo.error`).
 
 ## Capacidades (numeradas, testables)
 1. Navegación principal con 4 enlaces: Inicio, Consejo, Administración, Portería (`App.tsx:13-54`, copy en `locales/es-CO.ts:3-9`).
@@ -72,50 +72,50 @@ Contratos: `@gestiaph/contracts/{council,finance,governance,operations,reservati
 ## Integrações e eventos
 - Proxy de desarrollo (`vite.config.ts:8-11`): `/v1` y `/api/auth` a `127.0.0.1:3000`.
 - Producción (nginx): `location /v1/` → `http://api:3000/v1/` (`nginx.conf:12-17`).
-- Producción (nginx): `location /auth/` → `http://api:3000/auth/` (`nginx.conf:19-24`). **Inconsistencia**: la API monta Better Auth en `/api/auth/*` (`apps/api/src/app.ts:177`). Ninguna ruta llega a Better Auth desde nginx.
+- Producción (nginx): `location /api/auth/` → `http://api:3000/api/auth/` (`nginx.conf:29-30`). Corregido en WEB-1.
 - Sin eventos ni websockets.
 
 ## Estado real no repo (evidência)
-- Rutas: `apps/web/src/App.tsx:56-72` (9 rutas: `/`, `/consejo`, `/consejo/aprobaciones`, `/consejo/calendario`, `/consejo/finanzas`, `/admin`, `/admin/reservas`, `/admin/tareas`, `/porteria`).
-- Páginas: `apps/web/src/pages/` (9 archivos `*Page.tsx`).
+- Rutas: 25 `path:` declarados en `apps/web/src/features/*/routes.ts` (admin, auth, consejo, directorio, inicio, plataforma, porteria, proveedor, residente). `apps/web/src/App.tsx` las monta: `:35` (`route.path`), `:59` (`<Route>` por feature), `:61` (`*` → `NotFoundPage`).
+- Páginas: `apps/web/src/features/*/pages/` (25 archivos `.tsx`). `apps/web/src/pages/` no existe.
 - Locales: `apps/web/src/locales/es-CO.ts` (único idioma; copy en es-CO, sin revisión legal).
 - Build: `apps/web/Dockerfile` (multi-stage: `oven/bun:alpine` → build Vite → `nginx:alpine`; copia `nginx.conf` y `public/health`; `EXPOSE 80`; healthcheck wget `/health`).
 - `apps/web/vite.config.ts:4-16`: puerto 5173, `outDir dist`.
 - Tests: ninguno en `apps/web` (grep `*.test.*` vacío).
-- Login: `auth/client.ts` existe, sin uso (ver Atores).
+- Login: `auth/client.ts` usado por `LoginPage`, `SignUpPage`, `AuthGate` y `SidebarAccount`.
 - Copy `home.lead` dice "Slice E1 — P0/P1 auditoría (dev fixtures)" (`locales/es-CO.ts:12`): el texto declara que son fixtures.
 
 Problemas observados:
-1. nginx `/auth/` no coincide con `/api/auth` (ver Integrações). Login futuro no funcionará detrás de nginx.
-2. `DevSessionPanel` se monta en `AdminPage.tsx:38`, `AdminReservasPage.tsx:34`, `AdminTareasPage.tsx` y en consejo. En producción, las cabeceras dev se envían igual (sin guarda por entorno en el cliente); la API decide si las acepta.
+1. Resuelto: nginx enruta `/api/auth/` (`nginx.conf:29`).
+2. `DevSessionPanel` se monta en `AppShell.tsx:128` y en páginas de admin, consejo y portería. Devuelve `null` sin `DEV_AUTH_BYPASS` (`components/DevSessionPanel.tsx:22`), y `devAuthHeaders` no envía cabeceras dev (`api/dev-session.ts:18`).
 3. `apps/web/src/api/client.ts:4-9` ignora errores no-JSON (`res.json().catch`) y devuelve `res.statusText`; no distingue 401/403 en la UI.
 4. Copy del consejo: "Cargando resumen…", "No pudimos cargar el tablero…" (`locales/es-CO.ts:26-27`). Copy operativo, no marketing.
 
 ## Critérios de aceite para desenvolvimento
-1. `nginx.conf` enruta `/api/auth/` a la API (test de integración con `docker compose up`): antes de cualquier login en UI.
+1. Cumplido: `nginx.conf:29-30` enruta `/api/auth/` a la API. Falta prueba de integración con `docker compose up`.
 2. Cada ruta de `App.tsx` renderiza con datos de la API mock y muestra el error de `es-CO` cuando la API responde 403.
 3. Respuestas inválidas de la API (schema incorrecto) fallan con error visible: `parse` lanza y la página muestra `error`.
-4. Sin `GESTIAPH_E0_DEV_AUTH` en producción, la UI no debe mostrar `DevSessionPanel` (criterio para cerrar G-TENANT en web).
+4. Sin `DEV_AUTH_BYPASS` (build sin `VITE_GESTIAPH_DEV_AUTH=1`), `DevSessionPanel` no se renderiza (`components/DevSessionPanel.tsx:22`). Cumplido en código; verificar en build de producción.
 5. Build `bun run --cwd apps/web build` produce `dist/index.html` sin errores de tipos.
 
 ## Riscos e dependências (máx 5)
-1. Sin login en UI: no hay forma de usar la app en producción sin dev headers.
+1. Login cubre sólo email y contraseña; sin recuperación de contraseña en UI (la ruta `/restablecer` del ADR-025 no existe en la web).
 2. Dependencia de fixtures de la API: datos de demo, no reales.
-3. Inconsistencia nginx/Better Auth (riesgo de regresión al activar login).
+3. Riesgo: `/api/auth/` sin prueba de integración; una regresión en nginx pasaría sin aviso.
 4. Copy del consejo y de portería sin revisión legal (G-LEGAL-MKT aplica a marketing; G-OPS para portería).
 5. Sin tests en la web: regresiones de navegación no detectadas por CI (`ci.yml` no ejecuta `apps/web`).
 
 ## Fora de escopo nesta fase
-- Login, registro y recuperación de contraseña en UI.
+- Recuperación de contraseña en UI (ADR-025).
 - Rutas de M1, M3 completo, M5 completo, M6, M8, M9 (pago), M22, M33 (SAC) en UI.
 - Sitio público y copy de marketing (`apps/marketing`).
 - PWA, app nativa, offline.
 - Cambio de estado de tareas desde UI (PATCH existe en API).
 
 ## Backlog (IDs `<ID>-<n>`, entregable, épica E0–E6, dependencia de gate)
-- WEB-1: Corregir `nginx.conf` para `/api/auth/` (y retirar `/auth/`). E0. G-TENANT.
-- WEB-2: Pantalla de login con `authClient.signIn` y guarda de rutas por sesión. E1. G-TENANT.
-- WEB-3: Ocultar `DevSessionPanel` cuando la build es de producción. E0. G-TENANT.
+- WEB-1: Cumplido. nginx enruta `/api/auth/` y `/auth/` fue retirado. E0. G-TENANT.
+- WEB-2: Cumplido en login, registro y guarda de sesión (`LoginPage`, `SignUpPage`, `AuthGate`). Pendiente: recuperación de contraseña. E1. G-TENANT.
+- WEB-3: Cumplido en código: `DevSessionPanel` sólo se renderiza con `DEV_AUTH_BYPASS`. E0. G-TENANT.
 - WEB-4: Mostrar 401/403 distintos y acción de cambio de copropiedad. E1. G-COUNCIL-SHELL.
 - WEB-5: Cambio de estado de tareas (PATCH) en `/admin/tareas`. E1. G-OPS.
 - WEB-6: Ruta `/consejo/obligaciones` y calendario conectados a M44 real. E5. G-OBLIGATIONS-CAL.

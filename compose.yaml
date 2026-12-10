@@ -32,9 +32,10 @@ services:
       - ./infra/mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - ./infra/mqtt/secrets/passwd:/mosquitto/config/passwd:ro
       - ./infra/mqtt/secrets/acl:/mosquitto/config/acl:ro
+      - ./infra/mqtt/secrets/tls:/mosquitto/config/tls:ro
       - mqtt-data:/mosquitto/data
     ports:
-      - "127.0.0.1:1883:1883"
+      - "127.0.0.1:8883:8883"
     networks: [app]
 
   migrate:
@@ -98,6 +99,22 @@ services:
       - "127.0.0.1:${WEB_PORT:-8080}:80"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/health >/dev/null"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    networks: [app]
+
+  site:
+    build:
+      context: .
+      dockerfile: apps/marketing/Dockerfile
+      args:
+        PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://localhost:4321}
+        PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:8080}
+    ports:
+      - "127.0.0.1:${SITE_PORT:-4321}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null"]
       interval: 30s
       timeout: 3s
       retries: 3
