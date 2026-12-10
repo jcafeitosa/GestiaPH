@@ -39,6 +39,9 @@ export const ROLE_LABEL_ES_CO: Record<RoleId, string> = {
   staff: "Personal",
   residente: "Residente",
   copropietario: "Copropietario",
+  platform_support: "Soporte de plataforma",
+  platform_finance: "Finanzas de plataforma",
+  platform_compliance: "Cumplimiento de plataforma",
 };
 
 /** DB-D / council shell (M14 + M32 + M36). */
