@@ -6,19 +6,7 @@ Jurisdição aplicável: `CO` (implementação atual). Expansão prevista para A
 
 Evidência parcial relacionada: o isolamento por `coproperty_id` existe para `coproperties`, `memberships` e `management_companies` (`apps/api/src/db/schema.ts`; `apps/api/db/migrations/0001_tenant_rls.sql:8-11`). As tabelas `unit`, `person`, `unit_membership`, `coefficient_version`, `coefficient_value`, `coproperty_management` têm RLS desde M1-1; `jurisdiction_rule` não tem RLS (só grant SELECT) (`apps/api/db/migrations/0003_m1_directorio_e0.sql`).
 
-## Bloqueios
-
-| Gate | Estado | Efeito em M1 | Evidência |
-| --- | --- | --- | --- |
-| G-TENANT | `en progreso` na linha de estado; `abierto` na tabela 2026-12-08 | Sem RLS verificado para tabelas de unidad e persona; nenhuma escrita de produção antes do fechamento | `docs/programa/critico-consolidado.md:21` (en progreso) e `:327` (abierto). Conflito em D-1 |
-| G-STAGING | `abierto` | Demo de onboarding (UX-D1, < 10 min) e import de piloto dependem de ambiente de staging | `critico-consolidado.md:26,81,128,328` |
-| G-DOC-E0 | `cumplido` | Documentação E0 disponível; não libera código | `critico-consolidado.md:40` |
-| G-LEGAL-OPS | `abierto` | Cobre expedientes, comparendos e multas a cartera. **Não cobre coeficientes nem quórum.** Regra de coeficiente fica com `[PENDENTE-ASESOR]` (Q-2) | `critico-consolidado.md:43`; `docs/programa/gates/cluster-juridico-privacidade.md:26` |
-| M2 | Spec-only | Autorização por papel e auditoria de acesso a dados de persona dependem de M2 | `docs/specs/modulos/M2-acceso-roles.md` |
-
-Liberação: nenhuma linha de código de directorio de produção antes de G-TENANT fechado e de teste cross-tenant de unidad em CI (T-1). Desenvolvimento com dados sintéticos pode começar após D-1 e D-3 fechadas. O mapa de E0 marca "GO condicionado" por G-TENANT e G-STAGING (`critico-consolidado.md:148,303-304`).
-
-## Escopo
+## 1. Escopo
 
 Entra (escopo completo): cadastro de copropiedad (L2) vinculada à administradora (L1); unidades (apartamento, local, parqueadero, depósito) com código único por copropiedad; copropietarios e residentes como personas vinculadas a unidad; coeficiente de copropiedad por unidad com versões, validação de soma e publicação imutável; onboarding em conjunto com carga inicial (manual e import CSV/Excel atômico); migração de legado de unidades (U48; U36 com M13); export de directorio (rota pendente de D-6).
 
@@ -30,7 +18,19 @@ Público: administradora (`management_company`, admin_ph), directorio lido por c
 
 Épica: E0 (backlog M1-1 a M1-6).
 
-## Atores e permissões
+## 2. Bloqueios
+
+| Gate | Estado | Efeito em M1 | Evidência |
+| --- | --- | --- | --- |
+| G-TENANT | `en progreso` na linha de estado; `abierto` na tabela 2026-12-08 | Sem RLS verificado para tabelas de unidad e persona; nenhuma escrita de produção antes do fechamento | `docs/programa/critico-consolidado.md:21` (en progreso) e `:327` (abierto). Conflito em D-1 |
+| G-STAGING | `abierto` | Demo de onboarding (UX-D1, < 10 min) e import de piloto dependem de ambiente de staging | `critico-consolidado.md:26,81,128,328` |
+| G-DOC-E0 | `cumplido` | Documentação E0 disponível; não libera código | `critico-consolidado.md:40` |
+| G-LEGAL-OPS | `abierto` | Cobre expedientes, comparendos e multas a cartera. **Não cobre coeficientes nem quórum.** Regra de coeficiente fica com `[PENDENTE-ASESOR]` (Q-2) | `critico-consolidado.md:43`; `docs/programa/gates/cluster-juridico-privacidade.md:26` |
+| M2 | Spec-only | Autorização por papel e auditoria de acesso a dados de persona dependem de M2 | `docs/specs/modulos/M2-acceso-roles.md` |
+
+Liberação: nenhuma linha de código de directorio de produção antes de G-TENANT fechado e de teste cross-tenant de unidad em CI (T-1). Desenvolvimento com dados sintéticos pode começar após D-1 e D-3 fechadas. O mapa de E0 marca "GO condicionado" por G-TENANT e G-STAGING (`critico-consolidado.md:148,303-304`).
+
+## 3. Atores e permissões
 
 Legenda: ✔ permitido; ✖ negado (403 `forbiddenRole`, padrão de `apps/api/src/modules/operations/handlers.ts:58-59`); `pendente` = depende de decisão ou de M2.
 
@@ -45,7 +45,7 @@ Legenda: ✔ permitido; ✖ negado (403 `forbiddenRole`, padrão de `apps/api/sr
 
 Papéis existentes em `apps/api/src/auth/roles.ts:6-20` (`director`, `admin_ph`, `accountant`, `presidente_consejo`, `consejero`, `residente`, `copropietario`). Membro de teste `residente` em `apps/api/src/tenant/dev-store.ts:46-50` (fixture).
 
-## Histórias e regras de negócio
+## 4. Histórias e regras de negócio
 
 Histórias em es-CO (padrão M8).
 
@@ -67,7 +67,7 @@ Regras de negócio (todas com `country_code`; valores atuais são `CO`):
 - **RN-7.** Toda escritura de unidad ou coeficiente grava registro de auditoria com `actor_user_id`, `coproperty_id` e versão anterior (dependência M2).
 - **RN-8.** Coeficiente usado em M10 (quórum) é snapshot da versão vigente no momento da convocatoria. Fonte: `docs/specs/modulos/M10-asambleas.md` (M10-4 depende de M1 implementado).
 
-## Modelo de dados
+## 5. Modelo de dados
 
 Todas as tabelas abaixo são **planejadas**; não existem no repo. Toda tabela de copropiedad tem `coproperty_id` e RLS por `app.coproperty_id` (ADR-001; padrão de `apps/api/src/db/schema.ts`). Tabela de vínculo L1 tem `management_company_id`.
 
@@ -87,7 +87,7 @@ Todas as tabelas abaixo são **planejadas**; não existem no repo. Toda tabela d
 
 Evidência de pontos de partida: `reservations.unit_id` é texto livre sem FK (`apps/api/src/modules/operations/handlers.ts:166,182-195`; fixture `apps/api/src/modules/domain/dev-fixtures.ts:227`, valor `"1204"`). Quando M1 existir, o campo precisa virar FK para `unit.id` (migração planejada; decisão de escopo em Q-6; registrado em M1-2).
 
-## API e contratos
+## 6. API e contratos
 
 Rotas **planejadas**. Não existem em `apps/api/src/app.ts`; `packages/contracts/src/` não tem schema de unidad ou persona. Cabeçalho `X-Coproperty-Id` obrigatório (`apps/api/src/tenant/guard.ts:17-19`). `country_code` vem da copropiedad no contexto; não é parâmetro livre do cliente.
 
@@ -107,7 +107,7 @@ Export de directorio não tem rota enquanto D-6 estiver `pendente CEO`.
 
 Padrão de erro: `errorResponse(...)` em es-CO (`apps/api/src/tenant/errors.ts`). Import de arquivo usa `Idempotency-Key` header (planejado).
 
-## Integrações e eventos
+## 7. Integrações e eventos
 
 Eventos **planejados**, gravados no outbox na mesma transação (ADR-020, `docs/architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md:19`):
 
@@ -119,7 +119,7 @@ Consumidores planejados: M10 (snapshot de coeficiente), M8 (cargos por unidad), 
 
 Integração com legado (Excel, Siigo, ERP) é parte de M13 e U32/U36; M1 só fornece o formato de import (ver Escopo, Não entra).
 
-## Requisitos não funcionais
+## 8. Requisitos não funcionais
 
 - **Isolamento.** RLS em todas as tabelas de copropiedad; `SET LOCAL app.coproperty_id` antes de qualquer consulta (ADR-001; `apps/api/src/tenant/rls.ts:31-46`). Fail closed sem contexto.
 - **Jurisdição: específico da Colômbia (`CO`).** Regra de coeficiente com soma 100 % e vigencia (Ley 675, fonte da regra em `auditoria-individual-modulos-personas.md:40`); `document_type` com valores colombianos (cédula de ciudadanía, NIT); moeda COP; fuso `America/Bogota`; locale es-CO; autoridade de dados e prazos de retención colombianos (`[PENDENTE-ASESOR]`, Q-3). Ley 2300 e DIAN não se aplicam ao directorio de M1; ficam com os módulos que os usam.
@@ -132,7 +132,7 @@ Integração com legado (Excel, Siigo, ERP) é parte de M13 e U32/U36; M1 só fo
 - **Idioma.** Mensagens de erro e UI em es-CO (`apps/web/src/locales/es-CO.ts`; `debate-cto.md:130`).
 - **Segurança.** Pentest antes de cliente acima de 500 unidades (`debate-critic.md:250-258`).
 
-## Estado real no repo (evidência)
+## 9. Estado real no repo (evidência)
 
 | Item | Estado | Evidência |
 | --- | --- | --- |
@@ -150,7 +150,7 @@ Integração com legado (Excel, Siigo, ERP) é parte de M13 e U32/U36; M1 só fo
 | `unit_id` em reservas | fixture | `apps/api/src/modules/operations/handlers.ts:166,182-195`; `apps/api/src/modules/domain/dev-fixtures.ts:227` |
 | Membros de teste por papel | fixture | `apps/api/src/tenant/dev-store.ts:14-51` |
 
-## Testes
+## 10. Testes
 
 Testes planejados. Nenhum existe para M1.
 
@@ -167,7 +167,7 @@ Testes planejados. Nenhum existe para M1.
 
 Testes de contrato de rota (OpenAPI) só depois de M1-2. Testes de tolerância de arredondamento aguardam D-3.
 
-## Debate e decisões
+## 11. Debate e decisões
 
 Debate simulado com a equipe completa (CEO, CTO, SD, SA, DP, CPO, CFO, COO, CMO, CHRO, CCO, CCS, CSO, Legal, Crítico). Não é decisão do CEO. Origem principal: `docs/programa/debates/debate-cpo.md`, `debate-cfo.md`, `debate-ccs.md`, `debate-critic.md`, `debate-cto.md`, `debate-legal.md`, `docs/programa/playbook-onboarding-cliente.md`.
 
@@ -201,7 +201,7 @@ Conflitos de fonte e decisões pendentes (D-<n>):
 | D-6 | Export de directorio por Company Admin: quem pode e com que auditoria. | `debate-ccs.md:135` | `aceita` (CEO, 2026-12-10): administrador e consejo exportam, com registro em log de auditoria |
 | D-7 | Brasil (`BR`) fora do sistema (D-O1); nenhuma regra ou dado brasileiro entra no módulo. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |
 
-## Perguntas abertas
+## 12. Perguntas abertas
 
 | ID | Pergunta | Dono | Bloqueia |
 | --- | --- | --- | --- |
@@ -215,7 +215,7 @@ Conflitos de fonte e decisões pendentes (D-<n>):
 | Q-8 | Export de directorio por Company Admin: quem pode e com que auditoria (D-6) | CEO + Legal | Rota de export (não planejada) |
 | Q-9 | Residência de dados e transferência internacional de dados de residentes, por país de expansão (LatAm, exceto Brasil, fora do sistema D-O1). `[PENDENTE-ASESOR]` por país | Asesor por país + DP | Expansão para cada país; não bloqueia CO |
 
-## Riscos e dependências (máx 5)
+## 13. Riscos e dependências (máx 5)
 
 1. **Coeficiente errado em acta.** Soma fora de 100 % ou versão sobrescrita gera acta impugnável. Mitigação: RN-2, RN-3, T-2, T-5. Depende de Q-2.
 2. **Fuga cross-tenant em unidad.** Tabela nova sem RLS vaza dados de outra copropiedad. Mitigação: T-1 em CI; G-TENANT fechado. Depende de D-1.
@@ -223,14 +223,14 @@ Conflitos de fonte e decisões pendentes (D-<n>):
 4. **Import parcial.** Linhas gravadas sem as demais corrompem o inventário. Mitigação: RN-5, T-3.
 5. **Regra de país vazando para código.** Constante `CO` no código de validação impede expansão. Mitigação: `jurisdiction_rule` por `country_code` (T-8); revisão de PR contra constante de país.
 
-## Fora de escopo
+## 14. Fora de escopo
 
 Itens fora do sistema GestiaPH. Não são recorte de fase deste módulo.
 
 - Brasil (`BR`) fora do sistema (D-O1): nenhuma regra, integração, dado ou campo brasileiro. Dono: CEO. Estado: `aceita` (D-7).
 - Parecer jurídico sobre coeficiente (tolerância, unidade de coeficiente zero, efeito no voto): não é produto de software; respondido pelo asesor CO. Dono: asesor CO. Estado: `pendente asesor` (D-2; Q-2).
 
-## Backlog (IDs `M1-<n>`)
+## 15. Backlog (IDs `M1-<n>`)
 
 | ID | Item | Épica | Dependência de gate | Depende de |
 | --- | --- | --- | --- | --- |
