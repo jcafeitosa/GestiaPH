@@ -45,9 +45,9 @@ export class FilesystemDocumentStorage implements DocumentStorage {
 
   async put(ref: string, bytes: Uint8Array): Promise<void> {
     const target = this.path(ref);
-    await mkdir(dirname(target), { recursive: true });
+    await mkdir(dirname(target), { recursive: true, mode: 0o700 });
     const tmp = `${target}.${crypto.randomUUID()}.tmp`;
-    await writeFile(tmp, bytes);
+    await writeFile(tmp, bytes, { mode: 0o600 });
     await rename(tmp, target);
   }
 

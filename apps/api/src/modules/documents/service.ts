@@ -7,6 +7,7 @@ import {
   approval,
   coproperties,
   documentAccessLog,
+  documentApprovalUses,
   documentAssets,
   documentFolders,
   documentPublications,
@@ -163,10 +164,14 @@ async function loadVersion(tx: DbTx, ctx: TenantContext, versionId: string | nul
 /** Visible asset or DocumentNotFoundError. A hidden asset is indistinguishable from a missing one (404, even for another tenant). */
 async function readableAsset(tx: DbTx, ctx: TenantContext, id: string, opts: { forUpdate?: boolean } = {}) {
   const row = await loadAsset(tx, ctx, id, opts);
-  if (!row || !canViewAsset(ctx.roles, row.category as DocumentCategory, row.asset.status as DocumentStatus)) {
-    throw new DocumentNotFoundError(id);
+  if (!row) throw new DocumentNotFoundError(id);
+  const category = row.category as DocumentCategory;
+  if (canViewAsset(ctx.roles, category, row.asset.status as DocumentStatus)) return row;
+  // D-11: a resident keeps reading the active publication while a newer draft of the asset is in review.
+  if (isResident(ctx.roles) && (RESIDENT_CATEGORIES as readonly string[]).includes(category) && row.asset.status !== "archived") {
+    if (await publishedVersion(tx, ctx, id)) return row;
   }
-  return row;
+  throw new DocumentNotFoundError(id);
 }
 
 // ---- events --------------------------------------------------------------------------------------------------------------------------
@@ -234,7 +239,9 @@ export async function listAssets(
       eq(documentAssets.copropertyId, ctx.copropertyId),
       isNull(documentAssets.deletedAt),
       sql`${documentFolders.category} in (${sql.join(cats.map((c) => sql`${c}`), sql`, `)})`,
-      resident ? eq(documentAssets.status, "published") : undefined,
+      resident
+        ? sql`exists (select 1 from document_publication p where p.asset_id = ${documentAssets.id} and p.coproperty_id = ${documentAssets.copropertyId} and p.retired_at is null)`
+        : undefined,
     );
     const [{ n } = { n: 0 }] = await tx
       .select({ n: sql<number>`count(*)::int` })
@@ -250,6 +257,15 @@ export async function listAssets(
       .orderBy(desc(documentAssets.updatedAt), desc(documentAssets.id))
       .limit(opts.limit)
       .offset(opts.offset);
+    if (resident) {
+      // Residents see the active publication only: its version, never draft metadata or the approval id.
+      const items: AssetView[] = [];
+      for (const r of rows) {
+        const pv = await publishedVersion(tx, ctx, r.asset.id);
+        items.push({ ...assetView(r.asset, r.category as DocumentCategory, pv), approvalId: null, status: "published" });
+      }
+      return { items, total: n };
+    }
     return { items: rows.map((r) => assetView(r.asset, r.category as DocumentCategory, r.version)), total: n };
   });
 }
@@ -257,6 +273,10 @@ export async function listAssets(
 export async function getAsset(ctx: TenantContext, id: string): Promise<AssetView> {
   return withTenantContext(ctx, async (tx) => {
     const row = await readableAsset(tx, ctx, id);
+    if (isResident(ctx.roles)) {
+      const pv = await publishedVersion(tx, ctx, id);
+      return { ...assetView(row.asset, row.category as DocumentCategory, pv), approvalId: null, status: "published" };
+    }
     const version = await loadVersion(tx, ctx, row.asset.currentVersionId);
     return assetView(row.asset, row.category as DocumentCategory, version);
   });
@@ -330,7 +350,22 @@ export async function createAsset(
           idempotencyKey: input.idempotencyKey,
           requestHash: hash,
         })
+        .onConflictDoNothing()
         .returning();
+      if (!asset) {
+        // A concurrent request with the same Idempotency-Key won the insert: replay it when the body matches.
+        await getDocumentStorage().remove(ref).catch(() => undefined);
+        const [prior] = await tx
+          .select()
+          .from(documentAssets)
+          .where(and(eq(documentAssets.copropertyId, ctx.copropertyId), eq(documentAssets.idempotencyKey, input.idempotencyKey ?? "")))
+          .limit(1);
+        if (!prior || prior.requestHash !== hash) throw new IdempotencyConflictError();
+        const priorRow = await loadAsset(tx, ctx, prior.id);
+        if (!priorRow) throw new IdempotencyConflictError();
+        const priorVersion = await loadVersion(tx, ctx, priorRow.asset.currentVersionId);
+        return { value: assetView(priorRow.asset, priorRow.category as DocumentCategory, priorVersion), replayed: true };
+      }
       const [version] = await tx
         .insert(documentVersions)
         .values({
@@ -355,7 +390,7 @@ export async function createAsset(
         .where(eq(documentAssets.id, assetId))
         .returning();
       await emit(tx, ctx, countryCode, assetId, "document.version.created.v1", { version_id: versionId, version_no: 1 });
-      return { value: assetView(updated ?? asset!, input.category, version!), replayed: false };
+      return { value: assetView(updated ?? asset, input.category, version!), replayed: false };
     } catch (err) {
       await getDocumentStorage().remove(ref).catch(() => undefined);
       if (isUniqueViolation(err) && input.idempotencyKey) throw new IdempotencyConflictError();
@@ -429,14 +464,25 @@ export async function addVersion(ctx: TenantContext, assetId: string, input: Upl
           idempotencyKey: input.idempotencyKey,
           requestHash: hash,
         })
+        .onConflictDoNothing()
         .returning();
+      if (!version) {
+        await getDocumentStorage().remove(ref).catch(() => undefined);
+        const [prior] = await tx
+          .select()
+          .from(documentVersions)
+          .where(and(eq(documentVersions.copropertyId, ctx.copropertyId), eq(documentVersions.idempotencyKey, input.idempotencyKey ?? "")))
+          .limit(1);
+        if (!prior || prior.requestHash !== hash) throw new IdempotencyConflictError();
+        return { value: versionView(prior), replayed: true };
+      }
       // A new version re-opens the asset: any earlier approval no longer covers the bytes (RN-7).
       await tx
         .update(documentAssets)
         .set({ currentVersionId: versionId, status: target, approvalId: null, updatedAt: sql`now()` })
         .where(eq(documentAssets.id, assetId));
       await emit(tx, ctx, row.asset.countryCode, assetId, "document.version.created.v1", { version_id: versionId, version_no: n + 1 });
-      return { value: versionView(version!), replayed: false };
+      return { value: versionView(version), replayed: false };
     } catch (err) {
       await getDocumentStorage().remove(ref).catch(() => undefined);
       if (isUniqueViolation(err) && input.idempotencyKey) throw new IdempotencyConflictError();
@@ -481,19 +527,24 @@ export function returnToDraft(ctx: TenantContext, assetId: string): Promise<Asse
  * was reached by votes) and back no other asset. The document never takes `approved` from an edit.
  */
 export function approveAsset(ctx: TenantContext, assetId: string, approvalId: string): Promise<AssetView> {
-  return transition(ctx, assetId, "approve", async (tx) => {
+  return transition(ctx, assetId, "approve", async (tx, row) => {
     const [a] = await tx
-      .select({ status: approval.status, moduleRef: approval.moduleRef })
+      .select({ status: approval.status, moduleRef: approval.moduleRef, createdAt: approval.createdAt })
       .from(approval)
       .where(and(eq(approval.copropertyId, ctx.copropertyId), eq(approval.id, approvalId)))
       .limit(1);
     if (!a || a.moduleRef !== "M36" || a.status !== "approved") throw new QuorumNotMetError();
-    const [taken] = await tx
-      .select({ id: documentAssets.id })
-      .from(documentAssets)
-      .where(and(eq(documentAssets.copropertyId, ctx.copropertyId), eq(documentAssets.approvalId, approvalId)))
-      .limit(1);
-    if (taken && taken.id !== assetId) throw new QuorumNotMetError();
+    // The approval row carries no document reference (M36 is owned by F4), so it is bound at first use: it must have been
+    // opened after the current version existed (an older approval cannot cover newer bytes) and it is consumed once, for
+    // good, by one version (document_approval_use unique key). Review finding RN-7.
+    const version = await loadVersion(tx, ctx, row.asset.currentVersionId);
+    if (!version || a.createdAt < version.createdAt) throw new QuorumNotMetError();
+    const used = await tx
+      .insert(documentApprovalUses)
+      .values({ copropertyId: ctx.copropertyId, approvalId, assetId, versionId: version.id })
+      .onConflictDoNothing()
+      .returning({ id: documentApprovalUses.id });
+    if (used.length === 0) throw new QuorumNotMetError();
     return { approvalId };
   });
 }

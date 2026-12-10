@@ -1309,3 +1309,28 @@ export const documentSignatureRequests = pgTable(
     copropertyIsolation("document_signature_request_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
+
+// RN-7: an M36 approval is consumed once, for one version of one asset, for good. Reusing it on a later version or on
+// another asset fails the unique key. Rows are never updated or deleted by the app role.
+export const documentApprovalUses = pgTable(
+  "document_approval_use",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    approvalId: text("approval_id").notNull(),
+    assetId: uuid("asset_id").notNull(),
+    versionId: uuid("version_id").notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.versionId, t.copropertyId],
+      foreignColumns: [documentVersions.id, documentVersions.copropertyId],
+      name: "document_approval_use_version_fk",
+    }),
+    unique("document_approval_use_unique").on(t.copropertyId, t.approvalId),
+    copropertyIsolation("document_approval_use_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();

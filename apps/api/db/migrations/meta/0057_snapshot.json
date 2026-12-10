@@ -1,5 +1,5 @@
 {
-  "id": "e4f0e6f5-484b-4c35-953b-5d5777b13e9a",
+  "id": "d3b21dc1-9d62-4086-bb2a-dbb8ba3b7cd2",
   "prevId": "50f47eef-e244-4ef8-a83f-cd016b58ecfe",
   "version": "7",
   "dialect": "postgresql",
@@ -1118,6 +1118,106 @@
           "value": "\"document_access_log\".\"action\" in ('view','download')"
         }
       },
+      "isRLSEnabled": true
+    },
+    "public.document_approval_use": {
+      "name": "document_approval_use",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "approval_id": {
+          "name": "approval_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_id": {
+          "name": "version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "used_at": {
+          "name": "used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "document_approval_use_coproperty_id_coproperties_id_fk": {
+          "name": "document_approval_use_coproperty_id_coproperties_id_fk",
+          "tableFrom": "document_approval_use",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "document_approval_use_version_fk": {
+          "name": "document_approval_use_version_fk",
+          "tableFrom": "document_approval_use",
+          "tableTo": "document_version",
+          "columnsFrom": [
+            "version_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "document_approval_use_unique": {
+          "name": "document_approval_use_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "approval_id"
+          ]
+        }
+      },
+      "policies": {
+        "document_approval_use_tenant_isolation": {
+          "name": "document_approval_use_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"document_approval_use\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"document_approval_use\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
       "isRLSEnabled": true
     },
     "public.document_asset": {

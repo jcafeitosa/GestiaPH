@@ -11,6 +11,17 @@ CREATE TABLE "document_access_log" (
 );
 --> statement-breakpoint
 ALTER TABLE "document_access_log" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "document_approval_use" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"coproperty_id" uuid NOT NULL,
+	"approval_id" text NOT NULL,
+	"asset_id" uuid NOT NULL,
+	"version_id" uuid NOT NULL,
+	"used_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "document_approval_use_unique" UNIQUE("coproperty_id","approval_id")
+);
+--> statement-breakpoint
+ALTER TABLE "document_approval_use" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "document_asset" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"coproperty_id" uuid NOT NULL,
@@ -100,6 +111,8 @@ CREATE TABLE "document_version" (
 ALTER TABLE "document_version" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "document_access_log" ADD CONSTRAINT "document_access_log_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "document_access_log" ADD CONSTRAINT "document_access_log_asset_fk" FOREIGN KEY ("asset_id","coproperty_id") REFERENCES "public"."document_asset"("id","coproperty_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "document_approval_use" ADD CONSTRAINT "document_approval_use_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "document_approval_use" ADD CONSTRAINT "document_approval_use_version_fk" FOREIGN KEY ("version_id","coproperty_id") REFERENCES "public"."document_version"("id","coproperty_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "document_asset" ADD CONSTRAINT "document_asset_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "document_asset" ADD CONSTRAINT "document_asset_folder_fk" FOREIGN KEY ("folder_id","coproperty_id") REFERENCES "public"."document_folder"("id","coproperty_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "document_folder" ADD CONSTRAINT "document_folder_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
@@ -120,11 +133,13 @@ CREATE INDEX "document_publication_asset_idx" ON "document_publication" USING bt
 CREATE INDEX "document_version_sha_idx" ON "document_version" USING btree ("coproperty_id","sha256");--> statement-breakpoint
 CREATE UNIQUE INDEX "document_version_idempotency_unique" ON "document_version" USING btree ("coproperty_id","idempotency_key") WHERE "document_version"."idempotency_key" is not null;--> statement-breakpoint
 CREATE POLICY "document_access_log_tenant_isolation" ON "document_access_log" AS PERMISSIVE FOR ALL TO public USING ("document_access_log"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("document_access_log"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "document_approval_use_tenant_isolation" ON "document_approval_use" AS PERMISSIVE FOR ALL TO public USING ("document_approval_use"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("document_approval_use"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "document_asset_tenant_isolation" ON "document_asset" AS PERMISSIVE FOR ALL TO public USING ("document_asset"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("document_asset"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "document_folder_tenant_isolation" ON "document_folder" AS PERMISSIVE FOR ALL TO public USING ("document_folder"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("document_folder"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "document_publication_tenant_isolation" ON "document_publication" AS PERMISSIVE FOR ALL TO public USING ("document_publication"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("document_publication"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "document_signature_request_tenant_isolation" ON "document_signature_request" AS PERMISSIVE FOR ALL TO public USING ("document_signature_request"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("document_signature_request"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "document_version_tenant_isolation" ON "document_version" AS PERMISSIVE FOR ALL TO public USING ("document_version"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("document_version"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "document_version_tenant_isolation" ON "document_version" AS PERMISSIVE FOR ALL TO public USING ("document_version"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("document_version"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);
+--> statement-breakpoint
 -- M16 (docs/specs/modulos/M16-documentos-contratos.md): G-TENANT FORCE, grants and append-only access log.
 ALTER TABLE "document_folder" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "document_asset" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -162,3 +177,6 @@ INSERT INTO "jurisdiction_rule" ("country_code", "rule_key", "rule_value", "sour
   ('CO', 'retention.SST', '{"minimumYears":null,"legalStatus":"PENDENTE-ASESOR"}'::jsonb, 'M16 RN-9, Q-2, D-5: PENDENTE-ASESOR', '2026-12-10'),
   ('CO', 'retention.access_log', '{"minimumYears":null,"legalStatus":"PENDENTE-ASESOR"}'::jsonb, 'M16 §5 document_access_log: PENDENTE-ASESOR', '2026-12-10')
 ON CONFLICT DO NOTHING;
+--> statement-breakpoint
+ALTER TABLE "document_approval_use" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+GRANT SELECT, INSERT ON "document_approval_use" TO gestiaph_app;

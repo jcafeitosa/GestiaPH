@@ -538,13 +538,31 @@ describe.skipIf(!DB_TESTS)("M16 documentos (Postgres): T-1..T-12, approval, LEG/
   });
 
   test("one approval backs one asset: reusing it for a second asset is quorum_not_met", async () => {
-    const shared = await approvalRow(CO_A, "approved");
     const first = await uploadAs(admin(CO_A), "GOV", `apr1 ${uid()}`);
+    const second = await uploadAs(admin(CO_A), "GOV", `apr2 ${uid()}`);
+    const shared = await approvalRow(CO_A, "approved");
     await submitForReview(admin(CO_A), first.id);
     await approveAsset(consejero(CO_A), first.id, shared);
-    const second = await uploadAs(admin(CO_A), "GOV", `apr2 ${uid()}`);
     await submitForReview(admin(CO_A), second.id);
     await expect(approveAsset(consejero(CO_A), second.id, shared)).rejects.toBeInstanceOf(QuorumNotMetError);
+  });
+
+  test("an approval is consumed for good: it cannot approve a later version of the same asset (RN-7)", async () => {
+    const asset = await uploadAs(admin(CO_A), "GOV", `apr reuse ${uid()}`);
+    const shared = await approvalRow(CO_A, "approved");
+    await submitForReview(admin(CO_A), asset.id);
+    await approveAsset(consejero(CO_A), asset.id, shared);
+    await addVersion(admin(CO_A), asset.id, input(bytesOf(`v2 ${uid()}`)));
+    await submitForReview(admin(CO_A), asset.id);
+    await expect(approveAsset(consejero(CO_A), asset.id, shared)).rejects.toBeInstanceOf(QuorumNotMetError);
+  });
+
+  test("an approval opened before the current version existed cannot approve it", async () => {
+    const stale = await approvalRow(CO_A, "approved");
+    await Bun.sleep(5);
+    const asset = await uploadAs(admin(CO_A), "GOV", `apr stale ${uid()}`);
+    await submitForReview(admin(CO_A), asset.id);
+    await expect(approveAsset(consejero(CO_A), asset.id, stale)).rejects.toBeInstanceOf(QuorumNotMetError);
   });
 
   test("approve of a draft (not in review) is an invalid transition even with a valid approval", async () => {
