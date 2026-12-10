@@ -96,7 +96,7 @@ Resolução provisória e confiança. Itens sem norma primária verificada estã
 | PA-12 | Itens críticos de compliance | Sem fonte oficial; regra interina: todo item de LEY675 e HABEAS marcado como crítico exige evidência e aprovação. | C |
 | PA-13 | Copy de "cumplido" sem ISO | Sem certificação, usar "autoevaluación". Não afirmar certificação. | C |
 | PA-14 | Base de actor_id e IP no audit_log | Segurança e prestação de contas; Ley 1581 interés legítimo; retenção conforme PA-31. | C |
-| PA-15 | Honorários de cobrança | Sem tope legal encontrado. Judicial: agencias en derecho (Acuerdo CSJ 1887/2003 — a verificar). Extrajudicial: contratual. | C |
+| PA-15 | Honorários de cobrança | Judicial: **agencias en derecho** regidas pelo Acuerdo CSJ 1887/2003 (referência em fontes secundárias e decisões judiciais; texto literal não lido). Extrajudicial: contratual, sem tope legal encontrado. | B |
 | PA-16 | Tributação de honorários | Retenção na fonte conforme ET (a verificar), por tipo de contribuinte. | C |
 | PA-17 | Cláusulas do contrato L1→L2 | Sem norma; redação jurídica pendente. Limitar responsabilidade só dentro do permitido pelo Código Civil. | C |
 | PA-18 | Advogado externo e encarregado | Encarregado de tratamento exige contrato de transmissão (Ley 1581 art. 25 / Decreto 1377) — a verificar. Acesso só ao expediente da cobrança. | B |
@@ -108,7 +108,7 @@ Resolução provisória e confiança. Itens sem norma primária verificada estã
 | PA-24 | Texto de legal_basis_hint | Sem garantia de validade; mostrar como orientação e não como parecer. | C |
 | PA-25 | Feriados e horário hábil | Festivos colombianos (Ley 51/1989 — a verificar); horário hábil do conjunto. | B |
 | PA-26 | Prazo de denúncia de 5 dias (vitrina) | Sem prazo legal. SLA interno. | C |
-| PA-27 | Retenção de PQRS | Ley 594/2000 (tabela de retenção documental) — a verificar; provisório: 5 anos após resolução. | C |
+| PA-27 | Retenção de PQRS | **Ley 594/2000** (Ley General de Archivos) identificada como base da gestão documental; os prazos de guarda estão nas **tablas de retención documental (TRD)** de cada entidade, que não foram lidas. Provisório: 5 anos após resolução, até a TRD existir. | C |
 | PA-28 | Denúncia gera radicado em M5 | Sim, copia de radicado em M5 para rastreabilidade. | C |
 | PA-29 | Prazo de PQRS de manutenção | Mesmo regime de PA-23. | B |
 | PA-32 | Retenção de dados de copropietarios/residentes | Ley 1581 art. 4 b/c (finalidade e consentimento) e art. 9 (autorização prévia e informada), texto lido. Prazo de retenção não consta do texto; provisório: duração do vínculo + 5 anos; supressão por pedido (art. 8 e). | C |
@@ -196,7 +196,7 @@ Resolução provisória e confiança. Itens sem norma primária verificada estã
 | PA-123 | Geofence de assistência | Dado de localização sensível: consentimento expresso, finalidade, retenção curta. | B |
 | PA-125 | Documento soporte | Res. DIAN 000167/2021 — a verificar; obrigatório na compra a não obrigado. | B |
 | PA-127 | Revisor fiscal | Não obrigatório por padrão; exigido conforme ativo e receita (Código de Comercio art. 203 — a verificar). | C |
-| PA-128 | NIIF e PUC | Grupo conforme Decreto 2706/2012 e 2420/2015 — a verificar; plano único por país, parametrizado por copropiedad. | C |
+| PA-128 | NIIF e PUC | Marco depende do tipo de propriedade horizontal: **CTCP concepto 25/2025** trata de propiedades horizontales comerciales o mixtas (fonte secundária). Residencial: marco a confirmar. Mapeamento por copropiedad, não plano único. Confirmar com contador. | B/C |
 | PA-129 | OFX/CSV como prova | Não é prova contábil por si; conciliação com extrato oficial. | C |
 | PA-130 | Tributação de locações e publicidade | Retenção e IVA conforme ET — a verificar. | C |
 | PA-131 | Limite de pagamento em efetivo | ET art. 771-5 — a verificar (limite em UVT). | B |
