@@ -14,7 +14,10 @@ import { RECORDING_DEFAULTS } from "./recording-retention.ts";
 /** Provisional notice text version stored with each consent (M65 §5). Revisão jurídica pendente. */
 export const RECORDING_NOTICE_VERSION = "assembly-v1-provisional";
 
-/** Roles that may give consent in an assembly. Token grants for assembly come with the slice 7 work. */
+/**
+ * Roles that may give consent in an assembly. PROVISIONAL, revogável por Julio (CEO decision, 2026-12-10). Token grants
+ * for assembly come with the slice 7 work.
+ */
 const ASSEMBLY_CONSENT_ROLES = ["secretario_consejo", "copropietario", "residente", "admin_ph"] as const;
 
 export const RECORDING_CONSENTED = "call.recording.consented.v1";
