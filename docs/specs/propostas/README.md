@@ -48,5 +48,5 @@ Síntese de mercado, gaps e ranking: [docs/product/oportunidades-concorrencia-20
 - Textos ao usuário em es-CO; identificadores em inglês.
 
 - [M70 Gestión de Wi-Fi en áreas comunes](M70-wifi-areas-comunes.md): RADIUS para residentes, convidado `gest` com senha diária, perfis de banda e privacidade de MAC/IP. Rascunho, `documentado`. Proposta de 2026-12-10, revogável por Julio.
-- [M69 Intranet del residente por copropiedad](M69-intranet-residente.md): home autenticada com informação, agenda, transparência, cursos, centro documental, prestadores, clasificados e IA com fontes. Rascunho, `documentado`. Proposta de 2026-12-10, revogável por Julio.
+- [M69 Intranet del residente por copropiedad](M69-intranet-residente.md): home autenticada com informação, agenda, transparência, cursos (com trilhas de afiliados Coursera e Udemy), centro documental, prestadores, clasificados e IA com fontes. Rascunho, `documentado`. Proposta de 2026-12-10, revogável por Julio.
 - [M67 Tipologias de copropiedad y modelo espacial configurable](M67-tipologias-copropiedad-modelo-flexivel.md): catálogo T1 a T14, gap analysis y wizard (M62 alias). Rascunho, `documentado`. Decisión en [ADR-030](../../architecture/adr/ADR-030-modelo-espacial-configuravel-copropiedad.md).
