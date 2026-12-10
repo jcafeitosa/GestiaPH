@@ -309,6 +309,13 @@
       "when": 1798001200000,
       "tag": "0049_platform_sales_proposals",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798001300000,
+      "tag": "0050_wifi_nas_device",
+      "breakpoints": true
     }
   ]
 }
