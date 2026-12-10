@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import type { StaffRoleDto, StaffTeamDto } from "@gestiaph/contracts/staff";
+import { STAFF_DOCUMENT_TYPES, type StaffRoleDto, type StaffTeamDto } from "@gestiaph/contracts/staff";
 import { FormField } from "@/components/app/FormField.tsx";
 import { StateMessage } from "@/components/app/StateMessage.tsx";
 import { SubmitButton } from "@/components/app/SubmitButton.tsx";
@@ -24,6 +24,8 @@ function initialValues(): NewStaffValues {
   return {
     fullName: "",
     countryCode: "CO",
+    documentType: "",
+    documentNumber: "",
     teamCode: "",
     roleCode: "",
     supervisorStaffId: "",
@@ -63,6 +65,37 @@ export function StaffForm({ teams, roles, supervisors, pending, failure, onSubmi
             value={values.fullName}
             className="min-h-11 sm:min-h-9"
             onChange={(event) => update("fullName", event.target.value)}
+          />
+        )}
+      </FormField>
+
+      <FormField id="personal-document-type" label={t.documentType} error={errorText("documentType")}>
+        {(control) => (
+          <NativeSelect
+            {...control}
+            className="min-h-11 w-full sm:min-h-9"
+            value={values.documentType}
+            onChange={(event) => update("documentType", event.target.value)}
+          >
+            <NativeSelectOption value="">{t.choose}</NativeSelectOption>
+            {STAFF_DOCUMENT_TYPES.map((type) => (
+              <NativeSelectOption key={type} value={type}>
+                {personalEs.documentTypes[type]}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        )}
+      </FormField>
+
+      <FormField id="personal-document-number" label={t.documentNumber} hint={t.documentHint} error={errorText("documentNumber")}>
+        {(control) => (
+          <Input
+            {...control}
+            autoComplete="off"
+            maxLength={40}
+            value={values.documentNumber}
+            className="min-h-11 sm:min-h-9"
+            onChange={(event) => update("documentNumber", event.target.value)}
           />
         )}
       </FormField>

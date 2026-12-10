@@ -26,6 +26,16 @@ import { ownerTx } from "../../tenant/owner-write.ts";
 import { enterUserContext, withTenantContext } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { STAFF_ASSIGNMENT_CHANGED_EVENT } from "@gestiaph/contracts/staff";
+import {
+  blindIndex,
+  decryptField,
+  FieldCryptoError,
+  makeKeyring,
+  staffPiiIndexKey,
+  staffPiiKeyring,
+} from "../../security/field-crypto.ts";
+import { randomBytes } from "node:crypto";
+import { staffDocumentAad, staffDocumentIndexValue } from "./validate.ts";
 
 /** A real user row with no membership in any coproperty: linking it to a staff member must be refused. */
 const NO_MEMBERSHIP_USER = "00000000-0000-4000-8000-0000000000aa";
@@ -249,11 +259,93 @@ describe.skipIf(!DB_TESTS)("M52 staff: tenant isolation (Postgres, RLS)", () => 
     expect(await getOwnStaff(ctxB)).toBeNull();
   });
 
-  test("the staff list carries no document field", async () => {
-    await createMember(ctxA, member);
-    const [row] = await listStaffMembers(ctxA);
-    expect(row).toBeDefined();
-    expect(Object.keys(row!).some((k) => /document/i.test(k))).toBe(false);
+  test("a document is stored encrypted: the row, the list and the trail never hold the number in clear", async () => {
+    const NUMBER = "1020304050";
+    const created = await createMember(ctxA, { ...member, document: { type: "CC", number: "1.020.304.050" } });
+    expect(created.documentType).toBe("CC");
+    expect(created.documentMasked).toBe("••••4050");
+
+    const [stored] = await withTenantContext(ctxA, (tx) => tx.select().from(staffMembers));
+    expect(stored?.documentType).toBe("CC");
+    expect(stored?.documentCiphertext).toMatch(/^v1:k1:/);
+    expect(stored?.id).toBe(created.id);
+    // AAD = coproperty|staff|document: the stored ciphertext opens only with its own row's AAD.
+    expect(decryptField(stored!.documentCiphertext!, staffDocumentAad(DEV_COPROPERTY_A, stored!.id), staffPiiKeyring())).toBe(NUMBER);
+    // The blind index is HMAC under STAFF_PII_INDEX_KEY over coproperty|type|number.
+    expect(stored?.documentBlindIndex).toBe(
+      blindIndex(staffDocumentIndexValue(DEV_COPROPERTY_A, "CC", NUMBER), staffPiiIndexKey()),
+    );
+
+    const [listed] = await listStaffMembers(ctxA);
+    expect(listed?.documentMasked).toBe("••••4050");
+    expect(JSON.stringify(listed)).not.toContain(NUMBER);
+    expect(JSON.stringify(created)).not.toContain(NUMBER);
+
+    const log = await withTenantContext(ctxA, (tx) => tx.select().from(staffChangeLog));
+    const events = await withTenantContext(ctxA, (tx) => tx.select().from(eventStore));
+    // bigint columns (event_store) need a replacer to serialize.
+    const text = JSON.stringify([log, events], (_, v: unknown) => (typeof v === "bigint" ? v.toString() : v));
+    expect(text).not.toContain(NUMBER);
+  });
+
+  test("AAD: a ciphertext copied to another row of the same tenant, or to another tenant, fails verification", async () => {
+    const source = await createMember(ctxA, { ...member, document: { type: "CC", number: "1020304050" } });
+    const otherSameTenant = await createMember(ctxA, { ...member, fullName: "Otra", document: { type: "CC", number: "5550001234" } });
+    const otherTenant = await createMember(ctxB, { ...member, document: { type: "CC", number: "7770001234" } });
+    const [src] = await withTenantContext(ctxA, (tx) => tx.select().from(staffMembers).where(eq(staffMembers.id, source.id)));
+    // Owner write (bypasses the app role): the ciphertext of A's row placed into two other rows.
+    await ownerTx(DEV_COPROPERTY_A, (tx) =>
+      tx.update(staffMembers).set({ documentCiphertext: src!.documentCiphertext }).where(eq(staffMembers.id, otherSameTenant.id)),
+    );
+    await ownerTx(DEV_COPROPERTY_B, (tx) =>
+      tx.update(staffMembers).set({ documentCiphertext: src!.documentCiphertext }).where(eq(staffMembers.id, otherTenant.id)),
+    );
+    const err = (await listStaffMembers(ctxA).catch((e: unknown) => e)) as FieldCryptoError;
+    expect(err).toBeInstanceOf(FieldCryptoError);
+    expect(err.reason).toBe("auth_failed");
+    const errB = (await listStaffMembers(ctxB).catch((e: unknown) => e)) as FieldCryptoError;
+    expect(errB.reason).toBe("auth_failed");
+  });
+
+  test("rotation: after a new encryption keyId is added to the ring, the old document still decrypts and its index is unchanged", async () => {
+    const created = await createMember(ctxA, { ...member, document: { type: "CC", number: "1020304050" } });
+    const [before] = await withTenantContext(ctxA, (tx) => tx.select().from(staffMembers).where(eq(staffMembers.id, created.id)));
+    const aad = staffDocumentAad(DEV_COPROPERTY_A, created.id);
+    const rotated = makeKeyring("k2", { k1: staffPiiKeyring().keys.k1!, k2: randomBytes(32) });
+    expect(decryptField(before!.documentCiphertext!, aad, rotated)).toBe("1020304050");
+    // The index does not depend on the encryption ring: the duplicate check still finds the same document.
+    expect(blindIndex(staffDocumentIndexValue(DEV_COPROPERTY_A, "CC", "1020304050"), staffPiiIndexKey())).toBe(
+      before?.documentBlindIndex ?? "",
+    );
+    await expect(
+      createStaffMember(ctxA, { ...member, fullName: "Otra", document: { type: "CC", number: "1.020.304.050" } }),
+    ).rejects.toMatchObject({ key: "staffDocumentTaken" });
+    expect((await listStaffMembers(ctxA))[0]?.documentMasked).toBe("••••4050");
+  });
+
+  test("the same document is refused in the same coproperty as staff_document_taken, and allowed in another", async () => {
+    await createMember(ctxA, { ...member, document: { type: "CC", number: "1020304050" } });
+    await expect(
+      createStaffMember(ctxA, { ...member, fullName: "Otra persona", document: { type: "CC", number: "1.020.304.050" } }),
+    ).rejects.toMatchObject({ key: "staffDocumentTaken" });
+    expect(await withTenantContext(ctxA, (tx) => tx.select().from(staffMembers))).toHaveLength(1);
+    // Another tenant may hold the same number: the unique index is per coproperty, and the index value differs too.
+    await expect(createMember(ctxB, { ...member, document: { type: "CC", number: "1020304050" } })).resolves.toMatchObject({
+      documentMasked: "••••4050",
+    });
+    const [a, b] = await Promise.all([
+      withTenantContext(ctxA, (tx) => tx.select({ i: staffMembers.documentBlindIndex }).from(staffMembers)),
+      withTenantContext(ctxB, (tx) => tx.select({ i: staffMembers.documentBlindIndex }).from(staffMembers)),
+    ]);
+    expect(a[0]?.i).toBeTruthy();
+    expect(a[0]?.i).not.toBe(b[0]?.i);
+  });
+
+  test("a different type with the same digits is a different document", async () => {
+    await createMember(ctxA, { ...member, document: { type: "CC", number: "1020304050" } });
+    await expect(
+      createMember(ctxA, { ...member, fullName: "Extranjera", document: { type: "CE", number: "1020304050" } }),
+    ).resolves.toMatchObject({ documentType: "CE" });
   });
 
   test("an unscoped read on the app role sees no staff rows at all", async () => {

@@ -126,6 +126,11 @@ export const tenantErrors = {
     message: "Ese usuario ya está vinculado a otro colaborador de esta copropiedad.",
     status: 409,
   },
+  staffDocumentTaken: {
+    code: "staff_document_taken",
+    message: "Ese documento ya está registrado para otra persona de esta copropiedad.",
+    status: 409,
+  },
   roleNotInCatalog: {
     code: "role_not_in_catalog",
     message: "El cargo no existe en el catálogo de esta copropiedad.",

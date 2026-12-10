@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { createStaffInputSchema, type StaffAssignmentDto, type StaffRoleDto } from "@gestiaph/contracts/staff";
 import {
   buildCreateStaffInput,
+  documentLabel,
   canFinishAssignment,
   currentAssignment,
   rolesForTeam,
@@ -33,6 +34,8 @@ function assignment(overrides: Partial<StaffAssignmentDto> = {}): StaffAssignmen
 const values: NewStaffValues = {
   fullName: "  María Pérez  ",
   countryCode: "CO",
+  documentType: "",
+  documentNumber: "",
   teamCode: "operativo",
   roleCode: "vigilante",
   supervisorStaffId: "",
@@ -131,6 +134,35 @@ describe("validateNewStaff", () => {
       validFrom: "2026-02-30",
     });
     expect(errors).toEqual({ fullName: true, countryCode: true, teamCode: true, roleCode: true, validFrom: true });
+  });
+});
+
+describe("document (CC, CE, PA, NIT, PEP, PPT): optional, type and number together", () => {
+  test("no document is valid, and the payload carries no document key", () => {
+    expect(validateNewStaff(values)).toEqual({});
+    expect(buildCreateStaffInput(values)).not.toHaveProperty("document");
+  });
+
+  test("a type without a number, or a number without a type, is refused on the field that is missing", () => {
+    expect(validateNewStaff({ ...values, documentType: "CC" })).toEqual({ documentNumber: true });
+    expect(validateNewStaff({ ...values, documentNumber: "1020304050" })).toEqual({ documentType: true });
+  });
+
+  test("a number must be 4 to 20 letters or digits after removing dots, spaces and hyphens", () => {
+    expect(validateNewStaff({ ...values, documentType: "CC", documentNumber: "12/34" })).toEqual({ documentNumber: true });
+    expect(validateNewStaff({ ...values, documentType: "CC", documentNumber: "123" })).toEqual({ documentNumber: true });
+    expect(validateNewStaff({ ...values, documentType: "CC", documentNumber: "1.020 304-050" })).toEqual({});
+  });
+
+  test("the payload carries the canonical number, and the contract accepts it", () => {
+    const input = buildCreateStaffInput({ ...values, documentType: "CC", documentNumber: " 1.020.304.050 " });
+    expect(input.document).toEqual({ type: "CC", number: "1020304050" });
+    expect(createStaffInputSchema.safeParse(input).success).toBe(true);
+  });
+
+  test("the list label is the type and the mask; the number is never in it", () => {
+    expect(documentLabel({ documentType: "CC", documentMasked: "••••4050" })).toBe("CC ••••4050");
+    expect(documentLabel({ documentType: null, documentMasked: null })).toBeNull();
   });
 });
 

@@ -380,7 +380,7 @@ Todos **planeados**, por outbox (ADR-020). Consumidores escrevem só nas suas ta
 
 | Evento | Produtor | Consumidores | Payload mínimo | Entrega |
 |---|---|---|---|---|
-| `staff.assignment_changed.v1` | M52 | M3 (turno de portería), M11 (candidatos a OT por role), M14 (indicadores) | `event_id`, `coproperty_id`, `country_code`, `staff_id`, `team_code`, `role_code`, `occurred_at` | outbox |
+| `staff.assignment.changed.v1` | M52 | M3 (turno de portería), M11 (candidatos a OT por role), M14 (indicadores) | `event_id`, `coproperty_id`, `country_code`, `staff_id`, `team_code`, `role_code`, `occurred_at` | outbox |
 | `staff.competency_expiring.v1` | M52 | comunicaciones (aviso ao admin PH) | `event_id`, `coproperty_id`, `staff_id`, `competency_code`, `expires_at` | outbox (RN-5) |
 | `coverage.gap_detected.v1` | M52 | comunicaciones (admin PH), M14 | `event_id`, `coproperty_id`, `post_id`, `time_from`, `time_to`, `missing_headcount` | outbox (RN-10) |
 | `shift_plan.published.v1` | M52 | M39 (plano esperado para marcación) | `event_id`, `coproperty_id`, `week`, `plan_version` | outbox (RN-9) |

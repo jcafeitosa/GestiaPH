@@ -29,6 +29,8 @@ const staffRow = {
   fullName: "Luz Marina Gómez",
   userId: null,
   active: true,
+  documentType: null,
+  documentMasked: null,
   createdAt: NOW,
   updatedAt: NOW,
 };
@@ -115,6 +117,43 @@ describe("M52 handler JSON matches the staff contract", () => {
     );
     expect(res.status).toBe(201);
     createAssignmentResponseSchema.parse(await json(res));
+  });
+});
+
+describe("M52 handler answers the document as type and mask only", () => {
+  const NUMBER = "1020304050";
+
+  test("POST with a document answers documentType and documentMasked, and the number appears nowhere in the body", async () => {
+    const masked = { ...staffRow, documentType: "CC" as const, documentMasked: "••••4050" };
+    spyOn(service, "createStaffMember").mockResolvedValue({ staff: masked, assignment: null });
+    const res = await handleCreateStaffMember(
+      req("POST", { countryCode: "CO", fullName: "Luz", document: { type: "CC", number: "1.020.304.050" } }),
+    );
+    expect(res.status).toBe(201);
+    const text = await res.text();
+    expect(text).not.toContain(NUMBER);
+    expect(text).not.toContain("1.020.304.050");
+    const body = createStaffResponseSchema.parse(JSON.parse(text));
+    expect(body.staff.documentType).toBe("CC");
+    expect(body.staff.documentMasked).toBe("••••4050");
+  });
+
+  test("a document already registered in the coproperty answers 409 staff_document_taken", async () => {
+    spyOn(service, "createStaffMember").mockRejectedValue(new StaffDomainError("staffDocumentTaken"));
+    const res = await handleCreateStaffMember(
+      req("POST", { countryCode: "CO", fullName: "Luz", document: { type: "CC", number: NUMBER } }),
+    );
+    expect(res.status).toBe(409);
+    expect(((await json(res)) as { error: string }).error).toBe("staff_document_taken");
+  });
+
+  test("a document with an unknown type is refused before the service runs", async () => {
+    const spy = spyOn(service, "createStaffMember");
+    const res = await handleCreateStaffMember(
+      req("POST", { countryCode: "CO", fullName: "Luz", document: { type: "DNI", number: NUMBER } }),
+    );
+    expect(res.status).toBe(400);
+    expect(spy).not.toHaveBeenCalled();
   });
 });
 

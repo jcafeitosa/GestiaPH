@@ -161,34 +161,62 @@ describe("M52 staff routes: input validation (admin_ph, before the database)", (
   });
 });
 
-describe("M52 staff API never returns a document", () => {
-  test("no staff table has a document column", () => {
+describe("M52 staff API never returns the document number", () => {
+  const ALLOWED_DOCUMENT_COLUMNS = ["document_type", "document_ciphertext", "document_blind_index"];
+
+  test("the only document columns are the encrypted set; no column holds the plaintext number", () => {
     for (const table of [staffMembers, staffAssignments, staffChangeLog, staffTeams, staffRoleCatalog]) {
-      for (const column of Object.keys(getTableColumns(table))) {
-        expect(column).not.toMatch(/document/i);
+      const columns = Object.values(getTableColumns(table)) as Array<{ name: string }>;
+      for (const column of columns) {
+        if (!/document/i.test(column.name)) continue;
+        expect(ALLOWED_DOCUMENT_COLUMNS).toContain(column.name);
       }
     }
   });
 
-  test("the contract for a member has no document field", () => {
-    expect(Object.keys(staffMemberSchema.shape).some((k) => /document/i.test(k))).toBe(false);
+  test("the contract for a member exposes documentType and documentMasked, never the number or its ciphertext", () => {
+    const keys = Object.keys(staffMemberSchema.shape);
+    expect(keys).toContain("documentType");
+    expect(keys).toContain("documentMasked");
+    expect(keys.some((k) => /number|cipher|blind|last4|^document$/i.test(k))).toBe(false);
   });
 
-  test("the response mappers emit only the listed fields", () => {
-    const row = toStaffMemberRow({
-      id: STAFF_ID,
-      copropertyId: DEV_COPROPERTY_A,
-      employment: "direct",
-      countryCode: "CO",
-      fullName: "Luz",
-      userId: null,
-      active: true,
-      createdAt: new Date("2026-01-01T00:00:00Z"),
-      updatedAt: new Date("2026-01-01T00:00:00Z"),
-    } as never);
-    expect(Object.keys(row).sort()).toEqual(
-      ["active", "copropertyId", "countryCode", "createdAt", "employment", "fullName", "id", "updatedAt", "userId"].sort(),
+  test("the response mappers emit only the listed fields, and the mask instead of the number", () => {
+    const row = toStaffMemberRow(
+      {
+        id: STAFF_ID,
+        copropertyId: DEV_COPROPERTY_A,
+        employment: "direct",
+        countryCode: "CO",
+        fullName: "Luz",
+        userId: null,
+        active: true,
+        documentType: "CC",
+        documentCiphertext: "v1:k1:AAAA:AAAA:AAAA",
+        documentBlindIndex: "ab".repeat(32),
+        createdAt: new Date("2026-01-01T00:00:00Z"),
+        updatedAt: new Date("2026-01-01T00:00:00Z"),
+      } as never,
+      "••••4050",
     );
+    expect(Object.keys(row).sort()).toEqual(
+      [
+        "active",
+        "copropertyId",
+        "countryCode",
+        "createdAt",
+        "documentMasked",
+        "documentType",
+        "employment",
+        "fullName",
+        "id",
+        "updatedAt",
+        "userId",
+      ].sort(),
+    );
+    expect(row.documentType).toBe("CC");
+    expect(row.documentMasked).toBe("••••4050");
+    expect(JSON.stringify(row)).not.toContain("v1:k1");
     const a = toStaffAssignmentRow({
       id: ASSIGNMENT_ID,
       copropertyId: DEV_COPROPERTY_A,

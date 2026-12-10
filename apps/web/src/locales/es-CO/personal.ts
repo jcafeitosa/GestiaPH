@@ -15,6 +15,15 @@ export const personalEs = {
   employment: {
     direct: "Directa",
   },
+  documentTypes: {
+    CC: "Cédula de ciudadanía",
+    CE: "Cédula de extranjería",
+    PA: "Pasaporte",
+    NIT: "NIT",
+    PEP: "Permiso Especial de Permanencia",
+    PPT: "Permiso por Protección Temporal",
+  },
+  noDocument: "Sin documento registrado",
   teams: {
     operativo: "Operativo",
     administrativo_conjunto: "Administrativo del conjunto",
@@ -33,6 +42,7 @@ export const personalEs = {
     emptyMessage: "Aún no hay personal registrado en esta copropiedad.",
     columns: {
       name: "Nombre",
+      document: "Documento",
       employment: "Vinculación",
       team: "Equipo",
       role: "Cargo",
@@ -47,6 +57,9 @@ export const personalEs = {
     name: "Nombre completo",
     country: "País",
     countryHint: "Código de dos letras, por ejemplo CO.",
+    documentType: "Tipo de documento",
+    documentNumber: "Número de documento",
+    documentHint: "Opcional. Se guarda cifrado y en la lista solo se ve enmascarado.",
     team: "Equipo",
     role: "Cargo",
     roleHint: "Cargos del catálogo de la copropiedad. Se filtran por el equipo elegido.",
@@ -61,6 +74,8 @@ export const personalEs = {
     errors: {
       fullName: "Escribe el nombre completo, de 1 a 200 caracteres.",
       countryCode: "Usa dos letras mayúsculas, por ejemplo CO.",
+      documentType: "Elige el tipo de documento.",
+      documentNumber: "Escribe un número de 4 a 20 letras o cifras, sin puntos ni espacios.",
       teamCode: "Elige un equipo.",
       roleCode: "Elige un cargo del equipo seleccionado.",
       validFrom: "Indica una fecha válida, en formato AAAA-MM-DD.",
@@ -74,6 +89,7 @@ export const personalEs = {
       country: "País",
       person: "Persona",
       currentRole: "Cargo vigente",
+      document: "Documento",
     },
     personActive: "Activa",
     personInactive: "Inactiva",

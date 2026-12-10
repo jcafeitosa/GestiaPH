@@ -15,6 +15,7 @@ export function StaffTable({ items }: { items: readonly StaffListItem[] }) {
         <TableHeader>
           <TableRow>
             <TableHead scope="col">{t.columns.name}</TableHead>
+            <TableHead scope="col">{t.columns.document}</TableHead>
             <TableHead scope="col">{t.columns.employment}</TableHead>
             <TableHead scope="col">{t.columns.team}</TableHead>
             <TableHead scope="col">{t.columns.role}</TableHead>
@@ -34,6 +35,7 @@ export function StaffTable({ items }: { items: readonly StaffListItem[] }) {
                   {item.fullName}
                 </Link>
               </TableCell>
+              <TableCell>{item.document ?? personalEs.noDocument}</TableCell>
               <TableCell>{item.employment}</TableCell>
               <TableCell>{item.team ?? personalEs.noAssignment}</TableCell>
               <TableCell>{item.role ?? "—"}</TableCell>

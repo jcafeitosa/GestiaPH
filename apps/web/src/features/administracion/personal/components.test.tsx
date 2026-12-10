@@ -11,6 +11,7 @@ import type { StaffListItem } from "./logic.ts";
 const ITEM: StaffListItem = {
   id: "7d1c4b2e-1f0a-4c3b-9a8e-2b5d6e7f8a90",
   fullName: "Carlos Gómez",
+  document: "CC ••••4050",
   employment: "Directa",
   team: "Operativo",
   role: "Vigilante",
@@ -41,6 +42,17 @@ describe("StaffTable", () => {
     expect(html).toContain(`href="/admin/personal/${ITEM.id}"`);
     expect(html).toContain(personalEs.assignmentStatus.active);
     expect(html).toContain("Carlos Gómez");
+  });
+
+  test("shows the document as type and mask only, and a fixed label when there is none", () => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <StaffTable items={[ITEM, { ...ITEM, id: "other", fullName: "Ana", document: null }]} />
+      </MemoryRouter>,
+    );
+    expect(html).toContain("CC ••••4050");
+    expect(html).toContain(personalEs.noDocument);
+    expect(html).not.toContain("1020304050");
   });
 
   test("shows a dash for a person without a vigente assignment", () => {

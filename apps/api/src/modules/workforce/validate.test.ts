@@ -2,7 +2,10 @@
 import { describe, expect, test } from "bun:test";
 import {
   isIsoDate,
+  staffDocumentAad,
+  staffDocumentIndexValue,
   parseNewStaffAssignment,
+  parseStaffDocumentInput,
   parseStaffAssignmentInput,
   parseStaffAssignmentPatch,
   parseStaffMemberInput,
@@ -28,6 +31,7 @@ describe("staff member validation (M52)", () => {
       countryCode: "CO",
       fullName: "Luz Marina Gómez",
       userId: null,
+      document: null,
       assignment: null,
     });
   });
@@ -44,14 +48,44 @@ describe("staff member validation (M52)", () => {
     expect(parseStaffMemberInput({ ...member, countryCode: "COL" })).toBeNull();
   });
 
-  test("a document field is refused, not silently dropped (the API has no document)", () => {
+  test("the document is an optional object {type, number}; flat document keys are refused, not dropped", () => {
     expect(parseStaffMemberInput({ ...member, document_number: "1020304050" })).toBeNull();
     expect(parseStaffMemberInput({ ...member, documentNumber: "1020304050" })).toBeNull();
+    expect(parseStaffMemberInput({ ...member, document: { type: "CC", number: "1020304050" } })).toMatchObject({
+      document: { type: "CC", number: "1020304050" },
+    });
   });
 
   test("name is required and at most 200 characters", () => {
     expect(parseStaffMemberInput({ ...member, fullName: "   " })).toBeNull();
     expect(parseStaffMemberInput({ ...member, fullName: "a".repeat(201) })).toBeNull();
+  });
+});
+
+describe("staff document validation (M52)", () => {
+  test("accepts the six catalog types and returns the canonical number", () => {
+    for (const type of ["CC", "CE", "PA", "NIT", "PEP", "PPT"] as const) {
+      expect(parseStaffDocumentInput({ type, number: "1.020 304-050" })).toEqual({ type, number: "1020304050" });
+    }
+  });
+
+  test("an unknown type, a missing key or an extra key is refused", () => {
+    expect(parseStaffDocumentInput({ type: "DNI", number: "1020304050" })).toBeNull();
+    expect(parseStaffDocumentInput({ type: "CC" })).toBeNull();
+    expect(parseStaffDocumentInput({ number: "1020304050" })).toBeNull();
+    expect(parseStaffDocumentInput({ type: "CC", number: "1020304050", extra: true })).toBeNull();
+  });
+
+  test("the number must be 4 to 20 letters or digits after normalization", () => {
+    expect(parseStaffDocumentInput({ type: "CC", number: "123" })).toBeNull();
+    expect(parseStaffDocumentInput({ type: "CC", number: "1".repeat(21) })).toBeNull();
+    expect(parseStaffDocumentInput({ type: "CC", number: "12/34" })).toBeNull();
+    expect(parseStaffDocumentInput({ type: "PA", number: "ab12" })).toEqual({ type: "PA", number: "AB12" });
+  });
+
+  test("a non-object document is refused", () => {
+    expect(parseStaffDocumentInput("1020304050")).toBeNull();
+    expect(parseStaffDocumentInput([{ type: "CC", number: "1020304050" }])).toBeNull();
   });
 });
 
@@ -125,6 +159,7 @@ describe("staff member with a first assignment (M52, one request)", () => {
       countryCode: "CO",
       fullName: "Luz Marina Gómez",
       userId: null,
+      document: null,
       assignment: { teamCode: "operativo", roleCode: "aseadora", supervisorStaffId: SUP_ID, validFrom: "2026-01-15", validTo: null },
     });
   });
@@ -161,5 +196,29 @@ describe("user link refusal (M52): decided from the membership and duplicate loo
 
   test("a member of the coproperty not yet linked may be linked", () => {
     expect(userLinkRefusal({ membershipInCoproperty: true, alreadyLinkedInCoproperty: false })).toBeNull();
+  });
+});
+
+describe("document AAD and blind-index value (M52): tenant and row binding", () => {
+  const TENANT_A = "11111111-1111-4111-8111-111111111111";
+  const TENANT_B = "44444444-4444-4444-8444-444444444444";
+  const STAFF_X = "22222222-2222-4222-8222-222222222222";
+
+  test("the AAD names the tenant, the staff row and the field, and is lower-cased", () => {
+    expect(staffDocumentAad(TENANT_A, STAFF_X)).toBe(`${TENANT_A}|${STAFF_X}|document`);
+    expect(staffDocumentAad(TENANT_A.toUpperCase(), STAFF_X.toUpperCase())).toBe(staffDocumentAad(TENANT_A, STAFF_X));
+    expect(staffDocumentAad(TENANT_B, STAFF_X)).not.toBe(staffDocumentAad(TENANT_A, STAFF_X));
+  });
+
+  test("the index value includes the tenant: the same document in another coproperty is another value", () => {
+    const inA = staffDocumentIndexValue(TENANT_A, "CC", "1.020.304.050");
+    const inB = staffDocumentIndexValue(TENANT_B, "CC", "1020304050");
+    expect(inA).toBe(`${TENANT_A}|CC|1020304050`);
+    expect(inA).not.toBe(inB);
+  });
+
+  test("the index value uses the canonical number and keeps the type: CC and CE differ", () => {
+    expect(staffDocumentIndexValue(TENANT_A, "CC", " a-1.2 3 ")).toBe(staffDocumentIndexValue(TENANT_A, "CC", "A123"));
+    expect(staffDocumentIndexValue(TENANT_A, "CC", "1020304050")).not.toBe(staffDocumentIndexValue(TENANT_A, "CE", "1020304050"));
   });
 });

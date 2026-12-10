@@ -1,10 +1,37 @@
 import { z } from "zod";
 
 // M52 staff core. Decision CEO 2026-12-10 (revocable): only employment = 'direct'.
-// No agent, no management_company, no document_number.
+// No agent, no management_company. The document number is accepted on create and stored encrypted; responses
+// carry only documentType and documentMasked, never the number.
 
 export const STAFF_TEAM_CODES = ["operativo", "administrativo_conjunto"] as const;
 export const STAFF_ASSIGNMENT_STATUSES = ["active", "suspended", "revoked"] as const;
+export const STAFF_DOCUMENT_TYPES = ["CC", "CE", "PA", "NIT", "PEP", "PPT"] as const;
+
+/**
+ * Canonical form of a document number: no spaces, dots or hyphens, upper case. The blind index and the last four
+ * characters are computed from this form, so "1.020-304 050" and "1020304050" are the same document.
+ */
+export function normalizeStaffDocumentNumber(raw: string): string {
+  return raw.replace(/[\s.-]/g, "").toUpperCase();
+}
+
+/** Canonical numbers are 4 to 20 letters or digits. */
+export function isValidStaffDocumentNumber(normalized: string): boolean {
+  return /^[A-Z0-9]{4,20}$/.test(normalized);
+}
+
+export const staffDocumentInputSchema = z
+  .object({
+    type: z.enum(STAFF_DOCUMENT_TYPES),
+    number: z
+      .string()
+      .max(40)
+      .refine((v) => isValidStaffDocumentNumber(normalizeStaffDocumentNumber(v)), {
+        message: "document number must be 4 to 20 letters or digits",
+      }),
+  })
+  .strict();
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "expected YYYY-MM-DD");
 const roleCode = z.string().trim().regex(/^[a-z][a-z_]{1,39}$/);
@@ -32,6 +59,10 @@ export const staffMemberSchema = z.object({
   fullName: z.string().trim().min(1).max(200),
   userId: z.string().nullable(),
   active: z.boolean(),
+  /** Null when no document was recorded. The full number is never part of any response. */
+  documentType: z.enum(STAFF_DOCUMENT_TYPES).nullable(),
+  /** Display form, for example ••••1234. Null when no document was recorded. */
+  documentMasked: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -69,6 +100,7 @@ export const createStaffInputSchema = z
     countryCode: z.string().regex(/^[A-Z]{2}$/),
     fullName: z.string().trim().min(1).max(200),
     userId: z.string().min(1).max(200).nullable().optional(),
+    document: staffDocumentInputSchema.optional(),
     assignment: newStaffAssignmentSchema.optional(),
   })
   .strict();

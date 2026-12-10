@@ -1,4 +1,11 @@
-import type { StaffAssignmentDto, StaffRoleDto, StaffTeamDto, CreateStaffInput } from "@gestiaph/contracts/staff";
+import {
+  isValidStaffDocumentNumber,
+  normalizeStaffDocumentNumber,
+  type StaffAssignmentDto,
+  type StaffRoleDto,
+  type StaffTeamDto,
+  type CreateStaffInput,
+} from "@gestiaph/contracts/staff";
 import type { Tone } from "@/lib/status-tones.ts";
 import { isCalendarDate } from "@/lib/format.ts";
 import { personalEs, type PersonalFormErrorKey } from "@/locales/es-CO/personal.ts";
@@ -63,6 +70,8 @@ export function supervisorLabel(staff: readonly StaffRow[], supervisorStaffId: s
 export type StaffListItem = {
   id: string;
   fullName: string;
+  /** "CC ••••4050" or null. The number itself is never in the UI. */
+  document: string | null;
   employment: string;
   team: string | null;
   role: string | null;
@@ -81,6 +90,7 @@ export function toListItem(
   return {
     id: row.id,
     fullName: row.fullName,
+    document: documentLabel(row),
     employment: personalEs.employment[row.employment],
     team: current ? teamLabel(current.teamCode) : null,
     role: current ? roleLabel(roles, current.roleCode) : null,
@@ -90,9 +100,22 @@ export function toListItem(
   };
 }
 
+/** Type and mask of the document, for lists and the ficha. Null when none was recorded. */
+export function documentLabel(row: Pick<StaffRow, "documentType" | "documentMasked">): string | null {
+  if (!row.documentType || !row.documentMasked) return null;
+  return `${row.documentType} ${row.documentMasked}`;
+}
+
+export function documentTypeLabel(type: string): string {
+  return personalEs.documentTypes[type as keyof typeof personalEs.documentTypes] ?? type;
+}
+
 export type NewStaffValues = {
   fullName: string;
   countryCode: string;
+  /** Empty when no document is recorded. Type and number are both given or both empty. */
+  documentType: string;
+  documentNumber: string;
   teamCode: string;
   roleCode: string;
   supervisorStaffId: string;
@@ -106,6 +129,10 @@ export function validateNewStaff(values: NewStaffValues): NewStaffErrors {
   const name = values.fullName.trim();
   if (name.length < 1 || name.length > 200) errors.fullName = true;
   if (!/^[A-Z]{2}$/.test(values.countryCode)) errors.countryCode = true;
+  const number = values.documentNumber.trim();
+  if (values.documentType && !number) errors.documentNumber = true;
+  if (number && !values.documentType) errors.documentType = true;
+  if (number && !isValidStaffDocumentNumber(normalizeStaffDocumentNumber(number))) errors.documentNumber = true;
   if (!values.teamCode) errors.teamCode = true;
   if (!values.roleCode) errors.roleCode = true;
   if (!isCalendarDate(values.validFrom)) errors.validFrom = true;
@@ -114,10 +141,19 @@ export function validateNewStaff(values: NewStaffValues): NewStaffErrors {
 
 /** The whole form in one payload: the member plus its first assignment (POST /v1/workforce/staff). */
 export function buildCreateStaffInput(values: NewStaffValues): CreateStaffInput {
+  const number = values.documentNumber.trim();
   return {
     employment: "direct",
     countryCode: values.countryCode,
     fullName: values.fullName.trim(),
+    ...(values.documentType && number
+      ? {
+          document: {
+            type: values.documentType as NonNullable<CreateStaffInput["document"]>["type"],
+            number: normalizeStaffDocumentNumber(number),
+          },
+        }
+      : {}),
     assignment: {
       teamCode: values.teamCode as NonNullable<CreateStaffInput["assignment"]>["teamCode"],
       roleCode: values.roleCode,

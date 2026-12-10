@@ -2,6 +2,8 @@
 -- Tenant tables: coproperty_id + ENABLE/FORCE RLS + copropertyIsolation policy. No DELETE granted to the app role.
 -- staff_change_log is append-only: only SELECT and INSERT.
 -- oncall_contact.staff_member_id is additive and optional; a null value keeps the external-contact behaviour.
+-- staff_members.document_*: encrypted document (AES-256-GCM with AAD coproperty|staff|document, security/field-crypto.ts),
+-- blind index HMAC under STAFF_PII_INDEX_KEY over coproperty|type|number. The plaintext number is never stored; no last4 column.
 CREATE TABLE "staff_assignments" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"coproperty_id" uuid NOT NULL,
@@ -40,10 +42,16 @@ CREATE TABLE "staff_members" (
 	"full_name" text NOT NULL,
 	"user_id" text,
 	"active" boolean DEFAULT true NOT NULL,
+	"document_type" text,
+	"document_ciphertext" text,
+	"document_blind_index" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "staff_member_coproperty_id_unique" UNIQUE("coproperty_id","id"),
 	CONSTRAINT "staff_member_employment_check" CHECK ("staff_members"."employment" = 'direct'),
+	CONSTRAINT "staff_member_document_type_check" CHECK ("staff_members"."document_type" is null or "staff_members"."document_type" in ('CC', 'CE', 'PA', 'NIT', 'PEP', 'PPT')),
+	CONSTRAINT "staff_member_document_consistency_check" CHECK (("staff_members"."document_type" is null and "staff_members"."document_ciphertext" is null and "staff_members"."document_blind_index" is null)
+        or ("staff_members"."document_type" is not null and "staff_members"."document_ciphertext" is not null and "staff_members"."document_blind_index" is not null)),
 	CONSTRAINT "staff_member_name_check" CHECK (char_length(btrim("staff_members"."full_name")) between 1 and 200)
 );
 --> statement-breakpoint
@@ -87,6 +95,7 @@ CREATE UNIQUE INDEX "staff_assignment_open_role_uq" ON "staff_assignments" USING
 CREATE INDEX "staff_assignment_coproperty_staff_valid_idx" ON "staff_assignments" USING btree ("coproperty_id","staff_id","valid_from");--> statement-breakpoint
 CREATE INDEX "staff_change_log_coproperty_staff_created_idx" ON "staff_change_log" USING btree ("coproperty_id","staff_id","created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "staff_member_user_uq" ON "staff_members" USING btree ("coproperty_id","user_id") WHERE "staff_members"."user_id" is not null;--> statement-breakpoint
+CREATE UNIQUE INDEX "staff_member_document_uq" ON "staff_members" USING btree ("coproperty_id","document_blind_index") WHERE "staff_members"."document_blind_index" is not null;--> statement-breakpoint
 ALTER TABLE "oncall_contact" ADD CONSTRAINT "oncall_contact_staff_member_fk" FOREIGN KEY ("coproperty_id","staff_member_id") REFERENCES "public"."staff_members"("coproperty_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 CREATE POLICY "staff_assignment_tenant_isolation" ON "staff_assignments" AS PERMISSIVE FOR ALL TO public USING ("staff_assignments"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("staff_assignments"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "staff_change_log_tenant_isolation" ON "staff_change_log" AS PERMISSIVE FOR ALL TO public USING ("staff_change_log"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("staff_change_log"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint

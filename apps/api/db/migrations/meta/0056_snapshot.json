@@ -1,5 +1,5 @@
 {
-  "id": "3f062b95-1fb6-4f9b-86ca-f6dc6ec75c6c",
+  "id": "7c64fb25-0dda-4eb0-b11a-f24caad9b84f",
   "prevId": "50f47eef-e244-4ef8-a83f-cd016b58ecfe",
   "version": "7",
   "dialect": "postgresql",
@@ -3788,6 +3788,24 @@
           "notNull": true,
           "default": true
         },
+        "document_type": {
+          "name": "document_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "document_ciphertext": {
+          "name": "document_ciphertext",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "document_blind_index": {
+          "name": "document_blind_index",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3804,6 +3822,28 @@
         }
       },
       "indexes": {
+        "staff_member_document_uq": {
+          "name": "staff_member_document_uq",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "document_blind_index",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"staff_members\".\"document_blind_index\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "staff_member_user_uq": {
           "name": "staff_member_user_uq",
           "columns": [
@@ -3882,6 +3922,14 @@
         "staff_member_employment_check": {
           "name": "staff_member_employment_check",
           "value": "\"staff_members\".\"employment\" = 'direct'"
+        },
+        "staff_member_document_type_check": {
+          "name": "staff_member_document_type_check",
+          "value": "\"staff_members\".\"document_type\" is null or \"staff_members\".\"document_type\" in ('CC', 'CE', 'PA', 'NIT', 'PEP', 'PPT')"
+        },
+        "staff_member_document_consistency_check": {
+          "name": "staff_member_document_consistency_check",
+          "value": "(\"staff_members\".\"document_type\" is null and \"staff_members\".\"document_ciphertext\" is null and \"staff_members\".\"document_blind_index\" is null)\n        or (\"staff_members\".\"document_type\" is not null and \"staff_members\".\"document_ciphertext\" is not null and \"staff_members\".\"document_blind_index\" is not null)"
         },
         "staff_member_name_check": {
           "name": "staff_member_name_check",

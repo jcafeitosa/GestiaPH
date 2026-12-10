@@ -1105,7 +1105,8 @@ export const wifiCredential = pgTable(
 ).enableRLS();
 
 // M52 staff core: teams and role catalog per coproperty.
-// CEO decision 2026-12-10 (revocable): only employment = 'direct'; no agent, no management_company, no document_number.
+// CEO decision 2026-12-10 (revocable): only employment = 'direct'; no agent, no management_company.
+// The document number is encrypted (document_ciphertext, AES-256-GCM, see security/field-crypto.ts); the plaintext is never stored.
 // Change events are named domain.entity.action.vN, e.g. staff.assignment.changed.v1 (event_store_type_check).
 export const staffTeams = pgTable(
   "staff_teams",
@@ -1160,6 +1161,12 @@ export const staffMembers = pgTable(
     fullName: text("full_name").notNull(),
     userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
     active: boolean("active").notNull().default(true),
+    // Document (M52). Type and number are both present or both absent; the number is only in ciphertext.
+    documentType: text("document_type"),
+    documentCiphertext: text("document_ciphertext"),
+    // HMAC of "coproperty|type|number" under the index key (STAFF_PII_INDEX_KEY): unique per coproperty, usable for
+    // exact lookup, does not reveal the number. The mask is computed from the decrypted number, never stored.
+    documentBlindIndex: text("document_blind_index"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -1167,6 +1174,17 @@ export const staffMembers = pgTable(
     // Target of the composite FKs from staff_assignments (tenant-consistent references).
     unique("staff_member_coproperty_id_unique").on(t.copropertyId, t.id),
     check("staff_member_employment_check", sql`${t.employment} = 'direct'`),
+    check(
+      "staff_member_document_type_check",
+      sql`${t.documentType} is null or ${t.documentType} in ('CC', 'CE', 'PA', 'NIT', 'PEP', 'PPT')`,
+    ),
+    check(
+      "staff_member_document_consistency_check",
+      sql`(${t.documentType} is null and ${t.documentCiphertext} is null and ${t.documentBlindIndex} is null)
+        or (${t.documentType} is not null and ${t.documentCiphertext} is not null and ${t.documentBlindIndex} is not null)`,
+    ),
+    // One staff member per document per tenant.
+    uniqueIndex("staff_member_document_uq").on(t.copropertyId, t.documentBlindIndex).where(sql`${t.documentBlindIndex} is not null`),
     // One staff record per login per tenant; closes the race that the service-level check leaves open.
     uniqueIndex("staff_member_user_uq").on(t.copropertyId, t.userId).where(sql`${t.userId} is not null`),
     check("staff_member_name_check", sql`char_length(btrim(${t.fullName})) between 1 and 200`),

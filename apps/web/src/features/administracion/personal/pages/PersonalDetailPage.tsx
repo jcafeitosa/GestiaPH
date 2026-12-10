@@ -12,7 +12,7 @@ import { Skeleton } from "@/ui/skeleton.tsx";
 import type { StaffAssignmentDto } from "@gestiaph/contracts/staff";
 import { useEndAssignment, useStaffCatalog, useStaffList } from "../api.ts";
 import { AssignmentsTable } from "../AssignmentsTable.tsx";
-import { currentAssignment, roleLabel, teamLabel, todayInBogota } from "../logic.ts";
+import { currentAssignment, documentTypeLabel, roleLabel, teamLabel, todayInBogota } from "../logic.ts";
 
 const t = personalEs;
 
@@ -104,6 +104,14 @@ export default function PersonalDetailPage() {
             <div>
               <dt className="text-muted-foreground">{t.detail.fields.country}</dt>
               <dd className="font-medium">{member.countryCode}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{t.detail.fields.document}</dt>
+              <dd className="font-medium">
+                {member.documentType && member.documentMasked
+                  ? `${documentTypeLabel(member.documentType)} ${member.documentMasked}`
+                  : t.noDocument}
+              </dd>
             </div>
             <div>
               <dt className="text-muted-foreground">{t.detail.fields.currentRole}</dt>

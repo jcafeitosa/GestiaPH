@@ -3,7 +3,11 @@
 // writes only) in the same transaction. Only employment = 'direct' exists (CEO decision 2026-12-10, revocable).
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
-import { STAFF_ASSIGNMENT_CHANGED_EVENT, type StaffAssignmentChangedPayload } from "@gestiaph/contracts/staff";
+import {
+  normalizeStaffDocumentNumber,
+  STAFF_ASSIGNMENT_CHANGED_EVENT,
+  type StaffAssignmentChangedPayload,
+} from "@gestiaph/contracts/staff";
 import { appendEvents } from "../../events/event-store.ts";
 import { isUniqueViolation } from "../../db/pg-errors.ts";
 import {
@@ -16,10 +20,19 @@ import {
   type StaffAssignment,
   type StaffMember,
 } from "../../db/schema.ts";
+import { blindIndex, decryptField, encryptField, lastFour, maskTail } from "../../security/field-crypto.ts";
 import type { tenantErrors } from "../../tenant/errors.ts";
 import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { userLinkRefusal, type StaffAssignmentInput, type StaffAssignmentPatch, type StaffMemberInput } from "./validate.ts";
+import {
+  staffDocumentAad,
+  staffDocumentIndexValue,
+  userLinkRefusal,
+  type StaffAssignmentInput,
+  type StaffAssignmentPatch,
+  type StaffDocumentType,
+  type StaffMemberInput,
+} from "./validate.ts";
 
 /** Domain refusals. The key is a tenantErrors key, so the handler answers with errorResponse(err.key). */
 export type StaffErrorKey = Extract<
@@ -33,6 +46,7 @@ export type StaffErrorKey = Extract<
   | "validationFailed"
   | "userNotInTenant"
   | "staffUserTaken"
+  | "staffDocumentTaken"
 >;
 
 export class StaffDomainError extends Error {
@@ -50,6 +64,9 @@ export type StaffMemberRow = {
   fullName: string;
   userId: string | null;
   active: boolean;
+  /** Document type and mask only. The number is never part of a row. */
+  documentType: StaffDocumentType | null;
+  documentMasked: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -87,8 +104,11 @@ export type StaffMemberWithAssignments = StaffMemberRow & { assignments: StaffAs
 
 export type CreatedStaff = { staff: StaffMemberRow; assignment: StaffAssignmentRow | null };
 
-/** Explicit field mapping: a stored row can never leak a column that was not listed here. */
-export function toStaffMemberRow(r: StaffMember): StaffMemberRow {
+/**
+ * Explicit field mapping: a stored row can never leak a column that was not listed here. documentMasked is passed in
+ * (computed from the plaintext where it is known, or by readDocumentMask); the mapper never sees the number.
+ */
+export function toStaffMemberRow(r: StaffMember, documentMasked: string | null): StaffMemberRow {
   return {
     id: r.id,
     copropertyId: r.copropertyId,
@@ -97,9 +117,26 @@ export function toStaffMemberRow(r: StaffMember): StaffMemberRow {
     fullName: r.fullName,
     userId: r.userId,
     active: r.active,
+    documentType: (r.documentType as StaffDocumentType | null) ?? null,
+    documentMasked,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
   };
+}
+
+/**
+ * Mask of a stored row's document: decrypted here, with the row's own AAD, and reduced to the mask inside this
+ * function. The plaintext is a local value and is not returned. A payload that does not verify throws FieldCryptoError.
+ */
+function readDocumentMask(r: StaffMember): string | null {
+  if (r.documentType === null || r.documentCiphertext === null) return null;
+  const number = decryptField(r.documentCiphertext, staffDocumentAad(r.copropertyId, r.id));
+  return maskTail(lastFour(number));
+}
+
+/** Row to response, with the mask read from the stored ciphertext. */
+function staffRowOf(r: StaffMember): StaffMemberRow {
+  return toStaffMemberRow(r, readDocumentMask(r));
 }
 
 export function toStaffAssignmentRow(r: StaffAssignment): StaffAssignmentRow {
@@ -250,26 +287,69 @@ export function createStaffMember(ctx: TenantContext, input: StaffMemberInput): 
       if (refusal) throw new StaffDomainError(refusal);
     }
 
-    const [row] = await tx
-      .insert(staffMembers)
-      .values({
-        copropertyId: ctx.copropertyId,
-        employment: "direct",
-        countryCode: input.countryCode,
-        fullName: input.fullName,
-        userId: input.userId,
-      })
-      .returning();
+    // The staff id is generated here, before encryption: it is part of the AAD that binds the ciphertext to its row.
+    const staffId = randomUUID();
+    const document = input.document ? encryptDocument(ctx.copropertyId, staffId, input.document) : null;
+    if (document) {
+      const [duplicate] = await tx
+        .select({ id: staffMembers.id })
+        .from(staffMembers)
+        .where(and(eq(staffMembers.copropertyId, ctx.copropertyId), eq(staffMembers.documentBlindIndex, document.blindIndex)));
+      if (duplicate) throw new StaffDomainError("staffDocumentTaken");
+    }
+
+    let row: StaffMember | undefined;
+    try {
+      [row] = await tx
+        .insert(staffMembers)
+        .values({
+          id: staffId,
+          copropertyId: ctx.copropertyId,
+          employment: "direct",
+          countryCode: input.countryCode,
+          fullName: input.fullName,
+          userId: input.userId,
+          documentType: document?.type ?? null,
+          documentCiphertext: document?.ciphertext ?? null,
+          documentBlindIndex: document?.blindIndex ?? null,
+        })
+        .returning();
+    } catch (err) {
+      // Concurrent create with the same document: the partial unique index is the final guard.
+      if (document && isUniqueViolation(err)) throw new StaffDomainError("staffDocumentTaken");
+      throw err;
+    }
     if (!row) throw new Error("staff member insert returned no row");
     await logChange(tx, ctx, row.id, "create", null, { countryCode: row.countryCode, active: row.active });
 
-    if (!input.assignment) return { staff: toStaffMemberRow(row), assignment: null };
+    // The mask comes from the number in hand (no decryption needed on the create path).
+    const staff = toStaffMemberRow(row, document?.masked ?? null);
+    if (!input.assignment) return { staff, assignment: null };
     const assignment = await insertAssignment(tx, ctx, row, input.assignment);
-    return { staff: toStaffMemberRow(row), assignment };
+    return { staff, assignment };
   });
 }
 
-/** Members of the coproperty with all their assignments. Returns no document field: none exists in the schema. */
+/**
+ * Encrypts the canonical number under the AAD of its row and derives the tenant-scoped blind index and the mask.
+ * Runs before any query or write; the plaintext is not kept past this call (it is not in the returned object, the
+ * change log or the event payload).
+ */
+function encryptDocument(
+  copropertyId: string,
+  staffId: string,
+  input: { type: StaffDocumentType; number: string },
+): { type: StaffDocumentType; ciphertext: string; blindIndex: string; masked: string } {
+  const number = normalizeStaffDocumentNumber(input.number);
+  return {
+    type: input.type,
+    ciphertext: encryptField(number, staffDocumentAad(copropertyId, staffId)),
+    blindIndex: blindIndex(staffDocumentIndexValue(copropertyId, input.type, number)),
+    masked: maskTail(lastFour(number)),
+  };
+}
+
+/** Members of the coproperty with all their assignments. Each document is read as a mask only (decrypted in this file). */
 export function listStaffMembers(ctx: TenantContext): Promise<StaffMemberWithAssignments[]> {
   return withTenantContext(ctx, async (tx) => {
     const members = await tx
@@ -283,7 +363,7 @@ export function listStaffMembers(ctx: TenantContext): Promise<StaffMemberWithAss
       .where(eq(staffAssignments.copropertyId, ctx.copropertyId))
       .orderBy(asc(staffAssignments.validFrom));
     return members.map((m) => ({
-      ...toStaffMemberRow(m),
+      ...staffRowOf(m),
       assignments: assignments.filter((a) => a.staffId === m.id).map(toStaffAssignmentRow),
     }));
   });
@@ -426,6 +506,6 @@ export function getOwnStaff(ctx: TenantContext): Promise<StaffMemberWithAssignme
       .from(staffAssignments)
       .where(and(eq(staffAssignments.copropertyId, ctx.copropertyId), eq(staffAssignments.staffId, member.id)))
       .orderBy(asc(staffAssignments.validFrom));
-    return { ...toStaffMemberRow(member), assignments: assignments.map(toStaffAssignmentRow) };
+    return { ...staffRowOf(member), assignments: assignments.map(toStaffAssignmentRow) };
   });
 }
