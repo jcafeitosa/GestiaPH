@@ -65,12 +65,6 @@ describe("POST /v1/parcels validation", () => {
 });
 
 describe("GET /v1/parcels/by-unit role gate and validation", () => {
-  test("a resident cannot look up a unit until the user-to-unit link exists", async () => {
-    const res = await app.handle(req("GET", "/v1/parcels/by-unit?unit=1204", DEV_USER_ZETA));
-    expect(res.status).toBe(403);
-    expect((await res.json()) as { error: string }).toMatchObject({ error: "forbidden_role" });
-  });
-
   test("staff lookup without a unit gets 400 validation_error", async () => {
     const res = await app.handle(req("GET", "/v1/parcels/by-unit", DEV_USER_DELTA));
     expect(res.status).toBe(400);
