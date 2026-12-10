@@ -19,6 +19,7 @@ import {
   handleTenantPing,
   authHandler,
 } from "./tenant/routes.ts";
+import { runInRequestTx } from "./tenant/rls.ts";
 import { handleAcceptInvitation, handleCreateInvitation } from "./tenant/invitations.ts";
 import { handleCouncilDashboardSummary } from "./modules/council/handlers.ts";
 import {
@@ -158,7 +159,7 @@ export function createApp() {
       if (body.status !== "ok") set.status = 503;
       return body;
     });
-  if (env.GESTIAPH_E0_DEV_AUTH) app.get("/v1/dev/auth-status", () => handleDevAuthStatus());
+  if (env.GESTIAPH_E0_DEV_AUTH) app.get("/v1/dev/auth-status", () => runInRequestTx(() => handleDevAuthStatus()));
   return app
     .get("/v1", () => ({
       name: "GestiaPH API",
@@ -172,9 +173,9 @@ export function createApp() {
     .post("/v1/session/active-coproperty", async ({ request }) =>
       handleSetActiveCoproperty(request),
     )
-    .post("/v1/memberships/invitations", ({ request }) => handleCreateInvitation(request))
-    .post("/v1/memberships/invitations/accept", ({ request }) => handleAcceptInvitation(request))
-    .get("/v1/tenant/ping", async ({ request }) => handleTenantPing(request))
+    .post("/v1/memberships/invitations", ({ request }) => runInRequestTx(() => handleCreateInvitation(request)))
+    .post("/v1/memberships/invitations/accept", ({ request }) => runInRequestTx(() => handleAcceptInvitation(request)))
+    .get("/v1/tenant/ping", async ({ request }) => runInRequestTx(() => handleTenantPing(request)))
     .get("/v1/council/dashboard-summary", async ({ request }) =>
       handleCouncilDashboardSummary(request),
     )
@@ -193,23 +194,23 @@ export function createApp() {
     .get("/v1/obligations", async ({ request }) =>
       handleListObligations(request),
     )
-    .get("/v1/pqrs", async ({ request }) => handleListPqrs(request))
-    .post("/v1/pqrs", async ({ request }) => handleCreatePqrs(request))
-    .get("/v1/pqrs/:id", async ({ request, params }) => handleGetPqrs(request, params.id))
+    .get("/v1/pqrs", async ({ request }) => runInRequestTx(() => handleListPqrs(request)))
+    .post("/v1/pqrs", async ({ request }) => runInRequestTx(() => handleCreatePqrs(request)))
+    .get("/v1/pqrs/:id", async ({ request, params }) => runInRequestTx(() => handleGetPqrs(request, params.id)))
     .patch("/v1/pqrs/:id/status", async ({ request, params }) =>
       handleChangePqrsStatus(request, params.id),
     )
-    .get("/v1/units", async ({ request }) => handleListUnits(request))
-    .post("/v1/units", async ({ request }) => handleCreateUnit(request))
-    .patch("/v1/units/:id", async ({ request, params }) => handleUpdateUnit(request, params.id))
-    .get("/v1/coefficients/current", async ({ request }) => handleGetCurrentCoefficients(request))
-    .post("/v1/coefficients/versions", async ({ request }) => handleCreateCoefficientVersion(request))
+    .get("/v1/units", async ({ request }) => runInRequestTx(() => handleListUnits(request)))
+    .post("/v1/units", async ({ request }) => runInRequestTx(() => handleCreateUnit(request)))
+    .patch("/v1/units/:id", async ({ request, params }) => runInRequestTx(() => handleUpdateUnit(request, params.id)))
+    .get("/v1/coefficients/current", async ({ request }) => runInRequestTx(() => handleGetCurrentCoefficients(request)))
+    .post("/v1/coefficients/versions", async ({ request }) => runInRequestTx(() => handleCreateCoefficientVersion(request)))
     .post("/v1/coefficients/versions/:id/publish", async ({ request, params }) =>
       handlePublishCoefficientVersion(request, params.id),
     )
-    .get("/v1/persons", async ({ request }) => handleListPersons(request))
-    .post("/v1/onboarding/imports", async ({ request }) => handleImportUnits(request))
-    .post("/v1/persons", async ({ request }) => handleCreatePerson(request))
+    .get("/v1/persons", async ({ request }) => runInRequestTx(() => handleListPersons(request)))
+    .post("/v1/onboarding/imports", async ({ request }) => runInRequestTx(() => handleImportUnits(request)))
+    .post("/v1/persons", async ({ request }) => runInRequestTx(() => handleCreatePerson(request)))
     .get("/v1/sac/tickets", async ({ request }) =>
       handleListSacTickets(request),
     )
@@ -272,11 +273,11 @@ export function createApp() {
     .get("/.well-known/agent-card.json", ({ request }) =>
       handleAgentCard(request),
     )
-    .post("/v1/agents/mcp", async ({ request }) => handleMcpPost(request))
-    .get("/v1/agents/mcp", async ({ request }) => handleMcpGet(request))
-    .post("/v1/agents/oauth/authorize", () => handleOAuthNotReady())
-    .post("/v1/agents/oauth/token", () => handleOAuthNotReady())
-    .post("/v1/agents/oauth/register", () => handleOAuthNotReady())
+    .post("/v1/agents/mcp", async ({ request }) => runInRequestTx(() => handleMcpPost(request)))
+    .get("/v1/agents/mcp", async ({ request }) => runInRequestTx(() => handleMcpGet(request)))
+    .post("/v1/agents/oauth/authorize", () => runInRequestTx(() => handleOAuthNotReady()))
+    .post("/v1/agents/oauth/token", () => runInRequestTx(() => handleOAuthNotReady()))
+    .post("/v1/agents/oauth/register", () => runInRequestTx(() => handleOAuthNotReady()))
     .post("/v1/agents/tool/:toolId", async ({ request, params }) =>
       handleToolInvoke(request, params.toolId),
     )
@@ -289,7 +290,7 @@ export function createApp() {
     .post("/v1/integrations/openbot/oauth/authorize", () =>
       handleOAuthNotReady(),
     )
-    .post("/v1/integrations/openbot/oauth/token", () => handleOAuthNotReady())
+    .post("/v1/integrations/openbot/oauth/token", () => runInRequestTx(() => handleOAuthNotReady()))
     .post("/v1/integrations/openbot/oauth/register", () =>
       handleOAuthNotReady(),
     )
