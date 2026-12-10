@@ -325,9 +325,16 @@
       "breakpoints": true
     },
     {
+      "idx": 52,
+      "version": "7",
+      "when": 1798001500000,
+      "tag": "0052_wifi_nas_device",
+      "breakpoints": true
+    },
+    {
       "idx": 83,
       "version": "7",
-      "when": 1798004300000,
+      "when": 1798001600000,
       "tag": "0083_platform_pilot_lead_intake",
       "breakpoints": true
     }
