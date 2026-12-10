@@ -45,6 +45,15 @@ describe.skipIf(!enabled)("M62 onboarding (Postgres)", () => {
     });
   });
 
+  /** Reads one account status as the operator (the table is RLS-scoped; an unscoped read sees no row under the owner role). */
+  async function accountStatus(id: string): Promise<string | undefined> {
+    return db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
+      const rows = await tx.execute(sql`select status from platform_client_account where id = ${id}`);
+      return (rows as unknown as { status: string }[])[0]?.status;
+    });
+  }
+
   let runId = "";
   const key = `onb-${RUN}-start`;
 
@@ -78,8 +87,7 @@ describe.skipIf(!enabled)("M62 onboarding (Postgres)", () => {
     const body = (await res.json()) as { step: { status: string; last_error_code: string } };
     expect(body.step.status).toBe("failed");
     expect(body.step.last_error_code).toBe("handler_not_wired");
-    const acct = await db.execute(sql`select status from platform_client_account where id = ${accountId}`);
-    expect((acct as unknown as { status: string }[])[0]?.status).toBe("provisioning");
+    expect(await accountStatus(accountId)).toBe("provisioning");
   });
 
   test("T-3 / RN-3: ready with an incomplete run answers 422 and lists what is missing", async () => {
@@ -116,8 +124,7 @@ describe.skipIf(!enabled)("M62 onboarding (Postgres)", () => {
     // Operator-side step completion for the tests: the handlers are not wired, so these rows are set directly.
     const res = await post(`/v1/platform/onboarding/runs/${runId}/ready`, operatorId, undefined);
     expect(res.status).toBe(200);
-    const acct = await db.execute(sql`select status from platform_client_account where id = ${accountId}`);
-    expect((acct as unknown as { status: string }[])[0]?.status).toBe("active");
+    expect(await accountStatus(accountId)).toBe("active");
     const n = await db.transaction(async (tx) => {
       await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
       const rows = await tx.execute(sql`
