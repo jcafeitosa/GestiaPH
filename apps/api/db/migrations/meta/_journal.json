@@ -206,9 +206,23 @@
       "breakpoints": true
     },
     {
+      "idx": 31,
+      "version": "7",
+      "when": 1797800100000,
+      "tag": "0029_oncall_contacts",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797800101000,
+      "tag": "0031_platform_compliance_support_log",
+      "breakpoints": true
+    },
+    {
       "idx": 35,
       "version": "7",
-      "when": 1797800002000,
+      "when": 1797800200000,
       "tag": "0035_platform_client_account",
       "breakpoints": true
     }
