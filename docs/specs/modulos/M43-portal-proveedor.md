@@ -23,7 +23,7 @@ Fontes de produto: [modulo-portal-proveedor-cotizaciones.md](../../product/modul
 | G-COMPLIANCE-AUDIT | `en progreso` (`:79`) | Trilha append-only da apertura depende do controle de auditoria | `critico-consolidado.md:79` |
 | G-FIN-RECON | `doc cumplido` (`:45`) | Não bloqueia M43 diretamente; referência para pagamento posterior (M24/M35) | `critico-consolidado.md:45` |
 | D-1, D-3 | `pendente CEO` (seção 11) | Rota da API e regra de apertura sem decisão | seção 11 |
-| G-VENDOR-PII | `abierto` (defeito de código, D-O4: correção é item de gate, não edição de spec; dono CTO) | `GET /v1/public/vendor-bids/:token` retorna `coproperty_id` no stub; remover antes de GA | `apps/api/src/app.ts:174-175`; `apps/api/src/modules/procurement/handlers.ts:3` |
+| G-VENDOR-PII | `cumplido` (teste de regressão em 2026-12-10) | Rota pública sem `coproperty_id` nem dado de bid; coberta por `apps/api/src/modules/procurement/vendor-bid-pii.test.ts` | `apps/api/src/modules/procurement/vendor-bid-pii.test.ts` |
 
 ## 3. Atores e permissões
 
