@@ -197,8 +197,8 @@ D-n:
 | D-8 | Computer Use entra no escopo (D-O2, revoga exclusão de ADR-021 §36 via ADR-023). Execução só no contêiner do fork OpenBot (ADR-021), nunca no cliente. Controles e gates: §2 (G-CU-SEC, G-CU-LEGAL). Remote desktop segue fora do escopo | D-O2 (`aceita`); ADR-023 (ausente, registro M40-05) |
 | D-9 | Exclusão de cloud OpenBot e billing upstream | ADR-014; ADR-021 | `pendente CEO` + CTO |
 | D-10 | Exclusão de agentes CLI de terceiros (Codex, Claude Code) no cliente de P-ADM | ADR-014; §1 | `pendente CEO` + CTO |
-| D-11 | Exclusão de substituição do app GestiaPH Campo na tablet de portaria | `modulo-cliente-escritorio.md` (COO) | `pendente CEO` |
-| D-12 | Web client opcional além do cliente desktop | [INFERÊNCIA] sem fonte de produto no repo; rótulo "(v2)" do §14 anterior | `pendente CEO` |
+| D-11 | Exclusão de substituição do app GestiaPH Campo na tablet de portaria | `modulo-cliente-escritorio.md` (COO) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): app Campo continua na tablet de portaria; sem substituição na v1: não há decisão para substituir |
+| D-12 | Web client opcional além do cliente desktop | [INFERÊNCIA] sem fonte de produto no repo; rótulo "(v2)" do §14 anterior | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): sem web client adicional; o cliente é o desktop: escopo mínimo |
 
 Objeções do Crítico:
 - C-1: duas stacks (catálogo e doc de produto) e três ADRs (011, 012, 014) sem decisão. NO-GO até D-1.
