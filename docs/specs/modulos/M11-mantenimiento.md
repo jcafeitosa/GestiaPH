@@ -1,8 +1,8 @@
 # M11 Mantenimiento (tablero de tareas y órdenes de trabajo): spec técnica
 
-Status: `fixture` (evidência) · Preparação: `bloqueado` (G-TENANT para E5; G-OPS e G-HW-OEM para MQTT/GA; dono: CEO para D-1 a D-12; asesor legal para Q-1 a Q-3 e D-13) · Jurisdição: CO · Épica: E5 · Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (fila `M11`, App Campo / PWA Campo, UX-D6)
+Status: `parcial` (evidência: tabela `work_task` com RLS na migration `0013_operations_tenant_tables.sql`, acesso por `operations/store.ts`, isolamento em `operations/tenant-isolation.test.ts`; sem MQTT, preventivos nem OT completas) · Preparação: `bloqueado` (G-TENANT para E5; G-OPS e G-HW-OEM para MQTT/GA; dono: CEO para D-1 a D-12; asesor legal para Q-1 a Q-3 e D-13) · Jurisdição: CO · Épica: E5 · Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (fila `M11`, App Campo / PWA Campo, UX-D6)
 
-Convenção: "fixture" = rota e persistência existem só em memória (`apps/api/src/modules/domain/dev-fixtures.ts`). Tabelas, rotas `POST`, eventos e regras marcadas como **planejado** não existem no código. Valores sem fonte citada aparecem como `[PENDENTE-ASESOR]` ou D-n/Q-n.
+Convenção: "fixture" = rota e persistência existem só em memória (`apps/api/src/modules/domain/dev-fixtures.ts`); a listagem e a mudança de status de tarefas já persistem em Postgres (ver Status). Tabelas, rotas `POST`, eventos e regras marcadas como **planejado** não existem no código. Valores sem fonte citada aparecem como `[PENDENTE-ASESOR]` ou D-n/Q-n.
 
 ---
 

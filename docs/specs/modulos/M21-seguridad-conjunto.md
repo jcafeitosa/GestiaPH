@@ -1,7 +1,7 @@
 # M21 — Seguridad del conjunto (seguridad física y operativa)
 
 Status de preparação: `bloqueado` (D-1 a D-11, D-16 a D-18 pendentes com CEO, CSO ou asesor; gates G-TENANT e G-HW-OEM `abierto` por D-O3(2); G-OPS e G-DPA-BIO abertos ou em progresso).
-Status de evidência: `fixture` (incidentes em memória; sem tabela de incidentes nas migrations).
+Status de evidência: `parcial`. Incidentes persistidos em Postgres (migration `apps/api/db/migrations/0013_operations_tenant_tables.sql`, tabela `security_incident` com RLS por `coproperty_id`; acesso via `apps/api/src/modules/operations/store.ts` em transação de tenant; isolamento coberto por `apps/api/src/modules/operations/tenant-isolation.test.ts`, verificado em Postgres limpo em 2026-12-09: 286 pass, 0 fail). Seed de desenvolvimento em `seedOperationsFixtures`. Sem as regras de negócio da spec: ver seções 4 e 9.
 Jurisdição aplicável: **CO** (`country_code = 'CO'`). Fuso `America/Bogota`; locale `es-CO`. Brasil fora do sistema (D-O1): nenhum requisito, termo ou integração brasileira.
 Fonte principal: [modulo-seguridad-conjunto.md](../../product/modulo-seguridad-conjunto.md) (produto) e [debate-cso.md](../../programa/debates/debate-cso.md) (decisões CSO, wave C).
 

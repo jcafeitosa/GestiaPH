@@ -54,7 +54,7 @@ Planejado y no implementado: RBAC por copropiedad persistido en DB (la tabla `me
 7. Listado de membresías en dev (`GET /v1/session/memberships`, `tenant/routes.ts:15-26`); sin rama de producción: en prod devuelve 401 (`resolveUserIdFromRequest` sólo acepta dev).
 8. Ping de tenant con sesión RLS en prod (`GET /v1/tenant/ping`, `tenant/routes.ts:48-94`); en dev `rls_session` es null.
 9. Dashboard del consejo, shell DB-D (`GET /v1/council/dashboard-summary`) — fixture.
-10. Aprobaciones: lista (`GET /v1/governance/approvals`) y voto (`POST /v1/governance/approvals/:id/vote`, 404 `approval_not_found`) — fixture.
+10. Aprobaciones: lista (`GET /v1/governance/approvals`) y voto (`POST /v1/governance/approvals/:id/vote`, 404 `approval_not_found`) — Postgres (`governance/store.ts`).
 11. Rendición (`GET /v1/governance/rendicion-status`) y cierre de mes (`GET /v1/finance/month-close?period=`) — fixture.
 12. Obligaciones (`GET /v1/obligations`) — fixture.
 13. PQRS: `GET /v1/pqrs`, `POST /v1/pqrs` (400 `invalid_subject` si asunto < 3; 201). Routing a M5/M11/M21/M25/M33 en `modules/operations/routing.ts:3-39` (función pura, real). Persistencia: fixture.
@@ -90,8 +90,8 @@ Rutas registradas en `apps/api/src/app.ts` (verificadas):
 | POST | /v1/session/active-coproperty | real dev; 401 en prod |
 | GET | /v1/tenant/ping | real (prod con RLS) |
 | GET | /v1/council/dashboard-summary | fixture |
-| GET | /v1/governance/approvals | fixture |
-| POST | /v1/governance/approvals/:id/vote | fixture |
+| GET | /v1/governance/approvals | Postgres |
+| POST | /v1/governance/approvals/:id/vote | Postgres |
 | GET | /v1/governance/rendicion-status | fixture |
 | GET | /v1/finance/month-close | fixture |
 | GET | /v1/obligations | fixture |

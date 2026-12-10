@@ -13,13 +13,13 @@ decision_date: 2026-12-08
 
 ## Contexto
 
-[OpenBot](https://github.com/CopilotKit/OpenBot) ofrece cliente Mac/Windows, UI React y patrones CopilotKit/AG-UI. GestiaPH necesita **app de escritorio** para administradoras y operación fija (M40), sin segundo backend ni ruptura ADR-001 ([debate](../programa/debates/debate-cto-m40-desktop-openbot.md)).
+[OpenBot](https://github.com/CopilotKit/OpenBot) ofrece cliente Mac/Windows, UI React y patrones CopilotKit/AG-UI. GestiaPH necesita **app de escritorio** para administradoras y operación fija (M40), sin segundo backend ni ruptura ADR-001 ([debate](../../programa/debates/debate-cto-m40-desktop-openbot.md)).
 
 ### Alternativas consideradas (CEO 2026-12-08)
 
 | Upstream | Veredicto | Motivo |
 | --- | --- | --- |
-| **[nightly-labs/openbot](https://github.com/nightly-labs/openbot)** | **Rechazado (técnico)** | Desktop maduro pero núcleo = agentes CLI locales + `danger-full-access`; no encaja portal PH multi-tenant sin vaciar el producto. Licencia **no** usada como criterio (CEO 2026-12-08). [debate](../programa/debates/debate-cto-m40-comparacao-openbot-upstreams.md) |
+| **[nightly-labs/openbot](https://github.com/nightly-labs/openbot)** | **Rechazado (técnico)** | Desktop maduro pero núcleo = agentes CLI locales + `danger-full-access`; no encaja portal PH multi-tenant sin vaciar el producto. Licencia **no** usada como criterio (CEO 2026-12-08). [debate](../../programa/debates/debate-cto-m40-comparacao-openbot-upstreams.md) |
 | **Tauri/Electron + WebView `apps/web` solamente** | Plan B | Sin fork OpenBot |
 | **CopilotKit/OpenBot** | **Elegido** | Fork selectivo `app/` + AG-UI M19 / API única ADR-001 |
 

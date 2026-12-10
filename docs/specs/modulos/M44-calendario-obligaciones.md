@@ -1,6 +1,6 @@
 # M44 Calendario de obligaciones regulatorias
 
-Status de evidência: `fixture`
+Status de evidência: `parcial`. Listagem de obrigações persistida em Postgres (migration `apps/api/db/migrations/0013_operations_tenant_tables.sql`, tabela `obligation` com RLS por `coproperty_id`; acesso via `apps/api/src/modules/operations/store.ts` em transação de tenant; isolamento coberto por `apps/api/src/modules/operations/tenant-isolation.test.ts`, verificado em Postgres limpo em 2026-12-09: 286 pass, 0 fail). Seed de desenvolvimento em `seedOperationsFixtures`. Sem as regras de negócio da spec: ver seções 4 e 9.
 Preparação: `bloqueado` (G-TENANT, G-LEGAL-COMMS-HORARIO, G-OBS-DASHBOARD; D-1, D-4 e D-7 pendentes CEO; D-3, D-6 e Q-1 pendentes asesor).
 Épica: E5 ext. · Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (linha 80) · Prioridade: P2
 Fontes de produto: [modulo-calendario-obligaciones-regulatorias.md](../../product/modulo-calendario-obligaciones-regulatorias.md)

@@ -141,7 +141,7 @@ parent: investigacao-p0-competencia-documental.md
 | ID | SIPHO | Acción GestiaPH | Estado |
 | --- | --- | --- | --- |
 | **GAP-SIPHO-01** | Calificar PQRS, paquetería, reservas | § en [mercado-inicial-colombia.md](mercado-inicial-colombia.md) PQRS + encuesta ligera M17 | cerrado doc 2026-12-08 |
-| **GAP-SIPHO-02** | Ingesta facturas proveedor email/OCR | Aliado a **C5** + [RADIAN](engineering/dian-radian-recepcion-fe.md); no prometer GA antes de spike | abierto fase C5 |
+| **GAP-SIPHO-02** | Ingesta facturas proveedor email/OCR | Aliado a **C5** + [RADIAN](../engineering/dian-radian-recepcion-fe.md); no prometer GA antes de spike | abierto fase C5 |
 | **GAP-SIPHO-03** | Citofonía celular sin internet / sin app residente | M15 Modo **C** como **oferta CO** recomendada vs VoIP app | cerrado doc 2026-12-08 |
 | **GAP-SIPHO-04** | Lista 12 formatos exógena en marketing | Enumerar target en M13 fase C5 | cerrado doc 2026-12-08 |
 | **GAP-SIPHO-05** | ReteICA matrices | Fila en M13 impuestos | cerrado doc 2026-12-08 |

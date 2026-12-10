@@ -16,8 +16,11 @@ beforeEach(() => {
   resetDevTenantStore();
 });
 
+// The 200 summary counts pending approvals (M36) in Postgres, so those cases need TEST_DATABASE_URL.
+const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
+
 describe("council DB-D summary", () => {
-  test("presidente_consejo can read summary on member coproperty", async () => {
+  test.skipIf(!DB_TESTS)("presidente_consejo can read summary on member coproperty", async () => {
     const app = createApp();
     const res = await app.handle(
       new Request("http://localhost/v1/council/dashboard-summary", {
@@ -46,7 +49,7 @@ describe("council DB-D summary", () => {
     expect(res.status).toBe(403);
   });
 
-  test("admin_ph without council role can read summary stub", async () => {
+  test.skipIf(!DB_TESTS)("admin_ph without council role can read summary stub", async () => {
     const app = createApp();
     const res = await app.handle(
       new Request("http://localhost/v1/council/dashboard-summary", {
