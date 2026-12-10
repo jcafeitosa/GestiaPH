@@ -359,3 +359,16 @@ Fontes consultadas:
 - Ativos servidos do próprio origin, copiados no build por `apps/web/vite.config.ts`: `ocr/worker.min.js` (111 KB), `ocr/core/tesseract-core-simd-lstm.wasm.js` (3,9 MB) e `ocr/lang/eng.traineddata.gz` (2,9 MB). Total aproximado de 7 MB, carregados só após o clique "Leer cédula digital".
 - CSP: `script-src 'self' 'wasm-unsafe-eval'` em `apps/web/nginx.conf`. Sem `unsafe-eval`.
 - Não verificado: leitura com câmera real, documentos reais e taxa de acerto na MRZ impressa do policarbonato.
+
+## 17. Privacidade (revisão CISO)
+
+Status: **[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]**. Revisão completa: [revisao-privacidade-m3-porteria.md](../../seguranca/revisao-privacidade-m3-porteria.md) (branch `claude/project-thread-bzh8qw`, PR #199, ainda não mergeado).
+
+Regras aplicadas no código (P1):
+
+1. **Payload bruto não sai do dispositivo.** O cliente lê o PDF417, a MRZ ou o QR e envia só os campos mínimos. `POST /v1/porteria/visits` recusa com 400 `invalid_field` qualquer chave fora da lista (`document_type`, `document_number`, `visitor_name`, `client_event_id`, `kind`, `reason`), sem ecoar valores. Testes canário em `visitor-privacy-canary.test.ts` e `privacy-canary.test.ts`.
+2. **Parser do servidor só para fixtures e digitação manual.** A rota nunca chama o parser de leitura. O servidor só valida o formato do número digitado à mão (`normalizeManualDocumentNumber`).
+3. **Sem RH nem minúcias por construção.** O tipo de retorno do parser não tem campo para tipo sanguíneo nem biometria; esses bytes são pulados.
+4. **Data de nascimento fora por padrão.** `includeBirthDate` é opt-in (default `false`) e não é persistida nem devolvida por padrão. Se a política de menores exigir, `is_minor` é calculado no dispositivo e enviado só como booleano (RN-11 aberta).
+
+Pendências: revisão jurídica (Ley 1581, artigos a confirmar), retenção proposta de 90 dias após check-out (configurável de 30 a 180 por `jurisdiction_rule`), cifragem em repouso do número do documento (AES-256-GCM e blind index), e fila offline (US-10) ainda não implementada. A fila deve guardar só o shape `WalkInVisitorInput` de `@gestiaph/contracts/id-document`.

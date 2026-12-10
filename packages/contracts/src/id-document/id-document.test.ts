@@ -9,6 +9,7 @@ import { parseIdDocument, type ParseOptions } from "./index.ts";
 
 const NOW = new Date(Date.UTC(2030, 5, 1)); // injected clock: the tests never read the real date
 const OPTIONS: ParseOptions = { now: NOW };
+const WITH_BIRTH: ParseOptions = { now: NOW, includeBirthDate: true }; // birth date is opt-in
 const NUL = "\u0000";
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -121,7 +122,7 @@ describe("PDF417 cédula (back of the yellow card)", () => {
       secondName: "ÑUÑO",
       birth: "19950412",
     });
-    const result = parseIdDocument(raw, OPTIONS);
+    const result = parseIdDocument(raw, WITH_BIRTH);
     expect(result).toEqual({
       ok: true,
       record: {
@@ -182,6 +183,13 @@ describe("PDF417 cédula (back of the yellow card)", () => {
     expect(json).not.toMatch(/bloodType|rh|fingerprint|afis|minutiae|sex|municipality|department/i);
   });
 
+  test("birth date is opt-in: without includeBirthDate the record has no birthDate key", () => {
+    const result = parseIdDocument(buildPdf417(), OPTIONS);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect("birthDate" in result.record).toBe(false);
+  });
+
   test("includeBirthDate false removes the birthDate key entirely", () => {
     const result = parseIdDocument(buildPdf417(), { now: NOW, includeBirthDate: false });
     expect(result.ok).toBe(true);
@@ -207,7 +215,7 @@ describe("PDF417 cédula (back of the yellow card)", () => {
 describe("MRZ TD1 (digital cédula)", () => {
   test("valid three-line MRZ: names, two-digit birth year resolved with the injected clock", () => {
     const [l1, l2, l3] = buildTd1({ birth: "950412", surnames: "PRUEBA<TEST", givenNames: "ANA<MARIA" });
-    const result = parseIdDocument(`${l1}\n${l2}\n${l3}`, OPTIONS);
+    const result = parseIdDocument(`${l1}\n${l2}\n${l3}`, WITH_BIRTH);
     expect(result).toEqual({
       ok: true,
       record: {
@@ -230,8 +238,8 @@ describe("MRZ TD1 (digital cédula)", () => {
 
   test("two-digit year pivots on the injected clock (future years go to the previous century)", () => {
     // NOW is in 2030: yy 05 is 2005, yy 45 is 1945.
-    const young = parseIdDocument(buildTd1({ birth: "050601" }).join("\n"), OPTIONS);
-    const old = parseIdDocument(buildTd1({ birth: "450601" }).join("\n"), OPTIONS);
+    const young = parseIdDocument(buildTd1({ birth: "050601" }).join("\n"), WITH_BIRTH);
+    const old = parseIdDocument(buildTd1({ birth: "450601" }).join("\n"), WITH_BIRTH);
     expect(young.ok && young.record.birthDate).toBe("2005-06-01");
     expect(old.ok && old.record.birthDate).toBe("1945-06-01");
   });

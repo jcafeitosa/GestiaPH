@@ -101,3 +101,13 @@ describe("offline idempotency: client_event_id is validated before any write", (
     expect(await res.json()).toMatchObject({ error: "invalid_client_event_id" });
   });
 });
+
+describe("manual document number: format only, never echoed", () => {
+  test("a document number with letters answers 400 invalid_document_number without echoing it", async () => {
+    const res = await app.handle(post(DEV_USER_DELTA, { visitor_name: "Ana", document_number: "CC-12A4" }));
+    expect(res.status).toBe(400);
+    const text = await res.text();
+    expect(JSON.parse(text)).toMatchObject({ error: "invalid_document_number" });
+    expect(text).not.toContain("CC-12A4");
+  });
+});

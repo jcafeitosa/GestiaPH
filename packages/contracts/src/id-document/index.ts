@@ -14,6 +14,7 @@ import { parsePdf417Cedula, hasPdf417Signature } from "./pdf417-cedula.ts";
 import { PDF417_ATTEMPT_MIN_LENGTH, PDF417_MIN_LENGTH, TD1_LINE_LENGTH } from "./layouts.ts";
 import { parseTd1 } from "./mrz-td1.ts";
 import { mrzCandidatesFromOcr } from "./mrz-ocr.ts";
+import { normalizeDocumentNumber } from "./normalize.ts";
 import type {
   IdDocumentErrorCode,
   IdDocumentResult,
@@ -28,11 +29,13 @@ export type {
   IdDocumentResult,
   ParseOptions,
   VisitorIdRecord,
+  WalkInVisitorInput,
 } from "./types.ts";
 export { OCR_DIGIT_CONFUSIONS } from "./mrz-ocr.ts";
 
 /** The only place a record is built. Adding a key here is a privacy decision, not a convenience. */
 export function toVisitorIdRecord(identity: ParsedIdentity, includeBirthDate: boolean): VisitorIdRecord {
+  // Opt-in: the birth date is copied only when the caller asks for it (default false, CISO review P1).
   const record: VisitorIdRecord = {
     documentType: "CC",
     documentNumber: identity.documentNumber,
@@ -116,8 +119,21 @@ export function parseIdDocument(input: unknown, options: ParseOptions): IdDocume
   try {
     const outcome = classify(input, options.now);
     if (!outcome.ok) return { ok: false, error: outcome.error };
-    return { ok: true, record: toVisitorIdRecord(outcome.identity, options.includeBirthDate !== false) };
+    return { ok: true, record: toVisitorIdRecord(outcome.identity, options.includeBirthDate === true) };
   } catch {
     return { ok: false, error: "malformed" };
   }
+}
+
+const DOCUMENT_NUMBER_FORMAT = /^\d{1,10}$/;
+
+/**
+ * Format check for a document number typed by hand at the front desk. Same rule as the scan parser (digits, at most
+ * 10, leading zeros dropped), so a typed number and a scanned one compare equal. It does not prove identity: the
+ * porteria checks the physical document. Returns the normalized number, or null. Never throws; never echoes input.
+ */
+export function normalizeManualDocumentNumber(input: unknown): string | null {
+  if (typeof input !== "string") return null;
+  const normalized = normalizeDocumentNumber(input.trim());
+  return DOCUMENT_NUMBER_FORMAT.test(normalized) ? normalized : null;
 }
