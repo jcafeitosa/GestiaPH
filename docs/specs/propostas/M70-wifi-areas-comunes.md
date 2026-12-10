@@ -337,15 +337,17 @@ Pedido de Julio Cezar (2026-12-10, revogável por ele). Quando uma área comum (
 
 ---
 
-## 17. Fatia 2 implementada: autorização por rlm_rest
+## 17. Fatia 2 implementada: autorização por rlm_rest, chave por NAS
 
-- **Endpoint interno**: `POST /v1/internal/radius/:coproperty_id/authorize`. O `coproperty_id` vem da URL, que o FreeRADIUS gera a partir da configuração do NAS. O cuerpo não define o tenant.
-- **Autenticação do chamador**: cabeçalho `x-radius-shared-secret`, comparado em tempo constante contra `RADIUS_REST_SECRET` (mínimo 32 caracteres). Sem o segredo, a rota recusa antes de tocar a base.
-- **Verificação**: a senha é conferida contra o hash bcrypt da credencial ativa daquela copropiedad. Usuário inexistente gasta o mesmo tempo de verificação e recebe a mesma recusa.
-- **Resposta**: `200` com `control.Auth-Type = Accept`, ou `401` com `Reject`. A senha nunca entra em log.
-- **Por que sem busca cross-tenant**: a tabela de NAS não é consultada na autorização. O mapeamento NAS → copropiedad fica na configuração gerada pela plataforma (fatia 2b), o que mantém o RLS forçado em toda consulta.
+- **Endpoint interno**: `POST /v1/internal/radius/:coproperty_id/authorize`. O `coproperty_id` vem da URL gerada a partir da configuração do NAS. O cuerpo não define o tenant.
+- **Chave por NAS**: cada NAS tem a sua API key, enviada como `Authorization: Bearer` junto com `x-radius-nas`. A chave é gerada com 32 bytes aleatórios e guardada só como SHA-256 (`api_key_hash`). A busca do NAS roda no contexto da copropiedad da URL, então uma chave de A nunca autentica em B.
+- **Secreto RADIUS por NAS**: o segredo compartilhado entre o NAS e o FreeRADIUS é guardado cifrado com AES-256-GCM (`radius_secret_enc`), com a chave de `RADIUS_NAS_SECRET_KEY`. Não pode ser só hash: o protocolo RADIUS precisa do segredo em claro no servidor para validar os pacotes do NAS. Por isso o item "hashed" do pedido vale para a API key, e o segredo RADIUS é cifrado e rotável.
+- **Rotação**: `POST /v1/wifi/nas-devices/:id/rotate-api-key` e `rotate-radius-secret` (só `admin_ph`). A chave anterior deixa de servir na hora. As credenciais em claro saem uma única vez, na resposta.
+- **Identidade de serviço**: as consultas usam a identidade `radius-service`, com a copropiedad da URL e a management company real, lida dentro do próprio contexto. Não há management company vazia.
+- **Senha do residente**: verificada contra o hash bcrypt da credencial ativa daquela copropiedad. Usuário inexistente gasta o mesmo tempo e recebe a mesma recusa.
+- **Resposta**: `200` com `control.Auth-Type = Accept`, ou `401` com `Reject`. Nenhuma senha, chave ou segredo entra em log.
 
-Limites desta fatia:
-- O daemon FreeRADIUS ainda não está ligado a este endpoint. A configuração `rlm_rest` por NAS é o próximo passo e precisa do perfil `wifi-lab` para validação ponta a ponta.
-- O segredo é único para todos os NAS. Segredo por NAS entra com a configuração de equipamentos.
-- A consulta usa identidade de sistema `radius-system` sem `management_company_id`. Antes de produção, isso deve virar um papel de serviço dedicado, com teste de RLS próprio.
+Pendências antes de produção:
+- **Rede interna**: a rota só deve ser alcançável pela rede do compose ou por um proxy. A regra de borda ainda não está no repositório. Até lá, o acesso depende da chave por NAS, não de isolamento de rede.
+- **mTLS**: não implementado. Fica como alternativa à rede interna se a borda não puder ser restrita.
+- **FreeRADIUS**: ainda não lê o endpoint. A configuração `rlm_rest` por NAS e a validação ponta a ponta vêm com o perfil `wifi-lab`.
