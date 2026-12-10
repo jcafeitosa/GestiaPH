@@ -116,6 +116,7 @@ import {
   handleCreateCoefficientVersion,
   handlePublishCoefficientVersion,
 } from "./modules/directorio/handlers.ts";
+import { handleListEventCredentials, handleRegenerateEventPassword } from "./modules/wifi/event-routes.ts";
 import {
   handleCreateOncallContact,
   handleDeleteOncallContact,
@@ -323,6 +324,10 @@ export function createApp() {
     )
     .post("/v1/internal/radius/:coproperty_id/authorize", async ({ request, params }) =>
       runInRequestTx(() => handleRadiusAuthorize(request, params.coproperty_id)),
+    )
+    .get("/v1/wifi/event-credentials", async ({ request }) => runInRequestTx(() => handleListEventCredentials(request)))
+    .post("/v1/wifi/event-credentials/:id/regenerate", async ({ request, params }) =>
+      runInRequestTx(() => handleRegenerateEventPassword(request, params.id)),
     )
     .get("/v1/wifi/guest-password", async ({ request }) => runInRequestTx(() => handleGuestPasswordWidget(request)))
     .get("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleListOncallContacts(request)))

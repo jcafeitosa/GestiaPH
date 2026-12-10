@@ -1,7 +1,7 @@
 // Endpoint interno para rlm_rest de FreeRADIUS (M70 fatia 2). Cada NAS llama con su propia API key y su identificador,
 // dentro de la URL de su copropiedad. La rota solo es alcanzable desde la red interna (ver spec M70 sección 17).
 import { radiusCopropertyLimiter, radiusUserLimiter } from "./rate-limit.ts";
-import { authorizeResidentLogin } from "./radius-authorize.ts";
+import { authorizeWifiLogin } from "./radius-authorize.ts";
 import { authenticateNas, resolveCopropertyScope } from "./nas-service.ts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,8 +40,11 @@ export async function handleRadiusAuthorize(request: Request, copropertyId: stri
   const userKey = `${copropertyId}|${username.toLowerCase()}`;
   if (!radiusUserLimiter.allow(userKey)) return TOO_MANY(radiusUserLimiter.retryAfterSeconds(userKey));
 
-  const ok = await authorizeResidentLogin({ copropertyId, managementCompanyId: scope.managementCompanyId, username, password });
-  if (!ok) return REJECT();
-  return Response.json({ control: { "Auth-Type": "Accept" }, reply: {} });
+  const decision = await authorizeWifiLogin({ copropertyId, managementCompanyId: scope.managementCompanyId, username, password });
+  if (!decision.accept) return REJECT();
+  // Wi-Fi de evento: el daemon limita las sesiones simultáneas del usuario a la ocupación máxima del espacio.
+  const control: Record<string, string | number> = { "Auth-Type": "Accept" };
+  if (decision.simultaneousUse) control["Simultaneous-Use"] = decision.simultaneousUse;
+  return Response.json({ control, reply: {} });
 }
 

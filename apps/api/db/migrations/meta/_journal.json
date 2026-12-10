@@ -330,6 +330,13 @@
       "when": 1798001500000,
       "tag": "0052_wifi_nas_device",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798003200000,
+      "tag": "0069_wifi_event_credential",
+      "breakpoints": true
     }
   ]
 }

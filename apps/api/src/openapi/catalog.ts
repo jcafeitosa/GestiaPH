@@ -15,6 +15,7 @@ import {
   radiusAuthorizeBodySchema,
   radiusAuthorizeResponseSchema,
 } from "@gestiaph/contracts/wifi-nas";
+import { z } from "zod";
 import type { RouteKey, RouteMeta } from "./types.ts";
 
 /** Roles that may read the PQRS list and detail. */
@@ -47,6 +48,19 @@ const CALL_TOKEN_ROLES = [
 
 /** Roles that may read or write wifi resident credentials. */
 const RESIDENT_ROLES = [Role.RESIDENTE, Role.COPROPIETARIO] as const;
+
+const eventCredentialSchema = z.object({
+  id: z.string().uuid(),
+  reservationId: z.string().uuid(),
+  username: z.string(),
+  password: z.string(),
+  maxGuests: z.number().int(),
+  validFrom: z.string(),
+  validUntil: z.string(),
+  status: z.enum(["active", "revoked"]),
+});
+const eventCredentialsListSchema = z.object({ credentials: z.array(eventCredentialSchema) });
+const eventCredentialResponseSchema = z.object({ credential: eventCredentialSchema });
 
 /** Roles that may read the on-call list (writes stay admin_ph). */
 const ONCALL_READ_ROLES = [Role.ADMIN_PH, Role.PORTERIA, Role.STAFF, ...COUNCIL_SHELL_ROLES] as const;
@@ -357,6 +371,21 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "Authorize a resident wifi login for FreeRADIUS (per-NAS Bearer key + X-Radius-Nas header)",
     body: radiusAuthorizeBodySchema,
     response: radiusAuthorizeResponseSchema,
+  },
+  "GET /v1/wifi/event-credentials": {
+    access: "tenant",
+    tag: "wifi",
+    summary: "List the caller's active event wifi credentials (reservations they booked)",
+    roles: RESIDENT_ROLES,
+    response: eventCredentialsListSchema,
+  },
+  "POST /v1/wifi/event-credentials/:id/regenerate": {
+    access: "tenant",
+    tag: "wifi",
+    summary: "Regenerate the password of an event wifi credential; the old one stops working",
+    roles: RESIDENT_ROLES,
+    body: z.object({}),
+    response: eventCredentialResponseSchema,
   },
   "GET /v1/wifi/guest-password": {
     access: "tenant",
