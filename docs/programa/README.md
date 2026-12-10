@@ -106,3 +106,5 @@ mandato: doc-only — sin apps/ ni código
 
 - [Resoluções jurídicas provisórias (2026-12-10)](resolucoes-juridicas-provisorias-2026-12-10.md): decisões jurídicas provisórias, pendentes de revisão jurídica.
 - [Resoluções jurídicas provisórias: gravações LiveKit e PA-109 (2026-12-10)](resolucoes-juridicas-livekit-2026-12-10.md): gravação de assembleias, citofonía e rádio; PA-109; pendentes de revisão jurídica.
+
+- [Estratégia de QA do programa](qa-estrategia-2026-12-10.md): pirâmide, gates de CI e critérios de merge para módulos (líder de QA).
