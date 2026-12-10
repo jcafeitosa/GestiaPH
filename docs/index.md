@@ -9,6 +9,7 @@
 - [Matriz spec × código dos 16 módulos com código (drift)](programa/matriz-spec-codigo-2026-12-10.md)
 - [Registro verificado de lacunas frente à concorrência (corrige a análise de origem)](programa/registro-lacunas-concorrencia-2026-12-10.md)
 - [Backlog consolidado do mapeamento de gaps: 488 achados nos 52 módulos, com verificação](programa/backlog-goal-2026-12-10.md)
+- [Verificação dos 173 achados de severidade alta: verificador e crítico](programa/backlog-verificacao-alta-2026-12-10.tsv)
 - [Pedido de reavaliação do G-TENANT (critério item a item)](programa/pedido-reavaliacao-g-tenant-2026-12-10.md) · [Questionário do CEO — onda 1 (19 perguntas)](programa/questionario-ceo-onda1-2026-12-10.md) · [Cuestionario para el asesor — ola 1 (6 preguntas)](programa/questionario-asesor-onda1-2026-12-10.md) · [Respostas do CEO — onda 1](programa/respostas-ceo-onda1-2026-12-10.md) · [Decisões delegadas — onda 1](programa/decisoes-delegadas-onda1-2026-12-10.md)
 - [Catálogo de módulos M1–M39](programa/catalogo-modulos.md) · [Continuidade programa onda 3](programa/roadmap-programa-continuidade.md)
 - [Análise lacunas governança e serviço](programa/analise-lacunas-areas-governanca.md)

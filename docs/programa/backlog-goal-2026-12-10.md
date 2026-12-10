@@ -59,3 +59,20 @@ Cinco achados do **M40** apontam para `apps/web/src/pages/DesktopLoginPage.tsx`,
 - Os achados vêm de leitura por modelo (Haiku), não revisada por pessoa.
 - A severidade é a atribuída pelo agente, não calibrada por ninguém.
 - Este registro não altera nenhuma spec nem gate.
+
+## Verificação dos 173 achados de severidade alta (2026-12-10)
+
+Cada achado de severidade alta foi lido por um **verificador** (Haiku) e revisado por um **crítico** (Opus 5.5, effort low), em pares. Os 173 pares estão alinhados. Resultado em [backlog-verificacao-alta-2026-12-10.tsv](backlog-verificacao-alta-2026-12-10.tsv).
+
+| Estado final | Quantidade |
+| --- | ---: |
+| Confirmado (verificador e crítico) | 137 |
+| Refutado (verificador e crítico) | 15 |
+| Inconclusivo (inclui itens de lei, com asesor) | 15 |
+| **Em disputa** (crítico discorda do verificador) | 6 |
+
+**Em disputa**, a decidir antes de agir: M10 (store.ts sem unidade ou coeficiente no voto), M13 (T-1..T-16 sem teste de partida dobrada), M22 (frase "planejado; nada implementado" que não existe na spec), M27 (projeção cross-tenant que existe como desenho, falta só o mecanismo de leitura), M45 (tesorero no voto de aprovação, arquivo citado errado), M52 (delimitação M52/M21 que o verificador não confirmou).
+
+**Correções aos vereditos do verificador** que o crítico trouxe: as 15 refutações estão confirmadas, incluindo M5 (PQRS-DEN roteia para M25, não M5) e M35 (month-close responde 403 sem papel de leitura, não 501 sempre). Vários números de linha citados estavam deslocados; o conteúdo, quando confere, não mudou o veredito.
+
+**Limite:** a verificação é de conteúdo nas linhas citadas. Provas de ausência por `git grep` foram aceitas sem releitura completa, conforme o crítico do grupo 3 registrou.
