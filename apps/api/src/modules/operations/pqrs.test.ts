@@ -180,6 +180,43 @@ describe.skipIf(!DB_TESTS)("M5 read one case: GET /v1/pqrs/:id", () => {
   });
 });
 
+// C-1 (spec section 11): until D-4 decides case ownership, pqrs has no requester column, so the API
+// cannot tell a resident's own case from a neighbour's. Residents and copropietarios therefore get
+// 403 on the list and on read-one; admin_ph, staff and the council keep their access.
+describe.skipIf(!DB_TESTS)("M5 C-1: a resident does not read cases of other residents (until D-4)", () => {
+  test("residente gets 403 forbidden_role on GET /v1/pqrs/:id of another resident's case", async () => {
+    // Radicado by admin_ph on behalf of another unit: not the resident's case.
+    const other = await radicar("Mi vecino del 302 me debe dinero", "PQRS-QUE", DEV_USER_ALPHA);
+    const res = await call("GET", `/v1/pqrs/${other.id}`, DEV_USER_ZETA);
+    expect(res.status).toBe(403);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({ error: "forbidden_role" });
+    expect(JSON.stringify(body)).not.toContain("302");
+  });
+
+  test("residente listing GET /v1/pqrs does not return another resident's case", async () => {
+    const other = await radicar("Datos personales de otro residente", "PQRS-PET", DEV_USER_ALPHA);
+    const res = await call("GET", "/v1/pqrs", DEV_USER_ZETA);
+    const body = (await res.json()) as { items?: PqrsBody[] };
+    expect((body.items ?? []).map((p) => p.id)).not.toContain(other.id);
+    expect((body.items ?? []).map((p) => p.id)).not.toContain("pqrs-001");
+    expect(res.status).toBe(403);
+    expect(body).toMatchObject({ error: "forbidden_role" });
+  });
+
+  test("admin_ph and the council keep reading the list and one case", async () => {
+    const created = await radicar("Caso visible para la administración", "PQRS-PET");
+    for (const user of [DEV_USER_ALPHA, DEV_USER_GAMMA]) {
+      const one = await call("GET", `/v1/pqrs/${created.id}`, user);
+      expect(one.status).toBe(200);
+      const list = await call("GET", "/v1/pqrs", user);
+      expect(list.status).toBe(200);
+      const items = ((await list.json()) as { items: PqrsBody[] }).items;
+      expect(items.map((p) => p.id)).toContain(created.id);
+    }
+  });
+});
+
 describe.skipIf(!DB_TESTS)("M5 status change: PATCH /v1/pqrs/:id/status (T-6)", () => {
   const patch = (id: string, toStatus: unknown, user: string = DEV_USER_ALPHA, coproperty = DEV_COPROPERTY_A) =>
     call("PATCH", `/v1/pqrs/${id}/status`, user, { to_status: toStatus }, coproperty);

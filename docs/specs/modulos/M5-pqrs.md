@@ -54,7 +54,7 @@ Matriz planejada. A coluna "Código hoje" indica o que já existe em `apps/api/s
 | Editar matriz de tipos e plazos | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✔ (texto jurídico, somente asesor) |
 | Resposta de fundo | ✖ | ✔ humano; IA ✖ sem aprovação | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ |
 
-Código hoje: listar aceita `ADMIN_PH`, `STAFF`, `RESIDENTE`, `COPROPIETARIO`, `PRESIDENTE_CONSEJO`, `CONSEJERO` (`handlers.ts:46-59`); criar aceita `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO` (`handlers.ts:65-71`). Não há RBAC por estado nem por dono do caso. `legal_tenant` não existe em `apps/api/src/auth/roles.ts:6-21`. Os papéis `tesorero_consejo`, `secretario_consejo`, `accountant`, `porteria`, `director` existem em roles.ts, mas não têm acesso a PQRS no código.
+Código hoje: listar e ler um caso aceitam `ADMIN_PH`, `STAFF`, `PRESIDENTE_CONSEJO`, `CONSEJERO` (`PQRS_READ_ROLES` em `handlers.ts`); criar aceita `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`. Residente e copropietario recebem 403 `forbidden_role` em `GET /v1/pqrs` e `GET /v1/pqrs/:id` (C-1): a tabela `pqrs` não tem coluna de requerente, então a API não distingue o caso próprio do caso de um vizinho. O acesso do residente ao próprio caso volta com D-4 e o vínculo ao requerente (pendente). Não há RBAC por estado. `legal_tenant` não existe em `apps/api/src/auth/roles.ts:6-21`. Os papéis `tesorero_consejo`, `secretario_consejo`, `accountant`, `porteria`, `director` existem em roles.ts, mas não têm acesso a PQRS no código.
 
 Fonte da matriz de permissões: [matriz PQRS, seção "Operación por agente"](../../product/matriz-pqrs-tipos-plazos.md) e [ADR-019 `:44`, `:55`](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) (dictamen e texto jurídico somente humano).
 
@@ -73,7 +73,7 @@ Regras:
 - RN-2: `type_code` é normalizado para maiúsculas; código fora da lista cai em `PQRS-PET` sem erro (`routing.ts:17-20`). Comportamento de fallback silencioso: D-10.
 - RN-3: `PQRS-DEN` roteia para `M25`; demais tipos para `M5` (`routing.ts:22-30`). Enlaces secundários (M8/M9, M3/M4, M10) não são gravados hoje. Conflito: D-1 e D-3.
 - RN-4: assunto com palavras de manutenção (ascensor, filtración, fuga, agua, aire, mantenimiento, avería, eléctrico, gas, SST) sobrescreve `routed_to` para `M11` (`routing.ts:33`, `handlers.ts:97-100`). Pela fonte de enrutamiento, o caso deveria continuar com radicado M5 e gerar OT com `source_pqrs_id`. Conflito: D-2.
-- RN-5: a listagem filtra só por `coproperty_id` ativo (`dev-fixtures.ts:366-368`). Residente vê todos os casos da copropiedad. Conflito com a minimização de dados (Ley 1581 em `debate-legal.md`): D-4.
+- RN-5: a listagem filtra só por `coproperty_id` ativo. Para não expor casos de terceiros (minimização de dados, Ley 1581 em `debate-legal.md`), residente e copropietario não listam nem leem casos até D-4 (403 `forbidden_role`). Pendente: D-4 e coluna de requerente para filtro por dono.
 - RN-6: o caso guarda o `routed_to` decidido na criação; reroteamento exige histórico de estado (planejado, M5-3).
 - RN-7: prazo de resposta: `response_days_business` vem da matriz configurada por tenant, snapshot na criação. Os valores de referência da matriz (15, 30, 10, 5 e 20 días hábiles conforme o tipo) não têm fonte legal validada: `[PENDENTE-ASESOR]`. Nunca hardcoded (D-5).
 - RN-8: nenhuma resposta de fundo é gerada por IA sem aprovação humana registrada (`[PENDENTE-ASESOR]` quanto ao texto; G-IA e ADR-019).
@@ -109,7 +109,7 @@ Rotas existentes (persistidas em Postgres sob RLS):
 | --- | --- | --- | --- | --- | --- | --- |
 | GET | `/v1/pqrs` | ver seção 3 | — (contexto `coproperty`) | `{ items: PqrsRecord[] }` | 403 `forbidden_role` (`tenant/errors.ts:24-27`) | existe (`app.ts:142`) |
 | POST | `/v1/pqrs` | residente, copropietario, admin | `{ subject, type_code? }` | 201 `{ pqrs }` | 400 `invalid_json`; 400 `invalid_subject`; 403 `forbidden_role` | existe (`app.ts:143`, `handlers.ts:65-108`) |
-| GET | `/v1/pqrs/:id` | mesmos papéis da listagem (sem filtro por dono até D-4) | — | 200 `{ pqrs }` | 403 `forbidden_role`; 404 `pqrs_not_found` (inclui caso de outra copropiedad) | existe (sem `events[]`: `pqrs_event` segue planejado) |
+| GET | `/v1/pqrs/:id` | mesmos papéis da listagem (admin, staff, consejo; residente e copropietario 403 até D-4) | — | 200 `{ pqrs }` | 403 `forbidden_role`; 404 `pqrs_not_found` (inclui caso de outra copropiedad) | existe (sem `events[]`: `pqrs_event` segue planejado) |
 | PATCH | `/v1/pqrs/:id/status` | admin, staff | `{ to_status }` | 200 `{ pqrs }` | 400 `invalid_status`; 404 `pqrs_not_found`; 409 `invalid_transition`; 403 `forbidden_role` | existe; transições `open→in_progress`, `open→closed`, `in_progress→closed` (`operations/pqrs-status.ts`); `closed` é terminal |
 
 Rotas planejadas:
