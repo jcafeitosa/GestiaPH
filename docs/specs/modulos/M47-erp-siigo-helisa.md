@@ -39,7 +39,7 @@ Público: `accountant` (contador; cargo em M13), `admin_ph` (leitura de export),
 | GAP-C01 | Gap de auditoria, sem linha própria na tabela de 2026-12-09 | Sem dono claro do formato Siigo/Helisa e da validação com o contador. Bloqueia M47-1 | `docs/programa/auditoria-individual-modulos-personas.md` (L565) |
 | M13 | `M13-fiscal-contabilidad.md` (spec); `journal_*` planejado, não implementado | Sem lançamentos reais, export não tem fonte. Bloqueia M47-2 e M47-4 | [M13](M13-fiscal-contabilidad.md); `docs/product/modulo-contabilidad-dian-niif.md:126` |
 | M1 | Migração U32 (`docs/programa/catalogo-modulos.md:83`) | Versão do plano de contas e migração de dados do ERP dependem do módulo de migração | `docs/programa/catalogo-modulos.md:83` |
-| G-TENANT | `abierto` em `critico-consolidado.md:21` | Sem RLS validado, export de um tenant pode vazar | [schema.ts](../../../apps/api/src/db/schema.ts) |
+| G-TENANT | `en progreso` em `critico-consolidado.md:21` | Sem RLS validado, export de um tenant pode vazar | [schema.ts](../../../apps/api/src/db/schema.ts) |
 | G-COMPLIANCE-AUDIT | `en progreso` em `critico-consolidado.md:79` | Import e export precisam de trilha append-only (RN-4) | [M34](M34-compliance.md) |
 | D-1 a D-3 | `pendente CEO`, `pendente CEO + CFO`, `pendente asesor` (§11) | Escopo do piloto, formato de arquivo e base legal de dados de terceiros | §11 |
 
