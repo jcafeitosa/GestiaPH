@@ -5,6 +5,7 @@
 - [Hub programa](programa/README.md) · [Índice programa](programa/index.md)
 - [Orquestração e rodadas](programa/ceo-orquestracao.md)
 - [**Plano de retomada do desenvolvimento (goal, ondas, G-TENANT)**](programa/plano-retomada-2026-12-10.md)
+- [Plan B: CI local con runner efímero (no activo)](operacao/plano-b-ci-local.md)
 - [Fila de decisões pendentes por tema e por dono (586)](programa/fila-decisoes-2026-12-10.md)
 - [Matriz spec × código dos 16 módulos com código (drift)](programa/matriz-spec-codigo-2026-12-10.md)
 - [Registro verificado de lacunas frente à concorrência (corrige a análise de origem)](programa/registro-lacunas-concorrencia-2026-12-10.md)

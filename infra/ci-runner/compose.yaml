@@ -1,0 +1,74 @@
+# PLAN B, NOT ACTIVE: ephemeral self-hosted GitHub Actions runner for jcafeitosa/GestiaPH only.
+# Runs on the maintainer's Mac under OrbStack. See docs/operacao/plano-b-ci-local.md.
+#
+# Isolation rules:
+# - Own compose project (`gestiaph-ci-runner`), own network, own anonymous volumes.
+# - No bind mounts of the repository or of the host, and NO host Docker socket.
+#   Jobs get Docker through a DinD sidecar that has no access to host volumes,
+#   so it can never see or touch `gestiaph_db-data` or any other GestiaPH volume.
+# - The runner is ephemeral: it takes ONE job and exits; `restart: always` brings a fresh one.
+# - Credentials come from a local, git-ignored `.env`; never committed.
+name: gestiaph-ci-runner
+
+services:
+  dind:
+    image: docker:dind
+    privileged: true # required by dind; no host mounts, so it cannot reach host data
+    environment:
+      DOCKER_TLS_CERTDIR: /certs
+    volumes:
+      - dind-certs:/certs
+      - dind-data:/var/lib/docker
+    networks: [ci]
+    restart: unless-stopped
+
+  runner:
+    # Pin to a verified tag and digest when activating (see plan, section 5).
+    image: ghcr.io/actions/actions-runner:2.339.0
+    depends_on: [dind]
+    environment:
+      DOCKER_HOST: tcp://dind:2376
+      DOCKER_TLS_VERIFY: "1"
+      DOCKER_CERT_PATH: /certs/client
+      RUNNER_REPO_URL: https://github.com/jcafeitosa/GestiaPH
+      RUNNER_LABELS: ${RUNNER_LABELS:-gestiaph-ci-local}
+      RUNNER_NAME_PREFIX: gestiaph-local
+      # Fine-grained token limited to this repo ("Administration: read/write" only); local .env.
+      GITHUB_PAT: ${GITHUB_PAT:?set GITHUB_PAT in infra/ci-runner/.env}
+    volumes:
+      - dind-certs:/certs:ro
+    networks: [ci]
+    entrypoint: ["/bin/bash", "/entrypoint.sh"]
+    configs:
+      - source: entrypoint
+        target: /entrypoint.sh
+        mode: 0755
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 12g
+    restart: always
+
+configs:
+  entrypoint:
+    content: |
+      #!/bin/bash
+      set -euo pipefail
+      # Short-lived registration token for this repo only; the PAT is dropped before any job runs.
+      token=$$(curl -fsS -X POST -H "Authorization: Bearer $${GITHUB_PAT}" \
+        -H "Accept: application/vnd.github+json" \
+        "https://api.github.com/repos/jcafeitosa/GestiaPH/actions/runners/registration-token" \
+        | sed -n 's/.*"token": *"\([^"]*\)".*/\1/p')
+      unset GITHUB_PAT
+      ./config.sh --unattended --ephemeral --replace \
+        --url "$${RUNNER_REPO_URL}" --token "$${token}" \
+        --labels "$${RUNNER_LABELS}" --name "$${RUNNER_NAME_PREFIX}-$$(hostname)" --disableupdate
+      exec ./run.sh
+
+networks:
+  ci: {}
+
+volumes:
+  dind-certs: {}
+  dind-data: {}
