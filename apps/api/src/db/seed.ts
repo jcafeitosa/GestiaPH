@@ -9,6 +9,7 @@ import { seedApprovalFixtures } from "../modules/governance/store.ts";
 import { seedOperationsFixtures } from "../modules/operations/store.ts";
 import { DEV_COPROPERTY_A } from "../tenant/dev-store.ts";
 import { DEV_NODE_ENVS, env } from "../env.ts";
+import { enterOwnerTenantScope } from "../tenant/rls.ts";
 
 if (DEV_NODE_ENVS[env.NODE_ENV] !== true) {
   throw new Error(`seed.ts solo corre con NODE_ENV=development o test (actual: ${env.NODE_ENV})`);
@@ -49,13 +50,16 @@ await db
 const userA = await ensureUser("dev-a@gestiaph.local", "Dev A");
 const userB = await ensureUser("dev-b@gestiaph.local", "Dev B");
 
-await db
-  .insert(memberships)
-  .values([
-    { userId: userA, copropertyId: CO_A, managementCompanyId: MC_ID, roles: ["copropietario"] },
-    { userId: userB, copropertyId: CO_B, managementCompanyId: MC_ID, roles: ["copropietario"] },
-  ])
-  .onConflictDoNothing();
+// memberships is forced under RLS (migration 0020): each insert runs inside its own coproperty scope.
+for (const row of [
+  { userId: userA, copropertyId: CO_A, managementCompanyId: MC_ID, roles: ["copropietario"] },
+  { userId: userB, copropertyId: CO_B, managementCompanyId: MC_ID, roles: ["copropietario"] },
+]) {
+  await db.transaction(async (tx) => {
+    await enterOwnerTenantScope(tx, row.copropertyId);
+    await tx.insert(memberships).values(row).onConflictDoNothing();
+  });
+}
 // Owner (super usuario) opcional: SEED_OWNER_EMAIL + SEED_OWNER_PASSWORD (>= 12 chars) lidos do .env local.
 // Recebe o grant global platform_operator e papel admin_ph na copropiedad A. Nunca registrar a senha em git.
 const ownerEmail = process.env.SEED_OWNER_EMAIL;
@@ -69,10 +73,13 @@ if (ownerEmail || ownerPassword) {
     .insert(platformRoleGrants)
     .values({ userId: ownerId, role: "platform_operator" })
     .onConflictDoNothing();
-  await db
-    .insert(memberships)
-    .values({ userId: ownerId, copropertyId: CO_A, managementCompanyId: MC_ID, roles: ["admin_ph"] })
-    .onConflictDoNothing();
+  await db.transaction(async (tx) => {
+    await enterOwnerTenantScope(tx, CO_A);
+    await tx
+      .insert(memberships)
+      .values({ userId: ownerId, copropertyId: CO_A, managementCompanyId: MC_ID, roles: ["admin_ph"] })
+      .onConflictDoNothing();
+  });
 }
 await db.transaction((tx) => seedOperationsFixtures(tx, DEV_COPROPERTY_A));
 await db.transaction((tx) => seedApprovalFixtures(tx, DEV_COPROPERTY_A));
