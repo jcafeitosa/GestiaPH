@@ -21,10 +21,11 @@ END;
 $$;--> statement-breakpoint
 CREATE TRIGGER "platform_tenant_creation_audit_no_update_delete" BEFORE UPDATE OR DELETE ON "platform_tenant_creation_audit" FOR EACH STATEMENT EXECUTE FUNCTION "platform_tenant_creation_audit_append_only"();--> statement-breakpoint
 GRANT SELECT ON "platform_tenant_creation_audit" TO gestiaph_app;--> statement-breakpoint
+REVOKE UPDATE, DELETE, TRUNCATE ON "platform_tenant_creation_audit" FROM gestiaph_app;--> statement-breakpoint
 -- Creates the shell for a management_company account and links platform_client_account.ref_id. Idempotent: a linked
 -- account returns its existing id. The function sets the tenant scope only for the insert and restores the caller's value.
 CREATE OR REPLACE FUNCTION "platform_create_tenant_shell"(p_account_id uuid, p_legal_name text) RETURNS uuid
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   v_user text := current_setting('app.user_id', true);
   v_prev text := coalesce(current_setting('app.management_company_id', true), '');

@@ -162,6 +162,23 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
     await expect(noUser).rejects.toThrow();
   });
 
+  test("a temp table cannot shadow platform_role_grant inside the definer function (pg_temp last in search_path)", async () => {
+    let message = "";
+    try {
+      await db.transaction(async (tx) => {
+        await tx.execute(sql`set local role gestiaph_app`);
+        await tx.execute(sql`select set_config('app.user_id', ${supportId}, true)`);
+        await tx.execute(sql`create temp table platform_role_grant (user_id text, role text)`);
+        await tx.execute(sql`insert into platform_role_grant values (${supportId}, 'platform_operator')`);
+        await tx.execute(sql`select platform_create_tenant_shell(${copropertyAccountId}::uuid, 'Sombra temporal')`);
+      });
+    } catch (e) {
+      message = String((e as { cause?: { message?: string } }).cause?.message ?? (e as Error).message);
+    }
+    // If the shadow were honored, the operator check would pass and the call would fail later with 22023.
+    expect(message).toContain("platform_operator role required");
+  });
+
   test("only management_company accounts get a shell: a coproperty account fails with account_kind_unsupported", async () => {
     const body = await retry(copropertyRunId, `onbt-${RUN}-3`);
     expect(body.step.status).toBe("failed");
