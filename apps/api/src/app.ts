@@ -243,7 +243,9 @@ export function createApp() {
         const raw = response instanceof Response ? response.status : Number(set.status ?? 200);
         const status = Number.isInteger(raw) && raw >= 100 && raw <= 599 ? raw : 500;
         const requestId = requestIdFrom(request.headers.get("x-request-id"));
-        console.log(recordRequest(request, route, status, requestId));
+        const line = recordRequest(request, route, status, requestId);
+        // Silent under bun test: tests read the child process stdout as JSON. RED is still recorded.
+        if (env.NODE_ENV !== "test") console.log(line);
       } catch (error) {
         console.error("[api] access log failed:", redactForLog(error));
       }
