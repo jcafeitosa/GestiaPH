@@ -55,7 +55,7 @@ describe("planVendorStatusChange (onboarding and RN-9)", () => {
     expectRuleError(() => planVendorStatusChange({ from: "active", to: "active", reason: null }), "INVALID_TRANSITION");
   });
 
-  test("blocked leaves only through unblock: the generic status change refuses every target from blocked", () => {
+  test("T-14: blocked leaves only through unblock: the generic status change refuses every target from blocked", () => {
     for (const to of ["draft", "pending_review", "active", "suspended", "blocked"]) {
       expectRuleError(
         () => planVendorStatusChange({ from: "blocked", to, reason: "motivo" }),
@@ -64,27 +64,27 @@ describe("planVendorStatusChange (onboarding and RN-9)", () => {
     }
   });
 
-  test("blocked -> active is the unblock plan (reason trimmed)", () => {
+  test("T-14: blocked -> active is the unblock plan (reason trimmed)", () => {
     expect(planVendorUnblock({ from: "blocked", reason: "  fraude descartado  " })).toEqual({
       status: "active",
       reason: "fraude descartado",
     });
   });
 
-  test("blocked -> suspended is refused by the unblock plan, and active -> unblock is refused", () => {
+  test("T-14: blocked -> suspended is refused by the unblock plan, and active -> unblock is refused", () => {
     expectRuleError(() => planVendorStatusChange({ from: "blocked", to: "suspended", reason: "x" }), "INVALID_TRANSITION");
     expectRuleError(() => planVendorUnblock({ from: "active", reason: "x" }), "INVALID_TRANSITION");
     expectRuleError(() => planVendorUnblock({ from: "suspended", reason: "x" }), "INVALID_TRANSITION");
   });
 
-  test("unblock needs a non-empty reason of at most 500 characters", () => {
+  test("T-15: unblock needs a non-empty reason of at most 500 characters", () => {
     expectRuleError(() => planVendorUnblock({ from: "blocked", reason: "   " }), "UNBLOCK_REASON_REQUIRED");
     expectRuleError(() => planVendorUnblock({ from: "blocked", reason: undefined }), "UNBLOCK_REASON_REQUIRED");
     expect(planVendorUnblock({ from: "blocked", reason: "a".repeat(500) }).reason.length).toBe(500);
     expectRuleError(() => planVendorUnblock({ from: "blocked", reason: "a".repeat(501) }), "INVALID_INPUT");
   });
 
-  test("suspension and blocking require a non-empty trimmed reason", () => {
+  test("T-12: suspension and blocking require a non-empty trimmed reason", () => {
     expectRuleError(
       () => planVendorStatusChange({ from: "active", to: "suspended", reason: null }),
       "REASON_REQUIRED",
@@ -170,14 +170,14 @@ describe("canActivateVendor (pending_review -> active needs the required documen
 describe("validateTaxIdentity (RN-2)", () => {
   const allowed = ["nit", "cc", "ce"];
 
-  test("accepts a type from the injected country pack and trims the id", () => {
+  test("T-4: accepts a type from the injected country pack and trims the id", () => {
     expect(validateTaxIdentity({ taxIdType: "nit", taxId: " 900123456-7 " }, allowed)).toEqual({
       taxIdType: "nit",
       taxId: "900123456-7",
     });
   });
 
-  test("rejects a type outside the country pack", () => {
+  test("T-4: rejects a type outside the country pack", () => {
     expectRuleError(
       () => validateTaxIdentity({ taxIdType: "rfc", taxId: "ABC123" }, allowed),
       "TAX_ID_TYPE_NOT_ALLOWED",

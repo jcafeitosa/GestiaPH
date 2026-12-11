@@ -35,16 +35,16 @@ describe("contract date range", () => {
 });
 
 describe("contract amount (RN-6)", () => {
-  test("accepts zero and positive bigint minor units", () => {
+  test("T-8: accepts zero and positive bigint minor units", () => {
     expect(planContract({ ...base, amountMinor: 0n }, "COP").amountMinor).toBe(0n);
     expect(planContract({ ...base, amountMinor: 123n }, "COP").amountMinor).toBe(123n);
   });
 
-  test("refuses negatives", () => {
+  test("T-8: refuses negatives", () => {
     expect(codeOf(() => planContract({ ...base, amountMinor: -1n }, "COP"))).toBe("INVALID_INPUT");
   });
 
-  test("refuses floats and numeric strings (never a float, never a decimal string)", () => {
+  test("T-8: refuses floats and numeric strings (never a float, never a decimal string)", () => {
     expect(codeOf(() => assertContractAmount(10.5))).toBe("INVALID_INPUT");
     expect(codeOf(() => assertContractAmount("100"))).toBe("INVALID_INPUT");
     expect(codeOf(() => assertContractAmount(100))).toBe("INVALID_INPUT");
@@ -57,8 +57,9 @@ describe("contract currency and defaults", () => {
     expect(planContract(base, "COP").currency).toBe("COP");
   });
 
-  test("an explicit currency wins, and a malformed one is refused", () => {
-    expect(planContract({ ...base, currency: "USD" }, "COP").currency).toBe("USD");
+  test("the pack currency given explicitly is accepted; another currency is refused (S3, pack currency only)", () => {
+    expect(planContract({ ...base, currency: "COP" }, "COP").currency).toBe("COP");
+    expect(codeOf(() => planContract({ ...base, currency: "USD" }, "COP"))).toBe("INVALID_INPUT");
     expect(codeOf(() => planContract({ ...base, currency: "us" }, "COP"))).toBe("INVALID_INPUT");
     expect(codeOf(() => planContract({ ...base, currency: "COPX" }, "COP"))).toBe("INVALID_INPUT");
   });

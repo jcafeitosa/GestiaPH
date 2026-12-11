@@ -2,8 +2,8 @@
  * Contract rules for M24 (spec §5 contracts, RN-6). Pure: no I/O, no provider vocabulary.
  *
  * Amounts are integer bigint minor units with a currency code (RN-6). Dates are calendar dates (YYYY-MM-DD).
- * The contract range is inclusive of the start day: ends_on must not be before starts_on, so a same-day
- * contract is valid (CEO 2026-12-11, revogável; migration 0098, contracts_dates_check).
+ * The contract range is inclusive of the start day: ends_on must not be before starts_on (a 422 invalid_input,
+ * not "not after"), so a same-day contract is valid (CEO 2026-12-11, revogável; migration 0098, contracts_dates_check).
  */
 import { ProveedoresRuleError, parseIsoDate } from "./vendors.ts";
 
@@ -61,7 +61,8 @@ export function assertContractAmount(value: unknown): asserts value is bigint {
 
 /**
  * Validates a contract before it is stored. `defaultCurrency` comes from the country pack (CO: COP).
- * Throws ProveedoresRuleError: INVALID_INPUT for shape problems, including ends_on not after starts_on.
+ * Throws ProveedoresRuleError with INVALID_INPUT (mapped to 422 invalid_input) for shape problems, for ends_on
+ * before starts_on, and for a currency other than the country pack's (contract money is in the pack currency only).
  */
 export function planContract(input: ContractInput, defaultCurrency: string): ContractPlan {
   const startMs = parseIsoDate(input.startsOn);
@@ -73,6 +74,9 @@ export function planContract(input: ContractInput, defaultCurrency: string): Con
   const currency = input.currency ?? defaultCurrency;
   if (typeof currency !== "string" || !CURRENCY_CODE.test(currency)) {
     throw new ProveedoresRuleError("INVALID_INPUT", "currency must be an ISO 4217 style code");
+  }
+  if (currency !== defaultCurrency) {
+    throw new ProveedoresRuleError("INVALID_INPUT", "currency must be the country pack currency");
   }
   return {
     startsOn: input.startsOn,

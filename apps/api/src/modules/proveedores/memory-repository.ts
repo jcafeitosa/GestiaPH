@@ -15,6 +15,7 @@ import type {
   VendorFilter,
   VendorRecord,
   VendorStatusUpdate,
+  VendorUpdateOutcome,
 } from "./repository.ts";
 
 interface Stored<T> {
@@ -106,9 +107,11 @@ export class MemoryProveedoresRepository implements ProveedoresRepository {
     vendorId: string,
     fields: VendorFieldsPatch,
     status: VendorStatusUpdate | null,
-  ): Promise<VendorRecord | null> {
+  ): Promise<VendorUpdateOutcome> {
     const hit = this.vendors.find((s) => s.value.id === vendorId && s.value.copropertyId === scope.copropertyId);
-    if (!hit) return null;
+    if (!hit) return { ok: false, reason: "not_found" };
+    // Same compare-and-set as the Postgres adapter: the planned `from` must still be the stored status.
+    if (status && hit.value.status !== status.from) return { ok: false, reason: "stale_status" };
     const v = hit.value;
     if (fields.name !== undefined) v.name = fields.name;
     if (fields.category !== undefined) v.category = fields.category;
@@ -129,7 +132,7 @@ export class MemoryProveedoresRepository implements ProveedoresRepository {
       });
     }
     v.updatedAt = this.now();
-    return { ...v };
+    return { ok: true, value: { ...v } };
   }
 
   async findUnblockByIdempotencyKey(

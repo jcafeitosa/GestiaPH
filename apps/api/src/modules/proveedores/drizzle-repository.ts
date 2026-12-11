@@ -26,6 +26,7 @@ import {
   type VendorFilter,
   type VendorRecord,
   type VendorStatusUpdate,
+  type VendorUpdateOutcome,
 } from "./repository.ts";
 
 export const CONSTRAINT = {
@@ -198,7 +199,7 @@ export class DrizzleProveedoresRepository implements ProveedoresRepository {
     vendorId: string,
     fields: VendorFieldsPatch,
     status: VendorStatusUpdate | null,
-  ): Promise<VendorRecord | null> {
+  ): Promise<VendorUpdateOutcome> {
     return withTenantContext(scopeOf(scope), async (tx) => {
       const set: Record<string, unknown> = { updatedAt: sql`now()` };
       if (fields.name !== undefined) set.name = fields.name;
@@ -210,15 +211,18 @@ export class DrizzleProveedoresRepository implements ProveedoresRepository {
         set.status = status.to;
         set.statusReason = status.to === "active" ? null : status.reason;
       }
-      const rows = await tx
-        .update(vendors)
-        .set(set)
-        .where(and(eq(vendors.id, vendorId), eq(vendors.copropertyId, scope.copropertyId)))
-        .returning();
+      // A status change is a compare-and-set on the status it was planned from: under READ COMMITTED a concurrent
+      // writer that already moved the row makes this UPDATE match nothing, so no event is written for it.
+      const conditions = [eq(vendors.id, vendorId), eq(vendors.copropertyId, scope.copropertyId)];
+      if (status) conditions.push(eq(vendors.status, status.from));
+      const rows = await tx.update(vendors).set(set).where(and(...conditions)).returning();
       const row = rows[0];
-      if (!row) return null;
+      if (!row) {
+        // Nothing written. The use case re-reads to tell a missing vendor (404) from a stale status (409).
+        return { ok: false, reason: status ? "stale_status" : "not_found" };
+      }
       if (status) await appendStatusEvent(tx, scope.copropertyId, row.countryCode, vendorId, status);
-      return vendorOf(row);
+      return { ok: true, value: vendorOf(row) };
     });
   }
 

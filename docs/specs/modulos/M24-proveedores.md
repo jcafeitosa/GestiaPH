@@ -57,6 +57,8 @@ Matriz planejada (C = criar; E = editar; V = ver; A1/A2 = aprovar OC até umbral
 | `porteria`, `staff` | sem acesso | sem acesso | sem acesso | sem acesso | sem acesso | sem acesso |
 | `residente`, `copropietario` | sem acesso | sem acesso | sem acesso | sem acesso | sem acesso | sem acesso |
 
+**Desvio registrado (fatia 1):** a matriz acima dá E (editar) em contratos a `admin_ph` e `director`, mas nesta fatia não existe rota de edição de contrato (nem PATCH): o contrato é gravado uma vez e `gestiaph_app` não tem UPDATE em `contracts`. Pendente, não construído.
+
 Regras: a aprovação acima do umbral 2 é de consejo via M36 (`BOARD_MAJORITY`), nunca de `admin_ph` (ver [M36](M36-firma-aprobaciones.md)). `residente` e `copropietario` não veem proveedores; a vitrine é M27, com opt-in.
 
 ## 4. Histórias e regras
@@ -95,9 +97,9 @@ Todas as tabelas: `id uuid pk`, `coproperty_id uuid not null` (tenant, RLS), `co
 | --- | --- | --- | --- | --- |
 | `tax_id_type` | text (`country_pack.document_types`) | não | não | unique (`coproperty_id`, `tax_id_type`, `tax_id`) |
 | `tax_id` | text | não | sim (pessoa natural) | idem |
-| `legal_name` | text | não | sim (pessoa natural) | — |
-| `category_code` | text | não | não | index (`coproperty_id`, `category_code`) |
-| `status` | enum `activo`, `suspendido`, `bloqueado` | não | não | index (`coproperty_id`, `status`) |
+| `name` | text | não | sim (pessoa natural) | — |
+| `category` | text | não | não | index (`coproperty_id`, `category`) |
+| `status` | enum `active`, `suspended`, `blocked` (código; `draft` e `pending_review` existem só no domínio, o CHECK do banco recusa) | não | não | index (`coproperty_id`, `status`) |
 | `status_reason` | text | sim (obrigatório se não `activo`) | não | — |
 | `contact_name`, `contact_email`, `contact_phone` | text | sim | sim | — |
 
@@ -106,11 +108,11 @@ Todas as tabelas: `id uuid pk`, `coproperty_id uuid not null` (tenant, RLS), `co
 | --- | --- | --- | --- | --- |
 | `vendor_id` | uuid fk `vendors` | não | não | index (`vendor_id`) |
 | `starts_on`, `ends_on` | date (`ends_on >= starts_on`) | não | não | index (`coproperty_id`, `ends_on`) |
-| `sla` | jsonb | sim | não | — |
-| `framework_amount_minor` | bigint | sim | não | — |
-| `currency_code` | char(3) | não | não | — |
-| `document_id` | uuid (M16) | sim | não | — |
-| `status` | enum `vigente`, `vencido`, `terminado` | não | não | index (`coproperty_id`, `status`) |
+| `sla_text` | text (até 2000 caracteres) | sim | não | — |
+| `amount_minor` | bigint (`>= 0`, RN-6; CHECK `contracts_amount_check`) | não | não | — |
+| `currency` | char(3); igual à moeda do country pack (COP em CO) | não | não | — |
+| `document_ref` | text (referência ao M16, até 200 caracteres; D-13) | sim | não | — |
+| `status` | enum `vigente`, `vencido`, `terminado`; nesta fatia só `vigente` é gravado | não | não | index (`coproperty_id`, `status`) |
 
 `approval_thresholds`
 | Campo | Tipo | Nulo | PII | Índice / unicidade |
@@ -152,11 +154,12 @@ Fatia 1 implementada (seção 9): as rotas de `vendors` e `contracts` existem co
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/vendors` | `admin_ph` | `tax_id_type`, `tax_id`, `legal_name`, `category_code`, contacto | 201 `Vendor` | 400 sem `coproperty_id` ou `tax_id` inválido ao país; 409 duplicado |
-| GET | `/vendors`, `/vendors/:id` | matriz §3 | filtros `status`, `category_code`; paginação | 200 | 404 (inclui outro tenant, via RLS) |
-| PATCH | `/vendors/:id/status` | `admin_ph` | `status`, `status_reason` | 200 | 422 sem motivo; 409 transição inválida (de `bloqueado` só pelo desbloqueio) |
-| POST | `/vendors/:id/unblock` | `admin_ph` | `reason` (obrigatório, não vazio, até 500 caracteres); header `Idempotency-Key` | 200 `activo` | 403 `forbidden_role`; 422 `reason_required`; 409 `invalid_status_transition` (só `bloqueado` sai); 409 `idempotency_key_reused`; 400 sem `Idempotency-Key`. Replay com a mesma chave e motivo: 200 sem segundo evento. Implementada nesta fatia (`[DECIDIDO-CEO 2026-12-11, revogável]`) |
-| POST | `/contracts` | `admin_ph`, `director` | `vendor_id`, vigencia, SLA, monto marco, `document_id` | 201 | 400 `ends_on < starts_on`; 404 vendor |
+| POST | `/v1/coproperties/:coproperty_id/vendors` | `admin_ph` | `tax_id_type`, `tax_id`, `name`, `category`, `contact_name`, `contact_email`, `contact_phone`; header `Idempotency-Key` | 201 `vendor` (200 em replay com a mesma chave e corpo) | 400 `idempotency_key_required`; 422 `tax_id_type_not_allowed`; 409 `tax_identity_taken`; 409 `idempotency_key_reused` |
+| GET | `/v1/coproperties/:coproperty_id/vendors`, `.../vendors/:vendor_id` | matriz §3 | filtros `status`, `category`; `limit` (1 a 100). Paginação por cursor: pendente (S5, §9) | 200 | 404 `vendor_not_found` (inclui outro tenant, via RLS) |
+| PATCH | `/v1/coproperties/:coproperty_id/vendors/:vendor_id` | `admin_ph` | `status`, `status_reason`, e os campos editáveis (`name`, `category`, `contact_*`); `tax_id` ou `tax_id_type` → 422 `tax_id_immutable` | 200 | 422 `status_reason_required` sem motivo; 409 `invalid_status_transition` (de `blocked` só pelo desbloqueio; também quando a escrita condicional perde para outra mudança); 404 `vendor_not_found` |
+| POST | `/v1/coproperties/:coproperty_id/vendors/:vendor_id/unblock` | `admin_ph` | `reason` (obrigatório, não vazio, até 500 caracteres); header `Idempotency-Key` | 200 `active` | 403 `forbidden_role`; 422 `reason_required`; 409 `invalid_status_transition` (só `bloqueado` sai); 409 `idempotency_key_reused`; 400 sem `Idempotency-Key`. Replay com a mesma chave e motivo: 200 sem segundo evento. Implementada nesta fatia (`[DECIDIDO-CEO 2026-12-11, revogável]`) |
+| POST | `/v1/coproperties/:coproperty_id/vendors/:vendor_id/contracts` | `admin_ph`, `director` | `starts_on`, `ends_on`, `amount_minor`, `currency` (opcional; só a moeda do pacote), `sla_text`, `document_ref`; header `Idempotency-Key` | 201 `contract` (200 em replay com a mesma chave e corpo) | 400 `idempotency_key_required`; 422 `invalid_input` quando `ends_on < starts_on` (mesmo dia é válido) ou a moeda difere do pacote; 404 `vendor_not_found`; 409 `idempotency_key_reused` |
+| GET | `/v1/coproperties/:coproperty_id/vendors/:vendor_id/contracts` | matriz §3 (leitura) | — | 200 `items` | 404 `vendor_not_found` |
 | POST | `/purchase-orders` | `director`, `admin_ph` | `vendor_id`, `contract_id?`, `amount_minor`, `currency_code`; header `Idempotency-Key` | 201 `Borrador` | 400 sem `Idempotency-Key`; 200 idempotente com mesma resposta |
 | POST | `/purchase-orders/:id/submit` | `director`, `admin_ph` | — | 200 `Pendiente aprobación` | 409 estado inválido |
 | POST | `/purchase-orders/:id/approve` | conforme nível (RN-4) | `threshold_version_id` atual | 200 `Aprobada` | 403 papel insuficiente; 422 nível > umbral 2 sem acta |
@@ -215,6 +218,12 @@ Fatia 1 (vendors e contracts), branch `claude/m24-proveedores`:
 
 Ainda não existe: `purchase_orders`, `approval_thresholds`, `vendor_evaluations`, alertas de vencimento (RN-7), leitura de póliza (M26) e obligaciones (M44), telas em `apps/web`, papel `purchasing` (D-3). O evento `vendor.status.changed.v1` é gravado no `event_store` a cada mudança de estado; a criação de proveedor não gera evento nesta fatia.
 
+Pendente (registrado, não construído nesta PR):
+- S5: paginação por cursor de `GET /vendors` (hoje só `limit`).
+- N6: motivos (`status_reason`) em armazenamento não apendável (hoje ficam na linha e no evento, ambos apendáveis).
+- N5: teto exato de bigint (hoje a API aceita `amount_minor` até `Number.MAX_SAFE_INTEGER`).
+- Desvio de §3: edição de contrato sem rota.
+
 Conclusão: `parcial` (fatia 1). Único código de M43 relacionado continua sendo o stub de `procurement`, que não é M24.
 
 ## 10. Testes
@@ -235,8 +244,8 @@ Mapeados a US/RN. Defeito plausível em cada um. Estado após a fatia 1 em `[x]`
 - [x] T-12 (RN-9): suspensão sem `status_reason` → 422 `status_reason_required` sem escrita; com motivo, evento `vendor.status.changed.v1` no `event_store` (`use-cases.test.ts`, `drizzle-repository.test.ts`). Defeito: bloqueio sem rastro.
 - [ ] T-13 (RN-3): mudança de umbral. Fora da fatia 1.
 - [x] T-14 (saída de bloqueado, domínio): `blocked -> active` aceito pelo plano de desbloqueio; `blocked -> suspended` recusado; `active -> desbloqueio` e `suspended -> desbloqueio` recusados; motivo vazio ou acima de 500 caracteres recusado (`domain/vendors.test.ts`, `domain/vendor-input.test.ts`). Defeito: saída indevida de bloqueado.
-- [x] T-15 (saída de bloqueado, caso de uso): papel diferente de `admin_ph` → `forbidden_role` sem escrita; motivo vazio → `reason_required` sem escrita; `admin_ph` com motivo → `activo` e evento `vendor.status.unblocked.v1` com o motivo; replay com a mesma chave não grava segundo evento; mesma chave com motivo diferente → `idempotency_key_reused` (`use-cases.test.ts`). Defeito: desbloqueio sem responsável ou sem motivo. Gravação no Postgres: `drizzle-repository.test.ts` ainda não cobre o desbloqueio.
-- [ ] T-16 (HTTP, desbloqueio; parte sem banco verde, happy path pendente de Postgres): `POST .../unblock` com papel fora de `admin_ph` → 403 `forbidden_role` (também em todas as rotas de M24, `http.test.ts`); sem motivo ou motivo em branco → 422 `reason_required`; sem `Idempotency-Key` → 400; campo extra → 422 `invalid_input`. Happy path com Postgres (bloqueado → `activo` 200, replay 200, segundo desbloqueio 409 `invalid_status_transition`): escrito em `http.test.ts` (bloco com `TEST_DATABASE_URL`), ainda não executado (sem credencial de banco na sessão). Defeito: desbloqueio sem responsável identificado.
+- [x] T-15 (saída de bloqueado, caso de uso): papel diferente de `admin_ph` → `forbidden_role` sem escrita; motivo vazio → `reason_required` sem escrita; `admin_ph` com motivo → `activo` e evento `vendor.status.unblocked.v1` com o motivo; replay com a mesma chave não grava segundo evento; mesma chave com motivo diferente → `idempotency_key_reused` (`use-cases.test.ts`). Defeito: desbloqueio sem responsável ou sem motivo. Gravação no Postgres: `drizzle-repository.test.ts` cobre o payload do evento `vendor.status.unblocked.v1` com o motivo, `status_reason` limpo e duas escritas concorrentes sobre o mesmo vendor bloqueado (um único evento).
+- [x] T-16 (HTTP, desbloqueio): `POST .../unblock` com papel fora de `admin_ph` → 403 `forbidden_role` (também em todas as rotas de M24, `http.test.ts`); sem motivo ou motivo em branco → 422 `reason_required`; sem `Idempotency-Key` → 400; campo extra → 422 `invalid_input`. Happy path com Postgres (bloqueado → `active` 200, replay 200, segundo desbloqueio 409 `invalid_status_transition`): executado com Postgres em `http.test.ts` (bloco com `TEST_DATABASE_URL`). Defeito: desbloqueio sem responsável identificado.
 
 Também cobertos nesta fatia: contrato com `ends_on` anterior a `starts_on` (422, domínio e CHECK do banco); mesmo dia é válido (`ends_on >= starts_on`, `[DECIDIDO-CEO 2026-12-11, revogável]`); `gestiaph_app` sem permissão para alterar `tax_id`, sem DELETE e sem UPDATE em `contracts` (`drizzle-repository.test.ts`); `vendor.status.changed.v1` dentro do padrão de evento (`EVENT_TYPE_PATTERN`).
 

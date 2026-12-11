@@ -19,7 +19,7 @@ function codeOf(fn: () => unknown): string {
 }
 
 describe("country pack (RN-2, D-5)", () => {
-  test("CO accepts NIT, CC and CE, and carries COP and America/Bogota", () => {
+  test("T-4: CO accepts NIT, CC and CE, and carries COP and America/Bogota", () => {
     const pack = countryPackFor("CO");
     expect(pack?.taxIdTypes).toEqual(["NIT", "CC", "CE"]);
     expect(pack?.currency).toBe("COP");
@@ -40,7 +40,7 @@ describe("vendor creation (RN-2)", () => {
     expect(plan.status).toBe("active");
   });
 
-  test("refuses a tax id type that is not in the country pack", () => {
+  test("T-4: refuses a tax id type that is not in the country pack", () => {
     expect(codeOf(() => planVendorCreate({ ...valid, taxIdType: "RUT" }, CO))).toBe("TAX_ID_TYPE_NOT_ALLOWED");
   });
 
@@ -65,7 +65,7 @@ describe("vendor creation (RN-2)", () => {
 });
 
 describe("vendor status transitions (RN-9)", () => {
-  test("active to suspended needs a reason", () => {
+  test("T-12: active to suspended needs a reason", () => {
     expect(codeOf(() => planVendorStatusChange({ from: "active", to: "suspended", reason: null }))).toBe("REASON_REQUIRED");
     expect(codeOf(() => planVendorStatusChange({ from: "active", to: "suspended", reason: "   " }))).toBe("REASON_REQUIRED");
     const change = planVendorStatusChange({ from: "active", to: "suspended", reason: "  póliza vencida " });
@@ -79,13 +79,13 @@ describe("vendor status transitions (RN-9)", () => {
     });
   });
 
-  test("active to blocked and suspended to blocked need a reason", () => {
+  test("T-12: active to blocked and suspended to blocked need a reason", () => {
     expect(planVendorStatusChange({ from: "active", to: "blocked", reason: "fraude" }).status).toBe("blocked");
     expect(planVendorStatusChange({ from: "suspended", to: "blocked", reason: "fraude" }).status).toBe("blocked");
     expect(codeOf(() => planVendorStatusChange({ from: "suspended", to: "blocked", reason: "" }))).toBe("REASON_REQUIRED");
   });
 
-  test("blocked has no exit through the status change (only the unblock route leaves it)", () => {
+  test("T-14: blocked has no exit through the status change (only the unblock route leaves it)", () => {
     for (const to of ["active", "suspended"]) {
       expect(codeOf(() => planVendorStatusChange({ from: "blocked", to, reason: "x" }))).toBe("INVALID_TRANSITION");
     }
@@ -118,7 +118,7 @@ describe("vendor PATCH plan", () => {
     expect(plan.statusChange).toEqual({ status: "suspended", reason: "incumplimiento" });
   });
 
-  test("a suspension without a reason fails before any write", () => {
+  test("T-12: a suspension without a reason fails before any write", () => {
     expect(codeOf(() => planVendorPatch({ status: "active" }, { status: "suspended" }))).toBe("REASON_REQUIRED");
   });
 

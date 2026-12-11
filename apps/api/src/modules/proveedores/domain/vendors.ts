@@ -9,7 +9,7 @@
  * Decision markers:
  * - [DECIDIDO-CEO 2026-12-10, revogável]: the spec gives a recommendation; it is
  *   followed here.
- * - [DECIDIDO-CEO 2026-12-10, revogável]: the spec leaves the point open; the rule written here is a
+ * - [PROVISÓRIO, decisão pendente]: the spec leaves the point open; the rule written here is a
  *   provisional default and must be decided before the migration.
  * - [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]: legal point; no number or
  *   rule is invented for it.
@@ -118,9 +118,9 @@ const VENDOR_TRANSITIONS: Readonly<Record<VendorStatus, readonly VendorStatus[]>
   pending_review: ["active", "draft"],
   active: ["suspended", "blocked"],
   suspended: ["active", "blocked"],
-  // [DECIDIDO-CEO 2026-12-11, revogável] blocked -> active is the only exit from blocked. It runs only through
-  // planVendorUnblock (role admin_ph, mandatory reason), never through planVendorStatusChange.
-  blocked: ["active"],
+  // [DECIDIDO-CEO 2026-12-11, revogável] blocked -> active is the only exit from blocked. It is not in this table:
+  // it runs only through planVendorUnblock (role admin_ph, mandatory reason), never through planVendorStatusChange.
+  blocked: [],
 };
 
 /** Maximum length of the reason written with an unblock (CEO 2026-12-11). */

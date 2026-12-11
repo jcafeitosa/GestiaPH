@@ -52,7 +52,7 @@ describe("createVendor", () => {
     expect(result.value.vendor.copropertyId).toBe(CO_A);
   });
 
-  test("replays the same Idempotency-Key and body without a second row", async () => {
+  test("T-7: replays the same Idempotency-Key and body without a second row", async () => {
     const first = await createVendor(repo, scopeA, vendorCommand());
     const second = await createVendor(repo, scopeA, vendorCommand());
     expect(first.ok && second.ok).toBe(true);
@@ -62,25 +62,25 @@ describe("createVendor", () => {
     expect((await listVendors(repo, scopeA, { limit: 50 })).length).toBe(1);
   });
 
-  test("the same Idempotency-Key with a different body is a conflict", async () => {
+  test("T-7: the same Idempotency-Key with a different body is a conflict", async () => {
     await createVendor(repo, scopeA, vendorCommand());
     const other = await createVendor(repo, scopeA, vendorCommand({ name: "Otra SAS", taxId: "800111222" }));
     expect(other).toEqual({ ok: false, code: "idempotency_key_reused" });
   });
 
-  test("the same tax id twice in one coproperty is refused", async () => {
+  test("T-3: the same tax id twice in one coproperty is refused", async () => {
     await createVendor(repo, scopeA, vendorCommand());
     const dup = await createVendor(repo, scopeA, vendorCommand({ idempotencyKey: "key-vendor-0002" }));
     expect(dup).toEqual({ ok: false, code: "tax_identity_taken" });
   });
 
-  test("the same tax id in another coproperty is allowed (one record per tenant, CFO premise)", async () => {
+  test("T-3: the same tax id in another coproperty is allowed (one record per tenant, CFO premise)", async () => {
     await createVendor(repo, scopeA, vendorCommand());
     const other = await createVendor(repo, scopeB, vendorCommand());
     expect(other.ok).toBe(true);
   });
 
-  test("a tax id type outside the country pack is refused", async () => {
+  test("T-4: a tax id type outside the country pack is refused", async () => {
     const result = await createVendor(repo, scopeA, vendorCommand({ taxIdType: "RUT" }));
     expect(result).toEqual({ ok: false, code: "tax_id_type_not_allowed" });
   });
@@ -98,7 +98,7 @@ describe("createVendor", () => {
 });
 
 describe("patchVendor and the status event (RN-9)", () => {
-  test("suspending writes the status and one vendor.status_changed event with the reason", async () => {
+  test("T-12: suspending writes the status and one vendor.status_changed event with the reason", async () => {
     const created = await createVendor(repo, scopeA, vendorCommand());
     if (!created.ok) throw new Error("fixture");
     const id = created.value.vendor.id;
@@ -121,7 +121,7 @@ describe("patchVendor and the status event (RN-9)", () => {
     expect(VENDOR_STATUS_CHANGED_EVENT).toBe("vendor.status.changed.v1");
   });
 
-  test("reactivating clears the reason", async () => {
+  test("T-12: reactivating clears the reason", async () => {
     const created = await createVendor(repo, scopeA, vendorCommand());
     if (!created.ok) throw new Error("fixture");
     const id = created.value.vendor.id;
@@ -130,7 +130,7 @@ describe("patchVendor and the status event (RN-9)", () => {
     expect(back.ok && back.value.statusReason).toBe(null);
   });
 
-  test("a suspension without a reason writes nothing", async () => {
+  test("T-12: a suspension without a reason writes nothing", async () => {
     const created = await createVendor(repo, scopeA, vendorCommand());
     if (!created.ok) throw new Error("fixture");
     const result = await patchVendor(repo, scopeA, created.value.vendor.id, { status: "suspended" });
@@ -138,7 +138,7 @@ describe("patchVendor and the status event (RN-9)", () => {
     expect(repo.statusEvents).toHaveLength(0);
   });
 
-  test("a blocked vendor does not return to active", async () => {
+  test("T-14: a blocked vendor does not return to active", async () => {
     const created = await createVendor(repo, scopeA, vendorCommand());
     if (!created.ok) throw new Error("fixture");
     const id = created.value.vendor.id;
@@ -146,7 +146,7 @@ describe("patchVendor and the status event (RN-9)", () => {
     expect(await patchVendor(repo, scopeA, id, { status: "active" })).toEqual({ ok: false, code: "invalid_status_transition" });
   });
 
-  test("another coproperty's vendor is not found", async () => {
+  test("T-2: another coproperty's vendor is not found", async () => {
     const created = await createVendor(repo, scopeA, vendorCommand());
     if (!created.ok) throw new Error("fixture");
     const result = await patchVendor(repo, scopeB, created.value.vendor.id, { contactPhone: "300" });
@@ -155,7 +155,7 @@ describe("patchVendor and the status event (RN-9)", () => {
 });
 
 describe("contracts", () => {
-  test("creates a vigente contract with the pack's default currency and stores bigint minor units", async () => {
+  test("T-8: creates a vigente contract with the pack's default currency and stores bigint minor units", async () => {
     const vendor = await createVendor(repo, scopeA, vendorCommand());
     if (!vendor.ok) throw new Error("fixture");
     const result = await createContract(repo, scopeA, vendor.value.vendor.id, {
@@ -171,7 +171,7 @@ describe("contracts", () => {
     expect(result.value.contract.status).toBe("vigente");
   });
 
-  test("a contract for another coproperty's vendor is refused (cross-tenant move)", async () => {
+  test("T-2: a contract for another coproperty's vendor is refused (cross-tenant move)", async () => {
     const vendor = await createVendor(repo, scopeA, vendorCommand());
     if (!vendor.ok) throw new Error("fixture");
     const result = await createContract(repo, scopeB, vendor.value.vendor.id, {
@@ -202,7 +202,7 @@ describe("contracts", () => {
     expect(sameDay.ok).toBe(true);
   });
 
-  test("a contract replays on the same key and conflicts on a different body", async () => {
+  test("T-7: a contract replays on the same key and conflicts on a different body", async () => {
     const vendor = await createVendor(repo, scopeA, vendorCommand());
     if (!vendor.ok) throw new Error("fixture");
     const id = vendor.value.vendor.id;
@@ -214,7 +214,7 @@ describe("contracts", () => {
     expect(conflict).toEqual({ ok: false, code: "idempotency_key_reused" });
   });
 
-  test("contracts are listed only for a visible vendor", async () => {
+  test("T-2: contracts are listed only for a visible vendor", async () => {
     const vendor = await createVendor(repo, scopeA, vendorCommand());
     if (!vendor.ok) throw new Error("fixture");
     expect(await listContracts(repo, scopeB, vendor.value.vendor.id)).toEqual({ ok: false, code: "vendor_not_found" });
@@ -224,7 +224,7 @@ describe("contracts", () => {
 });
 
 describe("reads are tenant-scoped", () => {
-  test("getVendor and listVendors never return another coproperty's rows", async () => {
+  test("T-2: getVendor and listVendors never return another coproperty's rows", async () => {
     const vendor = await createVendor(repo, scopeA, vendorCommand());
     if (!vendor.ok) throw new Error("fixture");
     expect(await getVendor(repo, scopeB, vendor.value.vendor.id)).toEqual({ ok: false, code: "vendor_not_found" });
@@ -251,7 +251,7 @@ describe("unblockVendor (blocked -> active, CEO 2026-12-11)", () => {
     return id;
   }
 
-  test("a non-admin role is refused with forbidden_role and nothing changes", async () => {
+  test("T-15: a non-admin role is refused with forbidden_role and nothing changes", async () => {
     const id = await blockedVendorId();
     const eventsBefore = repo.statusEvents.length;
     for (const role of ["director", "accountant", "presidente_consejo", "staff"]) {
@@ -266,7 +266,7 @@ describe("unblockVendor (blocked -> active, CEO 2026-12-11)", () => {
     expect((await getVendor(repo, scopeA, id))).toEqual({ ok: true, value: expect.objectContaining({ status: "blocked" }) });
   });
 
-  test("an empty or blank reason is refused with reason_required", async () => {
+  test("T-15: an empty or blank reason is refused with reason_required", async () => {
     const id = await blockedVendorId();
     const eventsBefore = repo.statusEvents.length;
     for (const reason of ["", "   ", null, undefined]) {
@@ -276,7 +276,7 @@ describe("unblockVendor (blocked -> active, CEO 2026-12-11)", () => {
     expect(repo.statusEvents).toHaveLength(eventsBefore);
   });
 
-  test("admin_ph with a reason unblocks the vendor and writes vendor.status.unblocked.v1 with the reason", async () => {
+  test("T-15: admin_ph with a reason unblocks the vendor and writes vendor.status.unblocked.v1 with the reason", async () => {
     const id = await blockedVendorId();
     const result = await unblockVendor(repo, scopeA, id, {
       idempotencyKey: UNBLOCK_KEY,
@@ -300,7 +300,7 @@ describe("unblockVendor (blocked -> active, CEO 2026-12-11)", () => {
     expect(VENDOR_STATUS_UNBLOCKED_EVENT).toBe("vendor.status.unblocked.v1");
   });
 
-  test("a replay with the same key and reason answers the vendor without a second event", async () => {
+  test("T-15: a replay with the same key and reason answers the vendor without a second event", async () => {
     const id = await blockedVendorId();
     await unblockVendor(repo, scopeA, id, { idempotencyKey: UNBLOCK_KEY, actorRoles: ["admin_ph"], reason: "motivo" });
     const eventsAfterFirst = repo.statusEvents.length;
@@ -309,14 +309,14 @@ describe("unblockVendor (blocked -> active, CEO 2026-12-11)", () => {
     expect(repo.statusEvents).toHaveLength(eventsAfterFirst);
   });
 
-  test("the same key with a different reason is idempotency_key_reused", async () => {
+  test("T-15: the same key with a different reason is idempotency_key_reused", async () => {
     const id = await blockedVendorId();
     await unblockVendor(repo, scopeA, id, { idempotencyKey: UNBLOCK_KEY, actorRoles: ["admin_ph"], reason: "motivo" });
     const other = await unblockVendor(repo, scopeA, id, { idempotencyKey: UNBLOCK_KEY, actorRoles: ["admin_ph"], reason: "otro" });
     expect(other).toEqual({ ok: false, code: "idempotency_key_reused" });
   });
 
-  test("an active or suspended vendor cannot be unblocked (invalid_status_transition)", async () => {
+  test("T-14: an active or suspended vendor cannot be unblocked (invalid_status_transition)", async () => {
     const created = await createVendor(repo, scopeA, vendorCommand());
     if (!created.ok) throw new Error("fixture");
     const active = await unblockVendor(repo, scopeA, created.value.vendor.id, {
@@ -334,9 +334,103 @@ describe("unblockVendor (blocked -> active, CEO 2026-12-11)", () => {
     expect(suspended).toEqual({ ok: false, code: "invalid_status_transition" });
   });
 
-  test("another coproperty's vendor is not found", async () => {
+  test("T-2: another coproperty's vendor is not found", async () => {
     const id = await blockedVendorId();
     const result = await unblockVendor(repo, scopeB, id, { idempotencyKey: UNBLOCK_KEY, actorRoles: ["admin_ph"], reason: "motivo" });
     expect(result).toEqual({ ok: false, code: "vendor_not_found" });
+  });
+});
+
+describe("lost races on the idempotency key (S2)", () => {
+  /** Hides the stored key on the first lookup, so the insert loses the unique key race (idempotency_key_taken). */
+  class RaceOnFirstLookup extends MemoryProveedoresRepository {
+    private hidden = true;
+    override async findVendorByIdempotencyKey(scope: TenantScope, key: string) {
+      if (this.hidden) {
+        this.hidden = false;
+        return null;
+      }
+      return super.findVendorByIdempotencyKey(scope, key);
+    }
+    override async findContractByIdempotencyKey(scope: TenantScope, key: string) {
+      if (this.hidden) {
+        this.hidden = false;
+        return null;
+      }
+      return super.findContractByIdempotencyKey(scope, key);
+    }
+  }
+
+  test("T-7: a vendor create that lost the key race with an identical body answers the stored vendor (created false)", async () => {
+    const r = new RaceOnFirstLookup();
+    r.addCoproperty(CO_A, "CO");
+    const first = await createVendor(r, scopeA, vendorCommand());
+    if (!first.ok) throw new Error("fixture");
+    const second = await createVendor(r, scopeA, vendorCommand());
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    expect(second.value.created).toBe(false);
+    expect(second.value.vendor.id).toBe(first.value.vendor.id);
+  });
+
+  test("T-7: a vendor create that lost the key race with a different body is idempotency_key_reused", async () => {
+    const r = new RaceOnFirstLookup();
+    r.addCoproperty(CO_A, "CO");
+    const first = await createVendor(r, scopeA, vendorCommand());
+    if (!first.ok) throw new Error("fixture");
+    expect(await createVendor(r, scopeA, vendorCommand({ name: "Otro nombre SAS" }))).toEqual({
+      ok: false,
+      code: "idempotency_key_reused",
+    });
+  });
+
+  test("T-7: a contract create that lost the key race: identical body replays, different body is idempotency_key_reused", async () => {
+    const r = new RaceOnFirstLookup();
+    r.addCoproperty(CO_A, "CO");
+    const vendor = await createVendor(r, scopeA, vendorCommand());
+    if (!vendor.ok) throw new Error("fixture");
+    const vendorId = vendor.value.vendor.id;
+    const command = { idempotencyKey: "key-contract-race", startsOn: "2026-01-01", endsOn: "2026-12-31", amountMinor: 10n };
+    const first = await createContract(r, scopeA, vendorId, command);
+    if (!first.ok) throw new Error("fixture");
+    const replay = await createContract(r, scopeA, vendorId, command);
+    expect(replay.ok && replay.value.created).toBe(false);
+    expect(await createContract(r, scopeA, vendorId, { ...command, amountMinor: 11n })).toEqual({
+      ok: false,
+      code: "idempotency_key_reused",
+    });
+  });
+});
+
+describe("contract currency (S3)", () => {
+  test("T-8: a currency other than the country pack's is refused with invalid_input and nothing is written", async () => {
+    const vendor = await createVendor(repo, scopeA, vendorCommand());
+    if (!vendor.ok) throw new Error("fixture");
+    const result = await createContract(repo, scopeA, vendor.value.vendor.id, {
+      idempotencyKey: "key-contract-usd",
+      startsOn: "2026-01-01",
+      endsOn: "2026-12-31",
+      amountMinor: 10n,
+      currency: "USD",
+    });
+    expect(result).toEqual({ ok: false, code: "invalid_input" });
+    expect((await listContracts(repo, scopeA, vendor.value.vendor.id))).toEqual({ ok: true, value: [] });
+  });
+});
+
+describe("conditional status writes (B1)", () => {
+  test("T-15: two concurrent unblocks of one blocked vendor write exactly one event; the loser is invalid_status_transition", async () => {
+    const created = await createVendor(repo, scopeA, vendorCommand());
+    if (!created.ok) throw new Error("fixture");
+    const id = created.value.vendor.id;
+    const blocked = await patchVendor(repo, scopeA, id, { status: "blocked", statusReason: "fraude" });
+    if (!blocked.ok) throw new Error("fixture");
+    const results = await Promise.all([
+      unblockVendor(repo, scopeA, id, { idempotencyKey: "key-race-a-0001", actorRoles: ["admin_ph"], reason: "a" }),
+      unblockVendor(repo, scopeA, id, { idempotencyKey: "key-race-b-0001", actorRoles: ["admin_ph"], reason: "b" }),
+    ]);
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.filter((r) => !r.ok && r.code === "invalid_status_transition")).toHaveLength(1);
+    expect(repo.statusEvents.filter((e) => e.eventType === VENDOR_STATUS_UNBLOCKED_EVENT)).toHaveLength(1);
   });
 });

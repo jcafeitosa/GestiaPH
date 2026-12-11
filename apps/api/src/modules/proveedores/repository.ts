@@ -103,6 +103,10 @@ export type InsertFailure = "tax_identity_taken" | "idempotency_key_taken" | "ve
 
 export type InsertOutcome<T> = { ok: true; value: T } | { ok: false; reason: InsertFailure };
 
+export type VendorUpdateOutcome =
+  | { ok: true; value: VendorRecord }
+  | { ok: false; reason: "not_found" | "stale_status" };
+
 export interface StoredByKey<T> {
   value: T;
   fingerprint: string;
@@ -115,13 +119,19 @@ export interface ProveedoresRepository {
   insertVendor(scope: TenantScope, row: NewVendorRow): Promise<InsertOutcome<VendorRecord>>;
   listVendors(scope: TenantScope, filter: VendorFilter): Promise<VendorRecord[]>;
   getVendor(scope: TenantScope, vendorId: string): Promise<VendorRecord | null>;
-  /** Returns the updated row, or null when the vendor is not visible. A status update also writes the audit event. */
+  /**
+   * Updates the vendor. A status update is conditional: it writes only while the stored status still equals
+   * `status.from` (WHERE status = from), and writes the audit event in the same transaction. Returns:
+   * - `ok` with the updated row;
+   * - `not_found` when the vendor is not visible to the scope (nothing written);
+   * - `stale_status` when the stored status is no longer `status.from` (a concurrent change won; nothing written).
+   */
   updateVendor(
     scope: TenantScope,
     vendorId: string,
     fields: VendorFieldsPatch,
     status: VendorStatusUpdate | null,
-  ): Promise<VendorRecord | null>;
+  ): Promise<VendorUpdateOutcome>;
   /**
    * The unblock already applied with this Idempotency-Key on this vendor (its vendor.status.unblocked.v1 event), with
    * the reason it was written with, or null. Used to answer a replay without a second transition.

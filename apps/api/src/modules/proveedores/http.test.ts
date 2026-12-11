@@ -110,7 +110,7 @@ describe("M24 HTTP: roles outside spec §3 get 403 forbidden_role before any que
     ["supervisor_seguridad", DEV_USER_KAPPA],
   ];
   for (const [role, uid] of blocked) {
-    test(`${role} is refused on every M24 route`, async () => {
+    test(`T-11: ${role} is refused on every M24 route`, async () => {
       const cases = [
         await direct("GET", vendorsPath, uid),
         await direct("POST", vendorsPath, uid, { body: vendorBody(), key: KEY }),
@@ -127,21 +127,21 @@ describe("M24 HTTP: roles outside spec §3 get 403 forbidden_role before any que
     });
   }
 
-  test("accountant reads but cannot create or edit vendors", async () => {
+  test("T-11: accountant reads but cannot create or edit vendors", async () => {
     const post = await direct("POST", vendorsPath, DEV_USER_IOTA, { body: vendorBody(), key: KEY });
     expect(post.status).toBe(403);
     const patch = await direct("PATCH", vendorPath, DEV_USER_IOTA, { body: { contact_phone: "1" } });
     expect(patch.status).toBe(403);
   });
 
-  test("director cannot create or edit vendors (only admin_ph can)", async () => {
+  test("T-11: director cannot create or edit vendors (only admin_ph can)", async () => {
     const post = await direct("POST", vendorsPath, DEV_USER_ETA, { body: vendorBody(), key: KEY });
     expect(post.status).toBe(403);
     const patch = await direct("PATCH", vendorPath, DEV_USER_ETA, { body: { contact_phone: "1" } });
     expect(patch.status).toBe(403);
   });
 
-  test("only admin_ph unblocks: director, accountant and staff get 403 forbidden_role", async () => {
+  test("T-16: only admin_ph unblocks: director, accountant and staff get 403 forbidden_role", async () => {
     for (const uid of [DEV_USER_ETA, DEV_USER_IOTA, DEV_USER_THETA]) {
       const res = await direct("POST", unblockPath, uid, { body: { reason: "motivo válido" }, key: KEY });
       expect(res.status).toBe(403);
@@ -149,44 +149,44 @@ describe("M24 HTTP: roles outside spec §3 get 403 forbidden_role before any que
     }
   });
 
-  test("revisor_fiscal cannot create contracts", async () => {
+  test("T-11: revisor_fiscal cannot create contracts", async () => {
     const res = await direct("POST", contractsPath, DEV_USER_EPSILON, { body: contractBody(), key: KEY });
     expect(res.status).toBe(403);
   });
 });
 
 describe("M24 HTTP: tenant and header rules (no database)", () => {
-  test("a path coproperty that is not the header's is refused with forbidden_coproperty", async () => {
+  test("T-1: a path coproperty that is not the header's is refused with forbidden_coproperty", async () => {
     const res = await direct("GET", `/v1/coproperties/${DEV_COPROPERTY_B}/vendors`, DEV_USER_ALPHA);
     expect(res.status).toBe(403);
     expect(await errorOf(res)).toBe("forbidden_coproperty");
   });
 
-  test("a non-uuid path coproperty is 400 invalid_coproperty_id", async () => {
+  test("T-1: a non-uuid path coproperty is 400 invalid_coproperty_id", async () => {
     const res = await direct("GET", "/v1/coproperties/no-es-uuid/vendors", DEV_USER_ALPHA, { copropertyId: "no-es-uuid" });
     expect(res.status).toBe(400);
   });
 
-  test("a missing X-Coproperty-Id is refused by the tenant guard", async () => {
+  test("T-1: a missing X-Coproperty-Id is refused by the tenant guard", async () => {
     const res = await direct("GET", vendorsPath, DEV_USER_ALPHA, { copropertyId: null });
     expect(res.status).toBe(400);
     expect(await errorOf(res)).toBe("missing_coproperty_id");
   });
 
-  test("a user with no membership in the header's coproperty is refused", async () => {
+  test("T-2: a user with no membership in the header's coproperty is refused", async () => {
     const res = await direct("GET", `/v1/coproperties/${DEV_COPROPERTY_B}/vendors`, DEV_USER_GAMMA, { copropertyId: DEV_COPROPERTY_B });
     expect(res.status).toBe(403);
   });
 });
 
 describe("M24 HTTP: body, key and query validation (no database)", () => {
-  test("POST vendors without Idempotency-Key is 400 idempotency_key_required", async () => {
+  test("T-7: POST vendors without Idempotency-Key is 400 idempotency_key_required", async () => {
     const res = await direct("POST", vendorsPath, DEV_USER_ALPHA, { body: vendorBody() });
     expect(res.status).toBe(400);
     expect(await errorOf(res)).toBe("idempotency_key_required");
   });
 
-  test("a short Idempotency-Key is refused the same way", async () => {
+  test("T-7: a short Idempotency-Key is refused the same way", async () => {
     const res = await direct("POST", vendorsPath, DEV_USER_ALPHA, { body: vendorBody(), key: "corta" });
     expect(await errorOf(res)).toBe("idempotency_key_required");
   });
@@ -215,7 +215,7 @@ describe("M24 HTTP: body, key and query validation (no database)", () => {
     expect(await errorOf(res)).toBe("invalid_input");
   });
 
-  test("unblock without a reason, or with a blank one, is 422 reason_required", async () => {
+  test("T-16: unblock without a reason, or with a blank one, is 422 reason_required", async () => {
     const missing = await direct("POST", unblockPath, DEV_USER_ALPHA, { body: {}, key: KEY });
     expect(missing.status).toBe(422);
     expect(await errorOf(missing)).toBe("reason_required");
@@ -223,7 +223,7 @@ describe("M24 HTTP: body, key and query validation (no database)", () => {
     expect(await errorOf(blank)).toBe("reason_required");
   });
 
-  test("unblock without Idempotency-Key is 400 idempotency_key_required; an unknown field is 422 invalid_input", async () => {
+  test("T-16: unblock without Idempotency-Key is 400 idempotency_key_required; an unknown field is 422 invalid_input", async () => {
     const noKey = await direct("POST", unblockPath, DEV_USER_ALPHA, { body: { reason: "motivo" } });
     expect(noKey.status).toBe(400);
     expect(await errorOf(noKey)).toBe("idempotency_key_required");
@@ -237,12 +237,19 @@ describe("M24 HTTP: body, key and query validation (no database)", () => {
     expect(await errorOf(res)).toBe("invalid_query");
   });
 
-  test("a contract amount that is a float or negative is 422 invalid_input", async () => {
+  test("T-8: a contract amount that is a float or negative is 422 invalid_input", async () => {
     const float = await direct("POST", contractsPath, DEV_USER_ALPHA, { body: contractBody({ amount_minor: 10.5 }), key: KEY });
     expect(await errorOf(float)).toBe("invalid_input");
     const negative = await direct("POST", contractsPath, DEV_USER_ALPHA, { body: contractBody({ amount_minor: -1 }), key: KEY });
     expect(await errorOf(negative)).toBe("invalid_input");
   });
+});
+
+// Under REQUIRE_DB a missing database is a failure, not a silent skip (same pattern as tenant/vendor-bid-integrity-catalog).
+test("M24 guard: TEST_DATABASE_URL is set where REQUIRE_DB is set (the Postgres block below must run)", () => {
+  if (process.env.REQUIRE_DB && !DB_TESTS) {
+    throw new Error("TEST_DATABASE_URL is required with REQUIRE_DB: refusing to skip the M24 HTTP Postgres tests");
+  }
 });
 
 describe.skipIf(!DB_TESTS)("M24 HTTP: happy path over Postgres", () => {
@@ -264,7 +271,7 @@ describe.skipIf(!DB_TESTS)("M24 HTTP: happy path over Postgres", () => {
     }
   });
 
-  test("POST vendors creates 201, replays 200 with the same key, and a suspension writes the audit event", async () => {
+  test("T-7: POST vendors creates 201, replays 200 with the same key, and a suspension writes the audit event", async () => {
     const key = `http-happy-${crypto.randomUUID()}`;
     const body = vendorBody({ tax_id: taxIdFor("t") });
     const created = await call("POST", vendorsPath, DEV_USER_ALPHA, { body, key });
@@ -282,7 +289,7 @@ describe.skipIf(!DB_TESTS)("M24 HTTP: happy path over Postgres", () => {
     expect(((await suspended.json()) as { vendor: { status: string } }).vendor.status).toBe("suspended");
   });
 
-  test("a contract is created as vigente with amount_minor as a number and currency COP", async () => {
+  test("T-8: a contract is created as vigente with amount_minor as a number and currency COP", async () => {
     const key = `http-contract-${crypto.randomUUID()}`;
     const created = await call("POST", vendorsPath, DEV_USER_ALPHA, { body: vendorBody({ tax_id: taxIdFor("c") }), key });
     const vendorId = ((await created.json()) as { vendor: { id: string } }).vendor.id;
@@ -300,7 +307,7 @@ describe.skipIf(!DB_TESTS)("M24 HTTP: happy path over Postgres", () => {
     expect(((await list.json()) as { items: unknown[] }).items).toHaveLength(1);
   });
 
-  test("tenant B's admin cannot read tenant A's vendor over HTTP (404, not the row)", async () => {
+  test("T-2: tenant B's admin cannot read tenant A's vendor over HTTP (404, not the row)", async () => {
     const key = `http-cross-${crypto.randomUUID()}`;
     const created = await call("POST", vendorsPath, DEV_USER_ALPHA, { body: vendorBody({ tax_id: taxIdFor("x") }), key });
     const vendorId = ((await created.json()) as { vendor: { id: string } }).vendor.id;
@@ -319,7 +326,7 @@ describe.skipIf(!DB_TESTS)("M24 HTTP: happy path over Postgres", () => {
     expect(res.status).toBe(422);
     expect(await errorOf(res)).toBe("invalid_input");
   });
-  test("unblock: a blocked vendor becomes active (200), a replay answers 200, and a second unblock is 409", async () => {
+  test("T-16: unblock: a blocked vendor becomes active (200), a replay answers 200, and a second unblock is 409", async () => {
     const key = `http-unblock-${crypto.randomUUID()}`;
     const created = await call("POST", vendorsPath, DEV_USER_ALPHA, { body: vendorBody({ tax_id: taxIdFor("u") }), key });
     const vendorId = ((await created.json()) as { vendor: { id: string } }).vendor.id;
@@ -345,8 +352,86 @@ describe.skipIf(!DB_TESTS)("M24 HTTP: happy path over Postgres", () => {
     expect(await errorOf(again)).toBe("invalid_status_transition");
   });
 
-  test("the accountant reads the vendor list (200)", async () => {
+  test("T-11: the accountant reads the vendor list (200)", async () => {
     const res = await call("GET", vendorsPath, DEV_USER_IOTA);
     expect(res.status).toBe(200);
+  });
+
+  test("T-3: a second vendor with the same tax id in the same coproperty is 409 tax_identity_taken", async () => {
+    const body = vendorBody({ tax_id: taxIdFor("d") });
+    const first = await call("POST", vendorsPath, DEV_USER_ALPHA, { body, key: `http-dup-a-${crypto.randomUUID()}` });
+    expect(first.status).toBe(201);
+    const second = await call("POST", vendorsPath, DEV_USER_ALPHA, { body, key: `http-dup-b-${crypto.randomUUID()}` });
+    expect(second.status).toBe(409);
+    expect(await errorOf(second)).toBe("tax_identity_taken");
+  });
+
+  test("T-7: a replay of the same Idempotency-Key with a different body is 409 idempotency_key_reused", async () => {
+    const key = `http-reuse-${crypto.randomUUID()}`;
+    const first = await call("POST", vendorsPath, DEV_USER_ALPHA, { body: vendorBody({ tax_id: taxIdFor("r") }), key });
+    expect(first.status).toBe(201);
+    const other = await call("POST", vendorsPath, DEV_USER_ALPHA, {
+      body: vendorBody({ tax_id: taxIdFor("r"), name: "Otro nombre SAS" }),
+      key,
+    });
+    expect(other.status).toBe(409);
+    expect(await errorOf(other)).toBe("idempotency_key_reused");
+  });
+
+  test("T-14: a PATCH of a blocked vendor to another state is 409 invalid_status_transition and leaves it blocked", async () => {
+    const created = await call("POST", vendorsPath, DEV_USER_ALPHA, {
+      body: vendorBody({ tax_id: taxIdFor("b") }),
+      key: `http-blocked-${crypto.randomUUID()}`,
+    });
+    const vendorId = ((await created.json()) as { vendor: { id: string } }).vendor.id;
+    const blocked = await call("PATCH", `${vendorsPath}/${vendorId}`, DEV_USER_ALPHA, {
+      body: { status: "blocked", status_reason: "fraude" },
+    });
+    expect(blocked.status).toBe(200);
+    for (const status of ["active", "suspended"]) {
+      const res = await call("PATCH", `${vendorsPath}/${vendorId}`, DEV_USER_ALPHA, {
+        body: { status, status_reason: "intento" },
+      });
+      expect(res.status).toBe(409);
+      expect(await errorOf(res)).toBe("invalid_status_transition");
+    }
+    const back = await call("GET", `${vendorsPath}/${vendorId}`, DEV_USER_ALPHA);
+    expect(((await back.json()) as { vendor: { status: string } }).vendor.status).toBe("blocked");
+  });
+
+  test("T-2: a contract for a vendor id that does not exist in this coproperty is 404 vendor_not_found", async () => {
+    const res = await call("POST", `${vendorsPath}/${crypto.randomUUID()}/contracts`, DEV_USER_ALPHA, {
+      body: contractBody(),
+      key: `http-no-vendor-${crypto.randomUUID()}`,
+    });
+    expect(res.status).toBe(404);
+    expect(await errorOf(res)).toBe("vendor_not_found");
+  });
+
+  test("T-12: a PATCH that suspends without a status_reason is 422 status_reason_required and writes nothing", async () => {
+    const created = await call("POST", vendorsPath, DEV_USER_ALPHA, {
+      body: vendorBody({ tax_id: taxIdFor("s") }),
+      key: `http-noreason-${crypto.randomUUID()}`,
+    });
+    const vendorId = ((await created.json()) as { vendor: { id: string } }).vendor.id;
+    const res = await call("PATCH", `${vendorsPath}/${vendorId}`, DEV_USER_ALPHA, { body: { status: "suspended" } });
+    expect(res.status).toBe(422);
+    expect(await errorOf(res)).toBe("status_reason_required");
+    const back = await call("GET", `${vendorsPath}/${vendorId}`, DEV_USER_ALPHA);
+    expect(((await back.json()) as { vendor: { status: string } }).vendor.status).toBe("active");
+  });
+
+  test("T-8: a contract in a currency other than the country pack's (COP) is 422 invalid_input", async () => {
+    const created = await call("POST", vendorsPath, DEV_USER_ALPHA, {
+      body: vendorBody({ tax_id: taxIdFor("m") }),
+      key: `http-currency-${crypto.randomUUID()}`,
+    });
+    const vendorId = ((await created.json()) as { vendor: { id: string } }).vendor.id;
+    const res = await call("POST", `${vendorsPath}/${vendorId}/contracts`, DEV_USER_ALPHA, {
+      body: contractBody({ currency: "USD" }),
+      key: `http-usd-${crypto.randomUUID()}`,
+    });
+    expect(res.status).toBe(422);
+    expect(await errorOf(res)).toBe("invalid_input");
   });
 });

@@ -145,8 +145,13 @@ export async function createVendor(
     createdBy: scope.userId,
   });
   if (!inserted.ok) {
-    // A concurrent request with the same key won the race: answer as a replay only when it is identical.
-    if (inserted.reason === "idempotency_key_taken") return fail("idempotency_key_reused");
+    if (inserted.reason === "idempotency_key_taken") {
+      // A concurrent request with the same key won the insert: re-read by key. An identical body is a replay of the
+      // stored vendor (200, created: false); a different body is a reuse of the key (409).
+      const stored = await repo.findVendorByIdempotencyKey(scope, command.idempotencyKey);
+      if (stored && stored.fingerprint === fingerprint) return ok({ vendor: stored.value, created: false });
+      return fail("idempotency_key_reused");
+    }
     if (inserted.reason === "tax_identity_taken") return fail("tax_identity_taken");
     return fail("vendor_not_found");
   }
@@ -181,7 +186,7 @@ export async function patchVendor(
   const planned = attempt(() => planVendorPatch(current, patch));
   if (!planned.ok) return planned;
   const plan = planned.value;
-  const updated = await repo.updateVendor(
+  const outcome = await repo.updateVendor(
     scope,
     vendorId,
     plan.fields,
@@ -194,7 +199,23 @@ export async function patchVendor(
         }
       : null,
   );
-  return updated ? ok(updated) : fail("vendor_not_found");
+  if (outcome.ok) return ok(outcome.value);
+  return afterStaleWrite(repo, scope, vendorId, outcome.reason);
+}
+
+/**
+ * A conditional write matched nothing (B1). Re-read: a vendor that is gone or not visible is vendor_not_found (404);
+ * a vendor whose status moved since it was planned is invalid_status_transition (409). Nothing was written.
+ */
+async function afterStaleWrite(
+  repo: ProveedoresRepository,
+  scope: TenantScope,
+  vendorId: string,
+  reason: "not_found" | "stale_status",
+): Promise<Result<never>> {
+  if (reason === "not_found") return fail("vendor_not_found");
+  const current = await repo.getVendor(scope, vendorId);
+  return fail(current ? "invalid_status_transition" : "vendor_not_found");
 }
 
 export interface UnblockVendorCommand {
@@ -234,7 +255,7 @@ export async function unblockVendor(
   const planned = attempt(() => planVendorUnblock({ from: current.status, reason: command.reason }));
   if (!planned.ok) return planned;
   const plan = planned.value;
-  const updated = await repo.updateVendor(scope, vendorId, {}, {
+  const outcome = await repo.updateVendor(scope, vendorId, {}, {
     from: "blocked",
     to: plan.status,
     reason: plan.reason,
@@ -243,7 +264,17 @@ export async function unblockVendor(
     idempotencyKey: command.idempotencyKey,
   });
   // M53 (anti-fraud review of unblocks) is not built; it will read the vendor.status.unblocked.v1 events written here.
-  return updated ? ok({ vendor: updated, replayed: false }) : fail("vendor_not_found");
+  if (outcome.ok) return ok({ vendor: outcome.value, replayed: false });
+  // The conditional write lost a race (B1). A concurrent identical request with this key that already unblocked the
+  // vendor is a replay (200, no second event); anything else is answered as a status change on a non-blocked vendor.
+  if (outcome.reason === "stale_status") {
+    const again = await repo.findUnblockByIdempotencyKey(scope, vendorId, command.idempotencyKey);
+    if (again && again.reason === plan.reason) {
+      const now = await repo.getVendor(scope, vendorId);
+      if (now) return ok({ vendor: now, replayed: true });
+    }
+  }
+  return afterStaleWrite(repo, scope, vendorId, outcome.reason);
 }
 
 export interface CreateContractCommand extends ContractInput {
@@ -290,7 +321,13 @@ export async function createContract(
     createdBy: scope.userId,
   });
   if (!inserted.ok) {
-    if (inserted.reason === "idempotency_key_taken") return fail("idempotency_key_reused");
+    if (inserted.reason === "idempotency_key_taken") {
+      // A concurrent request with the same key won the insert: re-read by key. Identical body: the stored contract
+      // (200, created: false). Different body: the key was reused (409).
+      const stored = await repo.findContractByIdempotencyKey(scope, command.idempotencyKey);
+      if (stored && stored.fingerprint === fingerprint) return ok({ contract: stored.value, created: false });
+      return fail("idempotency_key_reused");
+    }
     return fail("vendor_not_found");
   }
   return ok({ contract: inserted.value, created: true });

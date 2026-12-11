@@ -3,7 +3,7 @@
 // and DELETE checks as tenant A against B's rows. For contracts, the vendor of B must not be reachable from A either.
 // created_by references "user", so each coproperty gets its own user row first (as in cross-tenant-probes-g6.test.ts).
 // Needs TEST_DATABASE_URL. Fixture ids carry the prefix `cross-m24-` so cleanup removes only this file's rows.
-import { describe } from "bun:test";
+import { describe, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { contracts, user, vendors } from "../db/schema.ts";
@@ -111,6 +111,13 @@ const PROBES: Probe[] = [
   },
 ];
 
-describe.skipIf(!DB_TESTS)("G-TENANT 5 (m24): tenant A never reads, writes or moves tenant B's vendors and contracts", () => {
+// Under REQUIRE_DB a missing database is a failure, not a silent skip (same pattern as vendor-bid-integrity-catalog).
+test("T-2 guard: TEST_DATABASE_URL is set where REQUIRE_DB is set (the M24 probes below must run)", () => {
+  if (process.env.REQUIRE_DB && !DB_TESTS) {
+    throw new Error("TEST_DATABASE_URL is required with REQUIRE_DB: refusing to skip the M24 cross-tenant probes");
+  }
+});
+
+describe.skipIf(!DB_TESTS)("T-2: G-TENANT 5 (m24): tenant A never reads, writes or moves tenant B's vendors and contracts", () => {
   defineProbeSuite(PROBES, { tables: ["vendors", "contracts"] });
 });
