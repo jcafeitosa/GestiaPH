@@ -30,6 +30,7 @@ export const PROBED_TABLES: readonly string[] = [
   "unit_membership",
   "visitor_log",
   "walkie_channel",
+  "walkie_channel_member",
   "wifi_credential",
   "wifi_event_credential",
   "wifi_nas_device",

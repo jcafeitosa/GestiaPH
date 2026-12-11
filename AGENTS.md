@@ -64,3 +64,10 @@ docker compose up -d --build
 ## Delegação e modelos
 
 Líderes de frente delegam a workers e especialistas (`.claude/agents/`), sempre com o modelo `haiku`; as revisões usam `sonnet`. Detalhe em `.claude/agents/README.md`.
+
+## Seed de demonstração
+
+- Script: `bun run --cwd apps/api seed`. Requer `NODE_ENV=development` (ou `test`), `APP_ENV=development` e `SEED_DEV_PASSWORD` (>= 12 caracteres). Recusa `production`. Nenhuma credencial real vai para o código.
+- Código em `apps/api/src/db/seed/`: `index.ts` é o registro (ordem das etapas); cada módulo tem um arquivo em `modules/`.
+- **Regra:** todo PR que cria ou altera tabela, tela ou fluxo de um módulo atualiza o seed desse módulo, com dados em español (Colombia) e IDs estáveis. O seed é idempotente: rodar duas vezes não muda nada.
+- A CI (`demo-seed`) roda migrações num banco limpo e o seed duas vezes.

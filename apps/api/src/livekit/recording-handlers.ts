@@ -10,6 +10,7 @@ import { LIVEKIT_CLIENT_OPTIONS, loadLiveKitConfig } from "./config.ts";
 import { checkRecordingRoom, toHttpHost } from "./recording-room.ts";
 import { decideRecordingStart } from "./recording-policy.ts";
 import { RECORDING_DEFAULTS } from "./recording-retention.ts";
+import { copropertyCountryCode } from "../tenant/country.ts";
 
 const INVALID_BODY = { error: "invalid_body", message: "El cuerpo de la solicitud no es válido." } as const;
 const FORBIDDEN_ROLE = { error: "forbidden_role", message: "Tu rol no tiene acceso a esta función. Contacta al administrador del conjunto." } as const;
@@ -77,7 +78,7 @@ export async function handleRecordingConsent(request: Request): Promise<Response
         .onConflictDoNothing();
       await appendEvents(tx, {
         copropertyId: ctxOrErr.copropertyId,
-        countryCode: "CO",
+        countryCode: await copropertyCountryCode(tx, ctxOrErr.copropertyId),
         streamId,
         expectedVersion: await currentStreamVersion(tx, streamId),
         events: [
@@ -165,7 +166,7 @@ export async function handleRecordingStart(request: Request): Promise<Response> 
 
       await appendEvents(tx, {
         copropertyId: ctxOrErr.copropertyId,
-        countryCode: "CO",
+        countryCode: await copropertyCountryCode(tx, ctxOrErr.copropertyId),
         streamId,
         expectedVersion: await currentStreamVersion(tx, streamId),
         events: [

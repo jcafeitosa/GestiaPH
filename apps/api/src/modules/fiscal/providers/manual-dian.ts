@@ -19,7 +19,9 @@ import {
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const HEX_64 = /^[0-9a-f]{64}$/;
-const FISCAL_CODE = /^[0-9a-f]{64,128}$/; // CUFE/CUDE: copied from the portal; exact size [não verificado: Anexo 1.9 §11.2/§11.4]
+// CUFE/CUDE: SHA-384 (Anexo Técnico 1.9 §11.2 and §11.4), field length 96 (FAD06, FBH04, FBI04, FAI03).
+// Lowercase hex encoding of the 96-char value is inferred from the length; the annex text read does not state it.
+const FISCAL_CODE = /^[0-9a-f]{96}$/;
 const NIT = /^\d{6,12}$/;
 const PREFIX = /^[A-Z0-9]{1,4}$/;
 const CONSECUTIVE = /^\d{1,12}$/;
@@ -63,7 +65,7 @@ function assertLine(line: PreInvoiceInput["lines"][number], index: number): void
 function assertReferencedDocument(ref: ReferencedDocument): void {
   if (!PREFIX.test(ref.prefix)) throw new FiscalProviderError("referenced prefix is invalid");
   if (!CONSECUTIVE.test(ref.consecutive)) throw new FiscalProviderError("referenced consecutive is invalid");
-  if (!FISCAL_CODE.test(ref.cufe)) throw new FiscalProviderError("referenced cufe must be 64 to 128 lowercase hex");
+  if (!FISCAL_CODE.test(ref.cufe)) throw new FiscalProviderError("referenced cufe must be 96 lowercase hex characters");
   assertCalendarDate(ref.issuedOn, "referenced issuedOn");
 }
 
@@ -168,7 +170,7 @@ export function validateEmissionRecord(record: EmissionRecord): EmissionRecord {
     throw new FiscalProviderError("consecutive must be digits only");
   }
   if (!FISCAL_CODE.test(record.cufe)) {
-    throw new FiscalProviderError("cufe must be 64 to 128 lowercase hexadecimal characters");
+    throw new FiscalProviderError("cufe must be 96 lowercase hexadecimal characters");
   }
   if (!HEX_64.test(record.xmlSha256)) throw new FiscalProviderError("xmlSha256 must be 64 hex characters");
   if (!HEX_64.test(record.pdfSha256)) throw new FiscalProviderError("pdfSha256 must be 64 hex characters");

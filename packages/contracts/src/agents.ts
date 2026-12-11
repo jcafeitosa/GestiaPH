@@ -158,22 +158,25 @@ export const wompiMerchantConfigSchema = z.object({
 });
 
 /**
- * POST /v1/payments/wompi/checkout-signature (secret). Invalid input answers 400 invalid_input. Valid input
- * answers 501 payment_intents_required: no checkout is signed before a payment intent exists (M9 D-7).
+ * POST /v1/payments/wompi/checkout-signature (tenant). The amount and currency are read from the stored payment intent,
+ * never from the body: amountInCents is an optional hint, and a value that differs from the intent answers 422.
+ * Invalid input answers 400 invalid_input; an intent of another coproperty answers 404 (RLS hides it).
  */
 export const wompiCheckoutSignatureBodySchema = z
   .looseObject({
-    reference: z.string().trim().min(1),
+    reference: z.string().trim().min(1).max(120),
     currency: z.literal("COP"),
     amountInCents: z.number().int().positive().optional(),
     amount_in_cents: z.number().int().positive().optional(),
-  })
-  .refine((body) => (body.amountInCents ?? body.amount_in_cents) !== undefined, {
-    message: "amountInCents or amount_in_cents is required",
   });
 
-export const wompiCheckoutSignatureNotReadySchema = z.object({
-  error: z.literal("payment_intents_required"),
+export const wompiCheckoutSignatureSchema = z.object({
+  reference: z.string(),
+  amountInCents: z.number().int().positive(),
+  currency: z.literal("COP"),
+  environment: z.enum(["sandbox", "production"]),
+  publicKey: z.string(),
+  signature: z.string().regex(/^[0-9a-f]{64}$/),
 });
 
 /** Wompi event envelope (POST /v1/webhooks/wompi). The X-Event-Checksum header may carry the checksum instead. */

@@ -20,4 +20,9 @@ export const cuentaEs = {
   invalidPassword: "La contraseña no es correcta.",
   invalidCode: "El código no es válido. Revisa tu app e inténtalo de nuevo.",
   genericError: "No pudimos completar la operación. Inténtalo de nuevo.",
+  regenerateTitle: "Generar códigos de respaldo nuevos",
+  regenerateHint: "Los códigos anteriores dejarán de funcionar. Los nuevos se muestran una sola vez.",
+  regenerateSubmit: "Generar códigos nuevos",
+  regeneratePending: "Generando…",
+  regenerateDone: "Códigos nuevos generados. Guárdalos ahora; los anteriores ya no sirven.",
 } as const;

@@ -96,7 +96,6 @@ export function BidSubmitForm({
               {...control}
               inputMode="numeric"
               autoComplete="off"
-              placeholder="1500000"
               value={amount}
               className="min-h-11 sm:min-h-9"
               onChange={(event) => {

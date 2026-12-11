@@ -1,0 +1,7 @@
+# Fictitious values. Copy to staging.tfvars or production.tfvars (both are git-ignored) and fill in real values.
+environment        = "staging"
+region             = "nyc3"                 # placeholder: the region is not decided yet (ADR-033)
+name_prefix        = "gestiaph-staging"
+vpc_cidr           = "10.20.0.0/16"
+cloudflare_zone_id = ""
+dns_records        = {}

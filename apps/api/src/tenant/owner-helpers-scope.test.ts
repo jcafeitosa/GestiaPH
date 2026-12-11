@@ -9,7 +9,10 @@ const SRC = join(import.meta.dir, "..");
 
 // Files allowed to import the owner helpers. Each is seed, dev fixture or test-only probe, never request path.
 const ALLOWED = new Set([
-  "db/seed.ts",
+  "db/seed/context.ts",
+  "db/seed/modules/tenants.ts",
+  "db/seed/modules/memberships.ts",
+  "db/seed/modules/residents.ts",
   "modules/operations/store.ts",
   "modules/operations/resident-fixture.ts",
   "tenant/cross-tenant-probe.ts",

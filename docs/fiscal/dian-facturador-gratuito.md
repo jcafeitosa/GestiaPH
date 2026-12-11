@@ -124,4 +124,78 @@ Respostas às perguntas:
 4. **Notas crédito e débito:** mesmo fluxo manual, com referência obrigatória à factura de origem. Implementado em `manual-dian` com `documentType`.
 5. **Habilitação por emissor:** implementado em `habilitacion.ts`. Produção só com portal em `Aceptado` ou `Habilitado`, RUT, Solução Gratuita e conjunto de testes completo (F1 p. 34 e p. 2). A flag de produção fica travada até lá.
 
-Pendências que continuam abertas: fórmula e tamanho do CUFE (§11.2), fórmula do CUDE (§11.4), campos obrigatórios completos (§§5–10 do anexo, após a p. 34), e art. 37 / Anexo §12 (contingência detalhada).
+Pendências que continuam abertas após a §6: campos obrigatórios completos (§§5–10 do anexo, após a p. 34) e o procedimento de contingência de talonário, cujo detalhe de transmissão e de referência (FAI01–FAI06) foi lido só em parte (ver §6.3).
+
+## 6. Verificação 2026-12-11 (Anexo Técnico 1.9, §11 e §12)
+
+Esta seção substitui as respostas 1 e 2 e a frase "seção não lida" da §5. Fonte: F5, Anexo Técnico de Factura Electrónica de Venta, versão 1.9, anexo da Resolución DIAN 000165 de 01/NOV/2023. PDF oficial: https://www.dian.gov.co/impuestos/factura-electronica/Documents/Anexo-Tecnico-Factura-Electronica-de-Venta-vr-1-9.pdf (753 páginas; texto extraído com poppler `pdftotext`). Páginas citadas são as do próprio documento ("Página N de 753"). Status: `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` para os pontos de contingência. A extração do texto foi feita pelo poppler, que não é a fonte; a fonte é o PDF oficial.
+
+### 6.1 CUFE (factura de venta) — §11.2, pp. 655–656
+
+- Algoritmo: SHA-384 ("función one-way hash"), p. 655.
+- Composição, p. 656: `SHA-384(NumFac + FecFac + HorFac + ValFac + CodImp1 + ValImp1 + CodImp2 + ValImp2 + CodImp3 + ValImp3 + ValTot + NitOFE + NumAdq + ClTec + TipoAmbie)`, com `+` como concatenação de strings.
+- Insumos: NumFac (prefijo + número), FecFac, HorFac (com GMT), ValFac (sin impuestos, 2 decimales truncados), CodImp1 = `01` fijo, ValImp1 (IVA; `0.00` se não houver), CodImp2 = `04` fijo, ValImp2 (INC; `0.00` se não houver), CodImp3 = `03` fijo, ValImp3 (ICA; `0.00` se não houver), ValTot, NitOFE (sem pontos, hífens nem DV), NumAdq (sem pontos, hífens nem DV), ClTec (clave técnica do rango de facturación), TipoAmbiente.
+- Tamanho: o campo `cbc:UUID` tem tamanho 96 (FAD06, p. 29). Portanto o CUFE tem **96 caracteres**. A codificação hexadecimal minúscula é inferência a partir do tamanho e do SHA-384; o texto lido não a declara explicitamente.
+- Ajuste no código: `FISCAL_CODE` em `manual-dian.ts` passa de 64–128 para exatamente 96 hex minúsculos.
+
+### 6.2 CUDE (notas crédito e débito e transmissão) — §11.4, pp. 660–661
+
+- Algoritmo: SHA-384, p. 660.
+- Composição do CUDE de transmissão, p. 661: a mesma sequência do CUFE, com `Software-PIN` (PIN do software registrado no catálogo do participante, que não aparece no XML) no lugar de ClTec.
+- Tamanho: `cbc:UUID` das referências de nota crédito e débito (FBH04, FBI04) tem tamanho 96 (FBH04 e FBI04, p. 32).
+- Resposta ao pedido inicial: o CUDE das notas usa a fórmula do §11.4 (SHA-384, 96 chars). O CUDE de nota referenciada é verificado pela DIAN (FBH04/FBI04, "Rechazo: si el CUDE de la nota...").
+- Modelos do §11.4: transmissão (§11.4.1), nota crédito e nota débito (§11.4.2–11.4.3). Fechado em §6.5.
+
+### 6.3 Contingência — §12 (pp. 679–681) e campos FAI (pp. 33–34)
+
+Tipo 03 (contingência por inconveniente tecnológico do facturador), §12.1, p. 679:
+
+- Durante a contingência, emitir factura de talonario ou de papel, de forma manual ou por sistema.
+- Enviar à DIAN carta assinada pelo representante legal declarando a contingência, para o e-mail `contingencia.facturadorvp@dian.gov.co` (com o NIT e o nome da empresa no assunto).
+- Depois de superada a contingência, transcrever cada fatura de talonario em um documento de transmissão e enviá-lo pelo método **SendBillSync**. As notificações e rejeições devem ser emitidas **dentro de 48 horas** após a superação do inconveniente.
+- Notas crédito, débito e ApplicationResponse não têm esquema de contingência: usam a numeração própria do facturador, depois de superado o inconveniente.
+
+Tipo 04 (contingência por inconveniente da DIAN), §12.2, pp. 680–681:
+
+- Após 3 tentativas de validação previa (5 s cada), emitir a factura com `InvoiceTypeCode = 04`, sem Application Response, em um AttachedDocument, mantendo prefixo e número.
+- O facturador tem **48 horas** para transmitir essas faturas à DIAN depois que o serviço volta a responder. O envio usa SendBillSync e o SigningTime define se a fatura foi gerada em período de contingência.
+
+Campos da referência de talonario (tipo 03), pp. 33–34 (FAI01–FAI06):
+
+- FAI01: grupo `AdditionalDocumentReference`, obrigatório quando `InvoiceTypeCode = 03`.
+- FAI02: prefijo e número do documento referenciado (até 20 caracteres).
+- FAI03: CUFE ou CUDE do documento referenciado (96 caracteres).
+- FAI04: `schemeName`, obrigatório para tipo 03.
+- FAI05: data de emissão do documento referenciado, que corresponde à data de geração da factura de talonario ou de papel.
+- FAI06: tipo do documento de referência, código próprio do facturador (opcional).
+
+Consequência para o código: `contingencyReference` (prefixo, número, data) cobre FAI02 e FAI05. O campo FAI03 (CUFE/CUDE de referência) ainda não existe em `PaperReference`. Leitura do §6.6 abaixo: o valor é o CUFE do próprio documento de talonario, calculado pela §11.2. Adicionar ao código fica para o PR seguinte.
+
+Resposta ao prazo de 48 horas: confirmado no Anexo 1.9 (§12.1 e §12.2), além do ET art. 616-1 citado em §5.
+
+### 6.4 Pendências restantes
+
+- P-1 (fechada): tamanho e fórmula do CUFE (§6.1).
+- P-6 (fechada): CUDE das notas (§6.2) e ApplicationResponse (§6.5).
+- P-4 (fechada): prazo de 48 h (§6.3).
+- P-9 (fechada com leitura, a confirmar na habilitação): FAI03 de talonario (§6.6).
+- P-10 (fechada): codificação hexadecimal minúscula de 96 caracteres, conferida pelos exemplos do Anexo (§6.4).
+
+### 6.4 Conferência dos exemplos do próprio Anexo
+
+Os exemplos trabalhados do Anexo foram recalculados localmente com SHA-384 (`shasum -a 384`), sem nenhuma biblioteca do projeto:
+
+- Exemplo de CUFE, p. 662 (composição: `8110007871` + `2019-02-20` + `16:46:55-05:00` + `235.28` + `01` + `19.00` + `04` + `0.00` + `03` + `8.28` + `262.56` + `900373076` + `8355990` + `12345` + `2`). Resultado do anexo: `955327eb55f8bdf16d069358a063d87e1577a292cb088ec186ed60bbc38e750b7b3980659b278ead789b95f9c51a9ef7`. Recalculado: idêntico.
+- Exemplo de CUDE de ApplicationResponse, p. 671 (composição `12019-04-3019:48:50-05:0099998888800197268030FE1230111111`). Resultado do anexo: `0d91ba25b01f5e7dbda870a11b274501d3a62a73e91932c473c86c93f12a142a2ac45876efcde3e679024a01c0be41f9`. Recalculado: idêntico, 96 caracteres.
+
+Conclusão: a fórmula de SHA-384 concatenado está confirmada, e a saída é hexadecimal minúscula de 96 caracteres (a codificação deixa de ser inferência, porque os dois exemplos batem byte a byte).
+
+### 6.5 CUDE do ApplicationResponse — §11.5, pp. 669–671
+
+Fórmula, p. 670: `SHA-384(Num_DE + Fec_Emi + Hor_Emi + NitFE + DocAdq + ResponseCode + ID + DocumentTypeCode + Software-PIN)`. O Software-PIN fica na última posição e não aparece no XML. O participante sem registro de software no Catálogo-DIAN usa a exceção prevista no próprio §11.5. Não usamos ApplicationResponse no `manual-dian`; o modelo fica registrado para o provedor com API.
+
+### 6.6 FAI03 de talonario — leitura do Anexo, pp. 33–34 e §12.1 p. 679
+
+- FAI03 é o CUFE ou CUDE do documento referenciado, com 96 caracteres e obrigatório no grupo de contingência.
+- O §12.1 manda transcrever cada fatura de talonario em um documento de transmissão. O anexo não traz um algoritmo separado para FAI03. O valor que resta é o CUFE da fatura de talonario, calculado pela §11.2 com os dados impressos nela (inclui ClTec e TipoAmbiente).
+- Essa é uma leitura, não uma regra escrita. Confirmar com a DIAN no ambiente de habilitação antes de depender dela. Status: `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.

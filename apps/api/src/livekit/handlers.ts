@@ -11,6 +11,9 @@ import { buildRoomName, grantFor, isRoomKind, type RoomKind } from "./rooms.ts";
 import { mintJoinToken, MAX_TOKEN_TTL_SECONDS } from "./tokens.ts";
 import { walkieChannels } from "../db/schema.ts";
 import { assemblyExists, decideAssemblyAdmission, hasAnyActiveUnitMembership } from "./assembly-access.ts";
+import { copropertyCountryCode } from "../tenant/country.ts";
+import { decideWalkieAdmission } from "./walkie-channel-rules.ts";
+import { isWalkieChannelMember } from "./walkie-members.ts";
 
 const INVALID_BODY_MESSAGE = "El cuerpo de la solicitud no es válido.";
 const FORBIDDEN_ROLE_MESSAGE = "Tu rol no tiene acceso a esta función. Contacta al administrador del conjunto.";
@@ -27,7 +30,10 @@ export async function hasActiveUnitMembership(tx: DbTx, unitId: string, userId: 
   const [row] = await tx
     .select({ id: unitMemberships.id })
     .from(unitMemberships)
-    .innerJoin(persons, and(eq(persons.id, unitMemberships.personId), eq(persons.copropertyId, unitMemberships.copropertyId)))
+    .innerJoin(
+      persons,
+      and(eq(persons.id, unitMemberships.personId), eq(persons.copropertyId, unitMemberships.copropertyId)),
+    )
     .where(
       and(
         eq(unitMemberships.unitId, unitId),
@@ -41,7 +47,7 @@ export async function hasActiveUnitMembership(tx: DbTx, unitId: string, userId: 
 }
 
 /** Kinds that the endpoint may mint in this slice. Other kinds wait for their module rules (M65 §8). */
-const ENABLED_KINDS: readonly RoomKind[] = ["intercom", "walkie", "assembly"];
+const ENABLED_KINDS: readonly RoomKind[] = ["intercom", "walkie", "assembly", "broadcast"];
 
 /** Event type for a minted join token (ADR-020 envelope, `<contexto>.<agregado>.<fato>.v<n>`). */
 export const CALL_TOKEN_ISSUED = "call.token.issued.v1";
@@ -120,7 +126,17 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
         });
         if (!admission.ok) return Response.json({ error: admission.error }, { status: admission.status });
         roomResourceId = resourceId.toLowerCase();
-        countryCode = "CO";
+        countryCode = await copropertyCountryCode(tx, ctxOrErr.copropertyId);
+      } else if (kind === "broadcast") {
+        // One broadcast room per coproperty: its resource id is the coproperty id itself, so no lookup is needed.
+        if (resourceId.toLowerCase() !== ctxOrErr.copropertyId.toLowerCase()) {
+          return Response.json(
+            { error: "invalid_resource_id", message: "El identificador del recurso no es válido." },
+            { status: 422 },
+          );
+        }
+        roomResourceId = ctxOrErr.copropertyId.toLowerCase();
+        countryCode = await copropertyCountryCode(tx, ctxOrErr.copropertyId);
       } else if (kind === "walkie") {
         // The channel is a row of this coproperty (RLS): another coproperty's channel id resolves to nothing.
         const [channel] = await tx
@@ -128,14 +144,22 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
           .from(walkieChannels)
           .where(eq(walkieChannels.id, resourceId.toLowerCase()))
           .limit(1);
-        if (!channel) {
-          return Response.json(
-            { error: "channel_not_found", message: "El canal no existe en esta copropiedad." },
-            { status: 404 },
-          );
+        // Membership (slice 10): a staff user joins only the channels they belong to; admin_ph joins any.
+        const admission = decideWalkieAdmission({
+          channelExists: channel !== undefined,
+          roles: ctxOrErr.roles,
+          isMember: channel ? await isWalkieChannelMember(tx, channel.id, ctxOrErr.userId) : false,
+        });
+        if (!admission.ok) {
+          const message =
+            admission.error === "channel_not_found"
+              ? "El canal no existe en esta copropiedad."
+              : "No eres miembro de este canal. Pide al administrador que te agregue.";
+          return Response.json({ error: admission.error, message }, { status: admission.status });
         }
+        if (!channel) return Response.json({ error: "channel_not_found" }, { status: 404 });
         roomResourceId = channel.id;
-        countryCode = "CO";
+        countryCode = await copropertyCountryCode(tx, ctxOrErr.copropertyId);
       } else {
         const unit = await findCallUnit(tx, resourceId);
         if (!unit) return Response.json({ error: "unit_not_found", message: UNIT_NOT_FOUND_MESSAGE }, { status: 404 });
