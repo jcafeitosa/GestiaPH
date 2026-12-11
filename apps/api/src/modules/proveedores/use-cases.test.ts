@@ -1,4 +1,4 @@
-// M24 use cases over the in-memory repository (no database). The double enforces the same rules as migration 0100,
+// M24 use cases over the in-memory repository (no database). The double enforces the same rules as migration 0101,
 // so these tests cover idempotency, uniqueness, status events and tenant isolation at the port level.
 import { beforeEach, describe, expect, test } from "bun:test";
 import { MemoryProveedoresRepository } from "./memory-repository.ts";

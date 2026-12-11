@@ -3,8 +3,10 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { authClient } from "@/auth/client.ts";
 import { SubmitButton } from "@/components/app/SubmitButton.tsx";
 import { Alert, AlertDescription } from "@/ui/alert.tsx";
+import { Input } from "@/ui/input.tsx";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/ui/input-otp.tsx";
 import { safeNext } from "../safe-next.ts";
+import { normalizeBackupCode } from "../sign-in-outcome.ts";
 import { authStrings } from "../strings.ts";
 
 const t = authStrings.mfa;
@@ -19,17 +21,23 @@ export default function MfaPage() {
   const [code, setCode] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [useBackup, setUseBackup] = useState(false);
+  const [backupCode, setBackupCode] = useState("");
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (code.length !== CODE_LENGTH) return;
+    if (!useBackup && code.length !== CODE_LENGTH) return;
+    if (useBackup && !backupCode.trim()) return;
     setError(null);
     setPending(true);
     try {
-      const { error: authError } = await authClient.twoFactor.verifyTotp({ code });
+      const { error: authError } = useBackup
+        ? await authClient.twoFactor.verifyBackupCode({ code: normalizeBackupCode(backupCode) })
+        : await authClient.twoFactor.verifyTotp({ code });
       if (authError) {
         setError(t.error);
         setCode("");
+        setBackupCode("");
         return;
       }
       await session.refetch();
@@ -49,27 +57,45 @@ export default function MfaPage() {
       </header>
 
       <form className="grid gap-4" onSubmit={onSubmit} noValidate>
-        <div className="grid gap-2">
-          <span id="mfa-code-label" className="text-sm font-medium">
-            {t.label}
-          </span>
-          <InputOTP
-            maxLength={CODE_LENGTH}
-            value={code}
-            onChange={setCode}
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            autoFocus
-            aria-labelledby="mfa-code-label"
-            disabled={pending}
-          >
-            <InputOTPGroup>
-              {Array.from({ length: CODE_LENGTH }, (_, i) => (
-                <InputOTPSlot key={i} index={i} className="size-11 text-base" />
-              ))}
-            </InputOTPGroup>
-          </InputOTP>
-        </div>
+        {useBackup ? (
+          <div className="grid gap-2">
+            <label htmlFor="mfa-backup-code" className="text-sm font-medium">
+              {t.backupLabel}
+            </label>
+            <Input
+              id="mfa-backup-code"
+              autoComplete="one-time-code"
+              autoCapitalize="characters"
+              spellCheck={false}
+              autoFocus
+              value={backupCode}
+              onChange={(e) => setBackupCode(e.target.value)}
+              disabled={pending}
+            />
+          </div>
+        ) : (
+          <div className="grid gap-2">
+            <span id="mfa-code-label" className="text-sm font-medium">
+              {t.label}
+            </span>
+            <InputOTP
+              maxLength={CODE_LENGTH}
+              value={code}
+              onChange={setCode}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              autoFocus
+              aria-labelledby="mfa-code-label"
+              disabled={pending}
+            >
+              <InputOTPGroup>
+                {Array.from({ length: CODE_LENGTH }, (_, i) => (
+                  <InputOTPSlot key={i} index={i} className="size-11 text-base" />
+                ))}
+              </InputOTPGroup>
+            </InputOTP>
+          </div>
+        )}
 
         {error && (
           <Alert variant="destructive">
@@ -82,11 +108,22 @@ export default function MfaPage() {
           done={false}
           pendingLabel={t.pending}
           doneLabel={t.submit}
-          disabled={pending || code.length !== CODE_LENGTH}
+          disabled={pending || (useBackup ? !backupCode.trim() : code.length !== CODE_LENGTH)}
         >
           {t.submit}
         </SubmitButton>
       </form>
+
+      <button
+        type="button"
+        className="inline-flex min-h-11 items-center justify-start text-sm text-primary underline-offset-4 hover:underline"
+        onClick={() => {
+          setUseBackup((v) => !v);
+          setError(null);
+        }}
+      >
+        {useBackup ? t.useApp : t.useBackup}
+      </button>
 
       <nav className="text-sm">
         <Link to="/entrar" className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline">

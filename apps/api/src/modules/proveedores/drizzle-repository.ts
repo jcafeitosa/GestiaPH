@@ -1,4 +1,4 @@
-// M24 Drizzle adapter over migration 0100_m24_vendors_contracts.sql. Every method runs under withTenantContext (role
+// M24 Drizzle adapter over migration 0101_m24_vendors_contracts.sql. Every method runs under withTenantContext (role
 // gestiaph_app, app.user_id, app.coproperty_id), so FORCE RLS applies to each statement (G-TENANT).
 //
 // Constraint names are mapped, never message text. A unique or foreign-key failure is raised by PostgreSQL inside the

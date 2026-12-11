@@ -1799,7 +1799,7 @@ export const wifiEventCredential = pgTable(
   ],
 ).enableRLS();
 
-// M24 Proveedores (docs/specs/modulos/M24-proveedores.md §5). Migration 0100_m24_vendors_contracts.sql.
+// M24 Proveedores (docs/specs/modulos/M24-proveedores.md §5). Migration 0101_m24_vendors_contracts.sql.
 // Money is amount_minor (bigint, integer minor units) plus currency (ISO 4217). Never numeric, never float (RN-6).
 // The tax id type is checked by the application against the country pack (RN-2), not by a CHECK here.
 // idempotency_key and idempotency_fingerprint back the Idempotency-Key header of the POST routes.
@@ -2310,5 +2310,38 @@ export const fraudCouncilConsumption = pgTable(
     }),
     check("fraud_council_consumption_country_check", sql`${t.countryCode} ~ '^[A-Z]{2}$'`),
     copropertyIsolation("fraud_council_consumption_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * Intención de pago Wompi (M9). The checkout signature is computed from this row, never from client input:
+ * amount and currency come from the stored intent. Tenant isolation is FORCE RLS by coproperty_id.
+ */
+export const paymentIntents = pgTable(
+  "payment_intents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    /** Merchant reference sent to Wompi. Unique per coproperty. */
+    reference: text("reference").notNull(),
+    amountInCents: bigint("amount_in_cents", { mode: "bigint" }).notNull(),
+    currency: text("currency").notNull().default("COP"),
+    status: text("status").notNull().default("pending"),
+    createdByUserId: text("created_by_user_id")
+      .notNull()
+      .references(() => user.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("payment_intents_reference_unique").on(table.copropertyId, table.reference),
+    copropertyIsolation("payment_intents_tenant_isolation", table.copropertyId),
+    check("payment_intents_amount_check", sql`${table.amountInCents} > 0`),
+    check("payment_intents_currency_check", sql`${table.currency} = 'COP'`),
+    check(
+      "payment_intents_status_check",
+      sql`${table.status} in ('pending','approved','declined','voided','error')`,
+    ),
   ],
 ).enableRLS();

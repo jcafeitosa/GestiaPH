@@ -41,7 +41,7 @@ import {
   toolInvokeBodySchema,
   toolInvokeResponseSchema,
   wompiCheckoutSignatureBodySchema,
-  wompiCheckoutSignatureNotReadySchema,
+  wompiCheckoutSignatureSchema,
   wompiMerchantConfigSchema,
   wompiWebhookBodySchema,
   wompiWebhookResponseSchema,
@@ -1480,13 +1480,12 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     response: wompiMerchantConfigSchema,
   },
   "POST /v1/payments/wompi/checkout-signature": {
-    access: "secret",
+    access: "tenant",
     tag: "payments",
-    summary: "Sign a Wompi checkout",
+    summary: "Sign a Wompi checkout for a stored payment intent",
     body: wompiCheckoutSignatureBodySchema,
-    // No checkout is signed until a payment intent exists: 501 is the only success-path answer.
-    response: wompiCheckoutSignatureNotReadySchema,
-    successStatus: 501,
+    // Amount and currency come from the payment intent of the caller's coproperty, never from the body.
+    response: wompiCheckoutSignatureSchema,
   },
   "POST /v1/webhooks/wompi": {
     access: "secret",
