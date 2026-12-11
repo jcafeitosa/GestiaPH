@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./attendance": "./src/attendance.ts",
     "./council": "./src/council.ts",
     "./governance": "./src/governance.ts",
     "./intranet": "./src/intranet.ts",
