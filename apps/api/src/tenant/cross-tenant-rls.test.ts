@@ -12,7 +12,7 @@
 // To add a probed table, see the header of cross-tenant-probe.ts.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   memberships,
   accessAuditLog,
@@ -498,21 +498,32 @@ describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves te
   });
 
   test("M52 staff: a login linked to a staff row must hold a membership in that coproperty (FK, not only app code)", async () => {
-    const [member] = await ownerTx(A, (tx) =>
-      tx.select({ userId: memberships.userId }).from(memberships).where(eq(memberships.copropertyId, A)).limit(1),
-    );
-    expect(member).toBeDefined();
-    const crossLink = await ownerTx(B, (tx) =>
+    // The fixtures have no membership for A, so this test adds one for DEV_USER_ALPHA and removes it afterwards.
+    const added = await ownerTx(A, (tx) =>
       tx
-        .insert(staffMembers)
-        .values({ copropertyId: B, countryCode: "CO", fullName: `cross-fk-${randomUUID().slice(0, 8)}`, userId: member!.userId })
-        .then(
-          () => null,
-          (e: unknown) => e,
-        ),
+        .insert(memberships)
+        .values({ userId: DEV_USER_ALPHA, copropertyId: A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, roles: ["residente"] })
+        .onConflictDoNothing()
+        .returning({ userId: memberships.userId }),
     );
-    expect(crossLink).not.toBeNull();
-    expect(dbErrorText(crossLink)).toMatch(/23503|foreign key/);
+    try {
+      expect(added.length).toBe(1);
+      // Savepoint, so the rejected row does not abort the owner transaction.
+      const crossLink = await ownerTx(B, (tx) =>
+        tx
+          .transaction((inner) =>
+            inner.insert(staffMembers).values({ copropertyId: B, countryCode: "CO", fullName: `cross-fk-${randomUUID().slice(0, 8)}`, userId: DEV_USER_ALPHA }),
+          )
+          .then(
+            () => null,
+            (e: unknown) => e,
+          ),
+      );
+      expect(crossLink).not.toBeNull();
+      expect(dbErrorText(crossLink)).toMatch(/23503|foreign key/);
+    } finally {
+      await ownerTx(A, (tx) => tx.delete(memberships).where(and(eq(memberships.userId, DEV_USER_ALPHA), eq(memberships.copropertyId, A))));
+    }
   });
 
   test("M1 units: tenant A reads, updates and deletes none of B's units", async () => {
