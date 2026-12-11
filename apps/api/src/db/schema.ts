@@ -154,6 +154,23 @@ export const memberships = pgTable(
       using: sql`${t.copropertyId} = ${currentCoproperty}`,
       withCheck: sql`${t.copropertyId} = ${currentCoproperty}`,
     }),
+    // Migration 0085. RESTRICTIVE and for gestiaph_app only: a membership may name a management company only while that
+    // company holds an ACTIVE coproperty_management link to the coproperty. The link is written by the owner connection
+    // alone (0084), so no application session can grant itself a management-company scope. Raw table names: the
+    // coproperty_management table is declared further down this file.
+    pgPolicy("memberships_active_link_insert", {
+      as: "restrictive",
+      for: "insert",
+      to: "gestiaph_app",
+      withCheck: sql`exists (select 1 from "coproperty_management" as cm where cm.coproperty_id = "memberships"."coproperty_id" and cm.management_company_id = "memberships"."management_company_id" and cm.status = 'ACTIVE' and cm.ended_at is null)`,
+    }),
+    pgPolicy("memberships_active_link_update", {
+      as: "restrictive",
+      for: "update",
+      to: "gestiaph_app",
+      using: sql`${t.copropertyId} = ${currentCoproperty}`,
+      withCheck: sql`exists (select 1 from "coproperty_management" as cm where cm.coproperty_id = "memberships"."coproperty_id" and cm.management_company_id = "memberships"."management_company_id" and cm.status = 'ACTIVE' and cm.ended_at is null)`,
+    }),
   ],
 ).enableRLS();
 
@@ -598,7 +615,13 @@ export const coefficientValues = pgTable(
 ).enableRLS();
 
 // Management company ↔ coproperty link. Tenant keys: both columns (spec M1). Read is allowed to
-// the coproperty and to its management company; write is limited to the management company.
+// the coproperty and to its management company. Nobody in the application creates the link: gestiaph_app has no INSERT
+// grant, and the owner connection (platform operator, under the coproperty's scope) is the only writer for now; the
+// invitation-acceptance flow is a follow-up. The management company and the coproperty each change status and ended_at
+// of their own links, through separate UPDATE policies. The status guard trigger (migration 0083) limits the transitions
+// and makes TERMINATED final. Nobody deletes a link: it is terminated via status/ended_at.
+// The column grant (migration 0083) limits UPDATE to status and ended_at, so coproperty_id and
+// management_company_id cannot change, and gestiaph_app has no DELETE.
 export const copropertyManagements = pgTable(
   "coproperty_management",
   {
@@ -627,12 +650,29 @@ export const copropertyManagements = pgTable(
       to: "public",
       using: sql`${t.copropertyId} = ${currentCoproperty} or ${t.managementCompanyId} = ${currentManagementCompany}`,
     }),
-    pgPolicy("coproperty_management_company_write", {
+    // Owner only (migration 0083). gestiaph_app has no INSERT grant, so no application session creates a link, whatever
+    // its app.coproperty_id is. FORCE RLS applies this policy to the owner connection, so it needs this policy too.
+    pgPolicy("coproperty_management_owner_insert", {
       as: "permissive",
-      for: "all",
+      for: "insert",
+      to: "gestiaph_owner",
+      withCheck: sql`${t.copropertyId} = ${currentCoproperty}`,
+    }),
+    // The management company updates its own links only. WITH CHECK keeps the row on its own management company.
+    pgPolicy("coproperty_management_company_update", {
+      as: "permissive",
+      for: "update",
       to: "public",
       using: sql`${t.managementCompanyId} = ${currentManagementCompany}`,
       withCheck: sql`${t.managementCompanyId} = ${currentManagementCompany}`,
+    }),
+    // The coproperty may end its own link. WITH CHECK keeps the row on its own coproperty.
+    pgPolicy("coproperty_management_coproperty_update", {
+      as: "permissive",
+      for: "update",
+      to: "public",
+      using: sql`${t.copropertyId} = ${currentCoproperty}`,
+      withCheck: sql`${t.copropertyId} = ${currentCoproperty}`,
     }),
   ],
 ).enableRLS();
@@ -890,7 +930,7 @@ export const reservation = pgTable(
     id: text("id").notNull().default(sql`'res-' || lpad(nextval('reservation_id_seq')::text, 3, '0')`),
     copropertyId: uuid("coproperty_id").notNull(),
     areaId: text("area_id").notNull(),
-    unitId: uuid("unit_id").notNull(),
+    unitId: text("unit_id").notNull(),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
     guestCount: integer("guest_count").notNull(),
@@ -1122,6 +1162,66 @@ export const wifiNasDevice = pgTable(
     check("wifi_nas_device_status_check", sql`${t.status} in ('active', 'disabled')`),
     check("wifi_nas_device_identifier_check", sql`${t.nasIdentifier} ~ '^[A-Za-z0-9._-]{1,64}$'`),
     copropertyIsolation("wifi_nas_device_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M69 intranet del residente, fatia 1 (migración 0083): novedades, comunicados y utilidades de la copropiedad.
+export const intranetPost = pgTable(
+  "intranet_post",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    audience: text("audience").notNull().default("all"),
+    status: text("status").notNull().default("draft"),
+    pinned: boolean("pinned").notNull().default(false),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    authorUserId: text("author_user_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("intranet_post_feed_idx").on(t.copropertyId, t.status, t.pinned.desc(), t.publishedAt.desc(), t.id.desc()),
+    check("intranet_post_kind_check", sql`${t.kind} in ('news', 'notice', 'utility')`),
+    check("intranet_post_audience_check", sql`${t.audience} in ('all', 'owners')`),
+    check("intranet_post_status_check", sql`${t.status} in ('draft', 'published', 'archived')`),
+    check("intranet_post_title_check", sql`char_length(btrim(${t.title})) between 1 and 200`),
+    check("intranet_post_body_check", sql`char_length(btrim(${t.body})) between 1 and 20000`),
+    check(
+      "intranet_post_published_check",
+      sql`(${t.status} = 'published') = (${t.publishedAt} is not null) or ${t.status} = 'archived'`,
+    ),
+    check(
+      "intranet_post_expiry_check",
+      sql`${t.expiresAt} is null or ${t.publishedAt} is null or ${t.expiresAt} > ${t.publishedAt}`,
+    ),
+    copropertyIsolation("intranet_post_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const intranetPostAudit = pgTable(
+  "intranet_post_audit",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    postId: uuid("post_id").notNull(),
+    action: text("action").notNull(),
+    actorUserId: text("actor_user_id").notNull(),
+    before: jsonb("before"),
+    after: jsonb("after"),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("intranet_post_audit_coproperty_occurred_idx").on(t.copropertyId, t.occurredAt),
+    check("intranet_post_audit_action_check", sql`${t.action} in ('create', 'update', 'publish', 'archive')`),
+    copropertyIsolation("intranet_post_audit_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
 

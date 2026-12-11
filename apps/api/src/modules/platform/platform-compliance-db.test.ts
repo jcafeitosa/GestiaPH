@@ -4,7 +4,8 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
-import { coproperties, managementCompanies, platformRoleGrants, user } from "../../db/schema.ts";
+import { platformRoleGrants, user } from "../../db/schema.ts";
+import { ownerInsertManagementCompanies, ownerInsertCoproperties } from "../../tenant/owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -39,8 +40,8 @@ describe.skipIf(!enabled)("platform_compliance and platform_finance (Postgres)",
       { userId: complianceId, role: "platform_compliance" },
       { userId: operatorId, role: "platform_operator" },
     ]);
-    await db.insert(managementCompanies).values({ id: mcId, legalName: "Compliance L0 test" });
-    await db.insert(coproperties).values({ id: coId, managementCompanyId: mcId, displayName: "Conjunto compliance", countryCode: "PE" });
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "Compliance L0 test" });
+    await ownerInsertCoproperties({ id: coId, managementCompanyId: mcId, displayName: "Conjunto compliance", countryCode: "PE" });
     // The log is append-only and RLS-scoped: the insert must run as the operator who owns the row.
     await db.transaction(async (tx) => {
       await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
