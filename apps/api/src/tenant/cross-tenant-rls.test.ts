@@ -360,8 +360,6 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
   vendor_bids: "not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 sealed bids), not verified here.",
   vendor_invitations: "not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 invitations), not verified here.",
   platform_support_session: "covered by platform-support-session-ab.test.ts: a rollback-only transaction, because the table is append-only and the harness cannot clean up after itself.",
-  move_policy: "not seeded here. Referenced by modules/moves/moves-rls.test.ts and moves-http.test.ts, not verified here.",
-  move_request: "not seeded here. Referenced by modules/moves/moves-rls.test.ts and moves-http.test.ts, not verified here.",
 };
 
 describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves tenant B", () => {

@@ -40,4 +40,6 @@ export const PROBED_TABLES: readonly string[] = [
   "poll_option",
   "poll_vote",
   "poll_ballot",
+  "move_policy",
+  "move_request",
 ];
