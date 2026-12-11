@@ -9,33 +9,56 @@
  *   2. An audit entry: what is exposed, to which origin, and why.
  *   3. A narrow, typed contextBridge.exposeInMainWorld API.
  *   4. A test for the rule the capability depends on.
+ *
+ * Sandboxed preloads cannot require local modules, so this file is self-contained.
+ * The constants below must match csp.ts; preload.test.ts fails if they drift.
  */
 
-// Sandboxed preloads cannot require local modules, so this file does not import csp.ts.
-// The prefix must match CSP_ARG_PREFIX in csp.ts.
-const CSP_ARG_PREFIX = "--gestiaph-csp=";
+/** Must equal CSP_ARG_PREFIX in csp.ts. */
+export const CSP_ARG_PREFIX = "--gestiaph-csp=";
+
+/** Must equal DENY_ALL_CSP in csp.ts. */
+export const DENY_ALL_CSP = "default-src 'none'; frame-ancestors 'none'";
+
+/** Reads the policy the main process passed in argv, or the deny-all policy. */
+export function resolveFallbackPolicy(argv: readonly string[]): string {
+  const arg = argv.find((value) => value.startsWith(CSP_ARG_PREFIX));
+  if (arg === undefined) {
+    return DENY_ALL_CSP;
+  }
+  try {
+    return decodeURIComponent(arg.slice(CSP_ARG_PREFIX.length));
+  } catch {
+    return DENY_ALL_CSP;
+  }
+}
 
 /**
  * Fallback only: the main process sends the same policy as a response header.
- * If the argument is missing or cannot be decoded, the page gets a deny-all policy.
+ * If the document has no head or root element yet, the meta tag is added on DOMContentLoaded
+ * instead of throwing.
  */
-function applyFallbackCsp(): void {
-  const arg = process.argv.find((value) => value.startsWith(CSP_ARG_PREFIX));
-  let policy = "default-src 'none'; frame-ancestors 'none'";
-  if (arg !== undefined) {
-    try {
-      policy = decodeURIComponent(arg.slice(CSP_ARG_PREFIX.length));
-    } catch {
-      // keep the deny-all policy
+export function applyFallbackCsp(doc: Document, argv: readonly string[]): void {
+  const policy = resolveFallbackPolicy(argv);
+  const insert = (): boolean => {
+    const target = doc.head ?? doc.documentElement;
+    if (!target) {
+      return false;
     }
+    const meta = doc.createElement("meta");
+    meta.httpEquiv = "Content-Security-Policy";
+    meta.content = policy;
+    target.prepend(meta);
+    return true;
+  };
+  if (!insert()) {
+    doc.addEventListener("DOMContentLoaded", () => {
+      insert();
+    }, { once: true });
   }
-  const meta = document.createElement("meta");
-  meta.httpEquiv = "Content-Security-Policy";
-  meta.content = policy;
-  (document.head ?? document.documentElement).prepend(meta);
 }
 
-applyFallbackCsp();
-
-// Intentionally empty otherwise: no contextBridge API is exposed in this scaffold.
-export {};
+// Runs in the sandboxed preload. Under bun test there is no document, so this is skipped.
+if (typeof document !== "undefined") {
+  applyFallbackCsp(document, process.argv);
+}
