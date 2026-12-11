@@ -101,7 +101,7 @@ export default function InvitationPage() {
             <Link to={`/entrar?next=${encodeURIComponent(nextPath)}`}>{t.signIn}</Link>
           </Button>
           <Button asChild variant="outline">
-            <Link to={`/cadastro?next=${encodeURIComponent(nextPath)}`}>{t.signUp}</Link>
+            <Link to={`/registro?next=${encodeURIComponent(nextPath)}`}>{t.signUp}</Link>
           </Button>
         </nav>
       </div>

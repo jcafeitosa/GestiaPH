@@ -7,7 +7,7 @@ import {
   DEV_USER_ZETA,
   resetDevTenantStore,
 } from "../tenant/dev-store.ts";
-import { resetOperationsFixtures, SEED_RESERVATION_START, SEED_UNITS } from "./operations/store.ts";
+import { resetOperationsFixtures, reservationFixtureSlot, SEED_UNITS } from "./operations/store.ts";
 import { linkResidentToUnit } from "./operations/resident-fixture.ts";
 
 // Queries Postgres: runs only when TEST_DATABASE_URL is set (the tenant-rls CI job sets it).
@@ -22,6 +22,12 @@ const headers = (userId: string) => ({
   "x-dev-user-id": userId,
   "x-coproperty-id": DEV_COPROPERTY_A,
 });
+
+/** The exact window the BBQ fixture occupies, so the request must collide with it. */
+const overlapSlot = () => {
+  const { startsAt, endsAt } = reservationFixtureSlot("res-001");
+  return { starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString() };
+};
 
 describe.skipIf(!DB_TESTS)("E2 operations slice (M7, M11, M21, PQRS routing)", () => {
   test("pqrs with maintenance subject routes to M11", async () => {
@@ -58,9 +64,7 @@ describe.skipIf(!DB_TESTS)("E2 operations slice (M7, M11, M21, PQRS routing)", (
         body: JSON.stringify({
           area_id: "area-bbq",
           unit_id: SEED_UNITS["1501"],
-          // Overlaps the seeded reservation (18:00-22:00 UTC, 7 days ahead).
-          starts_at: new Date(SEED_RESERVATION_START.getTime() + 3_600_000).toISOString(),
-          ends_at: new Date(SEED_RESERVATION_START.getTime() + 3 * 3_600_000).toISOString(),
+          ...overlapSlot(),
           guest_count: 4,
         }),
       }),
