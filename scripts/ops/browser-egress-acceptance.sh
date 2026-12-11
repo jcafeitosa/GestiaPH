@@ -26,6 +26,14 @@ fi
 
 failures=0
 
+# Volume ownership on the log path: the proxy user must own it on every arch (aarch64 check).
+owner="$(docker exec "$cid" stat -c '%U' /var/log/squid 2>/dev/null || true)"
+if [[ "$owner" == "proxy" ]]; then
+  echo "ok    log dir owned by proxy"
+else
+  echo "FAIL  log dir owner is '${owner:-unknown}', expected proxy" >&2; failures=$((failures + 1))
+fi
+
 # probe <expect: deny|allow> <label> <url-or-target> [curl args...]
 probe() {
   local expect="$1" label="$2" target="$3"
