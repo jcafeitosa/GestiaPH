@@ -589,7 +589,7 @@ export function chatVisualStaticFrameUrl(src: string, appearance: ChatVisualAppe
 }
 
 const RESOURCE_HINT =
-  /<link\b[^>]*\brel\s*=\s*["']?[^"'>]*\b(?:dns-prefetch|preconnect|prefetch|prerender|preload|modulepreload)\b[^>]*>/giu;
+  /<link\b[^>]{0,2000}\brel\s*=\s*["']?[^"'>]{0,500}\b(?:dns-prefetch|preconnect|prefetch|prerender|preload|modulepreload)\b[^>]{0,2000}>/giu;
 
 export const CHAT_VISUAL_NO_DNS_PREFETCH = '<meta http-equiv="x-dns-prefetch-control" content="off">';
 

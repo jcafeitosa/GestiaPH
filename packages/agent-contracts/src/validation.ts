@@ -107,11 +107,17 @@ export function slugifyTeamServerName(value: string): string {
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/gu, "")
     .toLowerCase();
-  return normalized
-    .replace(/[^a-z0-9]+/gu, "-")
-    .replace(/^-+|-+$/gu, "")
-    .slice(0, TEAM_HOST_SLUG_MAX_LENGTH)
-    .replace(/-+$/gu, "");
+  const slug = trimDashes(normalized.replace(/[^a-z0-9]+/gu, "-"));
+  return trimDashes(slug.slice(0, TEAM_HOST_SLUG_MAX_LENGTH));
+}
+
+// Linear-time trim of leading and trailing "-" characters (avoids /-+$/ backtracking).
+function trimDashes(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value[start] === "-") start += 1;
+  while (end > start && value[end - 1] === "-") end -= 1;
+  return value.slice(start, end);
 }
 
 function isValidTeamHostSlug(value: string | undefined): boolean {
