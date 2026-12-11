@@ -136,11 +136,11 @@ describe("validateEmissionRecord", () => {
     expect(() => validateEmissionRecord({ ...goodRecord, consecutive: "9-9" })).toThrow(FiscalProviderError);
   });
 
-  test("accepts CUFE of 64 to 128 hex, copied from the portal; size stays unverified", () => {
-    expect(validateEmissionRecord({ ...goodRecord, cufe: "a".repeat(64) }).cufe).toHaveLength(64);
-    expect(validateEmissionRecord({ ...goodRecord, cufe: "a".repeat(128) }).cufe).toHaveLength(128);
-    expect(() => validateEmissionRecord({ ...goodRecord, cufe: "a".repeat(63) })).toThrow(FiscalProviderError);
-    expect(() => validateEmissionRecord({ ...goodRecord, cufe: "a".repeat(129) })).toThrow(FiscalProviderError);
+  test("accepts CUFE of exactly 96 lowercase hex (SHA-384 field, Anexo 1.9 FAD06)", () => {
+    expect(validateEmissionRecord({ ...goodRecord, cufe: "a".repeat(96) }).cufe).toHaveLength(96);
+    expect(() => validateEmissionRecord({ ...goodRecord, cufe: "a".repeat(95) })).toThrow(FiscalProviderError);
+    expect(() => validateEmissionRecord({ ...goodRecord, cufe: "a".repeat(97) })).toThrow(FiscalProviderError);
+    expect(() => validateEmissionRecord({ ...goodRecord, cufe: "a".repeat(64) })).toThrow(FiscalProviderError);
   });
 
   test("rejects a malformed fiscal code and hashes", () => {
