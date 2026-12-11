@@ -34,6 +34,7 @@ jobs:
           languages: javascript-typescript
           build-mode: none
           queries: security-and-quality
+          config-file: .github/codeql/codeql-config.yml
 
       # Analyze only writes SARIF here; the upload happens in the upload job below.
       # Analyze can fail AFTER it exported the SARIF, when the installation API rate limit is hit during
