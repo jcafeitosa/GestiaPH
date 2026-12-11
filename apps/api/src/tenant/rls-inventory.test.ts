@@ -253,6 +253,8 @@ const EXTRA_TENANT_TABLES = ["coproperties"];
 
 // Legitimate raw access. Every entry needs a reason; a stale entry (no longer flagged) fails the test.
 const ALLOWLIST: Record<string, string> = {
+  "tenant/owner-write.ts":
+    "Owner-connection fixture and dev seed helpers (ownerTx, ownerInsertCoproperties, ownerInsertManagementCompanies). Every write sets its own tenant scope first. Imported by tests and db/seed.ts only, never by a request handler.",
   "tenant/invitations.ts":
     "Invitation accept looks up the token through the SECURITY DEFINER function membership_invitation_by_token before any tenant context exists (M2 accept flow, documented in the handler). The tenant write runs in withTenantContext.",
   "modules/operations/store.ts":
