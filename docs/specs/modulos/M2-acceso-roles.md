@@ -13,8 +13,8 @@
 - Login e-mail + contraseña con Better Auth (`apps/api/src/auth/auth.ts:48-70`).
 - Sesión de 7 días (`auth.ts:85`) y resolución de sesión por macro (`apps/api/src/auth/session.ts:4-12`).
 - Catálogo de roles de copropiedad (`apps/api/src/auth/roles.ts:6-25`, 18 ids).
-- Guard de tenant: membership por copropiedad antes de abrir transacción con RLS (`apps/api/src/tenant/guard.ts:10-59`).
-- Cambio de copropiedad activa (`apps/api/src/tenant/routes.ts:28-46`).
+- Guard de tenant: membership por copropiedad antes de abrir transacción con RLS (`apps/api/src/tenant/guard.ts:10-47`).
+- Cambio de copropiedad activa (`apps/api/src/tenant/routes.ts:122-190`).
 - RLS em `management_companies`, `coproperties` y `memberships` (`apps/api/db/migrations/0001_tenant_rls.sql`).
 
 **Entra (backlog, sem código hoje):**
@@ -51,7 +51,7 @@ Matriz de papel × acción. `✔` permitido, `✖` negado, `✔ propia` solo sob
 | Listar memberships propias (`GET /v1/session/memberships`) | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ propia |
 | Cambiar copropiedad activa (`POST /v1/session/active-coproperty`) | ✔ si membership | ✔ si membership | ✔ si membership | ✔ si membership | ✔ si membership | ✔ si membership | ✔ si membership | ✔ si membership | ✔ si membership | ✔ si membership |
 | Ping de tenant con RLS (`GET /v1/tenant/ping`) | ✔ si membership | ✔ si membership | ✔ si membership | ✔ si membership | ✔ si membership | ✔ si membership | ✔ si membership | ✔ si membership | ✔ si membership | ✔ si membership |
-| Dashboard consejo (`GET /v1/council/dashboard-summary`, real: `handlers.ts:25-31`) | ✖ | ✖ | ✔ | ✔ | ✔ | ✔ | ✖ | ✖ | ✖ | ✖ |
+| Dashboard consejo (`GET /v1/council/dashboard-summary`, real: `apps/api/src/modules/council/handlers.ts:21-26`) | ✖ | ✖ | ✔ | ✔ | ✔ | ✔ | ✖ | ✖ | ✖ | ✖ |
 | Invitar/remover membership (planeado) | ✖ | ✖ | ✔ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ |
 | Rutas `/v1/platform/*` (planeado, G-PLATFORM-ADMIN) | ✔ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ |
 
@@ -97,7 +97,7 @@ Matriz de papel × acción. `✔` permitido, `✖` negado, `✔ propia` solo sob
 
 Regla de producto: el catálogo de OpenAPI es la fuente de verdad; esta tabla es un resumen, y un cambio de rol por ruta exige un PR que actualice ambos. Ruta nueva nace sin acceso para roles no listados (negar por defecto).
 
-**Nota:** la matriz de consejo (council ∪ revisor_fiscal ∪ accountant ∪ admin_ph) viene de [personas-consejo-roles-rbac.md](../../product/personas-consejo-roles-rbac.md) y de `handlers.ts:25-31`. La verificación es por handler, no en el guard (`guard.ts`). Un usuario puede tener varios roles en `memberships.roles[]` (`schema.ts`).
+**Nota:** la matriz de consejo (council ∪ revisor_fiscal ∪ accountant ∪ admin_ph) viene de [personas-consejo-roles-rbac.md](../../product/personas-consejo-roles-rbac.md) y de `apps/api/src/modules/council/handlers.ts:21-26`. La verificación es por handler, no en el guard (`guard.ts`). Un usuario puede tener varios roles en `memberships.roles[]` (`schema.ts`).
 
 ## 4. Historias y reglas de negocio
 
@@ -107,12 +107,12 @@ Regla de producto: el catálogo de OpenAPI es la fuente de verdad; esta tabla es
 **US-4** Como administrador PH, quiero invitar y remover miembros con auditoría, para controlar el acceso (planeado).
 **US-5** Como operador de plataforma, quiero acceder a la vista global con sesión de soporte auditada (planeado, G-PLATFORM-ADMIN).
 
-**RN-1** Toda ruta de dominio exige sesión válida; sin sesión responde 401 `unauthenticated` (`apps/api/src/tenant/errors.ts:13-17`; `guard.ts:35`).
-**RN-2** Toda ruta de dominio exige header de copropiedad; ausente responde 400 `missing_coproperty_id` (`errors.ts:2-7`; `guard.ts:38-40`). Inválido: `invalid_coproperty_id` 400 (`errors.ts:8-12`).
-**RN-3** Sin membership en la copropiedad solicitada responde 403 `forbidden_coproperty` (`errors.ts:18-23`; `guard.ts:43-52`). No revela si la copropiedad existe.
-**RN-4** Antes de cualquier consulta de dominio se fija el contexto RLS con `app.user_id`, `app.coproperty_id` y `app.management_company_id` (`apps/api/src/tenant/rls.ts:20-46`; ADR-001 "Tenant context").
+**RN-1** Toda ruta de dominio exige sesión válida; sin sesión responde 401 `unauthenticated` (`apps/api/src/tenant/errors.ts:13-17`; `guard.ts:60`).
+**RN-2** Toda ruta de dominio exige header de copropiedad; ausente responde 400 `missing_coproperty_id` (`errors.ts:2-7`; `guard.ts:18`, `:64`). Inválido: `invalid_coproperty_id` 400 (`errors.ts:8-12`; `guard.ts:19`).
+**RN-3** Sin membership en la copropiedad solicitada responde 403 `forbidden_coproperty` (`errors.ts:18-23`; `guard.ts:22`, `:39`). No revela si la copropiedad existe.
+**RN-4** Antes de cualquier consulta de dominio se fija el contexto RLS con `app.user_id`, `app.coproperty_id` y `app.management_company_id` (`apps/api/src/tenant/rls.ts:21-47`; ADR-001 "Tenant context").
 **RN-5** Cada tabla de dominio tiene RLS con `coproperty_id` (`apps/api/db/migrations/0001_tenant_rls.sql:1-11`; `schema.ts`, `39-46`, `67-79`). Tabla nueva sin RLS es defecto de PR (ADR-001 Consecuencias).
-**RN-6** Rol sin permiso por handler responde 403 `forbidden_role` (`errors.ts:24-29`; `council/handlers.ts:29-31`). Un rol que no está en la lista de un handler no gana acceso por estar en `memberships`.
+**RN-6** Rol sin permiso por handler responde 403 `forbidden_role` (`errors.ts:139-143`; `modules/council/handlers.ts:21-26`). Un rol que no está en la lista de un handler no gana acceso por estar en `memberships`.
 **RN-7** Login exige e-mail verificado: `requireEmailVerification: true` (`apps/api/src/auth/auth.ts:50`, verificado 2026-12-11). A versão anterior desta spec dizia `false`, e estava errada. Sem exceção por `country_code` e sem modo de aviso: conta sem e-mail verificado é bloqueada (D-M2-1, provisório, confirmar com CTO).
 **RN-8** Retención de logs de acceso y sesión por `country_code` (pacote): [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] (Q-3). Valor padrão do produto e regra de purga em D-M2-2 (provisório, confirmar com asesor legal; não é parecer jurídico).
 **RN-14** (D-M2-3, provisório, confirmar com CTO) Atributos de cookie de sessão explícitos em produção e teste que os verifica; ver seção 8 (Sessão).
@@ -121,7 +121,7 @@ Regla de producto: el catálogo de OpenAPI es la fuente de verdad; esta tabla es
 **RN-9** Mapeamento P-* → roles: decidido pelo CPO em [decisoes-cpo-2026-12-09.md](../../programa/decisoes-cpo-2026-12-09.md) (DC-1). Perfil P-* não é role; a autorização é por role em `memberships.roles[]` por copropiedad.
 
 **RN-10** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) MFA por TOTP com códigos de backup, via plugin `two-factor` do Better Auth 1.7.30. Configurado em `apps/api/src/auth/auth.ts:94` (`twoFactor({ issuer: "GestiaPH" })`, `TWO_FACTOR_ISSUER` em `auth.ts:11`); endpoints do plugin em `/api/auth/two-factor/*` (`enable`, `verify-totp`, `verify-backup-code`, `disable`, `generate-backup-codes`, `get-totp-uri`). A ativação só vale depois de um código TOTP válido (`skipVerificationOnEnable` padrão `false`). Obligatorio para papeles de plataforma: `runAsPlatformOperator` responde 403 `mfa_required` se `user.two_factor_enabled` não for `true` (`apps/api/src/modules/platform/guard.ts:83-84`, depois da checagem do grant; erro em `apps/api/src/tenant/errors.ts:95-99`); vale também com dev auth. Opcional para papeles de tenant (sem checagem). Estado: implementado no backend; UI web pendente.
-**RN-13** Recuperação de senha por e-mail: `sendResetPassword` em `apps/api/src/auth/auth.ts:53-68` usa o mesmo `EmailSender` da verificação (`sendPasswordResetEmail`, `apps/api/src/auth/email-sender.ts:22`, outbox `:40`, SMTP `:58`). Endpoints do Better Auth: `POST /api/auth/request-password-reset` (`email`, `redirectTo`), `GET /api/auth/reset-password/:token?callbackURL=` (redireciona ao web com `?token=`), `POST /api/auth/reset-password` (`newPassword`, `token`). Expiração do token: padrão da biblioteca (`resetPasswordTokenExpiresIn`, 3600 s na 1.7.30); token de uso único. O envio não é aguardado (recomendação da doc oficial contra timing attack) e a falha é registrada sem URL nem token. `revokeSessionsOnPasswordReset: true` (`auth.ts:69`) encerra as outras sessões. **Pendente:** política de recuperação (prazos, canais alternativos, conta sem acesso ao e-mail) e texto definitivo es-CO do e-mail (o texto atual é provisório e não cita prazo).
+**RN-13** Recuperação de senha por e-mail: `sendResetPassword` em `apps/api/src/auth/auth.ts:53-68` usa o mesmo `EmailSender` da verificação (`sendPasswordResetEmail`, `apps/api/src/auth/email-sender.ts:20`, outbox `:32-39`, SMTP `:53-60`). Endpoints do Better Auth: `POST /api/auth/request-password-reset` (`email`, `redirectTo`), `GET /api/auth/reset-password/:token?callbackURL=` (redireciona ao web com `?token=`), `POST /api/auth/reset-password` (`newPassword`, `token`). Expiração do token: padrão da biblioteca (`resetPasswordTokenExpiresIn`, 3600 s na 1.7.30); token de uso único. O envio não é aguardado (recomendação da doc oficial contra timing attack) e a falha é registrada sem URL nem token. `revokeSessionsOnPasswordReset: true` (`auth.ts:69`) encerra as outras sessões. **Pendente:** política de recuperação (prazos, canais alternativos, conta sem acesso ao e-mail) e texto definitivo es-CO do e-mail (o texto atual é provisório e não cita prazo).
 **RN-11** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) SSO em duas fatias: (1) OIDC com `generic-oauth`, instalado e não configurado; (2) SAML sob demanda, que exige `@better-auth/sso`. Esse pacote **não está instalado**, e precisa de linha no [stack-catalog](../../engineering/stack-catalog.md) antes do uso. Estado: planejado.
 **RN-12** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) Papéis de plataforma: `superadmin`, `platform_operator`, `platform_support`, `platform_finance`, `platform_compliance`. Hoje só `platform_operator` existe (`apps/api/src/auth/roles.ts`, constraint `memberships_roles_check`). Incluir os novos exige migration. Atualização (verificada 2026-12-11): `platform_support`, `platform_finance`, `platform_compliance` e `platform_sales` já estão em `roles.ts:7-11` e na constraint de `0041_platform_sales_crm.sql`; `superadmin` não existe em código. A matriz por papel está na seção 3 (D-M2-5, provisório, confirmar com CPO). Estado: implementado, exceto `superadmin`.
 
@@ -138,7 +138,7 @@ Tablas existentes (evidencia en repo). Todas con RLS salvo auth.
 | `session` | id, user_id, token, expires_at, ip_address, user_agent | no en claves | sim (IP, userAgent) | global (auth) | token único | `auth-schema.ts` (IP/UA l.26-27) |
 | `account` | user_id, provider, password hash | no en claves | sim (credencial, hash) | global (auth) | — | `auth-schema.ts` |
 | `verification` | identifier, value, expires_at | no en claves | sim (token de verificación y de reset de contraseña) | global (auth) | — | `auth-schema.ts` |
-| `two_factor` | id, user_id, secret, backup_codes, verified, failed_verification_count, locked_until | no en claves | sim (secreto TOTP y códigos, cifrados por el plugin) | global (auth) | índices `secret`, `user_id`; FK `user` cascade | `auth-schema.ts:76-91`; `0019_two_factor.sql` |
+| `two_factor` | id, user_id, secret, backup_codes, verified, failed_verification_count, locked_until | no en claves | sim (secreto TOTP y códigos, cifrados por el plugin) | global (auth) | índices `secret`, `user_id`; FK `user` cascade | `auth-schema.ts:90-104`; `0019_two_factor.sql` |
 
 Migrations: `apps/api/db/migrations/0000_better_auth_core.sql` y `0001_tenant_rls.sql` (role `gestiaph_app` `0001:13-17`, grants `0001:18-19`); `meta/_journal.json` lista 68 migrations (2026-12-11); las dos citadas son las de base del tenant.
 
@@ -154,15 +154,15 @@ Migrations: `apps/api/db/migrations/0000_better_auth_core.sql` y `0001_tenant_rl
 
 | Método | Ruta | Papel | Entrada | Respuesta | Errores | Evidencia |
 | --- | --- | --- | --- | --- | --- | --- |
-| ALL | `/api/auth/*` | público (Better Auth) | cuerpo Better Auth | sesión | 401 | `apps/api/src/app.ts:177` |
-| GET | `/v1/me` | sesión | — | `{auth: true}` | 401 `unauthenticated` | `app.ts:178` |
-| GET | `/v1/session/memberships` | sesión | — | lista de memberships | 401 | `app.ts:117`; `integrations/openbot/memberships.ts:7-26` |
-| POST | `/v1/session/active-coproperty` | sesión + membership | `{coproperty_id: uuid v4}` (`packages/contracts/src/tenant.ts:3-5`) | copropiedad activa | 400 `invalid_coproperty_id`, 403 `forbidden_coproperty`, 401 | `app.ts:120`; `tenant/routes.ts:28-46` |
-| GET | `/v1/tenant/ping` | sesión + membership | header de copropiedad | readback RLS (`routes.ts:70-84`) | 400, 401, 403 | `app.ts:123`; `routes.ts:48-94` |
-| GET | `/v1/dev/auth-status` | público en dev | — | `better_auth: "e0_2_scaffold"` (`routes.ts:96-101`) | — | `app.ts:61` |
-| GET | `/v1/council/dashboard-summary` | consejo, fiscal, accountant, admin_ph | header de copropiedad | resumen | 403 `forbidden_role`, 400, 401, 403 | `app.ts:124`; `council/handlers.ts:19-31` |
+| ALL | `/api/auth/*` | público (Better Auth) | cuerpo Better Auth | sesión | 401 | `apps/api/src/app.ts:623` |
+| GET | `/v1/me` | sesión | — | `{auth: true}` | 401 `unauthenticated` | `app.ts:624` |
+| GET | `/v1/session/memberships` | sesión | — | lista de memberships | 401 | `app.ts:376`; `tenant/routes.ts:64-120`; `integrations/openbot/memberships.ts:7-26` |
+| POST | `/v1/session/active-coproperty` | sesión + membership | `{coproperty_id: uuid v4}` (`packages/contracts/src/tenant.ts:3-5`) | copropiedad activa | 400 `invalid_coproperty_id`, 403 `forbidden_coproperty`, 401 | `app.ts:379`; `tenant/routes.ts:122-190` |
+| GET | `/v1/tenant/ping` | sesión + membership | header de copropiedad | readback RLS (`routes.ts:192-220`) | 400, 401, 403 | `app.ts:384`; `routes.ts:192-220` |
+| GET | `/v1/dev/auth-status` | público en dev | — | `better_auth: "e0_2_scaffold"` (`routes.ts:232-238`) | — | `app.ts:368` |
+| GET | `/v1/council/dashboard-summary` | consejo, fiscal, accountant, admin_ph | header de copropiedad | resumen | 403 `forbidden_role`, 400, 401, 403 | `app.ts:385`; `modules/council/handlers.ts:15-42` |
 
-Todas las rutas de dominio pasan por `requireTenantContext` (`guard.ts:10-59`). Ninguna escritura financiera ni de pago en este módulo; `Idempotency-Key` no aplica.
+Todas las rutas de dominio pasan por `requireTenantContext` (`apps/api/src/tenant/guard.ts:10-47`). Ninguna escritura financiera ni de pago en este módulo; `Idempotency-Key` no aplica.
 
 **Implementado:** `POST /v1/memberships/invitations` y `POST /v1/memberships/invitations/accept` (admin_ph; 410 `invitation_expired`; 409 `membership_exists`; identidad divergente responde 404 `invitation_not_found`, igual que un token desconocido). Sigue planeado: `DELETE /v1/memberships/:user_id`, `GET /v1/platform/*` (platform_operator, G-PLATFORM-ADMIN).
 
@@ -189,21 +189,21 @@ Todas las rutas de dominio pasan por `requireTenantContext` (`guard.ts:10-59`). 
 - Better Auth con Drizzle/pg, email+contraseña, verificación de e-mail obligatoria (`apps/api/src/auth/auth.ts:50`) y revocación de sesiones al restablecer la contraseña (`auth.ts:69`). Diseño en [ADR-025](../../architecture/adr/ADR-025-better-auth-ponta-a-ponta.md).
 - Macro de sesión: `apps/api/src/auth/session.ts:4-12`.
 - Roles (18 ids): `apps/api/src/auth/roles.ts:6-25`; `COUNCIL_SHELL_ROLES` `:51-56`; `FISCAL_OVERSIGHT_ROLES` `:58-61`; `hasAnyRole` `:63-69`; `hasCouncilShellAccess` `:71-73`.
-- Guard: `apps/api/src/tenant/guard.ts:10-59` (dev `:13-30`; producción `:32-58`).
-- Errores: `apps/api/src/tenant/errors.ts:1-30`.
-- RLS: `apps/api/src/tenant/rls.ts:20-46`; migrations `0001_tenant_rls.sql`.
+- Guard: `apps/api/src/tenant/guard.ts:10-47` (dev `:13-30`; producción `:32-47`); `resolveSessionCaller` `:52-67`.
+- Errores: `apps/api/src/tenant/errors.ts:2-23` (cabecera, sesión y copropiedad), `:139-149` (`forbidden_role`, `mfa_required`).
+- RLS: `apps/api/src/tenant/rls.ts:21-47`; migrations `0001_tenant_rls.sql`.
 - Esquema con RLS: `apps/api/src/db/schema.ts`.
-- Rutas: `apps/api/src/app.ts:55-178`; `apps/api/src/tenant/routes.ts:15-104`.
-- Handler consejo: `apps/api/src/modules/council/handlers.ts:19-31`.
-- Seed: `apps/api/src/db/seed.ts:16-18`, `20-25`, `46-47`; exige `SEED_DEV_PASSWORD` (`seed.ts:9-11`).
+- Rutas: `apps/api/src/app.ts:368-385`, `:623-624`; `apps/api/src/tenant/routes.ts:64-238`.
+- Handler consejo: `apps/api/src/modules/council/handlers.ts:15-42`.
+- Seed: punto de entrada `apps/api/src/db/seed.ts:1-3`, registro en `apps/api/src/db/seed/index.ts` y un archivo por módulo en `apps/api/src/db/seed/modules/` (`memberships.ts`, `users.ts`, `tenants.ts`, `residents.ts`); exige `SEED_DEV_PASSWORD` (`apps/api/src/db/seed/context.ts:12-14`), sin credenciales en el código.
 
 **Fixture (no es producto):**
-- `apps/api/src/tenant/dev-store.ts:1-91`: IDs DEV (`:4-12`), usuarios ALPHA/BETA/GAMMA/DELTA/EPSILON/ZETA, memberships en memoria (`:14-51`), `activeSessions` (`:53`).
-- Dev auth por header `x-dev-user-id` solo con `GESTIAPH_E0_DEV_AUTH === "1"` (`apps/api/src/tenant/auth-dev.ts:5-21`).
+- `apps/api/src/tenant/dev-store.ts:1-121`: IDs DEV (`:4-18`), usuarios ALPHA a KAPPA, memberships en memoria (`:20-82`), `activeSessions` (`:84`).
+- Dev auth por header `x-dev-user-id` solo con `GESTIAPH_E0_DEV_AUTH === "1"` (`apps/api/src/tenant/auth-dev.ts:1-24`).
 
 **Parcial:**
 - RLS probada solo con `TEST_DATABASE_URL`: `apps/api/src/tenant/tenant-rls.test.ts:62` (`describe.skipIf(!enabled)`). Sin variable, la suite no corre.
-- `apps/api/src/tenant/tenant-guard.test.ts` corre con dev auth; cubre 403 cross-tenant (`:30-43`), ping (`:45-57`), active-coproperty (`:59+`).
+- `apps/api/src/tenant/tenant-guard.test.ts` corre con dev auth; cubre 403 cross-tenant (`:24-37`), ping (`:39-51`), active-coproperty (`:53-77`, `:79-93`).
 
 **Ausente:**
 - 2FA/MFA no cliente web: o plugin cliente `twoFactorClient` (`better-auth/client/plugins`) não está em `apps/web`; não há telas de ativação nem de segundo fator. O backend não tem cliente de auth.
@@ -216,16 +216,17 @@ Todas las rutas de dominio pasan por `requireTenantContext` (`guard.ts:10-59`). 
 | ID | Verifica | Liga a | Defeito plausível que falharia | Arquivo |
 | --- | --- | --- | --- | --- |
 | T-1 | Contexto A no lê filas de B; insert en B falla; sin contexto, cero filas | RN-4, RN-5, US-2 | Tabla sin RLS o policy mal escrita | `tenant-rls.test.ts` (skip sin `TEST_DATABASE_URL`) |
-| T-2 | Header B con membership solo en A devuelve 403 sin fugar datos | RN-3, US-2 | Guard que confía en header | `tenant-guard.test.ts:30-43` |
+| T-2 | Header B con membership solo en A devuelve 403 sin fugar datos | RN-3, US-2 | Guard que confía en header | `tenant/tenant-guard.test.ts:24-37` |
 | T-3 | Login sin e-mail verificado se rechaza | RN-7 | Cuenta falsa con membership | Config `auth/auth.ts:50`; test en `auth/auth.test.ts:101-108` (`EMAIL_NOT_VERIFIED`), con `describe.skipIf(!TEST_DATABASE_URL)` (`auth.test.ts:68`): sin base de datos no corre y no hay guard de CI que exija la variable |
-| T-4 | Cada handler con datos por rol tiene test 403 (hoy solo consejo) | RN-6 | Handler sin check de rol | Implementado (D-5 mapping P-* sigue pendiente CPO) |
+| T-4 | Cada handler com dados por papel responde 403 `forbidden_role` aos papéis negados na seção 3. **Cobertos (arquivo:linha):** `GET /v1/council/dashboard-summary` negado a `residente` (`modules/council/council-routes.test.ts:86`) e `porteria` (`:99`); `director` não vota aprovação (`modules/ceo-decisions-2026-12-10.test.ts:42`); `porteria` não atualiza tarefa (`:50`); `residente` não lista tarefas (`:57`); `staff` não cria unidade (`:64`), não cria reserva (`:71`) e não atribui tarefa (`:84`); `accountant` não vota (`:92`), não atualiza tarefa (`:99`) e não escreve unidades (`:106`); `porteria` não cria nem edita unidade, `consejo` não cria pessoa nem coeficiente (`modules/directorio/read-roles.test.ts:69`, `:78`, `:93`, `:106`). **Sem teste (spec-only):** `platform_operator`, `director`, `staff` e `copropietario` no dashboard do consejo; `accountant` e `platform_operator` na leitura de `GET /v1/units`, `/v1/common-areas`, `/v1/reservations` e `/v1/workforce/tasks`; `platform_operator` na escrita dessas rotas; `accountant` em `POST /v1/reservations`; `copropietario` e `residente` na escrita de unidades. Cobertura dos faltantes: backlog M2-16 | RN-6 | Handler sem checagem de papel | Parcialmente com arquivo (lista acima); o restante é spec-only até M2-16 |
 | T-5 | Sin `GESTIAPH_E0_DEV_AUTH=1`, header `x-dev-user-id` no autentica | RN-1 | Fixture activa en producción | `dev-auth.test.ts` (401 con flag ausente, `0`, `true`) |
 | T-6 | Cambio de copropiedad activa exige membership y registra auditoría (`coproperty.switch`, `access_audit_log`, append-only) | US-3, RN-3 | Cambio sin membership; auditoría faltante | `tenant/invitations.test.ts` (403 sin fila de auditoría; fila con país y actor). Gap: ruta dev (`GESTIAPH_E0_DEV_AUTH=1`) no audita; web no llama `/v1/session/active-coproperty`; retención [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] (Q-3) |
-| T-7 | Invitación expirada/usada/de otro e-mail/sin e-mail verificado no crea membership; creación solo `admin_ph`; token solo como hash SHA-256 | US-4, RN-7 | Invitación reusable; token en claro | `tenant/invitations.test.ts`; `tenant/contracts-parity.test.ts`. Envío de e-mail en `tenant/invitations.ts:105` (`sendInvitationEmail`); TTL 7 días provisional |
+| T-7 | Invitación expirada/usada/de otro e-mail/sin e-mail verificado no crea membership; creación solo `admin_ph`; token solo como hash SHA-256 | US-4, RN-7 | Invitación reusable; token en claro | `tenant/invitations.test.ts`; `tenant/contracts-parity.test.ts`. Envío de e-mail en `tenant/invitations.ts:106` (`sendInvitationEmail`); TTL 7 días provisional |
 | T-8 | 2FA: activar exige TOTP válido; login con MFA activo pide segundo factor (`twoFactorRedirect`); código de respaldo vale una vez; desactivar | RN-10 (D-2) | Activación sin verificación; código de respaldo reutilizable | `auth/recovery-mfa.test.ts:142` (`MFA: enabling needs a valid TOTP, ...`) |
-| T-9 | `platform_operator` sin MFA recibe 403 `mfa_required` en listado y en sesión de soporte (sin evento) | RN-10 (D-2) | Ruta de plataforma sin segundo factor | `modules/platform/platform.test.ts:78`, `:84` |
+| T-9 | Papel de plataforma com grant e sem MFA recebe 403 `mfa_required` e a sessão de suporte não deixa evento. **Cobertos:** `platform_operator` na listagem (`modules/platform/platform.test.ts:80`) e na sessão de suporte (`:86`); `platform_finance` em toda rota `finance/*` (`modules/platform/finance-routes-http.test.ts:131`). **Sem teste (spec-only):** `platform_support`, `platform_compliance` e `platform_sales` sem MFA; cobertura em M2-13 (T-14 inclui a verificação de MFA por rota e papel, então T-9 fica como evidência do que já existe e T-14 como critério de aceite dos faltantes) | RN-10 (D-2) | Rota de plataforma sem segundo fator | Ver coberturas na coluna anterior; faltantes em M2-13 |
+| T-10 | Reset de contraseña: e-mail con enlace; token válido cambia la contraseña; token reusado → 400 `INVALID_TOKEN` sin eco del token; e-mail desconocido responde igual y no envía | RN-13 | Token reutilizable; enumeración de cuentas | `auth/recovery-mfa.test.ts:102`, `:133`; `auth/email-sender.test.ts` (SMTP) |
 | T-11 | Login sem e-mail verificado é bloqueado (`EMAIL_NOT_VERIFIED`), sem modo de aviso | RN-7 (D-M2-1) | Conta falsa com acesso | Existe: `auth/auth.test.ts:101-108` (mesmo teste de T-3), com `describe.skipIf(!TEST_DATABASE_URL)` (`auth.test.ts:68`); sem variável não roda e não há guard de CI que a exija |
-| T-12 | `Set-Cookie` do login traz `HttpOnly`, `SameSite=Lax` e, em produção, `Secure` | RN-14 (D-M2-3) | Cookie legível por script | Existe para `HttpOnly` e `SameSite=Lax`: `auth/http-flows.test.ts:70-77`; falta `Secure` em produção (M2-11) |
+| T-12 | `Set-Cookie` do login traz `HttpOnly` e `SameSite=Lax` | RN-14 (D-M2-3) | Cookie legível por script | Existe: `auth/http-flows.test.ts:70-77` |
 | T-13 | Checks obrigatórios em `main`: `Repo + Graphify`, `API tests`, `Tenant RLS (Postgres)`, `Docker build` | RN-5 (D-M2-4) | Merge com RLS quebrado | Verificação manual: `gh api repos/jcafeitosa/GestiaPH/branches/main/protection` (M2-12) |
 | T-14 | Cada rota de `/v1/platform/*` responde 403 `forbidden_role` para cada papel fora da matriz da seção 3, **por rota e por papel**, incluindo `contact-reveal` (só `platform_sales`); com grant e sem MFA, 403 `mfa_required`; sem grant, 403 `forbidden_role` | D-M2-5, RN-10 | Papel de plataforma herda acesso ou ordem grant/MFA invertida | Parcial: `modules/platform/platform-roles-db.test.ts:53-67` (finance, support e compliance negados em rotas do operador, `skipIf` sem base) e `finance-routes-http.test.ts:131`; falta a matriz completa rota por papel (M2-13) |
 | T-15 | Rota de domínio sem sessão responde 401 `unauthenticated`; sem header de copropiedad, 400 `missing_coproperty_id`; header inválido, 400 `invalid_coproperty_id` | RN-1, RN-2 | Rota sem guard | `openapi/route-cross-tenant.test.ts:87`, `:118` (400 por rota); 401: `tenant/tenant-guard.test.ts:97` e `modules/platform/platform.test.ts:59` |
@@ -233,7 +234,7 @@ Todas las rutas de dominio pasan por `requireTenantContext` (`guard.ts:10-59`). 
 | T-17 | Sessão de suporte: 201 com operador mascarado e evento escrito; sem MFA não deixa evento; `platform_support` inicia; `platform_finance` e `platform_compliance` não | RN-16, US-5 | Sessão sem auditoria | `modules/platform/platform.test.ts:86`, `:140`; `platform-roles-db.test.ts:53`, `:62` |
 | T-18 | Mapa P-* para roles: cada perfil P-* resolve só os papéis do DC-1 e nenhum perfil vira papel | RN-9, D-5 | Residente e copropietario confundidos | Pendente (M2-4) |
 | T-19 | SSO (RN-11): sem `@better-auth/sso` instalado e sem `generic-oauth` configurado, as rotas de SSO e OAuth genérico não respondem 200 | RN-11 | SSO ativo sem decisão | Pendente (M2-15) |
-| T-10 | Reset de contraseña: e-mail con enlace; token válido cambia la contraseña; token reusado → 400 `INVALID_TOKEN` sin eco del token; e-mail desconocido responde igual y no envía | RN-13 | Token reutilizable; enumeración de cuentas | `auth/recovery-mfa.test.ts:102`, `:133`; `auth/email-sender.test.ts` (SMTP) |
+| T-20 | Com `NODE_ENV=production`, `Set-Cookie` do login traz `Secure`, `HttpOnly` e `SameSite=Lax`, e `auth.ts` declara `advanced.useSecureCookies` e `advanced.defaultCookieAttributes` | RN-14 (D-M2-3) | Cookie de sessão trafegando sem TLS | spec-only até M2-11 |
 
 ## 11. Debate y decisiones
 
@@ -245,7 +246,7 @@ Todas las rutas de dominio pasan por `requireTenantContext` (`guard.ts:10-59`). 
 | CTO | Test de fuga RLS como merge blocker; nada en producción sin G-TENANT. | Dev-store no sale de dev; verificación de e-mail (D-3). |
 | SD | Contexto de identidad y tenant en una sola capa (guard + RLS). | Handlers no deben repetir la lógica de membership. |
 | SA | Caminho único de escrita de membership. | Invitaciones y remoción pasan por servicio único. |
-| DP | Autorización centralizada, no por handler. | Matriz de rol × ruta en un solo lugar (hoy `council/handlers.ts:29-31`). |
+| DP | Autorización centralizada, no por handler. | Matriz de rol × ruta en un solo lugar (hoy `modules/council/handlers.ts:21-26`). |
 | CPO | Mapeo P-* → roles antes de E1. | Sin mapeo, residente y copropietario se confunden (Q-1). |
 | CFO | Sin impacto directo; el acceso de tesorero y revisor fiscal a finanzas depende de M9/M32. | Acceso financiero debe citar el módulo dueño. |
 | COO | Provisionamiento de admin_ph y contador es operación, no autoservicio. | Invitación con aprobación del admin_ph (planeado). |
@@ -323,10 +324,11 @@ Todas las rutas de dominio pasan por `requireTenantContext` (`guard.ts:10-59`). 
 | M2-6 | E1+ | Roles L0 y `/v1/platform/*`: guard `platform_operator`, `GET /v1/platform/coproperties` (sin evento), `POST /v1/platform/support-sessions` con auditoría en `event_store` (`6f873ae`). Pendiente: otorgar grant por endpoint, auditar listado, y roles L0 restantes (D-4). | G-PLATFORM-ADMIN, G-COMPLIANCE-AUDIT, D-4 | parcial |
 | M2-7 | E0 | Prefijo tenant en Redis y MQTT | G-TENANT | pendiente |
 | M2-8 | E0 | Remover `0001_tenant_rls_skeleton.sql` | — | **concluído** (`602c6c5`) |
+| M2-9 | E0 | Parametrizar zona horaria, locale, retención y autoridad de protección de datos por `country pack` (núcleo neutro, sin constantes de país) | multi-país §4; G-TENANT | pendiente |
 | M2-10 | E0 | Recuperación de contraseña (RN-13) y MFA TOTP + respaldo (RN-10) en backend; MFA obligatorio en `/v1/platform/*` | D-2 | parcial: backend implementado; pendiente política de recuperación, texto es-CO definitivo y UI web (`twoFactorClient`, páginas de reset y segundo factor) |
-| M2-11 | E0 | Atributos de cookie explícitos en `auth.ts` y prueba de `Secure` en producción (D-M2-3, T-12); `HttpOnly` y `SameSite=Lax` ya probados | D-M2-3 | parcial |
+| M2-11 | E0 | Declarar em `apps/api/src/auth/auth.ts` `advanced.useSecureCookies` e `advanced.defaultCookieAttributes` (`httpOnly: true`, `sameSite: "lax"`, `secure` em produção) e criar T-20. **Critério de aceite:** (1) a config está explícita no código; (2) teste com `NODE_ENV=production` lê `Set-Cookie` do `POST /api/auth/sign-in/email` e falha se faltar `Secure`, `HttpOnly` ou `SameSite=Lax`; (3) T-12 continua verde; (4) fora de produção o login em HTTP local continua funcionando | D-M2-3 | pendente |
 | M2-12 | E0 | Registrar la evidencia de que `Repo + Graphify`, `API tests`, `Tenant RLS (Postgres)`, `Docker build` (y `migration-queue`) son checks obligatorios en `main` (salida de `gh api repos/jcafeitosa/GestiaPH/branches/main/protection`, D-M2-4, T-13); acción del admin del repo | G-TENANT (`cumplido`) | pendiente: evidencia |
-| M2-13 | E1+ | Teste 403 por papel de plataforma e grupo de rotas (D-M2-5, T-14) | G-PLATFORM-ADMIN | pendente |
+| M2-13 | E1+ | Teste 403 por papel de plataforma e rota (D-M2-5, T-14) e teste de MFA sem grant para `platform_support`, `platform_compliance` e `platform_sales` (T-9). **Critério de aceite:** matriz completa rota por papel verde, incluindo `contact-reveal`, e a ordem grant antes de MFA fixada | G-PLATFORM-ADMIN | pendente |
 | M2-14 | E1 | Retención por `country pack` (hoy `RETENTION_MONTHS`, `retention.ts:14`), `legal hold` y job de purga detrás de flag apagada (D-M2-2, T-16) | G-COMPLIANCE-AUDIT | pendiente |
 | M2-15 | E1+ | Teste de ausência de SSO e do pacote `@better-auth/sso` (RN-11, T-19) até a linha no stack-catalog | RN-11 | pendente |
-| M2-9 | E0 | Parametrizar zona horaria, locale, retención y autoridad de protección de datos por `country pack` (núcleo neutro, sin constantes de país) | multi-país §4; G-TENANT | pendiente |
+| M2-16 | E0 | Testes 403 `forbidden_role` dos papéis marcados spec-only em T-4 (lista completa na célula de T-4), um por rota e papel. **Critério de aceite:** cada papel negado na seção 3 tem teste com `arquivo:linha` citado em T-4 e o texto spec-only some | RN-6 | pendente |
