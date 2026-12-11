@@ -454,7 +454,14 @@
       "idx": 97,
       "version": "7",
       "when": 1798003500000,
-      "tag": "0097_m24_vendors_contracts",
+      "tag": "0097_pilot_consent_v2",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1798003600000,
+      "tag": "0098_m24_vendors_contracts",
       "breakpoints": true
     }
   ]

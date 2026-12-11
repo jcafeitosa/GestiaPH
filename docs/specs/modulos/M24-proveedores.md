@@ -205,7 +205,7 @@ Integrações que tocam pagamento, fiscal, documento ou banco referenciam [multi
 ## 9. Estado real no repo
 
 Fatia 1 (vendors e contracts), branch `claude/m24-proveedores`:
-- Migration `apps/api/db/migrations/0097_m24_vendors_contracts.sql` (journal idx 97, `when` 1798003500000; snapshot `0097_snapshot.json`, `prevId` do 0094). Número e `when` seguem a fila de `docs/programa/migracoes-alocacao.md` (máximo da main + 1, `when` + 100000). A migration 0093 já existe na main (`approval_consumption`), por isso não é 0093. FORCE RLS nas duas tabelas, política `copropertyIsolation`, `gestiaph_app` com SELECT e INSERT, e UPDATE só em colunas editáveis de `vendors`; sem DELETE, sem UPDATE em `contracts`.
+- Migration `apps/api/db/migrations/0098_m24_vendors_contracts.sql` (journal idx 98, `when` 1798003600000; snapshot `0098_snapshot.json`, `prevId` do snapshot 0097 da main). Número e `when` seguem a fila de `docs/programa/migracoes-alocacao.md` (máximo da main + 1, `when` + 100000). A migration 0093 já existe na main (`approval_consumption`), por isso não é 0093. FORCE RLS nas duas tabelas, política `copropertyIsolation`, `gestiaph_app` com SELECT e INSERT, e UPDATE só em colunas editáveis de `vendors`; sem DELETE, sem UPDATE em `contracts`.
 - Schema: `apps/api/src/db/schema.ts` (`vendors`, `contracts`). Constraints: `vendors_tax_identity_unique`, status em `active | suspended | blocked`, motivo obrigatório fora de `active`, `contracts_dates_check` (`ends_on >= starts_on`), `contracts_amount_check` (`amount_minor >= 0`), FK composta `contracts (vendor_id, coproperty_id)` para `vendors`, idempotência por (`coproperty_id`, `idempotency_key`).
 - Domínio: `apps/api/src/modules/proveedores/domain/`: `vendors.ts` (núcleo de #195: transições de estado, identificação fiscal), `vendor-input.ts` (validação de criação e de PATCH), `contracts.ts` (vigência, monto, moneda), `country-pack.ts` (dados do pacote CO, D-5).
 - Repositório: `repository.ts` (porta), `drizzle-repository.ts` (Postgres, `withTenantContext`), `memory-repository.ts` (duplo de teste com as mesmas regras). Casos de uso: `use-cases.ts`. HTTP: `handlers.ts`, registrado em `apps/api/src/app.ts`.
@@ -284,9 +284,9 @@ Decisões tomadas na fatia 1 (2026-12-11, sem decisão do CEO; revogáveis):
 - D-13 (M16): `contracts.document_ref` é texto (referência ao documento do repositório), sem FK. `[DECIDIDO-CEO 2026-12-10, revogável]`: é a recomendação da spec.
 - Saída de `blocked` (`[DECIDIDO-CEO 2026-12-11, revogável]`, substitui a decisão de 2026-12-10 que tornava `blocked` terminal): `blocked -> active` é a única saída de `blocked`, só pela rota de desbloqueio (`POST .../unblock`), com papel `admin_ph` e motivo obrigatório (até 500 caracteres). Por `PATCH` de status, `blocked` não muda. `suspended` não muda (segue `suspended -> active` e `suspended -> blocked`). Nota no código: a revisão anti-fraude M53 dos desbloqueios não foi construída; ela lerá o evento `vendor.status.unblocked.v1`.
 - Estados persistidos de proveedor: `active`, `suspended`, `blocked` (nomes em inglês, §5). `draft` e `pending_review` do núcleo não são gravados nesta fatia.
-- `ends_on >= starts_on` no CHECK e no domínio (mesmo dia é válido), como decidido pelo CEO em 2026-12-11 (`[DECIDIDO-CEO 2026-12-11, revogável]`); a spec (§5) já dizia `>=`. A migration segue como `0097` até o merge (a regra do CTO renumera).
+- `ends_on >= starts_on` no CHECK e no domínio (mesmo dia é válido), como decidido pelo CEO em 2026-12-11 (`[DECIDIDO-CEO 2026-12-11, revogável]`); a spec (§5) já dizia `>=`. A migration segue como `0098` até o merge (a regra do CTO renumera).
 - Idempotência de `vendors` e `contracts` com colunas `idempotency_key` e `idempotency_fingerprint`; a spec só previa a chave em OC.
-- Número da migration: 0097 (fila da main), não 0093 (já ocupado por `approval_consumption`).
+- Número da migration: 0098 (max da main 0097 + 1, `when` + 100000), não 0093 (já ocupado por `approval_consumption`).
 - Contacto (`contact_*`) e `tax_id` de pessoa natural: armazenados sem regra de retenção. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Q-1 e Q-3 seguem abertas).
 
 Objeções:

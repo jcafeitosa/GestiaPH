@@ -1,4 +1,4 @@
-// In-memory ProveedoresRepository for use-case and handler tests. It enforces the same rules as migration 0097:
+// In-memory ProveedoresRepository for use-case and handler tests. It enforces the same rules as migration 0098:
 // tax identity unique per coproperty, idempotency key unique per coproperty, a contract's vendor in the same
 // coproperty, and tenant isolation (a scope sees only its own coproperty). It holds no event store.
 import { randomUUID } from "node:crypto";

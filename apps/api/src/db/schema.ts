@@ -1774,7 +1774,7 @@ export const wifiEventCredential = pgTable(
   ],
 ).enableRLS();
 
-// M24 Proveedores (docs/specs/modulos/M24-proveedores.md §5). Migration 0097_m24_vendors_contracts.sql.
+// M24 Proveedores (docs/specs/modulos/M24-proveedores.md §5). Migration 0098_m24_vendors_contracts.sql.
 // Money is amount_minor (bigint, integer minor units) plus currency (ISO 4217). Never numeric, never float (RN-6).
 // The tax id type is checked by the application against the country pack (RN-2), not by a CHECK here.
 // idempotency_key and idempotency_fingerprint back the Idempotency-Key header of the POST routes.
