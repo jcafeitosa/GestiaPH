@@ -78,10 +78,17 @@ export async function seedMandate(
         tools: overrides.tools ?? [...MANDATE_TOOLS],
         valueLimitMinor: 5_000_000,
         approvedTextRef: "acta-2026-12-10#m42",
-        status: overrides.status ?? "active",
+        status: "active", // the trigger starts every mandate active; a non-active seed moves there below
       })
       .returning(),
   );
+  if (overrides.status && overrides.status !== "active") {
+    // Transitions are guarded (active -> suspended | revoked); the seed takes the legal path.
+    await withTenantContext(scopeFor(copropertyId), (tx) =>
+      tx.update(agentMandates).set({ status: overrides.status! }).where(eq(agentMandates.id, mandate!.id)),
+    );
+    return { ...mandate!, status: overrides.status };
+  }
   return mandate!;
 }
 

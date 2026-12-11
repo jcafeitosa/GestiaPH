@@ -18,7 +18,7 @@ import {
 } from "../db/schema.ts";
 import { AI_RUN_STATUSES, type AiRunStatus } from "@gestiaph/contracts/ai";
 import { RUN_TRANSITIONS, canTransition, nextToolCallHash } from "../modules/ai/state-machine.ts";
-import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA } from "./dev-store.ts";
+import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA, DEV_USER_ETA } from "./dev-store.ts";
 import { ownerTx } from "./owner-write.ts";
 import { enterTenantContext, enterUserContext, withTenantContext, type DbTx } from "./rls.ts";
 import type { TenantContext } from "./types.ts";
@@ -416,7 +416,7 @@ describe.skipIf(!DB_TESTS)("M42 agent OS: tenant isolation and append-only (Post
     const decided = await withTenantContext(ctxA, (tx) =>
       tx
         .update(approvalRequests)
-        .set({ status: "approved", decidedByUserId: DEV_USER_ALPHA, decidedAt: new Date() })
+        .set({ status: "approved", decidedByUserId: DEV_USER_ETA, decidedAt: new Date() })
         .where(eq(approvalRequests.id, approval.id))
         .returning(),
     );

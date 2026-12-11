@@ -92,7 +92,7 @@ async function requestApproval(mandate: Mandate, runId: string, toolCallId: stri
   });
 }
 
-async function decide(approvalId: string, decision: "approved" | "rejected", headers = adminA): Promise<Res> {
+async function decide(approvalId: string, decision: "approved" | "rejected", headers = directorA): Promise<Res> {
   return call("POST", `/v1/ai/approval-requests/${approvalId}/decision`, headers, { decision });
 }
 
@@ -357,7 +357,7 @@ describe.skipIf(!DB_TESTS)("M42 /v1/ai routes (HTTP, Postgres)", () => {
       const mandate = await seedMandate(DEV_COPROPERTY_A);
       const runId = await startRun(mandate);
       const res = await recordCall(mandate, runId, WRITE_TOOL, "write");
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(409);
       expect(res.body.error).toBe("approval_required");
       const detail = await call("GET", `/v1/ai/runs/${runId}`, adminA);
       expect(detail.body.tool_calls).toHaveLength(0);
@@ -372,7 +372,7 @@ describe.skipIf(!DB_TESTS)("M42 /v1/ai routes (HTTP, Postgres)", () => {
       const write = await recordCall(mandate, runId, WRITE_TOOL, "write");
       expect(write.status).toBe(201);
       const again = await recordCall(mandate, runId, WRITE_TOOL, "write");
-      expect(again.status).toBe(403);
+      expect(again.status).toBe(409);
       expect(again.body.error).toBe("approval_required");
     });
   });
@@ -691,7 +691,7 @@ describe.skipIf(!DB_TESTS)("M42 /v1/ai routes (HTTP, Postgres)", () => {
     });
 
     test("a kill-switch release request opens an approval of purpose kill_switch_release", async () => {
-      const engaged = await engage({ scope: "tenant", target_id: null });
+      const engaged = await engage({ scope: "tenant", target_id: DEV_COPROPERTY_A });
       expect(engaged.status).toBe(201);
       const res = await call("POST", `/v1/ai/kill-switch/${engaged.body.kill_switch.id}/release-requests`, adminA, {
         reason_code: "suspicious_activity",
