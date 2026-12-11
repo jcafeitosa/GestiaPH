@@ -331,6 +331,8 @@ export const env = {
 		join(tmpdir(), "gestiaph-email-outbox.jsonl"),
 	TEST_DATABASE_URL: process.env.TEST_DATABASE_URL?.trim() ?? "",
 	// Relay list connection (gestiaph_relay, list-only; see migration 0091). Optional: without it the relay cannot list.
+	// Header the trusted reverse proxy sets with the real client IP; used by Better Auth rate limiting.
+	AUTH_CLIENT_IP_HEADER: process.env.AUTH_CLIENT_IP_HEADER?.trim() || "x-forwarded-for",
 	RELAY_DATABASE_URL: process.env.RELAY_DATABASE_URL?.trim() ?? "",
 	TEST_RELAY_DATABASE_URL: process.env.TEST_RELAY_DATABASE_URL?.trim() ?? "",
 	GMAIL_USER: process.env.GMAIL_USER?.trim() ?? "",
