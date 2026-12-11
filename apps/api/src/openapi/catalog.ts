@@ -1,3 +1,9 @@
+import {
+  announcementCreateBodySchema,
+  announcementCreateResponseSchema,
+  announcementListResponseSchema,
+} from "@gestiaph/contracts/communications";
+import { ANNOUNCE_ROLES } from "../modules/communications/announcement-rules.ts";
 import { DOOR_UNLOCK_ROLE } from "../access/door-unlock-rules.ts";
 import { doorUnlockBodySchema, doorUnlockResponseSchema } from "@gestiaph/contracts/access";
 import { POLL_CLOSE_ROLES, POLL_MANAGE_ROLES, POLL_RESULTS_ROLES, POLL_VOTE_ROLES } from "../modules/polls/poll-rules.ts";
@@ -22,7 +28,6 @@ import {
   protectedResourceMetadataSchema,
   toolInvokeBodySchema,
   toolInvokeResponseSchema,
-  vendorBidResponseSchema,
   wompiCheckoutSignatureBodySchema,
   wompiCheckoutSignatureNotReadySchema,
   wompiMerchantConfigSchema,
@@ -32,7 +37,7 @@ import {
 import { obligationsListSchema, pqrsListSchema } from "@gestiaph/contracts/operations";
 import { councilDashboardSummarySchema } from "@gestiaph/contracts/council";
 import { approvalsListSchema, rendicionStatusSchema } from "@gestiaph/contracts/governance";
-import { commonAreasListSchema, reservationsListSchema } from "@gestiaph/contracts/reservations";
+import { commonAreasListSchema, reservationActionResponseSchema, reservationsListSchema } from "@gestiaph/contracts/reservations";
 import {
   intranetPostCreateBodySchema,
   intranetPostEnvelopeSchema,
@@ -40,7 +45,28 @@ import {
   intranetPostPatchBodySchema,
 } from "@gestiaph/contracts/intranet";
 import { workTasksListSchema } from "@gestiaph/contracts/workforce";
+import {
+  edgeAnnounceBodySchema,
+  edgeAnnouncedSchema,
+  edgeAnnounceStatusSchema,
+  edgePairingClaimBodySchema,
+  edgePairingClaimedSchema,
+} from "@gestiaph/contracts/edge";
 import { securityIncidentsListSchema } from "@gestiaph/contracts/security";
+import {
+  vendorBidSubmitBodySchema,
+  vendorBidSubmittedSchema,
+  vendorBidsListQuerySchema,
+  vendorInvitationPublicSchema,
+  vendorNoQuerySchema,
+  vendorInvitationCreateBodySchema,
+  vendorBidOpeningApprovalSchema,
+  vendorBidOpeningCountersignBodySchema,
+  vendorBidOpeningRequestBodySchema,
+  vendorBidOpenedSchema,
+  vendorBidsListSchema,
+  vendorInvitationIssuedSchema,
+} from "@gestiaph/contracts/procurement";
 import {
   nasApiKeyRotatedSchema,
   nasCreateBodySchema,
@@ -232,6 +258,18 @@ const INTRANET_READ_ROLES = [
   ...COUNCIL_SHELL_ROLES,
 ] as const;
 const ONCALL_READ_ROLES = [Role.ADMIN_PH, Role.PORTERIA, Role.STAFF, ...COUNCIL_SHELL_ROLES] as const;
+
+/** Header parameters of the M43 routes (documented in the spec, read by procurement/handlers.ts). */
+const VENDOR_TOKEN_PARAM = {
+  name: "X-Vendor-Token",
+  description: "Single-use invitation token from the vendor's link. The only credential of the public vendor routes.",
+  required: true,
+} as const;
+const IDEMPOTENCY_KEY_PARAM = {
+  name: "Idempotency-Key",
+  description: "Client key, 8 to 128 characters. Required on submit and on the opening request.",
+  required: true,
+} as const;
 
 export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   // Root and docs
@@ -439,6 +477,22 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   },
 
   // M17 encuestas y votación ligera
+  "GET /v1/communications/announcements": {
+    access: "tenant",
+    tag: "communications",
+    summary: "List announcements (managers also see unpublished rows)",
+    response: announcementListResponseSchema,
+  },
+  "POST /v1/communications/announcements": {
+    access: "tenant",
+    tag: "communications",
+    summary: "Publish an announcement (Idempotency-Key required; crisis is admin only)",
+    roles: ANNOUNCE_ROLES,
+    headers: [IDEMPOTENCY_KEY_PARAM],
+    body: announcementCreateBodySchema,
+    response: announcementCreateResponseSchema,
+    successStatus: 201,
+  },
   "POST /v1/access/doors/:id/unlock": {
     access: "tenant",
     tag: "access",
@@ -636,6 +690,13 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH, Role.DIRECTOR, Role.PORTERIA, Role.STAFF],
     response: reservationsListSchema,
   },
+  "GET /v1/reservations/mine": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "List the reservations of the units the resident holds",
+    roles: [...RESIDENT_ROLES],
+    response: reservationsListSchema,
+  },
   "POST /v1/reservations": {
     access: "tenant",
     tag: "reservations",
@@ -644,6 +705,27 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     body: reservationCreateBodySchema,
     response: reservationCreateResponseSchema,
     successStatus: 201,
+  },
+  "POST /v1/reservations/:id/approve": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Approve a pending common-area reservation",
+    roles: [Role.ADMIN_PH],
+    response: reservationActionResponseSchema,
+  },
+  "POST /v1/reservations/:id/reject": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Reject a pending common-area reservation",
+    roles: [Role.ADMIN_PH],
+    response: reservationActionResponseSchema,
+  },
+  "POST /v1/reservations/:id/cancel": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Cancel a reservation (admin, or the resident who holds the unit)",
+    roles: [Role.ADMIN_PH, Role.RESIDENTE, Role.COPROPIETARIO],
+    response: reservationActionResponseSchema,
   },
   "GET /v1/workforce/tasks": {
     access: "tenant",
@@ -674,6 +756,31 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH, Role.PORTERIA, Role.STAFF],
     body: securityIncidentCreateBodySchema,
     response: securityIncidentCreateResponseSchema,
+    successStatus: 201,
+  },
+
+  // Edge video security (M71): zero-touch pairing
+  "POST /v1/edge/announce": {
+    access: "public",
+    tag: "security",
+    summary: "Announce an edge appliance and receive a pairing code",
+    body: edgeAnnounceBodySchema,
+    response: edgeAnnouncedSchema,
+    successStatus: 201,
+  },
+  "GET /v1/edge/announce/status": {
+    access: "public",
+    tag: "security",
+    summary: "Poll the pairing status of an announced edge appliance",
+    response: edgeAnnounceStatusSchema,
+  },
+  "POST /v1/seguridad/video/pairing/claim": {
+    access: "tenant",
+    tag: "security",
+    summary: "Claim an edge appliance with its pairing code",
+    roles: [Role.ADMIN_PH, Role.PORTERIA],
+    body: edgePairingClaimBodySchema,
+    response: edgePairingClaimedSchema,
     successStatus: 201,
   },
 
@@ -924,6 +1031,11 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   },
 
   // Platform: sales
+  "POST /v1/public/pilot-leads": {
+    access: "public",
+    tag: "platform-sales",
+    summary: "Submit a pilot request from the public site (consent recorded, rate limited, CORS only for MARKETING_ORIGIN)",
+  },
   "POST /v1/platform/sales/leads": {
     access: "platform",
     tag: "platform-sales",
@@ -1093,14 +1205,60 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     successStatus: 201,
   },
 
-  // Procurement (public vendor bids)
-  "GET /v1/public/vendor-bids/:token": {
+  // Procurement (M43 vendor portal). The public token travels in the X-Vendor-Token header, never in the path (B3).
+  // Every M43 route declares its response; GET routes declare their query (strict and empty when it takes none) and
+  // POST routes declare their body. Header parameters document the credential and the Idempotency-Key.
+  "GET /v1/public/vendor-bids/lookup": {
     access: "public",
     tag: "procurement",
-    summary: "Read a vendor bid by its public token",
-    // No open bid is served yet: 501 is the only success-path answer; 404 and 410 are the error answers.
-    response: vendorBidResponseSchema,
-    successStatus: 501,
+    summary: "Read a vendor invitation by its token (X-Vendor-Token): scope and closing date",
+    query: vendorNoQuerySchema,
+    response: vendorInvitationPublicSchema,
+    headers: [VENDOR_TOKEN_PARAM],
+  },
+  "POST /v1/public/vendor-bids/submit": {
+    access: "public",
+    tag: "procurement",
+    summary: "Submit a sealed bid with the invitation token (X-Vendor-Token, Idempotency-Key); 409 once the link is used",
+    body: vendorBidSubmitBodySchema,
+    response: vendorBidSubmittedSchema,
+    successStatus: 201,
+    headers: [VENDOR_TOKEN_PARAM, IDEMPOTENCY_KEY_PARAM],
+  },
+  "POST /v1/vendor-invitations": {
+    access: "tenant",
+    tag: "procurement",
+    summary: "Issue a vendor invitation (admin_ph); the clear token is returned once",
+    roles: [Role.ADMIN_PH],
+    body: vendorInvitationCreateBodySchema,
+    response: vendorInvitationIssuedSchema,
+    successStatus: 201,
+  },
+  "POST /v1/vendor-bids/:id/opening": {
+    access: "tenant",
+    tag: "procurement",
+    summary: "Request the opening of a sealed bid (opener A, Idempotency-Key); pending for 24 h. 200 when replayed",
+    roles: [Role.PRESIDENTE_CONSEJO, Role.SECRETARIO_CONSEJO],
+    body: vendorBidOpeningRequestBodySchema,
+    response: vendorBidOpeningApprovalSchema,
+    successStatus: 201,
+    headers: [IDEMPOTENCY_KEY_PARAM],
+  },
+  "POST /v1/vendor-bids/:id/opening/countersign": {
+    access: "tenant",
+    tag: "procurement",
+    summary: "Countersign a pending opening in the countersigner's own session (opener B); opens the bid",
+    roles: [Role.PRESIDENTE_CONSEJO, Role.SECRETARIO_CONSEJO],
+    body: vendorBidOpeningCountersignBodySchema,
+    response: vendorBidOpenedSchema,
+  },
+  "GET /v1/vendor-bids": {
+    access: "tenant",
+    tag: "procurement",
+    summary: "List opened bids (status=opened, the default) or pending opening approvals (status=pending_opening)",
+    roles: [Role.ADMIN_PH, Role.PRESIDENTE_CONSEJO, Role.SECRETARIO_CONSEJO, Role.ACCOUNTANT, Role.REVISOR_FISCAL],
+    query: vendorBidsListQuerySchema,
+    response: vendorBidsListSchema,
   },
 
   // Better Auth

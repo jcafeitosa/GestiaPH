@@ -49,12 +49,16 @@ import {
   handleChangePqrsStatus,
   handleCreatePqrs,
   handleGetPqrs,
+  handleApproveReservation,
+  handleCancelReservation,
   handleCreateReservation,
+  handleRejectReservation,
   handleCreateSecurityIncident,
   handleListCommonAreas,
   handleListObligations,
   handleListParcels,
   handleListPqrs,
+  handleListMyReservations,
   handleListReservations,
   handleListSacTickets,
   handleListSecurityIncidents,
@@ -62,6 +66,18 @@ import {
   handleListWorkTasks,
   handlePatchWorkTask,
 } from "./modules/operations/handlers.ts";
+import {
+  handleCreateAnnouncement,
+  handleListAnnouncements,
+} from "./modules/communications/handlers.ts";
+import {
+  handleCountersignVendorBidOpening,
+  handleCreateVendorInvitation,
+  handleListVendorBids,
+  handlePublicVendorBidLookup,
+  handleRequestVendorBidOpening,
+  handleSubmitVendorBid,
+} from "./modules/procurement/handlers.ts";
 import {
   handleClosePoll,
   handleCreatePoll,
@@ -72,7 +88,7 @@ import {
   handlePublishPoll,
   handleVote,
 } from "./modules/polls/handlers.ts";
-import { handlePublicVendorBid } from "./modules/procurement/handlers.ts";
+import { redactText } from "./observability/redact.ts";
 import {
   handleAgentCard,
   handleAuthorizationServerMetadata,
@@ -88,6 +104,7 @@ import {
   handleListPlatformCoproperties,
   handleStartSupportSession,
 } from "./modules/platform/handlers.ts";
+import { PILOT_LEAD_PATH, handlePilotLead, pilotLeadPreflight, withPilotLeadCors } from "./modules/platform/pilot-lead.ts";
 import { handleComplianceSupportSessions } from "./modules/platform/compliance.ts";
 import {
   handleGetClient,
@@ -165,6 +182,7 @@ import {
 } from "./modules/wifi/handlers.ts";
 import { handlePortalBanner } from "./modules/wifi/portal-handlers.ts";
 import { handleRadiusAuthorize } from "./modules/wifi/radius-handlers.ts";
+import { handleClaimEdgePairing, handleEdgeAnnounce, handleEdgeAnnounceStatus } from "./edge/pairing-handlers.ts";
 import { handleCreateNasDevice, handleRotateNasApiKey, handleRotateRadiusSecret } from "./modules/wifi/nas-handlers.ts";
 
 const wompiConfig = getWompiConfig();
@@ -205,6 +223,7 @@ const ROUTE_LIST = {
     parcels: "GET /v1/parcels/pending",
     commonAreas: "GET /v1/common-areas",
     reservations: "GET|POST /v1/reservations",
+    reservationsMine: "GET /v1/reservations/mine",
     workforceTasks: "GET /v1/workforce/tasks",
     workforceTaskPatch: "PATCH /v1/workforce/tasks/:id",
     securityIncidents: "GET|POST /v1/security/incidents",
@@ -213,7 +232,13 @@ const ROUTE_LIST = {
     doorUnlock: "POST /v1/access/doors/:id/unlock (supervisor_seguridad; Idempotency-Key; no MQTT publish yet)",
   },
   procurement: {
-    vendorBid: "GET /v1/public/vendor-bids/:token",
+    vendorBidLookup: "GET /v1/public/vendor-bids/lookup (X-Vendor-Token)",
+    vendorBidSubmit: "POST /v1/public/vendor-bids/submit (X-Vendor-Token, Idempotency-Key)",
+    vendorInvitations: "POST /v1/vendor-invitations (admin_ph)",
+    vendorBidOpeningRequest: "POST /v1/vendor-bids/:id/opening (opener A, Idempotency-Key)",
+    vendorBidOpeningCountersign: "POST /v1/vendor-bids/:id/opening/countersign (opener B, own session)",
+    vendorBidsPendingOpening: "GET /v1/vendor-bids?status=pending_opening (consejo)",
+    vendorBidsOpened: "GET /v1/vendor-bids?status=opened",
   },
   payments: {
     wompiMerchant: "GET /v1/payments/wompi/merchant-config",
@@ -237,7 +262,25 @@ const ROUTE_LIST = {
 
 export function createApp() {
   const app = new Elysia({ name: "gestiaph-api" })
+    // Public pilot-lead form: the marketing origin may preflight and POST this one route, without credentials.
+    // Registered before the global CORS so its preflight is answered here.
+    .onRequest(({ request, set }) => {
+      if (request.method === "OPTIONS" && new URL(request.url).pathname === PILOT_LEAD_PATH) {
+        // The global CORS may already have staged Allow-Credentials; this route never takes credentials.
+        delete set.headers["access-control-allow-credentials"];
+        return pilotLeadPreflight(request);
+      }
+    })
     .use(cors({ origin: env.WEB_ORIGIN, credentials: true }))
+    // The global CORS adds Allow-Credentials to every response. The pilot-lead route never takes credentials.
+    .mapResponse({ as: "global" }, ({ request, response, set }) => {
+      if (new URL(request.url).pathname !== PILOT_LEAD_PATH) return;
+      delete set.headers["access-control-allow-credentials"];
+      if (response instanceof Response) {
+        response.headers.delete("access-control-allow-credentials");
+        return response;
+      }
+    })
     .use(openapi({ enabled: ROUTE_LIST_VISIBLE }))
     .use(authMacro)
     .onRequest(({ request }) => {
@@ -259,7 +302,11 @@ export function createApp() {
     })
     .onError({ as: "global" }, ({ code, error, request }) => {
       if (CLIENT_ERROR_CODES[code] === true) return;
-      console.error(`[api] ${request.method} ${new URL(request.url).pathname} failed:`, redactForLog(error));
+      // The pathname can carry a public vendor-portal token, so it goes through the redactor too.
+      console.error(
+        `[api] ${request.method} ${redactText(new URL(request.url).pathname)} failed:`,
+        redactForLog(error),
+      );
       return Response.json(
         { error: "internal", message: "Ocurrió un error interno. Intenta de nuevo más tarde." },
         { status: 500 },
@@ -337,6 +384,8 @@ export function createApp() {
     .patch("/v1/pqrs/:id/status", async ({ request, params }) =>
       handleChangePqrsStatus(request, params.id),
     )
+    .get("/v1/communications/announcements", async ({ request }) => runInRequestTx(() => handleListAnnouncements(request)))
+    .post("/v1/communications/announcements", async ({ request }) => runInRequestTx(() => handleCreateAnnouncement(request)))
     .get("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleListSpaceNodes(request)))
     .post("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleCreateSpaceNode(request)))
     .post("/v1/space-nodes/template", async ({ request }) => runInRequestTx(() => handleApplySpaceTemplate(request)))
@@ -374,8 +423,20 @@ export function createApp() {
     .get("/v1/reservations", async ({ request }) =>
       handleListReservations(request),
     )
+    .get("/v1/reservations/mine", async ({ request }) =>
+      handleListMyReservations(request),
+    )
     .post("/v1/reservations", async ({ request }) =>
       handleCreateReservation(request),
+    )
+    .post("/v1/reservations/:id/approve", async ({ request, params }) =>
+      handleApproveReservation(request, params.id),
+    )
+    .post("/v1/reservations/:id/reject", async ({ request, params }) =>
+      handleRejectReservation(request, params.id),
+    )
+    .post("/v1/reservations/:id/cancel", async ({ request, params }) =>
+      handleCancelReservation(request, params.id),
     )
     .get("/v1/workforce/tasks", async ({ request }) =>
       handleListWorkTasks(request),
@@ -409,6 +470,12 @@ export function createApp() {
     )
     .post("/v1/internal/radius/:coproperty_id/authorize", async ({ request, params }) =>
       runInRequestTx(() => handleRadiusAuthorize(request, params.coproperty_id)),
+    )
+    // Edge appliance pairing (ADR-031, M71 P2): announce and status are public by design, claim needs a tenant role.
+    .post("/v1/edge/announce", async ({ request }) => runInRequestTx(() => handleEdgeAnnounce(request)))
+    .get("/v1/edge/announce/status", async ({ request }) => runInRequestTx(() => handleEdgeAnnounceStatus(request)))
+    .post("/v1/seguridad/video/pairing/claim", async ({ request }) =>
+      runInRequestTx(() => handleClaimEdgePairing(request)),
     )
     .get("/v1/wifi/event-credentials", async ({ request }) => runInRequestTx(() => handleListEventCredentials(request)))
     .post("/v1/wifi/event-credentials/:id/regenerate", async ({ request, params }) =>
@@ -467,9 +534,19 @@ export function createApp() {
     .post("/v1/platform/support-sessions", async ({ request }) =>
       handleStartSupportSession(request),
     )
-    .get("/v1/public/vendor-bids/:token", ({ params }) =>
-      handlePublicVendorBid(params.token),
-    )
+    .post(PILOT_LEAD_PATH, async ({ request }) => withPilotLeadCors(request, await handlePilotLead(request)))
+    // Token in the X-Vendor-Token header, never in the path (B3). No route takes the token in the path; the old shapes
+    // are not routes (nginx answers them 404 as well).
+    // The public routes open no request transaction: the quota and the repository each take their own connection, and
+    // holding one while taking another starves the pool (see the M43 pool test). Tenant routes keep runInRequestTx.
+    .get("/v1/public/vendor-bids/lookup", ({ request }) => handlePublicVendorBidLookup(request))
+    .post("/v1/public/vendor-bids/submit", ({ request }) => handleSubmitVendorBid(request))
+    .post("/v1/vendor-invitations", ({ request }) => runInRequestTx(() => handleCreateVendorInvitation(request)))
+    .post("/v1/vendor-bids/:id/opening", ({ request, params }) =>
+      runInRequestTx(() => handleRequestVendorBidOpening(request, params.id)))
+    .post("/v1/vendor-bids/:id/opening/countersign", ({ request, params }) =>
+      runInRequestTx(() => handleCountersignVendorBidOpening(request, params.id)))
+    .get("/v1/vendor-bids", ({ request }) => runInRequestTx(() => handleListVendorBids(request)))
     .all("/api/auth/*", ({ request }) => authHandler(request))
     .get("/v1/me", ({ user }) => ({ id: user.id, email: user.email, name: user.name }), { auth: true })
     .get("/v1/payments/wompi/merchant-config", async () =>

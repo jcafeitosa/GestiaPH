@@ -8,7 +8,8 @@
 # is mounted read-only. It creates gestiaph_owner as a non-superuser table owner, so RLS is not bypassed (G-TENANT).
 # Init scripts only run on an empty data directory, as in compose.
 #
-# Secrets: gestiaph-db-secrets with keys POSTGRES_PASSWORD and POSTGRES_OWNER_PASSWORD (created out of band).
+# Secrets: gestiaph-db-secrets with keys POSTGRES_PASSWORD, POSTGRES_OWNER_PASSWORD and POSTGRES_API_PASSWORD (created out of band), and
+# POSTGRES_RELAY_PASSWORD (optional, the relay list login).
 apiVersion: v1
 kind: Service
 metadata:
@@ -80,6 +81,18 @@ spec:
                 secretKeyRef:
                   name: gestiaph-db-secrets
                   key: POSTGRES_OWNER_PASSWORD
+            # Optional: without this key the gestiaph_relay role stays NOLOGIN (migration 0091, relay list login).
+            - name: POSTGRES_RELAY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: gestiaph-db-secrets
+                  key: POSTGRES_RELAY_PASSWORD
+                  optional: true
+            - name: POSTGRES_API_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: gestiaph-db-secrets
+                  key: POSTGRES_API_PASSWORD
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

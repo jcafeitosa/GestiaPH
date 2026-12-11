@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ROUTE_CATALOG } from "./catalog.ts";
-import type { RouteAccess, RouteMeta } from "./types.ts";
+import type { RouteAccess, RouteHeader, RouteMeta } from "./types.ts";
 
 // Builds the committed OpenAPI 3.1 document. The output depends only on the route catalog and the routes the app
 // registers, never on the environment: callers run it under the test preload (see cli.ts).
@@ -152,6 +152,16 @@ function queryParameters(schema: z.ZodType): JsonObject[] {
     }));
 }
 
+function headerParameters(headers: readonly RouteHeader[]): JsonObject[] {
+  return headers.map((header) => ({
+    name: header.name,
+    in: "header",
+    required: header.required,
+    description: header.description,
+    schema: { type: "string" },
+  }));
+}
+
 function pathParamsFromPath(path: string): JsonObject[] {
   return path
     .split("/")
@@ -189,7 +199,11 @@ function buildOperation(meta: RouteMeta, operationId: string, pathParams: JsonOb
   }
   responses["500"] = errorResponse("500");
 
-  const parameters = [...pathParams, ...(meta.query ? queryParameters(meta.query) : [])];
+  const parameters = [
+    ...pathParams,
+    ...(meta.query ? queryParameters(meta.query) : []),
+    ...headerParameters(meta.headers ?? []),
+  ];
   const operation: JsonObject = {
     operationId,
     summary: meta.summary,
