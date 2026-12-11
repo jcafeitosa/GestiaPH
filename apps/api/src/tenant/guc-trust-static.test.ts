@@ -12,6 +12,8 @@ const SRC = join(import.meta.dir, "..");
 // no longer matches, so this list cannot go stale.
 const ALLOWED: Record<string, string> = {
   "tenant/rls.ts": "tenant middleware: the only production setter of app.user_id, app.coproperty_id, app.management_company_id",
+  "modules/procurement/vendor-bid-drizzle-repository.ts":
+    "M43 countersign: sets app.user_id to the session user for the opener lock and the countersign call (tenant scope only, never proof; CISO 2026-12-11).",
   "tenant/owner-write.ts":
     "owner-only root inserts (migration 0084). Runs with the owner role, never with gestiaph_app. Replaced by B' (ADR-036 stage 2).",
   "tenant/cross-tenant-probe.ts": "test harness for the cross-tenant probes. Not on the request path.",

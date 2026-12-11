@@ -419,7 +419,42 @@
       "idx": 92,
       "version": "7",
       "when": 1798003000000,
-      "tag": "0092_pilot_consent_v2",
+      "tag": "0092_vendor_portal",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798003100000,
+      "tag": "0093_approval_consumption",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1798003200000,
+      "tag": "0094_m6_announcements",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798003300000,
+      "tag": "0095_platform_tenant_shell",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1798003400000,
+      "tag": "0096_platform_tenant_audit_no_truncate",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1798003500000,
+      "tag": "0097_pilot_consent_v2",
       "breakpoints": true
     }
   ]

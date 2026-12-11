@@ -15,6 +15,8 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import {
   accessAuditLog,
+  announcement,
+  processedEvent,
   approval,
   approvalVote,
   coefficientValues,
@@ -212,6 +214,39 @@ const PROBES: Probe[] = [
     },
   },
   {
+    table: "approval_consumption",
+    parents: async (tx, co, scope) => {
+      const id = `cross-appr-${randomUUID().slice(0, 8)}`;
+      await tx.insert(approval).values({
+        id,
+        copropertyId: co,
+        title: "cross consumption",
+        quorum: "double",
+        votesRequired: 1,
+        moduleRef: "M36",
+        status: "approved",
+        subjectType: "document_asset",
+        subjectId: id,
+      });
+      setParent(scope, "approval", co, id);
+    },
+    seedManagementCompany: () => DEV_MC,
+    insert: async (tx, co, ctx) => {
+      const consumer = `cross-consumer-${randomUUID()}`;
+      const approvalId = parentOf(ctx.scope, "approval", co);
+      await tx.execute(sql`
+        insert into approval_consumption (coproperty_id, approval_id, subject_type, subject_id, consumed_by)
+        values (${co}::uuid, ${approvalId}, 'document_asset', ${approvalId}, ${consumer})`);
+      return sql`consumed_by = ${consumer}`;
+    },
+    mutate: sql`consumed_by = 'pwned'`,
+    cleanup: async (tx) => {
+      // Only the consumption rows: the approval itself is deleted by the approval_vote probe, which runs after this one
+      // and first removes the votes that reference it (approval_vote_approval_fk).
+      await tx.execute(sql`delete from approval_consumption where approval_id like 'cross-appr-%'`);
+    },
+  },
+  {
     table: "approval_vote",
     parents: async (tx, co, scope) => {
       const id = `cross-appr-${randomUUID().slice(0, 8)}`;
@@ -255,6 +290,43 @@ const PROBES: Probe[] = [
     mutate: sql`ip_address = '0.0.0.0'`,
     // No cleanup: the table is append-only, so its rows stay in the test database.
   },
+  {
+    table: "announcement",
+    parents: async () => {},
+    seedManagementCompany: () => DEV_MC,
+    insert: async (tx, co) => {
+      const key = `cross-ann-${randomUUID()}`;
+      await tx.insert(announcement).values({
+        copropertyId: co,
+        layer: "informativo",
+        title: "cross",
+        body: "cross",
+        audience: sql`${JSON.stringify({ kind: "conjunto" })}::text::jsonb`,
+        createdBy: `cross-${randomUUID()}`,
+        idempotencyKey: key,
+        requestFingerprint: key,
+      });
+      return sql`idempotency_key = ${key}`;
+    },
+    mutate: sql`title = 'pwned'`,
+    cleanup: async (tx) => {
+      await tx.execute(sql`delete from announcement where title = 'cross'`);
+    },
+  },
+  {
+    table: "processed_event",
+    parents: async () => {},
+    seedManagementCompany: () => DEV_MC,
+    insert: async (tx, co) => {
+      const consumer = `cross-consumer-${randomUUID()}`;
+      await tx.insert(processedEvent).values({ consumer, eventId: randomUUID(), copropertyId: co });
+      return sql`consumer = ${consumer}`;
+    },
+    mutate: sql`consumer = 'pwned'`,
+    cleanup: async (tx) => {
+      await tx.execute(sql`delete from processed_event where consumer like 'cross-consumer-%'`);
+    },
+  },
 ];
 
 /**
@@ -281,6 +353,12 @@ const SEEDED_TABLES = [
  * empty table, so each entry says why it is not seeded here. An entry needs a non-empty reason.
  */
 const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
+  bid_opening_index: "not seeded here. Owner-only by policy (current_user), no app grant; checked in vendor-bid-integrity.test.ts and vendor-bid-integrity-catalog.test.ts (M43 integrity index).",
+  vendor_bid_integrity_alerts: "not seeded here. Written by the integrity job in the owner scope; checked in vendor-bid-integrity.test.ts (M43 alerts), no app grant.",
+  bid_opening_approvals: "not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 bid openings), not verified here.",
+  bid_openings: "not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 bid openings), not verified here.",
+  vendor_bids: "not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 sealed bids), not verified here.",
+  vendor_invitations: "not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 invitations), not verified here.",
   platform_support_session: "covered by platform-support-session-ab.test.ts: a rollback-only transaction, because the table is append-only and the harness cannot clean up after itself.",
 };
 
@@ -444,11 +522,14 @@ describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves te
   // Data-driven probes: one describe per table, seeded and cleaned up by defineProbeSuite for these probes only.
   defineProbeSuite(PROBES, {
     tables: [
+      "announcement",
+      "processed_event",
       "push_subscription",
       "coproperty_management",
       "edge_event",
       "coefficient_value",
       "approval_vote",
+      "approval_consumption",
       "access_audit_log",
     ],
   });
