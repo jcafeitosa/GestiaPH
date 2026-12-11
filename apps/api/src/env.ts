@@ -178,6 +178,10 @@ export const env = {
   get GESTIAPH_VERSION() {
     return process.env.GESTIAPH_VERSION ?? "0.1.0";
   },
+  /** Bearer token for GET /metrics. Unset means the endpoint answers 404 (no metrics exposed). */
+  get METRICS_TOKEN(): string | undefined {
+    return optional("METRICS_TOKEN");
+  },
   get SEED_DEV_PASSWORD(): string | undefined {
     return process.env.SEED_DEV_PASSWORD;
   },

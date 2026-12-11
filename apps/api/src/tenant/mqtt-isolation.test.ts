@@ -12,8 +12,10 @@
 // hand-encodes an MQTT 3.1.1 CONNECT (no client dependency) and checks the CONNACK: an anonymous CONNECT must get
 // return code 5 (not authorized), and a bad username/password must not get 0 (accepted).
 //
-// Not covered here: cross-tenant ACL enforcement against a live broker. That needs credentials provisioned for two
-// coproperties, which this suite does not have.
+// Part A also checks the role grants of the generator (device / agent, see provision-agent.sh): a device cannot publish
+// on command/, an agent cannot publish on event/ or health/, and no grant reaches outside gestiaph/<its coproperty>/.
+//
+// Not covered here: cross-tenant ACL enforcement against a live broker. That is mqtt-cross-tenant.test.ts (Part B there).
 
 import { describe, expect, it, test } from "bun:test";
 import { randomUUID } from "node:crypto";
@@ -75,37 +77,37 @@ describe("mosquitto.conf (static)", () => {
   });
 });
 
+/**
+ * Runs the real generator inside a fresh temp directory. A fake `docker` on PATH makes the
+ * passwd step a no-op, so only the ACL-writing logic is exercised.
+ */
+function sandbox(): { dir: string; binDir: string } {
+  const dir = mkdtempSync(join(tmpdir(), "mqtt-acl-test-"));
+  const binDir = join(dir, "bin");
+  mkdirSync(binDir);
+  writeFileSync(join(binDir, "docker"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  copyFileSync(provisionScriptPath, join(dir, "provision-agent.sh"));
+  return { dir, binDir };
+}
+
+function provision(
+  box: { dir: string; binDir: string },
+  args: string[],
+): { exitCode: number | null; stderr: string } {
+  const result = Bun.spawnSync(["bash", join(box.dir, "provision-agent.sh"), ...args], {
+    env: { ...process.env, PATH: `${box.binDir}:${process.env.PATH ?? ""}` },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  // stdout carries the generated password (printed once by design); it is deliberately not captured here.
+  return { exitCode: result.exitCode, stderr: result.stderr.toString() };
+}
+
+function readAcl(box: { dir: string }): string {
+  return readFileSync(join(box.dir, "secrets", "acl"), "utf8");
+}
+
 describe("ACL generator (infra/mqtt/provision-agent.sh)", () => {
-  /**
-   * Runs the real generator inside a fresh temp directory. A fake `docker` on PATH makes the
-   * passwd step a no-op, so only the ACL-writing logic is exercised.
-   */
-  function sandbox(): { dir: string; binDir: string } {
-    const dir = mkdtempSync(join(tmpdir(), "mqtt-acl-test-"));
-    const binDir = join(dir, "bin");
-    mkdirSync(binDir);
-    writeFileSync(join(binDir, "docker"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
-    copyFileSync(provisionScriptPath, join(dir, "provision-agent.sh"));
-    return { dir, binDir };
-  }
-
-  function provision(
-    box: { dir: string; binDir: string },
-    args: string[],
-  ): { exitCode: number | null; stderr: string } {
-    const result = Bun.spawnSync(["bash", join(box.dir, "provision-agent.sh"), ...args], {
-      env: { ...process.env, PATH: `${box.binDir}:${process.env.PATH ?? ""}` },
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    // stdout carries the generated password (printed once by design); it is deliberately not captured here.
-    return { exitCode: result.exitCode, stderr: result.stderr.toString() };
-  }
-
-  function readAcl(box: { dir: string }): string {
-    return readFileSync(join(box.dir, "secrets", "acl"), "utf8");
-  }
-
   it("is gitignored, so the generated ACL never reaches the repo", () => {
     const lines = readFileSync(gitignorePath, "utf8").split("\n").map((l) => l.trim());
     expect(lines).toContain("infra/mqtt/secrets/");
@@ -167,6 +169,164 @@ describe("ACL generator (infra/mqtt/provision-agent.sh)", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Part A (continued): role grants of the generator, checked on its output only
+// ---------------------------------------------------------------------------
+
+type Mode = "read" | "write" | "readwrite";
+type Grant = { mode: Mode; topic: string };
+type AclUser = { user: string; grants: Grant[] };
+
+/**
+ * Parses an ACL file as mosquitto reads it. Only `user <name>` blocks and `topic <mode> gestiaph/<uuid>/<filter>`
+ * lines are allowed. Anything else (pattern, bare topic, root wildcard, other prefix) fails the test.
+ */
+function parseAcl(acl: string): AclUser[] {
+  const users: AclUser[] = [];
+  let current: AclUser | undefined;
+  for (const raw of acl.split("\n")) {
+    const line = raw.trim();
+    if (line === "" || line.startsWith("#")) continue;
+    const userMatch = /^user ([A-Za-z0-9._-]{1,64})$/.exec(line);
+    if (userMatch) {
+      current = { user: userMatch[1] ?? "", grants: [] };
+      users.push(current);
+      continue;
+    }
+    const topicMatch = /^topic (read|write|readwrite) (\S+)$/.exec(line);
+    expect(topicMatch, `unexpected ACL line: ${line}`).not.toBeNull();
+    expect(current, "topic line outside a user block").toBeDefined();
+    const topic = topicMatch?.[2] ?? "";
+    expect(/^gestiaph\/[0-9a-f-]{36}\/\S+$/.test(topic), `grant outside a tenant prefix: ${topic}`).toBe(true);
+    expect(topic.includes("+"), `single-level wildcard in grant: ${topic}`).toBe(false);
+    current?.grants.push({ mode: (topicMatch?.[1] ?? "read") as Mode, topic });
+  }
+  return users;
+}
+
+/** MQTT matching for the filters this generator writes: `prefix/#` covers everything below prefix. */
+function covers(filter: string, topic: string): boolean {
+  if (filter.endsWith("/#")) return topic.startsWith(filter.slice(0, -1));
+  return filter === topic;
+}
+
+function canPublish(user: AclUser | undefined, topic: string): boolean {
+  return (user?.grants ?? []).some((g) => g.mode !== "read" && covers(g.topic, topic));
+}
+
+function canSubscribe(user: AclUser | undefined, topic: string): boolean {
+  return (user?.grants ?? []).some((g) => g.mode !== "write" && covers(g.topic, topic));
+}
+
+describe("ACL roles (static, generator output)", () => {
+  const P = `gestiaph/${COPROPERTY_A}`;
+
+  /** One sandbox holds a device, an agent and a tenant B device, so cross-tenant checks use the same ACL file. */
+  function roleAcl(): string {
+    const box = sandbox();
+    expect(provision(box, ["device-a", COPROPERTY_A, "device"]).exitCode).toBe(0);
+    expect(provision(box, ["agent-a", COPROPERTY_A, "agent"]).exitCode).toBe(0);
+    expect(provision(box, ["device-b", COPROPERTY_B, "device"]).exitCode).toBe(0);
+    return readAcl(box);
+  }
+
+  test("device grants are exactly: read command/#, write event/#, write health/#", () => {
+    const users = parseAcl(roleAcl());
+    const device = users.find((u) => u.user === "device-a");
+    expect(device?.grants).toEqual([
+      { mode: "read", topic: `${P}/command/#` },
+      { mode: "write", topic: `${P}/event/#` },
+      { mode: "write", topic: `${P}/health/#` },
+    ]);
+  });
+
+  test("agent grants are exactly: write command/#, read event/#, read health/#", () => {
+    const users = parseAcl(roleAcl());
+    const agent = users.find((u) => u.user === "agent-a");
+    expect(agent?.grants).toEqual([
+      { mode: "write", topic: `${P}/command/#` },
+      { mode: "read", topic: `${P}/event/#` },
+      { mode: "read", topic: `${P}/health/#` },
+    ]);
+  });
+
+  test("a device cannot publish on command/", () => {
+    const users = parseAcl(roleAcl());
+    const device = users.find((u) => u.user === "device-a");
+    expect(canPublish(device, `${P}/command/door-1`)).toBe(false);
+    expect(canPublish(device, `${P}/command/#`)).toBe(false);
+    // The grants it does have still work.
+    expect(canPublish(device, `${P}/event/door-1`)).toBe(true);
+    expect(canPublish(device, `${P}/health/device-1`)).toBe(true);
+    expect(canSubscribe(device, `${P}/command/door-1`)).toBe(true);
+  });
+
+  test("a device cannot read event/ or health/ (no subscribe on the other side of its own traffic)", () => {
+    const users = parseAcl(roleAcl());
+    const device = users.find((u) => u.user === "device-a");
+    expect(canSubscribe(device, `${P}/event/door-1`)).toBe(false);
+    expect(canSubscribe(device, `${P}/health/device-1`)).toBe(false);
+  });
+
+  test("an agent cannot publish on event/ or health/", () => {
+    const users = parseAcl(roleAcl());
+    const agent = users.find((u) => u.user === "agent-a");
+    expect(canPublish(agent, `${P}/event/door-1`)).toBe(false);
+    expect(canPublish(agent, `${P}/health/device-1`)).toBe(false);
+    expect(canPublish(agent, `${P}/command/door-1`)).toBe(true);
+    expect(canSubscribe(agent, `${P}/event/door-1`)).toBe(true);
+    expect(canSubscribe(agent, `${P}/health/device-1`)).toBe(true);
+  });
+
+  test("no role is granted a wildcard, a readwrite on the whole prefix, or a topic outside its coproperty", () => {
+    const users = parseAcl(roleAcl());
+    for (const user of users) {
+      for (const grant of user.grants) {
+        expect(grant.topic, `${user.user} has a root or bare wildcard`).not.toMatch(/^(#|\+|gestiaph\/#|gestiaph\/\+)/);
+        expect(grant.topic, `${user.user} has a readwrite on the whole prefix`).not.toMatch(/^gestiaph\/[0-9a-f-]{36}\/#$/);
+        const own = /^gestiaph\/([0-9a-f-]{36})\//.exec(grant.topic)?.[1];
+        const tenantOfUser = /^gestiaph\/([0-9a-f-]{36})\//.exec(user.grants[0]?.topic ?? "")?.[1];
+        expect(own, `${user.user} grant without a tenant prefix`).toBe(tenantOfUser);
+      }
+    }
+    const device = users.find((u) => u.user === "device-a");
+    const agent = users.find((u) => u.user === "agent-a");
+    expect(device?.grants.some((g) => g.mode === "readwrite")).toBe(false);
+    expect(agent?.grants.some((g) => g.mode === "readwrite")).toBe(false);
+  });
+
+  test("a device of coproperty B cannot publish or subscribe in coproperty A", () => {
+    const deviceB = parseAcl(roleAcl()).find((u) => u.user === "device-b");
+    expect(deviceB?.grants.every((g) => g.topic.startsWith(`gestiaph/${COPROPERTY_B}/`))).toBe(true);
+    // deviceB's grants are scoped to B; checked against A's topics they never match.
+    expect(canPublish(deviceB, `gestiaph/${COPROPERTY_A}/event/door-1`)).toBe(false);
+    expect(canSubscribe(deviceB, `gestiaph/${COPROPERTY_A}/command/door-1`)).toBe(false);
+  });
+
+  test("the default (no role) keeps the current readwrite grant on the tenant prefix", () => {
+    const box = sandbox();
+    expect(provision(box, ["legacy-a", COPROPERTY_A]).exitCode).toBe(0);
+    const users = parseAcl(readAcl(box));
+    expect(users).toEqual([{ user: "legacy-a", grants: [{ mode: "readwrite", topic: `${P}/#` }] }]);
+  });
+
+  test("an unknown role is refused and writes no ACL", () => {
+    for (const bad of ["admin", "#", "", "device ", "Device"]) {
+      const box = sandbox();
+      expect(provision(box, ["agent-x", COPROPERTY_A, bad]).exitCode, `role ${JSON.stringify(bad)} was accepted`).toBe(2);
+      expect(existsSync(join(box.dir, "secrets", "acl"))).toBe(false);
+    }
+  });
+
+  test("a role argument does not bypass the agent name rule or the re-provision check", () => {
+    const box = sandbox();
+    expect(provision(box, ["a/b", COPROPERTY_A, "device"]).exitCode).toBe(2);
+    expect(provision(box, ["device-x", COPROPERTY_A, "device"]).exitCode).toBe(0);
+    expect(provision(box, ["device-x", COPROPERTY_B, "agent"]).exitCode).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Part B: live broker (skipped unless MQTT_TEST_HOST and MQTT_TEST_PORT are set)
 // Part B: live TLS broker (skipped unless MQTT_TEST_HOST is set)
 // ---------------------------------------------------------------------------
 

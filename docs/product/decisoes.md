@@ -43,6 +43,10 @@ Este arquivo é o registro único das decisões `D-n` das specs de módulos. Ele
 
 Os totais conferem: 562 linhas, 400 `decidida`, 76/26/19/41 nas classes pendentes.
 
+## Resoluções provisórias de 2026-12-11 [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]
+
+Julio pediu para destravar o que estava parado por questão legal. As 101 linhas pendente-asesor, pendente-contador e pendente-externo foram triadas em `docs/programa/resolucoes-juridicas-destravadas-2026-12-11.md`, com norma, artigo, URL e confiança. Correções ao registro: Decreto 398/2020 não é base de propiedad horizontal (COVID); Ley 2300 horário é o art. 3; Ley 675 art. 35 é o fondo de imprevistos, art. 46 é o 70 %, e art. 59 limita as multas. O que segue aberto: juízo contábil do contador ou CFO, contratos, laboratórios, e M52 D-37 (responsabilidade civil de agente, exige parecer externo).
+
 ## Pendentes por módulo (classe `pendente-ceo-sem-evidencia`: precisa de decisão do CEO)
 
 | Módulo | D-n |
