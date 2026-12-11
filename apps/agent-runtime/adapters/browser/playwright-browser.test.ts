@@ -9,6 +9,7 @@ import {
   type DriverPage,
   type DriverResponse,
   type DriverRoute,
+  type DriverWebSocket,
   type HostResolver,
   type LaunchOptions,
   PREINSTALLED_CHROMIUM_PATH,
@@ -76,8 +77,13 @@ class FakeLocator implements DriverLocator {
 class FakePage implements DriverPage {
   private currentUrl = "about:blank";
   readonly locators: FakeLocator[] = [];
+  closed = false;
 
   constructor(private readonly context: FakeContext) {}
+
+  async close(): Promise<void> {
+    this.closed = true;
+  }
 
   url(): string {
     return this.currentUrl;
@@ -121,10 +127,33 @@ class FakePage implements DriverPage {
   }
 }
 
+class FakeWebSocket implements DriverWebSocket {
+  connected = false;
+  closedWith: { code?: number; reason?: string } | null = null;
+
+  constructor(private readonly socketUrl: string) {}
+
+  url(): string {
+    return this.socketUrl;
+  }
+
+  async close(options?: { code?: number; reason?: string }): Promise<void> {
+    this.closedWith = options ?? {};
+  }
+
+  connectToServer(): void {
+    this.connected = true;
+  }
+}
+
+type WebSocketHandler = (ws: DriverWebSocket) => Promise<void>;
+
 class FakeContext implements DriverContext {
   closed = false;
   readonly routes: Array<{ pattern: string; handler: RouteHandler }> = [];
+  readonly webSocketRoutes: Array<{ pattern: string; handler: WebSocketHandler }> = [];
   readonly pages: FakePage[] = [];
+  private readonly pageListeners: Array<(page: DriverPage) => void> = [];
 
   constructor(readonly driver: FakeDriver) {}
 
@@ -136,6 +165,29 @@ class FakeContext implements DriverContext {
 
   async route(pattern: string, handler: RouteHandler): Promise<void> {
     this.routes.push({ pattern, handler });
+  }
+
+  async routeWebSocket(pattern: string, handler: WebSocketHandler): Promise<void> {
+    this.webSocketRoutes.push({ pattern, handler });
+  }
+
+  on(_event: "page", listener: (page: DriverPage) => void): void {
+    this.pageListeners.push(listener);
+  }
+
+  /** Simulates a popup opened by a page in this context (window.open, target=_blank). */
+  openPopup(): FakePage {
+    const popup = new FakePage(this);
+    this.pages.push(popup);
+    for (const listener of this.pageListeners) listener(popup);
+    return popup;
+  }
+
+  /** Simulates a page opening a WebSocket. Returns the socket after the guard has decided. */
+  async openWebSocket(url: string): Promise<FakeWebSocket> {
+    const ws = new FakeWebSocket(url);
+    for (const route of this.webSocketRoutes) await route.handler(ws);
+    return ws;
   }
 
   async close(): Promise<void> {
@@ -180,11 +232,11 @@ class FakeContext implements DriverContext {
 
 class FakeBrowser implements DriverBrowser {
   closed = false;
-  readonly contextOptions: Array<{ acceptDownloads: boolean }> = [];
+  readonly contextOptions: Array<{ acceptDownloads: boolean; serviceWorkers: "block" }> = [];
 
   constructor(private readonly driver: FakeDriver) {}
 
-  async newContext(options: { acceptDownloads: boolean }): Promise<DriverContext> {
+  async newContext(options: { acceptDownloads: boolean; serviceWorkers: "block" }): Promise<DriverContext> {
     this.contextOptions.push(options);
     const context = new FakeContext(this.driver);
     this.driver.contexts.push(context);
@@ -423,13 +475,14 @@ describe("PlaywrightBrowserPort: selectors", () => {
 });
 
 describe("PlaywrightBrowserPort: browser configuration", () => {
-  test("every context disables downloads", async () => {
+  test("every context disables downloads and blocks service workers", async () => {
     const driver = new FakeDriver();
     const port = makePort(driver);
     await port.openTab();
     await port.openTab();
 
-    expect(driver.browsers[0].contextOptions).toEqual([{ acceptDownloads: false }, { acceptDownloads: false }]);
+    const expected = { acceptDownloads: false, serviceWorkers: "block" };
+    expect(driver.browsers[0].contextOptions).toEqual([expected, expected]);
   });
 
   test("no --no-sandbox by default, even when the preinstalled path exists", async () => {
@@ -605,4 +658,102 @@ describe("PlaywrightBrowserPort: --no-sandbox in production", () => {
     await expect(port.openTab()).resolves.toBeString();
     expect(driver.launches[0].args).toEqual([]);
   });
+});
+
+describe("PlaywrightBrowserPort: WebSockets", () => {
+  test("connects a WebSocket to an allow-listed public host", async () => {
+    const driver = new FakeDriver();
+    const port = makePort(driver);
+    await port.openTab();
+
+    const ws = await driver.contexts[0].openWebSocket("wss://example.com/feed");
+    expect(ws.connected).toBe(true);
+    expect(ws.closedWith).toBeNull();
+  });
+
+  test.each([
+    "ws://127.0.0.1:9000/",
+    "wss://[::1]/",
+    "ws://169.254.169.254/latest",
+    "wss://evil.net/feed",
+    "ws://localhost:8080/",
+  ])("closes a WebSocket to %s without connecting", async (url) => {
+    const driver = new FakeDriver();
+    const port = makePort(driver);
+    await port.openTab();
+
+    const ws = await driver.contexts[0].openWebSocket(url);
+    expect(ws.connected).toBe(false);
+    expect(ws.closedWith?.code).toBe(1008);
+  });
+
+  test("closes a WebSocket whose host resolves to a private address", async () => {
+    const driver = new FakeDriver();
+    const port = makePort(driver, { hostResolver: scriptedResolver(["10.0.0.4"]) });
+    await port.openTab();
+
+    const ws = await driver.contexts[0].openWebSocket("wss://example.com/feed");
+    expect(ws.connected).toBe(false);
+  });
+});
+
+describe("PlaywrightBrowserPort: popups", () => {
+  test("a popup is closed and does not exceed maxTabs", async () => {
+    const driver = new FakeDriver();
+    const port = makePort(driver, { limits: { maxTabs: 1 } });
+    const tabId = await port.openTab("https://example.com/");
+
+    const popup = driver.contexts[0].openPopup();
+    await Promise.resolve();
+    expect(popup.closed).toBe(true);
+    expect(driver.contexts[0].pages[0].closed).toBe(false);
+
+    await expect(port.openTab()).rejects.toBeInstanceOf(BrowserLimitError);
+    expect((await port.readPage(tabId)).url).toBe("https://example.com/");
+  });
+
+  test("popups from every tab are closed, and the main page of each tab stays open", async () => {
+    const driver = new FakeDriver();
+    const port = makePort(driver, { limits: { maxTabs: 2 } });
+    await port.openTab();
+    await port.openTab();
+
+    const popups = driver.contexts.map((context) => context.openPopup());
+    await Promise.resolve();
+    expect(popups.every((popup) => popup.closed)).toBe(true);
+    expect(driver.contexts.every((context) => !context.pages[0].closed)).toBe(true);
+  });
+});
+
+describe("PlaywrightBrowserPort: Playwright pseudo-classes and quoted selectors", () => {
+  test.each([
+    "button:right-of(#a)",
+    "input:left-of(label)",
+    "li:above(#x)",
+    "li:below(#x)",
+    "div:near(#x)",
+    "button:visible",
+    "p:has-text('x')",
+    "p:text-is('x')",
+    "p:text-matches('x')",
+    "li:nth-match(a, 2)",
+    "div:light(a)",
+    ":internal:role=button",
+  ])("rejects the Playwright pseudo-class or engine in %s", async (selector) => {
+    const driver = new FakeDriver();
+    const port = makePort(driver);
+    const tabId = await port.openTab();
+    await expect(port.click(tabId, selector)).rejects.toBeInstanceOf(InvalidSelectorError);
+    expect(driver.contexts[0].pages[0].locators).toHaveLength(0);
+  });
+
+  test.each(["'#login'", "\"#login\"", "`#login`", "div text=Log", "div >> .a", "#a internal:text=x", "xpath=//a"])(
+    "rejects engine or quoted syntax in %s",
+    async (selector) => {
+      const driver = new FakeDriver();
+      const port = makePort(driver);
+      const tabId = await port.openTab();
+      await expect(port.click(tabId, selector)).rejects.toBeInstanceOf(InvalidSelectorError);
+    },
+  );
 });

@@ -59,7 +59,14 @@ export interface DriverResponse {
   serverAddr(): Promise<{ ipAddress: string; port: number } | null>;
 }
 
+export interface DriverWebSocket {
+  url(): string;
+  close(options?: { code?: number; reason?: string }): Promise<void>;
+  connectToServer(): unknown;
+}
+
 export interface DriverPage {
+  close(): Promise<void>;
   url(): string;
   title(): Promise<string>;
   goto(url: string, options: { timeout: number }): Promise<DriverResponse | null>;
@@ -70,11 +77,13 @@ export interface DriverPage {
 export interface DriverContext {
   newPage(): Promise<DriverPage>;
   route(pattern: string, handler: (route: DriverRoute) => Promise<void>): Promise<void>;
+  routeWebSocket(pattern: string, handler: (ws: DriverWebSocket) => Promise<void>): Promise<void>;
+  on(event: "page", listener: (page: DriverPage) => void): void;
   close(): Promise<void>;
 }
 
 export interface DriverBrowser {
-  newContext(options: { acceptDownloads: boolean }): Promise<DriverContext>;
+  newContext(options: { acceptDownloads: boolean; serviceWorkers: "block" }): Promise<DriverContext>;
   close(): Promise<void>;
 }
 
@@ -162,9 +171,17 @@ interface TabRecord {
  * with the tab.
  *
  * Navigation guard: every request made by a page, including redirect hops,
- * subresources and page-initiated navigations (links, scripts, window.open),
- * goes through a context-wide route that aborts disallowed URLs. The URL of each
- * navigation is also checked before `goto` and after it returns.
+ * subresources and page-initiated navigations (links, scripts), goes through a
+ * context-wide route that aborts disallowed URLs. The URL of each navigation is
+ * also checked before `goto` and after it returns.
+ *
+ * Coverage limits of context.route (Playwright 1.66 docs):
+ * - It does not intercept requests made by service workers. Service workers are
+ *   blocked with `serviceWorkers: "block"` on every context.
+ * - It does not cover WebSockets. They are routed with `routeWebSocket`, which
+ *   applies only to sockets created after the call. Each tab has a new context,
+ *   so no socket exists before the route is registered.
+ * - Popups are closed on creation, so they do not add tabs.
  */
 export class PlaywrightBrowserPort implements BrowserPort {
   private browser: DriverBrowser | null = null;
@@ -265,10 +282,17 @@ export class PlaywrightBrowserPort implements BrowserPort {
   /** Creates a context with the guard and downloads disabled, then a page in it. Closes the context on failure. */
   private async createTab(): Promise<TabId> {
     const browser = await this.ensureBrowser();
-    const context = await browser.newContext({ acceptDownloads: false });
+    // Service workers are blocked because context.route does not intercept their requests.
+    const context = await browser.newContext({ acceptDownloads: false, serviceWorkers: "block" });
     try {
       await context.route("**/*", (route) => this.guardRequest(route));
+      // Covers only sockets created after this call; the context is new, so none exist yet.
+      await context.routeWebSocket("**/*", (ws) => this.guardWebSocket(ws));
       const page = await context.newPage();
+      // Popups are closed on creation, so they never add tabs beyond maxTabs.
+      context.on("page", (popup) => {
+        if (popup !== page) void popup.close().catch(() => undefined);
+      });
       const tabId = `tab-${this.nextId++}`;
       this.tabs.set(tabId, { context, page, navigations: 0 });
       return tabId;
@@ -322,6 +346,28 @@ export class PlaywrightBrowserPort implements BrowserPort {
     if (server === null) throw new DisallowedAddressError("(unknown)", "connected address not reported");
     if (isNonPublicHost(server.ipAddress)) {
       throw new DisallowedAddressError("(connected)", `non-public address ${server.ipAddress}`);
+    }
+  }
+
+  /**
+   * Routes a WebSocket opened by a page. A socket is connected to the server
+   * only when its URL passes the same checks as a navigation; otherwise it is
+   * closed. Limit: the connected-address check (Response.serverAddr) covers the
+   * main document only, so a WebSocket is checked by its host lookup alone.
+   */
+  private async guardWebSocket(ws: DriverWebSocket): Promise<void> {
+    let allowed = true;
+    try {
+      const httpUrl = ws.url().replace(/^ws:/i, "http:").replace(/^wss:/i, "https:");
+      assertAllowedUrl(httpUrl, this.policy);
+      await this.assertResolvable(httpUrl);
+    } catch {
+      allowed = false;
+    }
+    if (allowed) {
+      ws.connectToServer();
+    } else {
+      await ws.close({ code: 1008, reason: "blocked by browser policy" });
     }
   }
 

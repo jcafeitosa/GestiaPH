@@ -183,21 +183,33 @@ export function assertAllowedUrl(url: string, policy: UrlPolicy = {}): URL {
 }
 
 const ENGINE_PREFIX = /^\s*[a-z][a-z0-9-]*\s*=/i;
-const PLAYWRIGHT_PSEUDO = /:(text|text-is|text-matches|has-text|internal:[a-z-]+|visible|nth-match|light|role)\b/i;
+/** Engine tokens that appear after a combinator or whitespace, e.g. `div text=x`. */
+const EMBEDDED_ENGINE = /(^|[\s>+~,])(text|xpath|role|css|id|nth|visible|data-testid|internal)\s*=/i;
+/** Playwright-only pseudo-classes. Standard CSS pseudo-classes are not listed. */
+const PLAYWRIGHT_PSEUDO =
+  /:(text|text-is|text-matches|has-text|right-of|left-of|above|below|near|visible|nth-match|light|role|internal:[a-z-]+)(\(|\b)/i;
 const MAX_SELECTOR_LENGTH = 500;
 
 /**
  * Accepts plain CSS selectors only. Rejects Playwright engine prefixes
- * (`text=`, `xpath=`, `role=`, `css=`), XPath (`/`, `//`), chained selectors
- * (`>>`) and Playwright-only pseudo-classes (`:text()`, `:has-text()`, ...).
+ * (`text=`, `xpath=`, `role=`, `css=`, `internal:`), quoted text selectors,
+ * XPath (`/`, `//`), chained selectors (`>>`) and Playwright-only
+ * pseudo-classes (`:text()`, `:has-text()`, `:right-of()`, `:visible`, ...).
+ *
+ * This is a denylist over Playwright's extensions. A CSS selector that uses a
+ * Playwright extension not listed here would pass; keep the list in step with
+ * the Playwright release in use.
  */
 export function assertCssSelector(selector: string): string {
   const trimmed = selector.trim();
   if (trimmed.length === 0) throw new InvalidSelectorError(selector, "empty");
   if (trimmed.length > MAX_SELECTOR_LENGTH) throw new InvalidSelectorError(selector, "too long");
   if (trimmed.startsWith("/") || trimmed.startsWith("..")) throw new InvalidSelectorError(selector, "xpath");
+  if (/^['"`]/.test(trimmed)) throw new InvalidSelectorError(selector, "quoted text selector");
   if (trimmed.includes(">>")) throw new InvalidSelectorError(selector, "chained selector");
-  if (ENGINE_PREFIX.test(trimmed)) throw new InvalidSelectorError(selector, "engine prefix");
+  if (ENGINE_PREFIX.test(trimmed) || EMBEDDED_ENGINE.test(trimmed)) {
+    throw new InvalidSelectorError(selector, "engine prefix");
+  }
   if (PLAYWRIGHT_PSEUDO.test(trimmed)) throw new InvalidSelectorError(selector, "playwright pseudo-class");
   return trimmed;
 }
