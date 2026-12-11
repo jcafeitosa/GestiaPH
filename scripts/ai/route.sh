@@ -308,6 +308,14 @@ run_lane() {
   esac
 }
 
+# Lista o mapa lane->modelo e sai (usado pelos testes; não chama nenhum modelo).
+if [[ "${ROUTE_LIST_MODELS:-0}" == "1" ]]; then
+  for l in codex-sol cli-sol cli-terra cli-luna codex-terra codex-luna codex-luna5 nim-lightning nim-vl; do
+    echo "$l $(lane_model "$l")"
+  done
+  exit 0
+fi
+
 attempted=""
 chosen=""
 attempts=0

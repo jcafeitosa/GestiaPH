@@ -73,7 +73,7 @@ plan() {  # plan <estado> <ambiente...> -- <papel>
   route_run "$state" "${envs[@]}" ROUTE_PLAN_ONLY=1 -- "$1"
   if [[ "$(code_of)" -ne 0 && "$(code_of)" -ne 75 ]]; then echo "ERRO_EXECUCAO($(code_of))"; else cat "$work/out"; fi
 }
-mac() { echo "PATH=$work/mac-bin:$PATH"; }
+mac() { echo "PATH=$work/mac-bin:$work/cloud-bin"; }
 S() { mktemp -d "$work/state.XXXX"; }
 exhaust_nim() {  # exhaust_nim <estado>: 60 tentativas NIM na última hora
   python3 - "$1/usage.jsonl" <<'PY'
@@ -88,33 +88,46 @@ PY
 # ---------- 1. Primazia e plano completo (Mac) ----------
 check "mac worker plano completo: primaria, depois NIM e demais" \
   "codex-luna nim-lightning cli-luna codex-luna5" \
-  "$(plan "$(S)" "PATH=$work/mac-bin:$PATH" FAKE_CODEX_USED=0.50 -- worker)"
+  "$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_CODEX_USED=0.50 -- worker)"
 check "mac critical primaria gpt-6.2-sol na frente" "codex-sol" \
-  "$(first "$(plan "$(S)" "PATH=$work/mac-bin:$PATH" FAKE_CODEX_USED=0.50 -- critical)")"
+  "$(first "$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_CODEX_USED=0.50 -- critical)")"
 check "mac leader primaria gpt-6.1-terra na frente" "codex-terra" \
-  "$(first "$(plan "$(S)" "PATH=$work/mac-bin:$PATH" FAKE_CODEX_USED=0.50 -- leader)")"
+  "$(first "$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_CODEX_USED=0.50 -- leader)")"
 
-# ---------- 2. Mapa lane -> modelo real (dry-run) ----------
-route_run "$(S)" "PATH=$work/mac-bin:$PATH" -- worker
+# ---------- 2. Mapa lane -> modelo completo (todas as lanes) ----------
+expected_map="codex-sol openai-codex/gpt-6.2-sol
+cli-sol gpt-6.2-sol (codex exec)
+cli-terra gpt-6.1-terra (codex exec)
+cli-luna gpt-6-luna (codex exec)
+codex-terra openai-codex/gpt-6.1-terra
+codex-luna openai-codex/gpt-6-luna
+codex-luna5 openai-codex/gpt-5.6-luna
+nim-lightning nvidia/nvidia/nemotron-3.5-lightning-30b-a3b
+nim-vl nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b"
+got_map="$(env ROUTE_LIST_MODELS=1 "$route" worker - <<<"teste")"
+check "mapa completo lane->modelo bate com a tabela" "$expected_map" "$got_map"
+check "primazia leader primario plano" "codex-terra" "$(first "$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_CODEX_USED=0.50 -- leader)")"
+check "primazia review primario plano" "codex-luna5" "$(first "$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_CODEX_USED=0.50 -- review)")"
+route_run "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" -- worker
 check "mac worker executa gpt-6-luna (codex-luna)" \
   "dry-run lane=codex-luna model=openai-codex/gpt-6-luna" "$(cat "$work/out")"
-route_run "$(S)" "PATH=$work/mac-bin:$PATH" -- critical
+route_run "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" -- critical
 check "mac critical executa gpt-6.2-sol (codex-sol)" \
   "dry-run lane=codex-sol model=openai-codex/gpt-6.2-sol" "$(cat "$work/out")"
-route_run "$(S)" "PATH=$work/mac-bin:$PATH" -- leader
+route_run "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" -- leader
 check "mac leader executa gpt-6.1-terra (codex-terra)" \
   "dry-run lane=codex-terra model=openai-codex/gpt-6.1-terra" "$(cat "$work/out")"
 fb="$(S)"; exhaust_nim "$fb"
-route_run "$fb" "PATH=$work/mac-bin:$PATH" ROUTE_DRY_FAIL="codex-luna" -- worker
+route_run "$fb" "PATH=$work/mac-bin:$work/cloud-bin" ROUTE_DRY_FAIL="codex-luna" -- worker
 check "mac fallback worker vai para cli-luna (gpt-6-luna via codex exec)" \
   "dry-run lane=cli-luna model=gpt-6-luna (codex exec)" "$(cat "$work/out")"
-route_run "$(S)" "PATH=$work/mac-bin:$PATH" FAKE_CODEX_USED=0.50 ROUTE_DRY_FAIL="codex-luna cli-luna" -- worker
+route_run "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_CODEX_USED=0.50 ROUTE_DRY_FAIL="codex-luna cli-luna" -- worker
 check "mac fallback worker chega a NIM com modelo nvidia real" \
   "dry-run lane=nim-lightning model=nvidia/nvidia/nemotron-3.5-lightning-30b-a3b" "$(cat "$work/out")"
 
 # ---------- 3. Execução, fallback, recálculo e cooldown ----------
 st="$(S)"; exhaust_nim "$st"
-route_run "$st" "PATH=$work/mac-bin:$PATH" ROUTE_DRY_FAIL="codex-luna" -- worker
+route_run "$st" "PATH=$work/mac-bin:$work/cloud-bin" ROUTE_DRY_FAIL="codex-luna" -- worker
 check "falha da primaria: codigo 0 e resposta da proxima" "0" "$(code_of)"
 check "falha da primaria: registro de falha no uso" "1" \
   "$(grep -c '"lane":"codex-luna","ok":false' "$st/usage.jsonl")"
@@ -126,28 +139,31 @@ check "falha da primaria: cooldown gravado para a primaria" "1" \
 # Cooldown ativo: a primaria sai do plano na próxima chamada.
 st2="$(S)"
 python3 -c "import json,sys,time; json.dump({'codex-luna': time.time()+1800}, open(sys.argv[1],'w'))" "$st2/cooldown.json" 2>/dev/null || { mkdir -p "$st2"; python3 -c "import json,sys,time; json.dump({'codex-luna': time.time()+1800}, open(sys.argv[1],'w'))" "$st2/cooldown.json"; }
-p="$(plan "$st2" "PATH=$work/mac-bin:$PATH" -- worker)"
+p="$(plan "$st2" "PATH=$work/mac-bin:$work/cloud-bin" -- worker)"
 check "cooldown ativo tira a primaria do plano" "0" "$(has_lane "$p" codex-luna)"
 
 # Todas as lanes falham: saída 1, nada escrito na saída, todas registradas como falha.
 st3="$(S)"
-route_run "$st3" "PATH=$work/mac-bin:$PATH" ROUTE_DRY_FAIL="codex-luna cli-luna nim-lightning codex-luna5" -- worker
+route_run "$st3" "PATH=$work/mac-bin:$work/cloud-bin" ROUTE_DRY_FAIL="codex-luna cli-luna nim-lightning codex-luna5" -- worker
 check "todas as lanes falham: saida 1" "1" "$(code_of)"
 check "todas as lanes falham: nenhuma resposta em stdout" "" "$(cat "$work/out")"
+check "todas as lanes falham: quatro falhas registradas" "4" "$(grep -c '"ok":false' "$st3/usage.jsonl")"
+check "todas as lanes falham: cooldown gravado para cada uma" "4" \
+  "$(python3 -c "import json,sys; print(len(json.load(open(sys.argv[1]))))" "$st3/cooldown.json")"
 
 # ---------- 4. Regras de elegibilidade ----------
 usage_one() {  # usage_one <provider> <json de metadata e limites>
   echo "{\"reports\":[{\"provider\":\"$1\",$2}]}"
 }
-p="$(plan "$(S)" "PATH=$work/mac-bin:$PATH" FAKE_USAGE_JSON="$(usage_one openai-codex '"metadata":{"allowed":false,"limitReached":false},"limits":[{"amount":{"usedFraction":0.10}}]')" -- worker)"
+p="$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_USAGE_JSON="$(usage_one openai-codex '"metadata":{"allowed":false,"limitReached":false},"limits":[{"amount":{"usedFraction":0.10}}]')" -- worker)"
 check "allowed=false tira o provedor" "0" "$(has_lane "$p" codex-luna)"
-p="$(plan "$(S)" "PATH=$work/mac-bin:$PATH" FAKE_USAGE_JSON="$(usage_one openai-codex '"metadata":{"allowed":true,"limitReached":true},"limits":[{"amount":{"usedFraction":0.10}}]')" -- worker)"
+p="$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_USAGE_JSON="$(usage_one openai-codex '"metadata":{"allowed":true,"limitReached":true},"limits":[{"amount":{"usedFraction":0.10}}]')" -- worker)"
 check "limitReached=true tira o provedor" "0" "$(has_lane "$p" codex-luna)"
-p="$(plan "$(S)" "PATH=$work/mac-bin:$PATH" FAKE_USAGE_JSON="$(usage_one openai-codex '"metadata":{"allowed":true,"limitReached":false},"limits":[{"amount":{"usedFraction":0.10}},{"amount":{"usedFraction":0.90}}]')" -- worker)"
+p="$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_USAGE_JSON="$(usage_one openai-codex '"metadata":{"allowed":true,"limitReached":false},"limits":[{"amount":{"usedFraction":0.10}},{"amount":{"usedFraction":0.90}}]')" -- worker)"
 check "janela mais cheia (0.90) tira o provedor mesmo com outra janela livre" "0" "$(has_lane "$p" codex-luna)"
-p="$(plan "$(S)" "PATH=$work/mac-bin:$PATH" FAKE_USAGE_JSON='{"reports":[]}' -- worker)"
+p="$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_USAGE_JSON='{"reports":[]}' -- worker)"
 check "medicao ausente: nenhuma lane do Codex" "0" "$(has_lane "$p" codex-luna)"
-p="$(plan "$(S)" "PATH=$work/mac-bin:$PATH" FAKE_USAGE_JSON='nao-e-json' -- worker)"
+p="$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_USAGE_JSON='nao-e-json' -- worker)"
 check "JSON de uso malformado: sem medicao, Codex fora" "0" "$(has_lane "$p" codex-luna)"
 st4="$(S)"; mkdir -p "$st4"
 python3 - "$st4/usage.jsonl" <<'PY'
@@ -157,11 +173,11 @@ with open(sys.argv[1], "w") as f:
     for _ in range(60):
         f.write(json.dumps({"ts": now, "run_id": "t", "role": "worker", "lane": "nim-lightning", "ok": True}) + "\n")
 PY
-p="$(plan "$st4" "PATH=$work/mac-bin:$PATH" -- worker)"
+p="$(plan "$st4" "PATH=$work/mac-bin:$work/cloud-bin" -- worker)"
 check "orcamento NIM da hora esgotado: NIM fora do plano" "0" "$(has_lane "$p" nim-lightning)"
 
 # Empate de consumo: a ordem da cadeia decide. Codex 0.20 nas duas lanes que não são primárias.
-p="$(plan "$(S)" "PATH=$work/mac-bin:$PATH" FAKE_CODEX_USED=0.20 -- critical)"
+p="$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_CODEX_USED=0.20 -- critical)"
 check "empate: primaria, NIM (0,00), depois empate de 0,20 pela ordem da cadeia" \
   "codex-sol nim-lightning cli-sol codex-terra" "$p"
 
@@ -176,7 +192,7 @@ check "nuvem review plano so NIM-VL" "nim-vl" "$p"
 
 # ---------- 6. Claude nunca aparece ----------
 for role in critical leader worker review; do
-  for pl in "$(plan "$(S)" "PATH=$work/mac-bin:$PATH" -- $role)" "$(plan "$(S)" "PATH=$work/cloud-bin" NVIDIA_API_KEY=test-only -- $role)"; do
+  for pl in "$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" -- $role)" "$(plan "$(S)" "PATH=$work/cloud-bin" NVIDIA_API_KEY=test-only -- $role)"; do
     case "$pl" in ERRO_EXECUCAO*) bad "erro de execucao no papel $role"; continue ;; esac
     case " $pl " in *" claude"*) bad "claude apareceu no plano de $role: $pl" ;; esac
   done
@@ -185,10 +201,12 @@ ok "claude fora de todos os planos (Mac e nuvem, todos os papeis)"
 
 # ---------- 7. Margem zero: 75 sem nenhuma tentativa ----------
 st5="$(S)"
-route_run "$st5" "PATH=$work/mac-bin:$PATH" ROUTE_SAFETY=0 ROUTE_DRY_RUN=1 -- worker
+route_run "$st5" "PATH=$work/mac-bin:$work/cloud-bin" ROUTE_SAFETY=0 ROUTE_DRY_RUN=1 -- worker
 check "margem zero sai com 75" "75" "$(code_of)"
 check "margem zero: nenhuma tentativa registrada" "no-file" \
   "$(if [[ -f "$st5/usage.jsonl" ]]; then echo has-file; else echo no-file; fi)"
+check "margem zero: nenhum cooldown gravado" "no-file" \
+  "$(if [[ -f "$st5/cooldown.json" ]]; then echo has-file; else echo no-file; fi)"
 
 echo
 if [[ "$fails" -ne 0 ]]; then
