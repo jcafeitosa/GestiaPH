@@ -58,6 +58,14 @@ export default function AdminAgendaPage() {
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
+    const starts = Date.parse(form.starts);
+    const ends = Date.parse(form.ends);
+    const span = ends - starts;
+    if (Number.isNaN(starts) || Number.isNaN(ends) || span <= 0 || span > 14 * 24 * 3600_000 || starts <= Date.now()) {
+      setFormError(t.invalid);
+      return;
+    }
+    setFormError(null);
     if (copropertyId !== null) create.mutate();
   }
   const events = query.data?.pages.flatMap((p) => p.items) ?? [];

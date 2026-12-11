@@ -1774,7 +1774,7 @@ export const wifiEventCredential = pgTable(
   ],
 ).enableRLS();
 
-// M69 intranet, slice 2: eventos y agenda de la copropiedad. Reserved number 0126 (CTO queue, docs/programa/migracoes-alocacao.md).
+// M69 intranet, slice 2: eventos y agenda de la copropiedad. Migration 0098 (renumbered after main took 0097; CTO assigns max+1 at merge).
 // Only admin_ph writes events (checked in the API). RSVP is one row per user and event; the API uses the session user only.
 export const intranetEvent = pgTable(
   "intranet_event",

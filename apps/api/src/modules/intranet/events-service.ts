@@ -132,7 +132,14 @@ export function createEvent(ctx: TenantContext, input: EventInput): Promise<Even
 /** Admin edits and cancellation. Locked once the event has started or been cancelled. Returns null when absent. */
 export function updateEvent(ctx: TenantContext, id: string, patch: EventPatch, now: Date = new Date()): Promise<EventDto | null> {
   return withTenantContext(ctx, async (tx) => {
-    const current = (await tx.select().from(intranetEvent).where(eq(intranetEvent.id, id)).for("update").limit(1))[0];
+    const current = (
+      await tx
+        .select()
+        .from(intranetEvent)
+        .where(and(eq(intranetEvent.id, id), eq(intranetEvent.copropertyId, ctx.copropertyId)))
+        .for("update")
+        .limit(1)
+    )[0];
     if (!current) return null;
     if (current.status === "cancelled" || current.startsAt <= now) throw new EventLockedError();
     const startsAt = patch.startsAt ?? current.startsAt;
@@ -153,7 +160,7 @@ export function updateEvent(ctx: TenantContext, id: string, patch: EventPatch, n
         endsAt,
         updatedAt: sql`now()`,
       })
-      .where(eq(intranetEvent.id, id))
+      .where(and(eq(intranetEvent.id, id), eq(intranetEvent.copropertyId, ctx.copropertyId)))
       .returning();
     if (!row) return null;
     return toDto(row, null);
@@ -169,7 +176,7 @@ export function upsertRsvp(
   now: Date = new Date(),
 ): Promise<{ event_id: string; response: RsvpResponse; updated_at: string } | null> {
   return withTenantContext(ctx, async (tx) => {
-    const conds = [eq(intranetEvent.id, eventId)];
+    const conds = [eq(intranetEvent.id, eventId), eq(intranetEvent.copropertyId, ctx.copropertyId)];
     if (!includeOwnersOnly) conds.push(eq(intranetEvent.audience, "all"));
     const event = (await tx.select().from(intranetEvent).where(and(...conds)).limit(1))[0];
     if (!event) return null;

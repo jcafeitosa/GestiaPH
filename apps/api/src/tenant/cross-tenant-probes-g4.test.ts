@@ -1,5 +1,5 @@
-// G-TENANT criterion 5, group g4: A→B probes for the M69 intranet tables (migration 0083): intranet_post and
-// intranet_post_audit. The harness (cross-tenant-probe.ts) seeds one row per coproperty through the owner, then runs
+// G-TENANT criterion 5, group g4: A→B probes for the M69 intranet tables: intranet_post, intranet_post_audit (0083),
+// intranet_event and intranet_event_rsvp (0098). The harness (cross-tenant-probe.ts) seeds one row per coproperty through the owner, then runs
 // read, INSERT, UPDATE and DELETE checks as tenant A against B's row.
 // Needs TEST_DATABASE_URL. Fixture ids carry the prefix `cross-g4-` so cleanup removes only this file's rows.
 import { describe } from "bun:test";
@@ -33,6 +33,8 @@ const PROBES: Probe[] = [
     },
     mutate: sql`title = 'pwned'`,
     cleanup: async (tx) => {
+      // The RSVP probe's parent events share this author; its RSVP rows must go first (FK restrict).
+      await tx.execute(sql`delete from intranet_event_rsvp where user_id = 'cross-g4-user'`);
       await tx.execute(sql`delete from intranet_event where created_by_user_id = 'cross-g4-author'`);
     },
   },
@@ -108,7 +110,7 @@ const PROBES: Probe[] = [
 ];
 
 describe.skipIf(!DB_TESTS)("G-TENANT 5 (g4): tenant A never reads, writes or moves tenant B's rows", () => {
-  defineProbeSuite(PROBES, { tables: ["intranet_post", "intranet_post_audit"] });
+  defineProbeSuite(PROBES, { tables: ["intranet_post", "intranet_post_audit", "intranet_event", "intranet_event_rsvp"] });
 });
 
 export { PROBES };

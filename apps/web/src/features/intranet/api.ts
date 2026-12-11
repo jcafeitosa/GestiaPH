@@ -2,6 +2,7 @@ import {
   intranetEventEnvelopeSchema,
   intranetEventPageSchema,
   intranetPostEnvelopeSchema,
+  intranetRsvpEnvelopeSchema,
   intranetPostPageSchema,
   type IntranetEvent,
   type IntranetEventPage,
@@ -62,10 +63,8 @@ export async function fetchEventsPage(args: { cursor?: string }): Promise<Intran
 }
 
 export async function rsvpEvent(id: string, response: "going" | "not_going"): Promise<{ event_id: string; response: string; updated_at: string }> {
-  const raw = (await apiPut(`/v1/intranet/events/${encodeURIComponent(id)}/rsvp`, { response })) as {
-    rsvp: { event_id: string; response: string; updated_at: string };
-  };
-  return raw.rsvp;
+  const raw = await apiPut(`/v1/intranet/events/${encodeURIComponent(id)}/rsvp`, { response });
+  return intranetRsvpEnvelopeSchema.parse(raw).rsvp;
 }
 
 export type CreateEventInput = {
