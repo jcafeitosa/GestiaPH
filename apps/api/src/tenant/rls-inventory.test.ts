@@ -21,12 +21,14 @@ import { db } from "../db/client.ts";
 import { resetApprovalFixtures } from "../modules/governance/store.ts";
 import { resetOperationsFixtures } from "../modules/operations/store.ts";
 import { DEV_COPROPERTY_A, DEV_USER_ALPHA } from "./dev-store.ts";
+import { NO_RLS_TENANT_TABLES } from "./no-rls-tables.ts";
 import { RLS_APP_ROLE, enterOwnerTenantScope, enterUserContext, type DbTx } from "./rls.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 
 // Tables that must hold rows in the fixtures, so the fail-closed check cannot pass vacuously.
 const FIXTURE_TABLES = ["pqrs", "reservation", "approval"] as const;
+
 
 type InventoryRow = { table_name: string; rls_enabled: boolean; policy_count: number };
 
@@ -45,7 +47,9 @@ describe.skipIf(!DB_TESTS)("G-TENANT 1: every table with coproperty_id has RLS a
         join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'r'
          and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'coproperty_id' and not a.attisdropped)`);
-    const unforced = rows.filter((r) => r.forced !== true).map((r) => r.table_name);
+    const unforced = rows
+      .filter((r) => r.forced !== true && !(r.table_name in NO_RLS_TENANT_TABLES))
+      .map((r) => r.table_name);
     if (unforced.length > 0) throw new Error(`tenant tables without FORCE ROW LEVEL SECURITY: ${unforced.join(", ")}`);
     expect(rows.length).toBeGreaterThan(0);
   });
@@ -57,6 +61,21 @@ describe.skipIf(!DB_TESTS)("G-TENANT 1: every table with coproperty_id has RLS a
       .map((r) => `${r.table_name} (rls_enabled=${r.rls_enabled}, policies=${r.policy_count})`);
     if (offenders.length > 0) {
       throw new Error(`tenant tables without RLS or without a policy: ${offenders.join("; ")}`);
+    }
+  });
+
+  test("tables exempt from RLS (NO_RLS_TENANT_TABLES) exist, have RLS off and no policy", async () => {
+    for (const table of Object.keys(NO_RLS_TENANT_TABLES)) {
+      const [row] = await db.execute<{ rls: boolean; policies: number }>(sql`
+        select c.relrowsecurity as rls,
+               (select count(*)::int from pg_policies p
+                 where p.schemaname = 'public' and p.tablename = c.relname) as policies
+          from pg_class c
+          join pg_namespace n on n.oid = c.relnamespace
+         where n.nspname = 'public' and c.relkind = 'r' and c.relname = ${table}`);
+      expect(row, `${table} is listed in NO_RLS_TENANT_TABLES but does not exist`).toBeDefined();
+      expect(row?.rls, `${table} has RLS enabled; remove it from NO_RLS_TENANT_TABLES`).toBe(false);
+      expect(row?.policies, `${table} has a policy; remove it from NO_RLS_TENANT_TABLES`).toBe(0);
     }
   });
 });
@@ -86,7 +105,9 @@ describe.skipIf(!DB_TESTS)("G-TENANT 1b: policy shape", () => {
          and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'coproperty_id' and not a.attisdropped)
        order by 1`);
     expect(rows.length).toBeGreaterThan(0);
-    const offenders = rows.filter((r) => Number(r.write_checks) < 1).map((r) => r.table_name);
+    const offenders = rows
+      .filter((r) => Number(r.write_checks) < 1 && !(r.table_name in NO_RLS_TENANT_TABLES))
+      .map((r) => r.table_name);
     if (offenders.length > 0) {
       throw new Error(`tenant tables without a write policy that has WITH CHECK: ${offenders.join(", ")}`);
     }
@@ -322,6 +343,51 @@ function scanForRawTenantAccess(): Finding[] {
   return findings;
 }
 
+describe.skipIf(!DB_TESTS)("G-TENANT 1b: event_store_pending_tenant holds only ids and an identity sequence", () => {
+  // The table has no RLS (NO_RLS_TENANT_TABLES) and so is the one place where a stray column could leak data unnoticed.
+  // Any new column, a timestamp included, must be a deliberate change to this test.
+  test("the columns are exactly coproperty_id and pending_seq (order irrelevant)", async () => {
+    const rows = await db.execute<{ column_name: string }>(sql`
+      select column_name
+        from information_schema.columns
+       where table_schema = 'public' and table_name = 'event_store_pending_tenant'`);
+    const names = rows.map((r) => r.column_name).sort();
+    expect(names).toEqual(["coproperty_id", "pending_seq"]);
+  });
+});
+
+describe.skipIf(!DB_TESTS)("G-TENANT 1c: event_store_tenant_lock is owner only", () => {
+  // The lock table has no RLS (NO_RLS_TENANT_TABLES). Its only content is the row lock key, so it must have exactly one
+  // column, and no privilege at all for PUBLIC or the app role (not even SELECT). Otherwise a tenant session could lock
+  // or observe another tenant's row.
+  test("the columns are exactly coproperty_id (order irrelevant)", async () => {
+    const rows = await db.execute<{ column_name: string }>(sql`
+      select column_name
+        from information_schema.columns
+       where table_schema = 'public' and table_name = 'event_store_tenant_lock'`);
+    const names = rows.map((r) => r.column_name).sort();
+    expect(names).toEqual(["coproperty_id"]);
+  });
+
+  test(`${RLS_APP_ROLE} and PUBLIC have no privilege on the lock table, of any kind`, async () => {
+    const rows = await db.execute<Record<string, boolean>>(sql`
+      select has_table_privilege(${RLS_APP_ROLE}, 'event_store_tenant_lock', 'SELECT') as app_select,
+             has_table_privilege(${RLS_APP_ROLE}, 'event_store_tenant_lock', 'INSERT') as app_insert,
+             has_table_privilege(${RLS_APP_ROLE}, 'event_store_tenant_lock', 'UPDATE') as app_update,
+             has_table_privilege(${RLS_APP_ROLE}, 'event_store_tenant_lock', 'DELETE') as app_delete,
+             has_table_privilege(${RLS_APP_ROLE}, 'event_store_tenant_lock', 'TRUNCATE') as app_truncate,
+             has_table_privilege(${RLS_APP_ROLE}, 'event_store_tenant_lock', 'REFERENCES') as app_references,
+             has_table_privilege(${RLS_APP_ROLE}, 'event_store_tenant_lock', 'TRIGGER') as app_trigger,
+             has_table_privilege('public', 'event_store_tenant_lock', 'SELECT') as pub_select,
+             has_table_privilege('public', 'event_store_tenant_lock', 'UPDATE') as pub_update`);
+    const row = rows[0];
+    expect(row).toBeDefined();
+    for (const [name, granted] of Object.entries(row ?? {})) {
+      expect(granted, `${name} must be false`).toBe(false);
+    }
+  });
+});
+
 describe("G-TENANT 4: static guard against raw db access to tenant tables", () => {
   test("tenant table set is derived from schema.ts and includes the fixture tables", () => {
     const tenantTables = tenantTableExports();
@@ -365,6 +431,11 @@ describe("G-TENANT 4: static guard against raw db access to tenant tables", () =
 type Queryable = Pick<DbTx, "execute">;
 
 async function tenantTableInventory(): Promise<InventoryRow[]> {
+  const rows = await tenantTableRows();
+  return rows.filter((r) => !(r.table_name in NO_RLS_TENANT_TABLES));
+}
+
+async function tenantTableRows(): Promise<InventoryRow[]> {
   const rows = await db.execute(sql`
     select c.relname as table_name,
            c.relrowsecurity as rls_enabled,

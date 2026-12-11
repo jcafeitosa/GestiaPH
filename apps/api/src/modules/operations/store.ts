@@ -18,7 +18,7 @@ import {
 import { isExclusionViolation } from "../../db/pg-errors.ts";
 import { appendEvents } from "../../events/event-store.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID } from "../../tenant/dev-store.ts";
-import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
+import { assertOwnerHelperAllowed, ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 import { enterOwnerTenantScope, withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { unitIdsOfUserIn } from "../directorio/service.ts";
@@ -960,6 +960,7 @@ export function reservationFixtureSlot(id: string, now = Date.now()): { startsAt
  * sequences past the seeded fixtures, and seeds the fixture rows again.
  */
 export async function resetOperationsFixtures(): Promise<void> {
+  assertOwnerHelperAllowed();
   const counts = fixtureSequenceCounts();
   await db.transaction(async (tx) => {
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);

@@ -5,7 +5,10 @@ x-api-build: &api-build
   context: .
   dockerfile: apps/api/Dockerfile
 
-x-database-url: &database-url ${DATABASE_URL:-postgres://gestiaph_owner:${POSTGRES_OWNER_PASSWORD:?set POSTGRES_OWNER_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
+# Migrations run as the table owner (DDL). The API never reads this value.
+x-migrate-database-url: &migrate-database-url ${MIGRATE_DATABASE_URL:-postgres://gestiaph_owner:${POSTGRES_OWNER_PASSWORD:?set POSTGRES_OWNER_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
+# Runtime API: the login role gestiaph_api (NOINHERIT, no path to the table owner, P0 G-TENANT).
+x-api-database-url: &api-database-url ${DATABASE_URL:-postgres://gestiaph_api:${POSTGRES_API_PASSWORD:?set POSTGRES_API_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
 
 services:
   db:
@@ -15,6 +18,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-gestiaph}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       POSTGRES_OWNER_PASSWORD: ${POSTGRES_OWNER_PASSWORD:?set POSTGRES_OWNER_PASSWORD}
+      POSTGRES_API_PASSWORD: ${POSTGRES_API_PASSWORD:?set POSTGRES_API_PASSWORD}
+      POSTGRES_RELAY_PASSWORD: ${POSTGRES_RELAY_PASSWORD:-}
     volumes:
       - db-data:/var/lib/postgresql
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
@@ -70,7 +75,7 @@ services:
     command: ["bun", "run", "db:migrate"]
     environment:
       APP_ENV: ${APP_ENV:?set APP_ENV (development|production) in .env}
-      DATABASE_URL: *database-url
+      MIGRATE_DATABASE_URL: *migrate-database-url
     depends_on:
       db:
         condition: service_healthy
@@ -83,7 +88,7 @@ services:
     environment:
       PORT: "3000"
       APP_ENV: ${APP_ENV:?set APP_ENV (development|production) in .env}
-      DATABASE_URL: *database-url
+      DATABASE_URL: *api-database-url
       MQTT_BROKER: ${MQTT_BROKER:-}
       GESTIAPH_VERSION: ${GESTIAPH_VERSION:-0.2.1}
       GESTIAPH_E0_DEV_AUTH: ${GESTIAPH_E0_DEV_AUTH:-0}
@@ -91,6 +96,7 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:${WEB_PORT:-8080}}
       PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://localhost:4321}
+      MARKETING_ORIGIN: ${MARKETING_ORIGIN:-http://localhost:4321}
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:${WEB_PORT:-8080}}
       API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:${API_PORT:-3000}}
       GMAIL_USER: ${GMAIL_USER:-}
