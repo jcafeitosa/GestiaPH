@@ -3,6 +3,7 @@ import type { AttendanceKind, TimeEntryDto } from "@gestiaph/contracts/attendanc
 import { PageHeader } from "@/components/app/PageHeader";
 import { Button } from "@/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/ui/card";
+import { SectionCard } from "@/components/app/dashboard/shadcn/SectionCards";
 import { asistenciaEs } from "@/locales/es-CO/asistencia.ts";
 import { formatDateTime } from "@/lib/format.ts";
 import { latestEntry, nextKindAfter } from "../logic.ts";
@@ -44,6 +45,10 @@ export default function AsistenciaPage() {
         }
       />
       <p className="text-sm text-muted-foreground">{asistenciaEs.sampleNotice}</p>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <SectionCard label={asistenciaEs.kpiState} value={onShift ? asistenciaEs.statusIn : asistenciaEs.statusOut} />
+        <SectionCard label={asistenciaEs.kpiRecords} value={String(entries.length)} />
+      </div>
       <Card>
         <CardHeader>
           <CardTitle>{onShift && last ? `${asistenciaEs.statusIn} ${formatDateTime(last.occurred_at)}` : asistenciaEs.statusOut}</CardTitle>

@@ -8,6 +8,8 @@ export const asistenciaEs = {
   nextExit: "Registrar salida",
   statusIn: "Estás en turno desde",
   statusOut: "Fuera de turno",
+  kpiState: "Estado",
+  kpiRecords: "Registros",
   recentTitle: "Registros recientes",
   colKind: "Tipo",
   colTime: "Hora",
