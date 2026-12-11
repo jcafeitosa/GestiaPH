@@ -10,6 +10,7 @@ export const PROBED_TABLES: readonly string[] = [
   "edge_event",
   "coefficient_value",
   "approval_vote",
+  "approval_consumption",
   "access_audit_log",
   "camera",
   "common_area",

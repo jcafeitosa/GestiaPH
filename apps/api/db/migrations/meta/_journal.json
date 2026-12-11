@@ -426,7 +426,14 @@
       "idx": 93,
       "version": "7",
       "when": 1798003100000,
-      "tag": "0093_m6_announcements",
+      "tag": "0093_approval_consumption",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1798003200000,
+      "tag": "0094_m6_announcements",
       "breakpoints": true
     }
   ]

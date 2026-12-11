@@ -33,7 +33,8 @@ CREATE TABLE "processed_event" (
 ALTER TABLE "processed_event" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE INDEX "announcement_coproperty_published_idx" ON "announcement" USING btree ("coproperty_id","published_at");--> statement-breakpoint
 CREATE POLICY "announcement_tenant_isolation" ON "announcement" AS PERMISSIVE FOR ALL TO public USING ("announcement"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("announcement"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "processed_event_tenant_isolation" ON "processed_event" AS PERMISSIVE FOR ALL TO public USING ("processed_event"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("processed_event"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "processed_event_tenant_isolation" ON "processed_event" AS PERMISSIVE FOR ALL TO public USING ("processed_event"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("processed_event"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);
+--> statement-breakpoint
 ALTER TABLE "announcement" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "processed_event" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 GRANT SELECT, INSERT ON "announcement", "processed_event" TO gestiaph_app;
