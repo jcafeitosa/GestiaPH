@@ -1020,6 +1020,14 @@ export async function resetOperationsFixtures(): Promise<void> {
  */
 export async function ensureAssigneeMembersOfA(): Promise<void> {
   const now = new Date();
+  // Root rows first: a fresh database has neither the management company nor coproperty A yet (idempotent inserts).
+  await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administración de desarrollo" });
+  await ownerInsertCoproperties({
+    id: DEV_COPROPERTY_A,
+    managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
+    displayName: "Conjunto de desarrollo A",
+    countryCode: "CO",
+  });
   await ownerTx(DEV_COPROPERTY_A, (tx) =>
     tx
       .insert(user)
