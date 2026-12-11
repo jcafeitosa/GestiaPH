@@ -3,7 +3,7 @@
 > Revisão DoR 2026-12-11: correções de evidência e gates aplicadas; estado de preparação segue bloqueado até parecer do qa-spec.
 
 Status de evidência: `parcial` (fatia núcleo no repo, §16: avaliação antes do efeito, retenção e liberação por voto do consejo, commit `4cbd13f6`, PR #494; o restante da spec não tem implementação; ver seção 9).
-Status de preparação: `bloqueado` (gates G-AGENT-OPS, G-TENANT, G-COMPLIANCE-AUDIT, G-FISC, G-PAY, G-LEGAL-ESIGN, G-OBS-DASHBOARD e decisões D-1 a D-18 pendentes CEO, CFO, CTO e asesor).
+Status de preparação: `bloqueado` (gates G-AGENT-OPS, G-COMPLIANCE-AUDIT, G-FISC, G-PAY, G-LEGAL-ESIGN, G-OBS-DASHBOARD e decisões D-1 a D-18 pendentes CEO, CFO, CTO e asesor). G-TENANT está cumprido somente na etapa 1/E0.2 por ADR-036; isso não conclui M53 nem autoriza produção, que depende de B'.
 Jurisdição: `CO` (única implementação). Brasil fora do sistema (D-O1). Demais países não decididos (D-J1). Regras de país são dado por `country_code` (`jurisdiction_rule`/`country_pack`, ADR-017), nunca constante de código.
 Épica: `pendente CEO` (D-1; `docs/programa/catalogo-modulos.md:71` lista M53 como `Provisório (pendente CEO D-1)`, sem ID de épica).
 Fontes principais: [pesquisa-fraudes-administracion-ph.md](../../programa/pesquisa-fraudes-administracion-ph.md) (casos, tipologias T1–T12, sinais S-01…S-22, regras R-01…R-21, Q-1…Q-10); [mapa-superficies-fraude.md](../../programa/mapa-superficies-fraude.md) (conflitos C-1…C-17, fontes de cruzamento, base compartilhada §5A).
@@ -34,13 +34,13 @@ Termo de UI: "administradora". Termo de pesquisa das fontes não aparece em UI.
 
 ## 2. Bloqueios
 
-Estado dos gates conforme o registro canônico `docs/programa/gates/decisoes-autonomas.md` (canonização CEO 2026-12-10). Divergências com `docs/programa/critico-consolidado.md` ficam registradas em CF-1 e CF-2 (§11.3); o estado canônico prevalece.
+Estado dos gates conforme o registro canônico `docs/programa/gates/decisoes-autonomas.md` (canonização CEO 2026-12-10). Divergências históricas com `docs/programa/critico-consolidado.md` ficam registradas em CF-1 e CF-2 (§11.3); para G-TENANT, a decisão de 2026-12-11 em ADR-036 atualiza o escopo da etapa 1/E0.2. B' segue como gate de go-live.
 
 | Gate | Tema para M53 | Estado (linha) | Efeito |
 | --- | --- | --- | --- |
 | G-AGENT-OPS | Mandato por agente, `ApprovalRequest`, kill switch por módulo e tenant | `abierto` (sem dossiê datado; `critico-consolidado.md:74` `en progreso`, D-O3) | Bloqueia qualquer agente de M53 (§3.3) |
 | G-AGENT-OS | `AiRun`, `ToolCall` (trilha de agente) | `abierto` (`:36`) | Bloqueia trilha de execução do agente |
-| G-TENANT | RLS em domínio, teste de fuga cross-tenant, prefixo Redis/MQTT | `cumplido` (ADR-036, 2026-12-11, assinatura do CISO sobre `8d9152ed`; registro canônico atualizado no mesmo dia) | Bloqueia qualquer base compartilhada (§5A) e qualquer leitura cruzada |
+| G-TENANT | RLS em domínio, teste de fuga cross-tenant, prefixo Redis/MQTT | `cumplido` na etapa 1/E0.2 por ADR-036 (2026-12-11, assinatura do CISO sobre `8d9152ed`); não é GO de produção | O estado do gate não comprova tabelas M53 ou base compartilhada; as provas de isolamento são próprias de cada implementação, e B' continua gate de go-live |
 | G-COMPLIANCE-AUDIT | `audit_log` append-only, checklists, retenção | `en progreso` (`:79`) | Bloqueia trilha de decisão (RN-19) |
 | G-FISC | DIAN e NIIF; FE, cruzamento de faturas | `en progreso` (registro canônico, CEO 2026-12-10) | Bloqueia regras de fatura (R-07, S-07) |
 | G-PAY | PSP CO; tokenização; titular de conta | `en progreso` (registro canônico, CEO 2026-12-10) | Bloqueia regras de pagamento (R-01, R-05, R-08) |
@@ -427,7 +427,7 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 | Papel | Posição sobre M53 | Risco | Condição |
 | --- | --- | --- | --- |
 | CEO | Decide D-1 (catálogo: M53 listado em `:71`, sem épica) e D-8. Aceita agentes de cruzamento apenas com `ApprovalRequest` e kill switch. | Alto | G-AGENT-OPS fechado antes de qualquer agente |
-| CTO | RLS por `coproperty_id` com teste de fuga; base global em schema separado e job de agregação com papel sem tabela bruta (D-KB-6). | Alto | G-TENANT fechado (D-KB-7) |
+| CTO | RLS por `coproperty_id` com teste de fuga; base global em schema separado e job de agregação com papel sem tabela bruta (D-KB-6). | Alto | G-TENANT cumprido na etapa 1/E0.2; não comprova isolamento de tabelas M53 nem conclui módulo. B' segue como gate de go-live |
 | SD | Alertas como eventos em outbox; consumidores idempotentes por `event_id`; M53 não lê diretamente tabelas de M9 ou M24. | Médio | Contrato de evento antes de cruzamento |
 | SA | Escrita única de alerta no tenant (M53); demais módulos publicam eventos. Sem escrita direta de outro contexto. | Médio | Contratos de evento de M9, M24, M26, M32, M45 |
 | DP | Retenção de pagamento e alerta sem PII; agregado com k e n; teste de re-identificação por diferença de consultas (T-16). | Alto | D-KB-3, D-KB-4 |
@@ -440,7 +440,7 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 | CCS | Alerta ao residente sem nome de fornecedor ou conta; atendimento humano para dúvida (ADR-019 §3). | Médio | RN-18; handoff (M52 RN-21) |
 | CSO | Acesso de agente com escopo mínimo; console de suporte não lê alerta sem sessão auditada (G-PLATFORM-ADMIN). Sem superusuário. | Alto | G-PLATFORM-ADMIN fechado |
 | Legal | Sem parecer. Caso público, Ley 1581 sobre agregado, Ley 675 de responsabilidade e Ley 2300 de franja: `[PENDENTE-ASESOR]`. | Alto | Q-1…Q-10 e Q-KB-1…Q-KB-3 respondidas |
-| Crítico | Base compartilhada cria risco de difamação e de reidentificação; agente com bloqueio sem limite vira falha de operação. Não entrar em produção sem G-AGENT-OPS, G-TENANT e Legal. | Alto | C-1…C-8 (seção 11.4) |
+| Crítico | Base compartilhada cria risco de difamação e de reidentificação; agente com bloqueio sem limite vira falha de operação. Não entrar em produção sem G-AGENT-OPS, B' e Legal; G-TENANT cumprido na etapa 1/E0.2 não substitui o gate B'. | Alto | C-1…C-8 (seção 11.4) |
 
 ### 11.2 Decisões D-n
 
@@ -473,7 +473,7 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 
 | ID | Conflito | Fonte | Ação |
 | --- | --- | --- | --- |
-| CF-1 | G-TENANT `en progreso` (`:25`, `:80`, `:109`, `:127`) e `abierto` (`:327`) no mesmo documento. | `critico-consolidado.md` | Resolvido pelo registro canônico: `en progreso` (CEO 2026-12-10). ADR-036 declara cumprida em 2026-12-11; registro a atualizar (D-KB-7) |
+| CF-1 | `critico-consolidado.md` conserva estados históricos `en progreso`/`abierto` anteriores à decisão de 2026-12-11. ADR-036 fecha G-TENANT na etapa 1/E0.2; isso não é GO de produção, e B' segue como gate de go-live. A ata E0.2 de 08/12 não reabre o item. | `critico-consolidado.md`; ADR-036; ata E0.2 | Divergência histórica; manter os estados e suas datas, sem reabrir G-TENANT |
 | CF-2 | G-FISC e G-PAY `en progreso` e `abierto` no mesmo documento (`:31`, `:86`; `:32`, `:87`). | `critico-consolidado.md` | Resolvido pelo registro canônico: G-FISC e G-PAY `en progreso` (CEO 2026-12-10) |
 | CF-3 | M49 matriz dá `accountant` carregar (`M49:59`) e aprovar (`M49:60`) relatório, e a regra (`M49:66`) diz o contrário. | `mapa:219` (C-6) | Corrigir matriz em M49; T-8 de M49 |
 
@@ -485,7 +485,7 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 | C-2 | Alerta roteado a quem fez o fato anula a detecção. | RN-15; regra 7 (`mapa:246`) | T-13 |
 | C-3 | Tipologia com caso público com cidade e ano pode identificar conjunto e pessoa. | `pesquisa §6` (`:300–311`); Q-6 | RN-27; D-KB-2 |
 | C-4 | Agregado com k = 5 em poucos tenants de uma cidade ainda reidentifica. | R-A1, R-A3 (`mapa:288–290`) | D-KB-3 e D-KB-4; T-7 |
-| C-5 | Estado de G-TENANT inconsistente no gate (`critico-consolidado.md`). | §2 deste arquivo | CF-1 |
+| C-5 | Divergência histórica de estado G-TENANT entre documentos, resolvida para a etapa 1/E0.2 pela decisão posterior de 2026-12-11. B' permanece como gate de go-live. | §2 deste arquivo | CF-1 |
 | C-6 | Bloqueio automático de pagamento de fornecedor legítimo quebra operação e gera responsabilidade. | RN-13; Q-10 | Só retenção; liberação humana; D-2 |
 | C-7 | Painel de proprietário usado como arma de reputação (publicar alerta com nome). | RN-18 | T-10 |
 | C-8 | Agente sem kill switch por tenant deixa controle parado no pior momento. | RN-14; G-AGENT-OPS | T-6; D-2 |
