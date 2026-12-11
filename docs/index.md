@@ -295,3 +295,4 @@
 - [2026-12-11-openbot-fila-ciso](revisao/2026-12-11-openbot-fila-ciso.md)
 
 - [Proxy de saída do navegador dos agentes (browser-egress)](ops/browser-egress.md)
+- [Crítico delta — M24 proveedores 2026-12-11](revisao/2026-12-11-critic-delta-m24.md)
