@@ -4,6 +4,7 @@ import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { AuthGate } from "./auth/AuthGate.tsx";
 import { AppShell } from "./components/app/AppShell.tsx";
 import { AuthLayout } from "./components/app/AuthLayout.tsx";
+import { AuthSplitLayout } from "./components/app/AuthSplitLayout.tsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { Skeleton } from "./ui/skeleton.tsx";
 import { featureRoutes } from "./features/registry.ts";
@@ -41,9 +42,15 @@ export function App() {
                   key={route.path}
                   path={route.path}
                   element={
-                    <AuthLayout>
-                      <Page />
-                    </AuthLayout>
+                    route.layout === "split" ? (
+                      <AuthSplitLayout>
+                        <Page />
+                      </AuthSplitLayout>
+                    ) : (
+                      <AuthLayout>
+                        <Page />
+                      </AuthLayout>
+                    )
                   }
                 />
               ))}
