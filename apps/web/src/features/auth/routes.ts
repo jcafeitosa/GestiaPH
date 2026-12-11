@@ -15,12 +15,20 @@ export const routes: FeatureRoute[] = [
   },
   {
     path: "/recuperar",
+    layout: "split",
     load: () => import("./pages/RecoverPage.tsx"),
     access: "public",
   },
   {
     path: "/restablecer",
+    layout: "split",
     load: () => import("./pages/ResetPasswordPage.tsx"),
+    access: "public",
+  },
+  {
+    path: "/mfa",
+    layout: "split",
+    load: () => import("./pages/MfaPage.tsx"),
     access: "public",
   },
   {
