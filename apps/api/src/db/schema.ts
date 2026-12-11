@@ -135,6 +135,8 @@ export const memberships = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.copropertyId] }),
+    // Target of the composite FK from staff_members: a staff member can only be linked to a login that is a member of the same coproperty.
+    unique("memberships_coproperty_user_unique").on(t.copropertyId, t.userId),
     check(
       "memberships_roles_check",
       sql`cardinality(${t.roles}) >= 1 AND ${t.roles} <@ ARRAY['platform_operator','director','admin_ph','accountant','presidente_consejo','consejero','tesorero_consejo','secretario_consejo','revisor_fiscal','porteria','staff','residente','copropietario']::text[]`,
@@ -1756,6 +1758,13 @@ export const staffMembers = pgTable(
   (t) => [
     // Target of the composite FKs from staff_assignments (tenant-consistent references).
     unique("staff_member_coproperty_id_unique").on(t.copropertyId, t.id),
+    // CISO (M52): a linked login must hold an active membership in the same coproperty. A row in memberships is that membership.
+    // NULL user_id is not checked (MATCH SIMPLE). No action: a membership cannot be removed while a staff member points to it.
+    foreignKey({
+      name: "staff_member_membership_fk",
+      columns: [t.copropertyId, t.userId],
+      foreignColumns: [memberships.copropertyId, memberships.userId],
+    }).onDelete("no action"),
     check("staff_member_employment_check", sql`${t.employment} = 'direct'`),
     check(
       "staff_member_document_type_check",

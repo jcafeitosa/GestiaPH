@@ -1,4 +1,4 @@
-// M52 staff core tenant isolation (Postgres, RLS). Needs TEST_DATABASE_URL AND the staff tables (migration after 0055,
+// M52 staff core tenant isolation (Postgres, RLS). Needs TEST_DATABASE_URL AND the staff tables (migration 0096,
 // not written yet): when either is missing, the whole suite is skipped. Mirrors the oncall suite.
 import { ownerInsertCopropertiesLinked, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
