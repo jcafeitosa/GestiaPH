@@ -8,6 +8,7 @@ import { Button } from "@/ui/button.tsx";
 import { ThemeToggle } from "@/components/app/ThemeToggle.tsx";
 import { Input } from "@/ui/input.tsx";
 import { safeNext } from "../safe-next.ts";
+import { enabledSocialProviders } from "../social-providers.ts";
 import { authStrings } from "../strings.ts";
 import { verificationCallbackUrl } from "../verification.ts";
 
@@ -18,6 +19,7 @@ type ResendState = "idle" | "pending" | "done" | "error";
 export default function LoginPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const socialProviders = enabledSocialProviders();
   const next = safeNext(params.get("next"));
   const session = authClient.useSession();
   const verified = params.get("verificado") === "1";
@@ -170,6 +172,23 @@ export default function LoginPage() {
               {t.resendError}
             </p>
           )}
+        </div>
+      )}
+
+      {socialProviders.length > 0 && (
+        <div className="grid gap-3">
+          <div className="flex items-center gap-3 text-xs uppercase text-muted-foreground">
+            <span className="h-px flex-1 bg-border" />
+            {authStrings.signIn.socialSeparator}
+            <span className="h-px flex-1 bg-border" />
+          </div>
+          <div className="grid gap-2">
+            {socialProviders.map((provider) => (
+              <Button key={provider} type="button" variant="outline" onClick={() => authClient.signIn.social({ provider, callbackURL: next })}>
+                {authStrings.signIn.socialLabel} {provider === "google" ? "Google" : provider === "apple" ? "Apple" : "Microsoft"}
+              </Button>
+            ))}
+          </div>
         </div>
       )}
 
