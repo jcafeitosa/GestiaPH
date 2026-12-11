@@ -2,13 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { DataTable, type DataColumn } from "@/components/app/DataTable.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
-import { StateMessage } from "@/components/app/StateMessage.tsx";
 import { StatusBadge } from "@/components/app/StatusBadge.tsx";
 import type { Tone } from "@/lib/status-tones.ts";
 import { agentesEs } from "@/locales/es-CO/agentes.ts";
 import { Alert, AlertDescription } from "@/ui/alert.tsx";
 import { agentesApi } from "../api.ts";
-import type { AgentOrigin, AgentStatus, AgentSummary } from "../types.ts";
+import { filterAgentsByOrigin, showExampleDataNotice, type ListOrigin } from "../view-model.ts";
+import type { AgentStatus, AgentSummary } from "../types.ts";
 
 const t = agentesEs;
 const dateFormat = new Intl.DateTimeFormat("es-CO", { dateStyle: "medium" });
@@ -44,9 +44,6 @@ const columns: DataColumn<AgentSummary>[] = [
   },
 ];
 
-/** Sub-pages filter by these origins; the platform origin is only visible in the full list. */
-type ListOrigin = Exclude<AgentOrigin, "plataforma">;
-
 /** Shared list for /agentes and its origin-filtered sub-pages. Data comes from the agents API (mock for now). */
 export function AgentesListView({ origin }: { origin?: ListOrigin }) {
   const copy = origin ? t.lists[origin] : t.lists.all;
@@ -55,38 +52,32 @@ export function AgentesListView({ origin }: { origin?: ListOrigin }) {
     queryFn: () => agentesApi.listAgents(),
   });
 
-  const rows = list.data?.filter((agent) => !origin || agent.origin === origin);
+  // Error, loading and empty states are rendered by DataTable, the single path for this list.
+  const rows = list.data ? filterAgentsByOrigin(list.data, origin) : undefined;
 
   return (
     <section className="grid gap-6" aria-labelledby="agentes-title">
       <PageHeader title={copy.title} description={copy.description} />
 
-      <Alert>
-        <AlertDescription>{t.mockNotice}</AlertDescription>
-      </Alert>
-
-      {list.isError ? (
-        <StateMessage
-          variant="error"
-          message={t.loadError}
-          retryLabel={t.retry}
-          onRetry={() => void list.refetch()}
-        />
-      ) : (
-        <DataTable
-          title={t.table.title}
-          description={t.table.description}
-          caption={copy.caption}
-          columns={columns}
-          rows={rows}
-          getRowId={(row) => row.id}
-          getSearchText={(row) => `${row.name} ${row.cargo}`}
-          isLoading={list.isPending}
-          isError={list.isError}
-          onRetry={() => void list.refetch()}
-          emptyMessage={t.table.empty}
-        />
+      {showExampleDataNotice() && (
+        <Alert>
+          <AlertDescription>{t.mockNotice}</AlertDescription>
+        </Alert>
       )}
+
+      <DataTable
+        title={t.table.title}
+        description={t.table.description}
+        caption={copy.caption}
+        columns={columns}
+        rows={rows}
+        getRowId={(row) => row.id}
+        getSearchText={(row) => `${row.name} ${row.cargo}`}
+        isLoading={list.isPending}
+        isError={list.isError}
+        onRetry={() => void list.refetch()}
+        emptyMessage={t.table.empty}
+      />
     </section>
   );
 }

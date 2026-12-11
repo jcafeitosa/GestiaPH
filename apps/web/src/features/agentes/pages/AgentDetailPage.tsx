@@ -7,9 +7,11 @@ import type { Tone } from "@/lib/status-tones.ts";
 import { cn } from "@/lib/utils.ts";
 import { agentesEs } from "@/locales/es-CO/agentes.ts";
 import { buttonVariants } from "@/ui/button.tsx";
+import { Alert, AlertDescription } from "@/ui/alert.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "@/ui/card.tsx";
 import { Skeleton } from "@/ui/skeleton.tsx";
 import { agentesApi } from "../api.ts";
+import { detailState, showExampleDataNotice } from "../view-model.ts";
 import type { AgentStatus } from "../types.ts";
 
 const t = agentesEs;
@@ -39,7 +41,9 @@ export default function AgentDetailPage() {
     queryFn: () => agentesApi.getAgent(agentId),
   });
 
-  if (query.isPending) {
+  const state = detailState(query);
+
+  if (state === "loading") {
     return (
       <div className="flex flex-col gap-6">
         <BackLink />
@@ -49,7 +53,7 @@ export default function AgentDetailPage() {
     );
   }
 
-  if (query.isError) {
+  if (state === "error") {
     return (
       <div className="flex flex-col gap-6">
         <BackLink />
@@ -65,7 +69,7 @@ export default function AgentDetailPage() {
 
   const agent = query.data;
 
-  if (!agent) {
+  if (state === "not-found" || !agent) {
     return (
       <div className="flex flex-col gap-6">
         <BackLink />
@@ -84,6 +88,11 @@ export default function AgentDetailPage() {
   return (
     <div className="flex flex-col gap-6">
       <BackLink />
+      {showExampleDataNotice() && (
+        <Alert>
+          <AlertDescription>{t.mockNotice}</AlertDescription>
+        </Alert>
+      )}
       <PageHeader title={agent.name} description={agent.description} />
 
       <Card>
