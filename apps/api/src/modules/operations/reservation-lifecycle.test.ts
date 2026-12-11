@@ -149,7 +149,7 @@ describe.skipIf(!DB_TESTS)("M7 overlap backstop (EXCLUDE, migration 0055)", () =
   });
 
   test("the constraint itself rejects a concurrent overlapping insert that skips the advisory lock (SQLSTATE 23P01)", async () => {
-    const start = new Date(Date.now() + 10 * D);
+    const start = new Date(Date.now() + 80 * D);
     const end = new Date(start.getTime() + 2 * H);
     const insertRaw = (unit: string) =>
       withTenantContext(ctxA, (tx) =>
