@@ -24,3 +24,10 @@ O passo `tenant_created` do onboarding precisa criar a administradora (`manageme
 ## Consequências
 
 - `admin_invited` não cabe no modelo atual: `membership_invitation` e `memberships` exigem `coproperty_id`, e a administradora recém-criada ainda não tem copropiedad. Precisa de uma decisão própria (convite no nível da administradora). Segue como pendência do ONB-1.
+
+## Revisão de acompanhamento (ONB-1 follow-up, 2026-12-11)
+
+- **Fonte do nome legal:** o vínculo é `platform_client_account.won_lead_id` (FK para `platform_lead`), gravado no ganho do lead. Não se lê mais o payload do outbox. Contas anteriores foram preenchidas pela migração `0097`.
+- **Validação do nome:** a função normaliza o nome (bordas sem espaço em Unicode, espaços internos colapsados) e rejeita caracteres de controle e marcas bidi/zero-width com `22023`.
+- **Erros do passo:** a função roda em savepoint. Um `42501`, `P0002` ou `22023` vira passo `failed` com `last_error_code`, e a transação continua.
+- **Risco aceito:** `ref_id` preenchido é tratado como vínculo válido. A plataforma não lê `management_companies` sem escopo, então a existência do casco não é rechecada no runner.

@@ -16,6 +16,7 @@ import { sql } from "drizzle-orm";
 import { Role } from "../../auth/roles.ts";
 import { runAsPlatformRole } from "./guard.ts";
 import type { DbTx } from "../../tenant/rls.ts";
+import { sqlStateOf } from "../../db/pg-errors.ts";
 
 export const STEP_CODES = ["account_linked", "tenant_created", "admin_invited", "units_imported", "sedes_configured"] as const;
 export type StepCode = (typeof STEP_CODES)[number];
@@ -32,10 +33,22 @@ const WIRED_STEPS: readonly StepCode[] = ["account_linked", "tenant_created"];
 
 type StepOutcome = { ok: true } | { ok: false; code: string };
 
+/** SQLSTATE of the function's raise -> step error code. Anything else is a bug or an outage and rethrows (500). */
+const TENANT_SHELL_ERRORS: Record<string, string> = {
+  "42501": "platform_role_required",
+  P0002: "account_not_found",
+  "22023": "legal_name_invalid",
+};
+
 /**
  * tenant_created: creates the management_companies shell through platform_create_tenant_shell (SECURITY DEFINER,
- * platform_operator only, audited) and links the account. The legal name is the company of the lead that was won.
- * Validation runs before the function, so a failure never aborts the transaction.
+ * platform_operator only, audited) and links the account. The legal name is the company of the lead that was won,
+ * read from the relational link platform_client_account.won_lead_id (ADR-050, not from the outbox payload).
+ * The function runs inside a savepoint: a validation raise becomes a failed step with its error code, and the run's
+ * transaction keeps going, so attempts and last_error_code are recorded.
+ *
+ * Known risk, accepted (ADR-050): a non-null ref_id is trusted as linked. The platform role cannot read tenant rows
+ * without scope, so the shell's existence is not re-checked here.
  */
 async function runTenantCreated(tx: DbTx, accountId: string): Promise<StepOutcome> {
   const accounts = await tx.execute(sql`select kind, ref_id from platform_client_account where id = ${accountId}`);
@@ -46,17 +59,24 @@ async function runTenantCreated(tx: DbTx, accountId: string): Promise<StepOutcom
 
   const leads = await tx.execute(sql`
     select l.company_name
-    from platform_outbox_event e
-    join platform_lead l on l.id = (e.payload ->> 'lead_id')::uuid
-    where e.topic = 'platform.lead.won' and e.payload ->> 'account_id' = ${accountId}
-    order by e.created_at desc limit 1
+    from platform_client_account a
+    join platform_lead l on l.id = a.won_lead_id
+    where a.id = ${accountId}
   `);
   const [lead] = leads as unknown as { company_name: string }[];
   if (!lead) return { ok: false, code: "lead_not_found" };
   const name = lead.company_name.trim();
   if (name.length < 2 || name.length > 200) return { ok: false, code: "legal_name_invalid" };
 
-  await tx.execute(sql`select platform_create_tenant_shell(${accountId}::uuid, ${name})`);
+  try {
+    await tx.transaction(async (savepoint) => {
+      await savepoint.execute(sql`select platform_create_tenant_shell(${accountId}::uuid, ${name})`);
+    });
+  } catch (error) {
+    const code = TENANT_SHELL_ERRORS[sqlStateOf(error) ?? ""];
+    if (code) return { ok: false, code };
+    throw error;
+  }
   return { ok: true };
 }
 

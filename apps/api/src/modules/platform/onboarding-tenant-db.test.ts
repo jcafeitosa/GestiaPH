@@ -63,10 +63,10 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
         values (${leadId}, ${companyName}, 'Marta Díaz', ${`m.${RUN}@prueba.test`}, 'event', 'won', ${operatorId}, 'CO')
       `);
       await tx.execute(sql`
-        insert into platform_client_account (id, kind, status, plan_code, country_code)
-        values (${accountId}, 'management_company', 'provisioning', 'pro', 'CO'),
-               (${orphanAccountId}, 'management_company', 'provisioning', 'pro', 'CO'),
-               (${copropertyAccountId}, 'coproperty', 'provisioning', 'pro', 'CO')
+        insert into platform_client_account (id, kind, status, plan_code, country_code, won_lead_id)
+        values (${accountId}, 'management_company', 'provisioning', 'pro', 'CO', ${leadId}::uuid),
+               (${orphanAccountId}, 'management_company', 'provisioning', 'pro', 'CO', null),
+               (${copropertyAccountId}, 'coproperty', 'provisioning', 'pro', 'CO', null)
       `);
       await tx.execute(sql`
         insert into platform_outbox_event (topic, payload, actor_id)
@@ -215,5 +215,61 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
   test("the audit table is append-only", async () => {
     await expect(asOperator((tx) => tx.execute(sql`update platform_tenant_creation_audit set actor_id = 'x'`))).rejects.toThrow();
     await expect(asOperator((tx) => tx.execute(sql`delete from platform_tenant_creation_audit`))).rejects.toThrow();
+  });
+  test("the legal name is rejected when it holds a bidi or zero-width mark, and the step fails without aborting the run", async () => {
+    const lead = crypto.randomUUID();
+    const account = crypto.randomUUID();
+    await asOperator(async (tx) => {
+      await tx.execute(sql`
+        insert into platform_lead (id, company_name, contact_name, contact_email, source, stage, owner_id, country_code)
+        values (${lead}, ${`Admin\u200bONB ${RUN}`}, 'Marta Díaz', ${`z.${RUN}@prueba.test`}, 'event', 'won', ${operatorId}, 'CO')
+      `);
+      await tx.execute(sql`
+        insert into platform_client_account (id, kind, status, plan_code, country_code, won_lead_id)
+        values (${account}, 'management_company', 'provisioning', 'pro', 'CO', ${lead}::uuid)
+      `);
+    });
+    const run = await startRun(account, "e");
+    const body = await retry(run, `onbt-${RUN}-5`);
+    expect(body.step.status).toBe("failed");
+    expect(body.step.last_error_code).toBe("legal_name_invalid");
+    const refs = await asOperator((tx) => tx.execute(sql`select ref_id from platform_client_account where id = ${account}`));
+    expect((refs as unknown as { ref_id: string | null }[])[0]?.ref_id).toBeNull();
+  });
+
+  test("the legal name source is the relational link: an outbox event without won_lead_id is not used (lead_not_found)", async () => {
+    const lead = crypto.randomUUID();
+    const account = crypto.randomUUID();
+    await asOperator(async (tx) => {
+      await tx.execute(sql`
+        insert into platform_lead (id, company_name, contact_name, contact_email, source, stage, owner_id, country_code)
+        values (${lead}, ${`Fuente Payload ${RUN}`}, 'Marta Díaz', ${`p.${RUN}@prueba.test`}, 'event', 'won', ${operatorId}, 'CO')
+      `);
+      await tx.execute(sql`
+        insert into platform_client_account (id, kind, status, plan_code, country_code)
+        values (${account}, 'management_company', 'provisioning', 'pro', 'CO')
+      `);
+      await tx.execute(sql`
+        insert into platform_outbox_event (topic, payload, actor_id)
+        values ('platform.lead.won', jsonb_build_object('lead_id', ${lead}::text, 'account_id', ${account}::text), ${operatorId})
+      `);
+    });
+    const run = await startRun(account, "f");
+    const body = await retry(run, `onbt-${RUN}-6`);
+    expect(body.step.last_error_code).toBe("lead_not_found");
+  });
+
+  test("the function rejects control characters and ignores edge whitespace (direct call)", async () => {
+    const fresh = crypto.randomUUID();
+    await asOperator((tx) =>
+      tx.execute(sql`insert into platform_client_account (id, kind, status, plan_code, country_code) values (${fresh}, 'management_company', 'provisioning', 'pro', 'CO')`),
+    );
+    let code = "";
+    try {
+      await asOperator((tx) => tx.execute(sql`select platform_create_tenant_shell(${fresh}::uuid, ${"Admin\u0007X"})`));
+    } catch (e) {
+      code = String((e as { cause?: { errno?: string } }).cause?.errno ?? "");
+    }
+    expect(code).toBe("22023");
   });
 });
