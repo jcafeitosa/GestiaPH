@@ -442,6 +442,13 @@
       "when": 1798003300000,
       "tag": "0095_platform_tenant_shell",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1798003400000,
+      "tag": "0097_platform_tenant_audit_no_truncate",
+      "breakpoints": true
     }
   ]
 }
