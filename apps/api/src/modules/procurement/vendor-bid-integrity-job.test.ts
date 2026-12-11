@@ -71,6 +71,7 @@ describe("vendor-bid-integrity job alert path (CEO condition B, stub alert sende
       enumerate: async () => ["co-1", "co-2"],
       verify: async (copropertyId) =>
         copropertyId === "co-1" ? { checked: 3, divergent: ["bid-a"] } : { checked: 2, divergent: [] },
+      record: async () => {},
     });
     expect(alerts).toEqual([{ job: "vendor-bid-integrity", coproperty_id: "co-1", divergent: 1 }]);
     expect(run).toEqual({ coproperties: 2, checked: 5, divergent: 1 });
@@ -107,11 +108,80 @@ describe("vendor-bid-integrity job alert path (CEO condition B, stub alert sende
           verified.push(copropertyId);
           return { checked: 1, divergent: ["bid-x"] };
         },
+        record: async () => {},
       });
     } finally {
       console.error = originalError;
     }
     expect(verified).toEqual(["co-1", "co-2"]);
     expect(errors.map((args) => args[0])).toEqual(["vendor_bid_integrity_alert_failed", "vendor_bid_integrity_alert_failed"]);
+  });
+});
+
+describe("vendor-bid-integrity job persistence (CISO review item 2, stub record)", () => {
+  test("each divergent bid id is handed to the record step, per coproperty, with no values", async () => {
+    const recorded: Array<{ copropertyId: string; bidIds: string[] }> = [];
+    await runVendorBidIntegrityJob({
+      keyring,
+      alert: async () => {},
+      enumerate: async () => ["co-1", "co-2"],
+      verify: async (copropertyId) =>
+        copropertyId === "co-1" ? { checked: 3, divergent: ["bid-a", "bid-b"] } : { checked: 2, divergent: [] },
+      record: async (copropertyId, bidIds) => {
+        recorded.push({ copropertyId, bidIds });
+      },
+    });
+    expect(recorded).toEqual([{ copropertyId: "co-1", bidIds: ["bid-a", "bid-b"] }]);
+  });
+
+  test("a persistence failure is logged, the alert is still sent, the other coproperties run, and the run throws", async () => {
+    const verified: string[] = [];
+    const alerts: IntegrityAlert[] = [];
+    const errors: unknown[][] = [];
+    const originalError = console.error;
+    console.error = (...args: unknown[]) => {
+      errors.push(args);
+    };
+    let thrown: unknown;
+    try {
+      await runVendorBidIntegrityJob({
+        keyring,
+        alert: async (alert) => {
+          alerts.push(alert);
+        },
+        enumerate: async () => ["co-1", "co-2"],
+        verify: async (copropertyId) => {
+          verified.push(copropertyId);
+          return { checked: 1, divergent: ["bid-x"] };
+        },
+        record: async (copropertyId) => {
+          if (copropertyId === "co-1") throw new Error("insert refused");
+        },
+      });
+    } catch (err) {
+      thrown = err;
+    } finally {
+      console.error = originalError;
+    }
+    expect(verified).toEqual(["co-1", "co-2"]);
+    expect(alerts.map((alert) => alert.coproperty_id)).toEqual(["co-1", "co-2"]);
+    expect(errors.map((args) => args[0])).toEqual(["vendor_bid_integrity_record_failed"]);
+    expect(JSON.stringify(errors)).not.toMatch(/bid-x/);
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).message).toMatch(/not persisted for 1 coproperties/);
+  });
+
+  test("no divergence: nothing is recorded and the run does not throw", async () => {
+    let recorded = 0;
+    await runVendorBidIntegrityJob({
+      keyring,
+      alert: async () => {},
+      enumerate: async () => ["co-1"],
+      verify: async () => ({ checked: 4, divergent: [] }),
+      record: async () => {
+        recorded += 1;
+      },
+    });
+    expect(recorded).toBe(0);
   });
 });

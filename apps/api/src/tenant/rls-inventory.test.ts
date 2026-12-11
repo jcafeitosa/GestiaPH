@@ -73,6 +73,13 @@ const TRUE_POLICY_ALLOW: Record<string, string> = {
 // 0084_coproperty_management_link_birth.sql forces them, so the owner is subject to their policies too.
 const ROOT_TENANT_TABLES = ["coproperties", "management_companies"] as const;
 
+// Tenant tables the owner reads without a coproperty scope on purpose. Each entry needs a reason.
+// bid_opening_index: the integrity job's enumeration (CISO review 3, migration 0085). Ids only (coproperty_id, id,
+// created_at); the policy admits the owner by current_user, never by a setting, and the app role has no grant.
+const OWNER_ENUMERATION_ALLOW: Record<string, string> = {
+  bid_opening_index: "owner-readable by design: coproperty ids of openings, nothing else. See migration 0085 and the M43 spec §9.",
+};
+
 describe.skipIf(!DB_TESTS)("G-TENANT 1b: policy shape", () => {
   test("every tenant table has a write policy (ALL, INSERT or UPDATE) with a WITH CHECK clause", async () => {
     const rows = await db.execute<{ table_name: string; write_checks: number }>(sql`
@@ -168,7 +175,9 @@ describe.skipIf(!DB_TESTS)("G-TENANT 3: without tenant context, the RLS role rea
     } else {
       const unscopedOwner = new Map<string, number>();
       for (const table of tables) unscopedOwner.set(table, await countRows(db, table));
-      const ownerLeaks = tables.filter((table) => (unscopedOwner.get(table) ?? 0) !== 0);
+      const ownerLeaks = tables.filter(
+        (table) => (unscopedOwner.get(table) ?? 0) !== 0 && !Object.hasOwn(OWNER_ENUMERATION_ALLOW, table),
+      );
       if (ownerLeaks.length > 0) {
         throw new Error(`rows visible to the owner without tenant scope (FORCE RLS missing): ${ownerLeaks.join(", ")}`);
       }
@@ -250,6 +259,8 @@ const EXTRA_TENANT_TABLES = ["coproperties"];
 const ALLOWLIST: Record<string, string> = {
   "modules/procurement/vendor-bid-integrity.ts":
     "M43 integrity audit (CEO condition 2). Reads bid_openings with vendor_bids.bid_commitment, which gestiaph_app cannot select, so it runs on the owner connection in a transaction that sets the coproperty scope (verifyCoproperty). Run as a CLI or a scheduled job, never from a request handler.",
+  "modules/procurement/vendor-bid-integrity-job.ts":
+    "M43 daily integrity job (CISO review 2 and 3). The owner connection enumerates the coproperties through vendor_bid_integrity_coproperties() (ids only) and persists the divergences into vendor_bid_integrity_alerts inside enterOwnerTenantScope. Never run from a request handler; the job is not started yet (spec M43 §9).",
   "tenant/owner-write.ts":
     "Owner-connection fixture and dev seed helpers (ownerTx, ownerInsertCoproperties, ownerInsertManagementCompanies). Every write sets its own tenant scope first. Imported by tests and db/seed.ts only, never by a request handler.",
   "tenant/invitations.ts":

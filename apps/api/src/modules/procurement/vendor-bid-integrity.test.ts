@@ -7,7 +7,15 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
 import { user } from "../../db/auth-schema.ts";
-import { accessAuditLog, bidOpeningApprovals, bidOpenings, memberships, vendorBids, vendorInvitations } from "../../db/schema.ts";
+import {
+  accessAuditLog,
+  bidOpeningApprovals,
+  bidOpenings,
+  memberships,
+  vendorBidIntegrityAlerts,
+  vendorBids,
+  vendorInvitations,
+} from "../../db/schema.ts";
 import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import { computeBidCommitment } from "./vendor-bid-commitment.ts";
@@ -183,7 +191,7 @@ describe.skipIf(!enabled)("M43 integrity audit of the opened bids (CEO condition
 
   test("CEO condition B: enumeration is not an RLS bypass: the owner sees no opening without the function, and the app role cannot call it", async () => {
     await openedBid(410_000_000, "COT-ENUM");
-    // The owner outside any coproperty scope sees no opening: the tenant policy matches nothing and the enumeration policy is off.
+    // The owner outside any coproperty scope sees no opening: the tenant policy matches nothing.
     const plain = await db.transaction(async (tx) => {
       const rows = (await tx.execute(sql`select count(*)::int as n from bid_openings`)) as unknown as Array<{ n: number }>;
       return rows[0]!.n;
@@ -198,14 +206,56 @@ describe.skipIf(!enabled)("M43 integrity audit of the opened bids (CEO condition
       (err) => String(err instanceof Error ? err.message : err) + " " + String((err as { cause?: { message?: string } }).cause?.message ?? ""),
     );
     expect(denied).toMatch(/permission denied/i);
+  });
 
-    // The app role cannot widen its own scope by setting the enumeration GUC: its current user is not the owner.
-    const withGuc = await withTenantContext({ userId: sec, copropertyId: co, managementCompanyId: mcId }, async (tx) => {
-      const before = (await tx.execute(sql`select count(*)::int as n from bid_openings`)) as unknown as Array<{ n: number }>;
-      await tx.execute(sql`select set_config('app.integrity_enumeration', 'on', true)`);
-      const after = (await tx.execute(sql`select count(*)::int as n from bid_openings`)) as unknown as Array<{ n: number }>;
-      return { before: before[0]!.n, after: after[0]!.n };
-    });
-    expect(withGuc.after).toBe(withGuc.before);
+  test("CISO review 3: the app role cannot read the index table, and the index holds ids only", async () => {
+    await openedBid(415_000_000, "COT-INDEX");
+    const denied = await withTenantContext({ userId: sec, copropertyId: co, managementCompanyId: mcId }, (tx) =>
+      tx.execute(sql`select count(*) from bid_opening_index`),
+    ).then(
+      () => "readable",
+      (err) => String(err instanceof Error ? err.message : err) + " " + String((err as { cause?: { message?: string } }).cause?.message ?? ""),
+    );
+    expect(denied).toMatch(/permission denied/i);
+
+    // Ids and a timestamp only: no amount, reference, commitment or role column exists to leak.
+    const columns = (await db.execute(sql`
+      select column_name from information_schema.columns
+       where table_schema = 'public' and table_name = 'bid_opening_index' order by column_name`)) as unknown as Array<{ column_name: string }>;
+    expect(columns.map((c) => c.column_name)).toEqual(["coproperty_id", "created_at", "id"]);
+
+    // The index is maintained by the trigger: the coproperty of the opening is indexed.
+    const indexed = await db.execute(sql`select 1 from bid_opening_index where coproperty_id = ${co}::uuid`);
+    expect(indexed.length).toBeGreaterThan(0);
+  });
+
+  test("CISO review 2: the daily job persists one alert row per divergent bid, ids only", async () => {
+    const bidId = await openedBid(505_000_000, "COT-PERSIST");
+    await ownerTx(co, (tx) => tx.update(bidOpenings).set({ amountMinor: 505_000_001 }).where(eq(bidOpenings.bidId, bidId)));
+
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      await runVendorBidIntegrityJob({ keyring, alert: async () => {} });
+    } finally {
+      warn.mockRestore();
+    }
+
+    const rows = await ownerTx(co, (tx) =>
+      tx.select().from(vendorBidIntegrityAlerts).where(eq(vendorBidIntegrityAlerts.bidId, bidId)),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.job).toBe("vendor-bid-integrity");
+    expect(rows[0]!.copropertyId).toBe(co);
+    // The persisted row carries no value: no amount, reference or commitment column exists on the table.
+    expect(Object.keys(rows[0]!).sort()).toEqual(["bidId", "copropertyId", "createdAt", "id", "job"]);
+
+    // The app role has no grant on the alert table.
+    const appDenied = await withTenantContext({ userId: sec, copropertyId: co, managementCompanyId: mcId }, (tx) =>
+      tx.execute(sql`select count(*) from vendor_bid_integrity_alerts`),
+    ).then(
+      () => "readable",
+      (err) => String(err instanceof Error ? err.message : err) + " " + String((err as { cause?: { message?: string } }).cause?.message ?? ""),
+    );
+    expect(appDenied).toMatch(/permission denied/i);
   });
 });

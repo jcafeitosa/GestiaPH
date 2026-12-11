@@ -1298,6 +1298,53 @@ export const bidOpenings = pgTable(
 ).enableRLS();
 
 /**
+ * Coproperties with at least one opening (CISO review item 3; migration 0085). The integrity job enumerates through
+ * vendor_bid_integrity_coproperties(), which reads only this table. An AFTER INSERT trigger on bid_openings keeps it.
+ * Ids only. The policy is keyed on current_user (the owner), never on a setting, and the app role has no grant.
+ */
+export const bidOpeningIndex = pgTable(
+  "bid_opening_index",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("bid_opening_index_coproperty_unique").on(t.copropertyId),
+    pgPolicy("bid_opening_index_owner_only", {
+      as: "permissive",
+      for: "all",
+      to: "public",
+      using: sql`current_user = 'gestiaph_owner'`,
+      withCheck: sql`current_user = 'gestiaph_owner'`,
+    }),
+  ],
+).enableRLS();
+
+/**
+ * Persistent record of the daily integrity job's divergences (CISO review item 2; vendor-bid-integrity-job.ts). One row per
+ * divergent opening, ids only. Written by the owner inside the coproperty scope; gestiaph_app has no grant.
+ */
+export const vendorBidIntegrityAlerts = pgTable(
+  "vendor_bid_integrity_alerts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    job: text("job").notNull(),
+    bidId: uuid("bid_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("vendor_bid_integrity_alerts_coproperty_created_idx").on(t.copropertyId, t.createdAt),
+    copropertyIsolation("vendor_bid_integrity_alerts_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
  * Pending opening approval (spec M43 §6, D-12). The first consejo member (opener A) requests the opening; the other
  * consejo member, in his own session, countersigns it and the opening is completed in the same transaction. Holds the
  * requester's user id and role and the request's Idempotency-Key. Expires 24 h after the request. A row is deleted when

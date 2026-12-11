@@ -179,12 +179,41 @@ GRANT EXECUTE ON FUNCTION "vendor_bid_countersignable"(uuid, uuid, timestamptz) 
 -- (closes_at) has passed and the approval proof holds. The countersignature path sees it through vendor_bid_countersignable
 -- (the approval row), not through a GUC: a session can set any app.* value.
 CREATE POLICY "vendor_bids_hidden_until_opened" ON "vendor_bids" AS RESTRICTIVE FOR SELECT TO public USING (exists (select 1 from "bid_openings" as o where o.bid_id = "vendor_bids"."id") or "vendor_bid_countersignable"("vendor_bids"."coproperty_id", "vendor_bids"."id", (select i."closes_at" from "vendor_invitations" as i where i."id" = "vendor_bids"."invitation_id")));--> statement-breakpoint
--- System-level enumeration for the daily integrity audit (CEO decision 2026-12-11, condition B; vendor-bid-integrity-job.ts).
--- The owner has FORCE RLS and NOBYPASSRLS, so an ordinary query finds no opening outside a coproperty scope. This policy admits
--- the opening rows only while vendor_bid_integrity_coproperties() runs: the current user must be the owner AND the transaction
--- must carry the GUC that the function sets. The app role is refused twice: its current_user is gestiaph_app, and it has no
--- EXECUTE on the function. The function returns coproperty ids only, never amounts, references or commitments.
-CREATE POLICY "bid_openings_integrity_enumeration" ON "bid_openings" AS PERMISSIVE FOR SELECT TO public USING (current_user = 'gestiaph_owner' AND current_setting('app.integrity_enumeration', true) = 'on');--> statement-breakpoint
+-- Enumeration for the daily integrity audit (CEO decision 2026-12-11, condition B; CISO review item 3; vendor-bid-integrity-job.ts).
+-- The job needs the coproperties that have openings, and it must not read the openings to learn them. bid_opening_index holds one
+-- row per such coproperty: an id, the coproperty id and a timestamp, nothing else (no amounts, references or commitments).
+-- An AFTER INSERT trigger on bid_openings keeps it (bid_opening_index_maintain, SECURITY DEFINER). Nothing else writes it.
+-- The policy is keyed on current_user, never on a setting: a session can set any app.* value, which is why the GUC was refused.
+-- Only the owner role passes it, and the app role has no grant on the table, so its SELECT is refused before the policy runs.
+-- The owner's own statements can read the ids; the table holds nothing else.
+CREATE TABLE "bid_opening_index" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"coproperty_id" uuid NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "bid_opening_index_coproperty_unique" UNIQUE ("coproperty_id"),
+	CONSTRAINT "bid_opening_index_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE cascade ON UPDATE no action
+);--> statement-breakpoint
+ALTER TABLE "bid_opening_index" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE POLICY "bid_opening_index_owner_only" ON "bid_opening_index" AS PERMISSIVE FOR ALL TO public USING (current_user = 'gestiaph_owner') WITH CHECK (current_user = 'gestiaph_owner');--> statement-breakpoint
+ALTER TABLE "bid_opening_index" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE OR REPLACE FUNCTION "bid_opening_index_maintain"()
+RETURNS trigger
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+SET lock_timeout = '2s'
+SET idle_in_transaction_session_timeout = '10s'
+AS $$
+BEGIN
+  INSERT INTO bid_opening_index (coproperty_id) VALUES (NEW.coproperty_id) ON CONFLICT (coproperty_id) DO NOTHING;
+  RETURN NULL;
+END;
+$$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "bid_opening_index_maintain"() FROM PUBLIC;--> statement-breakpoint
+CREATE TRIGGER "bid_openings_maintain_index" AFTER INSERT ON "bid_openings" FOR EACH ROW EXECUTE FUNCTION "bid_opening_index_maintain"();--> statement-breakpoint
+INSERT INTO "bid_opening_index" ("coproperty_id") SELECT DISTINCT "coproperty_id" FROM "bid_openings" ON CONFLICT ("coproperty_id") DO NOTHING;--> statement-breakpoint
+-- Ids only: the coproperties with at least one opening. Runs as the owner (the daily job); the app role has no EXECUTE.
 CREATE OR REPLACE FUNCTION "vendor_bid_integrity_coproperties"()
 RETURNS SETOF uuid
 LANGUAGE plpgsql
@@ -195,11 +224,25 @@ SET lock_timeout = '2s'
 SET idle_in_transaction_session_timeout = '10s'
 AS $$
 BEGIN
-  PERFORM set_config('app.integrity_enumeration', 'on', true);
-  RETURN QUERY SELECT DISTINCT o.coproperty_id FROM bid_openings AS o ORDER BY 1;
+  RETURN QUERY SELECT i.coproperty_id FROM bid_opening_index AS i ORDER BY 1;
 END;
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "vendor_bid_integrity_coproperties"() FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "vendor_bid_integrity_coproperties"() TO gestiaph_owner;--> statement-breakpoint
+-- Persistent record of the integrity job's divergences (CISO review item 2). One row per divergent opening: ids only, no values.
+-- Written by the owner connection inside the coproperty scope (vendor-bid-integrity-job.ts). gestiaph_app has no grant.
+CREATE TABLE "vendor_bid_integrity_alerts" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"coproperty_id" uuid NOT NULL,
+	"job" text NOT NULL,
+	"bid_id" uuid NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "vendor_bid_integrity_alerts_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE cascade ON UPDATE no action
+);--> statement-breakpoint
+CREATE INDEX "vendor_bid_integrity_alerts_coproperty_created_idx" ON "vendor_bid_integrity_alerts" USING btree ("coproperty_id","created_at");--> statement-breakpoint
+ALTER TABLE "vendor_bid_integrity_alerts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE POLICY "vendor_bid_integrity_alerts_tenant_isolation" ON "vendor_bid_integrity_alerts" AS PERMISSIVE FOR ALL TO public USING ("vendor_bid_integrity_alerts"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("vendor_bid_integrity_alerts"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
+ALTER TABLE "vendor_bid_integrity_alerts" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE POLICY "vendor_invitation_tenant_isolation" ON "vendor_invitations" AS PERMISSIVE FOR ALL TO public USING ("vendor_invitations"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("vendor_invitations"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "vendor_invitation_token_lookup" ON "vendor_invitations" AS PERMISSIVE FOR SELECT TO public USING ("vendor_invitations"."token_hash" = nullif(current_setting('app.vendor_invitation_token_hash', true), ''));
 --> statement-breakpoint

@@ -281,6 +281,8 @@ const SEEDED_TABLES = [
  * empty table, so each entry says why it is not seeded here. An entry needs a non-empty reason.
  */
 const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
+  bid_opening_index: "not seeded here. Owner-only by policy (current_user), no app grant; checked in vendor-bid-integrity.test.ts and vendor-bid-integrity-catalog.test.ts (M43 integrity index).",
+  vendor_bid_integrity_alerts: "not seeded here. Written by the integrity job in the owner scope; checked in vendor-bid-integrity.test.ts (M43 alerts), no app grant.",
   bid_opening_approvals: "not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 bid openings), not verified here.",
   bid_openings: "not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 bid openings), not verified here.",
   vendor_bids: "not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 sealed bids), not verified here.",
@@ -421,8 +423,10 @@ describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves te
       const found = await asTenantA((tx) =>
         tx.execute(sql`select 1 from ${sql.identifier(table)} where coproperty_id = ${B}::uuid limit 1`),
       ).catch((err: Error) => {
-        // No SELECT grant at all is also a refusal; a table the app role cannot read is not a leak.
-        if (/permission denied/i.test(err.message)) return [];
+        // No SELECT grant at all is also a refusal; a table the app role cannot read is not a leak. drizzle wraps the
+        // Postgres error, so the permission text is in the cause, not in err.message.
+        const cause = (err as { cause?: { message?: string } }).cause?.message ?? "";
+        if (/permission denied/i.test(`${err.message} ${cause}`)) return [];
         throw err;
       });
       if (rowCount(found) > 0) leaks.push(table);
