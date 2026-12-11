@@ -67,7 +67,11 @@ O Drizzle aplica só as migrações cujo `when` é maior que o da última aplica
 | 40 | 0123 | 1798006100000 | edge_announce (enrolamento zero-touch) | vídeo de segurança, #251 |
 | 41 | 0124 | 1798006200000 | M75 núcleo analytics_* | M75 |
 | 42 | 0125 | 1798006300000 | M75 forecast e regras de alerta | M75 |
-| — | 0126 | 1798006400000 | próximo livre (M69 intranet já está na main como 0083) | — |
+| 43 | 0126 | 1798006400000 | M69 eventos da intranet (fatia de eventos) | intranet, #281 (fatia 2) |
+| 44 | 0127 | 1798006500000 | M69 documentos da intranet | intranet (fatia 3) |
+| 45 | 0128 | 1798006600000 | M69 cursos da intranet | intranet (fatia 4) |
+| 46 | 0129 | 1798006700000 | M69 clasificados da intranet | intranet (fatia 5) |
+| — | 0130 | 1798006800000 | próximo livre | — |
 
 Estado (2026-12-11, 03:20Z): a `main` tem 0083 (M69, `when` 1798002100000) e 0084 (#241, `when` 1798002200000). Os números da fila acima são os alvos a partir daí. Cada número real é confirmado no turno (máximo da `main` + 1, `when` = máximo + 100000), não antes.
 
