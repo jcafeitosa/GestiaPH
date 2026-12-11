@@ -91,6 +91,23 @@ for secret in gestiaph-db-secrets gestiaph-api-secrets; do
 done
 [[ "$missing" -eq 0 ]] || exit 1
 
+# Preflight: the keys must exist, not only the Secrets. The API connects as gestiaph_api (DATABASE_URL_API, P0 G-TENANT),
+# and the db pod needs the login password to create it. Without these keys the API Deployment does not start.
+require_key() {
+  local secret="$1" key="$2" value
+  value="$(kubectl -n "$NS" get secret "$secret" -o "jsonpath={.data.${key}}" 2>/dev/null || true)"
+  if [[ -z "$value" ]]; then
+    echo "up.sh: secret $secret in $NS has no key $key (see docs/operacao/runbook-staging-local.md, section 4)" >&2
+    missing=1
+  fi
+}
+require_key gestiaph-db-secrets POSTGRES_PASSWORD
+require_key gestiaph-db-secrets POSTGRES_OWNER_PASSWORD
+require_key gestiaph-db-secrets POSTGRES_API_PASSWORD
+require_key gestiaph-api-secrets DATABASE_URL
+require_key gestiaph-api-secrets DATABASE_URL_API
+[[ "$missing" -eq 0 ]] || exit 1
+
 # Owner-role bootstrap files, same sources as compose.yaml (dev) so both environments create the same role.
 kubectl -n "$NS" create configmap gestiaph-db-init \
   --from-file=10-owner-role.sh="${REPO_ROOT}/infra/postgres/init/10-owner-role.sh" \
