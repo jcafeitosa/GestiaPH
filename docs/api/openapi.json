@@ -2746,6 +2746,17 @@
       },
       "post": {
         "operationId": "postV1CommunicationsAnnouncements",
+        "parameters": [
+          {
+            "description": "Client key, 8 to 128 characters. Required on submit and on the opening request.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
