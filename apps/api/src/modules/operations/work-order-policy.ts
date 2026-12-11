@@ -1,6 +1,7 @@
 // M11 work task and work order rules as pure functions. No database, no clock access: callers pass `now`.
 // Source: docs/specs/modulos/M11-mantenimiento.md. Each decision is marked with its D-n or RN-n.
 import type { Window } from "./reservation-policy.ts";
+import { workTaskStatusTransitions } from "@gestiaph/contracts/workforce";
 
 export const WORK_TASK_STATUSES = ["todo", "in_progress", "in_review", "done", "blocked"] as const;
 export type WorkTaskStatus = (typeof WORK_TASK_STATUSES)[number];
@@ -18,13 +19,7 @@ export type WorkTaskPolicyResult = { ok: true } | { ok: false; code: WorkTaskPol
  * deadline, with an audit trail, and has no route yet. Same-status writes pass this rule; the store refuses those that
  * do not change the assignee. [DECIDIDO-CEO 2026-12-11, revogable: adopted from the spec/critic recommendation]
  */
-const TRANSITIONS: Record<WorkTaskStatus, readonly WorkTaskStatus[]> = {
-  todo: ["in_progress", "blocked"],
-  in_progress: ["in_review", "done", "blocked"],
-  in_review: ["done", "blocked"],
-  blocked: ["in_progress"],
-  done: [],
-};
+const TRANSITIONS: Record<WorkTaskStatus, readonly WorkTaskStatus[]> = workTaskStatusTransitions;
 
 /** RN-6: a status change must follow TRANSITIONS. Same status is allowed. */
 export function checkWorkTaskTransition(from: WorkTaskStatus, to: WorkTaskStatus): WorkTaskPolicyResult {

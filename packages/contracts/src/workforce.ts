@@ -1,6 +1,16 @@
 import { z } from "zod";
 
 export const workTaskStatusValues = ["todo", "in_progress", "in_review", "done", "blocked"] as const;
+export const workTaskStatusTransitions = {
+  todo: ["in_progress", "blocked"],
+  in_progress: ["in_review", "done", "blocked"],
+  in_review: ["done", "blocked"],
+  blocked: ["in_progress"],
+  done: [],
+} as const satisfies Record<
+  (typeof workTaskStatusValues)[number],
+  readonly (typeof workTaskStatusValues)[number][]
+>;
 
 export const workTaskSchema = z.object({
   id: z.string(),

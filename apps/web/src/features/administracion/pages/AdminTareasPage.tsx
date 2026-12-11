@@ -18,6 +18,11 @@ import {
   type WorkTask,
   type WorkTaskStatus,
 } from "@/features/administracion/reservas-tareas-api";
+import {
+  canChangeWorkTask,
+  getWorkTaskStatusOptions,
+  workTaskUpdateErrorMessage,
+} from "@/features/administracion/work-task-ui";
 import { Button } from "@/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 
@@ -76,8 +81,8 @@ function StatusSelect({ task, disabled, onChange }: StatusSelectProps) {
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {BOARD_STATUSES.map((status) => (
-          <SelectItem key={status} value={status}>
+        {getWorkTaskStatusOptions(task.status).map(({ status, disabled: optionDisabled }) => (
+          <SelectItem key={status} value={status} disabled={optionDisabled}>
             {t.status[status]}
           </SelectItem>
         ))}
@@ -91,7 +96,7 @@ const getSearchText = (row: WorkTask) => `${row.title} ${t.source[row.source_typ
 export default function AdminTareasPage() {
   const { active } = useActiveMembership();
   const roles = active?.roles ?? [];
-  const canChange = roles.includes("admin_ph") || roles.includes("staff");
+  const canChange = roles.some(canChangeWorkTask);
   const [view, setView] = useState<View>("kanban");
   const [announcement, setAnnouncement] = useState("");
   const queryClient = useQueryClient();
@@ -214,7 +219,10 @@ export default function AdminTareasPage() {
       </p>
       {mutation.isError ? (
         <p role="alert" className="text-sm text-destructive">
-          {t.updateError}
+          {workTaskUpdateErrorMessage(mutation.error, {
+            invalidTransition: t.invalidTransition,
+            updateError: t.updateError,
+          })}
         </p>
       ) : null}
 
