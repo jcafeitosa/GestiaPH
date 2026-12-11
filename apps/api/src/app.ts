@@ -68,6 +68,19 @@ import {
   handlePatchWorkTask,
 } from "./modules/operations/handlers.ts";
 import {
+  handleAppealConvivenciaCase,
+  handleCloseConvivenciaCase,
+  handleConvivenciaFineProposal,
+  handleDecideConvivenciaCase,
+  handleGetConvivenciaCase,
+  handleListConvivenciaEvents,
+  handleNotifyConvivenciaCase,
+  handleOpenConvivenciaCase,
+  handleRecordConvivenciaCommittee,
+  handleResolveConvivenciaAppeal,
+  handleSubmitDescargos,
+} from "./modules/operations/convivencia-handlers.ts";
+import {
   handleCreateAnnouncement,
   handleListAnnouncements,
 } from "./modules/communications/handlers.ts";
@@ -90,19 +103,6 @@ import {
   handleVote,
 } from "./modules/polls/handlers.ts";
 import { redactText } from "./observability/redact.ts";
-  handleAppealConvivenciaCase,
-  handleCloseConvivenciaCase,
-  handleConvivenciaFineProposal,
-  handleDecideConvivenciaCase,
-  handleGetConvivenciaCase,
-  handleListConvivenciaEvents,
-  handleNotifyConvivenciaCase,
-  handleOpenConvivenciaCase,
-  handleRecordConvivenciaCommittee,
-  handleResolveConvivenciaAppeal,
-  handleSubmitDescargos,
-} from "./modules/operations/convivencia-handlers.ts";
-import { handlePublicVendorBid } from "./modules/procurement/handlers.ts";
 import {
   handleAgentCard,
   handleAuthorizationServerMetadata,
