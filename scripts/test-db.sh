@@ -10,7 +10,10 @@ cd "$(dirname "$0")/.."
 export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-gestiaph}"
 
 # Read only the keys we need from .env; never echo them.
-envval() { grep -E "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2- || true; }
+# A git worktree has no .env of its own: fall back to the main checkout's.
+ENV_FILE=.env
+[ -f "$ENV_FILE" ] || ENV_FILE="$(git rev-parse --git-common-dir)/../.env"
+envval() { grep -E "^$1=" "$ENV_FILE" 2>/dev/null | head -1 | cut -d= -f2- || true; }
 OWNER_PW="${POSTGRES_OWNER_PASSWORD:-$(envval POSTGRES_OWNER_PASSWORD)}"
 SUPER="${POSTGRES_USER:-$(envval POSTGRES_USER)}"; SUPER="${SUPER:-gestiaph}"
 DEVDB="${POSTGRES_DB:-$(envval POSTGRES_DB)}"; DEVDB="${DEVDB:-gestiaph}"
