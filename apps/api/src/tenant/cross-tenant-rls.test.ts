@@ -15,6 +15,8 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import {
   accessAuditLog,
+  announcement,
+  processedEvent,
   approval,
   approvalVote,
   coefficientValues,
@@ -255,6 +257,43 @@ const PROBES: Probe[] = [
     mutate: sql`ip_address = '0.0.0.0'`,
     // No cleanup: the table is append-only, so its rows stay in the test database.
   },
+  {
+    table: "announcement",
+    parents: async () => {},
+    seedManagementCompany: () => DEV_MC,
+    insert: async (tx, co) => {
+      const key = `cross-ann-${randomUUID()}`;
+      await tx.insert(announcement).values({
+        copropertyId: co,
+        layer: "informativo",
+        title: "cross",
+        body: "cross",
+        audience: { kind: "conjunto" },
+        createdBy: `cross-${randomUUID()}`,
+        idempotencyKey: key,
+        requestFingerprint: key,
+      });
+      return sql`idempotency_key = ${key}`;
+    },
+    mutate: sql`title = 'pwned'`,
+    cleanup: async (tx) => {
+      await tx.execute(sql`delete from announcement where title = 'cross'`);
+    },
+  },
+  {
+    table: "processed_event",
+    parents: async () => {},
+    seedManagementCompany: () => DEV_MC,
+    insert: async (tx, co) => {
+      const consumer = `cross-consumer-${randomUUID()}`;
+      await tx.insert(processedEvent).values({ consumer, eventId: randomUUID(), copropertyId: co });
+      return sql`consumer = ${consumer}`;
+    },
+    mutate: sql`consumer = 'pwned'`,
+    cleanup: async (tx) => {
+      await tx.execute(sql`delete from processed_event where consumer like 'cross-consumer-%'`);
+    },
+  },
 ];
 
 /**
@@ -288,8 +327,6 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
   vendor_bids: "not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 sealed bids), not verified here.",
   vendor_invitations: "not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 invitations), not verified here.",
   platform_support_session: "covered by platform-support-session-ab.test.ts: a rollback-only transaction, because the table is append-only and the harness cannot clean up after itself.",
-  announcement: "not seeded here. Referenced by modules/communications/announcements-rls.test.ts and announcements-http.test.ts, not verified here.",
-  processed_event: "not seeded here. Referenced by modules/communications/announcements-rls.test.ts, not verified here.",
 };
 
 describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves tenant B", () => {
