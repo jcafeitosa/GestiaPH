@@ -1,24 +1,5 @@
 {
   "_comment": "Ratchet for route-inventory.test.ts. Regenerate: UPDATE_INVENTORY=1 bun test src/openapi/route-inventory.test.ts",
-  "missingSchema": [
-    "DELETE /v1/push/subscriptions",
-    "GET /v1/polls",
-    "GET /v1/polls/:id",
-    "GET /v1/polls/:id/export",
-    "GET /v1/polls/:id/results",
-    "GET /v1/push/vapid-public-key",
-    "POST /v1/polls",
-    "POST /v1/polls/:id/close",
-    "POST /v1/polls/:id/publish",
-    "POST /v1/polls/:id/votes",
-    "POST /v1/push/subscriptions",
-    "POST /v1/reservations/:id/approve",
-    "POST /v1/reservations/:id/cancel",
-    "POST /v1/reservations/:id/reject"
-  ],
-  "missingTest": [
-    "DELETE /v1/push/subscriptions",
-    "GET /v1/push/vapid-public-key",
-    "POST /v1/push/subscriptions"
-  ]
+  "missingSchema": [],
+  "missingTest": []
 }
