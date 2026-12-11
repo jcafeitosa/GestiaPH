@@ -101,6 +101,7 @@ const noContentSchema = z.undefined();
 import {
   applyTemplateBodySchema,
   createSpaceNodeBodySchema,
+  configurationValidationSchema,
   spaceNodeCreatedSchema,
   spaceNodesListSchema,
 } from "../modules/spatial/schemas.ts";
@@ -699,6 +700,14 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
       Role.SECRETARIO_CONSEJO,
     ],
     response: spaceNodesListSchema,
+  },
+  // Directorio: configuration validation computed on the server (unitNodes)
+  "GET /v1/space-nodes/validation": {
+    access: "tenant",
+    tag: "directorio",
+    summary: "Read the directorio configuration validation",
+    roles: [Role.ADMIN_PH, Role.DIRECTOR, Role.PRESIDENTE_CONSEJO, Role.CONSEJERO, Role.TESORERO_CONSEJO, Role.SECRETARIO_CONSEJO],
+    response: configurationValidationSchema,
   },
   "POST /v1/space-nodes": {
     access: "tenant",
