@@ -2,9 +2,9 @@ import { auth } from "../auth/auth.ts";
 import { findMembership } from "./dev-store.ts";
 import { errorResponse } from "./errors.ts";
 import { isDevAuthEnabled, isUuidV4, resolveUserIdFromRequest } from "./auth-dev.ts";
-import { withUserContext, type DbTx } from "./rls.ts";
-import { memberships } from "../db/schema.ts";
-import { eq, and } from "drizzle-orm";
+import { withTenantContext, withUserContext, type DbTx } from "./rls.ts";
+import { copropertyManagements, memberships } from "../db/schema.ts";
+import { eq, and, isNull } from "drizzle-orm";
 import type { CopropertyRole, TenantContext } from "./types.ts";
 
 export async function requireTenantContext(
@@ -73,8 +73,47 @@ export function selectMembership(tx: DbTx, userId: string, copropertyId: string)
     .limit(1);
 }
 
-/** Membership of `userId` in `copropertyId`, read under the user context (RLS). Null when none. */
+/**
+ * Membership of `userId` in `copropertyId`, with the management-company scope derived from the coproperty's ACTIVE
+ * coproperty_management link (P0, migration 0085). The membership's own management_company_id is only a claim to check:
+ * it is returned only when that company holds an ACTIVE, not ended link to the coproperty. Null (fail closed) when the
+ * membership is missing, when no ACTIVE link exists (PENDING_ONBOARDING, SUSPENDED, TRANSFERRING, TERMINATED or none),
+ * or when the link names another management company.
+ */
 export async function findDbMembership(userId: string, copropertyId: string) {
   const rows = await withUserContext(userId, (tx) => selectMembership(tx, userId, copropertyId));
-  return rows[0] ?? null;
+  const membership = rows[0];
+  if (!membership) return null;
+
+  // The scope is the link's management company, which equals the claim here: no ACTIVE link to the claim, no scope.
+  const activeCompanies = await findActiveManagementCompanies(userId, copropertyId, membership.managementCompanyId);
+  if (!activeCompanies.includes(membership.managementCompanyId)) return null;
+  return membership;
+}
+
+/**
+ * Management companies with an ACTIVE, not ended link to `copropertyId`. Read under the coproperty's scope: the claimed
+ * management company only fills app.management_company_id, and coproperty_management_tenant_read admits the rows of
+ * app.coproperty_id. Tenant scope is set for this read only; the caller already proved the membership.
+ */
+async function findActiveManagementCompanies(
+  userId: string,
+  copropertyId: string,
+  claimedManagementCompanyId: string,
+): Promise<string[]> {
+  const rows = await withTenantContext(
+    { userId, copropertyId, managementCompanyId: claimedManagementCompanyId },
+    (tx) =>
+      tx
+        .select({ managementCompanyId: copropertyManagements.managementCompanyId })
+        .from(copropertyManagements)
+        .where(
+          and(
+            eq(copropertyManagements.copropertyId, copropertyId),
+            eq(copropertyManagements.status, "ACTIVE"),
+            isNull(copropertyManagements.endedAt),
+          ),
+        ),
+  );
+  return rows.map((r) => r.managementCompanyId);
 }

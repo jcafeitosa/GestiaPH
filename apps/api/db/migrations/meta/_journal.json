@@ -370,7 +370,14 @@
       "idx": 85,
       "version": "7",
       "when": 1798002300000,
-      "tag": "0085_wifi_event_credential",
+      "tag": "0085_membership_active_link_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1798002400000,
+      "tag": "0086_wifi_event_credential",
       "breakpoints": true
     }
   ]

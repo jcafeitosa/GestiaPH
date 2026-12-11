@@ -1,5 +1,5 @@
 {
-  "id": "2bfc7b33-9ea5-4149-a793-c23275899326",
+  "id": "5b86851c-84f1-4d78-84f6-579aec34f6ac",
   "prevId": "53e25ce3-1c91-4e2b-82ed-db1041aaf25f",
   "version": "7",
   "dialect": "postgresql",
@@ -2232,6 +2232,25 @@
           ],
           "using": "\"memberships\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"memberships\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        },
+        "memberships_active_link_insert": {
+          "name": "memberships_active_link_insert",
+          "as": "RESTRICTIVE",
+          "for": "INSERT",
+          "to": [
+            "gestiaph_app"
+          ],
+          "withCheck": "exists (select 1 from \"coproperty_management\" as cm where cm.coproperty_id = \"memberships\".\"coproperty_id\" and cm.management_company_id = \"memberships\".\"management_company_id\" and cm.status = 'ACTIVE' and cm.ended_at is null)"
+        },
+        "memberships_active_link_update": {
+          "name": "memberships_active_link_update",
+          "as": "RESTRICTIVE",
+          "for": "UPDATE",
+          "to": [
+            "gestiaph_app"
+          ],
+          "using": "\"memberships\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "exists (select 1 from \"coproperty_management\" as cm where cm.coproperty_id = \"memberships\".\"coproperty_id\" and cm.management_company_id = \"memberships\".\"management_company_id\" and cm.status = 'ACTIVE' and cm.ended_at is null)"
         }
       },
       "checkConstraints": {
@@ -4755,192 +4774,6 @@
         "wifi_credential_hash_check": {
           "name": "wifi_credential_hash_check",
           "value": "char_length(\"wifi_credential\".\"password_hash\") between 20 and 200"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.wifi_event_credential": {
-      "name": "wifi_event_credential",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reservation_id": {
-          "name": "reservation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "booker_user_id": {
-          "name": "booker_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_event_id": {
-          "name": "source_event_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "username": {
-          "name": "username",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "password_hash": {
-          "name": "password_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "password_enc": {
-          "name": "password_enc",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "max_guests": {
-          "name": "max_guests",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "valid_from": {
-          "name": "valid_from",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "valid_until": {
-          "name": "valid_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'active'"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "rotated_at": {
-          "name": "rotated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revoked_at": {
-          "name": "revoked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "wifi_event_credential_coproperty_id_coproperties_id_fk": {
-          "name": "wifi_event_credential_coproperty_id_coproperties_id_fk",
-          "tableFrom": "wifi_event_credential",
-          "tableTo": "coproperties",
-          "columnsFrom": [
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "wifi_event_credential_booker_user_id_user_id_fk": {
-          "name": "wifi_event_credential_booker_user_id_user_id_fk",
-          "tableFrom": "wifi_event_credential",
-          "tableTo": "user",
-          "columnsFrom": [
-            "booker_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "wifi_event_credential_username_unique": {
-          "name": "wifi_event_credential_username_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "coproperty_id",
-            "username"
-          ]
-        },
-        "wifi_event_credential_reservation_unique": {
-          "name": "wifi_event_credential_reservation_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "coproperty_id",
-            "reservation_id"
-          ]
-        },
-        "wifi_event_credential_source_event_unique": {
-          "name": "wifi_event_credential_source_event_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "coproperty_id",
-            "source_event_id"
-          ]
-        }
-      },
-      "policies": {
-        "wifi_event_credential_tenant_isolation": {
-          "name": "wifi_event_credential_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"wifi_event_credential\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"wifi_event_credential\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "wifi_event_credential_status_check": {
-          "name": "wifi_event_credential_status_check",
-          "value": "\"wifi_event_credential\".\"status\" in ('active', 'revoked')"
-        },
-        "wifi_event_credential_username_check": {
-          "name": "wifi_event_credential_username_check",
-          "value": "\"wifi_event_credential\".\"username\" ~ '^[a-z0-9._-]{3,32}$'"
-        },
-        "wifi_event_credential_guests_check": {
-          "name": "wifi_event_credential_guests_check",
-          "value": "\"wifi_event_credential\".\"max_guests\" between 1 and 5000"
-        },
-        "wifi_event_credential_window_check": {
-          "name": "wifi_event_credential_window_check",
-          "value": "\"wifi_event_credential\".\"valid_until\" > \"wifi_event_credential\".\"valid_from\""
         }
       },
       "isRLSEnabled": true
