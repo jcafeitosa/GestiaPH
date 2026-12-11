@@ -19,9 +19,9 @@ describe("unlock role and event contract", () => {
 
 describe("validateIdempotencyKey", () => {
   test("missing or blank header is rejected as required", () => {
-    expect(validateIdempotencyKey(null)).toEqual({ ok: false, error: "idempotencyKeyRequired" });
-    expect(validateIdempotencyKey("")).toEqual({ ok: false, error: "idempotencyKeyRequired" });
-    expect(validateIdempotencyKey("   ")).toEqual({ ok: false, error: "idempotencyKeyRequired" });
+    expect(validateIdempotencyKey(null)).toEqual({ ok: false, error: "idempotency_key_required" });
+    expect(validateIdempotencyKey("")).toEqual({ ok: false, error: "idempotency_key_required" });
+    expect(validateIdempotencyKey("   ")).toEqual({ ok: false, error: "idempotency_key_required" });
   });
 
   test("UUIDs and token-like keys are accepted, trimmed", () => {
@@ -42,16 +42,16 @@ describe("validateIdempotencyKey", () => {
 
 describe("validateUnlockInput", () => {
   test("a reason is mandatory (M12 RN-3)", () => {
-    expect(validateUnlockInput({})).toEqual({ ok: false, error: "reasonRequired" });
-    expect(validateUnlockInput({ reason: null })).toEqual({ ok: false, error: "reasonRequired" });
-    expect(validateUnlockInput({ reason: "   " })).toEqual({ ok: false, error: "reasonRequired" });
+    expect(validateUnlockInput({})).toEqual({ ok: false, error: "reason_required" });
+    expect(validateUnlockInput({ reason: null })).toEqual({ ok: false, error: "reason_required" });
+    expect(validateUnlockInput({ reason: "   " })).toEqual({ ok: false, error: "reason_required" });
   });
 
   test("reason must be a string within the length limit", () => {
-    expect(validateUnlockInput({ reason: 7 })).toEqual({ ok: false, error: "invalidReason" });
+    expect(validateUnlockInput({ reason: 7 })).toEqual({ ok: false, error: "invalid_reason" });
     expect(validateUnlockInput({ reason: "x".repeat(MAX_UNLOCK_REASON_LENGTH + 1) })).toEqual({
       ok: false,
-      error: "invalidReason",
+      error: "invalid_reason",
     });
   });
 
@@ -63,9 +63,9 @@ describe("validateUnlockInput", () => {
   });
 
   test("non-object bodies are invalid", () => {
-    expect(validateUnlockInput(null)).toEqual({ ok: false, error: "invalidBody" });
-    expect(validateUnlockInput(["reason"])).toEqual({ ok: false, error: "invalidBody" });
-    expect(validateUnlockInput("reason")).toEqual({ ok: false, error: "invalidBody" });
+    expect(validateUnlockInput(null)).toEqual({ ok: false, error: "invalid_body" });
+    expect(validateUnlockInput(["reason"])).toEqual({ ok: false, error: "invalid_body" });
+    expect(validateUnlockInput("reason")).toEqual({ ok: false, error: "invalid_body" });
   });
 });
 

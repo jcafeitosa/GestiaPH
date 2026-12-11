@@ -28,6 +28,7 @@ export const PROBED_TABLES: readonly string[] = [
   "visitor_log",
   "walkie_channel",
   "wifi_credential",
+  "wifi_event_credential",
   "wifi_nas_device",
   "work_task",
   "intranet_post",

@@ -22,8 +22,8 @@ export function isUuid(value: string): boolean {
 /** Validates the Idempotency-Key header. Missing or empty is a 400; malformed is a 400 too. */
 export function validateIdempotencyKey(raw: string | null): IdempotencyKeyValidation {
   const value = raw?.trim() ?? "";
-  if (value === "") return { ok: false, error: "idempotencyKeyRequired" };
-  if (!IDEMPOTENCY_KEY_RE.test(value)) return { ok: false, error: "invalidIdempotencyKey" };
+  if (value === "") return { ok: false, error: "idempotency_key_required" };
+  if (!IDEMPOTENCY_KEY_RE.test(value)) return { ok: false, error: "invalid_idempotency_key" };
   return { ok: true, value };
 }
 
@@ -32,13 +32,13 @@ export type UnlockValidation = { ok: true; value: UnlockInput } | { ok: false; e
 
 /** The reason is mandatory (M12 RN-3): an unlock without a motive is rejected before anything is recorded. */
 export function validateUnlockInput(body: unknown): UnlockValidation {
-  if (typeof body !== "object" || body === null || Array.isArray(body)) return { ok: false, error: "invalidBody" };
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return { ok: false, error: "invalid_body" };
   const reason = (body as Record<string, unknown>).reason;
-  if (reason === undefined || reason === null) return { ok: false, error: "reasonRequired" };
-  if (typeof reason !== "string") return { ok: false, error: "invalidReason" };
+  if (reason === undefined || reason === null) return { ok: false, error: "reason_required" };
+  if (typeof reason !== "string") return { ok: false, error: "invalid_reason" };
   const trimmed = reason.trim();
-  if (trimmed === "") return { ok: false, error: "reasonRequired" };
-  if (trimmed.length > MAX_UNLOCK_REASON_LENGTH) return { ok: false, error: "invalidReason" };
+  if (trimmed === "") return { ok: false, error: "reason_required" };
+  if (trimmed.length > MAX_UNLOCK_REASON_LENGTH) return { ok: false, error: "invalid_reason" };
   return { ok: true, value: { reason: trimmed } };
 }
 
