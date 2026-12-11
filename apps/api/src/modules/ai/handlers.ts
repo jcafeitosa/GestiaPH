@@ -6,6 +6,9 @@ import {
   approvalDecisionBodySchema,
   completeRunBodySchema,
   createAiRunBodySchema,
+  createMandateBodySchema,
+  killSwitchReleaseRequestBodySchema,
+  listApprovalsQuerySchema,
   engageKillSwitchBodySchema,
   releaseKillSwitchBodySchema,
   requestApprovalBodySchema,
@@ -20,16 +23,23 @@ import { AGENT_TOKEN_HEADER, verifyAgentToken } from "./agent-token.ts";
 import { aiErrorResponse, aiErrors } from "./errors.ts";
 import {
   cancelRun,
+  changeMandateStatus,
   completeRun,
+  createMandate,
   decideApproval,
   engageGlobalKillSwitch,
   engageKillSwitch,
   getAiRunDetail,
+  issueAgentToken,
+  listApprovals,
   listKillSwitches,
   openAiRun,
+  pauseRun,
   recordToolCall,
   releaseKillSwitch,
   requestApproval,
+  requestKillSwitchRelease,
+  resumeRun,
   type AgentActor,
 } from "./service.ts";
 import { AiDomainError } from "./state-machine.ts";
@@ -224,6 +234,92 @@ export async function handleEngageGlobalKillSwitch(request: Request): Promise<Re
       const killSwitchRow = await engageGlobalKillSwitch(tx, operator.userId, parsed.data);
       return Response.json({ kill_switch: killSwitchRow }, { status: 201 });
     });
+  } catch (err) {
+    return aiErrorResponse(err);
+  }
+}
+
+// ---------- Human routes: run control, approvals, mandates, kill-switch release requests ----------
+
+export async function handlePauseAiRun(request: Request, runId: string): Promise<Response> {
+  const ctxOrErr = await humanContext(request, RUN_READ_ROLES, () => errorResponse("humanOnlyAction"));
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!UUID_RE.test(runId)) return aiErrorResponse(aiErrors.runNotFound());
+  try {
+    return Response.json({ run: await pauseRun(ctxOrErr, runId) });
+  } catch (err) {
+    return aiErrorResponse(err);
+  }
+}
+
+export async function handleResumeAiRun(request: Request, runId: string): Promise<Response> {
+  const ctxOrErr = await humanContext(request, RUN_READ_ROLES, () => errorResponse("humanOnlyAction"));
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!UUID_RE.test(runId)) return aiErrorResponse(aiErrors.runNotFound());
+  try {
+    return Response.json({ run: await resumeRun(ctxOrErr, runId) });
+  } catch (err) {
+    return aiErrorResponse(err);
+  }
+}
+
+export async function handleListAiApprovals(request: Request): Promise<Response> {
+  const ctxOrErr = await humanContext(request, DECISION_ROLES, () => errorResponse("humanOnlyAction"));
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  const parsed = listApprovalsQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+  if (!parsed.success) return errorResponse("validationFailed");
+  return Response.json({ approval_requests: await listApprovals(ctxOrErr, parsed.data.status) });
+}
+
+export async function handleCreateMandate(request: Request): Promise<Response> {
+  const ctxOrErr = await humanContext(request, KILL_SWITCH_ROLES, () => errorResponse("humanOnlyAction"));
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  const body = await readJson(request);
+  const parsed = body ? createMandateBodySchema.safeParse(body) : null;
+  if (!parsed?.success) return errorResponse("validationFailed");
+  try {
+    return Response.json({ mandate: await createMandate(ctxOrErr, parsed.data) }, { status: 201 });
+  } catch (err) {
+    return aiErrorResponse(err);
+  }
+}
+
+export async function handleChangeMandateStatus(
+  request: Request,
+  mandateId: string,
+  to: "suspended" | "revoked",
+): Promise<Response> {
+  const ctxOrErr = await humanContext(request, KILL_SWITCH_ROLES, () => errorResponse("humanOnlyAction"));
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!UUID_RE.test(mandateId)) return aiErrorResponse(aiErrors.mandateNotFound());
+  try {
+    return Response.json({ mandate: await changeMandateStatus(ctxOrErr, mandateId, to) });
+  } catch (err) {
+    return aiErrorResponse(err);
+  }
+}
+
+/** Only an administrator issues an agent token: a supervisor cannot mint credentials for an agent. */
+export async function handleIssueAgentToken(request: Request, mandateId: string): Promise<Response> {
+  const ctxOrErr = await humanContext(request, [Role.ADMIN_PH], () => errorResponse("humanOnlyAction"));
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!UUID_RE.test(mandateId)) return aiErrorResponse(aiErrors.mandateNotFound());
+  try {
+    return Response.json(await issueAgentToken(ctxOrErr, mandateId));
+  } catch (err) {
+    return aiErrorResponse(err);
+  }
+}
+
+export async function handleRequestKillSwitchRelease(request: Request, killSwitchId: string): Promise<Response> {
+  const ctxOrErr = await humanContext(request, KILL_SWITCH_ROLES, () => errorResponse("humanOnlyAction"));
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!UUID_RE.test(killSwitchId)) return aiErrorResponse(aiErrors.killSwitchNotFound());
+  const body = await readJson(request);
+  const parsed = body ? killSwitchReleaseRequestBodySchema.safeParse(body) : null;
+  if (!parsed?.success) return errorResponse("validationFailed");
+  try {
+    return Response.json({ approval_request: await requestKillSwitchRelease(ctxOrErr, killSwitchId, parsed.data) }, { status: 201 });
   } catch (err) {
     return aiErrorResponse(err);
   }

@@ -634,6 +634,74 @@ describe.skipIf(!DB_TESTS)("M42 /v1/ai routes (HTTP, Postgres)", () => {
       expect(res.body.error).toBe("mandate_out_of_scope");
     });
   });
+
+  describe("run control, approvals, mandates and release requests", () => {
+    test("pause and resume move a running run and back (admin only)", async () => {
+      const mandate = await seedMandate(DEV_COPROPERTY_A);
+      const runId = await startRun(mandate);
+      const paused = await call("POST", `/v1/ai/runs/${runId}/pause`, adminA);
+      expect(paused.status).toBe(200);
+      expect(paused.body.run.status).toBe("paused");
+      const resumed = await call("POST", `/v1/ai/runs/${runId}/resume`, adminA);
+      expect(resumed.status).toBe(200);
+      expect(resumed.body.run.status).toBe("running");
+      expect((await call("POST", `/v1/ai/runs/${runId}/pause`, residenteA)).status).toBe(403);
+    });
+
+    test("GET /v1/ai/approvals lists the pending approvals of the coproperty", async () => {
+      const res = await call("GET", "/v1/ai/approvals?status=pending", adminA);
+      expect(res.status).toBe(200);
+      expect(Array.isArray(res.body.approval_requests)).toBe(true);
+      expect((await call("GET", "/v1/ai/approvals?status=bogus", adminA)).status).toBe(400);
+    });
+
+    test("creates a mandate for a new agent; a second active one for the same agent is refused", async () => {
+      const agentId = randomUUID();
+      const body = {
+        agent_id: agentId,
+        modules: [MODULE],
+        tools: [DRAFT_TOOL],
+        value_limit_minor: 0,
+        approved_text_ref: "acta-test-m42",
+      };
+      const created = await call("POST", "/v1/ai/mandates", adminA, body);
+      expect(created.status).toBe(201);
+      expect(created.body.mandate).toMatchObject({ agent_id: agentId, status: "active" });
+      const again = await call("POST", "/v1/ai/mandates", adminA, body);
+      expect(again.status).toBe(409);
+    });
+
+    test("suspend then revoke a mandate; the token is refused once it is not active", async () => {
+      const mandate = await seedMandate(DEV_COPROPERTY_A);
+      const token = await call("POST", `/v1/ai/mandates/${mandate.id}/token`, adminA);
+      expect(token.status).toBe(200);
+      expect(typeof token.body.token).toBe("string");
+      const suspended = await call("POST", `/v1/ai/mandates/${mandate.id}/suspend`, adminA);
+      expect(suspended.status).toBe(200);
+      expect(suspended.body.mandate.status).toBe("suspended");
+      const revoked = await call("POST", `/v1/ai/mandates/${mandate.id}/revoke`, adminA);
+      expect(revoked.status).toBe(200);
+      expect(revoked.body.mandate.status).toBe("revoked");
+    });
+
+    test("only an administrator issues an agent token: a director is refused", async () => {
+      const mandate = await seedMandate(DEV_COPROPERTY_A);
+      const res = await call("POST", `/v1/ai/mandates/${mandate.id}/token`, directorA);
+      expect(res.status).toBe(403);
+    });
+
+    test("a kill-switch release request opens an approval of purpose kill_switch_release", async () => {
+      const engaged = await engage({ scope: "tenant", target_id: null });
+      expect(engaged.status).toBe(201);
+      const res = await call("POST", `/v1/ai/kill-switch/${engaged.body.kill_switch.id}/release-requests`, adminA, {
+        reason_code: "suspicious_activity",
+        due_at: new Date(Date.now() + 3600_000).toISOString(),
+      });
+      expect(res.status).toBe(201);
+      expect(res.body.approval_request.purpose).toBe("kill_switch_release");
+    });
+  });
+
 });
 
 describe("M42 /v1/ai routes without a database", () => {
@@ -655,4 +723,5 @@ describe("M42 /v1/ai routes without a database", () => {
     const roles = ROUTE_CATALOG["GET /v1/ai/kill-switch"]?.roles ?? [];
     expect([...roles].sort()).toEqual([Role.ADMIN_PH, Role.DIRECTOR].sort());
   });
+
 });

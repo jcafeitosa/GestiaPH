@@ -157,6 +157,13 @@ import {
   handleOpenAiRun,
   handleRecordToolCall,
   handleReleaseKillSwitch,
+  handlePauseAiRun,
+  handleResumeAiRun,
+  handleListAiApprovals,
+  handleCreateMandate,
+  handleChangeMandateStatus,
+  handleIssueAgentToken,
+  handleRequestKillSwitchRelease,
   handleRequestApproval,
 } from "./modules/ai/handlers.ts";
 import {
@@ -403,6 +410,22 @@ export function createApp() {
     .get("/v1/ai/kill-switch", async ({ request }) => runInRequestTx(() => handleListKillSwitches(request)))
     .post("/v1/ai/kill-switch/:id/release", async ({ request, params }) =>
       runInRequestTx(() => handleReleaseKillSwitch(request, params.id)),
+    )
+    .post("/v1/ai/runs/:id/pause", async ({ request, params }) => runInRequestTx(() => handlePauseAiRun(request, params.id)))
+    .post("/v1/ai/runs/:id/resume", async ({ request, params }) => runInRequestTx(() => handleResumeAiRun(request, params.id)))
+    .get("/v1/ai/approvals", async ({ request }) => runInRequestTx(() => handleListAiApprovals(request)))
+    .post("/v1/ai/mandates", async ({ request }) => runInRequestTx(() => handleCreateMandate(request)))
+    .post("/v1/ai/mandates/:id/suspend", async ({ request, params }) =>
+      runInRequestTx(() => handleChangeMandateStatus(request, params.id, "suspended")),
+    )
+    .post("/v1/ai/mandates/:id/revoke", async ({ request, params }) =>
+      runInRequestTx(() => handleChangeMandateStatus(request, params.id, "revoked")),
+    )
+    .post("/v1/ai/mandates/:id/token", async ({ request, params }) =>
+      runInRequestTx(() => handleIssueAgentToken(request, params.id)),
+    )
+    .post("/v1/ai/kill-switch/:id/release-requests", async ({ request, params }) =>
+      runInRequestTx(() => handleRequestKillSwitchRelease(request, params.id)),
     )
     .post("/v1/platform/ai/kill-switch", async ({ request }) => handleEngageGlobalKillSwitch(request))
     .get("/v1/intranet/posts", async ({ request }) => runInRequestTx(() => handleListPosts(request)))
