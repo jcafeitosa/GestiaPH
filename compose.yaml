@@ -110,6 +110,17 @@ services:
       # Identity-document encryption keys (base64, 32 bytes, distinct). The API refuses to boot in production without them.
       PORTERIA_DOC_MASTER_KEY: ${PORTERIA_DOC_MASTER_KEY:-}
       WORKER_DOC_MASTER_KEY: ${WORKER_DOC_MASTER_KEY:-}
+      # M34-1 audit chain. The key stays outside the database (gestion-de-secretos.md). Empty = chain not initialised (API refuses it).
+      AUDIT_CHAIN_HMAC_KEY: ${AUDIT_CHAIN_HMAC_KEY:-}
+      # Checkpoint scheduler: off unless AUDIT_CHECKPOINT_URL is set. Interval in minutes. The WORM destination is not chosen yet.
+      AUDIT_CHECKPOINT_URL: ${AUDIT_CHECKPOINT_URL:-}
+      AUDIT_CHECKPOINT_INTERVAL_MIN: ${AUDIT_CHECKPOINT_INTERVAL_MIN:-15}
+      # M43 sealed vendor bids. Without these the API cannot see the master key, even when .env sets it.
+      # The dev key is honoured only when APP_ENV is development or test; leave VENDOR_BID_SEAL_ALLOW_DEV_KEY empty in production.
+      VENDOR_BID_SEAL_KEY: ${VENDOR_BID_SEAL_KEY:-}
+      VENDOR_BID_SEAL_KEY_VERSION: ${VENDOR_BID_SEAL_KEY_VERSION:-}
+      VENDOR_BID_SEAL_RETIRED_KEYS: ${VENDOR_BID_SEAL_RETIRED_KEYS:-}
+      VENDOR_BID_SEAL_ALLOW_DEV_KEY: ${VENDOR_BID_SEAL_ALLOW_DEV_KEY:-}
       WOMPI_ENV: ${WOMPI_ENV:?set WOMPI_ENV to sandbox or production}
       WOMPI_PUBLIC_KEY: ${WOMPI_PUBLIC_KEY:-}
       WOMPI_PRIVATE_KEY: ${WOMPI_PRIVATE_KEY:-}
@@ -264,6 +275,34 @@ services:
       - edge-camera-sim
     networks: [edge]
 
+  browser-egress:
+    # Egress proxy for the agent runtime browser (OpenBot port, #589). Not livekit/egress.
+    # Denies non-public destinations (RFC1918, loopback, link-local and metadata, CGNAT, IPv6 equivalents) and resolves DNS here. See infra/browser-egress/squid.conf.
+    # Pinned by digest (ubuntu/squid 6.13, 25.04 base). Bump by digest, never by tag alone.
+    image: ubuntu/squid:6.13-25.04_beta@sha256:3de2e64f0ca6efdac3e98557607dc0f23050037f3885016d5d5bfcf9950501b8
+    # Rotates access.log when it passes 50 MB (checked every 5 min), then runs Squid in the foreground.
+    # [VERIFICAR] on the Mac: confirm the image's default entrypoint is not needed (the cache is disabled, so no `squid -z`).
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        (while sleep 300; do s=$$(wc -c < /var/log/squid/access.log 2>/dev/null || echo 0); if [ "$$s" -gt 52428800 ]; then squid -k rotate; fi; done) &
+        exec squid -N -f /etc/squid/squid.conf
+    security_opt:
+      - no-new-privileges:true
+    sysctls:
+      # No IPv6 in the proxy: Squid then only opens IPv4 sockets and cannot reach a private AAAA. [VERIFICAR] starts on Docker/OrbStack.
+      net.ipv6.conf.all.disable_ipv6: "1"
+      net.ipv6.conf.default.disable_ipv6: "1"
+    volumes:
+      - ./infra/browser-egress/squid.conf:/etc/squid/squid.conf:ro
+      - browser-egress-logs:/var/log/squid
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/3128'"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks: [agents]
+
   web:
     build:
       context: .
@@ -345,10 +384,17 @@ volumes:
   seaweedfs-data:
   db-data:
   mqtt-data:
+  browser-egress-logs:
 
 networks:
   app:
     driver: bridge
+  agents:
+    driver: bridge
+    enable_ipv6: false
+    ipam:
+      config:
+        - subnet: 10.250.240.0/24
   edge:
     driver: bridge
   analytics:

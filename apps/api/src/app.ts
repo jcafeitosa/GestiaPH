@@ -33,6 +33,7 @@ import { handleMintCallToken } from "./livekit/handlers.ts";
 import { handleRecordingConsent, handleRecordingStart } from "./livekit/recording-handlers.ts";
 import { handleSubscribePush, handleUnsubscribePush, handleVapidPublicKey } from "./push/handlers.ts";
 import { handleCreateWalkieChannel, handleListWalkieChannels } from "./livekit/walkie-channels.ts";
+import { handleAddWalkieMember, handleRemoveWalkieMember } from "./livekit/walkie-members.ts";
 import { handleLiveKitWebhook } from "./livekit/webhooks.ts";
 import { loadLiveKitConfig } from "./livekit/config.ts";
 import { handleRaiseSecurityAlert } from "./security/alert-handlers.ts";
@@ -402,6 +403,12 @@ export function createApp() {
     .post("/v1/calls/token", async ({ request }) => runInRequestTx(() => handleMintCallToken(request)))
     .get("/v1/calls/walkie/channels", async ({ request }) => runInRequestTx(() => handleListWalkieChannels(request)))
     .post("/v1/calls/walkie/channels", async ({ request }) => runInRequestTx(() => handleCreateWalkieChannel(request)))
+    .post("/v1/calls/walkie/channels/:id/members", async ({ request, params }) =>
+      runInRequestTx(() => handleAddWalkieMember(request, params.id)),
+    )
+    .delete("/v1/calls/walkie/channels/:id/members/:userId", async ({ request, params }) =>
+      runInRequestTx(() => handleRemoveWalkieMember(request, params.id, params.userId)),
+    )
     .post("/v1/calls/recording/consent", async ({ request }) => runInRequestTx(() => handleRecordingConsent(request)))
     .post("/v1/calls/recording/start", async ({ request }) => runInRequestTx(() => handleRecordingStart(request)))
     .post("/v1/security/alerts", async ({ request }) => runInRequestTx(() => handleRaiseSecurityAlert(request)))
@@ -502,15 +509,13 @@ export function createApp() {
       runInRequestTx(() => handleRadiusAuthorize(request, params.coproperty_id)),
     )
     // M53 anti-fraude core (docs/specs/modulos/M53-anti-fraude.md §6): evaluate an act before it takes effect, and decide holds.
-    .post("/v1/fraud/assessments", async ({ request }) => runInRequestTx(() => handleEvaluateAct(request)))
-    .get("/v1/fraud/holds", async ({ request }) => runInRequestTx(() => handleListHolds(request)))
-    .get("/v1/fraud/holds/:id", async ({ request, params }) => runInRequestTx(() => handleGetHold(request, params.id)))
-    .post("/v1/fraud/holds/:id/release", async ({ request, params }) =>
-      runInRequestTx(() => handleReleaseHold(request, params.id)),
-    )
-    .post("/v1/fraud/holds/:id/reject", async ({ request, params }) =>
-      runInRequestTx(() => handleRejectHold(request, params.id)),
-    )
+    // No request-wide transaction here: the handlers check the role first (no database for a denied call), and every
+    // data access in modules/fraud/service.ts opens its own tenant transaction through withTenantContext.
+    .post("/v1/fraud/assessments", async ({ request }) => handleEvaluateAct(request))
+    .get("/v1/fraud/holds", async ({ request }) => handleListHolds(request))
+    .get("/v1/fraud/holds/:id", async ({ request, params }) => handleGetHold(request, params.id))
+    .post("/v1/fraud/holds/:id/release", async ({ request, params }) => handleReleaseHold(request, params.id))
+    .post("/v1/fraud/holds/:id/reject", async ({ request, params }) => handleRejectHold(request, params.id))
     // Edge appliance pairing (ADR-031, M71 P2): announce and status are public by design, claim needs a tenant role.
     .post("/v1/edge/announce", async ({ request }) => runInRequestTx(() => handleEdgeAnnounce(request)))
     .get("/v1/edge/announce/status", async ({ request }) => runInRequestTx(() => handleEdgeAnnounceStatus(request)))
@@ -621,8 +626,7 @@ export function createApp() {
       handleWompiMerchantConfig(wompiConfig),
     )
     .post("/v1/payments/wompi/checkout-signature", async ({ request }) =>
-      handleWompiCheckoutSignature(request, wompiConfig),
-    )
+      runInRequestTx(() => handleWompiCheckoutSignature(request, wompiConfig)))
     .get("/v1/push/vapid-public-key", async ({ request }) => runInRequestTx(() => handleVapidPublicKey(request)))
     .post("/v1/push/subscriptions", async ({ request }) => runInRequestTx(() => handleSubscribePush(request)))
     .delete("/v1/push/subscriptions", async ({ request }) => runInRequestTx(() => handleUnsubscribePush(request)))

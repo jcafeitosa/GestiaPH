@@ -54,9 +54,9 @@ export function ConfiguracionPage() {
   const queryClient = useQueryClient();
   const [stepIndex, setStepIndex] = useState(0);
   const [typology, setTypology] = useState<TypologyId>("T1");
-  const [floors, setFloors] = useState("5");
-  const [towers, setTowers] = useState("2");
-  const [blocks, setBlocks] = useState("4");
+  const [floors, setFloors] = useState("");
+  const [towers, setTowers] = useState("");
+  const [blocks, setBlocks] = useState("");
   const [paramError, setParamError] = useState(false);
 
   const nodesQuery = useQuery({

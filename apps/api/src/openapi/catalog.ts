@@ -29,7 +29,7 @@ import {
   toolInvokeBodySchema,
   toolInvokeResponseSchema,
   wompiCheckoutSignatureBodySchema,
-  wompiCheckoutSignatureNotReadySchema,
+  wompiCheckoutSignatureSchema,
   wompiMerchantConfigSchema,
   wompiWebhookBodySchema,
   wompiWebhookResponseSchema,
@@ -128,6 +128,8 @@ import {
   livekitWebhookBodySchema,
   walkieChannelCreateBodySchema,
   walkieChannelCreatedSchema,
+  walkieMemberBodySchema,
+  walkieMemberAddedSchema,
 } from "@gestiaph/contracts/calls";
 import {
   clientResponseSchema,
@@ -473,6 +475,24 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     body: walkieChannelCreateBodySchema,
     response: walkieChannelCreatedSchema,
     successStatus: 201,
+  },
+  "POST /v1/calls/walkie/channels/:id/members": {
+    access: "tenant",
+    tag: "calls",
+    summary: "Add a member to a walkie-talkie channel",
+    roles: [Role.ADMIN_PH],
+    body: walkieMemberBodySchema,
+    response: walkieMemberAddedSchema,
+    successStatus: 201,
+  },
+  "DELETE /v1/calls/walkie/channels/:id/members/:userId": {
+    access: "tenant",
+    tag: "calls",
+    summary: "Remove a member from a walkie-talkie channel",
+    roles: [Role.ADMIN_PH],
+    noBody: true,
+    response: noContentSchema,
+    successStatus: 204,
   },
   "POST /v1/calls/recording/consent": {
     access: "tenant",
@@ -1387,13 +1407,12 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     response: wompiMerchantConfigSchema,
   },
   "POST /v1/payments/wompi/checkout-signature": {
-    access: "secret",
+    access: "tenant",
     tag: "payments",
-    summary: "Sign a Wompi checkout",
+    summary: "Sign a Wompi checkout for a stored payment intent",
     body: wompiCheckoutSignatureBodySchema,
-    // No checkout is signed until a payment intent exists: 501 is the only success-path answer.
-    response: wompiCheckoutSignatureNotReadySchema,
-    successStatus: 501,
+    // Amount and currency come from the payment intent of the caller's coproperty, never from the body.
+    response: wompiCheckoutSignatureSchema,
   },
   "POST /v1/webhooks/wompi": {
     access: "secret",
