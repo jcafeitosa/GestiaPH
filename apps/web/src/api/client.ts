@@ -59,13 +59,15 @@ function requestHeaders(): Record<string, string> {
 export type CallOptions = {
   /** Skip the global 401 handler for this call; the ApiError is still thrown. */
   skipUnauthorizedHandler?: boolean;
+  /** Extra request headers, e.g. `Idempotency-Key`. */
+  headers?: Record<string, string>;
 };
 
 // Better Auth session cookie is sent automatically (same origin, see nginx /api/auth/).
 async function request<T>(path: string, init: RequestInit & { headers?: Record<string, string> }, options: CallOptions = {}): Promise<T> {
   const res = await fetch(path, {
     ...init,
-    headers: { Accept: "application/json", ...requestHeaders(), ...init.headers },
+    headers: { Accept: "application/json", ...requestHeaders(), ...init.headers, ...options.headers },
   });
   if (!res.ok) {
     if (res.status === 401 && !options.skipUnauthorizedHandler) unauthorizedHandler?.();
