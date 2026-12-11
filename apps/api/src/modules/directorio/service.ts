@@ -56,7 +56,7 @@ function uniqueViolationConstraint(err: unknown): string | null {
   return null;
 }
 
-async function writeOrDuplicate<T>(fn: () => Promise<T>): Promise<T> {
+export async function writeOrDuplicate<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (err) {
@@ -103,6 +103,7 @@ export async function createUnit(scope: TenantScope, input: CreateUnitInput): Pr
           countryCode: co.countryCode,
           unitCode: input.unitCode,
           unitType: input.unitType,
+          kindCode: input.unitType,
           floor: input.floor,
           areaM2: input.areaM2,
         })
@@ -164,7 +165,10 @@ export async function updateUnit(
   assertAreaM2(input.areaM2);
   const set: Partial<typeof units.$inferInsert> = { updatedAt: new Date() };
   if (input.unitCode !== undefined) set.unitCode = input.unitCode;
-  if (input.unitType !== undefined) set.unitType = input.unitType;
+  if (input.unitType !== undefined) {
+    set.unitType = input.unitType;
+    set.kindCode = input.unitType;
+  }
   if (input.floor !== undefined) set.floor = input.floor;
   if (input.areaM2 !== undefined) set.areaM2 = input.areaM2;
 
@@ -222,6 +226,7 @@ export async function importUnits(
           countryCode: co.countryCode,
           unitCode: r.unitCode,
           unitType: r.unitType,
+          kindCode: r.unitType,
           floor: r.floor,
           areaM2: r.areaM2,
         })),

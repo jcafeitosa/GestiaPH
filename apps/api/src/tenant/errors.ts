@@ -91,9 +91,49 @@ export const tenantErrors = {
     message: "El contacto de plantón no existe en esta copropiedad.",
     status: 404,
   },
+  wifiCredentialNotFound: {
+    code: "wifi_credential_not_found",
+    message: "La credencial Wi-Fi no existe o no es tuya.",
+    status: 404,
+  },
+  wifiUsernameTaken: {
+    code: "wifi_username_taken",
+    message: "Ya existe una credencial Wi-Fi con ese usuario en esta copropiedad.",
+    status: 409,
+  },
+  wifiCredentialLimit: {
+    code: "wifi_credential_limit",
+    message: "Alcanzaste el máximo de credenciales Wi-Fi activas.",
+    status: 409,
+  },
+  wifiUsernameInvalid: {
+    code: "wifi_username_invalid",
+    message: "El usuario debe tener entre 3 y 32 caracteres: letras minúsculas, números, punto, guion o guion bajo.",
+    status: 422,
+  },
+  wifiPasswordInvalid: {
+    code: "wifi_password_invalid",
+    message: "La contraseña debe tener entre 12 y 128 caracteres, sin espacios al inicio o al final, y no ser una contraseña común.",
+    status: 422,
+  },
+  wifiGuestUnavailable: {
+    code: "wifi_guest_unavailable",
+    message: "La contraseña de visitante no está disponible en este momento.",
+    status: 503,
+  },
   oncallOrderTaken: {
     code: "oncall_order_taken",
     message: "Ya existe un contacto de plantón con ese orden de escalonamiento.",
+    status: 409,
+  },
+  intranetPostNotFound: {
+    code: "intranet_post_not_found",
+    message: "La publicación no existe en esta copropiedad.",
+    status: 404,
+  },
+  intranetPostTransitionInvalid: {
+    code: "intranet_post_transition_invalid",
+    message: "Esa publicación no puede pasar a ese estado.",
     status: 409,
   },
   forbiddenRole: {
