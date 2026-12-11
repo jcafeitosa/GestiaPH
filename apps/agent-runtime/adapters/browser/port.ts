@@ -206,10 +206,15 @@ export function assertCssSelector(selector: string): string {
   if (trimmed.length > MAX_SELECTOR_LENGTH) throw new InvalidSelectorError(selector, "too long");
   if (trimmed.startsWith("/") || trimmed.startsWith("..")) throw new InvalidSelectorError(selector, "xpath");
   if (/^['"`]/.test(trimmed)) throw new InvalidSelectorError(selector, "quoted text selector");
+  if (/internal:/i.test(trimmed)) throw new InvalidSelectorError(selector, "internal engine");
   if (trimmed.includes(">>")) throw new InvalidSelectorError(selector, "chained selector");
   if (ENGINE_PREFIX.test(trimmed) || EMBEDDED_ENGINE.test(trimmed)) {
     throw new InvalidSelectorError(selector, "engine prefix");
   }
   if (PLAYWRIGHT_PSEUDO.test(trimmed)) throw new InvalidSelectorError(selector, "playwright pseudo-class");
+  // Conservative grammar: "=" is allowed only inside attribute selectors ([name='x']).
+  // Any "=" elsewhere, including inside :has(), :is(), :not() or :has-text(), is an engine token.
+  const withoutAttributes = trimmed.replace(/\[[^\]]*\]/g, "");
+  if (withoutAttributes.includes("=")) throw new InvalidSelectorError(selector, "engine or comparison outside attribute");
   return trimmed;
 }

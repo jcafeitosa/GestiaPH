@@ -495,7 +495,7 @@ describe("PlaywrightBrowserPort: browser configuration", () => {
 
   test("--no-sandbox only with the explicit flag", async () => {
     const driver = new FakeDriver();
-    const port = makePort(driver, { noSandbox: true, fileExists: () => true });
+    const port = makePort(driver, { noSandbox: true, fileExists: () => true, env: { NODE_ENV: "development" } });
     await port.openTab();
 
     expect(driver.launches[0].args).toEqual(["--no-sandbox"]);
@@ -824,5 +824,65 @@ describe("PlaywrightBrowserPort: egress proxy", () => {
 
     await expect(port.openTab("http://127.0.0.1/")).rejects.toBeInstanceOf(DisallowedUrlError);
     await expect(port.openTab("https://evil.net/")).rejects.toBeInstanceOf(DisallowedUrlError);
+  });
+});
+
+describe("PlaywrightBrowserPort: --no-sandbox environment guard (three-state)", () => {
+  test("refuses when NODE_ENV and APP_ENV are unset", () => {
+    const driver = new FakeDriver();
+    expect(() => makePort(driver, { noSandbox: true, env: {} })).toThrow("unset");
+    expect(driver.launches).toHaveLength(0);
+  });
+
+  test("an explicit BROWSER_ENV_OVERRIDE allows the unknown state", async () => {
+    const driver = new FakeDriver();
+    const port = makePort(driver, { noSandbox: true, env: { BROWSER_ENV_OVERRIDE: "local-ci" } });
+    await port.openTab();
+    expect(driver.launches[0].args).toEqual(["--no-sandbox"]);
+  });
+
+  test("refuses the short production name 'prod'", () => {
+    const driver = new FakeDriver();
+    expect(() => makePort(driver, { noSandbox: true, env: { NODE_ENV: "prod" } })).toThrow("production");
+  });
+
+  test("refuses 'PRODUCTION ' with trailing space and mixed case", () => {
+    const driver = new FakeDriver();
+    expect(() => makePort(driver, { noSandbox: true, env: { APP_ENV: "PRODUCTION " } })).toThrow("production");
+  });
+
+  test("an override does not allow production", () => {
+    const driver = new FakeDriver();
+    expect(() =>
+      makePort(driver, { noSandbox: true, env: { NODE_ENV: "production", BROWSER_ENV_OVERRIDE: "1" } }),
+    ).toThrow("production");
+  });
+
+  test("the default path reads the real process.env", () => {
+    const saved = { NODE_ENV: process.env.NODE_ENV, APP_ENV: process.env.APP_ENV, OVR: process.env.BROWSER_ENV_OVERRIDE };
+    try {
+      const driver = new FakeDriver();
+      const options = browserPortOptionsFromEnv();
+
+      process.env.NODE_ENV = "production";
+      expect(() => new PlaywrightBrowserPort({ ...options, noSandbox: true, launcher: driver.launcher })).toThrow(
+        "production",
+      );
+
+      delete process.env.NODE_ENV;
+      delete process.env.APP_ENV;
+      delete process.env.BROWSER_ENV_OVERRIDE;
+      expect(() => new PlaywrightBrowserPort({ ...options, noSandbox: true, launcher: driver.launcher })).toThrow(
+        "unset",
+      );
+
+      process.env.APP_ENV = "development";
+      expect(() => new PlaywrightBrowserPort({ ...options, noSandbox: true, launcher: driver.launcher })).not.toThrow();
+    } finally {
+      for (const [key, value] of Object.entries({ NODE_ENV: saved.NODE_ENV, APP_ENV: saved.APP_ENV, BROWSER_ENV_OVERRIDE: saved.OVR })) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
   });
 });

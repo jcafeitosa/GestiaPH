@@ -144,12 +144,38 @@ export class DisallowedAddressError extends Error {
   }
 }
 
+export type EnvironmentState = "production" | "non-production" | "unknown";
+
+const PRODUCTION_NAMES = new Set(["production", "prod"]);
+
 /**
- * True when the environment marks a production deployment. `NODE_ENV` and
- * `APP_ENV` are both checked, case-insensitively.
+ * Classifies the deployment from `NODE_ENV` and `APP_ENV`, trimmed and compared
+ * case-insensitively. `production` and `prod` are production. A value set to
+ * anything else is non-production. When neither variable is set, the state is unknown.
  */
-export function isProductionEnvironment(env: Readonly<Record<string, string | undefined>>): boolean {
-  return [env.NODE_ENV, env.APP_ENV].some((value) => value?.trim().toLowerCase() === "production");
+export function classifyEnvironment(env: Readonly<Record<string, string | undefined>>): EnvironmentState {
+  const values = [env.NODE_ENV, env.APP_ENV]
+    .map((value) => value?.trim().toLowerCase() ?? "")
+    .filter((value) => value.length > 0);
+  if (values.some((value) => PRODUCTION_NAMES.has(value))) return "production";
+  return values.length === 0 ? "unknown" : "non-production";
+}
+
+/**
+ * Refuses `--no-sandbox` in production, and when the environment is unknown
+ * unless `BROWSER_ENV_OVERRIDE` is set to a non-empty value. An empty environment
+ * object is unknown, so it does not disable the check.
+ */
+export function assertNoSandboxAllowed(env: Readonly<Record<string, string | undefined>>): void {
+  const state = classifyEnvironment(env);
+  if (state === "production") {
+    throw new Error("BROWSER_NO_SANDBOX is refused when the environment is production");
+  }
+  if (state === "unknown" && (env.BROWSER_ENV_OVERRIDE ?? "").trim() === "") {
+    throw new Error(
+      "BROWSER_NO_SANDBOX is refused when NODE_ENV and APP_ENV are unset; set one of them or BROWSER_ENV_OVERRIDE",
+    );
+  }
 }
 
 /** Default launcher: Playwright's Chromium. The cast is the single structural bridge to the real types. */
@@ -188,12 +214,15 @@ export interface PlaywrightBrowserOptions {
  * `BROWSER_ALLOWED_HOSTS` (comma-separated, empty by default) and
  * `BROWSER_NO_SANDBOX` (`1` or `true` to pass `--no-sandbox`).
  */
-export function browserPortOptionsFromEnv(env: Readonly<Record<string, string | undefined>>): PlaywrightBrowserOptions {
+export function browserPortOptionsFromEnv(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): PlaywrightBrowserOptions {
   const flag = env.BROWSER_NO_SANDBOX;
   return {
     policy: { allowedHosts: parseAllowedHosts(env.BROWSER_ALLOWED_HOSTS) },
     noSandbox: flag === "1" || flag === "true",
     proxyServer: env.BROWSER_PROXY_SERVER,
+    env,
   };
 }
 
@@ -238,9 +267,7 @@ export class PlaywrightBrowserPort implements BrowserPort {
     this.policy = options.policy ?? {};
     this.resolver = options.hostResolver ?? systemHostResolver;
     this.proxy = parseProxyServer(options.proxyServer);
-    if (options.noSandbox && isProductionEnvironment(options.env ?? process.env)) {
-      throw new Error("BROWSER_NO_SANDBOX is refused when NODE_ENV or APP_ENV is production");
-    }
+    if (options.noSandbox) assertNoSandboxAllowed(options.env ?? process.env);
   }
 
   async openTab(url?: string): Promise<TabId> {

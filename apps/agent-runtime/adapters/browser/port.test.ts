@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
   assertAllowedUrl,
+  assertCssSelector,
   DisallowedUrlError,
+  InvalidSelectorError,
   type BrowserPort,
   type PageSnapshot,
   type TabId,
@@ -210,5 +212,35 @@ describe("assertAllowedUrl", () => {
     "not a url",
   ])("rejects %s", (url) => {
     expect(() => assertAllowedUrl(url, EXAMPLE_POLICY)).toThrow(DisallowedUrlError);
+  });
+});
+
+describe("assertCssSelector", () => {
+  test.each([
+    "#login",
+    "input[name='q']",
+    "a[href^='https']",
+    "button.primary:not(.disabled)",
+    "ul > li:nth-child(2)",
+    "div:has(> span.badge)",
+  ])("accepts plain CSS %s", (selector) => {
+    expect(assertCssSelector(selector)).toBe(selector);
+  });
+
+  test.each([
+    "a[internal:attr=x]",
+    "label:internal:label=x",
+    "div:has(internal:text=x)",
+    "div:has(text=x)",
+    ":is(xpath=//a)",
+    ":not(text=x)",
+    ":has(role=button)",
+    "div:has-text(x)",
+    "text=x",
+    "#a text=x",
+    "div:is(css=.x)",
+    "div:not(id=x)",
+  ])("rejects %s", (selector) => {
+    expect(() => assertCssSelector(selector)).toThrow(InvalidSelectorError);
   });
 });
