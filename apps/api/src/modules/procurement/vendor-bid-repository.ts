@@ -36,7 +36,9 @@ export type VendorAuditAction =
   /** A countersignature refused for any reason other than an unreadable payload. Details: reason, both openers when known. */
   | "vendor.bid.open_refused"
   /** A countersignature refused because the sealed payload did not open. The bid stays sealed (no amount in the row). */
-  | "vendor.bid.unseal_failed";
+  | "vendor.bid.unseal_failed"
+  /** An expired approval replaced by a new request. Details: the bid, reason "expired", both openers known at that point. */
+  | "vendor.bid.open_request_cancelled";
 
 /**
  * One audit row, written in the same transaction as the state change. Carries no token, no contact data, no amount and
@@ -415,6 +417,23 @@ export class InMemoryVendorBidRepository implements VendorBidRepository {
       requestedAt: input.requestedAt,
       expiresAt: input.expiresAt,
     };
+    if (existing) {
+      // Replacing an expired approval: one cancellation row, naming the expired opener (a) and the new requester (b).
+      this.auditTrail.push({
+        action: "vendor.bid.open_request_cancelled",
+        userId: input.tenant.userId,
+        copropertyId,
+        countryCode: VENDOR_COUNTRY_CODE,
+        details: {
+          bid_id: input.bidId,
+          reason: "expired",
+          opener_user_id_a: existing.openerUserId,
+          opener_role_a: existing.openerRole,
+          opener_user_id_b: input.tenant.userId,
+          opener_role_b: input.openerRole,
+        },
+      });
+    }
     this.approvals.set(input.bidId, approval); // replaces an expired approval, if any
     this.outbox.push(...events);
     this.auditTrail.push({ ...audit });

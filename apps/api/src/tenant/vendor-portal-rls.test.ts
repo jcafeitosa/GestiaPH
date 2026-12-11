@@ -342,7 +342,7 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
     expect(sameUser).toMatch(/bid_openings_users_check/);
   });
 
-  test("D-12: a pending approval is visible and deletable only in its own coproperty, and never updatable by the app role", async () => {
+  test("D-12: a pending approval is visible only in its own coproperty, and never updated or deleted by the app role", async () => {
     const bidAp = randomUUID();
     const invitationAp = await createInvitation(coB, adminB);
     await ownerTx(coB, (tx) =>
@@ -374,10 +374,15 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
       tx.select({ id: bidOpeningApprovals.id }).from(bidOpeningApprovals).where(sql`${bidOpeningApprovals.bidId} = ${bidAp}`),
     );
     expect(seenByA).toHaveLength(0);
-    const deletedByA = await withTenantContext(scopeA, (tx) =>
-      tx.delete(bidOpeningApprovals).where(sql`${bidOpeningApprovals.bidId} = ${bidAp}`).returning({ id: bidOpeningApprovals.id }),
+    // CISO P2: the app role has no DELETE at all (consumption is vendor_consume_bid_approval). Even in its own coproperty.
+    const deleteByA = await errorText(() =>
+      withTenantContext(scopeA, (tx) => tx.delete(bidOpeningApprovals).where(sql`${bidOpeningApprovals.bidId} = ${bidAp}`)),
     );
-    expect(deletedByA).toHaveLength(0);
+    expect(deleteByA).toMatch(/permission denied/i);
+    const deleteByB = await errorText(() =>
+      withTenantContext(scopeB, (tx) => tx.delete(bidOpeningApprovals).where(sql`${bidOpeningApprovals.bidId} = ${bidAp}`)),
+    );
+    expect(deleteByB).toMatch(/permission denied/i);
 
     const update = await errorText(() =>
       withTenantContext(scopeB, (tx) =>

@@ -141,6 +141,8 @@ describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0085)", () => {
       amount?: number;
       /** Commitment passed to the function. Default: the one the bid was stored with (the app's verified value). */
       commitment?: string;
+      /** Skips vendor_consume_bid_approval: calls the opening on its own (must be refused, CISO P2). */
+      skipConsume?: boolean;
     } = {},
   ) {
     const amount = args.amount ?? 450_000_000;
@@ -151,8 +153,15 @@ describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0085)", () => {
         { copropertyId: args.copropertyId ?? coC, bidId, keyVersion: 1 },
         { amount_minor: amount, currency: "COP", document_ref: "COT-OPEN" },
       );
-    return withTenantContext({ userId: session, copropertyId: args.scope ?? coC, managementCompanyId: mcId }, (tx) =>
-      tx.execute(sql`select vendor_open_bid(
+    // The countersignature's order: consume the approval (as the countersigner, the session user), then open, in one
+    // transaction. A refusal in either step rolls both back, so the approval stays pending.
+    return withTenantContext({ userId: session, copropertyId: args.scope ?? coC, managementCompanyId: mcId }, async (tx) => {
+      if (!args.skipConsume) {
+        await tx.execute(
+          sql`select * from vendor_consume_bid_approval(${args.copropertyId ?? coC}::uuid, ${bidId}::uuid, ${session}::text)`,
+        );
+      }
+      return tx.execute(sql`select vendor_open_bid(
         ${args.copropertyId ?? coC}::uuid,
         ${bidId}::uuid,
         ${args.roleA ?? "presidente_consejo"}::text,
@@ -163,8 +172,8 @@ describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0085)", () => {
         'COP'::char(3),
         'COT-OPEN'::text,
         ${commitment}::text
-      )`),
-    );
+      )`);
+    });
   }
 
   /** The constraint name of the refusal, or undefined when the call succeeds. */
@@ -274,16 +283,17 @@ describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0085)", () => {
 
   test("refuses the same user twice: dual_approval_required", async () => {
     const bidId = await fixtureBid({ closed: true, approval: "fresh" });
+    // The countersigner is the opener: consumption refuses it first (the opening's own pair check is the second line).
     expect(await refusalOf(callOpen(pres, bidId, { roleA: "presidente_consejo", userA: pres, roleB: "secretario_consejo", userB: pres }))).toBe(
-      "vendor_open_bid.dual_approval_required",
+      "vendor_consume_bid_approval.dual_approval_required",
     );
     expect(await openingRows(bidId)).toBe(0);
     expect(await approvalRows(bidId)).toBe(1);
   });
 
-  test("refuses an expired approval: vendor_open_bid.expired, nothing written", async () => {
+  test("refuses an expired approval: vendor_consume_bid_approval.expired, nothing written, the approval kept", async () => {
     const bidId = await fixtureBid({ closed: true, approval: "expired" });
-    expect(await refusalOf(callOpen(sec, bidId))).toBe("vendor_open_bid.expired");
+    expect(await refusalOf(callOpen(sec, bidId))).toBe("vendor_consume_bid_approval.expired");
     expect(await openingRows(bidId)).toBe(0);
     expect(await approvalRows(bidId)).toBe(1);
   });
@@ -299,8 +309,8 @@ describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0085)", () => {
 
   test("refuses a countersigner that is not the session user: vendor_open_bid.countersigner_mismatch", async () => {
     const bidId = await fixtureBid({ closed: true, approval: "fresh" });
-    // The session is pres, but the call names sec as the countersigner: a forged second approval.
-    expect(await refusalOf(callOpen(pres, bidId, { roleA: "presidente_consejo", userA: pres, roleB: "secretario_consejo", userB: sec }))).toBe(
+    // The session is sec and consumes; the call names tesorero (not the session user) as the countersigner: a forged party.
+    expect(await refusalOf(callOpen(sec, bidId, { roleA: "presidente_consejo", userA: pres, roleB: "tesorero_consejo", userB: tesorero }))).toBe(
       "vendor_open_bid.countersigner_mismatch",
     );
     expect(await openingRows(bidId)).toBe(0);
@@ -314,16 +324,16 @@ describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0085)", () => {
     expect(await approvalRows(bidId)).toBe(1);
   });
 
-  test("refuses a bid with no pending approval: vendor_open_bid.not_requested", async () => {
+  test("refuses a bid with no pending approval: vendor_consume_bid_approval.not_requested", async () => {
     const bidId = await fixtureBid({ closed: true, approval: "none" });
-    expect(await refusalOf(callOpen(sec, bidId))).toBe("vendor_open_bid.not_requested");
+    expect(await refusalOf(callOpen(sec, bidId))).toBe("vendor_consume_bid_approval.not_requested");
     expect(await openingRows(bidId)).toBe(0);
   });
 
   test("refuses a coproperty argument other than the session's scope: vendor_open_bid.scope, nothing written", async () => {
     const bidId = await fixtureBid({ closed: true, approval: "fresh" });
     // The session is scoped to coC; the call names coD as the opening's coproperty.
-    expect(await refusalOf(callOpen(sec, bidId, { copropertyId: coD, scope: coC }))).toBe("vendor_open_bid.scope");
+    expect(await refusalOf(callOpen(sec, bidId, { copropertyId: coD, scope: coC }))).toBe("vendor_consume_bid_approval.scope");
     expect(await openingRows(bidId)).toBe(0);
     expect(await approvalRows(bidId)).toBe(1);
   });
@@ -363,16 +373,142 @@ describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0085)", () => {
     });
   });
 
-  test("both SECURITY DEFINER opening functions carry lock_timeout and idle_in_transaction_session_timeout (P2a)", async () => {
+  test("every SECURITY DEFINER opening function carries lock_timeout and idle_in_transaction_session_timeout (P2a)", async () => {
     const rows = (await db.execute(sql`
       select p.proname as name, coalesce(array_to_string(p.proconfig, ','), '') as config
         from pg_proc p
-       where p.proname in ('vendor_open_bid', 'vendor_lock_opener_membership')
+       where p.proname in ('vendor_open_bid', 'vendor_lock_opener_membership', 'vendor_consume_bid_approval', 'vendor_replace_expired_bid_approval')
          and p.prosecdef`)) as unknown as Array<{ name: string; config: string }>;
-    expect(rows.map((row) => row.name).sort()).toEqual(["vendor_lock_opener_membership", "vendor_open_bid"]);
+    expect(rows.map((row) => row.name).sort()).toEqual([
+      "vendor_consume_bid_approval",
+      "vendor_lock_opener_membership",
+      "vendor_open_bid",
+      "vendor_replace_expired_bid_approval",
+    ]);
     for (const row of rows) {
       expect(row.config).toContain("lock_timeout=2s");
       expect(row.config).toContain("idle_in_transaction_session_timeout=10s");
     }
+  });
+
+  test("CISO P2: the app role cannot DELETE a pending approval, not even its own: permission denied, the approval kept", async () => {
+    const bidId = await fixtureBid({ closed: true, approval: "fresh" });
+    const error = await withTenantContext({ userId: pres, copropertyId: coC, managementCompanyId: mcId }, (tx) =>
+      tx.delete(bidOpeningApprovals).where(eq(bidOpeningApprovals.bidId, bidId)),
+    ).then(
+      () => "deleted",
+      (err) => String(err instanceof Error ? err.message : err) + " " + String((err as { cause?: { message?: string } }).cause?.message ?? ""),
+    );
+    expect(error).toMatch(/permission denied/i);
+    expect(await approvalRows(bidId)).toBe(1);
+  });
+
+  test("CISO P2: gestiaph_app holds no DELETE privilege on bid_opening_approvals (catalog check)", async () => {
+    const rows = (await db.execute(sql`
+      select has_table_privilege('gestiaph_app', 'bid_opening_approvals', 'DELETE') as can_delete,
+             has_table_privilege('gestiaph_app', 'bid_opening_approvals', 'SELECT') as can_select`)) as unknown as Array<{ can_delete: boolean; can_select: boolean }>;
+    expect(rows[0]).toEqual({ can_delete: false, can_select: true });
+  });
+
+  test("vendor_consume_bid_approval: the countersigner consumes the pending approval and gets the opener back", async () => {
+    const bidId = await fixtureBid({ closed: true, approval: "fresh" });
+    const rows = (await withTenantContext({ userId: sec, copropertyId: coC, managementCompanyId: mcId }, (tx) =>
+      tx.execute(sql`select * from vendor_consume_bid_approval(${coC}::uuid, ${bidId}::uuid, ${sec}::text)`),
+    )) as unknown as Array<{ opener_user_id: string; opener_role: string }>;
+    expect(rows).toEqual([{ opener_user_id: pres, opener_role: "presidente_consejo" }]);
+    expect(await approvalRows(bidId)).toBe(0);
+  });
+
+  test("a different session user cannot consume: countersigner_mismatch, the approval kept", async () => {
+    const bidId = await fixtureBid({ closed: true, approval: "fresh" });
+    // The session is pres, but the call names sec as the countersigner.
+    expect(
+      await refusalOf(
+        withTenantContext({ userId: pres, copropertyId: coC, managementCompanyId: mcId }, (tx) =>
+          tx.execute(sql`select * from vendor_consume_bid_approval(${coC}::uuid, ${bidId}::uuid, ${sec}::text)`),
+        ),
+      ),
+    ).toBe("vendor_consume_bid_approval.countersigner_mismatch");
+    expect(await approvalRows(bidId)).toBe(1);
+  });
+
+  test("the opener cannot consume his own approval: dual_approval_required, the approval kept", async () => {
+    const bidId = await fixtureBid({ closed: true, approval: "fresh" });
+    expect(
+      await refusalOf(
+        withTenantContext({ userId: pres, copropertyId: coC, managementCompanyId: mcId }, (tx) =>
+          tx.execute(sql`select * from vendor_consume_bid_approval(${coC}::uuid, ${bidId}::uuid, ${pres}::text)`),
+        ),
+      ),
+    ).toBe("vendor_consume_bid_approval.dual_approval_required");
+    expect(await approvalRows(bidId)).toBe(1);
+  });
+
+  test("consumption is scoped: another coproperty's id is refused, the approval kept", async () => {
+    const bidId = await fixtureBid({ closed: true, approval: "fresh" });
+    expect(
+      await refusalOf(
+        withTenantContext({ userId: sec, copropertyId: coD, managementCompanyId: mcId }, (tx) =>
+          tx.execute(sql`select * from vendor_consume_bid_approval(${coC}::uuid, ${bidId}::uuid, ${sec}::text)`),
+        ),
+      ),
+    ).toBe("vendor_consume_bid_approval.scope");
+    expect(await approvalRows(bidId)).toBe(1);
+  });
+
+  test("the opening refuses to run without a consumed approval: vendor_open_bid.not_requested, nothing written", async () => {
+    const bidId = await fixtureBid({ closed: true, approval: "fresh" });
+    expect(await refusalOf(callOpen(sec, bidId, { skipConsume: true }))).toBe("vendor_open_bid.not_requested");
+    expect(await openingRows(bidId)).toBe(0);
+    expect(await approvalRows(bidId)).toBe(1);
+  });
+
+  test("replacing an expired approval writes ONE vendor.bid.open_request_cancelled row naming both openers", async () => {
+    const bidId = await fixtureBid({ closed: true, approval: "expired" });
+    const [replaced] = (await withTenantContext({ userId: sec, copropertyId: coC, managementCompanyId: mcId }, (tx) =>
+      tx.execute(sql`select vendor_replace_expired_bid_approval(${coC}::uuid, ${bidId}::uuid, ${sec}::text, 'secretario_consejo'::text) as ok`),
+    )) as unknown as Array<{ ok: boolean }>;
+    expect(replaced!.ok).toBe(true);
+    expect(await approvalRows(bidId)).toBe(0);
+
+    const rows = (await ownerTx(coC, (tx) =>
+      tx.execute(sql`select user_id, details from access_audit_log
+                     where coproperty_id = ${coC}::uuid and action = 'vendor.bid.open_request_cancelled' and details->>'bid_id' = ${bidId}`),
+    )) as unknown as Array<{ user_id: string; details: Record<string, string> }>;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.user_id).toBe(sec);
+    expect(rows[0]!.details).toEqual({
+      bid_id: bidId,
+      reason: "expired",
+      opener_user_id_a: pres,
+      opener_role_a: "presidente_consejo",
+      opener_user_id_b: sec,
+      opener_role_b: "secretario_consejo",
+    });
+  });
+
+  test("a pending approval is never replaced: the function returns false and writes no audit row", async () => {
+    const bidId = await fixtureBid({ closed: true, approval: "fresh" });
+    const [replaced] = (await withTenantContext({ userId: sec, copropertyId: coC, managementCompanyId: mcId }, (tx) =>
+      tx.execute(sql`select vendor_replace_expired_bid_approval(${coC}::uuid, ${bidId}::uuid, ${sec}::text, 'secretario_consejo'::text) as ok`),
+    )) as unknown as Array<{ ok: boolean }>;
+    expect(replaced!.ok).toBe(false);
+    expect(await approvalRows(bidId)).toBe(1);
+    const rows = await ownerTx(coC, (tx) =>
+      tx.execute(sql`select 1 from access_audit_log where action = 'vendor.bid.open_request_cancelled' and details->>'bid_id' = ${bidId}`),
+    );
+    expect(rows).toHaveLength(0);
+  });
+
+  test("the replacement requester must be the session user: requester_mismatch, the expired approval kept", async () => {
+    const bidId = await fixtureBid({ closed: true, approval: "expired" });
+    expect(
+      await refusalOf(
+        withTenantContext({ userId: pres, copropertyId: coC, managementCompanyId: mcId }, (tx) =>
+          tx.execute(sql`select vendor_replace_expired_bid_approval(${coC}::uuid, ${bidId}::uuid, ${sec}::text, 'secretario_consejo'::text)`),
+        ),
+      ),
+    ).toBe("vendor_replace_expired_bid_approval.requester_mismatch");
+    expect(await approvalRows(bidId)).toBe(1);
   });
 });

@@ -56,8 +56,10 @@ const SENSITIVE_KEYS = new Set(
     "barcode",
     "mrz",
     // M43 sealed bids (CISO M3 §2): the amount, the document reference and the ciphertext never reach a log.
+    // Keys are normalised (case, `-` and `_` ignored), so amount_minor and document_ref match the camel-case entries.
     "amountMinor",
     "documentRef",
+    "currency",
     "sealedPayloadEnc",
     "sealedPayloadRef",
   ].map(normalizeKey),

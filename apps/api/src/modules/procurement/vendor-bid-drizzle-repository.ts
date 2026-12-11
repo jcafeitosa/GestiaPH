@@ -64,6 +64,10 @@ export const CONSTRAINT = {
 const OPENING_REFUSALS: Readonly<
   Record<string, "not_requested" | "expired" | "dual_approval_required" | "opener_not_member" | "before_close" | "commitment_mismatch">
 > = {
+  "vendor_consume_bid_approval.not_requested": "not_requested",
+  "vendor_consume_bid_approval.expired": "expired",
+  "vendor_consume_bid_approval.countersigner_mismatch": "opener_not_member",
+  "vendor_consume_bid_approval.dual_approval_required": "dual_approval_required",
   "vendor_open_bid.not_requested": "not_requested",
   "vendor_open_bid.approval_mismatch": "not_requested",
   "vendor_open_bid.expired": "expired",
@@ -143,6 +147,20 @@ export async function readSealedRow(tx: DbTx, copropertyId: string, bidId: strin
 
 async function setCopropertyScope(tx: DbTx, copropertyId: string): Promise<void> {
   await tx.execute(sql`select set_config('app.coproperty_id', ${copropertyId}, true)`);
+}
+
+/**
+ * Drizzle's query error puts the statement's parameters in its message ("Failed query: ... params: ..."), and the global
+ * error handler logs err.message. The opening statement carries the amount and the document reference, so its failures
+ * are rethrown without the parameters: a bare error whose cause is the driver error (which keeps the SQLSTATE and the
+ * constraint name for the refusal mapping). Logs then never carry a value of the sealed bid (CISO P2, canary test).
+ */
+export function withoutQueryParams(err: unknown): unknown {
+  if (!(err instanceof Error) || !err.message.startsWith("Failed query:")) return err;
+  const sanitized = new Error("the database refused the statement");
+  sanitized.name = "DatabaseStatementError";
+  sanitized.cause = (err as { cause?: unknown }).cause;
+  return sanitized;
 }
 
 /** Stream per aggregate: invitations and bids each get one stream, so the version check is per aggregate. */
@@ -435,8 +453,11 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
             ? ({ kind: "replayed", approval: toApproval(pending) } as const)
             : ({ kind: "already_requested" } as const);
         }
-        // An expired approval is replaced by this request.
-        await tx.delete(bidOpeningApprovals).where(eq(bidOpeningApprovals.bidId, input.bidId));
+        // An expired approval is replaced by this request. The app role cannot DELETE: vendor_replace_expired_bid_approval
+        // removes it only when it has expired, and writes the vendor.bid.open_request_cancelled row in this transaction.
+        await tx.execute(
+          sql`select vendor_replace_expired_bid_approval(${tenant.copropertyId}::uuid, ${input.bidId}::uuid, ${tenant.userId}::text, ${input.openerRole}::text)`,
+        );
       }
 
       const [opened] = await tx
@@ -500,16 +521,16 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
             .limit(1);
           if (opened) throw new CountersignRefused("already_opened");
 
-          // Read here, consumed by vendor_open_bid (which takes the row lock and re-checks everything it relies on).
-          const [approval] = await sub
-            .select(approvalColumns)
-            .from(bidOpeningApprovals)
-            .where(and(eq(bidOpeningApprovals.bidId, input.bidId), eq(bidOpeningApprovals.copropertyId, tenant.copropertyId)))
-            .limit(1);
-          if (!approval) throw new CountersignRefused("not_requested");
+          // First step: consume the pending approval (the app role has no DELETE). It re-checks the scope, the countersigner
+          // (the session user) and that the approval is pending and unexpired, then deletes it and returns its opener. A
+          // refusal raises (mapped below by constraint name) and the savepoint keeps the approval pending.
+          const [consumed] = (await sub.execute(
+            sql`select opener_user_id, opener_role from vendor_consume_bid_approval(${tenant.copropertyId}::uuid, ${input.bidId}::uuid, ${tenant.userId}::text)`,
+          )) as unknown as Array<{ opener_user_id: string; opener_role: string }>;
+          if (!consumed) throw new CountersignRefused("not_requested");
+          const approval = { openerUserId: consumed.opener_user_id, openerRole: consumed.opener_role };
           parties.openerUserIdA = approval.openerUserId;
           parties.openerRoleA = approval.openerRole;
-          if (approval.expiresAt.getTime() <= input.now.getTime()) throw new CountersignRefused("expired");
 
           // Both openers' roles, read to pick B's role. A plain read is enough: vendor_open_bid re-checks both
           // memberships under FOR SHARE (as owner, migration 0085) before it writes, so a change in between fails the opening.
@@ -555,20 +576,25 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
           // The one writer of bid_openings (migration 0085): it consumes the approval, re-checks the scope, the pair, the
           // memberships, the window and the commitment, inserts the opening and writes the vendor.bid.open audit row, all
           // or nothing. The commitment passed is the one verified above; the function compares it with the stored value.
-          await sub.execute(
-            sql`select vendor_open_bid(
-              ${tenant.copropertyId}::uuid,
-              ${input.bidId}::uuid,
-              ${approval.openerRole}::text,
-              ${approval.openerUserId}::text,
-              ${decision.roleB}::text,
-              ${tenant.userId}::text,
-              ${revealed.amountMinor}::bigint,
-              ${revealed.currency}::char(3),
-              ${revealed.documentRef}::text,
-              ${revealed.commitment}::text
-            )`,
-          );
+          try {
+            await sub.execute(
+              sql`select vendor_open_bid(
+                ${tenant.copropertyId}::uuid,
+                ${input.bidId}::uuid,
+                ${approval.openerRole}::text,
+                ${approval.openerUserId}::text,
+                ${decision.roleB}::text,
+                ${tenant.userId}::text,
+                ${revealed.amountMinor}::bigint,
+                ${revealed.currency}::char(3),
+                ${revealed.documentRef}::text,
+                ${revealed.commitment}::text
+              )`,
+            );
+          } catch (err) {
+            // The parameters of this statement are the amount and the document reference: never let them reach a log.
+            throw withoutQueryParams(err);
+          }
           await appendAll(sub, tenant.copropertyId, VENDOR_COUNTRY_CODE, events, (streamId) =>
             currentStreamVersion(sub, tenant.copropertyId, streamId),
           );

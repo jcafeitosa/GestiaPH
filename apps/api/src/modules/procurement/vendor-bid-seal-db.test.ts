@@ -19,7 +19,8 @@ import {
 } from "../../db/schema.ts";
 import { ownerTx } from "../../tenant/owner-write.ts";
 import { withUserContext } from "../../tenant/rls.ts";
-import { DrizzleVendorBidRepository, COUNTERSIGN_BID_SETTING, readSealedRow } from "./vendor-bid-drizzle-repository.ts";
+import { redactForLog } from "../../observability/redact.ts";
+import { DrizzleVendorBidRepository, COUNTERSIGN_BID_SETTING, readSealedRow, withoutQueryParams } from "./vendor-bid-drizzle-repository.ts";
 import { assertSealKeyring, drizzleSealKeyStore } from "./vendor-bid-seal-keys.ts";
 import type { Actor } from "./vendor-bid-use-cases.ts";
 import {
@@ -293,6 +294,47 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
       expect({ where, leaked: text.includes(CANARY_AMOUNT_TEXT) }).toEqual({ where, leaked: false });
       expect({ where, leaked: text.includes(CANARY_DOCUMENT) }).toEqual({ where, leaked: false });
     }
+  });
+
+  test("canary, failure paths (CISO P2): a refused opening and a driver error from the opening statement log no amount and no reference", async () => {
+    const logged: string[] = [];
+    const spies = (["log", "info", "warn", "error", "debug"] as const).map((level) =>
+      spyOn(console, level).mockImplementation((...args: unknown[]) => {
+        logged.push(args.map((arg) => (typeof arg === "string" ? arg : JSON.stringify(arg) ?? String(arg))).join(" "));
+      }),
+    );
+    let refused: { ok: boolean } | undefined;
+    let driverError: unknown;
+    try {
+      // The window is still open: the countersignature is refused before the payload is opened, and the refusal is audited.
+      const { bidId } = await issueAndSubmit();
+      await requestAs(bidId);
+      refused = await countersignAs(bidId);
+      // The same failure a database refusal would produce: the opening statement fails with the canary in its parameters.
+      // The global error handler logs redactForLog(error) of the error the repository rethrows, so this is what it logs.
+      driverError = await db
+        .execute(sql`select vendor_open_bid(${"not-a-uuid"}::uuid, ${bidId}::uuid, 'presidente_consejo'::text, ${presidente}::text,
+          'secretario_consejo'::text, ${secretario}::text, ${CANARY_AMOUNT}::bigint, 'COP'::char(3), ${CANARY_DOCUMENT}::text, ${"0".repeat(64)}::text)`)
+        .then(
+          () => undefined,
+          (err: unknown) => err,
+        );
+      console.error("[api] POST failed:", redactForLog(withoutQueryParams(driverError)));
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+
+    // The checks are not vacuous: the raw driver error does carry the canary (the reason for the rethrow), and the
+    // refusal really happened and was audited.
+    expect(refused?.ok).toBe(false);
+    expect(String((driverError as Error).message)).toContain(CANARY_DOCUMENT);
+    expect(logged.length).toBeGreaterThan(0);
+    const audit = await ownerTx(coA, (tx) => tx.select().from(accessAuditLog).where(eq(accessAuditLog.copropertyId, coA)));
+    expect(audit.some((row) => row.action === "vendor.bid.open_refused")).toBe(true);
+
+    const text = logged.join("\n");
+    expect(text).not.toContain(CANARY_AMOUNT_TEXT);
+    expect(text).not.toContain(CANARY_DOCUMENT);
   });
 
   test("the countersignature's sealed read clears its GUC in the same transaction (the bid is readable only for that read)", async () => {

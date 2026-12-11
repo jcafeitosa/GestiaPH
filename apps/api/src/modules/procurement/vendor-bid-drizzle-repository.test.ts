@@ -572,16 +572,18 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
     expect(listed.find((item) => item.id === bid.id)!.amountMinor).toBe(amount);
   });
 
-  test("RLS: a delete of a pending approval under another coproperty's scope removes nothing", async () => {
+  test("CISO P2: the app role cannot delete a pending approval, under any scope: permission denied, the approval kept", async () => {
     const { invitation, token } = newInvitation(coA);
     await issue(invitation);
     const { bid } = await submit(token, invitation.id, coA, "idem-drz-scope");
     await requestAs(bid.id);
-    const deletedElsewhere = await withTenantContext(
-      { userId: admin, copropertyId: coB, managementCompanyId: mcId },
-      (tx) => tx.delete(bidOpeningApprovals).where(eq(bidOpeningApprovals.bidId, bid.id)).returning({ id: bidOpeningApprovals.id }),
+    const failure = await withTenantContext({ userId: admin, copropertyId: coB, managementCompanyId: mcId }, (tx) =>
+      tx.delete(bidOpeningApprovals).where(eq(bidOpeningApprovals.bidId, bid.id)).returning({ id: bidOpeningApprovals.id }),
+    ).then(
+      () => "deleted",
+      (err) => String(err instanceof Error ? err.message : err) + " " + String((err as { cause?: { message?: string } }).cause?.message ?? ""),
     );
-    expect(deletedElsewhere).toHaveLength(0);
+    expect(failure).toMatch(/permission denied/i);
     expect(await approvalsFor(bid.id)).toBe(1);
   });
 });

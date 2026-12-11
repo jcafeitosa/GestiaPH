@@ -124,9 +124,11 @@ GRANT SELECT, INSERT ON "vendor_bids" TO gestiaph_app;--> statement-breakpoint
 -- bid_openings has no INSERT grant for the app role (CEO decision P2, RN-4): the only writer is vendor_open_bid (end of
 -- this file), a SECURITY DEFINER function that re-validates the opening and writes its audit row in the same statement.
 GRANT SELECT ON "bid_openings" TO gestiaph_app;--> statement-breakpoint
--- A pending opening approval (presidente or secretario requests, the other one countersigns) is read, inserted and
--- deleted (consumed by the countersignature, or replaced once expired). It is never updated, so its terms cannot change.
-GRANT SELECT, INSERT, DELETE ON "bid_opening_approvals" TO gestiaph_app;--> statement-breakpoint
+-- A pending opening approval (presidente or secretario requests, the other one countersigns) is read and inserted by the
+-- app. It is never updated, so its terms cannot change, and the app never deletes one directly (CISO P2): consumption is
+-- vendor_consume_bid_approval and the replacement of an expired one is vendor_replace_expired_bid_approval (end of file).
+GRANT SELECT, INSERT ON "bid_opening_approvals" TO gestiaph_app;--> statement-breakpoint
+REVOKE DELETE ON "bid_opening_approvals" FROM gestiaph_app;--> statement-breakpoint
 REVOKE UPDATE, DELETE ON "vendor_bids", "bid_openings" FROM gestiaph_app;--> statement-breakpoint
 -- Vendor-portal actions in the access audit trail (tenant/audit.ts). The token and contact data never go in it.
 -- vendor.bid.unseal_failed: a countersignature refused by the integrity check (vendor-bid-seal.ts).
@@ -135,7 +137,7 @@ REVOKE UPDATE, DELETE ON "vendor_bids", "bid_openings" FROM gestiaph_app;--> sta
 ALTER TABLE "access_audit_log" ADD COLUMN "details" jsonb;--> statement-breakpoint
 ALTER TABLE "access_audit_log" ADD CONSTRAINT "access_audit_log_details_check" CHECK ("access_audit_log"."details" IS NULL OR jsonb_typeof("access_audit_log"."details") = 'object');--> statement-breakpoint
 ALTER TABLE "access_audit_log" DROP CONSTRAINT "access_audit_log_action_check";--> statement-breakpoint
-ALTER TABLE "access_audit_log" ADD CONSTRAINT "access_audit_log_action_check" CHECK ("access_audit_log"."action" in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open','vendor.bid.open_refused','vendor.bid.unseal_failed'));--> statement-breakpoint
+ALTER TABLE "access_audit_log" ADD CONSTRAINT "access_audit_log_action_check" CHECK ("access_audit_log"."action" in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open','vendor.bid.open_refused','vendor.bid.unseal_failed','vendor.bid.open_request_cancelled'));--> statement-breakpoint
 -- Public quotas (security/public-rate-limit.ts) share rate_limit with Better Auth. UNIQUE(key) makes the counter upsert
 -- race-safe. Duplicates left by the old non-unique index are removed first, keeping the newest counter per key.
 DELETE FROM "rate_limit" AS a USING "rate_limit" AS b WHERE a."key" = b."key" AND (a."last_request" < b."last_request" OR (a."last_request" = b."last_request" AND a."id" < b."id"));--> statement-breakpoint
@@ -186,8 +188,8 @@ CREATE TRIGGER "bid_openings_require_closed_invitation" BEFORE INSERT ON "bid_op
 -- no INSERT on bid_openings. It re-validates the opening, in this order; any refusal raises an exception, which rolls the
 -- whole statement back, so the approval stays pending:
 --   scope       the coproperty GUC is p_coproperty_id, and the countersigner p_user_b is the session user;
---   approval    the pending approval of the bid exists, names p_user_a and p_role_a, and has not expired (now()). It is
---               consumed by the DELETE, which takes its row lock;
+--   approval    vendor_consume_bid_approval consumed the pending approval of this bid earlier in the transaction, and it
+--               named p_user_a and p_role_a (recorded in app.vendor_consumed_approval; this function does not delete it);
 --   pair        two different consejo roles and two different users (D-3);
 --   members     both users hold their declared role in p_coproperty_id (FOR SHARE: no revoke between check and write);
 --   window      now() is after the invitation's closes_at (the trigger above checks it again);
@@ -220,7 +222,7 @@ SET lock_timeout = '2s'
 SET idle_in_transaction_session_timeout = '10s'
 AS $$
 DECLARE
-  v_approval bid_opening_approvals%ROWTYPE;
+  v_consumed jsonb;
   v_roles_a text[];
   v_roles_b text[];
   v_closes_at timestamptz;
@@ -238,20 +240,16 @@ BEGIN
   -- Opens the restrictive bid policy for this one bid (as readSealedRow does). Transaction-local.
   PERFORM set_config('app.vendor_countersign_bid_id', p_bid_id::text, true);
 
-  DELETE FROM bid_opening_approvals
-  WHERE bid_id = p_bid_id AND coproperty_id = p_coproperty_id
-  RETURNING * INTO v_approval;
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'vendor_open_bid: no pending approval for this bid'
+  -- The approval was consumed earlier in this transaction by vendor_consume_bid_approval, which records the bid and the
+  -- opener it removed. This function never deletes an approval itself, so a call without that consumption is refused.
+  v_consumed := nullif(current_setting('app.vendor_consumed_approval', true), '')::jsonb;
+  IF v_consumed IS NULL OR v_consumed->>'bid_id' IS DISTINCT FROM p_bid_id::text THEN
+    RAISE EXCEPTION 'vendor_open_bid: no consumed approval for this bid'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid.not_requested';
   END IF;
-  IF v_approval.opener_user_id IS DISTINCT FROM p_user_a OR v_approval.opener_role IS DISTINCT FROM p_role_a THEN
+  IF v_consumed->>'opener_user_id' IS DISTINCT FROM p_user_a OR v_consumed->>'opener_role' IS DISTINCT FROM p_role_a THEN
     RAISE EXCEPTION 'vendor_open_bid: the approval names another opener'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid.approval_mismatch';
-  END IF;
-  IF v_approval.expires_at <= now() THEN
-    RAISE EXCEPTION 'vendor_open_bid: the approval has expired'
-      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid.expired';
   END IF;
 
   IF p_role_a IS NULL OR p_role_a NOT IN ('presidente_consejo', 'secretario_consejo')
@@ -354,4 +352,119 @@ BEGIN
 END;
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "vendor_lock_opener_membership"(uuid, text) FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION "vendor_lock_opener_membership"(uuid, text) TO gestiaph_app;
+GRANT EXECUTE ON FUNCTION "vendor_lock_opener_membership"(uuid, text) TO gestiaph_app;--> statement-breakpoint
+-- The only way to remove a pending approval for the countersignature (CISO P2; the app role has no DELETE). Runs as the table
+-- owner and re-checks, in this order: the coproperty scope (app.coproperty_id = p_coproperty_id); the countersigner (p_user_b
+-- is the session user, app.user_id); the approval of p_bid_id exists, is pending and has not expired (now()). It locks the row
+-- (FOR UPDATE), deletes it and returns its opener. A refusal raises and nothing is deleted. On success it records the bid and
+-- the opener in the transaction-local setting app.vendor_consumed_approval, which vendor_open_bid requires. The countersignature
+-- calls this first, in the same transaction as the opening, so a refused opening puts the approval back.
+CREATE OR REPLACE FUNCTION "vendor_consume_bid_approval"(
+  p_coproperty_id uuid,
+  p_bid_id uuid,
+  p_user_b text
+)
+RETURNS TABLE (opener_user_id text, opener_role text)
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+SET lock_timeout = '2s'
+SET idle_in_transaction_session_timeout = '10s'
+AS $$
+DECLARE
+  v_approval bid_opening_approvals%ROWTYPE;
+BEGIN
+  IF nullif(current_setting('app.coproperty_id', true), '')::uuid IS DISTINCT FROM p_coproperty_id THEN
+    RAISE EXCEPTION 'vendor_consume_bid_approval: coproperty scope does not match'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_consume_bid_approval.scope';
+  END IF;
+  IF nullif(current_setting('app.user_id', true), '') IS DISTINCT FROM p_user_b THEN
+    RAISE EXCEPTION 'vendor_consume_bid_approval: the countersigner is not the session user'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_consume_bid_approval.countersigner_mismatch';
+  END IF;
+
+  SELECT * INTO v_approval FROM bid_opening_approvals AS a
+  WHERE a.bid_id = p_bid_id AND a.coproperty_id = p_coproperty_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'vendor_consume_bid_approval: no pending approval for this bid'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_consume_bid_approval.not_requested';
+  END IF;
+  IF v_approval.expires_at <= now() THEN
+    RAISE EXCEPTION 'vendor_consume_bid_approval: the approval has expired'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_consume_bid_approval.expired';
+  END IF;
+  -- Two distinct people (D-3): the opener cannot consume his own approval.
+  IF v_approval.opener_user_id = p_user_b THEN
+    RAISE EXCEPTION 'vendor_consume_bid_approval: the countersigner is the opener'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_consume_bid_approval.dual_approval_required';
+  END IF;
+
+  DELETE FROM bid_opening_approvals AS a WHERE a.id = v_approval.id;
+  PERFORM set_config('app.vendor_consumed_approval', jsonb_build_object(
+    'bid_id', p_bid_id,
+    'opener_user_id', v_approval.opener_user_id,
+    'opener_role', v_approval.opener_role
+  )::text, true);
+  RETURN QUERY SELECT v_approval.opener_user_id, v_approval.opener_role;
+END;
+$$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "vendor_consume_bid_approval"(uuid, uuid, text) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "vendor_consume_bid_approval"(uuid, uuid, text) TO gestiaph_app;--> statement-breakpoint
+-- Replacement of an EXPIRED approval by a new request (requestOpening). Pending approvals are never removed here: the
+-- delete matches expires_at <= now(). Returns false when there was nothing expired to remove (the caller's insert then
+-- reports already_requested through its unique key). On success it writes ONE access_audit_log row,
+-- vendor.bid.open_request_cancelled, naming both openers known at that point: the expired approval's opener (_a) and the
+-- requester who replaces it (_b). Scope: app.coproperty_id; the requester must be the session user (app.user_id).
+CREATE OR REPLACE FUNCTION "vendor_replace_expired_bid_approval"(
+  p_coproperty_id uuid,
+  p_bid_id uuid,
+  p_user_b text,
+  p_role_b text
+)
+RETURNS boolean
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+SET lock_timeout = '2s'
+SET idle_in_transaction_session_timeout = '10s'
+AS $$
+DECLARE
+  v_opener_user text;
+  v_opener_role text;
+BEGIN
+  IF nullif(current_setting('app.coproperty_id', true), '')::uuid IS DISTINCT FROM p_coproperty_id THEN
+    RAISE EXCEPTION 'vendor_replace_expired_bid_approval: coproperty scope does not match'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_replace_expired_bid_approval.scope';
+  END IF;
+  IF nullif(current_setting('app.user_id', true), '') IS DISTINCT FROM p_user_b THEN
+    RAISE EXCEPTION 'vendor_replace_expired_bid_approval: the requester is not the session user'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_replace_expired_bid_approval.requester_mismatch';
+  END IF;
+
+  DELETE FROM bid_opening_approvals AS a
+  WHERE a.bid_id = p_bid_id AND a.coproperty_id = p_coproperty_id AND a.expires_at <= now()
+  RETURNING a.opener_user_id, a.opener_role INTO v_opener_user, v_opener_role;
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+
+  INSERT INTO access_audit_log (user_id, coproperty_id, action, country_code, ip_address, details)
+  VALUES (
+    p_user_b, p_coproperty_id, 'vendor.bid.open_request_cancelled', 'CO', NULL,
+    jsonb_build_object(
+      'bid_id', p_bid_id,
+      'reason', 'expired',
+      'opener_user_id_a', v_opener_user,
+      'opener_role_a', v_opener_role,
+      'opener_user_id_b', p_user_b,
+      'opener_role_b', p_role_b
+    )
+  );
+  RETURN true;
+END;
+$$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "vendor_replace_expired_bid_approval"(uuid, uuid, text, text) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "vendor_replace_expired_bid_approval"(uuid, uuid, text, text) TO gestiaph_app;

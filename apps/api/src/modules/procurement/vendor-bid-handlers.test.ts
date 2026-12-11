@@ -169,3 +169,68 @@ describe("S5 actor kind comes from the principal", () => {
     expect(actorKindOf({})).toBe("agent");
   });
 });
+
+/** A quota that counts per key and admits up to limit.max charges of each key (the real window is not needed here). */
+function countingQuota(keys: string[]): VendorPortalDeps["consumeQuota"] {
+  const counts = new Map<string, number>();
+  return async (key, limit) => {
+    keys.push(key);
+    const used = (counts.get(key) ?? 0) + 1;
+    counts.set(key, used);
+    return used <= limit.max;
+  };
+}
+
+function submitRequest(token: string | null, ip = "203.0.113.7"): Request {
+  const headers: Record<string, string> = { "content-type": "application/json", "idempotency-key": "idem-key-0001", "x-real-ip": ip };
+  if (token !== null) headers["x-vendor-token"] = token;
+  return new Request("http://localhost/v1/public/vendor-bids/submit", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ amount_minor: 450_000_000, document_ref: "COT-QUOTA-01" }),
+  });
+}
+
+describe("POST submit goes through the same admission as lookup (spec §8, CISO P3)", () => {
+  test("more submits with the same link than its token quota: the first is accepted, the next are 409, and the one past the quota is 404 before any write", async () => {
+    const repo = new InMemoryVendorBidRepository();
+    const token = await issue(repo);
+    const keys: string[] = [];
+    const deps = depsWith(repo, () => true, keys);
+    deps.consumeQuota = countingQuota(keys);
+
+    const statuses: number[] = [];
+    for (let i = 0; i < PUBLIC_VENDOR_LIMITS.token.max + 1; i++) {
+      statuses.push((await handleSubmitVendorBid(submitRequest(token), deps)).status);
+    }
+    // Within the quota: one 201 and then the link is used (409). The request past the quota never reaches the use case.
+    expect(statuses[0]).toBe(201);
+    expect(statuses.slice(1, PUBLIC_VENDOR_LIMITS.token.max)).toEqual(Array(PUBLIC_VENDOR_LIMITS.token.max - 1).fill(409));
+    expect(statuses[PUBLIC_VENDOR_LIMITS.token.max]).toBe(404);
+    expect(repo.bids.size).toBe(1);
+    // The token bucket was charged once per submit that reached it, keyed by the hash.
+    const tokenKeys = keys.filter((key) => key.startsWith("vendor-bid:token:"));
+    expect(tokenKeys).toHaveLength(PUBLIC_VENDOR_LIMITS.token.max + 1);
+  });
+
+  test("unknown tokens on submit are charged to the IP bucket only, answer 404, and create no quota row", async () => {
+    const repo = new InMemoryVendorBidRepository();
+    const keys: string[] = [];
+    const deps = depsWith(repo, () => true, keys);
+    deps.consumeQuota = countingQuota(keys);
+    for (let i = 0; i < 5; i++) {
+      const res = await handleSubmitVendorBid(submitRequest(`no-such-token-${i}`), deps);
+      expect(res.status).toBe(404);
+    }
+    expect(keys).toEqual(Array(5).fill(ipQuotaKey("203.0.113.7")));
+    expect(repo.bids.size).toBe(0);
+  });
+
+  test("a denied IP quota on submit answers 429 before any token lookup", async () => {
+    const repo = trippingRepo();
+    const keys: string[] = [];
+    const res = await handleSubmitVendorBid(submitRequest("any-token"), depsWith(repo, (key) => !key.startsWith("vendor-bid:ip:"), keys));
+    expect(res.status).toBe(429);
+    expect(keys).toEqual([ipQuotaKey("203.0.113.7")]);
+  });
+});

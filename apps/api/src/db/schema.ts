@@ -791,7 +791,7 @@ export const accessAuditLog = pgTable(
     index("access_audit_log_coproperty_occurred_idx").on(t.copropertyId, t.occurredAt),
     check(
       "access_audit_log_action_check",
-      sql`${t.action} in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open','vendor.bid.open_refused','vendor.bid.unseal_failed')`,
+      sql`${t.action} in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open','vendor.bid.open_refused','vendor.bid.unseal_failed','vendor.bid.open_request_cancelled')`,
     ),
     check("access_audit_log_details_check", sql`${t.details} is null or jsonb_typeof(${t.details}) = 'object'`),
     copropertyIsolation("access_audit_log_tenant_isolation", t.copropertyId),

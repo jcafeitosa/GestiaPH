@@ -114,7 +114,7 @@
       "checkConstraints": {
         "access_audit_log_action_check": {
           "name": "access_audit_log_action_check",
-          "value": "\"access_audit_log\".\"action\" in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open','vendor.bid.open_refused','vendor.bid.unseal_failed')"
+          "value": "\"access_audit_log\".\"action\" in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open','vendor.bid.open_refused','vendor.bid.unseal_failed','vendor.bid.open_request_cancelled')"
         },
         "access_audit_log_details_check": {
           "name": "access_audit_log_details_check",
