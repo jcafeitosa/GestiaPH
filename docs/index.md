@@ -273,5 +273,7 @@
 - [QA — M36 2026-12-11](revisao/2026-12-11-m36-qa.md)
 - [Crítico — ONB-1 2026-12-11](revisao/2026-12-11-onb1-critico.md)
 - [QA — ONB-1 2026-12-11](revisao/2026-12-11-onb1-qa.md)
+- [Crítico — PR 525 2026-12-11](revisao/2026-12-11-critic-pr525.md)
+- [QA — PR 525 2026-12-11](revisao/2026-12-11-qa-pr525.md)
 - [Política de Tratamiento de Datos Personales (provisória)](legal/politica-tratamiento-datos-personales.md) · [Términos y Condiciones (provisório)](legal/terminos-y-condiciones.md) — textos para /privacidad y /terminos, pendente revisão jurídica
 - [Observabilidade da API (métricas RED, logs de acesso, /metrics)](ops/observabilidade-api.md)
