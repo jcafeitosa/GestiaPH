@@ -24,6 +24,10 @@ export async function ingestEdgeEvent(
   body: unknown,
   cert: CertIdentity,
 ): Promise<IngestResult> {
+  // Fail closed: the transaction tenant must be the coproperty bound to the certificate, or nothing is written.
+  if (ctx.copropertyId.toLowerCase() !== cert.coproperty_id.toLowerCase()) {
+    return { status: "rejected", error: "tenant context does not match the device certificate" };
+  }
   const validated = validateEdgeEvent(body, cert.coproperty_id, cert.device_id);
   if (!validated.ok) return { status: "rejected", error: validated.error };
   const event: EdgeEvent = validated.value;

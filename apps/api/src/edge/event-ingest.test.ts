@@ -51,6 +51,11 @@ describe("edge event ingestion: pure checks", () => {
     expect(r).toEqual({ status: "rejected", error: "clear-text plate not accepted" });
   });
 
+  test("a tenant context that differs from the certificate is refused before any query", async () => {
+    const r = await ingestEdgeEvent(ctx(COP_B), body(), { coproperty_id: COP_A, device_id: DEV_A });
+    expect(r).toEqual({ status: "rejected", error: "tenant context does not match the device certificate" });
+  });
+
   test("an event naming another coproperty than the certificate is rejected", async () => {
     const r = await ingestEdgeEvent(ctx(COP_B), body(), { coproperty_id: COP_B, device_id: DEV_A });
     expect(r.status).toBe("rejected");
