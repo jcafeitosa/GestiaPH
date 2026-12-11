@@ -225,7 +225,7 @@ export function assertNotConsumed(record: EmissionRecord, consumed: ReadonlySet<
 export const manualDianProvider: FiscalDocumentProvider = {
   kind: "manual-dian",
   prepare: buildPreInvoice,
-  register(preInvoice, record, range, consumed = new Set<string>()) {
+  register(preInvoice, record, range, consumed) {
     if (preInvoice.provider !== "manual-dian") {
       throw new FiscalProviderError("pre-invoice belongs to another provider");
     }

@@ -154,6 +154,6 @@ export interface FiscalDocumentProvider {
     preInvoice: PreInvoice,
     record: EmissionRecord,
     range: NumberingRange,
-    consumed?: ReadonlySet<string>,
+    consumed: ReadonlySet<string>,
   ): EmissionRecord;
 }

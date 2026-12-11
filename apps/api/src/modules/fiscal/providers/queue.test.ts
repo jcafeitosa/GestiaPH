@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { FiscalProviderError, type EmissionRecord } from "./provider.ts";
 import { buildPreInvoice } from "./manual-dian.ts";
-import { applyQueueEvent, transitionQueueItem, type QueueItem } from "./queue.ts";
+import { applyQueueEvent, type QueueItem } from "./queue.ts";
+
+// Tests go through the tenant-checked path (applyQueueEvent), like production code.
+const transitionQueueItem = (item: QueueItem, event: Parameters<typeof applyQueueEvent>[1]) =>
+  applyQueueEvent(item, event, item.tenantId);
 
 const pre = buildPreInvoice({
   documentType: "factura",

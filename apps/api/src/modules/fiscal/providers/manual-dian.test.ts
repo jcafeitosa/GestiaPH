@@ -185,12 +185,12 @@ describe("assertWithinRange (numbering per issuer)", () => {
 describe("manualDianProvider (port)", () => {
   test("prepare and register go through the port, range included", () => {
     const pre = manualDianProvider.prepare(input);
-    expect(manualDianProvider.register(pre, goodRecord, range)).toEqual(goodRecord);
+    expect(manualDianProvider.register(pre, goodRecord, range, new Set())).toEqual(goodRecord);
   });
 
   test("register refuses a record outside the range", () => {
     const pre = manualDianProvider.prepare(input);
-    expect(() => manualDianProvider.register(pre, { ...goodRecord, consecutive: "9999" }, range)).toThrow(
+    expect(() => manualDianProvider.register(pre, { ...goodRecord, consecutive: "9999" }, range, new Set())).toThrow(
       FiscalProviderError,
     );
   });
@@ -198,7 +198,7 @@ describe("manualDianProvider (port)", () => {
   test("refuses a pre-invoice that belongs to another provider", () => {
     const pre = manualDianProvider.prepare(input);
     expect(() =>
-      manualDianProvider.register({ ...pre, provider: "other" as never }, goodRecord, range),
+      manualDianProvider.register({ ...pre, provider: "other" as never }, goodRecord, range, new Set()),
     ).toThrow(FiscalProviderError);
   });
 });

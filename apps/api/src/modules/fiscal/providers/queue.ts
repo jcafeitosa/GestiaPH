@@ -50,7 +50,7 @@ const ALLOWED: Readonly<Record<QueueState, readonly QueueEvent["type"][]>> = {
 };
 
 /** Applies one operator or system event. Throws on an illegal transition; returns a new item. */
-export function transitionQueueItem(item: QueueItem, event: QueueEvent): QueueItem {
+function transitionQueueItem(item: QueueItem, event: QueueEvent): QueueItem {
   if (!ALLOWED[item.state].includes(event.type)) {
     throw new FiscalProviderError(`event ${event.type} is not allowed in state ${item.state}`);
   }
