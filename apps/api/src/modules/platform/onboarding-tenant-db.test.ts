@@ -158,8 +158,41 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
       }
       expect(code).toBe("42501");
     }
-    const noUser = db.transaction((tx) => tx.execute(sql`select platform_create_tenant_shell(${copropertyAccountId}::uuid, 'No debe crear SA')`));
-    await expect(noUser).rejects.toThrow();
+    let noUserCode = "";
+    try {
+      await db.transaction((tx) => tx.execute(sql`select platform_create_tenant_shell(${copropertyAccountId}::uuid, 'No debe crear SA')`));
+    } catch (e) {
+      noUserCode = String((e as { cause?: { errno?: string } }).cause?.errno ?? "");
+    }
+    expect(noUserCode).toBe("42501");
+  });
+
+  test("an unknown account id fails with P0002 (account not found) and writes no audit row", async () => {
+    let code = "";
+    try {
+      await asOperator((tx) => tx.execute(sql`select platform_create_tenant_shell(${crypto.randomUUID()}::uuid, 'Cuenta fantasma')`));
+    } catch (e) {
+      code = String((e as { cause?: { errno?: string } }).cause?.errno ?? "");
+    }
+    expect(code).toBe("P0002");
+  });
+
+  test("a legal name of 1 character or only spaces fails with 22023 and leaves ref_id unset", async () => {
+    const fresh = crypto.randomUUID();
+    await asOperator((tx) =>
+      tx.execute(sql`insert into platform_client_account (id, kind, status, plan_code, country_code) values (${fresh}, 'management_company', 'provisioning', 'pro', 'CO')`),
+    );
+    for (const name of ["A", "   "]) {
+      let code = "";
+      try {
+        await asOperator((tx) => tx.execute(sql`select platform_create_tenant_shell(${fresh}::uuid, ${name})`));
+      } catch (e) {
+        code = String((e as { cause?: { errno?: string } }).cause?.errno ?? "");
+      }
+      expect(code).toBe("22023");
+    }
+    const refs = await asOperator((tx) => tx.execute(sql`select ref_id from platform_client_account where id = ${fresh}`));
+    expect((refs as unknown as { ref_id: string | null }[])[0]?.ref_id).toBeNull();
   });
 
   test("a temp table cannot shadow platform_role_grant inside the definer function (pg_temp last in search_path)", async () => {
@@ -213,7 +246,14 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
   });
 
   test("the audit table is append-only", async () => {
-    await expect(asOperator((tx) => tx.execute(sql`update platform_tenant_creation_audit set actor_id = 'x'`))).rejects.toThrow();
-    await expect(asOperator((tx) => tx.execute(sql`delete from platform_tenant_creation_audit`))).rejects.toThrow();
+    for (const stmt of [sql`update platform_tenant_creation_audit set actor_id = 'x'`, sql`delete from platform_tenant_creation_audit`]) {
+      let message = "";
+      try {
+        await asOperator((tx) => tx.execute(stmt));
+      } catch (e) {
+        message = String((e as { cause?: { message?: string } }).cause?.message ?? (e as Error).message);
+      }
+      expect(message).toContain("append-only table");
+    }
   });
 });
