@@ -39,3 +39,10 @@ export function loadLiveKitConfig(source: LiveKitEnvSource = runtimeEnv.LIVEKIT)
   }
   return { url, serverUrl, apiKey, apiSecret };
 }
+
+/**
+ * Every call from the API to the LiveKit server runs inside a request transaction (runInRequestTx), so a hung call would
+ * hold a pool connection. Keep it short: the SDK takes seconds. Never raise it without moving the call out of the tx.
+ */
+export const LIVEKIT_REQUEST_TIMEOUT_SECONDS = 5;
+export const LIVEKIT_CLIENT_OPTIONS = { requestTimeout: LIVEKIT_REQUEST_TIMEOUT_SECONDS } as const;

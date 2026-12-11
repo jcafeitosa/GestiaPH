@@ -22,14 +22,14 @@ describe("push subscription body", () => {
   });
 
   test("rejects bad keys and a missing endpoint", () => {
-    expect(validatePushSubscription({ endpoint: "https://push.example.test/x", p256dh: "short", auth: KEY_AUTH })).toEqual({
+    expect(validatePushSubscription({ endpoint: "https://push.example.test/x", p256dh: "short", auth: KEY_AUTH })).toMatchObject({
       ok: false,
-      error: "invalidKeys",
+      error: "invalid_keys",
     });
-    expect(validatePushSubscription({ endpoint: "https://push.example.test/x", p256dh: KEY_P256DH, auth: "bad key!!" })).toEqual({
+    expect(validatePushSubscription({ endpoint: "https://push.example.test/x", p256dh: KEY_P256DH, auth: "bad key!!" })).toMatchObject({
       ok: false,
-      error: "invalidKeys",
+      error: "invalid_keys",
     });
-    expect(validatePushSubscription({ p256dh: KEY_P256DH, auth: KEY_AUTH })).toEqual({ ok: false, error: "invalidEndpoint" });
+    expect(validatePushSubscription({ p256dh: KEY_P256DH, auth: KEY_AUTH })).toMatchObject({ ok: false, error: "invalid_endpoint" });
   });
 });

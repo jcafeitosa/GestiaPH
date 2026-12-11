@@ -119,6 +119,8 @@ Leitura: as duas plataformas usam a Impact como rede. Rakuten não aparece nas p
 
 ## 3. Prestadores cadastrados: consumo do M27
 
+> **Nota de consistência (2026-12-10).** Esta seção contradiz o M27 em três pontos, e vale o M27: (a) a D-14 do M27 está decidida [DECIDIDO-CEO 2026-12-10, revogável] (sem avaliação pública aberta), não `pendente CEO` como nas dependências abaixo e no D-4; (b) o pedido de contato não comprova serviço para reseña, que exige serviço documentado em M11 ou M24 (M27 RN-9); (c) as rotas de leitura de reseñas e o evento `vitrine.contact_request.created.v1` estão definidos no M27 (seções 6, 6.1 e 7.1). Em `main`, a intranet ainda não chama essas rotas.
+
 **Decisão do CEO (2026-12-10):** a **fonte única de prestadores e de reseñas é o M27** (vitrina de profesionales). O M69 **não cria** modelo próprio de prestadores, de verificação nem de reseñas, para não duplicar o M27 e não contradizer a D-14 do M27 (sem reputação externa aberta, estado `pendente CEO`). A intranet é uma superfície de leitura e de entrada de pedidos sobre o M27.
 
 Base: M27 (vitrina e reseñas), M24 (proveedores, `vendors`), M43 (portal do prestador) e M30 (catálogo aprovado no app residente, modelo Capa B, sem revenue share nesta fase).

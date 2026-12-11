@@ -1,7 +1,7 @@
 // LiveKit room naming and role grants (ADR-028 §5, M65 §2). Pure functions: no I/O, no environment.
 // A room name is derived here from validated ids only. The client never supplies a room name.
 
-export const ROOM_KINDS = ["intercom", "assembly", "support", "on_call", "walkie"] as const;
+export const ROOM_KINDS = ["intercom", "assembly", "support", "on_call", "walkie", "broadcast"] as const;
 export type RoomKind = (typeof ROOM_KINDS)[number];
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -37,6 +37,18 @@ const INTERCOM_CALLEE: RoomGrant = { canPublish: true, canSubscribe: true, canPu
 /** Walkie channels are staff only (M65 §8b): publish and subscribe, data for presence. Residents get no grant. */
 const WALKIE_STAFF: RoomGrant = { canPublish: true, canSubscribe: true, canPublishData: true, roomAdmin: false };
 
+/**
+ * Emergency broadcast (M65 slice 10): one room per copropiedad that overrides the walkie channels. Only portería and
+ * seguridad may publish; the rest of the staff listen. Residents get no grant.
+ */
+const BROADCAST_SENDER: RoomGrant = { canPublish: true, canSubscribe: true, canPublishData: true, roomAdmin: false };
+const BROADCAST_LISTENER: RoomGrant = {
+  canPublish: false,
+  canSubscribe: true,
+  canPublishData: false,
+  roomAdmin: false,
+};
+
 /*
  * Assembly media grants (M65 slice 7, PROVISIONAL, revogável por Julio). These only shape the LiveKit room. Voting,
  * quorum and acta rules are M10 and stay `[PENDENTE-ASESOR]` / D-3 there. A moderator can mute others (roomAdmin).
@@ -65,6 +77,12 @@ const GRANTS: Partial<Record<RoomKind, Partial<Record<string, RoomGrant>>>> = {
     residente: ASSEMBLY_ATTENDEE,
     admin_ph: ASSEMBLY_LISTENER,
     revisor_fiscal: ASSEMBLY_LISTENER,
+  },
+  broadcast: {
+    porteria: BROADCAST_SENDER,
+    supervisor_seguridad: BROADCAST_SENDER,
+    staff: BROADCAST_LISTENER,
+    admin_ph: BROADCAST_LISTENER,
   },
   intercom: {
     porteria: INTERCOM_CALLER,
