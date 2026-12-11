@@ -5,6 +5,14 @@ import { DEV_NODE_ENVS, env } from "./env.ts";
 import { openapi } from "@elysiajs/openapi";
 import { createReadinessBody } from "./health.ts";
 import { redactForLog } from "./observability/redact.ts";
+import {
+  httpRed,
+  markRequestStart,
+  metricsAuthorized,
+  recordRequest,
+  requestIdFrom,
+  toPrometheusText,
+} from "./observability/http.ts";
 import { db } from "./db/client.ts";
 import { sql } from "drizzle-orm";
 import {
@@ -226,6 +234,14 @@ export function createApp() {
     .use(cors({ origin: env.WEB_ORIGIN, credentials: true }))
     .use(openapi({ enabled: ROUTE_LIST_VISIBLE }))
     .use(authMacro)
+    .onRequest(({ request }) => {
+      markRequestStart(request);
+    })
+    .onAfterResponse({ as: "global" }, ({ request, route, response, set }) => {
+      const status = response instanceof Response ? response.status : Number(set.status ?? 200);
+      const requestId = requestIdFrom(request.headers.get("x-request-id"));
+      console.log(recordRequest(request, route, status, requestId));
+    })
     .onError({ as: "global" }, ({ code, error, request }) => {
       if (CLIENT_ERROR_CODES[code] === true) return;
       console.error(`[api] ${request.method} ${new URL(request.url).pathname} failed:`, redactForLog(error));
@@ -233,6 +249,19 @@ export function createApp() {
         { error: "internal", message: "Ocurrió un error interno. Intenta de nuevo más tarde." },
         { status: 500 },
       );
+    })
+    .get("/metrics", ({ request, set }) => {
+      const token = env.METRICS_TOKEN;
+      if (!token) {
+        set.status = 404;
+        return "not found";
+      }
+      if (!metricsAuthorized(request.headers.get("authorization"), token)) {
+        set.status = 401;
+        return "unauthorized";
+      }
+      set.headers["content-type"] = "text/plain; version=0.0.4; charset=utf-8";
+      return toPrometheusText(httpRed.snapshot());
     })
     .get("/health", async ({ set }) => {
       const body = await createReadinessBody({
