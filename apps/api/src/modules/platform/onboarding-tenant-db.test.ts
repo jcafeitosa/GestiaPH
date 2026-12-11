@@ -7,6 +7,10 @@ import { db } from "../../db/client.ts";
 import { platformRoleGrants, user } from "../../db/schema.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
+// QA gap 9: without the variable the whole suite is skipped and the coverage disappears silently. In CI that is a failure.
+if (!enabled && process.env.CI) {
+  throw new Error("ONB-1 DB tests need TEST_DATABASE_URL in CI: without it the suite would be skipped silently.");
+}
 
 describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
   const operatorId = crypto.randomUUID();
@@ -255,5 +259,64 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
       }
       expect(message).toContain("append-only table");
     }
+  });
+  test("failed calls write no audit row, and a retry of a finished step answers 409 on a new key", async () => {
+    const fresh = crypto.randomUUID();
+    await asOperator((tx) =>
+      tx.execute(sql`insert into platform_client_account (id, kind, status, plan_code, country_code) values (${fresh}, 'management_company', 'provisioning', 'pro', 'CO')`),
+    );
+    let code = "";
+    try {
+      await asOperator((tx) => tx.execute(sql`select platform_create_tenant_shell(${fresh}::uuid, 'A')`));
+    } catch (e) {
+      code = String((e as { cause?: { errno?: string } }).cause?.errno ?? "");
+    }
+    expect(code).toBe("22023");
+    await retry(copropertyRunId, `onbt-${RUN}-7`);
+    const rows = await asOperator((tx) =>
+      tx.execute(sql`select count(*)::int as n from platform_tenant_creation_audit where account_id in (${fresh}::uuid, ${copropertyAccountId}::uuid)`),
+    );
+    expect((rows as unknown as { n: number }[])[0]?.n).toBe(0);
+    // Finish the step first (no-op when it already is), then a new key on a done step must answer 409.
+    await retry(runId, `onbt-${RUN}-8`);
+    const again = await post(`/v1/platform/onboarding/runs/${runId}/steps/tenant_created/retry`, operatorId, undefined, `onbt-${RUN}-9`);
+    expect(again.status).toBe(409);
+  });
+
+  test("the function restores an unset tenant scope to empty, never leaving a stale value", async () => {
+    const fresh = crypto.randomUUID();
+    await asOperator((tx) =>
+      tx.execute(sql`insert into platform_client_account (id, kind, status, plan_code, country_code) values (${fresh}, 'management_company', 'provisioning', 'pro', 'CO')`),
+    );
+    const scopeAfter = await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
+      await tx.execute(sql`select set_config('app.management_company_id', '', true)`);
+      await tx.execute(sql`select platform_create_tenant_shell(${fresh}::uuid, ${`Escopo Vacio ${RUN}`})`);
+      const rows = await tx.execute(sql`select current_setting('app.management_company_id', true) as s`);
+      return (rows as unknown as { s: string }[])[0]?.s;
+    });
+    expect(scopeAfter).toBe("");
+  });
+
+  test("audit rows are visible to operator and support only, and gestiaph_app cannot insert management_companies directly", async () => {
+    const countAs = (id: string) =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`select set_config('app.user_id', ${id}, true)`);
+        const rows = await tx.execute(sql`select count(*)::int as n from platform_tenant_creation_audit`);
+        return (rows as unknown as { n: number }[])[0]?.n ?? -1;
+      });
+    expect(await countAs(salesId)).toBe(0);
+    expect(await countAs(supportId)).toBeGreaterThan(0);
+    expect(await countAs(operatorId)).toBeGreaterThan(0);
+    let code = "";
+    try {
+      await db.transaction(async (tx) => {
+        await tx.execute(sql`set local role gestiaph_app`);
+        await tx.execute(sql`insert into management_companies (id, legal_name) values (gen_random_uuid(), 'Escritura directa')`);
+      });
+    } catch (e) {
+      code = String((e as { cause?: { errno?: string } }).cause?.errno ?? "");
+    }
+    expect(code).toBe("42501");
   });
 });
