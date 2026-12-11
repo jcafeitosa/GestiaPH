@@ -70,7 +70,7 @@ describe("wompi checkout signature", () => {
       config,
     );
     expect(res.status).toBe(501);
-    expect(await res.json()).toEqual({ error: "payment_intents_required" });
+    expect(await res.json()).toMatchObject({ error: "payment_intents_required", message: expect.any(String) });
   });
 });
 
@@ -119,7 +119,7 @@ describe("wompi merchant acceptance", () => {
       });
       expect(res.status).toBe(502);
       const text = await res.text();
-      expect(JSON.parse(text)).toEqual({ error: "wompi_merchant_error" });
+      expect(JSON.parse(text)).toMatchObject({ error: "wompi_merchant_error", message: expect.any(String) });
       expect(text).not.toContain("upstream-detail");
     } finally {
       server.stop(true);

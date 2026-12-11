@@ -7,6 +7,7 @@ import { routes as directorio } from "./directorio/routes.ts";
 import { routes as documentos } from "./documentos/routes.ts";
 import { routes as inicio } from "./inicio/routes.ts";
 import { routes as intercom } from "./intercom/routes.ts";
+import { routes as intranet } from "./intranet/routes.ts";
 import { routes as porteria } from "./porteria/routes.ts";
 import { routes as plataforma } from "./plataforma/routes.ts";
 import { routes as proveedor } from "./proveedor/routes.ts";
@@ -22,6 +23,7 @@ export const featureRoutes: FeatureRoute[] = [
   ...porteria,
   ...intercom,
   ...residente,
+  ...intranet,
   ...plataforma,
   ...cuenta,
   ...proveedor,

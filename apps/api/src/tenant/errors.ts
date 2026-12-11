@@ -126,6 +126,16 @@ export const tenantErrors = {
     message: "Ya existe un contacto de plantón con ese orden de escalonamiento.",
     status: 409,
   },
+  intranetPostNotFound: {
+    code: "intranet_post_not_found",
+    message: "La publicación no existe en esta copropiedad.",
+    status: 404,
+  },
+  intranetPostTransitionInvalid: {
+    code: "intranet_post_transition_invalid",
+    message: "Esa publicación no puede pasar a ese estado.",
+    status: 409,
+  },
   forbiddenRole: {
     code: "forbidden_role",
     message:
@@ -268,6 +278,21 @@ export const tenantErrors = {
     code: "council_approval_mismatch",
     message: "La votación del consejo indicada no es la vinculada a esta retención.",
     status: 409,
+  },
+  edgePairingInvalid: {
+    code: "edge_pairing_invalid",
+    message: "El código de vinculación no es válido, venció o ya fue usado.",
+    status: 404,
+  },
+  edgeDeviceNameTaken: {
+    code: "edge_device_name_taken",
+    message: "Ya existe un equipo de borde con ese nombre en esta copropiedad.",
+    status: 409,
+  },
+  edgeRateLimited: {
+    code: "edge_rate_limited",
+    message: "Demasiados intentos. Espera un momento antes de reintentar.",
+    status: 429,
   },
 } as const;
 

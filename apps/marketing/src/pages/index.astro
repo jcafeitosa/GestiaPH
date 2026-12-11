@@ -35,6 +35,12 @@ const appLink = (path: string, campaign: string) => {
   url.searchParams.set("utm_campaign", campaign);
   return url.toString();
 };
+// Self-hosted, cookieless analytics (Umami): only in production builds and only when both values are set.
+const analyticsUrl = (import.meta.env.PUBLIC_ANALYTICS_URL ?? "").trim().replace(/\/$/, "");
+const analyticsId = (import.meta.env.PUBLIC_ANALYTICS_WEBSITE_ID ?? "").trim();
+const analyticsOn = import.meta.env.PUBLIC_ENVIRONMENT === "production" && analyticsUrl !== "" && analyticsId !== "";
+const analyticsDomain = Astro.site ? Astro.site.hostname : undefined;
+
 const abs = (path: string) => (Astro.site ? new URL(path, Astro.site).href : path);
 const siteTitle = "GestiaPH: software para administradoras en Colombia";
 const description =
@@ -160,6 +166,18 @@ const faqs = [
     <title>{siteTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={abs("/")} />
+    {
+      analyticsOn && (
+        <script
+          defer
+          src={`${analyticsUrl}/script.js`}
+          data-website-id={analyticsId}
+          data-domains={analyticsDomain}
+          data-do-not-track="true"
+          data-exclude-search="true"
+        />
+      )
+    }
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="es_CO" />
     <meta property="og:title" content={siteTitle} />

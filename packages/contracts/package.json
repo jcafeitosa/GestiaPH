@@ -5,7 +5,10 @@
   "type": "module",
   "exports": {
     "./council": "./src/council.ts",
+    "./edge": "./src/edge.ts",
     "./governance": "./src/governance.ts",
+    "./intranet": "./src/intranet.ts",
+    "./vitrine": "./src/vitrine.ts",
     "./finance": "./src/finance.ts",
     "./operations": "./src/operations.ts",
     "./reservations": "./src/reservations.ts",
@@ -14,7 +17,15 @@
     "./tenant": "./src/tenant.ts",
     "./documents": "./src/documents.ts",
     "./wifi-nas": "./src/wifi-nas.ts",
-    "./fraud": "./src/fraud.ts"
+    "./fraud": "./src/fraud.ts",
+    "./platform-sales": "./src/platform-sales.ts",
+    "./platform-ops": "./src/platform-ops.ts",
+    "./directorio": "./src/directorio.ts",
+    "./calls": "./src/calls.ts",
+    "./session": "./src/session.ts",
+    "./agents": "./src/agents.ts",
+    "./errors": "./src/errors.ts",
+    "./access": "./src/access.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"
