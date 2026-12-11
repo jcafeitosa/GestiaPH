@@ -1,7 +1,8 @@
 // Contrato en el borde: una respuesta 2xx que no coincide con el schema se registra y falla con estado de error, sin datos parciales.
 import { afterEach, describe, expect, test } from "bun:test";
+import { esCO } from "../locales/es-CO.ts";
 import { guestPasswordSchema } from "@gestiaph/contracts/directorio";
-import { apiGet, apiGetParsed, ApiError, errorReference, InvalidResponseError, shouldRetryQuery } from "./client.ts";
+import { apiGet, apiGetParsed, ApiError, errorMessage, errorReference, InvalidResponseError, shouldRetryQuery } from "./client.ts";
 
 // Bun has no localStorage; the active-coproperty helper reads it on every request.
 const store = new Map<string, string>();
@@ -93,5 +94,34 @@ describe("API error reference", () => {
     const forbidden = new ApiError(403, undefined, undefined, "header-request-id");
     expect(forbidden.requestId).toBe("header-request-id");
     expect(errorReference(forbidden)).toBeUndefined();
+  });
+});
+
+describe("API error messages", () => {
+  test("uses status fallbacks when there is no recognized error code", () => {
+    expect(errorMessage(new ApiError(401, "unknown"))).toBe(esCO.errors.status[401]);
+    expect(errorMessage(new ApiError(500))).toBe(esCO.errors.server);
+    expect(errorMessage(new ApiError(599, "unknown"))).toBe(esCO.errors.server);
+    expect(errorMessage(new ApiError(501))).toBe(esCO.errors.status[501]);
+    expect(errorMessage(new ApiError(503, "wompi_not_configured"))).toBe(esCO.errors.codes.wompi_not_configured);
+  });
+
+  test("distinguishes offline and failed connections without labeling unrelated errors as network failures", async () => {
+    const online = Object.getOwnPropertyDescriptor(navigator, "onLine");
+    try {
+      globalThis.fetch = (async () => {
+        throw new TypeError("Failed to fetch");
+      }) as typeof fetch;
+      for (const isOnline of [false, true]) {
+        Object.defineProperty(navigator, "onLine", { configurable: true, value: isOnline });
+        const error = await apiGet("/v1/failure").catch((value: unknown) => value);
+        expect(errorMessage(error)).toBe(isOnline ? esCO.errors.network : esCO.errors.offline);
+        expect(errorReference(error)).toBeUndefined();
+      }
+      expect(errorMessage(new TypeError("A programming error"))).toBe(esCO.common.genericError);
+    } finally {
+      if (online) Object.defineProperty(navigator, "onLine", online);
+      else Reflect.deleteProperty(navigator, "onLine");
+    }
   });
 });

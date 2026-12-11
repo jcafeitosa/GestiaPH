@@ -20,6 +20,13 @@ export class ApiError extends Error {
   }
 }
 
+class NetworkError extends TypeError {
+  constructor(readonly offline: boolean) {
+    super("network_error");
+    this.name = "NetworkError";
+  }
+}
+
 /**
  * The API answered 2xx with a body that does not match the contract the page was built against.
  * Carries only the route and the failing paths, never the values, so it is safe to log.
@@ -67,10 +74,14 @@ export type CallOptions = {
 
 // Better Auth session cookie is sent automatically (same origin, see nginx /api/auth/).
 async function request<T>(path: string, init: RequestInit & { headers?: Record<string, string> }, options: CallOptions = {}): Promise<T> {
-  const res = await fetch(path, {
-    ...init,
-    headers: { Accept: "application/json", ...requestHeaders(), ...init.headers, ...options.headers },
-  });
+  const headers = { Accept: "application/json", ...requestHeaders(), ...init.headers, ...options.headers };
+  let res: Response;
+  try {
+    res = await fetch(path, { ...init, headers });
+  } catch (error) {
+    if (error instanceof TypeError) throw new NetworkError(globalThis.navigator?.onLine === false);
+    throw error;
+  }
   if (!res.ok) {
     if (res.status === 401 && !options.skipUnauthorizedHandler) unauthorizedHandler?.();
     const body = await readErrorBody(res);
@@ -178,16 +189,20 @@ export function apiPostText<T = unknown>(path: string, text: string, contentType
 
 /** User-facing es-CO message for any thrown value. Server text is never shown. */
 export function errorMessage(err: unknown): string {
+  if (err instanceof NetworkError) return err.offline ? esCO.errors.offline : esCO.errors.network;
   if (!(err instanceof ApiError)) return esCO.common.genericError;
   const codes: Record<string, string> = esCO.errors.codes;
   const statuses: Record<number, string> = esCO.errors.status;
   if (err.code && Object.hasOwn(codes, err.code)) return codes[err.code];
   if (Object.hasOwn(statuses, err.status)) return statuses[err.status];
+  if (err.status >= 500 && err.status < 600) return esCO.errors.server;
   return esCO.common.genericError;
 }
 
 /** A reference code is shown when the error message is generic. */
 export function errorReference(error: unknown, message = errorMessage(error)): string | undefined {
-  if (error instanceof ApiError && message === esCO.common.genericError) return error.requestId;
+  if (error instanceof ApiError && (message === esCO.common.genericError || message === esCO.errors.server)) {
+    return error.requestId;
+  }
   return undefined;
 }
