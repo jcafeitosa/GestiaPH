@@ -1,5 +1,5 @@
 // G-TENANT criterion 5, group g4: A→B probes for the M69 intranet tables: intranet_post, intranet_post_audit (0083),
-// intranet_event and intranet_event_rsvp (0098). The harness (cross-tenant-probe.ts) seeds one row per coproperty through the owner, then runs
+// intranet_event and intranet_event_rsvp (0102). The harness (cross-tenant-probe.ts) seeds one row per coproperty through the owner, then runs
 // read, INSERT, UPDATE and DELETE checks as tenant A against B's row.
 // Needs TEST_DATABASE_URL. Fixture ids carry the prefix `cross-g4-` so cleanup removes only this file's rows.
 import { describe } from "bun:test";
