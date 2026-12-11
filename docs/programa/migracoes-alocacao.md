@@ -89,3 +89,14 @@ O `event_store` e o `appendEvents` já existem (`apps/api/src/events/event-store
 ## Fila serial (decisão do CEO, 2026-12-10)
 
 Só o próximo da fila pode mergear PR com migração. O CTO anuncia o turno; o dono faz o merge da `main`, pega o número e o `when` do momento, regenera o snapshot, passa o CI e mergeia. Os demais esperam e não renumeram. Se o dono do turno não mergear em 30 minutos, o turno passa ao seguinte e ele volta ao fim da fila.
+
+## Números provisórios em PR (2026-12-11)
+
+Estes números são reservas de trabalho, não alocação. No turno de cada PR, o número é renumerado para max(main) + 1 e when = max + 100000.
+
+| PR | Migração provisória | Dono | Situação |
+|----|---------------------|------|----------|
+| #505 | 0093 (idx 93, when 1798003100000) | F4, M36 consumo de aprovação | Draft, aguarda turno depois de M6, M18 e M19 |
+| #276 | 0094 (when 1798002500000, provisório) | plataforma, ONB-1 | Renumera no turno; check-journal falha de propósito até lá |
+
+Linhas 10 e 11 da tabela acima (M8 e M10 com 0093 e 0094) colidem com esses provisórios. Quem chegar primeiro à vez renumera no turno.
