@@ -91,6 +91,11 @@ export const tenantErrors = {
     message: "El contacto de plantón no existe en esta copropiedad.",
     status: 404,
   },
+  humanOnlyAction: {
+    code: "human_only_action",
+    message: "Solo una persona puede registrar su asistencia.",
+    status: 403,
+  },
   staffMemberNotFound: {
     code: "staff_member_not_found",
     message: "El colaborador no existe en esta copropiedad.",

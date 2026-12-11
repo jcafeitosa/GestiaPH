@@ -1949,3 +1949,35 @@ export const wifiEventCredential = pgTable(
     copropertyIsolation("wifi_event_credential_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
+
+// Time entries (M39 asistencia laboral, capacidad 1). APPEND-ONLY: the migration grants only SELECT and INSERT
+// (no UPDATE/DELETE). A correction is a new row with correction_of. kind alternates per staff member (entry, exit);
+// that rule is enforced by the service under a row lock, and the server clock sets occurred_at (RN-1).
+export const timeEntries = pgTable(
+  "time_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    staffMemberId: uuid("staff_member_id").notNull(),
+    kind: text("kind").notNull(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).defaultNow().notNull(),
+    source: text("source").notNull(),
+    deviceId: uuid("device_id"),
+    vendorEventId: text("vendor_event_id"),
+    correctionOf: uuid("correction_of"),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "time_entry_staff_fk",
+      columns: [t.copropertyId, t.staffMemberId],
+      foreignColumns: [staffMembers.copropertyId, staffMembers.id],
+    }).onDelete("restrict"),
+    check("time_entry_kind_check", sql`${t.kind} in ('entry', 'exit')`),
+    check("time_entry_source_check", sql`${t.source} in ('qr', 'app')`),
+    index("time_entry_staff_occurred_idx").on(t.copropertyId, t.staffMemberId, t.occurredAt),
+    copropertyIsolation("time_entry_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
