@@ -1,0 +1,138 @@
+// HTTP tests for the M7 reservation routes that the lifecycle store tests do not reach: GET /v1/reservations/mine,
+// and the role checks of POST approve, reject and cancel. Runs only when TEST_DATABASE_URL is set.
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { createApp } from "../../app.ts";
+import {
+  DEV_USER_ALPHA,
+  DEV_USER_DELTA,
+  DEV_USER_ZETA,
+  DEV_COPROPERTY_A,
+} from "../../tenant/dev-store.ts";
+import { linkResidentToUnit, unlinkResidentFixture } from "./resident-fixture.ts";
+import { resetOperationsFixtures, SEED_UNITS } from "./store.ts";
+
+const enabled = Boolean(process.env.TEST_DATABASE_URL);
+
+type Item = { id: string; unit_id: string; status: string };
+
+describe.skipIf(!enabled)("M7 reservation routes over HTTP: mine, approve, reject, cancel", () => {
+  const app = createApp();
+  const asAdmin = { user: DEV_USER_ALPHA, copro: DEV_COPROPERTY_A };
+  const asResident = { user: DEV_USER_ZETA, copro: DEV_COPROPERTY_A };
+  const asStaffNoHolder = { user: DEV_USER_DELTA, copro: DEV_COPROPERTY_A };
+
+  type Opts = { user?: string; copro?: string };
+  function call(method: string, path: string, opts: Opts = {}): Promise<Response> {
+    const headers = new Headers();
+    if (opts.user) headers.set("x-dev-user-id", opts.user);
+    if (opts.copro) headers.set("x-coproperty-id", opts.copro);
+    return Promise.resolve(app.handle(new Request(`http://localhost${path}`, { method, headers })));
+  }
+
+  beforeAll(async () => {
+    await linkResidentToUnit(DEV_USER_ZETA, SEED_UNITS["1204"]);
+  });
+
+  beforeEach(async () => {
+    await resetOperationsFixtures(DEV_COPROPERTY_A);
+  });
+
+  afterAll(async () => {
+    await unlinkResidentFixture(DEV_USER_ZETA);
+  });
+
+  async function listAsAdmin(): Promise<Item[]> {
+    const res = await call("GET", "/v1/reservations", asAdmin);
+    expect(res.status).toBe(200);
+    return ((await res.json()) as { items: Item[] }).items;
+  }
+
+  describe("GET /v1/reservations/mine", () => {
+    test("resident holder sees only the reservations of the unit they hold", async () => {
+      const res = await call("GET", "/v1/reservations/mine", asResident);
+      expect(res.status).toBe(200);
+      const { items } = (await res.json()) as { items: Item[] };
+      expect(items.length).toBeGreaterThan(0);
+      for (const item of items) expect(item.unit_id).toBe(SEED_UNITS["1204"]);
+    });
+
+    test("resident without any unit link gets an empty list", async () => {
+      await unlinkResidentFixture(DEV_USER_ZETA);
+      try {
+        const res = await call("GET", "/v1/reservations/mine", asResident);
+        expect(res.status).toBe(200);
+        expect(((await res.json()) as { items: Item[] }).items).toEqual([]);
+      } finally {
+        await linkResidentToUnit(DEV_USER_ZETA, SEED_UNITS["1204"]);
+      }
+    });
+
+    test("admin without the residente role is refused", async () => {
+      const res = await call("GET", "/v1/reservations/mine", asAdmin);
+      expect(res.status).toBe(403);
+    });
+  });
+
+  describe("POST /v1/reservations/:id/approve and /reject", () => {
+    test("resident is refused approve with 403", async () => {
+      const [first] = await listAsAdmin();
+      const res = await call("POST", `/v1/reservations/${first!.id}/approve`, asResident);
+      expect(res.status).toBe(403);
+    });
+
+    test("resident is refused reject with 403", async () => {
+      const [first] = await listAsAdmin();
+      const res = await call("POST", `/v1/reservations/${first!.id}/reject`, asResident);
+      expect(res.status).toBe(403);
+    });
+
+    test("porteria staff is refused approve with 403", async () => {
+      const [first] = await listAsAdmin();
+      const res = await call("POST", `/v1/reservations/${first!.id}/approve`, asStaffNoHolder);
+      expect(res.status).toBe(403);
+    });
+
+    test("admin approving an already confirmed reservation answers 409, not 403", async () => {
+      const confirmed = (await listAsAdmin()).find((r) => r.status === "confirmed");
+      expect(confirmed).toBeDefined();
+      const res = await call("POST", `/v1/reservations/${confirmed!.id}/approve`, asAdmin);
+      expect(res.status).toBe(409);
+    });
+  });
+
+  describe("POST /v1/reservations/:id/cancel", () => {
+    test("holder cancels a reservation of their own unit", async () => {
+      const own = (await listAsAdmin()).find((r) => r.unit_id === SEED_UNITS["1204"] && r.status === "confirmed");
+      expect(own).toBeDefined();
+      const res = await call("POST", `/v1/reservations/${own!.id}/cancel`, asResident);
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { reservation: Item };
+      expect(body.reservation.status).toBe("cancelled");
+    });
+
+    test("holder is refused cancel on a reservation of a unit they do not hold", async () => {
+      const other = (await listAsAdmin()).find((r) => r.unit_id !== SEED_UNITS["1204"]);
+      expect(other).toBeDefined();
+      const res = await call("POST", `/v1/reservations/${other!.id}/cancel`, asResident);
+      expect(res.status).toBe(403);
+    });
+
+    test("porteria staff without a unit is refused cancel with 403", async () => {
+      const [first] = await listAsAdmin();
+      const res = await call("POST", `/v1/reservations/${first!.id}/cancel`, asStaffNoHolder);
+      expect(res.status).toBe(403);
+    });
+
+    test("admin cancels any reservation of the coproperty", async () => {
+      const other = (await listAsAdmin()).find((r) => r.unit_id !== SEED_UNITS["1204"] && r.status === "confirmed");
+      expect(other).toBeDefined();
+      const res = await call("POST", `/v1/reservations/${other!.id}/cancel`, asAdmin);
+      expect(res.status).toBe(200);
+    });
+
+    test("unknown reservation id answers 404 for admin", async () => {
+      const res = await call("POST", "/v1/reservations/00000000-0000-4000-8000-00000000ffff/cancel", asAdmin);
+      expect(res.status).toBe(404);
+    });
+  });
+});
