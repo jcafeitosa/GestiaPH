@@ -1,5 +1,5 @@
 {
-  "id": "81dfabe7-c69f-4274-83ea-ac1361754ccb",
+  "id": "9980b049-1e29-4e5b-af03-fdf84e32f213",
   "prevId": "d0971b78-0d3c-4e2b-886a-fa2b015f2be6",
   "version": "7",
   "dialect": "postgresql",
@@ -8804,6 +8804,104 @@
           ],
           "using": "\"visitor_log\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"visitor_log\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.walkie_channel_member": {
+      "name": "walkie_channel_member",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channel_id": {
+          "name": "channel_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "added_by": {
+          "name": "added_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "walkie_channel_member_coproperty_id_coproperties_id_fk": {
+          "name": "walkie_channel_member_coproperty_id_coproperties_id_fk",
+          "tableFrom": "walkie_channel_member",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "walkie_channel_member_channel_id_walkie_channel_id_fk": {
+          "name": "walkie_channel_member_channel_id_walkie_channel_id_fk",
+          "tableFrom": "walkie_channel_member",
+          "tableTo": "walkie_channel",
+          "columnsFrom": [
+            "channel_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "walkie_channel_member_unique": {
+          "name": "walkie_channel_member_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "channel_id",
+            "user_id"
+          ]
+        }
+      },
+      "policies": {
+        "walkie_channel_member_tenant_isolation": {
+          "name": "walkie_channel_member_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"walkie_channel_member\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"walkie_channel_member\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
         }
       },
       "checkConstraints": {},

@@ -139,6 +139,8 @@ import {
   livekitWebhookBodySchema,
   walkieChannelCreateBodySchema,
   walkieChannelCreatedSchema,
+  walkieMemberBodySchema,
+  walkieMemberAddedSchema,
 } from "@gestiaph/contracts/calls";
 import {
   clientResponseSchema,
@@ -484,6 +486,24 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     body: walkieChannelCreateBodySchema,
     response: walkieChannelCreatedSchema,
     successStatus: 201,
+  },
+  "POST /v1/calls/walkie/channels/:id/members": {
+    access: "tenant",
+    tag: "calls",
+    summary: "Add a member to a walkie-talkie channel",
+    roles: [Role.ADMIN_PH],
+    body: walkieMemberBodySchema,
+    response: walkieMemberAddedSchema,
+    successStatus: 201,
+  },
+  "DELETE /v1/calls/walkie/channels/:id/members/:userId": {
+    access: "tenant",
+    tag: "calls",
+    summary: "Remove a member from a walkie-talkie channel",
+    roles: [Role.ADMIN_PH],
+    noBody: true,
+    response: noContentSchema,
+    successStatus: 204,
   },
   "POST /v1/calls/recording/consent": {
     access: "tenant",
