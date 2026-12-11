@@ -277,6 +277,7 @@ services:
       net.ipv6.conf.default.disable_ipv6: "1"
     volumes:
       - ./infra/browser-egress/squid.conf:/etc/squid/squid.conf:ro
+      - browser-egress-logs:/var/log/squid
     healthcheck:
       test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/3128'"]
       interval: 10s
@@ -325,6 +326,7 @@ volumes:
   seaweedfs-data:
   db-data:
   mqtt-data:
+  browser-egress-logs:
 
 networks:
   app:

@@ -41,7 +41,7 @@ probe() {
     elif [[ "$target" == https://* && "$code" == "000" ]]; then
       # A refused CONNECT has no HTTP status for curl to report. Confirm it in the proxy log.
       local host_port="${target#https://}"; host_port="${host_port%%/*}"
-      if docker logs --tail 200 "$cid" 2>&1 | grep -F "TCP_DENIED/403" | grep -q -F "CONNECT $host_port "; then
+      if docker exec "$cid" tail -n 200 /var/log/squid/access.log 2>/dev/null | grep -F "TCP_DENIED/403" | grep -q -F "CONNECT $host_port "; then
         echo "ok    deny  $label (CONNECT refused, seen in proxy log)"
       else
         echo "FAIL  deny  $label (no refusal in proxy log)"; failures=$((failures + 1))
