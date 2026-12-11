@@ -150,12 +150,26 @@ Guías internas: [integracion-wompi.md](integracion-wompi.md), [integracion-comu
 
 Ao incluir qualquer pacote **não listado**, adicione uma linha nesta tabela (PR) com link oficial antes de usar em produção.
 
+## Infraestrutura e deploy (ADR-033, I0)
+
+ADR-033 está provisório. Nenhuma linha abaixo cria recurso em nuvem: são ferramentas locais e de IaC esqueleto.
+
+| Stack | Papel | Documentação oficial | Linha de versão no repo |
+| --- | --- | --- | --- |
+| **Kubernetes (`kubectl`)** | Aplicar manifiestos no clúster local e, depois, no gestionado (I1). `kubectl` v1.37.4, verificado 2026-12-10 em `dl.k8s.io/release/stable.txt`; checksum SHA-256 conferido | https://kubernetes.io/docs/ · https://kubernetes.io/docs/reference/kubectl/ | `scripts/staging-local/`, `infra/deploy/` |
+| **Kustomize** | Overlays de `infra/deploy/`. Usado via `kubectl kustomize` / `kubectl apply -k`, que embute Kustomize v5.8.1 no `kubectl` v1.37.4. Versão CLI standalone não fijada | https://kubectl.docs.kubernetes.io/references/kustomize/ · https://kustomize.io/ | `infra/deploy/` |
+| **Argo CD** | GitOps: sincroniza `infra/deploy/` e hook PreSync de migração. v3.5.6, verificado 2026-12-10 (release estable en GitHub). Instalación aún no hecha (I1) | https://argo-cd.readthedocs.io/ | `infra/deploy/argocd/` |
+| **OpenTofu** | IaC esqueleto sin providers. v1.13.2, verificado 2026-12-10 (release estable en GitHub); `tofu validate` sin backend pasa | https://opentofu.org/docs/ | `infra/tofu/` |
+| **PostgreSQL (staging local)** | Imagen del StatefulSet local `db`. `postgres:19` con digest verificado 2026-12-10 (`sha256:4ea94de5…cc00e`, Docker Hub, mismo tag que `compose.yaml`) | https://www.postgresql.org/docs/current/ | `infra/deploy/overlays/local-staging/db.yaml` |
+| **External Secrets Operator** | Previsto para I1 (ADR-033 §4). No instalado ni fijado en I0: versión no verificada en esta sesión | https://external-secrets.io/ | — |
+
 ## Ferramentas de engenharia e conhecimento
 
 | Ferramenta | Documentação oficial |
 | --- | --- |
 | **OpenKnowledge** | https://docs.inkeep.com/open-knowledge (schema projeto: `.ok/config.yml`) |
 | **Graphify** | https://github.com/Graphify-Labs/graphify + [`docs/graphify/README.md`](../graphify/README.md) |
+| **Spectral** (`@stoplight/spectral-cli` 6.17.1, devDependency na raiz; latest verificada 2026-12-10 via `npm view`) | Lint do OpenAPI (`bun run openapi:lint`, regras em [`.spectral.yaml`](../../.spectral.yaml)). Doc: https://docs.stoplight.io/docs/spectral/ |
 | **Renovate** | https://docs.renovatebot.com/ |
 | **Release Please** | https://github.com/googleapis/release-please |
 | **GitHub Actions** | https://docs.github.com/en/actions |
