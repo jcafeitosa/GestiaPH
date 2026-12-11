@@ -3,11 +3,14 @@
 // The coverage test in cross-tenant-rls.test.ts counts a listed table as covered without requiring rows for it in the
 // same process: the probe file that seeds it may run later, or in another process.
 export const PROBED_TABLES: readonly string[] = [
+  "announcement",
+  "processed_event",
   "push_subscription",
   "coproperty_management",
   "edge_event",
   "coefficient_value",
   "approval_vote",
+  "approval_consumption",
   "access_audit_log",
   "camera",
   "common_area",

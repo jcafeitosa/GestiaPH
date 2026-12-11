@@ -14,6 +14,13 @@ import type { ZodType } from "zod";
  */
 export type RouteAccess = "tenant" | "platform" | "session" | "public" | "secret" | "delegated";
 
+/** A request header the route reads, documented as an OpenAPI header parameter (not a security scheme). */
+export interface RouteHeader {
+  name: string;
+  description: string;
+  required: boolean;
+}
+
 export interface RouteMeta {
   access: RouteAccess;
   /** One-line summary shown in the spec (English, imperative). */
@@ -36,6 +43,8 @@ export interface RouteMeta {
   response?: ZodType;
   /** Success status code (default 200). */
   successStatus?: number;
+  /** Request headers the route reads beyond the session (e.g. X-Vendor-Token, Idempotency-Key). */
+  headers?: readonly RouteHeader[];
   /** Set only for routes that exist solely in dev/test (GESTIAPH_E0_DEV_AUTH). */
   devOnly?: boolean;
 }

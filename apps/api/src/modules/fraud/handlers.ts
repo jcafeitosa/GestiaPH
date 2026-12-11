@@ -1,95 +1,120 @@
 // M53 HTTP layer (docs/specs/modulos/M53-anti-fraude.md §6). Authenticate, check the role policy, validate the body, call the
 // service and map its errors to the error catalog. Business rules live in rules.ts and decision.ts; persistence in service.ts.
 import {
-  fraudAssessmentBodySchema,
-  fraudHoldRejectBodySchema,
-  fraudHoldReleaseBodySchema,
-  fraudHoldsQuerySchema,
-  type FraudAssessmentResponse,
-  type FraudHold,
+	type FraudAssessmentResponse,
+	type FraudHold,
+	fraudAssessmentBodySchema,
+	fraudHoldRejectBodySchema,
+	fraudHoldReleaseBodySchema,
+	fraudHoldsQuerySchema,
 } from "@gestiaph/contracts/fraud";
 import { errorResponse } from "../../tenant/errors.ts";
 import { requireTenantContext } from "../../tenant/guard.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { roleAllowed, type FraudRoute } from "./policy.ts";
+import { type FraudRoute, roleAllowed } from "./policy.ts";
 import {
-  assessAct,
-  FraudCouncilAlreadyConsumedError,
-  FraudCouncilMismatchError,
-  FraudCouncilNotApprovedError,
-  FraudDualApprovalError,
-  FraudHoldNotOpenError,
-  FraudIdempotencyConflictError,
-  FraudNotFoundError,
-  getHold,
-  listHolds,
-  rejectHold,
-  releaseHold,
-  type AssessResult,
-  type HoldRow,
+	type AssessResult,
+	assessAct,
+	FraudCouncilAlreadyConsumedError,
+	FraudCouncilMismatchError,
+	FraudCouncilNotApprovedError,
+	FraudDualApprovalError,
+	FraudHoldNotOpenError,
+	FraudIdempotencyConflictError,
+	FraudNotFoundError,
+	getHold,
+	type HoldRow,
+	listHolds,
+	rejectHold,
+	releaseHold,
 } from "./service.ts";
 
 const IDEMPOTENCY_MIN = 8;
 const IDEMPOTENCY_MAX = 128;
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_RE =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function context(request: Request, route: FraudRoute): Promise<TenantContext | Response> {
-  const ctx = await requireTenantContext(request);
-  if (ctx instanceof Response) return ctx;
-  if (!roleAllowed(route, ctx.roles)) return errorResponse("forbiddenRole");
-  return ctx;
+async function context(
+	request: Request,
+	route: FraudRoute,
+): Promise<TenantContext | Response> {
+	const ctx = await requireTenantContext(request);
+	if (ctx instanceof Response) return ctx;
+	if (!roleAllowed(route, ctx.roles)) return errorResponse("forbiddenRole");
+	return ctx;
 }
 
 async function readJson(request: Request): Promise<unknown> {
-  return request.json().catch(() => undefined);
+	return request.json().catch(() => undefined);
 }
 
 function iso(value: Date | string | null): string | null {
-  if (value === null) return null;
-  return new Date(value).toISOString();
+	if (value === null) return null;
+	return new Date(value).toISOString();
 }
 
 export function holdView(hold: HoldRow): FraudHold {
-  return {
-    id: hold.id,
-    assessment_id: hold.assessmentId,
-    status: hold.status as FraudHold["status"],
-    council_approval_id: hold.councilApprovalId ?? null,
-    decided_at: iso(hold.decidedAt),
-    decision_reason: hold.decisionReason ?? null,
-    created_at: iso(hold.createdAt) ?? new Date(0).toISOString(),
-  };
+	return {
+		id: hold.id,
+		assessment_id: hold.assessmentId,
+		status: hold.status as FraudHold["status"],
+		council_approval_id: hold.councilApprovalId ?? null,
+		decided_at: iso(hold.decidedAt),
+		decision_reason: hold.decisionReason ?? null,
+		created_at: iso(hold.createdAt) ?? new Date(0).toISOString(),
+	};
 }
 
 export function assessmentView(result: AssessResult): FraudAssessmentResponse {
-  const { assessment, ai } = result;
-  return {
-    id: assessment.id,
-    act_type: assessment.actType as FraudAssessmentResponse["act_type"],
-    subject_type: assessment.subjectType as FraudAssessmentResponse["subject_type"],
-    subject_id: assessment.subjectId,
-    final_decision: assessment.finalDecision as FraudAssessmentResponse["final_decision"],
-    rule_outcome: assessment.ruleOutcome as FraudAssessmentResponse["rule_outcome"],
-    rules: result.rules.map((r) => ({ code: r.code, outcome: r.outcome, summary: r.summary })),
-    ai:
-      ai.status === "ok"
-        ? { status: "ok", score: ai.output.score, severity: ai.output.severity, reasons: ai.output.reasons }
-        : { status: ai.status, score: null, severity: null, reasons: [] },
-    hold: result.hold ? holdView(result.hold) : null,
-    replayed: result.replayed,
-    created_at: iso(assessment.createdAt) ?? new Date(0).toISOString(),
-  };
+	const { assessment, ai } = result;
+	return {
+		id: assessment.id,
+		act_type: assessment.actType as FraudAssessmentResponse["act_type"],
+		subject_type:
+			assessment.subjectType as FraudAssessmentResponse["subject_type"],
+		subject_id: assessment.subjectId,
+		final_decision:
+			assessment.finalDecision as FraudAssessmentResponse["final_decision"],
+		rule_outcome:
+			assessment.ruleOutcome as FraudAssessmentResponse["rule_outcome"],
+		rules: result.rules.map((r) => ({
+			code: r.code,
+			outcome: r.outcome,
+			summary: r.summary,
+		})),
+		ai:
+			ai.status === "ok"
+				? {
+						status: "ok",
+						score: ai.output.score,
+						severity: ai.output.severity,
+						reasons: ai.output.reasons,
+					}
+				: { status: ai.status, score: null, severity: null, reasons: [] },
+		hold: result.hold ? holdView(result.hold) : null,
+		replayed: result.replayed,
+		created_at: iso(assessment.createdAt) ?? new Date(0).toISOString(),
+	};
 }
 
 /** Maps a service error to its catalog entry. Unknown errors propagate, so the request transaction rolls back. */
 function mapError(err: unknown): Response {
-  if (err instanceof FraudNotFoundError) return errorResponse("fraudHoldNotFound");
-  if (err instanceof FraudHoldNotOpenError || err instanceof FraudCouncilAlreadyConsumedError) return errorResponse("fraudHoldNotOpen");
-  if (err instanceof FraudDualApprovalError) return errorResponse("dualApprovalRequired");
-  if (err instanceof FraudCouncilMismatchError) return errorResponse("councilApprovalMismatch");
-  if (err instanceof FraudCouncilNotApprovedError) return errorResponse("councilApprovalNotApproved");
-  if (err instanceof FraudIdempotencyConflictError) return errorResponse("idempotencyConflict");
-  throw err;
+	if (err instanceof FraudNotFoundError)
+		return errorResponse("fraudHoldNotFound");
+	if (
+		err instanceof FraudHoldNotOpenError ||
+		err instanceof FraudCouncilAlreadyConsumedError
+	)
+		return errorResponse("fraudHoldNotOpen");
+	if (err instanceof FraudDualApprovalError)
+		return errorResponse("dualApprovalRequired");
+	if (err instanceof FraudCouncilMismatchError)
+		return errorResponse("councilApprovalMismatch");
+	if (err instanceof FraudCouncilNotApprovedError)
+		return errorResponse("councilApprovalNotApproved");
+	if (err instanceof FraudIdempotencyConflictError)
+		return errorResponse("idempotencyConflict");
+	throw err;
 }
 
 // ---- routes ----------------------------------------------------------------------------------------------------------------
@@ -99,78 +124,100 @@ function mapError(err: unknown): Response {
  * the answer: final_decision "allow" means the act may proceed, "hold" means it waits for the council.
  */
 export async function handleEvaluateAct(request: Request): Promise<Response> {
-  const ctx = await context(request, "evaluate");
-  if (ctx instanceof Response) return ctx;
+	const ctx = await context(request, "evaluate");
+	if (ctx instanceof Response) return ctx;
 
-  const raw = request.headers.get("idempotency-key")?.trim() ?? "";
-  if (raw.length < IDEMPOTENCY_MIN || raw.length > IDEMPOTENCY_MAX) return errorResponse("fraudIdempotencyKeyRequired");
+	const raw = request.headers.get("idempotency-key")?.trim() ?? "";
+	if (raw.length < IDEMPOTENCY_MIN || raw.length > IDEMPOTENCY_MAX)
+		return errorResponse("fraudIdempotencyKeyRequired");
 
-  const parsed = fraudAssessmentBodySchema.safeParse(await readJson(request));
-  if (!parsed.success) return errorResponse("validationFailed", { field: parsed.error.issues[0]?.path.join(".") || "body" });
+	const parsed = fraudAssessmentBodySchema.safeParse(await readJson(request));
+	if (!parsed.success)
+		return errorResponse("validationFailed", {
+			field: parsed.error.issues[0]?.path.join(".") || "body",
+		});
 
-  try {
-    const result = await assessAct(ctx, parsed.data, raw);
-    return Response.json(assessmentView(result), { status: 201 });
-  } catch (err) {
-    return mapError(err);
-  }
+	try {
+		const result = await assessAct(ctx, parsed.data, raw);
+		return Response.json(assessmentView(result), { status: 201 });
+	} catch (err) {
+		return mapError(err);
+	}
 }
 
 /** GET /v1/fraud/holds?status=open. The holds of the caller's coproperty, newest first. */
 export async function handleListHolds(request: Request): Promise<Response> {
-  const ctx = await context(request, "read_holds");
-  if (ctx instanceof Response) return ctx;
+	const ctx = await context(request, "read_holds");
+	if (ctx instanceof Response) return ctx;
 
-  const url = new URL(request.url);
-  const query = fraudHoldsQuerySchema.safeParse({ status: url.searchParams.get("status") ?? undefined });
-  if (!query.success) return errorResponse("validationFailed", { field: "status" });
+	const url = new URL(request.url);
+	const query = fraudHoldsQuerySchema.safeParse({
+		status: url.searchParams.get("status") ?? undefined,
+	});
+	if (!query.success)
+		return errorResponse("validationFailed", { field: "status" });
 
-  const rows = await listHolds(ctx, query.data.status);
-  return Response.json({ items: rows.map(holdView) });
+	const rows = await listHolds(ctx, query.data.status);
+	return Response.json({ items: rows.map(holdView) });
 }
 
-export async function handleGetHold(request: Request, id: string): Promise<Response> {
-  const ctx = await context(request, "read_holds");
-  if (ctx instanceof Response) return ctx;
-  if (!UUID_RE.test(id)) return errorResponse("fraudHoldNotFound");
-  try {
-    return Response.json(holdView(await getHold(ctx, id)));
-  } catch (err) {
-    return mapError(err);
-  }
+export async function handleGetHold(
+	request: Request,
+	id: string,
+): Promise<Response> {
+	const ctx = await context(request, "read_holds");
+	if (ctx instanceof Response) return ctx;
+	if (!UUID_RE.test(id)) return errorResponse("fraudHoldNotFound");
+	try {
+		return Response.json(holdView(await getHold(ctx, id)));
+	} catch (err) {
+		return mapError(err);
+	}
 }
 
 /**
  * POST /v1/fraud/holds/:id/release. Human only. The body names the council approval M36 issued for this hold; the release
  * happens only when that vote is approved and the caller is not the proposer. A second release is refused (single consumption).
  */
-export async function handleReleaseHold(request: Request, id: string): Promise<Response> {
-  const ctx = await context(request, "release");
-  if (ctx instanceof Response) return ctx;
-  if (!UUID_RE.test(id)) return errorResponse("fraudHoldNotFound");
+export async function handleReleaseHold(
+	request: Request,
+	id: string,
+): Promise<Response> {
+	const ctx = await context(request, "release");
+	if (ctx instanceof Response) return ctx;
+	if (!UUID_RE.test(id)) return errorResponse("fraudHoldNotFound");
 
-  const parsed = fraudHoldReleaseBodySchema.safeParse(await readJson(request));
-  if (!parsed.success) return errorResponse("validationFailed", { field: "council_approval_id" });
+	const parsed = fraudHoldReleaseBodySchema.safeParse(await readJson(request));
+	if (!parsed.success)
+		return errorResponse("validationFailed", { field: "council_approval_id" });
 
-  try {
-    return Response.json(holdView(await releaseHold(ctx, id, parsed.data.council_approval_id)));
-  } catch (err) {
-    return mapError(err);
-  }
+	try {
+		return Response.json(
+			holdView(await releaseHold(ctx, id, parsed.data.council_approval_id)),
+		);
+	} catch (err) {
+		return mapError(err);
+	}
 }
 
 /** POST /v1/fraud/holds/:id/reject. Human only. The held act does not happen. */
-export async function handleRejectHold(request: Request, id: string): Promise<Response> {
-  const ctx = await context(request, "reject");
-  if (ctx instanceof Response) return ctx;
-  if (!UUID_RE.test(id)) return errorResponse("fraudHoldNotFound");
+export async function handleRejectHold(
+	request: Request,
+	id: string,
+): Promise<Response> {
+	const ctx = await context(request, "reject");
+	if (ctx instanceof Response) return ctx;
+	if (!UUID_RE.test(id)) return errorResponse("fraudHoldNotFound");
 
-  const parsed = fraudHoldRejectBodySchema.safeParse(await readJson(request));
-  if (!parsed.success) return errorResponse("validationFailed", { field: "reason" });
+	const parsed = fraudHoldRejectBodySchema.safeParse(await readJson(request));
+	if (!parsed.success)
+		return errorResponse("validationFailed", { field: "reason" });
 
-  try {
-    return Response.json(holdView(await rejectHold(ctx, id, parsed.data.reason)));
-  } catch (err) {
-    return mapError(err);
-  }
+	try {
+		return Response.json(
+			holdView(await rejectHold(ctx, id, parsed.data.reason)),
+		);
+	} catch (err) {
+		return mapError(err);
+	}
 }

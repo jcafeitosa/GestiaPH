@@ -168,17 +168,15 @@ async function approvalRow(
 ): Promise<string> {
 	const id = `apr-${uid()}`;
 	await ownerTx(co, (tx) =>
-		tx
-			.insert(approval)
-			.values({
-				id,
-				copropertyId: co,
-				title: "Acta de consejo",
-				quorum: "double",
-				votesRequired: 2,
-				status,
-				moduleRef,
-			}),
+		tx.insert(approval).values({
+			id,
+			copropertyId: co,
+			title: "Acta de consejo",
+			quorum: "double",
+			votesRequired: 2,
+			status,
+			moduleRef,
+		}),
 	);
 	createdApprovals.push({ co, id });
 	return id;
@@ -1146,48 +1144,42 @@ describe.skipIf(!DB_TESTS)(
 			expect(
 				await errorText(
 					withTenantContext(admin(CO_B), (tx) =>
-						tx
-							.insert(documentAssets)
-							.values({
-								copropertyId: CO_A,
-								countryCode: "CO",
-								folderId: asset.folderId,
-								title: "x",
-								createdBy: DEV_USER_ALPHA,
-							}),
+						tx.insert(documentAssets).values({
+							copropertyId: CO_A,
+							countryCode: "CO",
+							folderId: asset.folderId,
+							title: "x",
+							createdBy: DEV_USER_ALPHA,
+						}),
 					),
 				),
 			).not.toBe("");
 			expect(
 				await errorText(
 					withTenantContext(admin(CO_B), (tx) =>
-						tx
-							.insert(documentFolders)
-							.values({
-								copropertyId: CO_A,
-								countryCode: "CO",
-								category: "GOV",
-								name: "Intruso",
-							}),
+						tx.insert(documentFolders).values({
+							copropertyId: CO_A,
+							countryCode: "CO",
+							category: "GOV",
+							name: "Intruso",
+						}),
 					),
 				),
 			).not.toBe("");
 			expect(
 				await errorText(
 					withTenantContext(admin(CO_B), (tx) =>
-						tx
-							.insert(documentVersions)
-							.values({
-								copropertyId: CO_A,
-								countryCode: "CO",
-								assetId: asset.id,
-								versionNo: 9,
-								storageRef: `${CO_A}/${asset.id}/${uid()}`,
-								sha256: "a".repeat(64),
-								sizeBytes: 3,
-								mimeType: "application/pdf",
-								createdBy: DEV_USER_ALPHA,
-							}),
+						tx.insert(documentVersions).values({
+							copropertyId: CO_A,
+							countryCode: "CO",
+							assetId: asset.id,
+							versionNo: 9,
+							storageRef: `${CO_A}/${asset.id}/${uid()}`,
+							sha256: "a".repeat(64),
+							sizeBytes: 3,
+							mimeType: "application/pdf",
+							createdBy: DEV_USER_ALPHA,
+						}),
 					),
 				),
 			).not.toBe("");

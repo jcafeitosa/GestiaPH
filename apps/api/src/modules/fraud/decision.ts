@@ -12,21 +12,30 @@ import type { RuleEvaluation } from "./rules.ts";
 export const AI_HOLD_SCORE = 0.5;
 
 export type FinalDecision = {
-  finalDecision: "hold" | "allow";
-  /** Why the act is held (codes only), in the order the decision read them. Empty for allow. */
-  holdReasons: string[];
+	finalDecision: "hold" | "allow";
+	/** Why the act is held (codes only), in the order the decision read them. Empty for allow. */
+	holdReasons: string[];
 };
 
-export function decide(rules: { outcome: RuleEvaluation["outcome"]; holdCodes: readonly string[] }, ai: AiOutcome): FinalDecision {
-  if (rules.outcome === "hold") {
-    return { finalDecision: "hold", holdReasons: rules.holdCodes.map((code) => `rule:${code}`) };
-  }
-  if (ai.status !== "ok") {
-    return { finalDecision: "hold", holdReasons: [`ai:${ai.status}`] };
-  }
-  if (ai.output.score >= AI_HOLD_SCORE || ai.output.severity === "high") {
-    const reasons = ai.output.reasons.map((r) => `ai:${r.code}`);
-    return { finalDecision: "hold", holdReasons: reasons.length > 0 ? reasons : ["ai:risk_above_threshold"] };
-  }
-  return { finalDecision: "allow", holdReasons: [] };
+export function decide(
+	rules: { outcome: RuleEvaluation["outcome"]; holdCodes: readonly string[] },
+	ai: AiOutcome,
+): FinalDecision {
+	if (rules.outcome === "hold") {
+		return {
+			finalDecision: "hold",
+			holdReasons: rules.holdCodes.map((code) => `rule:${code}`),
+		};
+	}
+	if (ai.status !== "ok") {
+		return { finalDecision: "hold", holdReasons: [`ai:${ai.status}`] };
+	}
+	if (ai.output.score >= AI_HOLD_SCORE || ai.output.severity === "high") {
+		const reasons = ai.output.reasons.map((r) => `ai:${r.code}`);
+		return {
+			finalDecision: "hold",
+			holdReasons: reasons.length > 0 ? reasons : ["ai:risk_above_threshold"],
+		};
+	}
+	return { finalDecision: "allow", holdReasons: [] };
 }
