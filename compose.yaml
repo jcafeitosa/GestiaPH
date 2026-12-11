@@ -264,6 +264,21 @@ services:
       - edge-camera-sim
     networks: [edge]
 
+  browser-egress:
+    # Egress proxy for the agent runtime browser (OpenBot port, #589). Not livekit/egress.
+    # Denies non-public destinations (RFC1918, loopback, link-local and metadata, CGNAT, IPv6 equivalents) and resolves DNS here. See infra/browser-egress/squid.conf.
+    image: ubuntu/squid:6.10-24.04_beta # [VERIFICAR] tag and digest before merge
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./infra/browser-egress/squid.conf:/etc/squid/squid.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/3128'"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks: [agents]
+
   web:
     build:
       context: .
@@ -309,5 +324,10 @@ volumes:
 networks:
   app:
     driver: bridge
+  agents:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.250.240.0/24
   edge:
     driver: bridge
