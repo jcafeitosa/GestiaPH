@@ -45,7 +45,7 @@ describe.skipIf(!enabled)("M6 PR 1 announcements (Postgres)", () => {
     ]);
   });
 
-  test("tenant B never lists, reads or writes tenant A announcements", async () => {
+  test("T-1: tenant B never lists, reads or writes tenant A announcements", async () => {
     const created = await createAnnouncement(adminA, input(), idem(input()), now);
     if (!created.ok) throw new Error(created.error);
     const id = created.value.record.id;
@@ -142,7 +142,7 @@ describe.skipIf(!enabled)("M6 PR 1 announcements (Postgres)", () => {
     expect(rows.map((r) => r.title)).toEqual(["Original"]);
   });
 
-  test("crisis rows carry category and justification; the table CHECK refuses a crisis row without them", async () => {
+  test("T-5: crisis rows carry category and justification; the table CHECK refuses a crisis row without them", async () => {
     const crisis = input({ layer: "crisis", crisisCategory: "physical_safety", justification: "Incendio torre 2" });
     const created = await createAnnouncement(adminA, crisis, idem(crisis), now);
     if (!created.ok) throw new Error(created.error);

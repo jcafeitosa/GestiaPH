@@ -61,7 +61,7 @@ describe("validateAnnouncementInput", () => {
     });
   });
 
-  test("crisis needs a physical_safety category and a justification (RN-6)", () => {
+  test("T-5: crisis needs a physical_safety category and a justification (RN-6)", () => {
     const crisis = { ...base, layer: "crisis" };
     expect(validateAnnouncementInput(crisis)).toEqual({ ok: false, error: "crisis_category_required" });
     expect(validateAnnouncementInput({ ...crisis, crisisCategory: "commercial" })).toEqual({

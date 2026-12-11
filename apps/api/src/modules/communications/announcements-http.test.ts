@@ -81,12 +81,12 @@ describe("M6 PR 1 HTTP: roles outside the spec §3 allow-list get 403 forbidden_
     expect(await res.json()).toMatchObject({ error: "forbidden_role" });
   });
 
-  test("the role gate runs before the Idempotency-Key check: a resident without a key gets 403, not 400", async () => {
+  test("T-10: the role gate runs before the Idempotency-Key check: a resident without a key gets 403, not 400", async () => {
     const res = await call("POST", "/v1/communications/announcements", DEV_USER_ZETA, { body: announcementBody() });
     expect(res.status).toBe(403);
   });
 
-  test("missing or malformed Idempotency-Key answers 400 idempotencyKeyRequired", async () => {
+  test("T-9: missing or malformed Idempotency-Key answers 400 idempotencyKeyRequired", async () => {
     for (const key of [null, "short", "con espacios aquí"]) {
       const res = await call("POST", "/v1/communications/announcements", DEV_USER_ALPHA, { body: announcementBody(), key });
       expect(res.status).toBe(400);
@@ -165,7 +165,7 @@ describe.skipIf(!DB_TESTS)("M6 PR 1 HTTP with Postgres", () => {
     expect(rows[0]?.type).toBe(NOTICE_PUBLISHED_EVENT);
   });
 
-  test("same key with a different body answers 409 idempotencyKeyReused", async () => {
+  test("T-9: same key with a different body answers 409 idempotencyKeyReused", async () => {
     const key = crypto.randomUUID();
     expect((await create({ key, body: announcementBody({ title: "Uno" }) })).status).toBe(201);
     const other = await create({ key, body: announcementBody({ title: "Dos" }) });
@@ -184,7 +184,7 @@ describe.skipIf(!DB_TESTS)("M6 PR 1 HTTP with Postgres", () => {
     expect(ja.announcement.id).toBe(jb.announcement.id);
   });
 
-  test("tenant B sees no A announcements and gets 403 when naming A through the header", async () => {
+  test("T-1: tenant B sees no A announcements and gets 403 when naming A through the header", async () => {
     const made = await create({ body: announcementBody({ title: "Solo A" }) });
     const { announcement: row } = (await made.json()) as { announcement: { id: string } };
 
