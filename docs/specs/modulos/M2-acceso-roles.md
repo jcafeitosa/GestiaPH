@@ -1,7 +1,7 @@
 # M2 Acceso y roles: especificación técnica
 
 **Estado de evidencia:** `parcial`. Auth, roles, guard y RLS existen en el repo; la prueba de RLS depende de `TEST_DATABASE_URL`; el tenant de desarrollo es `fixture`.
-**Estado de preparação:** `bloqueado` (G-TENANT y G-STAGING abiertos; decisiones pendientes: CEO para D-1, D-2 (con CTO) y D-4; CTO para D-3; CPO para D-5; D-7 pendente CEO).
+**Estado de preparação:** `bloqueado` (G-STAGING definido pero sin provisionar; G-PLATFORM-ADMIN y G-COMPLIANCE-AUDIT abiertos o en progreso). Las preguntas Q-2 a Q-5 y la matriz de roles de plataforma quedaron decididas como provisorias (D-M2-1 a D-M2-5, orden del CEO 2026-12-11); la confirmación de cada una sigue con su dueño (sección 11).
 **Épica:** E0 (Auth multi-tenant, RBAC por copropiedad). Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (M2, P0, E0).
 **Arquitetura multi-país:** [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) (núcleo neutro, pacote de país, adaptadores).
 **Fuentes de producto:** [personas-consejo-roles-rbac.md](../../product/personas-consejo-roles-rbac.md) (status accepted, module_id M2).
@@ -73,6 +73,27 @@ Matriz de papel × acción. `✔` permitido, `✖` negado, `✔ propia` solo sob
 - **Operador de plataforma:** aterriza en `/plataforma`. La web lee `platform_roles` y `two_factor_enabled` de `/v1/session/memberships` (sin sonda a `/v1/platform`). Sin 2FA, `/plataforma` y el inicio redirigen a `/cuenta/seguridad`, donde se inscribe el TOTP (QR, código de verificación y códigos de respaldo) con Better Auth `twoFactor`.
 - **Usuarios de desarrollo:** `dev-staff@` y `dev-accountant@` en la semilla; `DEV_USER_THETA` (staff) y `DEV_USER_IOTA` (accountant) en el almacén de desarrollo. Sin credenciales reales.
 
+**Matriz de papeles de plataforma (D-M2-5, provisório, confirmar com CPO).** Derivada de `roles` por ruta en `apps/api/src/openapi/catalog.ts` (líneas 1084-1333) y de `apps/api/src/auth/roles.ts:7-11`. Ningún rol hereda otro (`apps/api/src/modules/platform/guard.ts:45-47`); todos exigen MFA (RN-10). `superadmin` (D-4) no existe en código ni en la constraint `platform_role_grant_role_check` (`apps/api/db/migrations/0041_platform_sales_crm.sql`) y no se crea sin decisión nueva; `platform_sales` existe en código y entra en la matriz.
+
+| Grupo de rutas `/v1/platform/*` | operator | support | finance | compliance | sales |
+| --- | --- | --- | --- | --- | --- |
+| `coproperties` (listado) | ✔ | ✔ | ✖ | ✔ | ✖ |
+| `finance/*`: facturas (lectura) | ✔ | ✖ | ✔ | ✔ | ✖ |
+| `finance/*`: crear facturas y notas crédito, listado de coproperties | ✖ | ✖ | ✔ | ✖ | ✖ |
+| `finance/mrr` | ✔ | ✖ | ✔ | ✖ | ✖ |
+| `clients` (lectura) | ✔ | ✔ | ✔ | ✔ | ✖ |
+| `clients/:id/suspend` y `reactivate` | ✔ | ✖ | ✖ | ✖ | ✖ |
+| `sales/*` (crear lead; pipeline y propuestas en lectura) | crear lead y pipeline | ✖ | pipeline y propuestas (lectura) | ✖ | ✔ |
+| `onboarding/runs` (lectura) | ✔ | ✔ | ✖ | ✖ | ✖ |
+| `onboarding/runs` (crear, reintentar, checklist, ready) | ✔ | ✖ | ✖ | ✖ | ✖ |
+| `ops/health` | ✔ | ✔ | ✖ | ✔ | ✖ |
+| `ops/incidents` | ✔ | ✔ | ✖ | ✖ | ✖ |
+| `ops/flags`, `ops/jobs/retry` | ✔ | ✖ | ✖ | ✖ | ✖ |
+| `compliance/support-sessions` (lectura) | ✖ | ✖ | ✖ | ✔ | ✖ |
+| `POST support-sessions` | ✔ | ✔ | ✖ | ✖ | ✖ |
+
+Regla de producto: el catálogo de OpenAPI es la fuente de verdad; esta tabla es un resumen, y un cambio de rol por ruta exige un PR que actualice ambos. Ruta nueva nace sin acceso para roles no listados (negar por defecto).
+
 **Nota:** la matriz de consejo (council ∪ revisor_fiscal ∪ accountant ∪ admin_ph) viene de [personas-consejo-roles-rbac.md](../../product/personas-consejo-roles-rbac.md) y de `handlers.ts:25-31`. La verificación es por handler, no en el guard (`guard.ts`). Un usuario puede tener varios roles en `memberships.roles[]` (`schema.ts`).
 
 ## 4. Historias y reglas de negocio
@@ -89,14 +110,15 @@ Matriz de papel × acción. `✔` permitido, `✖` negado, `✔ propia` solo sob
 **RN-4** Antes de cualquier consulta de dominio se fija el contexto RLS con `app.user_id`, `app.coproperty_id` y `app.management_company_id` (`apps/api/src/tenant/rls.ts:20-46`; ADR-001 "Tenant context").
 **RN-5** Cada tabla de dominio tiene RLS con `coproperty_id` (`apps/api/db/migrations/0001_tenant_rls.sql:1-11`; `schema.ts`, `39-46`, `67-79`). Tabla nueva sin RLS es defecto de PR (ADR-001 Consecuencias).
 **RN-6** Rol sin permiso por handler responde 403 `forbidden_role` (`errors.ts:24-29`; `council/handlers.ts:29-31`). Un rol que no está en la lista de un handler no gana acceso por estar en `memberships`.
-**RN-7** Login exige e-mail verificado: `requireEmailVerification: true` (`apps/api/src/auth/auth.ts:16`, verificado 2026-12-10). A versão anterior desta spec dizia `false`, e estava errada. Exceção por `country_code`: [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] y D-3 (CTO/CEO).
-**RN-8** Retención de logs de acceso y sesión por `country_code` (pacote): [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] (Q-3).
+**RN-7** Login exige e-mail verificado: `requireEmailVerification: true` (`apps/api/src/auth/auth.ts:16`, verificado 2026-12-10). A versão anterior desta spec dizia `false`, e estava errada. Sem exceção por `country_code` e sem modo de aviso: conta sem e-mail verificado é bloqueada (D-M2-1, provisório, confirmar com CTO).
+**RN-8** Retención de logs de acceso y sesión por `country_code` (pacote): [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] (Q-3). Valor padrão do produto e regra de purga em D-M2-2 (provisório, confirmar com asesor legal; não é parecer jurídico).
+**RN-14** (D-M2-3, provisório, confirmar com CTO) Atributos de cookie de sessão explícitos em produção e teste que os verifica; ver seção 8 (Sessão).
 **RN-9** Mapeamento P-* → roles: decidido pelo CPO em [decisoes-cpo-2026-12-09.md](../../programa/decisoes-cpo-2026-12-09.md) (DC-1). Perfil P-* não é role; a autorização é por role em `memberships.roles[]` por copropiedad.
 
 **RN-10** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) MFA por TOTP com códigos de backup, via plugin `two-factor` do Better Auth 1.7.30. Configurado em `apps/api/src/auth/auth.ts:65` (`twoFactor({ issuer: "GestiaPH" })`, `TWO_FACTOR_ISSUER` em `auth.ts:10`); endpoints do plugin em `/api/auth/two-factor/*` (`enable`, `verify-totp`, `verify-backup-code`, `disable`, `generate-backup-codes`, `get-totp-uri`). A ativação só vale depois de um código TOTP válido (`skipVerificationOnEnable` padrão `false`). Obligatorio para papeles de plataforma: `runAsPlatformOperator` responde 403 `mfa_required` se `user.two_factor_enabled` não for `true` (`apps/api/src/modules/platform/guard.ts:69-70`; erro em `apps/api/src/tenant/errors.ts:95-99`); vale também com dev auth. Opcional para papeles de tenant (sem checagem). Estado: implementado no backend; UI web pendente.
 **RN-13** Recuperação de senha por e-mail: `sendResetPassword` em `apps/api/src/auth/auth.ts:24-39` usa o mesmo `EmailSender` da verificação (`sendPasswordResetEmail`, `apps/api/src/auth/email-sender.ts:22`, outbox `:40`, SMTP `:58`). Endpoints do Better Auth: `POST /api/auth/request-password-reset` (`email`, `redirectTo`), `GET /api/auth/reset-password/:token?callbackURL=` (redireciona ao web com `?token=`), `POST /api/auth/reset-password` (`newPassword`, `token`). Expiração do token: padrão da biblioteca (`resetPasswordTokenExpiresIn`, 3600 s na 1.7.30); token de uso único. O envio não é aguardado (recomendação da doc oficial contra timing attack) e a falha é registrada sem URL nem token. `revokeSessionsOnPasswordReset: true` (`auth.ts:40`) encerra as outras sessões. **Pendente:** política de recuperação (prazos, canais alternativos, conta sem acesso ao e-mail) e texto definitivo es-CO do e-mail (o texto atual é provisório e não cita prazo).
 **RN-11** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) SSO em duas fatias: (1) OIDC com `generic-oauth`, instalado e não configurado; (2) SAML sob demanda, que exige `@better-auth/sso`. Esse pacote **não está instalado**, e precisa de linha no [stack-catalog](../../engineering/stack-catalog.md) antes do uso. Estado: planejado.
-**RN-12** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) Papéis de plataforma: `superadmin`, `platform_operator`, `platform_support`, `platform_finance`, `platform_compliance`. Hoje só `platform_operator` existe (`apps/api/src/auth/roles.ts`, constraint `memberships_roles_check`). Incluir os novos exige migration. A matriz de permissões por papel é pendente do CPO. Estado: planejado.
+**RN-12** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) Papéis de plataforma: `superadmin`, `platform_operator`, `platform_support`, `platform_finance`, `platform_compliance`. Hoje só `platform_operator` existe (`apps/api/src/auth/roles.ts`, constraint `memberships_roles_check`). Incluir os novos exige migration. Atualização (verificada 2026-12-11): `platform_support`, `platform_finance`, `platform_compliance` e `platform_sales` já estão em `roles.ts:7-11` e na constraint de `0041_platform_sales_crm.sql`; `superadmin` não existe em código. A matriz por papel está na seção 3 (D-M2-5, provisório, confirmar com CPO). Estado: implementado, exceto `superadmin`.
 
 ## 5. Modelo de datos
 
@@ -149,7 +171,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 
 - **Núcleo reaproveitável (qualquer país LATAM, exceto Brasil (fora do sistema, D-O1)):** timestamps em UTC; apresentação na zona horaria e no locale do `country pack` (campos `timezone` e `locale`, [multi-pais §4](../../architecture/multi-pais-nucleo-y-adaptadores.md)); textos ao usuário com chave de tradução, sem texto fixo de país; retenção, autoridade de proteção de dados e regras de verificação de identidade lidas do pacote por `country_code`.
 - **Específico Colômbia (pacote `CO`, `status` `ativo` ou `planejado`):** zona `America/Bogota`; locale `es-CO`; mensagem de exemplo «No tienes permiso para ver esta copropiedad. Solicita acceso al administrador.» (ADR-001); Habeas Data e retenção de logs `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Q-3); autoridade de proteção de dados `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`. Nenhum desses valores fica no código do núcleo.
-- **Sessão:** duração 7 días (`auth.ts:17`); cookie com prefixo `gestiaph` (`auth.ts:28`) (nome de produto, não de país). Cookies HTTP-only e rotação de refresh (ADR-001): **não verificado no repo** (Q-4).
+- **Sessão:** duração 7 días (`auth.ts:17`); cookie com prefixo `gestiaph` (`auth.ts:28`) (nome de produto, não de país). Cookies HTTP-only e rotação de refresh (ADR-001): verificado em 2026-12-11 contra `auth.ts`, resultado em D-M2-3. Existe: `cookiePrefix` (`auth.ts:110`), `crossSubDomainCookies.enabled: false` (`auth.ts:111-113`), `disableOriginCheck: false` e `disableCSRFCheck: false` (`auth.ts:116-117`), `requireTrustedOrigin` (`auth.ts:25-32`), renovação por `updateAge` de 1 dia (`auth.ts:86`) e `cookieCache` de 5 min (`auth.ts:87-90`). **Falta** (backlog M2-11): (a) `advanced.useSecureCookies` e `advanced.defaultCookieAttributes` (`httpOnly: true`, `sameSite: "lax"`, `secure` em produção) explícitos; hoje valem os padrões da biblioteca, não verificados no repo; (b) teste que lê `Set-Cookie` do login e falha se faltar `HttpOnly`, `Secure` (produção) ou `SameSite`; (c) o `updateAge` estende a expiração, mas o token da sessão não é rotacionado: a rotação de token fica fora desta fase, e `revokeSessionsOnPasswordReset` (`auth.ts:69`) cobre a troca de credencial; (d) o `cookieCache` de 5 min atrasa em até 5 min o efeito de uma revogação de sessão, limite aceito e documentado.
 - **Auditoria:** trilha de acesso imutável (planejada, G-COMPLIANCE-AUDIT); cada registro com `country_code` da copropiedade.
 - **Segurança:** segredos e tokens fora de logs; sem tokens em `localStorage` (blueprint, seção de web).
 - **Rate limit:** no aplica mientras la API no sea pública (hoy no lo es); si se abre API pública, el límite de tasa se especifica en nueva versión de esta sección.
@@ -197,6 +219,10 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | T-7 | Invitación expirada/usada/de otro e-mail/sin e-mail verificado no crea membership; creación solo `admin_ph`; token solo como hash SHA-256 | US-4, RN-7 | Invitación reusable; token en claro | `tenant/invitations.test.ts`; `tenant/contracts-parity.test.ts`. Envío de e-mail en `tenant/invitations.ts:105` (`sendInvitationEmail`); TTL 7 días provisional |
 | T-8 | 2FA: activar exige TOTP válido; login con MFA activo pide segundo factor (`twoFactorRedirect`); código de respaldo vale una vez; desactivar | RN-10 (D-2) | Activación sin verificación; código de respaldo reutilizable | `auth/recovery-mfa.test.ts:142` (`MFA: enabling needs a valid TOTP, ...`) |
 | T-9 | `platform_operator` sin MFA recibe 403 `mfa_required` en listado y en sesión de soporte (sin evento) | RN-10 (D-2) | Ruta de plataforma sin segundo factor | `modules/platform/platform.test.ts:78`, `:84` |
+| T-11 | Login sem e-mail verificado é bloqueado (`EMAIL_NOT_VERIFIED`), sem modo de aviso | RN-7 (D-M2-1) | Conta falsa com acesso | Pendente: teste de login sem verificar (cobre T-3) |
+| T-12 | `Set-Cookie` do login traz `HttpOnly`, `SameSite` e, em produção, `Secure` | RN-14 (D-M2-3) | Cookie legível por script | Pendente (M2-11) |
+| T-13 | `Tenant RLS (Postgres)` e `API tests` são status checks obrigatórios em `main` | RN-5 (D-M2-4) | Merge com RLS quebrado | Verificação manual: `gh api repos/jcafeitosa/GestiaPH/branches/main/protection` (M2-12) |
+| T-14 | Rota `/v1/platform/*` responde 403 `forbidden_role` para papel fora da matriz da seção 3 | D-M2-5 | Papel de plataforma herda acesso | Pendente: teste por papel e grupo de rotas (M2-13) |
 | T-10 | Reset de contraseña: e-mail con enlace; token válido cambia la contraseña; token reusado → 400 `INVALID_TOKEN` sin eco del token; e-mail desconocido responde igual y no envía | RN-13 | Token reutilizable; enumeración de cuentas | `auth/recovery-mfa.test.ts:102`, `:133`; `auth/email-sender.test.ts` (SMTP) |
 
 ## 11. Debate y decisiones
@@ -233,6 +259,16 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | D-6 | Brasil (`BR`) fora do sistema (D-O1). Nenhum acesso, rota ou campo brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |
 | D-7 | SSO corporativo (SAML/OIDC) para administradoras e consejos: não há requisito nas fontes; corte explícito deste módulo. | sem fonte nas fontes do programa [INFERÊNCIA] | `aceita` (delegada pelo dono ao coordenador, 2026-12-10, bloco 1): SSO em duas fatias, OIDC primeiro e SAML depois |
 
+**Decisões novas (ordem do CEO 2026-12-11: decidir as perguntas abertas, padrão mais conservador e reversível). Todas provisórias. Não são parecer jurídico.**
+
+| ID | Decisão | Evidência | Estado |
+| --- | --- | --- | --- |
+| D-M2-1 (fecha Q-2) | Conta sem e-mail verificado é **bloqueada**, não avisada: sem sessão e sem membership. Sem exceção por país. Relaxar exige nova decisão. | `apps/api/src/auth/auth.ts:50` (`requireEmailVerification: true`); `auth.ts:73` (`autoSignInAfterVerification: false`); invitação exige e-mail verificado (T-7) | provisório, confirmar com CTO |
+| D-M2-2 (fecha Q-3) | Retenção de `access_audit_log` e de IP/user-agent de sessão: parâmetro `access_log_retention_days` no `country pack`, padrão de produto **365 dias** (escolha de produto, sem prazo legal numérico conhecido; mesma linha de [resolucoes-juridicas-retencao-2026-12-10.md](../../programa/resolucoes-juridicas-retencao-2026-12-10.md), princípio de temporalidade do Decreto 1377/2013 art. 11). Registro ligado a incidente ou reclamação fica até o encerramento mais a prescrição (5 ou 10 anos, Ley 791/2002 art. 8). A purga fica atrás de feature flag **desligada** até revisão jurídica; enquanto isso nada é apagado. | `apps/api/db/migrations/0011*` (`access_audit_log`, append-only); purga atrás de flag em `docs/programa/resolucoes-juridicas-retencao-2026-12-10.md:5` | provisório, confirmar com asesor legal |
+| D-M2-3 (fecha Q-4) | Atributos de cookie explícitos em produção (`httpOnly`, `sameSite: lax`, `secure`) com teste de `Set-Cookie`; rotação de token da sessão **fora desta fase**; `cookieCache` de 5 min aceito como limite de revogação. Detalhe na seção 8. | `apps/api/src/auth/auth.ts:84-91` (sessão), `:109-120` (cookies, CSRF, origem) | provisório, confirmar com CTO |
+| D-M2-4 (fecha Q-5) | `Tenant RLS (Postgres)` e `API tests` devem ser status checks obrigatórios na branch protection e no `merge_group`. O repo não permite verificar nem aplicar (sessões de agente sem permissão de ruleset): ação de admin do repo. O job hoje se chama `Tenant RLS (Postgres)`, não `tenant-rls`. | `.github/workflows/ci.yml:200`; `docs/ops/merge-queue.md:14`; `docs/specs/infra-ci-deploy.md:93` | provisório, confirmar com CTO (aplicação pelo admin do repo) |
+| D-M2-5 (fecha a matriz de D-4) | Matriz de papéis de plataforma da seção 3, derivada do catálogo de rotas; negar por padrão; `superadmin` não é criado; `platform_sales` entra. | `apps/api/src/openapi/catalog.ts:1084-1333`; `apps/api/src/auth/roles.ts:7-11`; `apps/api/db/migrations/0041_platform_sales_crm.sql`; `apps/api/src/modules/platform/guard.ts:45-47` | provisório, confirmar com CPO (e com o CEO sobre `superadmin`) |
+
 **Objeciones del Crítico (C-n):**
 
 | ID | Objeción | Estado |
@@ -247,10 +283,10 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | ID | Pregunta | Dueño | Plazo |
 | --- | --- | --- | --- |
 | Q-1 | ¿Cuál es la tabla P-* → role oficial? | CPO | antes de E1; resolvido (CPO): [DC-1](../../programa/decisoes-cpo-2026-12-09.md) |
-| Q-2 | ¿Qué pasa con cuentas sin e-mail verificado: bloqueo o aviso? | CTO | antes de E1 |
-| Q-3 | Retención de logs de acceso y sesión; base legal de la trilha. [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] | asesor legal | antes de E1 |
-| Q-4 | ¿Cookies HTTP-only y refresh rotativo (ADR-001) están implementados? No hay evidencia en `auth.ts`. | ingeniería | antes de staging |
-| Q-5 | ¿El job `tenant-rls` de CI es merge blocker en branch protection? Repo no lo muestra. | CTO | antes de producción |
+| Q-2 | ¿Qué pasa con cuentas sin e-mail verificado: bloqueo o aviso? Resuelto por D-M2-1: bloqueo. | CTO | provisório, confirmar com CTO antes de E1 |
+| Q-3 | Retención de logs de acceso y sesión; base legal de la trilha. [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]; padrón de 365 días y purga desligada en D-M2-2. | asesor legal | provisório, confirmar com asesor legal antes de E1 |
+| Q-4 | ¿Cookies HTTP-only y refresh rotativo (ADR-001) están implementados? Resuelto por D-M2-3: atributos explícitos y test pendientes (M2-11); rotación de token fuera de fase. | CTO | provisório, confirmar com CTO antes de staging |
+| Q-5 | ¿El job `Tenant RLS (Postgres)` de CI es merge blocker en branch protection? Resuelto por D-M2-4: debe serlo; aplicación y verificación por admin del repo (M2-12). | CTO | provisório, confirmar com CTO antes de producción |
 
 ## 13. Riesgos y dependencias (máx. 5)
 
@@ -277,4 +313,8 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | M2-7 | E0 | Prefijo tenant en Redis y MQTT | G-TENANT | pendiente |
 | M2-8 | E0 | Remover `0001_tenant_rls_skeleton.sql` | — | **concluído** (`602c6c5`) |
 | M2-10 | E0 | Recuperación de contraseña (RN-13) y MFA TOTP + respaldo (RN-10) en backend; MFA obligatorio en `/v1/platform/*` | D-2 | parcial: backend implementado; pendiente política de recuperación, texto es-CO definitivo y UI web (`twoFactorClient`, páginas de reset y segundo factor) |
+| M2-11 | E0 | Atributos de cookie explícitos em `auth.ts` e teste de `Set-Cookie` (D-M2-3, T-12) | D-M2-3 | pendente |
+| M2-12 | E0 | Marcar `Tenant RLS (Postgres)` e `API tests` como checks obrigatórios (D-M2-4, T-13); ação do admin do repo | G-TENANT | pendente |
+| M2-13 | E1+ | Teste 403 por papel de plataforma e grupo de rotas (D-M2-5, T-14) | G-PLATFORM-ADMIN | pendente |
+| M2-14 | E1 | Parâmetro `access_log_retention_days` no `country pack` e purga atrás de flag desligada (D-M2-2) | G-COMPLIANCE-AUDIT | pendente |
 | M2-9 | E0 | Parametrizar zona horaria, locale, retención y autoridad de protección de datos por `country pack` (núcleo neutro, sin constantes de país) | multi-país §4; G-TENANT | pendiente |
