@@ -2,7 +2,8 @@
 // kind (entry, then exit), only the staff role may mark, and each person reads only their own entries. Needs
 // TEST_DATABASE_URL and the time_entries table (migration 0097); otherwise the suite is skipped.
 import { ownerInsertCopropertiesLinked, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
-import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
 import { timeEntryResponseSchema, timeEntryListResponseSchema } from "@gestiaph/contracts/attendance";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
@@ -66,6 +67,14 @@ describe.skipIf(!enabled)("M39 time entries (HTTP, Postgres)", () => {
 
   beforeEach(async () => {
     await ownerTx(DEV_COPROPERTY_A, (tx) => tx.delete(timeEntries));
+  });
+
+  // Leave no staff member or entry behind: the M52 staff suites expect an empty staff table in coproperty A.
+  afterAll(async () => {
+    await ownerTx(DEV_COPROPERTY_A, async (tx) => {
+      await tx.delete(timeEntries);
+      await tx.delete(staffMembers).where(eq(staffMembers.userId, DEV_USER_THETA));
+    });
   });
 
   test("the staff member records an entry and then an exit, decided by the server", async () => {

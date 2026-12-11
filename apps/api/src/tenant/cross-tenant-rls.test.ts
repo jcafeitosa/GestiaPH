@@ -358,6 +358,7 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
   staff_members: "not seeded here. Referenced by modules/workforce/tenant-isolation.test.ts, not verified here.",
   staff_role_catalog: "not seeded here. Referenced by modules/workforce/tenant-isolation.test.ts, not verified here.",
   staff_teams: "not seeded here. Referenced by modules/workforce/tenant-isolation.test.ts, not verified here.",
+  time_entries: "not seeded here. Referenced by modules/attendance/http.test.ts (M39 own entries), not verified here.",
   bid_opening_index: "not seeded here. Owner-only by policy (current_user), no app grant; checked in vendor-bid-integrity.test.ts and vendor-bid-integrity-catalog.test.ts (M43 integrity index).",
   vendor_bid_integrity_alerts: "not seeded here. Written by the integrity job in the owner scope; checked in vendor-bid-integrity.test.ts (M43 alerts), no app grant.",
   bid_opening_approvals: "not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 bid openings), not verified here.",
