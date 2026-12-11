@@ -64,6 +64,8 @@ describe.skipIf(!DB_TESTS)("M75 analytics core: tenant isolation (migration 0097
   const coB = randomUUID();
   const coSuspended = randomUUID();
   const coEnded = randomUUID();
+  // A second ACTIVE coproperty of administradora A: visible to A's portfolio, never to a copropiedad session of A.
+  const coC = randomUUID();
   const metric = `t75-${randomUUID().slice(0, 8)}`;
 
   beforeAll(async () => {
@@ -76,7 +78,11 @@ describe.skipIf(!DB_TESTS)("M75 analytics core: tenant isolation (migration 0097
       { id: coB, managementCompanyId: mcB, displayName: "M75 B", countryCode: "CO" },
       { id: coSuspended, managementCompanyId: mcA, displayName: "M75 S", countryCode: "CO" },
       { id: coEnded, managementCompanyId: mcA, displayName: "M75 E", countryCode: "CO" },
+      { id: coC, managementCompanyId: mcA, displayName: "M75 C", countryCode: "CO" },
     ]);
+    await ownerTx(coC, (tx) =>
+      tx.insert(copropertyManagements).values({ managementCompanyId: mcA, copropertyId: coC, status: "ACTIVE" }),
+    );
     await ownerTx(coA, (tx) =>
       tx.insert(copropertyManagements).values({ managementCompanyId: mcA, copropertyId: coA, status: "ACTIVE" }),
     );
@@ -94,7 +100,7 @@ describe.skipIf(!DB_TESTS)("M75 analytics core: tenant isolation (migration 0097
         endedAt: new Date("2026-12-01T00:00:00Z"),
       }),
     );
-    for (const co of [coA, coB, coSuspended, coEnded]) {
+    for (const co of [coA, coB, coSuspended, coEnded, coC]) {
       await ownerTx(co, (tx) =>
         tx.execute(sql`
           insert into analytics_fact_daily (coproperty_id, metric_key, day, dim_key, value, n, source, def_version)
@@ -128,7 +134,7 @@ describe.skipIf(!DB_TESTS)("M75 analytics core: tenant isolation (migration 0097
       ),
     );
     const ids = seen.map((r) => r.coproperty_id);
-    expect(ids).toEqual([coA]);
+    expect([...ids].sort()).toEqual([coA, coC].sort());
     expect(ids).not.toContain(coB);
     expect(ids).not.toContain(coSuspended);
     expect(ids).not.toContain(coEnded);
@@ -144,6 +150,7 @@ describe.skipIf(!DB_TESTS)("M75 analytics core: tenant isolation (migration 0097
         sql`select distinct coproperty_id from analytics_fact_daily where metric_key = ${metric}`,
       ),
     );
+    // Without the copropiedad guard the function would return coA and coC, and coC would show here.
     expect(seen.map((r) => r.coproperty_id)).toEqual([coA]);
   });
 
