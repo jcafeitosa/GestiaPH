@@ -1,5 +1,6 @@
 import type { FeatureRoute } from "./types.ts";
 import { routes as administracion } from "./administracion/routes.ts";
+import { routes as asistencia } from "./asistencia/routes.ts";
 import { routes as auth } from "./auth/routes.ts";
 import { routes as consejo } from "./consejo/routes.ts";
 import { routes as cuenta } from "./cuenta/routes.ts";
@@ -17,6 +18,7 @@ export const featureRoutes: FeatureRoute[] = [
   ...inicio,
   ...consejo,
   ...administracion,
+  ...asistencia,
   ...directorio,
   ...porteria,
   ...intercom,
