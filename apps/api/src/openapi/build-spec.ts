@@ -184,10 +184,17 @@ function buildOperation(meta: RouteMeta, operationId: string, pathParams: JsonOb
   const isOpen = meta.access === "public" || meta.access === "delegated";
   const successStatus = String(meta.successStatus ?? 200);
 
+  const isNoContent = meta.successStatus === 204;
   const responses: JsonObject = {
-    [successStatus]: meta.response
-      ? { description: "Success", content: { "application/json": { schema: toSchema(meta.response, "output") } } }
-      : { description: "Success" },
+    [successStatus]:
+      meta.response && !isNoContent
+        ? {
+            description: "Success",
+            content: {
+              [meta.responseContentType ?? "application/json"]: { schema: toSchema(meta.response, "output") },
+            },
+          }
+        : { description: "Success" },
   };
   if (!isOpen) {
     responses["401"] = errorResponse("401");
