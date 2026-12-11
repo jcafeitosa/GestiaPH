@@ -25,7 +25,8 @@ const HEX64 = /^[0-9a-f]{64}$/;
 /**
  * Appends one row to audit_log inside the caller's tenant transaction (withTenantContext or ownerTx for the coproperty).
  * seq, prev_hash and row_hash are placeholders here: the BEFORE INSERT trigger overwrites them.
- * A concurrent append for the same coproperty fails with a unique violation (23505): the caller retries its transaction.
+ * A concurrent append for the same coproperty waits on the coproperty's head row (audit_log_head) and then proceeds;
+ * it does not fail.
  */
 export async function appendAuditEntry(tx: DbTx, copropertyId: string, entry: AuditEntryInput): Promise<void> {
   const hasRef = entry.payloadRef != null;

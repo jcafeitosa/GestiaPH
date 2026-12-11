@@ -160,7 +160,14 @@ describe.skipIf(!DB_TESTS)("M34-1 audit_log in Postgres", () => {
       copropertyId,
       `delete from audit_log where coproperty_id = '${copropertyId}' and seq = (select max(seq) from audit_log where coproperty_id = '${copropertyId}')`,
     );
-    expect(removedTail.length).toBeGreaterThan(0);
+    expect(removedTail).toHaveLength(1);
+
+    // An edited head (gestiaph_app holds UPDATE on it for the append lock) is reported at the last row's seq.
+    const editedHead = await tamperAndVerify(
+      copropertyId,
+      `update audit_log_head set last_hash = '${"a".repeat(64)}' where coproperty_id = '${copropertyId}'`,
+    );
+    expect(editedHead).toHaveLength(1);
 
     // Rolled back: every tamper above was inside a rolled-back transaction.
     expect(await ownerTx(copropertyId, (tx) => auditChainBreaks(tx, copropertyId))).toEqual([]);
@@ -258,6 +265,24 @@ describe.skipIf(!DB_TESTS)("M34-1 audit_log in Postgres", () => {
     expect(attempts.map((a) => a.status)).toEqual(["fulfilled", "fulfilled"]);
     const breaks = await ownerTx(copropertyId, (tx) => auditChainBreaks(tx, copropertyId));
     expect(breaks).toEqual([]);
+  });
+
+  test("the INSERT policy on audit_log refuses a row for another coproperty on its own (chain trigger off, rolled back)", async () => {
+    const refused = await ownerTx(DEV_COPROPERTY_B, async (tx) => {
+      await tx.execute(sql`alter table audit_log disable trigger audit_log_chain_insert`);
+      let message = "no error";
+      try {
+        // GUC is B; the row names A. FORCE RLS applies to the owner, so only the INSERT policy can refuse it.
+        await tx.execute(sql`
+          insert into audit_log (coproperty_id, seq, actor_type, action, entity_ref, prev_hash, row_hash)
+          values (${DEV_COPROPERTY_A}::uuid, 1, 'system', 'test.policy', 'p', ${"0".repeat(64)}, ${"0".repeat(64)})`);
+      } catch (error) {
+        const cause = (error as { cause?: { message?: string } }).cause;
+        message = `${(error as Error).message} ${cause?.message ?? ""}`;
+      }
+      throw new Error(`policy-probe:${message}`);
+    }).catch((error: Error) => error.message);
+    expect(refused).toMatch(/policy-probe:[\s\S]*row-level security policy for table "audit_log"/);
   });
 
   test("catalog facts: FORCE RLS on both tables, and the app role holds no UPDATE or DELETE on audit_log", async () => {

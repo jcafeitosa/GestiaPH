@@ -74,6 +74,7 @@ GRANT SELECT, INSERT, UPDATE ON "audit_log_head" TO gestiaph_app;--> statement-b
 CREATE OR REPLACE FUNCTION "audit_log_append_only"()
 RETURNS trigger
 LANGUAGE plpgsql
+SET search_path = pg_catalog, public
 AS $$
 BEGIN
   RAISE EXCEPTION 'audit_log is append-only' USING ERRCODE = 'insufficient_privilege';
@@ -103,6 +104,7 @@ CREATE OR REPLACE FUNCTION "audit_log_row_hash"(
 RETURNS text
 LANGUAGE sql
 STABLE
+SET search_path = pg_catalog, public
 AS $$
   SELECT encode(
     sha256(convert_to(
@@ -125,11 +127,14 @@ AS $$
   )
 $$;--> statement-breakpoint
 
+-- Lock order: the head row first, then the audit_log insert and its FK check. Appends never take another lock
+-- before the head, so two appends cannot deadlock with each other.
 -- Assigns the chain position and the server timestamp. Runs as the caller (SECURITY INVOKER): the head row is
 -- reached only through the tenant policy, and the row lock makes concurrent appends for one coproperty wait.
 CREATE OR REPLACE FUNCTION "audit_log_chain"()
 RETURNS trigger
 LANGUAGE plpgsql
+SET search_path = pg_catalog, public
 AS $$
 DECLARE
   head_seq bigint;
@@ -163,11 +168,13 @@ BEFORE INSERT ON "audit_log"
 FOR EACH ROW EXECUTE FUNCTION "audit_log_chain"();--> statement-breakpoint
 
 -- Verification: the seq values of every row whose position, link or hash does not match the chain, and the
--- chain head when it disagrees with the last row (a removed tail). Empty means intact.
+-- chain head when its seq or hash disagrees with the last row (a removed tail, or an edited head). Empty means intact.
+-- The head is writable by gestiaph_app for the lock: a forged head breaks this check or the next append (unique seq).
 CREATE OR REPLACE FUNCTION "audit_log_chain_breaks"(p_coproperty_id uuid)
 RETURNS SETOF bigint
 LANGUAGE sql
 STABLE
+SET search_path = pg_catalog, public
 AS $$
   WITH ordered AS (
     SELECT
@@ -186,9 +193,14 @@ AS $$
           o.id, o.coproperty_id, o.seq, o.actor_type, o.actor_id, o.action, o.entity_ref,
           o.payload_ref, o.payload_hash, o.occurred_at, o.prev_hash)
   UNION ALL
-  SELECT coalesce((SELECT h.last_seq FROM "audit_log_head" h WHERE h.coproperty_id = p_coproperty_id), 0)
-  WHERE coalesce((SELECT max(l.seq) FROM "audit_log" l WHERE l.coproperty_id = p_coproperty_id), 0)
-        IS DISTINCT FROM
-        coalesce((SELECT h.last_seq FROM "audit_log_head" h WHERE h.coproperty_id = p_coproperty_id), 0)
+  SELECT x.seq
+  FROM (
+    SELECT
+      coalesce((SELECT max(l.seq) FROM "audit_log" l WHERE l.coproperty_id = p_coproperty_id), 0) AS seq,
+      coalesce((SELECT l.row_hash FROM "audit_log" l WHERE l.coproperty_id = p_coproperty_id ORDER BY l.seq DESC LIMIT 1), repeat('0', 64)) AS hash,
+      coalesce((SELECT h.last_seq FROM "audit_log_head" h WHERE h.coproperty_id = p_coproperty_id), 0) AS head_seq,
+      coalesce((SELECT h.last_hash FROM "audit_log_head" h WHERE h.coproperty_id = p_coproperty_id), repeat('0', 64)) AS head_hash
+  ) x
+  WHERE x.seq IS DISTINCT FROM x.head_seq OR x.hash IS DISTINCT FROM x.head_hash
   ORDER BY 1
 $$;
