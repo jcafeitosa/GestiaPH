@@ -2,6 +2,7 @@ import { ApiError, apiGetParsed, apiPatch, apiPost } from "@/api/client";
 import { coefficientCurrentSchema, unitsListSchema } from "@gestiaph/contracts/directorio";
 import { directorioUnidadesEs } from "@/locales/es-CO/directorio-unidades";
 
+// Mirrors isUnitType in apps/api/src/modules/directorio/onboarding.ts. "casa" is the house type of a casas condominio.
 export const UNIT_TYPES = ["apartamento", "casa", "local", "parqueadero", "deposito"] as const;
 export type UnitType = (typeof UNIT_TYPES)[number];
 

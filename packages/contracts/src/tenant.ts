@@ -18,6 +18,7 @@ export const INVITABLE_ROLES = [
   "secretario_consejo",
   "revisor_fiscal",
   "porteria",
+  "supervisor_seguridad",
   "staff",
   "residente",
   "copropietario",
