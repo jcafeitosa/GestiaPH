@@ -381,6 +381,31 @@ describe.skipIf(!enabled)("outbox relay functions (0072, Postgres)", () => {
     }
   });
 
+  test("gestiaph_relay holds exactly its list privileges in public: SELECT on the pending table, EXECUTE on the list function, and no role attribute beyond LOGIN", async () => {
+    const tables = await db.execute<{ table_name: string; privilege_type: string }>(sql`
+      select table_name, privilege_type
+        from information_schema.role_table_grants
+       where grantee = ${RELAY_ROLE} and table_schema = 'public'
+       order by table_name, privilege_type`);
+    expect(tables).toEqual([{ table_name: "event_store_pending_tenant", privilege_type: "SELECT" }]);
+
+    const routines = await db.execute<{ routine_name: string }>(sql`
+      select routine_name
+        from information_schema.role_routine_grants
+       where grantee = ${RELAY_ROLE} and routine_schema = 'public'
+       order by routine_name`);
+    expect(routines).toEqual([{ routine_name: "outbox_list_tenants_with_pending" }]);
+
+    const [attrs] = await db.execute<{ super: boolean; bypassrls: boolean; inherit: boolean; member_of_app: boolean }>(sql`
+      select r.rolsuper as super,
+             r.rolbypassrls as bypassrls,
+             r.rolinherit as inherit,
+             pg_has_role(r.rolname, ${RLS_APP_ROLE}, 'MEMBER') as member_of_app
+        from pg_roles r
+       where r.rolname = ${RELAY_ROLE}`);
+    expect(attrs).toEqual({ super: false, bypassrls: false, inherit: false, member_of_app: false });
+  });
+
   test("gestiaph_app is refused (permission denied) on the pending table and on the list function", async () => {
     const readPending = await rejectionText(
       asAppRoleProbe((tx) => tx.execute(sql`select 1 from event_store_pending_tenant limit 1`)),

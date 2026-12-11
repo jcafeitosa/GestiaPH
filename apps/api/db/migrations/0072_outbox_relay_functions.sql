@@ -13,11 +13,11 @@
 --     transaction's own tenant context, no unpublished event of that tenant remains.
 -- The list function outbox_list_tenants_with_pending reads this table: ids only, in pending_seq order, no GUC, no policy.
 --
--- NO ROW-LEVEL SECURITY on event_store_pending_tenant (deliberate; see rls-inventory.test.ts NO_RLS_TENANT_TABLES). It
+-- NO ROW-LEVEL SECURITY on event_store_pending_tenant (deliberate; see tenant/no-rls-tables.ts NO_RLS_TENANT_TABLES). It
 -- holds only tenant ids. With FORCE RLS the list would need a cross-tenant policy for the owner, which is the design
 -- rejected by CTO/CEO. gestiaph_relay gets SELECT only; INSERT, UPDATE and DELETE are done by the trigger function, which
 -- runs as the owner (SECURITY DEFINER). The list function is SECURITY INVOKER: it needs no owner privilege, because the
--- app role may already SELECT the table.
+-- relay login (gestiaph_relay) holds SELECT on the table.
 --
 -- OWNER REQUIRED: the functions, triggers and tables below are created by the migration role (current_user). In CI and
 -- production that is gestiaph_owner, a NOSUPERUSER NOBYPASSRLS login (infra/postgres/sql/owner-bootstrap.sql). Nothing
