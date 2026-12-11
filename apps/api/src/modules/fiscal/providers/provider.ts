@@ -52,6 +52,8 @@ export interface PaperReference {
   prefix: string;
   consecutive: string;
   issuedOn: string;
+  /** CUFE of the referenced talonario invoice, 96 hex (Anexo 1.9 FAI03, §11.2). */
+  cufe: string;
 }
 
 export interface PreInvoiceInput {

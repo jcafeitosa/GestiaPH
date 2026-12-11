@@ -56,7 +56,7 @@ const goodRecord: EmissionRecord = {
 const contingencyRecord: EmissionRecord = {
   ...goodRecord,
   contingency: true,
-  contingencyReference: { prefix: "TAL", consecutive: "77", issuedOn: "2026-12-10" },
+  contingencyReference: { prefix: "TAL", consecutive: "77", issuedOn: "2026-12-10", cufe: "c".repeat(96) },
 };
 
 describe("taxMinorOf", () => {
@@ -150,13 +150,20 @@ describe("validateEmissionRecord", () => {
     expect(() => validateEmissionRecord({ ...goodRecord, pdfSha256: "z".repeat(64) })).toThrow(FiscalProviderError);
   });
 
+  test("talonario reference needs a 96-hex CUFE (Anexo 1.9 FAI03)", () => {
+    const withCufe = (cufe: string) => ({ ...contingencyRecord, contingencyReference: { ...contingencyRecord.contingencyReference!, cufe } });
+    expect(() => validateEmissionRecord(withCufe("c".repeat(95)))).toThrow(FiscalProviderError);
+    expect(() => validateEmissionRecord(withCufe("C".repeat(96)))).toThrow(FiscalProviderError);
+    expect(() => validateEmissionRecord(withCufe(""))).toThrow(FiscalProviderError);
+  });
+
   test("a contingency invoice must reference its paper invoice (Anexo 1.9 type 03, FAI02/FAI05)", () => {
     expect(validateEmissionRecord(contingencyRecord)).toEqual(contingencyRecord);
     expect(() => validateEmissionRecord({ ...goodRecord, contingency: true })).toThrow(FiscalProviderError);
     expect(() =>
       validateEmissionRecord({
         ...goodRecord,
-        contingencyReference: { prefix: "TAL", consecutive: "1", issuedOn: "2026-12-10" },
+        contingencyReference: { prefix: "TAL", consecutive: "1", issuedOn: "2026-12-10", cufe: "c".repeat(96) },
       }),
     ).toThrow(FiscalProviderError);
   });
