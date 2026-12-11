@@ -86,7 +86,10 @@ export function ConfiguracionPage() {
 
   const applyMutation = useMutation({
     mutationFn: (input: TemplateInput) => applySpaceTemplate(input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: spaceNodesQueryKey(copropertyId ?? "") }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: spaceNodesQueryKey(copropertyId ?? "") });
+      void queryClient.invalidateQueries({ queryKey: configurationValidationQueryKey(copropertyId ?? "") });
+    },
   });
 
   const step = STEPS[stepIndex] ?? STEPS[0]!;

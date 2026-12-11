@@ -49,4 +49,26 @@ describe.skipIf(!enabled)("configuración del directorio: validación en servido
     const v = await getConfigurationValidation(ctx);
     expect(v.unitNodes).toEqual({ status: "ok", total: 2, withoutNode: 0 });
   });
+
+  test("cross-tenant: counts only the caller's coproperty, never another one's unplaced units", async () => {
+    const otherCoId = crypto.randomUUID();
+    const otherCtx = { userId: `val-b-${crypto.randomUUID()}`, copropertyId: otherCoId, managementCompanyId: mcId };
+    await ownerInsertCoproperties({ id: otherCoId, managementCompanyId: mcId, displayName: "Val B", countryCode: "CO" });
+    const otherUnitId = crypto.randomUUID();
+    await ownerTx(otherCoId, (tx) =>
+      tx.insert(units).values({
+        id: otherUnitId,
+        copropertyId: otherCoId,
+        countryCode: "CO",
+        unitCode: `valb-${otherUnitId}`,
+        unitType: "apartamento",
+        kindCode: "apartamento",
+      }),
+    );
+    // Coproperty A has every unit placed and must stay "ok" even though B has an unplaced unit.
+    const a = await getConfigurationValidation(ctx);
+    expect(a.unitNodes).toEqual({ status: "ok", total: 2, withoutNode: 0 });
+    const b = await getConfigurationValidation(otherCtx);
+    expect(b.unitNodes).toEqual({ status: "fail", total: 1, withoutNode: 1 });
+  });
 });
