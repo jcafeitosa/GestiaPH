@@ -23,13 +23,6 @@ export type RendicionPeriod = {
   prestacion_administradora_required: boolean;
 };
 
-export type VendorBidSession = {
-  token: string;
-  copropertyId: string;
-  title: string;
-  closes_at: string;
-};
-
 const rendiciones: RendicionPeriod[] = [
   {
     period: "2025-Q3",
@@ -38,13 +31,6 @@ const rendiciones: RendicionPeriod[] = [
     prestacion_administradora_required: true,
   },
 ];
-
-const vendorBid: VendorBidSession = {
-  token: "demo-vendor-bid-token-a",
-  copropertyId: DEV_COPROPERTY_A,
-  title: "Mantenimiento ascensores 2026",
-  closes_at: "2026-01-20T23:59:59.000Z",
-};
 
 export function getRendicionOpenPeriod(
   copropertyId: string,
@@ -61,13 +47,6 @@ export function prestacionAdministradoraPending(
 ): boolean {
   const open = getRendicionOpenPeriod(copropertyId);
   return open?.prestacion_administradora_required === true;
-}
-
-export function getVendorBidByToken(
-  token: string,
-): VendorBidSession | null {
-  if (!DEV_FIXTURES_ENABLED) return null;
-  return vendorBid.token === token ? vendorBid : null;
 }
 
 export function portalTransparenciaNivel(copropertyId: string): string | null {

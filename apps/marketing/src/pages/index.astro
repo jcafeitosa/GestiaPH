@@ -25,6 +25,8 @@ if (import.meta.env.PROD && !appUrl) {
 const portal = (appUrl ?? "http://127.0.0.1:8080").replace(/\/$/, "");
 // Primary CTA target. PUBLIC_PILOT_URL is optional; without it the CTA points to the pilot section on this page.
 const pilotUrl = import.meta.env.PUBLIC_PILOT_URL || "#piloto";
+// Optional API base for the pilot request form. Empty = no form; the section keeps the CTA behaviour above.
+const apiUrl = (import.meta.env.PUBLIC_API_URL ?? "").trim().replace(/\/$/, "") || undefined;
 // Links into the app carry the ADR-009 UTM parameters so each landing section that sends a visitor is recorded.
 const appLink = (path: string, campaign: string) => {
   const url = new URL(`${portal}${path}`);
@@ -33,6 +35,12 @@ const appLink = (path: string, campaign: string) => {
   url.searchParams.set("utm_campaign", campaign);
   return url.toString();
 };
+// Self-hosted, cookieless analytics (Umami): only in production builds and only when both values are set.
+const analyticsUrl = (import.meta.env.PUBLIC_ANALYTICS_URL ?? "").trim().replace(/\/$/, "");
+const analyticsId = (import.meta.env.PUBLIC_ANALYTICS_WEBSITE_ID ?? "").trim();
+const analyticsOn = import.meta.env.PUBLIC_ENVIRONMENT === "production" && analyticsUrl !== "" && analyticsId !== "";
+const analyticsDomain = Astro.site ? Astro.site.hostname : undefined;
+
 const abs = (path: string) => (Astro.site ? new URL(path, Astro.site).href : path);
 const siteTitle = "GestiaPH: software para administradoras en Colombia";
 const description =
@@ -158,6 +166,18 @@ const faqs = [
     <title>{siteTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={abs("/")} />
+    {
+      analyticsOn && (
+        <script
+          defer
+          src={`${analyticsUrl}/script.js`}
+          data-website-id={analyticsId}
+          data-domains={analyticsDomain}
+          data-do-not-track="true"
+          data-exclude-search="true"
+        />
+      )
+    }
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="es_CO" />
     <meta property="og:title" content={siteTitle} />
@@ -212,7 +232,7 @@ const faqs = [
       <Steps steps={steps} />
       <Profiles profiles={profiles} />
       <Modules modules={modules} />
-      <Piloto pilot={pilotUrl} />
+      <Piloto pilot={pilotUrl} apiUrl={apiUrl} />
       <Trust trust={trust} limits={limits} />
       <Faq faqs={faqs} />
       <Cta entrar={appLink("/entrar", "cta-final")} pilot={pilotUrl} />

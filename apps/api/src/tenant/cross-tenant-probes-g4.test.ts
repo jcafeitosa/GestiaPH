@@ -1,0 +1,65 @@
+// G-TENANT criterion 5, group g4: A→B probes for the M69 intranet tables (migration 0083): intranet_post and
+// intranet_post_audit. The harness (cross-tenant-probe.ts) seeds one row per coproperty through the owner, then runs
+// read, INSERT, UPDATE and DELETE checks as tenant A against B's row.
+// Needs TEST_DATABASE_URL. Fixture ids carry the prefix `cross-g4-` so cleanup removes only this file's rows.
+import { describe } from "bun:test";
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { intranetPost, intranetPostAudit } from "../db/schema.ts";
+import { DEV_MANAGEMENT_COMPANY_ID } from "./dev-store.ts";
+import { DB_TESTS, defineProbeSuite, type Probe } from "./cross-tenant-probe.ts";
+
+const DEV_MC = DEV_MANAGEMENT_COMPANY_ID;
+
+
+const PROBES: Probe[] = [
+  {
+    table: "intranet_post",
+    parents: async () => {},
+    seedManagementCompany: () => DEV_MC,
+    insert: async (tx, co) => {
+      const id = randomUUID();
+      await tx.insert(intranetPost).values({
+        id,
+        copropertyId: co,
+        kind: "notice",
+        title: `cross-g4-${id.slice(0, 8)}`,
+        body: "cross-g4 body",
+        audience: "all",
+        status: "draft",
+        authorUserId: "cross-g4-author",
+      });
+      return sql`id = ${id}::uuid`;
+    },
+    mutate: sql`title = 'pwned'`,
+    cleanup: async (tx) => {
+      await tx.execute(sql`delete from intranet_post where title like 'cross-g4-%'`);
+    },
+  },
+  {
+    table: "intranet_post_audit",
+    parents: async () => {},
+    seedManagementCompany: () => DEV_MC,
+    insert: async (tx, co) => {
+      const id = randomUUID();
+      await tx.insert(intranetPostAudit).values({
+        id,
+        copropertyId: co,
+        postId: randomUUID(),
+        action: "create",
+        actorUserId: "cross-g4-actor",
+      });
+      return sql`id = ${id}::uuid`;
+    },
+    mutate: sql`action = 'archive'`,
+    cleanup: async (tx) => {
+      await tx.execute(sql`delete from intranet_post_audit where actor_user_id = 'cross-g4-actor'`);
+    },
+  },
+];
+
+describe.skipIf(!DB_TESTS)("G-TENANT 5 (g4): tenant A never reads, writes or moves tenant B's rows", () => {
+  defineProbeSuite(PROBES, { tables: ["intranet_post", "intranet_post_audit"] });
+});
+
+export { PROBES };

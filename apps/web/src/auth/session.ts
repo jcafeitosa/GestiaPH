@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { apiGet } from "@/api/client";
+import { apiGetParsed } from "@/api/client";
+import { membershipsListSchema } from "@gestiaph/contracts/session";
 import { readDevUserId } from "@/api/dev-session";
 import type { Role } from "@/features/types";
 import { useActiveCopropertyId } from "./active-coproperty";
@@ -48,7 +49,7 @@ function useSessionEnvelope<T>(select: (envelope: SessionEnvelope) => T) {
   return useQuery({
     queryKey: ["session", "memberships", identity ?? ""] as const,
     enabled: identity !== null,
-    queryFn: () => apiGet<SessionEnvelope>("/v1/session/memberships"),
+    queryFn: () => apiGetParsed("/v1/session/memberships", membershipsListSchema),
     select,
   });
 }
