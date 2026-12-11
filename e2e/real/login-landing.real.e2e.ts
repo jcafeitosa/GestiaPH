@@ -18,10 +18,8 @@ const LANDINGS: { user: string; email: string; landsOn: string }[] = [
   { user: "copropietario de A", email: "dev-a@gestiaph.local", landsOn: "/residente" },
   { user: "copropietario de B", email: "dev-b@gestiaph.local", landsOn: "/residente" },
   { user: "staff de A", email: "dev-staff@gestiaph.local", landsOn: "/admin" },
-  // Current behaviour, not a product decision: M53 (#494) put /documentos in the administracion group, which sorts
-  // before consejo, and accountant has no HOME_GROUP. Before #494 the accountant landed on /consejo. Issue #612
-  // tracks the decision on the intended landing.
-  { user: "accountant de A (comportamiento actual, ver #612)", email: "dev-accountant@gestiaph.local", landsOn: "/documentos" },
+  // CEO decision 2026-12-11 (#612): the accountant enters consejo until the finance panel exists.
+  { user: "accountant de A", email: "dev-accountant@gestiaph.local", landsOn: "/consejo" },
 ];
 
 for (const { user, email, landsOn } of LANDINGS) {
