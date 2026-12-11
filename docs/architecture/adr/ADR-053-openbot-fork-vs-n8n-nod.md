@@ -1,12 +1,12 @@
 ---
-title: ADR-052 — Manter o fork OpenBot ou trocar para n8n-io/nod como base do runtime de agentes (M64)
-status: proposed
+title: ADR-053 — Manter o fork OpenBot ou trocar para n8n-io/nod como base do runtime de agentes (M64)
+status: accepted
 decision_date: 2026-12-11
-decided_by: CTO (proposta), para aceite do CEO. Revogável por Julio.
+decided_by: CEO 2026-12-11 (decisão [DECIDIDO-CEO 2026-12-11, revogável]); proposta do CTO. Revogável por Julio.
 locale: pt-BR
 ---
 
-# ADR-052: Fork OpenBot ou n8n-io/nod como base do runtime de agentes (M64)
+# ADR-053: Fork OpenBot ou n8n-io/nod como base do runtime de agentes (M64)
 
 ## Contexto
 
