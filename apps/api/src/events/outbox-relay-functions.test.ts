@@ -5,7 +5,7 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
-import { coproperties, eventStore, managementCompanies } from "../db/schema.ts";
+import { coproperties, eventStore } from "../db/schema.ts";
 import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../tenant/owner-write.ts";
 import { type DbTx, enterTenantContext, enterUserContext, RLS_APP_ROLE, withTenantContext } from "../tenant/rls.ts";
 import { appendEvents } from "./event-store.ts";
