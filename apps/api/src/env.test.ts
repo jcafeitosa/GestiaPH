@@ -19,6 +19,7 @@ const PRODUCTION_VARS: Record<string, string> = {
   GMAIL_USER: "ops@example.test",
   GMAIL_APP_PASSWORD: "app-password",
   EMAIL_FROM: "ops@example.test",
+  VENDOR_BID_SEAL_KEY: Buffer.alloc(32, 3).toString("base64"),
   // Throwaway test keys (32 bytes of base64), not real secrets.
   PORTERIA_DOC_MASTER_KEY: Buffer.alloc(32, 1).toString("base64"),
   WORKER_DOC_MASTER_KEY: Buffer.alloc(32, 2).toString("base64"),
@@ -157,6 +158,15 @@ describe("production boundaries", () => {
     });
     expect(exitCode).toBe(0);
     expect(stdout).toBe("LOADED");
+  });
+});
+
+describe("M43 sealed bids: the master key is required outside development and test", () => {
+  test("production boots only with VENDOR_BID_SEAL_KEY (fail closed at startup)", async () => {
+    const { VENDOR_BID_SEAL_KEY: _omitted, ...withoutKey } = PRODUCTION_VARS;
+    const { exitCode, stderr } = await runChild(["src/index.ts"], withoutKey);
+    expect(exitCode).not.toBe(0);
+    expect(stderr).toContain("VENDOR_BID_SEAL_KEY is required");
   });
 });
 

@@ -508,6 +508,32 @@ export const edgeEvents = pgTable(
 ).enableRLS();
 
 /**
+ * Pre-tenant announcements from edge appliances (ADR-031, M71 §1.2). An appliance that has no tenant yet cannot be
+ * found through edge_device under FORCE RLS, so its one-time pairing code lives here, in a global table with no
+ * coproperty_id. Rows hold only hashes (code and poll token). When an admin_ph or porteria user claims the code,
+ * the row is bound to that coproperty and to the new edge_device. Access is by hash only; nothing lists this table.
+ */
+export const edgeAnnounces = pgTable(
+  "edge_announce",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    deviceKey: uuid("device_key").notNull(),
+    codeHash: text("code_hash").notNull(),
+    pollTokenHash: text("poll_token_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    boundCopropertyId: uuid("bound_coproperty_id").references(() => coproperties.id, { onDelete: "set null" }),
+    deviceId: uuid("device_id").references(() => edgeDevices.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("edge_announce_code_hash_uq").on(t.codeHash),
+    uniqueIndex("edge_announce_poll_token_hash_uq").on(t.pollTokenHash),
+    index("edge_announce_expires_idx").on(t.expiresAt),
+  ],
+);
+
+/**
  * Web push subscriptions per user and coproperty (M65 push slice). Rows are scoped to the coproperty by RLS and to the
  * user by the handlers. The endpoint is unique per user, so re-subscribing the same browser updates nothing.
  */
@@ -800,14 +826,17 @@ export const accessAuditLog = pgTable(
     action: text("action").notNull(),
     countryCode: char("country_code", { length: 2 }).notNull(),
     ipAddress: text("ip_address"),
+    /** Structured context of the action (M43: openers and reason). An object or null; never amounts or references. */
+    details: jsonb("details"),
     occurredAt: timestamp("occurred_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index("access_audit_log_coproperty_occurred_idx").on(t.copropertyId, t.occurredAt),
     check(
       "access_audit_log_action_check",
-      sql`${t.action} in ('coproperty.switch','invitation.create','invitation.accept')`,
+      sql`${t.action} in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open','vendor.bid.open_refused','vendor.bid.unseal_failed','vendor.bid.open_request_cancelled','vendor.bid.commitment_divergence')`,
     ),
+    check("access_audit_log_details_check", sql`${t.details} is null or jsonb_typeof(${t.details}) = 'object'`),
     copropertyIsolation("access_audit_log_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -826,11 +855,18 @@ export const approval = pgTable(
     votesRequired: integer("votes_required").notNull(),
     status: text("status").notNull().default("pending"),
     moduleRef: text("module_ref").notNull(),
+    // The act this approval authorizes (M36 RN-1, single-use consumption). Null for approvals created before subjects.
+    subjectType: text("subject_type"),
+    subjectId: text("subject_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     primaryKey({ columns: [t.copropertyId, t.id] }),
     check("approval_quorum_check", sql`${t.quorum} in ('double', 'triple', 'plenary')`),
+    check(
+      "approval_subject_pair_check",
+      sql`(${t.subjectType} is null) = (${t.subjectId} is null)`,
+    ),
     check("approval_votes_required_check", sql`${t.votesRequired} > 0`),
     check("approval_status_check", sql`${t.status} in ('pending', 'approved', 'rejected')`),
     check("approval_module_ref_check", sql`${t.moduleRef} in ('M36', 'M32', 'M10')`),
@@ -857,6 +893,31 @@ export const approvalVote = pgTable(
       name: "approval_vote_approval_fk",
     }).onDelete("restrict"),
     copropertyIsolation("approval_vote_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Single-use consumption (M36 RN-1, CEO 2026-12-10): an approved approval is consumed exactly once, by the act it
+// authorizes, in the SAME transaction as that act. UNIQUE(coproperty_id, approval_id) is the guard against a second
+// consumer; the composite FK keeps the approval in the same copropiedad. Written only by consumeApproval.
+export const approvalConsumption = pgTable(
+  "approval_consumption",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    approvalId: text("approval_id").notNull(),
+    subjectType: text("subject_type").notNull(),
+    subjectId: text("subject_id").notNull(),
+    consumedBy: text("consumed_by").notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("approval_consumption_approval_unique").on(t.copropertyId, t.approvalId),
+    foreignKey({
+      columns: [t.copropertyId, t.approvalId],
+      foreignColumns: [approval.copropertyId, approval.id],
+      name: "approval_consumption_approval_fk",
+    }).onDelete("restrict"),
+    copropertyIsolation("approval_consumption_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
 
@@ -930,7 +991,11 @@ export const reservation = pgTable(
     id: text("id").notNull().default(sql`'res-' || lpad(nextval('reservation_id_seq')::text, 3, '0')`),
     copropertyId: uuid("coproperty_id").notNull(),
     areaId: text("area_id").notNull(),
-    unitId: uuid("unit_id").notNull(),
+    // Migration 0065: uuid with composite FK to unit. Null only for legacy rows kept in legacyUnitRef.
+    unitId: uuid("unit_id"),
+    legacyUnitRef: text("legacy_unit_ref"),
+    // Migration 0065: who booked it (RN-6). Plain text, no FK to user.
+    bookedByUserId: text("booked_by_user_id"),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
     guestCount: integer("guest_count").notNull(),
@@ -943,11 +1008,19 @@ export const reservation = pgTable(
       columns: [t.copropertyId, t.areaId],
       foreignColumns: [commonArea.copropertyId, commonArea.id],
     }).onDelete("cascade"),
+    foreignKey({
+      name: "reservation_unit_fk",
+      columns: [t.unitId, t.copropertyId],
+      foreignColumns: [units.id, units.copropertyId],
+    }),
+    index("reservation_unit_idx").on(t.copropertyId, t.unitId),
     check("reservation_range_check", sql`${t.startsAt} < ${t.endsAt}`),
     check(
       "reservation_status_check",
       sql`${t.status} in ('pending', 'confirmed', 'rejected', 'cancelled')`,
     ),
+    // Migration 0055 adds reservation_no_overlap (EXCLUDE USING gist on coproperty_id, area_id and
+    // tstzrange(starts_at, ends_at) WHERE status in pending/confirmed). drizzle-kit cannot express EXCLUDE, so it is not modelled here.
     copropertyIsolation("reservation_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -1135,6 +1208,285 @@ export const wifiCredential = pgTable(
     copropertyIsolation("wifi_credential_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
+
+// M43 Portal del proveedor (docs/specs/modulos/M43-portal-proveedor.md §5). Migration 0092_vendor_portal.sql.
+// Money is always amount_minor (bigint, minor units) plus currency (ISO 4217, default COP). Never numeric.
+
+/**
+ * Global vendor identity (RN-8): a verified account separate from `memberships`. No coproperty_id, because a vendor
+ * is not a member of any coproperty; its permission is per bid. RLS: a vendor reads and writes only its own row.
+ */
+export const vendorAccounts = pgTable(
+  "vendor_accounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    authUserId: text("auth_user_id")
+      .notNull()
+      .unique()
+      .references(() => user.id, { onDelete: "cascade" }),
+    legalName: text("legal_name").notNull(),
+    taxId: text("tax_id"),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    pgPolicy("vendor_accounts_self", {
+      as: "permissive",
+      for: "all",
+      to: "public",
+      using: sql`${t.authUserId} = ${currentUser}`,
+      withCheck: sql`${t.authUserId} = ${currentUser}`,
+    }),
+  ],
+).enableRLS();
+
+/**
+ * Convocatoria por enlace (RN-1, D-4). Only the SHA-256 of the token is stored. The public lookup by token runs with
+ * app.vendor_invitation_token_hash set (transaction-local), the same pattern as membership_invitation (migration 0020).
+ */
+export const vendorInvitations = pgTable(
+  "vendor_invitations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    scopeTitle: text("scope_title").notNull(),
+    closesAt: timestamp("closes_at", { withTimezone: true }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    contactEmail: text("contact_email"),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => user.id),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("vendor_invitation_token_hash_unique").on(t.tokenHash),
+    unique("vendor_invitation_id_coproperty_uq").on(t.id, t.copropertyId),
+    index("vendor_invitation_coproperty_expires_idx").on(t.copropertyId, t.expiresAt),
+    copropertyIsolation("vendor_invitation_tenant_isolation", t.copropertyId),
+    pgPolicy("vendor_invitation_token_lookup", {
+      as: "permissive",
+      for: "select",
+      to: "public",
+      using: sql`${t.tokenHash} = nullif(current_setting('app.vendor_invitation_token_hash', true), '')`,
+    }),
+  ],
+).enableRLS();
+
+/**
+ * Sobre cerrado (RN-2). The sealed payload (AES-256-GCM, vendor-bid-seal.ts) is invisible to every tenant role until a
+ * bid_openings row exists for the bid: the restrictive SELECT policy below hides the whole row before opening. The amount
+ * and the document reference are not stored here at all; they are revealed into bid_openings at countersignature.
+ * Bids are append-only for the app role: no UPDATE or DELETE grant.
+ */
+export const vendorBids = pgTable(
+  "vendor_bids",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    invitationId: uuid("invitation_id").notNull(),
+    vendorAccountId: uuid("vendor_account_id").references(() => vendorAccounts.id, { onDelete: "set null" }),
+    /** AES-256-GCM ciphertext of {amount_minor, currency, document_ref} (procurement/vendor-bid-seal.ts). No clear amount. */
+    sealedPayloadEnc: text("sealed_payload_enc").notNull(),
+    /** Master key version the payload was sealed with (rotation, CISO M3 §2). */
+    keyVersion: integer("key_version").notNull(),
+    /**
+     * HMAC-SHA256 (hex, 64 chars) over the canonical JSON of {amount_minor, bid_id, coproperty_id, currency,
+     * document_ref}, keyed by HKDF of the seal master (vendor-bid-commitment.ts). Checked inside
+     * vendor_open_bid_countersigned (CISO P1a). The app role has no SELECT on this column (migration 0092), so a
+     * countersigner cannot copy it. It reveals nothing without the master key.
+     */
+    bidCommitment: text("bid_commitment").notNull(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }).defaultNow().notNull(),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+  },
+  (t) => [
+    unique("vendor_bids_invitation_unique").on(t.invitationId),
+    unique("vendor_bids_id_coproperty_uq").on(t.id, t.copropertyId),
+    // Per invitation (spec M43 §5): a key is only ever unique within the one link that carries it.
+    unique("vendor_bids_idempotency_unique").on(t.invitationId, t.idempotencyKey),
+    index("vendor_bids_coproperty_invitation_idx").on(t.copropertyId, t.invitationId),
+    check("vendor_bids_key_version_check", sql`${t.keyVersion} >= 1`),
+    check("vendor_bids_sealed_format_check", sql`${t.sealedPayloadEnc} like 'v1:%'`),
+    check("vendor_bids_commitment_format_check", sql`${t.bidCommitment} ~ '^[0-9a-f]{64}$'`),
+    foreignKey({
+      columns: [t.invitationId, t.copropertyId],
+      foreignColumns: [vendorInvitations.id, vendorInvitations.copropertyId],
+      name: "vendor_bids_invitation_same_coproperty_fk",
+    }).onDelete("restrict"),
+    copropertyIsolation("vendor_bids_tenant_isolation", t.copropertyId),
+    // A bid is hidden until it is opened, except to the countersigner whose pending approval proves it (the proof is the
+    // approval row, checked by vendor_bid_countersignable; no app.* setting). See migration 0092 and the M43 spec, RN-4.
+    pgPolicy("vendor_bids_hidden_until_opened", {
+      as: "restrictive",
+      for: "select",
+      to: "public",
+      using: sql`exists (select 1 from "bid_openings" as o where o.bid_id = "vendor_bids"."id") or "vendor_bid_countersignable"("vendor_bids"."coproperty_id", "vendor_bids"."id", (select i."closes_at" from "vendor_invitations" as i where i."id" = "vendor_bids"."invitation_id"))`,
+    }),
+  ],
+).enableRLS();
+
+/**
+ * Apertura en dupla (RN-4, D-3): two distinct consejo roles and two distinct users open one bid. Append-only.
+ */
+export const bidOpenings = pgTable(
+  "bid_openings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    bidId: uuid("bid_id").notNull(),
+    openedByRoleA: text("opened_by_role_a").notNull(),
+    openedByRoleB: text("opened_by_role_b").notNull(),
+    openedByUserIdA: text("opened_by_user_id_a")
+      .notNull()
+      .references(() => user.id),
+    openedByUserIdB: text("opened_by_user_id_b")
+      .notNull()
+      .references(() => user.id),
+    openedAt: timestamp("opened_at", { withTimezone: true }).defaultNow().notNull(),
+    /** Revealed at countersignature, in the same transaction, from the sealed payload. Later reads need no key. */
+    amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
+    currency: char("currency", { length: 3 }).notNull(),
+    documentRef: text("document_ref").notNull(),
+    /**
+     * The commitment verified by vendor_open_bid_countersigned (= vendor_bids.bid_commitment), stored with the opening (CEO
+     * condition 1). The integrity audit recomputes it with the app's key over the values above (vendor-bid-integrity.ts).
+     * gestiaph_app has no SELECT on this column: only the owner reads it.
+     */
+    commitment: text("commitment").notNull(),
+  },
+  (t) => [
+    unique("bid_openings_bid_unique").on(t.bidId),
+    check("bid_openings_commitment_format_check", sql`${t.commitment} ~ '^[0-9a-f]{64}$'`),
+    check("bid_openings_amount_check", sql`${t.amountMinor} >= 0`),
+    check("bid_openings_currency_check", sql`${t.currency} ~ '^[A-Z]{3}$'`),
+    check(
+      "bid_openings_roles_check",
+      sql`${t.openedByRoleA} in ('presidente_consejo', 'secretario_consejo') and ${t.openedByRoleB} in ('presidente_consejo', 'secretario_consejo') and ${t.openedByRoleA} <> ${t.openedByRoleB}`,
+    ),
+    check("bid_openings_users_check", sql`${t.openedByUserIdA} <> ${t.openedByUserIdB}`),
+    foreignKey({
+      columns: [t.bidId, t.copropertyId],
+      foreignColumns: [vendorBids.id, vendorBids.copropertyId],
+      name: "bid_openings_bid_same_coproperty_fk",
+    }).onDelete("restrict"),
+    copropertyIsolation("bid_openings_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * Coproperties with at least one opening (CISO review item 3; migration 0092). The integrity job enumerates through
+ * vendor_bid_integrity_coproperties(), which reads only this table. An AFTER INSERT trigger on bid_openings keeps it.
+ * Ids only. The policy is keyed on current_user (the owner), never on a setting, and the app role has no grant.
+ */
+export const bidOpeningIndex = pgTable(
+  "bid_opening_index",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("bid_opening_index_coproperty_unique").on(t.copropertyId),
+    pgPolicy("bid_opening_index_owner_only", {
+      as: "permissive",
+      for: "all",
+      to: "public",
+      using: sql`current_user = 'gestiaph_owner'`,
+      withCheck: sql`current_user = 'gestiaph_owner'`,
+    }),
+  ],
+).enableRLS();
+
+/**
+ * Persistent record of the daily integrity job's divergences (CISO review item 2; vendor-bid-integrity-job.ts). One row per
+ * divergent opening, ids only. Written by the owner inside the coproperty scope; gestiaph_app has no grant.
+ */
+export const vendorBidIntegrityAlerts = pgTable(
+  "vendor_bid_integrity_alerts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    job: text("job").notNull(),
+    bidId: uuid("bid_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("vendor_bid_integrity_alerts_coproperty_created_idx").on(t.copropertyId, t.createdAt),
+    copropertyIsolation("vendor_bid_integrity_alerts_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * Pending opening approval (spec M43 §6, D-12). The first consejo member (opener A) requests the opening; the other
+ * consejo member, in his own session, countersigns it and the opening is completed in the same transaction. Holds the
+ * requester's user id and role and the request's Idempotency-Key. Expires 24 h after the request. A row is deleted when
+ * it is countersigned or replaced once expired; it is never updated. No amount is stored here: a sealed bid stays
+ * sealed until bid_openings exists.
+ */
+export const bidOpeningApprovals = pgTable(
+  "bid_opening_approvals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    bidId: uuid("bid_id").notNull(),
+    openerUserId: text("opener_user_id")
+      .notNull()
+      .references(() => user.id),
+    openerRole: text("opener_role").notNull(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    requestedAt: timestamp("requested_at", { withTimezone: true }).defaultNow().notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    unique("bid_opening_approvals_bid_unique").on(t.bidId),
+    check(
+      "bid_opening_approvals_role_check",
+      sql`${t.openerRole} in ('presidente_consejo', 'secretario_consejo')`,
+    ),
+    check("bid_opening_approvals_expiry_check", sql`${t.expiresAt} > ${t.requestedAt}`),
+    foreignKey({
+      columns: [t.bidId, t.copropertyId],
+      foreignColumns: [vendorBids.id, vendorBids.copropertyId],
+      name: "bid_opening_approvals_bid_same_coproperty_fk",
+    }).onDelete("restrict"),
+    copropertyIsolation("bid_opening_approvals_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * Key-check value per bid-seal master version (spec M43 §5, CISO M3 §2). One row per version, written at the first boot
+ * that sees the version and compared on every later boot (assertSealKeyring). The value is an HMAC of the master, not
+ * the master: it identifies the key without revealing it. Global (no coproperty_id): the keys are not tenant data.
+ */
+export const vendorBidSealKeys = pgTable(
+  "vendor_bid_seal_keys",
+  {
+    keyVersion: integer("key_version").primaryKey(),
+    keyCheck: text("key_check").notNull(),
+    registeredAt: timestamp("registered_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check("vendor_bid_seal_keys_version_check", sql`${t.keyVersion} >= 1`),
+    check("vendor_bid_seal_keys_check_format", sql`${t.keyCheck} ~ '^[0-9a-f]{32}$'`),
+  ],
+);
 
 // M70 fatia 2b (pre-prod): un NAS por fila, ligado a una copropiedad. La API key de FreeRADIUS se guarda solo como
 // SHA-256 (alta entropía, sin sal necesaria). El secreto RADIUS del NAS debe ser recuperable por el protocolo, así
@@ -1324,6 +1676,62 @@ export const pollBallot = pgTable(
       foreignColumns: [poll.copropertyId, poll.id],
     }).onDelete("cascade"),
     copropertyIsolation("poll_ballot_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M6 Comunicaciones PR 1: avisos sobre el event store (ADR-020). Layers per spec M6 §4 (patrocinio refused until a later PR).
+// Idempotency-Key is unique per coproperty: a replay with the same key returns the stored row (spec M6 §6).
+export const announcement = pgTable(
+  "announcement",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    layer: text("layer").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    audience: jsonb("audience").notNull(),
+    crisisCategory: text("crisis_category"),
+    justification: text("justification"),
+    createdBy: text("created_by").notNull(),
+    publishedAt: timestamp("published_at", { withTimezone: true }).defaultNow().notNull(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    requestFingerprint: text("request_fingerprint").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("announcement_idempotency_unique").on(t.copropertyId, t.idempotencyKey),
+    index("announcement_coproperty_published_idx").on(t.copropertyId, t.publishedAt),
+    check(
+      "announcement_layer_check",
+      sql`${t.layer} in ('informativo', 'urgente', 'crisis', 'asamblea', 'patrocinio')`,
+    ),
+    check("announcement_title_check", sql`char_length(${t.title}) between 1 and 160`),
+    check("announcement_body_check", sql`char_length(${t.body}) between 1 and 4000`),
+    check("announcement_audience_check", sql`jsonb_typeof(${t.audience}) = 'object'`),
+    check(
+      "announcement_crisis_check",
+      sql`(${t.layer} = 'crisis') = (${t.crisisCategory} is not null) and (${t.crisisCategory} is null or ${t.crisisCategory} = 'physical_safety')`,
+    ),
+    check(
+      "announcement_justification_check",
+      sql`${t.layer} <> 'crisis' or char_length(${t.justification}) between 1 and 500`,
+    ),
+    copropertyIsolation("announcement_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Consumer idempotency (spec M6 §5): one row per (consumer, event) once a consumer has handled an event.
+export const processedEvent = pgTable(
+  "processed_event",
+  {
+    consumer: text("consumer").notNull(),
+    eventId: uuid("event_id").notNull(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    processedAt: timestamp("processed_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "processed_event_pk", columns: [t.consumer, t.eventId] }),
+    copropertyIsolation("processed_event_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
 

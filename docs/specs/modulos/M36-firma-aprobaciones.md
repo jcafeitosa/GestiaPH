@@ -83,6 +83,7 @@ Regras de negócio:
 - RN-10: valores em `amount_minor` e `currency_code` (`COP` no contrato `amountCop` atual é legado; migração em M36-1).
 - RN-11: pacote de evidência inclui hash do PDF original, hash do PDF selado, IP, user agent, timestamp e OTP hash. Não inclui OTP em claro.
 - RN-12: M36 consome `fraud.alert.opened.v1` (M53) e abre um fluxo `module_ref` M53 em `BOARD_MAJORITY` (D-11), notifica todos os membros do consejo (M6) e exige ciência registrada. O ato já está retido por M53 desde o pedido (avaliação preventiva, M53 RN-28). Membro com vínculo com o ato é excluído do voto e fica registrado. O quórum e o percentual vêm de `quorum_rule`, configurável pela regra do consejo. Sem quórum no prazo, o fluxo expira e o ato fica retido. M36 emite `governance.approval.completed.v1` e M53 libera ou mantém a retenção. Requisito do Julio, 2026-12-10.
+- RN-13 (consumo único, decisão CEO 2026-12-10): toda aprovação está ligada a `(subject_type, subject_id)` e é consumida exatamente uma vez pelo ato que autoriza, na mesma transação desse ato. Aprovação pendente ou rejeitada, de outro sujeito, de outra copropiedad ou já consumida não autoriza o ato. Ato sem sujeito válido é recusado (`invalid_subject`). O consumo é append-only para o papel da aplicação.
 
 ## 5. Modelo de dados
 
@@ -183,6 +184,7 @@ Especificação de aceite (nenhum existe hoje).
 - T-9 (RN-8, ADR-019): agente chamando voto ou firma recebe 403. Falha se votar.
 - T-10 (G-TENANT): consejo do conjunto A não vê envelope do conjunto B. Falha se vazar.
 - T-11 (RN-12, M53 RN-28): ato retido por M53 desde o pedido abre fluxo M53 com todos os membros do consejo notificados, membro vinculado não vota, `quorum_rule` configurável aplica o quórum, sem quórum o ato segue retido. Falha se algum membro não for notificado ou se o ato for liberado sem `governance.approval.completed.v1`.
+- T-12 (RN-13): consumo único. Testes em `consumption-store.test.ts`: consumo único com `consumedAt`; segundo consumidor recebe `approval_already_consumed`; rollback do ato desfaz o consumo; pendente recusada; sujeito divergente e sujeito vazio recusados; aprovação sem sujeito nunca casa; outra copropiedad não lê nem consome (RLS, probe cross-tenant); corrida entre dois consumidores deixa um vencedor; UPDATE e DELETE negados ao papel da aplicação; CHECK do par sujeito, sujeito imutável após definido e catálogo (RLS forçado, política, UNIQUE) em `consumption-guards.test.ts`, com mutação revertida que remove a UNIQUE. Falha se o consumo aceitar um segundo uso ou um sujeito diferente.
 
 ## 11. Debate e decisões
 

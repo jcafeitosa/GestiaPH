@@ -99,17 +99,30 @@ const PROBES: Probe[] = [
         approvalMode: "auto",
       });
       setParent(scope, "area", co, areaId);
+      // unit_id is a uuid FK to unit since migration 0065, so the unit is seeded as a real row of this coproperty.
+      const [unit] = await tx
+        .insert(units)
+        .values({
+          copropertyId: co,
+          countryCode: "CO",
+          unitCode: `cross-g2-unit-${randomUUID().slice(0, 8)}`,
+          unitType: "apartamento",
+          kindCode: "apartamento",
+        })
+        .returning({ id: units.id });
+      if (!unit) throw new Error("unit insert returned no row");
+      setParent(scope, "res-unit", co, unit.id);
     },
     seedManagementCompany: () => DEV_MC,
     insert: async (tx, co, ctx) => {
-      // The attack carries B's coproperty_id and B's area, so the composite FK passes and only WITH CHECK refuses.
+      // The attack carries B's coproperty_id, B's area and B's unit, so the composite FKs pass and only WITH CHECK refuses.
       const id = `cross-g2-res-${randomUUID()}`;
       const startsAt = new Date(Date.now() + 86_400_000);
       await tx.insert(reservation).values({
         id,
         copropertyId: co,
         areaId: parentOf(ctx.scope, "area", co),
-        unitId: `cross-g2-unit-${randomUUID().slice(0, 8)}`,
+        unitId: parentOf(ctx.scope, "res-unit", co),
         startsAt,
         endsAt: new Date(startsAt.getTime() + 3_600_000),
         guestCount: 2,
