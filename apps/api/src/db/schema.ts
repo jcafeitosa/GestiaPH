@@ -2198,3 +2198,54 @@ export const fraudCouncilConsumption = pgTable(
     copropertyIsolation("fraud_council_consumption_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
+
+// M13 fiscal (DIAN manual provider). Numbering ranges and consumed consecutives are per issuer and per
+// coproperty (RLS). A consecutive is consumed once (unique), and a rejected one stays as "anulada" with
+// the DIAN reason, so a corrected invoice takes the next number (review-findings #531-#534, decision #534).
+export const fiscalNumberingRange = pgTable(
+  "fiscal_numbering_range",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    issuerNit: text("issuer_nit").notNull(),
+    prefix: text("prefix").notNull(),
+    rangeFrom: bigint("range_from", { mode: "bigint" }).notNull(),
+    rangeTo: bigint("range_to", { mode: "bigint" }).notNull(),
+    validUntil: date("valid_until").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("fiscal_numbering_range_unique").on(t.copropertyId, t.issuerNit, t.prefix, t.rangeFrom),
+    check("fiscal_numbering_range_bounds_check", sql`${t.rangeFrom} >= 1 AND ${t.rangeTo} >= ${t.rangeFrom}`),
+    copropertyIsolation("fiscal_numbering_range_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const fiscalEmissionNumber = pgTable(
+  "fiscal_emission_number",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    issuerNit: text("issuer_nit").notNull(),
+    prefix: text("prefix").notNull(),
+    consecutive: bigint("consecutive", { mode: "bigint" }).notNull(),
+    state: text("state").notNull(),
+    cufe: text("cufe"),
+    reason: text("reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    // #532: a prefix and consecutive are consumed once per issuer. #533: the key includes coproperty_id.
+    unique("fiscal_emission_number_unique").on(t.copropertyId, t.issuerNit, t.prefix, t.consecutive),
+    check("fiscal_emission_number_state_check", sql`${t.state} in ('registrada','anulada')`),
+    check(
+      "fiscal_emission_number_reason_check",
+      sql`(${t.state} = 'anulada') = (${t.reason} is not null)`,
+    ),
+    copropertyIsolation("fiscal_emission_number_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();

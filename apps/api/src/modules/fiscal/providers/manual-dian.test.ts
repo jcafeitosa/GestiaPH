@@ -10,6 +10,7 @@ import {
   buildPreInvoice,
   canMarkBilled,
   manualDianProvider,
+  numberKey,
   taxMinorOf,
   validateEmissionRecord,
 } from "./manual-dian.ts";
@@ -211,5 +212,18 @@ describe("canMarkBilled (RN-5, RN-6, habilitation)", () => {
 
   test("never billed without an operator record", () => {
     expect(canMarkBilled({ fiscalFlagOn: true, habilitated: true, record: null })).toBe(false);
+  });
+});
+
+describe("no reuse of a consumed consecutive (#532)", () => {
+  test("a consumed prefix and consecutive is refused by register", () => {
+      const pre = manualDianProvider.prepare(input);
+    const consumed = new Set([numberKey(goodRecord.prefix, goodRecord.consecutive)]);
+    expect(() => manualDianProvider.register(pre, goodRecord, range, consumed)).toThrow(FiscalProviderError);
+  });
+
+  test("a fresh consecutive inside the range is accepted", () => {
+    const pre = manualDianProvider.prepare(input);
+    expect(manualDianProvider.register(pre, goodRecord, range, new Set()).consecutive).toBe(goodRecord.consecutive);
   });
 });

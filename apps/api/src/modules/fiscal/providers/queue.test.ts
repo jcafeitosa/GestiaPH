@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { FiscalProviderError, type EmissionRecord } from "./provider.ts";
 import { buildPreInvoice } from "./manual-dian.ts";
-import { transitionQueueItem, type QueueItem } from "./queue.ts";
+import { applyQueueEvent, transitionQueueItem, type QueueItem } from "./queue.ts";
 
 const pre = buildPreInvoice({
   documentType: "factura",
@@ -37,6 +37,7 @@ function newItem(): QueueItem {
     tenantId: "copropiedad-A",
     issuerNit: "900123456",
     state: "a_emitir",
+    anuladas: [],
     preInvoice: pre,
     record: null,
     reason: null,
@@ -147,5 +148,33 @@ describe("credit and debit notes follow the same manual flow", () => {
     const item: QueueItem = { ...newItem(), id: "q-note", preInvoice: note };
     const registered = transitionQueueItem(item, { type: "register", record: { ...record, consecutive: "13" } });
     expect(transitionQueueItem(registered, { type: "bill", ...ready }).state).toBe("faturada");
+  });
+});
+
+describe("tenant isolation of the queue (#533)", () => {
+  test("applyQueueEvent refuses an event from another coproperty", () => {
+    expect(() => applyQueueEvent(newItem(), { type: "cancel" }, "copropiedad-B")).toThrow(FiscalProviderError);
+  });
+
+  test("applyQueueEvent applies the event for the owning coproperty", () => {
+    expect(applyQueueEvent(newItem(), { type: "cancel" }, "copropiedad-A").state).toBe("cancelada");
+  });
+
+  test("applyQueueEvent refuses an empty tenant", () => {
+    expect(() => applyQueueEvent(newItem(), { type: "cancel" }, " ")).toThrow(FiscalProviderError);
+  });
+});
+
+describe("a rejected number is kept as anulada, never reused (#534)", () => {
+  test("reject records the DIAN reason on the consumed consecutive", () => {
+    const registered = transitionQueueItem(newItem(), { type: "register", record });
+    const back = transitionQueueItem(registered, { type: "reject", reason: "Número duplicado" });
+    expect(back.anuladas).toEqual([{ prefix: record.prefix, consecutive: record.consecutive, reason: "Número duplicado" }]);
+  });
+
+  test("a reject from a_emitir voids nothing", () => {
+    const contingency = transitionQueueItem(newItem(), { type: "contingency", reason: "Caída del portal DIAN" });
+    const back = transitionQueueItem(contingency, { type: "reject", reason: "x" });
+    expect(back.anuladas).toEqual([]);
   });
 });
