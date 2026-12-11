@@ -101,24 +101,43 @@ describe.skipIf(!enabled)("M61 public pilot lead (Postgres)", () => {
     expect(await countLeads(`rl5.${RUN}@admin.test`)).toBe(0);
   });
 
-  test("the intake path cannot write without the handler's marker or with other values", async () => {
-    const attempt = (mutate: string) =>
+  test("a direct INSERT as the request role is refused: only the definer function writes the intake", async () => {
+    const direct = (email: string, owner: string | null, stage: string) =>
       db.transaction(async (tx) => {
         await tx.execute(sql`SET LOCAL ROLE gestiaph_app`);
-        if (mutate === "assigned") {
-          await tx.execute(sql`select set_config('app.platform_intake', 'pilot_form', true)`);
-          await tx.execute(sql`insert into platform_lead (company_name, contact_name, contact_email, source, stage, owner_id, country_code)
-            values ('Empresa X', 'Ana', ${`x1.${RUN}@a.test`}, 'pilot_form', 'new', ${salesId}, 'CO')`);
-        } else if (mutate === "won") {
-          await tx.execute(sql`select set_config('app.platform_intake', 'pilot_form', true)`);
-          await tx.execute(sql`insert into platform_lead (company_name, contact_name, contact_email, source, stage, owner_id, country_code)
-            values ('Empresa X', 'Ana', ${`x2.${RUN}@a.test`}, 'pilot_form', 'won', null, 'CO')`);
-        } else {
-          await tx.execute(sql`insert into platform_lead (company_name, contact_name, contact_email, source, stage, owner_id, country_code)
-            values ('Empresa X', 'Ana', ${`x3.${RUN}@a.test`}, 'pilot_form', 'new', null, 'CO')`);
-        }
+        await tx.execute(sql`insert into platform_lead (company_name, contact_name, contact_email, source, stage, owner_id, country_code)
+          values ('Empresa X', 'Ana', ${email}, 'pilot_form', ${stage}, ${owner}, 'CO')`);
       });
-    for (const m of ["assigned", "won", "nomarker"]) await expect(attempt(m)).rejects.toThrow();
+    await expect(direct(`d1.${RUN}@a.test`, null, "new")).rejects.toThrow();
+    await expect(direct(`d2.${RUN}@a.test`, salesId, "new")).rejects.toThrow();
+    await expect(direct(`d3.${RUN}@a.test`, null, "won")).rejects.toThrow();
+  });
+
+  test("the request role cannot insert consent rows or touch the rate counter directly", async () => {
+    await expect(
+      db.transaction(async (tx) => {
+        await tx.execute(sql`SET LOCAL ROLE gestiaph_app`);
+        await tx.execute(sql`insert into platform_intake_rate (bucket, window_start, hits) values (${`direct.${RUN}`}, now(), 1)`);
+      }),
+    ).rejects.toThrow();
+    await expect(
+      db.transaction(async (tx) => {
+        await tx.execute(sql`SET LOCAL ROLE gestiaph_app`);
+        await tx.execute(sql`insert into platform_lead_consent (lead_id, consent_text, consent_version, coproperty_count, ip_hash)
+          values (${crypto.randomUUID()}, 'texto de prueba suficiente', 'v1', 1, 'x')`);
+      }),
+    ).rejects.toThrow();
+  });
+
+  test("the definer function is the only writer and it is not callable by PUBLIC", async () => {
+    const rows = await db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL ROLE gestiaph_app`);
+      return tx.execute(sql`select has_function_privilege('gestiaph_app', 'platform_pilot_lead_submit(text,text,text,integer,text,text,text,integer,integer)', 'EXECUTE') as ok,
+        has_function_privilege('public', 'platform_pilot_lead_submit(text,text,text,integer,text,text,text,integer,integer)', 'EXECUTE') as pub`);
+    });
+    const [r] = rows as unknown as { ok: boolean; pub: boolean }[];
+    expect(r?.ok).toBe(true);
+    expect(r?.pub).toBe(false);
   });
 
   test("the consent trail is append-only", async () => {

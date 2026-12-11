@@ -70,34 +70,13 @@ export function ipBucket(request: Request): string {
   return createHash("sha256").update(`pilot-lead:${env.BETTER_AUTH_SECRET}:${ip}`).digest("hex");
 }
 
-/** Counts one hit in the current window and returns the hits so far. Runs in its own transaction so refusals count. */
-async function countHit(bucket: string): Promise<number> {
-  return db.transaction(async (tx) => {
-    await tx.execute(sql`select set_config('app.platform_intake', 'pilot_form', true)`);
-    await tx.execute(sql`SET LOCAL ROLE gestiaph_app`);
-    const rows = await tx.execute(sql`
-      insert into platform_intake_rate (bucket, window_start, hits) values (${bucket}, now(), 1)
-      on conflict (bucket) do update set
-        hits = case when platform_intake_rate.window_start < now() - make_interval(secs => ${PILOT_RATE_WINDOW_SECONDS})
-                    then 1 else platform_intake_rate.hits + 1 end,
-        window_start = case when platform_intake_rate.window_start < now() - make_interval(secs => ${PILOT_RATE_WINDOW_SECONDS})
-                    then now() else platform_intake_rate.window_start end
-      returning hits
-    `);
-    return Number((rows as unknown as { hits: number }[])[0]?.hits ?? 0);
-  });
-}
-
-/** POST /v1/public/pilot-leads. Public. 202 when accepted (also for duplicates and honeypot hits). */
+/**
+ * POST /v1/public/pilot-leads. Public. 202 when accepted (also for duplicates and honeypot hits).
+ * All writes go through platform_pilot_lead_submit (SECURITY DEFINER, owner). The request role only has EXECUTE on it,
+ * so no session marker is needed and a direct INSERT as gestiaph_app is refused by the table policies.
+ */
 export async function handlePilotLead(request: Request): Promise<Response> {
   const bucket = ipBucket(request);
-  const hits = await countHit(bucket);
-  if (hits > PILOT_RATE_MAX) {
-    return err("rate_limited", "Demasiadas solicitudes. Inténtalo más tarde.", 429, {
-      "retry-after": String(PILOT_RATE_WINDOW_SECONDS),
-    });
-  }
-
   let raw: unknown;
   try {
     raw = await request.json();
@@ -108,22 +87,21 @@ export async function handlePilotLead(request: Request): Promise<Response> {
   if (input instanceof Response) return input;
   if (input.honeypot) return Response.json({ accepted: true }, { status: 202 });
 
-  await db.transaction(async (tx) => {
-    await tx.execute(sql`select set_config('app.platform_intake', 'pilot_form', true)`);
+  const outcome = await db.transaction(async (tx) => {
     await tx.execute(sql`SET LOCAL ROLE gestiaph_app`);
     const rows = await tx.execute(sql`
-      insert into platform_lead (company_name, contact_name, contact_email, source, stage, owner_id, country_code)
-      values (${input.company}, ${input.name}, ${input.email}, 'pilot_form', 'new', null, 'CO')
-      on conflict (contact_email, company_name) do nothing
-      returning id
+      select platform_pilot_lead_submit(
+        ${input.name}, ${input.email}, ${input.company}, ${input.coproperty_count},
+        ${input.consent_text}, ${input.consent_version}, ${bucket}, ${PILOT_RATE_MAX}, ${PILOT_RATE_WINDOW_SECONDS}
+      ) as outcome
     `);
-    const lead = (rows as unknown as { id: string }[])[0];
-    if (!lead) return;
-    await tx.execute(sql`
-      insert into platform_lead_consent (lead_id, consent_text, consent_version, coproperty_count, ip_hash)
-      values (${lead.id}, ${input.consent_text}, ${input.consent_version}, ${input.coproperty_count}, ${bucket})
-    `);
+    return (rows as unknown as { outcome: string }[])[0]?.outcome;
   });
+  if (outcome === "rate_limited") {
+    return err("rate_limited", "Demasiadas solicitudes. Inténtalo más tarde.", 429, {
+      "retry-after": String(PILOT_RATE_WINDOW_SECONDS),
+    });
+  }
   return Response.json({ accepted: true }, { status: 202 });
 }
 
