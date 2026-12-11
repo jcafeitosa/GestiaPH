@@ -42,3 +42,8 @@ Limitação de ambiente: o wrapper só funciona onde o `omp` (ou o `codex`) est�
 - Antes de chamar um modelo, o worker ou especialista roda `scripts/ai/route.sh <papel> <prompt-file|->`. Nunca chama `omp` nem `codex` direto.
 - Só usa o subagente Claude quando o roteador sai com código 75 (nenhum provedor abaixo da margem) ou quando todas as lanes falham (código 1).
 - O prompt entra por arquivo ou stdin. Credenciais ficam nos logins das ferramentas, nunca no repositório.
+
+### Plugin Codex no projeto
+
+- O plugin `codex@openai-codex` está habilitado em `.claude/settings.json`. Os comandos `/codex:review` e `/codex:rescue` valem como revisão e delegação dentro do Claude Code, e usam o mesmo `codex` CLI das lanes `cli-*` do roteador.
+- Nas tarefas automáticas, a chamada passa por `scripts/ai/route.sh`, e não pelos comandos do plugin.
