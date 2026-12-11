@@ -4,11 +4,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:tes
 import { randomBytes, randomUUID } from "node:crypto";
 import { Role } from "../../auth/roles.ts";
 import { db } from "../../db/client.ts";
-import { coproperties, managementCompanies, user, wifiEventCredential, wifiNasDevice } from "../../db/schema.ts";
+import { user, wifiEventCredential, wifiNasDevice } from "../../db/schema.ts";
 import type { OutboxEvent } from "../../events/outbox-relay.ts";
 import { createApp } from "../../app.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA, DEV_USER_ZETA } from "../../tenant/dev-store.ts";
-import { ownerTx } from "../../tenant/owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { onReservationCancelled, onReservationConfirmed } from "./event-handlers.ts";
 import { listBookerEventCredentials, regenerateEventPassword } from "./event-service.ts";
@@ -71,14 +71,11 @@ describe.skipIf(!DB_TESTS)("event wifi credentials (Postgres, FORCE RLS)", () =>
 
   beforeAll(async () => {
     process.env.RADIUS_NAS_SECRET_KEY = KEY_B64;
-    await db.insert(managementCompanies).values({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." }).onConflictDoNothing();
-    await db
-      .insert(coproperties)
-      .values([
+    await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." });
+    await ownerInsertCoproperties([
         { id: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
         { id: DEV_COPROPERTY_B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
-      ])
-      .onConflictDoNothing();
+    ]);
     await db
       .insert(user)
       .values({ id: DEV_USER_ALPHA, name: "Residente Dev", email: "wifi-test-alpha@example.test", createdAt: new Date() })

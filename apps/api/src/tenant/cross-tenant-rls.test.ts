@@ -415,6 +415,7 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
   walkie_channel: "not seeded here. Referenced by livekit/walkie-channels.test.ts, not verified here.",
   wifi_credential: "not seeded here and no test file references it: no A→B coverage at all.",
   wifi_nas_device: "added by #189 (M70 slice 2b): not seeded here yet, no A→B probe; QA follow-up.",
+  wifi_event_credential: "M70 event credentials (PR #284): seeded per test in modules/wifi/event-credentials.test.ts under FORCE RLS; no A→B generic seed yet, QA follow-up.",
   work_task: "not seeded here. Referenced by modules/operations/tenant-isolation.test.ts, not verified here.",
 };
 
