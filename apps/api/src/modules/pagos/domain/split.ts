@@ -57,11 +57,13 @@ export function planSplit(input: SplitInput): SplitPlan {
   }
   assertBps(input.platformCommissionBps, "platformCommissionBps");
   if (input.beneficiaries.length === 0) throw new PaymentRuleError("at least one beneficiary is required");
+  // Ids are normalized once, so " a" and "a" cannot both pass the duplicate check and then collide in the allocation.
+  const beneficiaries = input.beneficiaries.map((b) => ({ ...b, id: b.id.trim() }));
 
   const seen = new Set<string>();
   let shareTotal = 0;
-  for (const b of input.beneficiaries) {
-    if (b.id.trim().length === 0) throw new PaymentRuleError("beneficiary id is required");
+  for (const b of beneficiaries) {
+    if (b.id.length === 0) throw new PaymentRuleError("beneficiary id is required");
     if (seen.has(b.id)) throw new PaymentRuleError(`duplicate beneficiary: ${b.id}`);
     seen.add(b.id);
     assertBps(b.shareBps, `shareBps for ${b.id}`);
@@ -76,7 +78,7 @@ export function planSplit(input: SplitInput): SplitPlan {
     throw new PaymentRuleError("distributable amount must be positive after fee and commission");
   }
 
-  const allocations: SplitAllocation[] = input.beneficiaries.map((b) => ({
+  const allocations: SplitAllocation[] = beneficiaries.map((b) => ({
     id: b.id,
     amountCents: (distributableCents * BigInt(b.shareBps)) / BPS_TOTAL,
   }));
@@ -85,7 +87,7 @@ export function planSplit(input: SplitInput): SplitPlan {
   const assigned = allocations.reduce((sum, a) => sum + a.amountCents, 0n);
   const remainder = distributableCents - assigned;
   if (remainder > 0n) {
-    const largest = [...input.beneficiaries].sort((a, b) =>
+    const largest = [...beneficiaries].sort((a, b) =>
       b.shareBps !== a.shareBps ? b.shareBps - a.shareBps : a.id < b.id ? -1 : 1,
     )[0];
     const target = allocations.find((a) => a.id === largest?.id);

@@ -628,8 +628,7 @@ export function createApp() {
       handleWompiMerchantConfig(wompiConfig),
     )
     .post("/v1/payments/wompi/checkout-signature", async ({ request }) =>
-      handleWompiCheckoutSignature(request, wompiConfig),
-    )
+      runInRequestTx(() => handleWompiCheckoutSignature(request, wompiConfig)))
     .get("/v1/push/vapid-public-key", async ({ request }) => runInRequestTx(() => handleVapidPublicKey(request)))
     .post("/v1/push/subscriptions", async ({ request }) => runInRequestTx(() => handleSubscribePush(request)))
     .delete("/v1/push/subscriptions", async ({ request }) => runInRequestTx(() => handleUnsubscribePush(request)))
