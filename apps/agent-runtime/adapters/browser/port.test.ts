@@ -5,8 +5,11 @@ import {
   type BrowserPort,
   type PageSnapshot,
   type TabId,
+  type UrlPolicy,
   UnknownTabError,
 } from "./port";
+
+const EXAMPLE_POLICY: UrlPolicy = { allowedHosts: ["example.com"] };
 
 interface FakeTab {
   url: string;
@@ -25,6 +28,8 @@ class FakeBrowserPort implements BrowserPort {
   private nextId = 1;
   closed = false;
 
+  constructor(private readonly policy: UrlPolicy = EXAMPLE_POLICY) {}
+
   async openTab(url?: string): Promise<TabId> {
     const tabId = `tab-${this.nextId++}`;
     this.tabs.set(tabId, { url: "about:blank", title: "", text: "", inputs: {} });
@@ -34,7 +39,7 @@ class FakeBrowserPort implements BrowserPort {
 
   async navigate(tabId: TabId, url: string): Promise<void> {
     const tab = this.require(tabId);
-    assertAllowedUrl(url);
+    assertAllowedUrl(url, this.policy);
     tab.url = new URL(url).toString();
     tab.title = `Title of ${tab.url}`;
     tab.text = `Body of ${tab.url}`;
@@ -181,11 +186,21 @@ describe("BrowserPort contract", () => {
 });
 
 describe("assertAllowedUrl", () => {
-  test.each(["https://example.com", "http://localhost:3000/path?q=1"])("accepts %s", (url) => {
-    expect(assertAllowedUrl(url).href).toBe(new URL(url).href);
+  test.each(["https://example.com", "https://www.example.com/a?q=1"])("accepts allow-listed %s", (url) => {
+    expect(assertAllowedUrl(url, EXAMPLE_POLICY).href).toBe(new URL(url).href);
+  });
+
+  test("rejects every host when the policy is empty", () => {
+    expect(() => assertAllowedUrl("https://example.com")).toThrow(DisallowedUrlError);
   });
 
   test.each([
+    "https://evil.com",
+    "https://example.com.evil.com",
+    "http://localhost:3000/path?q=1",
+    "http://127.0.0.1/",
+    "http://169.254.169.254/latest/meta-data/",
+    "https://user:secret@example.com",
     "file:///etc/passwd",
     "javascript:alert(1)",
     "data:text/html,<script>1</script>",
@@ -194,6 +209,6 @@ describe("assertAllowedUrl", () => {
     "",
     "not a url",
   ])("rejects %s", (url) => {
-    expect(() => assertAllowedUrl(url)).toThrow(DisallowedUrlError);
+    expect(() => assertAllowedUrl(url, EXAMPLE_POLICY)).toThrow(DisallowedUrlError);
   });
 });
