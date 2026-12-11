@@ -16,7 +16,7 @@ import {
 import { withTenantContext } from "../../tenant/rls.ts";
 import { ownerTx } from "../../tenant/owner-write.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { resetOperationsFixtures } from "./store.ts";
+import { resetOperationsFixtures, SEED_UNITS } from "./store.ts";
 import { openWalkInDocumentNumber, registerWalkIn } from "./porteria-store.ts";
 
 const CANARY_TOKENS = ["ZZ+CANARY", "CANARY-MINUTIAE-7F3A-9C1E", "CANARY-BIRTH", "CANARY-PHOTO"];
@@ -51,11 +51,7 @@ describe("canary: nothing personal beyond the agreed fields reaches the database
   });
 
   test("a pre-authorization row and its event hold no document column at all", async () => {
-    const unit = await db.execute<{ id: string }>(
-      sql`select id from unit where coproperty_id = ${DEV_COPROPERTY_A} limit 1`,
-    );
-    const unitId = unit[0]?.id;
-    expect(unitId).toBeTruthy();
+    const unitId = SEED_UNITS["1204"];
     const res = await app.handle(
       new Request("http://localhost/v1/porteria/visits", {
         method: "POST",
@@ -104,11 +100,14 @@ describe("canary: nothing personal beyond the agreed fields reaches the database
     const other = await registerWalkIn(ctx, { visitorName: "Otra", documentType: "CC", documentNumber: "1234567", clientEventId: null });
     // Owner-level copy. The append-only guard is bypassed only for this test, inside its own transaction.
     await ownerTx(DEV_COPROPERTY_A, async (tx) => {
-      await tx.execute(sql`set local session_replication_role = replica`);
+      // The owner cannot set session_replication_role (CI runs the owner as a non-superuser), so the guard is disabled
+      // for this transaction only; DDL is transactional, and it is enabled again before the commit.
+      await tx.execute(sql`alter table visitor_log disable trigger visitor_log_guard`);
       await tx.execute(sql`
         update visitor_log set document_number_enc = (select document_number_enc from visitor_log where id = ${row.id})
         where id = ${other.row.id}
       `);
+      await tx.execute(sql`alter table visitor_log enable trigger visitor_log_guard`);
     });
     await expect(openWalkInDocumentNumber(ctx, other.row.id)).rejects.toThrow(/authentication failed/);
   });

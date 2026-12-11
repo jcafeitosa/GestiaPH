@@ -42,7 +42,7 @@ function restoreTree(dir, snapshot) {
 const before = readTree(migrationsDir);
 const run = spawnSync("bunx", ["drizzle-kit", "generate", "--name", "drift_check"], {
   cwd: apiDir,
-  env: { ...process.env, DATABASE_URL: "postgres://check:check@localhost:5432/check" },
+  env: { ...process.env, MIGRATE_DATABASE_URL: "postgres://check:check@localhost:5432/check" },
   encoding: "utf8",
 });
 const after = readTree(migrationsDir);
@@ -52,9 +52,12 @@ for (const p of new Set([...before.keys(), ...after.keys()])) {
 }
 restoreTree(migrationsDir, before);
 
-if (run.status !== 0) {
-  console.error(run.stdout, run.stderr);
-  console.error("drizzle-kit generate failed");
+// drizzle-kit can crash inside an interactive prompt (for example a policy rename) and still exit 0 when stdin is
+// closed. A crash is a failed check, not a clean tree, so the output is scanned for an error as well as the status.
+const output = `${run.stdout ?? ""}\n${run.stderr ?? ""}`;
+if (run.status !== 0 || /(^|\n)\s*\w*Error[:\s]|\n\s+at .+\(.+:\d+:\d+\)/.test(output)) {
+  console.error(output);
+  console.error("drizzle-kit generate failed or crashed");
   process.exit(1);
 }
 if (drifted.length > 0) {

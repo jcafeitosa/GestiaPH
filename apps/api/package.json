@@ -9,9 +9,13 @@
     "test": "bun test",
     "seed": "bun src/db/seed.ts",
     "db:migrate": "bun src/db/migrate.ts",
-    "db:check-snapshots": "DATABASE_URL=postgres://check:check@localhost:5432/check drizzle-kit check",
+    "db:check-snapshots": "MIGRATE_DATABASE_URL=postgres://check:check@localhost:5432/check drizzle-kit check",
+    "vendor:bid-integrity": "bun src/modules/procurement/vendor-bid-integrity.ts",
+    "db:check-queue": "bun scripts/check-migration-queue.ts",
     "lint": "biome lint ./src",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "openapi:generate": "NODE_ENV=test bun --preload ./test/preload.ts src/openapi/cli.ts",
+    "openapi:check": "NODE_ENV=test bun --preload ./test/preload.ts src/openapi/cli.ts --check"
   },
   "dependencies": {
     "@elysiajs/cors": "^1.4.3",
@@ -22,7 +26,8 @@
     "elysia": "^1.4.32",
     "livekit-server-sdk": "2.20.2",
     "nodemailer": "^10.6.5",
-    "web-push": "4.0.0"
+    "web-push": "4.0.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

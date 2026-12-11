@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Building2, ChevronRight, ChevronsUpDown, Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
+import { Building2, ChevronRight, ChevronsUpDown } from "lucide-react";
 import { motion } from "motion/react";
 import { useMemo } from "react";
 import { Link, Navigate, NavLink, useLocation } from "react-router-dom";
@@ -11,11 +11,10 @@ import { switchCoproperty } from "@/auth/switch-coproperty";
 import { DevSessionPanel } from "@/components/DevSessionPanel";
 import { breadcrumbFor, routeAccess, visibleGroups } from "@/components/app/nav";
 import { StateMessage } from "@/components/app/StateMessage";
+import { ThemeToggle } from "@/components/app/ThemeToggle";
 import { cn } from "@/lib/utils";
-import { useTheme, type ThemeChoice } from "@/lib/theme";
 import { esCO } from "@/locales/es-CO";
 import { porteriaEs } from "@/locales/es-CO/porteria";
-import { Button } from "@/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,12 +37,9 @@ import {
   SidebarTrigger,
 } from "@/ui/sidebar";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/ui/collapsible";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/ui/tooltip";
 import { Skeleton } from "@/ui/skeleton";
 
 const PORTERIA_ENTRY_PATH = "/porteria/entrada";
-
-const themeIcon: Record<ThemeChoice, LucideIcon> = { light: Sun, dark: Moon, system: Monitor };
 
 /** Application frame: navigation sidebar, topbar with breadcrumb and theme, and the routed content. */
 export function AppShell({ children }: { children: ReactNode }) {
@@ -251,33 +247,5 @@ function Topbar() {
       )}
       <ThemeToggle />
     </header>
-  );
-}
-
-/** Single icon button: shows the current mode and cycles light, dark, system on each click. */
-const nextTheme: Record<ThemeChoice, ThemeChoice> = { light: "dark", dark: "system", system: "light" };
-
-function ThemeToggle() {
-  const { choice, setChoice } = useTheme();
-  const CurrentIcon = themeIcon[choice];
-  const label = `${esCO.theme.label}: ${esCO.theme[choice]}`;
-
-  return (
-    <TooltipProvider delayDuration={300}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={label}
-            onClick={() => setChoice(nextTheme[choice])}
-            className="size-11 shrink-0 md:size-8"
-          >
-            <CurrentIcon aria-hidden="true" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{label}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
   );
 }

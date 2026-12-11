@@ -5,7 +5,10 @@ x-api-build: &api-build
   context: .
   dockerfile: apps/api/Dockerfile
 
-x-database-url: &database-url ${DATABASE_URL:-postgres://gestiaph_owner:${POSTGRES_OWNER_PASSWORD:?set POSTGRES_OWNER_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
+# Migrations run as the table owner (DDL). The API never reads this value.
+x-migrate-database-url: &migrate-database-url ${MIGRATE_DATABASE_URL:-postgres://gestiaph_owner:${POSTGRES_OWNER_PASSWORD:?set POSTGRES_OWNER_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
+# Runtime API: the login role gestiaph_api (NOINHERIT, no path to the table owner, P0 G-TENANT).
+x-api-database-url: &api-database-url ${DATABASE_URL:-postgres://gestiaph_api:${POSTGRES_API_PASSWORD:?set POSTGRES_API_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
 
 services:
   db:
@@ -15,6 +18,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-gestiaph}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       POSTGRES_OWNER_PASSWORD: ${POSTGRES_OWNER_PASSWORD:?set POSTGRES_OWNER_PASSWORD}
+      POSTGRES_API_PASSWORD: ${POSTGRES_API_PASSWORD:?set POSTGRES_API_PASSWORD}
+      POSTGRES_RELAY_PASSWORD: ${POSTGRES_RELAY_PASSWORD:-}
     volumes:
       - db-data:/var/lib/postgresql
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
@@ -70,7 +75,7 @@ services:
     command: ["bun", "run", "db:migrate"]
     environment:
       APP_ENV: ${APP_ENV:?set APP_ENV (development|production) in .env}
-      DATABASE_URL: *database-url
+      MIGRATE_DATABASE_URL: *migrate-database-url
     depends_on:
       db:
         condition: service_healthy
@@ -79,10 +84,11 @@ services:
 
   api:
     build: *api-build
+    stop_grace_period: 30s
     environment:
       PORT: "3000"
       APP_ENV: ${APP_ENV:?set APP_ENV (development|production) in .env}
-      DATABASE_URL: *database-url
+      DATABASE_URL: *api-database-url
       MQTT_BROKER: ${MQTT_BROKER:-}
       GESTIAPH_VERSION: ${GESTIAPH_VERSION:-0.2.1}
       GESTIAPH_E0_DEV_AUTH: ${GESTIAPH_E0_DEV_AUTH:-0}
@@ -90,6 +96,7 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:${WEB_PORT:-8080}}
       PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://localhost:4321}
+      MARKETING_ORIGIN: ${MARKETING_ORIGIN:-http://localhost:4321}
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:${WEB_PORT:-8080}}
       API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:${API_PORT:-3000}}
       GMAIL_USER: ${GMAIL_USER:-}
@@ -98,6 +105,9 @@ services:
       LIVEKIT_URL: ${LIVEKIT_URL:-}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      # Identity-document encryption keys (base64, 32 bytes, distinct). The API refuses to boot in production without them.
+      PORTERIA_DOC_MASTER_KEY: ${PORTERIA_DOC_MASTER_KEY:-}
+      WORKER_DOC_MASTER_KEY: ${WORKER_DOC_MASTER_KEY:-}
       WOMPI_ENV: ${WOMPI_ENV:?set WOMPI_ENV to sandbox or production}
       WOMPI_PUBLIC_KEY: ${WOMPI_PUBLIC_KEY:-}
       WOMPI_PRIVATE_KEY: ${WOMPI_PRIVATE_KEY:-}
@@ -182,6 +192,72 @@ services:
       - "127.0.0.1:50000-50100:50000-50100/udp"  # RTC media (local dev range)
     networks: [app]
 
+  # Edge stack for local dev (ADR-031, M71 P4). Only with `--profile edge`, so default up, CI and build are unchanged.
+  edge-mqtt:
+    profiles: ["edge"]
+    image: eclipse-mosquitto:2
+    volumes:
+      - ./infra/edge/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    networks: [edge]
+
+  edge-mediamtx:
+    # Pinned to the latest release seen on GitHub (v1.21.3, 2026-10-27 snapshot). [VERIFICAR] before merge.
+    profiles: ["edge"]
+    image: bluenviron/mediamtx:1.21.3
+    volumes:
+      - ./infra/edge/mediamtx.yml:/mediamtx.yml:ro
+    ports:
+      - "127.0.0.1:8889:8889"
+      - "127.0.0.1:8189:8189/udp"
+    networks: [edge]
+
+  edge-camera-sim:
+    # Fake RTSP camera: test pattern with a sine tone, published to edge-mediamtx as path "fake". [VERIFICAR] tag.
+    profiles: ["edge"]
+    image: jrottenberg/ffmpeg:6.1-ubuntu
+    entrypoint: ["ffmpeg"]
+    command:
+      - -re
+      - -f
+      - lavfi
+      - -i
+      - testsrc=size=640x480:rate=5
+      - -f
+      - lavfi
+      - -i
+      - sine=frequency=440
+      - -c:v
+      - libx264
+      - -preset
+      - ultrafast
+      - -tune
+      - zerolatency
+      - -c:a
+      - aac
+      - -f
+      - rtsp
+      - -rtsp_transport
+      - tcp
+      - rtsp://edge-mediamtx:8554/fake
+    depends_on:
+      - edge-mediamtx
+    networks: [edge]
+
+  edge-frigate:
+    # Frigate NVR, pinned to the latest release seen on GitHub (v0.18.3, 2026-11-25 snapshot). [VERIFICAR] before merge.
+    profiles: ["edge"]
+    image: ghcr.io/blakeblackshear/frigate:0.18.3
+    shm_size: "256mb"
+    volumes:
+      - ./infra/edge/frigate.yml:/config/config.yml:ro
+    ports:
+      - "127.0.0.1:5000:5000"
+    depends_on:
+      - edge-mqtt
+      - edge-mediamtx
+      - edge-camera-sim
+    networks: [edge]
+
   web:
     build:
       context: .
@@ -205,6 +281,10 @@ services:
       args:
         PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://localhost:4321}
         PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:8080}
+        PUBLIC_API_URL: ${PUBLIC_API_URL:-}
+        PUBLIC_ENVIRONMENT: ${PUBLIC_ENVIRONMENT:-development}
+        PUBLIC_ANALYTICS_URL: ${PUBLIC_ANALYTICS_URL:-}
+        PUBLIC_ANALYTICS_WEBSITE_ID: ${PUBLIC_ANALYTICS_WEBSITE_ID:-}
     ports:
       - "127.0.0.1:${SITE_PORT:-4321}:80"
     healthcheck:
@@ -222,4 +302,6 @@ volumes:
 
 networks:
   app:
+    driver: bridge
+  edge:
     driver: bridge

@@ -96,7 +96,7 @@ describe("handleWompiWebhook persistence (store)", () => {
     });
     const res = await handleWompiWebhook(tampered, config, store);
     expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: "invalid_checksum" });
+    expect(await res.json()).toMatchObject({ error: "invalid_checksum", message: expect.any(String) });
     expect(store.records).toHaveLength(0);
   });
 
@@ -104,7 +104,7 @@ describe("handleWompiWebhook persistence (store)", () => {
     const store = memoryStore(new Error("connection lost"));
     const res = await handleWompiWebhook(signedRequest("tx-down-1").req, config, store);
     expect(res.status).toBe(500);
-    expect(await res.json()).toEqual({ error: "persist_failed" });
+    expect(await res.json()).toMatchObject({ error: "persist_failed", message: expect.any(String) });
   });
 });
 

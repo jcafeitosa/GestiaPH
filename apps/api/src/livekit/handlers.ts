@@ -10,6 +10,11 @@ import { loadLiveKitConfig } from "./config.ts";
 import { buildRoomName, grantFor, isRoomKind, type RoomKind } from "./rooms.ts";
 import { mintJoinToken, MAX_TOKEN_TTL_SECONDS } from "./tokens.ts";
 import { walkieChannels } from "../db/schema.ts";
+import { assemblyExists, decideAssemblyAdmission, hasAnyActiveUnitMembership } from "./assembly-access.ts";
+
+const INVALID_BODY_MESSAGE = "El cuerpo de la solicitud no es válido.";
+const FORBIDDEN_ROLE_MESSAGE = "Tu rol no tiene acceso a esta función. Contacta al administrador del conjunto.";
+const UNIT_NOT_FOUND_MESSAGE = "La unidad no existe en esta copropiedad.";
 
 /** Roles that may start an intercom call from the portería side. Everyone else joins as a callee. */
 const CALLER_ROLES = ["porteria", "staff", "admin_ph"] as const;
@@ -71,21 +76,32 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
   try {
     body = await request.json();
   } catch {
-    return Response.json({ error: "invalidBody" }, { status: 400 });
+    return Response.json({ error: "invalid_body", message: INVALID_BODY_MESSAGE }, { status: 400 });
   }
   const { kind, resourceId } = (body ?? {}) as { kind?: unknown; resourceId?: unknown };
   if (!isRoomKind(kind) || !ENABLED_KINDS.includes(kind)) {
-    return Response.json({ error: "roomKindNotEnabled" }, { status: 422 });
+    return Response.json(
+      { error: "room_kind_not_enabled", message: "Este tipo de sala no está habilitado." },
+      { status: 422 },
+    );
   }
   if (typeof resourceId !== "string" || !isUuidV4(resourceId)) {
-    return Response.json({ error: "invalidResourceId" }, { status: 422 });
+    return Response.json(
+      { error: "invalid_resource_id", message: "El identificador del recurso no es válido." },
+      { status: 422 },
+    );
   }
 
   const grant = grantFor(kind, ctxOrErr.roles);
-  if (!grant) return Response.json({ error: "forbiddenRole" }, { status: 403 });
+  if (!grant) return Response.json({ error: "forbidden_role", message: FORBIDDEN_ROLE_MESSAGE }, { status: 403 });
 
   const config = loadLiveKitConfig();
-  if (!config) return Response.json({ error: "livekitNotConfigured" }, { status: 503 });
+  if (!config) {
+    return Response.json(
+      { error: "livekit_not_configured", message: "El servicio de llamadas no está configurado." },
+      { status: 503 },
+    );
+  }
 
   const streamId = `call_token:${ctxOrErr.userId}`;
   return withTenantContext(
@@ -95,8 +111,14 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
       let roomResourceId: string;
       let countryCode: string;
       if (kind === "assembly") {
-        // Assembly rooms are named by the assembly id under the caller's coproperty, which is in the room name. There is
-        // no assembly table yet (M10 is spec-only), so existence and membership are not checked here. Tracked as a gap.
+        // The assembly must exist under this coproperty and the caller must be entitled to attend it. Fail closed
+        // until the M10 table lands (see assembly-access.ts). Same 404 for an unknown or foreign assembly.
+        const admission = decideAssemblyAdmission({
+          assemblyExists: await assemblyExists(tx, resourceId.toLowerCase()),
+          roles: ctxOrErr.roles,
+          hasActiveUnitMembership: await hasAnyActiveUnitMembership(tx, ctxOrErr.userId),
+        });
+        if (!admission.ok) return Response.json({ error: admission.error }, { status: admission.status });
         roomResourceId = resourceId.toLowerCase();
         countryCode = "CO";
       } else if (kind === "walkie") {
@@ -106,16 +128,21 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
           .from(walkieChannels)
           .where(eq(walkieChannels.id, resourceId.toLowerCase()))
           .limit(1);
-        if (!channel) return Response.json({ error: "channelNotFound" }, { status: 404 });
+        if (!channel) {
+          return Response.json(
+            { error: "channel_not_found", message: "El canal no existe en esta copropiedad." },
+            { status: 404 },
+          );
+        }
         roomResourceId = channel.id;
         countryCode = "CO";
       } else {
         const unit = await findCallUnit(tx, resourceId);
-        if (!unit) return Response.json({ error: "unitNotFound" }, { status: 404 });
+        if (!unit) return Response.json({ error: "unit_not_found", message: UNIT_NOT_FOUND_MESSAGE }, { status: 404 });
         const isCaller = ctxOrErr.roles.some((r) => (CALLER_ROLES as readonly string[]).includes(r));
         if (!isCaller && !(await hasActiveUnitMembership(tx, unit.id, ctxOrErr.userId))) {
           // Same answer as an unknown unit: a resident learns nothing about units they do not live in.
-          return Response.json({ error: "unitNotFound" }, { status: 404 });
+          return Response.json({ error: "unit_not_found", message: UNIT_NOT_FOUND_MESSAGE }, { status: 404 });
         }
         roomResourceId = unit.id;
         countryCode = unit.countryCode;

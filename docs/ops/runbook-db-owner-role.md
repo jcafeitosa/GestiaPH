@@ -12,6 +12,14 @@ salta RLS aunque la tabla tenga FORCE, así que ningún entorno debe conectarse 
 Dev (`compose.yaml`) lo hace solo en la primera inicialización del volumen, con `infra/postgres/init/10-owner-role.sh`.
 Requiere `POSTGRES_OWNER_PASSWORD`. CI (`.github/workflows/ci.yml`) lo hace en los jobs `api` y `tenant-rls`.
 
+## Rol de login del relay (`gestiaph_relay`)
+
+El bootstrap crea `gestiaph_relay` (migración 0091). Solo lee la lista de tenants con eventos pendientes y ejecuta `outbox_list_tenants_with_pending`. No tiene `BYPASSRLS`, no hereda de `gestiaph_app` y no tiene privilegios de tenant.
+
+- Sin `relay_password` (`-v relay_password=...` o `POSTGRES_RELAY_PASSWORD` en compose) el rol queda `NOLOGIN`. Ningún proceso del relay puede autenticarse hasta que se defina la contraseña.
+- Con `relay_password`, el proceso del relay usa `RELAY_DATABASE_URL` solo para la lista. El trabajo por tenant sigue con `DATABASE_URL` como `gestiaph_owner`/`gestiaph_app`.
+- Antes de migrar una base ya existente, vuelva a ejecutar el bootstrap (es idempotente): la migración 0091 concede privilegios a `gestiaph_relay`, y el rol debe existir.
+
 ## Reparar una base de dev migrada antes por el superusuario
 
 Síntoma: `permission denied to set role "gestiaph_app"` o `permission denied to grant role "gestiaph_app"` al migrar
@@ -22,6 +30,18 @@ como dueño. Las tablas siguen siendo del superusuario.
    Reasigna al dueño todos los objetos del superusuario en esa base. Es idempotente.
 
 **No ejecutar en producción.** Cambia el dueño de cada objeto de esa base.
+
+## Guarda de arranque de la API
+
+`apps/api/src/index.ts` consulta el rol de conexión antes de escuchar (`apps/api/src/db/role-guard.ts`):
+
+`SELECT rolsuper OR rolbypassrls AS unsafe FROM pg_roles WHERE rolname = current_user`
+
+- `APP_ENV=production` (o `NODE_ENV=production`): si `unsafe` es `true`, o si la consulta no devuelve fila, la API aborta
+  el arranque con `refusing to start: ... gestiaph_owner`. Nunca arranca como superusuario o `BYPASSRLS` en producción.
+- Desarrollo y test: solo emite `console.warn`, para no romper `bun test` ni el CI.
+- Si la guarda falla al arrancar en producción, conecte la API con `DATABASE_URL` del dueño `gestiaph_owner`
+  (ver `.env.example`). No la desactive.
 
 ## Verificación
 
