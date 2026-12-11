@@ -1,13 +1,12 @@
 // M52 staff core tenant isolation (Postgres, RLS). Needs TEST_DATABASE_URL AND the staff tables (migration after 0055,
 // not written yet): when either is missing, the whole suite is skipped. Mirrors the oncall suite.
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { and, eq, sql } from "drizzle-orm";
 import { Role } from "../../auth/roles.ts";
 import { db } from "../../db/client.ts";
 import {
-  coproperties,
   eventStore,
-  managementCompanies,
   memberships,
   user,
   staffAssignments,
@@ -116,17 +115,11 @@ describe.skipIf(!DB_TESTS)("M52 staff: tenant isolation (Postgres, RLS)", () => 
       createdAt: now,
       updatedAt: now,
     });
-    await db
-      .insert(managementCompanies)
-      .values({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." })
-      .onConflictDoNothing();
-    await db
-      .insert(coproperties)
-      .values([
+    await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." });
+    await ownerInsertCoproperties([
         { id: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
         { id: DEV_COPROPERTY_B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
-      ])
-      .onConflictDoNothing();
+      ]);
     await ownerTx(DEV_COPROPERTY_A, (tx) =>
       tx.insert(user).values([mkUser(DEV_USER_ALPHA), mkUser(NO_MEMBERSHIP_USER)]).onConflictDoNothing(),
     );
