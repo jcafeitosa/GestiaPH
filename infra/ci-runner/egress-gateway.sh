@@ -7,15 +7,22 @@
 #
 # Forwarding policy: DROP. Allowed: established traffic; TCP 443 to GitHub and registry addresses.
 # Denied first, whatever the allowlist holds: RFC 1918, link-local and CGNAT (host, LAN, OrbStack).
-# DNS: dnsmasq on the internal address forwards to Docker's resolver (only the gateway queries it).
+# DNS: dnsmasq on the internal address answers only the allowlisted domains; everything else is refused.
 set -eu
 
 INT_NET="172.28.0.0/24"
+DNS_DOMAINS="github.com githubusercontent.com githubapp.com ghcr.io docker.io docker.com cloudflare.docker.com"
 INT_IP="172.28.0.2"
 HOSTS="github.com api.github.com codeload.github.com objects.githubusercontent.com \
 ghcr.io pkg-containers.githubusercontent.com registry-1.docker.io auth.docker.io \
 production.cloudflare.docker.com broker.actions.githubusercontent.com \
 results-receiver.actions.githubusercontent.com"
+
+# Fail closed from the first instant: no forwarding until the allowlist is in place.
+# The gateway's own OUTPUT stays open only long enough to fetch the tools and the allowlist.
+iptables -P FORWARD DROP
+ip6tables -P FORWARD DROP
+sysctl -w net.ipv4.ip_forward=0 >/dev/null 2>&1 || true
 
 apk add --no-cache iptables ip6tables jq dnsmasq curl bind-tools >/dev/null
 
@@ -75,8 +82,13 @@ for r in $ranges $ips; do
 done
 
 # 4. DNS for the internal network.
-dnsmasq --keep-in-foreground --no-resolv --bind-interfaces \
-  --listen-address="$INT_IP" --server=127.0.0.11 --log-facility=- &
+# DNS exfiltration control: only the allowlisted domains resolve. Every other name is refused,
+# so no query can carry data to an arbitrary zone.
+dns_args=""
+for d in $DNS_DOMAINS; do dns_args="$dns_args --server=/$d/127.0.0.11"; done
+# shellcheck disable=SC2086
+dnsmasq --keep-in-foreground --no-resolv --no-hosts --bind-interfaces \
+  --listen-address="$INT_IP" $dns_args --log-facility=- &
 
 echo "egress-gateway: policy applied (ranges: $(echo "$ranges" | wc -l), addresses: $(echo $ips | wc -w))"
 wait

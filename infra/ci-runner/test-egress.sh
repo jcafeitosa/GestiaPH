@@ -62,5 +62,16 @@ done
 # 7. Plain HTTP to an allowed host is still blocked (443 only).
 expect_blocked "runner -> http://api.github.com (443 only)" $C exec -T runner curl -sS --max-time 8 -o /dev/null http://api.github.com/zen
 
+# 8. A public host outside the allowlist is blocked (not only RFC 1918).
+expect_blocked "runner -> https://example.com (not allowlisted)" $C exec -T runner curl -sS --max-time 8 -o /dev/null https://example.com
+
+# 9. DNS: allowlisted names resolve; anything else is refused (no DNS exfiltration path).
+expect_ok "dns: github.com resolves from the runner" $C exec -T runner getent hosts github.com
+expect_blocked "dns: an arbitrary name is refused from the runner" $C exec -T runner getent hosts exfil-test.example.com
+expect_blocked "dns: an arbitrary name is refused from dind" $C exec -T dind nslookup exfil-test.example.com
+
+# 10. The runner must not see the registrar's volume (no token files in job reach).
+expect_blocked "runner cannot see /regtok" $C exec -T runner test -e /regtok/token
+
 if [ "$fail" -eq 0 ]; then echo "EGRESS ACCEPTANCE: PASS"; else echo "EGRESS ACCEPTANCE: FAIL"; fi
 exit "$fail"
