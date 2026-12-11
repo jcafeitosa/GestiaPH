@@ -32,10 +32,10 @@ chmod 700 "$state"
 
 # Cadeia de lanes por papel, em ordem de preferência. Os modelos Codex vêm do omp (openai-codex).
 case "$role" in
-  critical) chain="codex-sol cli-sol claude codex-terra nim-nemotron" ;;
-  leader)   chain="codex-terra cli-terra claude codex-sol nim-nemotron" ;;
-  worker)   chain="codex-luna cli-luna nim-nemotron claude codex-luna5" ;;
-  review)   chain="codex-luna5 claude cli-luna nim-nemotron" ;;
+  critical) chain="codex-sol cli-sol claude codex-terra nim-lightning" ;;
+  leader)   chain="codex-terra cli-terra claude codex-sol nim-vl" ;;
+  worker)   chain="codex-luna cli-luna nim-lightning claude codex-luna5" ;;
+  review)   chain="codex-luna5 claude cli-luna nim-vl" ;;
   *)
     echo "papel desconhecido: $role (use critical, leader, worker ou review)" >&2
     exit 2
@@ -62,10 +62,30 @@ usage_json="$tmp/usage.json"
 omp usage --json > "$usage_json" 2>/dev/null || echo '{"reports":[]}' > "$usage_json"
 
 # Seleção: ordem das lanes elegíveis (menor consumo primeiro) e estado de cooldown.
-plan="$(python3 - "$usage_json" "$chain" "$safety" "$state/cooldown.json" <<'PY'
+plan="$(python3 - "$usage_json" "$chain" "$safety" "$state/cooldown.json" "$state/usage.jsonl" <<'PY'
 import json, os, sys, time
 
-usage_path, chain_s, safety_s, cool_path = sys.argv[1:5]
+usage_path, chain_s, safety_s, cool_path, ledger_path = sys.argv[1:6]
+nim_budget = float(os.environ.get("ROUTE_NIM_HOURLY_BUDGET", "60"))
+
+def ledger_util(prefix, budget):
+    import datetime
+    try:
+        rows = [json.loads(l) for l in open(ledger_path) if l.strip()]
+    except Exception:
+        rows = []
+    cutoff = time.time() - 3600
+    n = 0
+    for r in rows:
+        if not str(r.get("lane", "")).startswith(prefix) or not r.get("ok"):
+            continue
+        try:
+            ts = datetime.datetime.strptime(r["ts"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc).timestamp()
+        except Exception:
+            continue
+        if ts >= cutoff:
+            n += 1
+    return min(1.0, n / budget)
 chain = chain_s.split()
 safety = float(safety_s)
 now = time.time()
@@ -76,7 +96,7 @@ def provider_of(lane):
     if lane == "claude":
         return "anthropic"
     if lane.startswith("nim-"):
-        return "openrouter"
+        return "nvidia"
     return "unknown"
 
 try:
@@ -114,6 +134,8 @@ for idx, lane in enumerate(chain):
     if prov_blocked.get(prov, False):
         continue
     u = prov_util.get(prov)
+    if prov == "nvidia":
+        u = ledger_util("nim-", nim_budget)
     if u is None:
         u = 0.5  # sem dado de consumo: assume meio caminho e confia no cooldown por falha
     if u >= safety:
@@ -169,7 +191,8 @@ run_lane() {
     codex-terra)  run_omp openai-codex/gpt-6.1-terra "$out" ;;
     codex-luna)   run_omp openai-codex/gpt-6-luna "$out" ;;
     codex-luna5)  run_omp openai-codex/gpt-5.6-luna "$out" ;;
-    nim-nemotron) run_omp nvidia/nemotron-3-super-120b-a12b "$out" ;;
+    nim-lightning) run_omp nvidia/nvidia/nemotron-3.5-lightning-30b-a3b "$out" ;;
+    nim-vl)       run_omp nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b "$out" ;;
     claude)       claude -p < "$prompt_file" > "$out" 2> "$out.err" ;;
     *) echo "lane desconhecida: $lane" >&2; return 2 ;;
   esac
