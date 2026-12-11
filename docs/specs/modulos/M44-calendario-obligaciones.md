@@ -88,8 +88,8 @@ Só nomes planejados. Existência real: somente o fixture `ObligationRecord`.
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros | Observação |
 | --- | --- | --- | --- | --- | --- | --- |
-| GET | `/v1/obligations` (real, `apps/api/src/app.ts:139-140`) | council, revisor_fiscal, accountant, admin_ph | — | 200 `{items: obligation[]}` (`obligationsListSchema`, `packages/contracts/src/operations.ts`) | 403 `forbiddenRole` (`operations/handlers.ts:41`) | fixture (`listObligations`) |
-| GET | `/v1/obligations?from&to` | mesmos, mais `director` (D-4) | `from`, `to` (date, `YYYY-MM-DD`, inclusivas) | 200 | 422 `invalid_date`; 422 `invalid_range` (from após to); 403 `forbidden_role` | real (M44-2, PR #529); validação antes de qualquer leitura do banco |
+| GET | `/v1/obligations` (real, `apps/api/src/app.ts:139-140`) | council, revisor_fiscal, accountant, admin_ph, director (D-4) | — | 200 `{items: obligation[]}` (`obligationsListSchema`, `packages/contracts/src/operations.ts`) | 403 `forbiddenRole` (`operations/handlers.ts:41`) | fixture (`listObligations`) |
+| GET | `/v1/obligations?from&to` | mesmos, mais `director` (D-4) | `from`, `to` (`YYYY-MM-DD`, datas válidas, inclusivas) | 200 | 422 `invalid_date`; 422 `invalid_range` (from após to); 403 `forbidden_role` | real (M44-2, PR #529); validação das datas antes da leitura das obrigações (`requireTenantContext` é avaliado antes) |
 | POST | `/v1/obligations` | admin_ph | `title`, `area`, `due_date`, `owner_role`, `council_signature_required`, `source_ref?` | 201 `obligation` | 403 `forbidden_role`; 409 `duplicate_source` | planejado (M44-1) |
 | POST | `/v1/obligations/:id/evidence` | admin_ph, accountant (leitura) | `evidence_document_id` | 200 `obligation` | 404; 422 `evidence_not_found` | planejado (M44-3) |
 | POST | `/v1/obligations/:id/close` | admin_ph (D-1); consejo quando assinatura | `signature_ref?` | 200 `obligation` `cumplida` | 409 `evidence_required`; 409 `council_signature_required`; 403 `human_only_action` para agente | `Idempotency-Key` recomendada; não financeira |
@@ -208,6 +208,9 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | --- | --- | --- | --- |
 | M44-1 | E5 ext. | Tabela `obligations` com RLS e catálogo validado (`source_ref`) | G-TENANT, Q-1 |
 | M44-2 | E5 ext. | `GET /v1/obligations?from&to` | M44-1 |
+**Escopo do M44-2:** somente a API de leitura do calendário; a contraparte de UI não faz parte deste escopo.
 | M44-3 | E5 ext. | Anexo de evidência (M16) e fechamento com auditoria (M34) | M16, G-COMPLIANCE-AUDIT, D-1 |
 | M44-4 | E5 ext. | Lembretes M6/M38 dentro da franja | G-LEGAL-COMMS-HORARIO, Q-2 |
 | M44-5 | E0 | Alinhar estados e filtros entre doc e fixture (D-4, D-5) | — |
+
+**Escopo do M44-2:** somente a API de leitura do calendário; a contraparte de UI não faz parte deste escopo.
