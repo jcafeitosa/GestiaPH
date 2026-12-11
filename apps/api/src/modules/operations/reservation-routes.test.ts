@@ -21,12 +21,36 @@ describe.skipIf(!enabled)("M7 reservation routes over HTTP: mine, approve, rejec
   const asResident = { user: DEV_USER_ZETA, copro: DEV_COPROPERTY_A };
   const asStaffNoHolder = { user: DEV_USER_DELTA, copro: DEV_COPROPERTY_A };
 
-  type Opts = { user?: string; copro?: string };
+  type Opts = { user?: string; copro?: string; body?: unknown };
   function call(method: string, path: string, opts: Opts = {}): Promise<Response> {
     const headers = new Headers();
     if (opts.user) headers.set("x-dev-user-id", opts.user);
     if (opts.copro) headers.set("x-coproperty-id", opts.copro);
-    return Promise.resolve(app.handle(new Request(`http://localhost${path}`, { method, headers })));
+    let body: string | undefined;
+    if (opts.body !== undefined) {
+      body = JSON.stringify(opts.body);
+      headers.set("content-type", "application/json");
+    }
+    return Promise.resolve(app.handle(new Request(`http://localhost${path}`, { method, headers, body })));
+  }
+
+  // Creates a booking on unit 2001 (no seeded fixtures there) 20 days ahead, inside the RN-9 window.
+  async function createReservationOnUnit2001(): Promise<Item> {
+    const start = new Date(Date.now() + 20 * 24 * 3600_000);
+    start.setUTCHours(10, 0, 0, 0);
+    const end = new Date(start.getTime() + 2 * 3600_000);
+    const res = await call("POST", "/v1/reservations", {
+      ...asAdmin,
+      body: {
+        area_id: "area-salon",
+        unit_id: SEED_UNITS["2001"],
+        starts_at: start.toISOString(),
+        ends_at: end.toISOString(),
+        guest_count: 4,
+      },
+    });
+    expect(res.status).toBe(201);
+    return ((await res.json()) as { reservation: Item }).reservation;
   }
 
   beforeAll(async () => {
@@ -90,6 +114,15 @@ describe.skipIf(!enabled)("M7 reservation routes over HTTP: mine, approve, rejec
       const [first] = await listAsAdmin();
       const res = await call("POST", `/v1/reservations/${first!.id}/approve`, asStaffNoHolder);
       expect(res.status).toBe(403);
+    });
+
+    test("admin approves a pending reservation: pending becomes confirmed", async () => {
+      const pending = await createReservationOnUnit2001();
+      expect(pending.status).toBe("pending");
+      const res = await call("POST", `/v1/reservations/${pending.id}/approve`, asAdmin);
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { reservation: Item };
+      expect(body.reservation.status).toBe("confirmed");
     });
 
     test("admin approving an already confirmed reservation answers 409, not 403", async () => {
