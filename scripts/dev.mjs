@@ -1,7 +1,7 @@
 // Local development: API (bun --hot) + web (Vite HMR) in one command.
 // Reads the root .env without printing values, points the API at the
 // local Postgres/MQTT published by compose (127.0.0.1) and at the Vite origin.
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, writeFileSync, chmodSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
@@ -33,6 +33,15 @@ if (!fileEnv.DATABASE_URL) {
   process.exit(1);
 }
 
+// Superuser roles bypass RLS even under FORCE, so local dev must connect as the non-superuser owner.
+const superuserNames = new Set(["postgres", fileEnv.POSTGRES_USER || "gestiaph"]);
+const dbUser = decodeURIComponent(new URL(fileEnv.DATABASE_URL).username || "");
+if (superuserNames.has(dbUser)) {
+  console.warn(
+    `bun run dev: AVISO: DATABASE_URL conecta como "${dbUser}" (superusuário). A RLS não se aplica neste login; use gestiaph_owner.`,
+  );
+}
+
 const WEB_DEV_ORIGIN = "http://localhost:5173";
 const API_PORT = fileEnv.API_PORT || "3000";
 
@@ -54,6 +63,33 @@ const apiEnv = {
 };
 
 const webEnv = { ...process.env, VITE_API_URL: `http://127.0.0.1:${API_PORT}` };
+
+// Local MQTT dev client, provisioned once via infra/mqtt/provision-agent.sh (ACL deny-by-default, gestiaph/<coproperty>/#).
+// The password goes to infra/mqtt/secrets/ (git-ignored, mode 600). Needs Docker; skipped with a warning if unavailable.
+const MQTT_DEV_AGENT = "gestiaph-dev";
+const MQTT_DEV_COPROPERTY = "00000000-0000-4000-8000-000000000d30";
+function ensureMqttDevAgent() {
+  const acl = resolve(root, "infra/mqtt/secrets/acl");
+  if (existsSync(acl) && readFileSync(acl, "utf8").split("\n").includes(`user ${MQTT_DEV_AGENT}`)) return;
+  const result = spawnSync("bash", ["infra/mqtt/provision-agent.sh", MQTT_DEV_AGENT, MQTT_DEV_COPROPERTY], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  if (result.status !== 0) {
+    console.warn("bun run dev: MQTT dev agent não provisionado (Docker disponível?):", (result.stderr || "").trim());
+    return;
+  }
+  const password = /senha \(exibida uma vez\): (.+)/.exec(result.stdout ?? "")?.[1]?.trim();
+  if (password) {
+    const file = resolve(root, `infra/mqtt/secrets/${MQTT_DEV_AGENT}.password`);
+    writeFileSync(file, password + "\n", { mode: 0o600 });
+    chmodSync(file, 0o600);
+  }
+  // Mosquitto reads passwd and acl at startup, so the broker restarts to load the new agent.
+  spawnSync("docker", ["compose", "restart", "mqtt"], { cwd: root, stdio: "ignore" });
+  console.log(`bun run dev: agente MQTT de dev "${MQTT_DEV_AGENT}" provisionado; senha em infra/mqtt/secrets/${MQTT_DEV_AGENT}.password`);
+}
+ensureMqttDevAgent();
 
 // Apply pending migrations before the API starts (same guard as the compose `migrate` service).
 const migrate = spawnSync("bun", ["src/db/migrate.ts"], {
