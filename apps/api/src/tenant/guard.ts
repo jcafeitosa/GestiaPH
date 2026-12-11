@@ -75,7 +75,7 @@ export function selectMembership(tx: DbTx, userId: string, copropertyId: string)
 
 /**
  * Membership of `userId` in `copropertyId`, with the management-company scope derived from the coproperty's ACTIVE
- * coproperty_management link (P0, migration 0092). The membership's own management_company_id is only a claim to check:
+ * coproperty_management link (P0, migration 0085). The membership's own management_company_id is only a claim to check:
  * it is returned only when that company holds an ACTIVE, not ended link to the coproperty. Null (fail closed) when the
  * membership is missing, when no ACTIVE link exists (PENDING_ONBOARDING, SUSPENDED, TRANSFERRING, TERMINATED or none),
  * or when the link names another management company.

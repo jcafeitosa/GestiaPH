@@ -97,7 +97,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("tenant guard rejects a revoked 
       displayName: "Conjunto Revocado",
       countryCode: "EC",
     });
-    // The guard grants the scope only through an ACTIVE link (P0, 0092); the child process inserts the membership.
+    // The guard grants the scope only through an ACTIVE link (P0, 0085); the child process inserts the membership.
     await ownerLinkActive(coId, mcId);
     result = await runRevocationCase();
   });

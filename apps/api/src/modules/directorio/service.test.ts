@@ -54,7 +54,7 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
       { id: coA, managementCompanyId: mcId, displayName: "A", countryCode: "CO" },
       { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
     ]);
-    // Memberships name the company only under an ACTIVE link (migration 0092, which binds the owner too).
+    // Memberships name the company only under an ACTIVE link (migration 0085, which binds the owner too).
     await ownerLinkActive(coA, mcId);
     await ownerLinkActive(coB, mcId);
   });

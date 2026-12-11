@@ -156,7 +156,7 @@ async function handleSetActiveCopropertyFromSession(req: Request): Promise<Respo
   if (!parsed.success) return errorResponse("invalidCopropertyId");
   const copropertyId = parsed.data.coproperty_id;
 
-  // Same scope rule as the tenant guard (P0, 0092): no ACTIVE coproperty_management link, no switch.
+  // Same scope rule as the tenant guard (P0, 0085): no ACTIVE coproperty_management link, no switch.
   const membership = await findDbMembership(userId, copropertyId);
   if (!membership) return errorResponse("forbiddenCoproperty");
 

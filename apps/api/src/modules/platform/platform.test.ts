@@ -47,7 +47,7 @@ describe.skipIf(!enabled)("platform routes (Postgres)", () => {
     ]));
     await ownerInsertManagementCompanies({ id: mcId, legalName: "Platform test" });
     await ownerInsertCoproperties({ id: coId, managementCompanyId: mcId, displayName: "Conjunto Platform", countryCode: "EC" });
-    // A membership names the company only under an ACTIVE link (migration 0092, which binds the owner too).
+    // A membership names the company only under an ACTIVE link (migration 0085, which binds the owner too).
     await ownerLinkActive(coId, mcId);
     await ownerTx(coId, (tx) => tx.insert(memberships).values({ userId: adminId, copropertyId: coId, managementCompanyId: mcId, roles: ["admin_ph"] }));
   });

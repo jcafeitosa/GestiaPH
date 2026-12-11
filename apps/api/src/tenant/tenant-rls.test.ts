@@ -77,7 +77,7 @@ describe.skipIf(!enabled)("tenant RLS (Postgres)", () => {
       { id: coA, managementCompanyId: mcId, displayName: "A", countryCode: "CO" },
       { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
     ]);
-    // The guard derives the scope from an ACTIVE link (P0, 0092): without it findDbMembership fails closed.
+    // The guard derives the scope from an ACTIVE link (P0, 0085): without it findDbMembership fails closed.
     await ownerLinkActive(coA, mcId);
     await ownerLinkActive(coB, mcId);
     for (const row of [

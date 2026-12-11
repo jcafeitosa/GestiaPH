@@ -22,7 +22,6 @@ describe.skipIf(!enabled)("event store outbox and retry (Postgres)", () => {
   const outbox = new EventStoreOutbox(runOwner);
 
   beforeAll(async () => {
-    // Root rows carry their tenant key as their own id: each needs its own scope (owner-write.ts, migration 0074).
     await ownerInsertManagementCompanies({ id: mcId, legalName: "outbox test" });
     await ownerInsertCoproperties({ id: coId, managementCompanyId: mcId, displayName: "outbox", countryCode: "CO" });
   });

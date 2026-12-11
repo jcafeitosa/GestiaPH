@@ -3,8 +3,13 @@ WORKDIR /repo
 # The Astro config requires the public site origin at build time (canonical URLs).
 ARG PUBLIC_SITE_URL=http://localhost:4321
 ARG PUBLIC_APP_URL=http://localhost:8080
+ARG PUBLIC_API_URL=
+# `production` enables indexing; anything else serves noindex headers and a Disallow-all robots.txt.
+ARG PUBLIC_ENVIRONMENT=development
 ENV PUBLIC_SITE_URL=${PUBLIC_SITE_URL}
 ENV PUBLIC_APP_URL=${PUBLIC_APP_URL}
+ENV PUBLIC_API_URL=${PUBLIC_API_URL}
+ENV PUBLIC_ENVIRONMENT=${PUBLIC_ENVIRONMENT}
 
 # Workspace manifests first, so the dependency layer caches independently of sources.
 COPY package.json bun.lock ./
@@ -19,8 +24,17 @@ RUN bun install --frozen-lockfile --ignore-scripts
 COPY apps/marketing apps/marketing
 RUN bun run --cwd apps/marketing build
 
+# Render the nginx config: the CSP connect-src allows exactly the API origin (if any), and
+# non-production builds send X-Robots-Tag: noindex. Values are validated before substitution.
+RUN set -eu; \
+    api_origin="$(printf '%s' "$PUBLIC_API_URL" | sed -nE 's#^(https?://[A-Za-z0-9.-]+(:[0-9]+)?)(/.*)?$#\1#p')"; \
+    if [ -n "$PUBLIC_API_URL" ] && [ -z "$api_origin" ]; then echo "PUBLIC_API_URL is not a valid http(s) URL" >&2; exit 1; fi; \
+    robots=""; [ "$PUBLIC_ENVIRONMENT" = "production" ] || robots='add_header X-Robots-Tag "noindex, nofollow" always;'; \
+    sed -e "s#__API_ORIGIN__#${api_origin}#" -e "s#__ROBOTS_HEADER__#${robots}#" \
+      apps/marketing/nginx.conf > /repo/nginx.rendered.conf
+
 FROM nginx:1.30-alpine
-COPY apps/marketing/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /repo/nginx.rendered.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /repo/apps/marketing/dist /usr/share/nginx/html
 EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=3s --retries=3 \

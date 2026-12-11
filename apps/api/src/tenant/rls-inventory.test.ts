@@ -7,7 +7,7 @@
 //    list comes from information_schema, so a new tenant table is checked without editing this file.
 // 1b. Policy shape: every tenant table has a write policy with WITH CHECK; no policy is USING (true) or WITH CHECK (true)
 //     unless allow-listed with a reason (TRUE_POLICY_ALLOW). Root tenant tables (coproperties, management_companies)
-//     have FORCE too, since migration 0074.
+//     have FORCE too, since migration 0084.
 // 2. Role: RLS_APP_ROLE is neither superuser nor BYPASSRLS. Either flag would make every policy a no-op.
 // 3. Fail closed: as RLS_APP_ROLE, with no app.coproperty_id set, every tenant table returns 0 rows, even where the
 //    owner connection sees rows, scoped to one coproperty. Unscoped, the owner sees none (FORCE, migration 0020).
@@ -70,7 +70,7 @@ const TRUE_POLICY_ALLOW: Record<string, string> = {
 
 // Tenant root tables: they carry the tenant key as their own id (no coproperty_id column), so the inventory above does
 // not see them. Migration 0001_tenant_rls.sql enabled RLS on them without FORCE; migration
-// 0074_coproperty_management_link_birth.sql forces them, so the owner is subject to their policies too.
+// 0084_coproperty_management_link_birth.sql forces them, so the owner is subject to their policies too.
 const ROOT_TENANT_TABLES = ["coproperties", "management_companies"] as const;
 
 describe.skipIf(!DB_TESTS)("G-TENANT 1b: policy shape", () => {
@@ -106,7 +106,7 @@ describe.skipIf(!DB_TESTS)("G-TENANT 1b: policy shape", () => {
     expect({ offenders, stale }).toEqual({ offenders: [], stale: [] });
   });
 
-  test("each root tenant table has RLS enabled and FORCE ROW LEVEL SECURITY (migration 0074)", async () => {
+  test("each root tenant table has RLS enabled and FORCE ROW LEVEL SECURITY (migration 0084)", async () => {
     const rows = await db.execute<{ relname: string; enabled: boolean; forced: boolean }>(sql`
       select c.relname, c.relrowsecurity as enabled, c.relforcerowsecurity as forced
         from pg_class c

@@ -188,7 +188,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
       { id: coA, managementCompanyId: mcId, displayName: "Conjunto Invitaciones A", countryCode: "EC" },
       { id: coB, managementCompanyId: mcId, displayName: "Conjunto Invitaciones B", countryCode: "CO" },
     ]);
-    // The production guard grants the scope only through an ACTIVE link (P0, 0092); accept inserts under it too.
+    // The production guard grants the scope only through an ACTIVE link (P0, 0085); accept inserts under it too.
     await ownerLinkActive(coA, mcId);
     await ownerLinkActive(coB, mcId);
     for (const row of [

@@ -146,7 +146,7 @@ function hasSchema(key: string, meta: RouteMeta): boolean {
   if (isPublicTrivial(meta)) return true;
   if (meta.response === undefined) return false;
   const { method } = splitKey(key);
-  return !METHODS_WITH_BODY.has(method) || meta.body !== undefined;
+  return !METHODS_WITH_BODY.has(method) || meta.body !== undefined || meta.noBody === true;
 }
 
 function measure(): Measured {
@@ -155,7 +155,10 @@ function measure(): Measured {
   );
 
   const universe = Object.entries(ROUTE_CATALOG)
-    .filter(([key, meta]) => meta.devOnly !== true && splitKey(key).method !== "OPTIONS")
+    .filter(
+      ([key, meta]) =>
+        meta.devOnly !== true && splitKey(key).method !== "OPTIONS" && !splitKey(key).path.startsWith("/openapi"),
+    )
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 
   const missingSchema: string[] = [];

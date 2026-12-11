@@ -93,7 +93,7 @@ describe.skipIf(!enabled)("per-request tenant transaction (Postgres)", () => {
       { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
       { id: coW, managementCompanyId: mcId, displayName: "W", countryCode: "CO" },
     ]);
-    // A membership may name the company only under an ACTIVE link (migration 0092, which binds the owner too).
+    // A membership may name the company only under an ACTIVE link (migration 0085, which binds the owner too).
     for (const co of [coA, coB, coW]) await ownerLinkActive(co, mcId);
     for (const row of [
       { userId: userA, copropertyId: coA, managementCompanyId: mcId, roles: ["copropietario"] },

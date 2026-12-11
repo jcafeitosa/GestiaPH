@@ -1,5 +1,5 @@
 // P0 (CISO, after #241): the management-company scope of a session came from memberships.management_company_id, which an
-// application session could write for any company. Migration 0092 closes it on real Postgres, as the non-superuser owner:
+// application session could write for any company. Migration 0085 closes it on real Postgres, as the non-superuser owner:
 //   - memberships INSERT/UPDATE (gestiaph_app): RESTRICTIVE WITH CHECK, an ACTIVE coproperty_management link must exist for
 //     the row's (coproperty_id, management_company_id). Column UPDATE: only roles. coproperty_id, management_company_id and
 //     user_id are not updatable by the app role.
@@ -84,7 +84,7 @@ function setLinkStatus(
 const isRlsRefusal = (err: unknown) => /row-level security/i.test(errorText(err));
 const isPermissionDenied = (err: unknown) => /permission denied/i.test(errorText(err));
 
-describe.skipIf(!DB_TESTS)("memberships and root tenant rows: a session cannot grant itself a management-company scope (0092)", () => {
+describe.skipIf(!DB_TESTS)("memberships and root tenant rows: a session cannot grant itself a management-company scope (0085)", () => {
   const run = randomUUID().slice(0, 8);
   const mcOwn = randomUUID(); // ACTIVE link to coA; PENDING_ONBOARDING and SUSPENDED links to the other two coproperties
   const mcOther = randomUUID(); // ACTIVE link to coB only; never linked to coA
@@ -117,7 +117,7 @@ describe.skipIf(!DB_TESTS)("memberships and root tenant rows: a session cannot g
     ]);
     await ownerLinkActive(coA, mcOwn);
     await ownerLinkActive(coB, mcOther);
-    // 0092 binds the owner connection too (it inherits gestiaph_app, infra/postgres/sql/owner-bootstrap.sql), so a membership
+    // 0085 binds the owner connection too (it inherits gestiaph_app, infra/postgres/sql/owner-bootstrap.sql), so a membership
     // can be written only under an ACTIVE link. Each non-ACTIVE state is reached the way it happens in production: the
     // link is ACTIVE when the membership is written, then the link moves on (suspended, pending, ended).
     await ownerLinkActive(coPending, mcOwn);

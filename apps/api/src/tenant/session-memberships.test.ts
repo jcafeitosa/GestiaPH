@@ -95,7 +95,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("GET /v1/session/memberships (pr
       { id: coB, managementCompanyId: mcId, displayName: "Conjunto Beta", countryCode: "EC" },
       { id: coOther, managementCompanyId: mcId, displayName: "Conjunto Ajeno", countryCode: "EC" },
     ]);
-    // The production guard grants the scope only through an ACTIVE link (P0, 0092).
+    // The production guard grants the scope only through an ACTIVE link (P0, 0085).
     for (const co of [coA, coB, coOther]) await ownerLinkActive(co, mcId);
     for (const row of [
       { userId: userTwo, copropertyId: coA, managementCompanyId: mcId, roles: ["copropietario"] },
