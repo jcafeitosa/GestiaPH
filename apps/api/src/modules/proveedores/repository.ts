@@ -1,4 +1,4 @@
-// M24 repository port. Two adapters: DrizzleProveedoresRepository (Postgres, FORCE RLS, migration 0099) and
+// M24 repository port. Two adapters: DrizzleProveedoresRepository (Postgres, FORCE RLS, migration 0100) and
 // MemoryProveedoresRepository (test double with the same rules). Use cases depend only on this file.
 //
 // Every method is scoped to one coproperty: the adapter runs it under the tenant context of `scope`, so a row of

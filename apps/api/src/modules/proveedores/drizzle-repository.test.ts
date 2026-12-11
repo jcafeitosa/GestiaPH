@@ -1,4 +1,4 @@
-// M24 Drizzle adapter against Postgres (migration 0099). Needs TEST_DATABASE_URL; skipped without it.
+// M24 Drizzle adapter against Postgres (migration 0100). Needs TEST_DATABASE_URL; skipped without it.
 // Covers the adapter's uniqueness and idempotency mapping, the status audit event (RN-9), the database CHECKs behind
 // the domain rules, and the grants that keep the runtime role off tax identity and off DELETE.
 import { beforeAll, describe, expect, test } from "bun:test";

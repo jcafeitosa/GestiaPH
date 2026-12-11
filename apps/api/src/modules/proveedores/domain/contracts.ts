@@ -3,7 +3,7 @@
  *
  * Amounts are integer bigint minor units with a currency code (RN-6). Dates are calendar dates (YYYY-MM-DD).
  * The contract range is inclusive of the start day: ends_on must not be before starts_on (a 422 invalid_input,
- * not "not after"), so a same-day contract is valid (CEO 2026-12-11, revogável; migration 0099, contracts_dates_check).
+ * not "not after"), so a same-day contract is valid (CEO 2026-12-11, revogável; migration 0100, contracts_dates_check).
  */
 import { ProveedoresRuleError, parseIsoDate } from "./vendors.ts";
 

@@ -38,7 +38,7 @@ export default function LoginPage() {
     setUnverified(false);
     setPending(true);
     try {
-      const { error: authError } = await authClient.signIn.email({
+      const { data, error: authError } = await authClient.signIn.email({
         email: email.trim(),
         password,
       });
@@ -49,6 +49,11 @@ export default function LoginPage() {
         return;
       }
       setPassword("");
+      // Accounts with a second factor get a challenge before the session exists.
+      if (data && "twoFactorRedirect" in data && data.twoFactorRedirect) {
+        navigate(`/mfa?next=${encodeURIComponent(next)}`, { replace: true });
+        return;
+      }
       // Refresh the shared session before navigating: AuthGate reads the same cache, and a stale null
       // there would bounce the user back to /entrar without `next`.
       await session.refetch();
