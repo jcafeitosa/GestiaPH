@@ -12,6 +12,14 @@ salta RLS aunque la tabla tenga FORCE, así que ningún entorno debe conectarse 
 Dev (`compose.yaml`) lo hace solo en la primera inicialización del volumen, con `infra/postgres/init/10-owner-role.sh`.
 Requiere `POSTGRES_OWNER_PASSWORD`. CI (`.github/workflows/ci.yml`) lo hace en los jobs `api` y `tenant-rls`.
 
+## Rol de login del relay (`gestiaph_relay`)
+
+El bootstrap crea `gestiaph_relay` (migración 0072). Solo lee la lista de tenants con eventos pendientes y ejecuta `outbox_list_tenants_with_pending`. No tiene `BYPASSRLS`, no hereda de `gestiaph_app` y no tiene privilegios de tenant.
+
+- Sin `relay_password` (`-v relay_password=...` o `POSTGRES_RELAY_PASSWORD` en compose) el rol queda `NOLOGIN`. Ningún proceso del relay puede autenticarse hasta que se defina la contraseña.
+- Con `relay_password`, el proceso del relay usa `RELAY_DATABASE_URL` solo para la lista. El trabajo por tenant sigue con `DATABASE_URL` como `gestiaph_owner`/`gestiaph_app`.
+- Antes de migrar una base ya existente, vuelva a ejecutar el bootstrap (es idempotente): la migración 0072 concede privilegios a `gestiaph_relay`, y el rol debe existir.
+
 ## Reparar una base de dev migrada antes por el superusuario
 
 Síntoma: `permission denied to set role "gestiaph_app"` o `permission denied to grant role "gestiaph_app"` al migrar

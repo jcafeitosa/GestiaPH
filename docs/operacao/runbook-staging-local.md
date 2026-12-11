@@ -76,10 +76,12 @@ No cree el namespace a mano: `up.sh` lo rechazaría si no tuviera la etiqueta.
 NS=gestiaph-staging
 OWNER_PW="$(openssl rand -hex 24)"
 DB_PW="$(openssl rand -hex 24)"
+RELAY_PW="$(openssl rand -hex 24)"
 
 kubectl -n "$NS" create secret generic gestiaph-db-secrets \
   --from-literal=POSTGRES_PASSWORD="$DB_PW" \
-  --from-literal=POSTGRES_OWNER_PASSWORD="$OWNER_PW"
+  --from-literal=POSTGRES_OWNER_PASSWORD="$OWNER_PW" \
+  --from-literal=POSTGRES_RELAY_PASSWORD="$RELAY_PW"
 
 kubectl -n "$NS" create secret generic gestiaph-api-secrets \
   --from-literal=DATABASE_URL="postgres://gestiaph_owner:${OWNER_PW}@db:5432/gestiaph" \
