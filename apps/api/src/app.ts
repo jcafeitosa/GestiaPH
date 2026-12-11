@@ -131,6 +131,11 @@ import {
   handlePublishCoefficientVersion,
 } from "./modules/directorio/handlers.ts";
 import {
+  handleApplySpaceTemplate,
+  handleCreateSpaceNode,
+  handleListSpaceNodes,
+} from "./modules/spatial/handlers.ts";
+import {
   handleCreatePost,
   handleListPosts,
   handleManagePosts,
@@ -286,6 +291,9 @@ export function createApp() {
     .patch("/v1/pqrs/:id/status", async ({ request, params }) =>
       handleChangePqrsStatus(request, params.id),
     )
+    .get("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleListSpaceNodes(request)))
+    .post("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleCreateSpaceNode(request)))
+    .post("/v1/space-nodes/template", async ({ request }) => runInRequestTx(() => handleApplySpaceTemplate(request)))
     .get("/v1/polls", async ({ request }) => runInRequestTx(() => handleListPolls(request)))
     .post("/v1/polls", async ({ request }) => runInRequestTx(() => handleCreatePoll(request)))
     .get("/v1/polls/:id", async ({ request, params }) => runInRequestTx(() => handleGetPoll(request, params.id)))

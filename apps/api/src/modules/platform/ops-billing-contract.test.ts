@@ -5,7 +5,8 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
-import { coproperties, managementCompanies, platformRoleGrants, user } from "../../db/schema.ts";
+import { platformRoleGrants, user } from "../../db/schema.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 import {
   clientResponseSchema,
   clientsListResponseSchema,
@@ -85,8 +86,8 @@ describe.skipIf(!enabled)("L0 ops, clients, finance and support contracts (Postg
       { userId: financeId, role: "platform_finance" },
       { userId: complianceId, role: "platform_compliance" },
     ]);
-    await db.insert(managementCompanies).values({ id: mcId, legalName: `Contrato L0 ${RUN}` });
-    await db.insert(coproperties).values({ id: coId, managementCompanyId: mcId, displayName: `Conjunto contrato ${RUN}`, countryCode: "CO" });
+    await ownerInsertManagementCompanies({ id: mcId, legalName: `Contrato L0 ${RUN}` });
+    await ownerInsertCoproperties({ id: coId, managementCompanyId: mcId, displayName: `Conjunto contrato ${RUN}`, countryCode: "CO" });
     // Platform rows are written as the operator (insert policies). Seed the account and a failed job run for the retry.
     await db.transaction(async (tx) => {
       await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
