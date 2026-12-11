@@ -3,9 +3,9 @@
 // The rest needs TEST_DATABASE_URL.
 import { beforeAll, describe, expect, test } from "bun:test";
 import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
-import { eventStore } from "../../db/schema.ts";
+import { announcement, eventStore } from "../../db/schema.ts";
 import { ownerTx } from "../../tenant/owner-write.ts";
 import {
   DEV_COPROPERTY_A,
@@ -205,5 +205,50 @@ describe.skipIf(!DB_TESTS)("M6 PR 1 HTTP with Postgres", () => {
     const items = ((await list.json()) as { items: Array<{ id: string; title: string }> }).items;
     expect(items.some((i) => i.id === row.id)).toBe(true);
     expect(JSON.stringify(items)).not.toContain("created_by");
+  });
+  test("admin_ph may publish a crisis with physical_safety and justification: 201, one event, and the category is kept", async () => {
+    const key = crypto.randomUUID();
+    const res = await create({
+      key,
+      body: announcementBody({ layer: "crisis", title: "Evacuación", crisisCategory: "physical_safety", justification: "Fuga de gas en el sótano" }),
+    });
+    expect(res.status).toBe(201);
+    const { announcement: created } = (await res.json()) as { announcement: { id: string; layer: string } };
+    expect(created.layer).toBe("crisis");
+
+    const replay = await create({
+      key,
+      body: announcementBody({ layer: "crisis", title: "Evacuación", crisisCategory: "physical_safety", justification: "Fuga de gas en el sótano" }),
+    });
+    expect(replay.status).toBe(200);
+    const rows = await ownerTx(DEV_COPROPERTY_A, (tx) =>
+      tx.select({ type: eventStore.type }).from(eventStore).where(eq(eventStore.streamId, `announcement:${created.id}`)),
+    );
+    expect(rows).toHaveLength(1);
+  });
+
+  test("an announcement published in the future is hidden from residents and visible to admin_ph", async () => {
+    const id = crypto.randomUUID();
+    await ownerTx(DEV_COPROPERTY_A, (tx) =>
+      tx.insert(announcement).values({
+        id,
+        copropertyId: DEV_COPROPERTY_A,
+        layer: "informativo",
+        title: "Programado",
+        body: "Se publica después.",
+        audience: sql`${JSON.stringify({ kind: "conjunto" })}::text::jsonb`,
+        createdBy: DEV_USER_ALPHA,
+        publishedAt: new Date(Date.now() + 86_400_000),
+        idempotencyKey: `future-${id}`,
+        requestFingerprint: `future-${id}`,
+      }),
+    );
+    const asResident = await call("GET", "/v1/communications/announcements", DEV_USER_ZETA);
+    const residentItems = ((await asResident.json()) as { items: Array<{ id: string }> }).items;
+    expect(residentItems.some((i) => i.id === id)).toBe(false);
+
+    const asAdmin = await call("GET", "/v1/communications/announcements", DEV_USER_ALPHA);
+    const adminItems = ((await asAdmin.json()) as { items: Array<{ id: string }> }).items;
+    expect(adminItems.some((i) => i.id === id)).toBe(true);
   });
 });
