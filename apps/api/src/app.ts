@@ -71,6 +71,14 @@ import {
   handleListAnnouncements,
 } from "./modules/communications/handlers.ts";
 import {
+  handleCountersignVendorBidOpening,
+  handleCreateVendorInvitation,
+  handleListVendorBids,
+  handlePublicVendorBidLookup,
+  handleRequestVendorBidOpening,
+  handleSubmitVendorBid,
+} from "./modules/procurement/handlers.ts";
+import {
   handleClosePoll,
   handleCreatePoll,
   handleGetPoll,
@@ -80,7 +88,7 @@ import {
   handlePublishPoll,
   handleVote,
 } from "./modules/polls/handlers.ts";
-import { handlePublicVendorBid } from "./modules/procurement/handlers.ts";
+import { redactText } from "./observability/redact.ts";
 import {
   handleAgentCard,
   handleAuthorizationServerMetadata,
@@ -224,7 +232,13 @@ const ROUTE_LIST = {
     doorUnlock: "POST /v1/access/doors/:id/unlock (supervisor_seguridad; Idempotency-Key; no MQTT publish yet)",
   },
   procurement: {
-    vendorBid: "GET /v1/public/vendor-bids/:token",
+    vendorBidLookup: "GET /v1/public/vendor-bids/lookup (X-Vendor-Token)",
+    vendorBidSubmit: "POST /v1/public/vendor-bids/submit (X-Vendor-Token, Idempotency-Key)",
+    vendorInvitations: "POST /v1/vendor-invitations (admin_ph)",
+    vendorBidOpeningRequest: "POST /v1/vendor-bids/:id/opening (opener A, Idempotency-Key)",
+    vendorBidOpeningCountersign: "POST /v1/vendor-bids/:id/opening/countersign (opener B, own session)",
+    vendorBidsPendingOpening: "GET /v1/vendor-bids?status=pending_opening (consejo)",
+    vendorBidsOpened: "GET /v1/vendor-bids?status=opened",
   },
   payments: {
     wompiMerchant: "GET /v1/payments/wompi/merchant-config",
@@ -288,7 +302,11 @@ export function createApp() {
     })
     .onError({ as: "global" }, ({ code, error, request }) => {
       if (CLIENT_ERROR_CODES[code] === true) return;
-      console.error(`[api] ${request.method} ${new URL(request.url).pathname} failed:`, redactForLog(error));
+      // The pathname can carry a public vendor-portal token, so it goes through the redactor too.
+      console.error(
+        `[api] ${request.method} ${redactText(new URL(request.url).pathname)} failed:`,
+        redactForLog(error),
+      );
       return Response.json(
         { error: "internal", message: "Ocurrió un error interno. Intenta de nuevo más tarde." },
         { status: 500 },
@@ -517,9 +535,18 @@ export function createApp() {
       handleStartSupportSession(request),
     )
     .post(PILOT_LEAD_PATH, async ({ request }) => withPilotLeadCors(request, await handlePilotLead(request)))
-    .get("/v1/public/vendor-bids/:token", ({ params }) =>
-      handlePublicVendorBid(params.token),
-    )
+    // Token in the X-Vendor-Token header, never in the path (B3). No route takes the token in the path; the old shapes
+    // are not routes (nginx answers them 404 as well).
+    // The public routes open no request transaction: the quota and the repository each take their own connection, and
+    // holding one while taking another starves the pool (see the M43 pool test). Tenant routes keep runInRequestTx.
+    .get("/v1/public/vendor-bids/lookup", ({ request }) => handlePublicVendorBidLookup(request))
+    .post("/v1/public/vendor-bids/submit", ({ request }) => handleSubmitVendorBid(request))
+    .post("/v1/vendor-invitations", ({ request }) => runInRequestTx(() => handleCreateVendorInvitation(request)))
+    .post("/v1/vendor-bids/:id/opening", ({ request, params }) =>
+      runInRequestTx(() => handleRequestVendorBidOpening(request, params.id)))
+    .post("/v1/vendor-bids/:id/opening/countersign", ({ request, params }) =>
+      runInRequestTx(() => handleCountersignVendorBidOpening(request, params.id)))
+    .get("/v1/vendor-bids", ({ request }) => runInRequestTx(() => handleListVendorBids(request)))
     .all("/api/auth/*", ({ request }) => authHandler(request))
     .get("/v1/me", ({ user }) => ({ id: user.id, email: user.email, name: user.name }), { auth: true })
     .get("/v1/payments/wompi/merchant-config", async () =>

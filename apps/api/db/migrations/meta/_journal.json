@@ -416,10 +416,17 @@
       "breakpoints": true
     },
     {
-      "idx": 69,
+      "idx": 92,
       "version": "7",
-      "when": 1798003200000,
-      "tag": "0069_m6_announcements",
+      "when": 1798003000000,
+      "tag": "0092_vendor_portal",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798003100000,
+      "tag": "0093_m6_announcements",
       "breakpoints": true
     }
   ]
