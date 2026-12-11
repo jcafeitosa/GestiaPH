@@ -32,7 +32,8 @@ if [[ "${1:-}" == "-p" ]]; then
   for a in "$@"; do [[ "$prev" == "--model" ]] && model="$a"; prev="$a"; done
   echo "omp $*" >> "$FAKE_LOG"
   if [[ -n "${FAKE_OMP_FAIL:-}" && " $FAKE_OMP_FAIL " == *" $model "* ]]; then echo "falha simulada" >&2; exit 1; fi
-  cat > "$FAKE_PROMPT" 
+  cat > "$FAKE_PROMPT"
+  if [[ -n "${FAKE_OMP_EMPTY:-}" && " $FAKE_OMP_EMPTY " == *" $model "* ]]; then exit 0; fi
   echo "resposta-omp-$model"
   exit 0
 fi
@@ -216,6 +217,12 @@ route_run "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_CODEX_USED=0.50 ROUTE
 check "mac fallback worker chega a NIM com modelo nvidia real" \
   "dry-run lane=nim-lightning model=nvidia/nvidia/nemotron-3.5-lightning-30b-a3b" "$(cat "$work/out")"
 
+# Plano e dry-run não chamam binário nenhum.
+: > "$FAKE_LOG"
+plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" -- worker >/dev/null
+route_run "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" -- worker
+check "plano e dry-run nao chamam omp nem codex" "0" "$(wc -l < "$FAKE_LOG" | tr -d ' ')"
+
 # ---------- 2b. Execução real contra binários falsos (sem quota) ----------
 route_run "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" ROUTE_DRY_RUN=0 -- worker
 check "execucao real worker: saida 0 no sucesso" "0" "$(code_of)"
@@ -253,6 +260,7 @@ nst2="$(S)"
 route_run "$nst2" "PATH=$work/cloud-bin" NVIDIA_API_KEY=test-only ROUTE_DRY_RUN=0 \
   ROUTE_NIM_URL="http://127.0.0.1:$nim_port/v1/chat/completions" -- worker
 check "falha real do NIM (429): saida 1, sem resposta" "1" "$(code_of)"
+check "falha real do NIM (429): stdout vazio" "" "$(cat "$work/out")"
 check "falha real do NIM: registrada no uso (conta no orcamento)" "1" \
   "$(grep -c '"lane":"nim-lightning","ok":false' "$nst2/usage.jsonl")"
 check "falha real do NIM: cooldown gravado" "1" \
@@ -262,6 +270,11 @@ route_run "$(S)" "PATH=$work/cloud-bin" NVIDIA_API_KEY=test-only ROUTE_DRY_RUN=0
 check "ROUTE_NIM_URL fora de 127.0.0.1 e recusado (chave nao vai para outro host)" "1" \
   "$(grep -c 'só aceita 127.0.0.1' "$work/err" || true)"
 
+# Saída vazia com código zero conta como falha e a próxima lane responde.
+: > "$FAKE_LOG"
+ve="$(S)"; exhaust_nim "$ve"
+route_run "$ve" "PATH=$work/mac-bin:$work/cloud-bin" ROUTE_DRY_RUN=0 FAKE_OMP_EMPTY="openai-codex/gpt-6-luna" -- worker
+check "saida vazia com codigo 0 conta como falha e cai para cli-luna" "resposta-codex-gpt-6-luna" "$(cat "$work/out")"
 # ---------- 2c. Execução real de cada lane primária e de cada papel ----------
 : > "$FAKE_LOG"
 route_run "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" ROUTE_DRY_RUN=0 -- critical
@@ -277,6 +290,14 @@ fb2="$(S)"; exhaust_nim "$fb2"
 route_run "$fb2" "PATH=$work/mac-bin:$work/cloud-bin" ROUTE_DRY_RUN=0 FAKE_OMP_FAIL="openai-codex/gpt-6.2-sol" -- critical
 check "execucao real critical com falha da primaria: cli-sol (gpt-6.2-sol via codex exec)" \
   "resposta-codex-gpt-6.2-sol" "$(cat "$work/out")"
+
+# Prompt de arquivo com várias linhas chega ao binário idêntico (sem newline final).
+printf 'linha um\nlinha dois com acento: ção' > "$work/prompt-multi.txt"
+rm -f "$FAKE_PROMPT"
+route_run "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" ROUTE_DRY_RUN=0 -- worker
+set +e; route_stdin_file() { env PATH="$work/mac-bin:$work/cloud-bin" ROUTE_DRY_RUN=0 ROUTE_STATE_DIR="$(S)" "$route" worker "$work/prompt-multi.txt" > /dev/null 2>&1; }; route_stdin_file; set -e
+check "prompt multi-linha de arquivo chega identico ao omp" "1" \
+  "$(if cmp -s "$work/prompt-multi.txt" "$FAKE_PROMPT"; then echo 1; else echo 0; fi)"
 
 # Encaminhamento do prompt e flags de segurança: o que chega ao binário é o que foi pedido.
 : > "$FAKE_LOG"; rm -f "$FAKE_PROMPT"
