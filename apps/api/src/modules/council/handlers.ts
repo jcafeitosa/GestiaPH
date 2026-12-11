@@ -6,10 +6,11 @@ import {
 } from "../../auth/roles.ts";
 import { errorResponse } from "../../tenant/errors.ts";
 import { requireTenantContext } from "../../tenant/guard.ts";
-import { persistenceNotImplementedResponse } from "../domain/persistence-pending.ts";
+import { countPendingApprovals } from "../governance/store.ts";
 
 /**
- * GET /v1/council/dashboard-summary — DB-D shell (M14). Widgets M32/M36 answer 501 until persistence lands.
+ * GET /v1/council/dashboard-summary — DB-D shell (M14). M36 pending approvals come from Postgres. M32 widgets are
+ * null (pending) until rendicion persistence lands, so no fixture data is served.
  */
 export async function handleCouncilDashboardSummary(
   request: Request,
@@ -25,6 +26,17 @@ export async function handleCouncilDashboardSummary(
     return errorResponse("forbiddenRole");
   }
 
-  // Widgets M32 and M36 need persistence; no fixture data is served.
-  return persistenceNotImplementedResponse();
+  return Response.json({
+    shell: "DB-D",
+    coproperty_id: ctxOrErr.copropertyId,
+    roles: ctxOrErr.roles,
+    widgets: {
+      // M36: real data from Postgres.
+      pending_approvals_m36: await countPendingApprovals(ctxOrErr),
+      // M32: pending until rendicion persistence lands. Null, never a fixture value.
+      rendicion_period_open_m32: null,
+      prestacion_administradora_pending: null,
+      portal_transparencia_nivel: null,
+    },
+  });
 }

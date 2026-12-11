@@ -111,7 +111,7 @@ describe("M2 T-4: council dashboard answers 403 forbidden_role", () => {
 });
 
 describe("council dashboard outside development", () => {
-  test("dashboard summary requires a session; widgets M32/M36 still answer 501 not_implemented_persistence", async () => {
+  test("dashboard summary requires a session", async () => {
     const res = await probeProductionApp({
       summary: { path: "/v1/council/dashboard-summary" },
     });
