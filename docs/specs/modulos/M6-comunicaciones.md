@@ -26,11 +26,12 @@ Público: administração (P-ADM), presidente ou consejo (P-COP), residentes (P-
 | G-LEGAL-COMMS-HORARIO | `abierto` | Avisos de crise (`crisis`) e franjas fora de cobrança. Bloqueia GA de CM-3 até o dictamen. Desenho provisório: janela mais restritiva por jurisdição em todos os canais externos (D-2, provisório, confirmar com asesor) | `critico-consolidado.md:77`; `docs/programa/gates/cluster-juridico-privacidade.md:83`; conflito com `plataforma-comunicaciones-notificaciones-eventos.md:140-141` ("Aplicado no desenho (ADR-019)") (D-2) |
 | G-COMMS-RETENCION | `abierto` | Sem prazo de retenção legal. Retenção configurável por tenant e purga automática desativada (D-5, provisório, confirmar com asesor). Bloqueia GA de CM-2 até validação jurídica | `critico-consolidado.md:78`; `cluster-juridico-privacidade.md:84` |
 | G-LEGAL-WHATSAPP | `abierto` | ToS Meta para cliente não oficial, Habeas opt-in e runbook de sessão. Bloqueia CM-4 e a promessa "WhatsApp incluido" no MSA | `critico-consolidado.md:51`; `cluster-juridico-privacidade.md:57`; `docs/architecture/adr/ADR-010-whatsapp-baileys.md` |
-| G-TENANT | `en progreso` (l.25) e `abierto` (l.327) | RLS por `coproperty_id` inexistente no código. Bloqueia GA E1–E6 | `critico-consolidado.md:21` e `:327` (estados divergentes no mesmo arquivo) |
+| G-TENANT | `cumplido` | RLS por `coproperty_id` existe e o job `tenant-rls` é exigido em `main` (CEO 2026-12-11, ADR-036). Não bloqueia E1; pendências de teste A→B listadas no pedido de reavaliação | `docs/programa/gates/decisoes-autonomas.md:19`; `apps/api/db/migrations/0094_m6_announcements.sql` |
 | G-LEGAL-PQRS | `en progreso` (l.30) e `abierto` (l.332) | Fluxo de avisos gerados por PQRS (M6-2) e confirmação ao residente | `critico-consolidado.md:30`, `:332`; E1 em `:149` |
 | G-OPS | `en progreso` | Runbook de crise (GAP-23) e SLA de portería. Entra no modo `crisis` | `critico-consolidado.md:33`, `:88`; `docs/ops/playbook-comunicacion-crisis-ph.md` |
 | G-LEGAL-MKT | `en progreso` (l.27) e `abierto` (l.329) | Copy de avisos sem claim normativo. Copy interina vencida em `docs/product/copy-marketing-interino-es-co.md` (`valid_until` 2026-03-31) | `critico-consolidado.md:27`, `:329` |
 | G-WA-TEMPLATE | `pendente` (só na spec §13) | Template de WhatsApp fora da janela de sessão | `plataforma-comunicaciones-notificaciones-eventos.md:211`. Não consta em `critico-consolidado.md` |
+| G-ADS | `abierto` (escopo sobre M6 não demonstrado no registro) | Patrocínio pago em M6 só após G-ADS (M29 D-2 `decidida`: G-ADS cobre todo patrocínio pago em M6, M28 e M30) | `docs/programa/decisoes-ceo-2026-12-10.tsv` (M29 D-2); `debate-cco.md` |
 | G-COMMS-LIMITES | `pendente` (só na spec §13) | Limites numéricos por conjunto e canal (sem valor em fonte) | `plataforma-comunicaciones-notificaciones-eventos.md:212` |
 | G-NATS-BUN, G-NATS-DURABILIDADE, G-NATS-TENANCY, G-MQTT-DISPOSITIVOS | `pendente` (só na spec §13) | Compatibilidade do cliente NATS com Bun 1.4.5, durabilidade do broker, tenancy NATS, protocolo MQTT | `plataforma-comunicaciones-notificaciones-eventos.md:203-213` |
 
@@ -70,7 +71,7 @@ Regra de tenant: todo perfil só lê avisos e recibos do próprio `coproperty_id
 - RN-1: todo aviso e todo recibo é escopado por `coproperty_id`. Fonte: `docs/engineering/plataforma-comunicaciones-notificaciones-eventos.md` §4; G-TENANT.
 - RN-2: nenhum canal envia antes de o evento estar persistido no outbox (`domain_event`) e publicado pelo relay. Fonte: `plataforma-comunicaciones-notificaciones-eventos.md` §5; G-COMMS-PLATFORM.
 - RN-3: o envio é idempotente por `dedupe_key = <type>:<aggregate_id>:<recipient_id>:<channel>`, com unicidade em `(coproperty_id, dedupe_key)`. Fonte: `plataforma-comunicaciones-notificaciones-eventos.md` §4 e §9.
-- RN-4: opt-out de um canal vigente bloqueia o envio nesse canal no mesmo ciclo, mesmo com sessão ativa. Exceção única: `crisis` (RN-5). Fonte: `docs/product/modulo-comunicaciones.md` (critério "push opt-out respetado"); `docs/engineering/integracion-comunicaciones-whatsapp.md` ("Ninguna plantilla sale sin registro de opt-in").
+- RN-4: opt-out de um canal vigente bloqueia o envio nesse canal no mesmo ciclo, mesmo com sessão ativa. Sem exceção em canal externo, nem em `crisis` (RN-5, D-3). `in_app` não é opt-outável e segue disponível. Fonte: `docs/product/modulo-comunicaciones.md` (critério "push opt-out respetado"); `docs/engineering/integracion-comunicaciones-whatsapp.md` ("Ninguna plantilla sale sin registro de opt-in").
 - RN-5: `emergency_override` é substituído pela categoria `crisis` (D-3, provisório, confirmar com asesor). `crisis` preserva sempre o envio `in_app` e exige categoria, justificativa e aprovador registrado. Não fura opt-out em canal externo até parecer do asesor; opt-in de WhatsApp e consentimento comercial nunca são contornados (D-3). Quem pode contornar opt-out em cada canal fica na Q-7.
 - RN-6: horário de contato. Aplica-se por padrão a janela mais restritiva configurada por jurisdição a todos os canais externos, inclusive avisos operativos e crise (D-2, provisório, confirmar com asesor; não é parecer sobre o alcance da Ley 2300, arts. 3 e 4). `crisis` exige categoria, justificativa e aprovador registrado e não contorna opt-out (RN-5, D-2, D-3). `in_app` permanece disponível a qualquer hora. Regra lida de `jurisdiction_rule` (RN-12).
 - RN-7: WhatsApp. Nenhum envio sem registro de opt-in vigente em `contact_preference`. Fonte: `integracion-comunicaciones-whatsapp.md`; ADR-010; G-LEGAL-WHATSAPP. O fluxo GestiaPH registra o opt-in associado ao conjunto/responsable e ao canal, antes de qualquer envio, com a evidência gravada em `contact_preference` (D-8, provisório, confirmar com asesor os papéis de responsável e encarregado).
@@ -78,13 +79,14 @@ Regra de tenant: todo perfil só lê avisos e recibos do próprio `coproperty_id
 - RN-9: retenção de `domain_event`, `delivery_attempt`, logs e histórico: não se fixa prazo legal de 12 meses nem de 60 dias. A política é configurável por tenant (`jurisdiction_rule`, `retention.days`, sem valor padrão) e a purga automática fica desativada até validação jurídica (D-5, provisório, confirmar com asesor). O número "60 dias" em `docs/programa/debates/debate-cso-detalle-es-co.md:120` não tem base legal e não entra em copy.
 - RN-10: patrocínio nunca aparece em aviso de PQRS, mora ou crise. Default desligado. Fonte: `docs/programa/debates/debate-cco.md` (Rodada 1, aceito).
 - RN-11: templates no locale da jurisdição (CO: `es-CO`), com `version`, `approved_by` e `status`. Fonte: `plataforma-comunicaciones-notificaciones-eventos.md` §4 e §6.
+- RN-13: confirmação de PQRS (US-10): o evento `pqrs.case.created.v1` (produtor M5) gera aviso `informativo` ao residente autor com o número do caso, uma vez por `dedupe_key`, sujeito a RN-4, RN-6 e RN-7. Fonte: `critico-consolidado.md:30`, `:332` (G-LEGAL-PQRS); E1 em `:149`.
 - RN-12: horário, consentimento, retenção, fuso e locale são lidos de `jurisdiction_rule` pelo `country_code` do conjunto. Nenhum `if` por país no código de domínio; CO é a única linha preenchida hoje. Fonte: README, "Jurisdição (multi-país)".
 
 ## 5. Modelo de dados
 
-Nenhuma tabela de comunicação existe em `apps/api/src/db/schema.ts` nem em `apps/api/db/migrations/`.
+Existem hoje só `announcement` e `processed_event`, em `apps/api/src/db/schema.ts` e na migração `apps/api/db/migrations/0094_m6_announcements.sql` (RLS ENABLE e FORCE; desvios na seção 9). As demais tabelas abaixo são `spec-only`.
 
-Tabelas planejadas (proposta de engenharia, não existente). As oito primeiras vêm de `docs/engineering/plataforma-comunicaciones-notificaciones-eventos.md` §4. `announcement` é proposta desta spec: não consta em §4 e precisa de aprovação do CTO.
+Tabelas planejadas (proposta de engenharia; `announcement` e `processed_event` existem parcialmente, as outras são `spec-only`). As oito primeiras vêm de `docs/engineering/plataforma-comunicaciones-notificaciones-eventos.md` §4. `announcement` é proposta desta spec: não consta em §4 e precisa de aprovação do CTO.
 
 | Tabela | Colunas principais | PII | Tenant | Índice / unicidade |
 | --- | --- | --- | --- | --- |
@@ -104,33 +106,36 @@ Chave de tenant: `coproperty_id` com RLS (G-TENANT). `country_code` vem do conju
 
 ## 6. API e contratos
 
-Nenhuma rota de comunicação existe em `apps/api/src/app.ts` (223 linhas) e nenhum contrato em `packages/contracts/src/`. Tudo abaixo é planejado.
+Existem hoje `GET` e `POST /v1/communications/announcements` (`apps/api/src/app.ts:424-425`, `apps/api/src/modules/communications/handlers.ts`). Não existe contrato em `packages/contracts/src/`. As demais rotas abaixo são `spec-only`.
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/v1/communications/announcements` | P-ADM, P-COP | `title`, `body`, `layer`, `audience`, `requires_ack`, `crisis_category`, `justification` e `approver_person_id` (obrigatórios em `crisis`) | 201 `announcement` | 400 sem `Idempotency-Key`; 409 `Idempotency-Key` repetida com corpo distinto; 422 `layer` inválida ou `crisis` sem categoria, justificativa ou aprovador (RN-6, D-3); 422 patrocínio em aviso crítico (RN-10); 403 perfil sem permissão |
+| POST | `/v1/communications/announcements` | P-ADM, P-COP | `title`, `body`, `layer`, `audience`, `requires_ack`, `crisis_category`, `justification` e `approver_person_id` (obrigatórios em `crisis`) | 201 `announcement` | 200 replay com mesma chave e mesmo corpo; 400 sem `Idempotency-Key`; 409 `Idempotency-Key` repetida com corpo distinto; 422 `layer` inválida ou `crisis` sem categoria, justificativa ou aprovador (RN-6, D-3); 422 patrocínio em aviso crítico (RN-10); 403 perfil sem permissão |
 | GET | `/v1/communications/announcements` | todos do conjunto | `cursor`, `limit` | lista paginada do próprio `coproperty_id` | 403 outro conjunto |
 | POST | `/v1/communications/announcements/:id/read` | residente | — | 204 | 404 aviso fora do conjunto |
 | GET | `/v1/communications/announcements/:id/deliveries` | P-ADM, P-COP | — | recibos por canal e pessoa, com `read_at` | 403; 404 |
 | PUT | `/v1/communications/preferences/:channel` | próprio residente | `category`, `opt_in` (bool) | 200 `contact_preference` | 422 WhatsApp sem opt-in registrado com evidência (RN-7, D-8); 422 canal SMS (sem provedor, D-4); 422 canal não disponível no conjunto |
 | POST | `/v1/communications/whatsapp/session` | P-ADM | — (inicia QR) | 202 e QR de sessão | 409 sessão já ativa; 503 reconexão em andamento (tabela de códigos de `integracion-comunicaciones-whatsapp.md`) |
 
-Escritas que disparam envio exigem `Idempotency-Key`. Formato de erro: `{ error: "<snake_case_code>", message }`, o padrão plano do repositório; `message` no locale do conjunto (CO: `es-CO`, via `jurisdiction_rule`).
+M6 não manipula valores monetários (sem `amount_minor`). Escritas que disparam envio exigem `Idempotency-Key`. Formato de erro: `{ error: "<snake_case_code>", message }`, o padrão plano do repositório; `message` no locale do conjunto (CO: `es-CO`, via `jurisdiction_rule`).
 
 ## 7. Integrações e eventos
 
 Produção (M6 publica):
-- `communications.notice.published.v1`: produtor M6; consumidores: a própria plataforma de comunicações (audiência). Payload mínimo: `event_id`, `announcement_id`, `coproperty_id`, `layer`, `audience_ref`, `published_at`. Entrega por outbox (ADR-020), nunca publicação direta.
+- `communications.notice.published.v1`: produtor M6; consumidores: o consumidor de audiência do próprio M6 (`consumer = comms.audience`, registra em `processed_event`) e o feed in-app (M6). Payload mínimo: `event_id`, `announcement_id`, `coproperty_id`, `layer`, `audience_ref`, `published_at`. Entrega por outbox (ADR-020), nunca publicação direta.
 
 Consumo (M6 recebe; lista da spec §3.1):
-- `pqrs.case.created.v1`, `pqrs.case.status_changed.v1` (M5): confirmação ao residente.
-- `reservation.created.v1`, `reservation.cancelled.v1` (M7): aviso operacional.
-- `workforce.task.assigned.v1`, `workforce.task.completed.v1` (M11): aviso operacional.
-- `finance.invoice.issued.v1` (M8): cobrança, sujeita a RN-6.
-- `finance.payment.received.v1` (M9 / Wompi): recibo.
-- `governance.assembly.convened.v1` (M10): convocatória.
-- `porteria.incident.opened.v1` (produtor M21): aviso de crise, se aplicável (ver conflito de IDs em D-9).
-- `integrations.whatsapp.session.disconnected.v1`: alerta ao admin.
+- `pqrs.case.created.v1`, `pqrs.case.status_changed.v1` (produtor M5; consumidor M6, `consumer = comms.notify`): confirmação ao residente (RN-13).
+- `reservation.created.v1`, `reservation.cancelled.v1` (produtor M7; consumidor M6): aviso operacional.
+- `workforce.task.assigned.v1`, `workforce.task.completed.v1` (produtor M11; consumidor M6): aviso operacional.
+- `finance.invoice.issued.v1` (produtor M8; consumidor M6): cobrança, sujeita a RN-6.
+- `finance.payment.received.v1` (produtor M9 / Wompi; consumidor M6): recibo.
+- `governance.assembly.convened.v1` (produtor M10; consumidor M6): convocatória.
+- `porteria.incident.opened.v1` (produtor: portería; ID de módulo conforme catálogo, D-9; consumidor M6): aviso de crise, se aplicável.
+- `paquete.*` (produtor M4; consumidor M6): aviso de paquete por push e `in_app` via outbox e `dedupe_key`; WhatsApp só com opt-in registrado, após G-OPS e G-LEGAL-WHATSAPP (M4 D-9 `decidida`). Nome exato do evento: Q-10.
+- Chamadas de M33 (SAC por ticket assíncrono: `in_app`, e-mail, WhatsApp com opt-in; sem chat ao vivo, M33 D-3 `decidida`) e M25 (comunicado massivo sem dado pessoal exige validação do CEO e de proteção de dados, M25 D-9 `decidida-ceo-spec`) usam o mesmo outbox de M6 e as mesmas regras RN-4, RN-6 e RN-7.
+- `integrations.whatsapp.session.disconnected.v1` (produtor: serviço Baileys de M6, INT-WhatsApp conforme D-9; consumidor M6): alerta ao admin.
+- Recibos: `communications.delivery.recorded.v1` (produtor M6; consumidor M6, tela de recibos), proposta `spec-only`.
 
 Canais: in-app (feed), push (FCM e APNs, catalogados em `docs/engineering/stack-catalog.md:124-125`), e-mail (sem provedor, G-COMMS-EMAIL-SMS), WhatsApp (Baileys 7.1.1 fixado, canal v1, ADR-010 `accepted`, D-7 `decidida`; Cloud API/BSP oficial fica pendente-externo: G-LEGAL-WHATSAPP e custo aprovado pelo CFO antes de GA massivo). SMS: fora até provedor selecionado e G-COMMS-EMAIL-SMS fechado; nenhum fallback SMS é prometido nem implementado (D-4, provisório, confirmar com CTO/CFO; recomendação em estudo: AWS End User Messaging SMS com short code CO, custo exige CFO).
 
@@ -168,7 +173,7 @@ Evidência de PR 1 (branch `claude/m6-comunicaciones-pr1`, backend apenas):
 - Evento `communications.notice.published.v1` no `event_store` (stream `announcement:<id>`), payload com `announcement_id`, `layer`, `audience_kind`, `published_at`; sem título nem corpo.
 - Testes: `announcement-rules.test.ts` (regras puras), `announcements-rls.test.ts` (isolamento entre conjuntos, eventos isolados, duplicata concorrente, `processed_event`), `announcements-http.test.ts` (matriz de 403, validação 400/422, replay 200/201, 409, duplicata concorrente por HTTP, isolamento por cabeçalho).
 - Desvio de RN-6 nesta PR: `crisis` exige justificativa e categoria, mas o aprovador ainda não é registrado (coluna `approved_by_person_id`, `crisis_category` e validação ficam para M6-5, conforme D-2 e D-3). Registrado aqui para não passar em silêncio.
-- Desvios de §5 e §6 nesta PR: não existe `domain_event` (o outbox é `event_store`, ADR-020 com a decisão de reutilizar a tabela); `announcement` não tem `country_code`, `requires_ack` nem `status`; não há paginação por cursor (apenas `limit`, 1 a 100); `asamblea` e `patrocinio` respondem 422 `layerNotAvailable`; não há consumidores, `processed_event` fica sem uso além do teste; `contact-window.ts` não é usado (nada é enviado).
+- Desvios de §5 e §6 nesta PR: não existe `domain_event` (o outbox é `event_store`, ADR-020 com a decisão de reutilizar a tabela); `announcement` não tem `country_code`, `requires_ack` nem `status`; não há paginação por cursor (apenas `limit`, 1 a 100); `asamblea` e `patrocinio` respondem 422 `layerNotAvailable`; não há consumidores, `processed_event` fica sem uso além do teste e nada é enviado. Um módulo de janela de contato é proposta de M6-5 (`spec-only`; não existe arquivo hoje).
 - Não existe ainda: `notification_request`, `notification_recipient`, `delivery_attempt`, `contact_preference`, `message_template`, `dead_letter`, `jurisdiction_rule`, leitura de aviso (`/read`), recibos (`/deliveries`), preferências, WhatsApp, e-mail, push e SMS (G-COMMS-EMAIL-SMS, G-LEGAL-WHATSAPP).
 
 Evidência anterior, mantida: `apps/api/src/app.ts` não tinha rota de comunicação antes da PR 1; `packages/contracts/src/` não tem envelope de evento nem contrato de aviso; falsos positivos da busca (`agent-card.ts`, `mcp-http.ts`, `mcp-transport.ts`, `dev-fixtures.ts`) continuam não sendo M6.
@@ -179,13 +184,20 @@ Evidência anterior, mantida: `apps/api/src/app.ts` não tinha rota de comunica�
 - T-2 (RN-3, US-7): o mesmo `domain_event` processado duas vezes gera uma única `delivery_attempt` por canal.
 - T-3 (RN-2): evento persistido no outbox e relay interrompido com `kill -9` é publicado após o restart; nada se perde.
 - T-4 (RN-4, US-4): opt-out de push ou WhatsApp bloqueia o envio no mesmo ciclo, com sessão ativa, inclusive em `crisis`: o envio `in_app` segue e o canal externo com opt-out não sai (D-3).
-- T-5 (RN-6, US-8): envio fora da franja é bloqueado em todos os canais externos (cobrança, operativo e crise), enquanto `in_app` sai; `crisis` sem categoria, justificativa ou aprovador retorna 422 (D-2, D-3).
+- T-5 (RN-6, US-8; `spec-only` até M6-5, pois o código da PR 1 ainda não registra aprovador): envio fora da franja é bloqueado em todos os canais externos (cobrança, operativo e crise), enquanto `in_app` sai; `crisis` sem categoria, justificativa ou aprovador retorna 422 (D-2, D-3).
 - T-6 (RN-7, US-9): envio WhatsApp sem `contact_preference` com opt-in vigente e `consent_evidence` é rejeitado, inclusive em `crisis` (D-3, D-8).
 - T-7 (RN-8): template sem `status` aprovado não é publicado.
 - T-8 (RN-10): `layer = patrocinio` em aviso de PQRS ou mora é rejeitado.
 - T-9 (API): POST `/v1/communications/announcements` sem `Idempotency-Key` retorna 400; repetição com corpo distinto retorna 409.
 - T-10 (matriz): residente chamando POST de publicação retorna 403.
-- T-11 (NFR, durabilidade): valores de retenção do broker não são fixados por teste até G-NATS-DURABILIDADE.
+- T-11 (NFR, durabilidade): com o relay parado após o commit do evento, `published_at` fica nulo e a consulta de pendentes o retorna; após o restart, o evento é publicado uma vez. Falha se o relay marcar `published_at` antes do ack do broker. Valores de retenção do broker ficam para G-NATS-DURABILIDADE.
+- T-15 (RN-1, isolamento): com dois conjuntos, `contact_preference`, `delivery_attempt`, `dead_letter` e `whatsapp_session` do conjunto A retornam zero linhas sob o contexto do conjunto B (RLS). Falha se faltar política em qualquer tabela.
+- T-16 (RN-11, US-2): template com `locale` diferente do `locale` do conjunto, ou duas linhas com a mesma `(country_code, key, version, locale)`, são rejeitados; a circular de P-COP usa a versão aprovada mais recente. Falha se a versão antiga for usada.
+- T-17 (RN-12): alterar `contact_hours`, `timezone` e `locale` em `jurisdiction_rule` de um `country_code` muda o comportamento sem mudança de código; busca estática no módulo `communications` não encontra literal de país (`'CO'`) em regra de domínio. Falha se houver `if` por país.
+- T-18 (US-3): `POST /announcements/:id/read` grava `read_at` uma vez; segunda chamada mantém o primeiro `read_at`; aviso de outro conjunto retorna 404.
+- T-19 (US-5): aviso `urgente` gera `delivery_attempt` push com prioridade alta e não gera SMS (D-4); com opt-out de push, o push não sai (RN-4).
+- T-20 (US-6): `GET /announcements/:id/deliveries` devolve um recibo por pessoa e canal com `read_at`; residente recebe 403; conjunto B recebe 404.
+- T-21 (US-10, RN-13): `pqrs.case.created.v1` processado duas vezes gera um só aviso ao residente autor, com o número do caso; falha se duplicar ou se enviar a outra pessoa.
 - T-12 (RN-9, D-5): sem valor em `retention.days`, nenhuma purga automática roda; com valor definido pelo tenant, a purga continua desativada enquanto `retention.auto_purge` for false.
 - T-13 (D-4): aviso `urgente` não gera `delivery_attempt` com canal SMS; a API rejeita SMS com 422.
 - T-14 (D-6): teste de compatibilidade de `@nats-io/jetstream` sob Bun 1.4.5 cobre publish, consume, ack e reconexão antes de qualquer código de relay.
@@ -218,16 +230,16 @@ Decisões:
 | --- | --- | --- | --- |
 | D-1 | Status do ADR-020: `proposed` no frontmatter, "este ADR accepted" na linha 44, `propuesto` no gate. | `ADR-020:3,44`; `critico-consolidado.md:75`; `docs/programa/gates/decisoes-autonomas.md:30,44` | `decidida` (CEO, 2026-12-10): status vigente é `proposed`; texto "accepted" no corpo é erro a corrigir; aceite formal segue com o CEO via G-COMMS-PLATFORM |
 | D-2 | Horário Ley 2300 além de cobrança e lembrete de expensas (avisos operativos, crise). | `plataforma-…eventos.md:140-141`; `cluster-juridico-privacidade.md:83`; ADR-020:25 | `decidida-provisoria` (CEO, 2026-12-11), confirmar com asesor: janela mais restritiva por jurisdição em todos os canais externos, inclusive operativos e crise; `crisis` com categoria, justificativa e aprovador, sem contornar opt-out; `in_app` livre. Reabrir com dictamen para G-LEGAL-COMMS-HORARIO. Não valida exceções legais |
-| D-3 | `emergency_override` (produto) vs `crisis` (ADR-020). Quem pode furar opt-out e por qual categoria. | `modulo-comunicaciones.md:75`; ADR-020:24-25 | `decidida-provisoria` (CEO, 2026-12-11), confirmar com asesor: `emergency_override` substituído por `crisis`; `in_app` preservado; justificativa e aprovador registrados; sem furar opt-out externo até parecer; opt-in de WhatsApp e consentimento comercial nunca contornados. Substitui a decisão anterior de 2026-12-10 (override só para emergência por admin PH ou portaria) |
+| D-3 | `emergency_override` (produto) vs `crisis` (ADR-020). Quem pode furar opt-out e por qual categoria. | `modulo-comunicaciones.md:75`; ADR-020:24-25 | `decidida-provisoria` (CEO, 2026-12-11), confirmar com asesor: `emergency_override` substituído por `crisis`; `in_app` preservado; justificativa e aprovador registrados; sem furar opt-out externo até parecer; opt-in de WhatsApp e consentimento comercial nunca contornados. Em `decisoes-ceo-2026-12-10.tsv` D-2 e D-3 eram `pendente-asesor` e D-4 e D-6 `pendente-externo`; passam a provisórias em `docs/programa/decisoes-ceo-2026-12-11-pendentes.tsv` (workspace de decisões pendentes, a ser mesclado ao repositório). `docs/architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md:25` diverge (crisis fora da janela) e precisa de ajuste em PR próprio; até lá vale D-2, e a objeção do CPO (crise sem dependência de horário) permanece risco aberto |
 | D-4 | SMS fallback no urgente (produto) vs provedor de SMS não escolhido (G-COMMS-EMAIL-SMS). | `modulo-comunicaciones-conjunto.md` (capa Urgente); `critico-consolidado.md:76`; `decisoes-autonomas.md:31` | `decidida-provisoria` (CEO, 2026-12-11), confirmar com CTO/CFO: urgente sem SMS até provedor selecionado e G-COMMS-EMAIL-SMS fechado; sem promessa nem implementação de fallback SMS; canais já disponíveis mantidos. Reabrir com provedor e custo aprovado pelo CFO |
 | D-5 | Retenção de logs e histórico; valores de 12 meses (produto) e "60 dias" (sem base). | `modulo-comunicaciones.md`; `cluster-juridico-privacidade.md:84` | `decidida-provisoria` (CEO, 2026-12-11), confirmar com asesor: sem prazo legal fixado; retenção configurável por tenant; purga automática desativada até validação jurídica. Prazo, exceções e tratamento por categoria seguem na Q-3 |
 | D-6 | Runtime: Bun 1.4.5 (ADR-020, decisão 15) vs Node (Baileys 7.1.1). | `ADR-020:37`; `integracion-comunicaciones-whatsapp.md:80`; `stack-catalog.md:118` | `decidida-provisoria` (CEO, 2026-12-11), confirmar com CTO: runtime por serviço, Bun padrão; Node LTS no serviço Baileys se exigido; relay só após teste NATS sob Bun 1.4.5, senão Node >= 22 dedicado. G-NATS-BUN e aceite do ADR-020 pendentes |
-| D-7 | Canal WhatsApp: ADR-010 (Baileys, `accepted`) vs `debate-integracoes.md` R4 (BSP / Cloud API). | `ADR-010:2-3,15,23`; `integracion-comunicaciones-whatsapp.md:18-25` | `decidida` (CEO, 2026-12-10, em `decisoes-ceo-2026-12-10.tsv`): Baileys é o canal WhatsApp v1; Cloud API/BSP oficial fica pendente-externo (G-LEGAL-WHATSAPP e custo CFO antes de GA massivo). Substitui a decisão anterior de BSP em produção |
+| D-7 | Canal WhatsApp: ADR-010 (Baileys, `accepted`) vs `debate-integracoes.md` R4 (BSP / Cloud API). | `ADR-010:2-3,15,23`; `integracion-comunicaciones-whatsapp.md:18-25` | `decidida` (CEO, 2026-12-10, em `decisoes-ceo-2026-12-10.tsv`): Baileys é o canal WhatsApp v1; Cloud API/BSP oficial fica pendente-externo (G-LEGAL-WHATSAPP e custo CFO antes de GA massivo). A posição "BSP ou Cloud API em produção" vinha de `debate-integracoes.md` R4 (debate, não decisão CEO) |
 | D-8 | Quem coleta e responde pelo opt-in de WhatsApp. | `cluster-juridico-privacidade.md` Rodada 4, item 14; `integracion-comunicaciones-whatsapp.md:123` | `decidida-provisoria` (CEO, 2026-12-11), confirmar com asesor: fluxo GestiaPH registra o opt-in associado ao conjunto/responsable e ao canal antes de qualquer envio, com evidência na tabela de consentimento. Papel jurídico final (responsável e encarregado) segue com o asesor |
 | D-9 | Identidade de IDs: M6 repetido no catálogo; M24 e M21 em conflito. | `catalogo-modulos.md:40,43,79-92`; `acta-g0-1-renumeracion-catalogo.md:28,38` | `decidida` (CEO, 2026-12-10): vale o catálogo; duplicatas M3 a M11 removidas; M21 = Seguridad, M24 = Proveedores; integrações (WhatsApp, Wompi, MQTT) usam INT-* |
-| D-10 | Isolamento por `coproperty_id` com RLS e teste de vazamento antes de produção. | `critico-consolidado.md:21`; ADR-020 §4 | `aceita` (engenharia; depende de G-TENANT) |
-| D-11 | Outbox antes de qualquer envio (RN-2). | `plataforma-…eventos.md` §5; G-COMMS-PLATFORM | `aceita` (engenharia; critério do gate) |
-| D-12 | Patrocínio fora de avisos críticos, default desligado (RN-10). | `debate-cco.md:52,215` (aceito pelo CEO) | `aceita` |
+| D-10 | Isolamento por `coproperty_id` com RLS e teste de vazamento antes de produção. | `critico-consolidado.md:21`; ADR-020 §4 | `proposta` (decisão local da spec; sem aprovador registrado) |
+| D-11 | Outbox antes de qualquer envio (RN-2). | `plataforma-…eventos.md` §5; G-COMMS-PLATFORM | `proposta` (decisão local da spec; critério do gate) |
+| D-12 | Patrocínio fora de avisos críticos, default desligado (RN-10). | `debate-cco.md:52,215` (aceito pelo CEO) | `proposta` (decisão local da spec; fonte `debate-cco.md`) |
 | D-13 | Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou canal brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |
 
 Objeções do Crítico (C-n):
@@ -249,13 +261,14 @@ Objeções do Crítico (C-n):
 | Q-6 | ¿Cómo se mapean los perfiles P-ADM, P-COP, P-AUTO, P-RES y P-OTR a los roles de código (`apps/api/src/auth/roles.ts`), y qué definición tienen P-AUTO y P-OTR? | CEO + CTO |
 | Q-7 | ¿Quién puede contornar legalmente el opt-out, y en qué canal, en una `crisis`? (D-3 provisoria: nadie en canal externo hasta el parecer) | asesor legal |
 | Q-8 | Resuelta por D-9 (`decidida`): vale el catálogo; M21 = Seguridad, M24 = Proveedores. | cerrada |
+| Q-10 | ¿Cuál es el nombre y la versión exactos del evento de M4 que dispara el aviso de paquete? | producto + M4 |
 | Q-9 | ¿Puede el sistema guardar y procesar datos de residentes fuera del país de origen, y qué transferencia internacional exige cada país de la expansión? Requisito previo a cada expansión. | asesor legal por país |
 
 ## 13. Riscos e dependências (máx 5)
 
 1. Envio sem outbox, preferência ou horário (duplicidade e contato fora de franja). Mitigação: RN-2, RN-3, T-2 a T-6.
 2. Conta WhatsApp bloqueada por ToS ou contato sem Habeas (G-LEGAL-WHATSAPP). Mitigação: CM-4 só após gate.
-3. Vazamento entre conjuntos (G-TENANT). Mitigação: RLS e T-1.
+3. Vazamento entre conjuntos (G-TENANT). Mitigação: RLS (G-TENANT `cumplido`), T-1 e T-15.
 4. Promessa de SMS e e-mail sem provedor (G-COMMS-EMAIL-SMS). Mitigação: D-4 (urgente sem SMS), T-13.
 5. Modo `crisis` usado como brecha para contato fora de franja (D-2, D-3). Mitigação: categoria, justificativa e aprovador obrigatórios, sem contornar opt-out (RN-5, RN-6, T-5).
 
@@ -266,9 +279,9 @@ Objeções do Crítico (C-n):
 ## 15. Backlog (IDs `M6-<n>`)
 
 - M6-1: outbox (`domain_event`, `processed_event`), envelope versionado e relay; teste de `kill -9`. Épica E1. Depende de G-COMMS-PLATFORM, G-NATS-BUN com T-14 (D-6), G-NATS-DURABILIDADE (CM-0). D-1 já `decidida`.
-- M6-2: tabela `announcement` com RLS por `coproperty_id`, API de publicação e feed in-app, com RN-1 e T-1. Épica E1. Depende de G-TENANT.
+- M6-2: tabela `announcement` com RLS por `coproperty_id`, API de publicação e feed in-app, com RN-1 e T-1. Épica E1. G-TENANT `cumplido`; sem dependência de gate de tenant.
 - M6-3: consumidor idempotente, `notification_request` e entrega in-app com recibo de leitura (CM-1). Épica E1. Depende de M6-1 e M6-2.
-- M6-4: `contact_preference` com `consent_evidence`, opt-out e push (FCM e APNs) com recibos (CM-2). Épica E2. GA depende de G-COMMS-RETENCION (D-5) e G-TENANT.
+- M6-4: `contact_preference` com `consent_evidence`, opt-out e push (FCM e APNs) com recibos (CM-2). Épica E2. GA depende de G-COMMS-RETENCION (D-5).
 - M6-5: janela mais restritiva por jurisdição em todos os canais externos, `crisis` com categoria, justificativa e aprovador (colunas novas em `announcement`) e templates aprovados (CM-3). Épica E2. Implementável com D-2 e D-3 provisórias; GA depende de G-LEGAL-COMMS-HORARIO e G-LEGAL-MKT.
 - M6-6: canal WhatsApp via Baileys (v1, D-7) por `coproperty_id`, em serviço Node LTS se exigido (D-6), com opt-in registrado e evidência (D-8) e template fora de janela (CM-4). Épica E2. Depende de G-LEGAL-WHATSAPP, G-WA-TEMPLATE; GA massivo depende de Cloud API/BSP e custo CFO.
 - M6-7: e-mail (CM-5). SMS fora até provedor e G-COMMS-EMAIL-SMS (D-4). Épica E2. Depende de G-COMMS-EMAIL-SMS e custo CFO.
