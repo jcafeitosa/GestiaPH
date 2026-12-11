@@ -447,14 +447,21 @@
       "idx": 96,
       "version": "7",
       "when": 1798003400000,
-      "tag": "0096_m52_staff_core",
+      "tag": "0096_platform_tenant_audit_no_truncate",
       "breakpoints": true
     },
     {
       "idx": 97,
       "version": "7",
       "when": 1798003500000,
-      "tag": "0097_m39_time_entries",
+      "tag": "0097_m52_staff_core",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1798003600000,
+      "tag": "0098_m39_time_entries",
       "breakpoints": true
     }
   ]

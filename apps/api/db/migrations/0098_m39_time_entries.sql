@@ -1,3 +1,4 @@
+-- M39 time entries (migration 0098; renumbered after M52 0097).
 CREATE TABLE "time_entries" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"coproperty_id" uuid NOT NULL,
