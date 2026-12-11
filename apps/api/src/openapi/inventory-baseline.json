@@ -8,7 +8,15 @@
     "POST /v1/polls",
     "POST /v1/polls/:id/close",
     "POST /v1/polls/:id/publish",
-    "POST /v1/polls/:id/votes"
+    "POST /v1/polls/:id/votes",
+    "POST /v1/reservations/:id/approve",
+    "POST /v1/reservations/:id/cancel",
+    "POST /v1/reservations/:id/reject"
   ],
-  "missingTest": []
+  "missingTest": [
+    "GET /v1/reservations/mine",
+    "POST /v1/reservations/:id/approve",
+    "POST /v1/reservations/:id/cancel",
+    "POST /v1/reservations/:id/reject"
+  ]
 }

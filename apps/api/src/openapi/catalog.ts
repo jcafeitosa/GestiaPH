@@ -30,7 +30,7 @@ import {
 import { obligationsListSchema, pqrsListSchema } from "@gestiaph/contracts/operations";
 import { councilDashboardSummarySchema } from "@gestiaph/contracts/council";
 import { approvalsListSchema, rendicionStatusSchema } from "@gestiaph/contracts/governance";
-import { commonAreasListSchema, reservationsListSchema } from "@gestiaph/contracts/reservations";
+import { commonAreasListSchema, reservationActionResponseSchema, reservationsListSchema } from "@gestiaph/contracts/reservations";
 import {
   intranetPostCreateBodySchema,
   intranetPostEnvelopeSchema,
@@ -542,6 +542,13 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH, Role.DIRECTOR, Role.PORTERIA, Role.STAFF],
     response: reservationsListSchema,
   },
+  "GET /v1/reservations/mine": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "List the reservations of the units the resident holds",
+    roles: [...RESIDENT_ROLES],
+    response: reservationsListSchema,
+  },
   "POST /v1/reservations": {
     access: "tenant",
     tag: "reservations",
@@ -550,6 +557,27 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     body: reservationCreateBodySchema,
     response: reservationCreateResponseSchema,
     successStatus: 201,
+  },
+  "POST /v1/reservations/:id/approve": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Approve a pending common-area reservation",
+    roles: [Role.ADMIN_PH],
+    response: reservationActionResponseSchema,
+  },
+  "POST /v1/reservations/:id/reject": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Reject a pending common-area reservation",
+    roles: [Role.ADMIN_PH],
+    response: reservationActionResponseSchema,
+  },
+  "POST /v1/reservations/:id/cancel": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Cancel a reservation (admin, or the resident who holds the unit)",
+    roles: [Role.ADMIN_PH, Role.RESIDENTE, Role.COPROPIETARIO],
+    response: reservationActionResponseSchema,
   },
   "GET /v1/workforce/tasks": {
     access: "tenant",
