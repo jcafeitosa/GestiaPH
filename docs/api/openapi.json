@@ -22495,6 +22495,132 @@
         "x-tenant-scoped": true
       }
     },
+    "/v1/space-nodes/validation": {
+      "get": {
+        "operationId": "getV1Space-nodesValidation",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "validation": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "sectorRepresentatives": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "status": {
+                              "const": "pending_migration",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status"
+                          ],
+                          "type": "object"
+                        },
+                        "unitNodes": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "status": {
+                              "enum": [
+                                "ok",
+                                "fail"
+                              ],
+                              "type": "string"
+                            },
+                            "total": {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            "withoutNode": {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "total",
+                            "withoutNode"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "unitNodes",
+                        "sectorRepresentatives"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "validation"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Read the directorio configuration validation",
+        "tags": [
+          "directorio"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "admin_ph",
+          "director",
+          "presidente_consejo",
+          "consejero",
+          "tesorero_consejo",
+          "secretario_consejo"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
     "/v1/tenant/ping": {
       "get": {
         "operationId": "getV1TenantPing",
