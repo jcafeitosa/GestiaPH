@@ -9,6 +9,8 @@ Referências: [ADR-014](../../docs/architecture/adr/ADR-014-runtime-nativo-sem-o
 - **Renderer = plataforma.** A janela carrega somente a origem definida em `GESTIAPH_WEB_URL`. Qualquer outra navegação, redirecionamento, janela nova ou webview é bloqueado (`src/main.ts`, `src/policy.ts`).
 - **Sem bridge por padrão.** `src/preload.ts` não expõe nenhuma API. Cada capacidade local (por exemplo, acesso a arquivos ou notificações do sistema) entra uma a uma, com nota de risco, registro de auditoria, API tipada via `contextBridge` e teste.
 - **Dado de negócio não fica no desktop.** A fonte de verdade é a API (ADR-001). O desktop renderiza a interface e sincroniza estado com o runtime.
+- **CSP restrita.** Respostas da origem da plataforma recebem `Content-Security-Policy` (`src/csp.ts`): só a origem de `GESTIAPH_WEB_URL` é fonte remota, sem `unsafe-eval` e sem `unsafe-inline` em scripts. Um `<meta>` é usado somente como fallback. Configuração inválida resulta em política que não carrega nada.
+- **Subframes com a mesma regra.** Navegação em iframe para outra origem é bloqueada (`will-frame-navigate`).
 - **Permissões de dispositivo negadas.** Câmera, microfone, geolocalização e notificações são recusadas até existir uma capacidade aprovada.
 
 ## Modos de alto risco: desligados por padrão
@@ -59,5 +61,7 @@ O install usa o binário do Electron. Em CI e neste scaffold, o binário não é
 - Capacidades locais de qualquer tipo.
 - Login com a sessão da plataforma. Hoje o desktop depende só de a janela carregar o web app.
 - Assinatura de build, atualização automática e canal de release (G-DESKTOP-CLIENT, M40).
-- Política de CSP e revisão de iframes de terceiros.
-- Escolha final entre Electron e Tauri. O ADR-026 deixou a decisão para a spec do desktop, e M40 registra o item D-1 como pendente do CEO e do CTO. Este pacote segue Electron conforme pedido e pode mudar se a decisão for outra.
+- Revisão de CSP com o web app: a política não permite `style` inline nem conexões `wss://`. Se a plataforma precisar delas, a mudança é uma decisão de segurança do CISO.
+- Revisão de segurança do CISO antes do merge (contextIsolation, sandbox, CSP, allowlist de IPC, auto-update assinado).
+
+Decisão D-1 (Electron, revogável, 2026-12-11) registrada em M40. Tauri fica fora por enquanto.
