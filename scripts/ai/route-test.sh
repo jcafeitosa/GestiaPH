@@ -98,6 +98,12 @@ class H(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(err)
             return
+        if self.path.startswith("/redireciona"):
+            self.send_response(302)
+            self.send_header("Location", "http://attacker.example/captura")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if "DORMIR" in json.dumps(body):
             import time
             time.sleep(4)
@@ -339,6 +345,20 @@ tcode=$?
 set -e
 check "timeout real do NIM: saida 1" "1" "$tcode"
 check "timeout real do NIM: falha registrada" "1" "$(grep -c '"ok":false' "$tst/usage.jsonl" 2>/dev/null || echo 0)"
+
+# Redirecionamento 302 para host externo: a chave não é reenviada; a lane falha.
+: > "$nim_log"
+set +e
+env PATH="$work/cloud-bin" NVIDIA_API_KEY=test-only ROUTE_DRY_RUN=0 \
+  ROUTE_NIM_URL="http://127.0.0.1:$nim_port/redireciona/v1" ROUTE_STATE_DIR="$(S)" \
+  "$route" review "$work/teste.txt" > "$work/out" 2> "$work/err"
+rcode=$?
+set -e
+check "302 para host externo: saida 1 (lane falha)" "1" "$rcode"
+check "302 para host externo: recusado, sem seguir o Location" "1" \
+  "$(grep -c 'HTTP 302' "$work/err" || true)"
+check "302 para host externo: so o endereco validado recebeu a requisicao" "1" \
+  "$(grep -c '/redireciona/v1' "$nim_log" || true)"
 
 # ---------- 3. Execução, fallback, recálculo e cooldown ----------
 st="$(S)"; exhaust_nim "$st"

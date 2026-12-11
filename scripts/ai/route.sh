@@ -251,8 +251,13 @@ req = urllib.request.Request(
     data=body,
     headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
 )
+class _SemRedirecionamento(urllib.request.HTTPRedirectHandler):
+    # Não segue redirecionamento: a chave só vai ao endereço validado, nunca a um Location.
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, "redirecionamento recusado", headers, fp)
+
 try:
-    with urllib.request.urlopen(req, timeout=timeout_s) as r:
+    with urllib.request.build_opener(_SemRedirecionamento).open(req, timeout=timeout_s) as r:
         data = json.load(r)
 except urllib.error.HTTPError as exc:  # código HTTP distingue 401 (chave) de 429 (limite)
     sys.stderr.write("nim: HTTP %d\n" % exc.code)
