@@ -30,6 +30,22 @@ const enabled = Boolean(process.env.TEST_DATABASE_URL);
 type PersonsBody = { persons: Record<string, unknown>[] };
 type UnitsBody = { units: { id: string }[] };
 
+/**
+ * Ids of every unit the user can read. The list is paged (default 50) and the shared test database keeps rows from
+ * earlier runs, so the assertion pages through the whole list instead of looking only at the first page.
+ */
+async function allUnitIds(user: string): Promise<string[]> {
+  const ids: string[] = [];
+  const limit = 100;
+  for (let offset = 0; ; offset += limit) {
+    const res = await app.handle(req("GET", `/v1/units?limit=${limit}&offset=${offset}`, user));
+    expect(res.status).toBe(200);
+    const page = ((await res.json()) as UnitsBody).units;
+    ids.push(...page.map((u) => u.id));
+    if (page.length < limit) return ids;
+  }
+}
+
 function req(
   method: string,
   path: string,
@@ -167,17 +183,11 @@ describe.skipIf(!enabled)("M1 directorio reads by role (Postgres)", () => {
   });
 
   test("director reads units of its coproperty", async () => {
-    const res = await app.handle(req("GET", "/v1/units", DEV_USER_ETA));
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as UnitsBody; // typed for the assertions below
-    expect(body.units.map((u) => u.id)).toContain(unitId);
+    expect(await allUnitIds(DEV_USER_ETA)).toContain(unitId);
   });
 
   test("consejo reads units of its coproperty", async () => {
-    const res = await app.handle(req("GET", "/v1/units", DEV_USER_GAMMA));
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as UnitsBody; // typed for the assertions below
-    expect(body.units.map((u) => u.id)).toContain(unitId);
+    expect(await allUnitIds(DEV_USER_GAMMA)).toContain(unitId);
   });
 
   test("consejo reads only the name of a person, with no contact or document fields", async () => {

@@ -5,7 +5,6 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
 import { user } from "../../db/auth-schema.ts";
-import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_MANAGEMENT_COMPANY_ID,
@@ -18,7 +17,7 @@ import {
 } from "../../tenant/dev-store.ts";
 import { buildRoomName } from "../../livekit/rooms.ts";
 import { resetApprovalFixtures } from "../governance/store.ts";
-import { resetOperationsFixtures } from "./store.ts";
+import { resetOperationsFixtures, SEED_UNITS } from "./store.ts";
 import { pqrsCreateBodySchema, pqrsDetailSchema, pqrsStatusBodySchema, sacTicketsListSchema, visitorsListSchema, parcelsPendingListSchema } from "@gestiaph/contracts/operations";
 import { reservationCreateBodySchema, reservationCreateResponseSchema } from "@gestiaph/contracts/reservations";
 import { workTaskPatchBodySchema, workTaskResponseSchema } from "@gestiaph/contracts/workforce";
@@ -38,6 +37,7 @@ import {
   recordingStartSchema,
   walkieChannelsSchema,
 } from "@gestiaph/contracts/calls";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const RUN = crypto.randomUUID().slice(0, 8);
@@ -160,11 +160,14 @@ describe.skipIf(!enabled)("operations, calls and security routes: response and b
   });
 
   test("POST /v1/reservations: a booking matches the contract (201); guest_count 0 is 400", async () => {
+    // Relative to load time, inside the RN-9 window (24 h to 90 days ahead), on a seeded unit.
+    const start = new Date(Date.now() + 10 * 86_400_000);
+    start.setUTCHours(10, 0, 0, 0);
     const body = {
       area_id: "area-bbq",
-      unit_id: "1204",
-      starts_at: "2027-03-10T10:00:00.000Z",
-      ends_at: "2027-03-10T12:00:00.000Z",
+      unit_id: SEED_UNITS["2001"],
+      starts_at: start.toISOString(),
+      ends_at: new Date(start.getTime() + 2 * 3_600_000).toISOString(),
       guest_count: 2,
     };
     expect(reservationCreateBodySchema.parse(body)).toBeDefined();

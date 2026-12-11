@@ -1,7 +1,7 @@
 ---
 title: Catálogo de stacks — documentação oficial
 status: accepted
-last_verified: 2026-12-10
+last_verified: 2026-12-11
 ---
 
 # Catálogo de stacks e bibliotecas
@@ -162,6 +162,18 @@ ADR-033 está provisório. Nenhuma linha abaixo cria recurso em nuvem: são ferr
 | **OpenTofu** | IaC esqueleto sin providers. v1.13.2, verificado 2026-12-10 (release estable en GitHub); `tofu validate` sin backend pasa | https://opentofu.org/docs/ | `infra/tofu/` |
 | **PostgreSQL (staging local)** | Imagen del StatefulSet local `db`. `postgres:19` con digest verificado 2026-12-10 (`sha256:4ea94de5…cc00e`, Docker Hub, mismo tag que `compose.yaml`) | https://www.postgresql.org/docs/current/ | `infra/deploy/overlays/local-staging/db.yaml` |
 | **External Secrets Operator** | Previsto para I1 (ADR-033 §4). No instalado ni fijado en I0: versión no verificada en esta sesión | https://external-secrets.io/ | — |
+
+## Observabilidade (OpenTelemetry, API)
+
+Linha de versão fixada: **0.302.0 do `sdk-node`** (com `sdk-trace` 3.1.2 e exportadores 0.302.0). A linha `@opentelemetry/sdk-trace-node` 2.12.0 é outra geração e **não** entra junto com ela. Verificado em 2026-12-11 com `npm view` e com um carregamento real em Bun 1.4.4 (exporta spans para um endpoint OTLP local; não há coletor nesta verificação).
+
+| Stack | Papel | Documentação oficial | Linha de versão no repo |
+| --- | --- | --- | --- |
+| **OpenTelemetry JS (API)** | Interface `@opentelemetry/api` 1.10.0 (peer do SDK) | https://opentelemetry.io/docs/languages/js/ | ainda não instalado no `apps/api` (PR de observabilidade, passo 2) |
+| **OpenTelemetry SDK Node** | `@opentelemetry/sdk-node` 0.302.0: tracing e métricas | https://opentelemetry.io/docs/languages/js/getting-started/nodejs/ | idem |
+| **OTLP trace exporter** | `@opentelemetry/exporter-trace-otlp-http` 0.302.0 | https://opentelemetry.io/docs/languages/js/exporters/ | idem |
+
+Notas: o `bun add` mostra um postinstall bloqueado (`bun pm untrusted`), que não é necessário para exportar spans. Coletor e backend ainda não foram escolhidos (depende do provedor, ADR-033).
 
 ## Ferramentas de engenharia e conhecimento
 

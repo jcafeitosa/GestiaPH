@@ -3,7 +3,8 @@
 // NODE_ENV (unset: derived from APP_ENV; "test" only under bun test, which sets it) -> auth, db/client, db/seed, integrations/agents/well-known
 // GESTIAPH_E0_DEV_AUTH (off; 1 refused unless dev/test) -> app, tenant/auth-dev
 // WEB_ORIGIN (http://localhost:5173 in dev/test; required by assertServerEnv) -> app, auth
-// DATABASE_URL (required) -> db/client, db/migrate, drizzle.config.ts
+// DATABASE_URL (required; the gestiaph_api login, P0 G-TENANT) -> db/client
+// MIGRATE_DATABASE_URL (required by migrate and drizzle-kit; the table owner, never read by the API) -> db/migrate, drizzle.config.ts
 // TEST_DATABASE_URL (empty; read only under bun test) -> db/client, test suites
 // BETTER_AUTH_URL (required by assertServerEnv) -> auth, integrations/agents/mcp-transport
 // BETTER_AUTH_SECRET (required by assertServerEnv) -> auth
@@ -16,6 +17,9 @@
 // SHUTDOWN_TIMEOUT_MS (25000; positive integer ms) -> shutdown.ts, read by index.ts at boot
 // GESTIAPH_VERSION (0.1.0) -> health.ts
 // SEED_DEV_PASSWORD (required by seed, >= 12 chars) -> db/seed.ts
+// VENDOR_BID_SEAL_KEY (required outside development/test), VENDOR_BID_SEAL_KEY_VERSION (1), VENDOR_BID_SEAL_RETIRED_KEYS (empty),
+//   VENDOR_BID_SEAL_ALLOW_DEV_KEY (off; "1" opts in to the development key, honoured only under development/test)
+//   -> modules/procurement/vendor-bid-seal.ts (sealed M43 bids; never in the database or the repository)
 // PORTERIA_DOC_MASTER_KEY, WORKER_DOC_MASTER_KEY (base64, 32 bytes, distinct; required by assertServerEnv in production, validated if set elsewhere) -> F2 M3 porteria / M72 workers document encryption
 // WOMPI_ENV, WOMPI_PUBLIC_KEY, WOMPI_PRIVATE_KEY, WOMPI_INTEGRITY_SECRET, WOMPI_EVENTS_SECRET (unset = Wompi off) -> wompi/config.ts
 // STAFF_PII_KEY (production: required, 32 bytes in standard base64) -> security/field-crypto.ts (AES-GCM, keyId k1)
@@ -29,7 +33,7 @@
 // - GESTIAPH_E0_DEV_AUTH=1 is refused outside development/test.
 // - STAFF_PII_KEY and STAFF_PII_INDEX_KEY, when set, must be 32 bytes in standard base64 and differ (checked here, not at use).
 // - The fixed dev keys are used only under NODE_ENV=test or with STAFF_PII_ALLOW_DEV_KEY=1; never with NODE_ENV=production.
-// DB tooling (migrate, seed, drizzle-kit) needs DATABASE_URL and nothing else: no HTTP variable is checked here.
+// DB tooling (migrate, seed, drizzle-kit) needs MIGRATE_DATABASE_URL and nothing else: no HTTP variable is checked here.
 // The HTTP server (src/index.ts) calls assertServerEnv() to require its production variables.
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
@@ -72,6 +76,8 @@ export const DEV_NODE_ENVS: Record<string, true> = { development: true, test: tr
 const IS_DEV = DEV_NODE_ENVS[NODE_ENV] === true;
 const DEV_AUTH = process.env.GESTIAPH_E0_DEV_AUTH === "1";
 const WEB_ORIGIN = optional("WEB_ORIGIN") ?? (IS_DEV ? "http://localhost:5173" : "");
+/** Origin of the public marketing site. Only the public pilot-lead form may call the API from it (no credentials). Empty = no cross-origin access. */
+const MARKETING_ORIGIN = optional("MARKETING_ORIGIN") ?? (IS_DEV ? "http://localhost:4321" : "");
 
 if (DEV_AUTH && !IS_DEV) {
   throw new Error(`GESTIAPH_E0_DEV_AUTH=1 requires NODE_ENV=development or test (got NODE_ENV=${NODE_ENV})`);
@@ -139,10 +145,12 @@ const SERVER_REQUIRED = [
   "PUBLIC_APP_URL",
   "API_PUBLIC_URL",
   "DATABASE_URL",
+  // M43 sealed bids: a missing master key outside development/test refuses to boot (fail closed, CISO M3 §2).
+  "VENDOR_BID_SEAL_KEY",
 ] as const;
 
 /** Public origins the browser, Better Auth cookies and outbound links depend on (ADR-030). */
-const PUBLIC_ORIGIN_VARS = ["BETTER_AUTH_URL", "WEB_ORIGIN", "PUBLIC_APP_URL", "PUBLIC_SITE_URL", "API_PUBLIC_URL"] as const;
+const PUBLIC_ORIGIN_VARS = ["BETTER_AUTH_URL", "WEB_ORIGIN", "PUBLIC_APP_URL", "PUBLIC_SITE_URL", "API_PUBLIC_URL", "MARKETING_ORIGIN"] as const;
 const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]", "0.0.0.0"]);
 
 /**
@@ -225,6 +233,9 @@ export const env = {
   get DATABASE_URL() {
     return required("DATABASE_URL");
   },
+  get MIGRATE_DATABASE_URL() {
+    return required("MIGRATE_DATABASE_URL");
+  },
   get BETTER_AUTH_URL() {
     return required("BETTER_AUTH_URL");
   },
@@ -247,6 +258,10 @@ export const env = {
   },
   get GESTIAPH_VERSION() {
     return process.env.GESTIAPH_VERSION ?? "0.1.0";
+  },
+  /** Bearer token for GET /metrics. Unset means the endpoint answers 404 (no metrics exposed). */
+  get METRICS_TOKEN(): string | undefined {
+    return optional("METRICS_TOKEN");
   },
   get SEED_DEV_PASSWORD(): string | undefined {
     return process.env.SEED_DEV_PASSWORD;
@@ -274,6 +289,15 @@ export const env = {
       RADIUS_NAS_SECRET_KEY: process.env.RADIUS_NAS_SECRET_KEY,
     };
   },
+  /** M43 sealed vendor bids (CISO M3 §2): master key and rotation, read by procurement/vendor-bid-seal.ts. */
+  get VENDOR_BID_SEAL() {
+    return {
+      VENDOR_BID_SEAL_KEY: process.env.VENDOR_BID_SEAL_KEY,
+      VENDOR_BID_SEAL_KEY_VERSION: process.env.VENDOR_BID_SEAL_KEY_VERSION,
+      VENDOR_BID_SEAL_RETIRED_KEYS: process.env.VENDOR_BID_SEAL_RETIRED_KEYS,
+      VENDOR_BID_SEAL_ALLOW_DEV_KEY: process.env.VENDOR_BID_SEAL_ALLOW_DEV_KEY,
+    };
+  },
   /** Document-encryption master keys (F2: M3 portería, M72 workers). Validated at boot by assertDocMasterKeys. */
   get DOC_KEYS() {
     return {
@@ -297,10 +321,14 @@ export const env = {
   },
   EMAIL_OUTBOX_FILE: process.env.EMAIL_OUTBOX_FILE ?? join(tmpdir(), "gestiaph-email-outbox.jsonl"),
   TEST_DATABASE_URL: process.env.TEST_DATABASE_URL?.trim() ?? "",
+  // Relay list connection (gestiaph_relay, list-only; see migration 0091). Optional: without it the relay cannot list.
+  RELAY_DATABASE_URL: process.env.RELAY_DATABASE_URL?.trim() ?? "",
+  TEST_RELAY_DATABASE_URL: process.env.TEST_RELAY_DATABASE_URL?.trim() ?? "",
   GMAIL_USER: process.env.GMAIL_USER?.trim() ?? "",
   GMAIL_APP_PASSWORD: process.env.GMAIL_APP_PASSWORD?.trim() ?? "",
   EMAIL_FROM: process.env.EMAIL_FROM?.trim() ?? "",
   WEB_ORIGIN,
+  MARKETING_ORIGIN,
   GESTIAPH_E0_DEV_AUTH: DEV_AUTH,
   API_PUBLIC_URL: process.env.API_PUBLIC_URL ?? "",
   NODE_ENV,

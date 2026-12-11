@@ -33,7 +33,6 @@ import {
   protectedResourceMetadataSchema,
   toolInvokeBodySchema,
   toolInvokeResponseSchema,
-  vendorBidResponseSchema,
   wompiCheckoutSignatureBodySchema,
   wompiCheckoutSignatureNotReadySchema,
   wompiMerchantConfigSchema,
@@ -307,7 +306,7 @@ describe.skipIf(!enabled)("session, agents, payments and public contract conform
       test(`${prefix}/gestiaph_list_pqrs_open answers 501 not_implemented`, async () => {
         const res = await call(`${prefix}/gestiaph_list_pqrs_open`, { user: DEV_USER_ALPHA, copro: A, body: {} });
         expect(res.status).toBe(501);
-        expect(await res.json()).toMatchObject({ code: "not_implemented" });
+        expect(await res.json()).toMatchObject({ error: "not_implemented" });
       });
 
       test(`${prefix}/<unknown> answers 404`, async () => {
@@ -361,17 +360,17 @@ describe.skipIf(!enabled)("session, agents, payments and public contract conform
     });
   });
 
-  describe("public vendor bid", () => {
-    test("the dev fixture bid is closed: 410 bid_closed (the only reachable answer for that token)", async () => {
-      const res = await call("/v1/public/vendor-bids/demo-vendor-bid-token-a");
-      expect(res.status).toBe(410);
-      expect(vendorBidResponseSchema.parse(await res.json()).error).toBe("bid_closed");
+  describe("public vendor bid (M43: the token travels in X-Vendor-Token, never in the path)", () => {
+    test("an unknown token at the lookup answers 404 bid_not_found", async () => {
+      const res = await call("/v1/public/vendor-bids/lookup", { headers: { "x-vendor-token": "unknown-token", "x-real-ip": "203.0.113.7" } });
+      expect(res.status).toBe(404);
+      const body = (await res.json()) as { error: string };
+      expect(body.error).toBe("bid_not_found");
     });
 
-    test("an unknown token answers 404 bid_not_found", async () => {
-      const res = await call("/v1/public/vendor-bids/unknown-token");
+    test("the old token-in-path shape is not a route", async () => {
+      const res = await call("/v1/public/vendor-bids/demo-vendor-bid-token-a");
       expect(res.status).toBe(404);
-      expect(vendorBidResponseSchema.parse(await res.json()).error).toBe("bid_not_found");
     });
   });
 

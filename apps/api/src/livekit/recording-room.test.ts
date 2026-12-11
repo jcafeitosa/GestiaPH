@@ -14,18 +14,18 @@ describe("checkRecordingRoom (G-LK-REC)", () => {
 
   test("refuses an assembly room of another coproperty", () => {
     const room = buildRoomName({ copropertyId: COPRO_B, kind: "assembly", resourceId: RES });
-    expect(checkRecordingRoom(room, COPRO_A)).toEqual({ ok: false, error: "roomOtherCoproperty" });
+    expect(checkRecordingRoom(room, COPRO_A)).toMatchObject({ ok: false, error: "room_other_coproperty" });
   });
 
   test("refuses every kind other than assembly", () => {
     const room = buildRoomName({ copropertyId: COPRO_A, kind: "intercom", resourceId: RES });
-    expect(checkRecordingRoom(room, COPRO_A)).toEqual({ ok: false, error: "kindNotRecordable" });
+    expect(checkRecordingRoom(room, COPRO_A)).toMatchObject({ ok: false, error: "kind_not_recordable" });
   });
 
   test("refuses malformed or non-string rooms", () => {
-    expect(checkRecordingRoom("gp:bad", COPRO_A)).toEqual({ ok: false, error: "invalidRoom" });
-    expect(checkRecordingRoom(42, COPRO_A)).toEqual({ ok: false, error: "invalidRoom" });
-    expect(checkRecordingRoom(undefined, COPRO_A)).toEqual({ ok: false, error: "invalidRoom" });
+    expect(checkRecordingRoom("gp:bad", COPRO_A)).toMatchObject({ ok: false, error: "invalid_room" });
+    expect(checkRecordingRoom(42, COPRO_A)).toMatchObject({ ok: false, error: "invalid_room" });
+    expect(checkRecordingRoom(undefined, COPRO_A)).toMatchObject({ ok: false, error: "invalid_room" });
   });
 });
 
