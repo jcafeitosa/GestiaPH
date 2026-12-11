@@ -108,7 +108,7 @@ describe.skipIf(!enabled)("M17 polls (Postgres)", () => {
     const created = await createPoll(admin, input(), now);
     expect(await listPolls(adminB, now)).toEqual([]);
     expect(await getPoll(adminB, created.id, now)).toBeNull();
-    expect(await publishPoll(adminB, created.id, now)).toEqual({ ok: false, error: "pollNotFound" });
+    expect(await publishPoll(adminB, created.id, now)).toEqual({ ok: false, error: "poll_not_found" });
     await expect(
       withTenantContext(adminB, (tx) =>
         tx.insert(poll).values({
@@ -133,8 +133,8 @@ describe.skipIf(!enabled)("M17 polls (Postgres)", () => {
     const [o1, o2] = owners;
     if (!o1 || !o2) throw new Error("owners");
     expect((await castVote(o1.ctx, created.id, [yes.id], null, now)).ok).toBe(true);
-    expect(await castVote(o1.ctx, created.id, [no.id], null, now)).toEqual({ ok: false, error: "alreadyVoted" });
-    expect(await castVote(o1.ctx, created.id, [yes.id], o2.unitId, now)).toEqual({ ok: false, error: "unitNotHeld" });
+    expect(await castVote(o1.ctx, created.id, [no.id], null, now)).toEqual({ ok: false, error: "already_voted" });
+    expect(await castVote(o1.ctx, created.id, [yes.id], o2.unitId, now)).toEqual({ ok: false, error: "unit_not_held" });
     expect(await pollResults(admin, created.id, now)).toEqual({ visible: false, reason: "not_closed" });
 
     expect((await castVote(o2.ctx, created.id, [yes.id], null, now)).ok).toBe(true);
@@ -206,7 +206,7 @@ describe.skipIf(!enabled)("M17 polls (Postgres)", () => {
       castVote(o3.ctx, created.id, [yes.id], null, now),
     ]);
     expect(results.filter((r) => r.ok)).toHaveLength(1);
-    expect(results.filter((r) => !r.ok)).toEqual([{ ok: false, error: "alreadyVoted" }]);
+    expect(results.filter((r) => !r.ok)).toEqual([{ ok: false, error: "already_voted" }]);
     const ballots = await withTenantContext(admin, (tx) => tx.select().from(pollBallot).where(eq(pollBallot.pollId, created.id)));
     expect(ballots).toHaveLength(1);
   });
@@ -216,7 +216,7 @@ describe.skipIf(!enabled)("M17 polls (Postgres)", () => {
     const [yes] = created.options;
     if (!yes) throw new Error("options missing");
     await publishPoll(admin, created.id, now);
-    expect(await castVote(multi.ctx, created.id, [yes.id], null, now)).toEqual({ ok: false, error: "unitRequired" });
+    expect(await castVote(multi.ctx, created.id, [yes.id], null, now)).toEqual({ ok: false, error: "unit_required" });
     const [first] = multi.units;
     expect((await castVote(multi.ctx, created.id, [yes.id], first ?? null, now)).ok).toBe(true);
   });
@@ -227,9 +227,9 @@ describe.skipIf(!enabled)("M17 polls (Postgres)", () => {
     if (!yes) throw new Error("options missing");
     await publishPoll(admin, created.id, now);
     // Context copropietario but the only membership is residente: not a copropietario unit.
-    expect(await castVote(mixed.ctx, created.id, [yes.id], null, now)).toEqual({ ok: false, error: "forbiddenRole" });
+    expect(await castVote(mixed.ctx, created.id, [yes.id], null, now)).toEqual({ ok: false, error: "forbidden_role" });
     // Context residente but the only membership is copropietario: not a residente unit.
-    expect(await castVote(mismatch.ctx, created.id, [yes.id], null, now)).toEqual({ ok: false, error: "forbiddenRole" });
+    expect(await castVote(mismatch.ctx, created.id, [yes.id], null, now)).toEqual({ ok: false, error: "forbidden_role" });
   });
 
   test("publish and close append poll events with identifiers and counts only", async () => {

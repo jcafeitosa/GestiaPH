@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { memberships, membershipInvitations, user } from "../db/schema.ts";
 import { hashInvitationToken } from "./invitations.ts";
-import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "./owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive, ownerTx } from "./owner-write.ts";
 
 const apiRoot = resolve(import.meta.dir, "../..");
 const appModule = resolve(import.meta.dir, "../app.ts");
@@ -175,6 +175,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitation HTTP routes (product
         { id: coA, managementCompanyId: mcId, displayName: `Conjunto HTTP A ${RUN}`, countryCode: "EC" },
         { id: coB, managementCompanyId: mcId, displayName: `Conjunto HTTP B ${RUN}`, countryCode: "CO" },
       ]);
+    // The production guard grants the scope only through an ACTIVE link (P0, 0085); accept inserts under it too.
+    await ownerLinkActive(coA, mcId);
+    await ownerLinkActive(coB, mcId);
     const members = [
       { userId: adminA, copropertyId: coA, managementCompanyId: mcId, roles: ["admin_ph"] },
       { userId: memberA, copropertyId: coA, managementCompanyId: mcId, roles: ["copropietario"] },

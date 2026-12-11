@@ -11,8 +11,8 @@ describe("security alert input", () => {
   });
 
   test("emergency broadcast requires a non-empty message", () => {
-    expect(validateAlertInput({ kind: "emergency_broadcast", message: "   " })).toEqual({ ok: false, error: "messageRequired" });
-    expect(validateAlertInput({ kind: "emergency_broadcast" })).toEqual({ ok: false, error: "messageRequired" });
+    expect(validateAlertInput({ kind: "emergency_broadcast", message: "   " })).toMatchObject({ ok: false, error: "message_required" });
+    expect(validateAlertInput({ kind: "emergency_broadcast" })).toMatchObject({ ok: false, error: "message_required" });
   });
 
   test("trims text and rejects unknown kinds", () => {
@@ -20,13 +20,13 @@ describe("security alert input", () => {
       ok: true,
       value: { kind: "emergency_broadcast", message: "Evacuar", location: "Torre 2" },
     });
-    expect(validateAlertInput({ kind: "fire" })).toEqual({ ok: false, error: "invalidKind" });
-    expect(validateAlertInput(null)).toEqual({ ok: false, error: "invalidBody" });
+    expect(validateAlertInput({ kind: "fire" })).toMatchObject({ ok: false, error: "invalid_kind" });
+    expect(validateAlertInput(null)).toMatchObject({ ok: false, error: "invalid_body" });
   });
 
   test("enforces the message length limit", () => {
     const tooLong = "x".repeat(MAX_ALERT_MESSAGE_LENGTH + 1);
-    expect(validateAlertInput({ kind: "panic", message: tooLong })).toEqual({ ok: false, error: "invalidMessage" });
+    expect(validateAlertInput({ kind: "panic", message: tooLong })).toMatchObject({ ok: false, error: "invalid_message" });
   });
 });
 

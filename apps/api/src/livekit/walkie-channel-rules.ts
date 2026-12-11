@@ -14,13 +14,13 @@ export function canManageChannels(roles: readonly string[]): boolean {
 
 /** Validates the POST /v1/calls/walkie/channels body. The slug is the stable key; the display name is free text. */
 export function validateChannelInput(body: unknown): ChannelValidation {
-  if (typeof body !== "object" || body === null) return { ok: false, error: "invalidBody" };
+  if (typeof body !== "object" || body === null) return { ok: false, error: "invalid_body" };
   const raw = body as Record<string, unknown>;
-  if (typeof raw.slug !== "string" || !SLUG_RE.test(raw.slug)) return { ok: false, error: "invalidSlug" };
-  if (typeof raw.displayName !== "string") return { ok: false, error: "invalidDisplayName" };
+  if (typeof raw.slug !== "string" || !SLUG_RE.test(raw.slug)) return { ok: false, error: "invalid_slug" };
+  if (typeof raw.displayName !== "string") return { ok: false, error: "invalid_display_name" };
   const displayName = raw.displayName.trim();
   if (displayName.length === 0 || displayName.length > MAX_CHANNEL_NAME_LENGTH) {
-    return { ok: false, error: "invalidDisplayName" };
+    return { ok: false, error: "invalid_display_name" };
   }
   return { ok: true, value: { slug: raw.slug, displayName } };
 }

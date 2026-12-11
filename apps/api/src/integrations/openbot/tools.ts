@@ -4,7 +4,7 @@ import { env } from "../../env.ts";
 
 export type ToolInvokeResult =
   | { ok: true; data: unknown }
-  | { ok: false; code: string; message_es_co: string };
+  | { ok: false; error: string; message: string };
 
 /** Módulos del portal permitidos para `gestiaph_open_portal_pin`; mismo conjunto que el enum del plugin. */
 const PORTAL_MODULES = ["pqrs", "cartera", "dashboard", "settings"] as const;
@@ -26,24 +26,24 @@ export async function invokeOpenBotTool(
     case "gestiaph_list_pqrs_open": {
       return {
         ok: false,
-        code: "not_implemented",
-        message_es_co:
+        error: "not_implemented",
+        message:
           "Listado de PQRS abiertas aún no está disponible; use el portal.",
       };
     }
     case "gestiaph_portfolio_summary": {
       return {
         ok: false,
-        code: "not_implemented",
-        message_es_co:
+        error: "not_implemented",
+        message:
           "Resumen de cartera aún no está disponible; use el portal.",
       };
     }
     case "gestiaph_draft_pqrs_reply": {
       return {
         ok: false,
-        code: "not_implemented",
-        message_es_co:
+        error: "not_implemented",
+        message:
           "Borrador PQRS disponible en fase E5; use el portal para confirmar.",
       };
     }
@@ -55,8 +55,8 @@ export async function invokeOpenBotTool(
       if (!isPortalModule(mod)) {
         return {
           ok: false,
-          code: "invalid_module",
-          message_es_co: "Módulo del portal inválido.",
+          error: "invalid_module",
+          message: "Módulo del portal inválido.",
         };
       }
       return {
@@ -70,8 +70,8 @@ export async function invokeOpenBotTool(
     default:
       return {
         ok: false,
-        code: "unknown_tool",
-        message_es_co: "Herramienta desconocida.",
+        error: "unknown_tool",
+        message: "Herramienta desconocida.",
       };
   }
 }

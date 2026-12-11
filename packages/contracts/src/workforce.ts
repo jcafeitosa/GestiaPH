@@ -20,7 +20,7 @@ export const workTasksListSchema = z.object({
 
 /**
  * PATCH /v1/workforce/tasks/:id. status is required. assignee_user_id may be sent only by admin_ph or director
- * (staff gets 403 forbiddenRole when it is present); null unassigns the task.
+ * (staff gets 403 forbidden_role when it is present); null unassigns the task.
  */
 export const workTaskPatchBodySchema = z.object({
   status: z.enum(workTaskStatusValues),
