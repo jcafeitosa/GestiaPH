@@ -276,6 +276,10 @@
 - [Crítico — M34-1 2026-12-11](revisao/2026-12-11-m34-1-critico.md)
 - [QA — M34-1 2026-12-11](revisao/2026-12-11-m34-1-qa.md)
 - [CISO — M34-1 2026-12-11](revisao/2026-12-11-m34-1-ciso.md)
+- [Crítico — M34-1 rev2 2026-12-11](revisao/2026-12-11-m34-1-critico-rev2.md)
+- [QA — M34-1 rev2 2026-12-11](revisao/2026-12-11-m34-1-qa-rev2.md)
+- [CISO — M34-1 rev2 2026-12-11](revisao/2026-12-11-m34-1-ciso-rev2.md)
+- [QA — M34-1 rev3 2026-12-11](revisao/2026-12-11-m34-1-qa-rev3.md)
 - [Crítico — F7 M53 2026-12-11](revisao/2026-12-11-f7-m53-critico.md)
 - [QA — F7 M53 2026-12-11](revisao/2026-12-11-f7-m53-qa.md)
 - [Política de Tratamiento de Datos Personales (provisória)](legal/politica-tratamiento-datos-personales.md) · [Términos y Condiciones (provisório)](legal/terminos-y-condiciones.md) — textos para /privacidad y /terminos, pendente revisão jurídica

@@ -18,6 +18,7 @@ import {
   signCheckpoint,
   verifyAuditChain,
   verifyCheckpoint,
+  verifyCheckpointAgainstTrail,
   type AuditAnchor,
   type AuditChainKey,
   type AuditCheckpoint,
@@ -339,6 +340,35 @@ describe.skipIf(!DB_TESTS)("M34-1 audit_log in Postgres", () => {
     const rows = await ownerTx(copropertyId, (tx) => loadAuditRows(tx, copropertyId));
     expect(verifyAuditChain(rows, KEY, anchorOf(copropertyId))).toEqual([]);
     expect(await ownerTx(copropertyId, (tx) => auditChainBreaks(tx, copropertyId))).toEqual([]);
+  });
+
+  test("a checkpoint published before a tail removal with a reset head is refused against the trail; the structure alone does not see it", async () => {
+    const copropertyId = DEV_COPROPERTY_B;
+    await appendThree(copropertyId);
+    const published: AuditCheckpoint[] = [];
+    await publishCheckpointOnce((fn) => ownerTx(copropertyId, fn), copropertyId, KEY, { publish: async (cp) => void published.push(cp) });
+    const cp = published[0]!;
+    const rowsBefore = await ownerTx(copropertyId, (tx) => loadAuditRows(tx, copropertyId));
+    expect(verifyCheckpointAgainstTrail(KEY, cp, rowsBefore, anchorOf(copropertyId))).toBe(true);
+
+    // The operator removes the last row and resets the head to the row before it: the structure is consistent again.
+    const report = await ownerTx(copropertyId, async (tx) => {
+      await tx.execute(sql`alter table audit_log no force row level security`);
+      await tx.execute(sql`alter table audit_log disable trigger audit_log_no_update_delete`);
+      await tx.execute(sql`delete from audit_log where coproperty_id = ${copropertyId}::uuid and seq = ${cp.last_seq}`);
+      await tx.execute(sql`
+        update audit_log_head set last_seq = ${cp.last_seq - 1},
+          last_hash = (select row_hash from audit_log where coproperty_id = ${copropertyId}::uuid and seq = ${cp.last_seq - 1})
+        where coproperty_id = ${copropertyId}::uuid`);
+      const structural = await auditChainBreaks(tx, copropertyId);
+      const rows = await loadAuditRows(tx, copropertyId);
+      throw Object.assign(new Error("rollback-after-tamper"), { report: { structural, checkpoint: verifyCheckpointAgainstTrail(KEY, cp, rows, anchorOf(copropertyId)) } });
+    }).catch((error: Error & { report?: { structural: number[]; checkpoint: boolean } }) => {
+      if (error.message !== "rollback-after-tamper") throw error;
+      return error.report!;
+    });
+    expect(report.structural).toEqual([]);
+    expect(report.checkpoint).toBe(false);
   });
 
   test("a signed checkpoint of the head is published outside the database and verifies with the key", async () => {

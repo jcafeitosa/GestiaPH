@@ -246,13 +246,34 @@ export interface CheckpointSink {
   publish(checkpoint: AuditCheckpoint): Promise<void>;
 }
 
+/**
+ * Checks a published checkpoint against the trail: the MAC is valid, the row at last_seq carries last_hash, and the rows up
+ * to last_seq verify with the key. A tail removed with its head reset still fails here, because the checkpoint was published
+ * before the removal and the trail no longer holds its row.
+ */
+export function verifyCheckpointAgainstTrail(
+  key: AuditChainKey,
+  checkpoint: AuditCheckpoint,
+  rows: readonly StoredAuditRow[],
+  anchor: AuditAnchor = GENESIS_ANCHOR,
+): boolean {
+  if (!verifyCheckpoint(key, checkpoint)) return false;
+  const at = rows.find((row) => Number(row.seq) === checkpoint.last_seq);
+  if (!at || at.row_hash.trim() !== checkpoint.last_hash) return false;
+  return verifyAuditChain(rows.filter((row) => Number(row.seq) <= checkpoint.last_seq), key, anchor).length === 0;
+}
+
+/** HTTPS only, no redirects, a timeout, and a refusal raised to the caller (the checkpoint job retries or alerts). */
 export function httpCheckpointSink(url: string, fetchImpl: typeof fetch = fetch): CheckpointSink {
+  if (!url.startsWith("https://")) throw new Error("audit_checkpoint_sink_insecure: an https URL is required");
   return {
     async publish(checkpoint) {
       const response = await fetchImpl(url, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(checkpoint),
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
       });
       if (!response.ok) throw new Error(`audit_checkpoint_refused: HTTP ${response.status}`);
     },
