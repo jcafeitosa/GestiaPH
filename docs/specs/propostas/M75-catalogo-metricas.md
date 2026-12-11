@@ -222,7 +222,7 @@ Estado em 2026-12-10 (main `d3586a4`): `appendEvents` só tem emissores em plata
 | M8/M9/M13/M35/M45 finanzas | nenhuma (cores puros em #195, migração 0058+) | não | cobrança, pagamento, mora, gasto, orçamento (a maior lacuna) | P0 |
 | M10/M46 asambleas | nenhuma (0059) | não | quórum, participação | P2 |
 | M52/M39/M72 pessoal | nenhuma (0056 e M72) | não | contratos, escala, ausência (agregado) | P2 |
-| M43/M16/M24 fornecedores e docs | nenhuma (0054, 0057) | não | contrato, entrega, nota | P2 |
+| M43/M16/M24 fornecedores e docs | nenhuma (0085, 0057) | não | contrato, entrega, nota | P2 |
 | M70 Wi-Fi | `wifi_credential`, `wifi_nas_device` | não | contabilidade RADIUS agregada | P3 |
 | M6/M17/M19 comunicações | nenhuma (em PR) | não | enviado, lido, falhou, resposta | P2 |
 | M23 patrimonio | nenhuma | não | ativo, falha | P2 |

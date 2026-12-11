@@ -414,6 +414,13 @@
       "when": 1798002900000,
       "tag": "0091_outbox_relay_functions",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1798003000000,
+      "tag": "0092_vendor_portal",
+      "breakpoints": true
     }
   ]
 }
