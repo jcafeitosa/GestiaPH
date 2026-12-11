@@ -270,6 +270,8 @@
 - [Varredura de páginas web e marketing 2026-12-11 (draft)](revisao/2026-12-11-varredura-paginas.md)
 - [Crítico — M36 2026-12-11](revisao/2026-12-11-m36-critico.md)
 - [QA — M36 2026-12-11](revisao/2026-12-11-m36-qa.md)
+- [Crítico — M44 2026-12-11](revisao/2026-12-11-m44-critico.md)
+- [QA — M44 2026-12-11](revisao/2026-12-11-m44-qa.md)
 - [Crítico — ONB-1 2026-12-11](revisao/2026-12-11-onb1-critico.md)
 - [QA — ONB-1 2026-12-11](revisao/2026-12-11-onb1-qa.md)
 - [Política de Tratamiento de Datos Personales (provisória)](legal/politica-tratamiento-datos-personales.md) · [Términos y Condiciones (provisório)](legal/terminos-y-condiciones.md) — textos para /privacidad y /terminos, pendente revisão jurídica
