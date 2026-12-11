@@ -10,6 +10,7 @@ import { moveRequest, persons, unitMemberships, units } from "../../db/schema.ts
 import { ownerTx } from "../../tenant/owner-write.ts";
 import {
   DEV_COPROPERTY_A,
+  DEV_COPROPERTY_B,
   DEV_MANAGEMENT_COMPANY_ID,
   DEV_USER_ALPHA,
   DEV_USER_DELTA,
@@ -320,6 +321,52 @@ describe.skipIf(!DB_TESTS)("M18 HTTP with Postgres", () => {
     expect(badHours.status).toBe(400);
     expect(await badHours.json()).toMatchObject({ error: "invalid_hours" });
     await setPolicy({});
+  });
+
+  test("T-9: a request for a CO copropiedad stores country_code CO derived from the coproperty", async () => {
+    const created = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window("2027-01-23") }));
+    expect(created.status).toBe(201);
+    const id = ((await created.json()) as { move_request: { id: string } }).move_request.id;
+    createdRequests.push(id);
+    const [row] = await ownerTx(DEV_COPROPERTY_A, (tx) => tx.select().from(moveRequest).where(eq(moveRequest.id, id)));
+    expect(row?.countryCode).toBe("CO");
+  });
+
+  test("per-route cross-tenant isolation: a request of coproperty B answers 404 move_not_found to an admin of A on every write route", async () => {
+    const unitB = crypto.randomUUID();
+    const requestB = crypto.randomUUID();
+    await ownerTx(DEV_COPROPERTY_B, async (tx) => {
+      await tx.insert(units).values({ id: unitB, copropertyId: DEV_COPROPERTY_B, countryCode: "CO", unitCode: `b${tag}`, unitType: "apartamento", kindCode: "apartamento" });
+      await tx.insert(moveRequest).values({
+        id: requestB,
+        copropertyId: DEV_COPROPERTY_B,
+        countryCode: "CO",
+        unitId: unitB,
+        direction: "in",
+        status: "requested",
+        windowStart: new Date("2027-01-24T14:00:00Z"),
+        windowEnd: new Date("2027-01-24T18:00:00Z"),
+        companyName: "Ajena",
+        requestedBy: "cross-b",
+      });
+    });
+    try {
+      const approve = await call("POST", `/v1/move-requests/${requestB}/approve`, DEV_USER_ALPHA);
+      expect(approve.status).toBe(404);
+      expect(await approve.json()).toMatchObject({ error: "move_not_found" });
+      const reject = await call("POST", `/v1/move-requests/${requestB}/reject`, DEV_USER_ALPHA, { reason: "x" });
+      expect(reject.status).toBe(404);
+      const cancel = await call("POST", `/v1/move-requests/${requestB}/cancel`, DEV_USER_ALPHA);
+      expect(cancel.status).toBe(404);
+      expect(await cancel.json()).toMatchObject({ error: "move_not_found" });
+      const [still] = await ownerTx(DEV_COPROPERTY_B, (tx) => tx.select({ status: moveRequest.status }).from(moveRequest).where(eq(moveRequest.id, requestB)));
+      expect(still?.status).toBe("requested");
+    } finally {
+      await ownerTx(DEV_COPROPERTY_B, async (tx) => {
+        await tx.execute(sql`delete from move_request where id = ${requestB}`);
+        await tx.execute(sql`delete from "unit" where id = ${unitB}`);
+      });
+    }
   });
 
   test("the database has no request rows for another coproperty visible to the caller", async () => {
