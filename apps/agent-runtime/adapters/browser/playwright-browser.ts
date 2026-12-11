@@ -1,10 +1,13 @@
 import { existsSync } from "node:fs";
+import { lookup } from "node:dns/promises";
 import { chromium } from "playwright";
 import {
   assertAllowedUrl,
   assertCssSelector,
   BrowserLimitError,
   type BrowserPort,
+  isNonPublicHost,
+  normalizeHost,
   type PageSnapshot,
   parseAllowedHosts,
   type TabId,
@@ -52,10 +55,14 @@ export interface DriverLocator {
   innerText(options: { timeout: number }): Promise<string>;
 }
 
+export interface DriverResponse {
+  serverAddr(): Promise<{ ipAddress: string; port: number } | null>;
+}
+
 export interface DriverPage {
   url(): string;
   title(): Promise<string>;
-  goto(url: string, options: { timeout: number }): Promise<unknown>;
+  goto(url: string, options: { timeout: number }): Promise<DriverResponse | null>;
   locator(selector: string): DriverLocator;
   screenshot(options: { type: "png" }): Promise<Uint8Array | Buffer>;
 }
@@ -79,6 +86,31 @@ export interface LaunchOptions {
 
 export type BrowserLauncher = (options: LaunchOptions) => Promise<DriverBrowser>;
 
+/** Resolves a hostname to its IP addresses. Injected so tests never touch the network. */
+export type HostResolver = (host: string) => Promise<readonly string[]>;
+
+export const systemHostResolver: HostResolver = async (host) =>
+  (await lookup(host, { all: true, verbatim: true })).map((entry) => entry.address);
+
+/** Thrown when a host resolves to a denied address, to several addresses, or to none. */
+export class DisallowedAddressError extends Error {
+  constructor(
+    readonly host: string,
+    reason: string,
+  ) {
+    super(`Host not allowed for browser navigation (${reason}): ${host}`);
+    this.name = "DisallowedAddressError";
+  }
+}
+
+/**
+ * True when the environment marks a production deployment. `NODE_ENV` and
+ * `APP_ENV` are both checked, case-insensitively.
+ */
+export function isProductionEnvironment(env: Readonly<Record<string, string | undefined>>): boolean {
+  return [env.NODE_ENV, env.APP_ENV].some((value) => value?.trim().toLowerCase() === "production");
+}
+
 /** Default launcher: Playwright's Chromium. The cast is the single structural bridge to the real types. */
 const defaultLauncher: BrowserLauncher = async (options) =>
   (await chromium.launch({ ...options, args: [...options.args] })) as unknown as DriverBrowser;
@@ -90,8 +122,15 @@ export interface PlaywrightBrowserOptions {
   /** Network policy. Defaults to an empty allow-list, which denies every host. */
   readonly policy?: UrlPolicy;
   readonly limits?: Partial<BrowserLimits>;
-  /** Adds `--no-sandbox`. Only set from an explicit configuration flag, never inferred. */
+  /**
+   * Adds `--no-sandbox`. Only set from an explicit configuration flag, never inferred.
+   * Refused when `env` marks a production deployment.
+   */
   readonly noSandbox?: boolean;
+  /** Environment used for the production guard. Defaults to `process.env`. */
+  readonly env?: Readonly<Record<string, string | undefined>>;
+  /** DNS resolver used to validate host addresses. Defaults to the system resolver. */
+  readonly hostResolver?: HostResolver;
   /** Injected for tests. Defaults to Playwright's Chromium launcher. */
   readonly launcher?: BrowserLauncher;
   /** Injected for tests. Defaults to a filesystem check. */
@@ -132,6 +171,7 @@ export class PlaywrightBrowserPort implements BrowserPort {
   private readonly tabs = new Map<TabId, TabRecord>();
   private readonly limits: BrowserLimits;
   private readonly policy: UrlPolicy;
+  private readonly resolver: HostResolver;
   private pendingTabs = 0;
   private nextId = 1;
   private closed = false;
@@ -140,11 +180,18 @@ export class PlaywrightBrowserPort implements BrowserPort {
   constructor(private readonly options: PlaywrightBrowserOptions = {}) {
     this.limits = { ...DEFAULT_BROWSER_LIMITS, ...options.limits };
     this.policy = options.policy ?? {};
+    this.resolver = options.hostResolver ?? systemHostResolver;
+    if (options.noSandbox && isProductionEnvironment(options.env ?? process.env)) {
+      throw new Error("BROWSER_NO_SANDBOX is refused when NODE_ENV or APP_ENV is production");
+    }
   }
 
   async openTab(url?: string): Promise<TabId> {
     this.assertOpen();
-    if (url !== undefined) assertAllowedUrl(url, this.policy);
+    if (url !== undefined) {
+      assertAllowedUrl(url, this.policy);
+      await this.assertResolvable(url);
+    }
     if (this.tabs.size + this.pendingTabs >= this.limits.maxTabs) {
       throw new BrowserLimitError(`Tab limit reached: ${this.limits.maxTabs} open tabs`);
     }
@@ -164,6 +211,7 @@ export class PlaywrightBrowserPort implements BrowserPort {
     this.assertOpen();
     this.requireTab(tabId);
     assertAllowedUrl(url, this.policy);
+    await this.assertResolvable(url);
     await this.navigateTab(tabId, url);
   }
 
@@ -238,11 +286,41 @@ export class PlaywrightBrowserPort implements BrowserPort {
     }
     record.navigations += 1;
     try {
-      await record.page.goto(url, { timeout: this.limits.navigationTimeoutMs });
+      const response = await record.page.goto(url, { timeout: this.limits.navigationTimeoutMs });
       assertAllowedUrl(record.page.url(), this.policy);
+      await this.assertConnectedAddress(response);
     } catch (error) {
       await this.closeTab(tabId);
       throw error;
+    }
+  }
+
+  /**
+   * Resolves the host of a URL and fails closed unless it maps to exactly one
+   * public address. IP literals were already checked by `assertAllowedUrl`.
+   *
+   * Limit: Playwright 1.66 offers no per-request DNS pinning, and Chromium's
+   * host-resolver rules are fixed per browser launch. Chromium resolves the host
+   * again when it connects, so a rebinding between this lookup and that
+   * connection is caught only by `assertConnectedAddress` on the main document.
+   */
+  private async assertResolvable(url: string): Promise<void> {
+    const host = normalizeHost(new URL(url).hostname);
+    if (host.includes(":") || /^[0-9.]+$/.test(host)) return;
+    const addresses = await this.resolver(host);
+    if (addresses.length === 0) throw new DisallowedAddressError(host, "no address");
+    if (addresses.length > 1) throw new DisallowedAddressError(host, "several addresses, connection cannot be pinned");
+    const [address] = addresses;
+    if (isNonPublicHost(address)) throw new DisallowedAddressError(host, `non-public address ${address}`);
+  }
+
+  /** Verifies the server address Chromium actually connected to. Fails closed when it is unknown. */
+  private async assertConnectedAddress(response: DriverResponse | null): Promise<void> {
+    if (response === null) return; // no network response, e.g. same-document navigation
+    const server = await response.serverAddr();
+    if (server === null) throw new DisallowedAddressError("(unknown)", "connected address not reported");
+    if (isNonPublicHost(server.ipAddress)) {
+      throw new DisallowedAddressError("(connected)", `non-public address ${server.ipAddress}`);
     }
   }
 
@@ -250,7 +328,9 @@ export class PlaywrightBrowserPort implements BrowserPort {
   private async guardRequest(route: DriverRoute): Promise<void> {
     let allowed = true;
     try {
-      assertAllowedUrl(route.request().url(), this.policy);
+      const url = route.request().url();
+      assertAllowedUrl(url, this.policy);
+      await this.assertResolvable(url);
     } catch {
       allowed = false;
     }

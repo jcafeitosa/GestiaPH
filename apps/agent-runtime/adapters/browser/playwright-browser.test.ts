@@ -2,11 +2,14 @@ import { describe, expect, test } from "bun:test";
 import {
   browserPortOptionsFromEnv,
   type BrowserLauncher,
+  DisallowedAddressError,
   type DriverBrowser,
   type DriverContext,
   type DriverLocator,
   type DriverPage,
+  type DriverResponse,
   type DriverRoute,
+  type HostResolver,
   type LaunchOptions,
   PREINSTALLED_CHROMIUM_PATH,
   PlaywrightBrowserOptions,
@@ -29,6 +32,22 @@ type RouteHandler = (route: DriverRoute) => Promise<void>;
 class FakeNetwork {
   readonly redirects = new Map<string, string>();
   readonly failingUrls = new Set<string>();
+  /** Address Chromium reports as connected for a host. `null` simulates an unreported address. */
+  readonly connectedAddress = new Map<string, string | null>();
+}
+
+const PUBLIC_ADDRESS = "93.184.216.34";
+
+/** Resolver that returns the given answers in order, then repeats the last one. */
+function scriptedResolver(...answers: string[][]): HostResolver & { calls: string[] } {
+  const calls: string[] = [];
+  const resolver = (async (host: string) => {
+    calls.push(host);
+    const index = Math.min(calls.length - 1, answers.length - 1);
+    return answers[index];
+  }) as HostResolver & { calls: string[] };
+  resolver.calls = calls;
+  return resolver;
 }
 
 class FakeLocator implements DriverLocator {
@@ -68,14 +87,20 @@ class FakePage implements DriverPage {
     return `Title of ${this.currentUrl}`;
   }
 
-  async goto(url: string, options: { timeout: number }): Promise<unknown> {
+  async goto(url: string, options: { timeout: number }): Promise<DriverResponse | null> {
     this.context.driver.gotoTimeouts.push(options.timeout);
     this.context.driver.gotoCalls.push(url);
     if (this.context.driver.failGoto) throw new Error("net::ERR_CONNECTION_REFUSED");
     const result = await this.context.request(url);
     if (result.aborted) throw new Error("net::ERR_BLOCKED_BY_CLIENT");
     this.currentUrl = result.finalUrl;
-    return null;
+    const host = new URL(result.finalUrl).hostname;
+    const connected = this.context.driver.network.connectedAddress.has(host)
+      ? this.context.driver.network.connectedAddress.get(host)
+      : PUBLIC_ADDRESS;
+    return {
+      serverAddr: async () => (connected === null || connected === undefined ? null : { ipAddress: connected, port: 443 }),
+    };
   }
 
   /** Simulates a page-initiated navigation (link, script, window.open). Resolves true when it was aborted. */
@@ -196,6 +221,8 @@ function makePort(driver: FakeDriver, overrides: Partial<PlaywrightBrowserOption
     launcher: driver.launcher,
     fileExists: () => false,
     policy: EXAMPLE_POLICY,
+    hostResolver: scriptedResolver([PUBLIC_ADDRESS]),
+    env: {},
     ...overrides,
   });
 }
@@ -457,5 +484,100 @@ describe("browserPortOptionsFromEnv and parseAllowedHosts", () => {
 
   test.each(["https://example.com", "example.com:443", "*.example.com", "user@example.com"])("rejects invalid entry %s", (raw) => {
     expect(() => parseAllowedHosts(raw)).toThrow("Invalid host");
+  });
+});
+
+describe("PlaywrightBrowserPort: DNS validation", () => {
+  test("refuses a host that resolves only to a private address, before launching", async () => {
+    const driver = new FakeDriver();
+    const port = makePort(driver, { hostResolver: scriptedResolver(["10.1.2.3"]) });
+
+    await expect(port.openTab("https://example.com/")).rejects.toBeInstanceOf(DisallowedAddressError);
+    expect(driver.launches).toHaveLength(0);
+  });
+
+  test("refuses a host with mixed public and private results", async () => {
+    const driver = new FakeDriver();
+    const port = makePort(driver, { hostResolver: scriptedResolver([PUBLIC_ADDRESS, "192.168.0.5"]) });
+
+    await expect(port.openTab("https://example.com/")).rejects.toBeInstanceOf(DisallowedAddressError);
+    expect(driver.launches).toHaveLength(0);
+  });
+
+  test("refuses a host with several public addresses, since the connection cannot be pinned", async () => {
+    const driver = new FakeDriver();
+    const port = makePort(driver, { hostResolver: scriptedResolver([PUBLIC_ADDRESS, "203.0.113.7"]) });
+
+    await expect(port.openTab("https://example.com/")).rejects.toThrow("cannot be pinned");
+    expect(driver.launches).toHaveLength(0);
+  });
+
+  test("refuses a host with no address and a failing resolver", async () => {
+    const driver = new FakeDriver();
+    const empty = makePort(driver, { hostResolver: scriptedResolver([]) });
+    await expect(empty.openTab("https://example.com/")).rejects.toBeInstanceOf(DisallowedAddressError);
+
+    const failing = makePort(driver, {
+      hostResolver: async () => {
+        throw new Error("ENOTFOUND");
+      },
+    });
+    await expect(failing.openTab("https://example.com/")).rejects.toThrow("ENOTFOUND");
+    expect(driver.launches).toHaveLength(0);
+  });
+
+  test("rebinding: a second lookup that returns a private address is blocked by the request guard", async () => {
+    const driver = new FakeDriver();
+    const resolver = scriptedResolver([PUBLIC_ADDRESS], ["10.0.0.9"]);
+    const port = makePort(driver, { hostResolver: resolver });
+
+    await expect(port.openTab("https://example.com/")).rejects.toThrow("ERR_BLOCKED_BY_CLIENT");
+    expect(resolver.calls).toEqual(["example.com", "example.com"]);
+    expect(driver.contexts[0].closed).toBe(true);
+  });
+
+  test("rebinding: Chromium connecting to a private address is caught on the response", async () => {
+    const driver = new FakeDriver();
+    driver.network.connectedAddress.set("example.com", "127.0.0.1");
+    const port = makePort(driver, { hostResolver: scriptedResolver([PUBLIC_ADDRESS]) });
+
+    await expect(port.openTab("https://example.com/")).rejects.toBeInstanceOf(DisallowedAddressError);
+    expect(driver.contexts[0].closed).toBe(true);
+  });
+
+  test("fails closed when the connected address is not reported", async () => {
+    const driver = new FakeDriver();
+    driver.network.connectedAddress.set("example.com", null);
+    const port = makePort(driver);
+
+    await expect(port.openTab("https://example.com/")).rejects.toThrow("not reported");
+    expect(driver.contexts[0].closed).toBe(true);
+  });
+});
+
+describe("PlaywrightBrowserPort: --no-sandbox in production", () => {
+  test.each([
+    { NODE_ENV: "production" },
+    { APP_ENV: "production" },
+    { NODE_ENV: "development", APP_ENV: " Production " },
+  ])("refuses to start with noSandbox when %o", (env) => {
+    const driver = new FakeDriver();
+    expect(() => makePort(driver, { noSandbox: true, env })).toThrow("refused");
+    expect(driver.launches).toHaveLength(0);
+  });
+
+  test("allows noSandbox in development and passes the flag to the launcher", async () => {
+    const driver = new FakeDriver();
+    const port = makePort(driver, { noSandbox: true, env: { NODE_ENV: "development", APP_ENV: "staging" } });
+    await port.openTab();
+
+    expect(driver.launches[0].args).toEqual(["--no-sandbox"]);
+  });
+
+  test("production without noSandbox starts normally", async () => {
+    const driver = new FakeDriver();
+    const port = makePort(driver, { env: { NODE_ENV: "production" } });
+    await expect(port.openTab()).resolves.toBeString();
+    expect(driver.launches[0].args).toEqual([]);
   });
 });
