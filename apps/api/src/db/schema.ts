@@ -1855,7 +1855,7 @@ export const contracts = pgTable(
     unique("contracts_idempotency_unique").on(t.copropertyId, t.idempotencyKey),
     index("contracts_coproperty_ends_idx").on(t.copropertyId, t.endsOn),
     index("contracts_vendor_idx").on(t.vendorId),
-    check("contracts_dates_check", sql`${t.endsOn} > ${t.startsOn}`),
+    check("contracts_dates_check", sql`${t.endsOn} >= ${t.startsOn}`),
     check("contracts_amount_check", sql`${t.amountMinor} >= 0`),
     check("contracts_currency_check", sql`${t.currency} ~ '^[A-Z]{3}$'`),
     check("contracts_status_check", sql`${t.status} in ('vigente', 'vencido', 'terminado')`),

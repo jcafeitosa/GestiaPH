@@ -78,7 +78,7 @@ Regras:
 - RN-6: Montos são inteiros em unidades menores da moeda do país (`amount_minor bigint`), moeda de `country_pack.currency` (CO: COP, dado do pacote). Sem float, sem arredondamento no cliente.
 - RN-7: Alertas de contrato em 30, 15 e 7 dias são disparados uma vez por janela, na zona `America/Bogota` (pacote CO).
 - RN-8: `vendor_evaluations` exige `vendor_id` e período único por proveedor; score 1–5 por critério (product: score periódico com calidad e puntualidad). Avaliação de personal de proveedor é `VendorScorecard`, não avaliação individual (CHRO, [debate-chro](../../programa/debates/debate-chro.md)).
-- RN-9: Suspensão ou bloqueio exige motivo (`status_reason`) e gera evento auditado. Vendor `Bloqueado` não recebe nova OC.
+- RN-9: Suspensão ou bloqueio exige motivo (`status_reason`) e gera evento auditado. Vendor `Bloqueado` não recebe nova OC. Saída de `bloqueado`: só `bloqueado -> activo`, por desbloqueio de `admin_ph` com motivo obrigatório (até 500 caracteres); `suspendido` segue sem mudança (§6, §9). `[DECIDIDO-CEO 2026-12-11, revogável]`
 - RN-10: Póliza vencida do proveedor (M26) gera alerta; bloqueio automático da OC é pergunta aberta (Q-4).
 
 Regras jurídicas (sem fonte validada; não são parecer):
@@ -154,7 +154,8 @@ Fatia 1 implementada (seção 9): as rotas de `vendors` e `contracts` existem co
 | --- | --- | --- | --- | --- | --- |
 | POST | `/vendors` | `admin_ph` | `tax_id_type`, `tax_id`, `legal_name`, `category_code`, contacto | 201 `Vendor` | 400 sem `coproperty_id` ou `tax_id` inválido ao país; 409 duplicado |
 | GET | `/vendors`, `/vendors/:id` | matriz §3 | filtros `status`, `category_code`; paginação | 200 | 404 (inclui outro tenant, via RLS) |
-| PATCH | `/vendors/:id/status` | `admin_ph` | `status`, `status_reason` | 200 | 422 sem motivo; 409 transição inválida |
+| PATCH | `/vendors/:id/status` | `admin_ph` | `status`, `status_reason` | 200 | 422 sem motivo; 409 transição inválida (de `bloqueado` só pelo desbloqueio) |
+| POST | `/vendors/:id/unblock` | `admin_ph` | `reason` (obrigatório, não vazio, até 500 caracteres); header `Idempotency-Key` | 200 `activo` | 403 `forbidden_role`; 422 `reason_required`; 409 `invalid_status_transition` (só `bloqueado` sai); 409 `idempotency_key_reused`; 400 sem `Idempotency-Key`. Replay com a mesma chave e motivo: 200 sem segundo evento. Implementada nesta fatia (`[DECIDIDO-CEO 2026-12-11, revogável]`) |
 | POST | `/contracts` | `admin_ph`, `director` | `vendor_id`, vigencia, SLA, monto marco, `document_id` | 201 | 400 `ends_on < starts_on`; 404 vendor |
 | POST | `/purchase-orders` | `director`, `admin_ph` | `vendor_id`, `contract_id?`, `amount_minor`, `currency_code`; header `Idempotency-Key` | 201 `Borrador` | 400 sem `Idempotency-Key`; 200 idempotente com mesma resposta |
 | POST | `/purchase-orders/:id/submit` | `director`, `admin_ph` | — | 200 `Pendiente aprobación` | 409 estado inválido |
@@ -173,6 +174,7 @@ Planejados; dependem de ADR-020 (`proposed`, outbox e envelope). Auditoria obrig
 | --- | --- | --- |
 | `vendor.created` | cadastro de proveedor | M34, M14 |
 | `vendor.status_changed` | suspensão ou bloqueio (com motivo) | M34, M22 (se houver contrato em disputa) |
+| `vendor.status_unblocked` | desbloqueio `bloqueado -> activo` (com motivo); no código `vendor.status.unblocked.v1`. M53 (revisão anti-fraude) ainda não existe | M34, M53 (futuro) |
 | `contract.expiring` | 30, 15 e 7 dias antes de `ends_on` | M44, notificação M6 (admin) |
 | `purchase_order.status_changed` | cada transição (RN-5) | M34, M13 (somente leitura) |
 | `purchase_order.board_act_required` | OC acima do umbral 2 | M36 (consejo) |
@@ -204,11 +206,11 @@ Integrações que tocam pagamento, fiscal, documento ou banco referenciam [multi
 
 Fatia 1 (vendors e contracts), branch `claude/m24-proveedores`:
 - Migration `apps/api/db/migrations/0097_m24_vendors_contracts.sql` (journal idx 97, `when` 1798003500000; snapshot `0097_snapshot.json`, `prevId` do 0094). Número e `when` seguem a fila de `docs/programa/migracoes-alocacao.md` (máximo da main + 1, `when` + 100000). A migration 0093 já existe na main (`approval_consumption`), por isso não é 0093. FORCE RLS nas duas tabelas, política `copropertyIsolation`, `gestiaph_app` com SELECT e INSERT, e UPDATE só em colunas editáveis de `vendors`; sem DELETE, sem UPDATE em `contracts`.
-- Schema: `apps/api/src/db/schema.ts` (`vendors`, `contracts`). Constraints: `vendors_tax_identity_unique`, status em `active | suspended | blocked`, motivo obrigatório fora de `active`, `contracts_dates_check` (`ends_on > starts_on`), `contracts_amount_check` (`amount_minor >= 0`), FK composta `contracts (vendor_id, coproperty_id)` para `vendors`, idempotência por (`coproperty_id`, `idempotency_key`).
+- Schema: `apps/api/src/db/schema.ts` (`vendors`, `contracts`). Constraints: `vendors_tax_identity_unique`, status em `active | suspended | blocked`, motivo obrigatório fora de `active`, `contracts_dates_check` (`ends_on >= starts_on`), `contracts_amount_check` (`amount_minor >= 0`), FK composta `contracts (vendor_id, coproperty_id)` para `vendors`, idempotência por (`coproperty_id`, `idempotency_key`).
 - Domínio: `apps/api/src/modules/proveedores/domain/`: `vendors.ts` (núcleo de #195: transições de estado, identificação fiscal), `vendor-input.ts` (validação de criação e de PATCH), `contracts.ts` (vigência, monto, moneda), `country-pack.ts` (dados do pacote CO, D-5).
 - Repositório: `repository.ts` (porta), `drizzle-repository.ts` (Postgres, `withTenantContext`), `memory-repository.ts` (duplo de teste com as mesmas regras). Casos de uso: `use-cases.ts`. HTTP: `handlers.ts`, registrado em `apps/api/src/app.ts`.
 - Catálogo e contratos: `apps/api/src/openapi/catalog.ts`; `packages/contracts/src/proveedores.ts` (export `@gestiaph/contracts/proveedores`).
-- Rotas: `POST` e `GET /v1/coproperties/:coproperty_id/vendors`; `GET` e `PATCH .../vendors/:vendor_id`; `POST` e `GET .../vendors/:vendor_id/contracts`. Papéis: `apps/api/src/modules/proveedores/use-cases.ts` (`READ_ROLES`, `VENDOR_WRITE_ROLES`, `CONTRACT_WRITE_ROLES`).
+- Rotas: `POST` e `GET /v1/coproperties/:coproperty_id/vendors`; `GET` e `PATCH .../vendors/:vendor_id`; `POST .../vendors/:vendor_id/unblock`; `POST` e `GET .../vendors/:vendor_id/contracts`. Papéis: `apps/api/src/modules/proveedores/use-cases.ts` (`READ_ROLES`, `VENDOR_WRITE_ROLES`, `VENDOR_UNBLOCK_ROLES`, `CONTRACT_WRITE_ROLES`).
 - Isolamento: `apps/api/src/tenant/cross-tenant-probes-proveedores.test.ts` (sondas A→B para `vendors` e `contracts`, registradas em `cross-tenant-probe-tables.ts`).
 
 Ainda não existe: `purchase_orders`, `approval_thresholds`, `vendor_evaluations`, alertas de vencimento (RN-7), leitura de póliza (M26) e obligaciones (M44), telas em `apps/web`, papel `purchasing` (D-3). O evento `vendor.status.changed.v1` é gravado no `event_store` a cada mudança de estado; a criação de proveedor não gera evento nesta fatia.
@@ -232,8 +234,11 @@ Mapeados a US/RN. Defeito plausível em cada um. Estado após a fatia 1 em `[x]`
 - [x] T-11 (matriz §3, parcial): `residente`, `porteria`, `staff` e `supervisor_seguridad` recebem 403 em todas as rotas de M24; `accountant` e `director` não criam nem editam vendor; `revisor_fiscal` não cria contrato (`http.test.ts`, via handlers, sem banco). Não cobertos por HTTP: `copropietario` (sem usuário de dev com esse papel) e a leitura de `tesorero_consejo` e `secretario_consejo` (o dev-store não tem usuários com esses papéis; a lista de leitura está em `READ_ROLES`). Defeito: vazamento de dados de proveedor a residente.
 - [x] T-12 (RN-9): suspensão sem `status_reason` → 422 `status_reason_required` sem escrita; com motivo, evento `vendor.status.changed.v1` no `event_store` (`use-cases.test.ts`, `drizzle-repository.test.ts`). Defeito: bloqueio sem rastro.
 - [ ] T-13 (RN-3): mudança de umbral. Fora da fatia 1.
+- [x] T-14 (saída de bloqueado, domínio): `blocked -> active` aceito pelo plano de desbloqueio; `blocked -> suspended` recusado; `active -> desbloqueio` e `suspended -> desbloqueio` recusados; motivo vazio ou acima de 500 caracteres recusado (`domain/vendors.test.ts`, `domain/vendor-input.test.ts`). Defeito: saída indevida de bloqueado.
+- [x] T-15 (saída de bloqueado, caso de uso): papel diferente de `admin_ph` → `forbidden_role` sem escrita; motivo vazio → `reason_required` sem escrita; `admin_ph` com motivo → `activo` e evento `vendor.status.unblocked.v1` com o motivo; replay com a mesma chave não grava segundo evento; mesma chave com motivo diferente → `idempotency_key_reused` (`use-cases.test.ts`). Defeito: desbloqueio sem responsável ou sem motivo. Gravação no Postgres: `drizzle-repository.test.ts` ainda não cobre o desbloqueio.
+- [ ] T-16 (HTTP, desbloqueio; parte sem banco verde, happy path pendente de Postgres): `POST .../unblock` com papel fora de `admin_ph` → 403 `forbidden_role` (também em todas as rotas de M24, `http.test.ts`); sem motivo ou motivo em branco → 422 `reason_required`; sem `Idempotency-Key` → 400; campo extra → 422 `invalid_input`. Happy path com Postgres (bloqueado → `activo` 200, replay 200, segundo desbloqueio 409 `invalid_status_transition`): escrito em `http.test.ts` (bloco com `TEST_DATABASE_URL`), ainda não executado (sem credencial de banco na sessão). Defeito: desbloqueio sem responsável identificado.
 
-Também cobertos nesta fatia: contrato com `ends_on` não posterior a `starts_on` (422, domínio e CHECK do banco); `gestiaph_app` sem permissão para alterar `tax_id`, sem DELETE e sem UPDATE em `contracts` (`drizzle-repository.test.ts`); `vendor.status.changed.v1` dentro do padrão de evento (`EVENT_TYPE_PATTERN`).
+Também cobertos nesta fatia: contrato com `ends_on` anterior a `starts_on` (422, domínio e CHECK do banco); mesmo dia é válido (`ends_on >= starts_on`, `[DECIDIDO-CEO 2026-12-11, revogável]`); `gestiaph_app` sem permissão para alterar `tax_id`, sem DELETE e sem UPDATE em `contracts` (`drizzle-repository.test.ts`); `vendor.status.changed.v1` dentro do padrão de evento (`EVENT_TYPE_PATTERN`).
 
 ## 11. Debate e decisões
 
@@ -277,9 +282,9 @@ Decisões:
 Decisões tomadas na fatia 1 (2026-12-11, sem decisão do CEO; revogáveis):
 - D-5 (identificação fiscal CO): NIT para pessoa jurídica, CC e CE para pessoa natural, em `country-pack.ts`. `[DECIDIDO-CEO 2026-12-10, revogável]`: é a recomendação da spec; o pacote de país (D-J1) segue pendente de CEO.
 - D-13 (M16): `contracts.document_ref` é texto (referência ao documento do repositório), sem FK. `[DECIDIDO-CEO 2026-12-10, revogável]`: é a recomendação da spec.
-- Estado `blocked` é terminal no núcleo (`vendors.ts`, marcação do próprio núcleo). A spec (RN-9) só proíbe OC nova; a instrução da fatia pedia "sair de bloqueado só por ação de admin". Hoje não há caminho de saída; a regra fica para decisão. `[DECIDIDO-CEO 2026-12-10, revogável]` no núcleo.
+- Saída de `blocked` (`[DECIDIDO-CEO 2026-12-11, revogável]`, substitui a decisão de 2026-12-10 que tornava `blocked` terminal): `blocked -> active` é a única saída de `blocked`, só pela rota de desbloqueio (`POST .../unblock`), com papel `admin_ph` e motivo obrigatório (até 500 caracteres). Por `PATCH` de status, `blocked` não muda. `suspended` não muda (segue `suspended -> active` e `suspended -> blocked`). Nota no código: a revisão anti-fraude M53 dos desbloqueios não foi construída; ela lerá o evento `vendor.status.unblocked.v1`.
 - Estados persistidos de proveedor: `active`, `suspended`, `blocked` (nomes em inglês, §5). `draft` e `pending_review` do núcleo não são gravados nesta fatia.
-- `ends_on > starts_on` (estrito) no CHECK, como pedido na fatia; a spec (§5) diz `>=`. Diferença a confirmar.
+- `ends_on >= starts_on` no CHECK e no domínio (mesmo dia é válido), como decidido pelo CEO em 2026-12-11 (`[DECIDIDO-CEO 2026-12-11, revogável]`); a spec (§5) já dizia `>=`. A migration segue como `0097` até o merge (a regra do CTO renumera).
 - Idempotência de `vendors` e `contracts` com colunas `idempotency_key` e `idempotency_fingerprint`; a spec só previa a chave em OC.
 - Número da migration: 0097 (fila da main), não 0093 (já ocupado por `approval_consumption`).
 - Contacto (`contact_*`) e `tax_id` de pessoa natural: armazenados sem regra de retenção. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Q-1 e Q-3 seguem abertas).

@@ -87,6 +87,10 @@ export interface VendorStatusUpdate {
   to: VendorStatus;
   reason: string | null;
   actorUserId: string;
+  /** Event written with the change. Defaults to vendor.status.changed.v1; an unblock writes vendor.status.unblocked.v1. */
+  eventType?: VendorStatusEventType;
+  /** Set on an unblock: stored in the event payload so a replay with the same key can be recognised. */
+  idempotencyKey?: string;
 }
 
 export interface VendorFilter {
@@ -118,6 +122,15 @@ export interface ProveedoresRepository {
     fields: VendorFieldsPatch,
     status: VendorStatusUpdate | null,
   ): Promise<VendorRecord | null>;
+  /**
+   * The unblock already applied with this Idempotency-Key on this vendor (its vendor.status.unblocked.v1 event), with
+   * the reason it was written with, or null. Used to answer a replay without a second transition.
+   */
+  findUnblockByIdempotencyKey(
+    scope: TenantScope,
+    vendorId: string,
+    key: string,
+  ): Promise<{ reason: string } | null>;
   findContractByIdempotencyKey(scope: TenantScope, key: string): Promise<StoredByKey<ContractRecord> | null>;
   insertContract(scope: TenantScope, row: NewContractRow): Promise<InsertOutcome<ContractRecord>>;
   listContracts(scope: TenantScope, vendorId: string): Promise<ContractRecord[]>;
@@ -125,6 +138,9 @@ export interface ProveedoresRepository {
 
 /** Event type written on every status change (RN-9). Stream: `vendor:<vendor id>`. */
 export const VENDOR_STATUS_CHANGED_EVENT = "vendor.status.changed.v1";
+/** blocked -> active through the unblock route (CEO 2026-12-11). Same stream and path as the status change. */
+export const VENDOR_STATUS_UNBLOCKED_EVENT = "vendor.status.unblocked.v1";
+export type VendorStatusEventType = typeof VENDOR_STATUS_CHANGED_EVENT | typeof VENDOR_STATUS_UNBLOCKED_EVENT;
 
 export function vendorStreamId(vendorId: string): string {
   return `vendor:${vendorId}`;

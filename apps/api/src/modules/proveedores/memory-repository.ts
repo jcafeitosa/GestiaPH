@@ -28,7 +28,15 @@ export class MemoryProveedoresRepository implements ProveedoresRepository {
   private readonly contracts: Stored<ContractRecord>[] = [];
   /** Coproperty id to country code. Set with `addCoproperty` before use. */
   private readonly coproperties = new Map<string, string>();
-  readonly statusEvents: Array<{ vendorId: string; from: VendorStatus; to: VendorStatus; reason: string | null; actorUserId: string }> = [];
+  readonly statusEvents: Array<{
+    vendorId: string;
+    from: VendorStatus;
+    to: VendorStatus;
+    reason: string | null;
+    actorUserId: string;
+    eventType: string;
+    idempotencyKey: string | null;
+  }> = [];
   private clock = 0;
 
   addCoproperty(copropertyId: string, countryCode: string): void {
@@ -110,10 +118,33 @@ export class MemoryProveedoresRepository implements ProveedoresRepository {
     if (status) {
       v.status = status.to;
       v.statusReason = status.to === "active" ? null : status.reason;
-      this.statusEvents.push({ vendorId, from: status.from, to: status.to, reason: status.reason, actorUserId: status.actorUserId });
+      this.statusEvents.push({
+        vendorId,
+        from: status.from,
+        to: status.to,
+        reason: status.reason,
+        actorUserId: status.actorUserId,
+        eventType: status.eventType ?? "vendor.status.changed.v1",
+        idempotencyKey: status.idempotencyKey ?? null,
+      });
     }
     v.updatedAt = this.now();
     return { ...v };
+  }
+
+  async findUnblockByIdempotencyKey(
+    scope: TenantScope,
+    vendorId: string,
+    key: string,
+  ): Promise<{ reason: string } | null> {
+    const hit = this.statusEvents.find(
+      (e) =>
+        e.vendorId === vendorId &&
+        e.eventType === "vendor.status.unblocked.v1" &&
+        e.idempotencyKey === key &&
+        this.vendors.some((s) => s.value.id === vendorId && s.value.copropertyId === scope.copropertyId),
+    );
+    return hit && hit.reason !== null ? { reason: hit.reason } : null;
   }
 
   async findContractByIdempotencyKey(scope: TenantScope, key: string): Promise<StoredByKey<ContractRecord> | null> {

@@ -16,9 +16,10 @@ function codeOf(fn: () => unknown): string {
 }
 
 describe("contract date range", () => {
-  test("ends_on must be strictly after starts_on", () => {
-    expect(codeOf(() => planContract({ ...base, endsOn: "2026-01-01" }, "COP"))).toBe("INVALID_INPUT");
+  test("ends_on must not be before starts_on (same day is allowed, CEO 2026-12-11)", () => {
     expect(codeOf(() => planContract({ ...base, endsOn: "2025-12-31" }, "COP"))).toBe("INVALID_INPUT");
+    expect(codeOf(() => planContract({ ...base, startsOn: "2026-01-02", endsOn: "2026-01-01" }, "COP"))).toBe("INVALID_INPUT");
+    expect(planContract({ ...base, startsOn: "2026-01-01", endsOn: "2026-01-01" }, "COP").endsOn).toBe("2026-01-01");
   });
 
   test("a one-day gap is the shortest valid range", () => {

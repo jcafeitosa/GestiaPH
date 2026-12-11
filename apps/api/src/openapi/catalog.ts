@@ -13,8 +13,9 @@ import {
   vendorListQuerySchema,
   vendorListResponseSchema,
   vendorPatchBodySchema,
+  vendorUnblockBodySchema,
 } from "@gestiaph/contracts/proveedores";
-import { CONTRACT_WRITE_ROLES, READ_ROLES, VENDOR_WRITE_ROLES } from "../modules/proveedores/use-cases.ts";
+import { CONTRACT_WRITE_ROLES, READ_ROLES, VENDOR_UNBLOCK_ROLES, VENDOR_WRITE_ROLES } from "../modules/proveedores/use-cases.ts";
 import { DOOR_UNLOCK_ROLE } from "../access/door-unlock-rules.ts";
 import { doorUnlockBodySchema, doorUnlockResponseSchema } from "@gestiaph/contracts/access";
 import { POLL_CLOSE_ROLES, POLL_MANAGE_ROLES, POLL_RESULTS_ROLES, POLL_VOTE_ROLES } from "../modules/polls/poll-rules.ts";
@@ -519,6 +520,15 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "Edit a vendor or change its status (admin_ph; suspend or block needs status_reason)",
     roles: VENDOR_WRITE_ROLES,
     body: vendorPatchBodySchema,
+    response: vendorCreateResponseSchema,
+  },
+  "POST /v1/coproperties/:coproperty_id/vendors/:vendor_id/unblock": {
+    access: "tenant",
+    tag: "proveedores",
+    summary: "Unblock a blocked vendor (admin_ph only; blocked -> active; reason required; Idempotency-Key required)",
+    roles: VENDOR_UNBLOCK_ROLES,
+    headers: [IDEMPOTENCY_KEY_PARAM],
+    body: vendorUnblockBodySchema,
     response: vendorCreateResponseSchema,
   },
   "POST /v1/coproperties/:coproperty_id/vendors/:vendor_id/contracts": {

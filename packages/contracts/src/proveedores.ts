@@ -36,6 +36,14 @@ export const vendorPatchBodySchema = z
   })
   .refine((body) => Object.keys(body).length > 0, { message: "at least one field is required" });
 
+/**
+ * POST /v1/coproperties/:coproperty_id/vendors/:vendor_id/unblock. Requires an Idempotency-Key header (8 to 128 characters).
+ * blocked -> active only (CEO 2026-12-11). reason is mandatory and non-empty after trimming, at most 500 characters.
+ */
+export const vendorUnblockBodySchema = z.strictObject({
+  reason: z.string().trim().min(1).max(500),
+});
+
 export const vendorSchema = z.object({
   id: z.string().uuid(),
   coproperty_id: z.string().uuid(),

@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { MemoryProveedoresRepository } from "./memory-repository.ts";
 import type { TenantScope } from "./repository.ts";
-import { VENDOR_STATUS_CHANGED_EVENT } from "./repository.ts";
+import { VENDOR_STATUS_CHANGED_EVENT, VENDOR_STATUS_UNBLOCKED_EVENT } from "./repository.ts";
 import {
   createContract,
   createVendor,
@@ -12,6 +12,7 @@ import {
   listContracts,
   listVendors,
   patchVendor,
+  unblockVendor,
   type CreateVendorCommand,
 } from "./use-cases.ts";
 
@@ -107,7 +108,15 @@ describe("patchVendor and the status event (RN-9)", () => {
     expect(result.value.status).toBe("suspended");
     expect(result.value.statusReason).toBe("póliza vencida");
     expect(repo.statusEvents).toEqual([
-      { vendorId: id, from: "active", to: "suspended", reason: "póliza vencida", actorUserId: US_A },
+      {
+        vendorId: id,
+        from: "active",
+        to: "suspended",
+        reason: "póliza vencida",
+        actorUserId: US_A,
+        eventType: "vendor.status.changed.v1",
+        idempotencyKey: null,
+      },
     ]);
     expect(VENDOR_STATUS_CHANGED_EVENT).toBe("vendor.status.changed.v1");
   });
@@ -174,16 +183,23 @@ describe("contracts", () => {
     expect(result).toEqual({ ok: false, code: "vendor_not_found" });
   });
 
-  test("an invalid date range is refused before any write", async () => {
+  test("an invalid date range (ends before starts) is refused before any write; same day is accepted", async () => {
     const vendor = await createVendor(repo, scopeA, vendorCommand());
     if (!vendor.ok) throw new Error("fixture");
     const result = await createContract(repo, scopeA, vendor.value.vendor.id, {
       idempotencyKey: "key-contract-0003",
       startsOn: "2026-06-01",
-      endsOn: "2026-06-01",
+      endsOn: "2026-05-31",
       amountMinor: 1n,
     });
     expect(result).toEqual({ ok: false, code: "invalid_input" });
+    const sameDay = await createContract(repo, scopeA, vendor.value.vendor.id, {
+      idempotencyKey: "key-contract-0004b",
+      startsOn: "2026-06-01",
+      endsOn: "2026-06-01",
+      amountMinor: 1n,
+    });
+    expect(sameDay.ok).toBe(true);
   });
 
   test("a contract replays on the same key and conflicts on a different body", async () => {
@@ -220,5 +236,107 @@ describe("fingerprint", () => {
   test("is stable across key order and distinguishes bigint values", () => {
     expect(fingerprintOf({ a: 1, b: 2n })).toBe(fingerprintOf({ b: 2n, a: 1 }));
     expect(fingerprintOf({ a: 1n })).not.toBe(fingerprintOf({ a: 2n }));
+  });
+});
+
+describe("unblockVendor (blocked -> active, CEO 2026-12-11)", () => {
+  const UNBLOCK_KEY = "key-unblock-0001";
+
+  async function blockedVendorId(): Promise<string> {
+    const created = await createVendor(repo, scopeA, vendorCommand());
+    if (!created.ok) throw new Error("fixture");
+    const id = created.value.vendor.id;
+    const blocked = await patchVendor(repo, scopeA, id, { status: "blocked", statusReason: "fraude" });
+    if (!blocked.ok) throw new Error("fixture");
+    return id;
+  }
+
+  test("a non-admin role is refused with forbidden_role and nothing changes", async () => {
+    const id = await blockedVendorId();
+    const eventsBefore = repo.statusEvents.length;
+    for (const role of ["director", "accountant", "presidente_consejo", "staff"]) {
+      const result = await unblockVendor(repo, scopeA, id, {
+        idempotencyKey: UNBLOCK_KEY,
+        actorRoles: [role],
+        reason: "motivo válido",
+      });
+      expect(result).toEqual({ ok: false, code: "forbidden_role" });
+    }
+    expect(repo.statusEvents).toHaveLength(eventsBefore);
+    expect((await getVendor(repo, scopeA, id))).toEqual({ ok: true, value: expect.objectContaining({ status: "blocked" }) });
+  });
+
+  test("an empty or blank reason is refused with reason_required", async () => {
+    const id = await blockedVendorId();
+    const eventsBefore = repo.statusEvents.length;
+    for (const reason of ["", "   ", null, undefined]) {
+      const result = await unblockVendor(repo, scopeA, id, { idempotencyKey: UNBLOCK_KEY, actorRoles: ["admin_ph"], reason });
+      expect(result).toEqual({ ok: false, code: "reason_required" });
+    }
+    expect(repo.statusEvents).toHaveLength(eventsBefore);
+  });
+
+  test("admin_ph with a reason unblocks the vendor and writes vendor.status.unblocked.v1 with the reason", async () => {
+    const id = await blockedVendorId();
+    const result = await unblockVendor(repo, scopeA, id, {
+      idempotencyKey: UNBLOCK_KEY,
+      actorRoles: ["admin_ph"],
+      reason: "  fraude descartado por auditoría  ",
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.replayed).toBe(false);
+    expect(result.value.vendor.status).toBe("active");
+    expect(result.value.vendor.statusReason).toBe(null);
+    expect(repo.statusEvents.at(-1)).toEqual({
+      vendorId: id,
+      from: "blocked",
+      to: "active",
+      reason: "fraude descartado por auditoría",
+      actorUserId: US_A,
+      eventType: VENDOR_STATUS_UNBLOCKED_EVENT,
+      idempotencyKey: UNBLOCK_KEY,
+    });
+    expect(VENDOR_STATUS_UNBLOCKED_EVENT).toBe("vendor.status.unblocked.v1");
+  });
+
+  test("a replay with the same key and reason answers the vendor without a second event", async () => {
+    const id = await blockedVendorId();
+    await unblockVendor(repo, scopeA, id, { idempotencyKey: UNBLOCK_KEY, actorRoles: ["admin_ph"], reason: "motivo" });
+    const eventsAfterFirst = repo.statusEvents.length;
+    const replay = await unblockVendor(repo, scopeA, id, { idempotencyKey: UNBLOCK_KEY, actorRoles: ["admin_ph"], reason: "motivo" });
+    expect(replay.ok && replay.value.replayed).toBe(true);
+    expect(repo.statusEvents).toHaveLength(eventsAfterFirst);
+  });
+
+  test("the same key with a different reason is idempotency_key_reused", async () => {
+    const id = await blockedVendorId();
+    await unblockVendor(repo, scopeA, id, { idempotencyKey: UNBLOCK_KEY, actorRoles: ["admin_ph"], reason: "motivo" });
+    const other = await unblockVendor(repo, scopeA, id, { idempotencyKey: UNBLOCK_KEY, actorRoles: ["admin_ph"], reason: "otro" });
+    expect(other).toEqual({ ok: false, code: "idempotency_key_reused" });
+  });
+
+  test("an active or suspended vendor cannot be unblocked (invalid_status_transition)", async () => {
+    const created = await createVendor(repo, scopeA, vendorCommand());
+    if (!created.ok) throw new Error("fixture");
+    const active = await unblockVendor(repo, scopeA, created.value.vendor.id, {
+      idempotencyKey: UNBLOCK_KEY,
+      actorRoles: ["admin_ph"],
+      reason: "motivo",
+    });
+    expect(active).toEqual({ ok: false, code: "invalid_status_transition" });
+    await patchVendor(repo, scopeA, created.value.vendor.id, { status: "suspended", statusReason: "póliza" });
+    const suspended = await unblockVendor(repo, scopeA, created.value.vendor.id, {
+      idempotencyKey: "key-unblock-0002",
+      actorRoles: ["admin_ph"],
+      reason: "motivo",
+    });
+    expect(suspended).toEqual({ ok: false, code: "invalid_status_transition" });
+  });
+
+  test("another coproperty's vendor is not found", async () => {
+    const id = await blockedVendorId();
+    const result = await unblockVendor(repo, scopeB, id, { idempotencyKey: UNBLOCK_KEY, actorRoles: ["admin_ph"], reason: "motivo" });
+    expect(result).toEqual({ ok: false, code: "vendor_not_found" });
   });
 });

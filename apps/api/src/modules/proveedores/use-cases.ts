@@ -4,8 +4,9 @@ import { createHash } from "node:crypto";
 import { countryPackFor } from "./domain/country-pack.ts";
 import { planContract, type ContractInput } from "./domain/contracts.ts";
 import { planVendorCreate, planVendorPatch, type VendorCreateInput, type VendorPatchInput } from "./domain/vendor-input.ts";
-import { ProveedoresRuleError } from "./domain/vendors.ts";
+import { ProveedoresRuleError, planVendorUnblock } from "./domain/vendors.ts";
 import {
+  VENDOR_STATUS_UNBLOCKED_EVENT,
   type ContractRecord,
   type ProveedoresRepository,
   type TenantScope,
@@ -28,6 +29,11 @@ export const READ_ROLES: readonly string[] = [
 export const VENDOR_WRITE_ROLES: readonly string[] = ["admin_ph"];
 /** Create contracts (spec §3: admin_ph and director C). */
 export const CONTRACT_WRITE_ROLES: readonly string[] = ["admin_ph", "director"];
+/**
+ * Unblock a blocked vendor (blocked -> active only). admin_ph alone, with a mandatory reason (CEO 2026-12-11, revogável).
+ * The M53 anti-fraud review of unblocks is not built yet.
+ */
+export const VENDOR_UNBLOCK_ROLES: readonly string[] = ["admin_ph"];
 
 export type ProveedoresCode =
   | "coproperty_not_found"
@@ -39,7 +45,9 @@ export type ProveedoresCode =
   | "status_reason_required"
   | "invalid_status_transition"
   | "idempotency_key_reused"
-  | "tax_id_immutable";
+  | "tax_id_immutable"
+  | "forbidden_role"
+  | "reason_required";
 
 export type Result<T> = { ok: true; value: T } | { ok: false; code: ProveedoresCode };
 
@@ -54,6 +62,8 @@ export function codeOfRuleError(error: unknown): ProveedoresCode {
       return "tax_id_type_not_allowed";
     case "REASON_REQUIRED":
       return "status_reason_required";
+    case "UNBLOCK_REASON_REQUIRED":
+      return "reason_required";
     case "INVALID_TRANSITION":
       return "invalid_status_transition";
     default:
@@ -185,6 +195,55 @@ export async function patchVendor(
       : null,
   );
   return updated ? ok(updated) : fail("vendor_not_found");
+}
+
+export interface UnblockVendorCommand {
+  idempotencyKey: string;
+  /** Roles of the caller (from the tenant context). The use case refuses any role outside VENDOR_UNBLOCK_ROLES. */
+  actorRoles: readonly string[];
+  reason: string | null | undefined;
+}
+
+export interface UnblockVendorOutcome {
+  vendor: VendorRecord;
+  /** true when the Idempotency-Key replayed an unblock already applied; no second transition is written. */
+  replayed: boolean;
+}
+
+/**
+ * blocked -> active (the only exit from blocked). Order: role, vendor, replay by Idempotency-Key, then the
+ * state and reason rules, then one update that writes vendor.status.unblocked.v1 in the same transaction.
+ */
+export async function unblockVendor(
+  repo: ProveedoresRepository,
+  scope: TenantScope,
+  vendorId: string,
+  command: UnblockVendorCommand,
+): Promise<Result<UnblockVendorOutcome>> {
+  if (!command.actorRoles.some((role) => VENDOR_UNBLOCK_ROLES.includes(role))) return fail("forbidden_role");
+  const current = await repo.getVendor(scope, vendorId);
+  if (!current) return fail("vendor_not_found");
+
+  const reason = (command.reason ?? "").trim();
+  const replay = await repo.findUnblockByIdempotencyKey(scope, vendorId, command.idempotencyKey);
+  if (replay) {
+    if (replay.reason !== reason) return fail("idempotency_key_reused");
+    return ok({ vendor: current, replayed: true });
+  }
+
+  const planned = attempt(() => planVendorUnblock({ from: current.status, reason: command.reason }));
+  if (!planned.ok) return planned;
+  const plan = planned.value;
+  const updated = await repo.updateVendor(scope, vendorId, {}, {
+    from: "blocked",
+    to: plan.status,
+    reason: plan.reason,
+    actorUserId: scope.userId,
+    eventType: VENDOR_STATUS_UNBLOCKED_EVENT,
+    idempotencyKey: command.idempotencyKey,
+  });
+  // M53 (anti-fraud review of unblocks) is not built; it will read the vendor.status.unblocked.v1 events written here.
+  return updated ? ok({ vendor: updated, replayed: false }) : fail("vendor_not_found");
 }
 
 export interface CreateContractCommand extends ContractInput {

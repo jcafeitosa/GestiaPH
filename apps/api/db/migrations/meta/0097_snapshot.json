@@ -1630,7 +1630,7 @@
       "checkConstraints": {
         "contracts_dates_check": {
           "name": "contracts_dates_check",
-          "value": "\"contracts\".\"ends_on\" > \"contracts\".\"starts_on\""
+          "value": "\"contracts\".\"ends_on\" >= \"contracts\".\"starts_on\""
         },
         "contracts_amount_check": {
           "name": "contracts_amount_check",

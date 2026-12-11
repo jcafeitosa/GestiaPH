@@ -6,13 +6,14 @@
 // outside it and the surrounding request transaction stays usable.
 import { and, asc, eq, sql } from "drizzle-orm";
 import { isForeignKeyViolation, isUniqueViolation, violatedConstraint } from "../../db/pg-errors.ts";
-import { contracts, coproperties, vendors } from "../../db/schema.ts";
+import { contracts, coproperties, eventStore, vendors } from "../../db/schema.ts";
 import { appendEvents, currentStreamVersion } from "../../events/event-store.ts";
 import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { ContractStatus } from "./domain/contracts.ts";
 import type { VendorStatus } from "./domain/vendors.ts";
 import {
   VENDOR_STATUS_CHANGED_EVENT,
+  VENDOR_STATUS_UNBLOCKED_EVENT,
   vendorStreamId,
   type ContractRecord,
   type InsertOutcome,
@@ -93,8 +94,14 @@ async function appendStatusEvent(
     expectedVersion: await currentStreamVersion(tx, copropertyId, streamId),
     events: [
       {
-        type: VENDOR_STATUS_CHANGED_EVENT,
-        payload: { vendor_id: vendorId, from: change.from, to: change.to, reason: change.reason },
+        type: change.eventType ?? VENDOR_STATUS_CHANGED_EVENT,
+        payload: {
+          vendor_id: vendorId,
+          from: change.from,
+          to: change.to,
+          reason: change.reason,
+          ...(change.idempotencyKey !== undefined ? { idempotency_key: change.idempotencyKey } : {}),
+        },
         actorUserId: change.actorUserId,
       },
     ],
@@ -212,6 +219,29 @@ export class DrizzleProveedoresRepository implements ProveedoresRepository {
       if (!row) return null;
       if (status) await appendStatusEvent(tx, scope.copropertyId, row.countryCode, vendorId, status);
       return vendorOf(row);
+    });
+  }
+
+  async findUnblockByIdempotencyKey(
+    scope: TenantScope,
+    vendorId: string,
+    key: string,
+  ): Promise<{ reason: string } | null> {
+    return withTenantContext(scopeOf(scope), async (tx) => {
+      const rows = await tx
+        .select({ payload: eventStore.payload })
+        .from(eventStore)
+        .where(
+          and(
+            eq(eventStore.copropertyId, scope.copropertyId),
+            eq(eventStore.streamId, vendorStreamId(vendorId)),
+            eq(eventStore.type, VENDOR_STATUS_UNBLOCKED_EVENT),
+            sql`${eventStore.payload}->>'idempotency_key' = ${key}`,
+          ),
+        )
+        .limit(1);
+      const payload = rows[0]?.payload as { reason?: unknown } | undefined;
+      return typeof payload?.reason === "string" ? { reason: payload.reason } : null;
     });
   }
 

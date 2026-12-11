@@ -15,7 +15,7 @@ CREATE TABLE "contracts" (
 	"created_by" text NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "contracts_idempotency_unique" UNIQUE("coproperty_id","idempotency_key"),
-	CONSTRAINT "contracts_dates_check" CHECK ("contracts"."ends_on" > "contracts"."starts_on"),
+	CONSTRAINT "contracts_dates_check" CHECK ("contracts"."ends_on" >= "contracts"."starts_on"),
 	CONSTRAINT "contracts_amount_check" CHECK ("contracts"."amount_minor" >= 0),
 	CONSTRAINT "contracts_currency_check" CHECK ("contracts"."currency" ~ '^[A-Z]{3}$'),
 	CONSTRAINT "contracts_status_check" CHECK ("contracts"."status" in ('vigente', 'vencido', 'terminado'))

@@ -79,6 +79,7 @@ import {
   handleSubmitVendorBid,
 } from "./modules/procurement/handlers.ts";
 import {
+  handleUnblockVendor,
   handleCreateContract,
   handleCreateVendor,
   handleGetVendor,
@@ -564,6 +565,8 @@ export function createApp() {
       runInRequestTx(() => handleGetVendor(request, params.coproperty_id, params.vendor_id)))
     .patch("/v1/coproperties/:coproperty_id/vendors/:vendor_id", ({ request, params }) =>
       runInRequestTx(() => handlePatchVendor(request, params.coproperty_id, params.vendor_id)))
+    .post("/v1/coproperties/:coproperty_id/vendors/:vendor_id/unblock", ({ request, params }) =>
+      runInRequestTx(() => handleUnblockVendor(request, params.coproperty_id, params.vendor_id)))
     .post("/v1/coproperties/:coproperty_id/vendors/:vendor_id/contracts", ({ request, params }) =>
       runInRequestTx(() => handleCreateContract(request, params.coproperty_id, params.vendor_id)))
     .get("/v1/coproperties/:coproperty_id/vendors/:vendor_id/contracts", ({ request, params }) =>

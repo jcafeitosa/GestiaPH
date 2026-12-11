@@ -7,6 +7,7 @@ import {
   evaluateVendorEligibility,
   planReceipt,
   planVendorStatusChange,
+  planVendorUnblock,
   ProveedoresRuleError,
   type ProveedoresErrorCode,
   routePurchaseOrderApproval,
@@ -54,13 +55,33 @@ describe("planVendorStatusChange (onboarding and RN-9)", () => {
     expectRuleError(() => planVendorStatusChange({ from: "active", to: "active", reason: null }), "INVALID_TRANSITION");
   });
 
-  test("blocked is terminal until the CEO decides reactivation", () => {
+  test("blocked leaves only through unblock: the generic status change refuses every target from blocked", () => {
     for (const to of ["draft", "pending_review", "active", "suspended", "blocked"]) {
       expectRuleError(
         () => planVendorStatusChange({ from: "blocked", to, reason: "motivo" }),
         "INVALID_TRANSITION",
       );
     }
+  });
+
+  test("blocked -> active is the unblock plan (reason trimmed)", () => {
+    expect(planVendorUnblock({ from: "blocked", reason: "  fraude descartado  " })).toEqual({
+      status: "active",
+      reason: "fraude descartado",
+    });
+  });
+
+  test("blocked -> suspended is refused by the unblock plan, and active -> unblock is refused", () => {
+    expectRuleError(() => planVendorStatusChange({ from: "blocked", to: "suspended", reason: "x" }), "INVALID_TRANSITION");
+    expectRuleError(() => planVendorUnblock({ from: "active", reason: "x" }), "INVALID_TRANSITION");
+    expectRuleError(() => planVendorUnblock({ from: "suspended", reason: "x" }), "INVALID_TRANSITION");
+  });
+
+  test("unblock needs a non-empty reason of at most 500 characters", () => {
+    expectRuleError(() => planVendorUnblock({ from: "blocked", reason: "   " }), "UNBLOCK_REASON_REQUIRED");
+    expectRuleError(() => planVendorUnblock({ from: "blocked", reason: undefined }), "UNBLOCK_REASON_REQUIRED");
+    expect(planVendorUnblock({ from: "blocked", reason: "a".repeat(500) }).reason.length).toBe(500);
+    expectRuleError(() => planVendorUnblock({ from: "blocked", reason: "a".repeat(501) }), "INVALID_INPUT");
   });
 
   test("suspension and blocking require a non-empty trimmed reason", () => {

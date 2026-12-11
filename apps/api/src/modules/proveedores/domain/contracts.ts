@@ -2,7 +2,8 @@
  * Contract rules for M24 (spec §5 contracts, RN-6). Pure: no I/O, no provider vocabulary.
  *
  * Amounts are integer bigint minor units with a currency code (RN-6). Dates are calendar dates (YYYY-MM-DD).
- * The contract range is strict: ends_on must be after starts_on (migration 0097, contracts_dates_check).
+ * The contract range is inclusive of the start day: ends_on must not be before starts_on, so a same-day
+ * contract is valid (CEO 2026-12-11, revogável; migration 0097, contracts_dates_check).
  */
 import { ProveedoresRuleError, parseIsoDate } from "./vendors.ts";
 
@@ -65,8 +66,8 @@ export function assertContractAmount(value: unknown): asserts value is bigint {
 export function planContract(input: ContractInput, defaultCurrency: string): ContractPlan {
   const startMs = parseIsoDate(input.startsOn);
   const endMs = parseIsoDate(input.endsOn);
-  if (endMs <= startMs) {
-    throw new ProveedoresRuleError("INVALID_INPUT", "ends_on must be after starts_on");
+  if (endMs < startMs) {
+    throw new ProveedoresRuleError("INVALID_INPUT", "ends_on must not be before starts_on");
   }
   assertContractAmount(input.amountMinor);
   const currency = input.currency ?? defaultCurrency;

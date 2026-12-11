@@ -85,7 +85,7 @@ describe("vendor status transitions (RN-9)", () => {
     expect(codeOf(() => planVendorStatusChange({ from: "suspended", to: "blocked", reason: "" }))).toBe("REASON_REQUIRED");
   });
 
-  test("blocked is terminal in the core (no transition out, with or without a reason)", () => {
+  test("blocked has no exit through the status change (only the unblock route leaves it)", () => {
     for (const to of ["active", "suspended"]) {
       expect(codeOf(() => planVendorStatusChange({ from: "blocked", to, reason: "x" }))).toBe("INVALID_TRANSITION");
     }

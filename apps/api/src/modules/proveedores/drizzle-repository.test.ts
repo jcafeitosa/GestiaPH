@@ -196,7 +196,7 @@ describe.skipIf(!enabled)("M24 slice 1: Drizzle adapter (Postgres)", () => {
       idempotencyFingerprint: "fp",
       createdBy: userA,
     };
-    await expectDbError(ownerTx(coA, (tx) => tx.insert(contracts).values({ ...base, endsOn: "2026-01-01" })), /contracts_dates_check/);
+    await expectDbError(ownerTx(coA, (tx) => tx.insert(contracts).values({ ...base, endsOn: "2025-12-31" })), /contracts_dates_check/);
     await expectDbError(ownerTx(coA, (tx) => tx.insert(contracts).values({ ...base, amountMinor: -1 })), /contracts_amount_check/);
     await expectDbError(
       ownerTx(coA, (tx) => tx.insert(vendors).values({

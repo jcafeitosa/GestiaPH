@@ -10,6 +10,7 @@ import {
   vendorListQuerySchema,
   vendorListResponseSchema,
   vendorPatchBodySchema,
+  vendorUnblockBodySchema,
 } from "@gestiaph/contracts/proveedores";
 import { errorResponse } from "../../tenant/errors.ts";
 import { requireTenantContext } from "../../tenant/guard.ts";
@@ -19,6 +20,7 @@ import type { ContractRecord, ProveedoresRepository, TenantScope, VendorRecord }
 import {
   CONTRACT_WRITE_ROLES,
   READ_ROLES,
+  VENDOR_UNBLOCK_ROLES,
   VENDOR_WRITE_ROLES,
   createContract,
   createVendor,
@@ -26,6 +28,7 @@ import {
   listContracts,
   listVendors,
   patchVendor,
+  unblockVendor,
   type ProveedoresCode,
   type Result,
 } from "./use-cases.ts";
@@ -57,6 +60,8 @@ const MESSAGES: Record<string, { status: number; message: string }> = {
     message: "Ya existe un proveedor con esa identificación en esta copropiedad.",
   },
   invalid_status_transition: { status: 409, message: "Ese cambio de estado no está permitido." },
+  forbidden_role: { status: 403, message: "Tu rol no puede realizar esta acción." },
+  reason_required: { status: 422, message: "Desbloquear un proveedor exige un motivo." },
   idempotency_key_reused: {
     status: 409,
     message: "Esa Idempotency-Key ya se usó con otra solicitud.",
@@ -256,6 +261,44 @@ export async function handlePatchVendor(
   });
   if (!result.ok) return fromResult(result);
   return Response.json(vendorCreateResponseSchema.parse({ vendor: vendorJson(result.value) }));
+}
+
+/**
+ * POST /v1/coproperties/:coproperty_id/vendors/:vendor_id/unblock. admin_ph only; body { reason } is mandatory.
+ * Only blocked -> active is allowed (CEO 2026-12-11). Idempotency-Key required; a replay answers 200 without a second event.
+ * M53 anti-fraud review of unblocks is not built yet.
+ */
+export async function handleUnblockVendor(
+  request: Request,
+  copropertyId: string,
+  vendorId: string,
+  repo: ProveedoresRepository = defaultRepo(),
+): Promise<Response> {
+  const entered = await enter(request, copropertyId, VENDOR_UNBLOCK_ROLES);
+  if ("response" in entered) return entered.response;
+  const key = idempotencyKeyOf(request);
+  if (key === null) return failure("idempotency_key_required");
+  if (!isUuid(vendorId)) return failure("vendor_not_found");
+  const body = await readJson(request);
+  if (body instanceof Response) return body;
+  const parsed = vendorUnblockBodySchema.safeParse(body);
+  if (isMissingOrEmptyReason(body)) return failure("reason_required");
+  if (!parsed.success) return failure("invalid_input");
+
+  const result = await unblockVendor(repo, entered.scope, vendorId, {
+    idempotencyKey: key,
+    actorRoles: entered.ctx.roles,
+    reason: parsed.data.reason,
+  });
+  if (!result.ok) return fromResult(result);
+  return Response.json(vendorCreateResponseSchema.parse({ vendor: vendorJson(result.value.vendor) }));
+}
+
+/** True when the body has no reason, or a blank one: the answer is reason_required, not a generic invalid_input. */
+function isMissingOrEmptyReason(body: unknown): boolean {
+  if (typeof body !== "object" || body === null) return true;
+  const reason = (body as { reason?: unknown }).reason;
+  return typeof reason !== "string" || reason.trim().length === 0;
 }
 
 /** POST /v1/coproperties/:coproperty_id/vendors/:vendor_id/contracts. admin_ph and director. Idempotency-Key required. */

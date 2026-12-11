@@ -9,6 +9,7 @@ import {
   handleListContracts,
   handleListVendors,
   handlePatchVendor,
+  handleUnblockVendor,
 } from "./handlers.ts";
 import { user } from "../../db/schema.ts";
 import {
@@ -40,6 +41,7 @@ const ROUTES: Array<{ method: string; pattern: RegExp; run: (req: Request, param
   { method: "PATCH", pattern: /^\/v1\/coproperties\/([^/]+)\/vendors\/([^/]+)$/, run: (r, [c = "", v = ""]) => handlePatchVendor(r, c, v) },
   { method: "POST", pattern: /^\/v1\/coproperties\/([^/]+)\/vendors\/([^/]+)\/contracts$/, run: (r, [c = "", v = ""]) => handleCreateContract(r, c, v) },
   { method: "GET", pattern: /^\/v1\/coproperties\/([^/]+)\/vendors\/([^/]+)\/contracts$/, run: (r, [c = "", v = ""]) => handleListContracts(r, c, v) },
+  { method: "POST", pattern: /^\/v1\/coproperties\/([^/]+)\/vendors\/([^/]+)\/unblock$/, run: (r, [c = "", v = ""]) => handleUnblockVendor(r, c, v) },
 ];
 const KEY = "http-key-0000001";
 const VENDOR_ID = "9f1c2a3e-4b5d-4e6f-8a7b-9c0d1e2f3a4b";
@@ -76,6 +78,7 @@ const vendorsPath = `/v1/coproperties/${DEV_COPROPERTY_A}/vendors`;
 // Full literals, so the route inventory (openapi/route-inventory.test.ts) sees each route as tested.
 const vendorPath = `/v1/coproperties/${DEV_COPROPERTY_A}/vendors/${VENDOR_ID}`;
 const contractsPath = `/v1/coproperties/${DEV_COPROPERTY_A}/vendors/${VENDOR_ID}/contracts`;
+const unblockPath = `/v1/coproperties/${DEV_COPROPERTY_A}/vendors/${VENDOR_ID}/unblock`;
 
 /** Tax ids are at most 40 characters (contracts/vendorCreateBodySchema). */
 const taxIdFor = (prefix: string) => `${prefix}${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
@@ -115,6 +118,7 @@ describe("M24 HTTP: roles outside spec §3 get 403 forbidden_role before any que
         await direct("PATCH", vendorPath, uid, { body: { contact_phone: "1" } }),
         await direct("GET", contractsPath, uid),
         await direct("POST", contractsPath, uid, { body: contractBody(), key: KEY }),
+        await direct("POST", unblockPath, uid, { body: { reason: "motivo" }, key: KEY }),
       ];
       for (const res of cases) {
         expect(res.status).toBe(403);
@@ -135,6 +139,14 @@ describe("M24 HTTP: roles outside spec §3 get 403 forbidden_role before any que
     expect(post.status).toBe(403);
     const patch = await direct("PATCH", vendorPath, DEV_USER_ETA, { body: { contact_phone: "1" } });
     expect(patch.status).toBe(403);
+  });
+
+  test("only admin_ph unblocks: director, accountant and staff get 403 forbidden_role", async () => {
+    for (const uid of [DEV_USER_ETA, DEV_USER_IOTA, DEV_USER_THETA]) {
+      const res = await direct("POST", unblockPath, uid, { body: { reason: "motivo válido" }, key: KEY });
+      expect(res.status).toBe(403);
+      expect(await errorOf(res)).toBe("forbidden_role");
+    }
   });
 
   test("revisor_fiscal cannot create contracts", async () => {
@@ -201,6 +213,22 @@ describe("M24 HTTP: body, key and query validation (no database)", () => {
   test("PATCH with an empty body is 422 invalid_input", async () => {
     const res = await direct("PATCH", vendorPath, DEV_USER_ALPHA, { body: {} });
     expect(await errorOf(res)).toBe("invalid_input");
+  });
+
+  test("unblock without a reason, or with a blank one, is 422 reason_required", async () => {
+    const missing = await direct("POST", unblockPath, DEV_USER_ALPHA, { body: {}, key: KEY });
+    expect(missing.status).toBe(422);
+    expect(await errorOf(missing)).toBe("reason_required");
+    const blank = await direct("POST", unblockPath, DEV_USER_ALPHA, { body: { reason: "   " }, key: KEY });
+    expect(await errorOf(blank)).toBe("reason_required");
+  });
+
+  test("unblock without Idempotency-Key is 400 idempotency_key_required; an unknown field is 422 invalid_input", async () => {
+    const noKey = await direct("POST", unblockPath, DEV_USER_ALPHA, { body: { reason: "motivo" } });
+    expect(noKey.status).toBe(400);
+    expect(await errorOf(noKey)).toBe("idempotency_key_required");
+    const extra = await direct("POST", unblockPath, DEV_USER_ALPHA, { body: { reason: "motivo", status: "active" }, key: KEY });
+    expect(await errorOf(extra)).toBe("invalid_input");
   });
 
   test("a limit outside 1 to 100 is 400 invalid_query", async () => {
@@ -283,14 +311,40 @@ describe.skipIf(!DB_TESTS)("M24 HTTP: happy path over Postgres", () => {
     expect(await errorOf(res)).toBe("vendor_not_found");
   });
 
-  test("a contract with ends_on not after starts_on is 422 invalid_input (domain, after the coproperty lookup)", async () => {
+  test("a contract with ends_on before starts_on is 422 invalid_input (domain, after the coproperty lookup)", async () => {
     const res = await call("POST", contractsPath, DEV_USER_ALPHA, {
-      body: contractBody({ starts_on: "2026-05-01", ends_on: "2026-05-01" }),
+      body: contractBody({ starts_on: "2026-05-01", ends_on: "2026-04-30" }),
       key: KEY,
     });
     expect(res.status).toBe(422);
     expect(await errorOf(res)).toBe("invalid_input");
   });
+  test("unblock: a blocked vendor becomes active (200), a replay answers 200, and a second unblock is 409", async () => {
+    const key = `http-unblock-${crypto.randomUUID()}`;
+    const created = await call("POST", vendorsPath, DEV_USER_ALPHA, { body: vendorBody({ tax_id: taxIdFor("u") }), key });
+    const vendorId = ((await created.json()) as { vendor: { id: string } }).vendor.id;
+    const blocked = await call("PATCH", `${vendorsPath}/${vendorId}`, DEV_USER_ALPHA, {
+      body: { status: "blocked", status_reason: "fraude" },
+    });
+    expect(blocked.status).toBe(200);
+
+    const unblockPathFor = `${vendorsPath}/${vendorId}/unblock`;
+    const unblockKey = `http-unblock-key-${crypto.randomUUID()}`;
+    const done = await call("POST", unblockPathFor, DEV_USER_ALPHA, { body: { reason: "auditoría cerrada" }, key: unblockKey });
+    expect(done.status).toBe(200);
+    expect(((await done.json()) as { vendor: { status: string } }).vendor.status).toBe("active");
+
+    const replay = await call("POST", unblockPathFor, DEV_USER_ALPHA, { body: { reason: "auditoría cerrada" }, key: unblockKey });
+    expect(replay.status).toBe(200);
+
+    const again = await call("POST", unblockPathFor, DEV_USER_ALPHA, {
+      body: { reason: "auditoría cerrada" },
+      key: `http-unblock-again-${crypto.randomUUID()}`,
+    });
+    expect(again.status).toBe(409);
+    expect(await errorOf(again)).toBe("invalid_status_transition");
+  });
+
   test("the accountant reads the vendor list (200)", async () => {
     const res = await call("GET", vendorsPath, DEV_USER_IOTA);
     expect(res.status).toBe(200);
