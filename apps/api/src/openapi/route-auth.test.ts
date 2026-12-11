@@ -91,12 +91,12 @@ const KNOWN_GAPS: Record<RouteKey, { checks: GapCheck[]; reason: string }> = {
 
 /** Dev users of coproperty A, in the order tried for role-denial cases. */
 const ROLE_CANDIDATES = [
+  DEV_USER_ETA,
   DEV_USER_ALPHA,
   DEV_USER_GAMMA,
   DEV_USER_DELTA,
   DEV_USER_EPSILON,
   DEV_USER_ZETA,
-  DEV_USER_ETA,
   DEV_USER_THETA,
   DEV_USER_IOTA,
 ] as const;

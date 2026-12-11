@@ -9,6 +9,7 @@ import { doorUnlockBodySchema, doorUnlockResponseSchema } from "@gestiaph/contra
 import { POLL_CLOSE_ROLES, POLL_MANAGE_ROLES, POLL_RESULTS_ROLES, POLL_VOTE_ROLES } from "../modules/polls/poll-rules.ts";
 import { Role } from "../auth/roles.ts";
 import { COUNCIL_SHELL_ROLES, FISCAL_OVERSIGHT_ROLES } from "../auth/roles.ts";
+import { OBLIGATION_READ_ROLES } from "../modules/operations/handlers.ts";
 import { activeCopropertyBodySchema, acceptInvitationBodySchema, createInvitationBodySchema } from "@gestiaph/contracts/tenant";
 import {
   activeCopropertyResponseSchema,
@@ -290,6 +291,11 @@ const IDEMPOTENCY_KEY_PARAM = {
   required: true,
 } as const;
 
+const obligationListQuerySchema = z.object({
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+});
+
 export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   // Root and docs
   "GET /health": { access: "public", tag: "docs", summary: "Read API and database readiness" },
@@ -389,7 +395,8 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     access: "tenant",
     tag: "obligations",
     summary: "List legal and regulatory obligations",
-    roles: [...COUNCIL_SHELL_ROLES, ...FISCAL_OVERSIGHT_ROLES, Role.ADMIN_PH],
+    roles: OBLIGATION_READ_ROLES,
+    query: obligationListQuerySchema,
     response: obligationsListSchema,
   },
 

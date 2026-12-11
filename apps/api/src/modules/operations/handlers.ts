@@ -1,9 +1,9 @@
 import { requireTenantContext } from "../../tenant/guard.ts";
 import { errorResponse } from "../../tenant/errors.ts";
 import {
-  hasCouncilShellAccess,
   hasAnyRole,
   Role,
+  COUNCIL_SHELL_ROLES,
   FISCAL_OVERSIGHT_ROLES,
 } from "../../auth/roles.ts";
 import {
@@ -32,6 +32,13 @@ import {
 } from "./routing.ts";
 import { isPqrsStatus } from "./pqrs-status.ts";
 import { unitsOfUser } from "../directorio/service.ts";
+
+export const OBLIGATION_READ_ROLES = [
+  ...COUNCIL_SHELL_ROLES,
+  ...FISCAL_OVERSIGHT_ROLES,
+  Role.ADMIN_PH,
+  Role.DIRECTOR,
+] as const;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Roles that book and cancel for any unit of the coproperty. A resident with only resident roles is limited to own units. */
@@ -63,19 +70,14 @@ export async function handleListObligations(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  // D-4 (CEO, 2026-12-10): the director role reads the calendar.
-  const canRead =
-    hasCouncilShellAccess(ctxOrErr.roles) ||
-    hasAnyRole(ctxOrErr.roles, FISCAL_OVERSIGHT_ROLES) ||
-    ctxOrErr.roles.includes(Role.ADMIN_PH) ||
-    ctxOrErr.roles.includes(Role.DIRECTOR);
-
-  if (!canRead) return errorResponse("forbiddenRole");
+  if (!hasAnyRole(ctxOrErr.roles, OBLIGATION_READ_ROLES)) return errorResponse("forbiddenRole");
 
   // D-4 (CEO, 2026-12-10): optional due-date range, inclusive, as plain dates (YYYY-MM-DD).
   const range = parseObligationRange(new URL(request.url).searchParams);
   if (!range.ok) {
-    return Response.json({ error: range.code, message: range.message }, { status: 422 });
+    return errorResponse(
+      range.code === "invalid_date" ? "obligationInvalidDate" : "obligationInvalidRange",
+    );
   }
 
   return Response.json({ items: await listObligations(ctxOrErr, range.range) });

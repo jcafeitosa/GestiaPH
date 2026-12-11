@@ -85,16 +85,22 @@ describe("M44 calendar role and range answers over HTTP", () => {
     expect(res.status).toBe(403);
   });
 
-  test("a malformed date answers 422 invalid_date before any database read", async () => {
+  test("a malformed date answers 422 invalid_date before reading obligations", async () => {
     const res = await app.handle(get("/v1/obligations?from=2026-1-5", DEV_USER_ALPHA));
     expect(res.status).toBe(422);
-    expect(await res.json()).toMatchObject({ error: "invalid_date" });
+    expect(await res.json()).toMatchObject({
+      error: "invalid_date",
+      message: "Fecha inválida: use el formato AAAA-MM-DD.",
+    });
   });
 
-  test("from after to answers 422 invalid_range before any database read", async () => {
+  test("from after to answers 422 invalid_range before reading obligations", async () => {
     const res = await app.handle(get("/v1/obligations?from=2026-03-01&to=2026-02-01", DEV_USER_ALPHA));
     expect(res.status).toBe(422);
-    expect(await res.json()).toMatchObject({ error: "invalid_range" });
+    expect(await res.json()).toMatchObject({
+      error: "invalid_range",
+      message: "Fechas inválidas: la fecha de fin debe ser igual o posterior a la de inicio.",
+    });
   });
 });
 

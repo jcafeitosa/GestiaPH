@@ -192,6 +192,16 @@ export const tenantErrors = {
     message: "Ya perteneces a esta copropiedad.",
     status: 409,
   },
+  obligationInvalidDate: {
+    code: "invalid_date",
+    message: "Fecha inválida: use el formato AAAA-MM-DD.",
+    status: 422,
+  },
+  obligationInvalidRange: {
+    code: "invalid_range",
+    message: "Fechas inválidas: la fecha de fin debe ser igual o posterior a la de inicio.",
+    status: 422,
+  },
   edgePairingInvalid: {
     code: "edge_pairing_invalid",
     message: "El código de vinculación no es válido, venció o ya fue usado.",
