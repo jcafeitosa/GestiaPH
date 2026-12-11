@@ -224,3 +224,27 @@ CREATE POLICY "analytics_projector_dlq_tenant" ON "analytics_projector_dlq" AS P
 --> statement-breakpoint
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON "analytics_fact_daily", "analytics_metric_latest", "analytics_coverage", "analytics_applied_event", "analytics_projector_dlq" TO gestiaph_app;
+
+-- Partições de analytics_fact_daily: cada uma tem coproperty_id e precisa do mesmo RLS do pai (FORCE, tenant e carteira).
+-- Sem isso, o dono lê a partição sem escopo e o inventário G-TENANT falha. Partições criadas depois desta migração
+-- (ex.: mensais futuras) devem receber o mesmo bloco; o teste G-TENANT pega a omissão.
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN
+    SELECT c.relname
+      FROM pg_inherits i
+      JOIN pg_class c ON c.oid = i.inhrelid
+      JOIN pg_class p ON p.oid = i.inhparent
+     WHERE p.relname = 'analytics_fact_daily'
+  LOOP
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', r.relname);
+    EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', r.relname);
+    EXECUTE format(
+      'CREATE POLICY %I ON %I AS PERMISSIVE FOR ALL TO public USING (coproperty_id = nullif(current_setting(''app.coproperty_id'', true), '''')::uuid) WITH CHECK (coproperty_id = nullif(current_setting(''app.coproperty_id'', true), '''')::uuid)',
+      'analytics_fact_daily_tenant', r.relname);
+    EXECUTE format(
+      'CREATE POLICY %I ON %I AS PERMISSIVE FOR SELECT TO public USING (coproperty_id = ANY (analytics_portfolio_ids()))',
+      'analytics_fact_daily_portfolio_read', r.relname);
+  END LOOP;
+END $$;
