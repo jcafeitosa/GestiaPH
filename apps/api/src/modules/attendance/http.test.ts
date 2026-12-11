@@ -1,7 +1,7 @@
 // HTTP tests for M39 time entries through app.handle: POST and GET /v1/attendance/time-entries. The server decides the
 // kind (entry, then exit), only the staff role may mark, and each person reads only their own entries. Needs
 // TEST_DATABASE_URL and the time_entries table (migration 0097); otherwise the suite is skipped.
-import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
+import { ownerInsertCopropertiesLinked, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
 import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { timeEntryResponseSchema, timeEntryListResponseSchema } from "@gestiaph/contracts/attendance";
 import { createApp } from "../../app.ts";
@@ -34,7 +34,7 @@ describe.skipIf(!enabled)("M39 time entries (HTTP, Postgres)", () => {
   beforeAll(async () => {
     const now = new Date();
     await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." });
-    await ownerInsertCoproperties([
+    await ownerInsertCopropertiesLinked([
       { id: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
     ]);
     for (const id of [DEV_USER_ALPHA, DEV_USER_DELTA, DEV_USER_THETA]) {
