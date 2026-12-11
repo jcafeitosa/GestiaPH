@@ -395,6 +395,8 @@ describe.skipIf(!DB_TESTS)(
           )
         ).status,
       ).toBe(403);
+      // The seed and other suites share this coproperty, so count the tasks before and after the refused request.
+      const tasksBefore = (await listWorkTasks(ctxA)).length;
       const bad = await app.handle(
         request("POST", `/v1/pqrs/${pqrs.id}/work-task`, DEV_USER_ALPHA, {
           priority: "urgent",
@@ -402,7 +404,7 @@ describe.skipIf(!DB_TESTS)(
       );
       expect(bad.status).toBe(400);
       expect(await bad.json()).toMatchObject({ error: "invalid_priority" });
-      expect(await listWorkTasks(ctxA)).toHaveLength(2);
+      expect(await listWorkTasks(ctxA)).toHaveLength(tasksBefore);
     });
 
     test("a case routed to M5 answers 422 not_maintenance", async () => {

@@ -14,3 +14,13 @@ process.env.BETTER_AUTH_URL ??= "http://127.0.0.1:3000";
 process.env.WEB_ORIGIN ??= "http://localhost:5173";
 process.env.PUBLIC_SITE_URL ??= "https://site.test";
 process.env.PUBLIC_APP_URL ??= "https://app.test";
+
+// CI jobs that exist to run the isolation suites set REQUIRE_DB / REQUIRE_MQTT. Without these guards a missing service
+// turns describe.skipIf(...) into a silent skip and the job goes green with the tenant tests never run.
+function requireEnv(flag: string, name: string): void {
+  if (process.env[flag] === "1" && !process.env[name]) {
+    throw new Error(`${flag}=1 but ${name} is not set: the isolation suites would be skipped silently`);
+  }
+}
+requireEnv("REQUIRE_DB", "TEST_DATABASE_URL");
+requireEnv("REQUIRE_MQTT", "MQTT_TEST_HOST");

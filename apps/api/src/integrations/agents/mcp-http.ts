@@ -119,14 +119,13 @@ export async function handleMcpJsonRpc(
     }
     const result = await invokeOpenBotTool(call.name, call.arguments, ctxOrErr);
     if (!result.ok) {
+      // Tool failures use the same `{ error, message }` body as the REST tool route, inside the MCP tool result.
+      // JSON-RPC error objects (jsonRpcError below) keep the JSON-RPC shape: that is the protocol, not this format.
       return jsonRpcResult(id, {
         content: [
           {
             type: "text",
-            text: JSON.stringify({
-              error: result.code,
-              message_es_co: result.message_es_co,
-            }),
+            text: JSON.stringify({ error: result.error, message: result.message }),
           },
         ],
         isError: true,

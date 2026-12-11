@@ -5,8 +5,7 @@ import Hero from "@/components/landing/Hero.astro";
 import Steps from "@/components/landing/Steps.astro";
 import Modules from "@/components/landing/Modules.astro";
 import Profiles from "@/components/landing/Profiles.astro";
-import Plans from "@/components/landing/Plans.astro";
-import Actors from "@/components/landing/Actors.astro";
+import Piloto from "@/components/landing/Piloto.astro";
 import Trust from "@/components/landing/Trust.astro";
 import Faq from "@/components/landing/Faq.astro";
 import Cta from "@/components/landing/Cta.astro";
@@ -24,6 +23,10 @@ if (import.meta.env.PROD && !appUrl) {
   throw new Error("PUBLIC_APP_URL is required for the public site build.");
 }
 const portal = (appUrl ?? "http://127.0.0.1:8080").replace(/\/$/, "");
+// Primary CTA target. PUBLIC_PILOT_URL is optional; without it the CTA points to the pilot section on this page.
+const pilotUrl = import.meta.env.PUBLIC_PILOT_URL || "#piloto";
+// Optional API base for the pilot request form. Empty = no form; the section keeps the CTA behaviour above.
+const apiUrl = (import.meta.env.PUBLIC_API_URL ?? "").trim().replace(/\/$/, "") || undefined;
 // Links into the app carry the ADR-009 UTM parameters so each landing section that sends a visitor is recorded.
 const appLink = (path: string, campaign: string) => {
   const url = new URL(`${portal}${path}`);
@@ -32,15 +35,22 @@ const appLink = (path: string, campaign: string) => {
   url.searchParams.set("utm_campaign", campaign);
   return url.toString();
 };
+// Self-hosted, cookieless analytics (Umami): only in production builds and only when both values are set.
+const analyticsUrl = (import.meta.env.PUBLIC_ANALYTICS_URL ?? "").trim().replace(/\/$/, "");
+const analyticsId = (import.meta.env.PUBLIC_ANALYTICS_WEBSITE_ID ?? "").trim();
+const analyticsOn = import.meta.env.PUBLIC_ENVIRONMENT === "production" && analyticsUrl !== "" && analyticsId !== "";
+const analyticsDomain = Astro.site ? Astro.site.hostname : undefined;
+
 const abs = (path: string) => (Astro.site ? new URL(path, Astro.site).href : path);
+const siteTitle = "GestiaPH: software para administradoras en Colombia";
 const description =
-  "Portería, paquetería, PQRS con radicado, reservas, mantenimiento y aprobaciones del consejo para copropiedades en Colombia, en un solo portal.";
+  "Portería, PQRS con radicado, reservas y registro de accesos para administradoras con uno o varios conjuntos en Colombia. Un acceso, varios conjuntos.";
 
 const nav = [
   { href: "#como", label: "Cómo funciona" },
-  { href: "#perfiles", label: "Producto" },
-  { href: "#actores", label: "Casos de uso" },
-  { href: "#planes", label: "Planes" },
+  { href: "#modulos", label: "Módulos" },
+  { href: "#perfiles", label: "Perfiles" },
+  { href: "#piloto", label: "Piloto" },
   { href: "#confianza", label: "Datos y accesos" },
   { href: "#preguntas", label: "Preguntas" },
 ];
@@ -53,28 +63,30 @@ const facts = [
 ];
 
 const steps = [
-  { title: "Cree su cuenta", desc: "Regístrese y confirme su correo antes de entrar." },
-  { title: "Reciba su rol", desc: "La administración lo invita por correo y define qué puede ver y hacer en cada copropiedad." },
-  { title: "Trabaje por áreas", desc: "Portería, PQRS, reservas y consejo tienen su propia vista, con el historial de lo atendido." },
+  { title: "Conversamos", desc: "Revisamos el tamaño de su portafolio y si el piloto encaja con su operación." },
+  { title: "Configuramos su portafolio", desc: "Preparamos sus copropiedades, unidades y roles junto con su equipo." },
+  { title: "Usted invita a su equipo", desc: "Cada persona entra con su correo confirmado y ve solo lo que su rol permite." },
 ];
 
+// Only capabilities with a route in apps/api/src/app.ts (checked 2026-12-10). Functions still in development are stated in the section subtitle.
 const modules = [
-  { name: "Portería y acceso", tag: "Acceso", desc: "Visitantes con hora de ingreso, novedades de seguridad por severidad y turnos.", icon: "M4 20V8l8-4 8 4v12M9 20v-6h6v6" },
-  { name: "Paquetería", tag: "Operación", desc: "Paquetes recibidos y pendientes de entrega, por unidad destinataria.", icon: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" },
+  { name: "Portería y acceso", tag: "Acceso", desc: "Consulta de visitantes con hora de ingreso y novedades de seguridad con nivel de severidad.", icon: "M4 20V8l8-4 8 4v12M9 20v-6h6v6" },
+  { name: "Paquetería", tag: "Operación", desc: "Consulta de paquetes pendientes por unidad.", icon: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" },
   { name: "Reservas", tag: "Espacios", desc: "Zonas comunes con hora de inicio, hora de fin y número de personas.", icon: "M5 6h14v14H5zM5 10h14M9 4v4M15 4v4" },
   { name: "PQRS con radicado", tag: "Atención", desc: "Cada solicitud recibe un número de radicado, con asunto, estado y seguimiento hasta el cierre.", icon: "M6 4h9l3 3v13H6zM9 11h6M9 15h6" },
-  { name: "Aprobaciones del consejo", tag: "Gobierno", desc: "Votos registrados y quórum por decisión.", icon: "M5 12l4 4 10-10" },
-  { name: "Mantenimiento", tag: "Operación", desc: "Órdenes de trabajo con estado y prioridad.", icon: "M14 6l4 4-8 8H6v-4zM12 8l4 4" },
-  { name: "Servicio al cliente", tag: "Atención", desc: "Casos con asunto y estado: abierto o escalado.", icon: "M5 6h14v9H9l-4 4z" },
-  { name: "Calendario de obligaciones", tag: "Gobierno", desc: "Vencimientos por área, con la firma del consejo cuando aplica.", icon: "M5 6h14v14H5zM5 10h14M9 14h2M13 14h2M9 17h2" },
+  { name: "Aprobaciones del consejo", tag: "Gobierno", desc: "Registro de votos por aprobación del consejo (no determina la validez de decisiones ni de asambleas).", icon: "M5 12l4 4 10-10" },
+  { name: "Mantenimiento", tag: "Operación", desc: "Tareas de mantenimiento con estado y responsable.", icon: "M14 6l4 4-8 8H6v-4zM12 8l4 4" },
+  { name: "Servicio al cliente", tag: "Atención", desc: "Consulta de casos de servicio al cliente con asunto y estado.", icon: "M5 6h14v9H9l-4 4z" },
+  { name: "Calendario de obligaciones", tag: "Gobierno", desc: "Consulta de vencimientos por área. No calcula plazos legales.", icon: "M5 6h14v14H5zM5 10h14M9 14h2M13 14h2M9 17h2" },
 ];
 
 const profiles = [
   {
     id: "administradora",
     label: "Administradora",
-    title: "Toda la operación de la copropiedad en una vista",
+    title: "Un acceso, varios conjuntos",
     items: [
+      "Cambia la copropiedad activa desde su sesión, sin cuentas separadas.",
       "Portería, paquetería y reservas por copropiedad.",
       "PQRS y servicio al cliente con seguimiento de cada caso.",
       "Invita a cada persona por correo y define su rol.",
@@ -89,7 +101,7 @@ const profiles = [
     items: [
       "Aprobaciones pendientes y votos registrados por decisión.",
       "Calendario de obligaciones con vencimientos por área.",
-      "Acceso propio para presidente, consejeros, tesorero y secretario.",
+      "Acceso propio para cada cargo del consejo, según el rol que asigne la administración.",
     ],
     img: "/product/consejo-light.png",
     alt: "Vista del consejo en GestiaPH, modo claro",
@@ -97,9 +109,9 @@ const profiles = [
   {
     id: "porteria",
     label: "Portería",
-    title: "El turno, sin cuaderno",
+    title: "Visitantes y novedades a la vista",
     items: [
-      "Registro de visitantes con hora de ingreso.",
+      "Consulta de visitantes con hora de ingreso.",
       "Novedades de seguridad con nivel de severidad.",
       "Paquetes pendientes de entrega por unidad.",
     ],
@@ -118,67 +130,6 @@ const profiles = [
     img: "/product/pqrs-light.png",
     alt: "Vista de PQRS con número de radicado en GestiaPH, modo claro",
   },
-  {
-    id: "contador",
-    label: "Contador",
-    title: "Consulta con un rol propio",
-    items: [
-      "Rol de contador con acceso a la información financiera.",
-      "Calendario de obligaciones con vencimientos por área.",
-      "El cierre contable mensual todavía no está disponible.",
-    ],
-    img: "/product/tareas-light.png",
-    alt: "Vista de tareas en GestiaPH, modo claro",
-  },
-];
-
-const plans = [
-  {
-    id: "esencial",
-    name: "Esencial",
-    desc: "Para empezar con la atención diaria de la copropiedad.",
-    includes: ["Portería y acceso", "Paquetería", "Reservas de zonas comunes", "PQRS con número de radicado"],
-  },
-  {
-    id: "operacion",
-    name: "Operación",
-    desc: "Para equipos que coordinan mantenimiento y servicio.",
-    includes: ["Todo lo del plan Esencial", "Mantenimiento con órdenes de trabajo", "Servicio al cliente con casos"],
-    featured: true,
-  },
-  {
-    id: "consejo",
-    name: "Consejo",
-    desc: "Para la administración que necesita gobierno y trazabilidad.",
-    includes: ["Todo lo del plan Operación", "Aprobaciones del consejo con votos registrados", "Calendario de obligaciones por área"],
-  },
-];
-
-const actors = [
-  {
-    id: "administradora",
-    label: "Administradora",
-    title: "Opera la copropiedad desde una vista",
-    items: ["Portería, paquetería y reservas por copropiedad.", "PQRS con seguimiento hasta el cierre.", "Invita a cada persona y define su rol."],
-    icon: "M4 20V8l8-4 8 4v12M9 20v-6h6v6",
-    campaign: "actor-administradora",
-  },
-  {
-    id: "condominio",
-    label: "Condominio",
-    title: "Decisiones del consejo con votos registrados",
-    items: ["Aprobaciones pendientes y quórum por decisión.", "Calendario de obligaciones con vencimientos por área.", "Acceso propio para cada consejero y cargo."],
-    icon: "M5 12l4 4 10-10",
-    campaign: "actor-condominio",
-  },
-  {
-    id: "residente",
-    label: "Residente",
-    title: "Solicitudes con número de radicado",
-    items: ["Radica PQRS y consulta su estado.", "Consulta las reservas de zonas comunes.", "Ve solo lo que corresponde a su rol."],
-    icon: "M6 4h9l3 3v13H6zM9 11h6M9 15h6",
-    campaign: "actor-residente",
-  },
 ];
 
 const trust = [
@@ -189,18 +140,20 @@ const trust = [
 ];
 
 const limits = [
-  { title: "No calcula plazos legales", desc: "Registra las fechas que informa la administración. No las determina." },
+  { title: "No calcula plazos legales", desc: "Muestra las fechas cargadas. No las determina." },
   { title: "No reemplaza a sus asesores", desc: "Las decisiones contables y jurídicas siguen en manos de sus asesores." },
   { title: "No procesa pagos en línea", desc: "El recaudo en línea no está disponible en esta versión." },
   { title: "No hace el cierre contable", desc: "El cierre mensual y la conciliación bancaria todavía no están disponibles." },
 ];
 
 const faqs = [
-  { q: "¿Qué módulos funcionan hoy?", a: "Portería, paquetería, PQRS, reservas, mantenimiento, servicio al cliente, aprobaciones del consejo, calendario de obligaciones y roles. Todos siguen en desarrollo, así que algunas funciones de cada módulo todavía no están." },
+  { q: "¿Qué módulos están disponibles?", a: "Portería, paquetería, PQRS, reservas, mantenimiento, servicio al cliente, aprobaciones del consejo y calendario de obligaciones. Cada módulo tiene funciones que siguen en desarrollo." },
+  { q: "¿Qué incluye el piloto?", a: "60 días sin costo en un grupo limitado de copropiedades. Las condiciones de conversión se definen por escrito antes de empezar, y la propuesta se hace a la medida de su portafolio." },
+  { q: "¿Cuánto cuesta?", a: "Se define en reunión, según el tamaño de su portafolio." },
   { q: "¿Necesito instalar algo?", a: "No. GestiaPH se usa desde el navegador." },
   { q: "¿Cómo se separan los datos de cada copropiedad?", a: "Cada copropiedad tiene su propio espacio de datos. La separación se aplica en la base de datos y se verifica con pruebas automáticas." },
   { q: "¿Qué ve cada persona?", a: "Lo que su rol permite. La administración asigna los roles: portería no ve lo mismo que el consejo ni que un residente." },
-  { q: "¿Calcula los plazos legales?", a: "No. El sistema registra las fechas que informa la administración." },
+  { q: "¿Calcula los plazos legales?", a: "No. El sistema muestra las fechas cargadas; no las determina." },
   { q: "¿Reemplaza a mi contador o a mi abogado?", a: "No. Las decisiones contables y jurídicas siguen en manos de sus asesores." },
 ];
 ---
@@ -210,12 +163,24 @@ const faqs = [
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>GestiaPH: software de administración de propiedad horizontal</title>
+    <title>{siteTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={abs("/")} />
+    {
+      analyticsOn && (
+        <script
+          defer
+          src={`${analyticsUrl}/script.js`}
+          data-website-id={analyticsId}
+          data-domains={analyticsDomain}
+          data-do-not-track="true"
+          data-exclude-search="true"
+        />
+      )
+    }
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="es_CO" />
-    <meta property="og:title" content="GestiaPH: software de administración de propiedad horizontal" />
+    <meta property="og:title" content={siteTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={abs("/")} />
     <meta property="og:image" content={abs("/product/consejo-light.png")} />
@@ -260,22 +225,21 @@ const faqs = [
       class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:text-foreground focus:shadow-lg focus:outline-2 focus:outline-ring"
     >Ir al contenido</a>
 
-    <Header nav={nav} entrar={appLink("/entrar", "header")} cadastro={appLink("/cadastro", "header")} />
+    <Header nav={nav} entrar={appLink("/entrar", "header")} pilot={pilotUrl} />
 
     <main id="contenido">
-      <Hero cadastro={appLink("/cadastro", "hero")} facts={facts} />
+      <Hero pilot={pilotUrl} facts={facts} />
       <Steps steps={steps} />
       <Profiles profiles={profiles} />
       <Modules modules={modules} />
+      <Piloto pilot={pilotUrl} apiUrl={apiUrl} />
       <Trust trust={trust} limits={limits} />
-      <Actors actors={actors} cta={(campaign) => appLink("/cadastro", campaign)} />
-      <Plans plans={plans} cta={(campaign) => appLink("/cadastro", campaign)} />
       <Faq faqs={faqs} />
-      <Cta entrar={appLink("/entrar", "cta-final")} cadastro={appLink("/cadastro", "cta-final")} />
+      <Cta entrar={appLink("/entrar", "cta-final")} pilot={pilotUrl} />
     </main>
 
     <!-- BLOCKED BY G-LEGAL-MKT: the notice below stays until the legal checklist is signed. -->
-    <Footer entrar={appLink("/entrar", "footer")} cadastro={appLink("/cadastro", "footer")} />
+    <Footer entrar={appLink("/entrar", "footer")} pilot={pilotUrl} />
   </body>
 </html>
 <!-- BLOCKED BY G-LEGAL-MKT: do not publish until the legal checklist is signed. -->
