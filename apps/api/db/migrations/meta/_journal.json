@@ -430,10 +430,17 @@
       "breakpoints": true
     },
     {
-      "idx": 66,
+      "idx": 94,
       "version": "7",
-      "when": 1798002900000,
-      "tag": "0066_work_order_persistence",
+      "when": 1798003200000,
+      "tag": "0094_m6_announcements",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798003300000,
+      "tag": "0095_work_order_persistence",
       "breakpoints": true
     }
   ]
