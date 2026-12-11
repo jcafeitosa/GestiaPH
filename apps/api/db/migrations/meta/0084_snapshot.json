@@ -965,15 +965,34 @@
           ],
           "using": "\"coproperty_management\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid or \"coproperty_management\".\"management_company_id\" = nullif(current_setting('app.management_company_id', true), '')::uuid"
         },
-        "coproperty_management_company_write": {
-          "name": "coproperty_management_company_write",
+        "coproperty_management_owner_insert": {
+          "name": "coproperty_management_owner_insert",
           "as": "PERMISSIVE",
-          "for": "ALL",
+          "for": "INSERT",
+          "to": [
+            "gestiaph_owner"
+          ],
+          "withCheck": "\"coproperty_management\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        },
+        "coproperty_management_company_update": {
+          "name": "coproperty_management_company_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
           "to": [
             "public"
           ],
           "using": "\"coproperty_management\".\"management_company_id\" = nullif(current_setting('app.management_company_id', true), '')::uuid",
           "withCheck": "\"coproperty_management\".\"management_company_id\" = nullif(current_setting('app.management_company_id', true), '')::uuid"
+        },
+        "coproperty_management_coproperty_update": {
+          "name": "coproperty_management_coproperty_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "public"
+          ],
+          "using": "\"coproperty_management\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"coproperty_management\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
         }
       },
       "checkConstraints": {
@@ -3600,7 +3619,7 @@
         },
         "unit_id": {
           "name": "unit_id",
-          "type": "uuid",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
