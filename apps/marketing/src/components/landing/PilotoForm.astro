@@ -2,6 +2,7 @@
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import Icon from "./Icon.astro";
+import { PILOT_CONSENT_TEXT, PILOT_CONSENT_VERSION } from "@/lib/pilot-consent";
 
 interface Props {
   apiUrl: string;
@@ -17,19 +18,7 @@ const inputClass = cn(
 const labelClass = "text-sm font-medium";
 const errorClass = "text-sm text-status-danger";
 const hintClass = "text-xs text-muted-foreground";
-// [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] G-LEGAL-MKT: consent text is provisional.
-// The API stores the consent text server-side, keyed by consent_version (platform_consent_version). The form sends
-// only the version key; consent_text is ignored by the API. "pilot-provisional-1" is the seeded version (migration 0090).
-// Do not invent a contact email, company name, NIT or policy URL.
-const consentVersion = "pilot-provisional-1";
-const consent = {
-  before:
-    "Autorizo a GestiaPH a tratar mis datos personales para contactarme sobre el piloto, conforme a la ",
-  linkText: "Política de Tratamiento de Datos Personales",
-  linkHref: "/privacidad",
-  after:
-    " de GestiaPH (disponible en /privacidad) y a la Ley 1581 de 2012. Puedo ejercer mis derechos como titular conforme a esa política.",
-};
+
 ---
 
 <div class="max-w-3xl">
@@ -40,7 +29,7 @@ const consent = {
     novalidate
     hidden
     data-api-url={apiUrl}
-    data-consent-version={consentVersion}
+    data-consent-version={PILOT_CONSENT_VERSION}
   >
     <p class="text-sm text-muted-foreground">Todos los campos son obligatorios.</p>
 
@@ -116,7 +105,7 @@ const consent = {
             required
             class={cn("mt-1 size-4 shrink-0 accent-primary", focusRing)}
           />
-          <label for="piloto-consentimiento" class="text-sm leading-relaxed text-muted-foreground">{consent.before}<a href={consent.linkHref} target="_blank" rel="noopener" class="text-primary underline underline-offset-2">{consent.linkText}</a>{consent.after}</label>
+          <label for="piloto-consentimiento" class="text-sm leading-relaxed text-muted-foreground">{PILOT_CONSENT_TEXT}</label>
         </div>
         <p id="piloto-consentimiento-error" class={errorClass} hidden></p>
       </div>
