@@ -15,6 +15,7 @@
     "./reservations": "./src/reservations.ts",
     "./workforce": "./src/workforce.ts",
     "./security": "./src/security.ts",
+    "./procurement": "./src/procurement.ts",
     "./tenant": "./src/tenant.ts",
     "./wifi-nas": "./src/wifi-nas.ts",
     "./platform-sales": "./src/platform-sales.ts",

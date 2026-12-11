@@ -5,7 +5,6 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
 import { user } from "../../db/auth-schema.ts";
-import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_MANAGEMENT_COMPANY_ID,
@@ -38,6 +37,7 @@ import {
   recordingStartSchema,
   walkieChannelsSchema,
 } from "@gestiaph/contracts/calls";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const RUN = crypto.randomUUID().slice(0, 8);

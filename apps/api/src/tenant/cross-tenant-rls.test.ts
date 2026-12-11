@@ -284,6 +284,12 @@ const SEEDED_TABLES = [
  * empty table, so each entry says why it is not seeded here. An entry needs a non-empty reason.
  */
 const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
+  bid_opening_index: "not seeded here. Owner-only by policy (current_user), no app grant; checked in vendor-bid-integrity.test.ts and vendor-bid-integrity-catalog.test.ts (M43 integrity index).",
+  vendor_bid_integrity_alerts: "not seeded here. Written by the integrity job in the owner scope; checked in vendor-bid-integrity.test.ts (M43 alerts), no app grant.",
+  bid_opening_approvals: "not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 bid openings), not verified here.",
+  bid_openings: "not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 bid openings), not verified here.",
+  vendor_bids: "not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 sealed bids), not verified here.",
+  vendor_invitations: "not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 invitations), not verified here.",
   platform_support_session: "covered by platform-support-session-ab.test.ts: a rollback-only transaction, because the table is append-only and the harness cannot clean up after itself.",
 };
 
