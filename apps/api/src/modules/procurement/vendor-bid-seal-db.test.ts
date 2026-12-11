@@ -351,6 +351,8 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
     expect(withoutApproval).toBe("vendor_read_sealed_bid.not_requested");
 
     await requestAs(bidId);
+    // CISO item 1: the database refuses the read before closes_at, so the window is closed for this positive read.
+    await closeWindowOf(bidId);
     const sealed = await withUserContext(secretario, async (tx) => {
       await tx.execute(sql`select set_config('app.coproperty_id', ${coA}, true)`);
       return readSealedRow(tx, coA, bidId);
@@ -358,6 +360,24 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
     expect(sealed).toMatchObject({ id: bidId, copropertyId: coA, invitationId, keyVersion: 1 });
     expect(sealed!.closesAt).toBeInstanceOf(Date);
     expect(Object.keys(sealed!).sort()).toEqual(["closesAt", "copropertyId", "id", "invitationId", "keyVersion", "sealedPayloadEnc"]);
+  });
+
+  test("CISO item 1: before closes_at the sealed read raises vendor_read_sealed_bid.before_close; the countersign path answers 409 opening_before_close and writes nothing", async () => {
+    const { bidId } = await issueAndSubmit();
+    await requestAs(bidId);
+    const read = await withUserContext(secretario, async (tx) => {
+      await tx.execute(sql`select set_config('app.coproperty_id', ${coA}, true)`);
+      return tx.transaction((sub) => readSealedRow(sub, coA, bidId)).then(
+        () => "read",
+        (err) => violatedConstraint(err),
+      );
+    });
+    expect(read).toBe("vendor_read_sealed_bid.before_close");
+
+    expect(await countersignAs(bidId)).toMatchObject({ ok: false, status: 409, error: "opening_before_close" });
+    const openings = await ownerTx(coA, (tx) => tx.select({ id: bidOpenings.id }).from(bidOpenings).where(eq(bidOpenings.bidId, bidId)));
+    expect(openings).toHaveLength(0);
+    expect(await pendingApprovals(bidId)).toHaveLength(1);
   });
 
   test("a foreign-tenant bid id reads nothing: the coproperty policy and the approval proof both refuse it", async () => {
@@ -384,6 +404,7 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
 
     const { bidId: ownBid } = await issueAndSubmit();
     await requestAs(ownBid);
+    await closeWindowOf(ownBid); // the own bid is readable only after closes_at (CISO item 1)
     // Count first, the refused read last: a refused statement aborts the transaction.
     const foreignView = await withUserContext(secretario, async (tx) => {
       await tx.execute(sql`select set_config('app.coproperty_id', ${coA}, true)`);

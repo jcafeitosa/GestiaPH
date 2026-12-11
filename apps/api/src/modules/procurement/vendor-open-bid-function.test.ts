@@ -400,6 +400,25 @@ describe.skipIf(!enabled)("vendor_open_bid_countersigned (Postgres, migration 00
     expect(JSON.stringify(row)).not.toMatch(/^[0-9a-f]{64}$/);
   });
 
+  test("CISO item 1: vendor_read_sealed_bid before closes_at raises vendor_read_sealed_bid.before_close, even with the approval pending", async () => {
+    const bidId = await fixtureBid({ closed: false, approval: "fresh" });
+    const read = await readSealedAs(sec, bidId);
+    expect(read.refused).toBe("vendor_read_sealed_bid.before_close");
+    expect(read.rows).toBeUndefined();
+  });
+
+  test("CISO item 1: vendor_read_sealed_bid after closes_at returns the row to the countersigner", async () => {
+    const bidId = await fixtureBid({ closed: true, approval: "fresh" });
+    const read = await readSealedAs(sec, bidId);
+    expect(read.refused).toBeUndefined();
+    expect(read.rows).toHaveLength(1);
+  });
+
+  test("CISO item 1: the before-close refusal of the read still needs the approval proof first: not_requested, not before_close", async () => {
+    const bidId = await fixtureBid({ closed: false, approval: "none" });
+    expect((await readSealedAs(sec, bidId)).refused).toBe("vendor_read_sealed_bid.not_requested");
+  });
+
   test("the app role holds no column privilege on bid_commitment: the countersigner cannot copy the stored commitment", async () => {
     const bidId = await fixtureBid({ closed: true, approval: "fresh" });
     const error = await withTenantContext({ userId: sec, copropertyId: coC, managementCompanyId: mcId }, (tx) =>

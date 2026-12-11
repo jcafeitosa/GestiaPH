@@ -382,6 +382,9 @@ GRANT EXECUTE ON FUNCTION "vendor_open_bid_countersigned"(uuid, uuid, text, text
 -- the invitation (the AAD of the payload) and closes_at. It does NOT return bid_commitment: the countersigner must not be able
 -- to copy the stored commitment (spec RN-4, limits). It depends on no bypass policy: the row is visible through the approval
 -- proof in vendor_bids_hidden_until_opened.
+-- Opening gate in the database (CISO item 1, RN-4): the sealed payload is not returned while now() <= closes_at. The check
+-- comes after the approval proof and before the RETURN, so a refusal before close never hands the ciphertext to the caller
+-- (vendor_read_sealed_bid.before_close). The window is the same one vendor_open_bid_countersigned and the bid_openings trigger check.
 CREATE OR REPLACE FUNCTION "vendor_read_sealed_bid"(
   p_coproperty_id uuid,
   p_bid_id uuid
@@ -394,6 +397,8 @@ SET search_path = public, pg_temp
 SET lock_timeout = '2s'
 SET idle_in_transaction_session_timeout = '10s'
 AS $$
+DECLARE
+  v_closes_at timestamptz;
 BEGIN
   IF nullif(current_setting('app.coproperty_id', true), '')::uuid IS DISTINCT FROM p_coproperty_id THEN
     RAISE EXCEPTION 'vendor_read_sealed_bid: coproperty scope does not match'
@@ -403,15 +408,23 @@ BEGIN
     RAISE EXCEPTION 'vendor_read_sealed_bid: no countersignature is pending for this session'
       USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_read_sealed_bid.not_requested';
   END IF;
+  SELECT i.closes_at INTO v_closes_at
+  FROM vendor_bids AS b
+  JOIN vendor_invitations AS i ON i.id = b.invitation_id
+  WHERE b.id = p_bid_id AND b.coproperty_id = p_coproperty_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'vendor_read_sealed_bid: the bid is not readable in this coproperty'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_read_sealed_bid.not_requested';
+  END IF;
+  IF now() <= v_closes_at THEN
+    RAISE EXCEPTION 'vendor_read_sealed_bid: the envelope opens only after closes_at'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_read_sealed_bid.before_close';
+  END IF;
   RETURN QUERY
     SELECT b.invitation_id, b.sealed_payload_enc, b.key_version, i.closes_at
     FROM vendor_bids AS b
     JOIN vendor_invitations AS i ON i.id = b.invitation_id
     WHERE b.id = p_bid_id AND b.coproperty_id = p_coproperty_id;
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'vendor_read_sealed_bid: the bid is not readable in this coproperty'
-      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_read_sealed_bid.not_requested';
-  END IF;
 END;
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "vendor_read_sealed_bid"(uuid, uuid) FROM PUBLIC;--> statement-breakpoint

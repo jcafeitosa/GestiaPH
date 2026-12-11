@@ -84,6 +84,7 @@ const OPENING_REFUSALS: Readonly<
   "vendor_open_bid_countersigned.countersigner_mismatch": "opener_not_member",
   "vendor_open_bid_countersigned.not_consejo": "not_consejo",
   "vendor_open_bid_countersigned.opener_not_member": "opener_not_member",
+  "vendor_read_sealed_bid.before_close": "before_close",
   "vendor_open_bid_countersigned.before_close": "before_close",
   "vendor_open_bid_countersigned.commitment_mismatch": "commitment_mismatch",
   "bid_openings_after_close": "before_close",
