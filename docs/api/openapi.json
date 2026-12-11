@@ -3,21 +3,18 @@
     "schemas": {
       "Error": {
         "properties": {
-          "code": {
-            "description": "Stable error code, when the route defines one.",
-            "type": "string"
-          },
           "error": {
-            "description": "Machine-readable error class, e.g. internal.",
+            "description": "Stable snake_case machine code, e.g. forbidden_role.",
+            "pattern": "^[a-z][a-z0-9_]*$",
             "type": "string"
           },
           "message": {
-            "description": "Human-readable message (Spanish).",
+            "description": "Human-readable message (Spanish, Colombia).",
             "type": "string"
           }
         },
         "required": [
-          "message"
+          "error"
         ],
         "type": "object"
       }

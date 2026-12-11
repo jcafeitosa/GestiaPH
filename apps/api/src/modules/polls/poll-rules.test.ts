@@ -48,14 +48,14 @@ describe("validatePollInput", () => {
 
   test("refuses local times without an offset", () => {
     const result = validatePollInput(validBody({ opensAt: "2026-12-10T10:00:00" }));
-    expect(result).toEqual({ ok: false, error: "invalidDates" });
+    expect(result).toEqual({ ok: false, error: "invalid_dates" });
   });
 
   test("refuses closes before opens", () => {
     const result = validatePollInput(
       validBody({ opensAt: closesAt.toISOString(), closesAt: opensAt.toISOString() }),
     );
-    expect(result).toEqual({ ok: false, error: "closesBeforeOpens" });
+    expect(result).toEqual({ ok: false, error: "closes_before_opens" });
   });
 
   test("refuses duplicate or empty options and fewer than two", () => {
@@ -112,27 +112,27 @@ describe("decideVote", () => {
   });
 
   test("refuses before opening and after closing", () => {
-    expect(decideVote(attempt({ now: new Date("2026-12-10T09:00:00-05:00") }))).toEqual({ ok: false, error: "pollNotOpen" });
-    expect(decideVote(attempt({ now: new Date("2026-12-13T09:00:00-05:00") }))).toEqual({ ok: false, error: "pollNotOpen" });
+    expect(decideVote(attempt({ now: new Date("2026-12-10T09:00:00-05:00") }))).toEqual({ ok: false, error: "poll_not_open" });
+    expect(decideVote(attempt({ now: new Date("2026-12-13T09:00:00-05:00") }))).toEqual({ ok: false, error: "poll_not_open" });
   });
 
   test("refuses a second vote per unit unless change is allowed", () => {
-    expect(decideVote(attempt({ hasExistingVote: true }))).toEqual({ ok: false, error: "alreadyVoted" });
+    expect(decideVote(attempt({ hasExistingVote: true }))).toEqual({ ok: false, error: "already_voted" });
     const changeable = { ...poll, policy: { ...basePolicy, allowChange: true } };
     expect(decideVote(attempt({ poll: changeable, hasExistingVote: true }))).toEqual({ ok: true });
   });
 
   test("residents need the poll to allow them", () => {
-    expect(decideVote(attempt({ roles: [Role.RESIDENTE] }))).toEqual({ ok: false, error: "forbiddenRole" });
+    expect(decideVote(attempt({ roles: [Role.RESIDENTE] }))).toEqual({ ok: false, error: "forbidden_role" });
     const open = { ...poll, policy: { ...basePolicy, allowResidents: true } };
     expect(decideVote(attempt({ poll: open, roles: [Role.RESIDENTE] }))).toEqual({ ok: true });
   });
 
   test("refuses unknown, duplicate and too many options", () => {
-    expect(decideVote(attempt({ selectedOptionIds: ["x"] }))).toEqual({ ok: false, error: "unknownOption" });
-    expect(decideVote(attempt({ selectedOptionIds: ["o1", "o1"] }))).toEqual({ ok: false, error: "duplicateOption" });
-    expect(decideVote(attempt({ selectedOptionIds: ["o1", "o2"] }))).toEqual({ ok: false, error: "tooManyChoices" });
-    expect(decideVote(attempt({ selectedOptionIds: [] }))).toEqual({ ok: false, error: "noOptionSelected" });
+    expect(decideVote(attempt({ selectedOptionIds: ["x"] }))).toEqual({ ok: false, error: "unknown_option" });
+    expect(decideVote(attempt({ selectedOptionIds: ["o1", "o1"] }))).toEqual({ ok: false, error: "duplicate_option" });
+    expect(decideVote(attempt({ selectedOptionIds: ["o1", "o2"] }))).toEqual({ ok: false, error: "too_many_choices" });
+    expect(decideVote(attempt({ selectedOptionIds: [] }))).toEqual({ ok: false, error: "no_option_selected" });
   });
 });
 
@@ -246,11 +246,11 @@ describe("anonymous policy", () => {
   test("anonymous with allowChange or liveResults is refused as anonymousIncompatible", () => {
     expect(validatePollInput(validBody({ anonymous: true, allowChange: true }))).toEqual({
       ok: false,
-      error: "anonymousIncompatible",
+      error: "anonymous_incompatible",
     });
     expect(validatePollInput(validBody({ anonymous: true, liveResults: true }))).toEqual({
       ok: false,
-      error: "anonymousIncompatible",
+      error: "anonymous_incompatible",
     });
   });
 

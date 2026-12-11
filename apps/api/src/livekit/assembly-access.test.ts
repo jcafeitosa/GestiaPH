@@ -7,7 +7,7 @@ describe("assembly admission", () => {
       expect(decideAssemblyAdmission({ assemblyExists: false, roles, hasActiveUnitMembership: true })).toEqual({
         ok: false,
         status: 404,
-        error: "assemblyNotFound",
+        error: "assembly_not_found",
       });
     }
   });
@@ -17,7 +17,7 @@ describe("assembly admission", () => {
       expect(decideAssemblyAdmission({ assemblyExists: true, roles: [role], hasActiveUnitMembership: false })).toEqual({
         ok: false,
         status: 403,
-        error: "noActiveUnit",
+        error: "no_active_unit",
       });
     }
   });
