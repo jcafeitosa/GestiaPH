@@ -373,6 +373,31 @@ export const walkieChannels = pgTable(
 ).enableRLS();
 
 /**
+ * Walkie channel members (M65 slice 10, DECIDIDO-CEO 2026-12-11 revogável): a staff user may join a channel's token only
+ * when a row exists here, or when they hold a channel manager role (admin_ph). Managed by admin_ph; rows never leave
+ * their coproperty (RLS). `user_id` is the Better Auth user id, as in the event store actor.
+ */
+export const walkieChannelMembers = pgTable(
+  "walkie_channel_member",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    channelId: uuid("channel_id")
+      .notNull()
+      .references(() => walkieChannels.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull(),
+    addedBy: text("added_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("walkie_channel_member_unique").on(t.channelId, t.userId),
+    copropertyIsolation("walkie_channel_member_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
  * Security alerts per coproperty (M65 slice 11): a panic press or an emergency broadcast raised by a member of the
  * coproperty. Append-only from the API (insert, resolve); rows never leave their coproperty (RLS).
  */

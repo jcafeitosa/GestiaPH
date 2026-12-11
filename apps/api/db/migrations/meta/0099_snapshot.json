@@ -1,5 +1,5 @@
 {
-  "id": "06e2fe9f-dd72-4bc1-99d2-119360f83251",
+  "id": "d0971b78-0d3c-4e2b-886a-fa2b015f2be6",
   "prevId": "af7fcc59-dd9c-48b9-be79-f1c40e4d8cd0",
   "version": "7",
   "dialect": "postgresql",
@@ -3565,224 +3565,6 @@
         "event_store_type_check": {
           "name": "event_store_type_check",
           "value": "\"event_store\".\"type\" ~ '^[a-z][a-z_]*\\.[a-z][a-z_]*\\.[a-z][a-z_]*\\.v[1-9][0-9]*$'"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.fiscal_emission_number": {
-      "name": "fiscal_emission_number",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "issuer_nit": {
-          "name": "issuer_nit",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "prefix": {
-          "name": "prefix",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "consecutive": {
-          "name": "consecutive",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "cufe": {
-          "name": "cufe",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "fiscal_emission_number_coproperty_id_coproperties_id_fk": {
-          "name": "fiscal_emission_number_coproperty_id_coproperties_id_fk",
-          "tableFrom": "fiscal_emission_number",
-          "tableTo": "coproperties",
-          "columnsFrom": [
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "fiscal_emission_number_unique": {
-          "name": "fiscal_emission_number_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "coproperty_id",
-            "issuer_nit",
-            "prefix",
-            "consecutive"
-          ]
-        }
-      },
-      "policies": {
-        "fiscal_emission_number_tenant_isolation": {
-          "name": "fiscal_emission_number_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"fiscal_emission_number\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"fiscal_emission_number\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "fiscal_emission_number_state_check": {
-          "name": "fiscal_emission_number_state_check",
-          "value": "\"fiscal_emission_number\".\"state\" in ('registrada','anulada')"
-        },
-        "fiscal_emission_number_reason_check": {
-          "name": "fiscal_emission_number_reason_check",
-          "value": "(\"fiscal_emission_number\".\"state\" = 'anulada') = (\"fiscal_emission_number\".\"reason\" is not null)"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.fiscal_numbering_range": {
-      "name": "fiscal_numbering_range",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "issuer_nit": {
-          "name": "issuer_nit",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "prefix": {
-          "name": "prefix",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "range_from": {
-          "name": "range_from",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "range_to": {
-          "name": "range_to",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "valid_until": {
-          "name": "valid_until",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "fiscal_numbering_range_coproperty_id_coproperties_id_fk": {
-          "name": "fiscal_numbering_range_coproperty_id_coproperties_id_fk",
-          "tableFrom": "fiscal_numbering_range",
-          "tableTo": "coproperties",
-          "columnsFrom": [
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "fiscal_numbering_range_unique": {
-          "name": "fiscal_numbering_range_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "coproperty_id",
-            "issuer_nit",
-            "prefix",
-            "range_from"
-          ]
-        }
-      },
-      "policies": {
-        "fiscal_numbering_range_tenant_isolation": {
-          "name": "fiscal_numbering_range_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"fiscal_numbering_range\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"fiscal_numbering_range\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "fiscal_numbering_range_bounds_check": {
-          "name": "fiscal_numbering_range_bounds_check",
-          "value": "\"fiscal_numbering_range\".\"range_from\" >= 1 AND \"fiscal_numbering_range\".\"range_to\" >= \"fiscal_numbering_range\".\"range_from\""
         }
       },
       "isRLSEnabled": true
@@ -8273,6 +8055,104 @@
           ],
           "using": "\"visitor_log\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"visitor_log\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.walkie_channel_member": {
+      "name": "walkie_channel_member",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channel_id": {
+          "name": "channel_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "added_by": {
+          "name": "added_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "walkie_channel_member_coproperty_id_coproperties_id_fk": {
+          "name": "walkie_channel_member_coproperty_id_coproperties_id_fk",
+          "tableFrom": "walkie_channel_member",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "walkie_channel_member_channel_id_walkie_channel_id_fk": {
+          "name": "walkie_channel_member_channel_id_walkie_channel_id_fk",
+          "tableFrom": "walkie_channel_member",
+          "tableTo": "walkie_channel",
+          "columnsFrom": [
+            "channel_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "walkie_channel_member_unique": {
+          "name": "walkie_channel_member_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "channel_id",
+            "user_id"
+          ]
+        }
+      },
+      "policies": {
+        "walkie_channel_member_tenant_isolation": {
+          "name": "walkie_channel_member_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"walkie_channel_member\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"walkie_channel_member\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
         }
       },
       "checkConstraints": {},
