@@ -4,12 +4,12 @@ import type { WompiWebhookEnvelope } from "../wompi/webhook.ts";
 import { verifyWompiEventChecksum, wompiEventChecksum } from "../wompi/webhook.ts";
 import { wompiEventStore, type WompiEventStore } from "./wompi-events.ts";
 import { WompiClient } from "../wompi/client.ts";
-import { redactForLog, redactText } from "../observability/redact.ts";
 import { wompiCheckoutIntegritySignature } from "../wompi/integrity.ts";
 import { requireTenantContext } from "../tenant/guard.ts";
 import type { TenantContext } from "../tenant/types.ts";
 import type { TenantScope } from "../tenant/rls.ts";
 import { findPaymentIntent, type PaymentIntentRow } from "./intents.ts";
+import { logError } from "../observability/logger.ts";
 
 const INVALID_JSON_MESSAGE = "El cuerpo de la solicitud no es JSON válido.";
 
@@ -55,7 +55,7 @@ export async function handleWompiMerchantConfig(
       },
     });
   } catch (err) {
-    console.error("wompi_merchant_failed", redactForLog(err));
+    logError("wompi_merchant_failed", {}, err);
     return json(
       { error: "wompi_merchant_error", message: "No pudimos consultar la pasarela de pagos. Intenta de nuevo más tarde." },
       502,
@@ -194,7 +194,7 @@ export async function handleWompiWebhook(
     });
   } catch (error) {
     // 500 makes Wompi redeliver; the checksum key keeps the retry idempotent.
-    console.error("wompi_event_persist_failed", { event: envelope.event, error: redactText(String(error)) });
+    logError("wompi_event_persist_failed", { event: envelope.event }, error);
     return json({ error: "persist_failed", message: "No pudimos registrar el evento. Intenta de nuevo más tarde." }, 500);
   }
 

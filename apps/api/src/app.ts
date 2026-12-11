@@ -4,13 +4,15 @@ import { authMacro } from "./auth/session.ts";
 import { DEV_NODE_ENVS, env } from "./env.ts";
 import { openapi } from "@elysiajs/openapi";
 import { createReadinessBody } from "./health.ts";
-import { redactForLog } from "./observability/redact.ts";
+import { logError } from "./observability/logger.ts";
 import {
   httpRed,
   markRequestStart,
   metricsAuthorized,
   recordRequest,
-  requestIdFrom,
+  assignRequestId,
+  requestIdOf,
+  routeLabel,
   toPrometheusText,
 } from "./observability/http.ts";
 import { db } from "./db/client.ts";
@@ -89,7 +91,6 @@ import {
   handlePublishPoll,
   handleVote,
 } from "./modules/polls/handlers.ts";
-import { redactText } from "./observability/redact.ts";
 import {
   handleAgentCard,
   handleAuthorizationServerMetadata,
@@ -314,33 +315,58 @@ export function createApp() {
     })
     .use(openapi({ enabled: ROUTE_LIST_VISIBLE }))
     .use(authMacro)
-    .onRequest(({ request }) => {
+    .onRequest(({ request, set }) => {
       markRequestStart(request);
+      // One id per request: echoed to the client, written to the access log and to the error log.
+      set.headers["x-request-id"] = assignRequestId(request);
     })
     .onAfterResponse({ as: "global" }, ({ request, route, response, set }) => {
       // Telemetry must never fail the request it describes.
       try {
         const raw = response instanceof Response ? response.status : Number(set.status ?? 200);
         const status = Number.isInteger(raw) && raw >= 100 && raw <= 599 ? raw : 500;
-        const requestId = requestIdFrom(request.headers.get("x-request-id"));
+        const requestId = requestIdOf(request);
         const line = recordRequest(request, route, status, requestId);
         // Access lines go to stderr so stdout stays clean for callers that parse child-process output as JSON.
         // Silent under bun test. RED is still recorded.
         if (env.NODE_ENV !== "test") process.stderr.write(`${line}\n`);
       } catch (error) {
-        console.error("[api] access log failed:", redactForLog(error));
+        logError("access_log_failed", {}, error);
       }
     })
-    .onError({ as: "global" }, ({ code, error, request }) => {
+    .onError({ as: "global" }, (ctx) => {
+      const { code, error, request, set } = ctx;
+      const requestId = requestIdOf(request);
+      if (code === "NOT_FOUND") {
+        // The access log and RED read the status from `set`, not from a Response returned here.
+        set.status = 404;
+        // Unknown route: same JSON contract as every other API error, not Elysia's bare text.
+        return Response.json(
+          { error: "not_found", message: "Recurso no encontrado." },
+          { status: 404, headers: { "x-request-id": requestId } },
+        );
+      }
       if (CLIENT_ERROR_CODES[code] === true) return;
-      // The pathname can carry a public vendor-portal token, so it goes through the redactor too.
-      console.error(
-        `[api] ${request.method} ${redactText(new URL(request.url).pathname)} failed:`,
-        redactForLog(error),
+      // Route template only: the raw pathname can carry a public vendor-portal token.
+      const route = (ctx as { route?: string }).route;
+      logError(
+        "unhandled_error",
+        {
+          request_id: requestId,
+          method: request.method,
+          route: routeLabel(route, 500),
+          code: String(code),
+        },
+        error,
       );
+      set.status = 500;
       return Response.json(
-        { error: "internal", message: "Ocurrió un error interno. Intenta de nuevo más tarde." },
-        { status: 500 },
+        {
+          error: "internal",
+          message: "Ocurrió un error interno. Intenta de nuevo más tarde.",
+          request_id: requestId,
+        },
+        { status: 500, headers: { "x-request-id": requestId } },
       );
     })
     .get("/metrics", ({ request, set }) => {

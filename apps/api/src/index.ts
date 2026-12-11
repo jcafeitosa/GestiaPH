@@ -5,6 +5,11 @@ import { assertVendorSealKeyring } from "./modules/procurement/vendor-bid-seal-k
 import { closePool, db } from "./db/client.ts";
 import { assertApiDatabaseRole } from "./db/role-guard.ts";
 import { createShutdown, installShutdownHandlers } from "./shutdown.ts";
+import { logInfo } from "./observability/logger.ts";
+import { installProcessErrorHandlers } from "./observability/process-errors.ts";
+
+// Registered before anything can fail at boot, so every fatal fault leaves a structured line.
+installProcessErrorHandlers();
 
 // The HTTP server needs its production variables; migrate, seed and drizzle-kit do not (see env.ts).
 assertServerEnv();
@@ -30,10 +35,10 @@ installShutdownHandlers(
     stopServer: () => app.stop(),
     closePool,
     exit: (code) => process.exit(code),
-    log: (message) => console.log(message),
+    log: (message) => logInfo("shutdown", { detail: message }),
     timeoutMs: shutdownTimeoutMs,
   }),
   process,
 );
 
-console.log(`gestiaph-api listening on 0.0.0.0:${port}`);
+logInfo("api_listening", { port });
