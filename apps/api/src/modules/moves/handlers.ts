@@ -26,6 +26,7 @@ import {
 
 const MESSAGES: Record<string, { status: number; message: string }> = {
   invalid_body: { status: 400, message: "Cuerpo de la solicitud inválido." },
+  forbidden_role: { status: 403, message: "Tu rol no tiene acceso a esta función. Contacta al administrador del conjunto." },
   invalid_unit_id: { status: 400, message: "La unidad indicada no es válida." },
   invalid_direction: { status: 400, message: "El tipo de mudanza debe ser de entrada o de salida." },
   invalid_window: { status: 400, message: "La ventana debe tener fechas ISO-8601 con zona horaria y terminar después de empezar." },

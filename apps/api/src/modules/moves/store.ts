@@ -3,7 +3,7 @@
 // The daily quota is serialised by a FOR UPDATE lock on the move_policy row, which is created on demand so that a
 // coproperty without a policy row still has a row to lock. The clear plate never leaves this module: only its HMAC is stored.
 import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
-import type { RoleId } from "../../auth/roles.ts";
+import { Role, type RoleId } from "../../auth/roles.ts";
 import { appendEvents } from "../../events/event-store.ts";
 import { coproperties, eventStore, movePolicy, moveRequest, persons, unitMemberships } from "../../db/schema.ts";
 import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
@@ -311,13 +311,14 @@ export function transitionMoveRequest(
   ctx: TenantContext,
   id: string,
   to: "approved" | "rejected" | "cancelled",
-  opts: { reason?: string | null; cancelledByRequester?: boolean },
+  opts: { reason?: string | null },
   now: Date,
 ): Promise<StoreResult<DecisionResult>> {
   return withTenantContext(ctx, async (tx) => {
     const row = await loadRequest(tx, ctx.copropertyId, id, true);
     if (!row) return { ok: false, error: "move_not_found" } as const;
-    if (to === "cancelled" && opts.cancelledByRequester !== true && row.requestedBy !== ctx.userId) {
+    const isAdmin = ctx.roles.includes(Role.ADMIN_PH);
+    if (to === "cancelled" && row.requestedBy !== ctx.userId && !isAdmin) {
       return { ok: false, error: "forbidden_role" } as const;
     }
     if (!canTransitionMove(row.status as MoveStatus, to)) return { ok: false, error: "invalid_transition" } as const;

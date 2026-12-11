@@ -213,8 +213,8 @@ describe.skipIf(!enabled)("M18 move core (Postgres)", () => {
     const created = await createMoveRequest(res1.ctx, request({ windowStart: "2027-01-28T14:00:00Z", windowEnd: "2027-01-28T18:00:00Z" }), null, now);
     if (!created.ok) throw new Error(created.error);
     const id = created.value.record.id;
-    expect(await transitionMoveRequest(res2.ctx, id, "cancelled", { cancelledByRequester: false }, now)).toEqual({ ok: false, error: "forbidden_role" });
-    const cancelled = await transitionMoveRequest(res1.ctx, id, "cancelled", { cancelledByRequester: true }, now);
+    expect(await transitionMoveRequest(res2.ctx, id, "cancelled", {}, now)).toEqual({ ok: false, error: "forbidden_role" });
+    const cancelled = await transitionMoveRequest(res1.ctx, id, "cancelled", {}, now);
     expect(cancelled.ok && cancelled.value.record.status).toBe("cancelled");
     expect(await transitionMoveRequest(admin, id, "approved", {}, now)).toEqual({ ok: false, error: "invalid_transition" });
   });
