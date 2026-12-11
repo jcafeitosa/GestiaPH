@@ -76,7 +76,9 @@ O Drizzle aplica só as migrações cujo `when` é maior que o da última aplica
 
 Estado (2026-12-11, 03:20Z): a `main` tem 0083 (M69, `when` 1798002100000) e 0084 (#241, `when` 1798002200000). Os números da fila acima são os alvos a partir daí. Cada número real é confirmado no turno (máximo da `main` + 1, `when` = máximo + 100000), não antes.
 
-Prioridade: #277 (item 2) é o próximo turno. Depois dele, a ordem é a da tabela. Quem estiver verde primeiro entra, e quem ficar para trás renumera no turno. A F2 entra no item 7 (M7 GRANT) quando chegar a sua vez, depois de #277, #240, #273, a unificação do outbox e M43 (F5).
+Estado (2026-12-11, 03:50Z): #277 mergeado como 0085 (`when` 1798002300000). Turno atual: #284 Wi-Fi (item 47, alvo 0086, `when` 1798002400000). Depois dele: #240 plataforma (0087), e o resto na ordem da tabela.
+
+Prioridade: o primeiro PR pronto (CI verde e revisões OK) pega o turno, na ordem da tabela quando empatam. Quem ficar para trás renumera no turno dele. A F2 entra no item 7 (M7 GRANT) quando chegar a sua vez, depois de #277, #240, #273, a unificação do outbox e M43 (F5).
 
 ## Primitiva compartilhada: relay do outbox
 
