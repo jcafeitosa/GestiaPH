@@ -93,3 +93,29 @@ describe("planSplit boundaries", () => {
     expect(() => planSplit({ ...base, platformCommissionBps: -5 })).toThrow(PaymentRuleError);
   });
 });
+
+describe("split beneficiary ids (QA)", () => {
+  test("ids are trimmed, so a padded duplicate is rejected", () => {
+    expect(() =>
+      planSplit({
+        ...base,
+        beneficiaries: [
+          { id: "a", shareBps: 5000 },
+          { id: " a", shareBps: 5000 },
+        ],
+      }),
+    ).toThrow(PaymentRuleError);
+  });
+
+  test("an id that is only spaces is rejected", () => {
+    expect(() =>
+      planSplit({
+        ...base,
+        beneficiaries: [
+          { id: "   ", shareBps: 5000 },
+          { id: "b", shareBps: 5000 },
+        ],
+      }),
+    ).toThrow(PaymentRuleError);
+  });
+});

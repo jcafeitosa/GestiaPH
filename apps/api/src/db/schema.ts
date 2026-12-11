@@ -2224,6 +2224,39 @@ export const fraudCouncilConsumption = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * Intención de pago Wompi (M9). The checkout signature is computed from this row, never from client input:
+ * amount and currency come from the stored intent. Tenant isolation is FORCE RLS by coproperty_id.
+ */
+export const paymentIntents = pgTable(
+  "payment_intents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    /** Merchant reference sent to Wompi. Unique per coproperty. */
+    reference: text("reference").notNull(),
+    amountInCents: bigint("amount_in_cents", { mode: "bigint" }).notNull(),
+    currency: text("currency").notNull().default("COP"),
+    status: text("status").notNull().default("pending"),
+    createdByUserId: text("created_by_user_id")
+      .notNull()
+      .references(() => user.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("payment_intents_reference_unique").on(table.copropertyId, table.reference),
+    copropertyIsolation("payment_intents_tenant_isolation", table.copropertyId),
+    check("payment_intents_amount_check", sql`${table.amountInCents} > 0`),
+    check("payment_intents_currency_check", sql`${table.currency} = 'COP'`),
+    check(
+      "payment_intents_status_check",
+      sql`${table.status} in ('pending','approved','declined','voided','error')`,
+    ),
+  ],
+).enableRLS();
+
 // M75 Visión 360, núcleo analítico (migración 0097, ADR-035). Sin PII: ver docs/specs/propostas/M75-vision-360-analytics-prediccion.md.
 // analytics_fact_daily é particionada por mês na migração (PARTITION BY RANGE (day)); o schema a descreve como tabela comum.
 // Leitura de carteira: política adicional que usa analytics_portfolio_ids() (SECURITY DEFINER, só com app.portfolio_scope = 'on').

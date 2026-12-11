@@ -1,5 +1,5 @@
 {
-  "id": "ca52a433-eded-475b-80fa-ebb68b36de1e",
+  "id": "f67f931d-a204-44f4-9334-c1340d015711",
   "prevId": "d0971b78-0d3c-4e2b-886a-fa2b015f2be6",
   "version": "7",
   "dialect": "postgresql",
@@ -119,635 +119,6 @@
         "access_audit_log_details_check": {
           "name": "access_audit_log_details_check",
           "value": "\"access_audit_log\".\"details\" is null or jsonb_typeof(\"access_audit_log\".\"details\") = 'object'"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.analytics_applied_event": {
-      "name": "analytics_applied_event",
-      "schema": "",
-      "columns": {
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "projector": {
-          "name": "projector",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "event_id": {
-          "name": "event_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "applied_at": {
-          "name": "applied_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "analytics_applied_event_coproperty_id_coproperties_id_fk": {
-          "name": "analytics_applied_event_coproperty_id_coproperties_id_fk",
-          "tableFrom": "analytics_applied_event",
-          "tableTo": "coproperties",
-          "columnsFrom": [
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "analytics_applied_event_pk": {
-          "name": "analytics_applied_event_pk",
-          "columns": [
-            "coproperty_id",
-            "projector",
-            "event_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {
-        "analytics_applied_event_tenant": {
-          "name": "analytics_applied_event_tenant",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"analytics_applied_event\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"analytics_applied_event\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {},
-      "isRLSEnabled": true
-    },
-    "public.analytics_coverage": {
-      "name": "analytics_coverage",
-      "schema": "",
-      "columns": {
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "metric_key": {
-          "name": "metric_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "analytics_coverage_coproperty_id_coproperties_id_fk": {
-          "name": "analytics_coverage_coproperty_id_coproperties_id_fk",
-          "tableFrom": "analytics_coverage",
-          "tableTo": "coproperties",
-          "columnsFrom": [
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "analytics_coverage_pk": {
-          "name": "analytics_coverage_pk",
-          "columns": [
-            "coproperty_id",
-            "metric_key",
-            "day"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {
-        "analytics_coverage_tenant": {
-          "name": "analytics_coverage_tenant",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"analytics_coverage\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"analytics_coverage\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        },
-        "analytics_coverage_portfolio_read": {
-          "name": "analytics_coverage_portfolio_read",
-          "as": "PERMISSIVE",
-          "for": "SELECT",
-          "to": [
-            "public"
-          ],
-          "using": "\"analytics_coverage\".\"coproperty_id\" = any (analytics_portfolio_ids())"
-        }
-      },
-      "checkConstraints": {
-        "analytics_coverage_state_check": {
-          "name": "analytics_coverage_state_check",
-          "value": "\"analytics_coverage\".\"state\" in ('ok', 'partial', 'sin_datos')"
-        },
-        "analytics_coverage_reason_check": {
-          "name": "analytics_coverage_reason_check",
-          "value": "\"analytics_coverage\".\"reason\" is null or \"analytics_coverage\".\"reason\" in ('no_emitter', 'collector_failed', 'window_open', 'late_event')"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.analytics_fact_daily": {
-      "name": "analytics_fact_daily",
-      "schema": "",
-      "columns": {
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "metric_key": {
-          "name": "metric_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dim_key": {
-          "name": "dim_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "value": {
-          "name": "value",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "0"
-        },
-        "denominator": {
-          "name": "denominator",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "n": {
-          "name": "n",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "0"
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "def_version": {
-          "name": "def_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "computed_at": {
-          "name": "computed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "analytics_fact_daily_coproperty_id_coproperties_id_fk": {
-          "name": "analytics_fact_daily_coproperty_id_coproperties_id_fk",
-          "tableFrom": "analytics_fact_daily",
-          "tableTo": "coproperties",
-          "columnsFrom": [
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "analytics_fact_daily_pk": {
-          "name": "analytics_fact_daily_pk",
-          "columns": [
-            "coproperty_id",
-            "metric_key",
-            "day",
-            "dim_key"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {
-        "analytics_fact_daily_tenant": {
-          "name": "analytics_fact_daily_tenant",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"analytics_fact_daily\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"analytics_fact_daily\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        },
-        "analytics_fact_daily_portfolio_read": {
-          "name": "analytics_fact_daily_portfolio_read",
-          "as": "PERMISSIVE",
-          "for": "SELECT",
-          "to": [
-            "public"
-          ],
-          "using": "\"analytics_fact_daily\".\"coproperty_id\" = any (analytics_portfolio_ids())"
-        }
-      },
-      "checkConstraints": {
-        "analytics_fact_daily_dim_check": {
-          "name": "analytics_fact_daily_dim_check",
-          "value": "\"analytics_fact_daily\".\"dim_key\" ~ '^[a-z0-9_:.=,\\-]{0,64}$'"
-        },
-        "analytics_fact_daily_source_check": {
-          "name": "analytics_fact_daily_source_check",
-          "value": "\"analytics_fact_daily\".\"source\" in ('event', 'snapshot', 'reconcile')"
-        },
-        "analytics_fact_daily_n_check": {
-          "name": "analytics_fact_daily_n_check",
-          "value": "\"analytics_fact_daily\".\"n\" >= 0"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.analytics_metric_def": {
-      "name": "analytics_metric_def",
-      "schema": "",
-      "columns": {
-        "metric_key": {
-          "name": "metric_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "domain": {
-          "name": "domain",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "unit": {
-          "name": "unit",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "agg": {
-          "name": "agg",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sensitivity": {
-          "name": "sensitivity",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'normal'"
-        },
-        "min_cell": {
-          "name": "min_cell",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 5
-        },
-        "audience_min_role": {
-          "name": "audience_min_role",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "owner_module": {
-          "name": "owner_module",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_of_truth": {
-          "name": "source_of_truth",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dims": {
-          "name": "dims",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "analytics_metric_def_pk": {
-          "name": "analytics_metric_def_pk",
-          "columns": [
-            "metric_key",
-            "version"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "analytics_metric_def_unit_check": {
-          "name": "analytics_metric_def_unit_check",
-          "value": "\"analytics_metric_def\".\"unit\" in ('count', 'minor', 'bps', 'seconds', 'days', 'gauge_count', 'ratio_x100', 'bytes')"
-        },
-        "analytics_metric_def_kind_check": {
-          "name": "analytics_metric_def_kind_check",
-          "value": "\"analytics_metric_def\".\"kind\" in ('flow', 'gauge', 'rate')"
-        },
-        "analytics_metric_def_agg_check": {
-          "name": "analytics_metric_def_agg_check",
-          "value": "\"analytics_metric_def\".\"agg\" in ('sum', 'last', 'ratio', 'hist', 'sketch')"
-        },
-        "analytics_metric_def_sensitivity_check": {
-          "name": "analytics_metric_def_sensitivity_check",
-          "value": "\"analytics_metric_def\".\"sensitivity\" in ('normal', 'sensitive')"
-        },
-        "analytics_metric_def_source_check": {
-          "name": "analytics_metric_def_source_check",
-          "value": "\"analytics_metric_def\".\"source_of_truth\" in ('event', 'snapshot')"
-        },
-        "analytics_metric_def_min_cell_check": {
-          "name": "analytics_metric_def_min_cell_check",
-          "value": "\"analytics_metric_def\".\"min_cell\" >= 5"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.analytics_metric_latest": {
-      "name": "analytics_metric_latest",
-      "schema": "",
-      "columns": {
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "metric_key": {
-          "name": "metric_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dim_key": {
-          "name": "dim_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "value": {
-          "name": "value",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "denominator": {
-          "name": "denominator",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "n": {
-          "name": "n",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "def_version": {
-          "name": "def_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "computed_at": {
-          "name": "computed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "analytics_metric_latest_coproperty_id_coproperties_id_fk": {
-          "name": "analytics_metric_latest_coproperty_id_coproperties_id_fk",
-          "tableFrom": "analytics_metric_latest",
-          "tableTo": "coproperties",
-          "columnsFrom": [
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "analytics_metric_latest_pk": {
-          "name": "analytics_metric_latest_pk",
-          "columns": [
-            "coproperty_id",
-            "metric_key",
-            "dim_key"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {
-        "analytics_metric_latest_tenant": {
-          "name": "analytics_metric_latest_tenant",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"analytics_metric_latest\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"analytics_metric_latest\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        },
-        "analytics_metric_latest_portfolio_read": {
-          "name": "analytics_metric_latest_portfolio_read",
-          "as": "PERMISSIVE",
-          "for": "SELECT",
-          "to": [
-            "public"
-          ],
-          "using": "\"analytics_metric_latest\".\"coproperty_id\" = any (analytics_portfolio_ids())"
-        }
-      },
-      "checkConstraints": {
-        "analytics_metric_latest_dim_check": {
-          "name": "analytics_metric_latest_dim_check",
-          "value": "\"analytics_metric_latest\".\"dim_key\" ~ '^[a-z0-9_:.=,\\-]{0,64}$'"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.analytics_projector_dlq": {
-      "name": "analytics_projector_dlq",
-      "schema": "",
-      "columns": {
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "projector": {
-          "name": "projector",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "event_id": {
-          "name": "event_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "attempts": {
-          "name": "attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "error": {
-          "name": "error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "failed_at": {
-          "name": "failed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "analytics_projector_dlq_coproperty_id_coproperties_id_fk": {
-          "name": "analytics_projector_dlq_coproperty_id_coproperties_id_fk",
-          "tableFrom": "analytics_projector_dlq",
-          "tableTo": "coproperties",
-          "columnsFrom": [
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "analytics_projector_dlq_pk": {
-          "name": "analytics_projector_dlq_pk",
-          "columns": [
-            "coproperty_id",
-            "projector",
-            "event_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {
-        "analytics_projector_dlq_tenant": {
-          "name": "analytics_projector_dlq_tenant",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"analytics_projector_dlq\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"analytics_projector_dlq\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "analytics_projector_dlq_error_check": {
-          "name": "analytics_projector_dlq_error_check",
-          "value": "length(\"analytics_projector_dlq\".\"error\") <= 500"
         }
       },
       "isRLSEnabled": true
@@ -6054,6 +5425,131 @@
         }
       },
       "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.payment_intents": {
+      "name": "payment_intents",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reference": {
+          "name": "reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_in_cents": {
+          "name": "amount_in_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'COP'"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "created_by_user_id": {
+          "name": "created_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "payment_intents_coproperty_id_coproperties_id_fk": {
+          "name": "payment_intents_coproperty_id_coproperties_id_fk",
+          "tableFrom": "payment_intents",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "payment_intents_created_by_user_id_user_id_fk": {
+          "name": "payment_intents_created_by_user_id_user_id_fk",
+          "tableFrom": "payment_intents",
+          "tableTo": "user",
+          "columnsFrom": [
+            "created_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "payment_intents_reference_unique": {
+          "name": "payment_intents_reference_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "reference"
+          ]
+        }
+      },
+      "policies": {
+        "payment_intents_tenant_isolation": {
+          "name": "payment_intents_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"payment_intents\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"payment_intents\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "payment_intents_amount_check": {
+          "name": "payment_intents_amount_check",
+          "value": "\"payment_intents\".\"amount_in_cents\" > 0"
+        },
+        "payment_intents_currency_check": {
+          "name": "payment_intents_currency_check",
+          "value": "\"payment_intents\".\"currency\" = 'COP'"
+        },
+        "payment_intents_status_check": {
+          "name": "payment_intents_status_check",
+          "value": "\"payment_intents\".\"status\" in ('pending','approved','declined','voided','error')"
+        }
+      },
       "isRLSEnabled": true
     },
     "public.person": {
