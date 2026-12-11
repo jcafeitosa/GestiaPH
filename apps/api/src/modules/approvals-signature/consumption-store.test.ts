@@ -116,6 +116,45 @@ describe.skipIf(!DB_TESTS)("M36 single-use consumption in Postgres", () => {
     expect(await codeOf(consume(DEV_COPROPERTY_A, input(DEV_COPROPERTY_A, id)))).toBe("approval_subject_mismatch");
   });
 
+  test("an act with an empty subject is refused as invalid_subject, even for an approval with no subject", async () => {
+    const id = `cons-${crypto.randomUUID()}`;
+    await ownerTx(DEV_COPROPERTY_A, (tx) =>
+      tx.execute(sql`
+        insert into approval (id, coproperty_id, title, quorum, votes_required, status, module_ref)
+        values (${id}, ${DEV_COPROPERTY_A}::uuid, 'Sem sujeito vazio', 'double', 2, 'approved', 'M36')`),
+    );
+    expect(
+      await codeOf(consume(DEV_COPROPERTY_A, { ...input(DEV_COPROPERTY_A, id), subjectId: "" })),
+    ).toBe("invalid_subject");
+  });
+
+  test("consumption is append-only for the application role: no UPDATE and no DELETE", async () => {
+    const id = await seedApproval(DEV_COPROPERTY_A);
+    await consume(DEV_COPROPERTY_A, input(DEV_COPROPERTY_A, id));
+    // drizzle wraps the driver error ("Failed query: ..."), so the Postgres message is on the cause.
+    const deniedMessage = async (run: () => Promise<unknown>): Promise<string> => {
+      try {
+        await run();
+      } catch (error) {
+        const cause = (error as { cause?: { message?: string } }).cause;
+        return `${(error as Error).message} ${cause?.message ?? ""}`;
+      }
+      return "no error";
+    };
+    const updated = await deniedMessage(() =>
+      withTenantContext(ctx(DEV_COPROPERTY_A), (tx) =>
+        tx.execute(sql`update approval_consumption set consumed_by = 'x' where approval_id = ${id}`),
+      ),
+    );
+    expect(updated).toMatch(/permission denied/);
+    const deleted = await deniedMessage(() =>
+      withTenantContext(ctx(DEV_COPROPERTY_A), (tx) =>
+        tx.execute(sql`delete from approval_consumption where approval_id = ${id}`),
+      ),
+    );
+    expect(deleted).toMatch(/permission denied/);
+  });
+
   test("another copropiedad cannot consume the approval (approval_not_found) and cannot read its consumption", async () => {
     const id = await seedApproval(DEV_COPROPERTY_A);
     expect(await codeOf(consume(DEV_COPROPERTY_B, input(DEV_COPROPERTY_B, id)))).toBe("approval_not_found");

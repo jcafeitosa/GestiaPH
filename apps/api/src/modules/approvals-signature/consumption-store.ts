@@ -8,6 +8,7 @@ import {
   type ApprovalConsumptionStore,
   type ApprovalForConsumption,
   assertApprovalConsumable,
+  assertSubjectRef,
   type ConsumeApprovalInput,
 } from "./consumption.ts";
 import { DomainError } from "./domain.ts";
@@ -30,6 +31,8 @@ function isUniqueViolation(e: unknown): boolean {
 
 export const approvalConsumptionStore: ApprovalConsumptionStore = {
   async consumeApproval(tx: DbTx, input: ConsumeApprovalInput) {
+    // Validate the act's subject before touching the row: an empty subject must never match an approval without one.
+    assertSubjectRef({ subjectType: input.subjectType, subjectId: input.subjectId });
     const rows = await tx.execute<ApprovalRow>(sql`
       select id, coproperty_id, status, subject_type, subject_id
         from approval
