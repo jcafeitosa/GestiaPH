@@ -276,5 +276,7 @@
 - [Crítico — M69 agenda 2026-12-11](revisao/2026-12-11-m69-agenda-critico.md)
 - [QA — M69 agenda 2026-12-11](revisao/2026-12-11-m69-agenda-qa.md)
 - [CISO — M69 agenda 2026-12-11](revisao/2026-12-11-m69-agenda-ciso.md)
+- [Crítico — F7 M53 2026-12-11](revisao/2026-12-11-f7-m53-critico.md)
+- [QA — F7 M53 2026-12-11](revisao/2026-12-11-f7-m53-qa.md)
 - [Política de Tratamiento de Datos Personales (provisória)](legal/politica-tratamiento-datos-personales.md) · [Términos y Condiciones (provisório)](legal/terminos-y-condiciones.md) — textos para /privacidad y /terminos, pendente revisão jurídica
 - [Observabilidade da API (métricas RED, logs de acesso, /metrics)](ops/observabilidade-api.md)

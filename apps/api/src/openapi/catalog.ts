@@ -98,6 +98,9 @@ import {
   vapidPublicKeySchema,
 } from "@gestiaph/contracts/push";
 import { z } from "zod";
+import { documentAccessLogListSchema, documentApproveBodySchema, documentAssetResponseSchema, documentAssetsListSchema, documentAssetsQuerySchema, documentDownloadResponseSchema, documentFoldersListSchema, documentPagingQuerySchema, documentPublicationResponseSchema, documentPublishBodySchema, documentUploadFormSchema, documentVersionResponseSchema, } from "@gestiaph/contracts/documents";
+import { fraudAssessmentBodySchema, fraudAssessmentResponseSchema, fraudHoldRejectBodySchema, fraudHoldReleaseBodySchema, fraudHoldSchema, fraudHoldsListSchema, fraudHoldsQuerySchema, } from "@gestiaph/contracts/fraud";
+import { FRAUD_ROUTE_ROLES } from "../modules/fraud/policy.ts";
 
 /** A 204 answer carries no body; the route still declares it explicitly. */
 const noContentSchema = z.undefined();
@@ -295,6 +298,59 @@ const IDEMPOTENCY_KEY_PARAM = {
   description: "Client key, 8 to 128 characters. Required on submit and on the opening request.",
   required: true,
 } as const;
+
+/** Document readers: every role with a document capability. Residents see published assets of resident categories only. */
+const DOCUMENT_READ_ROLES = [
+  Role.ADMIN_PH,
+  Role.DIRECTOR,
+  Role.ACCOUNTANT,
+  Role.PRESIDENTE_CONSEJO,
+  Role.CONSEJERO,
+  Role.TESORERO_CONSEJO,
+  Role.SECRETARIO_CONSEJO,
+  Role.REVISOR_FISCAL,
+  Role.RESIDENTE,
+  Role.COPROPIETARIO,
+] as const;
+
+/** Upload, new version and submit or return for review: admin_ph and secretario_consejo, plus accountant for FIN. */
+const DOCUMENT_EDIT_ROLES = [
+  Role.ADMIN_PH,
+  Role.SECRETARIO_CONSEJO,
+  Role.ACCOUNTANT,
+] as const;
+
+/** Approval of a document in review: the council members who vote (the treasurer approves FIN only). */
+const DOCUMENT_APPROVE_ROLES = [
+  Role.PRESIDENTE_CONSEJO,
+  Role.CONSEJERO,
+  Role.TESORERO_CONSEJO,
+] as const;
+
+/** Publication of an approved version. */
+const DOCUMENT_PUBLISH_ROLES = [
+  Role.SECRETARIO_CONSEJO,
+  Role.DIRECTOR,
+  Role.ADMIN_PH,
+] as const;
+
+/** Archive and soft delete of an asset. */
+const DOCUMENT_ARCHIVE_ROLES = [Role.DIRECTOR, Role.ADMIN_PH] as const;
+
+/** Fail-closed answers of the M36 signature bridge: the flow does not exist yet, so the route answers 501 (never a fake envelope). */
+const signatureFlowUnavailableSchema = z.object({
+  error: z.literal("signature_flow_unavailable"),
+  message: z.string(),
+});
+
+/** Google Drive bridge refusal: nothing is connected yet (G-GOOGLE-WORKSPACE), so the route always answers 409. */
+const driveLinkRefusedSchema = z.object({
+  error: z.literal("google_not_connected"),
+  message: z.string(),
+});
+
+/** Reader of the document access log. */
+const DOCUMENT_LOG_ROLES = [Role.DIRECTOR, Role.REVISOR_FISCAL] as const;
 
 export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   // Root and docs
@@ -1506,5 +1562,179 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "Invoke an OpenBot tool",
     body: toolInvokeBodySchema,
     response: toolInvokeResponseSchema,
+  },
+  "DELETE /v1/documents/assets/:id": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Soft-delete a document asset (versions and logs are kept)",
+  	roles: DOCUMENT_ARCHIVE_ROLES,
+  	successStatus: 204,
+  },
+  "GET /v1/documents/assets": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "List document assets visible to the caller",
+  	roles: DOCUMENT_READ_ROLES,
+  	query: documentAssetsQuerySchema,
+  	response: documentAssetsListSchema,
+  },
+  "GET /v1/documents/assets/:id": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Get a document asset with its current version",
+  	roles: DOCUMENT_READ_ROLES,
+  	response: documentAssetResponseSchema,
+  },
+  "GET /v1/documents/assets/:id/access-log": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "List the access log of a document asset",
+  	roles: DOCUMENT_LOG_ROLES,
+  	query: documentPagingQuerySchema,
+  	response: documentAccessLogListSchema,
+  },
+  "GET /v1/documents/assets/:id/download": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Issue a single-use signed download URL for the current version",
+  	roles: DOCUMENT_READ_ROLES,
+  	response: documentDownloadResponseSchema,
+  },
+  "GET /v1/documents/files/:coproperty_id/:grant_id": {
+  	access: "public",
+  	tag: "documents",
+  	summary: "Serve the bytes of a single-use signed download URL",
+  	responseContentType: "application/octet-stream",
+  },
+  "GET /v1/documents/folders": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "List document folders visible to the caller",
+  	roles: DOCUMENT_READ_ROLES,
+  	response: documentFoldersListSchema,
+  },
+  "GET /v1/fraud/holds": {
+  	access: "tenant",
+  	tag: "fraud",
+  	summary: "List the held acts of the coproperty, newest first",
+  	roles: FRAUD_ROUTE_ROLES.read_holds,
+  	query: fraudHoldsQuerySchema,
+  	response: fraudHoldsListSchema,
+  },
+  "GET /v1/fraud/holds/:id": {
+  	access: "tenant",
+  	tag: "fraud",
+  	summary: "Read one held act",
+  	roles: FRAUD_ROUTE_ROLES.read_holds,
+  	response: fraudHoldSchema,
+  },
+  "POST /v1/documents/assets": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary:
+  		"Upload a document as a new asset (multipart, idempotent with Idempotency-Key)",
+  	roles: DOCUMENT_EDIT_ROLES,
+  	body: documentUploadFormSchema,
+  	bodyContentType: "multipart/form-data",
+  	response: documentAssetResponseSchema,
+  	successStatus: 201,
+  },
+  "POST /v1/documents/assets/:id/approve": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Approve an asset in review with an approval envelope",
+  	roles: DOCUMENT_APPROVE_ROLES,
+  	body: documentApproveBodySchema,
+  	response: documentAssetResponseSchema,
+  },
+  "POST /v1/documents/assets/:id/archive": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Archive a document asset",
+  	roles: DOCUMENT_ARCHIVE_ROLES,
+  	response: documentAssetResponseSchema,
+    noBody: true,
+  },
+  "POST /v1/documents/assets/:id/publish": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Publish an approved version to residents",
+  	roles: DOCUMENT_PUBLISH_ROLES,
+  	body: documentPublishBodySchema,
+  	response: documentPublicationResponseSchema,
+  	successStatus: 201,
+  },
+  "POST /v1/documents/assets/:id/return-draft": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Return an asset in review to draft",
+  	roles: DOCUMENT_EDIT_ROLES,
+  	response: documentAssetResponseSchema,
+    noBody: true,
+  },
+  "POST /v1/documents/assets/:id/signature-requests": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary:
+  		"Request an e-signature envelope (closed gate: refused until M36 exists)",
+  	roles: [Role.ADMIN_PH],
+    noBody: true,
+    response: signatureFlowUnavailableSchema,
+    successStatus: 501,
+  },
+  "POST /v1/documents/assets/:id/submit-review": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Send a draft asset to review",
+  	roles: DOCUMENT_EDIT_ROLES,
+  	response: documentAssetResponseSchema,
+    noBody: true,
+  },
+  "POST /v1/documents/assets/:id/versions": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary:
+  		"Upload a new version of a document asset (multipart, idempotent with Idempotency-Key)",
+  	roles: DOCUMENT_EDIT_ROLES,
+  	body: documentUploadFormSchema,
+  	bodyContentType: "multipart/form-data",
+  	response: documentVersionResponseSchema,
+  	successStatus: 201,
+  },
+  "POST /v1/documents/drive-links": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Link a document to Google Drive (not connected: always refused)",
+  	roles: [Role.DIRECTOR],
+    noBody: true,
+    response: driveLinkRefusedSchema,
+    successStatus: 409,
+  },
+  "POST /v1/fraud/assessments": {
+  	access: "tenant",
+  	tag: "fraud",
+  	summary:
+  		"Evaluate an act before it takes effect (rules floor plus AI risk); holds it when either says so. Requires Idempotency-Key",
+  	roles: FRAUD_ROUTE_ROLES.evaluate,
+  	body: fraudAssessmentBodySchema,
+  	response: fraudAssessmentResponseSchema,
+  	successStatus: 201,
+  },
+  "POST /v1/fraud/holds/:id/reject": {
+  	access: "tenant",
+  	tag: "fraud",
+  	summary: "Reject a held act so it does not take effect (human only)",
+  	roles: FRAUD_ROUTE_ROLES.reject,
+  	body: fraudHoldRejectBodySchema,
+  	response: fraudHoldSchema,
+  },
+  "POST /v1/fraud/holds/:id/release": {
+  	access: "tenant",
+  	tag: "fraud",
+  	summary:
+  		"Release a held act after its council vote is approved (human only; not the proposer)",
+  	roles: FRAUD_ROUTE_ROLES.release,
+  	body: fraudHoldReleaseBodySchema,
+  	response: fraudHoldSchema,
   },
 };
