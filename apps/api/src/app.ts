@@ -23,6 +23,7 @@ import {
 import { runInRequestTx } from "./tenant/rls.ts";
 import { handleMintCallToken } from "./livekit/handlers.ts";
 import { handleRecordingConsent, handleRecordingStart } from "./livekit/recording-handlers.ts";
+import { handleSubscribePush, handleUnsubscribePush, handleVapidPublicKey } from "./push/handlers.ts";
 import { handleCreateWalkieChannel, handleListWalkieChannels } from "./livekit/walkie-channels.ts";
 import { handleLiveKitWebhook } from "./livekit/webhooks.ts";
 import { loadLiveKitConfig } from "./livekit/config.ts";
@@ -432,6 +433,9 @@ export function createApp() {
     .post("/v1/payments/wompi/checkout-signature", async ({ request }) =>
       handleWompiCheckoutSignature(request, wompiConfig),
     )
+    .get("/v1/push/vapid-public-key", async ({ request }) => runInRequestTx(() => handleVapidPublicKey(request)))
+    .post("/v1/push/subscriptions", async ({ request }) => runInRequestTx(() => handleSubscribePush(request)))
+    .delete("/v1/push/subscriptions", async ({ request }) => runInRequestTx(() => handleUnsubscribePush(request)))
     .post("/v1/livekit/webhook", async ({ request }) => handleLiveKitWebhook(request, loadLiveKitConfig()))
     .post("/v1/webhooks/wompi", async ({ request }) =>
       handleWompiWebhook(request, wompiConfig),

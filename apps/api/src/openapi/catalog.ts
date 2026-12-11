@@ -342,6 +342,21 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     response: recordingStartSchema,
     successStatus: 202,
   },
+  "GET /v1/push/vapid-public-key": {
+    access: "tenant",
+    tag: "push",
+    summary: "Get the VAPID public key for Web Push subscriptions",
+  },
+  "POST /v1/push/subscriptions": {
+    access: "tenant",
+    tag: "push",
+    summary: "Register the caller's Web Push subscription",
+  },
+  "DELETE /v1/push/subscriptions": {
+    access: "tenant",
+    tag: "push",
+    summary: "Remove the caller's Web Push subscription",
+  },
   "POST /v1/livekit/webhook": {
     access: "secret",
     tag: "calls",
