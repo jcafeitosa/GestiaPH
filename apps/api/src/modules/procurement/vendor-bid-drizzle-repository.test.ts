@@ -24,7 +24,7 @@ import { computeBidCommitment } from "./vendor-bid-commitment.ts";
 import { unsealedBid } from "./vendor-bid-unsealed.ts";
 import { testBidSealKeyring } from "./vendor-bid-seal-fixture.ts";
 import type { DomainEvent, NewBid, NewInvitation, SealedBidRow, VendorAuditAction, VendorAuditEntry } from "./vendor-bid-repository.ts";
-import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
+import { ownerInsertCopropertiesLinked, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const now = new Date();
@@ -51,7 +51,7 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
       await db.insert(user).values({ id, name: id, email: `${id}@test.local`, createdAt: now, updatedAt: now }).onConflictDoNothing();
     }
     await ownerInsertManagementCompanies({ id: mcId, legalName: "Drizzle repo test" });
-    await ownerInsertCoproperties([
+    await ownerInsertCopropertiesLinked([
         { id: coA, managementCompanyId: mcId, displayName: "Drz A", countryCode: "CO" },
         { id: coB, managementCompanyId: mcId, displayName: "Drz B", countryCode: "CO" },
       ]);

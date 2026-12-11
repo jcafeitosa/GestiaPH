@@ -42,6 +42,18 @@ export function ownerLinkActive(copropertyId: string, managementCompanyId: strin
   });
 }
 
+/**
+ * Coproperties and their active management link, in that order. Memberships that name a management company need an
+ * ACTIVE coproperty_management link (migration 0085, memberships_active_link_insert), so test fixtures use this helper.
+ */
+export async function ownerInsertCopropertiesLinked(rows: CopropertyRow | CopropertyRow[]): Promise<void> {
+  const list = Array.isArray(rows) ? rows : [rows];
+  await ownerInsertCoproperties(list);
+  for (const row of list) {
+    if (row.managementCompanyId) await ownerLinkActive(row.id as string, row.managementCompanyId as string);
+  }
+}
+
 type ManagementCompanyRow = typeof managementCompanies.$inferInsert;
 type CopropertyRow = typeof coproperties.$inferInsert;
 

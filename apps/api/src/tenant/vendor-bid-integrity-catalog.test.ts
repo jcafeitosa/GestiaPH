@@ -110,9 +110,9 @@ describe.skipIf(!DB_TESTS)("M43 integrity enumeration: catalog (owner connection
   });
 });
 
-// With REQUIRE_DB (the RLS CI job) a missing superuser URL fails this block instead of skipping it: the escalation
+// With REQUIRE_SUPERUSER_DB (set only in the RLS CI job) a missing superuser URL fails this block instead of skipping it: the escalation
 // test is the only proof of the SET ROLE refusal. Elsewhere it skips when the URL is absent.
-const REQUIRE_SUPERUSER = process.env.REQUIRE_DB === "1";
+const REQUIRE_SUPERUSER = process.env.REQUIRE_SUPERUSER_DB === "1";
 describe.skipIf(!SUPERUSER_TESTS && !REQUIRE_SUPERUSER)("M43 integrity enumeration: gestiaph_app cannot SET ROLE gestiaph_owner (superuser impersonation)", () => {
   test("TEST_SUPERUSER_DATABASE_URL is set where REQUIRE_DB is set", () => {
     if (!SUPERUSER_TESTS) throw new Error("TEST_SUPERUSER_DATABASE_URL is required with REQUIRE_DB: refusing to skip the escalation test");

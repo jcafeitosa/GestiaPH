@@ -19,7 +19,7 @@ import { ownerTx } from "./owner-write.ts";
 import { enterUserContext, withTenantContext, withUserContext } from "./rls.ts";
 import { sealBidPayload } from "../modules/procurement/vendor-bid-seal.ts";
 import { testBidSealKeyring } from "../modules/procurement/vendor-bid-seal-fixture.ts";
-import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "./owner-write.ts";
+import { ownerInsertCopropertiesLinked, ownerInsertManagementCompanies } from "./owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 /** A well-formed sealed payload for fixtures that never open the bid (vendor-bid-seal.ts format v1). */
@@ -79,7 +79,7 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
         .onConflictDoNothing();
     }
     await ownerInsertManagementCompanies({ id: mcId, legalName: "M43 test" });
-    await ownerInsertCoproperties([
+    await ownerInsertCopropertiesLinked([
         { id: coA, managementCompanyId: mcId, displayName: "M43 A", countryCode: "CO" },
         { id: coB, managementCompanyId: mcId, displayName: "M43 B", countryCode: "CO" },
       ]);

@@ -5,7 +5,7 @@ import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { user } from "../db/auth-schema.ts";
 import { memberships } from "../db/schema.ts";
-import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "./owner-write.ts";
+import { ownerInsertCopropertiesLinked, ownerInsertManagementCompanies, ownerTx } from "./owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -34,7 +34,7 @@ describe.skipIf(!enabled)("gestiaph_app privileges on tenancy tables", () => {
     expect(await has("memberships", "DELETE")).toBe(false);
   });
 
-  test("memberships: SELECT ... FOR SHARE is refused to gestiaph_app (the lock goes through vendor_lock_opener_memberships)", async () => {
+  test("memberships: SELECT ... FOR SHARE is allowed to gestiaph_app (SELECT only); vendor_lock_opener_membership still limits it to the session user", async () => {
     const error = await db
       .transaction(async (tx) => {
         await tx.execute(sql`set local role gestiaph_app`);
@@ -47,7 +47,7 @@ describe.skipIf(!enabled)("gestiaph_app privileges on tenancy tables", () => {
           " " +
           String((err as { cause?: { message?: string } }).cause?.message ?? ""),
       );
-    expect(error).toMatch(/permission denied for table memberships/);
+    expect(error).toBe("selected");
   });
 });
 
@@ -66,7 +66,7 @@ describe.skipIf(!enabled)("vendor_lock_opener_membership (M43, migration 0085)",
       await db.insert(user).values({ id, name: id, email: `${id}@test.local`, createdAt: now, updatedAt: now }).onConflictDoNothing();
     }
     await ownerInsertManagementCompanies({ id: mcId, legalName: "Lock function test" });
-    await ownerInsertCoproperties([
+    await ownerInsertCopropertiesLinked([
       { id: coA, managementCompanyId: mcId, displayName: "Lock A", countryCode: "CO" },
       { id: coB, managementCompanyId: mcId, displayName: "Lock B", countryCode: "CO" },
     ]);

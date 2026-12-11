@@ -17,7 +17,7 @@ import { hashInvitationToken } from "./vendor-bid-domain.ts";
 import { sealBidPayload } from "./vendor-bid-seal.ts";
 import { computeBidCommitment } from "./vendor-bid-commitment.ts";
 import { testBidSealKeyring } from "./vendor-bid-seal-fixture.ts";
-import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
+import { ownerInsertCopropertiesLinked, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const DAY = 86_400_000;
@@ -40,7 +40,7 @@ describe.skipIf(!enabled)("vendor_open_bid_countersigned (Postgres, migration 00
       await db.insert(user).values({ id, name: id, email: `${id}@test.local`, createdAt: now, updatedAt: now }).onConflictDoNothing();
     }
     await ownerInsertManagementCompanies({ id: mcId, legalName: "vendor_open_bid_countersigned test" });
-    await ownerInsertCoproperties([
+    await ownerInsertCopropertiesLinked([
         { id: coC, managementCompanyId: mcId, displayName: "Open C", countryCode: "CO" },
         { id: coD, managementCompanyId: mcId, displayName: "Open D", countryCode: "CO" },
       ]);

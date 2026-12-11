@@ -16,7 +16,7 @@ import {
   vendorBids,
   vendorInvitations,
 } from "../../db/schema.ts";
-import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
+import { ownerInsertCopropertiesLinked, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import { computeBidCommitment } from "./vendor-bid-commitment.ts";
 import { COMMITMENT_DIVERGENCE_ACTION, INTEGRITY_AUDIT_USER, verifyCoproperty } from "./vendor-bid-integrity.ts";
@@ -42,7 +42,7 @@ describe.skipIf(!enabled)("M43 integrity audit of the opened bids (CEO condition
       await db.insert(user).values({ id, name: id, email: `${id}@test.local`, createdAt: now, updatedAt: now }).onConflictDoNothing();
     }
     await ownerInsertManagementCompanies({ id: mcId, legalName: "vendor-bid-integrity test" });
-    await ownerInsertCoproperties([{ id: co, managementCompanyId: mcId, displayName: "Integrity", countryCode: "CO" }]);
+    await ownerInsertCopropertiesLinked([{ id: co, managementCompanyId: mcId, displayName: "Integrity", countryCode: "CO" }]);
     await ownerTx(co, (tx) =>
       tx
         .insert(memberships)

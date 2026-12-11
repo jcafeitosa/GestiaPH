@@ -34,7 +34,7 @@ import {
 import { loadBidSealKeyring, sealBidPayload, type BidSealKeyring } from "./vendor-bid-seal.ts";
 import { computeBidCommitment } from "./vendor-bid-commitment.ts";
 import { FIXTURE_MASTER_KEY_V1, testBidSealKeyring } from "./vendor-bid-seal-fixture.ts";
-import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
+import { ownerInsertCopropertiesLinked, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const now = new Date();
@@ -65,7 +65,7 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
       await db.insert(user).values({ id, name: id, email: `${id}@test.local`, createdAt: now, updatedAt: now }).onConflictDoNothing();
     }
     await ownerInsertManagementCompanies({ id: mcId, legalName: "Seal test" });
-    await ownerInsertCoproperties({ id: coA, managementCompanyId: mcId, displayName: "Seal A", countryCode: "CO" });
+    await ownerInsertCopropertiesLinked({ id: coA, managementCompanyId: mcId, displayName: "Seal A", countryCode: "CO" });
     await ownerTx(coA, (tx) =>
       tx
         .insert(memberships)
@@ -387,7 +387,7 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
 
   test("a foreign-tenant bid id reads nothing: the coproperty policy and the approval proof both refuse it", async () => {
     const coB = randomUUID();
-    await ownerInsertCoproperties({ id: coB, managementCompanyId: mcId, displayName: "Seal B", countryCode: "CO" });
+    await ownerInsertCopropertiesLinked({ id: coB, managementCompanyId: mcId, displayName: "Seal B", countryCode: "CO" });
     const issuedB = await issueInvitation(repo, {
       actor: { kind: "human", role: "admin_ph", userId: admin },
       copropertyId: coB,
