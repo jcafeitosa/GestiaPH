@@ -40,3 +40,30 @@ ALTER TABLE "fiscal_emission_number" FORCE ROW LEVEL SECURITY;--> statement-brea
 GRANT SELECT, INSERT ON "fiscal_numbering_range" TO gestiaph_app;--> statement-breakpoint
 GRANT SELECT, INSERT ON "fiscal_emission_number" TO gestiaph_app;--> statement-breakpoint
 GRANT UPDATE ("state", "reason") ON "fiscal_emission_number" TO gestiaph_app;
+
+-- CISO P1 (#595): the runtime role may only move a registered number to anulada, once, with its DIAN reason.
+-- An anulada number is final (no back to registrada), its reason is immutable, and its identity columns never change.
+CREATE OR REPLACE FUNCTION "fiscal_emission_number_guard"() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'fiscal_emission_number is never deleted (M13)';
+  END IF;
+  IF OLD.state = 'anulada' THEN
+    RAISE EXCEPTION 'fiscal_emission_number % is anulada and final (M13)', OLD.id;
+  END IF;
+  IF NEW.state <> 'anulada' THEN
+    RAISE EXCEPTION 'fiscal_emission_number % can only move to anulada (M13)', OLD.id;
+  END IF;
+  IF NEW.reason IS NULL OR length(trim(NEW.reason)) = 0 THEN
+    RAISE EXCEPTION 'fiscal_emission_number % needs the DIAN reason to be anulada (M13)', OLD.id;
+  END IF;
+  IF NEW.id <> OLD.id OR NEW.coproperty_id <> OLD.coproperty_id OR NEW.issuer_nit <> OLD.issuer_nit
+     OR NEW.prefix <> OLD.prefix OR NEW.consecutive <> OLD.consecutive OR NEW.cufe IS DISTINCT FROM OLD.cufe
+     OR NEW.created_at <> OLD.created_at THEN
+    RAISE EXCEPTION 'fiscal_emission_number identity is immutable (M13)';
+  END IF;
+  RETURN NEW;
+END;
+$$;--> statement-breakpoint
+CREATE TRIGGER "fiscal_emission_number_guard" BEFORE UPDATE OR DELETE ON "fiscal_emission_number"
+  FOR EACH ROW EXECUTE FUNCTION "fiscal_emission_number_guard"();

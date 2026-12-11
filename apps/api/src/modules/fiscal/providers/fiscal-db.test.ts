@@ -79,4 +79,45 @@ describe.skipIf(!DB_TESTS)("fiscal numbering in Postgres (#531-#533)", () => {
 		expect(row?.state).toBe("anulada");
 		expect(row?.reason).toBe("Número duplicado");
 	});
+	test("an anulada number is final: it cannot go back to registrada or change its reason (CISO P1)", async () => {
+		const number = consecutive + 3n;
+		await withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
+			tx.insert(fiscalEmissionNumber).values({ copropertyId: DEV_COPROPERTY_A, issuerNit: NIT, prefix, consecutive: number, state: "registrada", cufe: "d".repeat(96) }),
+		);
+		await withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
+			tx.update(fiscalEmissionNumber).set({ state: "anulada", reason: "Número duplicado" }).where(eq(fiscalEmissionNumber.consecutive, number)),
+		);
+		await expect(
+			withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
+				tx.update(fiscalEmissionNumber).set({ state: "registrada" }).where(eq(fiscalEmissionNumber.consecutive, number)),
+			),
+		).rejects.toThrow();
+		await expect(
+			withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
+				tx.update(fiscalEmissionNumber).set({ reason: "otro motivo" }).where(eq(fiscalEmissionNumber.consecutive, number)),
+			),
+		).rejects.toThrow();
+		const [row] = await withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
+			tx.select().from(fiscalEmissionNumber).where(eq(fiscalEmissionNumber.consecutive, number)),
+		);
+		expect(row?.state).toBe("anulada");
+		expect(row?.reason).toBe("Número duplicado");
+	});
+
+	test("a registered number cannot be re-keyed or moved to anulada without a reason (CISO P1)", async () => {
+		const number = consecutive + 4n;
+		await withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
+			tx.insert(fiscalEmissionNumber).values({ copropertyId: DEV_COPROPERTY_A, issuerNit: NIT, prefix, consecutive: number, state: "registrada", cufe: "e".repeat(96) }),
+		);
+		await expect(
+			withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
+				tx.update(fiscalEmissionNumber).set({ consecutive: number + 100n }).where(eq(fiscalEmissionNumber.consecutive, number)),
+			),
+		).rejects.toThrow();
+		await expect(
+			withTenantContext(tctx(DEV_COPROPERTY_A), (tx) =>
+				tx.update(fiscalEmissionNumber).set({ state: "anulada" }).where(eq(fiscalEmissionNumber.consecutive, number)),
+			),
+		).rejects.toThrow();
+	});
 });
