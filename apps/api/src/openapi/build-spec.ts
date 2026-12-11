@@ -184,11 +184,15 @@ function buildOperation(meta: RouteMeta, operationId: string, pathParams: JsonOb
   const isOpen = meta.access === "public" || meta.access === "delegated";
   const successStatus = String(meta.successStatus ?? 200);
 
-  const responses: JsonObject = {
-    [successStatus]: meta.response
-      ? { description: "Success", content: { "application/json": { schema: toSchema(meta.response, "output") } } }
-      : { description: "Success" },
-  };
+  const isNoContent = meta.successStatus === 204;
+  const successResponse: JsonObject = isNoContent
+    ? { description: "Success" }
+    : meta.response
+      ? { description: "Success", content: { [meta.responseContentType ?? "application/json"]: { schema: toSchema(meta.response, "output") } } }
+      : meta.responseContentType
+        ? { description: "Success", content: { [meta.responseContentType]: { schema: { type: "string", format: "binary" } } } }
+        : { description: "Success" };
+  const responses: JsonObject = { [successStatus]: successResponse };
   if (!isOpen) {
     responses["401"] = errorResponse("401");
     responses["403"] = errorResponse("403");
@@ -217,7 +221,7 @@ function buildOperation(meta: RouteMeta, operationId: string, pathParams: JsonOb
   if (meta.body) {
     operation.requestBody = {
       required: true,
-      content: { "application/json": { schema: toSchema(meta.body, "input") } },
+      content: { [meta.bodyContentType ?? "application/json"]: { schema: toSchema(meta.body, "input") } },
     };
   }
   if (meta.access === "tenant") operation["x-tenant-scoped"] = true;
