@@ -23,7 +23,7 @@ import { FRAUD_ROUTE_ROLES } from "./policy.ts";
 
 const MIGRATION = readFileSync(
 	fileURLToPath(
-		new URL("../../../db/migrations/0096_m16_m53.sql", import.meta.url),
+		new URL("../../../db/migrations/0097_m16_m53.sql", import.meta.url),
 	),
 	"utf8",
 );
