@@ -4,6 +4,7 @@ import { authMacro } from "./auth/session.ts";
 import { DEV_NODE_ENVS, env } from "./env.ts";
 import { openapi } from "@elysiajs/openapi";
 import { createReadinessBody } from "./health.ts";
+import { redactForLog } from "./observability/redact.ts";
 import { db } from "./db/client.ts";
 import { sql } from "drizzle-orm";
 import {
@@ -22,7 +23,10 @@ import {
 import { runInRequestTx } from "./tenant/rls.ts";
 import { handleMintCallToken } from "./livekit/handlers.ts";
 import { handleRecordingConsent, handleRecordingStart } from "./livekit/recording-handlers.ts";
-import { handleListWalkieChannels } from "./livekit/walkie-channels.ts";
+import { handleSubscribePush, handleUnsubscribePush, handleVapidPublicKey } from "./push/handlers.ts";
+import { handleCreateWalkieChannel, handleListWalkieChannels } from "./livekit/walkie-channels.ts";
+import { handleLiveKitWebhook } from "./livekit/webhooks.ts";
+import { loadLiveKitConfig } from "./livekit/config.ts";
 import { handleRaiseSecurityAlert } from "./security/alert-handlers.ts";
 import { handleAcceptInvitation, handleCreateInvitation } from "./tenant/invitations.ts";
 import { handleCouncilDashboardSummary } from "./modules/council/handlers.ts";
@@ -127,6 +131,12 @@ import {
   handlePublishCoefficientVersion,
 } from "./modules/directorio/handlers.ts";
 import {
+  handleCreatePost,
+  handleListPosts,
+  handleManagePosts,
+  handleUpdatePost,
+} from "./modules/intranet/posts-handlers.ts";
+import {
   handleCreateOncallContact,
   handleDeleteOncallContact,
   handleListOncallContacts,
@@ -140,6 +150,7 @@ import {
   handleRevokeWifiCredential,
 } from "./modules/wifi/handlers.ts";
 import { handleRadiusAuthorize } from "./modules/wifi/radius-handlers.ts";
+import { handleCreateNasDevice, handleRotateNasApiKey, handleRotateRadiusSecret } from "./modules/wifi/nas-handlers.ts";
 
 const wompiConfig = getWompiConfig();
 
@@ -209,11 +220,11 @@ const ROUTE_LIST = {
 export function createApp() {
   const app = new Elysia({ name: "gestiaph-api" })
     .use(cors({ origin: env.WEB_ORIGIN, credentials: true }))
-    .use(openapi())
+    .use(openapi({ enabled: ROUTE_LIST_VISIBLE }))
     .use(authMacro)
     .onError({ as: "global" }, ({ code, error, request }) => {
       if (CLIENT_ERROR_CODES[code] === true) return;
-      console.error(`[api] ${request.method} ${new URL(request.url).pathname} failed:`, error);
+      console.error(`[api] ${request.method} ${new URL(request.url).pathname} failed:`, redactForLog(error));
       return Response.json(
         { error: "internal", message: "Ocurrió un error interno. Intenta de nuevo más tarde." },
         { status: 500 },
@@ -265,6 +276,7 @@ export function createApp() {
     )
     .post("/v1/calls/token", async ({ request }) => runInRequestTx(() => handleMintCallToken(request)))
     .get("/v1/calls/walkie/channels", async ({ request }) => runInRequestTx(() => handleListWalkieChannels(request)))
+    .post("/v1/calls/walkie/channels", async ({ request }) => runInRequestTx(() => handleCreateWalkieChannel(request)))
     .post("/v1/calls/recording/consent", async ({ request }) => runInRequestTx(() => handleRecordingConsent(request)))
     .post("/v1/calls/recording/start", async ({ request }) => runInRequestTx(() => handleRecordingStart(request)))
     .post("/v1/security/alerts", async ({ request }) => runInRequestTx(() => handleRaiseSecurityAlert(request)))
@@ -333,6 +345,13 @@ export function createApp() {
     .delete("/v1/wifi/credentials/:id", async ({ request, params }) =>
       runInRequestTx(() => handleRevokeWifiCredential(request, params.id)),
     )
+    .post("/v1/wifi/nas-devices", async ({ request }) => runInRequestTx(() => handleCreateNasDevice(request)))
+    .post("/v1/wifi/nas-devices/:id/rotate-api-key", async ({ request, params }) =>
+      runInRequestTx(() => handleRotateNasApiKey(request, params.id)),
+    )
+    .post("/v1/wifi/nas-devices/:id/rotate-radius-secret", async ({ request, params }) =>
+      runInRequestTx(() => handleRotateRadiusSecret(request, params.id)),
+    )
     .post("/v1/internal/radius/:coproperty_id/authorize", async ({ request, params }) =>
       runInRequestTx(() => handleRadiusAuthorize(request, params.coproperty_id)),
     )
@@ -344,6 +363,12 @@ export function createApp() {
     )
     .delete("/v1/oncall-contacts/:id", async ({ request, params }) =>
       runInRequestTx(() => handleDeleteOncallContact(request, params.id)),
+    )
+    .get("/v1/intranet/posts", async ({ request }) => runInRequestTx(() => handleListPosts(request)))
+    .get("/v1/intranet/posts/manage", async ({ request }) => runInRequestTx(() => handleManagePosts(request)))
+    .post("/v1/intranet/posts", async ({ request }) => runInRequestTx(() => handleCreatePost(request)))
+    .patch("/v1/intranet/posts/:id", async ({ request, params }) =>
+      runInRequestTx(() => handleUpdatePost(request, params.id)),
     )
     .get("/v1/platform/coproperties", async ({ request }) =>
       handleListPlatformCoproperties(request),
@@ -394,6 +419,10 @@ export function createApp() {
     .post("/v1/payments/wompi/checkout-signature", async ({ request }) =>
       handleWompiCheckoutSignature(request, wompiConfig),
     )
+    .get("/v1/push/vapid-public-key", async ({ request }) => runInRequestTx(() => handleVapidPublicKey(request)))
+    .post("/v1/push/subscriptions", async ({ request }) => runInRequestTx(() => handleSubscribePush(request)))
+    .delete("/v1/push/subscriptions", async ({ request }) => runInRequestTx(() => handleUnsubscribePush(request)))
+    .post("/v1/livekit/webhook", async ({ request }) => handleLiveKitWebhook(request, loadLiveKitConfig()))
     .post("/v1/webhooks/wompi", async ({ request }) =>
       handleWompiWebhook(request, wompiConfig),
     )

@@ -79,6 +79,7 @@ services:
 
   api:
     build: *api-build
+    stop_grace_period: 30s
     environment:
       PORT: "3000"
       APP_ENV: ${APP_ENV:?set APP_ENV (development|production) in .env}
@@ -98,6 +99,9 @@ services:
       LIVEKIT_URL: ${LIVEKIT_URL:-}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      # Identity-document encryption keys (base64, 32 bytes, distinct). The API refuses to boot in production without them.
+      PORTERIA_DOC_MASTER_KEY: ${PORTERIA_DOC_MASTER_KEY:-}
+      WORKER_DOC_MASTER_KEY: ${WORKER_DOC_MASTER_KEY:-}
       WOMPI_ENV: ${WOMPI_ENV:?set WOMPI_ENV to sandbox or production}
       WOMPI_PUBLIC_KEY: ${WOMPI_PUBLIC_KEY:-}
       WOMPI_PRIVATE_KEY: ${WOMPI_PRIVATE_KEY:-}
@@ -182,6 +186,72 @@ services:
       - "127.0.0.1:50000-50100:50000-50100/udp"  # RTC media (local dev range)
     networks: [app]
 
+  # Edge stack for local dev (ADR-031, M71 P4). Only with `--profile edge`, so default up, CI and build are unchanged.
+  edge-mqtt:
+    profiles: ["edge"]
+    image: eclipse-mosquitto:2
+    volumes:
+      - ./infra/edge/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    networks: [edge]
+
+  edge-mediamtx:
+    # Pinned to the latest release seen on GitHub (v1.21.3, 2026-10-27 snapshot). [VERIFICAR] before merge.
+    profiles: ["edge"]
+    image: bluenviron/mediamtx:1.21.3
+    volumes:
+      - ./infra/edge/mediamtx.yml:/mediamtx.yml:ro
+    ports:
+      - "127.0.0.1:8889:8889"
+      - "127.0.0.1:8189:8189/udp"
+    networks: [edge]
+
+  edge-camera-sim:
+    # Fake RTSP camera: test pattern with a sine tone, published to edge-mediamtx as path "fake". [VERIFICAR] tag.
+    profiles: ["edge"]
+    image: jrottenberg/ffmpeg:6.1-ubuntu
+    entrypoint: ["ffmpeg"]
+    command:
+      - -re
+      - -f
+      - lavfi
+      - -i
+      - testsrc=size=640x480:rate=5
+      - -f
+      - lavfi
+      - -i
+      - sine=frequency=440
+      - -c:v
+      - libx264
+      - -preset
+      - ultrafast
+      - -tune
+      - zerolatency
+      - -c:a
+      - aac
+      - -f
+      - rtsp
+      - -rtsp_transport
+      - tcp
+      - rtsp://edge-mediamtx:8554/fake
+    depends_on:
+      - edge-mediamtx
+    networks: [edge]
+
+  edge-frigate:
+    # Frigate NVR, pinned to the latest release seen on GitHub (v0.18.3, 2026-11-25 snapshot). [VERIFICAR] before merge.
+    profiles: ["edge"]
+    image: ghcr.io/blakeblackshear/frigate:0.18.3
+    shm_size: "256mb"
+    volumes:
+      - ./infra/edge/frigate.yml:/config/config.yml:ro
+    ports:
+      - "127.0.0.1:5000:5000"
+    depends_on:
+      - edge-mqtt
+      - edge-mediamtx
+      - edge-camera-sim
+    networks: [edge]
+
   web:
     build:
       context: .
@@ -205,6 +275,8 @@ services:
       args:
         PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://localhost:4321}
         PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:8080}
+        PUBLIC_API_URL: ${PUBLIC_API_URL:-}
+        PUBLIC_ENVIRONMENT: ${PUBLIC_ENVIRONMENT:-development}
     ports:
       - "127.0.0.1:${SITE_PORT:-4321}:80"
     healthcheck:
@@ -222,4 +294,6 @@ volumes:
 
 networks:
   app:
+    driver: bridge
+  edge:
     driver: bridge
