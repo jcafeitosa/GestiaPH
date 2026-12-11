@@ -10,10 +10,11 @@ Redação por workers `gpt-6-luna` (omp); as 6 que vieram `bloqueada-externa` fo
 
 | Classe | Qtde |
 |---|---|
-| `decidida-provisoria` | 115 |
+| `decidida-provisoria` | 113 |
 | `decidida-provisoria-pesquisada` | 6 |
+| `proposta-inativa` | 2 |
 
-Total: 121. Arquivo completo: [decisoes-ceo-2026-12-11-pendentes.tsv](decisoes-ceo-2026-12-11-pendentes.tsv).
+Total: 121. Registros `proposta-inativa` são hipóteses jurídicas sem efeito em código, copy ou fluxo até validação do asesor; não são regra aplicável. Arquivo completo: [decisoes-ceo-2026-12-11-pendentes.tsv](decisoes-ceo-2026-12-11-pendentes.tsv).
 
 ## M3
 
@@ -242,10 +243,10 @@ Total: 121. Arquivo completo: [decisoes-ceo-2026-12-11-pendentes.tsv](decisoes-c
 
 ### D-7 — dinero-fiscal-dian
 
-- **Decisão:** 
-- **Evidência:** 
+- **Decisão:** Selecionar Twilio Programmable Voice como adaptador inicial de CPaaS, sujeito a contrato, disponibilidade e aprovação de produção; manter `telephony_enabled=false` como padrão global e por tenant. Não fixar tarifa de produção: armazenar a cotação contratada como `rate_per_minute_cop` (inteiro), com `effective_from`, `provider` e `approved_by`; chamadas pagas exigem configuração vigente e `Idempotency-Key`. Sem configuração aprovada, negar chamadas PSTN, manter o fluxo sem custo externo e não repassar custo ao PH; o custo é só registro interno, sem cobrança.
+- **Evidência:** docs/specs/modulos/M15-citofonia-voip.md:97-117,257; docs/product/modulo-citofonia-voip.md:42-49; docs/engineering/stack-catalog.md:97-108,151; https://www.twilio.com/en-us/voice/pricing/co; https://www.twilio.com/docs/voice/api/call-resource; https://www.twilio.com/docs/voice/pricing-api/voicecountry-resource
 - **Confiança:** media · **Confirma:** CPaaS e CFO
-- **Não resolve:** - A tarifa publicada pode variar por destino, tipo de número, moeda da conta, impostos e recursos adicionais; não usei um valor público como tarifa do produto. - **Revisar com fornecedor:** disponibilidade e preço contratual para rotas colombianas, moeda de faturamento e termos de integração. - **Revisar com CFO/CCO e asesor/contador:** aprovação de tarifa, eventual repasse ao PH e tratamento documental/contábil. **Até essa revisão, cobrança ao PH permanece desabilitada.**
+- **Não resolve:** Não autoriza produção, não define tarifa contratual nem faturamento. Tarifa pública varia por destino, tipo de número, moeda da conta e impostos; revisar com fornecedor (rotas colombianas, moeda, termos) e com CFO/CCO e asesor/contador (tarifa, repasse ao PH, tratamento contábil). Até essa revisão, cobrança ao PH permanece desabilitada.
 
 ### D-4 — ley1581-retencion-auditoria
 
@@ -258,10 +259,10 @@ Total: 121. Arquivo completo: [decisoes-ceo-2026-12-11-pendentes.tsv](decisoes-c
 
 ### D-5 — ley-1581-retencion-auditoria
 
-- **Decisão:** Aplicar provisoriamente FIN: 10 anos; LEG: vigência do contrato + 10 anos; SST: 20 anos após fim do vínculo, apenas para registros listados e quando a copropiedad for empregadora; GOV: atas e registro de proprietários/residentes permanentes.
+- **Decisão:** Proposta inativa, sem efeito até validação do asesor. Hipóteses para análise (FIN: 10 anos; LEG: vigência do contrato + 10 anos; SST: 20 anos após fim do vínculo, só para registros listados e se a copropiedad for empregadora; GOV: atas e registro de proprietários/residentes permanentes) não viram prazo configurado nem guarda permanente; nenhuma categoria recebe retenção adicional e a purga permanece desligada.
 - **Evidência:** docs/programa/resolucoes-juridicas-retencao-2026-12-10.md:31-40
 - **Confiança:** media · **Confirma:** asesor
-- **Não resolve:** Confirmar aplicabilidade legal por categoria, especialmente analogia de FIN e escopo SST; não habilitar purga sem revisão.
+- **Não resolve:** Não é regra de retenção aplicável; pendente confirmar aplicabilidade legal por categoria, especialmente analogia de FIN e escopo SST.
 
 ### D-6 — ley-1581-retencion-auditoria
 
@@ -272,9 +273,10 @@ Total: 121. Arquivo completo: [decisoes-ceo-2026-12-11-pendentes.tsv](decisoes-c
 
 ### D-8 — papeis-rbac
 
-- **Decisão:** 
-- **Evidência:** 
+- **Decisão:** Reconhecer `legal_external` em `apps/api/src/auth/roles.ts`, desabilitado por padrão (`legal_external_enabled=false` por tenant) e sem acesso implícito a documentos ou expedientes; habilitação exige usuário convidado, escopo explícito de expedientes e auditoria, com confirmação formal da copropiedad ou administradora. Sem fluxo de escopo implementado, negar tudo além de autenticação básica. No M22: leitura/comentário apenas nos expedientes atribuídos.
+- **Evidência:** docs/specs/modulos/M16-documentos-contratos.md:42,311,334; docs/specs/modulos/M22-gestion-juridica.md:55,64,237; http://secretariasenado.gov.co/senado/basedoc/ley_0675_2001_pr001.html
 - **Confiança:** media · **Confirma:** copropiedade ou administradora
+- **Não resolve:** Não é parecer jurídico; falta confirmar com o asesor a evidência aceitável de delegação e o escopo; M22 D-6 segue pendente de CEO.
 
 ## M18
 
@@ -401,8 +403,8 @@ Total: 121. Arquivo completo: [decisoes-ceo-2026-12-11-pendentes.tsv](decisoes-c
 
 ### D-4 — marketplace-comercial
 
-- **Decisão:** Exibir o rótulo «Patrocinado» de forma obrigatória, visível e idêntica em todas as superfícies de patrocínio; não publicar sem o rótulo. Reabrir o texto somente após validação do asesor sobre publicidade/SIC.
-- **Evidência:** docs/programa/debates/debate-cco.md:337
+- **Decisão:** O texto e o formato do rótulo de patrocínio não são fixados aqui: seguem a decisão canônica M28 D-3 (decidida), G-ADS e DPT-16, fonte única; nenhum gate é liberado por este registro e nenhum patrocínio é publicado antes do fechamento desses gates. Reabrir após validação do asesor sobre publicidade/SIC.
+- **Evidência:** docs/programa/decisoes-ceo-2026-12-10.tsv:340; docs/programa/matriz-plano-debate-aprovacao.md:69
 - **Confiança:** media · **Confirma:** asesor
 - **Não resolve:** rótulo jurídico validado
 
@@ -445,8 +447,8 @@ Total: 121. Arquivo completo: [decisoes-ceo-2026-12-11-pendentes.tsv](decisoes-c
 
 ### D-9 — producto-alcance-ux
 
-- **Decisão:** Usar “Contenido patrocinado” como rótulo único de conteúdo pago em todos os módulos; não veicular patrocínio sem identificação visível.
-- **Evidência:** docs/specs/modulos/M29-ads.md:326
+- **Decisão:** O texto e o formato do rótulo de patrocínio não são fixados aqui: seguem a decisão canônica M28 D-3 (decidida), G-ADS e DPT-16, fonte única; nenhum gate é liberado por este registro e nenhum patrocínio é publicado antes do fechamento desses gates. Nenhum rótulo próprio do M29 é adotado.
+- **Evidência:** docs/programa/decisoes-ceo-2026-12-10.tsv:340; docs/specs/modulos/M29-ads.md:326
 - **Confiança:** media · **Confirma:** asesor
 - **Não resolve:** Suficiência jurídica do rótulo publicitário.
 
@@ -461,8 +463,8 @@ Total: 121. Arquivo completo: [decisoes-ceo-2026-12-11-pendentes.tsv](decisoes-c
 
 ### D-5 — marketplace-comercial
 
-- **Decisão:** Exibir «Patrocinado» sempre que houver patrocínio; bloquear «Beneficio al conjunto» até validação do asesor e cumprimento do G-LEGAL-MKT. Reabrir após parecer sobre copy de cupom.
-- **Evidência:** docs/specs/modulos/M30-parceiros.md:68
+- **Decisão:** O texto e o formato do rótulo de patrocínio não são fixados aqui: seguem a decisão canônica M28 D-3 (decidida), G-ADS e DPT-16, fonte única; nenhum gate é liberado por este registro e nenhum patrocínio é publicado antes do fechamento desses gates. Bloquear «Beneficio al conjunto» até validação do asesor e cumprimento do G-LEGAL-MKT; reabrir após parecer sobre copy de cupom.
+- **Evidência:** docs/programa/decisoes-ceo-2026-12-10.tsv:340; docs/specs/modulos/M30-parceiros.md:68
 - **Confiança:** alta · **Confirma:** asesor
 - **Não resolve:** copy validado
 
@@ -750,10 +752,10 @@ Total: 121. Arquivo completo: [decisoes-ceo-2026-12-11-pendentes.tsv](decisoes-c
 
 ### D-13 — dinero-fiscal-dian
 
-- **Decisão:** Não emitir nem causar fiscalmente a venda no M49; manter a factura da venda sob responsabilidade da operadora e transmitir somente os dados confirmados a M13, sem automação fiscal enquanto G-FISC estiver aberto. Reabrir após validação do CFO e revisor fiscal no gate.
+- **Decisão:** (a) Exclusão de emissão, decidida provisoriamente: M49 não emite factura nem causa fiscalmente a venda e transmite a M13 somente os dados confirmados, sem automação fiscal enquanto G-FISC estiver aberto. (b) Atribuição do emissor à operadora: NÃO decidida; segue pendente de CFO e revisor fiscal (M49-concesiones-autoservicio.md:239), e nada neste registro atribui à operadora a obrigação de emitir.
 - **Evidência:** docs/specs/modulos/M49-concesiones-autoservicio.md:28,86,239
 - **Confiança:** alta · **Confirma:** CFO e revisor fiscal
-- **Não resolve:** Obrigação de factura eletrónica e causação tributária aplicável
+- **Não resolve:** Pendente: quem emite a factura eletrónica da venda (operadora ou outro), obrigação de factura eletrónica e causação tributária aplicável.
 
 ### D-2 — dinero-fiscal-dian
 
@@ -794,10 +796,10 @@ Total: 121. Arquivo completo: [decisoes-ceo-2026-12-11-pendentes.tsv](decisoes-c
 
 ### D-M50-1 — legal-asamblea-firma
 
-- **Decisão:** Contrato que cede direito sobre bem comum ou explora economicamente o bem exige autorização da asamblea e autorização no reglamento; contrato ordinário dentro do orçamento aprovado fica com o administrador, nos limites do reglamento; acima deles, com o consejo.
+- **Decisão:** Proposta inativa, sem efeito em código, copy ou fluxo de aprovação até validação do asesor. Hipótese de trabalho: contrato que cede direito sobre bem comum ou explora economicamente o bem exigiria asamblea e autorização no reglamento; contrato ordinário dentro do orçamento aprovado ficaria com o administrador, nos limites do reglamento; acima deles, com o consejo. Não há regra legal geral de alçada por valor.
 - **Evidência:** docs/programa/resolucoes-juridicas-retencao-2026-12-10.md:67-72
 - **Confiança:** media · **Confirma:** asesor
-- **Não resolve:** Não é parecer jurídico; confirmar alçada aplicável, redação do reglamento e requisitos de contrato/licenças.
+- **Não resolve:** Não é regra de alçada aplicável nem parecer jurídico; a fonte proíbe levar a hipótese a código/copy sem validação. Pendente: alçada aplicável, redação do reglamento e requisitos de contrato/licenças.
 
 ## M51
 
@@ -824,9 +826,10 @@ Total: 121. Arquivo completo: [decisoes-ceo-2026-12-11-pendentes.tsv](decisoes-c
 
 ### D-8 — marketplace-comercial
 
-- **Decisão:** 
-- **Evidência:** 
+- **Decisão:** Manter desativadas as listagens públicas de espaços para terceiros (`MARKETPLACE_PUBLIC_LISTINGS_ENABLED=false` como padrão global; ativação exige flag explícita por tenant e aprovação documentada do escopo). Sem rota pública nem exposição de dados de espaços com a flag desligada; a flag não contorna outros gates. Inventário e gestão interna de espaços não são afetados.
+- **Evidência:** docs/specs/modulos/M51-locacion-espacios-ociosos.md:44-46; docs/programa/gates/decisoes-autonomas.md:20-23,48-53
 - **Confiança:** media · **Confirma:** dono de G-MARKETPLACE
+- **Não resolve:** G-MARKETPLACE segue aberto; não resolve autorização para locar bens comuns, assembleia ou conselho, contratos, tributos nem proteção de dados.
 
 ## M52
 
@@ -839,10 +842,10 @@ Total: 121. Arquivo completo: [decisoes-ceo-2026-12-11-pendentes.tsv](decisoes-c
 
 ### D-26 — ley-1581-retencion-auditoria
 
-- **Decisão:** Manter localização do residente desativada por padrão; se habilitada após validações aplicáveis, limitar finalidade, granularidade, acesso e retenção configurável, sem prazo legal presumido; reabrir após orientação do asesor sobre consentimento e G-DPA-GEO-RES.
-- **Evidência:** docs/specs/modulos/M52-equipo-operativo.md:607
-- **Confiança:** media · **Confirma:** asesor
-- **Não resolve:** Não valida consentimento, base legal ou prazo de retenção de localização.
+- **Decisão:** Manter localização do residente desativada e fora do M52, em linha com a decisão canônica M52 D-36 (decidida): biometria, geolocalização e reconhecimento facial de colaborador e no pânico ficam fora de M52. Este registro não prevê habilitação; qualquer revisão desse escopo depende de decisão explícita do CEO, precedida de orientação do asesor sobre consentimento e G-DPA-GEO-RES.
+- **Evidência:** docs/programa/decisoes-ceo-2026-12-10.tsv:315; docs/specs/modulos/M52-equipo-operativo.md:607
+- **Confiança:** media · **Confirma:** CEO (revisão de escopo) e asesor
+- **Não resolve:** Não reabre o escopo decidido em M52 D-36; não valida consentimento, base legal ou prazo de retenção de localização.
 
 ### D-29 — ley-1581-retencion-auditoria
 
