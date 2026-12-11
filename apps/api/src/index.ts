@@ -5,11 +5,9 @@ import { assertVendorSealKeyring } from "./modules/procurement/vendor-bid-seal-k
 import { closePool, db } from "./db/client.ts";
 import { assertApiDatabaseRole } from "./db/role-guard.ts";
 import { createShutdown, installShutdownHandlers } from "./shutdown.ts";
-import { logInfo } from "./observability/logger.ts";
+import { logError, logInfo } from "./observability/logger.ts";
 import { installProcessErrorHandlers } from "./observability/process-errors.ts";
 
-// Registered before anything can fail at boot, so every fatal fault leaves a structured line. The drain is wired
-// below, once the shutdown sequence exists; until then a fault exits at once.
 let faultDrain: (() => Promise<unknown>) | undefined;
 installProcessErrorHandlers(process, (code) => process.exit(code), () => faultDrain?.() ?? Promise.resolve());
 
@@ -35,12 +33,16 @@ app.listen({ port, hostname: "0.0.0.0" });
 const shutdownDeps = {
   stopServer: () => app.stop(),
   closePool,
-  log: (message: string) => logInfo("shutdown", { detail: message }),
+  log: (event: string, fields?: Record<string, unknown>) =>
+    event.endsWith("_failed") || event.endsWith("_timeout")
+      ? logError(event, fields)
+      : logInfo(event, fields),
   timeoutMs: shutdownTimeoutMs,
 };
 
-installShutdownHandlers(createShutdown({ ...shutdownDeps, exit: (code) => process.exit(code) }), process);
-// An unhandled rejection drains the same way, but the exit code is decided by the fault handler (always 1).
-faultDrain = () => createShutdown({ ...shutdownDeps, exit: () => {} })("unhandledRejection");
+const shutdown = createShutdown({ ...shutdownDeps, exit: (code) => process.exit(code) });
+installShutdownHandlers(shutdown, process);
+// Fatal faults share the signal shutdown run, but force its result to remain non-zero.
+faultDrain = () => shutdown("unhandledRejection", true);
 
 logInfo("api_listening", { port });

@@ -19,7 +19,7 @@ const STACK_LINES = 8;
 export function errorDetailEnabled(env: Record<string, string | undefined> = process.env): boolean {
   if (env.LOG_ERROR_DETAIL === "1") return true;
   if (env.LOG_ERROR_DETAIL === "0") return false;
-  return env.NODE_ENV !== "production";
+  return (env.APP_ENV ?? env.NODE_ENV) !== "production";
 }
 
 /** Reduces any thrown value to loggable fields. Never includes the raw error object. */

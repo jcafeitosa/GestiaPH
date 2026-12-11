@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { errorDetailEnabled, errorFields, logLine } from "./logger.ts";
+import { errorDetailEnabled, errorFields, logError, logLine } from "./logger.ts";
 import { installProcessErrorHandlers } from "./process-errors.ts";
 
 describe("logLine", () => {
@@ -53,7 +53,29 @@ describe("errorFields", () => {
     expect(errorFields("bad ana@example.com", true)).toEqual({ error_name: "NonError", error_message: "bad [REDACTED]" });
     expect(errorFields("bad ana@example.com", false)).toEqual({ error_name: "NonError" });
   });
+  test("APP_ENV=production redacts error text in emitted JSON without NODE_ENV", () => {
+    const oldAppEnv = process.env.APP_ENV;
+    const oldNodeEnv = process.env.NODE_ENV;
+    process.env.APP_ENV = "production";
+    delete process.env.NODE_ENV;
+    const lines: string[] = [];
+    const original = console.error;
+    console.error = (line: string) => void lines.push(line);
+    try {
+      logError("shutdown_failed", {}, new Error("private driver detail"));
+    } finally {
+      console.error = original;
+      if (oldAppEnv === undefined) delete process.env.APP_ENV;
+      else process.env.APP_ENV = oldAppEnv;
+      if (oldNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = oldNodeEnv;
+    }
+    const line = lines.at(0) ?? "";
+    expect(JSON.parse(line).error_message).toBeUndefined();
+    expect(line).not.toContain("private driver detail");
+  });
 });
+
 
 describe("installProcessErrorHandlers", () => {
   function fake() {
@@ -124,5 +146,18 @@ describe("installProcessErrorHandlers", () => {
       await Bun.sleep(10);
     });
     expect(events).toEqual(["exit:1"]);
+  });
+  test("fatal logging serialization failure still exits 1", () => {
+    const { handlers, proc } = fake();
+    const exits: number[] = [];
+    installProcessErrorHandlers(proc, (code) => exits.push(code));
+    const original = console.error;
+    console.error = () => { throw new Error("logger unavailable"); };
+    try {
+      handlers.get("uncaughtException")!(new Error("fatal"));
+    } finally {
+      console.error = original;
+    }
+    expect(exits).toEqual([1]);
   });
 });

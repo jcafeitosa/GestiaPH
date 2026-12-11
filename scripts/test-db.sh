@@ -1,44 +1,49 @@
 #!/usr/bin/env bash
-# Runs the API test suite against a dedicated `gestiaph_test` database in the compose Postgres (OrbStack/Docker).
-# bun test never reads DATABASE_URL (see apps/api/src/db/client.ts), so the development database is never touched.
-# Usage: scripts/test-db.sh [bun test args...]   e.g. scripts/test-db.sh src/modules/procurement
+# Runs API tests against a disposable Compose Postgres cluster and the dedicated `gestiaph_test` database.
+# The disposable cluster gets its own test relay role; no shared cluster role is modified.
+# Usage: scripts/test-db.sh [bun test args...]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# Fixed project name: a git worktree has another directory name, and compose would start a second stack instead of
-# reusing the running one.
-export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-gestiaph}"
-
-# Read only the keys we need from .env; never echo them.
-# A git worktree has no .env of its own: fall back to the main checkout's.
 ENV_FILE=.env
-[ -f "$ENV_FILE" ] || ENV_FILE="$(git rev-parse --git-common-dir)/../.env"
+if [ ! -f "$ENV_FILE" ]; then
+  COMMON_DIR="$(git rev-parse --git-common-dir)"
+  ENV_FILE="$(cd "$COMMON_DIR/.." && pwd)/.env"
+fi
+[ -f "$ENV_FILE" ] || { echo "Compose env file not found (.env)" >&2; exit 1; }
+
 envval() { grep -E "^$1=" "$ENV_FILE" 2>/dev/null | head -1 | cut -d= -f2- || true; }
 OWNER_PW="${POSTGRES_OWNER_PASSWORD:-$(envval POSTGRES_OWNER_PASSWORD)}"
 SUPER="${POSTGRES_USER:-$(envval POSTGRES_USER)}"; SUPER="${SUPER:-gestiaph}"
 DEVDB="${POSTGRES_DB:-$(envval POSTGRES_DB)}"; DEVDB="${DEVDB:-gestiaph}"
 [ -n "$OWNER_PW" ] || { echo "POSTGRES_OWNER_PASSWORD is not set (.env or environment)" >&2; exit 1; }
 
-# Talk to the running container directly (compose interpolation needs the main checkout's .env, which a worktree lacks).
-DB_CONTAINER="${TEST_DB_CONTAINER:-gestiaph-db-1}"
-if ! docker ps --format '{{.Names}}' | grep -qx "$DB_CONTAINER"; then docker compose up -d --wait db >&2; fi
+free_port() {
+  bun -e 'import { createServer } from "node:net"; const server = createServer(); server.listen(0, "127.0.0.1", () => { console.log(server.address().port); server.close(); });'
+}
+
+PROJECT_DIR="$PWD"
+export COMPOSE_PROJECT_NAME="gestiaph-test-$$"
+export POSTGRES_PORT="${TEST_POSTGRES_PORT:-$(free_port)}"
+RELAY_PW="$(openssl rand -hex 24)"
+export POSTGRES_RELAY_PASSWORD="$RELAY_PW"
+compose=(docker compose --env-file "$ENV_FILE" --project-name "$COMPOSE_PROJECT_NAME")
+cleanup() { cd "$PROJECT_DIR"; "${compose[@]}" down -v --remove-orphans >&2; }
+trap cleanup EXIT
+
+"${compose[@]}" up -d --wait db >&2
+DB_CONTAINER="$("${compose[@]}" ps -q db)"
+[ -n "$DB_CONTAINER" ] || { echo "Compose did not resolve the disposable db container" >&2; exit 1; }
 dbpsql() { docker exec -i "$DB_CONTAINER" psql "$@"; }
 exists=$(dbpsql -U "$SUPER" -d "$DEVDB" -tAc "SELECT 1 FROM pg_database WHERE datname='gestiaph_test'")
 if [ "$exists" != "1" ]; then
   dbpsql -U "$SUPER" -d "$DEVDB" -c 'CREATE DATABASE gestiaph_test OWNER gestiaph_owner' >&2
 fi
 
-# The relay role (read-only on the pending list) cannot log in until it has a password. If .env defines
-# POSTGRES_RELAY_PASSWORD the dev stack owns it and we use it as is; otherwise a throwaway one is set per run
-# (the role is unused by the dev stack in that case).
-RELAY_PW="${POSTGRES_RELAY_PASSWORD:-$(envval POSTGRES_RELAY_PASSWORD)}"
-if [ -z "$RELAY_PW" ]; then
-  RELAY_PW="$(openssl rand -hex 24)"
-  printf "ALTER ROLE gestiaph_relay LOGIN PASSWORD '%s';\n" "$RELAY_PW" | dbpsql -U "$SUPER" -d "$DEVDB" -v ON_ERROR_STOP=1 >/dev/null
-fi
-
-URL="postgres://gestiaph_owner:${OWNER_PW}@127.0.0.1:5432/gestiaph_test"
+URL_BASE="postgres://127.0.0.1:${POSTGRES_PORT}/gestiaph_test"
+export URL_BASE OWNER_PW RELAY_PW
+URL="$(bun -e 'const url = new URL(process.env.URL_BASE!); url.username = "gestiaph_owner"; url.password = process.env.OWNER_PW!; console.log(url.toString())')"
+RELAY_URL="$(bun -e 'const url = new URL(process.env.URL_BASE!); url.username = "gestiaph_relay"; url.password = process.env.RELAY_PW!; console.log(url.toString())')"
 cd apps/api
 MIGRATE_DATABASE_URL="$URL" bun run db:migrate
-DATABASE_URL="$URL" TEST_DATABASE_URL="$URL" \
-  TEST_RELAY_DATABASE_URL="postgres://gestiaph_relay:${RELAY_PW}@127.0.0.1:5432/gestiaph_test" bun test "$@"
+DATABASE_URL="$URL" TEST_DATABASE_URL="$URL" TEST_RELAY_DATABASE_URL="$RELAY_URL" bun test "$@"
