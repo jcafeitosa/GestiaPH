@@ -85,15 +85,15 @@ describe("decision support: gate and registry (no database)", () => {
     const ctx: TenantContext = { userId: "u", managementCompanyId: crypto.randomUUID(), copropertyId: crypto.randomUUID(), roles: [Role.ADMIN_PH] };
     expect(await runDecisionSupport(ctx, { subjectId: SUBJECT, features: { mail: "ana@correo.co" } })).toEqual({
       status: "ai_unavailable",
-      reason: "featuresNotMinimized",
+      reason: "features_not_minimized",
     });
     expect(await runDecisionSupport(ctx, { subjectId: SUBJECT, features: FEATURES, timeoutMs: DECISION_TIMEOUT_MAX_MS + 1 })).toEqual({
       status: "ai_unavailable",
-      reason: "invalidTimeout",
+      reason: "invalid_timeout",
     });
     expect(await runDecisionSupport(ctx, { subjectId: "12345678", features: FEATURES })).toEqual({
       status: "ai_unavailable",
-      reason: "invalidSubjectId",
+      reason: "invalid_subject_id",
     });
     expect(fake.requests).toHaveLength(0);
   });
@@ -142,7 +142,7 @@ describe.skipIf(!enabledDb)("decision support (Postgres): budget, ledger, timeou
     const ctx = await tenant("missing", "missing");
     gateOn();
     const fake = inject([{ text: VALID_REPLY }]);
-    expect(await runDecisionSupport(ctx, { subjectId: SUBJECT, features: FEATURES })).toEqual({ status: "ai_unavailable", reason: "aiDisabled" });
+    expect(await runDecisionSupport(ctx, { subjectId: SUBJECT, features: FEATURES })).toEqual({ status: "ai_unavailable", reason: "ai_disabled" });
     expect(fake.requests).toHaveLength(0);
     expect(await rowsOf(ctx)).toHaveLength(0);
   });
@@ -151,7 +151,7 @@ describe.skipIf(!enabledDb)("decision support (Postgres): budget, ledger, timeou
     const ctx = await tenant(1_000_000, null);
     gateOn();
     const fake = inject([{ text: VALID_REPLY }]);
-    expect(await runDecisionSupport(ctx, { subjectId: SUBJECT, features: FEATURES })).toEqual({ status: "ai_unavailable", reason: "aiDisabled" });
+    expect(await runDecisionSupport(ctx, { subjectId: SUBJECT, features: FEATURES })).toEqual({ status: "ai_unavailable", reason: "ai_disabled" });
     expect(fake.requests).toHaveLength(0);
   });
 
@@ -161,7 +161,7 @@ describe.skipIf(!enabledDb)("decision support (Postgres): budget, ledger, timeou
     const fake = inject([{ text: VALID_REPLY }]);
     expect(await runDecisionSupport(ctx, { subjectId: SUBJECT, features: FEATURES })).toEqual({
       status: "ai_unavailable",
-      reason: "budgetExhausted",
+      reason: "budget_exhausted",
     });
     expect(fake.requests).toHaveLength(0);
   });
@@ -208,7 +208,7 @@ describe.skipIf(!enabledDb)("decision support (Postgres): budget, ledger, timeou
     inject([{ text: '{"score": 0.9, "severity": "high", "reasons": [], "extra": true}', promptTokens: 30, completionTokens: 10 }]);
     expect(await runDecisionSupport(ctx, { subjectId: SUBJECT, features: FEATURES })).toEqual({
       status: "ai_unavailable",
-      reason: "invalidOutput",
+      reason: "invalid_output",
     });
     const rows = await rowsOf(ctx);
     expect(rows).toHaveLength(1);
@@ -227,7 +227,7 @@ describe.skipIf(!enabledDb)("decision support (Postgres): budget, ledger, timeou
     ]);
     expect(await runDecisionSupport(ctx, { subjectId: SUBJECT, features: FEATURES })).toEqual({
       status: "ai_unavailable",
-      reason: "invalidOutput",
+      reason: "invalid_output",
     });
     expect(await rowsOf(ctx)).toEqual([expect.objectContaining({ purpose: FRAUD_RISK_PURPOSE, status: "failed" })]);
   });
@@ -286,7 +286,7 @@ describe.skipIf(!enabledDb)("decision support (Postgres): budget, ledger, timeou
     expect((await runDecisionSupport(ctx, { subjectId: SUBJECT, features: FEATURES })).status).toBe("ok");
     expect(await runDecisionSupport(ctx, { subjectId: SUBJECT, features: FEATURES })).toEqual({
       status: "ai_unavailable",
-      reason: "budgetExhausted",
+      reason: "budget_exhausted",
     });
     // The general ask budget (limit 100) does not see the 120 fraud tokens: the ask endpoint still runs.
     expect(await aiUsage(ctx, now)).toMatchObject({ tokens_used_today: 0, runs_today: 0, daily_token_limit: 100 });
@@ -308,7 +308,7 @@ describe.skipIf(!enabledDb)("decision support (Postgres): budget, ledger, timeou
     const fake = inject([{ text: VALID_REPLY }]);
     expect(await runDecisionSupport(ctx, { subjectId: SUBJECT, features: { note: "x".repeat(41) } })).toEqual({
       status: "ai_unavailable",
-      reason: "featuresNotMinimized",
+      reason: "features_not_minimized",
     });
     expect(fake.requests).toHaveLength(0);
     expect(await rowsOf(ctx)).toHaveLength(0);
@@ -340,7 +340,7 @@ describe.skipIf(!enabledDb)("decision support (Postgres): budget, ledger, timeou
     expect((await runDecisionSupport(a, { subjectId: SUBJECT, features: FEATURES })).status).toBe("ok");
     expect(await rowsOf(b)).toEqual([]);
     const fakeB = inject([{ text: VALID_REPLY }]);
-    expect(await runDecisionSupport(b, { subjectId: SUBJECT, features: FEATURES })).toEqual({ status: "ai_unavailable", reason: "aiDisabled" });
+    expect(await runDecisionSupport(b, { subjectId: SUBJECT, features: FEATURES })).toEqual({ status: "ai_unavailable", reason: "ai_disabled" });
     expect(fakeB.requests).toHaveLength(0);
   });
 });

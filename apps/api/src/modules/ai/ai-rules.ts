@@ -43,7 +43,7 @@ export const DEFAULT_MODEL_BY_PURPOSE: Record<AiPurpose, LlmModelId> = {
 // Budget guard (spec M19 ADR-013 quota, T-12). Fail closed.
 // ---------------------------------------------------------------------------------------------------------------------
 
-export type BudgetDecision = { ok: true } | { ok: false; error: "aiDisabled" | "budgetExhausted" };
+export type BudgetDecision = { ok: true } | { ok: false; error: "ai_disabled" | "budget_exhausted" };
 
 /**
  * `dailyTokenLimit` is the ai_budget value for the tenant: null or undefined when the row is missing or the limit is
@@ -52,9 +52,9 @@ export type BudgetDecision = { ok: true } | { ok: false; error: "aiDisabled" | "
  */
 export function budgetDecision(dailyTokenLimit: number | null | undefined, tokensUsedToday: number): BudgetDecision {
   if (dailyTokenLimit === null || dailyTokenLimit === undefined || !Number.isInteger(dailyTokenLimit) || dailyTokenLimit < 0) {
-    return { ok: false, error: "aiDisabled" };
+    return { ok: false, error: "ai_disabled" };
   }
-  if (tokensUsedToday >= dailyTokenLimit) return { ok: false, error: "budgetExhausted" };
+  if (tokensUsedToday >= dailyTokenLimit) return { ok: false, error: "budget_exhausted" };
   return { ok: true };
 }
 
@@ -166,17 +166,17 @@ export function resultStatusFor(purpose: AiPurpose): AskResultStatus {
 // ---------------------------------------------------------------------------------------------------------------------
 
 export type AskInput = { purpose: AskPurpose; question: string };
-export type AskInputError = "invalidBody" | "invalidPurpose" | "invalidQuestion";
+export type AskInputError = "invalid_body" | "invalid_purpose" | "invalid_question";
 
 export function validateAskInput(body: unknown): { ok: true; value: AskInput } | { ok: false; error: AskInputError } {
-  if (typeof body !== "object" || body === null || Array.isArray(body)) return { ok: false, error: "invalidBody" };
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return { ok: false, error: "invalid_body" };
   const raw = body as Record<string, unknown>;
   const purpose = raw.purpose === undefined ? "reply" : raw.purpose;
   if (typeof purpose !== "string" || !(ASK_PURPOSES as readonly string[]).includes(purpose)) {
-    return { ok: false, error: "invalidPurpose" };
+    return { ok: false, error: "invalid_purpose" };
   }
-  if (typeof raw.question !== "string") return { ok: false, error: "invalidQuestion" };
+  if (typeof raw.question !== "string") return { ok: false, error: "invalid_question" };
   const question = raw.question.trim();
-  if (question.length === 0 || question.length > MAX_QUESTION_LENGTH) return { ok: false, error: "invalidQuestion" };
+  if (question.length === 0 || question.length > MAX_QUESTION_LENGTH) return { ok: false, error: "invalid_question" };
   return { ok: true, value: { purpose: purpose as AskPurpose, question } };
 }

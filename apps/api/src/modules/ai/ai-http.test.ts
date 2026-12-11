@@ -73,19 +73,19 @@ describe("M19 HTTP: role gates run before any query (no database)", () => {
     configureLlmProvider(null);
     const badJson = await call("POST", "/v1/ai/ask", DEV_USER_ALPHA, "{not json");
     expect(badJson.status).toBe(400);
-    expect(await badJson.json()).toMatchObject({ error: "invalidBody" });
+    expect(await badJson.json()).toMatchObject({ error: "invalid_body" });
     const badPurpose = await ask(DEV_USER_ALPHA, "hola", "sell");
     expect(badPurpose.status).toBe(400);
-    expect(await badPurpose.json()).toMatchObject({ error: "invalidPurpose" });
+    expect(await badPurpose.json()).toMatchObject({ error: "invalid_purpose" });
     const empty = await ask(DEV_USER_ALPHA, "   ");
-    expect(await empty.json()).toMatchObject({ error: "invalidQuestion" });
+    expect(await empty.json()).toMatchObject({ error: "invalid_question" });
   });
 
   test("production with no configured provider answers 503 aiNotConfigured", async () => {
     configureLlmProvider(null);
     const res = await ask(DEV_USER_ALPHA);
     expect(res.status).toBe(503);
-    expect(await res.json()).toMatchObject({ error: "aiNotConfigured" });
+    expect(await res.json()).toMatchObject({ error: "ai_not_configured" });
   });
 });
 
@@ -152,7 +152,7 @@ describe.skipIf(!enabled)("M19 HTTP with the fake provider (Postgres)", () => {
     const fake = inject([{ text: "no" }]);
     const res = await ask(DEV_USER_ALPHA);
     expect(res.status).toBe(429);
-    expect(await res.json()).toMatchObject({ error: "budgetExhausted" });
+    expect(await res.json()).toMatchObject({ error: "budget_exhausted" });
     expect(fake.requests).toHaveLength(0);
   });
 
@@ -161,7 +161,7 @@ describe.skipIf(!enabled)("M19 HTTP with the fake provider (Postgres)", () => {
     const fake = inject([{ text: "no" }]);
     const res = await ask(DEV_USER_ALPHA);
     expect(res.status).toBe(403);
-    expect(await res.json()).toMatchObject({ error: "aiDisabled" });
+    expect(await res.json()).toMatchObject({ error: "ai_disabled" });
     expect(fake.requests).toHaveLength(0);
   });
 
@@ -170,7 +170,7 @@ describe.skipIf(!enabled)("M19 HTTP with the fake provider (Postgres)", () => {
     inject([{ error: "upstream down" }]);
     const res = await ask(DEV_USER_ALPHA);
     expect(res.status).toBe(503);
-    expect(await res.json()).toMatchObject({ error: "aiProviderUnavailable" });
+    expect(await res.json()).toMatchObject({ error: "ai_provider_unavailable" });
   });
 
   test("admin reads usage metadata for the own coproperty; tenant B's admin sees its own empty budget", async () => {

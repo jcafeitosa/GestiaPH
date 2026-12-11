@@ -41,7 +41,7 @@ describe.skipIf(!enabled)("M19 AI PR 1 (Postgres)", () => {
   test("missing budget row refuses with aiDisabled and the provider is never called", async () => {
     const ctx = await tenant("missing");
     const fake = new FakeLlmProvider([{ text: "no debería verse" }]);
-    expect(await runAi(ctx, { purpose: "reply", question: "¿Hay piscina?" }, fake, now)).toEqual({ ok: false, error: "aiDisabled" });
+    expect(await runAi(ctx, { purpose: "reply", question: "¿Hay piscina?" }, fake, now)).toEqual({ ok: false, error: "ai_disabled" });
     expect(fake.requests).toHaveLength(0);
     expect(await rowsOf(ctx)).toHaveLength(0);
   });
@@ -49,7 +49,7 @@ describe.skipIf(!enabled)("M19 AI PR 1 (Postgres)", () => {
   test("NULL limit refuses with aiDisabled", async () => {
     const ctx = await tenant(null);
     const fake = new FakeLlmProvider([{ text: "no" }]);
-    expect(await runAi(ctx, { purpose: "reply", question: "hola" }, fake, now)).toEqual({ ok: false, error: "aiDisabled" });
+    expect(await runAi(ctx, { purpose: "reply", question: "hola" }, fake, now)).toEqual({ ok: false, error: "ai_disabled" });
     expect(fake.requests).toHaveLength(0);
   });
 
@@ -84,7 +84,7 @@ describe.skipIf(!enabled)("M19 AI PR 1 (Postgres)", () => {
     expect((await runAi(ctx, { purpose: "summarize", question: "resume el acta" }, fake, now)).ok).toBe(true);
     expect(await runAi(ctx, { purpose: "summarize", question: "otra vez" }, fake, now)).toEqual({
       ok: false,
-      error: "budgetExhausted",
+      error: "budget_exhausted",
     });
     expect(fake.requests).toHaveLength(1);
     expect(await rowsOf(ctx)).toHaveLength(1);
@@ -95,7 +95,7 @@ describe.skipIf(!enabled)("M19 AI PR 1 (Postgres)", () => {
     const fake = new FakeLlmProvider([{ error: "upstream 500" }]);
     expect(await runAi(ctx, { purpose: "classify", question: "clasifica esto" }, fake, now)).toEqual({
       ok: false,
-      error: "aiProviderUnavailable",
+      error: "ai_provider_unavailable",
     });
     const rows = await rowsOf(ctx);
     expect(rows).toHaveLength(1);
@@ -130,7 +130,7 @@ describe.skipIf(!enabled)("M19 AI PR 1 (Postgres)", () => {
     expect(await aiUsage(a, now)).toMatchObject({ budget_configured: true, daily_token_limit: 1000, tokens_used_today: 10, runs_today: 1 });
 
     const fakeB = new FakeLlmProvider([{ text: "b" }]);
-    expect(await runAi(b, { purpose: "reply", question: "hola" }, fakeB, now)).toEqual({ ok: false, error: "aiDisabled" });
+    expect(await runAi(b, { purpose: "reply", question: "hola" }, fakeB, now)).toEqual({ ok: false, error: "ai_disabled" });
     expect(fakeB.requests).toHaveLength(0);
 
     await expect(
@@ -190,7 +190,7 @@ describe.skipIf(!enabled)("M19 AI PR 1 (Postgres)", () => {
       runAi(ctx, { purpose: "summarize", question: "resumen dos" }, fake, now),
     ]);
     expect(outcomes.filter((o) => o.ok)).toHaveLength(1);
-    expect(outcomes.filter((o) => !o.ok)).toEqual([{ ok: false, error: "budgetExhausted" }]);
+    expect(outcomes.filter((o) => !o.ok)).toEqual([{ ok: false, error: "budget_exhausted" }]);
     expect(fake.requests).toHaveLength(1);
     expect(await rowsOf(ctx)).toHaveLength(1);
   });

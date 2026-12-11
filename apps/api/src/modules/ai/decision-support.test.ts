@@ -49,7 +49,7 @@ describe("parseDecisionSupportOutput: accepts exactly the schema", () => {
 });
 
 describe("parseDecisionSupportOutput: any deviation is invalidOutput, never a partial value", () => {
-  const invalid = (text: string) => expect(parseDecisionSupportOutput(text)).toEqual({ ok: false, error: "invalidOutput" });
+  const invalid = (text: string) => expect(parseDecisionSupportOutput(text)).toEqual({ ok: false, error: "invalid_output" });
 
   test("malformed or non-object JSON", () => {
     invalid("");
@@ -147,36 +147,36 @@ describe("validateDecisionSupportInput: opaque subject, minimal features, bounde
 
   test("subjectId must be a UUID (a document number or an e-mail is not an opaque id)", () => {
     for (const subjectId of ["", "12345678", "ana@correo.co", "not-a-uuid", 42]) {
-      expect(validateDecisionSupportInput({ ...valid, subjectId })).toEqual({ ok: false, error: "invalidSubjectId" });
+      expect(validateDecisionSupportInput({ ...valid, subjectId })).toEqual({ ok: false, error: "invalid_subject_id" });
     }
   });
 
   test("features must be a plain object of numbers and strings", () => {
-    expect(validateDecisionSupportInput({ subjectId: SUBJECT, features: [1, 2] })).toEqual({ ok: false, error: "invalidFeatures" });
-    expect(validateDecisionSupportInput({ subjectId: SUBJECT, features: { flag: true } })).toEqual({ ok: false, error: "invalidFeatures" });
+    expect(validateDecisionSupportInput({ subjectId: SUBJECT, features: [1, 2] })).toEqual({ ok: false, error: "invalid_features" });
+    expect(validateDecisionSupportInput({ subjectId: SUBJECT, features: { flag: true } })).toEqual({ ok: false, error: "invalid_features" });
     expect(validateDecisionSupportInput({ subjectId: SUBJECT, features: { nested: { a: 1 } } })).toEqual({
       ok: false,
-      error: "invalidFeatures",
+      error: "invalid_features",
     });
     expect(validateDecisionSupportInput({ subjectId: SUBJECT, features: { n: Number.NaN } })).toEqual({
       ok: false,
-      error: "invalidFeatures",
+      error: "invalid_features",
     });
     expect(validateDecisionSupportInput({ subjectId: SUBJECT, features: { n: Number.POSITIVE_INFINITY } })).toEqual({
       ok: false,
-      error: "invalidFeatures",
+      error: "invalid_features",
     });
   });
 
   test("more than 50 features is refused", () => {
     const features = Object.fromEntries(Array.from({ length: 51 }, (_, i) => [`f${i}`, i]));
-    expect(validateDecisionSupportInput({ subjectId: SUBJECT, features })).toEqual({ ok: false, error: "invalidFeatures" });
+    expect(validateDecisionSupportInput({ subjectId: SUBJECT, features })).toEqual({ ok: false, error: "invalid_features" });
   });
 
   test("a string feature longer than 40 characters is featuresNotMinimized; 40 is accepted", () => {
     expect(validateDecisionSupportInput({ subjectId: SUBJECT, features: { note: "x".repeat(41) } })).toEqual({
       ok: false,
-      error: "featuresNotMinimized",
+      error: "features_not_minimized",
     });
     expect(validateDecisionSupportInput({ subjectId: SUBJECT, features: { note: "x".repeat(40) } }).ok).toBe(true);
   });
@@ -185,7 +185,7 @@ describe("validateDecisionSupportInput: opaque subject, minimal features, bounde
     for (const note of ["ana.lopez@correo.co", "12345678", "1.020.304.050", "300 123 4567", "NIT 900.123.456-7"]) {
       expect(validateDecisionSupportInput({ subjectId: SUBJECT, features: { note } })).toEqual({
         ok: false,
-        error: "featuresNotMinimized",
+        error: "features_not_minimized",
       });
     }
   });
@@ -193,18 +193,18 @@ describe("validateDecisionSupportInput: opaque subject, minimal features, bounde
   test("a feature key that is too long or carries PII is featuresNotMinimized", () => {
     expect(validateDecisionSupportInput({ subjectId: SUBJECT, features: { ["k".repeat(41)]: 1 } })).toEqual({
       ok: false,
-      error: "featuresNotMinimized",
+      error: "features_not_minimized",
     });
     expect(validateDecisionSupportInput({ subjectId: SUBJECT, features: { "cc_12345678": 1 } })).toEqual({
       ok: false,
-      error: "featuresNotMinimized",
+      error: "features_not_minimized",
     });
   });
 
   test("a body that is not an object is invalidBody", () => {
-    expect(validateDecisionSupportInput(null)).toEqual({ ok: false, error: "invalidBody" });
-    expect(validateDecisionSupportInput("subject")).toEqual({ ok: false, error: "invalidBody" });
-    expect(validateDecisionSupportInput([valid])).toEqual({ ok: false, error: "invalidBody" });
+    expect(validateDecisionSupportInput(null)).toEqual({ ok: false, error: "invalid_body" });
+    expect(validateDecisionSupportInput("subject")).toEqual({ ok: false, error: "invalid_body" });
+    expect(validateDecisionSupportInput([valid])).toEqual({ ok: false, error: "invalid_body" });
   });
 });
 
@@ -212,12 +212,12 @@ describe("resolveDecisionTimeoutMs: default 8000, hard max 30000", () => {
   test("absent means the default; the hard max is inclusive; above it is refused", () => {
     expect(resolveDecisionTimeoutMs(undefined)).toEqual({ ok: true, value: 8000 });
     expect(resolveDecisionTimeoutMs(DECISION_TIMEOUT_MAX_MS)).toEqual({ ok: true, value: 30000 });
-    expect(resolveDecisionTimeoutMs(DECISION_TIMEOUT_MAX_MS + 1)).toEqual({ ok: false, error: "invalidTimeout" });
+    expect(resolveDecisionTimeoutMs(DECISION_TIMEOUT_MAX_MS + 1)).toEqual({ ok: false, error: "invalid_timeout" });
   });
 
   test("zero, negative, fractional and non-number values are refused", () => {
     for (const value of [0, -1, 1.5, "5000", null, Number.NaN]) {
-      expect(resolveDecisionTimeoutMs(value)).toEqual({ ok: false, error: "invalidTimeout" });
+      expect(resolveDecisionTimeoutMs(value)).toEqual({ ok: false, error: "invalid_timeout" });
     }
   });
 });

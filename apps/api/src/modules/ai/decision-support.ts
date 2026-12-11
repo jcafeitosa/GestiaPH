@@ -40,11 +40,11 @@ export type DecisionSupportRequest = {
 };
 
 export type DecisionInputError =
-  | "invalidBody"
-  | "invalidSubjectId"
-  | "invalidFeatures"
-  | "featuresNotMinimized"
-  | "invalidTimeout";
+  | "invalid_body"
+  | "invalid_subject_id"
+  | "invalid_features"
+  | "features_not_minimized"
+  | "invalid_timeout";
 
 export type DecisionInput = {
   subjectId: string;
@@ -74,10 +74,10 @@ function codePoints(text: string): number {
 }
 
 /** Resolves the timeout for a request: default when absent, refused when not an integer in 1..30000. */
-export function resolveDecisionTimeoutMs(value: unknown): { ok: true; value: number } | { ok: false; error: "invalidTimeout" } {
+export function resolveDecisionTimeoutMs(value: unknown): { ok: true; value: number } | { ok: false; error: "invalid_timeout" } {
   if (value === undefined) return { ok: true, value: DECISION_TIMEOUT_DEFAULT_MS };
   if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > DECISION_TIMEOUT_MAX_MS) {
-    return { ok: false, error: "invalidTimeout" };
+    return { ok: false, error: "invalid_timeout" };
   }
   return { ok: true, value };
 }
@@ -89,22 +89,22 @@ export function resolveDecisionTimeoutMs(value: unknown): { ok: true; value: num
 export function validateDecisionSupportInput(
   body: unknown,
 ): { ok: true; value: DecisionInput } | { ok: false; error: DecisionInputError } {
-  if (!isPlainObject(body)) return { ok: false, error: "invalidBody" };
+  if (!isPlainObject(body)) return { ok: false, error: "invalid_body" };
   const { subjectId, features, timeoutMs } = body;
-  if (typeof subjectId !== "string" || !UUID_RE.test(subjectId)) return { ok: false, error: "invalidSubjectId" };
-  if (!isPlainObject(features)) return { ok: false, error: "invalidFeatures" };
+  if (typeof subjectId !== "string" || !UUID_RE.test(subjectId)) return { ok: false, error: "invalid_subject_id" };
+  if (!isPlainObject(features)) return { ok: false, error: "invalid_features" };
   const entries = Object.entries(features);
-  if (entries.length > MAX_FEATURES) return { ok: false, error: "invalidFeatures" };
+  if (entries.length > MAX_FEATURES) return { ok: false, error: "invalid_features" };
 
   const clean: Record<string, DecisionFeatureValue> = {};
   for (const [key, value] of entries) {
-    if (codePoints(key) > MAX_FEATURE_STRING_LENGTH || !isMinimized(key)) return { ok: false, error: "featuresNotMinimized" };
+    if (codePoints(key) > MAX_FEATURE_STRING_LENGTH || !isMinimized(key)) return { ok: false, error: "features_not_minimized" };
     if (typeof value === "number") {
-      if (!Number.isFinite(value)) return { ok: false, error: "invalidFeatures" };
+      if (!Number.isFinite(value)) return { ok: false, error: "invalid_features" };
     } else if (typeof value === "string") {
-      if (codePoints(value) > MAX_FEATURE_STRING_LENGTH || !isMinimized(value)) return { ok: false, error: "featuresNotMinimized" };
+      if (codePoints(value) > MAX_FEATURE_STRING_LENGTH || !isMinimized(value)) return { ok: false, error: "features_not_minimized" };
     } else {
-      return { ok: false, error: "invalidFeatures" };
+      return { ok: false, error: "invalid_features" };
     }
     clean[key] = value;
   }
@@ -114,9 +114,9 @@ export function validateDecisionSupportInput(
   return { ok: true, value: { subjectId, features: clean, timeoutMs: timeout.value } };
 }
 
-export type DecisionParseResult = { ok: true; value: DecisionSupportOutput } | { ok: false; error: "invalidOutput" };
+export type DecisionParseResult = { ok: true; value: DecisionSupportOutput } | { ok: false; error: "invalid_output" };
 
-const INVALID_OUTPUT: DecisionParseResult = { ok: false, error: "invalidOutput" };
+const INVALID_OUTPUT: DecisionParseResult = { ok: false, error: "invalid_output" };
 
 /**
  * Parses the provider text against the decision schema. Fail closed: malformed JSON, extra or missing keys, a score

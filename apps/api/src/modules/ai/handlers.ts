@@ -6,13 +6,13 @@ import { AI_ASK_ROLES, AI_USAGE_ROLES, validateAskInput } from "./ai-rules.ts";
 import { AI_DRAFT_DISCLAIMER_ES_CO, aiUsage, runAi } from "./service.ts";
 
 const MESSAGES: Record<string, { status: number; message: string }> = {
-  invalidBody: { status: 400, message: "Cuerpo de la solicitud inválido." },
-  invalidPurpose: { status: 400, message: "Tipo de consulta no válido." },
-  invalidQuestion: { status: 400, message: "La pregunta es obligatoria y admite hasta 2000 caracteres." },
-  aiNotConfigured: { status: 503, message: "El asistente de IA no está disponible en este momento." },
-  aiDisabled: { status: 403, message: "El asistente de IA no está habilitado para esta copropiedad." },
-  budgetExhausted: { status: 429, message: "Se agotó el presupuesto diario de IA de esta copropiedad. Intenta mañana." },
-  aiProviderUnavailable: { status: 503, message: "El asistente de IA no respondió. Intenta de nuevo más tarde." },
+  invalid_body: { status: 400, message: "Cuerpo de la solicitud inválido." },
+  invalid_purpose: { status: 400, message: "Tipo de consulta no válido." },
+  invalid_question: { status: 400, message: "La pregunta es obligatoria y admite hasta 2000 caracteres." },
+  ai_not_configured: { status: 503, message: "El asistente de IA no está disponible en este momento." },
+  ai_disabled: { status: 403, message: "El asistente de IA no está habilitado para esta copropiedad." },
+  budget_exhausted: { status: 429, message: "Se agotó el presupuesto diario de IA de esta copropiedad. Intenta mañana." },
+  ai_provider_unavailable: { status: 503, message: "El asistente de IA no respondió. Intenta de nuevo más tarde." },
 };
 
 function fail(code: string): Response {
@@ -24,7 +24,7 @@ async function readJson(request: Request): Promise<unknown | Response> {
   try {
     return await request.json();
   } catch {
-    return fail("invalidBody");
+    return fail("invalid_body");
   }
 }
 
@@ -43,7 +43,7 @@ export async function handleAiAsk(request: Request): Promise<Response> {
   if (!parsed.ok) return fail(parsed.error);
   // PR 1 configures no real provider. Production answers here, before any budget is read or any text is minimized.
   const provider = resolveLlmProvider();
-  if (!provider) return fail("aiNotConfigured");
+  if (!provider) return fail("ai_not_configured");
   const outcome = await runAi(ctx, parsed.value, provider, new Date());
   if (!outcome.ok) return fail(outcome.error);
   const v = outcome.value;

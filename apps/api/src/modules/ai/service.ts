@@ -56,7 +56,7 @@ export type AiRunResult = {
   redactions: Record<PiiKind, number>;
 };
 
-export type AiRunError = "aiDisabled" | "budgetExhausted" | "aiProviderUnavailable";
+export type AiRunError = "ai_disabled" | "budget_exhausted" | "ai_provider_unavailable";
 export type AiRunOutcome = { ok: true; value: AiRunResult } | { ok: false; error: AiRunError };
 
 function sha256Hex(text: string): string {
@@ -108,7 +108,7 @@ export function runAi(ctx: TenantContext, input: AskInput, provider: LlmProvider
         completionTokens: 0,
         inputHash,
       });
-      return { ok: false, error: "aiProviderUnavailable" };
+      return { ok: false, error: "ai_provider_unavailable" };
     }
 
     const promptTokens = response.usage.promptTokens;
@@ -170,10 +170,10 @@ export function aiUsage(ctx: TenantContext, now: Date): Promise<AiUsageView> {
 export type DecisionUnavailableReason =
   | "gateClosed"
   | "noProvider"
-  | "aiDisabled"
-  | "budgetExhausted"
+  | "ai_disabled"
+  | "budget_exhausted"
   | "timeout"
-  | "invalidOutput"
+  | "invalid_output"
   | "providerUnavailable"
   | "serviceError"
   | DecisionInputError;

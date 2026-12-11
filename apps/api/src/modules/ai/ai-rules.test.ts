@@ -18,13 +18,13 @@ import {
 
 describe("budget guard: fail closed without a configured limit", () => {
   test("missing row (null) and NULL limit both refuse with aiDisabled", () => {
-    expect(budgetDecision(null, 0)).toEqual({ ok: false, error: "aiDisabled" });
-    expect(budgetDecision(undefined, 0)).toEqual({ ok: false, error: "aiDisabled" });
+    expect(budgetDecision(null, 0)).toEqual({ ok: false, error: "ai_disabled" });
+    expect(budgetDecision(undefined, 0)).toEqual({ ok: false, error: "ai_disabled" });
   });
 
   test("a negative or fractional limit is not a limit: aiDisabled", () => {
-    expect(budgetDecision(-1, 0)).toEqual({ ok: false, error: "aiDisabled" });
-    expect(budgetDecision(10.5, 0)).toEqual({ ok: false, error: "aiDisabled" });
+    expect(budgetDecision(-1, 0)).toEqual({ ok: false, error: "ai_disabled" });
+    expect(budgetDecision(10.5, 0)).toEqual({ ok: false, error: "ai_disabled" });
   });
 
   test("runs allowed while used tokens are below the limit", () => {
@@ -33,9 +33,9 @@ describe("budget guard: fail closed without a configured limit", () => {
   });
 
   test("used tokens at or above the limit refuse with budgetExhausted; limit 0 refuses at once", () => {
-    expect(budgetDecision(100, 100)).toEqual({ ok: false, error: "budgetExhausted" });
-    expect(budgetDecision(100, 250)).toEqual({ ok: false, error: "budgetExhausted" });
-    expect(budgetDecision(0, 0)).toEqual({ ok: false, error: "budgetExhausted" });
+    expect(budgetDecision(100, 100)).toEqual({ ok: false, error: "budget_exhausted" });
+    expect(budgetDecision(100, 250)).toEqual({ ok: false, error: "budget_exhausted" });
+    expect(budgetDecision(0, 0)).toEqual({ ok: false, error: "budget_exhausted" });
   });
 });
 
@@ -117,12 +117,12 @@ describe("request validation and roles", () => {
   });
 
   test("rejects non-objects, unknown purposes and empty or oversized questions", () => {
-    expect(validateAskInput(null)).toEqual({ ok: false, error: "invalidBody" });
-    expect(validateAskInput([])).toEqual({ ok: false, error: "invalidBody" });
-    expect(validateAskInput({ question: "x", purpose: "sell" })).toEqual({ ok: false, error: "invalidPurpose" });
-    expect(validateAskInput({ question: "   " })).toEqual({ ok: false, error: "invalidQuestion" });
-    expect(validateAskInput({ question: "x".repeat(2001) })).toEqual({ ok: false, error: "invalidQuestion" });
-    expect(validateAskInput({ question: 7 })).toEqual({ ok: false, error: "invalidQuestion" });
+    expect(validateAskInput(null)).toEqual({ ok: false, error: "invalid_body" });
+    expect(validateAskInput([])).toEqual({ ok: false, error: "invalid_body" });
+    expect(validateAskInput({ question: "x", purpose: "sell" })).toEqual({ ok: false, error: "invalid_purpose" });
+    expect(validateAskInput({ question: "   " })).toEqual({ ok: false, error: "invalid_question" });
+    expect(validateAskInput({ question: "x".repeat(2001) })).toEqual({ ok: false, error: "invalid_question" });
+    expect(validateAskInput({ question: 7 })).toEqual({ ok: false, error: "invalid_question" });
   });
 
   test("role gates: ask for admin and presidente; usage for admin only", () => {
@@ -144,7 +144,7 @@ describe("fraud_risk_assessment purpose: decision support only, never on the ask
     expect(FRAUD_RISK_PURPOSE).toBe("fraud_risk_assessment");
     expect(ASK_PURPOSES).not.toContain(FRAUD_RISK_PURPOSE);
     expect(isKnownModelId(DEFAULT_MODEL_BY_PURPOSE.fraud_risk_assessment)).toBe(true);
-    expect(validateAskInput({ question: "x", purpose: "fraud_risk_assessment" })).toEqual({ ok: false, error: "invalidPurpose" });
+    expect(validateAskInput({ question: "x", purpose: "fraud_risk_assessment" })).toEqual({ ok: false, error: "invalid_purpose" });
   });
 
   test("its result is internal data, never a draft pending approval", () => {
