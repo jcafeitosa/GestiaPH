@@ -1,6 +1,6 @@
 # M12 — IoT / MQTT (control de acceso hardware y eventos de dispositivos)
 
-**Estado de evidencia:** `spec-only` (sin cliente, ruta, tabla ni topic MQTT implementados en `apps/` ni `packages/`).
+**Estado de evidencia:** `parcial` (PR 1: broker y ACL en `infra/mqtt/`, ruta de apertura en `apps/api/src/access/`; sin tablas, adaptadores ni topics MQTT de acceso; ver §9).
 **Estado de preparación:** `bloqueado` (G-HW-OEM, G-TENANT y G-STAGING abiertos; D5 MQTT sin ratificación de ejecución).
 **Jurisdicción:** Colombia (CO). Diseño reutilizable para otros países de LatAm por pacote de país (D-J1, pendente). Brasil fora do sistema (D-O1).
 **Épica:** E2. **Dueños:** CTO + Integraciones (G-HW-OEM), CTO (broker y ACL).
@@ -145,14 +145,14 @@ Todas las tablas son **planeadas**. Clave de tenant: `coproperty_id` con RLS seg
 
 ## 6. API
 
-Todas las rutas son **planeadas**. No existen en `apps/api/src/app.ts` (la única ruta de webhook es `:185` `/v1/webhooks/wompi`, de pagos).
+Todas las rutas son **planeadas**, salvo `POST /v1/access/doors/:id/unlock` (PR 1, `apps/api/src/access/`): hoy solo `supervisor_seguridad`, sin publicación MQTT y con `Idempotency-Key`. La única ruta de webhook en `apps/api/src/app.ts` es `/v1/webhooks/wompi`, de pagos.
 
 | Método | Ruta | Rol | Entrada | Respuesta | Errores | Idempotencia |
 | --- | --- | --- | --- | --- | --- | --- |
 | GET | `/v1/coproperties/:id/access/devices` | admin_ph, director, porteria, supervisor_seguridad | — | 200 lista `device` | 401, 403, 404 | No |
 | POST | `/v1/access/sync/trigger` | admin_ph | `{device_id?}` | 202 `sync_job` | 401, 403, 409 (job en curso) | Recomendada (D-11) |
 | POST | `/v1/access/visitors/:id/provision` | admin_ph | `{door_ids[], valid_from, valid_to}` | 202 | 400, 403, 404 | Recomendada |
-| POST | `/v1/access/doors/:id/unlock` | porteria, admin_ph, supervisor_seguridad | `{reason}` (obligatorio, RN-3) | 201 `unlock_command` | 400 sin motivo, 403, 409 (puerta offline), 504 (sin confirmación) | **Requerida** `Idempotency-Key` (RN-5, D-11) |
+| POST | `/v1/access/doors/:id/unlock` | supervisor_seguridad (PR 1; porteria y admin_ph pendientes, Q-3) | `{reason}` (obligatorio, RN-3) | 201 `{command_id, status: "queued"}`; repetición con la misma clave: 200 mismo cuerpo | 400 sin clave o sin motivo, 403, 404 (id no UUID), 409 (clave usada con otra puerta o motivo); 409 puerta offline y 504 llegan con el broker | **Requerida** `Idempotency-Key` (RN-5, D-11) |
 | GET | `/v1/access/events` | director, admin_ph, porteria, supervisor_seguridad | filtros `door_id`, `from`, `to` | 200 paginado | 400, 403 | No |
 | POST | `/v1/webhooks/access/:vendor` | fabricante (sin rol de usuario) | payload del fabricante | 202 | 401 (firma HMAC inválida), 403 (IP fuera de allowlist) | Deduplicación por RN-4 |
 
@@ -221,39 +221,36 @@ Estos valores van como dato en `jurisdiction_rule` (`country_code = 'CO'`), no c
 
 ## 9. Estado real no repo
 
-Evidencia: `spec-only`.
+Evidencia: `parcial` (PR 1, sin migración). Broker, ACL y una ruta de apertura existen; no hay tablas, adaptadores, edge agent ni publicación MQTT de acceso.
 
 **Broker (`infra/mqtt/mosquitto.conf`):**
 
-- `:1` `listener 8883`: TLS (`cafile`/`certfile`/`keyfile`, TLS 1.2+). El listener en texto puro 1883 fue retirado (G-TENANT, PR #101).
-- `:2` `allow_anonymous true`: **viola D5 y ADR-004** (anónimo en prod). Solo válido como scaffold local.
-- `:3` `persistence true`; `:4` `persistence_location /mosquitto/data/`; `:5` `log_dest stdout`.
-- Sin `password_file`, sin `acl_file`.
+- `listener 8883` con TLS 1.2+. No hay listener en texto puro (retirado por G-TENANT, PR #101).
+- `allow_anonymous false`, `password_file` y `acl_file` en el archivo. D5 y RN-2 se cumplen en la configuración.
+- Anónimo denegado también en vivo: el job CI `mqtt-tenant` (`.github/workflows/ci.yml`) levanta Mosquitto con esa configuración y `mqtt-cross-tenant.test.ts` comprueba que un CONNECT sin usuario por TLS no recibe CONNACK 0.
+- `compose.yaml` usa `eclipse-mosquitto:2` (tag mayor, no pinado a parche) y monta la configuración en solo lectura. `MQTT_BROKER` está declarado en el servicio `api` y no lo lee el código.
+- `infra/mqtt/gen-tls.sh` crea una CA de prueba para CI y local. No hay CA de producción.
 
-**Compose (`compose.yaml`):**
+**ACL (`infra/mqtt/provision-agent.sh`):**
 
-- `:36` imagen `eclipse-mosquitto:latest` (no pinada).
-- `:38` monta `./infra/mqtt/mosquitto.conf` en modo solo lectura.
-- `:41` publica `127.0.0.1:8883:8883` (solo local en host, TLS). Anónimo denegado en el broker.
-- `:61` `MQTT_BROKER` en el servicio `api`, sin consumo en código (ver abajo).
+- Papeles: `device` (lector/edge: lee `command/#`; publica `event/#` y `health/#`), `agent` (API/servicio: publica `command/#`; lee `event/#` y `health/#`) y `legacy` (default: `readwrite` sobre `gestiaph/{coproperty_id}/#`, comportamiento anterior).
+- Todas las grants quedan dentro de `gestiaph/{coproperty_id}/`. No hay `#` en raíz ni patrón entre tenants. Denegado por defecto.
+- Los llamadores actuales (job CI `mqtt-tenant`, dos argumentos) siguen en `legacy`. Migrarlos a `device`/`agent` exige cambiar `.github/`, fuera de esta PR.
+- Tests estáticos (`mqtt-isolation.test.ts`, sin broker): la salida del generador por papel, que un device no publica en `command/`, que un agent no publica en `event/` ni `health/`, y que no hay wildcard fuera del prefijo.
+- Tests vivos (`mqtt-cross-tenant.test.ts`, con PUBACK): en CI corren con agentes `legacy` (CONNECT anónimo y con clave errada refusados; publicación cross-tenant QoS 1 reconocida por PUBACK y no entregada). Los casos de papel (device publica en `command/`, agent publica en `event/`, device de B publica en A) necesitan usuarios de papel que CI no provisiona hoy: se saltan en CI y se ejecutaron en local contra Mosquitto 2.0.18 con esos usuarios. Un ACL ensanchado a mano hace fallar esos casos.
 
 **API y dominio:**
 
-- `apps/api/src/env.ts:8-30`: no lee `MQTT_BROKER`.
-- `apps/api/src/app.ts:185`: solo `/v1/webhooks/wompi`. Sin rutas de acceso.
-- `apps/api/src/db/schema.ts`: sin tabla de dispositivo, puerta ni evento (tablas presentes: `managementCompanies` `:11`, `coproperties` `:29`, `memberships` `:50`).
-- `apps/api/src/auth/roles.ts:6-20`: sin rol de operador de hardware (ver D-8).
+- `POST /v1/access/doors/:id/unlock` existe (PR 1): solo `supervisor_seguridad`, `Idempotency-Key` obligatorio, `reason` obligatorio, registra `access.door_command.requested.v1` en el event store. No publica en MQTT; eso es de la PR del broker. El id de puerta solo se valida como UUID, porque aún no hay tabla `door`.
+- `supervisor_seguridad` existe en `apps/api/src/auth/roles.ts`, `packages/contracts` (INVITABLE_ROLES) y en las etiquetas es-CO. **Brecha:** los CHECK `memberships_roles_check` y `membership_invitation_roles_check` (`apps/api/src/db/schema.ts`) no lo incluyen. Sin migración, ninguna membresía real puede tener ese rol; solo el fixture de dev lo tiene. Una invitación con ese rol llega a la base y falla.
+- Sin tablas `device`, `door`, `access_credential`, `access_event`, `unlock_command`, `sync_job` ni `jurisdiction_rule`.
+- `apps/api/src/edge/` (`gp.edge.event.v1`, ADR-031) valida el cuerpo de eventos de borda sin topics MQTT: no hay código que publique ni se suscriba a `gestiaph/`.
 
-**Fixtures y contratos (fixture, no implementado):**
+**Conflictos abiertos (no resueltos en esta PR):**
 
-- `apps/api/src/modules/domain/dev-fixtures.ts`: `"mqtt"` en enum (fixture).
-- `packages/contracts/src/workforce.ts:15`: `source_type` con `"mqtt"` (contrato de asistencia, no M12).
-
-**Documentación de hardware:** "Hoy: diseño solamente" en [integracion-hardware-acceso.md:242,245](../../engineering/integracion-hardware-acceso.md). Lab no montado: [acta-lab-h1-hardware.md:7](../../programa/acta-lab-h1-hardware.md).
-
-**Gate de tenant:** RLS planeado en [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) con prueba cruzada esperada; no hay prueba en CI para MQTT.
-
----
+- **Árbol de topics.** §7 usa `gestiaph/{coproperty_id}/access/{event|command|health}/...`. La ACL del generador concede `gestiaph/{coproperty_id}/{event|command|health}/#`, sin `access/`. Con la ACL actual, los topics de §7 quedan denegados. Hay que elegir una forma antes del primer edge (CTO).
+- **M71 (no editado).** `docs/specs/propostas/M71-seguridad-video-frigate-mediamtx.md` usa `gp/<coproperty_id>/edge/<device_id>/{event,health,command,ack}` y ACL por nodo, y ADR-004 fija `gestiaph/`. Requiere acuerdo del dueño de M71.
+- **Gates.** G-TENANT sigue abierto: faltan usuarios de papel en CI y el prefijo Redis. G-STAGING, G-OPS y G-HW-OEM siguen como en §2.
 
 ## 10. Testes
 
@@ -261,11 +258,11 @@ Todas planeadas. Las marcadas "falla hoy" deben fallar con la configuración act
 
 | ID | Mapeo | Prueba | Defecto que detecta | Estado |
 | --- | --- | --- | --- | --- |
-| T-1 | US-5, RN-1 | Agente de tenant A publica o se suscribe en `gestiaph/B/#` | Fuga cross-tenant por ACL ausente | Falla hoy (sin ACL, `mosquitto.conf:2`) |
-| T-2 | RN-2 | Conexión anónima a staging/prod es rechazada | Listener anónimo en producción | Falla hoy (`mosquitto.conf:2`) |
-| T-3 | US-2, RN-3 | `POST .../unlock` sin `reason` → 400 y ningún comando publicado | Apertura sin motivo | Pendiente (ruta inexistente) |
+| T-1 | US-5, RN-1 | Agente de tenant A publica o se suscribe en `gestiaph/B/#` | Fuga cross-tenant por ACL ausente | Cubierto en CI con agentes `legacy` (`mqtt-cross-tenant.test.ts`); casos de papel solo en local |
+| T-2 | RN-2 | Conexión anónima a staging/prod es rechazada | Listener anónimo en producción | Cubierto en CI (CONNECT anónimo por TLS en `mqtt-cross-tenant.test.ts`) |
+| T-3 | US-2, RN-3 | `POST .../unlock` sin `reason` → 400 y ningún comando publicado | Apertura sin motivo | Cubierto (`door-unlock-http.test.ts`); "ningún comando publicado" aún no aplica (sin MQTT) |
 | T-4 | RN-4 | Mismo `(device_id, vendor_event_id)` dos veces → un solo `access_event` | Doble registro de evento | Pendiente |
-| T-5 | RN-5 | Dos `POST unlock` con el mismo `Idempotency-Key` → un solo comando | Doble apertura | Pendiente |
+| T-5 | RN-5 | Dos `POST unlock` con el mismo `Idempotency-Key` → un solo comando | Doble apertura | Cubierto (`door-unlock-http.test.ts`, incluido el caso concurrente) |
 | T-6 | US-5, RN-1 | Evento de tenant B no es visible con sesión de tenant A (RLS) | Lectura cruzada | Pendiente (depende de ADR-001 real) |
 | T-7 | US-3, RN-8 | Lector sin heartbeat por encima del umbral → `equipment_failure` a M21 | Falla silenciosa de equipo | Pendiente (umbral: Q-4) |
 | T-8 | RN-7 | Activar biometría sin cierre de G-DPA-BIO → rechazado | Biometría activa indebida | Pendiente |

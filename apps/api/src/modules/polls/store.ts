@@ -160,16 +160,16 @@ async function transition(
 ): Promise<StoreResult<PollRecord>> {
   return withTenantContext(ctx, async (tx) => {
     const row = await loadPoll(tx, ctx.copropertyId, pollId, true);
-    if (!row) return { ok: false, error: "pollNotFound" } as const;
+    if (!row) return { ok: false, error: "poll_not_found" } as const;
     // Transitions use the stored status: closing after the deadline must still persist closed and emit its event.
-    if (!canTransitionPoll(row.status as PollStatus, to)) return { ok: false, error: "invalidTransition" } as const;
+    if (!canTransitionPoll(row.status as PollStatus, to)) return { ok: false, error: "invalid_transition" } as const;
     const patch = to === "published" ? { status: "published", publishedAt: now } : { status: "closed", closedAt: now };
     const [updated] = await tx
       .update(poll)
       .set(patch)
       .where(and(eq(poll.copropertyId, ctx.copropertyId), eq(poll.id, pollId)))
       .returning();
-    if (!updated) return { ok: false, error: "pollNotFound" } as const;
+    if (!updated) return { ok: false, error: "poll_not_found" } as const;
     const options = await loadOptions(tx, ctx.copropertyId, pollId);
 
     // Event payloads carry identifiers and counts only, never vote data. Same transaction as the change.
@@ -223,8 +223,8 @@ function resolveUnit(
   policy: PollPolicy,
   unitId: string | null,
 ): StoreResult<VoterUnit> {
-  if (held.length === 0) return { ok: false, error: "noUnitForVoter" };
-  if (unitId !== null && !held.some((h) => h.unitId === unitId)) return { ok: false, error: "unitNotHeld" };
+  if (held.length === 0) return { ok: false, error: "no_unit_for_voter" };
+  if (unitId !== null && !held.some((h) => h.unitId === unitId)) return { ok: false, error: "unit_not_held" };
 
   const eligible = new Map<string, VoterUnit>();
   for (const h of held) {
@@ -234,11 +234,11 @@ function resolveUnit(
   }
   if (unitId !== null) {
     const chosen = eligible.get(unitId);
-    return chosen ? { ok: true, value: chosen } : { ok: false, error: "forbiddenRole" };
+    return chosen ? { ok: true, value: chosen } : { ok: false, error: "forbidden_role" };
   }
   const candidates = [...eligible.values()];
-  if (candidates.length === 0) return { ok: false, error: "forbiddenRole" };
-  if (candidates.length > 1) return { ok: false, error: "unitRequired" };
+  if (candidates.length === 0) return { ok: false, error: "forbidden_role" };
+  if (candidates.length > 1) return { ok: false, error: "unit_required" };
   return { ok: true, value: candidates[0] as VoterUnit };
 }
 
@@ -256,7 +256,7 @@ export function castVote(
 ): Promise<StoreResult<{ unitId: string; changed: boolean }>> {
   return withTenantContext(ctx, async (tx) => {
     const row = await loadPoll(tx, ctx.copropertyId, pollId, true);
-    if (!row) return { ok: false, error: "pollNotFound" } as const;
+    if (!row) return { ok: false, error: "poll_not_found" } as const;
     const policy = policyOf(row);
 
     const held = await tx
@@ -322,7 +322,7 @@ export function castVote(
       })
       .onConflictDoNothing({ target: [pollVote.pollId, pollVote.unitId] })
       .returning({ id: pollVote.id });
-    if (!receipt) return { ok: false, error: "alreadyVoted" } as const;
+    if (!receipt) return { ok: false, error: "already_voted" } as const;
 
     // Anonymous ballots get receipt_id NULL: they can never be linked back to the receipt or the unit.
     await tx.insert(pollBallot).values({
@@ -367,12 +367,12 @@ export type ExportRow = { label: string; votes: number | null };
 export function pollExportRows(ctx: TenantContext, pollId: string, now: Date): Promise<StoreResult<ExportRow[]>> {
   return withTenantContext(ctx, async (tx) => {
     const row = await loadPoll(tx, ctx.copropertyId, pollId);
-    if (!row) return { ok: false, error: "pollNotFound" } as const;
+    if (!row) return { ok: false, error: "poll_not_found" } as const;
     if (effectiveStatus({ status: row.status as PollStatus, closesAt: row.closesAt }, now) !== "closed") {
-      return { ok: false, error: "pollNotClosed" } as const;
+      return { ok: false, error: "poll_not_closed" } as const;
     }
     const view = await computeResults(tx, ctx.copropertyId, row, now);
-    if (!view.visible) return { ok: false, error: "pollNotClosed" } as const;
+    if (!view.visible) return { ok: false, error: "poll_not_closed" } as const;
     const labels = new Map((await loadOptions(tx, ctx.copropertyId, pollId)).map((o) => [o.id, o.label]));
     const rows = view.options.map((o) => ({
       label: o.optionId === OTHERS_OPTION_ID ? "Otras (agregado)" : (labels.get(o.optionId) ?? ""),

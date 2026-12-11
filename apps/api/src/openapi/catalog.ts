@@ -1,3 +1,5 @@
+import { DOOR_UNLOCK_ROLE } from "../access/door-unlock-rules.ts";
+import { doorUnlockBodySchema, doorUnlockResponseSchema } from "@gestiaph/contracts/access";
 import { POLL_CLOSE_ROLES, POLL_MANAGE_ROLES, POLL_RESULTS_ROLES, POLL_VOTE_ROLES } from "../modules/polls/poll-rules.ts";
 import { Role } from "../auth/roles.ts";
 import { COUNCIL_SHELL_ROLES, FISCAL_OVERSIGHT_ROLES } from "../auth/roles.ts";
@@ -408,6 +410,15 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   },
 
   // M17 encuestas y votación ligera
+  "POST /v1/access/doors/:id/unlock": {
+    access: "tenant",
+    tag: "access",
+    summary: "Queue an unlock command for a door (supervisor_seguridad, reason required, Idempotency-Key required)",
+    roles: [DOOR_UNLOCK_ROLE],
+    body: doorUnlockBodySchema,
+    response: doorUnlockResponseSchema,
+    successStatus: 201,
+  },
   "GET /v1/polls": {
     access: "tenant",
     tag: "polls",

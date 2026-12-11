@@ -17,6 +17,7 @@ export type Role =
   | "secretario_consejo"
   | "revisor_fiscal"
   | "porteria"
+  | "supervisor_seguridad"
   | "staff"
   | "residente"
   | "copropietario";

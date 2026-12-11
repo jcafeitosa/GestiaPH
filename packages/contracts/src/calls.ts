@@ -10,7 +10,7 @@ const ASSEMBLY_ROOM = new RegExp(`^gp:${UUID_ANY.source.slice(1, -1)}:assembly:$
 
 /**
  * POST /v1/calls/token. Only intercom, walkie and assembly are minted in this slice; other kinds answer 422
- * roomKindNotEnabled. resourceId is the unit id (intercom), the channel id (walkie) or the assembly id (assembly).
+ * room_kind_not_enabled. resourceId is the unit id (intercom), the channel id (walkie) or the assembly id (assembly).
  */
 export const callTokenBodySchema = z.object({
   kind: z.enum(["intercom", "walkie", "assembly"]),
@@ -43,7 +43,7 @@ export const walkieChannelCreatedSchema = z.object({
   channel: z.object({ id: z.string(), slug: z.string(), displayName: z.string() }),
 });
 
-/** Body of the recording routes: the assembly room name. Other kinds answer 422 kindNotRecordable. */
+/** Body of the recording routes: the assembly room name. Other kinds answer 422 kind_not_recordable. */
 export const recordingRoomBodySchema = z.object({
   room: z.string().regex(ASSEMBLY_ROOM),
 });
