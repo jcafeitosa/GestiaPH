@@ -29,14 +29,18 @@ export interface RouteMeta {
   tag: string;
   /** Roles allowed (Role.* values as strings). Empty/omitted for public/secret/delegated, and for tenant routes open to any member. */
   roles?: readonly string[];
-  /** Zod schema of the JSON request body, when the route takes one. */
+  /** Zod schema of the request body, when the route takes one. JSON unless bodyContentType says otherwise. */
   body?: ZodType;
+  /** Media type of the request body when it is not JSON (multipart uploads). Default application/json. */
+  bodyContentType?: "application/json" | "multipart/form-data";
   /** True when a POST/PUT/PATCH/DELETE route reads no request body (the inventory then does not require `body`). */
   noBody?: true;
   /** Zod schema of the query string, when the route takes one. */
   query?: ZodType;
   /** Zod schema of the 2xx JSON response. */
   response?: ZodType;
+  /** Media type of the success body when it is not JSON (e.g. "text/csv"). Default application/json. */
+  responseContentType?: string;
   /** Success status code (default 200). */
   successStatus?: number;
   /** Request headers the route reads beyond the session (e.g. X-Vendor-Token, Idempotency-Key). */
