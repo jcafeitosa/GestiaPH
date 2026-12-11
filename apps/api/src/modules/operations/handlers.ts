@@ -63,14 +63,50 @@ export async function handleListObligations(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
+  // D-4 (CEO, 2026-12-10): the director role reads the calendar.
   const canRead =
     hasCouncilShellAccess(ctxOrErr.roles) ||
     hasAnyRole(ctxOrErr.roles, FISCAL_OVERSIGHT_ROLES) ||
-    ctxOrErr.roles.includes(Role.ADMIN_PH);
+    ctxOrErr.roles.includes(Role.ADMIN_PH) ||
+    ctxOrErr.roles.includes(Role.DIRECTOR);
 
   if (!canRead) return errorResponse("forbiddenRole");
 
-  return Response.json({ items: await listObligations(ctxOrErr) });
+  // D-4 (CEO, 2026-12-10): optional due-date range, inclusive, as plain dates (YYYY-MM-DD).
+  const range = parseObligationRange(new URL(request.url).searchParams);
+  if (!range.ok) {
+    return Response.json({ error: range.code, message: range.message }, { status: 422 });
+  }
+
+  return Response.json({ items: await listObligations(ctxOrErr, range.range) });
+}
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A YYYY-MM-DD string that names a real calendar day: Date.parse rolls 2026-02-30 over, so compare the round trip. */
+function isRealIsoDate(value: string): boolean {
+  if (!ISO_DATE_RE.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+/** Parses `from` and `to` (YYYY-MM-DD, inclusive). Both are optional; an invalid date or from > to is rejected. */
+export function parseObligationRange(
+  params: URLSearchParams,
+):
+  | { ok: true; range: { from: string | null; to: string | null } }
+  | { ok: false; code: "invalid_date" | "invalid_range"; message: string } {
+  const from = params.get("from");
+  const to = params.get("to");
+  for (const value of [from, to]) {
+    if (value !== null && !isRealIsoDate(value)) {
+      return { ok: false, code: "invalid_date", message: "Fecha inválida: use el formato AAAA-MM-DD." };
+    }
+  }
+  if (from !== null && to !== null && from > to) {
+    return { ok: false, code: "invalid_range", message: "Fechas inválidas: la fecha de fin debe ser igual o posterior a la de inicio." };
+  }
+  return { ok: true, range: { from, to } };
 }
 
 export async function handleListPqrs(request: Request): Promise<Response> {

@@ -32,14 +32,14 @@ Legenda: `✔` permitido; `✖` negado; `✔ própria unidade` restrito à unida
 
 | Ação | residente | admin_ph | presidente / consejero / tesorero / secretario | revisor_fiscal / accountant | director | staff / porteria | Agente (M52/M53) | Estado real |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Ler calendário (`GET /v1/obligations`) | ✖ | ✔ | ✔ | ✔ | ✖ | ✖ | ✖ | real (`operations/handlers.ts:30-44`) |
-| Ler com faixa `from`/`to` | ✖ | ✔ | ✔ | ✔ | ✖ | ✖ | ✖ | planejado (D-4) |
+| Ler calendário (`GET /v1/obligations`) | ✖ | ✔ | ✔ | ✔ | ✔ (D-4) | ✖ | ✖ | real (`operations/handlers.ts`); `director` aceito em D-4 |
+| Ler com faixa `from`/`to` | ✖ | ✔ | ✔ | ✔ | ✔ (D-4) | ✖ | ✖ | real (M44-2, D-4): datas inclusivas `YYYY-MM-DD`, 422 `invalid_date` e `invalid_range` |
 | Criar obrigação | ✖ | ✔ | ✖ | ✖ | ✖ | ✖ | ✖ (propõe) | planejado |
 | Anexar evidência (M16) | ✖ | ✔ | ✖ | ✔ (leitura) | ✖ | ✖ | ✖ | planejado |
 | Fechar obrigação com evidência | ✖ | ✔ (D-1) | ✔ com assinatura quando `council_signature_required` | ✖ | ✖ | ✖ | ✖ (`HUMAN_ONLY`, ADR-019 §3) | planejado |
 | Receber lembrete | ✖ | ✔ | ✔ | ✖ | ✖ | ✖ | ✖ | planejado; G-LEGAL-COMMS-HORARIO |
 
-Papel `director` aparece na matriz porque é o papel de M52 que não tem leitura hoje (`operations/handlers.ts:30-44` não lista `director`); D-4 decide se entra.
+Papel `director` entrou na leitura por D-4 (CEO, 2026-12-10).
 
 ## 4. Histórias e regras de negócio
 
@@ -135,7 +135,7 @@ Só nomes planejados. Existência real: somente o fixture `ObligationRecord`.
 
 ## 10. Testes
 
-- **T-1** (US-1, RN-1): leitura por `director` retorna 403 `forbiddenRole`; defeito: papel fora da matriz lê o calendário.
+- **T-1** (US-1, RN-1, D-4): `director` lê o calendário (não recebe 403); residente e porteria recebem 403 `forbiddenRole`; defeito: papel fora da matriz lê o calendário ou papel aceito é barrado. Testes em `obligations-calendar.test.ts`.
 - **T-2** (US-2): `POST /v1/obligations` com `source_ref` repetido retorna 409; defeito: obrigação de seguro duplicada (RN-6).
 - **T-3** (US-3, RN-2): fechar sem evidência retorna 409 `evidence_required`; defeito: obrigação marcada cumprida sem prova.
 - **T-4** (US-4, RN-3): fechar obrigação com `council_signature_required = true` sem assinatura retorna 409; defeito: fechamento sem ata.
