@@ -1,6 +1,6 @@
 # M11 Mantenimiento (tablero de tareas y órdenes de trabajo): spec técnica
 
-Status: `parcial` (evidência: tabela `work_task` com RLS na migration `0013_operations_tenant_tables.sql`, colunas e histórico `work_task_event` na migration `0066_work_order_persistence.sql`, acesso por `operations/store.ts`, máquina de estados em `operations/work-order-policy.ts`, isolamento em `operations/tenant-isolation.test.ts`; sem MQTT, preventivos nem OT completas, sem tabela `work_order`) · Preparação: `bloqueado` (G-TENANT para E5; G-OPS e G-HW-OEM para MQTT/GA; dono: CEO para D-1 a D-12; asesor legal para Q-1 a Q-3 e D-13) · Jurisdição: CO · Épica: E5 · Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (fila `M11`, App Campo / PWA Campo, UX-D6)
+Status: `parcial` (evidência: tabela `work_task` com RLS na migration `0013_operations_tenant_tables.sql`, colunas e histórico `work_task_event` na migration `0101_work_order_persistence.sql`, acesso por `operations/store.ts`, máquina de estados em `operations/work-order-policy.ts`, isolamento em `operations/tenant-isolation.test.ts`; sem MQTT, preventivos nem OT completas, sem tabela `work_order`) · Preparação: `bloqueado` (G-TENANT para E5; G-OPS e G-HW-OEM para MQTT/GA; dono: CEO para D-1 a D-12; asesor legal para Q-1 a Q-3 e D-13) · Jurisdição: CO · Épica: E5 · Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (fila `M11`, App Campo / PWA Campo, UX-D6)
 
 Convenção: "fixture" = rota e persistência existem só em memória (`apps/api/src/modules/domain/dev-fixtures.ts`). Listagem, mudança de status e atribuição de tarefas, criação de tarefa a partir de PQRS e histórico `work_task_event` já persistem em Postgres (ver Status). Tabelas, rotas e regras marcadas como **planejado** não existem no código. Valores sem fonte citada aparecem como `[PENDENTE-ASESOR]` ou D-n/Q-n.
 
@@ -63,7 +63,7 @@ Decisión CEO 2026-12-10 (registrada en `work-order-policy.ts`): `admin_ph` y `d
 | US-2 | Como staff o admin, quiero cambiar el estado de una tarea para reflejar el avance. | `handlers.ts:434-512`; `store.ts:576` | implementado (Postgres) |
 | US-3 | Como admin, quiero que una PQRS de mantenimiento aparezca como tarea en M11. | `handlers.ts:514-562`; `store.ts:635`; `routing.ts:32-34` | implementado (`POST /v1/pqrs/:id/work-task`; creación explícita, no automática; D-3) |
 | US-4 | Como admin, quiero crear una OT con activo, proveedor y contrato opcionales. | `debate-coo.md` Rodada 3 (`:91-111`) | planeado (D-1, D-2; `work_order` ausente) |
-| US-5 | Como admin, quiero que cada cambio de estado quede registrado con actor y fecha. | `store.ts:576-623`; migration `0066` (`work_task_event`) | implementado (`work_task_event`, ver 5.3) |
+| US-5 | Como admin, quiero que cada cambio de estado quede registrado con actor y fecha. | `store.ts:576-623`; migration `0101` (`work_task_event`) | implementado (`work_task_event`, ver 5.3) |
 
 ### Reglas de negocio
 
@@ -73,7 +73,7 @@ Decisión CEO 2026-12-10 (registrada en `work-order-policy.ts`): `admin_ph` y `d
 | RN-2 | `PATCH` solo para `admin_ph` y `director` (cualquier tarea) y `staff` (solo tareas asignadas a sí mismo, sin asignar). Otros roles → 403 `forbidden_role`. Tarea de otro, o no asignada a `staff` → 404 `not_found`. | `work-order-policy.ts:47-57`; `handlers.ts:434-512`; decisión CEO 2026-12-10; migración 0030 | implementado; tests T-9 y de `staff` en `work-task-persistence.test.ts` |
 | RN-3 | `GET` solo para `admin_ph`, `director`, `staff` o `porteria`. Otros roles → 403 `forbidden_role`. | `handlers.ts:420-432` | implementado; test T-9 |
 | RN-4 | PQRS con asunto de mantenimiento (ascensor, filtración, fuga, agua, aire, mantenimiento, avería, eléctrico, gas, SST) → `routed_to = "M11"`. | `routing.ts:32-34` (`suggestsWorkOrderFromSubject`); `handlers.ts:197-200` | implementado; test T-3 |
-| RN-5 | Listado y escritura filtrados por `coproperty_id` del contexto. | `store.ts` (`withTenantContext`); RLS en `work_task` y `work_task_event` (migraciones 0013 y 0066) | implementado; GA sigue regido por G-TENANT |
+| RN-5 | Listado y escritura filtrados por `coproperty_id` del contexto. | `store.ts` (`withTenantContext`); RLS en `work_task` y `work_task_event` (migraciones 0013 y 0101) | implementado; GA sigue regido por G-TENANT |
 | RN-6 | Transición de estado válida según la matriz de la sección 5.4 (`TRANSITIONS`). Transición inválida → 409 `invalid_transition`; se registra solo si cambia. | `work-order-policy.ts:21-30`; `store.ts:576-623` | implementado con matriz `PROPOSTA-WORKER`, pendente revisão CEO (revogável); tests T-6 |
 | RN-7 | Debounce de eventos MQTT de 15 minutos antes de crear OT. | `debate-coo.md` Rodada 3 (`:109`) | planeado, D-7 |
 | RN-8 | Asignación de emergencia en menos de 2 horas. | `debate-coo.md` Rodada 3 (`:91-111`) | proposta operacional, D-6 (no es regla legal) |
@@ -84,7 +84,7 @@ Decisión CEO 2026-12-10 (registrada en `work-order-policy.ts`): `admin_ph` y `d
 
 ## 5. Modelo de datos
 
-Hoy existen en Postgres `work_task` (`apps/api/src/db/schema.ts:1028`, migration `0013_operations_tenant_tables.sql`, con RLS por `coproperty_id`; columna `assignee_user_id` por `0030`; columna `pqrs_id` y restricciones por `0066`) y `work_task_event` (`schema.ts:1226`, migration `0066`). No existe tabla `work_order`. La tabla `work_order` (5.2) es **planeada**.
+Hoy existen en Postgres `work_task` (`apps/api/src/db/schema.ts:1028`, migration `0013_operations_tenant_tables.sql`, con RLS por `coproperty_id`; columna `assignee_user_id` por `0030`; columna `pqrs_id` y restricciones por `0101`) y `work_task_event` (`schema.ts:1226`, migration `0101`). No existe tabla `work_order`. La tabla `work_order` (5.2) es **planeada**.
 
 Clave de tenant: `coproperty_id uuid not null` en todas las tablas de dominio, con RLS por `current_setting('app.coproperty_id')` ([ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md)). `country_code` (ISO 3166-1 alfa-2, valor `CO`) en entidades con valor o regla de jurisdicción.
 
@@ -123,7 +123,7 @@ Nota: el esquema no tiene columnas `country_code`, `created_at` ni `updated_at` 
 
 Índices: `(coproperty_id, status)`; `(coproperty_id, asset_id)`.
 
-### 5.3 `work_task_event` (implementado, append-only; migration `0066_work_order_persistence.sql`; `apps/api/src/db/schema.ts:1226`)
+### 5.3 `work_task_event` (implementado, append-only; migration `0101_work_order_persistence.sql`; `apps/api/src/db/schema.ts:1226`)
 
 Decisión de implementación: `task_activity` renomeada para `work_task_event` (decisão de implementação, revogável pelo CEO).
 
@@ -233,7 +233,7 @@ Consumidores: escriben solo en sus tablas y en `processed_event` (`plataforma-�
 | Tipo y tabla de WorkTask | `apps/api/src/modules/operations/store.ts:84`; `apps/api/src/db/schema.ts:1028` | implementado |
 | `createPqrs` persiste el caso, sin crear WorkTask | `apps/api/src/modules/operations/store.ts:278` | implementado |
 | Listado, PATCH de estado y asignado persistidos | `apps/api/src/modules/operations/store.ts:557-623` | implementado |
-| Histórico `work_task_event` | `apps/api/src/db/schema.ts:1226`; migration `0066_work_order_persistence.sql` | implementado |
+| Histórico `work_task_event` | `apps/api/src/db/schema.ts:1226`; migration `0101_work_order_persistence.sql` | implementado |
 | Schema de contrato | `packages/contracts/src/workforce.ts:3-18`, `:17-41` (incluye body de POST work-task) | real (contrato) |
 | Test PQRS → M11 | `apps/api/src/modules/e2-operations-slice.test.ts:33` | implementado (requiere `TEST_DATABASE_URL`) |
 | Test admin lista y PATCH → 200 | `apps/api/src/modules/e2-operations-slice.test.ts:77` | implementado (requiere `TEST_DATABASE_URL`) |
@@ -242,7 +242,7 @@ Consumidores: escriben solo en sus tablas y en `processed_event` (`plataforma-�
 | Tablas `work_task`, `work_task_event` | `apps/api/src/db/schema.ts:1028`, `:1226` | implementado |
 | Tabla `work_order`, `POST /v1/work-orders` | No existe | ausente |
 | Máquina de estados y validación de transición | `work-order-policy.ts:21-30`; `store.ts:576-623` | implementado (matriz pendiente CEO) |
-| RLS real en tablas de M11 | `work_task` (0013) y `work_task_event` (0066, `FORCE`); GA sigue regido por G-TENANT | parcial |
+| RLS real en tablas de M11 | `work_task` (0013) y `work_task_event` (0101, `FORCE`); GA sigue regido por G-TENANT | parcial |
 
 Lacunas reales: sin tabla ni rutas de OT; sin RBAC de proveedor (D-8); sin eventos `pqrs.case.created.v1` ni `workforce.task.*` en código (sección 7); sin preventivos ni MQTT. Los tests de persistencia y de ruta de M11 solo corren con `TEST_DATABASE_URL` (ver sección 10).
 
@@ -319,7 +319,7 @@ Cada papel registra posición o "sin impacto" con motivo. Debate de simulación;
 | ID | Hallazgo | Fuente | Acción |
 |----|----------|--------|--------|
 | C-1 | E5 "GO condicionado G-TENANT"; sin RLS real, M11 no pasa a GA. | [debate-critic.md](../../programa/debates/debate-critic.md) (`:329`) | Bloqueo de GA |
-| C-2 | Resuelto en parte: `work_task` y `work_task_event` persisten en Postgres (0013, 0030, 0066), con validación de transición (RN-6) e histórico. Pendiente: tabla de OT (`work_order`), que no existe; la matriz de transiciones espera revisión CEO. | `apps/api/src/db/schema.ts:1028`, `:1226`; `store.ts:576-623`; `work-order-policy.ts:21-30` | Crear OT tras D-1/D-2; revisión CEO de la matriz (5.4) |
+| C-2 | Resuelto en parte: `work_task` y `work_task_event` persisten en Postgres (0013, 0030, 0101), con validación de transición (RN-6) e histórico. Pendiente: tabla de OT (`work_order`), que no existe; la matriz de transiciones espera revisión CEO. | `apps/api/src/db/schema.ts:1028`, `:1226`; `store.ts:576-623`; `work-order-policy.ts:21-30` | Crear OT tras D-1/D-2; revisión CEO de la matriz (5.4) |
 | C-3 | Resuelto: `POST /v1/pqrs/:id/work-task` crea la tarea de una PQRS enrutada a M11 (`source_type = pqrs`, RN-10). La creación no es automática al registrar la PQRS. | `handlers.ts:514-562`; `store.ts:635-690` | Cerrado con D-3; cubierto por T-4 y T-5 |
 | C-4 | MQTT y debounce dependen de G-OPS y G-HW-OEM. | `critico-consolidado.md` (`:33-34`, `:186`) | Fuera de E5 |
 | C-5 | Duplicidad de IDs en catálogo (D-4, D-5). | `catalogo-modulos.md` | Resolver antes de cerrar IDs de backlog |
@@ -371,7 +371,7 @@ Formato `<ID>-<n>`. Épica E5 según [catalogo-modulos.md](../../programa/catalo
 | M11-1 | Test PATCH status inválido → 400 (T-1) | E5 | G-TENANT. Hecho: `work-task-lifecycle.test.ts` |
 | M11-2 | Test PATCH 404 (T-2) | E5 | G-TENANT. Hecho: `work-task-lifecycle.test.ts` (con base de datos) |
 | M11-3 | Decidir D-1 y D-2 (modelo de estados y entidades) | E5 | Decisión CEO. D-2 aceita; D-1 resolvido, matriz (5.4) pendiente CEO |
-| M11-4 | Migración `work_task` y `work_task_event` con RLS (sección 5). Hecho en 0066 para histórico y PQRS | E5 | G-TENANT |
+| M11-4 | Migración `work_task` y `work_task_event` con RLS (sección 5). Hecho en 0101 para histórico y PQRS | E5 | G-TENANT |
 | M11-5 | Decidir D-3 y crear tarea desde PQRS (RN-10, T-4, T-5). Hecho: `POST /v1/pqrs/:id/work-task` | E5 | G-LEGAL-PQRS (plazos) |
 | M11-6 | `POST /v1/work-orders` con validación de transición (T-6, T-7). Pendiente; T-6 ya cubre tareas | E5 | D-1, D-2 |
 | M11-7 | Test de fuga cross-tenant para M11 (T-8). Hecho para tareas: `work-task-lifecycle.test.ts`, `work-task-persistence.test.ts` | E5 | G-TENANT |

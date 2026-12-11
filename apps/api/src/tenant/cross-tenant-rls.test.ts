@@ -485,7 +485,7 @@ describe.skipIf(!DB_TESTS)(
 				else inviteB = id;
 			}
 
-    // M11 work task history (0066): one task and its created event per coproperty. The event table is append-only, so
+    // M11 work task history (0101): one task and its created event per coproperty. The event table is append-only, so
     // the rows stay in the test database, as event_store does. The composite FK needs the task row first.
     for (const co of [A, B]) {
       const taskId = `cross-wt-${randomUUID().slice(0, 8)}`;

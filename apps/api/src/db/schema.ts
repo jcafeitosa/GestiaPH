@@ -1063,7 +1063,7 @@ export const workTask = pgTable(
     dueAt: timestamp("due_at", { withTimezone: true }),
     // Migration 0030. Staff may update only the tasks assigned to it (CEO decision 2026-12-10).
     assigneeUserId: text("assignee_user_id"),
-    // Migration 0066. The case that created the task (D-3); null for every other source.
+    // Migration 0101. The case that created the task (D-3); null for every other source.
     pqrsId: text("pqrs_id"),
   },
   (t) => [
@@ -1245,7 +1245,7 @@ export const wifiCredential = pgTable(
   ],
 ).enableRLS();
 
-// ---- M11 work task history (migration 0066) -------------------------------------------------------
+// ---- M11 work task history (migration 0101) -------------------------------------------------------
 // Append-only: the trigger refuses UPDATE and DELETE for every role. Written in the same transaction as the
 // task change, by store.ts only (createTaskFromPqrs, changeWorkTaskStatus).
 export const workTaskEvent = pgTable(
