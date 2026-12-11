@@ -3,11 +3,13 @@ import type { FeatureRoute } from "../types.ts";
 export const routes: FeatureRoute[] = [
   {
     path: "/entrar",
+    layout: "split",
     load: () => import("./pages/LoginPage.tsx"),
     access: "public",
   },
   {
     path: "/registro",
+    layout: "split",
     load: () => import("./pages/SignUpPage.tsx"),
     access: "public",
   },
