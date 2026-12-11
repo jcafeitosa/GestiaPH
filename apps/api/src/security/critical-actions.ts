@@ -1041,6 +1041,19 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 	},
 	{
 		method: "POST",
+		path: "/v1/pqrs/:id/work-task",
+		module: "M11",
+		action: "pqrs.work_task.create",
+		classification: "routine",
+		risk: "low",
+		signals: [],
+		holdRecommended: false,
+		humanOnly: false,
+		reason:
+			"Opens one maintenance work task from a complaint, role-gated (admin or director) and idempotent per complaint; no money, access or data effect.",
+	},
+	{
+		method: "POST",
 		path: "/v1/public/vendor-bids/submit",
 		module: "M43",
 		action: "vendor.bid.submit",
