@@ -24,6 +24,18 @@ describe("M34-1 checkpoint schedule", () => {
     expect(() => checkpointScheduleFromEnv({ AUDIT_CHECKPOINT_URL: "https://sink.example/cp", AUDIT_CHECKPOINT_INTERVAL_MIN: "soon" })).toThrow(/audit_checkpoint_interval_invalid/);
   });
 
+  test("a URL with a valid interval but no AUDIT_CHAIN_HMAC_KEY fails at boot, before listen", () => {
+    const env = { AUDIT_CHECKPOINT_URL: "https://checkpoints.example/cp", AUDIT_CHECKPOINT_INTERVAL_MIN: "5" };
+    const runner = {
+      listCopropertyIds: async () => [],
+      runTenant: async () => {
+        throw new Error("must not run");
+      },
+      log: () => {},
+    };
+    expect(() => startAuditCheckpointing(env, runner)).toThrow("audit_chain_key_missing");
+  });
+
   test("a plain-http URL fails at boot", () => {
     expect(() => checkpointScheduleFromEnv({ AUDIT_CHECKPOINT_URL: "http://sink.example/cp", AUDIT_CHECKPOINT_INTERVAL_MIN: "15" })).toThrow(/audit_checkpoint_sink_insecure/);
   });
