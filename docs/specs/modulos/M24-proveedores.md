@@ -1,6 +1,6 @@
 # M24 Proveedores (terceros, contratos, órdenes de compra, evaluación): spec técnica
 
-Status de evidência: `spec-only`. Só existe M43 (`GET /v1/public/vendor-bids/:token`, stub com fixture) no repo; nenhuma tabela, rota ou tela de M24 (seção 9).
+Status de evidência: `parcial`. Fatia 1 implementada (`vendors` e `contracts`, rotas de proveedores e contratos, sem OC, avaliações, alertas nem tela); o resto segue `spec-only` (seção 9).
 Status de preparação: `bloqueado` (decisões D-2 a D-15 pendentes; G-TENANT, G-FISC e G-PAY `abierto` por D-O3(2)).
 Jurisdição: `CO` (pacote de país inicial). O núcleo é neutro: nenhuma constante de país no código; umbrales, identificadores fiscais e regras legais entram como dado (`country_pack`, `jurisdiction_rule`, `approval_thresholds`).
 
@@ -88,7 +88,7 @@ Regras jurídicas (sem fonte validada; não são parecer):
 
 ## 5. Modelo de dados
 
-Todas as tabelas: `id uuid pk`, `coproperty_id uuid not null` (tenant, RLS), `country_code char(2) not null`, `created_at timestamptz`, `created_by uuid`. Estado real: nenhuma existe (seção 9). Nomes planejados em inglês.
+Todas as tabelas: `id uuid pk`, `coproperty_id uuid not null` (tenant, RLS), `country_code char(2) not null`, `created_at timestamptz`, `created_by uuid`. Estado real: `vendors` e `contracts` existem (fatia 1, seção 9), com os nomes e as colunas abaixo ajustados ao que a fatia grava; as demais tabelas não existem. Nomes planejados em inglês.
 
 `vendors`
 | Campo | Tipo | Nulo | PII | Índice / unicidade |
@@ -148,7 +148,7 @@ Consumidos, não criados aqui: `country_pack` e `jurisdiction_rule` ([multi-pais
 
 ## 6. API
 
-Planejado. Nenhuma rota existe (seção 9). Prefixo proposto `/v1/coproperties/:coproperty_id/...`. Papel = matriz da seção 3. Escrita financeira (`purchase_orders`) exige `Idempotency-Key`.
+Fatia 1 implementada (seção 9): as rotas de `vendors` e `contracts` existem com o prefixo `/v1/coproperties/:coproperty_id/...`. As demais rotas são planejadas. Papel = matriz da seção 3. Escrita financeira (`purchase_orders`) exige `Idempotency-Key`.
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros |
 | --- | --- | --- | --- | --- | --- |
@@ -202,35 +202,38 @@ Integrações que tocam pagamento, fiscal, documento ou banco referenciam [multi
 
 ## 9. Estado real no repo
 
-Verificado com grep em `apps/api/src`, `apps/web/src`, `packages/contracts/src`, `apps/api/db/migrations`:
-- Tabelas: `apps/api/src/db/schema.ts` (`managementCompanies`), `:29` (`coproperties`), `:50` (`memberships`). Nenhuma tabela `vendors`, `contracts`, `purchase_orders`, `vendor_evaluations`. Migrations `0000_better_auth_core.sql`, `0001_tenant_rls.sql` sem proveedores.
-- Rotas: `apps/api/src/app.ts:95-96` (lista `procurement.vendorBid`), `:174` (`GET /v1/public/vendor-bids/:token`). Nenhuma `/v1/vendors`, `/v1/contracts`, `/v1/purchase-orders`.
-- Handler: `apps/api/src/modules/procurement/handlers.ts:1-22` (`handlePublicVendorBid`, marcado "Stub E1"). Este é M43, não M24.
-- Fixture: `apps/api/src/modules/domain/dev-fixtures.ts` (tipo `VendorBidSession`), `:298-303` (fixture `vendorBid`, token de demonstração), `:504-507` (`getVendorBidByToken`). Teste: `apps/api/src/modules/p0-p1-routes.test.ts:85-89`.
-- RLS: `apps/api/src/tenant/rls.ts:20-29` (`withUserContext`), `:31-` (`withTenantContext`, `coproperty_id`).
-- Papéis: `apps/api/src/auth/roles.ts:6-19`; `COUNCIL_SHELL_ROLES` em `:25`; `FISCAL_OVERSIGHT_ROLES` em `:32`. Sem papel `purchasing`.
-- Contratos: `packages/contracts/src/` sem `vendors.ts`, `purchase-orders.ts` nem `contracts.ts`. `operations.ts:3-12` (`obligationSchema`, M44) não é de M24.
-- Web: nenhuma tela de proveedores em `apps/web/src`.
+Fatia 1 (vendors e contracts), branch `claude/m24-proveedores`:
+- Migration `apps/api/db/migrations/0097_m24_vendors_contracts.sql` (journal idx 97, `when` 1798003500000; snapshot `0097_snapshot.json`, `prevId` do 0094). Número e `when` seguem a fila de `docs/programa/migracoes-alocacao.md` (máximo da main + 1, `when` + 100000). A migration 0093 já existe na main (`approval_consumption`), por isso não é 0093. FORCE RLS nas duas tabelas, política `copropertyIsolation`, `gestiaph_app` com SELECT e INSERT, e UPDATE só em colunas editáveis de `vendors`; sem DELETE, sem UPDATE em `contracts`.
+- Schema: `apps/api/src/db/schema.ts` (`vendors`, `contracts`). Constraints: `vendors_tax_identity_unique`, status em `active | suspended | blocked`, motivo obrigatório fora de `active`, `contracts_dates_check` (`ends_on > starts_on`), `contracts_amount_check` (`amount_minor >= 0`), FK composta `contracts (vendor_id, coproperty_id)` para `vendors`, idempotência por (`coproperty_id`, `idempotency_key`).
+- Domínio: `apps/api/src/modules/proveedores/domain/`: `vendors.ts` (núcleo de #195: transições de estado, identificação fiscal), `vendor-input.ts` (validação de criação e de PATCH), `contracts.ts` (vigência, monto, moneda), `country-pack.ts` (dados do pacote CO, D-5).
+- Repositório: `repository.ts` (porta), `drizzle-repository.ts` (Postgres, `withTenantContext`), `memory-repository.ts` (duplo de teste com as mesmas regras). Casos de uso: `use-cases.ts`. HTTP: `handlers.ts`, registrado em `apps/api/src/app.ts`.
+- Catálogo e contratos: `apps/api/src/openapi/catalog.ts`; `packages/contracts/src/proveedores.ts` (export `@gestiaph/contracts/proveedores`).
+- Rotas: `POST` e `GET /v1/coproperties/:coproperty_id/vendors`; `GET` e `PATCH .../vendors/:vendor_id`; `POST` e `GET .../vendors/:vendor_id/contracts`. Papéis: `apps/api/src/modules/proveedores/use-cases.ts` (`READ_ROLES`, `VENDOR_WRITE_ROLES`, `CONTRACT_WRITE_ROLES`).
+- Isolamento: `apps/api/src/tenant/cross-tenant-probes-proveedores.test.ts` (sondas A→B para `vendors` e `contracts`, registradas em `cross-tenant-probe-tables.ts`).
 
-Conclusão: `spec-only`. Único código de domínio relacionado é o stub de M43.
+Ainda não existe: `purchase_orders`, `approval_thresholds`, `vendor_evaluations`, alertas de vencimento (RN-7), leitura de póliza (M26) e obligaciones (M44), telas em `apps/web`, papel `purchasing` (D-3). O evento `vendor.status.changed.v1` é gravado no `event_store` a cada mudança de estado; a criação de proveedor não gera evento nesta fatia.
+
+Conclusão: `parcial` (fatia 1). Único código de M43 relacionado continua sendo o stub de `procurement`, que não é M24.
 
 ## 10. Testes
 
-Planejados (nenhum existe). Mapeados a US/RN. Defeito plausível em cada um.
+Mapeados a US/RN. Defeito plausível em cada um. Estado após a fatia 1 em `[x]` (implementado e verde com Postgres) ou `[ ]` (planejado).
 
-- T-1 (US-1, RN-1): `POST /vendors` sem `coproperty_id` → 400. Defeito: proveedor órfão sem tenant.
-- T-2 (RN-1, RN-2): proveedor da copropiedade A não aparece em B nem por ID (404). Defeito: fuga cross-tenant, bloqueante de G-TENANT.
-- T-3 (RN-2): mesmo `tax_id` duplicado na mesma copropiedade → 409; na outra copropiedade → 201. Defeito: duplicado ou mistura entre tenants.
-- T-4 (RN-2): `tax_id_type` fora de `country_pack.document_types` → 422. Defeito: identificador de outro país aceito como válido.
-- T-5 (US-3, US-4, RN-4): OC ≤ umbral 1 aprovada por `admin_ph`; entre umbrales, só `director`; > umbral 2 sem acta não vai a `Aprobada`. Defeito: auto-aprovação de consejo ou alçada errada.
-- T-6 (RN-5): `Cerrada → Borrador` → 409. Defeito: reabrir OC encerrada e reexecutar pagamento.
-- T-7 (API, Idempotency-Key): mesma chave em dois `POST /purchase-orders` cria uma OC. Defeito: OC duplicada.
-- T-8 (RN-6): `amount_minor` aceita apenas inteiro positivo; soma de OCs é exata. Defeito: arredondamento de float.
-- T-9 (RN-7): alerta de vencimiento dispara uma vez por janela de 30, 15 e 7 dias, com data calculada em `America/Bogota`. Defeito: alerta duplicado ou dia errado.
-- T-10 (RN-8): avaliação com período repetido → 409; score 0 ou 6 → 422. Defeito: score inválido na comparação entre proveedores.
-- T-11 (matriz §3): `residente`, `copropietario`, `porteria`, `staff` recebem 403 em todas as rotas de M24. Defeito: vazamento de dados de proveedor a residente.
-- T-12 (RN-9): suspensão sem `status_reason` → 422; com motivo, evento `vendor.status_changed` aparece no log. Defeito: bloqueio sem rastro.
-- T-13 (RN-3): mudança de umbral cria nova versão e não altera OC já aprovada. Defeito: reaprovação retroativa.
+- [x] T-1 (US-1, RN-1): sem `X-Coproperty-Id` → 400 `missing_coproperty_id`; path que não é o header → 403 `forbidden_coproperty` (`http.test.ts`, `cross-tenant`). Defeito: proveedor órfão sem tenant.
+- [x] T-2 (RN-1, RN-2): proveedor de A não aparece em B nem por ID (404) e não pode ser movido (sondas `cross-tenant-probes-proveedores.test.ts`; `use-cases.test.ts`; `drizzle-repository.test.ts`, FK composta). Defeito: fuga cross-tenant, bloqueante de G-TENANT.
+- [x] T-3 (RN-2): mesmo `tax_id` na mesma copropiedade → 409 `tax_identity_taken`; na outra → 201 (`use-cases.test.ts`, `drizzle-repository.test.ts`). Defeito: duplicado ou mistura entre tenants.
+- [x] T-4 (RN-2): `tax_id_type` fora de `country_pack.document_types` → 422 `tax_id_type_not_allowed` (`vendor-input.test.ts`, `use-cases.test.ts`). Defeito: identificador de outro país aceito como válido.
+- [ ] T-5 (US-3, US-4, RN-4): OC e umbrales. Fora da fatia 1.
+- [ ] T-6 (RN-5): OC. Fora da fatia 1.
+- [x] T-7 (API, Idempotency-Key): replay com mesma chave e corpo → 200 sem segunda linha; mesma chave com corpo diferente → 409 `idempotency_key_reused` (vendors e contracts; `http.test.ts`, `use-cases.test.ts`). OC: pendente. Defeito: registro duplicado.
+- [x] T-8 (RN-6): `amount_minor` aceita só inteiro não negativo (`contracts.test.ts`, `http.test.ts`); valor exato em bigint (`drizzle-repository.test.ts`, 987 654 321 000). Soma de OCs: pendente. Defeito: arredondamento de float.
+- [ ] T-9 (RN-7): alerta de vencimento. Fora da fatia 1.
+- [ ] T-10 (RN-8): avaliação. Fora da fatia 1.
+- [x] T-11 (matriz §3, parcial): `residente`, `porteria`, `staff` e `supervisor_seguridad` recebem 403 em todas as rotas de M24; `accountant` e `director` não criam nem editam vendor; `revisor_fiscal` não cria contrato (`http.test.ts`, via handlers, sem banco). Não cobertos por HTTP: `copropietario` (sem usuário de dev com esse papel) e a leitura de `tesorero_consejo` e `secretario_consejo` (o dev-store não tem usuários com esses papéis; a lista de leitura está em `READ_ROLES`). Defeito: vazamento de dados de proveedor a residente.
+- [x] T-12 (RN-9): suspensão sem `status_reason` → 422 `status_reason_required` sem escrita; com motivo, evento `vendor.status.changed.v1` no `event_store` (`use-cases.test.ts`, `drizzle-repository.test.ts`). Defeito: bloqueio sem rastro.
+- [ ] T-13 (RN-3): mudança de umbral. Fora da fatia 1.
+
+Também cobertos nesta fatia: contrato com `ends_on` não posterior a `starts_on` (422, domínio e CHECK do banco); `gestiaph_app` sem permissão para alterar `tax_id`, sem DELETE e sem UPDATE em `contracts` (`drizzle-repository.test.ts`); `vendor.status.changed.v1` dentro do padrão de evento (`EVENT_TYPE_PATTERN`).
 
 ## 11. Debate e decisões
 
@@ -270,6 +273,16 @@ Decisões:
 - D-13: Repositório documental (M16) fora de M24; vínculo por referência. Estado: `pendente CEO`.
 - D-14: Exógena, retenciones e factura electrónica fora de M24 (M13; G-FISC). Estado: `pendente CEO` + CFO + asesor.
 - D-15: Override por sede (DB-B) da plantilla de empresa para umbrales (RN-3). Estado: `pendente CEO`.
+
+Decisões tomadas na fatia 1 (2026-12-11, sem decisão do CEO; revogáveis):
+- D-5 (identificação fiscal CO): NIT para pessoa jurídica, CC e CE para pessoa natural, em `country-pack.ts`. `[DECIDIDO-CEO 2026-12-10, revogável]`: é a recomendação da spec; o pacote de país (D-J1) segue pendente de CEO.
+- D-13 (M16): `contracts.document_ref` é texto (referência ao documento do repositório), sem FK. `[DECIDIDO-CEO 2026-12-10, revogável]`: é a recomendação da spec.
+- Estado `blocked` é terminal no núcleo (`vendors.ts`, marcação do próprio núcleo). A spec (RN-9) só proíbe OC nova; a instrução da fatia pedia "sair de bloqueado só por ação de admin". Hoje não há caminho de saída; a regra fica para decisão. `[DECIDIDO-CEO 2026-12-10, revogável]` no núcleo.
+- Estados persistidos de proveedor: `active`, `suspended`, `blocked` (nomes em inglês, §5). `draft` e `pending_review` do núcleo não são gravados nesta fatia.
+- `ends_on > starts_on` (estrito) no CHECK, como pedido na fatia; a spec (§5) diz `>=`. Diferença a confirmar.
+- Idempotência de `vendors` e `contracts` com colunas `idempotency_key` e `idempotency_fingerprint`; a spec só previa a chave em OC.
+- Número da migration: 0097 (fila da main), não 0093 (já ocupado por `approval_consumption`).
+- Contacto (`contact_*`) e `tax_id` de pessoa natural: armazenados sem regra de retenção. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` (Q-1 e Q-3 seguem abertas).
 
 Objeções:
 - C-1 (Crítico): OC alta sem acta de consejo. Resposta: RN-4 bloqueia `Aprobada`.

@@ -42,7 +42,7 @@ const TAX_ID = /^[A-Za-z0-9.-]+$/;
 const BPS_DENOMINATOR = 10_000n;
 
 /** Parses YYYY-MM-DD and rejects calendar-invalid dates such as 2026-02-31. */
-function parseIsoDate(value: string): number {
+export function parseIsoDate(value: string): number {
   const match = ISO_DATE.exec(value);
   if (!match) {
     throw new ProveedoresRuleError("INVALID_INPUT", `invalid date: ${value}`);
