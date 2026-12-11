@@ -58,6 +58,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Restore Postgres image cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/gestiaph-ci-postgres-19.tar
+          key: gestiaph-ci-postgres-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+
       - name: Start Postgres (random per-run password)
         run: bash scripts/ci/start-postgres.sh
 
@@ -197,6 +203,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Restore Postgres image cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/gestiaph-ci-postgres-19.tar
+          key: gestiaph-ci-postgres-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+
       - name: Start Postgres (random per-run password)
         run: bash scripts/ci/start-postgres.sh
 
@@ -256,6 +268,12 @@ jobs:
       NODE_ENV: test
     steps:
       - uses: actions/checkout@v4
+
+      - name: Restore Postgres image cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/gestiaph-ci-postgres-19.tar
+          key: gestiaph-ci-postgres-19-4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
 
       - name: Start Postgres (random per-run password)
         run: bash scripts/ci/start-postgres.sh
