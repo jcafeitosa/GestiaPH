@@ -5,8 +5,8 @@
 #   scripts/ai/codex.sh <critical|leader|worker> <arquivo-de-prompt|->
 #
 # Perfis (modelo padrão; sobrescrevíveis por variável de ambiente):
-#   critical  revisões de segurança e arquitetura  CODEX_MODEL_CRITICAL (padrão gpt-5.6-terra)
-#   leader    líderes de frente                    CODEX_MODEL_LEADER   (padrão gpt-5.6-terra)
+#   critical  revisões de segurança e arquitetura  CODEX_MODEL_CRITICAL (padrão gpt-6.2-sol)
+#   leader    líderes de frente                    CODEX_MODEL_LEADER   (padrão gpt-6.1-terra)
 #   worker    workers e especialistas              CODEX_MODEL_WORKER   (padrão gpt-6-luna)
 #
 # O prompt entra por arquivo ou por stdin (-) e nunca vai na linha de comando.
@@ -24,8 +24,8 @@ profile="$1"
 input="$2"
 
 case "$profile" in
-  critical) model="${CODEX_MODEL_CRITICAL:-gpt-5.6-terra}" ;;
-  leader)   model="${CODEX_MODEL_LEADER:-gpt-5.6-terra}" ;;
+  critical) model="${CODEX_MODEL_CRITICAL:-gpt-6.2-sol}" ;;
+  leader)   model="${CODEX_MODEL_LEADER:-gpt-6.1-terra}" ;;
   worker)   model="${CODEX_MODEL_WORKER:-gpt-6-luna}" ;;
   *)
     echo "perfil desconhecido: $profile (use critical, leader ou worker)" >&2

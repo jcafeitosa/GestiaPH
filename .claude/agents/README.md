@@ -22,11 +22,11 @@ scripts/ai/codex.sh worker   -                     # workers e especialistas, pr
 
 | Perfil | Uso | Modelo padrão | Sobrescrever |
 | --- | --- | --- | --- |
-| `critical` | revisões de segurança e arquitetura | `gpt-5.6-terra` | `CODEX_MODEL_CRITICAL` |
-| `leader` | líderes de frente | `gpt-5.6-terra` | `CODEX_MODEL_LEADER` |
+| `critical` | revisões de segurança e arquitetura | `gpt-6.2-sol` | `CODEX_MODEL_CRITICAL` |
+| `leader` | líderes de frente | `gpt-6.1-terra` | `CODEX_MODEL_LEADER` |
 | `worker` | workers e especialistas | `gpt-6-luna` | `CODEX_MODEL_WORKER` |
 
-Modelos verificados em 2026-12-10 com a conta ChatGPT do Codex CLI: `gpt-6-luna`, `gpt-5.6-terra` e `gpt-5.6-luna` respondem. `gpt-6.2-sol` e `gpt-6.1-terra` são recusados por essa conta; por isso `critical` e `leader` usam `gpt-5.6-terra` até que a conta tenha acesso a eles. Troque pela variável de ambiente, sem alterar o script.
+Modelos verificados em 2026-12-10 com a conta ChatGPT do Codex CLI: `gpt-6-luna`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-5.6-terra` e `gpt-5.6-luna` respondem. Os perfis `critical` (`gpt-6.2-sol`) e `leader` (`gpt-6.1-terra`) usam os modelos 6.x. Antes de 2026-12-11 `gpt-6.2-sol` e `gpt-6.1-terra` eram recusados pela conta, e `gpt-5.6-terra` era o substituto provisório aprovado pelo CEO. Se a conta perder o acesso, troque pela variável de ambiente, sem alterar o script.
 
 Regras para quem usa o wrapper:
 
