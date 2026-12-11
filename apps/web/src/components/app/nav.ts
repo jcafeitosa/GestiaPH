@@ -89,6 +89,9 @@ const HOME_GROUP: Partial<Record<Role, NavGroupId>> = {
   porteria: "porteria",
   residente: "residente",
   copropietario: "residente",
+  // CEO decision 2026-12-11 (#612): the accountant enters the consejo area until the finance panel exists; then it
+  // moves to its own panel. Without this entry, the administracion group (which now holds /documentos) won the landing.
+  accountant: "consejo",
 };
 
 /**
