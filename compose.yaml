@@ -122,6 +122,26 @@ services:
       start_period: 15s
     networks: [app]
 
+  agent-runtime:
+    build:
+      context: .
+      dockerfile: apps/agent-runtime/Dockerfile
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3100"
+    volumes:
+      - agent-runtime-data:/app/data
+    expose:
+      - "3100"
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:3100/health').then((response) => { if (!response.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    networks: [agent-runtime]
+
   redis:
     # Shared by livekit-server, egress, ingress and SIP (ADR-028 addendum). Pinned to the tag run on the Mac (OrbStack).
     image: redis:8.12.2
@@ -289,12 +309,15 @@ services:
     networks: [app]
 
 volumes:
+  agent-runtime-data:
   redis-data:
   seaweedfs-data:
   db-data:
   mqtt-data:
 
 networks:
+  agent-runtime:
+    driver: bridge
   app:
     driver: bridge
   edge:

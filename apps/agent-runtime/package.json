@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "description": "GestiaPH agent runtime: OpenBot fork (upstream/) plus GestiaPH adapters. Standalone Bun project, outside the root workspaces.",
+  "scripts": {
+    "start": "bun src/headless.ts"
+  },
   "workspaces": {
     "packages": [
       "upstream",
