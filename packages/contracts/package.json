@@ -26,7 +26,9 @@
     "./agents": "./src/agents.ts",
     "./errors": "./src/errors.ts",
     "./communications": "./src/communications.ts",
-    "./access": "./src/access.ts"
+    "./access": "./src/access.ts",
+    "./polls": "./src/polls.ts",
+    "./push": "./src/push.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"
