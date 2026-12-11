@@ -23,6 +23,7 @@ import {
 import { runInRequestTx } from "./tenant/rls.ts";
 import { handleMintCallToken } from "./livekit/handlers.ts";
 import { handleRecordingConsent, handleRecordingStart } from "./livekit/recording-handlers.ts";
+import { handleSubscribePush, handleUnsubscribePush, handleVapidPublicKey } from "./push/handlers.ts";
 import { handleCreateWalkieChannel, handleListWalkieChannels } from "./livekit/walkie-channels.ts";
 import { handleLiveKitWebhook } from "./livekit/webhooks.ts";
 import { loadLiveKitConfig } from "./livekit/config.ts";
@@ -129,6 +130,11 @@ import {
   handlePublishCoefficientVersion,
 } from "./modules/directorio/handlers.ts";
 import { handleListEventCredentials, handleRegenerateEventPassword } from "./modules/wifi/event-routes.ts";
+import {
+  handleApplySpaceTemplate,
+  handleCreateSpaceNode,
+  handleListSpaceNodes,
+} from "./modules/spatial/handlers.ts";
 import {
   handleCreatePost,
   handleListPosts,
@@ -286,6 +292,9 @@ export function createApp() {
     .patch("/v1/pqrs/:id/status", async ({ request, params }) =>
       handleChangePqrsStatus(request, params.id),
     )
+    .get("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleListSpaceNodes(request)))
+    .post("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleCreateSpaceNode(request)))
+    .post("/v1/space-nodes/template", async ({ request }) => runInRequestTx(() => handleApplySpaceTemplate(request)))
     .get("/v1/polls", async ({ request }) => runInRequestTx(() => handleListPolls(request)))
     .post("/v1/polls", async ({ request }) => runInRequestTx(() => handleCreatePoll(request)))
     .get("/v1/polls/:id", async ({ request, params }) => runInRequestTx(() => handleGetPoll(request, params.id)))
@@ -424,6 +433,9 @@ export function createApp() {
     .post("/v1/payments/wompi/checkout-signature", async ({ request }) =>
       handleWompiCheckoutSignature(request, wompiConfig),
     )
+    .get("/v1/push/vapid-public-key", async ({ request }) => runInRequestTx(() => handleVapidPublicKey(request)))
+    .post("/v1/push/subscriptions", async ({ request }) => runInRequestTx(() => handleSubscribePush(request)))
+    .delete("/v1/push/subscriptions", async ({ request }) => runInRequestTx(() => handleUnsubscribePush(request)))
     .post("/v1/livekit/webhook", async ({ request }) => handleLiveKitWebhook(request, loadLiveKitConfig()))
     .post("/v1/webhooks/wompi", async ({ request }) =>
       handleWompiWebhook(request, wompiConfig),
