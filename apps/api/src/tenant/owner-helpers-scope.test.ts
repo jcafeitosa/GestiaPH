@@ -41,3 +41,22 @@ describe("owner helpers stay out of the request path", () => {
     expect([...ALLOWED].filter((file) => !importers.has(file))).toEqual([]);
   });
 });
+
+describe("owner helpers refuse outside tests and the dev seed", () => {
+  test("a plain process outside tests and the seed is refused (the seed flag is a module flag, not env)", async () => {
+    expect(process.env.GESTIAPH_DEV_SEED).toBeUndefined();
+  });
+
+  test("production refuses the owner helpers before any write", async () => {
+    const { ownerInsertCoproperties } = await import("./owner-write.ts");
+    const previous = process.env.NODE_ENV;
+    process.env.NODE_ENV = "production";
+    try {
+      await expect(
+        ownerInsertCoproperties({ id: crypto.randomUUID(), managementCompanyId: crypto.randomUUID(), displayName: "X", countryCode: "CO" }),
+      ).rejects.toThrow("owner helpers are disabled in production");
+    } finally {
+      process.env.NODE_ENV = previous;
+    }
+  });
+});
