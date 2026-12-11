@@ -36,3 +36,9 @@ Regras para quem usa o wrapper:
 - Credenciais ficam no login de cada ferramenta (`omp login` para o provedor `openai-codex`, ou `codex login`). Nunca copie, leia ou grave `~/.codex/auth.json`, `~/.omp` ou tokens em scripts, prompts ou PRs.
 
 Limitação de ambiente: o wrapper só funciona onde o `omp` (ou o `codex`) está instalado e logado, hoje o Mac do time, via Remote Control. Threads na nuvem não têm a ferramenta nem a credencial. Para rodar na nuvem seria preciso `OPENAI_API_KEY` no ambiente.
+
+### Regra para workers e especialistas
+
+- Antes de chamar um modelo, o worker ou especialista roda `scripts/ai/route.sh <papel> <prompt-file|->`. Nunca chama `omp` nem `codex` direto.
+- Só usa o subagente Claude quando o roteador sai com código 75 (nenhum provedor abaixo da margem) ou quando todas as lanes falham (código 1).
+- O prompt entra por arquivo ou stdin. Credenciais ficam nos logins das ferramentas, nunca no repositório.
