@@ -3,7 +3,7 @@
 // are real Postgres rows, so the suite is gated on TEST_DATABASE_URL like the other DB suites.
 import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive, ownerTx } from "./owner-write.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { resolve } from "node:path";
 import { db } from "../db/client.ts";
 import { managementCompanies, memberships, user } from "../db/schema.ts";
@@ -19,12 +19,16 @@ const coOther = crypto.randomUUID();
 const userTwo = crypto.randomUUID();
 const userNone = crypto.randomUUID();
 const userOther = crypto.randomUUID();
-const userIds = [userTwo, userNone, userOther];
+const userStatus = crypto.randomUUID();
+const coSuspended = crypto.randomUUID();
+const coEnded = crypto.randomUUID();
+const userIds = [userTwo, userNone, userOther, userStatus];
 
 type Membership = {
   management_company_id: string;
   coproperty_id: string;
   coproperty_name: string;
+  status: string;
   roles: string[];
 };
 type CaseResult = {
@@ -33,7 +37,7 @@ type CaseResult = {
 };
 
 async function runProductionCases(): Promise<Record<string, CaseResult>> {
-  const cases = { twoMemberships: userTwo, noMemberships: userNone, noSession: null };
+  const cases = { twoMemberships: userTwo, noMemberships: userNone, statusCases: userStatus, noSession: null };
   const script = `
 const { auth } = await import(${JSON.stringify(authModule)});
 const { createApp } = await import(${JSON.stringify(appModule)});
@@ -104,6 +108,23 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("GET /v1/session/memberships (pr
     ]) {
       await ownerTx(row.copropertyId, (tx) => tx.insert(memberships).values(row));
     }
+    // One membership whose link is SUSPENDED, and one whose link has ended (no open link: UNLINKED).
+    await ownerInsertCoproperties([
+      { id: coSuspended, managementCompanyId: mcId, displayName: "Conjunto Suspendido", countryCode: "EC" },
+      { id: coEnded, managementCompanyId: mcId, displayName: "Conjunto Finalizado", countryCode: "EC" },
+    ]);
+    for (const co of [coSuspended, coEnded]) await ownerLinkActive(co, mcId);
+    for (const co of [coSuspended, coEnded]) {
+      await ownerTx(co, (tx) =>
+        tx.insert(memberships).values({ userId: userStatus, copropertyId: co, managementCompanyId: mcId, roles: ["copropietario"] }),
+      );
+    }
+    await ownerTx(coSuspended, (tx) =>
+      tx.execute(sql`update coproperty_management set status = 'SUSPENDED' where coproperty_id = ${coSuspended}::uuid`),
+    );
+    await ownerTx(coEnded, (tx) =>
+      tx.execute(sql`update coproperty_management set ended_at = now() where coproperty_id = ${coEnded}::uuid`),
+    );
     results = await runProductionCases();
   });
 
@@ -119,12 +140,20 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("GET /v1/session/memberships (pr
     expect(list.map((m) => m.coproperty_id).sort()).toEqual([coA, coB].sort());
     expect(list.find((m) => m.coproperty_id === coA)).toMatchObject({
       coproperty_name: "Conjunto Alfa",
+      status: "ACTIVE",
       roles: ["copropietario"],
     });
     expect(list.find((m) => m.coproperty_id === coB)).toMatchObject({
       coproperty_name: "Conjunto Beta",
+      status: "ACTIVE",
       roles: ["admin_ph"],
     });
+  });
+
+  test("each membership reports the status of its management link: SUSPENDED, or UNLINKED once the link ended", () => {
+    const list = results.statusCases?.body.memberships ?? [];
+    expect(list.find((m) => m.coproperty_id === coSuspended)).toMatchObject({ status: "SUSPENDED" });
+    expect(list.find((m) => m.coproperty_id === coEnded)).toMatchObject({ status: "UNLINKED" });
   });
 
   test("a user without memberships gets an empty list", () => {
