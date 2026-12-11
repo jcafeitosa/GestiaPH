@@ -58,7 +58,7 @@ import {
   tenantTables,
 } from "./cross-tenant-probe.ts";
 import { PROBED_TABLES } from "./cross-tenant-probe-tables.ts";
-import { ownerTx } from "./owner-write.ts";
+import { ownerLinkActive, ownerTx } from "./owner-write.ts";
 
 const DEV_MC = DEV_MANAGEMENT_COMPANY_ID;
 
@@ -499,6 +499,8 @@ describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves te
 
   test("M52 staff: a login linked to a staff row must hold a membership in that coproperty (FK, not only app code)", async () => {
     // The fixtures have no membership for A, so this test adds one for DEV_USER_ALPHA and removes it afterwards.
+    // Memberships need an ACTIVE coproperty_management link (migration 0085 policy), so link A first.
+    await ownerLinkActive(A, DEV_MANAGEMENT_COMPANY_ID);
     const added = await ownerTx(A, (tx) =>
       tx
         .insert(memberships)
