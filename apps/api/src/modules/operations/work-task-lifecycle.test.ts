@@ -22,6 +22,9 @@ import type { TenantContext } from "../../tenant/types.ts";
 import { changeWorkTaskStatus, ensureAssigneeMembersOfA, listWorkTasks, resetOperationsFixtures } from "./store.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
+if (!DB_TESTS && (process.env.CI !== undefined || process.env.REQUIRE_DB !== undefined)) {
+  throw new Error("work-task-lifecycle.test: TEST_DATABASE_URL is required in CI (CI or REQUIRE_DB is set)");
+}
 const app = createApp();
 
 function patch(user: string, taskId: string, body: unknown, copropertyId = DEV_COPROPERTY_A): Request {

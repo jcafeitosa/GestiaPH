@@ -647,9 +647,9 @@ export type PqrsTaskResult =
   | { ok: false; code: "pqrs_not_found" | "not_maintenance" | "pqrs_closed" | "conflict" };
 
 /**
- * D-3 / RN-10: creates the maintenance task of a PQRS routed to M11. Under an advisory lock per case it returns the
- * existing task when there is one, so a case never yields two tasks. The task id is derived from the case id, which
- * backs the rule with the primary key. Title carries the radicado number only, never the subject (it may hold personal
+ * D-3 / RN-10: creates the maintenance task of a PQRS routed to M11. An advisory lock serializes creation for a case,
+ * and lookup plus the unique index use `pqrs_id` so a case never yields two linked tasks. The task id is a UUID to
+ * avoid collisions with manual tasks. Title carries the radicado number only, never the subject (it may hold personal
  * data, spec 5.1). Needs INSERT on work_task for gestiaph_app, which migration 0013 does not grant.
  */
 export function createTaskFromPqrs(
@@ -672,13 +672,7 @@ export function createTaskFromPqrs(
     const [existing] = await tx
       .select()
       .from(workTask)
-      .where(
-        and(
-          eq(workTask.copropertyId, ctx.copropertyId),
-          eq(workTask.sourceType, source.source_type),
-          eq(workTask.sourceId, source.source_id),
-        ),
-      );
+      .where(and(eq(workTask.copropertyId, ctx.copropertyId), eq(workTask.pqrsId, pqrsId)));
     if (existing) return { ok: true, task: toWorkTask(existing), created: false };
     // A closed case is terminal (M5 RN-6): it cannot start new maintenance work. An existing task is still returned above.
     if (caseRow.status === "closed") return { ok: false, code: "pqrs_closed" };
@@ -687,7 +681,7 @@ export function createTaskFromPqrs(
     const [row] = await tx
       .insert(workTask)
       .values({
-        id: `task-${pqrsId}`,
+        id: crypto.randomUUID(),
         copropertyId: ctx.copropertyId,
         title: `Atender PQRS radicado ${caseRow.radicadoNumber}`,
         status: "todo",

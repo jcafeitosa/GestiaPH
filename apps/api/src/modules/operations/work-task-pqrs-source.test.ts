@@ -24,6 +24,9 @@ import {
 } from "./store.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
+if (!DB_TESTS && (process.env.CI !== undefined || process.env.REQUIRE_DB !== undefined)) {
+  throw new Error("work-task-pqrs-source.test: TEST_DATABASE_URL is required in CI (CI or REQUIRE_DB is set)");
+}
 const app = createApp();
 
 const ctxFor = (copropertyId: string): TenantContext => ({
@@ -41,11 +44,13 @@ async function tasksFromCase(pqrsId: string) {
 
 /** Every history row of the task created for a case, read as coproperty A. */
 async function historyOfCaseTask(pqrsId: string) {
+  const [task] = await tasksFromCase(pqrsId);
+  if (!task) return [];
   return withTenantContext(ctxA, (tx) =>
     tx
       .select()
       .from(workTaskEvent)
-      .where(sql`${workTaskEvent.workTaskId} = ${`task-${pqrsId}`}`),
+      .where(sql`${workTaskEvent.workTaskId} = ${task.id}`),
   );
 }
 
@@ -137,7 +142,7 @@ describe.skipIf(!DB_TESTS)("closed PQRS cannot start new maintenance work (M5 RN
     expect(await res.json()).toMatchObject({ error: "pqrs_closed" });
 
     expect(await tasksFromCase(pqrs.id)).toHaveLength(0);
-    expect((await listWorkTasks(ctxA)).find((t) => t.id === `task-${pqrs.id}`)).toBeUndefined();
+    expect(await listWorkTasks(ctxA)).not.toContainEqual(expect.objectContaining({ source_id: pqrs.id }));
     expect(await historyOfCaseTask(pqrs.id)).toHaveLength(0);
   });
 
@@ -149,29 +154,50 @@ describe.skipIf(!DB_TESTS)("closed PQRS cannot start new maintenance work (M5 RN
 
     const res = await app.handle(postWorkTask(pqrs.id));
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ created: false, task: { id: `task-${pqrs.id}`, source_id: pqrs.id } });
+    expect(await res.json()).toMatchObject({ created: false, task: { source_id: pqrs.id } });
     expect(await tasksFromCase(pqrs.id)).toHaveLength(1);
     expect(await historyOfCaseTask(pqrs.id)).toHaveLength(1);
   });
-  test("P1 (critic): a manual task already holding id task-<pqrsId> makes the PQRS POST answer 409 conflict, and creates no second task", async () => {
-    const pqrs = await createPqrs(ctxA, "Colisión de identificador de tarea", "PQRS-QUE", "M11");
-    // A manual task that uses the derived id and is not linked to the case: the case-link lookup cannot see it.
+  test("a manual task id cannot collide with a task created from PQRS", async () => {
+    const pqrs = await createPqrs(ctxA, "Identificador de tarea manual", "PQRS-QUE", "M11");
     await ownerTx(DEV_COPROPERTY_A, async (tx) => {
       await tx.insert(workTask).values({
         id: `task-${pqrs.id}`,
         copropertyId: DEV_COPROPERTY_A,
-        title: "Tarea manual con el mismo identificador",
+        title: "Tarea manual con identificador coincidente",
         status: "todo",
         priority: "routine",
         sourceType: "manual",
       });
     });
 
-    expect(await createTaskFromPqrs(ctxA, pqrs.id, { priority: "high" })).toEqual({ ok: false, code: "conflict" });
-    const res = await app.handle(postWorkTask(pqrs.id));
-    expect(res.status).toBe(409);
-    expect(await res.json()).toMatchObject({ error: "conflict" });
-    expect(await tasksFromCase(pqrs.id)).toHaveLength(0);
-    expect(await historyOfCaseTask(pqrs.id)).toHaveLength(0);
+    const result = await createTaskFromPqrs(ctxA, pqrs.id, { priority: "high" });
+    expect(result.ok && result.created).toBe(true);
+    expect(result.ok && result.task.id).not.toBe(`task-${pqrs.id}`);
+    expect(await tasksFromCase(pqrs.id)).toHaveLength(1);
+    expect(await historyOfCaseTask(pqrs.id)).toHaveLength(1);
+    const response = await app.handle(postWorkTask(pqrs.id));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ created: false, task: { source_id: pqrs.id } });
+  });
+  test("only pqrs_id identifies an existing task for idempotency", async () => {
+    const pqrs = await createPqrs(ctxA, "PQRS con vínculo pendiente", "PQRS-QUE", "M11");
+    const unlinkedTaskId = crypto.randomUUID();
+    await ownerTx(DEV_COPROPERTY_A, async (tx) => {
+      await tx.insert(workTask).values({
+        id: unlinkedTaskId,
+        copropertyId: DEV_COPROPERTY_A,
+        title: "Tarea sin vínculo único",
+        status: "todo",
+        priority: "routine",
+        sourceType: "pqrs",
+        sourceId: pqrs.id,
+        pqrsId: null,
+      });
+    });
+
+    const result = await createTaskFromPqrs(ctxA, pqrs.id, { priority: "high" });
+    expect(result.ok && result.created).toBe(true);
+    expect(result.ok && result.task.id).not.toBe(unlinkedTaskId);
   });
 });

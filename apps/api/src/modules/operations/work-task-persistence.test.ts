@@ -32,6 +32,9 @@ import {
 } from "./store.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
+if (!DB_TESTS && (process.env.CI !== undefined || process.env.REQUIRE_DB !== undefined)) {
+  throw new Error("work-task-persistence.test: TEST_DATABASE_URL is required in CI (CI or REQUIRE_DB is set)");
+}
 const app = createApp();
 
 const ctxFor = (
@@ -98,6 +101,10 @@ async function historyOf(ctx: TenantContext, taskId: string) {
       .where(sql`${workTaskEvent.workTaskId} = ${taskId}`)
       .orderBy(workTaskEvent.seq),
   );
+}
+async function historyOfPqrs(pqrsId: string) {
+  const task = (await listWorkTasks(ctxA)).find((item) => item.source_id === pqrsId);
+  return task ? historyOf(ctxA, task.id) : [];
 }
 
 /** Every history row of coproperty A, to detect any write the refused requests might have made. */
@@ -224,7 +231,7 @@ describe.skipIf(!DB_TESTS)("history written by the store", () => {
       "M11",
     );
     await createTaskFromPqrs(ctxA, pqrs.id, { priority: "high" });
-    const events = await historyOf(ctxA, `task-${pqrs.id}`);
+    const events = await historyOfPqrs(pqrs.id);
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
       eventType: "created",
@@ -258,6 +265,24 @@ describe.skipIf(!DB_TESTS)("history written by the store", () => {
     });
     expect(events[1]).toMatchObject({
       fromAssigneeUserId: DEV_USER_THETA,
+      toAssigneeUserId: DEV_USER_THETA,
+    });
+  });
+  test("assigning without changing status records status_changed with equal from and to", async () => {
+    const result = await changeWorkTaskStatus(
+      ctxA,
+      "task-002",
+      { status: "todo", assigneeUserId: DEV_USER_THETA },
+      "any",
+    );
+    expect(result.ok).toBe(true);
+    const events = await historyOf(ctxA, "task-002");
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      eventType: "status_changed",
+      fromStatus: "todo",
+      toStatus: "todo",
+      fromAssigneeUserId: null,
       toAssigneeUserId: DEV_USER_THETA,
     });
   });
@@ -406,7 +431,7 @@ describe.skipIf(!DB_TESTS)(
         created: true,
         task: { source_type: "pqrs", source_id: pqrs.id },
       });
-      const events = await historyOf(ctxA, `task-${pqrs.id}`);
+      const events = await historyOfPqrs(pqrs.id);
       expect(events).toHaveLength(1);
       expect(events[0]).toMatchObject({ eventType: "created", actorUserId: DEV_USER_ETA });
     });
@@ -448,7 +473,7 @@ describe.skipIf(!DB_TESTS)(
       expect(await bad.json()).toMatchObject({ error: "invalid_priority" });
       expect(await listWorkTasks(ctxA)).toHaveLength(tasksBefore);
       expect(await allHistoryOfA()).toBe(historyBefore);
-      expect(await historyOf(ctxA, `task-${pqrs.id}`)).toHaveLength(0);
+      expect(await historyOfPqrs(pqrs.id)).toHaveLength(0);
     });
 
     test("401 without the dev user header, and no task or history row is written", async () => {
@@ -462,7 +487,7 @@ describe.skipIf(!DB_TESTS)(
       );
       expect(res.status).toBe(401);
       expect((await listWorkTasks(ctxA)).filter((t) => t.source_id === pqrs.id)).toHaveLength(0);
-      expect(await historyOf(ctxA, `task-${pqrs.id}`)).toHaveLength(0);
+      expect(await historyOfPqrs(pqrs.id)).toHaveLength(0);
     });
 
     test("accountant and resident get 403, and afterwards no task row and no history row exists for the case", async () => {
@@ -474,7 +499,7 @@ describe.skipIf(!DB_TESTS)(
         expect(res.status).toBe(403);
       }
       expect((await listWorkTasks(ctxA)).filter((t) => t.source_id === pqrs.id)).toHaveLength(0);
-      expect(await historyOf(ctxA, `task-${pqrs.id}`)).toHaveLength(0);
+      expect(await historyOfPqrs(pqrs.id)).toHaveLength(0);
     });
 
     test("POST 400: malformed JSON gives invalid_json and does not echo the body", async () => {
@@ -494,7 +519,7 @@ describe.skipIf(!DB_TESTS)(
       expect(res.status).toBe(400);
       expect(JSON.parse(text)).toMatchObject({ error: "invalid_json" });
       expect(text).not.toContain("sentinel-raw-pp");
-      expect(await historyOf(ctxA, `task-${pqrs.id}`)).toHaveLength(0);
+      expect(await historyOfPqrs(pqrs.id)).toHaveLength(0);
     });
 
     test("POST 400: a non-object body answers invalid_payload and does not echo it", async () => {
@@ -516,7 +541,7 @@ describe.skipIf(!DB_TESTS)(
         expect(JSON.parse(text)).toMatchObject({ error: "invalid_payload" });
         expect(text).not.toContain("sentinel-str-pp");
       }
-      expect(await historyOf(ctxA, `task-${pqrs.id}`)).toHaveLength(0);
+      expect(await historyOfPqrs(pqrs.id)).toHaveLength(0);
     });
 
     test("POST 400: a missing priority answers invalid_priority and does not echo other values", async () => {
@@ -528,7 +553,7 @@ describe.skipIf(!DB_TESTS)(
       expect(res.status).toBe(400);
       expect(JSON.parse(text)).toMatchObject({ error: "invalid_priority" });
       expect(text).not.toContain("sentinel-note-pp");
-      expect(await historyOf(ctxA, `task-${pqrs.id}`)).toHaveLength(0);
+      expect(await historyOfPqrs(pqrs.id)).toHaveLength(0);
     });
 
     test("duplicate POST: one created event for the case; the second call (priority emergency) returns the original priority high and due_at null", async () => {
@@ -543,9 +568,9 @@ describe.skipIf(!DB_TESTS)(
       expect(second.status).toBe(200);
       expect(await second.json()).toMatchObject({
         created: false,
-        task: { id: `task-${pqrs.id}`, priority: "high", due_at: null },
+        task: { priority: "high", due_at: null },
       });
-      const events = await historyOf(ctxA, `task-${pqrs.id}`);
+      const events = await historyOfPqrs(pqrs.id);
       expect(events.filter((e) => e.eventType === "created")).toHaveLength(1);
     });
 
