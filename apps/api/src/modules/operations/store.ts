@@ -756,7 +756,7 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now
 
   // res-001 is the unit 1204 booking; the other fixtures sit on 1501. 1204 keeps room for the booking-rule tests and
   // 2001 and 2002 stay empty for them.
-  const reservations = RESERVATION_FIXTURES.map((row, index) => ({
+  const reservations = RESERVATION_FIXTURES.map((row) => ({
     id: row.id,
     copropertyId,
     areaId: row.areaId,
