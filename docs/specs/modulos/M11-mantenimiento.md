@@ -78,7 +78,7 @@ Decisión CEO 2026-12-10 (registrada en `work-order-policy.ts`): `admin_ph` y `d
 | RN-7 | Debounce de eventos MQTT de 15 minutos antes de crear OT. | `debate-coo.md` Rodada 3 (`:109`) | planeado, D-7 |
 | RN-8 | Asignación de emergencia en menos de 2 horas. | `debate-coo.md` Rodada 3 (`:91-111`) | proposta operacional, D-6 (no es regla legal) |
 | RN-9 | Plazo legal de respuesta a PQRS: no se codifica en M11. | [matriz-pqrs-tipos-plazos.md](../../product/matriz-pqrs-tipos-plazos.md) (`:42`, `:50`, `:57`) | `[PENDENTE-ASESOR]` (Q-3) |
-| RN-10 | Una PQRS genera como máximo una tarea (`source_type = pqrs`, `source_id` = id de la PQRS). Respuesta 201 con `created: true` la primera vez; 200 con `created: false` si ya existe. | Anti-patrón de duplicidad sin `linked_id`: [submodulo-enrutamiento-novedades-m5-m21-m11.md](../../product/submodulo-enrutamiento-novedades-m5-m21-m11.md) (`:39`); `store.ts:635-690` (advisory lock por caso, `id = task-<pqrsId>`, índice único `work_task_pqrs_unique`) | implementado; tests T-5 |
+| RN-10 | Una PQRS genera como máximo una tarea (`source_type = pqrs`, `source_id` = id de la PQRS). Respuesta 201 con `created: true` la primera vez; 200 con `created: false` si ya existe. Una segunda llamada con prioridad distinta devuelve la prioridad original; no modifica la tarea existente. | Anti-patrón de duplicidad sin `linked_id`: [submodulo-enrutamiento-novedades-m5-m21-m11.md](../../product/submodulo-enrutamiento-novedades-m5-m21-m11.md) (`:39`); `store.ts` (advisory lock por caso, búsqueda y unicidad por `pqrs_id` mediante `work_task_pqrs_unique`) | implementado; tests T-5 |
 
 ---
 
@@ -92,7 +92,7 @@ Clave de tenant: `coproperty_id uuid not null` en todas las tablas de dominio, c
 
 | Columna | Tipo | Nulo | PII | Nota |
 |---|---|---|---|---|
-| id | text | no | No | PK compuesta con `coproperty_id`. Tarea de PQRS: `task-<pqrsId>` |
+| id | text | no | No | PK compuesta con `coproperty_id`. Tarea de PQRS: UUID independiente de la PQRS |
 | coproperty_id | uuid | no | No | Tenant, RLS |
 | title | text | no | Posible | Puede contener datos de residente; no copiar a logs. Tarea de PQRS: solo el radicado |
 | status | text (check) | no | No | `todo`, `in_progress`, `in_review`, `done`, `blocked` (D-1) |
@@ -105,7 +105,7 @@ Clave de tenant: `coproperty_id uuid not null` en todas las tablas de dominio, c
 
 Nota: el esquema no tiene columnas `country_code`, `created_at` ni `updated_at` en `work_task`; quedan como pendiente de modelo (sin decisión registrada).
 
-Índices y restricciones: PK `(coproperty_id, id)`; índice único parcial `work_task_pqrs_unique` sobre `(coproperty_id, pqrs_id) WHERE pqrs_id IS NOT NULL` (RN-10; la unicidad de la tarea por PQRS también la asegura la PK con `id = task-<pqrsId>` y un advisory lock en `createTaskFromPqrs`). Índices `(coproperty_id, status)` y `(coproperty_id, assignee_user_id)`: planeados, no verificados en el esquema.
+Índices y restricciones: PK `(coproperty_id, id)`; índice único parcial `work_task_pqrs_unique` sobre `(coproperty_id, pqrs_id) WHERE pqrs_id IS NOT NULL` (RN-10; `createTaskFromPqrs` busca la tarea existente por `pqrs_id` y usa este índice para garantizar unicidad). Índices `(coproperty_id, status)` y `(coproperty_id, assignee_user_id)`: planeados, no verificados en el esquema.
 
 ### 5.2 `work_order` (planeado, D-1 y D-2)
 
@@ -140,7 +140,7 @@ Decisión de implementación: `task_activity` renomeada para `work_task_event` (
 
 Append-only: trigger `work_task_event_append_only` (BEFORE UPDATE OR DELETE, para todos los roles, incluido el dueño) y grants `SELECT, INSERT` para `gestiaph_app`. TRUNCATE no lo bloquea el trigger; el rol de app no lo tiene.
 
-Escritura solo en `store.ts`: `createTaskFromPqrs` (evento `created`) y `changeWorkTaskStatus` (evento `status_changed`, solo si cambia estado o asignado; un rechazo no escribe histórico).
+Escritura solo en `store.ts`: `createTaskFromPqrs` (evento `created`) y `changeWorkTaskStatus` (evento `status_changed` al cambiar estado o responsable; si cambia solo el responsable, `from_status` y `to_status` son iguales. Un rechazo no escribe histórico).
 
 Fuente: [modulo-personal-colaboradores.md](../../product/modulo-personal-colaboradores.md) (TaskActivity, `:193`); "saber quién hizo qué y cuándo" en [debate-chro.md](../../programa/debates/debate-chro.md) (`:106`).
 
@@ -158,7 +158,7 @@ Pendente revisão CEO (revogável). Matriz tal como está en el código; no incl
 
 Decisión CEO 2026-12-11 (revocable): matriz solo hacia adelante. Movimientos hacia atrás devuelven 409 `invalid_transition`.
 
-Mismo estado: `checkWorkTaskTransition` lo acepta, pero `changeWorkTaskStatus` lo rechaza con 409 `invalid_transition` salvo que cambie el asignado (así no se escribe histórico espurio).
+Mismo estado: `checkWorkTaskTransition` lo acepta, pero `changeWorkTaskStatus` lo rechaza con 409 `invalid_transition` salvo que cambie el asignado. Un cambio solo de asignado se registra como `status_changed` con `from_status == to_status`.
 
 ---
 
@@ -170,7 +170,7 @@ Estado real: rutas en `apps/api/src/app.ts:384-386` (POST work-task) y `app.ts:4
 |---|---|---|---|---|---|---|
 | GET | `/v1/workforce/tasks` | admin_ph, director, staff, porteria | Contexto de sesión (`coproperty_id`) | 200 `{ items }` (`workTasksListSchema`, `packages/contracts/src/workforce.ts:17-22`) | 401; 403 `forbidden_role` (resto de roles, `handlers.ts:420-432`) | implementado (Postgres) |
 | PATCH | `/v1/workforce/tasks/:id` | admin_ph, director (cualquier tarea); staff (solo asignadas a sí mismo, sin asignar) | `{ status, assignee_user_id? }` (`workTaskPatchBodySchema`) | 200 `{ task }` | 400 `invalid_json`, `invalid_payload` (cuerpo no objeto o `assignee_user_id` no string/null), `invalid_status`, `invalid_assignee` (el responsable no es miembro activo de la copropiedad); 401; 403 `forbidden_role` (porteria, accountant, residente, y staff que envía `assignee_user_id`); 404 `not_found` (tarea inexistente, de otro conjunto, o no asignada a staff); 409 `invalid_transition` (transición no permitida o mismo estado sin cambio de asignado); 409 `conflict` (cambio concurrente) | implementado (Postgres); tests T-1, T-2, T-6, T-8, T-9 |
-| POST | `/v1/pqrs/:id/work-task` | admin_ph, director | `{ priority }` (`routine`, `high`, `emergency`; `workTaskFromPqrsBodySchema`) | 201 `{ task, created: true }` si es nueva; 200 `{ task, created: false }` si ya existía (RN-10) | 400 `invalid_json`, `invalid_payload`, `invalid_priority`; 401; 403 `forbidden_role` (staff, porteria, accountant, residente); 404 `pqrs_not_found` (id inexistente o de otro conjunto, mismo cuerpo); 409 `conflict`; 409 `pqrs_closed` (PQRS cerrada: no genera tarea nueva; una tarea existente se devuelve con 200); 422 `not_maintenance` (PQRS no enrutada a M11) | implementado (Postgres); tests T-4, T-5 |
+| POST | `/v1/pqrs/:id/work-task` | admin_ph, director | `{ priority }` (`routine`, `high`, `emergency`; `workTaskFromPqrsBodySchema`) | 201 `{ task, created: true }` si es nueva; 200 `{ task, created: false }` si ya existía (RN-10; conserva la prioridad original aunque la nueva llamada envíe otra) | 400 `invalid_json`, `invalid_payload`, `invalid_priority`; 401; 403 `forbidden_role` (staff, porteria, accountant, residente); 404 `pqrs_not_found` (id inexistente o de otro conjunto, mismo cuerpo); 409 `conflict`; 409 `pqrs_closed` (PQRS cerrada: no genera tarea nueva; una tarea existente se devuelve con 200); 422 `not_maintenance` (PQRS no enrutada a M11) | implementado (Postgres); tests T-4, T-5 |
 | POST | `/v1/work-orders` | admin_ph, staff (D-1) | `{ title, priority, asset_id?, vendor_id?, contract_id?, task_id? }` | 201 OT | 400 validación; 409 transición inválida (RN-6); 403 | planeado; **fuera de este PR** (T-7) |
 | PATCH | `/v1/work-orders/:id` | admin_ph, staff (D-1) | `{ status }` | 200 OT | 400 `invalid_status`; 404; 409 transición; 403 | planeado |
 
