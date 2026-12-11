@@ -3,6 +3,7 @@
 // No broker publish here: a later PR wires MQTT (gestiaph/{coproperty_id}/command/...) from the recorded event.
 import { randomUUID } from "node:crypto";
 import { appendEvents, readStream, StreamVersionConflictError } from "../events/event-store.ts";
+import { errorResponse } from "../tenant/errors.ts";
 import { requireTenantContext } from "../tenant/guard.ts";
 import { withTenantContext } from "../tenant/rls.ts";
 import {
@@ -13,6 +14,22 @@ import {
   validateIdempotencyKey,
   validateUnlockInput,
 } from "./door-unlock-rules.ts";
+
+// One error body for every route: { error: "<snake_case_code>", message: "<es-CO text>" } (see tenant/errors.ts).
+const UNLOCK_ERROR_MESSAGES: Record<string, string> = {
+  door_not_found: "La puerta no existe en este conjunto.",
+  invalid_body: "Cuerpo de la solicitud inválido.",
+  idempotency_key_required: "Falta el encabezado Idempotency-Key.",
+  invalid_idempotency_key: "El encabezado Idempotency-Key no es válido.",
+  reason_required: "Indica el motivo de la apertura.",
+  invalid_reason: "El motivo de la apertura no es válido.",
+  idempotency_key_reused: "Esa clave ya se usó para otra apertura.",
+  command_not_replayable: "No fue posible recuperar la apertura registrada.",
+};
+
+function unlockError(code: string, status: number): Response {
+  return Response.json({ error: code, message: UNLOCK_ERROR_MESSAGES[code] }, { status });
+}
 
 type StoredCommand = { command_id: string; door_id: string; reason: string };
 
@@ -28,21 +45,21 @@ export async function handleUnlockDoor(request: Request, doorId: string): Promis
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
   if (!ctxOrErr.roles.includes(DOOR_UNLOCK_ROLE)) {
-    return Response.json({ error: "forbiddenRole" }, { status: 403 });
+    return errorResponse("forbiddenRole");
   }
-  if (!isUuid(doorId)) return Response.json({ error: "doorNotFound" }, { status: 404 });
+  if (!isUuid(doorId)) return unlockError("door_not_found", 404);
 
   const key = validateIdempotencyKey(request.headers.get("idempotency-key"));
-  if (!key.ok) return Response.json({ error: key.error }, { status: 400 });
+  if (!key.ok) return unlockError(key.error, 400);
 
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return Response.json({ error: "invalidBody" }, { status: 400 });
+    return unlockError("invalid_body", 400);
   }
   const parsed = validateUnlockInput(body);
-  if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
+  if (!parsed.ok) return unlockError(parsed.error, 400);
 
   const scope = {
     userId: ctxOrErr.userId,
@@ -78,9 +95,9 @@ export async function handleUnlockDoor(request: Request, doorId: string): Promis
   const stored = await withTenantContext(scope, (tx) => readStream(tx, ctxOrErr.copropertyId, streamId));
   const first = stored[0];
   const previous = first && first.type === DOOR_COMMAND_REQUESTED ? asStoredCommand(first.payload) : null;
-  if (!previous) return Response.json({ error: "commandNotReplayable" }, { status: 500 });
+  if (!previous) return unlockError("command_not_replayable", 500);
   if (previous.door_id !== doorId || previous.reason !== parsed.value.reason) {
-    return Response.json({ error: "idempotencyKeyReused" }, { status: 409 });
+    return unlockError("idempotency_key_reused", 409);
   }
   return Response.json({ command_id: previous.command_id, status: "queued" }, { status: 200 });
 }
