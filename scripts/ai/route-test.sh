@@ -9,7 +9,6 @@ unset ROUTE_SAFETY ROUTE_COOLDOWN_S ROUTE_NIM_HOURLY_BUDGET ROUTE_STATE_DIR NVID
 here="$(cd "$(dirname "$0")" && pwd)"
 route="$here/route.sh"
 work="$(mktemp -d "${TMPDIR:-/tmp}/route-test.XXXXXX")"
-trap 'rm -rf "$work"' EXIT
 fails=0
 n=0
 
@@ -85,6 +84,13 @@ class H(http.server.BaseHTTPRequestHandler):
         with open(sys.argv[2], "a") as f:
             f.write(json.dumps({"path": self.path, "model": body.get("model"),
                                 "auth": bool(self.headers.get("Authorization"))}) + "\n")
+        if "lightning" in str(body.get("model")):
+            err = json.dumps({"error": "rate limit (simulado)"}).encode()
+            self.send_response(429)
+            self.send_header("Content-Length", str(len(err)))
+            self.end_headers()
+            self.wfile.write(err)
+            return
         resp = json.dumps({"choices": [{"message": {"content": "resposta-nim"}}]}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -99,7 +105,12 @@ nim_port=$(( 20000 + RANDOM % 20000 ))
 nim_log="$work/nim-req.log"
 python3 "$work/nim_server.py" "$nim_port" "$nim_log" >/dev/null 2>&1 &
 nim_pid=$!
-trap 'kill "$nim_pid" 2>/dev/null; wait "$nim_pid" 2>/dev/null; rm -rf "$work"' EXIT
+cleanup() {  # preserva o código de saída do teste
+  local rc=$?
+  kill -9 "$nim_pid" 2>/dev/null; rm -rf "$work"
+  exit "$rc"
+}
+trap cleanup EXIT
 for _ in $(seq 1 50); do
   if python3 -c "import socket,sys; socket.create_connection(('127.0.0.1', int(sys.argv[1])), 0.2)" "$nim_port" 2>/dev/null; then break; fi
   sleep 0.1
@@ -206,13 +217,26 @@ check "execucao real fallback: comando codex com gpt-6-luna" "1" \
 check "execucao real fallback: falha da primaria registrada" "1" \
   "$(grep -c '"lane":"codex-luna","ok":false' "$fb/usage.jsonl")"
 : > "$FAKE_LOG"
-route_run "$(S)" "PATH=$work/cloud-bin" NVIDIA_API_KEY=test-only ROUTE_DRY_RUN=0 \
-  ROUTE_NIM_URL="http://127.0.0.1:$nim_port/v1/chat/completions" -- critical
-check "execucao real nuvem: NIM responde sem omp nem codex" "resposta-nim" "$(cat "$work/out")"
-check "execucao real nuvem: modelo NIM real na requisicao" "1" \
-  "$(grep -c '"model": "nvidia/nemotron-3.5-lightning-30b-a3b"\|"model":"nvidia/nemotron-3.5-lightning-30b-a3b"' "$nim_log")"
-check "execucao real nuvem: requisicao autenticada (chave nao impressa)" "1" \
-  "$(grep -c '"auth": true' "$nim_log")"
+: > "$nim_log"
+nst="$(S)"
+route_run "$nst" "PATH=$work/cloud-bin" NVIDIA_API_KEY=test-only ROUTE_DRY_RUN=0 \
+  ROUTE_NIM_URL="http://127.0.0.1:$nim_port/v1/chat/completions" -- review
+check "execucao real nuvem: NIM-VL responde sem omp nem codex" "resposta-nim" "$(cat "$work/out")"
+check "execucao real nuvem: modelo NIM-VL real na requisicao" "1" \
+  "$(grep -c 'nvidia/nemotron-3.5-super-vl-120b-a12b' "$nim_log" || true)"
+check "execucao real nuvem: requisicao autenticada" "1" "$(grep -c '"auth": true' "$nim_log")"
+check "execucao real nuvem: chave nao aparece na saida nem nos erros" "0" \
+  "$(grep -c 'test-only' "$work/out" "$work/err" | awk -F: '{s+=$2} END{print s+0}')"
+
+: > "$nim_log"
+nst2="$(S)"
+route_run "$nst2" "PATH=$work/cloud-bin" NVIDIA_API_KEY=test-only ROUTE_DRY_RUN=0 \
+  ROUTE_NIM_URL="http://127.0.0.1:$nim_port/v1/chat/completions" -- worker
+check "falha real do NIM (429): saida 1, sem resposta" "1" "$(code_of)"
+check "falha real do NIM: registrada no uso (conta no orcamento)" "1" \
+  "$(grep -c '"lane":"nim-lightning","ok":false' "$nst2/usage.jsonl")"
+check "falha real do NIM: cooldown gravado" "1" \
+  "$(python3 -c "import json,sys; print(1 if 'nim-lightning' in json.load(open(sys.argv[1])) else 0)" "$nst2/cooldown.json")"
 route_run "$(S)" "PATH=$work/cloud-bin" NVIDIA_API_KEY=test-only ROUTE_DRY_RUN=0 \
   ROUTE_NIM_URL="https://exemplo.invalido/v1" -- worker
 check "ROUTE_NIM_URL fora de 127.0.0.1 e recusado (chave nao vai para outro host)" "1" \
