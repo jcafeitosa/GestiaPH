@@ -19,7 +19,7 @@ describe.skipIf(!enabled)("M61 public pilot lead (Postgres)", () => {
     coproperty_count: 8,
     consent: true,
     consent_text: "Autorizo el tratamiento de mis datos personales conforme a la Ley 1581 de 2012.",
-    consent_version: "2026-12",
+    consent_version: "pilot-provisional-1",
     ...over,
   });
   const post = (b: unknown, ip: string) =>
@@ -65,7 +65,7 @@ describe.skipIf(!enabled)("M61 public pilot lead (Postgres)", () => {
     expect(row.stage).toBe("new");
     expect(row.source).toBe("pilot_form");
     expect(row.owner_id).toBeNull();
-    expect(row.consent_version).toBe("2026-12");
+    expect(row.consent_version).toBe("pilot-provisional-1");
     expect(row.coproperty_count).toBe(8);
     expect(row.ip_len).toBe(64);
   });
@@ -113,6 +113,22 @@ describe.skipIf(!enabled)("M61 public pilot lead (Postgres)", () => {
     await expect(direct(`d3.${RUN}@a.test`, null, "won")).rejects.toThrow();
   });
 
+  test("the function takes no rate or consent parameters and refuses unknown consent versions and bad fields", async () => {
+    const call = (args: string) =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`SET LOCAL ROLE gestiaph_app`);
+        await tx.execute(sql.raw(`select platform_pilot_lead_submit(${args})`));
+      });
+    // The old 9-argument signature (caller-chosen rate limit and consent text) no longer exists.
+    await expect(call(`'Ana Prueba', 'old.${RUN}@a.test', 'Empresa Vieja', 1, 'pilot-provisional-1', 'hash-aaaaaaaaaaaaaaaa', 1000000, 3600, 'texto'`)).rejects.toThrow();
+    // Arbitrary consent version is rejected: the text comes only from platform_consent_version.
+    await expect(call(`'Ana Prueba', 'cv.${RUN}@a.test', 'Empresa CV', 1, 'versión-inventada', 'hash-bbbbbbbbbbbbbbbb'`)).rejects.toThrow();
+    // Malformed email is rejected before any write.
+    await expect(call(`'Ana Prueba', 'no-es-correo', 'Empresa Mail', 1, 'pilot-provisional-1', 'hash-cccccccccccccccc'`)).rejects.toThrow();
+    expect(await countLeads(`cv.${RUN}@a.test`)).toBe(0);
+    expect(await countLeads("no-es-correo")).toBe(0);
+  });
+
   test("the request role cannot insert consent rows or touch the rate counter directly", async () => {
     await expect(
       db.transaction(async (tx) => {
@@ -132,8 +148,8 @@ describe.skipIf(!enabled)("M61 public pilot lead (Postgres)", () => {
   test("the definer function is the only writer and it is not callable by PUBLIC", async () => {
     const rows = await db.transaction(async (tx) => {
       await tx.execute(sql`SET LOCAL ROLE gestiaph_app`);
-      return tx.execute(sql`select has_function_privilege('gestiaph_app', 'platform_pilot_lead_submit(text,text,text,integer,text,text,text,integer,integer)', 'EXECUTE') as ok,
-        has_function_privilege('public', 'platform_pilot_lead_submit(text,text,text,integer,text,text,text,integer,integer)', 'EXECUTE') as pub`);
+      return tx.execute(sql`select has_function_privilege('gestiaph_app', 'platform_pilot_lead_submit(text,text,text,integer,text,text)', 'EXECUTE') as ok,
+        has_function_privilege('public', 'platform_pilot_lead_submit(text,text,text,integer,text,text)', 'EXECUTE') as pub`);
     });
     const [r] = rows as unknown as { ok: boolean; pub: boolean }[];
     expect(r?.ok).toBe(true);

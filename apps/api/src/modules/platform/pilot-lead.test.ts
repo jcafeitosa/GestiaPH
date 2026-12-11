@@ -9,7 +9,7 @@ const valid = {
   coproperty_count: 12,
   consent: true,
   consent_text: "Autorizo el tratamiento de mis datos personales conforme a la Ley 1581 de 2012.",
-  consent_version: "2026-12",
+  consent_version: "pilot-provisional-1",
 };
 
 function codeOf(out: unknown): string {
@@ -47,7 +47,6 @@ describe("parsePilotLead", () => {
       [{ company: "" }, "invalid_company"],
       [{ coproperty_count: 0 }, "invalid_coproperty_count"],
       [{ coproperty_count: 1.5 }, "invalid_coproperty_count"],
-      [{ consent_text: "corto" }, "invalid_consent_text"],
       [{ consent_version: "" }, "invalid_consent_version"],
     ];
     for (const [patch, code] of cases) {

@@ -1,7 +1,8 @@
 /**
  * M61 public pilot-lead intake. The marketing site posts the pilot form without a platform session.
  *   POST /v1/public/pilot-leads
- *   body { name, email, company, coproperty_count, consent: true, consent_text, consent_version, website? }
+ *   body { name, email, company, coproperty_count, consent: true, consent_version, website? }
+ *   The consent text is server-side (platform_consent_version); a consent_text in the body is ignored.
  * `website` is a honeypot: humans never see it, so a filled value is a bot and is accepted silently and dropped.
  * Rate limit: 5 submissions per hour per client IP (salted hash, never the address). Duplicates (same e-mail and
  * company) answer the same 202, so the endpoint does not reveal which leads already exist.
@@ -14,7 +15,7 @@ import { db } from "../../db/client.ts";
 import { env } from "../../env.ts";
 import { clientIp } from "../../tenant/audit.ts";
 
-export const PILOT_RATE_MAX = 5;
+/** Rate limit values live in platform_pilot_lead_submit (5 per hour); mirrored here for the 429 Retry-After header only. */
 export const PILOT_RATE_WINDOW_SECONDS = 3600;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -23,7 +24,6 @@ export type PilotLeadInput = {
   email: string;
   company: string;
   coproperty_count: number;
-  consent_text: string;
   consent_version: string;
   honeypot: boolean;
 };
@@ -56,12 +56,10 @@ export function parsePilotLead(raw: unknown): PilotLeadInput | Response {
   if (b.consent !== true) {
     return err("consent_required", "Debes aceptar la política de tratamiento de datos (Ley 1581).", 422);
   }
-  const consentText = text(b.consent_text, 10, 4000);
-  if (!consentText) return err("invalid_consent_text", "Falta el texto de autorización aceptado.", 422);
   const consentVersion = text(b.consent_version, 1, 32);
   if (!consentVersion) return err("invalid_consent_version", "Falta la versión de la autorización.", 422);
   const honeypot = typeof b.website === "string" && b.website.trim().length > 0;
-  return { name, email, company, coproperty_count: count, consent_text: consentText, consent_version: consentVersion, honeypot };
+  return { name, email, company, coproperty_count: count, consent_version: consentVersion, honeypot };
 }
 
 /** Salted SHA-256 of the client IP. Requests with no proxy header share one strict bucket. */
@@ -92,7 +90,7 @@ export async function handlePilotLead(request: Request): Promise<Response> {
     const rows = await tx.execute(sql`
       select platform_pilot_lead_submit(
         ${input.name}, ${input.email}, ${input.company}, ${input.coproperty_count},
-        ${input.consent_text}, ${input.consent_version}, ${bucket}, ${PILOT_RATE_MAX}, ${PILOT_RATE_WINDOW_SECONDS}
+        ${input.consent_version}, ${bucket}
       ) as outcome
     `);
     return (rows as unknown as { outcome: string }[])[0]?.outcome;

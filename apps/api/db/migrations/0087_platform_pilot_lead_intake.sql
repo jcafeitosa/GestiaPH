@@ -54,28 +54,67 @@ CREATE TABLE "platform_intake_rate" (
 ALTER TABLE "platform_intake_rate" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "platform_intake_rate" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE POLICY "platform_intake_rate_definer" ON "platform_intake_rate" AS PERMISSIVE FOR ALL TO public USING (exists (select 1 from pg_class c where c.oid = 'platform_intake_rate'::regclass and c.relowner = current_user::regrole)) WITH CHECK (exists (select 1 from pg_class c where c.oid = 'platform_intake_rate'::regclass and c.relowner = current_user::regrole));--> statement-breakpoint
--- The one writer for the public form. Counts the hit, refuses above the cap, then stores the lead and its consent.
--- Returns 'accepted', 'duplicate' or 'rate_limited'. Runs as the owner, so the request role needs only EXECUTE.
+-- Consent text is server-side, never caller-supplied: the function looks the version up here (Ley 1581 proof).
+-- Owner-only: no grant to gestiaph_app. Add a row with a new version when the policy changes; never edit a row in place.
+CREATE TABLE "platform_consent_version" (
+  "version" text PRIMARY KEY NOT NULL,
+  "consent_text" text NOT NULL,
+  "published_at" timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT "platform_consent_version_version_check" CHECK (char_length("version") between 1 and 32),
+  CONSTRAINT "platform_consent_version_text_check" CHECK (char_length("consent_text") between 10 and 4000)
+);--> statement-breakpoint
+ALTER TABLE "platform_consent_version" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "platform_consent_version" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE POLICY "platform_consent_version_definer" ON "platform_consent_version" AS PERMISSIVE FOR ALL TO public USING (exists (select 1 from pg_class c where c.oid = 'platform_consent_version'::regclass and c.relowner = current_user::regrole)) WITH CHECK (exists (select 1 from pg_class c where c.oid = 'platform_consent_version'::regclass and c.relowner = current_user::regrole));--> statement-breakpoint
+CREATE TRIGGER "platform_consent_version_no_update_delete" BEFORE UPDATE OR DELETE ON "platform_consent_version" FOR EACH STATEMENT EXECUTE FUNCTION "platform_lead_consent_append_only"();--> statement-breakpoint
+-- Provisional text until the data policy exists (CMO/legal). Version 'pilot-provisional-1'.
+INSERT INTO "platform_consent_version" ("version", "consent_text") VALUES (
+  'pilot-provisional-1',
+  'Autorizo el tratamiento de mis datos personales para contactarme sobre el piloto de GestiaPH, conforme a la Ley 1581 de 2012. Texto provisional hasta publicar la política de tratamiento.'
+);--> statement-breakpoint
+-- The one writer for the public form. Constants live in the function: 5 hits per hour per IP hash, and the consent
+-- text is read from platform_consent_version. The caller supplies only the lead fields, the consent version key and
+-- the IP hash. Returns 'accepted', 'duplicate' or 'rate_limited'. Runs as the owner; the request role has EXECUTE only.
 CREATE OR REPLACE FUNCTION "platform_pilot_lead_submit"(
   p_name text, p_email text, p_company text, p_coproperty_count integer,
-  p_consent_text text, p_consent_version text, p_ip_hash text, p_rate_max integer, p_rate_window_seconds integer
+  p_consent_version text, p_ip_hash text
 ) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
+  c_rate_max constant integer := 5;
+  c_rate_window constant integer := 3600;
   v_hits integer;
   v_lead uuid;
+  v_text text;
 BEGIN
+  IF p_ip_hash IS NULL OR char_length(p_ip_hash) NOT BETWEEN 16 AND 128 THEN
+    RAISE EXCEPTION 'invalid ip bucket' USING ERRCODE = '22023';
+  END IF;
+  IF char_length(btrim(coalesce(p_name, ''))) NOT BETWEEN 2 AND 200
+     OR char_length(btrim(coalesce(p_company, ''))) NOT BETWEEN 2 AND 200
+     OR char_length(coalesce(p_email, '')) > 254
+     OR coalesce(p_email, '') !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' THEN
+    RAISE EXCEPTION 'invalid lead fields' USING ERRCODE = '22023';
+  END IF;
+  IF p_coproperty_count IS NULL OR p_coproperty_count NOT BETWEEN 1 AND 100000 THEN
+    RAISE EXCEPTION 'invalid coproperty count' USING ERRCODE = '22023';
+  END IF;
+  SELECT consent_text INTO v_text FROM platform_consent_version WHERE version = p_consent_version;
+  IF v_text IS NULL THEN
+    RAISE EXCEPTION 'unknown consent version' USING ERRCODE = '22023';
+  END IF;
+
   INSERT INTO platform_intake_rate AS r (bucket, window_start, hits) VALUES (p_ip_hash, now(), 1)
   ON CONFLICT (bucket) DO UPDATE SET
-    hits = CASE WHEN r.window_start < now() - make_interval(secs => p_rate_window_seconds) THEN 1 ELSE r.hits + 1 END,
-    window_start = CASE WHEN r.window_start < now() - make_interval(secs => p_rate_window_seconds) THEN now() ELSE r.window_start END
+    hits = CASE WHEN r.window_start < now() - make_interval(secs => c_rate_window) THEN 1 ELSE r.hits + 1 END,
+    window_start = CASE WHEN r.window_start < now() - make_interval(secs => c_rate_window) THEN now() ELSE r.window_start END
   RETURNING hits INTO v_hits;
-  IF v_hits > p_rate_max THEN
+  IF v_hits > c_rate_max THEN
     RETURN 'rate_limited';
   END IF;
 
   INSERT INTO platform_lead (company_name, contact_name, contact_email, source, stage, owner_id, country_code)
-  VALUES (p_company, p_name, p_email, 'pilot_form', 'new', NULL, 'CO')
+  VALUES (btrim(p_company), btrim(p_name), lower(btrim(p_email)), 'pilot_form', 'new', NULL, 'CO')
   ON CONFLICT (contact_email, company_name) DO NOTHING
   RETURNING id INTO v_lead;
   IF v_lead IS NULL THEN
@@ -83,9 +122,9 @@ BEGIN
   END IF;
 
   INSERT INTO platform_lead_consent (lead_id, consent_text, consent_version, coproperty_count, ip_hash)
-  VALUES (v_lead, p_consent_text, p_consent_version, p_coproperty_count, p_ip_hash);
+  VALUES (v_lead, v_text, p_consent_version, p_coproperty_count, p_ip_hash);
   RETURN 'accepted';
 END;
 $$;--> statement-breakpoint
-REVOKE ALL ON FUNCTION "platform_pilot_lead_submit"(text, text, text, integer, text, text, text, integer, integer) FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION "platform_pilot_lead_submit"(text, text, text, integer, text, text, text, integer, integer) TO gestiaph_app;
+REVOKE ALL ON FUNCTION "platform_pilot_lead_submit"(text, text, text, integer, text, text) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "platform_pilot_lead_submit"(text, text, text, integer, text, text) TO gestiaph_app;
