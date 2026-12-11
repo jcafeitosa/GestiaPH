@@ -48,3 +48,12 @@ Limitação de ambiente: o wrapper só funciona onde o `omp` (ou o `codex`) est�
 - O plugin `codex@openai-codex` está habilitado em `.claude/settings.json`. Os comandos `/codex:review` e `/codex:rescue` valem como revisão e delegação dentro do Claude Code, e usam o mesmo `codex` CLI das lanes `cli-*` do roteador.
 - Nas tarefas automáticas, a chamada passa por `scripts/ai/route.sh`, e não pelos comandos do plugin.
 - Não rodar `--help` no `codex-companion.mjs task`: o script trata `--help` como prompt e dispara uma tarefa real no Codex.
+
+## MCP do registry shadcn
+
+O projeto usa o servidor MCP oficial do shadcn (`npx shadcn@latest mcp`), declarado em `.mcp.json` como `shadcn`. Documentação: https://ui.shadcn.com/docs/registry/mcp.
+
+- Use-o para consultar componentes e blocos (por exemplo `login-04`) antes de gerar código de UI, em vez de copiar de memória.
+- Para instalar um bloco, use `npx shadcn@latest add <bloco>` em `apps/web`, conforme o padrão do `ux-shadcn`. A saída passa por revisão antes de integrar.
+- Só o `npx` baixa o pacote na primeira chamada. Nenhum token é gravado no repositório.
+- Limitação: threads na nuvem não alcançam `ui.shadcn.com` enquanto o domínio não for liberado na rede do ambiente.

@@ -27,7 +27,10 @@ export async function hasActiveUnitMembership(tx: DbTx, unitId: string, userId: 
   const [row] = await tx
     .select({ id: unitMemberships.id })
     .from(unitMemberships)
-    .innerJoin(persons, and(eq(persons.id, unitMemberships.personId), eq(persons.copropertyId, unitMemberships.copropertyId)))
+    .innerJoin(
+      persons,
+      and(eq(persons.id, unitMemberships.personId), eq(persons.copropertyId, unitMemberships.copropertyId)),
+    )
     .where(
       and(
         eq(unitMemberships.unitId, unitId),
@@ -41,7 +44,7 @@ export async function hasActiveUnitMembership(tx: DbTx, unitId: string, userId: 
 }
 
 /** Kinds that the endpoint may mint in this slice. Other kinds wait for their module rules (M65 §8). */
-const ENABLED_KINDS: readonly RoomKind[] = ["intercom", "walkie", "assembly"];
+const ENABLED_KINDS: readonly RoomKind[] = ["intercom", "walkie", "assembly", "broadcast"];
 
 /** Event type for a minted join token (ADR-020 envelope, `<contexto>.<agregado>.<fato>.v<n>`). */
 export const CALL_TOKEN_ISSUED = "call.token.issued.v1";
@@ -120,6 +123,16 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
         });
         if (!admission.ok) return Response.json({ error: admission.error }, { status: admission.status });
         roomResourceId = resourceId.toLowerCase();
+        countryCode = "CO";
+      } else if (kind === "broadcast") {
+        // One broadcast room per coproperty: its resource id is the coproperty id itself, so no lookup is needed.
+        if (resourceId.toLowerCase() !== ctxOrErr.copropertyId.toLowerCase()) {
+          return Response.json(
+            { error: "invalid_resource_id", message: "El identificador del recurso no es válido." },
+            { status: 422 },
+          );
+        }
+        roomResourceId = ctxOrErr.copropertyId.toLowerCase();
         countryCode = "CO";
       } else if (kind === "walkie") {
         // The channel is a row of this coproperty (RLS): another coproperty's channel id resolves to nothing.

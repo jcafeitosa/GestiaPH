@@ -144,7 +144,7 @@ function isPublicTrivial(meta: RouteMeta): boolean {
 
 function hasSchema(key: string, meta: RouteMeta): boolean {
   if (isPublicTrivial(meta)) return true;
-  if (meta.response === undefined) return false;
+  if (meta.response === undefined && meta.successStatus !== 204) return false;
   const { method } = splitKey(key);
   return !METHODS_WITH_BODY.has(method) || meta.body !== undefined || meta.noBody === true;
 }
@@ -220,6 +220,10 @@ describe("route inventory", () => {
   });
 
   const baseline = readBaseline();
+
+  test("every route declares its schemas (100%, no baseline escape)", () => {
+    expect(measured.missingSchema).toEqual([]);
+  });
 
   test("no route is missing a schema unless it is in the baseline", () => {
     expect(difference(measured.missingSchema, baseline.missingSchema)).toEqual([]);
