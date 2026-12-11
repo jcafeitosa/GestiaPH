@@ -1,29 +1,52 @@
+import { Buffer } from "node:buffer";
+
 /**
  * SSO adapter for the agent runtime: turns a platform Better Auth session into a runtime identity.
  *
- * Security: fail closed. Any problem (missing config, transport error, timeout, non-2xx, malformed body, missing
- * membership for the requested organization, ambiguous role) resolves to null, and null must never grant access.
- * This module does not log, so credentials cannot leak through it.
+ * Security: fail closed. Any problem (missing config, unknown context, transport error, timeout, non-2xx, malformed
+ * body, missing or inactive membership, unknown or ambiguous role, audit failure) resolves to null, and null must
+ * never grant access. This module does not log, so credentials cannot leak through it.
+ *
+ * Inputs come from the incoming request headers:
+ * - Cookie (browser session) or Authorization: Bearer (runtime token, audience "agent-runtime", short-lived).
+ * - Exactly one of X-Coproperty-Id (copropiedad) or X-Management-Company-Id (administradora).
+ * - Optional X-Active-Role. If absent, the lowest-privilege role in that context is used and recorded as defaulted.
  *
  * Contract with apps/api (read only, not changed here):
  * - GET {base}/api/auth/get-session returns `{ user: { id }, session }`, or `null` when there is no session.
- * - GET {base}/v1/session/memberships returns `{ memberships: [{ coproperty_id, roles, ... }] }` for that session.
- *   The tenant scope is the coproperty (X-Coproperty-Id), so `organizationId` here is a coproperty id.
+ *   It is the revocation check: a revoked session returns null there.
+ * - GET {base}/v1/session/memberships returns the session user's memberships. Each entry carries `status`; only
+ *   "active" entries count here. See the PR description for the exact API changes still needed.
  */
+
+export type SsoContextKind = "copropiedad" | "administradora";
+
+export type SsoContext = {
+  readonly kind: SsoContextKind;
+  readonly id: string;
+};
+
+export type SsoRoleSelection = "chosen" | "defaulted";
+
+/** Recorded for every granted resolution. Describes the choice that was made, not the credential value. */
+export type SsoAuditRecord = {
+  readonly userId: string;
+  readonly context: SsoContext;
+  readonly credential: "cookie" | "bearer";
+  readonly role: string;
+  readonly roleSelection: SsoRoleSelection;
+  readonly candidateRoles: readonly string[];
+  readonly resolvedAt: string;
+};
 
 export type SsoSession = {
   readonly userId: string;
-  readonly organizationId: string;
+  readonly context: SsoContext;
   readonly role: string;
+  readonly audit: SsoAuditRecord;
 };
 
-/** Credentials taken from the incoming request. At least one must be present. */
-export type SsoCredential = {
-  /** Raw `Cookie` header value, for example `gestiaph.session_token=...`. */
-  readonly cookie?: string;
-  /** Token without the `Bearer ` prefix. */
-  readonly bearer?: string;
-};
+export type SsoAuditSink = (record: SsoAuditRecord) => void | Promise<void>;
 
 export type SsoFetch = (input: string, init: RequestInit) => Promise<Response>;
 
@@ -35,7 +58,38 @@ export type SsoConfig = {
 
 export const SSO_DEFAULT_TIMEOUT_MS = 3000;
 const SSO_MAX_TIMEOUT_MS = 30_000;
+
+/** Audience a runtime bearer token must carry. */
+export const SSO_BEARER_AUDIENCE = "agent-runtime";
+/** Longest lifetime accepted for a runtime bearer token (the API issues at most 15 minutes). */
+export const SSO_BEARER_MAX_LIFETIME_S = 900;
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Role privilege, lowest first. Proposed ordering: the code base defines no ranking, so this table is a proposal and
+ * needs sign-off. A role missing from this table is unknown and denies the resolution.
+ */
+export const SSO_ROLE_RANK: Readonly<Record<string, number>> = {
+  copropietario: 0,
+  residente: 1,
+  porteria: 2,
+  staff: 3,
+  platform_sales: 3,
+  supervisor_seguridad: 4,
+  platform_support: 4,
+  consejero: 5,
+  revisor_fiscal: 5,
+  platform_finance: 5,
+  platform_compliance: 5,
+  secretario_consejo: 6,
+  tesorero_consejo: 6,
+  accountant: 6,
+  presidente_consejo: 7,
+  admin_ph: 8,
+  director: 9,
+  platform_operator: 10,
+};
 
 /**
  * Reads GESTIAPH_API_URL and GESTIAPH_SSO_TIMEOUT_MS. A missing or invalid URL yields `baseUrl: null`, so the adapter
@@ -77,53 +131,172 @@ export type ResolveSsoSessionOptions = {
   readonly config?: SsoConfig;
   /** Defaults to globalThis.fetch. Injected in tests. */
   readonly fetch?: SsoFetch;
+  /** Receives the audit record of each granted resolution. If it throws or rejects, the resolution is denied. */
+  readonly audit?: SsoAuditSink;
+  /** Clock in milliseconds since epoch. Injected in tests. */
+  readonly now?: () => number;
+};
+
+/** Forwarded credential. Only one kind is ever sent to the API. */
+type Credential = { readonly kind: "cookie"; readonly header: string } | { readonly kind: "bearer"; readonly header: string };
+
+type Membership = {
+  readonly coproperty_id: string;
+  readonly management_company_id: string;
+  readonly roles: readonly string[];
+  readonly status: string;
 };
 
 /**
- * Resolves the platform session behind `credential` for the coproperty `organizationId`.
- * Returns null unless the session is valid and the user holds exactly one role in that coproperty.
+ * Resolves the platform session for the request. Returns null unless every check passes: credential, audience (for
+ * bearer), session validity, a single context that matches an active membership, a known role, and a recorded audit.
  */
-export async function resolveSsoSession(
-  credential: SsoCredential,
-  organizationId: string,
-  options: ResolveSsoSessionOptions = {},
-): Promise<SsoSession | null> {
+export async function resolveSsoSession(headers: Headers, options: ResolveSsoSessionOptions = {}): Promise<SsoSession | null> {
   try {
     const config = options.config ?? readSsoConfig(process.env);
     const fetchImpl = options.fetch ?? globalThis.fetch;
+    const now = options.now ?? Date.now;
     if (!config.baseUrl) return null;
-    if (!UUID_PATTERN.test(organizationId)) return null;
 
-    const headers = buildHeaders(credential);
-    if (!headers) return null;
+    const credential = readCredential(headers, now());
+    if (!credential) return null;
 
-    const sessionBody = await getJson(fetchImpl, `${config.baseUrl}/api/auth/get-session`, headers, config.timeoutMs);
+    const context = readContext(headers);
+    if (!context) return null;
+
+    const requestedRole = readRequestedRole(headers);
+    if (requestedRole === undefined) return null;
+
+    const requestHeaders = { accept: "application/json", [credential.kind === "cookie" ? "cookie" : "authorization"]: credential.header };
+
+    const sessionBody = await getJson(fetchImpl, `${config.baseUrl}/api/auth/get-session`, requestHeaders, config.timeoutMs);
     const userId = readUserId(sessionBody);
     if (!userId) return null;
 
     const membershipsBody = await getJson(
       fetchImpl,
       `${config.baseUrl}/v1/session/memberships`,
-      headers,
+      requestHeaders,
       config.timeoutMs,
     );
-    const role = readSingleRoleFor(membershipsBody, organizationId);
-    if (!role) return null;
+    const memberships = readMemberships(membershipsBody);
+    if (!memberships) return null;
 
-    return { userId, organizationId: organizationId.toLowerCase(), role };
+    const candidates = memberships.filter((m) => m.status === "active" && matchesContext(m, context));
+    if (candidates.length === 0) return null;
+    if (context.kind === "copropiedad" && candidates.length !== 1) return null;
+
+    const candidateRoles = uniqueRoles(candidates);
+    if (candidateRoles.length === 0) return null;
+    if (!candidateRoles.every((role) => SSO_ROLE_RANK[role] !== undefined)) return null;
+
+    let role: string;
+    let roleSelection: SsoRoleSelection;
+    if (requestedRole !== null) {
+      // The client chose a role: it must be one the user holds in this context.
+      if (!candidateRoles.includes(requestedRole)) return null;
+      role = requestedRole;
+      roleSelection = "chosen";
+    } else {
+      role = lowestPrivilegeRole(candidateRoles);
+      roleSelection = "defaulted";
+    }
+
+    const audit: SsoAuditRecord = {
+      userId,
+      context,
+      credential: credential.kind,
+      role,
+      roleSelection,
+      candidateRoles,
+      resolvedAt: new Date(now()).toISOString(),
+    };
+    if (options.audit) await options.audit(audit);
+
+    return { userId, context, role, audit };
   } catch {
-    // Any unexpected error (abort, network, bad JSON) denies access. The cause is not logged, since it may carry data.
+    // Any unexpected error (abort, network, bad JSON, audit failure) denies access. Nothing is logged here, since
+    // the error may carry credential material.
     return null;
   }
 }
 
-function buildHeaders(credential: SsoCredential): Record<string, string> | null {
-  const headers: Record<string, string> = { accept: "application/json" };
-  const cookie = credential.cookie?.trim();
-  const bearer = credential.bearer?.trim();
-  if (cookie) headers.cookie = cookie;
-  if (bearer) headers.authorization = `Bearer ${bearer}`;
-  return cookie || bearer ? headers : null;
+/**
+ * Bearer must be `Bearer <token>`. The token must carry audience "agent-runtime" and a lifetime of at most 15 minutes,
+ * and must not be expired. This is a scope check, not signature verification: apps/api validates the token through
+ * get-session, which also gives revocation.
+ */
+function readCredential(headers: Headers, nowMs: number): Credential | null {
+  const authorization = headers.get("authorization");
+  if (authorization !== null) {
+    const match = /^Bearer ([A-Za-z0-9._~+/-]+=*)$/.exec(authorization.trim());
+    if (!match?.[1]) return null;
+    const token = match[1];
+    return hasRuntimeAudience(token, nowMs) ? { kind: "bearer", header: `Bearer ${token}` } : null;
+  }
+  const cookie = headers.get("cookie")?.trim();
+  return cookie ? { kind: "cookie", header: cookie } : null;
+}
+
+function hasRuntimeAudience(token: string, nowMs: number): boolean {
+  const parts = token.split(".");
+  if (parts.length !== 3 || !parts[1]) return false;
+  const claims = parseJsonObject(Buffer.from(parts[1], "base64url").toString("utf8"));
+  if (!claims) return false;
+
+  const aud = claims.aud;
+  const audienceOk = typeof aud === "string" ? aud === SSO_BEARER_AUDIENCE : Array.isArray(aud) && aud.length > 0 && aud.every((v) => typeof v === "string") && aud.includes(SSO_BEARER_AUDIENCE);
+  if (!audienceOk) return false;
+
+  const exp = claims.exp;
+  const iat = claims.iat;
+  if (typeof exp !== "number" || typeof iat !== "number") return false;
+  const nowS = Math.floor(nowMs / 1000);
+  if (exp <= nowS) return false;
+  const lifetime = exp - iat;
+  if (lifetime <= 0 || lifetime > SSO_BEARER_MAX_LIFETIME_S) return false;
+  if (typeof claims.nbf === "number" && claims.nbf > nowS) return false;
+  return true;
+}
+
+/**
+ * Exactly one of X-Coproperty-Id (copropiedad) or X-Management-Company-Id (administradora). Both or neither is denied.
+ */
+function readContext(headers: Headers): SsoContext | null {
+  const coproperty = headers.get("x-coproperty-id")?.trim();
+  const management = headers.get("x-management-company-id")?.trim();
+  if (coproperty !== undefined && management !== undefined) return null;
+  if (coproperty !== undefined) return UUID_PATTERN.test(coproperty) ? { kind: "copropiedad", id: coproperty.toLowerCase() } : null;
+  if (management !== undefined) return UUID_PATTERN.test(management) ? { kind: "administradora", id: management.toLowerCase() } : null;
+  return null;
+}
+
+/** Undefined when the header is invalid, null when absent (default applies), otherwise the requested role. */
+function readRequestedRole(headers: Headers): string | null | undefined {
+  const raw = headers.get("x-active-role");
+  if (raw === null) return null;
+  const value = raw.trim();
+  if (!/^[a-z_]+$/.test(value) || SSO_ROLE_RANK[value] === undefined) return undefined;
+  return value;
+}
+
+function matchesContext(membership: Membership, context: SsoContext): boolean {
+  if (context.kind === "copropiedad") return membership.coproperty_id.toLowerCase() === context.id;
+  return membership.management_company_id.toLowerCase() === context.id;
+}
+
+function uniqueRoles(memberships: readonly Membership[]): string[] {
+  const roles = new Set<string>();
+  for (const m of memberships) for (const role of m.roles) roles.add(role);
+  return [...roles];
+}
+
+function lowestPrivilegeRole(roles: readonly string[]): string {
+  let lowest = roles[0] ?? "";
+  for (const role of roles) {
+    if ((SSO_ROLE_RANK[role] ?? Number.POSITIVE_INFINITY) < (SSO_ROLE_RANK[lowest] ?? Number.POSITIVE_INFINITY)) lowest = role;
+  }
+  return lowest;
 }
 
 /** GET with a timeout. Returns the parsed body on 2xx, otherwise throws, which the caller turns into null. */
@@ -150,20 +323,35 @@ function readUserId(body: unknown): string | null {
   return nonEmptyString(user.id);
 }
 
-function readSingleRoleFor(body: unknown, organizationId: string): string | null {
+/** Every entry must be well-formed. One malformed entry denies the whole resolution. */
+function readMemberships(body: unknown): Membership[] | null {
   if (!isRecord(body) || !Array.isArray(body.memberships)) return null;
-  const target = organizationId.toLowerCase();
-  const matches = body.memberships.filter(
-    (entry): entry is Record<string, unknown> =>
-      isRecord(entry) && typeof entry.coproperty_id === "string" && entry.coproperty_id.toLowerCase() === target,
-  );
-  // Exactly one membership for the coproperty. Zero or duplicates are denied.
-  const membership = matches[0];
-  if (matches.length !== 1 || !membership) return null;
-  const roles = membership.roles;
-  // Exactly one role. Several roles have no defined precedence yet, so they are denied rather than guessed.
-  if (!Array.isArray(roles) || roles.length !== 1) return null;
-  return nonEmptyString(roles[0]);
+  const result: Membership[] = [];
+  for (const entry of body.memberships) {
+    if (!isRecord(entry)) return null;
+    const coproperty = nonEmptyString(entry.coproperty_id);
+    const management = nonEmptyString(entry.management_company_id);
+    const status = nonEmptyString(entry.status);
+    if (!coproperty || !management || !status) return null;
+    if (!Array.isArray(entry.roles)) return null;
+    const roles: string[] = [];
+    for (const role of entry.roles) {
+      const value = nonEmptyString(role);
+      if (!value) return null;
+      roles.push(value);
+    }
+    result.push({ coproperty_id: coproperty, management_company_id: management, roles, status });
+  }
+  return result;
+}
+
+function parseJsonObject(text: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(text);
+    return isRecord(value) ? value : null;
+  } catch {
+    return null;
+  }
 }
 
 function nonEmptyString(value: unknown): string | null {
