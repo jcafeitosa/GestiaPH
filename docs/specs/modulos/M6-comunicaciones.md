@@ -115,7 +115,7 @@ Nenhuma rota de comunicação existe em `apps/api/src/app.ts` (223 linhas) e nen
 | PUT | `/v1/communications/preferences/:channel` | próprio residente | `category`, `opt_in` (bool) | 200 `contact_preference` | 422 WhatsApp sem consentimento (RN-7); 422 canal não disponível no conjunto |
 | POST | `/v1/communications/whatsapp/session` | P-ADM | — (inicia QR) | 202 e QR de sessão | 409 sessão já ativa; 503 reconexão em andamento (tabela de códigos de `integracion-comunicaciones-whatsapp.md`) |
 
-Escritas que disparam envio exigem `Idempotency-Key`. Formato de erro: `{ error: { code, message } }`; `message` no locale do conjunto (CO: `es-CO`, via `jurisdiction_rule`).
+Escritas que disparam envio exigem `Idempotency-Key`. Formato de erro: `{ error: "<snake_case_code>", message }`, o padrão plano do repositório; `message` no locale do conjunto (CO: `es-CO`, via `jurisdiction_rule`).
 
 ## 7. Integrações e eventos
 
@@ -164,9 +164,10 @@ Evidência de PR 1 (branch `claude/m6-comunicaciones-pr1`, backend apenas):
 
 - Migração `apps/api/db/migrations/0094_m6_announcements.sql` (journal idx 94, `when` 1798003200000). Cria `announcement` e `processed_event` com `ENABLE` e `FORCE ROW LEVEL SECURITY`, política `coproperty_id` e `GRANT` a `gestiaph_app`. Tabelas em `apps/api/src/db/schema.ts` (fim do arquivo).
 - Módulo `apps/api/src/modules/communications/`: `announcement-rules.ts` (regras puras: camadas, comprimentos, `crisis` só com `physical_safety` e justificativa, papéis, Idempotency-Key de 8 a 128 caracteres, fingerprint do corpo), `store.ts` (inserção com `ON CONFLICT DO NOTHING` sobre `(coproperty_id, idempotency_key)`, evento na mesma transação via `appendEvents`), `handlers.ts`.
-- Rotas em `apps/api/src/app.ts`: `POST /v1/communications/announcements` (admin_ph e presidente_consejo; `crisis` só admin_ph; `Idempotency-Key` obrigatória; mesma chave e mesmo corpo responde 200 com a mesma linha; corpo distinto responde 409 `idempotencyKeyReused`) e `GET /v1/communications/announcements` (qualquer membro do conjunto; não gestores só veem avisos publicados).
+- Rotas em `apps/api/src/app.ts`: `POST /v1/communications/announcements` (admin_ph e presidente_consejo; `crisis` só admin_ph; `Idempotency-Key` obrigatória; mesma chave e mesmo corpo responde 200 com a mesma linha; corpo distinto responde 409 `idempotency_key_reused`) e `GET /v1/communications/announcements` (qualquer membro do conjunto; não gestores só veem avisos publicados).
 - Evento `communications.notice.published.v1` no `event_store` (stream `announcement:<id>`), payload com `announcement_id`, `layer`, `audience_kind`, `published_at`; sem título nem corpo.
 - Testes: `announcement-rules.test.ts` (regras puras), `announcements-rls.test.ts` (isolamento entre conjuntos, eventos isolados, duplicata concorrente, `processed_event`), `announcements-http.test.ts` (matriz de 403, validação 400/422, replay 200/201, 409, duplicata concorrente por HTTP, isolamento por cabeçalho).
+- Desvio de RN-6 nesta PR: `crisis` exige justificativa e categoria, mas o aprovador ainda não é registrado (coluna e validação ficam para a decisão D-2/D-3). Registrado aqui para não passar em silêncio.
 - Desvios de §5 e §6 nesta PR: não existe `domain_event` (o outbox é `event_store`, ADR-020 com a decisão de reutilizar a tabela); `announcement` não tem `country_code`, `requires_ack` nem `status`; não há paginação por cursor (apenas `limit`, 1 a 100); `asamblea` e `patrocinio` respondem 422 `layerNotAvailable`; não há consumidores, `processed_event` fica sem uso além do teste; `contact-window.ts` não é usado (nada é enviado).
 - Não existe ainda: `notification_request`, `notification_recipient`, `delivery_attempt`, `contact_preference`, `message_template`, `dead_letter`, `jurisdiction_rule`, leitura de aviso (`/read`), recibos (`/deliveries`), preferências, WhatsApp, e-mail, push e SMS (G-COMMS-EMAIL-SMS, G-LEGAL-WHATSAPP).
 
