@@ -702,6 +702,136 @@
         "x-roles": []
       }
     },
+    "/v1/access/doors/{id}/unlock": {
+      "post": {
+        "operationId": "postV1AccessDoorsByIdUnlock",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "reason": {
+                    "maxLength": 280,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "command_id": {
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": "queued",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "command_id",
+                    "status"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not authenticated"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden: missing role, or coproperty mismatch"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
+          }
+        ],
+        "summary": "Queue an unlock command for a door (supervisor_seguridad, reason required, Idempotency-Key required)",
+        "tags": [
+          "access"
+        ],
+        "x-access": "tenant",
+        "x-roles": [
+          "supervisor_seguridad"
+        ],
+        "x-tenant-scoped": true
+      }
+    },
     "/v1/agents/mcp": {
       "get": {
         "operationId": "getV1AgentsMcp",
@@ -4695,13 +4825,14 @@
                         "secretario_consejo",
                         "revisor_fiscal",
                         "porteria",
+                        "supervisor_seguridad",
                         "staff",
                         "residente",
                         "copropietario"
                       ],
                       "type": "string"
                     },
-                    "maxItems": 12,
+                    "maxItems": 13,
                     "minItems": 1,
                     "type": "array"
                   }
@@ -4752,6 +4883,7 @@
                           "secretario_consejo",
                           "revisor_fiscal",
                           "porteria",
+                          "supervisor_seguridad",
                           "staff",
                           "residente",
                           "copropietario"
@@ -4892,6 +5024,7 @@
                           "secretario_consejo",
                           "revisor_fiscal",
                           "porteria",
+                          "supervisor_seguridad",
                           "staff",
                           "residente",
                           "copropietario"
@@ -16611,6 +16744,9 @@
   },
   "servers": [],
   "tags": [
+    {
+      "name": "access"
+    },
     {
       "name": "agents"
     },
