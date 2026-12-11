@@ -2,7 +2,7 @@
 // the database-level PQRS link, the history written by the store, the create-from-PQRS route with its role gate, and
 // cross-tenant isolation of the new table. Runs only when TEST_DATABASE_URL is set; role gates that run before the
 // database are covered without it.
-import { beforeEach, describe, expect, test } from "bun:test";
+import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { Role, type RoleId } from "../../auth/roles.ts";
@@ -26,6 +26,7 @@ import {
   changeWorkTaskStatus,
   createPqrs,
   createTaskFromPqrs,
+  ensureAssigneeMembersOfA,
   listWorkTasks,
   resetOperationsFixtures,
 } from "./store.ts";
@@ -136,6 +137,7 @@ describe("grants of migration 0066 (no database needed beyond the migrated schem
 });
 
 describe.skipIf(!DB_TESTS)("work_task_event is append-only", () => {
+  beforeAll(ensureAssigneeMembersOfA);
   beforeEach(resetOperationsFixtures);
 
   test("the owner's UPDATE and DELETE are refused by the trigger", async () => {
@@ -211,6 +213,7 @@ describe.skipIf(!DB_TESTS)("work_task_event is append-only", () => {
 });
 
 describe.skipIf(!DB_TESTS)("history written by the store", () => {
+  beforeAll(ensureAssigneeMembersOfA);
   beforeEach(resetOperationsFixtures);
 
   test("creating a task from a case records one 'created' event with the actor", async () => {
@@ -274,7 +277,8 @@ describe.skipIf(!DB_TESTS)("history written by the store", () => {
 describe.skipIf(!DB_TESTS)(
   "PQRS link and uniqueness enforced by the database",
   () => {
-    beforeEach(resetOperationsFixtures);
+    beforeAll(ensureAssigneeMembersOfA);
+  beforeEach(resetOperationsFixtures);
 
     test("a second task for the same case is refused by the unique index (RN-10)", async () => {
       const pqrs = await createPqrs(
@@ -353,7 +357,8 @@ describe.skipIf(!DB_TESTS)(
 describe.skipIf(!DB_TESTS)(
   "POST /v1/pqrs/:id/work-task: role gate and answers",
   () => {
-    beforeEach(resetOperationsFixtures);
+    beforeAll(ensureAssigneeMembersOfA);
+  beforeEach(resetOperationsFixtures);
 
     test("admin_ph creates the task (201), and asking again returns it (200, RN-10)", async () => {
       const pqrs = await createPqrs(
@@ -600,7 +605,8 @@ describe.skipIf(!DB_TESTS)(
 describe.skipIf(!DB_TESTS)(
   "PATCH /v1/workforce/tasks/:id: staff limits",
   () => {
-    beforeEach(resetOperationsFixtures);
+    beforeAll(ensureAssigneeMembersOfA);
+  beforeEach(resetOperationsFixtures);
 
     test("staff cannot assign a task (403) even one assigned to itself", async () => {
       const res = await app.handle(
@@ -686,7 +692,8 @@ describe.skipIf(!DB_TESTS)(
 describe.skipIf(!DB_TESTS)(
   "cross-tenant: coproperty B cannot read or write A's history",
   () => {
-    beforeEach(resetOperationsFixtures);
+    beforeAll(ensureAssigneeMembersOfA);
+  beforeEach(resetOperationsFixtures);
 
     test("T-8: cross-tenant read is empty (B reads no events of A's tasks)", async () => {
       await changeWorkTaskStatus(

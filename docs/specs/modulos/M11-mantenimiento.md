@@ -151,10 +151,12 @@ Pendente revisão CEO (revogável). Matriz tal como está en el código; no incl
 | Desde | Hacia permitido |
 |---|---|
 | `todo` | `in_progress`, `blocked` |
-| `in_progress` | `todo`, `in_review`, `done`, `blocked` |
-| `in_review` | `in_progress`, `done`, `blocked` |
-| `blocked` | `todo`, `in_progress` |
-| `done` | `in_progress` |
+| `in_progress` | `in_review`, `done`, `blocked` |
+| `in_review` | `done`, `blocked` |
+| `blocked` | `in_progress` |
+| `done` | (ninguna; reabrir solo por el residente dentro del plazo, con traza de auditoría, sin ruta aún) |
+
+Decisión CEO 2026-12-11 (revocable): matriz solo hacia adelante. Movimientos hacia atrás devuelven 409 `invalid_transition`.
 
 Mismo estado: `checkWorkTaskTransition` lo acepta, pero `changeWorkTaskStatus` lo rechaza con 409 `invalid_transition` salvo que cambie el asignado (así no se escribe histórico espurio).
 
@@ -167,8 +169,8 @@ Estado real: rutas en `apps/api/src/app.ts:384-386` (POST work-task) y `app.ts:4
 | Método | Ruta | Actor | Entrada | Respuesta | Errores | Estado |
 |---|---|---|---|---|---|---|
 | GET | `/v1/workforce/tasks` | admin_ph, director, staff, porteria | Contexto de sesión (`coproperty_id`) | 200 `{ items }` (`workTasksListSchema`, `packages/contracts/src/workforce.ts:17-22`) | 401; 403 `forbidden_role` (resto de roles, `handlers.ts:420-432`) | implementado (Postgres) |
-| PATCH | `/v1/workforce/tasks/:id` | admin_ph, director (cualquier tarea); staff (solo asignadas a sí mismo, sin asignar) | `{ status, assignee_user_id? }` (`workTaskPatchBodySchema`) | 200 `{ task }` | 400 `invalid_json`, `invalid_payload` (cuerpo no objeto o `assignee_user_id` no string/null), `invalid_status`; 401; 403 `forbidden_role` (porteria, accountant, residente, y staff que envía `assignee_user_id`); 404 `not_found` (tarea inexistente, de otro conjunto, o no asignada a staff); 409 `invalid_transition` (transición no permitida o mismo estado sin cambio de asignado); 409 `conflict` (cambio concurrente) | implementado (Postgres); tests T-1, T-2, T-6, T-8, T-9 |
-| POST | `/v1/pqrs/:id/work-task` | admin_ph, director | `{ priority }` (`routine`, `high`, `emergency`; `workTaskFromPqrsBodySchema`) | 201 `{ task, created: true }` si es nueva; 200 `{ task, created: false }` si ya existía (RN-10) | 400 `invalid_json`, `invalid_payload`, `invalid_priority`; 401; 403 `forbidden_role` (staff, porteria, accountant, residente); 404 `pqrs_not_found` (id inexistente o de otro conjunto, mismo cuerpo); 409 `conflict`; 422 `not_maintenance` (PQRS no enrutada a M11) | implementado (Postgres); tests T-4, T-5 |
+| PATCH | `/v1/workforce/tasks/:id` | admin_ph, director (cualquier tarea); staff (solo asignadas a sí mismo, sin asignar) | `{ status, assignee_user_id? }` (`workTaskPatchBodySchema`) | 200 `{ task }` | 400 `invalid_json`, `invalid_payload` (cuerpo no objeto o `assignee_user_id` no string/null), `invalid_status`, `invalid_assignee` (el responsable no es miembro activo de la copropiedad); 401; 403 `forbidden_role` (porteria, accountant, residente, y staff que envía `assignee_user_id`); 404 `not_found` (tarea inexistente, de otro conjunto, o no asignada a staff); 409 `invalid_transition` (transición no permitida o mismo estado sin cambio de asignado); 409 `conflict` (cambio concurrente) | implementado (Postgres); tests T-1, T-2, T-6, T-8, T-9 |
+| POST | `/v1/pqrs/:id/work-task` | admin_ph, director | `{ priority }` (`routine`, `high`, `emergency`; `workTaskFromPqrsBodySchema`) | 201 `{ task, created: true }` si es nueva; 200 `{ task, created: false }` si ya existía (RN-10) | 400 `invalid_json`, `invalid_payload`, `invalid_priority`; 401; 403 `forbidden_role` (staff, porteria, accountant, residente); 404 `pqrs_not_found` (id inexistente o de otro conjunto, mismo cuerpo); 409 `conflict`; 409 `pqrs_closed` (PQRS cerrada: no genera tarea nueva; una tarea existente se devuelve con 200); 422 `not_maintenance` (PQRS no enrutada a M11) | implementado (Postgres); tests T-4, T-5 |
 | POST | `/v1/work-orders` | admin_ph, staff (D-1) | `{ title, priority, asset_id?, vendor_id?, contract_id?, task_id? }` | 201 OT | 400 validación; 409 transición inválida (RN-6); 403 | planeado; **fuera de este PR** (T-7) |
 | PATCH | `/v1/work-orders/:id` | admin_ph, staff (D-1) | `{ status }` | 200 OT | 400 `invalid_status`; 404; 409 transición; 403 | planeado |
 
@@ -257,7 +259,7 @@ Rutas de test: `apps/api/src/modules/operations/`. Los tests marcados `TEST_DATA
 | T-3 | PQRS con asunto de mantenimiento → `routed_to = "M11"` | RN-4 | `apps/api/src/modules/e2-operations-slice.test.ts:33` (con base de datos) |
 | T-4 | PQRS de mantenimiento crea tarea con `source_type = pqrs` (201) | US-3, RN-10 | `work-task-pqrs-source.test.ts:33` (con base de datos) |
 | T-5 | PQRS duplicada no crea segunda tarea (200 con `created: false`; también en concurrencia) | RN-10 | `work-task-pqrs-source.test.ts:49`, `:58` (con base de datos) |
-| T-6 | Transición inválida de tarea (`todo` → `done`; `done` → `todo`) → 409 `invalid_transition`, sin cambio de fila ni de histórico | RN-6 | `work-task-lifecycle.test.ts:150`, `:158` (con base de datos) |
+| T-6 | Transición inválida de tarea (`todo` → `done`; `done` → `todo`; `in_review` → `in_progress`) → 409 `invalid_transition`, sin cambio de fila ni de histórico | RN-6 | `work-task-lifecycle.test.ts` (con base de datos) |
 | T-7 | `POST /v1/work-orders`: OT sin `title` → 400; `asset_id` nulo aceptado | US-4 | **Fuera de este PR, pendente**: la ruta `POST /v1/work-orders` y la tabla `work_order` no existen (D-1, D-2). No hay archivo de test. |
 | T-8 | Lectura y escritura de tareas de otro `coproperty_id` → vacío o 404, sin fuga de estado | RN-5, G-TENANT | `work-task-lifecycle.test.ts:228`, `:234` (con base de datos); `work-task-persistence.test.ts:662`, `:691` (con base de datos); test de fuga general `debate-cto.md` `:205` |
 | T-9 | Roles `porteria`, `accountant` y residente no pueden PATCH (403) | RN-2, RN-3 | `work-task-lifecycle.test.ts:87` (sin base de datos, porteria); `:208`, `:215` (con base de datos) |

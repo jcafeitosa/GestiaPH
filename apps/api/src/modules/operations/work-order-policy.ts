@@ -13,17 +13,17 @@ export type WorkTaskPolicyResult = { ok: true } | { ok: false; code: WorkTaskPol
 
 /**
  * D-1 (resolved, spec section 11.2): five kanban states, which prevail over the three states of debate-cpo and the six
- * states of the old OT spec. The transition matrix is not in the spec (RN-6 is planned). This matrix is a worker
- * proposal: it keeps the flow todo -> in_progress -> in_review -> done, lets work be blocked and unblocked, and allows
- * a done task to be reopened only into in_progress. Same-status writes are no-ops (the assignee change may use them).
- * [PROPOSTA-WORKER, pendente revisao CEO; revogavel]
+ * states of the old OT spec. RN-6: the matrix is forward-only. Work moves todo -> in_progress -> in_review -> done and
+ * can be blocked and unblocked. A done task has no outgoing move: reopening is reserved to the resident within the
+ * deadline, with an audit trail, and has no route yet. Same-status writes pass this rule; the store refuses those that
+ * do not change the assignee. [DECIDIDO-CEO 2026-12-11, revogable: adopted from the spec/critic recommendation]
  */
 const TRANSITIONS: Record<WorkTaskStatus, readonly WorkTaskStatus[]> = {
   todo: ["in_progress", "blocked"],
-  in_progress: ["todo", "in_review", "done", "blocked"],
-  in_review: ["in_progress", "done", "blocked"],
-  blocked: ["todo", "in_progress"],
-  done: ["in_progress"],
+  in_progress: ["in_review", "done", "blocked"],
+  in_review: ["done", "blocked"],
+  blocked: ["in_progress"],
+  done: [],
 };
 
 /** RN-6: a status change must follow TRANSITIONS. Same status is allowed. */

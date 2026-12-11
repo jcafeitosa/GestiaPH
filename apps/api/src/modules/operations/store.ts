@@ -4,6 +4,8 @@ import {
   commonArea,
   coproperties,
   eventStore,
+  memberships,
+  user,
   obligation,
   parcel,
   pqrs,
@@ -17,8 +19,21 @@ import {
 } from "../../db/schema.ts";
 import { isExclusionViolation } from "../../db/pg-errors.ts";
 import { appendEvents } from "../../events/event-store.ts";
-import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID } from "../../tenant/dev-store.ts";
-import { assertOwnerHelperAllowed, ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
+import {
+  DEV_COPROPERTY_A,
+  DEV_COPROPERTY_B,
+  DEV_MANAGEMENT_COMPANY_ID,
+  DEV_USER_IOTA,
+  DEV_USER_THETA,
+} from "../../tenant/dev-store.ts";
+import {
+  assertOwnerHelperAllowed,
+  ownerInsertCoproperties,
+  ownerInsertManagementCompanies,
+  ownerLinkActive,
+  ownerTx,
+} from "../../tenant/owner-write.ts";
+import { selectMembership } from "../../tenant/guard.ts";
 import { enterOwnerTenantScope, withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { unitIdsOfUserIn } from "../directorio/service.ts";
@@ -564,7 +579,7 @@ export type WorkTaskPatch = { status: WorkTaskStatus; assigneeUserId?: string | 
 
 export type WorkTaskUpdateResult =
   | { ok: true; task: WorkTask }
-  | { ok: false; code: "not_found" | "invalid_transition" | "conflict" };
+  | { ok: false; code: "not_found" | "invalid_transition" | "invalid_assignee" | "conflict" };
 
 /**
  * Changes a work task's status (RN-6) and, when given, its assignee, in one transaction. The row is read first, so the
@@ -592,6 +607,11 @@ export function changeWorkTaskStatus(
     // status_changed event is written and a racing duplicate request deterministically gets 409.
     const assigneeChanged = patch.assigneeUserId !== undefined && patch.assigneeUserId !== current.assigneeUserId;
     if (from === patch.status && !assigneeChanged) return { ok: false, code: "invalid_transition" };
+    // The assignee must be a member of this copropiedad (membership runs under RLS on tx).
+    if (typeof patch.assigneeUserId === "string") {
+      const [member] = await selectMembership(tx, patch.assigneeUserId, ctx.copropertyId);
+      if (!member) return { ok: false, code: "invalid_assignee" };
+    }
 
     const set: Partial<typeof workTask.$inferInsert> = { status: patch.status };
     if (patch.assigneeUserId !== undefined) set.assigneeUserId = patch.assigneeUserId;
@@ -624,7 +644,7 @@ export function changeWorkTaskStatus(
 
 export type PqrsTaskResult =
   | { ok: true; task: WorkTask; created: boolean }
-  | { ok: false; code: "pqrs_not_found" | "not_maintenance" | "conflict" };
+  | { ok: false; code: "pqrs_not_found" | "not_maintenance" | "pqrs_closed" | "conflict" };
 
 /**
  * D-3 / RN-10: creates the maintenance task of a PQRS routed to M11. Under an advisory lock per case it returns the
@@ -660,6 +680,8 @@ export function createTaskFromPqrs(
         ),
       );
     if (existing) return { ok: true, task: toWorkTask(existing), created: false };
+    // A closed case is terminal (M5 RN-6): it cannot start new maintenance work. An existing task is still returned above.
+    if (caseRow.status === "closed") return { ok: false, code: "pqrs_closed" };
 
     // D-6: an emergency task's response deadline runs from the moment the case was reported.
     const [row] = await tx
@@ -990,4 +1012,31 @@ export async function resetOperationsFixtures(): Promise<void> {
     }
     await seedOperationsFixtures(tx, DEV_COPROPERTY_A);
   });
+}
+
+/**
+ * Dev and test fixture: makes the dev assignees active members of copropiedad A. The store refuses an assignee without
+ * membership (invalid_assignee), and a fresh test database has no membership rows. Owner helpers, so dev and test only.
+ */
+export async function ensureAssigneeMembersOfA(): Promise<void> {
+  const now = new Date();
+  await ownerTx(DEV_COPROPERTY_A, (tx) =>
+    tx
+      .insert(user)
+      .values([
+        { id: DEV_USER_THETA, name: "Prueba M11 staff", email: `${DEV_USER_THETA}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
+        { id: DEV_USER_IOTA, name: "Prueba M11 contador", email: `${DEV_USER_IOTA}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
+      ])
+      .onConflictDoNothing(),
+  );
+  await ownerLinkActive(DEV_COPROPERTY_A, DEV_MANAGEMENT_COMPANY_ID);
+  await ownerTx(DEV_COPROPERTY_A, (tx) =>
+    tx
+      .insert(memberships)
+      .values([
+        { userId: DEV_USER_THETA, copropertyId: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, roles: ["staff"] },
+        { userId: DEV_USER_IOTA, copropertyId: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, roles: ["accountant"] },
+      ])
+      .onConflictDoNothing(),
+  );
 }

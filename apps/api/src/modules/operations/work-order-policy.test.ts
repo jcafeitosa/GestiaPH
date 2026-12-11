@@ -35,14 +35,18 @@ describe("RN-6 task state machine", () => {
     expect(checkWorkTaskTransition("todo", "done")).toEqual({ ok: false, code: "invalid_transition" });
   });
 
-  test("a done task can only be reopened into in_progress", () => {
-    expect(checkWorkTaskTransition("done", "in_progress").ok).toBe(true);
-    expect(checkWorkTaskTransition("done", "todo")).toEqual({ ok: false, code: "invalid_transition" });
-    expect(checkWorkTaskTransition("done", "blocked")).toEqual({ ok: false, code: "invalid_transition" });
+  test("a done task has no outgoing move: reopening is not a staff transition (RN-6)", () => {
+    for (const to of ["todo", "in_progress", "in_review", "blocked"] as const) {
+      expect(checkWorkTaskTransition("done", to)).toEqual({ ok: false, code: "invalid_transition" });
+    }
   });
 
-  test("a blocked task returns to todo or in_progress, never to done", () => {
-    expect(checkWorkTaskTransition("blocked", "todo").ok).toBe(true);
+  test("moves backwards are refused: in_review never returns to in_progress, blocked never returns to todo", () => {
+    expect(checkWorkTaskTransition("in_review", "in_progress")).toEqual({ ok: false, code: "invalid_transition" });
+    expect(checkWorkTaskTransition("blocked", "todo")).toEqual({ ok: false, code: "invalid_transition" });
+  });
+
+  test("a blocked task returns only to in_progress, never to done", () => {
     expect(checkWorkTaskTransition("blocked", "in_progress").ok).toBe(true);
     expect(checkWorkTaskTransition("blocked", "done")).toEqual({ ok: false, code: "invalid_transition" });
   });
@@ -56,10 +60,10 @@ describe("RN-6 task state machine", () => {
   test("exactly the listed moves are allowed, out of all 25 status pairs", () => {
     const allowed: Record<WorkTaskStatus, WorkTaskStatus[]> = {
       todo: ["in_progress", "blocked"],
-      in_progress: ["todo", "in_review", "done", "blocked"],
-      in_review: ["in_progress", "done", "blocked"],
-      blocked: ["todo", "in_progress"],
-      done: ["in_progress"],
+      in_progress: ["in_review", "done", "blocked"],
+      in_review: ["done", "blocked"],
+      blocked: ["in_progress"],
+      done: [],
     };
     for (const from of WORK_TASK_STATUSES as readonly WorkTaskStatus[]) {
       for (const to of WORK_TASK_STATUSES as readonly WorkTaskStatus[]) {

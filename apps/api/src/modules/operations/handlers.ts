@@ -497,6 +497,12 @@ export async function handlePatchWorkTask(
         { status: 409 },
       );
     }
+    if (result.code === "invalid_assignee") {
+      return Response.json(
+        { error: "invalid_assignee", message: "El responsable no es miembro de esta copropiedad." },
+        { status: 400 },
+      );
+    }
     return Response.json(
       { error: "conflict", message: "La tarea cambió mientras se actualizaba. Recargue e intente de nuevo." },
       { status: 409 },
@@ -551,6 +557,12 @@ export async function handleCreateWorkTaskFromPqrs(
       return Response.json(
         { error: "not_maintenance", message: "La PQRS no está dirigida a mantenimiento." },
         { status: 422 },
+      );
+    }
+    if (result.code === "pqrs_closed") {
+      return Response.json(
+        { error: "pqrs_closed", message: "La PQRS está cerrada y no puede generar una tarea nueva." },
+        { status: 409 },
       );
     }
     return Response.json(

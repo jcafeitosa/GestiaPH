@@ -1,7 +1,7 @@
 // M11 work task lifecycle against Postgres: the state machine wired into PATCH, the 400/404/409 answers of the route,
 // and cross-tenant isolation of writes. Needs only the grants of migrations 0013 and 0030 (UPDATE status and assignee).
 // Runs only when TEST_DATABASE_URL is set; the 400, 401 and 403 gates run before the database and need none.
-import { beforeEach, describe, expect, test } from "bun:test";
+import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { Role, type RoleId } from "../../auth/roles.ts";
@@ -19,7 +19,7 @@ import {
 } from "../../tenant/dev-store.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { changeWorkTaskStatus, listWorkTasks, resetOperationsFixtures } from "./store.ts";
+import { changeWorkTaskStatus, ensureAssigneeMembersOfA, listWorkTasks, resetOperationsFixtures } from "./store.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 const app = createApp();
@@ -127,7 +127,13 @@ describe("authentication and body gates on PATCH (no database needed)", () => {
   });
 });
 
+/**
+ * The assignee check reads memberships under RLS (store.ts, selectMembership). The dev seed does not write the dev-store
+ * members THETA and IOTA to the database, so they are inserted here as members of coproperty A (idempotent).
+ */
+
 describe.skipIf(!DB_TESTS)("T-2 and RN-6 through the PATCH route", () => {
+  beforeAll(ensureAssigneeMembersOfA);
   beforeEach(resetOperationsFixtures);
 
   test("T-2: an unknown task id answers 404 not_found", async () => {
@@ -199,6 +205,42 @@ describe.skipIf(!DB_TESTS)("T-2 and RN-6 through the PATCH route", () => {
     const res = await app.handle(patch(DEV_USER_ALPHA, "task-002", { status: "todo", assignee_user_id: DEV_USER_THETA }));
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ task: { status: "todo", assignee_user_id: DEV_USER_THETA } });
+  });
+
+  test("a done task cannot be reopened through PATCH (forward-only; reopening is reserved to the resident, RN-6)", async () => {
+    for (const to of ["in_progress", "in_review", "done"]) {
+      expect((await app.handle(patch(DEV_USER_ALPHA, "task-002", { status: to }))).status).toBe(200);
+    }
+    const reopen = await app.handle(patch(DEV_USER_ALPHA, "task-002", { status: "in_progress" }));
+    expect(reopen.status).toBe(409);
+    expect(await reopen.json()).toMatchObject({ error: "invalid_transition" });
+    expect(await statusOf("task-002")).toBe("done");
+    expect((await eventsOf("task-002")).filter((e) => e.eventType === "status_changed")).toHaveLength(3);
+  });
+
+  test("PATCH with an assignee that is not a member of the copropiedad gives 400 invalid_assignee and changes nothing", async () => {
+    for (const assignee of ["nobody-xyz", DEV_USER_BETA]) {
+      const res = await app.handle(patch(DEV_USER_ALPHA, "task-002", { status: "in_progress", assignee_user_id: assignee }));
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ error: "invalid_assignee" });
+    }
+    expect(await statusOf("task-002")).toBe("todo");
+    const task = (await listWorkTasks(ctxFor(DEV_COPROPERTY_A))).find((t) => t.id === "task-002");
+    expect(task?.assignee_user_id).toBeNull();
+    expect(await eventsOf("task-002")).toHaveLength(0);
+  });
+
+  test("PATCH with a member assignee (DEV_USER_IOTA) succeeds and persists the assignee", async () => {
+    const res = await app.handle(patch(DEV_USER_ALPHA, "task-002", { status: "in_progress", assignee_user_id: DEV_USER_IOTA }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      task: { id: "task-002", status: "in_progress", assignee_user_id: DEV_USER_IOTA },
+    });
+    const stored = (await listWorkTasks(ctxFor(DEV_COPROPERTY_A))).find((t) => t.id === "task-002");
+    expect(stored).toMatchObject({ status: "in_progress", assignee_user_id: DEV_USER_IOTA });
+    const events = await eventsOf("task-002");
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ fromAssigneeUserId: null, toAssigneeUserId: DEV_USER_IOTA });
   });
 });
 

@@ -2,17 +2,28 @@
 // create a task from A's case. INSERT on work_task for gestiaph_app comes from migration 0066.
 // Runs only when TEST_DATABASE_URL is set, like the other Postgres suites.
 import { beforeEach, describe, expect, test } from "bun:test";
+import { sql } from "drizzle-orm";
+import { createApp } from "../../app.ts";
 import { Role } from "../../auth/roles.ts";
+import { workTaskEvent } from "../../db/schema.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_COPROPERTY_B,
   DEV_MANAGEMENT_COMPANY_ID,
   DEV_USER_ALPHA,
 } from "../../tenant/dev-store.ts";
+import { withTenantContext } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { createPqrs, createTaskFromPqrs, listWorkTasks, resetOperationsFixtures } from "./store.ts";
+import {
+  changePqrsStatus,
+  createPqrs,
+  createTaskFromPqrs,
+  listWorkTasks,
+  resetOperationsFixtures,
+} from "./store.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
+const app = createApp();
 
 const ctxFor = (copropertyId: string): TenantContext => ({
   userId: DEV_USER_ALPHA,
@@ -25,6 +36,29 @@ const ctxB = ctxFor(DEV_COPROPERTY_B);
 
 async function tasksFromCase(pqrsId: string) {
   return (await listWorkTasks(ctxA)).filter((t) => t.source_type === "pqrs" && t.source_id === pqrsId);
+}
+
+/** Every history row of the task created for a case, read as coproperty A. */
+async function historyOfCaseTask(pqrsId: string) {
+  return withTenantContext(ctxA, (tx) =>
+    tx
+      .select()
+      .from(workTaskEvent)
+      .where(sql`${workTaskEvent.workTaskId} = ${`task-${pqrsId}`}`),
+  );
+}
+
+/** POST /v1/pqrs/:id/work-task as admin_ph of coproperty A. */
+function postWorkTask(pqrsId: string): Request {
+  return new Request(`http://localhost/v1/pqrs/${pqrsId}/work-task`, {
+    method: "POST",
+    headers: {
+      "x-dev-user-id": DEV_USER_ALPHA,
+      "x-coproperty-id": DEV_COPROPERTY_A,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ priority: "high" }),
+  });
 }
 
 describe.skipIf(!DB_TESTS)("D-3: PQRS routed to M11 creates its maintenance task", () => {
@@ -86,5 +120,36 @@ describe.skipIf(!DB_TESTS)("D-3: PQRS routed to M11 creates its maintenance task
       code: "pqrs_not_found",
     });
     expect(await tasksFromCase(pqrs.id)).toHaveLength(0);
+  });
+});
+
+describe.skipIf(!DB_TESTS)("closed PQRS cannot start new maintenance work (M5 RN-6, M11 D-3)", () => {
+  beforeEach(resetOperationsFixtures);
+
+  test("POST work-task for a closed PQRS gives 409 pqrs_closed and creates no task", async () => {
+    const pqrs = await createPqrs(ctxA, "Gotera en el hall de acceso", "PQRS-QUE", "M11");
+    expect((await changePqrsStatus(ctxA, pqrs.id, "closed")).ok).toBe(true);
+
+    expect(await createTaskFromPqrs(ctxA, pqrs.id, { priority: "high" })).toEqual({ ok: false, code: "pqrs_closed" });
+    const res = await app.handle(postWorkTask(pqrs.id));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: "pqrs_closed" });
+
+    expect(await tasksFromCase(pqrs.id)).toHaveLength(0);
+    expect((await listWorkTasks(ctxA)).find((t) => t.id === `task-${pqrs.id}`)).toBeUndefined();
+    expect(await historyOfCaseTask(pqrs.id)).toHaveLength(0);
+  });
+
+  test("POST work-task for a closed PQRS that already has a task still answers 200 with created false", async () => {
+    const pqrs = await createPqrs(ctxA, "Fuga en tubería del sótano", "PQRS-QUE", "M11");
+    const first = await createTaskFromPqrs(ctxA, pqrs.id, { priority: "high" });
+    expect(first.ok && first.created).toBe(true);
+    expect((await changePqrsStatus(ctxA, pqrs.id, "closed")).ok).toBe(true);
+
+    const res = await app.handle(postWorkTask(pqrs.id));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ created: false, task: { id: `task-${pqrs.id}`, source_id: pqrs.id } });
+    expect(await tasksFromCase(pqrs.id)).toHaveLength(1);
+    expect(await historyOfCaseTask(pqrs.id)).toHaveLength(1);
   });
 });
