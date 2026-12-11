@@ -1,0 +1,318 @@
+#!/usr/bin/env bash
+# Roteador de modelos do GestiaPH: distribui a carga entre Claude, Codex (openai-codex)
+# e NVIDIA NIM antes de bater no limite de cada provedor.
+#
+# Uso:
+#   scripts/ai/route.sh <critical|leader|worker|review> <arquivo-de-prompt|->
+#
+# Como escolhe (proativo, não só fallback):
+#   1. Antes de cada tentativa, lê `omp usage --json` (consumo por janela e por conta).
+#   2. Para o provedor openai-codex, usa a conta MAIS carregada não bloqueada: o `codex exec`
+#      usa o próprio login e o roteador não consegue dizer qual conta ele usou.
+#   3. Descarta lanes cujo provedor passou de ROUTE_SAFETY (padrão 0.70) em alguma janela,
+#      está bloqueado, em cooldown, ou sem medição utilizável (Claude e Codex).
+#      NVIDIA NIM não aparece em `omp usage`: a estimativa vem da contagem local de tentativas.
+#   4. Entre as elegíveis, vence a de menor consumo. Em empate, vale a ordem da cadeia.
+#   5. Se a chamada falhar, a lane entra em cooldown (ROUTE_COOLDOWN_S) e o roteador
+#      recalcula a elegibilidade com um consumo novo antes de tentar a próxima.
+#
+# Saída: a resposta final em stdout.
+#   exit 75 = nenhum provedor abaixo da margem antes da primeira tentativa.
+#   exit 1  = todas as lanes elegíveis falharam.
+# Registro por tentativa (sem prompt nem resposta) em ROUTE_STATE_DIR, fora do repositório.
+set -euo pipefail
+
+if [[ $# -ne 2 ]]; then
+  echo "uso: $0 <critical|leader|worker|review> <arquivo-de-prompt|->" >&2
+  exit 2
+fi
+
+role="$1"
+input="$2"
+safety="${ROUTE_SAFETY:-0.70}"
+cooldown_s="${ROUTE_COOLDOWN_S:-1800}"
+nim_budget="${ROUTE_NIM_HOURLY_BUDGET:-60}"
+state="${ROUTE_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/gestiaph/route}"
+mkdir -p "$state"
+chmod 700 "$state"
+
+# Cadeia de lanes por papel, em ordem de preferência.
+case "$role" in
+  critical) chain="codex-sol cli-sol claude codex-terra nim-lightning" ;;
+  leader)   chain="codex-terra cli-terra claude codex-sol nim-vl" ;;
+  worker)   chain="codex-luna cli-luna nim-lightning claude codex-luna5" ;;
+  review)   chain="codex-luna5 claude cli-luna nim-vl" ;;
+  *)
+    echo "papel desconhecido: $role (use critical, leader, worker ou review)" >&2
+    exit 2
+    ;;
+esac
+
+if [[ "$input" == "-" ]]; then
+  prompt="$(cat)"
+else
+  prompt="$(cat -- "$input")"
+fi
+if [[ -z "$prompt" ]]; then
+  echo "prompt vazio" >&2
+  exit 2
+fi
+
+run_id="$(date -u +%Y%m%dT%H%M%SZ)-${role}-$$"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/route.XXXXXX")"
+trap 'rm -rf "$tmp"' EXIT
+prompt_file="$tmp/prompt.txt"
+printf '%s' "$prompt" > "$prompt_file"
+usage_json="$tmp/usage.json"
+
+# Seleção da próxima lane: lê o consumo atual e devolve as elegíveis, da menor para a maior carga.
+select_lanes() {
+  omp usage --json > "$usage_json" 2>/dev/null || echo '{"reports":[]}' > "$usage_json"
+  python3 - "$usage_json" "$1" "$safety" "$state/cooldown.json" "$state/usage.jsonl" "$nim_budget" <<'PY'
+import datetime, json, os, shutil, sys, time
+
+usage_path, remaining_s, safety_s, cool_path, ledger_path, budget_s = sys.argv[1:7]
+remaining = remaining_s.split()
+safety = float(safety_s)
+nim_budget = float(budget_s)
+now = time.time()
+
+def provider_of(lane):
+    if lane.startswith("codex-") or lane.startswith("cli-"):
+        return "openai-codex"
+    if lane == "claude":
+        return "anthropic"
+    if lane.startswith("nim-"):
+        return "nvidia"
+    return "unknown"
+
+# NIM só é candidato se houver como chamá-lo: omp instalado (Mac) ou chave no ambiente (nuvem).
+nim_callable = bool(os.environ.get("NVIDIA_API_KEY")) or shutil.which("omp") is not None
+
+def ledger_util(prefix, budget):
+    # Conta todas as tentativas enviadas na última hora, inclusive as que falharam.
+    try:
+        rows = [json.loads(l) for l in open(ledger_path) if l.strip()]
+    except Exception:
+        rows = []
+    cutoff = now - 3600
+    n = 0
+    for r in rows:
+        if not str(r.get("lane", "")).startswith(prefix):
+            continue
+        try:
+            ts = datetime.datetime.strptime(r["ts"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc).timestamp()
+        except Exception:
+            continue
+        if ts >= cutoff:
+            n += 1
+    return min(1.0, n / budget)
+
+try:
+    usage = json.load(open(usage_path))
+except Exception:
+    usage = {"reports": []}
+
+# Por conta: consumo da janela mais cheia e bloqueio.
+accounts = {}
+for rep in usage.get("reports", []):
+    prov = rep.get("provider")
+    md = rep.get("metadata", {}) or {}
+    fracs = [l.get("amount", {}).get("usedFraction") for l in rep.get("limits", [])]
+    fracs = [f for f in fracs if isinstance(f, (int, float))]
+    worst = max(fracs) if fracs else None
+    blocked = bool(md.get("limitReached")) or md.get("allowed") is False or (worst is not None and worst >= 1.0)
+    accounts.setdefault(prov, []).append((worst, blocked))
+
+# Por provedor: conservador. Codex usa a conta mais carregada não bloqueada.
+prov_util, prov_blocked = {}, {}
+for prov, accs in accounts.items():
+    prov_blocked[prov] = all(b for (_, b) in accs)
+    live = [w for (w, b) in accs if not b]
+    if not live or any(w is None for w in live):
+        prov_util[prov] = None
+    else:
+        prov_util[prov] = max(live)
+
+try:
+    cool = json.load(open(cool_path))
+except Exception:
+    cool = {}
+
+eligible = []
+for idx, lane in enumerate(remaining):
+    if cool.get(lane, 0) > now:
+        continue
+    prov = provider_of(lane)
+    if prov == "nvidia":
+        if not nim_callable:
+            continue
+        u = ledger_util("nim-", nim_budget)
+    else:
+        if prov_blocked.get(prov, True):
+            continue
+        u = prov_util.get(prov)
+        if u is None:
+            continue  # sem medição utilizável: não é capacidade disponível
+    if u >= safety:
+        continue
+    eligible.append((u, idx, lane))
+
+eligible.sort()
+print(" ".join(lane for (_, _, lane) in eligible))
+PY
+}
+
+record_failure() {
+  python3 - "$state/cooldown.json" "$1" "$cooldown_s" <<'PY'
+import fcntl, json, os, sys, time
+path, lane, secs = sys.argv[1], sys.argv[2], float(sys.argv[3])
+with open(path + ".lock", "w") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    try:
+        cool = json.load(open(path))
+    except Exception:
+        cool = {}
+    cool[lane] = time.time() + secs
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(cool, f)
+    os.replace(tmp, path)
+    fcntl.flock(lock, fcntl.LOCK_UN)
+PY
+}
+
+record_usage() {
+  # Uma linha por tentativa enviada: lane e resultado. Sem prompt nem resposta.
+  printf '{"ts":"%s","run_id":"%s","role":"%s","lane":"%s","ok":%s}\n' \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$run_id" "$role" "$1" "$2" >> "$state/usage.jsonl"
+  chmod 600 "$state/usage.jsonl"
+}
+
+run_omp() {
+  # omp sem ferramentas e sem sessão salva; o prompt entra pelo stdin.
+  omp -p --model "$1" --no-session --no-tools --no-extensions < "$prompt_file" > "$2" 2> "$2.err"
+}
+
+run_nim_direct() {
+  # Sem omp (nuvem): chama a API NIM direto com NVIDIA_API_KEY do ambiente.
+  # A chave nunca é impressa; erros mostram só a classe da exceção.
+  # Teto total da chamada (timeout do urlopen é por operação, não cobre resposta lenta).
+  local total_s="${ROUTE_NIM_TIMEOUT_S:-120}"
+  timeout --kill-after=5 "$((total_s + 5))" python3 -I - "$1" "$prompt_file" "$2" "${ROUTE_NIM_MAX_TOKENS:-4096}" "$total_s" <<'PY'
+import json, os, sys, urllib.error, urllib.request
+model, prompt_path, out_path = sys.argv[1:4]
+max_tokens, timeout_s = int(sys.argv[4]), int(sys.argv[5])
+key = os.environ.get("NVIDIA_API_KEY", "")
+if not key:
+    sys.exit(2)
+prompt = open(prompt_path, encoding="utf-8").read()
+body = json.dumps({
+    "model": model,
+    "messages": [{"role": "user", "content": prompt}],
+    "max_tokens": max_tokens,
+    "temperature": 0.2,
+}).encode()
+req = urllib.request.Request(
+    "https://integrate.api.nvidia.com/v1/chat/completions",
+    data=body,
+    headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+)
+try:
+    with urllib.request.urlopen(req, timeout=timeout_s) as r:
+        data = json.load(r)
+except urllib.error.HTTPError as exc:  # código HTTP distingue 401 (chave) de 429 (limite)
+    sys.stderr.write("nim: HTTP %d\n" % exc.code)
+    sys.exit(1)
+except Exception as exc:  # não imprime cabeçalhos nem a chave
+    sys.stderr.write("nim: " + type(exc).__name__ + "\n")
+    sys.exit(1)
+content = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+if not content.strip():
+    sys.stderr.write("nim: resposta vazia (possível orçamento de raciocínio esgotado)\n")
+    sys.exit(1)
+open(out_path, "w", encoding="utf-8").write(content.strip() + "\n")
+PY
+}
+
+# NIM: usa omp quando instalado (Mac); senão a API direta (nuvem).
+run_nim() {
+  local omp_model="$1" api_model="$2" out="$3"
+  if command -v omp >/dev/null 2>&1; then
+    run_omp "$omp_model" "$out"
+  else
+    run_nim_direct "$api_model" "$out"
+  fi
+}
+
+run_codex() {
+  codex exec -m "$1" -s read-only --ephemeral --skip-git-repo-check -o "$2" - < "$prompt_file" > "$2.raw" 2>&1
+}
+
+run_lane() {
+  local lane="$1" out="$2"
+  case "$lane" in
+    codex-sol)     run_omp openai-codex/gpt-6.2-sol "$out" ;;
+    cli-sol)       run_codex gpt-6.2-sol "$out" ;;
+    cli-terra)     run_codex gpt-6.1-terra "$out" ;;
+    cli-luna)      run_codex gpt-6-luna "$out" ;;
+    codex-terra)   run_omp openai-codex/gpt-6.1-terra "$out" ;;
+    codex-luna)    run_omp openai-codex/gpt-6-luna "$out" ;;
+    codex-luna5)   run_omp openai-codex/gpt-5.6-luna "$out" ;;
+    nim-lightning) run_nim nvidia/nvidia/nemotron-3.5-lightning-30b-a3b nvidia/nemotron-3.5-lightning-30b-a3b "$out" ;;
+    nim-vl)        run_nim nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b nvidia/nemotron-3.5-super-vl-120b-a12b "$out" ;;
+    claude)        claude -p < "$prompt_file" > "$out" 2> "$out.err" ;;
+    *) echo "lane desconhecida: $lane" >&2; return 2 ;;
+  esac
+}
+
+attempted=""
+chosen=""
+attempts=0
+first_plan=""
+while :; do
+  # Lanes ainda não tentadas, na ordem da cadeia.
+  remaining=""
+  for lane in $chain; do
+    case " $attempted " in
+      *" $lane "*) ;;
+      *) remaining="$remaining $lane" ;;
+    esac
+  done
+  plan="$(select_lanes "$remaining")"
+  if [[ -z "$first_plan" ]]; then first_plan="$plan"; fi
+  if [[ -z "$plan" ]]; then
+    break
+  fi
+  lane="${plan%% *}"
+  attempts=$((attempts + 1))
+  attempted="$attempted $lane"
+  out="$tmp/out-$lane.txt"
+  set +e
+  run_lane "$lane" "$out"
+  code=$?
+  set -e
+  if [[ $code -eq 0 && -s "$out" ]]; then
+    record_usage "$lane" true
+    chosen="$lane"
+    cat "$out"
+    break
+  fi
+  record_usage "$lane" false
+  record_failure "$lane"
+  echo "lane $lane falhou (exit $code); recalculando a elegibilidade." >&2
+done
+
+# Metadados da decisão: sem prompt, sem resposta.
+printf '{"run_id":"%s","role":"%s","first_plan":"%s","chosen":"%s","attempts":%s}\n' \
+  "$run_id" "$role" "$first_plan" "$chosen" "$attempts" > "$state/$run_id.meta.json"
+chmod 600 "$state/$run_id.meta.json"
+
+if [[ -z "$chosen" ]]; then
+  if [[ $attempts -eq 0 ]]; then
+    echo "nenhum provedor do papel '$role' está abaixo da margem de ${safety} agora. Aguarde o reset ou use um subagente Claude." >&2
+    exit 75
+  fi
+  echo "todas as lanes elegíveis do papel '$role' falharam. Veja $state/usage.jsonl." >&2
+  exit 1
+fi
