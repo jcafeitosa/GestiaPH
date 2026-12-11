@@ -43,6 +43,7 @@ Código: `apps/api/src/observability/http.ts`. Testes: `apps/api/src/observabili
 - `METRICS_TOKEN` não definido: o endpoint responde **404** (nada exposto).
 - Definido: exige `Authorization: Bearer <METRICS_TOKEN>`. Sem token ou com token errado, **401**.
 - Comparação em tempo constante (`timingSafeEqual` sobre SHA-256).
+- Token com menos de 32 caracteres é recusado mesmo que coincida (401).
 - Gerar o token com `openssl rand -base64 32`. Guardar no cofre de segredos (ver [gestion-de-secretos.md](gestion-de-secretos.md)), nunca no repositório.
 - Em produção, o Nginx ou o gateway de borda **não** deve publicar `/metrics` para a internet. Coletar pela rede interna.
 

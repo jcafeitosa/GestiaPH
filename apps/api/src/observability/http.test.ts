@@ -70,6 +70,13 @@ describe("toPrometheusText", () => {
     expect(text).toContain('gestiaph_http_request_duration_ms_max{route="/v1/a\\"b"} 30');
     expect(text.endsWith("\n")).toBe(true);
   });
+
+  test("escapes backslashes and newlines in label values", () => {
+    const red = new RedMetrics();
+    red.record("/v1/a\\b\nc", 200, 1);
+    const text = toPrometheusText(red.snapshot());
+    expect(text).toContain('gestiaph_http_requests_total{route="/v1/a\\\\b\\nc"} 1');
+  });
 });
 
 describe("metricsAuthorized", () => {
@@ -79,14 +86,18 @@ describe("metricsAuthorized", () => {
   });
 
   test("wrong, missing or malformed credentials are refused", () => {
-    expect(metricsAuthorized(null, "t0k3n-long-enough")).toBe(false);
-    expect(metricsAuthorized("Bearer wrong", "t0k3n-long-enough")).toBe(false);
-    expect(metricsAuthorized("t0k3n-long-enough", "t0k3n-long-enough")).toBe(false);
-    expect(metricsAuthorized("Bearer t0k3n-long-enough-x", "t0k3n-long-enough")).toBe(false);
+    expect(metricsAuthorized(null, "t0k3n-0123456789-abcdefghijklmnopq")).toBe(false);
+    expect(metricsAuthorized("Bearer wrong", "t0k3n-0123456789-abcdefghijklmnopq")).toBe(false);
+    expect(metricsAuthorized("t0k3n-0123456789-abcdefghijklmnopq", "t0k3n-0123456789-abcdefghijklmnopq")).toBe(false);
+    expect(metricsAuthorized("Bearer t0k3n-0123456789-abcdefghijklmnopq-x", "t0k3n-0123456789-abcdefghijklmnopq")).toBe(false);
+  });
+
+  test("a token shorter than the minimum is refused even when it matches", () => {
+    expect(metricsAuthorized("Bearer short", "short")).toBe(false);
   });
 
   test("the right bearer token is accepted", () => {
-    expect(metricsAuthorized("Bearer t0k3n-long-enough", "t0k3n-long-enough")).toBe(true);
+    expect(metricsAuthorized("Bearer t0k3n-0123456789-abcdefghijklmnopq", "t0k3n-0123456789-abcdefghijklmnopq")).toBe(true);
   });
 });
 

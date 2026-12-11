@@ -238,9 +238,15 @@ export function createApp() {
       markRequestStart(request);
     })
     .onAfterResponse({ as: "global" }, ({ request, route, response, set }) => {
-      const status = response instanceof Response ? response.status : Number(set.status ?? 200);
-      const requestId = requestIdFrom(request.headers.get("x-request-id"));
-      console.log(recordRequest(request, route, status, requestId));
+      // Telemetry must never fail the request it describes.
+      try {
+        const raw = response instanceof Response ? response.status : Number(set.status ?? 200);
+        const status = Number.isInteger(raw) && raw >= 100 && raw <= 599 ? raw : 500;
+        const requestId = requestIdFrom(request.headers.get("x-request-id"));
+        console.log(recordRequest(request, route, status, requestId));
+      } catch (error) {
+        console.error("[api] access log failed:", redactForLog(error));
+      }
     })
     .onError({ as: "global" }, ({ code, error, request }) => {
       if (CLIENT_ERROR_CODES[code] === true) return;

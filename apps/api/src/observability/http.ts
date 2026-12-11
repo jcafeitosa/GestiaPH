@@ -70,8 +70,10 @@ export function toPrometheusText(stats: RouteStats[]): string {
 }
 
 /** Constant-time check of `Authorization: Bearer <token>`. No token configured means no access. */
+export const METRICS_TOKEN_MIN_LENGTH = 32;
+
 export function metricsAuthorized(header: string | null | undefined, token: string | undefined): boolean {
-  if (!token || !header?.startsWith("Bearer ")) return false;
+  if (!token || token.length < METRICS_TOKEN_MIN_LENGTH || !header?.startsWith("Bearer ")) return false;
   const digest = (value: string) => createHash("sha256").update(value).digest();
   return timingSafeEqual(digest(header.slice("Bearer ".length)), digest(token));
 }
