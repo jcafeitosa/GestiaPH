@@ -6,7 +6,6 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { createApp } from "../app.ts";
 import { db } from "../db/client.ts";
-import { coproperties, managementCompanies } from "../db/schema.ts";
 import { enterOwnerTenantScope } from "../tenant/rls.ts";
 import {
   DEV_COPROPERTY_A,
@@ -16,6 +15,7 @@ import {
   DEV_USER_KAPPA,
 } from "../tenant/dev-store.ts";
 import { doorCommandStreamId } from "./door-unlock-rules.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../tenant/owner-write.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 const DOOR = "7d2f6b1e-8a3c-4e5f-9a0b-1c2d3e4f5a6b";
@@ -54,11 +54,8 @@ async function streamRows(streamId: string): Promise<Array<{ type: string; paylo
 
 describe.skipIf(!DB_TESTS)("POST /v1/access/doors/:id/unlock", () => {
   test("seed tenant rows used by the event store (insert-only, never deleted)", async () => {
-    await db.insert(managementCompanies).values({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "access test" }).onConflictDoNothing();
-    await db
-      .insert(coproperties)
-      .values({ id: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "A", countryCode: "CO" })
-      .onConflictDoNothing();
+    await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "access test" });
+    await ownerInsertCoproperties({ id: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "A", countryCode: "CO" });
   });
 
   test("a supervisor gets 201 with command_id and status queued, and one event is recorded", async () => {
