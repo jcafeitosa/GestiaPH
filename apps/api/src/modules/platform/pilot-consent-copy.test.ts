@@ -15,7 +15,8 @@ describe("pilot consent copy", () => {
       /INSERT INTO "platform_consent_version" \("version", "consent_text"\) VALUES \(\s*'([^']+)',\s*'((?:[^']|'')+)'\s*\);/,
     );
     expect(insert).not.toBeNull();
-    const [, storedVersion, storedText] = insert!;
+    const storedVersion = insert![1]!;
+    const storedText = insert![2]!;
     expect(storedVersion).toBe(PILOT_CONSENT_VERSION);
     expect(storedText.replaceAll("''", "'")).toBe(PILOT_CONSENT_TEXT);
   });
