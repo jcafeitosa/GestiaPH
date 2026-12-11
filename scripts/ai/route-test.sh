@@ -346,6 +346,19 @@ set -e
 check "timeout real do NIM: saida 1" "1" "$tcode"
 check "timeout real do NIM: falha registrada" "1" "$(grep -c '"ok":false' "$tst/usage.jsonl" 2>/dev/null || echo 0)"
 
+# Proxy do ambiente não recebe a chave: HTTP_PROXY apontando para porta fechada não pode quebrar a chamada local.
+: > "$nim_log"
+pxr="$(S)"
+set +e
+env PATH="$work/cloud-bin" NVIDIA_API_KEY=test-only ROUTE_DRY_RUN=0 \
+  HTTP_PROXY="http://127.0.0.1:9" HTTPS_PROXY="http://127.0.0.1:9" http_proxy="http://127.0.0.1:9" \
+  ROUTE_NIM_URL="http://127.0.0.1:$nim_port/v1/chat/completions" ROUTE_STATE_DIR="$pxr" \
+  "$route" review "$work/teste.txt" > "$work/out" 2> "$work/err"
+pcode=$?
+set -e
+check "proxy do ambiente ignorado: NIM local responde" "resposta-nim" "$(cat "$work/out")"
+check "proxy do ambiente ignorado: saida 0" "0" "$pcode"
+
 # Redirecionamento 302 para host externo: a chave não é reenviada; a lane falha.
 : > "$nim_log"
 set +e

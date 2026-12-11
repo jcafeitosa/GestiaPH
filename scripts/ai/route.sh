@@ -257,7 +257,9 @@ class _SemRedirecionamento(urllib.request.HTTPRedirectHandler):
         raise urllib.error.HTTPError(req.full_url, code, "redirecionamento recusado", headers, fp)
 
 try:
-    with urllib.request.build_opener(_SemRedirecionamento).open(req, timeout=timeout_s) as r:
+    # ProxyHandler({}): sem proxy do ambiente (HTTP_PROXY, HTTPS_PROXY), para a chave não sair por ele.
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _SemRedirecionamento)
+    with opener.open(req, timeout=timeout_s) as r:
         data = json.load(r)
 except urllib.error.HTTPError as exc:  # código HTTP distingue 401 (chave) de 429 (limite)
     sys.stderr.write("nim: HTTP %d\n" % exc.code)
