@@ -1,4 +1,4 @@
-// G-TENANT criterion 5, group g3: A→B probes for visitor_log, walkie_channel, wifi_credential, work_task,
+// G-TENANT criterion 5, group g3: A→B probes for visitor_log, walkie_channel, walkie_channel_member, wifi_credential, work_task,
 // wifi_nas_device and parcel. The harness (defineProbeSuite) seeds one row per coproperty through the owner, then runs
 // the four A→B tests per table. Register these tables in PROBED_TABLES (cross-tenant-probe-tables.ts) and remove them
 // from GENERIC_COVERAGE_ALLOW (cross-tenant-rls.test.ts) before this file counts as coverage.
@@ -12,7 +12,15 @@
 import { describe } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { user, visitorLog, walkieChannels, wifiCredential, wifiNasDevice, workTask } from "../db/schema.ts";
+import {
+  user,
+  visitorLog,
+  walkieChannelMembers,
+  walkieChannels,
+  wifiCredential,
+  wifiNasDevice,
+  workTask,
+} from "../db/schema.ts";
 import { DEV_MANAGEMENT_COMPANY_ID } from "./dev-store.ts";
 import { DB_TESTS, defineProbeSuite, findParent, parentOf, setParent, type Probe } from "./cross-tenant-probe.ts";
 
@@ -75,6 +83,34 @@ export const PROBES: Probe[] = [
     },
   },
   {
+    table: "walkie_channel_member",
+    // The member row references a channel of the same coproperty, so each coproperty gets its own channel first.
+    parents: async (tx, co, scope) => {
+      const [channel] = await tx
+        .insert(walkieChannels)
+        .values({ copropertyId: co, slug: `cross-parent-${randomUUID().slice(0, 8)}`, displayName: "cross" })
+        .returning({ id: walkieChannels.id });
+      setParent(scope, "walkie_channel", co, channel!.id);
+    },
+    seedManagementCompany: () => DEV_MC,
+    insert: async (tx, co, ctx) => {
+      const id = randomUUID();
+      await tx.insert(walkieChannelMembers).values({
+        id,
+        copropertyId: co,
+        channelId: parentOf(ctx.scope, "walkie_channel", co),
+        userId: `cross-member-${randomUUID()}`,
+        addedBy: "cross-admin",
+      });
+      return sql`id = ${id}::uuid`;
+    },
+    mutate: sql`added_by = 'pwned'`,
+    cleanup: async (tx) => {
+      await tx.execute(sql`delete from walkie_channel_member where user_id like 'cross-member-%'`);
+      await tx.execute(sql`delete from walkie_channel where slug like 'cross-parent-%'`);
+    },
+  },
+  {
     table: "wifi_credential",
     // wifi_credential.user_id references "user" (ON DELETE RESTRICT), so each coproperty gets its own user row first.
     parents: async (tx, co, scope) => {
@@ -133,6 +169,6 @@ export const PROBES: Probe[] = [
 
 describe.skipIf(!DB_TESTS)("G-TENANT 5 (g3): tenant A never reads, writes or moves tenant B", () => {
   defineProbeSuite(PROBES, {
-    tables: ["visitor_log", "work_task", "walkie_channel", "wifi_credential", "wifi_nas_device"],
+    tables: ["visitor_log", "work_task", "walkie_channel", "walkie_channel_member", "wifi_credential", "wifi_nas_device"],
   });
 });
