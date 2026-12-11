@@ -1,15 +1,25 @@
-// M34-1: append-only, hash-chained audit trail per coproperty (M34 RN-5, RN-9).
-// The database assigns seq, prev_hash and row_hash (migration 0099, trigger audit_log_chain). This module only
-// supplies the facts of the event. It never stores content: payload_ref points to the payload, payload_hash is its digest.
+// M34-1: append-only, chained, HMAC-authenticated audit trail per coproperty (M34 RN-5, RN-9).
+//
+// The database holds no key. This module computes row_hash as an HMAC-SHA256 over the row's fields, with a key read from
+// the API environment (AUDIT_CHAIN_HMAC_KEY). The database checks the position (seq, prev_hash) and advances the head
+// (migration 0099). An operator who can rewrite rows cannot recompute a valid row_hash without the key, so
+// verifyAuditChain reports the edit. Signed checkpoints of the head go to a destination outside the database.
+//
+// Only identifiers and digests are stored: payload_ref points to the payload, payload_hash is its digest (RN-9).
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { DbTx } from "../../tenant/rls.ts";
 
 export const AUDIT_ACTOR_TYPES = ["user", "agent", "system"] as const;
 export type AuditActorType = (typeof AUDIT_ACTOR_TYPES)[number];
 
+const GENESIS = "0".repeat(64);
+const HEX64 = /^[0-9a-f]{64}$/;
+const MIN_KEY_BYTES = 32;
+
 export interface AuditEntryInput {
   actorType: AuditActorType;
-  /** Null for system events. Never a name, document or contact: this is an identifier. */
+  /** Null for system events. An identifier, never a name, document or contact. */
   actorId: string | null;
   /** Dotted action name, for example "act.blocked" or "purge.executed". */
   action: string;
@@ -20,15 +30,71 @@ export interface AuditEntryInput {
   payloadHash?: string | null;
 }
 
-const HEX64 = /^[0-9a-f]{64}$/;
+export interface AuditChainKey {
+  readonly bytes: Buffer;
+}
+
+/** Reads the chain key from the environment (base64, at least 32 bytes). Never logged, never stored in the database. */
+export function loadAuditChainKey(env: Record<string, string | undefined> = process.env): AuditChainKey {
+  const raw = env.AUDIT_CHAIN_HMAC_KEY;
+  if (!raw) throw new Error("audit_chain_key_missing: AUDIT_CHAIN_HMAC_KEY is not set");
+  const bytes = Buffer.from(raw, "base64");
+  if (bytes.length < MIN_KEY_BYTES) throw new Error(`audit_chain_key_short: at least ${MIN_KEY_BYTES} bytes are required`);
+  return { bytes };
+}
+
+export interface AuditRowFields {
+  id: string;
+  coproperty_id: string;
+  seq: number;
+  actor_type: string;
+  actor_id: string | null;
+  action: string;
+  entity_ref: string;
+  payload_ref: string | null;
+  payload_hash: string | null;
+  /** Epoch milliseconds. */
+  occurred_at_ms: number;
+  prev_hash: string;
+}
+
+/** Canonical form of a row for the MAC: a JSON array of text, so no separator in a value can be spoofed. */
+export function canonicalRow(row: AuditRowFields): string {
+  return JSON.stringify([
+    row.id,
+    row.coproperty_id,
+    String(row.seq),
+    row.actor_type,
+    row.actor_id,
+    row.action,
+    row.entity_ref,
+    row.payload_ref,
+    row.payload_hash,
+    String(row.occurred_at_ms),
+    row.prev_hash,
+  ]);
+}
+
+export function rowMac(key: AuditChainKey, row: AuditRowFields): string {
+  return createHmac("sha256", key.bytes).update(canonicalRow(row), "utf8").digest("hex");
+}
+
+function macEquals(a: string, b: string): boolean {
+  const left = Buffer.from(a, "utf8");
+  const right = Buffer.from(b, "utf8");
+  return left.length === right.length && timingSafeEqual(left, right);
+}
 
 /**
- * Appends one row to audit_log inside the caller's tenant transaction (withTenantContext or ownerTx for the coproperty).
- * seq, prev_hash and row_hash are placeholders here: the BEFORE INSERT trigger overwrites them.
- * A concurrent append for the same coproperty waits on the coproperty's head row (audit_log_head) and then proceeds;
- * it does not fail.
+ * Appends one row inside the caller's tenant transaction. The head row is locked first (FOR UPDATE), so concurrent
+ * appends for one coproperty wait for each other and none fails. The trigger re-checks seq and prev_hash against the head.
  */
-export async function appendAuditEntry(tx: DbTx, copropertyId: string, entry: AuditEntryInput): Promise<void> {
+export async function appendAuditEntry(
+  tx: DbTx,
+  copropertyId: string,
+  entry: AuditEntryInput,
+  key: AuditChainKey,
+): Promise<{ id: string; seq: number }> {
   const hasRef = entry.payloadRef != null;
   const hasHash = entry.payloadHash != null;
   if (hasRef !== hasHash) {
@@ -37,18 +103,175 @@ export async function appendAuditEntry(tx: DbTx, copropertyId: string, entry: Au
   if (entry.payloadHash != null && !HEX64.test(entry.payloadHash)) {
     throw new Error("audit_entry_payload_hash: expected 64 lowercase hex characters");
   }
+
   await tx.execute(sql`
-    insert into audit_log (coproperty_id, seq, actor_type, actor_id, action, entity_ref, payload_ref, payload_hash, prev_hash, row_hash)
+    insert into audit_log_head (coproperty_id) values (${copropertyId}::uuid) on conflict (coproperty_id) do nothing`);
+  const headRows = (await tx.execute(sql`
+    select last_seq, last_hash from audit_log_head where coproperty_id = ${copropertyId}::uuid for update`)) as unknown as Array<{
+    last_seq: string | number;
+    last_hash: string;
+  }>;
+  const head = headRows[0];
+  if (!head) throw new Error("audit_log_head_missing");
+  const lastRows = (await tx.execute(sql`
+    select occurred_at from audit_log where coproperty_id = ${copropertyId}::uuid order by seq desc limit 1`)) as unknown as Array<{
+    occurred_at: Date | string;
+  }>;
+  const lastMs = lastRows[0] ? new Date(lastRows[0].occurred_at).getTime() : 0;
+
+  const row: AuditRowFields = {
+    id: randomUUID(),
+    coproperty_id: copropertyId,
+    seq: Number(head.last_seq) + 1,
+    actor_type: entry.actorType,
+    actor_id: entry.actorId,
+    action: entry.action,
+    entity_ref: entry.entityRef,
+    payload_ref: entry.payloadRef ?? null,
+    payload_hash: entry.payloadHash ?? null,
+    occurred_at_ms: Math.max(Date.now(), lastMs + 1),
+    prev_hash: head.last_hash.trim(),
+  };
+  const mac = rowMac(key, row);
+
+  await tx.execute(sql`
+    insert into audit_log (id, coproperty_id, seq, actor_type, actor_id, action, entity_ref, payload_ref, payload_hash, prev_hash, row_hash, occurred_at)
     values (
-      ${copropertyId}::uuid, 0, ${entry.actorType}, ${entry.actorId}, ${entry.action}, ${entry.entityRef},
-      ${entry.payloadRef ?? null}, ${entry.payloadHash ?? null}, ${"0".repeat(64)}, ${"0".repeat(64)}
+      ${row.id}::uuid, ${row.coproperty_id}::uuid, ${row.seq}, ${row.actor_type}, ${row.actor_id}, ${row.action}, ${row.entity_ref},
+      ${row.payload_ref}, ${row.payload_hash}, ${row.prev_hash}, ${mac}, ${new Date(row.occurred_at_ms).toISOString()}::timestamptz
     )`);
+  return { id: row.id, seq: row.seq };
 }
 
-/** Seq values whose link or hash does not match the chain. An empty array means the chain is intact. */
+export interface StoredAuditRow {
+  id: string;
+  coproperty_id: string;
+  seq: string | number;
+  actor_type: string;
+  actor_id: string | null;
+  action: string;
+  entity_ref: string;
+  payload_ref: string | null;
+  payload_hash: string | null;
+  prev_hash: string;
+  row_hash: string;
+  occurred_at: Date | string;
+}
+
+/** Reads the trail in seq order, under the caller's tenant context. */
+export async function loadAuditRows(tx: DbTx, copropertyId: string): Promise<StoredAuditRow[]> {
+  return (await tx.execute(sql`
+    select id, coproperty_id, seq, actor_type, actor_id, action, entity_ref, payload_ref, payload_hash, prev_hash, row_hash, occurred_at
+    from audit_log where coproperty_id = ${copropertyId}::uuid order by seq`)) as unknown as StoredAuditRow[];
+}
+
+/**
+ * Verifies every row with the key: its MAC, and that its prev_hash is the MAC of the row before it, with seq 1 first.
+ * Returns the seq values that fail. An empty array means the trail is intact for this key.
+ */
+export function verifyAuditChain(rows: readonly StoredAuditRow[], key: AuditChainKey): number[] {
+  const bad: number[] = [];
+  let expectedSeq = 1;
+  let expectedPrev = GENESIS;
+  for (const stored of rows) {
+    const seq = Number(stored.seq);
+    const fields: AuditRowFields = {
+      id: stored.id,
+      coproperty_id: stored.coproperty_id,
+      seq,
+      actor_type: stored.actor_type,
+      actor_id: stored.actor_id,
+      action: stored.action,
+      entity_ref: stored.entity_ref,
+      payload_ref: stored.payload_ref,
+      payload_hash: stored.payload_hash === null ? null : stored.payload_hash.trim(),
+      occurred_at_ms: new Date(stored.occurred_at).getTime(),
+      prev_hash: stored.prev_hash.trim(),
+    };
+    const linkOk = seq === expectedSeq && fields.prev_hash === expectedPrev;
+    const macOk = macEquals(rowMac(key, fields), stored.row_hash.trim());
+    if (!linkOk || !macOk) bad.push(seq);
+    expectedSeq = seq + 1;
+    expectedPrev = stored.row_hash.trim();
+  }
+  return bad;
+}
+
+/** Structural check in the database (no key): seq values where the sequence, the link or the head breaks. */
 export async function auditChainBreaks(tx: DbTx, copropertyId: string): Promise<number[]> {
   const rows = (await tx.execute(
     sql`select audit_log_chain_breaks(${copropertyId}::uuid) as seq`,
   )) as unknown as Array<{ seq: string | number }>;
   return rows.map((row) => Number(row.seq));
+}
+
+// ---- Signed checkpoints (CEO decision 2026-12-11: publish the signed head outside the database) ----
+
+export interface AuditCheckpoint {
+  coproperty_id: string;
+  last_seq: number;
+  last_hash: string;
+  issued_at: string;
+  mac: string;
+}
+
+function checkpointPayload(cp: Omit<AuditCheckpoint, "mac">): string {
+  return JSON.stringify([cp.coproperty_id, String(cp.last_seq), cp.last_hash, cp.issued_at]);
+}
+
+export function signCheckpoint(key: AuditChainKey, head: { coproperty_id: string; last_seq: number; last_hash: string }, issuedAt: Date): AuditCheckpoint {
+  const body = { ...head, issued_at: issuedAt.toISOString() };
+  return { ...body, mac: createHmac("sha256", key.bytes).update(checkpointPayload(body), "utf8").digest("hex") };
+}
+
+export function verifyCheckpoint(key: AuditChainKey, cp: AuditCheckpoint): boolean {
+  const { mac, ...body } = cp;
+  return macEquals(createHmac("sha256", key.bytes).update(checkpointPayload(body), "utf8").digest("hex"), mac);
+}
+
+/** Destination outside the database. An HTTP sink is provided; tests use an in-memory one. */
+export interface CheckpointSink {
+  publish(checkpoint: AuditCheckpoint): Promise<void>;
+}
+
+export function httpCheckpointSink(url: string, fetchImpl: typeof fetch = fetch): CheckpointSink {
+  return {
+    async publish(checkpoint) {
+      const response = await fetchImpl(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(checkpoint),
+      });
+      if (!response.ok) throw new Error(`audit_checkpoint_refused: HTTP ${response.status}`);
+    },
+  };
+}
+
+/**
+ * Reads the head under the tenant context of the coproperty, signs it and publishes it. runTenant must run fn inside a
+ * tenant transaction for that coproperty (withTenantContext in production).
+ */
+export async function publishCheckpointOnce(
+  runTenant: <T>(fn: (tx: DbTx) => Promise<T>) => Promise<T>,
+  copropertyId: string,
+  key: AuditChainKey,
+  sink: CheckpointSink,
+  now: Date = new Date(),
+): Promise<AuditCheckpoint | null> {
+  const head = await runTenant(async (tx) => {
+    const rows = (await tx.execute(sql`
+      select last_seq, last_hash from audit_log_head where coproperty_id = ${copropertyId}::uuid`)) as unknown as Array<{
+      last_seq: string | number;
+      last_hash: string;
+    }>;
+    return rows[0] ?? null;
+  });
+  if (!head) return null;
+  const checkpoint = signCheckpoint(
+    key,
+    { coproperty_id: copropertyId, last_seq: Number(head.last_seq), last_hash: head.last_hash.trim() },
+    now,
+  );
+  await sink.publish(checkpoint);
+  return checkpoint;
 }
