@@ -11,6 +11,7 @@ import { DEV_COPROPERTY_A } from "../tenant/dev-store.ts";
 import { DEV_NODE_ENVS, env } from "../env.ts";
 import { enterOwnerTenantScope } from "../tenant/rls.ts";
 import { markDevSeedProcess } from "../tenant/owner-write.ts";
+import { resolvePlatformOwner } from "./platform-owner-config.ts";
 
 // Owner helpers (tenant/owner-write.ts) run only from tests and this seed (CISO condition, 2026-12-11).
 markDevSeedProcess();
@@ -67,15 +68,13 @@ for (const row of [
     await tx.insert(memberships).values(row).onConflictDoNothing();
   });
 }
-// Owner (super usuario) opcional: SEED_OWNER_EMAIL + SEED_OWNER_PASSWORD (>= 12 chars) lidos do .env local.
-// Recebe o grant global platform_operator e papel admin_ph na copropiedad A. Nunca registrar a senha em git.
-const ownerEmail = process.env.SEED_OWNER_EMAIL;
-const ownerPassword = process.env.SEED_OWNER_PASSWORD;
-if (ownerEmail || ownerPassword) {
-  if (!ownerEmail || !ownerPassword || ownerPassword.length < 12) {
-    throw new Error("SEED_OWNER_EMAIL and SEED_OWNER_PASSWORD (>= 12 chars) must be set together");
-  }
-  const ownerId = await ensureUser(ownerEmail, process.env.SEED_OWNER_NAME ?? "Owner", ownerPassword);
+// Platform owner (highest platform role, platform_operator) on CO_A as admin_ph. Idempotent. The password comes only
+// from PLATFORM_OWNER_PASSWORD in the local .env; without it the owner is skipped with a warning (no default password).
+const platformOwner = resolvePlatformOwner({ PLATFORM_OWNER_PASSWORD: process.env.PLATFORM_OWNER_PASSWORD });
+if (platformOwner.status === "missing") {
+  console.warn("seed: PLATFORM_OWNER_PASSWORD ausente; o owner da plataforma não foi criado.");
+} else {
+  const ownerId = await ensureUser(platformOwner.email, "Owner GestiaPH", platformOwner.password);
   await db
     .insert(platformRoleGrants)
     .values({ userId: ownerId, role: "platform_operator" })
