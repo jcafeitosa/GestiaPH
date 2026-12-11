@@ -169,7 +169,10 @@ describe.skipIf(!DB_TESTS)("M42 agent OS: tenant isolation and append-only (Post
     const now = new Date();
     await db
       .insert(user)
-      .values({ id: DEV_USER_ALPHA, name: "Prueba M42", email: `${DEV_USER_ALPHA}@test.local`, createdAt: now, updatedAt: now })
+      .values([
+        { id: DEV_USER_ALPHA, name: "Prueba M42", email: `${DEV_USER_ALPHA}@test.local`, createdAt: now, updatedAt: now },
+        { id: DEV_USER_ETA, name: "Prueba M42 director", email: `${DEV_USER_ETA}@test.local`, createdAt: now, updatedAt: now },
+      ])
       .onConflictDoNothing();
   });
 
@@ -448,10 +451,14 @@ describe.skipIf(!DB_TESTS)("M42 agent OS: tenant isolation and append-only (Post
       withTenantContext(ctxA, (tx) => tx.insert(agentMandates).values(newMandate(DEV_COPROPERTY_A, { agentId }))),
       /agent_mandates_active_agent_unique/,
     );
-    const suspended = await withTenantContext(ctxA, (tx) =>
-      tx.insert(agentMandates).values(newMandate(DEV_COPROPERTY_A, { agentId, status: "suspended" })).returning(),
+    // The insert trigger admits only active mandates, so a suspended one is reached by the legal transition first.
+    await withTenantContext(ctxA, (tx) =>
+      tx.update(agentMandates).set({ status: "suspended" }).where(eq(agentMandates.agentId, agentId)),
     );
-    expect(suspended).toHaveLength(1);
+    const next = await withTenantContext(ctxA, (tx) =>
+      tx.insert(agentMandates).values(newMandate(DEV_COPROPERTY_A, { agentId })).returning(),
+    );
+    expect(next).toHaveLength(1);
   });
 
   test("an unscoped app-role read sees no mandates, runs or tool calls", async () => {

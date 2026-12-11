@@ -42,7 +42,7 @@
 -- and gestiaph_app is not a member, so a tenant request cannot write it. The role is created by
 -- infra/postgres/sql/owner-bootstrap.sql (superuser; the owner has no CREATEROLE) and granted to the owner with
 -- INHERIT FALSE: the owner must SET ROLE gestiaph_platform to write a global kill switch.
--- ai_kill_active_runs_global() (SECURITY DEFINER, fixed search_path, EXECUTE only for gestiaph_platform) kills the active
+-- ai_kill_active_runs_global() (SECURITY INVOKER, fixed search_path, EXECUTE only for gestiaph_platform) kills the active
 -- runs of every tenant and expires their pending approvals. It runs as gestiaph_platform through policies that cover
 -- only active runs and pending approvals; it does not read tenant rows beyond that.
 -- A global switch cannot be released yet: releasing needs a cross-tenant approval model (M42 D-3). The CHECK
@@ -387,16 +387,16 @@ $$ LANGUAGE plpgsql;--> statement-breakpoint
 CREATE TRIGGER "kill_switch_guard" BEFORE INSERT OR UPDATE ON "kill_switch"
   FOR EACH ROW EXECUTE FUNCTION "kill_switch_guard"();--> statement-breakpoint
 -- Global kill: ends the active runs of every tenant and expires their pending approvals, in one statement tree.
--- SECURITY DEFINER (owner) with a fixed search_path; the role switch makes the platform policies apply, and those
--- policies cover only active runs and pending approvals. The caller is gestiaph_platform and gets EXECUTE only.
+-- SECURITY INVOKER with a fixed search_path: the caller already runs as gestiaph_platform (the service sets the role
+-- first; PostgreSQL refuses SET ROLE inside a SECURITY DEFINER function). The platform policies cover only active runs
+-- and pending approvals. EXECUTE is granted to gestiaph_platform only.
 CREATE OR REPLACE FUNCTION "ai_kill_active_runs_global"()
 RETURNS TABLE (killed_run_id uuid, killed_coproperty_id uuid, previous_status text, expired_approval_id uuid)
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = pg_catalog, public
 AS $$
 BEGIN
-  SET LOCAL ROLE gestiaph_platform;
   RETURN QUERY
   WITH active AS (
     SELECT r.id, r.coproperty_id, r.status
