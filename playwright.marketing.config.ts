@@ -23,6 +23,8 @@ export default defineConfig({
   webServer: {
     command: `bun run --cwd apps/marketing preview -- --host 127.0.0.1 --port ${PORT} --strictPort`,
     env: {
+      // Keep Astro's agent-aware preview in the foreground for Playwright lifecycle management.
+      ASTRO_PREVIEW_BACKGROUND: "0",
       PUBLIC_SITE_URL: BASE_URL,
       PUBLIC_APP_URL: "http://127.0.0.1:8080",
       PUBLIC_API_URL: "http://127.0.0.1:8081",

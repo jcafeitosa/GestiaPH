@@ -86,8 +86,8 @@ if (!existsSync(join(venvDir, "pyvenv.cfg"))) {
 
 const pip = join(venvDir, process.platform === "win32" ? "Scripts" : "bin", "pip");
 run(`"${pip}" install -q --upgrade pip`);
-console.log(`graphify: installing graphifyy==${pypiVersion} from PyPI`);
-run(`"${pip}" install -q "graphifyy==${pypiVersion}"`);
+console.log(`graphify: installing graphifyy[sql,terraform]==${pypiVersion} from PyPI`);
+run(`"${pip}" install -q "graphifyy[sql,terraform]==${pypiVersion}"`);
 
 if (!existsSync(graphifyBin)) {
   throw new Error(`graphify: CLI not found at ${graphifyBin} after install`);
