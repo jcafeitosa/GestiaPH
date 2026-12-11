@@ -55,7 +55,11 @@ export function planDunning(input: {
   const ordered = [...input.steps].sort((a, b) => b.minDaysLate - a.minDaysLate);
 
   const actions: DunningAction[] = [];
+  const chargeIds = new Set<string>();
   for (const charge of input.charges) {
+    if (charge.chargeId.trim().length === 0) throw new CarteraRuleError("chargeId is required");
+    if (chargeIds.has(charge.chargeId)) throw new CarteraRuleError(`duplicate chargeId: ${charge.chargeId}`);
+    chargeIds.add(charge.chargeId);
     if (!Number.isInteger(charge.daysLate) || charge.daysLate < 0) {
       throw new CarteraRuleError(`daysLate for ${charge.chargeId} must be a non-negative integer`);
     }

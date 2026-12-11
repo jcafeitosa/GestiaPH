@@ -1,5 +1,5 @@
 {
-  "id": "f7fbf384-e9f5-4344-95ad-a1c8fd1ce2d1",
+  "id": "f67f931d-a204-44f4-9334-c1340d015711",
   "prevId": "d0971b78-0d3c-4e2b-886a-fa2b015f2be6",
   "version": "7",
   "dialect": "postgresql",
@@ -4342,284 +4342,6 @@
       },
       "isRLSEnabled": true
     },
-    "public.intranet_event": {
-      "name": "intranet_event",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "description": {
-          "name": "description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "location": {
-          "name": "location",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "audience": {
-          "name": "audience",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'all'"
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'scheduled'"
-        },
-        "starts_at": {
-          "name": "starts_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ends_at": {
-          "name": "ends_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by_user_id": {
-          "name": "created_by_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "intranet_event_agenda_idx": {
-          "name": "intranet_event_agenda_idx",
-          "columns": [
-            {
-              "expression": "coproperty_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "starts_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "intranet_event_coproperty_id_coproperties_id_fk": {
-          "name": "intranet_event_coproperty_id_coproperties_id_fk",
-          "tableFrom": "intranet_event",
-          "tableTo": "coproperties",
-          "columnsFrom": [
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {
-        "intranet_event_tenant_isolation": {
-          "name": "intranet_event_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"intranet_event\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"intranet_event\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "intranet_event_title_check": {
-          "name": "intranet_event_title_check",
-          "value": "char_length(btrim(\"intranet_event\".\"title\")) between 1 and 200"
-        },
-        "intranet_event_description_check": {
-          "name": "intranet_event_description_check",
-          "value": "char_length(\"intranet_event\".\"description\") <= 5000"
-        },
-        "intranet_event_location_check": {
-          "name": "intranet_event_location_check",
-          "value": "\"intranet_event\".\"location\" is null or char_length(btrim(\"intranet_event\".\"location\")) between 1 and 200"
-        },
-        "intranet_event_audience_check": {
-          "name": "intranet_event_audience_check",
-          "value": "\"intranet_event\".\"audience\" in ('all', 'owners')"
-        },
-        "intranet_event_status_check": {
-          "name": "intranet_event_status_check",
-          "value": "\"intranet_event\".\"status\" in ('scheduled', 'cancelled')"
-        },
-        "intranet_event_time_check": {
-          "name": "intranet_event_time_check",
-          "value": "\"intranet_event\".\"ends_at\" > \"intranet_event\".\"starts_at\""
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.intranet_event_rsvp": {
-      "name": "intranet_event_rsvp",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "event_id": {
-          "name": "event_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "response": {
-          "name": "response",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "intranet_event_rsvp_coproperty_id_coproperties_id_fk": {
-          "name": "intranet_event_rsvp_coproperty_id_coproperties_id_fk",
-          "tableFrom": "intranet_event_rsvp",
-          "tableTo": "coproperties",
-          "columnsFrom": [
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "intranet_event_rsvp_event_id_intranet_event_id_fk": {
-          "name": "intranet_event_rsvp_event_id_intranet_event_id_fk",
-          "tableFrom": "intranet_event_rsvp",
-          "tableTo": "intranet_event",
-          "columnsFrom": [
-            "event_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "intranet_event_rsvp_unique": {
-          "name": "intranet_event_rsvp_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "event_id",
-            "user_id"
-          ]
-        }
-      },
-      "policies": {
-        "intranet_event_rsvp_tenant_isolation": {
-          "name": "intranet_event_rsvp_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"intranet_event_rsvp\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"intranet_event_rsvp\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "intranet_event_rsvp_response_check": {
-          "name": "intranet_event_rsvp_response_check",
-          "value": "\"intranet_event_rsvp\".\"response\" in ('going', 'not_going')"
-        }
-      },
-      "isRLSEnabled": true
-    },
     "public.intranet_post": {
       "name": "intranet_post",
       "schema": "",
@@ -5703,6 +5425,131 @@
         }
       },
       "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.payment_intents": {
+      "name": "payment_intents",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reference": {
+          "name": "reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_in_cents": {
+          "name": "amount_in_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'COP'"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "created_by_user_id": {
+          "name": "created_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "payment_intents_coproperty_id_coproperties_id_fk": {
+          "name": "payment_intents_coproperty_id_coproperties_id_fk",
+          "tableFrom": "payment_intents",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "payment_intents_created_by_user_id_user_id_fk": {
+          "name": "payment_intents_created_by_user_id_user_id_fk",
+          "tableFrom": "payment_intents",
+          "tableTo": "user",
+          "columnsFrom": [
+            "created_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "payment_intents_reference_unique": {
+          "name": "payment_intents_reference_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "reference"
+          ]
+        }
+      },
+      "policies": {
+        "payment_intents_tenant_isolation": {
+          "name": "payment_intents_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"payment_intents\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"payment_intents\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "payment_intents_amount_check": {
+          "name": "payment_intents_amount_check",
+          "value": "\"payment_intents\".\"amount_in_cents\" > 0"
+        },
+        "payment_intents_currency_check": {
+          "name": "payment_intents_currency_check",
+          "value": "\"payment_intents\".\"currency\" = 'COP'"
+        },
+        "payment_intents_status_check": {
+          "name": "payment_intents_status_check",
+          "value": "\"payment_intents\".\"status\" in ('pending','approved','declined','voided','error')"
+        }
+      },
       "isRLSEnabled": true
     },
     "public.person": {

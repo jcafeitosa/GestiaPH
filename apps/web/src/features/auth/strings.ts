@@ -65,6 +65,9 @@ export const authStrings = {
     pending: "Verificando…",
     error: "El código no es válido o venció. Inténtalo de nuevo.",
     goSignIn: "Volver a entrar",
+    useBackup: "Usar un código de respaldo",
+    useApp: "Usar el código de mi app",
+    backupLabel: "Código de respaldo",
   },
   invitation: {
     title: "Invitación a copropiedad",

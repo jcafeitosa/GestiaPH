@@ -11652,6 +11652,7 @@
                     "type": "string"
                   },
                   "reference": {
+                    "maxLength": 120,
                     "minLength": 1,
                     "type": "string"
                   }
@@ -11667,6 +11668,53 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "amountInCents": {
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "currency": {
+                      "const": "COP",
+                      "type": "string"
+                    },
+                    "environment": {
+                      "enum": [
+                        "sandbox",
+                        "production"
+                      ],
+                      "type": "string"
+                    },
+                    "publicKey": {
+                      "type": "string"
+                    },
+                    "reference": {
+                      "type": "string"
+                    },
+                    "signature": {
+                      "pattern": "^[0-9a-f]{64}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "reference",
+                    "amountInCents",
+                    "currency",
+                    "environment",
+                    "publicKey",
+                    "signature"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -11716,39 +11764,23 @@
               }
             },
             "description": "Internal error"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "error": {
-                      "const": "payment_intents_required",
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Success"
           }
         },
         "security": [
           {
-            "sharedSecret": []
+            "sessionCookie": []
+          },
+          {
+            "coproperty": []
           }
         ],
-        "summary": "Sign a Wompi checkout",
+        "summary": "Sign a Wompi checkout for a stored payment intent",
         "tags": [
           "payments"
         ],
-        "x-access": "secret",
-        "x-roles": []
+        "x-access": "tenant",
+        "x-roles": [],
+        "x-tenant-scoped": true
       }
     },
     "/v1/payments/wompi/merchant-config": {
