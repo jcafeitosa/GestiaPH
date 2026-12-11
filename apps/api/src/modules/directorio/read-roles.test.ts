@@ -2,12 +2,12 @@
 // without contact data; consejo reads units, coefficients and person names of its own coproperty.
 // Writes stay admin_ph only. Role and coproperty denials run without a database; the field
 // projections run against Postgres and are skipped without TEST_DATABASE_URL.
-import { ownerTx } from "../../tenant/owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { inArray } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
-import { coproperties, managementCompanies, persons, units } from "../../db/schema.ts";
+import { persons, units } from "../../db/schema.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_COPROPERTY_B,
@@ -113,19 +113,13 @@ describe.skipIf(!enabled)("M1 directorio reads by role (Postgres)", () => {
   const personName = `DC2 ${crypto.randomUUID()}`;
 
   beforeAll(async () => {
-    await db
-      .insert(managementCompanies)
-      .values({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "DC-2 dev fixtures" })
-      .onConflictDoNothing();
-    await db
-      .insert(coproperties)
-      .values({
+    await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "DC-2 dev fixtures" });
+    await ownerInsertCoproperties({
         id: DEV_COPROPERTY_A,
         managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
         displayName: "DC-2 dev fixture A",
         countryCode: "CO",
-      })
-      .onConflictDoNothing();
+      });
     await ownerTx(DEV_COPROPERTY_A, (tx) => tx.insert(units).values({
       id: unitId,
       copropertyId: DEV_COPROPERTY_A,

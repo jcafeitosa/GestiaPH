@@ -6,6 +6,7 @@ export const esCO = {
     saveError: "No pudimos guardar. Intenta de nuevo.",
     genericError: "No pudimos completar la operación. Intenta de nuevo.",
     dateUnavailable: "Fecha no disponible",
+    retry: "Reintentar",
   },
   auth: {
     sessionLoading: "Verificando tu sesión…",
@@ -227,6 +228,7 @@ export const esCO = {
     light: "Claro",
     dark: "Oscuro",
     system: "Sistema",
+    cycle: "Cambiar a",
   },
   table: {
     all: "Todos",

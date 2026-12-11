@@ -6,8 +6,11 @@
 //     (gitignored). The generator is therefore the artifact under test. It runs against a temp copy with a
 //     fake `docker` on PATH, so no image is pulled and nothing under the repo is written.
 //
-// Part B is live and runs only when MQTT_TEST_HOST and MQTT_TEST_PORT are set. It hand-encodes an MQTT 3.1.1
-// CONNECT (no client dependency) and expects the broker to refuse it.
+// Part B is live and runs only when MQTT_TEST_HOST is set (same gate as mqtt-cross-tenant.test.ts). The broker
+// listens on TLS only (infra/mqtt/mosquitto.conf: listener 8883, no plaintext listener by design), so Part B connects
+// over TLS to MQTT_TEST_TLS_PORT (default 8883), verifying the broker certificate against MQTT_TEST_CA. It
+// hand-encodes an MQTT 3.1.1 CONNECT (no client dependency) and checks the CONNACK: an anonymous CONNECT must get
+// return code 5 (not authorized), and a bad username/password must not get 0 (accepted).
 //
 // Part A also checks the role grants of the generator (device / agent, see provision-agent.sh): a device cannot publish
 // on command/, an agent cannot publish on event/ or health/, and no grant reaches outside gestiaph/<its coproperty>/.
@@ -24,9 +27,9 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
-import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { connect as tlsConnect } from "node:tls";
 
 const repoRoot = resolve(import.meta.dir, "../../../..");
 const mosquittoConfPath = join(repoRoot, "infra/mqtt/mosquitto.conf");
@@ -324,11 +327,16 @@ describe("ACL roles (static, generator output)", () => {
 
 // ---------------------------------------------------------------------------
 // Part B: live broker (skipped unless MQTT_TEST_HOST and MQTT_TEST_PORT are set)
+// Part B: live TLS broker (skipped unless MQTT_TEST_HOST is set)
 // ---------------------------------------------------------------------------
 
 const liveHost = process.env.MQTT_TEST_HOST;
-const livePort = process.env.MQTT_TEST_PORT;
-const live = Boolean(liveHost && livePort);
+const liveTlsPort = Number(process.env.MQTT_TEST_TLS_PORT ?? 8883);
+const liveCaPath = process.env.MQTT_TEST_CA;
+const live = Boolean(liveHost);
+
+/** MQTT CONNACK return code for "not authorized" (MQTT 3.1.1, section 3.2.2.3). */
+const CONNACK_NOT_AUTHORIZED = 5;
 
 /** MQTT string: 2-byte big-endian length followed by UTF-8 bytes. */
 function encodeMqttString(value: string): Buffer {
@@ -371,19 +379,22 @@ function buildConnect(options: { clientId: string; username?: string; password?:
 type ProbeResult = { kind: "connack"; returnCode: number } | { kind: "closed" };
 
 /**
- * Sends one CONNECT and reports what the broker did: a CONNACK with its return code, or a close without one.
- * Rejects on socket errors and on silence, so an unreachable or non-MQTT endpoint fails the test instead of passing.
+ * Sends one CONNECT over TLS and reports what the broker did: a CONNACK with its return code, or a close without one.
+ * The broker certificate is verified against the CA in MQTT_TEST_CA (same approach as mqtt-cross-tenant.test.ts).
+ * Rejects on TLS or socket errors and on silence, so an unreachable or non-MQTT endpoint fails the test instead of passing.
  */
-function probeConnect(host: string, port: number, packet: Buffer): Promise<ProbeResult> {
+function probeConnect(host: string, port: number, ca: Buffer, packet: Buffer): Promise<ProbeResult> {
   return new Promise((resolvePromise, reject) => {
-    const socket = connect({ host, port });
+    const socket = tlsConnect(
+      { host, port, ca, servername: "localhost", rejectUnauthorized: true },
+      () => socket.write(packet),
+    );
     let received = Buffer.alloc(0);
     const timer = setTimeout(() => {
       socket.destroy();
       reject(new Error(`no CONNACK and no close from ${host}:${port} within 5s`));
     }, 5000);
 
-    socket.on("connect", () => socket.write(packet));
     socket.on("data", (chunk: Buffer) => {
       received = Buffer.concat([received, chunk]);
       if (received.length < 4) return;
@@ -415,20 +426,28 @@ function expectRefused(result: ProbeResult): void {
   }
 }
 
+/** Reads the broker CA; a missing MQTT_TEST_CA fails loudly rather than downgrading to an unverified connection. */
+function readCa(): Buffer {
+  if (!liveCaPath) throw new Error("MQTT_TEST_CA must point at the broker ca.crt when MQTT_TEST_HOST is set");
+  return readFileSync(liveCaPath);
+}
+
 describe.skipIf(!live)("live broker refuses unauthenticated clients", () => {
-  test("anonymous CONNECT (no username, no password) is refused", async () => {
+  test("anonymous CONNECT (no username, no password) is refused with CONNACK rc 5", async () => {
     const result = await probeConnect(
       liveHost ?? "",
-      Number(livePort),
+      liveTlsPort,
+      readCa(),
       buildConnect({ clientId: `isolation-probe-${randomUUID()}` }),
     );
-    expectRefused(result);
+    expect(result).toEqual({ kind: "connack", returnCode: CONNACK_NOT_AUTHORIZED });
   }, 15_000);
 
   test("CONNECT with an unknown username and wrong password is refused", async () => {
     const result = await probeConnect(
       liveHost ?? "",
-      Number(livePort),
+      liveTlsPort,
+      readCa(),
       buildConnect({
         clientId: `isolation-probe-${randomUUID()}`,
         username: "isolation-probe-nobody",

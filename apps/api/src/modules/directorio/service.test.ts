@@ -1,13 +1,11 @@
 // M1 directorio services against a real Postgres: tenant isolation and unique constraints.
 // Runs only when TEST_DATABASE_URL is set and migrations are applied.
-import { ownerTx } from "../../tenant/owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import {
   coefficientValues,
   coefficientVersions,
-  coproperties,
-  managementCompanies,
   memberships,
 } from "../../db/schema.ts";
 import {
@@ -51,11 +49,11 @@ describe.skipIf(!enabled)("M1 directorio services (Postgres)", () => {
   const page = { limit: 50, offset: 0 };
 
   beforeAll(async () => {
-    await ownerTx(coA, (tx) => tx.insert(managementCompanies).values({ id: mcId, legalName: "M1 svc test" }));
-    await ownerTx(coA, (tx) => tx.insert(coproperties).values([
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "M1 svc test" });
+    await ownerInsertCoproperties([
       { id: coA, managementCompanyId: mcId, displayName: "A", countryCode: "CO" },
       { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
-    ]));
+    ]);
   });
 
   afterAll(async () => {

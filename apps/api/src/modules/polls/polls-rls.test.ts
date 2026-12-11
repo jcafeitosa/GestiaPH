@@ -7,9 +7,7 @@ import { Role } from "../../auth/roles.ts";
 import { db } from "../../db/client.ts";
 import { user } from "../../db/auth-schema.ts";
 import {
-  coproperties,
   eventStore,
-  managementCompanies,
   persons,
   poll,
   pollBallot,
@@ -17,7 +15,7 @@ import {
   unitMemberships,
   units,
 } from "../../db/schema.ts";
-import { ownerTx } from "../../tenant/owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { castVote, closePoll, createPoll, getPoll, listPolls, pollResults, publishPoll } from "./store.ts";
@@ -87,8 +85,9 @@ describe.skipIf(!enabled)("M17 polls (Postgres)", () => {
   }
 
   beforeAll(async () => {
-    await db.insert(managementCompanies).values({ id: mc, legalName: "M17 test" });
-    await db.insert(coproperties).values([
+    // Root rows are FORCE RLS tenant rows (migration 0083): the owner inserts each one in its own scope.
+    await ownerInsertManagementCompanies({ id: mc, legalName: "M17 test" });
+    await ownerInsertCoproperties([
       { id: coA, managementCompanyId: mc, displayName: "A", countryCode: "CO" },
       { id: coB, managementCompanyId: mc, displayName: "B", countryCode: "CO" },
     ]);
