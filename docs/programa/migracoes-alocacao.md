@@ -72,6 +72,8 @@ O Drizzle aplica só as migrações cujo `when` é maior que o da última aplica
 
 Prioridade: os itens 1 a 5 (P0 de RLS, lead de piloto e relay) vão primeiro. Fora isso, quem estiver verde primeiro entra, e quem ficar para trás renumera no turno. M17 (0053), 0081 e 0082 já estão na `main`; M17 usa `when` 1798001550000 entre 0052 e 0081 (só vale em bancos que ainda não aplicaram a 0081; bancos que aplicaram são cobertos pelo guard de runtime do item 6 das regras).
 
+A fila é checada pelo job `migration-queue` do CI (`bun run --cwd apps/api db:check-queue`), no PR e no merge queue, contra a base. Ele falha se uma entrada nova do `_journal.json` não ocupar o próximo `idx` consecutivo, se o `when` não crescer acima da base, se o prefixo `NNNN` não bater com o `idx`, se o `.sql` correspondente faltar, ou se uma entrada já existente na base foi alterada ou removida. Se o job falhar, renumere no seu turno da fila, não antes.
+
 ## Primitiva compartilhada: relay do outbox
 
 O `event_store` e o `appendEvents` já existem (`apps/api/src/events/event-store.ts`, ADR-024); a coluna `published_at` e o índice de não publicados também. Falta o relay que entrega os eventos. Ele vive em `apps/api/src/events/outbox-relay.ts`, com registro de handlers por prefixo de tipo de evento, e é construído pela frente F4. As demais frentes só registram handlers; nenhuma cria outro relay nem tabela de outbox própria. Não exige migração.

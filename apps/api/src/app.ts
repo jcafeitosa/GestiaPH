@@ -129,6 +129,12 @@ import {
   handlePublishCoefficientVersion,
 } from "./modules/directorio/handlers.ts";
 import {
+  handleCreatePost,
+  handleListPosts,
+  handleManagePosts,
+  handleUpdatePost,
+} from "./modules/intranet/posts-handlers.ts";
+import {
   handleCreateOncallContact,
   handleDeleteOncallContact,
   handleListOncallContacts,
@@ -353,6 +359,12 @@ export function createApp() {
     )
     .delete("/v1/oncall-contacts/:id", async ({ request, params }) =>
       runInRequestTx(() => handleDeleteOncallContact(request, params.id)),
+    )
+    .get("/v1/intranet/posts", async ({ request }) => runInRequestTx(() => handleListPosts(request)))
+    .get("/v1/intranet/posts/manage", async ({ request }) => runInRequestTx(() => handleManagePosts(request)))
+    .post("/v1/intranet/posts", async ({ request }) => runInRequestTx(() => handleCreatePost(request)))
+    .patch("/v1/intranet/posts/:id", async ({ request, params }) =>
+      runInRequestTx(() => handleUpdatePost(request, params.id)),
     )
     .get("/v1/platform/coproperties", async ({ request }) =>
       handleListPlatformCoproperties(request),

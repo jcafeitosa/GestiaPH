@@ -1,0 +1,169 @@
+---
+import "@/styles/global.css";
+import Header from "@/components/landing/Header.astro";
+import Footer from "@/components/landing/Footer.astro";
+
+interface Props {
+  title: string;
+  description: string;
+  // File name of the markdown under src/content/legal this page renders, e.g. "privacidad.md".
+  source: string;
+}
+
+const { title, description, source } = Astro.props;
+
+// Same portal and UTM handling as src/pages/index.astro, so header and footer links stay consistent.
+const appUrl = import.meta.env.PUBLIC_APP_URL;
+const portal = (appUrl ?? "http://127.0.0.1:8080").replace(/\/$/, "");
+const appLink = (path: string, campaign: string) => {
+  const url = new URL(`${portal}${path}`);
+  url.searchParams.set("utm_source", "gestiaph.co");
+  url.searchParams.set("utm_medium", "landing");
+  url.searchParams.set("utm_campaign", campaign);
+  return url.toString();
+};
+const pilotUrl = "/#piloto";
+const entrar = appLink("/entrar", "legal");
+
+// Landing anchors become home-page anchors on legal pages.
+const nav = [
+  { href: "/#como", label: "Cómo funciona" },
+  { href: "/#modulos", label: "Módulos" },
+  { href: "/#perfiles", label: "Perfiles" },
+  { href: "/#piloto", label: "Piloto" },
+  { href: "/#confianza", label: "Datos y accesos" },
+  { href: "/#preguntas", label: "Preguntas" },
+];
+
+const abs = (path: string) => (Astro.site ? new URL(path, Astro.site).href : path);
+const siteTitle = `${title} · GestiaPH`;
+
+// Placeholders are the bracketed uppercase tokens still in the legal text, e.g. [RAZÓN SOCIAL].
+// While any remain, the page is not ready for public indexing and gets noindex.
+const legalSources = import.meta.glob<string>("../content/legal/*.md", { query: "?raw", import: "default", eager: true });
+const rawKey = Object.keys(legalSources).find((key) => key.endsWith(`/${source}`));
+if (!rawKey) throw new Error(`LegalLayout: no legal markdown named ${source}`);
+const placeholderPattern = /\[[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ]*\]/g;
+const pending = [...new Set(legalSources[rawKey].match(placeholderPattern) ?? [])];
+if (pending.length > 0) {
+  console.warn(`[legal] ${source} still has placeholders: ${pending.join(", ")}`);
+}
+const noindex = pending.length > 0;
+---
+
+<!doctype html>
+<html lang="es-CO">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{siteTitle}</title>
+    <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <link rel="canonical" href={abs(Astro.url.pathname)} />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_CO" />
+    <meta property="og:title" content={siteTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={abs(Astro.url.pathname)} />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath fill='%231f4e79' d='M48 48H144A64 64 0 0 0 208 112V208H48Z'/%3E%3C/svg%3E" />
+    <script is:inline>
+      // Apply the saved theme before first paint. Absent key = follow the OS setting.
+      try {
+        const t = localStorage.getItem("gestiaph-theme");
+        const dark = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", dark);
+      } catch {}
+    </script>
+  </head>
+  <body class="bg-background font-sans text-foreground antialiased">
+    <!-- BLOCKED BY G-LEGAL-MKT: do not publish these pages until the legal checklist is signed (docs/specs/apps-marketing.md, MKT-2). -->
+    <a
+      href="#contenido"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:text-foreground focus:shadow-lg focus:outline-2 focus:outline-ring"
+    >Ir al contenido</a>
+
+    <Header nav={nav} entrar={entrar} pilot={pilotUrl} solid />
+
+    <main id="contenido" class="mx-auto w-full max-w-3xl px-5 pt-28 pb-16 sm:px-8 sm:pt-32">
+      <article class="legal-prose text-base leading-relaxed text-foreground">
+        <slot />
+      </article>
+    </main>
+
+    <Footer entrar={entrar} pilot={pilotUrl} home="/" />
+  </body>
+</html>
+
+<style is:global>
+  /* Reading styles for the legal markdown. Scoped to .legal-prose so the landing page is unaffected. */
+  .legal-prose h1 {
+    font-family: var(--font-display, inherit);
+    font-size: 1.875rem;
+    line-height: 2.25rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin-bottom: 1rem;
+  }
+  .legal-prose h2 {
+    font-size: 1.25rem;
+    line-height: 1.75rem;
+    font-weight: 700;
+    margin-top: 2.5rem;
+    margin-bottom: 0.75rem;
+  }
+  .legal-prose h3 {
+    font-size: 1.0625rem;
+    font-weight: 600;
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+  .legal-prose p {
+    margin-top: 0.75rem;
+  }
+  .legal-prose p:first-of-type {
+    color: var(--muted-foreground);
+  }
+  .legal-prose ul,
+  .legal-prose ol {
+    margin-top: 0.75rem;
+    padding-left: 1.5rem;
+    list-style: revert;
+  }
+  .legal-prose li {
+    margin-top: 0.375rem;
+  }
+  .legal-prose a {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .legal-prose a:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .legal-prose table {
+    width: 100%;
+    margin-top: 1rem;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+  }
+  .legal-prose th,
+  .legal-prose td {
+    border: 1px solid var(--border);
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+    vertical-align: top;
+  }
+  .legal-prose th {
+    background-color: var(--muted);
+    font-weight: 600;
+  }
+  .legal-prose hr {
+    margin: 2rem 0;
+    border-color: var(--border);
+  }
+  .legal-prose strong {
+    font-weight: 600;
+  }
+</style>
