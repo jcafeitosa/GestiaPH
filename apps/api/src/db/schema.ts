@@ -36,7 +36,7 @@ const copropertyIsolation = (name: string, column: PgColumn) =>
   pgPolicy(name, {
     as: "permissive",
     for: "all",
-    to: "public",
+    to: "gestiaph_app",
     using: sql`${column} = ${currentCoproperty}`,
     withCheck: sql`${column} = ${currentCoproperty}`,
   });
@@ -61,7 +61,7 @@ export const platformRoleGrants = pgTable(
     pgPolicy("platform_role_grant_self_select", {
       as: "permissive",
       for: "select",
-      to: "public",
+      to: "gestiaph_app",
       using: sql`${t.userId} = ${currentUser}`,
     }),
   ],
@@ -81,7 +81,7 @@ export const managementCompanies = pgTable(
     pgPolicy("management_companies_tenant_isolation", {
       as: "permissive",
       for: "all",
-      to: "public",
+      to: "gestiaph_app",
       using: sql`${t.id} = ${currentManagementCompany}`,
       withCheck: sql`${t.id} = ${currentManagementCompany}`,
     }),
@@ -105,7 +105,7 @@ export const coproperties = pgTable(
     pgPolicy("coproperties_tenant_isolation", {
       as: "permissive",
       for: "all",
-      to: "public",
+      to: "gestiaph_app",
       using: sql`${t.id} = ${currentCoproperty}`,
       withCheck: sql`${t.id} = ${currentCoproperty}`,
     }),
@@ -113,7 +113,7 @@ export const coproperties = pgTable(
     pgPolicy("coproperties_platform_operator_read", {
       as: "permissive",
       for: "select",
-      to: "public",
+      to: "gestiaph_app",
       using: isPlatformOperator,
     }),
   ],
@@ -144,13 +144,13 @@ export const memberships = pgTable(
     pgPolicy("memberships_self_select", {
       as: "permissive",
       for: "select",
-      to: "public",
+      to: "gestiaph_app",
       using: sql`${t.userId} = ${currentUser}`,
     }),
     pgPolicy("memberships_tenant_isolation", {
       as: "permissive",
       for: "all",
-      to: "public",
+      to: "gestiaph_app",
       using: sql`${t.copropertyId} = ${currentCoproperty}`,
       withCheck: sql`${t.copropertyId} = ${currentCoproperty}`,
     }),
@@ -698,7 +698,7 @@ export const copropertyManagements = pgTable(
     pgPolicy("coproperty_management_tenant_read", {
       as: "permissive",
       for: "select",
-      to: "public",
+      to: "gestiaph_app",
       using: sql`${t.copropertyId} = ${currentCoproperty} or ${t.managementCompanyId} = ${currentManagementCompany}`,
     }),
     // Owner only (migration 0083). gestiaph_app has no INSERT grant, so no application session creates a link, whatever
@@ -713,7 +713,7 @@ export const copropertyManagements = pgTable(
     pgPolicy("coproperty_management_company_update", {
       as: "permissive",
       for: "update",
-      to: "public",
+      to: "gestiaph_app",
       using: sql`${t.managementCompanyId} = ${currentManagementCompany}`,
       withCheck: sql`${t.managementCompanyId} = ${currentManagementCompany}`,
     }),
@@ -721,7 +721,7 @@ export const copropertyManagements = pgTable(
     pgPolicy("coproperty_management_coproperty_update", {
       as: "permissive",
       for: "update",
-      to: "public",
+      to: "gestiaph_app",
       using: sql`${t.copropertyId} = ${currentCoproperty}`,
       withCheck: sql`${t.copropertyId} = ${currentCoproperty}`,
     }),
@@ -1259,7 +1259,7 @@ export const vendorAccounts = pgTable(
     pgPolicy("vendor_accounts_self", {
       as: "permissive",
       for: "all",
-      to: "public",
+      to: "gestiaph_app",
       using: sql`${t.authUserId} = ${currentUser}`,
       withCheck: sql`${t.authUserId} = ${currentUser}`,
     }),
@@ -1297,7 +1297,7 @@ export const vendorInvitations = pgTable(
     pgPolicy("vendor_invitation_token_lookup", {
       as: "permissive",
       for: "select",
-      to: "public",
+      to: "gestiaph_app",
       using: sql`${t.tokenHash} = nullif(current_setting('app.vendor_invitation_token_hash', true), '')`,
     }),
   ],
@@ -1353,7 +1353,7 @@ export const vendorBids = pgTable(
     pgPolicy("vendor_bids_hidden_until_opened", {
       as: "restrictive",
       for: "select",
-      to: "public",
+      to: "gestiaph_app",
       using: sql`exists (select 1 from "bid_openings" as o where o.bid_id = "vendor_bids"."id") or "vendor_bid_countersignable"("vendor_bids"."coproperty_id", "vendor_bids"."id", (select i."closes_at" from "vendor_invitations" as i where i."id" = "vendor_bids"."invitation_id"))`,
     }),
   ],
@@ -1428,7 +1428,7 @@ export const bidOpeningIndex = pgTable(
     pgPolicy("bid_opening_index_owner_only", {
       as: "permissive",
       for: "all",
-      to: "public",
+      to: "gestiaph_owner",
       using: sql`current_user = 'gestiaph_owner'`,
       withCheck: sql`current_user = 'gestiaph_owner'`,
     }),
