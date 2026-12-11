@@ -10,11 +10,13 @@
 //     GENERIC_COVERAGE_ALLOW with a reason, so the generic checks cannot pass vacuously.
 // Needs TEST_DATABASE_URL. The owner writes fixtures through ownerTx, so the suite runs with the non-superuser owner too.
 // To add a probed table, see the header of cross-tenant-probe.ts.
-import { beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
 import {
   accessAuditLog,
+  staffMembers,
+  timeEntries,
   announcement,
   processedEvent,
   approval,
@@ -346,6 +348,7 @@ const SEEDED_TABLES = [
   "approval_vote",
   "approval",
   "access_audit_log",
+  "time_entries",
 ];
 
 /**
@@ -358,7 +361,6 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
   staff_members: "not seeded here. Referenced by modules/workforce/tenant-isolation.test.ts, not verified here.",
   staff_role_catalog: "not seeded here. Referenced by modules/workforce/tenant-isolation.test.ts, not verified here.",
   staff_teams: "not seeded here. Referenced by modules/workforce/tenant-isolation.test.ts, not verified here.",
-  time_entries: "not seeded here. Referenced by modules/attendance/http.test.ts (M39 own entries), not verified here.",
   bid_opening_index: "not seeded here. Owner-only by policy (current_user), no app grant; checked in vendor-bid-integrity.test.ts and vendor-bid-integrity-catalog.test.ts (M43 integrity index).",
   vendor_bid_integrity_alerts: "not seeded here. Written by the integrity job in the owner scope; checked in vendor-bid-integrity.test.ts (M43 alerts), no app grant.",
   bid_opening_approvals: "not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 bid openings), not verified here.",
@@ -373,6 +375,7 @@ describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves te
   let unitB = "";
   let inviteA = "";
   let inviteB = "";
+  const crossStaffIds: string[] = [];
   let streamA = "";
   let streamB = "";
 
@@ -409,6 +412,18 @@ describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves te
       else inviteB = id;
     }
 
+    // M39: one staff member and one time entry per coproperty (time_entries references staff_members by coproperty).
+    for (const co of [A, B]) {
+      const staffId = randomUUID();
+      crossStaffIds.push(staffId);
+      await ownerTx(co, (tx) =>
+        tx.insert(staffMembers).values({ id: staffId, copropertyId: co, countryCode: "CO", fullName: `cross-m39-${staffId.slice(0, 8)}` }),
+      );
+      await ownerTx(co, (tx) =>
+        tx.insert(timeEntries).values({ copropertyId: co, staffMemberId: staffId, kind: "entry", source: "app", countryCode: "CO" }),
+      );
+    }
+
     // event_store: one stream per coproperty. Append-only, so these rows stay in the test database.
     streamA = `cross-a-${randomUUID()}`;
     streamB = `cross-b-${randomUUID()}`;
@@ -426,6 +441,16 @@ describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves te
           payload: { probe: true },
         }),
       );
+    }
+  });
+
+  // Remove the M39 fixtures: staff rows left in the coproperties would break the M52 suites, which start from an empty table.
+  afterAll(async () => {
+    for (const co of [A, B]) {
+      await ownerTx(co, async (tx) => {
+        await tx.delete(timeEntries).where(inArray(timeEntries.staffMemberId, crossStaffIds));
+        await tx.delete(staffMembers).where(inArray(staffMembers.id, crossStaffIds));
+      });
     }
   });
 
