@@ -52,3 +52,12 @@ scripts/ai/route.sh worker -
 - Saída 75: nenhum provedor está abaixo da margem. Aguarde o reset ou use um subagente Claude.
 - Registro por tentativa em `~/.local/state/gestiaph/route/usage.jsonl` (ou `ROUTE_STATE_DIR`), sem prompt nem resposta.
 - Limitação: subagentes Claude nativos das threads não passam pelo roteador. Só a lane `claude -p` é controlada por ele.
+
+## MCP do registry shadcn
+
+O projeto usa o servidor MCP oficial do shadcn (`npx shadcn@latest mcp`), declarado em `.mcp.json` como `shadcn`. Documentação: https://ui.shadcn.com/docs/registry/mcp.
+
+- Use-o para consultar componentes e blocos (por exemplo `login-04`) antes de gerar código de UI, em vez de copiar de memória.
+- Para instalar um bloco, use `npx shadcn@latest add <bloco>` em `apps/web`, conforme o padrão do `ux-shadcn`. A saída passa por revisão antes de integrar.
+- Só o `npx` baixa o pacote na primeira chamada. Nenhum token é gravado no repositório.
+- Limitação: threads na nuvem não alcançam `ui.shadcn.com` enquanto o domínio não for liberado na rede do ambiente.
