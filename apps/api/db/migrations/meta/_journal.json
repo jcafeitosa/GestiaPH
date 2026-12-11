@@ -339,13 +339,6 @@
       "breakpoints": true
     },
     {
-      "idx": 72,
-      "version": "7",
-      "when": 1798003500000,
-      "tag": "0072_outbox_relay_functions",
-      "breakpoints": true
-    },
-    {
       "idx": 81,
       "version": "7",
       "when": 1798001600000,
@@ -385,6 +378,13 @@
       "version": "7",
       "when": 1798002400000,
       "tag": "0086_wifi_event_credential",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798002500000,
+      "tag": "0087_outbox_relay_functions",
       "breakpoints": true
     }
   ]

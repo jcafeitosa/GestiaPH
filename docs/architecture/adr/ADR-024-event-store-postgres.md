@@ -57,7 +57,7 @@ locale: pt-BR
 - Quando o relay for implementado (depende de ADR-020 aceito).
 - Estratégia para linhas de teste: `event_store` é imutável e `coproperty_id` é `restrict`, então os testes não apagam suas copropriedades. Cada execução usa UUIDs novos e deixa linhas no banco de dev. Opções: banco de teste descartável por execução, ou schema isolado. Escolher antes de rodar testes em CI com banco compartilhado.
 
-## Atualização 2026-12-10: relay do outbox (migração 0072)
+## Atualização 2026-12-10: relay do outbox (migração 0087)
 
 - O relay roda como `gestiaph_app`, sem BYPASSRLS e sem policy cross-tenant. A lista de tenants com evento pendente vem de `event_store_pending_tenant` (só `coproperty_id` e `pending_seq`, sem RLS, exceção aprovada pelo CISO e listada em `apps/api/src/tenant/no-rls-tables.ts`), mantida por triggers `SECURITY DEFINER` em `event_store`. O mark usa `outbox_mark_published(coproperty_id, seqs[])`, que falha fechado fora do contexto do tenant.
 - A corrida entre append e mark é tratada por lock advisory por tenant com chave salgada por segredo do dono e `lock_timeout` de 3 s.

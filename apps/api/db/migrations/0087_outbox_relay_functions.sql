@@ -1,4 +1,4 @@
--- 0072 outbox relay functions (ADR-024, ADR-020 section 3). Design: no BYPASSRLS, no global credential, no cross-tenant
+-- 0087 outbox relay functions (ADR-024, ADR-020 section 3). Design: no BYPASSRLS, no global credential, no cross-tenant
 -- policy. The list step runs as gestiaph_relay (LOGIN, NOBYPASSRLS, list-only, created by owner-bootstrap.sql); the
 -- per-tenant fetch and mark run as gestiaph_app inside withTenantContext. The relay needs two things RLS does not give it:
 --   1. the list of coproperties with unpublished events (cross-tenant, ids only);

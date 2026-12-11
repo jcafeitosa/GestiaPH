@@ -1,4 +1,4 @@
-// Outbox relay functions (migration 0072) and the per-tenant relay against a real Postgres (ADR-024, ADR-020 section 3).
+// Outbox relay functions (migration 0087) and the per-tenant relay against a real Postgres (ADR-024, ADR-020 section 3).
 // Runs only when TEST_DATABASE_URL is set and migrations are applied. Fixtures use fresh UUIDs; event_store is
 // append-only, so test rows stay in the table and every run builds its own streams. Tests that count pending rows
 // for a tenant create a fresh tenant first, so rows left by other tests do not affect them.
@@ -12,7 +12,7 @@ import { appendEvents } from "./event-store.ts";
 import { listTenantsWithPending, relayPendingTenants, TenantScopedOutbox } from "./event-store-outbox.ts";
 import { HandlerRegistry } from "./outbox-relay.ts";
 
-/** The relay list login (migration 0072, owner-bootstrap.sql). Read-only on the pending list. */
+/** The relay list login (migration 0087, owner-bootstrap.sql). Read-only on the pending list. */
 const RELAY_ROLE = "gestiaph_relay";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
@@ -80,7 +80,7 @@ function int4Of(oid: string): number {
   return Number(BigInt.asIntN(32, BigInt(oid)));
 }
 
-describe.skipIf(!enabled)("outbox relay functions (0072, Postgres)", () => {
+describe.skipIf(!enabled)("outbox relay functions (0087, Postgres)", () => {
   const mcId = crypto.randomUUID();
   const coA = crypto.randomUUID();
   const coB = crypto.randomUUID();

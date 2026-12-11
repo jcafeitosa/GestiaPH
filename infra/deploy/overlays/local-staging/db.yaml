@@ -81,7 +81,7 @@ spec:
                 secretKeyRef:
                   name: gestiaph-db-secrets
                   key: POSTGRES_OWNER_PASSWORD
-            # Optional: without this key the gestiaph_relay role stays NOLOGIN (migration 0072, relay list login).
+            # Optional: without this key the gestiaph_relay role stays NOLOGIN (migration 0087, relay list login).
             - name: POSTGRES_RELAY_PASSWORD
               valueFrom:
                 secretKeyRef:
