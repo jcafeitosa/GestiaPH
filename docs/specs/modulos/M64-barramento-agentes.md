@@ -92,6 +92,14 @@ Dado pessoal (`on_behalf_of_user_id`, corpo da mensagem) entra em retenção def
 - Revogação: remover a delegação ou suspender o usuário encerra as chamadas em andamento na próxima verificação.
 - Better Auth é a fonte de identidade humana. A credencial de agente não é uma sessão de usuário.
 
+### Precedência de papéis
+
+- Ordem de privilégio, do menor para o maior, implementada em `SSO_ROLE_RANK` (`apps/agent-runtime/adapters/sso/sso-session.ts`): `copropietario` (0), `residente` (1), `porteria` (2), `staff` e `platform_sales` (3), `supervisor_seguridad` e `platform_support` (4), `consejero`, `revisor_fiscal`, `platform_finance` e `platform_compliance` (5), `secretario_consejo`, `tesorero_consejo` e `accountant` (6), `presidente_consejo` (7), `admin_ph` (8), `director` (9), `platform_operator` (10).
+- Padrão sem `X-Active-Role`: o papel de menor privilégio entre os papéis ativos do usuário no contexto. Nunca o de maior privilégio.
+- Papel desconhecido (ausente da tabela) em qualquer vínculo do contexto nega a resolução. Vale também quando o papel escolhido seria válido.
+- Toda resolução concedida registra a escolha (`chosen` ou `defaulted`), o papel e os papéis candidatos (auditoria).
+- Aprovado pelo CEO, revogável. Mudança de ordem exige nova decisão e atualização da tabela.
+
 ## 7. Barramento e registro
 
 - Registro: `AgentRegistration` é a fonte de descoberta. Um agente só descobre agentes do mesmo tenant, mais os agentes L0 publicados.
