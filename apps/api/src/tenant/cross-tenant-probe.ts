@@ -21,9 +21,8 @@ import { beforeAll, afterAll, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "../db/client.ts";
-import { coproperties, managementCompanies } from "../db/schema.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA } from "./dev-store.ts";
-import { ownerTx } from "./owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "./owner-write.ts";
 import { PROBED_TABLES } from "./cross-tenant-probe-tables.ts";
 import { RLS_APP_ROLE, enterTenantContext, enterUserContext, type DbTx } from "./rls.ts";
 
@@ -140,20 +139,16 @@ export async function ownerRowCount(copropertyId: string, table: string): Promis
  * it in its own beforeAll.
  */
 export async function ensureTenantFixtures(): Promise<void> {
-  await db
-    .insert(managementCompanies)
-    .values([
-      { id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." },
-      { id: MC_OTHER, legalName: "Administradora Otra (test)" },
-    ])
-    .onConflictDoNothing();
-  await db
-    .insert(coproperties)
-    .values([
-      { id: A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
-      { id: B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
-    ])
-    .onConflictDoNothing();
+  // Written through the owner helpers: the owner must set app.management_company_id / app.coproperty_id first, as
+  // the RLS write policies on these tables require (see owner-write.ts).
+  await ownerInsertManagementCompanies([
+    { id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." },
+    { id: MC_OTHER, legalName: "Administradora Otra (test)" },
+  ]);
+  await ownerInsertCoproperties([
+    { id: A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
+    { id: B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
+  ]);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -207,7 +202,21 @@ export type Probe = {
   mutate: SQL;
   /** Removes the rows this probe created for one coproperty, through the owner with that coproperty's scope. */
   cleanup?: (tx: DbTx, copropertyId: string, scope: ProbeScope) => Promise<void>;
+  /**
+   * For tables whose policies key on app.user_id (platform_support_session): the user the owner-side seed, reads and
+   * cleanup run as for one coproperty. Without it those owner operations set no app.user_id, and the policy hides the row.
+   */
+  ownerUserId?: (copropertyId: string) => string;
 };
+
+/** Owner transaction for one probe's seed, reads and cleanup: sets app.user_id when the probe declares one. */
+export async function ownerTxFor<T>(probe: Probe, copropertyId: string, fn: (tx: DbTx) => Promise<T>): Promise<T> {
+  const userId = probe.ownerUserId?.(copropertyId);
+  return ownerTx(copropertyId, async (tx) => {
+    if (userId) await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`);
+    return fn(tx);
+  });
+}
 
 /** The id of the single row an INSERT ... RETURNING produced. */
 export function firstId(rows: { id: string }[]): string {
@@ -218,7 +227,7 @@ export function firstId(rows: { id: string }[]): string {
 
 async function seedProbe(probe: Probe, copropertyId: string, scope: ProbeScope): Promise<void> {
   const managementCompanyId = probe.seedManagementCompany(copropertyId);
-  const predicate = await ownerTx(copropertyId, async (tx) => {
+  const predicate = await ownerTxFor(probe, copropertyId, async (tx) => {
     // coproperty_management's owner write policy keys on app.management_company_id. The other probes ignore it.
     await tx.execute(sql`select set_config('app.management_company_id', ${managementCompanyId}, true)`);
     await probe.parents(tx, copropertyId, scope);
@@ -269,9 +278,9 @@ export function defineProbeSuite(probes: readonly Probe[], opts: ProbeSuiteOptio
 
   afterAll(async () => {
     for (const co of [A, B]) {
-      await ownerTx(co, async (tx) => {
-        for (const probe of probes) await probe.cleanup?.(tx, co, scope);
-      });
+      for (const probe of probes) {
+        await ownerTxFor(probe, co, (tx) => probe.cleanup?.(tx, co, scope) ?? Promise.resolve());
+      }
     }
   });
 
@@ -321,7 +330,7 @@ export function defineProbeSuite(probes: readonly Probe[], opts: ProbeSuiteOptio
         } else {
           expect(affected(update.value)).toBe(0);
         }
-        expect(await ownerTx(B, (tx) => countWhere(tx, probe.table, predB))).toBe(1);
+        expect(await ownerTxFor(probe, B, (tx) => countWhere(tx, probe.table, predB))).toBe(1);
       });
 
       test("a DELETE of B's row removes 0 rows under tenant A, and B's row is intact", async () => {
@@ -335,7 +344,7 @@ export function defineProbeSuite(probes: readonly Probe[], opts: ProbeSuiteOptio
           expect(del.ok).toBe(true);
           if (del.ok) expect(affected(del.value)).toBe(0);
         }
-        expect(await ownerTx(B, (tx) => countWhere(tx, probe.table, predB))).toBe(1);
+        expect(await ownerTxFor(probe, B, (tx) => countWhere(tx, probe.table, predB))).toBe(1);
       });
     });
   }

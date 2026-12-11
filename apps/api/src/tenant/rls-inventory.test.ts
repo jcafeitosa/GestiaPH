@@ -6,8 +6,8 @@
 // 1. Inventory: every public table with a coproperty_id column has RLS enabled and at least one policy. The table
 //    list comes from information_schema, so a new tenant table is checked without editing this file.
 // 1b. Policy shape: every tenant table has a write policy with WITH CHECK; no policy is USING (true) or WITH CHECK (true)
-//     unless allow-listed with a reason (TRUE_POLICY_ALLOW). Root tables without FORCE (coproperties,
-//     management_companies, migration 0001) are a known gap: test.todo, and a live check that the gap is exactly that.
+//     unless allow-listed with a reason (TRUE_POLICY_ALLOW). Root tenant tables (coproperties, management_companies)
+//     have FORCE too, since migration 0084.
 // 2. Role: RLS_APP_ROLE is neither superuser nor BYPASSRLS. Either flag would make every policy a no-op.
 // 3. Fail closed: as RLS_APP_ROLE, with no app.coproperty_id set, every tenant table returns 0 rows, even where the
 //    owner connection sees rows, scoped to one coproperty. Unscoped, the owner sees none (FORCE, migration 0020).
@@ -69,8 +69,8 @@ const TRUE_POLICY_ALLOW: Record<string, string> = {
 };
 
 // Tenant root tables: they carry the tenant key as their own id (no coproperty_id column), so the inventory above does
-// not see them. Migration 0001_tenant_rls.sql enables RLS on them without FORCE, and 0020_force_rls_tenant.sql, which
-// forces every coproperty_id table, does not list them. Under FORCE the owner would be subject to the policy too.
+// not see them. Migration 0001_tenant_rls.sql enabled RLS on them without FORCE; migration
+// 0084_coproperty_management_link_birth.sql forces them, so the owner is subject to their policies too.
 const ROOT_TENANT_TABLES = ["coproperties", "management_companies"] as const;
 
 describe.skipIf(!DB_TESTS)("G-TENANT 1b: policy shape", () => {
@@ -106,22 +106,17 @@ describe.skipIf(!DB_TESTS)("G-TENANT 1b: policy shape", () => {
     expect({ offenders, stale }).toEqual({ offenders: [], stale: [] });
   });
 
-  test("the root tenant tables without FORCE are exactly the known migration gap", async () => {
-    const rows = await db.execute<{ relname: string }>(sql`
-      select c.relname
+  test("each root tenant table has RLS enabled and FORCE ROW LEVEL SECURITY (migration 0084)", async () => {
+    const rows = await db.execute<{ relname: string; enabled: boolean; forced: boolean }>(sql`
+      select c.relname, c.relrowsecurity as enabled, c.relforcerowsecurity as forced
         from pg_class c
         join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'r'
          and c.relname in ('coproperties', 'management_companies')
-         and c.relrowsecurity and not c.relforcerowsecurity
        order by 1`);
-    // Fails when the gap closes too, so the test.todo below gets promoted to a real test.
-    expect(rows.map((r) => r.relname)).toEqual([...ROOT_TENANT_TABLES]);
+    expect(rows.map((r) => r.relname)).toEqual([...ROOT_TENANT_TABLES].sort());
+    expect(rows.filter((r) => !r.enabled || !r.forced).map((r) => r.relname)).toEqual([]);
   });
-
-  test.todo(
-    "FORCE ROW LEVEL SECURITY on coproperties and management_companies: migration gap. 0001_tenant_rls.sql enables RLS without FORCE, and 0020_force_rls_tenant.sql does not list these tables",
-  );
 });
 
 describe.skipIf(!DB_TESTS)("G-TENANT 2: the RLS application role cannot bypass policies", () => {
@@ -261,8 +256,6 @@ const ALLOWLIST: Record<string, string> = {
     "resetOperationsFixtures: dev and test reset on the owner connection (the app role has no DELETE grant). Not imported by any request handler; the only callers are tests.",
   "modules/governance/store.ts":
     "resetApprovalFixtures: dev and test reset on the owner connection (approval_vote has no DELETE grant for the app role). Not imported by any request handler; the only callers are tests.",
-  "tenant/cross-tenant-probe.ts":
-    "Test-only A→B probe harness. Its raw db calls run as the owner (ownerTx) or as the app role inside a rolled-back transaction (asTenantA). Only *.test.ts suites import it; no request handler does.",
 };
 
 // Open findings: real raw access to tenant tables outside withTenantContext / withTenantRequest. Not fixed here.

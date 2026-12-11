@@ -30,4 +30,6 @@ export const PROBED_TABLES: readonly string[] = [
   "wifi_credential",
   "wifi_nas_device",
   "work_task",
+  "intranet_post",
+  "intranet_post_audit",
 ];
