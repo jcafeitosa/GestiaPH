@@ -301,3 +301,5 @@
 - [2026-12-11-onb1-p2-ciso](revisao/2026-12-11-onb1-p2-ciso.md)
 - [2026-12-11-openbot-upstream-ciso](revisao/2026-12-11-openbot-upstream-ciso.md)
 - [2026-12-11-openbot-fila-ciso](revisao/2026-12-11-openbot-fila-ciso.md)
+
+- [Proxy de saída do navegador dos agentes (browser-egress)](ops/browser-egress.md)
