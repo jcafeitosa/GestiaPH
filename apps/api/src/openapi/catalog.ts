@@ -1,3 +1,9 @@
+import {
+  announcementCreateBodySchema,
+  announcementCreateResponseSchema,
+  announcementListResponseSchema,
+} from "@gestiaph/contracts/communications";
+import { ANNOUNCE_ROLES } from "../modules/communications/announcement-rules.ts";
 import { DOOR_UNLOCK_ROLE } from "../access/door-unlock-rules.ts";
 import { doorUnlockBodySchema, doorUnlockResponseSchema } from "@gestiaph/contracts/access";
 import { POLL_CLOSE_ROLES, POLL_MANAGE_ROLES, POLL_RESULTS_ROLES, POLL_VOTE_ROLES } from "../modules/polls/poll-rules.ts";
@@ -22,7 +28,6 @@ import {
   protectedResourceMetadataSchema,
   toolInvokeBodySchema,
   toolInvokeResponseSchema,
-  vendorBidResponseSchema,
   wompiCheckoutSignatureBodySchema,
   wompiCheckoutSignatureNotReadySchema,
   wompiMerchantConfigSchema,
@@ -48,6 +53,20 @@ import {
   edgePairingClaimedSchema,
 } from "@gestiaph/contracts/edge";
 import { securityIncidentsListSchema } from "@gestiaph/contracts/security";
+import {
+  vendorBidSubmitBodySchema,
+  vendorBidSubmittedSchema,
+  vendorBidsListQuerySchema,
+  vendorInvitationPublicSchema,
+  vendorNoQuerySchema,
+  vendorInvitationCreateBodySchema,
+  vendorBidOpeningApprovalSchema,
+  vendorBidOpeningCountersignBodySchema,
+  vendorBidOpeningRequestBodySchema,
+  vendorBidOpenedSchema,
+  vendorBidsListSchema,
+  vendorInvitationIssuedSchema,
+} from "@gestiaph/contracts/procurement";
 import {
   nasApiKeyRotatedSchema,
   nasCreateBodySchema,
@@ -257,6 +276,18 @@ const INTRANET_READ_ROLES = [
 ] as const;
 const ONCALL_READ_ROLES = [Role.ADMIN_PH, Role.PORTERIA, Role.STAFF, ...COUNCIL_SHELL_ROLES] as const;
 
+/** Header parameters of the M43 routes (documented in the spec, read by procurement/handlers.ts). */
+const VENDOR_TOKEN_PARAM = {
+  name: "X-Vendor-Token",
+  description: "Single-use invitation token from the vendor's link. The only credential of the public vendor routes.",
+  required: true,
+} as const;
+const IDEMPOTENCY_KEY_PARAM = {
+  name: "Idempotency-Key",
+  description: "Client key, 8 to 128 characters. Required on submit and on the opening request.",
+  required: true,
+} as const;
+
 export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   // Root and docs
   "GET /health": { access: "public", tag: "docs", summary: "Read API and database readiness" },
@@ -463,6 +494,22 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   },
 
   // M17 encuestas y votación ligera
+  "GET /v1/communications/announcements": {
+    access: "tenant",
+    tag: "communications",
+    summary: "List announcements (managers also see unpublished rows)",
+    response: announcementListResponseSchema,
+  },
+  "POST /v1/communications/announcements": {
+    access: "tenant",
+    tag: "communications",
+    summary: "Publish an announcement (Idempotency-Key required; crisis is admin only)",
+    roles: ANNOUNCE_ROLES,
+    headers: [IDEMPOTENCY_KEY_PARAM],
+    body: announcementCreateBodySchema,
+    response: announcementCreateResponseSchema,
+    successStatus: 201,
+  },
   "POST /v1/access/doors/:id/unlock": {
     access: "tenant",
     tag: "access",
@@ -1175,14 +1222,60 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     successStatus: 201,
   },
 
-  // Procurement (public vendor bids)
-  "GET /v1/public/vendor-bids/:token": {
+  // Procurement (M43 vendor portal). The public token travels in the X-Vendor-Token header, never in the path (B3).
+  // Every M43 route declares its response; GET routes declare their query (strict and empty when it takes none) and
+  // POST routes declare their body. Header parameters document the credential and the Idempotency-Key.
+  "GET /v1/public/vendor-bids/lookup": {
     access: "public",
     tag: "procurement",
-    summary: "Read a vendor bid by its public token",
-    // No open bid is served yet: 501 is the only success-path answer; 404 and 410 are the error answers.
-    response: vendorBidResponseSchema,
-    successStatus: 501,
+    summary: "Read a vendor invitation by its token (X-Vendor-Token): scope and closing date",
+    query: vendorNoQuerySchema,
+    response: vendorInvitationPublicSchema,
+    headers: [VENDOR_TOKEN_PARAM],
+  },
+  "POST /v1/public/vendor-bids/submit": {
+    access: "public",
+    tag: "procurement",
+    summary: "Submit a sealed bid with the invitation token (X-Vendor-Token, Idempotency-Key); 409 once the link is used",
+    body: vendorBidSubmitBodySchema,
+    response: vendorBidSubmittedSchema,
+    successStatus: 201,
+    headers: [VENDOR_TOKEN_PARAM, IDEMPOTENCY_KEY_PARAM],
+  },
+  "POST /v1/vendor-invitations": {
+    access: "tenant",
+    tag: "procurement",
+    summary: "Issue a vendor invitation (admin_ph); the clear token is returned once",
+    roles: [Role.ADMIN_PH],
+    body: vendorInvitationCreateBodySchema,
+    response: vendorInvitationIssuedSchema,
+    successStatus: 201,
+  },
+  "POST /v1/vendor-bids/:id/opening": {
+    access: "tenant",
+    tag: "procurement",
+    summary: "Request the opening of a sealed bid (opener A, Idempotency-Key); pending for 24 h. 200 when replayed",
+    roles: [Role.PRESIDENTE_CONSEJO, Role.SECRETARIO_CONSEJO],
+    body: vendorBidOpeningRequestBodySchema,
+    response: vendorBidOpeningApprovalSchema,
+    successStatus: 201,
+    headers: [IDEMPOTENCY_KEY_PARAM],
+  },
+  "POST /v1/vendor-bids/:id/opening/countersign": {
+    access: "tenant",
+    tag: "procurement",
+    summary: "Countersign a pending opening in the countersigner's own session (opener B); opens the bid",
+    roles: [Role.PRESIDENTE_CONSEJO, Role.SECRETARIO_CONSEJO],
+    body: vendorBidOpeningCountersignBodySchema,
+    response: vendorBidOpenedSchema,
+  },
+  "GET /v1/vendor-bids": {
+    access: "tenant",
+    tag: "procurement",
+    summary: "List opened bids (status=opened, the default) or pending opening approvals (status=pending_opening)",
+    roles: [Role.ADMIN_PH, Role.PRESIDENTE_CONSEJO, Role.SECRETARIO_CONSEJO, Role.ACCOUNTANT, Role.REVISOR_FISCAL],
+    query: vendorBidsListQuerySchema,
+    response: vendorBidsListSchema,
   },
 
   // Better Auth

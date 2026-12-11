@@ -416,10 +416,31 @@
       "breakpoints": true
     },
     {
-      "idx": 70,
+      "idx": 92,
+      "version": "7",
+      "when": 1798003000000,
+      "tag": "0092_vendor_portal",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798003100000,
+      "tag": "0093_approval_consumption",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1798003200000,
+      "tag": "0094_m6_announcements",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
       "version": "7",
       "when": 1798003300000,
-      "tag": "0070_m18_moves",
+      "tag": "0095_m18_moves",
       "breakpoints": true
     }
   ]

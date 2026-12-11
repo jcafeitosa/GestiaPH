@@ -42,7 +42,6 @@ export type ConsumeApprovalInput = {
   copropertyId: string;
   subjectType: string;
   subjectId: string;
-  consumedBy: string;
 };
 
 /**
