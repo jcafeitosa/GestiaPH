@@ -112,12 +112,17 @@ jobs:
           set -euo pipefail
           owner_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$owner_pass"
+          api_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$api_pass"
           psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -v owner_password="$owner_pass" -f infra/postgres/sql/owner-bootstrap.sql
+            -v owner_password="$owner_pass" -v api_password="$api_pass" -f infra/postgres/sql/owner-bootstrap.sql
           url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
           echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
           echo "TEST_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          app_url="postgres://gestiaph_api:$api_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$app_url"
+          echo "APP_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
 
       - name: Apply migrations
         working-directory: apps/api
@@ -233,12 +238,17 @@ jobs:
           set -euo pipefail
           owner_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$owner_pass"
+          api_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$api_pass"
           psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -v owner_password="$owner_pass" -f infra/postgres/sql/owner-bootstrap.sql
+            -v owner_password="$owner_pass" -v api_password="$api_pass" -f infra/postgres/sql/owner-bootstrap.sql
           url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
           echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
           echo "TEST_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          app_url="postgres://gestiaph_api:$api_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$app_url"
+          echo "APP_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
 
       - name: Apply migrations
         working-directory: apps/api
@@ -290,12 +300,17 @@ jobs:
           set -euo pipefail
           owner_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$owner_pass"
+          api_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$api_pass"
           psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -v owner_password="$owner_pass" -f infra/postgres/sql/owner-bootstrap.sql
+            -v owner_password="$owner_pass" -v api_password="$api_pass" -f infra/postgres/sql/owner-bootstrap.sql
           url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
           echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
           echo "TEST_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          app_url="postgres://gestiaph_api:$api_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$app_url"
+          echo "APP_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
 
       - name: Apply migrations
         working-directory: apps/api
