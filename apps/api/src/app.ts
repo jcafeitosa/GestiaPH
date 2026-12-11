@@ -138,6 +138,7 @@ import {
   handleCreateCoefficientVersion,
   handlePublishCoefficientVersion,
 } from "./modules/directorio/handlers.ts";
+import { handleListEventCredentials, handleRegenerateEventPassword } from "./modules/wifi/event-routes.ts";
 import {
   handleApplySpaceTemplate,
   handleCreateSpaceNode,
@@ -162,6 +163,7 @@ import {
   handleListWifiCredentials,
   handleRevokeWifiCredential,
 } from "./modules/wifi/handlers.ts";
+import { handlePortalBanner } from "./modules/wifi/portal-handlers.ts";
 import { handleRadiusAuthorize } from "./modules/wifi/radius-handlers.ts";
 import { handleCreateNasDevice, handleRotateNasApiKey, handleRotateRadiusSecret } from "./modules/wifi/nas-handlers.ts";
 
@@ -402,8 +404,15 @@ export function createApp() {
     .post("/v1/wifi/nas-devices/:id/rotate-radius-secret", async ({ request, params }) =>
       runInRequestTx(() => handleRotateRadiusSecret(request, params.id)),
     )
+    .get("/v1/internal/wifi/portal/:coproperty_id/banner", async ({ request, params }) =>
+      runInRequestTx(() => handlePortalBanner(request, params.coproperty_id)),
+    )
     .post("/v1/internal/radius/:coproperty_id/authorize", async ({ request, params }) =>
       runInRequestTx(() => handleRadiusAuthorize(request, params.coproperty_id)),
+    )
+    .get("/v1/wifi/event-credentials", async ({ request }) => runInRequestTx(() => handleListEventCredentials(request)))
+    .post("/v1/wifi/event-credentials/:id/regenerate", async ({ request, params }) =>
+      runInRequestTx(() => handleRegenerateEventPassword(request, params.id)),
     )
     .get("/v1/wifi/guest-password", async ({ request }) => runInRequestTx(() => handleGuestPasswordWidget(request)))
     .get("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleListOncallContacts(request)))
