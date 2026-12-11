@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { Role } from "../../auth/roles.ts";
-import { workTaskEvent } from "../../db/schema.ts";
+import { workTask, workTaskEvent } from "../../db/schema.ts";
+import { ownerTx } from "../../tenant/owner-write.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_COPROPERTY_B,
@@ -151,5 +152,26 @@ describe.skipIf(!DB_TESTS)("closed PQRS cannot start new maintenance work (M5 RN
     expect(await res.json()).toMatchObject({ created: false, task: { id: `task-${pqrs.id}`, source_id: pqrs.id } });
     expect(await tasksFromCase(pqrs.id)).toHaveLength(1);
     expect(await historyOfCaseTask(pqrs.id)).toHaveLength(1);
+  });
+  test("P1 (critic): a manual task already holding id task-<pqrsId> makes the PQRS POST answer 409 conflict, and creates no second task", async () => {
+    const pqrs = await createPqrs(ctxA, "Colisión de identificador de tarea", "PQRS-QUE", "M11");
+    // A manual task that uses the derived id and is not linked to the case: the case-link lookup cannot see it.
+    await ownerTx(DEV_COPROPERTY_A, async (tx) => {
+      await tx.insert(workTask).values({
+        id: `task-${pqrs.id}`,
+        copropertyId: DEV_COPROPERTY_A,
+        countryCode: "CO",
+        title: "Tarea manual con el mismo identificador",
+        status: "todo",
+        priority: "routine",
+        sourceType: "manual",
+      });
+    });
+
+    expect(await createTaskFromPqrs(ctxA, pqrs.id, { priority: "high" })).toEqual({ ok: false, code: "conflict" });
+    const res = await app.handle(postWorkTask(pqrs.id));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: "conflict" });
+    expect(await tasksFromCase(pqrs.id)).toHaveLength(0);
   });
 });
