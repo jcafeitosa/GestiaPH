@@ -3,7 +3,6 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { createApp } from "../app.ts";
 import { db } from "../db/client.ts";
 import { user } from "../db/auth-schema.ts";
-import { coproperties, managementCompanies } from "../db/schema.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_COPROPERTY_B,
@@ -12,6 +11,7 @@ import {
   DEV_USER_BETA,
   DEV_USER_ZETA,
 } from "../tenant/dev-store.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../tenant/owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const A = DEV_COPROPERTY_A;
@@ -32,19 +32,15 @@ describe.skipIf(!enabled)("edge pairing routes (HTTP, Postgres)", () => {
   const RUN = crypto.randomUUID().slice(0, 8);
 
   beforeAll(async () => {
-    const now = new Date();
-    await db.insert(managementCompanies).values({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." }).onConflictDoNothing();
-    await db
-      .insert(coproperties)
-      .values([
-        { id: A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
-        { id: B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
-      ])
-      .onConflictDoNothing();
+    await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." });
+    await ownerInsertCoproperties([
+      { id: A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
+      { id: B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
+    ]);
     for (const id of [DEV_USER_ALPHA, DEV_USER_BETA, DEV_USER_ZETA]) {
       await db
         .insert(user)
-        .values({ id, name: "edge-http", email: `${id}@test.local`, emailVerified: false, createdAt: now, updatedAt: now })
+        .values({ id, name: "edge-http", email: `${id}@test.local`, emailVerified: false, createdAt: new Date(), updatedAt: new Date() })
         .onConflictDoNothing();
     }
   });

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { withTenantContext, enterOwnerTenantScope } from "../tenant/rls.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../tenant/owner-write.ts";
 import type { TenantContext } from "../tenant/types.ts";
 import { announceLimiter, handleEdgeAnnounce, handleEdgeAnnounceStatus } from "./pairing-handlers.ts";
 import {
@@ -58,16 +59,11 @@ function ctx(copropertyId: string): TenantContext {
 
 describe.skipIf(!DB_TESTS)("edge pairing service (Postgres)", () => {
   beforeAll(async () => {
-    await db.transaction(async (tx) => {
-      await tx.execute(sql`insert into management_companies (id, legal_name) values (${MC}, 'Edge pairing MC') on conflict (id) do nothing`);
-      for (const [id, name] of [
-        [COP_A, "Pairing A"],
-        [COP_B, "Pairing B"],
-      ] as const) {
-        await tx.execute(sql`insert into coproperties (id, management_company_id, display_name, country_code)
-          values (${id}, ${MC}, ${name}, 'CO') on conflict (id) do nothing`);
-      }
-    });
+    await ownerInsertManagementCompanies({ id: MC, legalName: "Edge pairing MC" });
+    await ownerInsertCoproperties([
+      { id: COP_A, managementCompanyId: MC, displayName: "Pairing A", countryCode: "CO" },
+      { id: COP_B, managementCompanyId: MC, displayName: "Pairing B", countryCode: "CO" },
+    ]);
   });
 
   afterAll(async () => {
