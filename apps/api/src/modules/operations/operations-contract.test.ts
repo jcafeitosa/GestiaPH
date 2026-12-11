@@ -1,4 +1,3 @@
-import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 // Contract conformance for the tenant operations and LiveKit/security routes in the OpenAPI catalog: each success path
 // is parsed with the route's response schema, and each write route has one invalid-body case answering 4xx.
 // Needs TEST_DATABASE_URL. The LiveKit RoomService and Egress calls go to a local fake Twirp server.
@@ -6,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
 import { user } from "../../db/auth-schema.ts";
+import { coproperties, managementCompanies } from "../../db/schema.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_MANAGEMENT_COMPANY_ID,
@@ -93,8 +93,11 @@ describe.skipIf(!enabled)("operations, calls and security routes: response and b
     process.env.LIVEKIT_API_SECRET = LK_SECRET;
 
     const now = new Date();
-    await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." });
-    await ownerInsertCoproperties({ id: A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" });
+    await db.insert(managementCompanies).values({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." }).onConflictDoNothing();
+    await db
+      .insert(coproperties)
+      .values({ id: A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" })
+      .onConflictDoNothing();
     for (const id of [DEV_USER_ALPHA, DEV_USER_DELTA, DEV_USER_GAMMA, DEV_USER_ZETA]) {
       await db
         .insert(user)
