@@ -34,7 +34,6 @@ const input: ConsumeApprovalInput = {
   copropertyId: "cop-1",
   subjectType: "document_asset",
   subjectId: "doc-42",
-  consumedBy: "person-7",
 };
 
 describe("subject pattern and ref", () => {
