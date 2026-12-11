@@ -488,6 +488,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "communications",
     summary: "Publish an announcement (Idempotency-Key required; crisis is admin only)",
     roles: ANNOUNCE_ROLES,
+    headers: [IDEMPOTENCY_KEY_PARAM],
     body: announcementCreateBodySchema,
     response: announcementCreateResponseSchema,
     successStatus: 201,
