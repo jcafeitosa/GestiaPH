@@ -1,4 +1,4 @@
--- M69 intranet, slice 2 (eventos y agenda). Draft number 0097 passes the queue check on main today; the CTO queue lists 0126 (item 43) and the number is renamed at the merge turn.
+-- M69 intranet, slice 2 (eventos y agenda). Renumbered to 0098 after main took 0097 (pilot_consent_v2); CTO assignment is max+1 at merge.
 CREATE TABLE "intranet_event" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"coproperty_id" uuid NOT NULL,
@@ -38,7 +38,9 @@ ALTER TABLE "intranet_event_rsvp" ADD CONSTRAINT "intranet_event_rsvp_coproperty
 ALTER TABLE "intranet_event_rsvp" ADD CONSTRAINT "intranet_event_rsvp_event_id_intranet_event_id_fk" FOREIGN KEY ("event_id") REFERENCES "public"."intranet_event"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "intranet_event_agenda_idx" ON "intranet_event" USING btree ("coproperty_id","status","starts_at","id");--> statement-breakpoint
 CREATE POLICY "intranet_event_tenant_isolation" ON "intranet_event" AS PERMISSIVE FOR ALL TO public USING ("intranet_event"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("intranet_event"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "intranet_event_rsvp_tenant_isolation" ON "intranet_event_rsvp" AS PERMISSIVE FOR ALL TO public USING ("intranet_event_rsvp"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("intranet_event_rsvp"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "intranet_event_rsvp_tenant_isolation" ON "intranet_event_rsvp" AS PERMISSIVE FOR ALL TO public USING ("intranet_event_rsvp"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("intranet_event_rsvp"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);
+
+--> statement-breakpoint
 ALTER TABLE "intranet_event" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "intranet_event_rsvp" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 -- Sin DELETE: los eventos se cancelan (status) y las respuestas se actualizan; la aplicación no borra.
