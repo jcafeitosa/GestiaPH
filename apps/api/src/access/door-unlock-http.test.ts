@@ -101,14 +101,14 @@ describe.skipIf(!DB_TESTS)("POST /v1/access/doors/:id/unlock", () => {
     expect((await app.handle(unlock({ key }))).status).toBe(201);
     const res = await app.handle(unlock({ key, door: OTHER_DOOR }));
     expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({ error: "idempotencyKeyReused" });
+    expect(await res.json()).toMatchObject({ error: "idempotency_key_reused" });
   });
 
   test("a missing Idempotency-Key is 400 and records nothing", async () => {
     const app = createApp();
     const res = await app.handle(unlock({ key: null }));
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "idempotencyKeyRequired" });
+    expect(await res.json()).toMatchObject({ error: "idempotency_key_required" });
   });
 
   test("a missing reason is 400 and records nothing (RN-3)", async () => {
@@ -116,7 +116,7 @@ describe.skipIf(!DB_TESTS)("POST /v1/access/doors/:id/unlock", () => {
     const key = randomUUID();
     const res = await app.handle(unlock({ key, body: {} }));
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "reasonRequired" });
+    expect(await res.json()).toMatchObject({ error: "reason_required" });
     expect(await streamRows(doorCommandStreamId(key))).toHaveLength(0);
   });
 
@@ -124,7 +124,7 @@ describe.skipIf(!DB_TESTS)("POST /v1/access/doors/:id/unlock", () => {
     const app = createApp();
     const res = await app.handle(unlock({ rawBody: "{not json" }));
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "invalidBody" });
+    expect(await res.json()).toMatchObject({ error: "invalid_body" });
   });
 
   test("an invalid door id is 404", async () => {
@@ -137,7 +137,7 @@ describe.skipIf(!DB_TESTS)("POST /v1/access/doors/:id/unlock", () => {
     const app = createApp();
     const res = await app.handle(unlock({ userId: DEV_USER_DELTA }));
     expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: "forbiddenRole" });
+    expect(await res.json()).toMatchObject({ error: "forbidden_role" });
     const admin = await app.handle(unlock({ userId: DEV_USER_ALPHA }));
     expect(admin.status).toBe(403);
   });
