@@ -166,15 +166,27 @@ export async function loadAuditRows(tx: DbTx, copropertyId: string): Promise<Sto
 }
 
 /**
- * Verifies every row with the key: its MAC, and that its prev_hash is the MAC of the row before it, with seq 1 first.
- * Returns the seq values that fail. An empty array means the trail is intact for this key.
+ * Verifies every row after the anchor with the key: its MAC, and that its prev_hash is the MAC of the row before it.
+ * The anchor defaults to genesis (seq 0). Returns the seq values that fail; an empty array means intact for this key.
  */
-export function verifyAuditChain(rows: readonly StoredAuditRow[], key: AuditChainKey): number[] {
+export interface AuditAnchor {
+  seq: number;
+  hash: string;
+}
+
+export const GENESIS_ANCHOR: AuditAnchor = { seq: 0, hash: GENESIS };
+
+export function verifyAuditChain(
+  rows: readonly StoredAuditRow[],
+  key: AuditChainKey,
+  anchor: AuditAnchor = GENESIS_ANCHOR,
+): number[] {
   const bad: number[] = [];
-  let expectedSeq = 1;
-  let expectedPrev = GENESIS;
+  let expectedSeq = anchor.seq + 1;
+  let expectedPrev = anchor.hash;
   for (const stored of rows) {
     const seq = Number(stored.seq);
+    if (seq <= anchor.seq) continue;
     const fields: AuditRowFields = {
       id: stored.id,
       coproperty_id: stored.coproperty_id,

@@ -2,7 +2,7 @@
 // is detected (T-2) by the structural check in the database and by the HMAC check with the API key; the database refuses
 // out-of-order or back-dated rows; signed checkpoints verify only with the key; tenant A never reads or writes tenant B's
 // trail; concurrent appends both commit. Needs TEST_DATABASE_URL.
-import { describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 import { randomBytes, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { ownerTx } from "../../tenant/owner-write.ts";
@@ -18,6 +18,7 @@ import {
   signCheckpoint,
   verifyAuditChain,
   verifyCheckpoint,
+  type AuditAnchor,
   type AuditChainKey,
   type AuditCheckpoint,
   type CheckpointSink,
@@ -59,6 +60,17 @@ const entry = (step: string) => ({
   payloadHash: randomUUID().replaceAll("-", "").padEnd(64, "0"),
 });
 
+// The local scratch database keeps rows from earlier runs, which were authenticated with earlier keys. Each suite run
+// therefore verifies from the head it found when it started (its anchor), not from genesis. CI starts from an empty database.
+const ANCHORS: Record<string, AuditAnchor> = {};
+async function captureAnchor(copropertyId: string): Promise<void> {
+  const head = (await ownerTx(copropertyId, (tx) =>
+    tx.execute(sql`select last_seq, last_hash from audit_log_head where coproperty_id = ${copropertyId}::uuid`),
+  )) as unknown as Array<{ last_seq: string | number; last_hash: string }>;
+  ANCHORS[copropertyId] = head[0] ? { seq: Number(head[0].last_seq), hash: head[0].last_hash.trim() } : { seq: 0, hash: "0".repeat(64) };
+}
+const anchorOf = (copropertyId: string): AuditAnchor => ANCHORS[copropertyId] ?? { seq: 0, hash: "0".repeat(64) };
+
 /** Appends three rows for one coproperty, as the owner (setup path). */
 async function appendThree(copropertyId: string): Promise<void> {
   await ownerTx(copropertyId, async (tx) => {
@@ -80,7 +92,7 @@ async function tamper(copropertyId: string, edit: string, key: AuditChainKey = K
     await tx.execute(sql.raw(edit));
     report = {
       structural: await auditChainBreaks(tx, copropertyId),
-      mac: verifyAuditChain(await loadAuditRows(tx, copropertyId), key),
+      mac: verifyAuditChain(await loadAuditRows(tx, copropertyId), key, anchorOf(copropertyId)),
     };
     throw new Error("rollback-after-tamper");
   }).catch((error: Error) => {
@@ -107,6 +119,11 @@ describe("M34-1 key handling and checkpoints (no database)", () => {
 });
 
 describe.skipIf(!DB_TESTS)("M34-1 audit_log in Postgres", () => {
+  beforeAll(async () => {
+    await captureAnchor(DEV_COPROPERTY_A);
+    await captureAnchor(DEV_COPROPERTY_B);
+  });
+
   test("T-1: the app role cannot UPDATE, DELETE or TRUNCATE; a role that bypasses RLS is refused by the trigger", async () => {
     await appendThree(DEV_COPROPERTY_A);
 
@@ -163,26 +180,28 @@ describe.skipIf(!DB_TESTS)("M34-1 audit_log in Postgres", () => {
   test("T-2: an edit, a removed row, a broken link, a changed head and a chain rewritten with another key are each detected; the trail is intact after rollback", async () => {
     const copropertyId = DEV_COPROPERTY_B;
     await appendThree(copropertyId);
+    // Rows of this run start after the anchor; the targets below are this run's rows, not earlier runs'.
+    const first = anchorOf(copropertyId).seq + 1;
     expect(await ownerTx(copropertyId, (tx) => auditChainBreaks(tx, copropertyId))).toEqual([]);
-    expect(verifyAuditChain(await ownerTx(copropertyId, (tx) => loadAuditRows(tx, copropertyId)), KEY)).toEqual([]);
+    expect(verifyAuditChain(await ownerTx(copropertyId, (tx) => loadAuditRows(tx, copropertyId)), KEY, anchorOf(copropertyId))).toEqual([]);
 
     // An edited payload: the structure still holds (the database has no key), so only the MAC check finds it.
-    const edited = await tamper(copropertyId, `update audit_log set payload_ref = 'payload:forged' where coproperty_id = '${copropertyId}' and seq = 2`);
+    const edited = await tamper(copropertyId, `update audit_log set payload_ref = 'payload:forged' where coproperty_id = '${copropertyId}' and seq = ${first + 1}`);
     expect(edited.structural).toEqual([]);
-    expect(edited.mac).toContain(2);
+    expect(edited.mac).toContain(first + 1);
 
     // An edited action on row 2: the MAC covers every field.
-    const editedAction = await tamper(copropertyId, `update audit_log set action = 'test.forged' where coproperty_id = '${copropertyId}' and seq = 2`);
-    expect(editedAction.mac).toContain(2);
+    const editedAction = await tamper(copropertyId, `update audit_log set action = 'test.forged' where coproperty_id = '${copropertyId}' and seq = ${first + 1}`);
+    expect(editedAction.mac).toContain(first + 1);
 
     // A link edit: the structural check reports the broken link on row 2.
-    const relinked = await tamper(copropertyId, `update audit_log set prev_hash = '${"e".repeat(64)}' where coproperty_id = '${copropertyId}' and seq = 2`);
-    expect(relinked.structural).toEqual([2]);
+    const relinked = await tamper(copropertyId, `update audit_log set prev_hash = '${"e".repeat(64)}' where coproperty_id = '${copropertyId}' and seq = ${first + 1}`);
+    expect(relinked.structural).toEqual([first + 1]);
 
     // A removed middle row: row 3 no longer follows row 1, so the structure and the MAC both fail at 3.
-    const removedMiddle = await tamper(copropertyId, `delete from audit_log where coproperty_id = '${copropertyId}' and seq = 2`);
-    expect(removedMiddle.structural).toContain(3);
-    expect(removedMiddle.mac).toContain(3);
+    const removedMiddle = await tamper(copropertyId, `delete from audit_log where coproperty_id = '${copropertyId}' and seq = ${first + 1}`);
+    expect(removedMiddle.structural).toContain(first + 2);
+    expect(removedMiddle.mac).toContain(first + 2);
 
     // A removed tail: the head still names the removed row, so the structural check reports the head mismatch.
     const removedTail = await tamper(
@@ -196,13 +215,13 @@ describe.skipIf(!DB_TESTS)("M34-1 audit_log in Postgres", () => {
     expect(editedHead.structural).toHaveLength(1);
 
     // An edit to row 1 is a MAC failure with the real key, and stays one with a guessed key (the rewrite cannot be made valid).
-    const rewrite = `update audit_log set payload_ref = 'payload:rewritten' where coproperty_id = '${copropertyId}' and seq = 1`;
-    expect((await tamper(copropertyId, rewrite, KEY)).mac).toContain(1);
-    expect((await tamper(copropertyId, rewrite, OTHER_KEY)).mac).toContain(1);
+    const rewrite = `update audit_log set payload_ref = 'payload:rewritten' where coproperty_id = '${copropertyId}' and seq = ${first}`;
+    expect((await tamper(copropertyId, rewrite, KEY)).mac).toContain(first);
+    expect((await tamper(copropertyId, rewrite, OTHER_KEY)).mac).toContain(first);
 
     // Rolled back: every edit above was inside a rolled-back transaction.
     expect(await ownerTx(copropertyId, (tx) => auditChainBreaks(tx, copropertyId))).toEqual([]);
-    expect(verifyAuditChain(await ownerTx(copropertyId, (tx) => loadAuditRows(tx, copropertyId)), KEY)).toEqual([]);
+    expect(verifyAuditChain(await ownerTx(copropertyId, (tx) => loadAuditRows(tx, copropertyId)), KEY, anchorOf(copropertyId))).toEqual([]);
   });
 
   test("the server assigns seq, prev_hash and occurred_at: genesis is zeros, each row links to the one before", async () => {
@@ -214,7 +233,7 @@ describe.skipIf(!DB_TESTS)("M34-1 audit_log in Postgres", () => {
       expect(Number(rows[i]!.seq)).toBe(Number(rows[i - 1]!.seq) + 1);
       expect(rows[i]!.prev_hash.trim()).toBe(rows[i - 1]!.row_hash.trim());
     }
-    expect(verifyAuditChain(rows, KEY)).toEqual([]);
+    expect(verifyAuditChain(rows, KEY, anchorOf(DEV_COPROPERTY_A))).toEqual([]);
   });
 
   test("the database refuses an out-of-order position, a wrong link and a back-dated or future timestamp", async () => {
@@ -303,7 +322,7 @@ describe.skipIf(!DB_TESTS)("M34-1 audit_log in Postgres", () => {
       appendAuditEntry(tx, copropertyId, { actorType: "user", actorId: DEV_USER_ALPHA, action: "test.app_role", entityRef: "app:1" }, KEY),
     );
     const rows = await ownerTx(copropertyId, (tx) => loadAuditRows(tx, copropertyId));
-    expect(verifyAuditChain(rows, KEY)).toEqual([]);
+    expect(verifyAuditChain(rows, KEY, anchorOf(copropertyId))).toEqual([]);
     expect(rows.some((row) => row.action === "test.app_role")).toBe(true);
   });
 
@@ -318,7 +337,7 @@ describe.skipIf(!DB_TESTS)("M34-1 audit_log in Postgres", () => {
     );
     expect(attempts.map((a) => a.status)).toEqual(["fulfilled", "fulfilled"]);
     const rows = await ownerTx(copropertyId, (tx) => loadAuditRows(tx, copropertyId));
-    expect(verifyAuditChain(rows, KEY)).toEqual([]);
+    expect(verifyAuditChain(rows, KEY, anchorOf(copropertyId))).toEqual([]);
     expect(await ownerTx(copropertyId, (tx) => auditChainBreaks(tx, copropertyId))).toEqual([]);
   });
 
