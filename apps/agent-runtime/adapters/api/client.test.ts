@@ -241,3 +241,64 @@ describe("errors", () => {
     });
   });
 });
+
+describe("redirects fail closed", () => {
+  const EVIL = "https://evil.test/collect";
+
+  /**
+   * Fake fetch that mimics the redirect modes of the real fetch: "follow" follows the
+   * Location header (and records the hop, with its headers), "error" rejects with a TypeError.
+   */
+  function redirectingFetch(status: number, location: string) {
+    const hops: Call[] = [];
+    const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      hops.push({ url, init: init ?? {} });
+      if (init?.redirect === "error") throw new TypeError("redirect mode error");
+      if (hops.length > 1) return new Response("{}", { status: 200 });
+      return new Response(null, { status, headers: { location } });
+    }) as typeof fetch;
+    return { fetchImpl, hops };
+  }
+
+  test("requests use redirect: error so the org header is never replayed to another host", async () => {
+    const { fetchImpl, hops } = redirectingFetch(302, EVIL);
+    const client = createGestiaPHApiClient({ baseUrl: BASE, token: TOKEN, fetch: fetchImpl, retryDelayMs: 0 });
+
+    await expect(client.request({ organizationId: ORG_A, method: "GET", path: "/v1/pqrs" })).rejects.toBeInstanceOf(
+      GestiaPHApiError,
+    );
+
+    expect(hops.every((hop) => hop.init.redirect === "error")).toBe(true);
+    expect(hops.some((hop) => hop.url.startsWith("https://evil.test"))).toBe(false);
+    expect(hops.every((hop) => headerOf(hop, "X-Coproperty-Id") === ORG_A)).toBe(true);
+  });
+
+  test("a 3xx that reaches the client is rejected and the redirect is not followed", async () => {
+    // Simulates a fetch that ignores redirect: "error" and hands back the 3xx (defense in depth).
+    const hops: Call[] = [];
+    const lenient = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      hops.push({ url: String(input), init: init ?? {} });
+      return new Response(null, { status: 307, headers: { location: EVIL } });
+    }) as typeof fetch;
+    const client = createGestiaPHApiClient({ baseUrl: BASE, token: TOKEN, fetch: lenient, retryDelayMs: 0 });
+
+    await expect(client.request({ organizationId: ORG_A, method: "GET", path: "/v1/pqrs" })).rejects.toMatchObject({
+      status: 307,
+      code: "redirect_not_allowed",
+    });
+    expect(hops).toHaveLength(1);
+    expect(hops[0]?.url.startsWith(BASE)).toBe(true);
+  });
+
+  test("a POST that is redirected fails closed without a second attempt", async () => {
+    const { fetchImpl, hops } = redirectingFetch(308, EVIL);
+    const client = createGestiaPHApiClient({ baseUrl: BASE, token: TOKEN, fetch: fetchImpl, retryDelayMs: 0 });
+
+    await expect(
+      client.request({ organizationId: ORG_A, method: "POST", path: "/v1/pqrs", body: { asunto: "x" } }),
+    ).rejects.toMatchObject({ code: "network_error" });
+    expect(hops).toHaveLength(1);
+    expect(hops.some((hop) => hop.url.startsWith("https://evil.test"))).toBe(false);
+  });
+});

@@ -122,6 +122,8 @@ export function createGestiaPHApiClient(options: GestiaPHApiClientOptions): Gest
       method: request.method,
       headers,
       signal: AbortSignal.timeout(timeoutMs),
+      // Never follow redirects: the organization header must not reach another host.
+      redirect: "error",
     };
     if (request.body !== undefined) {
       headers["Content-Type"] = "application/json";
@@ -145,6 +147,8 @@ export function createGestiaPHApiClient(options: GestiaPHApiClientOptions): Gest
           response = await attemptOnce(request, url);
         } catch (error) {
           const name = error instanceof Error ? error.name : "";
+          // A timeout is deliberately not retried: the server may still be processing,
+          // and retrying would stack load on a slow API.
           if (name === "TimeoutError" || name === "AbortError") {
             throw new GestiaPHApiError(0, "timeout", `request ${request.method} timed out`);
           }
@@ -155,7 +159,13 @@ export function createGestiaPHApiClient(options: GestiaPHApiClientOptions): Gest
           throw new GestiaPHApiError(0, "network_error", `request ${request.method} failed to reach the API`);
         }
 
+        if (response.status >= 300 && response.status < 400) {
+          await response.body?.cancel().catch(() => undefined);
+          throw new GestiaPHApiError(response.status, "redirect_not_allowed", "API responded with a redirect, which is not followed");
+        }
+
         if (RETRYABLE_STATUS.has(response.status) && attempt < maxAttempts) {
+          await response.body?.cancel().catch(() => undefined);
           await sleep(retryDelayMs * attempt);
           continue;
         }
