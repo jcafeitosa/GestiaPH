@@ -197,8 +197,10 @@ run_omp() {
 run_nim_direct() {
   # Sem omp (nuvem): chama a API NIM direto com NVIDIA_API_KEY do ambiente.
   # A chave nunca é impressa; erros mostram só a classe da exceção.
-  python3 -I - "$1" "$prompt_file" "$2" "${ROUTE_NIM_MAX_TOKENS:-4096}" "${ROUTE_NIM_TIMEOUT_S:-120}" <<'PY'
-import json, os, sys, urllib.request
+  # Teto total da chamada (timeout do urlopen é por operação, não cobre resposta lenta).
+  local total_s="${ROUTE_NIM_TIMEOUT_S:-120}"
+  timeout --kill-after=5 "$((total_s + 5))" python3 -I - "$1" "$prompt_file" "$2" "${ROUTE_NIM_MAX_TOKENS:-4096}" "$total_s" <<'PY'
+import json, os, sys, urllib.error, urllib.request
 model, prompt_path, out_path = sys.argv[1:4]
 max_tokens, timeout_s = int(sys.argv[4]), int(sys.argv[5])
 key = os.environ.get("NVIDIA_API_KEY", "")
@@ -219,6 +221,9 @@ req = urllib.request.Request(
 try:
     with urllib.request.urlopen(req, timeout=timeout_s) as r:
         data = json.load(r)
+except urllib.error.HTTPError as exc:  # código HTTP distingue 401 (chave) de 429 (limite)
+    sys.stderr.write("nim: HTTP %d\n" % exc.code)
+    sys.exit(1)
 except Exception as exc:  # não imprime cabeçalhos nem a chave
     sys.stderr.write("nim: " + type(exc).__name__ + "\n")
     sys.exit(1)
