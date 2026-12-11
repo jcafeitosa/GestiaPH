@@ -2,10 +2,10 @@
 // Role gates and header/body validation run before any query, so the 403/400/422 matrix needs no database.
 // The rest needs TEST_DATABASE_URL.
 import { beforeAll, describe, expect, test } from "bun:test";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 import { eq } from "drizzle-orm";
 import { createApp } from "../../app.ts";
-import { db } from "../../db/client.ts";
-import { coproperties, eventStore, managementCompanies } from "../../db/schema.ts";
+import { eventStore } from "../../db/schema.ts";
 import { ownerTx } from "../../tenant/owner-write.ts";
 import {
   DEV_COPROPERTY_A,
@@ -132,14 +132,11 @@ const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 describe.skipIf(!DB_TESTS)("M6 PR 1 HTTP with Postgres", () => {
   beforeAll(async () => {
     // Dev coproperties exist only in dev-store; the store needs their rows for country lookups (as other suites seed them).
-    await db.insert(managementCompanies).values({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Dev M6" }).onConflictDoNothing();
-    await db
-      .insert(coproperties)
-      .values([
-        { id: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
-        { id: DEV_COPROPERTY_B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
-      ])
-      .onConflictDoNothing();
+    await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Dev M6" });
+    await ownerInsertCoproperties([
+      { id: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
+      { id: DEV_COPROPERTY_B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
+    ]);
   });
 
   async function create(opts: { body?: Record<string, unknown>; key?: string; userId?: string } = {}) {

@@ -3,8 +3,8 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import { Role } from "../../auth/roles.ts";
-import { db } from "../../db/client.ts";
-import { announcement, coproperties, eventStore, managementCompanies, processedEvent } from "../../db/schema.ts";
+import { announcement, eventStore, processedEvent } from "../../db/schema.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { fingerprintAnnouncement, validateAnnouncementInput, type AnnouncementInput } from "./announcement-rules.ts";
@@ -38,8 +38,8 @@ describe.skipIf(!enabled)("M6 PR 1 announcements (Postgres)", () => {
   }
 
   beforeAll(async () => {
-    await db.insert(managementCompanies).values({ id: mc, legalName: "M6 PR1 test" });
-    await db.insert(coproperties).values([
+    await ownerInsertManagementCompanies({ id: mc, legalName: "M6 PR1 test" });
+    await ownerInsertCoproperties([
       { id: coA, managementCompanyId: mc, displayName: "A", countryCode: "CO" },
       { id: coB, managementCompanyId: mc, displayName: "B", countryCode: "CO" },
     ]);
