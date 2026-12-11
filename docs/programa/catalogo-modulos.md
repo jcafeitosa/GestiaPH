@@ -84,7 +84,7 @@ Identificadores **M\*** são contrato de produto; código usa inglês (`porteria
 
 **Leyenda prioridad demo:** P0 = narrativa obligatoria 15–20 min; P1 = segunda reunión; P2 = post-cierre comercial.
 
-**Numeración:** próximo ID libre **M73** (2026-12-10). M71 y M72 se agregaron en esta fecha; M72 (Control de trabajadores por unidad) es de la frente F2.
+**Numeración:** próximo ID libre **M76** (2026-12-10). M71 a M75 se agregaron en esta fecha (M73 eventos, M74 notificaciones y M75 visión 360 vía #253); M72 (Control de trabajadores por unidad) es de la frente F2.
 
 > **Nota histórica:** versões anteriores do hub CEO numeravam módulos de forma diferente (ex. PQRS como M4). Use **esta tabela** em dashboards, jornadas e debates novos.
 
