@@ -49,6 +49,8 @@ owner: CTO
 
 Ordem de merge: 0052 (#189) primeiro, depois 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065, 0066, 0067 e 0068, cada um só depois do anterior estar na `main`. Quem merge primeiro leva o número; as demais rebaseiam e regeneram o snapshot.
 
+A fila é checada pelo job `migration-queue` do CI (`bun run --cwd apps/api db:check-queue`), no PR e no merge queue, contra a base. Ele falha se uma entrada nova do `_journal.json` não ocupar o próximo `idx` consecutivo, se o `when` não crescer acima da base, se o prefixo `NNNN` não bater com o `idx`, se o `.sql` correspondente faltar, ou se uma entrada já existente na base foi alterada ou removida. Se o job falhar, renumere no seu turno da fila, não antes.
+
 ## Primitiva compartilhada: relay do outbox
 
 O `event_store` e o `appendEvents` já existem (`apps/api/src/events/event-store.ts`, ADR-024); a coluna `published_at` e o índice de não publicados também. Falta o relay que entrega os eventos. Ele vive em `apps/api/src/events/outbox-relay.ts`, com registro de handlers por prefixo de tipo de evento, e é construído pela frente F4. As demais frentes só registram handlers; nenhuma cria outro relay nem tabela de outbox própria. Não exige migração.
