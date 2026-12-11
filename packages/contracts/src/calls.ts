@@ -43,6 +43,12 @@ export const walkieChannelCreatedSchema = z.object({
   channel: z.object({ id: z.string(), slug: z.string(), displayName: z.string() }),
 });
 
+/** Walkie membership (slice 10): admin_ph adds a user id to a channel. */
+export const walkieMemberBodySchema = z.object({ userId: z.string().trim().min(1).max(128) });
+export const walkieMemberAddedSchema = z.object({
+  member: z.object({ channelId: z.string(), userId: z.string() }),
+});
+
 /** Body of the recording routes: the assembly room name. Other kinds answer 422 kind_not_recordable. */
 export const recordingRoomBodySchema = z.object({
   room: z.string().regex(ASSEMBLY_ROOM),
