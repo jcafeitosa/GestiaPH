@@ -97,3 +97,50 @@ Legenda de evidência: `real` (código e teste no repo), `parcial`, `fixture` (s
 1. Esta semana: o `product-manager` e o `spec-writer-tecnico` fecham o PRD e a seção 11 (debate de 15 papéis) de M2, M1 e M3 (Onda A, frente F2), em PRs de docs pequenos.
 2. Em paralelo, o `qa-spec` revisa M2 e M1 para validar a esteira.
 3. O CEO confirma a ordem da Onda A e as frentes sugeridas. Até lá, o CPO só avança no que já está nessa ordem.
+
+## Atualização 2026-12-11 (decisão CEO e cruzamento com PRs mergeados)
+
+Decisão do CEO [DECIDIDO-CEO 2026-12-11, revogável]: M49–M53 entram no programa; o inventário cobre todos os IDs até M75. Esta seção prevalece sobre as células de evidência da tabela acima quando divergirem.
+
+Evidência atualizada pelos PRs mergeados (REST, `pulls?state=closed`, filtro `merged_at`):
+
+| ID | Evidência atualizada | PRs de referência |
+| --- | --- | --- |
+| M6 | parcial (PR 1, avisos sobre o event store) | #242 |
+| M7 | parcial (política de reservas e ciclo de vida) | #205 |
+| M10 | parcial (núcleos de domínio F4 e relay do outbox) | #197 |
+| M12 | parcial (ACL MQTT por papel, contrato de desbloqueio) | #245 |
+| M17 | parcial (backend de encuestas) | #223 |
+| M34 | parcial (núcleo de domínio F4, M34-1) | #197 |
+| M36 | parcial (consumo único de aprovação na transação) | #505, #62 |
+| M39 | parcial (regras de time-entry e contrato de capacidade 1) | #492 |
+| M43 | real (vendor portal completo) | #216 |
+| M44 | parcial (núcleo F4 e listagem) | #197 |
+| M65 | parcial (muitos slices: tokens, CCTV, push, walkie, assembleia) | #128, #169, #174, #181, #182 |
+| M69 | parcial (intranet, slices 1 e 4) | #281, #471, #154 |
+| M70 | parcial (credenciais Wi-Fi, RADIUS, banner do portal) | #179, #188, #189, #284 |
+| M71 | parcial (ADR-031 e emparelhamento zero-touch, slice 2) | #183, #251 |
+| M75 | spec-only (spec e catálogo de métricas mergeados) | #253 |
+| M8, M9, M13, M24, M35, M45 | domínio puro (sem spec de módulo em estado `pronto`) | #195 |
+
+Plataforma sem arquivo de spec em `docs/specs/modulos/`, mas com código L0 mergeado:
+
+| ID | Nome | Evidência | PRs |
+| --- | --- | --- | --- |
+| M61 | CRM de vendas L0 (leads, pipeline, handoff) | real | #158, #240, #185 |
+| M62 | Onboarding de cliente L0 (runs, gate de pronto) | real | #161 |
+| M63 | Operações L0 (saúde, incidentes, flags, retry) | real | #165 |
+
+Lacunas de ID: M59 e M60 não aparecem em nenhum arquivo do repo. M72 (controle de trabalhadores) e M73, M74 (eventos e notificações) têm decisão mas nenhum arquivo de spec. Próximo ID livre: **M76**.
+
+Propostas sem `pronto` (em `docs/specs/propostas/`): M54–M58, M66–M71, M75 (dois arquivos).
+
+### Pronto retroativo (prioridade do CEO)
+
+Para não parar as frentes que já desenvolvem, o CEO pediu o cálculo retroativo de `pronto` para: M18, M19, M11, M52, M39, M16, M53, M44, M34, M10, M46, M32. Cada módulo passa pelo Definition of Ready de [esteira-pre-desarrollo.md](esteira-pre-desarrollo.md). O resultado (PRONTO ou lacunas) vai para `docs/revisao/2026-12-11-dor-<ID>.md`. Status por módulo é registrado nesse arquivo, não nesta tabela.
+
+### Ordem de execução
+
+1. Pronto retroativo dos 12 módulos acima, em paralelo, com workers.
+2. Onda A (M2, M1, M3, M5, M6, M14, M7, M12, M65, M44, M36, M43, M11, M33).
+3. Demais ondas.

@@ -51,3 +51,9 @@ Trazabilidade CPO: [debate-cpo.md](debates/debate-cpo.md).
 
 - Cambios en este programa: **solo** `docs/programa/**`, `docs/product/**` (análisis) y enlaces en `docs/index.md`.
 - Épicas de ingeniería (E0, E1, …) y código de aplicación: **fuera de alcance** de este programa hasta aprobación separada.
+
+## Esteira de pré-desenvolvimento (2026-12-11)
+
+- [Esteira de pré-desenvolvimento e Definition of Ready](esteira-pre-desarrollo.md)
+- [Inventário de módulos, estado e prioridade](inventario-esteira-2026-12-11.md)
+- [Revisão DoR retroativa (2026-12-11)](../revisao/2026-12-11-dor-retroativo.md)
