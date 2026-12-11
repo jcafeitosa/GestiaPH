@@ -1,11 +1,4 @@
 export const authStrings = {
-  theme: {
-    label: "Tema",
-    system: "Sistema",
-    light: "Claro",
-    dark: "Oscuro",
-    cycle: "Cambiar a",
-  },
   signIn: {
     title: "Entrar",
     subtitle: "Accede a tu copropiedad.",

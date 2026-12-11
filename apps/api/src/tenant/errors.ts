@@ -181,6 +181,16 @@ export const tenantErrors = {
     message: "Ya existe un contacto de plantón con ese orden de escalonamiento.",
     status: 409,
   },
+  intranetPostNotFound: {
+    code: "intranet_post_not_found",
+    message: "La publicación no existe en esta copropiedad.",
+    status: 404,
+  },
+  intranetPostTransitionInvalid: {
+    code: "intranet_post_transition_invalid",
+    message: "Esa publicación no puede pasar a ese estado.",
+    status: 409,
+  },
   forbiddenRole: {
     code: "forbidden_role",
     message:
