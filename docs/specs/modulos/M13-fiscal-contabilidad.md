@@ -106,6 +106,9 @@ Regras de permissão: "Não" é o padrão. Toda escrita financeira valida tenant
 | RN-21 | Contingência tem estado próprio com motivo obrigatório; prazo de transmissão é configuração (48 h pela F3 arts. 3 e 10; art. 37 não lido). `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` | F1 p. 16; F3 art. 21 |
 | RN-22 | Limite de documentos e prazos são configuração por emissor; nenhum valor fixo no código. O "ilimitado" do micrositio (F2) é `[não verificado]`. | F1 (sem limite); F2 |
 | RN-23 | Cuota de administración segue em cuenta de cobro, sem FE. As faturas eletrônicas cobrem renda do condomínio e honorários da administradora. | CFO; CEO 2026-12-11 |
+| RN-24 | Habilitação por emissor: a produção fica travada até o portal mostrar `Aceptado` ou `Habilitado`, com RUT, Solução Gratuita e conjunto de testes (2 facturas, 1 nota débito, 1 nota crédito) registrados. | [dian-facturador-gratuito.md](../../fiscal/dian-facturador-gratuito.md) §2.1; F1 pp. 2, 3, 5, 6, 34 |
+| RN-25 | Notas crédito e débito seguem o mesmo fluxo manual e exigem a factura de origem (prefixo, número, CUFE). O código fiscal da nota é CUDE `[não verificado: Anexo 1.9 §11.4 não lido]`. | F5 §5.2.2; F3 art. 22 n.º 3 |
+| RN-26 | Contingência: a factura é tipo 03 e referencia a factura de talonário (prefixo, número, data). O prazo de transmissão é 48 h, citado a partir do ET art. 616-1 nos considerandos da Res. 165. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` | F5 FAI01, FAI02, FAI05; F3 considerandos |
 
 ---
 
@@ -455,9 +458,9 @@ Simulação por papel. **Não é decisão do CEO.** Papel sem impacto: "sem impa
 | Q-1 | Emissor FE: NIT copropiedad (default) ou NIT administradora (MSA + contador) — validar com asesor. | CEO + asesor | antes de C2 |
 | Q-2 | Regime de documento soporte e tipos DIAN P0/P1. | asesor + contador | antes de C2b |
 | Q-3 | Prazo legal de retenção de XML/PDF/CUFE (10 anos é fonte técnica). | asesor `[PENDENTE-ASESOR]` | antes de C2 |
-| Q-8 | Anexo Técnico 1.9: campos exatos, algoritmo e tamanho do CUFE, e campos do registro. | asesor `[PENDENTE-ASESOR]` / CTO | antes de C2 |
-| Q-9 | Contingência: art. 37 da Res. 165/2023 e prazo de 48 h. | asesor `[PENDENTE-ASESOR]` | antes de C2 |
-| Q-10 | Nota crédito: CUDE ou CUFE, e campos. Fonte: F1 pp. 24–27; F3 arts. 19 n.º 11 e 22 n.º 3. | asesor `[PENDENTE-ASESOR]` | antes de C2 |
+| Q-8 | CUFE: fórmula (SHA-384 ou outra), ordem dos campos e tamanho. Anexo 1.9 lido até a p. 34: a seção 11.2 não está no texto acessível. SHA-384 aparece só na definição do CUDE para ApplicationResponse (§5.2.2). Campos obrigatórios completos também pendentes. | asesor `[PENDENTE-ASESOR]` / CTO | antes de C2 |
+| Q-9 | Contingência: a Res. 165 não reproduz o art. 37; o prazo de 48 h vem do ET art. 616-1 (citado nos considerandos). Anexo 1.9 §12 não está no texto acessível. | asesor `[PENDENTE-ASESOR]` | antes de C2 |
+| Q-10 | CUDE da nota crédito e débito: fórmula e campos (Anexo 1.9 §11.4 não lido). | asesor `[PENDENTE-ASESOR]` | antes de C2 |
 | Q-4 | Calendário tributário e datas de exógena por tenant. | contador + asesor `[PENDENTE-ASESOR]` | antes de C5 |
 | Q-5 | Limiar de saída do piloto ("<5 % movimentos fora do sistema", p. ex.). | CFO | antes de GA E4 |
 | Q-6 | Revisor fiscal obrigatório por tenant. | CEO + asesor | antes de C5c |

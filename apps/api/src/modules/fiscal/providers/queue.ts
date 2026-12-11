@@ -4,7 +4,8 @@
  * States: a_emitir -> registrada -> faturada. Deviations: contingencia (with a
  * reason), cancelada (discarded before the portal). A DIAN rejection sends the item
  * back to a_emitir with a reason and never marks the charge as billed (RN-5).
- * Only a registered emission can become faturada, and only with the fiscal flag on (RN-6).
+ * Billing needs the fiscal flag on AND the issuer habilitado (RN-6; habilitacion.ts).
+ * Credit and debit notes follow the same flow as invoices.
  */
 import { FiscalProviderError, type EmissionRecord, type PreInvoice } from "./provider.ts";
 
@@ -26,7 +27,7 @@ export type QueueEvent =
   | { type: "register"; record: EmissionRecord }
   | { type: "contingency"; reason: string }
   | { type: "reject"; reason: string }
-  | { type: "bill"; fiscalFlagOn: boolean }
+  | { type: "bill"; fiscalFlagOn: boolean; habilitated: boolean }
   | { type: "cancel" };
 
 const ALLOWED: Readonly<Record<QueueState, readonly QueueEvent["type"][]>> = {
@@ -60,6 +61,9 @@ export function transitionQueueItem(item: QueueItem, event: QueueEvent): QueueIt
     case "bill": {
       if (!event.fiscalFlagOn) {
         throw new FiscalProviderError("fiscalFlagOff: production emission is disabled (RN-6)");
+      }
+      if (!event.habilitated) {
+        throw new FiscalProviderError("notHabilitado: the issuer must be aceptado or habilitado in the portal");
       }
       if (item.record === null) {
         throw new FiscalProviderError("bill requires a registered emission (RN-5)");

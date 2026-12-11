@@ -2,17 +2,19 @@
  * `manual-dian` provider: builds a pre-invoice for the DIAN free invoicer portal
  * and validates the record the operator brings back. Pure; no I/O.
  *
- * Sources: docs/fiscal/dian-facturador-gratuito.md (F1 guide v2 07/2023, F3 Res. 165/2023).
- * Legal points are [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente].
+ * Sources: docs/fiscal/dian-facturador-gratuito.md (F1 guide v2 07/2023, F3 Res. 165/2023,
+ * F5 Anexo Técnico 1.9 pp. 1–34). Legal points are [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente].
  */
 import {
   FiscalProviderError,
   type EmissionRecord,
   type FiscalDocumentProvider,
   type NumberingRange,
+  type PaperReference,
   type PreInvoice,
   type PreInvoiceInput,
   type PreInvoiceLineTotals,
+  type ReferencedDocument,
 } from "./provider.ts";
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -58,8 +60,27 @@ function assertLine(line: PreInvoiceInput["lines"][number], index: number): void
   }
 }
 
+function assertReferencedDocument(ref: ReferencedDocument): void {
+  if (!PREFIX.test(ref.prefix)) throw new FiscalProviderError("referenced prefix is invalid");
+  if (!CONSECUTIVE.test(ref.consecutive)) throw new FiscalProviderError("referenced consecutive is invalid");
+  if (!HEX_96.test(ref.cufe)) throw new FiscalProviderError("referenced cufe must be 96 lowercase hex");
+  assertCalendarDate(ref.issuedOn, "referenced issuedOn");
+}
+
 /** Builds the pre-invoice and the field checklist the operator follows in the portal. */
 export function buildPreInvoice(input: PreInvoiceInput): PreInvoice {
+  if (input.documentType !== "factura" && input.documentType !== "nota_credito" && input.documentType !== "nota_debito") {
+    throw new FiscalProviderError("documentType must be factura, nota_credito or nota_debito");
+  }
+  if (input.documentType === "factura" && input.referencedDocument !== null) {
+    throw new FiscalProviderError("an invoice has no referenced document");
+  }
+  if (input.documentType !== "factura") {
+    if (input.referencedDocument === null) {
+      throw new FiscalProviderError("a credit or debit note must reference the original document");
+    }
+    assertReferencedDocument(input.referencedDocument);
+  }
   if (!NIT.test(input.issuerNit)) throw new FiscalProviderError("issuerNit must be 6 to 12 digits");
   if (input.issuerName.trim().length === 0) throw new FiscalProviderError("issuerName is required");
   if (input.customerDocType.trim().length === 0) {
@@ -93,8 +114,17 @@ export function buildPreInvoice(input: PreInvoiceInput): PreInvoice {
     };
   });
 
+  const docName =
+    input.documentType === "factura"
+      ? "factura de venta"
+      : input.documentType === "nota_credito"
+        ? "nota crédito"
+        : "nota débito";
+  const fiscalCodeName = input.documentType === "factura" ? "CUFE" : "CUDE";
+
   return {
     provider: "manual-dian",
+    documentType: input.documentType,
     issuerNit: input.issuerNit,
     issuerName: input.issuerName,
     customerDocType: input.customerDocType,
@@ -103,22 +133,33 @@ export function buildPreInvoice(input: PreInvoiceInput): PreInvoice {
     currency: input.currency,
     issueDate: input.issueDate,
     paymentMeans: input.paymentMeans,
+    referencedDocument: input.referencedDocument,
     lines,
     subtotalMinor,
     taxMinor,
     totalMinor: subtotalMinor + taxMinor,
     portalChecklist: [
       "Iniciar sesión con el certificado .PFX del NIT emisor (RUT, código de actividad en casilla 46)",
+      `Elegir el tipo de documento: ${docName}`,
+      ...(input.referencedDocument
+        ? [`Referenciar el documento original: prefijo ${input.referencedDocument.prefix}, número ${input.referencedDocument.consecutive}`]
+        : []),
       "Crear o seleccionar el cliente con tipo y número de documento",
       "Agregar cada línea con descripción, cantidad, unidad, precio e IVA indicados",
       "Verificar total, IVA y medio de pago antes de la vista previa",
       "Firmar y guardar; descargar el XML y la representación gráfica (PDF)",
-      "Registrar en GestiaPH el prefijo, el consecutivo, el CUFE y el hash del XML y del PDF",
+      `Registrar en GestiaPH el prefijo, el consecutivo, el ${fiscalCodeName} y el hash del XML y del PDF`,
     ],
   };
 }
 
-/** Validates the record format only (no range). Used on its own and by {@link registerEmission}. */
+function assertPaperReference(ref: PaperReference): void {
+  if (!PREFIX.test(ref.prefix)) throw new FiscalProviderError("contingency paper prefix is invalid");
+  if (!CONSECUTIVE.test(ref.consecutive)) throw new FiscalProviderError("contingency paper consecutive is invalid");
+  assertCalendarDate(ref.issuedOn, "contingency paper issuedOn");
+}
+
+/** Validates the record format only (no range). Used on its own and by {@link manualDianProvider}. */
 export function validateEmissionRecord(record: EmissionRecord): EmissionRecord {
   if (!PREFIX.test(record.prefix)) {
     throw new FiscalProviderError("prefix must be 1 to 4 uppercase alphanumeric characters");
@@ -134,6 +175,14 @@ export function validateEmissionRecord(record: EmissionRecord): EmissionRecord {
   assertCalendarDate(record.issuedOn, "issuedOn");
   if (record.operatorUserId.trim().length === 0) {
     throw new FiscalProviderError("operatorUserId is required");
+  }
+  if (record.contingency) {
+    if (record.contingencyReference === null) {
+      throw new FiscalProviderError("a contingency invoice must reference its paper invoice (type 03, FAI02/FAI05)");
+    }
+    assertPaperReference(record.contingencyReference);
+  } else if (record.contingencyReference !== null) {
+    throw new FiscalProviderError("contingencyReference is only allowed on contingency invoices");
   }
   return record;
 }
@@ -170,12 +219,13 @@ export const manualDianProvider: FiscalDocumentProvider = {
 };
 
 /**
- * Production emission stays behind a flag (M13 RN-6). With the flag off a pre-invoice
- * may be prepared, but nothing is marked as billed.
+ * Production emission stays behind two locks: the fiscal flag (M13 RN-6) and the
+ * issuer's habilitation (habilitacion.ts). Without both, nothing is marked as billed.
  */
 export function canMarkBilled(input: {
   fiscalFlagOn: boolean;
+  habilitated: boolean;
   record: EmissionRecord | null;
 }): boolean {
-  return input.fiscalFlagOn && input.record !== null;
+  return input.fiscalFlagOn && input.habilitated && input.record !== null;
 }

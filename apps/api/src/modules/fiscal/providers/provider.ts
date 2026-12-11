@@ -4,18 +4,21 @@
  * Decision (CEO, 2026-12-11, revogável): electronic invoices are issued through
  * the DIAN free invoicer (manual web portal, no API). The `manual-dian`
  * provider prepares a pre-invoice with every field the portal asks for; an
- * operator records back the prefix, consecutive, CUFE and file hashes. A charge
- * is billed only after that record. A provider with an API can replace it later
- * through this same port.
+ * operator records back the prefix, consecutive, fiscal code (CUFE, or CUDE for
+ * notes) and file hashes. A charge is billed only after that record and only once
+ * the issuer is habilitado. A provider with an API can replace it later through
+ * this same port.
  *
- * The provider is chosen per issuer (platform, administradora, condominio),
- * never globally. Each issuer has its own numbering range and its own queue.
- * Sources: docs/fiscal/dian-facturador-gratuito.md.
+ * Provider is chosen per issuer (platform, administradora, condominio), never
+ * globally. Sources: docs/fiscal/dian-facturador-gratuito.md.
  */
 
 export type FiscalProviderKind = "manual-dian";
 
 export type IssuerScope = "platform" | "administradora" | "condominio";
+
+/** Res. 165/2023 documents handled by the manual flow: invoice and its two notes. */
+export type FiscalDocumentType = "factura" | "nota_credito" | "nota_debito";
 
 export class FiscalProviderError extends Error {
   constructor(message: string) {
@@ -35,7 +38,24 @@ export interface PreInvoiceLine {
   taxRateBps: number;
 }
 
+/** The document a credit or debit note refers to (portal: number, prefix and CUFE of the original). */
+export interface ReferencedDocument {
+  prefix: string;
+  consecutive: string;
+  /** Fiscal code of the referenced document: 96 lowercase hex. Size [não verificado: Anexo Técnico 1.9 §11.2 não lido]. */
+  cufe: string;
+  issuedOn: string;
+}
+
+/** Paper (talonario) invoice referenced by a contingency invoice (Anexo 1.9 FAI02, FAI05). */
+export interface PaperReference {
+  prefix: string;
+  consecutive: string;
+  issuedOn: string;
+}
+
 export interface PreInvoiceInput {
+  documentType: FiscalDocumentType;
   issuerNit: string;
   issuerName: string;
   customerDocType: string;
@@ -45,6 +65,8 @@ export interface PreInvoiceInput {
   issueDate: string;
   /** Payment means text the portal asks for. Not listed field-by-field in the guide: [pendente: Anexo Técnico 1.9]. */
   paymentMeans: string;
+  /** Required for notes, null for invoices. */
+  referencedDocument: ReferencedDocument | null;
   lines: readonly PreInvoiceLine[];
 }
 
@@ -60,6 +82,7 @@ export interface PreInvoiceLineTotals {
 
 export interface PreInvoice {
   provider: FiscalProviderKind;
+  documentType: FiscalDocumentType;
   issuerNit: string;
   issuerName: string;
   customerDocType: string;
@@ -68,6 +91,7 @@ export interface PreInvoice {
   currency: string;
   issueDate: string;
   paymentMeans: string;
+  referencedDocument: ReferencedDocument | null;
   lines: readonly PreInvoiceLineTotals[];
   subtotalMinor: bigint;
   taxMinor: bigint;
@@ -100,24 +124,26 @@ export interface FiscalIssuerConfig {
   providerKind: FiscalProviderKind;
   numberingRange: NumberingRange;
   documentLimitPerPeriod: number | null;
-  /** Transmission window after a DIAN-side contingency, in hours. Res. 165/2023 art. 3 and 10 (text read); art. 37 pending. */
+  /** Transmission window after a DIAN-side contingency, in hours. ET art. 616-1 as quoted in Res. 165/2023 considerandos; art. 37 not read. */
   contingencyDeadlineHours: number;
 }
 
-/** Recorded by the operator after the DIAN portal issued the invoice. */
+/** Recorded by the operator after the DIAN portal issued the document. */
 export interface EmissionRecord {
   /** Numbering prefix shown by the portal (up to 4 alphanumeric characters). */
   prefix: string;
   /** Consecutive number shown by the portal, digits only. */
   consecutive: string;
-  /** Unique fiscal code: 96 lowercase hexadecimal characters. Size [não verificado: confirmar no Anexo Técnico 1.9]. */
+  /** Fiscal code: CUFE for invoices, CUDE for notes. 96 lowercase hex; size [não verificado: Anexo Técnico 1.9 §11.2/§11.4 não lido]. */
   cufe: string;
   xmlSha256: string;
   pdfSha256: string;
   issuedOn: string;
   operatorUserId: string;
-  /** True when the invoice was issued on the portal's contingency form. */
+  /** True when the invoice was issued on the portal's contingency form (invoice type 03). */
   contingency: boolean;
+  /** Required when contingency is true: the paper invoice the contingency invoice replaces. */
+  contingencyReference: PaperReference | null;
 }
 
 /** Port: a provider prepares a document and, later, receives its record. */

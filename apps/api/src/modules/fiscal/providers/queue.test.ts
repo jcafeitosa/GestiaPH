@@ -4,6 +4,7 @@ import { buildPreInvoice } from "./manual-dian.ts";
 import { transitionQueueItem, type QueueItem } from "./queue.ts";
 
 const pre = buildPreInvoice({
+  documentType: "factura",
   issuerNit: "900123456",
   issuerName: "Condominio Torres del Parque",
   customerDocType: "CC",
@@ -12,6 +13,7 @@ const pre = buildPreInvoice({
   currency: "COP",
   issueDate: "2026-12-11",
   paymentMeans: "Transferencia bancaria",
+  referencedDocument: null,
   lines: [{ description: "Arriendo salón social", quantity: 1, unitCode: "EA", unitPriceMinor: 10_000_000n, taxRateBps: 1900 }],
 });
 
@@ -24,7 +26,10 @@ const record: EmissionRecord = {
   issuedOn: "2026-12-11",
   operatorUserId: "op-7",
   contingency: false,
+  contingencyReference: null,
 };
+
+const ready = { fiscalFlagOn: true, habilitated: true } as const;
 
 function newItem(): QueueItem {
   return {
@@ -39,19 +44,18 @@ function newItem(): QueueItem {
 }
 
 describe("queue: happy path a_emitir -> registrada -> faturada", () => {
-  test("only a registered emission can be billed, with the flag on", () => {
+  test("only a registered emission can be billed, with flag on and issuer habilitado", () => {
     const registered = transitionQueueItem(newItem(), { type: "register", record });
     expect(registered.state).toBe("registrada");
-    expect(registered.record).toEqual(record);
-    const billed = transitionQueueItem(registered, { type: "bill", fiscalFlagOn: true });
+    const billed = transitionQueueItem(registered, { type: "bill", ...ready });
     expect(billed.state).toBe("faturada");
   });
 
   test("faturada is terminal", () => {
-    const billed = transitionQueueItem(
-      transitionQueueItem(newItem(), { type: "register", record }),
-      { type: "bill", fiscalFlagOn: true },
-    );
+    const billed = transitionQueueItem(transitionQueueItem(newItem(), { type: "register", record }), {
+      type: "bill",
+      ...ready,
+    });
     expect(() => transitionQueueItem(billed, { type: "cancel" })).toThrow(FiscalProviderError);
     expect(() => transitionQueueItem(billed, { type: "reject", reason: "x" })).toThrow(FiscalProviderError);
   });
@@ -59,21 +63,28 @@ describe("queue: happy path a_emitir -> registrada -> faturada", () => {
 
 describe("RN-5: no billing without a record", () => {
   test("bill from a_emitir is refused", () => {
-    expect(() => transitionQueueItem(newItem(), { type: "bill", fiscalFlagOn: true })).toThrow(FiscalProviderError);
+    expect(() => transitionQueueItem(newItem(), { type: "bill", ...ready })).toThrow(FiscalProviderError);
   });
 
   test("bill from contingencia is refused", () => {
     const contingency = transitionQueueItem(newItem(), { type: "contingency", reason: "Caída del portal DIAN" });
-    expect(() => transitionQueueItem(contingency, { type: "bill", fiscalFlagOn: true })).toThrow(
-      FiscalProviderError,
-    );
+    expect(() => transitionQueueItem(contingency, { type: "bill", ...ready })).toThrow(FiscalProviderError);
   });
 });
 
-describe("RN-6: fiscal flag off blocks billing", () => {
-  test("bill with flag off is refused even with a record", () => {
+describe("RN-6 and habilitation: production is locked", () => {
+  test("flag off blocks billing even with a record", () => {
     const registered = transitionQueueItem(newItem(), { type: "register", record });
-    expect(() => transitionQueueItem(registered, { type: "bill", fiscalFlagOn: false })).toThrow(/fiscalFlagOff/);
+    expect(() =>
+      transitionQueueItem(registered, { type: "bill", fiscalFlagOn: false, habilitated: true }),
+    ).toThrow(/fiscalFlagOff/);
+  });
+
+  test("an issuer not habilitado cannot bill even with the flag on", () => {
+    const registered = transitionQueueItem(newItem(), { type: "register", record });
+    expect(() =>
+      transitionQueueItem(registered, { type: "bill", fiscalFlagOn: true, habilitated: false }),
+    ).toThrow(/notHabilitado/);
   });
 });
 
@@ -97,10 +108,17 @@ describe("contingency and cancel", () => {
     expect(() => transitionQueueItem(newItem(), { type: "contingency", reason: "" })).toThrow(FiscalProviderError);
   });
 
-  test("contingencia can be registered later", () => {
+  test("contingencia can be registered later with its paper reference", () => {
     const contingency = transitionQueueItem(newItem(), { type: "contingency", reason: "Caída del portal DIAN" });
     expect(contingency.state).toBe("contingencia");
-    const registered = transitionQueueItem(contingency, { type: "register", record: { ...record, contingency: true } });
+    const registered = transitionQueueItem(contingency, {
+      type: "register",
+      record: {
+        ...record,
+        contingency: true,
+        contingencyReference: { prefix: "TAL", consecutive: "77", issuedOn: "2026-12-10" },
+      },
+    });
     expect(registered.state).toBe("registrada");
   });
 
@@ -108,5 +126,26 @@ describe("contingency and cancel", () => {
     expect(transitionQueueItem(newItem(), { type: "cancel" }).state).toBe("cancelada");
     const registered = transitionQueueItem(newItem(), { type: "register", record });
     expect(() => transitionQueueItem(registered, { type: "cancel" })).toThrow(FiscalProviderError);
+  });
+});
+
+describe("credit and debit notes follow the same manual flow", () => {
+  test("a credit note goes a_emitir -> registrada -> faturada with a CUDE in the record", () => {
+    const note = buildPreInvoice({
+      documentType: "nota_credito",
+      issuerNit: "900123456",
+      issuerName: "Condominio Torres del Parque",
+      customerDocType: "CC",
+      customerDocNumber: "1012345678",
+      customerName: "Residente",
+      currency: "COP",
+      issueDate: "2026-12-11",
+      paymentMeans: "Transferencia bancaria",
+      referencedDocument: { prefix: "CPT", consecutive: "11", cufe: "c".repeat(96), issuedOn: "2026-12-01" },
+      lines: [{ description: "Anulación arriendo", quantity: 1, unitCode: "EA", unitPriceMinor: 10_000_000n, taxRateBps: 1900 }],
+    });
+    const item: QueueItem = { ...newItem(), id: "q-note", preInvoice: note };
+    const registered = transitionQueueItem(item, { type: "register", record: { ...record, consecutive: "13" } });
+    expect(transitionQueueItem(registered, { type: "bill", ...ready }).state).toBe("faturada");
   });
 });

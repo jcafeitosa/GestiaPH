@@ -105,3 +105,23 @@ Não lido nesta rodada: Resolução 119 de 2024 (que altera o calendário da Res
 - P-7: confirmar os arquivos gerados pelo portal (nome, formato, se o PDF é a representação gráfica).
 - P-8: documento soporte para não obrigados (fora de escopo).
 - Todas as pendências são revisão jurídica e precisam de Julio, sem asesor no projeto.
+
+## 5. Atualização 2026-12-11: Anexo Técnico 1.9 e contingência
+
+Fontes novas lidas:
+
+| # | Fonte | Link | Resultado |
+|---|---|---|---|
+| F5 | Anexo Técnico de Factura Electrónica de Venta, versão 1.9 (DIAN) | https://www.dian.gov.co/impuestos/factura-electronica/Documents/Anexo-Tecnico-Factura-Electronica-de-Venta-vr-1-9.pdf | Lido até a p. 34 de 753. Seções 11 (CUFE/CUDE) e 12 (contingência) não estão no texto acessível. |
+| F6 | Estatuto Tributario art. 616-1, citado nos considerandos da Res. 165/2023 | https://normograma.dian.gov.co/dian/compilacion/docs/resolucion_dian_0165_2023.htm | Lido: prazo de 48 h para transmitir quando a validação prévia não é possível por causa atribuível à DIAN. |
+| F7 | Resolución 000042 de 2020 (cópia secundária, Universidad Nacional) | https://gerencia.unal.edu.co/fileadmin/Gestion-Financiera/Facturacion_electronica/DOCUMENTO_FACTURACION_ELECTRONICA-Nov_2022__1_.pdf | Secundária. Confirma que a fecha de expedição da contingência é a da geração. Não traz a fórmula do CUFE. |
+
+Respostas às perguntas:
+
+1. **Formato do CUFE (96 hex, SHA-384): não confirmado.** O Anexo 1.9 remete a fórmula à seção 11.2 (p. 15, "numeral 0"), e a seção não está no texto lido. A única menção a SHA-384 é a definição do CUDE para ApplicationResponse (§5.2.2). O tamanho de 96 hex é a saída esperada de SHA-384 em hexadecimal, mas isso é inferência, não fonte. Continua `[não verificado]`.
+2. **CUDE das notas: não confirmado.** O Anexo 1.9 cita o CUDE para notas (campos FBH04 e FBI04), mas a fórmula está na seção 11.4, não lida. Continua `[não verificado]`.
+3. **Contingência:** a factura de contingência é tipo `03` e exige o grupo de referência à factura de talonário (FAI01). Referencia o número (FAI02) e a data de geração da factura de talonário (FAI05). Isso muda o desenho: o registro de contingência precisa do talonário. Implementado em `contingencyReference`. O prazo de 48 h vem do ET art. 616-1 (F6). O art. 37 da Res. 165 só aparece como remissão; o texto não é reproduzido. Continua `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
+4. **Notas crédito e débito:** mesmo fluxo manual, com referência obrigatória à factura de origem. Implementado em `manual-dian` com `documentType`.
+5. **Habilitação por emissor:** implementado em `habilitacion.ts`. Produção só com portal em `Aceptado` ou `Habilitado`, RUT, Solução Gratuita e conjunto de testes completo (F1 p. 34 e p. 2). A flag de produção fica travada até lá.
+
+Pendências que continuam abertas: fórmula e tamanho do CUFE (§11.2), fórmula do CUDE (§11.4), campos obrigatórios completos (§§5–10 do anexo, após a p. 34), e art. 37 / Anexo §12 (contingência detalhada).

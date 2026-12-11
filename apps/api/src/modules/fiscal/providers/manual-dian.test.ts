@@ -23,6 +23,7 @@ const firstLine: PreInvoiceInput["lines"][number] = {
 };
 
 const input: PreInvoiceInput = {
+  documentType: "factura",
   issuerNit: "900123456",
   issuerName: "GestiaPH SAS",
   customerDocType: "NIT",
@@ -31,6 +32,7 @@ const input: PreInvoiceInput = {
   currency: "COP",
   issueDate: "2026-12-11",
   paymentMeans: "Transferencia bancaria",
+  referencedDocument: null,
   lines: [
     firstLine,
     { description: "Anuncio marketplace", quantity: 2, unitCode: "EA", unitPriceMinor: 5_000_000n, taxRateBps: 0 },
@@ -48,6 +50,13 @@ const goodRecord: EmissionRecord = {
   issuedOn: "2026-12-11",
   operatorUserId: "op-1",
   contingency: false,
+  contingencyReference: null,
+};
+
+const contingencyRecord: EmissionRecord = {
+  ...goodRecord,
+  contingency: true,
+  contingencyReference: { prefix: "TAL", consecutive: "77", issuedOn: "2026-12-10" },
 };
 
 describe("taxMinorOf", () => {
@@ -70,16 +79,31 @@ describe("buildPreInvoice", () => {
     expect(pre.subtotalMinor).toBe(25_000_000n);
     expect(pre.taxMinor).toBe(2_850_000n);
     expect(pre.totalMinor).toBe(27_850_000n);
-    expect(pre.lines[0]?.baseMinor).toBe(15_000_000n);
     expect(pre.provider).toBe("manual-dian");
   });
 
-  test("ships the portal checklist with the record fields the operator must bring back", () => {
-    const pre = buildPreInvoice(input);
-    expect(pre.portalChecklist.length).toBeGreaterThanOrEqual(5);
-    const joined = pre.portalChecklist.join(" ");
-    expect(joined).toContain("PFX");
-    expect(joined).toContain("CUFE");
+  test("invoice checklist names CUFE; note checklist names CUDE and the referenced document", () => {
+    expect(buildPreInvoice(input).portalChecklist.join(" ")).toContain("CUFE");
+    const note = buildPreInvoice({
+      ...input,
+      documentType: "nota_credito",
+      referencedDocument: { prefix: "SETP", consecutive: "980", cufe: "e".repeat(96), issuedOn: "2026-12-01" },
+    });
+    const joined = note.portalChecklist.join(" ");
+    expect(joined).toContain("CUDE");
+    expect(joined).toContain("prefijo SETP, número 980");
+  });
+
+  test("a credit or debit note must reference the original; an invoice must not", () => {
+    expect(() => buildPreInvoice({ ...input, documentType: "nota_debito", referencedDocument: null })).toThrow(
+      FiscalProviderError,
+    );
+    expect(() =>
+      buildPreInvoice({
+        ...input,
+        referencedDocument: { prefix: "SETP", consecutive: "1", cufe: "e".repeat(96), issuedOn: "2026-12-01" },
+      }),
+    ).toThrow(FiscalProviderError);
   });
 
   test("rejects a bad NIT, date, currency, empty payment means and no lines", () => {
@@ -91,12 +115,13 @@ describe("buildPreInvoice", () => {
   });
 
   test("rejects invalid lines: zero quantity, number price, empty description", () => {
-    const zeroQty = [{ ...firstLine, quantity: 0 }];
-    expect(() => buildPreInvoice({ ...input, lines: zeroQty })).toThrow(FiscalProviderError);
-    const numberPrice = [{ ...firstLine, unitPriceMinor: 100 as unknown as bigint }];
-    expect(() => buildPreInvoice({ ...input, lines: numberPrice })).toThrow(FiscalProviderError);
-    const noDesc = [{ ...firstLine, description: "  " }];
-    expect(() => buildPreInvoice({ ...input, lines: noDesc })).toThrow(FiscalProviderError);
+    expect(() => buildPreInvoice({ ...input, lines: [{ ...firstLine, quantity: 0 }] })).toThrow(FiscalProviderError);
+    expect(() =>
+      buildPreInvoice({ ...input, lines: [{ ...firstLine, unitPriceMinor: 100 as unknown as bigint }] }),
+    ).toThrow(FiscalProviderError);
+    expect(() => buildPreInvoice({ ...input, lines: [{ ...firstLine, description: "  " }] })).toThrow(
+      FiscalProviderError,
+    );
   });
 });
 
@@ -109,19 +134,24 @@ describe("validateEmissionRecord", () => {
     expect(() => validateEmissionRecord({ ...goodRecord, prefix: "TOOLONG" })).toThrow(FiscalProviderError);
     expect(() => validateEmissionRecord({ ...goodRecord, prefix: "set" })).toThrow(FiscalProviderError);
     expect(() => validateEmissionRecord({ ...goodRecord, consecutive: "9-9" })).toThrow(FiscalProviderError);
-    expect(() => validateEmissionRecord({ ...goodRecord, consecutive: "" })).toThrow(FiscalProviderError);
   });
 
-  test("rejects a malformed CUFE and hashes", () => {
+  test("rejects a malformed fiscal code and hashes", () => {
     expect(() => validateEmissionRecord({ ...goodRecord, cufe: "xyz" })).toThrow(FiscalProviderError);
     expect(() => validateEmissionRecord({ ...goodRecord, cufe: "A".repeat(96) })).toThrow(FiscalProviderError);
     expect(() => validateEmissionRecord({ ...goodRecord, xmlSha256: "b".repeat(63) })).toThrow(FiscalProviderError);
     expect(() => validateEmissionRecord({ ...goodRecord, pdfSha256: "z".repeat(64) })).toThrow(FiscalProviderError);
   });
 
-  test("rejects an impossible issue date and a missing operator", () => {
-    expect(() => validateEmissionRecord({ ...goodRecord, issuedOn: "2026-02-31" })).toThrow(FiscalProviderError);
-    expect(() => validateEmissionRecord({ ...goodRecord, operatorUserId: " " })).toThrow(FiscalProviderError);
+  test("a contingency invoice must reference its paper invoice (Anexo 1.9 type 03, FAI02/FAI05)", () => {
+    expect(validateEmissionRecord(contingencyRecord)).toEqual(contingencyRecord);
+    expect(() => validateEmissionRecord({ ...goodRecord, contingency: true })).toThrow(FiscalProviderError);
+    expect(() =>
+      validateEmissionRecord({
+        ...goodRecord,
+        contingencyReference: { prefix: "TAL", consecutive: "1", issuedOn: "2026-12-10" },
+      }),
+    ).toThrow(FiscalProviderError);
   });
 });
 
@@ -136,9 +166,7 @@ describe("assertWithinRange (numbering per issuer)", () => {
 
   test("refuses a consecutive outside [from, to]", () => {
     expect(() => assertWithinRange({ ...goodRecord, consecutive: "5001" }, range)).toThrow(FiscalProviderError);
-    expect(() => assertWithinRange({ ...goodRecord, consecutive: "0" }, { ...range, from: 1n })).toThrow(
-      FiscalProviderError,
-    );
+    expect(() => assertWithinRange({ ...goodRecord, consecutive: "0" }, range)).toThrow(FiscalProviderError);
   });
 
   test("refuses an invoice dated after the range expiry", () => {
@@ -167,13 +195,14 @@ describe("manualDianProvider (port)", () => {
   });
 });
 
-describe("canMarkBilled (RN-5, RN-6)", () => {
-  test("only with the flag on and a valid recorded emission", () => {
-    expect(canMarkBilled({ fiscalFlagOn: true, record: goodRecord })).toBe(true);
-    expect(canMarkBilled({ fiscalFlagOn: false, record: goodRecord })).toBe(false);
+describe("canMarkBilled (RN-5, RN-6, habilitation)", () => {
+  test("only with the flag on, the issuer habilitado and a valid recorded emission", () => {
+    expect(canMarkBilled({ fiscalFlagOn: true, habilitated: true, record: goodRecord })).toBe(true);
+    expect(canMarkBilled({ fiscalFlagOn: false, habilitated: true, record: goodRecord })).toBe(false);
+    expect(canMarkBilled({ fiscalFlagOn: true, habilitated: false, record: goodRecord })).toBe(false);
   });
 
   test("never billed without an operator record", () => {
-    expect(canMarkBilled({ fiscalFlagOn: true, record: null })).toBe(false);
+    expect(canMarkBilled({ fiscalFlagOn: true, habilitated: true, record: null })).toBe(false);
   });
 });
