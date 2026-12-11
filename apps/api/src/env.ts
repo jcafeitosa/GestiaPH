@@ -3,7 +3,8 @@
 // NODE_ENV (unset: derived from APP_ENV; "test" only under bun test, which sets it) -> auth, db/client, db/seed, integrations/agents/well-known
 // GESTIAPH_E0_DEV_AUTH (off; 1 refused unless dev/test) -> app, tenant/auth-dev
 // WEB_ORIGIN (http://localhost:5173 in dev/test; required by assertServerEnv) -> app, auth
-// DATABASE_URL (required) -> db/client, db/migrate, drizzle.config.ts
+// DATABASE_URL (required; the gestiaph_api login, P0 G-TENANT) -> db/client
+// MIGRATE_DATABASE_URL (required by migrate and drizzle-kit; the table owner, never read by the API) -> db/migrate, drizzle.config.ts
 // TEST_DATABASE_URL (empty; read only under bun test) -> db/client, test suites
 // BETTER_AUTH_URL (required by assertServerEnv) -> auth, integrations/agents/mcp-transport
 // BETTER_AUTH_SECRET (required by assertServerEnv) -> auth
@@ -25,7 +26,7 @@
 // - APP_ENV and NODE_ENV must agree. One exception: NODE_ENV=test with APP_ENV=development, because bun test sets
 //   NODE_ENV=test and must not fail under a development .env.
 // - GESTIAPH_E0_DEV_AUTH=1 is refused outside development/test.
-// DB tooling (migrate, seed, drizzle-kit) needs DATABASE_URL and nothing else: no HTTP variable is checked here.
+// DB tooling (migrate, seed, drizzle-kit) needs MIGRATE_DATABASE_URL and nothing else: no HTTP variable is checked here.
 // The HTTP server (src/index.ts) calls assertServerEnv() to require its production variables.
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -67,6 +68,8 @@ export const DEV_NODE_ENVS: Record<string, true> = { development: true, test: tr
 const IS_DEV = DEV_NODE_ENVS[NODE_ENV] === true;
 const DEV_AUTH = process.env.GESTIAPH_E0_DEV_AUTH === "1";
 const WEB_ORIGIN = optional("WEB_ORIGIN") ?? (IS_DEV ? "http://localhost:5173" : "");
+/** Origin of the public marketing site. Only the public pilot-lead form may call the API from it (no credentials). Empty = no cross-origin access. */
+const MARKETING_ORIGIN = optional("MARKETING_ORIGIN") ?? (IS_DEV ? "http://localhost:4321" : "");
 
 if (DEV_AUTH && !IS_DEV) {
   throw new Error(`GESTIAPH_E0_DEV_AUTH=1 requires NODE_ENV=development or test (got NODE_ENV=${NODE_ENV})`);
@@ -83,7 +86,7 @@ const SERVER_REQUIRED = [
 ] as const;
 
 /** Public origins the browser, Better Auth cookies and outbound links depend on (ADR-030). */
-const PUBLIC_ORIGIN_VARS = ["BETTER_AUTH_URL", "WEB_ORIGIN", "PUBLIC_APP_URL", "PUBLIC_SITE_URL", "API_PUBLIC_URL"] as const;
+const PUBLIC_ORIGIN_VARS = ["BETTER_AUTH_URL", "WEB_ORIGIN", "PUBLIC_APP_URL", "PUBLIC_SITE_URL", "API_PUBLIC_URL", "MARKETING_ORIGIN"] as const;
 const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]", "0.0.0.0"]);
 
 /**
@@ -163,6 +166,9 @@ export const env = {
   get DATABASE_URL() {
     return required("DATABASE_URL");
   },
+  get MIGRATE_DATABASE_URL() {
+    return required("MIGRATE_DATABASE_URL");
+  },
   get BETTER_AUTH_URL() {
     return required("BETTER_AUTH_URL");
   },
@@ -235,10 +241,14 @@ export const env = {
   },
   EMAIL_OUTBOX_FILE: process.env.EMAIL_OUTBOX_FILE ?? join(tmpdir(), "gestiaph-email-outbox.jsonl"),
   TEST_DATABASE_URL: process.env.TEST_DATABASE_URL?.trim() ?? "",
+  // Relay list connection (gestiaph_relay, list-only; see migration 0091). Optional: without it the relay cannot list.
+  RELAY_DATABASE_URL: process.env.RELAY_DATABASE_URL?.trim() ?? "",
+  TEST_RELAY_DATABASE_URL: process.env.TEST_RELAY_DATABASE_URL?.trim() ?? "",
   GMAIL_USER: process.env.GMAIL_USER?.trim() ?? "",
   GMAIL_APP_PASSWORD: process.env.GMAIL_APP_PASSWORD?.trim() ?? "",
   EMAIL_FROM: process.env.EMAIL_FROM?.trim() ?? "",
   WEB_ORIGIN,
+  MARKETING_ORIGIN,
   GESTIAPH_E0_DEV_AUTH: DEV_AUTH,
   API_PUBLIC_URL: process.env.API_PUBLIC_URL ?? "",
   NODE_ENV,

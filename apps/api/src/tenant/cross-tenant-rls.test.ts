@@ -420,7 +420,10 @@ describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves te
         tx.execute(sql`select 1 from ${sql.identifier(table)} where coproperty_id = ${B}::uuid limit 1`),
       ).catch((err: Error) => {
         // No SELECT grant at all is also a refusal; a table the app role cannot read is not a leak.
-        if (/permission denied/i.test(err.message)) return [];
+        // Drizzle wraps the driver error: the Postgres message is on err.cause.
+        const cause = (err as Error & { cause?: unknown }).cause;
+        const causeMessage = cause instanceof Error ? cause.message : String(cause ?? "");
+        if (/permission denied/i.test(err.message) || /permission denied/i.test(causeMessage)) return [];
         throw err;
       });
       if (rowCount(found) > 0) leaks.push(table);
