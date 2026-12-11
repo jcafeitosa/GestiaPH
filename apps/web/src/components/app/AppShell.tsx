@@ -39,6 +39,7 @@ import {
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/ui/collapsible";
 import { Skeleton } from "@/ui/skeleton";
 
+const PORTERIA_ENTRY_PATH = "/porteria/entrada";
 
 /** Application frame: navigation sidebar, topbar with breadcrumb and theme, and the routed content. */
 export function AppShell({ children }: { children: ReactNode }) {
