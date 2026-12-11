@@ -110,6 +110,11 @@ services:
       # Identity-document encryption keys (base64, 32 bytes, distinct). The API refuses to boot in production without them.
       PORTERIA_DOC_MASTER_KEY: ${PORTERIA_DOC_MASTER_KEY:-}
       WORKER_DOC_MASTER_KEY: ${WORKER_DOC_MASTER_KEY:-}
+      # M34-1 audit chain. The key stays outside the database (gestion-de-secretos.md). Empty = chain not initialised (API refuses it).
+      AUDIT_CHAIN_HMAC_KEY: ${AUDIT_CHAIN_HMAC_KEY:-}
+      # Checkpoint scheduler: off unless AUDIT_CHECKPOINT_URL is set. Interval in minutes. The WORM destination is not chosen yet.
+      AUDIT_CHECKPOINT_URL: ${AUDIT_CHECKPOINT_URL:-}
+      AUDIT_CHECKPOINT_INTERVAL_MIN: ${AUDIT_CHECKPOINT_INTERVAL_MIN:-15}
       # M43 sealed vendor bids. Without these the API cannot see the master key, even when .env sets it.
       # The dev key is honoured only when APP_ENV is development or test; leave VENDOR_BID_SEAL_ALLOW_DEV_KEY empty in production.
       VENDOR_BID_SEAL_KEY: ${VENDOR_BID_SEAL_KEY:-}
@@ -334,7 +339,47 @@ services:
       retries: 3
     networks: [app]
 
+  # Self-hosted, cookieless web analytics for the public site (Umami, M-analytics). Own Postgres and network.
+  analytics-db:
+    profiles: ["analytics"]
+    image: postgres:19
+    environment:
+      POSTGRES_DB: umami
+      POSTGRES_USER: umami
+      POSTGRES_PASSWORD: ${ANALYTICS_DB_PASSWORD:?set ANALYTICS_DB_PASSWORD}
+    volumes:
+      - analytics-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U umami -d umami"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+    networks: [analytics]
+
+  analytics:
+    profiles: ["analytics"]
+    # Pinned by tag and digest (multi-arch index). Update both together; see the runbook.
+    image: ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0
+    environment:
+      DATABASE_URL: postgresql://umami:${ANALYTICS_DB_PASSWORD:?set ANALYTICS_DB_PASSWORD}@analytics-db:5432/umami
+      APP_SECRET: ${ANALYTICS_APP_SECRET:?set ANALYTICS_APP_SECRET (openssl rand -hex 32)}
+      DISABLE_TELEMETRY: "1"
+    depends_on:
+      analytics-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${ANALYTICS_PORT:-3100}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/heartbeat >/dev/null"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+    networks: [analytics]
+
 volumes:
+  analytics-db-data:
   redis-data:
   seaweedfs-data:
   db-data:
@@ -351,4 +396,6 @@ networks:
       config:
         - subnet: 10.250.240.0/24
   edge:
+    driver: bridge
+  analytics:
     driver: bridge
