@@ -19,6 +19,8 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 (cd "$root/apps/web" && bun run dev -- --host localhost --port 5173 --strictPort) & web_pid=$!
 trap 'kill $api_pid $web_pid 2>/dev/null || true' EXIT
 
-for _ in $(seq 1 60); do curl -sf http://localhost:3000/health >/dev/null && curl -sf http://localhost:5173/entrar >/dev/null && break; sleep 1; done
+for _ in $(seq 1 90); do curl -sf http://localhost:3000/health >/dev/null && curl -sf http://localhost:5173/entrar >/dev/null && break; sleep 1; done
+curl -sf http://localhost:3000/health >/dev/null || { echo "e2e-real: API did not become healthy on :3000" >&2; exit 1; }
+curl -sf http://localhost:5173/entrar >/dev/null || { echo "e2e-real: web did not come up on :5173" >&2; exit 1; }
 psql "$DATABASE_URL" -c "delete from rate_limit" >/dev/null 2>&1 || true
 cd "$root" && bunx playwright test -c playwright.real.config.ts --trace off "$@"
