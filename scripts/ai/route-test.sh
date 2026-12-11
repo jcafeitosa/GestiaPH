@@ -85,7 +85,8 @@ class H(http.server.BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(n))
         with open(sys.argv[2], "a") as f:
             f.write(json.dumps({"path": self.path, "model": body.get("model"),
-                                "auth": bool(self.headers.get("Authorization"))}) + "\n")
+                                "auth": bool(self.headers.get("Authorization")),
+                                "prompt": body["messages"][0]["content"]}) + "\n")
         if "lightning" in str(body.get("model")):
             err = json.dumps({"error": "rate limit (simulado)"}).encode()
             self.send_response(429)
@@ -148,6 +149,7 @@ route_run() {
 code_of() { cat "$work/code"; }
 
 # Plano (ROUTE_PLAN_ONLY): a ordem escolhida. Erro de execução vira ERRO_EXECUCAO.
+# plan() devolve ERRO_EXECUCAO também quando o plano sai vazio sem a saída 75 esperada.
 plan() {  # plan <estado> <ambiente...> -- <papel>
   local state="$1"; shift
   local -a envs=()
@@ -189,6 +191,12 @@ nim-lightning nvidia/nvidia/nemotron-3.5-lightning-30b-a3b
 nim-vl nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b"
 got_map="$(env ROUTE_LIST_MODELS=1 "$route" worker - <<<"teste")"
 check "mapa completo lane->modelo bate com a tabela" "$expected_map" "$got_map"
+check "plano completo critical (Mac)" "codex-sol nim-lightning cli-sol codex-terra" \
+  "$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_CODEX_USED=0.50 -- critical)"
+check "plano completo leader (Mac)" "codex-terra nim-vl cli-terra codex-sol" \
+  "$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_CODEX_USED=0.50 -- leader)"
+check "plano completo review (Mac)" "codex-luna5 nim-vl cli-luna" \
+  "$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_CODEX_USED=0.50 -- review)"
 check "primazia leader primario plano" "codex-terra" "$(first "$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_CODEX_USED=0.50 -- leader)")"
 check "primazia review primario plano" "codex-luna5" "$(first "$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_CODEX_USED=0.50 -- review)")"
 route_run "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" -- worker
@@ -210,6 +218,7 @@ check "mac fallback worker chega a NIM com modelo nvidia real" \
 
 # ---------- 2b. Execução real contra binários falsos (sem quota) ----------
 route_run "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" ROUTE_DRY_RUN=0 -- worker
+check "execucao real worker: saida 0 no sucesso" "0" "$(code_of)"
 check "execucao real worker: resposta da lane primaria (omp, gpt-6-luna)" \
   "resposta-omp-openai-codex/gpt-6-luna" "$(cat "$work/out")"
 check "execucao real worker: comando omp com o modelo certo" "1" \
@@ -232,6 +241,10 @@ check "execucao real nuvem: NIM-VL responde sem omp nem codex" "resposta-nim" "$
 check "execucao real nuvem: modelo NIM-VL real na requisicao" "1" \
   "$(grep -c 'nvidia/nemotron-3.5-super-vl-120b-a12b' "$nim_log" || true)"
 check "execucao real nuvem: requisicao autenticada" "1" "$(grep -c '"auth": true' "$nim_log")"
+check "execucao real nuvem: prompt exato na requisicao NIM" "teste" \
+  "$(python3 -c "import json,sys; print(json.loads(open(sys.argv[1]).readline())['prompt'])" "$nim_log")"
+check "ledger de uso sem prompt nem chave" "0" \
+  "$(grep -c 'teste\|test-only' "$nst/usage.jsonl" | awk '{print $1+0}')"
 check "execucao real nuvem: chave nao aparece na saida nem nos erros" "0" \
   "$(grep -c 'test-only' "$work/out" "$work/err" | awk -F: '{s+=$2} END{print s+0}')"
 
