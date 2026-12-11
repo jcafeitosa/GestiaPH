@@ -10,7 +10,7 @@ import { seedOperationsFixtures } from "../modules/operations/store.ts";
 import { DEV_COPROPERTY_A } from "../tenant/dev-store.ts";
 import { DEV_NODE_ENVS, env } from "../env.ts";
 import { enterOwnerTenantScope } from "../tenant/rls.ts";
-import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../tenant/owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive } from "../tenant/owner-write.ts";
 
 if (DEV_NODE_ENVS[env.NODE_ENV] !== true) {
   throw new Error(`seed.ts solo corre con NODE_ENV=development o test (actual: ${env.NODE_ENV})`);
@@ -41,6 +41,9 @@ await ownerInsertCoproperties([
   { id: CO_A, managementCompanyId: MC_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
   { id: CO_B, managementCompanyId: MC_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
 ]);
+// The management company's scope needs an ACTIVE link to each coproperty (migration 0085); the owner creates it.
+await ownerLinkActive(CO_A, MC_ID);
+await ownerLinkActive(CO_B, MC_ID);
 
 const userA = await ensureUser("dev-a@gestiaph.local", "Dev A");
 const userB = await ensureUser("dev-b@gestiaph.local", "Dev B");
