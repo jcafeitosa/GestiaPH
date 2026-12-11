@@ -2257,7 +2257,7 @@ export const paymentIntents = pgTable(
   ],
 ).enableRLS();
 
-// M69 intranet, slice 2: eventos y agenda de la copropiedad. Migration 0101 (main took 0100 for payment_intents; renumbered to max+1).
+// M69 intranet, slice 2: eventos y agenda de la copropiedad. Migration 0102 (renumbered to max+1 after main took 0100 and #524 claims 0101).
 // Only admin_ph writes events (checked in the API). RSVP is one row per user and event; the API uses the session user only.
 export const intranetEvent = pgTable(
   "intranet_event",
