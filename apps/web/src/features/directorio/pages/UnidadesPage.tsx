@@ -1,12 +1,12 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, Car, House, Ruler, TriangleAlert } from "lucide-react";
 import { useActiveCopropertyId } from "@/auth/active-coproperty";
 import { useActiveMembership } from "@/auth/session";
 import { DataTable, type DataColumn } from "@/components/app/DataTable";
-import { FormField } from "@/components/app/FormField";
-import { KpiCard, KpiGrid } from "@/components/app/Kpi";
 import { PageHeader } from "@/components/app/PageHeader";
+import { FormField } from "@/components/app/FormField";
+import { DashboardGrid, DashboardItem } from "@/components/app/dashboard/DashboardGrid";
+import { StatCard } from "@/components/app/dashboard/StatCard";
 import { StateMessage } from "@/components/app/StateMessage";
 import { SubmitButton } from "@/components/app/SubmitButton";
 import {
@@ -210,22 +210,32 @@ export function UnidadesPage() {
         }
       />
 
-      <KpiGrid>
-        <KpiCard label={t.kpis.total} value={kpiValue(stats?.total)} icon={Building2} />
-        <KpiCard label={t.kpis.apartamentos} value={kpiValue(stats?.apartamentos)} icon={House} />
-        <KpiCard label={t.kpis.parqueaderos} value={kpiValue(stats?.parqueaderos)} icon={Car} />
-        <KpiCard
-          label={t.kpis.area}
-          value={stats ? t.kpis.areaValue.replace("{area}", numberFormat.format(stats.totalArea)) : directorioUnidadesEs.common.dash}
-          icon={Ruler}
-        />
-        <KpiCard
-          label={t.kpis.withoutArea}
-          value={kpiValue(stats?.withoutArea)}
-          hint={t.kpis.withoutAreaHint}
-          icon={TriangleAlert}
-        />
-      </KpiGrid>
+      <DashboardGrid>
+        <DashboardItem span={3}>
+          <StatCard label={t.kpis.total} value={String(kpiValue(stats?.total))} loading={query.isLoading} />
+        </DashboardItem>
+        <DashboardItem span={3}>
+          <StatCard label={t.kpis.apartamentos} value={String(kpiValue(stats?.apartamentos))} loading={query.isLoading} />
+        </DashboardItem>
+        <DashboardItem span={3}>
+          <StatCard label={t.kpis.parqueaderos} value={String(kpiValue(stats?.parqueaderos))} loading={query.isLoading} />
+        </DashboardItem>
+        <DashboardItem span={3}>
+          <StatCard
+            label={t.kpis.area}
+            value={stats ? t.kpis.areaValue.replace("{area}", numberFormat.format(stats.totalArea)) : directorioUnidadesEs.common.dash}
+            loading={query.isLoading}
+          />
+        </DashboardItem>
+        <DashboardItem span={3}>
+          <StatCard
+            label={t.kpis.withoutArea}
+            value={String(kpiValue(stats?.withoutArea))}
+            hint={t.kpis.withoutAreaHint}
+            loading={query.isLoading}
+          />
+        </DashboardItem>
+      </DashboardGrid>
 
       {query.isError ? (
         <StateMessage

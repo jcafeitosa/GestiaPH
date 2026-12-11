@@ -17,7 +17,7 @@ import { FormField } from "@/components/app/FormField.tsx";
 import { ChartCard } from "@/components/app/dashboard/ChartCard.tsx";
 import { bogotaDayKey, bogotaWeekKey, countBy } from "@/components/app/dashboard/aggregate.ts";
 import { ChartAreaInteractive, type DailyPoint } from "@/components/app/dashboard/shadcn/ChartAreaInteractive.tsx";
-import { SectionCard as KpiCard } from "@/components/app/dashboard/shadcn/SectionCards.tsx";
+import { SectionCard as StatCard } from "@/components/app/dashboard/shadcn/SectionCards.tsx";
 import { DashboardGrid, DashboardItem } from "@/components/app/dashboard/DashboardGrid.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
 import { SectionTabs } from "@/components/app/SectionTabs.tsx";
@@ -192,7 +192,7 @@ function PqrsSectionCards() {
   return (
     <>
       {PQRS_STATUSES.map((status) => (
-        <KpiCard
+        <StatCard
           key={status}
           label={PQRS_STAT_LABELS[status]}
           value={statValue(count(status))}
@@ -208,7 +208,7 @@ function SacSectionCard() {
   const escalated = query.data?.items.filter((item) => item.status === "escalated").length;
 
   return (
-    <KpiCard label={kpi.sacEscalated} value={statValue(escalated)} loading={query.isPending} />
+    <StatCard label={kpi.sacEscalated} value={statValue(escalated)} loading={query.isPending} />
   );
 }
 
