@@ -362,8 +362,15 @@
     {
       "idx": 84,
       "version": "7",
-      "when": 1798003400000,
-      "tag": "0084_wifi_event_credential",
+      "when": 1798002200000,
+      "tag": "0084_coproperty_management_link_birth",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1798002300000,
+      "tag": "0085_wifi_event_credential",
       "breakpoints": true
     }
   ]

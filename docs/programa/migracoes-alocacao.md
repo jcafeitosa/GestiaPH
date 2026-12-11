@@ -46,9 +46,11 @@ owner: CTO
 | 0067 | 1798003000000 | M3 visits, visit_events, códigos de uso único, GRANT visitor_log (thread F2) | reservado |
 | 0068 | 1798003100000 | M4 parcel completo e tabelas auxiliares (thread F2) | reservado |
 | 0069 | 1798003200000 | próximo livre | — |
-| 0084 | 1798003400000 | wifi_event_credential (M70, PR #284; 0081-0083 entraram na main) | reservado |
+| 0085 | 1798002300000 | wifi_event_credential (M70, PR #284; 0084 foi tomada pela main por coproperty_management_link) | reservado |
 
 Ordem de merge: 0052 (#189) primeiro, depois 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065, 0066, 0067 e 0068, cada um só depois do anterior estar na `main`. Quem merge primeiro leva o número; as demais rebaseiam e regeneram o snapshot.
+
+A fila é checada pelo job `migration-queue` do CI (`bun run --cwd apps/api db:check-queue`), no PR e no merge queue, contra a base. Ele falha se uma entrada nova do `_journal.json` não ocupar o próximo `idx` consecutivo, se o `when` não crescer acima da base, se o prefixo `NNNN` não bater com o `idx`, se o `.sql` correspondente faltar, ou se uma entrada já existente na base foi alterada ou removida. Se o job falhar, renumere no seu turno da fila, não antes.
 
 ## Primitiva compartilhada: relay do outbox
 
