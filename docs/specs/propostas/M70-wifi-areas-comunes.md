@@ -256,6 +256,13 @@ Pedido de Julio Cezar (2026-12-10, revogável por ele): usar o hotspot para exib
 - **Splash pós-login**: uma tela curta de até 5 segundos, com botão **Continuar** sempre visível. Nunca bloqueia a conexão: a sessão é liberada antes do splash, e o botão só fecha a tela.
 - Nenhuma superfície aparece no SSID de convidado sem o aviso de privacidade da seção 9 já visível.
 
+### 15.1.1 Seleção do banner (D-12, implementada)
+
+- Entradas permitidas para escolher o banner: copropiedad, área, horário e tipo de credencial (`residente`, `convidado`, `evento`). Não há campo de MAC, IP, unidade nem perfil na assinatura da função.
+- Ordem: (1) comunicado vigente do condomínio, com título e texto, sem rótulo de patrocínio; (2) anúncio do M29, só se o consejo não desligou anúncios e o teto de impressões não foi atingido, sempre com o rótulo `Patrocinado` e o anunciante; (3) nada.
+- Endpoint interno `GET /v1/internal/wifi/portal/:coproperty_id/banner`, autenticado como o authorize (x-radius-nas + API key do NAS). Responde sempre 200 com `{ banner: null }` quando não há conteúdo ou quando uma fonte falha, para nunca atrasar nem bloquear o acesso.
+- As fontes (comunicados e M29) entram por interfaces. Enquanto M29 e o módulo de comunicados não existem no código, as fontes padrão devolvem vazio e o banner fica desligado.
+
 ### 15.2 Segmentação
 
 - Chaves permitidas: copropiedad, área (nó de M67), janela de horário e tipo de credencial (`residente` ou `convidado`). Estas chaves não identificam pessoa.
@@ -298,7 +305,8 @@ Pedido de Julio Cezar (2026-12-10, revogável por ele): usar o hotspot para exib
 - [D-5] Segmentação com consentimento individual: **decidido (CEO, 2026-12-10)**: não. Sem segmentação por dado pessoal. Revogável por Julio.
 - [D-6] Percentual da partilha com a copropiedad. Decidido pelo CEO em 2026-12-10, revogável por Julio.
 - [D-7] Quórum de opt-out. Decidido pelo CEO em 2026-12-10, revogável por Julio.
-- [D-8] Anúncios no SSID de convidado: **decidido (CEO, 2026-12-10)**: sem anúncio no SSID de convidado, só no login de residente. Revogável por Julio.
+- [D-8] Anúncios no SSID de convidado: decidido (CEO, 2026-12-10): sem anúncio no SSID de convidado, só no login de residente. **Substituído por D-12** (mesmo dia).
+- [D-12] Banner no portal de visitante: **[DECIDIDO-CEO 2026-12-10, revogável]**. O portal de visitante mostra um banner via M29, sem segmentação por dado pessoal, sem bloquear o acesso e com aviso `Patrocinado`. O comunicado do condomínio tem prioridade sobre o anúncio: havendo comunicado vigente, o slot mostra o comunicado e nenhum anúncio. Valem as demais regras desta seção (opt-out do consejo, teto de impressões, aviso de privacidade visível, falha do serviço cai para tela sem anúncio).
 
 ---
 

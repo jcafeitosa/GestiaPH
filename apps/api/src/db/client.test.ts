@@ -64,7 +64,7 @@ try {
 });
 
 describe("migrate target with NODE_ENV=test", () => {
-  test("connects to DATABASE_URL and never to TEST_DATABASE_URL", async () => {
+  test("connects to MIGRATE_DATABASE_URL and never to TEST_DATABASE_URL or DATABASE_URL", async () => {
     const targetHit = Promise.withResolvers<void>();
     let testHits = 0;
     // Listeners only record connections; nothing answers the Postgres handshake, so the child is killed after it dials.
@@ -93,7 +93,9 @@ describe("migrate target with NODE_ENV=test", () => {
         PATH: process.env.PATH ?? "",
         HOME: process.env.HOME ?? "",
         NODE_ENV: "test",
-        DATABASE_URL: `postgres://gestiaph:x@127.0.0.1:${target.port}/target_db`,
+        MIGRATE_DATABASE_URL: `postgres://gestiaph:x@127.0.0.1:${target.port}/target_db`,
+        // The runtime login must never be used for migrations: it points at a dead port, so any use shows up as a failure.
+        DATABASE_URL: "postgres://gestiaph_api:x@127.0.0.1:1/api_login_db",
         TEST_DATABASE_URL: `postgres://gestiaph:x@127.0.0.1:${testDb.port}/test_db`,
       },
       stdout: "pipe",
