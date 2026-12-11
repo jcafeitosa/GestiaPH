@@ -277,6 +277,7 @@
 - [QA — F7 M53 2026-12-11](revisao/2026-12-11-f7-m53-qa.md)
 - [Política de Tratamiento de Datos Personales (provisória)](legal/politica-tratamiento-datos-personales.md) · [Términos y Condiciones (provisório)](legal/terminos-y-condiciones.md) — textos para /privacidad y /terminos, pendente revisão jurídica
 - [Observabilidade da API (métricas RED, logs de acesso, /metrics)](ops/observabilidade-api.md)
+- [Cadeia de auditoria (M34-1): chave e checkpoints](ops/audit-chain-custodia.md)
 - [Runner self-hosted (Mac) para a CI](ops/runner-self-hosted.md)
 - Pareceres de crítico e QA por PR: [docs/revisao/README.md](revisao/README.md)
 
