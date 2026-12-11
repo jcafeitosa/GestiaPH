@@ -1,5 +1,5 @@
--- M75 Visión 360, núcleo analítico (item 41 da fila do CTO, docs/programa/migracoes-alocacao.md).
--- Número e `when` são confirmados no turno de merge; o journal e o snapshot são regenerados nesse turno.
+-- M75 Visión 360, núcleo analítico (migração 0097, fila sem números reservados; ver docs/programa/migracoes-alocacao.md).
+-- Journal e snapshot gerados por drizzle-kit (meta/0097_snapshot.json).
 -- Decisões: docs/architecture/adr/ADR-035-analytics-vision-360.md e docs/specs/propostas/M75-vision-360-analytics-prediccion.md §4 e §11.
 -- Sem PII: nenhuma coluna guarda nome, documento, placa, MAC, IP, person_id ou unit_id.
 
