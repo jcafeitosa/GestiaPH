@@ -26,6 +26,12 @@ export const routes: FeatureRoute[] = [
     access: "public",
   },
   {
+    path: "/mfa",
+    layout: "split",
+    load: () => import("./pages/MfaPage.tsx"),
+    access: "public",
+  },
+  {
     path: "/invitacion",
     load: () => import("./pages/InvitationPage.tsx"),
     access: "public",
