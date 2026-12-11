@@ -1,3 +1,4 @@
+import { listUnitKinds } from "./modules/catalog/unit-kinds.ts";
 import { Elysia } from "elysia";
 import { cors } from "@elysiajs/cors";
 import { authMacro } from "./auth/session.ts";
@@ -622,6 +623,7 @@ export function createApp() {
     .get("/v1/vendor-bids", ({ request }) => runInRequestTx(() => handleListVendorBids(request)))
     .all("/api/auth/*", ({ request }) => authHandler(request))
     .get("/v1/me", ({ user }) => ({ id: user.id, email: user.email, name: user.name }), { auth: true })
+    .get("/v1/unit-kinds", () => listUnitKinds(), { auth: true })
     .get("/v1/payments/wompi/merchant-config", async () =>
       handleWompiMerchantConfig(wompiConfig),
     )
