@@ -1,9 +1,13 @@
 import type { ComponentType } from "react";
 import type { LucideIcon } from "lucide-react";
 
-// Mirrors the 14 role ids in apps/api/src/auth/roles.ts.
+// Mirrors the role ids in the API contract (COPROPERTY_ROLE_IDS in @gestiaph/contracts/session).
 export type Role =
   | "platform_operator"
+  | "platform_support"
+  | "platform_finance"
+  | "platform_compliance"
+  | "platform_sales"
   | "director"
   | "admin_ph"
   | "accountant"
