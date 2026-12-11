@@ -49,12 +49,16 @@ import {
   handleChangePqrsStatus,
   handleCreatePqrs,
   handleGetPqrs,
+  handleApproveReservation,
+  handleCancelReservation,
   handleCreateReservation,
+  handleRejectReservation,
   handleCreateSecurityIncident,
   handleListCommonAreas,
   handleListObligations,
   handleListParcels,
   handleListPqrs,
+  handleListMyReservations,
   handleListReservations,
   handleListSacTickets,
   handleListSecurityIncidents,
@@ -166,6 +170,7 @@ import {
 } from "./modules/wifi/handlers.ts";
 import { handlePortalBanner } from "./modules/wifi/portal-handlers.ts";
 import { handleRadiusAuthorize } from "./modules/wifi/radius-handlers.ts";
+import { handleClaimEdgePairing, handleEdgeAnnounce, handleEdgeAnnounceStatus } from "./edge/pairing-handlers.ts";
 import { handleCreateNasDevice, handleRotateNasApiKey, handleRotateRadiusSecret } from "./modules/wifi/nas-handlers.ts";
 
 const wompiConfig = getWompiConfig();
@@ -206,6 +211,7 @@ const ROUTE_LIST = {
     parcels: "GET /v1/parcels/pending",
     commonAreas: "GET /v1/common-areas",
     reservations: "GET|POST /v1/reservations",
+    reservationsMine: "GET /v1/reservations/mine",
     workforceTasks: "GET /v1/workforce/tasks",
     workforceTaskPatch: "PATCH /v1/workforce/tasks/:id",
     securityIncidents: "GET|POST /v1/security/incidents",
@@ -393,8 +399,20 @@ export function createApp() {
     .get("/v1/reservations", async ({ request }) =>
       handleListReservations(request),
     )
+    .get("/v1/reservations/mine", async ({ request }) =>
+      handleListMyReservations(request),
+    )
     .post("/v1/reservations", async ({ request }) =>
       handleCreateReservation(request),
+    )
+    .post("/v1/reservations/:id/approve", async ({ request, params }) =>
+      handleApproveReservation(request, params.id),
+    )
+    .post("/v1/reservations/:id/reject", async ({ request, params }) =>
+      handleRejectReservation(request, params.id),
+    )
+    .post("/v1/reservations/:id/cancel", async ({ request, params }) =>
+      handleCancelReservation(request, params.id),
     )
     .get("/v1/workforce/tasks", async ({ request }) =>
       handleListWorkTasks(request),
@@ -428,6 +446,12 @@ export function createApp() {
     )
     .post("/v1/internal/radius/:coproperty_id/authorize", async ({ request, params }) =>
       runInRequestTx(() => handleRadiusAuthorize(request, params.coproperty_id)),
+    )
+    // Edge appliance pairing (ADR-031, M71 P2): announce and status are public by design, claim needs a tenant role.
+    .post("/v1/edge/announce", async ({ request }) => runInRequestTx(() => handleEdgeAnnounce(request)))
+    .get("/v1/edge/announce/status", async ({ request }) => runInRequestTx(() => handleEdgeAnnounceStatus(request)))
+    .post("/v1/seguridad/video/pairing/claim", async ({ request }) =>
+      runInRequestTx(() => handleClaimEdgePairing(request)),
     )
     .get("/v1/wifi/event-credentials", async ({ request }) => runInRequestTx(() => handleListEventCredentials(request)))
     .post("/v1/wifi/event-credentials/:id/regenerate", async ({ request, params }) =>
