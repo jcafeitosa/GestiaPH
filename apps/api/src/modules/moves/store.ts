@@ -207,7 +207,10 @@ export function createMoveRequest(
       .from(moveRequest)
       .where(and(eq(moveRequest.copropertyId, ctx.copropertyId), eq(moveRequest.clientEventId, input.clientEventId)));
     if (previous) {
-      if (!sameRequest(previous, input, plateHash)) return { ok: false, error: "client_event_conflict" } as const;
+      // A key of another user, or a payload that differs, is a conflict. The stored request is not returned to the other user.
+      if (previous.requestedBy !== ctx.userId || !sameRequest(previous, input, plateHash)) {
+        return { ok: false, error: "client_event_conflict" } as const;
+      }
       return { ok: true, value: { record: toRequestRecord(previous), replayed: true } } as const;
     }
 

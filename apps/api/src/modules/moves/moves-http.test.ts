@@ -213,6 +213,43 @@ describe.skipIf(!DB_TESTS)("M18 HTTP with Postgres", () => {
     expect(await again.json()).toMatchObject({ move_request: { id: created.move_request.id }, replayed: true });
   });
 
+  test("a replay of the same clientEventId with a different body answers 409 client_event_conflict and creates nothing", async () => {
+    const payload = body({ ...window("2027-01-20") });
+    const first = await call("POST", "/v1/move-requests", DEV_USER_ZETA, payload);
+    expect(first.status).toBe(201);
+    createdRequests.push(((await first.json()) as { move_request: { id: string } }).move_request.id);
+
+    const changed = await call("POST", "/v1/move-requests", DEV_USER_ZETA, { ...payload, companyName: "Otra empresa" });
+    expect(changed.status).toBe(409);
+    expect(await changed.json()).toMatchObject({ error: "client_event_conflict" });
+  });
+
+  test("the daily quota (RN-1) refuses a second request on the same local day with 409 quota_exceeded", async () => {
+    await setPolicy({ maxMovesPerDay: 1 });
+    const one = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window("2027-01-21") }));
+    expect(one.status).toBe(201);
+    createdRequests.push(((await one.json()) as { move_request: { id: string } }).move_request.id);
+
+    const two = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window("2027-01-21", "09:00", "10:00") }));
+    expect(two.status).toBe(409);
+    expect(await two.json()).toMatchObject({ error: "quota_exceeded" });
+    await setPolicy({});
+  });
+
+  test("the requester cancels their own request (200); a cancelled request cannot be approved", async () => {
+    const created = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window("2027-01-22") }));
+    const id = ((await created.json()) as { move_request: { id: string } }).move_request.id;
+    createdRequests.push(id);
+
+    const cancelled = await call("POST", `/v1/move-requests/${id}/cancel`, DEV_USER_ZETA);
+    expect(cancelled.status).toBe(200);
+    expect(await cancelled.json()).toMatchObject({ move_request: { status: "cancelled" } });
+
+    const approve = await call("POST", `/v1/move-requests/${id}/approve`, DEV_USER_ALPHA);
+    expect(approve.status).toBe(409);
+    expect(await approve.json()).toMatchObject({ error: "invalid_transition" });
+  });
+
   test("a plate is accepted, hashed and never returned or stored in clear", async () => {
     const res = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window("2027-01-15"), vehiclePlate: "abc-123" }));
     expect(res.status).toBe(201);
