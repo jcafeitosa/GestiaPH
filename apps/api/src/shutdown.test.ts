@@ -79,7 +79,7 @@ describe("createShutdown", () => {
     expect(await createShutdown(deps)("SIGTERM")).toBe(1);
     expect(exits).toEqual([1]);
     expect(events).toEqual(["close"]);
-    expect(logs.some((line) => line.includes("did not drain within 20 ms"))).toBe(true);
+    expect(logs).toContain("shutdown_drain_timeout");
   });
 
   test("a failing stop exits with 1 and the pool is still closed", async () => {
@@ -107,7 +107,30 @@ describe("createShutdown", () => {
 
     expect(await createShutdown(deps)("SIGTERM")).toBe(1);
     expect(exits).toEqual([1]);
-    expect(logs.some((line) => line.includes("closing the database pool failed: connection reset"))).toBe(true);
+    expect(logs).toContain("shutdown_pool_failed");
+  });
+  test("pending pool close is bounded by the same deadline", async () => {
+    const { deps, exits } = fakeDeps({
+      stopServer: async () => {},
+      closePool: () => new Promise<void>(() => {}),
+      timeoutMs: 20,
+    });
+    expect(await createShutdown(deps)("SIGTERM")).toBe(1);
+    expect(exits).toEqual([1]);
+  });
+
+  test("a fatal rejection racing SIGTERM forces the shared shutdown result to 1", async () => {
+    let resolveStop!: () => void;
+    const { deps, exits } = fakeDeps({
+      stopServer: () => new Promise<void>((resolve) => { resolveStop = resolve; }),
+    });
+    const shutdown = createShutdown(deps);
+    const signalRun = shutdown("SIGTERM");
+    const faultRun = shutdown("unhandledRejection", true);
+    await Promise.resolve();
+    resolveStop();
+    expect(await Promise.all([signalRun, faultRun])).toEqual([1, 1]);
+    expect(exits).toEqual([]);
   });
 });
 

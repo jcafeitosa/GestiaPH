@@ -16,6 +16,7 @@ import { enterOwnerTenantScope, type DbTx } from "../../tenant/rls.ts";
 import { recordAccessAudit } from "../../tenant/audit.ts";
 import { assertBidCommitment } from "./vendor-bid-commitment.ts";
 import { BidSealError, loadBidSealKeyring, type BidSealKeyring } from "./vendor-bid-seal.ts";
+import { logWarn } from "../../observability/logger.ts";
 
 /** The audit action written for a stored opening whose values no longer match the commitment (CHECK in migration 0092). */
 export const COMMITMENT_DIVERGENCE_ACTION = "vendor.bid.commitment_divergence";
@@ -78,7 +79,7 @@ export async function verifyOpenedBids(tx: DbTx, copropertyId: string, keyring: 
       details: { bid_id: bidId },
     });
     // The warning carries the bid id only: never the amount, the reference, the commitment or the key.
-    console.warn("vendor_bid_commitment_divergence", { bidId });
+    logWarn("vendor_bid_commitment_divergence", { bidId });
   }
   return { checked: rows.length, divergent };
 }

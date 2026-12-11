@@ -31,6 +31,7 @@ import {
   type PendingOpeningView,
   type Result,
 } from "./vendor-bid-use-cases.ts";
+import { logError } from "../../observability/logger.ts";
 
 /** Header that carries the single-use token on the public routes. */
 export const VENDOR_TOKEN_HEADER = "x-vendor-token";
@@ -70,7 +71,7 @@ function sealKeyringOrFailure(deps: VendorPortalDeps): BidSealKeyring | Response
     return deps.keyring();
   } catch (err) {
     if (!(err instanceof BidSealError)) throw err;
-    console.error("vendor_bid_seal_unavailable", { reason: err.reason });
+    logError("vendor_bid_seal_unavailable", { reason: err.reason });
     return Response.json(
       { error: "vendor_bid_seal_unavailable", message: "El cifrado de propuestas no está configurado. Avisa al administrador." },
       { status: 500 },
@@ -88,7 +89,7 @@ function lazySealKeyring(deps: VendorPortalDeps): () => BidSealKeyring {
     try {
       return deps.keyring();
     } catch (err) {
-      if (err instanceof BidSealError) console.error("vendor_bid_seal_unavailable", { reason: err.reason });
+      if (err instanceof BidSealError) logError("vendor_bid_seal_unavailable", { reason: err.reason });
       throw err;
     }
   };

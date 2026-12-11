@@ -4,12 +4,13 @@ import type { WompiWebhookEnvelope } from "../wompi/webhook.ts";
 import { verifyWompiEventChecksum, wompiEventChecksum } from "../wompi/webhook.ts";
 import { wompiEventStore, type WompiEventStore } from "./wompi-events.ts";
 import { WompiClient } from "../wompi/client.ts";
-import { redactForLog, redactText } from "../observability/redact.ts";
 import { wompiCheckoutIntegritySignature } from "../wompi/integrity.ts";
 import { requireTenantContext } from "../tenant/guard.ts";
 import type { TenantContext } from "../tenant/types.ts";
 import type { TenantScope } from "../tenant/rls.ts";
 import { findPaymentIntent, type PaymentIntentRow } from "./intents.ts";
+import { logError } from "../observability/logger.ts";
+import { requestIdOf } from "../observability/http.ts";
 
 const INVALID_JSON_MESSAGE = "El cuerpo de la solicitud no es JSON válido.";
 
@@ -55,7 +56,7 @@ export async function handleWompiMerchantConfig(
       },
     });
   } catch (err) {
-    console.error("wompi_merchant_failed", redactForLog(err));
+    logError("wompi_merchant_failed", {}, err);
     return json(
       { error: "wompi_merchant_error", message: "No pudimos consultar la pasarela de pagos. Intenta de nuevo más tarde." },
       502,
@@ -193,9 +194,9 @@ export async function handleWompiWebhook(
       payload: envelope as unknown as Record<string, unknown>,
     });
   } catch (error) {
-    // 500 makes Wompi redeliver; the checksum key keeps the retry idempotent.
-    console.error("wompi_event_persist_failed", { event: envelope.event, error: redactText(String(error)) });
-    return json({ error: "persist_failed", message: "No pudimos registrar el evento. Intenta de nuevo más tarde." }, 500);
+    const requestId = requestIdOf(req);
+    logError("wompi_event_persist_failed", { event: envelope.event, request_id: requestId }, error);
+    return json({ error: "persist_failed", message: "No pudimos registrar el evento. Intenta de nuevo más tarde.", request_id: requestId }, 500);
   }
 
   // Events are stored only: mapping to PaymentIntent and the ledger (M8/M9) is not implemented (E3 NO-GO).
