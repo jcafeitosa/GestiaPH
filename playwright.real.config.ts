@@ -16,7 +16,7 @@ export default defineConfig({
   retries: 0,
   reporter: [["list"]],
   outputDir: "test-results-real",
-  use: { baseURL: BASE_URL, trace: "off" },
+  use: { baseURL: BASE_URL, trace: "retain-on-failure" },
   projects: [
     {
       name: "chromium-real",
