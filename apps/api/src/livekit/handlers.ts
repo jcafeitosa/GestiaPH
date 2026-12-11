@@ -11,6 +11,8 @@ import { buildRoomName, grantFor, isRoomKind, type RoomKind } from "./rooms.ts";
 import { mintJoinToken, MAX_TOKEN_TTL_SECONDS } from "./tokens.ts";
 import { walkieChannels } from "../db/schema.ts";
 import { assemblyExists, decideAssemblyAdmission, hasAnyActiveUnitMembership } from "./assembly-access.ts";
+import { decideWalkieAdmission } from "./walkie-channel-rules.ts";
+import { isWalkieChannelMember } from "./walkie-members.ts";
 
 const INVALID_BODY_MESSAGE = "El cuerpo de la solicitud no es válido.";
 const FORBIDDEN_ROLE_MESSAGE = "Tu rol no tiene acceso a esta función. Contacta al administrador del conjunto.";
@@ -141,12 +143,20 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
           .from(walkieChannels)
           .where(eq(walkieChannels.id, resourceId.toLowerCase()))
           .limit(1);
-        if (!channel) {
-          return Response.json(
-            { error: "channel_not_found", message: "El canal no existe en esta copropiedad." },
-            { status: 404 },
-          );
+        // Membership (slice 10): a staff user joins only the channels they belong to; admin_ph joins any.
+        const admission = decideWalkieAdmission({
+          channelExists: channel !== undefined,
+          roles: ctxOrErr.roles,
+          isMember: channel ? await isWalkieChannelMember(tx, channel.id, ctxOrErr.userId) : false,
+        });
+        if (!admission.ok) {
+          const message =
+            admission.error === "channel_not_found"
+              ? "El canal no existe en esta copropiedad."
+              : "No eres miembro de este canal. Pide al administrador que te agregue.";
+          return Response.json({ error: admission.error, message }, { status: admission.status });
         }
+        if (!channel) return Response.json({ error: "channel_not_found" }, { status: 404 });
         roomResourceId = channel.id;
         countryCode = "CO";
       } else {
