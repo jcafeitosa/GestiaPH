@@ -40,6 +40,7 @@ describe("AI event names (ADR-020, event-store regex)", () => {
       "ai.approval.decided.v1",
       "ai.approval.requested.v1",
       "ai.kill_switch.changed.v1",
+      "ai.mandate.changed.v1",
       "ai.run.created.v1",
       "ai.run.state_changed.v1",
       "ai.tool_call.recorded.v1",
@@ -52,8 +53,8 @@ describe("event payloads carry only ids, enums, hashes, counts and codes", () =>
     expect(aiRunCreatedPayloadSchema.safeParse({ run_id: uuid(), agent_id: uuid(), module_code: "pqrs", status: "queued" }).success).toBe(true);
     expect(aiRunStateChangedPayloadSchema.safeParse({ run_id: uuid(), from: "queued", to: "running", reason_code: null }).success).toBe(true);
     expect(aiToolCallRecordedPayloadSchema.safeParse({ run_id: uuid(), tool_call_id: uuid(), seq: 1, tool_id: "pqrs.list_open", risk_class: "read", hash, prev_hash: null }).success).toBe(true);
-    expect(aiApprovalRequestedPayloadSchema.safeParse({ approval_request_id: uuid(), run_id: uuid(), owner_user_id: userId, requested_by_agent_id: uuid(), reason_code: "value_over_limit", due_at: now }).success).toBe(true);
-    expect(aiApprovalDecidedPayloadSchema.safeParse({ approval_request_id: uuid(), run_id: uuid(), decision: "approved", decided_by_user_id: userId }).success).toBe(true);
+    expect(aiApprovalRequestedPayloadSchema.safeParse({ approval_request_id: uuid(), purpose: "tool_call", run_id: uuid(), kill_switch_id: null, owner_user_id: userId, requested_by_agent_id: uuid(), reason_code: "value_over_limit", due_at: now }).success).toBe(true);
+    expect(aiApprovalDecidedPayloadSchema.safeParse({ approval_request_id: uuid(), purpose: "tool_call", run_id: uuid(), kill_switch_id: null, decision: "approved", decided_by_user_id: userId }).success).toBe(true);
     expect(aiKillSwitchChangedPayloadSchema.safeParse({ kill_switch_id: uuid(), scope: "global", target_id: null, state: "active", actor_user_id: userId }).success).toBe(true);
   });
 
@@ -195,20 +196,23 @@ describe("entities", () => {
     const request = {
       id: uuid(),
       coproperty_id: uuid(),
+      purpose: "tool_call",
       ai_run_id: uuid(),
       tool_call_id: uuid(),
       requested_by_agent_id: uuid(),
+      kill_switch_id: null,
       owner_user_id: userId,
       reason_code: "value_over_limit",
       status: "pending",
       due_at: now,
       decided_by_user_id: null,
       decided_at: null,
+      consumed_by_tool_call_id: null,
       created_at: now,
     };
     expect(approvalRequestSchema.safeParse(request).success).toBe(true);
     expect(approvalRequestSchema.safeParse({ ...request, status: "approved" }).success).toBe(false);
-    expect(approvalRequestSchema.safeParse({ ...request, status: "approved", decided_by_user_id: userId, decided_at: now }).success).toBe(true);
+    expect(approvalRequestSchema.safeParse({ ...request, status: "approved", decided_by_user_id: uuid(), decided_at: now }).success).toBe(true);
     expect(approvalRequestSchema.safeParse({ ...request, status: "pending", decided_by_user_id: userId, decided_at: now }).success).toBe(false);
   });
 
