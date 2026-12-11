@@ -15,6 +15,7 @@
 - [Verificação dos 173 achados de severidade alta: verificador e crítico](programa/backlog-verificacao-alta-2026-12-10.tsv)
 - [Pedido de reavaliação do G-TENANT (critério item a item)](programa/pedido-reavaliacao-g-tenant-2026-12-10.md) · [Questionário do CEO — onda 1 (19 perguntas)](programa/questionario-ceo-onda1-2026-12-10.md) · [Cuestionario para el asesor — ola 1 (6 preguntas)](programa/questionario-asesor-onda1-2026-12-10.md) · [Respostas do CEO — onda 1](programa/respostas-ceo-onda1-2026-12-10.md) · [Decisões delegadas — onda 1](programa/decisoes-delegadas-onda1-2026-12-10.md)
 - [Decisões do CEO delegado: 562 decisões com classe, evidência e crítico](programa/decisoes-ceo-2026-12-10.md)
+- [Decisões pendentes decididas em 2026-12-11: as 121 em aberto, provisórias e com quem confirma](programa/decisoes-ceo-2026-12-11-pendentes.md)
 - [Catálogo de módulos M1–M39](programa/catalogo-modulos.md) · [Continuidade programa onda 3](programa/roadmap-programa-continuidade.md)
 - [Análise lacunas governança e serviço](programa/analise-lacunas-areas-governanca.md)
 - [Matriz completitud documentação](programa/matriz-completude-documentacao.md)
