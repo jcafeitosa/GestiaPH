@@ -35,6 +35,7 @@ services:
     networks: [app]
 
   mqtt:
+    profiles: ["realtime"]
     image: eclipse-mosquitto:2
     volumes:
       - ./infra/mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
@@ -57,6 +58,7 @@ services:
   # M70 fatia 1-2: FreeRADIUS multi-tenant (NAS por copropiedad). Imagem fixada na latest estável 3.2.x (Docker Hub).
   # Clientes NAS e a leitura de credenciais chegam na fatia 2; aqui só sobe o daemon com a configuração padrão.
   radius:
+    profiles: ["access"]
     image: freeradius/freeradius-server:3.2.11-alpine
     ports:
       - "127.0.0.1:1812:1812/udp"
@@ -132,6 +134,7 @@ services:
     networks: [app]
 
   redis:
+    profiles: ["realtime"]
     # Shared by livekit-server, egress, ingress and SIP (ADR-028 addendum). Pinned to the tag run on the Mac (OrbStack).
     image: redis:8.12.2
     command: ["redis-server", "--appendonly", "yes"]
@@ -145,6 +148,7 @@ services:
     networks: [app]
 
   seaweedfs:
+    profiles: ["realtime"]
     # S3-compatible recording store for dev (ADR-028 addendum). Apache-2.0. Data encrypted at rest (-s3.encryptVolumeData).
     # Pin verified before merge: [VERIFICAR] tag (Docker Hub lists 4.57_large_disk as the newest seen on 2026-12-10).
     image: chrislusf/seaweedfs:4.57
@@ -159,6 +163,7 @@ services:
     networks: [app]
 
   egress:
+    profiles: ["realtime"]
     # Recording and streaming worker (M65 slice 4). Pinned to the newest stable tag seen on Docker Hub (2026-09 snapshot, v1.14.1); [VERIFICAR] before merge.
     image: livekit/egress:v1.14.1
     depends_on:
@@ -181,6 +186,7 @@ services:
     networks: [app]
 
   livekit:
+    profiles: ["realtime"]
     # Real-time media (ADR-028). Pinned to the newest stable tag seen on Docker Hub (2026-10-26 snapshot); re-verify before bumping.
     image: livekit/livekit-server:v1.14.0
     command: ["--config", "/etc/livekit/livekit.yaml"]
