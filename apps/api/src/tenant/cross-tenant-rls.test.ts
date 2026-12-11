@@ -281,7 +281,7 @@ const SEEDED_TABLES = [
  * empty table, so each entry says why it is not seeded here. An entry needs a non-empty reason.
  */
 const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
-  platform_support_session: "not probed. Its SELECT policy keys on app.user_id (operator), so the owner-side check reads 0 rows and the A→B probe would pass vacuously. Needs a harness hook plus an append-only-aware cleanup (the table has no DELETE).",
+  platform_support_session: "covered by platform-support-session-ab.test.ts: a rollback-only transaction, because the table is append-only and the harness cannot clean up after itself.",
 };
 
 describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves tenant B", () => {
