@@ -31,22 +31,22 @@ describe("validateAnnouncementInput", () => {
 
   test("refuses malformed audiences", () => {
     for (const audience of [null, "conjunto", { kind: "torre", tower: "" }, { kind: "unidad", unitId: "x" }, { kind: "mundo" }]) {
-      expect(validateAnnouncementInput({ ...base, audience })).toEqual({ ok: false, error: "invalidAudience" });
+      expect(validateAnnouncementInput({ ...base, audience })).toEqual({ ok: false, error: "invalid_audience" });
     }
   });
 
   test("title and body limits", () => {
-    expect(validateAnnouncementInput({ ...base, title: "" })).toEqual({ ok: false, error: "invalidTitle" });
-    expect(validateAnnouncementInput({ ...base, title: "a".repeat(161) })).toEqual({ ok: false, error: "invalidTitle" });
+    expect(validateAnnouncementInput({ ...base, title: "" })).toEqual({ ok: false, error: "invalid_title" });
+    expect(validateAnnouncementInput({ ...base, title: "a".repeat(161) })).toEqual({ ok: false, error: "invalid_title" });
     expect(validateAnnouncementInput({ ...base, title: "a".repeat(160) })).toMatchObject({ ok: true });
-    expect(validateAnnouncementInput({ ...base, body: "   " })).toEqual({ ok: false, error: "invalidContent" });
-    expect(validateAnnouncementInput({ ...base, body: "a".repeat(4001) })).toEqual({ ok: false, error: "invalidContent" });
+    expect(validateAnnouncementInput({ ...base, body: "   " })).toEqual({ ok: false, error: "invalid_content" });
+    expect(validateAnnouncementInput({ ...base, body: "a".repeat(4001) })).toEqual({ ok: false, error: "invalid_content" });
   });
 
   test("layer: unknown values are invalid, asamblea and patrocinio are not available in PR 1", () => {
-    expect(validateAnnouncementInput({ ...base, layer: "boletin" })).toEqual({ ok: false, error: "invalidLayer" });
-    expect(validateAnnouncementInput({ ...base, layer: "asamblea" })).toEqual({ ok: false, error: "layerNotAvailable" });
-    expect(validateAnnouncementInput({ ...base, layer: "patrocinio" })).toEqual({ ok: false, error: "layerNotAvailable" });
+    expect(validateAnnouncementInput({ ...base, layer: "boletin" })).toEqual({ ok: false, error: "invalid_layer" });
+    expect(validateAnnouncementInput({ ...base, layer: "asamblea" })).toEqual({ ok: false, error: "layer_not_available" });
+    expect(validateAnnouncementInput({ ...base, layer: "patrocinio" })).toEqual({ ok: false, error: "layer_not_available" });
   });
 
   test("urgente needs no justification", () => {
@@ -54,31 +54,31 @@ describe("validateAnnouncementInput", () => {
   });
 
   test("non-crisis layers refuse crisis fields", () => {
-    expect(validateAnnouncementInput({ ...base, justification: "algo" })).toEqual({ ok: false, error: "justificationNotAllowed" });
+    expect(validateAnnouncementInput({ ...base, justification: "algo" })).toEqual({ ok: false, error: "justification_not_allowed" });
     expect(validateAnnouncementInput({ ...base, crisisCategory: "physical_safety" })).toEqual({
       ok: false,
-      error: "invalidCrisisCategory",
+      error: "invalid_crisis_category",
     });
   });
 
   test("crisis needs a physical_safety category and a justification (RN-6)", () => {
     const crisis = { ...base, layer: "crisis" };
-    expect(validateAnnouncementInput(crisis)).toEqual({ ok: false, error: "crisisCategoryRequired" });
+    expect(validateAnnouncementInput(crisis)).toEqual({ ok: false, error: "crisis_category_required" });
     expect(validateAnnouncementInput({ ...crisis, crisisCategory: "commercial" })).toEqual({
       ok: false,
-      error: "invalidCrisisCategory",
+      error: "invalid_crisis_category",
     });
     expect(validateAnnouncementInput({ ...crisis, crisisCategory: "physical_safety" })).toEqual({
       ok: false,
-      error: "justificationRequired",
+      error: "justification_required",
     });
     expect(validateAnnouncementInput({ ...crisis, crisisCategory: "physical_safety", justification: "   " })).toEqual({
       ok: false,
-      error: "justificationRequired",
+      error: "justification_required",
     });
     expect(validateAnnouncementInput({ ...crisis, crisisCategory: "physical_safety", justification: "a".repeat(501) })).toEqual({
       ok: false,
-      error: "justificationTooLong",
+      error: "justification_too_long",
     });
     expect(validateAnnouncementInput({ ...crisis, crisisCategory: "physical_safety", justification: " Incendio torre 1 " })).toEqual({
       ok: true,
@@ -94,9 +94,9 @@ describe("validateAnnouncementInput", () => {
   });
 
   test("non-object bodies are invalid", () => {
-    expect(validateAnnouncementInput(null)).toEqual({ ok: false, error: "invalidBody" });
-    expect(validateAnnouncementInput([])).toEqual({ ok: false, error: "invalidBody" });
-    expect(validateAnnouncementInput("x")).toEqual({ ok: false, error: "invalidBody" });
+    expect(validateAnnouncementInput(null)).toEqual({ ok: false, error: "invalid_body" });
+    expect(validateAnnouncementInput([])).toEqual({ ok: false, error: "invalid_body" });
+    expect(validateAnnouncementInput("x")).toEqual({ ok: false, error: "invalid_body" });
   });
 });
 
@@ -110,13 +110,13 @@ describe("decideAnnounceRoles", () => {
 
   test("other roles and residents may not publish", () => {
     for (const roles of [[Role.RESIDENTE], [Role.COPROPIETARIO], [Role.PORTERIA], [Role.CONSEJERO], [Role.STAFF]]) {
-      expect(decideAnnounceRoles("informativo", roles)).toEqual({ ok: false, error: "forbiddenRole" });
+      expect(decideAnnounceRoles("informativo", roles)).toEqual({ ok: false, error: "forbidden_role" });
     }
   });
 
   test("crisis is admin only", () => {
     expect(decideAnnounceRoles("crisis", [Role.ADMIN_PH])).toEqual({ ok: true });
-    expect(decideAnnounceRoles("crisis", [Role.PRESIDENTE_CONSEJO])).toEqual({ ok: false, error: "forbiddenRole" });
+    expect(decideAnnounceRoles("crisis", [Role.PRESIDENTE_CONSEJO])).toEqual({ ok: false, error: "forbidden_role" });
   });
 });
 
@@ -128,7 +128,7 @@ describe("parseIdempotencyKey", () => {
 
   test("refuses missing, short, long or non-printable keys", () => {
     for (const raw of [null, "", "short", "a".repeat(129), "abc defgh", "abcdefgé"]) {
-      expect(parseIdempotencyKey(raw)).toEqual({ ok: false, error: "idempotencyKeyRequired" });
+      expect(parseIdempotencyKey(raw)).toEqual({ ok: false, error: "idempotency_key_required" });
     }
   });
 });
@@ -147,7 +147,7 @@ describe("fingerprintAnnouncement and parseListLimit", () => {
     expect(parseListLimit(null)).toEqual({ ok: true, value: 50 });
     expect(parseListLimit("100")).toEqual({ ok: true, value: 100 });
     for (const raw of ["0", "101", "-1", "1.5", "abc"]) {
-      expect(parseListLimit(raw)).toEqual({ ok: false, error: "invalidLimit" });
+      expect(parseListLimit(raw)).toEqual({ ok: false, error: "invalid_limit" });
     }
   });
 });

@@ -12,23 +12,23 @@ import {
 import { createAnnouncement, listAnnouncements } from "./store.ts";
 
 const MESSAGES: Record<string, { status: number; message: string }> = {
-  invalidBody: { status: 400, message: "Cuerpo de la solicitud inválido." },
-  idempotencyKeyRequired: {
+  invalid_body: { status: 400, message: "Cuerpo de la solicitud inválido." },
+  idempotency_key_required: {
     status: 400,
     message: "El encabezado Idempotency-Key es obligatorio (8 a 128 caracteres).",
   },
-  invalidLimit: { status: 400, message: "El límite debe ser un número entre 1 y 100." },
-  invalidTitle: { status: 422, message: "El título es obligatorio y admite hasta 160 caracteres." },
-  invalidContent: { status: 422, message: "El contenido es obligatorio y admite hasta 4000 caracteres." },
-  invalidLayer: { status: 422, message: "Capa de aviso no válida." },
-  layerNotAvailable: { status: 422, message: "Esa capa de aviso todavía no está disponible." },
-  invalidAudience: { status: 422, message: "Destinatario no válido. Usa conjunto, torre o unidad." },
-  crisisCategoryRequired: { status: 422, message: "Un aviso de crisis requiere su categoría." },
-  invalidCrisisCategory: { status: 422, message: "Categoría de crisis no válida. Solo aplica a seguridad física." },
-  justificationRequired: { status: 422, message: "Un aviso de crisis requiere justificación." },
-  justificationTooLong: { status: 422, message: "La justificación admite hasta 500 caracteres." },
-  justificationNotAllowed: { status: 422, message: "La justificación solo aplica a avisos de crisis." },
-  idempotencyKeyReused: {
+  invalid_limit: { status: 400, message: "El límite debe ser un número entre 1 y 100." },
+  invalid_title: { status: 422, message: "El título es obligatorio y admite hasta 160 caracteres." },
+  invalid_content: { status: 422, message: "El contenido es obligatorio y admite hasta 4000 caracteres." },
+  invalid_layer: { status: 422, message: "Capa de aviso no válida." },
+  layer_not_available: { status: 422, message: "Esa capa de aviso todavía no está disponible." },
+  invalid_audience: { status: 422, message: "Destinatario no válido. Usa conjunto, torre o unidad." },
+  crisis_category_required: { status: 422, message: "Un aviso de crisis requiere su categoría." },
+  invalid_crisis_category: { status: 422, message: "Categoría de crisis no válida. Solo aplica a seguridad física." },
+  justification_required: { status: 422, message: "Un aviso de crisis requiere justificación." },
+  justification_too_long: { status: 422, message: "La justificación admite hasta 500 caracteres." },
+  justification_not_allowed: { status: 422, message: "La justificación solo aplica a avisos de crisis." },
+  idempotency_key_reused: {
     status: 409,
     message: "Esa Idempotency-Key ya se usó con otro aviso.",
   },
@@ -43,7 +43,7 @@ async function readJson(request: Request): Promise<unknown | Response> {
   try {
     return await request.json();
   } catch {
-    return fail("invalidBody");
+    return fail("invalid_body");
   }
 }
 

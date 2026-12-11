@@ -90,7 +90,7 @@ describe("M6 PR 1 HTTP: roles outside the spec §3 allow-list get 403 forbidden_
     for (const key of [null, "short", "con espacios aquí"]) {
       const res = await call("POST", "/v1/communications/announcements", DEV_USER_ALPHA, { body: announcementBody(), key });
       expect(res.status).toBe(400);
-      expect(await res.json()).toMatchObject({ error: "idempotencyKeyRequired" });
+      expect(await res.json()).toMatchObject({ error: "idempotency_key_required" });
     }
   });
 
@@ -98,18 +98,18 @@ describe("M6 PR 1 HTTP: roles outside the spec §3 allow-list get 403 forbidden_
     const path = "/v1/communications/announcements";
     const broken = await call("POST", path, DEV_USER_ALPHA, { body: "{oops", key: KEY_A });
     expect(broken.status).toBe(400);
-    expect(await broken.json()).toMatchObject({ error: "invalidBody" });
+    expect(await broken.json()).toMatchObject({ error: "invalid_body" });
 
     const cases: Array<[Record<string, unknown>, string]> = [
-      [announcementBody({ title: "  " }), "invalidTitle"],
-      [announcementBody({ body: "" }), "invalidContent"],
-      [announcementBody({ layer: "boletin" }), "invalidLayer"],
-      [announcementBody({ layer: "patrocinio" }), "layerNotAvailable"],
-      [announcementBody({ layer: "asamblea" }), "layerNotAvailable"],
-      [announcementBody({ audience: { kind: "mundo" } }), "invalidAudience"],
-      [announcementBody({ layer: "crisis", crisisCategory: "physical_safety" }), "justificationRequired"],
-      [announcementBody({ layer: "crisis", justification: "Incendio" }), "crisisCategoryRequired"],
-      [announcementBody({ layer: "crisis", crisisCategory: "commercial", justification: "x" }), "invalidCrisisCategory"],
+      [announcementBody({ title: "  " }), "invalid_title"],
+      [announcementBody({ body: "" }), "invalid_content"],
+      [announcementBody({ layer: "boletin" }), "invalid_layer"],
+      [announcementBody({ layer: "patrocinio" }), "layer_not_available"],
+      [announcementBody({ layer: "asamblea" }), "layer_not_available"],
+      [announcementBody({ audience: { kind: "mundo" } }), "invalid_audience"],
+      [announcementBody({ layer: "crisis", crisisCategory: "physical_safety" }), "justification_required"],
+      [announcementBody({ layer: "crisis", justification: "Incendio" }), "crisis_category_required"],
+      [announcementBody({ layer: "crisis", crisisCategory: "commercial", justification: "x" }), "invalid_crisis_category"],
     ];
     for (const [body, code] of cases) {
       const res = await call("POST", path, DEV_USER_ALPHA, { body, key: KEY_A });
@@ -122,7 +122,7 @@ describe("M6 PR 1 HTTP: roles outside the spec §3 allow-list get 403 forbidden_
     for (const limit of ["0", "101", "x"]) {
       const res = await call("GET", `/v1/communications/announcements?limit=${limit}`, DEV_USER_ZETA);
       expect(res.status).toBe(400);
-      expect(await res.json()).toMatchObject({ error: "invalidLimit" });
+      expect(await res.json()).toMatchObject({ error: "invalid_limit" });
     }
   });
 });
@@ -170,7 +170,7 @@ describe.skipIf(!DB_TESTS)("M6 PR 1 HTTP with Postgres", () => {
     expect((await create({ key, body: announcementBody({ title: "Uno" }) })).status).toBe(201);
     const other = await create({ key, body: announcementBody({ title: "Dos" }) });
     expect(other.status).toBe(409);
-    expect(await other.json()).toMatchObject({ error: "idempotencyKeyReused" });
+    expect(await other.json()).toMatchObject({ error: "idempotency_key_reused" });
   });
 
   test("concurrent duplicate requests with one key yield one row: one 201 and one 200 with the same id", async () => {

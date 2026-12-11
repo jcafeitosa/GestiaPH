@@ -134,7 +134,7 @@ describe.skipIf(!enabled)("M6 PR 1 announcements (Postgres)", () => {
     const other = input({ title: "Distinto" });
     expect(await createAnnouncement(adminA, other, idem(other, key), now)).toEqual({
       ok: false,
-      error: "idempotencyKeyReused",
+      error: "idempotency_key_reused",
     });
     const rows = await withTenantContext(adminA, (tx) =>
       tx.select({ title: announcement.title }).from(announcement).where(eq(announcement.idempotencyKey, key)),

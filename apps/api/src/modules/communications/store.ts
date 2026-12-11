@@ -85,7 +85,7 @@ export function createAnnouncement(
         .where(and(eq(announcement.copropertyId, ctx.copropertyId), eq(announcement.idempotencyKey, idempotency.key)));
       if (!existing) throw new Error("idempotency conflict without a visible row");
       if (existing.requestFingerprint !== idempotency.fingerprint) {
-        return { ok: false, error: "idempotencyKeyReused" } as const;
+        return { ok: false, error: "idempotency_key_reused" } as const;
       }
       return { ok: true, value: { record: toRecord(existing), created: false } } as const;
     }

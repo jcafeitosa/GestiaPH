@@ -46,31 +46,31 @@ export type AnnouncementInput = {
 };
 
 export type ValidationResult<T> = { ok: true; value: T } | { ok: false; error: string };
-export type RoleDecision = { ok: true } | { ok: false; error: "forbiddenRole" };
+export type RoleDecision = { ok: true } | { ok: false; error: "forbidden_role" };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Validates the body of POST /v1/communications/announcements. Returns a normalized value or a stable error code. */
 export function validateAnnouncementInput(body: unknown): ValidationResult<AnnouncementInput> {
-  if (typeof body !== "object" || body === null || Array.isArray(body)) return { ok: false, error: "invalidBody" };
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return { ok: false, error: "invalid_body" };
   const raw = body as Record<string, unknown>;
 
   const title = typeof raw.title === "string" ? raw.title.trim() : "";
-  if (title.length === 0 || title.length > MAX_TITLE_LENGTH) return { ok: false, error: "invalidTitle" };
+  if (title.length === 0 || title.length > MAX_TITLE_LENGTH) return { ok: false, error: "invalid_title" };
 
   const text = typeof raw.body === "string" ? raw.body.trim() : "";
-  if (text.length === 0 || text.length > MAX_BODY_LENGTH) return { ok: false, error: "invalidContent" };
+  if (text.length === 0 || text.length > MAX_BODY_LENGTH) return { ok: false, error: "invalid_content" };
 
   const layer = raw.layer;
-  if (!isAnnouncementLayer(layer)) return { ok: false, error: "invalidLayer" };
-  if (!PR1_LAYERS.includes(layer)) return { ok: false, error: "layerNotAvailable" };
+  if (!isAnnouncementLayer(layer)) return { ok: false, error: "invalid_layer" };
+  if (!PR1_LAYERS.includes(layer)) return { ok: false, error: "layer_not_available" };
 
   const audience = parseAudience(raw.audience);
-  if (!audience) return { ok: false, error: "invalidAudience" };
+  if (!audience) return { ok: false, error: "invalid_audience" };
 
   if (layer !== "crisis") {
-    if (raw.crisisCategory !== undefined && raw.crisisCategory !== null) return { ok: false, error: "invalidCrisisCategory" };
-    if (raw.justification !== undefined && raw.justification !== null) return { ok: false, error: "justificationNotAllowed" };
+    if (raw.crisisCategory !== undefined && raw.crisisCategory !== null) return { ok: false, error: "invalid_crisis_category" };
+    if (raw.justification !== undefined && raw.justification !== null) return { ok: false, error: "justification_not_allowed" };
     return { ok: true, value: { title, body: text, layer, audience, crisisCategory: null, justification: null } };
   }
 
@@ -87,11 +87,11 @@ function crisisRequirements(
   category: unknown,
   justification: unknown,
 ): ValidationResult<{ category: CrisisCategory; justification: string }> {
-  if (category === undefined || category === null) return { ok: false, error: "crisisCategoryRequired" };
-  if (!isCrisisCategory(category)) return { ok: false, error: "invalidCrisisCategory" };
+  if (category === undefined || category === null) return { ok: false, error: "crisis_category_required" };
+  if (!isCrisisCategory(category)) return { ok: false, error: "invalid_crisis_category" };
   const reason = typeof justification === "string" ? justification.trim() : "";
-  if (reason.length === 0) return { ok: false, error: "justificationRequired" };
-  if (reason.length > MAX_JUSTIFICATION_LENGTH) return { ok: false, error: "justificationTooLong" };
+  if (reason.length === 0) return { ok: false, error: "justification_required" };
+  if (reason.length > MAX_JUSTIFICATION_LENGTH) return { ok: false, error: "justification_too_long" };
   return { ok: true, value: { category, justification: reason } };
 }
 
@@ -121,8 +121,8 @@ function isCrisisCategory(value: unknown): value is CrisisCategory {
 
 /** Role gate for a layer. Any publish needs ANNOUNCE_ROLES; crisis narrows it to CRISIS_ROLES. */
 export function decideAnnounceRoles(layer: AnnouncementLayer, roles: readonly RoleId[]): RoleDecision {
-  if (!roles.some((r) => ANNOUNCE_ROLES.includes(r))) return { ok: false, error: "forbiddenRole" };
-  if (layer === "crisis" && !roles.some((r) => CRISIS_ROLES.includes(r))) return { ok: false, error: "forbiddenRole" };
+  if (!roles.some((r) => ANNOUNCE_ROLES.includes(r))) return { ok: false, error: "forbidden_role" };
+  if (layer === "crisis" && !roles.some((r) => CRISIS_ROLES.includes(r))) return { ok: false, error: "forbidden_role" };
   return { ok: true };
 }
 
@@ -135,7 +135,7 @@ export function canReadUnpublished(roles: readonly RoleId[]): boolean {
 export function parseIdempotencyKey(raw: string | null): ValidationResult<string> {
   const key = raw?.trim() ?? "";
   if (key.length < IDEMPOTENCY_KEY_MIN || key.length > IDEMPOTENCY_KEY_MAX || !/^[\x21-\x7e]+$/.test(key)) {
-    return { ok: false, error: "idempotencyKeyRequired" };
+    return { ok: false, error: "idempotency_key_required" };
   }
   return { ok: true, value: key };
 }
@@ -159,8 +159,8 @@ export function fingerprintAnnouncement(input: AnnouncementInput): string {
 /** Clamps the list limit: absent means the default; anything outside 1..100 is refused. */
 export function parseListLimit(raw: string | null): ValidationResult<number> {
   if (raw === null || raw === "") return { ok: true, value: DEFAULT_LIST_LIMIT };
-  if (!/^\d+$/.test(raw)) return { ok: false, error: "invalidLimit" };
+  if (!/^\d+$/.test(raw)) return { ok: false, error: "invalid_limit" };
   const n = Number(raw);
-  if (n < 1 || n > MAX_LIST_LIMIT) return { ok: false, error: "invalidLimit" };
+  if (n < 1 || n > MAX_LIST_LIMIT) return { ok: false, error: "invalid_limit" };
   return { ok: true, value: n };
 }
