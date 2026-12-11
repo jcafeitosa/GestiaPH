@@ -48,6 +48,18 @@ export function parseAllowedWebUrl(raw: string | undefined): URL {
 }
 
 /**
+ * True when a response URL belongs to the platform origin. Compares parsed origins,
+ * so IPv6 literals such as [::1] are handled the same way as hostnames.
+ */
+export function isPlatformOrigin(candidate: string, allowed: URL): boolean {
+  try {
+    return new URL(candidate).origin === allowed.origin;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Decides whether the shell may navigate to `candidate`.
  * Origin comparison covers scheme, host, and port, so subdomain tricks,
  * parent domains, port changes, and http downgrades are all denied.

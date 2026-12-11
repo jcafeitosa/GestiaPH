@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { checkNavigation, parseAllowedWebUrl } from "./policy";
+import { checkNavigation, isPlatformOrigin, parseAllowedWebUrl } from "./policy";
 
 const allowed = parseAllowedWebUrl("https://app.gestiaph.example");
 
@@ -87,6 +87,33 @@ describe("checkNavigation", () => {
       allowed: false,
       reason: "origin_mismatch",
     });
+  });
+});
+
+describe("IPv6 and loopback hosts", () => {
+  const ipv6 = parseAllowedWebUrl("http://[::1]:5173");
+
+  test("allows the exact IPv6 literal origin", () => {
+    expect(checkNavigation("http://[::1]:5173/entrar", ipv6)).toEqual({ allowed: true });
+    expect(isPlatformOrigin("http://[::1]:5173/assets/app.js", ipv6)).toBe(true);
+  });
+
+  test("denies another port, another IPv6 literal, and the IPv4 loopback alias", () => {
+    expect(checkNavigation("http://[::1]:5174/", ipv6)).toEqual({ allowed: false, reason: "origin_mismatch" });
+    expect(checkNavigation("http://[::2]:5173/", ipv6)).toEqual({ allowed: false, reason: "origin_mismatch" });
+    expect(checkNavigation("http://127.0.0.1:5173/", ipv6)).toEqual({ allowed: false, reason: "origin_mismatch" });
+    expect(checkNavigation("http://localhost:5173/", ipv6)).toEqual({ allowed: false, reason: "origin_mismatch" });
+    expect(isPlatformOrigin("http://127.0.0.1:5173/", ipv6)).toBe(false);
+  });
+
+  test("denies a loopback URL when the platform is https", () => {
+    const https = parseAllowedWebUrl("https://app.gestiaph.example");
+    expect(checkNavigation("http://[::1]:5173/", https)).toEqual({ allowed: false, reason: "origin_mismatch" });
+    expect(checkNavigation("http://localhost:5173/", https)).toEqual({ allowed: false, reason: "origin_mismatch" });
+  });
+
+  test("isPlatformOrigin returns false for malformed response URLs", () => {
+    expect(isPlatformOrigin("not a url", ipv6)).toBe(false);
   });
 });
 

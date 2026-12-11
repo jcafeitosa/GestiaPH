@@ -1,7 +1,7 @@
 import path from "node:path";
 import { app, BrowserWindow, dialog } from "electron";
 import { CSP_ARG_PREFIX, buildContentSecurityPolicy, withContentSecurityPolicyHeader } from "./csp";
-import { checkNavigation, parseAllowedWebUrl } from "./policy";
+import { checkNavigation, isPlatformOrigin, parseAllowedWebUrl } from "./policy";
 
 const CONFIG_ERROR_MESSAGE =
   "No se pudo abrir GestiaPH porque la dirección de la plataforma no es válida. " +
@@ -28,9 +28,14 @@ function createMainWindow(allowedUrl: URL): BrowserWindow {
 
   const contents = win.webContents;
 
-  // Primary CSP: a response header for the platform origin only.
-  contents.session.webRequest.onHeadersReceived({ urls: [`${allowedUrl.origin}/*`] }, (details, callback) => {
-    callback({ responseHeaders: withContentSecurityPolicyHeader(details.responseHeaders ?? {}, policy) });
+  // Primary CSP: a response header for platform-origin responses only. The origin is compared in code,
+  // because URL match patterns do not reliably cover IPv6 literal hosts such as [::1].
+  contents.session.webRequest.onHeadersReceived((details, callback) => {
+    if (isPlatformOrigin(details.url, allowedUrl)) {
+      callback({ responseHeaders: withContentSecurityPolicyHeader(details.responseHeaders ?? {}, policy) });
+    } else {
+      callback({});
+    }
   });
 
   // Only the configured origin may load in the window. Everything else is blocked
