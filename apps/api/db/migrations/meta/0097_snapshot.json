@@ -1,5 +1,5 @@
 {
-  "id": "9a1da9d7-ed6b-4fee-ba8e-0dbaa8bba55f",
+  "id": "e2d233c2-6c15-4573-b069-1010b6751dbf",
   "prevId": "dd5c25c8-6921-43f5-8805-ef590fc3036f",
   "version": "7",
   "dialect": "postgresql",
@@ -6746,55 +6746,10 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "pqrs_id": {
-          "name": "pqrs_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
-      "indexes": {
-        "work_task_pqrs_unique": {
-          "name": "work_task_pqrs_unique",
-          "columns": [
-            {
-              "expression": "coproperty_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "pqrs_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"work_task\".\"pqrs_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "work_task_pqrs_fk": {
-          "name": "work_task_pqrs_fk",
-          "tableFrom": "work_task",
-          "tableTo": "pqrs",
-          "columnsFrom": [
-            "coproperty_id",
-            "pqrs_id"
-          ],
-          "columnsTo": [
-            "coproperty_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "indexes": {},
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "work_task_coproperty_id_id_pk": {
           "name": "work_task_coproperty_id_id_pk",
@@ -6829,135 +6784,6 @@
         "work_task_source_type_check": {
           "name": "work_task_source_type_check",
           "value": "\"work_task\".\"source_type\" in ('manual', 'pqrs', 'mqtt', 'inspection', 'preventive_plan')"
-        },
-        "work_task_pqrs_link_check": {
-          "name": "work_task_pqrs_link_check",
-          "value": "\"work_task\".\"pqrs_id\" is null or \"work_task\".\"source_type\" = 'pqrs'"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.work_task_event": {
-      "name": "work_task_event",
-      "schema": "",
-      "columns": {
-        "seq": {
-          "name": "seq",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "work_task_event_seq_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "work_task_id": {
-          "name": "work_task_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "event_type": {
-          "name": "event_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "from_status": {
-          "name": "from_status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "to_status": {
-          "name": "to_status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "from_assignee_user_id": {
-          "name": "from_assignee_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "to_assignee_user_id": {
-          "name": "to_assignee_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "actor_user_id": {
-          "name": "actor_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "occurred_at": {
-          "name": "occurred_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "work_task_event_task_fk": {
-          "name": "work_task_event_task_fk",
-          "tableFrom": "work_task_event",
-          "tableTo": "work_task",
-          "columnsFrom": [
-            "coproperty_id",
-            "work_task_id"
-          ],
-          "columnsTo": [
-            "coproperty_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {
-        "work_task_event_tenant_isolation": {
-          "name": "work_task_event_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"work_task_event\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"work_task_event\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "work_task_event_type_check": {
-          "name": "work_task_event_type_check",
-          "value": "\"work_task_event\".\"event_type\" in ('created', 'status_changed')"
-        },
-        "work_task_event_to_status_check": {
-          "name": "work_task_event_to_status_check",
-          "value": "\"work_task_event\".\"to_status\" in ('todo', 'in_progress', 'in_review', 'done', 'blocked')"
-        },
-        "work_task_event_from_status_check": {
-          "name": "work_task_event_from_status_check",
-          "value": "\"work_task_event\".\"from_status\" is null or \"work_task_event\".\"from_status\" in ('todo', 'in_progress', 'in_review', 'done', 'blocked')"
         }
       },
       "isRLSEnabled": true
