@@ -303,7 +303,7 @@ export function createApp() {
         return pilotLeadPreflight(request);
       }
     })
-    .use(cors({ origin: env.WEB_ORIGIN, credentials: true }))
+    .use(cors({ origin: env.WEB_ORIGIN, credentials: true, exposeHeaders: ["x-request-id"] }))
     // The global CORS adds Allow-Credentials to every response. The pilot-lead route never takes credentials.
     .mapResponse({ as: "global" }, ({ request, response, set }) => {
       if (new URL(request.url).pathname !== PILOT_LEAD_PATH) return;

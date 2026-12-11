@@ -8,8 +8,10 @@ import { createShutdown, installShutdownHandlers } from "./shutdown.ts";
 import { logInfo } from "./observability/logger.ts";
 import { installProcessErrorHandlers } from "./observability/process-errors.ts";
 
-// Registered before anything can fail at boot, so every fatal fault leaves a structured line.
-installProcessErrorHandlers();
+// Registered before anything can fail at boot, so every fatal fault leaves a structured line. The drain is wired
+// below, once the shutdown sequence exists; until then a fault exits at once.
+let faultDrain: (() => Promise<unknown>) | undefined;
+installProcessErrorHandlers(process, (code) => process.exit(code), () => faultDrain?.() ?? Promise.resolve());
 
 // The HTTP server needs its production variables; migrate, seed and drizzle-kit do not (see env.ts).
 assertServerEnv();
@@ -30,15 +32,15 @@ const app = createApp();
 
 app.listen({ port, hostname: "0.0.0.0" });
 
-installShutdownHandlers(
-  createShutdown({
-    stopServer: () => app.stop(),
-    closePool,
-    exit: (code) => process.exit(code),
-    log: (message) => logInfo("shutdown", { detail: message }),
-    timeoutMs: shutdownTimeoutMs,
-  }),
-  process,
-);
+const shutdownDeps = {
+  stopServer: () => app.stop(),
+  closePool,
+  log: (message: string) => logInfo("shutdown", { detail: message }),
+  timeoutMs: shutdownTimeoutMs,
+};
+
+installShutdownHandlers(createShutdown({ ...shutdownDeps, exit: (code) => process.exit(code) }), process);
+// An unhandled rejection drains the same way, but the exit code is decided by the fault handler (always 1).
+faultDrain = () => createShutdown({ ...shutdownDeps, exit: () => {} })("unhandledRejection");
 
 logInfo("api_listening", { port });

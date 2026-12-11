@@ -11,17 +11,36 @@ export type LogLevel = "info" | "warn" | "error";
 
 const STACK_LINES = 8;
 
+/**
+ * Error detail (message and stack) is free text. The redactor masks e-mails, IPs and tokens, but not names,
+ * document numbers or phones, and a driver error can carry SQL parameters. So production logs carry only the error
+ * class and a machine code; the message and stack are opt-in (LOG_ERROR_DETAIL=1) and on by default outside production.
+ */
+export function errorDetailEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  if (env.LOG_ERROR_DETAIL === "1") return true;
+  if (env.LOG_ERROR_DETAIL === "0") return false;
+  return env.NODE_ENV !== "production";
+}
+
 /** Reduces any thrown value to loggable fields. Never includes the raw error object. */
-export function errorFields(error: unknown): { error_name: string; error_message: string; error_stack?: string } {
-  if (error instanceof Error) {
-    const stack = error.stack
-      ?.split("\n")
-      .slice(0, STACK_LINES)
-      .map((line) => redactText(line))
-      .join("\n");
-    return { error_name: error.name, error_message: redactText(error.message), ...(stack ? { error_stack: stack } : {}) };
-  }
-  return { error_name: "NonError", error_message: redactText(String(error)) };
+export function errorFields(
+  error: unknown,
+  detail: boolean = errorDetailEnabled(),
+): { error_name: string; error_code?: string; error_message?: string; error_stack?: string } {
+  const isError = error instanceof Error;
+  const name = isError ? error.name : "NonError";
+  // Postgres and Node errors carry a short machine code (e.g. 23505, ECONNRESET): safe and useful.
+  const rawCode = isError ? (error as { code?: unknown }).code : undefined;
+  const code = typeof rawCode === "string" || typeof rawCode === "number" ? String(rawCode).slice(0, 32) : undefined;
+  const base = { error_name: name, ...(code ? { error_code: code } : {}) };
+  if (!detail) return base;
+  if (!isError) return { ...base, error_message: redactText(String(error)) };
+  const stack = error.stack
+    ?.split("\n")
+    .slice(0, STACK_LINES)
+    .map((line) => redactText(line))
+    .join("\n");
+  return { ...base, error_message: redactText(error.message), ...(stack ? { error_stack: stack } : {}) };
 }
 
 export function logLine(level: LogLevel, msg: string, fields: Record<string, unknown> = {}, now: Date = new Date()): string {
