@@ -3,7 +3,7 @@
 > Revisão DoR 2026-12-11: correções de evidência e gates aplicadas; estado de preparação segue bloqueado até parecer do qa-spec.
 
 Status de evidência: `spec-only` (nenhuma tabela, rota ou contrato de pessoal de M52 existe; exceção: `oncall_contact`, configuração de plantão já implementada fora de pessoal; ver seção 9).
-Status de preparação: `bloqueado` (gates G-RH-LABORAL, G-RH-TIME-ENGINE, G-RH-PAYROLL-EXPORT, G-DPA-GEO, G-DPA-BIO-STAFF, G-TENANT e decisões D-1 a D-39 pendentes CEO/asesor).
+Status de preparação: `bloqueado` (gates G-RH-LABORAL, G-RH-TIME-ENGINE, G-RH-PAYROLL-EXPORT, G-DPA-GEO, G-DPA-BIO-STAFF e decisões D-1 a D-39 pendentes CEO/asesor).
 Jurisdição: `CO` (única implementação). Brasil fora do sistema (D-O1). Demais países não decididos (D-J1). Regras de país são dado por `country_code` (`jurisdiction_rule`/`country_pack`), nunca constante de código.
 Épica: `pendente CEO` (D-1; o catálogo já lista M52 como `Provisório`, linha M52 de [catalogo-modulos.md](../../programa/catalogo-modulos.md)).
 Producto fonte: [modulo-personal-colaboradores.md](../../product/modulo-personal-colaboradores.md). Departamento: [departamento-rh-recursos-humanos.md](../../product/departamento-rh-recursos-humanos.md) (DPT-05).
@@ -52,7 +52,7 @@ Convenção: "planeado" = não existe no código. Valor ou regra sem fonte = `[P
 
 | ID | Bloqueio | Efecto en M52 | Fuente | Estado |
 |---|---|---|---|---|
-| G-TENANT | RLS por `coproperty_id` em tabelas de domínio; falta teste cross-tenant ao vivo no MQTT e teste A→B em M1/M2/`event_store` (registro canônico) | Bloqueia qualquer tabela de pessoal e GA | [decisoes-autonomas.md](../../programa/gates/decisoes-autonomas.md) (linha G-TENANT); [ADR-036](../../architecture/adr/ADR-036-modelo-confianca-guc-tenant.md) (fechamento do gate, assinatura do CISO sobre a main `8d9152ed`; `git show 8d9152ed` existe na branch, mas o assunto do commit é o fix de `DATABASE_URL`) | `en progreso` (registro canônico, cópia datada de 2026-12-11). **Divergência:** ADR-036 registra `cumprida` [DECIDIDO-CEO 2026-12-11, revogável]; `critico-consolidado.md` diz `cumplido`; `cluster-plataforma.md` tem 2 estados. Registro não atualizado: ver Q-14 |
+| G-TENANT | RLS por `coproperty_id` em tabelas de domínio; falta teste cross-tenant ao vivo no MQTT e teste A→B em M1/M2/`event_store` (registro canônico) | Bloqueia qualquer tabela de pessoal e GA | [decisoes-autonomas.md](../../programa/gates/decisoes-autonomas.md) (linha G-TENANT); [ADR-036](../../architecture/adr/ADR-036-modelo-confianca-guc-tenant.md) (fechamento do gate, assinatura do CISO sobre a main `8d9152ed`; `git show 8d9152ed` existe na branch, mas o assunto do commit é o fix de `DATABASE_URL`) | `cumplido` (ADR-036 e registro canônico, 2026-12-11). Divergência resolvida; ver Q-14 |
 | G-RH-LABORAL | Copy de UI e exports sem prometer nómina ou PILA substituta | Bloqueia GA de DPT-05 e de M52 | [critico-consolidado.md](../../programa/critico-consolidado.md) (gate G-RH-LABORAL); [debate-chro](../../programa/debates/debate-chro.md) R5 | `abierto` |
 | G-RH-EVAL | Sem copy comercial de "evaluación" até documento de copy aprovado (P3 da fonte de produto) | Bloqueia GA da avaliação (RN-6, RN-7) | `critico-consolidado.md` (gate G-RH-EVAL) | `abierto` |
 | G-RH-TIME-ENGINE | Motor de tempo laboral (pack CST + Ley 2101) aprovado por Legal | Bloqueia qualquer cálculo de jornada usado para cobertura | [decisoes-autonomas.md](../../programa/gates/decisoes-autonomas.md) (linha G-RH-TIME-ENGINE); [ADR-007](../../architecture/adr/ADR-007-colombian-labor-time-engine.md) | `abierto` (corrigido na revisão DoR: a spec dizia `en progreso`) |
@@ -629,7 +629,7 @@ Conclusão: divergências em D-20 (atendimento humano), D-22 e D-23 (horário e 
 - **Turno:** `StaffShift` (produto e M39) × `ShiftPlan` (M52). D-4.
 - **Dono do cadastro de `management_company`:** produto (linhas 46, 51) não define quem cadastra. D-2.
 - **Avaliação:** produto define `PerformanceReview` (linha 52) e `VendorScorecard` para vendor. Fronteira com M24: RN-6.
-- **Gates:** G-TENANT: registro canônico `en progreso`; ADR-036 registra `cumprida` [DECIDIDO-CEO 2026-12-11, revogável] com assinatura do CISO sobre `8d9152ed`. Divergência em Q-14. Ver C-5 de M23.
+- **Gates:** G-TENANT cumprido: ADR-036 registra `cumprida` [DECIDIDO-CEO 2026-12-11, revogável] com assinatura do CISO sobre `8d9152ed`, e o registro canônico foi atualizado no mesmo dia. Ver C-5 de M23.
 - **Produto:** o documento `modulo-personal-colaboradores.md` repete linhas (ex.: linhas 44–45, 50–53) e declara "Tabla de Turnos … festivos CO" sem fonte; tratados como `[PENDENTE-ASESOR]`.
 - **Agentes:** G-AGENT-OPS `abierto` no registro canônico e em `critico-consolidado.md`; sem divergência. D-14 e D-15.
 - **HUMAN_ONLY:** desligamento, sanción e dictamen laboral não estão no ADR-019 §3. D-11 a D-13 (propostas de emenda).

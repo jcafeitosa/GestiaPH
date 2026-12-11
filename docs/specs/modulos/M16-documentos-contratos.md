@@ -27,7 +27,7 @@ Sequência de entrega pela fonte de produto (citação, não limite): P1 reposit
 
 | Gate / ADR | Estado (fonte) | Bloqueia | Fonte |
 | --- | --- | --- | --- |
-| G-TENANT | **Cumprida por ADR-036** (2026-12-11, `[DECIDIDO-CEO 2026-12-11, revogável]`, seguindo parecer do CISO sobre a main `8d9152ed`; `git show 8d9152ed --stat`: `fix(tenant)`, `DATABASE_URL` passa a ser o login `gestiaph_api`). **Divergência:** o registro canônico [decisoes-autonomas](../../programa/gates/decisoes-autonomas.md) L19 ainda registra `en progreso` (CEO, 2026-12-10), e [critico-consolidado](../../programa/critico-consolidado.md) L21 registra `cumplido`. Sem atualização do registro canônico, vale `en progreso` | toda tabela de tenant; RLS por `coproperty_id`; T-12 segue obrigatório | [ADR-036](../../architecture/adr/ADR-036-modelo-confianca-guc-tenant.md) (seção "Fechamento do gate G-TENANT"); [decisoes-autonomas](../../programa/gates/decisoes-autonomas.md) L19 |
+| G-TENANT | **Cumprida por ADR-036** (2026-12-11, `[DECIDIDO-CEO 2026-12-11, revogável]`, seguindo parecer do CISO sobre a main `8d9152ed`; `git show 8d9152ed --stat`: `fix(tenant)`, `DATABASE_URL` passa a ser o login `gestiaph_api`). Registro canônico [decisoes-autonomas](../../programa/gates/decisoes-autonomas.md) L19 atualizado para `cumplido` em 2026-12-11 | toda tabela de tenant; RLS por `coproperty_id`; T-12 segue obrigatório | [ADR-036](../../architecture/adr/ADR-036-modelo-confianca-guc-tenant.md) (seção "Fechamento do gate G-TENANT"); [decisoes-autonomas](../../programa/gates/decisoes-autonomas.md) L19 |
 | G-LEGAL-ASM | `abierto` (registro canônico) | publicação de actas | [decisoes-autonomas](../../programa/gates/decisoes-autonomas.md) L43 |
 | G-LEGAL-ESIGN | `abierto` (dono Legal + CPO). Não consta em `decisoes-autonomas.md` | solicitudes de firma e copy de validez | [critico-consolidado](../../programa/critico-consolidado.md) L46; [cluster-juridico-privacidade](../../programa/gates/cluster-juridico-privacidade.md) |
 | G-LEGAL-MSA | `abierto` (não consta em `decisoes-autonomas.md`) | contrato SaaS e anexo 1581 antes do primeiro pagador | [critico-consolidado](../../programa/critico-consolidado.md) L24; [debate-legal](../../programa/debates/debate-legal.md) L147 |
@@ -275,7 +275,7 @@ Debate de simulação (não é decisão do CEO). Posições derivadas das fontes
 | Papel | Posição | Objeção / condição | Fonte |
 | --- | --- | --- | --- |
 | CEO | Custódia e nome do módulo são decisões da CEO (D-1, Q-5). | Sem decisão, M16-1 não começa. | [catalogo-modulos](../../programa/catalogo-modulos.md), linha `| **M16** |` (:35) e linha do nome alternativo "Proveedores y compras" (Q-5) |
-| CTO | RLS por `coproperty_id`; storage tenant-scoped; outbox por ADR-020. | G-TENANT cumprida por ADR-036 (registro canônico ainda `en progreso`): nenhuma tabela de documento sem RLS e teste de fuga. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md); critico L25 |
+| CTO | RLS por `coproperty_id`; storage tenant-scoped; outbox por ADR-020. | G-TENANT cumprida por ADR-036 (registro canônico atualizado em 2026-12-11): nenhuma tabela de documento sem RLS e teste de fuga. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md); critico L25 |
 | SD | Contexto `documents` separado de `governance` e de `finance`. | Evita acoplar aprovação de M36 ao repositório. | [M36](M36-firma-aprobaciones.md) |
 | SA | Adaptador de validade e de storage por interface; M36 e M38 como integrações por evento. | Sem provedor de firma externo (ADR-005). | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) |
 | DP | Pacote de país como dado; `country_code` em toda entidade com regra; sem constante de país. | Residência de dados é `[PENDENTE-ASESOR]` (D-J5). | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
@@ -349,7 +349,7 @@ Aceitas por delegação do dono ao coordenador (2026-12-10), sem marca CEO, pend
 1. Firma sem G-LEGAL-ESIGN: documento tratado como aprovado sem validez comprovada (C-1, C-2). Mitigação: T-4 e T-5.
 2. Retenção referencial: prazos errados geram descarte indevido ou guarda excessiva (C-3). Mitigação: Q-2 antes de M16-1.
 3. Titularidade Google e DPA: arquivos do conjunto em conta do administrador (ADR-018, G-GOOGLE-WORKSPACE). Mitigação: somente metadados (RN-6) e Q-4.
-4. Vazamento entre copropiedades se o RLS falhar: G-TENANT consta como cumprida por ADR-036, mas o registro canônico ainda diz `en progreso`. Mitigação: T-12 como merge blocker.
+4. Vazamento entre copropiedades se o RLS falhar: G-TENANT cumprida por ADR-036; registro canônico atualizado no mesmo dia. Mitigação: T-12 como merge blocker.
 5. Nome e alcance conflitantes (Q-5, D-9): implementação de escopo errado. Mitigação: decisão CEO antes de M16-1.
 
 ## 14. Fora de escopo

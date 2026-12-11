@@ -40,7 +40,7 @@ Estado dos gates conforme o registro canônico `docs/programa/gates/decisoes-aut
 | --- | --- | --- | --- |
 | G-AGENT-OPS | Mandato por agente, `ApprovalRequest`, kill switch por módulo e tenant | `abierto` (sem dossiê datado; `critico-consolidado.md:74` `en progreso`, D-O3) | Bloqueia qualquer agente de M53 (§3.3) |
 | G-AGENT-OS | `AiRun`, `ToolCall` (trilha de agente) | `abierto` (`:36`) | Bloqueia trilha de execução do agente |
-| G-TENANT | RLS em domínio, teste de fuga cross-tenant, prefixo Redis/MQTT | `en progreso` (registro canônico, CEO 2026-12-10). ADR-036 (2026-12-11) declara cumprida com assinatura do CISO sobre `8d9152ed` (`git show 8d9152ed`); o registro ainda não reflete essa declaração (pendente de atualização) | Bloqueia qualquer base compartilhada (§5A) e qualquer leitura cruzada |
+| G-TENANT | RLS em domínio, teste de fuga cross-tenant, prefixo Redis/MQTT | `cumplido` (ADR-036, 2026-12-11, assinatura do CISO sobre `8d9152ed`; registro canônico atualizado no mesmo dia) | Bloqueia qualquer base compartilhada (§5A) e qualquer leitura cruzada |
 | G-COMPLIANCE-AUDIT | `audit_log` append-only, checklists, retenção | `en progreso` (`:79`) | Bloqueia trilha de decisão (RN-19) |
 | G-FISC | DIAN e NIIF; FE, cruzamento de faturas | `en progreso` (registro canônico, CEO 2026-12-10) | Bloqueia regras de fatura (R-07, S-07) |
 | G-PAY | PSP CO; tokenização; titular de conta | `en progreso` (registro canônico, CEO 2026-12-10) | Bloqueia regras de pagamento (R-01, R-05, R-08) |

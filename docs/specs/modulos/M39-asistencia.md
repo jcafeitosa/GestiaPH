@@ -3,7 +3,7 @@
 > Revisão DoR 2026-12-11: correções de evidência e gates aplicadas; estado de preparação segue bloqueado até parecer do qa-spec.
 
 Status de evidência: `spec-only`. Sem rotas, tabelas ou motor de tempo laboral na branch principal. Há implementação em andamento em PRs abertos (ver §9).
-Status de preparação: `bloqueado` (G-RH-TIME-ENGINE, G-RH-LABORAL, G-RH-PAYROLL-EXPORT, G-DPA-GEO, G-DPA-BIO-STAFF, G-HW-OEM e G-AGENT-OPS abertos; G-TENANT `en progreso`; estados segundo o registro canônico, ver §2).
+Status de preparação: `bloqueado` (G-RH-TIME-ENGINE, G-RH-LABORAL, G-RH-PAYROLL-EXPORT, G-DPA-GEO, G-DPA-BIO-STAFF, G-HW-OEM e G-AGENT-OPS abertos; G-TENANT `cumplido` (ADR-036, 2026-12-11); estados segundo o registro canônico, ver §2).
 Jurisdição aplicável: `CO` (CST e Ley 2101/2021). Ver "## Jurisdição (multi-país)".
 
 Evidência verificada:
@@ -42,7 +42,7 @@ Estados copiados do registro canônico `docs/programa/gates/decisoes-autonomas.m
 
 | Gate | Estado | Efeito em M39 | Evidência |
 | --- | --- | --- | --- |
-| G-TENANT | `en progreso` | Isolamento por `coproperty_id` (RLS) das tabelas de M39, incluindo `TimeEntry` | Registro canônico (CEO, 2026-12-10). Commit `8d9152ed` (`fix(tenant)`, P0 G-TENANT); ADR-036 (`accepted`, 2026-12-11). Declaração de cumprimento pelo CISO (2026-12-11) não consta no registro canônico; estado não alterado aqui |
+| G-TENANT | `cumplido` | Isolamento por `coproperty_id` (RLS) das tabelas de M39, incluindo `TimeEntry` | Registro canônico (CEO, 2026-12-10). Commit `8d9152ed` (`fix(tenant)`, P0 G-TENANT); ADR-036 (`accepted`, 2026-12-11). Cumprido em 2026-12-11 por ADR-036 (assinatura do CISO sobre `8d9152ed`); registro canônico atualizado no mesmo dia |
 | G-RH-TIME-ENGINE | `abierto` | Bloqueia cálculo de recargos e export. Exige pack CST + Ley 2101 aprovado por Legal e disclaimers "referencial" | `decisoes-autonomas.md` (Canonização); `docs/programa/critico-consolidado.md` (gate e R41) |
 | G-RH-LABORAL | `abierto` | Copy de UI e exports sem promessa de nómina ou PILA substituta | `decisoes-autonomas.md` (sem linha de estado própria; critérios pendentes); `critico-consolidado.md` (linha do gate) |
 | G-RH-PAYROLL-EXPORT | `abierto` | Export só como novedad; sem "nómina certificada"; integração com partner CO desligada até contrato | `decisoes-autonomas.md` (sem linha de estado própria); `critico-consolidado.md` (linha do gate) |
