@@ -41,6 +41,8 @@ export const FRAUD_JURISDICTION = "CO";
 export const DEFAULT_AI_TIMEOUT_MS = 1500;
 /** [INFERÊNCIA] Per-tenant budget of AI calls per Bogota day. Past it the act is held with ai_quota_exceeded. */
 export const DEFAULT_AI_DAILY_BUDGET = 500;
+/** Per-actor daily AI calls, so one evaluator cannot exhaust the coproperty budget (critic finding E). */
+export const DEFAULT_AI_ACTOR_DAILY_BUDGET = 100;
 
 export type FraudDeps = {
 	ai: DecisionSupportPort;
@@ -48,6 +50,7 @@ export type FraudDeps = {
 	now: () => Date;
 	aiTimeoutMs: number;
 	aiDailyBudget: number;
+	aiActorDailyBudget?: number;
 };
 
 const defaultDeps: FraudDeps = {
@@ -158,11 +161,17 @@ async function findAssessmentByKey(
 async function holdOfAssessment(
 	tx: DbTx,
 	assessmentId: string,
+	copropertyId: string,
 ): Promise<HoldRow | null> {
 	const [hold] = await tx
 		.select()
 		.from(fraudHold)
-		.where(eq(fraudHold.assessmentId, assessmentId))
+		.where(
+			and(
+				eq(fraudHold.assessmentId, assessmentId),
+				eq(fraudHold.copropertyId, copropertyId),
+			),
+		)
 		.limit(1);
 	return hold ?? null;
 }
@@ -227,10 +236,22 @@ export async function assessAct(
 					sql`${fraudAssessment.aiStatus} <> 'ai_quota_exceeded'`,
 				),
 			);
+		const [actorBudget] = await tx
+			.select({ n: count() })
+			.from(fraudAssessment)
+			.where(
+				and(
+					eq(fraudAssessment.copropertyId, ctx.copropertyId),
+					eq(fraudAssessment.actorUserId, ctx.userId),
+					gte(fraudAssessment.createdAt, dayStart),
+					sql`${fraudAssessment.aiStatus} <> 'ai_quota_exceeded'`,
+				),
+			);
 		return {
 			prior: velocity?.n ?? 0,
 			minutesSincePayeeChange,
 			aiCallsToday: budget?.n ?? 0,
+			aiCallsActorToday: actorBudget?.n ?? 0,
 		};
 	});
 
@@ -243,7 +264,9 @@ export async function assessAct(
 	const rules: RuleEvaluation = evaluateRules(facts);
 
 	const ai: AiOutcome =
-		computed.aiCallsToday >= deps.aiDailyBudget
+		computed.aiCallsToday >= deps.aiDailyBudget ||
+		computed.aiCallsActorToday >=
+			(deps.aiActorDailyBudget ?? DEFAULT_AI_ACTOR_DAILY_BUDGET)
 			? { status: "ai_quota_exceeded" }
 			: await callDecisionSupport(
 					deps.ai,
@@ -387,8 +410,11 @@ async function replay(
 ): Promise<AssessResult> {
 	if (assessment.requestHash !== requestHash)
 		throw new FraudIdempotencyConflictError();
+	// The replay is bound to the actor who made the first request: another evaluator with the same key gets a conflict, not the result.
+	if (assessment.actorUserId !== ctx.userId)
+		throw new FraudIdempotencyConflictError();
 	const hold = await withTenantContext(ctx, (tx) =>
-		holdOfAssessment(tx, assessment.id),
+		holdOfAssessment(tx, assessment.id, ctx.copropertyId),
 	);
 	const storedAi = assessment.aiStatus as AiOutcome["status"];
 	const ai: AiOutcome =
@@ -443,7 +469,12 @@ export async function getHold(
 		const [hold] = await tx
 			.select()
 			.from(fraudHold)
-			.where(eq(fraudHold.id, holdId))
+			.where(
+				and(
+					eq(fraudHold.id, holdId),
+					eq(fraudHold.copropertyId, ctx.copropertyId),
+				),
+			)
 			.limit(1);
 		if (!hold) throw new FraudNotFoundError("hold");
 		return hold;
@@ -465,7 +496,12 @@ export async function releaseHold(
 		const [hold] = await tx
 			.select()
 			.from(fraudHold)
-			.where(eq(fraudHold.id, holdId))
+			.where(
+				and(
+					eq(fraudHold.id, holdId),
+					eq(fraudHold.copropertyId, ctx.copropertyId),
+				),
+			)
 			.limit(1);
 		if (!hold) throw new FraudNotFoundError("hold");
 		if (hold.status !== "open") throw new FraudHoldNotOpenError();
@@ -473,7 +509,12 @@ export async function releaseHold(
 		const [assessment] = await tx
 			.select({ actorUserId: fraudAssessment.actorUserId })
 			.from(fraudAssessment)
-			.where(eq(fraudAssessment.id, hold.assessmentId))
+			.where(
+				and(
+					eq(fraudAssessment.id, hold.assessmentId),
+					eq(fraudAssessment.copropertyId, ctx.copropertyId),
+				),
+			)
 			.limit(1);
 		if (assessment?.actorUserId === ctx.userId)
 			throw new FraudDualApprovalError();
@@ -500,7 +541,13 @@ export async function releaseHold(
 		const updated = await tx
 			.update(fraudHold)
 			.set({ status: "released", decidedByUserId: ctx.userId, decidedAt: now })
-			.where(and(eq(fraudHold.id, holdId), eq(fraudHold.status, "open")))
+			.where(
+				and(
+					eq(fraudHold.id, holdId),
+					eq(fraudHold.copropertyId, ctx.copropertyId),
+					eq(fraudHold.status, "open"),
+				),
+			)
 			.returning();
 		const released = updated[0];
 		if (!released) throw new FraudHoldNotOpenError();
@@ -548,7 +595,12 @@ export async function rejectHold(
 		const [hold] = await tx
 			.select()
 			.from(fraudHold)
-			.where(eq(fraudHold.id, holdId))
+			.where(
+				and(
+					eq(fraudHold.id, holdId),
+					eq(fraudHold.copropertyId, ctx.copropertyId),
+				),
+			)
 			.limit(1);
 		if (!hold) throw new FraudNotFoundError("hold");
 		if (hold.status !== "open") throw new FraudHoldNotOpenError();
@@ -560,7 +612,13 @@ export async function rejectHold(
 				decidedAt: now,
 				decisionReason: reason,
 			})
-			.where(and(eq(fraudHold.id, holdId), eq(fraudHold.status, "open")))
+			.where(
+				and(
+					eq(fraudHold.id, holdId),
+					eq(fraudHold.copropertyId, ctx.copropertyId),
+					eq(fraudHold.status, "open"),
+				),
+			)
 			.returning();
 		const rejected = updated[0];
 		if (!rejected) throw new FraudHoldNotOpenError();

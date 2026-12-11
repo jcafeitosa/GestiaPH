@@ -337,6 +337,11 @@ BEGIN
   IF OLD.status <> 'open' THEN
     RAISE EXCEPTION 'fraud_hold % is final (status %) (M53)', OLD.id, OLD.status;
   END IF;
+  IF NEW.status = 'released' AND NOT EXISTS (
+    SELECT 1 FROM fraud_council_consumption c WHERE c.hold_id = NEW.id AND c.coproperty_id = NEW.coproperty_id
+  ) THEN
+    RAISE EXCEPTION 'fraud_hold % can be released only with its council consumption row (M53)', OLD.id;
+  END IF;
   IF NEW.id <> OLD.id OR NEW.coproperty_id <> OLD.coproperty_id OR NEW.assessment_id <> OLD.assessment_id OR NEW.created_at <> OLD.created_at THEN
     RAISE EXCEPTION 'fraud_hold identity is immutable (M53)';
   END IF;
