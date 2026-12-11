@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { ApiError, apiGet } from "@/api/client";
+import { apiGetParsed } from "@/api/client";
+import { membershipsListSchema } from "@gestiaph/contracts/session";
 import { readDevUserId } from "@/api/dev-session";
 import type { Role } from "@/features/types";
 import { useActiveCopropertyId } from "./active-coproperty";
@@ -22,6 +23,12 @@ export function copropertyLabel(m: Pick<Membership, "coproperty_id" | "copropert
 
 type MembershipsResponse = { memberships: Membership[] };
 
+/** Full /v1/session/memberships payload. `platform_roles` and `two_factor_enabled` came with CEO decision 2026-12-10. */
+type SessionEnvelope = MembershipsResponse & {
+  platform_roles?: string[];
+  two_factor_enabled?: boolean;
+};
+
 /**
  * Identity the cached session data belongs to: the dev user under the bypass, else the Better Auth
  * user. Null while the session is unknown, so queries stay disabled instead of running anonymously.
@@ -31,15 +38,25 @@ function useSessionIdentity(): string | null {
   return DEV_AUTH_BYPASS ? readDevUserId() : (data?.user.id ?? null);
 }
 
-/** Every coproperty the signed-in user belongs to, with their roles in each. */
-export function useMemberships() {
+const selectMemberships = (envelope: SessionEnvelope): Membership[] => envelope.memberships;
+const selectPlatformOperator = (envelope: SessionEnvelope): boolean =>
+  envelope.platform_roles?.includes("platform_operator") === true;
+const selectTwoFactorEnabled = (envelope: SessionEnvelope): boolean => envelope.two_factor_enabled === true;
+
+/** One cached session read; the selectors below pick a field, so every consumer shares one request. */
+function useSessionEnvelope<T>(select: (envelope: SessionEnvelope) => T) {
   const identity = useSessionIdentity();
   return useQuery({
     queryKey: ["session", "memberships", identity ?? ""] as const,
     enabled: identity !== null,
-    queryFn: async () =>
-      (await apiGet<MembershipsResponse>("/v1/session/memberships")).memberships,
+    queryFn: () => apiGetParsed("/v1/session/memberships", membershipsListSchema),
+    select,
   });
+}
+
+/** Every coproperty the signed-in user belongs to, with their roles in each. */
+export function useMemberships() {
+  return useSessionEnvelope(selectMemberships);
 }
 
 /** Memberships plus the one matching the active coproperty (null when none matches). */
@@ -52,22 +69,14 @@ export function useActiveMembership() {
 }
 
 /**
- * Platform operator probe. The guard answers 403 `forbidden_role` to every signed-in
- * non-operator; 401 goes through the client's unauthorized handler and other failures propagate.
+ * Whether the signed-in user holds the platform_operator grant. Read from the session (CEO decision
+ * 2026-12-10), so non-operators never send a request to /v1/platform.
  */
 export function usePlatformOperator() {
-  const identity = useSessionIdentity();
-  return useQuery({
-    queryKey: ["session", "platform-operator", identity ?? ""] as const,
-    enabled: identity !== null,
-    queryFn: async () => {
-      try {
-        await apiGet("/v1/platform/coproperties?country_code=CO&limit=1");
-        return true;
-      } catch (err) {
-        if (err instanceof ApiError && err.status === 403) return false;
-        throw err;
-      }
-    },
-  });
+  return useSessionEnvelope(selectPlatformOperator);
+}
+
+/** Whether the signed-in user has two-factor auth enabled. Platform routes require it (M2 D-2). */
+export function usePlatformTwoFactor() {
+  return useSessionEnvelope(selectTwoFactorEnabled);
 }

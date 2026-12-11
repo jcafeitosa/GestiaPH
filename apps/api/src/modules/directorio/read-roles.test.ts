@@ -2,16 +2,18 @@
 // without contact data; consejo reads units, coefficients and person names of its own coproperty.
 // Writes stay admin_ph only. Role and coproperty denials run without a database; the field
 // projections run against Postgres and are skipped without TEST_DATABASE_URL.
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { inArray } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { db } from "../../db/client.ts";
-import { coproperties, managementCompanies, persons, units } from "../../db/schema.ts";
+import { persons, units } from "../../db/schema.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_COPROPERTY_B,
   DEV_MANAGEMENT_COMPANY_ID,
   DEV_USER_ALPHA,
+  DEV_USER_DELTA,
   DEV_USER_ETA,
   DEV_USER_GAMMA,
   resetDevTenantStore,
@@ -27,6 +29,22 @@ const enabled = Boolean(process.env.TEST_DATABASE_URL);
 // Response shapes of the list routes, read only to assert on the fields under test.
 type PersonsBody = { persons: Record<string, unknown>[] };
 type UnitsBody = { units: { id: string }[] };
+
+/**
+ * Ids of every unit the user can read. The list is paged (default 50) and the shared test database keeps rows from
+ * earlier runs, so the assertion pages through the whole list instead of looking only at the first page.
+ */
+async function allUnitIds(user: string): Promise<string[]> {
+  const ids: string[] = [];
+  const limit = 100;
+  for (let offset = 0; ; offset += limit) {
+    const res = await app.handle(req("GET", `/v1/units?limit=${limit}&offset=${offset}`, user));
+    expect(res.status).toBe(200);
+    const page = ((await res.json()) as UnitsBody).units;
+    ids.push(...page.map((u) => u.id));
+    if (page.length < limit) return ids;
+  }
+}
 
 function req(
   method: string,
@@ -47,21 +65,29 @@ function req(
   });
 }
 
-describe("M1 directorio writes stay admin_ph only (no database)", () => {
-  test("director cannot create a unit", async () => {
+describe("M1 directorio writes: admin_ph and director write units; staff and others are refused (no database)", () => {
+  test("porteria cannot create a unit", async () => {
     const res = await app.handle(
-      req("POST", "/v1/units", DEV_USER_ETA, { unit_code: "301", unit_type: "apartamento" }),
+      req("POST", "/v1/units", DEV_USER_DELTA, { unit_code: "301", unit_type: "apartamento" }),
     );
     expect(res.status).toBe(403);
     const body: unknown = await res.json();
     expect(body).toMatchObject({ error: "forbidden_role" });
   });
 
-  test("director cannot update a unit", async () => {
+  test("porteria cannot update a unit", async () => {
+    const res = await app.handle(
+      req("PATCH", `/v1/units/${crypto.randomUUID()}`, DEV_USER_DELTA, { floor: 3 }),
+    );
+    expect(res.status).toBe(403);
+  });
+
+  // Passes the role gate for director, so it needs the database behind the handler.
+  test.skipIf(!process.env.TEST_DATABASE_URL)("director passes the role gate on unit writes (CEO decision 2026-12-10)", async () => {
     const res = await app.handle(
       req("PATCH", `/v1/units/${crypto.randomUUID()}`, DEV_USER_ETA, { floor: 3 }),
     );
-    expect(res.status).toBe(403);
+    expect(res.status).not.toBe(403);
   });
 
   test("consejo cannot create a person", async () => {
@@ -103,27 +129,22 @@ describe.skipIf(!enabled)("M1 directorio reads by role (Postgres)", () => {
   const personName = `DC2 ${crypto.randomUUID()}`;
 
   beforeAll(async () => {
-    await db
-      .insert(managementCompanies)
-      .values({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "DC-2 dev fixtures" })
-      .onConflictDoNothing();
-    await db
-      .insert(coproperties)
-      .values({
+    await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "DC-2 dev fixtures" });
+    await ownerInsertCoproperties({
         id: DEV_COPROPERTY_A,
         managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
         displayName: "DC-2 dev fixture A",
         countryCode: "CO",
-      })
-      .onConflictDoNothing();
-    await db.insert(units).values({
+      });
+    await ownerTx(DEV_COPROPERTY_A, (tx) => tx.insert(units).values({
       id: unitId,
       copropertyId: DEV_COPROPERTY_A,
       countryCode: "CO",
       unitCode: `dc2-${crypto.randomUUID()}`,
       unitType: "apartamento",
-    });
-    await db.insert(persons).values({
+      kindCode: "apartamento",
+    }));
+    await ownerTx(DEV_COPROPERTY_A, (tx) => tx.insert(persons).values({
       id: personId,
       copropertyId: DEV_COPROPERTY_A,
       countryCode: "CO",
@@ -132,7 +153,7 @@ describe.skipIf(!enabled)("M1 directorio reads by role (Postgres)", () => {
       fullName: personName,
       email: "dc2@example.co",
       phone: "+573001112233",
-    });
+    }));
   });
 
   afterAll(async () => {
@@ -162,17 +183,11 @@ describe.skipIf(!enabled)("M1 directorio reads by role (Postgres)", () => {
   });
 
   test("director reads units of its coproperty", async () => {
-    const res = await app.handle(req("GET", "/v1/units", DEV_USER_ETA));
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as UnitsBody; // typed for the assertions below
-    expect(body.units.map((u) => u.id)).toContain(unitId);
+    expect(await allUnitIds(DEV_USER_ETA)).toContain(unitId);
   });
 
   test("consejo reads units of its coproperty", async () => {
-    const res = await app.handle(req("GET", "/v1/units", DEV_USER_GAMMA));
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as UnitsBody; // typed for the assertions below
-    expect(body.units.map((u) => u.id)).toContain(unitId);
+    expect(await allUnitIds(DEV_USER_GAMMA)).toContain(unitId);
   });
 
   test("consejo reads only the name of a person, with no contact or document fields", async () => {

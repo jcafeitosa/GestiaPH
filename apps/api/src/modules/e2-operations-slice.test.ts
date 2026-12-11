@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { createApp } from "../app.ts";
 import {
   DEV_COPROPERTY_A,
@@ -7,7 +7,8 @@ import {
   DEV_USER_ZETA,
   resetDevTenantStore,
 } from "../tenant/dev-store.ts";
-import { resetOperationsFixtures } from "./operations/store.ts";
+import { resetOperationsFixtures, reservationFixtureSlot, SEED_UNITS } from "./operations/store.ts";
+import { linkResidentToUnit, unlinkResidentFixture } from "./operations/resident-fixture.ts";
 
 // Queries Postgres: runs only when TEST_DATABASE_URL is set (the tenant-rls CI job sets it).
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
@@ -21,6 +22,12 @@ const headers = (userId: string) => ({
   "x-dev-user-id": userId,
   "x-coproperty-id": DEV_COPROPERTY_A,
 });
+
+/** The exact window the BBQ fixture occupies, so the request must collide with it. */
+const overlapSlot = () => {
+  const { startsAt, endsAt } = reservationFixtureSlot("res-001");
+  return { starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString() };
+};
 
 describe.skipIf(!DB_TESTS)("E2 operations slice (M7, M11, M21, PQRS routing)", () => {
   test("pqrs with maintenance subject routes to M11", async () => {
@@ -44,6 +51,8 @@ describe.skipIf(!DB_TESTS)("E2 operations slice (M7, M11, M21, PQRS routing)", (
   });
 
   test("reservation overlap returns 409 es-CO", async () => {
+    // A resident books only units they hold (M1 user link), so ZETA holds 1501 for this request.
+    await linkResidentToUnit(DEV_USER_ZETA, SEED_UNITS["1501"]);
     const app = createApp();
     const res = await app.handle(
       new Request("http://localhost/v1/reservations", {
@@ -54,9 +63,8 @@ describe.skipIf(!DB_TESTS)("E2 operations slice (M7, M11, M21, PQRS routing)", (
         },
         body: JSON.stringify({
           area_id: "area-bbq",
-          unit_id: "1501",
-          starts_at: "2025-12-15T19:00:00.000Z",
-          ends_at: "2025-12-15T21:00:00.000Z",
+          unit_id: SEED_UNITS["1501"],
+          ...overlapSlot(),
           guest_count: 4,
         }),
       }),
@@ -109,3 +117,5 @@ describe.skipIf(!DB_TESTS)("E2 operations slice (M7, M11, M21, PQRS routing)", (
     expect(res.status).toBe(201);
   });
 });
+// Remove the fixture person so the other suites can insert the same dev user (person is unique per coproperty and user).
+afterAll(() => unlinkResidentFixture(DEV_USER_ZETA));

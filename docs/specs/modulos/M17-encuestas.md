@@ -1,7 +1,7 @@
 # M17 — Encuestas y votación ligera
 
 > Estado de preparación: **bloqueado** (G-LEGAL-ASM y G-TENANT abiertos; disclaimer depende de Legal). Dueño: CEO (D-1 a D-9, Q-1, Q-2, Q-8); asesor legal (Q-3 a Q-7); CTO (Q-9).
-> Estado de evidencia: **spec-only** (no hay rutas, tablas, contratos ni UI de encuesta en el repositorio).
+> Estado de evidencia: **parcial** (backend implementado: reglas, store, handlers, tablas `poll`/`poll_option`/`poll_vote`/`poll_ballot`, rutas `/v1/polls*` incluida la exportación, y eventos `poll.poll.published.v1` / `poll.poll.closed.v1` en el event store; sin contratos, sin UI web, sin aviso por M6 ni recordatorio 24 h). Detalle en §9.
 > Jurisdicción: **CO**. Locale `es-CO`, zona horaria `America/Bogota`.
 > Fuente de producto: [modulo-encuestas-votacion-ligera.md](../../product/modulo-encuestas-votacion-ligera.md) (estado draft).
 
@@ -69,41 +69,54 @@ Papéis reais: [roles.ts:6-19](../../../apps/api/src/auth/roles.ts).
 
 ## 5. Modelo de datos (planeado)
 
-Todas las tablas son **planeadas**; no existen en `apps/api/src/db/schema.ts` (tablas de tenant, auth, directorio y eventos sí existen; ver `data-model.md`). RLS: `coproperty_id` según [0001_tenant_rls.sql](../../../apps/api/db/migrations/0001_tenant_rls.sql).
+Tablas implementadas en [schema.ts:1102-1199](../../../apps/api/src/db/schema.ts) (`poll`, `poll_option`, `poll_vote`, `poll_ballot`) y en la migración [0053_m17_polls.sql](../../../apps/api/db/migrations/0053_m17_polls.sql) (número asignado por CTO, 71 líneas). Las cuatro tienen RLS forzada por `coproperty_id` ([0001_tenant_rls.sql](../../../apps/api/db/migrations/0001_tenant_rls.sql)). `jurisdiction_rule` **no existe**.
 
-| Tabla | Campos clave | Notas |
-| --- | --- | --- |
-| `poll` | `id`, `coproperty_id`, `country_code`, `kind`, `title`, `disclaimer_key`, `opens_at`, `closes_at`, `status`, `anonymity_mode`, `one_vote_per_unit`, `allow_change` | `country_code` por regla de jurisdicción |
-| `poll_option` | `id`, `poll_id`, `label`, `position` | |
-| `poll_vote` | `id`, `poll_id`, `unit_id`, `voter_person_id`, `option_ids`, `submitted_at` | `UNIQUE(poll_id, unit_id)` si política por unidad; ver D-2 |
-| `jurisdiction_rule` | `country_code`, `rule_key`, `value`, `source_ref` | Regla legal como dado; sin constante de país en código |
+| Tabla | Estado | Campos (código) | Notas |
+| --- | --- | --- | --- |
+| `poll` | implementada | `id`, `coproperty_id`, `title`, `kind`, `status`, `opens_at`, `closes_at`, `disclaimer_key`, `one_vote_per_unit`, `allow_change`, `anonymous`, `max_choices`, `allow_residents`, `live_results`, `created_by`, `created_at`, `published_at`, `closed_at` | `status` ∈ `draft`/`published`/`closed` (schema.ts:1126). Sin `country_code` (planeado, no hecho). `one_vote_per_unit` se guarda pero no lo lee la regla (ver §9). |
+| `poll_option` | implementada | `id`, `coproperty_id`, `poll_id`, `label`, `position` | `UNIQUE(poll_id, position)` |
+| `poll_vote` | implementada (recibo) | `id`, `coproperty_id`, `poll_id`, `unit_id`, `voter_person_id` (nullable), `submitted_at` | `UNIQUE(poll_id, unit_id)` (schema.ts:1171). Ya no guarda `option_ids` (schema.ts:1157-1177). |
+| `poll_ballot` | implementada (papeleta) | `id`, `coproperty_id`, `poll_id`, `receipt_id` (nullable, sin FK), `option_ids` (`uuid[]`) | Sin unidad ni marca de tiempo. Índice `poll_ballot_poll_idx`. Schema.ts:1181-1199. |
+| `jurisdiction_rule` | planeada | — | Regla legal como dato; sin constante de país en código |
+
+**Separación recibo / papeleta (implementada).**
+- `poll_vote` es el **recibo**: `unit_id`, `voter_person_id` (nullable), `submitted_at`. Prueba que la unidad votó y cuándo. No guarda opciones.
+- `poll_ballot` guarda solo `option_ids`, sin `unit_id` ni marca de tiempo.
+- Voto no anónimo: la papeleta conserva `receipt_id` apuntando al recibo, y así un cambio de voto reemplaza la papeleta existente.
+- Voto anónimo: `voter_person_id` queda en null y `receipt_id` en null. La papeleta no tiene a qué volver, por lo que no puede vincularse a la unidad.
+- Estado en código: `castVote` ([store.ts:250-336](../../../apps/api/src/modules/polls/store.ts)) inserta el recibo en [store.ts:314-325](../../../apps/api/src/modules/polls/store.ts) con `ON CONFLICT DO NOTHING` y la papeleta en [store.ts:328-333](../../../apps/api/src/modules/polls/store.ts), con `receiptId: row.anonymous ? null : receipt.id`.
+- Cambio de voto ([store.ts:298-312](../../../apps/api/src/modules/polls/store.ts)): actualiza `submitted_at` del recibo y `option_ids` de la papeleta ligada.
 
 Nota: el borrador de producto usa `PollResponse` (`poll_id`, `voter_person_id?`, `unit_id`, `option_ids`, `submitted_at`) — diferente de `poll_vote` aquí. Ver D-2.
 
 ## 6. API (planeada)
 
-Ninguna ruta existe hoy ([app.ts](../../../apps/api/src/app.ts)). Rutas propuestas:
+Rutas implementadas en [app.ts:276-283](../../../apps/api/src/app.ts) (8 rutas), handlers en [handlers.ts](../../../apps/api/src/modules/polls/handlers.ts). Roles según constantes en [poll-rules.ts:33-45](../../../apps/api/src/modules/polls/poll-rules.ts).
 
-| Método | Ruta | Rol | Nota |
+| Método | Ruta | Rol (código) | Nota |
 | --- | --- | --- | --- |
-| POST | `/v1/polls` | admin_ph, presidente_consejo | crea borrador |
-| POST | `/v1/polls/:id/publish` | admin_ph, presidente_consejo | publica y encola aviso (M6) |
-| POST | `/v1/polls/:id/votes` | copropietario, residente (según política) | voto único por unidad |
-| POST | `/v1/polls/:id/close` | admin_ph | cierre manual |
-| GET | `/v1/polls/:id/results` | consejo | agregado; sin PII en modo anónimo |
-| GET | `/v1/polls/:id/export` | admin_ph | PDF/CSV sin PII |
+| POST | `/v1/polls` | `POLL_MANAGE_ROLES`: admin_ph, presidente_consejo (handlers.ts:75) | crea borrador con opciones y disclaimer (handlers.ts:72-82) |
+| GET | `/v1/polls` | gestores, consejo, votantes (handlers.ts:87) | votantes no ven borradores (handlers.ts:92-94) |
+| GET | `/v1/polls/:id` | igual que la lista (handlers.ts:141) | borrador oculto a no gestores (handlers.ts:147) |
+| POST | `/v1/polls/:id/publish` | admin_ph, presidente_consejo (handlers.ts:115) | transición draft → published; agrega `poll.poll.published.v1` al event store (store.ts:181-193); aviso por M6 **no implementado** |
+| POST | `/v1/polls/:id/votes` | copropietario; residente solo si `allow_residents` (poll-rules.ts:71-74) | voto único por unidad activa; la unidad se resuelve por membresía y rol (ver §5 y abajo); `changed` si reemplaza (handlers.ts:135) |
+| POST | `/v1/polls/:id/close` | **solo admin_ph** (`POLL_CLOSE_ROLES`, poll-rules.ts:43; handlers.ts:117) | cierre manual; agrega `poll.poll.closed.v1` al event store con conteo de respondientes (store.ts:181-193) |
+| GET | `/v1/polls/:id/results` | consejo y admin (handlers.ts:154) | solo agregado; no visible antes de cierre salvo `live_results`; supresión por respondientes y fusión de opciones pequeñas (poll-rules.ts:225-257) |
+| GET | `/v1/polls/:id/export` | **solo admin_ph** (`POLL_EXPORT_ROLES`, poll-rules.ts:45; handlers.ts:161-176) | CSV de agregados solo tras cierre (store.ts:367-383; 409 `pollNotClosed` antes); sin unidad ni persona; `Content-Type: text/csv` |
+
+Elegibilidad de unidad para votar (store.ts:220-243, `resolveUnit`; consulta de membresías en store.ts:262-272): se usan las membresías activas (`valid_to` null) del votante. Una unidad cuenta solo si `unitVotable` (poll-rules.ts:196-204) combina el rol de membresía (`copropietario` o `residente`) con el rol de contexto. Si hay más de una unidad elegible y el cliente no indica `unitId`, responde `unitRequired` (store.ts:241).
 
 Escrituras de voto no mueven dinero, por lo que `Idempotency-Key` no es obligatorio; se recomienda para reintentos de red. Decisión en Q-9.
 
-## 7. Eventos (planeados)
+## 7. Eventos
 
-Vía plataforma de comunicaciones ([ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md), [spec](../../engineering/plataforma-comunicaciones-notificaciones-eventos.md)), outbox.
+Publicación y cierre se registran en el event store dentro de la misma transacción del cambio de estado ([store.ts:155-196](../../../apps/api/src/modules/polls/store.ts), `appendEvents` en store.ts:181-193). Los nombres siguen el patrón `<context>.<aggregate>.<fact>.v<n>` de ADR-020 ([ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md), [spec](../../engineering/plataforma-comunicaciones-notificaciones-eventos.md)); las constantes están en store.ts:27-28. Los payloads llevan solo identificadores y conteos, nunca datos de voto. La entrega por outbox a consumidores es pendiente (G-COMMS-PLATFORM).
 
-| Evento | Productor | Consumidor |
-| --- | --- | --- |
-| `poll.published.v1` | M17 | M6 (push), M14 |
-| `poll.closed.v1` | M17 | M6, M34 (log sin voto individual) |
-| `poll.results.published.v1` | M17 | M32 (transparencia, solo agregado; Q-6) |
+| Evento | Productor | Consumidor | Estado |
+| --- | --- | --- | --- |
+| `poll.poll.published.v1` | M17 (store.ts:27) | M6 (push), M14 | implementado en event store; entrega a consumidores pendiente |
+| `poll.poll.closed.v1` | M17 (store.ts:28) | M6, M34 (log sin voto individual) | implementado en event store; entrega a consumidores pendiente |
+| `poll.results.published.v1` | M17 | M32 (transparencia, solo agregado; Q-6) | planeado, sin código |
 
 ## 8. Requisitos no funcionales
 
@@ -129,13 +142,42 @@ Vía plataforma de comunicaciones ([ADR-020](../../architecture/adr/ADR-020-plat
 
 ## 9. Estado real (evidencia)
 
-| Elemento | Evidencia | Estado |
+Verificado leyendo los archivos (líneas al 2026-12-10).
+
+| Elemento | Evidencia (archivo:líneas) | Estado |
 | --- | --- | --- |
-| Rutas `poll`/`encuesta` | ausentes en [app.ts](../../../apps/api/src/app.ts) | spec-only |
-| Tablas | ausentes en [schema.ts](../../../apps/api/src/db/schema.ts) | spec-only |
-| Contratos | sin resultados en `packages/contracts/src` | spec-only |
-| UI web | sin resultados en `apps/web/src` | spec-only |
-| Votación fixture | [dev-fixtures.ts:321-331](../../../apps/api/src/modules/domain/dev-fixtures.ts) `castApprovalVote` incrementa `votes_cast` sin identidad ni dedupe; es de aprobaciones (M36), no de M17 | fixture |
+| Rutas `/v1/polls*` (8 rutas, incluida export) | [app.ts:276-283](../../../apps/api/src/app.ts) | implementado |
+| Reglas puras: tipos, estados, validación, política de voto, agregado, CSV | [poll-rules.ts:5-269](../../../apps/api/src/modules/polls/poll-rules.ts) | implementado |
+| Constante de supresión (3) y disclaimer provisional | [poll-rules.ts:21](../../../apps/api/src/modules/polls/poll-rules.ts), [poll-rules.ts:28-30](../../../apps/api/src/modules/polls/poll-rules.ts) | provisional |
+| Validación de anónimo (fuerza sin cambio y sin resultados en vivo, por rechazo) | [poll-rules.ts:95-99](../../../apps/api/src/modules/polls/poll-rules.ts); mensaje [handlers.ts:35-38](../../../apps/api/src/modules/polls/handlers.ts) | implementado |
+| Roles por acción (gestión, resultados, voto, cierre, export) | [poll-rules.ts:33-45](../../../apps/api/src/modules/polls/poll-rules.ts); [handlers.ts:75, 87, 115, 117, 141, 154, 165](../../../apps/api/src/modules/polls/handlers.ts) | implementado |
+| Store con `withTenantContext`; transiciones con lock; voto solo en unidad elegible del votante | [store.ts:155-204](../../../apps/api/src/modules/polls/store.ts) (transiciones y eventos); [store.ts:220-243](../../../apps/api/src/modules/polls/store.ts) (unidad) | implementado |
+| Voto, recibo y papeleta | [store.ts:250-336](../../../apps/api/src/modules/polls/store.ts) | implementado |
+| Agregado de resultados y supresión | [store.ts:339-362](../../../apps/api/src/modules/polls/store.ts); [poll-rules.ts:225-257](../../../apps/api/src/modules/polls/poll-rules.ts) | implementado |
+| Export CSV de agregados | [store.ts:364-383](../../../apps/api/src/modules/polls/store.ts); [poll-rules.ts:259-268](../../../apps/api/src/modules/polls/poll-rules.ts); [handlers.ts:161-176](../../../apps/api/src/modules/polls/handlers.ts) | implementado |
+| Handlers HTTP y mensajes es-CO | [handlers.ts:27-176](../../../apps/api/src/modules/polls/handlers.ts) | implementado |
+| Eventos `poll.poll.published.v1` / `poll.poll.closed.v1` en event store | [store.ts:27-28](../../../apps/api/src/modules/polls/store.ts), [store.ts:181-193](../../../apps/api/src/modules/polls/store.ts) | implementado (sin outbox ni consumidores) |
+| Tablas `poll`, `poll_option`, `poll_vote`, `poll_ballot` | [schema.ts:1102-1199](../../../apps/api/src/db/schema.ts) | implementado |
+| Migración | [0053_m17_polls.sql:1-71](../../../apps/api/db/migrations/0053_m17_polls.sql) | implementado |
+| Tests | [poll-rules.test.ts](../../../apps/api/src/modules/polls/poll-rules.test.ts), [polls-http.test.ts](../../../apps/api/src/modules/polls/polls-http.test.ts), [polls-rls.test.ts](../../../apps/api/src/modules/polls/polls-rls.test.ts) (RLS requiere Postgres; `skipIf`) | implementado |
+| Contratos | sin resultados en `packages/contracts/src` | no implementado |
+| UI web | sin resultados en `apps/web/src` | no implementado |
+| Votación de aprobaciones | [governance/store.ts:71](../../../apps/api/src/modules/governance/store.ts) `castApprovalVote` (M36, con identidad y registro propio) | fuera de M17 |
+
+**Gaps verificados en el código (no cubiertos por la spec):**
+- `consejero` figura como votante en §3, pero `POLL_VOTE_ROLES` solo incluye `copropietario` y `residente` (poll-rules.ts:41). Divergencia abierta con D-3.
+- `one_vote_per_unit` se guarda (poll-rules.ts:101; store.ts:102; schema.ts:1113) pero `decideVote` (poll-rules.ts:167-180) no lo consulta; la unicidad por unidad es fija (schema.ts:1169).
+- Estado efectivo: el `status` queda `published` después de `closes_at`; el cierre efectivo se calcula en lectura (poll-rules.ts:186-189; store.ts:81, 371) sin job. El cierre manual usa el `status` almacenado (store.ts:164), así que cerrar después del plazo sí persiste `closed` y emite el evento.
+- Supresión: el umbral se aplica a respondientes (ballots), no a selecciones (poll-rules.ts:212, 240). Con menos de 3 respondientes se ocultan todos los conteos (poll-rules.ts:240). Con 3 o más, cada opción con menos de 3 votos se agrupa en «Otras (agregado)» solo si ese residual suma al menos 3; si no, se ocultan todos los conteos (poll-rules.ts:242-255; etiqueta en store.ts:378).
+- Limitación conocida: en un voto no anónimo la papeleta enlaza con el recibo y, por tanto, con la unidad. Es intencional para permitir el cambio de voto; no aplica a encuestas anónimas.
+
+**Pendiente:**
+1. UI con shadcn dashboard-01 (web); hoy no hay pantalla.
+2. Aviso de publicación por M6 y [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) (G-COMMS-PLATFORM); el evento ya se registra, falta su entrega.
+3. Recordatorio 24 h con ventana de horario de Ley 2300 (Q-4, G-LEGAL-COMMS-HORARIO).
+4. Retención de votos y resultados (Q-5, G-COMMS-RETENCION).
+5. Paquete de contratos en `packages/contracts` (M17-4).
+6. Auditoría de publicación, cierre y exportación más allá del event store (§8.3).
 
 ## 10. Pruebas (planeadas)
 
@@ -151,6 +193,35 @@ Vía plataforma de comunicaciones ([ADR-020](../../architecture/adr/ADR-020-plat
 | T-8 | Aislamiento por `coproperty_id` | §5 | fuga entre conjuntos |
 
 ## 11. Debate (equipo completo, simulado)
+
+### Decisiones registradas (2026-12-10)
+
+Todas revocables por el CEO. Estado de implementación según el código al 2026-12-10.
+
+- Un voto por unidad. `[DECIDIDO-CEO 2026-12-10, revogável]`. Implementado para `poll_vote` (schema.ts:1169) con el `ON CONFLICT` de store.ts:323 y `alreadyVoted` (store.ts:325); la bandera `one_vote_per_unit` aún no gobierna la regla (§9).
+- Cambio de voto desactivado por defecto. `[DECIDIDO-CEO 2026-12-10, revogável]`. Implementado: `allow_change=false` por defecto (poll-rules.ts:98) y `alreadyVoted` cuando no se permite (poll-rules.ts:171).
+- Anónimo fuerza: sin cambio de voto y sin resultados en vivo. `[DECIDIDO-CEO 2026-12-10, revogável]`. Implementado por rechazo: crear una encuesta anónima con `allowChange` o `liveResults` responde `anonymousIncompatible` (poll-rules.ts:95-99; handlers.ts:35-38). Además, el recibo anónimo no tiene `voter_person_id` y la papeleta no tiene `receipt_id` (store.ts:320, 331).
+- Resultados solo agregados tras el cierre; supresión por debajo de 3 respondientes y fusión de opciones pequeñas. `[DECIDIDO-CEO 2026-12-10, revogável]`, umbral provisional. Implementado: supresión por respondientes (poll-rules.ts:240) y fusión en «Otras (agregado)» (poll-rules.ts:242-255).
+- Texto de disclaimer provisional. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`. Implementado como placeholder (poll-rules.ts:28-30).
+- Cierre solo por `admin_ph`. `[DECIDIDO-CEO 2026-12-10, revogável]`. Implementado: `POLL_CLOSE_ROLES = [ADMIN_PH]` (poll-rules.ts:43) y chequeo en handlers.ts:117. Publicar y crear siguen en `POLL_MANAGE_ROLES` (poll-rules.ts:33).
+- Estado efectivo derivado de `closes_at`, sin job. `[DECIDIDO-CEO 2026-12-10, revogável]`. Implementado en lectura (poll-rules.ts:186-189; store.ts:81).
+
+Recibo y papeleta separados (§5) están implementados en `poll_vote` y `poll_ballot`, pero no están marcados como decisión en esta sección.
+
+### Decisões pendentes (D-n) — índice da fila de 2026-12-10
+
+Índice gerado a partir de [fila-decisoes-2026-12-10.tsv](../../programa/fila-decisoes-2026-12-10.tsv). Estado de todas: `pendente` (a fila não registra estado; a resposta, quando houver, vai para a linha correspondente). Mantém os IDs `D-n` já citados no texto da spec.
+
+| D-n | Decisão | Dono (fila) | Estado |
+| --- | --- | --- | --- |
+| D-2 | Definir modelo de voto: poll_vote da spec ou PollResponse com voter_person_id | CEO | `pendente CEO` |
+| D-3 | Definir se o voto é por unidade ou por pessoa, com RBAC para consejero | CEO | `pendente CEO` |
+| D-4 | Decidir se o voto pode ser trocado (allow_change) | CEO | `pendente CEO` |
+| D-5 | Confirmar fase do módulo: P2 do catálogo ou P1 do produto | CEO | `pendente CEO` |
+| D-6 | Confirmar que quórum, acta e asamblea virtual ficam fora de M17 | CEO | `pendente CEO` |
+| D-7 | Confirmar que firma electrónica de resultados fica fora de M17 | CEO | `pendente CEO` |
+| D-8 | Confirmar que CSAT de SAC fica fora de M17 | CEO | `pendente CEO` |
+| D-9 | Confirmar que pagos ou cobro ficam fora de M17 | CEO | `pendente CEO` |
 
 Debate simulado; no es decisión del CEO.
 
@@ -221,7 +292,7 @@ Conflictos de fuente (D-n):
 | --- | --- | --- |
 | M17-1 | Resolver D-1 y Q-1 (ID del módulo) | bloqueado |
 | M17-2 | Disclaimer y copy con Legal (Q-3, G-LEGAL-ASM) | bloqueado |
-| M17-3 | Modelo `poll`/`poll_option`/`poll_vote` con RLS (G-TENANT) | bloqueado |
-| M17-4 | Rutas de §6 con contratos en `packages/contracts` | pronto tras M17-3 |
-| M17-5 | Evento `poll.*` vía ADR-020 (G-COMMS-PLATFORM) | bloqueado |
+| M17-3 | Modelo `poll`/`poll_option`/`poll_vote`/`poll_ballot` con RLS (G-TENANT) | implementado en código (0053); G-TENANT sigue abierto |
+| M17-4 | Rutas de §6 con contratos en `packages/contracts` | pendiente |
+| M17-5 | Evento `poll.*` vía ADR-020: registro en event store hecho; outbox y entrega (G-COMMS-PLATFORM) | parcial |
 | M17-6 | Pruebas T-1 a T-8 | pronto tras M17-3 |

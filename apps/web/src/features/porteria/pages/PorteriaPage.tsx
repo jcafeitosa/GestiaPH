@@ -12,6 +12,7 @@ import { countBy, topN } from "@/components/app/dashboard/aggregate";
 import { DataTable, type DataColumn } from "@/components/app/DataTable";
 import { FormField } from "@/components/app/FormField";
 import { PageHeader } from "@/components/app/PageHeader";
+import GuestWifiHeader from "../components/GuestWifiHeader.tsx";
 import { StateMessage } from "@/components/app/StateMessage";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { SubmitButton } from "@/components/app/SubmitButton";
@@ -183,7 +184,11 @@ export default function PorteriaPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={esCO.porteria.title} description={porteriaEs.description} />
+      <PageHeader
+        title={esCO.porteria.title}
+        description={porteriaEs.description}
+        actions={canSeeGate ? <GuestWifiHeader copropertyId={copropertyId} /> : undefined}
+      />
 
       <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="space-y-4">
         <TabsList className="h-auto w-full flex-wrap justify-start sm:w-auto">

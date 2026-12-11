@@ -12,6 +12,8 @@ import {
   getPqrs,
   createReservation,
   createSecurityIncident,
+  listReservationsForUnits,
+  transitionReservation,
   listCommonAreas,
   listObligations,
   listParcels,
@@ -21,7 +23,7 @@ import {
   listSecurityIncidents,
   listVisitors,
   listWorkTasks,
-  updateWorkTaskStatus,
+  updateWorkTask,
 } from "./store.ts";
 import {
   normalizePqrsTypeCode,
@@ -29,6 +31,11 @@ import {
   suggestsWorkOrderFromSubject,
 } from "./routing.ts";
 import { isPqrsStatus } from "./pqrs-status.ts";
+import { unitsOfUser } from "../directorio/service.ts";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Roles that book and cancel for any unit of the coproperty. A resident with only resident roles is limited to own units. */
+const UNIT_WIDE_ROLES: string[] = [Role.ADMIN_PH, Role.DIRECTOR];
 
 // Read (list and read-one) is limited to roles that handle or oversee every case of the coproperty.
 // Residente and copropietario are left out on purpose (spec M5 C-1): the pqrs table has no requester
@@ -195,8 +202,10 @@ export async function handleListCommonAreas(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
+  // CEO decision 2026-12-10: director reads and writes common areas' operations (reservations, tasks).
   const allowed: string[] = [
     Role.ADMIN_PH,
+    Role.DIRECTOR,
     Role.RESIDENTE,
     Role.COPROPIETARIO,
     Role.PORTERIA,
@@ -209,6 +218,17 @@ export async function handleListCommonAreas(
   return Response.json({ items: await listCommonAreas(ctxOrErr) });
 }
 
+/** GET /v1/reservations/mine: the reservations of the units the resident holds (M1 user link). */
+export async function handleListMyReservations(request: Request): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!ctxOrErr.roles.some((r) => r === Role.RESIDENTE || r === Role.COPROPIETARIO)) {
+    return errorResponse("forbiddenRole");
+  }
+  const units = await unitsOfUser(ctxOrErr.userId, ctxOrErr.copropertyId);
+  return Response.json({ items: await listReservationsForUnits(ctxOrErr, units) });
+}
+
 export async function handleListReservations(
   request: Request,
 ): Promise<Response> {
@@ -216,9 +236,12 @@ export async function handleListReservations(
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
   // Residentes and copropietarios have no user→unit link, so a list would expose every unit's reservations.
+  // CEO decision 2026-12-10: director reads all reservations and staff reads them too (read-only).
   const allowed: string[] = [
     Role.ADMIN_PH,
+    Role.DIRECTOR,
     Role.PORTERIA,
+    Role.STAFF,
   ];
   if (!ctxOrErr.roles.some((r) => allowed.includes(r))) {
     return errorResponse("forbiddenRole");
@@ -235,6 +258,7 @@ export async function handleCreateReservation(
 
   const allowed: string[] = [
     Role.ADMIN_PH,
+    Role.DIRECTOR,
     Role.RESIDENTE,
     Role.COPROPIETARIO,
   ];
@@ -283,6 +307,30 @@ export async function handleCreateReservation(
     );
   }
 
+  // RN-3 is a pure rule: answered before any database access, as the reservation range test expects.
+  if (!(Date.parse(body.starts_at) < Date.parse(body.ends_at))) {
+    return Response.json(
+      { error: "invalid_range", message: "Fechas inválidas: la fecha de fin debe ser posterior a la de inicio." },
+      { status: 400 },
+    );
+  }
+  if (!UUID_RE.test(body.unit_id)) {
+    return Response.json(
+      { error: "unknown_unit", message: "Unidad no encontrada." },
+      { status: 400 },
+    );
+  }
+  // Residents book only for units they hold (M1 user link); admin_ph and director book for any unit of the coproperty.
+  if (!ctxOrErr.roles.some((r) => UNIT_WIDE_ROLES.includes(r))) {
+    const mine = await unitsOfUser(ctxOrErr.userId, ctxOrErr.copropertyId);
+    if (!mine.includes(body.unit_id)) {
+      return Response.json(
+        { error: "unit_not_held", message: "Solo puede reservar en unidades de las que es titular o residente." },
+        { status: 403 },
+      );
+    }
+  }
+
   const result = await createReservation(ctxOrErr, {
     area_id: body.area_id,
     unit_id: body.unit_id,
@@ -298,14 +346,68 @@ export async function handleCreateReservation(
       overlap: "Este horario ya no está disponible.",
       capacity: "El número de invitados supera el aforo de la zona.",
       unknown_area: "Zona común no encontrada.",
+      too_long: "La reserva supera la duración máxima de la zona.",
+      too_soon: "La reserva debe hacerse con al menos 24 horas de anticipación.",
+      too_far: "La reserva no puede hacerse con más de 90 días de anticipación.",
+      active_limit: "La unidad ya tiene el máximo de reservas activas.",
+      unknown_unit: "Unidad no encontrada.",
     };
+    const status =
+      result.code === "invalid_range" || result.code.startsWith("too_") || result.code === "unknown_unit"
+        ? 400
+        : 409;
     return Response.json(
       { error: result.code, message: messages[result.code] },
-      { status: result.code === "invalid_range" ? 400 : 409 },
+      { status },
     );
   }
 
   return Response.json({ reservation: result.reservation }, { status: 201 });
+}
+
+// M7 RN-4b / RN-5: approve and reject are admin only. Cancel is admin, or the holder of the reservation's unit
+// (resident or copropietario whose unit_membership covers it). A non-holder gets forbidden, whether or not the id exists.
+const RESERVATION_ACTION_ROLES: string[] = [Role.ADMIN_PH];
+const HOLDER_ROLES: string[] = [Role.RESIDENTE, Role.COPROPIETARIO];
+
+async function handleReservationAction(
+  request: Request,
+  id: string,
+  to: "confirmed" | "rejected" | "cancelled",
+): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+
+  const isAdmin = ctxOrErr.roles.some((r) => RESERVATION_ACTION_ROLES.includes(r));
+  const isHolder = to === "cancelled" && ctxOrErr.roles.some((r) => HOLDER_ROLES.includes(r));
+  if (!isAdmin && !isHolder) {
+    return errorResponse("forbiddenRole");
+  }
+
+  const result = await transitionReservation(ctxOrErr, id, to, isAdmin ? "admin" : "holder");
+  if (!result.ok) {
+    if (result.code === "not_found") {
+      return Response.json({ error: "not_found", message: "Reserva no encontrada." }, { status: 404 });
+    }
+    if (result.code === "forbidden") return errorResponse("forbiddenRole");
+    return Response.json(
+      { error: "invalid_transition", message: "La reserva no puede cambiar a ese estado." },
+      { status: 409 },
+    );
+  }
+  return Response.json({ reservation: result.reservation });
+}
+
+export function handleApproveReservation(request: Request, id: string): Promise<Response> {
+  return handleReservationAction(request, id, "confirmed");
+}
+
+export function handleRejectReservation(request: Request, id: string): Promise<Response> {
+  return handleReservationAction(request, id, "rejected");
+}
+
+export function handleCancelReservation(request: Request, id: string): Promise<Response> {
+  return handleReservationAction(request, id, "cancelled");
 }
 
 export async function handleListWorkTasks(
@@ -314,7 +416,7 @@ export async function handleListWorkTasks(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  const allowed: string[] = [Role.ADMIN_PH, Role.STAFF, Role.PORTERIA];
+  const allowed: string[] = [Role.ADMIN_PH, Role.DIRECTOR, Role.STAFF, Role.PORTERIA];
   if (!ctxOrErr.roles.some((r) => allowed.includes(r))) {
     return errorResponse("forbiddenRole");
   }
@@ -329,13 +431,16 @@ export async function handlePatchWorkTask(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  if (!ctxOrErr.roles.includes(Role.ADMIN_PH) && !ctxOrErr.roles.includes(Role.STAFF)) {
+  // CEO decision 2026-12-10: admin_ph and director update any task and assign it. Staff updates the
+  // status of tasks assigned to it (migration 0030), and cannot assign.
+  const manager = hasAnyRole(ctxOrErr.roles, [Role.ADMIN_PH, Role.DIRECTOR]);
+  if (!manager && !hasAnyRole(ctxOrErr.roles, [Role.STAFF])) {
     return errorResponse("forbiddenRole");
   }
 
-  let body: { status?: string };
+  let body: { status?: string; assignee_user_id?: string | null };
   try {
-    body = (await request.json()) as { status?: string };
+    body = (await request.json()) as { status?: string; assignee_user_id?: string | null };
   } catch {
     return Response.json(
       { error: "invalid_json", message: "Cuerpo JSON inválido." },
@@ -363,10 +468,24 @@ export async function handlePatchWorkTask(
     );
   }
 
-  const row = await updateWorkTaskStatus(
+  if (body.assignee_user_id !== undefined) {
+    if (!manager) return errorResponse("forbiddenRole");
+    if (body.assignee_user_id !== null && typeof body.assignee_user_id !== "string") {
+      return Response.json(
+        { error: "invalid_payload", message: "Asignado inválido." },
+        { status: 400 },
+      );
+    }
+  }
+
+  const row = await updateWorkTask(
     ctxOrErr,
     taskId,
-    body.status as (typeof statuses)[number],
+    {
+      status: body.status as (typeof statuses)[number],
+      ...(body.assignee_user_id !== undefined ? { assigneeUserId: body.assignee_user_id } : {}),
+    },
+    { ownOnly: !manager },
   );
   if (!row) {
     return Response.json(
