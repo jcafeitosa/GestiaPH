@@ -26,17 +26,17 @@ const headers = (userId: string) => ({
 });
 
 describe.skipIf(!DB_TESTS)("P0/P1 domain routes (dev fixtures)", () => {
-  test("council summary answers 501 until M32 persistence lands (no fixture widgets)", async () => {
+  test("council summary keeps the real M36 count and marks M32 widgets pending (null, no fixtures)", async () => {
     const app = createApp();
     const res = await app.handle(
       new Request("http://localhost/v1/council/dashboard-summary", {
         headers: headers(DEV_USER_GAMMA),
       }),
     );
-    expect(res.status).toBe(501);
-    expect(((await res.json()) as any).error).toBe(
-      "not_implemented_persistence",
-    );
+    const body = (await res.json()) as any;
+    expect(body.widgets.pending_approvals_m36).toBe(2);
+    expect(body.widgets.rendicion_period_open_m32).toBeNull();
+    expect(body.widgets.portal_transparencia_nivel).toBeNull();
   });
 
   test("consejo can vote approval", async () => {
