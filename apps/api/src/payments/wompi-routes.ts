@@ -83,10 +83,10 @@ export async function handleWompiCheckoutSignature(
   config: WompiConfig | null,
   deps: CheckoutDeps = defaultCheckoutDeps,
 ): Promise<Response> {
-  if (!config) return wompiNotConfigured();
-  // Session and tenant first: an anonymous caller learns nothing about the body rules.
+  // Session and tenant first: an anonymous caller learns nothing about the body rules or the gateway state.
   const ctx = await deps.resolveTenant(req);
   if (ctx instanceof Response) return ctx;
+  if (!config) return wompiNotConfigured();
   let body: unknown;
   try {
     body = await req.json();

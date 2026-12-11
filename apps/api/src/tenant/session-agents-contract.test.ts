@@ -439,13 +439,23 @@ describe.skipIf(!enabled)("session, agents, payments and public contract conform
           body: JSON.stringify(bad),
         }),
         config,
+        {
+          resolveTenant: async () => ({
+            userId: "user-1",
+            copropertyId: "11111111-1111-4111-8111-111111111111",
+            managementCompanyId: "mc-1",
+            roles: [],
+            principalKind: "human",
+          }),
+          findIntent: async () => null,
+        },
       );
       expect(res.status).toBe(400);
     });
 
-    test("checkout-signature app route answers 503 when Wompi is not configured", async () => {
+    test("checkout-signature app route answers 401 without a session, before the gateway state is read", async () => {
       const res = await call("/v1/payments/wompi/checkout-signature", { body: checkoutFixture });
-      expect(res.status).toBe(503);
+      expect(res.status).toBe(401);
     });
 
     const memoryStore = (): WompiEventStore & { rows: string[] } => {
