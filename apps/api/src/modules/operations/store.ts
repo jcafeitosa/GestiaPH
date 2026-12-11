@@ -4,7 +4,6 @@ import {
   commonArea,
   coproperties,
   eventStore,
-  managementCompanies,
   obligation,
   parcel,
   pqrs,
@@ -18,6 +17,7 @@ import {
 import { isExclusionViolation } from "../../db/pg-errors.ts";
 import { appendEvents } from "../../events/event-store.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID } from "../../tenant/dev-store.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 import { enterOwnerTenantScope, withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { unitIdsOfUserIn } from "../directorio/service.ts";
@@ -704,20 +704,15 @@ const INCIDENT_FIXTURES = [
  */
 export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now = Date.now()): Promise<void> {
   await enterOwnerTenantScope(tx, copropertyId);
-  // units reference coproperties (FK). The dev coproperty row comes from here when the dev seed has not created it.
-  await tx
-    .insert(managementCompanies)
-    .values({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administración de desarrollo" })
-    .onConflictDoNothing();
-  await tx
-    .insert(coproperties)
-    .values({
-      id: copropertyId,
-      managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
-      displayName: "Conjunto de desarrollo A",
-      countryCode: "CO",
-    })
-    .onConflictDoNothing();
+  // Root rows (management company, coproperty) are written on the owner connection, one transaction per row (see owner-write.ts).
+  // The units below reference the coproperty (FK), so these run first.
+  await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administración de desarrollo" });
+  await ownerInsertCoproperties({
+    id: copropertyId,
+    managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
+    displayName: "Conjunto de desarrollo A",
+    countryCode: "CO",
+  });
   await tx
     .insert(units)
     .values(
@@ -759,12 +754,13 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now
   ];
   await tx.insert(commonArea).values(areas).onConflictDoNothing();
 
-  const reservationUnitCodes = Object.keys(SEED_UNITS) as (keyof typeof SEED_UNITS)[];
+  // res-001 is the unit 1204 booking; the other fixtures sit on 1501. 1204 keeps room for the booking-rule tests and
+  // 2001 and 2002 stay empty for them.
   const reservations = RESERVATION_FIXTURES.map((row, index) => ({
     id: row.id,
     copropertyId,
     areaId: row.areaId,
-    unitId: SEED_UNITS[reservationUnitCodes[index % reservationUnitCodes.length] ?? "1204"],
+    unitId: row.id === "res-001" ? SEED_UNITS["1204"] : SEED_UNITS["1501"],
     startsAt: row.id === "res-001" ? SEED_RESERVATION_START : fixtureSlot(row.offsetDays, 18, now),
     endsAt: row.id === "res-001" ? new Date(SEED_RESERVATION_START.getTime() + 4 * 3_600_000) : fixtureSlot(row.offsetDays, 22, now),
     guestCount: row.guestCount,
