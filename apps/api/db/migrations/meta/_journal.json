@@ -332,6 +332,13 @@
       "breakpoints": true
     },
     {
+      "idx": 53,
+      "version": "7",
+      "when": 1798001550000,
+      "tag": "0053_m17_polls",
+      "breakpoints": true
+    },
+    {
       "idx": 81,
       "version": "7",
       "when": 1798001600000,
@@ -348,8 +355,36 @@
     {
       "idx": 83,
       "version": "7",
-      "when": 1798001800000,
-      "tag": "0083_platform_pilot_lead_intake",
+      "when": 1798002100000,
+      "tag": "0083_m69_intranet_post",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1798002200000,
+      "tag": "0084_coproperty_management_link_birth",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1798002300000,
+      "tag": "0085_membership_active_link_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1798002400000,
+      "tag": "0086_wifi_event_credential",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798002500000,
+      "tag": "0087_platform_pilot_lead_intake",
       "breakpoints": true
     }
   ]

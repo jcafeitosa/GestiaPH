@@ -26,3 +26,19 @@ export const commonAreasListSchema = z.object({
 export const reservationsListSchema = z.object({
   items: z.array(reservationSchema),
 });
+
+/**
+ * POST /v1/reservations. All five fields are required. guest_count must be an integer of at least 1. The handler
+ * checks the date range (starts_at before ends_at) and the area, capacity and overlap rules; those answer 400 or 409.
+ */
+export const reservationCreateBodySchema = z.object({
+  area_id: z.string().min(1),
+  unit_id: z.string().min(1),
+  starts_at: z.string().min(1),
+  ends_at: z.string().min(1),
+  guest_count: z.number().int().min(1),
+});
+
+export const reservationCreateResponseSchema = z.object({
+  reservation: reservationSchema,
+});
