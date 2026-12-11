@@ -61,7 +61,7 @@ export default function SignUpPage() {
 
   return (
     <div className="grid gap-6">
-      <header className="grid gap-1">
+      <header className="grid gap-1 text-left">
         <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
         <p className="text-sm text-muted-foreground">{t.subtitle}</p>
       </header>
@@ -121,8 +121,8 @@ export default function SignUpPage() {
         </SubmitButton>
       </form>
 
-      <nav className="text-sm">
-        <Link to={signInHref} className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline">
+      <nav className="border-t pt-5 text-center text-sm text-muted-foreground">
+        <Link to={signInHref} className="inline-flex min-h-11 items-center justify-center text-primary underline-offset-4 hover:underline">
           {t.goSignIn}
         </Link>
       </nav>

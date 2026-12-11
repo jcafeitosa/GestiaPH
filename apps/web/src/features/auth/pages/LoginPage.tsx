@@ -79,7 +79,7 @@ export default function LoginPage() {
   return (
     <div className="grid gap-6">
       <header className="flex items-start justify-between gap-4">
-        <div className="grid gap-1">
+        <div className="grid gap-1 text-left">
           <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
           <p className="text-sm text-muted-foreground">{t.subtitle}</p>
         </div>
@@ -173,11 +173,11 @@ export default function LoginPage() {
         </div>
       )}
 
-      <nav className="grid gap-2 text-sm">
-        <Link to="/recuperar" className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline">
+      <nav className="grid gap-3 border-t pt-5 text-center text-sm text-muted-foreground">
+        <Link to="/recuperar" className="inline-flex min-h-11 items-center justify-center text-primary underline-offset-4 hover:underline">
           {t.forgot}
         </Link>
-        <Link to="/registro" className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline">
+        <Link to="/registro" className="inline-flex min-h-11 items-center justify-center text-primary underline-offset-4 hover:underline">
           {t.goSignUp}
         </Link>
       </nav>
