@@ -268,7 +268,7 @@ export function createApp() {
       }
       set.headers["content-type"] = "text/plain; version=0.0.4; charset=utf-8";
       return toPrometheusText(httpRed.snapshot());
-    })
+    }, { detail: { hide: true } })
     .get("/health", async ({ set }) => {
       const body = await createReadinessBody({
         database: async () => {
