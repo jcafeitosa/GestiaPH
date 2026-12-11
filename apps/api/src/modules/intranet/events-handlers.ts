@@ -72,6 +72,8 @@ export async function handleEventIcs(request: Request, id: string): Promise<Resp
     headers: {
       "content-type": "text/calendar; charset=utf-8",
       "content-disposition": `attachment; filename="evento-${row.id}.ics"`,
+      "cache-control": "private, no-store",
+      "x-content-type-options": "nosniff",
     },
   });
 }

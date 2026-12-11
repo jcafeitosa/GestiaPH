@@ -34,3 +34,10 @@ describe("M69 agenda ICS", () => {
     expect(ics).toContain("\r\n x");
   });
 });
+
+describe("escapeIcsText folds every line break", () => {
+	test("a lone carriage return is escaped like LF, so it cannot start a new property", () => {
+		expect(escapeIcsText("a\rATTENDEE:x")).toBe("a\\nATTENDEE:x");
+		expect(escapeIcsText("a\r\nb")).toBe("a\\nb");
+	});
+});

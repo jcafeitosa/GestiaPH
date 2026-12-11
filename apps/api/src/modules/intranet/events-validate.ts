@@ -46,11 +46,13 @@ function validTimes(starts: Date, ends: Date): boolean {
 export function parseEventInput(body: Record<string, unknown>, now: Date = new Date()): EventInput | null {
   const title = text(body.title, TITLE_MAX);
   const description = body.description === undefined ? "" : text(body.description, DESCRIPTION_MAX, true);
-  const location = body.location === undefined || body.location === null ? null : text(body.location, LOCATION_MAX);
+  const rawLocation = body.location;
+  const location = rawLocation === undefined || rawLocation === null ? null : text(rawLocation, LOCATION_MAX);
   const audience = oneOf(body.audience ?? "all", EVENT_AUDIENCES);
   const startsAt = instant(body.starts_at);
   const endsAt = instant(body.ends_at);
-  if (!title || description === null || location === undefined || !audience || !startsAt || !endsAt) return null;
+  if (rawLocation !== undefined && rawLocation !== null && location === null) return null;
+  if (!title || description === null || !audience || !startsAt || !endsAt) return null;
   if (!validTimes(startsAt, endsAt)) return null;
   if (startsAt <= now) return null;
   return { title, description, location, audience, startsAt, endsAt };

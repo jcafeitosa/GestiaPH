@@ -41,3 +41,17 @@ describe("M69 agenda validation", () => {
     expect(parseRsvpBody({ response: "yes" })).toBeNull();
   });
 });
+
+describe("create rejects an invalid location instead of dropping it", () => {
+	const now = new Date("2030-01-01T00:00:00Z");
+	const base = { title: "Asamblea", starts_at: "2030-01-02T10:00:00Z", ends_at: "2030-01-02T11:00:00Z" };
+	test("empty, blank, numeric and over-long locations are rejected", () => {
+		for (const location of ["", "   ", 5, "x".repeat(201)]) {
+			expect(parseEventInput({ ...base, location }, now)).toBeNull();
+		}
+	});
+	test("an absent or null location is accepted as no location", () => {
+		expect(parseEventInput({ ...base }, now)?.location).toBeNull();
+		expect(parseEventInput({ ...base, location: null }, now)?.location).toBeNull();
+	});
+});
