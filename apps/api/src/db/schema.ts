@@ -1773,3 +1773,56 @@ export const wifiEventCredential = pgTable(
     copropertyIsolation("wifi_event_credential_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
+
+// M69 intranet, slice 2: eventos y agenda de la copropiedad. Reserved number 0126 (CTO queue, docs/programa/migracoes-alocacao.md).
+// Only admin_ph writes events (checked in the API). RSVP is one row per user and event; the API uses the session user only.
+export const intranetEvent = pgTable(
+  "intranet_event",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    title: text("title").notNull(),
+    description: text("description").notNull().default(""),
+    location: text("location"),
+    audience: text("audience").notNull().default("all"),
+    status: text("status").notNull().default("scheduled"),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    createdByUserId: text("created_by_user_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("intranet_event_agenda_idx").on(t.copropertyId, t.status, t.startsAt, t.id),
+    check("intranet_event_title_check", sql`char_length(btrim(${t.title})) between 1 and 200`),
+    check("intranet_event_description_check", sql`char_length(${t.description}) <= 5000`),
+    check("intranet_event_location_check", sql`${t.location} is null or char_length(btrim(${t.location})) between 1 and 200`),
+    check("intranet_event_audience_check", sql`${t.audience} in ('all', 'owners')`),
+    check("intranet_event_status_check", sql`${t.status} in ('scheduled', 'cancelled')`),
+    check("intranet_event_time_check", sql`${t.endsAt} > ${t.startsAt}`),
+    copropertyIsolation("intranet_event_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const intranetEventRsvp = pgTable(
+  "intranet_event_rsvp",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => intranetEvent.id, { onDelete: "restrict" }),
+    userId: text("user_id").notNull(),
+    response: text("response").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("intranet_event_rsvp_unique").on(t.eventId, t.userId),
+    check("intranet_event_rsvp_response_check", sql`${t.response} in ('going', 'not_going')`),
+    copropertyIsolation("intranet_event_rsvp_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();

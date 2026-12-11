@@ -5,7 +5,7 @@
 import { describe } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { intranetPost, intranetPostAudit } from "../db/schema.ts";
+import { intranetEvent, intranetEventRsvp, intranetPost, intranetPostAudit } from "../db/schema.ts";
 import { DEV_MANAGEMENT_COMPANY_ID } from "./dev-store.ts";
 import { DB_TESTS, defineProbeSuite, type Probe } from "./cross-tenant-probe.ts";
 
@@ -13,6 +13,55 @@ const DEV_MC = DEV_MANAGEMENT_COMPANY_ID;
 
 
 const PROBES: Probe[] = [
+  {
+    table: "intranet_event",
+    parents: async () => {},
+    seedManagementCompany: () => DEV_MC,
+    insert: async (tx, co) => {
+      const id = randomUUID();
+      await tx.insert(intranetEvent).values({
+        id,
+        copropertyId: co,
+        title: `cross-g4-${id.slice(0, 8)}`,
+        audience: "all",
+        status: "scheduled",
+        startsAt: new Date(Date.now() + 86_400_000),
+        endsAt: new Date(Date.now() + 90_000_000),
+        createdByUserId: "cross-g4-author",
+      });
+      return sql`id = ${id}::uuid`;
+    },
+    mutate: sql`title = 'pwned'`,
+    cleanup: async (tx) => {
+      await tx.execute(sql`delete from intranet_event where created_by_user_id = 'cross-g4-author'`);
+    },
+  },
+  {
+    table: "intranet_event_rsvp",
+    parents: async () => {},
+    seedManagementCompany: () => DEV_MC,
+    insert: async (tx, co) => {
+      const eventId = randomUUID();
+      await tx.insert(intranetEvent).values({
+        id: eventId,
+        copropertyId: co,
+        title: `cross-g4-${eventId.slice(0, 8)}`,
+        audience: "all",
+        status: "scheduled",
+        startsAt: new Date(Date.now() + 86_400_000),
+        endsAt: new Date(Date.now() + 90_000_000),
+        createdByUserId: "cross-g4-author",
+      });
+      const id = randomUUID();
+      await tx.insert(intranetEventRsvp).values({ id, copropertyId: co, eventId, userId: "cross-g4-user", response: "going" });
+      return sql`id = ${id}::uuid`;
+    },
+    mutate: sql`response = 'not_going'`,
+    cleanup: async (tx) => {
+      await tx.execute(sql`delete from intranet_event_rsvp where user_id = 'cross-g4-user'`);
+      await tx.execute(sql`delete from intranet_event where created_by_user_id = 'cross-g4-author'`);
+    },
+  },
   {
     table: "intranet_post",
     parents: async () => {},

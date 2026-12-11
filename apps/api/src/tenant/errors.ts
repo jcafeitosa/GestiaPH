@@ -131,6 +131,16 @@ export const tenantErrors = {
     message: "La publicación no existe en esta copropiedad.",
     status: 404,
   },
+  intranetEventNotFound: {
+    code: "intranet_event_not_found",
+    message: "El evento no existe en esta copropiedad.",
+    status: 404,
+  },
+  intranetEventLocked: {
+    code: "intranet_event_locked",
+    message: "El evento ya empezó, terminó o fue cancelado y no admite cambios.",
+    status: 409,
+  },
   intranetPostTransitionInvalid: {
     code: "intranet_post_transition_invalid",
     message: "Esa publicación no puede pasar a ese estado.",

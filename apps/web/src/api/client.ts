@@ -118,11 +118,34 @@ export function apiGet<T = unknown>(path: string, options?: CallOptions): Promis
   return request<T>(path, { method: "GET" }, options);
 }
 
+/** GET that returns the raw Response (for file downloads). Throws ApiError like the JSON helpers. */
+export async function apiGetRaw(path: string, options: CallOptions = {}): Promise<Response> {
+  const res = await fetch(path, { headers: { Accept: "*/*", ...requestHeaders(), ...options.headers } });
+  if (!res.ok) {
+    if (res.status === 401 && !options.skipUnauthorizedHandler) unauthorizedHandler?.();
+    const body = await readErrorBody(res);
+    throw new ApiError(res.status, errorCodeOf(body), body);
+  }
+  return res;
+}
+
 export function apiPost<T = unknown>(path: string, body?: unknown, options?: CallOptions): Promise<T> {
   return request<T>(
     path,
     {
       method: "POST",
+      headers: { "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    },
+    options,
+  );
+}
+
+export function apiPut<T = unknown>(path: string, body?: unknown, options?: CallOptions): Promise<T> {
+  return request<T>(
+    path,
+    {
+      method: "PUT",
       headers: { "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     },
