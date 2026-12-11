@@ -43,6 +43,9 @@ export const DEFAULT_AI_TIMEOUT_MS = 1500;
 export const DEFAULT_AI_DAILY_BUDGET = 500;
 /** Per-actor daily AI calls, so one evaluator cannot exhaust the coproperty budget (critic finding E). */
 export const DEFAULT_AI_ACTOR_DAILY_BUDGET = 100;
+/** Attempts per actor in a rolling window, failures included: a degraded provider cannot be called without limit. */
+export const DEFAULT_AI_ACTOR_ATTEMPT_LIMIT = 60;
+export const AI_ACTOR_ATTEMPT_WINDOW_MINUTES = 60;
 
 export type FraudDeps = {
 	ai: DecisionSupportPort;
@@ -51,6 +54,7 @@ export type FraudDeps = {
 	aiTimeoutMs: number;
 	aiDailyBudget: number;
 	aiActorDailyBudget?: number;
+	aiActorAttemptLimit?: number;
 };
 
 const defaultDeps: FraudDeps = {
@@ -198,6 +202,11 @@ export async function assessAct(
 	const dayStart = bogotaDayStart(now);
 	const actorBudgetLimit =
 		deps.aiActorDailyBudget ?? DEFAULT_AI_ACTOR_DAILY_BUDGET;
+	const actorAttemptLimit =
+		deps.aiActorAttemptLimit ?? DEFAULT_AI_ACTOR_ATTEMPT_LIMIT;
+	const attemptsSince = new Date(
+		now.getTime() - AI_ACTOR_ATTEMPT_WINDOW_MINUTES * 60_000,
+	);
 
 	try {
 		return await withTenantContext(ctx, async (tx) => {
@@ -260,6 +269,18 @@ export async function assessAct(
 					),
 				);
 
+			const [attempts] = await tx
+				.select({ n: count() })
+				.from(fraudAssessment)
+				.where(
+					and(
+						eq(fraudAssessment.copropertyId, ctx.copropertyId),
+						eq(fraudAssessment.actorUserId, ctx.userId),
+						gte(fraudAssessment.createdAt, attemptsSince),
+						sql`${fraudAssessment.aiStatus} <> 'ai_quota_exceeded'`,
+					),
+				);
+
 			const facts = factsFromBody(body, {
 				actorRoles: ctx.roles,
 				priorActsInWindow: velocity?.n ?? 0,
@@ -270,7 +291,8 @@ export async function assessAct(
 
 			const quotaExceeded =
 				(budget?.n ?? 0) >= deps.aiDailyBudget ||
-				(actorBudget?.n ?? 0) >= actorBudgetLimit;
+				(actorBudget?.n ?? 0) >= actorBudgetLimit ||
+				(attempts?.n ?? 0) >= actorAttemptLimit;
 			const ai: AiOutcome = quotaExceeded
 				? { status: "ai_quota_exceeded" }
 				: await callDecisionSupport(

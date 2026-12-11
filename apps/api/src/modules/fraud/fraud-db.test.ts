@@ -929,3 +929,128 @@ describe.skipIf(!DB_TESTS)("M53 core against Postgres", () => {
 		}
 	});
 });
+
+/** Fake AI that answers after `ms` ms, to make concurrent evaluations overlap inside the quota transaction. */
+const slowOkAi = (ms: number): DecisionSupportPort => ({
+	async runDecisionSupport() {
+		await new Promise((resolve) => setTimeout(resolve, ms));
+		return {
+			status: "ok",
+			output: {
+				score: 0.1,
+				severity: "low",
+				reasons: [{ code: "no_signal", summary: "Sin señales adicionales." }],
+			},
+		};
+	},
+});
+
+/** Fake AI that is always unavailable: a failed call must not consume the budget (refund). */
+const failingAi = (): DecisionSupportPort => ({
+	async runDecisionSupport() {
+		return { status: "ai_unavailable", reason: "test_provider_down" };
+	},
+});
+
+describe.skipIf(!DB_TESTS)(
+	"M53 AI quota: atomic reservation, refund and attempt limit",
+	() => {
+		/** A coproperty of its own, so budgets count only this test's assessments. */
+		async function freshCoproperty(): Promise<string> {
+			const id = randomUUID();
+			await ownerInsertCoproperties([
+				{
+					id,
+					managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
+					displayName: `Conjunto quota ${id.slice(0, 8)}`,
+					countryCode: "CO",
+				},
+			]);
+			return id;
+		}
+
+		afterAll(() => {
+			resetFraudDeps();
+		});
+
+		test("concurrent evaluations never overshoot the coproperty budget: exactly one AI call of budget 1", async () => {
+			const coproperty = await freshCoproperty();
+			setFraudDeps({
+				now: () => FIXED_NOW,
+				ai: slowOkAi(60),
+				council: fakeCouncil().port,
+				aiTimeoutMs: 1000,
+				aiDailyBudget: 1,
+				aiActorDailyBudget: 1000,
+				aiActorAttemptLimit: 1000,
+			});
+			const results = await Promise.all(
+				Array.from({ length: 5 }, () =>
+					assessAct(tctx(coproperty), cleanBody(), `k-${randomUUID()}`),
+				),
+			);
+			const statuses = results.map((r) => r.ai.status).sort();
+			expect(statuses.filter((s) => s === "ok")).toHaveLength(1);
+			expect(statuses.filter((s) => s === "ai_quota_exceeded")).toHaveLength(4);
+		});
+
+		test("a failed AI call is refunded: it does not consume the coproperty budget", async () => {
+			const coproperty = await freshCoproperty();
+			setFraudDeps({
+				now: () => FIXED_NOW,
+				ai: failingAi(),
+				council: fakeCouncil().port,
+				aiTimeoutMs: 1000,
+				aiDailyBudget: 1,
+				aiActorDailyBudget: 1000,
+				aiActorAttemptLimit: 1000,
+			});
+			const first = await assessAct(
+				tctx(coproperty),
+				cleanBody(),
+				`k-${randomUUID()}`,
+			);
+			const second = await assessAct(
+				tctx(coproperty),
+				cleanBody(),
+				`k-${randomUUID()}`,
+			);
+			expect(first.ai.status).toBe("ai_unavailable");
+			expect(second.ai.status).toBe("ai_unavailable");
+		});
+
+		test("the attempt limit counts failed calls per actor in the window and stops further calls", async () => {
+			const coproperty = await freshCoproperty();
+			const actor = randomUUID();
+			setFraudDeps({
+				now: () => FIXED_NOW,
+				ai: failingAi(),
+				council: fakeCouncil().port,
+				aiTimeoutMs: 1000,
+				aiDailyBudget: 1000,
+				aiActorDailyBudget: 1000,
+				aiActorAttemptLimit: 2,
+			});
+			const a = await assessAct(
+				tctx(coproperty, ["accountant"], actor),
+				cleanBody(),
+				`k-${randomUUID()}`,
+			);
+			const b = await assessAct(
+				tctx(coproperty, ["accountant"], actor),
+				cleanBody(),
+				`k-${randomUUID()}`,
+			);
+			const c = await assessAct(
+				tctx(coproperty, ["accountant"], actor),
+				cleanBody(),
+				`k-${randomUUID()}`,
+			);
+			expect([a.ai.status, b.ai.status]).toEqual([
+				"ai_unavailable",
+				"ai_unavailable",
+			]);
+			expect(c.ai.status).toBe("ai_quota_exceeded");
+		});
+	},
+);
