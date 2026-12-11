@@ -4,17 +4,32 @@
 # Isolation rules:
 # - Own compose project (`gestiaph-ci-runner`), own network, own anonymous volumes.
 # - No bind mounts of the repository or of the host, and NO host Docker socket.
-#   Jobs get Docker through a DinD sidecar that has no access to host volumes,
+#   Jobs get Docker through a DinD daemon that has no access to host volumes,
 #   so it can never see or touch `gestiaph_db-data` or any other GestiaPH volume.
+# - Egress: `egress-guard` owns the network namespace that `runner` and `dind` share and
+#   applies a default-DROP allowlist (egress-guard.sh). Host, LAN and other compose projects
+#   are unreachable. Acceptance test: test-egress.sh (must print PASS before any activation).
 # - The runner is ephemeral: it takes ONE job and exits; `restart: always` brings a fresh one.
-# - Egress: the `ci` network must not reach host.docker.internal, the LAN or other compose projects;
-#   enforce with the firewall rules in docs/operacao/plano-b-ci-local.md section 3 before activating.
-# - Credentials come from a local, git-ignored `.env`; never committed.
+# - Credentials: up.sh reads the PAT from the macOS Keychain and passes it in the environment.
+#   No file in the repository or on disk holds it.
 name: gestiaph-ci-runner
 
 services:
+  egress-guard:
+    # alpine:3.20 pinned by digest. Installs iptables at start, then applies the policies.
+    image: alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+    cap_add: [NET_ADMIN]
+    command: ["/bin/sh", "/egress-guard.sh"]
+    configs:
+      - source: egress-guard
+        target: /egress-guard.sh
+        mode: 0755
+    networks: [ci]
+    restart: unless-stopped
+
   dind:
-    image: docker:dind
+    # docker:dind pinned by digest (manifest index).
+    image: docker:dind@sha256:637dfe00c0d4978768f4037864ecf8cb35f7a7ca6125f588fda21846f324141f
     privileged: true # required by dind; no host mounts, so it cannot reach host data
     environment:
       DOCKER_TLS_CERTDIR: /certs
@@ -23,25 +38,28 @@ services:
     # CISO: no persistent image store (cache poisoning). Wiped when the container is recreated.
     tmpfs:
       - /var/lib/docker:size=40g
-    networks: [ci]
+    network_mode: "service:egress-guard"
+    depends_on: [egress-guard]
     restart: unless-stopped
 
   runner:
-    # Pin to a verified tag and digest when activating (see plan, section 5).
-    image: ghcr.io/actions/actions-runner:2.339.0
+    # actions-runner 2.339.0 pinned by digest (manifest index).
+    image: ghcr.io/actions/actions-runner:2.339.0@sha256:10b27a808cadac719f97ba54e0aad3f97de2809fae33a9d7c0e7173147952359
     depends_on: [dind]
     environment:
-      DOCKER_HOST: tcp://dind:2376
+      DOCKER_HOST: tcp://127.0.0.1:2376
       DOCKER_TLS_VERIFY: "1"
       DOCKER_CERT_PATH: /certs/client
       RUNNER_REPO_URL: https://github.com/jcafeitosa/GestiaPH
       RUNNER_LABELS: ${RUNNER_LABELS:-gestiaph-ci-local}
       RUNNER_NAME_PREFIX: gestiaph-local
-      # Fine-grained token limited to this repo ("Administration: read/write" only); local .env.
-      GITHUB_PAT: ${GITHUB_PAT:?set GITHUB_PAT in infra/ci-runner/.env}
+      # Fine-grained token limited to this repo ("Administration: read/write" only).
+      # Exported by up.sh from the Keychain; the entrypoint drops it before any job runs.
+      GITHUB_PAT: ${GITHUB_PAT:?run infra/ci-runner/up.sh, which reads the PAT from the Keychain}
     volumes:
       - dind-certs:/certs:ro
-    networks: [ci]
+    network_mode: "service:egress-guard"
+    depends_on: [egress-guard]
     entrypoint: ["/bin/bash", "/entrypoint.sh"]
     configs:
       - source: entrypoint
@@ -55,6 +73,8 @@ services:
     restart: always
 
 configs:
+  egress-guard:
+    file: ./egress-guard.sh
   entrypoint:
     content: |
       #!/bin/bash
