@@ -2,13 +2,15 @@
 // Idempotent: policy rows are keyed by coproperty and solicitud rows have fixed ids and client event ids.
 // No plate, token or HMAC is seeded: vehicle_plate_hash and token_hash stay NULL, so MOVE_PLATE_HMAC_KEY is not needed.
 
-import { ownerTx } from "../../../tenant/owner-write.ts";
+import { withTenantContext } from "../../../tenant/rls.ts";
 import { movePolicy, moveRequest } from "../../schema.ts";
-import { CO_A, CO_B, CO_C } from "../context.ts";
+import { CO_A, CO_B, CO_C, MC_A, MC_B } from "../context.ts";
 import { unitId } from "./residents.ts";
 import type { DemoUsers } from "./users.ts";
 
 const COPROPERTIES = [CO_A, CO_B, CO_C] as const;
+// Administradora de cada conjunto, según seed/modules/users.ts (DEMO_MEMBERSHIPS).
+const MANAGEMENT = [MC_A, MC_A, MC_B] as const;
 
 /** Stable uuid built from a prefix and a counter: same input, same id, so reruns are idempotent. */
 function stableUuid(prefix: string, n: number): string {
@@ -30,7 +32,8 @@ export async function seedMoves(users: DemoUsers): Promise<void> {
 					? users.copropietarioB
 					: users.copropietarioC;
 
-		await ownerTx(copropertyId, async (tx) => {
+		// Tenant scope of the demo requester (rol de aplicación gestiaph_app, WITH CHECK por coproperty), not the owner.
+		await withTenantContext({ userId: requester, copropertyId, managementCompanyId: MANAGEMENT[co] as string }, async (tx) => {
 			await tx
 				.insert(movePolicy)
 				.values({
