@@ -1,6 +1,6 @@
 {
-  "id": "12849721-50e4-4544-af85-7cd38afc540c",
-  "prevId": "287650df-031a-4d39-bb2d-3e90ce8ec3c1",
+  "id": "ee198b0c-a584-47ba-91c4-23a8d914aff3",
+  "prevId": "12849721-50e4-4544-af85-7cd38afc540c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -245,6 +245,10 @@
         "agent_mandates_value_limit_check": {
           "name": "agent_mandates_value_limit_check",
           "value": "\"agent_mandates\".\"value_limit_minor\" >= 0"
+        },
+        "agent_mandates_approved_text_ref_check": {
+          "name": "agent_mandates_approved_text_ref_check",
+          "value": "char_length(\"agent_mandates\".\"approved_text_ref\") between 1 and 128"
         }
       },
       "isRLSEnabled": true
@@ -550,23 +554,36 @@
           "primaryKey": false,
           "notNull": true
         },
+        "purpose": {
+          "name": "purpose",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'tool_call'"
+        },
         "ai_run_id": {
           "name": "ai_run_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "tool_call_id": {
           "name": "tool_call_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "requested_by_agent_id": {
           "name": "requested_by_agent_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "kill_switch_id": {
+          "name": "kill_switch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "owner_user_id": {
           "name": "owner_user_id",
@@ -605,6 +622,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "consumed_by_tool_call_id": {
+          "name": "consumed_by_tool_call_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -613,7 +636,30 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "approval_requests_consumed_unique": {
+          "name": "approval_requests_consumed_unique",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "consumed_by_tool_call_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"approval_requests\".\"consumed_by_tool_call_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "approval_requests_coproperty_id_coproperties_id_fk": {
           "name": "approval_requests_coproperty_id_coproperties_id_fk",
@@ -621,6 +667,19 @@
           "tableTo": "coproperties",
           "columnsFrom": [
             "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "approval_requests_kill_switch_id_kill_switch_id_fk": {
+          "name": "approval_requests_kill_switch_id_kill_switch_id_fk",
+          "tableFrom": "approval_requests",
+          "tableTo": "kill_switch",
+          "columnsFrom": [
+            "kill_switch_id"
           ],
           "columnsTo": [
             "id"
@@ -683,6 +742,21 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
+        },
+        "approval_requests_consumed_by_fk": {
+          "name": "approval_requests_consumed_by_fk",
+          "tableFrom": "approval_requests",
+          "tableTo": "tool_calls",
+          "columnsFrom": [
+            "coproperty_id",
+            "consumed_by_tool_call_id"
+          ],
+          "columnsTo": [
+            "coproperty_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -717,6 +791,14 @@
         }
       },
       "checkConstraints": {
+        "approval_requests_purpose_check": {
+          "name": "approval_requests_purpose_check",
+          "value": "\"approval_requests\".\"purpose\" in ('tool_call', 'kill_switch_release')"
+        },
+        "approval_requests_shape_check": {
+          "name": "approval_requests_shape_check",
+          "value": "(\"approval_requests\".\"purpose\" = 'tool_call' and \"approval_requests\".\"ai_run_id\" is not null and \"approval_requests\".\"tool_call_id\" is not null\n          and \"approval_requests\".\"requested_by_agent_id\" is not null and \"approval_requests\".\"kill_switch_id\" is null)\n        or (\"approval_requests\".\"purpose\" = 'kill_switch_release' and \"approval_requests\".\"ai_run_id\" is null and \"approval_requests\".\"tool_call_id\" is null\n          and \"approval_requests\".\"requested_by_agent_id\" is null and \"approval_requests\".\"kill_switch_id\" is not null and \"approval_requests\".\"consumed_by_tool_call_id\" is null)"
+        },
         "approval_requests_reason_code_check": {
           "name": "approval_requests_reason_code_check",
           "value": "\"approval_requests\".\"reason_code\" ~ '^[a-z][a-z0-9_]{2,63}$'"
@@ -732,6 +814,14 @@
         "approval_requests_decided_at_check": {
           "name": "approval_requests_decided_at_check",
           "value": "(\"approval_requests\".\"decided_at\" is not null) = (\"approval_requests\".\"decided_by_user_id\" is not null)"
+        },
+        "approval_requests_segregation_check": {
+          "name": "approval_requests_segregation_check",
+          "value": "\"approval_requests\".\"decided_by_user_id\" is null or \"approval_requests\".\"decided_by_user_id\" <> \"approval_requests\".\"owner_user_id\""
+        },
+        "approval_requests_consumed_check": {
+          "name": "approval_requests_consumed_check",
+          "value": "\"approval_requests\".\"consumed_by_tool_call_id\" is null or \"approval_requests\".\"status\" = 'approved'"
         }
       },
       "isRLSEnabled": true
@@ -2187,6 +2277,22 @@
         }
       },
       "indexes": {
+        "kill_switch_release_approval_unique": {
+          "name": "kill_switch_release_approval_unique",
+          "columns": [
+            {
+              "expression": "release_approval_request_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"kill_switch\".\"release_approval_request_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "kill_switch_active_target_unique": {
           "name": "kill_switch_active_target_unique",
           "columns": [
@@ -2335,6 +2441,130 @@
         "kill_switch_release_check": {
           "name": "kill_switch_release_check",
           "value": "(\"kill_switch\".\"state\" = 'active' and \"kill_switch\".\"released_at\" is null and \"kill_switch\".\"released_by\" is null and \"kill_switch\".\"release_approval_request_id\" is null)\n        or (\"kill_switch\".\"state\" = 'released' and \"kill_switch\".\"coproperty_id\" is not null and \"kill_switch\".\"released_at\" is not null\n            and \"kill_switch\".\"released_by\" is not null and \"kill_switch\".\"release_approval_request_id\" is not null)"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.kill_switch_audit": {
+      "name": "kill_switch_audit",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "kill_switch_id": {
+          "name": "kill_switch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "operator_user_id": {
+          "name": "operator_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason_code": {
+          "name": "reason_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "runs_killed": {
+          "name": "runs_killed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "approvals_expired": {
+          "name": "approvals_expired",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "kill_switch_audit_kill_switch_id_kill_switch_id_fk": {
+          "name": "kill_switch_audit_kill_switch_id_kill_switch_id_fk",
+          "tableFrom": "kill_switch_audit",
+          "tableTo": "kill_switch",
+          "columnsFrom": [
+            "kill_switch_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "kill_switch_audit_operator_user_id_user_id_fk": {
+          "name": "kill_switch_audit_operator_user_id_user_id_fk",
+          "tableFrom": "kill_switch_audit",
+          "tableTo": "user",
+          "columnsFrom": [
+            "operator_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "kill_switch_audit_platform": {
+          "name": "kill_switch_audit_platform",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "gestiaph_platform"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        }
+      },
+      "checkConstraints": {
+        "kill_switch_audit_scope_check": {
+          "name": "kill_switch_audit_scope_check",
+          "value": "\"kill_switch_audit\".\"scope\" = 'global'"
+        },
+        "kill_switch_audit_action_check": {
+          "name": "kill_switch_audit_action_check",
+          "value": "\"kill_switch_audit\".\"action\" = 'engaged'"
+        },
+        "kill_switch_audit_reason_check": {
+          "name": "kill_switch_audit_reason_check",
+          "value": "\"kill_switch_audit\".\"reason_code\" ~ '^[a-z][a-z0-9_]{2,63}$'"
+        },
+        "kill_switch_audit_counts_check": {
+          "name": "kill_switch_audit_counts_check",
+          "value": "\"kill_switch_audit\".\"runs_killed\" >= 0 and \"kill_switch_audit\".\"approvals_expired\" >= 0"
         }
       },
       "isRLSEnabled": true

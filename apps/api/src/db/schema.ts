@@ -1154,6 +1154,7 @@ export const agentMandates = pgTable(
       .where(sql`${t.status} = 'active'`),
     check("agent_mandates_status_check", sql`${t.status} in ('active', 'suspended', 'revoked')`),
     check("agent_mandates_value_limit_check", sql`${t.valueLimitMinor} >= 0`),
+    check("agent_mandates_approved_text_ref_check", sql`char_length(${t.approvedTextRef}) between 1 and 128`),
     copropertyIsolation("agent_mandates_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -1250,10 +1251,10 @@ export const toolCalls = pgTable(
   ],
 ).enableRLS();
 
-// Human approval of a risky tool call. Starts pending; trigger approval_requests_guard allows only
-// pending -> approved | rejected | expired, and the decided row is immutable. Decided (approved/rejected) iff
-// decided_by_user_id is set. The M42 spec (RN-9) only forbids an agent from deciding; it does not require the decider
-// to differ from owner_user_id, so only "decided_by_user_id not null when decided" is enforced here.
+// Human approval. purpose 'tool_call': a risky ToolCall of a run; 'kill_switch_release': releases one kill switch (no run,
+// no tool call, no agent). Starts pending; trigger approval_requests_guard allows only pending -> approved | rejected |
+// expired, and the decided row is immutable. Decided (approved/rejected) iff decided_by_user_id is set, and the decider
+// is never the owner (segregation). consumed_by_tool_call_id is the one-time use of an approved tool_call request.
 export const approvalRequests = pgTable(
   "approval_requests",
   {
@@ -1261,9 +1262,12 @@ export const approvalRequests = pgTable(
     copropertyId: uuid("coproperty_id")
       .notNull()
       .references(() => coproperties.id, { onDelete: "restrict" }),
-    aiRunId: uuid("ai_run_id").notNull(),
-    toolCallId: uuid("tool_call_id").notNull(),
-    requestedByAgentId: uuid("requested_by_agent_id").notNull(),
+    purpose: text("purpose").notNull().default("tool_call"),
+    aiRunId: uuid("ai_run_id"),
+    toolCallId: uuid("tool_call_id"),
+    requestedByAgentId: uuid("requested_by_agent_id"),
+    // Lazy reference: kill_switch is declared below. Default FK name (approval_requests_kill_switch_id_kill_switch_id_fk).
+    killSwitchId: uuid("kill_switch_id").references((): PgColumn => killSwitch.id, { onDelete: "restrict" }),
     ownerUserId: text("owner_user_id")
       .notNull()
       .references(() => user.id, { onDelete: "restrict" }),
@@ -1272,6 +1276,7 @@ export const approvalRequests = pgTable(
     dueAt: timestamp("due_at", { withTimezone: true }).notNull(),
     decidedByUserId: text("decided_by_user_id").references(() => user.id, { onDelete: "restrict" }),
     decidedAt: timestamp("decided_at", { withTimezone: true }),
+    consumedByToolCallId: uuid("consumed_by_tool_call_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
@@ -1285,8 +1290,24 @@ export const approvalRequests = pgTable(
       columns: [t.copropertyId, t.toolCallId],
       foreignColumns: [toolCalls.copropertyId, toolCalls.id],
     }).onDelete("restrict"),
+    foreignKey({
+      name: "approval_requests_consumed_by_fk",
+      columns: [t.copropertyId, t.consumedByToolCallId],
+      foreignColumns: [toolCalls.copropertyId, toolCalls.id],
+    }).onDelete("restrict"),
     unique("approval_requests_coproperty_id_id_unique").on(t.copropertyId, t.id),
     unique("approval_requests_tool_call_unique").on(t.copropertyId, t.toolCallId),
+    uniqueIndex("approval_requests_consumed_unique")
+      .on(t.copropertyId, t.consumedByToolCallId)
+      .where(sql`${t.consumedByToolCallId} is not null`),
+    check("approval_requests_purpose_check", sql`${t.purpose} in ('tool_call', 'kill_switch_release')`),
+    check(
+      "approval_requests_shape_check",
+      sql`(${t.purpose} = 'tool_call' and ${t.aiRunId} is not null and ${t.toolCallId} is not null
+          and ${t.requestedByAgentId} is not null and ${t.killSwitchId} is null)
+        or (${t.purpose} = 'kill_switch_release' and ${t.aiRunId} is null and ${t.toolCallId} is null
+          and ${t.requestedByAgentId} is null and ${t.killSwitchId} is not null and ${t.consumedByToolCallId} is null)`,
+    ),
     check("approval_requests_reason_code_check", sql`${t.reasonCode} ~ '^[a-z][a-z0-9_]{2,63}$'`),
     check("approval_requests_status_check", sql`${t.status} in ('pending', 'approved', 'rejected', 'expired')`),
     check(
@@ -1296,6 +1317,14 @@ export const approvalRequests = pgTable(
     check(
       "approval_requests_decided_at_check",
       sql`(${t.decidedAt} is not null) = (${t.decidedByUserId} is not null)`,
+    ),
+    check(
+      "approval_requests_segregation_check",
+      sql`${t.decidedByUserId} is null or ${t.decidedByUserId} <> ${t.ownerUserId}`,
+    ),
+    check(
+      "approval_requests_consumed_check",
+      sql`${t.consumedByToolCallId} is null or ${t.status} = 'approved'`,
     ),
     copropertyIsolation("approval_requests_tenant_isolation", t.copropertyId),
   ],
@@ -1329,6 +1358,9 @@ export const killSwitch = pgTable(
       columns: [t.copropertyId, t.releaseApprovalRequestId],
       foreignColumns: [approvalRequests.copropertyId, approvalRequests.id],
     }).onDelete("restrict"),
+    uniqueIndex("kill_switch_release_approval_unique")
+      .on(t.releaseApprovalRequestId)
+      .where(sql`${t.releaseApprovalRequestId} is not null`),
     uniqueIndex("kill_switch_active_target_unique")
       .on(
         t.scope,
@@ -1376,3 +1408,37 @@ export const killSwitch = pgTable(
     }),
   ],
 ).enableRLS();
+
+// Audit of the global kill switch (no tenant): written only by gestiaph_platform, append-only (migration 0093).
+export const killSwitchAudit = pgTable(
+  "kill_switch_audit",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    killSwitchId: uuid("kill_switch_id")
+      .notNull()
+      .references(() => killSwitch.id, { onDelete: "restrict" }),
+    scope: text("scope").notNull(),
+    action: text("action").notNull(),
+    operatorUserId: text("operator_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    reasonCode: text("reason_code").notNull(),
+    runsKilled: integer("runs_killed").notNull(),
+    approvalsExpired: integer("approvals_expired").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check("kill_switch_audit_scope_check", sql`${t.scope} = 'global'`),
+    check("kill_switch_audit_action_check", sql`${t.action} = 'engaged'`),
+    check("kill_switch_audit_reason_check", sql`${t.reasonCode} ~ '^[a-z][a-z0-9_]{2,63}$'`),
+    check("kill_switch_audit_counts_check", sql`${t.runsKilled} >= 0 and ${t.approvalsExpired} >= 0`),
+    pgPolicy("kill_switch_audit_platform", {
+      as: "permissive",
+      for: "all",
+      to: "gestiaph_platform",
+      using: sql`true`,
+      withCheck: sql`true`,
+    }),
+  ],
+).enableRLS();
+

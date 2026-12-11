@@ -1,4 +1,5 @@
 // HTTP errors of the M42 routes that are not in tenantErrors. Messages are es-CO (user-facing); codes are snake_case.
+// approval_required is 409 everywhere (tenantErrors.approvalRequired, M42 spec RN-8): use AiDomainError("approvalRequired").
 // Domain refusals from state-machine.ts (AiDomainError) keep their tenantErrors key and map through errorResponse.
 import { AiDomainError } from "./state-machine.ts";
 import { errorResponse } from "../../tenant/errors.ts";
@@ -33,9 +34,13 @@ export const aiErrors = {
   killSwitchNotActive: () => new AiHttpError(409, "kill_switch_not_active", "El kill switch ya fue liberado."),
   globalKillSwitchNotReleasable: () =>
     new AiHttpError(409, "global_kill_switch_not_releasable", "Un kill switch global no se libera todavía (M42 D-3)."),
-  /** A write or escalate call with no approved ApprovalRequest for the same tool. 403 on this route (M42 spec: 409). */
-  approvalRequiredForWrite: () =>
-    new AiHttpError(403, "approval_required", "Esta acción requiere una aprobación humana decidida antes de registrarse."),
+  mandateNotFound: () => new AiHttpError(404, "ai_mandate_not_found", "No existe ese mandato de agente."),
+  agentMandateActive: () =>
+    new AiHttpError(409, "agent_mandate_active", "El agente ya tiene un mandato activo en esta copropiedad."),
+  mandateInvalidTransition: () =>
+    new AiHttpError(409, "mandate_invalid_transition", "El cambio de estado del mandato no está permitido."),
+  approvalAlreadyUsed: () =>
+    new AiHttpError(409, "approval_already_used", "Esa aprobación ya se usó y no puede volver a usarse."),
 } as const;
 
 /** Maps a domain or HTTP error of the AI module to its Response. Anything else is rethrown (500 upstream). */

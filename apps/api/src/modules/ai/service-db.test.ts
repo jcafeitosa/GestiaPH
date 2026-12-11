@@ -143,7 +143,7 @@ describe.skipIf(!DB_TESTS)("M42 service on Postgres", () => {
     const out = await decideApproval(tenantCtx(DEV_COPROPERTY_A), req.approval.id, "approved");
     expect(out.expired).toBe(true);
     expect(out.approval.status).toBe("expired");
-    expect(out.run.status).toBe("cancelled");
+    expect(out.run?.status).toBe("cancelled");
     const rows = await ownerTx(DEV_COPROPERTY_A, (tx) =>
       tx.select().from(eventStore).where(eq(eventStore.streamId, `ai_run:${run.id}`)),
     );

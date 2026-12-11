@@ -124,19 +124,28 @@ export const toolCallSchema = z
   });
 export type ToolCall = z.infer<typeof toolCallSchema>;
 
+// purpose 'tool_call': approves one recorded ToolCall of a run (content-bound: same tool_id and input_hash, single use).
+// purpose 'kill_switch_release': releases one kill switch (kill_switch_id set; no run, no tool call, no agent).
+export const APPROVAL_PURPOSES = ["tool_call", "kill_switch_release"] as const;
+export const approvalPurposeSchema = z.enum(APPROVAL_PURPOSES);
+export type ApprovalPurpose = z.infer<typeof approvalPurposeSchema>;
+
 export const approvalRequestSchema = z
   .object({
     id: uuid,
     coproperty_id: uuid,
-    ai_run_id: uuid,
-    tool_call_id: uuid,
-    requested_by_agent_id: uuid,
+    purpose: approvalPurposeSchema,
+    ai_run_id: uuid.nullable(),
+    tool_call_id: uuid.nullable(),
+    requested_by_agent_id: uuid.nullable(),
+    kill_switch_id: uuid.nullable(),
     owner_user_id: userId,
     reason_code: reasonCode,
     status: approvalStatusSchema,
     due_at: isoDateTime,
     decided_by_user_id: userId.nullable(),
     decided_at: isoDateTime.nullable(),
+    consumed_by_tool_call_id: uuid.nullable(),
     created_at: isoDateTime,
   })
   .strict()
@@ -148,8 +157,39 @@ export const approvalRequestSchema = z
     if ((a.decided_at !== null) !== (a.decided_by_user_id !== null)) {
       ctx.addIssue({ code: "custom", message: "decided_at and decided_by_user_id go together", path: ["decided_at"] });
     }
+    if (a.decided_by_user_id !== null && a.decided_by_user_id === a.owner_user_id) {
+      ctx.addIssue({ code: "custom", message: "the decider is never the owner", path: ["decided_by_user_id"] });
+    }
+    const toolCallShape = a.purpose === "tool_call" && a.ai_run_id !== null && a.tool_call_id !== null && a.requested_by_agent_id !== null && a.kill_switch_id === null;
+    const releaseShape =
+      a.purpose === "kill_switch_release" &&
+      a.ai_run_id === null &&
+      a.tool_call_id === null &&
+      a.requested_by_agent_id === null &&
+      a.kill_switch_id !== null &&
+      a.consumed_by_tool_call_id === null;
+    if (!toolCallShape && !releaseShape) {
+      ctx.addIssue({ code: "custom", message: "fields do not match the approval purpose", path: ["purpose"] });
+    }
   });
 export type ApprovalRequest = z.infer<typeof approvalRequestSchema>;
+
+// Mandate as the API returns it (no registry fields). Status changes: active -> suspended | revoked, suspended -> active
+// | revoked; revoked is final.
+export const aiMandateSchema = z
+  .object({
+    id: uuid,
+    coproperty_id: uuid,
+    agent_id: uuid,
+    modules: z.array(moduleCode).min(1),
+    tools: z.array(toolCode).min(1),
+    value_limit_minor: valueLimitMinor,
+    approved_text_ref: z.string().min(1).max(128),
+    status: aiMandateStatusSchema,
+    created_at: isoDateTime,
+  })
+  .strict();
+export type AiMandate = z.infer<typeof aiMandateSchema>;
 
 export const agentMandateSchema = z.object({
   id: uuid,
@@ -278,6 +318,35 @@ export const releaseKillSwitchBodySchema = z
   .strict();
 export type ReleaseKillSwitchBody = z.infer<typeof releaseKillSwitchBodySchema>;
 
+// A human asks to release a switch: the request is an ApprovalRequest of purpose kill_switch_release, owned by the asker.
+// Another human decides it (segregation). Only an approved request releases the switch, once.
+export const killSwitchReleaseRequestBodySchema = z
+  .object({
+    reason_code: reasonCode,
+    due_at: isoDateTime,
+  })
+  .strict();
+export type KillSwitchReleaseRequestBody = z.infer<typeof killSwitchReleaseRequestBodySchema>;
+
+export const createMandateBodySchema = z
+  .object({
+    agent_id: uuid,
+    modules: z.array(moduleCode).min(1).max(20),
+    tools: z.array(toolCode).min(1).max(100),
+    value_limit_minor: valueLimitMinor,
+    approved_text_ref: z.string().trim().min(1).max(128),
+  })
+  .strict();
+export type CreateMandateBody = z.infer<typeof createMandateBodySchema>;
+
+// Query of GET /v1/ai/approvals. Default: pending requests of the coproperty.
+export const listApprovalsQuerySchema = z
+  .object({
+    status: approvalStatusSchema.default("pending"),
+  })
+  .strict();
+export type ListApprovalsQuery = z.infer<typeof listApprovalsQuerySchema>;
+
 // ---------- Events (ADR-020: <context>.<aggregate>.<fact>.v<n>) ----------
 
 export const AI_EVENT_TYPES = {
@@ -287,6 +356,7 @@ export const AI_EVENT_TYPES = {
   approvalRequested: "ai.approval.requested.v1",
   approvalDecided: "ai.approval.decided.v1",
   killSwitchChanged: "ai.kill_switch.changed.v1",
+  mandateChanged: "ai.mandate.changed.v1",
 } as const;
 
 export const aiRunCreatedPayloadSchema = z
@@ -324,12 +394,15 @@ export const aiToolCallRecordedPayloadSchema = z
     }
   });
 
+// run_id is set for tool_call purpose, kill_switch_id for kill_switch_release (the other is null).
 export const aiApprovalRequestedPayloadSchema = z
   .object({
     approval_request_id: uuid,
-    run_id: uuid,
+    purpose: approvalPurposeSchema,
+    run_id: uuid.nullable(),
+    kill_switch_id: uuid.nullable(),
     owner_user_id: userId,
-    requested_by_agent_id: uuid,
+    requested_by_agent_id: uuid.nullable(),
     reason_code: reasonCode,
     due_at: isoDateTime,
   })
@@ -338,9 +411,24 @@ export const aiApprovalRequestedPayloadSchema = z
 export const aiApprovalDecidedPayloadSchema = z
   .object({
     approval_request_id: uuid,
-    run_id: uuid,
+    purpose: approvalPurposeSchema,
+    run_id: uuid.nullable(),
+    kill_switch_id: uuid.nullable(),
     decision: approvalDecisionSchema,
     decided_by_user_id: userId,
+  })
+  .strict();
+
+// Mandate lifecycle and agent tokens. No token value is ever in an event: only the fact that one was issued.
+export const AI_MANDATE_ACTIONS = ["created", "suspended", "revoked", "reinstated", "token_issued"] as const;
+export const aiMandateChangedPayloadSchema = z
+  .object({
+    mandate_id: uuid,
+    agent_id: uuid,
+    action: z.enum(AI_MANDATE_ACTIONS),
+    from_status: aiMandateStatusSchema.nullable(),
+    to_status: aiMandateStatusSchema.nullable(),
+    actor_user_id: userId,
   })
   .strict();
 
@@ -380,8 +468,16 @@ export const aiRunDetailResponseSchema = z
   })
   .strict();
 export const toolCallResponseSchema = z.object({ tool_call: toolCallSchema }).strict();
+// run is null for a kill_switch_release decision (no run involved).
 export const approvalRequestResponseSchema = z
-  .object({ approval_request: approvalRequestSchema, run: aiRunSchema })
+  .object({ approval_request: approvalRequestSchema, run: aiRunSchema.nullable() })
+  .strict();
+export const approvalRequestListResponseSchema = z
+  .object({ approval_requests: z.array(approvalRequestSchema) })
+  .strict();
+export const aiMandateResponseSchema = z.object({ mandate: aiMandateSchema }).strict();
+export const agentTokenResponseSchema = z
+  .object({ token: z.string().min(1), expires_at: isoDateTime })
   .strict();
 export const killSwitchResponseSchema = z.object({ kill_switch: killSwitchSchema }).strict();
 export const killSwitchListResponseSchema = z.object({ kill_switches: z.array(killSwitchSchema) }).strict();

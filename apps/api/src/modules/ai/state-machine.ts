@@ -72,6 +72,21 @@ export function assertRunTransition(from: AiRunStatus, to: AiRunStatus): void {
   if (!canTransition(from, to)) throw new AiDomainError("runInvalidTransition");
 }
 
+// ---------- Mandate state machine (agent_mandates.status, RN-11) ----------
+// Mirrored in trigger agent_mandates_guard (migration 0093). Revoked is final.
+
+export type MandateState = AiMandateStatus;
+
+export const MANDATE_TRANSITIONS: Readonly<Record<MandateState, readonly MandateState[]>> = {
+  active: ["suspended", "revoked"],
+  suspended: ["active", "revoked"],
+  revoked: [],
+};
+
+export function canMandateTransition(from: MandateState, to: MandateState): boolean {
+  return MANDATE_TRANSITIONS[from].includes(to);
+}
+
 // ---------- KillSwitch state machine ----------
 // 'active' = M53 on (engaged), 'released' = M53 off. Only active -> released exists: engaging again inserts a new
 // row (mirrors trigger kill_switch_guard in migration 0093).
