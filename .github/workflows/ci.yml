@@ -412,6 +412,7 @@ jobs:
       # Build-time placeholders for compose interpolation only; no container from this build is run here.
       POSTGRES_PASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
       POSTGRES_OWNER_PASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
+      POSTGRES_API_PASSWORD: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
       BETTER_AUTH_SECRET: ci-build-only-not-a-secret
       WOMPI_ENV: sandbox
       APP_ENV: production

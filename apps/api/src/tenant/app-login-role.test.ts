@@ -35,6 +35,27 @@ describe.skipIf(!ownerEnabled)("app login role: catalog (owner connection)", () 
     expect(reachable.filter((r) => r !== "gestiaph_app")).toEqual([]);
   });
 
+  test("the API login holds no direct privilege on a table, sequence or function (it reaches data only through gestiaph_app)", async () => {
+    const tables = await db.execute<{ n: number }>(sql`
+      select count(*)::int as n
+      from pg_class c join pg_namespace ns on ns.oid = c.relnamespace
+      where ns.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'S')
+        and (has_table_privilege(${APP_ROLE}, c.oid, 'SELECT')
+          or has_table_privilege(${APP_ROLE}, c.oid, 'INSERT')
+          or has_table_privilege(${APP_ROLE}, c.oid, 'UPDATE')
+          or has_table_privilege(${APP_ROLE}, c.oid, 'DELETE'))
+    `);
+    expect(tables[0]?.n ?? 0).toBe(0);
+    const functions = await db.execute<{ n: number }>(sql`
+      select count(*)::int as n
+      from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+      join pg_roles r on r.rolname = ${APP_ROLE}
+      where ns.nspname = 'public' and p.proacl is not null
+        and exists (select 1 from aclexplode(p.proacl) a where a.grantee = r.oid)
+    `);
+    expect(functions[0]?.n ?? 0).toBe(0);
+  });
+
   test("the API login owns no table, sequence or function in public", async () => {
     const rows = await db.execute<{ n: number }>(sql`
       select count(*)::int as n
