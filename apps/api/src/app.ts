@@ -23,7 +23,8 @@ import {
 import { runInRequestTx } from "./tenant/rls.ts";
 import { handleMintCallToken } from "./livekit/handlers.ts";
 import { handleRecordingConsent, handleRecordingStart } from "./livekit/recording-handlers.ts";
-import { handleListWalkieChannels } from "./livekit/walkie-channels.ts";
+import { handleSubscribePush, handleUnsubscribePush, handleVapidPublicKey } from "./push/handlers.ts";
+import { handleCreateWalkieChannel, handleListWalkieChannels } from "./livekit/walkie-channels.ts";
 import { handleLiveKitWebhook } from "./livekit/webhooks.ts";
 import { loadLiveKitConfig } from "./livekit/config.ts";
 import { handleRaiseSecurityAlert } from "./security/alert-handlers.ts";
@@ -60,6 +61,16 @@ import {
   handleRequestVendorBidOpening,
   handleSubmitVendorBid,
 } from "./modules/procurement/handlers.ts";
+import {
+  handleClosePoll,
+  handleCreatePoll,
+  handleGetPoll,
+  handleListPolls,
+  handlePollExport,
+  handlePollResults,
+  handlePublishPoll,
+  handleVote,
+} from "./modules/polls/handlers.ts";
 import { redactText } from "./observability/redact.ts";
 import {
   handleAgentCard,
@@ -126,6 +137,17 @@ import {
   handleCreateCoefficientVersion,
   handlePublishCoefficientVersion,
 } from "./modules/directorio/handlers.ts";
+import {
+  handleApplySpaceTemplate,
+  handleCreateSpaceNode,
+  handleListSpaceNodes,
+} from "./modules/spatial/handlers.ts";
+import {
+  handleCreatePost,
+  handleListPosts,
+  handleManagePosts,
+  handleUpdatePost,
+} from "./modules/intranet/posts-handlers.ts";
 import {
   handleCreateOncallContact,
   handleDeleteOncallContact,
@@ -276,6 +298,7 @@ export function createApp() {
     )
     .post("/v1/calls/token", async ({ request }) => runInRequestTx(() => handleMintCallToken(request)))
     .get("/v1/calls/walkie/channels", async ({ request }) => runInRequestTx(() => handleListWalkieChannels(request)))
+    .post("/v1/calls/walkie/channels", async ({ request }) => runInRequestTx(() => handleCreateWalkieChannel(request)))
     .post("/v1/calls/recording/consent", async ({ request }) => runInRequestTx(() => handleRecordingConsent(request)))
     .post("/v1/calls/recording/start", async ({ request }) => runInRequestTx(() => handleRecordingStart(request)))
     .post("/v1/security/alerts", async ({ request }) => runInRequestTx(() => handleRaiseSecurityAlert(request)))
@@ -285,6 +308,17 @@ export function createApp() {
     .patch("/v1/pqrs/:id/status", async ({ request, params }) =>
       handleChangePqrsStatus(request, params.id),
     )
+    .get("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleListSpaceNodes(request)))
+    .post("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleCreateSpaceNode(request)))
+    .post("/v1/space-nodes/template", async ({ request }) => runInRequestTx(() => handleApplySpaceTemplate(request)))
+    .get("/v1/polls", async ({ request }) => runInRequestTx(() => handleListPolls(request)))
+    .post("/v1/polls", async ({ request }) => runInRequestTx(() => handleCreatePoll(request)))
+    .get("/v1/polls/:id", async ({ request, params }) => runInRequestTx(() => handleGetPoll(request, params.id)))
+    .post("/v1/polls/:id/publish", async ({ request, params }) => runInRequestTx(() => handlePublishPoll(request, params.id)))
+    .post("/v1/polls/:id/close", async ({ request, params }) => runInRequestTx(() => handleClosePoll(request, params.id)))
+    .post("/v1/polls/:id/votes", async ({ request, params }) => runInRequestTx(() => handleVote(request, params.id)))
+    .get("/v1/polls/:id/results", async ({ request, params }) => runInRequestTx(() => handlePollResults(request, params.id)))
+    .get("/v1/polls/:id/export", async ({ request, params }) => runInRequestTx(() => handlePollExport(request, params.id)))
     .get("/v1/units", async ({ request }) => runInRequestTx(() => handleListUnits(request)))
     .post("/v1/units", async ({ request }) => runInRequestTx(() => handleCreateUnit(request)))
     .patch("/v1/units/:id", async ({ request, params }) => runInRequestTx(() => handleUpdateUnit(request, params.id)))
@@ -353,6 +387,12 @@ export function createApp() {
     .delete("/v1/oncall-contacts/:id", async ({ request, params }) =>
       runInRequestTx(() => handleDeleteOncallContact(request, params.id)),
     )
+    .get("/v1/intranet/posts", async ({ request }) => runInRequestTx(() => handleListPosts(request)))
+    .get("/v1/intranet/posts/manage", async ({ request }) => runInRequestTx(() => handleManagePosts(request)))
+    .post("/v1/intranet/posts", async ({ request }) => runInRequestTx(() => handleCreatePost(request)))
+    .patch("/v1/intranet/posts/:id", async ({ request, params }) =>
+      runInRequestTx(() => handleUpdatePost(request, params.id)),
+    )
     .get("/v1/platform/coproperties", async ({ request }) =>
       handleListPlatformCoproperties(request),
     )
@@ -411,6 +451,9 @@ export function createApp() {
     .post("/v1/payments/wompi/checkout-signature", async ({ request }) =>
       handleWompiCheckoutSignature(request, wompiConfig),
     )
+    .get("/v1/push/vapid-public-key", async ({ request }) => runInRequestTx(() => handleVapidPublicKey(request)))
+    .post("/v1/push/subscriptions", async ({ request }) => runInRequestTx(() => handleSubscribePush(request)))
+    .delete("/v1/push/subscriptions", async ({ request }) => runInRequestTx(() => handleUnsubscribePush(request)))
     .post("/v1/livekit/webhook", async ({ request }) => handleLiveKitWebhook(request, loadLiveKitConfig()))
     .post("/v1/webhooks/wompi", async ({ request }) =>
       handleWompiWebhook(request, wompiConfig),

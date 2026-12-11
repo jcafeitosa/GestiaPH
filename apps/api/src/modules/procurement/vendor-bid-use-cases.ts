@@ -259,7 +259,7 @@ export type SubmitBidInput = {
 /**
  * Sealed-bid submission (RN-2). Requires Idempotency-Key. One bid per token.
  *
- * Replay is not served: the stored bid is invisible to the vendor's session (RESTRICTIVE policy, migration 0054),
+ * Replay is not served: the stored bid is invisible to the vendor's session (RESTRICTIVE policy, migration 0085),
  * so a repeated call with the same key gets the same 409 already_submitted as a second key. A used token is 409 too,
  * because the token was consumed by a bid. Unknown, expired and closed tokens keep their 404 and 410.
  */

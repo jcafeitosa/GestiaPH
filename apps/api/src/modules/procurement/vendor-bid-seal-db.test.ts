@@ -1,4 +1,4 @@
-// M43 sealed bid payload against Postgres (migration 0054, CISO M3 §2). Runs only when TEST_DATABASE_URL is set.
+// M43 sealed bid payload against Postgres (migration 0085, CISO M3 §2). Runs only when TEST_DATABASE_URL is set.
 // Covers what the pure tests cannot: the stored row holds no clear amount or reference, the countersignature opens the
 // sealed row through its own transaction, a ciphertext changed or moved in the table is refused and leaves the bid
 // sealed, key rotation opens rows sealed under an older version, and the canary values never reach event_store,
@@ -11,9 +11,7 @@ import { user } from "../../db/auth-schema.ts";
 import {
   accessAuditLog,
   bidOpeningApprovals,
-  coproperties,
   eventStore,
-  managementCompanies,
   memberships,
   vendorBids,
   vendorInvitations,
@@ -32,6 +30,7 @@ import {
 } from "./vendor-bid-use-cases.ts";
 import { loadBidSealKeyring, sealBidPayload, type BidSealKeyring } from "./vendor-bid-seal.ts";
 import { FIXTURE_MASTER_KEY_V1, testBidSealKeyring } from "./vendor-bid-seal-fixture.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const now = new Date();
@@ -59,8 +58,8 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
     for (const id of [admin, presidente, secretario]) {
       await db.insert(user).values({ id, name: id, email: `${id}@test.local`, createdAt: now, updatedAt: now }).onConflictDoNothing();
     }
-    await db.insert(managementCompanies).values({ id: mcId, legalName: "Seal test" }).onConflictDoNothing();
-    await db.insert(coproperties).values({ id: coA, managementCompanyId: mcId, displayName: "Seal A", countryCode: "CO" }).onConflictDoNothing();
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "Seal test" });
+    await ownerInsertCoproperties({ id: coA, managementCompanyId: mcId, displayName: "Seal A", countryCode: "CO" });
     await ownerTx(coA, (tx) =>
       tx
         .insert(memberships)
@@ -298,7 +297,7 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
 
   test("a foreign-tenant bid id in the GUC reads nothing: the coproperty policy still applies", async () => {
     const coB = randomUUID();
-    await db.insert(coproperties).values({ id: coB, managementCompanyId: mcId, displayName: "Seal B", countryCode: "CO" }).onConflictDoNothing();
+    await ownerInsertCoproperties({ id: coB, managementCompanyId: mcId, displayName: "Seal B", countryCode: "CO" });
     const issuedB = await issueInvitation(repo, {
       actor: { kind: "human", role: "admin_ph", userId: admin },
       copropertyId: coB,

@@ -1,7 +1,7 @@
 // Fixed-window quota for public routes without a session (M43 vendor portal). Counters live in the rate_limit table that
 // Better Auth also uses (auth/auth.ts), so every API instance sees one counter. The table has no RLS, so this runs on
 // the plain connection. Keys carry their own prefix and never collide with Better Auth's keys. A per-key advisory lock
-// serialises the read-modify-write; UNIQUE(key) (migration 0054) makes the insert-or-reset an upsert that cannot
+// serialises the read-modify-write; UNIQUE(key) (migration 0085) makes the insert-or-reset an upsert that cannot
 // create a second row for one key.
 import { randomUUID } from "node:crypto";
 import { asc, eq, inArray, lt, sql } from "drizzle-orm";

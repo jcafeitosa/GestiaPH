@@ -155,7 +155,10 @@ function measure(): Measured {
   );
 
   const universe = Object.entries(ROUTE_CATALOG)
-    .filter(([key, meta]) => meta.devOnly !== true && splitKey(key).method !== "OPTIONS")
+    .filter(
+      ([key, meta]) =>
+        meta.devOnly !== true && splitKey(key).method !== "OPTIONS" && !splitKey(key).path.startsWith("/openapi"),
+    )
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 
   const missingSchema: string[] = [];

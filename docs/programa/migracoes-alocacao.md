@@ -30,7 +30,7 @@ owner: CTO
 | 0051 | 1798001400000 | edge_device_registry (Frigate) | na `main` |
 | 0052 | 1798001500000 | wifi_nas_device (PR #189, wifi slice 2b) | reservado, PR aberto |
 | 0053 | 1798001600000 | M17 encuestas (thread F6) | reservado, primeiro da fila |
-| 0054 | 1798001700000 | M43 fornecedores e marketplace (thread F5) | reservado |
+| 0085 | 1798002300000 | M43 fornecedores e marketplace (thread F5), merged-order 0085 (antes reservado como 0054 e depois como 0089; renumerado para o próximo `idx` livre após o máximo da `main`, 0084) | mergeado na ordem 0085 |
 | 0055 | 1798001800000 | M7 reservas (thread F2, espera o modelo de unidade do M1) | reservado |
 | 0056 | 1798001900000 | M52 núcleo equipe (thread F8) | reservado |
 | 0057 | 1798002000000 | M16 documentos (thread F7) | reservado |
@@ -47,7 +47,9 @@ owner: CTO
 | 0068 | 1798003100000 | M4 parcel completo e tabelas auxiliares (thread F2) | reservado |
 | 0069 | 1798003200000 | próximo livre | — |
 
-Ordem de merge: 0052 (#189) primeiro, depois 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065, 0066, 0067 e 0068, cada um só depois do anterior estar na `main`. Quem merge primeiro leva o número; as demais rebaseiam e regeneram o snapshot.
+Ordem de merge: 0052 (#189) primeiro, depois 0053, 0085 (M43, já na ordem de merge; o 0054 ficou livre), 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065, 0066, 0067 e 0068, cada um só depois do anterior estar na `main`. Quem merge primeiro leva o número; as demais rebaseiam e regeneram o snapshot.
+
+A fila é checada pelo job `migration-queue` do CI (`bun run --cwd apps/api db:check-queue`), no PR e no merge queue, contra a base. Ele falha se uma entrada nova do `_journal.json` não ocupar o próximo `idx` consecutivo, se o `when` não crescer acima da base, se o prefixo `NNNN` não bater com o `idx`, se o `.sql` correspondente faltar, ou se uma entrada já existente na base foi alterada ou removida. Se o job falhar, renumere no seu turno da fila, não antes.
 
 ## Primitiva compartilhada: relay do outbox
 

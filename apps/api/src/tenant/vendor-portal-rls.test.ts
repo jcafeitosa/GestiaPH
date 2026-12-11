@@ -1,4 +1,4 @@
-// M43 Portal del proveedor: tenant isolation and the sealed-bid rule against a real Postgres (migration 0054).
+// M43 Portal del proveedor: tenant isolation and the sealed-bid rule against a real Postgres (migration 0085).
 // Runs only when TEST_DATABASE_URL is set and migrations are applied. Without it: skipped.
 // Fixtures are written through the owner connection (ownerTx); reads and writes that must be policed run as the app
 // role through withTenantContext / withUserContext.
@@ -10,8 +10,6 @@ import { user } from "../db/auth-schema.ts";
 import {
   bidOpeningApprovals,
   bidOpenings,
-  coproperties,
-  managementCompanies,
   vendorAccounts,
   vendorBids,
   vendorInvitations,
@@ -20,6 +18,7 @@ import { ownerTx } from "./owner-write.ts";
 import { enterUserContext, withTenantContext, withUserContext } from "./rls.ts";
 import { sealBidPayload } from "../modules/procurement/vendor-bid-seal.ts";
 import { testBidSealKeyring } from "../modules/procurement/vendor-bid-seal-fixture.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "./owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 /** A well-formed sealed payload for fixtures that never open the bid (vendor-bid-seal.ts format v1). */
@@ -71,14 +70,11 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
         .values({ id, name, email: `${id}@test.local`, createdAt: now, updatedAt: now })
         .onConflictDoNothing();
     }
-    await db.insert(managementCompanies).values({ id: mcId, legalName: "M43 test" }).onConflictDoNothing();
-    await db
-      .insert(coproperties)
-      .values([
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "M43 test" });
+    await ownerInsertCoproperties([
         { id: coA, managementCompanyId: mcId, displayName: "M43 A", countryCode: "CO" },
         { id: coB, managementCompanyId: mcId, displayName: "M43 B", countryCode: "CO" },
-      ])
-      .onConflictDoNothing();
+      ]);
 
     await ownerTx(coB, (tx) =>
       tx.insert(vendorInvitations).values({

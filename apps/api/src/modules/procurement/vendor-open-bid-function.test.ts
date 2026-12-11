@@ -1,4 +1,4 @@
-// M43 vendor_open_bid (migration 0054), tested directly against Postgres: the one writer of bid_openings. Runs only when
+// M43 vendor_open_bid (migration 0085), tested directly against Postgres: the one writer of bid_openings. Runs only when
 // TEST_DATABASE_URL is set. Covers the grant (the app role cannot INSERT bid_openings), the function's own checks (each
 // refusal by its constraint name, nothing written), and the happy path (one opening row, one audit row, approval consumed).
 import { describe, expect, test, beforeAll } from "bun:test";
@@ -6,18 +6,19 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
 import { user } from "../../db/auth-schema.ts";
-import { bidOpeningApprovals, bidOpenings, coproperties, managementCompanies, memberships, vendorBids, vendorInvitations } from "../../db/schema.ts";
+import { bidOpeningApprovals, bidOpenings, memberships, vendorBids, vendorInvitations } from "../../db/schema.ts";
 import { violatedConstraint } from "../../db/pg-errors.ts";
 import { ownerTx } from "../../tenant/owner-write.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import { hashInvitationToken } from "./vendor-bid-domain.ts";
 import { sealBidPayload } from "./vendor-bid-seal.ts";
 import { testBidSealKeyring } from "./vendor-bid-seal-fixture.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const DAY = 86_400_000;
 
-describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0054)", () => {
+describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0085)", () => {
   const mcId = randomUUID();
   const coC = randomUUID(); // the coproperty under test
   const coD = randomUUID(); // another coproperty: its members are not members of coC
@@ -32,14 +33,11 @@ describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0054)", () => {
     for (const id of [admin, pres, sec, tesorero, outsider]) {
       await db.insert(user).values({ id, name: id, email: `${id}@test.local`, createdAt: now, updatedAt: now }).onConflictDoNothing();
     }
-    await db.insert(managementCompanies).values({ id: mcId, legalName: "vendor_open_bid test" }).onConflictDoNothing();
-    await db
-      .insert(coproperties)
-      .values([
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "vendor_open_bid test" });
+    await ownerInsertCoproperties([
         { id: coC, managementCompanyId: mcId, displayName: "Open C", countryCode: "CO" },
         { id: coD, managementCompanyId: mcId, displayName: "Open D", countryCode: "CO" },
-      ])
-      .onConflictDoNothing();
+      ]);
     await ownerTx(coC, (tx) =>
       tx
         .insert(memberships)

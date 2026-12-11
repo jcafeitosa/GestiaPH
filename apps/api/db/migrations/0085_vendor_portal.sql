@@ -289,3 +289,41 @@ END;
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "vendor_open_bid"(uuid, uuid, text, text, text, text, bigint, char, text) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "vendor_open_bid"(uuid, uuid, text, text, text, text, bigint, char, text) TO gestiaph_app;
+--> statement-breakpoint
+-- Membership lock for step 1 of the opening (D-12). gestiaph_app has no UPDATE on memberships (0082), and PostgreSQL
+-- requires UPDATE privilege for FOR SHARE, so the lock is taken here, as the table owner. Returns true when p_user_a holds
+-- p_role_a in p_coproperty_id and, when p_user_b is not null, p_user_b holds p_role_b there too. Scope: the coproperty GUC
+-- must be p_coproperty_id. The locks last until the caller's transaction ends.
+CREATE OR REPLACE FUNCTION "vendor_lock_opener_memberships"(
+  p_coproperty_id uuid,
+  p_user_a text,
+  p_role_a text,
+  p_user_b text,
+  p_role_b text
+)
+RETURNS boolean
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_roles_a text[];
+  v_roles_b text[];
+BEGIN
+  IF nullif(current_setting('app.coproperty_id', true), '')::uuid IS DISTINCT FROM p_coproperty_id THEN
+    RAISE EXCEPTION 'vendor_lock_opener_memberships: coproperty scope does not match'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_lock_opener_memberships.scope';
+  END IF;
+  SELECT m.roles INTO v_roles_a FROM memberships AS m
+  WHERE m.coproperty_id = p_coproperty_id AND m.user_id = p_user_a FOR SHARE;
+  IF p_user_b IS NOT NULL THEN
+    SELECT m.roles INTO v_roles_b FROM memberships AS m
+    WHERE m.coproperty_id = p_coproperty_id AND m.user_id = p_user_b FOR SHARE;
+  END IF;
+  RETURN coalesce(p_role_a = ANY (v_roles_a), false)
+    AND (p_user_b IS NULL OR coalesce(p_role_b = ANY (v_roles_b), false));
+END;
+$$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "vendor_lock_opener_memberships"(uuid, text, text, text, text) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "vendor_lock_opener_memberships"(uuid, text, text, text, text) TO gestiaph_app;

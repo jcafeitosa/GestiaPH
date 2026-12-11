@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError } from "@/api/client.ts";
 import { StateMessage } from "@/components/app/StateMessage.tsx";
-import { ThemeIconButton } from "@/components/app/ThemeIconButton.tsx";
+import { ThemeToggle } from "@/components/app/ThemeToggle.tsx";
 import { Alert, AlertDescription, AlertTitle } from "@/ui/alert.tsx";
 import { Button } from "@/ui/button.tsx";
 import { Skeleton } from "@/ui/skeleton.tsx";
@@ -156,7 +156,7 @@ export default function InvitacionPage() {
         <p className="text-sm font-semibold">
           {esCO.brand} · {proveedorStrings.brandSuffix}
         </p>
-        <ThemeIconButton />
+        <ThemeToggle />
       </header>
       {content}
     </div>

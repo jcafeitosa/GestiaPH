@@ -5,7 +5,7 @@ export type AccessAuditAction =
   | "coproperty.switch"
   | "invitation.create"
   | "invitation.accept"
-  // M43 vendor portal (migration 0054 extends access_audit_log_action_check to match).
+  // M43 vendor portal (migration 0085 extends access_audit_log_action_check to match).
   | "vendor.invitation.create"
   | "vendor.bid.submit"
   | "vendor.bid.open_request"

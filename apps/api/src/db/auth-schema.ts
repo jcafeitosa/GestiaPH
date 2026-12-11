@@ -83,7 +83,7 @@ export const rateLimit = pgTable(
     count: integer("count").notNull(),
     lastRequest: bigint("last_request", { mode: "number" }).notNull(),
   },
-  // UNIQUE(key): the M43 public quotas (security/public-rate-limit.ts) upsert on it. Constraint added in 0054.
+  // UNIQUE(key): the M43 public quotas (security/public-rate-limit.ts) upsert on it. Constraint added in 0085.
   (table) => [unique("rate_limit_key_unique").on(table.key)],
 );
 

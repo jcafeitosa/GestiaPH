@@ -1,4 +1,4 @@
-// M43 Drizzle implementation of VendorBidRepository over migration 0054_vendor_portal.sql.
+// M43 Drizzle implementation of VendorBidRepository over migration 0085_vendor_portal.sql.
 // Every method runs under withUserContext (role gestiaph_app, app.user_id) plus app.coproperty_id, so FORCE RLS applies.
 // Public methods (token lookup and submit) use the anonymous context; the token hash is the only scope they have.
 //
@@ -8,10 +8,12 @@
 //   - bid_opening_approvals and bid_openings reference vendor_bids by (bid_id, coproperty_id). The FK check ignores RLS, so
 //     a request on a sealed bid works without a prior read, and an unknown or foreign bid fails with its FK (not_found).
 //   - The sealed payload (amount, document reference) is read only by the countersignature transaction: it sets
-//     app.vendor_countersign_bid_id for that one bid, which the restrictive policy admits (see migration 0054). The
+//     app.vendor_countersign_bid_id for that one bid, which the restrictive policy admits (see migration 0085). The
 //     decryption runs inside that transaction; a failure rolls the approval back and the bid stays sealed.
 //   - The opening is two steps (D-12). Each step checks the memberships of its opener under FOR SHARE in the same
-//     transaction as its write, so a role cannot be revoked between the check and the write.
+//     transaction as its write, so a role cannot be revoked between the check and the write. gestiaph_app has no UPDATE
+//     on memberships (0082), so the lock is taken by SECURITY DEFINER functions: vendor_lock_opener_memberships in step 1,
+//     vendor_open_bid in step 2.
 import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { isForeignKeyViolation, isUniqueViolation, violatedConstraint } from "../../db/pg-errors.ts";
 import { bidOpeningApprovals, bidOpenings, eventStore, memberships, vendorBids, vendorInvitations } from "../../db/schema.ts";
@@ -43,7 +45,7 @@ import {
 /** Context user for public (sessionless) statements. No vendor_accounts row can match it. */
 export const PUBLIC_VENDOR_CONTEXT_USER = VENDOR_ANONYMOUS_USER;
 
-/** Constraint names from migration 0054 (and 0010 for access_audit_log). Mapped by name, never by message text. */
+/** Constraint names from migration 0085 (and 0010 for access_audit_log). Mapped by name, never by message text. */
 export const CONSTRAINT = {
   invitationTokenUnique: "vendor_invitation_token_hash_unique",
   bidInvitationUnique: "vendor_bids_invitation_unique",
@@ -55,7 +57,7 @@ export const CONSTRAINT = {
 
 /**
  * Refusals raised by the opening gate, by constraint name: the trigger bid_openings_require_closed_invitation and
- * vendor_open_bid (migration 0054). Each maps to the outcome the use case reports. An unmapped name is a real error.
+ * vendor_open_bid (migration 0085). Each maps to the outcome the use case reports. An unmapped name is a real error.
  */
 const OPENING_REFUSALS: Readonly<Record<string, "not_requested" | "expired" | "dual_approval_required" | "opener_not_member" | "before_close">> = {
   "vendor_open_bid.not_requested": "not_requested",
@@ -69,7 +71,7 @@ const OPENING_REFUSALS: Readonly<Record<string, "not_requested" | "expired" | "d
   "bid_openings_after_close": "before_close",
 };
 
-/** Transaction-local GUC that opens the countersignature path to one sealed row (migration 0054 policy). */
+/** Transaction-local GUC that opens the countersignature path to one sealed row (migration 0085 policy). */
 export const COUNTERSIGN_BID_SETTING = "app.vendor_countersign_bid_id";
 
 /** Thrown inside a savepoint to undo the write when the invitation was consumed by a concurrent submit. */
@@ -404,13 +406,12 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
     const { tenant } = input;
     return withUserContext(tenant.userId, async (tx) => {
       await setCopropertyScope(tx, tenant.copropertyId);
-      // The requester's own membership, locked for the duration of the transaction (FOR SHARE, RLS-scoped).
-      const [mine] = await tx
-        .select({ roles: memberships.roles })
-        .from(memberships)
-        .where(and(eq(memberships.copropertyId, tenant.copropertyId), eq(memberships.userId, tenant.userId)))
-        .for("share");
-      if (!(mine?.roles ?? []).includes(input.openerRole)) return { kind: "opener_not_member" } as const;
+      // The requester's own membership, locked (FOR SHARE) until this transaction ends. The lock is taken inside
+      // vendor_lock_opener_memberships (migration 0085): gestiaph_app has no UPDATE on memberships, FOR SHARE needs it.
+      const lock = await tx.execute(
+        sql`select vendor_lock_opener_memberships(${tenant.copropertyId}::uuid, ${tenant.userId}::text, ${input.openerRole}::text, null, null) as ok`,
+      );
+      if (!(lock[0] as { ok: boolean }).ok) return { kind: "opener_not_member" } as const;
 
       const [pending] = await tx
         .select(approvalColumns)
@@ -495,7 +496,8 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
           if (!approval) throw new CountersignRefused("not_requested");
           if (approval.expiresAt.getTime() <= input.now.getTime()) throw new CountersignRefused("expired");
 
-          // Both openers' memberships, locked (FOR SHARE) until this transaction ends. Used here to pick B's role.
+          // Both openers' roles, read to pick B's role. A plain read is enough: vendor_open_bid re-checks both
+          // memberships under FOR SHARE (as owner, migration 0085) before it writes, so a change in between fails the opening.
           const rows = await sub
             .select({ userId: memberships.userId, roles: memberships.roles })
             .from(memberships)
@@ -504,8 +506,7 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
                 eq(memberships.copropertyId, tenant.copropertyId),
                 inArray(memberships.userId, [approval.openerUserId, tenant.userId]),
               ),
-            )
-            .for("share");
+            );
           const rolesOf = new Map(rows.map((row) => [row.userId, row.roles]));
           const decision = countersignDecision(
             approval,
@@ -533,7 +534,7 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
             throw new CountersignRefused("unseal_failed");
           }
 
-          // The one writer of bid_openings (migration 0054): it consumes the approval, re-checks the scope, the pair, the
+          // The one writer of bid_openings (migration 0085): it consumes the approval, re-checks the scope, the pair, the
           // memberships and the window, inserts the opening and writes the vendor.bid.open audit row, all or nothing.
           await sub.execute(
             sql`select vendor_open_bid(

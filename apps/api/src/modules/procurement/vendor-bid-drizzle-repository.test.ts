@@ -1,4 +1,4 @@
-// M43 DrizzleVendorBidRepository against Postgres (migrations 0054). Runs only when TEST_DATABASE_URL is set.
+// M43 DrizzleVendorBidRepository against Postgres (migrations 0085). Runs only when TEST_DATABASE_URL is set.
 // Covers the rules the in-memory double mimics: token-only lookup, sealed bids, the outcome of each unique index, the
 // two-step opening (D-12) with both openers verified under FOR SHARE (B1), the expiry of an approval, audit rows (S8)
 // and one event stream per aggregate.
@@ -10,9 +10,7 @@ import { user } from "../../db/auth-schema.ts";
 import {
   bidOpeningApprovals,
   bidOpenings,
-  coproperties,
   eventStore,
-  managementCompanies,
   memberships,
   vendorBids,
   vendorInvitations,
@@ -24,6 +22,7 @@ import { hashInvitationToken, OPENING_APPROVAL_TTL_MS, VENDOR_ANONYMOUS_USER, VE
 import { openBidPayload, sealBidPayload, type BidSealKeyring } from "./vendor-bid-seal.ts";
 import { testBidSealKeyring } from "./vendor-bid-seal-fixture.ts";
 import type { DomainEvent, NewBid, NewInvitation, VendorAuditAction, VendorAuditEntry } from "./vendor-bid-repository.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const now = new Date();
@@ -49,14 +48,11 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
     for (const id of [admin, presidente, secretario, presidenteTwo, outsider, tesorero]) {
       await db.insert(user).values({ id, name: id, email: `${id}@test.local`, createdAt: now, updatedAt: now }).onConflictDoNothing();
     }
-    await db.insert(managementCompanies).values({ id: mcId, legalName: "Drizzle repo test" }).onConflictDoNothing();
-    await db
-      .insert(coproperties)
-      .values([
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "Drizzle repo test" });
+    await ownerInsertCoproperties([
         { id: coA, managementCompanyId: mcId, displayName: "Drz A", countryCode: "CO" },
         { id: coB, managementCompanyId: mcId, displayName: "Drz B", countryCode: "CO" },
-      ])
-      .onConflictDoNothing();
+      ]);
     await ownerTx(coA, (tx) =>
       tx
         .insert(memberships)
