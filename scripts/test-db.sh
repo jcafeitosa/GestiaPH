@@ -19,10 +19,13 @@ SUPER="${POSTGRES_USER:-$(envval POSTGRES_USER)}"; SUPER="${SUPER:-gestiaph}"
 DEVDB="${POSTGRES_DB:-$(envval POSTGRES_DB)}"; DEVDB="${DEVDB:-gestiaph}"
 [ -n "$OWNER_PW" ] || { echo "POSTGRES_OWNER_PASSWORD is not set (.env or environment)" >&2; exit 1; }
 
-docker compose up -d --wait db >&2
-exists=$(docker compose exec -T db psql -U "$SUPER" -d "$DEVDB" -tAc "SELECT 1 FROM pg_database WHERE datname='gestiaph_test'")
+# Talk to the running container directly (compose interpolation needs the main checkout's .env, which a worktree lacks).
+DB_CONTAINER="${TEST_DB_CONTAINER:-gestiaph-db-1}"
+if ! docker ps --format '{{.Names}}' | grep -qx "$DB_CONTAINER"; then docker compose up -d --wait db >&2; fi
+dbpsql() { docker exec -i "$DB_CONTAINER" psql "$@"; }
+exists=$(dbpsql -U "$SUPER" -d "$DEVDB" -tAc "SELECT 1 FROM pg_database WHERE datname='gestiaph_test'")
 if [ "$exists" != "1" ]; then
-  docker compose exec -T db psql -U "$SUPER" -d "$DEVDB" -c 'CREATE DATABASE gestiaph_test OWNER gestiaph_owner' >&2
+  dbpsql -U "$SUPER" -d "$DEVDB" -c 'CREATE DATABASE gestiaph_test OWNER gestiaph_owner' >&2
 fi
 
 # The relay role (read-only on the pending list) cannot log in until it has a password. If .env defines
@@ -31,7 +34,7 @@ fi
 RELAY_PW="${POSTGRES_RELAY_PASSWORD:-$(envval POSTGRES_RELAY_PASSWORD)}"
 if [ -z "$RELAY_PW" ]; then
   RELAY_PW="$(openssl rand -hex 24)"
-  printf "ALTER ROLE gestiaph_relay LOGIN PASSWORD '%s';\n" "$RELAY_PW" | docker compose exec -T db psql -U "$SUPER" -d "$DEVDB" -v ON_ERROR_STOP=1 >/dev/null
+  printf "ALTER ROLE gestiaph_relay LOGIN PASSWORD '%s';\n" "$RELAY_PW" | dbpsql -U "$SUPER" -d "$DEVDB" -v ON_ERROR_STOP=1 >/dev/null
 fi
 
 URL="postgres://gestiaph_owner:${OWNER_PW}@127.0.0.1:5432/gestiaph_test"
