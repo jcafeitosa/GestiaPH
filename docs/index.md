@@ -280,5 +280,12 @@
 - [QA — F7 M53 2026-12-11](revisao/2026-12-11-f7-m53-qa.md)
 - [Crítico — PR #525 2026-12-11](revisao/2026-12-11-critic-pr525.md)
 - [QA — PR #525 2026-12-11](revisao/2026-12-11-qa-pr525.md)
+- [Pareceres — edge event ingest 2026-12-11](revisao/2026-12-11-edge-event-ingest-pareceres.md)
+- [Edge event ingest 2026-12-11](revisao/2026-12-11-edge-event-ingest.md)
+- [CISO — edge event ingest 2026-12-11](revisao/2026-12-11-edge-event-ingest-ciso.md)
+- [CISO — M13 DIAN 2026-12-11](revisao/2026-12-11-m13-dian-ciso.md)
+- [CISO — ONB-1 P2 2026-12-11](revisao/2026-12-11-onb1-p2-ciso.md)
+- [CISO — OpenBot upstream 2026-12-11](revisao/2026-12-11-openbot-upstream-ciso.md)
+- [CISO — OpenBot fila 2026-12-11](revisao/2026-12-11-openbot-fila-ciso.md)
 - [Política de Tratamiento de Datos Personales (provisória)](legal/politica-tratamiento-datos-personales.md) · [Términos y Condiciones (provisório)](legal/terminos-y-condiciones.md) — textos para /privacidad y /terminos, pendente revisão jurídica
 - [Observabilidade da API (métricas RED, logs de acesso, /metrics)](ops/observabilidade-api.md)
