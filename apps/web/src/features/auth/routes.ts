@@ -20,6 +20,7 @@ export const routes: FeatureRoute[] = [
   },
   {
     path: "/restablecer",
+    layout: "split",
     load: () => import("./pages/ResetPasswordPage.tsx"),
     access: "public",
   },
