@@ -1,6 +1,14 @@
-import { ApiError, apiGet, apiGetParsed, apiPost } from "@/api/client.ts";
-import { platformCopropertiesResponseSchema } from "@gestiaph/contracts/platform-ops";
+import { ApiError, apiGetParsed, apiPost } from "@/api/client.ts";
+import {
+  clientStatusResponseSchema,
+  clientsListResponseSchema,
+  platformCopropertiesResponseSchema,
+  type ClientAccount,
+} from "@gestiaph/contracts/platform-ops";
 import type { z } from "zod";
+
+/** Re-exported for the pages; the shape is derived from the M59 contract, never kept by hand. */
+export type { ClientAccount };
 
 export type Coproperty = z.infer<typeof platformCopropertiesResponseSchema>["coproperties"][number];
 
@@ -43,24 +51,13 @@ export function retryOnServerError(failureCount: number, error: unknown): boolea
   return !(error instanceof ApiError && error.status < 500) && failureCount < 2;
 }
 
-export type ClientAccount = {
-  id: string;
-  kind: "management_company" | "coproperty";
-  ref_id: string;
-  status: "provisioning" | "active" | "suspended" | "closing" | "closed";
-  plan_code: string;
-  country_code: string;
-  created_at: string;
-};
-
 export type ClientStatusFilter = ClientAccount["status"] | "";
 
 /** GET /v1/platform/clients. Every L0 role may read; the list never carries tenant fields. */
 export async function fetchClients(status: ClientStatusFilter): Promise<ClientAccount[]> {
   const query = status ? `&status=${encodeURIComponent(status)}` : "";
-  const raw = await apiGet<{ clients?: unknown }>(`/v1/platform/clients?limit=100${query}`);
-  if (!Array.isArray(raw.clients)) throw new Error("Respuesta inesperada de /v1/platform/clients");
-  return raw.clients as ClientAccount[];
+  const raw = await apiGetParsed(`/v1/platform/clients?limit=100${query}`, clientsListResponseSchema);
+  return raw.clients;
 }
 
 /** POST /v1/platform/clients/:id/suspend or /reactivate. platform_operator only; `reason` is 10 to 500 characters. */
@@ -69,10 +66,8 @@ export async function changeClientStatus(
   action: "suspend" | "reactivate",
   reason: string,
 ): Promise<{ id: string; status: ClientAccount["status"] }> {
-  const raw = await apiPost<{ client?: { id: string; status: ClientAccount["status"] } }>(
-    `/v1/platform/clients/${encodeURIComponent(id)}/${action}`,
-    { reason },
-  );
-  if (!raw.client) throw new Error("Respuesta inesperada al cambiar el estado del cliente");
-  return raw.client;
+  const raw = await apiPost(`/v1/platform/clients/${encodeURIComponent(id)}/${action}`, { reason });
+  const parsed = clientStatusResponseSchema.safeParse(raw);
+  if (!parsed.success) throw new Error("Respuesta inesperada al cambiar el estado del cliente");
+  return parsed.data.client;
 }
