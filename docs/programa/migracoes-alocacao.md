@@ -30,10 +30,10 @@ O Drizzle aplica só as migrações cujo `when` é maior que o da última aplica
 | 3 | 0086 | 1798002400000 | pilot lead intake (M61) | plataforma, #240 |
 | 4 | 0087 | 1798002500000 | relay do outbox: event_store_pending_tenant e funções | F4, #273 |
 | 5 | 0088 | 1798002600000 | unificação de platform_outbox_event | F4 |
-| 6 | max + 1 no turno (alvo provisório 0091) | max + 100000 no turno | M43 portal de fornecedores | F5, #216 (depois de #273; a 0089 é reservation_unit_fk, já na main) |
+| 6 | 0092 | 1798003000000 | M43 portal de fornecedores | F5, #216 (mesclado em 231fe063) |
 | 7 | 0090 | 1798002800000 | M7 GRANT UPDATE(status) e EXCLUDE | F2 (primeiro da F2) |
 | 8 | 0091 | 1798002900000 | M52 núcleo equipe | F8, #228 |
-| 9 | 0092 | 1798003000000 | M16 documentos | F7, #224 |
+| 9 | max + 1 no turno | max + 100000 no turno | M16 documentos | F7, #224 (renumera no turno; 0092 é do M43, #216) |
 | 10 | 0093 | 1798003100000 | M8 cartera | F3, #195 |
 | 11 | 0094 | 1798003200000 | M10 asambleas | F4 |
 | 12 | 0095 | 1798003300000 | M44 calendario de obligaciones | F4 |
