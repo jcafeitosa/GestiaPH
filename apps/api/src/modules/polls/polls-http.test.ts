@@ -119,7 +119,7 @@ describe("M17 HTTP: roles outside the spec §3 allow-list get 403 forbidden_role
     ] as const) {
       const res = await call(method, `/v1/polls/not-a-uuid${suffix}`, uid, body);
       expect(res.status).toBe(400);
-      expect(await res.json()).toMatchObject({ error: "invalidId" });
+      expect(await res.json()).toMatchObject({ error: "invalid_id" });
     }
   });
 
@@ -128,25 +128,25 @@ describe("M17 HTTP: roles outside the spec §3 allow-list get 403 forbidden_role
     for (const body of [{ optionIds: ["x"] }, { optionIds: "x" }, {}, [], null]) {
       const res = await call("POST", path, DEV_USER_ZETA, body);
       expect(res.status).toBe(400);
-      expect(await res.json()).toMatchObject({ error: "unknownOption" });
+      expect(await res.json()).toMatchObject({ error: "unknown_option" });
     }
     const badUnit = await call("POST", path, DEV_USER_ZETA, { optionIds: [FAKE_ID], unitId: 7 });
     expect(badUnit.status).toBe(400);
-    expect(await badUnit.json()).toMatchObject({ error: "invalidId" });
+    expect(await badUnit.json()).toMatchObject({ error: "invalid_id" });
     const broken = await call("POST", path, DEV_USER_ZETA, "{not json");
     expect(broken.status).toBe(400);
-    expect(await broken.json()).toMatchObject({ error: "invalidBody" });
+    expect(await broken.json()).toMatchObject({ error: "invalid_body" });
   });
 
   test("create validation answers 400 with stable codes", async () => {
     const cases: Array<[unknown, string]> = [
-      ["{oops", "invalidBody"],
-      [{ ...pollBody(), title: "  " }, "invalidTitle"],
-      [{ ...pollBody(), kind: "asamblea" }, "invalidKind"],
-      [{ ...pollBody(), opensAt: "2026-12-20T10:00:00" }, "invalidDates"],
-      [{ ...pollBody(), opensAt: iso(1000), closesAt: iso(0) }, "closesBeforeOpens"],
-      [{ ...pollBody(), options: ["solo"] }, "invalidOptions"],
-      [{ ...pollBody(), kind: "votacion_multiple", options: ["a", "b", "c"], maxChoices: 4 }, "invalidMaxChoices"],
+      ["{oops", "invalid_body"],
+      [{ ...pollBody(), title: "  " }, "invalid_title"],
+      [{ ...pollBody(), kind: "asamblea" }, "invalid_kind"],
+      [{ ...pollBody(), opensAt: "2026-12-20T10:00:00" }, "invalid_dates"],
+      [{ ...pollBody(), opensAt: iso(1000), closesAt: iso(0) }, "closes_before_opens"],
+      [{ ...pollBody(), options: ["solo"] }, "invalid_options"],
+      [{ ...pollBody(), kind: "votacion_multiple", options: ["a", "b", "c"], maxChoices: 4 }, "invalid_max_choices"],
     ];
     for (const [body, code] of cases) {
       const res = await call("POST", "/v1/polls", DEV_USER_ALPHA, body);
@@ -222,11 +222,11 @@ describe.skipIf(!DB_TESTS)("M17 HTTP with Postgres", () => {
     const draft = await createPublished({}, false);
     const closeDraft = await call("POST", `/v1/polls/${draft.id}/close`, DEV_USER_ALPHA);
     expect(closeDraft.status).toBe(409);
-    expect(await closeDraft.json()).toMatchObject({ error: "invalidTransition" });
+    expect(await closeDraft.json()).toMatchObject({ error: "invalid_transition" });
     expect((await call("POST", `/v1/polls/${draft.id}/publish`, DEV_USER_ALPHA)).status).toBe(200);
     const again = await call("POST", `/v1/polls/${draft.id}/publish`, DEV_USER_ALPHA);
     expect(again.status).toBe(409);
-    expect(await again.json()).toMatchObject({ error: "invalidTransition" });
+    expect(await again.json()).toMatchObject({ error: "invalid_transition" });
     expect((await call("POST", `/v1/polls/${draft.id}/close`, DEV_USER_ALPHA)).status).toBe(200);
     const reopen = await call("POST", `/v1/polls/${draft.id}/publish`, DEV_USER_ALPHA);
     expect(reopen.status).toBe(409);
@@ -239,7 +239,7 @@ describe.skipIf(!DB_TESTS)("M17 HTTP with Postgres", () => {
     ] as const) {
       const r = await call(method, path, uid);
       expect(r.status).toBe(404);
-      expect(await r.json()).toMatchObject({ error: "pollNotFound" });
+      expect(await r.json()).toMatchObject({ error: "poll_not_found" });
     }
     const vote = await call("POST", `/v1/polls/${FAKE_ID}/votes`, DEV_USER_ZETA, { optionIds: [FAKE_ID] });
     expect(vote.status).toBe(404);
@@ -256,7 +256,7 @@ describe.skipIf(!DB_TESTS)("M17 HTTP with Postgres", () => {
     ] as const) {
       const r = await call(method, path, DEV_USER_BETA, body, DEV_COPROPERTY_B);
       expect(r.status).toBe(404);
-      expect(await r.json()).toMatchObject({ error: "pollNotFound" });
+      expect(await r.json()).toMatchObject({ error: "poll_not_found" });
     }
     const list = await call("GET", "/v1/polls", DEV_USER_BETA, undefined, DEV_COPROPERTY_B);
     expect(((await list.json()) as { items: Array<{ id: string }> }).items.some((i) => i.id === p.id)).toBe(false);
@@ -274,7 +274,7 @@ describe.skipIf(!DB_TESTS)("M17 HTTP with Postgres", () => {
     const [yes, no] = closed.options;
     const denied = await call("POST", `/v1/polls/${closed.id}/votes`, DEV_USER_ZETA, { optionIds: [yes?.id] });
     expect(denied.status).toBe(403);
-    expect(await denied.json()).toMatchObject({ error: "forbiddenRole" });
+    expect(await denied.json()).toMatchObject({ error: "forbidden_role" });
 
     const open = await createPublished({ allowResidents: true });
     const [oy, on] = open.options;
@@ -283,7 +283,7 @@ describe.skipIf(!DB_TESTS)("M17 HTTP with Postgres", () => {
     expect(await ok.json()).toEqual({ voted: true, changed: false });
     const second = await call("POST", `/v1/polls/${open.id}/votes`, DEV_USER_ZETA, { optionIds: [on?.id] });
     expect(second.status).toBe(409);
-    expect(await second.json()).toMatchObject({ error: "alreadyVoted" });
+    expect(await second.json()).toMatchObject({ error: "already_voted" });
     const sameUnit = await call("POST", `/v1/polls/${open.id}/votes`, DEV_USER_ZETA, { optionIds: [oy?.id], unitId });
     expect(sameUnit.status).toBe(409);
     expect(no).toBeDefined();
@@ -303,18 +303,18 @@ describe.skipIf(!DB_TESTS)("M17 HTTP with Postgres", () => {
     const [a, b] = p.options;
     const foreignUnit = await call("POST", `/v1/polls/${p.id}/votes`, DEV_USER_ZETA, { optionIds: [a?.id], unitId: FAKE_ID });
     expect(foreignUnit.status).toBe(403);
-    expect(await foreignUnit.json()).toMatchObject({ error: "unitNotHeld" });
+    expect(await foreignUnit.json()).toMatchObject({ error: "unit_not_held" });
     const none = await call("POST", `/v1/polls/${p.id}/votes`, DEV_USER_ZETA, { optionIds: [] });
     expect(none.status).toBe(400);
-    expect(await none.json()).toMatchObject({ error: "noOptionSelected" });
+    expect(await none.json()).toMatchObject({ error: "no_option_selected" });
     const dup = await call("POST", `/v1/polls/${p.id}/votes`, DEV_USER_ZETA, { optionIds: [a?.id, a?.id] });
-    expect(await dup.json()).toMatchObject({ error: "duplicateOption" });
+    expect(await dup.json()).toMatchObject({ error: "duplicate_option" });
     const foreignOption = await call("POST", `/v1/polls/${p.id}/votes`, DEV_USER_ZETA, { optionIds: [FAKE_ID] });
     expect(foreignOption.status).toBe(400);
-    expect(await foreignOption.json()).toMatchObject({ error: "unknownOption" });
+    expect(await foreignOption.json()).toMatchObject({ error: "unknown_option" });
     const tooMany = await call("POST", `/v1/polls/${p.id}/votes`, DEV_USER_ZETA, { optionIds: [a?.id, b?.id] });
     expect(tooMany.status).toBe(400);
-    expect(await tooMany.json()).toMatchObject({ error: "tooManyChoices" });
+    expect(await tooMany.json()).toMatchObject({ error: "too_many_choices" });
   });
 
   test("T-2: vote outside the window answers 409 pollNotOpen (not yet open, already past, draft, manually closed)", async () => {
@@ -326,7 +326,7 @@ describe.skipIf(!DB_TESTS)("M17 HTTP with Postgres", () => {
     for (const p of [future, past, draft, manual]) {
       const res = await call("POST", `/v1/polls/${p.id}/votes`, DEV_USER_ZETA, { optionIds: [p.options[0]?.id] });
       expect(res.status).toBe(409);
-      expect(await res.json()).toMatchObject({ error: "pollNotOpen" });
+      expect(await res.json()).toMatchObject({ error: "poll_not_open" });
     }
   });
 
@@ -360,7 +360,7 @@ describe.skipIf(!DB_TESTS)("M17 HTTP with Postgres", () => {
     const p = await createPublished({ allowResidents: true });
     const open = await call("GET", `/v1/polls/${p.id}/export`, DEV_USER_ALPHA);
     expect(open.status).toBe(409);
-    expect(await open.json()).toMatchObject({ error: "pollNotClosed" });
+    expect(await open.json()).toMatchObject({ error: "poll_not_closed" });
 
     expect((await call("POST", `/v1/polls/${p.id}/close`, DEV_USER_ALPHA)).status).toBe(200);
     const exported = await call("GET", `/v1/polls/${p.id}/export`, DEV_USER_ALPHA);
@@ -372,7 +372,7 @@ describe.skipIf(!DB_TESTS)("M17 HTTP with Postgres", () => {
 
     const missing = await call("GET", `/v1/polls/${FAKE_ID}/export`, DEV_USER_ALPHA);
     expect(missing.status).toBe(404);
-    expect(await missing.json()).toMatchObject({ error: "pollNotFound" });
+    expect(await missing.json()).toMatchObject({ error: "poll_not_found" });
   });
 
   test("close by presidente_consejo answers 403 and leaves the poll published", async () => {

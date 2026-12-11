@@ -52,16 +52,19 @@ const MESSAGES: Record<string, { status: number; message: string }> = {
   invalidId: { status: 400, message: "Identificador no válido." },
 };
 
+/** Accepts the camelCase key of MESSAGES or its snake_case code; the body always carries the snake_case code. */
 function fail(code: string): Response {
-  const entry = MESSAGES[code] ?? { status: 400, message: "Solicitud no válida." };
-  return Response.json({ error: code, message: entry.message }, { status: entry.status });
+  const key = code.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+  const entry = MESSAGES[key] ?? { status: 400, message: "Solicitud no válida." };
+  const snake = key.replace(/([A-Z])/g, (c) => `_${c.toLowerCase()}`);
+  return Response.json({ error: snake, message: entry.message }, { status: entry.status });
 }
 
 async function readJson(request: Request): Promise<unknown | Response> {
   try {
     return await request.json();
   } catch {
-    return fail("invalidBody");
+    return fail("invalid_body");
   }
 }
 
@@ -105,7 +108,7 @@ async function transitionHandler(
   const ctx = await requireTenantContext(request);
   if (ctx instanceof Response) return ctx;
   if (!hasAny(ctx.roles, allowed)) return errorResponse("forbiddenRole");
-  if (!UUID_RE.test(id)) return fail("invalidId");
+  if (!UUID_RE.test(id)) return fail("invalid_id");
   const result = await action(ctx, id, new Date());
   if (!result.ok) return fail(result.error);
   return Response.json({ poll: result.value });
@@ -120,16 +123,16 @@ export async function handleVote(request: Request, id: string): Promise<Response
   const ctx = await requireTenantContext(request);
   if (ctx instanceof Response) return ctx;
   if (!hasAny(ctx.roles, POLL_VOTE_ROLES)) return errorResponse("forbiddenRole");
-  if (!UUID_RE.test(id)) return fail("invalidId");
+  if (!UUID_RE.test(id)) return fail("invalid_id");
   const body = await readJson(request);
   if (body instanceof Response) return body;
   const raw = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>;
   const optionIds = raw.optionIds;
   if (!Array.isArray(optionIds) || optionIds.some((o) => typeof o !== "string" || !UUID_RE.test(o))) {
-    return fail("unknownOption");
+    return fail("unknown_option");
   }
   const unitId = raw.unitId === undefined || raw.unitId === null ? null : raw.unitId;
-  if (unitId !== null && (typeof unitId !== "string" || !UUID_RE.test(unitId))) return fail("invalidId");
+  if (unitId !== null && (typeof unitId !== "string" || !UUID_RE.test(unitId))) return fail("invalid_id");
   const result = await castVote(ctx, id, optionIds as string[], unitId as string | null, new Date());
   if (!result.ok) return fail(result.error);
   return Response.json({ voted: true, changed: result.value.changed }, { status: result.value.changed ? 200 : 201 });
@@ -141,10 +144,10 @@ export async function handleGetPoll(request: Request, id: string): Promise<Respo
   if (!hasAny(ctx.roles, [...POLL_MANAGE_ROLES, ...POLL_RESULTS_ROLES, ...POLL_VOTE_ROLES])) {
     return errorResponse("forbiddenRole");
   }
-  if (!UUID_RE.test(id)) return fail("invalidId");
+  if (!UUID_RE.test(id)) return fail("invalid_id");
   const found = await getPoll(ctx, id, new Date());
-  if (!found) return fail("pollNotFound");
-  if (found.status === "draft" && !hasAny(ctx.roles, POLL_MANAGE_ROLES)) return fail("pollNotFound");
+  if (!found) return fail("poll_not_found");
+  if (found.status === "draft" && !hasAny(ctx.roles, POLL_MANAGE_ROLES)) return fail("poll_not_found");
   return Response.json({ poll: found, disclaimer: POLL_DISCLAIMER_ES_CO });
 }
 
@@ -152,9 +155,9 @@ export async function handlePollResults(request: Request, id: string): Promise<R
   const ctx = await requireTenantContext(request);
   if (ctx instanceof Response) return ctx;
   if (!hasAny(ctx.roles, POLL_RESULTS_ROLES)) return errorResponse("forbiddenRole");
-  if (!UUID_RE.test(id)) return fail("invalidId");
+  if (!UUID_RE.test(id)) return fail("invalid_id");
   const view = await pollResults(ctx, id, new Date());
-  if (!view) return fail("pollNotFound");
+  if (!view) return fail("poll_not_found");
   return Response.json({ results: view, disclaimer: POLL_DISCLAIMER_ES_CO });
 }
 
@@ -163,7 +166,7 @@ export async function handlePollExport(request: Request, id: string): Promise<Re
   const ctx = await requireTenantContext(request);
   if (ctx instanceof Response) return ctx;
   if (!hasAny(ctx.roles, POLL_EXPORT_ROLES)) return errorResponse("forbiddenRole");
-  if (!UUID_RE.test(id)) return fail("invalidId");
+  if (!UUID_RE.test(id)) return fail("invalid_id");
   const result = await pollExportRows(ctx, id, new Date());
   if (!result.ok) return fail(result.error);
   return new Response(resultsToCsv(result.value), {

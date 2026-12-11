@@ -6,7 +6,7 @@ import { eq, sql } from "drizzle-orm";
 import { resolve } from "node:path";
 import { db } from "../db/client.ts";
 import { coproperties, managementCompanies, user } from "../db/schema.ts";
-import { ownerInsertManagementCompanies, ownerInsertCoproperties } from "./owner-write.ts";
+import { ownerInsertManagementCompanies, ownerInsertCoproperties, ownerLinkActive } from "./owner-write.ts";
 
 const apiRoot = resolve(import.meta.dir, "../..");
 const authModule = resolve(import.meta.dir, "../auth/auth.ts");
@@ -97,6 +97,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("tenant guard rejects a revoked 
       displayName: "Conjunto Revocado",
       countryCode: "EC",
     });
+    // The guard grants the scope only through an ACTIVE link (P0, 0085); the child process inserts the membership.
+    await ownerLinkActive(coId, mcId);
     result = await runRevocationCase();
   });
 

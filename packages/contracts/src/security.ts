@@ -44,7 +44,7 @@ export const securityAlertBodySchema = z
     location: z.string().max(120).nullish(),
   })
   .refine((body) => body.kind !== "emergency_broadcast" || (body.message ?? "").trim().length > 0, {
-    message: "messageRequired",
+    message: "message_required",
     path: ["message"],
   });
 

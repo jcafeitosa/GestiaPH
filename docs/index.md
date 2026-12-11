@@ -148,6 +148,7 @@
 - [Versionamento e updates automáticos](ops/versioning-and-updates.md)
 - [Runbook — staging local (I0, ADR-033)](operacao/runbook-staging-local.md)
 - [Gestión de secretos (claves maestras de documentos, custodia y rotación)](ops/gestion-de-secretos.md)
+- [Analytics del sitio público (Umami self-hosted, sin cookies)](ops/analytics-sitio.md)
 - [Backup y restauración de Postgres (RPO/RTO, drill trimestral)](operacao/runbook-backup-restore.md)
 - [Graphify](graphify/README.md)
 - [SOP OpenKnowledge + Graphify](sop/openknowledge-graphify.md)
@@ -268,3 +269,4 @@
 - [Revisão de design e UX 2026-12-10 (draft)](revisao/2026-12-10-design.md)
 - [Varredura de páginas web e marketing 2026-12-11 (draft)](revisao/2026-12-11-varredura-paginas.md)
 - [Política de Tratamiento de Datos Personales (provisória)](legal/politica-tratamiento-datos-personales.md) · [Términos y Condiciones (provisório)](legal/terminos-y-condiciones.md) — textos para /privacidad y /terminos, pendente revisão jurídica
+- [Observabilidade da API (métricas RED, logs de acesso, /metrics)](ops/observabilidade-api.md)
