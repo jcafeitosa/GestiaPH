@@ -294,3 +294,4 @@
 - [2026-12-11-openbot-fila-ciso](revisao/2026-12-11-openbot-fila-ciso.md)
 
 - [Proxy de saída do navegador dos agentes (browser-egress)](ops/browser-egress.md)
+- [Backlog do CTO (pendências técnicas)](programa/backlog-cto.md)
