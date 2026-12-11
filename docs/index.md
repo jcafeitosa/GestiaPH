@@ -278,3 +278,15 @@
 - [Política de Tratamiento de Datos Personales (provisória)](legal/politica-tratamiento-datos-personales.md) · [Términos y Condiciones (provisório)](legal/terminos-y-condiciones.md) — textos para /privacidad y /terminos, pendente revisão jurídica
 - [Observabilidade da API (métricas RED, logs de acesso, /metrics)](ops/observabilidade-api.md)
 - Pareceres de crítico e QA por PR: [docs/revisao/README.md](revisao/README.md)
+
+## Pareceres sem índice (2026-12-11)
+
+- [2026-12-11-edge-event-ingest-pareceres](revisao/2026-12-11-edge-event-ingest-pareceres.md)
+- [2026-12-11-qa-pr525](revisao/2026-12-11-qa-pr525.md)
+- [2026-12-11-edge-event-ingest](revisao/2026-12-11-edge-event-ingest.md)
+- [2026-12-11-edge-event-ingest-ciso](revisao/2026-12-11-edge-event-ingest-ciso.md)
+- [2026-12-11-critic-pr525](revisao/2026-12-11-critic-pr525.md)
+- [2026-12-11-m13-dian-ciso](revisao/2026-12-11-m13-dian-ciso.md)
+- [2026-12-11-onb1-p2-ciso](revisao/2026-12-11-onb1-p2-ciso.md)
+- [2026-12-11-openbot-upstream-ciso](revisao/2026-12-11-openbot-upstream-ciso.md)
+- [2026-12-11-openbot-fila-ciso](revisao/2026-12-11-openbot-fila-ciso.md)
