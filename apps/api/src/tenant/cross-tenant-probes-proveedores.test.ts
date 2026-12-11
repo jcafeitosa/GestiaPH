@@ -1,4 +1,4 @@
-// G-TENANT criterion 5, M24 slice 1: A→B probes for the vendors and contracts tables (migration 0098).
+// G-TENANT criterion 5, M24 slice 1: A→B probes for the vendors and contracts tables (migration 0099).
 // The harness (cross-tenant-probe.ts) seeds one row per coproperty through the owner, then runs read, INSERT, UPDATE
 // and DELETE checks as tenant A against B's rows. For contracts, the vendor of B must not be reachable from A either.
 // created_by references "user", so each coproperty gets its own user row first (as in cross-tenant-probes-g6.test.ts).
@@ -100,7 +100,7 @@ const PROBES: Probe[] = [
       });
       return sql`id = ${id}::uuid`;
     },
-    // gestiaph_app has no UPDATE on contracts (migration 0098): the harness then asserts the 42501 grant refusal.
+    // gestiaph_app has no UPDATE on contracts (migration 0099): the harness then asserts the 42501 grant refusal.
     mutate: sql`sla_text = 'cross-m24-moved'`,
     cleanup: async (tx, co, scope) => {
       await tx.execute(sql`delete from contracts where idempotency_key like 'cross-m24-%'`);

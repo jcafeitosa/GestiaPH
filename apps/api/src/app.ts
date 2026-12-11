@@ -191,8 +191,33 @@ import {
 } from "./modules/wifi/handlers.ts";
 import { handlePortalBanner } from "./modules/wifi/portal-handlers.ts";
 import { handleRadiusAuthorize } from "./modules/wifi/radius-handlers.ts";
+import {
+  handleAccessLog,
+  handleAddVersion,
+  handleApprove,
+  handleArchive,
+  handleCreateAsset,
+  handleDeleteAsset,
+  handleDownload,
+  handleDriveLink,
+  handleFile,
+  handleGetAsset,
+  handleListAssets,
+  handleListFolders,
+  handlePublish,
+  handleReturnToDraft,
+  handleSignatureRequest,
+  handleSubmitReview,
+} from "./modules/documents/handlers.ts";
 import { handleClaimEdgePairing, handleEdgeAnnounce, handleEdgeAnnounceStatus } from "./edge/pairing-handlers.ts";
 import { handleCreateNasDevice, handleRotateNasApiKey, handleRotateRadiusSecret } from "./modules/wifi/nas-handlers.ts";
+import {
+  handleEvaluateAct,
+  handleGetHold,
+  handleListHolds,
+  handleRejectHold,
+  handleReleaseHold,
+} from "./modules/fraud/handlers.ts";
 
 const wompiConfig = getWompiConfig();
 
@@ -262,6 +287,11 @@ const ROUTE_LIST = {
     agentCard: "GET /.well-known/agent-card.json",
     tools: "POST /v1/agents/tool/:toolId",
     wellKnown: "/.well-known/oauth-protected-resource/mcp",
+  },
+  fraud: {
+    assess: "POST /v1/fraud/assessments (act evaluated before effect; DB-backed)",
+    holds: "GET /v1/fraud/holds, GET /v1/fraud/holds/:id",
+    holdDecisions: "POST /v1/fraud/holds/:id/release, POST /v1/fraud/holds/:id/reject (human only)",
   },
   openbot: {
     mcp: "POST /v1/integrations/openbot/mcp (alias)",
@@ -480,6 +510,16 @@ export function createApp() {
     .post("/v1/internal/radius/:coproperty_id/authorize", async ({ request, params }) =>
       runInRequestTx(() => handleRadiusAuthorize(request, params.coproperty_id)),
     )
+    // M53 anti-fraude core (docs/specs/modulos/M53-anti-fraude.md §6): evaluate an act before it takes effect, and decide holds.
+    .post("/v1/fraud/assessments", async ({ request }) => runInRequestTx(() => handleEvaluateAct(request)))
+    .get("/v1/fraud/holds", async ({ request }) => runInRequestTx(() => handleListHolds(request)))
+    .get("/v1/fraud/holds/:id", async ({ request, params }) => runInRequestTx(() => handleGetHold(request, params.id)))
+    .post("/v1/fraud/holds/:id/release", async ({ request, params }) =>
+      runInRequestTx(() => handleReleaseHold(request, params.id)),
+    )
+    .post("/v1/fraud/holds/:id/reject", async ({ request, params }) =>
+      runInRequestTx(() => handleRejectHold(request, params.id)),
+    )
     // Edge appliance pairing (ADR-031, M71 P2): announce and status are public by design, claim needs a tenant role.
     .post("/v1/edge/announce", async ({ request }) => runInRequestTx(() => handleEdgeAnnounce(request)))
     .get("/v1/edge/announce/status", async ({ request }) => runInRequestTx(() => handleEdgeAnnounceStatus(request)))
@@ -491,6 +531,34 @@ export function createApp() {
       runInRequestTx(() => handleRegenerateEventPassword(request, params.id)),
     )
     .get("/v1/wifi/guest-password", async ({ request }) => runInRequestTx(() => handleGuestPasswordWidget(request)))
+    .get("/v1/documents/folders", async ({ request }) => runInRequestTx(() => handleListFolders(request)))
+    .post("/v1/documents/assets", async ({ request }) => runInRequestTx(() => handleCreateAsset(request)))
+    .get("/v1/documents/assets", async ({ request }) => runInRequestTx(() => handleListAssets(request)))
+    .get("/v1/documents/assets/:id", async ({ request, params }) => runInRequestTx(() => handleGetAsset(request, params.id)))
+    .delete("/v1/documents/assets/:id", async ({ request, params }) => runInRequestTx(() => handleDeleteAsset(request, params.id)))
+    .post("/v1/documents/assets/:id/versions", async ({ request, params }) =>
+      runInRequestTx(() => handleAddVersion(request, params.id)),
+    )
+    .post("/v1/documents/assets/:id/submit-review", async ({ request, params }) =>
+      runInRequestTx(() => handleSubmitReview(request, params.id)),
+    )
+    .post("/v1/documents/assets/:id/return-draft", async ({ request, params }) =>
+      runInRequestTx(() => handleReturnToDraft(request, params.id)),
+    )
+    .post("/v1/documents/assets/:id/approve", async ({ request, params }) => runInRequestTx(() => handleApprove(request, params.id)))
+    .post("/v1/documents/assets/:id/publish", async ({ request, params }) => runInRequestTx(() => handlePublish(request, params.id)))
+    .post("/v1/documents/assets/:id/archive", async ({ request, params }) => runInRequestTx(() => handleArchive(request, params.id)))
+    .get("/v1/documents/assets/:id/download", async ({ request, params }) => runInRequestTx(() => handleDownload(request, params.id)))
+    .get("/v1/documents/assets/:id/access-log", async ({ request, params }) =>
+      runInRequestTx(() => handleAccessLog(request, params.id)),
+    )
+    .post("/v1/documents/assets/:id/signature-requests", async ({ request, params }) =>
+      runInRequestTx(() => handleSignatureRequest(request, params.id)),
+    )
+    .post("/v1/documents/drive-links", async ({ request }) => runInRequestTx(() => handleDriveLink(request)))
+    .get("/v1/documents/files/:coproperty_id/:grant_id", async ({ request, params }) =>
+      handleFile(request, params.coproperty_id, params.grant_id),
+    )
     .get("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleListOncallContacts(request)))
     .post("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleCreateOncallContact(request)))
     .patch("/v1/oncall-contacts/:id", async ({ request, params }) =>
