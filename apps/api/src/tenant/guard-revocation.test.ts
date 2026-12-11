@@ -2,10 +2,11 @@
 // otherwise keep serving it. The flag is read once at module load, so production mode (dev auth off) runs in a
 // child process with real Better Auth sessions and cookies. Gated on TEST_DATABASE_URL like the other DB suites.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { resolve } from "node:path";
 import { db } from "../db/client.ts";
 import { coproperties, managementCompanies, user } from "../db/schema.ts";
+import { ownerInsertManagementCompanies, ownerInsertCoproperties } from "./owner-write.ts";
 
 const apiRoot = resolve(import.meta.dir, "../..");
 const authModule = resolve(import.meta.dir, "../auth/auth.ts");
@@ -89,8 +90,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("tenant guard rejects a revoked 
   let result: CaseResult;
 
   beforeAll(async () => {
-    await db.insert(managementCompanies).values({ id: mcId, legalName: "Revocation test" });
-    await db.insert(coproperties).values({
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "Revocation test" });
+    await ownerInsertCoproperties({
       id: coId,
       managementCompanyId: mcId,
       displayName: "Conjunto Revocado",
@@ -101,8 +102,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("tenant guard rejects a revoked 
 
   afterAll(async () => {
     if (result) await db.delete(user).where(eq(user.id, result.userId));
-    await db.delete(coproperties).where(eq(coproperties.id, coId));
-    await db.delete(managementCompanies).where(eq(managementCompanies.id, mcId));
+    // Owner delete under FORCE RLS: both root scopes must be set, or the delete matches no row.
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.coproperty_id', ${coId}, true)`);
+      await tx.execute(sql`select set_config('app.management_company_id', ${mcId}, true)`);
+      await tx.delete(coproperties).where(eq(coproperties.id, coId));
+      await tx.delete(managementCompanies).where(eq(managementCompanies.id, mcId));
+    });
   });
 
   test("the session is authorized while it is live", () => {
