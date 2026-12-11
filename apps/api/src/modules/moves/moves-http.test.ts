@@ -6,7 +6,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { user } from "../../db/auth-schema.ts";
 import { db } from "../../db/client.ts";
-import { coproperties, managementCompanies, moveRequest, persons, unitMemberships, units } from "../../db/schema.ts";
+import { moveRequest, persons, unitMemberships, units } from "../../db/schema.ts";
 import { ownerTx } from "../../tenant/owner-write.ts";
 import {
   DEV_COPROPERTY_A,
@@ -20,6 +20,7 @@ import {
   DEV_USER_THETA,
   DEV_USER_ZETA,
 } from "../../tenant/dev-store.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 
 const app = createApp();
 const FAKE_ID = "11111111-2222-4333-8444-555555555555";
@@ -171,11 +172,8 @@ describe.skipIf(!DB_TESTS)("M18 HTTP with Postgres", () => {
     previousKey = process.env.MOVE_PLATE_HMAC_KEY;
     process.env.MOVE_PLATE_HMAC_KEY = "h".repeat(32);
     // The dev coproperty is created here when no other suite has created it (idempotent, same as directorio).
-    await db.insert(managementCompanies).values({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "M18 dev fixtures" }).onConflictDoNothing();
-    await db
-      .insert(coproperties)
-      .values({ id: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "M18 dev fixture A", countryCode: "CO" })
-      .onConflictDoNothing();
+    await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "M18 dev fixtures" });
+    await ownerInsertCoproperties({ id: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "M18 dev fixture A", countryCode: "CO" });
     const inserted = await db
       .insert(user)
       .values({ id: DEV_USER_ZETA, name: `zeta-${tag}`, email: `zeta-${tag}@test.local`, emailVerified: true, createdAt: new Date(), updatedAt: new Date() })

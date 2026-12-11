@@ -7,9 +7,7 @@ import { Role } from "../../auth/roles.ts";
 import { db } from "../../db/client.ts";
 import { user } from "../../db/auth-schema.ts";
 import {
-  coproperties,
   eventStore,
-  managementCompanies,
   movePolicy,
   moveRequest,
   persons,
@@ -27,6 +25,7 @@ import {
   putMovePolicy,
   transitionMoveRequest,
 } from "./store.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const PLATE_KEY = "t".repeat(32);
@@ -85,8 +84,8 @@ describe.skipIf(!enabled)("M18 move core (Postgres)", () => {
   }
 
   beforeAll(async () => {
-    await db.insert(managementCompanies).values({ id: mc, legalName: "M18 test" });
-    await db.insert(coproperties).values([
+    await ownerInsertManagementCompanies({ id: mc, legalName: "M18 test" });
+    await ownerInsertCoproperties([
       { id: coA, managementCompanyId: mc, displayName: "A", countryCode: "CO" },
       { id: coB, managementCompanyId: mc, displayName: "B", countryCode: "CO" },
     ]);
