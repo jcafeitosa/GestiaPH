@@ -134,8 +134,15 @@ function isNonPublicIPv6(host: string): boolean {
   // Only global unicast (2000::/3) is considered public. Everything else
   // (loopback, unspecified, ULA fc00::/7, link-local fe80::/10, multicast,
   // NAT64, 6to4 and IPv4-compatible forms) is denied.
-  const firstGroup = host.split(":")[0];
+  const groups = host.split(":");
+  const firstGroup = groups[0];
   if (!/^[23][0-9a-f]{0,3}$/.test(firstGroup) || firstGroup === "2002") return true;
+  // Special-purpose blocks inside 2000::/3: 2001::/23 (Teredo, benchmarking, ORCHID)
+  // and 2001:db8::/32 (documentation).
+  if (firstGroup === "2001") {
+    const second = parseInt(groups[1] || "0", 16);
+    if (groups[1] === "db8" || second < 0x200) return true;
+  }
   return false;
 }
 

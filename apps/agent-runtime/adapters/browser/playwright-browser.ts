@@ -296,8 +296,9 @@ export class PlaywrightBrowserPort implements BrowserPort {
   }
 
   /**
-   * Resolves the host of a URL and fails closed unless it maps to exactly one
-   * public address. IP literals were already checked by `assertAllowedUrl`.
+   * Resolves the host of a URL and fails closed unless it has at least one
+   * address and every address is public. IP literals were already checked by
+   * `assertAllowedUrl`. Resolver errors propagate and deny the navigation.
    *
    * Limit: Playwright 1.66 offers no per-request DNS pinning, and Chromium's
    * host-resolver rules are fixed per browser launch. Chromium resolves the host
@@ -309,9 +310,9 @@ export class PlaywrightBrowserPort implements BrowserPort {
     if (host.includes(":") || /^[0-9.]+$/.test(host)) return;
     const addresses = await this.resolver(host);
     if (addresses.length === 0) throw new DisallowedAddressError(host, "no address");
-    if (addresses.length > 1) throw new DisallowedAddressError(host, "several addresses, connection cannot be pinned");
-    const [address] = addresses;
-    if (isNonPublicHost(address)) throw new DisallowedAddressError(host, `non-public address ${address}`);
+    for (const address of addresses) {
+      if (isNonPublicHost(address)) throw new DisallowedAddressError(host, `non-public address ${address}`);
+    }
   }
 
   /** Verifies the server address Chromium actually connected to. Fails closed when it is unknown. */

@@ -504,12 +504,37 @@ describe("PlaywrightBrowserPort: DNS validation", () => {
     expect(driver.launches).toHaveLength(0);
   });
 
-  test("refuses a host with several public addresses, since the connection cannot be pinned", async () => {
+  test("allows a host with several records when every address is public", async () => {
     const driver = new FakeDriver();
     const port = makePort(driver, { hostResolver: scriptedResolver([PUBLIC_ADDRESS, "203.0.113.7"]) });
 
-    await expect(port.openTab("https://example.com/")).rejects.toThrow("cannot be pinned");
+    const tabId = await port.openTab("https://example.com/");
+    expect((await port.readPage(tabId)).url).toBe("https://example.com/");
+  });
+
+  test("denies several records when one of them is private", async () => {
+    const driver = new FakeDriver();
+    const port = makePort(driver, { hostResolver: scriptedResolver([PUBLIC_ADDRESS, "203.0.113.7", "172.16.0.4"]) });
+
+    await expect(port.openTab("https://example.com/")).rejects.toBeInstanceOf(DisallowedAddressError);
     expect(driver.launches).toHaveLength(0);
+  });
+
+  test("denies a record that is loopback, CGNAT, link-local or non-global IPv6 among public ones", async () => {
+    for (const address of ["127.0.0.1", "100.64.1.1", "169.254.10.10", "2001:db8:0:0:0:0:0:1", "fe80::1"]) {
+      const driver = new FakeDriver();
+      const port = makePort(driver, { hostResolver: scriptedResolver([PUBLIC_ADDRESS, address]) });
+      await expect(port.openTab("https://example.com/")).rejects.toBeInstanceOf(DisallowedAddressError);
+    }
+  });
+
+  test("the post-goto connected address check still applies to multi-record hosts", async () => {
+    const driver = new FakeDriver();
+    driver.network.connectedAddress.set("example.com", "10.9.9.9");
+    const port = makePort(driver, { hostResolver: scriptedResolver([PUBLIC_ADDRESS, "203.0.113.7"]) });
+
+    await expect(port.openTab("https://example.com/")).rejects.toBeInstanceOf(DisallowedAddressError);
+    expect(driver.contexts[0].closed).toBe(true);
   });
 
   test("refuses a host with no address and a failing resolver", async () => {
