@@ -52,4 +52,6 @@ Medições em 2026-12-11 com `omp usage --json`:
 2. Mac, com `omp`: a lane primária do papel vai na frente quando elegível. Primária é `gpt-6.2-sol` para `critical`, `gpt-6.1-terra` para `leader` e `gpt-6-luna` para `worker`. Entre as demais, vale a de menor consumo.
 3. `claude` sai da cadeia de todos os papéis. Sem lane elegível, o roteador sai com 75 e o subagente Claude entra como fallback, fora do roteador.
 
+Continuam valendo as demais regras deste ADR: margem `ROUTE_SAFETY` em todas as janelas (a primária só entra se estiver abaixo dela), cooldown após falha e contagem local das tentativas NIM.
+
 Os testes de regressão ficam em `scripts/ai/route-test.sh`, que roda sem chamar modelo (`ROUTE_PLAN_ONLY=1`).
