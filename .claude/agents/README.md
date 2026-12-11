@@ -49,6 +49,22 @@ Limitação de ambiente: o wrapper só funciona onde o `omp` (ou o `codex`) est�
 - Nas tarefas automáticas, a chamada passa por `scripts/ai/route.sh`, e não pelos comandos do plugin.
 - Não rodar `--help` no `codex-companion.mjs task`: o script trata `--help` como prompt e dispara uma tarefa real no Codex.
 
+## Roteamento entre provedores (ADR-052)
+
+Líderes e workers chamam modelos pelo roteador, não pelo `omp` ou pelo `codex` direto:
+
+```bash
+scripts/ai/route.sh critical /caminho/prompt.md
+scripts/ai/route.sh worker -
+```
+
+- Papéis: `critical`, `leader`, `worker` e `review`. Cada um tem cadeia própria de lanes em `scripts/ai/route.sh`.
+- Antes de cada chamada, o roteador lê `omp usage --json`. Só usa um provedor abaixo de `ROUTE_SAFETY` (padrão 0,70) em todas as janelas.
+- Entre as elegíveis, vence a de menor consumo. Se a chamada falhar, a lane entra em cooldown por `ROUTE_COOLDOWN_S` (padrão 1800 s) e a próxima é tentada.
+- Saída 75: nenhum provedor está abaixo da margem. Aguarde o reset ou use um subagente Claude.
+- Registro por tentativa em `~/.local/state/gestiaph/route/usage.jsonl` (ou `ROUTE_STATE_DIR`), sem prompt nem resposta.
+- Limitação: subagentes Claude nativos das threads não passam pelo roteador. Só a lane `claude -p` é controlada por ele.
+
 ## MCP do registry shadcn
 
 O projeto usa o servidor MCP oficial do shadcn (`npx shadcn@latest mcp`), declarado em `.mcp.json` como `shadcn`. Documentação: https://ui.shadcn.com/docs/registry/mcp.

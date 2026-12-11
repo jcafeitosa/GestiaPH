@@ -57,6 +57,15 @@ export const authStrings = {
     requestNew: "Pedir un enlace nuevo",
     error: "No pudimos guardar la contraseña. Intenta de nuevo.",
   },
+  mfa: {
+    title: "Verificación en dos pasos",
+    subtitle: "Escribe el código de 6 dígitos de tu aplicación de autenticación.",
+    label: "Código de verificación",
+    submit: "Verificar",
+    pending: "Verificando…",
+    error: "El código no es válido o venció. Inténtalo de nuevo.",
+    goSignIn: "Volver a entrar",
+  },
   invitation: {
     title: "Invitación a copropiedad",
     subtitle: "Entra o crea tu cuenta con este mismo correo para aceptar la invitación.",
