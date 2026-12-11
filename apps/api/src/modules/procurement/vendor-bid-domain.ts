@@ -115,3 +115,11 @@ export function checkBidOpening(roleA: string, roleB: string, userIdA: string, u
 export function isBidClosed(closesAt: Date, now: Date): boolean {
   return now.getTime() > closesAt.getTime();
 }
+
+/**
+ * [DECIDIDO-CEO 2026-12-10, revogável] Sealed envelopes open only after closes_at: the opening is allowed strictly after
+ * the instant. The database enforces the same rule (trigger bid_openings_require_closed_invitation, vendor_open_bid).
+ */
+export function isOpeningAllowed(closesAt: Date, now: Date): boolean {
+  return now.getTime() > closesAt.getTime();
+}

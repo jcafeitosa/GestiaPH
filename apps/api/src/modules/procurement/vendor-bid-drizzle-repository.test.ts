@@ -9,11 +9,13 @@ import { db } from "../../db/client.ts";
 import { user } from "../../db/auth-schema.ts";
 import {
   bidOpeningApprovals,
+  bidOpenings,
   coproperties,
   eventStore,
   managementCompanies,
   memberships,
   vendorBids,
+  vendorInvitations,
 } from "../../db/schema.ts";
 import { ownerTx } from "../../tenant/owner-write.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
@@ -195,6 +197,21 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
     );
   }
 
+  /**
+   * Fixture: moves the invitation's closes_at into the past, so its envelope may open (CEO decision: only after closes_at).
+   * Written through the owner, as the migrations and fixtures do; the app role cannot update closes_at.
+   */
+  async function closeWindow(invitationId: string, copropertyId = coA): Promise<void> {
+    await ownerTx(copropertyId, (tx) =>
+      tx.update(vendorInvitations).set({ closesAt: inDays(-1) }).where(eq(vendorInvitations.id, invitationId)),
+    );
+  }
+
+  async function openingsFor(bidId: string): Promise<number> {
+    const rows = await ownerTx(coA, (tx) => tx.select({ id: bidOpenings.id }).from(bidOpenings).where(eq(bidOpenings.bidId, bidId)));
+    return rows.length;
+  }
+
   async function approvalsFor(bidId: string, copropertyId = coA): Promise<number> {
     const rows = await withTenantContext({ userId: admin, copropertyId, managementCompanyId: mcId }, (tx) =>
       tx.select({ id: bidOpeningApprovals.id }).from(bidOpeningApprovals).where(eq(bidOpeningApprovals.bidId, bidId)),
@@ -310,6 +327,7 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
     await issue(invitation);
     const { bid } = await submit(token, invitation.id, coA, "idem-drz-open", 123_456_789);
     await requestAs(bid.id);
+    await closeWindow(invitation.id);
 
     const outcome = await countersignAs(bid.id);
     expect(outcome.kind).toBe("opened");
@@ -329,11 +347,47 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
     expect(await auditActions(coA)).toContain("vendor.bid.open");
   });
 
+  test("CEO decision: an opening before closes_at is before_close before the payload is opened; nothing is written and the approval stays pending", async () => {
+    const { invitation, token } = newInvitation(coA);
+    await issue(invitation);
+    const { bid } = await submit(token, invitation.id, coA, "idem-drz-pre-close");
+    await requestAs(bid.id);
+    const auditBefore = (await auditActions(coA)).length;
+    const eventsBefore = await countEvents(coA, `vendor_bid:${bid.id}`);
+
+    let unsealCalls = 0;
+    const outcome = await repo.countersignOpening(
+      {
+        tenant: { copropertyId: coA, userId: secretario },
+        bidId: bid.id,
+        now,
+        unseal: (row) => {
+          unsealCalls += 1; // the window is checked before the sealed payload is opened
+          return unsealWithKeyring(row);
+        },
+      },
+      [openEvent(bid.id, coA)],
+      audit("vendor.bid.open", coA, secretario),
+    );
+    expect(outcome).toEqual({ kind: "before_close" });
+    expect(unsealCalls).toBe(0);
+    expect(await openingsFor(bid.id)).toBe(0);
+    expect(await approvalsFor(bid.id)).toBe(1);
+    expect(await countEvents(coA, `vendor_bid:${bid.id}`)).toBe(eventsBefore);
+    expect(await auditActions(coA)).toHaveLength(auditBefore);
+
+    // The same approval opens the envelope once closes_at has passed.
+    await closeWindow(invitation.id);
+    expect((await countersignAs(bid.id)).kind).toBe("opened");
+    expect(await openingsFor(bid.id)).toBe(1);
+  });
+
   test("a second countersignature after the opening is already_opened, and a second request is already_opened too", async () => {
     const { invitation, token } = newInvitation(coA);
     await issue(invitation);
     const { bid } = await submit(token, invitation.id, coA, "idem-drz-twice");
     await requestAs(bid.id);
+    await closeWindow(invitation.id);
     await countersignAs(bid.id);
     expect(await countersignAs(bid.id)).toEqual({ kind: "already_opened" });
     expect(await requestAs(bid.id, { key: "open-drz-0009" })).toEqual({ kind: "already_opened" });
@@ -418,6 +472,7 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
     await issue(invitation);
     const { bid } = await submit(token, invitation.id, coA, "idem-drz-same-user");
     await requestAs(bid.id);
+    await closeWindow(invitation.id);
     expect(await countersignAs(bid.id, presidente)).toEqual({ kind: "dual_approval_required" });
     expect(await approvalsFor(bid.id)).toBe(1);
     expect((await countersignAs(bid.id, secretario)).kind).toBe("opened");
@@ -455,6 +510,7 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
     await issue(invitation);
     const { bid } = await submit(token, invitation.id, coA, "idem-drz-lock");
     await requestAs(bid.id);
+    await closeWindow(invitation.id);
 
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
@@ -486,6 +542,7 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
     const amount = 9_000_000_000_000_000 - 1; // just under Number.MAX_SAFE_INTEGER
     const { bid } = await submit(token, invitation.id, coA, "idem-drz-bigint", amount);
     await requestAs(bid.id);
+    await closeWindow(invitation.id);
     await countersignAs(bid.id);
     const listed = await repo.listOpenedBids({ copropertyId: coA, userId: admin });
     expect(listed.find((item) => item.id === bid.id)!.amountMinor).toBe(amount);

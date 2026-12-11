@@ -201,7 +201,7 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
 
   test("after a dual opening, the bid is visible to its own tenant only", async () => {
     const opened = randomUUID();
-    const openedInvitation = await createInvitation(coB, adminB);
+    const openedInvitation = await createInvitation(coB, adminB, { closed: true });
     await ownerTx(coB, (tx) =>
       tx.insert(vendorBids).values({
         id: opened,
@@ -249,11 +249,49 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
     expect(stillSealed).toHaveLength(0);
   });
 
+  test("CEO decision: the trigger refuses an opening before closes_at even for the owner, and accepts it after", async () => {
+    const bidId = randomUUID();
+    const invitationId = await createInvitation(coB, adminB);
+    await ownerTx(coB, (tx) =>
+      tx.insert(vendorBids).values({
+        id: bidId,
+        copropertyId: coB,
+        invitationId,
+        sealedPayloadEnc: SEALED_FIXTURE,
+        keyVersion: 1,
+        idempotencyKey: `idem-${bidId}`,
+        countryCode: "CO",
+      }),
+    );
+    const row = {
+      copropertyId: coB,
+      amountMinor: 90_000_000,
+      currency: "COP",
+      documentRef: "FIXTURE",
+      bidId,
+      openedByRoleA: "presidente_consejo",
+      openedByRoleB: "secretario_consejo",
+      openedByUserIdA: adminB,
+      openedByUserIdB: vendorY,
+    };
+    const early = await errorText(() => ownerTx(coB, (tx) => tx.insert(bidOpenings).values(row)));
+    expect(early).toMatch(/envelope opens only after closes_at/);
+    const openedRows = await ownerTx(coB, (tx) => tx.select({ id: bidOpenings.id }).from(bidOpenings).where(sql`${bidOpenings.bidId} = ${bidId}`));
+    expect(openedRows).toHaveLength(0);
+
+    await ownerTx(coB, (tx) =>
+      tx.update(vendorInvitations).set({ closesAt: new Date(Date.now() - 60_000) }).where(sql`${vendorInvitations.id} = ${invitationId}`),
+    );
+    await ownerTx(coB, (tx) => tx.insert(bidOpenings).values(row));
+    const afterClose = await ownerTx(coB, (tx) => tx.select({ id: bidOpenings.id }).from(bidOpenings).where(sql`${bidOpenings.bidId} = ${bidId}`));
+    expect(afterClose).toHaveLength(1);
+  });
+
   test("bid_openings refuses the same consejo role twice and the same user twice", async () => {
     const bidRole = randomUUID();
     const bidUser = randomUUID();
     for (const id of [bidRole, bidUser]) {
-      const invitationId = await createInvitation(coB, adminB);
+      const invitationId = await createInvitation(coB, adminB, { closed: true });
       await ownerTx(coB, (tx) =>
         tx.insert(vendorBids).values({
           id,
@@ -501,7 +539,8 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
   });
 
   // Creates an invitation in a coproperty and returns its id, so each bid in a test has its own (one bid per token).
-  async function createInvitation(copropertyId: string, createdBy: string): Promise<string> {
+  // closed: true puts closes_at in the past, so the envelope of its bid may open (CEO decision: only after closes_at).
+  async function createInvitation(copropertyId: string, createdBy: string, options: { closed?: boolean } = {}): Promise<string> {
     const id = randomUUID();
     await ownerTx(copropertyId, (tx) =>
       tx.insert(vendorInvitations).values({
@@ -509,7 +548,7 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
         copropertyId,
         tokenHash: `m43-inv-${id}`,
         scopeTitle: "Convocatoria de prueba",
-        closesAt: new Date(Date.now() + 86_400_000),
+        closesAt: new Date(Date.now() + (options.closed ? -86_400_000 : 86_400_000)),
         expiresAt: new Date(Date.now() + 30 * 86_400_000),
         createdBy,
         countryCode: "CO",

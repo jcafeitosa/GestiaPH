@@ -9,7 +9,7 @@
 //     bid_opening_approvals, and the countersignature by the FK in bid_openings.
 // Atomic methods receive the domain events and the audit entry, and write both only when the state change succeeds
 // (outbox and audit in the same transaction).
-import { isBidClosed, OPENING_ROLES, VENDOR_COUNTRY_CODE } from "./vendor-bid-domain.ts";
+import { isBidClosed, isOpeningAllowed, OPENING_ROLES, VENDOR_COUNTRY_CODE } from "./vendor-bid-domain.ts";
 
 /**
  * Event topics (ADR-020 §2 `<contexto>.<agregado>.<fato>.v<n>`). The spec's three-segment names were respelled because
@@ -198,6 +198,11 @@ export type CountersignOutcome =
   /** The countersigner, or the requester, does not hold a consejo role in this coproperty (checked under FOR SHARE). */
   | { kind: "opener_not_member" }
   | { kind: "already_opened" }
+  /**
+   * [DECIDIDO-CEO 2026-12-10, revogável] closes_at has not passed: the envelope opens only after it. Checked before the
+   * sealed payload is opened, and again by the database (trigger and vendor_open_bid). The approval stays pending.
+   */
+  | { kind: "before_close" }
   /** The sealed payload did not open (tampered, moved or unknown key). The approval stays pending, the bid sealed. */
   | { kind: "unseal_failed" };
 
@@ -415,6 +420,9 @@ export class InMemoryVendorBidRepository implements VendorBidRepository {
       if (decision.error === "opener_not_member") return { kind: "opener_not_member" };
       return { kind: "dual_approval_required" };
     }
+
+    const invitation = this.invitations.get(bid.invitationId);
+    if (!invitation || !isOpeningAllowed(invitation.closesAt, input.now)) return { kind: "before_close" };
 
     // Opening before the approval is consumed: a failed unseal leaves the approval pending, as the transaction does.
     let revealed: RevealedBidPayload;

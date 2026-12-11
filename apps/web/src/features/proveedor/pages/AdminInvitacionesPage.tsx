@@ -7,7 +7,7 @@ import { StateMessage } from "@/components/app/StateMessage.tsx";
 import { SubmitButton } from "@/components/app/SubmitButton.tsx";
 import { Alert, AlertDescription } from "@/ui/alert.tsx";
 import { Button } from "@/ui/button.tsx";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/ui/card.tsx";
+import { Card, CardContent } from "@/ui/card.tsx";
 import { Input } from "@/ui/input.tsx";
 import { formatDateTime } from "@/lib/format.ts";
 import { bogotaLocalToIso, isFutureInstant } from "../format.ts";
@@ -81,10 +81,6 @@ export default function AdminInvitacionesPage() {
       <PageHeader title={t.title} description={t.description} />
 
       <Card className="max-w-2xl">
-        <CardHeader>
-          <CardTitle>{t.title}</CardTitle>
-          <CardDescription>{t.description}</CardDescription>
-        </CardHeader>
         <CardContent>
           <form className="flex flex-col gap-6" onSubmit={handleSubmit} noValidate>
             <FormField id="vendor-scope" label={t.scope} hint={t.scopeHint} error={errors.scope}>

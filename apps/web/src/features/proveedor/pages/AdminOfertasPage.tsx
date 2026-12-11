@@ -39,6 +39,7 @@ function openingError(err: unknown): string {
     if (err.code === "opening_already_requested") return e.alreadyRequested;
     if (err.code === "opening_not_requested") return e.notRequested;
     if (err.code === "opening_approval_expired") return e.expired;
+    if (err.code === "opening_before_close") return e.beforeClose;
     if (err.code === "dual_approval_required") return e.dualApproval;
     if (err.code === "bid_already_opened") return e.alreadyOpened;
     if (err.status === 403) return e.forbidden;
@@ -217,18 +218,21 @@ export default function AdminOfertasPage() {
       </Card>
 
       <Card className="max-w-3xl">
-        <CardHeader>
-          <CardTitle>{t.pendingTitle}</CardTitle>
-          <CardDescription>{t.pendingDescription}</CardDescription>
-        </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {pendingIsForbidden ? (
-            <StateMessage variant="empty" message={t.consejoOnly} />
+            <>
+              <h2 className="text-base font-semibold tracking-tight">{t.pendingTitle}</h2>
+              <StateMessage variant="empty" message={t.consejoOnly} />
+            </>
           ) : pending.isError ? (
-            <StateMessage variant="error" message={t.pendingLoadError} retryLabel={common.retry} onRetry={() => void pending.refetch()} />
+            <>
+              <h2 className="text-base font-semibold tracking-tight">{t.pendingTitle}</h2>
+              <StateMessage variant="error" message={t.pendingLoadError} retryLabel={common.retry} onRetry={() => void pending.refetch()} />
+            </>
           ) : (
             <DataTable<PendingVendorBidOpening>
               title={t.pendingTitle}
+              description={t.pendingDescription}
               caption={t.pendingTitle}
               columns={[
                 ...pendingColumns,

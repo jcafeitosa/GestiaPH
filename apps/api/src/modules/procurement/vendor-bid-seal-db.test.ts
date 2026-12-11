@@ -16,6 +16,7 @@ import {
   managementCompanies,
   memberships,
   vendorBids,
+  vendorInvitations,
 } from "../../db/schema.ts";
 import { ownerTx } from "../../tenant/owner-write.ts";
 import { withUserContext } from "../../tenant/rls.ts";
@@ -106,6 +107,21 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
     if (!requested.ok) throw new Error(requested.message);
   }
 
+  /**
+   * Fixture: moves the bid's invitation closes_at into the past, so its envelope may open (CEO decision: only after
+   * closes_at). Owner write; the app role cannot update closes_at.
+   */
+  async function closeWindowOf(bidId: string) {
+    await ownerTx(coA, async (tx) => {
+      // The sealed row is hidden until opened: read its invitation under the same one-bid GUC the countersignature uses.
+      await tx.execute(sql`select set_config(${COUNTERSIGN_BID_SETTING}, ${bidId}, true)`);
+      await tx
+        .update(vendorInvitations)
+        .set({ closesAt: new Date(now.getTime() - 86_400_000) })
+        .where(sql`${vendorInvitations.id} = (select invitation_id from vendor_bids where id = ${bidId})`);
+    });
+  }
+
   async function countersignAs(bidId: string, keyring: BidSealKeyring = KEYRING) {
     return countersignBidOpening(repo, { actor: secretarioActor, copropertyId: coA, bidId, now, keyring });
   }
@@ -132,6 +148,7 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
 
     const { bidId } = await issueAndSubmit();
     await requestAs(bidId);
+    await closeWindowOf(bidId);
     const opened = await countersignAs(bidId);
     expect(opened.ok).toBe(true);
 
@@ -147,6 +164,7 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
   test("submit, request and countersign round trip: the opened view and the list carry the revealed values", async () => {
     const { bidId } = await issueAndSubmit();
     await requestAs(bidId);
+    await closeWindowOf(bidId);
     const opened = await countersignAs(bidId);
     expect(opened).toMatchObject({
       ok: true,
@@ -166,6 +184,7 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
     const first = await issueAndSubmit();
     const second = await issueAndSubmit();
     await requestAs(first.bidId);
+    await closeWindowOf(first.bidId);
 
     // Someone with write access to the table swaps in a ciphertext sealed for the second bid's identity. The owner
     // write uses the countersignature scope, so the row is reachable to the policy the same way the app's path is.
@@ -189,6 +208,7 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
   test("a single flipped byte in the stored ciphertext is refused the same way, and the opening can be retried after repair", async () => {
     const { invitationId, bidId } = await issueAndSubmit();
     await requestAs(bidId);
+    await closeWindowOf(bidId);
 
     const sealed = sealBidPayload(
       KEYRING,
@@ -219,6 +239,7 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
   test("key rotation: a row sealed under version 1 opens after the keyring moves to version 2, and keeps its version", async () => {
     const { bidId } = await issueAndSubmit(testBidSealKeyring());
     await requestAs(bidId);
+    await closeWindowOf(bidId);
     const rotated = loadBidSealKeyring(
       {
         VENDOR_BID_SEAL_KEY: Buffer.alloc(32, 9).toString("base64"),
@@ -241,6 +262,7 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
     try {
       const { bidId } = await issueAndSubmit();
       await requestAs(bidId);
+      await closeWindowOf(bidId);
       expect((await countersignAs(bidId)).ok).toBe(true);
     } finally {
       for (const spy of spies) spy.mockRestore();
@@ -312,6 +334,7 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
   test("a refused countersignature leaves no GUC behind, keeps the bid sealed, and writes the refusal audit row", async () => {
     const { invitationId, bidId } = await issueAndSubmit();
     await requestAs(bidId);
+    await closeWindowOf(bidId);
     const moved = sealBidPayload(KEYRING, { copropertyId: coA, invitationId, bidId: randomUUID() }, { amount_minor: CANARY_AMOUNT, currency: "COP", document_ref: CANARY_DOCUMENT });
     await ownerTx(coA, async (tx) => {
       await tx.execute(sql`select set_config(${COUNTERSIGN_BID_SETTING}, ${bidId}, true)`);

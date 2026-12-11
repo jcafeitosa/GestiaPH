@@ -21,6 +21,11 @@ const KEYRING = testBidSealKeyring();
 
 const now = new Date("2026-12-10T12:00:00Z");
 const closesAt = new Date("2026-12-31T23:00:00Z");
+/**
+ * [DECIDIDO-CEO 2026-12-10, revogável] Openings happen only after closes_at. Requests and countersignatures default to this
+ * instant, half an hour after the close, so the approval is fresh and the window has passed.
+ */
+const openingTime = new Date("2027-01-01T00:30:00Z");
 const copropertyId = "11111111-1111-4111-8111-111111111111";
 const OTHER_COPROPERTY = "22222222-2222-4222-8222-222222222222";
 const contactEmail = "proveedor.contacto@example.com";
@@ -92,13 +97,13 @@ function requestBy(
     heldRoles: overrides.heldRoles ?? ["presidente_consejo"],
     ...(overrides.requestedRole !== undefined ? { requestedRole: overrides.requestedRole } : {}),
     idempotencyKey: "key" in overrides ? overrides.key : OPEN_KEY,
-    now: overrides.now ?? now,
+    now: overrides.now ?? openingTime,
   };
 }
 
 /** Step 2 by opener B in his own session. */
 function countersignBy(bidId: string, overrides: Partial<{ actor: Actor; now: Date }> = {}) {
-  return { actor: overrides.actor ?? secretario, copropertyId, bidId, now: overrides.now ?? now, keyring: KEYRING };
+  return { actor: overrides.actor ?? secretario, copropertyId, bidId, now: overrides.now ?? openingTime, keyring: KEYRING };
 }
 
 /** Both steps, as the two consejo members would run them. Fails the test if either step is refused. */
@@ -457,7 +462,7 @@ describe("RN-2 sealed bids: invisible until the registered opening", () => {
     const repo = setup();
     const bidId = await submittedBidId(repo);
     await requestBidOpening(repo, requestBy(bidId));
-    const later = new Date(now.getTime() + OPENING_APPROVAL_TTL_MS + 1);
+    const later = new Date(openingTime.getTime() + OPENING_APPROVAL_TTL_MS + 1);
     expect(await listPendingBidOpenings(repo, { actor: secretario, copropertyId, now: later })).toEqual({ ok: true, value: [] });
   });
 });
@@ -474,8 +479,8 @@ describe("D-12 step 1: opener A requests the opening", () => {
         approval: {
           bidId,
           openerRole: "presidente_consejo",
-          requestedAt: now,
-          expiresAt: new Date(now.getTime() + OPENING_APPROVAL_TTL_MS),
+          requestedAt: openingTime,
+          expiresAt: new Date(openingTime.getTime() + OPENING_APPROVAL_TTL_MS),
         },
       },
     });
@@ -600,7 +605,7 @@ describe("D-12 step 1: opener A requests the opening", () => {
     const repo = setup();
     const bidId = await submittedBidId(repo);
     await requestBidOpening(repo, requestBy(bidId));
-    const later = new Date(now.getTime() + OPENING_APPROVAL_TTL_MS + 1);
+    const later = new Date(openingTime.getTime() + OPENING_APPROVAL_TTL_MS + 1);
     const again = await requestBidOpening(repo, requestBy(bidId, { key: "open-key-0003", now: later }));
     expect(again).toMatchObject({ ok: true, value: { replayed: false } });
     expect(repo.approvals.get(bidId)!.idempotencyKey).toBe("open-key-0003");
@@ -748,11 +753,34 @@ describe("D-12 step 2: opener B countersigns in his own session", () => {
     expect(repo.bids.get(bidId)!.openedAt).toBeNull();
   });
 
+  test("CEO decision: an opening at or before closes_at is 409 opening_before_close; nothing opens, the approval stays pending", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    await requestBidOpening(repo, requestBy(bidId));
+    // At the close instant the window is still closed: the envelope opens strictly after closes_at.
+    expect(await countersignBidOpening(repo, countersignBy(bidId, { now: closesAt }))).toMatchObject({
+      ok: false,
+      status: 409,
+      error: "opening_before_close",
+    });
+    expect(await countersignBidOpening(repo, countersignBy(bidId, { now: now }))).toMatchObject({
+      ok: false,
+      error: "opening_before_close",
+    });
+    expect(repo.bids.get(bidId)!.openedAt).toBeNull();
+    expect(repo.approvals.has(bidId)).toBe(true);
+    expect(repo.outbox.some((item) => item.topic === "vendor.bid.opened.v1")).toBe(false);
+    expect(repo.auditTrail.map((row) => row.action)).not.toContain("vendor.bid.open");
+
+    // The same approval opens the bid once the window has passed.
+    expect(await countersignBidOpening(repo, countersignBy(bidId, { now: new Date(closesAt.getTime() + 1) }))).toMatchObject({ ok: true });
+  });
+
   test("an expired approval is 409 opening_approval_expired and nothing is opened", async () => {
     const repo = setup();
     const bidId = await submittedBidId(repo);
     await requestBidOpening(repo, requestBy(bidId));
-    const later = new Date(now.getTime() + OPENING_APPROVAL_TTL_MS + 1);
+    const later = new Date(openingTime.getTime() + OPENING_APPROVAL_TTL_MS + 1);
     expect(await countersignBidOpening(repo, countersignBy(bidId, { now: later }))).toMatchObject({
       ok: false,
       status: 409,
@@ -765,7 +793,7 @@ describe("D-12 step 2: opener B countersigns in his own session", () => {
     const repo = setup();
     const bidId = await submittedBidId(repo);
     await requestBidOpening(repo, requestBy(bidId));
-    const atExpiry = new Date(now.getTime() + OPENING_APPROVAL_TTL_MS);
+    const atExpiry = new Date(openingTime.getTime() + OPENING_APPROVAL_TTL_MS);
     expect(await countersignBidOpening(repo, countersignBy(bidId, { now: atExpiry }))).toMatchObject({ status: 409, error: "opening_approval_expired" });
   });
 

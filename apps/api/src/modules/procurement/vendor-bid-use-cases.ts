@@ -65,6 +65,7 @@ export const MESSAGES = {
   openingAlreadyRequested: "Ya hay una solicitud de apertura pendiente para esta propuesta.",
   openingNotRequested: "No hay una solicitud de apertura pendiente para esta propuesta.",
   openingApprovalExpired: "La solicitud de apertura venció. Vuelve a solicitarla.",
+  openingBeforeClose: "Los sobres solo se pueden abrir después de la fecha de cierre de la convocatoria.",
   invalidOpenerRole: "El rol para abrir debe ser presidente o secretario del consejo.",
   bidUnsealFailed:
     "No se pudo abrir la propuesta: la verificación de integridad falló. La propuesta sigue sellada; avisa al administrador.",
@@ -470,6 +471,7 @@ function revealSealedBid(keyring: BidSealKeyring): (sealed: SealedBidRow) => Rev
  *   - a user without a consejo role in this coproperty: 403 forbidden_role;
  *   - no pending approval (never requested, already countersigned, unknown bid): 409 opening_not_requested;
  *   - expired approval: 409 opening_approval_expired;
+ *   - closes_at not passed yet: 409 opening_before_close (the envelope opens only after it, CEO decision);
  *   - already opened: 409 bid_already_opened.
  */
 export async function countersignBidOpening(
@@ -508,6 +510,7 @@ export async function countersignBidOpening(
   if (outcome.kind === "opened") return ok(toOpenedBid(outcome.bid));
   if (outcome.kind === "not_requested") return fail(409, "opening_not_requested", MESSAGES.openingNotRequested);
   if (outcome.kind === "expired") return fail(409, "opening_approval_expired", MESSAGES.openingApprovalExpired);
+  if (outcome.kind === "before_close") return fail(409, "opening_before_close", MESSAGES.openingBeforeClose);
   if (outcome.kind === "dual_approval_required") return fail(409, "dual_approval_required", MESSAGES.dualApprovalRequired);
   if (outcome.kind === "opener_not_member") return fail(403, "forbidden_role", MESSAGES.forbiddenRole);
   if (outcome.kind === "unseal_failed") return fail(500, "bid_unseal_failed", MESSAGES.bidUnsealFailed);

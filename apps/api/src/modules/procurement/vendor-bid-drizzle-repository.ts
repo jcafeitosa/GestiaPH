@@ -18,7 +18,7 @@ import { bidOpeningApprovals, bidOpenings, eventStore, memberships, vendorBids, 
 import { appendEvents } from "../../events/event-store.ts";
 import { recordAccessAudit } from "../../tenant/audit.ts";
 import { withUserContext, type DbTx } from "../../tenant/rls.ts";
-import { checkBidOpening, isBidClosed, VENDOR_ANONYMOUS_USER, VENDOR_COUNTRY_CODE } from "./vendor-bid-domain.ts";
+import { checkBidOpening, isBidClosed, isOpeningAllowed, VENDOR_ANONYMOUS_USER, VENDOR_COUNTRY_CODE } from "./vendor-bid-domain.ts";
 import {
   countersignDecision,
   unsealFailedAudit,
@@ -53,6 +53,22 @@ export const CONSTRAINT = {
   openingBidUnique: "bid_openings_bid_unique",
 } as const;
 
+/**
+ * Refusals raised by the opening gate, by constraint name: the trigger bid_openings_require_closed_invitation and
+ * vendor_open_bid (migration 0054). Each maps to the outcome the use case reports. An unmapped name is a real error.
+ */
+const OPENING_REFUSALS: Readonly<Record<string, "not_requested" | "expired" | "dual_approval_required" | "opener_not_member" | "before_close">> = {
+  "vendor_open_bid.not_requested": "not_requested",
+  "vendor_open_bid.approval_mismatch": "not_requested",
+  "vendor_open_bid.expired": "expired",
+  "vendor_open_bid.dual_approval_required": "dual_approval_required",
+  "vendor_open_bid.opener_not_member": "opener_not_member",
+  "vendor_open_bid.forbidden_role": "opener_not_member",
+  "vendor_open_bid.countersigner_mismatch": "opener_not_member",
+  "vendor_open_bid.before_close": "before_close",
+  "bid_openings_after_close": "before_close",
+};
+
 /** Transaction-local GUC that opens the countersignature path to one sealed row (migration 0054 policy). */
 export const COUNTERSIGN_BID_SETTING = "app.vendor_countersign_bid_id";
 
@@ -73,6 +89,7 @@ class CountersignRefused extends Error {
       | "dual_approval_required"
       | "opener_not_member"
       | "already_opened"
+      | "before_close"
       | "unseal_failed",
   ) {
     super(`countersignature refused: ${outcome}`);
@@ -95,6 +112,7 @@ async function setCountersignBid(tx: DbTx, bidId: string): Promise<void> {
  */
 export async function readSealedRow(tx: DbTx, copropertyId: string, bidId: string) {
   await setCountersignBid(tx, bidId);
+  // closes_at comes with the row: the window is checked before the payload is opened (CEO decision, RN-4).
   const [sealed] = await tx
     .select({
       id: vendorBids.id,
@@ -104,8 +122,10 @@ export async function readSealedRow(tx: DbTx, copropertyId: string, bidId: strin
       keyVersion: vendorBids.keyVersion,
       idempotencyKey: vendorBids.idempotencyKey,
       submittedAt: vendorBids.submittedAt,
+      closesAt: vendorInvitations.closesAt,
     })
     .from(vendorBids)
+    .innerJoin(vendorInvitations, eq(vendorInvitations.id, vendorBids.invitationId))
     .where(and(eq(vendorBids.id, bidId), eq(vendorBids.copropertyId, copropertyId)))
     .limit(1);
   await setCountersignBid(tx, "");
@@ -451,7 +471,8 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
   async countersignOpening(
     input: CountersignInput,
     events: readonly DomainEvent[],
-    audit: VendorAuditEntry,
+    /** Not written here: vendor_open_bid writes the vendor.bid.open row in the same statement as the opening. */
+    _audit: VendorAuditEntry,
   ): Promise<CountersignOutcome> {
     const { tenant } = input;
     return withUserContext(tenant.userId, async (tx) => {
@@ -465,15 +486,16 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
             .limit(1);
           if (opened) throw new CountersignRefused("already_opened");
 
-          // Consumes the approval. The delete takes the row lock, so two countersignatures cannot both succeed.
+          // Read here, consumed by vendor_open_bid (which takes the row lock and re-checks everything it relies on).
           const [approval] = await sub
-            .delete(bidOpeningApprovals)
+            .select(approvalColumns)
+            .from(bidOpeningApprovals)
             .where(and(eq(bidOpeningApprovals.bidId, input.bidId), eq(bidOpeningApprovals.copropertyId, tenant.copropertyId)))
-            .returning(approvalColumns);
+            .limit(1);
           if (!approval) throw new CountersignRefused("not_requested");
           if (approval.expiresAt.getTime() <= input.now.getTime()) throw new CountersignRefused("expired");
 
-          // Both openers' memberships, locked (FOR SHARE) until this transaction ends.
+          // Both openers' memberships, locked (FOR SHARE) until this transaction ends. Used here to pick B's role.
           const rows = await sub
             .select({ userId: memberships.userId, roles: memberships.roles })
             .from(memberships)
@@ -498,10 +520,11 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
           const pair = checkBidOpening(approval.openerRole, decision.roleB, approval.openerUserId, tenant.userId);
           if (!pair.ok) throw new CountersignRefused("dual_approval_required");
 
-          // The sealed row is hidden from every session until a bid_openings row exists. This transaction, having
-          // consumed the approval and checked both openers, opens the policy for this one bid and reads it.
+          // The sealed row is hidden from every session until a bid_openings row exists. This transaction opens the
+          // policy for this one bid and reads it. The window is checked before the payload is opened.
           const sealed = await readSealedRow(sub, tenant.copropertyId, input.bidId);
           if (!sealed) throw new CountersignRefused("not_requested");
+          if (!isOpeningAllowed(sealed.closesAt, input.now)) throw new CountersignRefused("before_close");
           let revealed: RevealedBidPayload;
           try {
             revealed = input.unseal(sealed);
@@ -510,22 +533,24 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
             throw new CountersignRefused("unseal_failed");
           }
 
-          await sub.insert(bidOpenings).values({
-            copropertyId: tenant.copropertyId,
-            bidId: input.bidId,
-            openedByRoleA: approval.openerRole,
-            openedByRoleB: decision.roleB,
-            openedByUserIdA: approval.openerUserId,
-            openedByUserIdB: tenant.userId,
-            openedAt: input.now,
-            amountMinor: revealed.amountMinor,
-            currency: revealed.currency,
-            documentRef: revealed.documentRef,
-          });
+          // The one writer of bid_openings (migration 0054): it consumes the approval, re-checks the scope, the pair, the
+          // memberships and the window, inserts the opening and writes the vendor.bid.open audit row, all or nothing.
+          await sub.execute(
+            sql`select vendor_open_bid(
+              ${tenant.copropertyId}::uuid,
+              ${input.bidId}::uuid,
+              ${approval.openerRole}::text,
+              ${approval.openerUserId}::text,
+              ${decision.roleB}::text,
+              ${tenant.userId}::text,
+              ${revealed.amountMinor}::bigint,
+              ${revealed.currency}::char(3),
+              ${revealed.documentRef}::text
+            )`,
+          );
           await appendAll(sub, tenant.copropertyId, VENDOR_COUNTRY_CODE, events, (streamId) =>
             currentStreamVersion(sub, tenant.copropertyId, streamId),
           );
-          await appendAudit(sub, audit);
         });
       } catch (err) {
         if (err instanceof CountersignRefused) {
@@ -533,6 +558,9 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
           if (err.outcome === "unseal_failed") await appendAudit(tx, unsealFailedAudit(tenant));
           return { kind: err.outcome } as const;
         }
+        const refusal = violatedConstraint(err);
+        const refused = refusal === undefined ? undefined : OPENING_REFUSALS[refusal];
+        if (refused !== undefined) return { kind: refused } as const;
         if (isUniqueViolation(err) && violatedConstraint(err) === CONSTRAINT.openingBidUnique) {
           return { kind: "already_opened" } as const;
         }

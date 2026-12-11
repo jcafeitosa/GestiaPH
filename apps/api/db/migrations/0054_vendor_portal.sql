@@ -118,7 +118,10 @@ GRANT SELECT, INSERT, UPDATE ON "vendor_accounts" TO gestiaph_app;--> statement-
 GRANT INSERT ON "vendor_invitations" TO gestiaph_app;--> statement-breakpoint
 GRANT SELECT ("id", "coproperty_id", "token_hash", "scope_title", "closes_at", "expires_at", "used_at", "created_by", "country_code", "created_at") ON "vendor_invitations" TO gestiaph_app;--> statement-breakpoint
 GRANT UPDATE ("used_at") ON "vendor_invitations" TO gestiaph_app;--> statement-breakpoint
-GRANT SELECT, INSERT ON "vendor_bids", "bid_openings" TO gestiaph_app;--> statement-breakpoint
+GRANT SELECT, INSERT ON "vendor_bids" TO gestiaph_app;--> statement-breakpoint
+-- bid_openings has no INSERT grant for the app role (CEO decision P2, RN-4): the only writer is vendor_open_bid (end of
+-- this file), a SECURITY DEFINER function that re-validates the opening and writes its audit row in the same statement.
+GRANT SELECT ON "bid_openings" TO gestiaph_app;--> statement-breakpoint
 -- A pending opening approval (presidente or secretario requests, the other one countersigns) is read, inserted and
 -- deleted (consumed by the countersignature, or replaced once expired). It is never updated, so its terms cannot change.
 GRANT SELECT, INSERT, DELETE ON "bid_opening_approvals" TO gestiaph_app;--> statement-breakpoint
@@ -143,4 +146,146 @@ CREATE TABLE "vendor_bid_seal_keys" (
 	CONSTRAINT "vendor_bid_seal_keys_check_format" CHECK ("vendor_bid_seal_keys"."key_check" ~ '^[0-9a-f]{32}$')
 );
 --> statement-breakpoint
-GRANT SELECT, INSERT ON "vendor_bid_seal_keys" TO gestiaph_app;
+GRANT SELECT, INSERT ON "vendor_bid_seal_keys" TO gestiaph_app;--> statement-breakpoint
+-- Opening gate (RN-4, D-3 [DECIDIDO-CEO 2026-12-10, revogável]): the envelope opens only after closes_at. Checked for every
+-- insert into bid_openings, whatever the writer, so no path can open a bid before its invitation closes. The bid is read
+-- under the same policies as the countersignature: this statement opens the restrictive bid policy for this one bid, and
+-- the tenant policy needs the coproperty GUC. A bid that cannot be read is a refusal (fail closed).
+CREATE OR REPLACE FUNCTION "bid_openings_require_closed_invitation"()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_closes_at timestamptz;
+BEGIN
+  PERFORM set_config('app.vendor_countersign_bid_id', NEW.bid_id::text, true);
+  SELECT i.closes_at INTO v_closes_at
+  FROM vendor_bids AS b
+  JOIN vendor_invitations AS i ON i.id = b.invitation_id
+  WHERE b.id = NEW.bid_id AND b.coproperty_id = NEW.coproperty_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'bid_openings: bid is not readable in this coproperty'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'bid_openings_bid_not_visible';
+  END IF;
+  IF now() <= v_closes_at THEN
+    RAISE EXCEPTION 'bid_openings: the envelope opens only after closes_at'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'bid_openings_after_close';
+  END IF;
+  RETURN NEW;
+END;
+$$;--> statement-breakpoint
+CREATE TRIGGER "bid_openings_require_closed_invitation" BEFORE INSERT ON "bid_openings" FOR EACH ROW EXECUTE FUNCTION "bid_openings_require_closed_invitation"();--> statement-breakpoint
+-- The one way to open a bid (D-12, RN-4, CEO decision P2). Runs as the table owner (SECURITY DEFINER), so the app role has
+-- no INSERT on bid_openings. It re-validates the opening, in this order; any refusal raises an exception, which rolls the
+-- whole statement back, so the approval stays pending:
+--   scope       the coproperty GUC is p_coproperty_id, and the countersigner p_user_b is the session user;
+--   approval    the pending approval of the bid exists, names p_user_a and p_role_a, and has not expired (now()). It is
+--               consumed by the DELETE, which takes its row lock;
+--   pair        two different consejo roles and two different users (D-3);
+--   members     both users hold their declared role in p_coproperty_id (FOR SHARE: no revoke between check and write);
+--   window      now() is after the invitation's closes_at (the trigger above checks it again).
+-- Then it inserts the opening and writes the vendor.bid.open audit row. Amount, currency and reference come from the app,
+-- which unseals the payload (the key is not in the database); the function trusts them, as the app-side insert did.
+-- Refusals are raised with a stable CONSTRAINT name (vendor_open_bid.<reason>), mapped by name in the repository.
+CREATE OR REPLACE FUNCTION "vendor_open_bid"(
+  p_coproperty_id uuid,
+  p_bid_id uuid,
+  p_role_a text,
+  p_user_a text,
+  p_role_b text,
+  p_user_b text,
+  p_amount_minor bigint,
+  p_currency char(3),
+  p_document_ref text
+)
+RETURNS uuid
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_approval bid_opening_approvals%ROWTYPE;
+  v_roles_a text[];
+  v_roles_b text[];
+  v_closes_at timestamptz;
+  v_opening_id uuid;
+BEGIN
+  IF nullif(current_setting('app.coproperty_id', true), '')::uuid IS DISTINCT FROM p_coproperty_id THEN
+    RAISE EXCEPTION 'vendor_open_bid: coproperty scope does not match'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_open_bid.scope';
+  END IF;
+  IF nullif(current_setting('app.user_id', true), '') IS DISTINCT FROM p_user_b THEN
+    RAISE EXCEPTION 'vendor_open_bid: the countersigner is not the session user'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_open_bid.countersigner_mismatch';
+  END IF;
+  -- Opens the restrictive bid policy for this one bid (as readSealedRow does). Transaction-local.
+  PERFORM set_config('app.vendor_countersign_bid_id', p_bid_id::text, true);
+
+  DELETE FROM bid_opening_approvals
+  WHERE bid_id = p_bid_id AND coproperty_id = p_coproperty_id
+  RETURNING * INTO v_approval;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'vendor_open_bid: no pending approval for this bid'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid.not_requested';
+  END IF;
+  IF v_approval.opener_user_id IS DISTINCT FROM p_user_a OR v_approval.opener_role IS DISTINCT FROM p_role_a THEN
+    RAISE EXCEPTION 'vendor_open_bid: the approval names another opener'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid.approval_mismatch';
+  END IF;
+  IF v_approval.expires_at <= now() THEN
+    RAISE EXCEPTION 'vendor_open_bid: the approval has expired'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid.expired';
+  END IF;
+
+  IF p_role_a IS NULL OR p_role_a NOT IN ('presidente_consejo', 'secretario_consejo')
+     OR p_role_b IS NULL OR p_role_b NOT IN ('presidente_consejo', 'secretario_consejo') THEN
+    RAISE EXCEPTION 'vendor_open_bid: a role is outside the consejo'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_open_bid.forbidden_role';
+  END IF;
+  IF p_role_a = p_role_b OR p_user_a = p_user_b THEN
+    RAISE EXCEPTION 'vendor_open_bid: the pair is not two distinct people in two distinct roles'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid.dual_approval_required';
+  END IF;
+
+  SELECT m.roles INTO v_roles_a FROM memberships AS m
+  WHERE m.coproperty_id = p_coproperty_id AND m.user_id = p_user_a FOR SHARE;
+  SELECT m.roles INTO v_roles_b FROM memberships AS m
+  WHERE m.coproperty_id = p_coproperty_id AND m.user_id = p_user_b FOR SHARE;
+  IF NOT coalesce(p_role_a = ANY (v_roles_a), false) OR NOT coalesce(p_role_b = ANY (v_roles_b), false) THEN
+    RAISE EXCEPTION 'vendor_open_bid: an opener does not hold the declared consejo role here'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_open_bid.opener_not_member';
+  END IF;
+
+  SELECT i.closes_at INTO v_closes_at
+  FROM vendor_bids AS b
+  JOIN vendor_invitations AS i ON i.id = b.invitation_id
+  WHERE b.id = p_bid_id AND b.coproperty_id = p_coproperty_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'vendor_open_bid: the bid is not readable in this coproperty'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid.bid_not_visible';
+  END IF;
+  IF now() <= v_closes_at THEN
+    RAISE EXCEPTION 'vendor_open_bid: the envelope opens only after closes_at'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid.before_close';
+  END IF;
+
+  INSERT INTO bid_openings (
+    coproperty_id, bid_id, opened_by_role_a, opened_by_role_b, opened_by_user_id_a, opened_by_user_id_b,
+    opened_at, amount_minor, currency, document_ref
+  ) VALUES (
+    p_coproperty_id, p_bid_id, p_role_a, p_role_b, p_user_a, p_user_b,
+    now(), p_amount_minor, p_currency, p_document_ref
+  )
+  RETURNING id INTO v_opening_id;
+
+  -- Jurisdiction of the vendor portal is CO (spec M43). No IP: the trail holds no PII for this action.
+  INSERT INTO access_audit_log (user_id, coproperty_id, action, country_code, ip_address)
+  VALUES (p_user_b, p_coproperty_id, 'vendor.bid.open', 'CO', NULL);
+
+  RETURN v_opening_id;
+END;
+$$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "vendor_open_bid"(uuid, uuid, text, text, text, text, bigint, char, text) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "vendor_open_bid"(uuid, uuid, text, text, text, text, bigint, char, text) TO gestiaph_app;

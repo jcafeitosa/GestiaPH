@@ -301,7 +301,9 @@ describe("countersignature refuses a payload that does not open", () => {
   const presidente: Actor = { kind: "human", role: "presidente_consejo", userId: "user-pres-0001" };
   const secretario: Actor = { kind: "human", role: "secretario_consejo", userId: "user-sec-0002" };
   const now = new Date("2026-12-10T12:00:00Z");
-  const closesAt = new Date("2026-12-31T23:00:00Z");
+  // [DECIDIDO-CEO 2026-12-10, revogável] Openings only after closes_at: the window closes at 12:30, the opening is at 13:00.
+  const closesAt = new Date("2026-12-10T12:30:00Z");
+  const openingTime = new Date("2026-12-10T13:00:00Z");
 
   async function submittedAndRequested() {
     const repo = new InMemoryVendorBidRepository();
@@ -332,7 +334,7 @@ describe("countersignature refuses a payload that does not open", () => {
       bidId: bid.value.id,
       heldRoles: ["presidente_consejo"],
       idempotencyKey: "open-key-0001",
-      now,
+      now: openingTime,
     });
     if (!requested.ok) throw new Error(requested.message);
     return { repo, bidId: bid.value.id, keyring };
@@ -343,7 +345,7 @@ describe("countersignature refuses a payload that does not open", () => {
     const row = repo.bids.get(bidId)!;
     row.sealedPayloadEnc = flipSegment(row.sealedPayloadEnc, 3);
 
-    const result = await countersignBidOpening(repo, { actor: secretario, copropertyId: COPROPERTY, bidId, now, keyring });
+    const result = await countersignBidOpening(repo, { actor: secretario, copropertyId: COPROPERTY, bidId, now: openingTime, keyring });
     expect(result).toEqual({
       ok: false,
       status: 500,
@@ -361,14 +363,14 @@ describe("countersignature refuses a payload that does not open", () => {
     const row = repo.bids.get(bidId)!;
     row.sealedPayloadEnc = sealBidPayload(keyring, { copropertyId: COPROPERTY, invitationId: row.invitationId, bidId: OTHER_BID }, PAYLOAD).ciphertext;
 
-    const result = await countersignBidOpening(repo, { actor: secretario, copropertyId: COPROPERTY, bidId, now, keyring });
+    const result = await countersignBidOpening(repo, { actor: secretario, copropertyId: COPROPERTY, bidId, now: openingTime, keyring });
     expect(result).toMatchObject({ ok: false, status: 500, error: "bid_unseal_failed" });
     expect(repo.approvals.has(bidId)).toBe(true);
   });
 
   test("the intact row opens and reveals the values, which the list then serves without a key", async () => {
     const { repo, bidId, keyring } = await submittedAndRequested();
-    const opened = await countersignBidOpening(repo, { actor: secretario, copropertyId: COPROPERTY, bidId, now, keyring });
+    const opened = await countersignBidOpening(repo, { actor: secretario, copropertyId: COPROPERTY, bidId, now: openingTime, keyring });
     expect(opened).toMatchObject({ ok: true, value: { amountMinor: CANARY_AMOUNT, documentRef: CANARY_DOCUMENT } });
     // Later reads serve the revealed columns: the list takes no keyring at all.
     const listed = await listOpenedBids(repo, { actor: admin, copropertyId: COPROPERTY });
@@ -535,17 +537,18 @@ describe("unseal failure: structured warning and refusal audit (fix 4)", () => {
   const presidente: Actor = { kind: "human", role: "presidente_consejo", userId: "user-pres-0001" };
   const secretario: Actor = { kind: "human", role: "secretario_consejo", userId: "user-sec-0002" };
   const now = new Date("2026-12-10T12:00:00Z");
+  const openingTime = new Date("2026-12-10T13:00:00Z");
 
   test("a tampered row logs vendor_bid_unseal_failed with reason and bid id, never the payload or ciphertext", async () => {
     const repo = new InMemoryVendorBidRepository();
     repo.grantMembership(COPROPERTY, presidente.userId, ["presidente_consejo"]);
     repo.grantMembership(COPROPERTY, secretario.userId, ["secretario_consejo"]);
-    const issued = await issueInvitation(repo, { actor: admin, copropertyId: COPROPERTY, scopeTitle: "M", contactEmail: "contacto@proveedor.test", closesAt: new Date("2026-12-31T23:00:00Z"), now });
+    const issued = await issueInvitation(repo, { actor: admin, copropertyId: COPROPERTY, scopeTitle: "M", contactEmail: "contacto@proveedor.test", closesAt: new Date("2026-12-10T12:30:00Z"), now });
     if (!issued.ok) throw new Error(issued.message);
     const keyring = testBidSealKeyring();
     const bid = await submitBid(repo, { token: issued.value.token, idempotencyKey: "idem-key-0004", amountMinor: CANARY_AMOUNT, documentRef: CANARY_DOCUMENT, now, keyring: () => keyring });
     if (!bid.ok) throw new Error(bid.message);
-    await requestBidOpening(repo, { actor: presidente, copropertyId: COPROPERTY, bidId: bid.value.id, heldRoles: ["presidente_consejo"], idempotencyKey: "open-key-0004", now });
+    await requestBidOpening(repo, { actor: presidente, copropertyId: COPROPERTY, bidId: bid.value.id, heldRoles: ["presidente_consejo"], idempotencyKey: "open-key-0004", now: openingTime });
     const row = repo.bids.get(bid.value.id)!;
     const ciphertext = flipSegment(row.sealedPayloadEnc, 3);
     row.sealedPayloadEnc = ciphertext;
@@ -555,7 +558,7 @@ describe("unseal failure: structured warning and refusal audit (fix 4)", () => {
       logged.push(args);
     });
     try {
-      const result = await countersignBidOpening(repo, { actor: secretario, copropertyId: COPROPERTY, bidId: bid.value.id, now, keyring });
+      const result = await countersignBidOpening(repo, { actor: secretario, copropertyId: COPROPERTY, bidId: bid.value.id, now: openingTime, keyring });
       expect(result).toMatchObject({ ok: false, status: 500, error: "bid_unseal_failed" });
     } finally {
       spy.mockRestore();
