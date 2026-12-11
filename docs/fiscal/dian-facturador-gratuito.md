@@ -144,7 +144,7 @@ Esta seção substitui as respostas 1 e 2 e a frase "seção não lida" da §5. 
 - Composição do CUDE de transmissão, p. 661: a mesma sequência do CUFE, com `Software-PIN` (PIN do software registrado no catálogo do participante, que não aparece no XML) no lugar de ClTec.
 - Tamanho: `cbc:UUID` das referências de nota crédito e débito (FBH04, FBI04) tem tamanho 96 (FBH04 e FBI04, p. 32).
 - Resposta ao pedido inicial: o CUDE das notas usa a fórmula do §11.4 (SHA-384, 96 chars). O CUDE de nota referenciada é verificado pela DIAN (FBH04/FBI04, "Rechazo: si el CUDE de la nota...").
-- Ponto aberto: o §11.4 tem três modelos (transmissão, ApplicationResponse §11.5 e outros). Só o modelo de transmissão foi lido nesta rodada.
+- Modelos do §11.4: transmissão (§11.4.1), nota crédito e nota débito (§11.4.2–11.4.3). Fechado em §6.5.
 
 ### 6.3 Contingência — §12 (pp. 679–681) e campos FAI (pp. 33–34)
 
@@ -169,14 +169,33 @@ Campos da referência de talonario (tipo 03), pp. 33–34 (FAI01–FAI06):
 - FAI05: data de emissão do documento referenciado, que corresponde à data de geração da factura de talonario ou de papel.
 - FAI06: tipo do documento de referência, código próprio do facturador (opcional).
 
-Consequência para o código: `contingencyReference` (prefixo, número, data) cobre FAI02 e FAI05. O campo FAI03 (CUFE/CUDE de referência) ainda não existe em `PaperReference`; fica como pendência de código, porque a fonte lida não diz como gerar esse CUFE para talonario. Nada foi alterado em `PaperReference` nesta rodada.
+Consequência para o código: `contingencyReference` (prefixo, número, data) cobre FAI02 e FAI05. O campo FAI03 (CUFE/CUDE de referência) ainda não existe em `PaperReference`. Leitura do §6.6 abaixo: o valor é o CUFE do próprio documento de talonario, calculado pela §11.2. Adicionar ao código fica para o PR seguinte.
 
 Resposta ao prazo de 48 horas: confirmado no Anexo 1.9 (§12.1 e §12.2), além do ET art. 616-1 citado em §5.
 
 ### 6.4 Pendências restantes
 
 - P-1 (fechada): tamanho e fórmula do CUFE (§6.1).
-- P-6 (parcial): CUDE das notas, modelo de transmissão (§6.2). Continua aberto para o modelo de ApplicationResponse.
+- P-6 (fechada): CUDE das notas (§6.2) e ApplicationResponse (§6.5).
 - P-4 (fechada): prazo de 48 h (§6.3).
-- Novo P-9: como gerar FAI03 (CUFE/CUDE de referência) para factura de talonario.
-- Novo P-10: confirmar a codificação hexadecimal do CUFE nos exemplos do §11.2 e do §11.4, que não foram conferidos nesta rodada.
+- P-9 (fechada com leitura, a confirmar na habilitação): FAI03 de talonario (§6.6).
+- P-10 (fechada): codificação hexadecimal minúscula de 96 caracteres, conferida pelos exemplos do Anexo (§6.4).
+
+### 6.4 Conferência dos exemplos do próprio Anexo
+
+Os exemplos trabalhados do Anexo foram recalculados localmente com SHA-384 (`shasum -a 384`), sem nenhuma biblioteca do projeto:
+
+- Exemplo de CUFE, p. 662 (composição: `8110007871` + `2019-02-20` + `16:46:55-05:00` + `235.28` + `01` + `19.00` + `04` + `0.00` + `03` + `8.28` + `262.56` + `900373076` + `8355990` + `12345` + `2`). Resultado do anexo: `955327eb55f8bdf16d069358a063d87e1577a292cb088ec186ed60bbc38e750b7b3980659b278ead789b95f9c51a9ef7`. Recalculado: idêntico.
+- Exemplo de CUDE de ApplicationResponse, p. 671 (composição `12019-04-3019:48:50-05:0099998888800197268030FE1230111111`). Resultado do anexo: `0d91ba25b01f5e7dbda870a11b274501d3a62a73e91932c473c86c93f12a142a2ac45876efcde3e679024a01c0be41f9`. Recalculado: idêntico, 96 caracteres.
+
+Conclusão: a fórmula de SHA-384 concatenado está confirmada, e a saída é hexadecimal minúscula de 96 caracteres (a codificação deixa de ser inferência, porque os dois exemplos batem byte a byte).
+
+### 6.5 CUDE do ApplicationResponse — §11.5, pp. 669–671
+
+Fórmula, p. 670: `SHA-384(Num_DE + Fec_Emi + Hor_Emi + NitFE + DocAdq + ResponseCode + ID + DocumentTypeCode + Software-PIN)`. O Software-PIN fica na última posição e não aparece no XML. O participante sem registro de software no Catálogo-DIAN usa a exceção prevista no próprio §11.5. Não usamos ApplicationResponse no `manual-dian`; o modelo fica registrado para o provedor com API.
+
+### 6.6 FAI03 de talonario — leitura do Anexo, pp. 33–34 e §12.1 p. 679
+
+- FAI03 é o CUFE ou CUDE do documento referenciado, com 96 caracteres e obrigatório no grupo de contingência.
+- O §12.1 manda transcrever cada fatura de talonario em um documento de transmissão. O anexo não traz um algoritmo separado para FAI03. O valor que resta é o CUFE da fatura de talonario, calculado pela §11.2 com os dados impressos nela (inclui ClTec e TipoAmbiente).
+- Essa é uma leitura, não uma regra escrita. Confirmar com a DIAN no ambiente de habilitação antes de depender dela. Status: `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
