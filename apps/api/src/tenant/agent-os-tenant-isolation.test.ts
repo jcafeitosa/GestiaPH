@@ -1,3 +1,4 @@
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../tenant/owner-write.ts";
 // M42 Agent OS core (migration 0093): tenant isolation, append-only rules, transition and release triggers on real
 // Postgres. A tenant does not read, insert or move rows of another tenant. tool_calls refuses UPDATE, DELETE and
 // TRUNCATE. Global kill switch rows are written only by the gestiaph_platform role; tests that write them roll back, so
@@ -11,9 +12,7 @@ import {
   agentMandates,
   aiRuns,
   approvalRequests,
-  coproperties,
   killSwitch,
-  managementCompanies,
   toolCalls,
   user,
 } from "../db/schema.ts";
@@ -162,17 +161,11 @@ async function seedPendingApproval(ctx: TenantContext, runId: string, toolCallId
 
 describe.skipIf(!DB_TESTS)("M42 agent OS: tenant isolation and append-only (Postgres, RLS)", () => {
   beforeAll(async () => {
-    await db
-      .insert(managementCompanies)
-      .values({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." })
-      .onConflictDoNothing();
-    await db
-      .insert(coproperties)
-      .values([
+    await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." });
+    await ownerInsertCoproperties([
         { id: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
         { id: DEV_COPROPERTY_B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
-      ])
-      .onConflictDoNothing();
+      ]);
     const now = new Date();
     await db
       .insert(user)

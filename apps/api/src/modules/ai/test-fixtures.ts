@@ -1,9 +1,10 @@
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 // Fixtures for the M42 database suites (http.test.ts, service-db.test.ts). Test-only: no production code imports this.
 // Mandates and users are seeded through the RLS role (withTenantContext) or the owner for reference rows, as the other
 // tenant suites do. The agent token key is the dev key: the suites set AI_AGENT_TOKEN_ALLOW_DEV_KEY=1 (env.ts).
 import { createHash, randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
-import { agentMandates, aiRuns, coproperties, managementCompanies, user } from "../../db/schema.ts";
+import { agentMandates, aiRuns, user } from "../../db/schema.ts";
 import { Role } from "../../auth/roles.ts";
 import { withTenantContext, type TenantScope } from "../../tenant/rls.ts";
 import { ownerTx } from "../../tenant/owner-write.ts";
@@ -46,17 +47,11 @@ export function tenantCtx(copropertyId: string, userId: string = DEV_USER_ALPHA,
 
 /** Reference rows the FKs need: the management company, both coproperties, and the users the suites act as. */
 export async function ensureTenantRows(): Promise<void> {
-  await db
-    .insert(managementCompanies)
-    .values({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." })
-    .onConflictDoNothing();
-  await db
-    .insert(coproperties)
-    .values([
+  await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." });
+  await ownerInsertCoproperties([
       { id: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
       { id: DEV_COPROPERTY_B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
-    ])
-    .onConflictDoNothing();
+    ]);
   const now = new Date();
   for (const id of [DEV_USER_ALPHA, DEV_USER_BETA, DEV_USER_ETA, DEV_USER_ZETA]) {
     await db

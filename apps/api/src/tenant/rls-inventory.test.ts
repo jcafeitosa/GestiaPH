@@ -70,6 +70,8 @@ describe.skipIf(!DB_TESTS)("G-TENANT 1: every table with coproperty_id has RLS a
 // Public tables whose policy is USING (true) or WITH CHECK (true) on purpose. Each entry needs a reason. An entry whose
 // table no longer has such a policy fails (stale), so the list cannot rot.
 const TRUE_POLICY_ALLOW: Record<string, string> = {
+  kill_switch_audit:
+    "append-only audit of the global kill switch, written only by the gestiaph_platform role (migration 0093, policy kill_switch_audit_platform TO gestiaph_platform). No coproperty_id, and no tenant role has a grant on it.",
   jurisdiction_rule:
     "global reference data (jurisdiction rules), no coproperty_id and no tenant rows. gestiaph_app has SELECT only (grant in 0003), and the policy jurisdiction_rule_app_read (0015) is USING (true). No write grant.",
 };
