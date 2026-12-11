@@ -852,11 +852,18 @@ export const approval = pgTable(
     votesRequired: integer("votes_required").notNull(),
     status: text("status").notNull().default("pending"),
     moduleRef: text("module_ref").notNull(),
+    // The act this approval authorizes (M36 RN-1, single-use consumption). Null for approvals created before subjects.
+    subjectType: text("subject_type"),
+    subjectId: text("subject_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     primaryKey({ columns: [t.copropertyId, t.id] }),
     check("approval_quorum_check", sql`${t.quorum} in ('double', 'triple', 'plenary')`),
+    check(
+      "approval_subject_pair_check",
+      sql`(${t.subjectType} is null) = (${t.subjectId} is null)`,
+    ),
     check("approval_votes_required_check", sql`${t.votesRequired} > 0`),
     check("approval_status_check", sql`${t.status} in ('pending', 'approved', 'rejected')`),
     check("approval_module_ref_check", sql`${t.moduleRef} in ('M36', 'M32', 'M10')`),
@@ -883,6 +890,31 @@ export const approvalVote = pgTable(
       name: "approval_vote_approval_fk",
     }).onDelete("restrict"),
     copropertyIsolation("approval_vote_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Single-use consumption (M36 RN-1, CEO 2026-12-10): an approved approval is consumed exactly once, by the act it
+// authorizes, in the SAME transaction as that act. UNIQUE(coproperty_id, approval_id) is the guard against a second
+// consumer; the composite FK keeps the approval in the same copropiedad. Written only by consumeApproval.
+export const approvalConsumption = pgTable(
+  "approval_consumption",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    approvalId: text("approval_id").notNull(),
+    subjectType: text("subject_type").notNull(),
+    subjectId: text("subject_id").notNull(),
+    consumedBy: text("consumed_by").notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("approval_consumption_approval_unique").on(t.copropertyId, t.approvalId),
+    foreignKey({
+      columns: [t.copropertyId, t.approvalId],
+      foreignColumns: [approval.copropertyId, approval.id],
+      name: "approval_consumption_approval_fk",
+    }).onDelete("restrict"),
+    copropertyIsolation("approval_consumption_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
 

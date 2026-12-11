@@ -72,8 +72,10 @@ describe.skipIf(!enabled)("M61 public pilot lead (Postgres)", () => {
 
   test("a duplicate answers 202 and does not create a second lead", async () => {
     const b = body({ email: `dup.${RUN}@admin.test` });
-    expect((await post(b, "10.2.0.1")).status).toBe(202);
-    expect((await post(b, "10.2.0.2")).status).toBe(202);
+    // Random IPs: the rate limit persists across runs, so fixed addresses would hit 429 on a repeat run.
+    const ip = `10.2.${Math.floor(Math.random() * 200) + 1}.1`;
+    expect((await post(b, ip)).status).toBe(202);
+    expect((await post(b, `${ip}0`)).status).toBe(202);
     expect(await countLeads(b.email)).toBe(1);
   });
 
