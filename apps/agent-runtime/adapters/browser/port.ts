@@ -189,6 +189,12 @@ const EMBEDDED_ENGINE = /(^|[\s>+~,])(text|xpath|role|css|id|nth|visible|data-te
 const PLAYWRIGHT_PSEUDO =
   /:(text|text-is|text-matches|has-text|right-of|left-of|above|below|near|visible|nth-match|light|role|internal:[a-z-]+)(\(|\b)/i;
 const MAX_SELECTOR_LENGTH = 500;
+/**
+ * A complete attribute selector: `[name]`, `[name=value]`, or `[name^='value']`,
+ * with a quoted value that may contain brackets, parentheses or `=`.
+ */
+const ATTRIBUTE_SELECTOR =
+  /\[\s*[-\w]+\s*(?:[~|^$*]?=\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[-\w]+)\s*[iIsS]?\s*)?\]/g;
 
 /**
  * Accepts plain CSS selectors only. Rejects Playwright engine prefixes
@@ -214,7 +220,9 @@ export function assertCssSelector(selector: string): string {
   if (PLAYWRIGHT_PSEUDO.test(trimmed)) throw new InvalidSelectorError(selector, "playwright pseudo-class");
   // Conservative grammar: "=" is allowed only inside attribute selectors ([name='x']).
   // Any "=" elsewhere, including inside :has(), :is(), :not() or :has-text(), is an engine token.
-  const withoutAttributes = trimmed.replace(/\[[^\]]*\]/g, "");
-  if (withoutAttributes.includes("=")) throw new InvalidSelectorError(selector, "engine or comparison outside attribute");
+  const withoutAttributes = trimmed.replace(ATTRIBUTE_SELECTOR, "");
+  if (/[[\]=]/.test(withoutAttributes)) {
+    throw new InvalidSelectorError(selector, "engine or comparison outside attribute");
+  }
   return trimmed;
 }

@@ -646,7 +646,7 @@ describe("PlaywrightBrowserPort: --no-sandbox in production", () => {
 
   test("allows noSandbox in development and passes the flag to the launcher", async () => {
     const driver = new FakeDriver();
-    const port = makePort(driver, { noSandbox: true, env: { NODE_ENV: "development", APP_ENV: "staging" } });
+    const port = makePort(driver, { noSandbox: true, env: { NODE_ENV: "development", APP_ENV: "test" } });
     await port.openTab();
 
     expect(driver.launches[0].args).toEqual(["--no-sandbox"]);
@@ -830,7 +830,7 @@ describe("PlaywrightBrowserPort: egress proxy", () => {
 describe("PlaywrightBrowserPort: --no-sandbox environment guard (three-state)", () => {
   test("refuses when NODE_ENV and APP_ENV are unset", () => {
     const driver = new FakeDriver();
-    expect(() => makePort(driver, { noSandbox: true, env: {} })).toThrow("unset");
+    expect(() => makePort(driver, { noSandbox: true, env: {} })).toThrow("refused");
     expect(driver.launches).toHaveLength(0);
   });
 
@@ -839,6 +839,33 @@ describe("PlaywrightBrowserPort: --no-sandbox environment guard (three-state)", 
     const port = makePort(driver, { noSandbox: true, env: { BROWSER_ENV_OVERRIDE: "local-ci" } });
     await port.openTab();
     expect(driver.launches[0].args).toEqual(["--no-sandbox"]);
+  });
+
+  test.each(["prd", "live", "Prod-eu", "staging", "qa"])("refuses the unknown environment value %s", (value) => {
+    const driver = new FakeDriver();
+    expect(() => makePort(driver, { noSandbox: true, env: { NODE_ENV: value } })).toThrow("refused");
+    expect(driver.launches).toHaveLength(0);
+  });
+
+  test.each(["prd", "staging"])("an override may unlock %s, but not prod or live", (value) => {
+    const driver = new FakeDriver();
+    expect(() => makePort(driver, { noSandbox: true, env: { NODE_ENV: value, BROWSER_ENV_OVERRIDE: "1" } })).not.toThrow();
+  });
+
+  test.each(["live", "Prod-eu"])("an override never unlocks %s", (value) => {
+    const driver = new FakeDriver();
+    expect(() => makePort(driver, { noSandbox: true, env: { APP_ENV: value, BROWSER_ENV_OVERRIDE: "1" } })).toThrow(
+      "refused",
+    );
+  });
+
+  test.each([
+    { NODE_ENV: "development" },
+    { NODE_ENV: " TEST " },
+    { NODE_ENV: "development", APP_ENV: "test" },
+  ])("explicit development or test is allowed: %o", (env) => {
+    const driver = new FakeDriver();
+    expect(() => makePort(driver, { noSandbox: true, env })).not.toThrow();
   });
 
   test("refuses the short production name 'prod'", () => {
@@ -873,7 +900,7 @@ describe("PlaywrightBrowserPort: --no-sandbox environment guard (three-state)", 
       delete process.env.APP_ENV;
       delete process.env.BROWSER_ENV_OVERRIDE;
       expect(() => new PlaywrightBrowserPort({ ...options, noSandbox: true, launcher: driver.launcher })).toThrow(
-        "unset",
+        "refused",
       );
 
       process.env.APP_ENV = "development";

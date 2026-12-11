@@ -223,6 +223,7 @@ describe("assertCssSelector", () => {
     "button.primary:not(.disabled)",
     "ul > li:nth-child(2)",
     "div:has(> span.badge)",
+    "a[title='x(=]y']",
   ])("accepts plain CSS %s", (selector) => {
     expect(assertCssSelector(selector)).toBe(selector);
   });
@@ -240,6 +241,9 @@ describe("assertCssSelector", () => {
     "#a text=x",
     "div:is(css=.x)",
     "div:not(id=x)",
+    "div[a=(text=x]",
+    "div[a",
+    "a[b]c]",
   ])("rejects %s", (selector) => {
     expect(() => assertCssSelector(selector)).toThrow(InvalidSelectorError);
   });

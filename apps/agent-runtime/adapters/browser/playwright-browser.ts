@@ -144,43 +144,32 @@ export class DisallowedAddressError extends Error {
   }
 }
 
-export type EnvironmentState = "production" | "non-production" | "unknown";
-
-const PRODUCTION_NAMES = new Set(["production", "prod"]);
+const SANDBOX_SAFE_ENVIRONMENTS = new Set(["development", "test"]);
 
 /**
- * Classifies the deployment from `NODE_ENV` and `APP_ENV`, trimmed and compared
- * case-insensitively. `production` and `prod` are production. A value set to
- * anything else is non-production. When neither variable is set, the state is unknown.
+ * Decides whether `--no-sandbox` may be used. Fail closed:
+ * - `NODE_ENV` and `APP_ENV`, trimmed and lowercased, must each be exactly
+ *   `development` or `test` (and at least one must be set).
+ * - Any value containing `prod` or `live` is refused, and `BROWSER_ENV_OVERRIDE`
+ *   does not unlock it.
+ * - Any other value, or no value, is refused unless `BROWSER_ENV_OVERRIDE` is set
+ *   to a non-empty value.
  */
-export function classifyEnvironment(env: Readonly<Record<string, string | undefined>>): EnvironmentState {
+export function assertNoSandboxAllowed(env: Readonly<Record<string, string | undefined>>): void {
   const values = [env.NODE_ENV, env.APP_ENV]
     .map((value) => value?.trim().toLowerCase() ?? "")
     .filter((value) => value.length > 0);
-  if (values.some((value) => PRODUCTION_NAMES.has(value))) return "production";
-  return values.length === 0 ? "unknown" : "non-production";
-}
 
-/**
- * Refuses `--no-sandbox` in production, and when the environment is unknown
- * unless `BROWSER_ENV_OVERRIDE` is set to a non-empty value. An empty environment
- * object is unknown, so it does not disable the check.
- */
-export function assertNoSandboxAllowed(env: Readonly<Record<string, string | undefined>>): void {
-  const state = classifyEnvironment(env);
-  if (state === "production") {
-    throw new Error("BROWSER_NO_SANDBOX is refused when the environment is production");
+  if (values.some((value) => value.includes("prod") || value.includes("live"))) {
+    throw new Error("BROWSER_NO_SANDBOX is refused in production or live environments");
   }
-  if (state === "unknown" && (env.BROWSER_ENV_OVERRIDE ?? "").trim() === "") {
-    throw new Error(
-      "BROWSER_NO_SANDBOX is refused when NODE_ENV and APP_ENV are unset; set one of them or BROWSER_ENV_OVERRIDE",
-    );
-  }
+  const explicitlySafe = values.length > 0 && values.every((value) => SANDBOX_SAFE_ENVIRONMENTS.has(value));
+  if (explicitlySafe) return;
+  if ((env.BROWSER_ENV_OVERRIDE ?? "").trim() !== "") return;
+  throw new Error(
+    "BROWSER_NO_SANDBOX is refused unless NODE_ENV and APP_ENV are development or test, or BROWSER_ENV_OVERRIDE is set",
+  );
 }
-
-/** Default launcher: Playwright's Chromium. The cast is the single structural bridge to the real types. */
-const defaultLauncher: BrowserLauncher = async (options) =>
-  (await chromium.launch({ ...options, args: [...options.args] })) as unknown as DriverBrowser;
 
 export interface PlaywrightBrowserOptions {
   /** Overrides the preinstalled Chromium path. Pass `null` to use Playwright's bundled browser. */
