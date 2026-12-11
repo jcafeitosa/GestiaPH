@@ -20,7 +20,14 @@ import { bidOpeningApprovals, bidOpenings, eventStore, memberships, vendorBids, 
 import { appendEvents } from "../../events/event-store.ts";
 import { recordAccessAudit } from "../../tenant/audit.ts";
 import { withUserContext, type DbTx } from "../../tenant/rls.ts";
-import { checkBidOpening, isBidClosed, isOpeningAllowed, VENDOR_ANONYMOUS_USER, VENDOR_COUNTRY_CODE } from "./vendor-bid-domain.ts";
+import {
+  checkBidOpening,
+  isBidClosed,
+  isOpeningAllowed,
+  OPENING_ROLES,
+  VENDOR_ANONYMOUS_USER,
+  VENDOR_COUNTRY_CODE,
+} from "./vendor-bid-domain.ts";
 import { BidSealError } from "./vendor-bid-seal.ts";
 import {
   countersignDecision,
@@ -62,12 +69,16 @@ export const CONSTRAINT = {
  * vendor_open_bid (migration 0085). Each maps to the outcome the use case reports. An unmapped name is a real error.
  */
 const OPENING_REFUSALS: Readonly<
-  Record<string, "not_requested" | "expired" | "dual_approval_required" | "opener_not_member" | "before_close" | "commitment_mismatch">
+  Record<
+    string,
+    "not_requested" | "expired" | "dual_approval_required" | "opener_not_member" | "not_consejo" | "before_close" | "commitment_mismatch"
+  >
 > = {
   "vendor_consume_bid_approval.not_requested": "not_requested",
   "vendor_consume_bid_approval.expired": "expired",
   "vendor_consume_bid_approval.countersigner_mismatch": "opener_not_member",
   "vendor_consume_bid_approval.dual_approval_required": "dual_approval_required",
+  "vendor_consume_bid_approval.not_consejo": "not_consejo",
   "vendor_open_bid.not_requested": "not_requested",
   "vendor_open_bid.approval_mismatch": "not_requested",
   "vendor_open_bid.expired": "expired",
@@ -99,6 +110,7 @@ class CountersignRefused extends Error {
       | "expired"
       | "dual_approval_required"
       | "opener_not_member"
+      | "not_consejo"
       | "already_opened"
       | "before_close"
       | "commitment_mismatch"
@@ -521,11 +533,30 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
             .limit(1);
           if (opened) throw new CountersignRefused("already_opened");
 
+          // The countersign role is B's consejo role that differs from the opener's (the approval's role_b expectation). It is
+          // read here only to declare it to vendor_consume_bid_approval, which checks it again under FOR SHARE. No pending
+          // approval: not_requested. B holds no consejo role here: not_consejo (403). B holds only the opener's role: 409.
+          const [pending] = await sub
+            .select({ openerRole: bidOpeningApprovals.openerRole })
+            .from(bidOpeningApprovals)
+            .where(and(eq(bidOpeningApprovals.bidId, input.bidId), eq(bidOpeningApprovals.copropertyId, tenant.copropertyId)))
+            .limit(1);
+          if (!pending) throw new CountersignRefused("not_requested");
+          const [own] = await sub
+            .select({ roles: memberships.roles })
+            .from(memberships)
+            .where(and(eq(memberships.copropertyId, tenant.copropertyId), eq(memberships.userId, tenant.userId)))
+            .limit(1);
+          const consejoOfB = OPENING_ROLES.filter((role) => (own?.roles ?? []).includes(role));
+          if (consejoOfB.length === 0) throw new CountersignRefused("not_consejo");
+          const declaredRoleB = consejoOfB.find((role) => role !== pending.openerRole);
+          if (!declaredRoleB) throw new CountersignRefused("dual_approval_required");
+
           // First step: consume the pending approval (the app role has no DELETE). It re-checks the scope, the countersigner
-          // (the session user) and that the approval is pending and unexpired, then deletes it and returns its opener. A
-          // refusal raises (mapped below by constraint name) and the savepoint keeps the approval pending.
+          // (the session user), the declared consejo role, and that the approval is pending and unexpired, then deletes it and
+          // returns its opener. A refusal raises (mapped below by constraint name) and the savepoint keeps the approval pending.
           const [consumed] = (await sub.execute(
-            sql`select opener_user_id, opener_role from vendor_consume_bid_approval(${tenant.copropertyId}::uuid, ${input.bidId}::uuid, ${tenant.userId}::text)`,
+            sql`select opener_user_id, opener_role from vendor_consume_bid_approval(${tenant.copropertyId}::uuid, ${input.bidId}::uuid, ${tenant.userId}::text, ${declaredRoleB}::text)`,
           )) as unknown as Array<{ opener_user_id: string; opener_role: string }>;
           if (!consumed) throw new CountersignRefused("not_requested");
           const approval = { openerUserId: consumed.opener_user_id, openerRole: consumed.opener_role };
@@ -551,7 +582,7 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
             rolesOf.get(tenant.userId) ?? [],
           );
           if (!decision.ok) {
-            throw new CountersignRefused(decision.error === "opener_not_member" ? "opener_not_member" : "dual_approval_required");
+            throw new CountersignRefused(decision.error === "dual_approval_required" ? "dual_approval_required" : decision.error);
           }
           // The domain rule is checked on the stored pair as well, so the table's checks and the code agree.
           const pair = checkBidOpening(approval.openerRole, decision.roleB, approval.openerUserId, tenant.userId);

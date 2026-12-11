@@ -355,14 +355,19 @@ REVOKE ALL ON FUNCTION "vendor_lock_opener_membership"(uuid, text) FROM PUBLIC;-
 GRANT EXECUTE ON FUNCTION "vendor_lock_opener_membership"(uuid, text) TO gestiaph_app;--> statement-breakpoint
 -- The only way to remove a pending approval for the countersignature (CISO P2; the app role has no DELETE). Runs as the table
 -- owner and re-checks, in this order: the coproperty scope (app.coproperty_id = p_coproperty_id); the countersigner (p_user_b
--- is the session user, app.user_id); the approval of p_bid_id exists, is pending and has not expired (now()). It locks the row
--- (FOR UPDATE), deletes it and returns its opener. A refusal raises and nothing is deleted. On success it records the bid and
--- the opener in the transaction-local setting app.vendor_consumed_approval, which vendor_open_bid requires. The countersignature
--- calls this first, in the same transaction as the opening, so a refused opening puts the approval back.
+-- is the session user, app.user_id); the declared countersign role p_role_b is one of the two consejo roles and the session
+-- user holds it in p_coproperty_id (memberships row locked FOR SHARE until the transaction ends: not_consejo, so a consejo
+-- member of another coproperty, or a tenant member with admin_ph or staff, cannot consume); the approval of p_bid_id exists,
+-- is pending and has not expired (now()); the countersigner is not the opener (D-3), and p_role_b is the role_b expectation
+-- of the approval: the consejo role other than the opener's (dual_approval_required). It locks the row (FOR UPDATE), deletes
+-- it and returns its opener. A refusal raises and nothing is deleted. On success it records the bid and the opener in the
+-- transaction-local setting app.vendor_consumed_approval, which vendor_open_bid requires. The countersignature calls this
+-- first, in the same transaction as the opening, so a refused opening puts the approval back.
 CREATE OR REPLACE FUNCTION "vendor_consume_bid_approval"(
   p_coproperty_id uuid,
   p_bid_id uuid,
-  p_user_b text
+  p_user_b text,
+  p_role_b text
 )
 RETURNS TABLE (opener_user_id text, opener_role text)
 LANGUAGE plpgsql
@@ -374,6 +379,7 @@ SET idle_in_transaction_session_timeout = '10s'
 AS $$
 DECLARE
   v_approval bid_opening_approvals%ROWTYPE;
+  v_roles_b text[];
 BEGIN
   IF nullif(current_setting('app.coproperty_id', true), '')::uuid IS DISTINCT FROM p_coproperty_id THEN
     RAISE EXCEPTION 'vendor_consume_bid_approval: coproperty scope does not match'
@@ -382,6 +388,17 @@ BEGIN
   IF nullif(current_setting('app.user_id', true), '') IS DISTINCT FROM p_user_b THEN
     RAISE EXCEPTION 'vendor_consume_bid_approval: the countersigner is not the session user'
       USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_consume_bid_approval.countersigner_mismatch';
+  END IF;
+  -- The declared role must be a consejo role (the same set as vendor_open_bid) that the session user holds here (D-3, RN-4).
+  IF p_role_b IS NULL OR p_role_b NOT IN ('presidente_consejo', 'secretario_consejo') THEN
+    RAISE EXCEPTION 'vendor_consume_bid_approval: the countersign role is not a consejo role'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_consume_bid_approval.not_consejo';
+  END IF;
+  SELECT m.roles INTO v_roles_b FROM memberships AS m
+  WHERE m.coproperty_id = p_coproperty_id AND m.user_id = p_user_b FOR SHARE;
+  IF NOT coalesce(p_role_b = ANY (v_roles_b), false) THEN
+    RAISE EXCEPTION 'vendor_consume_bid_approval: the countersigner does not hold the consejo role here'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_consume_bid_approval.not_consejo';
   END IF;
 
   SELECT * INTO v_approval FROM bid_opening_approvals AS a
@@ -400,6 +417,11 @@ BEGIN
     RAISE EXCEPTION 'vendor_consume_bid_approval: the countersigner is the opener'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_consume_bid_approval.dual_approval_required';
   END IF;
+  -- Two distinct roles (D-3): the countersign role is the one the approval expects, the consejo role other than the opener's.
+  IF v_approval.opener_role = p_role_b THEN
+    RAISE EXCEPTION 'vendor_consume_bid_approval: the countersign role is the opener''s role'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_consume_bid_approval.dual_approval_required';
+  END IF;
 
   DELETE FROM bid_opening_approvals AS a WHERE a.id = v_approval.id;
   PERFORM set_config('app.vendor_consumed_approval', jsonb_build_object(
@@ -410,8 +432,8 @@ BEGIN
   RETURN QUERY SELECT v_approval.opener_user_id, v_approval.opener_role;
 END;
 $$;--> statement-breakpoint
-REVOKE ALL ON FUNCTION "vendor_consume_bid_approval"(uuid, uuid, text) FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION "vendor_consume_bid_approval"(uuid, uuid, text) TO gestiaph_app;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "vendor_consume_bid_approval"(uuid, uuid, text, text) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "vendor_consume_bid_approval"(uuid, uuid, text, text) TO gestiaph_app;--> statement-breakpoint
 -- Replacement of an EXPIRED approval by a new request (requestOpening). Pending approvals are never removed here: the
 -- delete matches expires_at <= now(). Returns false when there was nothing expired to remove (the caller's insert then
 -- reports already_requested through its unique key). On success it writes ONE access_audit_log row,

@@ -744,6 +744,16 @@ describe("D-12 step 2: opener B countersigns in his own session", () => {
     expect(await countersignBidOpening(repo, countersignBy(bidId))).toMatchObject({ ok: false, status: 403, error: "forbidden_role" });
   });
 
+  test("a non-consejo tenant member (admin_ph) cannot countersign: 403 forbidden_role, nothing opens, the approval stays pending", async () => {
+    const repo = setup();
+    const bidId = await submittedBidId(repo);
+    await requestBidOpening(repo, requestBy(bidId));
+    repo.grantMembership(copropertyId, USER_B, ["admin_ph"]);
+    expect(await countersignBidOpening(repo, countersignBy(bidId))).toMatchObject({ ok: false, status: 403, error: "forbidden_role" });
+    expect(repo.bids.get(bidId)!.openedAt).toBeNull();
+    expect(repo.approvals.has(bidId)).toBe(true);
+  });
+
   test("a requester whose membership was revoked after requesting cannot be completed: 403, and the bid stays sealed", async () => {
     const repo = setup();
     const bidId = await submittedBidId(repo);

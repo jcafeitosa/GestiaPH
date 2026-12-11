@@ -467,13 +467,13 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
     expect(await requestAs(bid.id, { copropertyId: coA })).toEqual({ kind: "not_found" });
   });
 
-  test("B1: a countersigner who is a member only of another coproperty is opener_not_member; the approval stays pending", async () => {
+  test("B1: a countersigner who is a member only of another coproperty is not_consejo; the approval stays pending", async () => {
     const { invitation, token } = newInvitation(coA);
     await issue(invitation);
     const { bid } = await submit(token, invitation.id, coA, "idem-drz-b1-other");
     await requestAs(bid.id);
 
-    expect(await countersignAs(bid.id, outsider)).toEqual({ kind: "opener_not_member" });
+    expect(await countersignAs(bid.id, outsider)).toEqual({ kind: "not_consejo" });
     expect(await approvalsFor(bid.id)).toBe(1);
     const rows = await withTenantContext(
       { userId: admin, copropertyId: coA, managementCompanyId: mcId },
@@ -483,12 +483,12 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
     expect(await countEvents(coA, `vendor_bid:${bid.id}`)).toBe(2);
   });
 
-  test("a countersigner with a non-consejo role is opener_not_member", async () => {
+  test("a countersigner with a non-consejo role is not_consejo (no countersign role can be declared)", async () => {
     const { invitation, token } = newInvitation(coA);
     await issue(invitation);
     const { bid } = await submit(token, invitation.id, coA, "idem-drz-b1-role");
     await requestAs(bid.id);
-    expect(await countersignAs(bid.id, tesorero)).toEqual({ kind: "opener_not_member" });
+    expect(await countersignAs(bid.id, tesorero)).toEqual({ kind: "not_consejo" });
   });
 
   test("the same user cannot countersign his own request: dual_approval_required, and the approval survives", async () => {

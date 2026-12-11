@@ -28,10 +28,12 @@ describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0085)", () => {
   const sec = `open-sec-${randomUUID()}`;
   const tesorero = `open-tes-${randomUUID()}`;
   const outsider = `open-outsider-${randomUUID()}`;
+  const staffUser = `open-staff-${randomUUID()}`;
+  const bothRoles = `open-both-${randomUUID()}`; // holds presidente and secretario: can declare either, never the opener's
 
   beforeAll(async () => {
     const now = new Date();
-    for (const id of [admin, pres, sec, tesorero, outsider]) {
+    for (const id of [admin, pres, sec, tesorero, outsider, staffUser, bothRoles]) {
       await db.insert(user).values({ id, name: id, email: `${id}@test.local`, createdAt: now, updatedAt: now }).onConflictDoNothing();
     }
     await ownerInsertManagementCompanies({ id: mcId, legalName: "vendor_open_bid test" });
@@ -47,6 +49,8 @@ describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0085)", () => {
           { userId: pres, copropertyId: coC, managementCompanyId: mcId, roles: ["presidente_consejo"] },
           { userId: sec, copropertyId: coC, managementCompanyId: mcId, roles: ["secretario_consejo"] },
           { userId: tesorero, copropertyId: coC, managementCompanyId: mcId, roles: ["tesorero_consejo"] },
+          { userId: staffUser, copropertyId: coC, managementCompanyId: mcId, roles: ["staff"] },
+          { userId: bothRoles, copropertyId: coC, managementCompanyId: mcId, roles: ["presidente_consejo", "secretario_consejo"] },
         ])
         .onConflictDoNothing(),
     );
@@ -158,7 +162,7 @@ describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0085)", () => {
     return withTenantContext({ userId: session, copropertyId: args.scope ?? coC, managementCompanyId: mcId }, async (tx) => {
       if (!args.skipConsume) {
         await tx.execute(
-          sql`select * from vendor_consume_bid_approval(${args.copropertyId ?? coC}::uuid, ${bidId}::uuid, ${session}::text)`,
+          sql`select * from vendor_consume_bid_approval(${args.copropertyId ?? coC}::uuid, ${bidId}::uuid, ${session}::text, ${args.roleB ?? "secretario_consejo"}::text)`,
         );
       }
       return tx.execute(sql`select vendor_open_bid(
@@ -275,16 +279,18 @@ describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0085)", () => {
 
   test("refuses a countersigner who is not a member of this coproperty: opener_not_member", async () => {
     const bidId = await fixtureBid({ closed: true, approval: "fresh" });
+    // outsider is a secretario of coD only: the declared countersign role is not held in coC (RN-4, D-3).
     expect(await refusalOf(callOpen(outsider, bidId, { roleA: "presidente_consejo", userA: pres, roleB: "secretario_consejo", userB: outsider }))).toBe(
-      "vendor_open_bid.opener_not_member",
+      "vendor_consume_bid_approval.not_consejo",
     );
     expect(await openingRows(bidId)).toBe(0);
   });
 
   test("refuses the same user twice: dual_approval_required", async () => {
     const bidId = await fixtureBid({ closed: true, approval: "fresh" });
-    // The countersigner is the opener: consumption refuses it first (the opening's own pair check is the second line).
-    expect(await refusalOf(callOpen(pres, bidId, { roleA: "presidente_consejo", userA: pres, roleB: "secretario_consejo", userB: pres }))).toBe(
+    // The countersigner is the opener (and holds the opener's role): consumption refuses it first (the opening's own pair
+    // check is the second line).
+    expect(await refusalOf(callOpen(pres, bidId, { roleA: "presidente_consejo", userA: pres, roleB: "presidente_consejo", userB: pres }))).toBe(
       "vendor_consume_bid_approval.dual_approval_required",
     );
     expect(await openingRows(bidId)).toBe(0);
@@ -310,7 +316,7 @@ describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0085)", () => {
   test("refuses a countersigner that is not the session user: vendor_open_bid.countersigner_mismatch", async () => {
     const bidId = await fixtureBid({ closed: true, approval: "fresh" });
     // The session is sec and consumes; the call names tesorero (not the session user) as the countersigner: a forged party.
-    expect(await refusalOf(callOpen(sec, bidId, { roleA: "presidente_consejo", userA: pres, roleB: "tesorero_consejo", userB: tesorero }))).toBe(
+    expect(await refusalOf(callOpen(sec, bidId, { roleA: "presidente_consejo", userA: pres, roleB: "secretario_consejo", userB: tesorero }))).toBe(
       "vendor_open_bid.countersigner_mismatch",
     );
     expect(await openingRows(bidId)).toBe(0);
@@ -318,7 +324,8 @@ describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0085)", () => {
 
   test("refuses an opener that does not match the approval: the approval is kept", async () => {
     const bidId = await fixtureBid({ closed: true, approval: "fresh" });
-    expect(await refusalOf(callOpen(sec, bidId, { roleA: "secretario_consejo", userA: sec, roleB: "presidente_consejo", userB: sec }))).toBe(
+    // sec consumes as secretario (the approval expects the other role); the call names sec as the opener, not pres.
+    expect(await refusalOf(callOpen(sec, bidId, { roleA: "presidente_consejo", userA: sec, roleB: "secretario_consejo", userB: sec }))).toBe(
       "vendor_open_bid.approval_mismatch",
     );
     expect(await approvalRows(bidId)).toBe(1);
@@ -413,7 +420,7 @@ describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0085)", () => {
   test("vendor_consume_bid_approval: the countersigner consumes the pending approval and gets the opener back", async () => {
     const bidId = await fixtureBid({ closed: true, approval: "fresh" });
     const rows = (await withTenantContext({ userId: sec, copropertyId: coC, managementCompanyId: mcId }, (tx) =>
-      tx.execute(sql`select * from vendor_consume_bid_approval(${coC}::uuid, ${bidId}::uuid, ${sec}::text)`),
+      tx.execute(sql`select * from vendor_consume_bid_approval(${coC}::uuid, ${bidId}::uuid, ${sec}::text, 'secretario_consejo'::text)`),
     )) as unknown as Array<{ opener_user_id: string; opener_role: string }>;
     expect(rows).toEqual([{ opener_user_id: pres, opener_role: "presidente_consejo" }]);
     expect(await approvalRows(bidId)).toBe(0);
@@ -425,7 +432,7 @@ describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0085)", () => {
     expect(
       await refusalOf(
         withTenantContext({ userId: pres, copropertyId: coC, managementCompanyId: mcId }, (tx) =>
-          tx.execute(sql`select * from vendor_consume_bid_approval(${coC}::uuid, ${bidId}::uuid, ${sec}::text)`),
+          tx.execute(sql`select * from vendor_consume_bid_approval(${coC}::uuid, ${bidId}::uuid, ${sec}::text, 'secretario_consejo'::text)`),
         ),
       ),
     ).toBe("vendor_consume_bid_approval.countersigner_mismatch");
@@ -437,7 +444,7 @@ describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0085)", () => {
     expect(
       await refusalOf(
         withTenantContext({ userId: pres, copropertyId: coC, managementCompanyId: mcId }, (tx) =>
-          tx.execute(sql`select * from vendor_consume_bid_approval(${coC}::uuid, ${bidId}::uuid, ${pres}::text)`),
+          tx.execute(sql`select * from vendor_consume_bid_approval(${coC}::uuid, ${bidId}::uuid, ${pres}::text, 'presidente_consejo'::text)`),
         ),
       ),
     ).toBe("vendor_consume_bid_approval.dual_approval_required");
@@ -449,11 +456,55 @@ describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0085)", () => {
     expect(
       await refusalOf(
         withTenantContext({ userId: sec, copropertyId: coD, managementCompanyId: mcId }, (tx) =>
-          tx.execute(sql`select * from vendor_consume_bid_approval(${coC}::uuid, ${bidId}::uuid, ${sec}::text)`),
+          tx.execute(sql`select * from vendor_consume_bid_approval(${coC}::uuid, ${bidId}::uuid, ${sec}::text, 'secretario_consejo'::text)`),
         ),
       ),
     ).toBe("vendor_consume_bid_approval.scope");
     expect(await approvalRows(bidId)).toBe(1);
+  });
+
+  // RN-4 (declared countersign role). The consume call checks the role under FOR SHARE, as the session user, in this coproperty.
+  async function consumeAs(session: string, bidId: string, role: string, copropertyId = coC) {
+    return refusalOf(
+      withTenantContext({ userId: session, copropertyId, managementCompanyId: mcId }, (tx) =>
+        tx.execute(sql`select * from vendor_consume_bid_approval(${coC}::uuid, ${bidId}::uuid, ${session}::text, ${role}::text)`),
+      ),
+    );
+  }
+
+  test("a non-consejo tenant member cannot consume: admin_ph and staff are refused as not_consejo, the approval kept", async () => {
+    const bidId = await fixtureBid({ closed: true, approval: "fresh" });
+    expect(await consumeAs(admin, bidId, "secretario_consejo")).toBe("vendor_consume_bid_approval.not_consejo");
+    expect(await consumeAs(admin, bidId, "admin_ph")).toBe("vendor_consume_bid_approval.not_consejo");
+    expect(await consumeAs(staffUser, bidId, "secretario_consejo")).toBe("vendor_consume_bid_approval.not_consejo");
+    expect(await approvalRows(bidId)).toBe(1);
+    expect(await openingRows(bidId)).toBe(0);
+  });
+
+  test("a consejo member of another coproperty cannot consume: not_consejo in this coproperty, the approval kept", async () => {
+    const bidId = await fixtureBid({ closed: true, approval: "fresh" });
+    // outsider is a secretario of coD; the session is scoped to coC, where he holds no role.
+    expect(await consumeAs(outsider, bidId, "secretario_consejo")).toBe("vendor_consume_bid_approval.not_consejo");
+    expect(await approvalRows(bidId)).toBe(1);
+  });
+
+  test("a consejo member can consume, but only with a consejo role he holds here: the other consejo role is not_consejo", async () => {
+    const bidId = await fixtureBid({ closed: true, approval: "fresh" });
+    // sec holds secretario only; declaring presidente (the opener's role) is not a role he holds.
+    expect(await consumeAs(sec, bidId, "presidente_consejo")).toBe("vendor_consume_bid_approval.not_consejo");
+    expect(await consumeAs(sec, bidId, "tesorero_consejo")).toBe("vendor_consume_bid_approval.not_consejo");
+    expect(await approvalRows(bidId)).toBe(1);
+    expect(await consumeAs(sec, bidId, "secretario_consejo")).toBeUndefined();
+    expect(await approvalRows(bidId)).toBe(0);
+  });
+
+  test("the declared countersign role must be the role the approval expects (the other consejo role): same role is dual_approval_required", async () => {
+    const bidId = await fixtureBid({ closed: true, approval: "fresh" }); // opener pres, presidente
+    // bothRoles holds both roles and is not the opener, but declares the opener's role: two roles, not two different ones.
+    expect(await consumeAs(bothRoles, bidId, "presidente_consejo")).toBe("vendor_consume_bid_approval.dual_approval_required");
+    expect(await approvalRows(bidId)).toBe(1);
+    expect(await consumeAs(bothRoles, bidId, "secretario_consejo")).toBeUndefined();
+    expect(await approvalRows(bidId)).toBe(0);
   });
 
   test("the opening refuses to run without a consumed approval: vendor_open_bid.not_requested, nothing written", async () => {

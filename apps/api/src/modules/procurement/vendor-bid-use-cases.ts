@@ -487,7 +487,8 @@ function revealSealedBid(keyring: BidSealKeyring): (sealed: SealedBidRow) => Uns
  * requester's user id (from the approval) and the countersigner's (from this session). Refusals roll the transaction
  * back, so the approval stays pending.
  *   - same user twice, or the same role twice: 409 dual_approval_required;
- *   - a user without a consejo role in this coproperty: 403 forbidden_role;
+ *   - a user without a consejo role in this coproperty (or one not held under FOR SHARE as the declared role): 403
+ *     forbidden_role (vendor_consume_bid_approval.not_consejo);
  *   - no pending approval (never requested, already countersigned, unknown bid): 409 opening_not_requested;
  *   - expired approval: 409 opening_approval_expired;
  *   - closes_at not passed yet: 409 opening_before_close (the envelope opens only after it, CEO decision);
@@ -532,6 +533,7 @@ export async function countersignBidOpening(
   if (outcome.kind === "before_close") return fail(409, "opening_before_close", MESSAGES.openingBeforeClose);
   if (outcome.kind === "dual_approval_required") return fail(409, "dual_approval_required", MESSAGES.dualApprovalRequired);
   if (outcome.kind === "opener_not_member") return fail(403, "forbidden_role", MESSAGES.forbiddenRole);
+  if (outcome.kind === "not_consejo") return fail(403, "forbidden_role", MESSAGES.forbiddenRole);
   if (outcome.kind === "commitment_mismatch") return fail(409, "bid_commitment_mismatch", MESSAGES.bidCommitmentMismatch);
   if (outcome.kind === "unseal_failed") return fail(500, "bid_unseal_failed", MESSAGES.bidUnsealFailed);
   return fail(409, "bid_already_opened", MESSAGES.bidAlreadyOpened);

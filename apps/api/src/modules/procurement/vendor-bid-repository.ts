@@ -212,8 +212,13 @@ export type CountersignOutcome =
   | { kind: "expired" }
   /** Same user as the requester, or no consejo role distinct from the requester's (RN-4, D-3). */
   | { kind: "dual_approval_required" }
-  /** The countersigner, or the requester, does not hold a consejo role in this coproperty (checked under FOR SHARE). */
+  /** The requester does not hold a consejo role in this coproperty (checked under FOR SHARE). */
   | { kind: "opener_not_member" }
+  /**
+   * The countersigner (the session user) holds no consejo role of this coproperty, so no countersign role can be declared
+   * (vendor_consume_bid_approval.not_consejo, RN-4). A consejo member of another coproperty, or an admin_ph, gets this.
+   */
+  | { kind: "not_consejo" }
   | { kind: "already_opened" }
   /**
    * [DECIDIDO-CEO 2026-12-10, revogável] closes_at has not passed: the envelope opens only after it. Checked before the
@@ -475,6 +480,7 @@ export class InMemoryVendorBidRepository implements VendorBidRepository {
     const decision = countersignDecision(approval, input.tenant.userId, heldA, heldB);
     if (!decision.ok) {
       if (decision.error === "opener_not_member") return { kind: "opener_not_member" };
+      if (decision.error === "not_consejo") return { kind: "not_consejo" };
       return { kind: "dual_approval_required" };
     }
     parties.openerRoleB = decision.roleB;
@@ -518,8 +524,9 @@ export class InMemoryVendorBidRepository implements VendorBidRepository {
 
 /**
  * The countersignature rule shared with the Drizzle repository: B must hold a consejo role of this coproperty, and that
- * role must differ from A's (D-3). B's role is the one of his that differs from A's; if he holds only A's role, the
- * outcome is dual_approval_required (same role twice), and if he holds none, opener_not_member.
+ * role must differ from A's (D-3). B's role is the one of his that differs from A's. If he holds no consejo role here the
+ * outcome is not_consejo (403); if he holds only A's role, dual_approval_required (409, same role twice); if A no longer
+ * holds his declared role, opener_not_member (403).
  */
 /** The openers of a countersignature, as far as they are known when it is refused. */
 export type OpeningParties = {
@@ -560,10 +567,10 @@ export function countersignDecision(
   countersignerUserId: string,
   heldByRequester: readonly string[],
   heldByCountersigner: readonly string[],
-): { ok: true; roleB: string } | { ok: false; error: "opener_not_member" | "dual_approval_required" } {
+): { ok: true; roleB: string } | { ok: false; error: "opener_not_member" | "not_consejo" | "dual_approval_required" } {
   if (!heldByRequester.includes(approval.openerRole)) return { ok: false, error: "opener_not_member" };
   const heldB = OPENING_ROLES.filter((role) => heldByCountersigner.includes(role));
-  if (heldB.length === 0) return { ok: false, error: "opener_not_member" };
+  if (heldB.length === 0) return { ok: false, error: "not_consejo" };
   if (approval.openerUserId === countersignerUserId) return { ok: false, error: "dual_approval_required" };
   const roleB = heldB.find((role) => role !== approval.openerRole);
   if (!roleB) return { ok: false, error: "dual_approval_required" };
