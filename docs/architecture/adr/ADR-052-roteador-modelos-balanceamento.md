@@ -43,3 +43,13 @@ Medições em 2026-12-11 com `omp usage --json`:
 - A lista de modelos NIM precisa de revisão periódica, por causa das descontinuações.
 - `max_tokens`: o omp 19.4.11 não tem flag por chamada. Ele envia o `maxTokens` do modelo. As lanes NIM escolhidas (`lightning`, 262144, e `vl`, 8192) responderam sem 402 no endpoint direto. Se um modelo estourar crédito, a lane entra em cooldown e o roteador segue.
 - Numeração: o ADR-051 já está reservado pelo PR #515. Este ADR usa o 052.
+
+## Alteração 2026-12-11: ordem de escolha e fora do Claude
+
+[DECIDIDO-CEO 2026-12-11, revogável por Julio]. Esta seção altera as decisões 1 a 7 acima:
+
+1. Nuvem, sem `omp`: NVIDIA NIM vai primeiro (API direta com `NVIDIA_API_KEY`); o Codex CLI fica como segunda opção.
+2. Mac, com `omp`: a lane primária do papel vai na frente quando elegível. Primária é `gpt-6.2-sol` para `critical`, `gpt-6.1-terra` para `leader` e `gpt-6-luna` para `worker`. Entre as demais, vale a de menor consumo.
+3. `claude` sai da cadeia de todos os papéis. Sem lane elegível, o roteador sai com 75 e o subagente Claude entra como fallback, fora do roteador.
+
+Os testes de regressão ficam em `scripts/ai/route-test.sh`, que roda sem chamar modelo (`ROUTE_PLAN_ONLY=1`).

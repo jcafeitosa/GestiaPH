@@ -12,7 +12,9 @@
 #   3. Descarta lanes cujo provedor passou de ROUTE_SAFETY (padrão 0.70) em alguma janela,
 #      está bloqueado, em cooldown, ou sem medição utilizável (Claude e Codex).
 #      NVIDIA NIM não aparece em `omp usage`: a estimativa vem da contagem local de tentativas.
-#   4. Entre as elegíveis, vence a de menor consumo. Em empate, vale a ordem da cadeia.
+#   4. A lane primária do papel (primeira da cadeia) vai na frente quando elegível. As demais
+#      seguem pela de menor consumo; em empate, vale a ordem da cadeia. Sem omp (nuvem), NIM primeiro.
+#      Claude não está na cadeia: sem lane elegível sai com 75 e o subagente Claude é o fallback.
 #   5. Se a chamada falhar, a lane entra em cooldown (ROUTE_COOLDOWN_S) e o roteador
 #      recalcula a elegibilidade com um consumo novo antes de tentar a próxima.
 #
@@ -36,17 +38,34 @@ state="${ROUTE_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/gestiaph/route}"
 mkdir -p "$state"
 chmod 700 "$state"
 
-# Cadeia de lanes por papel, em ordem de preferência.
+# Cadeia de lanes por papel. A primeira é a lane primária: entra na frente quando elegível.
+# Claude não faz parte da cadeia: sem lane elegível o roteador sai com 75 e o Claude
+# entra como fallback fora do roteador.
 case "$role" in
-  critical) chain="codex-sol cli-sol claude codex-terra nim-lightning" ;;
-  leader)   chain="codex-terra cli-terra claude codex-sol nim-vl" ;;
-  worker)   chain="codex-luna cli-luna nim-lightning claude codex-luna5" ;;
-  review)   chain="codex-luna5 claude cli-luna nim-vl" ;;
+  critical|leader|worker|review) ;;
   *)
     echo "papel desconhecido: $role (use critical, leader, worker ou review)" >&2
     exit 2
     ;;
 esac
+if command -v omp >/dev/null 2>&1; then
+  # Mac: openai-codex via omp é o primário (gpt-6.2-sol para crítico, gpt-6-luna para worker).
+  case "$role" in
+    critical) chain="codex-sol cli-sol codex-terra nim-lightning" ;;
+    leader)   chain="codex-terra cli-terra codex-sol nim-vl" ;;
+    worker)   chain="codex-luna cli-luna nim-lightning codex-luna5" ;;
+    review)   chain="codex-luna5 cli-luna nim-vl" ;;
+  esac
+else
+  # Nuvem, sem omp: NVIDIA NIM primeiro (API direta); CLI do Codex como segunda opção.
+  case "$role" in
+    critical) chain="nim-lightning cli-sol" ;;
+    leader)   chain="nim-vl cli-terra" ;;
+    worker)   chain="nim-lightning cli-luna" ;;
+    review)   chain="nim-vl cli-luna" ;;
+  esac
+fi
+primary="${chain%% *}"
 
 if [[ "$input" == "-" ]]; then
   prompt="$(cat)"
@@ -68,10 +87,10 @@ usage_json="$tmp/usage.json"
 # Seleção da próxima lane: lê o consumo atual e devolve as elegíveis, da menor para a maior carga.
 select_lanes() {
   omp usage --json > "$usage_json" 2>/dev/null || echo '{"reports":[]}' > "$usage_json"
-  python3 - "$usage_json" "$1" "$safety" "$state/cooldown.json" "$state/usage.jsonl" "$nim_budget" <<'PY'
+  python3 - "$usage_json" "$1" "$safety" "$state/cooldown.json" "$state/usage.jsonl" "$nim_budget" "$primary" <<'PY'
 import datetime, json, os, shutil, sys, time
 
-usage_path, remaining_s, safety_s, cool_path, ledger_path, budget_s = sys.argv[1:7]
+usage_path, remaining_s, safety_s, cool_path, ledger_path, budget_s, primary = sys.argv[1:8]
 remaining = remaining_s.split()
 safety = float(safety_s)
 nim_budget = float(budget_s)
@@ -156,10 +175,11 @@ for idx, lane in enumerate(remaining):
             continue  # sem medição utilizável: não é capacidade disponível
     if u >= safety:
         continue
-    eligible.append((u, idx, lane))
+    # Primária da cadeia primeiro; entre as demais, a de menor consumo; em empate, a ordem da cadeia.
+    eligible.append((0 if lane == primary else 1, u, idx, lane))
 
 eligible.sort()
-print(" ".join(lane for (_, _, lane) in eligible))
+print(" ".join(lane for (_, _, _, lane) in eligible))
 PY
 }
 
@@ -261,7 +281,6 @@ run_lane() {
     codex-luna5)   run_omp openai-codex/gpt-5.6-luna "$out" ;;
     nim-lightning) run_nim nvidia/nvidia/nemotron-3.5-lightning-30b-a3b nvidia/nemotron-3.5-lightning-30b-a3b "$out" ;;
     nim-vl)        run_nim nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b nvidia/nemotron-3.5-super-vl-120b-a12b "$out" ;;
-    claude)        claude -p < "$prompt_file" > "$out" 2> "$out.err" ;;
     *) echo "lane desconhecida: $lane" >&2; return 2 ;;
   esac
 }
@@ -281,6 +300,12 @@ while :; do
   done
   plan="$(select_lanes "$remaining")"
   if [[ -z "$first_plan" ]]; then first_plan="$plan"; fi
+  if [[ "${ROUTE_PLAN_ONLY:-0}" == "1" ]]; then
+    # Só para testes: mostra a ordem escolhida e sai, sem chamar nenhum modelo.
+    if [[ -z "$plan" ]]; then exit 75; fi
+    echo "$plan"
+    exit 0
+  fi
   if [[ -z "$plan" ]]; then
     break
   fi
