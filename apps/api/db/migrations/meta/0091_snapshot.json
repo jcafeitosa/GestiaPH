@@ -1,5 +1,9 @@
 {
+<<<<<<< HEAD
   "id": "24f9de4f-4b36-4d4b-a729-72034e653b39",
+=======
+  "id": "354881e5-fd80-4460-8103-43ff9410003f",
+>>>>>>> origin/main
   "prevId": "05cd1444-fb95-4ee0-85fb-c0440e78e569",
   "version": "7",
   "dialect": "postgresql",
@@ -71,15 +75,22 @@
             }
           ],
           "isUnique": false,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "concurrently": false
+=======
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         }
       },
       "foreignKeys": {
         "access_audit_log_coproperty_id_coproperties_id_fk": {
           "name": "access_audit_log_coproperty_id_coproperties_id_fk",
           "tableFrom": "access_audit_log",
+<<<<<<< HEAD
           "columnsFrom": [
             "coproperty_id"
           ],
@@ -89,6 +100,17 @@
           ],
           "onUpdate": "no action",
           "onDelete": "restrict"
+=======
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
@@ -264,29 +286,49 @@
         "approval_vote_approval_fk": {
           "name": "approval_vote_approval_fk",
           "tableFrom": "approval_vote",
+<<<<<<< HEAD
+=======
+          "tableTo": "approval",
+>>>>>>> origin/main
           "columnsFrom": [
             "coproperty_id",
             "approval_id"
           ],
+<<<<<<< HEAD
           "tableTo": "approval",
+=======
+>>>>>>> origin/main
           "columnsTo": [
             "coproperty_id",
             "id"
           ],
+<<<<<<< HEAD
           "onUpdate": "no action",
           "onDelete": "restrict"
+=======
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "approval_vote_approval_voter_unique": {
           "name": "approval_vote_approval_voter_unique",
+<<<<<<< HEAD
+=======
+          "nullsNotDistinct": false,
+>>>>>>> origin/main
           "columns": [
             "coproperty_id",
             "approval_id",
             "voter_user_id"
+<<<<<<< HEAD
           ],
           "nullsNotDistinct": false
+=======
+          ]
+>>>>>>> origin/main
         }
       },
       "policies": {
@@ -390,9 +432,15 @@
             }
           ],
           "isUnique": true,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "concurrently": false
+=======
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         },
         "camera_coproperty_idx": {
           "name": "camera_coproperty_idx",
@@ -405,15 +453,22 @@
             }
           ],
           "isUnique": false,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "concurrently": false
+=======
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         }
       },
       "foreignKeys": {
         "camera_coproperty_id_coproperties_id_fk": {
           "name": "camera_coproperty_id_coproperties_id_fk",
           "tableFrom": "camera",
+<<<<<<< HEAD
           "columnsFrom": [
             "coproperty_id"
           ],
@@ -423,10 +478,22 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         },
         "camera_device_id_edge_device_id_fk": {
           "name": "camera_device_id_edge_device_id_fk",
           "tableFrom": "camera",
+<<<<<<< HEAD
           "columnsFrom": [
             "device_id"
           ],
@@ -436,32 +503,63 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "edge_device",
+          "columnsFrom": [
+            "device_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         },
         "camera_device_same_coproperty_fk": {
           "name": "camera_device_same_coproperty_fk",
           "tableFrom": "camera",
+<<<<<<< HEAD
+=======
+          "tableTo": "edge_device",
+>>>>>>> origin/main
           "columnsFrom": [
             "device_id",
             "coproperty_id"
           ],
+<<<<<<< HEAD
           "tableTo": "edge_device",
+=======
+>>>>>>> origin/main
           "columnsTo": [
             "id",
             "coproperty_id"
           ],
+<<<<<<< HEAD
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "camera_id_coproperty_uq": {
           "name": "camera_id_coproperty_uq",
+<<<<<<< HEAD
           "columns": [
             "id",
             "coproperty_id"
           ],
           "nullsNotDistinct": false
+=======
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "coproperty_id"
+          ]
+>>>>>>> origin/main
         }
       },
       "policies": {
@@ -525,41 +623,71 @@
             }
           ],
           "isUnique": false,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "concurrently": false
+=======
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         }
       },
       "foreignKeys": {
         "coefficient_value_version_fk": {
           "name": "coefficient_value_version_fk",
           "tableFrom": "coefficient_value",
+<<<<<<< HEAD
+=======
+          "tableTo": "coefficient_version",
+>>>>>>> origin/main
           "columnsFrom": [
             "version_id",
             "coproperty_id"
           ],
+<<<<<<< HEAD
           "tableTo": "coefficient_version",
+=======
+>>>>>>> origin/main
           "columnsTo": [
             "id",
             "coproperty_id"
           ],
+<<<<<<< HEAD
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         },
         "coefficient_value_unit_fk": {
           "name": "coefficient_value_unit_fk",
           "tableFrom": "coefficient_value",
+<<<<<<< HEAD
+=======
+          "tableTo": "unit",
+>>>>>>> origin/main
           "columnsFrom": [
             "unit_id",
             "coproperty_id"
           ],
+<<<<<<< HEAD
           "tableTo": "unit",
+=======
+>>>>>>> origin/main
           "columnsTo": [
             "id",
             "coproperty_id"
           ],
+<<<<<<< HEAD
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {
@@ -646,6 +774,7 @@
         "coefficient_version_coproperty_id_coproperties_id_fk": {
           "name": "coefficient_version_coproperty_id_coproperties_id_fk",
           "tableFrom": "coefficient_version",
+<<<<<<< HEAD
           "columnsFrom": [
             "coproperty_id"
           ],
@@ -655,12 +784,24 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "coefficient_version_coproperty_version_unique": {
           "name": "coefficient_version_coproperty_version_unique",
+<<<<<<< HEAD
           "columns": [
             "coproperty_id",
             "version"
@@ -674,6 +815,21 @@
             "coproperty_id"
           ],
           "nullsNotDistinct": false
+=======
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "version"
+          ]
+        },
+        "coefficient_version_id_coproperty_unique": {
+          "name": "coefficient_version_id_coproperty_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "coproperty_id"
+          ]
+>>>>>>> origin/main
         }
       },
       "policies": {
@@ -812,15 +968,22 @@
             }
           ],
           "isUnique": false,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "concurrently": false
+=======
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         }
       },
       "foreignKeys": {
         "coproperties_management_company_id_management_companies_id_fk": {
           "name": "coproperties_management_company_id_management_companies_id_fk",
           "tableFrom": "coproperties",
+<<<<<<< HEAD
           "columnsFrom": [
             "management_company_id"
           ],
@@ -830,6 +993,17 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "management_companies",
+          "columnsFrom": [
+            "management_company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
@@ -919,16 +1093,24 @@
             }
           ],
           "isUnique": true,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "where": "\"coproperty_management\".\"ended_at\" is null",
           "concurrently": false
+=======
+          "where": "\"coproperty_management\".\"ended_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         }
       },
       "foreignKeys": {
         "coproperty_management_management_company_id_management_companies_id_fk": {
           "name": "coproperty_management_management_company_id_management_companies_id_fk",
           "tableFrom": "coproperty_management",
+<<<<<<< HEAD
           "columnsFrom": [
             "management_company_id"
           ],
@@ -938,10 +1120,22 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "management_companies",
+          "columnsFrom": [
+            "management_company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         },
         "coproperty_management_coproperty_id_coproperties_id_fk": {
           "name": "coproperty_management_coproperty_id_coproperties_id_fk",
           "tableFrom": "coproperty_management",
+<<<<<<< HEAD
           "columnsFrom": [
             "coproperty_id"
           ],
@@ -951,6 +1145,17 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
@@ -1077,9 +1282,15 @@
             }
           ],
           "isUnique": true,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "concurrently": false
+=======
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         },
         "edge_device_cert_fingerprint_uq": {
           "name": "edge_device_cert_fingerprint_uq",
@@ -1092,15 +1303,22 @@
             }
           ],
           "isUnique": true,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "concurrently": false
+=======
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         }
       },
       "foreignKeys": {
         "edge_device_coproperty_id_coproperties_id_fk": {
           "name": "edge_device_coproperty_id_coproperties_id_fk",
           "tableFrom": "edge_device",
+<<<<<<< HEAD
           "columnsFrom": [
             "coproperty_id"
           ],
@@ -1110,17 +1328,36 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "edge_device_id_coproperty_uq": {
           "name": "edge_device_id_coproperty_uq",
+<<<<<<< HEAD
           "columns": [
             "id",
             "coproperty_id"
           ],
           "nullsNotDistinct": false
+=======
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "coproperty_id"
+          ]
+>>>>>>> origin/main
         }
       },
       "policies": {
@@ -1240,9 +1477,15 @@
             }
           ],
           "isUnique": true,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "concurrently": false
+=======
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         },
         "edge_event_coproperty_occurred_idx": {
           "name": "edge_event_coproperty_occurred_idx",
@@ -1261,15 +1504,22 @@
             }
           ],
           "isUnique": false,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "concurrently": false
+=======
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         }
       },
       "foreignKeys": {
         "edge_event_coproperty_id_coproperties_id_fk": {
           "name": "edge_event_coproperty_id_coproperties_id_fk",
           "tableFrom": "edge_event",
+<<<<<<< HEAD
           "columnsFrom": [
             "coproperty_id"
           ],
@@ -1279,10 +1529,22 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         },
         "edge_event_device_id_edge_device_id_fk": {
           "name": "edge_event_device_id_edge_device_id_fk",
           "tableFrom": "edge_event",
+<<<<<<< HEAD
           "columnsFrom": [
             "device_id"
           ],
@@ -1292,10 +1554,22 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "edge_device",
+          "columnsFrom": [
+            "device_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         },
         "edge_event_camera_id_camera_id_fk": {
           "name": "edge_event_camera_id_camera_id_fk",
           "tableFrom": "edge_event",
+<<<<<<< HEAD
           "columnsFrom": [
             "camera_id"
           ],
@@ -1305,36 +1579,71 @@
           ],
           "onUpdate": "no action",
           "onDelete": "set null"
+=======
+          "tableTo": "camera",
+          "columnsFrom": [
+            "camera_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         },
         "edge_event_device_same_coproperty_fk": {
           "name": "edge_event_device_same_coproperty_fk",
           "tableFrom": "edge_event",
+<<<<<<< HEAD
+=======
+          "tableTo": "edge_device",
+>>>>>>> origin/main
           "columnsFrom": [
             "device_id",
             "coproperty_id"
           ],
+<<<<<<< HEAD
           "tableTo": "edge_device",
+=======
+>>>>>>> origin/main
           "columnsTo": [
             "id",
             "coproperty_id"
           ],
+<<<<<<< HEAD
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         },
         "edge_event_camera_same_coproperty_fk": {
           "name": "edge_event_camera_same_coproperty_fk",
           "tableFrom": "edge_event",
+<<<<<<< HEAD
+=======
+          "tableTo": "camera",
+>>>>>>> origin/main
           "columnsFrom": [
             "camera_id",
             "coproperty_id"
           ],
+<<<<<<< HEAD
           "tableTo": "camera",
+=======
+>>>>>>> origin/main
           "columnsTo": [
             "id",
             "coproperty_id"
           ],
+<<<<<<< HEAD
           "onUpdate": "no action",
           "onDelete": "no action"
+=======
+          "onDelete": "no action",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
@@ -1373,6 +1682,7 @@
           "primaryKey": true,
           "notNull": true,
           "identity": {
+<<<<<<< HEAD
             "name": "event_store_seq_seq",
             "increment": "1",
             "minValue": "1",
@@ -1382,6 +1692,17 @@
             "cycle": false,
             "schema": "public",
             "type": "always"
+=======
+            "type": "always",
+            "name": "event_store_seq_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+>>>>>>> origin/main
           }
         },
         "event_id": {
@@ -1471,16 +1792,24 @@
             }
           ],
           "isUnique": false,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "where": "\"event_store\".\"published_at\" IS NULL",
           "concurrently": false
+=======
+          "where": "\"event_store\".\"published_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         }
       },
       "foreignKeys": {
         "event_store_coproperty_id_coproperties_id_fk": {
           "name": "event_store_coproperty_id_coproperties_id_fk",
           "tableFrom": "event_store",
+<<<<<<< HEAD
           "columnsFrom": [
             "coproperty_id"
           ],
@@ -1490,12 +1819,24 @@
           ],
           "onUpdate": "no action",
           "onDelete": "restrict"
+=======
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "event_store_event_id_unique": {
           "name": "event_store_event_id_unique",
+<<<<<<< HEAD
           "columns": [
             "event_id"
           ],
@@ -1503,12 +1844,26 @@
         },
         "event_store_stream_version_unique": {
           "name": "event_store_stream_version_unique",
+=======
+          "nullsNotDistinct": false,
+          "columns": [
+            "event_id"
+          ]
+        },
+        "event_store_stream_version_unique": {
+          "name": "event_store_stream_version_unique",
+          "nullsNotDistinct": false,
+>>>>>>> origin/main
           "columns": [
             "coproperty_id",
             "stream_id",
             "stream_version"
+<<<<<<< HEAD
           ],
           "nullsNotDistinct": false
+=======
+          ]
+>>>>>>> origin/main
         }
       },
       "policies": {
@@ -1734,16 +2089,24 @@
             }
           ],
           "isUnique": true,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "where": "\"membership_invitation\".\"status\" = 'pending'",
           "concurrently": false
+=======
+          "where": "\"membership_invitation\".\"status\" = 'pending'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         }
       },
       "foreignKeys": {
         "membership_invitation_coproperty_id_coproperties_id_fk": {
           "name": "membership_invitation_coproperty_id_coproperties_id_fk",
           "tableFrom": "membership_invitation",
+<<<<<<< HEAD
           "columnsFrom": [
             "coproperty_id"
           ],
@@ -1753,10 +2116,22 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         },
         "membership_invitation_management_company_id_management_companies_id_fk": {
           "name": "membership_invitation_management_company_id_management_companies_id_fk",
           "tableFrom": "membership_invitation",
+<<<<<<< HEAD
           "columnsFrom": [
             "management_company_id"
           ],
@@ -1766,16 +2141,34 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "management_companies",
+          "columnsFrom": [
+            "management_company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "membership_invitation_token_hash_unique": {
           "name": "membership_invitation_token_hash_unique",
+<<<<<<< HEAD
           "columns": [
             "token_hash"
           ],
           "nullsNotDistinct": false
+=======
+          "nullsNotDistinct": false,
+          "columns": [
+            "token_hash"
+          ]
+>>>>>>> origin/main
         }
       },
       "policies": {
@@ -1851,15 +2244,22 @@
             }
           ],
           "isUnique": false,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "concurrently": false
+=======
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         }
       },
       "foreignKeys": {
         "memberships_user_id_user_id_fk": {
           "name": "memberships_user_id_user_id_fk",
           "tableFrom": "memberships",
+<<<<<<< HEAD
           "columnsFrom": [
             "user_id"
           ],
@@ -1869,10 +2269,22 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         },
         "memberships_coproperty_id_coproperties_id_fk": {
           "name": "memberships_coproperty_id_coproperties_id_fk",
           "tableFrom": "memberships",
+<<<<<<< HEAD
           "columnsFrom": [
             "coproperty_id"
           ],
@@ -1882,10 +2294,22 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         },
         "memberships_management_company_id_management_companies_id_fk": {
           "name": "memberships_management_company_id_management_companies_id_fk",
           "tableFrom": "memberships",
+<<<<<<< HEAD
           "columnsFrom": [
             "management_company_id"
           ],
@@ -1895,6 +2319,17 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "management_companies",
+          "columnsFrom": [
+            "management_company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {
@@ -2070,6 +2505,7 @@
         "oncall_contact_coproperty_id_coproperties_id_fk": {
           "name": "oncall_contact_coproperty_id_coproperties_id_fk",
           "tableFrom": "oncall_contact",
+<<<<<<< HEAD
           "columnsFrom": [
             "coproperty_id"
           ],
@@ -2079,17 +2515,36 @@
           ],
           "onUpdate": "no action",
           "onDelete": "restrict"
+=======
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "oncall_contact_order_unique": {
           "name": "oncall_contact_order_unique",
+<<<<<<< HEAD
           "columns": [
             "coproperty_id",
             "escalation_order"
           ],
           "nullsNotDistinct": false
+=======
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "escalation_order"
+          ]
+>>>>>>> origin/main
         }
       },
       "policies": {
@@ -2197,15 +2652,22 @@
             }
           ],
           "isUnique": false,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "concurrently": false
+=======
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         }
       },
       "foreignKeys": {
         "oncall_contact_audit_coproperty_id_coproperties_id_fk": {
           "name": "oncall_contact_audit_coproperty_id_coproperties_id_fk",
           "tableFrom": "oncall_contact_audit",
+<<<<<<< HEAD
           "columnsFrom": [
             "coproperty_id"
           ],
@@ -2215,6 +2677,17 @@
           ],
           "onUpdate": "no action",
           "onDelete": "restrict"
+=======
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
@@ -2380,15 +2853,22 @@
             }
           ],
           "isUnique": false,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "concurrently": false
+=======
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         }
       },
       "foreignKeys": {
         "person_coproperty_id_coproperties_id_fk": {
           "name": "person_coproperty_id_coproperties_id_fk",
           "tableFrom": "person",
+<<<<<<< HEAD
           "columnsFrom": [
             "coproperty_id"
           ],
@@ -2398,10 +2878,22 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         },
         "person_user_id_user_id_fk": {
           "name": "person_user_id_user_id_fk",
           "tableFrom": "person",
+<<<<<<< HEAD
           "columnsFrom": [
             "user_id"
           ],
@@ -2411,16 +2903,32 @@
           ],
           "onUpdate": "no action",
           "onDelete": "set null"
+=======
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "person_coproperty_document_unique": {
           "name": "person_coproperty_document_unique",
+<<<<<<< HEAD
+=======
+          "nullsNotDistinct": false,
+>>>>>>> origin/main
           "columns": [
             "coproperty_id",
             "document_type",
             "document_number"
+<<<<<<< HEAD
           ],
           "nullsNotDistinct": false
         },
@@ -2439,6 +2947,25 @@
             "user_id"
           ],
           "nullsNotDistinct": false
+=======
+          ]
+        },
+        "person_id_coproperty_unique": {
+          "name": "person_id_coproperty_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "coproperty_id"
+          ]
+        },
+        "person_coproperty_user_unique": {
+          "name": "person_coproperty_user_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "user_id"
+          ]
+>>>>>>> origin/main
         }
       },
       "policies": {
@@ -2485,6 +3012,7 @@
         "platform_role_grant_user_id_user_id_fk": {
           "name": "platform_role_grant_user_id_user_id_fk",
           "tableFrom": "platform_role_grant",
+<<<<<<< HEAD
           "columnsFrom": [
             "user_id"
           ],
@@ -2494,6 +3022,17 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {
@@ -2594,11 +3133,19 @@
       "uniqueConstraints": {
         "pqrs_coproperty_radicado_unique": {
           "name": "pqrs_coproperty_radicado_unique",
+<<<<<<< HEAD
           "columns": [
             "coproperty_id",
             "radicado_number"
           ],
           "nullsNotDistinct": false
+=======
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "radicado_number"
+          ]
+>>>>>>> origin/main
         }
       },
       "policies": {
@@ -2683,6 +3230,7 @@
         "push_subscription_coproperty_id_coproperties_id_fk": {
           "name": "push_subscription_coproperty_id_coproperties_id_fk",
           "tableFrom": "push_subscription",
+<<<<<<< HEAD
           "columnsFrom": [
             "coproperty_id"
           ],
@@ -2692,10 +3240,22 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         },
         "push_subscription_user_id_user_id_fk": {
           "name": "push_subscription_user_id_user_id_fk",
           "tableFrom": "push_subscription",
+<<<<<<< HEAD
           "columnsFrom": [
             "user_id"
           ],
@@ -2705,17 +3265,36 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "push_subscription_user_endpoint_unique": {
           "name": "push_subscription_user_endpoint_unique",
+<<<<<<< HEAD
           "columns": [
             "user_id",
             "endpoint"
           ],
           "nullsNotDistinct": false
+=======
+          "nullsNotDistinct": false,
+          "columns": [
+            "user_id",
+            "endpoint"
+          ]
+>>>>>>> origin/main
         }
       },
       "policies": {
@@ -2781,6 +3360,7 @@
         "recording_consent_coproperty_id_coproperties_id_fk": {
           "name": "recording_consent_coproperty_id_coproperties_id_fk",
           "tableFrom": "recording_consent",
+<<<<<<< HEAD
           "columnsFrom": [
             "coproperty_id"
           ],
@@ -2790,10 +3370,22 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         },
         "recording_consent_user_id_user_id_fk": {
           "name": "recording_consent_user_id_user_id_fk",
           "tableFrom": "recording_consent",
+<<<<<<< HEAD
           "columnsFrom": [
             "user_id"
           ],
@@ -2803,18 +3395,37 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "recording_consent_room_user_unique": {
           "name": "recording_consent_room_user_unique",
+<<<<<<< HEAD
+=======
+          "nullsNotDistinct": false,
+>>>>>>> origin/main
           "columns": [
             "coproperty_id",
             "room",
             "user_id"
+<<<<<<< HEAD
           ],
           "nullsNotDistinct": false
+=======
+          ]
+>>>>>>> origin/main
         }
       },
       "policies": {
@@ -2916,41 +3527,71 @@
             }
           ],
           "isUnique": false,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "concurrently": false
+=======
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         }
       },
       "foreignKeys": {
         "reservation_area_fk": {
           "name": "reservation_area_fk",
           "tableFrom": "reservation",
+<<<<<<< HEAD
+=======
+          "tableTo": "common_area",
+>>>>>>> origin/main
           "columnsFrom": [
             "coproperty_id",
             "area_id"
           ],
+<<<<<<< HEAD
           "tableTo": "common_area",
+=======
+>>>>>>> origin/main
           "columnsTo": [
             "coproperty_id",
             "id"
           ],
+<<<<<<< HEAD
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         },
         "reservation_unit_fk": {
           "name": "reservation_unit_fk",
           "tableFrom": "reservation",
+<<<<<<< HEAD
+=======
+          "tableTo": "unit",
+>>>>>>> origin/main
           "columnsFrom": [
             "unit_id",
             "coproperty_id"
           ],
+<<<<<<< HEAD
           "tableTo": "unit",
+=======
+>>>>>>> origin/main
           "columnsTo": [
             "id",
             "coproperty_id"
           ],
+<<<<<<< HEAD
           "onUpdate": "no action",
           "onDelete": "no action"
+=======
+          "onDelete": "no action",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {
@@ -3131,15 +3772,22 @@
             }
           ],
           "isUnique": false,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "concurrently": false
+=======
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         }
       },
       "foreignKeys": {
         "security_alert_coproperty_id_coproperties_id_fk": {
           "name": "security_alert_coproperty_id_coproperties_id_fk",
           "tableFrom": "security_alert",
+<<<<<<< HEAD
           "columnsFrom": [
             "coproperty_id"
           ],
@@ -3149,10 +3797,22 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         },
         "security_alert_raised_by_user_id_user_id_fk": {
           "name": "security_alert_raised_by_user_id_user_id_fk",
           "tableFrom": "security_alert",
+<<<<<<< HEAD
           "columnsFrom": [
             "raised_by_user_id"
           ],
@@ -3162,6 +3822,17 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "user",
+          "columnsFrom": [
+            "raised_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
@@ -3351,8 +4022,13 @@
             },
             {
               "expression": "coalesce(\"parent_id\", '00000000-0000-0000-0000-000000000000'::uuid)",
+<<<<<<< HEAD
               "isExpression": true,
               "asc": true,
+=======
+              "asc": true,
+              "isExpression": true,
+>>>>>>> origin/main
               "nulls": "last"
             },
             {
@@ -3363,15 +4039,22 @@
             }
           ],
           "isUnique": true,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "concurrently": false
+=======
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         }
       },
       "foreignKeys": {
         "space_node_coproperty_id_coproperties_id_fk": {
           "name": "space_node_coproperty_id_coproperties_id_fk",
           "tableFrom": "space_node",
+<<<<<<< HEAD
           "columnsFrom": [
             "coproperty_id"
           ],
@@ -3381,32 +4064,63 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         },
         "space_node_parent_coproperty_fk": {
           "name": "space_node_parent_coproperty_fk",
           "tableFrom": "space_node",
+<<<<<<< HEAD
+=======
+          "tableTo": "space_node",
+>>>>>>> origin/main
           "columnsFrom": [
             "coproperty_id",
             "parent_id"
           ],
+<<<<<<< HEAD
           "tableTo": "space_node",
+=======
+>>>>>>> origin/main
           "columnsTo": [
             "coproperty_id",
             "id"
           ],
+<<<<<<< HEAD
           "onUpdate": "no action",
           "onDelete": "restrict"
+=======
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "space_node_id_coproperty_unique": {
           "name": "space_node_id_coproperty_unique",
+<<<<<<< HEAD
           "columns": [
             "id",
             "coproperty_id"
           ],
           "nullsNotDistinct": false
+=======
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "coproperty_id"
+          ]
+>>>>>>> origin/main
         }
       },
       "policies": {
@@ -3555,10 +4269,17 @@
             }
           ],
           "isUnique": true,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "where": "\"unit_membership\".\"role\" = 'copropietario' and \"unit_membership\".\"valid_to\" is null",
           "concurrently": false
+=======
+          "where": "\"unit_membership\".\"role\" = 'copropietario' and \"unit_membership\".\"valid_to\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         },
         "unit_membership_coproperty_unit_idx": {
           "name": "unit_membership_coproperty_unit_idx",
@@ -3577,41 +4298,71 @@
             }
           ],
           "isUnique": false,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "concurrently": false
+=======
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         }
       },
       "foreignKeys": {
         "unit_membership_unit_fk": {
           "name": "unit_membership_unit_fk",
           "tableFrom": "unit_membership",
+<<<<<<< HEAD
+=======
+          "tableTo": "unit",
+>>>>>>> origin/main
           "columnsFrom": [
             "unit_id",
             "coproperty_id"
           ],
+<<<<<<< HEAD
           "tableTo": "unit",
+=======
+>>>>>>> origin/main
           "columnsTo": [
             "id",
             "coproperty_id"
           ],
+<<<<<<< HEAD
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         },
         "unit_membership_person_fk": {
           "name": "unit_membership_person_fk",
           "tableFrom": "unit_membership",
+<<<<<<< HEAD
+=======
+          "tableTo": "person",
+>>>>>>> origin/main
           "columnsFrom": [
             "person_id",
             "coproperty_id"
           ],
+<<<<<<< HEAD
           "tableTo": "person",
+=======
+>>>>>>> origin/main
           "columnsTo": [
             "id",
             "coproperty_id"
           ],
+<<<<<<< HEAD
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
@@ -3715,6 +4466,7 @@
         "unit_coproperty_id_coproperties_id_fk": {
           "name": "unit_coproperty_id_coproperties_id_fk",
           "tableFrom": "unit",
+<<<<<<< HEAD
           "columnsFrom": [
             "coproperty_id"
           ],
@@ -3724,10 +4476,22 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         },
         "unit_kind_fk": {
           "name": "unit_kind_fk",
           "tableFrom": "unit",
+<<<<<<< HEAD
           "columnsFrom": [
             "kind_code"
           ],
@@ -3737,27 +4501,51 @@
           ],
           "onUpdate": "no action",
           "onDelete": "no action"
+=======
+          "tableTo": "unit_kind",
+          "columnsFrom": [
+            "kind_code"
+          ],
+          "columnsTo": [
+            "code"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         },
         "unit_node_coproperty_fk": {
           "name": "unit_node_coproperty_fk",
           "tableFrom": "unit",
+<<<<<<< HEAD
+=======
+          "tableTo": "space_node",
+>>>>>>> origin/main
           "columnsFrom": [
             "coproperty_id",
             "node_id"
           ],
+<<<<<<< HEAD
           "tableTo": "space_node",
+=======
+>>>>>>> origin/main
           "columnsTo": [
             "coproperty_id",
             "id"
           ],
+<<<<<<< HEAD
           "onUpdate": "no action",
           "onDelete": "no action"
+=======
+          "onDelete": "no action",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "unit_coproperty_code_unique": {
           "name": "unit_coproperty_code_unique",
+<<<<<<< HEAD
           "columns": [
             "coproperty_id",
             "unit_code"
@@ -3771,6 +4559,21 @@
             "coproperty_id"
           ],
           "nullsNotDistinct": false
+=======
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "unit_code"
+          ]
+        },
+        "unit_id_coproperty_unique": {
+          "name": "unit_id_coproperty_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "coproperty_id"
+          ]
+>>>>>>> origin/main
         }
       },
       "policies": {
@@ -3891,6 +4694,7 @@
         "walkie_channel_coproperty_id_coproperties_id_fk": {
           "name": "walkie_channel_coproperty_id_coproperties_id_fk",
           "tableFrom": "walkie_channel",
+<<<<<<< HEAD
           "columnsFrom": [
             "coproperty_id"
           ],
@@ -3900,17 +4704,36 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "walkie_channel_slug_unique": {
           "name": "walkie_channel_slug_unique",
+<<<<<<< HEAD
           "columns": [
             "coproperty_id",
             "slug"
           ],
           "nullsNotDistinct": false
+=======
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "slug"
+          ]
+>>>>>>> origin/main
         }
       },
       "policies": {
@@ -4002,6 +4825,7 @@
         "wifi_credential_coproperty_id_coproperties_id_fk": {
           "name": "wifi_credential_coproperty_id_coproperties_id_fk",
           "tableFrom": "wifi_credential",
+<<<<<<< HEAD
           "columnsFrom": [
             "coproperty_id"
           ],
@@ -4011,10 +4835,22 @@
           ],
           "onUpdate": "no action",
           "onDelete": "restrict"
+=======
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         },
         "wifi_credential_user_id_user_id_fk": {
           "name": "wifi_credential_user_id_user_id_fk",
           "tableFrom": "wifi_credential",
+<<<<<<< HEAD
           "columnsFrom": [
             "user_id"
           ],
@@ -4024,17 +4860,36 @@
           ],
           "onUpdate": "no action",
           "onDelete": "restrict"
+=======
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "wifi_credential_username_unique": {
           "name": "wifi_credential_username_unique",
+<<<<<<< HEAD
           "columns": [
             "coproperty_id",
             "username"
           ],
           "nullsNotDistinct": false
+=======
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "username"
+          ]
+>>>>>>> origin/main
         }
       },
       "policies": {
@@ -4146,6 +5001,7 @@
         "wifi_nas_device_coproperty_id_coproperties_id_fk": {
           "name": "wifi_nas_device_coproperty_id_coproperties_id_fk",
           "tableFrom": "wifi_nas_device",
+<<<<<<< HEAD
           "columnsFrom": [
             "coproperty_id"
           ],
@@ -4155,17 +5011,36 @@
           ],
           "onUpdate": "no action",
           "onDelete": "restrict"
+=======
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "wifi_nas_device_identifier_unique": {
           "name": "wifi_nas_device_identifier_unique",
+<<<<<<< HEAD
           "columns": [
             "coproperty_id",
             "nas_identifier"
           ],
           "nullsNotDistinct": false
+=======
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "nas_identifier"
+          ]
+>>>>>>> origin/main
         }
       },
       "policies": {
@@ -4257,9 +5132,15 @@
             }
           ],
           "isUnique": false,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "concurrently": false
+=======
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         }
       },
       "foreignKeys": {},
@@ -4267,10 +5148,17 @@
       "uniqueConstraints": {
         "wompi_webhook_events_checksum_unique": {
           "name": "wompi_webhook_events_checksum_unique",
+<<<<<<< HEAD
           "columns": [
             "checksum"
           ],
           "nullsNotDistinct": false
+=======
+          "nullsNotDistinct": false,
+          "columns": [
+            "checksum"
+          ]
+>>>>>>> origin/main
         }
       },
       "policies": {},
@@ -4471,15 +5359,22 @@
             }
           ],
           "isUnique": false,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "concurrently": false
+=======
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         }
       },
       "foreignKeys": {
         "account_user_id_user_id_fk": {
           "name": "account_user_id_user_id_fk",
           "tableFrom": "account",
+<<<<<<< HEAD
           "columnsFrom": [
             "user_id"
           ],
@@ -4489,6 +5384,17 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
@@ -4538,9 +5444,15 @@
             }
           ],
           "isUnique": false,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "concurrently": false
+=======
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         }
       },
       "foreignKeys": {},
@@ -4615,15 +5527,22 @@
             }
           ],
           "isUnique": false,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "concurrently": false
+=======
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         }
       },
       "foreignKeys": {
         "session_user_id_user_id_fk": {
           "name": "session_user_id_user_id_fk",
           "tableFrom": "session",
+<<<<<<< HEAD
           "columnsFrom": [
             "user_id"
           ],
@@ -4633,16 +5552,34 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "session_token_unique": {
           "name": "session_token_unique",
+<<<<<<< HEAD
           "columns": [
             "token"
           ],
           "nullsNotDistinct": false
+=======
+          "nullsNotDistinct": false,
+          "columns": [
+            "token"
+          ]
+>>>>>>> origin/main
         }
       },
       "policies": {},
@@ -4710,9 +5647,15 @@
             }
           ],
           "isUnique": false,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "concurrently": false
+=======
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         },
         "two_factor_userId_idx": {
           "name": "two_factor_userId_idx",
@@ -4725,15 +5668,22 @@
             }
           ],
           "isUnique": false,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "concurrently": false
+=======
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         }
       },
       "foreignKeys": {
         "two_factor_user_id_user_id_fk": {
           "name": "two_factor_user_id_user_id_fk",
           "tableFrom": "two_factor",
+<<<<<<< HEAD
           "columnsFrom": [
             "user_id"
           ],
@@ -4743,6 +5693,17 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+=======
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+>>>>>>> origin/main
         }
       },
       "compositePrimaryKeys": {},
@@ -4812,10 +5773,17 @@
       "uniqueConstraints": {
         "user_email_unique": {
           "name": "user_email_unique",
+<<<<<<< HEAD
           "columns": [
             "email"
           ],
           "nullsNotDistinct": false
+=======
+          "nullsNotDistinct": false,
+          "columns": [
+            "email"
+          ]
+>>>>>>> origin/main
         }
       },
       "policies": {},
@@ -4875,9 +5843,15 @@
             }
           ],
           "isUnique": false,
+<<<<<<< HEAD
           "with": {},
           "method": "btree",
           "concurrently": false
+=======
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+>>>>>>> origin/main
         }
       },
       "foreignKeys": {},
@@ -4890,6 +5864,7 @@
   },
   "enums": {},
   "schemas": {},
+<<<<<<< HEAD
   "views": {},
   "sequences": {
     "public.pqrs_id_seq": {
@@ -4921,13 +5896,53 @@
       "cache": "1",
       "cycle": false,
       "schema": "public"
+=======
+  "sequences": {
+    "public.pqrs_id_seq": {
+      "name": "pqrs_id_seq",
+      "schema": "public",
+      "increment": "1",
+      "startWith": "2",
+      "minValue": "1",
+      "maxValue": "9223372036854775807",
+      "cache": "1",
+      "cycle": false
+    },
+    "public.reservation_id_seq": {
+      "name": "reservation_id_seq",
+      "schema": "public",
+      "increment": "1",
+      "startWith": "2",
+      "minValue": "1",
+      "maxValue": "9223372036854775807",
+      "cache": "1",
+      "cycle": false
+    },
+    "public.security_incident_id_seq": {
+      "name": "security_incident_id_seq",
+      "schema": "public",
+      "increment": "1",
+      "startWith": "2",
+      "minValue": "1",
+      "maxValue": "9223372036854775807",
+      "cache": "1",
+      "cycle": false
+>>>>>>> origin/main
     }
   },
   "roles": {},
   "policies": {},
+<<<<<<< HEAD
+=======
+  "views": {},
+>>>>>>> origin/main
   "_meta": {
     "columns": {},
     "schemas": {},
     "tables": {}
   }
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> origin/main

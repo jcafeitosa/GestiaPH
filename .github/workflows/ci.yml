@@ -97,14 +97,20 @@ jobs:
           export PGPASSWORD="$PGPASSWORD_CI"
           owner_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$owner_pass"
+          relay_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$relay_pass"
           api_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$api_pass"
           psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -v owner_password="$owner_pass" -v api_password="$api_pass" -f infra/postgres/sql/owner-bootstrap.sql
+            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -f infra/postgres/sql/owner-bootstrap.sql
           url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
           echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
           echo "TEST_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          relay_url="postgres://gestiaph_relay:$relay_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$relay_url"
+          echo "TEST_RELAY_DATABASE_URL=$relay_url" >> "$GITHUB_ENV"
+          echo "MIGRATE_DATABASE_URL=$url" >> "$GITHUB_ENV"
           app_url="postgres://gestiaph_api:$api_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$app_url"
           echo "APP_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
@@ -210,14 +216,20 @@ jobs:
           export PGPASSWORD="$PGPASSWORD_CI"
           owner_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$owner_pass"
+          relay_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$relay_pass"
           api_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$api_pass"
           psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -v owner_password="$owner_pass" -v api_password="$api_pass" -f infra/postgres/sql/owner-bootstrap.sql
+            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -f infra/postgres/sql/owner-bootstrap.sql
           url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
           echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
           echo "TEST_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          relay_url="postgres://gestiaph_relay:$relay_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$relay_url"
+          echo "TEST_RELAY_DATABASE_URL=$relay_url" >> "$GITHUB_ENV"
+          echo "MIGRATE_DATABASE_URL=$url" >> "$GITHUB_ENV"
           app_url="postgres://gestiaph_api:$api_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$app_url"
           echo "APP_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
@@ -261,14 +273,20 @@ jobs:
           export PGPASSWORD="$PGPASSWORD_CI"
           owner_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$owner_pass"
+          relay_pass="$(openssl rand -hex 24)"
+          echo "::add-mask::$relay_pass"
           api_pass="$(openssl rand -hex 24)"
           echo "::add-mask::$api_pass"
           psql -h 127.0.0.1 -U gestiaph -d gestiaph -v ON_ERROR_STOP=1 \
-            -v owner_password="$owner_pass" -v api_password="$api_pass" -f infra/postgres/sql/owner-bootstrap.sql
+            -v owner_password="$owner_pass" -v api_password="$api_pass" -v relay_password="$relay_pass" -f infra/postgres/sql/owner-bootstrap.sql
           url="postgres://gestiaph_owner:$owner_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$url"
           echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
           echo "TEST_DATABASE_URL=$url" >> "$GITHUB_ENV"
+          relay_url="postgres://gestiaph_relay:$relay_pass@127.0.0.1:5432/gestiaph"
+          echo "::add-mask::$relay_url"
+          echo "TEST_RELAY_DATABASE_URL=$relay_url" >> "$GITHUB_ENV"
+          echo "MIGRATE_DATABASE_URL=$url" >> "$GITHUB_ENV"
           app_url="postgres://gestiaph_api:$api_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$app_url"
           echo "APP_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
@@ -369,15 +387,20 @@ jobs:
     name: Docker build
     runs-on: ubuntu-latest
     env:
-      # Build-time placeholders for compose interpolation only; no container from this build is run here.
-      POSTGRES_PASSWORD: ci-build-only-not-a-secret
-      POSTGRES_OWNER_PASSWORD: ci-build-only-not-a-secret
-      POSTGRES_API_PASSWORD: ci-build-only-not-a-secret
-      BETTER_AUTH_SECRET: ci-build-only-not-a-secret
       WOMPI_ENV: sandbox
       APP_ENV: production
     steps:
       - uses: actions/checkout@v4
+
+      # Compose interpolation needs values, but this build runs no container. Random per run, masked, never literals.
+      - name: Generate build-only interpolation values
+        run: |
+          set -euo pipefail
+          for var in POSTGRES_PASSWORD POSTGRES_OWNER_PASSWORD POSTGRES_API_PASSWORD BETTER_AUTH_SECRET; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            echo "$var=$value" >> "$GITHUB_ENV"
+          done
 
       - name: Build images
         run: docker compose build

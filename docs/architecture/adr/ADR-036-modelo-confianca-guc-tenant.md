@@ -50,3 +50,12 @@ Duas etapas, com datas e gates distintos.
 - Implementação da B' (P1 de plataforma) e migração por módulo: backlog.
 - Implementação da C: backlog, sem prioridade.
 - Parecer do QA sobre os dois testes de regressão: especificação entregue no commit b446621; implementação no CI pendente.
+
+## Fechamento do gate G-TENANT (2026-12-11)
+
+- **Decisão:** G-TENANT cumprida de novo, [DECIDIDO-CEO 2026-12-11, revogável], com a assinatura do CISO sobre a main `8d9152ed`.
+- **Evidência:** #496 (login `gestiaph_api` NOINHERIT sem membership no dono, teste de catálogo no CI, helpers de dono só em teste e seed), #498 (runtime da API em `gestiaph_api` no compose e no deploy) e #500 (`DATABASE_URL` é o login `gestiaph_api`; migrações usam `MIGRATE_DATABASE_URL`).
+- **Ressalvas que não bloqueiam:**
+  1. Fallback do migrate no compose: enquanto o compose aceitar o caminho anterior como fallback, a separação de credenciais depende do operador.
+  2. Senhas distintas e rotação em produção: ficam no runbook do SRE (`docs/ops/runbook-db-owner-role.md`) e não são verificadas pelo CI.
+- **Continua valendo:** a etapa 2 (B') segue como gate de go-live. Nenhum tenant em produção antes dela.

@@ -7,7 +7,8 @@
 #
 # Image: the tag or digest is set by the overlay (images:). Never deploy an untagged or `latest` image.
 # Secrets are referenced by name only (gestiaph-api-secrets). Values are created out of band; see the runbook.
-# The API reads DATABASE_URL_API (gestiaph_api login). The owner URL in DATABASE_URL is for the migrate Job.
+# gestiaph-api-secrets holds DATABASE_URL, the gestiaph_api login (P0 G-TENANT). The owner URL lives in gestiaph-migrate-secrets,
+# which only the migrate Job mounts, so the API pod never holds DDL credentials.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -74,12 +75,6 @@ spec:
           env:
             - name: HOME
               value: /tmp
-            # Runtime login gestiaph_api (P0 G-TENANT). DATABASE_URL in the same Secret is the owner, used by the migrate Job only.
-            - name: DATABASE_URL
-              valueFrom:
-                secretKeyRef:
-                  name: gestiaph-api-secrets
-                  key: DATABASE_URL_API
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

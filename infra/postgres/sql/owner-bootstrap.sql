@@ -17,6 +17,17 @@ SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'gestiaph_app') AS app
 CREATE ROLE gestiaph_app NOLOGIN;
 \endif
 
+-- 1b. The relay list login (migration 0091). NOBYPASSRLS, NOINHERIT, no membership in gestiaph_app: it can read the
+-- pending-tenant list and call the list function, nothing else. It stays NOLOGIN unless relay_password is given,
+-- so no relay connection can authenticate until the operator sets the password.
+SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'gestiaph_relay') AS relay_missing \gset
+\if :relay_missing
+CREATE ROLE gestiaph_relay NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT;
+\endif
+\if :{?relay_password}
+ALTER ROLE gestiaph_relay LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT PASSWORD :'relay_password';
+\endif
+
 -- 2. The table owner. NOSUPERUSER and NOBYPASSRLS are the defaults; stated so the intent is visible.
 SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'gestiaph_owner') AS owner_missing \gset
 \if :owner_missing
