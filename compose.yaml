@@ -6,6 +6,8 @@ x-api-build: &api-build
   dockerfile: apps/api/Dockerfile
 
 x-database-url: &database-url ${DATABASE_URL:-postgres://gestiaph_owner:${POSTGRES_OWNER_PASSWORD:?set POSTGRES_OWNER_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
+# Runtime API: the login role gestiaph_api (NOINHERIT, no path to the table owner, P0 G-TENANT). Migrations keep the owner.
+x-api-database-url: &api-database-url ${API_DATABASE_URL:-postgres://gestiaph_api:${POSTGRES_API_PASSWORD:?set POSTGRES_API_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
 
 services:
   db:
@@ -85,7 +87,7 @@ services:
     environment:
       PORT: "3000"
       APP_ENV: ${APP_ENV:?set APP_ENV (development|production) in .env}
-      DATABASE_URL: *database-url
+      DATABASE_URL: *api-database-url
       MQTT_BROKER: ${MQTT_BROKER:-}
       GESTIAPH_VERSION: ${GESTIAPH_VERSION:-0.2.1}
       GESTIAPH_E0_DEV_AUTH: ${GESTIAPH_E0_DEV_AUTH:-0}
