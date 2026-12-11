@@ -2,7 +2,7 @@
 //
 // The database holds no key. This module computes row_hash as an HMAC-SHA256 over the row's fields, with a key read from
 // the API environment (AUDIT_CHAIN_HMAC_KEY). The database checks the position (seq, prev_hash) and advances the head
-// (migration 0099). An operator who can rewrite rows cannot recompute a valid row_hash without the key, so
+// (migration 0100). An operator who can rewrite rows cannot recompute a valid row_hash without the key, so
 // verifyAuditChain reports the edit. Signed checkpoints of the head go to a destination outside the database.
 //
 // Only identifiers and digests are stored: payload_ref points to the payload, payload_hash is its digest (RN-9).

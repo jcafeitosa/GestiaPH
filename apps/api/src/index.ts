@@ -24,8 +24,6 @@ const shutdownTimeoutMs = env.SHUTDOWN_TIMEOUT_MS;
 
 const app = createApp();
 
-app.listen({ port, hostname: "0.0.0.0" });
-
 // M34-1: signed checkpoints of the audit chain. Off unless AUDIT_CHECKPOINT_URL is set (see checkpoint-scheduler.ts).
 // The lister returns no coproperties until the privileged head-listing function is reviewed, so nothing is published yet.
 const stopCheckpoints = startAuditCheckpointing(process.env, {
@@ -35,6 +33,9 @@ const stopCheckpoints = startAuditCheckpointing(process.env, {
   },
   log: (message) => console.log(message),
 });
+
+app.listen({ port, hostname: "0.0.0.0" });
+
 
 installShutdownHandlers(
   createShutdown({

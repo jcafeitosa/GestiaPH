@@ -172,7 +172,7 @@ Estado de evidência: `spec-only`.
 
 Os testes abaixo são a especificação de aceite. Nenhum existe hoje.
 
-Estado M34-1 (2026-12-11, revisado após o parecer do QA): T-1 e T-2 implementados em `apps/api/src/modules/compliance/audit-log-db.test.ts`, com a tabela `audit_log` na migração `0099_m34_audit_log` (número provisório; o CTO renumera no merge). Os demais testes (T-3 a T-9) seguem pendentes em M34-2 em diante.
+Estado M34-1 (2026-12-11, revisado após o parecer do QA): T-1 e T-2 implementados em `apps/api/src/modules/compliance/audit-log-db.test.ts`, com a tabela `audit_log` na migração `0100_m34_audit_log` (renumerada após 0099_walkie_channel_member da main; o CTO confirma no merge). Os demais testes (T-3 a T-9) seguem pendentes em M34-2 em diante.
 
 - T-1 (US-5, RN-5): UPDATE e DELETE em `audit_log` negados ao papel de aplicação. Falha se o papel de API puder alterar registro.
 - T-2 (RN-5): alterar um registro no meio da cadeia faz a verificação de `prev_hash` falhar. Falha se a cadeia não detectar edição.
