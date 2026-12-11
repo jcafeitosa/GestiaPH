@@ -12,8 +12,8 @@
 //     decryption runs inside that transaction; a failure rolls the approval back and the bid stays sealed.
 //   - The opening is two steps (D-12). Each step checks the memberships of its opener under FOR SHARE in the same
 //     transaction as its write, so a role cannot be revoked between the check and the write. gestiaph_app has no UPDATE
-//     on memberships (0082), so the lock is taken by SECURITY DEFINER functions: vendor_lock_opener_memberships in step 1,
-//     vendor_open_bid in step 2.
+//     on memberships (0082), so the lock is taken by SECURITY DEFINER functions: vendor_lock_opener_membership in step 1
+//     (the session user only), vendor_open_bid in step 2 (both openers).
 import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { isForeignKeyViolation, isUniqueViolation, violatedConstraint } from "../../db/pg-errors.ts";
 import { bidOpeningApprovals, bidOpenings, eventStore, memberships, vendorBids, vendorInvitations } from "../../db/schema.ts";
@@ -406,10 +406,11 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
     const { tenant } = input;
     return withUserContext(tenant.userId, async (tx) => {
       await setCopropertyScope(tx, tenant.copropertyId);
-      // The requester's own membership, locked (FOR SHARE) until this transaction ends. The lock is taken inside
-      // vendor_lock_opener_memberships (migration 0085): gestiaph_app has no UPDATE on memberships, FOR SHARE needs it.
+      // The session user's own membership, locked (FOR SHARE) until this transaction ends, and whether it holds the
+      // declared role. The lock is taken inside vendor_lock_opener_membership (migration 0085): gestiaph_app has no
+      // UPDATE on memberships, FOR SHARE needs it. The function reads app.user_id, so it cannot check another user.
       const lock = await tx.execute(
-        sql`select vendor_lock_opener_memberships(${tenant.copropertyId}::uuid, ${tenant.userId}::text, ${input.openerRole}::text, null, null) as ok`,
+        sql`select vendor_lock_opener_membership(${tenant.copropertyId}::uuid, ${input.openerRole}::text) as ok`,
       );
       if (!(lock[0] as { ok: boolean }).ok) return { kind: "opener_not_member" } as const;
 

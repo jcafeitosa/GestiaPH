@@ -291,15 +291,14 @@ REVOKE ALL ON FUNCTION "vendor_open_bid"(uuid, uuid, text, text, text, text, big
 GRANT EXECUTE ON FUNCTION "vendor_open_bid"(uuid, uuid, text, text, text, text, bigint, char, text) TO gestiaph_app;
 --> statement-breakpoint
 -- Membership lock for step 1 of the opening (D-12). gestiaph_app has no UPDATE on memberships (0082), and PostgreSQL
--- requires UPDATE privilege for FOR SHARE, so the lock is taken here, as the table owner. Returns true when p_user_a holds
--- p_role_a in p_coproperty_id and, when p_user_b is not null, p_user_b holds p_role_b there too. Scope: the coproperty GUC
--- must be p_coproperty_id. The locks last until the caller's transaction ends.
-CREATE OR REPLACE FUNCTION "vendor_lock_opener_memberships"(
+-- requires UPDATE privilege for FOR SHARE, so the lock is taken here, as the table owner. It only ever looks at the
+-- session user (app.user_id): the caller cannot name another user, so the function is not a membership probe. Returns
+-- true when the session user holds p_role in p_coproperty_id. The second opener is checked by vendor_open_bid (step 2).
+-- Scope: the coproperty GUC must be p_coproperty_id, and app.user_id must be set. The lock lasts until the caller's
+-- transaction ends.
+CREATE OR REPLACE FUNCTION "vendor_lock_opener_membership"(
   p_coproperty_id uuid,
-  p_user_a text,
-  p_role_a text,
-  p_user_b text,
-  p_role_b text
+  p_role text
 )
 RETURNS boolean
 LANGUAGE plpgsql
@@ -308,22 +307,21 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-  v_roles_a text[];
-  v_roles_b text[];
+  v_user text := nullif(current_setting('app.user_id', true), '');
+  v_roles text[];
 BEGIN
   IF nullif(current_setting('app.coproperty_id', true), '')::uuid IS DISTINCT FROM p_coproperty_id THEN
-    RAISE EXCEPTION 'vendor_lock_opener_memberships: coproperty scope does not match'
-      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_lock_opener_memberships.scope';
+    RAISE EXCEPTION 'vendor_lock_opener_membership: coproperty scope does not match'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_lock_opener_membership.scope';
   END IF;
-  SELECT m.roles INTO v_roles_a FROM memberships AS m
-  WHERE m.coproperty_id = p_coproperty_id AND m.user_id = p_user_a FOR SHARE;
-  IF p_user_b IS NOT NULL THEN
-    SELECT m.roles INTO v_roles_b FROM memberships AS m
-    WHERE m.coproperty_id = p_coproperty_id AND m.user_id = p_user_b FOR SHARE;
+  IF v_user IS NULL THEN
+    RAISE EXCEPTION 'vendor_lock_opener_membership: no session user'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_lock_opener_membership.no_session_user';
   END IF;
-  RETURN coalesce(p_role_a = ANY (v_roles_a), false)
-    AND (p_user_b IS NULL OR coalesce(p_role_b = ANY (v_roles_b), false));
+  SELECT m.roles INTO v_roles FROM memberships AS m
+  WHERE m.coproperty_id = p_coproperty_id AND m.user_id = v_user FOR SHARE;
+  RETURN coalesce(p_role = ANY (v_roles), false);
 END;
 $$;--> statement-breakpoint
-REVOKE ALL ON FUNCTION "vendor_lock_opener_memberships"(uuid, text, text, text, text) FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION "vendor_lock_opener_memberships"(uuid, text, text, text, text) TO gestiaph_app;
+REVOKE ALL ON FUNCTION "vendor_lock_opener_membership"(uuid, text) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "vendor_lock_opener_membership"(uuid, text) TO gestiaph_app;
