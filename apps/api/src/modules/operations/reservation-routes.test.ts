@@ -34,7 +34,7 @@ describe.skipIf(!enabled)("M7 reservation routes over HTTP: mine, approve, rejec
   });
 
   beforeEach(async () => {
-    await resetOperationsFixtures(DEV_COPROPERTY_A);
+    await resetOperationsFixtures();
   });
 
   afterAll(async () => {
