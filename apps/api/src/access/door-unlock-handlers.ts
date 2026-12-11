@@ -14,6 +14,7 @@ import {
   validateIdempotencyKey,
   validateUnlockInput,
 } from "./door-unlock-rules.ts";
+import { copropertyCountryCode } from "../tenant/country.ts";
 
 // One error body for every route: { error: "<snake_case_code>", message: "<es-CO text>" } (see tenant/errors.ts).
 const UNLOCK_ERROR_MESSAGES: Record<string, string> = {
@@ -71,10 +72,10 @@ export async function handleUnlockDoor(request: Request, doorId: string): Promis
 
   try {
     // The savepoint of withTenantContext rolls back on conflict, so the caller's transaction stays usable below.
-    await withTenantContext(scope, (tx) =>
+    await withTenantContext(scope, async (tx) =>
       appendEvents(tx, {
         copropertyId: ctxOrErr.copropertyId,
-        countryCode: "CO",
+        countryCode: await copropertyCountryCode(tx, ctxOrErr.copropertyId),
         streamId,
         expectedVersion: 0,
         events: [
