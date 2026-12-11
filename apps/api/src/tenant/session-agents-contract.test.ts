@@ -34,7 +34,6 @@ import {
   toolInvokeBodySchema,
   toolInvokeResponseSchema,
   wompiCheckoutSignatureBodySchema,
-  wompiCheckoutSignatureNotReadySchema,
   wompiMerchantConfigSchema,
   wompiWebhookBodySchema,
   wompiWebhookResponseSchema,
@@ -417,7 +416,7 @@ describe.skipIf(!enabled)("session, agents, payments and public contract conform
       eventsSecret: "events-contract",
     };
 
-    test("checkout-signature: fixture parses; valid input answers 501 payment_intents_required", async () => {
+    test("checkout-signature: fixture parses; without a session it answers 401 and reads no intent", async () => {
       expect(wompiCheckoutSignatureBodySchema.parse(checkoutFixture).currency).toBe("COP");
       const res = await handleWompiCheckoutSignature(
         new Request("http://localhost/v1/payments/wompi/checkout-signature", {
@@ -427,8 +426,7 @@ describe.skipIf(!enabled)("session, agents, payments and public contract conform
         }),
         config,
       );
-      expect(res.status).toBe(501);
-      expect(wompiCheckoutSignatureNotReadySchema.parse(await res.json()).error).toBe("payment_intents_required");
+      expect(res.status).toBe(401);
     });
 
     test("checkout-signature: a non-COP currency answers 400 and fails the schema", async () => {

@@ -670,12 +670,12 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 		action: "payment.checkout.sign",
 		classification: "critical",
 		risk: "high",
-		signals: ["amount_from_client", "amount_outlier", "payment_initiation"],
+		signals: ["amount_outlier", "payment_initiation"],
 		holdRecommended: false,
 		holdMode: "conditional",
 		humanOnly: false,
 		reason:
-			"Signs a checkout for an amount taken from the request body (amountInCents), which starts a payment at the PSP; the amount and the payer are what M53 checks.",
+			"Signs a checkout for a stored payment intent (amount and currency from the intent, never the body), which starts a payment at the PSP; the amount and the payer are what M53 checks.",
 	},
 	{
 		method: "POST",

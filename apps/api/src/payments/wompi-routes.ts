@@ -5,6 +5,11 @@ import { verifyWompiEventChecksum, wompiEventChecksum } from "../wompi/webhook.t
 import { wompiEventStore, type WompiEventStore } from "./wompi-events.ts";
 import { WompiClient } from "../wompi/client.ts";
 import { redactForLog, redactText } from "../observability/redact.ts";
+import { wompiCheckoutIntegritySignature } from "../wompi/integrity.ts";
+import { requireTenantContext } from "../tenant/guard.ts";
+import type { TenantContext } from "../tenant/types.ts";
+import type { TenantScope } from "../tenant/rls.ts";
+import { findPaymentIntent, type PaymentIntentRow } from "./intents.ts";
 
 const INVALID_JSON_MESSAGE = "El cuerpo de la solicitud no es JSON válido.";
 
@@ -58,9 +63,25 @@ export async function handleWompiMerchantConfig(
   }
 }
 
+export type CheckoutDeps = {
+  resolveTenant: (req: Request) => Promise<TenantContext | Response>;
+  findIntent: (scope: TenantScope, reference: string) => Promise<PaymentIntentRow | null>;
+};
+
+export const defaultCheckoutDeps: CheckoutDeps = {
+  resolveTenant: requireTenantContext,
+  findIntent: findPaymentIntent,
+};
+
+/**
+ * Signs a checkout for a stored payment intent. Auth and tenant come from the session (never the body), and the amount
+ * and currency come from the intent row. A body amount that disagrees with the intent answers 422: the client never
+ * sets what is charged. Only a pending intent is signed.
+ */
 export async function handleWompiCheckoutSignature(
   req: Request,
   config: WompiConfig | null,
+  deps: CheckoutDeps = defaultCheckoutDeps,
 ): Promise<Response> {
   if (!config) return wompiNotConfigured();
   let body: unknown;
@@ -75,21 +96,47 @@ export async function handleWompiCheckoutSignature(
   const record = body as Record<string, unknown>;
   const reference = typeof record.reference === "string" ? record.reference.trim() : "";
   const currency = record.currency;
-  const amountInCents = record.amountInCents ?? record.amount_in_cents;
-  if (!reference || typeof amountInCents !== "number" || !Number.isSafeInteger(amountInCents) || amountInCents <= 0) {
-    return json(
-      { error: "invalid_input", message: "La referencia y el monto (entero positivo en centavos) son obligatorios." },
-      400,
-    );
+  const hint = record.amountInCents ?? record.amount_in_cents;
+  if (!reference || reference.length > 120) {
+    return json({ error: "invalid_input", message: "La referencia es obligatoria." }, 400);
   }
   if (currency !== "COP") {
     return json({ error: "invalid_input", message: "La moneda debe ser COP." }, 400);
   }
-  // Checkout signing requires a payment intent first (M9 D-7). Sign nothing until then.
-  return json(
-    { error: "payment_intents_required", message: "Primero debe crearse la intención de pago." },
-    501,
+  if (hint !== undefined && (typeof hint !== "number" || !Number.isSafeInteger(hint) || hint <= 0)) {
+    return json({ error: "invalid_input", message: "El monto debe ser un entero positivo en centavos." }, 400);
+  }
+
+  const ctx = await deps.resolveTenant(req);
+  if (ctx instanceof Response) return ctx;
+
+  const intent = await deps.findIntent(
+    { userId: ctx.userId, copropertyId: ctx.copropertyId, managementCompanyId: ctx.managementCompanyId },
+    reference,
   );
+  if (!intent) {
+    return json({ error: "intent_not_found", message: "No encontramos el pago solicitado." }, 404);
+  }
+  if (intent.status !== "pending") {
+    return json({ error: "intent_not_payable", message: "Este pago ya no se puede iniciar." }, 409);
+  }
+  const amountInCents = Number(intent.amountInCents);
+  if (hint !== undefined && hint !== amountInCents) {
+    return json({ error: "amount_mismatch", message: "El monto no coincide con el pago registrado." }, 422);
+  }
+  return json({
+    reference: intent.reference,
+    amountInCents,
+    currency: "COP",
+    environment: config.environment,
+    publicKey: config.publicKey,
+    signature: wompiCheckoutIntegritySignature({
+      reference: intent.reference,
+      amountInCents,
+      currency: "COP",
+      integritySecret: config.integritySecret,
+    }),
+  });
 }
 
 export async function handleWompiWebhook(

@@ -275,3 +275,4 @@
 - [QA — ONB-1 2026-12-11](revisao/2026-12-11-onb1-qa.md)
 - [Política de Tratamiento de Datos Personales (provisória)](legal/politica-tratamiento-datos-personales.md) · [Términos y Condiciones (provisório)](legal/terminos-y-condiciones.md) — textos para /privacidad y /terminos, pendente revisão jurídica
 - [Observabilidade da API (métricas RED, logs de acesso, /metrics)](ops/observabilidade-api.md)
+- Pareceres de crítico e QA por PR: [docs/revisao/README.md](revisao/README.md)
