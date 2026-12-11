@@ -56,6 +56,28 @@ CREATE TABLE "analytics_fact_daily_2026_12" PARTITION OF "analytics_fact_daily" 
 --> statement-breakpoint
 CREATE TABLE "analytics_fact_daily_2027_01" PARTITION OF "analytics_fact_daily" FOR VALUES FROM ('2027-01-01') TO ('2027-02-01');
 --> statement-breakpoint
+CREATE TABLE "analytics_fact_daily_2027_02" PARTITION OF "analytics_fact_daily" FOR VALUES FROM ('2027-02-01') TO ('2027-03-01');
+--> statement-breakpoint
+CREATE TABLE "analytics_fact_daily_2027_03" PARTITION OF "analytics_fact_daily" FOR VALUES FROM ('2027-03-01') TO ('2027-04-01');
+--> statement-breakpoint
+CREATE TABLE "analytics_fact_daily_2027_04" PARTITION OF "analytics_fact_daily" FOR VALUES FROM ('2027-04-01') TO ('2027-05-01');
+--> statement-breakpoint
+CREATE TABLE "analytics_fact_daily_2027_05" PARTITION OF "analytics_fact_daily" FOR VALUES FROM ('2027-05-01') TO ('2027-06-01');
+--> statement-breakpoint
+CREATE TABLE "analytics_fact_daily_2027_06" PARTITION OF "analytics_fact_daily" FOR VALUES FROM ('2027-06-01') TO ('2027-07-01');
+--> statement-breakpoint
+CREATE TABLE "analytics_fact_daily_2027_07" PARTITION OF "analytics_fact_daily" FOR VALUES FROM ('2027-07-01') TO ('2027-08-01');
+--> statement-breakpoint
+CREATE TABLE "analytics_fact_daily_2027_08" PARTITION OF "analytics_fact_daily" FOR VALUES FROM ('2027-08-01') TO ('2027-09-01');
+--> statement-breakpoint
+CREATE TABLE "analytics_fact_daily_2027_09" PARTITION OF "analytics_fact_daily" FOR VALUES FROM ('2027-09-01') TO ('2027-10-01');
+--> statement-breakpoint
+CREATE TABLE "analytics_fact_daily_2027_10" PARTITION OF "analytics_fact_daily" FOR VALUES FROM ('2027-10-01') TO ('2027-11-01');
+--> statement-breakpoint
+CREATE TABLE "analytics_fact_daily_2027_11" PARTITION OF "analytics_fact_daily" FOR VALUES FROM ('2027-11-01') TO ('2027-12-01');
+--> statement-breakpoint
+CREATE TABLE "analytics_fact_daily_2027_12" PARTITION OF "analytics_fact_daily" FOR VALUES FROM ('2027-12-01') TO ('2028-01-01');
+--> statement-breakpoint
 ALTER TABLE "analytics_fact_daily" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE "analytics_fact_daily" FORCE ROW LEVEL SECURITY;
@@ -85,7 +107,7 @@ CREATE TABLE "analytics_applied_event" (
 	"projector" text NOT NULL,
 	"event_id" uuid NOT NULL,
 	"applied_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "analytics_applied_event_pk" PRIMARY KEY ("projector", "event_id")
+	CONSTRAINT "analytics_applied_event_pk" PRIMARY KEY ("coproperty_id", "projector", "event_id")
 );
 --> statement-breakpoint
 ALTER TABLE "analytics_applied_event" ADD CONSTRAINT "analytics_applied_event_coproperty_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE restrict ON UPDATE no action;
@@ -114,7 +136,8 @@ CREATE TABLE "analytics_projector_dlq" (
 	"attempts" integer DEFAULT 1 NOT NULL,
 	"error" text NOT NULL,
 	"failed_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "analytics_projector_dlq_pk" PRIMARY KEY ("projector", "event_id")
+	CONSTRAINT "analytics_projector_dlq_error_check" CHECK (length("error") <= 500),
+	CONSTRAINT "analytics_projector_dlq_pk" PRIMARY KEY ("coproperty_id", "projector", "event_id")
 );
 --> statement-breakpoint
 ALTER TABLE "analytics_projector_dlq" ADD CONSTRAINT "analytics_projector_dlq_coproperty_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE restrict ON UPDATE no action;
@@ -122,10 +145,12 @@ ALTER TABLE "analytics_projector_dlq" ADD CONSTRAINT "analytics_projector_dlq_co
 
 -- Carteira: vínculos ativos da administradora em `app.management_company_id`. Só existe com `app.portfolio_scope = 'on'`,
 -- que só o contexto de carteira (`withPortfolioContext`, rota /director) seta. Fora dele devolve vazio (fail closed).
--- SECURITY DEFINER com search_path fixo: lê coproperty_management sem depender da política de leitura da administradora,
--- e filtra por status ACTIVE e ended_at nulo. Não recebe coproperty_id de parâmetro.
+-- SECURITY DEFINER com search_path fixo. O dono da função tem FORCE RLS em coproperty_management: a leitura só devolve
+-- linhas porque a política de administradora aceita management_company_id = app.management_company_id. Se essa política
+-- mudar, a carteira esvazia (falha segura, mas silenciosa): o teste de regressão do PR da rota cobre isso.
+-- Filtra por status ACTIVE e ended_at nulo. Não recebe coproperty_id de parâmetro.
 CREATE FUNCTION "analytics_portfolio_ids"() RETURNS uuid[]
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT CASE
     WHEN nullif(current_setting('app.portfolio_scope', true), '') IS DISTINCT FROM 'on' THEN ARRAY[]::uuid[]
     ELSE coalesce(
@@ -143,6 +168,8 @@ REVOKE ALL ON FUNCTION "analytics_portfolio_ids"() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION "analytics_portfolio_ids"() TO gestiaph_app;
 --> statement-breakpoint
 
+-- Dependência de rota: app.portfolio_scope só pode ser setado pelo contexto de carteira (withPortfolioContext, ainda não existe).
+-- O PR da rota /director precisa provar que nenhuma sessão de copropiedad seta esse GUC.
 -- Políticas. Escrita: só a copropiedad do contexto (projetores). Leitura: copropiedad do contexto OU carteira ativa.
 CREATE POLICY "analytics_fact_daily_tenant" ON "analytics_fact_daily" AS PERMISSIVE FOR ALL TO public
   USING ("analytics_fact_daily"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid)
