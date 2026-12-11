@@ -106,8 +106,10 @@ export async function apiGetParsed<S extends z.ZodType>(
   const result = schema.safeParse(raw);
   if (result.success) return result.data;
   const issues = result.error.issues.map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.code}`);
-  console.error(`[api] respuesta inválida de ${path.split("?")[0]}`, issues);
-  throw new InvalidResponseError(path.split("?")[0] ?? path, issues);
+  const route = path.split("?")[0] ?? "";
+  // Constant format string: the route is passed as an argument, never interpolated into the format.
+  console.error("[api] respuesta inválida de %s", route, issues);
+  throw new InvalidResponseError(route, issues);
 }
 
 export function apiGet<T = unknown>(path: string, options?: CallOptions): Promise<T> {
