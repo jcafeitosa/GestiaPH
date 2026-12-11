@@ -269,8 +269,6 @@ const EXTRA_TENANT_TABLES = ["coproperties"];
 
 // Legitimate raw access. Every entry needs a reason; a stale entry (no longer flagged) fails the test.
 const ALLOWLIST: Record<string, string> = {
-  "events/event-store-outbox.ts":
-    "listTenantsWithPending: runs as gestiaph_app through db.transaction with SET LOCAL ROLE and no tenant context. Its only statement calls outbox_list_tenants_with_pending (migration 0072), which returns coproperty ids only. Per-tenant fetch and mark go through withTenantContext.",
   "tenant/owner-write.ts":
     "Owner-connection fixture and dev seed helpers (ownerTx, ownerInsertCoproperties, ownerInsertManagementCompanies). Every write sets its own tenant scope first. Imported by tests and db/seed.ts only, never by a request handler.",
   "tenant/invitations.ts":

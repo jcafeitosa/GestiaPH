@@ -1,5 +1,6 @@
--- 0072 outbox relay functions (ADR-024, ADR-020 section 3). Design: no new role, no BYPASSRLS, no global credential,
--- no cross-tenant policy. The relay runs as gestiaph_app and needs two things the RLS policies do not give it:
+-- 0072 outbox relay functions (ADR-024, ADR-020 section 3). Design: no BYPASSRLS, no global credential, no cross-tenant
+-- policy. The list step runs as gestiaph_relay (LOGIN, NOBYPASSRLS, list-only, created by owner-bootstrap.sql); the
+-- per-tenant fetch and mark run as gestiaph_app inside withTenantContext. The relay needs two things RLS does not give it:
 --   1. the list of coproperties with unpublished events (cross-tenant, ids only);
 --   2. a per-tenant mark of published_at (one tenant's events only).
 --
@@ -14,7 +15,7 @@
 --
 -- NO ROW-LEVEL SECURITY on event_store_pending_tenant (deliberate; see rls-inventory.test.ts NO_RLS_TENANT_TABLES). It
 -- holds only tenant ids. With FORCE RLS the list would need a cross-tenant policy for the owner, which is the design
--- rejected by CTO/CEO. gestiaph_app gets SELECT only; INSERT, UPDATE and DELETE are done by the trigger function, which
+-- rejected by CTO/CEO. gestiaph_relay gets SELECT only; INSERT, UPDATE and DELETE are done by the trigger function, which
 -- runs as the owner (SECURITY DEFINER). The list function is SECURITY INVOKER: it needs no owner privilege, because the
 -- app role may already SELECT the table.
 --
@@ -71,7 +72,10 @@ CREATE TABLE "event_store_pending_tenant" (
 ALTER TABLE "event_store_pending_tenant" ADD CONSTRAINT "event_store_pending_tenant_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 REVOKE ALL ON TABLE "public"."event_store_pending_tenant" FROM PUBLIC;--> statement-breakpoint
 REVOKE ALL ON TABLE "public"."event_store_pending_tenant" FROM gestiaph_app;--> statement-breakpoint
-GRANT SELECT ON TABLE "public"."event_store_pending_tenant" TO gestiaph_app;--> statement-breakpoint
+-- Only the relay list connection reads it (gestiaph_relay, list-only). gestiaph_app has no privilege here, so a
+-- tenant session cannot list tenants. The probe in cross-tenant-rls.test.ts confirms the refusal.
+GRANT USAGE ON SCHEMA "public" TO gestiaph_relay;--> statement-breakpoint
+GRANT SELECT ON TABLE "public"."event_store_pending_tenant" TO gestiaph_relay;--> statement-breakpoint
 -- TENANT LOCK (see CONCURRENCY). Owner only: no RLS, and no privilege at all for PUBLIC or gestiaph_app, not even SELECT,
 -- so a tenant session cannot read it, lock it (FOR KEY SHARE, FOR UPDATE, LOCK TABLE) or see it in pg_locks as a key.
 -- The trigger function below is SECURITY DEFINER and runs as the owner, which needs no grant.
@@ -150,7 +154,7 @@ CREATE TRIGGER "event_store_track_pending_mark" AFTER UPDATE OF "published_at" O
   EXECUTE FUNCTION "public"."event_store_track_pending"();--> statement-breakpoint
 -- Lists the coproperties that have at least one pending (unpublished) event, in pending_seq order (the tenant that
 -- became pending first is listed first). Ids only.
--- SECURITY INVOKER on purpose: the table is readable by gestiaph_app and has no RLS, so no owner privilege is needed.
+-- SECURITY INVOKER on purpose: the table is readable by gestiaph_relay and has no RLS, so no owner privilege is needed.
 -- p_limit is clamped to [1, 500]. A NULL p_limit is treated as 1.
 CREATE OR REPLACE FUNCTION "public"."outbox_list_tenants_with_pending"(p_limit integer)
 RETURNS SETOF uuid
@@ -192,7 +196,7 @@ END;
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "public"."outbox_list_tenants_with_pending"(integer) FROM PUBLIC;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "public"."outbox_mark_published"(uuid, bigint[]) FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION "public"."outbox_list_tenants_with_pending"(integer) TO gestiaph_app;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "public"."outbox_list_tenants_with_pending"(integer) TO gestiaph_relay;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "public"."outbox_mark_published"(uuid, bigint[]) TO gestiaph_app;--> statement-breakpoint
 -- Backfill (one-off). Walks every coproperty as the owner (coproperties is not FORCE RLS), sets the tenant context per
 -- iteration, and records the first unpublished seq of each tenant that has one. The rows are then inserted in that seq

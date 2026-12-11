@@ -4,13 +4,16 @@
 // for a tenant create a fresh tenant first, so rows left by other tests do not affect them.
 import { beforeAll, describe, expect, test } from "bun:test";
 import { and, eq, sql } from "drizzle-orm";
-import { db } from "../db/client.ts";
+import { db, relayDb } from "../db/client.ts";
 import { coproperties, eventStore } from "../db/schema.ts";
 import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../tenant/owner-write.ts";
 import { type DbTx, enterTenantContext, enterUserContext, RLS_APP_ROLE, withTenantContext } from "../tenant/rls.ts";
 import { appendEvents } from "./event-store.ts";
 import { listTenantsWithPending, relayPendingTenants, TenantScopedOutbox } from "./event-store-outbox.ts";
 import { HandlerRegistry } from "./outbox-relay.ts";
+
+/** The relay list login (migration 0072, owner-bootstrap.sql). Read-only on the pending list. */
+const RELAY_ROLE = "gestiaph_relay";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -45,6 +48,11 @@ function asAppRoleNoTenant<R>(fn: (tx: DbTx) => Promise<R>): Promise<R> {
     await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(RLS_APP_ROLE)}`);
     return fn(tx);
   });
+}
+
+/** Runs fn on the relay list connection (gestiaph_relay), the way listTenantsWithPending does. */
+function asRelayNoTenant<R>(fn: (tx: DbTx) => Promise<R>): Promise<R> {
+  return relayDb.transaction((tx) => fn(tx as unknown as DbTx));
 }
 
 /**
@@ -172,7 +180,7 @@ describe.skipIf(!enabled)("outbox relay functions (0072, Postgres)", () => {
   test("list returns coproperty ids only and includes tenants with pending events", async () => {
     await appendOne(ctxA);
     await appendOne(ctxB);
-    const rows = await asAppRoleNoTenant((tx) =>
+    const rows = await asRelayNoTenant((tx) =>
       tx.execute<Record<string, unknown>>(sql`select * from outbox_list_tenants_with_pending(500)`),
     );
     expect(rows.length).toBeGreaterThan(0);
@@ -186,11 +194,11 @@ describe.skipIf(!enabled)("outbox relay functions (0072, Postgres)", () => {
 
   test("list clamps the limit: 0 or negative means 1, and the result never exceeds the cap", async () => {
     expect((await listTenantsWithPending(1)).length).toBeLessThanOrEqual(1);
-    const capped = await asAppRoleNoTenant((tx) =>
+    const capped = await asRelayNoTenant((tx) =>
       tx.execute(sql`select * from outbox_list_tenants_with_pending(1000000)`),
     );
     expect(capped.length).toBeLessThanOrEqual(500);
-    const floored = await asAppRoleNoTenant((tx) =>
+    const floored = await asRelayNoTenant((tx) =>
       tx.execute(sql`select * from outbox_list_tenants_with_pending(-5)`),
     );
     expect(floored.length).toBeLessThanOrEqual(1);
@@ -305,14 +313,19 @@ describe.skipIf(!enabled)("outbox relay functions (0072, Postgres)", () => {
     expect(await pendingCount(fresh.copropertyId)).toBe(1);
   });
 
-  test("gestiaph_app can only SELECT the pending table: INSERT, UPDATE and DELETE are denied, and it cannot take FOR UPDATE on it", async () => {
-    const privs = await db.execute<{ s: boolean; i: boolean; u: boolean; d: boolean; pub: boolean }>(sql`
-      select has_table_privilege(${RLS_APP_ROLE}, 'event_store_pending_tenant', 'SELECT') as s,
-             has_table_privilege(${RLS_APP_ROLE}, 'event_store_pending_tenant', 'INSERT') as i,
-             has_table_privilege(${RLS_APP_ROLE}, 'event_store_pending_tenant', 'UPDATE') as u,
-             has_table_privilege(${RLS_APP_ROLE}, 'event_store_pending_tenant', 'DELETE') as d,
-             has_table_privilege('public', 'event_store_pending_tenant', 'SELECT') as pub`);
-    expect(privs[0]).toEqual({ s: true, i: false, u: false, d: false, pub: false });
+  test("gestiaph_app has no privilege on the pending table; gestiaph_relay can only SELECT it (no write, no FOR UPDATE)", async () => {
+    const privs = await db.execute<{ role: string; s: boolean; i: boolean; u: boolean; d: boolean; pub: boolean }>(sql`
+      select r.role,
+             has_table_privilege(r.role, 'event_store_pending_tenant', 'SELECT') as s,
+             has_table_privilege(r.role, 'event_store_pending_tenant', 'INSERT') as i,
+             has_table_privilege(r.role, 'event_store_pending_tenant', 'UPDATE') as u,
+             has_table_privilege(r.role, 'event_store_pending_tenant', 'DELETE') as d,
+             has_table_privilege('public', 'event_store_pending_tenant', 'SELECT') as pub
+        from (values (${RLS_APP_ROLE}), (${RELAY_ROLE})) as r(role)
+       order by r.role`);
+    const byRole = new Map(privs.map((p) => [p.role, p]));
+    expect(byRole.get(RLS_APP_ROLE)).toEqual({ role: RLS_APP_ROLE, s: false, i: false, u: false, d: false, pub: false });
+    expect(byRole.get(RELAY_ROLE)).toEqual({ role: RELAY_ROLE, s: true, i: false, u: false, d: false, pub: false });
 
     const fresh = await newTenant();
     await appendOne(fresh);
@@ -351,15 +364,32 @@ describe.skipIf(!enabled)("outbox relay functions (0072, Postgres)", () => {
     expect(Number(sources?.n)).toBe(0);
   });
 
-  test("EXECUTE is granted to gestiaph_app only", async () => {
-    const fnSigs = ["outbox_list_tenants_with_pending(integer)", "outbox_mark_published(uuid,bigint[])"];
-    for (const sig of fnSigs) {
-      const rows = await db.execute<{ pub: boolean; app: boolean }>(sql`
+  test("EXECUTE: the list function is granted to gestiaph_relay only; the mark function to gestiaph_app only", async () => {
+    const expected: Array<[string, boolean, boolean]> = [
+      // [signature, granted to gestiaph_app, granted to gestiaph_relay]
+      ["outbox_list_tenants_with_pending(integer)", false, true],
+      ["outbox_mark_published(uuid,bigint[])", true, false],
+    ];
+    for (const [sig, app, relay] of expected) {
+      const rows = await db.execute<{ pub: boolean; app: boolean; relay: boolean }>(sql`
         select has_function_privilege('public', ${sig}, 'EXECUTE') as pub,
-               has_function_privilege(${RLS_APP_ROLE}, ${sig}, 'EXECUTE') as app`);
+               has_function_privilege(${RLS_APP_ROLE}, ${sig}, 'EXECUTE') as app,
+               has_function_privilege(${RELAY_ROLE}, ${sig}, 'EXECUTE') as relay`);
       expect(rows[0]?.pub).toBe(false);
-      expect(rows[0]?.app).toBe(true);
+      expect(rows[0]?.app).toBe(app);
+      expect(rows[0]?.relay).toBe(relay);
     }
+  });
+
+  test("gestiaph_app is refused (permission denied) on the pending table and on the list function", async () => {
+    const readPending = await rejectionText(
+      asAppRoleProbe((tx) => tx.execute(sql`select 1 from event_store_pending_tenant limit 1`)),
+    );
+    expect(readPending).toContain("permission denied");
+    const callList = await rejectionText(
+      asAppRoleProbe((tx) => tx.execute(sql`select * from outbox_list_tenants_with_pending(1)`)),
+    );
+    expect(callList).toContain("permission denied");
   });
 
   test("the trigger function is SECURITY DEFINER with a pinned search_path and no EXECUTE for PUBLIC or gestiaph_app", async () => {
@@ -415,7 +445,7 @@ describe.skipIf(!enabled)("outbox relay functions (0072, Postgres)", () => {
     const other = await newTenant();
     await appendOne(fresh);
     await appendOne(other);
-    const ids = await asAppRoleNoTenant((tx) =>
+    const ids = await asRelayNoTenant((tx) =>
       tx.execute<{ id: string }>(sql`select o as id from outbox_list_tenants_with_pending(500) as o`),
     );
     const order = ids.map((r) => r.id);

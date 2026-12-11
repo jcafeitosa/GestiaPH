@@ -2,7 +2,7 @@
 // reads `published_at IS NULL` ordered by seq, with FOR UPDATE SKIP LOCKED, and sets published_at per row).
 //
 // Production relay (relayPendingTenants, migration 0072_outbox_relay_functions.sql), per pass:
-//   1. listTenantsWithPending: runs as gestiaph_app and calls outbox_list_tenants_with_pending(limit). The function
+//   1. listTenantsWithPending: runs as gestiaph_relay (relayDb, RELAY_DATABASE_URL) and calls outbox_list_tenants_with_pending(limit). The function
 //      returns coproperty ids only (no payload), in pending_seq order (first pending tenant first).
 //   2. For each tenant (at most maxPerTenant events, default 100, per pass): TenantScopedOutbox opens withTenantContext(tenant). Fetch reads that tenant's unpublished rows
 //      through the normal tenant policy with FOR UPDATE SKIP LOCKED. Mark calls outbox_mark_published, which refuses
@@ -16,9 +16,9 @@
 // rows while one fetch transaction is open. Once it commits, another relay can fetch the same rows before they are
 // marked. Delivery is at-least-once, so handlers must be idempotent.
 import { and, asc, inArray, isNull, sql } from "drizzle-orm";
-import { db } from "../db/client.ts";
+import { relayDb } from "../db/client.ts";
 import { eventStore } from "../db/schema.ts";
-import { type DbTx, RLS_APP_ROLE, type TenantScope, withTenantContext } from "../tenant/rls.ts";
+import { type DbTx, type TenantScope, withTenantContext } from "../tenant/rls.ts";
 import { type HandlerRegistry, type OutboxEvent, type OutboxStore, type RelayOptions, type RelayResult, relayOnce } from "./outbox-relay.ts";
 
 export type RunInTx = <R>(fn: (tx: DbTx) => Promise<R>) => Promise<R>;
@@ -77,17 +77,15 @@ function relayScope(copropertyId: string): TenantScope {
 
 /**
  * Coproperties with at least one unpublished event, in pending_seq order, via outbox_list_tenants_with_pending.
- * Runs as gestiaph_app with no tenant context: the function is the only cross-tenant step, and it returns ids only.
+ * Runs on relayDb as gestiaph_relay (list-only login, no tenant context). The function is the only cross-tenant step,
+ * and it returns ids only. gestiaph_app has no privilege on the pending table or the function (migration 0072).
  */
 export async function listTenantsWithPending(limit: number): Promise<string[]> {
   if (!Number.isInteger(limit) || limit < 1) throw new Error("listTenantsWithPending: limit must be an integer >= 1");
-  return db.transaction(async (tx) => {
-    await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(RLS_APP_ROLE)}`);
-    const rows = await tx.execute<{ coproperty_id: string }>(
-      sql`select o as coproperty_id from outbox_list_tenants_with_pending(${limit}::integer) as o`,
-    );
-    return rows.map((r) => r.coproperty_id);
-  });
+  const rows = await relayDb.execute<{ coproperty_id: string }>(
+    sql`select o as coproperty_id from outbox_list_tenants_with_pending(${limit}::integer) as o`,
+  );
+  return rows.map((r) => r.coproperty_id);
 }
 
 /**
