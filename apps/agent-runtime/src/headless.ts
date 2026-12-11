@@ -24,11 +24,16 @@ export function startHeadlessService(port = Number(process.env.PORT ?? 3100), ho
     logger.info(`Headless service started on ${host}:${port}`);
   });
 
-  for (const signal of ["SIGINT", "SIGTERM"] as const) {
-    process.on(signal, () => {
-      server.close(() => process.exit(0));
-    });
-  }
+  // Register one handler per signal and remove it when the server closes, so repeated
+  // calls (for example in tests) do not accumulate listeners.
+  const onSignal = () => {
+    server.close(() => process.exit(0));
+  };
+  const signals = ["SIGINT", "SIGTERM"] as const;
+  for (const signal of signals) process.on(signal, onSignal);
+  server.on("close", () => {
+    for (const signal of signals) process.off(signal, onSignal);
+  });
 
   return server;
 }
