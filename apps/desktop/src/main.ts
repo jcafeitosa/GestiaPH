@@ -1,5 +1,6 @@
 import path from "node:path";
 import { app, BrowserWindow, dialog } from "electron";
+import { CSP_ARG_PREFIX, buildContentSecurityPolicy, withContentSecurityPolicyHeader } from "./csp";
 import { checkNavigation, parseAllowedWebUrl } from "./policy";
 
 const CONFIG_ERROR_MESSAGE =
@@ -7,11 +8,15 @@ const CONFIG_ERROR_MESSAGE =
   "Revise la configuración de GESTIAPH_WEB_URL y vuelva a abrir la aplicación.";
 
 function createMainWindow(allowedUrl: URL): BrowserWindow {
+  const policy = buildContentSecurityPolicy(allowedUrl.href);
+
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
+      // The preload applies the same policy as a meta tag, only as a fallback.
+      additionalArguments: [`${CSP_ARG_PREFIX}${encodeURIComponent(policy)}`],
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
@@ -22,6 +27,11 @@ function createMainWindow(allowedUrl: URL): BrowserWindow {
   });
 
   const contents = win.webContents;
+
+  // Primary CSP: a response header for the platform origin only.
+  contents.session.webRequest.onHeadersReceived({ urls: [`${allowedUrl.origin}/*`] }, (details, callback) => {
+    callback({ responseHeaders: withContentSecurityPolicyHeader(details.responseHeaders ?? {}, policy) });
+  });
 
   // Only the configured origin may load in the window. Everything else is blocked
   // and logged without the URL, so query strings do not reach the logs.
@@ -34,6 +44,15 @@ function createMainWindow(allowedUrl: URL): BrowserWindow {
   };
   contents.on("will-navigate", guardNavigation);
   contents.on("will-redirect", guardNavigation);
+
+  // Subframes follow the same origin rule: only the platform origin may load in a frame.
+  contents.on("will-frame-navigate", (details) => {
+    const decision = checkNavigation(details.url, allowedUrl);
+    if (!decision.allowed) {
+      details.preventDefault();
+      console.warn(`subframe navigation blocked: ${decision.reason}`);
+    }
+  });
 
   // No new windows and no webviews. Links that leave the platform stay in the browser's hands.
   contents.setWindowOpenHandler(() => ({ action: "deny" }));
