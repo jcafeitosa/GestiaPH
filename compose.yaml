@@ -280,13 +280,9 @@ services:
     # Denies non-public destinations (RFC1918, loopback, link-local and metadata, CGNAT, IPv6 equivalents) and resolves DNS here. See infra/browser-egress/squid.conf.
     # Pinned by digest (ubuntu/squid 6.13, 25.04 base). Bump by digest, never by tag alone.
     image: ubuntu/squid:6.13-25.04_beta@sha256:3de2e64f0ca6efdac3e98557607dc0f23050037f3885016d5d5bfcf9950501b8
-    # Rotates access.log when it passes 50 MB (checked every 5 min), then runs Squid in the foreground.
-    # [VERIFICAR] on the Mac: confirm the image's default entrypoint is not needed (the cache is disabled, so no `squid -z`).
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - >-
-        (while sleep 300; do s=$$(wc -c < /var/log/squid/access.log 2>/dev/null || echo 0); if [ "$$s" -gt 52428800 ]; then squid -k rotate; fi; done) &
-        exec squid -N -f /etc/squid/squid.conf
+    # The shared entrypoint rotates both logs every 5 min when either exceeds 50 MiB.
+    user: proxy
+    entrypoint: ["/bin/sh", "/usr/local/sbin/browser-egress"]
     security_opt:
       - no-new-privileges:true
     sysctls:
@@ -294,6 +290,7 @@ services:
       net.ipv6.conf.all.disable_ipv6: "1"
       net.ipv6.conf.default.disable_ipv6: "1"
     volumes:
+      - ./infra/browser-egress/start.sh:/usr/local/sbin/browser-egress:ro
       - ./infra/browser-egress/squid.conf:/etc/squid/squid.conf:ro
       - browser-egress-logs:/var/log/squid
     healthcheck:
