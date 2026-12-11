@@ -1,6 +1,0 @@
-# Gitleaks allowlist: exact fingerprints only, reviewed with the CISO.
-# Two public GCP-style "AIza" tokens in the WhatsApp Baileys protocol constants (vendored
-# fork code). They are dictionary tokens for the protocol encoding, not credentials, and
-# changing them would break the encoding. Allowlisted by fingerprint, not by path or rule.
-apps/agent-runtime/upstream/packages/whatsapp/vendor/baileys/types/WABinary/constants.d.ts:gcp-api-key:20
-apps/agent-runtime/upstream/packages/whatsapp/vendor/baileys/src/WABinary/constants.ts:gcp-api-key:601
