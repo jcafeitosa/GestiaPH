@@ -71,6 +71,10 @@ check "mac primario acima da margem: plano nao vazio" "1" "$([[ -n "$p" ]] && ec
 # Nuvem sem omp: NIM primeiro.
 check "nuvem worker NIM primeiro" "nim-lightning" "$(first "$(plan_cloud worker)")"
 check "nuvem critical NIM primeiro" "nim-lightning" "$(first "$(plan_cloud critical)")"
+case " $(plan_cloud worker) $(plan_cloud critical) " in
+  *" cli-"*) echo "FAIL nuvem: lane cli- apareceu sem medição de cota"; fails=$((fails + 1)) ;;
+  *) echo "ok   nuvem sem lane cli- (sem medição de cota)" ;;
+esac
 
 # Claude nunca aparece no plano.
 for role in critical leader worker review; do

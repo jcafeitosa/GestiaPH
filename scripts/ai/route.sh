@@ -10,7 +10,7 @@
 #   2. Para o provedor openai-codex, usa a conta MAIS carregada não bloqueada: o `codex exec`
 #      usa o próprio login e o roteador não consegue dizer qual conta ele usou.
 #   3. Descarta lanes cujo provedor passou de ROUTE_SAFETY (padrão 0.70) em alguma janela,
-#      está bloqueado, em cooldown, ou sem medição utilizável (Claude e Codex).
+#      está bloqueado, em cooldown, ou sem medição utilizável.
 #      NVIDIA NIM não aparece em `omp usage`: a estimativa vem da contagem local de tentativas.
 #   4. A lane primária do papel (primeira da cadeia) vai na frente quando elegível. As demais
 #      seguem pela de menor consumo; em empate, vale a ordem da cadeia. Sem omp (nuvem), NIM primeiro.
@@ -57,12 +57,13 @@ if command -v omp >/dev/null 2>&1; then
     review)   chain="codex-luna5 cli-luna nim-vl" ;;
   esac
 else
-  # Nuvem, sem omp: NVIDIA NIM primeiro (API direta); CLI do Codex como segunda opção.
+  # Nuvem, sem omp: só NVIDIA NIM (API direta). O Codex CLI não entra aqui porque sem omp
+  # não há medição de cota para ele, e cota desconhecida não conta como capacidade.
   case "$role" in
-    critical) chain="nim-lightning cli-sol" ;;
-    leader)   chain="nim-vl cli-terra" ;;
-    worker)   chain="nim-lightning cli-luna" ;;
-    review)   chain="nim-vl cli-luna" ;;
+    critical) chain="nim-lightning" ;;
+    leader)   chain="nim-vl" ;;
+    worker)   chain="nim-lightning" ;;
+    review)   chain="nim-vl" ;;
   esac
 fi
 primary="${chain%% *}"

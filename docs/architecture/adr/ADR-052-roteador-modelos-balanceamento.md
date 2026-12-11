@@ -48,7 +48,7 @@ Medições em 2026-12-11 com `omp usage --json`:
 
 [DECIDIDO-CEO 2026-12-11, revogável por Julio]. Esta seção altera as decisões 1 a 7 acima:
 
-1. Nuvem, sem `omp`: NVIDIA NIM vai primeiro (API direta com `NVIDIA_API_KEY`); o Codex CLI fica como segunda opção.
+1. Nuvem, sem `omp`: só NVIDIA NIM (API direta com `NVIDIA_API_KEY`). O Codex CLI não entra na cadeia da nuvem, porque sem `omp` não há medição de cota para ele.
 2. Mac, com `omp`: a lane primária do papel vai na frente quando elegível. Primária é `gpt-6.2-sol` para `critical`, `gpt-6.1-terra` para `leader` e `gpt-6-luna` para `worker`. Entre as demais, vale a de menor consumo.
 3. `claude` sai da cadeia de todos os papéis. Sem lane elegível, o roteador sai com 75 e o subagente Claude entra como fallback, fora do roteador.
 
