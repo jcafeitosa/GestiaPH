@@ -7,6 +7,10 @@ import { db } from "../../db/client.ts";
 import { platformRoleGrants, user } from "../../db/schema.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
+// Never skip silently in CI: a missing database must fail the run, not pass it without these tests.
+if (!enabled && (process.env.CI || process.env.REQUIRE_DB)) {
+  throw new Error("pilot-lead-db.test: TEST_DATABASE_URL is required in CI (CI or REQUIRE_DB is set)");
+}
 const RUN = crypto.randomUUID().slice(0, 8);
 
 describe.skipIf(!enabled)("M61 public pilot lead (Postgres)", () => {

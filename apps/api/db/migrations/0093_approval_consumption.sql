@@ -20,4 +20,14 @@ ALTER TABLE "approval_consumption" ENABLE ROW LEVEL SECURITY;--> statement-break
 ALTER TABLE "approval_consumption" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE POLICY "approval_consumption_tenant_isolation" ON "approval_consumption" AS PERMISSIVE FOR ALL TO public USING ("approval_consumption"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("approval_consumption"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
 -- Append-only for the app: no UPDATE, no DELETE.
-GRANT SELECT, INSERT ON "approval_consumption" TO gestiaph_app;
+GRANT SELECT, INSERT ON "approval_consumption" TO gestiaph_app;--> statement-breakpoint
+-- The act an approval authorizes is fixed once set: UPDATE may change status, but never re-point the subject.
+CREATE OR REPLACE FUNCTION approval_subject_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF OLD.subject_type IS NOT NULL AND (NEW.subject_type IS DISTINCT FROM OLD.subject_type OR NEW.subject_id IS DISTINCT FROM OLD.subject_id) THEN
+    RAISE EXCEPTION 'approval subject is immutable once set' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END
+$$;--> statement-breakpoint
+CREATE TRIGGER "approval_subject_immutable" BEFORE UPDATE OF "subject_type", "subject_id" ON "approval" FOR EACH ROW EXECUTE FUNCTION approval_subject_immutable();

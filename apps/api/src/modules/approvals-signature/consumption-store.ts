@@ -56,10 +56,17 @@ export const approvalConsumptionStore: ApprovalConsumptionStore = {
     }
     assertApprovalConsumable(approval, input);
 
+    // The consumer is the session's user (app.user_id), never a caller-supplied value: the record is who consumed it.
+    const [session] = await tx.execute<{ user_id: string | null }>(
+      sql`select nullif(current_setting('app.user_id', true), '') as user_id`,
+    );
+    const consumedBy = session?.user_id ?? null;
+    if (consumedBy === null) throw new DomainError("consumer_required", "A session user is required to consume");
+
     try {
       const [inserted] = await tx.execute<ConsumptionRow>(sql`
         insert into approval_consumption (coproperty_id, approval_id, subject_type, subject_id, consumed_by)
-        values (${input.copropertyId}::uuid, ${input.approvalId}, ${input.subjectType}, ${input.subjectId}, ${input.consumedBy})
+        values (${input.copropertyId}::uuid, ${input.approvalId}, ${input.subjectType}, ${input.subjectId}, ${consumedBy})
         returning consumed_at`);
       if (!inserted) throw new Error("approval_consumption insert returned no row");
       return { approvalId: input.approvalId, consumedAt: inserted.consumed_at };

@@ -42,7 +42,6 @@ function input(copropertyId: string, approvalId: string, over: Partial<ConsumeAp
     copropertyId,
     subjectType: "document_asset",
     subjectId: "doc-42",
-    consumedBy: DEV_USER_GAMMA,
     ...over,
   };
 }
@@ -153,6 +152,23 @@ describe.skipIf(!DB_TESTS)("M36 single-use consumption in Postgres", () => {
       ),
     );
     expect(deleted).toMatch(/permission denied/);
+  });
+
+  test("the consumer recorded is the session user, not a value the caller passes", async () => {
+    const id = await seedApproval(DEV_COPROPERTY_A);
+    await consume(DEV_COPROPERTY_A, input(DEV_COPROPERTY_A, id));
+    const rows = await withTenantContext(ctx(DEV_COPROPERTY_A), (tx) =>
+      tx.execute<{ consumed_by: string }>(sql`select consumed_by from approval_consumption where approval_id = ${id}`),
+    );
+    expect(rows[0]?.consumed_by).toBe(DEV_USER_GAMMA);
+  });
+
+  test("consuming without a session user is refused with consumer_required", async () => {
+    const id = await seedApproval(DEV_COPROPERTY_A);
+    const code = await codeOf(
+      ownerTx(DEV_COPROPERTY_A, (tx) => approvalConsumptionStore.consumeApproval(tx, input(DEV_COPROPERTY_A, id))),
+    );
+    expect(code).toBe("consumer_required");
   });
 
   test("another copropiedad cannot consume the approval (approval_not_found) and cannot read its consumption", async () => {
