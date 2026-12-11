@@ -38,7 +38,7 @@ function stableUuid(prefix: string, n: number): string {
 	return `${prefix}-0000-4000-8000-${String(n).padStart(12, "0")}`;
 }
 
-const unitId = (co: number, i: number) => stableUuid("aa000001", co * 100 + i);
+export const unitId = (co: number, i: number) => stableUuid("aa000001", co * 100 + i);
 const personId = (co: number, slot: number) =>
 	stableUuid("bb000001", co * 100 + slot);
 // unit_membership has no natural unique key for these rows, so its id is fixed too: reruns must not duplicate links.
