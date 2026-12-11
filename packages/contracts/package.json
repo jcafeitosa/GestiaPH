@@ -7,13 +7,22 @@
     "./ai": "./src/ai.ts",
     "./council": "./src/council.ts",
     "./governance": "./src/governance.ts",
+    "./intranet": "./src/intranet.ts",
+    "./vitrine": "./src/vitrine.ts",
     "./finance": "./src/finance.ts",
     "./operations": "./src/operations.ts",
     "./reservations": "./src/reservations.ts",
     "./workforce": "./src/workforce.ts",
     "./security": "./src/security.ts",
     "./tenant": "./src/tenant.ts",
-    "./wifi-nas": "./src/wifi-nas.ts"
+    "./wifi-nas": "./src/wifi-nas.ts",
+    "./platform-sales": "./src/platform-sales.ts",
+    "./platform-ops": "./src/platform-ops.ts",
+    "./directorio": "./src/directorio.ts",
+    "./calls": "./src/calls.ts",
+    "./session": "./src/session.ts",
+    "./agents": "./src/agents.ts",
+    "./errors": "./src/errors.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"
