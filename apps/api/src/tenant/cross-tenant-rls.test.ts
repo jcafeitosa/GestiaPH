@@ -12,7 +12,7 @@
 // To add a probed table, see the header of cross-tenant-probe.ts.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
-import { inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import {
   accessAuditLog,
   staffMembers,
@@ -374,6 +374,13 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
   platform_support_session: "covered by platform-support-session-ab.test.ts: a rollback-only transaction, because the table is append-only and the harness cannot clean up after itself.",
 };
 
+
+/** Error text from a rejected insert: drizzle may wrap the pg error, so check the message and the cause. */
+const dbErrorText = (e: unknown): string => {
+  const err = e as { message?: string; code?: string; cause?: { code?: string } } | null;
+  return `${err?.message ?? ""} ${err?.code ?? ""} ${err?.cause?.code ?? ""}`;
+};
+
 describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves tenant B", () => {
   let unitA = "";
   let unitB = "";
@@ -452,8 +459,8 @@ describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves te
   afterAll(async () => {
     for (const co of [A, B]) {
       await ownerTx(co, async (tx) => {
-        await tx.delete(timeEntries).where(inArray(timeEntries.staffMemberId, crossStaffIds));
-        await tx.delete(staffMembers).where(inArray(staffMembers.id, crossStaffIds));
+        if (crossStaffIds.length > 0) await tx.delete(timeEntries).where(inArray(timeEntries.staffMemberId, crossStaffIds));
+        if (crossStaffIds.length > 0) await tx.delete(staffMembers).where(inArray(staffMembers.id, crossStaffIds));
       });
     }
   });
@@ -498,20 +505,42 @@ describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves te
 
   afterAll(async () => {
     await ownerTx(A, async (tx) => {
-      await tx.delete(staffChangeLog).where(inArray(staffChangeLog.staffId, staffFixtures.staffIds));
-      await tx.delete(staffAssignments).where(inArray(staffAssignments.staffId, staffFixtures.staffIds));
+      if (staffFixtures.staffIds.length > 0) await tx.delete(staffChangeLog).where(inArray(staffChangeLog.staffId, staffFixtures.staffIds));
+      if (staffFixtures.staffIds.length > 0) await tx.delete(staffAssignments).where(inArray(staffAssignments.staffId, staffFixtures.staffIds));
     });
     await ownerTx(B, async (tx) => {
-      await tx.delete(staffChangeLog).where(inArray(staffChangeLog.staffId, staffFixtures.staffIds));
-      await tx.delete(staffAssignments).where(inArray(staffAssignments.staffId, staffFixtures.staffIds));
+      if (staffFixtures.staffIds.length > 0) await tx.delete(staffChangeLog).where(inArray(staffChangeLog.staffId, staffFixtures.staffIds));
+      if (staffFixtures.staffIds.length > 0) await tx.delete(staffAssignments).where(inArray(staffAssignments.staffId, staffFixtures.staffIds));
     });
     for (const co of [A, B]) {
       await ownerTx(co, async (tx) => {
-        await tx.delete(staffMembers).where(inArray(staffMembers.id, staffFixtures.staffIds));
-        await tx.delete(staffRoleCatalog).where(inArray(staffRoleCatalog.id, staffFixtures.roleIds));
+        if (staffFixtures.staffIds.length > 0) await tx.delete(staffMembers).where(inArray(staffMembers.id, staffFixtures.staffIds));
+        if (staffFixtures.roleIds.length > 0) await tx.delete(staffRoleCatalog).where(inArray(staffRoleCatalog.id, staffFixtures.roleIds));
         if (staffFixtures.teamIds.length > 0) await tx.delete(staffTeams).where(inArray(staffTeams.id, staffFixtures.teamIds));
       });
     }
+  });
+
+  test("M39 time entries: a correction must reference an entry of the same coproperty (FK, not only app code)", async () => {
+    const [entryA] = await ownerTx(A, (tx) =>
+      tx.select({ id: timeEntries.id }).from(timeEntries).where(eq(timeEntries.copropertyId, A)).limit(1),
+    );
+    const [staffB] = await ownerTx(B, (tx) =>
+      tx.select({ id: staffMembers.id }).from(staffMembers).where(eq(staffMembers.copropertyId, B)).limit(1),
+    );
+    expect(entryA).toBeDefined();
+    expect(staffB).toBeDefined();
+    const crossCorrection = await ownerTx(B, (tx) =>
+      tx
+        .insert(timeEntries)
+        .values({ copropertyId: B, staffMemberId: staffB!.id, kind: "exit", source: "app", countryCode: "CO", correctionOf: entryA!.id })
+        .then(
+          () => null,
+          (e: unknown) => e,
+        ),
+    );
+    expect(crossCorrection).not.toBeNull();
+    expect(dbErrorText(crossCorrection)).toMatch(/23503|foreign key/);
   });
 
   test("M1 units: tenant A reads, updates and deletes none of B's units", async () => {
