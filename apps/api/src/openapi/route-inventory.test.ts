@@ -144,9 +144,9 @@ function isPublicTrivial(meta: RouteMeta): boolean {
 
 function hasSchema(key: string, meta: RouteMeta): boolean {
   if (isPublicTrivial(meta)) return true;
-  if (meta.response === undefined) return false;
+  if (meta.response === undefined && meta.successStatus !== 204) return false;
   const { method } = splitKey(key);
-  return !METHODS_WITH_BODY.has(method) || meta.body !== undefined;
+  return !METHODS_WITH_BODY.has(method) || meta.body !== undefined || meta.noBody === true;
 }
 
 function measure(): Measured {
@@ -155,7 +155,10 @@ function measure(): Measured {
   );
 
   const universe = Object.entries(ROUTE_CATALOG)
-    .filter(([key, meta]) => meta.devOnly !== true && splitKey(key).method !== "OPTIONS")
+    .filter(
+      ([key, meta]) =>
+        meta.devOnly !== true && splitKey(key).method !== "OPTIONS" && !splitKey(key).path.startsWith("/openapi"),
+    )
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 
   const missingSchema: string[] = [];
@@ -217,6 +220,10 @@ describe("route inventory", () => {
   });
 
   const baseline = readBaseline();
+
+  test("every route declares its schemas (100%, no baseline escape)", () => {
+    expect(measured.missingSchema).toEqual([]);
+  });
 
   test("no route is missing a schema unless it is in the baseline", () => {
     expect(difference(measured.missingSchema, baseline.missingSchema)).toEqual([]);

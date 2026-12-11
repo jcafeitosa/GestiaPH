@@ -81,6 +81,7 @@ RN-13 (sem claim jurídico): copy de canal, FAQ e resposta da IA não afirmam va
 RN-14 (sem voz): nenhuma interação por voz em GA. Fonte: [ADR-008](../../architecture/adr/ADR-008-ia-assistants.md).
 RN-15 (break-glass): leitura de conteúdo L2 por `platform_operator` exige break-glass com motivo, expiração e registro em M34. Fonte: [modulo-ia-canales-multicanal](../../product/modulo-ia-canales-multicanal.md).
 RN-16 (kill switch): ativação pelo `director` ou `platform_operator` interrompe novas `ai_run` e envios automáticos do tenant; as pendências vão a `dead` ou a revisão humana. Fonte: [ADR-019](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md); [ADR-013](../../architecture/adr/ADR-013-agent-os-platform-runtime.md).
+RN-17 (LlmProvider): `LlmProvider` é a porta única de chamada a provedor de LLM (provedor escolhido em Q-6), com `ai.personal_data_basis`, cota por plano e kill switch (RN-16). Também é usada por agentes de outros módulos como `AiRun` do M42, entre eles o agente de avaliação preventiva de M53, que só retém e é fail-closed (M53 RN-29). Decisão do Julio, 2026-12-10.
 
 ## 5. Modelo de dados
 
@@ -372,6 +373,7 @@ Decisões:
 | D-17 | Runtime de agentes e orquestração fora deste módulo (M42, ADR-013, ADR-014). | [ADR-013](../../architecture/adr/ADR-013-agent-os-platform-runtime.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): runtime de agentes fica no M42: fronteira já definida |
 | D-18 | Emissão de documento fiscal fora deste módulo (M13, DIAN). | [M13](./M13-fiscal-contabilidad.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): emissão de documento fiscal fica fora do M19 (M13): fronteira fiscal |
 | D-19 | Brasil fora do sistema (D-O1). | [decisoes-do-dono-2026-12-09](../../programa/decisoes-do-dono-2026-12-09.md) D-O1 | `aceita (D-O1: fora do sistema)` |
+| D-20 | `LlmProvider` do M19 atende o agente de avaliação preventiva de M53 (`AiRun` do M42), só retém, fail-closed (RN-17; M53 RN-29, D-20) | decisão Julio 2026-12-10 | `[DECIDIDO-CEO 2026-12-10, revogável]` |
 
 Conflitos de fonte (registro: `docs/programa/registro-conflitos/M10a19.md`): D-2 (`pendente CEO`), D-9 (`pendente CEO`), D-10 (`resolvido`), D-11 (`pendente asesor`).
 
@@ -426,3 +428,4 @@ Conflitos de fonte (registro: `docs/programa/registro-conflitos/M10a19.md`): D-2
 | M19-8 | Janela horária por `comms.quiet_hours` e kill switch | G-AGENT-OPS, G-LEGAL-COMMS-HORARIO | Q-3, ADR-019 |
 | M19-9 | Portero IA piloto (etapa C da fonte de produto), sem autorização de acesso | G-IA | M3, M19-6 |
 | M19-10 | Adaptadores de e-mail e Telegram | G-COMMS-EMAIL-SMS | Q-7, D-6 |
+| M19-11 | Porta `LlmProvider` consumida por agentes de outros módulos, incluindo a avaliação preventiva de M53 (RN-17, D-20) | G-IA, G-AGENT-OPS | M19-5, M53-12 |

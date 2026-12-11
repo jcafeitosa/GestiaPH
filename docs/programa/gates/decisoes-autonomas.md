@@ -16,7 +16,7 @@ Data de referência: 2026-12-09. Fonte: blocos "Decisão" dos dossiês em `docs/
 
 | Gate | Estado adotado | Evidência principal | Motivo | CEO |
 |---|---|---|---|---|
-| G-TENANT | `en progreso` | `apps/api/db/migrations/0001_tenant_rls.sql`; job `tenant-rls` em `.github/workflows/ci.yml:63` | RLS e `SET LOCAL` existem; RLS ativo em 21 de 21 tabelas com `coproperty_id`; job `tenant-rls` exigido pela proteção de `main` e verde. Falta: TLS e teste cross-tenant ao vivo no MQTT, teste A→B em M1/M2/`event_store`, padrão único de transação por request. Redis não é usado pelo código. Evidência completa: [pedido-reavaliacao-g-tenant-2026-12-10.md](../pedido-reavaliacao-g-tenant-2026-12-10.md) | sim (decidido pelo CEO em 2026-12-10: `en progreso`) |
+| G-TENANT | `cumplido` | `apps/api/db/migrations/0001_tenant_rls.sql`; job `tenant-rls` em `.github/workflows/ci.yml:63` | RLS e `SET LOCAL` existem; RLS ativo em 21 de 21 tabelas com `coproperty_id`; job `tenant-rls` exigido pela proteção de `main` e verde. Falta: TLS e teste cross-tenant ao vivo no MQTT, teste A→B em M1/M2/`event_store`, padrão único de transação por request. Redis não é usado pelo código. Evidência completa: [pedido-reavaliacao-g-tenant-2026-12-10.md](../pedido-reavaliacao-g-tenant-2026-12-10.md) | sim (CEO 2026-12-10: `en progreso`; cumprido em 2026-12-11 por [ADR-036](../../architecture/adr/ADR-036-modelo-confianca-guc-tenant.md), `[DECIDIDO-CEO 2026-12-11, revogável]`, assinatura do CISO sobre `8d9152ed`) |
 | G-SCOPE | `abierto` | `cluster-produto-escopo.md` (Rodada 1) | Escopo documentado; fechamento de vendas com a onda não existe | sim (checkbox `debate-cpo.md` L378) |
 | G-COVERAGE | `doc cumplido` com ressalva | `cluster-produto-escopo.md` (Rodada 3) | Documento completo; demos P0 humanas pendentes | sim (dono e matriz oficial de 27 vs 26 vendors) |
 | G-PAY | `en progreso` | `apps/api/src/payments/wompi-routes.ts:100-156` (valida checksum; persiste idempotente em `wompi_webhook_events`, LF-41 `2392002`) | Mapeo a PaymentIntent/ledger pendiente; GO exige webhook persistente com idempotência, `WOMPI_ENV` obrigatório e PT nomeada | sim (titular Wompi: D1 NIT da copropiedade) |
@@ -42,7 +42,7 @@ Data de referência: 2026-12-09. Fonte: blocos "Decisão" dos dossiês em `docs/
 | G-DESKTOP-NIGHTLY-SYNC | `abierto` | `cluster-agentes-integracoes.md` L304 | ADR-014 vs ADR-021 | sim |
 | G-LEGAL-ASM, G-LEGAL-PQRS, G-LEGAL-COBRANZA, G-DPA-BIO-STAFF | `abierto` | `cluster-juridico-privacidade.md` L36 | Sem envio ao asesor | sim |
 | G-LEGAL-MKT | `en progreso` | `cluster-juridico-privacidade.md` L36 | Decisão CEO interina vigente | sim (copy `valid_until` 2026-03-31 vencido) |
-| G-OPS, G-SAC-TIER, G-COMPLIANCE-AUDIT | `en progreso` | `cluster-operacao-soporte.md` L168 | Documentação e código SAC fora de GA; `ceo-orquestracao.md:273` diz `abierto` | sim (único mecanismo L0 e auditor canônico) |
+| G-OPS, G-SAC-TIER, G-COMPLIANCE-AUDIT | `en progreso` | `cluster-operacao-soporte.md` L168 | Plantão do conjunto decidido em 2026-12-10 (configuração do tenant, M52-14). Drill P0 e acta do SAC-L0 de plataforma seguem abertos; `ceo-orquestracao.md:273` diz `abierto` | sim (drill P0 e equipe de plataforma) |
 | ADR-006 / ADR-008 / ADR-020 / ADR-021 / ADR-007 | manter status do arquivo (`proposed`) até decisão | `cluster-*` | Frontmatter e corpo divergem | sim |
 
 ## Itens que não foram decididos aqui

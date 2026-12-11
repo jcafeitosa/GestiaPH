@@ -106,4 +106,9 @@ mandato: doc-only — sin apps/ ni código
 
 - [Resoluções jurídicas provisórias (2026-12-10)](resolucoes-juridicas-provisorias-2026-12-10.md): decisões jurídicas provisórias, pendentes de revisão jurídica.
 - [Resoluções jurídicas provisórias: gravações LiveKit e PA-109 (2026-12-10)](resolucoes-juridicas-livekit-2026-12-10.md): gravação de assembleias, citofonía e rádio; PA-109; pendentes de revisão jurídica.
+
+- [Revisão de QA (2026-12-10)](../revisao/2026-12-10-qa.md): achados P0 a P2 de cobertura, RLS, E2E e flakiness.
+- [Estratégia de QA do programa](qa-estrategia-2026-12-10.md): pirâmide, gates de CI e critérios de merge para módulos (líder de QA).
 - [Resoluções jurídicas provisórias: retenção, direitos do titular e receita de bens comuns (2026-12-10)](resolucoes-juridicas-retencao-2026-12-10.md): M3, M4, M5, M16, M29, M34 e M50; pendentes de revisão jurídica.
+- [Resoluções jurídicas provisórias: traspaso, espaços, pessoal e antifraude (2026-12-10)](resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md): M31, M51, M52 e M53; pendentes de revisão jurídica.
+- [Resoluções provisórias destravadas (2026-12-11): Ley 1581, assembleia, comunicações, fiscal e contratos](resolucoes-juridicas-destravadas-2026-12-11.md): 101 linhas pendentes; o que ficou aberto e por quê no fim.
