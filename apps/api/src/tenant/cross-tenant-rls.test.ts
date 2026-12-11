@@ -58,6 +58,7 @@ import {
   tenantTables,
 } from "./cross-tenant-probe.ts";
 import { PROBED_TABLES } from "./cross-tenant-probe-tables.ts";
+import { db } from "../db/client.ts";
 import { ownerLinkActive, ownerTx } from "./owner-write.ts";
 
 const DEV_MC = DEV_MANAGEMENT_COMPANY_ID;
@@ -376,8 +377,8 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
 
 /** Error text from a rejected insert: drizzle may wrap the pg error, so check the message and the cause. */
 const dbErrorText = (e: unknown): string => {
-  const err = e as { message?: string; code?: string; cause?: { code?: string } } | null;
-  return `${err?.message ?? ""} ${err?.code ?? ""} ${err?.cause?.code ?? ""}`;
+  const err = e as { message?: string; code?: string; errno?: string; cause?: { message?: string; code?: string; errno?: string } } | null;
+  return [err?.message, err?.code, err?.errno, err?.cause?.message, err?.cause?.code, err?.cause?.errno].filter(Boolean).join(" ");
 };
 
 describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves tenant B", () => {
@@ -501,6 +502,11 @@ describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves te
     // The fixtures have no membership for A, so this test adds one for DEV_USER_ALPHA and removes it afterwards.
     // Memberships need an ACTIVE coproperty_management link (migration 0085 policy), so link A first.
     await ownerLinkActive(A, DEV_MANAGEMENT_COMPANY_ID);
+    // The membership references the user table, which the seed does not fill for this id.
+    await db
+      .insert(user)
+      .values({ id: DEV_USER_ALPHA, name: "cross-m52", email: `${DEV_USER_ALPHA}@test.local`, emailVerified: true, createdAt: new Date(), updatedAt: new Date() })
+      .onConflictDoNothing();
     const added = await ownerTx(A, (tx) =>
       tx
         .insert(memberships)
