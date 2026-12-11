@@ -1,36 +1,78 @@
 # PLAN B, NOT ACTIVE: ephemeral self-hosted GitHub Actions runner for jcafeitosa/GestiaPH only.
 # Runs on the maintainer's Mac under OrbStack. See docs/operacao/plano-b-ci-local.md.
 #
-# Isolation rules:
-# - Own compose project (`gestiaph-ci-runner`), own network, own anonymous volumes.
-# - No bind mounts of the repository or of the host, and NO host Docker socket.
-#   Jobs get Docker through a DinD daemon that has no access to host volumes,
-#   so it can never see or touch `gestiaph_db-data` or any other GestiaPH volume.
-# - Egress: `egress-guard` owns the network namespace that `runner` and `dind` share and
-#   applies a default-DROP allowlist (egress-guard.sh). Host, LAN and other compose projects
-#   are unreachable. Acceptance test: test-egress.sh (must print PASS before any activation).
-# - The runner is ephemeral: it takes ONE job and exits; `restart: always` brings a fresh one.
-# - Credentials: up.sh reads the PAT from the macOS Keychain and passes it in the environment.
-#   No file in the repository or on disk holds it.
+# Topology (rev. 3, after the CISO review):
+# - ci-internal (internal: true): no route out of the Docker host. Members: runner, dind, registrar.
+# - ci-egress: the only way out. Member: egress-gateway, and only it.
+# - egress-gateway sits on both networks and enforces the allowlist (egress-gateway.sh).
+#   Its rules are outside dind's and the runner's control: a privileged dind can flush its own
+#   iptables, but traffic still has no route except through the gateway.
+# - The runner and dind have a default route via 172.28.0.2 (the gateway). Their rules do not
+#   matter for the internet; the gateway decides.
+# - registrar is the only container with the GitHub PAT. It writes one-use registration tokens to
+#   the `regtok` volume; the runner reads and deletes them. The PAT never reaches the runner or dind.
+# - No bind mounts of the repository or the host, and NO host Docker socket.
+# - Ephemeral runner: one job, then exit; `restart: always` starts a fresh one.
+# Acceptance test: test-egress.sh (must print PASS before any activation).
 name: gestiaph-ci-runner
 
+networks:
+  ci-internal:
+    internal: true # no default route out of the host; only peers on this network
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+  ci-egress: {}
+
+volumes:
+  dind-certs: {}
+  regtok: {}
+
 services:
-  egress-guard:
-    # alpine:3.20 pinned by digest. Installs iptables at start, then applies the policies.
+  egress-gateway:
+    # alpine:3.20 pinned by digest. Installs its tools at start (while egress is open), then applies policy.
     image: alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
     cap_add: [NET_ADMIN]
-    command: ["/bin/sh", "/egress-guard.sh"]
+    command: ["/bin/sh", "/egress-gateway.sh"]
     configs:
-      - source: egress-guard
-        target: /egress-guard.sh
+      - source: egress-gateway
+        target: /egress-gateway.sh
         mode: 0755
-    networks: [ci]
+    networks:
+      ci-internal:
+        ipv4_address: 172.28.0.2
+      ci-egress: {}
+    restart: unless-stopped
+
+  registrar:
+    # curlimages/curl 8.19.0 pinned by digest (curl and busybox sh). Only this container holds the PAT.
+    image: curlimages/curl:8.19.0@sha256:c03110c736db81bbe1be0296f1f1608c81b954b01626bdfb0a8f84e5bd00ff3c
+    user: root
+    cap_add: [NET_ADMIN]
+    # Default route via the gateway, the same as the runner: the only way out of ci-internal.
+    command: ["/bin/sh", "-c", "ip route replace default via 172.28.0.2 && exec /bin/sh /registrar.sh"]
+    dns: [172.28.0.2]
+    environment:
+      # Provided by up.sh from the Keychain. Never written to a file.
+      GITHUB_PAT: ${GITHUB_PAT:?run infra/ci-runner/up.sh, which reads the PAT from the Keychain}
+    configs:
+      - source: registrar
+        target: /registrar.sh
+        mode: 0755
+    volumes:
+      - regtok:/regtok
+    networks:
+      ci-internal: {}
+    depends_on:
+      egress-gateway:
+        condition: service_started
     restart: unless-stopped
 
   dind:
-    # docker:dind pinned by digest (manifest index).
+    # docker:dind pinned by digest (manifest index). Default route set before dockerd starts.
     image: docker:dind@sha256:637dfe00c0d4978768f4037864ecf8cb35f7a7ca6125f588fda21846f324141f
     privileged: true # required by dind; no host mounts, so it cannot reach host data
+    entrypoint: ["/bin/sh", "-c", "ip route replace default via 172.28.0.2; exec dockerd-entrypoint.sh dockerd"]
     environment:
       DOCKER_TLS_CERTDIR: /certs
     volumes:
@@ -38,33 +80,37 @@ services:
     # CISO: no persistent image store (cache poisoning). Wiped when the container is recreated.
     tmpfs:
       - /var/lib/docker:size=40g
-    network_mode: "service:egress-guard"
-    depends_on: [egress-guard]
+    networks:
+      ci-internal:
+        ipv4_address: 172.28.0.10
+    dns: [172.28.0.2]
+    depends_on: [egress-gateway]
     restart: unless-stopped
 
   runner:
-    # actions-runner 2.339.0 pinned by digest (manifest index).
+    # actions-runner 2.339.0 pinned by digest (manifest index). Starts as root only to set the route.
     image: ghcr.io/actions/actions-runner:2.339.0@sha256:10b27a808cadac719f97ba54e0aad3f97de2809fae33a9d7c0e7173147952359
-    depends_on: [dind]
+    user: root
+    cap_add: [NET_ADMIN]
+    depends_on: [dind, registrar, egress-gateway]
     environment:
-      DOCKER_HOST: tcp://127.0.0.1:2376
+      DOCKER_HOST: tcp://dind:2376
       DOCKER_TLS_VERIFY: "1"
       DOCKER_CERT_PATH: /certs/client
       RUNNER_REPO_URL: https://github.com/jcafeitosa/GestiaPH
       RUNNER_LABELS: ${RUNNER_LABELS:-gestiaph-ci-local}
       RUNNER_NAME_PREFIX: gestiaph-local
-      # Fine-grained token limited to this repo ("Administration: read/write" only).
-      # Exported by up.sh from the Keychain; the entrypoint drops it before any job runs.
-      GITHUB_PAT: ${GITHUB_PAT:?run infra/ci-runner/up.sh, which reads the PAT from the Keychain}
     volumes:
       - dind-certs:/certs:ro
-    network_mode: "service:egress-guard"
-    depends_on: [egress-guard]
-    entrypoint: ["/bin/bash", "/entrypoint.sh"]
+      - regtok:/regtok
     configs:
-      - source: entrypoint
-        target: /entrypoint.sh
+      - source: runner-entrypoint
+        target: /runner-entrypoint.sh
         mode: 0755
+    entrypoint: ["/bin/bash", "/runner-entrypoint.sh"]
+    networks:
+      ci-internal: {}
+    dns: [172.28.0.2]
     deploy:
       resources:
         limits:
@@ -73,25 +119,9 @@ services:
     restart: always
 
 configs:
-  egress-guard:
-    file: ./egress-guard.sh
-  entrypoint:
-    content: |
-      #!/bin/bash
-      set -euo pipefail
-      # Short-lived registration token for this repo only; the PAT is dropped before any job runs.
-      token=$$(curl -fsS -X POST -H "Authorization: Bearer $${GITHUB_PAT}" \
-        -H "Accept: application/vnd.github+json" \
-        "https://api.github.com/repos/jcafeitosa/GestiaPH/actions/runners/registration-token" \
-        | sed -n 's/.*"token": *"\([^"]*\)".*/\1/p')
-      unset GITHUB_PAT
-      ./config.sh --unattended --ephemeral --replace \
-        --url "$${RUNNER_REPO_URL}" --token "$${token}" \
-        --labels "$${RUNNER_LABELS}" --name "$${RUNNER_NAME_PREFIX}-$$(hostname)" --disableupdate
-      exec ./run.sh
-
-networks:
-  ci: {}
-
-volumes:
-  dind-certs: {}
+  egress-gateway:
+    file: ./egress-gateway.sh
+  registrar:
+    file: ./registrar.sh
+  runner-entrypoint:
+    file: ./runner-entrypoint.sh

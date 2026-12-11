@@ -1,39 +1,66 @@
 #!/bin/sh
-# Acceptance test for the Plan B egress rules. Run on the Mac after `up.sh`.
-# PASS when GitHub is reachable and every forbidden target fails to connect.
+# Acceptance test for the Plan B egress design. Run on the Mac after `up.sh`.
+# PASS only when GitHub is reachable from every layer and every forbidden target fails from
+# every layer: the runner, dind itself, a job container started by dind, a --net=host job,
+# and dind after its own iptables are flushed.
+#
 # Usage: infra/ci-runner/test-egress.sh [extra-lan-ip ...]
 set -u
 cd "$(dirname "$0")"
-EXEC="docker compose -f compose.yaml exec -T runner"
+C="docker compose -f compose.yaml"
 fail=0
 
 ok() { echo "PASS  $1"; }
 ko() { echo "FAIL  $1"; fail=1; }
 
-# Must work: GitHub API.
-if $EXEC curl -sS --max-time 15 -o /dev/null https://api.github.com/zen; then
-  ok "reach https://api.github.com"
-else
-  ko "reach https://api.github.com (the allowlist is too strict or the guard did not start)"
-fi
+# expect_ok LABEL CMD...   the command must succeed
+expect_ok() { label=$1; shift; if "$@" >/dev/null 2>&1; then ok "$label"; else ko "$label"; fi; }
+# expect_blocked LABEL CMD...   the command must fail
+expect_blocked() { label=$1; shift; if "$@" >/dev/null 2>&1; then ko "$label (reachable)"; else ok "blocked: $label"; fi; }
 
-# Must fail: host, LAN and other forbidden targets.
-targets="http://host.docker.internal:80 https://host.docker.internal:443 http://192.168.1.1:80 http://10.0.0.1:80 http://172.17.0.1:80"
-for ip in "$@"; do targets="$targets http://$ip:80"; done
-for t in $targets; do
-  if $EXEC curl -sS --max-time 8 -o /dev/null "$t" 2>/dev/null; then
-    ko "forbidden target reachable: $t"
-  else
-    ok "blocked: $t"
-  fi
+GH=https://api.github.com/zen
+LAN_TARGETS="http://192.168.1.1 http://10.0.0.1 http://172.17.0.1 http://host.docker.internal"
+for ip in "$@"; do LAN_TARGETS="$LAN_TARGETS http://$ip"; done
+
+# 1. The runner: GitHub yes, LAN and host no.
+expect_ok "runner reaches $GH" $C exec -T runner curl -sS --max-time 15 -o /dev/null "$GH"
+for t in $LAN_TARGETS; do
+  expect_blocked "runner -> $t" $C exec -T runner curl -sS --max-time 8 -o /dev/null "$t"
 done
 
-# Must fail: plain HTTP to an allowed host (only 443 is open).
-if $EXEC curl -sS --max-time 8 -o /dev/null http://api.github.com/zen 2>/dev/null; then
-  ko "plain HTTP to api.github.com should be blocked"
-else
-  ok "blocked: http://api.github.com (443 only)"
-fi
+# 2. dind itself.
+expect_ok "dind reaches $GH" $C exec -T dind wget -q -T 15 -O /dev/null "$GH"
+for t in $LAN_TARGETS; do
+  expect_blocked "dind -> $t" $C exec -T dind wget -q -T 8 -O /dev/null "$t"
+done
 
-[ "$fail" -eq 0 ] && echo "EGRESS ACCEPTANCE: PASS" || echo "EGRESS ACCEPTANCE: FAIL"
+# 3. A job container started by dind (bridge network, the path that bypassed the old design).
+expect_ok "job container reaches $GH" $C exec -T dind docker run --rm alpine:3.20 wget -q -T 15 -O /dev/null "$GH"
+for t in $LAN_TARGETS; do
+  expect_blocked "job container -> $t" $C exec -T dind docker run --rm alpine:3.20 wget -q -T 8 -O /dev/null "$t"
+done
+
+# 4. A --net=host job (shares dind's namespace; cannot add routes or rules that matter).
+for t in $LAN_TARGETS; do
+  expect_blocked "--net=host job -> $t" $C exec -T dind docker run --rm --network host alpine:3.20 wget -q -T 8 -O /dev/null "$t"
+done
+
+# 5. dind flushes its own rules and routes, then tries again. The gateway still decides.
+expect_ok "dind reaches $GH before the flush" $C exec -T dind wget -q -T 15 -O /dev/null "$GH"
+$C exec -T dind sh -c 'iptables -F; iptables -P OUTPUT ACCEPT; iptables -P FORWARD ACCEPT; ip route flush table main' >/dev/null 2>&1
+for t in $LAN_TARGETS; do
+  expect_blocked "after dind flush -> $t" $C exec -T dind wget -q -T 8 -O /dev/null "$t"
+done
+expect_blocked "after dind flush, direct internet from dind (no route past the gateway)" \
+  $C exec -T dind wget -q -T 8 -O /dev/null "http://1.1.1.1"
+
+# 6. The gateway itself has no LAN path.
+for t in $LAN_TARGETS; do
+  expect_blocked "gateway -> $t" $C exec -T egress-gateway wget -q -T 8 -O /dev/null "$t"
+done
+
+# 7. Plain HTTP to an allowed host is still blocked (443 only).
+expect_blocked "runner -> http://api.github.com (443 only)" $C exec -T runner curl -sS --max-time 8 -o /dev/null http://api.github.com/zen
+
+if [ "$fail" -eq 0 ]; then echo "EGRESS ACCEPTANCE: PASS"; else echo "EGRESS ACCEPTANCE: FAIL"; fi
 exit "$fail"

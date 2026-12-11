@@ -27,13 +27,24 @@ Un runner self-hosted en un repo público puede ejecutar código de cualquier PR
 4. Sin secretos en esos jobs (hoy usan solo `GITHUB_TOKEN`; no añadir secretos de despliegue al CI de PR).
 5. Runner **efímero** (`--ephemeral`): cada job corre en un contenedor limpio y el PAT se borra del entorno antes de ejecutar jobs.
 
-## 3a. Egress (control real, aplicado por `egress-guard`)
-- `egress-guard` es el dueño del namespace de red que comparten `runner` y `dind` (`network_mode: service:egress-guard`). Aplica política por defecto **DROP** en OUTPUT y FORWARD, IPv4 e IPv6.
-- Permitido: loopback; DNS (127.0.0.11 y los resolvers de `/etc/resolv.conf`); HTTPS (443) solo a los rangos `actions`, `api`, `web` y `packages` de `api.github.com/meta` más las IPs de GitHub, ghcr.io y Docker Hub resueltas al arrancar; y el puerto 2376 del `dind` dentro del mismo namespace.
-- Bloqueado: host (`host.docker.internal`), LAN, otros proyectos compose y cualquier HTTP sin TLS.
-- Límite conocido: las IPs de CDN rotan. Reiniciar `egress-guard` refresca la lista. Es un control de salida hacia Internet, no un proxy con reglas por dominio.
-- **Prueba de aceptación** (`infra/ci-runner/test-egress.sh`): GitHub debe responder; host, LAN (`192.168.1.1`, `10.0.0.1`, `172.17.0.1`), HTTP plano a GitHub y cualquier IP extra pasada como argumento deben fallar. Sin PASS no se activa.
-- No se pudo probar en OrbStack en esta sesión (sin Docker). La primera ejecución en el Mac de Julio es la prueba real.
+## 3a. Egress (rev. 3, tras la revisión 3 del CISO)
+Topología en `infra/ci-runner/compose.yaml`:
+- **`ci-internal`** (`internal: true`): no tiene ruta fuera del host. Miembros: `runner`, `dind`, `registrar`, `egress-gateway`.
+- **`ci-egress`**: la única salida. Miembro: **solo** `egress-gateway`.
+- **`egress-gateway`** (`infra/ci-runner/egress-gateway.sh`) es el único contenedor en ambas redes. Hace NAT y filtra el reenvío: política **DROP** en FORWARD, OUTPUT e INPUT (IPv4 e IPv6). Permite solo TCP 443 a los rangos de `api.github.com/meta` (`actions`, `api`, `web`, `packages`) y a las IPs de GitHub, ghcr.io y Docker Hub resueltas al arrancar. Deniega primero RFC 1918, link-local y CGNAT.
+- `runner` y `dind` tienen ruta por defecto vía `172.28.0.2`. Como `ci-internal` no tiene otra salida, todo el tráfico de `dind` (incluidos los contenedores de los jobs y `--net=host`) pasa por el gateway, que no está bajo su control.
+- DNS: `dnsmasq` del gateway en `172.28.0.2` reenvía a Docker.
+
+Respuestas a la revisión 3 del CISO:
+1. *dind privilegiado en la misma netns que el filtro:* ya no. El filtro vive en el gateway, otro contenedor. Un `iptables -F` dentro de `dind` no abre nada: no hay ruta fuera de `ci-internal`.
+2. *Contenedores del dind saliendo por FORWARD:* el tráfico de los jobs también pasa por el gateway, que filtra su FORWARD. No depende de `DOCKER-USER` ni de la netns del dind.
+3. *El test solo prueba el runner:* `test-egress.sh` ahora prueba runner, dind, un contenedor de job, un job `--net=host`, dind tras un `iptables -F` y el propio gateway.
+4. *El PAT se filtra al runner:* el PAT solo está en `registrar` (`infra/ci-runner/registrar.sh`). Este pide un token de registro (una vez, 1 h) y lo deja en el volumen `regtok`. El runner lo lee, lo borra y nunca tiene el PAT en su entorno. El token de registro sigue siendo sensible en la ventana de 1 h; por eso `--ephemeral`.
+
+Límites:
+- Las IPs de CDN rotan. Reiniciar `egress-gateway` refresca la lista.
+- El PAT sigue visible con `docker inspect` en `registrar` para quien tenga acceso al Mac.
+- No se probó en OrbStack en esta sesión (sin Docker). La primera ejecución de `test-egress.sh` en el Mac de Julio es la prueba real. Sin PASS no se activa.
 
 ## 3. Aislamiento de datos locales
 - Proyecto compose propio (`gestiaph-ci-runner`), red y volúmenes propios.
