@@ -37,6 +37,8 @@ export interface RouteMeta {
   query?: ZodType;
   /** Zod schema of the 2xx JSON response. */
   response?: ZodType;
+  /** Media type of the success body when it is not JSON (e.g. "text/csv"). Default application/json. */
+  responseContentType?: string;
   /** Success status code (default 200). */
   successStatus?: number;
   /** Request headers the route reads beyond the session (e.g. X-Vendor-Token, Idempotency-Key). */

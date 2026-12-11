@@ -48,3 +48,17 @@ como dueño. Las tablas siguen siendo del superusuario.
 - `select rolname, rolsuper, rolbypassrls from pg_roles where rolname like 'gestiaph%'`: el dueño debe estar en `f` y `f`.
 - `select pg_get_userbyid(relowner) from pg_class ... where relkind = 'r'` en `public`: solo `gestiaph_owner`.
 - `bun test src/tenant/rls-inventory.test.ts` con `TEST_DATABASE_URL` del dueño: 7 pass.
+
+## Testes locais: relay (`TEST_RELAY_DATABASE_URL`)
+
+Sem a senha do relay, a suíte da API falha em quatro testes de `outbox relay functions (0091, Postgres)` com `RELAY_DATABASE_URL is not set`. Sob `bun test`, o cliente do relay lê `TEST_RELAY_DATABASE_URL` (`apps/api/src/db/client.ts:38`). A CI faz isso sozinha: gera a senha e exporta a URL.
+
+Para rodar localmente, uma vez por base de teste, como superusuário:
+
+```sh
+psql -v ON_ERROR_STOP=1 -v owner_password="$OWNER_PW" -v api_password="$API_PW" \
+  -v relay_password="$RELAY_PW" -d gestiaph_test -f infra/postgres/sql/owner-bootstrap.sql
+export TEST_RELAY_DATABASE_URL="postgres://gestiaph_relay:$RELAY_PW@127.0.0.1:5432/gestiaph_test"
+```
+
+A senha do relay é de teste e não deve ir para o repositório. Sem `relay_password` o bootstrap cria o role como `NOLOGIN`, e os quatro testes continuam falhando. O bootstrap cria o role, então não é preciso criá-lo à mão. Só falta a senha.
