@@ -27,6 +27,7 @@ Espacio para **debates ejecutivos**, GTM y análisis de mercado. **No** incluye 
 | Dashboards DB-0–F | [mapa-dashboards-completo.md](mapa-dashboards-completo.md) · [DB-0 plataforma](dashboard-plataforma-saas.md) · [personas](dashboards-personas.md) · [L0–L3 integrados](modelo-clientes-dashboards-integrados.md) |
 | Jornadas J1–J10 | [jornadas-usuario.md](jornadas-usuario.md) |
 | Gates | [critico-consolidado.md](critico-consolidado.md) · [revisão onda 2 + M37/M38](critico-revisao-onda-2-m37-m38.md) |
+| Anti-fraude (M53) · matriz de ações críticas | [antifraude-matriz-acoes-criticas.md](antifraude-matriz-acoes-criticas.md) |
 | Judge (D1–D5) | [judge-avaliacao-decisoes.md](judge-avaliacao-decisoes.md) |
 | OMP / JEV / OpenCode Go | [omp-modelos-jev.md](omp-modelos-jev.md) |
 | Integrações (decidido) | [decisoes-pendentes-integracoes.md](decisoes-pendentes-integracoes.md) |
