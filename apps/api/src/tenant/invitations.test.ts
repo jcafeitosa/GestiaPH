@@ -2,7 +2,7 @@
 // runs in child processes. The child replaces Better Auth's getSession with headers (x-test-user, x-test-email,
 // x-test-verified). Rows are real Postgres rows: gated on TEST_DATABASE_URL.
 // access_audit_log is append-only, so this suite leaves its audit rows behind; coproperties are never deleted.
-import { ownerTx } from "./owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive, ownerTx } from "./owner-write.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
@@ -10,8 +10,6 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
   accessAuditLog,
-  coproperties,
-  managementCompanies,
   memberships,
   membershipInvitations,
   user,
@@ -185,11 +183,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("invitations and access audit (p
       { id: otherUser, email: otherEmail },
       { id: racer, email: raceEmail },
     ].map(({ id, email }) => ({ id, name: `Usuario ${id}`, email, emailVerified: true, createdAt: now, updatedAt: now }))));
-    await ownerTx(coA, (tx) => tx.insert(managementCompanies).values({ id: mcId, legalName: "Invitation test" }));
-    await ownerTx(coA, (tx) => tx.insert(coproperties).values([
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "Invitation test" });
+    await ownerInsertCoproperties([
       { id: coA, managementCompanyId: mcId, displayName: "Conjunto Invitaciones A", countryCode: "EC" },
       { id: coB, managementCompanyId: mcId, displayName: "Conjunto Invitaciones B", countryCode: "CO" },
-    ]));
+    ]);
+    // The production guard grants the scope only through an ACTIVE link (P0, 0085); accept inserts under it too.
+    await ownerLinkActive(coA, mcId);
+    await ownerLinkActive(coB, mcId);
     for (const row of [
       { userId: adminA, copropertyId: coA, managementCompanyId: mcId, roles: ["admin_ph"] },
       { userId: memberA, copropertyId: coA, managementCompanyId: mcId, roles: ["copropietario"] },

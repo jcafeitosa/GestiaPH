@@ -3,7 +3,8 @@
 // NODE_ENV (unset: derived from APP_ENV; "test" only under bun test, which sets it) -> auth, db/client, db/seed, integrations/agents/well-known
 // GESTIAPH_E0_DEV_AUTH (off; 1 refused unless dev/test) -> app, tenant/auth-dev
 // WEB_ORIGIN (http://localhost:5173 in dev/test; required by assertServerEnv) -> app, auth
-// DATABASE_URL (required) -> db/client, db/migrate, drizzle.config.ts
+// DATABASE_URL (required; the gestiaph_api login, P0 G-TENANT) -> db/client
+// MIGRATE_DATABASE_URL (required by migrate and drizzle-kit; the table owner, never read by the API) -> db/migrate, drizzle.config.ts
 // TEST_DATABASE_URL (empty; read only under bun test) -> db/client, test suites
 // BETTER_AUTH_URL (required by assertServerEnv) -> auth, integrations/agents/mcp-transport
 // BETTER_AUTH_SECRET (required by assertServerEnv) -> auth
@@ -13,8 +14,10 @@
 // GMAIL_USER, GMAIL_APP_PASSWORD, EMAIL_FROM (empty; required in production) -> auth/email-sender
 // EMAIL_OUTBOX_FILE (tmpdir()/gestiaph-email-outbox.jsonl) -> auth/auth
 // PORT (3000) -> index.ts
+// SHUTDOWN_TIMEOUT_MS (25000; positive integer ms) -> shutdown.ts, read by index.ts at boot
 // GESTIAPH_VERSION (0.1.0) -> health.ts
 // SEED_DEV_PASSWORD (required by seed, >= 12 chars) -> db/seed.ts
+// PORTERIA_DOC_MASTER_KEY, WORKER_DOC_MASTER_KEY (base64, 32 bytes, distinct; required by assertServerEnv in production, validated if set elsewhere) -> F2 M3 porteria / M72 workers document encryption
 // WOMPI_ENV, WOMPI_PUBLIC_KEY, WOMPI_PRIVATE_KEY, WOMPI_INTEGRITY_SECRET, WOMPI_EVENTS_SECRET (unset = Wompi off) -> wompi/config.ts
 //
 // Boot checks, run when this module loads:
@@ -22,7 +25,7 @@
 // - APP_ENV and NODE_ENV must agree. One exception: NODE_ENV=test with APP_ENV=development, because bun test sets
 //   NODE_ENV=test and must not fail under a development .env.
 // - GESTIAPH_E0_DEV_AUTH=1 is refused outside development/test.
-// DB tooling (migrate, seed, drizzle-kit) needs DATABASE_URL and nothing else: no HTTP variable is checked here.
+// DB tooling (migrate, seed, drizzle-kit) needs MIGRATE_DATABASE_URL and nothing else: no HTTP variable is checked here.
 // The HTTP server (src/index.ts) calls assertServerEnv() to require its production variables.
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -64,6 +67,8 @@ export const DEV_NODE_ENVS: Record<string, true> = { development: true, test: tr
 const IS_DEV = DEV_NODE_ENVS[NODE_ENV] === true;
 const DEV_AUTH = process.env.GESTIAPH_E0_DEV_AUTH === "1";
 const WEB_ORIGIN = optional("WEB_ORIGIN") ?? (IS_DEV ? "http://localhost:5173" : "");
+/** Origin of the public marketing site. Only the public pilot-lead form may call the API from it (no credentials). Empty = no cross-origin access. */
+const MARKETING_ORIGIN = optional("MARKETING_ORIGIN") ?? (IS_DEV ? "http://localhost:4321" : "");
 
 if (DEV_AUTH && !IS_DEV) {
   throw new Error(`GESTIAPH_E0_DEV_AUTH=1 requires NODE_ENV=development or test (got NODE_ENV=${NODE_ENV})`);
@@ -80,7 +85,7 @@ const SERVER_REQUIRED = [
 ] as const;
 
 /** Public origins the browser, Better Auth cookies and outbound links depend on (ADR-030). */
-const PUBLIC_ORIGIN_VARS = ["BETTER_AUTH_URL", "WEB_ORIGIN", "PUBLIC_APP_URL", "PUBLIC_SITE_URL", "API_PUBLIC_URL"] as const;
+const PUBLIC_ORIGIN_VARS = ["BETTER_AUTH_URL", "WEB_ORIGIN", "PUBLIC_APP_URL", "PUBLIC_SITE_URL", "API_PUBLIC_URL", "MARKETING_ORIGIN"] as const;
 const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]", "0.0.0.0"]);
 
 /**
@@ -109,16 +114,59 @@ export function assertPublicOriginsForProduction(source: Record<string, string |
   }
 }
 
+const DOC_MASTER_KEY_VARS = ["PORTERIA_DOC_MASTER_KEY", "WORKER_DOC_MASTER_KEY"] as const;
+
+/**
+ * Master keys that encrypt identity-document data (M3 portería, M72 workers). Each must be 32 random bytes in base64
+ * and the two must differ (key separation: leaking one domain must not open the other). `required` is true in
+ * production; elsewhere a key may be absent, but a malformed one still fails fast. Values are never echoed.
+ */
+export function assertDocMasterKeys(source: Record<string, string | undefined> = process.env, required = true): void {
+  const seen = new Map<string, string>();
+  for (const name of DOC_MASTER_KEY_VARS) {
+    const raw = source[name]?.trim();
+    if (!raw) {
+      if (required) throw new Error(`${name} is required in production (generate with: openssl rand -base64 32)`);
+      continue;
+    }
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(raw) || Buffer.from(raw, "base64").length !== 32) {
+      throw new Error(`${name} must be 32 random bytes encoded as base64 (openssl rand -base64 32)`);
+    }
+    const clash = seen.get(raw);
+    if (clash) throw new Error(`${name} must differ from ${clash} (separate keys per data domain)`);
+    seen.set(raw, name);
+  }
+}
+
 /** HTTP server boot (src/index.ts): outside development/test these have no defaults and must be set. */
 export function assertServerEnv(): void {
-  if (IS_DEV) return;
+  if (IS_DEV) {
+    assertDocMasterKeys(process.env, false);
+    return;
+  }
+  assertDocMasterKeys(process.env, true);
   for (const name of SERVER_REQUIRED) required(name);
   assertPublicOriginsForProduction(process.env);
+}
+
+export const DEFAULT_SHUTDOWN_TIMEOUT_MS = 25_000;
+
+/** Drain budget for graceful shutdown. Kept below compose.yaml stop_grace_period (30s) so the exit happens before SIGKILL. */
+export function parseShutdownTimeout(raw: string | undefined): number {
+  const value = raw?.trim();
+  if (!value) return DEFAULT_SHUTDOWN_TIMEOUT_MS;
+  if (!/^\d+$/.test(value) || Number(value) <= 0) {
+    throw new Error(`SHUTDOWN_TIMEOUT_MS must be a positive integer number of milliseconds (got SHUTDOWN_TIMEOUT_MS=${value})`);
+  }
+  return Number(value);
 }
 
 export const env = {
   get DATABASE_URL() {
     return required("DATABASE_URL");
+  },
+  get MIGRATE_DATABASE_URL() {
+    return required("MIGRATE_DATABASE_URL");
   },
   get BETTER_AUTH_URL() {
     return required("BETTER_AUTH_URL");
@@ -135,6 +183,10 @@ export const env = {
   get GESTIAPH_VERSION() {
     return process.env.GESTIAPH_VERSION ?? "0.1.0";
   },
+  /** Bearer token for GET /metrics. Unset means the endpoint answers 404 (no metrics exposed). */
+  get METRICS_TOKEN(): string | undefined {
+    return optional("METRICS_TOKEN");
+  },
   get SEED_DEV_PASSWORD(): string | undefined {
     return process.env.SEED_DEV_PASSWORD;
   },
@@ -146,11 +198,26 @@ export const env = {
       LIVEKIT_API_SECRET: process.env.LIVEKIT_API_SECRET,
     };
   },
+  /** Web Push (VAPID). Empty = push off (the push routes answer 503). Keys are generated per environment, never committed. */
+  get VAPID() {
+    return {
+      VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY,
+      VAPID_SUBJECT: process.env.VAPID_SUBJECT,
+    };
+  },
   /** Wi-Fi de áreas comuns (M70 §5.2). La chave mestra só deriva a senha diária do convidado; nunca sai do servidor. */
   get WIFI() {
     return {
       WIFI_GUEST_MASTER_KEY: process.env.WIFI_GUEST_MASTER_KEY,
       RADIUS_NAS_SECRET_KEY: process.env.RADIUS_NAS_SECRET_KEY,
+    };
+  },
+  /** Document-encryption master keys (F2: M3 portería, M72 workers). Validated at boot by assertDocMasterKeys. */
+  get DOC_KEYS() {
+    return {
+      PORTERIA_DOC_MASTER_KEY: process.env.PORTERIA_DOC_MASTER_KEY,
+      WORKER_DOC_MASTER_KEY: process.env.WORKER_DOC_MASTER_KEY,
     };
   },
   /** Wompi keys and mode as a plain record; loadWompiConfigFromEnv takes it as an injectable source. */
@@ -164,12 +231,19 @@ export const env = {
     };
   },
   PORT: Number(process.env.PORT ?? 3000),
+  get SHUTDOWN_TIMEOUT_MS(): number {
+    return parseShutdownTimeout(process.env.SHUTDOWN_TIMEOUT_MS);
+  },
   EMAIL_OUTBOX_FILE: process.env.EMAIL_OUTBOX_FILE ?? join(tmpdir(), "gestiaph-email-outbox.jsonl"),
   TEST_DATABASE_URL: process.env.TEST_DATABASE_URL?.trim() ?? "",
+  // Relay list connection (gestiaph_relay, list-only; see migration 0091). Optional: without it the relay cannot list.
+  RELAY_DATABASE_URL: process.env.RELAY_DATABASE_URL?.trim() ?? "",
+  TEST_RELAY_DATABASE_URL: process.env.TEST_RELAY_DATABASE_URL?.trim() ?? "",
   GMAIL_USER: process.env.GMAIL_USER?.trim() ?? "",
   GMAIL_APP_PASSWORD: process.env.GMAIL_APP_PASSWORD?.trim() ?? "",
   EMAIL_FROM: process.env.EMAIL_FROM?.trim() ?? "",
   WEB_ORIGIN,
+  MARKETING_ORIGIN,
   GESTIAPH_E0_DEV_AUTH: DEV_AUTH,
   API_PUBLIC_URL: process.env.API_PUBLIC_URL ?? "",
   NODE_ENV,

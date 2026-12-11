@@ -1,8 +1,8 @@
 // Autorización de residente para FreeRADIUS vía rlm_rest (M70 fatia 2). El daemon reenvía usuario y senha en claro
 // solo dentro de la red interna; aquí la senha se verifica contra el hash bcrypt y nunca se registra.
 // El tenant lo fija la URL (generada desde la configuración del NAS), no el cuerpo de la petición.
-import { and, eq } from "drizzle-orm";
-import { wifiCredential } from "../../db/schema.ts";
+import { and, eq, gte, lte } from "drizzle-orm";
+import { wifiCredential, wifiEventCredential } from "../../db/schema.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import { verifyResidentPassword } from "./credential-password.ts";
 
@@ -40,4 +40,52 @@ export async function authorizeResidentLogin(input: {
     return false;
   }
   return verifyResidentPassword(input.password, row.passwordHash);
+}
+
+export type WifiAuthDecision = { accept: boolean; /** Tope de sesiones simultáneas (solo Wi-Fi de evento). */ simultaneousUse?: number };
+
+/**
+ * Decisión completa para FreeRADIUS: credencial de residente o credencial de evento vigente (ventana de la reserva con
+ * buffers). La de evento acepta como máximo `max_guests` sesiones simultáneas (la ocupación máxima del espacio).
+ */
+export async function authorizeWifiLogin(input: {
+  copropertyId: string;
+  managementCompanyId: string;
+  username: string;
+  password: string;
+  now?: Date;
+}): Promise<WifiAuthDecision> {
+  if (input.password.length === 0 || input.password.length > PASSWORD_MAX) return { accept: false };
+  const username = input.username.trim().toLowerCase();
+  const now = input.now ?? new Date();
+  const found = await withTenantContext(
+    { userId: RADIUS_SERVICE_USER_ID, copropertyId: input.copropertyId, managementCompanyId: input.managementCompanyId },
+    async (tx) => {
+      const [resident] = await tx
+        .select({ passwordHash: wifiCredential.passwordHash })
+        .from(wifiCredential)
+        .where(and(eq(wifiCredential.username, username), eq(wifiCredential.status, "active")))
+        .limit(1);
+      if (resident) return { hash: resident.passwordHash, maxGuests: undefined as number | undefined };
+      const [event] = await tx
+        .select({ passwordHash: wifiEventCredential.passwordHash, maxGuests: wifiEventCredential.maxGuests })
+        .from(wifiEventCredential)
+        .where(
+          and(
+            eq(wifiEventCredential.username, username),
+            eq(wifiEventCredential.status, "active"),
+            lte(wifiEventCredential.validFrom, now),
+            gte(wifiEventCredential.validUntil, now),
+          ),
+        )
+        .limit(1);
+      return event ? { hash: event.passwordHash, maxGuests: event.maxGuests as number | undefined } : null;
+    },
+  );
+  if (!found) {
+    await verifyResidentPassword(input.password, await getDummyHash());
+    return { accept: false };
+  }
+  const ok = await verifyResidentPassword(input.password, found.hash);
+  return ok ? { accept: true, simultaneousUse: found.maxGuests } : { accept: false };
 }

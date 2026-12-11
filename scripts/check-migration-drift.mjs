@@ -42,7 +42,7 @@ function restoreTree(dir, snapshot) {
 const before = readTree(migrationsDir);
 const run = spawnSync("bunx", ["drizzle-kit", "generate", "--name", "drift_check"], {
   cwd: apiDir,
-  env: { ...process.env, DATABASE_URL: "postgres://check:check@localhost:5432/check" },
+  env: { ...process.env, MIGRATE_DATABASE_URL: "postgres://check:check@localhost:5432/check" },
   encoding: "utf8",
 });
 const after = readTree(migrationsDir);

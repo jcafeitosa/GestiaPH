@@ -1,0 +1,21 @@
+# Argo CD AppProject for GestiaPH staging (I0 example). Restricts source repo, destination namespace and resource kinds.
+# Install Argo CD v3.5.6 in the cluster first (verified 2026-12-10). Installation is out of scope for I0.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: gestiaph-staging
+  namespace: argocd
+spec:
+  description: GestiaPH staging environment (synthetic data only)
+  sourceRepos:
+    - https://github.com/jcafeitosa/GestiaPH.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: gestiaph-staging
+  # Namespaced resources only. No cluster-scoped objects are created by the GitOps pipeline.
+  clusterResourceWhitelist: []
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: ResourceQuota
+    - group: ""
+      kind: LimitRange

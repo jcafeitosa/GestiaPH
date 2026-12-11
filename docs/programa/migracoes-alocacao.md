@@ -10,45 +10,82 @@ owner: CTO
 
 Único ponto de alocação de número de migração do GestiaPH. Quem precisa de migração pede ao CTO; ninguém escolhe número sozinho.
 
-## Regras
+## Regras (revisadas em 2026-12-10, 23:10Z)
 
-0. Regra rápida (2026-12-10): a frente pode abrir o PR draft já com o arquivo de migração no número reservado. Só o rebase sobre a `main` e a regeneração do snapshot ficam para a hora do merge, um por vez, na ordem da fila.
+O Drizzle aplica só as migrações cujo `when` é maior que o da última aplicada, e o `db:check-journal` exige `when` crescente na ordem do `idx`. Por isso **número e `when` seguem a ordem de merge, nunca a ordem de reserva**.
 
-1. Uma migração por vez no `main`. Antes do merge, rebase na `main` e regenerar o snapshot do drizzle (o drift guard exige).
-2. `when` cresce de 100000 em 100000 a partir de 1798001000000 (0047).
-3. Número reservado aqui vale até o PR ser mergeado ou fechado. Reserva sem PR aberto em 3 dias é liberada.
-4. Renumerar só quando houver colisão real, e avisar a thread dona.
+1. Esta tabela é a **fila única de merge**. A coluna "Número alvo" é indicativa: o dono só renomeia quando o CTO avisar que chegou a vez dele.
+2. No turno: merge da `main` no PR, número = próximo livre depois do maior `idx` da `main`, `when` = maior `when` da `main` + 100000, snapshot regenerado com o `prevId` do snapshot mais recente, `bun run db:check-journal` verde, e merge. Uma migração por vez.
+3. Nada de número abaixo do maior `idx` da `main`. Se um PR ficar para trás e outro entrar na frente, o que ficou renumera no turno dele.
+4. Fila na `main` hoje: 0052 (Wi-Fi), 0053 (M17), 0081 (#234), 0082 (#237). Maior `idx` 82, maior `when` 1798001700000.
+5. Número em PR draft é provisório. Reserva sem PR aberto em 3 dias é liberada.
+6. Guard no CI: `db:check-journal` (ordem de `when` por `idx`) e, em runtime, `migrate.ts` falha se alguma entrada do journal não estiver aplicada no banco (migração pulada).
 
-## Estado em 2026-12-10
+## Fila de merge (número alvo e `when` alvo)
 
-| Número | `when` | Ocupação | Situação |
-| --- | --- | --- | --- |
-| 0047 | 1798001000000 | wifi_credential | na `main` |
-| 0048 | — | não usado | — |
-| 0049 | 1798001200000 | platform_sales_proposals | na `main` |
-| 0050 | 1798001300000 | push_subscription | na `main` |
-| 0051 | 1798001400000 | edge_device_registry (Frigate) | na `main` |
-| 0052 | 1798001500000 | wifi_nas_device (PR #189, wifi slice 2b) | reservado, PR aberto |
-| 0053 | 1798001600000 | M17 encuestas (thread F6) | reservado, primeiro da fila |
-| 0054 | 1798001700000 | M43 fornecedores e marketplace (thread F5) | reservado |
-| 0055 | 1798001800000 | M7 reservas (thread F2, espera o modelo de unidade do M1) | reservado |
-| 0056 | 1798001900000 | M52 núcleo equipe (thread F8) | reservado |
-| 0057 | 1798002000000 | M16 documentos (thread F7) | reservado |
-| 0058 | 1798002100000 | M8 cartera (thread F3, PR #195) | reservado |
-| 0059 | 1798002200000 | M10 asambleas (thread F4; sem criar `jurisdiction_rule`, que já existe) | reservado |
-| 0060 | 1798002300000 | M44 calendario de obligaciones (thread F4) | reservado |
-| 0061 | 1798002400000 | M34-1 compliance (thread F4) | reservado |
-| 0062 | 1798002500000 | M9 pagos en línea (thread F3) | reservado |
-| 0063 | 1798002600000 | M13 fiscal y contabilidad (thread F3) | reservado |
-| 0064 | 1798002700000 | proxy_power apoderados (thread F4, dentro de M1/M2; revisão do CTO) | reservado |
-| 0065 | 1798002800000 | M7 FK de unidade em reservation (thread F2, após a 0055) | reservado |
-| 0066 | 1798002900000 | M11 work_task: colunas, GRANT INSERT e índice único parcial (thread F2) | reservado |
-| 0067 | 1798003000000 | M3 visits, visit_events, códigos de uso único, GRANT visitor_log (thread F2) | reservado |
-| 0068 | 1798003100000 | M4 parcel completo e tabelas auxiliares (thread F2) | reservado |
-| 0069 | 1798003200000 | próximo livre | — |
+| # | Número alvo | `when` alvo | Migração | Dono / PR |
+| --- | --- | --- | --- | --- |
+| 1 | 0084 | 1798002200000 | P0 vínculo administradora↔copropiedad (FORCE RLS, trigger). **Na main (4a8581a).** | F1, #241 — feito |
+| 2 | 0085 | 1798002300000 | P0 follow-up: memberships, privilégios de coproperties e management_companies | F1, #277 |
+| 3 | 0086 | 1798002400000 | pilot lead intake (M61) | plataforma, #240 |
+| 4 | 0087 | 1798002500000 | relay do outbox: event_store_pending_tenant e funções | F4, #273 |
+| 5 | 0088 | 1798002600000 | unificação de platform_outbox_event | F4 |
+| 6 | max + 1 no turno (alvo provisório 0091) | max + 100000 no turno | M43 portal de fornecedores | F5, #216 (depois de #273; a 0089 é reservation_unit_fk, já na main) |
+| 7 | 0090 | 1798002800000 | M7 GRANT UPDATE(status) e EXCLUDE | F2 (primeiro da F2) |
+| 8 | 0091 | 1798002900000 | M52 núcleo equipe | F8, #228 |
+| 9 | 0092 | 1798003000000 | M16 documentos | F7, #224 |
+| 10 | 0093 | 1798003100000 | M8 cartera | F3, #195 |
+| 11 | 0094 | 1798003200000 | M10 asambleas | F4 |
+| 12 | 0095 | 1798003300000 | M44 calendario de obligaciones | F4 |
+| 13 | 0096 | 1798003400000 | M34-1 compliance | F4 |
+| 14 | 0097 | 1798003500000 | M9 pagos en línea | F3 |
+| 15 | 0098 | 1798003600000 | M13 fiscal y contabilidad | F3 |
+| 16 | 0099 | 1798003700000 | proxy_power apoderados | F4 (revisão do CTO) |
+| 17 | 0100 | 1798003800000 | M7 FK de unidade em reservation (converte reservation.unit_id de text para uuid com FK composta) | F2 |
+| 18 | 0101 | 1798003900000 | M11 work_task | F2, #218 |
+| 19 | 0102 | 1798004000000 | M3 visits | F2, #219 |
+| 20 | 0103 | 1798004100000 | M4 parcel | F2, #220 |
+| 21 | 0104 | 1798004200000 | M6 comunicações | F6, #242 |
+| 22 | 0105 | 1798004300000 | M18 mudanças e censo | F6, #243 |
+| 23 | 0106 | 1798004400000 | M19 IA e canais | F6, #244 |
+| 24 | 0107 | 1798004500000 | CHECKs de papéis em memberships e convites | F1 |
+| 25 | 0108 | 1798004600000 | M42 núcleo | F8, #348 |
+| 26 | 0109 | 1798004700000 | ONB-1 criação de tenant | plataforma, #276 |
+| 27 | 0110 | 1798004800000 | ONB-2 aceite DPA | plataforma |
+| 28 | 0111 | 1798004900000 | ONB-5 estados failed e cancelled | plataforma |
+| 29 | 0112 | 1798005000000 | vínculo e convite no nível da administradora | plataforma com F1 |
+| 30 | 0113 | 1798005100000 | M5 PQRS | F2, #231 |
+| 31 | 0114 | 1798005200000 | M72 trabajadores | F2, #247 |
+| 32 | 0115 | 1798005300000 | M33 SAC | F2, #233 |
+| 33 | 0116 | 1798005400000 | M25 convivencia | F2, #232 |
+| 34 | 0117 | 1798005500000 | M23 patrimonio | F7 |
+| 35 | 0118 | 1798005600000 | M26 seguros | F7 |
+| 36 | 0119 | 1798005700000 | M53 anti-fraude | F7 |
+| 37 | 0120 | 1798005800000 | M48 OCR facturas | F7 |
+| 38 | 0121 | 1798005900000 | M37 observabilidad | F7 |
+| 39 | 0122 | 1798006000000 | M38 Google Workspace | F7 |
+| 40 | 0123 | 1798006100000 | edge_announce (enrolamento zero-touch) | vídeo de segurança, #251 |
+| 41 | 0124 | 1798006200000 | M75 núcleo analytics_* | M75 |
+| 42 | 0125 | 1798006300000 | M75 forecast e regras de alerta | M75 |
+| 43 | 0126 | 1798006400000 | M69 eventos da intranet (fatia de eventos) | intranet, #281 (fatia 2) |
+| 44 | 0127 | 1798006500000 | M69 documentos da intranet | intranet (fatia 3) |
+| 45 | 0128 | 1798006600000 | M69 cursos da intranet | intranet (fatia 4) |
+| 46 | 0129 | 1798006700000 | M69 clasificados da intranet | intranet (fatia 5) |
+| 47 | 0130 | 1798006800000 | M70 Wi-Fi, credenciais de evento (wifi_event_credential, PR #284; hoje 0085, CI verde) | Wi-Fi, #284 |
+| — | 0131 | 1798006900000 | próximo livre | — |
 
-Ordem de merge: 0052 (#189) primeiro, depois 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065, 0066, 0067 e 0068, cada um só depois do anterior estar na `main`. Quem merge primeiro leva o número; as demais rebaseiam e regeneram o snapshot.
+Estado (2026-12-11, 03:20Z): a `main` tem 0083 (M69, `when` 1798002100000) e 0084 (#241, `when` 1798002200000). Os números da fila acima são os alvos a partir daí. Cada número real é confirmado no turno (máximo da `main` + 1, `when` = máximo + 100000), não antes.
+
+Estado (2026-12-11, 05:15Z): a main tem 0085 a 0089 (#277, #284, #251 edge_announce 0087, #205 M7 0088 GRANT e 0089 FK). Ordem atual: #240 (plataforma, 0090) → #273 (F4, renumera no turno) → #216 (M43, F5, renumera no turno). O item 6 não tem número fixo; o número é o máximo da main + 1 no turno.
+
+Estado (2026-12-11, 03:50Z): #277 mergeado como 0085 (`when` 1798002300000). Turno atual: #284 Wi-Fi (item 47, alvo 0086, `when` 1798002400000). Depois dele: #240 plataforma (0087), e o resto na ordem da tabela.
+
+Prioridade: o primeiro PR pronto (CI verde e revisões OK) pega o turno, na ordem da tabela quando empatam. Quem ficar para trás renumera no turno dele. A F2 entra no item 7 (M7 GRANT) quando chegar a sua vez, depois de #277, #240, #273, a unificação do outbox e M43 (F5).
 
 ## Primitiva compartilhada: relay do outbox
 
 O `event_store` e o `appendEvents` já existem (`apps/api/src/events/event-store.ts`, ADR-024); a coluna `published_at` e o índice de não publicados também. Falta o relay que entrega os eventos. Ele vive em `apps/api/src/events/outbox-relay.ts`, com registro de handlers por prefixo de tipo de evento, e é construído pela frente F4. As demais frentes só registram handlers; nenhuma cria outro relay nem tabela de outbox própria. Não exige migração.
+
+## Fila serial (decisão do CEO, 2026-12-10)
+
+Só o próximo da fila pode mergear PR com migração. O CTO anuncia o turno; o dono faz o merge da `main`, pega o número e o `when` do momento, regenera o snapshot, passa o CI e mergeia. Os demais esperam e não renumeram. Se o dono do turno não mergear em 30 minutos, o turno passa ao seguinte e ele volta ao fim da fila.

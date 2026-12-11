@@ -50,11 +50,14 @@ const SECURITY_SCHEMES: JsonObject = {
 
 const ERROR_SCHEMA: JsonObject = {
   type: "object",
-  required: ["message"],
+  required: ["error"],
   properties: {
-    error: { type: "string", description: "Machine-readable error class, e.g. internal." },
-    code: { type: "string", description: "Stable error code, when the route defines one." },
-    message: { type: "string", description: "Human-readable message (Spanish)." },
+    error: {
+      type: "string",
+      pattern: "^[a-z][a-z0-9_]*$",
+      description: "Stable snake_case machine code, e.g. forbidden_role.",
+    },
+    message: { type: "string", description: "Human-readable message (Spanish, Colombia)." },
   },
 };
 
