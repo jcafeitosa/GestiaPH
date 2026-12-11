@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { createApp } from "../app.ts";
 import {
   DEV_COPROPERTY_A,
@@ -8,7 +8,7 @@ import {
   resetDevTenantStore,
 } from "../tenant/dev-store.ts";
 import { resetOperationsFixtures, reservationFixtureSlot, SEED_UNITS } from "./operations/store.ts";
-import { linkResidentToUnit } from "./operations/resident-fixture.ts";
+import { linkResidentToUnit, unlinkResidentFixture } from "./operations/resident-fixture.ts";
 
 // Queries Postgres: runs only when TEST_DATABASE_URL is set (the tenant-rls CI job sets it).
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
@@ -117,3 +117,5 @@ describe.skipIf(!DB_TESTS)("E2 operations slice (M7, M11, M21, PQRS routing)", (
     expect(res.status).toBe(201);
   });
 });
+// Remove the fixture person so the other suites can insert the same dev user (person is unique per coproperty and user).
+afterAll(() => unlinkResidentFixture(DEV_USER_ZETA));

@@ -1,13 +1,13 @@
 // M7 reservation lifecycle against Postgres: policy rules wired into the store, approve/reject/cancel,
 // and cross-tenant isolation of the transitions. Runs only when TEST_DATABASE_URL is set.
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { createApp } from "../../app.ts";
 import { Role } from "../../auth/roles.ts";
 import { eventStore, reservation } from "../../db/schema.ts";
 import { ownerTx } from "../../tenant/owner-write.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import { eq } from "drizzle-orm";
-import { linkResidentToUnit } from "./resident-fixture.ts";
+import { linkResidentToUnit, unlinkResidentFixture } from "./resident-fixture.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_COPROPERTY_B,
@@ -251,3 +251,6 @@ describe.skipIf(!DB_TESTS)("M7 routes", () => {
     }
   });
 });
+
+// Remove the fixture person so the other suites can insert the same dev user (person is unique per coproperty and user).
+afterAll(() => unlinkResidentFixture(DEV_USER_ZETA));

@@ -1,6 +1,6 @@
 // M2 T-4: every operations handler that gates data by role answers 403 forbidden_role for a role
 // outside its allow-list. The gate runs before any dev fixture is read, so no database is needed.
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { createApp } from "../../app.ts";
 import {
   DEV_COPROPERTY_A,
@@ -15,7 +15,7 @@ import {
 import { Role } from "../../auth/roles.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { listReservations, resetOperationsFixtures, SEED_UNITS } from "./store.ts";
-import { linkResidentToUnit } from "./resident-fixture.ts";
+import { linkResidentToUnit, unlinkResidentFixture } from "./resident-fixture.ts";
 
 beforeEach(() => {
   resetDevTenantStore();
@@ -213,3 +213,6 @@ describe("operations: non-string text fields and non-object PATCH bodies answer 
     expect(await res.json()).toMatchObject({ error: "invalid_payload" });
   });
 });
+
+// Remove the fixture person so the other suites can insert the same dev user (person is unique per coproperty and user).
+afterAll(() => unlinkResidentFixture(DEV_USER_ZETA));

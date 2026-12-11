@@ -47,3 +47,12 @@ export async function linkResidentToUnit(userId: string, unitId: string): Promis
     });
   });
 }
+
+/** Removes the fixture person of this user from the dev coproperty, so later suites can insert the same user. */
+export async function unlinkResidentFixture(userId: string): Promise<void> {
+  await ownerTx(DEV_COPROPERTY_A, async (tx) => {
+    await tx
+      .delete(persons)
+      .where(and(eq(persons.copropertyId, DEV_COPROPERTY_A), or(eq(persons.userId, userId), eq(persons.id, FIXTURE_PERSON_ID))));
+  });
+}
