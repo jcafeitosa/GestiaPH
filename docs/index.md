@@ -301,4 +301,5 @@
 
 - [Proxy de saída do navegador dos agentes (browser-egress)](ops/browser-egress.md)
 - [Crítico delta — M24 proveedores 2026-12-11](revisao/2026-12-11-critic-delta-m24.md)
+- [QA do delta — M24 proveedores, head f1711c29 (sem QA local com banco)](revisao/2026-12-11-qa-delta-m24-f1711c29.md)
 - [Backlog do CTO (pendências técnicas)](programa/backlog-cto.md)
