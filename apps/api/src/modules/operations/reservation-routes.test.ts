@@ -125,6 +125,22 @@ describe.skipIf(!enabled)("M7 reservation routes over HTTP: mine, approve, rejec
       expect(body.reservation.status).toBe("confirmed");
     });
 
+    test("admin rejects a pending reservation: pending becomes rejected", async () => {
+      const pending = await createReservationOnUnit2001();
+      expect(pending.status).toBe("pending");
+      const res = await call("POST", `/v1/reservations/${pending.id}/reject`, asAdmin);
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { reservation: Item };
+      expect(body.reservation.status).toBe("rejected");
+    });
+
+    test("admin rejecting an already confirmed reservation answers 409", async () => {
+      const confirmed = (await listAsAdmin()).find((r) => r.status === "confirmed");
+      expect(confirmed).toBeDefined();
+      const res = await call("POST", `/v1/reservations/${confirmed!.id}/reject`, asAdmin);
+      expect(res.status).toBe(409);
+    });
+
     test("admin approving an already confirmed reservation answers 409, not 403", async () => {
       const confirmed = (await listAsAdmin()).find((r) => r.status === "confirmed");
       expect(confirmed).toBeDefined();
