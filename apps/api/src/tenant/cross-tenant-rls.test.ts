@@ -413,7 +413,8 @@ describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves te
 
   test("every tenant table: tenant A reads none of B's rows", async () => {
     const leaks: string[] = [];
-    for (const table of await tenantTables()) {
+    // NO_RLS_TENANT_TABLES are exempt by design (ids-only relay read, see no-rls-tables.ts). Their own tests check them.
+    for (const table of (await tenantTables()).filter((t) => !(t in NO_RLS_TENANT_TABLES))) {
       const found = await asTenantA((tx) =>
         tx.execute(sql`select 1 from ${sql.identifier(table)} where coproperty_id = ${B}::uuid limit 1`),
       ).catch((err: Error) => {
