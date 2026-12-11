@@ -15,6 +15,7 @@
 - [Verificação dos 173 achados de severidade alta: verificador e crítico](programa/backlog-verificacao-alta-2026-12-10.tsv)
 - [Pedido de reavaliação do G-TENANT (critério item a item)](programa/pedido-reavaliacao-g-tenant-2026-12-10.md) · [Questionário do CEO — onda 1 (19 perguntas)](programa/questionario-ceo-onda1-2026-12-10.md) · [Cuestionario para el asesor — ola 1 (6 preguntas)](programa/questionario-asesor-onda1-2026-12-10.md) · [Respostas do CEO — onda 1](programa/respostas-ceo-onda1-2026-12-10.md) · [Decisões delegadas — onda 1](programa/decisoes-delegadas-onda1-2026-12-10.md)
 - [Decisões do CEO delegado: 562 decisões com classe, evidência e crítico](programa/decisoes-ceo-2026-12-10.md)
+- [Decisões do CEO da entrevista de 2026-12-11: correções e pendentes com dono](programa/decisoes-ceo-2026-12-11-entrevista.md)
 - [Catálogo de módulos M1–M39](programa/catalogo-modulos.md) · [Continuidade programa onda 3](programa/roadmap-programa-continuidade.md)
 - [Análise lacunas governança e serviço](programa/analise-lacunas-areas-governanca.md)
 - [Matriz completitud documentação](programa/matriz-completude-documentacao.md)
@@ -277,6 +278,7 @@
 - [QA — F7 M53 2026-12-11](revisao/2026-12-11-f7-m53-qa.md)
 - [Política de Tratamiento de Datos Personales (provisória)](legal/politica-tratamiento-datos-personales.md) · [Términos y Condiciones (provisório)](legal/terminos-y-condiciones.md) — textos para /privacidad y /terminos, pendente revisão jurídica
 - [Observabilidade da API (métricas RED, logs de acesso, /metrics)](ops/observabilidade-api.md)
+- [Cadeia de auditoria (M34-1): chave e checkpoints](ops/audit-chain-custodia.md)
 - [Runner self-hosted (Mac) para a CI](ops/runner-self-hosted.md)
 - Pareceres de crítico e QA por PR: [docs/revisao/README.md](revisao/README.md)
 
@@ -293,3 +295,4 @@
 - [2026-12-11-openbot-fila-ciso](revisao/2026-12-11-openbot-fila-ciso.md)
 
 - [Proxy de saída do navegador dos agentes (browser-egress)](ops/browser-egress.md)
+- [Backlog do CTO (pendências técnicas)](programa/backlog-cto.md)
