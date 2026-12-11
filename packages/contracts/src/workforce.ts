@@ -1,22 +1,32 @@
 import { z } from "zod";
 
+export const workTaskStatusValues = ["todo", "in_progress", "in_review", "done", "blocked"] as const;
+
 export const workTaskSchema = z.object({
   id: z.string(),
   copropertyId: z.string().uuid(),
   title: z.string(),
-  status: z.enum([
-    "todo",
-    "in_progress",
-    "in_review",
-    "done",
-    "blocked",
-  ]),
+  status: z.enum(workTaskStatusValues),
   priority: z.enum(["routine", "high", "emergency"]),
   source_type: z.enum(["manual", "pqrs", "mqtt", "inspection", "preventive_plan"]),
   source_id: z.string().nullable(),
   due_at: z.string().nullable(),
+  assignee_user_id: z.string().nullable(),
 });
 
 export const workTasksListSchema = z.object({
   items: z.array(workTaskSchema),
+});
+
+/**
+ * PATCH /v1/workforce/tasks/:id. status is required. assignee_user_id may be sent only by admin_ph or director
+ * (staff gets 403 forbiddenRole when it is present); null unassigns the task.
+ */
+export const workTaskPatchBodySchema = z.object({
+  status: z.enum(workTaskStatusValues),
+  assignee_user_id: z.string().nullable().optional(),
+});
+
+export const workTaskResponseSchema = z.object({
+  task: workTaskSchema,
 });
