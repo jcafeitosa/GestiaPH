@@ -359,7 +359,6 @@ const ANALYTICS_FACT_PARTITIONS = [
   "2027_06", "2027_07", "2027_08", "2027_09", "2027_10", "2027_11", "2027_12", "default",
 ].map((m) => `analytics_fact_daily_${m}`);
 const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
-  analytics_fact_daily: ANALYTICS_COVERAGE_REASON,
   analytics_metric_latest: ANALYTICS_COVERAGE_REASON,
   analytics_applied_event: ANALYTICS_COVERAGE_REASON,
   analytics_coverage: ANALYTICS_COVERAGE_REASON,
