@@ -151,6 +151,13 @@ import {
   handleSubmitReview,
 } from "./modules/documents/handlers.ts";
 import { handleCreateNasDevice, handleRotateNasApiKey, handleRotateRadiusSecret } from "./modules/wifi/nas-handlers.ts";
+import {
+  handleEvaluateAct,
+  handleGetHold,
+  handleListHolds,
+  handleRejectHold,
+  handleReleaseHold,
+} from "./modules/fraud/handlers.ts";
 
 const wompiConfig = getWompiConfig();
 
@@ -210,6 +217,11 @@ const ROUTE_LIST = {
     agentCard: "GET /.well-known/agent-card.json",
     tools: "POST /v1/agents/tool/:toolId",
     wellKnown: "/.well-known/oauth-protected-resource/mcp",
+  },
+  fraud: {
+    assess: "POST /v1/fraud/assessments (act evaluated before effect; DB-backed)",
+    holds: "GET /v1/fraud/holds, GET /v1/fraud/holds/:id",
+    holdDecisions: "POST /v1/fraud/holds/:id/release, POST /v1/fraud/holds/:id/reject (human only)",
   },
   openbot: {
     mcp: "POST /v1/integrations/openbot/mcp (alias)",
@@ -344,6 +356,16 @@ export function createApp() {
     )
     .post("/v1/internal/radius/:coproperty_id/authorize", async ({ request, params }) =>
       runInRequestTx(() => handleRadiusAuthorize(request, params.coproperty_id)),
+    )
+    // M53 anti-fraude core (docs/specs/modulos/M53-anti-fraude.md §6): evaluate an act before it takes effect, and decide holds.
+    .post("/v1/fraud/assessments", async ({ request }) => runInRequestTx(() => handleEvaluateAct(request)))
+    .get("/v1/fraud/holds", async ({ request }) => runInRequestTx(() => handleListHolds(request)))
+    .get("/v1/fraud/holds/:id", async ({ request, params }) => runInRequestTx(() => handleGetHold(request, params.id)))
+    .post("/v1/fraud/holds/:id/release", async ({ request, params }) =>
+      runInRequestTx(() => handleReleaseHold(request, params.id)),
+    )
+    .post("/v1/fraud/holds/:id/reject", async ({ request, params }) =>
+      runInRequestTx(() => handleRejectHold(request, params.id)),
     )
     .get("/v1/wifi/guest-password", async ({ request }) => runInRequestTx(() => handleGuestPasswordWidget(request)))
     .get("/v1/documents/folders", async ({ request }) => runInRequestTx(() => handleListFolders(request)))

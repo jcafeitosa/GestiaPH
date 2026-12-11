@@ -29,6 +29,16 @@ import {
   radiusAuthorizeBodySchema,
   radiusAuthorizeResponseSchema,
 } from "@gestiaph/contracts/wifi-nas";
+import {
+  fraudAssessmentBodySchema,
+  fraudAssessmentResponseSchema,
+  fraudHoldReleaseBodySchema,
+  fraudHoldRejectBodySchema,
+  fraudHoldSchema,
+  fraudHoldsListSchema,
+  fraudHoldsQuerySchema,
+} from "@gestiaph/contracts/fraud";
+import { FRAUD_ROUTE_ROLES } from "../modules/fraud/policy.ts";
 import type { RouteKey, RouteMeta } from "./types.ts";
 
 /** Roles that may read the PQRS list and detail. */
@@ -533,6 +543,47 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "documents",
     summary: "Link a document to Google Drive (not connected: always refused)",
     roles: [Role.DIRECTOR],
+  },
+  // M53 anti-fraude core (docs/specs/modulos/M53-anti-fraude.md §6). Evaluation before effect; holds are decided by people.
+  "POST /v1/fraud/assessments": {
+    access: "tenant",
+    tag: "fraud",
+    summary: "Evaluate an act before it takes effect (rules floor plus AI risk); holds it when either says so. Requires Idempotency-Key",
+    roles: FRAUD_ROUTE_ROLES.evaluate,
+    body: fraudAssessmentBodySchema,
+    response: fraudAssessmentResponseSchema,
+    successStatus: 201,
+  },
+  "GET /v1/fraud/holds": {
+    access: "tenant",
+    tag: "fraud",
+    summary: "List the held acts of the coproperty, newest first",
+    roles: FRAUD_ROUTE_ROLES.read_holds,
+    query: fraudHoldsQuerySchema,
+    response: fraudHoldsListSchema,
+  },
+  "GET /v1/fraud/holds/:id": {
+    access: "tenant",
+    tag: "fraud",
+    summary: "Read one held act",
+    roles: FRAUD_ROUTE_ROLES.read_holds,
+    response: fraudHoldSchema,
+  },
+  "POST /v1/fraud/holds/:id/release": {
+    access: "tenant",
+    tag: "fraud",
+    summary: "Release a held act after its council vote is approved (human only; not the proposer)",
+    roles: FRAUD_ROUTE_ROLES.release,
+    body: fraudHoldReleaseBodySchema,
+    response: fraudHoldSchema,
+  },
+  "POST /v1/fraud/holds/:id/reject": {
+    access: "tenant",
+    tag: "fraud",
+    summary: "Reject a held act so it does not take effect (human only)",
+    roles: FRAUD_ROUTE_ROLES.reject,
+    body: fraudHoldRejectBodySchema,
+    response: fraudHoldSchema,
   },
   "GET /v1/documents/files/:coproperty_id/:grant_id": {
     access: "public",

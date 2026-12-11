@@ -351,6 +351,13 @@
       "when": 1798001700000,
       "tag": "0082_tenant_tables_least_privilege",
       "breakpoints": true
+    },
+    {
+      "idx": 200,
+      "version": "7",
+      "when": 1798009999000,
+      "tag": "0200_m53_antifraude",
+      "breakpoints": true
     }
   ]
 }

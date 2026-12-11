@@ -1390,3 +1390,135 @@ export const documentDownloadGrants = pgTable(
     copropertyIsolation("document_download_grant_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
+
+// ---- M53 anti-fraude core (docs/specs/modulos/M53-anti-fraude.md §5.1). Migration 0200 (placeholder number, see the SQL
+// header). Append-only: fraud_assessment and fraud_audit_event (triggers). fraud_hold: final once it leaves `open`.
+// Composite FKs keep every row inside its coproperty. Enum values mirror apps/api/src/modules/fraud/rules.ts.
+export const fraudAssessment = pgTable(
+  "fraud_assessment",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    actType: text("act_type").notNull(),
+    subjectType: text("subject_type").notNull(),
+    subjectId: uuid("subject_id").notNull(),
+    payeeId: uuid("payee_id"),
+    amountCop: bigint("amount_cop", { mode: "number" }),
+    actorUserId: text("actor_user_id").notNull(),
+    ruleOutcome: text("rule_outcome").notNull(),
+    rules: jsonb("rules").notNull(),
+    aiStatus: text("ai_status").notNull(),
+    aiOutcome: jsonb("ai_outcome"),
+    aiReason: text("ai_reason"),
+    finalDecision: text("final_decision").notNull(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    requestHash: char("request_hash", { length: 64 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("fraud_assessment_id_coproperty_unique").on(t.id, t.copropertyId),
+    unique("fraud_assessment_idempotency_unique").on(t.copropertyId, t.idempotencyKey),
+    index("fraud_assessment_velocity_idx").on(t.copropertyId, t.actorUserId, t.actType, t.createdAt),
+    index("fraud_assessment_payee_idx").on(t.copropertyId, t.actType, t.payeeId, t.createdAt),
+    index("fraud_assessment_budget_idx").on(t.copropertyId, t.createdAt),
+    check("fraud_assessment_country_check", sql`${t.countryCode} ~ '^[A-Z]{2}$'`),
+    check(
+      "fraud_assessment_act_type_check",
+      sql`${t.actType} in ('vendor.bank_changed','payment.outgoing','payment.reversal','membership.role_changed','membership.invitation_create','billing.charge_waived','fund.movement')`,
+    ),
+    check(
+      "fraud_assessment_subject_type_check",
+      sql`${t.subjectType} in ('vendor','payment_intent','membership','billing_charge','fund_movement')`,
+    ),
+    check("fraud_assessment_amount_check", sql`${t.amountCop} is null or ${t.amountCop} >= 0`),
+    check("fraud_assessment_rule_outcome_check", sql`${t.ruleOutcome} in ('hold','allow')`),
+    check("fraud_assessment_final_decision_check", sql`${t.finalDecision} in ('hold','allow')`),
+    check(
+      "fraud_assessment_ai_status_check",
+      sql`${t.aiStatus} in ('ok','ai_unavailable','timeout','invalid_output','ai_quota_exceeded')`,
+    ),
+    check(
+      "fraud_assessment_fail_closed_check",
+      sql`${t.finalDecision} = 'hold' or (${t.ruleOutcome} = 'allow' and ${t.aiStatus} = 'ok')`,
+    ),
+    check("fraud_assessment_request_hash_check", sql`${t.requestHash} ~ '^[0-9a-f]{64}$'`),
+    copropertyIsolation("fraud_assessment_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const fraudHold = pgTable(
+  "fraud_hold",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    assessmentId: uuid("assessment_id").notNull(),
+    status: text("status").notNull().default("open"),
+    councilSubjectType: text("council_subject_type").notNull().default("fraud_hold"),
+    councilApprovalId: text("council_approval_id"),
+    decidedByUserId: text("decided_by_user_id"),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    decisionReason: text("decision_reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("fraud_hold_id_coproperty_unique").on(t.id, t.copropertyId),
+    unique("fraud_hold_assessment_unique").on(t.assessmentId),
+    foreignKey({
+      columns: [t.assessmentId, t.copropertyId],
+      foreignColumns: [fraudAssessment.id, fraudAssessment.copropertyId],
+      name: "fraud_hold_assessment_fk",
+    }),
+    uniqueIndex("fraud_hold_council_approval_unique")
+      .on(t.copropertyId, t.councilApprovalId)
+      .where(sql`${t.councilApprovalId} is not null`),
+    index("fraud_hold_status_idx").on(t.copropertyId, t.status, t.createdAt),
+    check("fraud_hold_status_check", sql`${t.status} in ('open','released','rejected')`),
+    check("fraud_hold_council_subject_check", sql`${t.councilSubjectType} = 'fraud_hold'`),
+    check("fraud_hold_decided_check", sql`(${t.status} = 'open') = (${t.decidedAt} is null)`),
+    check("fraud_hold_released_check", sql`${t.status} <> 'released' or ${t.councilApprovalId} is not null`),
+    check("fraud_hold_rejected_check", sql`${t.status} <> 'rejected' or ${t.decisionReason} is not null`),
+    copropertyIsolation("fraud_hold_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const fraudAuditEvent = pgTable(
+  "fraud_audit_event",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    assessmentId: uuid("assessment_id"),
+    holdId: uuid("hold_id"),
+    eventType: text("event_type").notNull(),
+    actorUserId: text("actor_user_id"),
+    payload: jsonb("payload").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.assessmentId, t.copropertyId],
+      foreignColumns: [fraudAssessment.id, fraudAssessment.copropertyId],
+      name: "fraud_audit_event_assessment_fk",
+    }),
+    foreignKey({
+      columns: [t.holdId, t.copropertyId],
+      foreignColumns: [fraudHold.id, fraudHold.copropertyId],
+      name: "fraud_audit_event_hold_fk",
+    }),
+    index("fraud_audit_event_coproperty_idx").on(t.copropertyId, t.createdAt),
+    check(
+      "fraud_audit_event_type_check",
+      sql`${t.eventType} in ('assessment.recorded','hold.applied','council.requested','council.unavailable','hold.released','hold.rejected')`,
+    ),
+    check("fraud_audit_event_country_check", sql`${t.countryCode} ~ '^[A-Z]{2}$'`),
+    copropertyIsolation("fraud_audit_event_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();

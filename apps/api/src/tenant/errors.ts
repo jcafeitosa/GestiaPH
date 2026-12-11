@@ -233,6 +233,42 @@ export const tenantErrors = {
     message: "La copropiedad no tiene Google Workspace conectado.",
     status: 409,
   },
+  // M53 anti-fraude (apps/api/src/modules/fraud). Dual-control and council refusals are 409 with snake_case codes.
+  fraudIdempotencyKeyRequired: {
+    code: "idempotency_key_required",
+    message: "Envía el encabezado Idempotency-Key (8 a 128 caracteres) para evaluar un acto.",
+    status: 400,
+  },
+  fraudAssessmentNotFound: {
+    code: "fraud_assessment_not_found",
+    message: "La evaluación no existe en esta copropiedad.",
+    status: 404,
+  },
+  fraudHoldNotFound: {
+    code: "fraud_hold_not_found",
+    message: "La retención no existe en esta copropiedad.",
+    status: 404,
+  },
+  fraudHoldNotOpen: {
+    code: "fraud_hold_not_open",
+    message: "La retención ya fue liberada o rechazada. Una retención solo se decide una vez.",
+    status: 409,
+  },
+  dualApprovalRequired: {
+    code: "dual_approval_required",
+    message: "Quien propuso el acto no puede liberar su retención. Otra persona debe decidir.",
+    status: 409,
+  },
+  councilApprovalNotApproved: {
+    code: "council_approval_not_approved",
+    message: "La votación del consejo para esta retención no está aprobada o no corresponde a ella.",
+    status: 409,
+  },
+  councilApprovalMismatch: {
+    code: "council_approval_mismatch",
+    message: "La votación del consejo indicada no es la vinculada a esta retención.",
+    status: 409,
+  },
 } as const;
 
 export function errorResponse(
