@@ -8,7 +8,7 @@ import { eq, and } from "drizzle-orm";
 import { createApp } from "../app.ts";
 import { db } from "../db/client.ts";
 import { user } from "../db/auth-schema.ts";
-import { coproperties, eventStore, managementCompanies, recordingConsents, units, walkieChannels } from "../db/schema.ts";
+import { eventStore, recordingConsents, units, walkieChannels } from "../db/schema.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_COPROPERTY_B,
@@ -21,7 +21,7 @@ import {
   DEV_USER_ZETA,
   findMembership,
 } from "../tenant/dev-store.ts";
-import { ownerTx } from "../tenant/owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../tenant/owner-write.ts";
 import { buildRoomName } from "./rooms.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
@@ -95,14 +95,11 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
 
     // Fixtures: the dev users and coproperties must exist for the foreign keys. Inserts only, nothing is deleted.
     const now = new Date();
-    await db.insert(managementCompanies).values({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." }).onConflictDoNothing();
-    await db
-      .insert(coproperties)
-      .values([
+    await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." });
+    await ownerInsertCoproperties([
         { id: A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
         { id: B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
-      ])
-      .onConflictDoNothing();
+      ]);
     for (const id of [DEV_USER_ALPHA, DEV_USER_BETA, DEV_USER_DELTA, DEV_USER_EPSILON, DEV_USER_GAMMA, DEV_USER_ZETA]) {
       await db
         .insert(user)

@@ -1,6 +1,6 @@
 // RLS isolation against a real Postgres. Runs only when TEST_DATABASE_URL is set and
 // migrations are applied (db/migrations/0001_tenant_rls.sql). Without it the suite is skipped.
-import { ownerTx } from "./owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "./owner-write.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
@@ -72,8 +72,8 @@ describe.skipIf(!enabled)("tenant RLS (Postgres)", () => {
       { id: userA, name: "RLS A", email: `${userA}@test.local`, emailVerified: false, createdAt: now, updatedAt: now },
       { id: userB, name: "RLS B", email: `${userB}@test.local`, emailVerified: false, createdAt: now, updatedAt: now },
     ]);
-    await db.insert(managementCompanies).values({ id: mcId, legalName: "RLS test" });
-    await db.insert(coproperties).values([
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "RLS test" });
+    await ownerInsertCoproperties([
       { id: coA, managementCompanyId: mcId, displayName: "A", countryCode: "CO" },
       { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
     ]);

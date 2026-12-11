@@ -5,7 +5,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { createApp } from "../app.ts";
 import { db } from "../db/client.ts";
 import { user } from "../db/auth-schema.ts";
-import { coproperties, managementCompanies, securityAlerts } from "../db/schema.ts";
+import { securityAlerts } from "../db/schema.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_COPROPERTY_B,
@@ -15,7 +15,7 @@ import {
   DEV_USER_EPSILON,
   DEV_USER_ZETA,
 } from "../tenant/dev-store.ts";
-import { ownerTx } from "../tenant/owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../tenant/owner-write.ts";
 import { PANIC_COOLDOWN_SECONDS } from "./alert-rules.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
@@ -59,14 +59,11 @@ describe.skipIf(!enabled)("POST /v1/security/alerts (HTTP, Postgres)", () => {
 
   beforeAll(async () => {
     const now = new Date();
-    await db.insert(managementCompanies).values({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." }).onConflictDoNothing();
-    await db
-      .insert(coproperties)
-      .values([
+    await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." });
+    await ownerInsertCoproperties([
         { id: A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
         { id: B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
-      ])
-      .onConflictDoNothing();
+      ]);
     for (const id of [DEV_USER_BETA, DEV_USER_DELTA, DEV_USER_EPSILON, DEV_USER_ZETA]) {
       await db
         .insert(user)
