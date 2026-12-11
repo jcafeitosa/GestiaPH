@@ -10,6 +10,10 @@ import { seedOperationsFixtures } from "../modules/operations/store.ts";
 import { DEV_COPROPERTY_A } from "../tenant/dev-store.ts";
 import { DEV_NODE_ENVS, env } from "../env.ts";
 import { enterOwnerTenantScope } from "../tenant/rls.ts";
+import { markDevSeedProcess } from "../tenant/owner-write.ts";
+
+// Owner helpers (tenant/owner-write.ts) run only from tests and this seed (CISO condition, 2026-12-11).
+markDevSeedProcess();
 import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive } from "../tenant/owner-write.ts";
 
 if (DEV_NODE_ENVS[env.NODE_ENV] !== true) {

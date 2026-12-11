@@ -87,7 +87,7 @@ if ! nc -w 2 -z 127.0.0.1 "$MQTT_PORT" >/dev/null 2>&1; then
 fi
 rm -rf "$MQTT_CONFIG"
 
-(cd apps/api && DATABASE_URL="$DATABASE_URL" bun run db:migrate \
+(cd apps/api && MIGRATE_DATABASE_URL="$DATABASE_URL" bun run db:migrate \
   && DATABASE_URL="$DATABASE_URL" TEST_DATABASE_URL="$DATABASE_URL" MQTT_TEST_HOST=127.0.0.1 MQTT_TEST_PORT="$MQTT_PORT" bun test)
 
 step "Docker build"
