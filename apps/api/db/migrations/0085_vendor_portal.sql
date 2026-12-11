@@ -101,7 +101,54 @@ CREATE POLICY "bid_openings_tenant_isolation" ON "bid_openings" AS PERMISSIVE FO
 CREATE POLICY "bid_opening_approvals_tenant_isolation" ON "bid_opening_approvals" AS PERMISSIVE FOR ALL TO public USING ("bid_opening_approvals"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("bid_opening_approvals"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "vendor_accounts_self" ON "vendor_accounts" AS PERMISSIVE FOR ALL TO public USING ("vendor_accounts"."auth_user_id" = current_setting('app.user_id', true)) WITH CHECK ("vendor_accounts"."auth_user_id" = current_setting('app.user_id', true));--> statement-breakpoint
 CREATE POLICY "vendor_bids_tenant_isolation" ON "vendor_bids" AS PERMISSIVE FOR ALL TO public USING ("vendor_bids"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("vendor_bids"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "vendor_bids_hidden_until_opened" ON "vendor_bids" AS RESTRICTIVE FOR SELECT TO public USING (exists (select 1 from "bid_openings" as o where o.bid_id = "vendor_bids"."id") or "vendor_bids"."id" = nullif(current_setting('app.vendor_countersign_bid_id', true), '')::uuid);--> statement-breakpoint
+-- The countersignature proof (CEO decision 2026-12-11, CISO P1/P2). True when the session (app.user_id, app.coproperty_id,
+-- both set by the application from the authenticated session) has a pending, unexpired approval for this bid, is not its
+-- opener, and holds a consejo role in this coproperty that differs from the opener's, while the opener still holds his role.
+-- The proof is the approval row and the memberships, never an app.* setting that names a bid. Used by the restrictive
+-- policy below and by vendor_read_sealed_bid. SECURITY DEFINER: it reads approvals and memberships as the owner (FORCE RLS),
+-- and only after the coproperty scope matches.
+CREATE OR REPLACE FUNCTION "vendor_bid_countersignable"(
+  p_coproperty_id uuid,
+  p_bid_id uuid
+)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+SET lock_timeout = '2s'
+SET idle_in_transaction_session_timeout = '10s'
+AS $$
+DECLARE
+  v_user text := nullif(current_setting('app.user_id', true), '');
+  v_approval bid_opening_approvals%ROWTYPE;
+  v_roles_a text[];
+  v_roles_b text[];
+BEGIN
+  IF v_user IS NULL OR nullif(current_setting('app.coproperty_id', true), '')::uuid IS DISTINCT FROM p_coproperty_id THEN
+    RETURN false;
+  END IF;
+  SELECT * INTO v_approval FROM bid_opening_approvals AS a
+  WHERE a.bid_id = p_bid_id AND a.coproperty_id = p_coproperty_id AND a.expires_at > now();
+  IF NOT FOUND OR v_approval.opener_user_id = v_user THEN
+    RETURN false;
+  END IF;
+  SELECT m.roles INTO v_roles_a FROM memberships AS m
+  WHERE m.coproperty_id = p_coproperty_id AND m.user_id = v_approval.opener_user_id;
+  SELECT m.roles INTO v_roles_b FROM memberships AS m
+  WHERE m.coproperty_id = p_coproperty_id AND m.user_id = v_user;
+  RETURN coalesce(v_approval.opener_role = ANY (v_roles_a), false)
+    AND coalesce(EXISTS (
+      SELECT 1 FROM unnest(v_roles_b) AS r
+      WHERE r IN ('presidente_consejo', 'secretario_consejo') AND r <> v_approval.opener_role
+    ), false);
+END;
+$$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "vendor_bid_countersignable"(uuid, uuid) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "vendor_bid_countersignable"(uuid, uuid) TO gestiaph_app;--> statement-breakpoint
+-- The bid is visible to a session that is not the countersigner only once it is opened. The countersignature path sees it
+-- through vendor_bid_countersignable (the approval row), not through a GUC: a session can set any app.* value.
+CREATE POLICY "vendor_bids_hidden_until_opened" ON "vendor_bids" AS RESTRICTIVE FOR SELECT TO public USING (exists (select 1 from "bid_openings" as o where o.bid_id = "vendor_bids"."id") or "vendor_bid_countersignable"("vendor_bids"."coproperty_id", "vendor_bids"."id"));
 CREATE POLICY "vendor_invitation_tenant_isolation" ON "vendor_invitations" AS PERMISSIVE FOR ALL TO public USING ("vendor_invitations"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("vendor_invitations"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "vendor_invitation_token_lookup" ON "vendor_invitations" AS PERMISSIVE FOR SELECT TO public USING ("vendor_invitations"."token_hash" = nullif(current_setting('app.vendor_invitation_token_hash', true), ''));
 --> statement-breakpoint
@@ -120,13 +167,17 @@ GRANT SELECT, INSERT, UPDATE ON "vendor_accounts" TO gestiaph_app;--> statement-
 GRANT INSERT ON "vendor_invitations" TO gestiaph_app;--> statement-breakpoint
 GRANT SELECT ("id", "coproperty_id", "token_hash", "scope_title", "closes_at", "expires_at", "used_at", "created_by", "country_code", "created_at") ON "vendor_invitations" TO gestiaph_app;--> statement-breakpoint
 GRANT UPDATE ("used_at") ON "vendor_invitations" TO gestiaph_app;--> statement-breakpoint
-GRANT SELECT, INSERT ON "vendor_bids" TO gestiaph_app;--> statement-breakpoint
--- bid_openings has no INSERT grant for the app role (CEO decision P2, RN-4): the only writer is vendor_open_bid (end of
+-- The app role reads only the columns it needs. bid_commitment is withheld (CEO decision 2026-12-11, limit RN-4): a
+-- countersigner who could read the stored commitment could copy it with other values. The commitment check runs in
+-- vendor_open_bid_countersigned, as the owner. Column privileges: INSERT is table-wide, SELECT is per column.
+GRANT INSERT ON "vendor_bids" TO gestiaph_app;--> statement-breakpoint
+GRANT SELECT ("id", "coproperty_id", "invitation_id", "vendor_account_id", "sealed_payload_enc", "key_version", "idempotency_key", "submitted_at", "country_code") ON "vendor_bids" TO gestiaph_app;--> statement-breakpoint
+-- bid_openings has no INSERT grant for the app role (CEO decision P2, RN-4): the only writer is vendor_open_bid_countersigned (end of
 -- this file), a SECURITY DEFINER function that re-validates the opening and writes its audit row in the same statement.
 GRANT SELECT ON "bid_openings" TO gestiaph_app;--> statement-breakpoint
 -- A pending opening approval (presidente or secretario requests, the other one countersigns) is read and inserted by the
 -- app. It is never updated, so its terms cannot change, and the app never deletes one directly (CISO P2): consumption is
--- vendor_consume_bid_approval and the replacement of an expired one is vendor_replace_expired_bid_approval (end of file).
+-- vendor_open_bid_countersigned and the replacement of an expired one is vendor_replace_expired_bid_approval (end of file).
 GRANT SELECT, INSERT ON "bid_opening_approvals" TO gestiaph_app;--> statement-breakpoint
 REVOKE DELETE ON "bid_opening_approvals" FROM gestiaph_app;--> statement-breakpoint
 REVOKE UPDATE, DELETE ON "vendor_bids", "bid_openings" FROM gestiaph_app;--> statement-breakpoint
@@ -157,8 +208,8 @@ CREATE TABLE "vendor_bid_seal_keys" (
 GRANT SELECT, INSERT ON "vendor_bid_seal_keys" TO gestiaph_app;--> statement-breakpoint
 -- Opening gate (RN-4, D-3 [DECIDIDO-CEO 2026-12-10, revogável]): the envelope opens only after closes_at. Checked for every
 -- insert into bid_openings, whatever the writer, so no path can open a bid before its invitation closes. The bid is read
--- under the same policies as the countersignature: this statement opens the restrictive bid policy for this one bid, and
--- the tenant policy needs the coproperty GUC. A bid that cannot be read is a refusal (fail closed).
+-- under the same policies as any reader: the restrictive policy admits it while the countersigner's approval exists (no GUC).
+-- A bid that cannot be read is a refusal (fail closed).
 CREATE OR REPLACE FUNCTION "bid_openings_require_closed_invitation"()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -167,7 +218,6 @@ AS $$
 DECLARE
   v_closes_at timestamptz;
 BEGIN
-  PERFORM set_config('app.vendor_countersign_bid_id', NEW.bid_id::text, true);
   SELECT i.closes_at INTO v_closes_at
   FROM vendor_bids AS b
   JOIN vendor_invitations AS i ON i.id = b.invitation_id
@@ -184,30 +234,30 @@ BEGIN
 END;
 $$;--> statement-breakpoint
 CREATE TRIGGER "bid_openings_require_closed_invitation" BEFORE INSERT ON "bid_openings" FOR EACH ROW EXECUTE FUNCTION "bid_openings_require_closed_invitation"();--> statement-breakpoint
--- The one way to open a bid (D-12, RN-4, CEO decision P2). Runs as the table owner (SECURITY DEFINER), so the app role has
--- no INSERT on bid_openings. It re-validates the opening, in this order; any refusal raises an exception, which rolls the
--- whole statement back, so the approval stays pending:
---   scope       the coproperty GUC is p_coproperty_id, and the countersigner p_user_b is the session user;
---   approval    vendor_consume_bid_approval consumed the pending approval of this bid earlier in the transaction, and it
---               named p_user_a and p_role_a (recorded in app.vendor_consumed_approval; this function does not delete it);
---   pair        two different consejo roles and two different users (D-3);
---   members     both users hold their declared role in p_coproperty_id (FOR SHARE: no revoke between check and write);
---   window      now() is after the invitation's closes_at (the trigger above checks it again);
---   commitment  the bid_commitment stored on vendor_bids equals p_commitment, the HMAC the app recomputed from the unsealed
---               values (M43 RN-2, commitment). A tampered row or a direct owner write fails here.
--- Then it inserts the opening and writes ONE vendor.bid.open audit row whose details name both openers (user ids and
--- roles) and the bid. Amount, currency and reference come from the app, which unseals the payload (the key is not in the
--- database); the commitment is what binds those values to the bid at submit time.
--- Refusals are raised with a stable CONSTRAINT name (vendor_open_bid.<reason>), mapped by name in the repository.
--- lock_timeout and idle_in_transaction_session_timeout bound how long a SECURITY DEFINER lock or an idle transaction can
--- hold rows of the bid tables (CISO P2a); they apply for the duration of the call only.
-CREATE OR REPLACE FUNCTION "vendor_open_bid"(
+-- The one way to open a bid (D-12, RN-4, CEO decision 2026-12-11). It consumes the pending approval and writes the opening in
+-- ONE function, as the table owner (SECURITY DEFINER): the app role has no INSERT on bid_openings and no DELETE on
+-- bid_opening_approvals. Checks, in this order. Any refusal raises with a stable CONSTRAINT name; the whole statement rolls
+-- back, so the approval stays pending.
+--   scope        app.coproperty_id = p_coproperty_id.
+--   session      app.user_id = p_countersigner_user (the countersigner is the session user).
+--   role         p_countersigner_role is one of the two consejo roles (not_consejo).
+--   approval     the approval of p_bid_id in p_coproperty_id is locked (FOR UPDATE). It exists (not_requested), has not expired
+--                (expired), and the countersigner is neither its opener (same user) nor declares the opener's role
+--                (dual_approval_required). A foreign-coproperty bid has no approval here: not_requested.
+--   members      the countersigner holds p_countersigner_role here, and the opener still holds his role. Both memberships are
+--                locked FOR SHARE until the transaction ends (not_consejo, opener_not_member).
+--   bid          the bid is readable here (bid_not_visible); closes_at has passed (before_close).
+--   commitment   the stored bid_commitment equals p_commitment, the HMAC the application recomputed from the unsealed amount,
+--                currency and document_ref (commitment_mismatch). The key is not in the database, so this function cannot
+--                recompute the commitment itself. The limit is in the spec (RN-4): the app role cannot read the stored value.
+-- Then it inserts the opening (the bid_openings trigger checks the window again, while the approval still exists), deletes
+-- the approval, and writes ONE vendor.bid.open audit row naming both openers (P2b).
+-- lock_timeout and idle_in_transaction_session_timeout bound the locks and the idle transaction (CISO P2a).
+CREATE OR REPLACE FUNCTION "vendor_open_bid_countersigned"(
   p_coproperty_id uuid,
   p_bid_id uuid,
-  p_role_a text,
-  p_user_a text,
-  p_role_b text,
-  p_user_b text,
+  p_countersigner_user text,
+  p_countersigner_role text,
   p_amount_minor bigint,
   p_currency char(3),
   p_document_ref text,
@@ -222,7 +272,7 @@ SET lock_timeout = '2s'
 SET idle_in_transaction_session_timeout = '10s'
 AS $$
 DECLARE
-  v_consumed jsonb;
+  v_approval bid_opening_approvals%ROWTYPE;
   v_roles_a text[];
   v_roles_b text[];
   v_closes_at timestamptz;
@@ -230,45 +280,47 @@ DECLARE
   v_opening_id uuid;
 BEGIN
   IF nullif(current_setting('app.coproperty_id', true), '')::uuid IS DISTINCT FROM p_coproperty_id THEN
-    RAISE EXCEPTION 'vendor_open_bid: coproperty scope does not match'
-      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_open_bid.scope';
+    RAISE EXCEPTION 'vendor_open_bid_countersigned: coproperty scope does not match'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_open_bid_countersigned.scope';
   END IF;
-  IF nullif(current_setting('app.user_id', true), '') IS DISTINCT FROM p_user_b THEN
-    RAISE EXCEPTION 'vendor_open_bid: the countersigner is not the session user'
-      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_open_bid.countersigner_mismatch';
+  IF nullif(current_setting('app.user_id', true), '') IS DISTINCT FROM p_countersigner_user THEN
+    RAISE EXCEPTION 'vendor_open_bid_countersigned: the countersigner is not the session user'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_open_bid_countersigned.countersigner_mismatch';
   END IF;
-  -- Opens the restrictive bid policy for this one bid (as readSealedRow does). Transaction-local.
-  PERFORM set_config('app.vendor_countersign_bid_id', p_bid_id::text, true);
-
-  -- The approval was consumed earlier in this transaction by vendor_consume_bid_approval, which records the bid and the
-  -- opener it removed. This function never deletes an approval itself, so a call without that consumption is refused.
-  v_consumed := nullif(current_setting('app.vendor_consumed_approval', true), '')::jsonb;
-  IF v_consumed IS NULL OR v_consumed->>'bid_id' IS DISTINCT FROM p_bid_id::text THEN
-    RAISE EXCEPTION 'vendor_open_bid: no consumed approval for this bid'
-      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid.not_requested';
-  END IF;
-  IF v_consumed->>'opener_user_id' IS DISTINCT FROM p_user_a OR v_consumed->>'opener_role' IS DISTINCT FROM p_role_a THEN
-    RAISE EXCEPTION 'vendor_open_bid: the approval names another opener'
-      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid.approval_mismatch';
+  IF p_countersigner_role IS NULL OR p_countersigner_role NOT IN ('presidente_consejo', 'secretario_consejo') THEN
+    RAISE EXCEPTION 'vendor_open_bid_countersigned: the countersign role is not a consejo role'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_open_bid_countersigned.not_consejo';
   END IF;
 
-  IF p_role_a IS NULL OR p_role_a NOT IN ('presidente_consejo', 'secretario_consejo')
-     OR p_role_b IS NULL OR p_role_b NOT IN ('presidente_consejo', 'secretario_consejo') THEN
-    RAISE EXCEPTION 'vendor_open_bid: a role is outside the consejo'
-      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_open_bid.forbidden_role';
+  SELECT * INTO v_approval FROM bid_opening_approvals AS a
+  WHERE a.bid_id = p_bid_id AND a.coproperty_id = p_coproperty_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'vendor_open_bid_countersigned: no pending approval for this bid'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid_countersigned.not_requested';
   END IF;
-  IF p_role_a = p_role_b OR p_user_a = p_user_b THEN
-    RAISE EXCEPTION 'vendor_open_bid: the pair is not two distinct people in two distinct roles'
-      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid.dual_approval_required';
+  IF v_approval.expires_at <= now() THEN
+    RAISE EXCEPTION 'vendor_open_bid_countersigned: the approval has expired'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid_countersigned.expired';
+  END IF;
+  IF v_approval.opener_user_id = p_countersigner_user OR v_approval.opener_role = p_countersigner_role THEN
+    RAISE EXCEPTION 'vendor_open_bid_countersigned: the countersigner must be another person in the other consejo role'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid_countersigned.dual_approval_required';
   END IF;
 
-  SELECT m.roles INTO v_roles_a FROM memberships AS m
-  WHERE m.coproperty_id = p_coproperty_id AND m.user_id = p_user_a FOR SHARE;
   SELECT m.roles INTO v_roles_b FROM memberships AS m
-  WHERE m.coproperty_id = p_coproperty_id AND m.user_id = p_user_b FOR SHARE;
-  IF NOT coalesce(p_role_a = ANY (v_roles_a), false) OR NOT coalesce(p_role_b = ANY (v_roles_b), false) THEN
-    RAISE EXCEPTION 'vendor_open_bid: an opener does not hold the declared consejo role here'
-      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_open_bid.opener_not_member';
+  WHERE m.coproperty_id = p_coproperty_id AND m.user_id = p_countersigner_user
+  FOR SHARE;
+  IF NOT coalesce(p_countersigner_role = ANY (v_roles_b), false) THEN
+    RAISE EXCEPTION 'vendor_open_bid_countersigned: the countersigner does not hold the consejo role here'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_open_bid_countersigned.not_consejo';
+  END IF;
+  SELECT m.roles INTO v_roles_a FROM memberships AS m
+  WHERE m.coproperty_id = p_coproperty_id AND m.user_id = v_approval.opener_user_id
+  FOR SHARE;
+  IF NOT coalesce(v_approval.opener_role = ANY (v_roles_a), false) THEN
+    RAISE EXCEPTION 'vendor_open_bid_countersigned: the opener no longer holds his consejo role here'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_open_bid_countersigned.opener_not_member';
   END IF;
 
   SELECT i.closes_at, b.bid_commitment INTO v_closes_at, v_stored_commitment
@@ -276,52 +328,95 @@ BEGIN
   JOIN vendor_invitations AS i ON i.id = b.invitation_id
   WHERE b.id = p_bid_id AND b.coproperty_id = p_coproperty_id;
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'vendor_open_bid: the bid is not readable in this coproperty'
-      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid.bid_not_visible';
+    RAISE EXCEPTION 'vendor_open_bid_countersigned: the bid is not readable in this coproperty'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid_countersigned.bid_not_visible';
   END IF;
   IF now() <= v_closes_at THEN
-    RAISE EXCEPTION 'vendor_open_bid: the envelope opens only after closes_at'
-      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid.before_close';
+    RAISE EXCEPTION 'vendor_open_bid_countersigned: the envelope opens only after closes_at'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid_countersigned.before_close';
   END IF;
   IF v_stored_commitment IS DISTINCT FROM p_commitment THEN
-    RAISE EXCEPTION 'vendor_open_bid: the commitment does not match the sealed bid'
-      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid.commitment_mismatch';
+    RAISE EXCEPTION 'vendor_open_bid_countersigned: the commitment does not match the sealed bid'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid_countersigned.commitment_mismatch';
   END IF;
 
+  -- The insert comes before the delete: the bid_openings trigger reads the bid while the approval still exists.
   INSERT INTO bid_openings (
     coproperty_id, bid_id, opened_by_role_a, opened_by_role_b, opened_by_user_id_a, opened_by_user_id_b,
     opened_at, amount_minor, currency, document_ref
   ) VALUES (
-    p_coproperty_id, p_bid_id, p_role_a, p_role_b, p_user_a, p_user_b,
+    p_coproperty_id, p_bid_id, v_approval.opener_role, p_countersigner_role, v_approval.opener_user_id, p_countersigner_user,
     now(), p_amount_minor, p_currency, p_document_ref
   )
   RETURNING id INTO v_opening_id;
 
+  DELETE FROM bid_opening_approvals AS a WHERE a.id = v_approval.id;
+
   -- One row, both openers (P2b). Jurisdiction of the vendor portal is CO (spec M43). No IP: the trail holds no PII here.
   INSERT INTO access_audit_log (user_id, coproperty_id, action, country_code, ip_address, details)
   VALUES (
-    p_user_b, p_coproperty_id, 'vendor.bid.open', 'CO', NULL,
+    p_countersigner_user, p_coproperty_id, 'vendor.bid.open', 'CO', NULL,
     jsonb_build_object(
       'bid_id', p_bid_id,
-      'opener_user_id_a', p_user_a,
-      'opener_role_a', p_role_a,
-      'opener_user_id_b', p_user_b,
-      'opener_role_b', p_role_b
+      'opener_user_id_a', v_approval.opener_user_id,
+      'opener_role_a', v_approval.opener_role,
+      'opener_user_id_b', p_countersigner_user,
+      'opener_role_b', p_countersigner_role
     )
   );
 
   RETURN v_opening_id;
 END;
 $$;--> statement-breakpoint
-REVOKE ALL ON FUNCTION "vendor_open_bid"(uuid, uuid, text, text, text, text, bigint, char, text, text) FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION "vendor_open_bid"(uuid, uuid, text, text, text, text, bigint, char, text, text) TO gestiaph_app;
+REVOKE ALL ON FUNCTION "vendor_open_bid_countersigned"(uuid, uuid, text, text, bigint, char, text, text) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "vendor_open_bid_countersigned"(uuid, uuid, text, text, bigint, char, text, text) TO gestiaph_app;
+--> statement-breakpoint
+-- The sealed read of the countersignature (CEO decision 2026-12-11, CISO P2). The app reads a sealed row only here, and only
+-- when vendor_bid_countersignable proves the pending approval for this session. Returns the sealed payload, its key version,
+-- the invitation (the AAD of the payload) and closes_at. It does NOT return bid_commitment: the countersigner must not be able
+-- to copy the stored commitment (spec RN-4, limits). It depends on no bypass policy: the row is visible through the approval
+-- proof in vendor_bids_hidden_until_opened.
+CREATE OR REPLACE FUNCTION "vendor_read_sealed_bid"(
+  p_coproperty_id uuid,
+  p_bid_id uuid
+)
+RETURNS TABLE (invitation_id uuid, sealed_payload_enc text, key_version integer, closes_at timestamptz)
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+SET lock_timeout = '2s'
+SET idle_in_transaction_session_timeout = '10s'
+AS $$
+BEGIN
+  IF nullif(current_setting('app.coproperty_id', true), '')::uuid IS DISTINCT FROM p_coproperty_id THEN
+    RAISE EXCEPTION 'vendor_read_sealed_bid: coproperty scope does not match'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_read_sealed_bid.scope';
+  END IF;
+  IF NOT vendor_bid_countersignable(p_coproperty_id, p_bid_id) THEN
+    RAISE EXCEPTION 'vendor_read_sealed_bid: no countersignature is pending for this session'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_read_sealed_bid.not_requested';
+  END IF;
+  RETURN QUERY
+    SELECT b.invitation_id, b.sealed_payload_enc, b.key_version, i.closes_at
+    FROM vendor_bids AS b
+    JOIN vendor_invitations AS i ON i.id = b.invitation_id
+    WHERE b.id = p_bid_id AND b.coproperty_id = p_coproperty_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'vendor_read_sealed_bid: the bid is not readable in this coproperty'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_read_sealed_bid.not_requested';
+  END IF;
+END;
+$$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "vendor_read_sealed_bid"(uuid, uuid) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "vendor_read_sealed_bid"(uuid, uuid) TO gestiaph_app;
 --> statement-breakpoint
 -- Membership lock for step 1 of the opening (D-12). gestiaph_app has no UPDATE on memberships (0082), and PostgreSQL
 -- requires UPDATE privilege for FOR SHARE, so the lock is taken here, as the table owner. It only ever looks at the
 -- session user (app.user_id): the caller cannot name another user, so the function is not a membership probe. Returns
--- true when the session user holds p_role in p_coproperty_id. The second opener is checked by vendor_open_bid (step 2).
+-- true when the session user holds p_role in p_coproperty_id. The countersigner is checked by vendor_open_bid_countersigned.
 -- Scope: the coproperty GUC must be p_coproperty_id, and app.user_id must be set. The lock lasts until the caller's
--- transaction ends. lock_timeout and idle_in_transaction_session_timeout as in vendor_open_bid (CISO P2a).
+-- transaction ends. lock_timeout and idle_in_transaction_session_timeout as in vendor_open_bid_countersigned (CISO P2a).
 CREATE OR REPLACE FUNCTION "vendor_lock_opener_membership"(
   p_coproperty_id uuid,
   p_role text
@@ -353,87 +448,6 @@ END;
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "vendor_lock_opener_membership"(uuid, text) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "vendor_lock_opener_membership"(uuid, text) TO gestiaph_app;--> statement-breakpoint
--- The only way to remove a pending approval for the countersignature (CISO P2; the app role has no DELETE). Runs as the table
--- owner and re-checks, in this order: the coproperty scope (app.coproperty_id = p_coproperty_id); the countersigner (p_user_b
--- is the session user, app.user_id); the declared countersign role p_role_b is one of the two consejo roles and the session
--- user holds it in p_coproperty_id (memberships row locked FOR SHARE until the transaction ends: not_consejo, so a consejo
--- member of another coproperty, or a tenant member with admin_ph or staff, cannot consume); the approval of p_bid_id exists,
--- is pending and has not expired (now()); the countersigner is not the opener (D-3), and p_role_b is the role_b expectation
--- of the approval: the consejo role other than the opener's (dual_approval_required). It locks the row (FOR UPDATE), deletes
--- it and returns its opener. A refusal raises and nothing is deleted. On success it records the bid and the opener in the
--- transaction-local setting app.vendor_consumed_approval, which vendor_open_bid requires. The countersignature calls this
--- first, in the same transaction as the opening, so a refused opening puts the approval back.
-CREATE OR REPLACE FUNCTION "vendor_consume_bid_approval"(
-  p_coproperty_id uuid,
-  p_bid_id uuid,
-  p_user_b text,
-  p_role_b text
-)
-RETURNS TABLE (opener_user_id text, opener_role text)
-LANGUAGE plpgsql
-VOLATILE
-SECURITY DEFINER
-SET search_path = public, pg_temp
-SET lock_timeout = '2s'
-SET idle_in_transaction_session_timeout = '10s'
-AS $$
-DECLARE
-  v_approval bid_opening_approvals%ROWTYPE;
-  v_roles_b text[];
-BEGIN
-  IF nullif(current_setting('app.coproperty_id', true), '')::uuid IS DISTINCT FROM p_coproperty_id THEN
-    RAISE EXCEPTION 'vendor_consume_bid_approval: coproperty scope does not match'
-      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_consume_bid_approval.scope';
-  END IF;
-  IF nullif(current_setting('app.user_id', true), '') IS DISTINCT FROM p_user_b THEN
-    RAISE EXCEPTION 'vendor_consume_bid_approval: the countersigner is not the session user'
-      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_consume_bid_approval.countersigner_mismatch';
-  END IF;
-  -- The declared role must be a consejo role (the same set as vendor_open_bid) that the session user holds here (D-3, RN-4).
-  IF p_role_b IS NULL OR p_role_b NOT IN ('presidente_consejo', 'secretario_consejo') THEN
-    RAISE EXCEPTION 'vendor_consume_bid_approval: the countersign role is not a consejo role'
-      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_consume_bid_approval.not_consejo';
-  END IF;
-  SELECT m.roles INTO v_roles_b FROM memberships AS m
-  WHERE m.coproperty_id = p_coproperty_id AND m.user_id = p_user_b FOR SHARE;
-  IF NOT coalesce(p_role_b = ANY (v_roles_b), false) THEN
-    RAISE EXCEPTION 'vendor_consume_bid_approval: the countersigner does not hold the consejo role here'
-      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_consume_bid_approval.not_consejo';
-  END IF;
-
-  SELECT * INTO v_approval FROM bid_opening_approvals AS a
-  WHERE a.bid_id = p_bid_id AND a.coproperty_id = p_coproperty_id
-  FOR UPDATE;
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'vendor_consume_bid_approval: no pending approval for this bid'
-      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_consume_bid_approval.not_requested';
-  END IF;
-  IF v_approval.expires_at <= now() THEN
-    RAISE EXCEPTION 'vendor_consume_bid_approval: the approval has expired'
-      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_consume_bid_approval.expired';
-  END IF;
-  -- Two distinct people (D-3): the opener cannot consume his own approval.
-  IF v_approval.opener_user_id = p_user_b THEN
-    RAISE EXCEPTION 'vendor_consume_bid_approval: the countersigner is the opener'
-      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_consume_bid_approval.dual_approval_required';
-  END IF;
-  -- Two distinct roles (D-3): the countersign role is the one the approval expects, the consejo role other than the opener's.
-  IF v_approval.opener_role = p_role_b THEN
-    RAISE EXCEPTION 'vendor_consume_bid_approval: the countersign role is the opener''s role'
-      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_consume_bid_approval.dual_approval_required';
-  END IF;
-
-  DELETE FROM bid_opening_approvals AS a WHERE a.id = v_approval.id;
-  PERFORM set_config('app.vendor_consumed_approval', jsonb_build_object(
-    'bid_id', p_bid_id,
-    'opener_user_id', v_approval.opener_user_id,
-    'opener_role', v_approval.opener_role
-  )::text, true);
-  RETURN QUERY SELECT v_approval.opener_user_id, v_approval.opener_role;
-END;
-$$;--> statement-breakpoint
-REVOKE ALL ON FUNCTION "vendor_consume_bid_approval"(uuid, uuid, text, text) FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION "vendor_consume_bid_approval"(uuid, uuid, text, text) TO gestiaph_app;--> statement-breakpoint
 -- Replacement of an EXPIRED approval by a new request (requestOpening). Pending approvals are never removed here: the
 -- delete matches expires_at <= now(). Returns false when there was nothing expired to remove (the caller's insert then
 -- reports already_requested through its unique key). On success it writes ONE access_audit_log row,

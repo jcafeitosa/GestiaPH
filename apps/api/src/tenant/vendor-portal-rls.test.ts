@@ -13,6 +13,7 @@ import {
   vendorAccounts,
   vendorBids,
   vendorInvitations,
+  memberships,
 } from "../db/schema.ts";
 import { ownerTx } from "./owner-write.ts";
 import { enterUserContext, withTenantContext, withUserContext } from "./rls.ts";
@@ -50,6 +51,9 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
   const adminB = `m43-admin-b-${randomUUID()}`;
   const vendorX = `m43-vendor-x-${randomUUID()}`;
   const vendorY = `m43-vendor-y-${randomUUID()}`;
+  const presB = `m43-pres-b-${randomUUID()}`; // consejo of coB: the opener of the approvals below
+  const secB = `m43-sec-b-${randomUUID()}`; // consejo of coB: the countersigner (the session of the owner writes below)
+  const DAY_MS = 86_400_000;
   const scopeA = { userId: adminA, copropertyId: coA, managementCompanyId: mcId };
   const scopeB = { userId: adminB, copropertyId: coB, managementCompanyId: mcId };
 
@@ -66,6 +70,8 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
       [adminB, "M43 admin B"],
       [vendorX, "M43 vendor X"],
       [vendorY, "M43 vendor Y"],
+      [presB, "M43 presidente B"],
+      [secB, "M43 secretario B"],
     ] as const) {
       await db
         .insert(user)
@@ -77,6 +83,15 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
         { id: coA, managementCompanyId: mcId, displayName: "M43 A", countryCode: "CO" },
         { id: coB, managementCompanyId: mcId, displayName: "M43 B", countryCode: "CO" },
       ]);
+    await ownerTx(coB, (tx) =>
+      tx
+        .insert(memberships)
+        .values([
+          { userId: presB, copropertyId: coB, managementCompanyId: mcId, roles: ["presidente_consejo"] },
+          { userId: secB, copropertyId: coB, managementCompanyId: mcId, roles: ["secretario_consejo"] },
+        ])
+        .onConflictDoNothing(),
+    );
 
     await ownerTx(coB, (tx) =>
       tx.insert(vendorInvitations).values({
@@ -198,6 +213,43 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
     expect(asOwner).toHaveLength(0);
   });
 
+  /**
+   * The owner writes an opening as the countersignature does. The bid_openings trigger reads the bid through the
+   * countersigner's pending approval (vendor_bid_countersignable), so the approval is requested first and the session
+   * is the countersigner (secB). The approval is removed once the opening is written, as vendor_open_bid_countersigned does.
+   */
+  async function ownerRequestOpening(bidId: string) {
+    await ownerTx(coB, (tx) =>
+      tx.insert(bidOpeningApprovals).values({
+        copropertyId: coB,
+        bidId,
+        openerUserId: presB,
+        openerRole: "presidente_consejo",
+        idempotencyKey: `req-${bidId}`,
+        requestedAt: new Date(),
+        expiresAt: new Date(Date.now() + DAY_MS),
+      }),
+    );
+  }
+
+  async function ownerCountersign(bidId: string, values: { amountMinor: number; openedByRoleB?: string; openedByUserIdA?: string; openedByUserIdB?: string; openedByRoleA?: string }) {
+    return ownerTx(coB, async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${secB}, true)`);
+      await tx.insert(bidOpenings).values({
+        copropertyId: coB,
+        amountMinor: values.amountMinor,
+        currency: "COP",
+        documentRef: "FIXTURE",
+        bidId,
+        openedByRoleA: values.openedByRoleA ?? "presidente_consejo",
+        openedByRoleB: values.openedByRoleB ?? "secretario_consejo",
+        openedByUserIdA: values.openedByUserIdA ?? presB,
+        openedByUserIdB: values.openedByUserIdB ?? secB,
+      });
+      await tx.delete(bidOpeningApprovals).where(sql`${bidOpeningApprovals.bidId} = ${bidId}`);
+    });
+  }
+
   test("after a dual opening, the bid is visible to its own tenant only", async () => {
     const opened = randomUUID();
     const openedInvitation = await createInvitation(coB, adminB, { closed: true });
@@ -213,19 +265,8 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
         countryCode: "CO",
       }),
     );
-    await ownerTx(coB, (tx) =>
-      tx.insert(bidOpenings).values({
-        copropertyId: coB,
-        amountMinor: 90_000_000,
-        currency: "COP",
-        documentRef: "FIXTURE",
-        bidId: opened,
-        openedByRoleA: "presidente_consejo",
-        openedByRoleB: "secretario_consejo",
-        openedByUserIdA: adminB,
-        openedByUserIdB: vendorY, // any second user id; the check is that the two ids differ
-      }),
-    );
+    await ownerRequestOpening(opened);
+    await ownerCountersign(opened, { amountMinor: 90_000_000 });
 
     const seenB = await withTenantContext(scopeB, (tx) =>
       tx.select({ id: vendorBids.id }).from(vendorBids).where(sql`${vendorBids.id} = ${opened}`),
@@ -264,18 +305,8 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
         countryCode: "CO",
       }),
     );
-    const row = {
-      copropertyId: coB,
-      amountMinor: 90_000_000,
-      currency: "COP",
-      documentRef: "FIXTURE",
-      bidId,
-      openedByRoleA: "presidente_consejo",
-      openedByRoleB: "secretario_consejo",
-      openedByUserIdA: adminB,
-      openedByUserIdB: vendorY,
-    };
-    const early = await errorText(() => ownerTx(coB, (tx) => tx.insert(bidOpenings).values(row)));
+    await ownerRequestOpening(bidId);
+    const early = await errorText(() => ownerCountersign(bidId, { amountMinor: 90_000_000 }));
     expect(early).toMatch(/envelope opens only after closes_at/);
     const openedRows = await ownerTx(coB, (tx) => tx.select({ id: bidOpenings.id }).from(bidOpenings).where(sql`${bidOpenings.bidId} = ${bidId}`));
     expect(openedRows).toHaveLength(0);
@@ -283,7 +314,7 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
     await ownerTx(coB, (tx) =>
       tx.update(vendorInvitations).set({ closesAt: new Date(Date.now() - 60_000) }).where(sql`${vendorInvitations.id} = ${invitationId}`),
     );
-    await ownerTx(coB, (tx) => tx.insert(bidOpenings).values(row));
+    await ownerCountersign(bidId, { amountMinor: 90_000_000 });
     const afterClose = await ownerTx(coB, (tx) => tx.select({ id: bidOpenings.id }).from(bidOpenings).where(sql`${bidOpenings.bidId} = ${bidId}`));
     expect(afterClose).toHaveLength(1);
   });
@@ -300,44 +331,21 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
           invitationId,
           sealedPayloadEnc: SEALED_FIXTURE,
           bidCommitment: COMMITMENT_FIXTURE,
-        keyVersion: 1,
+          keyVersion: 1,
           idempotencyKey: `idem-${id}`,
           countryCode: "CO",
         }),
       );
+      await ownerRequestOpening(id);
     }
 
     const sameRole = await errorText(() =>
-      ownerTx(coB, (tx) =>
-        tx.insert(bidOpenings).values({
-          copropertyId: coB,
-          amountMinor: 90_000_000,
-          currency: "COP",
-          documentRef: "FIXTURE",
-          bidId: bidRole,
-          openedByRoleA: "presidente_consejo",
-          openedByRoleB: "presidente_consejo",
-          openedByUserIdA: adminB,
-          openedByUserIdB: vendorY,
-        }),
-      ),
+      ownerCountersign(bidRole, { amountMinor: 90_000_000, openedByRoleB: "presidente_consejo" }),
     );
     expect(sameRole).toMatch(/bid_openings_roles_check/);
 
     const sameUser = await errorText(() =>
-      ownerTx(coB, (tx) =>
-        tx.insert(bidOpenings).values({
-          copropertyId: coB,
-          amountMinor: 90_000_000,
-          currency: "COP",
-          documentRef: "FIXTURE",
-          bidId: bidUser,
-          openedByRoleA: "presidente_consejo",
-          openedByRoleB: "secretario_consejo",
-          openedByUserIdA: adminB,
-          openedByUserIdB: adminB,
-        }),
-      ),
+      ownerCountersign(bidUser, { amountMinor: 90_000_000, openedByUserIdA: secB }),
     );
     expect(sameUser).toMatch(/bid_openings_users_check/);
   });
@@ -374,7 +382,7 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
       tx.select({ id: bidOpeningApprovals.id }).from(bidOpeningApprovals).where(sql`${bidOpeningApprovals.bidId} = ${bidAp}`),
     );
     expect(seenByA).toHaveLength(0);
-    // CISO P2: the app role has no DELETE at all (consumption is vendor_consume_bid_approval). Even in its own coproperty.
+    // CISO P2: the app role has no DELETE at all (consumption is inside vendor_open_bid_countersigned, and replacement is vendor_replace_expired_bid_approval). Even in its own coproperty.
     const deleteByA = await errorText(() =>
       withTenantContext(scopeA, (tx) => tx.delete(bidOpeningApprovals).where(sql`${bidOpeningApprovals.bidId} = ${bidAp}`)),
     );

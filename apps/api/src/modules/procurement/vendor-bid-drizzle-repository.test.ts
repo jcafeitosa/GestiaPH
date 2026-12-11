@@ -20,9 +20,9 @@ import { withTenantContext } from "../../tenant/rls.ts";
 import { DrizzleVendorBidRepository } from "./vendor-bid-drizzle-repository.ts";
 import { hashInvitationToken, OPENING_APPROVAL_TTL_MS, VENDOR_ANONYMOUS_USER, VENDOR_COUNTRY_CODE } from "./vendor-bid-domain.ts";
 import { openBidPayload, sealBidPayload, type BidSealKeyring } from "./vendor-bid-seal.ts";
-import { assertBidCommitment, computeBidCommitment } from "./vendor-bid-commitment.ts";
+import { computeBidCommitment } from "./vendor-bid-commitment.ts";
 import { testBidSealKeyring } from "./vendor-bid-seal-fixture.ts";
-import type { DomainEvent, NewBid, NewInvitation, VendorAuditAction, VendorAuditEntry } from "./vendor-bid-repository.ts";
+import type { DomainEvent, NewBid, NewInvitation, SealedBidRow, VendorAuditAction, VendorAuditEntry } from "./vendor-bid-repository.ts";
 import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
@@ -102,24 +102,17 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
   const KEYRING: BidSealKeyring = testBidSealKeyring();
 
   /** The unseal step the countersignature runs in its transaction (the use case builds the same one). */
-  function unsealWithKeyring(row: {
-    id: string;
-    copropertyId: string;
-    invitationId: string;
-    sealedPayloadEnc: string;
-    keyVersion: number;
-    bidCommitment: string;
-  }) {
+  function unsealWithKeyring(row: SealedBidRow) {
     const p = openBidPayload(
       KEYRING,
       { copropertyId: row.copropertyId, invitationId: row.invitationId, bidId: row.id },
       { ciphertext: row.sealedPayloadEnc, keyVersion: row.keyVersion },
     );
-    const commitment = assertBidCommitment(
+    // The commitment is recomputed here; the database compares it with the stored one (vendor_open_bid_countersigned).
+    const commitment = computeBidCommitment(
       KEYRING,
       { copropertyId: row.copropertyId, bidId: row.id, keyVersion: row.keyVersion },
       p,
-      row.bidCommitment,
     );
     return { amountMinor: p.amount_minor, currency: p.currency, documentRef: p.document_ref, commitment };
   }

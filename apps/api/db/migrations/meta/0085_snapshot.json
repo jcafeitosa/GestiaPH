@@ -5129,7 +5129,7 @@
           "to": [
             "public"
           ],
-          "using": "exists (select 1 from \"bid_openings\" as o where o.bid_id = \"vendor_bids\".\"id\") or \"vendor_bids\".\"id\" = nullif(current_setting('app.vendor_countersign_bid_id', true), '')::uuid"
+          "using": "exists (select 1 from \"bid_openings\" as o where o.bid_id = \"vendor_bids\".\"id\") or \"vendor_bid_countersignable\"(\"vendor_bids\".\"coproperty_id\", \"vendor_bids\".\"id\")"
         }
       },
       "checkConstraints": {

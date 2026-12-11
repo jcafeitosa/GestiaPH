@@ -7,13 +7,14 @@
 //     after a submit. Unique violations are mapped by constraint name (see submitBid).
 //   - bid_opening_approvals and bid_openings reference vendor_bids by (bid_id, coproperty_id). The FK check ignores RLS, so
 //     a request on a sealed bid works without a prior read, and an unknown or foreign bid fails with its FK (not_found).
-//   - The sealed payload (amount, document reference) is read only by the countersignature transaction: it sets
-//     app.vendor_countersign_bid_id for that one bid, which the restrictive policy admits (see migration 0085). The
-//     decryption runs inside that transaction; a failure rolls the approval back and the bid stays sealed.
-//   - The opening is two steps (D-12). Each step checks the memberships of its opener under FOR SHARE in the same
-//     transaction as its write, so a role cannot be revoked between the check and the write. gestiaph_app has no UPDATE
-//     on memberships (0082), so the lock is taken by SECURITY DEFINER functions: vendor_lock_opener_membership in step 1
-//     (the session user only), vendor_open_bid in step 2 (both openers).
+//   - The sealed payload is read only through vendor_read_sealed_bid, and only when the pending approval proves the
+//     countersignature (vendor_bid_countersignable). No app.* setting opens a bid (CEO decision 2026-12-11). The decryption
+//     runs inside the countersignature transaction; a failure rolls the approval back and the bid stays sealed.
+//   - The app role cannot read bid_commitment (column grant, migration 0085): the commitment is checked in the database,
+//     against the value the application recomputed from the unsealed values.
+//   - The opening is two steps (D-12). Step 1 locks the session user's own membership (vendor_lock_opener_membership).
+//     Step 2 is vendor_open_bid_countersigned: one SECURITY DEFINER function that consumes the approval and writes the
+//     opening, re-checking both openers under FOR SHARE in the same transaction.
 import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { isForeignKeyViolation, isUniqueViolation, violatedConstraint } from "../../db/pg-errors.ts";
 import { bidOpeningApprovals, bidOpenings, eventStore, memberships, vendorBids, vendorInvitations } from "../../db/schema.ts";
@@ -28,7 +29,6 @@ import {
   VENDOR_ANONYMOUS_USER,
   VENDOR_COUNTRY_CODE,
 } from "./vendor-bid-domain.ts";
-import { BidSealError } from "./vendor-bid-seal.ts";
 import {
   countersignDecision,
   openingRefusalAudit,
@@ -45,6 +45,7 @@ import {
   type PendingOpening,
   type RequestOpeningInput,
   type RequestOpeningOutcome,
+  type SealedBidRow,
   type SubmitBidOutcome,
   type TenantRef,
   type VendorAuditEntry,
@@ -65,8 +66,9 @@ export const CONSTRAINT = {
 } as const;
 
 /**
- * Refusals raised by the opening gate, by constraint name: the trigger bid_openings_require_closed_invitation and
- * vendor_open_bid (migration 0085). Each maps to the outcome the use case reports. An unmapped name is a real error.
+ * Refusals raised by the opening path, by constraint name: vendor_read_sealed_bid, vendor_open_bid_countersigned and the
+ * trigger bid_openings_require_closed_invitation (migration 0085). Each maps to the outcome the use case reports. An
+ * unmapped name is a real error. A scope mismatch is never a domain outcome, so it stays unmapped.
  */
 const OPENING_REFUSALS: Readonly<
   Record<
@@ -74,25 +76,19 @@ const OPENING_REFUSALS: Readonly<
     "not_requested" | "expired" | "dual_approval_required" | "opener_not_member" | "not_consejo" | "before_close" | "commitment_mismatch"
   >
 > = {
-  "vendor_consume_bid_approval.not_requested": "not_requested",
-  "vendor_consume_bid_approval.expired": "expired",
-  "vendor_consume_bid_approval.countersigner_mismatch": "opener_not_member",
-  "vendor_consume_bid_approval.dual_approval_required": "dual_approval_required",
-  "vendor_consume_bid_approval.not_consejo": "not_consejo",
-  "vendor_open_bid.not_requested": "not_requested",
-  "vendor_open_bid.approval_mismatch": "not_requested",
-  "vendor_open_bid.expired": "expired",
-  "vendor_open_bid.dual_approval_required": "dual_approval_required",
-  "vendor_open_bid.opener_not_member": "opener_not_member",
-  "vendor_open_bid.forbidden_role": "opener_not_member",
-  "vendor_open_bid.countersigner_mismatch": "opener_not_member",
-  "vendor_open_bid.before_close": "before_close",
-  "vendor_open_bid.commitment_mismatch": "commitment_mismatch",
+  "vendor_read_sealed_bid.not_requested": "not_requested",
+  "vendor_open_bid_countersigned.not_requested": "not_requested",
+  "vendor_open_bid_countersigned.bid_not_visible": "not_requested",
+  "vendor_open_bid_countersigned.expired": "expired",
+  "vendor_open_bid_countersigned.dual_approval_required": "dual_approval_required",
+  "vendor_open_bid_countersigned.countersigner_mismatch": "opener_not_member",
+  "vendor_open_bid_countersigned.not_consejo": "not_consejo",
+  "vendor_open_bid_countersigned.opener_not_member": "opener_not_member",
+  "vendor_open_bid_countersigned.before_close": "before_close",
+  "vendor_open_bid_countersigned.commitment_mismatch": "commitment_mismatch",
   "bid_openings_after_close": "before_close",
+  "bid_openings_bid_not_visible": "not_requested",
 };
-
-/** Transaction-local GUC that opens the countersignature path to one sealed row (migration 0085 policy). */
-export const COUNTERSIGN_BID_SETTING = "app.vendor_countersign_bid_id";
 
 /** Thrown inside a savepoint to undo the write when the invitation was consumed by a concurrent submit. */
 class InvitationConsumed extends Error {
@@ -125,36 +121,26 @@ async function setTokenHash(tx: DbTx, tokenHash: string): Promise<void> {
   await tx.execute(sql`select set_config('app.vendor_invitation_token_hash', ${tokenHash}, true)`);
 }
 
-async function setCountersignBid(tx: DbTx, bidId: string): Promise<void> {
-  await tx.execute(sql`select set_config(${COUNTERSIGN_BID_SETTING}, ${bidId}, true)`);
-}
-
 /**
- * Reads the sealed row of one bid for the countersignature. The GUC opens the restrictive policy for this bid only, and
- * it is cleared right after the read (set to '', which the policy reads as no bid), so the rest of the transaction runs
- * without it. A foreign-tenant bid id in the GUC still reads nothing: the tenant policy requires the coproperty.
+ * Reads the sealed row of one bid for the countersignature, through vendor_read_sealed_bid (migration 0085). The function
+ * checks the pending approval for the session user and returns the ciphertext, its key version, its invitation (the AAD)
+ * and closes_at. It returns undefined when the function refuses (not_requested is raised by the function; the caller maps
+ * it). It never returns bid_commitment.
  */
-export async function readSealedRow(tx: DbTx, copropertyId: string, bidId: string) {
-  await setCountersignBid(tx, bidId);
-  // closes_at comes with the row: the window is checked before the payload is opened (CEO decision, RN-4).
-  const [sealed] = await tx
-    .select({
-      id: vendorBids.id,
-      copropertyId: vendorBids.copropertyId,
-      invitationId: vendorBids.invitationId,
-      sealedPayloadEnc: vendorBids.sealedPayloadEnc,
-      keyVersion: vendorBids.keyVersion,
-      bidCommitment: vendorBids.bidCommitment,
-      idempotencyKey: vendorBids.idempotencyKey,
-      submittedAt: vendorBids.submittedAt,
-      closesAt: vendorInvitations.closesAt,
-    })
-    .from(vendorBids)
-    .innerJoin(vendorInvitations, eq(vendorInvitations.id, vendorBids.invitationId))
-    .where(and(eq(vendorBids.id, bidId), eq(vendorBids.copropertyId, copropertyId)))
-    .limit(1);
-  await setCountersignBid(tx, "");
-  return sealed;
+export async function readSealedRow(tx: DbTx, copropertyId: string, bidId: string): Promise<SealedBidRow | undefined> {
+  const rows = (await tx.execute(
+    sql`select invitation_id, sealed_payload_enc, key_version, closes_at from vendor_read_sealed_bid(${copropertyId}::uuid, ${bidId}::uuid)`,
+  )) as unknown as Array<{ invitation_id: string; sealed_payload_enc: string; key_version: number; closes_at: Date | string }>;
+  const row = rows[0];
+  if (!row) return undefined;
+  return {
+    id: bidId,
+    copropertyId,
+    invitationId: row.invitation_id,
+    sealedPayloadEnc: row.sealed_payload_enc,
+    keyVersion: Number(row.key_version),
+    closesAt: new Date(row.closes_at),
+  };
 }
 
 async function setCopropertyScope(tx: DbTx, copropertyId: string): Promise<void> {
@@ -515,7 +501,7 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
   async countersignOpening(
     input: CountersignInput,
     events: readonly DomainEvent[],
-    /** Not written here: vendor_open_bid writes the vendor.bid.open row in the same statement as the opening. */
+    /** Not written here: vendor_open_bid_countersigned writes the vendor.bid.open row in the same statement as the opening. */
     _audit: VendorAuditEntry,
   ): Promise<CountersignOutcome> {
     const { tenant } = input;
@@ -533,15 +519,25 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
             .limit(1);
           if (opened) throw new CountersignRefused("already_opened");
 
-          // The countersign role is B's consejo role that differs from the opener's (the approval's role_b expectation). It is
-          // read here only to declare it to vendor_consume_bid_approval, which checks it again under FOR SHARE. No pending
-          // approval: not_requested. B holds no consejo role here: not_consejo (403). B holds only the opener's role: 409.
+          // The pending approval: the requester (A) and his role. The database re-reads both under lock and re-checks them.
           const [pending] = await sub
-            .select({ openerRole: bidOpeningApprovals.openerRole })
+            .select({
+              openerUserId: bidOpeningApprovals.openerUserId,
+              openerRole: bidOpeningApprovals.openerRole,
+              expiresAt: bidOpeningApprovals.expiresAt,
+            })
             .from(bidOpeningApprovals)
             .where(and(eq(bidOpeningApprovals.bidId, input.bidId), eq(bidOpeningApprovals.copropertyId, tenant.copropertyId)))
             .limit(1);
           if (!pending) throw new CountersignRefused("not_requested");
+          const approval = { openerUserId: pending.openerUserId, openerRole: pending.openerRole };
+          parties.openerUserIdA = approval.openerUserId;
+          parties.openerRoleA = approval.openerRole;
+          // An expired approval is refused here, before the sealed row is read (the outcome is expired, not not_requested).
+          if (pending.expiresAt.getTime() <= input.now.getTime()) throw new CountersignRefused("expired");
+
+          // B's declared role: the consejo role of his that differs from A's. No consejo role here: not_consejo (403). He
+          // holds only A's role: dual_approval_required (409).
           const [own] = await sub
             .select({ roles: memberships.roles })
             .from(memberships)
@@ -549,22 +545,11 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
             .limit(1);
           const consejoOfB = OPENING_ROLES.filter((role) => (own?.roles ?? []).includes(role));
           if (consejoOfB.length === 0) throw new CountersignRefused("not_consejo");
-          const declaredRoleB = consejoOfB.find((role) => role !== pending.openerRole);
+          const declaredRoleB = consejoOfB.find((role) => role !== approval.openerRole);
           if (!declaredRoleB) throw new CountersignRefused("dual_approval_required");
 
-          // First step: consume the pending approval (the app role has no DELETE). It re-checks the scope, the countersigner
-          // (the session user), the declared consejo role, and that the approval is pending and unexpired, then deletes it and
-          // returns its opener. A refusal raises (mapped below by constraint name) and the savepoint keeps the approval pending.
-          const [consumed] = (await sub.execute(
-            sql`select opener_user_id, opener_role from vendor_consume_bid_approval(${tenant.copropertyId}::uuid, ${input.bidId}::uuid, ${tenant.userId}::text, ${declaredRoleB}::text)`,
-          )) as unknown as Array<{ opener_user_id: string; opener_role: string }>;
-          if (!consumed) throw new CountersignRefused("not_requested");
-          const approval = { openerUserId: consumed.opener_user_id, openerRole: consumed.opener_role };
-          parties.openerUserIdA = approval.openerUserId;
-          parties.openerRoleA = approval.openerRole;
-
-          // Both openers' roles, read to pick B's role. A plain read is enough: vendor_open_bid re-checks both
-          // memberships under FOR SHARE (as owner, migration 0085) before it writes, so a change in between fails the opening.
+          // Both openers' roles, for the outcome the use case reports. A plain read is enough: vendor_open_bid_countersigned
+          // locks both memberships under FOR SHARE (as owner) before it writes, so a change in between fails the opening.
           const rows = await sub
             .select({ userId: memberships.userId, roles: memberships.roles })
             .from(memberships)
@@ -581,41 +566,37 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
             rolesOf.get(approval.openerUserId) ?? [],
             rolesOf.get(tenant.userId) ?? [],
           );
-          if (!decision.ok) {
-            throw new CountersignRefused(decision.error === "dual_approval_required" ? "dual_approval_required" : decision.error);
-          }
+          if (!decision.ok) throw new CountersignRefused(decision.error);
           // The domain rule is checked on the stored pair as well, so the table's checks and the code agree.
           const pair = checkBidOpening(approval.openerRole, decision.roleB, approval.openerUserId, tenant.userId);
           if (!pair.ok) throw new CountersignRefused("dual_approval_required");
           parties.openerRoleB = decision.roleB;
 
-          // The sealed row is hidden from every session until a bid_openings row exists. This transaction opens the
-          // policy for this one bid and reads it. The window is checked before the payload is opened.
+          // The sealed row, through the approval proof (vendor_read_sealed_bid). The window is checked before the payload
+          // is opened (CEO decision, RN-4); a refusal here does not decrypt anything.
           const sealed = await readSealedRow(sub, tenant.copropertyId, input.bidId);
           if (!sealed) throw new CountersignRefused("not_requested");
           if (!isOpeningAllowed(sealed.closesAt, input.now)) throw new CountersignRefused("before_close");
           let revealed: UnsealedBid;
           try {
             revealed = input.unseal(sealed);
-          } catch (err) {
-            // A commitment that does not match the values (P1a), or a payload that does not open (tampered, moved or an
-            // unknown key). Either way the whole transaction rolls back, so the approval stays pending.
-            const commitmentMismatch = err instanceof BidSealError && err.reason === "commitment_mismatch";
-            throw new CountersignRefused(commitmentMismatch ? "commitment_mismatch" : "unseal_failed");
+          } catch {
+            // A payload that does not open (tampered, moved or an unknown key). The whole transaction rolls back, so the
+            // approval stays pending and the bid stays sealed.
+            throw new CountersignRefused("unseal_failed");
           }
 
-          // The one writer of bid_openings (migration 0085): it consumes the approval, re-checks the scope, the pair, the
-          // memberships, the window and the commitment, inserts the opening and writes the vendor.bid.open audit row, all
-          // or nothing. The commitment passed is the one verified above; the function compares it with the stored value.
+          // The one writer of bid_openings (migration 0085). In one statement it checks the scope, the session user, the
+          // approval (pending, unexpired, another person, another role), both memberships under FOR SHARE, the window and the
+          // commitment (the value recomputed here against the stored one); then it inserts the opening, deletes the approval
+          // and writes the vendor.bid.open audit row. All or nothing.
           try {
             await sub.execute(
-              sql`select vendor_open_bid(
+              sql`select vendor_open_bid_countersigned(
                 ${tenant.copropertyId}::uuid,
                 ${input.bidId}::uuid,
-                ${approval.openerRole}::text,
-                ${approval.openerUserId}::text,
-                ${decision.roleB}::text,
                 ${tenant.userId}::text,
+                ${decision.roleB}::text,
                 ${revealed.amountMinor}::bigint,
                 ${revealed.currency}::char(3),
                 ${revealed.documentRef}::text,

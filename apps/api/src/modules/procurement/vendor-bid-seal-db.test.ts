@@ -17,10 +17,11 @@ import {
   vendorBids,
   vendorInvitations,
 } from "../../db/schema.ts";
+import { violatedConstraint } from "../../db/pg-errors.ts";
 import { ownerTx } from "../../tenant/owner-write.ts";
 import { withUserContext } from "../../tenant/rls.ts";
 import { redactForLog } from "../../observability/redact.ts";
-import { DrizzleVendorBidRepository, COUNTERSIGN_BID_SETTING, readSealedRow, withoutQueryParams } from "./vendor-bid-drizzle-repository.ts";
+import { DrizzleVendorBidRepository, readSealedRow, withoutQueryParams } from "./vendor-bid-drizzle-repository.ts";
 import { assertSealKeyring, drizzleSealKeyStore } from "./vendor-bid-seal-keys.ts";
 import type { Actor } from "./vendor-bid-use-cases.ts";
 import {
@@ -116,7 +117,7 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
   async function closeWindowOf(bidId: string) {
     await ownerTx(coA, async (tx) => {
       // The sealed row is hidden until opened: read its invitation under the same one-bid GUC the countersignature uses.
-      await tx.execute(sql`select set_config(${COUNTERSIGN_BID_SETTING}, ${bidId}, true)`);
+      await tx.execute(sql`select set_config('app.user_id', ${secretario}, true)`);
       await tx
         .update(vendorInvitations)
         .set({ closesAt: new Date(now.getTime() - 86_400_000) })
@@ -128,10 +129,10 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
     return countersignBidOpening(repo, { actor: secretarioActor, copropertyId: coA, bidId, now, keyring });
   }
 
-  /** Owner read of the sealed row BEFORE the opening: sets the one-bid GUC the countersignature uses, then reads. */
+  /** Owner read of the sealed row BEFORE the opening, as the countersigner (the approval row is the proof), then reads. */
   async function sealedRowOf(bidId: string) {
     return ownerTx(coA, async (tx) => {
-      await tx.execute(sql`select set_config(${COUNTERSIGN_BID_SETTING}, ${bidId}, true)`);
+      await tx.execute(sql`select set_config('app.user_id', ${secretario}, true)`);
       const rows = await tx.select().from(vendorBids).where(eq(vendorBids.id, bidId));
       return rows[0];
     });
@@ -205,7 +206,7 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
       { amount_minor: CANARY_AMOUNT, currency: "COP", document_ref: CANARY_DOCUMENT },
     );
     await ownerTx(coA, async (tx) => {
-      await tx.execute(sql`select set_config(${COUNTERSIGN_BID_SETTING}, ${first.bidId}, true)`);
+      await tx.execute(sql`select set_config('app.user_id', ${secretario}, true)`);
       await tx.update(vendorBids).set({ sealedPayloadEnc: moved.ciphertext }).where(eq(vendorBids.id, first.bidId));
     });
 
@@ -232,7 +233,7 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
     parts[3] = body.toString("base64");
     const tampered = parts.join(":");
     await ownerTx(coA, async (tx) => {
-      await tx.execute(sql`select set_config(${COUNTERSIGN_BID_SETTING}, ${bidId}, true)`);
+      await tx.execute(sql`select set_config('app.user_id', ${secretario}, true)`);
       await tx.update(vendorBids).set({ sealedPayloadEnc: tampered }).where(eq(vendorBids.id, bidId));
     });
 
@@ -241,7 +242,7 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
 
     // Repaired row (the original ciphertext): the same approval now completes the opening.
     await ownerTx(coA, async (tx) => {
-      await tx.execute(sql`select set_config(${COUNTERSIGN_BID_SETTING}, ${bidId}, true)`);
+      await tx.execute(sql`select set_config('app.user_id', ${secretario}, true)`);
       await tx.update(vendorBids).set({ sealedPayloadEnc: sealed.ciphertext }).where(eq(vendorBids.id, bidId));
     });
     expect(await countersignAs(bidId)).toMatchObject({ ok: true, value: { amountMinor: CANARY_AMOUNT } });
@@ -313,8 +314,8 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
       // The same failure a database refusal would produce: the opening statement fails with the canary in its parameters.
       // The global error handler logs redactForLog(error) of the error the repository rethrows, so this is what it logs.
       driverError = await db
-        .execute(sql`select vendor_open_bid(${"not-a-uuid"}::uuid, ${bidId}::uuid, 'presidente_consejo'::text, ${presidente}::text,
-          'secretario_consejo'::text, ${secretario}::text, ${CANARY_AMOUNT}::bigint, 'COP'::char(3), ${CANARY_DOCUMENT}::text, ${"0".repeat(64)}::text)`)
+        .execute(sql`select vendor_open_bid_countersigned(${"not-a-uuid"}::uuid, ${bidId}::uuid, ${secretario}::text,
+          'secretario_consejo'::text, ${CANARY_AMOUNT}::bigint, 'COP'::char(3), ${CANARY_DOCUMENT}::text, ${"0".repeat(64)}::text)`)
         .then(
           () => undefined,
           (err: unknown) => err,
@@ -337,18 +338,29 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
     expect(text).not.toContain(CANARY_DOCUMENT);
   });
 
-  test("the countersignature's sealed read clears its GUC in the same transaction (the bid is readable only for that read)", async () => {
-    const { bidId } = await issueAndSubmit();
-    const seen = await withUserContext(secretario, async (tx) => {
+  test("the sealed read needs the countersigner's pending approval: refused without it, and returns no stored commitment", async () => {
+    const { bidId, invitationId } = await issueAndSubmit();
+    const withoutApproval = await withUserContext(secretario, async (tx) => {
       await tx.execute(sql`select set_config('app.coproperty_id', ${coA}, true)`);
-      const sealed = await readSealedRow(tx, coA, bidId);
-      const after = await tx.execute(sql`select coalesce(current_setting(${COUNTERSIGN_BID_SETTING}, true), '') as v`);
-      return { found: Boolean(sealed), after: (after as Array<{ v: string }>)[0]!.v };
+      // A savepoint: the refusal aborts only the savepoint, so the outer transaction still commits.
+      return tx.transaction((sub) => readSealedRow(sub, coA, bidId)).then(
+        () => "read",
+        (err) => violatedConstraint(err),
+      );
     });
-    expect(seen).toEqual({ found: true, after: "" });
+    expect(withoutApproval).toBe("vendor_read_sealed_bid.not_requested");
+
+    await requestAs(bidId);
+    const sealed = await withUserContext(secretario, async (tx) => {
+      await tx.execute(sql`select set_config('app.coproperty_id', ${coA}, true)`);
+      return readSealedRow(tx, coA, bidId);
+    });
+    expect(sealed).toMatchObject({ id: bidId, copropertyId: coA, invitationId, keyVersion: 1 });
+    expect(sealed!.closesAt).toBeInstanceOf(Date);
+    expect(Object.keys(sealed!).sort()).toEqual(["closesAt", "copropertyId", "id", "invitationId", "keyVersion", "sealedPayloadEnc"]);
   });
 
-  test("a foreign-tenant bid id in the GUC reads nothing: the coproperty policy still applies", async () => {
+  test("a foreign-tenant bid id reads nothing: the coproperty policy and the approval proof both refuse it", async () => {
     const coB = randomUUID();
     await ownerInsertCoproperties({ id: coB, managementCompanyId: mcId, displayName: "Seal B", countryCode: "CO" });
     const issuedB = await issueInvitation(repo, {
@@ -371,32 +383,39 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
     if (!foreign.ok) throw new Error(foreign.message);
 
     const { bidId: ownBid } = await issueAndSubmit();
-    const result = await withUserContext(secretario, async (tx) => {
+    await requestAs(ownBid);
+    // Count first, the refused read last: a refused statement aborts the transaction.
+    const foreignView = await withUserContext(secretario, async (tx) => {
       await tx.execute(sql`select set_config('app.coproperty_id', ${coA}, true)`);
-      // The GUC names a bid of coproperty B while the session is scoped to A: zero rows, whatever the GUC says.
-      await tx.execute(sql`select set_config(${COUNTERSIGN_BID_SETTING}, ${foreign.value.id}, true)`);
       const rows = await tx.execute(sql`select count(*)::int as n from vendor_bids where id = ${foreign.value.id}`);
-      const viaRead = await readSealedRow(tx, coA, foreign.value.id);
-      const own = await readSealedRow(tx, coA, ownBid);
-      return { rows: (rows as Array<{ n: number }>)[0]!.n, viaRead: viaRead ?? null, own: Boolean(own) };
+      const refused = await tx.transaction((sub) => readSealedRow(sub, coA, foreign.value.id)).then(
+        () => "read",
+        (err) => violatedConstraint(err),
+      );
+      return { rows: (rows as Array<{ n: number }>)[0]!.n, refused };
     });
-    expect(result).toEqual({ rows: 0, viaRead: null, own: true });
+    expect(foreignView).toEqual({ rows: 0, refused: "vendor_read_sealed_bid.not_requested" });
+    const own = await withUserContext(secretario, async (tx) => {
+      await tx.execute(sql`select set_config('app.coproperty_id', ${coA}, true)`);
+      return Boolean(await readSealedRow(tx, coA, ownBid));
+    });
+    expect(own).toBe(true);
   });
 
-  test("a refused countersignature leaves no GUC behind, keeps the bid sealed, and writes the refusal audit row", async () => {
+  test("a refused countersignature leaves no readable bid behind, keeps the bid sealed, and writes the refusal audit row", async () => {
     const { invitationId, bidId } = await issueAndSubmit();
     await requestAs(bidId);
     await closeWindowOf(bidId);
     const moved = sealBidPayload(KEYRING, { copropertyId: coA, invitationId, bidId: randomUUID() }, { amount_minor: CANARY_AMOUNT, currency: "COP", document_ref: CANARY_DOCUMENT });
     await ownerTx(coA, async (tx) => {
-      await tx.execute(sql`select set_config(${COUNTERSIGN_BID_SETTING}, ${bidId}, true)`);
+      await tx.execute(sql`select set_config('app.user_id', ${secretario}, true)`);
       await tx.update(vendorBids).set({ sealedPayloadEnc: moved.ciphertext }).where(eq(vendorBids.id, bidId));
     });
 
     expect(await countersignAs(bidId)).toMatchObject({ ok: false, status: 500, error: "bid_unseal_failed" });
-    // Outside any transaction the GUC is gone: nothing leaked to the pooled connection.
-    const leftover = await db.execute(sql`select coalesce(current_setting(${COUNTERSIGN_BID_SETTING}, true), '') as v`);
-    expect((leftover as Array<{ v: string }>)[0]!.v).toBe("");
+    // Outside the countersignature's transaction there is no proof: the bid is not readable by any session in this one.
+    const outside = await db.execute(sql`select count(*)::int as n from vendor_bids where id = ${bidId}`);
+    expect((outside as Array<{ n: number }>)[0]!.n).toBe(0);
     expect(await pendingApprovals(bidId)).toHaveLength(1);
 
     const audit = await ownerTx(coA, (tx) =>
@@ -414,13 +433,14 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
   /** Owner write of the sealed payload under the countersignature scope (the path an out-of-band writer would take). */
   async function overwriteRow(bidId: string, values: { sealedPayloadEnc?: string; bidCommitment?: string }) {
     await ownerTx(coA, async (tx) => {
-      await tx.execute(sql`select set_config(${COUNTERSIGN_BID_SETTING}, ${bidId}, true)`);
+      await tx.execute(sql`select set_config('app.user_id', ${secretario}, true)`);
       await tx.update(vendorBids).set(values).where(eq(vendorBids.id, bidId));
     });
   }
 
   test("commitment (P1a): the stored HMAC matches the submitted values; the opening writes one audit row naming both openers", async () => {
     const { bidId } = await issueAndSubmit();
+    await requestAs(bidId);
     const row = await sealedRowOf(bidId);
     expect(row!.bidCommitment).toMatch(/^[0-9a-f]{64}$/);
     expect(row!.bidCommitment).toBe(
@@ -428,7 +448,6 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
     );
     expect(row!.bidCommitment).not.toContain(CANARY_DOCUMENT);
 
-    await requestAs(bidId);
     await closeWindowOf(bidId);
     expect(await countersignAs(bidId)).toMatchObject({ ok: true, value: { amountMinor: CANARY_AMOUNT } });
 

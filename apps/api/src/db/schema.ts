@@ -1212,8 +1212,9 @@ export const vendorBids = pgTable(
     keyVersion: integer("key_version").notNull(),
     /**
      * HMAC-SHA256 (hex, 64 chars) over the canonical JSON of {amount_minor, bid_id, coproperty_id, currency,
-     * document_ref}, keyed by HKDF of the seal master (vendor-bid-commitment.ts). Checked at opening, before and
-     * inside vendor_open_bid (CISO P1a). Not a secret: it reveals nothing without the master key.
+     * document_ref}, keyed by HKDF of the seal master (vendor-bid-commitment.ts). Checked inside
+     * vendor_open_bid_countersigned (CISO P1a). The app role has no SELECT on this column (migration 0085), so a
+     * countersigner cannot copy it. It reveals nothing without the master key.
      */
     bidCommitment: text("bid_commitment").notNull(),
     idempotencyKey: text("idempotency_key").notNull(),
@@ -1235,13 +1236,13 @@ export const vendorBids = pgTable(
       name: "vendor_bids_invitation_same_coproperty_fk",
     }).onDelete("restrict"),
     copropertyIsolation("vendor_bids_tenant_isolation", t.copropertyId),
-    // The countersignature transaction opens the policy for its own bid only (app.vendor_countersign_bid_id, set after the
-    // approval is consumed and both openers are checked). See vendor-bid-drizzle-repository.ts.
+    // A bid is hidden until it is opened, except to the countersigner whose pending approval proves it (the proof is the
+    // approval row, checked by vendor_bid_countersignable; no app.* setting). See migration 0085 and the M43 spec, RN-4.
     pgPolicy("vendor_bids_hidden_until_opened", {
       as: "restrictive",
       for: "select",
       to: "public",
-      using: sql`exists (select 1 from "bid_openings" as o where o.bid_id = "vendor_bids"."id") or "vendor_bids"."id" = nullif(current_setting('app.vendor_countersign_bid_id', true), '')::uuid`,
+      using: sql`exists (select 1 from "bid_openings" as o where o.bid_id = "vendor_bids"."id") or "vendor_bid_countersignable"("vendor_bids"."coproperty_id", "vendor_bids"."id")`,
     }),
   ],
 ).enableRLS();

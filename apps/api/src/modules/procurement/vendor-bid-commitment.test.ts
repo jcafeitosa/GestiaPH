@@ -1,4 +1,4 @@
-// M43 bid commitment (CISO P1a), pure: no database. The Postgres side (stored value, vendor_open_bid re-check, audit) is in
+// M43 bid commitment (CISO P1a), pure: no database. The Postgres side (stored value, vendor_open_bid_countersigned re-check, audit) is in
 // vendor-bid-seal-db.test.ts and vendor-open-bid-function.test.ts.
 import { describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";

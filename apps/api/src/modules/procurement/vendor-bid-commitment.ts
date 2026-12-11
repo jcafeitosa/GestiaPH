@@ -1,8 +1,9 @@
 // M43 bid commitment (CISO P1a). At submit, the application computes an HMAC-SHA256 over the canonical JSON of
 // {amount_minor, bid_id, coproperty_id, currency, document_ref} and stores it in vendor_bids.bid_commitment in the same
-// transaction as the sealed payload. At opening, the application unseals the payload, recomputes the HMAC and compares
-// it with the stored value (timingSafeEqual) BEFORE vendor_open_bid runs; vendor_open_bid then re-checks that the stored
-// commitment equals the value it was given. A tampered row, or a direct owner write that changes the values, fails.
+// transaction as the sealed payload. At opening, the application unseals the payload and recomputes the HMAC; it passes
+// that value to vendor_open_bid_countersigned, which compares it with the stored value. The application role cannot read the
+// stored value (migration 0085), so a countersigner cannot copy it. A tampered row, or a direct owner write that changes
+// the stored commitment, fails. assertBidCommitment (below) is the constant-time reference comparison used by the tests.
 //
 // Key. The HMAC key is derived from the seal master of the bid's own key_version with HKDF-SHA256:
 //   salt = coproperty_id (per tenant), info = "m43-bid-commit:<key_version>" (the version is part of the info, as in the seal).

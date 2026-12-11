@@ -10,7 +10,6 @@
 // Atomic methods receive the domain events and the audit entry, and write both only when the state change succeeds
 // (outbox and audit in the same transaction).
 import { isBidClosed, isOpeningAllowed, OPENING_ROLES, VENDOR_COUNTRY_CODE } from "./vendor-bid-domain.ts";
-import { BidSealError } from "./vendor-bid-seal.ts";
 
 /**
  * Event topics (ADR-020 §2 `<contexto>.<agregado>.<fato>.v<n>`). The spec's three-segment names were respelled because
@@ -88,22 +87,23 @@ export type RevealedBidPayload = {
   documentRef: string;
 };
 
-/** A stored bid as the sealed table holds it: no amount, no document reference, only the ciphertext. */
+/**
+ * The sealed row as the countersignature reads it through vendor_read_sealed_bid: the ciphertext, its key version, its
+ * invitation (the AAD) and closes_at. No amount, no document reference, and no bid_commitment: the app role cannot read the
+ * stored commitment (migration 0085), so the countersigner cannot copy it.
+ */
 export type SealedBidRow = {
   id: string;
   copropertyId: string;
   invitationId: string;
   sealedPayloadEnc: string;
   keyVersion: number;
-  /** vendor_bids.bid_commitment: the HMAC the submit stored (vendor-bid-commitment.ts). Not a secret. */
-  bidCommitment: string;
-  idempotencyKey: string;
-  submittedAt: Date;
+  closesAt: Date;
 };
 
 /** The revealed values of a countersignature, with the commitment that was verified for them. */
 export type UnsealedBid = RevealedBidPayload & {
-  /** The stored commitment, as verified by the application before the opening (P1a). Passed to vendor_open_bid. */
+  /** The commitment the application recomputed from the unsealed values (P1a). The repository compares it with the stored one. */
   commitment: string;
 };
 
@@ -196,7 +196,7 @@ export type CountersignInput = {
   bidId: string;
   now: Date;
   /**
-   * Opens the sealed row inside the countersignature transaction. Throws (BidSealError) when the payload fails
+   * Opens the sealed row inside the countersignature transaction. Throws when the payload fails
    * authentication; the repository then rolls the whole transaction back and the bid stays sealed.
    */
   unseal: (sealed: SealedBidRow) => UnsealedBid;
@@ -216,13 +216,13 @@ export type CountersignOutcome =
   | { kind: "opener_not_member" }
   /**
    * The countersigner (the session user) holds no consejo role of this coproperty, so no countersign role can be declared
-   * (vendor_consume_bid_approval.not_consejo, RN-4). A consejo member of another coproperty, or an admin_ph, gets this.
+   * (vendor_open_bid_countersigned.not_consejo, RN-4). A consejo member of another coproperty, or an admin_ph, gets this.
    */
   | { kind: "not_consejo" }
   | { kind: "already_opened" }
   /**
    * [DECIDIDO-CEO 2026-12-10, revogável] closes_at has not passed: the envelope opens only after it. Checked before the
-   * sealed payload is opened, and again by the database (trigger and vendor_open_bid). The approval stays pending.
+   * sealed payload is opened, and again by the database (trigger and vendor_open_bid_countersigned). The approval stays pending.
    */
   | { kind: "before_close" }
   /**
@@ -283,8 +283,14 @@ export interface VendorBidRepository {
   listPendingOpenings(tenant: TenantRef, now: Date): Promise<PendingOpening[]>;
 }
 
-/** A stored bid as the in-memory double keeps it: the sealed row plus the opening, when there is one. */
-export type InMemoryBid = SealedBidRow & {
+/**
+ * A stored bid as the in-memory double keeps it: the sealed row plus the stored commitment (the column the app role cannot
+ * read) and the opening, when there is one. The double compares the commitment itself, as vendor_open_bid_countersigned does.
+ */
+export type InMemoryBid = Omit<SealedBidRow, "closesAt"> & {
+  bidCommitment: string;
+  idempotencyKey: string;
+  submittedAt: Date;
   openedAt: Date | null;
   openedByRoleA: string | null;
   openedByRoleB: string | null;
@@ -491,10 +497,12 @@ export class InMemoryVendorBidRepository implements VendorBidRepository {
     // Opening before the approval is consumed: a failed unseal leaves the approval pending, as the transaction does.
     let revealed: UnsealedBid;
     try {
-      revealed = input.unseal(clone(bid));
-    } catch (err) {
-      return { kind: err instanceof BidSealError && err.reason === "commitment_mismatch" ? "commitment_mismatch" : "unseal_failed" };
+      revealed = input.unseal({ ...clone(bid), closesAt: invitation.closesAt });
+    } catch {
+      return { kind: "unseal_failed" };
     }
+    // The database compares the commitment with the stored one (vendor_open_bid_countersigned); the double does the same.
+    if (revealed.commitment !== bid.bidCommitment) return { kind: "commitment_mismatch" };
 
     this.approvals.delete(input.bidId); // consumed by the countersignature
     bid.openedAt = input.now;

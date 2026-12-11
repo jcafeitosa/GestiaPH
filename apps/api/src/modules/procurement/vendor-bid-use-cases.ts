@@ -18,7 +18,7 @@ import {
   VENDOR_CURRENCY,
 } from "./vendor-bid-domain.ts";
 import { BidSealError, openBidPayload, sealBidPayload, type BidSealKeyring } from "./vendor-bid-seal.ts";
-import { assertBidCommitment, computeBidCommitment } from "./vendor-bid-commitment.ts";
+import { computeBidCommitment } from "./vendor-bid-commitment.ts";
 import type {
   BidRecord,
   DomainEvent,
@@ -458,12 +458,12 @@ function revealSealedBid(keyring: BidSealKeyring): (sealed: SealedBidRow) => Uns
         { copropertyId: sealed.copropertyId, invitationId: sealed.invitationId, bidId: sealed.id },
         { ciphertext: sealed.sealedPayloadEnc, keyVersion: sealed.keyVersion },
       );
-      // The recomputed commitment must equal the stored one, before anything is written (CISO P1a). Constant-time compare.
-      const commitment = assertBidCommitment(
+      // The commitment (P1a) is recomputed from the unsealed values. The repository compares it with the stored one inside
+      // vendor_open_bid_countersigned, before anything is written: the app role cannot read the stored value.
+      const commitment = computeBidCommitment(
         keyring,
         { copropertyId: sealed.copropertyId, bidId: sealed.id, keyVersion: sealed.keyVersion },
         payload,
-        sealed.bidCommitment,
       );
       return {
         amountMinor: payload.amount_minor,
@@ -482,13 +482,13 @@ function revealSealedBid(keyring: BidSealKeyring): (sealed: SealedBidRow) => Uns
 }
 
 /**
- * Step 2 (opener B, his own session). Completes the opening in one transaction (repository): consumes the pending
- * approval, checks the approval has not expired, checks both openers under FOR SHARE, and records the opening with the
- * requester's user id (from the approval) and the countersigner's (from this session). Refusals roll the transaction
- * back, so the approval stays pending.
+ * Step 2 (opener B, his own session). Completes the opening in one transaction (repository): reads the sealed row through
+ * vendor_read_sealed_bid (the approval proves the countersignature), then vendor_open_bid_countersigned consumes the pending
+ * approval and records the opening, with the requester's user id (from the approval) and the countersigner's (from this
+ * session). Refusals roll the transaction back, so the approval stays pending.
  *   - same user twice, or the same role twice: 409 dual_approval_required;
  *   - a user without a consejo role in this coproperty (or one not held under FOR SHARE as the declared role): 403
- *     forbidden_role (vendor_consume_bid_approval.not_consejo);
+ *     forbidden_role (vendor_open_bid_countersigned.not_consejo);
  *   - no pending approval (never requested, already countersigned, unknown bid): 409 opening_not_requested;
  *   - expired approval: 409 opening_approval_expired;
  *   - closes_at not passed yet: 409 opening_before_close (the envelope opens only after it, CEO decision);
