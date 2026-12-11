@@ -2,7 +2,7 @@
 // so these tests cover idempotency, uniqueness, status events and tenant isolation at the port level.
 import { beforeEach, describe, expect, test } from "bun:test";
 import { MemoryProveedoresRepository } from "./memory-repository.ts";
-import type { TenantScope } from "./repository.ts";
+import type { NewContractRow, NewVendorRow, TenantScope } from "./repository.ts";
 import { VENDOR_STATUS_CHANGED_EVENT, VENDOR_STATUS_UNBLOCKED_EVENT } from "./repository.ts";
 import {
   createContract,
@@ -98,7 +98,7 @@ describe("createVendor", () => {
 });
 
 describe("patchVendor and the status event (RN-9)", () => {
-  test("T-12: suspending writes the status and one vendor.status_changed event with the reason", async () => {
+  test("T-12: suspending writes the status and one vendor.status.changed.v1 event with the reason", async () => {
     const created = await createVendor(repo, scopeA, vendorCommand());
     if (!created.ok) throw new Error("fixture");
     const id = created.value.vendor.id;
@@ -342,50 +342,70 @@ describe("unblockVendor (blocked -> active, CEO 2026-12-11)", () => {
 });
 
 describe("lost races on the idempotency key (S2)", () => {
-  /** Hides the stored key on the first lookup, so the insert loses the unique key race (idempotency_key_taken). */
-  class RaceOnFirstLookup extends MemoryProveedoresRepository {
-    private hidden = true;
+  /**
+   * Arm `hideNextLookup` after the first create has stored its key. The next key lookup misses, so the insert hits the
+   * stored key and loses the unique key race (idempotency_key_taken); the use case then re-reads by key. `lostRaces`
+   * counts those losses so each test proves the race branch ran.
+   */
+  class RaceOnArmedLookup extends MemoryProveedoresRepository {
+    hideNextLookup = false;
+    lostRaces = 0;
     override async findVendorByIdempotencyKey(scope: TenantScope, key: string) {
-      if (this.hidden) {
-        this.hidden = false;
+      if (this.hideNextLookup) {
+        this.hideNextLookup = false;
         return null;
       }
       return super.findVendorByIdempotencyKey(scope, key);
     }
     override async findContractByIdempotencyKey(scope: TenantScope, key: string) {
-      if (this.hidden) {
-        this.hidden = false;
+      if (this.hideNextLookup) {
+        this.hideNextLookup = false;
         return null;
       }
       return super.findContractByIdempotencyKey(scope, key);
     }
+    override async insertVendor(scope: TenantScope, row: NewVendorRow) {
+      const outcome = await super.insertVendor(scope, row);
+      if (!outcome.ok && outcome.reason === "idempotency_key_taken") this.lostRaces += 1;
+      return outcome;
+    }
+    override async insertContract(scope: TenantScope, row: NewContractRow) {
+      const outcome = await super.insertContract(scope, row);
+      if (!outcome.ok && outcome.reason === "idempotency_key_taken") this.lostRaces += 1;
+      return outcome;
+    }
   }
 
   test("T-7: a vendor create that lost the key race with an identical body answers the stored vendor (created false)", async () => {
-    const r = new RaceOnFirstLookup();
+    const r = new RaceOnArmedLookup();
     r.addCoproperty(CO_A, "CO");
     const first = await createVendor(r, scopeA, vendorCommand());
     if (!first.ok) throw new Error("fixture");
+    r.hideNextLookup = true;
     const second = await createVendor(r, scopeA, vendorCommand());
+    expect(r.lostRaces).toBe(1);
     expect(second.ok).toBe(true);
     if (!second.ok) return;
     expect(second.value.created).toBe(false);
     expect(second.value.vendor.id).toBe(first.value.vendor.id);
+    expect(await listVendors(r, scopeA, { limit: 50 })).toHaveLength(1);
   });
 
   test("T-7: a vendor create that lost the key race with a different body is idempotency_key_reused", async () => {
-    const r = new RaceOnFirstLookup();
+    const r = new RaceOnArmedLookup();
     r.addCoproperty(CO_A, "CO");
     const first = await createVendor(r, scopeA, vendorCommand());
     if (!first.ok) throw new Error("fixture");
+    r.hideNextLookup = true;
     expect(await createVendor(r, scopeA, vendorCommand({ name: "Otro nombre SAS" }))).toEqual({
       ok: false,
       code: "idempotency_key_reused",
     });
+    expect(r.lostRaces).toBe(1);
   });
 
   test("T-7: a contract create that lost the key race: identical body replays, different body is idempotency_key_reused", async () => {
-    const r = new RaceOnFirstLookup();
+    const r = new RaceOnArmedLookup();
     r.addCoproperty(CO_A, "CO");
     const vendor = await createVendor(r, scopeA, vendorCommand());
     if (!vendor.ok) throw new Error("fixture");
@@ -393,12 +413,17 @@ describe("lost races on the idempotency key (S2)", () => {
     const command = { idempotencyKey: "key-contract-race", startsOn: "2026-01-01", endsOn: "2026-12-31", amountMinor: 10n };
     const first = await createContract(r, scopeA, vendorId, command);
     if (!first.ok) throw new Error("fixture");
+    r.hideNextLookup = true;
     const replay = await createContract(r, scopeA, vendorId, command);
+    expect(r.lostRaces).toBe(1);
     expect(replay.ok && replay.value.created).toBe(false);
+    expect(replay.ok && replay.value.contract.id).toBe(first.value.contract.id);
+    r.hideNextLookup = true;
     expect(await createContract(r, scopeA, vendorId, { ...command, amountMinor: 11n })).toEqual({
       ok: false,
       code: "idempotency_key_reused",
     });
+    expect(r.lostRaces).toBe(2);
   });
 });
 
@@ -418,6 +443,27 @@ describe("contract currency (S3)", () => {
   });
 });
 
+/**
+ * Makes the unblock replay race deterministic: the first `hideUnblockLookups` early replay lookups miss, so concurrent
+ * calls both reach the conditional write. `staleWrites` counts the writes that matched nothing.
+ */
+class UnblockRaceRepository extends MemoryProveedoresRepository {
+  hideUnblockLookups = 0;
+  staleWrites = 0;
+  override async findUnblockByIdempotencyKey(scope: TenantScope, vendorId: string, key: string) {
+    if (this.hideUnblockLookups > 0) {
+      this.hideUnblockLookups -= 1;
+      return null;
+    }
+    return super.findUnblockByIdempotencyKey(scope, vendorId, key);
+  }
+  override async updateVendor(...args: Parameters<MemoryProveedoresRepository["updateVendor"]>) {
+    const outcome = await super.updateVendor(...args);
+    if (!outcome.ok && outcome.reason === "stale_status") this.staleWrites += 1;
+    return outcome;
+  }
+}
+
 describe("conditional status writes (B1)", () => {
   test("T-15: two concurrent unblocks of one blocked vendor write exactly one event; the loser is invalid_status_transition", async () => {
     const created = await createVendor(repo, scopeA, vendorCommand());
@@ -432,5 +478,32 @@ describe("conditional status writes (B1)", () => {
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     expect(results.filter((r) => !r.ok && r.code === "invalid_status_transition")).toHaveLength(1);
     expect(repo.statusEvents.filter((e) => e.eventType === VENDOR_STATUS_UNBLOCKED_EVENT)).toHaveLength(1);
+  });
+
+  test("T-15: two concurrent unblocks with the same key and reason: the loser replays the stored vendor and no second event is written", async () => {
+    const racing = new UnblockRaceRepository();
+    racing.addCoproperty(CO_A, "CO");
+    const created = await createVendor(racing, scopeA, vendorCommand());
+    if (!created.ok) throw new Error("fixture");
+    const id = created.value.vendor.id;
+    const blocked = await patchVendor(racing, scopeA, id, { status: "blocked", statusReason: "fraude" });
+    if (!blocked.ok) throw new Error("fixture");
+    // Both calls miss the early replay lookup (hidden here), so both plan a write. The second conditional write loses
+    // (stale_status) and must take the replay branch (replayed: true), not invalid_status_transition.
+    racing.hideUnblockLookups = 2;
+    const [a, b] = await Promise.all([
+      unblockVendor(racing, scopeA, id, { idempotencyKey: "key-race-replay-0001", actorRoles: ["admin_ph"], reason: "motivo" }),
+      unblockVendor(racing, scopeA, id, { idempotencyKey: "key-race-replay-0001", actorRoles: ["admin_ph"], reason: "motivo" }),
+    ]);
+    expect(racing.staleWrites).toBe(1);
+    expect(a.ok && b.ok).toBe(true);
+    if (!a.ok || !b.ok) return;
+    expect([a.value.replayed, b.value.replayed].filter(Boolean)).toHaveLength(1);
+    const winner = a.value.replayed ? b.value : a.value;
+    const replayed = a.value.replayed ? a.value : b.value;
+    expect(replayed.vendor).toEqual(winner.vendor);
+    expect(replayed.vendor.id).toBe(id);
+    expect(replayed.vendor.status).toBe("active");
+    expect(racing.statusEvents.filter((e) => e.eventType === VENDOR_STATUS_UNBLOCKED_EVENT)).toHaveLength(1);
   });
 });

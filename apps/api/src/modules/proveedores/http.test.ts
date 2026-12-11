@@ -165,6 +165,7 @@ describe("M24 HTTP: tenant and header rules (no database)", () => {
   test("T-1: a non-uuid path coproperty is 400 invalid_coproperty_id", async () => {
     const res = await direct("GET", "/v1/coproperties/no-es-uuid/vendors", DEV_USER_ALPHA, { copropertyId: "no-es-uuid" });
     expect(res.status).toBe(400);
+    expect(await errorOf(res)).toBe("invalid_coproperty_id");
   });
 
   test("T-1: a missing X-Coproperty-Id is refused by the tenant guard", async () => {

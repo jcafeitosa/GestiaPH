@@ -230,7 +230,7 @@ export async function handleGetVendor(
 
 /**
  * PATCH /v1/coproperties/:coproperty_id/vendors/:vendor_id. admin_ph only. A status change to suspended or blocked
- * needs status_reason (RN-9) and writes a vendor.status_changed event in the same transaction.
+ * needs status_reason (RN-9) and writes a vendor.status.changed.v1 event in the same transaction.
  */
 export async function handlePatchVendor(
   request: Request,
