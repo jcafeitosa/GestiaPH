@@ -2,109 +2,91 @@
 title: Alocação de números e `when` das migrações
 status: accepted
 locale: pt-BR
-last_updated: 2026-12-10
+last_updated: 2026-12-11
 owner: CTO
 ---
 
 # Alocação de migrações
 
-Único ponto de alocação de número de migração do GestiaPH. Quem precisa de migração pede ao CTO; ninguém escolhe número sozinho.
+Este documento registra o estado observado em `origin/main` (`9e047c2285053267f309cd65c0848ee0974e5720`) e propostas de renumeração. Números de PR continuam provisórios: no turno de merge, o dono atualiza a branch contra `main`, usa `idx` máximo + 1 e `when` máximo + 100000, regenera snapshots quando aplicável e executa os guards. Uma proposta nesta página não constitui alocação nem autorização para merge.
 
-## Regras (revisadas em 2026-12-10, 23:10Z)
+## Regras
 
-O Drizzle aplica só as migrações cujo `when` é maior que o da última aplicada, e o `db:check-journal` exige `when` crescente na ordem do `idx`. Por isso **número e `when` seguem a ordem de merge, nunca a ordem de reserva**.
+1. O Drizzle aplica migrações por `when`; `db:check-journal` exige `when` crescente na ordem do `idx`. Índice e `when` final seguem a ordem efetiva de merge, não a reserva.
+2. Não reutilizar número/`idx` nem inserir entrada antes do maior `idx` da `main`.
+3. Uma migração por turno. Antes de mergear, atualizar a branch e calcular número e `when` a partir da `main` mais recente; `when` deve ser estritamente crescente.
+4. Snapshot Drizzle deve encadear no snapshot mais recente da `main`. SQL escrito à mão sem snapshot segue o padrão existente.
+5. A fila abaixo é apenas uma proposta de ordenação; o CTO confirma o turno e a alocação final. PRs de segurança que tocam RLS, GUC ou `SECURITY DEFINER` precisam também dos pareceres de segurança exigidos pelo processo.
 
-1. Esta tabela é a **fila única de merge**. A coluna "Número alvo" é indicativa: o dono só renomeia quando o CTO avisar que chegou a vez dele.
-2. No turno: merge da `main` no PR, número = próximo livre depois do maior `idx` da `main`, `when` = maior `when` da `main` + 100000, snapshot regenerado com o `prevId` do snapshot mais recente, `bun run db:check-journal` verde, e merge. Uma migração por vez.
-3. Nada de número abaixo do maior `idx` da `main`. Se um PR ficar para trás e outro entrar na frente, o que ficou renumera no turno dele.
-4. Fila na `main` hoje: 0052 (Wi-Fi), 0053 (M17), 0081 (#234), 0082 (#237). Maior `idx` 82, maior `when` 1798001700000.
-5. Número em PR draft é provisório. Reserva sem PR aberto em 3 dias é liberada.
-6. Guard no CI: `db:check-journal` (ordem de `when` por `idx`) e, em runtime, `migrate.ts` falha se alguma entrada do journal não estiver aplicada no banco (migração pulada).
+## Base verificada em `main`
 
-## Fila de merge (número alvo e `when` alvo)
+`apps/api/db/migrations/meta/_journal.json` termina no `idx` **100**, tag `0100_payment_intents`, `when` **1798003800000**. A sequência final observada é:
 
-| # | Número alvo | `when` alvo | Migração | Dono / PR |
-| --- | --- | --- | --- | --- |
-| 1 | 0084 | 1798002200000 | P0 vínculo administradora↔copropiedad (FORCE RLS, trigger). **Na main (4a8581a).** | F1, #241 — feito |
-| 2 | 0085 | 1798002300000 | P0 follow-up: memberships, privilégios de coproperties e management_companies | F1, #277 |
-| 3 | 0086 | 1798002400000 | pilot lead intake (M61) | plataforma, #240 |
-| 4 | 0087 | 1798002500000 | relay do outbox: event_store_pending_tenant e funções | F4, #273 |
-| 5 | 0088 | 1798002600000 | unificação de platform_outbox_event | F4 |
-| 6 | 0092 | 1798003000000 | M43 portal de fornecedores | F5, #216 (mesclado em 231fe063) |
-| 7 | 0090 | 1798002800000 | M7 GRANT UPDATE(status) e EXCLUDE | F2 (primeiro da F2) |
-| 8 | 0091 | 1798002900000 | M52 núcleo equipe | F8, #228 |
-| 9 | max + 1 no turno | max + 100000 no turno | M16 documentos | F7, #224 (renumera no turno; 0092 é do M43, #216) |
-| 10 | 0093 | 1798003100000 | M8 cartera | F3, #195 |
-| 11 | 0094 | 1798003200000 | M10 asambleas | F4 |
-| 12 | 0095 | 1798003300000 | M44 calendario de obligaciones | F4 |
-| 13 | 0096 | 1798003400000 | M34-1 compliance | F4 |
-| 14 | 0097 | 1798003500000 | M9 pagos en línea | F3 |
-| 15 | 0098 | 1798003600000 | M13 fiscal y contabilidad | F3 |
-| 16 | 0099 | 1798003700000 | proxy_power apoderados | F4 (revisão do CTO) |
-| 17 | 0100 | 1798003800000 | M7 FK de unidade em reservation (converte reservation.unit_id de text para uuid com FK composta) | F2 |
-| 18 | 0101 | 1798003900000 | M11 work_task | F2, #218 |
-| 19 | 0102 | 1798004000000 | M3 visits | F2, #219 |
-| 20 | 0103 | 1798004100000 | M4 parcel | F2, #220 |
-| 21 | 0104 | 1798004200000 | M6 comunicações | F6, #242 |
-| 22 | 0105 | 1798004300000 | M18 mudanças e censo | F6, #243 |
-| 23 | 0106 | 1798004400000 | M19 IA e canais | F6, #244 |
-| 24 | 0107 | 1798004500000 | CHECKs de papéis em memberships e convites | F1 |
-| 25 | 0108 | 1798004600000 | M42 núcleo | F8, #348 |
-| 26 | 0109 | 1798004700000 | ONB-1 criação de tenant | plataforma, #276 |
-| 27 | 0110 | 1798004800000 | ONB-2 aceite DPA | plataforma |
-| 28 | 0111 | 1798004900000 | ONB-5 estados failed e cancelled | plataforma |
-| 29 | 0112 | 1798005000000 | vínculo e convite no nível da administradora | plataforma com F1 |
-| 30 | 0113 | 1798005100000 | M5 PQRS | F2, #231 |
-| 31 | 0114 | 1798005200000 | M72 trabajadores | F2, #247 |
-| 32 | 0115 | 1798005300000 | M33 SAC | F2, #233 |
-| 33 | 0116 | 1798005400000 | M25 convivencia | F2, #232 |
-| 34 | 0117 | 1798005500000 | M23 patrimonio | F7 |
-| 35 | 0118 | 1798005600000 | M26 seguros | F7 |
-| 36 | 0119 | 1798005700000 | M53 anti-fraude | F7 |
-| 37 | 0120 | 1798005800000 | M48 OCR facturas | F7 |
-| 38 | 0121 | 1798005900000 | M37 observabilidad | F7 |
-| 39 | 0122 | 1798006000000 | M38 Google Workspace | F7 |
-| 40 | 0123 | 1798006100000 | edge_announce (enrolamento zero-touch) | vídeo de segurança, #251 |
-| 41 | 0124 | 1798006200000 | M75 núcleo analytics_* | M75 |
-| 42 | 0125 | 1798006300000 | M75 forecast e regras de alerta | M75 |
-| 43 | 0126 | 1798006400000 | M69 eventos da intranet (fatia de eventos) | intranet, #281 (fatia 2) |
-| 44 | 0127 | 1798006500000 | M69 documentos da intranet | intranet (fatia 3) |
-| 45 | 0128 | 1798006600000 | M69 cursos da intranet | intranet (fatia 4) |
-| 46 | 0129 | 1798006700000 | M69 clasificados da intranet | intranet (fatia 5) |
-| 47 | 0130 | 1798006800000 | M70 Wi-Fi, credenciais de evento (wifi_event_credential, PR #284; hoje 0085, CI verde) | Wi-Fi, #284 |
-| — | 0131 | 1798006900000 | próximo livre | — |
+| idx | when | Tag na main |
+| ---: | ---: | --- |
+| 98 | 1798003600000 | `0098_m16_m53` |
+| 99 | 1798003700000 | `0099_walkie_channel_member` |
+| 100 | 1798003800000 | `0100_payment_intents` |
 
-Estado (2026-12-11, 03:20Z): a `main` tem 0083 (M69, `when` 1798002100000) e 0084 (#241, `when` 1798002200000). Os números da fila acima são os alvos a partir daí. Cada número real é confirmado no turno (máximo da `main` + 1, `when` = máximo + 100000), não antes.
+Assim, o próximo slot livre na base examinada é `idx` 101 / tag `0101` / `when` 1798003900000. Ver ressalva sobre o PR #625 abaixo: seu head publicado não reflete esse slot.
 
-Estado (2026-12-11, 05:15Z): a main tem 0085 a 0089 (#277, #284, #251 edge_announce 0087, #205 M7 0088 GRANT e 0089 FK). Ordem atual: #240 (plataforma, 0090) → #273 (F4, renumera no turno) → #216 (M43, F5, renumera no turno). O item 6 não tem número fixo; o número é o máximo da main + 1 no turno.
+## PRs com migrações não compatíveis com a base atual
 
-Estado (2026-12-11, 03:50Z): #277 mergeado como 0085 (`when` 1798002300000). Turno atual: #284 Wi-Fi (item 47, alvo 0086, `when` 1798002400000). Depois dele: #240 plataforma (0087), e o resto na ordem da tabela.
+As causas abaixo descrevem a incompatibilidade observada entre o arquivo/journal publicado no PR e a entrada atual de `main`; não atribuem intenção não documentada. As renumerações propostas continuam condicionais ao turno e à atualização do head.
 
-Prioridade: o primeiro PR pronto (CI verde e revisões OK) pega o turno, na ordem da tabela quando empatam. Quem ficar para trás renumera no turno dele. A F2 entra no item 7 (M7 GRANT) quando chegar a sua vez, depois de #277, #240, #273, a unificação do outbox e M43 (F5).
+| PR | Escopo / entrada observada no PR | Causa comprovável da colisão ou incompatibilidade com `main` | Renumeração proposta |
+| ---: | --- | --- | --- |
+| #219 | M3 visitas; `0099_porteria_visits.sql` | O PR inclui `idx` 99, que já é `0099_walkie_channel_member` em `main` (`idx` 99). Seu corpo diz que depende de alocação, mas não explica a escolha antiga de 0099. | `0107`, `when` proposto 1798004500000 |
+| #220 | M4 encomendas; `0068_parcel_persistence.sql`, journal `idx` 68 / `when` 1798003100000 | `idx` 68 e `when` 1798003100000 ficam antes do máximo atual (`idx` 100 / `when` 1798003800000), portanto não podem ser anexados à sequência. Não é uma colisão literal com `0085–0100`; o corpo do PR não explica o número antigo. | `0108`, `when` proposto 1798004600000 |
+| #231 | M5 PQRS; `0085_pqrs_persistence.sql`, journal `idx` 52 / `when` 1798004800000 | O journal usa `idx` 52, já ocupado por `0052_wifi_nas_device` em `main`, e fica abaixo do máximo 100. O corpo confirma dependência de migração, mas não documenta a origem do número antigo. | `0109`, `when` proposto 1798004700000 |
+| #232 | M25 convivência; `0088_convivencia_persistence.sql` | `idx` 88 já é `0088_reservation_status_grant_exclude` em `main`. O corpo não documenta a origem da escolha de 0088. | `0110`, `when` proposto 1798004800000 |
+| #233 | M33 SAC; `0087_sac_persistence.sql` | `idx` 87 já é `0087_edge_announce` em `main`. O corpo não documenta a origem da escolha de 0087. | `0111`, `when` proposto 1798004900000 |
+| #243 | M18 mudanças e censo; head contém `0098_m18_moves.sql`, journal `idx` 98 / `when` 1798003600000 | `idx` 98 / tag 0098 já são `0098_m16_m53` em `main`. O corpo ainda declara migração 0070 / `when` 1798003300000, divergindo do SQL e journal do head; nenhuma dessas declarações antigas explica a entrada atual. | `0112`, `when` proposto 1798005000000 |
+| #244 | M19 IA; `0071_m19_ai.sql`, journal `idx` 71 / `when` 1798003400000 | `idx` 71 e `when` 1798003400000 ficam antes dos máximos atuais (100 / 1798003800000), logo a entrada não é anexável. Não é uma colisão literal com `0085–0100`; o corpo não explica por que 0071 foi escolhido. | `0113`, `when` proposto 1798005100000 |
+| #247 | M72 trabalhadores; `0086_worker_authorization.sql` | `idx` 86 já é `0086_wifi_event_credential` em `main`. O PR não documenta a origem da escolha de 0086. | `0114`, `when` proposto 1798005200000 |
+| #514 | M39 ponto; `0098_m39_time_entries.sql` | `idx` 98 já é `0098_m16_m53` em `main`. O PR declara 0097 provisório, mas seu journal observado inclui `idx` 98; ambas as entradas são incompatíveis com a base atual. | `0115`, `when` proposto 1798005300000 |
 
-## Primitiva compartilhada: relay do outbox
+Os números 0107–0115 seguem a ordem proposta nesta tabela, depois dos itens de fila abaixo; não são alocações aprovadas. #220 e #244 e as justificativas históricas para as escolhas antigas têm limitações explícitas acima. O turno real pode alterar a ordem e os valores.
 
-O `event_store` e o `appendEvents` já existem (`apps/api/src/events/event-store.ts`, ADR-024); a coluna `published_at` e o índice de não publicados também. Falta o relay que entrega os eventos. Ele vive em `apps/api/src/events/outbox-relay.ts`, com registro de handlers por prefixo de tipo de evento, e é construído pela frente F4. As demais frentes só registram handlers; nenhuma cria outro relay nem tabela de outbox própria. Não exige migração.
+## Sequência proposta antes dos PRs acima
 
-## Fila serial (decisão do CEO, 2026-12-10)
+| Ordem proposta | PR | Escopo | Número / `when` propostos |
+| ---: | ---: | --- | --- |
+| 1 | #625 | JWKS para runtime JWT | `0101` / `1798003900000` |
+| 2 | #528 | M75 núcleo analytics | `0102` / `1798004000000` |
+| 3 | #576 | M69 agenda, RSVP e ICS | `0103` / `1798004100000` |
+| 4 | #466 | M23 patrimônio | `0104` / `1798004200000` |
+| 5 | #467 | M26 seguros | `0105` / `1798004300000` |
+| 6 | #224 | M16 documentos | `0106` / `1798004400000`, **condicionado à reconciliação do escopo** |
 
-Só o próximo da fila pode mergear PR com migração. O CTO anuncia o turno; o dono faz o merge da `main`, pega o número e o `when` do momento, regenera o snapshot, passa o CI e mergeia. Os demais esperam e não renumeram. Se o dono do turno não mergear em 30 minutos, o turno passa ao seguinte e ele volta ao fim da fila.
+### Ressalva factual sobre #625
 
-## Números provisórios em PR (2026-12-11)
+O estado pedido para esta fila indicava que #625 já havia sido renumerado para 0101 / 1798003900000. Isso não confere com a evidência publicada que foi consultada: #625 segue aberto como draft; o corpo ainda descreve 0100 e `main` em 0098, enquanto o head `0ddebacdbdace0136bd5d330459700016d97749a` contém `0103_auth_jwks.sql` e a entrada `idx` 103 / `when` 1798004100000. A consulta de checks retornou `migration-queue` em falha e os demais checks listados nesse resultado em sucesso. Logo, 0101 é a proposta registrada, não o estado verificado do PR; seu dono precisa atualizar e publicar o head antes de tratar a sequência como executável.
 
-Estes números são reservas de trabalho, não alocação. No turno de cada PR, o número é renumerado para max(main) + 1 e when = max + 100000.
+## #224: sobreposição com `0098_m16_m53`
 
-| PR | Migração provisória | Dono | Situação |
-|----|---------------------|------|----------|
-| #505 | 0093 (idx 93, when 1798003100000) | F4, M36 consumo de aprovação | Draft, aguarda turno depois de M6, M18 e M19 |
-| #276 | 0094 (when 1798002500000, provisório) | plataforma, ONB-1 | Renumera no turno; check-journal falha de propósito até lá |
+**Sim, há sobreposição real de escopo**, não apenas semelhança nominal. A migração atual da `main` cria e configura as tabelas `document_folder`, `document_asset`, `document_version`, `document_publication`, `document_access_log`, `document_signature_request`, `document_approval_use` e `document_download_grant`; aplica RLS/policies, grants, trigger append-only e dados `document.*` / `retention.*` em `jurisdiction_rule`. O corpo de #224 descreve a criação das tabelas `document_*`, RLS FORCE, access log append-only e pacote CO em `jurisdiction_rule`. Os objetos e o pacote são do mesmo domínio e se sobrepõem materialmente.
 
-Linhas 10 e 11 da tabela acima (M8 e M10 com 0093 e 0094) colidem com esses provisórios. Quem chegar primeiro à vez renumera no turno.
+`0098_m16_m53` também contém as tabelas e mecanismos de M53 (`fraud_assessment`, `fraud_hold`, `fraud_audit_event`, `fraud_council_consumption`), separados do escopo M16. A existência desses objetos não elimina a sobreposição M16. Antes de qualquer merge de #224, comparar seu SQL atualizado com a migração já em `main` e remover/reformular a parte duplicada; apenas trocar o número para 0106 não resolve a duplicação.
 
-## Regra da fila (2026-12-11, vigente)
+## Evidências e lacunas
 
-- Thread dona mescla a main no próprio branch, sem rebase e sem force-push, e renumera a migração para max(main)+1 com `when = max + 100000`, quando o PR estiver pronto (CI verde no head final e pareceres do crítico e do QA no PR).
-- O CTO mergeia o primeiro PR pronto. Não há ordem nominal fixa: vale o primeiro pronto.
-- Número provisório em PR é reserva de trabalho, não alocação. Um PR que ficar atrás renumera no próprio turno.
-- Snapshot Drizzle: a migração gerada por drizzle-kit precisa encadear no último snapshot da main. Migrações SQL escritas à mão (plataforma) não têm snapshot e não precisam dele; `db:check-snapshots` e a drift guard passam sem ele.
-- Segurança: PR que toca RLS, GUC ou função SECURITY DEFINER precisa do parecer do CISO, além de crítico e QA, antes do merge.
+- Base examinada: `origin/main` no SHA `9e047c2285053267f309cd65c0848ee0974e5720`; fonte dos índices/`when`: `apps/api/db/migrations/meta/_journal.json`.
+- SQL de escopo M16/M53: `apps/api/db/migrations/0098_m16_m53.sql`. PR #224: corpo e lista de arquivos da API GitHub, ainda aberto sobre `main`; seu arquivo de migração publicado é `0057_m16_documentos.sql`.
+- PRs de colisão: arquivos e patches de migração listados na API GitHub para #219, #220, #231, #232, #233, #243, #244, #247 e #514. PR bodies foram usados apenas para as declarações expressas de dependência/número provisório.
+- Sequência #625 / #528 / #576 / #466 / #467 / #224 registrada como proposta solicitada; o estado observado de #625 conflita com a premissa da sequência, conforme ressalva acima.
+
+Verificações documentais e resultados:
+
+- `git show origin/main:apps/api/db/migrations/meta/_journal.json | jq ...` → último registro: `idx` 100 / `when` 1798003800000 / `0100_payment_intents`.
+- `gh api repos/jcafeitosa/GestiaPH/pulls/<n>` e `/files` para PRs desta página → heads, corpos, arquivos e patches de journal usados nas tabelas.
+- `gh pr checks 625` → `migration-queue` falhou; os outros checks devolvidos nessa consulta passaram.
+- `bun run brain:bootstrap` → criou `brain/` local porque `brain/index.md` não existia.
+- `bun run graphify:check` → falhou, pois faltam `vendor/graphify`, `.graphify/.venv` e o CLI Graphify; o verificador sugere `bun install`.
+- `bun run docs:check` → passou (523 arquivos, 65 módulos); emitiu 12 avisos de referências de código stale em outros documentos de `docs/specs`, listados na saída do checker.
+
+Nenhum artefato de `brain/` ou `.graphify/out/` deve ser incluído no PR.
+
+## Histórico do procedimento
+
+Branch de trabalho `claude/sd-fila-migracoes`; base `origin/main` no SHA acima; consulta da journal, SQL 0098 e corpos/arquivos de PRs via `gh`. Nenhum código, configuração ou migração foi alterado. Nenhum CI foi acionado manualmente.
