@@ -3,8 +3,8 @@
 // so every run builds its own coproperty and stream.
 import { beforeAll, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { coproperties, eventStore, managementCompanies } from "../db/schema.ts";
-import { ownerTx } from "../tenant/owner-write.ts";
+import { eventStore } from "../db/schema.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../tenant/owner-write.ts";
 import { type DbTx, withTenantContext } from "../tenant/rls.ts";
 import { appendEvents, appendEventsWithRetry, currentStreamVersion } from "./event-store.ts";
 import { EventStoreOutbox } from "./event-store-outbox.ts";
@@ -22,10 +22,8 @@ describe.skipIf(!enabled)("event store outbox and retry (Postgres)", () => {
   const outbox = new EventStoreOutbox(runOwner);
 
   beforeAll(async () => {
-    await ownerTx(coId, (tx) => tx.insert(managementCompanies).values({ id: mcId, legalName: "outbox test" }));
-    await ownerTx(coId, (tx) =>
-      tx.insert(coproperties).values({ id: coId, managementCompanyId: mcId, displayName: "outbox", countryCode: "CO" }),
-    );
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "outbox test" });
+    await ownerInsertCoproperties({ id: coId, managementCompanyId: mcId, displayName: "outbox", countryCode: "CO" });
   });
 
   test("fetchUnpublished returns unpublished rows in seq order and markPublished is idempotent", async () => {

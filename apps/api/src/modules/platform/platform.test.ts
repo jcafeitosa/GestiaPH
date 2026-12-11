@@ -1,11 +1,11 @@
 // /v1/platform/* against a real Postgres. Gated on TEST_DATABASE_URL like the other DB suites.
 // Dev auth (x-dev-user-id) stands in for the session. Test coproperties are not deleted: the
 // event store references them with ON DELETE restrict and its append-only trigger blocks cleanup.
-import { ownerTx } from "../../tenant/owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive, ownerTx } from "../../tenant/owner-write.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
-import { coproperties, eventStore, managementCompanies, memberships, platformRoleGrants, user } from "../../db/schema.ts";
+import { eventStore, memberships, platformRoleGrants, user } from "../../db/schema.ts";
 import { SUPPORT_SESSION_STARTED } from "./handlers.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
@@ -45,8 +45,10 @@ describe.skipIf(!enabled)("platform routes (Postgres)", () => {
       { userId: operatorId, role: "platform_operator" },
       { userId: noMfaOperatorId, role: "platform_operator" },
     ]));
-    await ownerTx(coId, (tx) => tx.insert(managementCompanies).values({ id: mcId, legalName: "Platform test" }));
-    await ownerTx(coId, (tx) => tx.insert(coproperties).values({ id: coId, managementCompanyId: mcId, displayName: "Conjunto Platform", countryCode: "EC" }));
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "Platform test" });
+    await ownerInsertCoproperties({ id: coId, managementCompanyId: mcId, displayName: "Conjunto Platform", countryCode: "EC" });
+    // A membership names the company only under an ACTIVE link (migration 0085, which binds the owner too).
+    await ownerLinkActive(coId, mcId);
     await ownerTx(coId, (tx) => tx.insert(memberships).values({ userId: adminId, copropertyId: coId, managementCompanyId: mcId, roles: ["admin_ph"] }));
   });
 

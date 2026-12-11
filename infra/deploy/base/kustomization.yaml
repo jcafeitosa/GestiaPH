@@ -1,0 +1,10 @@
+# Kustomize base for the GestiaPH workloads (ADR-033, I0).
+# Contains no namespace object and no secret values. Overlays set the namespace, the image tag or digest,
+# and the managed Postgres (cloud) or the local StatefulSet (local-staging).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - api.yaml
+  - web.yaml
+  - migrate-job.yaml
+  - network-policy.yaml

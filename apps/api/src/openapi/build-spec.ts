@@ -41,20 +41,23 @@ const SECURITY_SCHEMES: JsonObject = {
     description: "Active coproperty. Tenant routes are always scoped to it.",
   },
   sharedSecret: {
-    type: "apiKey",
-    in: "header",
-    name: "X-Radius-Shared-Secret",
-    description: "Machine-to-machine secret or signature, per route.",
+    type: "http",
+    scheme: "bearer",
+    description:
+      "Machine-to-machine credential, per route: RADIUS sends the per-NAS API key as a Bearer token plus the X-Radius-Nas header; the Wompi routes are authenticated by the provider's signature.",
   },
 };
 
 const ERROR_SCHEMA: JsonObject = {
   type: "object",
-  required: ["message"],
+  required: ["error"],
   properties: {
-    error: { type: "string", description: "Machine-readable error class, e.g. internal." },
-    code: { type: "string", description: "Stable error code, when the route defines one." },
-    message: { type: "string", description: "Human-readable message (Spanish)." },
+    error: {
+      type: "string",
+      pattern: "^[a-z][a-z0-9_]*$",
+      description: "Stable snake_case machine code, e.g. forbidden_role.",
+    },
+    message: { type: "string", description: "Human-readable message (Spanish, Colombia)." },
   },
 };
 

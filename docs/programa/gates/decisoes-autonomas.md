@@ -42,7 +42,7 @@ Data de referência: 2026-12-09. Fonte: blocos "Decisão" dos dossiês em `docs/
 | G-DESKTOP-NIGHTLY-SYNC | `abierto` | `cluster-agentes-integracoes.md` L304 | ADR-014 vs ADR-021 | sim |
 | G-LEGAL-ASM, G-LEGAL-PQRS, G-LEGAL-COBRANZA, G-DPA-BIO-STAFF | `abierto` | `cluster-juridico-privacidade.md` L36 | Sem envio ao asesor | sim |
 | G-LEGAL-MKT | `en progreso` | `cluster-juridico-privacidade.md` L36 | Decisão CEO interina vigente | sim (copy `valid_until` 2026-03-31 vencido) |
-| G-OPS, G-SAC-TIER, G-COMPLIANCE-AUDIT | `en progreso` | `cluster-operacao-soporte.md` L168 | Documentação e código SAC fora de GA; `ceo-orquestracao.md:273` diz `abierto` | sim (único mecanismo L0 e auditor canônico) |
+| G-OPS, G-SAC-TIER, G-COMPLIANCE-AUDIT | `en progreso` | `cluster-operacao-soporte.md` L168 | Plantão do conjunto decidido em 2026-12-10 (configuração do tenant, M52-14). Drill P0 e acta do SAC-L0 de plataforma seguem abertos; `ceo-orquestracao.md:273` diz `abierto` | sim (drill P0 e equipe de plataforma) |
 | ADR-006 / ADR-008 / ADR-020 / ADR-021 / ADR-007 | manter status do arquivo (`proposed`) até decisão | `cluster-*` | Frontmatter e corpo divergem | sim |
 
 ## Itens que não foram decididos aqui
