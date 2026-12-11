@@ -345,7 +345,7 @@ Pedido de Julio Cezar (2026-12-10, revogável por ele). Quando uma área comum (
 
 ---
 
-## 17. Fatia 2 implementada: autorização por rlm_rest, chave por NAS
+## 17. Contrato da API: autorização por chave por NAS
 
 - **Endpoint interno**: `POST /v1/internal/radius/:coproperty_id/authorize`. O `coproperty_id` vem da URL gerada a partir da configuração do NAS. O cuerpo não define o tenant.
 - **Chave por NAS**: cada NAS tem a sua API key, enviada como `Authorization: Bearer` junto com `x-radius-nas`. A chave é gerada com 32 bytes aleatórios e guardada só como SHA-256 (`api_key_hash`). A busca do NAS roda no contexto da copropiedad da URL, então uma chave de A nunca autentica em B.
@@ -358,4 +358,5 @@ Pedido de Julio Cezar (2026-12-10, revogável por ele). Quando uma área comum (
 Pendências antes de produção:
 - **Rede interna**: a rota só deve ser alcançável pela rede do compose ou por um proxy. A regra de borda ainda não está no repositório. Até lá, o acesso depende da chave por NAS, não de isolamento de rede.
 - **mTLS**: não implementado. Fica como alternativa à rede interna se a borda não puder ser restrita.
-- **FreeRADIUS**: ainda não lê o endpoint. A configuração `rlm_rest` por NAS e a validação ponta a ponta vêm com o perfil `wifi-lab`.
+- **FreeRADIUS**: ainda não lê o endpoint; o `compose.yaml` só injeta `RADIUS_NAS_SECRET_KEY` na API para cifrar segredos armazenados, sem configurar o daemon FreeRADIUS.
+- **Tarefa M70-RADIUS-E2E — integração FreeRADIUS por NAS**. Dono: frente de Wi-Fi (integrações), com apoio do responsável pela API. Critério de aceite: no perfil `wifi-lab`, iniciar o FreeRADIUS configurado com `rlm_rest` e enviar `Access-Request` reais de dois NAS registrados em copropiedades distintas; comprovar que as credenciais válidas de cada NAS resultam em `Access-Accept`, e que chave inválida e chave de NAS A usada no endpoint de B resultam em `Access-Reject`. Anexar como evidência a saída do teste automatizado, incluindo os casos positivos e negativos, sem expor senha, API key ou segredo RADIUS. Esta tarefa e seu critério ainda não foram executados por esta PR.

@@ -50,7 +50,7 @@ import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const RUN = crypto.randomUUID().slice(0, 8);
-const SECRET = `contract-radius-secret-${RUN}-0123456789abcdef`;
+
 const MASTER = `contract-guest-master-${RUN}-0000000000`;
 const WIFI_PASSWORD = `contrato-wifi-${RUN}-ok`;
 const WIFI_NEW_PASSWORD = `contrato-nueva-${RUN}-ok`;
