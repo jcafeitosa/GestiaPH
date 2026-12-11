@@ -27,6 +27,8 @@ const SEALED_FIXTURE = sealBidPayload(
   { copropertyId: "00000000-0000-4000-8000-000000000000", invitationId: "00000000-0000-4000-8000-000000000001", bidId: "00000000-0000-4000-8000-000000000002" },
   { amount_minor: 1, currency: "COP", document_ref: "FIXTURE" },
 ).ciphertext;
+/** A well-formed commitment (64 hex) for fixture rows; these tests never open the bid. */
+const COMMITMENT_FIXTURE = "0".repeat(64);
 const MIGRATED_TABLES = ["vendor_accounts", "vendor_invitations", "vendor_bids", "bid_openings", "bid_opening_approvals"] as const;
 
 /** Error text including the driver cause, because drizzle wraps the Postgres message. */
@@ -96,6 +98,7 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
         copropertyId: coB,
         invitationId: invB,
         sealedPayloadEnc: SEALED_FIXTURE,
+        bidCommitment: COMMITMENT_FIXTURE,
         keyVersion: 1,
         idempotencyKey: `idem-${bidB}`,
         countryCode: "CO",
@@ -204,6 +207,7 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
         copropertyId: coB,
         invitationId: openedInvitation,
         sealedPayloadEnc: SEALED_FIXTURE,
+        bidCommitment: COMMITMENT_FIXTURE,
         keyVersion: 1,
         idempotencyKey: `idem-${opened}`,
         countryCode: "CO",
@@ -254,6 +258,7 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
         copropertyId: coB,
         invitationId,
         sealedPayloadEnc: SEALED_FIXTURE,
+        bidCommitment: COMMITMENT_FIXTURE,
         keyVersion: 1,
         idempotencyKey: `idem-${bidId}`,
         countryCode: "CO",
@@ -294,6 +299,7 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
           copropertyId: coB,
           invitationId,
           sealedPayloadEnc: SEALED_FIXTURE,
+          bidCommitment: COMMITMENT_FIXTURE,
         keyVersion: 1,
           idempotencyKey: `idem-${id}`,
           countryCode: "CO",
@@ -345,6 +351,7 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
         copropertyId: coB,
         invitationId: invitationAp,
         sealedPayloadEnc: SEALED_FIXTURE,
+        bidCommitment: COMMITMENT_FIXTURE,
         keyVersion: 1,
         idempotencyKey: `idem-${bidAp}`,
         countryCode: "CO",
@@ -389,6 +396,7 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
         copropertyId: coB,
         invitationId: invitationChk,
         sealedPayloadEnc: SEALED_FIXTURE,
+        bidCommitment: COMMITMENT_FIXTURE,
         keyVersion: 1,
         idempotencyKey: `idem-${bidChk}`,
         countryCode: "CO",
@@ -437,6 +445,7 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
         copropertyId: coB,
         invitationId: invitationOne,
         sealedPayloadEnc: SEALED_FIXTURE,
+        bidCommitment: COMMITMENT_FIXTURE,
         keyVersion: 1,
         idempotencyKey: sharedKey,
         countryCode: "CO",
@@ -451,6 +460,7 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
           copropertyId: coB,
           invitationId: invitationTwo,
           sealedPayloadEnc: SEALED_FIXTURE,
+          bidCommitment: COMMITMENT_FIXTURE,
         keyVersion: 1,
           idempotencyKey: sharedKey,
           countryCode: "CO",

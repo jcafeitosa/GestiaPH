@@ -570,8 +570,22 @@ describe("unseal failure: structured warning and refusal audit (fix 4)", () => {
     expect(text).not.toContain(String(CANARY_AMOUNT));
     expect(text).not.toContain(CANARY_DOCUMENT);
     // The refusal is audited, and the approval stays pending.
+    // The refusal row names the reason and both openers (CISO P2b); no amount, reference or commitment.
     expect(repo.auditTrail.filter((item) => item.action === "vendor.bid.unseal_failed")).toEqual([
-      { action: "vendor.bid.unseal_failed", userId: secretario.userId, copropertyId: COPROPERTY, countryCode: "CO" },
+      {
+        action: "vendor.bid.unseal_failed",
+        userId: secretario.userId,
+        copropertyId: COPROPERTY,
+        countryCode: "CO",
+        details: {
+          bid_id: bid.value.id,
+          reason: "unseal_failed",
+          opener_user_id_a: presidente.userId,
+          opener_role_a: "presidente_consejo",
+          opener_user_id_b: secretario.userId,
+          opener_role_b: "secretario_consejo",
+        },
+      },
     ]);
     expect(repo.approvals.has(bid.value.id)).toBe(true);
   });

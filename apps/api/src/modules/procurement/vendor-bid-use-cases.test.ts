@@ -891,6 +891,7 @@ describe("RN-1/RN-2 bid window closes at closes_at (410 bid_closed)", () => {
             { amount_minor: AMOUNT_MINOR, currency: "COP", document_ref: "COT-RACE" },
           ).ciphertext,
           keyVersion: 1,
+          bidCommitment: "0".repeat(64),
           idempotencyKey: KEY,
           submittedAt: afterClose,
           countryCode: "CO",

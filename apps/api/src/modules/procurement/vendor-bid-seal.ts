@@ -75,6 +75,7 @@ export type BidSealFailure =
   | "retired_key_missing"
   | "unknown_key_version"
   | "integrity_failed"
+  | "commitment_mismatch"
   | "malformed_payload";
 
 /**

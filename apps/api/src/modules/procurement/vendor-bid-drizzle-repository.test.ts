@@ -20,6 +20,7 @@ import { withTenantContext } from "../../tenant/rls.ts";
 import { DrizzleVendorBidRepository } from "./vendor-bid-drizzle-repository.ts";
 import { hashInvitationToken, OPENING_APPROVAL_TTL_MS, VENDOR_ANONYMOUS_USER, VENDOR_COUNTRY_CODE } from "./vendor-bid-domain.ts";
 import { openBidPayload, sealBidPayload, type BidSealKeyring } from "./vendor-bid-seal.ts";
+import { assertBidCommitment, computeBidCommitment } from "./vendor-bid-commitment.ts";
 import { testBidSealKeyring } from "./vendor-bid-seal-fixture.ts";
 import type { DomainEvent, NewBid, NewInvitation, VendorAuditAction, VendorAuditEntry } from "./vendor-bid-repository.ts";
 import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
@@ -101,13 +102,26 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
   const KEYRING: BidSealKeyring = testBidSealKeyring();
 
   /** The unseal step the countersignature runs in its transaction (the use case builds the same one). */
-  function unsealWithKeyring(row: { id: string; copropertyId: string; invitationId: string; sealedPayloadEnc: string; keyVersion: number }) {
+  function unsealWithKeyring(row: {
+    id: string;
+    copropertyId: string;
+    invitationId: string;
+    sealedPayloadEnc: string;
+    keyVersion: number;
+    bidCommitment: string;
+  }) {
     const p = openBidPayload(
       KEYRING,
       { copropertyId: row.copropertyId, invitationId: row.invitationId, bidId: row.id },
       { ciphertext: row.sealedPayloadEnc, keyVersion: row.keyVersion },
     );
-    return { amountMinor: p.amount_minor, currency: p.currency, documentRef: p.document_ref };
+    const commitment = assertBidCommitment(
+      KEYRING,
+      { copropertyId: row.copropertyId, bidId: row.id, keyVersion: row.keyVersion },
+      p,
+      row.bidCommitment,
+    );
+    return { amountMinor: p.amount_minor, currency: p.currency, documentRef: p.document_ref, commitment };
   }
 
   function newBid(invitationId: string, copropertyId: string, idempotencyKey: string, amountMinor = 450_000_000): NewBid {
@@ -123,6 +137,11 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
       invitationId,
       sealedPayloadEnc: sealed.ciphertext,
       keyVersion: sealed.keyVersion,
+      bidCommitment: computeBidCommitment(
+        KEYRING,
+        { copropertyId, bidId: id, keyVersion: sealed.keyVersion },
+        { amount_minor: amountMinor, currency: "COP", document_ref: "COT-DRZ-1" },
+      ),
       idempotencyKey,
       submittedAt: now,
       countryCode: VENDOR_COUNTRY_CODE,
@@ -370,7 +389,16 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
     expect(await openingsFor(bid.id)).toBe(0);
     expect(await approvalsFor(bid.id)).toBe(1);
     expect(await countEvents(coA, `vendor_bid:${bid.id}`)).toBe(eventsBefore);
-    expect(await auditActions(coA)).toHaveLength(auditBefore);
+    // The refusal is audited (and only that): no opening, no opened event; the row names the reason and both openers.
+    expect(await auditActions(coA)).toHaveLength(auditBefore + 1);
+    const [refusal] = await withTenantContext({ userId: admin, copropertyId: coA, managementCompanyId: mcId }, (tx) =>
+      tx.execute(sql`select action, user_id, details from access_audit_log where coproperty_id = ${coA}::uuid and action = 'vendor.bid.open_refused' order by occurred_at desc, id desc limit 1`),
+    );
+    expect(refusal).toMatchObject({
+      action: "vendor.bid.open_refused",
+      user_id: secretario,
+      details: { bid_id: bid.id, reason: "before_close", opener_user_id_a: presidente, opener_user_id_b: secretario },
+    });
 
     // The same approval opens the envelope once closes_at has passed.
     await closeWindow(invitation.id);

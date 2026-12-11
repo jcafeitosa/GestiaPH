@@ -21,9 +21,12 @@ import { appendEvents } from "../../events/event-store.ts";
 import { recordAccessAudit } from "../../tenant/audit.ts";
 import { withUserContext, type DbTx } from "../../tenant/rls.ts";
 import { checkBidOpening, isBidClosed, isOpeningAllowed, VENDOR_ANONYMOUS_USER, VENDOR_COUNTRY_CODE } from "./vendor-bid-domain.ts";
+import { BidSealError } from "./vendor-bid-seal.ts";
 import {
   countersignDecision,
-  unsealFailedAudit,
+  openingRefusalAudit,
+  type OpeningParties,
+  type UnsealedBid,
   type BidRecord,
   type CountersignInput,
   type CountersignOutcome,
@@ -35,7 +38,6 @@ import {
   type PendingOpening,
   type RequestOpeningInput,
   type RequestOpeningOutcome,
-  type RevealedBidPayload,
   type SubmitBidOutcome,
   type TenantRef,
   type VendorAuditEntry,
@@ -59,7 +61,9 @@ export const CONSTRAINT = {
  * Refusals raised by the opening gate, by constraint name: the trigger bid_openings_require_closed_invitation and
  * vendor_open_bid (migration 0085). Each maps to the outcome the use case reports. An unmapped name is a real error.
  */
-const OPENING_REFUSALS: Readonly<Record<string, "not_requested" | "expired" | "dual_approval_required" | "opener_not_member" | "before_close">> = {
+const OPENING_REFUSALS: Readonly<
+  Record<string, "not_requested" | "expired" | "dual_approval_required" | "opener_not_member" | "before_close" | "commitment_mismatch">
+> = {
   "vendor_open_bid.not_requested": "not_requested",
   "vendor_open_bid.approval_mismatch": "not_requested",
   "vendor_open_bid.expired": "expired",
@@ -68,6 +72,7 @@ const OPENING_REFUSALS: Readonly<Record<string, "not_requested" | "expired" | "d
   "vendor_open_bid.forbidden_role": "opener_not_member",
   "vendor_open_bid.countersigner_mismatch": "opener_not_member",
   "vendor_open_bid.before_close": "before_close",
+  "vendor_open_bid.commitment_mismatch": "commitment_mismatch",
   "bid_openings_after_close": "before_close",
 };
 
@@ -92,6 +97,7 @@ class CountersignRefused extends Error {
       | "opener_not_member"
       | "already_opened"
       | "before_close"
+      | "commitment_mismatch"
       | "unseal_failed",
   ) {
     super(`countersignature refused: ${outcome}`);
@@ -122,6 +128,7 @@ export async function readSealedRow(tx: DbTx, copropertyId: string, bidId: strin
       invitationId: vendorBids.invitationId,
       sealedPayloadEnc: vendorBids.sealedPayloadEnc,
       keyVersion: vendorBids.keyVersion,
+      bidCommitment: vendorBids.bidCommitment,
       idempotencyKey: vendorBids.idempotencyKey,
       submittedAt: vendorBids.submittedAt,
       closesAt: vendorInvitations.closesAt,
@@ -172,6 +179,7 @@ async function appendAudit(tx: DbTx, audit: VendorAuditEntry): Promise<void> {
     countryCode: audit.countryCode,
     action: audit.action,
     ip: null,
+    details: audit.details,
   });
 }
 
@@ -358,6 +366,7 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
             invitationId: bid.invitationId,
             sealedPayloadEnc: bid.sealedPayloadEnc,
             keyVersion: bid.keyVersion,
+            bidCommitment: bid.bidCommitment,
             idempotencyKey: bid.idempotencyKey,
             submittedAt: bid.submittedAt,
             countryCode: bid.countryCode,
@@ -479,6 +488,9 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
     const { tenant } = input;
     return withUserContext(tenant.userId, async (tx) => {
       await setCopropertyScope(tx, tenant.copropertyId);
+      // The openers as far as they are known. Filled in as the checks pass; read by the refusal audit below (outside the
+      // rolled-back savepoint), so a refused attempt records the reason and both openers when known.
+      const parties: OpeningParties = {};
       try {
         await tx.transaction(async (sub) => {
           const [opened] = await sub
@@ -495,6 +507,8 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
             .where(and(eq(bidOpeningApprovals.bidId, input.bidId), eq(bidOpeningApprovals.copropertyId, tenant.copropertyId)))
             .limit(1);
           if (!approval) throw new CountersignRefused("not_requested");
+          parties.openerUserIdA = approval.openerUserId;
+          parties.openerRoleA = approval.openerRole;
           if (approval.expiresAt.getTime() <= input.now.getTime()) throw new CountersignRefused("expired");
 
           // Both openers' roles, read to pick B's role. A plain read is enough: vendor_open_bid re-checks both
@@ -521,22 +535,26 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
           // The domain rule is checked on the stored pair as well, so the table's checks and the code agree.
           const pair = checkBidOpening(approval.openerRole, decision.roleB, approval.openerUserId, tenant.userId);
           if (!pair.ok) throw new CountersignRefused("dual_approval_required");
+          parties.openerRoleB = decision.roleB;
 
           // The sealed row is hidden from every session until a bid_openings row exists. This transaction opens the
           // policy for this one bid and reads it. The window is checked before the payload is opened.
           const sealed = await readSealedRow(sub, tenant.copropertyId, input.bidId);
           if (!sealed) throw new CountersignRefused("not_requested");
           if (!isOpeningAllowed(sealed.closesAt, input.now)) throw new CountersignRefused("before_close");
-          let revealed: RevealedBidPayload;
+          let revealed: UnsealedBid;
           try {
             revealed = input.unseal(sealed);
-          } catch {
-            // Tampered, moved or unknown key: the whole transaction rolls back, so the approval stays pending.
-            throw new CountersignRefused("unseal_failed");
+          } catch (err) {
+            // A commitment that does not match the values (P1a), or a payload that does not open (tampered, moved or an
+            // unknown key). Either way the whole transaction rolls back, so the approval stays pending.
+            const commitmentMismatch = err instanceof BidSealError && err.reason === "commitment_mismatch";
+            throw new CountersignRefused(commitmentMismatch ? "commitment_mismatch" : "unseal_failed");
           }
 
           // The one writer of bid_openings (migration 0085): it consumes the approval, re-checks the scope, the pair, the
-          // memberships and the window, inserts the opening and writes the vendor.bid.open audit row, all or nothing.
+          // memberships, the window and the commitment, inserts the opening and writes the vendor.bid.open audit row, all
+          // or nothing. The commitment passed is the one verified above; the function compares it with the stored value.
           await sub.execute(
             sql`select vendor_open_bid(
               ${tenant.copropertyId}::uuid,
@@ -547,7 +565,8 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
               ${tenant.userId}::text,
               ${revealed.amountMinor}::bigint,
               ${revealed.currency}::char(3),
-              ${revealed.documentRef}::text
+              ${revealed.documentRef}::text,
+              ${revealed.commitment}::text
             )`,
           );
           await appendAll(sub, tenant.copropertyId, VENDOR_COUNTRY_CODE, events, (streamId) =>
@@ -555,15 +574,19 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
           );
         });
       } catch (err) {
+        // The savepoint rolled the opening back; the refusal audit row is written outside it, so the refusal is recorded.
         if (err instanceof CountersignRefused) {
-          // The savepoint rolled the opening back; this audit row is written outside it, so the refusal is recorded.
-          if (err.outcome === "unseal_failed") await appendAudit(tx, unsealFailedAudit(tenant));
+          await appendAudit(tx, openingRefusalAudit(tenant, input.bidId, err.outcome, parties));
           return { kind: err.outcome } as const;
         }
         const refusal = violatedConstraint(err);
         const refused = refusal === undefined ? undefined : OPENING_REFUSALS[refusal];
-        if (refused !== undefined) return { kind: refused } as const;
+        if (refused !== undefined) {
+          await appendAudit(tx, openingRefusalAudit(tenant, input.bidId, refused, parties));
+          return { kind: refused } as const;
+        }
         if (isUniqueViolation(err) && violatedConstraint(err) === CONSTRAINT.openingBidUnique) {
+          await appendAudit(tx, openingRefusalAudit(tenant, input.bidId, "already_opened", parties));
           return { kind: "already_opened" } as const;
         }
         throw err;

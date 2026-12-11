@@ -12,6 +12,7 @@ import { ownerTx } from "../../tenant/owner-write.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import { hashInvitationToken } from "./vendor-bid-domain.ts";
 import { sealBidPayload } from "./vendor-bid-seal.ts";
+import { computeBidCommitment } from "./vendor-bid-commitment.ts";
 import { testBidSealKeyring } from "./vendor-bid-seal-fixture.ts";
 import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 
@@ -87,6 +88,11 @@ describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0085)", () => {
       { copropertyId: coC, invitationId, bidId },
       { amount_minor: 450_000_000, currency: "COP", document_ref: "COT-OPEN" },
     );
+    const bidCommitment = computeBidCommitment(
+      testBidSealKeyring(),
+      { copropertyId: coC, bidId, keyVersion: sealed.keyVersion },
+      { amount_minor: 450_000_000, currency: "COP", document_ref: "COT-OPEN" },
+    );
     await ownerTx(coC, (tx) =>
       tx.insert(vendorBids).values({
         id: bidId,
@@ -94,6 +100,7 @@ describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0085)", () => {
         invitationId,
         sealedPayloadEnc: sealed.ciphertext,
         keyVersion: sealed.keyVersion,
+        bidCommitment,
         idempotencyKey: `open-idem-${bidId}`,
         countryCode: "CO",
       }),
@@ -124,8 +131,26 @@ describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0085)", () => {
   function callOpen(
     session: string,
     bidId: string,
-    args: { roleA?: string; userA?: string; roleB?: string; userB?: string; copropertyId?: string; scope?: string; amount?: number } = {},
+    args: {
+      roleA?: string;
+      userA?: string;
+      roleB?: string;
+      userB?: string;
+      copropertyId?: string;
+      scope?: string;
+      amount?: number;
+      /** Commitment passed to the function. Default: the one the bid was stored with (the app's verified value). */
+      commitment?: string;
+    } = {},
   ) {
+    const amount = args.amount ?? 450_000_000;
+    const commitment =
+      args.commitment ??
+      computeBidCommitment(
+        testBidSealKeyring(),
+        { copropertyId: args.copropertyId ?? coC, bidId, keyVersion: 1 },
+        { amount_minor: amount, currency: "COP", document_ref: "COT-OPEN" },
+      );
     return withTenantContext({ userId: session, copropertyId: args.scope ?? coC, managementCompanyId: mcId }, (tx) =>
       tx.execute(sql`select vendor_open_bid(
         ${args.copropertyId ?? coC}::uuid,
@@ -134,9 +159,10 @@ describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0085)", () => {
         ${args.userA ?? pres}::text,
         ${args.roleB ?? "secretario_consejo"}::text,
         ${args.userB ?? session}::text,
-        ${args.amount ?? 450_000_000}::bigint,
+        ${amount}::bigint,
         'COP'::char(3),
-        'COT-OPEN'::text
+        'COT-OPEN'::text,
+        ${commitment}::text
       )`),
     );
   }
@@ -300,5 +326,53 @@ describe.skipIf(!enabled)("vendor_open_bid (Postgres, migration 0085)", () => {
     expect(await refusalOf(callOpen(sec, bidId, { copropertyId: coD, scope: coC }))).toBe("vendor_open_bid.scope");
     expect(await openingRows(bidId)).toBe(0);
     expect(await approvalRows(bidId)).toBe(1);
+  });
+
+  test("re-checks the stored commitment (P1a): a commitment that differs from the row is refused, nothing written", async () => {
+    const bidId = await fixtureBid({ closed: true, approval: "fresh" });
+    const auditBefore = (await auditRowsFor(sec)).length;
+    const wrong = "f".repeat(64);
+    expect(await refusalOf(callOpen(sec, bidId, { commitment: wrong }))).toBe("vendor_open_bid.commitment_mismatch");
+    expect(await openingRows(bidId)).toBe(0);
+    expect(await approvalRows(bidId)).toBe(1);
+    expect((await auditRowsFor(sec)).length).toBe(auditBefore);
+  });
+
+  test("a commitment for other values (amount changed) is refused by the function too", async () => {
+    const bidId = await fixtureBid({ closed: true, approval: "fresh" });
+    // The values the app would unseal, if they had been changed: the function does not recompute, it compares.
+    expect(await refusalOf(callOpen(sec, bidId, { amount: 1 }))).toBe("vendor_open_bid.commitment_mismatch");
+    expect(await openingRows(bidId)).toBe(0);
+  });
+
+  test("the one audit row of a successful opening names both openers, their roles and the bid (P2b)", async () => {
+    const bidId = await fixtureBid({ closed: true, approval: "fresh" });
+    await callOpen(sec, bidId);
+    const rows = (await ownerTx(coC, (tx) =>
+      tx.execute(sql`select user_id, details from access_audit_log
+                     where coproperty_id = ${coC}::uuid and action = 'vendor.bid.open' and details->>'bid_id' = ${bidId}`),
+    )) as unknown as Array<{ user_id: string; details: Record<string, string> }>;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.user_id).toBe(sec);
+    expect(rows[0]!.details).toEqual({
+      bid_id: bidId,
+      opener_user_id_a: pres,
+      opener_role_a: "presidente_consejo",
+      opener_user_id_b: sec,
+      opener_role_b: "secretario_consejo",
+    });
+  });
+
+  test("both SECURITY DEFINER opening functions carry lock_timeout and idle_in_transaction_session_timeout (P2a)", async () => {
+    const rows = (await db.execute(sql`
+      select p.proname as name, coalesce(array_to_string(p.proconfig, ','), '') as config
+        from pg_proc p
+       where p.proname in ('vendor_open_bid', 'vendor_lock_opener_membership')
+         and p.prosecdef`)) as unknown as Array<{ name: string; config: string }>;
+    expect(rows.map((row) => row.name).sort()).toEqual(["vendor_lock_opener_membership", "vendor_open_bid"]);
+    for (const row of rows) {
+      expect(row.config).toContain("lock_timeout=2s");
+      expect(row.config).toContain("idle_in_transaction_session_timeout=10s");
+    }
   });
 });

@@ -10,6 +10,7 @@
 // Atomic methods receive the domain events and the audit entry, and write both only when the state change succeeds
 // (outbox and audit in the same transaction).
 import { isBidClosed, isOpeningAllowed, OPENING_ROLES, VENDOR_COUNTRY_CODE } from "./vendor-bid-domain.ts";
+import { BidSealError } from "./vendor-bid-seal.ts";
 
 /**
  * Event topics (ADR-020 §2 `<contexto>.<agregado>.<fato>.v<n>`). The spec's three-segment names were respelled because
@@ -32,6 +33,8 @@ export type VendorAuditAction =
   | "vendor.bid.submit"
   | "vendor.bid.open_request"
   | "vendor.bid.open"
+  /** A countersignature refused for any reason other than an unreadable payload. Details: reason, both openers when known. */
+  | "vendor.bid.open_refused"
   /** A countersignature refused because the sealed payload did not open. The bid stays sealed (no amount in the row). */
   | "vendor.bid.unseal_failed";
 
@@ -44,6 +47,8 @@ export type VendorAuditEntry = {
   userId: string;
   copropertyId: string;
   countryCode: string;
+  /** access_audit_log.details (object). Ids and reason codes only: never an amount, a reference or a commitment. */
+  details?: Record<string, string | number | null>;
 };
 
 /** Tenant reference for one write or read: the coproperty (RLS scope) and the signed-in user (RLS user context). */
@@ -88,8 +93,16 @@ export type SealedBidRow = {
   invitationId: string;
   sealedPayloadEnc: string;
   keyVersion: number;
+  /** vendor_bids.bid_commitment: the HMAC the submit stored (vendor-bid-commitment.ts). Not a secret. */
+  bidCommitment: string;
   idempotencyKey: string;
   submittedAt: Date;
+};
+
+/** The revealed values of a countersignature, with the commitment that was verified for them. */
+export type UnsealedBid = RevealedBidPayload & {
+  /** The stored commitment, as verified by the application before the opening (P1a). Passed to vendor_open_bid. */
+  commitment: string;
 };
 
 /** An opened bid: the sealed row plus the values revealed into bid_openings at countersignature. */
@@ -114,6 +127,8 @@ export type NewBid = {
   /** The sealed payload (vendor-bid-seal.ts). The port never receives the clear amount or document reference. */
   sealedPayloadEnc: string;
   keyVersion: number;
+  /** HMAC commitment of the values, computed at submit in the same transaction (vendor-bid-commitment.ts). */
+  bidCommitment: string;
   idempotencyKey: string;
   submittedAt: Date;
   countryCode: string;
@@ -182,7 +197,7 @@ export type CountersignInput = {
    * Opens the sealed row inside the countersignature transaction. Throws (BidSealError) when the payload fails
    * authentication; the repository then rolls the whole transaction back and the bid stays sealed.
    */
-  unseal: (sealed: SealedBidRow) => RevealedBidPayload;
+  unseal: (sealed: SealedBidRow) => UnsealedBid;
 };
 
 export type CountersignOutcome =
@@ -203,6 +218,11 @@ export type CountersignOutcome =
    * sealed payload is opened, and again by the database (trigger and vendor_open_bid). The approval stays pending.
    */
   | { kind: "before_close" }
+  /**
+   * The sealed payload opened but the recomputed commitment differs from the stored one (P1a): the values were changed
+   * after submit. The approval stays pending, the bid sealed.
+   */
+  | { kind: "commitment_mismatch" }
   /** The sealed payload did not open (tampered, moved or unknown key). The approval stays pending, the bid sealed. */
   | { kind: "unseal_failed" };
 
@@ -345,6 +365,7 @@ export class InMemoryVendorBidRepository implements VendorBidRepository {
       invitationId: input.bid.invitationId,
       sealedPayloadEnc: input.bid.sealedPayloadEnc,
       keyVersion: input.bid.keyVersion,
+      bidCommitment: input.bid.bidCommitment,
       idempotencyKey: input.bid.idempotencyKey,
       submittedAt: input.bid.submittedAt,
       openedAt: null,
@@ -405,12 +426,29 @@ export class InMemoryVendorBidRepository implements VendorBidRepository {
     events: readonly DomainEvent[],
     audit: VendorAuditEntry,
   ): Promise<CountersignOutcome> {
+    const parties: OpeningParties = {};
+    const outcome = this.countersignCore(input, events, audit, parties);
+    // Every refusal is audited with its reason and the openers known so far (as the Drizzle repository does).
+    if (outcome.kind !== "opened") {
+      this.auditTrail.push(openingRefusalAudit(input.tenant, input.bidId, outcome.kind, parties));
+    }
+    return outcome;
+  }
+
+  private countersignCore(
+    input: CountersignInput,
+    events: readonly DomainEvent[],
+    audit: VendorAuditEntry,
+    parties: OpeningParties,
+  ): CountersignOutcome {
     const copropertyId = input.tenant.copropertyId;
     const bid = this.bids.get(input.bidId);
     if (bid && bid.copropertyId === copropertyId && bid.openedAt !== null) return { kind: "already_opened" };
 
     const approval = this.approvals.get(input.bidId);
     if (!approval || !bid || bid.copropertyId !== copropertyId) return { kind: "not_requested" };
+    parties.openerUserIdA = approval.openerUserId;
+    parties.openerRoleA = approval.openerRole;
     if (approval.expiresAt.getTime() <= input.now.getTime()) return { kind: "expired" };
 
     const heldA = this.memberships.get(membershipKey(copropertyId, approval.openerUserId)) ?? [];
@@ -420,17 +458,17 @@ export class InMemoryVendorBidRepository implements VendorBidRepository {
       if (decision.error === "opener_not_member") return { kind: "opener_not_member" };
       return { kind: "dual_approval_required" };
     }
+    parties.openerRoleB = decision.roleB;
 
     const invitation = this.invitations.get(bid.invitationId);
     if (!invitation || !isOpeningAllowed(invitation.closesAt, input.now)) return { kind: "before_close" };
 
     // Opening before the approval is consumed: a failed unseal leaves the approval pending, as the transaction does.
-    let revealed: RevealedBidPayload;
+    let revealed: UnsealedBid;
     try {
       revealed = input.unseal(clone(bid));
-    } catch {
-      this.auditTrail.push({ ...unsealFailedAudit(input.tenant) });
-      return { kind: "unseal_failed" };
+    } catch (err) {
+      return { kind: err instanceof BidSealError && err.reason === "commitment_mismatch" ? "commitment_mismatch" : "unseal_failed" };
     }
 
     this.approvals.delete(input.bidId); // consumed by the countersignature
@@ -439,7 +477,7 @@ export class InMemoryVendorBidRepository implements VendorBidRepository {
     bid.openedByRoleB = decision.roleB;
     bid.openedByUserIdA = approval.openerUserId;
     bid.openedByUserIdB = input.tenant.userId;
-    bid.revealed = { ...revealed };
+    bid.revealed = { amountMinor: revealed.amountMinor, currency: revealed.currency, documentRef: revealed.documentRef };
     this.outbox.push(...events);
     this.auditTrail.push({ ...audit });
     return { kind: "opened", bid: toBidRecord(bid) };
@@ -464,13 +502,37 @@ export class InMemoryVendorBidRepository implements VendorBidRepository {
  * role must differ from A's (D-3). B's role is the one of his that differs from A's; if he holds only A's role, the
  * outcome is dual_approval_required (same role twice), and if he holds none, opener_not_member.
  */
-/** The audit row for a refused countersignature whose sealed payload did not open (both repositories write it). */
-export function unsealFailedAudit(tenant: TenantRef): VendorAuditEntry {
+/** The openers of a countersignature, as far as they are known when it is refused. */
+export type OpeningParties = {
+  openerUserIdA?: string | null;
+  openerRoleA?: string | null;
+  openerRoleB?: string | null;
+};
+
+/**
+ * The audit row for a refused countersignature (both repositories write it, outside the rolled-back savepoint). It carries
+ * the reason and both openers when known; the countersigner (B) is always the session user. An unreadable payload keeps
+ * its own action (vendor.bid.unseal_failed); every other refusal is vendor.bid.open_refused.
+ */
+export function openingRefusalAudit(
+  tenant: TenantRef,
+  bidId: string,
+  reason: string,
+  parties: OpeningParties = {},
+): VendorAuditEntry {
   return {
-    action: "vendor.bid.unseal_failed",
+    action: reason === "unseal_failed" ? "vendor.bid.unseal_failed" : "vendor.bid.open_refused",
     userId: tenant.userId,
     copropertyId: tenant.copropertyId,
     countryCode: VENDOR_COUNTRY_CODE,
+    details: {
+      bid_id: bidId,
+      reason,
+      opener_user_id_a: parties.openerUserIdA ?? null,
+      opener_role_a: parties.openerRoleA ?? null,
+      opener_user_id_b: tenant.userId,
+      opener_role_b: parties.openerRoleB ?? null,
+    },
   };
 }
 

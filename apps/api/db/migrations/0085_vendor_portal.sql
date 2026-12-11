@@ -52,6 +52,7 @@ CREATE TABLE "vendor_bids" (
 	"vendor_account_id" uuid,
 	"sealed_payload_enc" text NOT NULL,
 	"key_version" integer NOT NULL,
+	"bid_commitment" text NOT NULL,
 	"idempotency_key" text NOT NULL,
 	"submitted_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"country_code" char(2) NOT NULL,
@@ -59,6 +60,7 @@ CREATE TABLE "vendor_bids" (
 	CONSTRAINT "vendor_bids_id_coproperty_uq" UNIQUE("id","coproperty_id"),
 	CONSTRAINT "vendor_bids_idempotency_unique" UNIQUE("invitation_id","idempotency_key"),
 	CONSTRAINT "vendor_bids_key_version_check" CHECK ("vendor_bids"."key_version" >= 1),
+	CONSTRAINT "vendor_bids_commitment_format_check" CHECK ("vendor_bids"."bid_commitment" ~ '^[0-9a-f]{64}$'),
 	CONSTRAINT "vendor_bids_sealed_format_check" CHECK ("vendor_bids"."sealed_payload_enc" like 'v1:%')
 );
 --> statement-breakpoint
@@ -128,8 +130,12 @@ GRANT SELECT, INSERT, DELETE ON "bid_opening_approvals" TO gestiaph_app;--> stat
 REVOKE UPDATE, DELETE ON "vendor_bids", "bid_openings" FROM gestiaph_app;--> statement-breakpoint
 -- Vendor-portal actions in the access audit trail (tenant/audit.ts). The token and contact data never go in it.
 -- vendor.bid.unseal_failed: a countersignature refused by the integrity check (vendor-bid-seal.ts).
+-- details (jsonb, nullable) carries the opening's two openers and the refusal reason (P2b, CISO). Object only; no PII beyond
+-- the internal user ids already in user_id, and never the amount, the document reference or the commitment.
+ALTER TABLE "access_audit_log" ADD COLUMN "details" jsonb;--> statement-breakpoint
+ALTER TABLE "access_audit_log" ADD CONSTRAINT "access_audit_log_details_check" CHECK ("access_audit_log"."details" IS NULL OR jsonb_typeof("access_audit_log"."details") = 'object');--> statement-breakpoint
 ALTER TABLE "access_audit_log" DROP CONSTRAINT "access_audit_log_action_check";--> statement-breakpoint
-ALTER TABLE "access_audit_log" ADD CONSTRAINT "access_audit_log_action_check" CHECK ("access_audit_log"."action" in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open','vendor.bid.unseal_failed'));--> statement-breakpoint
+ALTER TABLE "access_audit_log" ADD CONSTRAINT "access_audit_log_action_check" CHECK ("access_audit_log"."action" in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open','vendor.bid.open_refused','vendor.bid.unseal_failed'));--> statement-breakpoint
 -- Public quotas (security/public-rate-limit.ts) share rate_limit with Better Auth. UNIQUE(key) makes the counter upsert
 -- race-safe. Duplicates left by the old non-unique index are removed first, keeping the newest counter per key.
 DELETE FROM "rate_limit" AS a USING "rate_limit" AS b WHERE a."key" = b."key" AND (a."last_request" < b."last_request" OR (a."last_request" = b."last_request" AND a."id" < b."id"));--> statement-breakpoint
@@ -184,10 +190,15 @@ CREATE TRIGGER "bid_openings_require_closed_invitation" BEFORE INSERT ON "bid_op
 --               consumed by the DELETE, which takes its row lock;
 --   pair        two different consejo roles and two different users (D-3);
 --   members     both users hold their declared role in p_coproperty_id (FOR SHARE: no revoke between check and write);
---   window      now() is after the invitation's closes_at (the trigger above checks it again).
--- Then it inserts the opening and writes the vendor.bid.open audit row. Amount, currency and reference come from the app,
--- which unseals the payload (the key is not in the database); the function trusts them, as the app-side insert did.
+--   window      now() is after the invitation's closes_at (the trigger above checks it again);
+--   commitment  the bid_commitment stored on vendor_bids equals p_commitment, the HMAC the app recomputed from the unsealed
+--               values (M43 RN-2, commitment). A tampered row or a direct owner write fails here.
+-- Then it inserts the opening and writes ONE vendor.bid.open audit row whose details name both openers (user ids and
+-- roles) and the bid. Amount, currency and reference come from the app, which unseals the payload (the key is not in the
+-- database); the commitment is what binds those values to the bid at submit time.
 -- Refusals are raised with a stable CONSTRAINT name (vendor_open_bid.<reason>), mapped by name in the repository.
+-- lock_timeout and idle_in_transaction_session_timeout bound how long a SECURITY DEFINER lock or an idle transaction can
+-- hold rows of the bid tables (CISO P2a); they apply for the duration of the call only.
 CREATE OR REPLACE FUNCTION "vendor_open_bid"(
   p_coproperty_id uuid,
   p_bid_id uuid,
@@ -197,19 +208,23 @@ CREATE OR REPLACE FUNCTION "vendor_open_bid"(
   p_user_b text,
   p_amount_minor bigint,
   p_currency char(3),
-  p_document_ref text
+  p_document_ref text,
+  p_commitment text
 )
 RETURNS uuid
 LANGUAGE plpgsql
 VOLATILE
 SECURITY DEFINER
 SET search_path = public, pg_temp
+SET lock_timeout = '2s'
+SET idle_in_transaction_session_timeout = '10s'
 AS $$
 DECLARE
   v_approval bid_opening_approvals%ROWTYPE;
   v_roles_a text[];
   v_roles_b text[];
   v_closes_at timestamptz;
+  v_stored_commitment text;
   v_opening_id uuid;
 BEGIN
   IF nullif(current_setting('app.coproperty_id', true), '')::uuid IS DISTINCT FROM p_coproperty_id THEN
@@ -258,7 +273,7 @@ BEGIN
       USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_open_bid.opener_not_member';
   END IF;
 
-  SELECT i.closes_at INTO v_closes_at
+  SELECT i.closes_at, b.bid_commitment INTO v_closes_at, v_stored_commitment
   FROM vendor_bids AS b
   JOIN vendor_invitations AS i ON i.id = b.invitation_id
   WHERE b.id = p_bid_id AND b.coproperty_id = p_coproperty_id;
@@ -270,6 +285,10 @@ BEGIN
     RAISE EXCEPTION 'vendor_open_bid: the envelope opens only after closes_at'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid.before_close';
   END IF;
+  IF v_stored_commitment IS DISTINCT FROM p_commitment THEN
+    RAISE EXCEPTION 'vendor_open_bid: the commitment does not match the sealed bid'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid.commitment_mismatch';
+  END IF;
 
   INSERT INTO bid_openings (
     coproperty_id, bid_id, opened_by_role_a, opened_by_role_b, opened_by_user_id_a, opened_by_user_id_b,
@@ -280,22 +299,31 @@ BEGIN
   )
   RETURNING id INTO v_opening_id;
 
-  -- Jurisdiction of the vendor portal is CO (spec M43). No IP: the trail holds no PII for this action.
-  INSERT INTO access_audit_log (user_id, coproperty_id, action, country_code, ip_address)
-  VALUES (p_user_b, p_coproperty_id, 'vendor.bid.open', 'CO', NULL);
+  -- One row, both openers (P2b). Jurisdiction of the vendor portal is CO (spec M43). No IP: the trail holds no PII here.
+  INSERT INTO access_audit_log (user_id, coproperty_id, action, country_code, ip_address, details)
+  VALUES (
+    p_user_b, p_coproperty_id, 'vendor.bid.open', 'CO', NULL,
+    jsonb_build_object(
+      'bid_id', p_bid_id,
+      'opener_user_id_a', p_user_a,
+      'opener_role_a', p_role_a,
+      'opener_user_id_b', p_user_b,
+      'opener_role_b', p_role_b
+    )
+  );
 
   RETURN v_opening_id;
 END;
 $$;--> statement-breakpoint
-REVOKE ALL ON FUNCTION "vendor_open_bid"(uuid, uuid, text, text, text, text, bigint, char, text) FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION "vendor_open_bid"(uuid, uuid, text, text, text, text, bigint, char, text) TO gestiaph_app;
+REVOKE ALL ON FUNCTION "vendor_open_bid"(uuid, uuid, text, text, text, text, bigint, char, text, text) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "vendor_open_bid"(uuid, uuid, text, text, text, text, bigint, char, text, text) TO gestiaph_app;
 --> statement-breakpoint
 -- Membership lock for step 1 of the opening (D-12). gestiaph_app has no UPDATE on memberships (0082), and PostgreSQL
 -- requires UPDATE privilege for FOR SHARE, so the lock is taken here, as the table owner. It only ever looks at the
 -- session user (app.user_id): the caller cannot name another user, so the function is not a membership probe. Returns
 -- true when the session user holds p_role in p_coproperty_id. The second opener is checked by vendor_open_bid (step 2).
 -- Scope: the coproperty GUC must be p_coproperty_id, and app.user_id must be set. The lock lasts until the caller's
--- transaction ends.
+-- transaction ends. lock_timeout and idle_in_transaction_session_timeout as in vendor_open_bid (CISO P2a).
 CREATE OR REPLACE FUNCTION "vendor_lock_opener_membership"(
   p_coproperty_id uuid,
   p_role text
@@ -305,6 +333,8 @@ LANGUAGE plpgsql
 VOLATILE
 SECURITY DEFINER
 SET search_path = public, pg_temp
+SET lock_timeout = '2s'
+SET idle_in_transaction_session_timeout = '10s'
 AS $$
 DECLARE
   v_user text := nullif(current_setting('app.user_id', true), '');

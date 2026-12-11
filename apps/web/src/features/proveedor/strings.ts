@@ -133,6 +133,8 @@ export const proveedorStrings = {
       notRequested: "No hay una solicitud pendiente para esta propuesta. Solicítala primero.",
       expired: "La solicitud venció. Vuelve a solicitar la apertura.",
       beforeClose: "Los sobres solo se pueden abrir después de la fecha de cierre de la convocatoria.",
+      commitmentMismatch:
+        "No se pudo abrir la propuesta: los valores no coinciden con el compromiso registrado al enviarla. La propuesta sigue sellada; avisa al administrador.",
       dualApproval: "La apertura requiere dos papeles distintos del consejo y dos personas distintas.",
       alreadyOpened: "La propuesta ya fue abierta.",
       notFound: "La propuesta ya no existe o no está disponible.",

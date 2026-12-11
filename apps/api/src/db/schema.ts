@@ -783,14 +783,17 @@ export const accessAuditLog = pgTable(
     action: text("action").notNull(),
     countryCode: char("country_code", { length: 2 }).notNull(),
     ipAddress: text("ip_address"),
+    /** Structured context of the action (M43: openers and reason). An object or null; never amounts or references. */
+    details: jsonb("details"),
     occurredAt: timestamp("occurred_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index("access_audit_log_coproperty_occurred_idx").on(t.copropertyId, t.occurredAt),
     check(
       "access_audit_log_action_check",
-      sql`${t.action} in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open','vendor.bid.unseal_failed')`,
+      sql`${t.action} in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open','vendor.bid.open_refused','vendor.bid.unseal_failed')`,
     ),
+    check("access_audit_log_details_check", sql`${t.details} is null or jsonb_typeof(${t.details}) = 'object'`),
     copropertyIsolation("access_audit_log_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -1207,6 +1210,12 @@ export const vendorBids = pgTable(
     sealedPayloadEnc: text("sealed_payload_enc").notNull(),
     /** Master key version the payload was sealed with (rotation, CISO M3 §2). */
     keyVersion: integer("key_version").notNull(),
+    /**
+     * HMAC-SHA256 (hex, 64 chars) over the canonical JSON of {amount_minor, bid_id, coproperty_id, currency,
+     * document_ref}, keyed by HKDF of the seal master (vendor-bid-commitment.ts). Checked at opening, before and
+     * inside vendor_open_bid (CISO P1a). Not a secret: it reveals nothing without the master key.
+     */
+    bidCommitment: text("bid_commitment").notNull(),
     idempotencyKey: text("idempotency_key").notNull(),
     submittedAt: timestamp("submitted_at", { withTimezone: true }).defaultNow().notNull(),
     countryCode: char("country_code", { length: 2 }).notNull(),
@@ -1219,6 +1228,7 @@ export const vendorBids = pgTable(
     index("vendor_bids_coproperty_invitation_idx").on(t.copropertyId, t.invitationId),
     check("vendor_bids_key_version_check", sql`${t.keyVersion} >= 1`),
     check("vendor_bids_sealed_format_check", sql`${t.sealedPayloadEnc} like 'v1:%'`),
+    check("vendor_bids_commitment_format_check", sql`${t.bidCommitment} ~ '^[0-9a-f]{64}$'`),
     foreignKey({
       columns: [t.invitationId, t.copropertyId],
       foreignColumns: [vendorInvitations.id, vendorInvitations.copropertyId],

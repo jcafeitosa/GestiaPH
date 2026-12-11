@@ -1,6 +1,6 @@
 {
-  "id": "ff3b5d7a-e402-4d35-97ff-ecc6cd84c0d1",
-  "prevId": "53e25ce3-1c91-4e2b-82ed-db1041aaf25f",
+  "id": "0f76225e-d581-4a90-9d5d-c9e1acf08dfa",
+  "prevId": "ff3b5d7a-e402-4d35-97ff-ecc6cd84c0d1",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -42,6 +42,12 @@
         "ip_address": {
           "name": "ip_address",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "details": {
+          "name": "details",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
@@ -108,7 +114,11 @@
       "checkConstraints": {
         "access_audit_log_action_check": {
           "name": "access_audit_log_action_check",
-          "value": "\"access_audit_log\".\"action\" in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open','vendor.bid.unseal_failed')"
+          "value": "\"access_audit_log\".\"action\" in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open','vendor.bid.open_refused','vendor.bid.unseal_failed')"
+        },
+        "access_audit_log_details_check": {
+          "name": "access_audit_log_details_check",
+          "value": "\"access_audit_log\".\"details\" is null or jsonb_typeof(\"access_audit_log\".\"details\") = 'object'"
         }
       },
       "isRLSEnabled": true
@@ -4983,6 +4993,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "bid_commitment": {
+          "name": "bid_commitment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "idempotency_key": {
           "name": "idempotency_key",
           "type": "text",
@@ -5124,6 +5140,10 @@
         "vendor_bids_sealed_format_check": {
           "name": "vendor_bids_sealed_format_check",
           "value": "\"vendor_bids\".\"sealed_payload_enc\" like 'v1:%'"
+        },
+        "vendor_bids_commitment_format_check": {
+          "name": "vendor_bids_commitment_format_check",
+          "value": "\"vendor_bids\".\"bid_commitment\" ~ '^[0-9a-f]{64}$'"
         }
       },
       "isRLSEnabled": true

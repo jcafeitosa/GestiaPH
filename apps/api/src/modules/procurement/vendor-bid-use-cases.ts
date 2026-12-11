@@ -18,12 +18,13 @@ import {
   VENDOR_CURRENCY,
 } from "./vendor-bid-domain.ts";
 import { BidSealError, openBidPayload, sealBidPayload, type BidSealKeyring } from "./vendor-bid-seal.ts";
+import { assertBidCommitment, computeBidCommitment } from "./vendor-bid-commitment.ts";
 import type {
   BidRecord,
   DomainEvent,
   InvitationRecord,
-  RevealedBidPayload,
   SealedBidRow,
+  UnsealedBid,
   VendorAuditEntry,
   VendorBidRepository,
 } from "./vendor-bid-repository.ts";
@@ -69,6 +70,8 @@ export const MESSAGES = {
   invalidOpenerRole: "El rol para abrir debe ser presidente o secretario del consejo.",
   bidUnsealFailed:
     "No se pudo abrir la propuesta: la verificación de integridad falló. La propuesta sigue sellada; avisa al administrador.",
+  bidCommitmentMismatch:
+    "No se pudo abrir la propuesta: los valores no coinciden con el compromiso registrado al enviarla. La propuesta sigue sellada; avisa al administrador.",
   sealUnavailable: "El cifrado de propuestas no está configurado. Avisa al administrador.",
 } as const;
 
@@ -294,11 +297,14 @@ export async function submitBid(repo: VendorBidRepository, input: SubmitBidInput
   }
 
   const bidId = randomUUID();
+  const payload = { amount_minor: input.amountMinor, currency: VENDOR_CURRENCY, document_ref: documentRef };
   // Sealed before the repository is called: the port and the table only ever see the ciphertext (RN-2).
-  const sealed = sealBidPayload(
+  const sealed = sealBidPayload(keyring, { copropertyId: invitation.copropertyId, invitationId: invitation.id, bidId }, payload);
+  // The commitment (P1a) is stored in the same transaction as the sealed payload; the opening checks it before it writes.
+  const bidCommitment = computeBidCommitment(
     keyring,
-    { copropertyId: invitation.copropertyId, invitationId: invitation.id, bidId },
-    { amount_minor: input.amountMinor, currency: VENDOR_CURRENCY, document_ref: documentRef },
+    { copropertyId: invitation.copropertyId, bidId, keyVersion: sealed.keyVersion },
+    payload,
   );
   const audit: VendorAuditEntry = {
     action: "vendor.bid.submit",
@@ -327,6 +333,7 @@ export async function submitBid(repo: VendorBidRepository, input: SubmitBidInput
         invitationId: invitation.id,
         sealedPayloadEnc: sealed.ciphertext,
         keyVersion: sealed.keyVersion,
+        bidCommitment,
         idempotencyKey,
         submittedAt: input.now,
         countryCode: VENDOR_COUNTRY_CODE,
@@ -443,7 +450,7 @@ export type CountersignOpeningInput = {
  * The unseal step the repository runs inside the countersignature transaction. The context is the stored row's own
  * identity, so a ciphertext moved to another bid, invitation or tenant fails authentication (AAD).
  */
-function revealSealedBid(keyring: BidSealKeyring): (sealed: SealedBidRow) => RevealedBidPayload {
+function revealSealedBid(keyring: BidSealKeyring): (sealed: SealedBidRow) => UnsealedBid {
   return (sealed) => {
     try {
       const payload = openBidPayload(
@@ -451,7 +458,19 @@ function revealSealedBid(keyring: BidSealKeyring): (sealed: SealedBidRow) => Rev
         { copropertyId: sealed.copropertyId, invitationId: sealed.invitationId, bidId: sealed.id },
         { ciphertext: sealed.sealedPayloadEnc, keyVersion: sealed.keyVersion },
       );
-      return { amountMinor: payload.amount_minor, currency: payload.currency, documentRef: payload.document_ref };
+      // The recomputed commitment must equal the stored one, before anything is written (CISO P1a). Constant-time compare.
+      const commitment = assertBidCommitment(
+        keyring,
+        { copropertyId: sealed.copropertyId, bidId: sealed.id, keyVersion: sealed.keyVersion },
+        payload,
+        sealed.bidCommitment,
+      );
+      return {
+        amountMinor: payload.amount_minor,
+        currency: payload.currency,
+        documentRef: payload.document_ref,
+        commitment,
+      };
     } catch (err) {
       // The warning carries the reason and the bid id only: never the payload, the ciphertext or the key.
       if (err instanceof BidSealError) {
@@ -513,6 +532,7 @@ export async function countersignBidOpening(
   if (outcome.kind === "before_close") return fail(409, "opening_before_close", MESSAGES.openingBeforeClose);
   if (outcome.kind === "dual_approval_required") return fail(409, "dual_approval_required", MESSAGES.dualApprovalRequired);
   if (outcome.kind === "opener_not_member") return fail(403, "forbidden_role", MESSAGES.forbiddenRole);
+  if (outcome.kind === "commitment_mismatch") return fail(409, "bid_commitment_mismatch", MESSAGES.bidCommitmentMismatch);
   if (outcome.kind === "unseal_failed") return fail(500, "bid_unseal_failed", MESSAGES.bidUnsealFailed);
   return fail(409, "bid_already_opened", MESSAGES.bidAlreadyOpened);
 }

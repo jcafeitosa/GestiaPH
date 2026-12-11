@@ -42,6 +42,7 @@ function openingError(err: unknown): string {
     if (err.code === "opening_before_close") return e.beforeClose;
     if (err.code === "dual_approval_required") return e.dualApproval;
     if (err.code === "bid_already_opened") return e.alreadyOpened;
+    if (err.code === "bid_commitment_mismatch") return e.commitmentMismatch;
     if (err.status === 403) return e.forbidden;
     if (err.status === 404) return e.notFound;
     if (err.status === 422 || err.status === 400) return e.invalidData;
