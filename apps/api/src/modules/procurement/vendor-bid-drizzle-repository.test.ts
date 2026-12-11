@@ -21,6 +21,7 @@ import { DrizzleVendorBidRepository } from "./vendor-bid-drizzle-repository.ts";
 import { hashInvitationToken, OPENING_APPROVAL_TTL_MS, VENDOR_ANONYMOUS_USER, VENDOR_COUNTRY_CODE } from "./vendor-bid-domain.ts";
 import { openBidPayload, sealBidPayload, type BidSealKeyring } from "./vendor-bid-seal.ts";
 import { computeBidCommitment } from "./vendor-bid-commitment.ts";
+import { unsealedBid } from "./vendor-bid-unsealed.ts";
 import { testBidSealKeyring } from "./vendor-bid-seal-fixture.ts";
 import type { DomainEvent, NewBid, NewInvitation, SealedBidRow, VendorAuditAction, VendorAuditEntry } from "./vendor-bid-repository.ts";
 import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
@@ -114,7 +115,7 @@ describe.skipIf(!enabled)("DrizzleVendorBidRepository (Postgres)", () => {
       { copropertyId: row.copropertyId, bidId: row.id, keyVersion: row.keyVersion },
       p,
     );
-    return { amountMinor: p.amount_minor, currency: p.currency, documentRef: p.document_ref, commitment };
+    return unsealedBid(p, commitment);
   }
 
   function newBid(invitationId: string, copropertyId: string, idempotencyKey: string, amountMinor = 450_000_000): NewBid {

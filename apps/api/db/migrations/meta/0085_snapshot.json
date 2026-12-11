@@ -114,7 +114,7 @@
       "checkConstraints": {
         "access_audit_log_action_check": {
           "name": "access_audit_log_action_check",
-          "value": "\"access_audit_log\".\"action\" in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open','vendor.bid.open_refused','vendor.bid.unseal_failed','vendor.bid.open_request_cancelled')"
+          "value": "\"access_audit_log\".\"action\" in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open','vendor.bid.open_refused','vendor.bid.unseal_failed','vendor.bid.open_request_cancelled','vendor.bid.commitment_divergence')"
         },
         "access_audit_log_details_check": {
           "name": "access_audit_log_details_check",
@@ -518,6 +518,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "commitment": {
+          "name": "commitment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
         }
       },
       "indexes": {},
@@ -600,6 +606,10 @@
         }
       },
       "checkConstraints": {
+        "bid_openings_commitment_format_check": {
+          "name": "bid_openings_commitment_format_check",
+          "value": "\"bid_openings\".\"commitment\" ~ '^[0-9a-f]{64}$'"
+        },
         "bid_openings_amount_check": {
           "name": "bid_openings_amount_check",
           "value": "\"bid_openings\".\"amount_minor\" >= 0"

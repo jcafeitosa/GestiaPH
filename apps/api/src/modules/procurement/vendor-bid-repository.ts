@@ -101,11 +101,12 @@ export type SealedBidRow = {
   closesAt: Date;
 };
 
-/** The revealed values of a countersignature, with the commitment that was verified for them. */
-export type UnsealedBid = RevealedBidPayload & {
-  /** The commitment the application recomputed from the unsealed values (P1a). The repository compares it with the stored one. */
-  commitment: string;
-};
+/**
+ * The revealed values of a countersignature, with the commitment that was verified for them. Built only by unsealedBid()
+ * (vendor-bid-unsealed.ts): the type guard of CEO condition 3.
+ */
+import type { UnsealedBid } from "./vendor-bid-unsealed.ts";
+export type { UnsealedBid };
 
 /** An opened bid: the sealed row plus the values revealed into bid_openings at countersignature. */
 export type BidRecord = RevealedBidPayload & {

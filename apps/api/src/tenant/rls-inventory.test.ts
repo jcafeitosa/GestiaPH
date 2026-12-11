@@ -248,6 +248,8 @@ const EXTRA_TENANT_TABLES = ["coproperties"];
 
 // Legitimate raw access. Every entry needs a reason; a stale entry (no longer flagged) fails the test.
 const ALLOWLIST: Record<string, string> = {
+  "modules/procurement/vendor-bid-integrity.ts":
+    "M43 integrity audit (CEO condition 2). Reads bid_openings with vendor_bids.bid_commitment, which gestiaph_app cannot select, so it runs on the owner connection in a transaction that sets the coproperty scope (verifyCoproperty). Run as a CLI or a scheduled job, never from a request handler.",
   "tenant/owner-write.ts":
     "Owner-connection fixture and dev seed helpers (ownerTx, ownerInsertCoproperties, ownerInsertManagementCompanies). Every write sets its own tenant scope first. Imported by tests and db/seed.ts only, never by a request handler.",
   "tenant/invitations.ts":

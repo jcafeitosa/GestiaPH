@@ -10,11 +10,13 @@ CREATE TABLE "bid_openings" (
 	"amount_minor" bigint NOT NULL,
 	"currency" char(3) NOT NULL,
 	"document_ref" text NOT NULL,
+	"commitment" text NOT NULL,
 	CONSTRAINT "bid_openings_bid_unique" UNIQUE("bid_id"),
 	CONSTRAINT "bid_openings_amount_check" CHECK ("bid_openings"."amount_minor" >= 0),
 	CONSTRAINT "bid_openings_currency_check" CHECK ("bid_openings"."currency" ~ '^[A-Z]{3}$'),
 	CONSTRAINT "bid_openings_roles_check" CHECK ("bid_openings"."opened_by_role_a" in ('presidente_consejo', 'secretario_consejo') and "bid_openings"."opened_by_role_b" in ('presidente_consejo', 'secretario_consejo') and "bid_openings"."opened_by_role_a" <> "bid_openings"."opened_by_role_b"),
-	CONSTRAINT "bid_openings_users_check" CHECK ("bid_openings"."opened_by_user_id_a" <> "bid_openings"."opened_by_user_id_b")
+	CONSTRAINT "bid_openings_users_check" CHECK ("bid_openings"."opened_by_user_id_a" <> "bid_openings"."opened_by_user_id_b"),
+	CONSTRAINT "bid_openings_commitment_format_check" CHECK ("bid_openings"."commitment" ~ '^[0-9a-f]{64}$')
 );
 --> statement-breakpoint
 ALTER TABLE "bid_openings" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -174,7 +176,9 @@ GRANT INSERT ON "vendor_bids" TO gestiaph_app;--> statement-breakpoint
 GRANT SELECT ("id", "coproperty_id", "invitation_id", "vendor_account_id", "sealed_payload_enc", "key_version", "idempotency_key", "submitted_at", "country_code") ON "vendor_bids" TO gestiaph_app;--> statement-breakpoint
 -- bid_openings has no INSERT grant for the app role (CEO decision P2, RN-4): the only writer is vendor_open_bid_countersigned (end of
 -- this file), a SECURITY DEFINER function that re-validates the opening and writes its audit row in the same statement.
-GRANT SELECT ON "bid_openings" TO gestiaph_app;--> statement-breakpoint
+-- bid_openings.commitment is withheld from the app role too (RN-4): the integrity audit (vendor-bid-integrity.ts) reads it as
+-- the owner. Column privileges: the countersigner can read the revealed values of an opening, not the stored commitment.
+GRANT SELECT ("id", "coproperty_id", "bid_id", "opened_by_role_a", "opened_by_role_b", "opened_by_user_id_a", "opened_by_user_id_b", "opened_at", "amount_minor", "currency", "document_ref") ON "bid_openings" TO gestiaph_app;--> statement-breakpoint
 -- A pending opening approval (presidente or secretario requests, the other one countersigns) is read and inserted by the
 -- app. It is never updated, so its terms cannot change, and the app never deletes one directly (CISO P2): consumption is
 -- vendor_open_bid_countersigned and the replacement of an expired one is vendor_replace_expired_bid_approval (end of file).
@@ -188,7 +192,7 @@ REVOKE UPDATE, DELETE ON "vendor_bids", "bid_openings" FROM gestiaph_app;--> sta
 ALTER TABLE "access_audit_log" ADD COLUMN "details" jsonb;--> statement-breakpoint
 ALTER TABLE "access_audit_log" ADD CONSTRAINT "access_audit_log_details_check" CHECK ("access_audit_log"."details" IS NULL OR jsonb_typeof("access_audit_log"."details") = 'object');--> statement-breakpoint
 ALTER TABLE "access_audit_log" DROP CONSTRAINT "access_audit_log_action_check";--> statement-breakpoint
-ALTER TABLE "access_audit_log" ADD CONSTRAINT "access_audit_log_action_check" CHECK ("access_audit_log"."action" in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open','vendor.bid.open_refused','vendor.bid.unseal_failed','vendor.bid.open_request_cancelled'));--> statement-breakpoint
+ALTER TABLE "access_audit_log" ADD CONSTRAINT "access_audit_log_action_check" CHECK ("access_audit_log"."action" in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open','vendor.bid.open_refused','vendor.bid.unseal_failed','vendor.bid.open_request_cancelled','vendor.bid.commitment_divergence'));--> statement-breakpoint
 -- Public quotas (security/public-rate-limit.ts) share rate_limit with Better Auth. UNIQUE(key) makes the counter upsert
 -- race-safe. Duplicates left by the old non-unique index are removed first, keeping the newest counter per key.
 DELETE FROM "rate_limit" AS a USING "rate_limit" AS b WHERE a."key" = b."key" AND (a."last_request" < b."last_request" OR (a."last_request" = b."last_request" AND a."id" < b."id"));--> statement-breakpoint
@@ -341,12 +345,14 @@ BEGIN
   END IF;
 
   -- The insert comes before the delete: the bid_openings trigger reads the bid while the approval still exists.
+  -- commitment stores p_commitment, the value just compared with the stored one (so it equals bid_commitment here). The
+  -- integrity audit recomputes it with the app's key over these stored values (vendor-bid-integrity.ts).
   INSERT INTO bid_openings (
     coproperty_id, bid_id, opened_by_role_a, opened_by_role_b, opened_by_user_id_a, opened_by_user_id_b,
-    opened_at, amount_minor, currency, document_ref
+    opened_at, amount_minor, currency, document_ref, commitment
   ) VALUES (
     p_coproperty_id, p_bid_id, v_approval.opener_role, p_countersigner_role, v_approval.opener_user_id, p_countersigner_user,
-    now(), p_amount_minor, p_currency, p_document_ref
+    now(), p_amount_minor, p_currency, p_document_ref, p_commitment
   )
   RETURNING id INTO v_opening_id;
 

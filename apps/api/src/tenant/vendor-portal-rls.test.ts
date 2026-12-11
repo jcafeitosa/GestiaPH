@@ -240,6 +240,8 @@ describe.skipIf(!enabled)("M43 vendor portal RLS (Postgres)", () => {
         amountMinor: values.amountMinor,
         currency: "COP",
         documentRef: "FIXTURE",
+        // Format-valid only: these fixtures test the constraints and the trigger, not the commitment (vendor-open-bid-function).
+        commitment: "a".repeat(64),
         bidId,
         openedByRoleA: values.openedByRoleA ?? "presidente_consejo",
         openedByRoleB: values.openedByRoleB ?? "secretario_consejo",

@@ -791,7 +791,7 @@ export const accessAuditLog = pgTable(
     index("access_audit_log_coproperty_occurred_idx").on(t.copropertyId, t.occurredAt),
     check(
       "access_audit_log_action_check",
-      sql`${t.action} in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open','vendor.bid.open_refused','vendor.bid.unseal_failed','vendor.bid.open_request_cancelled')`,
+      sql`${t.action} in ('coproperty.switch','invitation.create','invitation.accept','vendor.invitation.create','vendor.bid.submit','vendor.bid.open_request','vendor.bid.open','vendor.bid.open_refused','vendor.bid.unseal_failed','vendor.bid.open_request_cancelled','vendor.bid.commitment_divergence')`,
     ),
     check("access_audit_log_details_check", sql`${t.details} is null or jsonb_typeof(${t.details}) = 'object'`),
     copropertyIsolation("access_audit_log_tenant_isolation", t.copropertyId),
@@ -1271,9 +1271,16 @@ export const bidOpenings = pgTable(
     amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
     currency: char("currency", { length: 3 }).notNull(),
     documentRef: text("document_ref").notNull(),
+    /**
+     * The commitment verified by vendor_open_bid_countersigned (= vendor_bids.bid_commitment), stored with the opening (CEO
+     * condition 1). The integrity audit recomputes it with the app's key over the values above (vendor-bid-integrity.ts).
+     * gestiaph_app has no SELECT on this column: only the owner reads it.
+     */
+    commitment: text("commitment").notNull(),
   },
   (t) => [
     unique("bid_openings_bid_unique").on(t.bidId),
+    check("bid_openings_commitment_format_check", sql`${t.commitment} ~ '^[0-9a-f]{64}$'`),
     check("bid_openings_amount_check", sql`${t.amountMinor} >= 0`),
     check("bid_openings_currency_check", sql`${t.currency} ~ '^[A-Z]{3}$'`),
     check(

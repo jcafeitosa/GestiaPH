@@ -13,7 +13,9 @@ export type AccessAuditAction =
   | "vendor.bid.open"
   | "vendor.bid.open_refused"
   | "vendor.bid.unseal_failed"
-  | "vendor.bid.open_request_cancelled";
+  | "vendor.bid.open_request_cancelled"
+  // Written by the owner-side integrity audit (vendor-bid-integrity.ts) when a stored opening no longer matches its commitment.
+  | "vendor.bid.commitment_divergence";
 
 /**
  * Appends one row to access_audit_log. Call inside the tenant transaction of the coproperty the action touches,

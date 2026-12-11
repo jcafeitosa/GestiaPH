@@ -241,6 +241,7 @@ describe.skipIf(!enabled)("vendor_open_bid_countersigned (Postgres, migration 00
         amountMinor: 1,
         currency: "COP",
         documentRef: "DIRECT",
+        commitment: "a".repeat(64),
       }),
     ).then(
       () => "inserted",
@@ -311,6 +312,32 @@ describe.skipIf(!enabled)("vendor_open_bid_countersigned (Postgres, migration 00
     const audit = await auditRowsFor(sec);
     expect(audit).toHaveLength(1);
     expect(audit[0]!.user_id).toBe(sec);
+  });
+
+  test("CEO condition 1: the happy path stores the validated commitment in bid_openings.commitment, equal to the sealed bid's", async () => {
+    const bidId = await fixtureBid({ closed: true, approval: "fresh" });
+    await callCountersign(sec, bidId);
+    const [row] = await ownerTx(coC, (tx) =>
+      tx
+        .select({ commitment: bidOpenings.commitment, bidCommitment: vendorBids.bidCommitment })
+        .from(bidOpenings)
+        .innerJoin(vendorBids, eq(vendorBids.id, bidOpenings.bidId))
+        .where(eq(bidOpenings.bidId, bidId)),
+    );
+    expect(row!.commitment).toMatch(/^[0-9a-f]{64}$/);
+    expect(row!.commitment).toBe(row!.bidCommitment);
+  });
+
+  test("CEO condition 1: the app role holds no column privilege on bid_openings.commitment, even after the opening (RN-4)", async () => {
+    const bidId = await fixtureBid({ closed: true, approval: "fresh" });
+    await callCountersign(sec, bidId);
+    const error = await withTenantContext({ userId: sec, copropertyId: coC, managementCompanyId: mcId }, (tx) =>
+      tx.execute(sql`select commitment from bid_openings where bid_id = ${bidId}::uuid`),
+    ).then(
+      () => "readable",
+      (err) => String(err instanceof Error ? err.message : err) + " " + String((err as { cause?: { message?: string } }).cause?.message ?? ""),
+    );
+    expect(error).toMatch(/permission denied/i);
   });
 
   test("T-38: a lone consejo member with his own user as opener and countersigner is refused: dual_approval_required", async () => {

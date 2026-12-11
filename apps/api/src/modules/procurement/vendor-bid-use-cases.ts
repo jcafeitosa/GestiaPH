@@ -19,6 +19,7 @@ import {
 } from "./vendor-bid-domain.ts";
 import { BidSealError, openBidPayload, sealBidPayload, type BidSealKeyring } from "./vendor-bid-seal.ts";
 import { computeBidCommitment } from "./vendor-bid-commitment.ts";
+import { unsealedBid } from "./vendor-bid-unsealed.ts";
 import type {
   BidRecord,
   DomainEvent,
@@ -465,12 +466,8 @@ function revealSealedBid(keyring: BidSealKeyring): (sealed: SealedBidRow) => Uns
         { copropertyId: sealed.copropertyId, bidId: sealed.id, keyVersion: sealed.keyVersion },
         payload,
       );
-      return {
-        amountMinor: payload.amount_minor,
-        currency: payload.currency,
-        documentRef: payload.document_ref,
-        commitment,
-      };
+      // The only UnsealedBid constructor (CEO condition 3): the values are the ones the seal opened, never the request's.
+      return unsealedBid(payload, commitment);
     } catch (err) {
       // The warning carries the reason and the bid id only: never the payload, the ciphertext or the key.
       if (err instanceof BidSealError) {
