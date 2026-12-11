@@ -91,6 +91,38 @@ export interface LaunchOptions {
   readonly headless: boolean;
   readonly executablePath?: string;
   readonly args: readonly string[];
+  readonly proxy?: { readonly server: string };
+}
+
+/** Validated egress proxy: `server` is passed to Chromium, `host` is used to check the connected address. */
+export interface ProxySettings {
+  readonly server: string;
+  readonly host: string;
+}
+
+/**
+ * Parses the egress proxy URL, such as `http://browser-egress:3128`. Only
+ * http(s) with an explicit port and no credentials, path, query or fragment is
+ * accepted. Anything else throws. Unset or blank input yields no proxy.
+ */
+export function parseProxyServer(raw: string | undefined): ProxySettings | undefined {
+  if (raw === undefined || raw.trim() === "") return undefined;
+  let url: URL;
+  try {
+    url = new URL(raw.trim());
+  } catch {
+    throw new Error("BROWSER_PROXY_SERVER is not a valid URL");
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new Error("BROWSER_PROXY_SERVER must use http or https");
+  }
+  if (url.username !== "" || url.password !== "") throw new Error("BROWSER_PROXY_SERVER must not carry credentials");
+  if (url.hostname === "") throw new Error("BROWSER_PROXY_SERVER must have a host");
+  if (url.port === "") throw new Error("BROWSER_PROXY_SERVER must have an explicit port");
+  if (url.pathname !== "/" || url.search !== "" || url.hash !== "") {
+    throw new Error("BROWSER_PROXY_SERVER must not have a path, query or fragment");
+  }
+  return { server: `${url.protocol}//${url.host}`, host: normalizeHost(url.hostname) };
 }
 
 export type BrowserLauncher = (options: LaunchOptions) => Promise<DriverBrowser>;
@@ -136,6 +168,11 @@ export interface PlaywrightBrowserOptions {
    * Refused when `env` marks a production deployment.
    */
   readonly noSandbox?: boolean;
+  /**
+   * Egress proxy URL (`BROWSER_PROXY_SERVER`). Unset means no proxy. Invalid values
+   * make the constructor throw.
+   */
+  readonly proxyServer?: string;
   /** Environment used for the production guard. Defaults to `process.env`. */
   readonly env?: Readonly<Record<string, string | undefined>>;
   /** DNS resolver used to validate host addresses. Defaults to the system resolver. */
@@ -156,6 +193,7 @@ export function browserPortOptionsFromEnv(env: Readonly<Record<string, string | 
   return {
     policy: { allowedHosts: parseAllowedHosts(env.BROWSER_ALLOWED_HOSTS) },
     noSandbox: flag === "1" || flag === "true",
+    proxyServer: env.BROWSER_PROXY_SERVER,
   };
 }
 
@@ -189,6 +227,7 @@ export class PlaywrightBrowserPort implements BrowserPort {
   private readonly limits: BrowserLimits;
   private readonly policy: UrlPolicy;
   private readonly resolver: HostResolver;
+  private readonly proxy: ProxySettings | undefined;
   private pendingTabs = 0;
   private nextId = 1;
   private closed = false;
@@ -198,6 +237,7 @@ export class PlaywrightBrowserPort implements BrowserPort {
     this.limits = { ...DEFAULT_BROWSER_LIMITS, ...options.limits };
     this.policy = options.policy ?? {};
     this.resolver = options.hostResolver ?? systemHostResolver;
+    this.proxy = parseProxyServer(options.proxyServer);
     if (options.noSandbox && isProductionEnvironment(options.env ?? process.env)) {
       throw new Error("BROWSER_NO_SANDBOX is refused when NODE_ENV or APP_ENV is production");
     }
@@ -332,7 +372,7 @@ export class PlaywrightBrowserPort implements BrowserPort {
   private async assertResolvable(url: string): Promise<void> {
     const host = normalizeHost(new URL(url).hostname);
     if (host.includes(":") || /^[0-9.]+$/.test(host)) return;
-    const addresses = await this.resolver(host);
+    const addresses = await this.resolveAddresses(host);
     if (addresses.length === 0) throw new DisallowedAddressError(host, "no address");
     for (const address of addresses) {
       if (isNonPublicHost(address)) throw new DisallowedAddressError(host, `non-public address ${address}`);
@@ -344,9 +384,24 @@ export class PlaywrightBrowserPort implements BrowserPort {
     if (response === null) return; // no network response, e.g. same-document navigation
     const server = await response.serverAddr();
     if (server === null) throw new DisallowedAddressError("(unknown)", "connected address not reported");
+    if (this.proxy) {
+      // With an egress proxy, Chromium connects to the proxy, not the target. The
+      // check then requires the proxy's own address; the target host was checked by DNS.
+      const proxyAddresses = await this.resolveAddresses(this.proxy.host);
+      if (!proxyAddresses.includes(server.ipAddress)) {
+        throw new DisallowedAddressError("(proxy)", `connection not made through the proxy: ${server.ipAddress}`);
+      }
+      return;
+    }
     if (isNonPublicHost(server.ipAddress)) {
       throw new DisallowedAddressError("(connected)", `non-public address ${server.ipAddress}`);
     }
+  }
+
+  /** Addresses of a host; IP literals are returned as they are. */
+  private async resolveAddresses(host: string): Promise<readonly string[]> {
+    if (host.includes(":") || /^[0-9.]+$/.test(host)) return [host];
+    return this.resolver(host);
   }
 
   /**
@@ -410,15 +465,16 @@ export class PlaywrightBrowserPort implements BrowserPort {
     const fileExists = this.options.fileExists ?? existsSync;
     const args = this.options.noSandbox ? ["--no-sandbox"] : [];
     const headless = this.options.headless ?? true;
+    const proxy = this.proxy ? { proxy: { server: this.proxy.server } } : {};
 
-    if (this.options.executablePath === null) return launcher({ headless, args });
+    if (this.options.executablePath === null) return launcher({ headless, args, ...proxy });
     if (this.options.executablePath !== undefined) {
-      return launcher({ headless, args, executablePath: this.options.executablePath });
+      return launcher({ headless, args, executablePath: this.options.executablePath, ...proxy });
     }
     if (fileExists(PREINSTALLED_CHROMIUM_PATH)) {
-      return launcher({ headless, args, executablePath: PREINSTALLED_CHROMIUM_PATH });
+      return launcher({ headless, args, executablePath: PREINSTALLED_CHROMIUM_PATH, ...proxy });
     }
-    return launcher({ headless, args });
+    return launcher({ headless, args, ...proxy });
   }
 
   private requireTab(tabId: TabId): TabRecord {

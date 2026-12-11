@@ -757,3 +757,72 @@ describe("PlaywrightBrowserPort: Playwright pseudo-classes and quoted selectors"
     },
   );
 });
+
+describe("PlaywrightBrowserPort: egress proxy", () => {
+  const PROXY_IP = "10.20.0.5";
+  /** Target hosts resolve publicly; the proxy host resolves to its internal address. */
+  const proxyResolver: HostResolver = async (host) => (host === "browser-egress" ? [PROXY_IP] : [PUBLIC_ADDRESS]);
+
+  test("a set proxy is passed to the launcher", async () => {
+    const driver = new FakeDriver();
+    const port = makePort(driver, { proxyServer: "http://browser-egress:3128" });
+    await port.openTab();
+
+    expect(driver.launches[0].proxy).toEqual({ server: "http://browser-egress:3128" });
+  });
+
+  test("an unset proxy is not passed to the launcher", async () => {
+    const driver = new FakeDriver();
+    const port = makePort(driver);
+    await port.openTab();
+
+    expect("proxy" in driver.launches[0]).toBe(false);
+  });
+
+  test("proxy settings are read from BROWSER_PROXY_SERVER", () => {
+    const options = browserPortOptionsFromEnv({ BROWSER_PROXY_SERVER: "http://browser-egress:3128" });
+    expect(options.proxyServer).toBe("http://browser-egress:3128");
+  });
+
+  test.each([
+    "http://user:pw@browser-egress:3128",
+    "http://user@browser-egress:3128",
+    "socks5://browser-egress:1080",
+    "file:///etc/passwd",
+    "ftp://browser-egress:21",
+    "http://browser-egress",
+    "http://browser-egress:3128/path",
+    "http://browser-egress:3128?x=1",
+    "not a url",
+  ])("refuses the proxy %s", (proxyServer) => {
+    const driver = new FakeDriver();
+    expect(() => makePort(driver, { proxyServer })).toThrow("BROWSER_PROXY_SERVER");
+    expect(driver.launches).toHaveLength(0);
+  });
+
+  test("with a proxy, the connected address must be the proxy's own address", async () => {
+    const driver = new FakeDriver();
+    driver.network.connectedAddress.set("example.com", PROXY_IP);
+    const port = makePort(driver, { proxyServer: "http://browser-egress:3128", hostResolver: proxyResolver });
+
+    const tabId = await port.openTab("https://example.com/");
+    expect((await port.readPage(tabId)).url).toBe("https://example.com/");
+  });
+
+  test("with a proxy, a connection that bypasses it is refused", async () => {
+    const driver = new FakeDriver();
+    driver.network.connectedAddress.set("example.com", "203.0.113.50");
+    const port = makePort(driver, { proxyServer: "http://browser-egress:3128", hostResolver: proxyResolver });
+
+    await expect(port.openTab("https://example.com/")).rejects.toThrow("not made through the proxy");
+    expect(driver.contexts[0].closed).toBe(true);
+  });
+
+  test("with a proxy, the in-process target checks still apply", async () => {
+    const driver = new FakeDriver();
+    const port = makePort(driver, { proxyServer: "http://browser-egress:3128", hostResolver: proxyResolver });
+
+    await expect(port.openTab("http://127.0.0.1/")).rejects.toBeInstanceOf(DisallowedUrlError);
+    await expect(port.openTab("https://evil.net/")).rejects.toBeInstanceOf(DisallowedUrlError);
+  });
+});
