@@ -465,6 +465,13 @@
       "breakpoints": true
     },
     {
+      "idx": 99,
+      "version": "7",
+      "when": 1798003700000,
+      "tag": "0099_walkie_channel_member",
+      "breakpoints": true
+    },
+    {
       "idx": 100,
       "version": "7",
       "when": 1798003800000,
