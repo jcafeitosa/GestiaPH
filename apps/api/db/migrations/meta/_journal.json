@@ -358,6 +358,13 @@
       "when": 1798002100000,
       "tag": "0083_m69_intranet_post",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1798002200000,
+      "tag": "0084_coproperty_management_link_birth",
+      "breakpoints": true
     }
   ]
 }
