@@ -43,49 +43,49 @@ function sqlTextsOf(file: string): { text: string; line: number }[] {
   const readQuoted = (quote: string): string => {
     let buf = "";
     i++;
-    while (i < src.length && src[i] !== quote) {
-      if (src[i] === "\\") {
-        buf += src[i] + src[i + 1];
+    while (i < src.length && src.charAt(i) !== quote) {
+      if (src.charAt(i) === "\\") {
+        buf += src.charAt(i) + src.charAt(i + 1);
         i += 2;
         continue;
       }
-      if (src[i] === "\n") line++;
+      if (src.charAt(i) === "\n") line++;
       buf += src[i++];
     }
     i++;
     return buf;
   };
   while (i < src.length) {
-    const top = stack[stack.length - 1];
-    const c = src[i];
+    const top = stack[stack.length - 1]!;
+    const c = src.charAt(i);
     if (top.kind === "tpl") {
-      const start = i;
+
       const startLine = lineAt(i);
       let buf = "";
-      while (i < src.length && src[i] !== "`" && !(src[i] === "$" && src[i + 1] === "{")) {
-        if (src[i] === "\\") {
-          buf += src[i] + src[i + 1];
+      while (i < src.length && src.charAt(i) !== "`" && !(src.charAt(i) === "$" && src.charAt(i + 1) === "{")) {
+        if (src.charAt(i) === "\\") {
+          buf += src.charAt(i) + src.charAt(i + 1);
           i += 2;
           continue;
         }
         buf += src[i++];
       }
       out.push({ text: buf, line: startLine });
-      void start;
-      if (src[i] === "`") {
+
+      if (src.charAt(i) === "`") {
         stack.pop();
         i++;
-      } else if (src[i] === "$") {
+      } else if (src.charAt(i) === "$") {
         stack.push({ kind: "code", depth: 0 });
         i += 2;
       }
       continue;
     }
-    if (c === "/" && src[i + 1] === "/") {
-      while (i < src.length && src[i] !== "\n") i++;
+    if (c === "/" && src.charAt(i + 1) === "/") {
+      while (i < src.length && src.charAt(i) !== "\n") i++;
       continue;
     }
-    if (c === "/" && src[i + 1] === "*") {
+    if (c === "/" && src.charAt(i + 1) === "*") {
       const endIdx = src.indexOf("*/", i + 2);
       const stop = endIdx === -1 ? src.length : endIdx + 2;
       line += src.slice(i, stop).split("\n").length - 1;
