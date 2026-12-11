@@ -627,12 +627,24 @@ export const copropertyManagements = pgTable(
       to: "public",
       using: sql`${t.copropertyId} = ${currentCoproperty} or ${t.managementCompanyId} = ${currentManagementCompany}`,
     }),
-    pgPolicy("coproperty_management_company_write", {
+    pgPolicy("coproperty_management_company_insert", {
       as: "permissive",
-      for: "all",
+      for: "insert",
       to: "public",
-      using: sql`${t.managementCompanyId} = ${currentManagementCompany}`,
-      withCheck: sql`${t.managementCompanyId} = ${currentManagementCompany}`,
+      withCheck: sql`${t.managementCompanyId} = ${currentManagementCompany} and ${t.copropertyId} = ${currentCoproperty}`,
+    }),
+    pgPolicy("coproperty_management_company_update", {
+      as: "permissive",
+      for: "update",
+      to: "public",
+      using: sql`${t.managementCompanyId} = ${currentManagementCompany} and ${t.copropertyId} = ${currentCoproperty}`,
+      withCheck: sql`${t.managementCompanyId} = ${currentManagementCompany} and ${t.copropertyId} = ${currentCoproperty}`,
+    }),
+    pgPolicy("coproperty_management_company_delete", {
+      as: "permissive",
+      for: "delete",
+      to: "public",
+      using: sql`${t.managementCompanyId} = ${currentManagementCompany} and ${t.copropertyId} = ${currentCoproperty}`,
     }),
   ],
 ).enableRLS();

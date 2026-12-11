@@ -9,4 +9,5 @@ export const PROBED_TABLES: readonly string[] = [
   "coefficient_value",
   "approval_vote",
   "access_audit_log",
+  "wifi_nas_device",
 ];

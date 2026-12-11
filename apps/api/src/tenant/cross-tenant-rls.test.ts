@@ -27,6 +27,7 @@ import {
   pushSubscriptions,
   units,
   user,
+  wifiNasDevice,
 } from "../db/schema.ts";
 import { DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA } from "./dev-store.ts";
 import {
@@ -255,6 +256,28 @@ const PROBES: Probe[] = [
     mutate: sql`ip_address = '0.0.0.0'`,
     // No cleanup: the table is append-only, so its rows stay in the test database.
   },
+  {
+    table: "wifi_nas_device",
+    parents: async () => {},
+    seedManagementCompany: () => DEV_MC,
+    insert: async (tx, co) => {
+      const id = randomUUID();
+      await tx.insert(wifiNasDevice).values({
+        id,
+        copropertyId: co,
+        nasIdentifier: `cross-${id.slice(0, 12)}`,
+        model: "mikrotik",
+        apiKeyHash: `hash-${id}`,
+        radiusSecretEnc: `enc-${id}`,
+      });
+      return sql`id = ${id}::uuid`;
+    },
+    mutate: sql`status = 'disabled'`,
+    cleanup: async (tx, co, scope) => {
+      const predicate = scope.seeded.get(`wifi_nas_device|${co}`);
+      if (predicate) await tx.execute(sql`delete from wifi_nas_device where ${predicate}`);
+    },
+  },
 ];
 
 /**
@@ -274,6 +297,7 @@ const SEEDED_TABLES = [
   "approval_vote",
   "approval",
   "access_audit_log",
+  "wifi_nas_device",
 ];
 
 /**
@@ -467,6 +491,7 @@ describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves te
       "coefficient_value",
       "approval_vote",
       "access_audit_log",
+      "wifi_nas_device",
     ],
   });
 });
