@@ -35,7 +35,9 @@ Diagnóstico honesto: a opção B não é só um `REVOKE`. Como o middleware pre
 
 ## Consequências
 
-- Adotar a opção A agora (já é o desenho atual; o ADR fixa a regra e cria teste de regressão: nenhum `set_config` de chave `app.*` fora do middleware, checado por grep no CI).
+- Adotar a opção A agora (já é o desenho atual). O ADR fixa a regra e exige dois testes de regressão, na CI da API:
+  1. **Estático (AST, não grep).** Nenhum `set_config`, `SET` ou `SET LOCAL` sobre chave `app.*` fora da lista de arquivos do middleware de tenant. O teste também olha SQL em template literal e concatenação, porque grep não pega isso. Acrescentar um arquivo à lista exige revisão do CTO e troca explícita do teste.
+  2. **Comportamental (Postgres real, role `gestiaph_app`).** (a) Sem GUC, consultas a tabelas de tenant devolvem zero linhas e INSERT falha (fail closed). (b) Um `set_config(..., true)` some ao fim da transação e não vaza para a próxima requisição do pool. (c) Um `SET` de sessão não altera o escopo de uma transação já aberta; o app não emite `SET` de sessão sobre essas chaves (coberto pelo teste 1).
 - A opção B vai para o backlog como implementação, com o desenho da função dona. Não é bloqueio do merge da fila.
 - A opção C vai para o backlog de segurança, depois de B.
 - Cada nova policy usa só esses três GUC; nenhuma policy nova lê identidade de outra fonte.
