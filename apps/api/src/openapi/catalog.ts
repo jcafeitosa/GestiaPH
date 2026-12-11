@@ -59,6 +59,12 @@ import {
   radiusAuthorizeResponseSchema,
 } from "@gestiaph/contracts/wifi-nas";
 import {
+  applyTemplateBodySchema,
+  createSpaceNodeBodySchema,
+  spaceNodeCreatedSchema,
+  spaceNodesListSchema,
+} from "../modules/spatial/schemas.ts";
+import {
   pqrsCreateBodySchema,
   pqrsDetailSchema,
   pqrsStatusBodySchema,
@@ -353,6 +359,21 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     response: recordingStartSchema,
     successStatus: 202,
   },
+  "GET /v1/push/vapid-public-key": {
+    access: "tenant",
+    tag: "push",
+    summary: "Get the VAPID public key for Web Push subscriptions",
+  },
+  "POST /v1/push/subscriptions": {
+    access: "tenant",
+    tag: "push",
+    summary: "Register the caller's Web Push subscription",
+  },
+  "DELETE /v1/push/subscriptions": {
+    access: "tenant",
+    tag: "push",
+    summary: "Remove the caller's Web Push subscription",
+  },
   "POST /v1/livekit/webhook": {
     access: "secret",
     tag: "calls",
@@ -448,6 +469,39 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
       Role.SECRETARIO_CONSEJO,
       Role.STAFF,
     ],
+  },
+  // Directorio: copropiedad spatial tree (M67)
+  "GET /v1/space-nodes": {
+    access: "tenant",
+    tag: "directorio",
+    summary: "List the copropiedad spatial tree",
+    roles: [
+      Role.ADMIN_PH,
+      Role.DIRECTOR,
+      Role.PRESIDENTE_CONSEJO,
+      Role.CONSEJERO,
+      Role.TESORERO_CONSEJO,
+      Role.SECRETARIO_CONSEJO,
+    ],
+    response: spaceNodesListSchema,
+  },
+  "POST /v1/space-nodes": {
+    access: "tenant",
+    tag: "directorio",
+    summary: "Create a spatial tree node",
+    roles: [Role.ADMIN_PH],
+    body: createSpaceNodeBodySchema,
+    response: spaceNodeCreatedSchema,
+    successStatus: 201,
+  },
+  "POST /v1/space-nodes/template": {
+    access: "tenant",
+    tag: "directorio",
+    summary: "Create the spatial tree from a typology template",
+    roles: [Role.ADMIN_PH],
+    body: applyTemplateBodySchema,
+    response: spaceNodesListSchema,
+    successStatus: 201,
   },
   "POST /v1/units": {
     access: "tenant",
