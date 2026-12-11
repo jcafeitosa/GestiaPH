@@ -444,6 +444,15 @@ describe.skipIf(!DB_TESTS)("M42 agent OS: tenant isolation and append-only (Post
     );
   });
 
+  test("the global kill function (SECURITY INVOKER) is refused to a tenant role: EXECUTE is gestiaph_platform only", async () => {
+    // The function runs with the caller's rights. A tenant (gestiaph_app) has no EXECUTE, so no tenant can widen its
+    // reach through it; the platform role sees only the platform policies (active runs, pending approvals).
+    await expectRejects(
+      withTenantContext(ctxA, (tx) => tx.execute(sql`select * from ai_kill_active_runs_global()`)),
+      /permission denied/,
+    );
+  });
+
   test("only one active mandate per agent and coproperty; a suspended one may coexist", async () => {
     const agentId = randomUUID();
     await withTenantContext(ctxA, (tx) => tx.insert(agentMandates).values(newMandate(DEV_COPROPERTY_A, { agentId })));
