@@ -101,6 +101,9 @@ export function validateDecisionSupportInput(
     if (codePoints(key) > MAX_FEATURE_STRING_LENGTH || !isMinimized(key)) return { ok: false, error: "features_not_minimized" };
     if (typeof value === "number") {
       if (!Number.isFinite(value)) return { ok: false, error: "invalid_features" };
+      // A number can carry a document or phone number too: reject long digit runs and anything the minimizer flags.
+      const digits = String(value);
+      if (!isMinimized(digits) || /\d{6,}/.test(digits)) return { ok: false, error: "features_not_minimized" };
     } else if (typeof value === "string") {
       if (codePoints(value) > MAX_FEATURE_STRING_LENGTH || !isMinimized(value)) return { ok: false, error: "features_not_minimized" };
     } else {

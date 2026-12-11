@@ -59,6 +59,17 @@ export type AiRunResult = {
 export type AiRunError = "ai_disabled" | "budget_exhausted" | "ai_provider_unavailable";
 export type AiRunOutcome = { ok: true; value: AiRunResult } | { ok: false; error: AiRunError };
 
+/** Bounds the provider call: the budget row lock is held until the run is recorded, so a slow provider must not hold it. */
+const AI_ASK_TIMEOUT_MS = 30_000;
+
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("ai_timeout")), ms);
+  });
+  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
+}
+
 function sha256Hex(text: string): string {
   return createHash("sha256").update(text).digest("hex");
 }
@@ -94,7 +105,7 @@ export function runAi(ctx: TenantContext, input: AskInput, provider: LlmProvider
     // only, and PR 1 wires no real provider: production answers 503 aiNotConfigured before this line is reached.
     let response: LlmResponse;
     try {
-      response = await provider.complete(request);
+      response = await withTimeout(provider.complete(request), AI_ASK_TIMEOUT_MS);
     } catch (error) {
       // Log the provider key and the error class only: an upstream message may echo the prompt.
       console.error("[ai] provider call failed", provider.key, error instanceof Error ? error.name : "unknown");
@@ -168,14 +179,14 @@ export function aiUsage(ctx: TenantContext, now: Date): Promise<AiUsageView> {
 // ---------------------------------------------------------------------------------------------------------------------
 
 export type DecisionUnavailableReason =
-  | "gateClosed"
-  | "noProvider"
+  | "gate_closed"
+  | "no_provider"
   | "ai_disabled"
   | "budget_exhausted"
   | "timeout"
   | "invalid_output"
-  | "providerUnavailable"
-  | "serviceError"
+  | "provider_unavailable"
+  | "service_error"
   | DecisionInputError;
 
 export type DecisionSupportResult =
@@ -208,9 +219,9 @@ async function completeWithin(provider: LlmProvider, request: LlmRequest, timeou
  */
 export async function runDecisionSupport(ctx: TenantContext, request: DecisionSupportRequest): Promise<DecisionSupportResult> {
   try {
-    if (!env.AI_DECISION_SUPPORT_ENABLED) return { status: "ai_unavailable", reason: "gateClosed" };
+    if (!env.AI_DECISION_SUPPORT_ENABLED) return { status: "ai_unavailable", reason: "gate_closed" };
     const provider = resolveLlmProvider();
-    if (!provider) return { status: "ai_unavailable", reason: "noProvider" };
+    if (!provider) return { status: "ai_unavailable", reason: "no_provider" };
     const parsed = validateDecisionSupportInput(request);
     if (!parsed.ok) return { status: "ai_unavailable", reason: parsed.error };
     const input = parsed.value;
@@ -255,7 +266,7 @@ export async function runDecisionSupport(ctx: TenantContext, request: DecisionSu
         // Log the class only: an upstream message may echo the payload.
         console.error("[ai] decision support provider call failed", provider.key, completion.name);
         await record("failed", 0, 0);
-        return { status: "ai_unavailable", reason: "providerUnavailable" };
+        return { status: "ai_unavailable", reason: "provider_unavailable" };
       }
 
       const { promptTokens, completionTokens } = completion.response.usage;
@@ -270,6 +281,6 @@ export async function runDecisionSupport(ctx: TenantContext, request: DecisionSu
     });
   } catch (error) {
     console.error("[ai] decision support failed", error instanceof Error ? error.name : "unknown");
-    return { status: "ai_unavailable", reason: "serviceError" };
+    return { status: "ai_unavailable", reason: "service_error" };
   }
 }

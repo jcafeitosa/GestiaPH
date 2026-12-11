@@ -47,24 +47,24 @@ describe("decision support: gate and registry (no database)", () => {
     configureLlmProvider(null);
   });
 
-  test("gate closed (default): gateClosed, the provider is never called", async () => {
+  test("gate closed (default): gate_closed, the provider is never called", async () => {
     gateOff();
     const fake = inject([{ text: VALID_REPLY }]);
     const ctx: TenantContext = { userId: "u", managementCompanyId: crypto.randomUUID(), copropertyId: crypto.randomUUID(), roles: [Role.ADMIN_PH] };
     expect(await runDecisionSupport(ctx, { subjectId: SUBJECT, features: FEATURES })).toEqual({
       status: "ai_unavailable",
-      reason: "gateClosed",
+      reason: "gate_closed",
     });
     expect(fake.requests).toHaveLength(0);
   });
 
-  test("gate open but no provider configured: noProvider, nothing is called", async () => {
+  test("gate open but no provider configured: no_provider, nothing is called", async () => {
     gateOn();
     configureLlmProvider(null);
     const ctx: TenantContext = { userId: "u", managementCompanyId: crypto.randomUUID(), copropertyId: crypto.randomUUID(), roles: [Role.ADMIN_PH] };
     expect(await runDecisionSupport(ctx, { subjectId: SUBJECT, features: FEATURES })).toEqual({
       status: "ai_unavailable",
-      reason: "noProvider",
+      reason: "no_provider",
     });
   });
 
@@ -232,18 +232,18 @@ describe.skipIf(!enabledDb)("decision support (Postgres): budget, ledger, timeou
     expect(await rowsOf(ctx)).toEqual([expect.objectContaining({ purpose: FRAUD_RISK_PURPOSE, status: "failed" })]);
   });
 
-  test("a provider error is providerUnavailable and recorded as a failed run with zero tokens", async () => {
+  test("a provider error is provider_unavailable and recorded as a failed run with zero tokens", async () => {
     const ctx = await tenant(0, 1_000_000);
     gateOn();
     inject([{ error: "upstream 500" }]);
     expect(await runDecisionSupport(ctx, { subjectId: SUBJECT, features: FEATURES })).toEqual({
       status: "ai_unavailable",
-      reason: "providerUnavailable",
+      reason: "provider_unavailable",
     });
     expect(await rowsOf(ctx)).toEqual([expect.objectContaining({ purpose: FRAUD_RISK_PURPOSE, status: "failed", promptTokens: 0, completionTokens: 0 })]);
   });
 
-  test("a provider that throws synchronously is also contained as providerUnavailable", async () => {
+  test("a provider that throws synchronously is also contained as provider_unavailable", async () => {
     const ctx = await tenant(0, 1_000_000);
     gateOn();
     const throwing: LlmProvider = {
@@ -255,7 +255,7 @@ describe.skipIf(!enabledDb)("decision support (Postgres): budget, ledger, timeou
     configureLlmProvider(throwing);
     expect(await runDecisionSupport(ctx, { subjectId: SUBJECT, features: FEATURES })).toEqual({
       status: "ai_unavailable",
-      reason: "providerUnavailable",
+      reason: "provider_unavailable",
     });
     expect(await rowsOf(ctx)).toEqual([expect.objectContaining({ status: "failed" })]);
   });
