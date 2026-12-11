@@ -18,10 +18,10 @@ const labelClass = "text-sm font-medium";
 const errorClass = "text-sm text-status-danger";
 const hintClass = "text-xs text-muted-foreground";
 // [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] G-LEGAL-MKT: consent text is provisional.
-// Single source for the consent wording: the label renders `before` + link(`linkText`) + `after`, and the
-// plain text (`consentText`) is what the form sends as consent_text. Both come from these parts, so the
-// visible label and the stored text cannot drift apart. Do not invent a contact email, company name, NIT or policy URL.
-const consentVersion = "politica-2026-12-10-provisional";
+// The API stores the consent text server-side, keyed by consent_version (platform_consent_version). The form sends
+// only the version key; consent_text is ignored by the API. "pilot-provisional-1" is the seeded version (migration 0090).
+// Do not invent a contact email, company name, NIT or policy URL.
+const consentVersion = "pilot-provisional-1";
 const consent = {
   before:
     "Autorizo a GestiaPH a tratar mis datos personales para contactarme sobre el piloto, conforme a la ",
@@ -30,7 +30,6 @@ const consent = {
   after:
     " de GestiaPH (disponible en /privacidad) y a la Ley 1581 de 2012. Puedo ejercer mis derechos como titular conforme a esa política.",
 };
-const consentText = `${consent.before}${consent.linkText}${consent.after}`;
 ---
 
 <div class="max-w-3xl">
@@ -41,7 +40,6 @@ const consentText = `${consent.before}${consent.linkText}${consent.after}`;
     novalidate
     hidden
     data-api-url={apiUrl}
-    data-consent-text={consentText}
     data-consent-version={consentVersion}
   >
     <p class="text-sm text-muted-foreground">Todos los campos son obligatorios.</p>
@@ -156,7 +154,6 @@ const consentText = `${consent.before}${consent.linkText}${consent.after}`;
 
   if (form && success && statusEl && submitBtn) {
     const apiUrl = form.dataset.apiUrl ?? "";
-    const consentText = form.dataset.consentText ?? "";
     const consentVersion = form.dataset.consentVersion ?? "";
     const sendLabel = submitBtn.textContent?.trim() ?? "Solicitar piloto";
 
@@ -269,7 +266,6 @@ const consentText = `${consent.before}${consent.linkText}${consent.after}`;
             company: empresa.value.trim(),
             coproperty_count: Number(copropiedades.value),
             consent: true,
-            consent_text: consentText,
             consent_version: consentVersion,
             website: web.value,
           }),
