@@ -34,6 +34,7 @@ jobs:
           languages: javascript-typescript
           build-mode: none
           queries: security-and-quality
+          config-file: .github/codeql/codeql-config.yml
 
       # Analyze only writes SARIF here; the upload happens in the upload job below.
       # Analyze can fail AFTER it exported the SARIF, when the installation API rate limit is hit during
@@ -205,3 +206,50 @@ jobs:
           (steps.semgrep-up-1.outcome == 'failure' && steps.semgrep-up-2.outcome != 'success')
         run: |
           echo "::warning title=SARIF upload failed::Code scanning did not receive results after retry. Scanner gates still applied; check the job logs and API rate limits."
+
+  upstream-scan:
+    # Non-blocking visibility for the vendored fork. Findings are published as SARIF and reviewed
+    # by the CISO; they do not gate merges (see apps/agent-runtime/upstream/UPSTREAM.md).
+    name: Upstream scan (non-blocking)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Initialize CodeQL (upstream)
+        uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          queries: security-and-quality
+          config-file: .github/codeql/codeql-upstream-config.yml
+
+      - name: Analyze CodeQL (upstream)
+        uses: github/codeql-action/analyze@v4
+        continue-on-error: true
+        with:
+          category: upstream-codeql
+
+      - name: Semgrep (upstream, SARIF only)
+        continue-on-error: true
+        container:
+          image: semgrep/semgrep:latest
+        run: |
+          semgrep scan \
+            --config p/typescript \
+            --config p/security-audit \
+            --config p/secrets \
+            --sarif --output semgrep.sarif \
+            --metrics=off \
+            apps/agent-runtime/upstream
+
+      - name: Upload Semgrep SARIF (upstream)
+        if: always()
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: semgrep.sarif
+          category: upstream-semgrep

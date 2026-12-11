@@ -1,0 +1,6 @@
+# Non-blocking CodeQL scope for the vendored OpenBot fork (apps/agent-runtime/upstream/).
+# Publishes SARIF so regressions in the fork stay visible. Does not gate merges: the fork is
+# updated by sync, and its findings are reviewed by the CISO (see UPSTREAM.md, sync policy).
+name: gestiaph-codeql-upstream
+paths:
+  - apps/agent-runtime/upstream
