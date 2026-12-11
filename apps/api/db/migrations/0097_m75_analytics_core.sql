@@ -153,6 +153,8 @@ CREATE FUNCTION "analytics_portfolio_ids"() RETURNS uuid[]
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT CASE
     WHEN nullif(current_setting('app.portfolio_scope', true), '') IS DISTINCT FROM 'on' THEN ARRAY[]::uuid[]
+    -- Sessão de copropiedad nunca ativa a carteira, mesmo com GUC forjado: a carteira exige app.coproperty_id vazio.
+    WHEN nullif(current_setting('app.coproperty_id', true), '') IS NOT NULL THEN ARRAY[]::uuid[]
     ELSE coalesce(
       (SELECT array_agg(cm.coproperty_id)
          FROM public.coproperty_management cm
