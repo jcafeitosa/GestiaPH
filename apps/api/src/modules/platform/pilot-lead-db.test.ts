@@ -7,6 +7,10 @@ import { db } from "../../db/client.ts";
 import { platformRoleGrants, user } from "../../db/schema.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
+// Never skip silently in CI: a missing database must fail the run, not pass it without these tests.
+if (!enabled && (process.env.CI || process.env.REQUIRE_DB)) {
+  throw new Error("pilot-lead-db.test: TEST_DATABASE_URL is required in CI (CI or REQUIRE_DB is set)");
+}
 const RUN = crypto.randomUUID().slice(0, 8);
 
 describe.skipIf(!enabled)("M61 public pilot lead (Postgres)", () => {
@@ -72,8 +76,10 @@ describe.skipIf(!enabled)("M61 public pilot lead (Postgres)", () => {
 
   test("a duplicate answers 202 and does not create a second lead", async () => {
     const b = body({ email: `dup.${RUN}@admin.test` });
-    expect((await post(b, "10.2.0.1")).status).toBe(202);
-    expect((await post(b, "10.2.0.2")).status).toBe(202);
+    // Random IPs: the rate limit persists across runs, so fixed addresses would hit 429 on a repeat run.
+    const ip = `10.2.${Math.floor(Math.random() * 200) + 1}.1`;
+    expect((await post(b, ip)).status).toBe(202);
+    expect((await post(b, `${ip}0`)).status).toBe(202);
     expect(await countLeads(b.email)).toBe(1);
   });
 
