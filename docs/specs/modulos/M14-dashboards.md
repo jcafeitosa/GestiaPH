@@ -1,6 +1,6 @@
 # M14 Dashboards: especificação técnica
 
-Status de evidência: `fixture`. Há uma rota de resumo de dashboard do shell DB-D, alimentada por dados em memória (`apps/api/src/modules/council/handlers.ts:19-50`). Não existe motor de shells, registro de widgets nem tabela `dashboard_*`.
+Status de evidência: `parcial`. Há uma rota de resumo de dashboard do shell DB-D; as aprovações vêm do PostgreSQL e os widgets M32 ficam `null` até persistência de rendición (`apps/api/src/modules/council/handlers.ts:15-41`). Não existe motor de shells, registro de widgets nem tabela `dashboard_*`.
 Status de preparação: `bloqueado` (gates G-OBS-DASHBOARD, G-PLATFORM-ADMIN e G-TENANT; decisões D-1 a D-20 abaixo, com dono em §11).
 Jurisdição aplicável: `CO`. Expansão a outros países por pacote de país (ver §8; D-J1 pendente). Brasil fora do sistema (D-O1).
 
@@ -167,7 +167,7 @@ Todos os caminhos são planejados. A única rota existente está em `apps/api/sr
 Idempotência: `Idempotency-Key` não se aplica. Não há escrita financeira. O `PUT` é idempotente pelo `expected_version`.
 Limite de taxa: não há API pública.
 Mensagens de erro: `apps/api/src/tenant/errors.ts` (es-CO).
-Rota existente a substituir (D-8): `GET /v1/council/dashboard-summary` (`apps/api/src/app.ts:124`), contrato do shell `DB-D` com widgets `pending_approvals_m36`, `rendicion_period_open_m32`, `prestacion_administradora_pending`, `portal_transparencia_nivel` (`apps/api/src/modules/council/handlers.ts:35-47`).
+Rota existente a substituir (D-8): `GET /v1/council/dashboard-summary` (`apps/api/src/app.ts:124`), contrato do shell `DB-D` com widgets `pending_approvals_m36`, `rendicion_period_open_m32`, `prestacion_administradora_pending`, `portal_transparencia_nivel` (`apps/api/src/modules/council/handlers.ts:33-40`; M32 widgets `null`).
 
 ## 7. Eventos
 
@@ -216,9 +216,9 @@ Residência de dados e transferência internacional: `[PENDENTE-ASESOR]` por pa�
 
 | Item | Evidência | Estado |
 | --- | --- | --- |
-| Rota `GET /v1/council/dashboard-summary` | `apps/api/src/app.ts:124-126`; listagem em `app.ts:73` | `fixture` |
-| Handler do shell DB-D | `apps/api/src/modules/council/handlers.ts:19-50` (403 `forbidden_role` em `:30`) | `fixture` |
-| Widgets em memória | `apps/api/src/modules/governance/store.ts:57` (`countPendingApprovals`), `apps/api/src/modules/domain/dev-fixtures.ts:49` (`getRendicionOpenPeriod`), `apps/api/src/modules/domain/dev-fixtures.ts:45` (`prestacionAdministradoraPending`), `:510` (`portalTransparenciaNivel`) | `fixture` |
+| Rota `GET /v1/council/dashboard-summary` | `apps/api/src/app.ts:124-126`; listagem em `app.ts:73` | `parcial` |
+| Handler do shell DB-D | `apps/api/src/modules/council/handlers.ts:15-41` (403 `forbidden_role` em `:25-27`) | `parcial` |
+| Widgets | `apps/api/src/modules/council/handlers.ts:33-40` (M36: approvals from PostgreSQL; M32: `null`); `apps/api/src/modules/governance/store.ts:57-62` (`countPendingApprovals`) | `parcial` |
 | Papéis de consejo e fiscalização | `apps/api/src/auth/roles.ts:7` (`platform_operator`), `:25` (`COUNCIL_SHELL_ROLES`), `:32` (`FISCAL_OVERSIGHT_ROLES`) | `real` |
 | Testes do resumo | `apps/api/src/modules/council/council-routes.test.ts:25,41,54,67`; `apps/api/src/modules/p0-p1-routes.test.ts:35` | `real` (testes sobre fixture) |
 | Rota web do consejo | `apps/web/src/App.tsx:58` (`/consejo`), `:60-67` (`/consejo/aprobaciones`, `/consejo/calendario`, `/consejo/finanzas`, sem documentação em `wireframes-texto-db-d-consejo.md`), `apps/web/src/features/consejo/pages/ConsejoPage.tsx`, `apps/web/src/api/council.ts:5` | `fixture` |

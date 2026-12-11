@@ -168,7 +168,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 - Esquema con RLS: `apps/api/src/db/schema.ts`.
 - Rutas: `apps/api/src/app.ts:55-178`; `apps/api/src/tenant/routes.ts:15-104`.
 - Handler consejo: `apps/api/src/modules/council/handlers.ts:19-31`.
-- Seed: `apps/api/src/db/seed.ts:16-18`, `20-25`, `46-47`; exige `SEED_DEV_PASSWORD` (`seed.ts:9-11`).
+- Seed: `apps/api/src/db/seed.ts:1-3` (entry point e requisitos); registro por módulo em `apps/api/src/db/seed/index.ts`; exige `SEED_DEV_PASSWORD` (`seed.ts:2`).
 
 **Fixture (no es producto):**
 - `apps/api/src/tenant/dev-store.ts:1-91`: IDs DEV (`:4-12`), usuarios ALPHA/BETA/GAMMA/DELTA/EPSILON/ZETA, memberships en memoria (`:14-51`), `activeSessions` (`:53`).
