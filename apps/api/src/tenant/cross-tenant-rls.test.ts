@@ -268,7 +268,7 @@ const PROBES: Probe[] = [
         layer: "informativo",
         title: "cross",
         body: "cross",
-        audience: { kind: "conjunto" },
+        audience: sql`${JSON.stringify({ kind: "conjunto" })}::text::jsonb`,
         createdBy: `cross-${randomUUID()}`,
         idempotencyKey: key,
         requestFingerprint: key,
@@ -489,6 +489,8 @@ describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves te
   // Data-driven probes: one describe per table, seeded and cleaned up by defineProbeSuite for these probes only.
   defineProbeSuite(PROBES, {
     tables: [
+      "announcement",
+      "processed_event",
       "push_subscription",
       "coproperty_management",
       "edge_event",
