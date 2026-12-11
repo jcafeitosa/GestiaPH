@@ -5,6 +5,10 @@
 set -eu
 : "${POSTGRES_OWNER_PASSWORD:?set POSTGRES_OWNER_PASSWORD}"
 : "${POSTGRES_API_PASSWORD:?set POSTGRES_API_PASSWORD}"
-psql -v ON_ERROR_STOP=1 -v owner_password="$POSTGRES_OWNER_PASSWORD" -v api_password="$POSTGRES_API_PASSWORD" \
+# The relay password is optional: without it gestiaph_relay stays NOLOGIN and the relay cannot list tenants.
+RELAY_ARG=""
+if [ -n "${POSTGRES_RELAY_PASSWORD:-}" ]; then RELAY_ARG="-v relay_password=$POSTGRES_RELAY_PASSWORD"; fi
+# shellcheck disable=SC2086
+psql -v ON_ERROR_STOP=1 -v owner_password="$POSTGRES_OWNER_PASSWORD" -v api_password="$POSTGRES_API_PASSWORD" $RELAY_ARG \
   --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
   -f /opt/gestiaph/sql/owner-bootstrap.sql

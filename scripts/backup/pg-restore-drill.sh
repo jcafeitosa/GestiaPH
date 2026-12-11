@@ -129,10 +129,13 @@ else:
     check("key_table_rows", manifest["key_table_rows"], restored["key_table_rows"])
     check("tenant_tables", manifest["tenant_tables"], restored["tenant_tables"])
     check("tenant_tables_force_rls", manifest["tenant_tables_force_rls"], restored["tenant_tables_force_rls"])
+    # Tables deliberately without RLS (apps/api/src/tenant/no-rls-tables.ts, NO_RLS_TENANT_TABLES). Keep this list in sync:
+    # the G-TENANT inventory test checks each entry is still RLS-off with no policy.
+    NO_RLS_TENANT_TABLES = {"event_store_pending_tenant", "event_store_tenant_lock"}
     check("origin_tenant_tables_without_force_rls", [],
-          sorted(set(manifest["tenant_tables"]) - set(manifest["tenant_tables_force_rls"])))
+          sorted(set(manifest["tenant_tables"]) - set(manifest["tenant_tables_force_rls"]) - NO_RLS_TENANT_TABLES))
     check("restored_tenant_tables_without_force_rls", [],
-          sorted(set(restored["tenant_tables"]) - set(restored["tenant_tables_force_rls"])))
+          sorted(set(restored["tenant_tables"]) - set(restored["tenant_tables_force_rls"]) - NO_RLS_TENANT_TABLES))
     report["restored_database_bytes"] = restored["database_bytes"]
 
 report["checks"] = checks
@@ -167,7 +170,8 @@ export DRILL_CHECKSUM_OK
 POSTGRES_PASSWORD="$(openssl rand -hex 24)"
 DRILL_OWNER_PASSWORD="$(openssl rand -hex 24)"
 DRILL_API_PASSWORD="$(openssl rand -hex 24)"
-export POSTGRES_PASSWORD DRILL_OWNER_PASSWORD DRILL_API_PASSWORD
+DRILL_RELAY_PASSWORD="$(openssl rand -hex 24)"
+export POSTGRES_PASSWORD DRILL_OWNER_PASSWORD DRILL_API_PASSWORD DRILL_RELAY_PASSWORD
 
 docker inspect "$container" >/dev/null 2>&1 && fail_drill "container name already exists: $container"
 docker run -d --name "$container" --label gestiaph.restore-drill=true \
@@ -183,8 +187,8 @@ done
 [[ "$ready" == 1 ]] || fail_drill "ephemeral Postgres did not become ready in 90 s"
 
 # Roles the policies and grants refer to, created before the restore. Same SQL as the owner bootstrap.
-docker exec -i -e DRILL_OWNER_PASSWORD -e DRILL_API_PASSWORD "$container" \
-  sh -c 'exec psql -X -v ON_ERROR_STOP=1 -v owner_password="$DRILL_OWNER_PASSWORD" -v api_password="$DRILL_API_PASSWORD" -U postgres -d "$POSTGRES_DB" -f -' \
+docker exec -i -e DRILL_OWNER_PASSWORD -e DRILL_API_PASSWORD -e DRILL_RELAY_PASSWORD "$container" \
+  sh -c 'exec psql -X -v ON_ERROR_STOP=1 -v owner_password="$DRILL_OWNER_PASSWORD" -v api_password="$DRILL_API_PASSWORD" -v relay_password="$DRILL_RELAY_PASSWORD" -U postgres -d "$POSTGRES_DB" -f -' \
   < "$ROOT/infra/postgres/sql/owner-bootstrap.sql" >/dev/null \
   || fail_drill "owner bootstrap failed on the ephemeral instance"
 

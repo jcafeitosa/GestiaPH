@@ -77,10 +77,12 @@ NS=gestiaph-staging
 OWNER_PW="$(openssl rand -hex 24)"
 API_PW="$(openssl rand -hex 24)"
 DB_PW="$(openssl rand -hex 24)"
+RELAY_PW="$(openssl rand -hex 24)"
 
 kubectl -n "$NS" create secret generic gestiaph-db-secrets \
   --from-literal=POSTGRES_PASSWORD="$DB_PW" \
   --from-literal=POSTGRES_OWNER_PASSWORD="$OWNER_PW" \
+  --from-literal=POSTGRES_RELAY_PASSWORD="$RELAY_PW" \
   --from-literal=POSTGRES_API_PASSWORD="$API_PW"
 
 # DATABASE_URL is the runtime login gestiaph_api (P0 G-TENANT). The owner lives only in gestiaph-migrate-secrets,
