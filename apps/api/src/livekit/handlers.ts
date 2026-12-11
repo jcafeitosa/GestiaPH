@@ -11,6 +11,7 @@ import { buildRoomName, grantFor, isRoomKind, type RoomKind } from "./rooms.ts";
 import { mintJoinToken, MAX_TOKEN_TTL_SECONDS } from "./tokens.ts";
 import { walkieChannels } from "../db/schema.ts";
 import { assemblyExists, decideAssemblyAdmission, hasAnyActiveUnitMembership } from "./assembly-access.ts";
+import { copropertyCountryCode } from "../tenant/country.ts";
 import { decideWalkieAdmission } from "./walkie-channel-rules.ts";
 import { isWalkieChannelMember } from "./walkie-members.ts";
 
@@ -125,7 +126,7 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
         });
         if (!admission.ok) return Response.json({ error: admission.error }, { status: admission.status });
         roomResourceId = resourceId.toLowerCase();
-        countryCode = "CO";
+        countryCode = await copropertyCountryCode(tx, ctxOrErr.copropertyId);
       } else if (kind === "broadcast") {
         // One broadcast room per coproperty: its resource id is the coproperty id itself, so no lookup is needed.
         if (resourceId.toLowerCase() !== ctxOrErr.copropertyId.toLowerCase()) {
@@ -135,7 +136,7 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
           );
         }
         roomResourceId = ctxOrErr.copropertyId.toLowerCase();
-        countryCode = "CO";
+        countryCode = await copropertyCountryCode(tx, ctxOrErr.copropertyId);
       } else if (kind === "walkie") {
         // The channel is a row of this coproperty (RLS): another coproperty's channel id resolves to nothing.
         const [channel] = await tx
@@ -158,7 +159,7 @@ export async function handleMintCallToken(request: Request): Promise<Response> {
         }
         if (!channel) return Response.json({ error: "channel_not_found" }, { status: 404 });
         roomResourceId = channel.id;
-        countryCode = "CO";
+        countryCode = await copropertyCountryCode(tx, ctxOrErr.copropertyId);
       } else {
         const unit = await findCallUnit(tx, resourceId);
         if (!unit) return Response.json({ error: "unit_not_found", message: UNIT_NOT_FOUND_MESSAGE }, { status: 404 });
