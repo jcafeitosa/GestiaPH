@@ -13,6 +13,7 @@
 // GMAIL_USER, GMAIL_APP_PASSWORD, EMAIL_FROM (empty; required in production) -> auth/email-sender
 // EMAIL_OUTBOX_FILE (tmpdir()/gestiaph-email-outbox.jsonl) -> auth/auth
 // PORT (3000) -> index.ts
+// SHUTDOWN_TIMEOUT_MS (25000; positive integer ms) -> shutdown.ts, read by index.ts at boot
 // GESTIAPH_VERSION (0.1.0) -> health.ts
 // SEED_DEV_PASSWORD (required by seed, >= 12 chars) -> db/seed.ts
 // PORTERIA_DOC_MASTER_KEY, WORKER_DOC_MASTER_KEY (base64, 32 bytes, distinct; required by assertServerEnv in production, validated if set elsewhere) -> F2 M3 porteria / M72 workers document encryption
@@ -145,6 +146,18 @@ export function assertServerEnv(): void {
   assertPublicOriginsForProduction(process.env);
 }
 
+export const DEFAULT_SHUTDOWN_TIMEOUT_MS = 25_000;
+
+/** Drain budget for graceful shutdown. Kept below compose.yaml stop_grace_period (30s) so the exit happens before SIGKILL. */
+export function parseShutdownTimeout(raw: string | undefined): number {
+  const value = raw?.trim();
+  if (!value) return DEFAULT_SHUTDOWN_TIMEOUT_MS;
+  if (!/^\d+$/.test(value) || Number(value) <= 0) {
+    throw new Error(`SHUTDOWN_TIMEOUT_MS must be a positive integer number of milliseconds (got SHUTDOWN_TIMEOUT_MS=${value})`);
+  }
+  return Number(value);
+}
+
 export const env = {
   get DATABASE_URL() {
     return required("DATABASE_URL");
@@ -208,6 +221,9 @@ export const env = {
     };
   },
   PORT: Number(process.env.PORT ?? 3000),
+  get SHUTDOWN_TIMEOUT_MS(): number {
+    return parseShutdownTimeout(process.env.SHUTDOWN_TIMEOUT_MS);
+  },
   EMAIL_OUTBOX_FILE: process.env.EMAIL_OUTBOX_FILE ?? join(tmpdir(), "gestiaph-email-outbox.jsonl"),
   TEST_DATABASE_URL: process.env.TEST_DATABASE_URL?.trim() ?? "",
   GMAIL_USER: process.env.GMAIL_USER?.trim() ?? "",

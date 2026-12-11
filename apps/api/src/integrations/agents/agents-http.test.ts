@@ -291,3 +291,18 @@ describe.skipIf(!enabled)("agents HTTP surface (dev auth, Postgres)", () => {
     expect(card.version).toBe("0.2.0");
   });
 });
+
+describe.skipIf((process.env.TEST_DATABASE_URL ?? "") === "")("openbot alias tool route", () => {
+  test("POST /v1/integrations/openbot/tool/:toolId answers 404 unknown_tool for an unknown tool", async () => {
+    const app = createApp();
+    const response = await app.handle(
+      new Request("http://localhost/v1/integrations/openbot/tool/no_such_tool", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      }),
+    );
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ code: "unknown_tool" });
+  });
+});
