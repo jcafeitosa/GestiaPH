@@ -16,6 +16,10 @@ import { HandlerRegistry } from "./outbox-relay.ts";
 const RELAY_ROLE = "gestiaph_relay";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
+// In CI (or with REQUIRE_DB) a missing database is a failure, never a silent skip.
+if (!enabled && (process.env.CI || process.env.REQUIRE_DB)) {
+  throw new Error("outbox-relay-functions: TEST_DATABASE_URL is required in CI (CI or REQUIRE_DB is set); refusing to skip");
+}
 
 /** Drizzle wraps driver errors; the Postgres message lives in `cause`. */
 async function rejectionText(p: Promise<unknown>): Promise<string> {
@@ -78,6 +82,21 @@ async function pendingCount(copropertyId: string): Promise<number> {
 /** Converts an oid-typed pg_locks value to a signed 32-bit int, the form pg_try_advisory_xact_lock(int, int) takes. */
 function int4Of(oid: string): number {
   return Number(BigInt.asIntN(32, BigInt(oid)));
+}
+
+/** Roles, other than gestiaph_relay, the owner and superusers, that can EXECUTE the list function (ACL, inherited too). */
+async function rolesThatCanListTenants(): Promise<string[]> {
+  const rows = await db.execute<{ rolname: string }>(sql`
+    select r.rolname
+      from pg_roles as r
+     where r.rolname not like 'pg_%'
+       and r.rolname <> ${RELAY_ROLE}
+       and not r.rolsuper
+       and r.rolname <> (select pg_get_userbyid(p.proowner) from pg_proc as p
+                           where p.oid = 'public.outbox_list_tenants_with_pending(integer)'::regprocedure)
+       and has_function_privilege(r.rolname, 'public.outbox_list_tenants_with_pending(integer)', 'EXECUTE')
+     order by r.rolname`);
+  return rows.map((r) => r.rolname);
 }
 
 describe.skipIf(!enabled)("outbox relay functions (0091, Postgres)", () => {
@@ -487,21 +506,22 @@ describe.skipIf(!enabled)("outbox relay functions (0091, Postgres)", () => {
   });
 
   test("escalation: no role except gestiaph_relay (and the owner or a superuser) can EXECUTE the list function", async () => {
-    // Deterministic on every connection: no CREATEROLE is needed, so nothing is skipped in CI. It reads the ACL for
-    // every role in the cluster, including members that inherit privileges, and fails if any extra role can run it.
-    const extra = await db.execute<{ rolname: string }>(sql`
-      select r.rolname
-        from pg_roles as r
-       where r.rolname not like 'pg_%'
-         and r.rolname <> ${RELAY_ROLE}
-         and not r.rolsuper
-         and r.rolname <> (select pg_get_userbyid(p.proowner) from pg_proc as p
-                             where p.oid = 'public.outbox_list_tenants_with_pending(integer)'::regprocedure)
-         and has_function_privilege(r.rolname, 'public.outbox_list_tenants_with_pending(integer)', 'EXECUTE')`);
-    expect(extra.map((r) => r.rolname)).toEqual([]);
+    // Deterministic on every connection: no CREATEROLE is needed, so nothing is skipped in CI.
+    expect(await rolesThatCanListTenants()).toEqual([]);
     const pub = await db.execute<{ ok: boolean }>(sql`
       select has_function_privilege('public', 'public.outbox_list_tenants_with_pending(integer)', 'EXECUTE') as ok`);
     expect(pub[0]?.ok).toBe(false);
+  });
+
+  test("mutation: an EXECUTE grant to gestiaph_app is caught by the escalation check, then reverted", async () => {
+    // Versioned mutation test (CISO): apply the forbidden grant, expect the check to flag it, revert, expect it clean again.
+    await db.execute(sql`GRANT EXECUTE ON FUNCTION public.outbox_list_tenants_with_pending(integer) TO gestiaph_app`);
+    try {
+      expect(await rolesThatCanListTenants()).toContain("gestiaph_app");
+    } finally {
+      await db.execute(sql`REVOKE EXECUTE ON FUNCTION public.outbox_list_tenants_with_pending(integer) FROM gestiaph_app`);
+    }
+    expect(await rolesThatCanListTenants()).toEqual([]);
   });
 
   test("mark is idempotent: the second call on the same seqs updates nothing", async () => {
