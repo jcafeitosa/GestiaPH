@@ -106,10 +106,11 @@ CREATE POLICY "vendor_bids_tenant_isolation" ON "vendor_bids" AS PERMISSIVE FOR 
 -- The countersignature proof (CEO decision 2026-12-11, CISO P1/P2). True when the session (app.user_id, app.coproperty_id,
 -- both set by the application from the authenticated session) has a pending, unexpired approval for this bid, is not its
 -- opener, and holds a consejo role in this coproperty that differs from the opener's, while the opener still holds his role.
--- The proof is the approval row and the memberships, never an app.* setting that names a bid. Used by the restrictive
--- policy below and by vendor_read_sealed_bid. SECURITY DEFINER: it reads approvals and memberships as the owner (FORCE RLS),
--- and only after the coproperty scope matches.
-CREATE OR REPLACE FUNCTION "vendor_bid_countersignable"(
+-- The proof is the approval row and the memberships, never an app.* setting that names a bid. It knows nothing of the time
+-- window: vendor_bid_countersignable adds it. SECURITY DEFINER: it reads approvals and memberships as the owner (FORCE RLS),
+-- and only after the coproperty scope matches. Not granted to the app role: the definer functions and
+-- vendor_bid_countersignable call it.
+CREATE OR REPLACE FUNCTION "vendor_bid_approval_proof"(
   p_coproperty_id uuid,
   p_bid_id uuid
 )
@@ -146,11 +147,59 @@ BEGIN
     ), false);
 END;
 $$;--> statement-breakpoint
-REVOKE ALL ON FUNCTION "vendor_bid_countersignable"(uuid, uuid) FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION "vendor_bid_countersignable"(uuid, uuid) TO gestiaph_app;--> statement-breakpoint
--- The bid is visible to a session that is not the countersigner only once it is opened. The countersignature path sees it
--- through vendor_bid_countersignable (the approval row), not through a GUC: a session can set any app.* value.
-CREATE POLICY "vendor_bids_hidden_until_opened" ON "vendor_bids" AS RESTRICTIVE FOR SELECT TO public USING (exists (select 1 from "bid_openings" as o where o.bid_id = "vendor_bids"."id") or "vendor_bid_countersignable"("vendor_bids"."coproperty_id", "vendor_bids"."id"));
+REVOKE ALL ON FUNCTION "vendor_bid_approval_proof"(uuid, uuid) FROM PUBLIC;--> statement-breakpoint
+-- The window gate of the countersignature (CEO decision 2026-12-11, asked explicitly: "vendor_bid_countersignable refuses with
+-- now() <= closes_at"). It is true only after closes_at AND when the approval proof holds. The window comes from the caller:
+-- the policy below passes the closes_at of the bid's invitation as a subquery on vendor_invitations. The function cannot read
+-- vendor_bids itself, because that read is filtered by the policy that calls it (infinite recursion). A NULL closes_at is
+-- refused. Granted to the app role because the policy runs as the querying user.
+CREATE OR REPLACE FUNCTION "vendor_bid_countersignable"(
+  p_coproperty_id uuid,
+  p_bid_id uuid,
+  p_closes_at timestamptz
+)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+SET lock_timeout = '2s'
+SET idle_in_transaction_session_timeout = '10s'
+AS $$
+BEGIN
+  IF p_closes_at IS NULL OR now() <= p_closes_at THEN
+    RETURN false;
+  END IF;
+  RETURN vendor_bid_approval_proof(p_coproperty_id, p_bid_id);
+END;
+$$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "vendor_bid_countersignable"(uuid, uuid, timestamptz) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "vendor_bid_countersignable"(uuid, uuid, timestamptz) TO gestiaph_app;--> statement-breakpoint
+-- The bid is visible to a session that is not the countersigner only once it is opened, or once the countersignature window
+-- (closes_at) has passed and the approval proof holds. The countersignature path sees it through vendor_bid_countersignable
+-- (the approval row), not through a GUC: a session can set any app.* value.
+CREATE POLICY "vendor_bids_hidden_until_opened" ON "vendor_bids" AS RESTRICTIVE FOR SELECT TO public USING (exists (select 1 from "bid_openings" as o where o.bid_id = "vendor_bids"."id") or "vendor_bid_countersignable"("vendor_bids"."coproperty_id", "vendor_bids"."id", (select i."closes_at" from "vendor_invitations" as i where i."id" = "vendor_bids"."invitation_id")));--> statement-breakpoint
+-- System-level enumeration for the daily integrity audit (CEO decision 2026-12-11, condition B; vendor-bid-integrity-job.ts).
+-- The owner has FORCE RLS and NOBYPASSRLS, so an ordinary query finds no opening outside a coproperty scope. This policy admits
+-- the opening rows only while vendor_bid_integrity_coproperties() runs: the current user must be the owner AND the transaction
+-- must carry the GUC that the function sets. The app role is refused twice: its current_user is gestiaph_app, and it has no
+-- EXECUTE on the function. The function returns coproperty ids only, never amounts, references or commitments.
+CREATE POLICY "bid_openings_integrity_enumeration" ON "bid_openings" AS PERMISSIVE FOR SELECT TO public USING (current_user = 'gestiaph_owner' AND current_setting('app.integrity_enumeration', true) = 'on');--> statement-breakpoint
+CREATE OR REPLACE FUNCTION "vendor_bid_integrity_coproperties"()
+RETURNS SETOF uuid
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+SET lock_timeout = '2s'
+SET idle_in_transaction_session_timeout = '10s'
+AS $$
+BEGIN
+  PERFORM set_config('app.integrity_enumeration', 'on', true);
+  RETURN QUERY SELECT DISTINCT o.coproperty_id FROM bid_openings AS o ORDER BY 1;
+END;
+$$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "vendor_bid_integrity_coproperties"() FROM PUBLIC;--> statement-breakpoint
 CREATE POLICY "vendor_invitation_tenant_isolation" ON "vendor_invitations" AS PERMISSIVE FOR ALL TO public USING ("vendor_invitations"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("vendor_invitations"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "vendor_invitation_token_lookup" ON "vendor_invitations" AS PERMISSIVE FOR SELECT TO public USING ("vendor_invitations"."token_hash" = nullif(current_setting('app.vendor_invitation_token_hash', true), ''));
 --> statement-breakpoint
@@ -226,9 +275,10 @@ BEGIN
   FROM vendor_bids AS b
   JOIN vendor_invitations AS i ON i.id = b.invitation_id
   WHERE b.id = NEW.bid_id AND b.coproperty_id = NEW.coproperty_id;
+  -- The foreign key guarantees the bid exists, so an invisible row means it is still closing (vendor_bids_hidden_until_opened).
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'bid_openings: bid is not readable in this coproperty'
-      USING ERRCODE = 'check_violation', CONSTRAINT = 'bid_openings_bid_not_visible';
+    RAISE EXCEPTION 'bid_openings: the envelope opens only after closes_at'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'bid_openings_after_close';
   END IF;
   IF now() <= v_closes_at THEN
     RAISE EXCEPTION 'bid_openings: the envelope opens only after closes_at'
@@ -331,9 +381,11 @@ BEGIN
   FROM vendor_bids AS b
   JOIN vendor_invitations AS i ON i.id = b.invitation_id
   WHERE b.id = p_bid_id AND b.coproperty_id = p_coproperty_id;
+  -- The approval's foreign key guarantees the bid exists, so an invisible row means the bid is still closing (the policy
+  -- vendor_bids_hidden_until_opened hides it until closes_at): before_close.
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'vendor_open_bid_countersigned: the bid is not readable in this coproperty'
-      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid_countersigned.bid_not_visible';
+    RAISE EXCEPTION 'vendor_open_bid_countersigned: the envelope opens only after closes_at'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_open_bid_countersigned.before_close';
   END IF;
   IF now() <= v_closes_at THEN
     RAISE EXCEPTION 'vendor_open_bid_countersigned: the envelope opens only after closes_at'
@@ -404,17 +456,19 @@ BEGIN
     RAISE EXCEPTION 'vendor_read_sealed_bid: coproperty scope does not match'
       USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_read_sealed_bid.scope';
   END IF;
-  IF NOT vendor_bid_countersignable(p_coproperty_id, p_bid_id) THEN
+  IF NOT vendor_bid_approval_proof(p_coproperty_id, p_bid_id) THEN
     RAISE EXCEPTION 'vendor_read_sealed_bid: no countersignature is pending for this session'
       USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_read_sealed_bid.not_requested';
   END IF;
+  -- The proof holds, so the bid exists (the approval's foreign key). The row is hidden by vendor_bids_hidden_until_opened
+  -- until closes_at, so a proven countersigner who sees no row has a bid that is still closing.
   SELECT i.closes_at INTO v_closes_at
   FROM vendor_bids AS b
   JOIN vendor_invitations AS i ON i.id = b.invitation_id
   WHERE b.id = p_bid_id AND b.coproperty_id = p_coproperty_id;
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'vendor_read_sealed_bid: the bid is not readable in this coproperty'
-      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'vendor_read_sealed_bid.not_requested';
+    RAISE EXCEPTION 'vendor_read_sealed_bid: the envelope opens only after closes_at'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'vendor_read_sealed_bid.before_close';
   END IF;
   IF now() <= v_closes_at THEN
     RAISE EXCEPTION 'vendor_read_sealed_bid: the envelope opens only after closes_at'

@@ -39,6 +39,8 @@ import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../t
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const now = new Date();
 const closesAt = new Date(now.getTime() + 7 * 86_400_000);
+/** bid id -> invitation id, filled by issueAndSubmit (the bid is hidden from the owner's reads before closes_at). */
+const invitationOfBid = new Map<string, string>();
 /** Recognizable canary values. They must never appear in the sealed row, the events, the audit rows or the logs. */
 const CANARY_AMOUNT = 912_345_678_901;
 const CANARY_DOCUMENT = "CANARY-DOC-7f3a9c2e";
@@ -95,6 +97,7 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
       keyring: () => keyring,
     });
     if (!bid.ok) throw new Error(bid.message);
+    invitationOfBid.set(bid.value.id, issued.value.id);
     return { invitationId: issued.value.id, bidId: bid.value.id };
   }
 
@@ -115,14 +118,16 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
    * closes_at). Owner write; the app role cannot update closes_at.
    */
   async function closeWindowOf(bidId: string) {
-    await ownerTx(coA, async (tx) => {
-      // The sealed row is hidden until opened: read its invitation under the same one-bid GUC the countersignature uses.
-      await tx.execute(sql`select set_config('app.user_id', ${secretario}, true)`);
-      await tx
+    // The sealed row is hidden until closes_at (vendor_bids_hidden_until_opened), so the invitation is taken from the fixture
+    // that submitted the bid, not read back from vendor_bids.
+    const invitationId = invitationOfBid.get(bidId);
+    if (!invitationId) throw new Error("closeWindowOf: bid was not issued by issueAndSubmit");
+    await ownerTx(coA, (tx) =>
+      tx
         .update(vendorInvitations)
         .set({ closesAt: new Date(now.getTime() - 86_400_000) })
-        .where(sql`${vendorInvitations.id} = (select invitation_id from vendor_bids where id = ${bidId})`);
-    });
+        .where(sql`${vendorInvitations.id} = ${invitationId}`),
+    );
   }
 
   async function countersignAs(bidId: string, keyring: BidSealKeyring = KEYRING) {
@@ -462,6 +467,8 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
   test("commitment (P1a): the stored HMAC matches the submitted values; the opening writes one audit row naming both openers", async () => {
     const { bidId } = await issueAndSubmit();
     await requestAs(bidId);
+    // The row is visible to the countersigner only after closes_at (vendor_bids_hidden_until_opened), so the window closes first.
+    await closeWindowOf(bidId);
     const row = await sealedRowOf(bidId);
     expect(row!.bidCommitment).toMatch(/^[0-9a-f]{64}$/);
     expect(row!.bidCommitment).toBe(
@@ -469,7 +476,6 @@ describe.skipIf(!enabled)("M43 sealed bids (Postgres)", () => {
     );
     expect(row!.bidCommitment).not.toContain(CANARY_DOCUMENT);
 
-    await closeWindowOf(bidId);
     expect(await countersignAs(bidId)).toMatchObject({ ok: true, value: { amountMinor: CANARY_AMOUNT } });
 
     const audits = await ownerTx(coA, (tx) =>

@@ -12,6 +12,7 @@ import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from
 import { withTenantContext } from "../../tenant/rls.ts";
 import { computeBidCommitment } from "./vendor-bid-commitment.ts";
 import { COMMITMENT_DIVERGENCE_ACTION, INTEGRITY_AUDIT_USER, verifyCoproperty } from "./vendor-bid-integrity.ts";
+import { enumerateCoPropertiesWithOpenings, runVendorBidIntegrityJob, type IntegrityAlert } from "./vendor-bid-integrity-job.ts";
 import { hashInvitationToken } from "./vendor-bid-domain.ts";
 import { sealBidPayload } from "./vendor-bid-seal.ts";
 import { testBidSealKeyring } from "./vendor-bid-seal-fixture.ts";
@@ -155,5 +156,56 @@ describe.skipIf(!enabled)("M43 integrity audit of the opened bids (CEO condition
       warn.mockRestore();
     }
     expect(await divergenceRowsFor(bidId)).toHaveLength(1);
+  });
+
+  test("CEO condition B: the daily job enumerates the coproperties with openings through the function and alerts on a tampered one", async () => {
+    const bidId = await openedBid(330_000_000, "COT-DAILY");
+    await ownerTx(co, (tx) => tx.update(bidOpenings).set({ amountMinor: 330_000_001 }).where(eq(bidOpenings.bidId, bidId)));
+
+    expect(await enumerateCoPropertiesWithOpenings()).toContain(co);
+
+    const alerts: IntegrityAlert[] = [];
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      await runVendorBidIntegrityJob({
+        keyring,
+        alert: async (alert) => {
+          alerts.push(alert);
+        },
+      });
+    } finally {
+      warn.mockRestore();
+    }
+    expect(alerts).toContainEqual({ job: "vendor-bid-integrity", coproperty_id: co, divergent: expect.any(Number) });
+    expect(alerts.find((alert) => alert.coproperty_id === co)!.divergent).toBeGreaterThanOrEqual(1);
+    expect(await divergenceRowsFor(bidId)).toHaveLength(1);
+  });
+
+  test("CEO condition B: enumeration is not an RLS bypass: the owner sees no opening without the function, and the app role cannot call it", async () => {
+    await openedBid(410_000_000, "COT-ENUM");
+    // The owner outside any coproperty scope sees no opening: the tenant policy matches nothing and the enumeration policy is off.
+    const plain = await db.transaction(async (tx) => {
+      const rows = (await tx.execute(sql`select count(*)::int as n from bid_openings`)) as unknown as Array<{ n: number }>;
+      return rows[0]!.n;
+    });
+    expect(plain).toBe(0);
+
+    // The app role cannot run the enumeration function at all.
+    const denied = await withTenantContext({ userId: sec, copropertyId: co, managementCompanyId: mcId }, (tx) =>
+      tx.execute(sql`select vendor_bid_integrity_coproperties()`),
+    ).then(
+      () => "callable",
+      (err) => String(err instanceof Error ? err.message : err) + " " + String((err as { cause?: { message?: string } }).cause?.message ?? ""),
+    );
+    expect(denied).toMatch(/permission denied/i);
+
+    // The app role cannot widen its own scope by setting the enumeration GUC: its current user is not the owner.
+    const withGuc = await withTenantContext({ userId: sec, copropertyId: co, managementCompanyId: mcId }, async (tx) => {
+      const before = (await tx.execute(sql`select count(*)::int as n from bid_openings`)) as unknown as Array<{ n: number }>;
+      await tx.execute(sql`select set_config('app.integrity_enumeration', 'on', true)`);
+      const after = (await tx.execute(sql`select count(*)::int as n from bid_openings`)) as unknown as Array<{ n: number }>;
+      return { before: before[0]!.n, after: after[0]!.n };
+    });
+    expect(withGuc.after).toBe(withGuc.before);
   });
 });

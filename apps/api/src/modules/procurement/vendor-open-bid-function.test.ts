@@ -279,10 +279,13 @@ describe.skipIf(!enabled)("vendor_open_bid_countersigned (Postgres, migration 00
       select p.proname as name, coalesce(array_to_string(p.proconfig, ','), '') as config
         from pg_proc p
        where p.proname in ('vendor_open_bid_countersigned', 'vendor_read_sealed_bid', 'vendor_bid_countersignable',
+                           'vendor_bid_approval_proof', 'vendor_bid_integrity_coproperties',
                            'vendor_lock_opener_membership', 'vendor_replace_expired_bid_approval')
          and p.prosecdef`)) as unknown as Array<{ name: string; config: string }>;
     expect(rows.map((row) => row.name).sort()).toEqual([
+      "vendor_bid_approval_proof",
       "vendor_bid_countersignable",
+      "vendor_bid_integrity_coproperties",
       "vendor_lock_opener_membership",
       "vendor_open_bid_countersigned",
       "vendor_read_sealed_bid",
@@ -412,6 +415,23 @@ describe.skipIf(!enabled)("vendor_open_bid_countersigned (Postgres, migration 00
     const read = await readSealedAs(sec, bidId);
     expect(read.refused).toBeUndefined();
     expect(read.rows).toHaveLength(1);
+  });
+
+  test("CEO 2026-12-11 (C): vendor_bid_countersignable refuses with now() <= closes_at, even with the approval pending; true only after closes_at", async () => {
+    const pending = await fixtureBid({ closed: false, approval: "fresh" });
+    const probe = (bidId: string, closesAt: ReturnType<typeof sql>) =>
+      withTenantContext({ userId: sec, copropertyId: coC, managementCompanyId: mcId }, async (tx) => {
+        const rows = (await tx.execute(
+          sql`select vendor_bid_countersignable(${coC}::uuid, ${bidId}::uuid, ${closesAt}) as ok`,
+        )) as unknown as Array<{ ok: boolean }>;
+        return rows[0]!.ok;
+      });
+    expect(await probe(pending, sql`now() + interval '1 day'`)).toBe(false); // window still open, proof pending
+    expect(await probe(pending, sql`now()`)).toBe(false); // now() <= closes_at at equality
+    expect(await probe(pending, sql`null::timestamptz`)).toBe(false); // no window at all: refused
+    expect(await probe(pending, sql`now() - interval '1 day'`)).toBe(true); // window passed, proof holds
+    const none = await fixtureBid({ closed: true, approval: "none" });
+    expect(await probe(none, sql`now() - interval '1 day'`)).toBe(false); // window passed, but no approval: refused
   });
 
   test("CISO item 1: the before-close refusal of the read still needs the approval proof first: not_requested, not before_close", async () => {
