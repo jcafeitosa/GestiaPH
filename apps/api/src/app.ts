@@ -67,6 +67,10 @@ import {
   handlePatchWorkTask,
 } from "./modules/operations/handlers.ts";
 import {
+  handleCreateAnnouncement,
+  handleListAnnouncements,
+} from "./modules/communications/handlers.ts";
+import {
   handleCountersignVendorBidOpening,
   handleCreateVendorInvitation,
   handleListVendorBids,
@@ -380,6 +384,8 @@ export function createApp() {
     .patch("/v1/pqrs/:id/status", async ({ request, params }) =>
       handleChangePqrsStatus(request, params.id),
     )
+    .get("/v1/communications/announcements", async ({ request }) => runInRequestTx(() => handleListAnnouncements(request)))
+    .post("/v1/communications/announcements", async ({ request }) => runInRequestTx(() => handleCreateAnnouncement(request)))
     .get("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleListSpaceNodes(request)))
     .post("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleCreateSpaceNode(request)))
     .post("/v1/space-nodes/template", async ({ request }) => runInRequestTx(() => handleApplySpaceTemplate(request)))

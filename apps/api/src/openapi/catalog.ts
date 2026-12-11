@@ -1,3 +1,9 @@
+import {
+  announcementCreateBodySchema,
+  announcementCreateResponseSchema,
+  announcementListResponseSchema,
+} from "@gestiaph/contracts/communications";
+import { ANNOUNCE_ROLES } from "../modules/communications/announcement-rules.ts";
 import { DOOR_UNLOCK_ROLE } from "../access/door-unlock-rules.ts";
 import { doorUnlockBodySchema, doorUnlockResponseSchema } from "@gestiaph/contracts/access";
 import { POLL_CLOSE_ROLES, POLL_MANAGE_ROLES, POLL_RESULTS_ROLES, POLL_VOTE_ROLES } from "../modules/polls/poll-rules.ts";
@@ -471,6 +477,22 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   },
 
   // M17 encuestas y votación ligera
+  "GET /v1/communications/announcements": {
+    access: "tenant",
+    tag: "communications",
+    summary: "List announcements (managers also see unpublished rows)",
+    response: announcementListResponseSchema,
+  },
+  "POST /v1/communications/announcements": {
+    access: "tenant",
+    tag: "communications",
+    summary: "Publish an announcement (Idempotency-Key required; crisis is admin only)",
+    roles: ANNOUNCE_ROLES,
+    headers: [IDEMPOTENCY_KEY_PARAM],
+    body: announcementCreateBodySchema,
+    response: announcementCreateResponseSchema,
+    successStatus: 201,
+  },
   "POST /v1/access/doors/:id/unlock": {
     access: "tenant",
     tag: "access",

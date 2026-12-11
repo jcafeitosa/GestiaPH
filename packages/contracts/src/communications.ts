@@ -1,0 +1,35 @@
+import { z } from "zod";
+
+// M6 comunicaciones (PR 1). Shapes match apps/api/src/modules/communications/*.ts.
+
+export const announcementAudienceSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("conjunto") }),
+  z.object({ kind: z.literal("torre"), tower: z.string().trim().min(1).max(40) }),
+  z.object({ kind: z.literal("unidad"), unitId: z.string().uuid() }),
+]);
+
+/** POST /v1/communications/announcements. Requires an Idempotency-Key header (8 to 128 characters). PR 1 accepts informativo, urgente and crisis only. */
+export const announcementCreateBodySchema = z.object({
+  title: z.string().trim().min(1).max(160),
+  body: z.string().trim().min(1).max(4000),
+  layer: z.enum(["informativo", "urgente", "crisis"]),
+  audience: announcementAudienceSchema,
+  crisisCategory: z.literal("physical_safety").nullable().optional(),
+  justification: z.string().trim().min(1).max(500).nullable().optional(),
+});
+
+export const announcementRecordSchema = z.object({
+  id: z.string().uuid(),
+  layer: z.string(),
+  title: z.string(),
+  body: z.string(),
+  audience: announcementAudienceSchema,
+  crisis_category: z.string().nullable(),
+  justification: z.string().nullable(),
+  published_at: z.string().datetime({ offset: true }),
+  created_at: z.string().datetime({ offset: true }),
+});
+
+export const announcementCreateResponseSchema = z.object({ announcement: announcementRecordSchema });
+
+export const announcementListResponseSchema = z.object({ items: z.array(announcementRecordSchema) });
