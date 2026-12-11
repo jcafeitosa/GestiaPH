@@ -38,6 +38,9 @@ function call(method: string, path: string, userId: string, body?: unknown) {
   );
 }
 
+/** A date (YYYY-MM-DD) n days after today, in UTC: keeps the window in the future for as long as the suite runs. */
+const ymd = (n: number): string => new Date(Date.now() + (n + 30) * 86_400_000).toISOString().slice(0, 10);
+
 describe("M18 HTTP: roles outside the spec §3 allow-list get 403 forbidden_role (no database)", () => {
   const blocked: Array<[string, string]> = [
     ["porteria", DEV_USER_DELTA],
@@ -107,10 +110,10 @@ describe("M18 HTTP: roles outside the spec §3 allow-list get 403 forbidden_role
   test("create validation answers 400 with stable codes, before the database", async () => {
     const cases: Array<[unknown, string]> = [
       ["{oops", "invalid_body"],
-      [{ unitId: "x", direction: "in", windowStart: "2027-01-12T14:00:00Z", windowEnd: "2027-01-12T18:00:00Z", companyName: "A", clientEventId: "c" }, "invalid_unit_id"],
-      [{ unitId: FAKE_ID, direction: "both", windowStart: "2027-01-12T14:00:00Z", windowEnd: "2027-01-12T18:00:00Z", companyName: "A", clientEventId: "c" }, "invalid_direction"],
-      [{ unitId: FAKE_ID, direction: "in", windowStart: "2027-01-12T14:00:00", windowEnd: "2027-01-12T18:00:00Z", companyName: "A", clientEventId: "c" }, "invalid_window"],
-      [{ unitId: FAKE_ID, direction: "in", windowStart: "2027-01-12T14:00:00Z", windowEnd: "2027-01-12T18:00:00Z", companyName: "A", clientEventId: "c", vehiclePlate: "1" }, "invalid_plate"],
+      [{ unitId: "x", direction: "in", windowStart: `${ymd(12)}T14:00:00Z`, windowEnd: `${ymd(12)}T18:00:00Z`, companyName: "A", clientEventId: "c" }, "invalid_unit_id"],
+      [{ unitId: FAKE_ID, direction: "both", windowStart: `${ymd(12)}T14:00:00Z`, windowEnd: `${ymd(12)}T18:00:00Z`, companyName: "A", clientEventId: "c" }, "invalid_direction"],
+      [{ unitId: FAKE_ID, direction: "in", windowStart: `${ymd(12)}T14:00:00`, windowEnd: `${ymd(12)}T18:00:00Z`, companyName: "A", clientEventId: "c" }, "invalid_window"],
+      [{ unitId: FAKE_ID, direction: "in", windowStart: `${ymd(12)}T14:00:00Z`, windowEnd: `${ymd(12)}T18:00:00Z`, companyName: "A", clientEventId: "c", vehiclePlate: "1" }, "invalid_plate"],
     ];
     for (const [body, code] of cases) {
       const res = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body);
@@ -126,8 +129,8 @@ describe("M18 HTTP: roles outside the spec §3 allow-list get 403 forbidden_role
       const res = await call("POST", "/v1/move-requests", DEV_USER_ZETA, {
         unitId: FAKE_ID,
         direction: "in",
-        windowStart: "2027-01-12T14:00:00Z",
-        windowEnd: "2027-01-12T18:00:00Z",
+        windowStart: `${ymd(12)}T14:00:00Z`,
+        windowEnd: `${ymd(12)}T18:00:00Z`,
         companyName: "Mudanzas Andes",
         vehiclePlate: "ABC123",
         clientEventId: "no-key",
@@ -159,7 +162,7 @@ describe.skipIf(!DB_TESTS)("M18 HTTP with Postgres", () => {
     direction: "in",
     companyName: "Mudanzas Andes",
     clientEventId: `http-${tag}-${crypto.randomUUID()}`,
-    ...window("2027-01-12"),
+    ...window(ymd(12)),
     ...over,
   });
 
@@ -202,7 +205,7 @@ describe.skipIf(!DB_TESTS)("M18 HTTP with Postgres", () => {
   });
 
   test("resident creates a request (201), a replay of the same clientEventId returns 200 with the same id", async () => {
-    const payload = body({ ...window("2027-01-14") });
+    const payload = body({ ...window(ymd(14)) });
     const first = await call("POST", "/v1/move-requests", DEV_USER_ZETA, payload);
     expect(first.status).toBe(201);
     const created = (await first.json()) as { move_request: { id: string; status: string } };
@@ -215,7 +218,7 @@ describe.skipIf(!DB_TESTS)("M18 HTTP with Postgres", () => {
   });
 
   test("a replay of the same clientEventId with a different body answers 409 client_event_conflict and creates nothing", async () => {
-    const payload = body({ ...window("2027-01-20") });
+    const payload = body({ ...window(ymd(20)) });
     const first = await call("POST", "/v1/move-requests", DEV_USER_ZETA, payload);
     expect(first.status).toBe(201);
     createdRequests.push(((await first.json()) as { move_request: { id: string } }).move_request.id);
@@ -227,18 +230,18 @@ describe.skipIf(!DB_TESTS)("M18 HTTP with Postgres", () => {
 
   test("the daily quota (RN-1) refuses a second request on the same local day with 409 quota_exceeded", async () => {
     await setPolicy({ maxMovesPerDay: 1 });
-    const one = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window("2027-01-21") }));
+    const one = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window(ymd(21)) }));
     expect(one.status).toBe(201);
     createdRequests.push(((await one.json()) as { move_request: { id: string } }).move_request.id);
 
-    const two = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window("2027-01-21", "09:00", "10:00") }));
+    const two = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window(ymd(21), "09:00", "10:00") }));
     expect(two.status).toBe(409);
     expect(await two.json()).toMatchObject({ error: "quota_exceeded" });
     await setPolicy({});
   });
 
   test("the requester cancels their own request (200); a cancelled request cannot be approved", async () => {
-    const created = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window("2027-01-22") }));
+    const created = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window(ymd(22)) }));
     const id = ((await created.json()) as { move_request: { id: string } }).move_request.id;
     createdRequests.push(id);
 
@@ -252,7 +255,7 @@ describe.skipIf(!DB_TESTS)("M18 HTTP with Postgres", () => {
   });
 
   test("a plate is accepted, hashed and never returned or stored in clear", async () => {
-    const res = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window("2027-01-15"), vehiclePlate: "abc-123" }));
+    const res = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window(ymd(15)), vehiclePlate: "abc-123" }));
     expect(res.status).toBe(201);
     const json = (await res.json()) as { move_request: { id: string; has_vehicle: boolean } };
     createdRequests.push(json.move_request.id);
@@ -264,20 +267,20 @@ describe.skipIf(!DB_TESTS)("M18 HTTP with Postgres", () => {
   });
 
   test("blackout (T-7) and lead time (RN-3) refuse with 409 and 422, creating nothing", async () => {
-    await setPolicy({ blackoutDates: ["2027-01-16"] });
-    const blackout = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window("2027-01-16") }));
+    await setPolicy({ blackoutDates: [ymd(16)] });
+    const blackout = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window(ymd(16)) }));
     expect(blackout.status).toBe(409);
     expect(await blackout.json()).toMatchObject({ error: "blackout_date" });
 
     await setPolicy({ leadTimeDays: 365 });
-    const lead = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window("2027-01-17") }));
+    const lead = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window(ymd(17)) }));
     expect(lead.status).toBe(422);
     expect(await lead.json()).toMatchObject({ error: "lead_time" });
     await setPolicy({});
   });
 
   test("admin approves once (token shown once), a second approve is 409, rejection requires a reason", async () => {
-    const created = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window("2027-01-18") }));
+    const created = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window(ymd(18)) }));
     const { move_request } = (await created.json()) as { move_request: { id: string } };
     createdRequests.push(move_request.id);
 
@@ -291,7 +294,7 @@ describe.skipIf(!DB_TESTS)("M18 HTTP with Postgres", () => {
     expect(twice.status).toBe(409);
     expect(await twice.json()).toMatchObject({ error: "invalid_transition" });
 
-    const other = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window("2027-01-19") }));
+    const other = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window(ymd(19)) }));
     const otherId = ((await other.json()) as { move_request: { id: string } }).move_request.id;
     createdRequests.push(otherId);
     const noReason = await call("POST", `/v1/move-requests/${otherId}/reject`, DEV_USER_ALPHA, {});
@@ -324,7 +327,7 @@ describe.skipIf(!DB_TESTS)("M18 HTTP with Postgres", () => {
   });
 
   test("T-9: a request for a CO copropiedad stores country_code CO derived from the coproperty", async () => {
-    const created = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window("2027-01-23") }));
+    const created = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window(ymd(23)) }));
     expect(created.status).toBe(201);
     const id = ((await created.json()) as { move_request: { id: string } }).move_request.id;
     createdRequests.push(id);
@@ -344,8 +347,8 @@ describe.skipIf(!DB_TESTS)("M18 HTTP with Postgres", () => {
         unitId: unitB,
         direction: "in",
         status: "requested",
-        windowStart: new Date("2027-01-24T14:00:00Z"),
-        windowEnd: new Date("2027-01-24T18:00:00Z"),
+        windowStart: new Date(`${ymd(24)}T14:00:00Z`),
+        windowEnd: new Date(`${ymd(24)}T18:00:00Z`),
         companyName: "Ajena",
         requestedBy: "cross-b",
       });

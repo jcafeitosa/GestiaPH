@@ -30,6 +30,9 @@ import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../t
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const PLATE_KEY = "t".repeat(32);
 
+/** A date (YYYY-MM-DD) n days after today, in UTC: keeps the window in the future for as long as the suite runs. */
+const ymd = (n: number): string => new Date(Date.now() + (n + 30) * 86_400_000).toISOString().slice(0, 10);
+
 describe.skipIf(!enabled)("M18 move core (Postgres)", () => {
   const mc = crypto.randomUUID();
   const coA = crypto.randomUUID();
@@ -64,8 +67,8 @@ describe.skipIf(!enabled)("M18 move core (Postgres)", () => {
     const parsed = validateMoveRequestInput({
       unitId: res1.unitId,
       direction: "in",
-      windowStart: "2027-01-12T14:00:00Z",
-      windowEnd: "2027-01-12T18:00:00Z",
+      windowStart: `${ymd(12)}T14:00:00Z`,
+      windowEnd: `${ymd(12)}T18:00:00Z`,
       companyName: "Mudanzas Andes",
       clientEventId: `evt-${crypto.randomUUID()}`,
       ...over,
@@ -130,7 +133,7 @@ describe.skipIf(!enabled)("M18 move core (Postgres)", () => {
   });
 
   test("a resident sees only requests for units where they hold a membership", async () => {
-    const r1 = await createMoveRequest(res1.ctx, request({ windowStart: "2027-01-13T14:00:00Z", windowEnd: "2027-01-13T18:00:00Z" }), null, now);
+    const r1 = await createMoveRequest(res1.ctx, request({ windowStart: `${ymd(13)}T14:00:00Z`, windowEnd: `${ymd(13)}T18:00:00Z` }), null, now);
     if (!r1.ok) throw new Error(r1.error);
     const mine = await listMoveRequests(res1.ctx, false);
     expect(mine.map((r) => r.id)).toContain(r1.value.record.id);
@@ -165,7 +168,7 @@ describe.skipIf(!enabled)("M18 move core (Postgres)", () => {
   });
 
   test("idempotency by client_event_id: replay returns the stored request; different payload conflicts", async () => {
-    const input = request({ unitId: res2.unitId, windowStart: "2027-01-20T14:00:00Z", windowEnd: "2027-01-20T18:00:00Z", clientEventId: `idem-${tag}` });
+    const input = request({ unitId: res2.unitId, windowStart: `${ymd(20)}T14:00:00Z`, windowEnd: `${ymd(20)}T18:00:00Z`, clientEventId: `idem-${tag}` });
     const first = await createMoveRequest(res2.ctx, input, null, now);
     const again = await createMoveRequest(res2.ctx, input, null, now);
     expect(first.ok && again.ok).toBe(true);
@@ -173,7 +176,7 @@ describe.skipIf(!enabled)("M18 move core (Postgres)", () => {
     expect(again.value.replayed).toBe(true);
     expect(again.value.record.id).toBe(first.value.record.id);
     expect(first.value.replayed).toBe(false);
-    const changed = request({ unitId: res2.unitId, windowStart: "2027-01-20T15:00:00Z", windowEnd: "2027-01-20T18:00:00Z", clientEventId: `idem-${tag}` });
+    const changed = request({ unitId: res2.unitId, windowStart: `${ymd(20)}T15:00:00Z`, windowEnd: `${ymd(20)}T18:00:00Z`, clientEventId: `idem-${tag}` });
     expect(await createMoveRequest(res2.ctx, changed, null, now)).toEqual({ ok: false, error: "client_event_conflict" });
     const rows = await withTenantContext(admin, (tx) => tx.select().from(moveRequest).where(and(eq(moveRequest.copropertyId, coA), eq(moveRequest.clientEventId, `idem-${tag}`))));
     expect(rows).toHaveLength(1);
@@ -183,7 +186,7 @@ describe.skipIf(!enabled)("M18 move core (Postgres)", () => {
     const plate = "XYZ987";
     const created = await createMoveRequest(
       owner.ctx,
-      request({ unitId: owner.unitId, windowStart: "2027-01-25T14:00:00Z", windowEnd: "2027-01-25T18:00:00Z", companyName: "Mudanzas Sur" }),
+      request({ unitId: owner.unitId, windowStart: `${ymd(25)}T14:00:00Z`, windowEnd: `${ymd(25)}T18:00:00Z`, companyName: "Mudanzas Sur" }),
       hashPlate(plate, PLATE_KEY),
       now,
     );
@@ -210,7 +213,7 @@ describe.skipIf(!enabled)("M18 move core (Postgres)", () => {
   });
 
   test("a resident can cancel their own request; another resident cannot; a cancelled request releases its quota slot", async () => {
-    const created = await createMoveRequest(res1.ctx, request({ windowStart: "2027-01-28T14:00:00Z", windowEnd: "2027-01-28T18:00:00Z" }), null, now);
+    const created = await createMoveRequest(res1.ctx, request({ windowStart: `${ymd(28)}T14:00:00Z`, windowEnd: `${ymd(28)}T18:00:00Z` }), null, now);
     if (!created.ok) throw new Error(created.error);
     const id = created.value.record.id;
     expect(await transitionMoveRequest(res2.ctx, id, "cancelled", {}, now)).toEqual({ ok: false, error: "forbidden_role" });
@@ -220,7 +223,7 @@ describe.skipIf(!enabled)("M18 move core (Postgres)", () => {
   });
 
   test("rejection stores the reason and emits the rejected event; council reads the policy", async () => {
-    const created = await createMoveRequest(res1.ctx, request({ windowStart: "2027-01-29T14:00:00Z", windowEnd: "2027-01-29T18:00:00Z" }), null, now);
+    const created = await createMoveRequest(res1.ctx, request({ windowStart: `${ymd(29)}T14:00:00Z`, windowEnd: `${ymd(29)}T18:00:00Z` }), null, now);
     if (!created.ok) throw new Error(created.error);
     const rejected = await transitionMoveRequest(admin, created.value.record.id, "rejected", { reason: "Póliza pendiente" }, now);
     expect(rejected.ok && rejected.value.record).toMatchObject({ status: "rejected", decision_reason: "Póliza pendiente" });

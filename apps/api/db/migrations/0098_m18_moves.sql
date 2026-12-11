@@ -44,7 +44,7 @@ ALTER TABLE "move_policy" ADD CONSTRAINT "move_policy_coproperty_id_coproperties
 ALTER TABLE "move_request" ADD CONSTRAINT "move_request_unit_fk" FOREIGN KEY ("unit_id","coproperty_id") REFERENCES "public"."unit"("id","coproperty_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "move_request_window_idx" ON "move_request" USING btree ("coproperty_id","window_start");--> statement-breakpoint
 CREATE POLICY "move_policy_tenant_isolation" ON "move_policy" AS PERMISSIVE FOR ALL TO public USING ("move_policy"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("move_policy"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "move_request_tenant_isolation" ON "move_request" AS PERMISSIVE FOR ALL TO public USING ("move_request"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("move_request"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);
+CREATE POLICY "move_request_tenant_isolation" ON "move_request" AS PERMISSIVE FOR ALL TO public USING ("move_request"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid) WITH CHECK ("move_request"."coproperty_id" = nullif(current_setting('app.coproperty_id', true), '')::uuid);--> statement-breakpoint
 ALTER TABLE "move_policy" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "move_request" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE, DELETE ON "move_policy", "move_request" TO gestiaph_app;
+GRANT SELECT, INSERT, UPDATE ON "move_policy", "move_request" TO gestiaph_app;

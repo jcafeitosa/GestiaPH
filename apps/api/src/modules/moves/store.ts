@@ -334,6 +334,8 @@ export function transitionMoveRequest(
       patch.tokenHash = issued.tokenHash;
     }
     if (to === "rejected") patch.decisionReason = opts.reason ?? null;
+    // A cancelled request must not keep a valid gate token hash.
+    if (to === "cancelled") patch.tokenHash = null;
 
     const [updated] = await tx
       .update(moveRequest)
