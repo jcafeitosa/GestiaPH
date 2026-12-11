@@ -5,9 +5,10 @@ x-api-build: &api-build
   context: .
   dockerfile: apps/api/Dockerfile
 
-x-database-url: &database-url ${DATABASE_URL:-postgres://gestiaph_owner:${POSTGRES_OWNER_PASSWORD:?set POSTGRES_OWNER_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
-# Runtime API: the login role gestiaph_api (NOINHERIT, no path to the table owner, P0 G-TENANT). Migrations keep the owner.
-x-api-database-url: &api-database-url ${API_DATABASE_URL:-postgres://gestiaph_api:${POSTGRES_API_PASSWORD:?set POSTGRES_API_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
+# Migrations run as the table owner (DDL). The API never reads this value.
+x-migrate-database-url: &migrate-database-url ${MIGRATE_DATABASE_URL:-postgres://gestiaph_owner:${POSTGRES_OWNER_PASSWORD:?set POSTGRES_OWNER_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
+# Runtime API: the login role gestiaph_api (NOINHERIT, no path to the table owner, P0 G-TENANT).
+x-api-database-url: &api-database-url ${DATABASE_URL:-postgres://gestiaph_api:${POSTGRES_API_PASSWORD:?set POSTGRES_API_PASSWORD}@db:5432/${POSTGRES_DB:-gestiaph}}
 
 services:
   db:
@@ -73,7 +74,7 @@ services:
     command: ["bun", "run", "db:migrate"]
     environment:
       APP_ENV: ${APP_ENV:?set APP_ENV (development|production) in .env}
-      DATABASE_URL: *database-url
+      MIGRATE_DATABASE_URL: *migrate-database-url
     depends_on:
       db:
         condition: service_healthy

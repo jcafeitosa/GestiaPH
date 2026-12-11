@@ -3,7 +3,8 @@
 // NODE_ENV (unset: derived from APP_ENV; "test" only under bun test, which sets it) -> auth, db/client, db/seed, integrations/agents/well-known
 // GESTIAPH_E0_DEV_AUTH (off; 1 refused unless dev/test) -> app, tenant/auth-dev
 // WEB_ORIGIN (http://localhost:5173 in dev/test; required by assertServerEnv) -> app, auth
-// DATABASE_URL (required) -> db/client, db/migrate, drizzle.config.ts
+// DATABASE_URL (required; the gestiaph_api login, P0 G-TENANT) -> db/client
+// MIGRATE_DATABASE_URL (required by migrate and drizzle-kit; the table owner, never read by the API) -> db/migrate, drizzle.config.ts
 // TEST_DATABASE_URL (empty; read only under bun test) -> db/client, test suites
 // BETTER_AUTH_URL (required by assertServerEnv) -> auth, integrations/agents/mcp-transport
 // BETTER_AUTH_SECRET (required by assertServerEnv) -> auth
@@ -24,7 +25,7 @@
 // - APP_ENV and NODE_ENV must agree. One exception: NODE_ENV=test with APP_ENV=development, because bun test sets
 //   NODE_ENV=test and must not fail under a development .env.
 // - GESTIAPH_E0_DEV_AUTH=1 is refused outside development/test.
-// DB tooling (migrate, seed, drizzle-kit) needs DATABASE_URL and nothing else: no HTTP variable is checked here.
+// DB tooling (migrate, seed, drizzle-kit) needs MIGRATE_DATABASE_URL and nothing else: no HTTP variable is checked here.
 // The HTTP server (src/index.ts) calls assertServerEnv() to require its production variables.
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -163,6 +164,9 @@ export function parseShutdownTimeout(raw: string | undefined): number {
 export const env = {
   get DATABASE_URL() {
     return required("DATABASE_URL");
+  },
+  get MIGRATE_DATABASE_URL() {
+    return required("MIGRATE_DATABASE_URL");
   },
   get BETTER_AUTH_URL() {
     return required("BETTER_AUTH_URL");
