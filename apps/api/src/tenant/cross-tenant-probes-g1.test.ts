@@ -24,7 +24,7 @@ import {
   user,
 } from "../db/schema.ts";
 import { DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA } from "./dev-store.ts";
-import { DB_TESTS, type Probe, defineProbeSuite, findParent, firstId, parentOf, setParent } from "./cross-tenant-probe.ts";
+import { B, DB_TESTS, MC_OTHER, type Probe, defineProbeSuite, findParent, firstId, parentOf, setParent } from "./cross-tenant-probe.ts";
 
 const DEV_MC = DEV_MANAGEMENT_COMPANY_ID;
 
@@ -101,12 +101,15 @@ export const PROBES: Probe[] = [
       // memberships_active_link_insert (migration 0085) refuses a membership unless an ACTIVE coproperty_management
       // link exists for its exact (coproperty, management company). Seed that link for the coproperty first.
       const linkId = randomUUID();
+      // B sits under its own management company. Under a shared one, tenant A's context would see B's link through
+      // coproperty_management_tenant_read (the management company clause), which is a separate finding (see #482 review).
+      const mc = co === B ? MC_OTHER : DEV_MC;
       await tx.execute(sql`
         insert into coproperty_management (id, coproperty_id, management_company_id, status, started_at)
-        values (${linkId}::uuid, ${co}::uuid, ${DEV_MC}::uuid, 'ACTIVE', now())`);
+        values (${linkId}::uuid, ${co}::uuid, ${mc}::uuid, 'ACTIVE', now())`);
       setParent(scope, "link", co, linkId);
     },
-    seedManagementCompany: () => DEV_MC,
+    seedManagementCompany: (co) => (co === B ? MC_OTHER : DEV_MC),
     insert: async (tx, co, ctx) => {
       // The attack adds tenant A's own user to coproperty B. That user has no membership in B, so the only refusal
       // available is the WITH CHECK on coproperty_id.
