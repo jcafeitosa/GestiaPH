@@ -17,7 +17,6 @@ import {
   workTask,
 } from "../../db/schema.ts";
 import { isExclusionViolation } from "../../db/pg-errors.ts";
-import { appendEvents } from "../../events/event-store.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID } from "../../tenant/dev-store.ts";
 import { assertOwnerHelperAllowed, ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 import { enterOwnerTenantScope, withTenantContext, type DbTx } from "../../tenant/rls.ts";
