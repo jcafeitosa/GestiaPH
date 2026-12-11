@@ -2,6 +2,8 @@
 # Testes do roteador scripts/ai/route.sh. Não chama modelo: usa ROUTE_PLAN_ONLY=1
 # e um `omp` falso que devolve só o JSON de uso. Falha de execução conta como falha.
 set -uo pipefail
+# Ambiente isolado: o teste não herda limites ou chaves do shell de quem roda.
+unset ROUTE_SAFETY ROUTE_COOLDOWN_S ROUTE_NIM_HOURLY_BUDGET ROUTE_STATE_DIR NVIDIA_API_KEY
 
 here="$(cd "$(dirname "$0")" && pwd)"
 route="$here/route.sh"
@@ -56,8 +58,8 @@ run_plan() {  # run_plan <env...> -- <papel>
 }
 
 plan_mac() {  # plan_mac <papel> [FAKE_CODEX_USED]
-  run_plan PATH="$work/mac-bin:$PATH" ROUTE_SAFETY="${ROUTE_SAFETY:-0.70}" \
-    ROUTE_STATE_DIR="$work/state-mac-$RANDOM" FAKE_CODEX_USED="${2:-0.10}" \
+  run_plan PATH="$work/mac-bin:$PATH" \
+    ROUTE_SAFETY=0.70 ROUTE_STATE_DIR="$work/state-mac-$RANDOM" FAKE_CODEX_USED="${2:-0.10}" \
     "$route" "$1" - <<<"teste"
 }
 
@@ -71,8 +73,8 @@ first() { echo "${1%% *}"; }
 has_lane() { case " $1 " in *" $2 "*) echo 1 ;; *) echo 0 ;; esac; }
 
 # Primazia: codex-luna (0,50 de consumo) continua na frente do NIM (0,00, sem registro local).
-check "mac worker primario na frente mesmo mais carregado que NIM" "codex-luna" \
-  "$(first "$(plan_mac worker 0.50)")"
+check "mac worker plano completo (primaria, depois NIM e demais)" \
+  "codex-luna nim-lightning cli-luna codex-luna5" "$(plan_mac worker 0.50)"
 check "mac critical primario gpt-6.2-sol na frente" "codex-sol" "$(first "$(plan_mac critical 0.50)")"
 check "mac leader primario gpt-6.1-terra na frente" "codex-terra" "$(first "$(plan_mac leader 0.50)")"
 
@@ -82,13 +84,14 @@ check "mac primario acima da margem sai do plano" "0" "$(has_lane "$p" codex-lun
 check "mac primario acima da margem: proxima elegivel e NIM" "nim-lightning" "$(first "$p")"
 
 # Nuvem sem omp: NIM é a única lane, nenhum cli-.
-check "nuvem worker so NIM" "nim-lightning" "$(plan_cloud worker)"
+check "nuvem worker plano completo so NIM" "nim-lightning" "$(plan_cloud worker)"
 check "nuvem critical so NIM" "nim-lightning" "$(plan_cloud critical)"
 check "nuvem review so NIM" "nim-vl" "$(plan_cloud review)"
 
 # Claude nunca aparece em nenhum plano, nem com sufixo de modelo.
 for role in critical leader worker review; do
   for plan in "$(plan_mac "$role")" "$(plan_cloud "$role")"; do
+    case "$plan" in ERRO_EXECUCAO*) echo "FAIL erro de execucao no papel $role"; fails=$((fails + 1)); continue ;; esac
     case " $plan " in
       *" claude"*) echo "FAIL claude apareceu no plano de $role: $plan"; fails=$((fails + 1)) ;;
     esac
