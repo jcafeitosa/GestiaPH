@@ -5,7 +5,7 @@
 set -uo pipefail
 # Ambiente isolado: nada herdado do shell de quem roda.
 for v in $(env | grep -o '^ROUTE_[A-Z_]*' ); do unset "$v"; done
-unset NVIDIA_API_KEY FAKE_LOG FAKE_OMP_FAIL FAKE_CODEX_FAIL FAKE_CODEX_USED FAKE_USAGE_JSON
+unset NVIDIA_API_KEY FAKE_LOG FAKE_PROMPT FAKE_OMP_FAIL FAKE_OMP_EMPTY FAKE_CODEX_FAIL FAKE_CODEX_USED FAKE_USAGE_JSON
 
 # Estado isolado: nada escrito no HOME real de quem roda.
 export HOME="$(mktemp -d "${TMPDIR:-/tmp}/route-home.XXXXXX")"
@@ -14,6 +14,7 @@ route="$here/route.sh"
 work="$(mktemp -d "${TMPDIR:-/tmp}/route-test.XXXXXX")"
 fails=0
 n=0
+printf 'teste' > "$work/teste.txt"
 
 # omp falso: `usage --json` devolve FAKE_USAGE_JSON (ou um padrão com consumo de FAKE_CODEX_USED).
 mkdir -p "$work/mac-bin"
@@ -145,7 +146,7 @@ route_run() {
   local role="$1"
   set +e
   # Dry-run é o padrão: nenhum teste pode chamar modelo real. Só ROUTE_PLAN_ONLY sai antes.
-  env ROUTE_DRY_RUN=1 "${envs[@]}" ROUTE_STATE_DIR="$state" "$route" "$role" - <<<"teste" > "$work/out" 2> "$work/err"
+  env ROUTE_DRY_RUN=1 "${envs[@]}" ROUTE_STATE_DIR="$state" "$route" "$role" - < "$work/teste.txt" > "$work/out" 2> "$work/err"
   echo $? > "$work/code"
   set -e
 }
@@ -192,7 +193,7 @@ codex-luna openai-codex/gpt-6-luna
 codex-luna5 openai-codex/gpt-5.6-luna
 nim-lightning nvidia/nvidia/nemotron-3.5-lightning-30b-a3b
 nim-vl nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b"
-got_map="$(env ROUTE_LIST_MODELS=1 "$route" worker - <<<"teste")"
+got_map="$(env ROUTE_LIST_MODELS=1 "$route" worker - < "$work/teste.txt")"
 check "mapa completo lane->modelo bate com a tabela" "$expected_map" "$got_map"
 check "plano completo critical (Mac)" "codex-sol nim-lightning cli-sol codex-terra" \
   "$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_CODEX_USED=0.50 -- critical)"
@@ -215,9 +216,10 @@ fb="$(S)"; exhaust_nim "$fb"
 route_run "$fb" "PATH=$work/mac-bin:$work/cloud-bin" ROUTE_DRY_FAIL="codex-luna" -- worker
 check "mac fallback worker vai para cli-luna (gpt-6-luna via codex exec)" \
   "dry-run lane=cli-luna model=gpt-6-luna (codex exec)" "$(cat "$work/out")"
-route_run "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_CODEX_USED=0.50 ROUTE_DRY_FAIL="codex-luna cli-luna" -- worker
-check "mac fallback worker chega a NIM com modelo nvidia real" \
-  "dry-run lane=nim-lightning model=nvidia/nvidia/nemotron-3.5-lightning-30b-a3b" "$(cat "$work/out")"
+nx="$(S)"; exhaust_nim "$nx"
+route_run "$nx" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_CODEX_USED=0.50 ROUTE_DRY_FAIL="codex-luna cli-luna" -- worker
+check "mac fallback worker com NIM esgotado vai para codex-luna5 (gpt-5.6-luna)" \
+  "dry-run lane=codex-luna5 model=openai-codex/gpt-5.6-luna" "$(cat "$work/out")"
 
 # Plano e dry-run não chamam binário nenhum.
 : > "$FAKE_LOG"
@@ -269,6 +271,15 @@ check "falha real do NIM: cooldown gravado" "1" \
   "$(python3 -c "import json,sys; print(1 if 'nim-lightning' in json.load(open(sys.argv[1])) else 0)" "$nst2/cooldown.json")"
 route_run "$(S)" "PATH=$work/cloud-bin" NVIDIA_API_KEY=test-only ROUTE_DRY_RUN=0 \
   ROUTE_NIM_URL="https://exemplo.invalido/v1" -- worker
+set +e
+env PATH="$work/cloud-bin" NVIDIA_API_KEY=test-only ROUTE_DRY_RUN=0 \
+  ROUTE_NIM_URL="http://127.0.0.1:@attacker.example/v1" ROUTE_STATE_DIR="$(S)" \
+  "$route" worker "$work/teste.txt" > "$work/out" 2> "$work/err"
+bcode=$?
+set -e
+check "ROUTE_NIM_URL com usuario falso (127.0.0.1:@host) e recusado" "1" "$bcode"
+check "ROUTE_NIM_URL com usuario falso: nada enviado ao host externo" "1" \
+  "$(grep -c 'só aceita 127.0.0.1' "$work/err" || true)"
 check "ROUTE_NIM_URL fora de 127.0.0.1 e recusado (chave nao vai para outro host)" "1" \
   "$(grep -c 'só aceita 127.0.0.1' "$work/err" || true)"
 
@@ -294,7 +305,7 @@ check "execucao real critical com falha da primaria: cli-sol (gpt-6.2-sol via co
   "resposta-codex-gpt-6.2-sol" "$(cat "$work/out")"
 
 # Prompt de arquivo com várias linhas chega ao binário idêntico (sem newline final).
-printf 'linha um\nlinha dois com acento: ção' > "$work/prompt-multi.txt"
+printf 'linha um\nlinha dois com acento: ção\n\n' > "$work/prompt-multi.txt"
 rm -f "$FAKE_PROMPT"
 route_run "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" ROUTE_DRY_RUN=0 -- worker
 set +e; route_stdin_file() { env PATH="$work/mac-bin:$work/cloud-bin" ROUTE_DRY_RUN=0 ROUTE_STATE_DIR="$(S)" "$route" worker "$work/prompt-multi.txt" > /dev/null 2>&1; }; route_stdin_file; set -e
@@ -411,7 +422,7 @@ ok "claude fora de todos os planos (Mac e nuvem, todos os papeis)"
 
 # ---------- 6b. Nuvem sem chave NVIDIA: nenhuma lane elegível, saída 75 ----------
 set +e
-env PATH="$work/cloud-bin" ROUTE_DRY_RUN=1 ROUTE_STATE_DIR="$(S)" "$route" worker - <<<"teste" >/dev/null 2>&1
+env PATH="$work/cloud-bin" ROUTE_DRY_RUN=1 ROUTE_STATE_DIR="$(S)" "$route" worker - < "$work/teste.txt" >/dev/null 2>&1
 nk=$?
 set -e
 check "nuvem sem NVIDIA_API_KEY: saida 75 (NIM indisponivel)" "75" "$nk"

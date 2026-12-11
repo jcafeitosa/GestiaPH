@@ -68,21 +68,20 @@ else
 fi
 primary="${chain%% *}"
 
-if [[ "$input" == "-" ]]; then
-  prompt="$(cat)"
-else
-  prompt="$(cat -- "$input")"
-fi
-if [[ -z "$prompt" ]]; then
-  echo "prompt vazio" >&2
-  exit 2
-fi
-
 run_id="$(date -u +%Y%m%dT%H%M%SZ)-${role}-$$"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/route.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 prompt_file="$tmp/prompt.txt"
-printf '%s' "$prompt" > "$prompt_file"
+# Byte a byte: o prompt vai para o arquivo sem passar pelo shell (sem perder quebras de linha).
+if [[ "$input" == "-" ]]; then
+  cat > "$prompt_file"
+else
+  cat -- "$input" > "$prompt_file"
+fi
+if [[ ! -s "$prompt_file" ]]; then
+  echo "prompt vazio" >&2
+  exit 2
+fi
 usage_json="$tmp/usage.json"
 
 # Seleção da próxima lane: lê o consumo atual e devolve as elegíveis, da menor para a maior carga.
@@ -239,7 +238,11 @@ body = json.dumps({
 NIM_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
 override = os.environ.get("ROUTE_NIM_URL", "")
 if override:
-    if not override.startswith("http://127.0.0.1:"):
+    from urllib.parse import urlsplit
+    parts = urlsplit(override)
+    # Só http://127.0.0.1 sem usuário/senha. Compara o host real (não o texto), para não
+    # aceitar truques como http://127.0.0.1:@host-externo/.
+    if parts.scheme != "http" or parts.hostname != "127.0.0.1" or parts.username or parts.password:
         sys.stderr.write("nim: ROUTE_NIM_URL só aceita 127.0.0.1 (testes)\n")
         sys.exit(2)
     NIM_URL = override
