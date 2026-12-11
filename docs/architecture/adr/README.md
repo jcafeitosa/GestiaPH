@@ -36,7 +36,7 @@
 | [ADR-033](ADR-033-orquestrador-deploy-ambientes.md) | Orquestrador, deploy e ambientes (Kubernetes gerenciado, GitOps, staging e produção; fecha a hospedagem do ADR-029) | proposed |
 | [ADR-032](ADR-032-openbot-modulo-plataforma-integracao.md) | OpenBot como módulo da plataforma (M64): fronteira de dados, SSO, eventos NATS por organização, UI embutida e fatias | proposed |
 | [ADR-035](ADR-035-analytics-vision-360.md) | Analytics Visión 360: fatos agregados com RLS, projetores sobre M73 e predição determinística | proposed |
-| [ADR-036](ADR-036-modelo-confianca-guc-tenant.md) | Modelo de confiança dos GUC de tenant (quem define app.user_id e app.coproperty_id) | proposed |
+| [ADR-036](ADR-036-modelo-confianca-guc-tenant.md) | Modelo de confiança dos GUC de tenant: opção A agora, B' como gate de go-live | accepted (B' pendente) |
 
 **Nota:** nomes canônicos únicos por ADR. Não adicionar ficheiros paralelos com sufixos diferentes para o mesmo número (conteúdo de webhooks/MQTT vive dentro de ADR-002 e ADR-004).
 
