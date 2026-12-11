@@ -30,7 +30,7 @@ async function tasksFromCase(pqrsId: string) {
 describe.skipIf(!DB_TESTS)("D-3: PQRS routed to M11 creates its maintenance task", () => {
   beforeEach(resetOperationsFixtures);
 
-  test("a maintenance case yields a task whose source is the case", async () => {
+  test("T-4: task created with source_type=pqrs", async () => {
     const pqrs = await createPqrs(ctxA, "Filtración en garaje N2", "PQRS-QUE", "M11");
     const result = await createTaskFromPqrs(ctxA, pqrs.id, { priority: "high" });
     expect(result.ok && result.created).toBe(true);
@@ -46,7 +46,7 @@ describe.skipIf(!DB_TESTS)("D-3: PQRS routed to M11 creates its maintenance task
     expect(task?.title).not.toContain("1204");
   });
 
-  test("RN-10: asking again for the same case returns the existing task, never a second one", async () => {
+  test("T-5: duplicate PQRS yields no second task (asking again returns the existing task, RN-10)", async () => {
     const pqrs = await createPqrs(ctxA, "Ascensor torre B detenido", "PQRS-QUE", "M11");
     const first = await createTaskFromPqrs(ctxA, pqrs.id, { priority: "routine" });
     const second = await createTaskFromPqrs(ctxA, pqrs.id, { priority: "routine" });
@@ -55,7 +55,7 @@ describe.skipIf(!DB_TESTS)("D-3: PQRS routed to M11 creates its maintenance task
     expect(await tasksFromCase(pqrs.id)).toHaveLength(1);
   });
 
-  test("RN-10 under concurrency: two simultaneous requests create exactly one task", async () => {
+  test("T-5: duplicate PQRS yields no second task under concurrency (two simultaneous requests, RN-10)", async () => {
     const pqrs = await createPqrs(ctxA, "Fuga de agua en piso 5", "PQRS-QUE", "M11");
     const results = await Promise.all([
       createTaskFromPqrs(ctxA, pqrs.id, { priority: "emergency" }),

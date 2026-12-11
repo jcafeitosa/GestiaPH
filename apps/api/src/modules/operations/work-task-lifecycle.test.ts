@@ -1,9 +1,11 @@
 // M11 work task lifecycle against Postgres: the state machine wired into PATCH, the 400/404/409 answers of the route,
 // and cross-tenant isolation of writes. Needs only the grants of migrations 0013 and 0030 (UPDATE status and assignee).
-// Runs only when TEST_DATABASE_URL is set; the 400 and 403 gates run before the database and need none.
+// Runs only when TEST_DATABASE_URL is set; the 400, 401 and 403 gates run before the database and need none.
 import { beforeEach, describe, expect, test } from "bun:test";
+import { sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
 import { Role, type RoleId } from "../../auth/roles.ts";
+import { workTaskEvent } from "../../db/schema.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_COPROPERTY_B,
@@ -11,8 +13,11 @@ import {
   DEV_USER_ALPHA,
   DEV_USER_BETA,
   DEV_USER_DELTA,
+  DEV_USER_IOTA,
   DEV_USER_THETA,
+  DEV_USER_ZETA,
 } from "../../tenant/dev-store.ts";
+import { withTenantContext } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { changeWorkTaskStatus, listWorkTasks, resetOperationsFixtures } from "./store.ts";
 
@@ -31,6 +36,19 @@ function patch(user: string, taskId: string, body: unknown, copropertyId = DEV_C
   });
 }
 
+/** A PATCH with a raw (possibly malformed) body, so the JSON parser is what gets tested. */
+function patchRaw(user: string, taskId: string, raw: string): Request {
+  return new Request(`http://localhost/v1/workforce/tasks/${taskId}`, {
+    method: "PATCH",
+    headers: {
+      "x-dev-user-id": user,
+      "x-coproperty-id": DEV_COPROPERTY_A,
+      "content-type": "application/json",
+    },
+    body: raw,
+  });
+}
+
 const ctxFor = (copropertyId: string, userId: string = DEV_USER_ALPHA, roles: RoleId[] = [Role.ADMIN_PH]): TenantContext => ({
   userId,
   managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
@@ -40,6 +58,17 @@ const ctxFor = (copropertyId: string, userId: string = DEV_USER_ALPHA, roles: Ro
 
 async function statusOf(taskId: string): Promise<string | undefined> {
   return (await listWorkTasks(ctxFor(DEV_COPROPERTY_A))).find((t) => t.id === taskId)?.status;
+}
+
+/** The history rows of one task, read as coproperty A (RLS applies to the read). */
+async function eventsOf(taskId: string) {
+  return withTenantContext(ctxFor(DEV_COPROPERTY_A), (tx) =>
+    tx
+      .select()
+      .from(workTaskEvent)
+      .where(sql`${workTaskEvent.workTaskId} = ${taskId}`)
+      .orderBy(workTaskEvent.seq),
+  );
 }
 
 describe("T-1: PATCH with a status outside the enum (no database needed)", () => {
@@ -55,9 +84,46 @@ describe("T-1: PATCH with a status outside the enum (no database needed)", () =>
     expect(await res.json()).toMatchObject({ error: "invalid_status" });
   });
 
-  test("porteria is refused with 403 before the body is read", async () => {
+  test("T-9: porteria cannot PATCH: 403 before the body is read", async () => {
     const res = await app.handle(patch(DEV_USER_DELTA, "task-002", { status: "closed" }));
     expect(res.status).toBe(403);
+  });
+});
+
+describe("authentication and body gates on PATCH (no database needed)", () => {
+  test("PATCH without the dev user header answers 401", async () => {
+    const res = await app.handle(
+      new Request("http://localhost/v1/workforce/tasks/task-002", {
+        method: "PATCH",
+        headers: { "x-coproperty-id": DEV_COPROPERTY_A, "content-type": "application/json" },
+        body: JSON.stringify({ status: "in_progress" }),
+      }),
+    );
+    expect(res.status).toBe(401);
+  });
+
+  test("malformed JSON answers 400 invalid_json and does not echo the body", async () => {
+    const res = await app.handle(patchRaw(DEV_USER_ALPHA, "task-002", '{"status": "sentinel-raw-qq"'));
+    const text = await res.text();
+    expect(res.status).toBe(400);
+    expect(JSON.parse(text)).toMatchObject({ error: "invalid_json" });
+    expect(text).not.toContain("sentinel-raw-qq");
+  });
+
+  test("a non-object JSON body answers 400 invalid_payload and does not echo it", async () => {
+    const res = await app.handle(patchRaw(DEV_USER_ALPHA, "task-002", '"sentinel-str-qq"'));
+    const text = await res.text();
+    expect(res.status).toBe(400);
+    expect(JSON.parse(text)).toMatchObject({ error: "invalid_payload" });
+    expect(text).not.toContain("sentinel-str-qq");
+  });
+
+  test("assignee_user_id of a non-string type answers 400 invalid_payload and does not echo the value", async () => {
+    const res = await app.handle(patch(DEV_USER_ALPHA, "task-002", { status: "todo", assignee_user_id: 424242 }));
+    const text = await res.text();
+    expect(res.status).toBe(400);
+    expect(JSON.parse(text)).toMatchObject({ error: "invalid_payload" });
+    expect(text).not.toContain("424242");
   });
 });
 
@@ -76,21 +142,57 @@ describe.skipIf(!DB_TESTS)("T-2 and RN-6 through the PATCH route", () => {
       expect(res.status).toBe(200);
       expect(await res.json()).toMatchObject({ task: { id: "task-002", status: to } });
     }
+    expect(await statusOf("task-002")).toBe("done");
+    const statusEvents = (await eventsOf("task-002")).filter((e) => e.eventType === "status_changed");
+    expect(statusEvents).toHaveLength(3);
   });
 
-  test("an invalid move todo -> done answers 409 and leaves the stored status unchanged", async () => {
+  test("T-6: invalid transition gives 409 (todo -> done) and leaves the stored status and history unchanged", async () => {
     const res = await app.handle(patch(DEV_USER_ALPHA, "task-002", { status: "done" }));
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: "invalid_transition" });
     expect(await statusOf("task-002")).toBe("todo");
+    expect(await eventsOf("task-002")).toHaveLength(0);
   });
 
-  test("a done task cannot be sent back to todo (409, row unchanged)", async () => {
+  test("T-6: invalid transition gives 409 (a done task cannot go back to todo, row unchanged)", async () => {
     await app.handle(patch(DEV_USER_ALPHA, "task-001", { status: "in_review" }));
     await app.handle(patch(DEV_USER_ALPHA, "task-001", { status: "done" }));
     const res = await app.handle(patch(DEV_USER_ALPHA, "task-001", { status: "todo" }));
     expect(res.status).toBe(409);
     expect(await statusOf("task-001")).toBe("done");
+  });
+
+  test("todo -> blocked answers 200 with one history row; blocked -> done answers 409; blocked -> in_progress answers 200", async () => {
+    const toBlocked = await app.handle(patch(DEV_USER_ALPHA, "task-002", { status: "blocked" }));
+    expect(toBlocked.status).toBe(200);
+    expect(await toBlocked.json()).toMatchObject({ task: { id: "task-002", status: "blocked" } });
+    expect(await eventsOf("task-002")).toHaveLength(1);
+
+    const toDone = await app.handle(patch(DEV_USER_ALPHA, "task-002", { status: "done" }));
+    expect(toDone.status).toBe(409);
+    expect(await toDone.json()).toMatchObject({ error: "invalid_transition" });
+    expect(await statusOf("task-002")).toBe("blocked");
+    expect(await eventsOf("task-002")).toHaveLength(1);
+
+    const back = await app.handle(patch(DEV_USER_ALPHA, "task-002", { status: "in_progress" }));
+    expect(back.status).toBe(200);
+    expect(await statusOf("task-002")).toBe("in_progress");
+    expect(await eventsOf("task-002")).toHaveLength(2);
+  });
+
+  test("two concurrent PATCHes from the same starting status: one 200, one 409, one status_changed event", async () => {
+    const [a, b] = await Promise.all([
+      app.handle(patch(DEV_USER_ALPHA, "task-002", { status: "in_progress" })),
+      app.handle(patch(DEV_USER_ALPHA, "task-002", { status: "in_progress" })),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    const loser = a.status === 409 ? a : b;
+    const loserBody = (await loser.json()) as { error: string };
+    expect(["conflict", "invalid_transition"]).toContain(loserBody.error);
+    expect(await statusOf("task-002")).toBe("in_progress");
+    const statusEvents = (await eventsOf("task-002")).filter((e) => e.eventType === "status_changed");
+    expect(statusEvents).toHaveLength(1);
   });
 
   test("the same status with an assignee change passes the transition rule", async () => {
@@ -100,8 +202,34 @@ describe.skipIf(!DB_TESTS)("T-2 and RN-6 through the PATCH route", () => {
   });
 });
 
+describe.skipIf(!DB_TESTS)("T-9 and the PATCH role gate: a refused write leaves the stored status unchanged", () => {
+  beforeEach(resetOperationsFixtures);
+
+  test("T-9: porteria cannot PATCH (the stored status is unchanged)", async () => {
+    const res = await app.handle(patch(DEV_USER_DELTA, "task-002", { status: "in_progress" }));
+    expect(res.status).toBe(403);
+    expect(await statusOf("task-002")).toBe("todo");
+    expect(await eventsOf("task-002")).toHaveLength(0);
+  });
+
+  test("accountant and resident get 403 on PATCH and the stored status is unchanged", async () => {
+    for (const user of [DEV_USER_IOTA, DEV_USER_ZETA]) {
+      const res = await app.handle(patch(user, "task-002", { status: "in_progress" }));
+      expect(res.status).toBe(403);
+    }
+    expect(await statusOf("task-002")).toBe("todo");
+    expect(await eventsOf("task-002")).toHaveLength(0);
+  });
+});
+
 describe.skipIf(!DB_TESTS)("cross-tenant: coproperty B cannot change A's task", () => {
   beforeEach(resetOperationsFixtures);
+
+  test("T-8: cross-tenant read is empty (B lists no tasks of A)", async () => {
+    expect((await listWorkTasks(ctxFor(DEV_COPROPERTY_A))).length).toBeGreaterThan(0);
+    const bTasks = await listWorkTasks(ctxFor(DEV_COPROPERTY_B, DEV_USER_BETA));
+    expect(bTasks).toEqual([]);
+  });
 
   test("through the route, B gets 404 and A's status does not move", async () => {
     // DEV_USER_BETA is admin_ph of coproperty B only; its request reaches the store with B's scope.

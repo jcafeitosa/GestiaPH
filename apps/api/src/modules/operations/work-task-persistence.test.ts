@@ -16,7 +16,9 @@ import {
   DEV_USER_BETA,
   DEV_USER_DELTA,
   DEV_USER_ETA,
+  DEV_USER_IOTA,
   DEV_USER_THETA,
+  DEV_USER_ZETA,
 } from "../../tenant/dev-store.ts";
 import { enterOwnerTenantScope, withTenantContext } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
@@ -97,6 +99,11 @@ async function historyOf(ctx: TenantContext, taskId: string) {
   );
 }
 
+/** Every history row of coproperty A, to detect any write the refused requests might have made. */
+async function allHistoryOfA(): Promise<number> {
+  return (await withTenantContext(ctxA, (tx) => tx.select().from(workTaskEvent))).length;
+}
+
 describe("grants of migration 0066 (no database needed beyond the migrated schema)", () => {
   test.skipIf(!DB_TESTS)(
     "gestiaph_app may insert tasks, change only status and assignee, and append history",
@@ -154,6 +161,28 @@ describe.skipIf(!DB_TESTS)("work_task_event is append-only", () => {
         ),
       ),
     ).toMatch(/append-only/);
+  });
+
+  test("the app role cannot UPDATE, DELETE or TRUNCATE the history (grants; the trigger covers the owner's UPDATE and DELETE)", async () => {
+    await createTaskFromPqrs(
+      ctxA,
+      (await createPqrs(ctxA, "Olor a gas en sótano", "PQRS-QUE", "M11")).id,
+      {
+        priority: "emergency",
+      },
+    );
+    expect(
+      await failureOf(
+        withTenantContext(ctxA, (tx) => tx.execute(sql`update "work_task_event" set "actor_user_id" = 'x'`)),
+      ),
+    ).toMatch(/permission denied/);
+    expect(
+      await failureOf(withTenantContext(ctxA, (tx) => tx.execute(sql`delete from "work_task_event"`))),
+    ).toMatch(/permission denied/);
+    expect(
+      await failureOf(withTenantContext(ctxA, (tx) => tx.execute(sql`truncate "work_task_event"`))),
+    ).toMatch(/permission denied/);
+    expect(await allHistoryOfA()).toBeGreaterThan(0);
   });
 
   test("the app role has no UPDATE or DELETE on the history", async () => {
@@ -355,7 +384,7 @@ describe.skipIf(!DB_TESTS)(
       ).toHaveLength(1);
     });
 
-    test("director may create it too", async () => {
+    test("director may create it too: 201, created true, and the created event is by DEV_USER_ETA", async () => {
       const pqrs = await createPqrs(
         ctxA,
         "Gotera en cubierta",
@@ -368,6 +397,13 @@ describe.skipIf(!DB_TESTS)(
         }),
       );
       expect(res.status).toBe(201);
+      expect(await res.json()).toMatchObject({
+        created: true,
+        task: { source_type: "pqrs", source_id: pqrs.id },
+      });
+      const events = await historyOf(ctxA, `task-${pqrs.id}`);
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({ eventType: "created", actorUserId: DEV_USER_ETA });
     });
 
     test("staff, porteria and missing priority are refused before any write", async () => {
@@ -377,6 +413,9 @@ describe.skipIf(!DB_TESTS)(
         "PQRS-QUE",
         "M11",
       );
+      // The seed and other suites share this coproperty, so count the tasks and history before the first refused request.
+      const tasksBefore = (await listWorkTasks(ctxA)).length;
+      const historyBefore = await allHistoryOfA();
       expect(
         (
           await app.handle(
@@ -395,8 +434,6 @@ describe.skipIf(!DB_TESTS)(
           )
         ).status,
       ).toBe(403);
-      // The seed and other suites share this coproperty, so count the tasks before and after the refused request.
-      const tasksBefore = (await listWorkTasks(ctxA)).length;
       const bad = await app.handle(
         request("POST", `/v1/pqrs/${pqrs.id}/work-task`, DEV_USER_ALPHA, {
           priority: "urgent",
@@ -405,6 +442,119 @@ describe.skipIf(!DB_TESTS)(
       expect(bad.status).toBe(400);
       expect(await bad.json()).toMatchObject({ error: "invalid_priority" });
       expect(await listWorkTasks(ctxA)).toHaveLength(tasksBefore);
+      expect(await allHistoryOfA()).toBe(historyBefore);
+      expect(await historyOf(ctxA, `task-${pqrs.id}`)).toHaveLength(0);
+    });
+
+    test("401 without the dev user header, and no task or history row is written", async () => {
+      const pqrs = await createPqrs(ctxA, "Sin cabecera de usuario", "PQRS-QUE", "M11");
+      const res = await app.handle(
+        new Request(`http://localhost/v1/pqrs/${pqrs.id}/work-task`, {
+          method: "POST",
+          headers: { "x-coproperty-id": DEV_COPROPERTY_A, "content-type": "application/json" },
+          body: JSON.stringify({ priority: "high" }),
+        }),
+      );
+      expect(res.status).toBe(401);
+      expect((await listWorkTasks(ctxA)).filter((t) => t.source_id === pqrs.id)).toHaveLength(0);
+      expect(await historyOf(ctxA, `task-${pqrs.id}`)).toHaveLength(0);
+    });
+
+    test("accountant and resident get 403, and afterwards no task row and no history row exists for the case", async () => {
+      const pqrs = await createPqrs(ctxA, "Humedad en pasillo 3", "PQRS-QUE", "M11");
+      for (const user of [DEV_USER_IOTA, DEV_USER_ZETA]) {
+        const res = await app.handle(
+          request("POST", `/v1/pqrs/${pqrs.id}/work-task`, user, { priority: "routine" }),
+        );
+        expect(res.status).toBe(403);
+      }
+      expect((await listWorkTasks(ctxA)).filter((t) => t.source_id === pqrs.id)).toHaveLength(0);
+      expect(await historyOf(ctxA, `task-${pqrs.id}`)).toHaveLength(0);
+    });
+
+    test("POST 400: malformed JSON gives invalid_json and does not echo the body", async () => {
+      const pqrs = await createPqrs(ctxA, "Basura acumulada", "PQRS-QUE", "M11");
+      const res = await app.handle(
+        new Request(`http://localhost/v1/pqrs/${pqrs.id}/work-task`, {
+          method: "POST",
+          headers: {
+            "x-dev-user-id": DEV_USER_ALPHA,
+            "x-coproperty-id": DEV_COPROPERTY_A,
+            "content-type": "application/json",
+          },
+          body: '{"priority": "sentinel-raw-pp"',
+        }),
+      );
+      const text = await res.text();
+      expect(res.status).toBe(400);
+      expect(JSON.parse(text)).toMatchObject({ error: "invalid_json" });
+      expect(text).not.toContain("sentinel-raw-pp");
+      expect(await historyOf(ctxA, `task-${pqrs.id}`)).toHaveLength(0);
+    });
+
+    test("POST 400: a non-object body answers invalid_payload and does not echo it", async () => {
+      const pqrs = await createPqrs(ctxA, "Cerradura del cuarto de basuras", "PQRS-QUE", "M11");
+      for (const raw of ["5", '"sentinel-str-pp"', "null"]) {
+        const res = await app.handle(
+          new Request(`http://localhost/v1/pqrs/${pqrs.id}/work-task`, {
+            method: "POST",
+            headers: {
+              "x-dev-user-id": DEV_USER_ALPHA,
+              "x-coproperty-id": DEV_COPROPERTY_A,
+              "content-type": "application/json",
+            },
+            body: raw,
+          }),
+        );
+        const text = await res.text();
+        expect(res.status).toBe(400);
+        expect(JSON.parse(text)).toMatchObject({ error: "invalid_payload" });
+        expect(text).not.toContain("sentinel-str-pp");
+      }
+      expect(await historyOf(ctxA, `task-${pqrs.id}`)).toHaveLength(0);
+    });
+
+    test("POST 400: a missing priority answers invalid_priority and does not echo other values", async () => {
+      const pqrs = await createPqrs(ctxA, "Techo con goteras", "PQRS-QUE", "M11");
+      const res = await app.handle(
+        request("POST", `/v1/pqrs/${pqrs.id}/work-task`, DEV_USER_ALPHA, { note: "sentinel-note-pp" }),
+      );
+      const text = await res.text();
+      expect(res.status).toBe(400);
+      expect(JSON.parse(text)).toMatchObject({ error: "invalid_priority" });
+      expect(text).not.toContain("sentinel-note-pp");
+      expect(await historyOf(ctxA, `task-${pqrs.id}`)).toHaveLength(0);
+    });
+
+    test("duplicate POST: one created event for the case; the second call (priority emergency) returns the original priority high and due_at null", async () => {
+      const pqrs = await createPqrs(ctxA, "Vidrio roto en lobby", "PQRS-QUE", "M11");
+      const first = await app.handle(
+        request("POST", `/v1/pqrs/${pqrs.id}/work-task`, DEV_USER_ALPHA, { priority: "high" }),
+      );
+      expect(first.status).toBe(201);
+      const second = await app.handle(
+        request("POST", `/v1/pqrs/${pqrs.id}/work-task`, DEV_USER_ALPHA, { priority: "emergency" }),
+      );
+      expect(second.status).toBe(200);
+      expect(await second.json()).toMatchObject({
+        created: false,
+        task: { id: `task-${pqrs.id}`, priority: "high", due_at: null },
+      });
+      const events = await historyOf(ctxA, `task-${pqrs.id}`);
+      expect(events.filter((e) => e.eventType === "created")).toHaveLength(1);
+    });
+
+    test("unknown PQRS id in the same tenant answers 404 with the same body as another tenant's case", async () => {
+      const pqrs = await createPqrs(ctxA, "Avería en ascensor C", "PQRS-QUE", "M11");
+      const unknown = await app.handle(
+        request("POST", "/v1/pqrs/pqrs-999999/work-task", DEV_USER_ALPHA, { priority: "routine" }),
+      );
+      const otherTenant = await app.handle(
+        request("POST", `/v1/pqrs/${pqrs.id}/work-task`, DEV_USER_BETA, { priority: "routine" }, DEV_COPROPERTY_B),
+      );
+      expect(unknown.status).toBe(404);
+      expect(otherTenant.status).toBe(404);
+      expect(await unknown.text()).toBe(await otherTenant.text());
     });
 
     test("a case routed to M5 answers 422 not_maintenance", async () => {
@@ -483,6 +633,53 @@ describe.skipIf(!DB_TESTS)(
       expect(assigned.status).toBe(200);
       expect(await historyOf(ctxA, "task-002")).toHaveLength(2);
     });
+
+    test("staff PATCH of a task assigned to another user answers 404, and status and history are unchanged", async () => {
+      await changeWorkTaskStatus(ctxA, "task-002", { status: "todo", assigneeUserId: DEV_USER_IOTA }, "any");
+      const historyBefore = (await historyOf(ctxA, "task-002")).length;
+      const res = await app.handle(
+        request("PATCH", "/v1/workforce/tasks/task-002", DEV_USER_THETA, { status: "in_progress" }),
+      );
+      expect(res.status).toBe(404);
+      expect(await res.json()).toMatchObject({ error: "not_found" });
+      const task = (await listWorkTasks(ctxA)).find((t) => t.id === "task-002");
+      expect(task).toMatchObject({ status: "todo", assignee_user_id: DEV_USER_IOTA });
+      expect(await historyOf(ctxA, "task-002")).toHaveLength(historyBefore);
+    });
+
+    test("staff in-scope PATCH with an invalid transition answers 409, not 404 (todo -> done on its own task)", async () => {
+      await changeWorkTaskStatus(ctxA, "task-002", { status: "todo", assigneeUserId: DEV_USER_THETA }, "any");
+      const res = await app.handle(
+        request("PATCH", "/v1/workforce/tasks/task-002", DEV_USER_THETA, { status: "done" }),
+      );
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({ error: "invalid_transition" });
+      const task = (await listWorkTasks(ctxA)).find((t) => t.id === "task-002");
+      expect(task?.status).toBe("todo");
+      expect(await historyOf(ctxA, "task-002")).toHaveLength(1);
+    });
+
+    test("T-8: staff in tenant B patching A's task gets not_found, and A's status does not leak", async () => {
+      // task-003 is in_review under A; in_review -> todo is an invalid move from its real status. Staff of B must get
+      // not_found, not invalid_transition, so the answer must not reveal A's status.
+      const staffB: TenantContext = {
+        userId: DEV_USER_THETA,
+        managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
+        copropertyId: DEV_COPROPERTY_B,
+        roles: [Role.STAFF],
+      };
+      const result = await changeWorkTaskStatus(staffB, "task-003", { status: "todo" }, "assigned");
+      expect(result).toEqual({ ok: false, code: "not_found" });
+      expect((await listWorkTasks(ctxA)).find((t) => t.id === "task-003")?.status).toBe("in_review");
+    });
+
+    test("a user with no membership in B is refused at the route before the store (403 forbidden_coproperty)", async () => {
+      const res = await app.handle(
+        request("PATCH", "/v1/workforce/tasks/task-003", DEV_USER_THETA, { status: "todo" }, DEV_COPROPERTY_B),
+      );
+      expect(res.status).toBe(403);
+      expect(await res.json()).toMatchObject({ error: "forbidden_coproperty" });
+    });
   },
 );
 
@@ -491,7 +688,7 @@ describe.skipIf(!DB_TESTS)(
   () => {
     beforeEach(resetOperationsFixtures);
 
-    test("B reads no events of A's tasks", async () => {
+    test("T-8: cross-tenant read is empty (B reads no events of A's tasks)", async () => {
       await changeWorkTaskStatus(
         ctxA,
         "task-002",

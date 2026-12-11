@@ -588,6 +588,10 @@ export function changeWorkTaskStatus(
     if (!current) return { ok: false, code: "not_found" };
     const from = current.status as WorkTaskStatus;
     if (!checkWorkTaskTransition(from, patch.status).ok) return { ok: false, code: "invalid_transition" };
+    // A same-status PATCH that does not change the assignee is not a transition: refuse it so that no spurious
+    // status_changed event is written and a racing duplicate request deterministically gets 409.
+    const assigneeChanged = patch.assigneeUserId !== undefined && patch.assigneeUserId !== current.assigneeUserId;
+    if (from === patch.status && !assigneeChanged) return { ok: false, code: "invalid_transition" };
 
     const set: Partial<typeof workTask.$inferInsert> = { status: patch.status };
     if (patch.assigneeUserId !== undefined) set.assigneeUserId = patch.assigneeUserId;
@@ -966,6 +970,8 @@ export async function resetOperationsFixtures(): Promise<void> {
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
     // work_task_event is append-only (migration 0066): its trigger refuses row DELETE for every role, so the history is
     // truncated instead. TRUNCATE is not row-level and gestiaph_app does not hold it. Tasks go before the cases they reference.
+    // NOTE: this TRUNCATE clears work_task_event for EVERY coproperty, not only DEV_COPROPERTY_A. It is the single
+    // exception to append-only and is reachable only through assertOwnerHelperAllowed (tests and dev seed, never production).
     await tx.execute(sql`truncate "work_task_event"`);
     for (const table of [reservation, commonArea, workTask, pqrs, securityIncident, obligation, sacTicket, visitorLog, parcel]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
