@@ -468,7 +468,21 @@
       "idx": 99,
       "version": "7",
       "when": 1798003700000,
-      "tag": "0099_work_order_persistence",
+      "tag": "0099_walkie_channel_member",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1798003800000,
+      "tag": "0100_payment_intents",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1798003900000,
+      "tag": "0101_work_order_persistence",
       "breakpoints": true
     }
   ]

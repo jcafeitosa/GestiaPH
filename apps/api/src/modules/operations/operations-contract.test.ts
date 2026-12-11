@@ -235,6 +235,9 @@ describe.skipIf(!enabled)("operations, calls and security routes: response and b
   test("POST /v1/calls/token: a walkie token matches the contract (200); an unknown kind is 422", async () => {
     const body = { kind: "walkie", resourceId: channelId };
     expect(callTokenBodySchema.parse(body)).toBeDefined();
+    // Walkie tokens need a membership row for staff (slice 10): the admin adds Delta to the channel first.
+    const member = await call("POST", `/v1/calls/walkie/channels/${channelId}/members`, { ...asAdmin, body: { userId: DEV_USER_DELTA } });
+    expect([200, 201]).toContain(member.status);
     const res = await call("POST", "/v1/calls/token", { ...asDelta, body });
     expect(res.status).toBe(200);
     const token = callTokenSchema.parse(await res.json());

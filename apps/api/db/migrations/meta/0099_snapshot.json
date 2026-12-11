@@ -1,5 +1,5 @@
 {
-  "id": "c574102b-80b6-4740-92ee-afe1463d6217",
+  "id": "d0971b78-0d3c-4e2b-886a-fa2b015f2be6",
   "prevId": "af7fcc59-dd9c-48b9-be79-f1c40e4d8cd0",
   "version": "7",
   "dialect": "postgresql",
@@ -8060,6 +8060,104 @@
       "checkConstraints": {},
       "isRLSEnabled": true
     },
+    "public.walkie_channel_member": {
+      "name": "walkie_channel_member",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channel_id": {
+          "name": "channel_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "added_by": {
+          "name": "added_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "walkie_channel_member_coproperty_id_coproperties_id_fk": {
+          "name": "walkie_channel_member_coproperty_id_coproperties_id_fk",
+          "tableFrom": "walkie_channel_member",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "walkie_channel_member_channel_id_walkie_channel_id_fk": {
+          "name": "walkie_channel_member_channel_id_walkie_channel_id_fk",
+          "tableFrom": "walkie_channel_member",
+          "tableTo": "walkie_channel",
+          "columnsFrom": [
+            "channel_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "walkie_channel_member_unique": {
+          "name": "walkie_channel_member_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "channel_id",
+            "user_id"
+          ]
+        }
+      },
+      "policies": {
+        "walkie_channel_member_tenant_isolation": {
+          "name": "walkie_channel_member_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"walkie_channel_member\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"walkie_channel_member\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
     "public.walkie_channel": {
       "name": "walkie_channel",
       "schema": "",
@@ -8731,55 +8829,10 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "pqrs_id": {
-          "name": "pqrs_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
-      "indexes": {
-        "work_task_pqrs_unique": {
-          "name": "work_task_pqrs_unique",
-          "columns": [
-            {
-              "expression": "coproperty_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "pqrs_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"work_task\".\"pqrs_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "work_task_pqrs_fk": {
-          "name": "work_task_pqrs_fk",
-          "tableFrom": "work_task",
-          "tableTo": "pqrs",
-          "columnsFrom": [
-            "coproperty_id",
-            "pqrs_id"
-          ],
-          "columnsTo": [
-            "coproperty_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
+      "indexes": {},
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "work_task_coproperty_id_id_pk": {
           "name": "work_task_coproperty_id_id_pk",
@@ -8814,135 +8867,6 @@
         "work_task_source_type_check": {
           "name": "work_task_source_type_check",
           "value": "\"work_task\".\"source_type\" in ('manual', 'pqrs', 'mqtt', 'inspection', 'preventive_plan')"
-        },
-        "work_task_pqrs_link_check": {
-          "name": "work_task_pqrs_link_check",
-          "value": "\"work_task\".\"pqrs_id\" is null or \"work_task\".\"source_type\" = 'pqrs'"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.work_task_event": {
-      "name": "work_task_event",
-      "schema": "",
-      "columns": {
-        "seq": {
-          "name": "seq",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "work_task_event_seq_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "work_task_id": {
-          "name": "work_task_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "event_type": {
-          "name": "event_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "from_status": {
-          "name": "from_status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "to_status": {
-          "name": "to_status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "from_assignee_user_id": {
-          "name": "from_assignee_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "to_assignee_user_id": {
-          "name": "to_assignee_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "actor_user_id": {
-          "name": "actor_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "occurred_at": {
-          "name": "occurred_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "work_task_event_task_fk": {
-          "name": "work_task_event_task_fk",
-          "tableFrom": "work_task_event",
-          "tableTo": "work_task",
-          "columnsFrom": [
-            "coproperty_id",
-            "work_task_id"
-          ],
-          "columnsTo": [
-            "coproperty_id",
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {
-        "work_task_event_tenant_isolation": {
-          "name": "work_task_event_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"work_task_event\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"work_task_event\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "work_task_event_type_check": {
-          "name": "work_task_event_type_check",
-          "value": "\"work_task_event\".\"event_type\" in ('created', 'status_changed')"
-        },
-        "work_task_event_to_status_check": {
-          "name": "work_task_event_to_status_check",
-          "value": "\"work_task_event\".\"to_status\" in ('todo', 'in_progress', 'in_review', 'done', 'blocked')"
-        },
-        "work_task_event_from_status_check": {
-          "name": "work_task_event_from_status_check",
-          "value": "\"work_task_event\".\"from_status\" is null or \"work_task_event\".\"from_status\" in ('todo', 'in_progress', 'in_review', 'done', 'blocked')"
         }
       },
       "isRLSEnabled": true

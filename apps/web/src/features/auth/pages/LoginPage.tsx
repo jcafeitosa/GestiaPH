@@ -8,6 +8,7 @@ import { Button } from "@/ui/button.tsx";
 import { ThemeToggle } from "@/components/app/ThemeToggle.tsx";
 import { Input } from "@/ui/input.tsx";
 import { safeNext } from "../safe-next.ts";
+import { signInOutcome } from "../sign-in-outcome.ts";
 import { enabledSocialProviders } from "../social-providers.ts";
 import { authStrings } from "../strings.ts";
 import { verificationCallbackUrl } from "../verification.ts";
@@ -38,17 +39,25 @@ export default function LoginPage() {
     setUnverified(false);
     setPending(true);
     try {
-      const { error: authError } = await authClient.signIn.email({
+      const result = await authClient.signIn.email({
         email: email.trim(),
         password,
       });
-      if (authError) {
-        // The API answers 403 while the account's email is not verified yet.
-        if (authError.status === 403) setUnverified(true);
-        else setError(t.error);
+      const outcome = signInOutcome(result);
+      if (outcome.kind === "unverified") {
+        setUnverified(true);
+        return;
+      }
+      if (outcome.kind === "error") {
+        setError(t.error);
         return;
       }
       setPassword("");
+      // Accounts with a second factor get a challenge before the session exists.
+      if (outcome.kind === "second-factor") {
+        navigate(`/mfa?next=${encodeURIComponent(next)}`, { replace: true });
+        return;
+      }
       // Refresh the shared session before navigating: AuthGate reads the same cache, and a stale null
       // there would bounce the user back to /entrar without `next`.
       await session.refetch();

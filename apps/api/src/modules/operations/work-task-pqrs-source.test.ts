@@ -160,7 +160,6 @@ describe.skipIf(!DB_TESTS)("closed PQRS cannot start new maintenance work (M5 RN
       await tx.insert(workTask).values({
         id: `task-${pqrs.id}`,
         copropertyId: DEV_COPROPERTY_A,
-        countryCode: "CO",
         title: "Tarea manual con el mismo identificador",
         status: "todo",
         priority: "routine",
