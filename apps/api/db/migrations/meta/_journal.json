@@ -381,17 +381,24 @@
       "breakpoints": true
     },
     {
-      "idx": 55,
+      "idx": 87,
       "version": "7",
-      "when": 1798001800000,
-      "tag": "0055_reservation_status_grant_exclude",
+      "when": 1798002500000,
+      "tag": "0087_edge_announce",
       "breakpoints": true
     },
     {
-      "idx": 65,
+      "idx": 88,
       "version": "7",
-      "when": 1798002800000,
-      "tag": "0065_reservation_unit_fk",
+      "when": 1798002600000,
+      "tag": "0088_reservation_status_grant_exclude",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1798002700000,
+      "tag": "0089_reservation_unit_fk",
       "breakpoints": true
     }
   ]
