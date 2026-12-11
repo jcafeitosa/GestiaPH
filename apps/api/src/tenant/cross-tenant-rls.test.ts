@@ -392,6 +392,8 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
   common_area: "not seeded here. Referenced by modules/operations/tenant-isolation.test.ts, not verified here.",
   intranet_post: "not seeded here. Referenced by modules/intranet/posts-tenant-isolation.test.ts, not verified here.",
   intranet_post_audit: "not seeded here. Referenced by modules/intranet/posts-tenant-isolation.test.ts, not verified here.",
+  move_policy: "not seeded here. Referenced by modules/moves/moves-rls.test.ts and moves-http.test.ts, not verified here.",
+  move_request: "not seeded here. Referenced by modules/moves/moves-rls.test.ts and moves-http.test.ts, not verified here.",
   memberships: "not seeded here. Referenced by tenant/tenant-rls.test.ts, not verified here.",
   obligation: "not seeded here. Referenced by modules/operations/tenant-isolation.test.ts, not verified here.",
   oncall_contact: "not seeded here and no test file references it: no A→B coverage at all.",
