@@ -2,13 +2,26 @@
 // 0020), so it needs one coproperty's scope. Production writes never run here: they go through withTenantContext as gestiaph_app.
 import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
-import { coproperties, managementCompanies } from "../db/schema.ts";
+import { copropertyManagements, coproperties, managementCompanies } from "../db/schema.ts";
 import { enterOwnerTenantScope, type DbTx } from "./rls.ts";
 
 export function ownerTx<T>(copropertyId: string, fn: (tx: DbTx) => Promise<T> | T): Promise<T> {
   return db.transaction(async (tx) => {
     await enterOwnerTenantScope(tx, copropertyId);
     return fn(tx);
+  });
+}
+
+/**
+ * ACTIVE link between a coproperty and its management company, written on the owner connection (the platform operator's
+ * path, migration 0084). Memberships may name the company only while this link exists (migration 0085). Idempotent.
+ */
+export function ownerLinkActive(copropertyId: string, managementCompanyId: string): Promise<void> {
+  return ownerTx(copropertyId, async (tx) => {
+    await tx
+      .insert(copropertyManagements)
+      .values({ managementCompanyId, copropertyId, status: "ACTIVE" })
+      .onConflictDoNothing();
   });
 }
 
