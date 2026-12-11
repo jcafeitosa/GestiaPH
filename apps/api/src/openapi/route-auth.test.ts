@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { errorBodySchema } from "@gestiaph/contracts/errors";
 import { createApp } from "../app.ts";
 import { OPENBOT_TOOL_IDS } from "../integrations/openbot/tools.ts";
 import {
@@ -109,6 +110,33 @@ function pathFor(key: RouteKey): string {
   });
 }
 
+/**
+ * MCP endpoints answer 401 with a JSON-RPC error object (-32001). That is the protocol, not the error body format,
+ * so those routes are asserted on their JSON-RPC shape instead.
+ */
+const JSON_RPC_ROUTES: ReadonlySet<string> = new Set(
+  Object.keys(ROUTE_CATALOG).filter((key) => key.endsWith("/mcp")),
+);
+
+async function expectJsonRpcUnauthorized(response: Response): Promise<void> {
+  const body: unknown = await response.json().catch(() => undefined);
+  expect(body, `not a JSON-RPC error (status ${response.status})`).toMatchObject({
+    jsonrpc: "2.0",
+    error: { code: -32001, message: "Unauthorized" },
+    id: null,
+  });
+}
+
+/** Every non-2xx answer carries the common error body: a snake_case code and a Spanish message. */
+async function expectErrorBody(response: Response): Promise<{ error: string; message?: string }> {
+  const body: unknown = await response.json().catch(() => undefined);
+  const parsed = errorBodySchema.safeParse(body);
+  expect(parsed.success, `not the error body format (status ${response.status}): ${JSON.stringify(body)}`).toBe(true);
+  if (!parsed.success) throw new Error("unreachable: the assertion above failed");
+  expect(typeof parsed.data.message, `missing message (status ${response.status})`).toBe("string");
+  return parsed.data as { error: string; message?: string };
+}
+
 function methodFor(key: RouteKey): string {
   return key.slice(0, key.indexOf(" "));
 }
@@ -154,6 +182,11 @@ describe("route auth: no credentials -> 401", () => {
     test(name, async () => {
       const response = await app.handle(buildRequest(key));
       expect(response.status).toBe(401);
+      if (JSON_RPC_ROUTES.has(key)) {
+        await expectJsonRpcUnauthorized(response);
+        return;
+      }
+      expect((await expectErrorBody(response)).error).toBe("unauthenticated");
     });
   }
 });
@@ -178,10 +211,8 @@ describe("route auth: wrong role in coproperty A -> 403 forbidden_role", () => {
       const response = await app.handle(
         buildRequest(key, { "x-dev-user-id": user.userId, "x-coproperty-id": DEV_COPROPERTY_A }),
       );
-      const body = (await response.json()) as { error?: string; code?: string };
       expect(response.status).toBe(403);
-      // Handlers disagree on the code spelling (forbidden_role vs forbiddenRole): compare normalised.
-      expect((body.error ?? body.code ?? "").replace(/_/g, "").toLowerCase()).toBe("forbiddenrole");
+      expect((await expectErrorBody(response)).error).toBe("forbidden_role");
     });
   }
 });

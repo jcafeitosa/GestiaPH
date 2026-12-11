@@ -7,6 +7,7 @@
     "./council": "./src/council.ts",
     "./governance": "./src/governance.ts",
     "./intranet": "./src/intranet.ts",
+    "./vitrine": "./src/vitrine.ts",
     "./finance": "./src/finance.ts",
     "./operations": "./src/operations.ts",
     "./reservations": "./src/reservations.ts",
@@ -20,7 +21,8 @@
     "./calls": "./src/calls.ts",
     "./session": "./src/session.ts",
     "./agents": "./src/agents.ts",
-    "./errors": "./src/errors.ts"
+    "./errors": "./src/errors.ts",
+    "./access": "./src/access.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

@@ -30,7 +30,7 @@
 - [Revisão de marketing do CMO 2026-12-10 (achados P0 a P2)](revisao/2026-12-10-cmo.md)
 - Kit de lançamento do CMO: [roteiro do piloto de 60 días e one-pager](marketing/roteiro-piloto-60-dias.md) · [plano SEO de 90 días](marketing/plano-seo-90-dias.md) · [mensagens de ADS e hotspot](marketing/mensagens-ads-hotspot.md)
 - [Índice dos debates](programa/debates/README.md) · **Onda 2:** [COO](programa/debates/debate-coo.md) ([detalle es-CO](programa/debates/debate-coo-detalle-es-co.md)) · [CSO](programa/debates/debate-cso.md) · [CHRO](programa/debates/debate-chro.md) ([detalle es-CO](programa/debates/debate-chro-detalle-es-co.md)) · [CCO](programa/debates/debate-cco.md) · [CCS](programa/debates/debate-ccs.md) ([detalle es-CO](programa/debates/debate-ccs-detalle-es-co.md))
-- [SOP agentes Orca (skills)](sop/agent-orchestration-orca.md) · [runbook portería/MQTT](ops/runbook-porteria-mqtt.md) · [runbook rol dueño BD (G-TENANT)](ops/runbook-db-owner-role.md) · [runbook graceful shutdown da API](ops/runbook-graceful-shutdown.md)
+- [SOP agentes Orca (skills)](sop/agent-orchestration-orca.md) · [runbook portería/MQTT](ops/runbook-porteria-mqtt.md) · [runbook rol dueño BD (G-TENANT)](ops/runbook-db-owner-role.md) · [runbook graceful shutdown da API](ops/runbook-graceful-shutdown.md) · [merge queue en main](ops/merge-queue.md)
 - [SOP agentes Orca (skills)](sop/agent-orchestration-orca.md) · [runbook portería/MQTT](ops/runbook-porteria-mqtt.md) · [runbook rol dueño BD (G-TENANT)](ops/runbook-db-owner-role.md)
 - [Revisión COO 2026-12-10](revisao/2026-12-10-coo.md) · [Matriz de SLA canónica](ops/matriz-sla-canonica.md) · [Revisión CFO](revisao/2026-12-10-cfo.md) · [Revisión CISO](revisao/2026-12-10-ciso.md) · [Revisión privacidad M3 portería](seguranca/revisao-privacidade-m3-porteria.md)
 - **Debates Orca (7 roles):** [CTO](programa/debates/debate-cto.md) · [CMO](programa/debates/debate-cmo.md) · [CPO](programa/debates/debate-cpo.md) · [CFO](programa/debates/debate-cfo.md) · [Crítico](programa/debates/debate-critic.md) · [Legal](programa/debates/debate-legal.md) · [Integrações](programa/debates/debate-integracoes.md)
@@ -148,6 +148,7 @@
 - [Versionamento e updates automáticos](ops/versioning-and-updates.md)
 - [Runbook — staging local (I0, ADR-033)](operacao/runbook-staging-local.md)
 - [Gestión de secretos (claves maestras de documentos, custodia y rotación)](ops/gestion-de-secretos.md)
+- [Analytics del sitio público (Umami self-hosted, sin cookies)](ops/analytics-sitio.md)
 - [Backup y restauración de Postgres (RPO/RTO, drill trimestral)](operacao/runbook-backup-restore.md)
 - [Graphify](graphify/README.md)
 - [SOP OpenKnowledge + Graphify](sop/openknowledge-graphify.md)
@@ -266,4 +267,6 @@
 - [Plano de módulos full-stack por lotes (draft, 2026-12-10)](programa/plano-modulos-fullstack-2026-12-10.md)
 - [Mapeamento dos componentes Aceternity para o GestiaPH (draft)](design/mapeamento-componentes-aceternity.md)
 - [Revisão de design e UX 2026-12-10 (draft)](revisao/2026-12-10-design.md)
+- [Varredura de páginas web e marketing 2026-12-11 (draft)](revisao/2026-12-11-varredura-paginas.md)
 - [Política de Tratamiento de Datos Personales (provisória)](legal/politica-tratamiento-datos-personales.md) · [Términos y Condiciones (provisório)](legal/terminos-y-condiciones.md) — textos para /privacidad y /terminos, pendente revisão jurídica
+- [Observabilidade da API (métricas RED, logs de acesso, /metrics)](ops/observabilidade-api.md)

@@ -175,17 +175,17 @@ export type VotingPolicy = {
   allowNoDrafter?: boolean;
 };
 
-/** Agente não vota, não firma e não corrige voto (RN-8, ADR-019, T-9). Mapeia para 403 forbiddenRole. */
+/** Agente não vota, não firma e não corrige voto (RN-8, ADR-019, T-9). Mapeia para 403 forbidden_role. */
 export function assertHumanActor(isAgent: boolean): void {
   if (isAgent) {
-    throw new DomainError("forbiddenRole", "Agente não pode votar nem firmar");
+    throw new DomainError("forbidden_role", "Agente não pode votar nem firmar");
   }
 }
 
 /**
  * Registra um voto. Lança:
  * - 409 approval_closed se o fluxo não está pendente;
- * - 403 forbiddenRole se o papel não está na lista permitida;
+ * - 403 forbidden_role se o papel não está na lista permitida;
  * - 400 drafter_required se drafterPersonId é null sem allowNoDrafter: true;
  * - 409 drafter_cannot_vote, 403 voter_not_eligible (modos BOARD_*);
  * - 409 already_voted se a mesma pessoa já votou (RN-2, T-2). Voto não é corrigido (spec §3).
@@ -211,7 +211,7 @@ export function recordApprovalVote(params: {
   }
   assertHumanActor(candidate.isAgent);
   if (!policy.allowedRoles.includes(candidate.role)) {
-    throw new DomainError("forbiddenRole", "Papel sem direito de voto neste fluxo");
+    throw new DomainError("forbidden_role", "Papel sem direito de voto neste fluxo");
   }
   if (policy.drafterPersonId !== null && policy.drafterPersonId === candidate.personId) {
     throw new DomainError("drafter_cannot_vote", "Quem redigiu o fluxo não vota nele");
