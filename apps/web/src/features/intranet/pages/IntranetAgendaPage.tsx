@@ -56,6 +56,10 @@ export default function IntranetAgendaPage() {
                 event={e}
                 pending={rsvp.isPending && rsvp.variables?.id === e.id}
                 onRsvp={(response) => rsvp.mutate({ id: e.id, response })}
+                onIcs={(id) => {
+                  setError(null);
+                  downloadEventIcs(id).catch(() => setError(t.icsError));
+                }}
               />
             </li>
           ))}
@@ -72,7 +76,17 @@ export default function IntranetAgendaPage() {
   );
 }
 
-function EventCard({ event, pending, onRsvp }: { event: IntranetEvent; pending: boolean; onRsvp: (r: "going" | "not_going") => void }) {
+function EventCard({
+  event,
+  pending,
+  onRsvp,
+  onIcs,
+}: {
+  event: IntranetEvent;
+  pending: boolean;
+  onRsvp: (r: "going" | "not_going") => void;
+  onIcs: (id: string) => void;
+}) {
   const cancelled = event.status === "cancelled";
   return (
     <Card className="rounded-xl">
@@ -115,7 +129,7 @@ function EventCard({ event, pending, onRsvp }: { event: IntranetEvent; pending: 
               </Button>
             </>
           ) : null}
-          <Button variant="ghost" size="sm" className="min-h-11 md:min-h-8" onClick={() => void downloadEventIcs(event.id)}>
+          <Button variant="ghost" size="sm" className="min-h-11 md:min-h-8" onClick={() => onIcs(event.id)}>
             <Download className="size-4" aria-hidden="true" />
             {t.ics}
           </Button>

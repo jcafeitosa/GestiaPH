@@ -99,6 +99,7 @@ export const intranetEs = {
     ics: "Agregar al calendario",
     cancelled: "Cancelado",
     rsvpError: "No pudimos registrar tu respuesta. Intenta de nuevo.",
+    icsError: "No pudimos descargar el evento. Intenta de nuevo.",
     locked: "El evento ya empezó o fue cancelado.",
     error: "No pudimos cargar la agenda. Intenta de nuevo.",
   },
@@ -113,6 +114,8 @@ export const intranetEs = {
     cancel: "Cancelar evento",
     invalid: "Revisa las fechas: el inicio debe ser futuro, el fin posterior y la duración no mayor a 14 días.",
     saveError: "No pudimos guardar el evento. Intenta de nuevo.",
+    cancelError: "No pudimos cancelar el evento. Intenta de nuevo.",
+    locked: "El evento ya empezó o fue cancelado y no se puede cambiar.",
     form: {
       title: "Nuevo evento",
       titleField: "Título",

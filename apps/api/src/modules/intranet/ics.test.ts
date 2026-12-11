@@ -14,14 +14,14 @@ const base = {
 
 describe("M69 agenda ICS", () => {
   test("text values escape separators and newlines", () => {
-    expect(escapeIcsText("a,b;c\\d\ne")).toBe("a\\,b\;c\\\\d\\ne");
+    expect(escapeIcsText("a,b;c\\d\ne")).toBe("a\\,b\\;c\\\\d\\ne");
   });
   test("renders a CRLF calendar with UTC stamps and the escaped summary", () => {
     const ics = renderIcs(base);
     expect(ics.startsWith("BEGIN:VCALENDAR\r\n")).toBe(true);
     expect(ics).toContain("DTSTART:20261220T150000Z\r\n");
     expect(ics).toContain("DTEND:20261220T160000Z\r\n");
-    expect(ics).toContain("SUMMARY:Asamblea\\, ordinaria\; anual\r\n");
+    expect(ics).toContain("SUMMARY:Asamblea\\, ordinaria\\; anual\r\n");
     expect(ics).toContain("STATUS:CONFIRMED\r\n");
     expect(ics.endsWith("END:VCALENDAR\r\n")).toBe(true);
   });

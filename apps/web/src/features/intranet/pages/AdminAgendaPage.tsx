@@ -21,6 +21,7 @@ export default function AdminAgendaPage() {
   const queryClient = useQueryClient();
   const [form, setForm] = useState({ title: "", description: "", location: "", audience: "all", starts: "", ends: "" });
   const [formError, setFormError] = useState<string | null>(null);
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const key = ["intranet", copropertyId, "events"];
   const query = useInfiniteQuery({
     queryKey: key,
@@ -48,7 +49,11 @@ export default function AdminAgendaPage() {
   });
   const cancel = useMutation({
     mutationFn: (id: string) => cancelEvent(id),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: key }),
+    onSuccess: () => {
+      setCancelError(null);
+      void queryClient.invalidateQueries({ queryKey: key });
+    },
+    onError: (err) => setCancelError(err instanceof ApiError && err.status === 409 ? t.locked : t.cancelError),
   });
 
   function onSubmit(e: FormEvent) {
@@ -107,6 +112,8 @@ export default function AdminAgendaPage() {
       ) : events.length === 0 && !query.isPending ? (
         <StateMessage variant="empty" message={t.empty} />
       ) : (
+        <>
+        {cancelError ? <StateMessage variant="error" message={cancelError} /> : null}
         <ul className="flex flex-col gap-3" aria-label={t.listCaption}>
           {events.map((e) => (
             <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
@@ -116,7 +123,7 @@ export default function AdminAgendaPage() {
                   {new Date(e.starts_at).toLocaleString("es-CO")} · {e.status === "cancelled" ? t.cancelled : t.scheduled}
                 </p>
               </div>
-              {e.status === "scheduled" ? (
+              {e.status === "scheduled" && new Date(e.starts_at) > new Date() ? (
                 <Button variant="outline" size="sm" className="min-h-11 md:min-h-8" disabled={cancel.isPending} onClick={() => cancel.mutate(e.id)}>
                   {t.cancel}
                 </Button>
@@ -124,6 +131,14 @@ export default function AdminAgendaPage() {
             </li>
           ))}
         </ul>
+        {query.hasNextPage ? (
+          <div>
+            <Button variant="outline" className="min-h-11 md:min-h-9" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>
+              {query.isFetchingNextPage ? intranetEs.feed.morePending : intranetEs.feed.more}
+            </Button>
+          </div>
+        ) : null}
+        </>
       )}
     </div>
   );

@@ -13,6 +13,11 @@ export class EventLockedError extends Error {
     super("event cannot change after it started or was cancelled");
   }
 }
+export class EventInvalidTimesError extends Error {
+  constructor() {
+    super("event times are invalid");
+  }
+}
 export class InvalidCursorError extends Error {
   constructor() {
     super("invalid cursor");
@@ -132,7 +137,10 @@ export function updateEvent(ctx: TenantContext, id: string, patch: EventPatch, n
     if (current.status === "cancelled" || current.startsAt <= now) throw new EventLockedError();
     const startsAt = patch.startsAt ?? current.startsAt;
     const endsAt = patch.endsAt ?? current.endsAt;
-    if (!mergedTimesValid(startsAt, endsAt)) throw new EventLockedError();
+    if (!mergedTimesValid(startsAt, endsAt)) throw new EventInvalidTimesError();
+    if ((patch.startsAt !== undefined && startsAt <= now) || (patch.endsAt !== undefined && endsAt <= now)) {
+      throw new EventInvalidTimesError();
+    }
     const [row] = await tx
       .update(intranetEvent)
       .set({

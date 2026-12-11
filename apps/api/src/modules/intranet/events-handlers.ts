@@ -6,6 +6,7 @@ import { parseLimit, UUID_RE } from "./cursor.ts";
 import { renderIcs } from "./ics.ts";
 import {
   createEvent,
+  EventInvalidTimesError,
   EventLockedError,
   getEventForReader,
   InvalidCursorError,
@@ -97,6 +98,7 @@ export async function handleUpdateEvent(request: Request, id: string): Promise<R
     return Response.json({ event });
   } catch (err) {
     if (err instanceof EventLockedError) return errorResponse("intranetEventLocked");
+    if (err instanceof EventInvalidTimesError) return errorResponse("validationFailed");
     throw err;
   }
 }

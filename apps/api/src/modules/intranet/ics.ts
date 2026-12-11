@@ -15,7 +15,7 @@ function stamp(d: Date): string {
 }
 
 export function escapeIcsText(v: string): string {
-  return v.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  return v.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 }
 
 /** Folds lines longer than 75 octets (RFC 5545 §3.1). Continuation lines start with a space. */

@@ -5,7 +5,7 @@ import { intranetEvent, intranetEventRsvp } from "../../db/schema.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA } from "../../tenant/dev-store.ts";
 import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { createEvent, EventLockedError, listEventsForReader, updateEvent, upsertRsvp } from "./events-service.ts";
+import { createEvent, EventInvalidTimesError, EventLockedError, listEventsForReader, updateEvent, upsertRsvp } from "./events-service.ts";
 import type { EventInput } from "./events-validate.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
@@ -91,6 +91,11 @@ describe.skipIf(!DB_TESTS)("M69 agenda (Postgres, RLS)", () => {
     const ev = await createEvent(ctxA, base(6));
     await updateEvent(ctxA, ev.id, { status: "cancelled" });
     await expect(upsertRsvp(residentA, ev.id, "going", true)).rejects.toBeInstanceOf(EventLockedError);
+  });
+
+  test("an edit that moves the times into the past is refused as invalid times", async () => {
+    const ev = await createEvent(ctxA, base(5));
+    await expect(updateEvent(ctxA, ev.id, { startsAt: new Date(Date.now() - 3600_000) })).rejects.toBeInstanceOf(EventInvalidTimesError);
   });
 
   test("an event cannot be edited after it has started", async () => {
