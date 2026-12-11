@@ -33,9 +33,9 @@ import {
 	type RuleEvaluation,
 	type RuleResult,
 } from "./rules.ts";
+import { copropertyCountryCode } from "../../tenant/country.ts";
 
 /** Jurisdiction of this slice (M53 §Jurisdição). Rules for other countries come from country packs, not from this constant. */
-export const FRAUD_JURISDICTION = "CO";
 
 /** [INFERÊNCIA] Deadline for the AI answer. Past it the act is held (fail-closed). */
 export const DEFAULT_AI_TIMEOUT_MS = 1500;
@@ -133,7 +133,7 @@ async function audit(
 ): Promise<void> {
 	await tx.insert(fraudAuditEvent).values({
 		copropertyId: ctx.copropertyId,
-		countryCode: FRAUD_JURISDICTION,
+		countryCode: await copropertyCountryCode(tx, ctx.copropertyId),
 		assessmentId: entry.assessmentId ?? null,
 		holdId: entry.holdId ?? null,
 		eventType: entry.type,
@@ -316,7 +316,7 @@ export async function assessAct(
 				.insert(fraudAssessment)
 				.values({
 					copropertyId: ctx.copropertyId,
-					countryCode: FRAUD_JURISDICTION,
+					countryCode: await copropertyCountryCode(tx, ctx.copropertyId),
 					actType: body.act_type,
 					subjectType: body.subject_type,
 					subjectId: body.subject_id,
@@ -362,7 +362,7 @@ export async function assessAct(
 				.insert(fraudHold)
 				.values({
 					copropertyId: ctx.copropertyId,
-					countryCode: FRAUD_JURISDICTION,
+					countryCode: await copropertyCountryCode(tx, ctx.copropertyId),
 					assessmentId: assessment.id,
 					status: "open",
 					createdAt: now,
@@ -597,7 +597,7 @@ async function consumeCouncilApproval(
 	try {
 		await tx.insert(fraudCouncilConsumption).values({
 			copropertyId: ctx.copropertyId,
-			countryCode: FRAUD_JURISDICTION,
+			countryCode: await copropertyCountryCode(tx, ctx.copropertyId),
 			councilApprovalId,
 			holdId,
 			consumedByUserId: ctx.userId,
