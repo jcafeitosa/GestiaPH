@@ -133,7 +133,7 @@ describe.skipIf(!enabled)("M43 integrity audit of the opened bids (CEO condition
     await ownerTx(co, (tx) => tx.update(bidOpenings).set({ amountMinor: 250_000_001 }).where(eq(bidOpenings.bidId, bidId)));
 
     const warn = spyOn(console, "warn").mockImplementation(() => {});
-    let result;
+    let result: Awaited<ReturnType<typeof verifyCoproperty>> | undefined;
     let warnings: unknown[][];
     try {
       result = await verifyCoproperty(co, keyring);

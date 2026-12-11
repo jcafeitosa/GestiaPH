@@ -329,7 +329,7 @@ function schemaImports(source: string): Set<string> {
   const names = new Set<string>();
   const importRe = /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["'][^"']*db\/schema(?:\.ts)?["']/g;
   for (const match of source.matchAll(importRe)) {
-    for (const raw of match[1]!.split(",")) {
+    for (const raw of (match[1] ?? "").split(",")) {
       const name = raw.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]?.trim();
       if (name) names.add(name);
     }
