@@ -1,8 +1,8 @@
 ---
 title: ADR-052 — Roteador de modelos: balanceamento entre Claude, Codex e NVIDIA NIM
-status: proposed
+status: accepted
 decision_date: 2026-12-11
-decided_by: CEO (coordenador), a aceitar; revogável por Julio
+decided_by: CEO (coordenador) 2026-12-11, revogável por Julio
 locale: pt-BR
 ---
 
