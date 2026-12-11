@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { coproperties, eventStore, managementCompanies } from "../db/schema.ts";
-import { ownerTx } from "../tenant/owner-write.ts";
+import { ownerInsertManagementCompanies, ownerTx } from "../tenant/owner-write.ts";
 import { type DbTx, enterTenantContext, enterUserContext, RLS_APP_ROLE, withTenantContext } from "../tenant/rls.ts";
 import { appendEvents } from "./event-store.ts";
 import { listTenantsWithPending, relayPendingTenants, TenantScopedOutbox } from "./event-store-outbox.ts";
@@ -136,7 +136,7 @@ describe.skipIf(!enabled)("outbox relay functions (0072, Postgres)", () => {
   }
 
   beforeAll(async () => {
-    await ownerTx(coA, (tx) => tx.insert(managementCompanies).values({ id: mcId, legalName: "relay functions test" }));
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "relay functions test" });
     await ownerTx(coA, (tx) =>
       tx.insert(coproperties).values([
         { id: coA, managementCompanyId: mcId, displayName: "relay A", countryCode: "CO" },

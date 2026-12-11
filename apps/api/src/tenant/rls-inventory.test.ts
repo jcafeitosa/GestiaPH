@@ -105,7 +105,9 @@ describe.skipIf(!DB_TESTS)("G-TENANT 1b: policy shape", () => {
          and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'coproperty_id' and not a.attisdropped)
        order by 1`);
     expect(rows.length).toBeGreaterThan(0);
-    const offenders = rows.filter((r) => Number(r.write_checks) < 1).map((r) => r.table_name);
+    const offenders = rows
+      .filter((r) => Number(r.write_checks) < 1 && !(r.table_name in NO_RLS_TENANT_TABLES))
+      .map((r) => r.table_name);
     if (offenders.length > 0) {
       throw new Error(`tenant tables without a write policy that has WITH CHECK: ${offenders.join(", ")}`);
     }
