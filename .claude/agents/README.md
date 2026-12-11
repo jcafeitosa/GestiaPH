@@ -36,3 +36,12 @@ Regras para quem usa o wrapper:
 - Credenciais ficam no login de cada ferramenta (`omp login` para o provedor `openai-codex`, ou `codex login`). Nunca copie, leia ou grave `~/.codex/auth.json`, `~/.omp` ou tokens em scripts, prompts ou PRs.
 
 Limitação de ambiente: o wrapper só funciona onde o `omp` (ou o `codex`) está instalado e logado, hoje o Mac do time, via Remote Control. Threads na nuvem não têm a ferramenta nem a credencial. Para rodar na nuvem seria preciso `OPENAI_API_KEY` no ambiente.
+
+## MCP do registry shadcn
+
+O projeto usa o servidor MCP oficial do shadcn (`npx shadcn@latest mcp`), declarado em `.mcp.json` como `shadcn`. Documentação: https://ui.shadcn.com/docs/registry/mcp.
+
+- Use-o para consultar componentes e blocos (por exemplo `login-04`) antes de gerar código de UI, em vez de copiar de memória.
+- Para instalar um bloco, use `npx shadcn@latest add <bloco>` em `apps/web`, conforme o padrão do `ux-shadcn`. A saída passa por revisão antes de integrar.
+- Só o `npx` baixa o pacote na primeira chamada. Nenhum token é gravado no repositório.
+- Limitação: threads na nuvem não alcançam `ui.shadcn.com` enquanto o domínio não for liberado na rede do ambiente.

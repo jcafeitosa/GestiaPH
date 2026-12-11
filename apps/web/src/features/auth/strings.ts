@@ -9,6 +9,8 @@ export const authStrings = {
     error: "No pudimos iniciar sesión. Revisa tu correo y contraseña.",
     unverified: "Verifica tu correo para continuar.",
     forgot: "¿Olvidaste tu contraseña?",
+    socialSeparator: "O continúa con",
+    socialLabel: "Continuar con",
     goSignUp: "¿No tienes cuenta? Regístrate",
     verified: "Correo verificado. Ya puedes entrar.",
     linkExpired: "El enlace de verificación venció. Pide uno nuevo.",
