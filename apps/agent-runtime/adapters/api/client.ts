@@ -85,14 +85,21 @@ function resolveRequestUrl(base: URL, path: string): URL {
   return url;
 }
 
+/** Only short identifiers reach an error. Free text from a response body never does. */
+const SAFE_ERROR_CODE_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+
+function safeErrorCode(candidate: unknown, status: number): ApiErrorCode {
+  if (typeof candidate === "string" && SAFE_ERROR_CODE_PATTERN.test(candidate)) return candidate;
+  return `http_${status}`;
+}
+
 function errorCodeFrom(body: unknown, status: number): ApiErrorCode {
   if (typeof body === "object" && body !== null && "error" in body) {
     const error = (body as { error: unknown }).error;
-    if (typeof error === "string") return error;
     if (typeof error === "object" && error !== null && "code" in error) {
-      const code = (error as { code: unknown }).code;
-      if (typeof code === "string") return code;
+      return safeErrorCode((error as { code: unknown }).code, status);
     }
+    return safeErrorCode(error, status);
   }
   return `http_${status}`;
 }

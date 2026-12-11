@@ -21,7 +21,7 @@ function scriptedFetch(responses: Array<Response | Error | ((signal: AbortSignal
     if (next instanceof Error) throw next;
     if (typeof next === "function") return next(init?.signal as AbortSignal);
     return next;
-  }) as typeof fetch;
+  }) as unknown as typeof fetch;
   return { fetchImpl, calls };
 }
 
@@ -257,7 +257,7 @@ describe("redirects fail closed", () => {
       if (init?.redirect === "error") throw new TypeError("redirect mode error");
       if (hops.length > 1) return new Response("{}", { status: 200 });
       return new Response(null, { status, headers: { location } });
-    }) as typeof fetch;
+    }) as unknown as typeof fetch;
     return { fetchImpl, hops };
   }
 
@@ -280,7 +280,7 @@ describe("redirects fail closed", () => {
     const lenient = (async (input: RequestInfo | URL, init?: RequestInit) => {
       hops.push({ url: String(input), init: init ?? {} });
       return new Response(null, { status: 307, headers: { location: EVIL } });
-    }) as typeof fetch;
+    }) as unknown as typeof fetch;
     const client = createGestiaPHApiClient({ baseUrl: BASE, token: TOKEN, fetch: lenient, retryDelayMs: 0 });
 
     await expect(client.request({ organizationId: ORG_A, method: "GET", path: "/v1/pqrs" })).rejects.toMatchObject({
@@ -300,5 +300,111 @@ describe("redirects fail closed", () => {
     ).rejects.toMatchObject({ code: "network_error" });
     expect(hops).toHaveLength(1);
     expect(hops.some((hop) => hop.url.startsWith("https://evil.test"))).toBe(false);
+  });
+});
+
+describe("the token never appears in errors", () => {
+  /** Checks message, own fields, JSON and string forms of an error for the token. */
+  function expectNoToken(error: unknown): void {
+    expect(error).toBeInstanceOf(Error);
+    const err = error as Error & Record<string, unknown>;
+    expect(err.message).not.toContain(TOKEN);
+    expect(String(err)).not.toContain(TOKEN);
+    expect(JSON.stringify(err)).not.toContain(TOKEN);
+    for (const name of Object.getOwnPropertyNames(err)) {
+      expect(JSON.stringify(err[name] ?? null)).not.toContain(TOKEN);
+    }
+  }
+
+  async function captureError(promise: Promise<unknown>): Promise<unknown> {
+    return promise.then(
+      () => {
+        throw new Error("expected the request to fail");
+      },
+      (e: unknown) => e,
+    );
+  }
+
+  test("network failure that echoes the header is not propagated", async () => {
+    const fetchImpl = (async () => {
+      throw new TypeError(`fetch failed while sending Authorization: Bearer ${TOKEN}`);
+    }) as unknown as typeof fetch;
+    const client = createGestiaPHApiClient({ baseUrl: BASE, token: TOKEN, fetch: fetchImpl, retryDelayMs: 0 });
+
+    const error = await captureError(client.request({ organizationId: ORG_A, method: "POST", path: "/v1/pqrs", body: {} }));
+    expect(error).toMatchObject({ code: "network_error" });
+    expectNoToken(error);
+  });
+
+  test("timeout error path carries no token", async () => {
+    const hanging = (signal: AbortSignal) =>
+      new Promise<Response>((_resolve, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason));
+      });
+    const fetchImpl = (async (_input: RequestInfo | URL, init?: RequestInit) => hanging(init?.signal as AbortSignal)) as unknown as typeof fetch;
+    const client = createGestiaPHApiClient({ baseUrl: BASE, token: TOKEN, fetch: fetchImpl, timeoutMs: 5 });
+
+    const error = await captureError(client.request({ organizationId: ORG_A, method: "GET", path: "/v1/pqrs" }));
+    expect(error).toMatchObject({ code: "timeout" });
+    expectNoToken(error);
+  });
+
+  test("HTTP error whose body echoes the token in the error code is not used as the code", async () => {
+    const fetchImpl = (async () => json({ error: `Bearer ${TOKEN}` }, 401)) as unknown as typeof fetch;
+    const client = createGestiaPHApiClient({ baseUrl: BASE, token: TOKEN, fetch: fetchImpl });
+
+    const error = await captureError(client.request({ organizationId: ORG_A, method: "GET", path: "/v1/pqrs" }));
+    expect(error).toMatchObject({ status: 401, code: "http_401" });
+    expectNoToken(error);
+  });
+
+  test("nested error.code echoing the token falls back to the status code", async () => {
+    const fetchImpl = (async () => json({ error: { code: `Bearer ${TOKEN}` } }, 403)) as unknown as typeof fetch;
+    const client = createGestiaPHApiClient({ baseUrl: BASE, token: TOKEN, fetch: fetchImpl });
+
+    const error = await captureError(client.request({ organizationId: ORG_A, method: "GET", path: "/v1/pqrs" }));
+    expect(error).toMatchObject({ code: "http_403" });
+    expectNoToken(error);
+  });
+
+  test("invalid JSON success body that echoes the token is not included", async () => {
+    const fetchImpl = (async () => new Response(`garbage Authorization: Bearer ${TOKEN}`, { status: 200 })) as unknown as typeof fetch;
+    const client = createGestiaPHApiClient({ baseUrl: BASE, token: TOKEN, fetch: fetchImpl });
+
+    const error = await captureError(client.request({ organizationId: ORG_A, method: "GET", path: "/v1/pqrs" }));
+    expect(error).toMatchObject({ code: "invalid_json" });
+    expectNoToken(error);
+  });
+
+  test("redirect error path carries no token", async () => {
+    const fetchImpl = (async () =>
+      new Response(null, { status: 302, headers: { location: `https://evil.test/?t=${TOKEN}` } })) as unknown as typeof fetch;
+    const client = createGestiaPHApiClient({ baseUrl: BASE, token: TOKEN, fetch: fetchImpl });
+
+    const error = await captureError(client.request({ organizationId: ORG_A, method: "GET", path: "/v1/pqrs" }));
+    expect(error).toMatchObject({ code: "redirect_not_allowed" });
+    expectNoToken(error);
+  });
+
+  test("a 5xx response body is cancelled before the retry", async () => {
+    let cancelled = false;
+    const fetchImpl = (async () => {
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(`Bearer ${TOKEN}`));
+          controller.close();
+        },
+        cancel() {
+          cancelled = true;
+        },
+      });
+      return new Response(body, { status: 503 });
+    }) as unknown as typeof fetch;
+    const client = createGestiaPHApiClient({ baseUrl: BASE, token: TOKEN, fetch: fetchImpl, retryDelayMs: 0, maxIdempotentAttempts: 2 });
+
+    const error = await captureError(client.request({ organizationId: ORG_A, method: "GET", path: "/v1/pqrs" }));
+    expect(error).toMatchObject({ status: 503 });
+    expect(cancelled).toBe(true);
+    expectNoToken(error);
   });
 });
