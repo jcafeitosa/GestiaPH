@@ -440,7 +440,14 @@
       "idx": 95,
       "version": "7",
       "when": 1798003300000,
-      "tag": "0095_work_order_persistence",
+      "tag": "0095_platform_tenant_shell",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1798003400000,
+      "tag": "0096_work_order_persistence",
       "breakpoints": true
     }
   ]
