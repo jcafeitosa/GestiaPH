@@ -33,7 +33,7 @@ const client = createClient();
 export const db = drizzle({ client });
 
 // The relay list connection. It logs in as gestiaph_relay, which can only read event_store_pending_tenant and call
-// outbox_list_tenants_with_pending (migration 0087). Under bun test it uses TEST_RELAY_DATABASE_URL.
+// outbox_list_tenants_with_pending (migration 0091). Under bun test it uses TEST_RELAY_DATABASE_URL.
 function relayUrl(): string {
   return isBunTestRuntime() ? env.TEST_RELAY_DATABASE_URL : env.RELAY_DATABASE_URL;
 }

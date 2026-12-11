@@ -1,0 +1,127 @@
+# DIAN Facturador Gratuito: fontes e desenho do provedor `manual-dian`
+
+- Data da leitura: 2026-12-11
+- Escopo: M13 (fiscal-contabilidade), provedor de factura electrónica para emisores da plataforma, administradoras e condomínios.
+- Status jurídico: `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`. Não há asesor jurídico no projeto; os pontos abaixo vêm de fontes oficiais DIAN e devem ser revisados por Julio.
+- Regra de leitura: quando a fonte não diz, o documento diz "não consta". Nada aqui foi inferido como fato sem marcação.
+
+## 1. Fontes lidas
+
+| # | Fonte | Link | O que foi lido |
+|---|---|---|---|
+| F1 | Guía de uso Facturación Gratuita DIAN, Versión 2 (07/2023) | https://micrositios.dian.gov.co/sistema-de-facturacion-electronica/guia-de-facturacion-gratuita-dian (página oficial) e cópia em https://www.ambitojuridico.com/sites/default/files/2025-07/Guia-de-Facturacion-Gratuita-DIAN.pdf | Texto completo do PDF (cópia). Páginas citadas pelo rodapé do guia. |
+| F2 | Micrositio "Facturación Gratuita DIAN" (metadados de 2022-11-10) | https://micrositios.dian.gov.co/sistema-de-facturacion-electronica/guia-de-facturacion-gratuita-dian | Página HTML. Diz "de forma ilimitada" e descreve os passos de formulário. |
+| F3 | Resolución DIAN 000165 de 2023 (texto normativo) | https://normograma.dian.gov.co/dian/compilacion/docs/resolucion_dian_0165_2023.pdf (cópia htm: https://normograma.dian.gov.co/dian/compilacion/docs/resolucion_dian_0165_2023.htm) | Leitura parcial: artigos 1, 9, 11, 19, 21, 22 e 23. Os artigos sobre algoritmo do CUFE e contingência detalhada (art. 37) não foram lidos. |
+| F4 | Instructivo de registro y habilitación y página "Requerimientos para ser facturador electrónico" | https://micrositios.dian.gov.co/sistema-de-facturacion-electronica/instructivo-de-registro-y-habilitacion-en-factura-electronica-dian/ e https://micrositios.dian.gov.co/sistema-de-facturacion-electronica/?p=244 | Só localizadas. Não lidas. Pendente. |
+| F5 | Anexo Técnico de Factura Electrónica de Venta, versão 1.9 (citado pela Res. 165, art. 11, n.º 17) | Não localizado no normograma durante a leitura | Não lido. Campos exatos e algoritmo do CUFE dependem dele. Pendente. |
+
+Não lido nesta rodada: Resolução 119 de 2024 (que altera o calendário da Res. 165, citada no art. 23), notas de crédito e débito detalhadas, e o procedimento de contingência completo. Ficam como pendências no fim do documento.
+
+## 2. Achados e como cada um afeta o desenho
+
+### 2.1 Quem pode usar e limites
+
+- F1 p. 2: o guia distingue **OFE** (obrigado a faturar eletronicamente) de **NO OFE** (não obrigado). Um emissor OFE precisa registrar-se no RUT e associar a Solução Gratuita como modo de operação para a Factura Electrónica de Venta (F1 pp. 2, 3, 5).
+- F1 p. 6 e p. 2: o emissor só fica "Habilitado" depois de passar no conjunto de testes: duas facturas, uma nota débito e uma nota crédito, no ambiente de habilitação. Documentos de teste não têm valor legal (F1 pp. 2, 12, 28). A migração para produção exige estado "Aceptado" ou "Habilitado" (F1 p. 34).
+- **Limite de volume:** F1 não diz nada sobre limite de documentos, renda ou faixas. F2 diz "de forma ilimitada". As duas fontes não são contraditórias (F1 não fala de limite), mas F2 é de 2022. `[não verificado: confirmar no micrositio atual]`
+- **Desenho:** nenhum limite é fixado no código. O limite, se houver, entra como configuração do emissor, com valor padrão `null` (sem limite declarado).
+
+### 2.2 Campos obrigatórios
+
+- F1 pp. 13 e 16: campos com asterisco vermelho são obrigatórios. O guia remete o conteúdo ao Anexo Técnico (F1 p. 16).
+- Seções do formulário de factura (F1 pp. 17–21): Datos del documento; Datos del Emisor/Vendedor; Datos del Adquiriente/Comprador; Detalles de producto/servicio; Datos totales. Para AIU, "Información Adicional" é obrigatória e descreve o objeto do contrato (F1 p. 22).
+- Notas crédito e débito têm a mesma estrutura de seções (F1 pp. 24–27).
+- F3 art. 11 lista 18 requisitos da factura de venta, incluindo identificação do vendedor e do comprador, numeração, CUFE, código QR e dados do software e do provedor. O detalhe de cada campo está no Anexo Técnico (F5), não lido.
+- **Desenho:** o checklist pré-fatura cobre as cinco seções do F1 e os campos do art. 11. O conjunto exato fica marcado `[pendente: Anexo Técnico 1.9]` até F5 ser lido.
+
+### 2.3 Numeração, resolução e prefixo
+
+- F3 art. 11, n.º 4: numeração consecutiva, prefixo de até quatro caracteres alfanuméricos, número consecutivo, data e validade da autorização da DIAN.
+- F1 p. 11: a numeração autorizada é gerida antes via MUISCA e usada só em documentos de produção. As notas e eventos usam numeração manual, com uma numeração separada por faixa e tipo de documento.
+- F1 p. 35: as faixas são associadas no Catálogo, em produção.
+- **Desenho:** cada emissor tem sua própria faixa autorizada (prefixo, número inicial e final, validade). Não há pool compartilhado entre emissores (RN-3). O número registrado pelo operador deve seguir o prefixo e a faixa do emissor.
+
+### 2.4 CUFE
+
+- F3 art. 1, n.º 8: o CUFE é requisito da factura electrónica de venta, com validação prévia à expedição.
+- F3 art. 1, n.º 6: a clave técnica, emitida pelo serviço de numeração da DIAN quando a numeração é autorizada, entra na geração do CUFE.
+- F1 não menciona o CUFE.
+- O algoritmo e os insumos exatos do CUFE estão no Anexo Técnico (F5), não lido. `[não verificado]`
+- **Desenho:** o sistema **não calcula** o CUFE. O operador o copia da tela do portal e registra no sistema. A validação local só confere formato: 96 caracteres hexadecimais minúsculos, pois é o tamanho esperado de um SHA-384 em hexadecimal. Esse tamanho é `[não verificado: confirmar no Anexo Técnico 1.9]`. Sem CUFE registrado, a cobrança não vira faturada.
+
+### 2.5 Arquivos produzidos e envio
+
+- F2 (passos de formulário): após a visualização prévia, assinar e salvar, o portal gera uma pasta com um XML e uma "representação gráfica"; a fatura também é enviada por e-mail.
+- F1 p. 21 e p. 27: há botão de visualização prévia. F1 p. 31: a ação "Enviar" fica em "Documentos Enviados y Recibidos".
+- F1 não diz quais arquivos são gerados, nem se o e-mail ao cliente é automático.
+- **Desenho:** o registro pede o XML e o PDF (representação gráfica). Ambos guardam SHA-256 e ficam imutáveis (RN-4). `[não verificado: nome e formato exatos dos arquivos]`
+
+### 2.6 API ou upload em lote
+
+- F1 p. 13 e p. 16: documentos são criados por formulário e pelo botão "Crear nuevo +". F1 não cita API nem upload.
+- **Desenho:** confirma o provedor `manual-dian`. A interface `FiscalDocumentProvider` continua sendo a única porta do núcleo, para trocar por um provedor com API sem alterar a fila nem o ledger.
+
+### 2.7 Notas crédito e débito
+
+- F3 art. 22, n.º 3: nota de ajuste de documento equivalente exige CUDE. F3 art. 19, n.º 11 também cita o CUDE.
+- F3 art. 1, n.ºs 1, 2 e 9 citam notas de crédito e débito. O detalhe não foi lido.
+- F1 pp. 24–27: notas crédito e débito têm a mesma estrutura de seções da factura, com referência à factura de origem (número e prefixo, F2).
+- **Desenho:** anular uma factura faturada só é possível com nota crédito (RN-7). A nota crédito tem registro próprio: número, CUFE/CUDE e hashes, pelo mesmo fluxo da factura. `[não verificado: CUDE ou CUFE para nota crédito]`
+
+### 2.8 Contingência
+
+- F1 p. 16: o guia lista um "Formulario Factura Electrónica de Contingencia". F1 não explica quando usá-lo.
+- F3 art. 21: em problemas tecnológicos, os documentos podem ser emitidos em papel, com os requisitos dos arts. 19 e 20.
+- F3 art. 1, n.º 15 e arts. 3 e 10 (texto citado pela leitura): para faturas emitidas sem validação prévia por problemas da DIAN, a transmissão deve ocorrer em até 48 horas. O art. 37 não foi lido.
+- **Desenho:** a fila tem um estado de contingência com motivo obrigatório. O prazo de 48 horas aparece como alerta para o operador. A regra exata fica `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` até o art. 37 ser lido.
+
+### 2.9 Documento soporte
+
+- F1 p. 35: aparece só como item de lista ("Documento Soporte Para No Obligados A Facturar"), sem explicação.
+- **Desenho:** fora do escopo desta entrega. Fica registrado como pendência.
+
+### 2.10 Atendimento DIAN
+
+- F1 p. 36: DIAN Contact Center. Telefone no guia: +57 601 3078064. Não é usado no sistema.
+
+## 3. Desenho decidido a partir das fontes
+
+1. **Provedor configurável por emissor.** Cada emissor (plataforma, administradora, condomínio) tem: NIT, nome, condição OFE ou NO OFE, provedor escolhido, faixa de numeração e flag de produção. A escolha é por emissor, nunca global.
+2. **Isolamento.** Fila "a emitir", numeração e registro de CUFE são por emissor, com RLS por `coproperty_id`. A plataforma não vê as faturas dos condomínios e administradoras, e vice-versa (CEO, 2026-12-11).
+3. **Fila de estados.** `a_emitir` → `registrada` (número, CUFE, XML e PDF registrados pelo operador) → `faturada` (somente depois de `registrada`). Estados de desvio: `contingencia` (com motivo), `rechazada` (volta a `a_emitir` com motivo), `cancelada` (pré-fatura descartada antes da emissão no portal).
+4. **Cobrança faturada só depois do registro** (RN-5 e a decisão do CEO). Rejeição ou ausência de registro nunca marca a cobrança como faturada.
+5. **Checklist pré-fatura.** O sistema gera todos os campos do F1 e do art. 11 da F3, prontos para copiar, e a ordem de preenchimento no portal.
+6. **Limites e prazos em configuração.** Limite de documentos, prazo de contingência e calendário de obrigatoriedade são parâmetros, nunca constantes no código.
+7. **Cuota de administración sem FE.** Continua em cuenta de cobro, sem fatura eletrônica (CFO). A FE de condomínio cobre renda e outros serviços; a de administradora cobre honorários.
+
+## 4. Pendências (não resolvidas nesta leitura)
+
+- P-1: ler o Anexo Técnico 1.9 (F5): campos exatos, algoritmo do CUFE e tamanho do CUFE.
+- P-2: ler a Resolução 119 de 2024 e o calendário de obrigatoriedade (art. 23 da F3).
+- P-3: ler o instructivo de registro e habilitação (F4) e confirmar o passo de conjunto de pruebas.
+- P-4: ler o art. 37 da F3 (contingência detalhada) e confirmar o prazo de 48 horas.
+- P-5: confirmar no micrositio atual se o limite de documentos "ilimitado" continua valendo.
+- P-6: confirmar CUDE ou CUFE para notas crédito e débito, e os detalhes da nota crédito.
+- P-7: confirmar os arquivos gerados pelo portal (nome, formato, se o PDF é a representação gráfica).
+- P-8: documento soporte para não obrigados (fora de escopo).
+- Todas as pendências são revisão jurídica e precisam de Julio, sem asesor no projeto.
+
+## 5. Atualização 2026-12-11: Anexo Técnico 1.9 e contingência
+
+Fontes novas lidas:
+
+| # | Fonte | Link | Resultado |
+|---|---|---|---|
+| F5 | Anexo Técnico de Factura Electrónica de Venta, versão 1.9 (DIAN) | https://www.dian.gov.co/impuestos/factura-electronica/Documents/Anexo-Tecnico-Factura-Electronica-de-Venta-vr-1-9.pdf | Lido até a p. 34 de 753. Seções 11 (CUFE/CUDE) e 12 (contingência) não estão no texto acessível. |
+| F6 | Estatuto Tributario art. 616-1, citado nos considerandos da Res. 165/2023 | https://normograma.dian.gov.co/dian/compilacion/docs/resolucion_dian_0165_2023.htm | Lido: prazo de 48 h para transmitir quando a validação prévia não é possível por causa atribuível à DIAN. |
+| F7 | Resolución 000042 de 2020 (cópia secundária, Universidad Nacional) | https://gerencia.unal.edu.co/fileadmin/Gestion-Financiera/Facturacion_electronica/DOCUMENTO_FACTURACION_ELECTRONICA-Nov_2022__1_.pdf | Secundária. Confirma que a fecha de expedição da contingência é a da geração. Não traz a fórmula do CUFE. |
+
+Respostas às perguntas:
+
+1. **Formato do CUFE (96 hex, SHA-384): não confirmado.** O Anexo 1.9 remete a fórmula à seção 11.2 (p. 15, "numeral 0"), e a seção não está no texto lido. A única menção a SHA-384 é a definição do CUDE para ApplicationResponse (§5.2.2). O tamanho de 96 hex é a saída esperada de SHA-384 em hexadecimal, mas isso é inferência, não fonte. Continua `[não verificado]`.
+2. **CUDE das notas: não confirmado.** O Anexo 1.9 cita o CUDE para notas (campos FBH04 e FBI04), mas a fórmula está na seção 11.4, não lida. Continua `[não verificado]`.
+3. **Contingência:** a factura de contingência é tipo `03` e exige o grupo de referência à factura de talonário (FAI01). Referencia o número (FAI02) e a data de geração da factura de talonário (FAI05). Isso muda o desenho: o registro de contingência precisa do talonário. Implementado em `contingencyReference`. O prazo de 48 h vem do ET art. 616-1 (F6). O art. 37 da Res. 165 só aparece como remissão; o texto não é reproduzido. Continua `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
+4. **Notas crédito e débito:** mesmo fluxo manual, com referência obrigatória à factura de origem. Implementado em `manual-dian` com `documentType`.
+5. **Habilitação por emissor:** implementado em `habilitacion.ts`. Produção só com portal em `Aceptado` ou `Habilitado`, RUT, Solução Gratuita e conjunto de testes completo (F1 p. 34 e p. 2). A flag de produção fica travada até lá.
+
+Pendências que continuam abertas: fórmula e tamanho do CUFE (§11.2), fórmula do CUDE (§11.4), campos obrigatórios completos (§§5–10 do anexo, após a p. 34), e art. 37 / Anexo §12 (contingência detalhada).

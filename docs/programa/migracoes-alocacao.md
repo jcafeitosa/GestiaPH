@@ -30,7 +30,7 @@ O Drizzle aplica só as migrações cujo `when` é maior que o da última aplica
 | 3 | 0086 | 1798002400000 | pilot lead intake (M61) | plataforma, #240 |
 | 4 | 0087 | 1798002500000 | relay do outbox: event_store_pending_tenant e funções | F4, #273 |
 | 5 | 0088 | 1798002600000 | unificação de platform_outbox_event | F4 |
-| 6 | 0089 | 1798002700000 | M43 portal de fornecedores | F5, #216 |
+| 6 | max + 1 no turno (alvo provisório 0091) | max + 100000 no turno | M43 portal de fornecedores | F5, #216 (depois de #273; a 0089 é reservation_unit_fk, já na main) |
 | 7 | 0090 | 1798002800000 | M7 GRANT UPDATE(status) e EXCLUDE | F2 (primeiro da F2) |
 | 8 | 0091 | 1798002900000 | M52 núcleo equipe | F8, #228 |
 | 9 | 0092 | 1798003000000 | M16 documentos | F7, #224 |
@@ -75,6 +75,8 @@ O Drizzle aplica só as migrações cujo `when` é maior que o da última aplica
 | — | 0131 | 1798006900000 | próximo livre | — |
 
 Estado (2026-12-11, 03:20Z): a `main` tem 0083 (M69, `when` 1798002100000) e 0084 (#241, `when` 1798002200000). Os números da fila acima são os alvos a partir daí. Cada número real é confirmado no turno (máximo da `main` + 1, `when` = máximo + 100000), não antes.
+
+Estado (2026-12-11, 05:15Z): a main tem 0085 a 0089 (#277, #284, #251 edge_announce 0087, #205 M7 0088 GRANT e 0089 FK). Ordem atual: #240 (plataforma, 0090) → #273 (F4, renumera no turno) → #216 (M43, F5, renumera no turno). O item 6 não tem número fixo; o número é o máximo da main + 1 no turno.
 
 Estado (2026-12-11, 03:50Z): #277 mergeado como 0085 (`when` 1798002300000). Turno atual: #284 Wi-Fi (item 47, alvo 0086, `when` 1798002400000). Depois dele: #240 plataforma (0087), e o resto na ordem da tabela.
 

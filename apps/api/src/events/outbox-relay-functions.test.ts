@@ -1,4 +1,4 @@
-// Outbox relay functions (migration 0087) and the per-tenant relay against a real Postgres (ADR-024, ADR-020 section 3).
+// Outbox relay functions (migration 0091) and the per-tenant relay against a real Postgres (ADR-024, ADR-020 section 3).
 // Runs only when TEST_DATABASE_URL is set and migrations are applied. Fixtures use fresh UUIDs; event_store is
 // append-only, so test rows stay in the table and every run builds its own streams. Tests that count pending rows
 // for a tenant create a fresh tenant first, so rows left by other tests do not affect them.
@@ -12,7 +12,7 @@ import { appendEvents } from "./event-store.ts";
 import { listTenantsWithPending, relayPendingTenants, TenantScopedOutbox } from "./event-store-outbox.ts";
 import { HandlerRegistry } from "./outbox-relay.ts";
 
-/** The relay list login (migration 0087, owner-bootstrap.sql). Read-only on the pending list. */
+/** The relay list login (migration 0091, owner-bootstrap.sql). Read-only on the pending list. */
 const RELAY_ROLE = "gestiaph_relay";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
@@ -80,7 +80,7 @@ function int4Of(oid: string): number {
   return Number(BigInt.asIntN(32, BigInt(oid)));
 }
 
-describe.skipIf(!enabled)("outbox relay functions (0087, Postgres)", () => {
+describe.skipIf(!enabled)("outbox relay functions (0091, Postgres)", () => {
   const mcId = crypto.randomUUID();
   const coA = crypto.randomUUID();
   const coB = crypto.randomUUID();
@@ -486,33 +486,22 @@ describe.skipIf(!enabled)("outbox relay functions (0087, Postgres)", () => {
     expect(Number(missing?.n)).toBe(0);
   });
 
-  test("a role other than gestiaph_app cannot EXECUTE (end to end, when the connection may create a role)", async () => {
-    const probe = `outbox_fn_probe_${crypto.randomUUID().replaceAll("-", "")}`;
-    let created = false;
-    try {
-      await db.execute(sql`CREATE ROLE ${sql.identifier(probe)} NOLOGIN`);
-      created = true;
-    } catch {
-      created = false;
-    }
-    if (!created) {
-      // The owner connection has no CREATEROLE here, so the ACL check above is the proof for this run.
-      console.warn("outbox relay functions: no CREATEROLE on this connection, end-to-end EXECUTE probe skipped");
-      return;
-    }
-    try {
-      await db.execute(sql`GRANT ${sql.identifier(probe)} TO CURRENT_USER`);
-      const message = await rejectionText(
-        db.transaction(async (tx) => {
-          await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(probe)}`);
-          await tx.execute(sql`select outbox_list_tenants_with_pending(1)`);
-        }),
-      );
-      expect(message).toContain("permission denied");
-    } finally {
-      await db.execute(sql`REVOKE ${sql.identifier(probe)} FROM CURRENT_USER`);
-      await db.execute(sql`DROP ROLE ${sql.identifier(probe)}`);
-    }
+  test("escalation: no role except gestiaph_relay (and the owner or a superuser) can EXECUTE the list function", async () => {
+    // Deterministic on every connection: no CREATEROLE is needed, so nothing is skipped in CI. It reads the ACL for
+    // every role in the cluster, including members that inherit privileges, and fails if any extra role can run it.
+    const extra = await db.execute<{ rolname: string }>(sql`
+      select r.rolname
+        from pg_roles as r
+       where r.rolname not like 'pg_%'
+         and r.rolname <> ${RELAY_ROLE}
+         and not r.rolsuper
+         and r.rolname <> (select pg_get_userbyid(p.proowner) from pg_proc as p
+                             where p.oid = 'public.outbox_list_tenants_with_pending(integer)'::regprocedure)
+         and has_function_privilege(r.rolname, 'public.outbox_list_tenants_with_pending(integer)', 'EXECUTE')`);
+    expect(extra.map((r) => r.rolname)).toEqual([]);
+    const pub = await db.execute<{ ok: boolean }>(sql`
+      select has_function_privilege('public', 'public.outbox_list_tenants_with_pending(integer)', 'EXECUTE') as ok`);
+    expect(pub[0]?.ok).toBe(false);
   });
 
   test("mark is idempotent: the second call on the same seqs updates nothing", async () => {

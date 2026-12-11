@@ -1,7 +1,7 @@
 -- Creates the non-superuser table owner the API runs as, before any migration runs (G-TENANT, FORCE RLS).
 -- Run as a superuser on the target database, once per cluster or database. Idempotent: safe to re-run.
 --
---   psql -v ON_ERROR_STOP=1 -v owner_password=... -f infra/postgres/sql/owner-bootstrap.sql
+--   psql -v ON_ERROR_STOP=1 -v owner_password=... -v api_password=... -f infra/postgres/sql/owner-bootstrap.sql
 --
 -- Why it exists: a superuser bypasses RLS even under FORCE, and a non-superuser owner that did not create
 -- gestiaph_app cannot grant itself SET on it (no ADMIN option). The superuser grants the membership here, with
@@ -17,7 +17,7 @@ SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'gestiaph_app') AS app
 CREATE ROLE gestiaph_app NOLOGIN;
 \endif
 
--- 1b. The relay list login (migration 0087). NOBYPASSRLS, NOINHERIT, no membership in gestiaph_app: it can read the
+-- 1b. The relay list login (migration 0091). NOBYPASSRLS, NOINHERIT, no membership in gestiaph_app: it can read the
 -- pending-tenant list and call the list function, nothing else. It stays NOLOGIN unless relay_password is given,
 -- so no relay connection can authenticate until the operator sets the password.
 SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'gestiaph_relay') AS relay_missing \gset
@@ -36,6 +36,16 @@ CREATE ROLE gestiaph_owner LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD :'owner_passwo
 
 -- 3. Membership with INHERIT and SET. Re-granting upgrades an existing membership (set_option = false from CREATE ROLE).
 GRANT gestiaph_app TO gestiaph_owner WITH INHERIT TRUE, SET TRUE;
+
+-- 3b. The API login (ADR-036, P0 G-TENANT). The API connects as this role, never as the owner. It has no membership in
+-- gestiaph_owner, so SET ROLE gestiaph_owner fails, and it does not own the tables, so it cannot ALTER them to lift FORCE
+-- RLS. It reaches gestiaph_app only through SET (INHERIT FALSE), which the tenant middleware needs. Migrations keep using
+-- gestiaph_owner with their own credential.
+SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'gestiaph_api') AS api_missing \gset
+\if :api_missing
+CREATE ROLE gestiaph_api LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT PASSWORD :'api_password';
+\endif
+GRANT gestiaph_app TO gestiaph_api WITH INHERIT FALSE, SET TRUE;
 
 -- 4. The owner owns the database and the public schema, so migrations can ALTER the tables they create.
 ALTER DATABASE :"dbname" OWNER TO gestiaph_owner;

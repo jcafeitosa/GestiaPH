@@ -1,7 +1,7 @@
 // Outbox adapter over event_store (ADR-024: one table for store and outbox; ADR-020 §3: the relay
 // reads `published_at IS NULL` ordered by seq, with FOR UPDATE SKIP LOCKED, and sets published_at per row).
 //
-// Production relay (relayPendingTenants, migration 0087_outbox_relay_functions.sql), per pass:
+// Production relay (relayPendingTenants, migration 0091_outbox_relay_functions.sql), per pass:
 //   1. listTenantsWithPending: runs as gestiaph_relay (relayDb, RELAY_DATABASE_URL) and calls outbox_list_tenants_with_pending(limit). The function
 //      returns coproperty ids only (no payload), in pending_seq order (first pending tenant first).
 //   2. For each tenant (at most maxPerTenant events, default 100, per pass): TenantScopedOutbox opens withTenantContext(tenant). Fetch reads that tenant's unpublished rows
@@ -78,7 +78,7 @@ function relayScope(copropertyId: string): TenantScope {
 /**
  * Coproperties with at least one unpublished event, in pending_seq order, via outbox_list_tenants_with_pending.
  * Runs on relayDb as gestiaph_relay (list-only login, no tenant context). The function is the only cross-tenant step,
- * and it returns ids only. gestiaph_app has no privilege on the pending table or the function (migration 0087).
+ * and it returns ids only. gestiaph_app has no privilege on the pending table or the function (migration 0091).
  */
 export async function listTenantsWithPending(limit: number): Promise<string[]> {
   if (!Number.isInteger(limit) || limit < 1) throw new Error("listTenantsWithPending: limit must be an integer >= 1");
