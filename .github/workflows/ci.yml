@@ -242,6 +242,7 @@ jobs:
         working-directory: apps/api
         env:
           REQUIRE_DB: "1"
+          REQUIRE_SUPERUSER_DB: "1"
         run: |
           # The superuser URL is set for this step only, so the escalation suites can check that SET ROLE to the owner fails.
           TEST_SUPERUSER_DATABASE_URL="postgres://gestiaph:$PGPASSWORD_CI@127.0.0.1:5432/gestiaph" bun test
