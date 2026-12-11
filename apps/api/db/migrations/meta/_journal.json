@@ -379,6 +379,13 @@
       "when": 1798002400000,
       "tag": "0086_wifi_event_credential",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798002500000,
+      "tag": "0087_edge_announce",
+      "breakpoints": true
     }
   ]
 }

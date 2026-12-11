@@ -40,6 +40,13 @@ import {
   intranetPostPatchBodySchema,
 } from "@gestiaph/contracts/intranet";
 import { workTasksListSchema } from "@gestiaph/contracts/workforce";
+import {
+  edgeAnnounceBodySchema,
+  edgeAnnouncedSchema,
+  edgeAnnounceStatusSchema,
+  edgePairingClaimBodySchema,
+  edgePairingClaimedSchema,
+} from "@gestiaph/contracts/edge";
 import { securityIncidentsListSchema } from "@gestiaph/contracts/security";
 import {
   nasApiKeyRotatedSchema,
@@ -674,6 +681,31 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH, Role.PORTERIA, Role.STAFF],
     body: securityIncidentCreateBodySchema,
     response: securityIncidentCreateResponseSchema,
+    successStatus: 201,
+  },
+
+  // Edge video security (M71): zero-touch pairing
+  "POST /v1/edge/announce": {
+    access: "public",
+    tag: "security",
+    summary: "Announce an edge appliance and receive a pairing code",
+    body: edgeAnnounceBodySchema,
+    response: edgeAnnouncedSchema,
+    successStatus: 201,
+  },
+  "GET /v1/edge/announce/status": {
+    access: "public",
+    tag: "security",
+    summary: "Poll the pairing status of an announced edge appliance",
+    response: edgeAnnounceStatusSchema,
+  },
+  "POST /v1/seguridad/video/pairing/claim": {
+    access: "tenant",
+    tag: "security",
+    summary: "Claim an edge appliance with its pairing code",
+    roles: [Role.ADMIN_PH, Role.PORTERIA],
+    body: edgePairingClaimBodySchema,
+    response: edgePairingClaimedSchema,
     successStatus: 201,
   },
 
