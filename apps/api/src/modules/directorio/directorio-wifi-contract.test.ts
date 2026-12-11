@@ -46,8 +46,7 @@ import {
   DEV_USER_THETA,
   DEV_USER_ZETA,
 } from "../../tenant/dev-store.ts";
-import { ownerTx } from "../../tenant/owner-write.ts";
-import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../../tenant/owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const RUN = crypto.randomUUID().slice(0, 8);
@@ -117,9 +116,9 @@ describe.skipIf(!enabled)("directorio, on-call and wifi contracts (HTTP, Postgre
     const now = new Date();
     await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." });
     await ownerInsertCoproperties([
-        { id: A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
-        { id: B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
-      ]);
+      { id: A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev A", countryCode: "CO" },
+      { id: B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "Conjunto Dev B", countryCode: "CO" },
+    ]);
     for (const id of [DEV_USER_ALPHA, DEV_USER_BETA, DEV_USER_ETA, DEV_USER_GAMMA, DEV_USER_THETA, DEV_USER_DELTA, DEV_USER_ZETA]) {
       await db
         .insert(user)
