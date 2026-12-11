@@ -1,5 +1,5 @@
 // Payment intents (M9) against a real Postgres: tenant A never reads, writes or moves tenant B's intents (FORCE RLS on
-// payment_intents, migration 0099). Needs TEST_DATABASE_URL with migration 0099 applied. Without it the file is skipped.
+// payment_intents, migration 0100). Needs TEST_DATABASE_URL with migration 0100 applied. Without it the file is skipped.
 import { beforeAll, describe, expect, test } from "bun:test";
 import { db } from "../db/client.ts";
 import { user } from "../db/auth-schema.ts";
@@ -16,7 +16,7 @@ const CO_B = "5b5b5b5b-0000-4000-8000-00000000000b";
 const scopeA: TenantScope = { userId: DEV_USER_ALPHA, copropertyId: CO_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID };
 const scopeB: TenantScope = { ...scopeA, copropertyId: CO_B };
 
-describe.skipIf(!DB_TESTS)("payment intents: tenant isolation (migration 0099)", () => {
+describe.skipIf(!DB_TESTS)("payment intents: tenant isolation (migration 0100)", () => {
 	beforeAll(async () => {
 		await db
 			.insert(user)

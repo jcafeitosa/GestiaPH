@@ -30,3 +30,4 @@
 - [2026-12-11-varredura-paginas.md](2026-12-11-varredura-paginas.md)
 - [2026-12-11-critic-pr615.md](2026-12-11-critic-pr615.md)
 - [2026-12-11-qa-pr615.md](2026-12-11-qa-pr615.md)
+- [2026-12-11-ciso-pr615.md](2026-12-11-ciso-pr615.md)
