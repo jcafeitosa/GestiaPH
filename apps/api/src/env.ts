@@ -17,6 +17,9 @@
 // SHUTDOWN_TIMEOUT_MS (25000; positive integer ms) -> shutdown.ts, read by index.ts at boot
 // GESTIAPH_VERSION (0.1.0) -> health.ts
 // SEED_DEV_PASSWORD (required by seed, >= 12 chars) -> db/seed.ts
+// VENDOR_BID_SEAL_KEY (required outside development/test), VENDOR_BID_SEAL_KEY_VERSION (1), VENDOR_BID_SEAL_RETIRED_KEYS (empty),
+//   VENDOR_BID_SEAL_ALLOW_DEV_KEY (off; "1" opts in to the development key, honoured only under development/test)
+//   -> modules/procurement/vendor-bid-seal.ts (sealed M43 bids; never in the database or the repository)
 // PORTERIA_DOC_MASTER_KEY, WORKER_DOC_MASTER_KEY (base64, 32 bytes, distinct; required by assertServerEnv in production, validated if set elsewhere) -> F2 M3 porteria / M72 workers document encryption
 // WOMPI_ENV, WOMPI_PUBLIC_KEY, WOMPI_PRIVATE_KEY, WOMPI_INTEGRITY_SECRET, WOMPI_EVENTS_SECRET (unset = Wompi off) -> wompi/config.ts
 //
@@ -82,6 +85,8 @@ const SERVER_REQUIRED = [
   "PUBLIC_APP_URL",
   "API_PUBLIC_URL",
   "DATABASE_URL",
+  // M43 sealed bids: a missing master key outside development/test refuses to boot (fail closed, CISO M3 §2).
+  "VENDOR_BID_SEAL_KEY",
 ] as const;
 
 /** Public origins the browser, Better Auth cookies and outbound links depend on (ADR-030). */
@@ -211,6 +216,15 @@ export const env = {
     return {
       WIFI_GUEST_MASTER_KEY: process.env.WIFI_GUEST_MASTER_KEY,
       RADIUS_NAS_SECRET_KEY: process.env.RADIUS_NAS_SECRET_KEY,
+    };
+  },
+  /** M43 sealed vendor bids (CISO M3 §2): master key and rotation, read by procurement/vendor-bid-seal.ts. */
+  get VENDOR_BID_SEAL() {
+    return {
+      VENDOR_BID_SEAL_KEY: process.env.VENDOR_BID_SEAL_KEY,
+      VENDOR_BID_SEAL_KEY_VERSION: process.env.VENDOR_BID_SEAL_KEY_VERSION,
+      VENDOR_BID_SEAL_RETIRED_KEYS: process.env.VENDOR_BID_SEAL_RETIRED_KEYS,
+      VENDOR_BID_SEAL_ALLOW_DEV_KEY: process.env.VENDOR_BID_SEAL_ALLOW_DEV_KEY,
     };
   },
   /** Document-encryption master keys (F2: M3 portería, M72 workers). Validated at boot by assertDocMasterKeys. */

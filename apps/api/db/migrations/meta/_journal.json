@@ -419,7 +419,14 @@
       "idx": 92,
       "version": "7",
       "when": 1798003000000,
-      "tag": "0092_approval_consumption",
+      "tag": "0092_vendor_portal",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798003100000,
+      "tag": "0093_approval_consumption",
       "breakpoints": true
     }
   ]
