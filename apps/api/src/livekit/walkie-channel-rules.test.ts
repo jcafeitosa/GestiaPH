@@ -12,17 +12,17 @@ describe("walkie channel input", () => {
 
   test("rejects bad slugs", () => {
     for (const slug of ["Torre", "2torre", "a", "torre_2", "torre 2", "x".repeat(41)]) {
-      expect(validateChannelInput({ slug, displayName: "Canal" })).toEqual({ ok: false, error: "invalidSlug" });
+      expect(validateChannelInput({ slug, displayName: "Canal" })).toEqual({ ok: false, error: "invalid_slug" });
     }
   });
 
   test("rejects an empty or overlong display name", () => {
-    expect(validateChannelInput({ slug: "torre", displayName: "   " })).toEqual({ ok: false, error: "invalidDisplayName" });
+    expect(validateChannelInput({ slug: "torre", displayName: "   " })).toEqual({ ok: false, error: "invalid_display_name" });
     expect(validateChannelInput({ slug: "torre", displayName: "x".repeat(MAX_CHANNEL_NAME_LENGTH + 1) })).toEqual({
       ok: false,
-      error: "invalidDisplayName",
+      error: "invalid_display_name",
     });
-    expect(validateChannelInput(null)).toEqual({ ok: false, error: "invalidBody" });
+    expect(validateChannelInput(null)).toEqual({ ok: false, error: "invalid_body" });
   });
 });
 
