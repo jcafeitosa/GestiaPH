@@ -196,97 +196,100 @@ export async function assessAct(
 		now.getTime() - FRAUD_RULE_CONFIG.velocity.windowMinutes * 60_000,
 	);
 	const dayStart = bogotaDayStart(now);
+	const actorBudgetLimit =
+		deps.aiActorDailyBudget ?? DEFAULT_AI_ACTOR_DAILY_BUDGET;
 
-	const computed = await withTenantContext(ctx, async (tx) => {
-		const [velocity] = await tx
-			.select({ n: count() })
-			.from(fraudAssessment)
-			.where(
-				and(
-					eq(fraudAssessment.copropertyId, ctx.copropertyId),
-					eq(fraudAssessment.actorUserId, ctx.userId),
-					eq(fraudAssessment.actType, body.act_type),
-					gte(fraudAssessment.createdAt, sinceWindow),
-				),
+	try {
+		return await withTenantContext(ctx, async (tx) => {
+			// One transaction holds the quota check, the AI call and the insert. The advisory lock (per coproperty) makes
+			// concurrent evaluations queue here, so the budget cannot be overshot between the read and the AI call (critic
+			// finding E, TOCTOU). The lock ends at commit or rollback.
+			await tx.execute(
+				sql`select pg_advisory_xact_lock(hashtextextended(${`fraud-ai:${ctx.copropertyId}`}, 0))`,
 			);
-		let minutesSincePayeeChange: number | null = null;
-		if (body.payee_id) {
-			const [last] = await tx
-				.select({ at: sql<Date | null>`max(${fraudAssessment.createdAt})` })
+
+			const [velocity] = await tx
+				.select({ n: count() })
 				.from(fraudAssessment)
 				.where(
 					and(
 						eq(fraudAssessment.copropertyId, ctx.copropertyId),
-						eq(fraudAssessment.actType, "vendor.bank_changed"),
-						eq(fraudAssessment.payeeId, body.payee_id),
+						eq(fraudAssessment.actorUserId, ctx.userId),
+						eq(fraudAssessment.actType, body.act_type),
+						gte(fraudAssessment.createdAt, sinceWindow),
 					),
 				);
-			if (last?.at)
-				minutesSincePayeeChange = Math.floor(
-					(now.getTime() - new Date(last.at).getTime()) / 60_000,
+			let minutesSincePayeeChange: number | null = null;
+			if (body.payee_id) {
+				const [last] = await tx
+					.select({ at: sql<Date | null>`max(${fraudAssessment.createdAt})` })
+					.from(fraudAssessment)
+					.where(
+						and(
+							eq(fraudAssessment.copropertyId, ctx.copropertyId),
+							eq(fraudAssessment.actType, "vendor.bank_changed"),
+							eq(fraudAssessment.payeeId, body.payee_id),
+						),
+					);
+				if (last?.at)
+					minutesSincePayeeChange = Math.floor(
+						(now.getTime() - new Date(last.at).getTime()) / 60_000,
+					);
+			}
+			// Only completed AI calls count against the budgets. A failed call (timeout, unavailable, invalid output) is
+			// refunded: it does not consume budget, so a degraded provider cannot lock the coproperty out of AI.
+			const [budget] = await tx
+				.select({ n: count() })
+				.from(fraudAssessment)
+				.where(
+					and(
+						eq(fraudAssessment.copropertyId, ctx.copropertyId),
+						gte(fraudAssessment.createdAt, dayStart),
+						sql`${fraudAssessment.aiStatus} = 'ok'`,
+					),
 				);
-		}
-		const [budget] = await tx
-			.select({ n: count() })
-			.from(fraudAssessment)
-			.where(
-				and(
-					eq(fraudAssessment.copropertyId, ctx.copropertyId),
-					gte(fraudAssessment.createdAt, dayStart),
-					sql`${fraudAssessment.aiStatus} <> 'ai_quota_exceeded'`,
-				),
-			);
-		const [actorBudget] = await tx
-			.select({ n: count() })
-			.from(fraudAssessment)
-			.where(
-				and(
-					eq(fraudAssessment.copropertyId, ctx.copropertyId),
-					eq(fraudAssessment.actorUserId, ctx.userId),
-					gte(fraudAssessment.createdAt, dayStart),
-					sql`${fraudAssessment.aiStatus} <> 'ai_quota_exceeded'`,
-				),
-			);
-		return {
-			prior: velocity?.n ?? 0,
-			minutesSincePayeeChange,
-			aiCallsToday: budget?.n ?? 0,
-			aiCallsActorToday: actorBudget?.n ?? 0,
-		};
-	});
-
-	const facts = factsFromBody(body, {
-		actorRoles: ctx.roles,
-		priorActsInWindow: computed.prior,
-		minutesSincePayeeChange: computed.minutesSincePayeeChange,
-		occurredAt: now,
-	});
-	const rules: RuleEvaluation = evaluateRules(facts);
-
-	const ai: AiOutcome =
-		computed.aiCallsToday >= deps.aiDailyBudget ||
-		computed.aiCallsActorToday >=
-			(deps.aiActorDailyBudget ?? DEFAULT_AI_ACTOR_DAILY_BUDGET)
-			? { status: "ai_quota_exceeded" }
-			: await callDecisionSupport(
-					deps.ai,
-					{
-						userId: ctx.userId,
-						copropertyId: ctx.copropertyId,
-						managementCompanyId: ctx.managementCompanyId,
-					},
-					{
-						purpose: "fraud_risk_assessment",
-						subjectId: body.subject_id,
-						features: featuresFor(facts, rules),
-						timeoutMs: deps.aiTimeoutMs,
-					},
+			const [actorBudget] = await tx
+				.select({ n: count() })
+				.from(fraudAssessment)
+				.where(
+					and(
+						eq(fraudAssessment.copropertyId, ctx.copropertyId),
+						eq(fraudAssessment.actorUserId, ctx.userId),
+						gte(fraudAssessment.createdAt, dayStart),
+						sql`${fraudAssessment.aiStatus} = 'ok'`,
+					),
 				);
 
-	const decision = decide(rules, ai);
+			const facts = factsFromBody(body, {
+				actorRoles: ctx.roles,
+				priorActsInWindow: velocity?.n ?? 0,
+				minutesSincePayeeChange,
+				occurredAt: now,
+			});
+			const rules: RuleEvaluation = evaluateRules(facts);
 
-	try {
-		return await withTenantContext(ctx, async (tx) => {
+			const quotaExceeded =
+				(budget?.n ?? 0) >= deps.aiDailyBudget ||
+				(actorBudget?.n ?? 0) >= actorBudgetLimit;
+			const ai: AiOutcome = quotaExceeded
+				? { status: "ai_quota_exceeded" }
+				: await callDecisionSupport(
+						deps.ai,
+						{
+							userId: ctx.userId,
+							copropertyId: ctx.copropertyId,
+							managementCompanyId: ctx.managementCompanyId,
+						},
+						{
+							purpose: "fraud_risk_assessment",
+							subjectId: body.subject_id,
+							features: featuresFor(facts, rules),
+							timeoutMs: deps.aiTimeoutMs,
+						},
+					);
+
+			const decision = decide(rules, ai);
+
 			const [assessment] = await tx
 				.insert(fraudAssessment)
 				.values({
