@@ -69,7 +69,7 @@ usage_json="$tmp/usage.json"
 select_lanes() {
   omp usage --json > "$usage_json" 2>/dev/null || echo '{"reports":[]}' > "$usage_json"
   python3 - "$usage_json" "$1" "$safety" "$state/cooldown.json" "$state/usage.jsonl" "$nim_budget" <<'PY'
-import datetime, json, os, sys, time
+import datetime, json, os, shutil, sys, time
 
 usage_path, remaining_s, safety_s, cool_path, ledger_path, budget_s = sys.argv[1:7]
 remaining = remaining_s.split()
@@ -85,6 +85,9 @@ def provider_of(lane):
     if lane.startswith("nim-"):
         return "nvidia"
     return "unknown"
+
+# NIM só é candidato se houver como chamá-lo: omp instalado (Mac) ou chave no ambiente (nuvem).
+nim_callable = bool(os.environ.get("NVIDIA_API_KEY")) or shutil.which("omp") is not None
 
 def ledger_util(prefix, budget):
     # Conta todas as tentativas enviadas na última hora, inclusive as que falharam.
@@ -142,6 +145,8 @@ for idx, lane in enumerate(remaining):
         continue
     prov = provider_of(lane)
     if prov == "nvidia":
+        if not nim_callable:
+            continue
         u = ledger_util("nim-", nim_budget)
     else:
         if prov_blocked.get(prov, True):
@@ -189,6 +194,52 @@ run_omp() {
   omp -p --model "$1" --no-session --no-tools --no-extensions < "$prompt_file" > "$2" 2> "$2.err"
 }
 
+run_nim_direct() {
+  # Sem omp (nuvem): chama a API NIM direto com NVIDIA_API_KEY do ambiente.
+  # A chave nunca é impressa; erros mostram só a classe da exceção.
+  python3 -I - "$1" "$prompt_file" "$2" "${ROUTE_NIM_MAX_TOKENS:-4096}" "${ROUTE_NIM_TIMEOUT_S:-120}" <<'PY'
+import json, os, sys, urllib.request
+model, prompt_path, out_path = sys.argv[1:4]
+max_tokens, timeout_s = int(sys.argv[4]), int(sys.argv[5])
+key = os.environ.get("NVIDIA_API_KEY", "")
+if not key:
+    sys.exit(2)
+prompt = open(prompt_path, encoding="utf-8").read()
+body = json.dumps({
+    "model": model,
+    "messages": [{"role": "user", "content": prompt}],
+    "max_tokens": max_tokens,
+    "temperature": 0.2,
+}).encode()
+req = urllib.request.Request(
+    "https://integrate.api.nvidia.com/v1/chat/completions",
+    data=body,
+    headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+)
+try:
+    with urllib.request.urlopen(req, timeout=timeout_s) as r:
+        data = json.load(r)
+except Exception as exc:  # não imprime cabeçalhos nem a chave
+    sys.stderr.write("nim: " + type(exc).__name__ + "\n")
+    sys.exit(1)
+content = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+if not content.strip():
+    sys.stderr.write("nim: resposta vazia (possível orçamento de raciocínio esgotado)\n")
+    sys.exit(1)
+open(out_path, "w", encoding="utf-8").write(content.strip() + "\n")
+PY
+}
+
+# NIM: usa omp quando instalado (Mac); senão a API direta (nuvem).
+run_nim() {
+  local omp_model="$1" api_model="$2" out="$3"
+  if command -v omp >/dev/null 2>&1; then
+    run_omp "$omp_model" "$out"
+  else
+    run_nim_direct "$api_model" "$out"
+  fi
+}
+
 run_codex() {
   codex exec -m "$1" -s read-only --ephemeral --skip-git-repo-check -o "$2" - < "$prompt_file" > "$2.raw" 2>&1
 }
@@ -203,8 +254,8 @@ run_lane() {
     codex-terra)   run_omp openai-codex/gpt-6.1-terra "$out" ;;
     codex-luna)    run_omp openai-codex/gpt-6-luna "$out" ;;
     codex-luna5)   run_omp openai-codex/gpt-5.6-luna "$out" ;;
-    nim-lightning) run_omp nvidia/nvidia/nemotron-3.5-lightning-30b-a3b "$out" ;;
-    nim-vl)        run_omp nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b "$out" ;;
+    nim-lightning) run_nim nvidia/nvidia/nemotron-3.5-lightning-30b-a3b nvidia/nemotron-3.5-lightning-30b-a3b "$out" ;;
+    nim-vl)        run_nim nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b nvidia/nemotron-3.5-super-vl-120b-a12b "$out" ;;
     claude)        claude -p < "$prompt_file" > "$out" 2> "$out.err" ;;
     *) echo "lane desconhecida: $lane" >&2; return 2 ;;
   esac
