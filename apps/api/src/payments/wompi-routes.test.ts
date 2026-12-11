@@ -42,16 +42,29 @@ const unusedStore: WompiEventStore = {
 };
 
 describe("wompi checkout signature", () => {
+  const authed = {
+    resolveTenant: async () => ({
+      userId: "user-1",
+      copropertyId: "11111111-1111-4111-8111-111111111111",
+      managementCompanyId: "mc-1",
+      roles: [],
+      principalKind: "human" as const,
+    }),
+    findIntent: async () => null,
+  };
+
   test("currency missing or null answers 400", async () => {
     const missing = await handleWompiCheckoutSignature(
       checkoutRequest({ reference: "ref-1", amountInCents: 100 }),
       config,
+      authed,
     );
     expect(missing.status).toBe(400);
 
     const nullCurrency = await handleWompiCheckoutSignature(
       checkoutRequest({ reference: "ref-1", amountInCents: 100, currency: null }),
       config,
+      authed,
     );
     expect(nullCurrency.status).toBe(400);
   });
@@ -60,6 +73,7 @@ describe("wompi checkout signature", () => {
     const res = await handleWompiCheckoutSignature(
       checkoutRequest({ reference: "ref-1", amountInCents: 100, currency: "USD" }),
       config,
+      authed,
     );
     expect(res.status).toBe(400);
   });
@@ -222,5 +236,51 @@ describe("wompi merchant acceptance", () => {
     } finally {
       server.stop(true);
     }
+  });
+});
+
+describe("wompi checkout hardening (review)", () => {
+  const scope = { userId: "user-1", copropertyId: "11111111-1111-4111-8111-111111111111", managementCompanyId: "mc-1" };
+  const ctx = { ...scope, roles: [], principalKind: "human" as const };
+  const row = (over: Partial<{ status: string; amountInCents: bigint }>) => ({
+    reference: "ref-1",
+    amountInCents: 150000n,
+    currency: "COP",
+    status: "pending",
+    ...over,
+  });
+  const withIntent = (intent: ReturnType<typeof row> | null) => ({
+    resolveTenant: async () => ctx,
+    findIntent: async () => intent,
+  });
+
+  test("auth runs before body validation: an anonymous bad body gets 401, not 400", async () => {
+    const res = await handleWompiCheckoutSignature(
+      checkoutRequest({ reference: "ref-1", currency: "USD" }),
+      config,
+      { resolveTenant: async () => new Response(null, { status: 401 }), findIntent: async () => null },
+    );
+    expect(res.status).toBe(401);
+  });
+
+  test("declined, voided and error intents answer 409", async () => {
+    for (const status of ["declined", "voided", "error"]) {
+      const res = await handleWompiCheckoutSignature(
+        checkoutRequest({ reference: "ref-1", currency: "COP" }),
+        config,
+        withIntent(row({ status })),
+      );
+      expect(res.status).toBe(409);
+    }
+  });
+
+  test("an amount above the safe integer range answers 422 instead of a wrong signature", async () => {
+    const res = await handleWompiCheckoutSignature(
+      checkoutRequest({ reference: "ref-1", currency: "COP" }),
+      config,
+      withIntent(row({ amountInCents: 9007199254740993n })),
+    );
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({ error: "amount_too_large" });
   });
 });

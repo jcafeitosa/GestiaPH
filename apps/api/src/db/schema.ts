@@ -2222,6 +2222,7 @@ export const paymentIntents = pgTable(
   },
   (table) => [
     unique("payment_intents_reference_unique").on(table.copropertyId, table.reference),
+    copropertyIsolation("payment_intents_tenant_isolation", table.copropertyId),
     check("payment_intents_amount_check", sql`${table.amountInCents} > 0`),
     check("payment_intents_currency_check", sql`${table.currency} = 'COP'`),
     check(
@@ -2229,4 +2230,4 @@ export const paymentIntents = pgTable(
       sql`${table.status} in ('pending','approved','declined','voided','error')`,
     ),
   ],
-);
+).enableRLS();

@@ -1,5 +1,5 @@
 {
-  "id": "61b47283-23aa-47f5-9ae2-3e537d98e140",
+  "id": "f766ef1e-8369-4ef4-991e-b2030daaf997",
   "prevId": "af7fcc59-dd9c-48b9-be79-f1c40e4d8cd0",
   "version": "7",
   "dialect": "postgresql",
@@ -5524,7 +5524,18 @@
           ]
         }
       },
-      "policies": {},
+      "policies": {
+        "payment_intents_tenant_isolation": {
+          "name": "payment_intents_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"payment_intents\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"payment_intents\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
       "checkConstraints": {
         "payment_intents_amount_check": {
           "name": "payment_intents_amount_check",
@@ -5539,7 +5550,7 @@
           "value": "\"payment_intents\".\"status\" in ('pending','approved','declined','voided','error')"
         }
       },
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.person": {
       "name": "person",

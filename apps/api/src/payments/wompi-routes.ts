@@ -84,6 +84,9 @@ export async function handleWompiCheckoutSignature(
   deps: CheckoutDeps = defaultCheckoutDeps,
 ): Promise<Response> {
   if (!config) return wompiNotConfigured();
+  // Session and tenant first: an anonymous caller learns nothing about the body rules.
+  const ctx = await deps.resolveTenant(req);
+  if (ctx instanceof Response) return ctx;
   let body: unknown;
   try {
     body = await req.json();
@@ -107,9 +110,6 @@ export async function handleWompiCheckoutSignature(
     return json({ error: "invalid_input", message: "El monto debe ser un entero positivo en centavos." }, 400);
   }
 
-  const ctx = await deps.resolveTenant(req);
-  if (ctx instanceof Response) return ctx;
-
   const intent = await deps.findIntent(
     { userId: ctx.userId, copropertyId: ctx.copropertyId, managementCompanyId: ctx.managementCompanyId },
     reference,
@@ -119,6 +119,10 @@ export async function handleWompiCheckoutSignature(
   }
   if (intent.status !== "pending") {
     return json({ error: "intent_not_payable", message: "Este pago ya no se puede iniciar." }, 409);
+  }
+  // Money is bigint minor units. A value above Number's safe range would be signed with a different number.
+  if (intent.amountInCents > BigInt(Number.MAX_SAFE_INTEGER)) {
+    return json({ error: "amount_too_large", message: "El monto excede el máximo que se puede firmar." }, 422);
   }
   const amountInCents = Number(intent.amountInCents);
   if (hint !== undefined && hint !== amountInCents) {
