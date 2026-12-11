@@ -57,6 +57,15 @@ describe("callDecisionSupport outcomes", () => {
     expect(await callDecisionSupport(port, ctx, request())).toEqual({ status: "ai_unavailable", reason: "provider_down" });
   });
 
+  test("a synchronous throw from the provider (before it returns a promise) is ai_unavailable and never rejects the caller", async () => {
+    const port: DecisionSupportPort = {
+      runDecisionSupport() {
+        throw new Error("sync boom");
+      },
+    };
+    expect(await callDecisionSupport(port, ctx, request())).toEqual({ status: "ai_unavailable", reason: "provider_error" });
+  });
+
   test("a thrown error from the provider is ai_unavailable, never an exception to the caller", async () => {
     const { port } = fakePort(() => {
       throw new Error("socket reset");

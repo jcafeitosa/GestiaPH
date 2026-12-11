@@ -181,4 +181,19 @@ describe("critical actions inventory", () => {
     );
     expect([...problems, ...stale]).toEqual([]);
   });
+
+  test("(f) every before-hold entry documents its callers (the caller-evaluation path), as M-numbers or platform", () => {
+    const beforeHold = CRITICAL_ACTIONS.filter((entry) => entry.holdMode === "before");
+    expect(beforeHold.length).toBeGreaterThan(0);
+    const problems = beforeHold.flatMap((entry) => {
+      const label = `${entry.method} ${entry.path} (${entry.action})`;
+      if (!entry.callers || entry.callers.length === 0) {
+        return [`${label} is held before effect but has no callers; list the modules that call the M53 evaluation.`];
+      }
+      return entry.callers
+        .filter((caller) => !/^(M\d+|platform)$/.test(caller))
+        .map((caller) => `${label} lists caller "${caller}"; use an M-number or "platform".`);
+    });
+    expect(problems).toEqual([]);
+  });
 });

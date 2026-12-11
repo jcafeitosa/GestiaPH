@@ -18,6 +18,7 @@ import {
   DEV_USER_ZETA,
 } from "../../tenant/dev-store.ts";
 import { FRAUD_ROUTE_ROLES, type FraudRoute } from "./policy.ts";
+import { resetFraudDeps, setFraudDeps } from "./service.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 const app = createApp();
@@ -159,6 +160,28 @@ describe("M53 routes: credentials, tenant and input checks (no database)", () =>
 });
 
 describe.skipIf(!DB_TESTS)("M53 routes over HTTP (Postgres)", () => {
+  test("a provider that throws synchronously: the request is answered with a recorded hold, never an allow", async () => {
+    setFraudDeps({
+      ai: {
+        runDecisionSupport() {
+          throw new Error("sync throw from the provider");
+        },
+      },
+    });
+    try {
+      const res = await call(ROUTES[0] as Cell, "", { "x-dev-user-id": DEV_USER_ALPHA, "x-coproperty-id": DEV_COPROPERTY_A, "idempotency-key": idemKey() }, validBody());
+      // The route answers 201 for every recorded assessment (the act was evaluated and stored). The body carries the
+      // decision, and for an unreviewed act that decision is a hold with an open hold record, never an allow.
+      expect(res.status).toBe(201);
+      const body = (await res.json()) as { final_decision: string; ai: { status: string }; hold: { status: string } | null };
+      expect(body.final_decision).toBe("hold");
+      expect(body.ai.status).toBe("ai_unavailable");
+      expect(body.hold?.status).toBe("open");
+    } finally {
+      resetFraudDeps();
+    }
+  });
+
   test("an admin evaluates a clean act: 201 allow, the AI unavailable is held instead (no provider wired)", async () => {
     const key = idemKey();
     const act = validBody();

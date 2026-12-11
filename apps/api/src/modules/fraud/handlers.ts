@@ -14,6 +14,7 @@ import type { TenantContext } from "../../tenant/types.ts";
 import { roleAllowed, type FraudRoute } from "./policy.ts";
 import {
   assessAct,
+  FraudCouncilAlreadyConsumedError,
   FraudCouncilMismatchError,
   FraudCouncilNotApprovedError,
   FraudDualApprovalError,
@@ -83,7 +84,7 @@ export function assessmentView(result: AssessResult): FraudAssessmentResponse {
 /** Maps a service error to its catalog entry. Unknown errors propagate, so the request transaction rolls back. */
 function mapError(err: unknown): Response {
   if (err instanceof FraudNotFoundError) return errorResponse("fraudHoldNotFound");
-  if (err instanceof FraudHoldNotOpenError) return errorResponse("fraudHoldNotOpen");
+  if (err instanceof FraudHoldNotOpenError || err instanceof FraudCouncilAlreadyConsumedError) return errorResponse("fraudHoldNotOpen");
   if (err instanceof FraudDualApprovalError) return errorResponse("dualApprovalRequired");
   if (err instanceof FraudCouncilMismatchError) return errorResponse("councilApprovalMismatch");
   if (err instanceof FraudCouncilNotApprovedError) return errorResponse("councilApprovalNotApproved");

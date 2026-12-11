@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { and, count, desc, eq, gte, sql } from "drizzle-orm";
 import type { FraudAssessmentBody } from "@gestiaph/contracts/fraud";
 import { isUniqueViolation } from "../../db/pg-errors.ts";
-import { fraudAssessment, fraudAuditEvent, fraudHold } from "../../db/schema.ts";
+import { fraudAssessment, fraudAuditEvent, fraudCouncilConsumption, fraudHold } from "../../db/schema.ts";
 import { withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { callDecisionSupport, unwiredDecisionSupport, type AiOutcome, type DecisionSupportPort } from "./ai-port.ts";
@@ -62,6 +62,8 @@ export class FraudDualApprovalError extends Error {}
 export class FraudCouncilMismatchError extends Error {}
 export class FraudCouncilNotApprovedError extends Error {}
 export class FraudIdempotencyConflictError extends Error {}
+/** The council approval already released a hold (fraud_council_consumption unique key). Mapped to the same 409 as a closed hold. */
+export class FraudCouncilAlreadyConsumedError extends Error {}
 
 export type HoldRow = typeof fraudHold.$inferSelect;
 export type AssessmentRow = typeof fraudAssessment.$inferSelect;
@@ -374,6 +376,11 @@ export async function releaseHold(ctx: TenantContext, holdId: string, councilApp
       throw new FraudCouncilNotApprovedError();
     }
 
+    // Consumption and the status change are one unit. The consumption row is inserted first, in this transaction; its own
+    // unique key (coproperty, approval) refuses a second release of the same approval even if the hold index were absent.
+    // If the status update below matches no row, the throw rolls the consumption back, so the approval stays unconsumed.
+    await consumeCouncilApproval(tx, ctx, now, councilApprovalId, holdId);
+
     const updated = await tx
       .update(fraudHold)
       .set({ status: "released", decidedByUserId: ctx.userId, decidedAt: now })
@@ -389,6 +396,23 @@ export async function releaseHold(ctx: TenantContext, holdId: string, councilApp
     });
     return released;
   });
+}
+
+/** Records the single consumption of a council approval. Runs inside the release transaction (the caller's tx). */
+async function consumeCouncilApproval(tx: DbTx, ctx: TenantContext, now: Date, councilApprovalId: string, holdId: string): Promise<void> {
+  try {
+    await tx.insert(fraudCouncilConsumption).values({
+      copropertyId: ctx.copropertyId,
+      countryCode: FRAUD_JURISDICTION,
+      councilApprovalId,
+      holdId,
+      consumedByUserId: ctx.userId,
+      consumedAt: now,
+    });
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new FraudCouncilAlreadyConsumedError();
+    throw err;
+  }
 }
 
 /** Rejects a held act: it does not happen. Only an open hold can be rejected, once. */

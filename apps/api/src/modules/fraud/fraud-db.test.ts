@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import type { FraudAssessmentBody } from "@gestiaph/contracts/fraud";
 import { db } from "../../db/client.ts";
-import { coproperties, fraudAssessment, fraudAuditEvent, fraudHold, managementCompanies } from "../../db/schema.ts";
+import { coproperties, fraudAssessment, fraudAuditEvent, fraudCouncilConsumption, fraudHold, managementCompanies } from "../../db/schema.ts";
 import { ownerTx } from "../../tenant/owner-write.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID } from "../../tenant/dev-store.ts";
 import { enterUserContext, RLS_APP_ROLE, withTenantContext } from "../../tenant/rls.ts";
@@ -175,6 +175,28 @@ describe.skipIf(!DB_TESTS)("M53 core against Postgres", () => {
     }
   });
 
+  test("a provider that throws synchronously holds the act: recorded as held with ai_unavailable, never as allow", async () => {
+    setFraudDeps({
+      ai: {
+        runDecisionSupport() {
+          throw new Error("provider exploded before returning a promise");
+        },
+      },
+    });
+    try {
+      const result = await assessAct(tctx(CO_A, ["accountant"]), cleanBody(), `k-${randomUUID()}`);
+      expect(result.ai.status).toBe("ai_unavailable");
+      expect(result.assessment.aiStatus).toBe("ai_unavailable");
+      expect(result.assessment.aiReason).toBe("provider_error");
+      expect(result.assessment.finalDecision).toBe("hold");
+      expect(result.hold?.status).toBe("open");
+      const stored = await ownerTx(CO_A, (tx) => tx.select().from(fraudAssessment).where(eq(fraudAssessment.id, result.assessment.id)));
+      expect(stored[0]?.finalDecision).toBe("hold");
+    } finally {
+      setFraudDeps({ ai: okAi() });
+    }
+  });
+
   test("invalid output: a score out of range holds the act", async () => {
     setFraudDeps({ ai: { runDecisionSupport: async () => ({ status: "ok", output: { score: 3, severity: "low", reasons: [] } }) } });
     try {
@@ -297,6 +319,73 @@ describe.skipIf(!DB_TESTS)("M53 core against Postgres", () => {
 
     await expect(releaseHold(council_member, hold.id, approvalId)).rejects.toBeInstanceOf(FraudHoldNotOpenError);
     await expect(rejectHold(council_member, hold.id, "ya no")).rejects.toBeInstanceOf(FraudHoldNotOpenError);
+  });
+
+  test("release consumes the approval in the same transaction: one consumption row, and a second release is refused", async () => {
+    const held = await assessAct(tctx(CO_A, ["accountant"]), cleanBody({ device_known: false }), `k-${randomUUID()}`);
+    const hold = held.hold;
+    const approvalId = hold?.councilApprovalId ?? "";
+    if (!hold) throw new Error("expected a hold with a council vote");
+    council.approve(approvalId);
+    const member = tctx(CO_A, ["presidente_consejo"]);
+    await releaseHold(member, hold.id, approvalId);
+
+    const rows = await ownerTx(CO_A, (tx) => tx.select().from(fraudCouncilConsumption).where(eq(fraudCouncilConsumption.councilApprovalId, approvalId)));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.holdId).toBe(hold.id);
+    expect(rows[0]?.consumedByUserId).toBe(member.userId);
+
+    await expect(releaseHold(tctx(CO_A, ["tesorero_consejo"]), hold.id, approvalId)).rejects.toBeInstanceOf(FraudHoldNotOpenError);
+  });
+
+  test("the approval is unique for consumption on its own key: a second consumption of the same approval, on another hold, is refused by the table", async () => {
+    const first = await assessAct(tctx(CO_A, ["accountant"]), cleanBody({ device_known: false }), `k-${randomUUID()}`);
+    const second = await assessAct(tctx(CO_A, ["accountant"]), cleanBody({ device_known: false }), `k-${randomUUID()}`);
+    const approvalId = first.hold?.councilApprovalId ?? "";
+    const otherHoldId = second.hold?.id ?? "";
+    council.approve(approvalId);
+    await releaseHold(tctx(CO_A, ["presidente_consejo"]), first.hold?.id ?? "", approvalId);
+    // Bypasses the service on purpose: the table's own unique key must refuse it, not the service check.
+    await expectDbRaise(
+      ownerTx(CO_A, (tx) =>
+        tx.insert(fraudCouncilConsumption).values({
+          copropertyId: CO_A,
+          countryCode: "CO",
+          councilApprovalId: approvalId,
+          holdId: otherHoldId,
+          consumedByUserId: randomUUID(),
+        }),
+      ),
+      /fraud_council_consumption_approval_unique|duplicate key/,
+    );
+  });
+
+  test("a failed status update rolls back the council consumption: the approval stays unconsumed and the hold stays open", async () => {
+    const held = await assessAct(tctx(CO_A, ["accountant"]), cleanBody({ device_known: false }), `k-${randomUUID()}`);
+    const hold = held.hold;
+    const approvalId = hold?.councilApprovalId ?? "";
+    if (!hold) throw new Error("expected a hold with a council vote");
+    council.approve(approvalId);
+
+    // A temporary trigger makes the status update of this one hold fail after the consumption row was inserted.
+    const fn = `fraud_test_fail_${randomUUID().replaceAll("-", "")}`;
+    await db.execute(sql.raw(`create function ${fn}() returns trigger language plpgsql as $$ begin raise exception 'forced status update failure'; end $$`));
+    await db.execute(sql.raw(`create trigger ${fn} before update on fraud_hold for each row when (new.id = '${hold.id}') execute function ${fn}()`));
+    const member = tctx(CO_A, ["presidente_consejo"]);
+    try {
+      await expectDbRaise(releaseHold(member, hold.id, approvalId), /forced status update failure/);
+    } finally {
+      await db.execute(sql.raw(`drop trigger if exists ${fn} on fraud_hold`));
+      await db.execute(sql.raw(`drop function if exists ${fn}()`));
+    }
+
+    const rows = await ownerTx(CO_A, (tx) => tx.select().from(fraudCouncilConsumption).where(eq(fraudCouncilConsumption.councilApprovalId, approvalId)));
+    expect(rows).toEqual([]);
+    expect((await getHold(member, hold.id)).status).toBe("open");
+
+    // The approval was not consumed, so the release now succeeds, once.
+    const released = await releaseHold(member, hold.id, approvalId);
+    expect(released.status).toBe("released");
   });
 
   test("release: a vote approved for another subject does not release this hold", async () => {
@@ -446,7 +535,7 @@ describe.skipIf(!DB_TESTS)("M53 core against Postgres", () => {
       const rows = await db.execute(sql`select has_table_privilege(${RLS_APP_ROLE}, ${table}, ${privilege}) as ok`);
       return (rows[0] as { ok: boolean }).ok;
     };
-    for (const table of ["fraud_assessment", "fraud_hold", "fraud_audit_event"]) {
+    for (const table of ["fraud_assessment", "fraud_hold", "fraud_audit_event", "fraud_council_consumption"]) {
       expect(await check(table, "DELETE")).toBe(false);
       expect(await check(table, "SELECT")).toBe(true);
       expect(await check(table, "INSERT")).toBe(true);
@@ -471,8 +560,8 @@ describe.skipIf(!DB_TESTS)("M53 core against Postgres", () => {
       select c.relname as name, c.relforcerowsecurity as forced, c.relrowsecurity as enabled,
              (select count(*) from pg_policy p where p.polrelid = c.oid) as policies
         from pg_class c join pg_namespace n on n.oid = c.relnamespace
-       where n.nspname = 'public' and c.relname in ('fraud_assessment', 'fraud_hold', 'fraud_audit_event')`);
-    expect(rows).toHaveLength(3);
+       where n.nspname = 'public' and c.relname in ('fraud_assessment', 'fraud_hold', 'fraud_audit_event', 'fraud_council_consumption')`);
+    expect(rows).toHaveLength(4);
     for (const row of rows as { name: string; forced: boolean; enabled: boolean; policies: number | string }[]) {
       expect(row.forced).toBe(true);
       expect(row.enabled).toBe(true);

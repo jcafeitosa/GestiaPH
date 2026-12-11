@@ -103,10 +103,12 @@ export async function callDecisionSupport(
     timer = setTimeout(() => resolve("timeout"), request.timeoutMs);
   });
   try {
-    const answer = await Promise.race([
-      port.runDecisionSupport(ctx, request).catch(() => ({ status: "ai_unavailable", reason: "provider_error" }) as const),
-      deadline,
-    ]);
+    // Promise.resolve().then(...) turns a synchronous throw into a rejection, so it is caught by the .catch below and
+    // cannot escape the race or the deadline (a port that throws before it returns a promise is still a provider error).
+    const provider = Promise.resolve()
+      .then(() => port.runDecisionSupport(ctx, request))
+      .catch(() => ({ status: "ai_unavailable", reason: "provider_error" }) as const);
+    const answer = await Promise.race([provider, deadline]);
     if (answer === "timeout") return { status: "timeout" };
     if (answer.status !== "ok") return { status: "ai_unavailable", reason: answer.reason };
     const parsed = aiRiskOutputSchema.safeParse(answer.output);

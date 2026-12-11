@@ -358,6 +358,13 @@
       "when": 1798009999000,
       "tag": "0200_m53_antifraude",
       "breakpoints": true
+    },
+    {
+      "idx": 201,
+      "version": "7",
+      "when": 1798009999001,
+      "tag": "0201_m53_council_consumption",
+      "breakpoints": true
     }
   ]
 }

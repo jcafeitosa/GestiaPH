@@ -1522,3 +1522,30 @@ export const fraudAuditEvent = pgTable(
     copropertyIsolation("fraud_audit_event_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
+
+/** Single consumption of an M36 council approval by a hold release (migration 0201). Append-only. */
+export const fraudCouncilConsumption = pgTable(
+  "fraud_council_consumption",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    councilApprovalId: text("council_approval_id").notNull(),
+    holdId: uuid("hold_id").notNull(),
+    consumedByUserId: text("consumed_by_user_id").notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("fraud_council_consumption_approval_unique").on(t.copropertyId, t.councilApprovalId),
+    unique("fraud_council_consumption_hold_unique").on(t.holdId),
+    foreignKey({
+      columns: [t.holdId, t.copropertyId],
+      foreignColumns: [fraudHold.id, fraudHold.copropertyId],
+      name: "fraud_council_consumption_hold_fk",
+    }),
+    check("fraud_council_consumption_country_check", sql`${t.countryCode} ~ '^[A-Z]{2}$'`),
+    copropertyIsolation("fraud_council_consumption_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
