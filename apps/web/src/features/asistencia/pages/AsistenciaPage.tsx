@@ -1,37 +1,36 @@
-import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AttendanceKind, TimeEntryDto } from "@gestiaph/contracts/attendance";
+import { errorMessage } from "@/api/client.ts";
+import { useActiveCopropertyId } from "@/auth/active-coproperty.ts";
 import { PageHeader } from "@/components/app/PageHeader";
+import { StateMessage } from "@/components/app/StateMessage";
+import { SectionCard } from "@/components/app/dashboard/shadcn/SectionCards";
+import { formatDateTime } from "@/lib/format.ts";
+import { asistenciaEs } from "@/locales/es-CO/asistencia.ts";
 import { Button } from "@/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/ui/card";
-import { SectionCard } from "@/components/app/dashboard/shadcn/SectionCards";
-import { asistenciaEs } from "@/locales/es-CO/asistencia.ts";
-import { formatDateTime } from "@/lib/format.ts";
+import { asistenciaKeys, fetchOwnTimeEntries, registerTimeEntry } from "../api.ts";
 import { latestEntry, nextKindAfter } from "../logic.ts";
-import { SAMPLE_ENTRIES } from "../sample.ts";
 
 const KIND_LABEL: Record<AttendanceKind, string> = { entry: asistenciaEs.kindEntry, exit: asistenciaEs.kindExit };
 const SOURCE_LABEL: Record<TimeEntryDto["source"], string> = { qr: asistenciaEs.sourceQr, app: asistenciaEs.sourceApp };
 
 export default function AsistenciaPage() {
-  // Local sample state only: the server writes the real time (RN-1) once the endpoint is connected.
-  const [entries, setEntries] = useState<TimeEntryDto[]>(SAMPLE_ENTRIES);
+  const copropertyId = useActiveCopropertyId();
+  const queryClient = useQueryClient();
+  const entriesQuery = useQuery({
+    queryKey: asistenciaKeys.entries(copropertyId),
+    queryFn: fetchOwnTimeEntries,
+  });
+  const entries = entriesQuery.data ?? [];
   const next = nextKindAfter(entries);
   const last = latestEntry(entries);
   const onShift = last?.kind === "entry";
 
-  function register() {
-    const now = new Date().toISOString();
-    setEntries((current) => [
-      {
-        ...SAMPLE_ENTRIES[0]!,
-        id: crypto.randomUUID(),
-        kind: next,
-        occurred_at: now,
-        source: "app",
-      },
-      ...current,
-    ]);
-  }
+  const register = useMutation({
+    mutationFn: () => registerTimeEntry("app"),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: asistenciaKeys.entries(copropertyId) }),
+  });
 
   const recent = [...entries].sort((a, b) => (a.occurred_at < b.occurred_at ? 1 : -1));
 
@@ -41,21 +40,28 @@ export default function AsistenciaPage() {
         title={asistenciaEs.title}
         description={asistenciaEs.description}
         actions={
-          <Button onClick={register}>{next === "entry" ? asistenciaEs.nextEntry : asistenciaEs.nextExit}</Button>
+          <Button onClick={() => register.mutate()} disabled={register.isPending || entriesQuery.isPending}>
+            {next === "entry" ? asistenciaEs.nextEntry : asistenciaEs.nextExit}
+          </Button>
         }
       />
-      <p className="text-sm text-muted-foreground">{asistenciaEs.sampleNotice}</p>
+      {register.isError ? <p role="alert" className="text-sm text-destructive">{errorMessage(register.error)}</p> : null}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <SectionCard label={asistenciaEs.kpiState} value={onShift ? asistenciaEs.statusIn : asistenciaEs.statusOut} />
-        <SectionCard label={asistenciaEs.kpiRecords} value={String(entries.length)} />
+        <SectionCard
+          label={asistenciaEs.kpiState}
+          value={onShift && last ? `${asistenciaEs.statusIn} ${formatDateTime(last.occurred_at)}` : asistenciaEs.statusOut}
+          loading={entriesQuery.isPending}
+        />
+        <SectionCard label={asistenciaEs.kpiRecords} value={String(entries.length)} loading={entriesQuery.isPending} />
       </div>
       <Card>
         <CardHeader>
-          <CardTitle>{onShift && last ? `${asistenciaEs.statusIn} ${formatDateTime(last.occurred_at)}` : asistenciaEs.statusOut}</CardTitle>
+          <CardTitle>{asistenciaEs.recentTitle}</CardTitle>
         </CardHeader>
         <CardContent>
-          <h2 className="mb-2 text-sm font-medium">{asistenciaEs.recentTitle}</h2>
-          {recent.length === 0 ? (
+          {entriesQuery.isError ? (
+            <StateMessage variant="error" message={errorMessage(entriesQuery.error)} />
+          ) : recent.length === 0 ? (
             <p className="text-sm text-muted-foreground">{asistenciaEs.empty}</p>
           ) : (
             <table className="w-full text-sm">

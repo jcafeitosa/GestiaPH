@@ -3,7 +3,6 @@ export const asistenciaEs = {
   nav: "Asistencia",
   title: "Asistencia laboral",
   description: "Registra tu ingreso y salida. La hora la fija el servidor.",
-  sampleNotice: "Datos de ejemplo: esta vista aún no está conectada al servicio de asistencia.",
   nextEntry: "Registrar ingreso",
   nextExit: "Registrar salida",
   statusIn: "Estás en turno desde",
