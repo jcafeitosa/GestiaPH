@@ -38,6 +38,18 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
       return fn(tx);
     });
 
+  async function freshAccount(kind: "management_company" | "coproperty" = "management_company"): Promise<string> {
+    const id = crypto.randomUUID();
+    await asOperator((tx) =>
+      tx.execute(sql`insert into platform_client_account (id, kind, status, plan_code, country_code) values (${id}, ${kind}, 'provisioning', 'pro', 'CO')`),
+    );
+    return id;
+  }
+
+  async function refIdOf(accountId: string): Promise<string | null> {
+    const rows = await asOperator((tx) => tx.execute(sql`select ref_id from platform_client_account where id = ${accountId}`));
+    return (rows as unknown as { ref_id: string | null }[])[0]?.ref_id ?? null;
+  }
   async function startRun(account: string, label: string): Promise<string> {
     const res = await post("/v1/platform/onboarding/runs", operatorId, { account_id: account }, `onbt-${RUN}-${label}`);
     expect(res.status).toBe(201);
@@ -271,5 +283,53 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
       code = String((e as { cause?: { errno?: string } }).cause?.errno ?? "");
     }
     expect(code).toBe("22023");
+  });
+  test("every bidi and zero-width code point in the name class is rejected with 22023 (CISO condition 2)", async () => {
+    const ranges: [number, number][] = [
+      [0x200b, 0x200f],
+      [0x202a, 0x202e],
+      [0x2066, 0x2069],
+      [0xfeff, 0xfeff],
+      [0x2028, 0x2029],
+    ];
+    const accountId = await freshAccount();
+    const failures: string[] = [];
+    for (const [lo, hi] of ranges) {
+      for (let cp = lo; cp <= hi; cp++) {
+        let code = "";
+        try {
+          await asOperator((tx) => tx.execute(sql`select platform_create_tenant_shell(${accountId}::uuid, ${`Admin${String.fromCodePoint(cp)}X`})`));
+        } catch (e) {
+          code = String((e as { cause?: { errno?: string } }).cause?.errno ?? "");
+        }
+        if (code !== "22023") failures.push(`U+${cp.toString(16).toUpperCase().padStart(4, "0")}=${code || "ok"}`);
+      }
+    }
+    expect(failures).toEqual([]);
+    expect(await refIdOf(accountId)).toBeNull();
+  });
+
+  test("won_lead_id: a coproperty account cannot carry a won lead (CHECK), and gestiaph_app can read it", async () => {
+    const accountId = await freshAccount("coproperty");
+    const f = { id: crypto.randomUUID().slice(0, 8), accountId };
+    const lead = crypto.randomUUID();
+    await asOperator((tx) =>
+      tx.execute(sql`insert into platform_lead (id, company_name, contact_name, contact_email, source, stage, owner_id, country_code)
+        values (${lead}, ${`Copro ${f.id}`}, 'Marta Díaz', ${`c.${f.id}@prueba.test`}, 'event', 'won', ${operatorId}, 'CO')`),
+    );
+    let message = "";
+    try {
+      await asOperator((tx) => tx.execute(sql`update platform_client_account set won_lead_id = ${lead}::uuid where id = ${f.accountId}`));
+    } catch (e) {
+      message = String((e as { cause?: { message?: string } }).cause?.message ?? (e as Error).message);
+    }
+    expect(message).toContain("platform_client_account_won_lead_kind_check");
+    const readable = await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
+      await tx.execute(sql`set local role gestiaph_app`);
+      const rows = await tx.execute(sql`select won_lead_id from platform_client_account where id = ${f.accountId}`);
+      return (rows as unknown as unknown[]).length;
+    });
+    expect(readable).toBe(1);
   });
 });
