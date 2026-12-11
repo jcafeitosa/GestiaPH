@@ -1,4 +1,4 @@
--- M52 staff core (migration 0097; renumbered after main 0096, see docs/programa/migracoes-alocacao.md).
+-- M52 staff core (migration 0099; renumbered after main 0098, max+1 at merge; see docs/programa/migracoes-alocacao.md).
 -- Tenant tables: coproperty_id + ENABLE/FORCE RLS + copropertyIsolation policy. No DELETE granted to the app role.
 -- staff_change_log is append-only: only SELECT and INSERT.
 -- oncall_contact.staff_member_id is additive and optional; a null value keeps the external-contact behaviour.
