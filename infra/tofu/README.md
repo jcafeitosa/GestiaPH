@@ -1,30 +1,36 @@
-# infra/tofu — base de IaC (ADR-033, I0)
+# infra/tofu — base de IaC (ADR-033)
 
-**Estado: esqueleto. No aplicable.** Ver ADR-033 (provisorio). Este directorio no configura ningún proveedor, no contiene
-credenciales y no crea recursos. Ejecutar `tofu apply` aquí no tiene efecto útil hoy, y no debe hacerse hasta que Julio
-decida el proveedor, la región y la cuenta de cobranza.
+**Estado: modelado para DigitalOcean (provisorio), validado, no aplicado.** Ver ADR-033. DigitalOcean es el proveedor
+principal y Cloudflare cubre borde, DNS y túnel. Este directorio no crea recursos hasta que Julio decida la cuenta, la
+región y el presupuesto. No ejecutar `tofu apply` aquí.
 
 ## Qué hay
 
 | Archivo / directorio | Contenido |
 | --- | --- |
-| `versions.tf` | Versión mínima de OpenTofu (v1.13.2, latest estable verificada el 2026-12-10). Lista de proveedores vacía. Backend remoto comentado. |
-| `main.tf` | Módulo raíz sin llamadas a módulos. |
-| `variables.tf` | Sin variables en I0. |
-| `modules/network` | Placeholder: red, subredes por pool, exposición pública de `realtime`. |
-| `modules/cluster` | Placeholder: clúster Kubernetes gestionado con pools `platform`, `realtime`, `agents`. |
-| `modules/database` | Placeholder: PostgreSQL gestionado con PITR. |
-| `modules/dns` | Placeholder: zonas y registros. Ningún registro antes de que exista el servicio. |
-| `modules/secrets` | Placeholder: almacén de secretos y acceso vía External Secrets (I1). |
+| `versions.tf` | OpenTofu >= 1.13.2. Providers fijados: `digitalocean/digitalocean` 2.111.0 y `cloudflare/cloudflare` 5.30.0 (últimas estables en el registro de OpenTofu, 2026-12-11). Backend S3 (DigitalOcean Spaces) comentado. |
+| `main.tf` | Módulo raíz sin llamadas a módulos. Las llamadas van por entorno, cuando se apruebe la cuenta. |
+| `variables.tf` | Variables de entorno, región, prefijo, CIDR de la VPC, zona y registros DNS. |
+| `terraform.tfvars.example` | Valores ficticios. Los reales van en `staging.tfvars` / `production.tfvars`, fuera de git. |
+| `modules/network` | VPC privada por ambiente (`digitalocean_vpc`). |
+| `modules/cluster` | Clúster DOKS con pool `platform` y pool `realtime` (`digitalocean_kubernetes_node_pool`). El pool `agents` queda fuera: su runtime sandbox es una decisión abierta de ADR-033. |
+| `modules/database` | Managed PostgreSQL privado en la VPC, con firewall que solo admite el clúster DOKS. Los roles de aplicación se crean por el SQL de bootstrap, no por Terraform. |
+| `modules/dns` | Registros DNS en Cloudflare, vía `for_each`. Mapa vacío = ningún registro. |
 | `.gitignore` | Excluye `*.tfstate`, `.terraform/` y `*.tfvars`. Permite `*.tfvars.example`. |
 
 ## Reglas
 
-1. Ningún provider con credenciales en el repositorio. Las credenciales entran por el entorno de quien aplica, nunca por archivo.
-2. Valores reales (proyecto, región, presupuesto) van en `*.tfvars` locales, **no versionados**. Se versiona solo `*.tfvars.example` con valores ficticios.
-3. El estado remoto (cifrado, con bloqueo) se configura cuando exista el bucket o equivalente. No se commitea `*.tfstate`.
-4. Antes de agregar un provider: entrada en `docs/engineering/stack-catalog.md` con la versión verificada en la documentación oficial.
+1. Ningún token en el repositorio. DigitalOcean lee `DIGITALOCEAN_TOKEN` y Cloudflare lee `CLOUDFLARE_API_TOKEN`, desde el entorno de quien aplica.
+2. Valores reales en `*.tfvars` locales, no versionados.
+3. Estado remoto en DigitalOcean Spaces (cifrado, con bloqueo), configurado con `tofu init -backend-config=...` cuando el Space exista.
+4. Antes de subir la versión de un provider: confirmar la última estable en el registro oficial y actualizar `versions.tf` y `docs/engineering/stack-catalog.md`.
 
-## Validación
+## Validación (sin credenciales)
 
-- `tofu fmt -check -recursive` y `tofu init -backend=false && tofu validate` (sin provider no descarga nada; no requiere credenciales).
+```bash
+tofu fmt -check -recursive
+tofu init -backend=false
+tofu validate
+```
+
+`validate` solo funciona si los módulos están invocados desde una raíz. Para validarlos sin tocar la raíz, se usa una raíz temporal fuera del repositorio que llama a `modules/*`. La última validación (2026-12-11, OpenTofu 1.13.2) pasó.

@@ -1,3 +1,11 @@
+import {
+  announcementCreateBodySchema,
+  announcementCreateResponseSchema,
+  announcementListResponseSchema,
+} from "@gestiaph/contracts/communications";
+import { ANNOUNCE_ROLES } from "../modules/communications/announcement-rules.ts";
+import { DOOR_UNLOCK_ROLE } from "../access/door-unlock-rules.ts";
+import { doorUnlockBodySchema, doorUnlockResponseSchema } from "@gestiaph/contracts/access";
 import { POLL_CLOSE_ROLES, POLL_MANAGE_ROLES, POLL_RESULTS_ROLES, POLL_VOTE_ROLES } from "../modules/polls/poll-rules.ts";
 import { Role } from "../auth/roles.ts";
 import { COUNCIL_SHELL_ROLES, FISCAL_OVERSIGHT_ROLES } from "../auth/roles.ts";
@@ -20,9 +28,8 @@ import {
   protectedResourceMetadataSchema,
   toolInvokeBodySchema,
   toolInvokeResponseSchema,
-  vendorBidResponseSchema,
   wompiCheckoutSignatureBodySchema,
-  wompiCheckoutSignatureNotReadySchema,
+  wompiCheckoutSignatureSchema,
   wompiMerchantConfigSchema,
   wompiWebhookBodySchema,
   wompiWebhookResponseSchema,
@@ -30,7 +37,7 @@ import {
 import { obligationsListSchema, pqrsListSchema } from "@gestiaph/contracts/operations";
 import { councilDashboardSummarySchema } from "@gestiaph/contracts/council";
 import { approvalsListSchema, rendicionStatusSchema } from "@gestiaph/contracts/governance";
-import { commonAreasListSchema, reservationsListSchema } from "@gestiaph/contracts/reservations";
+import { commonAreasListSchema, reservationActionResponseSchema, reservationsListSchema } from "@gestiaph/contracts/reservations";
 import {
   intranetPostCreateBodySchema,
   intranetPostEnvelopeSchema,
@@ -38,7 +45,28 @@ import {
   intranetPostPatchBodySchema,
 } from "@gestiaph/contracts/intranet";
 import { workTasksListSchema } from "@gestiaph/contracts/workforce";
+import {
+  edgeAnnounceBodySchema,
+  edgeAnnouncedSchema,
+  edgeAnnounceStatusSchema,
+  edgePairingClaimBodySchema,
+  edgePairingClaimedSchema,
+} from "@gestiaph/contracts/edge";
 import { securityIncidentsListSchema } from "@gestiaph/contracts/security";
+import {
+  vendorBidSubmitBodySchema,
+  vendorBidSubmittedSchema,
+  vendorBidsListQuerySchema,
+  vendorInvitationPublicSchema,
+  vendorNoQuerySchema,
+  vendorInvitationCreateBodySchema,
+  vendorBidOpeningApprovalSchema,
+  vendorBidOpeningCountersignBodySchema,
+  vendorBidOpeningRequestBodySchema,
+  vendorBidOpenedSchema,
+  vendorBidsListSchema,
+  vendorInvitationIssuedSchema,
+} from "@gestiaph/contracts/procurement";
 import {
   nasApiKeyRotatedSchema,
   nasCreateBodySchema,
@@ -47,6 +75,29 @@ import {
   radiusAuthorizeBodySchema,
   radiusAuthorizeResponseSchema,
 } from "@gestiaph/contracts/wifi-nas";
+import {
+  pollCreateBodySchema,
+  pollCreatedSchema,
+  pollDetailSchema,
+  pollExportCsvSchema,
+  pollResultsSchema,
+  pollsListSchema,
+  pollVoteBodySchema,
+  pollVotedSchema,
+} from "@gestiaph/contracts/polls";
+import {
+  pushSubscribedSchema,
+  pushSubscriptionBodySchema,
+  pushUnsubscribeBodySchema,
+  vapidPublicKeySchema,
+} from "@gestiaph/contracts/push";
+import { z } from "zod";
+import { documentAccessLogListSchema, documentApproveBodySchema, documentAssetResponseSchema, documentAssetsListSchema, documentAssetsQuerySchema, documentDownloadResponseSchema, documentFoldersListSchema, documentPagingQuerySchema, documentPublicationResponseSchema, documentPublishBodySchema, documentUploadFormSchema, documentVersionResponseSchema, } from "@gestiaph/contracts/documents";
+import { fraudAssessmentBodySchema, fraudAssessmentResponseSchema, fraudHoldRejectBodySchema, fraudHoldReleaseBodySchema, fraudHoldSchema, fraudHoldsListSchema, fraudHoldsQuerySchema, } from "@gestiaph/contracts/fraud";
+import { FRAUD_ROUTE_ROLES } from "../modules/fraud/policy.ts";
+
+/** A 204 answer carries no body; the route still declares it explicitly. */
+const noContentSchema = z.undefined();
 import {
   applyTemplateBodySchema,
   createSpaceNodeBodySchema,
@@ -77,6 +128,8 @@ import {
   livekitWebhookBodySchema,
   walkieChannelCreateBodySchema,
   walkieChannelCreatedSchema,
+  walkieMemberBodySchema,
+  walkieMemberAddedSchema,
 } from "@gestiaph/contracts/calls";
 import {
   clientResponseSchema,
@@ -191,6 +244,34 @@ const CALL_TOKEN_ROLES = [
 /** Roles that may read or write wifi resident credentials. */
 const RESIDENT_ROLES = [Role.RESIDENTE, Role.COPROPIETARIO] as const;
 
+const portalBannerResponseSchema = z.object({
+  banner: z
+    .union([
+      z.object({ kind: z.literal("communique"), id: z.string(), title: z.string(), body: z.string() }),
+      z.object({
+        kind: z.literal("ad"),
+        campaignId: z.string(),
+        label: z.literal("Patrocinado"),
+        advertiser: z.string(),
+        imageUrl: z.string(),
+        clickUrl: z.string().optional(),
+      }),
+    ])
+    .nullable(),
+});
+const eventCredentialSchema = z.object({
+  id: z.string().uuid(),
+  reservationId: z.string().uuid(),
+  username: z.string(),
+  password: z.string(),
+  maxGuests: z.number().int(),
+  validFrom: z.string(),
+  validUntil: z.string(),
+  status: z.enum(["active", "revoked"]),
+});
+const eventCredentialsListSchema = z.object({ credentials: z.array(eventCredentialSchema) });
+const eventCredentialResponseSchema = z.object({ credential: eventCredentialSchema });
+
 /** Roles that may read the on-call list (writes stay admin_ph). */
 const INTRANET_READ_ROLES = [
   Role.RESIDENTE,
@@ -201,6 +282,71 @@ const INTRANET_READ_ROLES = [
   ...COUNCIL_SHELL_ROLES,
 ] as const;
 const ONCALL_READ_ROLES = [Role.ADMIN_PH, Role.PORTERIA, Role.STAFF, ...COUNCIL_SHELL_ROLES] as const;
+
+/** Header parameters of the M43 routes (documented in the spec, read by procurement/handlers.ts). */
+const VENDOR_TOKEN_PARAM = {
+  name: "X-Vendor-Token",
+  description: "Single-use invitation token from the vendor's link. The only credential of the public vendor routes.",
+  required: true,
+} as const;
+const IDEMPOTENCY_KEY_PARAM = {
+  name: "Idempotency-Key",
+  description: "Client key, 8 to 128 characters. Required on submit and on the opening request.",
+  required: true,
+} as const;
+
+/** Document readers: every role with a document capability. Residents see published assets of resident categories only. */
+const DOCUMENT_READ_ROLES = [
+  Role.ADMIN_PH,
+  Role.DIRECTOR,
+  Role.ACCOUNTANT,
+  Role.PRESIDENTE_CONSEJO,
+  Role.CONSEJERO,
+  Role.TESORERO_CONSEJO,
+  Role.SECRETARIO_CONSEJO,
+  Role.REVISOR_FISCAL,
+  Role.RESIDENTE,
+  Role.COPROPIETARIO,
+] as const;
+
+/** Upload, new version and submit or return for review: admin_ph and secretario_consejo, plus accountant for FIN. */
+const DOCUMENT_EDIT_ROLES = [
+  Role.ADMIN_PH,
+  Role.SECRETARIO_CONSEJO,
+  Role.ACCOUNTANT,
+] as const;
+
+/** Approval of a document in review: the council members who vote (the treasurer approves FIN only). */
+const DOCUMENT_APPROVE_ROLES = [
+  Role.PRESIDENTE_CONSEJO,
+  Role.CONSEJERO,
+  Role.TESORERO_CONSEJO,
+] as const;
+
+/** Publication of an approved version. */
+const DOCUMENT_PUBLISH_ROLES = [
+  Role.SECRETARIO_CONSEJO,
+  Role.DIRECTOR,
+  Role.ADMIN_PH,
+] as const;
+
+/** Archive and soft delete of an asset. */
+const DOCUMENT_ARCHIVE_ROLES = [Role.DIRECTOR, Role.ADMIN_PH] as const;
+
+/** Fail-closed answers of the M36 signature bridge: the flow does not exist yet, so the route answers 501 (never a fake envelope). */
+const signatureFlowUnavailableSchema = z.object({
+  error: z.literal("signature_flow_unavailable"),
+  message: z.string(),
+});
+
+/** Google Drive bridge refusal: nothing is connected yet (G-GOOGLE-WORKSPACE), so the route always answers 409. */
+const driveLinkRefusedSchema = z.object({
+  error: z.literal("google_not_connected"),
+  message: z.string(),
+});
+
+/** Reader of the document access log. */
+const DOCUMENT_LOG_ROLES = [Role.DIRECTOR, Role.REVISOR_FISCAL] as const;
 
 export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   // Root and docs
@@ -330,6 +476,24 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     response: walkieChannelCreatedSchema,
     successStatus: 201,
   },
+  "POST /v1/calls/walkie/channels/:id/members": {
+    access: "tenant",
+    tag: "calls",
+    summary: "Add a member to a walkie-talkie channel",
+    roles: [Role.ADMIN_PH],
+    body: walkieMemberBodySchema,
+    response: walkieMemberAddedSchema,
+    successStatus: 201,
+  },
+  "DELETE /v1/calls/walkie/channels/:id/members/:userId": {
+    access: "tenant",
+    tag: "calls",
+    summary: "Remove a member from a walkie-talkie channel",
+    roles: [Role.ADMIN_PH],
+    noBody: true,
+    response: noContentSchema,
+    successStatus: 204,
+  },
   "POST /v1/calls/recording/consent": {
     access: "tenant",
     tag: "calls",
@@ -352,16 +516,23 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     access: "tenant",
     tag: "push",
     summary: "Get the VAPID public key for Web Push subscriptions",
+    response: vapidPublicKeySchema,
   },
   "POST /v1/push/subscriptions": {
     access: "tenant",
     tag: "push",
     summary: "Register the caller's Web Push subscription",
+    body: pushSubscriptionBodySchema,
+    response: pushSubscribedSchema,
+    successStatus: 201,
   },
   "DELETE /v1/push/subscriptions": {
     access: "tenant",
     tag: "push",
     summary: "Remove the caller's Web Push subscription",
+    body: pushUnsubscribeBodySchema,
+    response: noContentSchema,
+    successStatus: 204,
   },
   "POST /v1/livekit/webhook": {
     access: "secret",
@@ -408,38 +579,93 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   },
 
   // M17 encuestas y votación ligera
+  "GET /v1/communications/announcements": {
+    access: "tenant",
+    tag: "communications",
+    summary: "List announcements (managers also see unpublished rows)",
+    response: announcementListResponseSchema,
+  },
+  "POST /v1/communications/announcements": {
+    access: "tenant",
+    tag: "communications",
+    summary: "Publish an announcement (Idempotency-Key required; crisis is admin only)",
+    roles: ANNOUNCE_ROLES,
+    headers: [IDEMPOTENCY_KEY_PARAM],
+    body: announcementCreateBodySchema,
+    response: announcementCreateResponseSchema,
+    successStatus: 201,
+  },
+  "POST /v1/access/doors/:id/unlock": {
+    access: "tenant",
+    tag: "access",
+    summary: "Queue an unlock command for a door (supervisor_seguridad, reason required, Idempotency-Key required)",
+    roles: [DOOR_UNLOCK_ROLE],
+    body: doorUnlockBodySchema,
+    response: doorUnlockResponseSchema,
+    successStatus: 201,
+  },
   "GET /v1/polls": {
     access: "tenant",
     tag: "polls",
     summary: "List polls of the coproperty (drafts only for admin_ph and presidente_consejo)",
     roles: [...POLL_MANAGE_ROLES, ...POLL_RESULTS_ROLES, ...POLL_VOTE_ROLES],
+    response: pollsListSchema,
   },
-  "POST /v1/polls": { access: "tenant", tag: "polls", summary: "Create a poll draft", roles: POLL_MANAGE_ROLES },
+  "POST /v1/polls": {
+    access: "tenant",
+    tag: "polls",
+    summary: "Create a poll draft",
+    roles: POLL_MANAGE_ROLES,
+    body: pollCreateBodySchema,
+    response: pollCreatedSchema,
+    successStatus: 201,
+  },
   "GET /v1/polls/:id": {
     access: "tenant",
     tag: "polls",
     summary: "Get a poll with its options",
     roles: [...POLL_MANAGE_ROLES, ...POLL_RESULTS_ROLES, ...POLL_VOTE_ROLES],
+    response: pollDetailSchema,
   },
-  "POST /v1/polls/:id/publish": { access: "tenant", tag: "polls", summary: "Publish a poll", roles: POLL_MANAGE_ROLES },
-  "POST /v1/polls/:id/close": { access: "tenant", tag: "polls", summary: "Close a poll", roles: POLL_CLOSE_ROLES },
+  "POST /v1/polls/:id/publish": {
+    access: "tenant",
+    tag: "polls",
+    summary: "Publish a poll",
+    roles: POLL_MANAGE_ROLES,
+    noBody: true,
+    response: pollDetailSchema,
+  },
+  "POST /v1/polls/:id/close": {
+    access: "tenant",
+    tag: "polls",
+    summary: "Close a poll",
+    roles: POLL_CLOSE_ROLES,
+    noBody: true,
+    response: pollDetailSchema,
+  },
   "POST /v1/polls/:id/votes": {
     access: "tenant",
     tag: "polls",
-    summary: "Cast or change the vote of a unit",
+    summary: "Cast or change the vote of a unit (201 first vote, 200 when an allowed change replaces it)",
     roles: POLL_VOTE_ROLES,
+    body: pollVoteBodySchema,
+    response: pollVotedSchema,
+    successStatus: 201,
   },
   "GET /v1/polls/:id/results": {
     access: "tenant",
     tag: "polls",
     summary: "Aggregated poll results (suppressed below the minimum respondents)",
     roles: POLL_RESULTS_ROLES,
+    response: pollResultsSchema,
   },
   "GET /v1/polls/:id/export": {
     access: "tenant",
     tag: "polls",
     summary: "Export aggregated results as CSV after close",
-    roles: POLL_CLOSE_ROLES,
+    roles: POLL_RESULTS_ROLES,
+    response: pollExportCsvSchema,
+    responseContentType: "text/csv",
   },
 
   // Directorio: units, persons, coefficients, imports
@@ -596,6 +822,13 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH, Role.DIRECTOR, Role.PORTERIA, Role.STAFF],
     response: reservationsListSchema,
   },
+  "GET /v1/reservations/mine": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "List the reservations of the units the resident holds",
+    roles: [...RESIDENT_ROLES],
+    response: reservationsListSchema,
+  },
   "POST /v1/reservations": {
     access: "tenant",
     tag: "reservations",
@@ -604,6 +837,30 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     body: reservationCreateBodySchema,
     response: reservationCreateResponseSchema,
     successStatus: 201,
+  },
+  "POST /v1/reservations/:id/approve": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Approve a pending common-area reservation",
+    roles: [Role.ADMIN_PH],
+    noBody: true,
+    response: reservationActionResponseSchema,
+  },
+  "POST /v1/reservations/:id/reject": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Reject a pending common-area reservation",
+    roles: [Role.ADMIN_PH],
+    noBody: true,
+    response: reservationActionResponseSchema,
+  },
+  "POST /v1/reservations/:id/cancel": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Cancel a reservation (admin, or the resident who holds the unit)",
+    roles: [Role.ADMIN_PH, Role.RESIDENTE, Role.COPROPIETARIO],
+    noBody: true,
+    response: reservationActionResponseSchema,
   },
   "GET /v1/workforce/tasks": {
     access: "tenant",
@@ -634,6 +891,31 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH, Role.PORTERIA, Role.STAFF],
     body: securityIncidentCreateBodySchema,
     response: securityIncidentCreateResponseSchema,
+    successStatus: 201,
+  },
+
+  // Edge video security (M71): zero-touch pairing
+  "POST /v1/edge/announce": {
+    access: "public",
+    tag: "security",
+    summary: "Announce an edge appliance and receive a pairing code",
+    body: edgeAnnounceBodySchema,
+    response: edgeAnnouncedSchema,
+    successStatus: 201,
+  },
+  "GET /v1/edge/announce/status": {
+    access: "public",
+    tag: "security",
+    summary: "Poll the pairing status of an announced edge appliance",
+    response: edgeAnnounceStatusSchema,
+  },
+  "POST /v1/seguridad/video/pairing/claim": {
+    access: "tenant",
+    tag: "security",
+    summary: "Claim an edge appliance with its pairing code",
+    roles: [Role.ADMIN_PH, Role.PORTERIA],
+    body: edgePairingClaimBodySchema,
+    response: edgePairingClaimedSchema,
     successStatus: 201,
   },
 
@@ -701,6 +983,27 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "Authorize a resident wifi login for FreeRADIUS (per-NAS Bearer key + X-Radius-Nas header)",
     body: radiusAuthorizeBodySchema,
     response: radiusAuthorizeResponseSchema,
+  },
+  "GET /v1/internal/wifi/portal/:coproperty_id/banner": {
+    access: "secret",
+    tag: "wifi",
+    summary: "Read the captive portal banner (communique first, then a labeled sponsored ad)",
+    response: portalBannerResponseSchema,
+  },
+  "GET /v1/wifi/event-credentials": {
+    access: "tenant",
+    tag: "wifi",
+    summary: "List the caller's active event wifi credentials (reservations they booked)",
+    roles: RESIDENT_ROLES,
+    response: eventCredentialsListSchema,
+  },
+  "POST /v1/wifi/event-credentials/:id/regenerate": {
+    access: "tenant",
+    tag: "wifi",
+    summary: "Regenerate the password of an event wifi credential; the old one stops working",
+    roles: RESIDENT_ROLES,
+    body: z.object({}),
+    response: eventCredentialResponseSchema,
   },
   "GET /v1/wifi/guest-password": {
     access: "tenant",
@@ -863,6 +1166,11 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   },
 
   // Platform: sales
+  "POST /v1/public/pilot-leads": {
+    access: "public",
+    tag: "platform-sales",
+    summary: "Submit a pilot request from the public site (consent recorded, rate limited, CORS only for MARKETING_ORIGIN)",
+  },
   "POST /v1/platform/sales/leads": {
     access: "platform",
     tag: "platform-sales",
@@ -1032,14 +1340,60 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     successStatus: 201,
   },
 
-  // Procurement (public vendor bids)
-  "GET /v1/public/vendor-bids/:token": {
+  // Procurement (M43 vendor portal). The public token travels in the X-Vendor-Token header, never in the path (B3).
+  // Every M43 route declares its response; GET routes declare their query (strict and empty when it takes none) and
+  // POST routes declare their body. Header parameters document the credential and the Idempotency-Key.
+  "GET /v1/public/vendor-bids/lookup": {
     access: "public",
     tag: "procurement",
-    summary: "Read a vendor bid by its public token",
-    // No open bid is served yet: 501 is the only success-path answer; 404 and 410 are the error answers.
-    response: vendorBidResponseSchema,
-    successStatus: 501,
+    summary: "Read a vendor invitation by its token (X-Vendor-Token): scope and closing date",
+    query: vendorNoQuerySchema,
+    response: vendorInvitationPublicSchema,
+    headers: [VENDOR_TOKEN_PARAM],
+  },
+  "POST /v1/public/vendor-bids/submit": {
+    access: "public",
+    tag: "procurement",
+    summary: "Submit a sealed bid with the invitation token (X-Vendor-Token, Idempotency-Key); 409 once the link is used",
+    body: vendorBidSubmitBodySchema,
+    response: vendorBidSubmittedSchema,
+    successStatus: 201,
+    headers: [VENDOR_TOKEN_PARAM, IDEMPOTENCY_KEY_PARAM],
+  },
+  "POST /v1/vendor-invitations": {
+    access: "tenant",
+    tag: "procurement",
+    summary: "Issue a vendor invitation (admin_ph); the clear token is returned once",
+    roles: [Role.ADMIN_PH],
+    body: vendorInvitationCreateBodySchema,
+    response: vendorInvitationIssuedSchema,
+    successStatus: 201,
+  },
+  "POST /v1/vendor-bids/:id/opening": {
+    access: "tenant",
+    tag: "procurement",
+    summary: "Request the opening of a sealed bid (opener A, Idempotency-Key); pending for 24 h. 200 when replayed",
+    roles: [Role.PRESIDENTE_CONSEJO, Role.SECRETARIO_CONSEJO],
+    body: vendorBidOpeningRequestBodySchema,
+    response: vendorBidOpeningApprovalSchema,
+    successStatus: 201,
+    headers: [IDEMPOTENCY_KEY_PARAM],
+  },
+  "POST /v1/vendor-bids/:id/opening/countersign": {
+    access: "tenant",
+    tag: "procurement",
+    summary: "Countersign a pending opening in the countersigner's own session (opener B); opens the bid",
+    roles: [Role.PRESIDENTE_CONSEJO, Role.SECRETARIO_CONSEJO],
+    body: vendorBidOpeningCountersignBodySchema,
+    response: vendorBidOpenedSchema,
+  },
+  "GET /v1/vendor-bids": {
+    access: "tenant",
+    tag: "procurement",
+    summary: "List opened bids (status=opened, the default) or pending opening approvals (status=pending_opening)",
+    roles: [Role.ADMIN_PH, Role.PRESIDENTE_CONSEJO, Role.SECRETARIO_CONSEJO, Role.ACCOUNTANT, Role.REVISOR_FISCAL],
+    query: vendorBidsListQuerySchema,
+    response: vendorBidsListSchema,
   },
 
   // Better Auth
@@ -1053,13 +1407,12 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     response: wompiMerchantConfigSchema,
   },
   "POST /v1/payments/wompi/checkout-signature": {
-    access: "secret",
+    access: "tenant",
     tag: "payments",
-    summary: "Sign a Wompi checkout",
+    summary: "Sign a Wompi checkout for a stored payment intent",
     body: wompiCheckoutSignatureBodySchema,
-    // No checkout is signed until a payment intent exists: 501 is the only success-path answer.
-    response: wompiCheckoutSignatureNotReadySchema,
-    successStatus: 501,
+    // Amount and currency come from the payment intent of the caller's coproperty, never from the body.
+    response: wompiCheckoutSignatureSchema,
   },
   "POST /v1/webhooks/wompi": {
     access: "secret",
@@ -1183,5 +1536,179 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "Invoke an OpenBot tool",
     body: toolInvokeBodySchema,
     response: toolInvokeResponseSchema,
+  },
+  "DELETE /v1/documents/assets/:id": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Soft-delete a document asset (versions and logs are kept)",
+  	roles: DOCUMENT_ARCHIVE_ROLES,
+  	successStatus: 204,
+  },
+  "GET /v1/documents/assets": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "List document assets visible to the caller",
+  	roles: DOCUMENT_READ_ROLES,
+  	query: documentAssetsQuerySchema,
+  	response: documentAssetsListSchema,
+  },
+  "GET /v1/documents/assets/:id": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Get a document asset with its current version",
+  	roles: DOCUMENT_READ_ROLES,
+  	response: documentAssetResponseSchema,
+  },
+  "GET /v1/documents/assets/:id/access-log": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "List the access log of a document asset",
+  	roles: DOCUMENT_LOG_ROLES,
+  	query: documentPagingQuerySchema,
+  	response: documentAccessLogListSchema,
+  },
+  "GET /v1/documents/assets/:id/download": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Issue a single-use signed download URL for the current version",
+  	roles: DOCUMENT_READ_ROLES,
+  	response: documentDownloadResponseSchema,
+  },
+  "GET /v1/documents/files/:coproperty_id/:grant_id": {
+  	access: "public",
+  	tag: "documents",
+  	summary: "Serve the bytes of a single-use signed download URL",
+  	responseContentType: "application/octet-stream",
+  },
+  "GET /v1/documents/folders": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "List document folders visible to the caller",
+  	roles: DOCUMENT_READ_ROLES,
+  	response: documentFoldersListSchema,
+  },
+  "GET /v1/fraud/holds": {
+  	access: "tenant",
+  	tag: "fraud",
+  	summary: "List the held acts of the coproperty, newest first",
+  	roles: FRAUD_ROUTE_ROLES.read_holds,
+  	query: fraudHoldsQuerySchema,
+  	response: fraudHoldsListSchema,
+  },
+  "GET /v1/fraud/holds/:id": {
+  	access: "tenant",
+  	tag: "fraud",
+  	summary: "Read one held act",
+  	roles: FRAUD_ROUTE_ROLES.read_holds,
+  	response: fraudHoldSchema,
+  },
+  "POST /v1/documents/assets": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary:
+  		"Upload a document as a new asset (multipart, idempotent with Idempotency-Key)",
+  	roles: DOCUMENT_EDIT_ROLES,
+  	body: documentUploadFormSchema,
+  	bodyContentType: "multipart/form-data",
+  	response: documentAssetResponseSchema,
+  	successStatus: 201,
+  },
+  "POST /v1/documents/assets/:id/approve": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Approve an asset in review with an approval envelope",
+  	roles: DOCUMENT_APPROVE_ROLES,
+  	body: documentApproveBodySchema,
+  	response: documentAssetResponseSchema,
+  },
+  "POST /v1/documents/assets/:id/archive": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Archive a document asset",
+  	roles: DOCUMENT_ARCHIVE_ROLES,
+  	response: documentAssetResponseSchema,
+    noBody: true,
+  },
+  "POST /v1/documents/assets/:id/publish": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Publish an approved version to residents",
+  	roles: DOCUMENT_PUBLISH_ROLES,
+  	body: documentPublishBodySchema,
+  	response: documentPublicationResponseSchema,
+  	successStatus: 201,
+  },
+  "POST /v1/documents/assets/:id/return-draft": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Return an asset in review to draft",
+  	roles: DOCUMENT_EDIT_ROLES,
+  	response: documentAssetResponseSchema,
+    noBody: true,
+  },
+  "POST /v1/documents/assets/:id/signature-requests": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary:
+  		"Request an e-signature envelope (closed gate: refused until M36 exists)",
+  	roles: [Role.ADMIN_PH],
+    noBody: true,
+    response: signatureFlowUnavailableSchema,
+    successStatus: 501,
+  },
+  "POST /v1/documents/assets/:id/submit-review": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Send a draft asset to review",
+  	roles: DOCUMENT_EDIT_ROLES,
+  	response: documentAssetResponseSchema,
+    noBody: true,
+  },
+  "POST /v1/documents/assets/:id/versions": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary:
+  		"Upload a new version of a document asset (multipart, idempotent with Idempotency-Key)",
+  	roles: DOCUMENT_EDIT_ROLES,
+  	body: documentUploadFormSchema,
+  	bodyContentType: "multipart/form-data",
+  	response: documentVersionResponseSchema,
+  	successStatus: 201,
+  },
+  "POST /v1/documents/drive-links": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Link a document to Google Drive (not connected: always refused)",
+  	roles: [Role.DIRECTOR],
+    noBody: true,
+    response: driveLinkRefusedSchema,
+    successStatus: 409,
+  },
+  "POST /v1/fraud/assessments": {
+  	access: "tenant",
+  	tag: "fraud",
+  	summary:
+  		"Evaluate an act before it takes effect (rules floor plus AI risk); holds it when either says so. Requires Idempotency-Key",
+  	roles: FRAUD_ROUTE_ROLES.evaluate,
+  	body: fraudAssessmentBodySchema,
+  	response: fraudAssessmentResponseSchema,
+  	successStatus: 201,
+  },
+  "POST /v1/fraud/holds/:id/reject": {
+  	access: "tenant",
+  	tag: "fraud",
+  	summary: "Reject a held act so it does not take effect (human only)",
+  	roles: FRAUD_ROUTE_ROLES.reject,
+  	body: fraudHoldRejectBodySchema,
+  	response: fraudHoldSchema,
+  },
+  "POST /v1/fraud/holds/:id/release": {
+  	access: "tenant",
+  	tag: "fraud",
+  	summary:
+  		"Release a held act after its council vote is approved (human only; not the proposer)",
+  	roles: FRAUD_ROUTE_ROLES.release,
+  	body: fraudHoldReleaseBodySchema,
+  	response: fraudHoldSchema,
   },
 };

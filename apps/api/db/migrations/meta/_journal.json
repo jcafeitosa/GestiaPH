@@ -372,6 +372,111 @@
       "when": 1798002300000,
       "tag": "0085_membership_active_link_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1798002400000,
+      "tag": "0086_wifi_event_credential",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798002500000,
+      "tag": "0087_edge_announce",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1798002600000,
+      "tag": "0088_reservation_status_grant_exclude",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1798002700000,
+      "tag": "0089_reservation_unit_fk",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1798002800000,
+      "tag": "0090_platform_pilot_lead_intake",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1798002900000,
+      "tag": "0091_outbox_relay_functions",
+      "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1798003000000,
+      "tag": "0092_vendor_portal",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798003100000,
+      "tag": "0093_approval_consumption",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1798003200000,
+      "tag": "0094_m6_announcements",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798003300000,
+      "tag": "0095_platform_tenant_shell",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1798003400000,
+      "tag": "0096_platform_tenant_audit_no_truncate",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1798003500000,
+      "tag": "0097_pilot_consent_v2",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1798003600000,
+      "tag": "0098_m16_m53",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1798003700000,
+      "tag": "0099_walkie_channel_member",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1798003800000,
+      "tag": "0100_payment_intents",
+      "breakpoints": true
     }
   ]
 }

@@ -17,6 +17,7 @@ export type Role =
   | "secretario_consejo"
   | "revisor_fiscal"
   | "porteria"
+  | "supervisor_seguridad"
   | "staff"
   | "residente"
   | "copropietario";
@@ -44,5 +45,7 @@ export type FeatureRoute = {
   path: string;
   load: () => Promise<{ default: ComponentType }>;
   access: "public" | "app";
+  /** "split" renders the page inside AuthSplitLayout instead of AuthLayout. */
+  layout?: "split";
   nav?: FeatureNav;
 };

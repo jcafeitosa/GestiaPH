@@ -10,6 +10,17 @@ import { LIVEKIT_CLIENT_OPTIONS, loadLiveKitConfig } from "./config.ts";
 import { checkRecordingRoom, toHttpHost } from "./recording-room.ts";
 import { decideRecordingStart } from "./recording-policy.ts";
 import { RECORDING_DEFAULTS } from "./recording-retention.ts";
+import { copropertyCountryCode } from "../tenant/country.ts";
+
+const INVALID_BODY = { error: "invalid_body", message: "El cuerpo de la solicitud no es válido." } as const;
+const FORBIDDEN_ROLE = { error: "forbidden_role", message: "Tu rol no tiene acceso a esta función. Contacta al administrador del conjunto." } as const;
+
+/** Messages for the reasons decideRecordingStart can deny a start (the reason is the error code). */
+const RECORDING_DENIED_MESSAGES: Record<"kind_not_recordable" | "role_not_allowed" | "consent_missing", string> = {
+  kind_not_recordable: "Solo las asambleas se pueden grabar.",
+  role_not_allowed: "Tu rol no puede iniciar la grabación.",
+  consent_missing: "Todos los participantes deben aceptar la grabación antes de iniciarla.",
+};
 
 /** Provisional notice text version stored with each consent (M65 §5). Revisão jurídica pendente. */
 export const RECORDING_NOTICE_VERSION = "assembly-v1-provisional";
@@ -43,12 +54,12 @@ export async function handleRecordingConsent(request: Request): Promise<Response
   try {
     body = await request.json();
   } catch {
-    return Response.json({ error: "invalidBody" }, { status: 400 });
+    return Response.json(INVALID_BODY, { status: 400 });
   }
   const check = checkRecordingRoom((body as { room?: unknown } | null)?.room, ctxOrErr.copropertyId);
-  if (!check.ok) return Response.json({ error: check.error }, { status: 422 });
+  if (!check.ok) return Response.json({ error: check.error, message: check.message }, { status: 422 });
   if (!ctxOrErr.roles.some((r) => (ASSEMBLY_CONSENT_ROLES as readonly string[]).includes(r))) {
-    return Response.json({ error: "forbiddenRole" }, { status: 403 });
+    return Response.json(FORBIDDEN_ROLE, { status: 403 });
   }
 
   const room = (body as { room: string }).room;
@@ -67,7 +78,7 @@ export async function handleRecordingConsent(request: Request): Promise<Response
         .onConflictDoNothing();
       await appendEvents(tx, {
         copropertyId: ctxOrErr.copropertyId,
-        countryCode: "CO",
+        countryCode: await copropertyCountryCode(tx, ctxOrErr.copropertyId),
         streamId,
         expectedVersion: await currentStreamVersion(tx, streamId),
         events: [
@@ -92,14 +103,19 @@ export async function handleRecordingStart(request: Request): Promise<Response> 
   try {
     body = await request.json();
   } catch {
-    return Response.json({ error: "invalidBody" }, { status: 400 });
+    return Response.json(INVALID_BODY, { status: 400 });
   }
   const check = checkRecordingRoom((body as { room?: unknown } | null)?.room, ctxOrErr.copropertyId);
-  if (!check.ok) return Response.json({ error: check.error }, { status: 422 });
+  if (!check.ok) return Response.json({ error: check.error, message: check.message }, { status: 422 });
   const room = (body as { room: string }).room;
 
   const config = loadLiveKitConfig();
-  if (!config) return Response.json({ error: "livekitNotConfigured" }, { status: 503 });
+  if (!config) {
+    return Response.json(
+      { error: "livekit_not_configured", message: "El servicio de llamadas no está configurado." },
+      { status: 503 },
+    );
+  }
 
   // Participants come from the LiveKit server. Identities are the user ids minted in the join token.
   let participantUserIds: string[];
@@ -108,7 +124,10 @@ export async function handleRecordingStart(request: Request): Promise<Response> 
     const participants = await roomService.listParticipants(room);
     participantUserIds = participants.map((p) => p.identity);
   } catch {
-    return Response.json({ error: "roomNotActive" }, { status: 409 });
+    return Response.json(
+      { error: "room_not_active", message: "La sala no está activa. Inicia la llamada antes de grabar." },
+      { status: 409 },
+    );
   }
 
   const streamId = `call_recording:${room}`;
@@ -125,7 +144,9 @@ export async function handleRecordingStart(request: Request): Promise<Response> 
         participantUserIds,
         consentedUserIds: new Set(consented.map((c) => c.userId)),
       });
-      if (!decision.allowed) return Response.json({ error: decision.reason }, { status: 403 });
+      if (!decision.allowed) {
+        return Response.json({ error: decision.reason, message: RECORDING_DENIED_MESSAGES[decision.reason] }, { status: 403 });
+      }
 
       const egress = new EgressClient(toHttpHost(config.url), config.apiKey, config.apiSecret, LIVEKIT_CLIENT_OPTIONS);
       let egressId: string;
@@ -137,12 +158,15 @@ export async function handleRecordingStart(request: Request): Promise<Response> 
         const info = await egress.startRoomCompositeEgress(room, output);
         egressId = info.egressId;
       } catch {
-        return Response.json({ error: "egressFailed" }, { status: 502 });
+        return Response.json(
+          { error: "egress_failed", message: "No pudimos iniciar la grabación. Intenta de nuevo en unos minutos." },
+          { status: 502 },
+        );
       }
 
       await appendEvents(tx, {
         copropertyId: ctxOrErr.copropertyId,
-        countryCode: "CO",
+        countryCode: await copropertyCountryCode(tx, ctxOrErr.copropertyId),
         streamId,
         expectedVersion: await currentStreamVersion(tx, streamId),
         events: [

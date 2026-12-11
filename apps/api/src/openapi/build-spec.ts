@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ROUTE_CATALOG } from "./catalog.ts";
-import type { RouteAccess, RouteMeta } from "./types.ts";
+import type { RouteAccess, RouteHeader, RouteMeta } from "./types.ts";
 
 // Builds the committed OpenAPI 3.1 document. The output depends only on the route catalog and the routes the app
 // registers, never on the environment: callers run it under the test preload (see cli.ts).
@@ -50,11 +50,14 @@ const SECURITY_SCHEMES: JsonObject = {
 
 const ERROR_SCHEMA: JsonObject = {
   type: "object",
-  required: ["message"],
+  required: ["error"],
   properties: {
-    error: { type: "string", description: "Machine-readable error class, e.g. internal." },
-    code: { type: "string", description: "Stable error code, when the route defines one." },
-    message: { type: "string", description: "Human-readable message (Spanish)." },
+    error: {
+      type: "string",
+      pattern: "^[a-z][a-z0-9_]*$",
+      description: "Stable snake_case machine code, e.g. forbidden_role.",
+    },
+    message: { type: "string", description: "Human-readable message (Spanish, Colombia)." },
   },
 };
 
@@ -149,6 +152,16 @@ function queryParameters(schema: z.ZodType): JsonObject[] {
     }));
 }
 
+function headerParameters(headers: readonly RouteHeader[]): JsonObject[] {
+  return headers.map((header) => ({
+    name: header.name,
+    in: "header",
+    required: header.required,
+    description: header.description,
+    schema: { type: "string" },
+  }));
+}
+
 function pathParamsFromPath(path: string): JsonObject[] {
   return path
     .split("/")
@@ -171,11 +184,15 @@ function buildOperation(meta: RouteMeta, operationId: string, pathParams: JsonOb
   const isOpen = meta.access === "public" || meta.access === "delegated";
   const successStatus = String(meta.successStatus ?? 200);
 
-  const responses: JsonObject = {
-    [successStatus]: meta.response
-      ? { description: "Success", content: { "application/json": { schema: toSchema(meta.response, "output") } } }
-      : { description: "Success" },
-  };
+  const isNoContent = meta.successStatus === 204;
+  const successResponse: JsonObject = isNoContent
+    ? { description: "Success" }
+    : meta.response
+      ? { description: "Success", content: { [meta.responseContentType ?? "application/json"]: { schema: toSchema(meta.response, "output") } } }
+      : meta.responseContentType
+        ? { description: "Success", content: { [meta.responseContentType]: { schema: { type: "string", format: "binary" } } } }
+        : { description: "Success" };
+  const responses: JsonObject = { [successStatus]: successResponse };
   if (!isOpen) {
     responses["401"] = errorResponse("401");
     responses["403"] = errorResponse("403");
@@ -186,7 +203,11 @@ function buildOperation(meta: RouteMeta, operationId: string, pathParams: JsonOb
   }
   responses["500"] = errorResponse("500");
 
-  const parameters = [...pathParams, ...(meta.query ? queryParameters(meta.query) : [])];
+  const parameters = [
+    ...pathParams,
+    ...(meta.query ? queryParameters(meta.query) : []),
+    ...headerParameters(meta.headers ?? []),
+  ];
   const operation: JsonObject = {
     operationId,
     summary: meta.summary,
@@ -200,7 +221,7 @@ function buildOperation(meta: RouteMeta, operationId: string, pathParams: JsonOb
   if (meta.body) {
     operation.requestBody = {
       required: true,
-      content: { "application/json": { schema: toSchema(meta.body, "input") } },
+      content: { [meta.bodyContentType ?? "application/json"]: { schema: toSchema(meta.body, "input") } },
     };
   }
   if (meta.access === "tenant") operation["x-tenant-scoped"] = true;
