@@ -1,7 +1,6 @@
 // M67 / ADR-030 S3: spatial tree service against a real Postgres. Runs only when TEST_DATABASE_URL is set.
 import { describe, expect, test, beforeAll } from "bun:test";
-import { coproperties, managementCompanies } from "../../db/schema.ts";
-import { db } from "../../db/client.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 import {
   applySpaceTemplate,
   createSpaceNode,
@@ -22,8 +21,8 @@ describe.skipIf(!enabled)("M67 spatial tree service (Postgres)", () => {
   let foreignTorre = "";
 
   beforeAll(async () => {
-    await db.insert(managementCompanies).values({ id: mcId, legalName: "M67 svc" });
-    await db.insert(coproperties).values([
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "M67 svc" });
+    await ownerInsertCoproperties([
       { id: coA, managementCompanyId: mcId, displayName: "A", countryCode: "CO" },
       { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
     ]);
