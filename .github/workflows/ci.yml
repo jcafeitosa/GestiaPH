@@ -372,15 +372,20 @@ jobs:
     name: Docker build
     runs-on: ubuntu-latest
     env:
-      # Build-time placeholders for compose interpolation only; no container from this build is run here.
-      POSTGRES_PASSWORD: ci-build-only-not-a-secret
-      POSTGRES_OWNER_PASSWORD: ci-build-only-not-a-secret
-      POSTGRES_API_PASSWORD: ci-build-only-not-a-secret
-      BETTER_AUTH_SECRET: ci-build-only-not-a-secret
       WOMPI_ENV: sandbox
       APP_ENV: production
     steps:
       - uses: actions/checkout@v4
+
+      # Compose interpolation needs values, but this build runs no container. Random per run, masked, never literals.
+      - name: Generate build-only interpolation values
+        run: |
+          set -euo pipefail
+          for var in POSTGRES_PASSWORD POSTGRES_OWNER_PASSWORD POSTGRES_API_PASSWORD BETTER_AUTH_SECRET; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            echo "$var=$value" >> "$GITHUB_ENV"
+          done
 
       - name: Build images
         run: docker compose build
