@@ -4,7 +4,7 @@ import { Card, CardContent } from "@/ui/card";
 
 /**
  * Two-column auth frame (login-04 / signup-04 layout): the form on the left and the GestiaPH brand
- * panel on the right. Used by /entrar and /registro only; other public pages keep AuthLayout.
+ * panel on the right. Used by /entrar, /registro, /recuperar, /restablecer and /mfa. Invitation keeps AuthLayout.
  */
 export function AuthSplitLayout({ children }: { children: ReactNode }) {
   const t = esCO.shell;

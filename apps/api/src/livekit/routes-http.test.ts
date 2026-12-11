@@ -145,14 +145,60 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     expect(claims.video?.roomRecord).toBeFalsy();
   });
 
-  test("token: a walkie token for an own channel is issued (200), and the channel is seeded", async () => {
+  test("walkie: the channel is seeded; a staff user without membership gets 403 until an admin adds them", async () => {
     const list = await call("/v1/calls/walkie/channels", asDelta);
     const channels = ((await list.json()) as { channels: Array<{ id: string; slug: string }> }).channels;
     channelA = channels.find((c) => c.slug === "general")?.id ?? "";
     expect(channelA).not.toBe("");
+
+    const denied = await post("/v1/calls/token", { ...asDelta, body: { kind: "walkie", resourceId: channelA } });
+    expect(denied.status).toBe(403);
+    expect(((await denied.json()) as { error: string }).error).toBe("not_channel_member");
+
+    const added = await post(`/v1/calls/walkie/channels/${channelA}/members`, { user: DEV_USER_ALPHA, copro: A, body: { userId: DEV_USER_DELTA } });
+    expect(added.status).toBe(201);
+    const again = await post(`/v1/calls/walkie/channels/${channelA}/members`, { user: DEV_USER_ALPHA, copro: A, body: { userId: DEV_USER_DELTA } });
+    expect(again.status).toBe(200);
+
     const res = await post("/v1/calls/token", { ...asDelta, body: { kind: "walkie", resourceId: channelA } });
     expect(res.status).toBe(200);
     expect(((await res.json()) as { room: string }).room).toBe(buildRoomName({ copropertyId: A, kind: "walkie", resourceId: channelA }));
+
+    const removed = await call(`/v1/calls/walkie/channels/${channelA}/members/${DEV_USER_DELTA}`, { user: DEV_USER_ALPHA, copro: A, method: "DELETE" });
+    expect(removed.status).toBe(204);
+    const afterRemove = await post("/v1/calls/token", { ...asDelta, body: { kind: "walkie", resourceId: channelA } });
+    expect(afterRemove.status).toBe(403);
+  });
+
+  test("walkie members: only admin_ph manages members; a foreign or unknown channel is 404; a bad userId is 422", async () => {
+    const notAdmin = await post(`/v1/calls/walkie/channels/${channelA}/members`, { user: DEV_USER_DELTA, copro: A, body: { userId: DEV_USER_ZETA } });
+    expect(notAdmin.status).toBe(403);
+    const unknown = await post(`/v1/calls/walkie/channels/00000000-0000-4000-8000-0000000000ff/members`, { user: DEV_USER_ALPHA, copro: A, body: { userId: DEV_USER_ZETA } });
+    expect(unknown.status).toBe(404);
+    expect(channelB).not.toBe("");
+    const foreign = await post(`/v1/calls/walkie/channels/${channelB}/members`, { user: DEV_USER_ALPHA, copro: A, body: { userId: DEV_USER_ZETA } });
+    expect(foreign.status).toBe(404);
+    const bad = await post(`/v1/calls/walkie/channels/${channelA}/members`, { user: DEV_USER_ALPHA, copro: A, body: { userId: "" } });
+    expect(bad.status).toBe(422);
+  });
+
+  test("walkie: an admin of coproperty B cannot join, add to or remove from A's channel (404)", async () => {
+    const token = await post("/v1/calls/token", { user: DEV_USER_BETA, copro: B, body: { kind: "walkie", resourceId: channelA } });
+    expect(token.status).toBe(404);
+    const add = await post(`/v1/calls/walkie/channels/${channelA}/members`, { user: DEV_USER_BETA, copro: B, body: { userId: DEV_USER_ZETA } });
+    expect(add.status).toBe(404);
+    const remove = await call(`/v1/calls/walkie/channels/${channelA}/members/${DEV_USER_DELTA}`, { user: DEV_USER_BETA, copro: B, method: "DELETE" });
+    expect(remove.status).toBe(404);
+  });
+
+  test("walkie members: a non-admin cannot remove a member (403)", async () => {
+    const res = await call(`/v1/calls/walkie/channels/${channelA}/members/${DEV_USER_DELTA}`, { user: DEV_USER_DELTA, copro: A, method: "DELETE" });
+    expect(res.status).toBe(403);
+  });
+
+  test("walkie: an admin joins any channel without a membership row", async () => {
+    const res = await post("/v1/calls/token", { user: DEV_USER_ALPHA, copro: A, body: { kind: "walkie", resourceId: channelA } });
+    expect(res.status).toBe(200);
   });
 
   test("token: body validation: an unsupported kind is 422, a malformed resourceId is 422, invalid JSON is 400", async () => {
