@@ -21,7 +21,8 @@
     "./calls": "./src/calls.ts",
     "./session": "./src/session.ts",
     "./agents": "./src/agents.ts",
-    "./errors": "./src/errors.ts"
+    "./errors": "./src/errors.ts",
+    "./ai": "./src/ai.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

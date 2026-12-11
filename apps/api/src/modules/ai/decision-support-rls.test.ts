@@ -5,9 +5,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { Role } from "../../auth/roles.ts";
-import { db } from "../../db/client.ts";
 import { env } from "../../env.ts";
-import { aiBudget, aiRun, coproperties, managementCompanies } from "../../db/schema.ts";
+import { aiBudget, aiRun } from "../../db/schema.ts";
 import { FakeLlmProvider, type FakeReply } from "../../integrations/ai/fake-provider.ts";
 import type { LlmProvider, LlmRequest } from "../../integrations/ai/provider.ts";
 import { configureLlmProvider } from "../../integrations/ai/registry.ts";
@@ -17,6 +16,7 @@ import type { TenantContext } from "../../tenant/types.ts";
 import { FRAUD_RISK_PURPOSE } from "./ai-rules.ts";
 import { DECISION_TIMEOUT_MAX_MS, DECISION_SYSTEM_PROMPT } from "./decision-support.ts";
 import { aiUsage, runAi, runDecisionSupport } from "./service.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 
 const enabledDb = Boolean(process.env.TEST_DATABASE_URL);
 const SUBJECT = "6f1c2a4e-3b5d-4c7e-9a8b-1d2e3f4a5b6c";
@@ -105,7 +105,7 @@ describe.skipIf(!enabledDb)("decision support (Postgres): budget, ledger, timeou
   const now = new Date();
 
   beforeAll(async () => {
-    await db.insert(managementCompanies).values({ id: mc, legalName: "M19 decision test" });
+    await ownerInsertManagementCompanies({ id: mc, legalName: "M19 decision test" });
   });
   afterAll(() => {
     gateOff();
@@ -122,7 +122,7 @@ describe.skipIf(!enabledDb)("decision support (Postgres): budget, ledger, timeou
    */
   async function tenant(general: number | null | "missing", fraud: number | null | "missing"): Promise<TenantContext> {
     const coId = crypto.randomUUID();
-    await db.insert(coproperties).values({ id: coId, managementCompanyId: mc, displayName: `dec-${tag}`, countryCode: "CO" });
+    await ownerInsertCoproperties({ id: coId, managementCompanyId: mc, displayName: `dec-${tag}`, countryCode: "CO" });
     if (general !== "missing" || fraud !== "missing") {
       await ownerTx(coId, (tx) =>
         tx.insert(aiBudget).values({

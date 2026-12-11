@@ -1,3 +1,5 @@
+import { AI_ASK_ROLES, AI_USAGE_ROLES } from "../modules/ai/ai-rules.ts";
+import { aiAskBodySchema, aiAskResponseSchema, aiUsageResponseSchema } from "@gestiaph/contracts/ai";
 import { POLL_CLOSE_ROLES, POLL_MANAGE_ROLES, POLL_RESULTS_ROLES, POLL_VOTE_ROLES } from "../modules/polls/poll-rules.ts";
 import { Role } from "../auth/roles.ts";
 import { COUNCIL_SHELL_ROLES, FISCAL_OVERSIGHT_ROLES } from "../auth/roles.ts";
@@ -408,6 +410,22 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   },
 
   // M17 encuestas y votación ligera
+  "POST /v1/ai/ask": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Ask the AI assistant for a draft (budget enforced, PII minimized, no provider configured in PR 1)",
+    roles: AI_ASK_ROLES,
+    body: aiAskBodySchema,
+    response: aiAskResponseSchema,
+    successStatus: 201,
+  },
+  "GET /v1/ai/usage": {
+    access: "tenant",
+    tag: "ai",
+    summary: "Read the AI budget and usage counters of the coproperty (admin only)",
+    roles: AI_USAGE_ROLES,
+    response: aiUsageResponseSchema,
+  },
   "GET /v1/polls": {
     access: "tenant",
     tag: "polls",

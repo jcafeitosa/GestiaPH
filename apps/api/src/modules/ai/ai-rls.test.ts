@@ -5,14 +5,14 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { Role } from "../../auth/roles.ts";
-import { db } from "../../db/client.ts";
-import { aiBudget, aiRun, aiToolCall, coproperties, managementCompanies } from "../../db/schema.ts";
+import { aiBudget, aiRun, aiToolCall } from "../../db/schema.ts";
 import { FakeLlmProvider } from "../../integrations/ai/fake-provider.ts";
 import { ownerTx } from "../../tenant/owner-write.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { MAX_OUTPUT_TOKENS } from "./ai-rules.ts";
 import { aiUsage, runAi } from "./service.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 
@@ -22,13 +22,13 @@ describe.skipIf(!enabled)("M19 AI PR 1 (Postgres)", () => {
   const now = new Date();
 
   beforeAll(async () => {
-    await db.insert(managementCompanies).values({ id: mc, legalName: "M19 test" });
+    await ownerInsertManagementCompanies({ id: mc, legalName: "M19 test" });
   });
 
   /** Fresh coproperty per test (no event_store rows, nothing deleted). limit "missing" means no ai_budget row. */
   async function tenant(limit: number | null | "missing"): Promise<TenantContext> {
     const coId = crypto.randomUUID();
-    await db.insert(coproperties).values({ id: coId, managementCompanyId: mc, displayName: `ai-${tag}`, countryCode: "CO" });
+    await ownerInsertCoproperties({ id: coId, managementCompanyId: mc, displayName: `ai-${tag}`, countryCode: "CO" });
     if (limit !== "missing") {
       await ownerTx(coId, (tx) => tx.insert(aiBudget).values({ copropertyId: coId, dailyTokenLimit: limit }));
     }
