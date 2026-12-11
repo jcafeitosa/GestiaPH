@@ -270,8 +270,30 @@ run_codex() {
   codex exec -m "$1" -s read-only --ephemeral --skip-git-repo-check -o "$2" - < "$prompt_file" > "$2.raw" 2>&1
 }
 
+# Modelo que cada lane chama. Usado pelo dry-run e pelos testes.
+lane_model() {
+  case "$1" in
+    codex-sol)     echo "openai-codex/gpt-6.2-sol" ;;
+    cli-sol)       echo "gpt-6.2-sol (codex exec)" ;;
+    cli-terra)     echo "gpt-6.1-terra (codex exec)" ;;
+    cli-luna)      echo "gpt-6-luna (codex exec)" ;;
+    codex-terra)   echo "openai-codex/gpt-6.1-terra" ;;
+    codex-luna)    echo "openai-codex/gpt-6-luna" ;;
+    codex-luna5)   echo "openai-codex/gpt-5.6-luna" ;;
+    nim-lightning) echo "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b" ;;
+    nim-vl)        echo "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b" ;;
+    *)             echo "desconhecido" ;;
+  esac
+}
+
 run_lane() {
   local lane="$1" out="$2"
+  # Dry-run: não chama modelo. ROUTE_DRY_FAIL lista lanes que devem falhar (simula erro).
+  if [[ "${ROUTE_DRY_RUN:-0}" == "1" ]]; then
+    case " ${ROUTE_DRY_FAIL:-} " in *" $lane "*) return 1 ;; esac
+    echo "dry-run lane=$lane model=$(lane_model "$lane")" > "$out"
+    return 0
+  fi
   case "$lane" in
     codex-sol)     run_omp openai-codex/gpt-6.2-sol "$out" ;;
     cli-sol)       run_codex gpt-6.2-sol "$out" ;;
