@@ -301,3 +301,42 @@ describe.skipIf(!DB_TESTS)("cross-tenant: coproperty B cannot change A's task", 
     expect(result).toEqual({ ok: false, code: "not_found" });
   });
 });
+
+// QA P2 (2026-12-11): GET /v1/workforce/tasks is covered at the route, not only at the store.
+function listTasks(user: string | null, copropertyId = DEV_COPROPERTY_A): Request {
+  const headers: Record<string, string> = { "x-coproperty-id": copropertyId };
+  if (user !== null) headers["x-dev-user-id"] = user;
+  return new Request("http://localhost/v1/workforce/tasks", { method: "GET", headers });
+}
+
+describe("GET /v1/workforce/tasks gates (no database needed)", () => {
+  test("GET without the dev user header answers 401", async () => {
+    const res = await app.handle(listTasks(null));
+    expect(res.status).toBe(401);
+  });
+
+  test("accountant and resident get 403 forbidden_role on GET", async () => {
+    for (const user of [DEV_USER_IOTA, DEV_USER_ZETA]) {
+      const res = await app.handle(listTasks(user));
+      expect(res.status).toBe(403);
+      expect(await res.json()).toMatchObject({ error: "forbidden_role" });
+    }
+  });
+});
+
+describe.skipIf(!DB_TESTS)("GET /v1/workforce/tasks is tenant scoped (route)", () => {
+  beforeEach(resetOperationsFixtures);
+
+  test("admin of A lists A's tasks, including task-002", async () => {
+    const res = await app.handle(listTasks(DEV_USER_ALPHA, DEV_COPROPERTY_A));
+    expect(res.status).toBe(200);
+    const ids = ((await res.json()) as { items: Array<{ id: string }> }).items.map((t) => t.id);
+    expect(ids).toContain("task-002");
+  });
+
+  test("T-8 through the route: admin of B gets an empty list, not A's tasks", async () => {
+    const res = await app.handle(listTasks(DEV_USER_BETA, DEV_COPROPERTY_B));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ items: [] });
+  });
+});
