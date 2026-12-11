@@ -81,3 +81,26 @@ describe("planDunning monotonicity and boundaries", () => {
     ).toThrow(CarteraRuleError);
   });
 });
+
+describe("dunning chargeId (QA)", () => {
+  const steps: DunningStep[] = [{ id: "s1", minDaysLate: 1, action: "reminder" }];
+
+  test("a duplicate chargeId in one run is rejected", () => {
+    expect(() =>
+      planDunning({
+        charges: [
+          { chargeId: "c1", daysLate: 3 },
+          { chargeId: "c1", daysLate: 3 },
+        ],
+        steps,
+        sent: new Set(),
+      }),
+    ).toThrow(CarteraRuleError);
+  });
+
+  test("an empty chargeId is rejected", () => {
+    expect(() => planDunning({ charges: [{ chargeId: " ", daysLate: 3 }], steps, sent: new Set() })).toThrow(
+      CarteraRuleError,
+    );
+  });
+});
