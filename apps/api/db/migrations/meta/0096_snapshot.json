@@ -1,5 +1,5 @@
 {
-  "id": "43cd6968-646c-433f-9d8c-7985be408b93",
+  "id": "bd45343c-4d99-4f97-ac8c-7cf1830b84e7",
   "prevId": "dd5c25c8-6921-43f5-8805-ef590fc3036f",
   "version": "7",
   "dialect": "postgresql",
@@ -3034,7 +3034,16 @@
           ]
         }
       },
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "memberships_coproperty_user_unique": {
+          "name": "memberships_coproperty_user_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "user_id"
+          ]
+        }
+      },
       "policies": {
         "memberships_self_select": {
           "name": "memberships_self_select",
@@ -5582,6 +5591,21 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "staff_member_membership_fk": {
+          "name": "staff_member_membership_fk",
+          "tableFrom": "staff_members",
+          "tableTo": "memberships",
+          "columnsFrom": [
+            "coproperty_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "coproperty_id",
+            "user_id"
+          ],
+          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },

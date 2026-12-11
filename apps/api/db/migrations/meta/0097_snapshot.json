@@ -1,6 +1,6 @@
 {
-  "id": "61ae7a94-43c4-4756-8d89-cc7d3ba7149b",
-  "prevId": "43cd6968-646c-433f-9d8c-7985be408b93",
+  "id": "03a09486-485c-4972-bfe0-1e22365d4081",
+  "prevId": "bd45343c-4d99-4f97-ac8c-7cf1830b84e7",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3034,7 +3034,16 @@
           ]
         }
       },
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "memberships_coproperty_user_unique": {
+          "name": "memberships_coproperty_user_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "user_id"
+          ]
+        }
+      },
       "policies": {
         "memberships_self_select": {
           "name": "memberships_self_select",
@@ -5583,6 +5592,21 @@
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
+        },
+        "staff_member_membership_fk": {
+          "name": "staff_member_membership_fk",
+          "tableFrom": "staff_members",
+          "tableTo": "memberships",
+          "columnsFrom": [
+            "coproperty_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "coproperty_id",
+            "user_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5931,10 +5955,34 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
+        },
+        "time_entry_correction_fk": {
+          "name": "time_entry_correction_fk",
+          "tableFrom": "time_entries",
+          "tableTo": "time_entries",
+          "columnsFrom": [
+            "coproperty_id",
+            "correction_of"
+          ],
+          "columnsTo": [
+            "coproperty_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "time_entry_coproperty_id_unique": {
+          "name": "time_entry_coproperty_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "id"
+          ]
+        }
+      },
       "policies": {
         "time_entry_tenant_isolation": {
           "name": "time_entry_tenant_isolation",

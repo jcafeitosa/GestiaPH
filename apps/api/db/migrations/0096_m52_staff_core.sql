@@ -1,4 +1,4 @@
--- M52 staff core (migration 0056, number reserved by the CTO in docs/programa/migracoes-alocacao.md).
+-- M52 staff core (migration 0096; number is max+1 of main at merge time).
 -- Tenant tables: coproperty_id + ENABLE/FORCE RLS + copropertyIsolation policy. No DELETE granted to the app role.
 -- staff_change_log is append-only: only SELECT and INSERT.
 -- oncall_contact.staff_member_id is additive and optional; a null value keeps the external-contact behaviour.
@@ -88,6 +88,8 @@ ALTER TABLE "staff_assignments" ADD CONSTRAINT "staff_assignment_role_fk" FOREIG
 ALTER TABLE "staff_change_log" ADD CONSTRAINT "staff_change_log_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "staff_members" ADD CONSTRAINT "staff_members_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "staff_members" ADD CONSTRAINT "staff_members_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "memberships" ADD CONSTRAINT "memberships_coproperty_user_unique" UNIQUE("coproperty_id","user_id");--> statement-breakpoint
+ALTER TABLE "staff_members" ADD CONSTRAINT "staff_member_membership_fk" FOREIGN KEY ("coproperty_id","user_id") REFERENCES "public"."memberships"("coproperty_id","user_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "staff_role_catalog" ADD CONSTRAINT "staff_role_catalog_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "staff_role_catalog" ADD CONSTRAINT "staff_role_catalog_team_fk" FOREIGN KEY ("coproperty_id","team_code") REFERENCES "public"."staff_teams"("coproperty_id","team_code") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "staff_teams" ADD CONSTRAINT "staff_teams_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
