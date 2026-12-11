@@ -71,7 +71,8 @@ O Drizzle aplica só as migrações cujo `when` é maior que o da última aplica
 | 44 | 0127 | 1798006500000 | M69 documentos da intranet | intranet (fatia 3) |
 | 45 | 0128 | 1798006600000 | M69 cursos da intranet | intranet (fatia 4) |
 | 46 | 0129 | 1798006700000 | M69 clasificados da intranet | intranet (fatia 5) |
-| — | 0130 | 1798006800000 | próximo livre | — |
+| 47 | 0130 | 1798006800000 | M70 Wi-Fi, credenciais de evento (wifi_event_credential, PR #284; hoje 0085, CI verde) | Wi-Fi, #284 |
+| — | 0131 | 1798006900000 | próximo livre | — |
 
 Estado (2026-12-11, 03:20Z): a `main` tem 0083 (M69, `when` 1798002100000) e 0084 (#241, `when` 1798002200000). Os números da fila acima são os alvos a partir daí. Cada número real é confirmado no turno (máximo da `main` + 1, `when` = máximo + 100000), não antes.
 
