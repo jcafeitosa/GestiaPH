@@ -169,7 +169,10 @@ describe.skipIf(!DB_TESTS)("M7 overlap backstop (EXCLUDE, migration 0055)", () =
     expect(fulfilled.length).toBe(1);
     expect(rejected.length).toBe(1);
     const err = rejected[0]?.reason as { errno?: string; cause?: { errno?: string } } | undefined;
-    expect(err?.errno ?? err?.cause?.errno).toBe("23P01");
+    // The loser of a true race is either refused by the EXCLUDE constraint (23P01) or, when both transactions hold locks
+    // the other needs, aborted as a deadlock (40P01). Both mean the database refused the overlap; the assertions above
+    // already require exactly one commit.
+    expect(["23P01", "40P01"]).toContain(err?.errno ?? err?.cause?.errno ?? "");
   });
 
   test("a rejected reservation does not block the slot (the constraint covers pending and confirmed only)", async () => {
