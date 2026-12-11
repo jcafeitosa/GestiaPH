@@ -234,8 +234,17 @@ body = json.dumps({
     "max_tokens": max_tokens,
     "temperature": 0.2,
 }).encode()
+# Endpoint oficial. Só os testes trocam por um servidor local (127.0.0.1); a chave nunca vai
+# para outro host por causa de uma variável de ambiente.
+NIM_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
+override = os.environ.get("ROUTE_NIM_URL", "")
+if override:
+    if not override.startswith("http://127.0.0.1:"):
+        sys.stderr.write("nim: ROUTE_NIM_URL só aceita 127.0.0.1 (testes)\n")
+        sys.exit(2)
+    NIM_URL = override
 req = urllib.request.Request(
-    "https://integrate.api.nvidia.com/v1/chat/completions",
+    NIM_URL,
     data=body,
     headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
 )

@@ -27,17 +27,82 @@ if [[ "${1:-}" == "usage" && "${2:-}" == "--json" ]]; then
 JSON
   exit 0
 fi
+if [[ "${1:-}" == "-p" ]]; then
+  model=""; prev=""
+  for a in "$@"; do [[ "$prev" == "--model" ]] && model="$a"; prev="$a"; done
+  echo "omp -p --model $model" >> "$FAKE_LOG"
+  if [[ -n "${FAKE_OMP_FAIL:-}" && " $FAKE_OMP_FAIL " == *" $model "* ]]; then echo "falha simulada" >&2; exit 1; fi
+  cat > /dev/null
+  echo "resposta-omp-$model"
+  exit 0
+fi
 echo "omp falso: chamada inesperada: $*" >&2
 exit 99
 OMP
 chmod +x "$work/mac-bin/omp"
 
+# codex falso: `codex exec -m MODELO ... -o ARQUIVO -` escreve a resposta em ARQUIVO e registra.
+cat > "$work/mac-bin/codex" <<'CODEX'
+#!/usr/bin/env bash
+model=""; out=""; prev=""
+for a in "$@"; do
+  case "$prev" in -m) model="$a" ;; -o) out="$a" ;; esac
+  prev="$a"
+done
+echo "codex exec -m $model" >> "$FAKE_LOG"
+if [[ -n "${FAKE_CODEX_FAIL:-}" && " $FAKE_CODEX_FAIL " == *" $model "* ]]; then echo "falha simulada" >&2; exit 1; fi
+cat > /dev/null
+printf 'resposta-codex-%s\n' "$model" > "$out"
+exit 0
+CODEX
+chmod +x "$work/mac-bin/codex"
+export FAKE_LOG="$work/calls.log"
+: > "$FAKE_LOG"
+
 # Nuvem: PATH sem omp, só python3 e utilitários básicos.
 mkdir -p "$work/cloud-bin"
 ln -sf "$(command -v python3)" "$work/cloud-bin/python3"
+cat > "$work/cloud-bin/timeout" <<'TO'
+#!/usr/bin/env bash
+# Shim só de teste: ignora --kill-after=N e a duração, depois executa o comando.
+while [[ "${1:-}" == --* ]]; do shift; done
+shift
+exec "$@"
+TO
+chmod +x "$work/cloud-bin/timeout"
 for tool in bash date cat mktemp chmod mkdir rm dirname sed awk grep tr cut env; do
   t="$(command -v "$tool" 2>/dev/null || true)"
   [[ -n "$t" ]] && ln -sf "$t" "$work/cloud-bin/$tool"
+done
+
+# Servidor NIM local (127.0.0.1) que registra cada requisição e responde sem rede externa.
+cat > "$work/nim_server.py" <<'PY'
+import http.server, json, sys
+class H(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        n = int(self.headers.get("Content-Length", 0))
+        body = json.loads(self.rfile.read(n))
+        with open(sys.argv[2], "a") as f:
+            f.write(json.dumps({"path": self.path, "model": body.get("model"),
+                                "auth": bool(self.headers.get("Authorization"))}) + "\n")
+        resp = json.dumps({"choices": [{"message": {"content": "resposta-nim"}}]}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(resp)))
+        self.end_headers()
+        self.wfile.write(resp)
+    def log_message(self, *a):
+        pass
+http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+PY
+nim_port=$(( 20000 + RANDOM % 20000 ))
+nim_log="$work/nim-req.log"
+python3 "$work/nim_server.py" "$nim_port" "$nim_log" >/dev/null 2>&1 &
+nim_pid=$!
+trap 'kill "$nim_pid" 2>/dev/null; wait "$nim_pid" 2>/dev/null; rm -rf "$work"' EXIT
+for _ in $(seq 1 50); do
+  if python3 -c "import socket,sys; socket.create_connection(('127.0.0.1', int(sys.argv[1])), 0.2)" "$nim_port" 2>/dev/null; then break; fi
+  sleep 0.1
 done
 
 ok()   { n=$((n + 1)); echo "ok   $1"; }
@@ -125,6 +190,34 @@ route_run "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_CODEX_USED=0.50 ROUTE
 check "mac fallback worker chega a NIM com modelo nvidia real" \
   "dry-run lane=nim-lightning model=nvidia/nvidia/nemotron-3.5-lightning-30b-a3b" "$(cat "$work/out")"
 
+# ---------- 2b. Execução real contra binários falsos (sem quota) ----------
+route_run "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" ROUTE_DRY_RUN=0 -- worker
+check "execucao real worker: resposta da lane primaria (omp, gpt-6-luna)" \
+  "resposta-omp-openai-codex/gpt-6-luna" "$(cat "$work/out")"
+check "execucao real worker: comando omp com o modelo certo" "1" \
+  "$(grep -c -- 'omp -p --model openai-codex/gpt-6-luna' "$FAKE_LOG")"
+: > "$FAKE_LOG"
+fb="$(S)"; exhaust_nim "$fb"
+route_run "$fb" "PATH=$work/mac-bin:$work/cloud-bin" ROUTE_DRY_RUN=0 FAKE_OMP_FAIL="openai-codex/gpt-6-luna" -- worker
+check "execucao real fallback: primaria falha e cli-luna responde (codex exec)" \
+  "resposta-codex-gpt-6-luna" "$(cat "$work/out")"
+check "execucao real fallback: comando codex com gpt-6-luna" "1" \
+  "$(grep -c -- 'codex exec -m gpt-6-luna' "$FAKE_LOG")"
+check "execucao real fallback: falha da primaria registrada" "1" \
+  "$(grep -c '"lane":"codex-luna","ok":false' "$fb/usage.jsonl")"
+: > "$FAKE_LOG"
+route_run "$(S)" "PATH=$work/cloud-bin" NVIDIA_API_KEY=test-only ROUTE_DRY_RUN=0 \
+  ROUTE_NIM_URL="http://127.0.0.1:$nim_port/v1/chat/completions" -- critical
+check "execucao real nuvem: NIM responde sem omp nem codex" "resposta-nim" "$(cat "$work/out")"
+check "execucao real nuvem: modelo NIM real na requisicao" "1" \
+  "$(grep -c '"model": "nvidia/nemotron-3.5-lightning-30b-a3b"\|"model":"nvidia/nemotron-3.5-lightning-30b-a3b"' "$nim_log")"
+check "execucao real nuvem: requisicao autenticada (chave nao impressa)" "1" \
+  "$(grep -c '"auth": true' "$nim_log")"
+route_run "$(S)" "PATH=$work/cloud-bin" NVIDIA_API_KEY=test-only ROUTE_DRY_RUN=0 \
+  ROUTE_NIM_URL="https://exemplo.invalido/v1" -- worker
+check "ROUTE_NIM_URL fora de 127.0.0.1 e recusado (chave nao vai para outro host)" "1" \
+  "$(grep -c 'só aceita 127.0.0.1' "$work/err" || true)"
+
 # ---------- 3. Execução, fallback, recálculo e cooldown ----------
 st="$(S)"; exhaust_nim "$st"
 route_run "$st" "PATH=$work/mac-bin:$work/cloud-bin" ROUTE_DRY_FAIL="codex-luna" -- worker
@@ -161,6 +254,12 @@ p="$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_USAGE_JSON="$(usage_o
 check "limitReached=true tira o provedor" "0" "$(has_lane "$p" codex-luna)"
 p="$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_USAGE_JSON="$(usage_one openai-codex '"metadata":{"allowed":true,"limitReached":false},"limits":[{"amount":{"usedFraction":0.10}},{"amount":{"usedFraction":0.90}}]')" -- worker)"
 check "janela mais cheia (0.90) tira o provedor mesmo com outra janela livre" "0" "$(has_lane "$p" codex-luna)"
+p="$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_USAGE_JSON="$(echo '{"reports":[{"provider":"openai-codex","metadata":{"allowed":true,"limitReached":false},"limits":[{"amount":{"usedFraction":0.90}}]},{"provider":"openai-codex","metadata":{"allowed":true,"limitReached":false},"limits":[{"amount":{"usedFraction":0.10}}]}]}')" -- worker)"
+check "duas contas do Codex: vale a mais carregada (0.90), Codex fora" "0" "$(has_lane "$p" codex-luna)"
+p="$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_CODEX_USED=0.70 -- worker)"
+check "fronteira: consumo 0.70 (igual à margem) tira o Codex" "0" "$(has_lane "$p" codex-luna)"
+p="$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_CODEX_USED=0.69 -- worker)"
+check "fronteira: consumo 0.69 (abaixo da margem) mantem o Codex na frente" "1" "$(has_lane "$p" codex-luna)"
 p="$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_USAGE_JSON='{"reports":[]}' -- worker)"
 check "medicao ausente: nenhuma lane do Codex" "0" "$(has_lane "$p" codex-luna)"
 p="$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_USAGE_JSON='nao-e-json' -- worker)"
