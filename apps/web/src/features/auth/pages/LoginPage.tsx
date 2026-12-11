@@ -5,6 +5,7 @@ import { FormField } from "@/components/app/FormField.tsx";
 import { SubmitButton } from "@/components/app/SubmitButton.tsx";
 import { Alert, AlertDescription } from "@/ui/alert.tsx";
 import { Button } from "@/ui/button.tsx";
+import { ThemeToggle } from "@/components/app/ThemeToggle.tsx";
 import { Input } from "@/ui/input.tsx";
 import { safeNext } from "../safe-next.ts";
 import { authStrings } from "../strings.ts";
@@ -46,6 +47,9 @@ export default function LoginPage() {
         return;
       }
       setPassword("");
+      // Refresh the shared session before navigating: AuthGate reads the same cache, and a stale null
+      // there would bounce the user back to /entrar without `next`.
+      await session.refetch();
       navigate(next, { replace: true });
     } catch {
       setError(t.error);
@@ -74,9 +78,12 @@ export default function LoginPage() {
 
   return (
     <div className="grid gap-6">
-      <header className="grid gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
+      <header className="flex items-start justify-between gap-4">
+        <div className="grid gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
+          <p className="text-sm text-muted-foreground">{t.subtitle}</p>
+        </div>
+        <ThemeToggle />
       </header>
 
       {verified && (
@@ -170,7 +177,7 @@ export default function LoginPage() {
         <Link to="/recuperar" className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline">
           {t.forgot}
         </Link>
-        <Link to="/cadastro" className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline">
+        <Link to="/registro" className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline">
           {t.goSignUp}
         </Link>
       </nav>

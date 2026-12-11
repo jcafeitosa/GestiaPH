@@ -3,10 +3,10 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { db } from "../db/client.ts";
-import { coproperties, managementCompanies, units } from "../db/schema.ts";
+import { units } from "../db/schema.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA } from "../tenant/dev-store.ts";
 import { enterTenantContext, enterUserContext, type DbTx } from "../tenant/rls.ts";
-import { ownerTx } from "../tenant/owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../tenant/owner-write.ts";
 import { findCallUnit, hasActiveUnitMembership } from "./handlers.ts";
 import { buildRoomName } from "./rooms.ts";
 
@@ -36,23 +36,17 @@ describe.skipIf(!DB_TESTS)("G-LK: calls resolve units only inside the caller's c
   let unitB = "";
 
   beforeAll(async () => {
-    await db
-      .insert(managementCompanies)
-      .values({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." })
-      .onConflictDoNothing();
+    await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administradora Dev S.A.S." });
     for (const id of [DEV_COPROPERTY_A, DEV_COPROPERTY_B]) {
-      await db
-        .insert(coproperties)
-        .values({ id, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: `Conjunto ${id.slice(0, 4)}`, countryCode: "CO" })
-        .onConflictDoNothing();
+      await ownerInsertCoproperties({ id, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: `Conjunto ${id.slice(0, 4)}`, countryCode: "CO" });
     }
     unitA = randomUUID();
     unitB = randomUUID();
     await ownerTx(DEV_COPROPERTY_A, (tx) =>
-      tx.insert(units).values({ id: unitA, copropertyId: DEV_COPROPERTY_A, countryCode: "CO", unitCode: `A-${unitA.slice(0, 6)}`, unitType: "apartamento" }),
+      tx.insert(units).values({ id: unitA, copropertyId: DEV_COPROPERTY_A, countryCode: "CO", unitCode: `A-${unitA.slice(0, 6)}`, unitType: "apartamento", kindCode: "apartamento" }),
     );
     await ownerTx(DEV_COPROPERTY_B, (tx) =>
-      tx.insert(units).values({ id: unitB, copropertyId: DEV_COPROPERTY_B, countryCode: "CO", unitCode: `B-${unitB.slice(0, 6)}`, unitType: "apartamento" }),
+      tx.insert(units).values({ id: unitB, copropertyId: DEV_COPROPERTY_B, countryCode: "CO", unitCode: `B-${unitB.slice(0, 6)}`, unitType: "apartamento", kindCode: "apartamento" }),
     );
   });
 

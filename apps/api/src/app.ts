@@ -4,6 +4,7 @@ import { authMacro } from "./auth/session.ts";
 import { DEV_NODE_ENVS, env } from "./env.ts";
 import { openapi } from "@elysiajs/openapi";
 import { createReadinessBody } from "./health.ts";
+import { redactForLog } from "./observability/redact.ts";
 import { db } from "./db/client.ts";
 import { sql } from "drizzle-orm";
 import {
@@ -22,7 +23,11 @@ import {
 import { runInRequestTx } from "./tenant/rls.ts";
 import { handleMintCallToken } from "./livekit/handlers.ts";
 import { handleRecordingConsent, handleRecordingStart } from "./livekit/recording-handlers.ts";
-import { handleListWalkieChannels } from "./livekit/walkie-channels.ts";
+import { handleSubscribePush, handleUnsubscribePush, handleVapidPublicKey } from "./push/handlers.ts";
+import { handleCreateWalkieChannel, handleListWalkieChannels } from "./livekit/walkie-channels.ts";
+import { handleLiveKitWebhook } from "./livekit/webhooks.ts";
+import { loadLiveKitConfig } from "./livekit/config.ts";
+import { handleRaiseSecurityAlert } from "./security/alert-handlers.ts";
 import { handleAcceptInvitation, handleCreateInvitation } from "./tenant/invitations.ts";
 import { handleCouncilDashboardSummary } from "./modules/council/handlers.ts";
 import {
@@ -48,6 +53,16 @@ import {
   handleListWorkTasks,
   handlePatchWorkTask,
 } from "./modules/operations/handlers.ts";
+import {
+  handleClosePoll,
+  handleCreatePoll,
+  handleGetPoll,
+  handleListPolls,
+  handlePollExport,
+  handlePollResults,
+  handlePublishPoll,
+  handleVote,
+} from "./modules/polls/handlers.ts";
 import { handlePublicVendorBid } from "./modules/procurement/handlers.ts";
 import {
   handleAgentCard,
@@ -72,6 +87,38 @@ import {
   handleSuspendClient,
 } from "./modules/platform/clients.ts";
 import {
+  handleContactReveal,
+  handleCreateProposal,
+  handleListProposals,
+  handleSetProposalStatus,
+} from "./modules/platform/sales-proposals.ts";
+import {
+  handleCreateLead,
+  handlePipeline,
+  handleSetLeadStage,
+  handleWinLead,
+} from "./modules/platform/sales.ts";
+import {
+  handleChecklistItem,
+  handleGetRun,
+  handleReady,
+  handleRetryStep,
+  handleStartRun,
+} from "./modules/platform/onboarding.ts";
+import {
+  handleHealth,
+  handleMoveIncident,
+  handleOpenIncident,
+  handleRetryJob,
+  handleSetFlag,
+} from "./modules/platform/ops.ts";
+import {
+  handleCreditNote,
+  handleIssueInvoice,
+  handleListInvoices,
+  handleMrr,
+} from "./modules/platform/billing.ts";
+import {
   handleCreatePerson,
   handleCreateUnit,
   handleListPersons,
@@ -83,11 +130,31 @@ import {
   handlePublishCoefficientVersion,
 } from "./modules/directorio/handlers.ts";
 import {
+  handleApplySpaceTemplate,
+  handleCreateSpaceNode,
+  handleListSpaceNodes,
+} from "./modules/spatial/handlers.ts";
+import {
+  handleCreatePost,
+  handleListPosts,
+  handleManagePosts,
+  handleUpdatePost,
+} from "./modules/intranet/posts-handlers.ts";
+import {
   handleCreateOncallContact,
   handleDeleteOncallContact,
   handleListOncallContacts,
   handleUpdateOncallContact,
 } from "./modules/oncall/handlers.ts";
+import {
+  handleChangeWifiPassword,
+  handleCreateWifiCredential,
+  handleGuestPasswordWidget,
+  handleListWifiCredentials,
+  handleRevokeWifiCredential,
+} from "./modules/wifi/handlers.ts";
+import { handleRadiusAuthorize } from "./modules/wifi/radius-handlers.ts";
+import { handleCreateNasDevice, handleRotateNasApiKey, handleRotateRadiusSecret } from "./modules/wifi/nas-handlers.ts";
 
 const wompiConfig = getWompiConfig();
 
@@ -157,11 +224,11 @@ const ROUTE_LIST = {
 export function createApp() {
   const app = new Elysia({ name: "gestiaph-api" })
     .use(cors({ origin: env.WEB_ORIGIN, credentials: true }))
-    .use(openapi())
+    .use(openapi({ enabled: ROUTE_LIST_VISIBLE }))
     .use(authMacro)
     .onError({ as: "global" }, ({ code, error, request }) => {
       if (CLIENT_ERROR_CODES[code] === true) return;
-      console.error(`[api] ${request.method} ${new URL(request.url).pathname} failed:`, error);
+      console.error(`[api] ${request.method} ${new URL(request.url).pathname} failed:`, redactForLog(error));
       return Response.json(
         { error: "internal", message: "Ocurrió un error interno. Intenta de nuevo más tarde." },
         { status: 500 },
@@ -213,14 +280,27 @@ export function createApp() {
     )
     .post("/v1/calls/token", async ({ request }) => runInRequestTx(() => handleMintCallToken(request)))
     .get("/v1/calls/walkie/channels", async ({ request }) => runInRequestTx(() => handleListWalkieChannels(request)))
+    .post("/v1/calls/walkie/channels", async ({ request }) => runInRequestTx(() => handleCreateWalkieChannel(request)))
     .post("/v1/calls/recording/consent", async ({ request }) => runInRequestTx(() => handleRecordingConsent(request)))
     .post("/v1/calls/recording/start", async ({ request }) => runInRequestTx(() => handleRecordingStart(request)))
+    .post("/v1/security/alerts", async ({ request }) => runInRequestTx(() => handleRaiseSecurityAlert(request)))
     .get("/v1/pqrs", async ({ request }) => runInRequestTx(() => handleListPqrs(request)))
     .post("/v1/pqrs", async ({ request }) => runInRequestTx(() => handleCreatePqrs(request)))
     .get("/v1/pqrs/:id", async ({ request, params }) => runInRequestTx(() => handleGetPqrs(request, params.id)))
     .patch("/v1/pqrs/:id/status", async ({ request, params }) =>
       handleChangePqrsStatus(request, params.id),
     )
+    .get("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleListSpaceNodes(request)))
+    .post("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleCreateSpaceNode(request)))
+    .post("/v1/space-nodes/template", async ({ request }) => runInRequestTx(() => handleApplySpaceTemplate(request)))
+    .get("/v1/polls", async ({ request }) => runInRequestTx(() => handleListPolls(request)))
+    .post("/v1/polls", async ({ request }) => runInRequestTx(() => handleCreatePoll(request)))
+    .get("/v1/polls/:id", async ({ request, params }) => runInRequestTx(() => handleGetPoll(request, params.id)))
+    .post("/v1/polls/:id/publish", async ({ request, params }) => runInRequestTx(() => handlePublishPoll(request, params.id)))
+    .post("/v1/polls/:id/close", async ({ request, params }) => runInRequestTx(() => handleClosePoll(request, params.id)))
+    .post("/v1/polls/:id/votes", async ({ request, params }) => runInRequestTx(() => handleVote(request, params.id)))
+    .get("/v1/polls/:id/results", async ({ request, params }) => runInRequestTx(() => handlePollResults(request, params.id)))
+    .get("/v1/polls/:id/export", async ({ request, params }) => runInRequestTx(() => handlePollExport(request, params.id)))
     .get("/v1/units", async ({ request }) => runInRequestTx(() => handleListUnits(request)))
     .post("/v1/units", async ({ request }) => runInRequestTx(() => handleCreateUnit(request)))
     .patch("/v1/units/:id", async ({ request, params }) => runInRequestTx(() => handleUpdateUnit(request, params.id)))
@@ -262,6 +342,25 @@ export function createApp() {
     .post("/v1/security/incidents", async ({ request }) =>
       handleCreateSecurityIncident(request),
     )
+    .get("/v1/wifi/credentials", async ({ request }) => runInRequestTx(() => handleListWifiCredentials(request)))
+    .post("/v1/wifi/credentials", async ({ request }) => runInRequestTx(() => handleCreateWifiCredential(request)))
+    .put("/v1/wifi/credentials/:id/password", async ({ request, params }) =>
+      runInRequestTx(() => handleChangeWifiPassword(request, params.id)),
+    )
+    .delete("/v1/wifi/credentials/:id", async ({ request, params }) =>
+      runInRequestTx(() => handleRevokeWifiCredential(request, params.id)),
+    )
+    .post("/v1/wifi/nas-devices", async ({ request }) => runInRequestTx(() => handleCreateNasDevice(request)))
+    .post("/v1/wifi/nas-devices/:id/rotate-api-key", async ({ request, params }) =>
+      runInRequestTx(() => handleRotateNasApiKey(request, params.id)),
+    )
+    .post("/v1/wifi/nas-devices/:id/rotate-radius-secret", async ({ request, params }) =>
+      runInRequestTx(() => handleRotateRadiusSecret(request, params.id)),
+    )
+    .post("/v1/internal/radius/:coproperty_id/authorize", async ({ request, params }) =>
+      runInRequestTx(() => handleRadiusAuthorize(request, params.coproperty_id)),
+    )
+    .get("/v1/wifi/guest-password", async ({ request }) => runInRequestTx(() => handleGuestPasswordWidget(request)))
     .get("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleListOncallContacts(request)))
     .post("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleCreateOncallContact(request)))
     .patch("/v1/oncall-contacts/:id", async ({ request, params }) =>
@@ -270,12 +369,42 @@ export function createApp() {
     .delete("/v1/oncall-contacts/:id", async ({ request, params }) =>
       runInRequestTx(() => handleDeleteOncallContact(request, params.id)),
     )
+    .get("/v1/intranet/posts", async ({ request }) => runInRequestTx(() => handleListPosts(request)))
+    .get("/v1/intranet/posts/manage", async ({ request }) => runInRequestTx(() => handleManagePosts(request)))
+    .post("/v1/intranet/posts", async ({ request }) => runInRequestTx(() => handleCreatePost(request)))
+    .patch("/v1/intranet/posts/:id", async ({ request, params }) =>
+      runInRequestTx(() => handleUpdatePost(request, params.id)),
+    )
     .get("/v1/platform/coproperties", async ({ request }) =>
       handleListPlatformCoproperties(request),
     )
     .get("/v1/platform/finance/coproperties", async ({ request }) => handleFinanceCoproperties(request))
+    .post("/v1/platform/sales/leads", async ({ request }) => handleCreateLead(request))
+    .patch("/v1/platform/sales/leads/:id/stage", async ({ request, params }) => handleSetLeadStage(request, params.id))
+    .post("/v1/platform/sales/leads/:id/won", async ({ request, params }) => handleWinLead(request, params.id))
+    .get("/v1/platform/sales/pipeline", async ({ request }) => handlePipeline(request))
+    .post("/v1/platform/sales/leads/:id/proposals", async ({ request, params }) => handleCreateProposal(request, params.id))
+    .get("/v1/platform/sales/leads/:id/proposals", async ({ request, params }) => handleListProposals(request, params.id))
+    .patch("/v1/platform/sales/proposals/:id/status", async ({ request, params }) => handleSetProposalStatus(request, params.id))
+    .post("/v1/platform/sales/leads/:id/contact-reveal", async ({ request, params }) => handleContactReveal(request, params.id))
+    .post("/v1/platform/onboarding/runs", async ({ request }) => handleStartRun(request))
+    .get("/v1/platform/onboarding/runs/:id", async ({ request, params }) => handleGetRun(request, params.id))
+    .post("/v1/platform/onboarding/runs/:id/steps/:code/retry", async ({ request, params }) =>
+      handleRetryStep(request, params.id, params.code))
+    .post("/v1/platform/onboarding/runs/:id/checklist/:item", async ({ request, params }) =>
+      handleChecklistItem(request, params.id, params.item))
+    .post("/v1/platform/onboarding/runs/:id/ready", async ({ request, params }) => handleReady(request, params.id))
+    .get("/v1/platform/ops/health", async ({ request }) => handleHealth(request))
+    .post("/v1/platform/ops/incidents", async ({ request }) => handleOpenIncident(request))
+    .patch("/v1/platform/ops/incidents/:id", async ({ request, params }) => handleMoveIncident(request, params.id))
+    .patch("/v1/platform/ops/flags/:key", async ({ request, params }) => handleSetFlag(request, params.key))
+    .post("/v1/platform/ops/jobs/:code/retry", async ({ request, params }) => handleRetryJob(request, params.code))
     .get("/v1/platform/clients", async ({ request }) => handleListClients(request))
     .get("/v1/platform/clients/:id", async ({ request, params }) => handleGetClient(request, params.id))
+    .get("/v1/platform/finance/invoices", async ({ request }) => handleListInvoices(request))
+    .post("/v1/platform/finance/invoices", async ({ request }) => handleIssueInvoice(request))
+    .post("/v1/platform/finance/credit-notes", async ({ request }) => handleCreditNote(request))
+    .get("/v1/platform/finance/mrr", async ({ request }) => handleMrr(request))
     .post("/v1/platform/clients/:id/suspend", async ({ request, params }) => handleSuspendClient(request, params.id))
     .post("/v1/platform/clients/:id/reactivate", async ({ request, params }) =>
       handleReactivateClient(request, params.id),
@@ -295,6 +424,10 @@ export function createApp() {
     .post("/v1/payments/wompi/checkout-signature", async ({ request }) =>
       handleWompiCheckoutSignature(request, wompiConfig),
     )
+    .get("/v1/push/vapid-public-key", async ({ request }) => runInRequestTx(() => handleVapidPublicKey(request)))
+    .post("/v1/push/subscriptions", async ({ request }) => runInRequestTx(() => handleSubscribePush(request)))
+    .delete("/v1/push/subscriptions", async ({ request }) => runInRequestTx(() => handleUnsubscribePush(request)))
+    .post("/v1/livekit/webhook", async ({ request }) => handleLiveKitWebhook(request, loadLiveKitConfig()))
     .post("/v1/webhooks/wompi", async ({ request }) =>
       handleWompiWebhook(request, wompiConfig),
     )

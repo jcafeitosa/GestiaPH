@@ -253,6 +253,118 @@
       "when": 1798000200000,
       "tag": "0038_walkie_channel",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798000300000,
+      "tag": "0039_platform_saas_billing",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798000400000,
+      "tag": "0040_unit_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798000500000,
+      "tag": "0041_platform_sales_crm",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798000600000,
+      "tag": "0042_security_alert",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798000700000,
+      "tag": "0043_platform_onboarding",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798000800000,
+      "tag": "0044_platform_ops",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798001000000,
+      "tag": "0047_wifi_credential",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798001200000,
+      "tag": "0049_platform_sales_proposals",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798001300000,
+      "tag": "0050_push_subscription",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1798001400000,
+      "tag": "0051_edge_device_registry",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1798001500000,
+      "tag": "0052_wifi_nas_device",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1798001550000,
+      "tag": "0053_m17_polls",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798001600000,
+      "tag": "0081_platform_support_session_insert_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798001700000,
+      "tag": "0082_tenant_tables_least_privilege",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1798002100000,
+      "tag": "0083_m69_intranet_post",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1798002200000,
+      "tag": "0084_coproperty_management_link_birth",
+      "breakpoints": true
     }
   ]
 }

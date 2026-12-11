@@ -38,6 +38,13 @@ export const administracionEs = {
         ariaLabel: "Gráfico de líneas con las PQRS radicadas por semana",
         tableHeaders: ["Semana", "Radicadas"],
       },
+      trend: {
+        title: "PQRS radicadas por día",
+        description: "Últimos 90 días, según la fecha de radicación.",
+        seriesLabel: "Radicadas",
+        ranges: { "90d": "90 días", "30d": "30 días", "7d": "7 días" },
+        rangeAria: "Rango de tiempo",
+      },
       byType: {
         title: "PQRS por tipo",
         description: "Cantidad de PQRS radicadas por tipo. El tipo con más PQRS aparece en verde.",
