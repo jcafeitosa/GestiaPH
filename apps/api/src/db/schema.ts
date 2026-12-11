@@ -154,6 +154,23 @@ export const memberships = pgTable(
       using: sql`${t.copropertyId} = ${currentCoproperty}`,
       withCheck: sql`${t.copropertyId} = ${currentCoproperty}`,
     }),
+    // Migration 0085. RESTRICTIVE and for gestiaph_app only: a membership may name a management company only while that
+    // company holds an ACTIVE coproperty_management link to the coproperty. The link is written by the owner connection
+    // alone (0084), so no application session can grant itself a management-company scope. Raw table names: the
+    // coproperty_management table is declared further down this file.
+    pgPolicy("memberships_active_link_insert", {
+      as: "restrictive",
+      for: "insert",
+      to: "gestiaph_app",
+      withCheck: sql`exists (select 1 from "coproperty_management" as cm where cm.coproperty_id = "memberships"."coproperty_id" and cm.management_company_id = "memberships"."management_company_id" and cm.status = 'ACTIVE' and cm.ended_at is null)`,
+    }),
+    pgPolicy("memberships_active_link_update", {
+      as: "restrictive",
+      for: "update",
+      to: "gestiaph_app",
+      using: sql`${t.copropertyId} = ${currentCoproperty}`,
+      withCheck: sql`exists (select 1 from "coproperty_management" as cm where cm.coproperty_id = "memberships"."coproperty_id" and cm.management_company_id = "memberships"."management_company_id" and cm.status = 'ACTIVE' and cm.ended_at is null)`,
+    }),
   ],
 ).enableRLS();
 
