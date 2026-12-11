@@ -6,6 +6,7 @@
 - [Orquestração e rodadas](programa/ceo-orquestracao.md)
 - [**Plano de retomada do desenvolvimento (goal, ondas, G-TENANT)**](programa/plano-retomada-2026-12-10.md)
 - [Revisão de infraestrutura e SRE (P0–P2, 2026-12-10)](revisao/2026-12-10-sre.md)
+- [QA de ponta a ponta na main 988cb5f3 (2026-12-11): índice](revisao/2026-12-11-qa-m6.md) · [M7](revisao/2026-12-11-qa-m7.md) · [M36](revisao/2026-12-11-qa-m36.md) · [M43](revisao/2026-12-11-qa-m43.md) · [M39](revisao/2026-12-11-qa-m39.md) · [ONB-1](revisao/2026-12-11-qa-onb-1.md) · [DIAN](revisao/2026-12-11-qa-dian.md)
 - [Revisión COO (P0–P2, 2026-12-10)](revisao/2026-12-10-coo.md)
 - [Fila de decisões pendentes por tema e por dono (586)](programa/fila-decisoes-2026-12-10.md)
 - [Matriz spec × código dos 16 módulos com código (drift)](programa/matriz-spec-codigo-2026-12-10.md)

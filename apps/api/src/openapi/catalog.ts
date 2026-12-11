@@ -81,7 +81,26 @@ import {
   radiusAuthorizeBodySchema,
   radiusAuthorizeResponseSchema,
 } from "@gestiaph/contracts/wifi-nas";
+import {
+  pollCreateBodySchema,
+  pollCreatedSchema,
+  pollDetailSchema,
+  pollExportCsvSchema,
+  pollResultsSchema,
+  pollsListSchema,
+  pollVoteBodySchema,
+  pollVotedSchema,
+} from "@gestiaph/contracts/polls";
+import {
+  pushSubscribedSchema,
+  pushSubscriptionBodySchema,
+  pushUnsubscribeBodySchema,
+  vapidPublicKeySchema,
+} from "@gestiaph/contracts/push";
 import { z } from "zod";
+
+/** A 204 answer carries no body; the route still declares it explicitly. */
+const noContentSchema = z.undefined();
 import {
   applyTemplateBodySchema,
   createSpaceNodeBodySchema,
@@ -427,16 +446,23 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     access: "tenant",
     tag: "push",
     summary: "Get the VAPID public key for Web Push subscriptions",
+    response: vapidPublicKeySchema,
   },
   "POST /v1/push/subscriptions": {
     access: "tenant",
     tag: "push",
     summary: "Register the caller's Web Push subscription",
+    body: pushSubscriptionBodySchema,
+    response: pushSubscribedSchema,
+    successStatus: 201,
   },
   "DELETE /v1/push/subscriptions": {
     access: "tenant",
     tag: "push",
     summary: "Remove the caller's Web Push subscription",
+    body: pushUnsubscribeBodySchema,
+    response: noContentSchema,
+    successStatus: 204,
   },
   "POST /v1/livekit/webhook": {
     access: "secret",
@@ -513,33 +539,63 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "polls",
     summary: "List polls of the coproperty (drafts only for admin_ph and presidente_consejo)",
     roles: [...POLL_MANAGE_ROLES, ...POLL_RESULTS_ROLES, ...POLL_VOTE_ROLES],
+    response: pollsListSchema,
   },
-  "POST /v1/polls": { access: "tenant", tag: "polls", summary: "Create a poll draft", roles: POLL_MANAGE_ROLES },
+  "POST /v1/polls": {
+    access: "tenant",
+    tag: "polls",
+    summary: "Create a poll draft",
+    roles: POLL_MANAGE_ROLES,
+    body: pollCreateBodySchema,
+    response: pollCreatedSchema,
+    successStatus: 201,
+  },
   "GET /v1/polls/:id": {
     access: "tenant",
     tag: "polls",
     summary: "Get a poll with its options",
     roles: [...POLL_MANAGE_ROLES, ...POLL_RESULTS_ROLES, ...POLL_VOTE_ROLES],
+    response: pollDetailSchema,
   },
-  "POST /v1/polls/:id/publish": { access: "tenant", tag: "polls", summary: "Publish a poll", roles: POLL_MANAGE_ROLES },
-  "POST /v1/polls/:id/close": { access: "tenant", tag: "polls", summary: "Close a poll", roles: POLL_CLOSE_ROLES },
+  "POST /v1/polls/:id/publish": {
+    access: "tenant",
+    tag: "polls",
+    summary: "Publish a poll",
+    roles: POLL_MANAGE_ROLES,
+    noBody: true,
+    response: pollDetailSchema,
+  },
+  "POST /v1/polls/:id/close": {
+    access: "tenant",
+    tag: "polls",
+    summary: "Close a poll",
+    roles: POLL_CLOSE_ROLES,
+    noBody: true,
+    response: pollDetailSchema,
+  },
   "POST /v1/polls/:id/votes": {
     access: "tenant",
     tag: "polls",
-    summary: "Cast or change the vote of a unit",
+    summary: "Cast or change the vote of a unit (201 first vote, 200 when an allowed change replaces it)",
     roles: POLL_VOTE_ROLES,
+    body: pollVoteBodySchema,
+    response: pollVotedSchema,
+    successStatus: 201,
   },
   "GET /v1/polls/:id/results": {
     access: "tenant",
     tag: "polls",
     summary: "Aggregated poll results (suppressed below the minimum respondents)",
     roles: POLL_RESULTS_ROLES,
+    response: pollResultsSchema,
   },
   "GET /v1/polls/:id/export": {
     access: "tenant",
     tag: "polls",
     summary: "Export aggregated results as CSV after close",
-    roles: POLL_CLOSE_ROLES,
+    roles: POLL_RESULTS_ROLES,
+    response: pollExportCsvSchema,
+    responseContentType: "text/csv",
   },
 
   // Directorio: units, persons, coefficients, imports
@@ -717,6 +773,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "reservations",
     summary: "Approve a pending common-area reservation",
     roles: [Role.ADMIN_PH],
+    noBody: true,
     response: reservationActionResponseSchema,
   },
   "POST /v1/reservations/:id/reject": {
@@ -724,6 +781,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "reservations",
     summary: "Reject a pending common-area reservation",
     roles: [Role.ADMIN_PH],
+    noBody: true,
     response: reservationActionResponseSchema,
   },
   "POST /v1/reservations/:id/cancel": {
@@ -731,6 +789,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "reservations",
     summary: "Cancel a reservation (admin, or the resident who holds the unit)",
     roles: [Role.ADMIN_PH, Role.RESIDENTE, Role.COPROPIETARIO],
+    noBody: true,
     response: reservationActionResponseSchema,
   },
   "GET /v1/workforce/tasks": {
