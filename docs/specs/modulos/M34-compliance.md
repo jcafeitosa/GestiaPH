@@ -172,6 +172,8 @@ Estado de evidência: `spec-only`.
 
 Os testes abaixo são a especificação de aceite. Nenhum existe hoje.
 
+Estado M34-1 (2026-12-11): T-1 e T-2 implementados em `apps/api/src/modules/compliance/audit-log-db.test.ts`, com a tabela `audit_log` na migração `0099_m34_audit_log` (número provisório; o CTO renumera no merge). Os demais testes (T-3 a T-9) seguem pendentes em M34-2 em diante.
+
 - T-1 (US-5, RN-5): UPDATE e DELETE em `audit_log` negados ao papel de aplicação. Falha se o papel de API puder alterar registro.
 - T-2 (RN-5): alterar um registro no meio da cadeia faz a verificação de `prev_hash` falhar. Falha se a cadeia não detectar edição.
 - T-3 (US-3, RN-4): quem declarou conflito em uma licitação não recebe pontuação nessa licitação. Falha se o voto ou a nota entrar na matriz.
