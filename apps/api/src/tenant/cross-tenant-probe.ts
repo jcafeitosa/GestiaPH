@@ -313,12 +313,13 @@ export function defineProbeSuite(probes: readonly Probe[], opts: ProbeSuiteOptio
         const update = await attempt((tx) =>
           tx.execute(sql`update ${sql.identifier(probe.table)} set ${probe.mutate} where ${predB}`),
         );
-        if (!privileges.update) {
-          expect(update.ok).toBe(false);
-          if (!update.ok) expect(isPermissionDenied(update.error)).toBe(true);
+        // Table-level UPDATE may be missing while a column-level grant (has_table_privilege is false, but the SET list
+        // is allowed) lets the statement run. Then RLS must still filter B's row: the statement succeeds with 0 rows.
+        if (!update.ok) {
+          expect(privileges.update).toBe(false);
+          expect(isPermissionDenied(update.error)).toBe(true);
         } else {
-          expect(update.ok).toBe(true);
-          if (update.ok) expect(affected(update.value)).toBe(0);
+          expect(affected(update.value)).toBe(0);
         }
         expect(await ownerTx(B, (tx) => countWhere(tx, probe.table, predB))).toBe(1);
       });

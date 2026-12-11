@@ -281,27 +281,7 @@ const SEEDED_TABLES = [
  * empty table, so each entry says why it is not seeded here. An entry needs a non-empty reason.
  */
 const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
-  camera: "not seeded here. Referenced by edge/edge-tenant-isolation.test.ts (insert refusals only), not verified here.",
-  common_area: "not seeded here. Referenced by modules/operations/tenant-isolation.test.ts, not verified here.",
-  memberships: "not seeded here. Referenced by tenant/tenant-rls.test.ts, not verified here.",
-  obligation: "not seeded here. Referenced by modules/operations/tenant-isolation.test.ts, not verified here.",
-  oncall_contact: "not seeded here and no test file references it: no A→B coverage at all.",
-  oncall_contact_audit: "not seeded here. Referenced by modules/oncall/tenant-isolation.test.ts, not verified here.",
-  parcel: "not seeded here. Referenced by modules/operations/tenant-isolation.test.ts, not verified here.",
-  person: "not seeded here. Referenced by tenant/m1-directorio-rls.test.ts, not verified here.",
-  platform_support_session: "not seeded here. Referenced by modules/platform/support-session-db.test.ts, not verified here.",
-  pqrs: "not seeded here. Referenced by modules/operations/tenant-isolation.test.ts, not verified here.",
-  recording_consent: "not seeded here. Referenced by livekit/recording-consent.test.ts, not verified here.",
-  reservation: "not seeded here. Referenced by modules/operations/tenant-isolation.test.ts, not verified here.",
-  sac_ticket: "not seeded here. Referenced by modules/operations/tenant-isolation.test.ts, not verified here.",
-  security_alert: "not seeded here and no test file references it: no A→B coverage at all.",
-  security_incident: "not seeded here. Referenced by modules/operations/tenant-isolation.test.ts, not verified here.",
-  space_node: "not seeded here. Referenced by tenant/space-node-rls.test.ts, not verified here.",
-  unit_membership: "not seeded here. Referenced by modules/platform/platform-compliance-db.test.ts, not verified here.",
-  visitor_log: "not seeded here. Referenced by modules/operations/tenant-isolation.test.ts, not verified here.",
-  walkie_channel: "not seeded here. Referenced by livekit/walkie-channels.test.ts, not verified here.",
-  wifi_credential: "not seeded here and no test file references it: no A→B coverage at all.",
-  work_task: "not seeded here. Referenced by modules/operations/tenant-isolation.test.ts, not verified here.",
+  platform_support_session: "not probed yet. Its only SELECT policy keys on app.user_id, and the probe harness reads B's row through ownerTx, which sets no app.user_id, so the intact-row check would pass vacuously. Needs a harness hook (an operator scope). Tracked in the #229 follow-up."
 };
 
 describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves tenant B", () => {
