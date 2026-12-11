@@ -11,7 +11,7 @@ Serviço `browser-egress` no `compose.yaml` (Squid, config em `infra/browser-egr
 
 ## Uso pelo navegador
 
-O contêiner do navegador deve estar **somente** na rede `agents` e usar `http://browser-egress:3128` como proxy (HTTP e HTTPS, via CONNECT). O proxy não é um controle sozinho: o agent runtime mantém a própria política de hosts (`BROWSER_ALLOWED_HOSTS`).
+O contêiner do navegador deve estar **somente** na rede `agents`, com IPv6 desligado, e usar `http://browser-egress:3128` como proxy (HTTP e HTTPS, via CONNECT). O proxy não é um controle sozinho: o agent runtime mantém a própria política de hosts (`BROWSER_ALLOWED_HOSTS`).
 
 ## Teste de aceitação
 
@@ -28,5 +28,7 @@ O script tenta alcançar alvos privados (IPv4, IPv6, mapeados, metadata, nomes q
 
 - O Squid ignora as entradas IPv6 da ACL quando o runtime não tem IPv6. Por isso há também uma regra pela URL para IPv6 literal. Um nome cujo AAAA aponte para endereço IPv6 privado continua sendo um risco residual, até que o contêiner rode sem IPv6. Ponto para revisão do CISO.
 - Sem allowlist de domínios no proxy. Ela fica na política do agent runtime.
+- Desde esta revisão o proxy e a rede `agents` não têm IPv6 (`enable_ipv6: false` e sysctl `disable_ipv6`), então o risco de AAAA privado deixa de existir na rede. Verificar no primeiro `up` no Mac.
 - Não validado em Docker nesta sessão (daemon indisponível). Validado com Squid 6.14 local: as regras de negação passaram e a resolução de nomes foi feita pelo próprio Squid. Os passos de `docker compose` precisam rodar no Mac.
-- Imagem `ubuntu/squid:6.10-24.04_beta`: tag e digest ainda `[VERIFICAR]` antes do merge.
+- Imagem fixada por digest: `ubuntu/squid:6.13-25.04_beta@sha256:3de2e64f…501b8`. Atualizar só trocando o digest, após revisão.
+- O contêiner do navegador (OpenBot) deve ficar só na rede `agents`, com IPv6 desligado. Ainda não existe no compose da main.

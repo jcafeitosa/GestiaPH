@@ -267,9 +267,14 @@ services:
   browser-egress:
     # Egress proxy for the agent runtime browser (OpenBot port, #589). Not livekit/egress.
     # Denies non-public destinations (RFC1918, loopback, link-local and metadata, CGNAT, IPv6 equivalents) and resolves DNS here. See infra/browser-egress/squid.conf.
-    image: ubuntu/squid:6.10-24.04_beta # [VERIFICAR] tag and digest before merge
+    # Pinned by digest (ubuntu/squid 6.13, 25.04 base). Bump by digest, never by tag alone.
+    image: ubuntu/squid:6.13-25.04_beta@sha256:3de2e64f0ca6efdac3e98557607dc0f23050037f3885016d5d5bfcf9950501b8
     security_opt:
       - no-new-privileges:true
+    sysctls:
+      # No IPv6 in the proxy: Squid then only opens IPv4 sockets and cannot reach a private AAAA. [VERIFICAR] starts on Docker/OrbStack.
+      net.ipv6.conf.all.disable_ipv6: "1"
+      net.ipv6.conf.default.disable_ipv6: "1"
     volumes:
       - ./infra/browser-egress/squid.conf:/etc/squid/squid.conf:ro
     healthcheck:
@@ -326,6 +331,7 @@ networks:
     driver: bridge
   agents:
     driver: bridge
+    enable_ipv6: false
     ipam:
       config:
         - subnet: 10.250.240.0/24
