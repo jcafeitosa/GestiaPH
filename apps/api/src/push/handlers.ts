@@ -12,7 +12,7 @@ export async function handleVapidPublicKey(request: Request): Promise<Response> 
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
   const config = loadVapidConfig();
-  if (!config) return Response.json({ error: "pushNotConfigured" }, { status: 503 });
+  if (!config) return Response.json({ error: "push_not_configured" }, { status: 503 });
   return Response.json({ publicKey: config.publicKey });
 }
 
@@ -25,7 +25,7 @@ export async function handleSubscribePush(request: Request): Promise<Response> {
   try {
     body = await request.json();
   } catch {
-    return Response.json({ error: "invalidBody" }, { status: 400 });
+    return Response.json({ error: "invalid_body" }, { status: 400 });
   }
   const parsed = validatePushSubscription(body);
   if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 422 });
@@ -58,11 +58,11 @@ export async function handleUnsubscribePush(request: Request): Promise<Response>
   try {
     body = await request.json();
   } catch {
-    return Response.json({ error: "invalidBody" }, { status: 400 });
+    return Response.json({ error: "invalid_body" }, { status: 400 });
   }
   const endpoint = (body as { endpoint?: unknown } | null)?.endpoint;
   if (typeof endpoint !== "string" || !isValidPushEndpoint(endpoint)) {
-    return Response.json({ error: "invalidEndpoint" }, { status: 422 });
+    return Response.json({ error: "invalid_endpoint" }, { status: 422 });
   }
 
   return withTenantContext(

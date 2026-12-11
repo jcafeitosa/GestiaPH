@@ -281,6 +281,7 @@ const SEEDED_TABLES = [
  * empty table, so each entry says why it is not seeded here. An entry needs a non-empty reason.
  */
 const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
+  wifi_event_credential: "M70 event credentials (PR #284): seeded per test in modules/wifi/event-credentials.test.ts under FORCE RLS; no A→B generic seed yet, QA follow-up.",
   platform_support_session: "covered by platform-support-session-ab.test.ts: a rollback-only transaction, because the table is append-only and the harness cannot clean up after itself.",
 };
 

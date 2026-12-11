@@ -1,3 +1,5 @@
+import { DOOR_UNLOCK_ROLE } from "../access/door-unlock-rules.ts";
+import { doorUnlockBodySchema, doorUnlockResponseSchema } from "@gestiaph/contracts/access";
 import { POLL_CLOSE_ROLES, POLL_MANAGE_ROLES, POLL_RESULTS_ROLES, POLL_VOTE_ROLES } from "../modules/polls/poll-rules.ts";
 import { Role } from "../auth/roles.ts";
 import { COUNCIL_SHELL_ROLES, FISCAL_OVERSIGHT_ROLES } from "../auth/roles.ts";
@@ -54,6 +56,7 @@ import {
   radiusAuthorizeBodySchema,
   radiusAuthorizeResponseSchema,
 } from "@gestiaph/contracts/wifi-nas";
+import { z } from "zod";
 import {
   applyTemplateBodySchema,
   createSpaceNodeBodySchema,
@@ -197,6 +200,34 @@ const CALL_TOKEN_ROLES = [
 
 /** Roles that may read or write wifi resident credentials. */
 const RESIDENT_ROLES = [Role.RESIDENTE, Role.COPROPIETARIO] as const;
+
+const portalBannerResponseSchema = z.object({
+  banner: z
+    .union([
+      z.object({ kind: z.literal("communique"), id: z.string(), title: z.string(), body: z.string() }),
+      z.object({
+        kind: z.literal("ad"),
+        campaignId: z.string(),
+        label: z.literal("Patrocinado"),
+        advertiser: z.string(),
+        imageUrl: z.string(),
+        clickUrl: z.string().optional(),
+      }),
+    ])
+    .nullable(),
+});
+const eventCredentialSchema = z.object({
+  id: z.string().uuid(),
+  reservationId: z.string().uuid(),
+  username: z.string(),
+  password: z.string(),
+  maxGuests: z.number().int(),
+  validFrom: z.string(),
+  validUntil: z.string(),
+  status: z.enum(["active", "revoked"]),
+});
+const eventCredentialsListSchema = z.object({ credentials: z.array(eventCredentialSchema) });
+const eventCredentialResponseSchema = z.object({ credential: eventCredentialSchema });
 
 /** Roles that may read the on-call list (writes stay admin_ph). */
 const INTRANET_READ_ROLES = [
@@ -415,6 +446,15 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   },
 
   // M17 encuestas y votación ligera
+  "POST /v1/access/doors/:id/unlock": {
+    access: "tenant",
+    tag: "access",
+    summary: "Queue an unlock command for a door (supervisor_seguridad, reason required, Idempotency-Key required)",
+    roles: [DOOR_UNLOCK_ROLE],
+    body: doorUnlockBodySchema,
+    response: doorUnlockResponseSchema,
+    successStatus: 201,
+  },
   "GET /v1/polls": {
     access: "tenant",
     tag: "polls",
@@ -733,6 +773,27 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "Authorize a resident wifi login for FreeRADIUS (per-NAS Bearer key + X-Radius-Nas header)",
     body: radiusAuthorizeBodySchema,
     response: radiusAuthorizeResponseSchema,
+  },
+  "GET /v1/internal/wifi/portal/:coproperty_id/banner": {
+    access: "secret",
+    tag: "wifi",
+    summary: "Read the captive portal banner (communique first, then a labeled sponsored ad)",
+    response: portalBannerResponseSchema,
+  },
+  "GET /v1/wifi/event-credentials": {
+    access: "tenant",
+    tag: "wifi",
+    summary: "List the caller's active event wifi credentials (reservations they booked)",
+    roles: RESIDENT_ROLES,
+    response: eventCredentialsListSchema,
+  },
+  "POST /v1/wifi/event-credentials/:id/regenerate": {
+    access: "tenant",
+    tag: "wifi",
+    summary: "Regenerate the password of an event wifi credential; the old one stops working",
+    roles: RESIDENT_ROLES,
+    body: z.object({}),
+    response: eventCredentialResponseSchema,
   },
   "GET /v1/wifi/guest-password": {
     access: "tenant",
