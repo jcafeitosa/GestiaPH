@@ -107,7 +107,7 @@ describe("handleLiveKitWebhook", () => {
 
   test("401 when the body does not match the signed hash", async () => {
     const auth = await signedHeader(body);
-    expect((await handleLiveKitWebhook(req(body + " ", auth), config, noPersist)).status).toBe(401);
+    expect((await handleLiveKitWebhook(req(`${body} `, auth), config, noPersist)).status).toBe(401);
   });
 
   test("202 for a verified event of ours, 204 for a foreign room", async () => {

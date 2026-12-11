@@ -27,14 +27,14 @@ describe("agents mcp-http", () => {
   test("initialize is public discovery and returns 2025-06-18", async () => {
     const res = await handleMcpJsonRpc(new Request(MCP_URL), rpc("initialize", "a"), ORIGIN);
     expect(res.status).toBe(200);
-    const json = (await res.json()) as any;
+    const json = (await res.json()) as { result: { protocolVersion: string; serverInfo: { name: string } } };
     expect(json.result.protocolVersion).toBe("2025-06-18");
     expect(json.result.serverInfo.name).toBe("gestiaph-mcp");
   });
 
   test("tools/list is public and returns gestiaph tools", async () => {
     const res = await handleMcpJsonRpc(new Request(MCP_URL), rpc("tools/list", 2), ORIGIN);
-    const json = (await res.json()) as any;
+    const json = (await res.json()) as { result: { tools: { name: string }[] } };
     expect(json.result.tools.length).toBeGreaterThanOrEqual(5);
     expect(json.result.tools[0].name).toMatch(/^gestiaph_/);
   });
