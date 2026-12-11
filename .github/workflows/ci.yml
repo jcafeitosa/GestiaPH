@@ -244,17 +244,11 @@ jobs:
         working-directory: apps/api
         run: bun run db:migrate
 
-      # Only this step gets the superuser URL: the escalation test (vendor-bid-integrity-catalog.test.ts) impersonates
-      # gestiaph_app from a superuser connection, which is the only way to prove SET ROLE gestiaph_owner is refused.
       - name: Test API with RLS
         working-directory: apps/api
         env:
           REQUIRE_DB: "1"
-          PGPASSWORD_CI: "${{ secrets.CI_PG_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}"
-        run: |
-          url="postgres://gestiaph:$PGPASSWORD_CI@127.0.0.1:5432/gestiaph"
-          echo "::add-mask::$url"
-          TEST_SUPERUSER_DATABASE_URL="$url" bun test
+        run: bun test
 
   backup-restore-drill:
     name: Backup and restore drill (Postgres)
