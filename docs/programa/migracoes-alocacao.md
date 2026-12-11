@@ -100,3 +100,11 @@ Estes números são reservas de trabalho, não alocação. No turno de cada PR, 
 | #276 | 0094 (when 1798002500000, provisório) | plataforma, ONB-1 | Renumera no turno; check-journal falha de propósito até lá |
 
 Linhas 10 e 11 da tabela acima (M8 e M10 com 0093 e 0094) colidem com esses provisórios. Quem chegar primeiro à vez renumera no turno.
+
+## Regra da fila (2026-12-11, vigente)
+
+- Thread dona mescla a main no próprio branch, sem rebase e sem force-push, e renumera a migração para max(main)+1 com `when = max + 100000`, quando o PR estiver pronto (CI verde no head final e pareceres do crítico e do QA no PR).
+- O CTO mergeia o primeiro PR pronto. Não há ordem nominal fixa: vale o primeiro pronto.
+- Número provisório em PR é reserva de trabalho, não alocação. Um PR que ficar atrás renumera no próprio turno.
+- Snapshot Drizzle: a migração gerada por drizzle-kit precisa encadear no último snapshot da main. Migrações SQL escritas à mão (plataforma) não têm snapshot e não precisam dele; `db:check-snapshots` e a drift guard passam sem ele.
+- Segurança: PR que toca RLS, GUC ou função SECURITY DEFINER precisa do parecer do CISO, além de crítico e QA, antes do merge.
