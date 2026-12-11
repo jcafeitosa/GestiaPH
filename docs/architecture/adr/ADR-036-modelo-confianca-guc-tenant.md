@@ -24,7 +24,9 @@ Duas etapas, com datas e gates distintos.
 2. **Escopo de transação.** Sempre `set_config(..., true)` (equivalente a `SET LOCAL`), dentro de uma transação por requisição. Nunca na sessão.
 3. **Sem SQL montado por string** com nomes ou valores de tenant.
 4. **Fail closed.** GUC ausente ou vazio devolve zero linhas (comportamento atual).
-5. **Teste de regressão no CI.** Falha o build se houver `set_config` ou `SET` de chave `app.*` fora do middleware.
+5. **Testes de regressão no CI** (especificados pelo QA, commit b446621):
+   - Teste estático (AST) que falha se houver `set_config` ou `SET` de chave `app.*` fora do middleware.
+   - Teste comportamental em Postgres real: sem GUC a consulta devolve zero linhas; o GUC da transação não vaza para o pool; um `SET` de sessão não altera uma transação aberta.
 
 **Etapa 2 (P1, gate de go-live): opção B'.** Token opaco de sessão e uma função dona (`SECURITY DEFINER`, dono não superusuário) que recebe o token, deriva `user_id`, copropiedad e o vínculo ACTIVE no próprio banco, e só então define os GUC. O `gestiaph_app` perde o `EXECUTE` em `set_config` para essas chaves. Nenhum módulo vai a produção antes da B'.
 
@@ -47,4 +49,4 @@ Duas etapas, com datas e gates distintos.
 
 - Implementação da B' (P1 de plataforma) e migração por módulo: backlog.
 - Implementação da C: backlog, sem prioridade.
-- Parecer do QA sobre o teste de regressão do `set_config` (pendente).
+- Parecer do QA sobre os dois testes de regressão: especificação entregue no commit b446621; implementação no CI pendente.
