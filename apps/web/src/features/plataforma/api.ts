@@ -1,4 +1,4 @@
-import { ApiError, apiGetParsed, apiPost } from "@/api/client.ts";
+import { ApiError, apiGet, apiGetParsed, apiPost } from "@/api/client.ts";
 import { platformCopropertiesResponseSchema } from "@gestiaph/contracts/platform-ops";
 import type { z } from "zod";
 
