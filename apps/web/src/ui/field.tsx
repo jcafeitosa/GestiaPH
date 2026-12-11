@@ -1,8 +1,6 @@
-"use client"
-
 import { useMemo } from "react"
 import { cva, type VariantProps } from "class-variance-authority"
-import { cn } from "@/lib/utils"
+import { cn } from "cn"
 
 import { Label } from "@/ui/label"
 import { Separator } from "@/ui/separator"
