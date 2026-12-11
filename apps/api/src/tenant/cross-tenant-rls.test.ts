@@ -14,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
 import {
+  memberships,
   accessAuditLog,
   staffMembers,
   timeEntries,
@@ -541,6 +542,24 @@ describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves te
     );
     expect(crossCorrection).not.toBeNull();
     expect(dbErrorText(crossCorrection)).toMatch(/23503|foreign key/);
+  });
+
+  test("M52 staff: a login linked to a staff row must hold a membership in that coproperty (FK, not only app code)", async () => {
+    const [member] = await ownerTx(A, (tx) =>
+      tx.select({ userId: memberships.userId }).from(memberships).where(eq(memberships.copropertyId, A)).limit(1),
+    );
+    expect(member).toBeDefined();
+    const crossLink = await ownerTx(B, (tx) =>
+      tx
+        .insert(staffMembers)
+        .values({ copropertyId: B, countryCode: "CO", fullName: `cross-fk-${randomUUID().slice(0, 8)}`, userId: member!.userId })
+        .then(
+          () => null,
+          (e: unknown) => e,
+        ),
+    );
+    expect(crossLink).not.toBeNull();
+    expect(dbErrorText(crossLink)).toMatch(/23503|foreign key/);
   });
 
   test("M1 units: tenant A reads, updates and deletes none of B's units", async () => {
