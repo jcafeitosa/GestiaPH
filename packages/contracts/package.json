@@ -8,6 +8,7 @@
     "./edge": "./src/edge.ts",
     "./governance": "./src/governance.ts",
     "./intranet": "./src/intranet.ts",
+    "./vitrine": "./src/vitrine.ts",
     "./finance": "./src/finance.ts",
     "./operations": "./src/operations.ts",
     "./reservations": "./src/reservations.ts",

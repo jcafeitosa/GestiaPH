@@ -1,7 +1,8 @@
-import { ApiError, apiGet, apiPatch, apiPost } from "@/api/client";
+import { ApiError, apiGetParsed, apiPatch, apiPost } from "@/api/client";
+import { coefficientCurrentSchema, unitsListSchema } from "@gestiaph/contracts/directorio";
 import { directorioUnidadesEs } from "@/locales/es-CO/directorio-unidades";
 
-export const UNIT_TYPES = ["apartamento", "local", "parqueadero", "deposito"] as const;
+export const UNIT_TYPES = ["apartamento", "casa", "local", "parqueadero", "deposito"] as const;
 export type UnitType = (typeof UNIT_TYPES)[number];
 
 export type Unit = {
@@ -23,7 +24,7 @@ export type CoefficientVersion = {
   version: number;
   validFrom: string;
   validTo: string | null;
-  status: "draft" | "published";
+  status: "draft" | "published" | "superseded";
 };
 
 export type CoefficientValue = { unitId: string; value: string };
@@ -51,10 +52,8 @@ export type CoefficientVersionInput = {
 /** Server caps the page size at 100 (`MAX_LIMIT`). */
 const UNIT_PAGE_SIZE = 100;
 
-type UnitPage = { units: Unit[]; limit: number; offset: number };
-
-function fetchUnitPage(offset: number): Promise<UnitPage> {
-  return apiGet<UnitPage>(`/v1/units?limit=${UNIT_PAGE_SIZE}&offset=${offset}`);
+function fetchUnitPage(offset: number) {
+  return apiGetParsed(`/v1/units?limit=${UNIT_PAGE_SIZE}&offset=${offset}`, unitsListSchema);
 }
 
 /** Pages through every unit of the active coproperty, ordered by unitCode. */
@@ -84,7 +83,7 @@ export async function updateUnit(id: string, patch: UnitPatch): Promise<Unit> {
 /** Resolves to `null` while no version is published (404 `coefficients_not_published`). */
 export async function fetchCurrentCoefficients(): Promise<CoefficientCurrent | null> {
   try {
-    return await apiGet<CoefficientCurrent>("/v1/coefficients/current");
+    return await apiGetParsed("/v1/coefficients/current", coefficientCurrentSchema);
   } catch (error) {
     if (error instanceof ApiError && error.code === "coefficients_not_published") return null;
     throw error;

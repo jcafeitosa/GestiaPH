@@ -1,6 +1,6 @@
 {
-  "id": "aa0ff1b8-7817-467a-bc4c-2626b993bf1c",
-  "prevId": "53e25ce3-1c91-4e2b-82ed-db1041aaf25f",
+  "id": "16d6853f-8e2b-4fec-a525-cdea5d91015d",
+  "prevId": "5b86851c-84f1-4d78-84f6-579aec34f6ac",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2232,6 +2232,25 @@
           ],
           "using": "\"memberships\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
           "withCheck": "\"memberships\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        },
+        "memberships_active_link_insert": {
+          "name": "memberships_active_link_insert",
+          "as": "RESTRICTIVE",
+          "for": "INSERT",
+          "to": [
+            "gestiaph_app"
+          ],
+          "withCheck": "exists (select 1 from \"coproperty_management\" as cm where cm.coproperty_id = \"memberships\".\"coproperty_id\" and cm.management_company_id = \"memberships\".\"management_company_id\" and cm.status = 'ACTIVE' and cm.ended_at is null)"
+        },
+        "memberships_active_link_update": {
+          "name": "memberships_active_link_update",
+          "as": "RESTRICTIVE",
+          "for": "UPDATE",
+          "to": [
+            "gestiaph_app"
+          ],
+          "using": "\"memberships\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "exists (select 1 from \"coproperty_management\" as cm where cm.coproperty_id = \"memberships\".\"coproperty_id\" and cm.management_company_id = \"memberships\".\"management_company_id\" and cm.status = 'ACTIVE' and cm.ended_at is null)"
         }
       },
       "checkConstraints": {
