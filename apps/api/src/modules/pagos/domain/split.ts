@@ -72,6 +72,9 @@ export function planSplit(input: SplitInput): SplitPlan {
   const netCents = input.grossCents - input.wompiFeeCents;
   const platformCommissionCents = (netCents * BigInt(input.platformCommissionBps)) / BPS_TOTAL;
   const distributableCents = netCents - platformCommissionCents;
+  if (distributableCents <= 0n) {
+    throw new PaymentRuleError("distributable amount must be positive after fee and commission");
+  }
 
   const allocations: SplitAllocation[] = input.beneficiaries.map((b) => ({
     id: b.id,

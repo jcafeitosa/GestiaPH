@@ -62,3 +62,34 @@ describe("planSplit (Wompi sandbox)", () => {
     expect(() => planSplit({ ...base, grossCents: 0n })).toThrow(PaymentRuleError);
   });
 });
+
+describe("planSplit boundaries", () => {
+  test("commission of 10000 bps leaves nothing to distribute and is refused", () => {
+    expect(() => planSplit({ ...base, platformCommissionBps: 10_000 })).toThrow(PaymentRuleError);
+  });
+
+  test("a single beneficiary with the full 10000 bps receives the whole distributable amount", () => {
+    const plan = planSplit({ ...base, beneficiaries: [{ id: "solo", shareBps: 10_000 }] });
+    expect(plan.allocations).toEqual([{ id: "solo", amountCents: plan.distributableCents }]);
+  });
+
+  test("equal shares: remainder goes to the id that sorts first", () => {
+    const plan = planSplit({
+      ...base,
+      grossCents: 101n,
+      wompiFeeCents: 0n,
+      platformCommissionBps: 0,
+      beneficiaries: [
+        { id: "z", shareBps: 5000 },
+        { id: "a", shareBps: 5000 },
+      ],
+    });
+    expect(plan.allocations.find((x) => x.id === "a")?.amountCents).toBe(51n);
+    expect(plan.allocations.find((x) => x.id === "z")?.amountCents).toBe(50n);
+  });
+
+  test("negative fee and negative bps are refused", () => {
+    expect(() => planSplit({ ...base, wompiFeeCents: -1n })).toThrow(PaymentRuleError);
+    expect(() => planSplit({ ...base, platformCommissionBps: -5 })).toThrow(PaymentRuleError);
+  });
+});

@@ -47,6 +47,10 @@ export function planDunning(input: {
       throw new CarteraRuleError(`minDaysLate for ${s.id} must be a non-negative integer`);
     }
   }
+  const thresholds = new Set(input.steps.map((s) => s.minDaysLate));
+  if (thresholds.size !== input.steps.length) {
+    throw new CarteraRuleError("dunning steps must have distinct minDaysLate");
+  }
   // Ordered by threshold, highest first, so the first match is the highest step reached.
   const ordered = [...input.steps].sort((a, b) => b.minDaysLate - a.minDaysLate);
 
@@ -57,6 +61,12 @@ export function planDunning(input: {
     }
     const step = ordered.find((s) => charge.daysLate >= s.minDaysLate);
     if (!step) continue;
+    // Never propose a step below the highest one already sent (e.g. after a payment plan lowers daysLate).
+    const sentThresholds = input.steps
+      .filter((s) => input.sent.has(`${charge.chargeId}:${s.id}`))
+      .map((s) => s.minDaysLate);
+    const highestSent = sentThresholds.length > 0 ? Math.max(...sentThresholds) : -1;
+    if (step.minDaysLate < highestSent) continue;
     if (input.sent.has(`${charge.chargeId}:${step.id}`)) continue;
     actions.push({ chargeId: charge.chargeId, stepId: step.id, action: step.action });
   }

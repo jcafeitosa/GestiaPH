@@ -52,3 +52,32 @@ describe("planDunning", () => {
     ).toThrow(CarteraRuleError);
   });
 });
+
+describe("planDunning monotonicity and boundaries", () => {
+  test("after a higher step was sent, a lower step is never proposed when daysLate drops", () => {
+    const actions = planDunning({
+      charges: [{ chargeId: "c1", daysLate: 45 }],
+      steps,
+      sent: new Set(["c1:gestion"]),
+    });
+    expect(actions).toEqual([]);
+  });
+
+  test("daysLate exactly equal to a threshold reaches that step", () => {
+    const actions = planDunning({ charges: [{ chargeId: "c1", daysLate: 30 }], steps, sent: new Set() });
+    expect(actions[0]?.stepId).toBe("aviso");
+  });
+
+  test("two steps with the same minDaysLate are refused", () => {
+    expect(() =>
+      planDunning({
+        charges: [],
+        steps: [
+          { id: "a", minDaysLate: 10, action: "x" },
+          { id: "b", minDaysLate: 10, action: "y" },
+        ],
+        sent: new Set(),
+      }),
+    ).toThrow(CarteraRuleError);
+  });
+});
