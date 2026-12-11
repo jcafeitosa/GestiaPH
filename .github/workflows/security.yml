@@ -301,8 +301,9 @@ jobs:
             mkdir -p "/tmp/fork-scan/$(dirname "$file")"
             cp "$file" "/tmp/fork-scan/$file"
           done <<< "$changed"
-          gitleaks dir /tmp/fork-scan \
-            --gitleaks-ignore-path .gitleaksignore \
+          # Scan from inside the copy so fingerprints are repo-relative, as in .gitleaksignore.
+          (cd /tmp/fork-scan && gitleaks dir . \
+            --gitleaks-ignore-path "$GITHUB_WORKSPACE/.gitleaksignore" \
             --redact \
             --no-banner \
-            --exit-code 1
+            --exit-code 1)
