@@ -66,6 +66,8 @@ export const DEV_NODE_ENVS: Record<string, true> = { development: true, test: tr
 const IS_DEV = DEV_NODE_ENVS[NODE_ENV] === true;
 const DEV_AUTH = process.env.GESTIAPH_E0_DEV_AUTH === "1";
 const WEB_ORIGIN = optional("WEB_ORIGIN") ?? (IS_DEV ? "http://localhost:5173" : "");
+/** Origin of the public marketing site. Only the public pilot-lead form may call the API from it (no credentials). Empty = no cross-origin access. */
+const MARKETING_ORIGIN = optional("MARKETING_ORIGIN") ?? (IS_DEV ? "http://localhost:4321" : "");
 
 if (DEV_AUTH && !IS_DEV) {
   throw new Error(`GESTIAPH_E0_DEV_AUTH=1 requires NODE_ENV=development or test (got NODE_ENV=${NODE_ENV})`);
@@ -82,7 +84,7 @@ const SERVER_REQUIRED = [
 ] as const;
 
 /** Public origins the browser, Better Auth cookies and outbound links depend on (ADR-030). */
-const PUBLIC_ORIGIN_VARS = ["BETTER_AUTH_URL", "WEB_ORIGIN", "PUBLIC_APP_URL", "PUBLIC_SITE_URL", "API_PUBLIC_URL"] as const;
+const PUBLIC_ORIGIN_VARS = ["BETTER_AUTH_URL", "WEB_ORIGIN", "PUBLIC_APP_URL", "PUBLIC_SITE_URL", "API_PUBLIC_URL", "MARKETING_ORIGIN"] as const;
 const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]", "0.0.0.0"]);
 
 /**
@@ -234,6 +236,7 @@ export const env = {
   GMAIL_APP_PASSWORD: process.env.GMAIL_APP_PASSWORD?.trim() ?? "",
   EMAIL_FROM: process.env.EMAIL_FROM?.trim() ?? "",
   WEB_ORIGIN,
+  MARKETING_ORIGIN,
   GESTIAPH_E0_DEV_AUTH: DEV_AUTH,
   API_PUBLIC_URL: process.env.API_PUBLIC_URL ?? "",
   NODE_ENV,
