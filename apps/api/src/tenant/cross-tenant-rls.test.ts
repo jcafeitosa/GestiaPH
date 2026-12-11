@@ -383,8 +383,12 @@ const SEEDED_TABLES = [
  * empty table, so each entry says why it is not seeded here. An entry needs a non-empty reason.
  */
 const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
+	audit_log:
+		"covered by modules/compliance/audit-log-db.test.ts: the M34-1 suite seeds the chain for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE).",
+	audit_log_head:
+		"covered by modules/compliance/audit-log-db.test.ts: the M34-1 suite seeds the chain head for two coproperties; the RLS policy is FORCE and tenant-scoped.",
 	payment_intents:
-		"covered by src/payments/intents-db.test.ts: tenant A reads, writes and moves none of B's payment intents (FORCE RLS, migration 0100).",
+		"covered by src/payments/intents-db.test.ts: tenant A reads, writes and moves none of B's payment intents (FORCE RLS, migration 0100_payment_intents).",
 	document_access_log:
 		"covered by documents-db.test.ts: the M16 suite seeds rows for two coproperties and asserts that tenant A sees, writes and moves none of B's rows (RLS FORCE).",
 	document_approval_use:

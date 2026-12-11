@@ -5,6 +5,7 @@ import { assertVendorSealKeyring } from "./modules/procurement/vendor-bid-seal-k
 import { closePool, db } from "./db/client.ts";
 import { assertApiDatabaseRole } from "./db/role-guard.ts";
 import { createShutdown, installShutdownHandlers } from "./shutdown.ts";
+import { startAuditCheckpointing } from "./modules/compliance/checkpoint-scheduler.ts";
 
 // The HTTP server needs its production variables; migrate, seed and drizzle-kit do not (see env.ts).
 assertServerEnv();
@@ -23,11 +24,25 @@ const shutdownTimeoutMs = env.SHUTDOWN_TIMEOUT_MS;
 
 const app = createApp();
 
+// M34-1: signed checkpoints of the audit chain. Off unless AUDIT_CHECKPOINT_URL is set (see checkpoint-scheduler.ts).
+// The lister returns no coproperties until the privileged head-listing function is reviewed, so nothing is published yet.
+const stopCheckpoints = startAuditCheckpointing(process.env, {
+  listCopropertyIds: async () => [],
+  runTenant: async () => {
+    throw new Error("audit checkpoint runTenant is not configured");
+  },
+  log: (message) => console.log(message),
+});
+
 app.listen({ port, hostname: "0.0.0.0" });
+
 
 installShutdownHandlers(
   createShutdown({
-    stopServer: () => app.stop(),
+    stopServer: () => {
+      stopCheckpoints();
+      return app.stop();
+    },
     closePool,
     exit: (code) => process.exit(code),
     log: (message) => console.log(message),

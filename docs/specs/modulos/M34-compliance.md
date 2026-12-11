@@ -107,7 +107,7 @@ Chave de tenant em toda tabela de tenant: `coproperty_id` ou `management_company
 | `compliance_item` | `id uuid`; `program_id uuid`; `item_code text`; `title text`; `due_date date`; `status text`; `critical boolean`; PII não | `coproperty_id` | sim | unique (`program_id`, `coproperty_id`, `item_code`); índice (`coproperty_id`, `status`, `due_date`) |
 | `compliance_evidence` | `id uuid`; `item_id uuid`; `storage_key text`; `sha256 char(64)`; `uploaded_by_user_id uuid`; `captured_at timestamptz`; PII sim (documentos anexados) | `coproperty_id` | sim | unique (`item_id`, `sha256`) |
 | `conflict_declaration` | `id uuid`; `person_id uuid`; `subject_ref text` (licitação M32, adjudicação M24); `relation text`; `declared_at timestamptz`; PII sim | `coproperty_id` | sim | unique (`person_id`, `subject_ref`, `relation`) |
-| `audit_log` | `id uuid`; `seq bigint`; `actor_type text` (user, agent, system); `actor_id uuid`; `action text`; `entity_ref text`; `payload_ref text`; `payload_hash char(64)`; `prev_hash char(64)`; `row_hash char(64)`; `occurred_at timestamptz`; PII sim (`actor_id`, IP quando registrado) | `coproperty_id` (nulo só para eventos L0 agregados) | sim | unique (`coproperty_id`, `seq`); índice (`coproperty_id`, `occurred_at`); índice (`action`, `occurred_at`) |
+| `audit_log` | `id uuid`; `seq bigint`; `actor_type text` (user, agent, system); `actor_id text` (identificador; nunca nome); `audit_log_head` (M34-1): `coproperty_id`, `last_seq`, `last_hash`, trava de append; `action text`; `entity_ref text`; `payload_ref text`; `payload_hash char(64)`; `prev_hash char(64)`; `row_hash char(64)`; `occurred_at timestamptz`; PII sim (`actor_id`, IP quando registrado) | `coproperty_id` (NOT NULL em M34-1; eventos L0 agregados ficam fora desta migração e exigem decisão separada) | sim | unique (`coproperty_id`, `seq`); índice (`coproperty_id`, `occurred_at`); índice (`action`, `occurred_at`) |
 | `consent_record` (P5) | `id uuid`; `holder_person_id uuid`; `purpose_code text`; `channel text`; `granted_at timestamptz`; `revoked_at timestamptz` nulo; PII sim | `coproperty_id` | sim | unique (`holder_person_id`, `purpose_code`, `granted_at`) |
 | `retention_policy` | `id uuid`; `category text`; `years int`; `legal_basis_ref text`; `status text`; PII não | `coproperty_id` ou global | sim | unique (`category`, `country_code`, `scope`); compartilhada com M37 |
 
@@ -171,6 +171,8 @@ Estado de evidência: `spec-only`.
 ## 10. Testes
 
 Os testes abaixo são a especificação de aceite. Nenhum existe hoje.
+
+Estado M34-1 (2026-12-11, revisado após o parecer do QA): T-1 e T-2 implementados em `apps/api/src/modules/compliance/audit-log-db.test.ts`, com a tabela `audit_log` na migração `0101_m34_audit_log` (renumerada após 0099_walkie_channel_member da main; o CTO confirma no merge). Os demais testes (T-3 a T-9) seguem pendentes em M34-2 em diante.
 
 - T-1 (US-5, RN-5): UPDATE e DELETE em `audit_log` negados ao papel de aplicação. Falha se o papel de API puder alterar registro.
 - T-2 (RN-5): alterar um registro no meio da cadeia faz a verificação de `prev_hash` falhar. Falha se a cadeia não detectar edição.
