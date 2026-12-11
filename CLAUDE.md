@@ -14,3 +14,4 @@ Regras de trabalho para agentes Claude neste repositório. Detalhe em [AGENTS.md
 - O plugin `codex@openai-codex` está habilitado no projeto em `.claude/settings.json`. Ele dá `/codex:review`, `/codex:adversarial-review` e `/codex:rescue` dentro do Claude Code.
 - Ele usa o `codex` CLI local e o login de quem roda a sessão. Não há chave no repositório.
 - Não ligar o gate de revisão no stop (`/codex:setup --enable-review-gate`) sem acompanhar a sessão. Ele pode esgotar a cota.
+- Não rodar `--help` no `codex-companion.mjs task`. O script trata `--help` como prompt e dispara uma tarefa real no Codex, que consome cota.

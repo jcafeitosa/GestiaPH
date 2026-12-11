@@ -47,3 +47,4 @@ Limitação de ambiente: o wrapper só funciona onde o `omp` (ou o `codex`) est�
 
 - O plugin `codex@openai-codex` está habilitado em `.claude/settings.json`. Os comandos `/codex:review` e `/codex:rescue` valem como revisão e delegação dentro do Claude Code, e usam o mesmo `codex` CLI das lanes `cli-*` do roteador.
 - Nas tarefas automáticas, a chamada passa por `scripts/ai/route.sh`, e não pelos comandos do plugin.
+- Não rodar `--help` no `codex-companion.mjs task`: o script trata `--help` como prompt e dispara uma tarefa real no Codex.
