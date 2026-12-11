@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Runs the API test suite against a dedicated `gestiaph_test` database in the compose Postgres (OrbStack/Docker).
+# bun test never reads DATABASE_URL (see apps/api/src/db/client.ts), so the development database is never touched.
+# Usage: scripts/test-db.sh [bun test args...]   e.g. scripts/test-db.sh src/modules/procurement
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+# Read only the keys we need from .env; never echo them.
+envval() { grep -E "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2- || true; }
+OWNER_PW="${POSTGRES_OWNER_PASSWORD:-$(envval POSTGRES_OWNER_PASSWORD)}"
+SUPER="${POSTGRES_USER:-$(envval POSTGRES_USER)}"; SUPER="${SUPER:-gestiaph}"
+DEVDB="${POSTGRES_DB:-$(envval POSTGRES_DB)}"; DEVDB="${DEVDB:-gestiaph}"
+[ -n "$OWNER_PW" ] || { echo "POSTGRES_OWNER_PASSWORD is not set (.env or environment)" >&2; exit 1; }
+
+docker compose up -d --wait db >&2
+exists=$(docker compose exec -T db psql -U "$SUPER" -d "$DEVDB" -tAc "SELECT 1 FROM pg_database WHERE datname='gestiaph_test'")
+if [ "$exists" != "1" ]; then
+  docker compose exec -T db psql -U "$SUPER" -d "$DEVDB" -c 'CREATE DATABASE gestiaph_test OWNER gestiaph_owner' >&2
+fi
+
+URL="postgres://gestiaph_owner:${OWNER_PW}@127.0.0.1:5432/gestiaph_test"
+cd apps/api
+MIGRATE_DATABASE_URL="$URL" bun run db:migrate
+DATABASE_URL="$URL" TEST_DATABASE_URL="$URL" bun test "$@"
