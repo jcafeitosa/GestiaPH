@@ -1,19 +1,27 @@
-import {
-  FISCAL_OVERSIGHT_ROLES,
-  hasAnyRole,
-  hasCouncilShellAccess,
-  Role,
-} from "../../auth/roles.ts";
-import { errorResponse } from "../../tenant/errors.ts";
 import { requireTenantContext } from "../../tenant/guard.ts";
-import { persistenceNotImplementedResponse } from "../domain/persistence-pending.ts";
+import { errorResponse } from "../../tenant/errors.ts";
+import {
+  hasCouncilShellAccess,
+  hasAnyRole,
+  Role,
+  FISCAL_OVERSIGHT_ROLES,
+} from "../../auth/roles.ts";
+import {
+  DEV_FIXTURES_ENABLED,
+  getRendicionOpenPeriod,
+  portalTransparenciaNivel,
+  prestacionAdministradoraPending,
+  persistenceNotImplementedResponse,
+} from "../domain/dev-fixtures.ts";
+import { countPendingApprovals } from "../governance/store.ts";
 
 /**
- * GET /v1/council/dashboard-summary — DB-D shell (M14). Widgets M32/M36 answer 501 until persistence lands.
+ * GET /v1/council/dashboard-summary — DB-D shell (M14); widgets M32/M36 dev fixtures E1.
  */
 export async function handleCouncilDashboardSummary(
   request: Request,
 ): Promise<Response> {
+  if (!DEV_FIXTURES_ENABLED) return persistenceNotImplementedResponse();
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
@@ -25,6 +33,21 @@ export async function handleCouncilDashboardSummary(
     return errorResponse("forbiddenRole");
   }
 
-  // Widgets M32 and M36 need persistence; no fixture data is served.
-  return persistenceNotImplementedResponse();
+  const openRendicion = getRendicionOpenPeriod(ctxOrErr.copropertyId);
+
+  return Response.json({
+    shell: "DB-D",
+    coproperty_id: ctxOrErr.copropertyId,
+    roles: ctxOrErr.roles,
+    widgets: {
+      pending_approvals_m36: await countPendingApprovals(ctxOrErr),
+      rendicion_period_open_m32: openRendicion?.period ?? null,
+      prestacion_administradora_pending: prestacionAdministradoraPending(
+        ctxOrErr.copropertyId,
+      ),
+      portal_transparencia_nivel: portalTransparenciaNivel(
+        ctxOrErr.copropertyId,
+      ),
+    },
+  });
 }

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { probeProductionApp } from "../../../test/prod-child.ts";
 import { createApp } from "../../app.ts";
+import { probeProductionApp } from "../../../test/prod-child.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_COPROPERTY_B,
@@ -20,24 +20,21 @@ beforeEach(() => {
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 
 describe("council DB-D summary", () => {
-  test.skipIf(!DB_TESTS)(
-    "presidente_consejo can read summary on member coproperty",
-    async () => {
-      const app = createApp();
-      const res = await app.handle(
-        new Request("http://localhost/v1/council/dashboard-summary", {
-          headers: {
-            "x-dev-user-id": DEV_USER_GAMMA,
-            "x-coproperty-id": DEV_COPROPERTY_A,
-          },
-        }),
-      );
-      expect(res.status).toBe(200);
-      const body = (await res.json()) as any;
-      expect(body.shell).toBe("DB-D");
-      expect(body.coproperty_id).toBe(DEV_COPROPERTY_A);
-    },
-  );
+  test.skipIf(!DB_TESTS)("presidente_consejo can read summary on member coproperty", async () => {
+    const app = createApp();
+    const res = await app.handle(
+      new Request("http://localhost/v1/council/dashboard-summary", {
+        headers: {
+          "x-dev-user-id": DEV_USER_GAMMA,
+          "x-coproperty-id": DEV_COPROPERTY_A,
+        },
+      }),
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as any;
+    expect(body.shell).toBe("DB-D");
+    expect(body.coproperty_id).toBe(DEV_COPROPERTY_A);
+  });
 
   test("rejects cross-tenant", async () => {
     const app = createApp();
@@ -52,21 +49,18 @@ describe("council DB-D summary", () => {
     expect(res.status).toBe(403);
   });
 
-  test.skipIf(!DB_TESTS)(
-    "admin_ph without council role can read summary stub",
-    async () => {
-      const app = createApp();
-      const res = await app.handle(
-        new Request("http://localhost/v1/council/dashboard-summary", {
-          headers: {
-            "x-dev-user-id": DEV_USER_ALPHA,
-            "x-coproperty-id": DEV_COPROPERTY_A,
-          },
-        }),
-      );
-      expect(res.status).toBe(200);
-    },
-  );
+  test.skipIf(!DB_TESTS)("admin_ph without council role can read summary stub", async () => {
+    const app = createApp();
+    const res = await app.handle(
+      new Request("http://localhost/v1/council/dashboard-summary", {
+        headers: {
+          "x-dev-user-id": DEV_USER_ALPHA,
+          "x-coproperty-id": DEV_COPROPERTY_A,
+        },
+      }),
+    );
+    expect(res.status).toBe(200);
+  });
 
   test("user without roles on coproperty forbidden", async () => {
     const app = createApp();
@@ -111,11 +105,11 @@ describe("M2 T-4: council dashboard answers 403 forbidden_role", () => {
 });
 
 describe("council dashboard outside development", () => {
-  test("dashboard summary requires a session; widgets M32/M36 still answer 501 not_implemented_persistence", async () => {
+  test("dashboard summary answers 501 not_implemented_persistence", async () => {
     const res = await probeProductionApp({
       summary: { path: "/v1/council/dashboard-summary" },
     });
-    expect(res.summary.status).toBe(401);
-    expect(JSON.parse(res.summary.body).error).toBe("unauthenticated");
+    expect(res.summary.status).toBe(501);
+    expect(JSON.parse(res.summary.body).error).toBe("not_implemented_persistence");
   });
 });

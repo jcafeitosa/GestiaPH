@@ -26,17 +26,16 @@ const headers = (userId: string) => ({
 });
 
 describe.skipIf(!DB_TESTS)("P0/P1 domain routes (dev fixtures)", () => {
-  test("council summary answers 501 until M32 persistence lands (no fixture widgets)", async () => {
+  test("council summary reflects pending approvals", async () => {
     const app = createApp();
     const res = await app.handle(
       new Request("http://localhost/v1/council/dashboard-summary", {
         headers: headers(DEV_USER_GAMMA),
       }),
     );
-    expect(res.status).toBe(501);
-    expect(((await res.json()) as any).error).toBe(
-      "not_implemented_persistence",
-    );
+    const body = (await res.json()) as any;
+    expect(body.widgets.pending_approvals_m36).toBe(2);
+    expect(body.widgets.rendicion_period_open_m32).toBe("2025-Q3");
   });
 
   test("consejo can vote approval", async () => {
@@ -84,10 +83,7 @@ describe.skipIf(!DB_TESTS)("P0/P1 domain routes (dev fixtures)", () => {
     const app = createApp();
     const res = await app.handle(
       new Request("http://localhost/v1/public/vendor-bids/lookup", {
-        headers: {
-          "x-vendor-token": "demo-vendor-bid-token-a",
-          "x-real-ip": "198.51.100.9",
-        },
+        headers: { "x-vendor-token": "demo-vendor-bid-token-a", "x-real-ip": "198.51.100.9" },
       }),
     );
     expect(res.status).toBe(404);
