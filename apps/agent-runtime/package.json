@@ -7,6 +7,9 @@
   "scripts": {
     "start": "bun src/headless.ts"
   },
+  "dependencies": {
+    "playwright": "1.66.0"
+  },
   "workspaces": {
     "packages": [
       "upstream",
