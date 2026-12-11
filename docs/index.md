@@ -6,6 +6,7 @@
 - [Orquestração e rodadas](programa/ceo-orquestracao.md)
 - [**Plano de retomada do desenvolvimento (goal, ondas, G-TENANT)**](programa/plano-retomada-2026-12-10.md)
 - [Revisão de infraestrutura e SRE (P0–P2, 2026-12-10)](revisao/2026-12-10-sre.md)
+- [QA de ponta a ponta na main 988cb5f3 (2026-12-11): índice](revisao/2026-12-11-qa-m6.md) · [M7](revisao/2026-12-11-qa-m7.md) · [M36](revisao/2026-12-11-qa-m36.md) · [M43](revisao/2026-12-11-qa-m43.md) · [M39](revisao/2026-12-11-qa-m39.md) · [ONB-1](revisao/2026-12-11-qa-onb-1.md) · [DIAN](revisao/2026-12-11-qa-dian.md)
 - [Revisión COO (P0–P2, 2026-12-10)](revisao/2026-12-10-coo.md)
 - [Fila de decisões pendentes por tema e por dono (586)](programa/fila-decisoes-2026-12-10.md)
 - [Matriz spec × código dos 16 módulos com código (drift)](programa/matriz-spec-codigo-2026-12-10.md)
@@ -272,5 +273,24 @@
 - [QA — M36 2026-12-11](revisao/2026-12-11-m36-qa.md)
 - [Crítico — ONB-1 2026-12-11](revisao/2026-12-11-onb1-critico.md)
 - [QA — ONB-1 2026-12-11](revisao/2026-12-11-onb1-qa.md)
+- [Crítico — F7 M53 2026-12-11](revisao/2026-12-11-f7-m53-critico.md)
+- [QA — F7 M53 2026-12-11](revisao/2026-12-11-f7-m53-qa.md)
 - [Política de Tratamiento de Datos Personales (provisória)](legal/politica-tratamiento-datos-personales.md) · [Términos y Condiciones (provisório)](legal/terminos-y-condiciones.md) — textos para /privacidad y /terminos, pendente revisão jurídica
 - [Observabilidade da API (métricas RED, logs de acesso, /metrics)](ops/observabilidade-api.md)
+- [Cadeia de auditoria (M34-1): chave e checkpoints](ops/audit-chain-custodia.md)
+- [Runner self-hosted (Mac) para a CI](ops/runner-self-hosted.md)
+- Pareceres de crítico e QA por PR: [docs/revisao/README.md](revisao/README.md)
+
+## Pareceres sem índice (2026-12-11)
+
+- [2026-12-11-edge-event-ingest-pareceres](revisao/2026-12-11-edge-event-ingest-pareceres.md)
+- [2026-12-11-qa-pr525](revisao/2026-12-11-qa-pr525.md)
+- [2026-12-11-edge-event-ingest](revisao/2026-12-11-edge-event-ingest.md)
+- [2026-12-11-edge-event-ingest-ciso](revisao/2026-12-11-edge-event-ingest-ciso.md)
+- [2026-12-11-critic-pr525](revisao/2026-12-11-critic-pr525.md)
+- [2026-12-11-m13-dian-ciso](revisao/2026-12-11-m13-dian-ciso.md)
+- [2026-12-11-onb1-p2-ciso](revisao/2026-12-11-onb1-p2-ciso.md)
+- [2026-12-11-openbot-upstream-ciso](revisao/2026-12-11-openbot-upstream-ciso.md)
+- [2026-12-11-openbot-fila-ciso](revisao/2026-12-11-openbot-fila-ciso.md)
+
+- [Proxy de saída do navegador dos agentes (browser-egress)](ops/browser-egress.md)
