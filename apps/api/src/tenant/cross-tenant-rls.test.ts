@@ -214,6 +214,39 @@ const PROBES: Probe[] = [
     },
   },
   {
+    table: "approval_consumption",
+    parents: async (tx, co, scope) => {
+      const id = `cross-appr-${randomUUID().slice(0, 8)}`;
+      await tx.insert(approval).values({
+        id,
+        copropertyId: co,
+        title: "cross consumption",
+        quorum: "double",
+        votesRequired: 1,
+        moduleRef: "M36",
+        status: "approved",
+        subjectType: "document_asset",
+        subjectId: id,
+      });
+      setParent(scope, "approval", co, id);
+    },
+    seedManagementCompany: () => DEV_MC,
+    insert: async (tx, co, ctx) => {
+      const consumer = `cross-consumer-${randomUUID()}`;
+      const approvalId = parentOf(ctx.scope, "approval", co);
+      await tx.execute(sql`
+        insert into approval_consumption (coproperty_id, approval_id, subject_type, subject_id, consumed_by)
+        values (${co}::uuid, ${approvalId}, 'document_asset', ${approvalId}, ${consumer})`);
+      return sql`consumed_by = ${consumer}`;
+    },
+    mutate: sql`consumed_by = 'pwned'`,
+    cleanup: async (tx) => {
+      // Only the consumption rows: the approval itself is deleted by the approval_vote probe, which runs after this one
+      // and first removes the votes that reference it (approval_vote_approval_fk).
+      await tx.execute(sql`delete from approval_consumption where approval_id like 'cross-appr-%'`);
+    },
+  },
+  {
     table: "approval_vote",
     parents: async (tx, co, scope) => {
       const id = `cross-appr-${randomUUID().slice(0, 8)}`;
@@ -488,6 +521,7 @@ describe.skipIf(!DB_TESTS)("G-TENANT 5: tenant A never reads, writes or moves te
       "edge_event",
       "coefficient_value",
       "approval_vote",
+      "approval_consumption",
       "access_audit_log",
     ],
   });
