@@ -14,6 +14,7 @@ CREATE TABLE "time_entries" (
 );
 --> statement-breakpoint
 ALTER TABLE "time_entries" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "time_entries" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "time_entries" ADD CONSTRAINT "time_entries_coproperty_id_coproperties_id_fk" FOREIGN KEY ("coproperty_id") REFERENCES "public"."coproperties"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "time_entries" ADD CONSTRAINT "time_entry_staff_fk" FOREIGN KEY ("coproperty_id","staff_member_id") REFERENCES "public"."staff_members"("coproperty_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "time_entry_staff_occurred_idx" ON "time_entries" USING btree ("coproperty_id","staff_member_id","occurred_at");--> statement-breakpoint
