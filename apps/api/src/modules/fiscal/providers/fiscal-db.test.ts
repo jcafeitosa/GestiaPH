@@ -1,4 +1,4 @@
-// M13 fiscal numbering against a real Postgres (migration 0100). Needs TEST_DATABASE_URL; without it the file is skipped.
+// M13 fiscal numbering against a real Postgres (migration 0101). Needs TEST_DATABASE_URL; without it the file is skipped.
 // Covers the review-findings #531 (tables with FORCE RLS), #532 (a consecutive is consumed once) and #533 (cross-tenant
 // negatives). Rows are never cleaned up; every assertion is scoped to ids created in the test.
 import { beforeAll, describe, expect, test } from "bun:test";

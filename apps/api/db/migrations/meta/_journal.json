@@ -475,7 +475,14 @@
       "idx": 100,
       "version": "7",
       "when": 1798003800000,
-      "tag": "0100_fiscal_numbering",
+      "tag": "0100_payment_intents",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1798003900000,
+      "tag": "0101_fiscal_numbering",
       "breakpoints": true
     }
   ]
