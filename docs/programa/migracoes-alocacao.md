@@ -25,54 +25,53 @@ O Drizzle aplica só as migrações cujo `when` é maior que o da última aplica
 
 | # | Número alvo | `when` alvo | Migração | Dono / PR |
 | --- | --- | --- | --- | --- |
-| 1 | 0083 | 1798001800000 | P0 vínculo administradora↔copropiedad (policy, trigger, FORCE RLS) | F1, #241 (hoje 0074) |
-| 2 | 0084 | 1798001900000 | P0 follow-up: memberships, privilégios de coproperties e management_companies | F1, #277 (hoje 0092) |
-| 3 | 0085 | 1798002000000 | pilot lead intake (M61) | plataforma, #240 (hoje 0083) |
-| 4 | 0086 | 1798002100000 | relay do outbox: event_store_pending_tenant e funções | F4, #273 (hoje 0072) |
-| 5 | 0087 | 1798002200000 | unificação de platform_outbox_event | F4 (hoje 0073) |
-| 6 | 0088 | 1798002300000 | M43 portal de fornecedores | F5, #216 (hoje 0054) |
-| 7 | 0089 | 1798002400000 | M7 GRANT UPDATE(status) e EXCLUDE | F2 (hoje 0055) |
-| 8 | 0090 | 1798002500000 | M52 núcleo | F8, #228 (hoje 0056) |
-| 9 | 0091 | 1798002600000 | M16 | F7, #224 (hoje 0057) |
-| 10 | 0092 | 1798002700000 | M8 | F3 (hoje 0058) |
-| 11 | 0093 | 1798002800000 | M10 | F4 (hoje 0059) |
-| 12 | 0094 | 1798002900000 | M44 | F4 (hoje 0060) |
-| 13 | 0095 | 1798003000000 | M34-1 | F4 (hoje 0061) |
-| 14 | 0096 | 1798003100000 | M9 | F3 (hoje 0062) |
-| 15 | 0097 | 1798003200000 | M13 | F3 (hoje 0063) |
-| 16 | 0098 | 1798003300000 | proxy_power | F4 (hoje 0064) |
-| 17 | 0099 | 1798003400000 | M7 FK de unit | F2 (hoje 0065) |
-| 18 | 0100 | 1798003500000 | M11 | F2, #218 (hoje 0066) |
-| 19 | 0101 | 1798003600000 | M3 | F2, #219 (hoje 0067) |
-| 20 | 0102 | 1798003700000 | M4 | F2, #220 (hoje 0068) |
-| 21 | 0103 | 1798003800000 | M6 comunicações | F6, #242 (hoje 0069) |
-| 22 | 0104 | 1798003900000 | M18 mudanças e censo | F6, #243 (hoje 0070) |
-| 23 | 0105 | 1798004000000 | M19 IA e canais | F6, #244 (hoje 0071) |
-| 24 | 0106 | 1798004100000 | CHECKs de papéis em memberships e convites (supervisor_seguridad, sac_agent, helpdesk_admin, legal_external, legal_ops_l1, miembro_comite_convivencia, presidente_comite_convivencia) | F1 (hoje 0084) |
-| 25 | 0107 | 1798004200000 | M42 núcleo | F8 (hoje 0093) |
-| 26 | 0108 | 1798004300000 | ONB-1 criação de tenant | plataforma, #276 (hoje 0094) |
-| 27 | 0109 | 1798004400000 | ONB-2 aceite DPA | plataforma (hoje 0095) |
-| 28 | 0110 | 1798004500000 | ONB-5 estados failed e cancelled | plataforma (hoje 0096) |
-| 29 | 0111 | 1798004600000 | vínculo e convite no nível da administradora | plataforma com F1 (hoje 0097) |
-| 30 | 0112 | 1798004700000 | M5 PQRS | F2, #231 (hoje 0085) |
-| 31 | 0113 | 1798004800000 | M72 trabajadores | F2, #247 (hoje 0086) |
-| 32 | 0114 | 1798004900000 | M33 SAC | F2, #233 (hoje 0087) |
-| 33 | 0115 | 1798005000000 | M25 convivencia | F2, #232 (hoje 0088) |
-| 34 | 0116 | 1798005100000 | M23 patrimonio | F7 (hoje 0075) |
-| 35 | 0117 | 1798005200000 | M26 seguros | F7 (hoje 0076) |
-| 36 | 0118 | 1798005300000 | M53 anti-fraude | F7 (hoje 0077) |
-| 37 | 0119 | 1798005400000 | M48 OCR facturas | F7 (hoje 0078) |
-| 38 | 0120 | 1798005500000 | M37 observabilidad | F7 (hoje 0079) |
-| 39 | 0121 | 1798005600000 | M38 Google Workspace | F7 (hoje 0080) |
-| 40 | 0122 | 1798005700000 | edge_announce (enrolamento zero-touch) | vídeo de segurança, #251 (hoje 0089) |
-| 41 | 0123 | 1798005800000 | M75 núcleo analytics_* | M75 (hoje 0090) |
-| 42 | 0124 | 1798005900000 | M75 forecast e regras de alerta | M75 (hoje 0091) |
-| 43 | 0125 | 1798006000000 | M69 intranet del residente | intranet, #281 |
-| 44 | 0126 | 1798006100000 | próximo livre | — |
+| 1 | 0084 | 1798002200000 | P0 vínculo administradora↔copropiedad (FORCE RLS, trigger). **Na main (4a8581a).** | F1, #241 — feito |
+| 2 | 0085 | 1798002300000 | P0 follow-up: memberships, privilégios de coproperties e management_companies | F1, #277 |
+| 3 | 0086 | 1798002400000 | pilot lead intake (M61) | plataforma, #240 |
+| 4 | 0087 | 1798002500000 | relay do outbox: event_store_pending_tenant e funções | F4, #273 |
+| 5 | 0088 | 1798002600000 | unificação de platform_outbox_event | F4 |
+| 6 | 0089 | 1798002700000 | M43 portal de fornecedores | F5, #216 |
+| 7 | 0090 | 1798002800000 | M7 GRANT UPDATE(status) e EXCLUDE | F2 (primeiro da F2) |
+| 8 | 0091 | 1798002900000 | M52 núcleo equipe | F8, #228 |
+| 9 | 0092 | 1798003000000 | M16 documentos | F7, #224 |
+| 10 | 0093 | 1798003100000 | M8 cartera | F3, #195 |
+| 11 | 0094 | 1798003200000 | M10 asambleas | F4 |
+| 12 | 0095 | 1798003300000 | M44 calendario de obligaciones | F4 |
+| 13 | 0096 | 1798003400000 | M34-1 compliance | F4 |
+| 14 | 0097 | 1798003500000 | M9 pagos en línea | F3 |
+| 15 | 0098 | 1798003600000 | M13 fiscal y contabilidad | F3 |
+| 16 | 0099 | 1798003700000 | proxy_power apoderados | F4 (revisão do CTO) |
+| 17 | 0100 | 1798003800000 | M7 FK de unidade em reservation (converte reservation.unit_id de text para uuid com FK composta) | F2 |
+| 18 | 0101 | 1798003900000 | M11 work_task | F2, #218 |
+| 19 | 0102 | 1798004000000 | M3 visits | F2, #219 |
+| 20 | 0103 | 1798004100000 | M4 parcel | F2, #220 |
+| 21 | 0104 | 1798004200000 | M6 comunicações | F6, #242 |
+| 22 | 0105 | 1798004300000 | M18 mudanças e censo | F6, #243 |
+| 23 | 0106 | 1798004400000 | M19 IA e canais | F6, #244 |
+| 24 | 0107 | 1798004500000 | CHECKs de papéis em memberships e convites | F1 |
+| 25 | 0108 | 1798004600000 | M42 núcleo | F8, #348 |
+| 26 | 0109 | 1798004700000 | ONB-1 criação de tenant | plataforma, #276 |
+| 27 | 0110 | 1798004800000 | ONB-2 aceite DPA | plataforma |
+| 28 | 0111 | 1798004900000 | ONB-5 estados failed e cancelled | plataforma |
+| 29 | 0112 | 1798005000000 | vínculo e convite no nível da administradora | plataforma com F1 |
+| 30 | 0113 | 1798005100000 | M5 PQRS | F2, #231 |
+| 31 | 0114 | 1798005200000 | M72 trabajadores | F2, #247 |
+| 32 | 0115 | 1798005300000 | M33 SAC | F2, #233 |
+| 33 | 0116 | 1798005400000 | M25 convivencia | F2, #232 |
+| 34 | 0117 | 1798005500000 | M23 patrimonio | F7 |
+| 35 | 0118 | 1798005600000 | M26 seguros | F7 |
+| 36 | 0119 | 1798005700000 | M53 anti-fraude | F7 |
+| 37 | 0120 | 1798005800000 | M48 OCR facturas | F7 |
+| 38 | 0121 | 1798005900000 | M37 observabilidad | F7 |
+| 39 | 0122 | 1798006000000 | M38 Google Workspace | F7 |
+| 40 | 0123 | 1798006100000 | edge_announce (enrolamento zero-touch) | vídeo de segurança, #251 |
+| 41 | 0124 | 1798006200000 | M75 núcleo analytics_* | M75 |
+| 42 | 0125 | 1798006300000 | M75 forecast e regras de alerta | M75 |
+| — | 0126 | 1798006400000 | próximo livre (M69 intranet já está na main como 0083) | — |
 
-Prioridade: os itens 1 a 5 (P0 de RLS, lead de piloto e relay) vão primeiro. Fora isso, quem estiver verde primeiro entra, e quem ficar para trás renumera no turno. M17 (0053), 0081 e 0082 já estão na `main`; M17 usa `when` 1798001550000 entre 0052 e 0081 (só vale em bancos que ainda não aplicaram a 0081; bancos que aplicaram são cobertos pelo guard de runtime do item 6 das regras).
+Estado (2026-12-11, 03:20Z): a `main` tem 0083 (M69, `when` 1798002100000) e 0084 (#241, `when` 1798002200000). Os números da fila acima são os alvos a partir daí. Cada número real é confirmado no turno (máximo da `main` + 1, `when` = máximo + 100000), não antes.
 
-A fila é checada pelo job `migration-queue` do CI (`bun run --cwd apps/api db:check-queue`), no PR e no merge queue, contra a base. Ele falha se uma entrada nova do `_journal.json` não ocupar o próximo `idx` consecutivo, se o `when` não crescer acima da base, se o prefixo `NNNN` não bater com o `idx`, se o `.sql` correspondente faltar, ou se uma entrada já existente na base foi alterada ou removida. Se o job falhar, renumere no seu turno da fila, não antes.
+Prioridade: #277 (item 2) é o próximo turno. Depois dele, a ordem é a da tabela. Quem estiver verde primeiro entra, e quem ficar para trás renumera no turno. A F2 entra no item 7 (M7 GRANT) quando chegar a sua vez, depois de #277, #240, #273, a unificação do outbox e M43 (F5).
 
 ## Primitiva compartilhada: relay do outbox
 
