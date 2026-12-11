@@ -29,6 +29,7 @@ import {
   user,
 } from "../db/schema.ts";
 import { DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA } from "./dev-store.ts";
+import { NO_RLS_TENANT_TABLES } from "./no-rls-tables.ts";
 import {
   A,
   B,
