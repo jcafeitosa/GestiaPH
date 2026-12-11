@@ -7,6 +7,8 @@ set -uo pipefail
 for v in $(env | grep -o '^ROUTE_[A-Z_]*' ); do unset "$v"; done
 unset NVIDIA_API_KEY FAKE_LOG FAKE_OMP_FAIL FAKE_CODEX_FAIL FAKE_CODEX_USED FAKE_USAGE_JSON
 
+# Estado isolado: nada escrito no HOME real de quem roda.
+export HOME="$(mktemp -d "${TMPDIR:-/tmp}/route-home.XXXXXX")"
 here="$(cd "$(dirname "$0")" && pwd)"
 route="$here/route.sh"
 work="$(mktemp -d "${TMPDIR:-/tmp}/route-test.XXXXXX")"
@@ -406,6 +408,13 @@ for role in critical leader worker review; do
   done
 done
 ok "claude fora de todos os planos (Mac e nuvem, todos os papeis)"
+
+# ---------- 6b. Nuvem sem chave NVIDIA: nenhuma lane elegível, saída 75 ----------
+set +e
+env PATH="$work/cloud-bin" ROUTE_DRY_RUN=1 ROUTE_STATE_DIR="$(S)" "$route" worker - <<<"teste" >/dev/null 2>&1
+nk=$?
+set -e
+check "nuvem sem NVIDIA_API_KEY: saida 75 (NIM indisponivel)" "75" "$nk"
 
 # ---------- 7. Margem zero: 75 sem nenhuma tentativa ----------
 st5="$(S)"
