@@ -514,7 +514,7 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 
 1. **Reidentificação pela base compartilhada.** Mitigação: RN-20 a RN-24, D-KB-3, D-KB-4, T-7, T-16. Dono: CTO + Legal.
 2. **Bloqueio indevido de pagamento legítimo.** Mitigação: retenção só proposta; liberação humana; kill switch; D-2. Dono: CFO.
-3. **Dependência de gates abertos.** G-AGENT-OPS, G-TENANT, G-COMPLIANCE-AUDIT, G-FISC, G-PAY. Mitigação: não iniciar agente antes de G-AGENT-OPS e G-TENANT. Dono: CTO + CEO.
+3. **Dependência de gates por capacidade.** G-AGENT-OPS, G-AGENT-OS, G-COMPLIANCE-AUDIT, G-FISC e G-PAY seguem abertos; G-TENANT está cumprido apenas na etapa 1/E0.2, o que não comprova isolamento de M53 nem GO de produção. Mitigação: não iniciar agente antes de G-AGENT-OPS e G-AGENT-OS; habilitar trilhas de decisão, regras fiscais e de pagamento somente após os gates correspondentes. B' é requisito apenas para go-live em produção. Dono: CTO + CEO.
 4. **Caso público com dano reputacional.** Mitigação: RN-27, Q-6, D-KB-2. Dono: Legal + CPO.
 5. **Cruzamento com dado de pessoal (folha, presença).** Mitigação: sem biometria nem geolocalização (G-DPA-BIO-STAFF, G-DPA-GEO); RN-18. Dono: CHRO + Legal.
 
