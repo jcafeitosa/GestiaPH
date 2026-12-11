@@ -133,24 +133,24 @@ export function decideMoveWindow(input: {
   const { rules, window, now, activeOnDay } = input;
   const start = window.windowStart;
   const end = window.windowEnd;
-  if (start.getTime() <= now.getTime()) return { ok: false, error: "windowInPast" };
+  if (start.getTime() <= now.getTime()) return { ok: false, error: "window_in_past" };
 
   if (rules.leadTimeDays !== null && start.getTime() < now.getTime() + rules.leadTimeDays * DAY_MS) {
-    return { ok: false, error: "leadTime" };
+    return { ok: false, error: "lead_time" };
   }
 
-  if (rules.blackoutDates.includes(bogotaDay(start))) return { ok: false, error: "blackoutDate" };
+  if (rules.blackoutDates.includes(bogotaDay(start))) return { ok: false, error: "blackout_date" };
 
   if (rules.allowedStartMinute !== null && rules.allowedEndMinute !== null) {
     const from = bogotaMinuteOfDay(start);
     const until = bogotaMinuteOfDay(end);
     if (from < rules.allowedStartMinute || until > rules.allowedEndMinute) {
-      return { ok: false, error: "outsideAllowedHours" };
+      return { ok: false, error: "outside_allowed_hours" };
     }
   }
 
   if (rules.maxMovesPerDay !== null && activeOnDay >= rules.maxMovesPerDay) {
-    return { ok: false, error: "quotaExceeded" };
+    return { ok: false, error: "quota_exceeded" };
   }
   return { ok: true };
 }
@@ -170,37 +170,37 @@ export type MoveRequestInput = {
 
 /** Validates the body of POST /v1/move-requests. Returns a normalized value or a stable error code. */
 export function validateMoveRequestInput(body: unknown): ValidationResult<MoveRequestInput> {
-  if (typeof body !== "object" || body === null) return { ok: false, error: "invalidBody" };
+  if (typeof body !== "object" || body === null) return { ok: false, error: "invalid_body" };
   const raw = body as Record<string, unknown>;
 
-  if (!isUuid(raw.unitId)) return { ok: false, error: "invalidUnitId" };
+  if (!isUuid(raw.unitId)) return { ok: false, error: "invalid_unit_id" };
   const direction = raw.direction;
   if (typeof direction !== "string" || !(MOVE_DIRECTIONS as readonly string[]).includes(direction)) {
-    return { ok: false, error: "invalidDirection" };
+    return { ok: false, error: "invalid_direction" };
   }
 
   const windowStart = parseInstant(raw.windowStart);
   const windowEnd = parseInstant(raw.windowEnd);
-  if (!windowStart || !windowEnd) return { ok: false, error: "invalidWindow" };
-  if (windowEnd.getTime() <= windowStart.getTime()) return { ok: false, error: "invalidWindow" };
+  if (!windowStart || !windowEnd) return { ok: false, error: "invalid_window" };
+  if (windowEnd.getTime() <= windowStart.getTime()) return { ok: false, error: "invalid_window" };
   // The quota and blackout are per local day, so one window must stay within one day in America/Bogota.
-  if (bogotaDay(windowStart) !== bogotaDay(windowEnd)) return { ok: false, error: "windowCrossesDay" };
+  if (bogotaDay(windowStart) !== bogotaDay(windowEnd)) return { ok: false, error: "window_crosses_day" };
 
   const companyName = typeof raw.companyName === "string" ? raw.companyName.trim() : "";
   if (companyName.length === 0 || companyName.length > MAX_COMPANY_NAME_LENGTH) {
-    return { ok: false, error: "invalidCompany" };
+    return { ok: false, error: "invalid_company" };
   }
 
   let plate: string | null = null;
   if (raw.vehiclePlate !== undefined && raw.vehiclePlate !== null && raw.vehiclePlate !== "") {
-    if (typeof raw.vehiclePlate !== "string") return { ok: false, error: "invalidPlate" };
+    if (typeof raw.vehiclePlate !== "string") return { ok: false, error: "invalid_plate" };
     plate = normalizePlate(raw.vehiclePlate);
-    if (plate === null) return { ok: false, error: "invalidPlate" };
+    if (plate === null) return { ok: false, error: "invalid_plate" };
   }
 
   const clientEventId = typeof raw.clientEventId === "string" ? raw.clientEventId.trim() : "";
   if (clientEventId.length === 0 || clientEventId.length > MAX_CLIENT_EVENT_ID_LENGTH) {
-    return { ok: false, error: "invalidClientEventId" };
+    return { ok: false, error: "invalid_client_event_id" };
   }
 
   return {
@@ -238,9 +238,9 @@ export function hashGateToken(token: string): string {
 }
 
 export function validateDecisionReason(body: unknown): ValidationResult<string> {
-  if (typeof body !== "object" || body === null) return { ok: false, error: "invalidBody" };
+  if (typeof body !== "object" || body === null) return { ok: false, error: "invalid_body" };
   const reason = typeof (body as Record<string, unknown>).reason === "string" ? ((body as Record<string, unknown>).reason as string).trim() : "";
-  if (reason.length === 0 || reason.length > MAX_DECISION_REASON_LENGTH) return { ok: false, error: "reasonRequired" };
+  if (reason.length === 0 || reason.length > MAX_DECISION_REASON_LENGTH) return { ok: false, error: "reason_required" };
   return { ok: true, value: reason };
 }
 
@@ -255,20 +255,20 @@ export type MovePolicyInput = {
 };
 
 export function validateMovePolicyInput(body: unknown): ValidationResult<MovePolicyInput> {
-  if (typeof body !== "object" || body === null) return { ok: false, error: "invalidBody" };
+  if (typeof body !== "object" || body === null) return { ok: false, error: "invalid_body" };
   const raw = body as Record<string, unknown>;
 
   const maxMoves = nullableInteger(raw.maxMovesPerDay, 1, MAX_MOVES_PER_DAY);
-  if (!maxMoves.ok) return { ok: false, error: "invalidMaxMovesPerDay" };
+  if (!maxMoves.ok) return { ok: false, error: "invalid_max_moves_per_day" };
 
   const leadTime = nullableInteger(raw.leadTimeDays, 0, MAX_LEAD_TIME_DAYS);
-  if (!leadTime.ok) return { ok: false, error: "invalidLeadTimeDays" };
+  if (!leadTime.ok) return { ok: false, error: "invalid_lead_time_days" };
 
   const hours = parseHours(raw.allowedStart, raw.allowedEnd);
-  if (!hours.ok) return { ok: false, error: "invalidHours" };
+  if (!hours.ok) return { ok: false, error: "invalid_hours" };
 
   const blackout = parseBlackoutDates(raw.blackoutDates);
-  if (!blackout.ok) return { ok: false, error: "invalidBlackoutDates" };
+  if (!blackout.ok) return { ok: false, error: "invalid_blackout_dates" };
 
   return {
     ok: true,

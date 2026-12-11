@@ -96,16 +96,16 @@ describe("validateMoveRequestInput", () => {
   });
   test("refuses each malformed field with a stable code", () => {
     const cases: Array<[unknown, string]> = [
-      ["{", "invalidBody"],
-      [body({ unitId: "x" }), "invalidUnitId"],
-      [body({ direction: "both" }), "invalidDirection"],
-      [body({ windowStart: "2026-12-20T14:00:00" }), "invalidWindow"],
-      [body({ windowEnd: "2026-12-20T13:00:00Z" }), "invalidWindow"],
-      [body({ windowEnd: "2026-12-21T06:00:00Z" }), "windowCrossesDay"],
-      [body({ companyName: "   " }), "invalidCompany"],
-      [body({ vehiclePlate: "AB" }), "invalidPlate"],
-      [body({ vehiclePlate: 12345 }), "invalidPlate"],
-      [body({ clientEventId: "" }), "invalidClientEventId"],
+      ["{", "invalid_body"],
+      [body({ unitId: "x" }), "invalid_unit_id"],
+      [body({ direction: "both" }), "invalid_direction"],
+      [body({ windowStart: "2026-12-20T14:00:00" }), "invalid_window"],
+      [body({ windowEnd: "2026-12-20T13:00:00Z" }), "invalid_window"],
+      [body({ windowEnd: "2026-12-21T06:00:00Z" }), "window_crosses_day"],
+      [body({ companyName: "   " }), "invalid_company"],
+      [body({ vehiclePlate: "AB" }), "invalid_plate"],
+      [body({ vehiclePlate: 12345 }), "invalid_plate"],
+      [body({ clientEventId: "" }), "invalid_client_event_id"],
     ];
     for (const [input, code] of cases) {
       expect(validateMoveRequestInput(input)).toEqual({ ok: false, error: code });
@@ -125,34 +125,34 @@ describe("decideMoveWindow (RN-1, RN-2, RN-3 and allowed hours)", () => {
     expect(decideMoveWindow({ rules: OPEN_RULES, window: window(`${day}T14:00:00Z`, `${day}T18:00:00Z`), now: NOW, activeOnDay: 99 })).toEqual({ ok: true });
   });
   test("a window that already started is refused", () => {
-    expect(decideMoveWindow({ rules: OPEN_RULES, window: window("2026-12-10T14:00:00Z", "2026-12-10T18:00:00Z"), now: NOW, activeOnDay: 0 })).toEqual({ ok: false, error: "windowInPast" });
+    expect(decideMoveWindow({ rules: OPEN_RULES, window: window("2026-12-10T14:00:00Z", "2026-12-10T18:00:00Z"), now: NOW, activeOnDay: 0 })).toEqual({ ok: false, error: "window_in_past" });
   });
   test("quota: active count at the limit refuses, one below accepts", () => {
     const rules = { ...OPEN_RULES, maxMovesPerDay: 2 };
     const w = window(`${day}T14:00:00Z`, `${day}T18:00:00Z`);
     expect(decideMoveWindow({ rules, window: w, now: NOW, activeOnDay: 1 })).toEqual({ ok: true });
-    expect(decideMoveWindow({ rules, window: w, now: NOW, activeOnDay: 2 })).toEqual({ ok: false, error: "quotaExceeded" });
+    expect(decideMoveWindow({ rules, window: w, now: NOW, activeOnDay: 2 })).toEqual({ ok: false, error: "quota_exceeded" });
   });
   test("lead time: window closer than the minimum days is refused", () => {
     const rules = { ...OPEN_RULES, leadTimeDays: 15 };
-    expect(decideMoveWindow({ rules, window: window(`${day}T14:00:00Z`, `${day}T18:00:00Z`), now: NOW, activeOnDay: 0 })).toEqual({ ok: false, error: "leadTime" });
+    expect(decideMoveWindow({ rules, window: window(`${day}T14:00:00Z`, `${day}T18:00:00Z`), now: NOW, activeOnDay: 0 })).toEqual({ ok: false, error: "lead_time" });
     expect(decideMoveWindow({ rules, window: window("2026-12-30T14:00:00Z", "2026-12-30T18:00:00Z"), now: NOW, activeOnDay: 0 })).toEqual({ ok: true });
   });
   test("blackout (RN-2) uses the Bogota day of the start", () => {
     const rules = { ...OPEN_RULES, blackoutDates: [day] };
-    expect(decideMoveWindow({ rules, window: window(`${day}T14:00:00Z`, `${day}T18:00:00Z`), now: NOW, activeOnDay: 0 })).toEqual({ ok: false, error: "blackoutDate" });
+    expect(decideMoveWindow({ rules, window: window(`${day}T14:00:00Z`, `${day}T18:00:00Z`), now: NOW, activeOnDay: 0 })).toEqual({ ok: false, error: "blackout_date" });
     expect(decideMoveWindow({ rules, window: window("2026-12-21T14:00:00Z", "2026-12-21T18:00:00Z"), now: NOW, activeOnDay: 0 })).toEqual({ ok: true });
   });
   test("allowed hours: window outside [start, end] in Bogota time is refused", () => {
     const rules = { ...OPEN_RULES, allowedStartMinute: 8 * 60, allowedEndMinute: 17 * 60 };
     expect(decideMoveWindow({ rules, window: window(`${day}T13:00:00Z`, `${day}T16:00:00Z`), now: NOW, activeOnDay: 0 })).toEqual({ ok: true });
-    expect(decideMoveWindow({ rules, window: window(`${day}T12:00:00Z`, `${day}T16:00:00Z`), now: NOW, activeOnDay: 0 })).toEqual({ ok: false, error: "outsideAllowedHours" });
-    expect(decideMoveWindow({ rules, window: window(`${day}T13:00:00Z`, `${day}T23:00:00Z`), now: NOW, activeOnDay: 0 })).toEqual({ ok: false, error: "outsideAllowedHours" });
+    expect(decideMoveWindow({ rules, window: window(`${day}T12:00:00Z`, `${day}T16:00:00Z`), now: NOW, activeOnDay: 0 })).toEqual({ ok: false, error: "outside_allowed_hours" });
+    expect(decideMoveWindow({ rules, window: window(`${day}T13:00:00Z`, `${day}T23:00:00Z`), now: NOW, activeOnDay: 0 })).toEqual({ ok: false, error: "outside_allowed_hours" });
   });
   test("checks run in order: lead time before blackout before hours before quota", () => {
     const rules: MoveRules = { maxMovesPerDay: 1, allowedStartMinute: 0, allowedEndMinute: 60, blackoutDates: [day], leadTimeDays: 30 };
-    expect(decideMoveWindow({ rules, window: window(`${day}T14:00:00Z`, `${day}T18:00:00Z`), now: NOW, activeOnDay: 5 })).toEqual({ ok: false, error: "leadTime" });
-    expect(decideMoveWindow({ rules: { ...rules, leadTimeDays: null }, window: window(`${day}T14:00:00Z`, `${day}T18:00:00Z`), now: NOW, activeOnDay: 5 })).toEqual({ ok: false, error: "blackoutDate" });
+    expect(decideMoveWindow({ rules, window: window(`${day}T14:00:00Z`, `${day}T18:00:00Z`), now: NOW, activeOnDay: 5 })).toEqual({ ok: false, error: "lead_time" });
+    expect(decideMoveWindow({ rules: { ...rules, leadTimeDays: null }, window: window(`${day}T14:00:00Z`, `${day}T18:00:00Z`), now: NOW, activeOnDay: 5 })).toEqual({ ok: false, error: "blackout_date" });
   });
 });
 
@@ -178,16 +178,16 @@ describe("validateMovePolicyInput (full replacement, NULL means off)", () => {
   });
   test("refuses bad values with stable codes", () => {
     const cases: Array<[unknown, string]> = [
-      [{ maxMovesPerDay: 0 }, "invalidMaxMovesPerDay"],
-      [{ maxMovesPerDay: 1.5 }, "invalidMaxMovesPerDay"],
-      [{ leadTimeDays: -1 }, "invalidLeadTimeDays"],
-      [{ allowedStart: "08:00" }, "invalidHours"],
-      [{ allowedStart: "17:00", allowedEnd: "08:00" }, "invalidHours"],
-      [{ allowedStart: "25:00", allowedEnd: "26:00" }, "invalidHours"],
-      [{ blackoutDates: ["2026-02-30"] }, "invalidBlackoutDates"],
-      [{ blackoutDates: ["2026-12-24", "2026-12-24"] }, "invalidBlackoutDates"],
-      [{ blackoutDates: "2026-12-24" }, "invalidBlackoutDates"],
-      [null, "invalidBody"],
+      [{ maxMovesPerDay: 0 }, "invalid_max_moves_per_day"],
+      [{ maxMovesPerDay: 1.5 }, "invalid_max_moves_per_day"],
+      [{ leadTimeDays: -1 }, "invalid_lead_time_days"],
+      [{ allowedStart: "08:00" }, "invalid_hours"],
+      [{ allowedStart: "17:00", allowedEnd: "08:00" }, "invalid_hours"],
+      [{ allowedStart: "25:00", allowedEnd: "26:00" }, "invalid_hours"],
+      [{ blackoutDates: ["2026-02-30"] }, "invalid_blackout_dates"],
+      [{ blackoutDates: ["2026-12-24", "2026-12-24"] }, "invalid_blackout_dates"],
+      [{ blackoutDates: "2026-12-24" }, "invalid_blackout_dates"],
+      [null, "invalid_body"],
     ];
     for (const [input, code] of cases) expect(validateMovePolicyInput(input)).toEqual({ ok: false, error: code });
   });
@@ -217,7 +217,7 @@ describe("plate, token and small validators", () => {
   });
   test("reject reason is required and trimmed", () => {
     expect(validateDecisionReason({ reason: "  falta póliza  " })).toEqual({ ok: true, value: "falta póliza" });
-    expect(validateDecisionReason({ reason: " " })).toEqual({ ok: false, error: "reasonRequired" });
+    expect(validateDecisionReason({ reason: " " })).toEqual({ ok: false, error: "reason_required" });
   });
   test("unitRequestable needs the membership role and the matching context role", () => {
     expect(unitRequestable("copropietario", ["copropietario"])).toBe(true);

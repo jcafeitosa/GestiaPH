@@ -107,7 +107,7 @@ describe.skipIf(!enabled)("M18 move core (Postgres)", () => {
 
     expect(await listMoveRequests(adminB, true)).toEqual([]);
     expect(await getMovePolicy(adminB)).toMatchObject({ max_moves_per_day: null });
-    expect(await transitionMoveRequest(adminB, id, "approved", {}, now)).toEqual({ ok: false, error: "moveNotFound" });
+    expect(await transitionMoveRequest(adminB, id, "approved", {}, now)).toEqual({ ok: false, error: "move_not_found" });
     await expect(
       withTenantContext(adminB, (tx) =>
         tx.insert(moveRequest).values({
@@ -123,7 +123,7 @@ describe.skipIf(!enabled)("M18 move core (Postgres)", () => {
       ),
     ).rejects.toThrow();
     // A user of B cannot create a request for a unit of A: the unit is not theirs and the composite FK blocks it.
-    expect(await createMoveRequest(ownerB.ctx, request({ unitId: res1.unitId }), null, now)).toEqual({ ok: false, error: "unitNotHeld" });
+    expect(await createMoveRequest(ownerB.ctx, request({ unitId: res1.unitId }), null, now)).toEqual({ ok: false, error: "unit_not_held" });
     // B may write its own policy; A's policy stays untouched.
     expect(await putMovePolicy(adminB, { maxMovesPerDay: 1, allowedStartMinute: null, allowedEndMinute: null, blackoutDates: [], leadTimeDays: null }, now)).toMatchObject({ max_moves_per_day: 1 });
     expect(await getMovePolicy(admin)).toMatchObject({ max_moves_per_day: null });
@@ -142,7 +142,7 @@ describe.skipIf(!enabled)("M18 move core (Postgres)", () => {
   });
 
   test("a requester with one unit cannot request for a unit they do not hold (unitNotHeld)", async () => {
-    expect(await createMoveRequest(res1.ctx, request({ unitId: res2.unitId }), null, now)).toEqual({ ok: false, error: "unitNotHeld" });
+    expect(await createMoveRequest(res1.ctx, request({ unitId: res2.unitId }), null, now)).toEqual({ ok: false, error: "unit_not_held" });
   });
 
   test("daily quota under concurrency: two simultaneous requests for one place, exactly one passes", async () => {
@@ -154,7 +154,7 @@ describe.skipIf(!enabled)("M18 move core (Postgres)", () => {
         createMoveRequest(res2.ctx, request({ unitId: res2.unitId, windowStart: `${day}T15:00:00Z`, windowEnd: `${day}T19:00:00Z` }), null, now),
       ]);
       expect(results.filter((r) => r.ok)).toHaveLength(1);
-      expect(results.filter((r) => !r.ok)).toEqual([{ ok: false, error: "quotaExceeded" }]);
+      expect(results.filter((r) => !r.ok)).toEqual([{ ok: false, error: "quota_exceeded" }]);
       const rows = await withTenantContext(admin, (tx) =>
         tx.select({ id: moveRequest.id }).from(moveRequest).where(and(eq(moveRequest.copropertyId, coA), sql`${moveRequest.windowStart} >= '2027-02-03T05:00:00Z'`, sql`${moveRequest.windowStart} < '2027-02-04T05:00:00Z'`)),
       );
@@ -174,7 +174,7 @@ describe.skipIf(!enabled)("M18 move core (Postgres)", () => {
     expect(again.value.record.id).toBe(first.value.record.id);
     expect(first.value.replayed).toBe(false);
     const changed = request({ unitId: res2.unitId, windowStart: "2027-01-20T15:00:00Z", windowEnd: "2027-01-20T18:00:00Z", clientEventId: `idem-${tag}` });
-    expect(await createMoveRequest(res2.ctx, changed, null, now)).toEqual({ ok: false, error: "clientEventConflict" });
+    expect(await createMoveRequest(res2.ctx, changed, null, now)).toEqual({ ok: false, error: "client_event_conflict" });
     const rows = await withTenantContext(admin, (tx) => tx.select().from(moveRequest).where(and(eq(moveRequest.copropertyId, coA), eq(moveRequest.clientEventId, `idem-${tag}`))));
     expect(rows).toHaveLength(1);
   });
@@ -213,10 +213,10 @@ describe.skipIf(!enabled)("M18 move core (Postgres)", () => {
     const created = await createMoveRequest(res1.ctx, request({ windowStart: "2027-01-28T14:00:00Z", windowEnd: "2027-01-28T18:00:00Z" }), null, now);
     if (!created.ok) throw new Error(created.error);
     const id = created.value.record.id;
-    expect(await transitionMoveRequest(res2.ctx, id, "cancelled", { cancelledByRequester: false }, now)).toEqual({ ok: false, error: "forbiddenRole" });
+    expect(await transitionMoveRequest(res2.ctx, id, "cancelled", { cancelledByRequester: false }, now)).toEqual({ ok: false, error: "forbidden_role" });
     const cancelled = await transitionMoveRequest(res1.ctx, id, "cancelled", { cancelledByRequester: true }, now);
     expect(cancelled.ok && cancelled.value.record.status).toBe("cancelled");
-    expect(await transitionMoveRequest(admin, id, "approved", {}, now)).toEqual({ ok: false, error: "invalidTransition" });
+    expect(await transitionMoveRequest(admin, id, "approved", {}, now)).toEqual({ ok: false, error: "invalid_transition" });
   });
 
   test("rejection stores the reason and emits the rejected event; council reads the policy", async () => {

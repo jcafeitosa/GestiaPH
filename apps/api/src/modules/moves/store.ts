@@ -207,16 +207,16 @@ export function createMoveRequest(
       .from(moveRequest)
       .where(and(eq(moveRequest.copropertyId, ctx.copropertyId), eq(moveRequest.clientEventId, input.clientEventId)));
     if (previous) {
-      if (!sameRequest(previous, input, plateHash)) return { ok: false, error: "clientEventConflict" } as const;
+      if (!sameRequest(previous, input, plateHash)) return { ok: false, error: "client_event_conflict" } as const;
       return { ok: true, value: { record: toRequestRecord(previous), replayed: true } } as const;
     }
 
     const held = await heldUnits(tx, ctx);
     const forUnit = held.filter((h) => h.unitId === input.unitId);
-    if (held.length === 0) return { ok: false, error: "noUnitHeld" } as const;
-    if (forUnit.length === 0) return { ok: false, error: "unitNotHeld" } as const;
+    if (held.length === 0) return { ok: false, error: "no_unit_held" } as const;
+    if (forUnit.length === 0) return { ok: false, error: "unit_not_held" } as const;
     const eligible = forUnit.some((h) => unitRequestable(h.role, ctx.roles as readonly RoleId[]));
-    if (!eligible) return { ok: false, error: "forbiddenRole" } as const;
+    if (!eligible) return { ok: false, error: "forbidden_role" } as const;
 
     const day = bogotaDayBounds(bogotaDay(input.windowStart));
     const [quota] = await tx
@@ -316,11 +316,11 @@ export function transitionMoveRequest(
 ): Promise<StoreResult<DecisionResult>> {
   return withTenantContext(ctx, async (tx) => {
     const row = await loadRequest(tx, ctx.copropertyId, id, true);
-    if (!row) return { ok: false, error: "moveNotFound" } as const;
+    if (!row) return { ok: false, error: "move_not_found" } as const;
     if (to === "cancelled" && opts.cancelledByRequester !== true && row.requestedBy !== ctx.userId) {
-      return { ok: false, error: "forbiddenRole" } as const;
+      return { ok: false, error: "forbidden_role" } as const;
     }
-    if (!canTransitionMove(row.status as MoveStatus, to)) return { ok: false, error: "invalidTransition" } as const;
+    if (!canTransitionMove(row.status as MoveStatus, to)) return { ok: false, error: "invalid_transition" } as const;
 
     let gateToken: string | null = null;
     const patch: Partial<typeof moveRequest.$inferInsert> = { status: to, decidedBy: ctx.userId, decidedAt: now };
@@ -336,7 +336,7 @@ export function transitionMoveRequest(
       .set(patch)
       .where(and(eq(moveRequest.copropertyId, ctx.copropertyId), eq(moveRequest.id, id)))
       .returning();
-    if (!updated) return { ok: false, error: "moveNotFound" } as const;
+    if (!updated) return { ok: false, error: "move_not_found" } as const;
 
     if (to === "approved" || to === "rejected") {
       const streamId = `move_request:${id}`;

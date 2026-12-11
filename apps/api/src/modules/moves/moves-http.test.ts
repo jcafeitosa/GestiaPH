@@ -99,17 +99,17 @@ describe("M18 HTTP: roles outside the spec §3 allow-list get 403 forbidden_role
     ] as const) {
       const res = await call(method, path, method === "POST" && path.endsWith("cancel") ? DEV_USER_ZETA : DEV_USER_ALPHA);
       expect(res.status).toBe(400);
-      expect(await res.json()).toMatchObject({ error: "invalidId" });
+      expect(await res.json()).toMatchObject({ error: "invalid_id" });
     }
   });
 
   test("create validation answers 400 with stable codes, before the database", async () => {
     const cases: Array<[unknown, string]> = [
-      ["{oops", "invalidBody"],
-      [{ unitId: "x", direction: "in", windowStart: "2027-01-12T14:00:00Z", windowEnd: "2027-01-12T18:00:00Z", companyName: "A", clientEventId: "c" }, "invalidUnitId"],
-      [{ unitId: FAKE_ID, direction: "both", windowStart: "2027-01-12T14:00:00Z", windowEnd: "2027-01-12T18:00:00Z", companyName: "A", clientEventId: "c" }, "invalidDirection"],
-      [{ unitId: FAKE_ID, direction: "in", windowStart: "2027-01-12T14:00:00", windowEnd: "2027-01-12T18:00:00Z", companyName: "A", clientEventId: "c" }, "invalidWindow"],
-      [{ unitId: FAKE_ID, direction: "in", windowStart: "2027-01-12T14:00:00Z", windowEnd: "2027-01-12T18:00:00Z", companyName: "A", clientEventId: "c", vehiclePlate: "1" }, "invalidPlate"],
+      ["{oops", "invalid_body"],
+      [{ unitId: "x", direction: "in", windowStart: "2027-01-12T14:00:00Z", windowEnd: "2027-01-12T18:00:00Z", companyName: "A", clientEventId: "c" }, "invalid_unit_id"],
+      [{ unitId: FAKE_ID, direction: "both", windowStart: "2027-01-12T14:00:00Z", windowEnd: "2027-01-12T18:00:00Z", companyName: "A", clientEventId: "c" }, "invalid_direction"],
+      [{ unitId: FAKE_ID, direction: "in", windowStart: "2027-01-12T14:00:00", windowEnd: "2027-01-12T18:00:00Z", companyName: "A", clientEventId: "c" }, "invalid_window"],
+      [{ unitId: FAKE_ID, direction: "in", windowStart: "2027-01-12T14:00:00Z", windowEnd: "2027-01-12T18:00:00Z", companyName: "A", clientEventId: "c", vehiclePlate: "1" }, "invalid_plate"],
     ];
     for (const [body, code] of cases) {
       const res = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body);
@@ -132,7 +132,7 @@ describe("M18 HTTP: roles outside the spec §3 allow-list get 403 forbidden_role
         clientEventId: "no-key",
       });
       expect(res.status).toBe(503);
-      expect(await res.json()).toMatchObject({ error: "plateHashUnavailable" });
+      expect(await res.json()).toMatchObject({ error: "plate_hash_unavailable" });
     } finally {
       if (previous !== undefined) process.env.MOVE_PLATE_HMAC_KEY = previous;
     }
@@ -229,12 +229,12 @@ describe.skipIf(!DB_TESTS)("M18 HTTP with Postgres", () => {
     await setPolicy({ blackoutDates: ["2027-01-16"] });
     const blackout = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window("2027-01-16") }));
     expect(blackout.status).toBe(409);
-    expect(await blackout.json()).toMatchObject({ error: "blackoutDate" });
+    expect(await blackout.json()).toMatchObject({ error: "blackout_date" });
 
     await setPolicy({ leadTimeDays: 365 });
     const lead = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window("2027-01-17") }));
     expect(lead.status).toBe(422);
-    expect(await lead.json()).toMatchObject({ error: "leadTime" });
+    expect(await lead.json()).toMatchObject({ error: "lead_time" });
     await setPolicy({});
   });
 
@@ -251,14 +251,14 @@ describe.skipIf(!DB_TESTS)("M18 HTTP with Postgres", () => {
 
     const twice = await call("POST", `/v1/move-requests/${move_request.id}/approve`, DEV_USER_ALPHA);
     expect(twice.status).toBe(409);
-    expect(await twice.json()).toMatchObject({ error: "invalidTransition" });
+    expect(await twice.json()).toMatchObject({ error: "invalid_transition" });
 
     const other = await call("POST", "/v1/move-requests", DEV_USER_ZETA, body({ ...window("2027-01-19") }));
     const otherId = ((await other.json()) as { move_request: { id: string } }).move_request.id;
     createdRequests.push(otherId);
     const noReason = await call("POST", `/v1/move-requests/${otherId}/reject`, DEV_USER_ALPHA, {});
     expect(noReason.status).toBe(400);
-    expect(await noReason.json()).toMatchObject({ error: "reasonRequired" });
+    expect(await noReason.json()).toMatchObject({ error: "reason_required" });
     const rejected = await call("POST", `/v1/move-requests/${otherId}/reject`, DEV_USER_ALPHA, { reason: "Documentos incompletos" });
     expect(rejected.status).toBe(200);
     expect(await rejected.json()).toMatchObject({ move_request: { status: "rejected", decision_reason: "Documentos incompletos" } });
@@ -281,7 +281,7 @@ describe.skipIf(!DB_TESTS)("M18 HTTP with Postgres", () => {
     expect(await put.json()).toMatchObject({ policy: { max_moves_per_day: 2, allowed_start: "08:00", allowed_end: "17:00", lead_time_days: 1 } });
     const badHours = await call("PUT", "/v1/move-policy", DEV_USER_ALPHA, { allowedStart: "18:00", allowedEnd: "08:00" });
     expect(badHours.status).toBe(400);
-    expect(await badHours.json()).toMatchObject({ error: "invalidHours" });
+    expect(await badHours.json()).toMatchObject({ error: "invalid_hours" });
     await setPolicy({});
   });
 
