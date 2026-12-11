@@ -182,6 +182,10 @@ export const env = {
   get MOVE_PLATE_HMAC_KEY(): string | undefined {
     return optional("MOVE_PLATE_HMAC_KEY");
   },
+  /** Bearer token for GET /metrics. Unset means the endpoint answers 404 (no metrics exposed). */
+  get METRICS_TOKEN(): string | undefined {
+    return optional("METRICS_TOKEN");
+  },
   get SEED_DEV_PASSWORD(): string | undefined {
     return process.env.SEED_DEV_PASSWORD;
   },

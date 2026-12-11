@@ -1,4 +1,5 @@
-import { Building2, Percent, Upload, Users } from "lucide-react";
+import { Building2, Network, Percent, Upload, Users } from "lucide-react";
+import { directorioConfiguracionEs } from "@/locales/es-CO/directorio-configuracion.ts";
 import { directorioUnidadesEs } from "@/locales/es-CO/directorio-unidades.ts";
 import type { FeatureRoute, Role } from "../types.ts";
 
@@ -35,6 +36,12 @@ export const routes: FeatureRoute[] = [
     load: () => import("./pages/PersonasPage.tsx").then((m) => ({ default: m.PersonasPage })),
     access: "app",
     nav: { group: "directorio", label: t.personas, icon: Users, roles: DIRECTORIO_READ, order: 2 },
+  },
+  {
+    path: "/directorio/configuracion",
+    load: () => import("./pages/ConfiguracionPage.tsx").then((m) => ({ default: m.ConfiguracionPage })),
+    access: "app",
+    nav: { group: "directorio", label: directorioConfiguracionEs.section, icon: Network, roles: DIRECTORIO_ADMIN, order: 4 },
   },
   {
     path: "/directorio/importar",

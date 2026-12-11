@@ -1,6 +1,6 @@
 // Per-request tenant transaction against a real Postgres (TEST_DATABASE_URL, migrations applied).
 // Skipped without TEST_DATABASE_URL.
-import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "./owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive, ownerTx } from "./owner-write.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { eq, sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
@@ -93,6 +93,8 @@ describe.skipIf(!enabled)("per-request tenant transaction (Postgres)", () => {
       { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
       { id: coW, managementCompanyId: mcId, displayName: "W", countryCode: "CO" },
     ]);
+    // A membership may name the company only under an ACTIVE link (migration 0085, which binds the owner too).
+    for (const co of [coA, coB, coW]) await ownerLinkActive(co, mcId);
     for (const row of [
       { userId: userA, copropertyId: coA, managementCompanyId: mcId, roles: ["copropietario"] },
       { userId: userA, copropertyId: coW, managementCompanyId: mcId, roles: ["copropietario"] },

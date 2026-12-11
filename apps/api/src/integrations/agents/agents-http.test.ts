@@ -60,10 +60,10 @@ describe.skipIf(!enabled)("agents HTTP surface (dev auth, Postgres)", () => {
     for (const path of [MCP, ALIAS_MCP]) {
       const badJson = await send(path, { method: "POST", headers: { "content-type": "application/json" }, body: "{nope" });
       expect(badJson.status).toBe(400);
-      expect(await badJson.json()).toEqual({ error: "invalid_json" });
+      expect(await badJson.json()).toMatchObject({ error: "invalid_json", message: expect.any(String) });
       const noMethod = await rpc(path, { jsonrpc: "2.0", id: 3, method: 7 });
       expect(noMethod.status).toBe(400);
-      expect(await noMethod.json()).toEqual({ error: "invalid_jsonrpc" });
+      expect(await noMethod.json()).toMatchObject({ error: "invalid_jsonrpc", message: expect.any(String) });
     }
   });
 
@@ -151,7 +151,7 @@ describe.skipIf(!enabled)("agents HTTP surface (dev auth, Postgres)", () => {
     for (const path of [TOOL("gestiaph_no_existe"), ALIAS_TOOL("gestiaph_no_existe")]) {
       const res = await send(path, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
       expect(res.status, path).toBe(404);
-      expect(await res.json()).toMatchObject({ code: "unknown_tool" });
+      expect(await res.json()).toMatchObject({ error: "unknown_tool" });
     }
   });
 
@@ -177,11 +177,11 @@ describe.skipIf(!enabled)("agents HTTP surface (dev auth, Postgres)", () => {
 
     const notImpl = await send(TOOL("gestiaph_portfolio_summary"), { method: "POST", body: "{}", headers: as(DEV_USER_BETA, DEV_COPROPERTY_B) });
     expect(notImpl.status).toBe(501);
-    expect(await notImpl.json()).toMatchObject({ code: "not_implemented" });
+    expect(await notImpl.json()).toMatchObject({ error: "not_implemented" });
 
     const invalid = await send(TOOL("gestiaph_open_portal_pin"), { method: "POST", body: JSON.stringify({ module: "x" }), headers: as(DEV_USER_BETA, DEV_COPROPERTY_B) });
     expect(invalid.status).toBe(422);
-    expect(await invalid.json()).toMatchObject({ code: "invalid_module" });
+    expect(await invalid.json()).toMatchObject({ error: "invalid_module" });
 
     const malformed = await send(TOOL("gestiaph_open_portal_pin"), { method: "POST", body: "{nope", headers: as(DEV_USER_BETA, DEV_COPROPERTY_B) });
     expect(malformed.status).toBe(200);
@@ -303,6 +303,6 @@ describe.skipIf((process.env.TEST_DATABASE_URL ?? "") === "")("openbot alias too
       }),
     );
     expect(response.status).toBe(404);
-    expect(await response.json()).toMatchObject({ code: "unknown_tool" });
+    expect(await response.json()).toMatchObject({ error: "unknown_tool" });
   });
 });

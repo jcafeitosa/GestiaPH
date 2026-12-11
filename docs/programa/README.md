@@ -111,3 +111,4 @@ mandato: doc-only — sin apps/ ni código
 - [Estratégia de QA do programa](qa-estrategia-2026-12-10.md): pirâmide, gates de CI e critérios de merge para módulos (líder de QA).
 - [Resoluções jurídicas provisórias: retenção, direitos do titular e receita de bens comuns (2026-12-10)](resolucoes-juridicas-retencao-2026-12-10.md): M3, M4, M5, M16, M29, M34 e M50; pendentes de revisão jurídica.
 - [Resoluções jurídicas provisórias: traspaso, espaços, pessoal e antifraude (2026-12-10)](resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md): M31, M51, M52 e M53; pendentes de revisão jurídica.
+- [Resoluções provisórias destravadas (2026-12-11): Ley 1581, assembleia, comunicações, fiscal e contratos](resolucoes-juridicas-destravadas-2026-12-11.md): 101 linhas pendentes; o que ficou aberto e por quê no fim.

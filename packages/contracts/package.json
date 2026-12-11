@@ -22,7 +22,8 @@
     "./session": "./src/session.ts",
     "./agents": "./src/agents.ts",
     "./errors": "./src/errors.ts",
-    "./moves": "./src/moves.ts"
+    "./moves": "./src/moves.ts",
+    "./access": "./src/access.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

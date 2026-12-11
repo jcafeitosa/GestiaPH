@@ -131,13 +131,13 @@ export async function handleLiveKitWebhook(
   config: LiveKitConfig | null,
   persist: typeof persistWebhookEvent = persistWebhookEvent,
 ): Promise<Response> {
-  if (!config) return Response.json({ error: "livekitNotConfigured" }, { status: 503 });
+  if (!config) return Response.json({ error: "livekit_not_configured" }, { status: 503 });
   const body = await request.text();
   let verified: VerifiedWebhook | null;
   try {
     verified = await verifyWebhook(config, body, request.headers.get("authorization") ?? undefined);
   } catch {
-    return Response.json({ error: "invalidSignature" }, { status: 401 });
+    return Response.json({ error: "invalid_signature" }, { status: 401 });
   }
   if (!verified) return new Response(null, { status: 204 });
   try {
@@ -149,6 +149,6 @@ export async function handleLiveKitWebhook(
       event: verified.event,
       error: String(error),
     });
-    return Response.json({ error: "persistFailed" }, { status: 500 });
+    return Response.json({ error: "persist_failed" }, { status: 500 });
   }
 }

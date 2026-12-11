@@ -66,6 +66,7 @@ Conservamos los datos mientras dure la finalidad y el vínculo, y después por l
 |---|---|
 | Contacto comercial sin contrato | [24 meses] desde el último contacto, o hasta que el titular lo revoque |
 | Registros de acceso y autenticación | 12 meses |
+| Estadísticas de visitas del sitio (analítica sin cookies) | 14 meses |
 | Auditoría y trazas de seguridad | 5 años |
 | Soportes contables y financieros | 10 años |
 | Actas y registros de gobierno de la copropiedad | permanente (según la copropiedad) |
@@ -84,6 +85,8 @@ Compartimos datos con proveedores de infraestructura, correo, pagos y comunicaci
 ### 11. Cookies y analítica
 
 Usamos cookies estrictamente necesarias; las no esenciales solo con su consentimiento. Detalles en [ENLACE POLÍTICA DE COOKIES].
+
+Medimos las visitas al sitio con una herramienta de analítica alojada en nuestra propia infraestructura (Umami), sin cookies y sin compartir datos con terceros. Mide páginas vistas, sitio de referencia, navegador, sistema operativo, tipo de dispositivo y ubicación aproximada (país, región y ciudad). Para obtener la ubicación aproximada, la herramienta procesa la dirección IP del visitante y no la guarda como un campo de sus registros; además la usa, junto con otros datos técnicos y una clave que rota periódicamente, para generar un identificador anónimo de sesión. No medimos los formularios ni lo que usted escribe en ellos, y respetamos la señal «No rastrear» (Do Not Track) de su navegador. Conservamos las estadísticas de visitas por 14 meses y luego se eliminan.
 
 ### 12. Cambios
 
