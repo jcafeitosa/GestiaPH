@@ -83,7 +83,7 @@ fi
 
 # Secrets are created out of band with synthetic values (see docs/operacao/runbook-staging-local.md). Never in Git.
 missing=0
-for secret in gestiaph-db-secrets gestiaph-api-secrets; do
+for secret in gestiaph-db-secrets gestiaph-api-secrets gestiaph-migrate-secrets; do
   if ! kubectl -n "$NS" get secret "$secret" >/dev/null 2>&1; then
     echo "up.sh: missing secret $secret in $NS (create it as the runbook describes)" >&2
     missing=1
@@ -91,8 +91,8 @@ for secret in gestiaph-db-secrets gestiaph-api-secrets; do
 done
 [[ "$missing" -eq 0 ]] || exit 1
 
-# Preflight: the keys must exist, not only the Secrets. The API connects as gestiaph_api (DATABASE_URL_API, P0 G-TENANT),
-# and the db pod needs the login password to create it. Without these keys the API Deployment does not start.
+# Preflight: the keys must exist, not only the Secrets. The API connects as gestiaph_api (DATABASE_URL, P0 G-TENANT),
+# the migrate Job as gestiaph_owner (MIGRATE_DATABASE_URL), and the db pod needs the login password to create gestiaph_api.
 require_key() {
   local secret="$1" key="$2" value
   value="$(kubectl -n "$NS" get secret "$secret" -o "jsonpath={.data.${key}}" 2>/dev/null || true)"
@@ -105,7 +105,7 @@ require_key gestiaph-db-secrets POSTGRES_PASSWORD
 require_key gestiaph-db-secrets POSTGRES_OWNER_PASSWORD
 require_key gestiaph-db-secrets POSTGRES_API_PASSWORD
 require_key gestiaph-api-secrets DATABASE_URL
-require_key gestiaph-api-secrets DATABASE_URL_API
+require_key gestiaph-migrate-secrets MIGRATE_DATABASE_URL
 [[ "$missing" -eq 0 ]] || exit 1
 
 # Owner-role bootstrap files, same sources as compose.yaml (dev) so both environments create the same role.
