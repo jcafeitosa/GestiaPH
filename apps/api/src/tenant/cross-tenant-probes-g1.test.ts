@@ -98,6 +98,13 @@ export const PROBES: Probe[] = [
         createdAt: new Date(),
         updatedAt: new Date(),
       });
+      // memberships_active_link_insert (migration 0085) refuses a membership unless an ACTIVE coproperty_management
+      // link exists for its exact (coproperty, management company). Seed that link for the coproperty first.
+      const linkId = randomUUID();
+      await tx.execute(sql`
+        insert into coproperty_management (id, coproperty_id, management_company_id, status, started_at)
+        values (${linkId}::uuid, ${co}::uuid, ${DEV_MC}::uuid, 'ACTIVE', now())`);
+      setParent(scope, "link", co, linkId);
     },
     seedManagementCompany: () => DEV_MC,
     insert: async (tx, co, ctx) => {
@@ -116,9 +123,14 @@ export const PROBES: Probe[] = [
     cleanup: async (tx, co, scope) => {
       const userId = findParent(scope, "user", co);
       if (!userId) return;
-      // Membership first, then the user it references.
+      // Membership first, then the user it references, then the link the membership needed.
       await tx.execute(sql`delete from memberships where user_id = ${userId}`);
       await tx.execute(sql`delete from "user" where id = ${userId}`);
+      const linkId = findParent(scope, "link", co);
+      if (linkId) {
+        await tx.execute(sql`select set_config('app.management_company_id', ${DEV_MC}, true)`);
+        await tx.execute(sql`delete from coproperty_management where id = ${linkId}::uuid`);
+      }
     },
   },
   {
