@@ -24,6 +24,13 @@ scripts/ops/browser-egress-acceptance.sh
 
 O script tenta alcançar alvos privados (IPv4, IPv6, mapeados, metadata, nomes que apontam para `localhost`) e exige 403 em todos. Os CONNECTs recusados também precisam aparecer como `TCP_DENIED/403` no log do proxy. Por fim, testa um destino público (`PUBLIC_URL`, padrão `http://example.com/`) e exige 2xx ou 3xx. Use `PUBLIC_URL=` para pular esse último teste sem rede externa.
 
+## Logs
+
+- `access.log` e `cache.log` ficam no volume `browser-egress-logs` (`/var/log/squid`), não no stdout.
+- Rotação: quando `access.log` passa de 50 MB, o contêiner roda `squid -k rotate`, checado a cada 5 min. Ficam até 5 arquivos rotacionados.
+- `strip_query_terms on`: a query string (que pode ter token) não entra no log.
+- O acceptance confere que `/var/log/squid` pertence ao usuário `proxy`. Em aarch64, a falha de permissão foi o que derrubou o contêiner.
+
 ## Limites conhecidos
 
 - O Squid ignora as entradas IPv6 da ACL quando o runtime não tem IPv6. Por isso há também uma regra pela URL para IPv6 literal. Um nome cujo AAAA aponte para endereço IPv6 privado continua sendo um risco residual, até que o contêiner rode sem IPv6. Ponto para revisão do CISO.

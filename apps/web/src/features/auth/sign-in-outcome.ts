@@ -22,7 +22,10 @@ export function signInOutcome(
   return { kind: "signed-in" };
 }
 
-/** Backup codes are typed without spaces or dashes, in either case. */
+/**
+ * Backup codes are case-sensitive and contain a dash (Better Auth format, e.g. "p622L-wR5H4"), so the only
+ * normalisation is trimming the whitespace around what the user pasted.
+ */
 export function normalizeBackupCode(raw: string): string {
-  return raw.replace(/[\s-]/g, "").toUpperCase();
+  return raw.trim();
 }

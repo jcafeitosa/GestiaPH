@@ -47,6 +47,10 @@ describe("dashboardFor", () => {
     expect(dashboardFor(["residente", "admin_ph"], false)).toMatch(/^\/admin/);
   });
 
+  test("an accountant lands in consejo, not in documentos (CEO decision 2026-12-11, #612)", () => {
+    expect(dashboardFor(["accountant"], false)).toBe("/consejo");
+  });
+
   test("a platform operator lands on plataforma even with an admin role (CEO decision 2026-12-10)", () => {
     expect(dashboardFor(["admin_ph"], true)).toBe("/plataforma");
   });

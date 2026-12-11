@@ -26,6 +26,14 @@ fi
 
 failures=0
 
+# Volume ownership on the log path: the proxy user must own it on every arch (aarch64 check).
+owner="$(docker exec "$cid" stat -c '%U' /var/log/squid 2>/dev/null || true)"
+if [[ "$owner" == "proxy" ]]; then
+  echo "ok    log dir owned by proxy"
+else
+  echo "FAIL  log dir owner is '${owner:-unknown}', expected proxy" >&2; failures=$((failures + 1))
+fi
+
 # probe <expect: deny|allow> <label> <url-or-target> [curl args...]
 probe() {
   local expect="$1" label="$2" target="$3"
@@ -41,7 +49,7 @@ probe() {
     elif [[ "$target" == https://* && "$code" == "000" ]]; then
       # A refused CONNECT has no HTTP status for curl to report. Confirm it in the proxy log.
       local host_port="${target#https://}"; host_port="${host_port%%/*}"
-      if docker logs --tail 200 "$cid" 2>&1 | grep -F "TCP_DENIED/403" | grep -q -F "CONNECT $host_port "; then
+      if docker exec "$cid" tail -n 200 /var/log/squid/access.log 2>/dev/null | grep -F "TCP_DENIED/403" | grep -q -F "CONNECT $host_port "; then
         echo "ok    deny  $label (CONNECT refused, seen in proxy log)"
       else
         echo "FAIL  deny  $label (no refusal in proxy log)"; failures=$((failures + 1))

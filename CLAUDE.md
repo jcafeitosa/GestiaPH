@@ -15,3 +15,7 @@ Regras de trabalho para agentes Claude neste repositório. Detalhe em [AGENTS.md
 - Ele usa o `codex` CLI local e o login de quem roda a sessão. Não há chave no repositório.
 - Não ligar o gate de revisão no stop (`/codex:setup --enable-review-gate`) sem acompanhar a sessão. Ele pode esgotar a cota.
 - Não rodar `--help` no `codex-companion.mjs task`. O script trata `--help` como prompt e dispara uma tarefa real no Codex, que consome cota.
+
+Leia [AGENTS.md](AGENTS.md): é a fonte das regras do repositório (gates, idiomas, versões, seed de demonstração).
+
+Regra de seed: todo PR de módulo atualiza o seed do seu módulo em `apps/api/src/db/seed/modules/` e registra etapas novas em `seed/index.ts`. Dados de demonstração em español (Colombia), IDs estáveis, sem credenciais no código.

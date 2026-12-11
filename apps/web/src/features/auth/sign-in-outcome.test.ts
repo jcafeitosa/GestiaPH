@@ -25,7 +25,7 @@ describe("signInOutcome", () => {
 });
 
 describe("normalizeBackupCode", () => {
-  test("drops spaces and dashes and uppercases", () => {
-    expect(normalizeBackupCode(" ab12-cd34 ")).toBe("AB12CD34");
+  test("trims surrounding whitespace and keeps case and the dash", () => {
+    expect(normalizeBackupCode("  p622L-wR5H4 ")).toBe("p622L-wR5H4");
   });
 });
