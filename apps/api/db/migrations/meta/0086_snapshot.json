@@ -3600,7 +3600,7 @@
         },
         "unit_id": {
           "name": "unit_id",
-          "type": "uuid",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
