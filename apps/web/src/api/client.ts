@@ -6,15 +6,17 @@ import { devAuthHeaders } from "./dev-session.ts";
 export class ApiError extends Error {
   readonly status: number;
   readonly code?: string;
+  readonly requestId?: string;
   /** Full parsed JSON error body, when the server sent JSON. */
   readonly details?: unknown;
 
-  constructor(status: number, code?: string, details?: unknown) {
+  constructor(status: number, code?: string, details?: unknown, requestId?: string) {
     super(code ?? `HTTP ${status}`);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.details = details;
+    this.requestId = validRequestId(requestId);
   }
 }
 
@@ -72,7 +74,8 @@ async function request<T>(path: string, init: RequestInit & { headers?: Record<s
   if (!res.ok) {
     if (res.status === 401 && !options.skipUnauthorizedHandler) unauthorizedHandler?.();
     const body = await readErrorBody(res);
-    throw new ApiError(res.status, errorCodeOf(body), body);
+    const requestId = validRequestId(res.headers.get("x-request-id")) ?? requestIdOf(body);
+    throw new ApiError(res.status, errorCodeOf(body), body, requestId);
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
@@ -85,6 +88,16 @@ async function readErrorBody(res: Response): Promise<unknown> {
     // Non-JSON error bodies fall back to the status message.
     return undefined;
   }
+}
+
+function validRequestId(value: unknown): string | undefined {
+  return typeof value === "string" && /^[A-Za-z0-9-]{8,64}$/.test(value) ? value : undefined;
+}
+
+function requestIdOf(body: unknown): string | undefined {
+  return body && typeof body === "object" && "request_id" in body
+    ? validRequestId(body.request_id)
+    : undefined;
 }
 
 function errorCodeOf(body: unknown): string | undefined {
@@ -171,4 +184,10 @@ export function errorMessage(err: unknown): string {
   if (err.code && Object.hasOwn(codes, err.code)) return codes[err.code];
   if (Object.hasOwn(statuses, err.status)) return statuses[err.status];
   return esCO.common.genericError;
+}
+
+/** A reference code is shown when the error message is generic. */
+export function errorReference(error: unknown, message = errorMessage(error)): string | undefined {
+  if (error instanceof ApiError && message === esCO.common.genericError) return error.requestId;
+  return undefined;
 }

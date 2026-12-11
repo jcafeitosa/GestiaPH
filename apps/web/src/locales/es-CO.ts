@@ -1,10 +1,16 @@
+const genericError = "No pudimos completar la operación. Intenta de nuevo.";
+
 export const esCO = {
   brand: "GestiaPH",
   common: {
     loading: "Cargando…",
     loadError: "No pudimos cargar la información. Intenta de nuevo.",
     saveError: "No pudimos guardar. Intenta de nuevo.",
-    genericError: "No pudimos completar la operación. Intenta de nuevo.",
+    errorReference: "Código de referencia:",
+    copyErrorReference: "Copiar código",
+    errorReferenceCopied: "Código copiado.",
+    copyErrorReferenceFailed: "No pudimos copiar el código. Puedes seleccionarlo y copiarlo manualmente.",
+    genericError,
     dateUnavailable: "Fecha no disponible",
     retry: "Reintentar",
   },
@@ -300,7 +306,7 @@ export const esCO = {
       not_implemented: "Esta función aún no está disponible.",
       not_implemented_persistence: "Esta función aún no está disponible.",
       persist_failed: "No pudimos guardar. Intenta de nuevo.",
-      internal: "No pudimos completar la operación. Intenta de nuevo.",
+      internal: genericError,
     },
     /** Fallback when the response has no known `error` code. */
     status: {

@@ -1,7 +1,7 @@
 // Contrato en el borde: una respuesta 2xx que no coincide con el schema se registra y falla con estado de error, sin datos parciales.
 import { afterEach, describe, expect, test } from "bun:test";
 import { guestPasswordSchema } from "@gestiaph/contracts/directorio";
-import { apiGetParsed, InvalidResponseError, shouldRetryQuery } from "./client.ts";
+import { apiGet, apiGetParsed, ApiError, errorReference, InvalidResponseError, shouldRetryQuery } from "./client.ts";
 
 // Bun has no localStorage; the active-coproperty helper reads it on every request.
 const store = new Map<string, string>();
@@ -13,9 +13,9 @@ Object.defineProperty(globalThis, "localStorage", {
 const originalFetch = globalThis.fetch;
 const originalError = console.error;
 
-function mockJson(body: unknown, status = 200) {
+function mockJson(body: unknown, status = 200, headers?: Record<string, string>) {
   globalThis.fetch = (async () =>
-    new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } })) as typeof fetch;
+    new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } })) as typeof fetch;
 }
 
 afterEach(() => {
@@ -56,5 +56,42 @@ describe("apiGetParsed", () => {
     expect(JSON.stringify(logged)).not.toContain("secret-value");
     expect(JSON.stringify(logged)).not.toContain("admin");
     expect(shouldRetryQuery(0, error)).toBe(false);
+  });
+});
+
+describe("API error reference", () => {
+  test("prefers the response header and preserves the error body", async () => {
+    const details = { error: "internal", request_id: "body-request-id" };
+    mockJson(details, 500, { "x-request-id": "header-request-id" });
+
+    const error = await apiGet("/v1/failure").catch((value: unknown) => value);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 500, code: "internal", details, requestId: "header-request-id" });
+    expect(errorReference(error)).toBe("header-request-id");
+  });
+
+  test("falls back to the body if the header is unavailable or invalid", async () => {
+    for (const headers of [undefined, { "x-request-id": "ana@example.com" }]) {
+      mockJson({ request_id: "body-request-id" }, 500, headers);
+      const error = await apiGet("/v1/failure").catch((value: unknown) => value);
+      expect(errorReference(error)).toBe("body-request-id");
+    }
+  });
+
+  test("captures a header from non-JSON errors", async () => {
+    globalThis.fetch = (async () =>
+      new Response("Bad Gateway", { status: 502, headers: { "x-request-id": "gateway-request-id" } })) as typeof fetch;
+    const error = await apiGet("/v1/failure").catch((value: unknown) => value);
+    expect(errorReference(error)).toBe("gateway-request-id");
+  });
+
+  test("omits invalid IDs and keeps specific errors focused on their message", async () => {
+    mockJson({ request_id: "ana@example.com" }, 500);
+    const error = await apiGet("/v1/failure").catch((value: unknown) => value);
+    expect(errorReference(error)).toBeUndefined();
+
+    const forbidden = new ApiError(403, undefined, undefined, "header-request-id");
+    expect(forbidden.requestId).toBe("header-request-id");
+    expect(errorReference(forbidden)).toBeUndefined();
   });
 });

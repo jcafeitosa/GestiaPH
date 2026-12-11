@@ -112,7 +112,7 @@ export default function PlataformaPage() {
       <PageHeader title={t.page.title} description={t.page.description} />
 
       {forbidden ? (
-        <StateMessage variant="error" message={errorMessage(list.error)} />
+        <StateMessage variant="error" error={list.error} />
       ) : (
         <>
           <KpiGrid>
