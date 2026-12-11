@@ -36,6 +36,7 @@ Após verificar, atualizar `last_verified` neste arquivo se mudar pin no repo.
 | **Python** | Graphify venv | https://docs.python.org/3/ | ≥ 3.10; CI 3.12 |
 | **Docker** | Build e deploy | https://docs.docker.com/ | Engine local |
 | **Docker Compose** | Stack local | https://docs.docker.com/compose/ | [`compose.yaml`](../../compose.yaml) |
+| **Electron** | Casca desktop `apps/desktop` (ADR-014, ADR-026). Escolha Electron ou Tauri segue pendente (M40 D-1) | https://www.electronjs.org/docs/latest | `electron@45.7.0` exato em `apps/desktop` (`npm view electron version` = 45.7.0, verificado 2026-12-11). Binário não baixado em CI (`ELECTRON_SKIP_BINARY_DOWNLOAD=1`) |
 
 ## Dados, cache e IoT
 
