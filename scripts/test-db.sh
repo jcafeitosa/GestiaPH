@@ -18,7 +18,17 @@ if [ "$exists" != "1" ]; then
   docker compose exec -T db psql -U "$SUPER" -d "$DEVDB" -c 'CREATE DATABASE gestiaph_test OWNER gestiaph_owner' >&2
 fi
 
+# The relay role (read-only on the pending list) cannot log in until it has a password. If .env defines
+# POSTGRES_RELAY_PASSWORD the dev stack owns it and we use it as is; otherwise a throwaway one is set per run
+# (the role is unused by the dev stack in that case).
+RELAY_PW="${POSTGRES_RELAY_PASSWORD:-$(envval POSTGRES_RELAY_PASSWORD)}"
+if [ -z "$RELAY_PW" ]; then
+  RELAY_PW="$(openssl rand -hex 24)"
+  printf "ALTER ROLE gestiaph_relay LOGIN PASSWORD '%s';\n" "$RELAY_PW" | docker compose exec -T db psql -U "$SUPER" -d "$DEVDB" -v ON_ERROR_STOP=1 >/dev/null
+fi
+
 URL="postgres://gestiaph_owner:${OWNER_PW}@127.0.0.1:5432/gestiaph_test"
 cd apps/api
 MIGRATE_DATABASE_URL="$URL" bun run db:migrate
-DATABASE_URL="$URL" TEST_DATABASE_URL="$URL" bun test "$@"
+DATABASE_URL="$URL" TEST_DATABASE_URL="$URL" \
+  TEST_RELAY_DATABASE_URL="postgres://gestiaph_relay:${RELAY_PW}@127.0.0.1:5432/gestiaph_test" bun test "$@"
