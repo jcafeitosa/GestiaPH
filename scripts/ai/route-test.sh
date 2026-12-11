@@ -4,7 +4,8 @@
 # O `omp` é falso e devolve o JSON de uso definido pelo teste. Falha de execução conta como falha.
 set -uo pipefail
 # Ambiente isolado: nada herdado do shell de quem roda.
-unset ROUTE_SAFETY ROUTE_COOLDOWN_S ROUTE_NIM_HOURLY_BUDGET ROUTE_STATE_DIR NVIDIA_API_KEY ROUTE_DRY_RUN ROUTE_DRY_FAIL ROUTE_PLAN_ONLY
+for v in $(env | grep -o '^ROUTE_[A-Z_]*' ); do unset "$v"; done
+unset NVIDIA_API_KEY FAKE_LOG FAKE_OMP_FAIL FAKE_CODEX_FAIL FAKE_CODEX_USED FAKE_USAGE_JSON
 
 here="$(cd "$(dirname "$0")" && pwd)"
 route="$here/route.sh"
@@ -29,9 +30,9 @@ fi
 if [[ "${1:-}" == "-p" ]]; then
   model=""; prev=""
   for a in "$@"; do [[ "$prev" == "--model" ]] && model="$a"; prev="$a"; done
-  echo "omp -p --model $model" >> "$FAKE_LOG"
+  echo "omp $*" >> "$FAKE_LOG"
   if [[ -n "${FAKE_OMP_FAIL:-}" && " $FAKE_OMP_FAIL " == *" $model "* ]]; then echo "falha simulada" >&2; exit 1; fi
-  cat > /dev/null
+  cat > "$FAKE_PROMPT" 
   echo "resposta-omp-$model"
   exit 0
 fi
@@ -48,14 +49,15 @@ for a in "$@"; do
   case "$prev" in -m) model="$a" ;; -o) out="$a" ;; esac
   prev="$a"
 done
-echo "codex exec -m $model" >> "$FAKE_LOG"
+echo "codex $*" >> "$FAKE_LOG"
 if [[ -n "${FAKE_CODEX_FAIL:-}" && " $FAKE_CODEX_FAIL " == *" $model "* ]]; then echo "falha simulada" >&2; exit 1; fi
-cat > /dev/null
+cat > "$FAKE_PROMPT"
 printf 'resposta-codex-%s\n' "$model" > "$out"
 exit 0
 CODEX
 chmod +x "$work/mac-bin/codex"
 export FAKE_LOG="$work/calls.log"
+export FAKE_PROMPT="$work/prompt-seen.txt"
 : > "$FAKE_LOG"
 
 # Nuvem: PATH sem omp, só python3 e utilitários básicos.
@@ -91,6 +93,9 @@ class H(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(err)
             return
+        if "DORMIR" in json.dumps(body):
+            import time
+            time.sleep(4)
         resp = json.dumps({"choices": [{"message": {"content": "resposta-nim"}}]}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -111,10 +116,12 @@ cleanup() {  # preserva o código de saída do teste
   exit "$rc"
 }
 trap cleanup EXIT
+nim_ready=0
 for _ in $(seq 1 50); do
-  if python3 -c "import socket,sys; socket.create_connection(('127.0.0.1', int(sys.argv[1])), 0.2)" "$nim_port" 2>/dev/null; then break; fi
+  if python3 -c "import socket,sys; socket.create_connection(('127.0.0.1', int(sys.argv[1])), 0.2)" "$nim_port" 2>/dev/null; then nim_ready=1; break; fi
   sleep 0.1
 done
+if [[ "$nim_ready" -ne 1 ]]; then echo "FAIL servidor NIM local não subiu"; exit 1; fi
 
 ok()   { n=$((n + 1)); echo "ok   $1"; }
 bad()  { fails=$((fails + 1)); echo "FAIL $1"; }
@@ -241,6 +248,50 @@ route_run "$(S)" "PATH=$work/cloud-bin" NVIDIA_API_KEY=test-only ROUTE_DRY_RUN=0
   ROUTE_NIM_URL="https://exemplo.invalido/v1" -- worker
 check "ROUTE_NIM_URL fora de 127.0.0.1 e recusado (chave nao vai para outro host)" "1" \
   "$(grep -c 'só aceita 127.0.0.1' "$work/err" || true)"
+
+# ---------- 2c. Execução real de cada lane primária e de cada papel ----------
+: > "$FAKE_LOG"
+route_run "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" ROUTE_DRY_RUN=0 -- critical
+check "execucao real critical: gpt-6.2-sol (codex-sol via omp)" \
+  "resposta-omp-openai-codex/gpt-6.2-sol" "$(cat "$work/out")"
+route_run "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" ROUTE_DRY_RUN=0 -- leader
+check "execucao real leader: gpt-6.1-terra (codex-terra via omp)" \
+  "resposta-omp-openai-codex/gpt-6.1-terra" "$(cat "$work/out")"
+route_run "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" ROUTE_DRY_RUN=0 -- review
+check "execucao real review: gpt-5.6-luna (codex-luna5 via omp)" \
+  "resposta-omp-openai-codex/gpt-5.6-luna" "$(cat "$work/out")"
+fb2="$(S)"; exhaust_nim "$fb2"
+route_run "$fb2" "PATH=$work/mac-bin:$work/cloud-bin" ROUTE_DRY_RUN=0 FAKE_OMP_FAIL="openai-codex/gpt-6.2-sol" -- critical
+check "execucao real critical com falha da primaria: cli-sol (gpt-6.2-sol via codex exec)" \
+  "resposta-codex-gpt-6.2-sol" "$(cat "$work/out")"
+
+# Encaminhamento do prompt e flags de segurança: o que chega ao binário é o que foi pedido.
+: > "$FAKE_LOG"; rm -f "$FAKE_PROMPT"
+route_run "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" ROUTE_DRY_RUN=0 -- worker
+check "prompt encaminhado byte a byte ao omp" "teste" "$(cat "$FAKE_PROMPT" 2>/dev/null)"
+check "omp com --no-session --no-tools --no-extensions" "1" \
+  "$(grep -c -- '--no-session --no-tools --no-extensions' "$FAKE_LOG")"
+rm -f "$FAKE_PROMPT"; : > "$FAKE_LOG"
+cdx="$(S)"; exhaust_nim "$cdx"
+route_run "$cdx" "PATH=$work/mac-bin:$work/cloud-bin" ROUTE_DRY_RUN=0 FAKE_OMP_FAIL="openai-codex/gpt-6-luna" -- worker
+check "codex exec com sandbox read-only e --ephemeral" "1" \
+  "$(grep -c -- 'codex exec -m gpt-6-luna -s read-only --ephemeral' "$FAKE_LOG")"
+
+# Conta bloqueada junto com conta utilizável: a utilizável conta (o bloqueio vale só se todas bloqueiam).
+p="$(plan "$(S)" "PATH=$work/mac-bin:$work/cloud-bin" FAKE_USAGE_JSON="$(echo '{"reports":[{"provider":"openai-codex","metadata":{"allowed":false,"limitReached":false},"limits":[{"amount":{"usedFraction":0.95}}]},{"provider":"openai-codex","metadata":{"allowed":true,"limitReached":false},"limits":[{"amount":{"usedFraction":0.10}}]}]}')" -- worker)"
+check "conta bloqueada + conta utilizavel: Codex continua elegivel" "1" "$(has_lane "$p" codex-luna)"
+
+# Timeout real do NIM: o servidor demora 4 s, o limite é 1 s, a lane falha.
+: > "$nim_log"
+tst="$(S)"; printf 'DORMIR' > "$work/prompt-lento.txt"
+set +e
+env PATH="$work/cloud-bin" NVIDIA_API_KEY=test-only ROUTE_DRY_RUN=0 ROUTE_NIM_TIMEOUT_S=1 \
+  ROUTE_NIM_URL="http://127.0.0.1:$nim_port/v1/chat/completions" ROUTE_STATE_DIR="$tst" \
+  "$route" review "$work/prompt-lento.txt" > "$work/out" 2> "$work/err"
+tcode=$?
+set -e
+check "timeout real do NIM: saida 1" "1" "$tcode"
+check "timeout real do NIM: falha registrada" "1" "$(grep -c '"ok":false' "$tst/usage.jsonl" 2>/dev/null || echo 0)"
 
 # ---------- 3. Execução, fallback, recálculo e cooldown ----------
 st="$(S)"; exhaust_nim "$st"
