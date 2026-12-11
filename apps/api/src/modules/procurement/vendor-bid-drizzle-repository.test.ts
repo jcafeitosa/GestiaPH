@@ -1,4 +1,4 @@
-// M43 DrizzleVendorBidRepository against Postgres (migrations 0085). Runs only when TEST_DATABASE_URL is set.
+// M43 DrizzleVendorBidRepository against Postgres (migrations 0092). Runs only when TEST_DATABASE_URL is set.
 // Covers the rules the in-memory double mimics: token-only lookup, sealed bids, the outcome of each unique index, the
 // two-step opening (D-12) with both openers verified under FOR SHARE (B1), the expiry of an approval, audit rows (S8)
 // and one event stream per aggregate.

@@ -27,6 +27,11 @@ export const reservationsListSchema = z.object({
   items: z.array(reservationSchema),
 });
 
+/** POST /v1/reservations/:id/approve, reject and cancel: the reservation after the transition. */
+export const reservationActionResponseSchema = z.object({
+  reservation: reservationSchema,
+});
+
 /**
  * POST /v1/reservations. All five fields are required. guest_count must be an integer of at least 1. The handler
  * checks the date range (starts_at before ends_at) and the area, capacity and overlap rules; those answer 400 or 409.

@@ -1,3 +1,5 @@
+import { DOOR_UNLOCK_ROLE } from "../access/door-unlock-rules.ts";
+import { doorUnlockBodySchema, doorUnlockResponseSchema } from "@gestiaph/contracts/access";
 import { POLL_CLOSE_ROLES, POLL_MANAGE_ROLES, POLL_RESULTS_ROLES, POLL_VOTE_ROLES } from "../modules/polls/poll-rules.ts";
 import { Role } from "../auth/roles.ts";
 import { COUNCIL_SHELL_ROLES, FISCAL_OVERSIGHT_ROLES } from "../auth/roles.ts";
@@ -29,7 +31,7 @@ import {
 import { obligationsListSchema, pqrsListSchema } from "@gestiaph/contracts/operations";
 import { councilDashboardSummarySchema } from "@gestiaph/contracts/council";
 import { approvalsListSchema, rendicionStatusSchema } from "@gestiaph/contracts/governance";
-import { commonAreasListSchema, reservationsListSchema } from "@gestiaph/contracts/reservations";
+import { commonAreasListSchema, reservationActionResponseSchema, reservationsListSchema } from "@gestiaph/contracts/reservations";
 import {
   intranetPostCreateBodySchema,
   intranetPostEnvelopeSchema,
@@ -37,6 +39,13 @@ import {
   intranetPostPatchBodySchema,
 } from "@gestiaph/contracts/intranet";
 import { workTasksListSchema } from "@gestiaph/contracts/workforce";
+import {
+  edgeAnnounceBodySchema,
+  edgeAnnouncedSchema,
+  edgeAnnounceStatusSchema,
+  edgePairingClaimBodySchema,
+  edgePairingClaimedSchema,
+} from "@gestiaph/contracts/edge";
 import { securityIncidentsListSchema } from "@gestiaph/contracts/security";
 import {
   vendorBidSubmitBodySchema,
@@ -60,6 +69,7 @@ import {
   radiusAuthorizeBodySchema,
   radiusAuthorizeResponseSchema,
 } from "@gestiaph/contracts/wifi-nas";
+import { z } from "zod";
 import {
   applyTemplateBodySchema,
   createSpaceNodeBodySchema,
@@ -203,6 +213,34 @@ const CALL_TOKEN_ROLES = [
 
 /** Roles that may read or write wifi resident credentials. */
 const RESIDENT_ROLES = [Role.RESIDENTE, Role.COPROPIETARIO] as const;
+
+const portalBannerResponseSchema = z.object({
+  banner: z
+    .union([
+      z.object({ kind: z.literal("communique"), id: z.string(), title: z.string(), body: z.string() }),
+      z.object({
+        kind: z.literal("ad"),
+        campaignId: z.string(),
+        label: z.literal("Patrocinado"),
+        advertiser: z.string(),
+        imageUrl: z.string(),
+        clickUrl: z.string().optional(),
+      }),
+    ])
+    .nullable(),
+});
+const eventCredentialSchema = z.object({
+  id: z.string().uuid(),
+  reservationId: z.string().uuid(),
+  username: z.string(),
+  password: z.string(),
+  maxGuests: z.number().int(),
+  validFrom: z.string(),
+  validUntil: z.string(),
+  status: z.enum(["active", "revoked"]),
+});
+const eventCredentialsListSchema = z.object({ credentials: z.array(eventCredentialSchema) });
+const eventCredentialResponseSchema = z.object({ credential: eventCredentialSchema });
 
 /** Roles that may read the on-call list (writes stay admin_ph). */
 const INTRANET_READ_ROLES = [
@@ -433,6 +471,15 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   },
 
   // M17 encuestas y votación ligera
+  "POST /v1/access/doors/:id/unlock": {
+    access: "tenant",
+    tag: "access",
+    summary: "Queue an unlock command for a door (supervisor_seguridad, reason required, Idempotency-Key required)",
+    roles: [DOOR_UNLOCK_ROLE],
+    body: doorUnlockBodySchema,
+    response: doorUnlockResponseSchema,
+    successStatus: 201,
+  },
   "GET /v1/polls": {
     access: "tenant",
     tag: "polls",
@@ -621,6 +668,13 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH, Role.DIRECTOR, Role.PORTERIA, Role.STAFF],
     response: reservationsListSchema,
   },
+  "GET /v1/reservations/mine": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "List the reservations of the units the resident holds",
+    roles: [...RESIDENT_ROLES],
+    response: reservationsListSchema,
+  },
   "POST /v1/reservations": {
     access: "tenant",
     tag: "reservations",
@@ -629,6 +683,27 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     body: reservationCreateBodySchema,
     response: reservationCreateResponseSchema,
     successStatus: 201,
+  },
+  "POST /v1/reservations/:id/approve": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Approve a pending common-area reservation",
+    roles: [Role.ADMIN_PH],
+    response: reservationActionResponseSchema,
+  },
+  "POST /v1/reservations/:id/reject": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Reject a pending common-area reservation",
+    roles: [Role.ADMIN_PH],
+    response: reservationActionResponseSchema,
+  },
+  "POST /v1/reservations/:id/cancel": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Cancel a reservation (admin, or the resident who holds the unit)",
+    roles: [Role.ADMIN_PH, Role.RESIDENTE, Role.COPROPIETARIO],
+    response: reservationActionResponseSchema,
   },
   "GET /v1/workforce/tasks": {
     access: "tenant",
@@ -659,6 +734,31 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH, Role.PORTERIA, Role.STAFF],
     body: securityIncidentCreateBodySchema,
     response: securityIncidentCreateResponseSchema,
+    successStatus: 201,
+  },
+
+  // Edge video security (M71): zero-touch pairing
+  "POST /v1/edge/announce": {
+    access: "public",
+    tag: "security",
+    summary: "Announce an edge appliance and receive a pairing code",
+    body: edgeAnnounceBodySchema,
+    response: edgeAnnouncedSchema,
+    successStatus: 201,
+  },
+  "GET /v1/edge/announce/status": {
+    access: "public",
+    tag: "security",
+    summary: "Poll the pairing status of an announced edge appliance",
+    response: edgeAnnounceStatusSchema,
+  },
+  "POST /v1/seguridad/video/pairing/claim": {
+    access: "tenant",
+    tag: "security",
+    summary: "Claim an edge appliance with its pairing code",
+    roles: [Role.ADMIN_PH, Role.PORTERIA],
+    body: edgePairingClaimBodySchema,
+    response: edgePairingClaimedSchema,
     successStatus: 201,
   },
 
@@ -726,6 +826,27 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "Authorize a resident wifi login for FreeRADIUS (per-NAS Bearer key + X-Radius-Nas header)",
     body: radiusAuthorizeBodySchema,
     response: radiusAuthorizeResponseSchema,
+  },
+  "GET /v1/internal/wifi/portal/:coproperty_id/banner": {
+    access: "secret",
+    tag: "wifi",
+    summary: "Read the captive portal banner (communique first, then a labeled sponsored ad)",
+    response: portalBannerResponseSchema,
+  },
+  "GET /v1/wifi/event-credentials": {
+    access: "tenant",
+    tag: "wifi",
+    summary: "List the caller's active event wifi credentials (reservations they booked)",
+    roles: RESIDENT_ROLES,
+    response: eventCredentialsListSchema,
+  },
+  "POST /v1/wifi/event-credentials/:id/regenerate": {
+    access: "tenant",
+    tag: "wifi",
+    summary: "Regenerate the password of an event wifi credential; the old one stops working",
+    roles: RESIDENT_ROLES,
+    body: z.object({}),
+    response: eventCredentialResponseSchema,
   },
   "GET /v1/wifi/guest-password": {
     access: "tenant",
@@ -888,6 +1009,11 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   },
 
   // Platform: sales
+  "POST /v1/public/pilot-leads": {
+    access: "public",
+    tag: "platform-sales",
+    summary: "Submit a pilot request from the public site (consent recorded, rate limited, CORS only for MARKETING_ORIGIN)",
+  },
   "POST /v1/platform/sales/leads": {
     access: "platform",
     tag: "platform-sales",

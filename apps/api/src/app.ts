@@ -5,6 +5,14 @@ import { DEV_NODE_ENVS, env } from "./env.ts";
 import { openapi } from "@elysiajs/openapi";
 import { createReadinessBody } from "./health.ts";
 import { redactForLog } from "./observability/redact.ts";
+import {
+  httpRed,
+  markRequestStart,
+  metricsAuthorized,
+  recordRequest,
+  requestIdFrom,
+  toPrometheusText,
+} from "./observability/http.ts";
 import { db } from "./db/client.ts";
 import { sql } from "drizzle-orm";
 import {
@@ -28,6 +36,7 @@ import { handleCreateWalkieChannel, handleListWalkieChannels } from "./livekit/w
 import { handleLiveKitWebhook } from "./livekit/webhooks.ts";
 import { loadLiveKitConfig } from "./livekit/config.ts";
 import { handleRaiseSecurityAlert } from "./security/alert-handlers.ts";
+import { handleUnlockDoor } from "./access/door-unlock-handlers.ts";
 import { handleAcceptInvitation, handleCreateInvitation } from "./tenant/invitations.ts";
 import { handleCouncilDashboardSummary } from "./modules/council/handlers.ts";
 import {
@@ -40,12 +49,16 @@ import {
   handleChangePqrsStatus,
   handleCreatePqrs,
   handleGetPqrs,
+  handleApproveReservation,
+  handleCancelReservation,
   handleCreateReservation,
+  handleRejectReservation,
   handleCreateSecurityIncident,
   handleListCommonAreas,
   handleListObligations,
   handleListParcels,
   handleListPqrs,
+  handleListMyReservations,
   handleListReservations,
   handleListSacTickets,
   handleListSecurityIncidents,
@@ -87,6 +100,7 @@ import {
   handleListPlatformCoproperties,
   handleStartSupportSession,
 } from "./modules/platform/handlers.ts";
+import { PILOT_LEAD_PATH, handlePilotLead, pilotLeadPreflight, withPilotLeadCors } from "./modules/platform/pilot-lead.ts";
 import { handleComplianceSupportSessions } from "./modules/platform/compliance.ts";
 import {
   handleGetClient,
@@ -137,6 +151,7 @@ import {
   handleCreateCoefficientVersion,
   handlePublishCoefficientVersion,
 } from "./modules/directorio/handlers.ts";
+import { handleListEventCredentials, handleRegenerateEventPassword } from "./modules/wifi/event-routes.ts";
 import {
   handleApplySpaceTemplate,
   handleCreateSpaceNode,
@@ -161,7 +176,9 @@ import {
   handleListWifiCredentials,
   handleRevokeWifiCredential,
 } from "./modules/wifi/handlers.ts";
+import { handlePortalBanner } from "./modules/wifi/portal-handlers.ts";
 import { handleRadiusAuthorize } from "./modules/wifi/radius-handlers.ts";
+import { handleClaimEdgePairing, handleEdgeAnnounce, handleEdgeAnnounceStatus } from "./edge/pairing-handlers.ts";
 import { handleCreateNasDevice, handleRotateNasApiKey, handleRotateRadiusSecret } from "./modules/wifi/nas-handlers.ts";
 
 const wompiConfig = getWompiConfig();
@@ -202,9 +219,13 @@ const ROUTE_LIST = {
     parcels: "GET /v1/parcels/pending",
     commonAreas: "GET /v1/common-areas",
     reservations: "GET|POST /v1/reservations",
+    reservationsMine: "GET /v1/reservations/mine",
     workforceTasks: "GET /v1/workforce/tasks",
     workforceTaskPatch: "PATCH /v1/workforce/tasks/:id",
     securityIncidents: "GET|POST /v1/security/incidents",
+  },
+  access: {
+    doorUnlock: "POST /v1/access/doors/:id/unlock (supervisor_seguridad; Idempotency-Key; no MQTT publish yet)",
   },
   procurement: {
     vendorBidLookup: "GET /v1/public/vendor-bids/lookup (X-Vendor-Token)",
@@ -237,9 +258,44 @@ const ROUTE_LIST = {
 
 export function createApp() {
   const app = new Elysia({ name: "gestiaph-api" })
+    // Public pilot-lead form: the marketing origin may preflight and POST this one route, without credentials.
+    // Registered before the global CORS so its preflight is answered here.
+    .onRequest(({ request, set }) => {
+      if (request.method === "OPTIONS" && new URL(request.url).pathname === PILOT_LEAD_PATH) {
+        // The global CORS may already have staged Allow-Credentials; this route never takes credentials.
+        delete set.headers["access-control-allow-credentials"];
+        return pilotLeadPreflight(request);
+      }
+    })
     .use(cors({ origin: env.WEB_ORIGIN, credentials: true }))
+    // The global CORS adds Allow-Credentials to every response. The pilot-lead route never takes credentials.
+    .mapResponse({ as: "global" }, ({ request, response, set }) => {
+      if (new URL(request.url).pathname !== PILOT_LEAD_PATH) return;
+      delete set.headers["access-control-allow-credentials"];
+      if (response instanceof Response) {
+        response.headers.delete("access-control-allow-credentials");
+        return response;
+      }
+    })
     .use(openapi({ enabled: ROUTE_LIST_VISIBLE }))
     .use(authMacro)
+    .onRequest(({ request }) => {
+      markRequestStart(request);
+    })
+    .onAfterResponse({ as: "global" }, ({ request, route, response, set }) => {
+      // Telemetry must never fail the request it describes.
+      try {
+        const raw = response instanceof Response ? response.status : Number(set.status ?? 200);
+        const status = Number.isInteger(raw) && raw >= 100 && raw <= 599 ? raw : 500;
+        const requestId = requestIdFrom(request.headers.get("x-request-id"));
+        const line = recordRequest(request, route, status, requestId);
+        // Access lines go to stderr so stdout stays clean for callers that parse child-process output as JSON.
+        // Silent under bun test. RED is still recorded.
+        if (env.NODE_ENV !== "test") process.stderr.write(`${line}\n`);
+      } catch (error) {
+        console.error("[api] access log failed:", redactForLog(error));
+      }
+    })
     .onError({ as: "global" }, ({ code, error, request }) => {
       if (CLIENT_ERROR_CODES[code] === true) return;
       // The pathname can carry a public vendor-portal token, so it goes through the redactor too.
@@ -252,6 +308,19 @@ export function createApp() {
         { status: 500 },
       );
     })
+    .get("/metrics", ({ request, set }) => {
+      const token = env.METRICS_TOKEN;
+      if (!token) {
+        set.status = 404;
+        return "not found";
+      }
+      if (!metricsAuthorized(request.headers.get("authorization"), token)) {
+        set.status = 401;
+        return "unauthorized";
+      }
+      set.headers["content-type"] = "text/plain; version=0.0.4; charset=utf-8";
+      return toPrometheusText(httpRed.snapshot());
+    }, { detail: { hide: true } })
     .get("/health", async ({ set }) => {
       const body = await createReadinessBody({
         database: async () => {
@@ -302,6 +371,9 @@ export function createApp() {
     .post("/v1/calls/recording/consent", async ({ request }) => runInRequestTx(() => handleRecordingConsent(request)))
     .post("/v1/calls/recording/start", async ({ request }) => runInRequestTx(() => handleRecordingStart(request)))
     .post("/v1/security/alerts", async ({ request }) => runInRequestTx(() => handleRaiseSecurityAlert(request)))
+    .post("/v1/access/doors/:id/unlock", async ({ request, params }) =>
+      runInRequestTx(() => handleUnlockDoor(request, params.id)),
+    )
     .get("/v1/pqrs", async ({ request }) => runInRequestTx(() => handleListPqrs(request)))
     .post("/v1/pqrs", async ({ request }) => runInRequestTx(() => handleCreatePqrs(request)))
     .get("/v1/pqrs/:id", async ({ request, params }) => runInRequestTx(() => handleGetPqrs(request, params.id)))
@@ -345,8 +417,20 @@ export function createApp() {
     .get("/v1/reservations", async ({ request }) =>
       handleListReservations(request),
     )
+    .get("/v1/reservations/mine", async ({ request }) =>
+      handleListMyReservations(request),
+    )
     .post("/v1/reservations", async ({ request }) =>
       handleCreateReservation(request),
+    )
+    .post("/v1/reservations/:id/approve", async ({ request, params }) =>
+      handleApproveReservation(request, params.id),
+    )
+    .post("/v1/reservations/:id/reject", async ({ request, params }) =>
+      handleRejectReservation(request, params.id),
+    )
+    .post("/v1/reservations/:id/cancel", async ({ request, params }) =>
+      handleCancelReservation(request, params.id),
     )
     .get("/v1/workforce/tasks", async ({ request }) =>
       handleListWorkTasks(request),
@@ -375,8 +459,21 @@ export function createApp() {
     .post("/v1/wifi/nas-devices/:id/rotate-radius-secret", async ({ request, params }) =>
       runInRequestTx(() => handleRotateRadiusSecret(request, params.id)),
     )
+    .get("/v1/internal/wifi/portal/:coproperty_id/banner", async ({ request, params }) =>
+      runInRequestTx(() => handlePortalBanner(request, params.coproperty_id)),
+    )
     .post("/v1/internal/radius/:coproperty_id/authorize", async ({ request, params }) =>
       runInRequestTx(() => handleRadiusAuthorize(request, params.coproperty_id)),
+    )
+    // Edge appliance pairing (ADR-031, M71 P2): announce and status are public by design, claim needs a tenant role.
+    .post("/v1/edge/announce", async ({ request }) => runInRequestTx(() => handleEdgeAnnounce(request)))
+    .get("/v1/edge/announce/status", async ({ request }) => runInRequestTx(() => handleEdgeAnnounceStatus(request)))
+    .post("/v1/seguridad/video/pairing/claim", async ({ request }) =>
+      runInRequestTx(() => handleClaimEdgePairing(request)),
+    )
+    .get("/v1/wifi/event-credentials", async ({ request }) => runInRequestTx(() => handleListEventCredentials(request)))
+    .post("/v1/wifi/event-credentials/:id/regenerate", async ({ request, params }) =>
+      runInRequestTx(() => handleRegenerateEventPassword(request, params.id)),
     )
     .get("/v1/wifi/guest-password", async ({ request }) => runInRequestTx(() => handleGuestPasswordWidget(request)))
     .get("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleListOncallContacts(request)))
@@ -431,6 +528,7 @@ export function createApp() {
     .post("/v1/platform/support-sessions", async ({ request }) =>
       handleStartSupportSession(request),
     )
+    .post(PILOT_LEAD_PATH, async ({ request }) => withPilotLeadCors(request, await handlePilotLead(request)))
     // Token in the X-Vendor-Token header, never in the path (B3). No route takes the token in the path; the old shapes
     // are not routes (nginx answers them 404 as well).
     // The public routes open no request transaction: the quota and the repository each take their own connection, and

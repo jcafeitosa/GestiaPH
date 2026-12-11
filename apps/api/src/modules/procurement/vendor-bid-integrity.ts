@@ -17,7 +17,7 @@ import { recordAccessAudit } from "../../tenant/audit.ts";
 import { assertBidCommitment } from "./vendor-bid-commitment.ts";
 import { BidSealError, loadBidSealKeyring, type BidSealKeyring } from "./vendor-bid-seal.ts";
 
-/** The audit action written for a stored opening whose values no longer match the commitment (CHECK in migration 0085). */
+/** The audit action written for a stored opening whose values no longer match the commitment (CHECK in migration 0092). */
 export const COMMITMENT_DIVERGENCE_ACTION = "vendor.bid.commitment_divergence";
 
 /** The access_audit_log user of the integrity job: a system actor, not a person (the column has no FK to user). */

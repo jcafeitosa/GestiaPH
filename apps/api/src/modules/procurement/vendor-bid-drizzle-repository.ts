@@ -1,4 +1,4 @@
-// M43 Drizzle implementation of VendorBidRepository over migration 0085_vendor_portal.sql.
+// M43 Drizzle implementation of VendorBidRepository over migration 0092_vendor_portal.sql.
 // Every method runs under withUserContext (role gestiaph_app, app.user_id) plus app.coproperty_id, so FORCE RLS applies.
 // Public methods (token lookup and submit) use the anonymous context; the token hash is the only scope they have.
 //
@@ -10,7 +10,7 @@
 //   - The sealed payload is read only through vendor_read_sealed_bid, and only when the pending approval proves the
 //     countersignature (vendor_bid_countersignable). No app.* setting opens a bid (CEO decision 2026-12-11). The decryption
 //     runs inside the countersignature transaction; a failure rolls the approval back and the bid stays sealed.
-//   - The app role cannot read bid_commitment (column grant, migration 0085): the commitment is checked in the database,
+//   - The app role cannot read bid_commitment (column grant, migration 0092): the commitment is checked in the database,
 //     against the value the application recomputed from the unsealed values.
 //   - The opening is two steps (D-12). Step 1 locks the session user's own membership (vendor_lock_opener_membership).
 //     Step 2 is vendor_open_bid_countersigned: one SECURITY DEFINER function that consumes the approval and writes the
@@ -55,7 +55,7 @@ import {
 /** Context user for public (sessionless) statements. No vendor_accounts row can match it. */
 export const PUBLIC_VENDOR_CONTEXT_USER = VENDOR_ANONYMOUS_USER;
 
-/** Constraint names from migration 0085 (and 0010 for access_audit_log). Mapped by name, never by message text. */
+/** Constraint names from migration 0092 (and 0010 for access_audit_log). Mapped by name, never by message text. */
 export const CONSTRAINT = {
   invitationTokenUnique: "vendor_invitation_token_hash_unique",
   bidInvitationUnique: "vendor_bids_invitation_unique",
@@ -67,7 +67,7 @@ export const CONSTRAINT = {
 
 /**
  * Refusals raised by the opening path, by constraint name: vendor_read_sealed_bid, vendor_open_bid_countersigned and the
- * trigger bid_openings_require_closed_invitation (migration 0085). Each maps to the outcome the use case reports. An
+ * trigger bid_openings_require_closed_invitation (migration 0092). Each maps to the outcome the use case reports. An
  * unmapped name is a real error. A scope mismatch is never a domain outcome, so it stays unmapped.
  */
 const OPENING_REFUSALS: Readonly<
@@ -123,7 +123,7 @@ async function setTokenHash(tx: DbTx, tokenHash: string): Promise<void> {
 }
 
 /**
- * Reads the sealed row of one bid for the countersignature, through vendor_read_sealed_bid (migration 0085). The function
+ * Reads the sealed row of one bid for the countersignature, through vendor_read_sealed_bid (migration 0092). The function
  * checks the pending approval for the session user and returns the ciphertext, its key version, its invitation (the AAD)
  * and closes_at. It returns undefined when the function refuses (not_requested is raised by the function; the caller maps
  * it). It never returns bid_commitment.
@@ -433,7 +433,7 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
     return withUserContext(tenant.userId, async (tx) => {
       await setCopropertyScope(tx, tenant.copropertyId);
       // The session user's own membership, locked (FOR SHARE) until this transaction ends, and whether it holds the
-      // declared role. The lock is taken inside vendor_lock_opener_membership (migration 0085): gestiaph_app has no
+      // declared role. The lock is taken inside vendor_lock_opener_membership (migration 0092): gestiaph_app has no
       // UPDATE on memberships, FOR SHARE needs it. The function reads app.user_id, so it cannot check another user.
       const lock = await tx.execute(
         sql`select vendor_lock_opener_membership(${tenant.copropertyId}::uuid, ${input.openerRole}::text) as ok`,
@@ -587,7 +587,7 @@ export class DrizzleVendorBidRepository implements VendorBidRepository {
             throw new CountersignRefused("unseal_failed");
           }
 
-          // The one writer of bid_openings (migration 0085). In one statement it checks the scope, the session user, the
+          // The one writer of bid_openings (migration 0092). In one statement it checks the scope, the session user, the
           // approval (pending, unexpired, another person, another role), both memberships under FOR SHARE, the window and the
           // commitment (the value recomputed here against the stored one); then it inserts the opening, deletes the approval
           // and writes the vendor.bid.open audit row. All or nothing.

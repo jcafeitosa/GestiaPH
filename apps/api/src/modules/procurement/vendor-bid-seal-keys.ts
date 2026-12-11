@@ -1,5 +1,5 @@
 // M43 key-check registry (CISO M3 §2). Each bid-seal master version has one HMAC key-check value, stored in
-// vendor_bid_seal_keys (migration 0085). assertSealKeyring runs at boot (src/index.ts) before the server listens: a
+// vendor_bid_seal_keys (migration 0092). assertSealKeyring runs at boot (src/index.ts) before the server listens: a
 // version seen for the first time registers its check; a later boot whose master gives another check fails with
 // key_check_mismatch. A wrong master is then caught at startup, not at the first countersignature.
 //

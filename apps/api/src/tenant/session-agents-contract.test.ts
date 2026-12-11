@@ -306,7 +306,7 @@ describe.skipIf(!enabled)("session, agents, payments and public contract conform
       test(`${prefix}/gestiaph_list_pqrs_open answers 501 not_implemented`, async () => {
         const res = await call(`${prefix}/gestiaph_list_pqrs_open`, { user: DEV_USER_ALPHA, copro: A, body: {} });
         expect(res.status).toBe(501);
-        expect(await res.json()).toMatchObject({ code: "not_implemented" });
+        expect(await res.json()).toMatchObject({ error: "not_implemented" });
       });
 
       test(`${prefix}/<unknown> answers 404`, async () => {

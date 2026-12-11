@@ -1,4 +1,4 @@
-// M43 sealed bid payload against Postgres (migration 0085, CISO M3 §2). Runs only when TEST_DATABASE_URL is set.
+// M43 sealed bid payload against Postgres (migration 0092, CISO M3 §2). Runs only when TEST_DATABASE_URL is set.
 // Covers what the pure tests cannot: the stored row holds no clear amount or reference, the countersignature opens the
 // sealed row through its own transaction, a ciphertext changed or moved in the table is refused and leaves the bid
 // sealed, key rotation opens rows sealed under an older version, and the canary values never reach event_store,

@@ -1,4 +1,4 @@
-// M43 Portal del proveedor: tenant isolation and the sealed-bid rule against a real Postgres (migration 0085).
+// M43 Portal del proveedor: tenant isolation and the sealed-bid rule against a real Postgres (migration 0092).
 // Runs only when TEST_DATABASE_URL is set and migrations are applied. Without it: skipped.
 // Fixtures are written through the owner connection (ownerTx); reads and writes that must be policed run as the app
 // role through withTenantContext / withUserContext.

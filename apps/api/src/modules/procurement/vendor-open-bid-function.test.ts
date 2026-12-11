@@ -1,4 +1,4 @@
-// M43 vendor_open_bid_countersigned, vendor_read_sealed_bid and vendor_bid_countersignable (migration 0085), tested directly
+// M43 vendor_open_bid_countersigned, vendor_read_sealed_bid and vendor_bid_countersignable (migration 0092), tested directly
 // against Postgres as the app role (gestiaph_app). Runs only when TEST_DATABASE_URL is set. The protections under test are
 // the ones of the CEO decision of 2026-12-11: the approval row is the only proof (no app.* setting opens a bid), the
 // countersigner is another person in another consejo role, the commitment is compared with the stored one, the approval is
@@ -22,7 +22,7 @@ import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../t
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const DAY = 86_400_000;
 
-describe.skipIf(!enabled)("vendor_open_bid_countersigned (Postgres, migration 0085)", () => {
+describe.skipIf(!enabled)("vendor_open_bid_countersigned (Postgres, migration 0092)", () => {
   const mcId = randomUUID();
   const coC = randomUUID(); // the coproperty under test
   const coD = randomUUID(); // another coproperty: its members are not members of coC

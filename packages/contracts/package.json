@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./council": "./src/council.ts",
+    "./edge": "./src/edge.ts",
     "./governance": "./src/governance.ts",
     "./intranet": "./src/intranet.ts",
     "./vitrine": "./src/vitrine.ts",
@@ -22,7 +23,8 @@
     "./calls": "./src/calls.ts",
     "./session": "./src/session.ts",
     "./agents": "./src/agents.ts",
-    "./errors": "./src/errors.ts"
+    "./errors": "./src/errors.ts",
+    "./access": "./src/access.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

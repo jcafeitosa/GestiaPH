@@ -19,7 +19,7 @@ import { db } from "../db/client.ts";
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 const SUPERUSER_TESTS = Boolean(process.env.TEST_SUPERUSER_DATABASE_URL);
 const REPO_ROOT = resolve(import.meta.dir, "../../../..");
-const MIGRATION = join(REPO_ROOT, "apps/api/db/migrations/0085_vendor_portal.sql");
+const MIGRATION = join(REPO_ROOT, "apps/api/db/migrations/0092_vendor_portal.sql");
 const SPEC = join(REPO_ROOT, "docs/specs/modulos/M43-portal-proveedor.md");
 const THIS_FILE = resolve(import.meta.path);
 
@@ -110,7 +110,13 @@ describe.skipIf(!DB_TESTS)("M43 integrity enumeration: catalog (owner connection
   });
 });
 
-describe.skipIf(!SUPERUSER_TESTS)("M43 integrity enumeration: gestiaph_app cannot SET ROLE gestiaph_owner (superuser impersonation)", () => {
+// With REQUIRE_DB (the RLS CI job) a missing superuser URL fails this block instead of skipping it: the escalation
+// test is the only proof of the SET ROLE refusal. Elsewhere it skips when the URL is absent.
+const REQUIRE_SUPERUSER = process.env.REQUIRE_DB === "1";
+describe.skipIf(!SUPERUSER_TESTS && !REQUIRE_SUPERUSER)("M43 integrity enumeration: gestiaph_app cannot SET ROLE gestiaph_owner (superuser impersonation)", () => {
+  test("TEST_SUPERUSER_DATABASE_URL is set where REQUIRE_DB is set", () => {
+    if (!SUPERUSER_TESTS) throw new Error("TEST_SUPERUSER_DATABASE_URL is required with REQUIRE_DB: refusing to skip the escalation test");
+  });
   test("as session user gestiaph_app, SET ROLE gestiaph_owner is refused with permission denied", async () => {
     const superuser = new SQL({ url: process.env.TEST_SUPERUSER_DATABASE_URL!, max: 1 });
     try {

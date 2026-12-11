@@ -53,6 +53,7 @@ que el CISO ya señaló en `WIFI_GUEST_MASTER_KEY` ([revisión CISO](../revisao/
 | --- | --- | --- |
 | `BETTER_AUTH_SECRET` | API | Obligatoria; rotarla invalida sesiones |
 | `POSTGRES_OWNER_PASSWORD`, credenciales de `gestiaph_app` | DB | Ver [runbook del rol dueño](runbook-db-owner-role.md) |
+| `POSTGRES_RELAY_PASSWORD`, login de `gestiaph_relay` (opcional) | DB | Ver [runbook del rol dueño](runbook-db-owner-role.md#rol-de-login-del-relay-gestiaph_relay) |
 | `WOMPI_*` | API | Sandbox en desarrollo; producción solo en el gestor |
 | `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` | API, LiveKit | Mínimo 32 caracteres |
 | `WIFI_GUEST_MASTER_KEY`, `RADIUS_NAS_SECRET_KEY` | API (M70) | Misma regla de custodia y rotación que arriba |

@@ -75,36 +75,36 @@ export function canVoteWithRoles(roles: readonly RoleId[], policy: Pick<PollPoli
 
 /** Validates the body of POST /v1/polls. Returns a normalized value or a stable error code. */
 export function validatePollInput(body: unknown): ValidationResult<PollInput> {
-  if (typeof body !== "object" || body === null) return { ok: false, error: "invalidBody" };
+  if (typeof body !== "object" || body === null) return { ok: false, error: "invalid_body" };
   const raw = body as Record<string, unknown>;
 
   const title = typeof raw.title === "string" ? raw.title.trim() : "";
-  if (title.length === 0 || title.length > MAX_TITLE_LENGTH) return { ok: false, error: "invalidTitle" };
+  if (title.length === 0 || title.length > MAX_TITLE_LENGTH) return { ok: false, error: "invalid_title" };
 
   const kind = raw.kind;
-  if (!isPollKind(kind)) return { ok: false, error: "invalidKind" };
+  if (!isPollKind(kind)) return { ok: false, error: "invalid_kind" };
 
   const opensAt = parseInstant(raw.opensAt);
   const closesAt = parseInstant(raw.closesAt);
-  if (!opensAt || !closesAt) return { ok: false, error: "invalidDates" };
-  if (closesAt.getTime() <= opensAt.getTime()) return { ok: false, error: "closesBeforeOpens" };
+  if (!opensAt || !closesAt) return { ok: false, error: "invalid_dates" };
+  if (closesAt.getTime() <= opensAt.getTime()) return { ok: false, error: "closes_before_opens" };
 
   const options = kind === "likert" ? [...LIKERT_OPTIONS] : normalizeOptions(raw.options);
-  if (!options) return { ok: false, error: "invalidOptions" };
+  if (!options) return { ok: false, error: "invalid_options" };
 
   const anonymous = raw.anonymous === true;
   const liveResults = raw.liveResults === true;
   // Anonymous ballots are never linked to their receipt, so a change would be unverifiable: refused outright.
   const allowChange = anonymous ? false : raw.allowChange === true;
-  if (anonymous && (raw.allowChange === true || liveResults)) return { ok: false, error: "anonymousIncompatible" };
+  if (anonymous && (raw.allowChange === true || liveResults)) return { ok: false, error: "anonymous_incompatible" };
   const allowResidents = raw.allowResidents === true;
   const oneVotePerUnit = raw.oneVotePerUnit !== false; // default true (RN-3)
 
   let maxChoices = 1;
   if (kind === "votacion_multiple") {
     const requested = raw.maxChoices;
-    if (typeof requested !== "number" || !Number.isInteger(requested)) return { ok: false, error: "invalidMaxChoices" };
-    if (requested < 1 || requested > options.length) return { ok: false, error: "invalidMaxChoices" };
+    if (typeof requested !== "number" || !Number.isInteger(requested)) return { ok: false, error: "invalid_max_choices" };
+    if (requested < 1 || requested > options.length) return { ok: false, error: "invalid_max_choices" };
     maxChoices = requested;
   }
 
@@ -166,16 +166,16 @@ export type VoteAttempt = {
 /** Decides whether a vote is accepted. Pure: the store applies the unique (poll, unit) constraint as the final guard. */
 export function decideVote(attempt: VoteAttempt): VoteDecision {
   const { poll, now, roles, selectedOptionIds, hasExistingVote } = attempt;
-  if (!isOpenForVotes(poll, now)) return { ok: false, error: "pollNotOpen" };
-  if (!canVoteWithRoles(roles, poll.policy)) return { ok: false, error: "forbiddenRole" };
-  if (hasExistingVote && !poll.policy.allowChange) return { ok: false, error: "alreadyVoted" };
-  if (selectedOptionIds.length === 0) return { ok: false, error: "noOptionSelected" };
-  if (new Set(selectedOptionIds).size !== selectedOptionIds.length) return { ok: false, error: "duplicateOption" };
+  if (!isOpenForVotes(poll, now)) return { ok: false, error: "poll_not_open" };
+  if (!canVoteWithRoles(roles, poll.policy)) return { ok: false, error: "forbidden_role" };
+  if (hasExistingVote && !poll.policy.allowChange) return { ok: false, error: "already_voted" };
+  if (selectedOptionIds.length === 0) return { ok: false, error: "no_option_selected" };
+  if (new Set(selectedOptionIds).size !== selectedOptionIds.length) return { ok: false, error: "duplicate_option" };
   const known = new Set(poll.optionIds);
-  if (selectedOptionIds.some((id) => !known.has(id))) return { ok: false, error: "unknownOption" };
+  if (selectedOptionIds.some((id) => !known.has(id))) return { ok: false, error: "unknown_option" };
 
   const limit = poll.policy.kind === "votacion_multiple" ? poll.policy.maxChoices : 1;
-  if (selectedOptionIds.length > limit) return { ok: false, error: "tooManyChoices" };
+  if (selectedOptionIds.length > limit) return { ok: false, error: "too_many_choices" };
   return { ok: true };
 }
 

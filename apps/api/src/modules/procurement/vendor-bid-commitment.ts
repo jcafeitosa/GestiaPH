@@ -2,7 +2,7 @@
 // {amount_minor, bid_id, coproperty_id, currency, document_ref} and stores it in vendor_bids.bid_commitment in the same
 // transaction as the sealed payload. At opening, the application unseals the payload and recomputes the HMAC; it passes
 // that value to vendor_open_bid_countersigned, which compares it with the stored value. The application role cannot read the
-// stored value (migration 0085), so a countersigner cannot copy it. A tampered row, or a direct owner write that changes
+// stored value (migration 0092), so a countersigner cannot copy it. A tampered row, or a direct owner write that changes
 // the stored commitment, fails. assertBidCommitment (below) is the constant-time reference comparison used by the tests.
 //
 // Key. The HMAC key is derived from the seal master of the bid's own key_version with HKDF-SHA256:

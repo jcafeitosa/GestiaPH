@@ -1,7 +1,7 @@
 // M43 persistence port for the vendor portal (spec §5-§7). Pure contract plus an in-memory implementation for tests.
 // The Drizzle implementation is in vendor-bid-drizzle-repository.ts and must behave the same way.
 //
-// Limitation of migration 0085 that shapes this contract: vendor_bids has a RESTRICTIVE select policy that hides a bid
+// Limitation of migration 0092 that shapes this contract: vendor_bids has a RESTRICTIVE select policy that hides a bid
 // until a bid_openings row exists. Consequences:
 //   - a submit cannot read back what it wrote (no INSERT ... RETURNING on vendor_bids);
 //   - an idempotent replay cannot read the stored bid, so the conflict is reported without a body;
@@ -26,7 +26,7 @@ export type DomainEvent = {
   payload: Readonly<Record<string, string>>;
 };
 
-/** Actions recorded in access_audit_log (migration 0085 extends its action check). */
+/** Actions recorded in access_audit_log (migration 0092 extends its action check). */
 export type VendorAuditAction =
   | "vendor.invitation.create"
   | "vendor.bid.submit"
@@ -71,7 +71,7 @@ export type NewInvitation = {
   /** SHA-256 hex of the clear token; the clear token is never persisted (RN-1). */
   tokenHash: string;
   scopeTitle: string;
-  /** Ley 1581 personal data: stored, never read back by the app (column grant in 0085). */
+  /** Ley 1581 personal data: stored, never read back by the app (column grant in 0092). */
   contactEmail: string;
   closesAt: Date;
   expiresAt: Date;
@@ -90,7 +90,7 @@ export type RevealedBidPayload = {
 /**
  * The sealed row as the countersignature reads it through vendor_read_sealed_bid: the ciphertext, its key version, its
  * invitation (the AAD) and closes_at. No amount, no document reference, and no bid_commitment: the app role cannot read the
- * stored commitment (migration 0085), so the countersigner cannot copy it.
+ * stored commitment (migration 0092), so the countersigner cannot copy it.
  */
 export type SealedBidRow = {
   id: string;

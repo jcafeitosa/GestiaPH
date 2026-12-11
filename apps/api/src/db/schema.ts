@@ -154,6 +154,23 @@ export const memberships = pgTable(
       using: sql`${t.copropertyId} = ${currentCoproperty}`,
       withCheck: sql`${t.copropertyId} = ${currentCoproperty}`,
     }),
+    // Migration 0085. RESTRICTIVE and for gestiaph_app only: a membership may name a management company only while that
+    // company holds an ACTIVE coproperty_management link to the coproperty. The link is written by the owner connection
+    // alone (0084), so no application session can grant itself a management-company scope. Raw table names: the
+    // coproperty_management table is declared further down this file.
+    pgPolicy("memberships_active_link_insert", {
+      as: "restrictive",
+      for: "insert",
+      to: "gestiaph_app",
+      withCheck: sql`exists (select 1 from "coproperty_management" as cm where cm.coproperty_id = "memberships"."coproperty_id" and cm.management_company_id = "memberships"."management_company_id" and cm.status = 'ACTIVE' and cm.ended_at is null)`,
+    }),
+    pgPolicy("memberships_active_link_update", {
+      as: "restrictive",
+      for: "update",
+      to: "gestiaph_app",
+      using: sql`${t.copropertyId} = ${currentCoproperty}`,
+      withCheck: sql`exists (select 1 from "coproperty_management" as cm where cm.coproperty_id = "memberships"."coproperty_id" and cm.management_company_id = "memberships"."management_company_id" and cm.status = 'ACTIVE' and cm.ended_at is null)`,
+    }),
   ],
 ).enableRLS();
 
@@ -489,6 +506,32 @@ export const edgeEvents = pgTable(
     copropertyIsolation("edge_event_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
+
+/**
+ * Pre-tenant announcements from edge appliances (ADR-031, M71 §1.2). An appliance that has no tenant yet cannot be
+ * found through edge_device under FORCE RLS, so its one-time pairing code lives here, in a global table with no
+ * coproperty_id. Rows hold only hashes (code and poll token). When an admin_ph or porteria user claims the code,
+ * the row is bound to that coproperty and to the new edge_device. Access is by hash only; nothing lists this table.
+ */
+export const edgeAnnounces = pgTable(
+  "edge_announce",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    deviceKey: uuid("device_key").notNull(),
+    codeHash: text("code_hash").notNull(),
+    pollTokenHash: text("poll_token_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    boundCopropertyId: uuid("bound_coproperty_id").references(() => coproperties.id, { onDelete: "set null" }),
+    deviceId: uuid("device_id").references(() => edgeDevices.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("edge_announce_code_hash_uq").on(t.codeHash),
+    uniqueIndex("edge_announce_poll_token_hash_uq").on(t.pollTokenHash),
+    index("edge_announce_expires_idx").on(t.expiresAt),
+  ],
+);
 
 /**
  * Web push subscriptions per user and coproperty (M65 push slice). Rows are scoped to the coproperty by RLS and to the
@@ -916,7 +959,11 @@ export const reservation = pgTable(
     id: text("id").notNull().default(sql`'res-' || lpad(nextval('reservation_id_seq')::text, 3, '0')`),
     copropertyId: uuid("coproperty_id").notNull(),
     areaId: text("area_id").notNull(),
-    unitId: text("unit_id").notNull(),
+    // Migration 0065: uuid with composite FK to unit. Null only for legacy rows kept in legacyUnitRef.
+    unitId: uuid("unit_id"),
+    legacyUnitRef: text("legacy_unit_ref"),
+    // Migration 0065: who booked it (RN-6). Plain text, no FK to user.
+    bookedByUserId: text("booked_by_user_id"),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
     guestCount: integer("guest_count").notNull(),
@@ -929,11 +976,19 @@ export const reservation = pgTable(
       columns: [t.copropertyId, t.areaId],
       foreignColumns: [commonArea.copropertyId, commonArea.id],
     }).onDelete("cascade"),
+    foreignKey({
+      name: "reservation_unit_fk",
+      columns: [t.unitId, t.copropertyId],
+      foreignColumns: [units.id, units.copropertyId],
+    }),
+    index("reservation_unit_idx").on(t.copropertyId, t.unitId),
     check("reservation_range_check", sql`${t.startsAt} < ${t.endsAt}`),
     check(
       "reservation_status_check",
       sql`${t.status} in ('pending', 'confirmed', 'rejected', 'cancelled')`,
     ),
+    // Migration 0055 adds reservation_no_overlap (EXCLUDE USING gist on coproperty_id, area_id and
+    // tstzrange(starts_at, ends_at) WHERE status in pending/confirmed). drizzle-kit cannot express EXCLUDE, so it is not modelled here.
     copropertyIsolation("reservation_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -1122,7 +1177,7 @@ export const wifiCredential = pgTable(
   ],
 ).enableRLS();
 
-// M43 Portal del proveedor (docs/specs/modulos/M43-portal-proveedor.md §5). Migration 0085_vendor_portal.sql.
+// M43 Portal del proveedor (docs/specs/modulos/M43-portal-proveedor.md §5). Migration 0092_vendor_portal.sql.
 // Money is always amount_minor (bigint, minor units) plus currency (ISO 4217, default COP). Never numeric.
 
 /**
@@ -1213,7 +1268,7 @@ export const vendorBids = pgTable(
     /**
      * HMAC-SHA256 (hex, 64 chars) over the canonical JSON of {amount_minor, bid_id, coproperty_id, currency,
      * document_ref}, keyed by HKDF of the seal master (vendor-bid-commitment.ts). Checked inside
-     * vendor_open_bid_countersigned (CISO P1a). The app role has no SELECT on this column (migration 0085), so a
+     * vendor_open_bid_countersigned (CISO P1a). The app role has no SELECT on this column (migration 0092), so a
      * countersigner cannot copy it. It reveals nothing without the master key.
      */
     bidCommitment: text("bid_commitment").notNull(),
@@ -1237,7 +1292,7 @@ export const vendorBids = pgTable(
     }).onDelete("restrict"),
     copropertyIsolation("vendor_bids_tenant_isolation", t.copropertyId),
     // A bid is hidden until it is opened, except to the countersigner whose pending approval proves it (the proof is the
-    // approval row, checked by vendor_bid_countersignable; no app.* setting). See migration 0085 and the M43 spec, RN-4.
+    // approval row, checked by vendor_bid_countersignable; no app.* setting). See migration 0092 and the M43 spec, RN-4.
     pgPolicy("vendor_bids_hidden_until_opened", {
       as: "restrictive",
       for: "select",
@@ -1298,7 +1353,7 @@ export const bidOpenings = pgTable(
 ).enableRLS();
 
 /**
- * Coproperties with at least one opening (CISO review item 3; migration 0085). The integrity job enumerates through
+ * Coproperties with at least one opening (CISO review item 3; migration 0092). The integrity job enumerates through
  * vendor_bid_integrity_coproperties(), which reads only this table. An AFTER INSERT trigger on bid_openings keeps it.
  * Ids only. The policy is keyed on current_user (the owner), never on a setting, and the app role has no grant.
  */
@@ -1589,5 +1644,44 @@ export const pollBallot = pgTable(
       foreignColumns: [poll.copropertyId, poll.id],
     }).onDelete("cascade"),
     copropertyIsolation("poll_ballot_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// M70 Wi-Fi de evento: una credencial por reserva confirmada (evento reservation.booking.confirmed.v1 del M7). Un solo
+// usuario para los invitados, válido en la ventana de la reserva más los buffers, con tope de sesiones simultáneas igual a
+// la ocupación máxima del espacio. La contraseña se guarda como hash bcrypt (para RADIUS) y cifrada (AES-256-GCM) para que
+// quien reservó pueda volver a verla mientras la reserva esté activa. No hay FK a reservation: la tabla es del M7.
+export const wifiEventCredential = pgTable(
+  "wifi_event_credential",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    reservationId: uuid("reservation_id").notNull(),
+    bookerUserId: text("booker_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    sourceEventId: uuid("source_event_id").notNull(),
+    username: text("username").notNull(),
+    passwordHash: text("password_hash").notNull(),
+    passwordEnc: text("password_enc").notNull(),
+    maxGuests: integer("max_guests").notNull(),
+    validFrom: timestamp("valid_from", { withTimezone: true }).notNull(),
+    validUntil: timestamp("valid_until", { withTimezone: true }).notNull(),
+    status: text("status").notNull().default("active"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    rotatedAt: timestamp("rotated_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("wifi_event_credential_username_unique").on(t.copropertyId, t.username),
+    unique("wifi_event_credential_reservation_unique").on(t.copropertyId, t.reservationId),
+    unique("wifi_event_credential_source_event_unique").on(t.copropertyId, t.sourceEventId),
+    check("wifi_event_credential_status_check", sql`${t.status} in ('active', 'revoked')`),
+    check("wifi_event_credential_username_check", sql`${t.username} ~ '^[a-z0-9._-]{3,32}$'`),
+    check("wifi_event_credential_guests_check", sql`${t.maxGuests} between 1 and 5000`),
+    check("wifi_event_credential_window_check", sql`${t.validUntil} > ${t.validFrom}`),
+    copropertyIsolation("wifi_event_credential_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();

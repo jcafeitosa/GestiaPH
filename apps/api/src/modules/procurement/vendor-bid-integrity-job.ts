@@ -8,7 +8,7 @@
 //
 // Each run enumerates the coproperties that have openings, verifies each one on the owner connection (verifyCoproperty, in a
 // coproperty-scoped owner transaction), and, for every coproperty with a divergence:
-//   1. persists one row per divergent opening in vendor_bid_integrity_alerts (ids only, migration 0085), and
+//   1. persists one row per divergent opening in vendor_bid_integrity_alerts (ids only, migration 0092), and
 //   2. calls the alert sender (the structured console line, until an alert channel exists).
 // A coproperty whose persistence or alert fails is logged as a structured error and the run goes on with the others; a run
 // with any persistence failure then throws, so the scheduler reports it.

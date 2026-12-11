@@ -1,7 +1,7 @@
 // M43 integrity audit (CEO condition 2): verifyOpenedBids recomputes the commitment of each opening with the app's key over
 // the stored values and compares it with bid_openings.commitment. A tampered stored value must produce one
 // vendor.bid.commitment_divergence audit row naming the bid, and a warning that carries no values. Runs only when
-// TEST_DATABASE_URL is set (Postgres 16, migration 0085). The owner writes the tamper: gestiaph_app has no UPDATE on bid_openings.
+// TEST_DATABASE_URL is set (Postgres 16, migration 0092). The owner writes the tamper: gestiaph_app has no UPDATE on bid_openings.
 import { beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";

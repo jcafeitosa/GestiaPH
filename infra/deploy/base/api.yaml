@@ -7,6 +7,8 @@
 #
 # Image: the tag or digest is set by the overlay (images:). Never deploy an untagged or `latest` image.
 # Secrets are referenced by name only (gestiaph-api-secrets). Values are created out of band; see the runbook.
+# gestiaph-api-secrets holds DATABASE_URL, the gestiaph_api login (P0 G-TENANT). The owner URL lives in gestiaph-migrate-secrets,
+# which only the migrate Job mounts, so the API pod never holds DDL credentials.
 apiVersion: v1
 kind: ConfigMap
 metadata:
