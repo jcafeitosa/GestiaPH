@@ -37,6 +37,7 @@
 | [ADR-032](ADR-032-openbot-modulo-plataforma-integracao.md) | OpenBot como módulo da plataforma (M64): fronteira de dados, SSO, eventos NATS por organização, UI embutida e fatias | proposed |
 | [ADR-035](ADR-035-analytics-vision-360.md) | Analytics Visión 360: fatos agregados com RLS, projetores sobre M73 e predição determinística | proposed |
 | [ADR-036](ADR-036-modelo-confianca-guc-tenant.md) | Modelo de confiança dos GUC de tenant: opção A agora, B' como gate de go-live | accepted (B' pendente) |
+| [ADR-052](ADR-052-openbot-fork-vs-n8n-nod.md) | Fork OpenBot ou n8n-io/nod como base do runtime de agentes (M64) | proposed |
 | [ADR-051](ADR-051-paridade-dev-local-e-producao.md) | Paridade entre o ambiente local (OrbStack) e a infra de deploy: compose com perfis, Kustomize como espelho de produção | proposed |
 | [ADR-050](ADR-050-onboarding-casco-do-tenant.md) | Onboarding (M62): a plataforma cria só o casco do tenant (função SECURITY DEFINER auditada) | accepted (CEO 2026-12-10) |
 
