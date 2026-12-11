@@ -5,6 +5,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Fixed project name: a git worktree has another directory name, and compose would start a second stack instead of
+# reusing the running one.
+export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-gestiaph}"
+
 # Read only the keys we need from .env; never echo them.
 envval() { grep -E "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2- || true; }
 OWNER_PW="${POSTGRES_OWNER_PASSWORD:-$(envval POSTGRES_OWNER_PASSWORD)}"
