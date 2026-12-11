@@ -264,11 +264,55 @@ export function verifyCheckpointAgainstTrail(
 }
 
 /** HTTPS only, no redirects, a timeout, and a refusal raised to the caller (the checkpoint job retries or alerts). */
+/**
+ * Accepts only a public https URL for the checkpoint sink. Refuses http, userinfo, a non-default port, and hosts that
+ * point inside the network (loopback, private, link-local, CGNAT, metadata and internal names), so the API cannot be
+ * steered into probing internal services (SSRF). Literal addresses and names are checked here; DNS rebinding is covered
+ * by refusing redirects and by the egress policy of the environment, which must also block private ranges.
+ */
+export function assertSafeCheckpointUrl(raw: string): URL {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error("audit_checkpoint_sink_insecure: AUDIT_CHECKPOINT_URL is not a valid URL");
+  }
+  if (url.protocol !== "https:") throw new Error("audit_checkpoint_sink_insecure: an https URL is required");
+  if (url.username || url.password) throw new Error("audit_checkpoint_sink_unsafe: credentials in the URL are refused");
+  if (url.port && url.port !== "443") throw new Error("audit_checkpoint_sink_unsafe: only the default https port is allowed");
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (isInternalHost(host)) throw new Error("audit_checkpoint_sink_unsafe: the URL points to an internal or private address");
+  return url;
+}
+
+const INTERNAL_NAME = /(^|\.)(localhost|localdomain|internal|local|lan|home|corp|intranet|svc|cluster\.local|metadata\.google\.internal)$/;
+
+function isInternalHost(host: string): boolean {
+  if (!host || INTERNAL_NAME.test(host) || !host.includes(".") && !host.includes(":")) return true;
+  const v4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    return (
+      a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) || (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19)) ||
+      a >= 224
+    );
+  }
+  if (host.includes(":")) {
+    if (host === "::" || host === "::1") return true;
+    if (host.startsWith("::ffff:")) return true;
+    const first = parseInt(host.split(":")[0] || "0", 16);
+    return (first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80 || (first & 0xff00) === 0xff00;
+  }
+  return false;
+}
+
 export function httpCheckpointSink(url: string, fetchImpl: typeof fetch = fetch): CheckpointSink {
-  if (!url.startsWith("https://")) throw new Error("audit_checkpoint_sink_insecure: an https URL is required");
+  const safe = assertSafeCheckpointUrl(url).toString();
   return {
     async publish(checkpoint) {
-      const response = await fetchImpl(url, {
+      const response = await fetchImpl(safe, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(checkpoint),
