@@ -110,6 +110,7 @@ jobs:
           relay_url="postgres://gestiaph_relay:$relay_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$relay_url"
           echo "TEST_RELAY_DATABASE_URL=$relay_url" >> "$GITHUB_ENV"
+          echo "MIGRATE_DATABASE_URL=$url" >> "$GITHUB_ENV"
           app_url="postgres://gestiaph_api:$api_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$app_url"
           echo "APP_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
@@ -228,6 +229,7 @@ jobs:
           relay_url="postgres://gestiaph_relay:$relay_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$relay_url"
           echo "TEST_RELAY_DATABASE_URL=$relay_url" >> "$GITHUB_ENV"
+          echo "MIGRATE_DATABASE_URL=$url" >> "$GITHUB_ENV"
           app_url="postgres://gestiaph_api:$api_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$app_url"
           echo "APP_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
@@ -284,6 +286,7 @@ jobs:
           relay_url="postgres://gestiaph_relay:$relay_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$relay_url"
           echo "TEST_RELAY_DATABASE_URL=$relay_url" >> "$GITHUB_ENV"
+          echo "MIGRATE_DATABASE_URL=$url" >> "$GITHUB_ENV"
           app_url="postgres://gestiaph_api:$api_pass@127.0.0.1:5432/gestiaph"
           echo "::add-mask::$app_url"
           echo "APP_DATABASE_URL=$app_url" >> "$GITHUB_ENV"
@@ -384,15 +387,20 @@ jobs:
     name: Docker build
     runs-on: ubuntu-latest
     env:
-      # Build-time placeholders for compose interpolation only; no container from this build is run here.
-      POSTGRES_PASSWORD: ci-build-only-not-a-secret
-      POSTGRES_OWNER_PASSWORD: ci-build-only-not-a-secret
-      POSTGRES_API_PASSWORD: ci-build-only-not-a-secret
-      BETTER_AUTH_SECRET: ci-build-only-not-a-secret
       WOMPI_ENV: sandbox
       APP_ENV: production
     steps:
       - uses: actions/checkout@v4
+
+      # Compose interpolation needs values, but this build runs no container. Random per run, masked, never literals.
+      - name: Generate build-only interpolation values
+        run: |
+          set -euo pipefail
+          for var in POSTGRES_PASSWORD POSTGRES_OWNER_PASSWORD POSTGRES_API_PASSWORD BETTER_AUTH_SECRET; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            echo "$var=$value" >> "$GITHUB_ENV"
+          done
 
       - name: Build images
         run: docker compose build
