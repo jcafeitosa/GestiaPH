@@ -352,7 +352,19 @@ const SEEDED_TABLES = [
  * Tenant tables this suite does not seed for A and B. The generic checks still run on them, but they prove nothing for an
  * empty table, so each entry says why it is not seeded here. An entry needs a non-empty reason.
  */
+const ANALYTICS_COVERAGE_REASON =
+  "not seeded here. M75 analytics core (migration 0099): cross-tenant read/write, portfolio scope and fail-closed checks are in tenant/analytics-rls.test.ts.";
+const ANALYTICS_FACT_PARTITIONS = [
+  "2026_12", "2027_01", "2027_02", "2027_03", "2027_04", "2027_05",
+  "2027_06", "2027_07", "2027_08", "2027_09", "2027_10", "2027_11", "2027_12", "default",
+].map((m) => `analytics_fact_daily_${m}`);
 const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
+  analytics_fact_daily: ANALYTICS_COVERAGE_REASON,
+  analytics_metric_latest: ANALYTICS_COVERAGE_REASON,
+  analytics_applied_event: ANALYTICS_COVERAGE_REASON,
+  analytics_coverage: ANALYTICS_COVERAGE_REASON,
+  analytics_projector_dlq: ANALYTICS_COVERAGE_REASON,
+  ...Object.fromEntries(ANALYTICS_FACT_PARTITIONS.map((t) => [t, ANALYTICS_COVERAGE_REASON])),
   bid_opening_index: "not seeded here. Owner-only by policy (current_user), no app grant; checked in vendor-bid-integrity.test.ts and vendor-bid-integrity-catalog.test.ts (M43 integrity index).",
   vendor_bid_integrity_alerts: "not seeded here. Written by the integrity job in the owner scope; checked in vendor-bid-integrity.test.ts (M43 alerts), no app grant.",
   bid_opening_approvals: "not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 bid openings), not verified here.",
