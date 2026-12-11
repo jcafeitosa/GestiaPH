@@ -123,9 +123,10 @@ describe.skipIf(!DB_TESTS)("CEO 2026-12-10: staff and accountant positive cases"
     expect((await app.handle(req("GET", "/v1/coefficients/current", DEV_USER_THETA))).status).toBe(403);
   });
 
-  test("accountant reads approvals and rendición status", async () => {
+  test("accountant reads approvals; rendición status passes the role check and answers 501", async () => {
     expect((await app.handle(req("GET", "/v1/governance/approvals", DEV_USER_IOTA))).status).toBe(200);
-    expect((await app.handle(req("GET", "/v1/governance/rendicion-status", DEV_USER_IOTA))).status).toBe(200);
+    // Rendición (M32) has no persistence yet: the role check passes and the route answers 501 (no fixture data).
+    expect((await app.handle(req("GET", "/v1/governance/rendicion-status", DEV_USER_IOTA))).status).toBe(501);
   });
 });
 
