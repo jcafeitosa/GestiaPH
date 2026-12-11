@@ -49,12 +49,16 @@ import {
   handleChangePqrsStatus,
   handleCreatePqrs,
   handleGetPqrs,
+  handleApproveReservation,
+  handleCancelReservation,
   handleCreateReservation,
+  handleRejectReservation,
   handleCreateSecurityIncident,
   handleListCommonAreas,
   handleListObligations,
   handleListParcels,
   handleListPqrs,
+  handleListMyReservations,
   handleListReservations,
   handleListSacTickets,
   handleListSecurityIncidents,
@@ -88,6 +92,7 @@ import {
   handleListPlatformCoproperties,
   handleStartSupportSession,
 } from "./modules/platform/handlers.ts";
+import { PILOT_LEAD_PATH, handlePilotLead, pilotLeadPreflight, withPilotLeadCors } from "./modules/platform/pilot-lead.ts";
 import { handleComplianceSupportSessions } from "./modules/platform/compliance.ts";
 import {
   handleGetClient,
@@ -165,6 +170,7 @@ import {
 } from "./modules/wifi/handlers.ts";
 import { handlePortalBanner } from "./modules/wifi/portal-handlers.ts";
 import { handleRadiusAuthorize } from "./modules/wifi/radius-handlers.ts";
+import { handleClaimEdgePairing, handleEdgeAnnounce, handleEdgeAnnounceStatus } from "./edge/pairing-handlers.ts";
 import { handleCreateNasDevice, handleRotateNasApiKey, handleRotateRadiusSecret } from "./modules/wifi/nas-handlers.ts";
 
 const wompiConfig = getWompiConfig();
@@ -205,6 +211,7 @@ const ROUTE_LIST = {
     parcels: "GET /v1/parcels/pending",
     commonAreas: "GET /v1/common-areas",
     reservations: "GET|POST /v1/reservations",
+    reservationsMine: "GET /v1/reservations/mine",
     workforceTasks: "GET /v1/workforce/tasks",
     workforceTaskPatch: "PATCH /v1/workforce/tasks/:id",
     securityIncidents: "GET|POST /v1/security/incidents",
@@ -237,7 +244,25 @@ const ROUTE_LIST = {
 
 export function createApp() {
   const app = new Elysia({ name: "gestiaph-api" })
+    // Public pilot-lead form: the marketing origin may preflight and POST this one route, without credentials.
+    // Registered before the global CORS so its preflight is answered here.
+    .onRequest(({ request, set }) => {
+      if (request.method === "OPTIONS" && new URL(request.url).pathname === PILOT_LEAD_PATH) {
+        // The global CORS may already have staged Allow-Credentials; this route never takes credentials.
+        delete set.headers["access-control-allow-credentials"];
+        return pilotLeadPreflight(request);
+      }
+    })
     .use(cors({ origin: env.WEB_ORIGIN, credentials: true }))
+    // The global CORS adds Allow-Credentials to every response. The pilot-lead route never takes credentials.
+    .mapResponse({ as: "global" }, ({ request, response, set }) => {
+      if (new URL(request.url).pathname !== PILOT_LEAD_PATH) return;
+      delete set.headers["access-control-allow-credentials"];
+      if (response instanceof Response) {
+        response.headers.delete("access-control-allow-credentials");
+        return response;
+      }
+    })
     .use(openapi({ enabled: ROUTE_LIST_VISIBLE }))
     .use(authMacro)
     .onRequest(({ request }) => {
@@ -374,8 +399,20 @@ export function createApp() {
     .get("/v1/reservations", async ({ request }) =>
       handleListReservations(request),
     )
+    .get("/v1/reservations/mine", async ({ request }) =>
+      handleListMyReservations(request),
+    )
     .post("/v1/reservations", async ({ request }) =>
       handleCreateReservation(request),
+    )
+    .post("/v1/reservations/:id/approve", async ({ request, params }) =>
+      handleApproveReservation(request, params.id),
+    )
+    .post("/v1/reservations/:id/reject", async ({ request, params }) =>
+      handleRejectReservation(request, params.id),
+    )
+    .post("/v1/reservations/:id/cancel", async ({ request, params }) =>
+      handleCancelReservation(request, params.id),
     )
     .get("/v1/workforce/tasks", async ({ request }) =>
       handleListWorkTasks(request),
@@ -409,6 +446,12 @@ export function createApp() {
     )
     .post("/v1/internal/radius/:coproperty_id/authorize", async ({ request, params }) =>
       runInRequestTx(() => handleRadiusAuthorize(request, params.coproperty_id)),
+    )
+    // Edge appliance pairing (ADR-031, M71 P2): announce and status are public by design, claim needs a tenant role.
+    .post("/v1/edge/announce", async ({ request }) => runInRequestTx(() => handleEdgeAnnounce(request)))
+    .get("/v1/edge/announce/status", async ({ request }) => runInRequestTx(() => handleEdgeAnnounceStatus(request)))
+    .post("/v1/seguridad/video/pairing/claim", async ({ request }) =>
+      runInRequestTx(() => handleClaimEdgePairing(request)),
     )
     .get("/v1/wifi/event-credentials", async ({ request }) => runInRequestTx(() => handleListEventCredentials(request)))
     .post("/v1/wifi/event-credentials/:id/regenerate", async ({ request, params }) =>
@@ -467,6 +510,7 @@ export function createApp() {
     .post("/v1/platform/support-sessions", async ({ request }) =>
       handleStartSupportSession(request),
     )
+    .post(PILOT_LEAD_PATH, async ({ request }) => withPilotLeadCors(request, await handlePilotLead(request)))
     .get("/v1/public/vendor-bids/:token", ({ params }) =>
       handlePublicVendorBid(params.token),
     )

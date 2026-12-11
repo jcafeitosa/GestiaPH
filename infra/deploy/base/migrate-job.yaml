@@ -4,8 +4,8 @@
 # BeforeHookCreation deletes the previous Job before creating a new one, so the same name is reusable.
 # Outside Argo CD (the local up.sh script), the script deletes the Job before applying it again.
 #
-# The Job connects with DATABASE_URL from gestiaph-api-secrets, which must be the owner role (gestiaph_owner),
-# as in compose. Migrations need DDL, the API runtime should not (ADR-033 section 4, to change in I1).
+# The Job connects with MIGRATE_DATABASE_URL from gestiaph-migrate-secrets, which must be the owner role (gestiaph_owner),
+# as in compose. Migrations need DDL; the API runtime does not, and never mounts that Secret (ADR-033 section 4, to change in I1).
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -44,7 +44,7 @@ spec:
             - configMapRef:
                 name: gestiaph-api-config
             - secretRef:
-                name: gestiaph-api-secrets
+                name: gestiaph-migrate-secrets
           env:
             - name: HOME
               value: /tmp

@@ -32,7 +32,7 @@ import {
 import { obligationsListSchema, pqrsListSchema } from "@gestiaph/contracts/operations";
 import { councilDashboardSummarySchema } from "@gestiaph/contracts/council";
 import { approvalsListSchema, rendicionStatusSchema } from "@gestiaph/contracts/governance";
-import { commonAreasListSchema, reservationsListSchema } from "@gestiaph/contracts/reservations";
+import { commonAreasListSchema, reservationActionResponseSchema, reservationsListSchema } from "@gestiaph/contracts/reservations";
 import {
   intranetPostCreateBodySchema,
   intranetPostEnvelopeSchema,
@@ -40,6 +40,13 @@ import {
   intranetPostPatchBodySchema,
 } from "@gestiaph/contracts/intranet";
 import { workTasksListSchema } from "@gestiaph/contracts/workforce";
+import {
+  edgeAnnounceBodySchema,
+  edgeAnnouncedSchema,
+  edgeAnnounceStatusSchema,
+  edgePairingClaimBodySchema,
+  edgePairingClaimedSchema,
+} from "@gestiaph/contracts/edge";
 import { securityIncidentsListSchema } from "@gestiaph/contracts/security";
 import {
   nasApiKeyRotatedSchema,
@@ -636,6 +643,13 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH, Role.DIRECTOR, Role.PORTERIA, Role.STAFF],
     response: reservationsListSchema,
   },
+  "GET /v1/reservations/mine": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "List the reservations of the units the resident holds",
+    roles: [...RESIDENT_ROLES],
+    response: reservationsListSchema,
+  },
   "POST /v1/reservations": {
     access: "tenant",
     tag: "reservations",
@@ -644,6 +658,27 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     body: reservationCreateBodySchema,
     response: reservationCreateResponseSchema,
     successStatus: 201,
+  },
+  "POST /v1/reservations/:id/approve": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Approve a pending common-area reservation",
+    roles: [Role.ADMIN_PH],
+    response: reservationActionResponseSchema,
+  },
+  "POST /v1/reservations/:id/reject": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Reject a pending common-area reservation",
+    roles: [Role.ADMIN_PH],
+    response: reservationActionResponseSchema,
+  },
+  "POST /v1/reservations/:id/cancel": {
+    access: "tenant",
+    tag: "reservations",
+    summary: "Cancel a reservation (admin, or the resident who holds the unit)",
+    roles: [Role.ADMIN_PH, Role.RESIDENTE, Role.COPROPIETARIO],
+    response: reservationActionResponseSchema,
   },
   "GET /v1/workforce/tasks": {
     access: "tenant",
@@ -674,6 +709,31 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH, Role.PORTERIA, Role.STAFF],
     body: securityIncidentCreateBodySchema,
     response: securityIncidentCreateResponseSchema,
+    successStatus: 201,
+  },
+
+  // Edge video security (M71): zero-touch pairing
+  "POST /v1/edge/announce": {
+    access: "public",
+    tag: "security",
+    summary: "Announce an edge appliance and receive a pairing code",
+    body: edgeAnnounceBodySchema,
+    response: edgeAnnouncedSchema,
+    successStatus: 201,
+  },
+  "GET /v1/edge/announce/status": {
+    access: "public",
+    tag: "security",
+    summary: "Poll the pairing status of an announced edge appliance",
+    response: edgeAnnounceStatusSchema,
+  },
+  "POST /v1/seguridad/video/pairing/claim": {
+    access: "tenant",
+    tag: "security",
+    summary: "Claim an edge appliance with its pairing code",
+    roles: [Role.ADMIN_PH, Role.PORTERIA],
+    body: edgePairingClaimBodySchema,
+    response: edgePairingClaimedSchema,
     successStatus: 201,
   },
 
@@ -924,6 +984,11 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   },
 
   // Platform: sales
+  "POST /v1/public/pilot-leads": {
+    access: "public",
+    tag: "platform-sales",
+    summary: "Submit a pilot request from the public site (consent recorded, rate limited, CORS only for MARKETING_ORIGIN)",
+  },
   "POST /v1/platform/sales/leads": {
     access: "platform",
     tag: "platform-sales",

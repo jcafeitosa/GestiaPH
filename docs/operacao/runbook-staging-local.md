@@ -75,22 +75,33 @@ No cree el namespace a mano: `up.sh` lo rechazaría si no tuviera la etiqueta.
 ```bash
 NS=gestiaph-staging
 OWNER_PW="$(openssl rand -hex 24)"
+API_PW="$(openssl rand -hex 24)"
 DB_PW="$(openssl rand -hex 24)"
 
 kubectl -n "$NS" create secret generic gestiaph-db-secrets \
   --from-literal=POSTGRES_PASSWORD="$DB_PW" \
-  --from-literal=POSTGRES_OWNER_PASSWORD="$OWNER_PW"
+  --from-literal=POSTGRES_OWNER_PASSWORD="$OWNER_PW" \
+  --from-literal=POSTGRES_API_PASSWORD="$API_PW"
 
+# DATABASE_URL is the runtime login gestiaph_api (P0 G-TENANT). The owner lives only in gestiaph-migrate-secrets,
+# which the migrate Job mounts and the API pod does not.
 kubectl -n "$NS" create secret generic gestiaph-api-secrets \
-  --from-literal=DATABASE_URL="postgres://gestiaph_owner:${OWNER_PW}@db:5432/gestiaph" \
+  --from-literal=DATABASE_URL="postgres://gestiaph_api:${API_PW}@db:5432/gestiaph" \
   --from-literal=BETTER_AUTH_SECRET="$(openssl rand -hex 32)"
+
+kubectl -n "$NS" create secret generic gestiaph-migrate-secrets \
+  --from-literal=MIGRATE_DATABASE_URL="postgres://gestiaph_owner:${OWNER_PW}@db:5432/gestiaph"
 ```
+
+`up.sh` comprueba que estas claves existan (no solo los Secrets) y se detiene si falta alguna:
+`POSTGRES_PASSWORD`, `POSTGRES_OWNER_PASSWORD`, `POSTGRES_API_PASSWORD` en `gestiaph-db-secrets`; `DATABASE_URL` en
+`gestiaph-api-secrets`; y `MIGRATE_DATABASE_URL` en `gestiaph-migrate-secrets`.
 
 Reglas:
 
 - Los valores son sintéticos y se generan en su máquina. No los copie a archivos del repositorio ni a chats.
 - Si el namespace ya existe con otra propietaria, `up.sh` se niega a usarlo.
-- La contraseña de `gestiaph_owner` debe ser la misma en `gestiaph-db-secrets` y en `DATABASE_URL`. Si las cambia, borre
+- La contraseña de `gestiaph_owner` debe ser la misma en `gestiaph-db-secrets` y en `MIGRATE_DATABASE_URL`, y la de `gestiaph_api` en `POSTGRES_API_PASSWORD` y `DATABASE_URL`. Si las cambia, borre
   también el PVC del StatefulSet `db` (esto borra datos de staging local, que son sintéticos).
 
 ## 5. Acceso
