@@ -324,7 +324,7 @@ Debate simulado com a equipe completa (CEO, CTO, SD, SA, DP, CPO, CFO, COO, CMO,
 | CHRO | Minuta e turno do guarda ligados a `staff_id` e turno (RH-M3). Marcação offline sem outbox gera registro órfão. | Vínculo turno ↔ visita (Q-11) |
 | CCO | Sem impacto direto: M3 não é canal de venda. Publicidade em tela de portería exige G-MEDIA e fica fora de M3. | Nenhuma no M3 |
 | CCS | Piloto portería + PQRS em até 30 dias. SLA 4 h de bloqueio de portería sem equipe L3 on-call é papel. Métrica `first_visitor_checkin`. | D-8; equipe 24/7 de IoT |
-| CSO | Biometria off (G-DPA-BIO). Visitante: documento e nome; foto com retenção configurável (padrão de 90 dias, D-7). Templates on-device. Escalado para M21 (OPS-WF01). Apertura remota com motivo. ACL MQTT é do CTO (ADR-001 e ADR-004). | RN-5; D-7; C-5 |
+| CSO | Biometria off (G-DPA-BIO). Visitante: documento e nome; foto só se existisse, com retenção configurável (padrão de 90 dias, D-7; M3 não coleta foto). Templates on-device. Escalado para M21 (OPS-WF01). Apertura remota com motivo. ACL MQTT é do CTO (ADR-001 e ADR-004). | RN-5; D-7; C-5 |
 | Legal | Sem parecer. Texto de autorização do visitante, menores, placas, CCTV e RNBD dependem de asesor. Ley 1581: finalidade, retenção e borrado programado. | RN-9 a RN-11; Q-4 a Q-7 |
 | Crítico | Portería + visitantes + Ley 1581 acoplados a PQRS multiplicam os gates de E1. MQTT aberto em 1883 bloqueava qualquer edge real (superado, ver C-1). | C-1 a C-5 |
 
