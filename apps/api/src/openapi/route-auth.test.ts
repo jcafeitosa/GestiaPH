@@ -45,6 +45,18 @@ const PERMANENT_GAPS: Record<RouteKey, { checks: GapCheck[]; reason: string }> =
   "POST /v1/calls/token": { checks: ["403_role"], reason: "validates the room kind (422) before the per-kind role grant; role rule lives in livekit/rooms.ts" },
   "POST /v1/calls/recording/consent": { checks: ["403_role"], reason: "validates the room (422) before the role check; needs a real room fixture" },
   "POST /v1/calls/recording/start": { checks: ["403_role"], reason: "validates the room (422) before the role check; needs a real room fixture" },
+  // Documents: the handler loads the asset (404 for an unknown id) or parses the multipart body (422 for a JSON body)
+  // before its capability check. This suite probes a random id with a JSON body, so the 403 is not reachable here.
+  "POST /v1/documents/assets": { checks: ["403_role"], reason: "parses the multipart body (422) before the category role check; suite sends JSON" },
+  "DELETE /v1/documents/assets/:id": { checks: ["403_role"], reason: "loads the asset (404 for an unknown id) before the archive role check" },
+  "POST /v1/documents/assets/:id/versions": { checks: ["403_role"], reason: "loads the asset (404) and parses the body (422) before the edit role check" },
+  "POST /v1/documents/assets/:id/submit-review": { checks: ["403_role"], reason: "loads the asset (404 for an unknown id) before the edit role check" },
+  "POST /v1/documents/assets/:id/return-draft": { checks: ["403_role"], reason: "loads the asset (404 for an unknown id) before the edit role check" },
+  "POST /v1/documents/assets/:id/approve": { checks: ["403_role"], reason: "loads the asset (404) before the approve role check" },
+  "POST /v1/documents/assets/:id/publish": { checks: ["403_role"], reason: "loads the asset (404) before the publish role check" },
+  "POST /v1/documents/assets/:id/archive": { checks: ["403_role"], reason: "loads the asset (404 for an unknown id) before the archive role check" },
+  "GET /v1/documents/assets/:id/access-log": { checks: ["403_role"], reason: "loads the asset (404 for an unknown id) before the log role check" },
+  "POST /v1/documents/assets/:id/signature-requests": { checks: ["403_role"], reason: "loads the asset (404 for an unknown id) before the admin_ph check" },
 };
 
 function gapFor(key: RouteKey, check: GapCheck): { checks: GapCheck[]; reason: string } | undefined {

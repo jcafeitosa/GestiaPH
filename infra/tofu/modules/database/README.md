@@ -1,9 +1,9 @@
-# Módulo `database` (placeholder, I0)
+# Módulo `database`
 
-**Estado:** vacío. Nenhum recurso definido.
+**Estado:** modelado para DigitalOcean Managed PostgreSQL. Validado con OpenTofu 1.13.2. No invocado desde la raíz.
 
-**Responsabilidad prevista (ADR-033 sección 5):** PostgreSQL gestionado con PITR, réplica entre regiones, restore probado cada trimestre, usuario dueño no superusuario (G-TENANT), sin `BYPASSRLS`.
+**Recursos:** `digitalocean_database_cluster` privado en la VPC y `digitalocean_database_firewall` que solo admite el clúster DOKS.
 
-**Nota:** `infra/deploy/overlays/local-staging/db.yaml` es solo local y NO es el equivalente de nube.
+**Roles:** `gestiaph_owner`, `gestiaph_api` y el rol del relay se crean con `infra/postgres/sql/owner-bootstrap.sql`, no aquí, para que ninguna contraseña entre al estado.
 
-**Bloqueado por:** proveedor y región.
+**Pendiente antes de aplicar:** versión mayor de PostgreSQL disponible en DigitalOcean (el proyecto apunta a 19 en local), retención de PITR para el RPO/RTO del plano de backup, tamaño y presupuesto.
