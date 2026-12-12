@@ -40,3 +40,4 @@
 - [2026-12-12-ciso-655-audit-chain-env.md](2026-12-12-ciso-655-audit-chain-env.md)
 - [2026-12-12-critic-pr609.md](2026-12-12-critic-pr609.md)
 - [2026-12-12-qa-pr609.md](2026-12-12-qa-pr609.md)
+- [2026-12-12-qa-pr609-r2.md](2026-12-12-qa-pr609-r2.md)
