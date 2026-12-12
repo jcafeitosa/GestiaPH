@@ -1,4 +1,4 @@
-// M11 work task persistence (migration 0101) against Postgres: the grants the app role holds, the append-only history,
+// M11 work task persistence (migration 0105) against Postgres: the grants the app role holds, the append-only history,
 // the database-level PQRS link, the history written by the store, the create-from-PQRS route with its role gate, and
 // cross-tenant isolation of the new table. Runs only when TEST_DATABASE_URL is set; role gates that run before the
 // database are covered without it.
@@ -124,7 +124,7 @@ async function resetWithEmptyHistory(): Promise<void> {
   await ownerTx(DEV_COPROPERTY_A, (tx) => tx.execute(sql`truncate "work_task_event"`));
 }
 
-describe("grants of migration 0101 (no database needed beyond the migrated schema)", () => {
+describe("grants of migration 0105 (no database needed beyond the migrated schema)", () => {
   test.skipIf(!DB_TESTS)(
     "gestiaph_app may insert tasks, change only status and assignee, and append history",
     async () => {
