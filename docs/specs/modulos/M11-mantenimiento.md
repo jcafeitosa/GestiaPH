@@ -9,7 +9,7 @@ prioridade: P1
 # M11 Mantenimiento (tablero de tareas y órdenes de trabajo): spec técnica
 
 > **Estado auditado (2026-12-12):** `parcial` · 45% · P1 · dono SD — [índice único de módulos](../../modulos/README.md). Tarefas list/patch/atribuir + work-order 0105; sem preventivos completos, evidência fotográfica ou SLA. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
-> **D19 (Julio, 2026-12-12) check-points/manutenção:** QR é o padrão, NFC também vale; leitura só pelo app da plataforma, offline, PIN sem email — o QR do ativo é compartilhado com a manutenção preventiva.
+> **D19 (Julio, 2026-12-12) check-points/manutenção:** QR é o padrão, NFC também vale; leitura só pelo app da plataforma, offline, PIN sem email — o QR do ativo é compartilhado com a manutenção preventiva. Regra no corpo: RN-16 de [M21](M21-seguridad-conjunto.md) (dono do check-point); em M11 a mesma placa abre o checklist de manutenção do ativo, sem código paralelo.
 
 Status: `parcial` (evidência: tabela `work_task` com RLS na migration `0013_operations_tenant_tables.sql`, colunas e histórico `work_task_event` na migration `0105_work_order_persistence.sql`, acesso por `operations/store.ts`, máquina de estados em `operations/work-order-policy.ts`, isolamento em `operations/tenant-isolation.test.ts`; sem MQTT, preventivos nem OT completas, sem tabela `work_order`) · Preparação: `bloqueado` (G-TENANT para E5; G-OPS e G-HW-OEM para MQTT/GA; dono: CEO para D-1 a D-12; asesor legal para Q-1 a Q-3 e D-13) · Jurisdição: CO · Épica: E5 · Catálogo: [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) (fila `M11`, App Campo / PWA Campo, UX-D6)
 
