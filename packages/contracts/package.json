@@ -32,7 +32,8 @@
     "./communications": "./src/communications.ts",
     "./access": "./src/access.ts",
     "./polls": "./src/polls.ts",
-    "./push": "./src/push.ts"
+    "./push": "./src/push.ts",
+    "./events": "./src/events.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

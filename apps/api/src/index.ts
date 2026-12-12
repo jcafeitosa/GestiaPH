@@ -7,6 +7,7 @@ import { assertApiDatabaseRole } from "./db/role-guard.ts";
 import { createShutdown, installShutdownHandlers } from "./shutdown.ts";
 import { logError, logInfo } from "./observability/logger.ts";
 import { installProcessErrorHandlers } from "./observability/process-errors.ts";
+import { startOutboxRelayFromEnv } from "./events/composition.ts";
 
 let faultDrain: (() => Promise<unknown>) | undefined;
 installProcessErrorHandlers(process, (code) => process.exit(code), () => faultDrain?.() ?? Promise.resolve());
@@ -27,12 +28,13 @@ const port = env.PORT;
 const shutdownTimeoutMs = env.SHUTDOWN_TIMEOUT_MS;
 
 const app = createApp();
+const outboxRelay = startOutboxRelayFromEnv();
 
 app.listen({ port, hostname: "0.0.0.0" });
 
 const shutdownDeps = {
   stopServer: () => app.stop(),
-  closePool,
+  closePool: async () => { await outboxRelay?.stop(); await closePool(); },
   log: (event: string, fields?: Record<string, unknown>) =>
     event.endsWith("_failed") || event.endsWith("_timeout")
       ? logError(event, fields)

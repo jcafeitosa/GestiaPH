@@ -89,6 +89,15 @@ validado, `processed_event`. Lacunas: sem spec (esta), sem ADR-034, catálogo de
 eventos por módulo não publicado, DLQ/retry policy não evidenciados, adesão dos
 módulos ao DoD de eventos desconhecida (projectors M75 dependem disso).
 
+**Delta integração (2026-12-12):** catálogo compartilhado em
+`packages/contracts/src/events.ts` (11 tipos com payload verificado contra o
+produtor, 9 nomeados sem verificar — consumidor não adivinha payload) e
+composition root `apps/api/src/events/composition.ts`: o relay existia mas
+**nunca era iniciado** e o consumidor wifi nunca era registrado; agora há loop
+com `OUTBOX_RELAY_ENABLED=true` (desligado por padrão: ligar drena o backlog e
+marca evento sem consumidor como publicado — decisão do operador, não efeito
+de deploy) + `RELAY_DATABASE_URL`.
+
 ## 10. Testes
 
 Existentes: event-store/outbox/relay/pii-guard (7 arquivos na auditoria).
