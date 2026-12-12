@@ -16,7 +16,7 @@ locale: pt-BR
 - ADR-021 decidiu um fork do OpenBot em repositório separado (`gestiaph-openbot`), publicado como imagem de contêiner própria.
 - Julio Cezar definiu a direção: tudo o que funciona no app deve estar na plataforma, funcionando online. O app é um cliente integrado e local.
 - Agentes da plataforma e agentes do app se comunicam porque fazem parte da mesma organização (administradora ou copropiedad). A organização é a fronteira de comunicação. Nunca há comunicação entre organizações.
-- Emenda de 2026-12-10, por instrução de Julio: o fork mantém todas as funções atuais, sem perda. Ele não se conecta ao banco da plataforma. Usa o próprio armazenamento, isolado. A integração é por login único, API, eventos por organização e interface embutida nos painéis web.
+- Emenda de 2026-12-10, por instrução de Julio: o fork mantém todas as funções atuais, sem perda. Ele não se conecta ao banco da plataforma. Usa o próprio armazenamento, isolado. A integração é por login único, API e eventos por organização. A interface embutida do fork nos painéis web é só transição (decisão 1): o destino é página nativa em `apps/web`.
 - Emenda de 2026-12-10, por instrução de Julio: atualizações futuras do fork não podem afetar a plataforma. O desenho precisa tratar isso desde o início.
 - Leitura do fork local (2026-12-10, só leitura): branch `gestiaph-rebrand` com trabalho não commitado. Backup prévio já feito. O diretório de origem não é alterado.
 - A licença do upstream (PolyForm Noncommercial 1.0.0) é registrada como risco. Por decisão do coordenador, não bloqueia esta decisão de arquitetura. Uso comercial continua condicionado a licença do titular ou à substituição do código. `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
@@ -32,10 +32,11 @@ locale: pt-BR
   - `apps/agent-runtime/upstream/`: código do fork, sem modificação própria, com versão fixada.
   - `apps/agent-runtime/adapters/`: tudo que é específico do GestiaPH (decisão 2).
   - `apps/desktop/`: cliente local integrado (ADR-014), que usa o mesmo adaptador de cliente.
-  - `apps/web/`: superfície online, com chat de agente, workspaces e ferramentas, embutida nos painéis.
+  - `apps/web/`: superfície online nativa, com chat de agente, workspaces e ferramentas em páginas próprias dos painéis. A UI embutida do fork, enquanto existir, é transição e não conta como paridade.
   - `packages/agent-contracts/`: contrato versionado entre a plataforma e o adaptador (decisão 3).
 - Nenhum pacote do upstream fica como dependência de runtime da plataforma. A plataforma nunca importa código de dentro de `upstream/`.
 - Plataforma primeiro (emenda de 2026-12-10, CEO, por instrução de Julio): a plataforma é a superfície principal. Toda funcionalidade do app tem página nativa em `apps/web`, nos painéis (shadcn dashboard-01). O desktop é extensão da plataforma: adiciona só capacidades locais (arquivos, terminal, navegador e Computer Use locais) e usa as mesmas contas e o mesmo estado. A paridade é controlada pela matriz de M64 §16.
+- Esclarecimento nativa × embutida (2026-12-11): a UI embutida do fork é transição, não destino, e não conta como paridade — uma linha da matriz de M64 §16 só está pronta com a página nativa em `apps/web`. "Mesmo estado" no desktop é estado lógico servido pela plataforma e pelo runtime via API e eventos (contas, conversas e dados de negócio lidos na hora), sem réplica local e sem desenho de sincronização: o desktop não mantém cópia própria do estado para reconciliar depois. O único armazenamento local admitido é o cache de sessão da decisão 6.
 
 ### 2. Camada de adaptação separada do upstream
 
@@ -44,7 +45,7 @@ Tudo que é de integração com o GestiaPH fica fora de `upstream/`, em `apps/ag
 - **Ponte de SSO**: troca o login local do fork pela identidade Better Auth (decisão 5).
 - **Cliente da API GestiaPH**: chama `apps/api` com token do usuário e escopo do agente (decisão 6).
 - **Ponte NATS**: publica e assina eventos da organização (decisão 4).
-- **Embutimento de UI**: expõe a interface do agente para os painéis web.
+- **Embutimento de UI** (transição): expõe a interface do fork nos painéis web enquanto a página nativa equivalente não existe; não conta como paridade (decisão 1) e sai quando a página nativa entra.
 
 Regras:
 - O adaptador usa os pontos de extensão e os plugins que o fork já oferece, sempre que existirem. Não remenda o interior do fork.
@@ -78,7 +79,7 @@ Regras:
 - Estado próprio do agente (conversas, memória, workspaces, histórico de ferramentas) fica no armazenamento do runtime, separado por `organization_id` e por usuário.
 - Dado de negócio da organização (unidades, pagos, PQRS, cartera) não é copiado para o runtime. Quando o agente precisa dele, pede pela API, com o token do usuário e o escopo do agente.
 - Registro de agentes (`AgentRegistration`), delegações e trilha de auditoria entre agentes ficam na plataforma, com RLS, porque são dado de governança da organização (M64 §5).
-- Cache local no desktop, se existir, é cifrado, limitado à sessão e apagado ao sair.
+- Cache local no desktop, se existir, é cifrado, limitado à sessão e apagado ao sair. Não é réplica do estado nem base de sincronização: o estado lógico vive na plataforma e no runtime e é acessado via API e eventos (decisão 1).
 
 ### 7. Acesso ao host, rede e política
 

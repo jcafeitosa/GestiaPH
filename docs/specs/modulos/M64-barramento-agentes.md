@@ -134,13 +134,13 @@ Uma mensagem de agente pode carregar texto de um PQRS, de um e-mail ou de um doc
   - Ponte de SSO: login único por Better Auth. A identidade do agente segue §6.
   - Cliente da API GestiaPH: chama `apps/api` com token do usuário e escopo do agente; dado de negócio só por essa via.
   - Ponte NATS: publica e assina `org.<organization_id>.agents.*`, com permissões emitidas pelo servidor (§7).
-  - Embutimento de UI: a interface do agente aparece nos painéis web.
+  - Embutimento de UI (transição): a interface do fork aparece nos painéis web enquanto a página nativa equivalente não existe; não conta como paridade (ADR-026 §1) e sai quando a página nativa entra.
   - Usa os pontos de extensão e plugins do fork quando existem. Sem ponto de extensão, a necessidade vira pedido ao upstream e o adaptador envolve a função, sem editar o arquivo do fork.
 - Armazenamento: o runtime mantém o próprio armazenamento, o mesmo que o fork usa hoje, isolado em contêiner próprio. Não se conecta ao Postgres da plataforma. Estado do agente é separado por `organization_id` e por usuário.
 - Paridade: todas as funções do fork são mantidas (ADR-026 §8). Modos de maior risco (`danger-full-access`, terminal livre, OAuth MCP de terceiros) ficam sob política da organização, com padrão desligado, e a ativação é auditada.
-- `apps/web` oferece as mesmas capacidades online: chat de agente, workspaces e ferramentas, embutidos nos painéis.
+- `apps/web` oferece as mesmas capacidades online em páginas nativas: chat de agente, workspaces e ferramentas. A UI embutida do fork é transição e não conta como paridade (§16).
 - `apps/desktop` é cliente integrado local: renderiza a interface local, recebe notificações e envia pedidos ao runtime. Acesso a pasta local só com concessão explícita do usuário.
-- Cache local no desktop, se existir, é cifrado, limitado por sessão e apagado ao sair.
+- Cache local no desktop, se existir, é cifrado, limitado por sessão e apagado ao sair. Não é réplica do estado nem base de sincronização: "mesmo estado" no desktop é estado lógico via API e eventos, sem cópia local para reconciliar (ADR-026 §1).
 - Computer Use segue M42 §2 e G-CU-SEC, executado só no contêiner.
 
 ### 11.1 Atualização do fork sem afetar a plataforma
@@ -198,9 +198,9 @@ Uma mensagem de agente pode carregar texto de um PQRS, de um e-mail ou de um doc
 
 ## 16. Matriz de paridade: funcionalidade do app → rota da plataforma
 
-Decisão do coordenador (CEO, 2026-12-10), por instrução de Julio Cezar: a plataforma é a superfície principal. Toda funcionalidade do app tem página nativa em `apps/web`, dentro dos painéis (layout dashboard-01 do shadcn). O desktop é extensão da plataforma: adiciona só capacidades locais (arquivos locais, terminal local, navegador local, janela e Computer Use local) e usa as mesmas contas e o mesmo estado.
+Decisão do coordenador (CEO, 2026-12-10), por instrução de Julio Cezar: a plataforma é a superfície principal. Toda funcionalidade do app tem página nativa em `apps/web`, dentro dos painéis (layout dashboard-01 do shadcn). O desktop é extensão da plataforma: adiciona só capacidades locais (arquivos locais, terminal local, navegador local, janela e Computer Use local) e usa as mesmas contas e o mesmo estado — estado lógico servido via API e eventos, sem réplica nem sincronização local (ADR-026 §1).
 
-Esta matriz é o checklist de aceite. Cada linha só vai para `pronto` com página na plataforma, teste de paridade e, quando houver capacidade local, teste do desktop.
+Esta matriz é o checklist de aceite. Cada linha só vai para `pronto` com página nativa na plataforma, teste de paridade e, quando houver capacidade local, teste do desktop. Expor a UI embutida do fork não marca linha como pronta: é transição até a página nativa existir.
 
 Rotas propostas (prefixo `/agentes` dentro do painel da organização; ajuste fino na spec de UI):
 
