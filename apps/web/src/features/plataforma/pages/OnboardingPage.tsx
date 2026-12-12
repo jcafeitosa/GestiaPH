@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { ApiError, errorMessage } from "@/api/client.ts";
+import { usePlatformRoles } from "@/auth/session.ts";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
 import { plataformaEs } from "@/locales/es-CO/plataforma.ts";
 import { Button } from "@/ui/button";
 import { Input } from "@/ui/input";
+import { onboardingControls } from "../onboarding-access.ts";
 import { CHECKLIST_ITEMS, STEP_CODES, fetchRun, markChecklist, markReady, retryStep, startRun, type StepCode, type ChecklistItem } from "../onboarding-api.ts";
 
 const t = plataformaEs.onboarding;
@@ -19,6 +21,8 @@ function onboardingErrorMessage(error: unknown): string {
 /** M62 onboarding: start a run for a provisioning account, retry steps, tick the checklist, mark ready. */
 export default function OnboardingPage() {
   const queryClient = useQueryClient();
+  const roles = usePlatformRoles();
+  const controls = onboardingControls(roles.data ?? []);
   const accountId = useId();
   const runInput = useId();
   const [account, setAccount] = useState("");
@@ -29,7 +33,7 @@ export default function OnboardingPage() {
   const run = useQuery({
     queryKey: ["platform", "onboarding", openRun],
     queryFn: () => fetchRun(openRun as string),
-    enabled: openRun !== null,
+    enabled: openRun !== null && controls.canRead,
   });
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["platform", "onboarding", openRun] });
 
@@ -72,6 +76,7 @@ export default function OnboardingPage() {
     <div className="flex flex-col gap-6">
       <PageHeader title={t.title} description={t.description} />
 
+      {controls.canOperate ? (
       <form
         className="flex flex-col gap-2 rounded-lg border p-4 sm:flex-row sm:items-end"
         onSubmit={(event) => {
@@ -86,7 +91,8 @@ export default function OnboardingPage() {
           {start.isPending ? t.start.pending : t.start.submit}
         </Button>
       </form>
-      {start.error ? <p role="alert" className="text-sm text-destructive">{onboardingErrorMessage(start.error)}</p> : null}
+      ) : null}
+      {controls.canOperate && start.error ? <p role="alert" className="text-sm text-destructive">{onboardingErrorMessage(start.error)}</p> : null}
 
       <form
         className="flex flex-col gap-2 sm:flex-row sm:items-end"
@@ -101,7 +107,7 @@ export default function OnboardingPage() {
         <Button type="submit" variant="outline" disabled={runId.trim() === ""}>{t.load}</Button>
       </form>
 
-      {run.error ? <p role="alert" className="text-sm text-destructive">{onboardingErrorMessage(run.error)}</p> : null}
+      {controls.canRead && run.error ? <p role="alert" className="text-sm text-destructive">{onboardingErrorMessage(run.error)}</p> : null}
 
       {data ? (
         <section className="flex flex-col gap-6">
@@ -117,7 +123,7 @@ export default function OnboardingPage() {
                       {step ? t.stepStatus[step.status] : "—"}
                       {step?.last_error_code ? ` · ${t.steps.error}: ${step.last_error_code}` : ""}
                     </span>
-                    {step && step.status !== "done" && isRunning ? (
+                    {controls.canOperate && step && step.status !== "done" && isRunning ? (
                       <Button size="sm" variant="outline" disabled={retry.isPending} onClick={() => retry.mutate(code)}>
                         {t.steps.retry}
                       </Button>
@@ -136,7 +142,7 @@ export default function OnboardingPage() {
                   <span>{t.checklist.items[item]}</span>
                   {doneChecklist.has(item) ? (
                     <span className="text-sm text-muted-foreground">✓</span>
-                  ) : isRunning ? (
+                  ) : controls.canOperate && isRunning ? (
                     <Button size="sm" variant="outline" disabled={check.isPending} onClick={() => check.mutate(item)}>
                       {t.checklist.mark}
                     </Button>
@@ -146,7 +152,9 @@ export default function OnboardingPage() {
             </ul>
           </div>
 
-          {isRunning ? (
+          {!isRunning ? (
+            <p role="status" className="text-sm">{t.ready.done}</p>
+          ) : controls.canOperate ? (
             <div className="flex flex-col gap-2">
               <Button className="self-start" disabled={ready.isPending} onClick={() => ready.mutate()}>
                 {ready.isPending ? t.ready.pending : t.ready.submit}
@@ -156,10 +164,8 @@ export default function OnboardingPage() {
               ) : null}
               {ready.error && !missing.length ? <p role="alert" className="text-sm text-destructive">{onboardingErrorMessage(ready.error)}</p> : null}
             </div>
-          ) : (
-            <p role="status" className="text-sm">{t.ready.done}</p>
-          )}
-          {retry.error ? <p role="alert" className="text-sm text-destructive">{onboardingErrorMessage(retry.error)}</p> : null}
+          ) : null}
+          {controls.canOperate && retry.error ? <p role="alert" className="text-sm text-destructive">{onboardingErrorMessage(retry.error)}</p> : null}
         </section>
       ) : null}
     </div>

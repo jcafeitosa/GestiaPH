@@ -1,0 +1,61 @@
+import { describe, expect, test } from "bun:test";
+import { loadVapidConfig, WebPushProvider } from "./web-push-provider.ts";
+
+const sub = { endpoint: "https://push.example.test/abc", p256dh: "B".repeat(87), auth: "a".repeat(22) };
+const config = { publicKey: "pub", privateKey: "priv", subject: "mailto:ops@example.test" };
+
+describe("loadVapidConfig", () => {
+  test("null when nothing is set", () => {
+    expect(loadVapidConfig({})).toBeNull();
+  });
+
+  test("all three or none", () => {
+    expect(() => loadVapidConfig({ VAPID_PUBLIC_KEY: "x" })).toThrow();
+    expect(() => loadVapidConfig({ VAPID_PUBLIC_KEY: "x", VAPID_PRIVATE_KEY: "y" })).toThrow();
+  });
+
+  test("the subject must be mailto: or https://", () => {
+    expect(() => loadVapidConfig({ VAPID_PUBLIC_KEY: "x", VAPID_PRIVATE_KEY: "y", VAPID_SUBJECT: "ops@example.test" })).toThrow();
+    expect(loadVapidConfig({ VAPID_PUBLIC_KEY: "x", VAPID_PRIVATE_KEY: "y", VAPID_SUBJECT: "mailto:ops@example.test" })).toEqual({
+      publicKey: "x",
+      privateKey: "y",
+      subject: "mailto:ops@example.test",
+    });
+  });
+});
+
+describe("WebPushProvider", () => {
+  const sender = (impl: () => Promise<unknown>) => {
+    const calls: unknown[][] = [];
+    const fn = ((...args: unknown[]) => {
+      calls.push(args);
+      return impl();
+    }) as unknown as ConstructorParameters<typeof WebPushProvider>[1];
+    return { fn, calls };
+  };
+
+  test("delivered on success, with a bounded timeout and the VAPID details", async () => {
+    const { fn, calls } = sender(async () => ({}));
+    const r = await new WebPushProvider(config, fn).send(sub, { title: "t", body: "b" });
+    expect(r).toEqual({ delivered: true, gone: false });
+    const options = calls[0]?.[2] as { timeout: number; vapidDetails: { subject: string } };
+    expect(options.timeout).toBeLessThanOrEqual(10000);
+    expect(options.vapidDetails.subject).toBe(config.subject);
+  });
+
+  test("404 and 410 mean the subscription is gone", async () => {
+    for (const statusCode of [404, 410]) {
+      const { fn } = sender(async () => {
+        throw Object.assign(new Error("gone"), { statusCode });
+      });
+      expect(await new WebPushProvider(config, fn).send(sub, { title: "t", body: "b" })).toEqual({ delivered: false, gone: true });
+    }
+  });
+
+  test("other errors are not delivered but the subscription is kept", async () => {
+    const { fn } = sender(async () => {
+      throw Object.assign(new Error("boom"), { statusCode: 500 });
+    });
+    expect(await new WebPushProvider(config, fn).send(sub, { title: "t", body: "b" })).toEqual({ delivered: false, gone: false });
+  });
+});

@@ -46,12 +46,12 @@ Planejado y no implementado: RBAC por copropiedad persistido en DB (la tabla `me
 
 ## Capacidades (numeradas, testables)
 1. `GET /health` responde `{status:"ok", service:"gestiaph-api", version}` (`apps/api/src/health.ts:1-7`).
-2. Autenticación por email/contraseña vía Better Auth montada en `/api/auth/*` (`app.ts:177`; `auth/auth.ts:7-33`). Sesión 7 días, `requireEmailVerification:false`.
+2. Autenticación por email/contraseña vía Better Auth montada en `/api/auth/*` (`app.ts:177`; `auth/auth.ts:7-33`). Sesión 7 días, `requireEmailVerification:true` (`auth/auth.ts:16`), `revokeSessionsOnPasswordReset:true` (`auth/auth.ts:18`). Diseño en [ADR-025](../architecture/adr/ADR-025-better-auth-ponta-a-ponta.md).
 3. Macro `auth` devuelve 401 sin sesión (`auth/session.ts:4-12`); `GET /v1/me` la usa (`app.ts:178`).
 4. Contexto de tenant: en dev, `X-Dev-User-Id` + `X-Coproperty-Id` contra `dev-store` (`tenant/guard.ts:10-59`, `tenant/auth-dev.ts:3-21`); en prod, sesión Better Auth + `withUserContext` sobre `memberships`.
 5. Errores de tenant con códigos fijos: `missing_coproperty_id` 400, `invalid_coproperty_id` 400, `unauthenticated` 401, `forbidden_coproperty` 403, `forbidden_role` 403 (`tenant/errors.ts:1-40`).
-6. Cambio de copropiedad activa en dev (`POST /v1/session/active-coproperty`, `tenant/routes.ts:28-46`) validado con `activeCopropertyBodySchema` (`packages/contracts/src/tenant.ts:3-5`).
-7. Listado de membresías en dev (`GET /v1/session/memberships`, `tenant/routes.ts:15-26`); sin rama de producción: en prod devuelve 401 (`resolveUserIdFromRequest` sólo acepta dev).
+6. Cambio de copropiedad activa (`POST /v1/session/active-coproperty`, `tenant/routes.ts:98-135`) validado con `activeCopropertyBodySchema` (`packages/contracts/src/tenant.ts:3-5`). Dev: store en memoria. Producción: sesión Better Auth, comprobación de membresía (403 sin fila) y fila `coproperty.switch` en `access_audit_log` (`tenant/routes.ts:122-135`). El servidor no guarda estado activo: el cliente envía `X-Coproperty-Id`.
+7. Listado de membresías (`GET /v1/session/memberships`, `tenant/routes.ts:40`). Dev: store en memoria. Producción: sesión Better Auth y sólo las membresías del usuario, leídas con `withUserContext` (`tenant/routes.ts:58`).
 8. Ping de tenant con sesión RLS en prod (`GET /v1/tenant/ping`, `tenant/routes.ts:48-94`); en dev `rls_session` es null.
 9. Dashboard del consejo, shell DB-D (`GET /v1/council/dashboard-summary`) — fixture.
 10. Aprobaciones: lista (`GET /v1/governance/approvals`) y voto (`POST /v1/governance/approvals/:id/vote`, 404 `approval_not_found`) — Postgres (`governance/store.ts`).
@@ -86,8 +86,8 @@ Rutas registradas en `apps/api/src/app.ts` (verificadas):
 | GET | /health | real |
 | GET | /v1/dev/auth-status | real (scaffold: `better_auth: "e0_2_scaffold"`, `tenant/routes.ts`) |
 | GET | /v1 | real (índice) |
-| GET | /v1/session/memberships | real dev; 401 en prod |
-| POST | /v1/session/active-coproperty | real dev; 401 en prod |
+| GET | /v1/session/memberships | real dev y prod |
+| POST | /v1/session/active-coproperty | real dev y prod |
 | GET | /v1/tenant/ping | real (prod con RLS) |
 | GET | /v1/council/dashboard-summary | fixture |
 | GET | /v1/governance/approvals | Postgres |
@@ -134,7 +134,7 @@ No existe `POST /v1/public/contact` ni webhook de cartera: "não implementado".
 Contratos en `packages/contracts/src/` (`@gestiaph/contracts/*`). Sólo `tenant.ts` lo importa la API (`tenant/routes.ts:12`). Los demás los consume `apps/web/src/api/*.ts` con `.parse()`. Ver `packages-contracts.md`.
 
 ## Integrações e eventos
-- Wompi: `wompi/config.ts:1-39` (env `WOMPI_*`, `WOMPI_ENV` sandbox por defecto); `wompi/client.ts:36-67` (`getMerchantAcceptance` real; `createTransaction` sin ruta: no usado en `app.ts`); `wompi/integrity.ts:4-13` (SHA256 ref+amount+currency+secret); `wompi/webhook.ts:28-59` (checksum concatenado + `timingSafeEqualHex`).
+- Wompi: `wompi/config.ts:1-52` (env `WOMPI_*`; `WOMPI_ENV` obligatorio, lanza error si falta o es inválido, sin default sandbox: `:39–41`); `wompi/client.ts:30` (`WompiClient.getMerchantAcceptance` real; `createTransaction` y `POST /v1/payments/intents` no existen en `apps/api/src`); `wompi/integrity.ts:4–13` (SHA256 ref+amount+currency+secret); `wompi/webhook.ts:29–58` (checksum concatenado, `verifyWompiEventChecksum`) y `:61–68` (`timingSafeEqualHex`).
 - Better Auth: `auth/auth.ts:7-33`, `trustedOrigins` = BETTER_AUTH_URL + WEB_ORIGIN. Sin plugin `bearer` (grep vacío en `apps/api/src`).
 - MCP/OpenBot: `integrations/openbot/tools.ts:9-79` define 5 tools: `gestiaph_list_coproperties` (real vía membresías), `gestiaph_list_pqrs_open` (stub, items []), `gestiaph_portfolio_summary` (stub, delinquent_units 0), `gestiaph_draft_pqrs_reply` (422 `not_implemented`), `gestiaph_open_portal_pin` (URL = PUBLIC_APP_URL + módulo).
 - Redis, MQTT, NATS: declarados en `compose.yaml` y `.env.example`; sin lectura en `apps/api/src` (grep vacío). Planejado.
@@ -199,10 +199,10 @@ Tests existentes (37 `test(`/`describe(`):
 - `apps/api/test/preload.ts:4-9`: placeholders de env.
 
 Problemas observados:
-1. `isAuthorizedMcp` (`integrations/agents/handlers.ts:46-49`) sólo verifica prefijo `Bearer` y longitud > 10. No valida token.
+1. `tools/call` sin sesión responde 401 con `WWW-Authenticate` (`integrations/agents/mcp-http.ts:105`, `mcpUnauthorizedResponse`). No hay validación de token Bearer en el código: `isAuthorizedMcp` no existe en `apps/api/src`.
 2. Auth de tools en prod: `requireTenantContext` lee sesión por cookie (`tenant/guard.ts`); Better Auth no tiene plugin `bearer` en `auth.ts`. [INFERENCE] Un PAT en `Authorization: Bearer` no autentica tools en prod.
 3. `/v1/session/*` y el ping dependen de dev auth (`tenant/routes.ts:15-26`, `resolveUserIdFromRequest`); en prod devuelven 401 siempre.
-4. Versiones inconsistentes: `apps/api/package.json` 0.1.0; `health.ts` default 0.1.0; MCP `serverInfo` 0.2.0 (`constants.ts:16`); `.release-please-manifest.json` 0.2.1.
+4. Versiones inconsistentes: `apps/api/package.json` 0.1.0; default de `GESTIAPH_VERSION` 0.1.0 (`apps/api/src/env.ts:105`, leído por `health.ts:7`); MCP `serverInfo` 0.2.0 (`apps/api/src/integrations/agents/constants.ts`, `MCP_SERVER_VERSION`); `.release-please-manifest.json` ".": "0.3.0".
 5. `GET /v1` índice (`app.ts:62-116`) anuncia rutas que son stubs sin persistir.
 
 ## Critérios de aceite para desenvolvimento

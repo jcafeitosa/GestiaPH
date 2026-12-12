@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { ApiError, errorMessage } from "@/api/client.ts";
+import { usePlatformRoles } from "@/auth/session.ts";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
 import { plataformaEs } from "@/locales/es-CO/plataforma.ts";
 import { Button } from "@/ui/button";
 import { Input } from "@/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { Textarea } from "@/ui/textarea";
+import { opsControls } from "../ops-access.ts";
 import { SEVERITIES, fetchHealth, moveIncident, openIncident, retryJob, setFlag, type JobCode } from "../ops-api.ts";
 
 const t = plataformaEs.ops;
@@ -32,7 +34,9 @@ export default function OpsPage() {
   const [flag, setFlagState] = useState({ key: "", value: "", reason: "", version: "1", confirm: "" });
   const [notice, setNotice] = useState<string | null>(null);
 
-  const health = useQuery({ queryKey: ["platform", "ops", "health"], queryFn: fetchHealth, refetchInterval: 30_000 });
+  const roles = usePlatformRoles();
+  const controls = opsControls(roles.data ?? []);
+  const health = useQuery({ queryKey: ["platform", "ops", "health"], queryFn: fetchHealth, refetchInterval: 30_000, enabled: controls.canViewHealth });
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["platform", "ops"] });
 
   const open = useMutation({
@@ -95,7 +99,7 @@ export default function OpsPage() {
                 <li key={j.job_code} className="flex flex-wrap items-center justify-between gap-2 rounded border p-2 text-sm">
                   <span>{t.jobLabels[j.job_code]}</span>
                   <span className="text-muted-foreground">{j.status === "none" ? t.health.none : j.status}</span>
-                  {j.status === "failed" ? (
+                  {controls.canRetryJob && j.status === "failed" ? (
                     <Button size="sm" variant="outline" disabled={retry.isPending} onClick={() => retry.mutate(j.job_code)}>
                       {t.jobs.retry}
                     </Button>
@@ -109,6 +113,7 @@ export default function OpsPage() {
         )}
       </section>
 
+      {controls.canManageIncidents ? (
       <section className="grid gap-4 md:grid-cols-2">
         <form className="flex flex-col gap-2 rounded-lg border p-4" onSubmit={(e) => { e.preventDefault(); setNotice(null); open.mutate(); }}>
           <h2 className="font-medium">{t.incident.title}</h2>
@@ -142,7 +147,9 @@ export default function OpsPage() {
           {move.error ? <p role="alert" className="text-sm text-destructive">{opsErrorMessage(move.error)}</p> : null}
         </div>
       </section>
+      ) : null}
 
+      {controls.canSetFlag ? (
       <form className="flex flex-col gap-2 rounded-lg border p-4" onSubmit={(e) => { e.preventDefault(); setNotice(null); saveFlag.mutate(); }}>
         <h2 className="font-medium">{t.flag.title}</h2>
         <div className="grid gap-2 md:grid-cols-3">
@@ -167,9 +174,10 @@ export default function OpsPage() {
         {conflict ? <p role="alert" className="text-sm text-destructive">{t.flag.conflict}</p> : null}
         {saveFlag.error && !conflict ? <p role="alert" className="text-sm text-destructive">{opsErrorMessage(saveFlag.error)}</p> : null}
       </form>
+      ) : null}
 
       {notice ? <p role="status" className="text-sm">{notice}</p> : null}
-      {retry.error ? <p role="alert" className="text-sm text-destructive">{opsErrorMessage(retry.error)}</p> : null}
+      {controls.canRetryJob && retry.error ? <p role="alert" className="text-sm text-destructive">{opsErrorMessage(retry.error)}</p> : null}
     </div>
   );
 }
