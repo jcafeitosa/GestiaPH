@@ -169,7 +169,7 @@ Campos da referência de talonario (tipo 03), pp. 33–34 (FAI01–FAI06):
 - FAI05: data de emissão do documento referenciado, que corresponde à data de geração da factura de talonario ou de papel.
 - FAI06: tipo do documento de referência, código próprio do facturador (opcional).
 
-Consequência para o código: `contingencyReference` (prefixo, número, data) cobre FAI02 e FAI05. O campo FAI03 (CUFE/CUDE de referência) entra em `PaperReference` como `cufe`. Leitura do §6.6 abaixo: o valor é o CUFE do próprio documento de talonario, calculado pela §11.2. O código agora exige `cufe` (96 hex) em `PaperReference` (`provider.ts`), validado por `manual-dian`.
+Consequência para o código: `contingencyReference` (prefixo, número, data) cobre FAI02 e FAI05. O campo FAI03 (CUFE/CUDE de referência) ainda não existe em `PaperReference`. Leitura do §6.6 abaixo: o valor é o CUFE do próprio documento de talonario, calculado pela §11.2. Adicionar ao código fica para o PR seguinte.
 
 Resposta ao prazo de 48 horas: confirmado no Anexo 1.9 (§12.1 e §12.2), além do ET art. 616-1 citado em §5.
 
