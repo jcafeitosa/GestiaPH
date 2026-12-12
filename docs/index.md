@@ -234,6 +234,7 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [Matriz spec × código dos 16 módulos com código (drift)](programa/matriz-spec-codigo-2026-12-10.md)
 - [Registro verificado de lacunas frente à concorrência (corrige a análise de origem)](programa/registro-lacunas-concorrencia-2026-12-10.md)
 - [Decisões pendentes decididas em 2026-12-11: as 121 em aberto, provisórias e com quem confirma](programa/decisoes-ceo-2026-12-11-pendentes.md)
+- [Revisão de produto das decisões provisórias pendentes (2026-12-11, histórica)](programa/revisao-produto-decisoes-pendentes-2026-12-11.md)
 - [Backlog consolidado do mapeamento de gaps: 488 achados nos 52 módulos, com verificação](programa/backlog-goal-2026-12-10.md)
 - [Verificação dos 173 achados de severidade alta: verificador e crítico](programa/backlog-verificacao-alta-2026-12-10.tsv)
 - [Pedido de reavaliação do G-TENANT (critério item a item)](programa/pedido-reavaliacao-g-tenant-2026-12-10.md)
