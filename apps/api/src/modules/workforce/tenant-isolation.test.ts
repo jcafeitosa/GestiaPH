@@ -48,7 +48,7 @@ import {
   updateStaffAssignment,
 } from "./service.ts";
 
-// Probe: tables must exist too. A DB without migration 0056+ skips instead of failing.
+// Probe: tables must exist too. A DB without migration 0101+ skips instead of failing.
 async function staffTablesReady(): Promise<boolean> {
   if (!process.env.TEST_DATABASE_URL) return false;
   try {
