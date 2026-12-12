@@ -18,7 +18,7 @@ CEO ordenó **viabilizar** [nightly-labs/openbot](https://github.com/nightly-lab
 
 **Licencia:** excluida del gate de decisión (CEO 2026-12-08).
 
-Debates: [viabilidad](../../engineering/desktop-nightly-openbot-viabilidad.md), [comparación upstreams](../../programa/debates/debate-cto-m40-comparacao-openbot-upstreams.md).
+Debates: [viabilidad](../../engineering/desktop-nightly-openbot-viabilidad.md), [comparación upstreams](../../archive/2026-12/programa/debates/debate-cto-m40-comparacao-openbot-upstreams.md).
 
 ## Decisión
 

@@ -38,5 +38,5 @@ No contratar BSP Colombia ni Cloud API Meta como canal primario v1.
 ## Referencias
 
 - [integracion-comunicaciones-whatsapp.md](../../engineering/integracion-comunicaciones-whatsapp.md)
-- [decisoes-pendentes-integracoes.md](../../programa/decisoes-pendentes-integracoes.md) (D3 amend CEO)
-- INT-WA en [acta-g0-1](../../programa/acta-g0-1-renumeracion-catalogo.md)
+- [decisoes-pendentes-integracoes.md](../../archive/2026-12/programa/decisoes-pendentes-integracoes.md) (D3 amend CEO)
+- INT-WA en [acta-g0-1](../../archive/2026-12/programa/acta-g0-1-renumeracion-catalogo.md)

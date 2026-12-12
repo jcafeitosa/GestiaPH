@@ -8,7 +8,7 @@ export type ActionClassification = "critical" | "routine";
 export type ActionRisk = "low" | "medium" | "high" | "critical";
 
 /**
- * When M53 may hold an action (see docs/programa/antifraude-matriz-acoes-criticas.md, section 5):
+ * When M53 may hold an action (see docs/archive/2026-12/programa/antifraude-matriz-acoes-criticas.md, section 5):
  * - "before": evaluated and held before it takes effect. Always paired with holdRecommended true.
  * - "never": never held. Incident response, revocation (reduces privilege) or a PSP event that must be applied.
  * - "after": the effect happens first and M53 evaluates it afterwards (incident response only).
