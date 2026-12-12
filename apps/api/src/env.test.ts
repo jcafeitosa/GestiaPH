@@ -19,6 +19,10 @@ const PRODUCTION_VARS: Record<string, string> = {
   GMAIL_USER: "ops@example.test",
   GMAIL_APP_PASSWORD: "app-password",
   EMAIL_FROM: "ops@example.test",
+  VENDOR_BID_SEAL_KEY: Buffer.alloc(32, 3).toString("base64"),
+  // Throwaway test keys (32 bytes of base64), not real secrets.
+  PORTERIA_DOC_MASTER_KEY: Buffer.alloc(32, 1).toString("base64"),
+  WORKER_DOC_MASTER_KEY: Buffer.alloc(32, 2).toString("base64"),
 };
 
 async function runChild(args: string[], vars: Record<string, string>) {
@@ -35,6 +39,22 @@ async function runChild(args: string[], vars: Record<string, string>) {
   ]);
   return { stdout: stdout.trim(), stderr, exitCode };
 }
+function expectRedactedFatalError(stderr: string) {
+  const entry = stderr
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      try {
+        return JSON.parse(line) as Record<string, unknown>;
+      } catch {
+        return null;
+      }
+    })
+    .find((record) => record?.msg === "uncaught_exception");
+  expect(entry).toMatchObject({ msg: "uncaught_exception", error_name: "Error" });
+  expect(entry?.error_message).toBeUndefined();
+}
+
 
 function loadEnv(vars: Record<string, string>) {
   return runChild(["-e", `await import(${JSON.stringify(envModule)}); console.log("LOADED");`], vars);
@@ -97,7 +117,54 @@ describe("production boundaries", () => {
     delete vars.WEB_ORIGIN;
     const { exitCode, stderr } = await runChild(["src/index.ts"], vars);
     expect(exitCode).not.toBe(0);
-    expect(stderr).toContain("WEB_ORIGIN is required");
+    expectRedactedFatalError(stderr);
+  });
+
+  test("the HTTP server refuses a localhost public origin in production", async () => {
+    const vars = { ...PRODUCTION_VARS, WEB_ORIGIN: "http://localhost:8080" };
+    const { exitCode, stderr } = await runChild(["src/index.ts"], vars);
+    expect(exitCode).not.toBe(0);
+    expectRedactedFatalError(stderr);
+  });
+
+  test("the HTTP server refuses a BETTER_AUTH_URL with a path in production", async () => {
+    const vars = { ...PRODUCTION_VARS, BETTER_AUTH_URL: "https://app.example.test/api/auth" };
+    const { exitCode, stderr } = await runChild(["src/index.ts"], vars);
+    expect(exitCode).not.toBe(0);
+    expectRedactedFatalError(stderr);
+  });
+
+  test("the HTTP server refuses a non-URL public origin in production", async () => {
+    const vars = { ...PRODUCTION_VARS, PUBLIC_APP_URL: "app.example.test" };
+    const { exitCode, stderr } = await runChild(["src/index.ts"], vars);
+    expect(exitCode).not.toBe(0);
+    expectRedactedFatalError(stderr);
+  });
+
+  test("the HTTP server refuses to boot without a document master key in production", async () => {
+    for (const name of ["PORTERIA_DOC_MASTER_KEY", "WORKER_DOC_MASTER_KEY"]) {
+      const vars = { ...PRODUCTION_VARS };
+      delete vars[name];
+      const { exitCode, stderr } = await runChild(["src/index.ts"], vars);
+      expect(exitCode).not.toBe(0);
+      expectRedactedFatalError(stderr);
+    }
+  });
+
+  test("a document master key must be 32 bytes of base64, and never echoed", async () => {
+    const vars = { ...PRODUCTION_VARS, WORKER_DOC_MASTER_KEY: "too-short-secret" };
+    const { exitCode, stderr } = await runChild(["src/index.ts"], vars);
+    expect(exitCode).not.toBe(0);
+    expectRedactedFatalError(stderr);
+    expect(stderr).not.toContain("too-short-secret");
+  });
+
+  test("the two document master keys must differ", async () => {
+    const same = Buffer.alloc(32, 3).toString("base64");
+    const vars = { ...PRODUCTION_VARS, PORTERIA_DOC_MASTER_KEY: same, WORKER_DOC_MASTER_KEY: same };
+    const { exitCode, stderr } = await runChild(["src/index.ts"], vars);
+    expect(exitCode).not.toBe(0);
+    expectRedactedFatalError(stderr);
   });
 
   test("DB tooling loads in production without WEB_ORIGIN or any HTTP variable", async () => {
@@ -107,5 +174,39 @@ describe("production boundaries", () => {
     });
     expect(exitCode).toBe(0);
     expect(stdout).toBe("LOADED");
+  });
+});
+
+describe("M43 sealed bids: the master key is required outside development and test", () => {
+  test("production boots only with VENDOR_BID_SEAL_KEY (fail closed at startup)", async () => {
+    const { VENDOR_BID_SEAL_KEY: _omitted, ...withoutKey } = PRODUCTION_VARS;
+    const { exitCode, stderr } = await runChild(["src/index.ts"], withoutKey);
+    expect(exitCode).not.toBe(0);
+    expectRedactedFatalError(stderr);
+  });
+});
+
+describe("SHUTDOWN_TIMEOUT_MS", () => {
+  const readTimeout = (vars: Record<string, string>) =>
+    runChild(["-e", `const { env } = await import(${JSON.stringify(envModule)}); console.log(env.SHUTDOWN_TIMEOUT_MS);`], vars);
+
+  test("defaults to 25000 ms when unset", async () => {
+    const { exitCode, stdout } = await readTimeout({});
+    expect(exitCode).toBe(0);
+    expect(stdout).toBe("25000");
+  });
+
+  test("accepts a positive integer", async () => {
+    const { exitCode, stdout } = await readTimeout({ SHUTDOWN_TIMEOUT_MS: "5000" });
+    expect(exitCode).toBe(0);
+    expect(stdout).toBe("5000");
+  });
+
+  test("refuses zero, negative, fractional and non-numeric values", async () => {
+    for (const bad of ["0", "-1", "2.5", "soon"]) {
+      const { exitCode, stderr } = await readTimeout({ SHUTDOWN_TIMEOUT_MS: bad });
+      expect(exitCode).not.toBe(0);
+      expect(stderr).toContain("SHUTDOWN_TIMEOUT_MS must be a positive integer number of milliseconds");
+    }
   });
 });

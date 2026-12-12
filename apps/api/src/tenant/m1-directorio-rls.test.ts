@@ -1,12 +1,11 @@
 // M1-1 directorio: RLS and integrity against a real Postgres. Runs only when TEST_DATABASE_URL is
 // set and migrations are applied (db/migrations/0003_m1_directorio_e0.sql). Without it: skipped.
-import { ownerTx } from "./owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "./owner-write.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import {
   coefficientVersions,
-  coproperties,
   managementCompanies,
   persons,
   unitMemberships,
@@ -29,14 +28,14 @@ describe.skipIf(!enabled)("M1 directorio RLS (Postgres)", () => {
   const ctxA = { userId: userA, copropertyId: coA, managementCompanyId: mcId };
 
   beforeAll(async () => {
-    await db.insert(managementCompanies).values({ id: mcId, legalName: "M1 test" });
-    await db.insert(coproperties).values([
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "M1 test" });
+    await ownerInsertCoproperties([
       { id: coA, managementCompanyId: mcId, displayName: "A", countryCode: "CO" },
       { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
     ]);
     for (const row of [
-      { id: unitA, copropertyId: coA, countryCode: "CO", unitCode: "101", unitType: "apartamento" },
-      { id: unitB, copropertyId: coB, countryCode: "CO", unitCode: "101", unitType: "apartamento" },
+      { id: unitA, copropertyId: coA, countryCode: "CO", unitCode: "101", unitType: "apartamento", kindCode: "apartamento" },
+      { id: unitB, copropertyId: coB, countryCode: "CO", unitCode: "101", unitType: "apartamento", kindCode: "apartamento" },
     ]) {
       await ownerTx(row.copropertyId, (tx) => tx.insert(units).values(row));
     }
@@ -65,7 +64,7 @@ describe.skipIf(!enabled)("M1 directorio RLS (Postgres)", () => {
         copropertyId: coB,
         countryCode: "CO",
         unitCode: "999",
-        unitType: "local",
+        unitType: "local", kindCode: "local",
       }),
     );
     await expect(attempt).rejects.toThrow();

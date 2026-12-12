@@ -6,7 +6,7 @@ COPY package.json bun.lock ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY apps/marketing/package.json apps/marketing/
-COPY packages/contracts/package.json packages/contracts/
+COPY packages/contracts packages/contracts
 COPY packages/openbot-plugin/package.json packages/openbot-plugin/
 # @gestiaph/contracts is a file: dependency. Its sources must exist before install: bun copies file: deps
 # into node_modules, so sources copied after the install leave "@gestiaph/contracts/tenant" unresolvable at runtime.

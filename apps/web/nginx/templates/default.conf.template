@@ -13,9 +13,35 @@ server {
   add_header Referrer-Policy "strict-origin-when-cross-origin" always;
   add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-TQ2/qD2o2kfRptNFHKJlb2tFhMjrXhWXhvTjFnjXpo4='; style-src 'self'; img-src 'self' data:; connect-src 'self' ${LIVEKIT_CSP_CONNECT}; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
 
+  # Public vendor bid page: the token lives in the URL. Keep it out of search indexes and out of Referer.
+  # A location with add_header does not inherit the server-level headers, so they are repeated here.
+  location ^~ /proveedor/ {
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header X-Robots-Tag "noindex, nofollow" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+    try_files $uri $uri/ /index.html;
+  }
+
   location = /health {
     default_type text/plain;
     return 200 "ok\n";
+  }
+
+  # M43 (B3): the token-in-path shapes of the vendor portal are not routes. They answer 404 here, and their paths are not
+  # logged: in those shapes the token is in the path. A regex location beats the /v1/ prefix below, so only lookup and
+  # submit reach the API.
+  location ~ "^/v1/public/vendor-bids/(?!(lookup|submit)$)" {
+    access_log off;
+    return 404;
+  }
+
+  # M43 (B3): the invitation page is /proveedor/invitacion, with its token in the fragment (never sent). Its request line
+  # can still carry a query string or a legacy token-in-path tail, so the vendor portal's pages are not logged at all.
+  location ^~ /proveedor/ {
+    access_log off;
+    try_files $uri $uri/ /index.html;
   }
 
   location /v1/ {

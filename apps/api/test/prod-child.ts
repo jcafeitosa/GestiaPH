@@ -28,6 +28,7 @@ export type ProbeResponse = { status: number; body: string };
 /** Sends each request (unauthenticated) to createApp() in a production child; returns status and body by name. */
 export async function probeProductionApp<K extends string>(
   requests: Record<K, ProbeRequest>,
+  overrides: Record<string, string> = {},
 ): Promise<Record<K, ProbeResponse>> {
   const script = `
 const { createApp } = await import(${JSON.stringify(appModule)});
@@ -41,7 +42,7 @@ console.log(JSON.stringify(out));
 `;
   const proc = Bun.spawn([process.execPath, "--no-env-file", "-e", script], {
     cwd: apiRoot,
-    env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", ...PRODUCTION_VARS },
+    env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", ...PRODUCTION_VARS, ...overrides },
     stdout: "pipe",
     stderr: "pipe",
   });

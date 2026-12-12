@@ -1,27 +1,23 @@
 import type { ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Building2, ChevronRight, ChevronsUpDown, Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
+import { Building2, ChevronRight, ChevronsUpDown } from "lucide-react";
 import { motion } from "motion/react";
 import { useMemo } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
-import { errorMessage } from "@/api/client";
+import { Link, Navigate, NavLink, useLocation } from "react-router-dom";
 import { SidebarAccount } from "@/auth/SidebarAccount";
 import { copropertyLabel, useActiveMembership, usePlatformOperator, usePlatformTwoFactor } from "@/auth/session";
 import { switchCoproperty } from "@/auth/switch-coproperty";
 import { DevSessionPanel } from "@/components/DevSessionPanel";
 import { breadcrumbFor, routeAccess, visibleGroups } from "@/components/app/nav";
 import { StateMessage } from "@/components/app/StateMessage";
+import { ThemeToggle } from "@/components/app/ThemeToggle";
 import { cn } from "@/lib/utils";
-import { isThemeChoice, themeChoices, useTheme, type ThemeChoice } from "@/lib/theme";
 import { esCO } from "@/locales/es-CO";
 import { porteriaEs } from "@/locales/es-CO/porteria";
-import { Button } from "@/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/ui/dropdown-menu";
 import {
@@ -42,7 +38,6 @@ import {
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/ui/collapsible";
 import { Skeleton } from "@/ui/skeleton";
 
-const themeIcon: Record<ThemeChoice, LucideIcon> = { light: Sun, dark: Moon, system: Monitor };
 
 /** Application frame: navigation sidebar, topbar with breadcrumb and theme, and the routed content. */
 export function AppShell({ children }: { children: ReactNode }) {
@@ -84,7 +79,7 @@ function RouteGate({ children }: { children: ReactNode }) {
     return (
       <StateMessage
         variant="error"
-        message={errorMessage(failed.error)}
+        error={failed.error}
         retryLabel={esCO.table.retry}
         onRetry={() => void failed.refetch()}
       />
@@ -93,7 +88,7 @@ function RouteGate({ children }: { children: ReactNode }) {
   if (membership.isPending || operator.isPending || twoFactor.isPending) return <Skeleton className="h-40 w-full" />;
   // CEO decision 2026-12-10 (M2 D-2): plataforma stays closed to an operator until two-factor auth is on.
   if (pathname.startsWith("/plataforma") && operator.data === true && twoFactor.data !== true) {
-    return <StateMessage variant="empty" message={esCO.auth.platformMfaRequired} />;
+    return <Navigate to="/cuenta/seguridad" replace />;
   }
   const access = routeAccess(pathname, membership.active?.roles ?? [], operator.data === true);
   if (access.allowed) return <>{children}</>;
@@ -244,40 +239,7 @@ function Topbar() {
           </ol>
         </nav>
       )}
-      <ThemeMenu />
+      <ThemeToggle />
     </header>
-  );
-}
-
-function ThemeMenu() {
-  const { choice, setChoice } = useTheme();
-  const CurrentIcon = themeIcon[choice];
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={esCO.theme.label} className="size-11 shrink-0 md:size-8">
-          <CurrentIcon aria-hidden="true" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuRadioGroup
-          value={choice}
-          onValueChange={(value) => {
-            if (isThemeChoice(value)) setChoice(value);
-          }}
-        >
-          {themeChoices.map((value) => {
-            const ItemIcon = themeIcon[value];
-            return (
-              <DropdownMenuRadioItem key={value} value={value}>
-                <ItemIcon aria-hidden="true" />
-                {esCO.theme[value]}
-              </DropdownMenuRadioItem>
-            );
-          })}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
