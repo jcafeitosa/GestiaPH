@@ -6,7 +6,8 @@
 // DATABASE_URL (required) -> db/client, db/migrate, drizzle.config.ts
 // TEST_DATABASE_URL (empty; read only under bun test) -> db/client, test suites
 // BETTER_AUTH_URL (required by assertServerEnv) -> auth, integrations/agents/mcp-transport
-// BETTER_AUTH_SECRET (required by assertServerEnv) -> auth
+// BETTER_AUTH_SECRET (required by assertServerEnv) -> auth; also the fallback root of PARCEL_OTP_PEPPER
+// PARCEL_OTP_PEPPER (unset: HMAC of BETTER_AUTH_SECRET with a purpose label) -> operations/parcel-handlers (OTP hash key only)
 // PUBLIC_SITE_URL (required by assertServerEnv) -> integrations/agents/agent-card
 // PUBLIC_APP_URL (required by assertServerEnv) -> integrations/openbot/tools
 // API_PUBLIC_URL (empty; required in production) -> integrations/agents/well-known
@@ -26,6 +27,7 @@
 // - GESTIAPH_E0_DEV_AUTH=1 is refused outside development/test.
 // DB tooling (migrate, seed, drizzle-kit) needs DATABASE_URL and nothing else: no HTTP variable is checked here.
 // The HTTP server (src/index.ts) calls assertServerEnv() to require its production variables.
+import { createHmac } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -167,6 +169,15 @@ export const env = {
   },
   get BETTER_AUTH_SECRET() {
     return required("BETTER_AUTH_SECRET");
+  },
+  /**
+   * Key of the parcel OTP hash (M4). A dedicated PARCEL_OTP_PEPPER wins; otherwise it is derived from BETTER_AUTH_SECRET
+   * with a purpose label, so the auth secret itself is never used raw for this purpose.
+   */
+  get PARCEL_OTP_PEPPER(): string {
+    const own = process.env.PARCEL_OTP_PEPPER?.trim();
+    if (own) return own;
+    return createHmac("sha256", required("BETTER_AUTH_SECRET")).update("gestiaph:parcel-otp-pepper:v1").digest("hex");
   },
   get PUBLIC_SITE_URL() {
     return required("PUBLIC_SITE_URL");
