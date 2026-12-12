@@ -1,9 +1,16 @@
+const sessionExpired = "Tu sesión venció. Vuelve a entrar.";
+const serverError = "El servicio tuvo un problema. Intenta de nuevo en unos minutos.";
+
 export const esCO = {
   brand: "GestiaPH",
   common: {
     loading: "Cargando…",
     loadError: "No pudimos cargar la información. Intenta de nuevo.",
     saveError: "No pudimos guardar. Intenta de nuevo.",
+    errorReference: "Código de referencia:",
+    copyErrorReference: "Copiar código",
+    errorReferenceCopied: "Código copiado.",
+    copyErrorReferenceFailed: "No pudimos copiar el código. Puedes seleccionarlo y copiarlo manualmente.",
     genericError: "No pudimos completar la operación. Intenta de nuevo.",
     dateUnavailable: "Fecha no disponible",
     retry: "Reintentar",
@@ -225,6 +232,8 @@ export const esCO = {
       tareas: "Tareas",
       equipo: "Equipo",
       novedades: "Novedades",
+      documentos: "Documentos",
+      documentosResidente: "Documentos",
     },
   },
   theme: {
@@ -254,7 +263,7 @@ export const esCO = {
   errors: {
     /** Messages keyed by the `error` code the API returns in its JSON body. */
     codes: {
-      unauthenticated: "Tu sesión venció. Vuelve a entrar.",
+      unauthenticated: sessionExpired,
       email_not_verified: "Verifica tu correo para continuar.",
       forbidden_role: "No tienes permiso para esta acción.",
       forbidden_coproperty: "No tienes permiso para esta copropiedad.",
@@ -285,13 +294,27 @@ export const esCO = {
       membership_exists: "Esta persona ya hace parte de la copropiedad.",
       wompi_not_configured: "El servicio de pagos no está disponible. Intenta más tarde.",
       wompi_merchant_error: "El servicio de pagos no está disponible. Intenta más tarde.",
+      validation_failed: "Revisa los datos e intenta de nuevo.",
+      invalid_state_transition: "Esa acción no es válida para el estado actual del documento.",
+      hash_mismatch: "La huella del archivo no coincide. Vuelve a seleccionar el archivo e intenta de nuevo.",
+      file_too_large: "El archivo supera 25 MB.",
+      unsupported_media_type: "Tipo de archivo no permitido. Usa PDF, PNG, JPEG, DOCX o XLSX.",
+      jurisdiction_rule_missing: "Esta copropiedad no tiene reglas de documentos configuradas. Pide soporte para activarlas.",
+      idempotency_conflict: "Este envío ya se usó con otro contenido. Vuelve a subir el documento.",
+      quorum_not_met: "La aprobación del consejo no alcanzó el quórum o no corresponde a este documento.",
+      signature_gate_closed: "La firma electrónica aún no está habilitada para tu copropiedad.",
+      google_not_connected: "La copropiedad no tiene Google Workspace conectado.",
       not_implemented: "Esta función aún no está disponible.",
       not_implemented_persistence: "Esta función aún no está disponible.",
       persist_failed: "No pudimos guardar. Intenta de nuevo.",
-      internal: "No pudimos completar la operación. Intenta de nuevo.",
+      internal: serverError,
     },
+    server: serverError,
+    network: "No pudimos conectarnos al servicio. Revisa tu conexión e intenta de nuevo.",
+    offline: "Estás sin conexión a internet. Conéctate e intenta de nuevo.",
     /** Fallback when the response has no known `error` code. */
     status: {
+      401: sessionExpired,
       403: "No tienes permiso para esta acción.",
       404: "No encontramos lo que buscas.",
       409: "Esta acción choca con un cambio reciente. Recarga e intenta de nuevo.",

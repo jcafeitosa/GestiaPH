@@ -48,3 +48,9 @@ como dueño. Las tablas siguen siendo del superusuario.
 - `select rolname, rolsuper, rolbypassrls from pg_roles where rolname like 'gestiaph%'`: el dueño debe estar en `f` y `f`.
 - `select pg_get_userbyid(relowner) from pg_class ... where relkind = 'r'` en `public`: solo `gestiaph_owner`.
 - `bun test src/tenant/rls-inventory.test.ts` con `TEST_DATABASE_URL` del dueño: 7 pass.
+
+## Testes locais: relay (`TEST_RELAY_DATABASE_URL`)
+
+`bun run test:api:db` sobe um cluster PostgreSQL Compose descartável, cria o role `gestiaph_relay` somente nesse cluster com uma senha aleatória por execução e remove o volume no encerramento. O role existe apenas para a suíte de teste; nenhum cluster compartilhado é alterado. A conexão do relay aponta para `gestiaph_test` nesse mesmo cluster temporário.
+
+O script também resolve o container e a porta publicados pelo mesmo projeto Compose, evitando misturar instâncias entre `docker exec` e os clientes da API. Não reutilize nem pré-provisione `gestiaph_relay` em desenvolvimento ou produção para executar a suíte.

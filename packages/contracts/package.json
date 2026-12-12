@@ -14,10 +14,13 @@
     "./operations": "./src/operations.ts",
     "./reservations": "./src/reservations.ts",
     "./workforce": "./src/workforce.ts",
+    "./staff": "./src/staff.ts",
     "./security": "./src/security.ts",
     "./procurement": "./src/procurement.ts",
     "./tenant": "./src/tenant.ts",
+    "./documents": "./src/documents.ts",
     "./wifi-nas": "./src/wifi-nas.ts",
+    "./fraud": "./src/fraud.ts",
     "./platform-sales": "./src/platform-sales.ts",
     "./platform-ops": "./src/platform-ops.ts",
     "./directorio": "./src/directorio.ts",
@@ -27,7 +30,9 @@
     "./errors": "./src/errors.ts",
     "./moves": "./src/moves.ts",
     "./communications": "./src/communications.ts",
-    "./access": "./src/access.ts"
+    "./access": "./src/access.ts",
+    "./polls": "./src/polls.ts",
+    "./push": "./src/push.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

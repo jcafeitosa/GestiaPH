@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { errorMessage, ApiError, shouldRetryQuery } from "@/api/client.ts";
+import { ApiError, shouldRetryQuery } from "@/api/client.ts";
 import { fetchRendicionStatus } from "../api.ts";
 import { useActiveCopropertyId } from "@/auth/active-coproperty.ts";
 import { SectionTabs } from "@/components/app/SectionTabs.tsx";
@@ -38,7 +38,7 @@ export default function ConsejoRendicionPage() {
       {isError && !notImplemented && (
         <StateMessage
           variant="error"
-          message={errorMessage(error)}
+          error={error}
           retryLabel={esCO.table.retry}
           onRetry={() => void refetch()}
         />

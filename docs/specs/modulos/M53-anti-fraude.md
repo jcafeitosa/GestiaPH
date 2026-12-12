@@ -1,9 +1,11 @@
 # M53 Anti-fraude: prevenção, detecção e controle: especificação técnica
 
-Status de evidência: `spec-only` (nenhuma tabela, rota, evento ou controle de M53 existe; ver seção 9).
-Status de preparação: `bloqueado` (gates G-AGENT-OPS, G-TENANT, G-COMPLIANCE-AUDIT, G-FISC, G-PAY, G-LEGAL-ESIGN, G-OBS-DASHBOARD e decisões D-1 a D-18 pendentes CEO, CFO, CTO e asesor).
+> Revisão DoR 2026-12-11: correções de evidência e gates aplicadas; estado de preparação segue bloqueado até parecer do qa-spec.
+
+Status de evidência: `parcial` (fatia núcleo no repo, §16: avaliação antes do efeito, retenção e liberação por voto do consejo, commit `4cbd13f6`, PR #494; o restante da spec não tem implementação; ver seção 9).
+Status de preparação: `bloqueado` (gates G-AGENT-OPS, G-COMPLIANCE-AUDIT, G-FISC, G-PAY, G-LEGAL-ESIGN, G-OBS-DASHBOARD e decisões D-1 a D-18 pendentes CEO, CFO, CTO e asesor). G-TENANT está cumprido somente na etapa 1/E0.2 por ADR-036; isso não conclui M53 nem autoriza produção, que depende de B'.
 Jurisdição: `CO` (única implementação). Brasil fora do sistema (D-O1). Demais países não decididos (D-J1). Regras de país são dado por `country_code` (`jurisdiction_rule`/`country_pack`, ADR-017), nunca constante de código.
-Épica: `pendente CEO` (D-1; `docs/programa/catalogo-modulos.md` não lista M53; `grep` sem ocorrência).
+Épica: `pendente CEO` (D-1; `docs/programa/catalogo-modulos.md:71` lista M53 como `Provisório (pendente CEO D-1)`, sem ID de épica).
 Fontes principais: [pesquisa-fraudes-administracion-ph.md](../../programa/pesquisa-fraudes-administracion-ph.md) (casos, tipologias T1–T12, sinais S-01…S-22, regras R-01…R-21, Q-1…Q-10); [mapa-superficies-fraude.md](../../programa/mapa-superficies-fraude.md) (conflitos C-1…C-17, fontes de cruzamento, base compartilhada §5A).
 
 Termo de UI: "administradora". Termo de pesquisa das fontes não aparece em UI.
@@ -32,29 +34,29 @@ Termo de UI: "administradora". Termo de pesquisa das fontes não aparece em UI.
 
 ## 2. Bloqueios
 
-Estado dos gates conforme `docs/programa/critico-consolidado.md`. Quando o mesmo gate aparece com estados diferentes em tabelas do mesmo documento, o conflito é registrado (C-5).
+Estado dos gates conforme o registro canônico `docs/programa/gates/decisoes-autonomas.md` (canonização CEO 2026-12-10). Divergências históricas com `docs/programa/critico-consolidado.md` ficam registradas em CF-1 e CF-2 (§11.3); para G-TENANT, a decisão de 2026-12-11 em ADR-036 atualiza o escopo da etapa 1/E0.2. B' segue como gate de go-live.
 
 | Gate | Tema para M53 | Estado (linha) | Efeito |
 | --- | --- | --- | --- |
 | G-AGENT-OPS | Mandato por agente, `ApprovalRequest`, kill switch por módulo e tenant | `abierto` (sem dossiê datado; `critico-consolidado.md:74` `en progreso`, D-O3) | Bloqueia qualquer agente de M53 (§3.3) |
 | G-AGENT-OS | `AiRun`, `ToolCall` (trilha de agente) | `abierto` (`:36`) | Bloqueia trilha de execução do agente |
-| G-TENANT | RLS em domínio, teste de fuga cross-tenant, prefixo Redis/MQTT | `abierto` (`:327`; `:25`, `:80`, `:109`, `:127` dizem `en progreso`, D-O3) | Bloqueia qualquer base compartilhada (§5A) e qualquer leitura cruzada |
+| G-TENANT | RLS em domínio, teste de fuga cross-tenant, prefixo Redis/MQTT | `cumplido` na etapa 1/E0.2 por ADR-036 (2026-12-11, assinatura do CISO sobre `8d9152ed`); não é GO de produção | O estado do gate não comprova tabelas M53 ou base compartilhada; as provas de isolamento são próprias de cada implementação, e B' continua gate de go-live |
 | G-COMPLIANCE-AUDIT | `audit_log` append-only, checklists, retenção | `en progreso` (`:79`) | Bloqueia trilha de decisão (RN-19) |
-| G-FISC | DIAN e NIIF; FE, cruzamento de faturas | `abierto` (`:86`, `:333`; `:31`, `:113`, `:134` dizem `en progreso`, D-O3) | Bloqueia regras de fatura (R-07, S-07) |
-| G-PAY | PSP CO; tokenização; titular de conta | `abierto` (`:87`, `:334`; `:32`, `:135` dizem `en progreso`, D-O3) | Bloqueia regras de pagamento (R-01, R-05, R-08) |
+| G-FISC | DIAN e NIIF; FE, cruzamento de faturas | `en progreso` (registro canônico, CEO 2026-12-10) | Bloqueia regras de fatura (R-07, S-07) |
+| G-PAY | PSP CO; tokenização; titular de conta | `en progreso` (registro canônico, CEO 2026-12-10) | Bloqueia regras de pagamento (R-01, R-05, R-08) |
 | G-LEGAL-ESIGN | Firma M36; custódia | `abierto` (`:50`) | Bloqueia aprovação por firma eletrônica |
 | G-LEGAL-ASM | Disclaimers de ata e modalidade | `abierto` (`:84`, `:331`; `:29` diz `en progreso`, D-O3) | Bloqueia resumo para assembleia (§4.6) |
-| G-LEGAL-COBRANZA | Cobrança, dashboards de assessoria | `en progreso` (`:44`) | Bloqueia alerta de cobrança fora de franja (R-16) |
+| G-LEGAL-COBRANZA | Cobrança, dashboards de assessoria | `abierto` (registro canônico) | Bloqueia alerta de cobrança fora de franja (R-16) |
 | G-OBS-DASHBOARD | PII em log e dashboard (M37) | `abierto` (`:54`) | Bloqueia logs de alerta com PII |
 | G-DPA-GEO | Geofence e marcação | `abierto` (`:60`) | Bloqueia cruzamento com localização (fora de escopo: D-11) |
-| G-DPA-BIO-STAFF | Biometria de colaborador | `en progreso` (`:62`) | Bloqueia cruzamento com presença biométrica |
+| G-DPA-BIO-STAFF | Biometria de colaborador | `abierto` (registro canônico) | Bloqueia cruzamento com presença biométrica |
 | G-PLATFORM-ADMIN | Console de suporte (`/platform`) com acesso a dados de tenant | `abierto` (`:63`) | Bloqueia leitura de suporte sobre alertas |
 | G-MIGRATION-ADMIN | Troca de administradora | `en progreso` (`:69`) | Bloqueia cruzamento de alertas no traspaso (M31) |
 | G-ACCOUNTABILITY | Rendición e licitação | `doc cumplido` (`:72`) | Sem bloqueio; fonte de cruzamento (M32) |
 | G-MARKETPLACE | Diretório e parceiros (M30) | `abierto` (`:67`) | Bloqueia cruzamento de parceiros (M30) |
 | G-LEGAL-MSA | Contrato de tratamento e anexo 1581 | `abierto` (`:28`) | Bloqueia base de conhecimento com dado de tenant |
 
-**Código atual:** nenhum controle de M53 existe. Ver seção 9 e `docs/programa/mapa-superficies-fraude.md:250` (`nenhum controle de M8–M52 implementado`).
+**Código atual:** existe só a fatia núcleo de M53 (§16), em `apps/api/src/modules/fraud`. Os controles de §4 fora dela (kill switch, alertas, painel, agregados, cruzamentos por agente) não existem. Ver seção 9.
 
 ## 3. Atores e permissões
 
@@ -160,7 +162,7 @@ Cada regra tem fonte. Regra jurídica fica `[PENDENTE-ASESOR]`. Limiar sem fonte
 | RN-25 | Agente lê global e tenant da sessão; agente de cruzamento lê tenant e escreve alerta no tenant, nunca no global. | `mapa:314–322` (5A.5) |
 | RN-26 | Escrita do agente no conhecimento global é proibida. Ele propõe; publicação exige revisão humana (CPO para tipologia, Legal para caso, CTO para regra e agregado). | `mapa:320` (5A.5); D-KB-1 |
 | RN-27 | Caso público publicado: sem nome de pessoa acusada, empresa ou conjunto; cidade e ano só com revisão de Legal. | `pesquisa §6` (`:300–311`); D-KB-2 |
-| RN-28 | Avaliação preventiva e caso a caso. Todo ato sensível (pagamento, alteração de conta bancária do fornecedor, alteração de fornecedor ou de perfil, reverso, contrato) é avaliado por M53 no pedido, antes de produzir efeito; o ato fica `pending` até a avaliação. O risco é calculado por ato (tipologia, valor, beneficiário, vínculo com RN-4, horário, histórico), sem lista fixa. Exemplo: a troca da conta bancária de um fornecedor é em si um ato suspeito e dispara a avaliação na troca (`vendor.bank_changed`), antes de qualquer pagamento. Risco acima do limiar (D-3) retém o ato e abre `ApprovalRequest` em M36 (`module_ref` M53, `BOARD_MAJORITY`, D-19). Todos os membros do consejo são notificados e registram ciência, e cada um vota `approve`, `reject` ou `abstain`. Membro com vínculo com o ato é excluído do voto e fica registrado. Sem quórum no prazo, o ato permanece retido (fail-closed). Liberação humana (RN-12) só após `governance.`governance.approval.completed.v1`.v1` com `approved`. Risco abaixo do limiar segue e fica registrado. | requisito Julio 2026-12-10; M36 RN-12 |
+| RN-28 | Avaliação preventiva e caso a caso. Todo ato sensível (pagamento, alteração de conta bancária do fornecedor, alteração de fornecedor ou de perfil, reverso, contrato) é avaliado por M53 no pedido, antes de produzir efeito; o ato fica `pending` até a avaliação. O risco é calculado por ato (tipologia, valor, beneficiário, vínculo com RN-4, horário, histórico), sem lista fixa. Exemplo: a troca da conta bancária de um fornecedor é em si um ato suspeito e dispara a avaliação na troca (`vendor.bank_changed`), antes de qualquer pagamento. Risco acima do limiar (D-3) retém o ato e abre `ApprovalRequest` em M36 (`module_ref` M53, `BOARD_MAJORITY`, D-19). Todos os membros do consejo são notificados e registram ciência, e cada um vota `approve`, `reject` ou `abstain`. Membro com vínculo com o ato é excluído do voto e fica registrado. Sem quórum no prazo, o ato permanece retido (fail-closed). Liberação humana (RN-12) só após `governance.approval.completed.v1` com `approved`. Risco abaixo do limiar segue e fica registrado. | requisito Julio 2026-12-10; M36 RN-12 |
 | RN-29 | A avaliação preventiva de RN-28 é feita por um agente de IA (`agente-avaliacao-preventiva`) como `AiRun` do M42 sobre o `LlmProvider` do M19. O agente só pode reter o ato (`payment_hold` ou bloqueio do ato) e abrir o `ApprovalRequest` do consejo. Nunca libera, nunca aprova e nunca reverte (RN-12, RN-13). Fail-closed: falha do agente, timeout, cota de IA excedida (`ai_quota_exceeded`), kill switch ativo ou resposta inválida mantêm o ato retido e o encaminham ao consejo; nada segue por ausência de resposta. Toda avaliação grava `AiRun`, `ToolCall` e a justificativa (append-only, M34). | decisão Julio 2026-12-10; M42 RN-5; ADR-019 |
 
 ### 4.3 Regras de cruzamento (agente)
@@ -242,7 +244,8 @@ Só nomes planejados; nenhum existe no código (seção 9). Chave de tenant: `co
 |  | `country_code` | char(2) | não | não | regra por país |
 |  | `typology_code` | text | não | não | T1–T12 |
 |  | `signal_code` | text | não | não | S-01…S-22 |
-|  | `threshold` | numeric | sim | não | `[PENDENTE-ASESOR]`/D-3 |
+|  | `threshold_amount_minor` | bigint | sim | não | valor monetário em centavos COP (`amount_minor`); **[PENDENTE CEO]** (D-21) |
+|  | `threshold_bps` | integer | sim | não | limiar percentual em basis points inteiros (padrão de M75 RN-5); **[PENDENTE CEO]** (D-21); `[PENDENTE-ASESOR]`/D-3 |
 |  | `action` | text | não | não | `alert`, `hold`, `block_emission` |
 |  | `status` | text | não | não | `draft`, `approved`, `retired` |
 |  | `approved_by` | uuid | sim | não | distinto de `created_by` (RN-11) |
@@ -267,7 +270,8 @@ Só nomes planejados; nenhum existe no código (seção 9). Chave de tenant: `co
 |  | `proposed_by` | text | não | não | agente ou humano |
 |  | `status` | text | não | não | `held`, `released`, `rejected` |
 |  | `approval_request_id` | uuid | sim | não | M36 (AP) |
-|  | `Idempotency-Key` | text | não | não | em escrita financeira |
+|  | `idempotency_key` | text | não | não | em escrita financeira; header `Idempotency-Key` (§6) |
+|  | unicidade | | | | `(coproperty_id, idempotency_key)`; mesmo padrão de `fraud_assessment_idempotency_unique` (`apps/api/src/db/schema.ts:2072`) |
 | `kill_switch` | `id` | uuid | não | não | |
 |  | `coproperty_id` | uuid | sim | não | nulo = plataforma (`platform_operator` sem acesso a dado) |
 |  | `module_code` | text | não | não | `fraud_control` |
@@ -307,13 +311,13 @@ Só nomes planejados; nenhum existe no código (seção 9). Chave de tenant: `co
 |  | `period` | date | não | não | faixa mínima com atraso 90 dias (RN-23) |
 |  | `tenant_count` | int | não | não | k ≥ 5 (RN-20) |
 |  | `n_count` | int | não | não | n ≥ 10 (RN-20) |
-|  | `value_percentile` | numeric | sim | não | sem min, max ou valor único (RN-21) |
+|  | `value_percentile_amount_minor` | bigint | sim | não | percentil de valor em centavos COP; sem min, max ou valor único (RN-21); **[PENDENTE CEO]** (D-21) |
 |  | `supressed` | boolean | não | não | |
 |  | sem `tax_id`, sem `coproperty_id` | | | | RN-22 |
 
 ### 5.3 Estado real no repo
 
-Nenhuma das tabelas acima existe. Evidência: `apps/api/src/db/schema.ts` não tem `audit_log` (ver seção 9).
+Só a fatia núcleo existe, com nomes diferentes dos de §5.1: `fraud_assessment`, `fraud_hold`, `fraud_audit_event` e `fraud_council_consumption` (`apps/api/src/db/schema.ts:2046–2177`). `fraud_alert`, `payment_hold`, `kill_switch`, `vendor_bank_change_request`, `owner_panel_snapshot` e as tabelas de §5.2 não existem; a retenção de pagamento virá como `fraud_hold` (N-10). A fatia também usa `amount_cop` (`apps/api/src/modules/fraud/rules.ts:59`; `schema.ts:2085`), em desacordo com o padrão de D-21. Ver seção 9.
 
 ## 6. API
 
@@ -354,7 +358,7 @@ Consumidores de M53: `payment.intent.approved` (M9, D-9); `vendor.bank_changed` 
 - **Idioma de UI:** es-CO. Termo de UI "administradora". Textos de alerta sem garantia de fraude ("posible", "presunto").
 - **Retenção:** `audit_log` e `fraud_alert` pelo prazo de M34 (`retention_policy` planejado, `M34-compliance.md:31`). Prazo por tipo de registro: `[PENDENTE-ASESOR]` Q-2 e D-KB-8 (agregados e casos).
 - **Auditoria:** toda escrita (RN-16) gera linha em `audit_log`. `audit_log` append-only (RN-17).
-- **RLS:** toda tabela de tenant com RLS por `coproperty_id` da sessão (ADR-001). Teste de fuga cruzada em CI (G-TENANT; `.github/workflows/ci.yml:63`, job `tenant-rls`).
+- **RLS:** toda tabela de tenant com RLS por `coproperty_id` da sessão (ADR-001). Teste de fuga cruzada em CI (G-TENANT; `.github/workflows/ci.yml:198`, job `tenant-rls`).
 - **PII:** campos marcados PII ficam mascarados em log e dashboard (G-OBS-DASHBOARD, `critico-consolidado.md:54`).
 - **Desempenho:** cruzamento por lote diário; alerta crítico em até 1 ciclo do lote `[INFERÊNCIA]`. Consulta de agregado com cache por `(typology_code, country_code, period)`.
 - **Limites de taxa:** `GET /v1/fraud/aggregates` com limite por agente (R-A6); valor `[PENDENTE-ASESOR]`/D-KB-4.
@@ -377,18 +381,19 @@ Jurisdição aplicável: `CO`.
 
 ## 9. Estado real no repo
 
-Evidência `spec-only`: nenhum controle de M53 implementado.
+Evidência `parcial`: a fatia núcleo de M53 existe (§16; conferida em `git show 4cbd13f6`, PR #494). Os controles de §4 e §5.1 fora dela não existem. Testes não executados nesta revisão (só leitura).
 
 | Item | Evidência | Estado |
 | --- | --- | --- |
-| RLS base | `apps/api/src/tenant/rls.ts:11-46` (mapa §5A.4) | `parcial` (base; sem tabela de domínio) |
-| Migração de RLS de domínio | `apps/api/db/migrations/0001_tenant_rls.sql` (mapa §5, `:250`) | sem tabela de domínio |
+| RLS base | `apps/api/src/tenant/rls.ts:11-46` (mapa §5A.4) | `parcial` (base; tabelas de domínio com RLS em migração própria) |
+| Migração de RLS de domínio | `apps/api/db/migrations/0098_m16_m53.sql` (M16 e M53 juntos; N-11) | `parcial` (FORCE RLS nas tabelas `fraud_*`; tabelas de §5.1 fora da fatia não existem) |
 | Papéis | `apps/api/src/auth/roles.ts:6-20` | `real` (sem role de agente; sem `purchasing`, `auditor`) |
-| Tabelas de domínio | `apps/api/src/db/schema.ts` (3 tabelas; sem `audit_log`) | `spec-only` para M53 |
-| Aprovação | `apps/api/src/modules/domain/dev-fixtures.ts` (`ApprovalRecord` fixture; sem uso real) | `fixture` |
-| Gate de agente | `critico-consolidado.md:74` (G-AGENT-OPS) | `en progreso` |
-| Trilha de agente | `critico-consolidado.md:36` (G-AGENT-OS) | `abierto` |
-| CI de fuga de tenant | `.github/workflows/ci.yml:63` (`tenant-rls`) | `parcial` (job existe; teste de domínio não) |
+| Tabelas de domínio | `apps/api/src/db/schema.ts:2046–2177` (`fraud_assessment`, `fraud_hold`, `fraud_audit_event`, `fraud_council_consumption`); `access_audit_log` em `:819`; sem `audit_log` com `prev_hash` | `parcial` (fatia núcleo; RN-16 e RN-17 com `audit_log` dependem de M34) |
+| Rotas e regras da fatia | `apps/api/src/modules/fraud/` (`rules.ts`, `decision.ts`, `service.ts`, `handlers.ts`, `council-port.ts`, `ai-port.ts`); `POST /v1/fraud/assessments` em `apps/api/src/app.ts` | `parcial` (sem kill switch, alertas, painel, agregados nem cruzamentos) |
+| Aprovação | `apps/api/src/modules/governance/store.ts:11` (tipo `ApprovalRecord`, M36); integração de M53 com M36 pendente (§16) | `parcial` (tipo existe; consumo por M53 via porta) |
+| Gate de agente | registro canônico: G-AGENT-OPS | `abierto` |
+| Trilha de agente | registro canônico: G-AGENT-OS | `abierto` |
+| CI de fuga de tenant | `.github/workflows/ci.yml:198` (job `tenant-rls`); `apps/api/src/tenant/cross-tenant-rls.test.ts` (inclui `fraud_*`) | `parcial` (job existe; cobertura completa de M53 não confirmada) |
 
 ## 10. Testes
 
@@ -404,8 +409,8 @@ Cada teste falha com defeito plausível de consumidor (isolamento de tenant, ide
 - **T-8 (RN-22):** agregado não contém `tax_id` nem hash; defeito: NIT reversível.
 - **T-9 (RN-16, RN-17):** `UPDATE` e `DELETE` em `audit_log` negados pelo banco; defeito: trilha alterada.
 - **T-10 (RN-18):** painel do proprietário não contém nome de fornecedor, residente, funcionário nem valor de caso; defeito: exposição de PII.
-- **T-11 (RN-28):** troca da conta bancária de um fornecedor deixa o pagamento seguinte `pending` e abre votação do consejo; todos os membros são notificados, membro vinculado não vota, sem quórum o ato segue retido; ato de risco baixo segue e fica registrado; defeito: pagamento feito antes da avaliação, ato liberado sem `governance.`governance.approval.completed.v1`.v1` ou membro sem notificação.
-- **T-12 (RN-29):** agente indisponível, em timeout ou sem cota mantém o ato retido e o envia ao consejo; agente tentando liberar ou aprovar recebe 403 `human_only_action`; defeito: ato liberado por falha do agente ou agente que libera.
+- **T-17 (RN-28):** troca da conta bancária de um fornecedor deixa o pagamento seguinte `pending` e abre votação do consejo; todos os membros são notificados, membro vinculado não vota, sem quórum o ato segue retido; ato de risco baixo segue e fica registrado; defeito: pagamento feito antes da avaliação, ato liberado sem `governance.approval.completed.v1` ou membro sem notificação.
+- **T-18 (RN-29):** agente indisponível, em timeout ou sem cota mantém o ato retido e o envia ao consejo; agente tentando liberar ou aprovar recebe 403 `human_only_action`; defeito: ato liberado por falha do agente ou agente que libera.
 - **T-11 (RN-9):** cobrança extraordinária sem ata → bloqueio de emissão; defeito: cobrança sem base.
 - **T-12 (RN-25):** agente de cruzamento do tenant A não lê dados do tenant B (RLS); defeito: vazamento cruzado.
 - **T-13 (RN-15):** alerta é roteado a papel distinto do alvo; defeito: alerta visível a quem gerou o fato.
@@ -421,8 +426,8 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 
 | Papel | Posição sobre M53 | Risco | Condição |
 | --- | --- | --- | --- |
-| CEO | Decide D-1 (catálogo: M53 não listado) e D-8. Aceita agentes de cruzamento apenas com `ApprovalRequest` e kill switch. | Alto | G-AGENT-OPS fechado antes de qualquer agente |
-| CTO | RLS por `coproperty_id` com teste de fuga; base global em schema separado e job de agregação com papel sem tabela bruta (D-KB-6). | Alto | G-TENANT fechado (D-KB-7) |
+| CEO | Decide D-1 (catálogo: M53 listado em `:71`, sem épica) e D-8. Aceita agentes de cruzamento apenas com `ApprovalRequest` e kill switch. | Alto | G-AGENT-OPS fechado antes de qualquer agente |
+| CTO | RLS por `coproperty_id` com teste de fuga; base global em schema separado e job de agregação com papel sem tabela bruta (D-KB-6). | Alto | G-TENANT cumprido na etapa 1/E0.2; não comprova isolamento de tabelas M53 nem conclui módulo. B' segue como gate de go-live |
 | SD | Alertas como eventos em outbox; consumidores idempotentes por `event_id`; M53 não lê diretamente tabelas de M9 ou M24. | Médio | Contrato de evento antes de cruzamento |
 | SA | Escrita única de alerta no tenant (M53); demais módulos publicam eventos. Sem escrita direta de outro contexto. | Médio | Contratos de evento de M9, M24, M26, M32, M45 |
 | DP | Retenção de pagamento e alerta sem PII; agregado com k e n; teste de re-identificação por diferença de consultas (T-16). | Alto | D-KB-3, D-KB-4 |
@@ -435,13 +440,13 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 | CCS | Alerta ao residente sem nome de fornecedor ou conta; atendimento humano para dúvida (ADR-019 §3). | Médio | RN-18; handoff (M52 RN-21) |
 | CSO | Acesso de agente com escopo mínimo; console de suporte não lê alerta sem sessão auditada (G-PLATFORM-ADMIN). Sem superusuário. | Alto | G-PLATFORM-ADMIN fechado |
 | Legal | Sem parecer. Caso público, Ley 1581 sobre agregado, Ley 675 de responsabilidade e Ley 2300 de franja: `[PENDENTE-ASESOR]`. | Alto | Q-1…Q-10 e Q-KB-1…Q-KB-3 respondidas |
-| Crítico | Base compartilhada cria risco de difamação e de reidentificação; agente com bloqueio sem limite vira falha de operação. Não entrar em produção sem G-AGENT-OPS, G-TENANT e Legal. | Alto | C-1…C-8 (seção 11.4) |
+| Crítico | Base compartilhada cria risco de difamação e de reidentificação; agente com bloqueio sem limite vira falha de operação. Não entrar em produção sem G-AGENT-OPS, B' e Legal; G-TENANT cumprido na etapa 1/E0.2 não substitui o gate B'. | Alto | C-1…C-8 (seção 11.4) |
 
 ### 11.2 Decisões D-n
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | M53 entra no catálogo e recebe épica. Hoje não consta em `catalogo-modulos.md`. | `catalogo-modulos.md` (M1–M40 e M42–M48); `grep` sem ocorrência | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): M53 entra no catálogo como transversal, P2, dependente de G-AGENT-OPS: catálogo precisa de entrada para o módulo |
+| D-1 | M53 entra no catálogo e recebe épica. Consta em `catalogo-modulos.md:71` como provisório; falta o ID de épica. | `catalogo-modulos.md:71` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): M53 entra no catálogo como transversal, P2, dependente de G-AGENT-OPS; a entrada já existe (`:71`), falta a épica |
 | D-2 | Limite de ação do agente: retenção preventiva sem liberação automática; liberação só por `ApprovalRequest` humano. | RN-13; pesquisa §7 nota; Q-10 | pendente CEO + CFO |
 | D-3 | Limiares de cruzamento (S-04, S-06, S-12, S-19, S-22) calibrados com CFO e Legal. | pesquisa §4 (`[INFERENCIA]`); ADR-019 consequência | pendente CFO + asesor |
 | D-4 | Escrita do agente no conhecimento global proibida; publicação com revisão humana. | `mapa:320`; D-KB-1 | pendente CEO + CTO |
@@ -459,16 +464,17 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 | D-16 | Pontuação individual de risco de pessoa (score por pessoa) sem decisão de CEO. | pesquisa §6-7 | `pendente CEO` + CSO + Legal |
 | D-17 | Conteúdo de marketing sobre fraude. | seção 14 | `pendente CEO` + CMO |
 | D-18 | Caso público com nome de pessoa acusada, empresa ou conjunto: não entra em nenhuma base. | pesquisa §6 | `pendente CEO` + Legal |
-| D-19 | Avaliação preventiva caso a caso: o ato sensível é avaliado antes do efeito, e risco acima do limiar abre votação do consejo no M36, com todos notificados, ciência obrigatória, `BOARD_MAJORITY`, vínculo exclui o votante, sem quórum o ato fica retido. O quórum e o percentual seguem a regra do consejo (reglamento), configurável em `quorum_rule`. Alternativa: `BOARD_ALL`. | requisito Julio 2026-12-10; M36 RN-1 e D-4 | `[DECIDIDO-CEO 2026-12-10, revogável]` `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` |
-| D-20 | A avaliação preventiva é feita por agente de IA (`AiRun` do M42 sobre o `LlmProvider` do M19): só retém, nunca libera, fail-closed (RN-29). Limiar determinístico de D-3 continua como piso: o agente pode elevar o risco, não reduzi-lo abaixo do limiar. | decisão Julio 2026-12-10; RN-29 | `[DECIDIDO-CEO 2026-12-10, revogável]`; depende de G-AGENT-OPS e G-IA |
+| D-19 | Avaliação preventiva caso a caso: o ato sensível é avaliado antes do efeito, e risco acima do limiar abre votação do consejo no M36, com todos notificados, ciência obrigatória, `BOARD_MAJORITY`, vínculo exclui o votante, sem quórum o ato fica retido. O quórum e o percentual seguem a regra do consejo (reglamento), configurável em `quorum_rule`. Alternativa: `BOARD_ALL`. | requisito Julio 2026-12-10; M36 RN-1 e D-4 | `[DECIDIDO-CEO 2026-12-11, revogável]` `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` |
+| D-20 | A avaliação preventiva é feita por agente de IA (`AiRun` do M42 sobre o `LlmProvider` do M19): só retém, nunca libera, fail-closed (RN-29). Limiar determinístico de D-3 continua como piso: o agente pode elevar o risco, não reduzi-lo abaixo do limiar. | decisão Julio 2026-12-10; RN-29 | `[DECIDIDO-CEO 2026-12-11, revogável]`; depende de G-AGENT-OPS e G-IA |
+| D-21 | Dinheiro em `amount_minor` bigint (centavos COP), com `currency`, em limiares e agregados desta spec (§5.1 e §5.2). A fatia núcleo usa `amount_cop` (`rules.ts:59`), a corrigir na próxima fatia. Esta spec não referencia decisão anterior sobre o tema; o padrão já aparece em M22 (`:93`) e M43 (D-9, registrado como `[DECIDIDO-CEO 2026-12-10, revogável]`). | padrão do projeto (M22, M43, M75 RN-5) | `[PENDENTE CEO]`, dono CEO |
 | D-KB-1…D-KB-10 | Base compartilhada (ver `mapa §5A.6`). | `mapa:325–338` | pendente (ver mapa) |
 
 ### 11.3 Conflitos de fonte
 
 | ID | Conflito | Fonte | Ação |
 | --- | --- | --- | --- |
-| CF-1 | G-TENANT `en progreso` (`:25`, `:80`, `:109`, `:127`) e `abierto` (`:327`) no mesmo documento. | `critico-consolidado.md` | Corrigir no gate (D-KB-7); tratar como aberto |
-| CF-2 | G-FISC e G-PAY `en progreso` e `abierto` no mesmo documento (`:31`, `:86`; `:32`, `:87`). | `critico-consolidado.md` | Corrigir no gate; tratar como aberto |
+| CF-1 | `critico-consolidado.md` conserva estados históricos `en progreso`/`abierto` anteriores à decisão de 2026-12-11. ADR-036 fecha G-TENANT na etapa 1/E0.2; isso não é GO de produção, e B' segue como gate de go-live. A ata E0.2 de 08/12 não reabre o item. | `critico-consolidado.md`; ADR-036; ata E0.2 | Divergência histórica; manter os estados e suas datas, sem reabrir G-TENANT |
+| CF-2 | G-FISC e G-PAY `en progreso` e `abierto` no mesmo documento (`:31`, `:86`; `:32`, `:87`). | `critico-consolidado.md` | Resolvido pelo registro canônico: G-FISC e G-PAY `en progreso` (CEO 2026-12-10) |
 | CF-3 | M49 matriz dá `accountant` carregar (`M49:59`) e aprovar (`M49:60`) relatório, e a regra (`M49:66`) diz o contrário. | `mapa:219` (C-6) | Corrigir matriz em M49; T-8 de M49 |
 
 ### 11.4 Crítico (C-n)
@@ -479,7 +485,7 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 | C-2 | Alerta roteado a quem fez o fato anula a detecção. | RN-15; regra 7 (`mapa:246`) | T-13 |
 | C-3 | Tipologia com caso público com cidade e ano pode identificar conjunto e pessoa. | `pesquisa §6` (`:300–311`); Q-6 | RN-27; D-KB-2 |
 | C-4 | Agregado com k = 5 em poucos tenants de uma cidade ainda reidentifica. | R-A1, R-A3 (`mapa:288–290`) | D-KB-3 e D-KB-4; T-7 |
-| C-5 | Estado de G-TENANT inconsistente no gate (`critico-consolidado.md`). | §2 deste arquivo | CF-1 |
+| C-5 | Divergência histórica de estado G-TENANT entre documentos, resolvida para a etapa 1/E0.2 pela decisão posterior de 2026-12-11. B' permanece como gate de go-live. | §2 deste arquivo | CF-1 |
 | C-6 | Bloqueio automático de pagamento de fornecedor legítimo quebra operação e gera responsabilidade. | RN-13; Q-10 | Só retenção; liberação humana; D-2 |
 | C-7 | Painel de proprietário usado como arma de reputação (publicar alerta com nome). | RN-18 | T-10 |
 | C-8 | Agente sem kill switch por tenant deixa controle parado no pior momento. | RN-14; G-AGENT-OPS | T-6; D-2 |
@@ -508,7 +514,7 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 
 1. **Reidentificação pela base compartilhada.** Mitigação: RN-20 a RN-24, D-KB-3, D-KB-4, T-7, T-16. Dono: CTO + Legal.
 2. **Bloqueio indevido de pagamento legítimo.** Mitigação: retenção só proposta; liberação humana; kill switch; D-2. Dono: CFO.
-3. **Dependência de gates abertos.** G-AGENT-OPS, G-TENANT, G-COMPLIANCE-AUDIT, G-FISC, G-PAY. Mitigação: não iniciar agente antes de G-AGENT-OPS e G-TENANT. Dono: CTO + CEO.
+3. **Dependência de gates por capacidade.** G-AGENT-OPS, G-AGENT-OS, G-COMPLIANCE-AUDIT, G-FISC e G-PAY seguem abertos; G-TENANT está cumprido apenas na etapa 1/E0.2, o que não comprova isolamento de M53 nem GO de produção. Mitigação: não iniciar agente antes de G-AGENT-OPS e G-AGENT-OS; habilitar trilhas de decisão, regras fiscais e de pagamento somente após os gates correspondentes. B' é requisito apenas para go-live em produção. Dono: CTO + CEO.
 4. **Caso público com dano reputacional.** Mitigação: RN-27, Q-6, D-KB-2. Dono: Legal + CPO.
 5. **Cruzamento com dado de pessoal (folha, presença).** Mitigação: sem biometria nem geolocalização (G-DPA-BIO-STAFF, G-DPA-GEO); RN-18. Dono: CHRO + Legal.
 
@@ -538,6 +544,31 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 - M53-9: verificação de vínculo beneficiário × declaração de conflito (RN-4). Depende de D-10, Q-12.
 - M53-10: calibração de limiares com CFO e Legal (D-3). Depende de Q-5 e de M53-1.
 - M53-11: avaliação preventiva de ato sensível e votação do consejo para risco acima do limiar (US-8, RN-28, D-19). M53 avalia o pedido do ato antes do efeito e emite `fraud.alert.opened.v1`; M36 abre o fluxo, notifica e coleta votos; M53 retém e libera conforme o resultado. Depende de M53-2, M53-3, M53-10, M36-2 e M6. Frente F7 (M53) e F4 (M36).
-- M53-12: agente de avaliação preventiva (`AiRun` M42 sobre `LlmProvider` M19, RN-29, D-20, T-12), só retém, fail-closed. Depende de M53-11, M42-1, M42-5, M19-5 e G-AGENT-OPS.
+- M53-12: agente de avaliação preventiva (`AiRun` M42 sobre `LlmProvider` M19, RN-29, D-20, T-18), só retém, fail-closed. Depende de M53-11, M42-1, M42-5, M19-5 e G-AGENT-OPS.
 
 Links relativos deste arquivo verificados contra `docs/` no momento da escrita. Arquivos citados: `README.md` da pasta, `M8-cartera.md`, `M34-compliance.md`, `M36-firma-aprobaciones.md`, `M42-agent-os.md`, `M52-equipo-operativo.md`, `docs/programa/critico-consolidado.md`, `docs/programa/mapa-superficies-fraude.md`, `docs/programa/pesquisa-fraudes-administracion-ph.md`, `docs/programa/catalogo-modulos.md`, `docs/architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md`.
+
+## 16. Fatia núcleo: decisões de implementação (F7)
+
+Estado: a fatia núcleo existe em `apps/api/src/modules/fraud` (regras puras, porta de IA, decisão, serviço, rotas `/v1/fraud/*`, tabelas `fraud_assessment`, `fraud_hold`, `fraud_audit_event`). Os itens abaixo seguem o pedido do dono do produto em 2026-12-10 e são revogáveis. A marca `[DECIDIDO-CEO 2026-12-11, revogável]` vem do pedido; quem a aplica deve confirmar com o CEO antes de dar o item como aceito.
+
+- **N-1 [DECIDIDO-CEO 2026-12-11, revogável] Avaliação antes do efeito.** Todo ato com efeito financeiro ou de acesso é avaliado por `POST /v1/fraud/assessments` antes de produzir efeito (RN-28). O resultado `allow` é o único que deixa o ato seguir; `hold` cria `fraud_hold` aberto e abre a votação do consejo.
+- **N-2 [DECIDIDO-CEO 2026-12-11, revogável] Piso determinístico e IA só retém.** Oito regras puras (FR-01 a FR-08, `rules.ts`) formam o piso. A IA (porta `DecisionSupportPort`, RN-29) devolve score e razões; ela só adiciona retenção. Nenhuma saída da IA libera um ato retido pelas regras (`decision.ts`, teste exaustivo).
+- **N-3 [DECIDIDO-CEO 2026-12-11, revogável] Fail-closed.** IA indisponível, timeout, saída inválida ou cota excedida retêm o ato. Prazo da IA: 1500 ms `[INFERÊNCIA]`. Cota: 500 avaliações com IA por copropriedade e dia de Bogotá `[INFERÊNCIA]`. O banco também recusa `final = allow` sem `ai_status = ok` (`fraud_assessment_fail_closed_check`).
+- **N-4 [DECIDIDO-CEO 2026-12-11, revogável] Corte da IA.** Score ≥ 0,5 ou severidade `high` retém um ato que as regras permitiram `[INFERÊNCIA]`, até a calibração de D-3.
+- **N-5 [DECIDIDO-CEO 2026-12-11, revogável] Limiares de valor e de janela são placeholders.** `FRAUD_RULE_CONFIG` traz valores `[INFERÊNCIA]` (valor por tipo de ato, 60 min e 5 atos de velocidade, 24 h de pagamento após troca, horário 07:00 a 19:00 de Bogotá). Calibram-se com CFO e Legal (D-3, Q-5); os testes fixam as fronteiras, não os valores.
+- **N-6 [DECIDIDO-CEO 2026-12-11, revogável] Troca de conta bancária sempre retém.** A regra FR-01 retém toda troca de conta de beneficiário até confirmação fora de banda (RN-3). "Risco abaixo do limiar segue" vale para atos sem regra de piso.
+- **N-7 [DECIDIDO-CEO 2026-12-11, revogável] Fatos e contadores.** Conta registrada, dispositivo e rede são informados pelo módulo que pratica o ato; ausente ou desconhecido conta como lado de risco. Velocidade e minutos desde a última troca de conta são calculados pelo M53 a partir da própria trilha (`fraud_assessment`), sem ler tabelas de M9 ou M24 (SD, §11.1).
+- **N-8 [DECIDIDO-CEO 2026-12-11, revogável] Liberação com dupla decisão.** `POST /v1/fraud/holds/:id/release` exige voto do consejo aprovado, com `subject_type = fraud_hold` e `subject_id` igual ao id da retenção, de pessoa diferente de quem propôs o ato (RN-12). A troca de estado é única: `open` vai a `released` ou `rejected` uma vez, e cada voto liga-se a no máximo uma retenção (índice único e gatilho).
+- **N-9 [DECIDIDO-CEO 2026-12-11, revogável] Papéis das rotas.** Avaliar: `admin_ph`, `director`, `accountant`, `presidente_consejo`, `tesorero_consejo`. Ler retenções: `admin_ph`, `director`, `accountant`, `revisor_fiscal`, `presidente_consejo`, `tesorero_consejo`, `consejero` e `secretario_consejo`. Liberar: `presidente_consejo`, `tesorero_consejo`, `consejero` (AP). Rejeitar: `director`, `presidente_consejo`, `tesorero_consejo`. Derivado de §3.1; a tabela de testes RBAC fica em `fraud-http.test.ts`.
+- **N-10 Nomes de tabela desta fatia.** A fatia usa `fraud_assessment`, `fraud_hold` e `fraud_audit_event`, nomes pedidos para o núcleo. As tabelas de §5.1 (`fraud_alert`, `payment_hold`, `kill_switch`, `vendor_bank_change_request`, `owner_panel_snapshot`) ficam para fatias seguintes; a retenção de pagamento de M9 será um `fraud_hold` ligado ao ato.
+- **N-11 Migração compartilhada com M16.** M16 e M53 estão no mesmo arquivo, `apps/api/db/migrations/0098_m16_m53.sql`, com snapshot `meta/0098_snapshot.json`. O número é o máximo da main mais um no momento do merge (hoje 0098, porque a main já tem 0096 do #509 y 0097 del #502).
+- **N-12 Trilha.** `fraud_audit_event` é append-only por gatilho (sem UPDATE, DELETE nem TRUNCATE). Não há cadeia de hash (`prev_hash`, RN-16) nesta fatia; ela vem com M34.
+- **N-13 Registro de ações críticas.** Três rotas mutáveis em `critical-actions.ts`: avaliar (`holdMode never`, não se retém a si mesma), rejeitar (`never`, humana) e liberar (`conditional`, humana, risco crítico, o voto do consejo é a guarda).
+- **N-14 Eventos.** Os tópicos de §7 (`fraud.alert.opened.v1` e demais) não são emitidos nesta fatia; a trilha é a tabela. O integrador liga o outbox.
+- **N-15 Retenção e anonimização [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente].** Retenção e anonimização dos registros de M53 (`fraud_assessment`, `fraud_hold`, `fraud_audit_event`, `fraud_council_consumption`) pertencem ao titular dos dados (data owner da copropriedade), não a este módulo. A regra é provisória até a revisão jurídica. O gatilho append-only (N-12) não muda nesta fatia: nenhuma purga ou anonimização é feita aqui, e os prazos por tipo de registro seguem pendentes.
+- **N-16 Consumo do voto do consejo (em 0096).** A liberação grava `fraud_council_consumption` na mesma transação da troca de estado para `released`. Sua chave única (copropriedade, votação) recusa um segundo consumo da mesma votação, sem depender só do índice de `fraud_hold`. Se a troca de estado falhar, o consumo é desfeito e a votação continua não consumida. Um trigger em `fraud_hold` (`fraud_hold_guard`) recusa `released` sem a linha de consumo correspondente; o trigger e a inserção foram acrescentados após o parecer do crítico.
+
+Lacunas desta fatia (não entram no núcleo): kill switch (§4.4, RN-14); painel do proprietário e resumo para assembleia (§4.6); base compartilhada e agregados (§5A); cruzamentos por agente (§4.3, M53-5); papel de agente (D-9), portanto `human_only_action` ainda não é alcançável; registro de dispositivo e de rede (hoje informados pelo chamador); verificação de fornecedor (D-10); paginação de `GET /v1/fraud/holds` (limite de 100).
+
+Integração pendente: adaptador real da IA (F6, `claude/m19-ia-pr1`, `apps/api/src/modules/ai/service.ts`, `runDecisionSupport`); consumo do M36 (F4): abrir votação com `module_ref M53`, que hoje só aceita `M36`, `M32` e `M10`, e ler `governance.approval.completed.v1`; número real da migração (N-11).

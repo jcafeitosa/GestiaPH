@@ -89,6 +89,9 @@ const HOME_GROUP: Partial<Record<Role, NavGroupId>> = {
   porteria: "porteria",
   residente: "residente",
   copropietario: "residente",
+  // CEO decision 2026-12-11 (#612): the accountant enters the consejo area until the finance panel exists; then it
+  // moves to its own panel. Without this entry, the administracion group (which now holds /documentos) won the landing.
+  accountant: "consejo",
 };
 
 /**
@@ -103,8 +106,8 @@ export function breadcrumbFor(pathname: string): Crumb[] {
   if (!route) return [];
   const group = navGroups.find((candidate) => candidate.id === route.nav.group);
   const crumbs: Crumb[] = [];
-  // A single-item group would read "X › X", so its title is left out of the breadcrumb.
-  if (group && group.items.length >= 2) crumbs.push({ label: group.label });
+  // A single-item group, or one whose title repeats the page label, would read "X › X", so its title is left out.
+  if (group && group.items.length >= 2 && group.label !== route.nav.label) crumbs.push({ label: group.label });
   crumbs.push({ label: route.nav.label, to: route.path });
   return crumbs;
 }
