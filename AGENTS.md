@@ -71,3 +71,13 @@ Líderes de frente delegam a workers e especialistas (`.claude/agents/`), sempre
 - Código em `apps/api/src/db/seed/`: `index.ts` é o registro (ordem das etapas); cada módulo tem um arquivo em `modules/`.
 - **Regra:** todo PR que cria ou altera tabela, tela ou fluxo de um módulo atualiza o seed desse módulo, com dados em español (Colombia) e IDs estáveis. O seed é idempotente: rodar duas vezes não muda nada.
 - A CI (`demo-seed`) roda migrações num banco limpo e o seed duas vezes.
+
+## RLS policies (regra imediata, 2026-12-12)
+
+Decisão do Julio (opção C híbrida do #634): **toda policy nova já nasce `TO gestiaph_app`, nunca `TO public`**. Policy `TO public` vale para qualquer role do banco; a aplicação roda como `gestiaph_app`, e é só esse role que deve passar pelas policies de tenant/plataforma.
+
+- Vale nos dois lugares: migration SQL (`CREATE POLICY ... TO gestiaph_app`) **e** `apps/api/src/db/schema.ts` (`pgPolicy(..., { to: "gestiaph_app" })`), para o guard de drift continuar verde.
+- O helper `copropertyIsolation` em `schema.ts` hoje emite `to: "public"`: **não usá-lo para policy nova** até o #634 corrigi-lo — escrever a policy explicitamente ou parametrizar o helper no turno do PR.
+- Exceção: policy owner/definer que compara `current_user`/`relowner` com o dono da tabela nasce `TO gestiaph_owner`, com a justificativa no corpo do PR (são as 6 do #634).
+- As policies existentes `TO public` são varridas pelo #634 no slot dele na fila de migrations (~0107, fila viva no draft #646), renumerando no turno. Nenhum PR novo espera essa varredura para nascer certo, e nenhum PR que cria policy mergeia sem citar esta conferência no corpo.
+- Registro da decisão: delta de 2026-12-12 no [ADR-001](docs/architecture/adr/ADR-001-multi-tenant-rls.md).
