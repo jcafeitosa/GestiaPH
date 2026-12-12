@@ -1,10 +1,20 @@
+---
+modulo: M37
+estado: parcial
+completude: 30
+dono: SEG
+prioridade: P1
+---
+
 # M37 — Auditoría de uso, observabilidad y dashboards
+
+> **Estado auditado (2026-12-12):** `parcial` · 30% · P1 · dono SEG — [índice único de módulos](../../modulos/README.md). RED/health/redação reais; uso de dashboard e shell de observabilidade só spec. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 - **Estado de evidência:** `spec-only` (há `GET /health` e log de boot; nenhum evento de uso de dashboard, nenhuma métrica, nenhum shell de observabilidade).
 - **Estado de preparação:** `bloqueado` (G-OBS-DASHBOARD `abierto`; G-PLATFORM-ADMIN `abierto`; D-1, D-3, D-4 e D-6 a D-8 pendentes).
 - **Épica:** E2 (observabilidade técnica) e E5 ext. (dashboards de uso) (catálogo L74).
-- **Fontes:** [modulo-auditoria-observabilidad-dashboards.md](../../product/modulo-auditoria-observabilidad-dashboards.md) (eventos L42–55; técnica L56–68; relação com M34 L69–91; permissões L92–102); [modulo-compliance-auditoria-control.md](../../product/modulo-compliance-auditoria-control.md); [critico-revisao-onda-2-m37-m38.md](../../programa/critico-revisao-onda-2-m37-m38.md).
-- **Controles de fraude:** M37 registra uso para M34 (P6) e para a detecção de padrão de M53. Não é controle de fraude por si; alimenta os alertas de M53 (C-12 do mapa: cadastro e avaliação de M52 consomem eventos de uso). Detalhes em [M53](M53-anti-fraude.md) e no [mapa de fraude](../../programa/mapa-superficies-fraude.md).
+- **Fontes:** [modulo-auditoria-observabilidad-dashboards.md](../../product/modulo-auditoria-observabilidad-dashboards.md) (eventos L42–55; técnica L56–68; relação com M34 L69–91; permissões L92–102); [modulo-compliance-auditoria-control.md](../../product/modulo-compliance-auditoria-control.md); [critico-revisao-onda-2-m37-m38.md](../../archive/2026-12/programa/critico-revisao-onda-2-m37-m38.md).
+- **Controles de fraude:** M37 registra uso para M34 (P6) e para a detecção de padrão de M53. Não é controle de fraude por si; alimenta os alertas de M53 (C-12 do mapa: cadastro e avaliação de M52 consomem eventos de uso). Detalhes em [M53](M53-anti-fraude.md) e no [mapa de fraude](../../archive/2026-12/programa/mapa-superficies-fraude.md).
 
 ## 1. Escopo
 
@@ -31,7 +41,7 @@ Não entra:
 
 | ID | Bloqueio | Efeito | Fonte | Estado |
 | --- | --- | --- | --- | --- |
-| G-OBS-DASHBOARD | Mascaramento de PII, retenção de evento de uso, ADR de OpenTelemetry pendente; copy de "auditoria" sem SIEM | Bloqueia GA de shells M14 e M37 | [critico-consolidado.md](../../programa/critico-consolidado.md) L54; R37 L175 | `abierto` |
+| G-OBS-DASHBOARD | Mascaramento de PII, retenção de evento de uso, ADR de OpenTelemetry pendente; copy de "auditoria" sem SIEM | Bloqueia GA de shells M14 e M37 | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) L54; R37 L175 | `abierto` |
 | G-PLATFORM-ADMIN | Acesso de L0 a shells de conjunto; decisão de CTO e Crítico | Bloqueia `/platform/observability` | critico L63 | `abierto` |
 | G-COMPLIANCE-AUDIT | `audit_log` e P6 de M34 (export de trilha) | Bloqueia export P6 (M37-7) | critico L79 | `en progreso` |
 | G-AGENT-OPS | Monitoramento como colaborador (ADR-019) | Bloqueia alerta operado por agente | critico L74 `en progreso`; cluster-agentes-integracoes.md:13 `aberto` (conflito) | `abierto` (regra D-O3 3) |

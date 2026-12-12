@@ -1,4 +1,14 @@
+---
+modulo: M22
+estado: planejado
+completude: 0
+dono: INT
+prioridade: P2
+---
+
 # M22 Gestión jurídica: spec técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 0% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Nenhum código de expedientes/plazos. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. Nada de M22 está implementado no repo (seção 9).
 Status de preparação: `bloqueado` (gates G-LEGAL-OPS, G-LEGAL-COBRANZA e G-LEGAL-MSA sem dictamen; D-1 e D-3 a D-14 pendentes, D-2 e D-4 resolvidos; ver seção 2).
@@ -12,9 +22,9 @@ Fontes principais:
 - [modulo-gestion-juridica.md](../../product/modulo-gestion-juridica.md) (expedientes, plazos, contratos, paquete probatorio)
 - [modulo-dashboard-asesoria-juridica-cobranza.md](../../product/modulo-dashboard-asesoria-juridica-cobranza.md) (centro jurídico, modos A/B/C, contrato de servicio, estados de cobranza)
 - [plantilla-contrato-servicios-juridico-cobranza-l1-l2.md](../../product/plantilla-contrato-servicios-juridico-cobranza-l1-l2.md) (borrador R35, campos em branco)
-- [catalogo-modulos.md](../../programa/catalogo-modulos.md) (M22, superficie, dependências)
-- [critico-consolidado.md](../../programa/critico-consolidado.md) (gates e rodadas R35, R46–R47, R50, R57)
-- [debate-legal.md](../../programa/debates/debate-legal.md) (postura: expedientes e plazos configurables; sin demanda automática; G-LEGAL-OPS)
+- [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) (M22, superficie, dependências)
+- [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) (gates e rodadas R35, R46–R47, R50, R57)
+- [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md) (postura: expedientes e plazos configurables; sin demanda automática; G-LEGAL-OPS)
 
 ## 1. Escopo
 
@@ -308,3 +318,8 @@ Perguntas exatas ao asesor externo. Dono de todas: `Asesor legal CO (via Legal)`
 | M22-6 | Autorização judicial com acta (T-1) | E6 ext. | M10, M36, G-LEGAL-COBRANZA, Q-5 |
 | M22-7 | Centro jurídico DB-A/DB-B com pestañas Asesoría e Cobranza | E6 ext. | M14, M22-4, M8 |
 | M22-8 | Escalada PQRS M5 e comparendo M25 a expediente (T-11) | E6 ext. | M5, M25, G-LEGAL-OPS |
+
+## Fusão SD3..5 (2026-12-12)
+
+Resíduo de produto fundido de `docs/product/` (original arquivado em `docs/archive/2026-12/product/`); itens abaixo entram no backlog/aceite desta spec nas seções indicadas:
+- `modulo-cambio-contador-abogado.md`: 12,8 KB: modelo de vínculos, ownership por entidade, decisões fechadas 2026-12-08 → nova seção M22 §4 + M13 §4; ou M76 — decisão SD

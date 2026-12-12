@@ -73,7 +73,12 @@ export type CallOptions = {
 };
 
 // Better Auth session cookie is sent automatically (same origin, see nginx /api/auth/).
-async function request<T>(path: string, init: RequestInit & { headers?: Record<string, string> }, options: CallOptions = {}): Promise<T> {
+async function request<T>(
+  path: string,
+  init: RequestInit & { headers?: Record<string, string> },
+  options: CallOptions = {},
+  onSuccessfulResponse?: (response: Response) => T | Promise<T>,
+): Promise<T> {
   const headers = { Accept: "application/json", ...requestHeaders(), ...init.headers, ...options.headers };
   let res: Response;
   try {
@@ -88,6 +93,7 @@ async function request<T>(path: string, init: RequestInit & { headers?: Record<s
     const requestId = validRequestId(res.headers.get("x-request-id")) ?? requestIdOf(body);
     throw new ApiError(res.status, errorCodeOf(body), body, requestId);
   }
+  if (onSuccessfulResponse) return onSuccessfulResponse(res);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
@@ -142,11 +148,39 @@ export function apiGet<T = unknown>(path: string, options?: CallOptions): Promis
   return request<T>(path, { method: "GET" }, options);
 }
 
+/** GET that returns the raw Response (for file downloads). Throws ApiError like the JSON helpers. */
+export async function apiGetRaw(path: string, options: CallOptions = {}): Promise<Response> {
+  const res = await fetch(path, { headers: { Accept: "*/*", ...requestHeaders(), ...options.headers } });
+  if (!res.ok) {
+    if (res.status === 401 && !options.skipUnauthorizedHandler) unauthorizedHandler?.();
+    const body = await readErrorBody(res);
+    throw new ApiError(res.status, errorCodeOf(body), body);
+  }
+  return res;
+}
+
+function postInit(body?: unknown): RequestInit & { headers: Record<string, string> } {
+  return {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  };
+}
+
 export function apiPost<T = unknown>(path: string, body?: unknown, options?: CallOptions): Promise<T> {
+  return request<T>(path, postInit(body), options);
+}
+
+/** POST that returns the successful HTTP response without decoding its body; non-2xx still throws ApiError. */
+export function apiPostRaw(path: string, body?: unknown, options?: CallOptions): Promise<Response> {
+  return request<Response>(path, postInit(body), options, (response) => response);
+}
+
+export function apiPut<T = unknown>(path: string, body?: unknown, options?: CallOptions): Promise<T> {
   return request<T>(
     path,
     {
-      method: "POST",
+      method: "PUT",
       headers: { "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     },

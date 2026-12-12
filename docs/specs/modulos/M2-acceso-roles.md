@@ -1,8 +1,18 @@
+---
+modulo: M2
+estado: parcial
+completude: 75
+dono: SD
+prioridade: P0
+---
+
 # M2 Acceso y roles: especificación técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 75% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Auth+RBAC+RLS+convites+MFA fortes; falta remover membership, grant L0 por endpoint e flags por plano/tenant. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 **Estado de evidencia:** `parcial`. Auth, roles, guard y RLS existen en el repo; la prueba de RLS depende de `TEST_DATABASE_URL`; el tenant de desarrollo es `fixture`.
 **Estado de preparação:** `bloqueado` (G-TENANT y G-STAGING abiertos; decisiones pendientes: CEO para D-1, D-2 (con CTO) y D-4; CTO para D-3; CPO para D-5; D-7 pendente CEO).
-**Épica:** E0 (Auth multi-tenant, RBAC por copropiedad). Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (M2, P0, E0).
+**Épica:** E0 (Auth multi-tenant, RBAC por copropiedad). Catálogo: [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) (M2, P0, E0).
 **Arquitetura multi-país:** [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) (núcleo neutro, pacote de país, adaptadores).
 **Fuentes de producto:** [personas-consejo-roles-rbac.md](../../product/personas-consejo-roles-rbac.md) (status accepted, module_id M2).
 
@@ -32,16 +42,16 @@
 
 | Gate / ADR | Estado (fuente) | Impacto en M2 | Liberación |
 | --- | --- | --- | --- |
-| G-TENANT (RLS en dominio, test de fuga como merge blocker, prefijo tenant Redis/MQTT) | `cumplido` (CEO, 2026-12-10), ver [critico-consolidado.md:21](../../programa/critico-consolidado.md). PRs #101, #103, #104, #105, #106, #107, #108, #109 y #127 en `main`. CI verde en head `64a0dce` (API tests, Tenant RLS, MQTT cross-tenant, Contracts). Suite API en Postgres 16 como dueño no superusuario: 455 pass, 0 fail, 7 skip | Bloquea producción y E1+ | CTO + CEO (D-1) |
-| G-STAGING | `decidido` (definição, 2026-12-10; provisionamento é tarefa PLAT-7 a PLAT-10) en [critico-consolidado.md:26](../../programa/critico-consolidado.md), `:81`, `:128` | Bloquea E0 con datos reales | CTO |
-| G-PLATFORM-ADMIN | `abierto` en [critico-consolidado.md:63](../../programa/critico-consolidado.md); detalle en [gates/cluster-plataforma.md](../../programa/gates/cluster-plataforma.md) | Bloquea roles L0 y `/v1/platform/*` | CEO (D-4) |
-| G-COMPLIANCE-AUDIT | `en progreso` en [critico-consolidado.md:79](../../programa/critico-consolidado.md) | Bloquea trilha de auditoría de acceso | CSO + Legal |
-| G-OBS-DASHBOARD | `abierto` en [gates/cluster-plataforma.md](../../programa/gates/cluster-plataforma.md) | Bloquea métricas de acceso | CTO |
+| G-TENANT (RLS en dominio, test de fuga como merge blocker, prefijo tenant Redis/MQTT) | `cumplido` (CEO, 2026-12-10), ver [critico-consolidado.md:21](../../archive/2026-12/programa/critico-consolidado.md). PRs #101, #103, #104, #105, #106, #107, #108, #109 y #127 en `main`. CI verde en head `64a0dce` (API tests, Tenant RLS, MQTT cross-tenant, Contracts). Suite API en Postgres 16 como dueño no superusuario: 455 pass, 0 fail, 7 skip | Bloquea producción y E1+ | CTO + CEO (D-1) |
+| G-STAGING | `decidido` (definição, 2026-12-10; provisionamento é tarefa PLAT-7 a PLAT-10) en [critico-consolidado.md:26](../../archive/2026-12/programa/critico-consolidado.md), `:81`, `:128` | Bloquea E0 con datos reales | CTO |
+| G-PLATFORM-ADMIN | `abierto` en [critico-consolidado.md:63](../../archive/2026-12/programa/critico-consolidado.md); detalle en [gates/cluster-plataforma.md](../../archive/2026-12/programa/gates/cluster-plataforma.md) | Bloquea roles L0 y `/v1/platform/*` | CEO (D-4) |
+| G-COMPLIANCE-AUDIT | `en progreso` en [critico-consolidado.md:79](../../archive/2026-12/programa/critico-consolidado.md) | Bloquea trilha de auditoría de acceso | CSO + Legal |
+| G-OBS-DASHBOARD | `abierto` en [gates/cluster-plataforma.md](../../archive/2026-12/programa/gates/cluster-plataforma.md) | Bloquea métricas de acceso | CTO |
 | ADR-001 (Better Auth + RLS) | `accepted`; implementación en E0 + CI ([ADR-001-multi-tenant-rls.md](../../architecture/adr/ADR-001-multi-tenant-rls.md)) | Marco de arquitectura | aceito |
 
-Gates: [gates/README.md](../../programa/gates/README.md). Blueprint: [blueprint-tenant-rls.md](../../architecture/blueprint-tenant-rls.md).
+Gates: [gates/README.md](../../archive/2026-12/programa/gates/README.md). Blueprint: [blueprint-tenant-rls.md](../../architecture/blueprint-tenant-rls.md).
 
-## 3. Atores y permisos
+## 3. Atores, permissões e matriz de partes
 
 Matriz de papel × acción. `✔` permitido, `✖` negado, `✔ propia` solo sobre la propia unidad/membership. Papeles de `roles.ts:6-20`. Estado: **real** = enforcement en código; **planeado** = no existe.
 
@@ -75,6 +85,19 @@ Matriz de papel × acción. `✔` permitido, `✖` negado, `✔ propia` solo sob
 
 **Nota:** la matriz de consejo (council ∪ revisor_fiscal ∪ accountant ∪ admin_ph) viene de [personas-consejo-roles-rbac.md](../../product/personas-consejo-roles-rbac.md) y de `handlers.ts:25-31`. La verificación es por handler, no en el guard (`guard.ts`). Un usuario puede tener varios roles en `memberships.roles[]` (`schema.ts`).
 
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietario | entrar e ver só o próprio | sessão própria, memberships próprias | credencial pessoal, não compartilhar | própria unidade/membership | trocar copropiedad ativa se membro | — | SAC/PQRS por acesso negado |
+| Admin_ph | conceder/remover acesso do conjunto | convidar/remover membership (planejado) | menor privilégio, revogar na saída | memberships do conjunto | quem entra e com que papel | — | — |
+| Director/administradora | operar vários conjuntos | membership por conjunto | não atravessar tenant sem membership | conjuntos vinculados | — | assinatura (M60) | via SAC/contrato |
+| Consejo/revisor_fiscal | fiscalização | dashboard consejo | não conceder acesso | resumo consejo | — | — | apontar acesso indevido |
+| Portería/staff | operar o turno | login próprio | sessão pessoal, sem conta compartilhada | só o do turno/papel | — | — | via admin_ph |
+| Platform_operator | operar a plataforma | rotas `/v1/platform/*` (planejado) | break-glass somente leitura no piloto (D16), auditado | plataforma, sem PII de residente | operação L0 | — | — |
+| Plataforma (GestiaPH) | sessão segura, RLS por tenant | — | isolamento e expiração de sessão | métricas de autenticação | — | custo da operação | — |
+| Atacante/terceiro sem membership | — | nenhum | — | nada (403) | — | — | — |
+
 ## 4. Historias y reglas de negocio
 
 **US-1** Como residente, quiero iniciar sesión con mi e-mail y contraseña, para acceder a mis copropiedades.
@@ -91,12 +114,12 @@ Matriz de papel × acción. `✔` permitido, `✖` negado, `✔ propia` solo sob
 **RN-6** Rol sin permiso por handler responde 403 `forbidden_role` (`errors.ts:24-29`; `council/handlers.ts:29-31`). Un rol que no está en la lista de un handler no gana acceso por estar en `memberships`.
 **RN-7** Login exige e-mail verificado: `requireEmailVerification: true` (`apps/api/src/auth/auth.ts:16`, verificado 2026-12-10). A versão anterior desta spec dizia `false`, e estava errada. Exceção por `country_code`: [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] y D-3 (CTO/CEO).
 **RN-8** Retención de logs de acceso y sesión por `country_code` (pacote): [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] (Q-3).
-**RN-9** Mapeamento P-* → roles: decidido pelo CPO em [decisoes-cpo-2026-12-09.md](../../programa/decisoes-cpo-2026-12-09.md) (DC-1). Perfil P-* não é role; a autorização é por role em `memberships.roles[]` por copropiedad.
+**RN-9** Mapeamento P-* → roles: decidido pelo CPO em [decisoes-cpo-2026-12-09.md](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md) (DC-1). Perfil P-* não é role; a autorização é por role em `memberships.roles[]` por copropiedad.
 
-**RN-10** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) MFA por TOTP com códigos de backup, via plugin `two-factor` do Better Auth 1.7.30. Configurado em `apps/api/src/auth/auth.ts:65` (`twoFactor({ issuer: "GestiaPH" })`, `TWO_FACTOR_ISSUER` em `auth.ts:10`); endpoints do plugin em `/api/auth/two-factor/*` (`enable`, `verify-totp`, `verify-backup-code`, `disable`, `generate-backup-codes`, `get-totp-uri`). A ativação só vale depois de um código TOTP válido (`skipVerificationOnEnable` padrão `false`). Obligatorio para papeles de plataforma: `runAsPlatformOperator` responde 403 `mfa_required` se `user.two_factor_enabled` não for `true` (`apps/api/src/modules/platform/guard.ts:69-70`; erro em `apps/api/src/tenant/errors.ts:95-99`); vale também com dev auth. Opcional para papeles de tenant (sem checagem). Estado: implementado no backend; UI web pendente.
+**RN-10** (delegada 2026-12-10, [detalle](../../archive/2026-12/programa/decisoes-delegadas-onda1-2026-12-10.md)) MFA por TOTP com códigos de backup, via plugin `two-factor` do Better Auth 1.7.30. Configurado em `apps/api/src/auth/auth.ts:65` (`twoFactor({ issuer: "GestiaPH" })`, `TWO_FACTOR_ISSUER` em `auth.ts:10`); endpoints do plugin em `/api/auth/two-factor/*` (`enable`, `verify-totp`, `verify-backup-code`, `disable`, `generate-backup-codes`, `get-totp-uri`). A ativação só vale depois de um código TOTP válido (`skipVerificationOnEnable` padrão `false`). Obligatorio para papeles de plataforma: `runAsPlatformOperator` responde 403 `mfa_required` se `user.two_factor_enabled` não for `true` (`apps/api/src/modules/platform/guard.ts:69-70`; erro em `apps/api/src/tenant/errors.ts:95-99`); vale também com dev auth. Opcional para papeles de tenant (sem checagem). Estado: implementado no backend; UI web pendente.
 **RN-13** Recuperação de senha por e-mail: `sendResetPassword` em `apps/api/src/auth/auth.ts:24-39` usa o mesmo `EmailSender` da verificação (`sendPasswordResetEmail`, `apps/api/src/auth/email-sender.ts:22`, outbox `:40`, SMTP `:58`). Endpoints do Better Auth: `POST /api/auth/request-password-reset` (`email`, `redirectTo`), `GET /api/auth/reset-password/:token?callbackURL=` (redireciona ao web com `?token=`), `POST /api/auth/reset-password` (`newPassword`, `token`). Expiração do token: padrão da biblioteca (`resetPasswordTokenExpiresIn`, 3600 s na 1.7.30); token de uso único. O envio não é aguardado (recomendação da doc oficial contra timing attack) e a falha é registrada sem URL nem token. `revokeSessionsOnPasswordReset: true` (`auth.ts:40`) encerra as outras sessões. **Pendente:** política de recuperação (prazos, canais alternativos, conta sem acesso ao e-mail) e texto definitivo es-CO do e-mail (o texto atual é provisório e não cita prazo).
-**RN-11** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) SSO em duas fatias: (1) OIDC com `generic-oauth`, instalado e não configurado; (2) SAML sob demanda, que exige `@better-auth/sso`. Esse pacote **não está instalado**, e precisa de linha no [stack-catalog](../../engineering/stack-catalog.md) antes do uso. Estado: planejado.
-**RN-12** (delegada 2026-12-10, [detalle](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) Papéis de plataforma: `superadmin`, `platform_operator`, `platform_support`, `platform_finance`, `platform_compliance`. Hoje só `platform_operator` existe (`apps/api/src/auth/roles.ts`, constraint `memberships_roles_check`). Incluir os novos exige migration. A matriz de permissões por papel é pendente do CPO. Estado: planejado.
+**RN-11** (delegada 2026-12-10, [detalle](../../archive/2026-12/programa/decisoes-delegadas-onda1-2026-12-10.md)) SSO em duas fatias: (1) OIDC com `generic-oauth`, instalado e não configurado; (2) SAML sob demanda, que exige `@better-auth/sso`. Esse pacote **não está instalado**, e precisa de linha no [stack-catalog](../../engineering/stack-catalog.md) antes do uso. Estado: planejado.
+**RN-12** (delegada 2026-12-10, [detalle](../../archive/2026-12/programa/decisoes-delegadas-onda1-2026-12-10.md)) Papéis de plataforma: `superadmin`, `platform_operator`, `platform_support`, `platform_finance`, `platform_compliance`. Hoje só `platform_operator` existe (`apps/api/src/auth/roles.ts`, constraint `memberships_roles_check`). Incluir os novos exige migration. A matriz de permissões por papel é pendente do CPO. Estado: planejado.
 
 ## 5. Modelo de datos
 
@@ -168,7 +191,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 - Esquema con RLS: `apps/api/src/db/schema.ts`.
 - Rutas: `apps/api/src/app.ts:55-178`; `apps/api/src/tenant/routes.ts:15-104`.
 - Handler consejo: `apps/api/src/modules/council/handlers.ts:19-31`.
-- Seed: `apps/api/src/db/seed.ts:16-18`, `20-25`, `46-47`; exige `SEED_DEV_PASSWORD` (`seed.ts:9-11`).
+- Seed: entrada `apps/api/src/db/seed.ts:1-3`, registro de etapas `apps/api/src/db/seed/index.ts:25-50`; exige `SEED_DEV_PASSWORD` ≥12 e `NODE_ENV` dev/test (guardas em `seed/context.ts`, importado primeiro em `seed/index.ts:6`).
 
 **Fixture (no es producto):**
 - `apps/api/src/tenant/dev-store.ts:1-91`: IDs DEV (`:4-12`), usuarios ALPHA/BETA/GAMMA/DELTA/EPSILON/ZETA, memberships en memoria (`:14-51`), `activeSessions` (`:53`).
@@ -226,10 +249,10 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | ID | Decisión | Fuente | Estado |
 | --- | --- | --- | --- |
 | D-1 | Estado canónico de G-TENANT: `en progreso` (`critico-consolidado.md:21`) vs `abierto` (`:327`). Elegir uno. | critico-consolidado.md | `aceita` (CEO, 2026-12-10): G-TENANT = `en progreso` |
-| D-2 | Entra MFA/2FA en M2 o queda fuera. Hoy no existe; M8 lo cita como migration inexistente. | M8-cartera.md; [analise-oficial](../../engineering/analise-oficial-bun-elysia-better-auth.md) (2FA backlog pós-E1) | CEO 2026-12-10: MFA/2FA entra no M2; aceita (delegada, 2026-12-10) · **Delegada 2026-12-10:** MFA via plugin `two-factor` do Better Auth; obrigatório para papéis de plataforma, opcional para os de tenant ([detalhe](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) |
+| D-2 | Entra MFA/2FA en M2 o queda fuera. Hoy no existe; M8 lo cita como migration inexistente. | M8-cartera.md; [analise-oficial](../../engineering/analise-oficial-bun-elysia-better-auth.md) (2FA backlog pós-E1) | CEO 2026-12-10: MFA/2FA entra no M2; aceita (delegada, 2026-12-10) · **Delegada 2026-12-10:** MFA via plugin `two-factor` do Better Auth; obrigatório para papéis de plataforma, opcional para os de tenant ([detalhe](../../archive/2026-12/programa/decisoes-delegadas-onda1-2026-12-10.md)) |
 | D-3 | Verificación de e-mail obligatoria antes de membership. Decisión del dueño: exigir. Implementado en `59e4c37` (`EMAIL_NOT_VERIFIED`); adaptador de proveedor pendiente (ADR-018). | ADR-001; backlog M2-3 | decidido (dueño); proveedor pendiente CTO |
-| D-4 | Roles de plataforma y matriz de permisos. | [Decisión delegada, punto 3](../../programa/decisoes-delegadas-onda1-2026-12-10.md), [matriz de plataforma, §2](../../programa/dashboard-plataforma-saas.md), `apps/api/src/auth/roles.ts` | **Matriz objetivo provisional (2026-12-10):** `superadmin`, `platform_operator`, `platform_support`, `platform_finance` y `platform_compliance`. Conserva `platform_operator`; la matriz de permisos del dueño queda pendiente. **Implementación actual:** `Role` define `platform_operator`, `platform_support`, `platform_finance`, `platform_compliance` y `platform_sales`. `superadmin` no figura como identificador de rol en ese catálogo. |
-| D-5 | Mapeo P-* → roles. | personas-consejo-roles-rbac.md | decidido (CPO): [DC-1](../../programa/decisoes-cpo-2026-12-09.md) |
+| D-4 | Roles de plataforma y matriz de permisos. | [Decisión delegada, punto 3](../../archive/2026-12/programa/decisoes-delegadas-onda1-2026-12-10.md), [matriz de plataforma, §2](../../archive/2026-12/programa/dashboard-plataforma-saas.md), `apps/api/src/auth/roles.ts` | **Matriz objetivo provisional (2026-12-10):** `superadmin`, `platform_operator`, `platform_support`, `platform_finance` y `platform_compliance`. Conserva `platform_operator`; la matriz de permisos del dueño queda pendiente. **Implementación actual:** `Role` define `platform_operator`, `platform_support`, `platform_finance`, `platform_compliance` y `platform_sales`. `superadmin` no figura como identificador de rol en ese catálogo. |
+| D-5 | Mapeo P-* → roles. | personas-consejo-roles-rbac.md | decidido (CPO): [DC-1](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md) |
 | D-6 | Brasil (`BR`) fora do sistema (D-O1). Nenhum acesso, rota ou campo brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |
 | D-7 | SSO corporativo (SAML/OIDC) para administradoras e consejos: não há requisito nas fontes; corte explícito deste módulo. | sem fonte nas fontes do programa [INFERÊNCIA] | `aceita` (delegada pelo dono ao coordenador, 2026-12-10, bloco 1): SSO em duas fatias, OIDC primeiro e SAML depois |
 
@@ -246,7 +269,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 
 | ID | Pregunta | Dueño | Plazo |
 | --- | --- | --- | --- |
-| Q-1 | ¿Cuál es la tabla P-* → role oficial? | CPO | antes de E1; resolvido (CPO): [DC-1](../../programa/decisoes-cpo-2026-12-09.md) |
+| Q-1 | ¿Cuál es la tabla P-* → role oficial? | CPO | antes de E1; resolvido (CPO): [DC-1](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md) |
 | Q-2 | ¿Qué pasa con cuentas sin e-mail verificado: bloqueo o aviso? | CTO | antes de E1 |
 | Q-3 | Retención de logs de acceso y sesión; base legal de la trilha. [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] | asesor legal | antes de E1 |
 | Q-4 | ¿Cookies HTTP-only y refresh rotativo (ADR-001) están implementados? No hay evidencia en `auth.ts`. | ingeniería | antes de staging |
@@ -271,7 +294,7 @@ Planeado: `membership.granted`, `membership.revoked`, `session.coproperty_switch
 | M2-1 | E0 | Correr `tenant-rls.test.ts` en CI con Postgres y `TEST_DATABASE_URL` como blocker | G-TENANT | hecho: job `tenant-rls` en CI como dueño no superusuario (PR #127) |
 | M2-2 | E0 | Reemplazar `dev-store.ts` por memberships reales en dev/staging | G-STAGING | pendiente |
 | M2-3 | E0 | Verificación de e-mail (`auth.ts`). Implementado en `59e4c37`. Falta adaptador de proveedor; sin él, producción no inicia. | D-3 (CTO: proveedor) | parcial |
-| M2-4 | E0 | Documentar y probar mapa P-* → roles | G-TENANT, D-5 | documentado (CPO, [DC-1](../../programa/decisoes-cpo-2026-12-09.md)); prueba pendiente |
+| M2-4 | E0 | Documentar y probar mapa P-* → roles | G-TENANT, D-5 | documentado (CPO, [DC-1](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md)); prueba pendiente |
 | M2-5 | E1 | Invitación con auditoría (`membership_invitation`, `access_audit_log`); remoción de membership pendiente | G-TENANT, G-COMPLIANCE-AUDIT | parcial: invitación y auditoría implementadas (`0010`); remoción y entrega de e-mail pendientes |
 | M2-6 | E1+ | Roles L0 y `/v1/platform/*`: guard `platform_operator`, `GET /v1/platform/coproperties` (sin evento), `POST /v1/platform/support-sessions` con auditoría en `event_store` (`6f873ae`). Pendiente: otorgar grant por endpoint, auditar listado, y roles L0 restantes (D-4). | G-PLATFORM-ADMIN, G-COMPLIANCE-AUDIT, D-4 | parcial |
 | M2-7 | E0 | Prefijo tenant en Redis y MQTT | G-TENANT | pendiente |

@@ -1,4 +1,14 @@
+---
+modulo: M18
+estado: planejado
+completude: 0
+dono: INT
+prioridade: P2
+---
+
 # M18 — Mudanzas y censos
+
+> **Estado auditado (2026-12-12):** `planejado` · 0% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Zero código na main; núcleo no draft #243. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 - Módulo: M18 · Catálogo: "Mudanzas y censos", prioridade P2 (fonte; não limite), épica E1 ext., superfícies Web + Residente + Campo · Gate: G-LEGAL-OPS.
 - Mercado: Colombia (`country_code` = `CO`). Plataforma para qualquer país de LATAM; Brasil fora do sistema (D-O1).
@@ -22,9 +32,9 @@ Fora do sistema: ver seção 14 (cada item com D-n).
 
 | Gate | Estado (fonte) | Efeito em M18 | Dono |
 |---|---|---|---|
-| G-LEGAL-OPS | `abierto` ([critico-consolidado.md:43](../../programa/critico-consolidado.md)) | Plantillas de aviso, reglas de multa e cualquier cobrança ligada a mudanza ou mascota só com acta; bloqueia GA de M22 e M25. | Legal + CPO |
-| G-TENANT | `abierto` (D-O3 §3; `en progreso` em [critico-consolidado.md:21](../../programa/critico-consolidado.md) vs `abierto` em `:327`; D-3) | Tabelas com dado de censo só com RLS por `coproperty_id` e teste de fuga cross-tenant em CI (T-6). | CTO |
-| G-DPA-BIO | `abierto` (D-O3 §3; `abierto` em [critico-consolidado.md:71,92,123](../../programa/critico-consolidado.md) vs `en progreso` em `:133`; D-4) | Placas, vacunas, fotos de mascota e ocupación são dado pessoal; retenção e base legal pendentes. | Legal + CPO |
+| G-LEGAL-OPS | `abierto` ([critico-consolidado.md:43](../../archive/2026-12/programa/critico-consolidado.md)) | Plantillas de aviso, reglas de multa e cualquier cobrança ligada a mudanza ou mascota só com acta; bloqueia GA de M22 e M25. | Legal + CPO |
+| G-TENANT | `abierto` (D-O3 §3; `en progreso` em [critico-consolidado.md:21](../../archive/2026-12/programa/critico-consolidado.md) vs `abierto` em `:327`; D-3) | Tabelas com dado de censo só com RLS por `coproperty_id` e teste de fuga cross-tenant em CI (T-6). | CTO |
+| G-DPA-BIO | `abierto` (D-O3 §3; `abierto` em [critico-consolidado.md:71,92,123](../../archive/2026-12/programa/critico-consolidado.md) vs `en progreso` em `:133`; D-4) | Placas, vacunas, fotos de mascota e ocupación são dado pessoal; retenção e base legal pendentes. | Legal + CPO |
 | G-HW-OEM | `abierto` (D-O3 §3; `en progreso` em [M3-porteria.md:16](M3-porteria.md); gate sem dossiê datado) | QR de camión (M18-2) não sai de lab sem hardware validado. | CTO |
 | G-LEGAL-COBRANZA | `en progreso` (gates) | Checklist de morosidad em salida (M18-3) depende do fluxo de cobrança. | Legal |
 

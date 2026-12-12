@@ -20,6 +20,7 @@ import {
   wifiCredential,
   wifiNasDevice,
   workTask,
+  workTaskEvent,
 } from "../db/schema.ts";
 import { DEV_MANAGEMENT_COMPANY_ID } from "./dev-store.ts";
 import { DB_TESTS, defineProbeSuite, findParent, parentOf, setParent, type Probe } from "./cross-tenant-probe.ts";
@@ -61,6 +62,38 @@ export const PROBES: Probe[] = [
     mutate: sql`status = 'done'`,
     cleanup: async (tx) => {
       await tx.execute(sql`delete from work_task where id like 'cross-task-%'`);
+    },
+  },
+  {
+    // Append-only history (migration 0105, provisional). The row needs a task of the same coproperty (composite FK).
+    // gestiaph_app holds SELECT and INSERT on this table and no UPDATE or DELETE, so the A->B UPDATE is refused with 42501
+    // and nothing is changed. The cleanup truncates the table: the append-only trigger refuses row DELETE for every role.
+    table: "work_task_event",
+    parents: async () => {},
+    seedManagementCompany: () => DEV_MC,
+    insert: async (tx, co) => {
+      const taskId = `cross-evt-${randomUUID().slice(0, 8)}`;
+      await tx.insert(workTask).values({
+        id: taskId,
+        copropertyId: co,
+        title: "cross-evt",
+        status: "todo",
+        priority: "routine",
+        sourceType: "manual",
+      });
+      await tx.insert(workTaskEvent).values({
+        copropertyId: co,
+        workTaskId: taskId,
+        eventType: "created",
+        toStatus: "todo",
+        actorUserId: "cross-probe",
+      });
+      return sql`work_task_id = ${taskId}`;
+    },
+    mutate: sql`to_status = 'done'`,
+    cleanup: async (tx) => {
+      await tx.execute(sql`truncate "work_task_event"`);
+      await tx.execute(sql`delete from work_task where id like 'cross-evt-%'`);
     },
   },
   {
@@ -169,6 +202,6 @@ export const PROBES: Probe[] = [
 
 describe.skipIf(!DB_TESTS)("G-TENANT 5 (g3): tenant A never reads, writes or moves tenant B", () => {
   defineProbeSuite(PROBES, {
-    tables: ["visitor_log", "work_task", "walkie_channel", "walkie_channel_member", "wifi_credential", "wifi_nas_device"],
+    tables: ["visitor_log", "work_task", "work_task_event", "walkie_channel", "walkie_channel_member", "wifi_credential", "wifi_nas_device"],
   });
 });

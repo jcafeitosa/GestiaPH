@@ -25,7 +25,7 @@ Estado no momento: **0 `real`**, **11 `parcial`**, **4 `fixture`**, **37 `spec-o
 
 ## Módulos (M1–M53, sem M41)
 
-Ordem numérica. Evidência e preparo vêm do cabeçalho de cada spec. Gates = IDs listados na seção 2 (Bloqueios) de cada spec; o estado de cada gate está na spec e em [critico-consolidado.md](../programa/critico-consolidado.md). M49–M53 são provisórios (ID pendente CEO, ver [catálogo](../programa/catalogo-modulos.md)).
+Ordem numérica. Evidência e preparo vêm do cabeçalho de cada spec. Gates = IDs listados na seção 2 (Bloqueios) de cada spec; o estado de cada gate está na spec e em [critico-consolidado.md](../archive/2026-12/programa/critico-consolidado.md). M49–M53 são provisórios (ID pendente CEO, ver [catálogo](../archive/2026-12/programa/catalogo-modulos.md)).
 
 | Módulo | Nome | Evidência | Preparo | Gates bloqueantes (IDs) | Spec |
 | --- | --- | --- | --- | --- | --- |
@@ -79,16 +79,16 @@ Ordem numérica. Evidência e preparo vêm do cabeçalho de cada spec. Gates = I
 | M49 | Concesiones y autoservicio (provisório) | spec-only | bloqueado | G-COMMS-PLATFORM, G-COMPLIANCE-AUDIT, G-FISC, G-PAY, G-SCOPE, G-TENANT | [M49](modulos/M49-concesiones-autoservicio.md) |
 | M50 | Infraestructura, energía y telecom (provisório) | spec-only | bloqueado | G-FISC, G-LEGAL-OPS, G-PAY, G-TENANT | [M50](modulos/M50-infraestructura-energia-telecom.md) |
 | M51 | Locación de espacios ociosos (provisório) | spec-only | bloqueado | G-COMPLIANCE-AUDIT, G-FIN-RECON, G-FISC, G-LEGAL-ASM, G-LEGAL-COBRANZA, G-LEGAL-ESIGN, G-MARKETPLACE, G-PAY, G-TENANT | [M51](modulos/M51-locacion-espacios-ociosos.md) |
-| M52 | Equipo operativo y administrativo (provisório) | spec-only | bloqueado | G-AGENT-OPS, G-AGENT-OS, G-COMMS-PLATFORM, G-DPA-BIO-STAFF, G-DPA-GEO, G-DPA-GEO-RES, G-LEGAL-COMMS-HORARIO, G-OPS, G-PANICO-HUMANO, G-RH-EVAL, G-RH-LABORAL, G-RH-PAYROLL-EXPORT, G-RH-TIME-ENGINE, G-TENANT | [M52](modulos/M52-equipo-operativo.md) |
+| M52 | Equipo operativo y administrativo (provisório) | spec-only | bloqueado | G-AGENT-OPS, G-AGENT-OS, G-COMMS-PLATFORM, G-DPA-BIO-STAFF, G-DPA-GEO, G-DPA-GEO-RES, G-LEGAL-COMMS-HORARIO, G-OPS, G-PANICO-HUMANO, G-RH-EVAL, G-RH-LABORAL, G-RH-PAYROLL-EXPORT, G-RH-TIME-ENGINE, G-TENANT | [M52](modulos/M52-equipo-operativo.md) · [Alta de copropiedad + catálogo](modulos/M52-alta-copropiedad-catalogo.md) |
 | M53 | Anti-fraude (provisório) | spec-only | bloqueado | G-ACCOUNTABILITY, G-AGENT-OPS, G-AGENT-OS, G-COMPLIANCE-AUDIT, G-DPA-BIO-STAFF, G-DPA-GEO, G-FISC, G-LEGAL-ASM, G-LEGAL-COBRANZA, G-LEGAL-ESIGN, G-LEGAL-MSA, G-MARKETPLACE, G-MIGRATION-ADMIN, G-OBS-DASHBOARD, G-PAY, G-PLATFORM-ADMIN, G-TENANT | [M53](modulos/M53-anti-fraude.md) |
 | M65 | Comunicación en tiempo real (LiveKit) | spec-only | parcial | G-LK-TOKEN, G-LK-CROSS, G-LK-WEBHOOK, G-LK-REC, G-LK-TLS, G-LK-SECRETS, G-LK-PII, G-TENANT | [M65](modulos/M65-comunicacion-tiempo-real-livekit.md) |
 
 ## Gates
 
-Os dossiês de gates (estado canônico proposto, dono, ação externa, backlog) estão em [docs/programa/gates/README.md](../programa/gates/README.md). Cada spec cita os gates que bloqueiam o módulo.
+Os dossiês de gates (estado canônico proposto, dono, ação externa, backlog) estão em [docs/programa/gates/README.md](../archive/2026-12/programa/gates/README.md). Cada spec cita os gates que bloqueiam o módulo.
 
 ## Pendências transversais
 
-- IDs de catálogo: conflitos resolvidos em [catalogo-modulos.md](../programa/catalogo-modulos.md) (seção "Resoluções de IDs", D-O3(5): catálogo é fonte de IDs). Registro: [registro-conflitos/LotFontes.md](../programa/registro-conflitos/LotFontes.md). Specs que citem os IDs antigos do COO (M15–M17, M21–M26 integrações, M27–M31 marketplace) devem ser revisadas pelo dono da spec.
+- IDs de catálogo: conflitos resolvidos em [catalogo-modulos.md](../archive/2026-12/programa/catalogo-modulos.md) (seção "Resoluções de IDs", D-O3(5): catálogo é fonte de IDs). Registro: [registro-conflitos/LotFontes.md](../archive/2026-12/programa/registro-conflitos/LotFontes.md). Specs que citem os IDs antigos do COO (M15–M17, M21–M26 integrações, M27–M31 marketplace) devem ser revisadas pelo dono da spec.
 - Idioma: as specs de módulo usam português/espanhol mistos; a convenção do repo (pt-BR em engenharia) não foi aplicada de forma uniforme. Padronizar em revisão.
 - Nenhuma spec tem aprovação do CEO. A aprovação de escopo e de gates segue `docs/programa/critico-consolidado.md`.

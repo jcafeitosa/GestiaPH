@@ -1,4 +1,14 @@
+---
+modulo: M4
+estado: parcial
+completude: 15
+dono: SD
+prioridade: P1
+---
+
 # M4 Paquetería: especificación técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 15% · P1 · dono SD — [índice único de módulos](../../modulos/README.md). Só lista `parcel` pendente; sem registrar/notificar/entregar/devolver (draft #220). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Fuente canónica de producto: [modulo-paqueteria-correspondencia.md](../../product/modulo-paqueteria-correspondencia.md) (`status: accepted`, `owner_decision: CEO 2026-12-08`). El duplicado [modulo-paqueteria.md](../../product/modulo-paqueteria.md) no se usa como fuente de estados (ver D-2).
 
@@ -19,7 +29,7 @@ Estado de evidencia: **parcial** (tabla `parcel` con RLS, `schema.ts:691`, migra
 
 **No entra (módulo dono):** cobro contra entrega (cartera, M8); sensor de casillero (M12; solo el duplicado lo menciona, D-2). Itens fora do sistema: ver seção 14.
 
-**Público:** P-ADM, P-COP, P-AUTO, P-CAM, P-OTR (según frontmatter canónico). **Épica:** E1 (extensión), prioridad P1 según [catalogo-modulos.md:30](../../programa/catalogo-modulos.md).
+**Público:** P-ADM, P-COP, P-AUTO, P-CAM, P-OTR (según frontmatter canónico). **Épica:** E1 (extensión), prioridad P1 según [catalogo-modulos.md:30](../../archive/2026-12/programa/catalogo-modulos.md).
 
 **Jurisdicción:** `CO` (implementación actual). Expansión prevista: América Latina sin Brasil, fuera del sistema (D-O1); cada país requiere ADR propia y revisión de gates legales (ver README, sección «Jurisdição (multi-país)»).
 
@@ -27,16 +37,16 @@ Estado de evidencia: **parcial** (tabla `parcel` con RLS, `schema.ts:691`, migra
 
 | Gate / ADR | Impacto en M4 | Estado | Fuente | Dueño |
 | --- | --- | --- | --- | --- |
-| G-TENANT | Aislamiento por `coproperty_id` antes de GA E1 | `en progreso` (tabla 2026-12-09) / `abierto` (tabla 2026-12-08); conflicto registrado | [critico-consolidado.md:21](../../programa/critico-consolidado.md), [:327](../../programa/critico-consolidado.md) | CTO |
-| G-OPS | SLA de notificación y alerta de paquetes > 72 h (E1 GA) | `en progreso` / `abierto` en otra fuente; conflicto registrado | [critico-consolidado.md:33](../../programa/critico-consolidado.md), [gates/README.md:39](../../programa/gates/README.md) | COO |
-| G-OPS-04 | Reporte de paquetes > 72 h en bodega (M4 reporte + M6 aviso) | ID no aparece en la tabla canónica de gates; conflicto registrado | [departamento-administrativo-operaciones.md:61](../../product/departamento-administrativo-operaciones.md), [gates/README.md:44](../../programa/gates/README.md) | COO |
-| G-DPA-BIO | Foto del paquete en portería (aviso de portería aprobado) | `abierto` ([critico-consolidado.md:71](../../programa/critico-consolidado.md)); `en progreso` en [critico-consolidado.md:133](../../programa/critico-consolidado.md), conflicto registrado | [debate-coo.md](../../programa/debates/debate-coo.md) R2 | Legal + CPO |
-| G-MOBILE-STORE | Solo si se elige App Campo nativa (D-1) | `abierto` ([critico-consolidado.md:56](../../programa/critico-consolidado.md)) | [cluster-hardware-movel-integraciones.md](../../programa/gates/cluster-hardware-movel-integraciones.md) | CPO + CTO (dueño sin CPO en el cluster; conflicto) |
-| G-LEGAL-MKT | Textos de notificación y copy de paquetes antes de publicar | `en progreso` ([critico-consolidado.md:27](../../programa/critico-consolidado.md)) | [debate-legal.md](../../programa/debates/debate-legal.md) | CMO + Legal externo |
+| G-TENANT | Aislamiento por `coproperty_id` antes de GA E1 | `en progreso` (tabla 2026-12-09) / `abierto` (tabla 2026-12-08); conflicto registrado | [critico-consolidado.md:21](../../archive/2026-12/programa/critico-consolidado.md), [:327](../../archive/2026-12/programa/critico-consolidado.md) | CTO |
+| G-OPS | SLA de notificación y alerta de paquetes > 72 h (E1 GA) | `en progreso` / `abierto` en otra fuente; conflicto registrado | [critico-consolidado.md:33](../../archive/2026-12/programa/critico-consolidado.md), [gates/README.md:39](../../archive/2026-12/programa/gates/README.md) | COO |
+| G-OPS-04 | Reporte de paquetes > 72 h en bodega (M4 reporte + M6 aviso) | ID no aparece en la tabla canónica de gates; conflicto registrado | [departamento-administrativo-operaciones.md:61](../../product/departamento-administrativo-operaciones.md), [gates/README.md:44](../../archive/2026-12/programa/gates/README.md) | COO |
+| G-DPA-BIO | Foto del paquete en portería (aviso de portería aprobado) | `abierto` ([critico-consolidado.md:71](../../archive/2026-12/programa/critico-consolidado.md)); `en progreso` en [critico-consolidado.md:133](../../archive/2026-12/programa/critico-consolidado.md), conflicto registrado | [debate-coo.md](../../archive/2026-12/programa/debates/debate-coo.md) R2 | Legal + CPO |
+| G-MOBILE-STORE | Solo si se elige App Campo nativa (D-1) | `abierto` ([critico-consolidado.md:56](../../archive/2026-12/programa/critico-consolidado.md)) | [cluster-hardware-movel-integraciones.md](../../archive/2026-12/programa/gates/cluster-hardware-movel-integraciones.md) | CPO + CTO (dueño sin CPO en el cluster; conflicto) |
+| G-LEGAL-MKT | Textos de notificación y copy de paquetes antes de publicar | `en progreso` ([critico-consolidado.md:27](../../archive/2026-12/programa/critico-consolidado.md)) | [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md) | CMO + Legal externo |
 | ADR-020 | Outbox y eventos `Parcel*` | `proposed` ([ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md), frontmatter) | ADR-020 | CTO |
 | ADR-001 | RLS por tenant | `accepted`; implementación en curso ([ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md)) | ADR-001 | CTO |
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Matriz basada en roles existentes en `apps/api/src/auth/roles.ts` (`PORTERIA`, `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`, `STAFF`) y en la fuente canónica. «administradora» es rol planeado de la empresa administradora (vista agregada, DB-A).
 
@@ -53,6 +63,17 @@ Matriz basada en roles existentes en `apps/api/src/auth/roles.ts` (`PORTERIA`, `
 
 Nota: hoy `handleListParcels` acepta `PORTERIA` y `ADMIN_PH` (`apps/api/src/modules/operations/handlers.ts:382-390`); el resto es planeado.
 
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietario | receber o pacote | ver estado do próprio pacote, ser notificado | retirar em prazo, identificar-se | pacotes da própria unidade | — | — (compra é fora do app, D20) | PQRS/SAC por extravio/atraso |
+| Portería | registrar e entregar sem fila | registrar ingresso, notificar, entregar | bitácora de estado, foto só sem G-DPA-BIO aberto | cola pendente | entrega registrada | — | via admin_ph |
+| Admin_ph | bodega sem acúmulo | devolver, ver KPI >72h (RN-7) | alerta e reporte de atraso | cola e KPIs | devolução | — | — |
+| Administradora | visão agregada por sede | leitura agregada e KPIs (DB-A) | não ver dado pessoal em evento (RN-9) | agregado | política de bodega | assinatura (M60) | via SAC/contrato |
+| Transportadora/entregador | entregar na portería | registro com tracking opcional | identificar-se, não acessar unidades | confirmação de recebimento | — | — | via residente |
+| Plataforma (GestiaPH) | notificação rastreada (M6/M74) | — | sem PII em eventos, offline com outbox (RN-10) | métricas de cola | — | custo da operação | — |
+
 ## 4. Histórias e regras de negócio
 
 **Histórias**
@@ -65,7 +86,7 @@ Nota: hoy `handleListParcels` acepta `PORTERIA` y `ADMIN_PH` (`apps/api/src/modu
 
 **Reglas de negocio**
 
-- RN-1: Notificación ≤ 15 min desde `Recibido` (fuente: [modulo-paqueteria-correspondencia.md:43](../../product/modulo-paqueteria-correspondencia.md); COO en [debate-coo-detalle-es-co.md:82-106](../../programa/debates/debate-coo-detalle-es-co.md)). Aceptada.
+- RN-1: Notificación ≤ 15 min desde `Recibido` (fuente: [modulo-paqueteria-correspondencia.md:43](../../product/modulo-paqueteria-correspondencia.md); COO en [debate-coo-detalle-es-co.md:82-106](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md)). Aceptada.
 - RN-2: Transiciones: `Recibido → Notificado`; `Notificado → Entregado`; `Notificado → Devuelto`. Cualquier otra transición responde 409 (`invalid_transition`). Fuente: diagrama [modulo-paqueteria-correspondencia.md:25-33](../../product/modulo-paqueteria-correspondencia.md). Aceptada. (`Recibido → Devuelto` directo no está permitido en la fuente canónica.)
 - RN-3: `Entregado` exige `delivered_to_person` y prueba de entrega (OTP o firma). Sin ellos responde 400. Fuente: campos de [modulo-paqueteria-correspondencia.md:35-41](../../product/modulo-paqueteria-correspondencia.md) y D-6.
 - RN-4: Notificación única por `parcel_id`: repetir `notify` sobre un paquete ya `Notificado` responde 200 sin nuevo envío. Fuente: idempotencia de notificaciones en [modulo-paqueteria-correspondencia.md:52-55](../../product/modulo-paqueteria-correspondencia.md).
@@ -74,8 +95,8 @@ Nota: hoy `handleListParcels` acepta `PORTERIA` y `ADMIN_PH` (`apps/api/src/modu
 - RN-7: Paquete > 72 h en bodega genera alerta y reporte a administrador (G-OPS-04). Fuente: [departamento-administrativo-operaciones.md:61](../../product/departamento-administrativo-operaciones.md). Aceptada como umbral operativo; el ID G-OPS-04 queda en conflicto (D-5).
 - RN-8: Foto del paquete: no se persiste imagen mientras G-DPA-BIO esté abierto. Campo `photo_ref` nulo por defecto. Ver D-8.
 - RN-9: Ningún dato personal del destinatario (`delivered_to_person`, `recipient_free_text`) viaja en eventos. Solo IDs y estado. Propuesta de engenharia, aceptada (D-11).
-- RN-10: Registro y entrega funcionan sin conexión en App/PWA de campo y se sincronizan con outbox; sin cola offline no se promete GA de portería. Fuente: [debate-critic.md:180](../../programa/debates/debate-critic.md).
-- RN-11: Notificación por WhatsApp no sale del canal transaccional hasta G-OPS y opt-in (D-9). Fuente: [debate-coo.md:215-221](../../programa/debates/debate-coo.md) R2.
+- RN-10: Registro y entrega funcionan sin conexión en App/PWA de campo y se sincronizan con outbox; sin cola offline no se promete GA de portería. Fuente: [debate-critic.md:180](../../archive/2026-12/programa/debates/debate-critic.md).
+- RN-11: Notificación por WhatsApp no sale del canal transaccional hasta G-OPS y opt-in (D-9). Fuente: [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md) R2.
 - RN-12: Todo cambio de estado registra actor (`received_by_staff_id` o usuario), instante (`America/Bogota`) y estado previo. Fuente: [modulo-paqueteria.md](../../product/modulo-paqueteria.md) (criterio de bitácora, duplicado; aceptado por consistencia con el canónico).
 
 ## 5. Modelo de dados
@@ -146,21 +167,21 @@ Entrega por outbox transaccional según ADR-020 (`domain_event`, relay con `FOR 
 
 Sin datos personales en payload (RN-9). Consumidores idempotentes por `event_id`.
 
-Integración con M3: un visitante puede retirar paquete si tiene visita activa y autorización; timeline compartida M3+M4 ([debate-coo.md:215-221](../../programa/debates/debate-coo.md) R2). Integración con M1: unidad y residentes ([modulo-paqueteria-correspondencia.md:57-64](../../product/modulo-paqueteria-correspondencia.md)).
+Integración con M3: un visitante puede retirar paquete si tiene visita activa y autorización; timeline compartida M3+M4 ([debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md) R2). Integración con M1: unidad y residentes ([modulo-paqueteria-correspondencia.md:57-64](../../product/modulo-paqueteria-correspondencia.md)).
 
 ## 8. Requisitos não funcionais
 
-- **Retención:** `[PENDENTE-ASESOR]` (Q-2). Debate legal: configurable, con borrado programado y logs de acceso ([debate-legal.md:63-86](../../programa/debates/debate-legal.md)). Fotos sin retención indefinida (RN-8).
+- **Retención:** `[PENDENTE-ASESOR]` (Q-2). Debate legal: configurable, con borrado programado y logs de acceso ([debate-legal.md:63-86](../../archive/2026-12/programa/debates/debate-legal.md)). Fotos sin retención indefinida (RN-8).
 - **Auditoría:** `parcel_transitions` y accesos a `delivered_to_person` / `photo_ref` registrados.
 - **Fuso:** por copropiedad vía `coproperty_parcel_settings.timezone`; en CO `America/Bogota`. Los KPIs «hoy» usan el día de ese fuso.
 - **Locale:** `es-CO` para textos al usuario.
-- **Jurisdicción — específico de Colombia:** Ley 1581 (datos personales; [debate-legal.md](../../programa/debates/debate-legal.md), [debate-critic.md:139](../../programa/debates/debate-critic.md)), Ley 675 (propiedad horizontal), `America/Bogota`, `es-CO`, COP. Ninguna de estas referencias aparece como constante en el código propuesto.
+- **Jurisdicción — específico de Colombia:** Ley 1581 (datos personales; [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md), [debate-critic.md:139](../../archive/2026-12/programa/debates/debate-critic.md)), Ley 675 (propiedad horizontal), `America/Bogota`, `es-CO`, COP. Ninguna de estas referencias aparece como constante en el código propuesto.
 - **Jurisdicción — reaprovechable en otro país:** máquina de estados, outbox, RLS por `coproperty_id`, idempotencia, formato de error y esquema con `country_code`. Plazo de devolución, retención, textos de consentimiento y zona horaria cambian por país como dato; requieren asesor local (`[PENDENTE-ASESOR]`).
 - **Código:** ninguna constante de país en el código propuesto; la variación vive en `coproperty_parcel_settings` o en tabla de reglas por `country_code`.
 - **Latencia:** evento de portería → UI < 3 s p95 (NFR-LAT-PORT, [mapa-contextos-nfr.md:48](../../architecture/mapa-contextos-nfr.md)); depende de lab H1 / edge.
 - **Disponibilidad y offline:** operación offline en campo (RN-10); sincronización sin pérdida de escrituras.
 - **Límites de tasa:** no aplica (sin API pública).
-- **SLA operativo:** notificación ≤ 15 min (RN-1); meta de entrega 48 h ([debate-coo-detalle-es-co.md:82-106](../../programa/debates/debate-coo-detalle-es-co.md)); alerta > 72 h (RN-7). Los números son de COO sin datos de campo en Colombia (riesgo R-2).
+- **SLA operativo:** notificación ≤ 15 min (RN-1); meta de entrega 48 h ([debate-coo-detalle-es-co.md:82-106](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md)); alerta > 72 h (RN-7). Los números son de COO sin datos de campo en Colombia (riesgo R-2).
 
 ## 9. Estado real no repo (evidência)
 
@@ -189,44 +210,44 @@ Integración con M3: un visitante puede retirar paquete si tiene visita activa y
 
 ## 11. Debate e decisões
 
-Debate simulado con la equipe completa. No es decisión del CEO (ver [debate-cto.md](../../programa/debates/debate-cto.md) y demás). Un papel sin impacto registra motivo.
+Debate simulado con la equipe completa. No es decisión del CEO (ver [debate-cto.md](../../archive/2026-12/programa/debates/debate-cto.md) y demás). Un papel sin impacto registra motivo.
 
 | Papel | Posición / objeción / condición | Fuente |
 | --- | --- | --- |
 | CEO | Autoridad de canon; no decide solo. Conflictos de fuente van a `pendente CEO`. | [modulo-paqueteria-correspondencia.md:8](../../product/modulo-paqueteria-correspondencia.md) |
-| CTO | Bounded context `porteria`; RLS con `SET LOCAL` (riesgo); outbox; G-TENANT antes de GA. | [debate-cto.md](../../programa/debates/debate-cto.md) |
-| SD | Contexto `porteria` con dueño de esquema lógico; NFR portería evento→UI < 3 s p95; piloto calibra NFR. | [debate-sd.md](../../programa/debates/debate-sd.md) |
-| SA | Núcleo CO (portería, PQRS, cartera básica, comunicaciones); outbox y webhooks. | [debate-sa.md](../../programa/debates/debate-sa.md) |
-| DP | Sin posición registrada para paquetes en [debate-dp.md](../../programa/debates/debate-dp.md). Propuesta de esta spec: máquina de estados en un solo módulo (no aceptada). | [debate-dp.md](../../programa/debates/debate-dp.md) |
-| CPO | M4 en el mapa; portería exige capacitación; 6 apps nativas vs PWA (conflicto D-1); demo P1 M4. | [debate-cpo.md:49,79,89](../../programa/debates/debate-cpo.md) |
+| CTO | Bounded context `porteria`; RLS con `SET LOCAL` (riesgo); outbox; G-TENANT antes de GA. | [debate-cto.md](../../archive/2026-12/programa/debates/debate-cto.md) |
+| SD | Contexto `porteria` con dueño de esquema lógico; NFR portería evento→UI < 3 s p95; piloto calibra NFR. | [debate-sd.md](../../archive/2026-12/programa/debates/debate-sd.md) |
+| SA | Núcleo CO (portería, PQRS, cartera básica, comunicaciones); outbox y webhooks. | [debate-sa.md](../../archive/2026-12/programa/debates/debate-sa.md) |
+| DP | Sin posición registrada para paquetes en [debate-dp.md](../../archive/2026-12/programa/debates/debate-dp.md). Propuesta de esta spec: máquina de estados en un solo módulo (no aceptada). | [debate-dp.md](../../archive/2026-12/programa/debates/debate-dp.md) |
+| CPO | M4 en el mapa; portería exige capacitación; 6 apps nativas vs PWA (conflicto D-1); demo P1 M4. | [debate-cpo.md:49,79,89](../../archive/2026-12/programa/debates/debate-cpo.md) |
 | CFO | Sin impacto directo: M4 no emite factura ni cobra (cobro contra entrega fuera de escopo; M8). | [modulo-paqueteria.md](../../product/modulo-paqueteria.md) (fuera de escopo) |
-| COO | SLA 15 min / 48 h; OTP o firma; WhatsApp tras G-OPS; foto tras G-DPA-BIO; prioridad E1 ext. M4 antes de M7. | [debate-coo.md:215-221](../../programa/debates/debate-coo.md), [debate-coo-detalle-es-co.md:82-106](../../programa/debates/debate-coo-detalle-es-co.md) |
-| CMO | Pilar «operación con evidencia (visitas, paquetes)»; copy de paquete aprobado (G-LEGAL-MKT); sin promesa de tracking externo. | [debate-cmo.md:57,235-240](../../programa/debates/debate-cmo.md) |
-| CHRO | Provisionamiento de rol `porteria`; `received_by_staff_id` ligado a turno; shell portería sin re-auth PIN expone a staff. Sin impacto en RH del M4 directo. | [debate-chro.md:19,144,171](../../programa/debates/debate-chro.md) |
-| CCO | Sin impacto: el debate no cita paquetes. | [debate-cco.md](../../programa/debates/debate-cco.md) |
-| CCS | Primer valor = portería o PQRS live en ≤ 30 días; SLA medido por uso real. | [debate-ccs.md:92,111,124](../../programa/debates/debate-ccs.md) |
-| CSO | No mezclar paquetes y pánico en la misma lista (pin visual); KPI «paquetes pendientes» separado. | [debate-cso.md:74,144-148](../../programa/debates/debate-cso.md) |
-| Legal | Foto/documento y firma: `[PENDENTE-ASESOR]`; retención configurable con borrado programado; texto de autorización en portería; rol portería con mínimo privilegio. Sin parecer jurídico. | [debate-legal.md:63-86](../../programa/debates/debate-legal.md) |
-| Crítico | C-1: foto sin G-DPA-BIO. C-2: WhatsApp sin opt-in. C-3: cola offline portería como criterio de aceptación E1. C-4: sin datos de SLA 48 h en CO. C-5: conflictos de estado de gates y de duplicados. | [debate-critic.md:180](../../programa/debates/debate-critic.md), [debate-coo.md:219](../../programa/debates/debate-coo.md) |
+| COO | SLA 15 min / 48 h; OTP o firma; WhatsApp tras G-OPS; foto tras G-DPA-BIO; prioridad E1 ext. M4 antes de M7. | [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md), [debate-coo-detalle-es-co.md:82-106](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md) |
+| CMO | Pilar «operación con evidencia (visitas, paquetes)»; copy de paquete aprobado (G-LEGAL-MKT); sin promesa de tracking externo. | [debate-cmo.md:57,235-240](../../archive/2026-12/programa/debates/debate-cmo.md) |
+| CHRO | Provisionamiento de rol `porteria`; `received_by_staff_id` ligado a turno; shell portería sin re-auth PIN expone a staff. Sin impacto en RH del M4 directo. | [debate-chro.md:19,144,171](../../archive/2026-12/programa/debates/debate-chro.md) |
+| CCO | Sin impacto: el debate no cita paquetes. | [debate-cco.md](../../archive/2026-12/programa/debates/debate-cco.md) |
+| CCS | Primer valor = portería o PQRS live en ≤ 30 días; SLA medido por uso real. | [debate-ccs.md:92,111,124](../../archive/2026-12/programa/debates/debate-ccs.md) |
+| CSO | No mezclar paquetes y pánico en la misma lista (pin visual); KPI «paquetes pendientes» separado. | [debate-cso.md:74,144-148](../../archive/2026-12/programa/debates/debate-cso.md) |
+| Legal | Foto/documento y firma: `[PENDENTE-ASESOR]`; retención configurable con borrado programado; texto de autorización en portería; rol portería con mínimo privilegio. Sin parecer jurídico. | [debate-legal.md:63-86](../../archive/2026-12/programa/debates/debate-legal.md) |
+| Crítico | C-1: foto sin G-DPA-BIO. C-2: WhatsApp sin opt-in. C-3: cola offline portería como criterio de aceptación E1. C-4: sin datos de SLA 48 h en CO. C-5: conflictos de estado de gates y de duplicados. | [debate-critic.md:180](../../archive/2026-12/programa/debates/debate-critic.md), [debate-coo.md:219](../../archive/2026-12/programa/debates/debate-coo.md) |
 
 **Decisiones**
 
 | ID | Decisión | Fuente | Estado | Dueño |
 | --- | --- | --- | --- | --- |
-| D-1 | Superficie: App Campo nativa (`catalogo-modulos.md:30`) vs PWA Campo (`:35-36`, duplicado). | [catalogo-modulos.md:30,35,36](../../programa/catalogo-modulos.md) | `pendente CEO` | CEO + CPO |
+| D-1 | Superficie: App Campo nativa (`catalogo-modulos.md:30`) vs PWA Campo (`:35-36`, duplicado). | [catalogo-modulos.md:30,35,36](../../archive/2026-12/programa/catalogo-modulos.md) | `pendente CEO` | CEO + CPO |
 | D-2 | Fuente canónica: `modulo-paqueteria-correspondencia.md` vs duplicado `modulo-paqueteria.md`; retirar el duplicado. | product/ (ambos `accepted`) | `pendente CEO` | CEO + CTO |
 | D-3 | Plazo de devolución: sin valor en fuente. | canónico (sin número) | `pendente CEO` (+ asesor) | CEO + asesor |
-| D-4 | SLA notificación ≤ 15 min; meta entrega 48 h. | [debate-coo-detalle-es-co.md:82-106](../../programa/debates/debate-coo-detalle-es-co.md) | `aceita` | COO |
+| D-4 | SLA notificación ≤ 15 min; meta entrega 48 h. | [debate-coo-detalle-es-co.md:82-106](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md) | `aceita` | COO |
 | D-5 | Alerta > 72 h (G-OPS-04). ID fuera de la tabla canónica. | [departamento-administrativo-operaciones.md:61](../../product/departamento-administrativo-operaciones.md) | `aceita` (umbral); ID en conflicto | COO |
-| D-6 | Entrega con OTP o firma configurable; `delivered_to_person` obligatorio. | [debate-coo-detalle-es-co.md:82-106](../../programa/debates/debate-coo-detalle-es-co.md) | `aceita` | COO |
-| D-7 | Retención de registros y fotos de paquetes. | [debate-legal.md:63-86](../../programa/debates/debate-legal.md) | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: sem prazo legal; parâmetro por copropiedad, padrão 90 dias ([resolução](../../programa/resolucoes-juridicas-retencao-2026-12-10.md#m3-d-7-e-m4-d-7-retenção-de-visitante-e-de-paquetes)) | asesor |
-| D-8 | Foto del paquete: no persistir hasta G-DPA-BIO. | [debate-coo.md:215-221](../../programa/debates/debate-coo.md) | `pendente CEO` (+ G-DPA-BIO) | CEO + Legal |
-| D-9 | WhatsApp: notificación M4 separada del canal transaccional hasta G-OPS; numeración INT-WhatsApp/M24 en conflicto (catálogo M24 = Proveedores). | [debate-coo.md:215-221](../../programa/debates/debate-coo.md); [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md) | `pendente CEO` | CEO + COO |
-| D-10 | App Campo nativa depende de G-MOBILE-STORE; owner conflicto CPO + CTO. | [cluster-hardware-movel-integraciones.md](../../programa/gates/cluster-hardware-movel-integraciones.md) | `pendente CEO` | CEO |
+| D-6 | Entrega con OTP o firma configurable; `delivered_to_person` obligatorio. | [debate-coo-detalle-es-co.md:82-106](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md) | `aceita` | COO |
+| D-7 | Retención de registros y fotos de paquetes. | [debate-legal.md:63-86](../../archive/2026-12/programa/debates/debate-legal.md) | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: sem prazo legal; parâmetro por copropiedad, padrão 90 dias ([resolução](../../archive/2026-12/programa/resolucoes-juridicas-retencao-2026-12-10.md#m3-d-7-e-m4-d-7-retenção-de-visitante-e-de-paquetes)) | asesor |
+| D-8 | Foto del paquete: no persistir hasta G-DPA-BIO. | [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md) | `pendente CEO` (+ G-DPA-BIO) | CEO + Legal |
+| D-9 | WhatsApp: notificación M4 separada del canal transaccional hasta G-OPS; numeración INT-WhatsApp/M24 en conflicto (catálogo M24 = Proveedores). | [debate-coo.md:215-221](../../archive/2026-12/programa/debates/debate-coo.md); [ADR-010](../../architecture/adr/ADR-010-whatsapp-baileys.md) | `pendente CEO` | CEO + COO |
+| D-10 | App Campo nativa depende de G-MOBILE-STORE; owner conflicto CPO + CTO. | [cluster-hardware-movel-integraciones.md](../../archive/2026-12/programa/gates/cluster-hardware-movel-integraciones.md) | `pendente CEO` | CEO |
 | D-11 | Tablas planeadas con RLS por `coproperty_id`; `Idempotency-Key` en escrituras de custodia; eventos sin PII. | ADR-001, ADR-020 | `aceita` (engenharia) | CTO |
 | D-12 | Formato de error: repo usa `{ error, message }` (`tenant/errors.ts:32-40`); M8 usa otro formato. Adoptar el del repo. | `apps/api/src/tenant/errors.ts:32-40` | `aceita` (engenharia) | CTO |
 | D-13 | OCR de guías con confirmação humana: "fase 2" en el texto de escopo de esta spec; sin fuente de producto localizada [INFERÊNCIA]. Fuera del escopo hasta decisión. | Spec M4 (sin fuente localizada) [INFERÊNCIA] | `pendente CEO` | CEO + CPO |
-| D-14 | Integración con API de transportadoras, tracking externo y gestión de courier externo: sin promesa de tracking externo. | [debate-cmo.md:57,235-240](../../programa/debates/debate-cmo.md) | `pendente CEO` | CEO + CMO |
+| D-14 | Integración con API de transportadoras, tracking externo y gestión de courier externo: sin promesa de tracking externo. | [debate-cmo.md:57,235-240](../../archive/2026-12/programa/debates/debate-cmo.md) | `pendente CEO` | CEO + CMO |
 | D-15 | Facturación logística y retención legal aduanera: fuera de escopo en la fuente; sin módulo dueño localizado [INFERÊNCIA]. | [modulo-paqueteria.md](../../product/modulo-paqueteria.md) (fuera de escopo, CFO) | `pendente CEO` | CEO + CFO |
 | D-16 | Brasil (`BR`) fuera del sistema (D-O1); ningún acceso, ruta o campo brasileño. | `docs/specs/modulos/README.md`, sección Jurisdição | `aceita` (dueño CEO; decisión del dueño D-O1 en `docs/programa/decisoes-do-dono-2026-12-09.md`) | CEO |
 
@@ -248,7 +269,7 @@ Debate simulado con la equipe completa. No es decisión del CEO (ver [debate-cto
 
 1. **R-1 — Foto y retención sin fuente (G-DPA-BIO, retención):** persistir imagen antes de aviso aprobado expone datos de visitantes y destinatarios. Mitigación: `photo_ref` nulo (RN-8).
 2. **R-2 — SLA 48 h sin datos de campo en Colombia:** la meta se publica sin medición. Mitigación: medir piloto antes de prometer al residente.
-3. **R-3 — Offline y iOS:** portería sin cola offline no cumple E1 ([debate-critic.md:180](../../programa/debates/debate-critic.md), [:174](../../programa/debates/debate-critic.md)). Mitigación: outbox + prueba T-12.
+3. **R-3 — Offline y iOS:** portería sin cola offline no cumple E1 ([debate-critic.md:180](../../archive/2026-12/programa/debates/debate-critic.md), [:174](../../archive/2026-12/programa/debates/debate-critic.md)). Mitigación: outbox + prueba T-12.
 4. **R-4 — Estados de gates y ADR inconsistentes:** G-TENANT, G-OPS, G-DPA-BIO aparecen con dos estados en `critico-consolidado.md`. Mitigación: Q-6.
 5. **R-5 — Canal WhatsApp sin opt-in:** notificación por canal no habilitado. Mitigación: RN-11 y D-9.
 

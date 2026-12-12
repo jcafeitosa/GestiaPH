@@ -1,4 +1,14 @@
+---
+modulo: M16
+estado: parcial
+completude: 75
+dono: INT
+prioridade: P1
+---
+
 # M16 Documentos y contratos: spec técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 75% · P1 · dono INT — [índice único de módulos](../../modulos/README.md). 8 tabelas (0098), 14 rotas, web admin+residente, S3; destrava M23/M26. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 > Revisão DoR 2026-12-11: correções de evidência e gates aplicadas; estado de preparação segue bloqueado até parecer do qa-spec.
 
@@ -6,13 +16,13 @@ Status de evidência: `parcial`. Há código M16 no HEAD desta branch (`apps/api
 Status de preparação: `bloqueado`. Bloqueiam: G-LEGAL-ESIGN, G-LEGAL-ASM, G-LEGAL-MSA e G-GOOGLE-WORKSPACE abertos; Q-5 (nome do módulo, CEO) sem decisão, que bloqueia M16-1. G-TENANT foi cumprido somente na etapa 1/E0.2 por ADR-036; isso não declara M16 completo nem GO de produção, e B' segue como gate de go-live. Dono: CEO (D-2, D-7, D-15 pendentes; Q-5); asesor (D-5, D-6 provisórios; Q-1 a Q-3, Q-7). D-1, D-3, D-8, D-9, D-16 a D-18 estão `aceita` por delegação do dono ao coordenador (2026-12-10), sem marca CEO (seção 12).
 Jurisdição: `CO`. O núcleo é neutro: nenhuma constante de país no código; regras legais entram como dado em `jurisdiction_rule`. Países além de CO dependem de pacote próprio (D-7).
 
-Fontes: [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) (draft), [modulo-workflows-aprobacion-firma-electronica](../../product/modulo-workflows-aprobacion-firma-electronica.md) (M36, accepted), [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md), [ADR-018](../../architecture/adr/ADR-018-google-titularidad-cuenta-y-dominio.md), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), [catalogo-modulos](../../programa/catalogo-modulos.md).
+Fontes: [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) (draft), [modulo-workflows-aprobacion-firma-electronica](../../product/modulo-workflows-aprobacion-firma-electronica.md) (M36, accepted), [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md), [ADR-018](../../architecture/adr/ADR-018-google-titularidad-cuenta-y-dominio.md), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), [catalogo-modulos](../../archive/2026-12/programa/catalogo-modulos.md).
 
 ## 1. Escopo
 
 Entra (escopo completo do módulo):
 - Repositório documental por copropiedad, com pastas por categoria: GOV, REG, LEG, FIN, PRV, INS, SST (taxonomia da fonte de produto; ver D-9).
-- Versões de documento, estados `draft → in_review → approved → published → superseded → archived`, e publicação a residentes (wireframe J18 em [wireframes-texto-j17-j18-citofonia-documentos](../../programa/wireframes-texto-j17-j18-citofonia-documentos.md)).
+- Versões de documento, estados `draft → in_review → approved → published → superseded → archived`, e publicação a residentes (wireframe J18 em [wireframes-texto-j17-j18-citofonia-documentos](../../archive/2026-12/programa/wireframes-texto-j17-j18-citofonia-documentos.md)).
 - Anexos de actas de M10 e rendição de M32 como documentos publicáveis.
 - Registro de acesso por documento (log append-only).
 - Ponte com M38 em modo somente metadados (ADR-018).
@@ -21,17 +31,17 @@ Entra (escopo completo do módulo):
 
 Fora do sistema: ver seção 14 (cada item com D-n).
 
-Sequência de entrega pela fonte de produto (citação, não limite): P1 repositório, RBAC e upload; P2 versões e publicação; P3 ponte M38 e firma M36. Épica no catálogo: `E6 ext.` ([catalogo-modulos](../../programa/catalogo-modulos.md), linha `| **M16** | Documentos y contratos |`, hoje na linha 35).
+Sequência de entrega pela fonte de produto (citação, não limite): P1 repositório, RBAC e upload; P2 versões e publicação; P3 ponte M38 e firma M36. Épica no catálogo: `E6 ext.` ([catalogo-modulos](../../archive/2026-12/programa/catalogo-modulos.md), linha `| **M16** | Documentos y contratos |`, hoje na linha 35).
 
 ## 2. Bloqueios
 
 | Gate / ADR | Estado (fonte) | Bloqueia | Fonte |
 | --- | --- | --- | --- |
-| G-TENANT | **Cumprida na etapa 1/E0.2** por ADR-036 (2026-12-11, `[DECIDIDO-CEO 2026-12-11, revogável]`, seguindo parecer do CISO sobre a main `8d9152ed`). Isso não é GO de produção nem conclusão de M16 | T-12 continua obrigatório como prova do módulo; a etapa 2/B' é gate de go-live | [ADR-036](../../architecture/adr/ADR-036-modelo-confianca-guc-tenant.md), seção "Fechamento do gate G-TENANT"; [decisoes-autonomas](../../programa/gates/decisoes-autonomas.md) L19 |
-| G-LEGAL-ASM | `abierto` (registro canônico) | publicação de actas | [decisoes-autonomas](../../programa/gates/decisoes-autonomas.md) L43 |
-| G-LEGAL-ESIGN | `abierto` (dono Legal + CPO). Não consta em `decisoes-autonomas.md` | solicitudes de firma e copy de validez | [critico-consolidado](../../programa/critico-consolidado.md) L46; [cluster-juridico-privacidade](../../programa/gates/cluster-juridico-privacidade.md) |
-| G-LEGAL-MSA | `abierto` (não consta em `decisoes-autonomas.md`) | contrato SaaS e anexo 1581 antes do primeiro pagador | [critico-consolidado](../../programa/critico-consolidado.md) L24; [debate-legal](../../programa/debates/debate-legal.md) L147 |
-| G-GOOGLE-WORKSPACE | `abierto` (registro canônico) | ponte Drive (M38) | [decisoes-autonomas](../../programa/gates/decisoes-autonomas.md) L36; [debate-cto-m37-m38-plataforma](../../programa/debates/debate-cto-m37-m38-plataforma.md) L41 (sem produção até DPA) |
+| G-TENANT | **Cumprida na etapa 1/E0.2** por ADR-036 (2026-12-11, `[DECIDIDO-CEO 2026-12-11, revogável]`, seguindo parecer do CISO sobre a main `8d9152ed`). Isso não é GO de produção nem conclusão de M16 | T-12 continua obrigatório como prova do módulo; a etapa 2/B' é gate de go-live | [ADR-036](../../architecture/adr/ADR-036-modelo-confianca-guc-tenant.md), seção "Fechamento do gate G-TENANT"; [decisoes-autonomas](../../archive/2026-12/programa/gates/decisoes-autonomas.md) L19 |
+| G-LEGAL-ASM | `abierto` (registro canônico) | publicação de actas | [decisoes-autonomas](../../archive/2026-12/programa/gates/decisoes-autonomas.md) L43 |
+| G-LEGAL-ESIGN | `abierto` (dono Legal + CPO). Não consta em `decisoes-autonomas.md` | solicitudes de firma e copy de validez | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) L46; [cluster-juridico-privacidade](../../archive/2026-12/programa/gates/cluster-juridico-privacidade.md) |
+| G-LEGAL-MSA | `abierto` (não consta em `decisoes-autonomas.md`) | contrato SaaS e anexo 1581 antes do primeiro pagador | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) L24; [debate-legal](../../archive/2026-12/programa/debates/debate-legal.md) L147 |
+| G-GOOGLE-WORKSPACE | `abierto` (registro canônico) | ponte Drive (M38) | [decisoes-autonomas](../../archive/2026-12/programa/gates/decisoes-autonomas.md) L36; [debate-cto-m37-m38-plataforma](../../archive/2026-12/programa/debates/debate-cto-m37-m38-plataforma.md) L41 (sem produção até DPA) |
 | ADR-005 | `accepted` (CEO, 2026-12-08) | firma nativa sem provedor externo | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) |
 | ADR-018 | `accepted` | titularidade Google do conjunto | [ADR-018](../../architecture/adr/ADR-018-google-titularidad-cuenta-y-dominio.md) |
 | ADR-020 | `proposed` | outbox e envelope de eventos | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) (campo `status`) |
@@ -74,7 +84,7 @@ RN-4: Upload calcula SHA-256 no servidor e compara com o informado pelo cliente.
 RN-5: `storage_ref` é tenant-scoped; nenhum caminho global. Fonte: [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) (storage tenant-scoped).
 RN-6: Pasta Drive vinculada guarda só metadados e `drive_file_id`; bytes não são copiados. Fonte: [ADR-018](../../architecture/adr/ADR-018-google-titularidad-cuenta-y-dominio.md).
 RN-7: Status `approved` só é gravado quando M36 emite `document.signing.completed` (status `completado`). Nunca por edição manual. Mapeamento de estados em D-2. Fonte: [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) e [M36](../../product/modulo-workflows-aprobacion-firma-electronica.md).
-RN-8: Nenhum texto de UI ou API afirma equivalência notarial ou validez legal sem dictamen. Copy de validez de firma depende de G-LEGAL-ESIGN. Disclaimer Ley 527 em toda tela de firma (decisão do [debate-cfo-m35-m36](../../programa/debates/debate-cfo-m35-m36-finanzas-aprobaciones.md) L43). Base legal: `[PENDENTE-ASESOR]` (Q-1).
+RN-8: Nenhum texto de UI ou API afirma equivalência notarial ou validez legal sem dictamen. Copy de validez de firma depende de G-LEGAL-ESIGN. Disclaimer Ley 527 em toda tela de firma (decisão do [debate-cfo-m35-m36](../../archive/2026-12/programa/debates/debate-cfo-m35-m36-finanzas-aprobaciones.md) L43). Base legal: `[PENDENTE-ASESOR]` (Q-1).
 RN-9: Período de retenção por categoria vem de `jurisdiction_rule` (`retention.<categoria>`), não de constante. Valores de produto (GOV permanente + mínimo legal; FIN 10 anos; LEG arquivo + 5 anos; SST 20 anos referencial) são `[PENDENTE-ASESOR]` (Q-2, D-5).
 RN-10: Acesso de residente é filtrado por `status = published` e `coproperty_id` da sessão (RLS). Fonte: produto (RLS por `coproperty_id`).
 RN-11: Toda leitura de conteúdo (download) grava `document_access_log` na mesma transação. Fonte: produto (DocumentAccessLog).
@@ -274,21 +284,21 @@ Debate de simulação (não é decisão do CEO). Posições derivadas das fontes
 
 | Papel | Posição | Objeção / condição | Fonte |
 | --- | --- | --- | --- |
-| CEO | Custódia e nome do módulo são decisões da CEO (D-1, Q-5). | Sem decisão, M16-1 não começa. | [catalogo-modulos](../../programa/catalogo-modulos.md), linha `| **M16** |` (:35) e linha do nome alternativo "Proveedores y compras" (Q-5) |
+| CEO | Custódia e nome do módulo são decisões da CEO (D-1, Q-5). | Sem decisão, M16-1 não começa. | [catalogo-modulos](../../archive/2026-12/programa/catalogo-modulos.md), linha `| **M16** |` (:35) e linha do nome alternativo "Proveedores y compras" (Q-5) |
 | CTO | RLS por `coproperty_id`; storage tenant-scoped; outbox por ADR-020. | G-TENANT cumprido na etapa 1/E0.2 por ADR-036; isso não comprova tabelas ou testes de M16. Cada tabela M16 exige RLS e teste de fuga próprios; B' permanece gate de go-live. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md); critico L25 |
 | SD | Contexto `documents` separado de `governance` e de `finance`. | Evita acoplar aprovação de M36 ao repositório. | [M36](M36-firma-aprobaciones.md) |
 | SA | Adaptador de validade e de storage por interface; M36 e M38 como integrações por evento. | Sem provedor de firma externo (ADR-005). | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) |
 | DP | Pacote de país como dado; `country_code` em toda entidade com regra; sem constante de país. | Residência de dados é `[PENDENTE-ASESOR]` (D-J5). | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
 | CPO | Fases P1–P3; residente lê só publicados; taxonomia de produto. | Taxonomia é draft (D-9); G-LEGAL-ASM bloqueia atas. | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) |
-| CFO | Firma só com G-LEGAL-ESIGN; custo de storage e retenção como parâmetros. | Disclaimer Ley 527 em toda UI de firma (debate-cfo L41–L43). | [debate-cfo-m35-m36](../../programa/debates/debate-cfo-m35-m36-finanzas-aprobaciones.md) |
-| COO | Publicação de atas pelo secretário; traspaso de administradora como pacote de documentos. | Traspaso depende de M31 e do modelo de acta. | [M31](M31-cambio-administradora.md); [acta-tipo-traspaso](../../programa/acta-tipo-traspaso-administradora.md) |
+| CFO | Firma só com G-LEGAL-ESIGN; custo de storage e retenção como parâmetros. | Disclaimer Ley 527 em toda UI de firma (debate-cfo L41–L43). | [debate-cfo-m35-m36](../../archive/2026-12/programa/debates/debate-cfo-m35-m36-finanzas-aprobaciones.md) |
+| COO | Publicação de atas pelo secretário; traspaso de administradora como pacote de documentos. | Traspaso depende de M31 e do modelo de acta. | [M31](M31-cambio-administradora.md); [acta-tipo-traspaso](../../archive/2026-12/programa/acta-tipo-traspaso-administradora.md) |
 | CMO | Nenhuma copy de "contrato válido" ou "notarial". | Viola ADR-005 se usada. | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) |
 | CHRO | Sem impacto direto: contrato trabalhista não está na taxonomia. | Se SST entrar com dado de trabalhador, reabrir com DP e CHRO. | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) |
 | CCO | Contratos PRV de proveedores (M24) seguem este repositório. | Contrato SaaS com administradora é G-LEGAL-MSA, separado. | [M24](M24-proveedores.md); critico L28 |
-| CCS | Residente acessa só publicados; avisos via M6. | Aviso de publicação depende de M6 aprovado. | [debate-ccs](../../programa/debates/debate-ccs.md) |
-| CSO | Log de acesso, criptografia em repouso e URL assinada de vida curta. | Documento com PII de residente exige avaliação de residência de dados (Q-6). | [cluster-juridico-privacidade](../../programa/gates/cluster-juridico-privacidade.md) |
-| Legal | Validez de firma, retenção e MSA exigem advogado local. | Sem dictamen, nenhuma copy de validez (G-LEGAL-ESIGN). | [debate-legal](../../programa/debates/debate-legal.md) L5 e L147 |
-| Crítico | Bloqueia qualquer uso como prova legal sem dictamen. | C-1 a C-5 abaixo. | [debate-critic](../../programa/debates/debate-critic.md) |
+| CCS | Residente acessa só publicados; avisos via M6. | Aviso de publicação depende de M6 aprovado. | [debate-ccs](../../archive/2026-12/programa/debates/debate-ccs.md) |
+| CSO | Log de acesso, criptografia em repouso e URL assinada de vida curta. | Documento com PII de residente exige avaliação de residência de dados (Q-6). | [cluster-juridico-privacidade](../../archive/2026-12/programa/gates/cluster-juridico-privacidade.md) |
+| Legal | Validez de firma, retenção e MSA exigem advogado local. | Sem dictamen, nenhuma copy de validez (G-LEGAL-ESIGN). | [debate-legal](../../archive/2026-12/programa/debates/debate-legal.md) L5 e L147 |
+| Crítico | Bloqueia qualquer uso como prova legal sem dictamen. | C-1 a C-5 abaixo. | [debate-critic](../../archive/2026-12/programa/debates/debate-critic.md) |
 
 Objeções do Crítico:
 - C-1: vender firma como notarial ou com validez legal garantida. Proibido (ADR-005).
@@ -304,9 +314,9 @@ Decisões:
 | D-1 | Custódia de arquivos oficiais: GestiaPH guarda os arquivos firmados (produto M16/M36, "nuestra custodia") ou o conjunto mantém a titularidade no Drive (ADR-018). | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md); [ADR-018](../../architecture/adr/ADR-018-google-titularidad-cuenta-y-dominio.md) | `aceita` (decidida pelo coordenador, por delegação do dono, 2026-12-10): GestiaPH guarda os arquivos firmados, com cópia na titularidade do conjunto; texto jurídico de custódia sujeito à revisão do asesor |
 | D-2 | Mapeamento de estados: M36 (`borrador`, `en_firma`, `completado`, `rechazado`, `vencido`) para M16 (`draft`…`archived`); proposta `completado → approved`. | [M36](../../product/modulo-workflows-aprobacion-firma-electronica.md); produto M16 | pendente CEO |
 | D-3 | Referência de outbox: ADR-005 L39 cita ADR-002 (Wompi); outbox está em ADR-020 (`proposed`). | [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) L39; [ADR-002](../../architecture/adr/ADR-002-wompi-payment-flow.md); [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): a referência de outbox é o ADR-020; corrigir a citação no ADR-005 quando o ADR-020 for aceito: referência cruzada corrigida, sem mudar decisão |
-| D-4 | Estado de G-LEGAL-ASM: `abierto` (D-O3 §3; critico L29 `en progreso` vs L84 `abierto`). | [critico-consolidado](../../programa/critico-consolidado.md) | resolvido |
-| D-5 | Períodos de retenção por categoria (FIN 10 anos, LEG +5, SST 20, GOV mínimo legal). | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: FIN 10 anos, LEG vigência +10, SST 20, GOV permanente ([resolução](../../programa/resolucoes-juridicas-retencao-2026-12-10.md#m16-d-5-retenção-por-categoria)) |
-| D-6 | Soft-delete de 30 dias. | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: sem fonte legal; não vale para pedido de supressão do titular ([resolução](../../programa/resolucoes-juridicas-retencao-2026-12-10.md#m16-d-6-janela-de-soft-delete-de-30-dias)) |
+| D-4 | Estado de G-LEGAL-ASM: `abierto` (D-O3 §3; critico L29 `en progreso` vs L84 `abierto`). | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) | resolvido |
+| D-5 | Períodos de retenção por categoria (FIN 10 anos, LEG +5, SST 20, GOV mínimo legal). | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: FIN 10 anos, LEG vigência +10, SST 20, GOV permanente ([resolução](../../archive/2026-12/programa/resolucoes-juridicas-retencao-2026-12-10.md#m16-d-5-retenção-por-categoria)) |
+| D-6 | Soft-delete de 30 dias. | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: sem fonte legal; não vale para pedido de supressão do titular ([resolução](../../archive/2026-12/programa/resolucoes-juridicas-retencao-2026-12-10.md#m16-d-6-janela-de-soft-delete-de-30-dias)) |
 | D-7 | Pacote de país para validade de firma e de contrato (`jurisdiction_rule` + adaptador), com CO como única implementação. Referência a ADR-022 removida (ADR-022 não existe no repo); depende de D-J1. | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) | pendente CEO (D-J1) |
 | D-8 | Papel `legal_external` citado por M36 não existe em `roles.ts:6-19`. | [M36](M36-firma-aprobaciones.md); `apps/api/src/auth/roles.ts` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): criar o papel legal_external em roles.ts, exigido pelo M36: papel já citado por outra spec |
 | D-9 | Taxonomia de categorias (GOV, REG, LEG, FIN, PRV, INS, SST) e status de produto `draft`. | [modulo-documentos-contratos](../../product/modulo-documentos-contratos.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): adotar a taxonomia GOV, REG, LEG, FIN, PRV, INS, SST e o status draft: taxonomia de produto já proposta |

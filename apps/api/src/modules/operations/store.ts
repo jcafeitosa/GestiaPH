@@ -1,9 +1,11 @@
-import { and, eq, gt, gte, inArray, lt, lte, max, notInArray, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNull, lt, lte, max, notInArray, sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
 import {
   commonArea,
   coproperties,
   eventStore,
+  memberships,
+  user,
   obligation,
   parcel,
   pqrs,
@@ -13,15 +15,38 @@ import {
   units,
   visitorLog,
   workTask,
+  workTaskEvent,
 } from "../../db/schema.ts";
 import { isExclusionViolation } from "../../db/pg-errors.ts";
 import { appendEvents } from "../../events/event-store.ts";
-import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID } from "../../tenant/dev-store.ts";
-import { assertOwnerHelperAllowed, ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
+import {
+  DEV_COPROPERTY_A,
+  DEV_COPROPERTY_B,
+  DEV_MANAGEMENT_COMPANY_ID,
+  DEV_USER_ALPHA,
+  DEV_USER_IOTA,
+  DEV_USER_THETA,
+} from "../../tenant/dev-store.ts";
+import {
+  assertOwnerHelperAllowed,
+  ownerInsertCoproperties,
+  ownerInsertManagementCompanies,
+  ownerLinkActive,
+  ownerTx,
+} from "../../tenant/owner-write.ts";
+import { selectMembership } from "../../tenant/guard.ts";
 import { enterOwnerTenantScope, withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { unitIdsOfUserIn } from "../directorio/service.ts";
 import { canTransitionPqrs, type PqrsStatus } from "./pqrs-status.ts";
+import {
+  checkWorkTaskTransition,
+  pqrsTaskSource,
+  slaDueAt,
+  type WorkTaskPriority,
+  type WorkTaskScope,
+  type WorkTaskStatus,
+} from "./work-order-policy.ts";
 import {
   checkActiveLimit,
   checkAnticipation,
@@ -76,8 +101,8 @@ export type WorkTask = {
   id: string;
   copropertyId: string;
   title: string;
-  status: "todo" | "in_progress" | "in_review" | "done" | "blocked";
-  priority: "routine" | "high" | "emergency";
+  status: WorkTaskStatus;
+  priority: WorkTaskPriority;
   source_type: "manual" | "pqrs" | "mqtt" | "inspection" | "preventive_plan";
   source_id: string | null;
   due_at: string | null;
@@ -558,22 +583,51 @@ export function listWorkTasks(ctx: TenantContext): Promise<WorkTask[]> {
   );
 }
 
-export type WorkTaskPatch = { status: WorkTask["status"]; assigneeUserId?: string | null };
+export type WorkTaskPatch = { status: WorkTaskStatus; assigneeUserId?: string | null };
+
+export type WorkTaskUpdateResult =
+  | { ok: true; task: WorkTask }
+  | { ok: false; code: "not_found" | "invalid_transition" | "invalid_assignee" | "conflict" };
 
 /**
- * Updates a work task (CEO decision 2026-12-10). `ownOnly` (staff) limits the write to tasks assigned to
- * ctx.userId: a task that is not theirs matches no row and answers null, the same as a missing task.
- * Only admin_ph and director may change the assignee; the handler checks that before calling this.
+ * Changes a work task's status (RN-6) and, when given, its assignee, in one transaction. The row is read first, so the
+ * transition rule runs on the stored status. The update is guarded by that status and assignee (the app role has
+ * no row lock), so a concurrent change answers "conflict". `scope: "assigned"` (staff) limits both read and write to tasks assigned to
+ * ctx.userId: a task that is not theirs answers "not_found", the same as a missing task. The handler checks who may
+ * assign (workTaskScope) before calling this.
  */
-export function updateWorkTask(
+export function changeWorkTaskStatus(
   ctx: TenantContext,
   taskId: string,
   patch: WorkTaskPatch,
-  options: { ownOnly: boolean },
-): Promise<WorkTask | null> {
-  const set: Partial<typeof workTask.$inferInsert> = { status: patch.status };
-  if (patch.assigneeUserId !== undefined) set.assigneeUserId = patch.assigneeUserId;
-  return withTenantContext(ctx, async (tx) => {
+  scope: WorkTaskScope,
+): Promise<WorkTaskUpdateResult> {
+  const assigneeFilter = scope === "assigned" ? eq(workTask.assigneeUserId, ctx.userId) : undefined;
+  return withTenantContext(ctx, async (tx): Promise<WorkTaskUpdateResult> => {
+    const [current] = await tx
+      .select()
+      .from(workTask)
+      .where(and(eq(workTask.copropertyId, ctx.copropertyId), eq(workTask.id, taskId), assigneeFilter));
+    if (!current) return { ok: false, code: "not_found" };
+    const from = current.status as WorkTaskStatus;
+    if (!checkWorkTaskTransition(from, patch.status).ok) return { ok: false, code: "invalid_transition" };
+    // A same-status PATCH that does not change the assignee is not a transition: refuse it so that no spurious
+    // status_changed event is written and a racing duplicate request deterministically gets 409.
+    const assigneeChanged = patch.assigneeUserId !== undefined && patch.assigneeUserId !== current.assigneeUserId;
+    if (from === patch.status && !assigneeChanged) return { ok: false, code: "invalid_transition" };
+    // The assignee must be a member of this copropiedad (membership runs under RLS on tx).
+    if (typeof patch.assigneeUserId === "string") {
+      const [member] = await selectMembership(tx, patch.assigneeUserId, ctx.copropertyId);
+      if (!member) return { ok: false, code: "invalid_assignee" };
+    }
+
+    const set: Partial<typeof workTask.$inferInsert> = { status: patch.status };
+    if (patch.assigneeUserId !== undefined) set.assigneeUserId = patch.assigneeUserId;
+    // Guard on the assignee we read too, not only the status: two concurrent assignment-only PATCHes share the
+    // starting status, so a status-only guard lets both through and the second silently overwrites the first
+    // while both write a history event with the same from_assignee.
+    const currentAssigneeGuard =
+      current.assigneeUserId === null ? isNull(workTask.assigneeUserId) : eq(workTask.assigneeUserId, current.assigneeUserId);
     const [row] = await tx
       .update(workTask)
       .set(set)
@@ -581,11 +635,88 @@ export function updateWorkTask(
         and(
           eq(workTask.copropertyId, ctx.copropertyId),
           eq(workTask.id, taskId),
-          options.ownOnly ? eq(workTask.assigneeUserId, ctx.userId) : undefined,
+          eq(workTask.status, from),
+          currentAssigneeGuard,
+          assigneeFilter,
         ),
       )
       .returning();
-    return row ? toWorkTask(row) : null;
+    if (!row) return { ok: false, code: "conflict" };
+    await tx.insert(workTaskEvent).values({
+      copropertyId: ctx.copropertyId,
+      workTaskId: taskId,
+      eventType: "status_changed",
+      fromStatus: from,
+      toStatus: patch.status,
+      fromAssigneeUserId: current.assigneeUserId,
+      toAssigneeUserId: row.assigneeUserId,
+      actorUserId: ctx.userId,
+    });
+    return { ok: true, task: toWorkTask(row) };
+  });
+}
+
+export type PqrsTaskResult =
+  | { ok: true; task: WorkTask; created: boolean }
+  | { ok: false; code: "pqrs_not_found" | "not_maintenance" | "pqrs_closed" | "conflict" };
+
+/**
+ * D-3 / RN-10: creates the maintenance task of a PQRS routed to M11. An advisory lock serializes creation for a case,
+ * and lookup plus the unique index use `pqrs_id` so a case never yields two linked tasks. The task id is a UUID to
+ * avoid collisions with manual tasks. Title carries the radicado number only, never the subject (it may hold personal
+ * data, spec 5.1). Needs INSERT on work_task for gestiaph_app, which migration 0013 does not grant.
+ */
+export function createTaskFromPqrs(
+  ctx: TenantContext,
+  pqrsId: string,
+  options: { priority: WorkTaskPriority },
+): Promise<PqrsTaskResult> {
+  return withTenantContext(ctx, async (tx): Promise<PqrsTaskResult> => {
+    const [caseRow] = await tx
+      .select()
+      .from(pqrs)
+      .where(and(eq(pqrs.copropertyId, ctx.copropertyId), eq(pqrs.id, pqrsId)));
+    if (!caseRow) return { ok: false, code: "pqrs_not_found" };
+    const source = pqrsTaskSource(toPqrs(caseRow));
+    if (!source.ok) return { ok: false, code: "not_maintenance" };
+
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`work-task-pqrs:${ctx.copropertyId}:${pqrsId}`}, 0))`,
+    );
+    const [existing] = await tx
+      .select()
+      .from(workTask)
+      .where(and(eq(workTask.copropertyId, ctx.copropertyId), eq(workTask.pqrsId, pqrsId)));
+    if (existing) return { ok: true, task: toWorkTask(existing), created: false };
+    // A closed case is terminal (M5 RN-6): it cannot start new maintenance work. An existing task is still returned above.
+    if (caseRow.status === "closed") return { ok: false, code: "pqrs_closed" };
+
+    // D-6: an emergency task's response deadline runs from the moment the case was reported.
+    const [row] = await tx
+      .insert(workTask)
+      .values({
+        id: crypto.randomUUID(),
+        copropertyId: ctx.copropertyId,
+        title: `Atender PQRS radicado ${caseRow.radicadoNumber}`,
+        status: "todo",
+        priority: options.priority,
+        sourceType: source.source_type,
+        sourceId: source.source_id,
+        pqrsId,
+        dueAt: slaDueAt(options.priority, caseRow.createdAt),
+      })
+      .onConflictDoNothing()
+      .returning();
+    if (!row) return { ok: false, code: "conflict" };
+    await tx.insert(workTaskEvent).values({
+      copropertyId: ctx.copropertyId,
+      workTaskId: row.id,
+      eventType: "created",
+      toStatus: row.status,
+      toAssigneeUserId: null,
+      actorUserId: ctx.userId,
+    });
+    return { ok: true, task: toWorkTask(row), created: true };
   });
 }
 
@@ -784,6 +915,52 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now
   ];
   await tx.insert(workTask).values(tasks).onConflictDoNothing();
 
+  // Seeded history for the tasks that already left "todo": a created event and the forward path to the current status,
+  // so the history has demo data. work_task_event is append-only, so the seed writes it only when this coproperty has
+  // no history yet; a rerun adds nothing.
+  const existingEvents = await tx
+    .select({ seq: workTaskEvent.seq })
+    .from(workTaskEvent)
+    .where(eq(workTaskEvent.copropertyId, copropertyId))
+    .limit(1);
+  if (existingEvents.length === 0) {
+    const forwardPath: Record<string, string[]> = {
+      in_progress: ["in_progress"],
+      in_review: ["in_progress", "in_review"],
+      done: ["in_progress", "in_review", "done"],
+      blocked: ["blocked"],
+    };
+    const historyRows = tasks.flatMap((task, taskIndex) => {
+      const base = -(10 - taskIndex);
+      const rows: Array<typeof workTaskEvent.$inferInsert> = [
+        {
+          copropertyId,
+          workTaskId: task.id,
+          eventType: "created",
+          fromStatus: null,
+          toStatus: "todo",
+          actorUserId: DEV_USER_ALPHA,
+          occurredAt: fixtureSlot(base, 9, now),
+        },
+      ];
+      let from = "todo";
+      (forwardPath[task.status] ?? []).forEach((to, stepIndex) => {
+        rows.push({
+          copropertyId,
+          workTaskId: task.id,
+          eventType: "status_changed",
+          fromStatus: from,
+          toStatus: to,
+          actorUserId: DEV_USER_ALPHA,
+          occurredAt: fixtureSlot(base + stepIndex + 1, 9, now),
+        });
+        from = to;
+      });
+      return rows;
+    });
+    if (historyRows.length > 0) await tx.insert(workTaskEvent).values(historyRows);
+  }
+
   const incidents = INCIDENT_FIXTURES.map((row) => ({
     id: row.id,
     copropertyId,
@@ -867,12 +1044,18 @@ export async function resetOperationsFixtures(): Promise<void> {
   const counts = fixtureSequenceCounts();
   await db.transaction(async (tx) => {
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
-    for (const table of [reservation, commonArea, pqrs, workTask, securityIncident, obligation, sacTicket, visitorLog, parcel]) {
+    // work_task_event is append-only (migration 0105): its trigger refuses row DELETE for every role, so the history is
+    // truncated instead. TRUNCATE is not row-level and gestiaph_app does not hold it. Tasks go before the cases they reference.
+    // NOTE: this TRUNCATE clears work_task_event for EVERY coproperty, not only DEV_COPROPERTY_A. It is the single
+    // exception to append-only and is reachable only through assertOwnerHelperAllowed (tests and dev seed, never production).
+    await tx.execute(sql`truncate "work_task_event"`);
+    for (const table of [reservation, commonArea, workTask, pqrs, securityIncident, obligation, sacTicket, visitorLog, parcel]) {
       await tx.delete(table).where(eq(table.copropertyId, DEV_COPROPERTY_A));
     }
     // pqrs_id_seq is shared by every coproperty and restarts below, so PQRS rows that tests create in the second dev
     // coproperty are cleared too; otherwise a restarted id collides with them on (coproperty_id, id).
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_B);
+    await tx.delete(workTask).where(eq(workTask.copropertyId, DEV_COPROPERTY_B));
     await tx.delete(pqrs).where(eq(pqrs.copropertyId, DEV_COPROPERTY_B));
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
     // The fixtures keep ids 1..count, so the first free id is count + 1. `is_called` must be true:
@@ -883,4 +1066,39 @@ export async function resetOperationsFixtures(): Promise<void> {
     }
     await seedOperationsFixtures(tx, DEV_COPROPERTY_A);
   });
+}
+
+/**
+ * Dev and test fixture: makes the dev assignees active members of copropiedad A. The store refuses an assignee without
+ * membership (invalid_assignee), and a fresh test database has no membership rows. Owner helpers, so dev and test only.
+ */
+export async function ensureAssigneeMembersOfA(): Promise<void> {
+  const now = new Date();
+  // Root rows first: a fresh database has neither the management company nor coproperty A yet (idempotent inserts).
+  await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administración de desarrollo" });
+  await ownerInsertCoproperties({
+    id: DEV_COPROPERTY_A,
+    managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
+    displayName: "Conjunto de desarrollo A",
+    countryCode: "CO",
+  });
+  await ownerTx(DEV_COPROPERTY_A, (tx) =>
+    tx
+      .insert(user)
+      .values([
+        { id: DEV_USER_THETA, name: "Prueba M11 staff", email: `${DEV_USER_THETA}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
+        { id: DEV_USER_IOTA, name: "Prueba M11 contador", email: `${DEV_USER_IOTA}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
+      ])
+      .onConflictDoNothing(),
+  );
+  await ownerLinkActive(DEV_COPROPERTY_A, DEV_MANAGEMENT_COMPANY_ID);
+  await ownerTx(DEV_COPROPERTY_A, (tx) =>
+    tx
+      .insert(memberships)
+      .values([
+        { userId: DEV_USER_THETA, copropertyId: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, roles: ["staff"] },
+        { userId: DEV_USER_IOTA, copropertyId: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, roles: ["accountant"] },
+      ])
+      .onConflictDoNothing(),
+  );
 }

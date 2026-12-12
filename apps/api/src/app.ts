@@ -1,3 +1,4 @@
+import { listUnitKinds } from "./modules/catalog/unit-kinds.ts";
 import { Elysia } from "elysia";
 import { cors } from "@elysiajs/cors";
 import { authMacro } from "./auth/session.ts";
@@ -50,6 +51,7 @@ import {
 import { handleMonthClose } from "./modules/finance/handlers.ts";
 import {
   handleChangePqrsStatus,
+  handleCreateWorkTaskFromPqrs,
   handleCreatePqrs,
   handleGetPqrs,
   handleApproveReservation,
@@ -82,6 +84,15 @@ import {
   handleSubmitVendorBid,
 } from "./modules/procurement/handlers.ts";
 import {
+  handleUnblockVendor,
+  handleCreateContract,
+  handleCreateVendor,
+  handleGetVendor,
+  handleListContracts,
+  handleListVendors,
+  handlePatchVendor,
+} from "./modules/proveedores/handlers.ts";
+import {
   handleClosePoll,
   handleCreatePoll,
   handleGetPoll,
@@ -103,6 +114,7 @@ import {
 } from "./integrations/agents/handlers.ts";
 import {
   handleFinanceCoproperties,
+  handleListActiveSupportSessions,
   handleListPlatformCoproperties,
   handleStartSupportSession,
 } from "./modules/platform/handlers.ts";
@@ -171,6 +183,13 @@ import {
   handleUpdatePost,
 } from "./modules/intranet/posts-handlers.ts";
 import {
+  handleCreateEvent,
+  handleEventIcs,
+  handleListEvents,
+  handleRsvp,
+  handleUpdateEvent,
+} from "./modules/intranet/events-handlers.ts";
+import {
   handleCreateOncallContact,
   handleDeleteOncallContact,
   handleListOncallContacts,
@@ -184,6 +203,11 @@ import {
   handleListStaffTeams,
   handleUpdateStaffAssignment,
 } from "./modules/workforce/handlers.ts";
+import {
+  handleCreateTimeEntry,
+  handleListOwnTimeEntries,
+} from "./modules/attendance/handlers.ts";
+
 import {
   handleChangeWifiPassword,
   handleCreateWifiCredential,
@@ -253,7 +277,7 @@ const ROUTE_LIST = {
   },
   operations: {
     obligations: "GET /v1/obligations",
-    pqrs: "GET|POST /v1/pqrs, GET /v1/pqrs/:id, PATCH /v1/pqrs/:id/status",
+    pqrs: "GET|POST /v1/pqrs, GET /v1/pqrs/:id, PATCH /v1/pqrs/:id/status, POST /v1/pqrs/:id/work-task",
     sac: "GET /v1/sac/tickets",
     porteria: "GET /v1/porteria/visitors",
     parcels: "GET /v1/parcels/pending",
@@ -456,6 +480,9 @@ export function createApp() {
     .patch("/v1/pqrs/:id/status", async ({ request, params }) =>
       handleChangePqrsStatus(request, params.id),
     )
+    .post("/v1/pqrs/:id/work-task", async ({ request, params }) =>
+      runInRequestTx(() => handleCreateWorkTaskFromPqrs(request, params.id)),
+    )
     .get("/v1/communications/announcements", async ({ request }) => runInRequestTx(() => handleListAnnouncements(request)))
     .post("/v1/communications/announcements", async ({ request }) => runInRequestTx(() => handleCreateAnnouncement(request)))
     .get("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleListSpaceNodes(request)))
@@ -603,6 +630,8 @@ export function createApp() {
     .post("/v1/workforce/staff", async ({ request }) => runInRequestTx(() => handleCreateStaffMember(request)))
     .get("/v1/workforce/staff", async ({ request }) => runInRequestTx(() => handleListStaffMembers(request)))
     .get("/v1/workforce/staff/me", async ({ request }) => runInRequestTx(() => handleGetOwnStaff(request)))
+    .post("/v1/attendance/time-entries", async ({ request }) => runInRequestTx(() => handleCreateTimeEntry(request)))
+    .get("/v1/attendance/time-entries", async ({ request }) => runInRequestTx(() => handleListOwnTimeEntries(request)))
     .post("/v1/workforce/staff/:id/assignments", async ({ request, params }) =>
       runInRequestTx(() => handleCreateStaffAssignment(request, params.id)),
     )
@@ -614,6 +643,17 @@ export function createApp() {
     .post("/v1/intranet/posts", async ({ request }) => runInRequestTx(() => handleCreatePost(request)))
     .patch("/v1/intranet/posts/:id", async ({ request, params }) =>
       runInRequestTx(() => handleUpdatePost(request, params.id)),
+    )
+    .get("/v1/intranet/events", async ({ request }) => runInRequestTx(() => handleListEvents(request)))
+    .post("/v1/intranet/events", async ({ request }) => runInRequestTx(() => handleCreateEvent(request)))
+    .patch("/v1/intranet/events/:id", async ({ request, params }) =>
+      runInRequestTx(() => handleUpdateEvent(request, params.id)),
+    )
+    .put("/v1/intranet/events/:id/rsvp", async ({ request, params }) =>
+      runInRequestTx(() => handleRsvp(request, params.id)),
+    )
+    .get("/v1/intranet/events/:id/ics", async ({ request, params }) =>
+      runInRequestTx(() => handleEventIcs(request, params.id)),
     )
     .get("/v1/platform/coproperties", async ({ request }) =>
       handleListPlatformCoproperties(request),
@@ -653,6 +693,9 @@ export function createApp() {
     .post("/v1/platform/support-sessions", async ({ request }) =>
       handleStartSupportSession(request),
     )
+    .get("/v1/platform/support-sessions/active", async ({ request }) =>
+      handleListActiveSupportSessions(request),
+    )
     .post(PILOT_LEAD_PATH, async ({ request }) => withPilotLeadCors(request, await handlePilotLead(request)))
     // Token in the X-Vendor-Token header, never in the path (B3). No route takes the token in the path; the old shapes
     // are not routes (nginx answers them 404 as well).
@@ -666,8 +709,24 @@ export function createApp() {
     .post("/v1/vendor-bids/:id/opening/countersign", ({ request, params }) =>
       runInRequestTx(() => handleCountersignVendorBidOpening(request, params.id)))
     .get("/v1/vendor-bids", ({ request }) => runInRequestTx(() => handleListVendorBids(request)))
+    // M24 proveedores, slice 1 (vendors and contracts). The path coproperty_id must equal the X-Coproperty-Id header.
+    .post("/v1/coproperties/:coproperty_id/vendors", ({ request, params }) =>
+      runInRequestTx(() => handleCreateVendor(request, params.coproperty_id)))
+    .get("/v1/coproperties/:coproperty_id/vendors", ({ request, params }) =>
+      runInRequestTx(() => handleListVendors(request, params.coproperty_id)))
+    .get("/v1/coproperties/:coproperty_id/vendors/:vendor_id", ({ request, params }) =>
+      runInRequestTx(() => handleGetVendor(request, params.coproperty_id, params.vendor_id)))
+    .patch("/v1/coproperties/:coproperty_id/vendors/:vendor_id", ({ request, params }) =>
+      runInRequestTx(() => handlePatchVendor(request, params.coproperty_id, params.vendor_id)))
+    .post("/v1/coproperties/:coproperty_id/vendors/:vendor_id/unblock", ({ request, params }) =>
+      runInRequestTx(() => handleUnblockVendor(request, params.coproperty_id, params.vendor_id)))
+    .post("/v1/coproperties/:coproperty_id/vendors/:vendor_id/contracts", ({ request, params }) =>
+      runInRequestTx(() => handleCreateContract(request, params.coproperty_id, params.vendor_id)))
+    .get("/v1/coproperties/:coproperty_id/vendors/:vendor_id/contracts", ({ request, params }) =>
+      runInRequestTx(() => handleListContracts(request, params.coproperty_id, params.vendor_id)))
     .all("/api/auth/*", ({ request }) => authHandler(request))
     .get("/v1/me", ({ user }) => ({ id: user.id, email: user.email, name: user.name }), { auth: true })
+    .get("/v1/unit-kinds", () => listUnitKinds(), { auth: true })
     .get("/v1/payments/wompi/merchant-config", async () =>
       handleWompiMerchantConfig(wompiConfig),
     )

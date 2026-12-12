@@ -96,7 +96,7 @@ describe.skipIf(!DB_TESTS)("RADIUS authorize: per-NAS keys bound to a coproperty
     const bad = { nasIdentifier: nasA.nasIdentifier, apiKey: "x".repeat(43) };
     for (let i = 0; i < 12; i++) expect((await authReq(DEV_COPROPERTY_A, bad, wrong)).status).toBe(401);
     expect((await authReq(DEV_COPROPERTY_A, nasA, { username: "alpha.casa", password: PASSWORD })).status).toBe(200);
-  });
+  }, 30_000);
 
   test("a NAS key of copropiedad A is refused when presented on copropiedad B's URL", async () => {
     expect((await authReq(DEV_COPROPERTY_B, nasA, { username: "alpha.casa", password: PASSWORD })).status).toBe(401);

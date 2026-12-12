@@ -1,4 +1,14 @@
+---
+modulo: M9
+estado: parcial
+completude: 40
+dono: SD
+prioridade: P0
+---
+
 # M9 Pagos en línea: spec técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 40% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Wompi merchant/checkout/webhook + `payment_intents`; sem criar intent por API, settlement ou credencial por copropiedad. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Estado de preparación: `bloqueado` (decisiones `D-1` a `D-14` pendientes de CEO o asesor legal; `D-15` aceita; ver sección 11).
 Estado de evidencia: `parcial`. Existen rutas reales de configuración de merchant Wompi, firma de checkout y verificación de checksum de webhook. No existe persistencia de `payment_intents`, `payment_settlements` ni asignación a cartera. El webhook responde 200 sin persistir.
@@ -15,7 +25,7 @@ Fuentes:
 - [../../architecture/adr/ADR-002-wompi-payment-flow.md](../../architecture/adr/ADR-002-wompi-payment-flow.md)
 - [../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md)
 - [../../integrations/checklist-onboarding-wompi-coproperty.md](../../integrations/checklist-onboarding-wompi-coproperty.md)
-- [../../programa/catalogo-modulos.md](../../programa/catalogo-modulos.md) (M9, épica E3; duplicado en L43 "App nativa" y L46 "PWA"; ID M21 colisiona, ver sección 11)
+- [../../programa/catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) (M9, épica E3; duplicado en L43 "App nativa" y L46 "PWA"; ID M21 colisiona, ver sección 11)
 - Referencia externa: [Wompi, Eventos](https://docs.wompi.co/docs/colombia/eventos/) (cuerpo del evento, reintentos, checksum).
 
 ## 1. Escopo
@@ -30,6 +40,14 @@ Entra (planeado):
 - Pago parcial de cargos, con monto menor o igual al saldo (D-11).
 
 No entra (módulo dueño o §14): factura electrónica (M13); conciliación bancaria (M35); acuerdos de pago y cartera (M8); comisiones y marketplace (M27–M30).
+
+> **Fronteira D20 (Julio, 2026-12-12):** solo los pagos del condominio ocurren
+> en la app. Un servicio de tercero (trabajador por unidad M72, profesional o
+> proveedor clase residente M27) **nunca** se paga por la app ni por este
+> módulo: la app solo guarda los datos de pago del tercero
+> (Nequi/Daviplata/Bre-B/cuenta/QR), el residente paga por fuera, registra el
+> comprobante y el tercero confirma. Ningún `payment_intent` de M9 puede tener
+> como beneficiario a un tercero por servicio al residente.
 
 Público: residente (App nativa o PWA, D-6), admin PH, contador, administradora (vista consolidada de solo lectura, planeado).
 
@@ -49,7 +67,7 @@ Jurisdicción: `CO` (implementación actual). Brasil (`BR`) fuera del sistema (D
 | ADR-001 | `accepted` | RLS por tenant en tablas nuevas | `docs/architecture/adr/ADR-001-multi-tenant-rls.md` |
 | Judge D1 | aceptada por Judge, pendiente CEO | Titular NIT de la copropiedad | `docs/programa/judge-avaliacao-decisoes.md:38-62` |
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Matriz planeada. `✔` = permitido, `✖` = no permitido, `✔ propia unidad` = solo unidades del propio residente. Columna "Hoy" = estado real en el repo.
 
@@ -64,6 +82,19 @@ Matriz planeada. `✔` = permitido, `✖` = no permitido, `✔ propia unidad` = 
 | Configurar credenciales por copropiedad | ✖ | ✔ (solo cuenta NIT del conjunto) | ✖ | ✖ | ✖ | No existe (`coproperty_wompi_credentials` planeado) |
 
 Roles existentes: `TESORERO_CONSEJO` (`apps/api/src/auth/roles.ts:13`), `ACCOUNTANT` = `accountant` (`apps/api/src/auth/roles.ts:10`). Sin mapeo verificado a la matriz anterior: `[PENDENTE-ASESOR]` si el rol de tesorero del consejo puede iniciar reversos.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietario | pagar a cota sem ir ao banco | intent só da própria unidad, estado do próprio intent | monto vem do cargo M8 (RN-1), não do cliente | próprio intent | iniciar pagamento do condomínio | cota do condomínio no app (D20) | SAC sobre cargo não baixado |
+| Admin_ph | receber na conta do conjunto | configurar credencial só na conta NIT do conjunto | nunca conta pessoal/administradora para cota | intents do conjunto | credencial Wompi do conjunto | — | — |
+| Contador | settlement conciliável | reverso com motivo e auditoria (RN-10) | `[PENDENTE-ASESOR]` no reverso | intents e settlement | reverso | — | apontar webhook divergente |
+| Administradora | consolidado de arrecadação | consolidado sem detalhe PII | não reter cota (D20: cota nunca ao L0/administradora) | consolidado | — | assinatura própria (M60) | via SAC/contrato |
+| Wompi (pasarela) | processar tarjeta/PSE | webhook com checksum | settlement íntegro, idempotência | transação | aprovar/recusar no meio de pago | repassa ao conjunto | — |
+| Banco do residente | debitar autorizado | — | — | débito autorizado | — | — | chargeback pelo residente |
+| Trabalhador/fornecedor terceiro | receber pelo serviço | campo de dados de pago (Nequi/Daviplata/Bre-B/conta/QR) | confirmar recebimento fora do app | comprovante registrado | confirma | — nunca pelo app (D20) | via SAC |
+| Plataforma (GestiaPH) | webhook idempotente, 200 após commit | — | checksum e persistência antes de responder (RN-4/RN-5) | métricas de intent | — | custo da operação | — |
 
 ## 4. Historias y reglas de negocio
 

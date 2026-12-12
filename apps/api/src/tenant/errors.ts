@@ -91,6 +91,11 @@ export const tenantErrors = {
     message: "El contacto de plantón no existe en esta copropiedad.",
     status: 404,
   },
+  humanOnlyAction: {
+    code: "human_only_action",
+    message: "Solo una persona puede registrar su asistencia.",
+    status: 403,
+  },
   staffMemberNotFound: {
     code: "staff_member_not_found",
     message: "El colaborador no existe en esta copropiedad.",
@@ -185,6 +190,16 @@ export const tenantErrors = {
     code: "intranet_post_not_found",
     message: "La publicación no existe en esta copropiedad.",
     status: 404,
+  },
+  intranetEventNotFound: {
+    code: "intranet_event_not_found",
+    message: "El evento no existe en esta copropiedad.",
+    status: 404,
+  },
+  intranetEventLocked: {
+    code: "intranet_event_locked",
+    message: "El evento ya empezó, terminó o fue cancelado y no admite cambios.",
+    status: 409,
   },
   intranetPostTransitionInvalid: {
     code: "intranet_post_transition_invalid",

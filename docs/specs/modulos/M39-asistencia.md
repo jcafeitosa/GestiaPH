@@ -1,14 +1,24 @@
+---
+modulo: M39
+estado: parcial
+completude: 20
+dono: SEG
+prioridade: P1
+---
+
 # M39 Asistencia laboral (marcación de ponto): especificação técnica
+
+> **Estado re-auditado (2026-12-12, achado A-04):** `parcial` · 20% · P1 · dono SEG — [índice único de módulos](../../modulos/README.md). Evidência: migration 0106 (`time_entry` + RLS regra C), rotas `POST/GET /v1/attendance/time-entries`, regras puras + testes (`apps/api/src/modules/attendance/`), seed demo (`seed/modules/attendance.ts`). Sem UI de marcação, motor de tempo/recargos, export de novedades nem conectores — capacidades 2–9 seguem planejadas/gated (§2). Onde o status/§9 abaixo divergir desta linha, vale esta re-auditoria.
 
 > Revisão DoR 2026-12-11: correções de evidência e gates aplicadas; estado de preparação segue bloqueado até parecer do qa-spec.
 
-Status de evidência: `spec-only`. Sem rotas, tabelas ou motor de tempo laboral na branch principal. Há implementação em andamento em PRs abertos (ver §9).
+Status de evidência: `parcial` (re-auditoria A-04). Tabela+rotas+seed na main (0106); sem motor de tempo laboral nem UI. PR #510 (UI, draft) segue aberto (ver §9).
 Status de preparação: `bloqueado` (G-RH-TIME-ENGINE, G-RH-LABORAL, G-RH-PAYROLL-EXPORT, G-DPA-GEO, G-DPA-BIO-STAFF, G-HW-OEM e G-AGENT-OPS abertos; G-TENANT `cumplido` somente na etapa 1/E0.2 por ADR-036 (2026-12-11), não é GO de produção; B' segue como gate de go-live; estados segundo o registro canônico, ver §2).
 Jurisdição aplicável: `CO` (CST e Ley 2101/2021). Ver "## Jurisdição (multi-país)".
 
-Evidência verificada:
-- Sem rotas de asistencia em `apps/api/src/app.ts`.
-- `apps/api/src/db/schema.ts` tem 70 ocorrências de `pgTable(` e nenhuma tabela de asistencia.
+Evidência verificada (re-auditoria A-04, 2026-12-12):
+- Rotas `POST/GET /v1/attendance/time-entries` em `apps/api/src/app.ts`; handlers/service/rules/testes em `apps/api/src/modules/attendance/`.
+- Tabela `time_entry` (migration 0106) com policy `TO gestiaph_app` em `apps/api/src/db/schema.ts`; seed demo em `apps/api/src/db/seed/modules/attendance.ts`.
 - Wireframes com rotas planejadas (`app://campo/marcacion`, `/admin/asistencia/*`, `/director/asistencia`): `docs/programa/wireframes-texto-m39-asistencia.md`. Sem rota no `apps/web/src/App.tsx`.
 
 ## 1. Escopo
@@ -183,10 +193,10 @@ Lacuna: modo de entrega (outbox ou MQTT) não declarado para nenhum dos quatro t
 ## 9. Estado real no repo (evidência)
 
 - Existe: `docs/product/modulo-control-asistencia-ponto-colombia.md`; `docs/product/disclaimers-m39-asistencia-laboral-ui.md`; `docs/engineering/integracion-reloj-biometrico-asistencia.md`; `docs/product/anexo-biometria-colaborador-habeas.md`; `docs/programa/debates/debate-chro-m39-asistencia.md`; ADR-007 (`accepted`, frontmatter e corpo; pack `co-labor-2026-01`).
-- Não existe na branch principal: rotas `/v1/attendance/*` (`apps/api/src/app.ts` sem asistencia); tabelas de asistencia (`apps/api/src/db/schema.ts`, sem `TimeEntry`); motor de cálculo; conector MQTT de asistencia (`infra/mqtt/mosquitto.conf:2` existe, sem tópico de asistencia).
-- Em andamento, não mergeado: PR #514 (draft, branch `claude/m39-time-entries`, "feat(attendance): M39 time entries table and endpoints") e PR #510 (draft, branch `claude/m39-marcacion-ui`, "feat(web): M39 asistencia console in es-CO"). Mapeamento PR para M39-n não confirmado.
+- Existe na main (0106): rotas `/v1/attendance/time-entries`, tabela `time_entry` com RLS regra C, regras puras + 2 arquivos de teste, seed demo. Não existe: UI de marcação, motor de cálculo/recargos, export de novedades, conector MQTT de asistencia (`infra/mqtt/mosquitto.conf:2` existe, sem tópico de asistencia).
+- Em andamento, não mergeado: PR #510 (draft, branch `claude/m39-marcacion-ui`, "feat(web): M39 asistencia console in es-CO"). O recorte de tabela+endpoints do #514 mergeou como 0106.
 - Pareceres: não há parecer critic nem qa-spec de M39 em `docs/revisao/` (lacuna do item 9 do DoR).
-- Fixture: nenhuma.
+- Fixture/seed: `apps/api/src/db/seed/modules/attendance.ts` (registrado em `seed/index.ts`).
 
 ## 10. Testes
 

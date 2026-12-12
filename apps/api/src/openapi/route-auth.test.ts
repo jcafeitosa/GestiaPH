@@ -98,6 +98,11 @@ const KNOWN_GAPS: Record<RouteKey, { checks: GapCheck[]; reason: string }> = {
   "GET /v1/intranet/posts/manage": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "POST /v1/intranet/posts": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "PATCH /v1/intranet/posts/:id": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "GET /v1/intranet/events": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "POST /v1/intranet/events": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "PATCH /v1/intranet/events/:id": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "PUT /v1/intranet/events/:id/rsvp": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
+  "GET /v1/intranet/events/:id/ics": { checks: ["401", "403_role"], reason: DB_BEFORE_AUTH },
   "GET /v1/agents/mcp": { checks: ["401"], reason: DB_BEFORE_AUTH },
 };
 

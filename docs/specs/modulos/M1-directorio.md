@@ -1,4 +1,14 @@
+---
+modulo: M1
+estado: parcial
+completude: 70
+dono: SD
+prioridade: P0
+---
+
 # M1 Directorio y onboarding: especificación técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 70% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Unidades/personas/coeficientes/import reais; falta vínculo persona-unidad por API, export e leitura do próprio copropietario. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 > Resoluções jurídicas **provisórias** (não é parecer): `docs/programa/resolucoes-juridicas-provisorias-2026-12-10.md` (PA-xx por tema). Revisão do asesor pendente.
 
@@ -32,7 +42,7 @@ Público: administradora (`management_company`, admin_ph), directorio lido por c
 
 Liberação: G-TENANT está fechado e o teste cross-tenant de unidad existe (T-1, `apps/api/src/tenant/m1-directorio-rls.test.ts`). O desenvolvimento segue com as regras provisórias D-M1-1 a D-M1-4 (2026-12-11); a confirmação do asesor legal pode reverter parâmetros sem mudar o modelo. O mapa de E0 marca "GO condicionado" por G-TENANT e G-STAGING (`critico-consolidado.md:148,303-304`).
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Legenda: ✔ permitido; ✖ negado (403 `forbiddenRole`, padrão de `apps/api/src/modules/operations/handlers.ts:58-59`); `pendente` = depende de decisão ou de M2.
 
@@ -46,6 +56,19 @@ Legenda: ✔ permitido; ✖ negado (403 `forbiddenRole`, padrão de `apps/api/sr
 | Exportar directorio | ✔ com auditoria (D-6) | ✖ | ✖ | ✖ | ✖ | ✖ |
 
 Staff lê só unidades (`unitsReadContext`, `handlers.ts:104`); persona e coeficiente recusam staff. Q-5 está resolvido (DC-2). Divergência registrada: a matriz anterior dava leitura de coeficientes a `accountant`, mas o código só admite admin_ph, director e consejo; a matriz segue o código até o CPO confirmar (M1-9). Papéis existentes em `apps/api/src/auth/roles.ts:6-20` (`director`, `admin_ph`, `accountant`, `presidente_consejo`, `consejero`, `residente`, `copropietario`). Membro de teste `residente` em `apps/api/src/tenant/dev-store.ts:46-50` (fixture).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Administradora (director/admin_ph) | directorio íntegro do conjunto | criar/editar unidades, importar, exportar com auditoria (D-6) | coeficiente com versão nova, nunca edição silenciosa | unidades, personas, coeficientes | cadastro e publicação de coeficiente | assinatura GestiaPH (M60) | via SAC/contrato |
+| Copropietario | coeficiente correto da própria unidade | ver própria unidad e coeficiente (M1-9) | manter dados atualizados | própria unidad | — | cota por coeficiente (M8, Ley 675) | PQRS/SAC (D21) sobre coeficiente |
+| Residente (não proprietário) | vínculo reconhecido | ver própria unidad | dados verdadeiros | própria unidad | — | cota se o contrato o obriga (fora do M1) | PQRS/SAC |
+| Consejo | fiscalização do directorio | leitura de unidades/coeficientes | não editar cadastro | unidades, coeficientes, nome de persona | — | — | apontar divergência ao admin_ph |
+| Accountant | base para cartera/contabilidade | — (código atual nega; divergência M1-9) | não alterar coeficiente | — hoje | — | — | via administradora |
+| Staff/portería | identificar unidade | leitura só de unidades | não ver persona/coeficiente | unidades | — | — | — |
+| Plataforma (GestiaPH) | tenant isolado por RLS | — | isolamento cross-tenant testado (T-1) | métricas sem PII | — | custo da operação | — |
+| SIC / autoridade de dados (CO) | proteção de dados pessoais | fiscalizar tratamento | — | sob requerimento legal | sanção `[PENDENTE-ASESOR]` | — | recebe reclamação do titular |
 
 ## 4. Histórias e regras de negócio
 
@@ -206,8 +229,8 @@ Conflitos de fonte e decisões (D-<n>). As linhas D-M1-n nasceram da rodada de 2
 | D-n | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
 | D-1 | G-TENANT: `en progreso` na linha de estado e `abierto` na tabela de 2026-12-08. Estado canônico para liberar M1-1 e M1-5. | `critico-consolidado.md:21`; `:327` | `aceita` (CEO, 2026-12-10): `en progreso`; superada em 2026-12-11: `cumplido` por ADR-036 (`docs/programa/gates/decisoes-autonomas.md:19`) |
-| D-2 | Gate de coeficiente: o texto anterior usava G-LEGAL-OPS, que não cobre coeficientes nem quórum. | `cluster-juridico-privacidade.md:26` | `pendente asesor` · **Delegada 2026-12-10:** coeficiente ligado ao G-LEGAL-ASM, não ao G-LEGAL-OPS (atribuição de gate, não conclusão jurídica) ([detalhe](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) |
-| D-3 | Tolerância de soma de coeficientes e tratamento de unidad com coeficiente zero. Sem fonte. | Sem fonte (Q-2) | `pendente asesor` · **Delegada 2026-12-10:** tolerância parametrizável por copropriedade com padrão 0 (exato); coeficiente zero rejeitado até orientação; segue `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` ([detalhe](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) |
+| D-2 | Gate de coeficiente: o texto anterior usava G-LEGAL-OPS, que não cobre coeficientes nem quórum. | `cluster-juridico-privacidade.md:26` | `pendente asesor` · **Delegada 2026-12-10:** coeficiente ligado ao G-LEGAL-ASM, não ao G-LEGAL-OPS (atribuição de gate, não conclusão jurídica) ([detalhe](../../archive/2026-12/programa/decisoes-delegadas-onda1-2026-12-10.md)) |
+| D-3 | Tolerância de soma de coeficientes e tratamento de unidad com coeficiente zero. Sem fonte. | Sem fonte (Q-2) | `pendente asesor` · **Delegada 2026-12-10:** tolerância parametrizável por copropriedade com padrão 0 (exato); coeficiente zero rejeitado até orientação; segue `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]` ([detalhe](../../archive/2026-12/programa/decisoes-delegadas-onda1-2026-12-10.md)) |
 | D-4 | Versionamento de coeficiente com vigencia entra em E0 ou depois. | `debate-cfo.md:34`; `catalogo-modulos.md:27` | `aceita` (CEO, 2026-12-10): vigência por data entra agora (E0) |
 | D-5 | Homônimo "Directorio": M1 e M28. Nome de produto. | `catalogo-modulos.md:27`, `:65` | `aceita` (delegada pelo dono ao coordenador, 2026-12-10, bloco 1): nome novo do M1 = "Unidades y personas" |
 | D-6 | Export de directorio por Company Admin: quem pode e com que auditoria. | `debate-ccs.md:135` | `aceita` (CEO, 2026-12-10): administrador e consejo exportam, com registro em log de auditoria |
@@ -225,7 +248,7 @@ Conflitos de fonte e decisões (D-<n>). As linhas D-M1-n nasceram da rodada de 2
 | Q-2 | Regra jurídica de coeficiente: tolerância de soma, unidade de coeficiente zero, efeito de coeficiente no voto e no quórum virtual. Decidido provisório em D-M1-1 e D-M1-2 (2026-12-11); efeito no voto e no quórum virtual segue com M10 D-2. Confirmar con asesor legal. | Asesor CO + Legal | Não bloqueia M1-3; ajuste de parâmetro se o asesor divergir |
 | Q-3 | Prazo de retención de dados pessoais de copropietarios e residentes. Decidido provisório em D-M1-3 (2026-12-11): sem expurgo automático. Confirmar con asesor legal. | Asesor CO + DP | Não bloqueia `person` em produção |
 | Q-4 | Convenção de nomes de eventos de directorio e prefixo de cache (`{coproperty_id}:`) | CTO | M1-1, eventos |
-| Q-5 | Escopo de `director` (leitura ou escrita) e de consejo (leitura) no directorio | CPO + M2 | Matriz de permissões; resolvido (CPO): [DC-2](../../programa/decisoes-cpo-2026-12-09.md); engenharia aplica |
+| Q-5 | Escopo de `director` (leitura ou escrita) e de consejo (leitura) no directorio | CPO + M2 | Matriz de permissões; resolvido (CPO): [DC-2](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md); engenharia aplica |
 | Q-6 | Migração de `reservations.unit_id` para FK | SD | M1-2 |
 | Q-7 | Tempo alvo de import de 1.000 unidades | CTO | M1-4 (NFR) |
 | Q-8 | Export de directorio por Company Admin: quem pode e com que auditoria (D-6) | CEO + Legal | Rota de export (não planejada) |

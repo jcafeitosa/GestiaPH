@@ -1,4 +1,14 @@
+---
+modulo: M8
+estado: dominio
+completude: 18
+dono: SD
+prioridade: P0
+---
+
 # M8 Cartera: especificação técnica
+
+> **Estado auditado (2026-12-12):** `dominio` · 18% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Domínio puro testado (aging, alocação, mora, dunning); zero tabela/rota/tela/seed próprios. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. Não existe módulo de cartera no código.
 Status de preparação: `bloqueado` (decisões pendentes: D-1 (CEO + contador) e D-2 (CEO + asesor); gates abaixo).
@@ -26,7 +36,7 @@ Fonte de escopo: `docs/product/modulo-pagos-residente.md:11-14,78-82` (conceptos
 
 Liberação: nenhuma linha de código de cartera de produção antes de G-TENANT e G-PAY. Desenvolvimento em ambiente de teste com dados sintéticos pode começar após D-1 e D-2 fechadas.
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 | Ação | Residente | Admin PH | Contador | Consejo (`tesorero_consejo`) | Administradora (empresa) |
 | --- | --- | --- | --- | --- | --- |
@@ -39,6 +49,19 @@ Liberação: nenhuma linha de código de cartera de produção antes de G-TENANT
 | Aceptar acuerdo (P2) | ✔ (propia unidad) | ✖ | ✖ | ✖ | ✖ |
 
 Fonte: `docs/product/modulo-pagos-residente.md:88` (reverso solo contador), `:95-97` (admin, administradora). Papel `tesorero_consejo` existe em `apps/api/src/auth/roles.ts:13`. RBAC de cartera não está implementado; o único controle real é `requireTenantContext` (`apps/api/src/modules/finance/handlers.ts`).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietario | estado de conta claro | ver própria unidad, aceitar acordo de pago | pagar cota por coeficiente (Ley 675) | próprio estado de conta | aceitar acordo | cota fixa/variable do condomínio (D20) | PQRS/SAC sobre cargo/mora |
+| Admin_ph | cartera cobrável | criar/editar cargo, aplicar pago, acordo | cargo só aprovado; cobrança com política e Ley 2300 (RN-5) | cartera do conjunto | cargos e acordos | — | — |
+| Contador | aplicação correta | aplicar pago, reverso com motivo | reverso só contador, auditado | cartera do conjunto | reverso | — | apontar cargo indevido |
+| Consejo (tesorero) | fiscalização da mora | leitura da cartera | não criar cargo nem aplicar pago | cartera e aging | — | — | apontar divergência |
+| Administradora | consolidado da carteira | consolidado por copropiedad | não expor unidade a outro conjunto | consolidado | política de cobrança com consejo | assinatura (M60) | via SAC/contrato |
+| Asamblea | extraordinária legítima | aprovar cota extraordinária | acta registrada (M10) | orçamento aprovado | cota extraordinária | — | — |
+| Abogado de cobrança (M22) | recuperação judicial | expediente do caso asignado | devido processo; honorários fora do app (D20) | caso asignado | estratégia jurídica | — | — |
+| Plataforma (GestiaPH) | ledger íntegro, sem scoring externo | — | aging sem reporte a centrales (§14) | métricas sem PII | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 

@@ -1,10 +1,20 @@
+---
+modulo: M27
+estado: parcial
+completude: 25
+dono: INT
+prioridade: P2
+---
+
 # M27 Vitrine de profesionales: spec técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 25% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Contratos Zod + cliente web; **sem backend** (rotas inexistentes). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. Nenhuma rota, tabela, contrato ou tela de vitrine existe no repo (seção 9).
 Status de preparação: `bloqueado` (decisões D-2 a D-8, D-10 a D-13, D-15 a D-18 pendentes com CEO; D-14 e o contrato de reseñas e de pedido de contato (seções 6, 6.1 e 7.1) decididos em 2026-12-10 [DECIDIDO-CEO 2026-12-10, revogável]; D-1 e D-9 resolvidas por D-O3, ver seção 11; G-MARKETPLACE aberto; pareceres [PENDENTE-ASESOR] em Q-1 a Q-4 e Q-9; itens legais provisórios marcados [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] na seção 11).
 Jurisdição: `CO` (pacote de país inicial). Núcleo neutro: nenhuma constante de país no código; categorias, tipos de documento, dias hábeis, moeda e regras de consentimento entram como dado (`country_pack`, `jurisdiction_rule`, `profile_categories`).
 
-Fontes: [modulo-vitrine-profissionais](../../product/modulo-vitrine-profissionais.md) (produto, seções Activación, Privacidad, Pricing, Quem vê o quê, Regras), [modulo-ecossistema-marketplace](../../product/modulo-ecossistema-marketplace.md), [modulo-catalogo-parceiros-app](../../product/modulo-catalogo-parceiros-app.md), [wireframes M27–M30](../../programa/wireframes-texto-m27-m30-marketplace.md), [catalogo-modulos](../../programa/catalogo-modulos.md) (M27 linha 64; seção "Marketplace y dashboards (M27–M30)" linha 274), [critico-consolidado](../../programa/critico-consolidado.md), [gtm-es-co](../../programa/gtm-es-co.md) (Capas B/C), debates [CCO](../../programa/debates/debate-cco.md) (rodada 2, rodada 5, anexo G-MARKETPLACE) e [CCO detalle](../../programa/debates/debate-cco-detalle-es-co.md), [debate-legal](../../programa/debates/debate-legal.md) (rodada 5), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md).
+Fontes: [modulo-vitrine-profissionais](../../product/modulo-vitrine-profissionais.md) (produto, seções Activación, Privacidad, Pricing, Quem vê o quê, Regras), [modulo-ecossistema-marketplace](../../product/modulo-ecossistema-marketplace.md), [modulo-catalogo-parceiros-app](../../product/modulo-catalogo-parceiros-app.md), [wireframes M27–M30](../../archive/2026-12/programa/wireframes-texto-m27-m30-marketplace.md), [catalogo-modulos](../../archive/2026-12/programa/catalogo-modulos.md) (M27 linha 64; seção "Marketplace y dashboards (M27–M30)" linha 274), [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md), [gtm-es-co](../../archive/2026-12/programa/gtm-es-co.md) (Capas B/C), debates [CCO](../../archive/2026-12/programa/debates/debate-cco.md) (rodada 2, rodada 5, anexo G-MARKETPLACE) e [CCO detalle](../../archive/2026-12/programa/debates/debate-cco-detalle-es-co.md), [debate-legal](../../archive/2026-12/programa/debates/debate-legal.md) (rodada 5), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md).
 
 ## 1. Escopo
 
@@ -27,6 +37,11 @@ Exclusões do sistema (detalhe e D-n na seção 14):
 - Avaliação pública aberta de profissionais e importação de estrelas de terceiros (CCO, rodada 2: "sin estrellas importadas de Google sin permiso").
 - Integrações externas de reputação.
 - Pagamento do destaque: entra só como adaptador de pagamento por país (seção 8).
+- **Fronteira D20 (Julio, 2026-12-12):** pagamento de serviço de terceiro nunca
+  passa pelo app; destaque/assinatura pagos à plataforma são receita SaaS da
+  plataforma, não pagamento ao terceiro. A monetização do marketplace classe
+  residente reconcilia com D20: sem retenção, sem pagamento protegido e sem
+  comissão sobre valor pago ao terceiro — lead fee/assinatura declarados.
 
 Público: prestadores e colaboradores (escrita de perfil), admin PH e consejo (ativação e moderação), residentes (leitura e solicitação de contato), outro conjunto (descoberta sem dados operativos internos).
 
@@ -40,13 +55,13 @@ Conflito de ID (resolvido por D-O3(4)): `catalogo-modulos.md` l.64 (tabela maest
 
 | Gate / decisão | Estado (fonte) | Bloqueia | Fonte |
 | --- | --- | --- | --- |
-| G-MARKETPLACE | `abierto` (critico-consolidado l.67, l.93, l.120) | GA comercial de M27; listado público; ativação em produção | [critico-consolidado](../../programa/critico-consolidado.md); [debate-cco](../../programa/debates/debate-cco.md) anexo. Escopo GA em conflito: l.67/l.120 "GA M27–M28" × l.93 "GA comercial M27 + M30" (M28 D-9) |
+| G-MARKETPLACE | `abierto` (critico-consolidado l.67, l.93, l.120) | GA comercial de M27; listado público; ativação em produção | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md); [debate-cco](../../archive/2026-12/programa/debates/debate-cco.md) anexo. Escopo GA em conflito: l.67/l.120 "GA M27–M28" × l.93 "GA comercial M27 + M30" (M28 D-9) |
 | G-TENANT | `abierto` (critico-consolidado l.327; `en progreso` em l.25, l.80, l.109 sem dossiê datado que o sustente, D-O3(2)); conflito interno registrado em M24 (C-6) | toda tabela com `coproperty_id`; RLS fail-closed; projeção de descoberta cross-tenant | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
-| G-LEGAL-MKT | `abierto` (critico-consolidado l.82, l.110; `en progreso` em l.27 e l.129 sem dossiê datado, D-O3(2)) | copy es-CO do perfil, termos e texto de Habeas Data exibidos ao público | [debate-legal](../../programa/debates/debate-legal.md) rodada 5 |
-| G-LEGAL-MSA | `abierto` (l.28, l.83, l.130); co-requisito de G-MARKETPLACE (l.93) | ativação em conjunto pagante | [critico-consolidado](../../programa/critico-consolidado.md) |
+| G-LEGAL-MKT | `abierto` (critico-consolidado l.82, l.110; `en progreso` em l.27 e l.129 sem dossiê datado, D-O3(2)) | copy es-CO do perfil, termos e texto de Habeas Data exibidos ao público | [debate-legal](../../archive/2026-12/programa/debates/debate-legal.md) rodada 5 |
+| G-LEGAL-MSA | `abierto` (l.28, l.83, l.130); co-requisito de G-MARKETPLACE (l.93) | ativação em conjunto pagante | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) |
 | M24 operativo em Capa B | M24 `bloqueado` ([M24-proveedores](M24-proveedores.md) §2) | ativação do módulo (RN-1) | [modulo-vitrine-profissionais](../../product/modulo-vitrine-profissionais.md) Activación, passo 1 e "Sem M24" |
 | Pacote de país CO (D-J1) | `pendente CEO` | categorias, `document_types`, dias hábeis, moeda da Capa C | [multi-pais](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
-| G-ADS | `abierto` (l.94) | somente Capa C com patrocínio pago (M29); não bloqueia Capa B | [debate-cco](../../programa/debates/debate-cco.md) rodada 5 |
+| G-ADS | `abierto` (l.94) | somente Capa C com patrocínio pago (M29); não bloqueia Capa B | [debate-cco](../../archive/2026-12/programa/debates/debate-cco.md) rodada 5 |
 | G-OUTBOX-RELAY | `aberto` no código: o relay lê todos os conjuntos, mas `event_store` só tem policy de tenant e `gestiaph_app` não tem escopo de relay (`apps/api/src/events/event-store-outbox.ts`, cabeçalho) | entrega de qualquer evento da seção 7; sem o escopo o relay não publica nada e não acusa erro | código |
 | `processed_event` (ADR-020 §3) | `aberto`: a tabela não existe em `apps/api/src` nem em `apps/api/db` | idempotência de consumidor (T-23) | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) |
 
@@ -332,7 +347,7 @@ Planejados (nenhum existe). Mapeados a US e RN. Cada um falha com um defeito pla
 
 ### Decisões pendentes (D-n) — índice da fila de 2026-12-10
 
-Índice gerado a partir de [fila-decisoes-2026-12-10.tsv](../../programa/fila-decisoes-2026-12-10.tsv). Estado: `pendente`, salvo D-14, decidida em 2026-12-10 [DECIDIDO-CEO 2026-12-10, revogável]. A fila não registra estado; a resposta vai para a linha correspondente. Mantém os IDs `D-n` já citados no texto da spec. Premissas assumidas no contrato da seção 6, não decididas: D-5 = só lead; D-7 = listado só para autenticados; D-10 = sem leitura cross-tenant de reseñas.
+Índice gerado a partir de [fila-decisoes-2026-12-10.tsv](../../archive/2026-12/programa/fila-decisoes-2026-12-10.tsv). Estado: `pendente`, salvo D-14, decidida em 2026-12-10 [DECIDIDO-CEO 2026-12-10, revogável]. A fila não registra estado; a resposta vai para a linha correspondente. Mantém os IDs `D-n` já citados no texto da spec. Premissas assumidas no contrato da seção 6, não decididas: D-5 = só lead; D-7 = listado só para autenticados; D-10 = sem leitura cross-tenant de reseñas.
 
 | D-n | Decisão | Dono (fila) | Estado |
 | --- | --- | --- | --- |
@@ -353,7 +368,7 @@ Planejados (nenhum existe). Mapeados a US e RN. Cada um falha com um defeito pla
 | D-7 | Definir listado público anônimo ou só para residentes autenticados | CEO | `pendente CEO` |
 | D-8 | Confirmar prazo de 24 h para saída da vitrine após revogação | CEO | `pendente CEO` |
 
-Debate é simulação, não decisão do CEO. Fontes: [debate-cco](../../programa/debates/debate-cco.md) (rodadas 2 e 5, anexo G-MARKETPLACE), [debate-cco-detalle-es-co](../../programa/debates/debate-cco-detalle-es-co.md), [debate-legal](../../programa/debates/debate-legal.md) (rodada 5), [gtm-es-co](../../programa/gtm-es-co.md). Papel sem fonte marca [INFERÊNCIA].
+Debate é simulação, não decisão do CEO. Fontes: [debate-cco](../../archive/2026-12/programa/debates/debate-cco.md) (rodadas 2 e 5, anexo G-MARKETPLACE), [debate-cco-detalle-es-co](../../archive/2026-12/programa/debates/debate-cco-detalle-es-co.md), [debate-legal](../../archive/2026-12/programa/debates/debate-legal.md) (rodada 5), [gtm-es-co](../../archive/2026-12/programa/gtm-es-co.md). Papel sem fonte marca [INFERÊNCIA].
 
 | Papel | Posição (simulação) | Impacto |
 | --- | --- | --- |

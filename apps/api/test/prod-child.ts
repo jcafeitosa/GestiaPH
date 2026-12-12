@@ -22,7 +22,7 @@ const PRODUCTION_VARS: Record<string, string> = {
   EMAIL_FROM: "ops@example.test",
 };
 
-export type ProbeRequest = { method?: string; path: string };
+export type ProbeRequest = { method?: string; path: string; headers?: Record<string, string> };
 export type ProbeResponse = { status: number; body: string };
 
 /** Sends each request (unauthenticated) to createApp() in a production child; returns status and body by name. */
@@ -34,8 +34,8 @@ export async function probeProductionApp<K extends string>(
 const { createApp } = await import(${JSON.stringify(appModule)});
 const app = createApp();
 const out = {};
-for (const [name, { method = "GET", path }] of Object.entries(${JSON.stringify(requests)})) {
-  const res = await app.handle(new Request("http://localhost" + path, { method }));
+for (const [name, { method = "GET", path, headers }] of Object.entries(${JSON.stringify(requests)})) {
+  const res = await app.handle(new Request("http://localhost" + path, { method, headers }));
   out[name] = { status: res.status, body: await res.text() };
 }
 console.log(JSON.stringify(out));

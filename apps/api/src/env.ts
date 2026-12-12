@@ -414,6 +414,14 @@ export const env = {
 	TEST_DATABASE_URL: process.env.TEST_DATABASE_URL?.trim() ?? "",
 	// Relay list connection (gestiaph_relay, list-only; see migration 0091). Optional: without it the relay cannot list.
 	RELAY_DATABASE_URL: process.env.RELAY_DATABASE_URL?.trim() ?? "",
+	/** Outbox relay loop (events/composition.ts). Off by default: enabling drains the backlog. */
+	get OUTBOX_RELAY() {
+		const interval = Number(process.env.OUTBOX_RELAY_INTERVAL_MS ?? 5000);
+		return {
+			ENABLED: process.env.OUTBOX_RELAY_ENABLED === "true",
+			INTERVAL_MS: Number.isInteger(interval) && interval >= 250 ? interval : 5000,
+		};
+	},
 	TEST_RELAY_DATABASE_URL: process.env.TEST_RELAY_DATABASE_URL?.trim() ?? "",
 	GMAIL_USER: process.env.GMAIL_USER?.trim() ?? "",
 	GMAIL_APP_PASSWORD: process.env.GMAIL_APP_PASSWORD?.trim() ?? "",

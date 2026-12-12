@@ -1,4 +1,14 @@
+---
+modulo: M17
+estado: parcial
+completude: 55
+dono: INT
+prioridade: P2
+---
+
 # M17 — Encuestas y votación ligera
+
+> **Estado auditado (2026-12-12):** `parcial` · 55% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Backend real: 4 tabelas (0053), 8 rotas, eventos; telas/resultados incompletos. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 > Estado de preparación: **bloqueado** (G-LEGAL-ASM y G-TENANT abiertos; disclaimer depende de Legal). Dueño: CEO (D-1 a D-9, Q-1, Q-2, Q-8); asesor legal (Q-3 a Q-7); CTO (Q-9).
 > Estado de evidencia: **parcial** (backend implementado: reglas, store, handlers, tablas `poll`/`poll_option`/`poll_vote`/`poll_ballot`, rutas `/v1/polls*` incluida la exportación, y eventos `poll.poll.published.v1` / `poll.poll.closed.v1` en el event store; sin contratos, sin UI web, sin aviso por M6 ni recordatorio 24 h). Detalle en §9.
@@ -25,7 +35,7 @@ Motivación: DPT-12 asigna «Encuestas sin quórum legal» a M17 ([departamento-
 | G-LEGAL-OPS | Revisão de texto de crise (CR-04/CR-05) | `abierto` (critico-consolidado.md:43) | Legal + CPO | Bloqueia encuesta post-crisis |
 | G-LEGAL-MKT | Copy de marketing sobre votación (honestidad vs ConjuntosApp) | `abierto` (D-O3 §3; `en progreso` em critico-consolidado.md:27,129 vs `abierto` em :82,110) | CMO + Legal ext. | Bloqueia promessa comercial |
 
-Ver também [critico-consolidado.md](../../programa/critico-consolidado.md) e [catalogo-modulos.md](../../programa/catalogo-modulos.md).
+Ver também [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) e [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md).
 
 ## 3. Atores
 
@@ -161,7 +171,7 @@ Verificado leyendo los archivos (líneas al 2026-12-10).
 | Migración | [0053_m17_polls.sql:1-71](../../../apps/api/db/migrations/0053_m17_polls.sql) | implementado |
 | Tests | [poll-rules.test.ts](../../../apps/api/src/modules/polls/poll-rules.test.ts), [polls-http.test.ts](../../../apps/api/src/modules/polls/polls-http.test.ts), [polls-rls.test.ts](../../../apps/api/src/modules/polls/polls-rls.test.ts) (RLS requiere Postgres; `skipIf`) | implementado |
 | Contratos | sin resultados en `packages/contracts/src` | no implementado |
-| UI web | sin resultados en `apps/web/src` | no implementado |
+| UI web `/encuestas` (votar, crear/publicar/cerrar, resultados por rol) | `apps/web/src/features/encuestas/` | implementado (2026-12-12, frente Onda 1) |
 | Votación de aprobaciones | [governance/store.ts:71](../../../apps/api/src/modules/governance/store.ts) `castApprovalVote` (M36, con identidad y registro propio) | fuera de M17 |
 
 **Gaps verificados en el código (no cubiertos por la spec):**
@@ -172,7 +182,7 @@ Verificado leyendo los archivos (líneas al 2026-12-10).
 - Limitación conocida: en un voto no anónimo la papeleta enlaza con el recibo y, por tanto, con la unidad. Es intencional para permitir el cambio de voto; no aplica a encuestas anónimas.
 
 **Pendiente:**
-1. UI con shadcn dashboard-01 (web); hoy no hay pantalla.
+1. ~~UI web~~ hecho 2026-12-12: `/encuestas` con voto por unidad, gestión (admin/presidente), cierre (admin) y resultados agregados (roles de resultados); seed demo `seed/modules/polls.ts` (1 sondeo publicado por copropiedad demo, sin votos). Pendiente: export CSV en UI y aviso M74 al publicar.
 2. Aviso de publicación por M6 y [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) (G-COMMS-PLATFORM); el evento ya se registra, falta su entrega.
 3. Recordatorio 24 h con ventana de horario de Ley 2300 (Q-4, G-LEGAL-COMMS-HORARIO).
 4. Retención de votos y resultados (Q-5, G-COMMS-RETENCION).
@@ -210,7 +220,7 @@ Recibo y papeleta separados (§5) están implementados en `poll_vote` y `poll_ba
 
 ### Decisões pendentes (D-n) — índice da fila de 2026-12-10
 
-Índice gerado a partir de [fila-decisoes-2026-12-10.tsv](../../programa/fila-decisoes-2026-12-10.tsv). Estado de todas: `pendente` (a fila não registra estado; a resposta, quando houver, vai para a linha correspondente). Mantém os IDs `D-n` já citados no texto da spec.
+Índice gerado a partir de [fila-decisoes-2026-12-10.tsv](../../archive/2026-12/programa/fila-decisoes-2026-12-10.tsv). Estado de todas: `pendente` (a fila não registra estado; a resposta, quando houver, vai para a linha correspondente). Mantém os IDs `D-n` já citados no texto da spec.
 
 | D-n | Decisão | Dono (fila) | Estado |
 | --- | --- | --- | --- |

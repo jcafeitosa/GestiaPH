@@ -1,9 +1,19 @@
+---
+modulo: M34
+estado: dominio
+completude: 25
+dono: SEG
+prioridade: P0
+---
+
 # M34 — Compliance y pista de auditoría
+
+> **Estado auditado (2026-12-12):** `dominio` · 25% · P0 · dono SEG — [índice único de módulos](../../modulos/README.md). Domínio hash-chain + logs parciais; sem `audit_log` append-only ligado (draft #597). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 - **Estado de evidencia:** `spec-only` (nenhum `audit_log`, nenhuma rota `/v1/compliance*` ou `/v1/audit*`; ver seção 9).
 - **Estado de preparação:** `bloqueado` (G-COMPLIANCE-AUDIT `en progreso`; G-DPA-BIO `abierto`; D-1 a D-3 e D-5 a D-11 pendentes).
 - **Épica:** Transversal, P2 (catálogo L71). Dono operativo: DPT-20 Control interno y auditoría.
-- **Fontes:** [modulo-compliance-auditoria-control.md](../../product/modulo-compliance-auditoria-control.md) (nome real do documento de produto; não existe `modulo-gestion-compliance*`); [disclaimers-compliance-m34-ui.md](../../product/disclaimers-compliance-m34-ui.md) (borrador R34); [mapa de superfícies de fraude](../../programa/mapa-superficies-fraude.md) §2.12.
+- **Fontes:** [modulo-compliance-auditoria-control.md](../../product/modulo-compliance-auditoria-control.md) (nome real do documento de produto; não existe `modulo-gestion-compliance*`); [disclaimers-compliance-m34-ui.md](../../product/disclaimers-compliance-m34-ui.md) (borrador R34); [mapa de superfícies de fraude](../../archive/2026-12/programa/mapa-superficies-fraude.md) §2.12.
 - **Controles de fraude:** M34 é a trilha de auditoria de M53. Regras de bloqueio, cruzamento e alerta ficam em [M53](M53-anti-fraude.md); esta spec define o registro, os programas e a declaração de conflito que M53 consome.
 
 ## 1. Escopo
@@ -41,7 +51,7 @@ Público:
 
 | ID | Bloqueio | Efeito | Fonte | Estado |
 | --- | --- | --- | --- | --- |
-| G-COMPLIANCE-AUDIT | Checklists sem certificação ISO; `audit` append-only; retenção 1581 | Bloqueia GA de M34 e de M37-7 | [critico-consolidado.md](../../programa/critico-consolidado.md) L79 | `en progreso` |
+| G-COMPLIANCE-AUDIT | Checklists sem certificação ISO; `audit` append-only; retenção 1581 | Bloqueia GA de M34 e de M37-7 | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) L79 | `en progreso` |
 | G-DPA-BIO | Dados de visitantes, avisos e retenção (programa HABEAS-1581, P5) | Bloqueia P5 em produção | critico L71 | `abierto` (regra D-O3 3; L133 `en progreso` sem dossiê datado) |
 | G-PLATFORM-ADMIN | Console L0 separado; sessão de suporte auditada | Bloqueia acesso L0 a dados de tenant | critico L63 | `abierto` |
 | G-TENANT | RLS nas tabelas de compliance; teste de fuga cruzada | Bloqueia qualquer tabela nova | critico L25 `en progreso`; L80 `en progreso`; L327 `abierto` (conflito, ver Q-7) | `abierto` (regra D-O3 3) |
@@ -107,7 +117,7 @@ Chave de tenant em toda tabela de tenant: `coproperty_id` ou `management_company
 | `compliance_item` | `id uuid`; `program_id uuid`; `item_code text`; `title text`; `due_date date`; `status text`; `critical boolean`; PII não | `coproperty_id` | sim | unique (`program_id`, `coproperty_id`, `item_code`); índice (`coproperty_id`, `status`, `due_date`) |
 | `compliance_evidence` | `id uuid`; `item_id uuid`; `storage_key text`; `sha256 char(64)`; `uploaded_by_user_id uuid`; `captured_at timestamptz`; PII sim (documentos anexados) | `coproperty_id` | sim | unique (`item_id`, `sha256`) |
 | `conflict_declaration` | `id uuid`; `person_id uuid`; `subject_ref text` (licitação M32, adjudicação M24); `relation text`; `declared_at timestamptz`; PII sim | `coproperty_id` | sim | unique (`person_id`, `subject_ref`, `relation`) |
-| `audit_log` | `id uuid`; `seq bigint`; `actor_type text` (user, agent, system); `actor_id uuid`; `action text`; `entity_ref text`; `payload_ref text`; `payload_hash char(64)`; `prev_hash char(64)`; `row_hash char(64)`; `occurred_at timestamptz`; PII sim (`actor_id`, IP quando registrado) | `coproperty_id` (nulo só para eventos L0 agregados) | sim | unique (`coproperty_id`, `seq`); índice (`coproperty_id`, `occurred_at`); índice (`action`, `occurred_at`) |
+| `audit_log` | `id uuid`; `seq bigint`; `actor_type text` (user, agent, system); `actor_id text` (identificador; nunca nome); `audit_log_head` (M34-1): `coproperty_id`, `last_seq`, `last_hash`, trava de append; `action text`; `entity_ref text`; `payload_ref text`; `payload_hash char(64)`; `prev_hash char(64)`; `row_hash char(64)`; `occurred_at timestamptz`; PII sim (`actor_id`, IP quando registrado) | `coproperty_id` (NOT NULL em M34-1; eventos L0 agregados ficam fora desta migração e exigem decisão separada) | sim | unique (`coproperty_id`, `seq`); índice (`coproperty_id`, `occurred_at`); índice (`action`, `occurred_at`) |
 | `consent_record` (P5) | `id uuid`; `holder_person_id uuid`; `purpose_code text`; `channel text`; `granted_at timestamptz`; `revoked_at timestamptz` nulo; PII sim | `coproperty_id` | sim | unique (`holder_person_id`, `purpose_code`, `granted_at`) |
 | `retention_policy` | `id uuid`; `category text`; `years int`; `legal_basis_ref text`; `status text`; PII não | `coproperty_id` ou global | sim | unique (`category`, `country_code`, `scope`); compartilhada com M37 |
 
@@ -172,6 +182,8 @@ Estado de evidência: `spec-only`.
 
 Os testes abaixo são a especificação de aceite. Nenhum existe hoje.
 
+Estado M34-1 (2026-12-11, revisado após o parecer do QA): T-1 e T-2 implementados em `apps/api/src/modules/compliance/audit-log-db.test.ts`, com a tabela `audit_log` na migração `0109_m34_audit_log` (slot 0109 da fila viva, recorte do #597 sobre a main). Os demais testes (T-3 a T-9) seguem pendentes em M34-2 em diante.
+
 - T-1 (US-5, RN-5): UPDATE e DELETE em `audit_log` negados ao papel de aplicação. Falha se o papel de API puder alterar registro.
 - T-2 (RN-5): alterar um registro no meio da cadeia faz a verificação de `prev_hash` falhar. Falha se a cadeia não detectar edição.
 - T-3 (US-3, RN-4): quem declarou conflito em uma licitação não recebe pontuação nessa licitação. Falha se o voto ou a nota entrar na matriz.
@@ -209,7 +221,7 @@ Decisões (D-n):
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
 | D-1 | Conteúdo dos programas LEY675-GOV, LEY675-FIN, HABEAS-1581, DIAN-OPS, SST-REF e CONTRATACION (itens e fontes) | modulo-compliance P1 (L19–32); critico L101 | pendente asesor |
-| D-2 | Prazos de retenção (10 anos financeiro e governança; 5 anos operativo) e base legal por categoria | modulo-compliance L43; critico L79 | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: 10 anos financeiro e governança, 5 anos operativo ([resolução](../../programa/resolucoes-juridicas-retencao-2026-12-10.md#m34-d-2-retenção-de-compliance-e-auditoria)) |
+| D-2 | Prazos de retenção (10 anos financeiro e governança; 5 anos operativo) e base legal por categoria | modulo-compliance L43; critico L79 | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: 10 anos financeiro e governança, 5 anos operativo ([resolução](../../archive/2026-12/programa/resolucoes-juridicas-retencao-2026-12-10.md#m34-d-2-retenção-de-compliance-e-auditoria)) |
 | D-3 | Imutabilidade: hash encadeado em Postgres com papel sem UPDATE/DELETE (E2), ou WORM (E5) | modulo-compliance L59–63 (`WORM`); mapa §2.12 | pendente CEO (decisão CTO) |
 | D-4 | Contexto `compliance` separado de `governance`; consome eventos pelo bus | modulo-compliance L595 | aceita (rodada CEO M34) |
 | D-5 | Bloqueio de pontuação por conflito: hard (não participa) ou soft (abstenção registrada) | modulo-compliance L36–38 | pendente CEO |

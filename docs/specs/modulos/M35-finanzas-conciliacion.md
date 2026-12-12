@@ -1,10 +1,20 @@
+---
+modulo: M35
+estado: dominio
+completude: 22
+dono: SEG
+prioridade: P1
+---
+
 # M35 — Finanzas y conciliación multicapa
+
+> **Estado auditado (2026-12-12):** `dominio` · 22% · P1 · dono SEG — [índice único de módulos](../../modulos/README.md). Motor puro testado + rota 501; sem tabela, importação ou match real. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 - **Estado de evidência:** `fixture` (`GET /v1/finance/month-close` devolve snapshot fixo ou tudo `false`; sem importação, sem match, sem cierre real).
 - **Estado de preparação:** `bloqueado` (G-FISC `abierto`; G-PAY `abierto`; D-1, D-2, D-5 e D-7 a D-10 pendentes).
 - **Épica:** E4 ext. (catálogo L72). Shells: DB-0 `/platform/finanzas`, DB-A `/director/finanzas`, DB-B `/admin/finanzas`, DB-C `/contador`.
 - **Fontes:** [modulo-finanzas-conciliacion-multicapa.md](../../product/modulo-finanzas-conciliacion-multicapa.md); [integracion-open-banking-conciliacion.md](../../engineering/integracion-open-banking-conciliacion.md); [integracion-bancos-colombia-top3-mcp.md](../../engineering/integracion-bancos-colombia-top3-mcp.md); [ADR-017](../../architecture/adr/ADR-017-external-services-mcp-adapters.md).
-- **Controles de fraude:** M35 é o ponto de conciliação de M53 e de C-8 (`mapa-superficies-fraude.md`): quem registra movimento não concilia o que registra. Pagamentos Wompi x conta bancária: C-4 (M9 x M31). Detalhes em [M53](M53-anti-fraude.md) e no [mapa de fraude](../../programa/mapa-superficies-fraude.md).
+- **Controles de fraude:** M35 é o ponto de conciliação de M53 e de C-8 (`mapa-superficies-fraude.md`): quem registra movimento não concilia o que registra. Pagamentos Wompi x conta bancária: C-4 (M9 x M31). Detalhes em [M53](M53-anti-fraude.md) e no [mapa de fraude](../../archive/2026-12/programa/mapa-superficies-fraude.md).
 
 ## 1. Escopo
 
@@ -38,7 +48,7 @@ Não entra:
 
 | ID | Bloqueio | Efeito | Fonte | Estado |
 | --- | --- | --- | --- | --- |
-| G-FIN-RECON | Libros L0/L1/L2; match Wompi x banco x M13; OFX/CSV (C1) e MCP (C2); piloto bancário | Bloqueia GA de conciliação | [critico-consolidado.md](../../programa/critico-consolidado.md) L45 | `doc cumplido` (documento não é produto; ver M35-2) |
+| G-FIN-RECON | Libros L0/L1/L2; match Wompi x banco x M13; OFX/CSV (C1) e MCP (C2); piloto bancário | Bloqueia GA de conciliação | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) L45 | `doc cumplido` (documento não é produto; ver M35-2) |
 | G-BANK-MCP | Adaptadores MCP BCOL, DAV, BBOG (lectura); vault de credencial; sem pagamento saliente (D-7) | Bloqueia C1b | critico L46 | `doc cumplido` |
 | G-FISC | DIAN e NIIF: habilitação sandbox por `coproperty_id`; certificado | Bloqueia C4 e C5 | critico L31 `en progreso` (conflito: L86 `abierto`, L113 e L134 `en progreso`) | `abierto` (regra D-O3 3) |
 | G-PAY | Match Wompi x banco; PSP CO; tokenização | Bloqueia match de cobrança (C2) | critico L32 `en progreso`; L87 `abierto` | `abierto` (regra D-O3 3) |
@@ -47,7 +57,7 @@ Não entra:
 
 Pendências de gate listadas como fato: G-FIN-RECON está como `doc cumplido`, o que não equivale a código pronto. Nenhuma linha de código de M35 existe.
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Papéis reais: `Role` em `apps/api/src/auth/roles.ts:6-19`. O papel `treasurer_l2` citado no documento de produto não existe no código. Papel de tesouraria real: `tesorero_consejo` (`roles.ts:13`, `COUNCIL_SHELL_ROLES` `:25-30`). Papel `accountant` e `revisor_fiscal` em `FISCAL_OVERSIGHT_ROLES` (`roles.ts:32-35`). Leitura real de `month-close` aceita council shell, fiscal, `admin_ph`, `director` e `accountant` (`apps/api/src/modules/finance/handlers.ts`).
 
@@ -64,6 +74,20 @@ Papéis reais: `Role` em `apps/api/src/auth/roles.ts:6-19`. O papel `treasurer_l
 Agentes: `agente-cruzamento-financeiro` (M53 §3.3) lê extrato, propõe match e abre alerta. Não concilia nem fecha período. Papel de aprovação é proibido (M53 RN-12). Supervisor humano: `accountant` do conjunto.
 
 Segregação (C-8 do mapa): quem registra movimento não o concilia. Regra aplicada pelo motor, não por convenção.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Admin_ph | libro do conjunto conciliado | importar extrato, registrar movimento, conectar banco (G-BANK-MCP) | não conciliar o que registrou | saldo e month-close do conjunto | registro e conexão bancária | — | — |
+| Contador | fechamento sem diferença | conciliar exceto o próprio registro, fechar período | segregação RN-4 | saldo, extrato, month-close | match e fechamento | — | devolver movimento |
+| Tesorero_consejo | fiscalização com extrato | importar extrato, ver saldo | não registrar nem conciliar (segregação) | saldo e month-close | — | — | apontar diferença |
+| Revisor_fiscal | evidência de cierre | leitura de saldo e cierre | parecer independente | saldo e fechamento | parecer | honorários fora do app (D20) | apontar irregularidade |
+| Director/administradora | carteira financeira L1 | month-close da própria carteira | não ver saldo de conjunto alheio | agregado L1 | — | assinatura (M60) | via SAC/contrato |
+| Platform_operator (L0) | indicadores de plataforma | agregado sem saldo de conjunto (DB-0) | break-glass somente leitura (D16) | agregados L0 | — | — | — |
+| Banco do conjunto | extrato fiel | — | — | movimentos da conta | — | tarifas conforme contrato do conjunto | via admin_ph |
+| Agente de cruzamento (M53) | propor match | ler extrato e alertar | não concilia nem fecha período | extrato asignado | propõe | — | — |
+| Residente | cota refletida no libro | — | pagar cota (M9) | próprio estado (M8) | — | cota do condomínio (D20) | PQRS/SAC |
 
 ## 4. Histórias e regras de negócio
 
@@ -254,3 +278,8 @@ Objeções do Crítico (C-n):
 | M35-4 | E4 ext. | Match manual e fila de exceção (RN-3) | M35-3 |
 | M35-5 | E4 ext. | Cierre real, remoção da fixture e reescrita de `p0-p1-routes.test.ts` (RN-5, RN-6, T-4, T-5) | M35-3; M13-2; G-FISC |
 | M35-6 | E4 ext. | Ponte M9 ↔ extrato ↔ M13 (RN-10) | G-FISC; G-PAY |
+
+## Fusão SD3..5 (2026-12-12)
+
+Resíduo de produto fundido de `docs/product/` (original arquivado em `docs/archive/2026-12/product/`); itens abaixo entram no backlog/aceite desta spec nas seções indicadas:
+- `modulo-tesoreria-caja-menor-fondos.md`: caja menor/arqueos/fondos empleados sem seção clara; spec M35 não cita o arquivo (cobertura 0,17) → M35 §4 novo

@@ -66,11 +66,11 @@ Reglas para **M32** portal sin filtrar borradores ni datos prohibidos. El consej
 ## Referencias
 
 - [modulo-rendicion-cuentas-licitaciones.md](modulo-rendicion-cuentas-licitaciones.md) § A.4
-- [critico-revisao-m32-m34.md](../programa/critico-revisao-m32-m34.md) R32
-- [wireframes Parte B](../programa/wireframes-texto-m32-m34-governanca.md#parte-b--paridad-licitación-y-transparencia-gap-c04-doc)
+- [critico-revisao-m32-m34.md](../archive/2026-12/programa/critico-revisao-m32-m34.md) R32
+- [wireframes Parte B](../archive/2026-12/programa/wireframes-texto-m32-m34-governanca.md#parte-b--paridad-licitación-y-transparencia-gap-c04-doc)
 
 - [modulo-rendicion-cuentas-licitaciones.md](modulo-rendicion-cuentas-licitaciones.md) § A.4
-- [critico-revisao-m32-m34.md](../programa/critico-revisao-m32-m34.md) R32
+- [critico-revisao-m32-m34.md](../archive/2026-12/programa/critico-revisao-m32-m34.md) R32
 
 ## Portal doble (residente vs prestación admin)
 

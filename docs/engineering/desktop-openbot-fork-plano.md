@@ -143,7 +143,7 @@ flowchart LR
 
 ## Referencias
 
-- [debate-cto-m40-desktop-openbot.md](../programa/debates/debate-cto-m40-desktop-openbot.md)
+- [debate-cto-m40-desktop-openbot.md](../archive/2026-12/programa/debates/debate-cto-m40-desktop-openbot.md)
 - [ADR-011](../architecture/adr/ADR-011-desktop-openbot-fork.md)
 - [modulo-cliente-escritorio.md](../product/modulo-cliente-escritorio.md)
 - OpenBot docs: [architecture.md](https://github.com/CopilotKit/OpenBot/blob/main/docs/architecture.md) (upstream)

@@ -1,10 +1,20 @@
+---
+modulo: M32
+estado: parcial
+completude: 15
+dono: SEG
+prioridade: P1
+---
+
 # M32 Rendición de cuentas y licitaciones: spec técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 15% · P1 · dono SEG — [índice único de módulos](../../modulos/README.md). 501 honesto + página; licitação vive no M43; sem tabela própria. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `fixture`. Rendição, aprovações e widget de transparência existem só como dados em memória (seção 9). Licitação e cotização não têm handler; o único handler de procurement é o stub de M43.
 Status de preparação: `bloqueado` (decisões D-1 a D-7 pendentes; gates G-ACCOUNTABILITY, G-LEGAL-ASM, G-LEGAL-ESIGN, G-FISC, G-COMPLIANCE-AUDIT e G-TENANT em aberto).
 Jurisdição: `CO`. O núcleo é neutro: nenhum código de país, moeda ou fuso fixo; umbrales, regras de aprovação e disclaimers entram como dado (`country_code`, `jurisdiction_rule`, parâmetros versionados).
 
-Fontes: [modulo-rendicion-cuentas-licitaciones](../../product/modulo-rendicion-cuentas-licitaciones.md), [plantillas-rendicion-m32](../../product/plantillas-rendicion-m32.md), [matriz-portal-transparencia-m32](../../product/matriz-portal-transparencia-m32.md), [matriz-portal-transparencia-administradora-l2](../../product/matriz-portal-transparencia-administradora-l2.md), [integracion-firma-actas-rendicion-m10-m32](../../product/integracion-firma-actas-rendicion-m10-m32.md), [modulo-licitacion-avanzada-e-procurement](../../product/modulo-licitacion-avanzada-e-procurement.md), [modulo-copropiedad-mixta-centro-comercial](../../product/modulo-copropiedad-mixta-centro-comercial.md), [analise-receitas-condominio](../../programa/analise-receitas-condominio.md), [catalogo-modulos](../../programa/catalogo-modulos.md) (M32, linha 69; E4 ext., linha 110), [critico-consolidado](../../programa/critico-consolidado.md), [acta-cierre-doc-g-accountability-ceo](../../programa/acta-cierre-doc-g-accountability-ceo.md), [critico-revisao-m32-m34](../../programa/critico-revisao-m32-m34.md), [wireframes M32-M34](../../programa/wireframes-texto-m32-m34-governanca.md), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), debates [CPO M32-M34](../../programa/debates/debate-cpo-m32-m34-governanca-ph.md), [CFO M35-M36](../../programa/debates/debate-cfo-m35-m36-finanzas-aprobaciones.md), [CFO](../../programa/debates/debate-cfo.md), [Legal](../../programa/debates/debate-legal.md), [Crítico](../../programa/debates/debate-critic.md).
+Fontes: [modulo-rendicion-cuentas-licitaciones](../../product/modulo-rendicion-cuentas-licitaciones.md), [plantillas-rendicion-m32](../../product/plantillas-rendicion-m32.md), [matriz-portal-transparencia-m32](../../product/matriz-portal-transparencia-m32.md), [matriz-portal-transparencia-administradora-l2](../../product/matriz-portal-transparencia-administradora-l2.md), [integracion-firma-actas-rendicion-m10-m32](../../product/integracion-firma-actas-rendicion-m10-m32.md), [modulo-licitacion-avanzada-e-procurement](../../product/modulo-licitacion-avanzada-e-procurement.md), [modulo-copropiedad-mixta-centro-comercial](../../product/modulo-copropiedad-mixta-centro-comercial.md), [analise-receitas-condominio](../../archive/2026-12/programa/analise-receitas-condominio.md), [catalogo-modulos](../../archive/2026-12/programa/catalogo-modulos.md) (M32, linha 69; E4 ext., linha 110), [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md), [acta-cierre-doc-g-accountability-ceo](../../archive/2026-12/programa/acta-cierre-doc-g-accountability-ceo.md), [critico-revisao-m32-m34](../../archive/2026-12/programa/critico-revisao-m32-m34.md), [wireframes M32-M34](../../archive/2026-12/programa/wireframes-texto-m32-m34-governanca.md), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), debates [CPO M32-M34](../../archive/2026-12/programa/debates/debate-cpo-m32-m34-governanca-ph.md), [CFO M35-M36](../../archive/2026-12/programa/debates/debate-cfo-m35-m36-finanzas-aprobaciones.md), [CFO](../../archive/2026-12/programa/debates/debate-cfo.md), [Legal](../../archive/2026-12/programa/debates/debate-legal.md), [Crítico](../../archive/2026-12/programa/debates/debate-critic.md).
 
 ## 1. Escopo
 
@@ -17,7 +27,7 @@ Entra (planejado):
 - Receitas de locais e espaços comuns no paquete de rendición (anexo da seção 4).
 
 Não entra:
-- Subasta inversa e e-procurement (GAP-17; fora deste módulo, D-9; fonte: [debate CPO](../../programa/debates/debate-cpo-m32-m34-governanca-ph.md), linha 20).
+- Subasta inversa e e-procurement (GAP-17; fora deste módulo, D-9; fonte: [debate CPO](../../archive/2026-12/programa/debates/debate-cpo-m32-m34-governanca-ph.md), linha 20).
 - Portal de proveedor e envio de propuesta por token (M43). `GET /v1/public/vendor-bids/:token` é stub de M43.
 - Contabilidade NIIF, conciliação e exógena (M13, M35; G-FISC).
 - Contratos de locação e cobrança de aluguel (M22, M16, M7, M8).
@@ -31,8 +41,8 @@ Premissa de tenant: `coproperty_id` é o limite de dados. A Parte C pertence ao 
 
 | Gate / decisão | Estado (fonte) | Bloqueia | Fonte |
 | --- | --- | --- | --- |
-| G-ACCOUNTABILITY | Conflito: `doc cumplido` (l.72, snapshot 2026-12-08) vs `en progreso` (l.124, R32 borrador com dictamen pendente). Ver D-1 | GA de M32 (rendición, licitación, portal) | [critico-consolidado](../../programa/critico-consolidado.md); [acta de cierre](../../programa/acta-cierre-doc-g-accountability-ceo.md) |
-| G-LEGAL-ASM | `abierto` (regra D-O3 3; `en progreso` l.29 sem dossiê datado) | aprovação de cuentas em asamblea (M10); estado `pendiente_asamblea` | [critico-consolidado](../../programa/critico-consolidado.md); [integração M10-M32](../../product/integracion-firma-actas-rendicion-m10-m32.md) |
+| G-ACCOUNTABILITY | Conflito: `doc cumplido` (l.72, snapshot 2026-12-08) vs `en progreso` (l.124, R32 borrador com dictamen pendente). Ver D-1 | GA de M32 (rendición, licitación, portal) | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md); [acta de cierre](../../archive/2026-12/programa/acta-cierre-doc-g-accountability-ceo.md) |
+| G-LEGAL-ASM | `abierto` (regra D-O3 3; `en progreso` l.29 sem dossiê datado) | aprovação de cuentas em asamblea (M10); estado `pendiente_asamblea` | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md); [integração M10-M32](../../product/integracion-firma-actas-rendicion-m10-m32.md) |
 | G-LEGAL-ESIGN | `abierto` (l.50) | publicação de rendición e adjudicação com firma M36 (GA) | [M36](M36-firma-aprobaciones.md); [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) |
 | G-COMPLIANCE-AUDIT | `en progreso` (l.79) | log append-only de publicação e de abertura de sobre | [M34](M34-compliance.md) |
 | G-FISC | `abierto` (regra D-O3 3; `en progreso` l.31, l.134 sem dossiê datado) | paquete com estados NIIF de M13 | [M13](M13-fiscal-contabilidad.md) |
@@ -99,11 +109,11 @@ Regras jurídicas (sem fonte validada; não são parecer):
 - `[PENDENTE-ASESOR]` Exigência de asamblea para aprovar cuentas e forma de registro, Ley 675 de 2001 (Q-1).
 - `[PENDENTE-ASESOR]` Valores de `UM_MENOR` e `UM_LICITACION` por tipo de copropiedad (Q-2).
 - `[PENDENTE-ASESOR]` Copy e disclaimer do portal (Q-5). Disclaimer obrigatório da matriz: «Información de gestión aprobada por el órgano de gobierno del conjunto. No sustituye acta ni dictamen legal o contable.»
-- `[PENDENTE-ASESOR]` Disclaimer de firma eletrônica (Ley 527), herdado de M36 ([debate CFO](../../programa/debates/debate-cfo-m35-m36-finanzas-aprobaciones.md), rodada 3).
+- `[PENDENTE-ASESOR]` Disclaimer de firma eletrônica (Ley 527), herdado de M36 ([debate CFO](../../archive/2026-12/programa/debates/debate-cfo-m35-m36-finanzas-aprobaciones.md), rodada 3).
 
 ### Anexo: receitas de locais e espaços comuns (R1 e R3)
 
-Fonte: [analise-receitas-condominio](../../programa/analise-receitas-condominio.md), itens R1 e R3. Este anexo não cria módulo: define o que M32 mostra na prestação de contas.
+Fonte: [analise-receitas-condominio](../../archive/2026-12/programa/analise-receitas-condominio.md), itens R1 e R3. Este anexo não cria módulo: define o que M32 mostra na prestação de contas.
 
 - R1 (aluguel de espaços comuns a residentes: salão, BBQ, piscina, quadra) pertence a M7 (reservas) e à cobrança de M8/M9. M32 só lê o agregado de receita por rubro. Tarifa e depósito seguem sem definição (M7 RN-12 e RN-13); estado `bloqueado` por M7 D-1, G-PAY e G-FISC.
 - R3 (locação de bens comuns a terceiros: locais, antenas, terraço, depósitos) é só menção hoje: M32 deve «anexar ingresos arriendo locales comunes» ([modulo-copropiedad-mixta-centro-comercial](../../product/modulo-copropiedad-mixta-centro-comercial.md), linha 40). O contrato é de M22/M16; GestiaPH não substitui o contrato ([mesma fonte](../../product/modulo-copropiedad-mixta-centro-comercial.md), linha 49).
@@ -251,11 +261,9 @@ Desempenho: listas paginadas por cursor; hash do paquete calculado na publicaç�
 
 Verificado com grep e leitura em `apps/api/src`, `apps/web/src`, `packages/contracts/src`, `apps/api/db/migrations`:
 
-- Fixtures (rotuladas, não produto):
-  - `apps/api/src/modules/domain/dev-fixtures.ts`: tipo `RendicionPeriod` (l.19) e rendição `2025-Q3` com `prestacion_administradora_required: true` (l.33-38). `approvals` com `module_ref: "M32"`: `apps/api/src/modules/governance/store.ts:116` (`appr-002`).
-  - `apps/api/src/modules/domain/dev-fixtures.ts`: `getRendicionOpenPeriod` (l.49) e `portalTransparenciaNivel` (l.73, retorna `"estandar"` só para a copropiedade de fixture).
+- Fixture antiga removida: `apps/api/src/modules/domain/dev-fixtures.ts` não existe mais; nenhum dado de fixture de rendición é servido. Seed de aprovações com `module_ref: "M32"`: `apps/api/src/modules/governance/store.ts:111` (`seedApprovalFixtures`).
 - Rota real: `apps/api/src/app.ts:133-134` (`GET /v1/governance/rendicion-status`); handler em `apps/api/src/modules/governance/handlers.ts:54-73` (RBAC council, `admin_ph`, `revisor_fiscal`; resposta `{open_period, status, prestacion_administradora_required}`).
-- Widgets: `apps/api/src/modules/council/handlers.ts:28-50` (`rendicion_period_open_m32`, `prestacion_administradora_pending`, `portal_transparencia_nivel`).
+- Widgets: `apps/api/src/modules/council/handlers.ts:36-39` — os três (`rendicion_period_open_m32`, `prestacion_administradora_pending`, `portal_transparencia_nivel`) retornam `null` até a persistência de rendición; a fixture `domain/dev-fixtures.ts` foi removida e nenhum dado de fixture é servido.
 - Contratos: `packages/contracts/src/governance.ts:19-23` (`rendicionStatusSchema`); `packages/contracts/src/council.ts:9-11`.
 - Web: `apps/web/src/features/consejo/pages/ConsejoRendicionPage.tsx`; `apps/web/src/api/governance.ts` (`fetchApprovals`, `voteApproval`).
 - Stub de M43 (não é M32): `apps/api/src/modules/procurement/handlers.ts:1-21` (`GET /v1/public/vendor-bids/:token`, rota em `apps/api/src/app.ts:174`). O stub responde `coproperty_id` sem sessão e carrega `_note: "Stub E1"`.
@@ -288,7 +296,7 @@ Planejados (nenhum existe). Mapeados aos critérios de aceite originais (CA1–C
 
 ## 11. Debate e decisões
 
-Debate é simulação, não decisão do CEO. Papéis sem fonte específica para M32 marcam [INFERÊNCIA]. Fontes principais: [debate CPO M32-M34](../../programa/debates/debate-cpo-m32-m34-governanca-ph.md), [debate CFO M35-M36](../../programa/debates/debate-cfo-m35-m36-finanzas-aprobaciones.md), [crítico M32-M34](../../programa/critico-revisao-m32-m34.md), [debate Legal](../../programa/debates/debate-legal.md).
+Debate é simulação, não decisão do CEO. Papéis sem fonte específica para M32 marcam [INFERÊNCIA]. Fontes principais: [debate CPO M32-M34](../../archive/2026-12/programa/debates/debate-cpo-m32-m34-governanca-ph.md), [debate CFO M35-M36](../../archive/2026-12/programa/debates/debate-cfo-m35-m36-finanzas-aprobaciones.md), [crítico M32-M34](../../archive/2026-12/programa/critico-revisao-m32-m34.md), [debate Legal](../../archive/2026-12/programa/debates/debate-legal.md).
 
 | Papel | Posição (simulação) | Impacto |
 | --- | --- | --- |
@@ -310,7 +318,7 @@ Debate é simulação, não decisão do CEO. Papéis sem fonte específica para 
 
 Decisões (D-n):
 - D-1: Estado de G-ACCOUNTABILITY. `doc cumplido` (critico-consolidado.md:72, acta de 2026-12-08) × `en progreso` (critico-consolidado.md:124, R32 borrador com dictamen pendente). Estado: `pendente CEO`. Não escolher em silêncio.
-- D-2: Escopo do bloqueio de GA. A acta exige dictamen Legal para umbrales e copy do portal (acta §3); a matriz diz que o dictamen «no bloquea doc ni E4 diseño» ([matriz](../../product/matriz-portal-transparencia-m32.md), linha 60); o Crítico diz «GA NO-GO até R32–R35» ([debate CPO](../../programa/debates/debate-cpo-m32-m34-governanca-ph.md), linha 72). Estado: `pendente CEO` + Legal.
+- D-2: Escopo do bloqueio de GA. A acta exige dictamen Legal para umbrales e copy do portal (acta §3); a matriz diz que o dictamen «no bloquea doc ni E4 diseño» ([matriz](../../product/matriz-portal-transparencia-m32.md), linha 60); o Crítico diz «GA NO-GO até R32–R35» ([debate CPO](../../archive/2026-12/programa/debates/debate-cpo-m32-m34-governanca-ph.md), linha 72). Estado: `pendente CEO` + Legal.
 - D-3: Valores de `UM_MENOR` (3.000.000 COP) e `UM_LICITACION` (15.000.000 COP). São default CEO sem dictamen ([plantillas](../../product/plantillas-rendicion-m32.md), linhas 34–42). Estado: `pendente asesor` + CFO.
 - D-4: Instância que aprova a rendición: consejo, asamblea ou ambos. Os estados `pendiente_consejo` e `pendiente_asamblea` coexistem; o copy da matriz diz «aprobada en asamblea»; o original dizia «consejo aprueba Parte A e C». Estado: `pendente CEO` + asesor (G-LEGAL-ASM).
 - D-5: Mecanismo de aprovação da rendición. A integração mapeia rendición a `DUAL` (admin + presidente) e a sequência do mesmo documento usa `BOARD_MAJORITY` ([integração M10-M32](../../product/integracion-firma-actas-rendicion-m10-m32.md)). Estado: `pendente CEO` + CTO.

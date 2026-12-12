@@ -72,7 +72,7 @@ Comunicación **externa** de disponibilidad GestiaPH. Complementa **SAC-L0** ([r
 | Incidentes abiertos | count |
 | CTA | «Gestionar comunicación» → Ops |
 
-Ver [dashboard-plataforma-saas.md](../programa/dashboard-plataforma-saas.md).
+Ver [dashboard-plataforma-saas.md](../archive/2026-12/programa/dashboard-plataforma-saas.md).
 
 ## Seguridad
 

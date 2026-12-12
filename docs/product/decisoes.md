@@ -20,7 +20,7 @@ Este arquivo é o registro único das decisões `D-n` das specs de módulos. Ele
 - **24 `D-n` da fila sem linha no registro:** M1 (D-1 a D-6), M2 (D-1, D-2, D-4, D-7), M7 (D-1 a D-5, D-8), M43 (D-1, D-3, D-7), M44 (D-1, D-3, D-4, D-6, D-7). O registro está incompleto nesses módulos.
 - **Confiança:** 290 `alta`, 255 `media`, 17 `baixa`. As 17 `baixa` estão na seção "Para o CEO".
 - **Marcação ainda não aplicada:** nenhum arquivo em `docs/` traz a marca `[DECIDIDO-CEO 2026-12-10, revogável]`. A regra do CEO (adotar a recomendação da spec com essa marca) não foi materializada nas specs. Cada frente deve aplicá-la ao fechar um `D-n`.
-- **Decisões de alto impacto já fechadas:** 82 `decidida` nos temas `dinero-fiscal-dian` (57) e `ley-1581-retencion-auditoria` (25). Na revisão de 2026-12-10, as 25 de Ley 1581 são minimizações (biometria desligada, sem scoring, sem gravação), não prazos de retenção. Os prazos de retenção seguem `pendente-asesor`. Detalhe e erros achados em [revisão CPO](../revisao/2026-12-10-cpo.md).
+- **Decisões de alto impacto já fechadas:** 82 `decidida` nos temas `dinero-fiscal-dian` (57) e `ley-1581-retencion-auditoria` (25). Na revisão de 2026-12-10, as 25 de Ley 1581 são minimizações (biometria desligada, sem scoring, sem gravação), não prazos de retenção. Os prazos de retenção seguem `pendente-asesor`. Detalhe e erros achados em [revisão CPO](../archive/2026-12/revisao/2026-12-10-cpo.md).
 - **Jurídico sem dono humano:** não há asesor jurídico no projeto. As 76 `pendente-asesor` e as 19 `pendente-externo` devem ser resolvidas por pesquisa em fontes oficiais colombianas, com o agente `legal-co`, marcadas `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`.
 - **Contabilidade sem dono:** as 26 `pendente-contador` (22 delas em fiscal/DIAN) não têm responsável nomeado. Precisam de uma frente de CFO ou contador (ver "Time" abaixo).
 
@@ -82,7 +82,7 @@ Itens que pedem decisão humana. Ordenados por impacto. Cada item é uma recomen
    - M27 D-3: limite por categoria sem fonte de mercado.
    - M38 D-10: iframe do Gmail depende de verificar X-Frame-Options. Enquanto isso, só integração por API.
    - M32 D-5 e M29 D-2 estão `decidida` e são coerentes com outros módulos. Não exigem ação.
-3. **Decisões fiscais já fechadas (57) e unidade monetária.** Há contradição P0 na unidade do dinheiro (M14 D-5 contra M8/M9). Ver P0 em [revisão CPO](../revisao/2026-12-10-cpo.md) antes de liberar M13, M8 e M9.
+3. **Decisões fiscais já fechadas (57) e unidade monetária.** Há contradição P0 na unidade do dinheiro (M14 D-5 contra M8/M9). Ver P0 em [revisão CPO](../archive/2026-12/revisao/2026-12-10-cpo.md) antes de liberar M13, M8 e M9.
 4. **Desbalanceamento de dono.** 419 dos 586 itens estão com `ceo` ou `ceo+`. Sugestão: delegar o `ceo` ao dono de tema (CPO para produto e UX, CTO para arquitetura, CISO para segurança e RLS, CFO para fiscal) e manter no CEO só o que é decisão de negócio.
 5. **Completar o registro.** Autorizar que o CPO inclua as 24 linhas faltantes (M1, M2, M7, M43, M44) com a recomendação da spec, marcadas como `decidida` (classe `inferida-spec`).
 
@@ -116,3 +116,36 @@ Threads ativas verificadas em 2026-12-10 18:32Z: CTO, CMO, CISO, e as frentes F2
 
 - **M53 Anti-fraude:** frente F7 (documentos, dados e compliance), migração 0077. A avaliação preventiva é feita por agente de IA (`AiRun` do M42 sobre o `LlmProvider` do M19) que só retém e é fail-closed (M53 RN-28, RN-29, D-19, D-20) `[DECIDIDO-CEO 2026-12-10, revogável]`.
 - **M36 Aprobaciones y firma:** frente F4 (governo e assembleias). Dona do motor de votação para onde vão os atos retidos (M36 RN-12, D-11), com o evento de retorno `governance.approval.completed.v1`.
+
+## Decisões de produto do blueprint 2026-12 (D1–D21) [DECIDIDO-CEO 2026-12-12]
+
+Namespace distinto dos `D-n` por módulo acima: são as decisões de produto do
+[blueprint completo](../desenhos/2026-12/blueprint/README.md), registro detalhado em
+[07-decisoes](../desenhos/2026-12/blueprint/07-decisoes.md) (D1–D18 com recomendação,
+salvo as decididas abaixo). Vigentes e vinculantes para todo desenho/spec:
+
+- **D6 — WhatsApp:** não usar WhatsApp oficial/BSP; usar a biblioteca não oficial
+  **Baileys**, com risco de banimento assumido. Mitigações obrigatórias: número da
+  administradora/condomínio (nunca pessoal), opt-in por finalidade (Ley 2300/1581),
+  ritmo conservador, sessão monitorada, fallback email/push/SMS e abstração de canal
+  no M74. Ver [ADR-010](../architecture/adr/ADR-010-whatsapp-baileys.md).
+- **D19 — Check-points:** **QR é o padrão** mais simples; **NFC também vale**; nos dois
+  casos a leitura é **só pelo app da plataforma** (offline, PIN sem email). Leitura fora
+  do app não conta como prova de ronda. Desenho: [check-points](../desenhos/2026-12/checkpoints/README.md).
+- **D20 — Pagamentos no app:** **apenas pagamentos do condomínio** acontecem no app
+  (cuota, fundos, taxas e demais valores devidos ao condomínio). **Serviços de
+  terceiros nunca** são pagos pelo app (diarista, profissional classe residente,
+  fornecedor do residente), sem modo habilitado nem configuração por condomínio: só o
+  campo de dados de pagamento do recebedor (Nequi, Daviplata, Bre-B, conta ou QR),
+  residente paga por fora, registra comprovante e o recebedor confirma. Supersede a
+  parte transacional da D4 (comissão/pagamento protegido do marketplace classe
+  residente — monetizar lead fee/assinatura) e qualquer diária pelo app (M72).
+  Reabrir exige decisão nova + gate jurídico/financeiro.
+- **D21 — SAC canal único:** todos os contatos **residente↔condomínio** e
+  **condomínio↔administradora** acontecem pelo app via SAC, com protocolo, histórico
+  e SLA. **Todo contato de saída** do condomínio para residentes gera registro no SAC
+  sem exceção (aviso, cobrança, comunicado, agente de voz), nascido antes ou junto do
+  envio, com autor/canal/conteúdo; M74 é transporte, SAC é o registro. **Toda conversa
+  de voz** entra transcrita, com áudio original vinculado e falante identificado.
+  Exceções por natureza (emergência, portería, ato jurídico, assembleia) voltam como
+  registro. M33 expandido, sem módulo novo.

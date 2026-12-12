@@ -1,3 +1,12 @@
+---
+modulo: M75
+anexo: catalogo-metricas
+estado: parcial
+completude: 30
+dono: ARQ
+prioridade: P1
+---
+
 # M75 Catálogo de métricas e matriz de gaps de emissão (rascunho)
 
 Complementa [M75](M75-vision-360-analytics-prediccion.md). Estado: `documentado`, para debate. Fórmulas são a definição de referência; versão `v1`, mudança cria `v2` sem reescrever histórico.
@@ -230,3 +239,8 @@ Estado em 2026-12-10 (main `d3586a4`): `appendEvents` só tem emissores em plata
 | M58 score | nenhuma (spec) | não | só o agregado por copropiedad | P3 |
 
 Ação: o CEO inclui na DoD de cada módulo "emite os eventos da linha deste catálogo e traz teste de contrato do payload sem PII". Onde o módulo ainda não tem tabela, a métrica nasce como `sin_datos`, e o painel mostra a cobertura em vez de zero.
+
+## Fusão SD3..5 (2026-12-12)
+
+Resíduo de produto fundido de `docs/product/` (original arquivado em `docs/archive/2026-12/product/`); itens abaixo entram no backlog/aceite desta spec nas seções indicadas:
+- `modulo-benchmarking-anonimo-portfolio.md`: GAP-24: métricas comparativas L1 opt-in, regras de anonimização → proposta M75 §1/§4 (spec não cita o arquivo)

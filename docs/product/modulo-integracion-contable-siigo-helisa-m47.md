@@ -1,12 +1,4 @@
----
-title: M47 — Integración contable Siigo / Helisa
-status: draft
-locale_producto: es-CO
-gap: GAP-C01
----
+<!-- redirect: docs/archive/2026-12/product/modulo-integracion-contable-siigo-helisa-m47.md -->
+# M47 — Sincronización ERP administradora (arquivado)
 
-# M47 — Sincronización ERP administradora
-
-Export/import plano contable y comprobantes hacia **Siigo**, **Helisa** u otros PT Colombia.
-
-**Piloto:** post M13 sandbox DIAN. **Relacionado:** migración U32 en M1.
+Conteúdo arquivado em [docs/archive/2026-12/product/modulo-integracion-contable-siigo-helisa-m47.md](../archive/2026-12/product/modulo-integracion-contable-siigo-helisa-m47.md) (fusão SD3..5, 2026-12-12). Spec vigente: ver índice de módulos.

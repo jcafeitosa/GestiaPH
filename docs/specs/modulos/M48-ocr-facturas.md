@@ -1,4 +1,14 @@
+---
+modulo: M48
+estado: planejado
+completude: 5
+dono: DB
+prioridade: P2
+---
+
 # M48 OCR de facturas de proveedor: especificação técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 5% · P2 · dono DB — [índice único de módulos](../../modulos/README.md). Provedor OCR não escolhido (decisão pendente, ver plano). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status: `spec-only`. Jurisdição: `CO`. Não é parecer jurídico nem contábil: regra de NIT, IVA, retenção e factura fica `[PENDENTE-ASESOR]` ou `[PENDENTE-CONTADOR]` até fonte verificada.
 
@@ -47,7 +57,7 @@ Público: `accountant` (confirma), `admin_ph` (sobe factura e acompanha), `revis
 
 Sem D-1 fechado, a revisão humana acima de limite não tem valor; a API responde `422 threshold_not_configured` (padrão de M53 §5).
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Legenda: `✔` permitido; `✖` negado; `✔ leitura` somente leitura; `AP` vira `ApprovalRequest` (ADR-019 §2).
 
@@ -66,6 +76,20 @@ Regras de papel:
 - Quem sobe e quem confirma podem ser a mesma pessoa, mas não aprovam o pagamento da CxP que criaram (M53 RN-1 e RN-11: cruzamento sem mesma pessoa em duas etapas).
 - Agente de extração lê, extrai e propõe. Não confirma CxP e não cria fornecedor (RN-8).
 - Cargos e mandato de agente: M52 (§3.1 e §4.4).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Contador | CxP rascunho sem digitar | subir, corrigir, confirmar CxP draft, anular com motivo | confirmação humana sempre; acima do limite, segunda pessoa (D-1) | extração e confiança | confirmação da CxP | — | — |
+| Admin_ph | factura do fornecedor registrada | subir e ver extração (leitura) | não corrigir nem confirmar | extração | upload | — | — |
+| Presidente/tesorero_consejo | pago autorizado | aprovar AP acima do limite e pago da CxP (M24/M9) | não aprovar CxP que criou (M53 RN-1) | AP e CxP | aprovação de pago | — | rejeitar AP |
+| Revisor_fiscal | trilha da ingestão | leitura de extração e trilha (M34) | — | trilha | — | honorários fora do app (D20) | apontar factura indevida |
+| Proveedor/fornecedor | factura reconhecida e paga | emitir factura válida (NIT, número, IVA) | dados fiscais verdadeiros | estado via administradora | — | recebe fora do fluxo de cota; pago a fornecedor é do condomínio (M24) | via SAC/administradora |
+| Agente de extração | extrair com confiança | ler e propor campos | não confirma CxP nem cria fornecedor (RN-8) | documento asignado | propõe | — | — |
+| DIAN | factura eletrônica válida | validar documento do emitente | — | FE do fornecedor | aceitação | — | — |
+| Residente | custo do conjunto transparente | — | — | resumo de gastos via consejo | — | cota que financia a CxP (D20) | PQRS/SAC |
+| Plataforma (GestiaPH) | `needs_review` quando incerto (RN-4) | — | nunca CxP automática sem humano | métricas de confiança | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 

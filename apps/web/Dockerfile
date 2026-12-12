@@ -16,6 +16,7 @@ COPY apps/web apps/web
 RUN bun run --cwd apps/web build
 
 FROM nginx:1.30-alpine
+RUN apk add --no-cache --upgrade busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 ssl_client=1.37.0-r32
 # An empty default keeps connect-src 'self' and prevents "unknown livekit_csp_connect variable" when unset in production.
 ENV LIVEKIT_CSP_CONNECT=""
 # The image entrypoint renders templates into conf.d; only environment variables matching its filter are substituted.

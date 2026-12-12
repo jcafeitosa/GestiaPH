@@ -9,7 +9,7 @@ debate: docs/programa/debates/debate-sa.md
 
 # Arquitetura de solução (visão cliente)
 
-Complementa [modelo-clientes-dashboards-integrados.md](../programa/modelo-clientes-dashboards-integrados.md) e [posicionamento-soma-competidores.md](../product/posicionamento-soma-competidores.md#41-capas-comerciales-a--b--c).
+Complementa [modelo-clientes-dashboards-integrados.md](../archive/2026-12/programa/modelo-clientes-dashboards-integrados.md) e [posicionamento-soma-competidores.md](../product/posicionamento-soma-competidores.md#41-capas-comerciales-a--b--c).
 
 ## 1. Camadas de cliente
 
@@ -30,17 +30,17 @@ Complementa [modelo-clientes-dashboards-integrados.md](../programa/modelo-client
 | **B** | A + contabilidad export, 1 OEM acceso ref., asambleas light | PT DIAN path; hardware lab | G-FISC, G-HW-OEM |
 | **C** | B + marketplace, ads, M37–M39, apps nativas | BSP, reloj, Google, firma | G-* módulo |
 
-Venta **Capa C** exige checklist U1–U55 + acta [G-SCOPE](../programa/acta-g-scope-ceo.md).
+Venta **Capa C** exige checklist U1–U55 + acta [G-SCOPE](../archive/2026-12/programa/acta-g-scope-ceo.md).
 
 ## 3. Fluxos solução (índice)
 
 | Fluxo | Documentación |
 | --- | --- |
-| Onboarding L1/L2 | [playbook-onboarding-cliente.md](../programa/playbook-onboarding-cliente.md) |
+| Onboarding L1/L2 | [playbook-onboarding-cliente.md](../implantacion/playbook-onboarding.md) |
 | Pago residente Wompi | [integracion-wompi.md](../engineering/integracion-wompi.md) + ADR-002 |
 | Traspaso administradora | [modulo-cambio-administradora.md](../product/modulo-cambio-administradora.md) |
 | Asamblea + firma | M10 + M36 + ADR-005 |
-| SAC multinivel | M33 + [debate-cpo-m32-m34](../programa/debates/debate-cpo-m32-m34-governanca-ph.md) |
+| SAC multinivel | M33 + [debate-cpo-m32-m34](../archive/2026-12/programa/debates/debate-cpo-m32-m34-governanca-ph.md) |
 
 ## 4. Deploy ofertado
 

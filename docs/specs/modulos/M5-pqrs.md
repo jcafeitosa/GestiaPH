@@ -1,9 +1,19 @@
+---
+modulo: M5
+estado: parcial
+completude: 45
+dono: SD
+prioridade: P0
+---
+
 # M5 PQRS: especificação técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 45% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Radicar/listar/detalhe/status com radicado; sem solicitante, prazo/SLA, histórico ou resposta ao residente (draft #231). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `parcial`. Listagem e radicação persistidas em Postgres (migration `apps/api/db/migrations/0013_operations_tenant_tables.sql`, tabela `pqrs` com RLS por `coproperty_id`; acesso via `apps/api/src/modules/operations/store.ts` em transação de tenant; isolamento coberto por `apps/api/src/modules/operations/tenant-isolation.test.ts`, verificado em Postgres limpo em 2026-12-09: 286 pass, 0 fail). Seed de desenvolvimento em `seedOperationsFixtures`. Sem as regras de negócio da spec: ver seções 4 e 9.
 Status de preparação: `bloqueado` (gates G-LEGAL-PQRS, G-TENANT, G-IA; decisões pendentes CEO: D-1, D-2, D-3, D-4, D-6, D-10, D-12, D-13, D-14; pendente asesor: D-5).
 
-Fonte de produto: [matriz PQRS](../../product/matriz-pqrs-tipos-plazos.md) (`status: draft_pending_counsel`), [enrutamiento M5/M11/M21/M25/M33](../../product/submodulo-enrutamiento-novedades-m5-m21-m11.md) (`status: accepted`), [catálogo de módulos](../../programa/catalogo-modulos.md) (linha M5, `:31` e `:37`).
+Fonte de produto: [matriz PQRS](../../product/matriz-pqrs-tipos-plazos.md) (`status: draft_pending_counsel`), [enrutamiento M5/M11/M21/M25/M33](../../product/submodulo-enrutamiento-novedades-m5-m21-m11.md) (`status: accepted`), [catálogo de módulos](../../archive/2026-12/programa/catalogo-modulos.md) (linha M5, `:31` e `:37`).
 
 ## 1. Escopo
 
@@ -20,6 +30,11 @@ Entra (escopo completo):
 Não entra (módulo dono ou decisão registrada):
 - Resposta de fundo por IA sem aprovação humana registrada (D-12; G-IA, ADR-019): ver seção 14.
 - Cobrança (M8), convivência formal (M25) e SAC da plataforma (M33).
+- **Fronteira D21 (Julio, 2026-12-12):** o SAC (M33) é o canal único
+  residente↔condomínio e condomínio↔administradora; PQRS formal continua em
+  M5 com radicado próprio, mas o contato e o diálogo com o residente acontecem
+  e ficam registrados no SAC — todo contato iniciado pelo condomínio gera
+  registro no SAC e voz é transcrita com áudio vinculado.
 - Notificações por WhatsApp (M6; ADR-010, G-LEGAL-WHATSAPP).
 
 Público: residente e copropietário (criar; listar, conforme D-4), administrador PH e staff (listar, tratar), consejo (listar).
@@ -41,7 +56,7 @@ Conflito de gate: E1 aparece como `GO condicionado` com G-LEGAL-PQRS (`critico-c
 
 Liberação: nenhuma linha de PQRS de produção antes de G-TENANT e G-LEGAL-PQRS (E2). Desenvolvimento com dados sintéticos e fixtures pode continuar após D-1 a D-4 terem estado definido.
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Matriz planejada. A coluna "Código hoje" indica o que já existe em `apps/api/src/modules/operations/handlers.ts`.
 
@@ -57,6 +72,19 @@ Matriz planejada. A coluna "Código hoje" indica o que já existe em `apps/api/s
 Código hoje: listar e ler um caso aceitam `ADMIN_PH`, `STAFF`, `PRESIDENTE_CONSEJO`, `CONSEJERO` (`PQRS_READ_ROLES` em `handlers.ts`); criar aceita `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`. Residente e copropietario recebem 403 `forbidden_role` em `GET /v1/pqrs` e `GET /v1/pqrs/:id` (C-1): a tabela `pqrs` não tem coluna de requerente, então a API não distingue o caso próprio do caso de um vizinho. O acesso do residente ao próprio caso volta com D-4 e o vínculo ao requerente (pendente). Não há RBAC por estado. `legal_tenant` não existe em `apps/api/src/auth/roles.ts:6-21`. Os papéis `tesorero_consejo`, `secretario_consejo`, `accountant`, `porteria`, `director` existem em roles.ts, mas não têm acesso a PQRS no código.
 
 Fonte da matriz de permissões: [matriz PQRS, seção "Operación por agente"](../../product/matriz-pqrs-tipos-plazos.md) e [ADR-019 `:44`, `:55`](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) (dictamen e texto jurídico somente humano).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente/copropietario | resposta de fundo no prazo | radicar e ver o próprio caso (D-4) | fatos verdadeiros, canal único SAC (D21) | próprio caso e histórico | radicar, complementar | — | reabrir/contestar resposta no SAC |
+| Admin_ph | resolver sem vencer prazo | mudar estado, asignar, responder (humano) | resposta de fundo humana; IA sem aprovação ✖ | casos do conjunto | estado e resposta | — | — |
+| Staff | executar a tarefa do caso | listar/ler, mudar estado (planejado) | registrar avanço | casos asignados | avanço operacional | — | via admin_ph |
+| Consejo | fiscalização de prazos | leitura | não responder pelo admin | casos e prazos | — | — | apontar vencimento |
+| Administradora (director) | consolidado da carteira | consolidado via M14 | não ver caso individual sem papel | agregado | política de prazos com legal | assinatura (M60) | via SAC/contrato |
+| Legal tenant/asesor | matriz de tipos e prazos conforme lei | editar texto jurídico (somente asesor) | prazos com fonte, `[PENDENTE-ASESOR]` | casos jurídicos | matriz legal | honorários fora do app (D20) | — |
+| Plataforma (GestiaPH) | roteamento por type_code | — | registro de todo contato de saída no SAC (D21), voz transcrita com áudio | métricas de SLA | — | custo da operação | — |
+| Autoridade (SIC/alcaldía, conforme tipo) | direito de petição cumprido | fiscalizar | — | sob requerimento | sanção `[PENDENTE-ASESOR]` | — | recebe escalação do residente |
 
 ## 4. Histórias e regras de negócio
 
@@ -191,7 +219,7 @@ Mapeamento a RN/US. Cada teste deve falhar com um defeito plausível de consumid
 
 ## 11. Debate e decisões
 
-Debate simulado com a equipe completa (CEO, CTO, SD, SA, DP, CPO, CFO, COO, CMO, CHRO, CCO, CCS, CSO, Legal, Crítico). Não é decisão do CEO. Fontes: [debate-cpo](../../programa/debates/debate-cpo.md), [debate-cto](../../programa/debates/debate-cto.md), [debate-critic](../../programa/debates/debate-critic.md) (R3 e R6), [debate-legal](../../programa/debates/debate-legal.md) (Rodada 1), [debate-cso](../../programa/debates/debate-cso.md), [debate-cmo](../../programa/debates/debate-cmo.md), [debate-ccs](../../programa/debates/debate-ccs.md), [debate-cco](../../programa/debates/debate-cco.md), [debate-coo](../../programa/debates/debate-coo.md), [debate-chro](../../programa/debates/debate-chro.md), [debate-cfo](../../programa/debates/debate-cfo.md), [debate-sd](../../programa/debates/debate-sd.md), [debate-sa](../../programa/debates/debate-sa.md), [debate-dp](../../programa/debates/debate-dp.md).
+Debate simulado com a equipe completa (CEO, CTO, SD, SA, DP, CPO, CFO, COO, CMO, CHRO, CCO, CCS, CSO, Legal, Crítico). Não é decisão do CEO. Fontes: [debate-cpo](../../archive/2026-12/programa/debates/debate-cpo.md), [debate-cto](../../archive/2026-12/programa/debates/debate-cto.md), [debate-critic](../../archive/2026-12/programa/debates/debate-critic.md) (R3 e R6), [debate-legal](../../archive/2026-12/programa/debates/debate-legal.md) (Rodada 1), [debate-cso](../../archive/2026-12/programa/debates/debate-cso.md), [debate-cmo](../../archive/2026-12/programa/debates/debate-cmo.md), [debate-ccs](../../archive/2026-12/programa/debates/debate-ccs.md), [debate-cco](../../archive/2026-12/programa/debates/debate-cco.md), [debate-coo](../../archive/2026-12/programa/debates/debate-coo.md), [debate-chro](../../archive/2026-12/programa/debates/debate-chro.md), [debate-cfo](../../archive/2026-12/programa/debates/debate-cfo.md), [debate-sd](../../archive/2026-12/programa/debates/debate-sd.md), [debate-sa](../../archive/2026-12/programa/debates/debate-sa.md), [debate-dp](../../archive/2026-12/programa/debates/debate-dp.md).
 
 | Papel | Posição | Objeção / condição |
 | --- | --- | --- |
@@ -228,7 +256,7 @@ Decisões:
 | D-11 | Padronizar contrato em snake_case (`copropertyId` → `coproperty_id`). | `packages/contracts/src/operations.ts:16-28` | `aceita` (engenharia), na migração do contrato |
 | D-12 | Resposta de fundo sempre humana; agente só recebe, classifica e roteia. | [ADR-019 `:55`](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md); matriz "Operación por agente" | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): resposta de fundo sempre humana; agente só recebe, classifica e roteia: alinhado ao HUMAN_ONLY do ADR-019 para respostas formais |
 | D-13 | Notificação ao consejo quando o tipo exige (`requires_board_notification`) e campo `public_transparency_m32`: sem texto jurídico. | matriz PQRS (`matriz-pqrs-tipos-plazos.md`); campos ausentes em `PqrsRecord` (seção 5) | `pendente CEO` + asesor |
-| D-14 | Anexos, portabilidade e exportação self-service: formato e prazo não definidos (Q-6); pré-condição de GA. | [cluster-operacao-soporte.md:283](../../programa/gates/cluster-operacao-soporte.md) (OPS-02); [debate-ccs.md:105](../../programa/debates/debate-ccs.md) | `pendente CEO` + operação (OPS-02); parte jurídica `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: consulta 10 dias úteis, reclamo 15 ([resolução](../../programa/resolucoes-juridicas-retencao-2026-12-10.md#m5-d-14-prazo-de-resposta-ao-titular-e-exportação)) |
+| D-14 | Anexos, portabilidade e exportação self-service: formato e prazo não definidos (Q-6); pré-condição de GA. | [cluster-operacao-soporte.md:283](../../archive/2026-12/programa/gates/cluster-operacao-soporte.md) (OPS-02); [debate-ccs.md:105](../../archive/2026-12/programa/debates/debate-ccs.md) | `pendente CEO` + operação (OPS-02); parte jurídica `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: consulta 10 dias úteis, reclamo 15 ([resolução](../../archive/2026-12/programa/resolucoes-juridicas-retencao-2026-12-10.md#m5-d-14-prazo-de-resposta-ao-titular-e-exportação)) |
 | D-15 | Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou campo brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |
 
 Objeções do Crítico (C-n):
@@ -249,7 +277,7 @@ Objeções do Crítico (C-n):
 | Q-6 | ¿Cuál es el formato de exportación de PQRS y el plazo de portabilidad al terminar contrato? | operación (OPS-02) + asesor |
 | Q-7 | ¿La app de residente es nativa o PWA para M5? (catálogo `:31` vs `:37`) | CPO + CEO |
 | Q-8 | ¿Qué estado de G-LEGAL-PQRS vale: `abierto` o `en progreso`? (D-6) | CEO |
-| Q-9 | ¿Qué pasa con un `type_code` no reconocido: fallback o rechazo? (D-10). Recomendación CPO: rechazo 422 con opción "otro" ([R-7](../../programa/decisoes-cpo-2026-12-09.md)). | CPO + CEO |
+| Q-9 | ¿Qué pasa con un `type_code` no reconocido: fallback o rechazo? (D-10). Recomendación CPO: rechazo 422 con opción "otro" ([R-7](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md)). | CPO + CEO |
 
 ## 13. Riscos e dependências
 

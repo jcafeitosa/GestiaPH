@@ -1,4 +1,16 @@
+---
+modulo: M33
+estado: parcial
+completude: 20
+dono: SEG
+prioridade: P2
+---
+
 # M33 SAC multinivel: especificação técnica
+
+> **D21 (2026-12-12):** SAC é o canal único residente↔condomínio e condomínio↔administradora; todo contato de saída gera registro no SAC e toda voz é transcrita com áudio vinculado. Desenho completo: [SAC canal único](../../desenhos/2026-12/sac/README.md). Registro: [decisões D6/D19/D20/D21](../../product/decisoes.md).
+>
+> **Estado auditado (2026-12-12):** `parcial` · 20% · P2 · dono SEG — [índice único de módulos](../../modulos/README.md). Lista L2 persistida (`sac_ticket` RLS); níveis L0/L1 e canais só spec. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `parcial`. Listagem de tickets (nível L2) persistida em Postgres (migration `apps/api/db/migrations/0013_operations_tenant_tables.sql`, tabela `sac_ticket` com RLS por `coproperty_id`; acesso via `apps/api/src/modules/operations/store.ts` em transação de tenant; isolamento coberto por `apps/api/src/modules/operations/tenant-isolation.test.ts`, verificado em Postgres limpo em 2026-12-09: 286 pass, 0 fail). Seed de desenvolvimento em `seedOperationsFixtures`. Sem as regras de negócio da spec: ver seções 4 e 9.
 Status de preparação: `bloqueado` (G-SAC-TIER, G-TENANT, G-OPS e G-PLATFORM-ADMIN abertos; decisões D-1, D-3 a D-13 pendentes).
@@ -9,10 +21,10 @@ Fontes:
 - [Departamento SAC (DPT-18)](../../product/departamento-sac-atencion-cliente.md) (superfícies e atores por nível)
 - [Runbook SAC L0](../../ops/runbook-sac-l0.md) (roster P0 24×7, PII em L0, checklist de gate)
 - [Acta Ops roster SAC L0](../../ops/acta-ops-sac-l0-roster.md) (acta humana pendente, status `in_progress`)
-- [Catálogo de módulos](../../programa/catalogo-modulos.md) (M33, linha 70 e épica E1 ext., linha 111)
-- [Crítico consolidado](../../programa/critico-consolidado.md) (tabela de gates)
-- [Revisão Crítico M32–M34](../../programa/critico-revisao-m32-m34.md) (achados M33 com owner)
-- [Debate CPO M32–M34](../../programa/debates/debate-cpo-m32-m34-governanca-ph.md) e [debate CCS](../../programa/debates/debate-ccs.md) (rodadas de SAC)
+- [Catálogo de módulos](../../archive/2026-12/programa/catalogo-modulos.md) (M33, linha 70 e épica E1 ext., linha 111)
+- [Crítico consolidado](../../archive/2026-12/programa/critico-consolidado.md) (tabela de gates)
+- [Revisão Crítico M32–M34](../../archive/2026-12/programa/critico-revisao-m32-m34.md) (achados M33 com owner)
+- [Debate CPO M32–M34](../../archive/2026-12/programa/debates/debate-cpo-m32-m34-governanca-ph.md) e [debate CCS](../../archive/2026-12/programa/debates/debate-ccs.md) (rodadas de SAC)
 - [ADR-019 operação por agentes](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md) (ações `HUMAN_ONLY`)
 - [ADR-020 comunicações](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) e [especificação de comunicações §1](../../engineering/plataforma-comunicaciones-notificaciones-eventos.md) (chat humano fora de escopo)
 

@@ -1,4 +1,14 @@
+---
+modulo: M7
+estado: parcial
+completude: 65
+dono: SD
+prioridade: P1
+---
+
 # M7 Reservas de zonas comunes: spec técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 65% · P1 · dono SD — [índice único de módulos](../../modulos/README.md). Ciclo de reserva completo com EXCLUDE e eventos; sem CRUD de áreas, blackouts, cobro ou check-in. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 > Resoluções jurídicas **provisórias** (não é parecer): `docs/programa/resolucoes-juridicas-provisorias-2026-12-10.md` (PA-xx por tema). Revisão do asesor pendente.
 
@@ -10,7 +20,7 @@ Jurisdição aplicável: `CO` (`country_code` = `CO`). Expansão prevista: Amér
 Fontes:
 - [Reservas de zonas comunes (canônico)](../../product/modulo-reservas-zonas-comunes.md), `module_id: M7`, `status: accepted`.
 - [Reservas (duplicata PWA)](../../product/modulo-reservas.md), sem front matter; diz "Completo (2026-12-08)". Divergente do código (ver D-5).
-- [Catálogo de módulos](../../programa/catalogo-modulos.md) (M7 aparece em duas linhas com o mesmo ID; ver Conflitos de fonte).
+- [Catálogo de módulos](../../archive/2026-12/programa/catalogo-modulos.md) (M7 aparece em duas linhas com o mesmo ID; ver Conflitos de fonte).
 - [Pagos de residentes](../../product/modulo-pagos-residente.md) (reservas como cobro opcional; rótulo de prioridade da fonte, ver D-1).
 
 ## 1. Escopo
@@ -33,8 +43,8 @@ Não entra (módulo dono; itens fora do sistema estão em §14):
 
 | Gate | Estado | Efeito em M7 | Evidência |
 | --- | --- | --- | --- |
-| G-TENANT | `en progreso` | Bloqueia GA E1–E6. `common_area` e `reservation` têm RLS por `coproperty_id` (migration `0013_operations_tenant_tables.sql`, `schema.ts:563`, `:579`; prova em `operations/tenant-isolation.test.ts`); falta `unit_id` como FK a unidades (M1). | [critico-consolidado.md](../../programa/critico-consolidado.md) L25, L80 |
-| G-HW-OEM | en progreso | Catálogo põe M7 em E2 junto com M12 (MQTT/OEM). Veredicto: NO-GO GA hardware. Reservas não dependem de hardware; o vínculo é de agrupamento de épica (ver C-n Crítico). | `critico-consolidado.md` L115, L150; [debate-critic.md](../../programa/debates/debate-critic.md) L326 |
+| G-TENANT | `en progreso` | Bloqueia GA E1–E6. `common_area` e `reservation` têm RLS por `coproperty_id` (migration `0013_operations_tenant_tables.sql`, `schema.ts:563`, `:579`; prova em `operations/tenant-isolation.test.ts`); falta `unit_id` como FK a unidades (M1). | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) L25, L80 |
+| G-HW-OEM | en progreso | Catálogo põe M7 em E2 junto com M12 (MQTT/OEM). Veredicto: NO-GO GA hardware. Reservas não dependem de hardware; o vínculo é de agrupamento de épica (ver C-n Crítico). | `critico-consolidado.md` L115, L150; [debate-critic.md](../../archive/2026-12/programa/debates/debate-critic.md) L326 |
 | G-OPS | en progreso | R48: "Reservas/taskboard/seguridad só doc"; pede slice E2 dev para M7/M11/M21. | `critico-consolidado.md` L186 (R48) |
 | G-PAY | en progreso | Só se o cobro de reserva entrar (D-1). | `critico-consolidado.md` L32 |
 | G-FISC | en progreso | Recibo de cobro de reserva ≠ factura electrónica. Só se D-1 aprovar cobro. | `critico-consolidado.md` L31 |
@@ -42,7 +52,7 @@ Não entra (módulo dono; itens fora do sistema estão em §14):
 | G-COMMS-PLATFORM | propuesto | Recordatorios e cancelaciones por M6 exigem envelope de evento (ADR-020). | `critico-consolidado.md` L75; [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) |
 | G-LEGAL-COMMS-HORARIO | abierto | Horario de avisos a residentes (recordatorios). | `critico-consolidado.md` L77 |
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Matriz derivada de `apps/api/src/modules/operations/handlers.ts`. Coluna "Estado" indica se existe no código ou é planejada.
 
@@ -57,17 +67,30 @@ Matriz derivada de `apps/api/src/modules/operations/handlers.ts`. Coluna "Estado
 | Reserva em nome de residente (com motivo) | ✔ | ✖ | ✖ | ✖ | ✖ | planejado (COO) |
 | Blackout e RuleSet por zona | ✔ | ✖ | ✖ | ✖ | ✖ | planejado |
 
-Papéis mencionados no código: `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`, `PORTERIA`, `STAFF` (enum em `apps/api/src/auth/roles.ts` L6–20). Nota: `copropietario` não residente não deve pagar nem reservar como residente (CPO, [debate-cpo.md](../../programa/debates/debate-cpo.md) L56–57).
+Papéis mencionados no código: `ADMIN_PH`, `RESIDENTE`, `COPROPIETARIO`, `PORTERIA`, `STAFF` (enum em `apps/api/src/auth/roles.ts` L6–20). Nota: `copropietario` não residente não deve pagar nem reservar como residente (CPO, [debate-cpo.md](../../archive/2026-12/programa/debates/debate-cpo.md) L56–57).
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | usar a zona comum sem conflito | reservar/cancelar a própria, ver disponibilidade | aforo, horário e cuidado da zona | zonas e reservas | reserva própria | depósito/multa como cargo do condomínio (M8/D-1), pago no app (D20) | PQRS/SAC por rejeição/multa |
+| Copropietario não residente | direito sobre bem comum | listar zonas/reservas | não reservar/pagar como residente (nota CPO) | zonas e reservas | — | — | via consejo/SAC |
+| Admin_ph | agenda sem solapamento | aprovar/rejeitar, blackout, RuleSet, reservar em nome com motivo | motivo em exceção, regra igual para todos | tudo do conjunto | aprovação e regras da zona | — | — |
+| Portería | controlar uso no dia | listar zonas/reservas | não criar reserva | reservas do dia | admitir conforme reserva | — | via admin_ph |
+| Staff | preparar a zona | listar zonas | — | zonas | — | — | via admin_ph |
+| Consejo | regra de uso do bem comum | leitura de ocupação | aprovar RuleSet com admin_ph | ocupação agregada | política de zonas | — | apontar favoritismo |
+| Convidado do residente | usar a zona com o anfitrião | acesso vinculado à reserva | cumprir regra da zona | — | — | — (terceiro nunca paga pelo app, D20) | via residente |
+| Plataforma (GestiaPH) | validação de aforo/solapamento | — | fechar lacuna de reserva para unidade ajena | métricas de ocupação | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 
 | ID | História | Regra | Fonte e estado |
 | --- | --- | --- | --- |
 | US-1 | Como residente, quero ver as zonas da minha copropiedade. | RN-1: lista restrita ao `coproperty_id` do header `X-Coproperty-Id`. | Fixture: `dev-fixtures.ts` L398–400 (`scope`). |
-| US-2 | Como residente, quero reservar uma zona livre para meu horário. | RN-2: sem solapamento com reservas `pending` ou `confirmed` da mesma zona. RN-3: `guest_count` ≤ `max_occupancy`. RN-4: zona `auto` → `confirmed`; `manual` → `pending`. | Fixture: `dev-fixtures.ts` L389–395 (`rangesOverlap`), L414–441 (`createReservation`). Risco de aprovação automática: [debate-coo.md](../../programa/debates/debate-coo.md) L78. |
+| US-2 | Como residente, quero reservar uma zona livre para meu horário. | RN-2: sem solapamento com reservas `pending` ou `confirmed` da mesma zona. RN-3: `guest_count` ≤ `max_occupancy`. RN-4: zona `auto` → `confirmed`; `manual` → `pending`. | Fixture: `dev-fixtures.ts` L389–395 (`rangesOverlap`), L414–441 (`createReservation`). Risco de aprovação automática: [debate-coo.md](../../archive/2026-12/programa/debates/debate-coo.md) L78. |
 | US-3 | Como administrador, quero aprovar ou rechazar reservas pendentes. | RN-4b: só `ADMIN_PH` transita `pending` → `confirmed` ou `rejected`. | Planejado. Fonte: [modulo-reservas-zonas-comunes.md](../../product/modulo-reservas-zonas-comunes.md) (cola admin). |
 | US-4 | Como titular, quero cancelar minha reserva. | RN-5: cancelación libera o horário. RN-5b: política de prazo de cancelación em Q-7. | Planejado. Fixture ignora `cancelled` no solapamento (`dev-fixtures.ts` L389–395 via `createReservation`). |
-| US-5 | Como administrador, quero reservar em nome de um residente com motivo registrado. | RN-6: gravar `created_by_user_id`, motivo em es-CO e notificar o titular. | Planejado. Fonte: [modulo-reservas-zonas-comunes.md](../../product/modulo-reservas-zonas-comunes.md) (reserva en nombre); [debate-coo.md](../../programa/debates/debate-coo.md) L86. |
+| US-5 | Como administrador, quero reservar em nome de um residente com motivo registrado. | RN-6: gravar `created_by_user_id`, motivo em es-CO e notificar o titular. | Planejado. Fonte: [modulo-reservas-zonas-comunes.md](../../product/modulo-reservas-zonas-comunes.md) (reserva en nombre); [debate-coo.md](../../archive/2026-12/programa/debates/debate-coo.md) L86. |
 | US-6 | Como administrador, quero bloquear franjas (manutenção, OT ativa). | RN-7: blackout impede criação e confirmação no intervalo. | Planejado. M11 declara "bloqueio de franjas de reservas (M7)" como planejado: [M11-mantenimiento.md](./M11-mantenimiento.md) L42, L59. |
 | US-7 | Como residente, quero receber confirmação e recordatorio. | RN-8: notificação de confirmação e recordatorio via M6. Horário de envio em Q-9. | Planejado. [M6-comunicaciones.md](./M6-comunicaciones.md); ADR-020. |
 
@@ -122,7 +145,7 @@ Planejado (não existe):
 
 ## 7. Integrações e eventos
 
-Hoje: nenhum evento é emitido pelas rotas de reserva (`handlers.ts` L149–214 não publica nada). Sem envelope de evento no repo ([cluster-plataforma.md](../../programa/gates/cluster-plataforma.md) L92).
+Hoje: nenhum evento é emitido pelas rotas de reserva (`handlers.ts` L149–214 não publica nada). Sem envelope de evento no repo ([cluster-plataforma.md](../../archive/2026-12/programa/gates/cluster-plataforma.md) L92).
 
 Planejado (após commit, via outbox, [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md)):
 
@@ -141,7 +164,7 @@ Integrações:
 
 ## 8. Requisitos não funcionais
 
-- Tenant: toda leitura e escrita com `coproperty_id` obrigatório, vindo do header validado (DP: não confiar no body, [debate-dp.md](../../programa/debates/debate-dp.md) L41). Hoje o `unit_id` vem do body sem validação (lacuna).
+- Tenant: toda leitura e escrita com `coproperty_id` obrigatório, vindo do header validado (DP: não confiar no body, [debate-dp.md](../../archive/2026-12/programa/debates/debate-dp.md) L41). Hoje o `unit_id` vem do body sem validação (lacuna).
 - Concorrência: `createReservation` (`store.ts:256`) toma `pg_advisory_xact_lock` por (copropiedade, zona) antes de checar sobreposição e aforo, então dois pedidos concorrentes para a mesma zona não passam juntos. Não há restrição `EXCLUDE` no banco: a garantia depende desse lock; o `id` vem de sequence (`reservation_id_seq`).
 - Fuso e formato: armazenar `timestamptz` em UTC; apresentar no fuso do `country_code` da copropiedad (`CO` → `America/Bogota`); mensagens no locale do país (`CO` → es-CO).
 - Auditoría: toda mutação grava ator, ação e motivo quando houver reserva em nome (M34).
@@ -191,34 +214,34 @@ Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o
 
 | Papel | Posição | Fonte |
 | --- | --- | --- |
-| CEO | Autoridade. Não decide sozinho. Decisões D-1 a D-5 aguardam CEO; D-6 a D-8 registradas aqui. | [ceo-orquestracao.md](../../programa/ceo-orquestracao.md) |
-| CTO | Bounded context `reservas`; mutações otimistas só em reservas (UX). Pede consistência local no servidor. | [debate-cto.md](../../programa/debates/debate-cto.md) L47, L148 |
-| SD | Limite de consistência local na reserva; eventos pós-commit para M6/M8. | [debate-sd.md](../../programa/debates/debate-sd.md) L24 (contextos) |
-| SA | M7 fora da capa A (núcleo: portería, PQRS, cartera básica, comunicaciones). | [debate-sa.md](../../programa/debates/debate-sa.md) L32 |
-| DP | `coproperty_id` só do header validado; não aceitar tenant no body. Hoje `unit_id` vem do body (lacuna). | [debate-dp.md](../../programa/debates/debate-dp.md) L41 |
-| CPO | M7 é P1 (demo, "si hay 2ª demo"); "pagar reserva BBQ" mezclado con cuota confunde contador. | [debate-cpo.md](../../programa/debates/debate-cpo.md) L50, L181 |
-| CFO | Sem menção a M7 em [debate-cfo.md](../../programa/debates/debate-cfo.md). [INFERENCE] cobro de reserva entra como cargo de cartera, exigiria causación; posição pendente (D-1). | debate-cfo.md (sem menção) |
-| COO | `max_occupancy`; reserva em nome com auditoría; auto-aprobación ignora aforo; ordem M4→M6→M7. | [debate-coo.md](../../programa/debates/debate-coo.md) L78, L86; [debate-coo-detalle-es-co.md](../../programa/debates/debate-coo-detalle-es-co.md) L192 |
-| CMO | Reservas incluídas no app residente, sem função bloqueada; banda de preço "+reservas". | [debate-cmo.md](../../programa/debates/debate-cmo.md) L93, L160 |
+| CEO | Autoridade. Não decide sozinho. Decisões D-1 a D-5 aguardam CEO; D-6 a D-8 registradas aqui. | [ceo-orquestracao.md](../../archive/2026-12/programa/ceo-orquestracao.md) |
+| CTO | Bounded context `reservas`; mutações otimistas só em reservas (UX). Pede consistência local no servidor. | [debate-cto.md](../../archive/2026-12/programa/debates/debate-cto.md) L47, L148 |
+| SD | Limite de consistência local na reserva; eventos pós-commit para M6/M8. | [debate-sd.md](../../archive/2026-12/programa/debates/debate-sd.md) L24 (contextos) |
+| SA | M7 fora da capa A (núcleo: portería, PQRS, cartera básica, comunicaciones). | [debate-sa.md](../../archive/2026-12/programa/debates/debate-sa.md) L32 |
+| DP | `coproperty_id` só do header validado; não aceitar tenant no body. Hoje `unit_id` vem do body (lacuna). | [debate-dp.md](../../archive/2026-12/programa/debates/debate-dp.md) L41 |
+| CPO | M7 é P1 (demo, "si hay 2ª demo"); "pagar reserva BBQ" mezclado con cuota confunde contador. | [debate-cpo.md](../../archive/2026-12/programa/debates/debate-cpo.md) L50, L181 |
+| CFO | Sem menção a M7 em [debate-cfo.md](../../archive/2026-12/programa/debates/debate-cfo.md). [INFERENCE] cobro de reserva entra como cargo de cartera, exigiria causación; posição pendente (D-1). | debate-cfo.md (sem menção) |
+| COO | `max_occupancy`; reserva em nome com auditoría; auto-aprobación ignora aforo; ordem M4→M6→M7. | [debate-coo.md](../../archive/2026-12/programa/debates/debate-coo.md) L78, L86; [debate-coo-detalle-es-co.md](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md) L192 |
+| CMO | Reservas incluídas no app residente, sem função bloqueada; banda de preço "+reservas". | [debate-cmo.md](../../archive/2026-12/programa/debates/debate-cmo.md) L93, L160 |
 | CHRO | Sem impacto: M7 não trata dados de RH nem escalas de pessoal (portería só consulta). | — |
 | CCO | Sem impacto: sem menção a M7 no debate comercial; reservas não alteram canal. | debate-cco.md (sem menção) |
-| CCS | Reservas entram nos dados operativos do traspaso M31 (`coproperty_id` obrigatório); P-COP "Reservas / avanzado". | [debate-ccs.md](../../programa/debates/debate-ccs.md) L225, L323 |
-| CSO | Escopo M7 com M3/M4/M11; PII de reserva (unit, guest_count) exige retenção definida. | [debate-cso.md](../../programa/debates/debate-cso.md) L144 |
-| Legal | Ley 675 referenciada; cobro, penalidad, no-show e retención → [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]. Sem parecer jurídico aqui. | [modulo-reservas-zonas-comunes.md](../../product/modulo-reservas-zonas-comunes.md) L13; [debate-legal.md](../../programa/debates/debate-legal.md) (sem menção a M7) |
-| Crítico | E2 "NO-GO GA" por G-HW-OEM (inadequado para reservas); E3 com "Reservas" conflitando; auto-aprobación sem aforo; "reservas só doc" (R48). | [debate-critic.md](../../programa/debates/debate-critic.md) L34, L326, L359; `critico-consolidado.md` L186 |
+| CCS | Reservas entram nos dados operativos do traspaso M31 (`coproperty_id` obrigatório); P-COP "Reservas / avanzado". | [debate-ccs.md](../../archive/2026-12/programa/debates/debate-ccs.md) L225, L323 |
+| CSO | Escopo M7 com M3/M4/M11; PII de reserva (unit, guest_count) exige retenção definida. | [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) L144 |
+| Legal | Ley 675 referenciada; cobro, penalidad, no-show e retención → [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]. Sem parecer jurídico aqui. | [modulo-reservas-zonas-comunes.md](../../product/modulo-reservas-zonas-comunes.md) L13; [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md) (sem menção a M7) |
+| Crítico | E2 "NO-GO GA" por G-HW-OEM (inadequado para reservas); E3 com "Reservas" conflitando; auto-aprobación sem aforo; "reservas só doc" (R48). | [debate-critic.md](../../archive/2026-12/programa/debates/debate-critic.md) L34, L326, L359; `critico-consolidado.md` L186 |
 
 ### Decisões pendentes (D-n)
 
 | ID | Tema | Estado | Fontes em conflito |
 | --- | --- | --- | --- |
-| D-1 | Cobro de depósito ou multa de reserva: entra em M8 (cargo) e com qual regra de cobro? | CEO 2026-12-10: entra na cartera como cargo; regra de cobro a definir; aceita (delegada, 2026-12-10) (+ CFO/contador) | `modulo-pagos-residente.md` L15 "opcional fase 2" (rótulo de prioridade); `modulo-reservas.md` L24 "fuera MVP, solo flag manual" (rótulo de prioridade; conflito entre as fontes); `modulo-reservas-zonas-comunes.md` (M8 opcional); [M8-cartera.md](./M8-cartera.md) não contempla reserva · **Delegada 2026-12-10:** tipo de cargo próprio na cartera, desligado por padrão, sem tratamento fiscal automático ([detalhe](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) |
+| D-1 | Cobro de depósito ou multa de reserva: entra em M8 (cargo) e com qual regra de cobro? | CEO 2026-12-10: entra na cartera como cargo; regra de cobro pendente em D-1 (dono CEO/CFO); aceita (delegada, 2026-12-10) (+ CFO/contador) | `modulo-pagos-residente.md` L15 "opcional fase 2" (rótulo de prioridade); `modulo-reservas.md` L24 "fuera MVP, solo flag manual" (rótulo de prioridade; conflito entre as fontes); `modulo-reservas-zonas-comunes.md` (M8 opcional); [M8-cartera.md](./M8-cartera.md) não contempla reserva · **Delegada 2026-12-10:** tipo de cargo próprio na cartera, desligado por padrão, sem tratamento fiscal automático ([detalhe](../../archive/2026-12/programa/decisoes-delegadas-onda1-2026-12-10.md)) |
 | D-2 | Limite de 2 reservas activas por unidad | `aceita` (CEO, 2026-12-10): limite parametrizável por copropriedade | Canônico marca "sugerido"; sem fonte legal |
 | D-3 | Aprovação manual por zona sensível | `aceita` (CEO, 2026-12-10): todas as zonas com aprovação automática (a checagem de aforo continua no código) | Canônico: manual para zonas sensíveis; fixture: salón manual, BBQ auto (`dev-fixtures.ts` L205–220); COO: auto ignora aforo |
 | D-4 | Duração máxima 4 h BBQ/salón | `aceita` (CEO, 2026-12-10): duração máxima parametrizável por zona | Só na duplicata (`modulo-reservas.md` L23) |
 | D-5 | Estado "Completo" de `modulo-reservas.md` vs fixture | `aceita` (CEO, 2026-12-10): marcar `modulo-reservas.md` como duplicata e apontar para a spec técnica (reconciliação, M7-7) | `modulo-reservas.md` L1–3 "Completo (2026-12-08)"; código fixture |
 | D-6 | Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou canal brasileiro. | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) | `docs/specs/modulos/README.md`, seção Jurisdição |
 | D-7 | Reserva por linguagem natural (IA-06) fora do sistema. | `aceita` (dono CEO) | [modulo-ia-canales-multicanal.md](../../product/modulo-ia-canales-multicanal.md) L29 ("No") |
-| D-8 | App residente nativa, marketplace e sincronização com calendários externos fora do sistema. | `aceita` (CEO, 2026-12-10): app nativo do residente, marketplace e sincronização com calendários externos entram no escopo | [INFERÊNCIA]: lista "Fora de escopo nesta fase" da versão anterior deste arquivo; sem fonte de decisão localizada · **Delegada 2026-12-10:** as três frentes entram como módulos existentes (apps móveis, M27–M30, M38); o M7 expõe API e eventos ([detalhe](../../programa/decisoes-delegadas-onda1-2026-12-10.md)) |
+| D-8 | App residente nativa, marketplace e sincronização com calendários externos fora do sistema. | `aceita` (CEO, 2026-12-10): app nativo do residente, marketplace e sincronização com calendários externos entram no escopo | [INFERÊNCIA]: lista "Fora de escopo nesta fase" da versão anterior deste arquivo; sem fonte de decisão localizada · **Delegada 2026-12-10:** as três frentes entram como módulos existentes (apps móveis, M27–M30, M38); o M7 expõe API e eventos ([detalhe](../../archive/2026-12/programa/decisoes-delegadas-onda1-2026-12-10.md)) |
 
 ### Objeções (C-n)
 
@@ -275,11 +298,11 @@ Roster completo da equipe. Cada linha cita a fonte; papel sem impacto registra o
 ## Anexo: Conflitos de fonte
 
 - Duas linhas com ID M7 no catálogo: `catalogo-modulos.md` L33 (canônico) e L39 (PWA duplicata), mais L41 (mercado).
-- Épica de M7: `catalogo-modulos.md` L100 "E2 M12, M7 (opc.)"; [debate-critic.md](../../programa/debates/debate-critic.md) L34 "Post-MVP"; L326 "E2 GO diseño / NO-GO GA hardware"; L359 "E3 Reservas".
+- Épica de M7: `catalogo-modulos.md` L100 "E2 M12, M7 (opc.)"; [debate-critic.md](../../archive/2026-12/programa/debates/debate-critic.md) L34 "Post-MVP"; L326 "E2 GO diseño / NO-GO GA hardware"; L359 "E3 Reservas".
 - G-TENANT: versão anterior deste arquivo dizia "abierto"; `critico-consolidado.md` L25 diz "en progreso" (2026-12-09).
 - `critico-consolidado.md` L150 "E2 M12, M7" sem "(opc.)" do catálogo L100.
-- Ordem: [debate-coo-detalle-es-co.md](../../programa/debates/debate-coo-detalle-es-co.md) L192 (M3→M4→M6→M7→M11+M23→M24) vs catálogo E1–E2.
-- IDs de módulo: [debate-coo.md](../../programa/debates/debate-coo.md) usa M15–M17 para patrimonio/proveedores/multi-sede; debate-coo-detalle G0-1 usa M23/M24 e reserva M15–M18.
+- Ordem: [debate-coo-detalle-es-co.md](../../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md) L192 (M3→M4→M6→M7→M11+M23→M24) vs catálogo E1–E2.
+- IDs de módulo: [debate-coo.md](../../archive/2026-12/programa/debates/debate-coo.md) usa M15–M17 para patrimonio/proveedores/multi-sede; debate-coo-detalle G0-1 usa M23/M24 e reserva M15–M18.
 - Duplicata PWA: "Completo" (`modulo-reservas.md` L1–3) vs fixture (D-5).
 - Shell DB: versão anterior deste arquivo dizia DB-A/DB-B sem atribuir; `modulo-reservas.md` L65 pede export de plantilla DB-B.
 

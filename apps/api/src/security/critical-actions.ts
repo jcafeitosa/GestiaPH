@@ -8,7 +8,7 @@ export type ActionClassification = "critical" | "routine";
 export type ActionRisk = "low" | "medium" | "high" | "critical";
 
 /**
- * When M53 may hold an action (see docs/programa/antifraude-matriz-acoes-criticas.md, section 5):
+ * When M53 may hold an action (see docs/archive/2026-12/programa/antifraude-matriz-acoes-criticas.md, section 5):
  * - "before": evaluated and held before it takes effect. Always paired with holdRecommended true.
  * - "never": never held. Incident response, revocation (reduces privilege) or a PSP event that must be applied.
  * - "after": the effect happens first and M53 evaluates it afterwards (incident response only).
@@ -111,6 +111,45 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 		humanOnly: false,
 		reason:
 			"Public pre-tenant announcement from an edge appliance; stores hashes only and grants no access until a tenant admin claims the code.",
+	},
+	{
+		method: "POST",
+		path: "/v1/intranet/events",
+		module: "M69",
+		action: "intranet.event.create",
+		classification: "routine",
+		risk: "low",
+		signals: [],
+		holdRecommended: false,
+		humanOnly: false,
+		reason:
+			"Creates an agenda event for the copropiedad (informational); no money, access grant or controlled record.",
+	},
+	{
+		method: "PATCH",
+		path: "/v1/intranet/events/:id",
+		module: "M69",
+		action: "intranet.event.update",
+		classification: "routine",
+		risk: "low",
+		signals: [],
+		holdRecommended: false,
+		humanOnly: false,
+		reason:
+			"Edits or cancels an agenda event (informational content); no money, access grant or controlled record.",
+	},
+	{
+		method: "PUT",
+		path: "/v1/intranet/events/:id/rsvp",
+		module: "M69",
+		action: "intranet.event.rsvp",
+		classification: "routine",
+		risk: "low",
+		signals: [],
+		holdRecommended: false,
+		humanOnly: false,
+		reason:
+			"Records the resident's own RSVP to an event; no money, access grant or controlled record.",
 	},
 	{
 		method: "POST",
@@ -1069,6 +1108,19 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 	},
 	{
 		method: "POST",
+		path: "/v1/pqrs/:id/work-task",
+		module: "M11",
+		action: "pqrs.work_task.create",
+		classification: "routine",
+		risk: "low",
+		signals: [],
+		holdRecommended: false,
+		humanOnly: false,
+		reason:
+			"Opens one maintenance work task from a complaint, role-gated (admin or director) and idempotent per complaint; no money, access or data effect.",
+	},
+	{
+		method: "POST",
 		path: "/v1/public/vendor-bids/submit",
 		module: "M43",
 		action: "vendor.bid.submit",
@@ -1445,6 +1497,20 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 	},
 	{
 		method: "POST",
+		path: "/v1/attendance/time-entries",
+		module: "M39",
+		action: "attendance.time_entry.create",
+		classification: "critical",
+		risk: "medium",
+		signals: ["controlled_record_access"],
+		holdRecommended: false,
+		holdMode: "conditional",
+		humanOnly: false,
+		reason:
+			"Records a labor clock entry or exit for a staff member. It is append-only and the server sets occurred_at, so it cannot be backdated.",
+	},
+	{
+		method: "POST",
 		path: "/v1/workforce/staff",
 		module: "M52",
 		action: "workforce.staff.create",
@@ -1484,6 +1550,60 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 		humanOnly: true,
 		reason:
 			"Changes or ends an existing team or role assignment, which changes what the staff member can see and do.",
+	},
+	{
+		method: "POST",
+		path: "/v1/coproperties/:coproperty_id/vendors",
+		module: "M24",
+		action: "vendor.create",
+		classification: "routine",
+		risk: "low",
+		signals: [],
+		holdRecommended: false,
+		humanOnly: false,
+		reason:
+			"Creates a supplier record with a validated tax id; no money moves and no access is granted.",
+	},
+	{
+		method: "PATCH",
+		path: "/v1/coproperties/:coproperty_id/vendors/:vendor_id",
+		module: "M24",
+		action: "vendor.update",
+		classification: "routine",
+		risk: "low",
+		signals: [],
+		holdRecommended: false,
+		humanOnly: false,
+		reason:
+			"Edits contact data, or blocks an active vendor (a restriction). Reactivating a blocked vendor is a separate critical route.",
+	},
+	{
+		method: "POST",
+		path: "/v1/coproperties/:coproperty_id/vendors/:vendor_id/unblock",
+		module: "M24",
+		action: "vendor.unblock",
+		classification: "critical",
+		risk: "high",
+		signals: ["status_reversal", "admin_override"],
+		holdRecommended: false,
+		holdMode: "conditional",
+		humanOnly: true,
+		reason:
+			"Reverses a compliance block on a supplier; admin_ph only, reason mandatory and audited. Not held yet: CEO decision 2026-12-11 defers the anti-fraud hold to M53.",
+	},
+	{
+		method: "POST",
+		path: "/v1/coproperties/:coproperty_id/vendors/:vendor_id/contracts",
+		module: "M24",
+		action: "vendor.contract.create",
+		classification: "critical",
+		risk: "medium",
+		signals: ["amount_outlier", "new_counterparty"],
+		holdRecommended: false,
+		holdMode: "conditional",
+		humanOnly: false,
+		reason:
+			"Records a contract commitment with amount_minor and currency, so it moves money in future payments. Not held yet: the hold rule is open for M53.",
 	},
 ];
 

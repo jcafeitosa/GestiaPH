@@ -1,4 +1,15 @@
+---
+modulo: M69
+estado: parcial
+completude: 40
+dono: ARQ
+prioridade: P2
+---
+
 # M69 Intranet del residente por copropiedad: especificação técnica (proposta)
+
+> **Estado auditado (2026-12-12):** `parcial` · 40% · P2 · dono ARQ — [índice único de módulos](../../modulos/README.md). Posts+auditoria (0083), agenda/RSVP/ICS (0102), 4 telas; clasificados/cursos/IA só spec; código sem debate/`pronto`. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado honesto:** código mergeado sem debate/`pronto`; continua proposta até o debate. Fronteira M6×M69 (aviso oficial × intranet) pendente de decisão, recomendação SD na auditoria.
 
 Estado de preparação: `documentado` (proposta). Não é `pronto`: debate de 15 papéis pendente, decisões `D-n` pendentes e pareceres jurídicos marcados.
 Estado de evidência: `spec-only` para os itens novos. O shell de residente já existe em `apps/web` (ex.: `apps/web/src/locales/es-CO/residente.ts`), mas sem as features aqui descritas.
@@ -195,7 +206,7 @@ Papéis de moderação: admin da copropiedad (primário), consejo (apelação), 
 
 ## 7. Privacidade e Ley 1581
 
-Base: Ley 1581 de 2012 e Decreto 1377 de 2013. Texto lido em fontes verificadas, ver [resoluções provisórias](../../programa/resolucoes-juridicas-provisorias-2026-12-10.md).
+Base: Ley 1581 de 2012 e Decreto 1377 de 2013. Texto lido em fontes verificadas, ver [resoluções provisórias](../../archive/2026-12/programa/resolucoes-juridicas-provisorias-2026-12-10.md).
 
 - **Finalidade e autorização prévia** para cada tipo de dado (PA-32, art. 4 b/c e art. 9). Uso de nome e unidade para publicar nas áreas da intranet tem finalidade declarada no aviso de privacidade.
 - **Minimização:** telefone, e-mail e número de documento não aparecem em listagens. O contato é mediado.

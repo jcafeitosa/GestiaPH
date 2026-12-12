@@ -27,7 +27,7 @@ sources:
 | --- | --- |
 | **C-###** | Capacidad atómica extraída de landings + inventario (esta matriz). |
 | **U#** | Ítem de la união competitiva (checklist RFP). |
-| **M#** | Módulo producto [catalogo-modulos.md](../programa/catalogo-modulos.md). |
+| **M#** | Módulo producto [catalogo-modulos.md](../archive/2026-12/programa/catalogo-modulos.md). |
 | **D#** | Moat propio (superconjunto, no sustituto de paridad). |
 
 **Exclusiones conscientes (no son «huecos»):**
@@ -321,7 +321,7 @@ Criterio CEO: **cada nombre** que aparece en pitch, precios o debates debe tener
 | Trimestral | Re-scrape landings; diff vs C-###; actualizar §3 — ver [auditoria-recompetencia-2026-12-08.md](auditoria-recompetencia-2026-12-08.md) |
 | Post-demo | [matriz-demo-profundidade-vendors.md](matriz-demo-profundidade-vendors.md) → `brain/research/competencia/` |
 | Nuevo vendor CO | Ficha en analise-concorrentes + fila §3 antes de marketing |
-| GAP-C* abierto | [plano-acao-gaps-competencia.md](../programa/plano-acao-gaps-competencia.md) |
+| GAP-C* abierto | [plano-acao-gaps-competencia.md](../archive/2026-12/programa/plano-acao-gaps-competencia.md) |
 
 ---
 
@@ -335,7 +335,7 @@ Criterio CEO: **cada nombre** que aparece en pitch, precios o debates debe tener
 - [Rendición y licitaciones M32](modulo-rendicion-cuentas-licitaciones.md)
 - [SAC multinivel M33](modulo-atencion-sac-multinivel.md)
 - [Compliance M34](modulo-compliance-auditoria-control.md)
-- [Catálogo M1–M34](../programa/catalogo-modulos.md)
+- [Catálogo M1–M34](../archive/2026-12/programa/catalogo-modulos.md)
 - [Ecosistema marketplace M27–M30](modulo-ecossistema-marketplace.md)
 - [Inventario + oportunidades](inventario-concorrentes-y-oportunidades.md)
-- [Crítico — gate G-COVERAGE](../programa/critico-consolidado.md)
+- [Crítico — gate G-COVERAGE](../archive/2026-12/programa/critico-consolidado.md)

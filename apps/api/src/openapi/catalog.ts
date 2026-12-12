@@ -1,9 +1,22 @@
+import { unitKindsResponseSchema } from "../modules/catalog/unit-kinds.ts";
 import {
   announcementCreateBodySchema,
   announcementCreateResponseSchema,
   announcementListResponseSchema,
 } from "@gestiaph/contracts/communications";
 import { ANNOUNCE_ROLES } from "../modules/communications/announcement-rules.ts";
+import {
+  contractCreateBodySchema,
+  contractCreateResponseSchema,
+  contractListResponseSchema,
+  vendorCreateBodySchema,
+  vendorCreateResponseSchema,
+  vendorListQuerySchema,
+  vendorListResponseSchema,
+  vendorPatchBodySchema,
+  vendorUnblockBodySchema,
+} from "@gestiaph/contracts/proveedores";
+import { CONTRACT_WRITE_ROLES, READ_ROLES, VENDOR_UNBLOCK_ROLES, VENDOR_WRITE_ROLES } from "../modules/proveedores/use-cases.ts";
 import { DOOR_UNLOCK_ROLE } from "../access/door-unlock-rules.ts";
 import { doorUnlockBodySchema, doorUnlockResponseSchema } from "@gestiaph/contracts/access";
 import { POLL_CLOSE_ROLES, POLL_MANAGE_ROLES, POLL_RESULTS_ROLES, POLL_VOTE_ROLES } from "../modules/polls/poll-rules.ts";
@@ -44,8 +57,15 @@ import {
   intranetPostEnvelopeSchema,
   intranetPostPageSchema,
   intranetPostPatchBodySchema,
+  intranetEventCreateBodySchema,
+  intranetEventEnvelopeSchema,
+  intranetEventPageSchema,
+  intranetEventPatchBodySchema,
+  intranetRsvpBodySchema,
+  intranetRsvpEnvelopeSchema,
 } from "@gestiaph/contracts/intranet";
 import { workTasksListSchema } from "@gestiaph/contracts/workforce";
+import { createTimeEntryBodySchema, timeEntryListResponseSchema, timeEntryResponseSchema } from "@gestiaph/contracts/attendance";
 import {
   createAssignmentBodySchema,
   createAssignmentResponseSchema,
@@ -126,7 +146,12 @@ import {
   parcelsPendingListSchema,
 } from "@gestiaph/contracts/operations";
 import { reservationCreateBodySchema, reservationCreateResponseSchema } from "@gestiaph/contracts/reservations";
-import { workTaskPatchBodySchema, workTaskResponseSchema } from "@gestiaph/contracts/workforce";
+import {
+  workTaskFromPqrsBodySchema,
+  workTaskFromPqrsResponseSchema,
+  workTaskPatchBodySchema,
+  workTaskResponseSchema,
+} from "@gestiaph/contracts/workforce";
 import { securityAlertBodySchema, securityAlertCreatedSchema, securityIncidentCreateBodySchema, securityIncidentCreateResponseSchema } from "@gestiaph/contracts/security";
 import { approvalVoteResponseSchema } from "@gestiaph/contracts/governance";
 import { monthCloseNotImplementedSchema } from "@gestiaph/contracts/finance";
@@ -150,6 +175,8 @@ import {
   clientsListResponseSchema,
   clientStatusBodySchema,
   clientStatusResponseSchema,
+  activeSupportSessionsQuerySchema,
+  activeSupportSessionsResponseSchema,
   complianceSupportSessionsQuerySchema,
   complianceSupportSessionsResponseSchema,
   creditNoteBodySchema,
@@ -382,6 +409,12 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   },
 
   // Tenant session and memberships
+  "GET /v1/unit-kinds": {
+    access: "session",
+    tag: "directorio",
+    summary: "List the global catalog of unit kinds",
+    response: unitKindsResponseSchema,
+  },
   "GET /v1/me": { access: "session", tag: "tenant", summary: "Return the authenticated user", response: meSchema },
   "GET /v1/session/memberships": {
     access: "session",
@@ -583,6 +616,15 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     response: pqrsDetailSchema,
     successStatus: 201,
   },
+  "POST /v1/pqrs/:id/work-task": {
+    access: "tenant",
+    tag: "pqrs",
+    summary: "Create a work task from a PQRS request",
+    roles: [Role.ADMIN_PH, Role.DIRECTOR],
+    body: workTaskFromPqrsBodySchema,
+    response: workTaskFromPqrsResponseSchema,
+    successStatus: 201,
+  },
   "GET /v1/pqrs/:id": {
     access: "tenant",
     tag: "pqrs",
@@ -597,6 +639,67 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH, Role.STAFF],
     body: pqrsStatusBodySchema,
     response: pqrsDetailSchema,
+  },
+
+  // M24 proveedores, slice 1: vendors and contracts (docs/specs/modulos/M24-proveedores.md §3, §6)
+  "POST /v1/coproperties/:coproperty_id/vendors": {
+    access: "tenant",
+    tag: "proveedores",
+    summary: "Create a vendor (admin_ph; Idempotency-Key required)",
+    roles: VENDOR_WRITE_ROLES,
+    headers: [IDEMPOTENCY_KEY_PARAM],
+    body: vendorCreateBodySchema,
+    response: vendorCreateResponseSchema,
+    successStatus: 201,
+  },
+  "GET /v1/coproperties/:coproperty_id/vendors": {
+    access: "tenant",
+    tag: "proveedores",
+    summary: "List vendors (filters status and category; limit 1 to 100)",
+    roles: READ_ROLES,
+    query: vendorListQuerySchema,
+    response: vendorListResponseSchema,
+  },
+  "GET /v1/coproperties/:coproperty_id/vendors/:vendor_id": {
+    access: "tenant",
+    tag: "proveedores",
+    summary: "Get one vendor",
+    roles: READ_ROLES,
+    response: vendorCreateResponseSchema,
+  },
+  "PATCH /v1/coproperties/:coproperty_id/vendors/:vendor_id": {
+    access: "tenant",
+    tag: "proveedores",
+    summary: "Edit a vendor or change its status (admin_ph; suspend or block needs status_reason)",
+    roles: VENDOR_WRITE_ROLES,
+    body: vendorPatchBodySchema,
+    response: vendorCreateResponseSchema,
+  },
+  "POST /v1/coproperties/:coproperty_id/vendors/:vendor_id/unblock": {
+    access: "tenant",
+    tag: "proveedores",
+    summary: "Unblock a blocked vendor (admin_ph only; blocked -> active; reason required; Idempotency-Key required)",
+    roles: VENDOR_UNBLOCK_ROLES,
+    headers: [IDEMPOTENCY_KEY_PARAM],
+    body: vendorUnblockBodySchema,
+    response: vendorCreateResponseSchema,
+  },
+  "POST /v1/coproperties/:coproperty_id/vendors/:vendor_id/contracts": {
+    access: "tenant",
+    tag: "proveedores",
+    summary: "Create a contract for a vendor (admin_ph or director; Idempotency-Key required)",
+    roles: CONTRACT_WRITE_ROLES,
+    headers: [IDEMPOTENCY_KEY_PARAM],
+    body: contractCreateBodySchema,
+    response: contractCreateResponseSchema,
+    successStatus: 201,
+  },
+  "GET /v1/coproperties/:coproperty_id/vendors/:vendor_id/contracts": {
+    access: "tenant",
+    tag: "proveedores",
+    summary: "List the contracts of a vendor",
+    roles: READ_ROLES,
+    response: contractListResponseSchema,
   },
 
   // M17 encuestas y votación ligera
@@ -929,6 +1032,22 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH],
     response: staffListResponseSchema,
   },
+  "POST /v1/attendance/time-entries": {
+    access: "tenant",
+    tag: "attendance",
+    summary: "Record the caller's own time entry (entry or exit, decided by the server)",
+    roles: [Role.STAFF],
+    body: createTimeEntryBodySchema,
+    successStatus: 201,
+    response: timeEntryResponseSchema,
+  },
+  "GET /v1/attendance/time-entries": {
+    access: "tenant",
+    tag: "attendance",
+    summary: "List the caller's own time entries, newest first",
+    roles: [Role.STAFF],
+    response: timeEntryListResponseSchema,
+  },
   "GET /v1/workforce/staff/me": {
     access: "tenant",
     tag: "workforce",
@@ -1154,6 +1273,45 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH],
     response: intranetPostEnvelopeSchema,
     body: intranetPostPatchBodySchema,
+  },
+
+  "GET /v1/intranet/events": {
+    access: "tenant",
+    tag: "intranet",
+    summary: "List upcoming agenda events with the caller's RSVP",
+    roles: INTRANET_READ_ROLES,
+    response: intranetEventPageSchema,
+  },
+  "POST /v1/intranet/events": {
+    access: "tenant",
+    tag: "intranet",
+    summary: "Create an agenda event",
+    roles: [Role.ADMIN_PH],
+    response: intranetEventEnvelopeSchema,
+    body: intranetEventCreateBodySchema,
+  },
+  "PATCH /v1/intranet/events/:id": {
+    access: "tenant",
+    tag: "intranet",
+    summary: "Edit or cancel an agenda event before it starts",
+    roles: [Role.ADMIN_PH],
+    response: intranetEventEnvelopeSchema,
+    body: intranetEventPatchBodySchema,
+  },
+  "PUT /v1/intranet/events/:id/rsvp": {
+    access: "tenant",
+    tag: "intranet",
+    summary: "Record the caller's RSVP to an agenda event",
+    roles: [Role.RESIDENTE, Role.COPROPIETARIO, Role.ADMIN_PH, ...COUNCIL_SHELL_ROLES],
+    response: intranetRsvpEnvelopeSchema,
+    body: intranetRsvpBodySchema,
+  },
+  "GET /v1/intranet/events/:id/ics": {
+    access: "tenant",
+    tag: "intranet",
+    summary: "Download one agenda event as an iCalendar file",
+    roles: INTRANET_READ_ROLES,
+    response: intranetEventEnvelopeSchema,
   },
 
   // Platform: coproperties and finance
@@ -1405,6 +1563,14 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.PLATFORM_COMPLIANCE],
     query: complianceSupportSessionsQuerySchema,
     response: complianceSupportSessionsResponseSchema,
+  },
+  "GET /v1/platform/support-sessions/active": {
+    access: "platform",
+    tag: "platform-support",
+    summary: "List my active support sessions",
+    roles: [Role.PLATFORM_OPERATOR, Role.PLATFORM_SUPPORT],
+    query: activeSupportSessionsQuerySchema,
+    response: activeSupportSessionsResponseSchema,
   },
   "POST /v1/platform/support-sessions": {
     access: "platform",

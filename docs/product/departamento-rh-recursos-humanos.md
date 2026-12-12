@@ -2,9 +2,9 @@
 
 ## RH / Talento humano — alcance completo departamental
 
-Departamento **DPT-05** unifica todo lo que hoy cubre [modulo-personal-colaboradores.md](modulo-personal-colaboradores.md) y extiende a **empresa administradora** (equipo central + asignación por conjunto). Debate: [debate-chro.md](../programa/debates/debate-chro.md) · [detalle es-CO](../programa/debates/debate-chro-detalle-es-co.md).
+Departamento **DPT-05** unifica todo lo que hoy cubre [modulo-personal-colaboradores.md](modulo-personal-colaboradores.md) y extiende a **empresa administradora** (equipo central + asignación por conjunto). Debate: [debate-chro.md](../archive/2026-12/programa/debates/debate-chro.md) · [detalle es-CO](../archive/2026-12/programa/debates/debate-chro-detalle-es-co.md).
 
-Departamento lógico del modelo de cliente GestiaPH para **talento humano de la empresa administradora** y **empleados operativos del conjunto** (portería, aseo, mantenimiento). Alineado a [mercado-inicial-colombia.md](mercado-inicial-colombia.md) y debate [debate-chro.md](../programa/debates/debate-chro.md).
+Departamento lógico del modelo de cliente GestiaPH para **talento humano de la empresa administradora** y **empleados operativos del conjunto** (portería, aseo, mantenimiento). Alineado a [mercado-inicial-colombia.md](mercado-inicial-colombia.md) y debate [debate-chro.md](../archive/2026-12/programa/debates/debate-chro.md).
 
 **Límite:** GestiaPH **no** liquida nómina ni presenta **PILA**. Gestiona operación, expediente, turnos, evaluación operativa y **export** hacia proveedor de nómina.
 
@@ -128,8 +128,8 @@ Alineado a Ley **1581** y debate legal — **sin asesoría vinculante**.
 ## Referencias
 
 - [Módulo personal y colaboradores](modulo-personal-colaboradores.md)
-- [Debate CHRO](../programa/debates/debate-chro.md)
-- [Catálogo módulos M11](../programa/catalogo-modulos.md) *(sincronizar desde main/CPO)*
+- [Debate CHRO](../archive/2026-12/programa/debates/debate-chro.md)
+- [Catálogo módulos M11](../archive/2026-12/programa/catalogo-modulos.md) *(sincronizar desde main/CPO)*
 - [Glosario es-CO](glossario-es-co.md)
 
 ## Perfiles CHRO (cruce DPT-05)

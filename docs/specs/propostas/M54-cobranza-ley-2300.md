@@ -1,4 +1,14 @@
+---
+modulo: M54
+estado: dominio
+completude: 15
+dono: DB
+prioridade: P1
+---
+
 # M54 Cobranza compatible con Ley 2300: spec técnica (rascunho)
+
+> **Estado auditado (2026-12-12):** `dominio` · 15% · P1 · dono DB — [índice único de módulos](../../modulos/README.md). Domínio de janelas/frequência; sem envio (depende M74) nem registro de contactos ligado. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Estado de preparação: `documentado`. Não é `pronto`: decisões CEO fechadas em 2026-12-10 (CEO delegado); decisões D-1 a D-4 de asesor seguem abertas.
 Estado de evidência: `spec-only`.
@@ -101,7 +111,7 @@ Erros: `CONTACT_WINDOW_CLOSED`, `SUSPENDED`, `NO_APPROVED_TEMPLATE`, `RULE_MISSI
 ## 9. Estado real no repo
 
 - Não há regra de horário, registro de contatos nem plantillas de cobrança. Verificação: `grep -ri "2300" docs/` retorna só este documento e os de análise de mercado. Código: sem ocorrência de módulo de cobrança automática.
-- Estado de M8: `spec-only` com fixture (ver [matriz spec × código](../../programa/matriz-spec-codigo-2026-12-10.md)).
+- Estado de M8: `spec-only` com fixture (ver [matriz spec × código](../../archive/2026-12/programa/matriz-spec-codigo-2026-12-10.md)).
 
 ## 10. Testes (planejados)
 

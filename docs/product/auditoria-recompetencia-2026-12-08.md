@@ -26,7 +26,7 @@ sources:
 | 2 | Re-scrape HTTP landings (HTML → keywords es-CO) nos domínios das fichas |
 | 3 | Cruzar keywords novos com `C-###`; se já mapeado → **lacuna profundidade**; se novo → candidato `C-092+` |
 | 4 | Classificar lacuna: **DOC** (falta spec), **PROF** (só marketing/login), **ENT** (gate/código), **EXT** (demo humana) |
-| 5 | Atualizar fichas + [plano-acao-gaps-competencia.md](../programa/plano-acao-gaps-competencia.md) |
+| 5 | Atualizar fichas + [plano-acao-gaps-competencia.md](../archive/2026-12/programa/plano-acao-gaps-competencia.md) |
 
 **Limitação:** scrape não substitui demo com login; itens **PROF** permanecem até registro em `brain/` (post `npm run brain:bootstrap`).
 
@@ -132,12 +132,12 @@ Detalle por checklist: [matriz-demo-profundidade-vendors.md](matriz-demo-profund
 - Precios públicos: fila **Portea**.
 - [guia-cotizacion-gap-c08.md](guia-cotizacion-gap-c08.md) + scrape **ComunidadFeliz** / **Admina.com.co**.
 - [checklist-demo-gap-c10-fintech-hw.md](checklist-demo-gap-c10-fintech-hw.md).
-- [runbook-demos-competencia-p0-p1.md](../programa/runbook-demos-competencia-p0-p1.md).
+- [runbook-demos-competencia-p0-p1.md](../archive/2026-12/programa/runbook-demos-competencia-p0-p1.md).
 - Battlecards **Neivor, Copropio, iHabitar, ComunidadFeliz, Admina**.
 
 **Rodada scrape GAP-C08 (2026-12-08):** `comunidadfeliz.co` 200 sin COP en HTML (CTA Cotizar); `admina.com.co` 200 IA WhatsApp sin tarifa; `admina.com` vacío — ver [guia-cotizacion-gap-c08.md](guia-cotizacion-gap-c08.md).
 
-**Abiertas (ejecución humana):** GAP-C01/C04/C07/C10/C11 **PROF** → [runbook P0–P3](../programa/runbook-demos-competencia-p0-p1.md); GAP-C08 tabla precios post-cotización; GAP-C09 código.
+**Abiertas (ejecución humana):** GAP-C01/C04/C07/C10/C11 **PROF** → [runbook P0–P3](../archive/2026-12/programa/runbook-demos-competencia-p0-p1.md); GAP-C08 tabla precios post-cotización; GAP-C09 código.
 
 ---
 
@@ -163,5 +163,5 @@ Detalle por checklist: [matriz-demo-profundidade-vendors.md](matriz-demo-profund
 ## Referencias
 
 - [cobertura-100-concorrentes.md](cobertura-100-concorrentes.md)
-- [plano-acao-gaps-competencia.md](../programa/plano-acao-gaps-competencia.md)
-- [critico-consolidado.md](../programa/critico-consolidado.md) — G-COVERAGE
+- [plano-acao-gaps-competencia.md](../archive/2026-12/programa/plano-acao-gaps-competencia.md)
+- [critico-consolidado.md](../archive/2026-12/programa/critico-consolidado.md) — G-COVERAGE

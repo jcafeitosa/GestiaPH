@@ -1,4 +1,14 @@
+---
+modulo: M3
+estado: parcial
+completude: 20
+dono: SD
+prioridade: P0
+---
+
 # M3 Portería: especificação técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 20% · P0 · dono SD — [índice único de módulos](../../modulos/README.md). Só lista `visitor_log`; sem criar visita, QR, check-in/out, lista negra ou aviso ao residente (draft #219). Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `parcial`. Listagem de visitantes persistida em Postgres (migration `apps/api/db/migrations/0013_operations_tenant_tables.sql`, tabela `visitor_log` com RLS por `coproperty_id`; acesso via `apps/api/src/modules/operations/store.ts` em transação de tenant; isolamento coberto por `apps/api/src/modules/operations/tenant-isolation.test.ts`, verificado em Postgres limpo em 2026-12-09: 286 pass, 0 fail). Seed de desenvolvimento em `seedOperationsFixtures`. Sem as regras de negócio da spec: ver seções 4 e 9.
 Status de preparação: `bloqueado` (gates G-TENANT, G-OPS, G-DPA-BIO, G-HW-OEM e decisões D-n pendentes CEO/asesor, listadas na seção 11).
@@ -33,16 +43,16 @@ Público: porteria (operador de turno), admin PH, residente, vigilancia (lectura
 
 | Gate / ADR | Estado | Efeito em M3 | Evidência |
 | --- | --- | --- | --- |
-| G-TENANT | `en progreso` | RLS real existe en `visitor_log` (`schema.ts:677`, migration `0013_operations_tenant_tables.sql`, prueba de aislamiento en `operations/tenant-isolation.test.ts`); faltan las tablas de visita, bitácora y documento planeadas. Bloquea GA E1 | [critico-consolidado.md](../../programa/critico-consolidado.md) (L25, L80, L109) |
-| G-OPS | `en progreso` | Runbook de portería e SLA sem cifras até acta Ops; bloqueia GA E1 | [critico-consolidado.md](../../programa/critico-consolidado.md) (L33, L88, L168); [runbook-porteria-mqtt.md](../../ops/runbook-porteria-mqtt.md) |
-| G-DPA-BIO | `abierto` / `en progreso` (estado divergente, D-9) | Biometria off por padrão; avisos de portería e retenção de dados de visitante pendentes | [critico-consolidado.md](../../programa/critico-consolidado.md) (L71, L92, L123, L133); [debate-legal.md](../../programa/debates/debate-legal.md) R2 |
-| G-HW-OEM | `en progreso` | Escritura de visitante QR e apertura remota só após lab físico (GA E2/E6) | [critico-consolidado.md](../../programa/critico-consolidado.md) (L34); [acta-lab-h1-hardware.md](../../programa/acta-lab-h1-hardware.md) (L7: laboratório não montado) |
-| D5 MQTT sem anônimo + ACL | `aprobado` (gatilho: primeiro edge real ou piloto M12) | Broker de produção não pode aceitar conexão anônima nem tópico sem ACL | [judge-avaliacao-decisoes.md](../../programa/judge-avaliacao-decisoes.md) (L137–158); [decisoes-pendentes-integracoes.md](../../programa/decisoes-pendentes-integracoes.md) (L14) |
-| G-LEGAL-COMMS-HORARIO | `abierto` | Avisos ao residente sobre visitante fora de horário dependem de franja aprovada | [critico-consolidado.md](../../programa/critico-consolidado.md) (L77) |
+| G-TENANT | `en progreso` | RLS real existe en `visitor_log` (`schema.ts:677`, migration `0013_operations_tenant_tables.sql`, prueba de aislamiento en `operations/tenant-isolation.test.ts`); faltan las tablas de visita, bitácora y documento planeadas. Bloquea GA E1 | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) (L25, L80, L109) |
+| G-OPS | `en progreso` | Runbook de portería e SLA sem cifras até acta Ops; bloqueia GA E1 | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) (L33, L88, L168); [runbook-porteria-mqtt.md](../../ops/runbook-porteria-mqtt.md) |
+| G-DPA-BIO | `abierto` / `en progreso` (estado divergente, D-9) | Biometria off por padrão; avisos de portería e retenção de dados de visitante pendentes | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) (L71, L92, L123, L133); [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md) R2 |
+| G-HW-OEM | `en progreso` | Escritura de visitante QR e apertura remota só após lab físico (GA E2/E6) | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) (L34); [acta-lab-h1-hardware.md](../../archive/2026-12/programa/acta-lab-h1-hardware.md) (L7: laboratório não montado) |
+| D5 MQTT sem anônimo + ACL | `aprobado` (gatilho: primeiro edge real ou piloto M12) | Broker de produção não pode aceitar conexão anônima nem tópico sem ACL | [judge-avaliacao-decisoes.md](../../archive/2026-12/programa/judge-avaliacao-decisoes.md) (L137–158); [decisoes-pendentes-integracoes.md](../../archive/2026-12/programa/decisoes-pendentes-integracoes.md) (L14) |
+| G-LEGAL-COMMS-HORARIO | `abierto` | Avisos ao residente sobre visitante fora de horário dependem de franja aprovada | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) (L77) |
 | ADR-001 | `accepted` | RLS em todas as tabelas de domínio; `coproperty_id` como chave de tenant | [ADR-001-multi-tenant-rls.md](../../architecture/adr/ADR-001-multi-tenant-rls.md) (L39) |
 | ADR-004 | `accepted` (data conflitante, D-10) | Adaptadores OEM, tópicos MQTT por `coproperty_id`, credencial por agente | [ADR-004-access-oem-adapters.md](../../architecture/adr/ADR-004-access-oem-adapters.md) |
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Código existente: `apps/api/src/auth/roles.ts:16` (`PORTERIA: "porteria"`). Demais papéis são planejados.
 
@@ -58,6 +68,19 @@ Código existente: `apps/api/src/auth/roles.ts:16` (`PORTERIA: "porteria"`). Dem
 | Biometria de visitante | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ |
 
 Evidência parcial: `apps/api/src/modules/operations/handlers.ts:375` permite a listagem só para `PORTERIA` ou `ADMIN_PH`; a matriz acima amplia a leitura ao residente e ao staff. Essas extensões são proposta, não código.
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Residente | receber visita sem fricção | autorizar/revogar visita da própria unidade | janela de validade verdadeira | visitas da própria unidade | autorizar, revogar | — | PQRS/SAC sobre negação |
+| Visitante | entrar autorizado | ser registrado com documento, sem biometria | identificar-se na portería | estado da própria autorização | — | — | via residente/SAC |
+| Portería | controlar acesso do turno | check-in/out, walk-in, abertura com motivo | bitácora completa, sem exportar | visitas do conjunto | admitir dentro da autorização | — | via admin_ph |
+| Vigilancia (staff) | segurança do conjunto | listar no turno ativo | não abrir nem revogar | visitas do turno | — | — | via admin_ph |
+| Admin_ph | governar o acesso | revogar com motivo, exportar, abertura com motivo | motivo registrado em toda exceção | tudo do conjunto | revogação e exportação | — | — |
+| Consejo | fiscalização agregada | bitácora agregada | não ver documento de visitante | agregado | — | — | apontar abuso |
+| Administradora | operação padronizada | — (sem acesso direto na matriz) | capacitar portería | KPIs via M14 | política do conjunto com consejo | assinatura (M60) | via SAC/contrato |
+| Plataforma (GestiaPH) | QR/NFC lidos só pelo app (D19) | — | expiração automática, isolamento | métricas sem documento | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 
@@ -236,7 +259,7 @@ Testes planejados; nenhum foi criado até esta spec.
 
 ## 11. Debate e decisões
 
-Debate simulado com a equipe completa (CEO, CTO, SD, SA, DP, CPO, CFO, COO, CMO, CHRO, CCO, CCS, CSO, Legal, Crítico). Não é decisão do CEO. Origem: [debate-coo.md](../../programa/debates/debate-coo.md), [debate-cso.md](../../programa/debates/debate-cso.md), [debate-legal.md](../../programa/debates/debate-legal.md), [debate-critic.md](../../programa/debates/debate-critic.md), [debate-integracoes.md](../../programa/debates/debate-integracoes.md), [debate-cto.md](../../programa/debates/debate-cto.md), [debate-chro.md](../../programa/debates/debate-chro.md), [debate-cpo.md](../../programa/debates/debate-cpo.md), [debate-sd.md](../../programa/debates/debate-sd.md), [debate-dp.md](../../programa/debates/debate-dp.md), [debate-ccs.md](../../programa/debates/debate-ccs.md), [debate-sa.md](../../programa/debates/debate-sa.md).
+Debate simulado com a equipe completa (CEO, CTO, SD, SA, DP, CPO, CFO, COO, CMO, CHRO, CCO, CCS, CSO, Legal, Crítico). Não é decisão do CEO. Origem: [debate-coo.md](../../archive/2026-12/programa/debates/debate-coo.md), [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md), [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md), [debate-critic.md](../../archive/2026-12/programa/debates/debate-critic.md), [debate-integracoes.md](../../archive/2026-12/programa/debates/debate-integracoes.md), [debate-cto.md](../../archive/2026-12/programa/debates/debate-cto.md), [debate-chro.md](../../archive/2026-12/programa/debates/debate-chro.md), [debate-cpo.md](../../archive/2026-12/programa/debates/debate-cpo.md), [debate-sd.md](../../archive/2026-12/programa/debates/debate-sd.md), [debate-dp.md](../../archive/2026-12/programa/debates/debate-dp.md), [debate-ccs.md](../../archive/2026-12/programa/debates/debate-ccs.md), [debate-sa.md](../../archive/2026-12/programa/debates/debate-sa.md).
 
 | Papel | Posição | Objeção / condição |
 | --- | --- | --- |
@@ -260,20 +283,20 @@ Decisões:
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
-| D-1 | Tempo de registro de visitante: ≤ 3 min (COO, por sede) contra < 2 min walk-in (produto). | [debate-coo.md](../../programa/debates/debate-coo.md) L46 vs [modulo-control-acceso-hardware.md](../../product/modulo-control-acceso-hardware.md) L135 | `pendente CEO` + operação (COO) |
-| D-2 | Latência evento → UI: 3 s p95 (SD) contra 5 s (produto e M12). Sem lab, nenhum número é medido. | [debate-sd.md](../../programa/debates/debate-sd.md) L40 vs produto L133/L137 | `pendente CEO` + CTO |
-| D-3 | Tópico MQTT de portería: `porteria/{gate_id}/cmd|evt` (debate-cto R4) contra `access/...` (integração). | [debate-cto.md](../../programa/debates/debate-cto.md) R4 vs [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md) | `pendente CEO` + CTO |
-| D-4 | IDs M25/M26: plano de integrações (M25 edge, M26 MQTT), catálogo principal (M25 Convivencia, M26 Seguros), INT-M25/INT-M26 em `integracion-hardware-acceso.md`. | [catalogo-modulos.md](../../programa/catalogo-modulos.md); M12 registra o conflito | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): IDs de integração ficam em INT-M25/INT-M26; M25 e M26 mantêm os IDs do catálogo principal: convenção já fixada na ata G0-1 do catálogo |
-| D-5 | Forma do app da portería: "App Campo nativa + web demo" (catálogo L29) contra "PWA Campo" (catálogo L34) e contra o limite de seis apps nativos (debate-cpo). | [catalogo-modulos.md](../../programa/catalogo-modulos.md) L29, L34 | `pendente CEO` + CPO |
-| D-6 | Biometria de visitante: desligada por padrão (produto, G-DPA-BIO) contra "modo solo registro manual (MVP)" em debate-legal R2 sem decisão. | [debate-legal.md](../../programa/debates/debate-legal.md) R2; [critico-consolidado.md](../../programa/critico-consolidado.md) L71 | `pendente CEO` + asesor |
-| D-7 | Retenção de documento, foto e metadados de visitante. Sem número em fonte. | [debate-cso.md](../../programa/debates/debate-cso.md) R4 (TTL configurável) | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: sem prazo legal; parâmetro por copropiedad, padrão 90 dias ([resolução](../../programa/resolucoes-juridicas-retencao-2026-12-10.md#m3-d-7-e-m4-d-7-retenção-de-visitante-e-de-paquetes)) |
-| D-8 | SLA de bloqueio de portería: 4 h (debate-ccs) contra escalado em 30 min (runbook P1). Sem cifra aprovada pela operação. | [debate-ccs.md](../../programa/debates/debate-ccs.md) L330; [runbook-porteria-mqtt.md](../../ops/runbook-porteria-mqtt.md) | `pendente CEO` + COO |
-| D-9 | Estado de G-DPA-BIO divergente entre seções do Crítico (`abierto` em L71/L92/L123; `en progreso` em L133). | [critico-consolidado.md](../../programa/critico-consolidado.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): G-DPA-BIO como `abierto` até registro datado: regra mais restritiva do D-O3; sem dossiê datado de fechamento |
+| D-1 | Tempo de registro de visitante: ≤ 3 min (COO, por sede) contra < 2 min walk-in (produto). | [debate-coo.md](../../archive/2026-12/programa/debates/debate-coo.md) L46 vs [modulo-control-acceso-hardware.md](../../product/modulo-control-acceso-hardware.md) L135 | `pendente CEO` + operação (COO) |
+| D-2 | Latência evento → UI: 3 s p95 (SD) contra 5 s (produto e M12). Sem lab, nenhum número é medido. | [debate-sd.md](../../archive/2026-12/programa/debates/debate-sd.md) L40 vs produto L133/L137 | `pendente CEO` + CTO |
+| D-3 | Tópico MQTT de portería: `porteria/{gate_id}/cmd|evt` (debate-cto R4) contra `access/...` (integração). | [debate-cto.md](../../archive/2026-12/programa/debates/debate-cto.md) R4 vs [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md) | `pendente CEO` + CTO |
+| D-4 | IDs M25/M26: plano de integrações (M25 edge, M26 MQTT), catálogo principal (M25 Convivencia, M26 Seguros), INT-EDGE/INT-MQTT em `integracion-hardware-acceso.md`. | [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md); M12 registra o conflito | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): IDs de integração ficam em INT-EDGE/INT-MQTT; M25 e M26 mantêm os IDs do catálogo principal: convenção já fixada na ata G0-1 do catálogo |
+| D-5 | Forma do app da portería: "App Campo nativa + web demo" (catálogo L29) contra "PWA Campo" (catálogo L34) e contra o limite de seis apps nativos (debate-cpo). | [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) L29, L34 | `pendente CEO` + CPO |
+| D-6 | Biometria de visitante: desligada por padrão (produto, G-DPA-BIO) contra "modo solo registro manual (MVP)" em debate-legal R2 sem decisão. | [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md) R2; [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) L71 | `pendente CEO` + asesor |
+| D-7 | Retenção de documento, foto e metadados de visitante. Sem número em fonte. | [debate-cso.md](../../archive/2026-12/programa/debates/debate-cso.md) R4 (TTL configurável) | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: sem prazo legal; parâmetro por copropiedad, padrão 90 dias ([resolução](../../archive/2026-12/programa/resolucoes-juridicas-retencao-2026-12-10.md#m3-d-7-e-m4-d-7-retenção-de-visitante-e-de-paquetes)) |
+| D-8 | SLA de bloqueio de portería: 4 h (debate-ccs) contra escalado em 30 min (runbook P1). Sem cifra aprovada pela operação. | [debate-ccs.md](../../archive/2026-12/programa/debates/debate-ccs.md) L330; [runbook-porteria-mqtt.md](../../ops/runbook-porteria-mqtt.md) | `pendente CEO` + COO |
+| D-9 | Estado de G-DPA-BIO divergente entre seções do Crítico (`abierto` em L71/L92/L123; `en progreso` em L133). | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): G-DPA-BIO como `abierto` até registro datado: regra mais restritiva do D-O3; sem dossiê datado de fechamento |
 | D-10 | ADR-004 com data 2026-12-09, posterior à data de revisão 2026-12-08. | [ADR-004-access-oem-adapters.md](../../architecture/adr/ADR-004-access-oem-adapters.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): data da revisão do ADR-004 corrigida para a data real de 2026-12-10: corrige a incoerência de datas sem alterar conteúdo |
-| D-11 | Matriz OEM marca ZKTeco e Hikvision como "Certificado" enquanto o lab H1 não está montado. | [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md); [acta-lab-h1-hardware.md](../../programa/acta-lab-h1-hardware.md) L7 | `pendente CEO` + Integrações |
-| D-12 | Bloqueio de visitante por mora: proibido até ADR de Legal. | [debate-coo.md](../../programa/debates/debate-coo.md) R1 (decisão 4) | `pendente asesor` |
-| D-13 | Lista negra de visitantes (P1 no produto; U39 no catálogo) sem texto jurídico. | [modulo-control-acceso-hardware.md](../../product/modulo-control-acceso-hardware.md); [catalogo-modulos.md](../../programa/catalogo-modulos.md) L234–240 | `pendente asesor` |
-| D-14 | Chave de idempotência de escrita de acesso: `client_event_id` (COO) contra `Idempotency-Key` (regra do README, restrita a financeiro). | [debate-coo.md](../../programa/debates/debate-coo.md) R5; [README](README.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): Idempotency-Key em toda escrita de acesso, e client_event_id nos eventos de hardware: uma convenção só; evita visita ou ingresso duplicado |
+| D-11 | Matriz OEM marca ZKTeco e Hikvision como "Certificado" enquanto o lab H1 não está montado. | [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md); [acta-lab-h1-hardware.md](../../archive/2026-12/programa/acta-lab-h1-hardware.md) L7 | `pendente CEO` + Integrações |
+| D-12 | Bloqueio de visitante por mora: proibido até ADR de Legal. | [debate-coo.md](../../archive/2026-12/programa/debates/debate-coo.md) R1 (decisão 4) | `pendente asesor` |
+| D-13 | Lista negra de visitantes (P1 no produto; U39 no catálogo) sem texto jurídico. | [modulo-control-acceso-hardware.md](../../product/modulo-control-acceso-hardware.md); [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) L234–240 | `pendente asesor` |
+| D-14 | Chave de idempotência de escrita de acesso: `client_event_id` (COO) contra `Idempotency-Key` (regra do README, restrita a financeiro). | [debate-coo.md](../../archive/2026-12/programa/debates/debate-coo.md) R5; [README](README.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): Idempotency-Key em toda escrita de acesso, e client_event_id nos eventos de hardware: uma convenção só; evita visita ou ingresso duplicado |
 | D-15 | Brasil (`BR`) fora do sistema (D-O1); nenhum acesso, rota ou campo brasileiro. | `docs/specs/modulos/README.md`, seção Jurisdição | `aceita` (dono CEO; decisão do dono D-O1 em `docs/programa/decisoes-do-dono-2026-12-09.md`) |
 | D-16 | Placas de veículo em visita (P3 no produto; RN-11 sem texto jurídico). Fora deste escopo até decisão. | RN-11 (`[PENDENTE-ASESOR]`); rótulo P3 desta spec, sem fonte de produto localizada [INFERÊNCIA] | `pendente CEO` + asesor |
 | D-17 | OEM Dahua, HID e Suprema: rótulo "fase 2" em M3 e M12, sem decisão de inclusão em GA E2. | [M12-iot-mqtt.md](M12-iot-mqtt.md); [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md) | `pendente CEO` + Integrações |

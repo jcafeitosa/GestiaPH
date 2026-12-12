@@ -1,4 +1,14 @@
+---
+modulo: M38
+estado: planejado
+completude: 5
+dono: SEG
+prioridade: P2
+---
+
 # M38 Google Workspace L1/L2: especificação técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 5% · P2 · dono SEG — [índice único de módulos](../../modulos/README.md). Spec + stub de erro 'não conectado'; zero OAuth/Gmail/Drive. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. Sem código de OAuth, Gmail, Calendar ou Drive.
 Status de preparação: `bloqueado` (G-GOOGLE-WORKSPACE aberto; D-1, D-2, D-4 (L1), D-5, D-6, D-8 e D-9 a D-14 pendentes).

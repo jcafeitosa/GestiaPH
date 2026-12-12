@@ -1,4 +1,14 @@
+---
+modulo: M60
+estado: parcial
+completude: 55
+dono: ARQ
+prioridade: P1
+---
+
 # M60 Facturación y finanzas SaaS (L0): especificação técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 55% · P1 · dono ARQ — [índice único de módulos](../../modulos/README.md). Invoice/line/credit_note (0039) FORCE RLS; preços placeholder no código; sem tela finance nem cobrança real. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. Não há tabela de assinatura nem de fatura SaaS no repo.
 Status de preparação: `bloqueado` (G-PLATFORM-ADMIN; G-TENANT para agregados; decisões D-1 a D-6).
@@ -19,7 +29,7 @@ Público: `platform_finance` (escrita), `platform_operator` (leitura), `platform
 | G-TENANT | `en progreso` | Agregados por cliente dependem de RLS validada. |
 | G-FISCAL-PT | `[PENDENTE-ASESOR]` | Enquadramento final da FE da GestiaPH. |
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 | Ação | platform_finance | platform_operator | platform_compliance | Cliente |
 | --- | --- | --- | --- | --- |
@@ -28,6 +38,19 @@ Público: `platform_finance` (escrita), `platform_operator` (leitura), `platform
 | Nota de crédito | ✔ com dupla aprovação | ✖ | ✔ aprova | ✖ |
 | Ver documentos fiscais | ✔ | ✖ | ✔ | ✔ própria conta |
 | Ver dado de pagamento de residente | ✖ | ✖ | ✖ | ✖ (fora do L0) |
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| platform_finance | cobrar a assinatura | emitir fatura; nota de crédito com dupla aprovação | fatura imutável (RN-1), idempotência por período (RN-3) | faturas, MRR, documentos fiscais | emitir, creditar | — | — |
+| platform_operator | operar o SaaS | leitura de fatura e MRR | não emitir | fatura e MRR | — | — | — |
+| platform_compliance | conformidade fiscal | aprovar nota de crédito; ler documentos | não emitir | documentos fiscais | aprova crédito | — | apontar irregularidade |
+| Administradora cliente | previsibilidade de custo | ver fatura da própria conta | pagar a assinatura | própria fatura | — | assinatura GestiaPH | via SAC/contrato |
+| Conjunto autogestionado | idem | idem | idem | própria fatura | — | assinatura GestiaPH | via SAC/contrato |
+| Residente | cota justa | pagamento de cota fora do L0 (RN-4, D20) | pagar cota ao conjunto | nada do L0 | — | cota ao conjunto, nunca ao L0 | via SAC/PQRS |
+| DIAN/PT | fatura eletrônica válida | — | — | documentos fiscais emitidos | — | — | rejeição fiscal |
+| Plataforma (GestiaPH) | receita recorrente | — | MRR honesto, sem dupla cobrança | receita e MRR | preço do plano | custo fiscal/PT | — |
 
 ## 4. Histórias e regras de negócio
 

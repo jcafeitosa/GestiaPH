@@ -66,7 +66,7 @@ Consultar doc del fabricante **antes** de codificar adaptadores; matriz de compa
 
 ## Frontend (público + SaaS)
 
-Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Debate [debate-stacks-fullstack.md](../programa/debates/debate-stacks-fullstack.md) · Inventário [inventario-stacks-backend-frontend.md](inventario-stacks-backend-frontend.md).
+Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Debate [debate-stacks-fullstack.md](../archive/2026-12/programa/debates/debate-stacks-fullstack.md) · Inventário [inventario-stacks-backend-frontend.md](inventario-stacks-backend-frontend.md).
 
 | Stack | Papel | Documentação oficial | App |
 | --- | --- | --- | --- |
@@ -104,7 +104,7 @@ Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Deb
 | **LiveKit** | Servidor SFU WebRTC (ADR-028, licença Apache-2.0 verificada no repo oficial); SDK server `livekit-server-sdk` 2.20.2 (npm, verificado 2026-12-10); imagem `livekit/livekit-server:v1.13.11` (Docker Hub, snapshot 2026-10-26) | https://docs.livekit.io/ · https://github.com/livekit/livekit · https://docs.livekit.io/reference/server-sdk-js/ |
 | **Web Push (VAPID)** | Notificações push web/PWA, self-hosted, atrás de `PushProvider` (FCM e APNs depois); biblioteca `web-push` 4.0.0 (npm, verificado 2026-12-10) | https://github.com/web-push-libs/web-push · https://developer.mozilla.org/en-US/docs/Web/API/Push_API · RFC 8292 (VAPID): https://www.rfc-editor.org/rfc/rfc8292 |
 | **Wompi** | Pasarela pagos COP | https://docs.wompi.co/ |
-| **WhatsApp Business Platform** | Mensajería conjunto | https://developers.facebook.com/documentation/business-messaging/whatsapp/ |
+| **WhatsApp vía Baileys** (no oficial) | Mensajería conjunto — decisión D6 (Julio, 2026-12-12): nunca API oficial/BSP; detalle y versión fijada en la fila Baileys de «Bibliotecas previstas» | https://github.com/WhiskeySockets/Baileys · [ADR-010](../architecture/adr/ADR-010-whatsapp-baileys.md) |
 | **DIAN / PT facturación** | Factura electrónica (tenant) | Documentación del PT elegido + normativa DIAN vigente |
 
 Guías internas: [integracion-wompi.md](integracion-wompi.md), [integracion-comunicaciones-whatsapp.md](integracion-comunicaciones-whatsapp.md).
@@ -139,7 +139,7 @@ Guías internas: [integracion-wompi.md](integracion-wompi.md), [integracion-comu
 | **CopilotKit** (`@copilotkit/*`) | UI web M19 **opcional** → GAOS | https://docs.copilotkit.ai/ · **Proibido** fork CopilotKit/OpenBot |
 | **Wompi** | Pasarela CO (PSE, tarjeta, Nequi, …); cuota administración | https://docs.wompi.co/docs/colombia/inicio-rapido/ · [integracion-wompi.md](../engineering/integracion-wompi.md) |
 | **GestiaPH Sign (M36)** | Firma electrónica **nativa** (PDF, OTP, sellado, plantillas) | [ADR-005](../architecture/adr/ADR-005-firma-electronica-esign.md) · [modulo-firma-electronica-nativa.md](modulo-firma-electronica-nativa.md) |
-| **Baileys** (`@whiskeysockets/baileys`) | Cliente WhatsApp Web (worker `integrations/whatsapp/`). Versión fijada **7.1.1** (`npm view` latest; Node ≥ 20; ESM-only). 7.2.0 aparece en docs pero devolvió 404 en el registry: no adoptar sin verificar. | https://github.com/WhiskeySockets/Baileys · https://baileys.wiki/migration/v7 · [ADR-010](../architecture/adr/ADR-010-whatsapp-baileys.md) |
+| **Baileys** (`@whiskeysockets/baileys`) | Cliente WhatsApp Web **não oficial** — decisão D6 (Julio, 2026-12-12): canal WhatsApp do M74 sem API oficial/BSP, número da administradora/condomínio (nunca pessoal), opt-in Ley 2300/1581, ritmo anti-ban, sessão persistida/monitorada, fallback email/push, abstração de canal; risco de ban assumido (worker `integrations/whatsapp/`). Versión fijada **7.1.1** (`npm view` latest; Node ≥ 20; ESM-only). 7.2.0 aparece en docs pero devolvió 404 en el registry: no adoptar sin verificar. | https://github.com/WhiskeySockets/Baileys · https://baileys.wiki/migration/v7 · [ADR-010](../architecture/adr/ADR-010-whatsapp-baileys.md) |
 | **Google Workspace APIs** | Gmail, Calendar, Drive M38 | https://developers.google.com/workspace · [integracion-google-workspace.md](integracion-google-workspace.md) · [ADR-006](../architecture/adr/ADR-006-google-workspace-delegation.md) |
 | **Swift / SwiftUI** | Apps iOS Residente + Campo | https://developer.apple.com/documentation/swiftui/ · [apps-mobile-ios-android.md](apps-mobile-ios-android.md) |
 | **Kotlin / Jetpack Compose** | Apps Android Residente + Campo | https://developer.android.com/develop/ui/compose · [apps-mobile-ios-android.md](apps-mobile-ios-android.md) |

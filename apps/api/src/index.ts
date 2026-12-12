@@ -7,6 +7,8 @@ import { assertApiDatabaseRole } from "./db/role-guard.ts";
 import { createShutdown, installShutdownHandlers } from "./shutdown.ts";
 import { logError, logInfo } from "./observability/logger.ts";
 import { installProcessErrorHandlers } from "./observability/process-errors.ts";
+import { startOutboxRelayFromEnv } from "./events/composition.ts";
+import { startAuditCheckpointing } from "./modules/compliance/checkpoint-scheduler.ts";
 
 let faultDrain: (() => Promise<unknown>) | undefined;
 installProcessErrorHandlers(process, (code) => process.exit(code), () => faultDrain?.() ?? Promise.resolve());
@@ -27,12 +29,26 @@ const port = env.PORT;
 const shutdownTimeoutMs = env.SHUTDOWN_TIMEOUT_MS;
 
 const app = createApp();
+const outboxRelay = startOutboxRelayFromEnv();
+
+// M34-1: signed checkpoints of the audit chain. Off unless AUDIT_CHECKPOINT_URL is set (see checkpoint-scheduler.ts).
+// The lister returns no coproperties until the privileged head-listing function is reviewed, so nothing is published yet.
+const stopCheckpoints = startAuditCheckpointing(process.env, {
+  listCopropertyIds: async () => [],
+  runTenant: async () => {
+    throw new Error("audit checkpoint runTenant is not configured");
+  },
+  log: (message) => console.log(message),
+});
 
 app.listen({ port, hostname: "0.0.0.0" });
 
 const shutdownDeps = {
-  stopServer: () => app.stop(),
-  closePool,
+  stopServer: () => {
+    stopCheckpoints();
+    return app.stop();
+  },
+  closePool: async () => { await outboxRelay?.stop(); await closePool(); },
   log: (event: string, fields?: Record<string, unknown>) =>
     event.endsWith("_failed") || event.endsWith("_timeout")
       ? logError(event, fields)

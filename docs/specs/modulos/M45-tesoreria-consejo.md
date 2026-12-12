@@ -1,9 +1,19 @@
+---
+modulo: M45
+estado: dominio
+completude: 18
+dono: SEG
+prioridade: P2
+---
+
 # M45 Tesorería del consejo y fondos especiales
+
+> **Estado auditado (2026-12-12):** `dominio` · 18% · P2 · dono SEG — [índice único de módulos](../../modulos/README.md). Domínio puro rico, nada ligado a tabela/rota/tela. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`
 Preparação: `bloqueado` (D-1 a D-6, D-R1, D-R2 e D-R5 pendentes; G-FIN-RECON; G-FISC; G-TENANT; G-PAY; M36 em PostgreSQL; documento de produto incompleto).
-Épica: E4 ext. · Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (linha 81; gate "—") · Prioridade: P2
-Fontes: [modulo-tesoreria-consejo-fondos-m45.md](../../product/modulo-tesoreria-consejo-fondos-m45.md) (stub, `status: draft`); [modulo-tesoreria-caja-menor-fondos.md](../../product/modulo-tesoreria-caja-menor-fondos.md); [analise-receitas-condominio.md](../../programa/analise-receitas-condominio.md)
+Épica: E4 ext. · Catálogo: [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) (linha 81; gate "—") · Prioridade: P2
+Fontes: [modulo-tesoreria-consejo-fondos-m45.md](../../product/modulo-tesoreria-consejo-fondos-m45.md) (stub, `status: draft`); [modulo-tesoreria-caja-menor-fondos.md](../../product/modulo-tesoreria-caja-menor-fondos.md); [analise-receitas-condominio.md](../../archive/2026-12/programa/analise-receitas-condominio.md)
 
 ## 1. Escopo
 
@@ -17,7 +27,7 @@ Fontes: [modulo-tesoreria-consejo-fondos-m45.md](../../product/modulo-tesoreria-
 
 | Gate | Estado (`critico-consolidado.md`) | Efeito neste módulo | Evidência |
 | --- | --- | --- | --- |
-| D-R1 (análise de receitas) | `pendente CEO + CTO` | Escopo de receitas e fundos sem decisão; Specs de receitas ficam `bloqueado` | [analise-receitas-condominio.md](../../programa/analise-receitas-condominio.md) (D-R1) |
+| D-R1 (análise de receitas) | `pendente CEO + CTO` | Escopo de receitas e fundos sem decisão; Specs de receitas ficam `bloqueado` | [analise-receitas-condominio.md](../../archive/2026-12/programa/analise-receitas-condominio.md) (D-R1) |
 | G-FIN-RECON | `doc cumplido` (`:45`) | Conciliação de M45 com M35 exige GA de M35 após piloto de banco | `critico-consolidado.md:45` |
 | G-FISC | `en progreso` (`:31`) | Movimento de fundo com efeito fiscal depende de habilitação | `critico-consolidado.md:31` |
 | G-TENANT | `en progreso` (`:25`); `abierto` na tabela de hitos (`:327`) | Sub-ledger por tenant e RLS | `.github/workflows/ci.yml:63` |
@@ -26,7 +36,7 @@ Fontes: [modulo-tesoreria-consejo-fondos-m45.md](../../product/modulo-tesoreria-
 
 M45 não tem gate próprio no catálogo (`catalogo-modulos.md:81`); D-6 pede decisão sobre criar um.
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 Legenda: `✔` permitido; `✖` negado; `✔ com dupla` exige dois papéis distintos (M53 RN-11).
 
@@ -40,6 +50,19 @@ Legenda: `✔` permitido; `✖` negado; `✔ com dupla` exige dois papéis disti
 | Reverter movimento | ✖ | ✔ com dupla (motivo obrigatório) | ✖ | ✖ | ✖ | ✖ | M53 RN-6 |
 | Registrar extraordinária aprovada | ✖ | ✖ | ✔ (com acta M10) | ✖ | ✖ | ✖ | planejado |
 | Alterar conta de destino de pagamento | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | M53 RN-2/RN-3 |
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| Tesorero_consejo | fundo especial sob controle | registrar movimento, ver sub-ledger | não aprovar a própria saída nem conciliar (C-8) | sub-ledger do fundo | registro | — | — |
+| Presidente/secretario/consejero | saída legítima do fundo | aprovar/reverter com dupla e motivo | dupla assinatura, motivo obrigatório | sub-ledger | aprovação de saída | — | — |
+| Admin_ph | extraordinária registrada | registrar extraordinária com acta M10 | não ver sub-ledger nem mover fundo | month-close | registro da extraordinária | — | — |
+| Revisor_fiscal/contador | conciliação independente | leitura e conciliação com M35 | papel distinto de quem registra | sub-ledger e M35 | conciliação | honorários fora do app (D20) | apontar diferença |
+| Asamblea | fundo de imprevistos ≥1% (Ley 675) e extraordinárias | aprovar fundo e uso | acta registrada | saldo por fundo via consejo | criação/uso do fundo | — | — |
+| Residente/copropietario | fundo aplicado no aprovado | transparência via consejo | pagar extraordinária aprovada | resumo do fundo | — | cota extraordinária do condomínio (D20) | PQRS/SAC/asamblea |
+| Agente (M52/M53) | propor retenção | propor | `HUMAN_ONLY`: não aprova nem move | dados asignados | propõe | — | — |
+| Plataforma (GestiaPH) | destino de pago imutável sem dupla | — | alterar conta de destino ✖ para todos (RN-2/RN-3) | métricas de fundo | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 
@@ -202,7 +225,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | Q-2 | Qual é o prazo de retenção de movimentos e actas de fundos? | asesor | antes de M45-2 |
 | Q-3 | Existe limite de valor para pagamento em espécie na Colômbia que bloqueie saída, e qual? | asesor | antes de M45-3 |
 | Q-4 | A conta do fundo é titular do NIT da copropiedade? | CFO + CEO | antes de M45-2 |
-| Q-5 | Qual é o documento de produto completo de M45 (hoje stub `draft`)? | CPO | antes de M45-1; registrado em [decisoes-cpo](../../programa/decisoes-cpo-2026-12-09.md) (O-10) |
+| Q-5 | Qual é o documento de produto completo de M45 (hoje stub `draft`)? | CPO | antes de M45-1; registrado em [decisoes-cpo](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md) (O-10) |
 
 ## 13. Riscos e dependências
 

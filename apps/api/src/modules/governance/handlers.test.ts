@@ -3,6 +3,8 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { probeProductionApp } from "../../../test/prod-child.ts";
 import { createApp } from "../../app.ts";
+import { approvalsListResponse } from "./handlers.ts";
+import { Role } from "../../auth/roles.ts";
 import {
   DEV_COPROPERTY_A,
   DEV_USER_ALPHA,
@@ -23,6 +25,36 @@ function req(method: string, path: string, user: string): Request {
     headers: { "x-coproperty-id": DEV_COPROPERTY_A, "x-dev-user-id": user },
   });
 }
+
+describe("GET approvals response builder (unit; not an HTTP route test)", () => {
+  const approvals = [
+    {
+      id: "appr-001",
+      copropertyId: DEV_COPROPERTY_A,
+      title: "Reparar ascensor",
+      amountCop: 100_000,
+      quorum: "double" as const,
+      votes_required: 3,
+      votes_cast: 1,
+      status: "pending" as const,
+      module_ref: "M36" as const,
+    },
+  ];
+
+  test("builds the voting-capable response for a council voter and preserves the item list", async () => {
+    const res = approvalsListResponse(approvals, [Role.CONSEJERO]);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ items: approvals, can_vote: true });
+  });
+
+  test("builds a read-only response for a secretary and preserves the item list", async () => {
+    const res = approvalsListResponse(approvals, [Role.SECRETARIO_CONSEJO]);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ items: approvals, can_vote: false });
+  });
+});
 
 describe("M2 T-4: governance handlers answer 403 forbidden_role", () => {
   // Allowed: council shell, admin_ph, revisor_fiscal.

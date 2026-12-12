@@ -1,8 +1,10 @@
 # Gestión de secretos
 
+Índice de seguridad: [docs/seguranca/README.md](../seguranca/README.md).
+
 Reglas para generar, guardar, rotar y recuperar los secretos de GestiaPH. Ningún valor real vive en el repositorio:
 `.env.example` solo trae nombres y valores vacíos o de ejemplo. Relacionado: ADR-033
-(External Secrets en Kubernetes), [runbook de backup](../operacao/runbook-backup-restore.md).
+(External Secrets en Kubernetes), [runbook de backup](runbook-backup-restore.md).
 
 ## Claves maestras de cifrado de documentos (F2)
 
@@ -39,7 +41,7 @@ cifrado no lleve identificador de versión de clave, la rotación está **bloque
 3. Re-cifrar en segundo plano; cuando no queden filas con la clave anterior, retirarla.
 
 Pendiente para el equipo de F2: incluir `key_id` desde la primera migración de estas tablas, para no heredar el problema
-que el CISO ya señaló en `WIFI_GUEST_MASTER_KEY` ([revisión CISO](../revisao/2026-12-10-ciso.md)).
+que el CISO ya señaló en `WIFI_GUEST_MASTER_KEY` ([revisión CISO](../archive/2026-12/revisao/2026-12-10-ciso.md)).
 
 ### Compromiso o pérdida
 

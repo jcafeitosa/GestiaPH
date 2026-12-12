@@ -1,4 +1,15 @@
+---
+modulo: M64
+estado: planejado
+completude: 15
+dono: ARQ
+prioridade: P2
+---
+
 # M64 Barramento e registro de agentes (agentes da plataforma e do app no mesmo ambiente): especificação técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 15% · P2 · dono ARQ — [índice único de módulos](../../modulos/README.md). Spec bloqueada; adjacente MCP/A2A real, sem identidade/registro de agente; UI mock. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
+> **Estado honesto:** spec bloqueada D-1…D-8; código adjacente (MCP/A2A) não é o barramento. Só depois de M42 decidir runtime.
 
 Status de evidência: `spec-only`. Nenhum registro, barramento, identidade de agente ou tabela de M64 existe no código. Esta spec não cria código.
 Status de preparação: `bloqueado` (depende de M42 G-AGENT-OS, G-IA, G-TENANT, G-PLATFORM-ADMIN; ADR-026 (emenda ADR-021) aceito; decisões D-1 a D-8 abaixo pendentes).

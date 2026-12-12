@@ -1,10 +1,20 @@
+---
+modulo: M20
+estado: planejado
+completude: 0
+dono: INT
+prioridade: P2
+---
+
 # M20 Medios indoor: especificação técnica
+
+> **Estado auditado (2026-12-12):** `planejado` · 0% · P2 · dono INT — [índice único de módulos](../../modulos/README.md). Nenhum código de pantallas/playlists/player. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `spec-only`. Não existe código de pantallas, listas de reprodução, reproductor nem CMS.
 Status de preparação: `bloqueado` (G-MEDIA, G-ADS, G-LEGAL-MKT, G-HW-OEM, G-TENANT; D-1 a D-7, D-10 e D-11 pendentes; ver §2 e §11).
 Jurisdição aplicável: `CO` (pacote de país inicial). Expansão à América Latina por pacote de país; Brasil fora do sistema (D-O1); ver §8, subseção "Jurisdição (CO) e reutilização".
 
-Fonte de produto: [modulo-medios-indoor.md](../../product/modulo-medios-indoor.md). Linha no catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (linha 57: P2, "1 pantalla demo"; E2 ext., E6 ext., UX-D9).
+Fonte de produto: [modulo-medios-indoor.md](../../product/modulo-medios-indoor.md). Linha no catálogo: [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) (linha 57: P2, "1 pantalla demo"; E2 ext., E6 ext., UX-D9).
 
 ## 1. Escopo
 
@@ -35,13 +45,13 @@ Público: admin PH, consejo, diretor da administradora (portfólio, somente leit
 
 | Gate | Estado | Owner (fonte) | Efeito no M20 | Evidência |
 | --- | --- | --- | --- | --- |
-| **G-MEDIA** | `abierto` | **Conflito (D-1)**: CCO + Legal + CPO ([critico-consolidado.md:42](../../programa/critico-consolidado.md)); CCO + Integrações (`:95`); Legal + CPO (`:118`) | Bloqueia o GA do M20 e a venda de receita por telas. Critérios: tela piloto, 2 semanas de lista editorial, anexo de hardware com proibição de RTB, consejo informado, limite de 1/10 | `critico-consolidado.md:42,95,118`; [debate-cco-detalle-es-co.md](../../programa/debates/debate-cco-detalle-es-co.md) |
+| **G-MEDIA** | `abierto` | **Conflito (D-1)**: CCO + Legal + CPO ([critico-consolidado.md:42](../../archive/2026-12/programa/critico-consolidado.md)); CCO + Integrações (`:95`); Legal + CPO (`:118`) | Bloqueia o GA do M20 e a venda de receita por telas. Critérios: tela piloto, 2 semanas de lista editorial, anexo de hardware com proibição de RTB, consejo informado, limite de 1/10 | `critico-consolidado.md:42,95,118`; [debate-cco-detalle-es-co.md](../../archive/2026-12/programa/debates/debate-cco-detalle-es-co.md) |
 | **G-ADS** | `abierto` | **Conflito (D-2)**: Legal + CMO + CPO (`critico-consolidado.md:68`); CCO + CMO + Legal (`:94`) | Bloqueia qualquer slot patrocinado (capa C) e o GA do M29–M30 | [modulo-plataforma-publicidad-ads.md](../../product/modulo-plataforma-publicidad-ads.md) (seção "Programática y M20") |
 | **G-LEGAL-MKT** | `abierto` (D-O3(2); `en progreso` em `critico-consolidado.md:27` sem dossiê datado) | CMO + Legal ext. | Copy público da proibição («sin subastas de anuncios») sem aprovação | `critico-consolidado.md:27`, `:82` |
 | **G-HW-OEM** | `abierto` (D-O3(2); `en progreso` em `critico-consolidado.md:34` sem dossiê datado) | Integrações + CTO | Capa B e reprodutor de hardware partner | `critico-consolidado.md:34`, `:89`; [M12-iot-mqtt.md](M12-iot-mqtt.md) §2 |
 | **G-TENANT** | `abierto` (D-O3(2); `en progreso` em `critico-consolidado.md:21` sem dossiê datado) | CTO | Sem RLS por `coproperty_id` não há tabelas do M20 em produção | `critico-consolidado.md:21`; [M12-iot-mqtt.md](M12-iot-mqtt.md) §2 |
 | **ADR-004** (adaptadores OEM) | `accepted` (CEO); implementação condicionada a G-HW-OEM | CTO | Define o MQTT de produção: autenticação por agente, ACL por `coproperty_id`, sem `allow_anonymous` | [ADR-004-access-oem-adapters.md](../../architecture/adr/ADR-004-access-oem-adapters.md) |
-| **D5 MQTT produção** | Aprovado pelo Judge; execução pendente do CTO | CTO | Sem anônimo e ACL deny-by-default antes do primeiro reprodutor real ou piloto | [decisoes-pendentes-integracoes.md:14](../../programa/decisoes-pendentes-integracoes.md) |
+| **D5 MQTT produção** | Aprovado pelo Judge; execução pendente do CTO | CTO | Sem anônimo e ACL deny-by-default antes do primeiro reprodutor real ou piloto | [decisoes-pendentes-integracoes.md:14](../../archive/2026-12/programa/decisoes-pendentes-integracoes.md) |
 
 Liberação:
 - Nenhuma linha de código de produção do M20 antes de G-TENANT.
@@ -82,9 +92,9 @@ Histórias:
 - US-6 (capa C, bloqueada por G-ADS): como admin PH, quero aprovar um slot patrocinado com limite de frequência, para cumprir a regra de limite RN-3.
 
 Regras de negócio:
-- RN-1: nenhuma tela pode ser associada a rede programática (SSP, DSP, RTB, OpenRTB, pixels de remarketing). Tentativa: rejeição 403 sem ata do CEO registrada. Fonte: [modulo-medios-indoor.md](../../product/modulo-medios-indoor.md); [debate-cco.md](../../programa/debates/debate-cco.md) (Rodadas 1 e 5). Aceita (D-9).
+- RN-1: nenhuma tela pode ser associada a rede programática (SSP, DSP, RTB, OpenRTB, pixels de remarketing). Tentativa: rejeição 403 sem ata do CEO registrada. Fonte: [modulo-medios-indoor.md](../../product/modulo-medios-indoor.md); [debate-cco.md](../../archive/2026-12/programa/debates/debate-cco.md) (Rodadas 1 e 5). Aceita (D-9).
 - RN-2: uma lista de reprodução aceita somente peças da whitelist (avisos do conjunto, normativa, peças do admin PH, campanhas gerenciadas). Peça fora da whitelist: rejeição 422. Fonte: produto (seção "Capacidades").
-- RN-3: limite de 1 slot patrocinado a cada 10 peças editoriais. Fonte: decisão do CCO em [debate-cco-detalle-es-co.md](../../programa/debates/debate-cco-detalle-es-co.md) (Rodada 5). Estado: D-4.
+- RN-3: limite de 1 slot patrocinado a cada 10 peças editoriais. Fonte: decisão do CCO em [debate-cco-detalle-es-co.md](../../archive/2026-12/programa/debates/debate-cco-detalle-es-co.md) (Rodada 5). Estado: D-4.
 - RN-4: peça em rascunho ou pendente de aprovação não entra no manifesto do reprodutor. Fonte: fluxo de aprovação do produto.
 - RN-5: aprovação direta: objetivo de propagação ≤ 60 s. É meta de produto, não exigência legal; não tem fonte jurídica.
 - RN-6: o widget de dados não expõe nome, unidade nem documento. Classificação como dado pessoal segundo a Lei 1581 de 2012: `[PENDENTE-ASESOR]` (Q-8).
@@ -232,7 +242,7 @@ Todos os testes são planejados. T-1 e T-8 bloqueiam o GA.
 
 ## 11. Debate
 
-Debate simulado com a equipe completa (CEO, CTO, SD, SA, DP, CPO, CFO, COO, CMO, CHRO, CCO, CCS, CSO, Legal, Crítico). Não é decisão do CEO. Fontes: [debate-cco.md](../../programa/debates/debate-cco.md) (Rodadas 1 e 5), [debate-cco-detalle-es-co.md](../../programa/debates/debate-cco-detalle-es-co.md) (Rodadas 1 e 5), [debate-legal.md](../../programa/debates/debate-legal.md) (linha 212), [debate-critic.md](../../programa/debates/debate-critic.md) (linhas 435–439), [critico-consolidado.md](../../programa/critico-consolidado.md) (gates). Posições marcadas `[INFERÊNCIA]` são derivadas de outra fonte e não estão registradas no debate do M20.
+Debate simulado com a equipe completa (CEO, CTO, SD, SA, DP, CPO, CFO, COO, CMO, CHRO, CCO, CCS, CSO, Legal, Crítico). Não é decisão do CEO. Fontes: [debate-cco.md](../../archive/2026-12/programa/debates/debate-cco.md) (Rodadas 1 e 5), [debate-cco-detalle-es-co.md](../../archive/2026-12/programa/debates/debate-cco-detalle-es-co.md) (Rodadas 1 e 5), [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md) (linha 212), [debate-critic.md](../../archive/2026-12/programa/debates/debate-critic.md) (linhas 435–439), [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) (gates). Posições marcadas `[INFERÊNCIA]` são derivadas de outra fonte e não estão registradas no debate do M20.
 
 | Papel | Posição | Objeção ou condição |
 | --- | --- | --- |
