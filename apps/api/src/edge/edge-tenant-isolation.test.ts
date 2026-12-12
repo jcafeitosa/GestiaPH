@@ -4,6 +4,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies } from "../tenant/owner-write.ts";
 import { RLS_APP_ROLE, enterOwnerTenantScope, type DbTx } from "../tenant/rls.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
@@ -24,16 +25,12 @@ async function asAppRole<T>(copropertyId: string | null, fn: (tx: DbTx) => Promi
 
 describe.skipIf(!DB_TESTS)("ADR-031 P1: edge tables are tenant isolated", () => {
   beforeAll(async () => {
+    await ownerInsertManagementCompanies({ id: MC, legalName: "Edge test MC" });
+    await ownerInsertCoproperties([
+      { id: COP_A, managementCompanyId: MC, displayName: "Edge A", countryCode: "CO" },
+      { id: COP_B, managementCompanyId: MC, displayName: "Edge B", countryCode: "CO" },
+    ]);
     await db.transaction(async (tx) => {
-      await tx.execute(sql`insert into management_companies (id, legal_name) values (${MC}, 'Edge test MC')
-        on conflict (id) do nothing`);
-      for (const [id, name] of [
-        [COP_A, "Edge A"],
-        [COP_B, "Edge B"],
-      ] as const) {
-        await tx.execute(sql`insert into coproperties (id, management_company_id, display_name, country_code)
-          values (${id}, ${MC}, ${name}, 'CO') on conflict (id) do nothing`);
-      }
       await enterOwnerTenantScope(tx, COP_A);
       await tx.execute(sql`insert into edge_device (id, coproperty_id, name) values (${DEV_A}, ${COP_A}, 'portería-a')
         on conflict (id) do nothing`);

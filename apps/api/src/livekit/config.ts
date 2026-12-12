@@ -2,12 +2,20 @@
 import { env as runtimeEnv } from "../env.ts";
 
 export type LiveKitConfig = {
+  /** Public URL the browser connects to (ws/wss). Returned to clients with the token. */
   url: string;
+  /**
+   * URL the API uses for server-side calls (RoomService, Egress). Inside a container, the public URL can point at the
+   * container itself (localhost), so local stacks set LIVEKIT_SERVER_URL to the in-network host. Defaults to `url`.
+   */
+  serverUrl: string;
   apiKey: string;
   apiSecret: string;
 };
 
-export type LiveKitEnvSource = Partial<Record<"LIVEKIT_URL" | "LIVEKIT_API_KEY" | "LIVEKIT_API_SECRET", string | undefined>>;
+export type LiveKitEnvSource = Partial<
+  Record<"LIVEKIT_URL" | "LIVEKIT_SERVER_URL" | "LIVEKIT_API_KEY" | "LIVEKIT_API_SECRET", string | undefined>
+>;
 
 /**
  * Returns null when LiveKit is not configured (the token endpoint then answers 503).
@@ -25,7 +33,11 @@ export function loadLiveKitConfig(source: LiveKitEnvSource = runtimeEnv.LIVEKIT)
   if (url.startsWith("ws://") && runtimeEnv.NODE_ENV === "production") {
     throw new Error("LIVEKIT_URL must use wss:// in production");
   }
-  return { url, apiKey, apiSecret };
+  const serverUrl = source.LIVEKIT_SERVER_URL?.trim() || url;
+  if (!/^(wss|ws|https|http):\/\//.test(serverUrl)) {
+    throw new Error("LIVEKIT_SERVER_URL must start with ws://, wss://, http:// or https://");
+  }
+  return { url, serverUrl, apiKey, apiSecret };
 }
 
 /**

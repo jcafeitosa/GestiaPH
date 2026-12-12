@@ -18,7 +18,8 @@ export type CameraInput = {
   rtspUrl: string | null;
 };
 
-export type CameraValidation = { ok: true; value: CameraInput } | { ok: false; error: string };
+/** A failed check carries the snake_case code and the es-CO message that the route returns as its error body. */
+export type CameraValidation = { ok: true; value: CameraInput } | { ok: false; error: string; message: string };
 
 export function canManageCameras(roles: readonly string[]): boolean {
   return roles.some((r) => (CAMERA_MANAGER_ROLES as readonly string[]).includes(r));
@@ -39,31 +40,39 @@ export function isValidRtspUrl(value: string): boolean {
 
 /** Validates the POST /v1/cctv/cameras body. RTSP needs a URL; RTMP and WHIP get their keys from LiveKit, so no URL. */
 export function validateCameraInput(body: unknown): CameraValidation {
-  if (typeof body !== "object" || body === null) return { ok: false, error: "invalidBody" };
+  if (typeof body !== "object" || body === null) return { ok: false, error: "invalid_body", message: "El cuerpo de la solicitud no es válido." };
   const raw = body as Record<string, unknown>;
 
   if (typeof raw.name !== "string" || raw.name.trim().length === 0 || raw.name.trim().length > MAX_CAMERA_NAME_LENGTH) {
-    return { ok: false, error: "invalidName" };
+    return {
+      ok: false,
+      error: "invalid_name",
+      message: "El nombre de la cámara es obligatorio y no puede superar 80 caracteres.",
+    };
   }
   if (typeof raw.kind !== "string" || !(CAMERA_KINDS as readonly string[]).includes(raw.kind)) {
-    return { ok: false, error: "invalidKind" };
+    return { ok: false, error: "invalid_kind", message: "El tipo de cámara no es válido." };
   }
   const kind = raw.kind as CameraKind;
 
   let location: string | null = null;
   if (raw.location !== undefined && raw.location !== null) {
     if (typeof raw.location !== "string" || raw.location.trim().length > MAX_CAMERA_LOCATION_LENGTH) {
-      return { ok: false, error: "invalidLocation" };
+      return { ok: false, error: "invalid_location", message: "La ubicación no es válida. Máximo 120 caracteres." };
     }
     location = raw.location.trim().length > 0 ? raw.location.trim() : null;
   }
 
   if (kind === "rtsp") {
     if (typeof raw.rtspUrl !== "string" || !isValidRtspUrl(raw.rtspUrl.trim())) {
-      return { ok: false, error: "invalidRtspUrl" };
+      return { ok: false, error: "invalid_rtsp_url", message: "La URL RTSP no es válida." };
     }
     return { ok: true, value: { name: raw.name.trim(), location, kind, rtspUrl: raw.rtspUrl.trim() } };
   }
-  if (raw.rtspUrl !== undefined && raw.rtspUrl !== null) return { ok: false, error: "urlNotAllowedForKind" };
+  if (raw.rtspUrl !== undefined && raw.rtspUrl !== null) return {
+    ok: false,
+    error: "url_not_allowed_for_kind",
+    message: "Solo las cámaras RTSP aceptan una URL.",
+  };
   return { ok: true, value: { name: raw.name.trim(), location, kind, rtspUrl: null } };
 }

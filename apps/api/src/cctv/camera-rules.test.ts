@@ -23,7 +23,7 @@ describe("camera input", () => {
       ok: true,
       value: { name: "Portón 1", location: null, kind: "rtsp", rtspUrl: "rtsp://10.0.0.5/s" },
     });
-    expect(validateCameraInput({ name: "Cam", kind: "rtsp" })).toEqual({ ok: false, error: "invalidRtspUrl" });
+    expect(validateCameraInput({ name: "Cam", kind: "rtsp" })).toMatchObject({ ok: false, error: "invalid_rtsp_url" });
   });
 
   test("RTMP and WHIP take no URL", () => {
@@ -31,16 +31,16 @@ describe("camera input", () => {
       ok: true,
       value: { name: "Cam", location: null, kind: "whip", rtspUrl: null },
     });
-    expect(validateCameraInput({ name: "Cam", kind: "rtmp", rtspUrl: "rtsp://x/y" })).toEqual({
+    expect(validateCameraInput({ name: "Cam", kind: "rtmp", rtspUrl: "rtsp://x/y" })).toMatchObject({
       ok: false,
-      error: "urlNotAllowedForKind",
+      error: "url_not_allowed_for_kind",
     });
   });
 
   test("name and kind are required", () => {
-    expect(validateCameraInput({ name: "  ", kind: "whip" })).toEqual({ ok: false, error: "invalidName" });
-    expect(validateCameraInput({ name: "Cam", kind: "usb" })).toEqual({ ok: false, error: "invalidKind" });
-    expect(validateCameraInput(null)).toEqual({ ok: false, error: "invalidBody" });
+    expect(validateCameraInput({ name: "  ", kind: "whip" })).toMatchObject({ ok: false, error: "invalid_name" });
+    expect(validateCameraInput({ name: "Cam", kind: "usb" })).toMatchObject({ ok: false, error: "invalid_kind" });
+    expect(validateCameraInput(null)).toMatchObject({ ok: false, error: "invalid_body" });
   });
 });
 

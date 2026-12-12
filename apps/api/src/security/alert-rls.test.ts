@@ -3,9 +3,10 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { db } from "../db/client.ts";
 import { user } from "../db/auth-schema.ts";
-import { coproperties, managementCompanies, securityAlerts } from "../db/schema.ts";
+import { securityAlerts } from "../db/schema.ts";
 import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA } from "../tenant/dev-store.ts";
 import { enterTenantContext, enterUserContext, type DbTx } from "../tenant/rls.ts";
+import { ownerInsertManagementCompanies, ownerInsertCoproperties } from "../tenant/owner-write.ts";
 
 const DB_TESTS = Boolean(process.env.TEST_DATABASE_URL);
 const scopeA = { userId: DEV_USER_ALPHA, copropertyId: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID };
@@ -35,14 +36,11 @@ describe.skipIf(!DB_TESTS)("security alerts: tenant isolation", () => {
       .insert(user)
       .values({ id: DEV_USER_ALPHA, name: "alert", email: `${DEV_USER_ALPHA}@test.local`, emailVerified: false, createdAt: now, updatedAt: now })
       .onConflictDoNothing();
-    await db.insert(managementCompanies).values({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "alert test" }).onConflictDoNothing();
-    await db
-      .insert(coproperties)
-      .values([
+    await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "alert test" });
+    await ownerInsertCoproperties([
         { id: DEV_COPROPERTY_A, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "A", countryCode: "CO" },
         { id: DEV_COPROPERTY_B, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, displayName: "B", countryCode: "CO" },
-      ])
-      .onConflictDoNothing();
+      ]);
   });
 
   test("tenant A sees its own alert", async () => {

@@ -1,10 +1,10 @@
 // Event store against a real Postgres (ADR-024). Runs only when TEST_DATABASE_URL is set and
 // migrations are applied (0004_event_store.sql). Rows are immutable, so the test coproperties are
 // not deleted afterwards; every run uses fresh UUIDs.
-import { ownerTx } from "../tenant/owner-write.ts";
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerTx } from "../tenant/owner-write.ts";
 import { describe, expect, test, beforeAll } from "bun:test";
 import { sql } from "drizzle-orm";
-import { coproperties, eventStore, managementCompanies } from "../db/schema.ts";
+import { eventStore } from "../db/schema.ts";
 import { withTenantContext } from "../tenant/rls.ts";
 import { appendEvents, readStream, StreamVersionConflictError } from "./event-store.ts";
 
@@ -31,11 +31,11 @@ describe.skipIf(!enabled)("event store (Postgres)", () => {
   const stream = `coefficient:${crypto.randomUUID()}`;
 
   beforeAll(async () => {
-    await ownerTx(coA, (tx) => tx.insert(managementCompanies).values({ id: mcId, legalName: "event store test" }));
-    await ownerTx(coA, (tx) => tx.insert(coproperties).values([
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "event store test" });
+    await ownerInsertCoproperties([
       { id: coA, managementCompanyId: mcId, displayName: "A", countryCode: "CO" },
       { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
-    ]));
+    ]);
   });
 
   test("two writers with the same expectedVersion: one commits, the other gets StreamVersionConflictError", async () => {

@@ -12,13 +12,16 @@ export function validateMcpOrigin(
   const allowed = new Set<string>([apiOrigin, env.BETTER_AUTH_URL.replace(/\/$/, "")]);
   if (allowed.has(origin)) return null;
 
-  return new Response(JSON.stringify({ error: "invalid_origin", origin }), {
-    status: 403,
-    headers: {
-      "Content-Type": "application/json",
-      "MCP-Protocol-Version": MCP_PROTOCOL_VERSION,
+  return new Response(
+    JSON.stringify({ error: "invalid_origin", message: "Origen no permitido para este endpoint MCP.", origin }),
+    {
+      status: 403,
+      headers: {
+        "Content-Type": "application/json",
+        "MCP-Protocol-Version": MCP_PROTOCOL_VERSION,
+      },
     },
-  });
+  );
 }
 
 export function prefersEventStream(request: Request): boolean {

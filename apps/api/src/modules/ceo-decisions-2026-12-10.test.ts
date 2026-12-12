@@ -3,7 +3,7 @@
 // reservations and gets no task write until work_task has an assignee; the accountant reads approvals and
 // rendición status but never votes. Gate checks (403 vs not-403) run before fixtures, so the refusals need
 // no database. Allowed paths reach the handler and need TEST_DATABASE_URL (the tenant-rls CI job sets it).
-import { beforeEach, describe, expect, test } from "bun:test";
+import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { createApp } from "../app.ts";
 import {
   DEV_COPROPERTY_A,
@@ -16,6 +16,7 @@ import {
 } from "../tenant/dev-store.ts";
 import { db } from "../db/client.ts";
 import { workTask } from "../db/schema.ts";
+import { ensureAssigneeMembersOfA } from "./operations/store.ts";
 import { enterOwnerTenantScope } from "../tenant/rls.ts";
 
 beforeEach(() => {
@@ -123,9 +124,10 @@ describe.skipIf(!DB_TESTS)("CEO 2026-12-10: staff and accountant positive cases"
     expect((await app.handle(req("GET", "/v1/coefficients/current", DEV_USER_THETA))).status).toBe(403);
   });
 
-  test("accountant reads approvals and rendición status", async () => {
+  test("accountant reads approvals; rendición status passes the role check and answers 501", async () => {
     expect((await app.handle(req("GET", "/v1/governance/approvals", DEV_USER_IOTA))).status).toBe(200);
-    expect((await app.handle(req("GET", "/v1/governance/rendicion-status", DEV_USER_IOTA))).status).toBe(200);
+    // Rendición (M32) has no persistence yet: the role check passes and the route answers 501 (no fixture data).
+    expect((await app.handle(req("GET", "/v1/governance/rendicion-status", DEV_USER_IOTA))).status).toBe(501);
   });
 });
 
@@ -133,6 +135,7 @@ describe.skipIf(!DB_TESTS)("CEO 2026-12-10: staff updates only tasks assigned to
   const ASSIGNED = "t-ceo-assigned";
   const FREE = "t-ceo-free";
 
+  beforeAll(ensureAssigneeMembersOfA);
   beforeEach(async () => {
     await db.transaction(async (tx) => {
       await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);

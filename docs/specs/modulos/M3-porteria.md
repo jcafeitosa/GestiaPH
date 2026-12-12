@@ -161,10 +161,10 @@ Planejado (E2, gated por G-HW-OEM e D5):
 
 | Método | Caminho | Papel | Entrada | Resposta | Erros |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/v1/access/doors/:id/unlock` | `porteria`, `admin_ph` | `reason`, `client_event_id` | `202` comando enviado | `400 reason_required` (RN-3); `503 device_unreachable` |
+| POST | `/v1/access/doors/:id/unlock` | `supervisor_seguridad` (PR 1; `porteria` e `admin_ph` pendentes de decisão, ver M12 Q-3) | `reason`; header `Idempotency-Key` (obrigatório) | `201` `{ command_id, status: "queued" }`; repetição com a mesma chave: `200` com o mesmo corpo | `400 idempotencyKeyRequired`; `400 reasonRequired` (RN-3); `403 forbiddenRole`; `404 doorNotFound` (id que não é UUID); `409 idempotencyKeyReused` (mesma chave, outra porta ou outro motivo). `503 device_unreachable` fica para a PR do broker |
 | POST | `/v1/webhooks/access/:vendor` | fornecedor (assinatura) | evento do OEM | `202` | `401` assinatura inválida; `200` se duplicado (dedupe) |
 
-Nota: a regra do README exige `Idempotency-Key` em escrita financeira. Para escrita de acesso o contrato proposto usa `client_event_id` (debate-coo R5); a escolha entre os dois é D-14.
+Nota: a apertura remota usa `Idempotency-Key` (D-14, aceita: toda escrita de acesso). O comando fica registrado no event store como `access.door_command.requested.v1` (stream `access.door_command:{key}`); nenhuma publicação MQTT nesta PR. `client_event_id` continua valendo para visitas (M3-2) e eventos de hardware.
 
 ## 7. Eventos
 

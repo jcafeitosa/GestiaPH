@@ -6,6 +6,8 @@ import { markBunTestRuntime } from "../src/db/runtime.ts";
 
 markBunTestRuntime();
 process.env.GESTIAPH_E0_DEV_AUTH = "1";
+// The M43 sealed-bid suites use the development master key. It is opt-in (vendor-bid-seal.ts), never implied by NODE_ENV.
+process.env.VENDOR_BID_SEAL_ALLOW_DEV_KEY ??= "1";
 // The RLS suites are gated on TEST_DATABASE_URL and connect through DATABASE_URL (src/db/client.ts),
 // so DATABASE_URL falls back to TEST_DATABASE_URL. Without TEST_DATABASE_URL the placeholder never connects.
 process.env.DATABASE_URL ??= process.env.TEST_DATABASE_URL ?? "postgres://unused@127.0.0.1:1/unused";

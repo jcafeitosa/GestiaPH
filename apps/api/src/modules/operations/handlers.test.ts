@@ -1,6 +1,6 @@
 // M2 T-4: every operations handler that gates data by role answers 403 forbidden_role for a role
 // outside its allow-list. The gate runs before any dev fixture is read, so no database is needed.
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { createApp } from "../../app.ts";
 import {
   DEV_COPROPERTY_A,
@@ -14,7 +14,8 @@ import {
 } from "../../tenant/dev-store.ts";
 import { Role } from "../../auth/roles.ts";
 import type { TenantContext } from "../../tenant/types.ts";
-import { listReservations, resetOperationsFixtures } from "./store.ts";
+import { listReservations, resetOperationsFixtures, SEED_UNITS } from "./store.ts";
+import { linkResidentToUnit, unlinkResidentFixture } from "./resident-fixture.ts";
 
 beforeEach(() => {
   resetDevTenantStore();
@@ -132,6 +133,7 @@ describe.skipIf(!DB_TESTS)("reservations: guest_count is a positive integer and 
 
   beforeEach(async () => {
     await resetOperationsFixtures();
+    await linkResidentToUnit(DEV_USER_ZETA, SEED_UNITS["1204"]);
   });
 
   function reserve(guestCount: unknown): Request {
@@ -144,9 +146,10 @@ describe.skipIf(!DB_TESTS)("reservations: guest_count is a positive integer and 
       },
       body: JSON.stringify({
         area_id: "area-bbq",
-        unit_id: "1204",
-        starts_at: "2026-12-20T10:00:00.000Z",
-        ends_at: "2026-12-20T12:00:00.000Z",
+        unit_id: SEED_UNITS["1204"],
+        // Relative to now so the RN-9 window (24 h to 90 days) never turns this test into a time bomb.
+        starts_at: new Date(Date.now() + 10 * 86_400_000).toISOString(),
+        ends_at: new Date(Date.now() + 10 * 86_400_000 + 2 * 3_600_000).toISOString(),
         guest_count: guestCount,
       }),
     });
@@ -210,3 +213,6 @@ describe("operations: non-string text fields and non-object PATCH bodies answer 
     expect(await res.json()).toMatchObject({ error: "invalid_payload" });
   });
 });
+
+// Remove the fixture person so the other suites can insert the same dev user (person is unique per coproperty and user).
+afterAll(() => unlinkResidentFixture(DEV_USER_ZETA));

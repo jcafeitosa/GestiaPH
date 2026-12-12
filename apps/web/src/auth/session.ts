@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { apiGet } from "@/api/client";
+import { apiGetParsed } from "@/api/client";
+import { membershipsListSchema } from "@gestiaph/contracts/session";
 import { readDevUserId } from "@/api/dev-session";
 import type { Role } from "@/features/types";
 import { useActiveCopropertyId } from "./active-coproperty";
@@ -41,6 +42,8 @@ const selectMemberships = (envelope: SessionEnvelope): Membership[] => envelope.
 const selectPlatformOperator = (envelope: SessionEnvelope): boolean =>
   envelope.platform_roles?.includes("platform_operator") === true;
 const selectTwoFactorEnabled = (envelope: SessionEnvelope): boolean => envelope.two_factor_enabled === true;
+const NO_PLATFORM_ROLES: string[] = [];
+const selectPlatformRoles = (envelope: SessionEnvelope): string[] => envelope.platform_roles ?? NO_PLATFORM_ROLES;
 
 /** One cached session read; the selectors below pick a field, so every consumer shares one request. */
 function useSessionEnvelope<T>(select: (envelope: SessionEnvelope) => T) {
@@ -48,7 +51,7 @@ function useSessionEnvelope<T>(select: (envelope: SessionEnvelope) => T) {
   return useQuery({
     queryKey: ["session", "memberships", identity ?? ""] as const,
     enabled: identity !== null,
-    queryFn: () => apiGet<SessionEnvelope>("/v1/session/memberships"),
+    queryFn: () => apiGetParsed("/v1/session/memberships", membershipsListSchema),
     select,
   });
 }
@@ -73,6 +76,11 @@ export function useActiveMembership() {
  */
 export function usePlatformOperator() {
   return useSessionEnvelope(selectPlatformOperator);
+}
+
+/** Every L0 platform role the signed-in user holds, read from the same session payload (no extra request). */
+export function usePlatformRoles() {
+  return useSessionEnvelope(selectPlatformRoles);
 }
 
 /** Whether the signed-in user has two-factor auth enabled. Platform routes require it (M2 D-2). */

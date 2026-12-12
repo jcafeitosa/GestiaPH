@@ -15,6 +15,7 @@ export type ChartCardProps = {
   status: ChartCardStatus;
   emptyMessage: string;
   errorMessage?: string;
+  error?: unknown;
   onRetry?: () => void;
   /** Reserved height for the body, so loading, empty and ready states do not shift the layout. */
   height?: number;
@@ -30,7 +31,8 @@ export function ChartCard({
   actions,
   status,
   emptyMessage,
-  errorMessage = esCO.common.loadError,
+  errorMessage,
+  error,
   onRetry,
   height = 280,
   headingLevel = 3,
@@ -57,7 +59,8 @@ export function ChartCard({
         {status === "error" && (
           <StateMessage
             variant="error"
-            message={errorMessage}
+            message={errorMessage ?? (error === undefined ? esCO.common.loadError : undefined)}
+            error={error}
             retryLabel={onRetry ? esCO.table.retry : undefined}
             onRetry={onRetry}
           />

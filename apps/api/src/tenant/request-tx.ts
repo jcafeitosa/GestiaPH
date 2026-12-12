@@ -39,6 +39,7 @@ export async function withTenantRequest<T>(
       copropertyId: m.copropertyId,
       managementCompanyId: m.managementCompanyId,
       roles: m.roles as CopropertyRole[],
+      principalKind: "human",
     });
   });
 }

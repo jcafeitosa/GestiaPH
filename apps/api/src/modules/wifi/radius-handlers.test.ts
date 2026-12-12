@@ -13,8 +13,20 @@ const req = (headers: Record<string, string>, body: unknown) =>
 const good = { "x-radius-nas": "mk-piscina", authorization: `Bearer ${KEY}` };
 
 describe("RADIUS authorize endpoint guards", () => {
-  test("refuses without a bearer API key", async () => {
-    expect((await handleRadiusAuthorize(req({ "x-radius-nas": "mk-piscina" }, { username: "a.b.c", password: "x" }), COPRO)).status).toBe(401);
+  test("rejects an unauthenticated request with the RADIUS protocol response without a shared secret", async () => {
+    const previousSecret = process.env.RADIUS_REST_SECRET;
+    delete process.env.RADIUS_REST_SECRET;
+    try {
+      const response = await handleRadiusAuthorize(
+        req({ "x-radius-nas": "mk-piscina" }, { username: "a.b.c", password: "x" }),
+        COPRO,
+      );
+      expect(response.status).toBe(401);
+      expect(await response.json()).toEqual({ control: { "Auth-Type": "Reject" } });
+    } finally {
+      if (previousSecret === undefined) delete process.env.RADIUS_REST_SECRET;
+      else process.env.RADIUS_REST_SECRET = previousSecret;
+    }
   });
 
   test("refuses a short or malformed API key", async () => {

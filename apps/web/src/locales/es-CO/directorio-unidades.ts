@@ -40,6 +40,7 @@ export const directorioUnidadesEs = {
     },
     types: {
       apartamento: "Apartamento",
+      casa: "Casa",
       local: "Local",
       parqueadero: "Parqueadero",
       deposito: "Depósito",

@@ -11,6 +11,7 @@
   ],
   "scripts": {
     "db:check-journal": "bun scripts/check-migration-journal.mjs && bun run --cwd apps/api db:check-snapshots && bun scripts/check-migration-drift.mjs",
+    "dev": "bun scripts/dev.mjs",
     "docs:check": "bun scripts/docs-check.mjs",
     "openapi:generate": "bun run --cwd apps/api openapi:generate",
     "openapi:check": "bun run --cwd apps/api openapi:check",
@@ -24,7 +25,9 @@
     "graphify:index": "bun scripts/graphify-index.mjs",
     "postinstall": "bun scripts/ensure-graphify.mjs",
     "test:api": "bun run --cwd apps/api test",
+    "test:api:db": "bash scripts/test-db.sh",
     "test:e2e": "playwright test --trace off",
+    "test:e2e:marketing": "playwright test --config=playwright.marketing.config.ts",
     "test:contracts": "bun test packages/contracts",
     "test:web": "bun test apps/web",
     "typecheck:web": "bun run --cwd apps/web typecheck",
@@ -40,8 +43,8 @@
   "license": "MIT",
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@playwright/test": "1.63.0",
-    "@types/node": "26.6.11",
-    "@stoplight/spectral-cli": "6.17.1"
+    "@playwright/test": "1.66.0",
+    "@stoplight/spectral-cli": "6.17.1",
+    "@types/node": "26.6.11"
   }
 }

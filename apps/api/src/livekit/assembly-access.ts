@@ -34,7 +34,7 @@ export async function hasAnyActiveUnitMembership(tx: DbTx, userId: string): Prom
   return row !== undefined;
 }
 
-export type AssemblyAdmission = { ok: true } | { ok: false; status: 404 | 403; error: "assemblyNotFound" | "noActiveUnit" };
+export type AssemblyAdmission = { ok: true } | { ok: false; status: 404 | 403; error: "assembly_not_found" | "no_active_unit" };
 
 /** Pure decision, kept apart from the queries so it is unit-tested without a database. */
 export function decideAssemblyAdmission(input: {
@@ -42,8 +42,8 @@ export function decideAssemblyAdmission(input: {
   roles: readonly string[];
   hasActiveUnitMembership: boolean;
 }): AssemblyAdmission {
-  if (!input.assemblyExists) return { ok: false, status: 404, error: "assemblyNotFound" };
+  if (!input.assemblyExists) return { ok: false, status: 404, error: "assembly_not_found" };
   const needsUnit = !input.roles.some((r) => (NON_UNIT_ASSEMBLY_ROLES as readonly string[]).includes(r));
-  if (needsUnit && !input.hasActiveUnitMembership) return { ok: false, status: 403, error: "noActiveUnit" };
+  if (needsUnit && !input.hasActiveUnitMembership) return { ok: false, status: 403, error: "no_active_unit" };
   return { ok: true };
 }

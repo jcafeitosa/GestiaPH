@@ -21,3 +21,8 @@ export const rendicionStatusSchema = z.object({
   status: z.string().nullable(),
   prestacion_administradora_required: z.boolean(),
 });
+
+/** POST /v1/governance/approvals/:id/vote takes no body. The response is the approval after the vote is counted. */
+export const approvalVoteResponseSchema = z.object({
+  approval: approvalRecordSchema,
+});

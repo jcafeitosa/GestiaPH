@@ -75,9 +75,11 @@ function categoryAxis(theme: ChartTheme, data: string[], inverse = false) {
   };
 }
 
-function valueAxis(theme: ChartTheme, format: ValueFormat) {
+// Count axes start at zero and step by whole units, so a count never reads as "0,5 PQRS".
+function valueAxis(theme: ChartTheme, format: ValueFormat, integer = false) {
   return {
     type: "value" as const,
+    ...(integer ? { min: 0, minInterval: 1 } : {}),
     axisLine: { show: false },
     axisTick: { show: false },
     splitLine: { lineStyle: { color: theme.border } },
@@ -97,18 +99,20 @@ export type BarOptionsInput = {
   name: string;
   horizontal?: boolean;
   format?: ValueFormat;
+  /** Whole-number counts: value axis starts at 0 and steps by 1. */
+  integer?: boolean;
 };
 
 export function barOptions(
   theme: ChartTheme,
-  { categories, values, name, horizontal = false, format = "number" }: BarOptionsInput,
+  { categories, values, name, horizontal = false, format = "number", integer = false }: BarOptionsInput,
 ): ChartOption {
   return {
     color: theme.palette,
     tooltip: tooltip(theme, format),
     grid: GRID,
-    xAxis: horizontal ? valueAxis(theme, format) : categoryAxis(theme, categories),
-    yAxis: horizontal ? categoryAxis(theme, categories, true) : valueAxis(theme, format),
+    xAxis: horizontal ? valueAxis(theme, format, integer) : categoryAxis(theme, categories),
+    yAxis: horizontal ? categoryAxis(theme, categories, true) : valueAxis(theme, format, integer),
     series: [
       {
         type: "bar",
@@ -145,11 +149,18 @@ export function stackedBarOptions(
   };
 }
 
-export type LineAreaInput = { categories: string[]; series: SeriesInput[]; area?: boolean; format?: ValueFormat };
+export type LineAreaInput = {
+  categories: string[];
+  series: SeriesInput[];
+  area?: boolean;
+  format?: ValueFormat;
+  /** Whole-number counts: value axis starts at 0 and steps by 1. */
+  integer?: boolean;
+};
 
 export function lineAreaOptions(
   theme: ChartTheme,
-  { categories, series, area = false, format = "number" }: LineAreaInput,
+  { categories, series, area = false, format = "number", integer = false }: LineAreaInput,
 ): ChartOption {
   const multi = series.length > 1;
   return {
@@ -158,7 +169,7 @@ export function lineAreaOptions(
     legend: legend(theme, multi),
     grid: { ...GRID, top: multi ? 40 : 24 },
     xAxis: categoryAxis(theme, categories),
-    yAxis: valueAxis(theme, format),
+    yAxis: valueAxis(theme, format, integer),
     series: series.map((s) => ({
       type: "line" as const,
       name: s.name,

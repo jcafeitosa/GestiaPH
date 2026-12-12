@@ -1,13 +1,14 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Mail, Phone, UserPlus, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, UserPlus } from "lucide-react";
 import { ApiError } from "@/api/client.ts";
 import { useActiveCopropertyId } from "@/auth/active-coproperty.ts";
 import { useActiveMembership } from "@/auth/session.ts";
 import { DataTable, type DataColumn } from "@/components/app/DataTable";
-import { FormField } from "@/components/app/FormField";
-import { KpiCard, KpiGrid } from "@/components/app/Kpi";
 import { PageHeader } from "@/components/app/PageHeader";
+import { FormField } from "@/components/app/FormField";
+import { DashboardGrid, DashboardItem } from "@/components/app/dashboard/DashboardGrid";
+import { StatCard } from "@/components/app/dashboard/StatCard";
 import { StateMessage } from "@/components/app/StateMessage";
 import { SubmitButton } from "@/components/app/SubmitButton";
 import { formatDateTime } from "@/lib/format";
@@ -16,7 +17,6 @@ import { Alert, AlertDescription, AlertTitle } from "@/ui/alert";
 import { Button } from "@/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/ui/card";
 import { Input } from "@/ui/input";
-import { Skeleton } from "@/ui/skeleton";
 import {
   createPerson,
   listPersons,
@@ -230,28 +230,26 @@ export function PersonasPage() {
 
       {!blocked && (
         <>
-          <KpiGrid>
-            <KpiCard
-              label={t.kpi.onPage}
-              value={loading ? <Skeleton className="h-7 w-12" /> : persons.length}
-              hint={t.kpi.onPageHint}
-              icon={Users}
-            />
-            {hasContact && (
-              <KpiCard
-                label={t.kpi.withEmail}
-                value={loading ? <Skeleton className="h-7 w-12" /> : withEmail}
-                icon={Mail}
+          <DashboardGrid>
+            <DashboardItem span={4}>
+              <StatCard
+                label={t.kpi.onPage}
+                value={String(persons.length)}
+                hint={t.kpi.onPageHint}
+                loading={loading}
               />
+            </DashboardItem>
+            {hasContact && (
+              <DashboardItem span={4}>
+                <StatCard label={t.kpi.withEmail} value={String(withEmail)} loading={loading} />
+              </DashboardItem>
             )}
             {hasContact && (
-              <KpiCard
-                label={t.kpi.withPhone}
-                value={loading ? <Skeleton className="h-7 w-12" /> : withPhone}
-                icon={Phone}
-              />
+              <DashboardItem span={4}>
+                <StatCard label={t.kpi.withPhone} value={String(withPhone)} loading={loading} />
+              </DashboardItem>
             )}
-          </KpiGrid>
+          </DashboardGrid>
 
           {canCreate && formOpen && <CreatePersonForm onCancel={() => setFormOpen(false)} />}
 

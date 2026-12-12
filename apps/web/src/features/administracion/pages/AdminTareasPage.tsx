@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, Ban, ClipboardList, Flame } from "lucide-react";
 import { ApiError } from "@/api/client";
 import { useActiveCopropertyId } from "@/auth/active-coproperty";
 import { useActiveMembership } from "@/auth/session";
 import { DataTable, type DataColumn, type DataFilter } from "@/components/app/DataTable";
-import { KpiCard, KpiGrid } from "@/components/app/Kpi";
 import { PageHeader } from "@/components/app/PageHeader";
+import { DashboardGrid, DashboardItem } from "@/components/app/dashboard/DashboardGrid";
+import { StatCard } from "@/components/app/dashboard/StatCard";
 import { StateMessage } from "@/components/app/StateMessage";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { formatDateTime } from "@/lib/format";
@@ -18,6 +18,11 @@ import {
   type WorkTask,
   type WorkTaskStatus,
 } from "@/features/administracion/reservas-tareas-api";
+import {
+  canChangeWorkTask,
+  getWorkTaskStatusOptions,
+  workTaskUpdateErrorMessage,
+} from "@/features/administracion/work-task-ui";
 import { Button } from "@/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 
@@ -76,8 +81,8 @@ function StatusSelect({ task, disabled, onChange }: StatusSelectProps) {
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {BOARD_STATUSES.map((status) => (
-          <SelectItem key={status} value={status}>
+        {getWorkTaskStatusOptions(task.status).map(({ status, disabled: optionDisabled }) => (
+          <SelectItem key={status} value={status} disabled={optionDisabled}>
             {t.status[status]}
           </SelectItem>
         ))}
@@ -91,7 +96,7 @@ const getSearchText = (row: WorkTask) => `${row.title} ${t.source[row.source_typ
 export default function AdminTareasPage() {
   const { active } = useActiveMembership();
   const roles = active?.roles ?? [];
-  const canChange = roles.includes("admin_ph") || roles.includes("staff");
+  const canChange = roles.some(canChangeWorkTask);
   const [view, setView] = useState<View>("kanban");
   const [announcement, setAnnouncement] = useState("");
   const queryClient = useQueryClient();
@@ -158,32 +163,40 @@ export default function AdminTareasPage() {
     <div className="grid gap-6">
       <PageHeader title={t.title} description={t.description} />
 
-      <KpiGrid>
-        <KpiCard
-          label={t.kpis.total}
-          value={counts?.total ?? t.placeholderValue}
-          hint={t.kpiHints.total}
-          icon={ClipboardList}
-        />
-        <KpiCard
-          label={t.kpis.enCurso}
-          value={counts?.enCurso ?? t.placeholderValue}
-          hint={t.kpiHints.enCurso}
-          icon={Activity}
-        />
-        <KpiCard
-          label={t.kpis.bloqueadas}
-          value={counts?.bloqueadas ?? t.placeholderValue}
-          hint={t.kpiHints.bloqueadas}
-          icon={Ban}
-        />
-        <KpiCard
-          label={t.kpis.emergencia}
-          value={counts?.emergencia ?? t.placeholderValue}
-          hint={t.kpiHints.emergencia}
-          icon={Flame}
-        />
-      </KpiGrid>
+      <DashboardGrid>
+        <DashboardItem span={3}>
+          <StatCard
+            label={t.kpis.total}
+            value={String(counts?.total ?? t.placeholderValue)}
+            hint={t.kpiHints.total}
+            loading={tasks.isLoading}
+          />
+        </DashboardItem>
+        <DashboardItem span={3}>
+          <StatCard
+            label={t.kpis.enCurso}
+            value={String(counts?.enCurso ?? t.placeholderValue)}
+            hint={t.kpiHints.enCurso}
+            loading={tasks.isLoading}
+          />
+        </DashboardItem>
+        <DashboardItem span={3}>
+          <StatCard
+            label={t.kpis.bloqueadas}
+            value={String(counts?.bloqueadas ?? t.placeholderValue)}
+            hint={t.kpiHints.bloqueadas}
+            loading={tasks.isLoading}
+          />
+        </DashboardItem>
+        <DashboardItem span={3}>
+          <StatCard
+            label={t.kpis.emergencia}
+            value={String(counts?.emergencia ?? t.placeholderValue)}
+            hint={t.kpiHints.emergencia}
+            loading={tasks.isLoading}
+          />
+        </DashboardItem>
+      </DashboardGrid>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="group" aria-label={t.view.label} className="flex gap-2">
@@ -214,7 +227,10 @@ export default function AdminTareasPage() {
       </p>
       {mutation.isError ? (
         <p role="alert" className="text-sm text-destructive">
-          {t.updateError}
+          {workTaskUpdateErrorMessage(mutation.error, {
+            invalidTransition: t.invalidTransition,
+            updateError: t.updateError,
+          })}
         </p>
       ) : null}
 

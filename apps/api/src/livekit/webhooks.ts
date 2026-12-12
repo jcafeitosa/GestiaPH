@@ -7,6 +7,7 @@ import { appendEvents } from "../events/event-store.ts";
 import { withTenantContext, type DbTx } from "../tenant/rls.ts";
 import type { LiveKitConfig } from "./config.ts";
 import { parseRoomName } from "./rooms.ts";
+import { logError } from "../observability/logger.ts";
 
 export type VerifiedWebhook = {
   event: string;
@@ -131,13 +132,13 @@ export async function handleLiveKitWebhook(
   config: LiveKitConfig | null,
   persist: typeof persistWebhookEvent = persistWebhookEvent,
 ): Promise<Response> {
-  if (!config) return Response.json({ error: "livekitNotConfigured" }, { status: 503 });
+  if (!config) return Response.json({ error: "livekit_not_configured" }, { status: 503 });
   const body = await request.text();
   let verified: VerifiedWebhook | null;
   try {
     verified = await verifyWebhook(config, body, request.headers.get("authorization") ?? undefined);
   } catch {
-    return Response.json({ error: "invalidSignature" }, { status: 401 });
+    return Response.json({ error: "invalid_signature" }, { status: 401 });
   }
   if (!verified) return new Response(null, { status: 204 });
   try {
@@ -145,10 +146,7 @@ export async function handleLiveKitWebhook(
     if (result === "unknownTenant") return new Response(null, { status: 204 });
     return Response.json({ accepted: true, event: verified.event, result }, { status: 202 });
   } catch (error) {
-    console.error("livekit_webhook_persist_failed", {
-      event: verified.event,
-      error: String(error),
-    });
-    return Response.json({ error: "persistFailed" }, { status: 500 });
+    logError("livekit_webhook_persist_failed", { event: verified.event }, error);
+    return Response.json({ error: "persist_failed" }, { status: 500 });
   }
 }

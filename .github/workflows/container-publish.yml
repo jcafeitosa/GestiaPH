@@ -119,6 +119,8 @@ jobs:
             PUBLIC_APP_URL=${{ vars.PUBLIC_APP_URL || 'https://app.gestiaph.co' }}
             PUBLIC_API_URL=${{ vars.PUBLIC_API_URL || 'https://api.gestiaph.co' }}
             PUBLIC_ENVIRONMENT=${{ vars.PUBLIC_ENVIRONMENT || 'production' }}
+            PUBLIC_ANALYTICS_URL=${{ vars.PUBLIC_ANALYTICS_URL }}
+            PUBLIC_ANALYTICS_WEBSITE_ID=${{ vars.PUBLIC_ANALYTICS_WEBSITE_ID }}
           provenance: mode=max
           sbom: true
 

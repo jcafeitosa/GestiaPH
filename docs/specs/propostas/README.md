@@ -36,6 +36,7 @@ A decisão **não** torna nenhuma spec `pronto`. Cada uma ainda precisa do debat
 | [M66](M66-sensores-celular-residentes.md) | Señales del entorno desde la app de residentes | M4, M5, M12, M21 | G-MOBILE-STORE, G-DPA-SENSORES | Alto (evidência de ruído) | Médio-alto |
 | [M68](M68-catalogo-sensores-fijos.md) | Catálogo de sensores fijos e integración con módulos | M3, M7, M8, M9, M11, M13, M14, M21, M64 | G-MQTT-DISPOSITIVOS, G-TENANT, G-SAFETY-LOCAL | Alto | Alto (hardware e integração) |
 | [M71](M71-seguridad-video-frigate-mediamtx.md) | Seguridad por vídeo y control de acceso en el edge (Frigate + MediaMTX) | M21, M12, M65, M3, M7, M2 | G-TENANT, G-DPA-VIDEO, G-LPR-LEGAL, G-HW-OEM | Alto | Alto (hardware e borda) |
+| [M75](M75-vision-360-analytics-prediccion.md) | Visión 360: analytics, benchmarks y predicción ([catálogo de métricas](M75-catalogo-metricas.md)) | M14, M37, M42, M58, M73, M74 | G-TENANT, G-OBS-DASHBOARD, G-IA, G-DPA-ANALYTICS | Alto | Alto (depende de eventos de todos los módulos) |
 
 Síntese de mercado, gaps e ranking: [docs/product/oportunidades-concorrencia-2026-12.md](../../product/oportunidades-concorrencia-2026-12.md).
 
