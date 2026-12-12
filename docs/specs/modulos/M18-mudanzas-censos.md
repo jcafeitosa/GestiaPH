@@ -2,7 +2,7 @@
 
 - Módulo: M18 · Catálogo: "Mudanzas y censos", prioridade P2 (fonte; não limite), épica E1 ext., superfícies Web + Residente + Campo · Gate: G-LEGAL-OPS.
 - Mercado: Colombia (`country_code` = `CO`). Plataforma para qualquer país de LATAM; Brasil fora do sistema (D-O1).
-- Status de evidência: `spec-only` (nenhuma tabela, rota, contrato ou tela de mudanza/censo no repo; ver seção 9).
+- Status de evidência: `parcial` (PR 1 de mudanza implementado: tabelas, regras, rotas de solicitud, aprobación, rechazo, cancelación y política; sin censo, sin QR, sin check-in/out, sin contratos ni pantallas; ver sección 9).
 - Status de preparação: `bloqueado` (D-1 a D-6 pendentes; G-LEGAL-OPS abierto; G-TENANT sem fechamento). Dono: CEO (D-1, D-2, D-3, D-4, D-6); asesor (D-4, D-5).
 - Fonte de produto: [modulo-mudanzas-censos.md](../../product/modulo-mudanzas-censos.md) (`status: draft`).
 
@@ -154,17 +154,41 @@ Transversais:
 
 ## 9. Estado real no repo
 
+Verificado lendo os arquivos (2026-12-10). PR 1 (núcleo de mudanza) implementado; o censo é o PR seguinte.
+
 | Item | Evidência | Estado |
 |---|---|---|
 | Papéis RBAC | `apps/api/src/auth/roles.ts:9,11-13,16,18-19` | real |
 | RLS de tenant (base) | `apps/api/src/db/schema.ts`; `apps/api/db/migrations/0001_tenant_rls.sql:1-3` | parcial (G-TENANT) |
-| Tabelas base | `apps/api/src/db/schema.ts` (`management_companies`, `coproperties`, `memberships`) | real |
-| `unit`, `vehicle`, `pet`, `occupancy`, `move_*` | ausentes em `schema.ts` e em `apps/api/db/migrations/` | não existe (confirmado por grep) |
-| Rotas de mudança/censo | `apps/api/src/app.ts`: sem rota `move`, `census`, `pets`, `vehicles`, `moves` | não existe (confirmado por grep) |
-| Contratos | `packages/contracts/src/` (reservations, security, tenant, workforce, council, finance, governance, operations): sem contrato de mudança/censo | não existe |
-| Portaria (base) | `apps/api/src/app.ts:147` `GET /v1/porteria/visitors`; `apps/web/src/App.tsx` `/porteria` | parcial (sem QR) |
-| Telas web de mudança | `apps/web/src`: sem página nem copy `mudanza` em `apps/web/src/locales/es-CO.ts` | não existe |
-| Documento de produto | [modulo-mudanzas-censos.md](../../product/modulo-mudanzas-censos.md) | draft |
+| Tabelas base | `apps/api/src/db/schema.ts` (`management_companies`, `coproperties`, `memberships`, `unit`, `person`, `unit_membership`) | real |
+| `move_policy` (PK `coproperty_id`; limite NULL = desligado) | [schema.ts:1204-1231](../../../apps/api/src/db/schema.ts); [0095_m18_moves.sql](../../../apps/api/db/migrations/0095_m18_moves.sql) | implementado (sem `deposit_required`, `pet_max_per_unit`, `require_paz_y_salvo_move_out`: fora do PR 1) |
+| `move_request` (FK composta a `unit`, `vehicle_plate_hash`, `token_hash`, `client_event_id` único por copropiedad) | [schema.ts:1233-1275](../../../apps/api/src/db/schema.ts); [0095_m18_moves.sql](../../../apps/api/db/migrations/0095_m18_moves.sql) | implementado |
+| Tabelas `vehicle_record`, `pet_record`, `occupancy_record`, `jurisdiction_rule` | ausentes em `schema.ts` e em `apps/api/db/migrations/` | não existe (censo e regras de país: PR seguinte) |
+| Máquina de estados (`requested` → `approved`/`rejected`; `approved` → `scheduled`; `scheduled` → `in_progress` → `completed`; cancelamento) | [move-rules.ts:74-89](../../../apps/api/src/modules/moves/move-rules.ts) | implementado; `scheduled`, `in_progress` e `completed` sem rota (dependem de M3 e do check-in) |
+| Regras puras: cupo, antecedência, bloqueio por data, horário permitido (ordem fixa) | [move-rules.ts:127-165](../../../apps/api/src/modules/moves/move-rules.ts) | implementado |
+| Validação de entrada, placa normalizada, HMAC de placa e token de portaria (só hash) | [move-rules.ts:172-240](../../../apps/api/src/modules/moves/move-rules.ts) | implementado |
+| Store com `withTenantContext`; cupo sob `FOR UPDATE` na linha de `move_policy`; idempotência por `client_event_id` | [store.ts:196-279](../../../apps/api/src/modules/moves/store.ts) | implementado |
+| Eventos `move.move_request.requested/approved/rejected.v1` no event store (mesma transação) | [store.ts:29-31](../../../apps/api/src/modules/moves/store.ts), [store.ts:196-279](../../../apps/api/src/modules/moves/store.ts), [store.ts:310-360](../../../apps/api/src/modules/moves/store.ts) | implementado (sem outbox nem consumidores; cancelamento sem evento) |
+| Rotas `/v1/move-requests*` e `/v1/move-policy` | [app.ts:293-300](../../../apps/api/src/app.ts); [handlers.ts:72-170](../../../apps/api/src/modules/moves/handlers.ts) | implementado |
+| Variável `MOVE_PLATE_HMAC_KEY` (ausente = placas recusadas com 503) | [env.ts:18](../../../apps/api/src/env.ts), [env.ts:140-142](../../../apps/api/src/env.ts) | implementado |
+| Contratos em `packages/contracts/src/` | sem contrato de mudança/censo | não existe |
+| Portaria: QR, check-in, check-out (M18-2 e M18-3) | sem rota `check-in` ou `check-out`; sem consumo de token | não existe |
+| Checklist de paz y salvo (M8) | sem consulta a M8 | não existe |
+| Telas web de mudança | `apps/web/src`: sem página de mudança | não existe |
+| Testes | [move-rules.test.ts](../../../apps/api/src/modules/moves/move-rules.test.ts) (23), [moves-rls.test.ts](../../../apps/api/src/modules/moves/moves-rls.test.ts) (9, Postgres), [moves-http.test.ts](../../../apps/api/src/modules/moves/moves-http.test.ts) (47, requer `TEST_DATABASE_URL`: `runInRequestTx` abre transação antes do handler) | implementado |
+
+**Desvios do desenho original (deliberados, PR 1):**
+- Códigos de erro em camelCase como em M17 (`quotaExceeded`, `blackoutDate`, `leadTime`), não `MOVE_QUOTA_EXCEEDED`; o `error` HTTP segue o padrão de M17.
+- Idempotência por `clientEventId` no corpo, não por cabeçalho `Idempotency-Key`; aprovação e rejeição não são idempotentes por chave.
+- Política de cupo, antecedência e bloqueio sem valor padrão: NULL ou vazio significa regra desligada. Não há valor legal em código ([RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]).
+
+**Pendente:**
+1. G-TENANT segue `abierto` no gate: há RLS forçado e testes de fuga para `move_policy` e `move_request`, mas o gate ainda exige o fechamento do conjunto de tabelas de censo.
+2. Censo de veículos, mascotas e ocupación (PR seguinte, M18-4 e M18-5).
+3. QR de ingreso, check-in e check-out por portería (M18-2, G-HW-OEM).
+4. Checklist M8 de saída (M18-3, Q-3, G-LEGAL-COBRANZA).
+5. Outbox e notificação (M6) para os três eventos; contratos e telas web.
+6. Auditoria de mudanças da política (`PUT /v1/move-policy`) além do campo `updated_by`.
 
 ## 10. Testes (T-n)
 

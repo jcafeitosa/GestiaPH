@@ -20,6 +20,7 @@
 // VENDOR_BID_SEAL_KEY (required outside development/test), VENDOR_BID_SEAL_KEY_VERSION (1), VENDOR_BID_SEAL_RETIRED_KEYS (empty),
 //   VENDOR_BID_SEAL_ALLOW_DEV_KEY (off; "1" opts in to the development key, honoured only under development/test)
 //   -> modules/procurement/vendor-bid-seal.ts (sealed M43 bids; never in the database or the repository)
+// MOVE_PLATE_HMAC_KEY (unset = plates refused with 503; min 32 chars) -> modules/moves/move-rules.ts (plate HMAC, M18)
 // PORTERIA_DOC_MASTER_KEY, WORKER_DOC_MASTER_KEY (base64, 32 bytes, distinct; required by assertServerEnv in production, validated if set elsewhere) -> F2 M3 porteria / M72 workers document encryption
 // WOMPI_ENV, WOMPI_PUBLIC_KEY, WOMPI_PRIVATE_KEY, WOMPI_INTEGRITY_SECRET, WOMPI_EVENTS_SECRET (unset = Wompi off) -> wompi/config.ts
 // STAFF_PII_KEY (production: required, 32 bytes in standard base64) -> security/field-crypto.ts (AES-GCM, keyId k1)
@@ -423,4 +424,8 @@ export const env = {
 	GESTIAPH_E0_DEV_AUTH: DEV_AUTH,
 	API_PUBLIC_URL: process.env.API_PUBLIC_URL ?? "",
 	NODE_ENV,
+	/** HMAC key for vehicle plates in move requests (M18). The clear plate is never stored. */
+	get MOVE_PLATE_HMAC_KEY(): string | undefined {
+		return optional("MOVE_PLATE_HMAC_KEY");
+	},
 } as const;

@@ -28,6 +28,7 @@
     "./session": "./src/session.ts",
     "./agents": "./src/agents.ts",
     "./errors": "./src/errors.ts",
+    "./moves": "./src/moves.ts",
     "./communications": "./src/communications.ts",
     "./access": "./src/access.ts",
     "./polls": "./src/polls.ts",
