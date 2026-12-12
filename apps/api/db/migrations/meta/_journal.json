@@ -416,10 +416,73 @@
       "breakpoints": true
     },
     {
-      "idx": 71,
+      "idx": 92,
+      "version": "7",
+      "when": 1798003000000,
+      "tag": "0092_vendor_portal",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798003100000,
+      "tag": "0093_approval_consumption",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1798003200000,
+      "tag": "0094_m6_announcements",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798003300000,
+      "tag": "0095_platform_tenant_shell",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
       "version": "7",
       "when": 1798003400000,
-      "tag": "0071_m19_ai",
+      "tag": "0096_platform_tenant_audit_no_truncate",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1798003500000,
+      "tag": "0097_pilot_consent_v2",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1798003600000,
+      "tag": "0098_m16_m53",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1798003700000,
+      "tag": "0099_walkie_channel_member",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1798003800000,
+      "tag": "0100_payment_intents",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1798003900000,
+      "tag": "0101_m52_staff_core",
       "breakpoints": true
     }
   ]
