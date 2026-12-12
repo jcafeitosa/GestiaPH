@@ -10,33 +10,27 @@
 //     GENERIC_COVERAGE_ALLOW with a reason, so the generic checks cannot pass vacuously.
 // Needs TEST_DATABASE_URL. The owner writes fixtures through ownerTx, so the suite runs with the non-superuser owner too.
 // To add a probed table, see the header of cross-tenant-probe.ts.
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import {
-	accessAuditLog,
-	memberships,
-	announcement,
-	approval,
-	approvalVote,
-	coefficientValues,
-	coefficientVersions,
-	copropertyManagements,
-	edgeDevices,
-	edgeEvents,
-	eventStore,
-	membershipInvitations,
-	processedEvent,
-	pushSubscriptions,
-	staffAssignments,
-	staffChangeLog,
-	staffMembers,
-	staffRoleCatalog,
-	staffTeams,
-	units,
-	user,
-	workTask,
-	workTaskEvent,
+  accessAuditLog,
+  announcement,
+  processedEvent,
+  approval,
+  approvalVote,
+  coefficientValues,
+  coefficientVersions,
+  copropertyManagements,
+  edgeDevices,
+  edgeEvents,
+  eventStore,
+  membershipInvitations,
+  pushSubscriptions,
+  units,
+  user,
+  workTask,
+  workTaskEvent,
 } from "../db/schema.ts";
 import {
 	A,
@@ -60,8 +54,7 @@ import {
 } from "./cross-tenant-probe.ts";
 import { PROBED_TABLES } from "./cross-tenant-probe-tables.ts";
 import { DEV_MANAGEMENT_COMPANY_ID, DEV_USER_ALPHA } from "./dev-store.ts";
-import { db } from "../db/client.ts";
-import { ownerLinkActive, ownerTx } from "./owner-write.ts";
+import { ownerTx } from "./owner-write.ts";
 
 const DEV_MC = DEV_MANAGEMENT_COMPANY_ID;
 
@@ -368,47 +361,24 @@ const PROBES: Probe[] = [
 	},
 ];
 
-// M75 analytics (migration 0103). The fact table is partitioned by month: each partition is a tenant table of its own,
-// so each one gets a seeded row per tenant (ANALYTICS_FACT_DAYS). The parent is not a plain table and is not listed.
-const ANALYTICS_FACT_DAYS = [
-  "2026-12-01", "2027-01-01", "2027-02-01", "2027-03-01", "2027-04-01", "2027-05-01", "2027-06-01",
-  "2027-07-01", "2027-08-01", "2027-09-01", "2027-10-01", "2027-11-01", "2027-12-01",
-  "2020-01-15", // outside every range: lands in the default partition
-];
-const ANALYTICS_SEEDED_TABLES: string[] = [
-  "analytics_fact_daily_default",
-  ...["2026_12", "2027_01", "2027_02", "2027_03", "2027_04", "2027_05", "2027_06", "2027_07", "2027_08", "2027_09", "2027_10", "2027_11", "2027_12"].map(
-    (m) => `analytics_fact_daily_${m}`,
-  ),
-  "analytics_metric_latest",
-  "analytics_applied_event",
-  "analytics_coverage",
-  "analytics_projector_dlq",
-];
 /**
  * Tenant tables that this suite seeds for both A and B (beforeAll, or as a parent of a PROBES row). Any other tenant
  * table must be probed (PROBED_TABLES) or be in GENERIC_COVERAGE_ALLOW.
  */
-const SEEDED_TABLES: string[] = [
-  ...ANALYTICS_SEEDED_TABLES,
-	"unit",
-	"membership_invitation",
-	"event_store",
-	"push_subscription",
-	"coproperty_management",
-	"edge_event",
-	"edge_device",
-	"coefficient_value",
-	"coefficient_version",
-	"approval_vote",
-	"approval",
-	"access_audit_log",
-	"staff_members",
-	"staff_assignments",
-	"staff_change_log",
-	"staff_role_catalog",
-	"staff_teams",
-	"work_task_event",
+const SEEDED_TABLES = [
+  "unit",
+  "membership_invitation",
+  "event_store",
+  "push_subscription",
+  "coproperty_management",
+  "edge_event",
+  "edge_device",
+  "coefficient_value",
+  "coefficient_version",
+  "approval_vote",
+  "approval",
+  "access_audit_log",
+  "work_task_event",
 ];
 
 /**
@@ -456,26 +426,6 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
 		"not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 invitations), not verified here.",
 	platform_support_session:
 		"covered by platform-support-session-ab.test.ts: a rollback-only transaction, because the table is append-only and the harness cannot clean up after itself.",
-};
-
-/** Error text from a rejected insert: drizzle may wrap the pg error, so check the message and the cause. */
-const dbErrorText = (e: unknown): string => {
-	const err = e as {
-		message?: string;
-		code?: string;
-		errno?: string;
-		cause?: { message?: string; code?: string; errno?: string };
-	} | null;
-	return [
-		err?.message,
-		err?.code,
-		err?.errno,
-		err?.cause?.message,
-		err?.cause?.code,
-		err?.cause?.errno,
-	]
-		.filter(Boolean)
-		.join(" ");
 };
 
 describe.skipIf(!DB_TESTS)(
@@ -535,7 +485,7 @@ describe.skipIf(!DB_TESTS)(
 				else inviteB = id;
 			}
 
-    // M11 work task history (0104): one task and its created event per coproperty. The event table is append-only, so
+    // M11 work task history (0101): one task and its created event per coproperty. The event table is append-only, so
     // the rows stay in the test database, as event_store does. The composite FK needs the task row first.
     for (const co of [A, B]) {
       const taskId = `cross-wt-${randomUUID().slice(0, 8)}`;
@@ -584,262 +534,6 @@ describe.skipIf(!DB_TESTS)(
       );
     }
   });
-
-		// M52 staff: one team, one role, one staff member with an active assignment and one change-log row per coproperty.
-		// Rows are removed in afterAll, so the M52 suites (which start from empty staff tables) are not affected.
-		const staffFixtures = {
-			teamIds: [] as string[],
-			roleIds: [] as string[],
-			staffIds: [] as string[],
-		};
-
-		beforeAll(async () => {
-			for (const co of [A, B]) {
-				const [team] = await ownerTx(co, (tx) =>
-					tx
-						.insert(staffTeams)
-						.values({ copropertyId: co, teamCode: "operativo" })
-						.onConflictDoNothing()
-						.returning({ id: staffTeams.id }),
-				);
-				if (team) staffFixtures.teamIds.push(team.id);
-
-				const roleId = randomUUID();
-				staffFixtures.roleIds.push(roleId);
-				await ownerTx(co, (tx) =>
-					tx
-						.insert(staffRoleCatalog)
-						.values({
-							id: roleId,
-							copropertyId: co,
-							roleCode: `cross-role-${roleId.slice(0, 8)}`,
-							teamCode: "operativo",
-						}),
-				);
-
-				const staffId = randomUUID();
-				staffFixtures.staffIds.push(staffId);
-				await ownerTx(co, (tx) =>
-					tx
-						.insert(staffMembers)
-						.values({
-							id: staffId,
-							copropertyId: co,
-							countryCode: "CO",
-							fullName: `cross-m52-${staffId.slice(0, 8)}`,
-						}),
-				);
-				await ownerTx(co, (tx) =>
-					tx.insert(staffAssignments).values({
-						copropertyId: co,
-						staffId,
-						teamCode: "operativo",
-						roleCode: `cross-role-${roleId.slice(0, 8)}`,
-						validFrom: "2026-01-01",
-						status: "active",
-					}),
-				);
-				await ownerTx(co, (tx) =>
-					tx
-						.insert(staffChangeLog)
-						.values({
-							copropertyId: co,
-							staffId,
-							action: "create",
-							actorUserId: DEV_USER_ALPHA,
-						}),
-				);
-			}
-		});
-
-		afterAll(async () => {
-			await ownerTx(A, async (tx) => {
-				if (staffFixtures.staffIds.length > 0)
-					await tx
-						.delete(staffChangeLog)
-						.where(inArray(staffChangeLog.staffId, staffFixtures.staffIds));
-				if (staffFixtures.staffIds.length > 0)
-					await tx
-						.delete(staffAssignments)
-						.where(inArray(staffAssignments.staffId, staffFixtures.staffIds));
-			});
-			await ownerTx(B, async (tx) => {
-				if (staffFixtures.staffIds.length > 0)
-					await tx
-						.delete(staffChangeLog)
-						.where(inArray(staffChangeLog.staffId, staffFixtures.staffIds));
-				if (staffFixtures.staffIds.length > 0)
-					await tx
-						.delete(staffAssignments)
-						.where(inArray(staffAssignments.staffId, staffFixtures.staffIds));
-			});
-			for (const co of [A, B]) {
-				await ownerTx(co, async (tx) => {
-					if (staffFixtures.staffIds.length > 0)
-						await tx
-							.delete(staffMembers)
-							.where(inArray(staffMembers.id, staffFixtures.staffIds));
-					if (staffFixtures.roleIds.length > 0)
-						await tx
-							.delete(staffRoleCatalog)
-							.where(inArray(staffRoleCatalog.id, staffFixtures.roleIds));
-					if (staffFixtures.teamIds.length > 0)
-						await tx
-							.delete(staffTeams)
-							.where(inArray(staffTeams.id, staffFixtures.teamIds));
-				});
-			}
-		});
-
-		test("M52 staff: a login linked to a staff row must hold a membership in that coproperty (FK, not only app code)", async () => {
-			// The fixtures have no membership for A, so this test adds one for DEV_USER_ALPHA and removes it afterwards.
-			// Memberships need an ACTIVE coproperty_management link (migration 0085 policy), so link A first.
-			await ownerLinkActive(A, DEV_MANAGEMENT_COMPANY_ID);
-			// The membership references the user table, which the seed does not fill for this id.
-			await db
-				.insert(user)
-				.values({
-					id: DEV_USER_ALPHA,
-					name: "cross-m52",
-					email: `${DEV_USER_ALPHA}@test.local`,
-					emailVerified: true,
-					createdAt: new Date(),
-					updatedAt: new Date(),
-				})
-				.onConflictDoNothing();
-			const added = await ownerTx(A, (tx) =>
-				tx
-					.insert(memberships)
-					.values({
-						userId: DEV_USER_ALPHA,
-						copropertyId: A,
-						managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
-						roles: ["residente"],
-					})
-					.onConflictDoNothing()
-					.returning({ userId: memberships.userId }),
-			);
-			try {
-				expect(added.length).toBe(1);
-				// Savepoint, so the rejected row does not abort the owner transaction.
-				const crossLink = await ownerTx(B, (tx) =>
-					tx
-						.transaction((inner) =>
-							inner
-								.insert(staffMembers)
-								.values({
-									copropertyId: B,
-									countryCode: "CO",
-									fullName: `cross-fk-${randomUUID().slice(0, 8)}`,
-									userId: DEV_USER_ALPHA,
-								}),
-						)
-						.then(
-							() => null,
-							(e: unknown) => e,
-						),
-				);
-				expect(crossLink).not.toBeNull();
-				expect(dbErrorText(crossLink)).toMatch(/23503|foreign key/);
-			} finally {
-				await ownerTx(A, (tx) =>
-					tx
-						.delete(memberships)
-						.where(
-							and(
-								eq(memberships.userId, DEV_USER_ALPHA),
-								eq(memberships.copropertyId, A),
-							),
-						),
-				);
-			}
-		});
-
-		test("M52 staff: a membership with a linked staff row cannot be deleted (FK no action)", async () => {
-			await ownerLinkActive(A, DEV_MANAGEMENT_COMPANY_ID);
-			await db
-				.insert(user)
-				.values({
-					id: DEV_USER_ALPHA,
-					name: "cross-m52-del",
-					email: `${DEV_USER_ALPHA}@test.local`,
-					emailVerified: true,
-					createdAt: new Date(),
-					updatedAt: new Date(),
-				})
-				.onConflictDoNothing();
-			await ownerTx(A, (tx) =>
-				tx
-					.insert(memberships)
-					.values({
-						userId: DEV_USER_ALPHA,
-						copropertyId: A,
-						managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
-						roles: ["residente"],
-					})
-					.onConflictDoNothing(),
-			);
-			const linkedStaffId = randomUUID();
-			await ownerTx(A, (tx) =>
-				tx
-					.insert(staffMembers)
-					.values({
-						id: linkedStaffId,
-						copropertyId: A,
-						countryCode: "CO",
-						fullName: `cross-del-${linkedStaffId.slice(0, 8)}`,
-						userId: DEV_USER_ALPHA,
-					}),
-			);
-			try {
-				// Savepoint, so the rejected delete does not abort the owner transaction.
-				const err = await ownerTx(A, (tx) =>
-					tx
-						.transaction((inner) =>
-							inner
-								.delete(memberships)
-								.where(
-									and(
-										eq(memberships.userId, DEV_USER_ALPHA),
-										eq(memberships.copropertyId, A),
-									),
-								),
-						)
-						.then(
-							() => null,
-							(e: unknown) => e,
-						),
-				);
-				expect(err).not.toBeNull();
-				expect(dbErrorText(err)).toMatch(/23503|foreign key/);
-				const still = await ownerTx(A, (tx) =>
-					tx
-						.select({ userId: memberships.userId })
-						.from(memberships)
-						.where(
-							and(
-								eq(memberships.userId, DEV_USER_ALPHA),
-								eq(memberships.copropertyId, A),
-							),
-						),
-				);
-				expect(still.length).toBe(1);
-			} finally {
-				await ownerTx(A, (tx) =>
-					tx.delete(staffMembers).where(eq(staffMembers.id, linkedStaffId)),
-				);
-				await ownerTx(A, (tx) =>
-					tx
-						.delete(memberships)
-						.where(
-							and(
-								eq(memberships.userId, DEV_USER_ALPHA),
-								eq(memberships.copropertyId, A),
-							),
-						),
-				);
-			}
-		});
 
 		test("M1 units: tenant A reads, updates and deletes none of B's units", async () => {
 			const seen = await asTenantA((tx) =>
@@ -899,45 +593,6 @@ describe.skipIf(!DB_TESTS)(
 			);
 			expect(rowCount(own)).toBe(1);
 		});
-
-  // M75 analytics: a row per tenant in every fact partition, plus one row in each of the other analytics tables.
-  beforeAll(async () => {
-    const metricKey = "cross.seed";
-    for (const co of [A, B]) {
-      for (const day of ANALYTICS_FACT_DAYS) {
-        await ownerTx(co, (tx) =>
-          tx.execute(sql`
-            insert into analytics_fact_daily (coproperty_id, metric_key, day, dim_key, value, n, source, def_version)
-            values (${co}, ${metricKey}, ${day}, 'all', 1, 1, 'event', 1)
-            on conflict do nothing`),
-        );
-      }
-      await ownerTx(co, (tx) =>
-        tx.execute(sql`
-          insert into analytics_metric_latest (coproperty_id, metric_key, dim_key, day, value, n, def_version)
-          values (${co}, ${metricKey}, 'all', '2026-12-10', 1, 1, 1)
-          on conflict do nothing`),
-      );
-      await ownerTx(co, (tx) =>
-        tx.execute(sql`
-          insert into analytics_coverage (coproperty_id, metric_key, day, state)
-          values (${co}, ${metricKey}, '2026-12-10', 'ok')
-          on conflict do nothing`),
-      );
-      await ownerTx(co, (tx) =>
-        tx.execute(sql`
-          insert into analytics_applied_event (coproperty_id, projector, event_id)
-          values (${co}, 'cross.seed', ${randomUUID()})
-          on conflict do nothing`),
-      );
-      await ownerTx(co, (tx) =>
-        tx.execute(sql`
-          insert into analytics_projector_dlq (coproperty_id, projector, event_id, error)
-          values (${co}, 'cross.seed', ${randomUUID()}, 'seed')
-          on conflict do nothing`),
-      );
-    }
-  });
 
 		test("coverage: every tenant table holds rows for A and for B, or is allow-listed with a reason", async () => {
 			const tables = await tenantTables();

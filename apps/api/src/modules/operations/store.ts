@@ -1044,7 +1044,7 @@ export async function resetOperationsFixtures(): Promise<void> {
   const counts = fixtureSequenceCounts();
   await db.transaction(async (tx) => {
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);
-    // work_task_event is append-only (migration 0104): its trigger refuses row DELETE for every role, so the history is
+    // work_task_event is append-only (migration 0101): its trigger refuses row DELETE for every role, so the history is
     // truncated instead. TRUNCATE is not row-level and gestiaph_app does not hold it. Tasks go before the cases they reference.
     // NOTE: this TRUNCATE clears work_task_event for EVERY coproperty, not only DEV_COPROPERTY_A. It is the single
     // exception to append-only and is reachable only through assertOwnerHelperAllowed (tests and dev seed, never production).

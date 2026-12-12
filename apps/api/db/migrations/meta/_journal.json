@@ -482,28 +482,7 @@
       "idx": 101,
       "version": "7",
       "when": 1798003900000,
-      "tag": "0101_m52_staff_core",
-      "breakpoints": true
-    },
-    {
-      "idx": 102,
-      "version": "7",
-      "when": 1798004000000,
-      "tag": "0102_m69_intranet_event",
-      "breakpoints": true
-    },
-    {
-      "idx": 103,
-      "version": "7",
-      "when": 1798004100000,
-      "tag": "0103_m75_analytics_core",
-      "breakpoints": true
-    },
-    {
-      "idx": 104,
-      "version": "7",
-      "when": 1798004200000,
-      "tag": "0104_work_order_persistence",
+      "tag": "0101_work_order_persistence",
       "breakpoints": true
     }
   ]
