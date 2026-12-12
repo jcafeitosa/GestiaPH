@@ -512,6 +512,13 @@
       "when": 1798004300000,
       "tag": "0105_work_order_persistence",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1798004400000,
+      "tag": "0106_m39_time_entries",
+      "breakpoints": true
     }
   ]
 }

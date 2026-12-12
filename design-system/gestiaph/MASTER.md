@@ -1,3 +1,14 @@
+> **⚠️ SUPERSEDED / ARQUIVADO (2026-12-12) — NÃO USAR.**
+> Este arquivo foi gerado em 2026-12-09 (paleta dark `#0F172A`, Fira Code/Fira Sans)
+> e **contradiz a direção visual aceita**. A fonte viva é
+> [`docs/design/direcao-visual-saas.md`](../../docs/design/direcao-visual-saas.md)
+> (accepted, 2026-12-10: marca azul `#1F4E79`/`#8DB8E3`, Space Grotesk + Inter,
+> temas claro/escuro/sistema), espelhada em `apps/web/src/styles.css` e
+> `apps/marketing/src/styles/global.css`. Mantido só como histórico; o caminho
+> `design-system/pages/[page-name].md` citado abaixo nunca existiu.
+
+---
+
 # Design System Master File
 
 > **LOGIC:** When building a specific page, first check `design-system/pages/[page-name].md`.
