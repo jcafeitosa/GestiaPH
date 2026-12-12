@@ -1,0 +1,12 @@
+# Desenhos transversais 2026-12
+
+Specs de desenho que atravessam módulos (blueprint, SAC, cobrança, pessoas, operação, mercado), publicadas dos relatórios locais de 2026-12-12 sem duplicar fonte de verdade:
+
+- **Estado/completude de módulo:** [índice único M1–M75](../modulos/README.md) — não duplicar aqui.
+- **Spec vigente de módulo:** `docs/specs/modulos/` e `docs/specs/propostas/`.
+- **Decisões vigentes:** [registro D-n](../product/decisoes.md) — D6 WhatsApp Baileys não oficial; D19 QR padrão + NFC só pelo app; D20 só pagamentos do condomínio no app, terceiro nunca; D21 SAC canal único com saída registrada e voz transcrita. Onde um desenho divergir, a decisão vence e o desenho traz a reconciliação anotada.
+- **Matriz de partes:** cada desenho analisa todas as partes do ecossistema (interesses, direitos, deveres, o que vê/decide/paga/contesta).
+
+## Temas publicados
+
+- [Blueprint completo e decisões D1–D21](2026-12/blueprint/README.md)
