@@ -1,4 +1,14 @@
+---
+modulo: M36
+estado: parcial
+completude: 45
+dono: SEG
+prioridade: P0
+---
+
 # M36 — Firma y aprobaciones
+
+> **Estado auditado (2026-12-12):** `parcial` · 45% · P0 · dono SEG — [índice único de módulos](../../modulos/README.md). Voto real persistido; firma/envelope só spec; sem criar aprovação via API. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 - **Estado de evidência:** `parcial`. Aprovações e votos persistem em Postgres: tabelas `approval` e `approval_vote` com RLS (`apps/api/db/migrations/0017_approval_m36.sql`), FK composta voto→aprovação, um voto por votante, `votes_cast` derivado da contagem de votos e fechamento sob `SELECT … FOR UPDATE` (`apps/api/src/modules/governance/store.ts`; testes em `approval-store.test.ts`, incluindo concorrência e isolamento por tenant; 291 pass em Postgres limpo, 2026-12-09). Nenhum envelope de firma implementado e sem criação de aprovação via API (só seed de desenvolvimento).
 - **Estado de preparação:** `bloqueado` (G-LEGAL-ESIGN `abierto`; G-LEGAL-ASM `abierto`; G-LEGAL-OPS `abierto`; decisões pendentes D-1 a D-6, D-8 e D-10).

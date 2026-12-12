@@ -1,4 +1,14 @@
+---
+modulo: M58
+estado: planejado
+completude: 3
+dono: DB
+prioridade: P3
+---
+
 # M58 Score de morosidad explicable: spec técnica (rascunho)
+
+> **Estado auditado (2026-12-12):** `planejado` · 3% · P3 · dono DB — [índice único de módulos](../../modulos/README.md). Sem código; exige histórico de cartera e parecer habeas data. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Estado de preparação: `documentado` (rascunho). Não é `pronto`: debate de 15 papéis pendente e decisões `D-n` pendentes.
 Estado de evidência: `spec-only`.

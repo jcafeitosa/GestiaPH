@@ -1,4 +1,14 @@
+---
+modulo: M32
+estado: parcial
+completude: 15
+dono: SEG
+prioridade: P1
+---
+
 # M32 Rendición de cuentas y licitaciones: spec técnica
+
+> **Estado auditado (2026-12-12):** `parcial` · 15% · P1 · dono SEG — [índice único de módulos](../../modulos/README.md). 501 honesto + página; licitação vive no M43; sem tabela própria. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `fixture`. Rendição, aprovações e widget de transparência existem só como dados em memória (seção 9). Licitação e cotização não têm handler; o único handler de procurement é o stub de M43.
 Status de preparação: `bloqueado` (decisões D-1 a D-7 pendentes; gates G-ACCOUNTABILITY, G-LEGAL-ASM, G-LEGAL-ESIGN, G-FISC, G-COMPLIANCE-AUDIT e G-TENANT em aberto).
