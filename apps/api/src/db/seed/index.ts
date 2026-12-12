@@ -12,6 +12,7 @@ import { CO_A, CO_B, CO_C, DEMO_PASSWORD, MC_A, MC_B } from "./context.ts";
 import { seedAttendance } from "./modules/attendance.ts";
 import { seedIntranet } from "./modules/intranet.ts";
 import { seedMemberships } from "./modules/memberships.ts";
+import { seedPqrs } from "./modules/pqrs.ts";
 import { seedResidents } from "./modules/residents.ts";
 import { seedSpatial } from "./modules/spatial.ts";
 import { seedTenants } from "./modules/tenants.ts";
@@ -42,6 +43,7 @@ const SEED_STEPS: SeedStep[] = [
 		run: () =>
 			db.transaction((tx) => seedOperationsFixtures(tx, DEV_COPROPERTY_A)),
 	},
+	{ name: "pqrs", run: () => seedPqrs() },
 	{
 		name: "governance",
 		run: () =>
