@@ -72,6 +72,20 @@ describe("M52 workforce catalog constant", () => {
     expect(WORKFORCE_TEAMS.map((t) => t.teamCode)).toEqual(["operativo", "administrativo_conjunto"]);
     expect(WORKFORCE_ROLES).toHaveLength(12);
     expect(new Set(WORKFORCE_ROLES.map((r) => r.roleCode)).size).toBe(12);
+    expect(WORKFORCE_ROLES.map((role) => `${role.roleCode}:${role.teamCode}`).sort()).toEqual([
+      "aseadora:operativo",
+      "atencion_residente:administrativo_conjunto",
+      "cartera_apoyo:administrativo_conjunto",
+      "compras_apoyo:administrativo_conjunto",
+      "contabilidad_apoyo:administrativo_conjunto",
+      "jardinero:operativo",
+      "jefe_mantenimiento:operativo",
+      "mantenimiento:operativo",
+      "otro_operativo:operativo",
+      "piscinero:operativo",
+      "portero:operativo",
+      "recepcion:administrativo_conjunto",
+    ]);
     for (const role of WORKFORCE_ROLES) {
       expect(WORKFORCE_TEAMS.some((t) => t.teamCode === role.teamCode)).toBe(true);
       expect(role.nameEs.length).toBeGreaterThan(0);
