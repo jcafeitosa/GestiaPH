@@ -225,6 +225,23 @@ import {
   guestPasswordSchema,
 } from "@gestiaph/contracts/directorio";
 import type { RouteKey, RouteMeta } from "./types.ts";
+import {
+  MOVE_DECIDE_ROLES,
+  MOVE_POLICY_READ_ROLES,
+  MOVE_POLICY_WRITE_ROLES,
+  MOVE_READ_ROLES,
+  MOVE_REQUEST_ROLES,
+} from "../modules/moves/move-rules.ts";
+import {
+  moveRequestApproveResponseSchema,
+  moveRequestCreateBodySchema,
+  moveRequestCreateResponseSchema,
+  moveRequestDecisionResponseSchema,
+  moveRequestListResponseSchema,
+  moveRequestRejectBodySchema,
+  movePolicyPutBodySchema,
+  movePolicyResponseSchema,
+} from "@gestiaph/contracts/moves";
 
 /** Roles that may read the PQRS list and detail. */
 const PQRS_READ_ROLES = [Role.ADMIN_PH, Role.STAFF, Role.PRESIDENTE_CONSEJO, Role.CONSEJERO] as const;
@@ -1786,5 +1803,60 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   	roles: FRAUD_ROUTE_ROLES.release,
   	body: fraudHoldReleaseBodySchema,
   	response: fraudHoldSchema,
+  },
+  "GET /v1/move-policy": {
+    access: "tenant",
+    tag: "moves",
+    summary: "Read the move policy of the coproperty (quota, lead time, hours, blackout dates)",
+    roles: MOVE_POLICY_READ_ROLES,
+    response: movePolicyResponseSchema,
+  },
+  "PUT /v1/move-policy": {
+    access: "tenant",
+    tag: "moves",
+    summary: "Replace the move policy of the coproperty",
+    roles: MOVE_POLICY_WRITE_ROLES,
+    body: movePolicyPutBodySchema,
+    response: movePolicyResponseSchema,
+  },
+  "GET /v1/move-requests": {
+    access: "tenant",
+    tag: "moves",
+    summary: "List move requests (admins see all, residents see their own unit)",
+    roles: MOVE_READ_ROLES,
+    response: moveRequestListResponseSchema,
+  },
+  "POST /v1/move-requests": {
+    access: "tenant",
+    tag: "moves",
+    summary: "Request a move window for a unit (idempotent by clientEventId)",
+    roles: MOVE_REQUEST_ROLES,
+    body: moveRequestCreateBodySchema,
+    response: moveRequestCreateResponseSchema,
+    successStatus: 201,
+  },
+  "POST /v1/move-requests/:id/approve": {
+    access: "tenant",
+    tag: "moves",
+    summary: "Approve a move request and issue the one-time gate token",
+    roles: MOVE_DECIDE_ROLES,
+    noBody: true,
+    response: moveRequestApproveResponseSchema,
+  },
+  "POST /v1/move-requests/:id/reject": {
+    access: "tenant",
+    tag: "moves",
+    summary: "Reject a move request with a reason",
+    roles: MOVE_DECIDE_ROLES,
+    body: moveRequestRejectBodySchema,
+    response: moveRequestDecisionResponseSchema,
+  },
+  "POST /v1/move-requests/:id/cancel": {
+    access: "tenant",
+    tag: "moves",
+    summary: "Cancel a move request (requester or admin)",
+    roles: [...MOVE_DECIDE_ROLES, ...MOVE_REQUEST_ROLES],
+    noBody: true,
+    response: moveRequestDecisionResponseSchema,
   },
 };

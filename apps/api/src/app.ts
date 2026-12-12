@@ -92,6 +92,15 @@ import {
   handleVote,
 } from "./modules/polls/handlers.ts";
 import {
+  handleApproveMoveRequest,
+  handleCancelMoveRequest,
+  handleCreateMoveRequest,
+  handleGetMovePolicy,
+  handleListMoveRequests,
+  handlePutMovePolicy,
+  handleRejectMoveRequest,
+} from "./modules/moves/handlers.ts";
+import {
   handleAgentCard,
   handleAuthorizationServerMetadata,
   handleMcpClientMetadata,
@@ -470,6 +479,19 @@ export function createApp() {
     .post("/v1/polls/:id/votes", async ({ request, params }) => runInRequestTx(() => handleVote(request, params.id)))
     .get("/v1/polls/:id/results", async ({ request, params }) => runInRequestTx(() => handlePollResults(request, params.id)))
     .get("/v1/polls/:id/export", async ({ request, params }) => runInRequestTx(() => handlePollExport(request, params.id)))
+    .get("/v1/move-policy", async ({ request }) => runInRequestTx(() => handleGetMovePolicy(request)))
+    .put("/v1/move-policy", async ({ request }) => runInRequestTx(() => handlePutMovePolicy(request)))
+    .get("/v1/move-requests", async ({ request }) => runInRequestTx(() => handleListMoveRequests(request)))
+    .post("/v1/move-requests", async ({ request }) => runInRequestTx(() => handleCreateMoveRequest(request)))
+    .post("/v1/move-requests/:id/approve", async ({ request, params }) =>
+      runInRequestTx(() => handleApproveMoveRequest(request, params.id)),
+    )
+    .post("/v1/move-requests/:id/reject", async ({ request, params }) =>
+      runInRequestTx(() => handleRejectMoveRequest(request, params.id)),
+    )
+    .post("/v1/move-requests/:id/cancel", async ({ request, params }) =>
+      runInRequestTx(() => handleCancelMoveRequest(request, params.id)),
+    )
     .get("/v1/units", async ({ request }) => runInRequestTx(() => handleListUnits(request)))
     .post("/v1/units", async ({ request }) => runInRequestTx(() => handleCreateUnit(request)))
     .patch("/v1/units/:id", async ({ request, params }) => runInRequestTx(() => handleUpdateUnit(request, params.id)))
