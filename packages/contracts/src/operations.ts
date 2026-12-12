@@ -63,7 +63,7 @@ export const sacTicketsListSchema = z.object({
 export const visitorLogSchema = z.object({
   id: z.string(),
   copropertyId: z.string().uuid(),
-  visitor_name: z.string(),
+  visitor_name: z.string().nullable(),
   checked_in_at: z.string(),
 });
 
@@ -81,3 +81,35 @@ export const parcelPendingSchema = z.object({
 export const parcelsPendingListSchema = z.object({
   items: z.array(parcelPendingSchema),
 });
+
+// M3 portería: visit registration (walk-in or pre-registered), open visits and check-out. Bodies are strict: the
+// handlers refuse any key outside the allow-list (visitor-policy.ts), and this schema documents the same shape.
+const visitRecordSchema = z.object({ id: z.string() }).passthrough();
+
+export const visitRegisterBodySchema = z.union([
+  z
+    .object({
+      kind: z.literal("walk_in").optional(),
+      document_type: z.literal("CC").optional(),
+      document_number: z.string().min(1).max(64).optional(),
+      visitor_name: z.string().min(1).max(120),
+      client_event_id: z.string().uuid().optional(),
+      unit_id: z.string().uuid().optional(),
+      destination: z.string().max(80).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("pre_registered"),
+      unit_id: z.string().uuid(),
+      visitor_name: z.string().min(1).max(120),
+      valid_from: z.string().datetime(),
+      valid_to: z.string().datetime(),
+      client_event_id: z.string().uuid().optional(),
+    })
+    .strict(),
+]);
+
+export const visitRegisterResponseSchema = z.object({ visit: visitRecordSchema, replayed: z.boolean().optional() });
+export const openVisitsListSchema = z.object({ items: z.array(visitRecordSchema) });
+export const visitCheckOutResponseSchema = z.object({ visit: visitRecordSchema, replayed: z.boolean().optional() });

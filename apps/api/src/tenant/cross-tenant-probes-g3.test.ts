@@ -29,9 +29,9 @@ export const PROBES: Probe[] = [
       return sql`id = ${id}`;
     },
     mutate: sql`visitor_name = 'pwned'`,
-    cleanup: async (tx) => {
-      await tx.execute(sql`delete from visitor_log where id like 'cross-v-%'`);
-    },
+    // visitor_log is append-only (trigger visitor_log_guard refuses DELETE). The ids are unique per run, so the
+    // probe rows stay and do not collide with later runs.
+    cleanup: async () => {},
   },
   {
     table: "work_task",

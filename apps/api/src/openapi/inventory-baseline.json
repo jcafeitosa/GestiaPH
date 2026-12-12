@@ -11,6 +11,7 @@
     "POST /v1/polls/:id/close",
     "POST /v1/polls/:id/publish",
     "POST /v1/polls/:id/votes",
+    "POST /v1/porteria/visits/:id/check-out",
     "POST /v1/push/subscriptions",
     "POST /v1/reservations/:id/approve",
     "POST /v1/reservations/:id/cancel",

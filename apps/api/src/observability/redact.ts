@@ -29,6 +29,12 @@ const SENSITIVE_KEYS = new Set(
     "documentNumber",
     "document_number",
     "cedula",
+    // M3 portería (CISO review 2026-12-10): visitor identity and biometric or scan-derived data.
+    "visitor_name",
+    "visitor_document_number",
+    // M43 vendor portal: the single-use invitation token travels in this header (B3).
+    "x-vendor-token",
+    "vendorToken",
     "document",
     "documento",
     "plate",
@@ -52,6 +58,13 @@ const SENSITIVE_KEYS = new Set(
     "rawPayload",
     "barcode",
     "mrz",
+    // M43 sealed bids (CISO M3 §2): the amount, the document reference and the ciphertext never reach a log.
+    // Keys are normalised (case, `-` and `_` ignored), so amount_minor and document_ref match the camel-case entries.
+    "amountMinor",
+    "documentRef",
+    "currency",
+    "sealedPayloadEnc",
+    "sealedPayloadRef",
   ].map(normalizeKey),
 );
 
@@ -66,11 +79,17 @@ const BEARER_RE = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
 // such as 10:30:00 are not masked. Lookarounds keep it out of identifiers like "Cache::get".
 const IPV6_RE =
   /(?<![\w:])(?:(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|(?:[0-9A-Fa-f]{1,4}:){1,7}:(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,6})?|::(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,6})?)(?![\w:])/g;
+/** M43: the public vendor-portal path. Everything after the prefix is masked (the old shape carried the token there). */
+const VENDOR_PATH_RE = /\/v1\/public\/vendor-bids\/[^\s?#"'`]*/g;
+/** M43: the web invitation link. The token sits in the fragment (#<token>); the fragment and any path tail are masked. */
+const VENDOR_LINK_RE = /\/proveedor\/invitacion(?:[#/?][^\s"'`]*)?/g;
 
-/** Replaces e-mails, IPv4 and IPv6 addresses and bearer tokens inside free text. */
+/** Replaces e-mails, IPv4 and IPv6 addresses, bearer tokens and vendor-portal tokens inside free text. */
 export function redactText(text: string): string {
   return text
     .replace(BEARER_RE, `Bearer ${REDACTED}`)
+    .replace(VENDOR_PATH_RE, `/v1/public/vendor-bids/${REDACTED}`)
+    .replace(VENDOR_LINK_RE, `/proveedor/invitacion#${REDACTED}`)
     .replace(EMAIL_RE, REDACTED)
     .replace(IPV4_RE, REDACTED)
     .replace(IPV6_RE, REDACTED);
