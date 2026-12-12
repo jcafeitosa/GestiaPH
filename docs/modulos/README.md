@@ -138,9 +138,9 @@ Prioridades M59–M75 são proposta ARQ/SD da auditoria.
 | M69 | Intranet residente | parcial | 40 | P2 | ARQ | [proposta, código mergeado](../specs/propostas/M69-intranet-residente.md) |
 | M70 | Wi-Fi áreas comuns | parcial | 60 | P2 | ARQ | [proposta, código mergeado](../specs/propostas/M70-wifi-areas-comunes.md) |
 | M71 | Vídeo edge Frigate/MediaMTX | parcial | 35 | P2 | ARQ | [proposta + ADR-031](../specs/propostas/M71-seguridad-video-frigate-mediamtx.md) |
-| M72 | Trabalhadores por unidade | planejado | 5 | P2 | ARQ | sem spec ainda (nova (stub honesto)) |
-| M73 | Eventos de domínio | parcial | 55 | P0 | ARQ | sem spec ainda (nova (reverse-spec)) |
-| M74 | Notificaciones | parcial | 25 | P0 | ARQ | sem spec ainda (nova — gargalo) |
+| M72 | Trabalhadores por unidade | planejado | 5 | P2 | ARQ | [nova (stub honesto)](../specs/modulos/M72-trabajadores-por-unidad.md) |
+| M73 | Eventos de domínio | parcial | 55 | P0 | ARQ | [nova (reverse-spec)](../specs/modulos/M73-eventos-dominio.md) |
+| M74 | Notificaciones | parcial | 25 | P0 | ARQ | [nova — gargalo](../specs/modulos/M74-notificaciones.md) |
 | M75 | Analytics visão 360 | parcial | 30 | P1 | ARQ | [proposta, núcleo mergeado (0103)](../specs/propostas/M75-vision-360-analytics-prediccion.md) |
 
 ## Decisões registradas que afetam os módulos
