@@ -29,6 +29,7 @@ import type {
   VendorAuditEntry,
   VendorBidRepository,
 } from "./vendor-bid-repository.ts";
+import { logWarn } from "../../observability/logger.ts";
 
 /** Human or agent (M52/M53). Agents propose; they never open bids or emit invitations (RN-5, ADR-019 §3). */
 export type Actor = { kind: "human" | "agent"; role: string; userId: string };
@@ -471,7 +472,7 @@ function revealSealedBid(keyring: BidSealKeyring): (sealed: SealedBidRow) => Uns
     } catch (err) {
       // The warning carries the reason and the bid id only: never the payload, the ciphertext or the key.
       if (err instanceof BidSealError) {
-        console.warn("vendor_bid_unseal_failed", { reason: err.reason, bidId: sealed.id });
+        logWarn("vendor_bid_unseal_failed", { reason: err.reason, bidId: sealed.id });
       }
       throw err;
     }

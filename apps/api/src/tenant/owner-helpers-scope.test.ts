@@ -14,6 +14,8 @@ const ALLOWED = new Set([
   "db/seed/modules/memberships.ts",
   "db/seed/modules/residents.ts",
   "db/seed/modules/spatial.ts",
+  "db/seed/modules/intranet.ts",
+  "db/seed/modules/workforce.ts",
   "modules/operations/store.ts",
   "modules/operations/resident-fixture.ts",
   "tenant/cross-tenant-probe.ts",

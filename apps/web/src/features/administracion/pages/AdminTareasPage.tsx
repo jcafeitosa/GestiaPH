@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, Ban, ClipboardList, Flame } from "lucide-react";
 import { ApiError } from "@/api/client";
 import { useActiveCopropertyId } from "@/auth/active-coproperty";
 import { useActiveMembership } from "@/auth/session";
 import { DataTable, type DataColumn, type DataFilter } from "@/components/app/DataTable";
-import { KpiCard, KpiGrid } from "@/components/app/Kpi";
 import { PageHeader } from "@/components/app/PageHeader";
+import { DashboardGrid, DashboardItem } from "@/components/app/dashboard/DashboardGrid";
+import { StatCard } from "@/components/app/dashboard/StatCard";
 import { StateMessage } from "@/components/app/StateMessage";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { formatDateTime } from "@/lib/format";
@@ -163,32 +163,40 @@ export default function AdminTareasPage() {
     <div className="grid gap-6">
       <PageHeader title={t.title} description={t.description} />
 
-      <KpiGrid>
-        <KpiCard
-          label={t.kpis.total}
-          value={counts?.total ?? t.placeholderValue}
-          hint={t.kpiHints.total}
-          icon={ClipboardList}
-        />
-        <KpiCard
-          label={t.kpis.enCurso}
-          value={counts?.enCurso ?? t.placeholderValue}
-          hint={t.kpiHints.enCurso}
-          icon={Activity}
-        />
-        <KpiCard
-          label={t.kpis.bloqueadas}
-          value={counts?.bloqueadas ?? t.placeholderValue}
-          hint={t.kpiHints.bloqueadas}
-          icon={Ban}
-        />
-        <KpiCard
-          label={t.kpis.emergencia}
-          value={counts?.emergencia ?? t.placeholderValue}
-          hint={t.kpiHints.emergencia}
-          icon={Flame}
-        />
-      </KpiGrid>
+      <DashboardGrid>
+        <DashboardItem span={3}>
+          <StatCard
+            label={t.kpis.total}
+            value={String(counts?.total ?? t.placeholderValue)}
+            hint={t.kpiHints.total}
+            loading={tasks.isLoading}
+          />
+        </DashboardItem>
+        <DashboardItem span={3}>
+          <StatCard
+            label={t.kpis.enCurso}
+            value={String(counts?.enCurso ?? t.placeholderValue)}
+            hint={t.kpiHints.enCurso}
+            loading={tasks.isLoading}
+          />
+        </DashboardItem>
+        <DashboardItem span={3}>
+          <StatCard
+            label={t.kpis.bloqueadas}
+            value={String(counts?.bloqueadas ?? t.placeholderValue)}
+            hint={t.kpiHints.bloqueadas}
+            loading={tasks.isLoading}
+          />
+        </DashboardItem>
+        <DashboardItem span={3}>
+          <StatCard
+            label={t.kpis.emergencia}
+            value={String(counts?.emergencia ?? t.placeholderValue)}
+            hint={t.kpiHints.emergencia}
+            loading={tasks.isLoading}
+          />
+        </DashboardItem>
+      </DashboardGrid>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="group" aria-label={t.view.label} className="flex gap-2">

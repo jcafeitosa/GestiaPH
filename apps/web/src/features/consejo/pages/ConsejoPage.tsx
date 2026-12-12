@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { BarSeriesOption } from "echarts/charts";
-import { ApiError, errorMessage, shouldRetryQuery } from "@/api/client.ts";
+import { ApiError, shouldRetryQuery } from "@/api/client.ts";
 import { fetchCouncilDashboardSummary } from "@/api/council.ts";
 import { fetchApprovals } from "@/api/governance.ts";
 import { fetchObligations } from "@/api/operations.ts";
@@ -146,7 +146,7 @@ export default function ConsejoPage() {
       {summary.isError && !notImplemented && (
         <StateMessage
           variant="error"
-          message={errorMessage(summary.error)}
+          error={summary.error}
           retryLabel={esCO.table.retry}
           onRetry={() => void summary.refetch()}
         />
@@ -185,7 +185,7 @@ export default function ConsejoPage() {
           description={t.quorumDescription}
           status={approvals.isPending ? "loading" : approvals.isError ? "error" : pendingApprovals.length === 0 ? "empty" : "ready"}
           emptyMessage={t.quorumEmpty}
-          errorMessage={approvals.isError ? errorMessage(approvals.error) : undefined}
+          error={approvals.error}
           onRetry={() => void approvals.refetch()}
         >
           <ul className="flex flex-col gap-4">
@@ -203,7 +203,7 @@ export default function ConsejoPage() {
           description={t.statesDescription}
           status={approvals.isPending ? "loading" : approvals.isError ? "error" : approvalItems.length === 0 ? "empty" : "ready"}
           emptyMessage={t.noData}
-          errorMessage={approvals.isError ? errorMessage(approvals.error) : undefined}
+          error={approvals.error}
           onRetry={() => void approvals.refetch()}
         >
           <EChart
@@ -222,7 +222,7 @@ export default function ConsejoPage() {
           description={t.areasDescription}
           status={obligations.isPending ? "loading" : obligations.isError ? "error" : obligationItems.length === 0 ? "empty" : "ready"}
           emptyMessage={t.noData}
-          errorMessage={obligations.isError ? errorMessage(obligations.error) : undefined}
+          error={obligations.error}
           onRetry={() => void obligations.refetch()}
         >
           <EChart
@@ -241,7 +241,7 @@ export default function ConsejoPage() {
           description={peakMonth ? t.peakMonth(monthLabel(peakMonth[0]), peakMonth[1]) : t.monthsDescription}
           status={obligations.isPending ? "loading" : obligations.isError ? "error" : monthCounts.length === 0 ? "empty" : "ready"}
           emptyMessage={t.noData}
-          errorMessage={obligations.isError ? errorMessage(obligations.error) : undefined}
+          error={obligations.error}
           onRetry={() => void obligations.refetch()}
         >
           <EChart
@@ -260,7 +260,7 @@ export default function ConsejoPage() {
           description={t.signatureDescription}
           status={obligations.isPending ? "loading" : obligations.isError ? "error" : signatureItems.length === 0 ? "empty" : "ready"}
           emptyMessage={t.signatureEmpty}
-          errorMessage={obligations.isError ? errorMessage(obligations.error) : undefined}
+          error={obligations.error}
           onRetry={() => void obligations.refetch()}
           className="xl:col-span-2"
         >

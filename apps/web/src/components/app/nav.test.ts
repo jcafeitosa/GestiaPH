@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { featureRoutes } from "@/features/registry.ts";
 import type { Role } from "@/features/types.ts";
-import { dashboardFor } from "./nav.ts";
+import { breadcrumbFor, dashboardFor } from "./nav.ts";
 
 const ROLES: readonly Role[] = [
   "director", "admin_ph", "accountant", "presidente_consejo", "consejero", "tesorero_consejo",
@@ -53,5 +53,18 @@ describe("dashboardFor", () => {
 
   test("a platform operator lands on plataforma even with an admin role (CEO decision 2026-12-10)", () => {
     expect(dashboardFor(["admin_ph"], true)).toBe("/plataforma");
+  });
+});
+
+describe("breadcrumbFor", () => {
+  test("/plataforma shows the page once, without repeating its group title", () => {
+    expect(breadcrumbFor("/plataforma")).toEqual([{ label: "Plataforma", to: "/plataforma" }]);
+  });
+
+  test("/admin keeps its group crumb, since the group title differs from the page label", () => {
+    expect(breadcrumbFor("/admin")).toEqual([
+      { label: "Administración" },
+      { label: "Resumen", to: "/admin" },
+    ]);
   });
 });
