@@ -20,6 +20,7 @@
 // VENDOR_BID_SEAL_KEY (required outside development/test), VENDOR_BID_SEAL_KEY_VERSION (1), VENDOR_BID_SEAL_RETIRED_KEYS (empty),
 //   VENDOR_BID_SEAL_ALLOW_DEV_KEY (off; "1" opts in to the development key, honoured only under development/test)
 //   -> modules/procurement/vendor-bid-seal.ts (sealed M43 bids; never in the database or the repository)
+// AI_DECISION_SUPPORT_ENABLED (off; "1" enables, read per call) -> modules/ai/service runDecisionSupport (M19 gate)
 // PORTERIA_DOC_MASTER_KEY, WORKER_DOC_MASTER_KEY (base64, 32 bytes, distinct; required by assertServerEnv in production, validated if set elsewhere) -> F2 M3 porteria / M72 workers document encryption
 // WOMPI_ENV, WOMPI_PUBLIC_KEY, WOMPI_PRIVATE_KEY, WOMPI_INTEGRITY_SECRET, WOMPI_EVENTS_SECRET (unset = Wompi off) -> wompi/config.ts
 // STAFF_PII_KEY (production: required, 32 bytes in standard base64) -> security/field-crypto.ts (AES-GCM, keyId k1)
@@ -423,4 +424,8 @@ export const env = {
 	GESTIAPH_E0_DEV_AUTH: DEV_AUTH,
 	API_PUBLIC_URL: process.env.API_PUBLIC_URL ?? "",
 	NODE_ENV,
+	// Read per call, so tests can switch the gate. Off by default: while off, decision support answers gateClosed.
+	get AI_DECISION_SUPPORT_ENABLED(): boolean {
+		return process.env.AI_DECISION_SUPPORT_ENABLED?.trim() === "1";
+	},
 } as const;

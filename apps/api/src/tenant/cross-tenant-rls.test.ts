@@ -435,6 +435,12 @@ const GENERIC_COVERAGE_ALLOW: Record<string, string> = {
 		"not seeded here. Referenced by tenant/vendor-portal-rls.test.ts (M43 invitations), not verified here.",
 	platform_support_session:
 		"covered by platform-support-session-ab.test.ts: a rollback-only transaction, because the table is append-only and the harness cannot clean up after itself.",
+	ai_budget:
+		"not seeded here. Referenced by modules/ai/ai-rls.test.ts and decision-support-rls.test.ts, not verified here.",
+	ai_run:
+		"not seeded here. Referenced by modules/ai/ai-rls.test.ts and decision-support-rls.test.ts, not verified here.",
+	ai_tool_call:
+		"not seeded here. Referenced by modules/ai/ai-rls.test.ts, not verified here.",
 };
 
 /** Error text from a rejected insert: drizzle may wrap the pg error, so check the message and the cause. */
