@@ -316,10 +316,64 @@ services:
       retries: 5
     networks: [agents]
 
+  ingress:
+    profiles: ["realtime"]
+    # RTMP/WHIP ingest for the LiveKit stack. Config comes from INGRESS_CONFIG_BODY (secrets interpolated from .env, never a file).
+    image: livekit/ingress:v1.6.0
+    environment:
+      INGRESS_CONFIG_BODY: |
+        api_key: ${LIVEKIT_API_KEY:-}
+        api_secret: ${LIVEKIT_API_SECRET:-}
+        ws_url: ws://livekit:7880
+        redis:
+          address: redis:6379
+        rtmp_port: 1935
+        whip_port: 8080
+        logging:
+          level: info
+    depends_on:
+      redis:
+        condition: service_healthy
+      livekit:
+        condition: service_started
+    ports:
+      - "127.0.0.1:1935:1935"
+    networks: [app]
+
+  sip:
+    profiles: ["realtime"]
+    # SIP trunking for the LiveKit stack. Config comes from SIP_CONFIG_BODY (secrets interpolated from .env, never a file).
+    image: livekit/sip:v1.28.0
+    environment:
+      SIP_CONFIG_BODY: |
+        api_key: ${LIVEKIT_API_KEY:-}
+        api_secret: ${LIVEKIT_API_SECRET:-}
+        ws_url: ws://livekit:7880
+        redis:
+          address: redis:6379
+        sip_port: 5060
+        rtp_port: 10000-10100
+        use_external_ip: false
+        logging:
+          level: info
+    depends_on:
+      redis:
+        condition: service_healthy
+      livekit:
+        condition: service_started
+    ports:
+      - "127.0.0.1:5060:5060/udp"
+      - "127.0.0.1:10000-10100:10000-10100/udp"
+    networks: [app]
+
   web:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
+    environment:
+      # CSP connect-src for the LiveKit server (ws/wss + http/https of LIVEKIT_URL). Only LIVEKIT_CSP_* is templated.
+      NGINX_ENVSUBST_FILTER: "^LIVEKIT_CSP_"
+      LIVEKIT_CSP_CONNECT: "${LIVEKIT_CSP_CONNECT:-}"
     depends_on:
       api:
         condition: service_healthy
