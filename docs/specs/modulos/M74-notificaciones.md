@@ -173,3 +173,8 @@ migration no slot da fila); M74-2 worker Baileys + sessão QR + anti-ban + fallb
 M74-3 UI admin (sessões, entregas, templates) e preferências do residente;
 M74-4 FCM/APNs quando houver app. Seed demo: preferências + template + entrega
 de exemplo no tenant demo, no mesmo PR do núcleo.
+
+## Fusão SD3..5 (2026-12-12)
+
+Resíduo de produto fundido de `docs/product/` (original arquivado em `docs/archive/2026-12/product/`); itens abaixo entram no backlog/aceite desta spec nas seções indicadas:
+- `modulo-apps-moviles-nativas.md`: decisão CEO de superfícies, nomes de loja es-CO, fases sem código; destino provável: spec transversal de apps ou M74-push/M15 — decisão SD

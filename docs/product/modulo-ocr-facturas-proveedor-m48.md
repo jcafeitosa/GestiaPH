@@ -1,12 +1,4 @@
----
-title: M48 — OCR facturas de proveedor
-status: draft
-locale_producto: es-CO
-gap: GAP-C10
----
+<!-- redirect: docs/archive/2026-12/product/modulo-ocr-facturas-proveedor-m48.md -->
+# M48 — Captura documento soporte (arquivado)
 
-# M48 — Captura documento soporte
-
-Ingesta PDF/imagen factura proveedor → borrador CxP M24/M13; humano valida antes de libro.
-
-**Prioridad:** después RADIAN recepción FE [dian-radian-recepcion-fe.md](../engineering/dian-radian-recepcion-fe.md) (GAP-12).
+Conteúdo arquivado em [docs/archive/2026-12/product/modulo-ocr-facturas-proveedor-m48.md](../archive/2026-12/product/modulo-ocr-facturas-proveedor-m48.md) (fusão SD3..5, 2026-12-12). Spec vigente: ver índice de módulos.

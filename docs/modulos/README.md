@@ -17,14 +17,14 @@ Auditoria completa (snapshot imutável): [relatório-mestre + 5 grupos](auditori
 Módulos  ██████░░░░░░░░░░░░░░ 27% completude média · 0/74 completos
 M1–M14   ████████░░░░░░░░░░░░ 39%   (SD)
 M15–M30  ███░░░░░░░░░░░░░░░░░ 16%   (INT)
-M31–M45  █████░░░░░░░░░░░░░░░ 24%   (SEG)
+M31–M45  █████░░░░░░░░░░░░░░░ 25%   (SEG)
 M46–M58  ██░░░░░░░░░░░░░░░░░░ 12%   (DB)
 M59–M75  ████████░░░░░░░░░░░░ 40%   (ARQ)
 ```
 
 - **74 módulos** (M1–M75, **sem M41** — lacuna deliberada, não reusar; próximo livre **M76**).
-- **0 completos.** Régua da auditoria: **38 parciais com código próprio na main ·
-  10 só domínio/fundação (sem tabela/rota própria) · 26 planejados** (spec/proposta,
+- **0 completos.** Régua da auditoria: **39 parciais com código próprio na main ·
+  10 só domínio/fundação (sem tabela/rota própria) · 25 planejados** (spec/proposta,
   zero código próprio).
 - **Gargalo:** M74 notificações (WhatsApp/FCM/APNs zerados) bloqueia M6, M65, M71, M75.
   Apps nativas: zero código (bloqueia M15/M66/M74-push).
@@ -93,7 +93,7 @@ Prioridades M59–M75 são proposta ARQ/SD da auditoria.
 | M36 | Aprobaciones y firma | parcial | 45 | P0 | SEG | [vigente](../specs/modulos/M36-firma-aprobaciones.md) |
 | M37 | Observabilidad dashboards | parcial | 30 | P1 | SEG | [defasada (diz spec-only)](../specs/modulos/M37-observabilidad.md) |
 | M38 | Google Workspace | planejado | 5 | P2 | SEG | [vigente](../specs/modulos/M38-google-workspace.md) |
-| M39 | Control de asistencia | planejado | 12 | P1 | SEG | [vigente (0106 mergeado pós-auditoria)](../specs/modulos/M39-asistencia.md) |
+| M39 | Control de asistencia | parcial | 20 | P1 | SEG | [vigente](../specs/modulos/M39-asistencia.md) |
 | M40 | Cliente de escritorio | planejado | 3 | P3 | SEG | [vigente](../specs/modulos/M40-escritorio.md) |
 | ~~M41~~ | ~~lacuna deliberada — não usar~~ | — | — | — | — | — |
 | M42 | Agent OS (GAOS) | parcial | 28 | P1 | SEG | [defasada (diz spec-only)](../specs/modulos/M42-agent-os.md) |

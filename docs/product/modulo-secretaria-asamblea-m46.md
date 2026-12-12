@@ -1,11 +1,4 @@
----
-title: M46 — Secretaría de asamblea (paquete)
-status: draft
-locale_producto: es-CO
----
+<!-- redirect: docs/archive/2026-12/product/modulo-secretaria-asamblea-m46.md -->
+# M46 — UX secretario_consejo (arquivado)
 
-# M46 — UX secretario_consejo
-
-Paquete operativo: **M10** convocatoria + **M16** actas + **M38** agenda Google + **M36** firma actas.
-
-**Implementación incremental:** hoy cubierto por rotas dispersas E1; M46 unifica shell DB-D «Gobierno».
+Conteúdo arquivado em [docs/archive/2026-12/product/modulo-secretaria-asamblea-m46.md](../archive/2026-12/product/modulo-secretaria-asamblea-m46.md) (fusão SD3..5, 2026-12-12). Spec vigente: ver índice de módulos.

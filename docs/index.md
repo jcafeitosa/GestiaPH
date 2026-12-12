@@ -209,6 +209,8 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [SOP: latest + documentação oficial](sop/agent-stack-policy.md)
 - [SOP: skills `mattpocock-skills` (uso por necessidade, adaptações ao projeto)](sop/mattpocock-skills.md)
 
+- [Arquivo product/modulo-* fundido nas specs (SD3..5)](archive/2026-12/product/README.md)
+
 ## Programa e revisões (registro — conferir vigência)
 
 - [Hub programa](programa/README.md)

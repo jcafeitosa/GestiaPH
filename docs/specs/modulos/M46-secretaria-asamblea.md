@@ -296,3 +296,8 @@ Objeções do Crítico (C-n):
 | M46-2 | E6 ext. | Painel `/v1/secretaria/overview` (§6) sobre M10 `assembly`, `acta_draft`; DB-D | M10-1; G-TENANT; G-COUNCIL-SHELL; Q-4 |
 | M46-3 | E6 ext. | Fluxo convocatoria → rascunho → revisão (`review_status`, D-3) → firma via M36 | M10-6; D-2; D-3; G-LEGAL-ASM; G-LEGAL-ESIGN |
 | M46-4 | E5 ext. | Agenda M38 (D-6) | G-GOOGLE-WORKSPACE; D-6 |
+
+## Fusão SD3..5 (2026-12-12)
+
+Resíduo de produto fundido de `docs/product/` (original arquivado em `docs/archive/2026-12/product/`); itens abaixo entram no backlog/aceite desta spec nas seções indicadas:
+- `modulo-capacitacion-consejeros-microlearning.md`: formação consejo/staff; candidatos M46/M52/M69 — sem spec destino

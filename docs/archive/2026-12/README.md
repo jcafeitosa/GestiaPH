@@ -543,3 +543,7 @@ Os caminhos originais em `docs/programa/` e `docs/revisao/` são stubs de 3 linh
 - [docs/revisao/2026-12-12-qa-pr609-r2.md](../../revisao/2026-12-12-qa-pr609-r2.md)
 - [docs/revisao/2026-12-12-qa-pr609.md](../../revisao/2026-12-12-qa-pr609.md)
 - [docs/revisao/README.md](../../revisao/README.md)
+
+## product/modulo-* (SD3..5)
+
+- [product/README.md](product/README.md) — 59 docs de produto arquivados após fusão nas specs.
