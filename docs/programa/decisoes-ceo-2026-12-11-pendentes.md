@@ -11,10 +11,12 @@ Redação por workers `gpt-6-luna` (omp); as 6 que vieram `bloqueada-externa` fo
 | Classe | Qtde |
 |---|---|
 | `decidida-provisoria` | 113 |
-| `decidida-provisoria-pesquisada` | 6 |
+| `decidida-provisoria-pesquisada` | 4 |
 | `proposta-inativa` | 2 |
+| `pendente` | 1 |
+| `pendente-externo` | 1 |
 
-Total: 121. Registros `proposta-inativa` são hipóteses jurídicas sem efeito em código, copy ou fluxo até validação do asesor; não são regra aplicável. Arquivo completo: [decisoes-ceo-2026-12-11-pendentes.tsv](decisoes-ceo-2026-12-11-pendentes.tsv).
+Total: 121. Os registros `pendente` (M51 D-8) e `pendente-externo` (M16 D-8) seguem sem decisão, com os donos indicados na linha. Registros `proposta-inativa` são hipóteses jurídicas sem efeito em código, copy ou fluxo até validação do asesor; não são regra aplicável. Arquivo completo: [decisoes-ceo-2026-12-11-pendentes.tsv](decisoes-ceo-2026-12-11-pendentes.tsv).
 
 ## M3
 
@@ -273,10 +275,10 @@ Total: 121. Registros `proposta-inativa` são hipóteses jurídicas sem efeito e
 
 ### D-8 — papeis-rbac
 
-- **Decisão:** Reconhecer `legal_external` em `apps/api/src/auth/roles.ts`, desabilitado por padrão (`legal_external_enabled=false` por tenant) e sem acesso implícito a documentos ou expedientes; habilitação exige usuário convidado, escopo explícito de expedientes e auditoria, com confirmação formal da copropiedad ou administradora. Sem fluxo de escopo implementado, negar tudo além de autenticação básica. No M22: leitura/comentário apenas nos expedientes atribuídos.
-- **Evidência:** docs/specs/modulos/M16-documentos-contratos.md:42,311,334; docs/specs/modulos/M22-gestion-juridica.md:55,64,237; http://secretariasenado.gov.co/senado/basedoc/ley_0675_2001_pr001.html
-- **Confiança:** media · **Confirma:** copropiedade ou administradora
-- **Não resolve:** Não é parecer jurídico; falta confirmar com o asesor a evidência aceitável de delegação e o escopo; M22 D-6 segue pendente de CEO.
+- **Decisão:** Sem nova decisão: a criação de `legal_external` em `apps/api/src/auth/roles.ts` segue `pendente-externo` (canônico decisoes-ceo-2026-12-10.tsv:423), dependente de a copropiedad ou administradora contratar advogado externo com escopo de delegação (Q-8). Uma flag desligada não satisfaz esse pré-requisito. Bloqueio vigente distinto: por M22 D-6 (canônico :429, decidida), `legal_external` não entra em M22 e não tem acesso até o contrato com advogado e a matriz CPO.
+- **Evidência:** docs/programa/decisoes-ceo-2026-12-10.tsv:423,429; docs/specs/modulos/M16-documentos-contratos.md:42,311,334; docs/specs/modulos/M22-gestion-juridica.md:55,64,237
+- **Confiança:** media · **Confirma:** copropiedad ou administradora (contrato) e CPO (matriz)
+- **Não resolve:** Não é parecer jurídico; não define escopo de delegação nem matriz CPO. Conflitos editoriais existentes, não resolvidos aqui e sem escolha de lado: a spec M16:311 registra D-8 `aceita` para criar o papel, contra o canônico :423 (`pendente-externo`); a spec M22:237 registra D-6 `pendente CEO`, contra o canônico :429 (`decidida`).
 
 ## M18
 
@@ -826,10 +828,10 @@ Total: 121. Registros `proposta-inativa` são hipóteses jurídicas sem efeito e
 
 ### D-8 — marketplace-comercial
 
-- **Decisão:** Manter desativadas as listagens públicas de espaços para terceiros (`MARKETPLACE_PUBLIC_LISTINGS_ENABLED=false` como padrão global; ativação exige flag explícita por tenant e aprovação documentada do escopo). Sem rota pública nem exposição de dados de espaços com a flag desligada; a flag não contorna outros gates. Inventário e gestão interna de espaços não são afetados.
-- **Evidência:** docs/specs/modulos/M51-locacion-espacios-ociosos.md:44-46; docs/programa/gates/decisoes-autonomas.md:20-23,48-53
-- **Confiança:** media · **Confirma:** dono de G-MARKETPLACE
-- **Não resolve:** G-MARKETPLACE segue aberto; não resolve autorização para locar bens comuns, assembleia ou conselho, contratos, tributos nem proteção de dados.
+- **Decisão:** Sem decisão: o D-8 da spec é a comissão de marketplace de espaços (parte do condomínio ou só GestiaPH) e permanece pendente de CEO + CFO + CCO; nenhuma comissão é definida aqui. Estado provisório à parte, sem mapear a este D-8: o gate G-MARKETPLACE segue `abierto`, condição para qualquer listagem de espaços a terceiros fora da copropiedad.
+- **Evidência:** docs/specs/modulos/M51-locacion-espacios-ociosos.md:44,361; docs/programa/analise-receitas-condominio.md:50; docs/programa/decisoes-ceo-2026-12-10.tsv:365
+- **Confiança:** media · **Confirma:** CEO + CFO + CCO
+- **Não resolve:** Não decide a comissão nem a abertura de listagens públicas; não resolve G-MARKETPLACE, autorização para locar bens comuns, assembleia ou conselho, contratos, tributos nem proteção de dados. Conflito de rastreabilidade existente, sem escolha de lado: decisoes-ceo-2026-12-10.tsv:365 e M51:44 associam D-8 à listagem de espaços; M51:361 e analise-receitas-condominio.md:50 (D-R3) definem a comissão pendente. Nenhuma flag nem decisão nova.
 
 ## M52
 
