@@ -31,12 +31,12 @@ const currentCoproperty = sql`nullif(current_setting('app.coproperty_id', true),
 const currentManagementCompany = sql`nullif(current_setting('app.management_company_id', true), '')::uuid`;
 const currentUser = sql`current_setting('app.user_id', true)`;
 
-/** Tenant isolation by coproperty_id (ADR-001). Same predicate for read and write. */
+/** Tenant isolation by coproperty_id (ADR-001, rule C #634: TO gestiaph_app, never public). Same predicate for read and write. */
 const copropertyIsolation = (name: string, column: PgColumn) =>
   pgPolicy(name, {
     as: "permissive",
     for: "all",
-    to: "public",
+    to: "gestiaph_app",
     using: sql`${column} = ${currentCoproperty}`,
     withCheck: sql`${column} = ${currentCoproperty}`,
   });
@@ -61,7 +61,7 @@ export const platformRoleGrants = pgTable(
     pgPolicy("platform_role_grant_self_select", {
       as: "permissive",
       for: "select",
-      to: "public",
+      to: "gestiaph_app",
       using: sql`${t.userId} = ${currentUser}`,
     }),
   ],
@@ -81,7 +81,7 @@ export const managementCompanies = pgTable(
     pgPolicy("management_companies_tenant_isolation", {
       as: "permissive",
       for: "all",
-      to: "public",
+      to: "gestiaph_app",
       using: sql`${t.id} = ${currentManagementCompany}`,
       withCheck: sql`${t.id} = ${currentManagementCompany}`,
     }),
@@ -105,7 +105,7 @@ export const coproperties = pgTable(
     pgPolicy("coproperties_tenant_isolation", {
       as: "permissive",
       for: "all",
-      to: "public",
+      to: "gestiaph_app",
       using: sql`${t.id} = ${currentCoproperty}`,
       withCheck: sql`${t.id} = ${currentCoproperty}`,
     }),
@@ -113,7 +113,7 @@ export const coproperties = pgTable(
     pgPolicy("coproperties_platform_operator_read", {
       as: "permissive",
       for: "select",
-      to: "public",
+      to: "gestiaph_app",
       using: isPlatformOperator,
     }),
   ],
@@ -146,13 +146,13 @@ export const memberships = pgTable(
     pgPolicy("memberships_self_select", {
       as: "permissive",
       for: "select",
-      to: "public",
+      to: "gestiaph_app",
       using: sql`${t.userId} = ${currentUser}`,
     }),
     pgPolicy("memberships_tenant_isolation", {
       as: "permissive",
       for: "all",
-      to: "public",
+      to: "gestiaph_app",
       using: sql`${t.copropertyId} = ${currentCoproperty}`,
       withCheck: sql`${t.copropertyId} = ${currentCoproperty}`,
     }),
@@ -280,10 +280,12 @@ export const units = pgTable(
   (t) => [
     unique("unit_coproperty_code_unique").on(t.copropertyId, t.unitCode),
     unique("unit_id_coproperty_unique").on(t.id, t.copropertyId),
-    check(
-      "unit_type_check",
-      sql`${t.unitType} in ('apartamento', 'casa', 'local', 'parqueadero', 'deposito')`,
-    ),
+    // The legacy unit_type now points at the unit_kind catalog instead of a fixed CHECK list, so new kinds need no code change.
+    foreignKey({
+      name: "unit_type_kind_fk",
+      columns: [t.unitType],
+      foreignColumns: [unitKinds.code],
+    }),
     foreignKey({
       name: "unit_kind_fk",
       columns: [t.kindCode],
@@ -700,7 +702,7 @@ export const copropertyManagements = pgTable(
     pgPolicy("coproperty_management_tenant_read", {
       as: "permissive",
       for: "select",
-      to: "public",
+      to: "gestiaph_app",
       using: sql`${t.copropertyId} = ${currentCoproperty} or ${t.managementCompanyId} = ${currentManagementCompany}`,
     }),
     // Owner only (migration 0083). gestiaph_app has no INSERT grant, so no application session creates a link, whatever
@@ -715,7 +717,7 @@ export const copropertyManagements = pgTable(
     pgPolicy("coproperty_management_company_update", {
       as: "permissive",
       for: "update",
-      to: "public",
+      to: "gestiaph_app",
       using: sql`${t.managementCompanyId} = ${currentManagementCompany}`,
       withCheck: sql`${t.managementCompanyId} = ${currentManagementCompany}`,
     }),
@@ -723,7 +725,7 @@ export const copropertyManagements = pgTable(
     pgPolicy("coproperty_management_coproperty_update", {
       as: "permissive",
       for: "update",
-      to: "public",
+      to: "gestiaph_app",
       using: sql`${t.copropertyId} = ${currentCoproperty}`,
       withCheck: sql`${t.copropertyId} = ${currentCoproperty}`,
     }),
@@ -1065,6 +1067,8 @@ export const workTask = pgTable(
     dueAt: timestamp("due_at", { withTimezone: true }),
     // Migration 0030. Staff may update only the tasks assigned to it (CEO decision 2026-12-10).
     assigneeUserId: text("assignee_user_id"),
+    // Migration 0105. The case that created the task (D-3); null for every other source.
+    pqrsId: text("pqrs_id"),
   },
   (t) => [
     primaryKey({ columns: [t.copropertyId, t.id] }),
@@ -1077,6 +1081,15 @@ export const workTask = pgTable(
       "work_task_source_type_check",
       sql`${t.sourceType} in ('manual', 'pqrs', 'mqtt', 'inspection', 'preventive_plan')`,
     ),
+    foreignKey({
+      name: "work_task_pqrs_fk",
+      columns: [t.copropertyId, t.pqrsId],
+      foreignColumns: [pqrs.copropertyId, pqrs.id],
+    }).onDelete("restrict"),
+    check("work_task_pqrs_link_check", sql`${t.pqrsId} is null or ${t.sourceType} = 'pqrs'`),
+    uniqueIndex("work_task_pqrs_unique")
+      .on(t.copropertyId, t.pqrsId)
+      .where(sql`${t.pqrsId} is not null`),
     copropertyIsolation("work_task_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
@@ -1244,6 +1257,42 @@ export const wifiCredential = pgTable(
   ],
 ).enableRLS();
 
+// ---- M11 work task history (migration 0105) -------------------------------------------------------
+// Append-only: the trigger refuses UPDATE and DELETE for every role. Written in the same transaction as the
+// task change, by store.ts only (createTaskFromPqrs, changeWorkTaskStatus).
+export const workTaskEvent = pgTable(
+  "work_task_event",
+  {
+    seq: bigint("seq", { mode: "bigint" }).generatedAlwaysAsIdentity().primaryKey(),
+    copropertyId: uuid("coproperty_id").notNull(),
+    workTaskId: text("work_task_id").notNull(),
+    eventType: text("event_type").notNull(),
+    fromStatus: text("from_status"),
+    toStatus: text("to_status").notNull(),
+    fromAssigneeUserId: text("from_assignee_user_id"),
+    toAssigneeUserId: text("to_assignee_user_id"),
+    actorUserId: text("actor_user_id").notNull(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "work_task_event_task_fk",
+      columns: [t.copropertyId, t.workTaskId],
+      foreignColumns: [workTask.copropertyId, workTask.id],
+    }).onDelete("restrict"),
+    check("work_task_event_type_check", sql`${t.eventType} in ('created', 'status_changed')`),
+    check(
+      "work_task_event_to_status_check",
+      sql`${t.toStatus} in ('todo', 'in_progress', 'in_review', 'done', 'blocked')`,
+    ),
+    check(
+      "work_task_event_from_status_check",
+      sql`${t.fromStatus} is null or ${t.fromStatus} in ('todo', 'in_progress', 'in_review', 'done', 'blocked')`,
+    ),
+    copropertyIsolation("work_task_event_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
 // M43 Portal del proveedor (docs/specs/modulos/M43-portal-proveedor.md §5). Migration 0092_vendor_portal.sql.
 // Money is always amount_minor (bigint, minor units) plus currency (ISO 4217, default COP). Never numeric.
 
@@ -1269,7 +1318,7 @@ export const vendorAccounts = pgTable(
     pgPolicy("vendor_accounts_self", {
       as: "permissive",
       for: "all",
-      to: "public",
+      to: "gestiaph_app",
       using: sql`${t.authUserId} = ${currentUser}`,
       withCheck: sql`${t.authUserId} = ${currentUser}`,
     }),
@@ -1307,7 +1356,7 @@ export const vendorInvitations = pgTable(
     pgPolicy("vendor_invitation_token_lookup", {
       as: "permissive",
       for: "select",
-      to: "public",
+      to: "gestiaph_app",
       using: sql`${t.tokenHash} = nullif(current_setting('app.vendor_invitation_token_hash', true), '')`,
     }),
   ],
@@ -1363,7 +1412,7 @@ export const vendorBids = pgTable(
     pgPolicy("vendor_bids_hidden_until_opened", {
       as: "restrictive",
       for: "select",
-      to: "public",
+      to: "gestiaph_app",
       using: sql`exists (select 1 from "bid_openings" as o where o.bid_id = "vendor_bids"."id") or "vendor_bid_countersignable"("vendor_bids"."coproperty_id", "vendor_bids"."id", (select i."closes_at" from "vendor_invitations" as i where i."id" = "vendor_bids"."invitation_id"))`,
     }),
   ],
@@ -1438,7 +1487,7 @@ export const bidOpeningIndex = pgTable(
     pgPolicy("bid_opening_index_owner_only", {
       as: "permissive",
       for: "all",
-      to: "public",
+      to: "gestiaph_owner",
       using: sql`current_user = 'gestiaph_owner'`,
       withCheck: sql`current_user = 'gestiaph_owner'`,
     }),
@@ -2450,7 +2499,7 @@ const analyticsPortfolioRead = (name: string, column: PgColumn) =>
   pgPolicy(name, {
     as: "permissive",
     for: "select",
-    to: "public",
+    to: "gestiaph_app",
     using: sql`${column} = any (analytics_portfolio_ids())`,
   });
 
@@ -2645,5 +2694,51 @@ export const intranetEventRsvp = pgTable(
     }).onDelete("restrict"),
     check("intranet_event_rsvp_response_check", sql`${t.response} in ('going', 'not_going')`),
     copropertyIsolation("intranet_event_rsvp_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Time entries (M39 asistencia laboral, capacidad 1). APPEND-ONLY: the migration grants only SELECT and INSERT
+// (no UPDATE/DELETE). A correction is a new row with correction_of. kind alternates per staff member (entry, exit);
+// that rule is enforced by the service under a row lock, and the server clock sets occurred_at (RN-1).
+export const timeEntries = pgTable(
+  "time_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    staffMemberId: uuid("staff_member_id").notNull(),
+    kind: text("kind").notNull(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).defaultNow().notNull(),
+    source: text("source").notNull(),
+    deviceId: uuid("device_id"),
+    vendorEventId: text("vendor_event_id"),
+    correctionOf: uuid("correction_of"),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "time_entry_staff_fk",
+      columns: [t.copropertyId, t.staffMemberId],
+      foreignColumns: [staffMembers.copropertyId, staffMembers.id],
+    }).onDelete("restrict"),
+    check("time_entry_kind_check", sql`${t.kind} in ('entry', 'exit')`),
+    check("time_entry_source_check", sql`${t.source} in ('qr', 'app')`),
+    index("time_entry_staff_occurred_idx").on(t.copropertyId, t.staffMemberId, t.occurredAt),
+    // CISO (M39): a correction must reference an entry of the same coproperty. Target of the composite FK below.
+    unique("time_entry_coproperty_id_unique").on(t.copropertyId, t.id),
+    foreignKey({
+      name: "time_entry_correction_fk",
+      columns: [t.copropertyId, t.correctionOf],
+      foreignColumns: [t.copropertyId, t.id],
+    }).onDelete("restrict"),
+    // Rule C (#634): new policies are born TO gestiaph_app, not via copropertyIsolation (still TO public until #634).
+    pgPolicy("time_entry_tenant_isolation", {
+      as: "permissive",
+      for: "all",
+      to: "gestiaph_app",
+      using: sql`${t.copropertyId} = ${currentCoproperty}`,
+      withCheck: sql`${t.copropertyId} = ${currentCoproperty}`,
+    }),
   ],
 ).enableRLS();

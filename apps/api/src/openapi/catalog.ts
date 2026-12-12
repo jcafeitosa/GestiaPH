@@ -53,6 +53,7 @@ import {
   intranetRsvpEnvelopeSchema,
 } from "@gestiaph/contracts/intranet";
 import { workTasksListSchema } from "@gestiaph/contracts/workforce";
+import { createTimeEntryBodySchema, timeEntryListResponseSchema, timeEntryResponseSchema } from "@gestiaph/contracts/attendance";
 import {
   createAssignmentBodySchema,
   createAssignmentResponseSchema,
@@ -133,7 +134,12 @@ import {
   parcelsPendingListSchema,
 } from "@gestiaph/contracts/operations";
 import { reservationCreateBodySchema, reservationCreateResponseSchema } from "@gestiaph/contracts/reservations";
-import { workTaskPatchBodySchema, workTaskResponseSchema } from "@gestiaph/contracts/workforce";
+import {
+  workTaskFromPqrsBodySchema,
+  workTaskFromPqrsResponseSchema,
+  workTaskPatchBodySchema,
+  workTaskResponseSchema,
+} from "@gestiaph/contracts/workforce";
 import { securityAlertBodySchema, securityAlertCreatedSchema, securityIncidentCreateBodySchema, securityIncidentCreateResponseSchema } from "@gestiaph/contracts/security";
 import { approvalVoteResponseSchema } from "@gestiaph/contracts/governance";
 import { monthCloseNotImplementedSchema } from "@gestiaph/contracts/finance";
@@ -596,6 +602,15 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     response: pqrsDetailSchema,
     successStatus: 201,
   },
+  "POST /v1/pqrs/:id/work-task": {
+    access: "tenant",
+    tag: "pqrs",
+    summary: "Create a work task from a PQRS request",
+    roles: [Role.ADMIN_PH, Role.DIRECTOR],
+    body: workTaskFromPqrsBodySchema,
+    response: workTaskFromPqrsResponseSchema,
+    successStatus: 201,
+  },
   "GET /v1/pqrs/:id": {
     access: "tenant",
     tag: "pqrs",
@@ -941,6 +956,22 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "List staff members with their assignments",
     roles: [Role.ADMIN_PH],
     response: staffListResponseSchema,
+  },
+  "POST /v1/attendance/time-entries": {
+    access: "tenant",
+    tag: "attendance",
+    summary: "Record the caller's own time entry (entry or exit, decided by the server)",
+    roles: [Role.STAFF],
+    body: createTimeEntryBodySchema,
+    successStatus: 201,
+    response: timeEntryResponseSchema,
+  },
+  "GET /v1/attendance/time-entries": {
+    access: "tenant",
+    tag: "attendance",
+    summary: "List the caller's own time entries, newest first",
+    roles: [Role.STAFF],
+    response: timeEntryListResponseSchema,
   },
   "GET /v1/workforce/staff/me": {
     access: "tenant",

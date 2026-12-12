@@ -51,6 +51,7 @@ import {
 import { handleMonthClose } from "./modules/finance/handlers.ts";
 import {
   handleChangePqrsStatus,
+  handleCreateWorkTaskFromPqrs,
   handleCreatePqrs,
   handleGetPqrs,
   handleApproveReservation,
@@ -193,6 +194,11 @@ import {
   handleUpdateStaffAssignment,
 } from "./modules/workforce/handlers.ts";
 import {
+  handleCreateTimeEntry,
+  handleListOwnTimeEntries,
+} from "./modules/attendance/handlers.ts";
+
+import {
   handleChangeWifiPassword,
   handleCreateWifiCredential,
   handleGuestPasswordWidget,
@@ -261,7 +267,7 @@ const ROUTE_LIST = {
   },
   operations: {
     obligations: "GET /v1/obligations",
-    pqrs: "GET|POST /v1/pqrs, GET /v1/pqrs/:id, PATCH /v1/pqrs/:id/status",
+    pqrs: "GET|POST /v1/pqrs, GET /v1/pqrs/:id, PATCH /v1/pqrs/:id/status, POST /v1/pqrs/:id/work-task",
     sac: "GET /v1/sac/tickets",
     porteria: "GET /v1/porteria/visitors",
     parcels: "GET /v1/parcels/pending",
@@ -464,6 +470,9 @@ export function createApp() {
     .patch("/v1/pqrs/:id/status", async ({ request, params }) =>
       handleChangePqrsStatus(request, params.id),
     )
+    .post("/v1/pqrs/:id/work-task", async ({ request, params }) =>
+      runInRequestTx(() => handleCreateWorkTaskFromPqrs(request, params.id)),
+    )
     .get("/v1/communications/announcements", async ({ request }) => runInRequestTx(() => handleListAnnouncements(request)))
     .post("/v1/communications/announcements", async ({ request }) => runInRequestTx(() => handleCreateAnnouncement(request)))
     .get("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleListSpaceNodes(request)))
@@ -611,6 +620,8 @@ export function createApp() {
     .post("/v1/workforce/staff", async ({ request }) => runInRequestTx(() => handleCreateStaffMember(request)))
     .get("/v1/workforce/staff", async ({ request }) => runInRequestTx(() => handleListStaffMembers(request)))
     .get("/v1/workforce/staff/me", async ({ request }) => runInRequestTx(() => handleGetOwnStaff(request)))
+    .post("/v1/attendance/time-entries", async ({ request }) => runInRequestTx(() => handleCreateTimeEntry(request)))
+    .get("/v1/attendance/time-entries", async ({ request }) => runInRequestTx(() => handleListOwnTimeEntries(request)))
     .post("/v1/workforce/staff/:id/assignments", async ({ request, params }) =>
       runInRequestTx(() => handleCreateStaffAssignment(request, params.id)),
     )
