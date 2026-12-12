@@ -45,6 +45,7 @@
 - [2026-12-11-qa-pr615.md](2026-12-11-qa-pr615.md)
 - [2026-12-11-ciso-pr615.md](2026-12-11-ciso-pr615.md)
 - [2026-12-11-qa-m52-pr228.md](2026-12-11-qa-m52-pr228.md)
+- [2026-12-11-qa-m52-time-entries-pr514.md](2026-12-11-qa-m52-time-entries-pr514.md)
 - [2026-12-11-critic-m52-pr228.md](2026-12-11-critic-m52-pr228.md)
 - [2026-12-12-ciso-655-audit-chain-env.md](2026-12-12-ciso-655-audit-chain-env.md)
 - [2026-12-12-critic-pr609.md](2026-12-12-critic-pr609.md)
