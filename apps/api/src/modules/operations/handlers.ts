@@ -12,6 +12,7 @@ import {
   getPqrs,
   createReservation,
   createSecurityIncident,
+  listReservationsForUnits,
   transitionReservation,
   listCommonAreas,
   listObligations,
@@ -30,6 +31,11 @@ import {
   suggestsWorkOrderFromSubject,
 } from "./routing.ts";
 import { isPqrsStatus } from "./pqrs-status.ts";
+import { unitsOfUser } from "../directorio/service.ts";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Roles that book and cancel for any unit of the coproperty. A resident with only resident roles is limited to own units. */
+const UNIT_WIDE_ROLES: string[] = [Role.ADMIN_PH, Role.DIRECTOR];
 
 // Read (list and read-one) is limited to roles that handle or oversee every case of the coproperty.
 // Residente and copropietario are left out on purpose (spec M5 C-1): the pqrs table has no requester
@@ -212,6 +218,17 @@ export async function handleListCommonAreas(
   return Response.json({ items: await listCommonAreas(ctxOrErr) });
 }
 
+/** GET /v1/reservations/mine: the reservations of the units the resident holds (M1 user link). */
+export async function handleListMyReservations(request: Request): Promise<Response> {
+  const ctxOrErr = await requireTenantContext(request);
+  if (ctxOrErr instanceof Response) return ctxOrErr;
+  if (!ctxOrErr.roles.some((r) => r === Role.RESIDENTE || r === Role.COPROPIETARIO)) {
+    return errorResponse("forbiddenRole");
+  }
+  const units = await unitsOfUser(ctxOrErr.userId, ctxOrErr.copropertyId);
+  return Response.json({ items: await listReservationsForUnits(ctxOrErr, units) });
+}
+
 export async function handleListReservations(
   request: Request,
 ): Promise<Response> {
@@ -290,6 +307,30 @@ export async function handleCreateReservation(
     );
   }
 
+  // RN-3 is a pure rule: answered before any database access, as the reservation range test expects.
+  if (!(Date.parse(body.starts_at) < Date.parse(body.ends_at))) {
+    return Response.json(
+      { error: "invalid_range", message: "Fechas inválidas: la fecha de fin debe ser posterior a la de inicio." },
+      { status: 400 },
+    );
+  }
+  if (!UUID_RE.test(body.unit_id)) {
+    return Response.json(
+      { error: "unknown_unit", message: "Unidad no encontrada." },
+      { status: 400 },
+    );
+  }
+  // Residents book only for units they hold (M1 user link); admin_ph and director book for any unit of the coproperty.
+  if (!ctxOrErr.roles.some((r) => UNIT_WIDE_ROLES.includes(r))) {
+    const mine = await unitsOfUser(ctxOrErr.userId, ctxOrErr.copropertyId);
+    if (!mine.includes(body.unit_id)) {
+      return Response.json(
+        { error: "unit_not_held", message: "Solo puede reservar en unidades de las que es titular o residente." },
+        { status: 403 },
+      );
+    }
+  }
+
   const result = await createReservation(ctxOrErr, {
     area_id: body.area_id,
     unit_id: body.unit_id,
@@ -309,8 +350,12 @@ export async function handleCreateReservation(
       too_soon: "La reserva debe hacerse con al menos 24 horas de anticipación.",
       too_far: "La reserva no puede hacerse con más de 90 días de anticipación.",
       active_limit: "La unidad ya tiene el máximo de reservas activas.",
+      unknown_unit: "Unidad no encontrada.",
     };
-    const status = result.code === "invalid_range" || result.code.startsWith("too_") ? 400 : 409;
+    const status =
+      result.code === "invalid_range" || result.code.startsWith("too_") || result.code === "unknown_unit"
+        ? 400
+        : 409;
     return Response.json(
       { error: result.code, message: messages[result.code] },
       { status },
@@ -320,9 +365,10 @@ export async function handleCreateReservation(
   return Response.json({ reservation: result.reservation }, { status: 201 });
 }
 
-// M7 RN-4b / RN-5: approve, reject and cancel. Only ADMIN_PH approves or rejects. Cancelling by the holder
-// needs the user-to-unit link from M1, so until then only the admin can cancel (no cross-unit access).
+// M7 RN-4b / RN-5: approve and reject are admin only. Cancel is admin, or the holder of the reservation's unit
+// (resident or copropietario whose unit_membership covers it). A non-holder gets forbidden, whether or not the id exists.
 const RESERVATION_ACTION_ROLES: string[] = [Role.ADMIN_PH];
+const HOLDER_ROLES: string[] = [Role.RESIDENTE, Role.COPROPIETARIO];
 
 async function handleReservationAction(
   request: Request,
@@ -332,11 +378,13 @@ async function handleReservationAction(
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
-  if (!ctxOrErr.roles.some((r) => RESERVATION_ACTION_ROLES.includes(r))) {
+  const isAdmin = ctxOrErr.roles.some((r) => RESERVATION_ACTION_ROLES.includes(r));
+  const isHolder = to === "cancelled" && ctxOrErr.roles.some((r) => HOLDER_ROLES.includes(r));
+  if (!isAdmin && !isHolder) {
     return errorResponse("forbiddenRole");
   }
 
-  const result = await transitionReservation(ctxOrErr, id, to, "admin");
+  const result = await transitionReservation(ctxOrErr, id, to, isAdmin ? "admin" : "holder");
   if (!result.ok) {
     if (result.code === "not_found") {
       return Response.json({ error: "not_found", message: "Reserva no encontrada." }, { status: 404 });

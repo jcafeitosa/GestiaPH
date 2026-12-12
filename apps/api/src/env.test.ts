@@ -19,6 +19,9 @@ const PRODUCTION_VARS: Record<string, string> = {
   GMAIL_USER: "ops@example.test",
   GMAIL_APP_PASSWORD: "app-password",
   EMAIL_FROM: "ops@example.test",
+  // Throwaway test keys (32 bytes of base64), not real secrets.
+  PORTERIA_DOC_MASTER_KEY: Buffer.alloc(32, 1).toString("base64"),
+  WORKER_DOC_MASTER_KEY: Buffer.alloc(32, 2).toString("base64"),
 };
 
 async function runChild(args: string[], vars: Record<string, string>) {
@@ -121,6 +124,32 @@ describe("production boundaries", () => {
     expect(stderr).toContain("PUBLIC_APP_URL must be an absolute URL in production");
   });
 
+  test("the HTTP server refuses to boot without a document master key in production", async () => {
+    for (const name of ["PORTERIA_DOC_MASTER_KEY", "WORKER_DOC_MASTER_KEY"]) {
+      const vars = { ...PRODUCTION_VARS };
+      delete vars[name];
+      const { exitCode, stderr } = await runChild(["src/index.ts"], vars);
+      expect(exitCode).not.toBe(0);
+      expect(stderr).toContain(`${name} is required in production`);
+    }
+  });
+
+  test("a document master key must be 32 bytes of base64, and never echoed", async () => {
+    const vars = { ...PRODUCTION_VARS, WORKER_DOC_MASTER_KEY: "too-short-secret" };
+    const { exitCode, stderr } = await runChild(["src/index.ts"], vars);
+    expect(exitCode).not.toBe(0);
+    expect(stderr).toContain("WORKER_DOC_MASTER_KEY must be 32 random bytes");
+    expect(stderr).not.toContain("too-short-secret");
+  });
+
+  test("the two document master keys must differ", async () => {
+    const same = Buffer.alloc(32, 3).toString("base64");
+    const vars = { ...PRODUCTION_VARS, PORTERIA_DOC_MASTER_KEY: same, WORKER_DOC_MASTER_KEY: same };
+    const { exitCode, stderr } = await runChild(["src/index.ts"], vars);
+    expect(exitCode).not.toBe(0);
+    expect(stderr).toContain("WORKER_DOC_MASTER_KEY must differ from PORTERIA_DOC_MASTER_KEY");
+  });
+
   test("DB tooling loads in production without WEB_ORIGIN or any HTTP variable", async () => {
     const { exitCode, stdout } = await loadEnv({
       APP_ENV: "production",
@@ -128,5 +157,30 @@ describe("production boundaries", () => {
     });
     expect(exitCode).toBe(0);
     expect(stdout).toBe("LOADED");
+  });
+});
+
+describe("SHUTDOWN_TIMEOUT_MS", () => {
+  const readTimeout = (vars: Record<string, string>) =>
+    runChild(["-e", `const { env } = await import(${JSON.stringify(envModule)}); console.log(env.SHUTDOWN_TIMEOUT_MS);`], vars);
+
+  test("defaults to 25000 ms when unset", async () => {
+    const { exitCode, stdout } = await readTimeout({});
+    expect(exitCode).toBe(0);
+    expect(stdout).toBe("25000");
+  });
+
+  test("accepts a positive integer", async () => {
+    const { exitCode, stdout } = await readTimeout({ SHUTDOWN_TIMEOUT_MS: "5000" });
+    expect(exitCode).toBe(0);
+    expect(stdout).toBe("5000");
+  });
+
+  test("refuses zero, negative, fractional and non-numeric values", async () => {
+    for (const bad of ["0", "-1", "2.5", "soon"]) {
+      const { exitCode, stderr } = await readTimeout({ SHUTDOWN_TIMEOUT_MS: bad });
+      expect(exitCode).not.toBe(0);
+      expect(stderr).toContain("SHUTDOWN_TIMEOUT_MS must be a positive integer number of milliseconds");
+    }
   });
 });
