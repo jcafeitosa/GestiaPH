@@ -19,8 +19,11 @@ for (const f of files) {
     existsSync(p) ? linked.add(p) : broken.push(`${f} -> ${u}`);
   }
 }
-const orphans = files.filter((f) => f.startsWith("docs/") && !f.startsWith("docs/templates/") && !linked.has(normalize(f)));
-const cat = readFileSync("docs/programa/catalogo-modulos.md", "utf8");
+// Redirect stubs (arquivamento SD2): caminho antigo preservado só como ponteiro
+// para docs/archive/; isentos de órfão, link do stub continua verificado acima.
+const isRedirectStub = (f) => readFileSync(f, "utf8").startsWith("<!-- redirect:");
+const orphans = files.filter((f) => f.startsWith("docs/") && !f.startsWith("docs/templates/") && !isRedirectStub(f) && !linked.has(normalize(f)));
+const cat = readFileSync("docs/archive/2026-12/programa/catalogo-modulos.md", "utf8");
 const ids = [...cat.matchAll(/^\| \*\*(M\d+)\*\* \|/gm)].map((m) => m[1]);
 const dups = ids.filter((id, i) => ids.indexOf(id) !== i);
 // Warning only (existing debt): `path/file.ext:LINE` references that point past the end of a file or to a missing file.
