@@ -43,6 +43,17 @@ export const plataformaEs = {
     startedTitle: "Sesión de soporte registrada",
     startedBody: (coproperty: string, operator: string) => `${coproperty}. Operador: ${operator}.`,
   },
+  soporte: {
+    title: "Soporte",
+    description: "Sesiones de soporte auditadas: acceso temporal de solo lectura a una copropiedad, con motivo registrado.",
+    activeTitle: "Mis sesiones activas",
+    activeCaption: "Sesiones de soporte vigentes del operador",
+    activeEmpty: "No tienes sesiones de soporte activas. Inicia una con el formulario.",
+    columns: { coproperty: "Copropiedad", reason: "Motivo", started: "Inicio", expires: "Vence", remaining: "Tiempo restante" },
+    remaining: (minutes: number) => (minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`),
+    readOnlyNote: "La sesión es de solo lectura y vence a las 4 horas; no se puede extender ni cerrar antes. Cumplimiento revisa el registro completo en Cumplimiento.",
+    forbidden: "Tu rol no puede usar sesiones de soporte. Soporte es para operación y soporte de la plataforma; Cumplimiento revisa la auditoría.",
+  },
   loading: "Cargando…",
   clients: {
     title: "Clientes",

@@ -1,12 +1,17 @@
 // Docs hygiene gate: broken relative links, orphan docs, duplicate module IDs in the catalog.
-import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, openSync, closeSync } from "node:fs";
 import { join, dirname, normalize } from "node:path";
 
 const walk = (d) =>
-  readdirSync(d).flatMap((f) => {
-    const p = join(d, f);
-    return statSync(p).isDirectory() ? walk(p) : p.endsWith(".md") ? [p] : [];
+  readdirSync(d, { withFileTypes: true }).flatMap((e) => {
+    const p = join(d, e.name);
+    return e.isDirectory() ? walk(p) : e.name.endsWith(".md") ? [p] : [];
   });
+// Existence probe without a check-then-use window (CodeQL js/file-system-race):
+// open the path and let ENOENT decide, instead of checking before a read.
+const exists = (p) => {
+  try { closeSync(openSync(p, "r")); return true; } catch { return false; }
+};
 const files = [...walk("docs"), "AGENTS.md", "README.md", "CONTRIBUTING.md"];
 const linked = new Set();
 const broken = [];
@@ -16,18 +21,21 @@ for (const f of files) {
     const u = m[1].split("#")[0];
     if (!u || /^\w+:/.test(u)) continue;
     const p = normalize(join(dirname(f), u));
-    existsSync(p) ? linked.add(p) : broken.push(`${f} -> ${u}`);
+    exists(p) ? linked.add(p) : broken.push(`${f} -> ${u}`);
   }
 }
 const orphans = files.filter((f) => f.startsWith("docs/") && !f.startsWith("docs/templates/") && !linked.has(normalize(f)));
-const cat = readFileSync("docs/programa/catalogo-modulos.md", "utf8");
+const cat = readFileSync("docs/archive/2026-12/programa/catalogo-modulos.md", "utf8");
 const ids = [...cat.matchAll(/^\| \*\*(M\d+)\*\* \|/gm)].map((m) => m[1]);
 const dups = ids.filter((id, i) => ids.indexOf(id) !== i);
 // Warning only (existing debt): `path/file.ext:LINE` references that point past the end of a file or to a missing file.
 // Code moves faster than specs; this surfaces evidence links that went stale. Strict mode: DOCS_CHECK_STRICT_REFS=1.
 const lineCache = new Map();
 const lineCount = (p) => {
-  if (!lineCache.has(p)) lineCache.set(p, existsSync(p) && statSync(p).isFile() ? readFileSync(p, "utf8").split("\n").length : null);
+  if (!lineCache.has(p)) {
+    try { lineCache.set(p, readFileSync(p, "utf8").split("\n").length); }
+    catch { lineCache.set(p, null); }
+  }
   return lineCache.get(p);
 };
 const staleRefs = [];
@@ -64,8 +72,10 @@ for (const r of rows) {
     continue;
   }
   const specPath = normalize(join("docs/modulos", link[1].split("#")[0]));
-  if (!existsSync(specPath)) { idxErrs.push(`module index: ${r.id} spec missing: ${specPath}`); continue; }
-  const fm = readFileSync(specPath, "utf8").match(/^---\n([\s\S]*?)\n---/);
+  let specText;
+  try { specText = readFileSync(specPath, "utf8"); }
+  catch { idxErrs.push(`module index: ${r.id} spec missing: ${specPath}`); continue; }
+  const fm = specText.match(/^---\n([\s\S]*?)\n---/);
   if (!fm) { idxErrs.push(`spec frontmatter missing: ${specPath} (${r.id})`); continue; }
   const get = (k) => (fm[1].match(new RegExp(`^${k}: (.+)$`, "m")) || [])[1]?.trim();
   for (const [k, v] of [["modulo", r.id], ["estado", r.estado], ["completude", r.completude], ["dono", r.dono], ["prioridade", r.prioridade]])

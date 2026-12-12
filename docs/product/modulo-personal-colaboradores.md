@@ -1,6 +1,6 @@
 # Personal del conjunto — gestión, app, seguimiento y evaluación
 
-> **Departamento DPT-05 (Talento humano):** matriz completa, KPIs DB-B/DB-F y GPS en [departamento-rh-recursos-humanos.md](departamento-rh-recursos-humanos.md). Debate [debate-chro.md](../programa/debates/debate-chro.md) · [detalle es-CO](../programa/debates/debate-chro-detalle-es-co.md).
+> **Departamento DPT-05 (Talento humano):** matriz completa, KPIs DB-B/DB-F y GPS en [departamento-rh-recursos-humanos.md](departamento-rh-recursos-humanos.md). Debate [debate-chro.md](../archive/2026-12/programa/debates/debate-chro.md) · [detalle es-CO](../archive/2026-12/programa/debates/debate-chro-detalle-es-co.md).
 
 Diseño de producto para que GestiaPH administre **todo el personal operativo** de una **copropiedad** (y, en multi-conjunto, de la **empresa administradora** con asignaciones por conjunto). Complementa [mercado-inicial-colombia.md](mercado-inicial-colombia.md) (usuario “empleados del conjunto”) y se conecta con **portería (M3)**, **mantenimiento (M11)**, **MQTT** y **cartera** del conjunto.
 
@@ -287,7 +287,7 @@ Orden respecto al roadmap general: **P1** después de portería/PQRS base (tarea
 - [Arquitectura](../architecture/overview.md)
 
 - [DPT-05 Recursos Humanos](departamento-rh-recursos-humanos.md)
-- [Debate CHRO](../programa/debates/debate-chro.md)
+- [Debate CHRO](../archive/2026-12/programa/debates/debate-chro.md)
 - [Mercado inicial Colombia](mercado-inicial-colombia.md)
 - [Glosario es-CO](glossario-es-co.md)
 
@@ -329,9 +329,9 @@ Texto legal definitivo: consultar abogado (Ley 1581). Ver debate CHRO rodadas 5�
 
 ## Órdenes de trabajo (M11 — núcleo operativo COO)
 
-Spec transversal con [patrimonio M15](modulo-patrimonio-activos.md), [proveedores M16](modulo-proveedores-contratos.md) y [OPS-WF05](../programa/wireframes-texto-ops-wf.md).
+Spec transversal con [patrimonio M15](modulo-patrimonio-activos.md), [proveedores M16](modulo-proveedores-contratos.md) y [OPS-WF05](../archive/2026-12/programa/wireframes-texto-ops-wf.md).
 
-Spec transversal con [patrimonio M23](modulo-patrimonio-activos.md), [proveedores M24](modulo-proveedores-contratos.md) y [OPS-WF05](../programa/wireframes-texto-ops-wf.md).
+Spec transversal con [patrimonio M23](modulo-patrimonio-activos.md), [proveedores M24](modulo-proveedores-contratos.md) y [OPS-WF05](../archive/2026-12/programa/wireframes-texto-ops-wf.md).
 
 | Campo / concepto | Regla |
 | --- | --- |
@@ -432,7 +432,7 @@ Datos personales, documentos, permisos/vacaciones (workflow operativo), capacita
 | Auditoría | Quién activó política, quién consintió, quién consultó histórico geo |
 | Revocación | Colaborador puede revocar consentimiento; sistema cae a QR sin penalización automática en nómina |
 
-Texto legal definitivo: **consultar abogado** (Ley 1581). Ver [debate-chro.md](../programa/debates/debate-chro.md) rodadas 5–6.
+Texto legal definitivo: **consultar abogado** (Ley 1581). Ver [debate-chro.md](../archive/2026-12/programa/debates/debate-chro.md) rodadas 5–6.
 
 
 ## KPIs (referencia rápida)

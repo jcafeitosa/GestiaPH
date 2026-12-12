@@ -31,7 +31,7 @@ Mapa de **todas las áreas** que una **copropiedad** y su **empresa administrado
 | PQRS | Peticiones radicadas | **M5** | [mercado-inicial-colombia.md](mercado-inicial-colombia.md) |
 | Personal del conjunto | Turnos, tareas, evaluación | **M11** | [modulo-personal-colaboradores.md](modulo-personal-colaboradores.md) |
 | Mantenimiento | Órdenes de trabajo | **M11** | idem |
-| Documentos y actas | Repositorio | **M16** | catálogo [M16](../programa/catalogo-modulos.md) |
+| Documentos y actas | Repositorio | **M16** | catálogo [M16](../archive/2026-12/programa/catalogo-modulos.md) |
 | Contabilidad / NIIF | Libro, DIAN, activos contables | **M13** | [modulo-contabilidad-dian-niif.md](modulo-contabilidad-dian-niif.md) |
 | Gobierno corporativo | Asambleas | **M10** | [modulo-asambleas-copropiedad.md](modulo-asambleas-copropiedad.md) |
 | Comunicación | Avisos, cartelería | **M6**, **M20** | [modulo-medios-indoor.md](modulo-medios-indoor.md) |
@@ -42,16 +42,16 @@ Mapa de **todas las áreas** que una **copropiedad** y su **empresa administrado
 | Doc | Antes | Ahora |
 | --- | --- | --- |
 | Seguridad (módulo dedicado) | Disperso en M3/M12; pánico U27 sin spec | **M21** completo |
-| Jurídico operativo (no solo debate) | Solo [debate-legal](../programa/debates/debate-legal.md) | **M22** + enlace debate |
+| Jurídico operativo (no solo debate) | Solo [debate-legal](../archive/2026-12/programa/debates/debate-legal.md) | **M22** + enlace debate |
 | Patrimonio / activos fijos zonas comunes | Una línea en contabilidad | **M23** |
 | Proveedores | CxP en M13; sin flujo operativo | **M24** |
 | Convivencia / sanciones | Ausente | **M25** |
 | Seguros / pólizas | Ausente | **M26** |
 | [empresa-administradora.md](modulo-empresa-administradora.md) | Lista genérica “proveedores” | Ampliado con M21–M26 |
 | Marketplace / ads (hub) | Ausente | **M27–M30**, [ecossistema-marketplace](modulo-ecossistema-marketplace.md) |
-| [catalogo-modulos.md](../programa/catalogo-modulos.md) | — | **M1–M30** |
+| [catalogo-modulos.md](../archive/2026-12/programa/catalogo-modulos.md) | — | **M1–M30** |
 
-**Sigue pendiente humano:** dictamen [brief asesor legal](../programa/debates/brief-revision-asesor-legal-co.md); Figma J1–J6; acta lab H1 medida.
+**Sigue pendiente humano:** dictamen [brief asesor legal](../archive/2026-12/programa/debates/brief-revision-asesor-legal-co.md); Figma J1–J6; acta lab H1 medida.
 
 ## Capa comercial
 
@@ -68,7 +68,7 @@ Matriz **DPT-01–DPT-16** por perfil administradora / conjunto / otros: [modelo
 
 ## Referencias
 
-- [Matriz completitud documentación](../programa/matriz-completude-documentacao.md)
-- [Catálogo M1–M30](../programa/catalogo-modulos.md)
+- [Matriz completitud documentación](../archive/2026-12/programa/matriz-completude-documentacao.md)
+- [Catálogo M1–M30](../archive/2026-12/programa/catalogo-modulos.md)
 - [Hub marketplace M27–M30](modulo-ecossistema-marketplace.md)
 - [Cobertura C/U](../product/cobertura-100-concorrentes.md)

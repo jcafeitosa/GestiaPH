@@ -88,7 +88,7 @@ Export ZIP: audit_log filtrado, rendiciones M32, actas M10, comprobantes muestra
 
 ## Integraciones
 
-M22 expedientes regulatorios · M32 rendición/licitación · M33 tickets escalados · M10 actas · ADR-001 tenant · [debate-legal](../programa/debates/debate-legal.md).
+M22 expedientes regulatorios · M32 rendición/licitación · M33 tickets escalados · M10 actas · ADR-001 tenant · [debate-legal](../archive/2026-12/programa/debates/debate-legal.md).
 
 ## Departamento DPT-20 (CEO)
 

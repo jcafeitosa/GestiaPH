@@ -22,9 +22,9 @@ Fontes principais:
 - [modulo-gestion-juridica.md](../../product/modulo-gestion-juridica.md) (expedientes, plazos, contratos, paquete probatorio)
 - [modulo-dashboard-asesoria-juridica-cobranza.md](../../product/modulo-dashboard-asesoria-juridica-cobranza.md) (centro jurídico, modos A/B/C, contrato de servicio, estados de cobranza)
 - [plantilla-contrato-servicios-juridico-cobranza-l1-l2.md](../../product/plantilla-contrato-servicios-juridico-cobranza-l1-l2.md) (borrador R35, campos em branco)
-- [catalogo-modulos.md](../../programa/catalogo-modulos.md) (M22, superficie, dependências)
-- [critico-consolidado.md](../../programa/critico-consolidado.md) (gates e rodadas R35, R46–R47, R50, R57)
-- [debate-legal.md](../../programa/debates/debate-legal.md) (postura: expedientes e plazos configurables; sin demanda automática; G-LEGAL-OPS)
+- [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) (M22, superficie, dependências)
+- [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) (gates e rodadas R35, R46–R47, R50, R57)
+- [debate-legal.md](../../archive/2026-12/programa/debates/debate-legal.md) (postura: expedientes e plazos configurables; sin demanda automática; G-LEGAL-OPS)
 
 ## 1. Escopo
 

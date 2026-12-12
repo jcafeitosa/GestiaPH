@@ -161,6 +161,6 @@ Origem do SPA deve estar listada; `credentials: true`; métodos `GET, POST, PUT,
 
 - ADR tenant: [ADR-001](../architecture/adr/ADR-001-multi-tenant-rls.md)
 - Inventário stacks: [inventario-stacks-backend-frontend.md](inventario-stacks-backend-frontend.md)
-- Gate E0: [acta-gate-4-e0-codigo.md](../programa/acta-gate-4-e0-codigo.md)
+- Gate E0: [acta-gate-4-e0-codigo.md](../archive/2026-12/programa/acta-gate-4-e0-codigo.md)
 
 **Nota:** Isto é síntese de documentação oficial consultada em 2026-12-08; não substitui leitura das páginas ao implementar cada item.

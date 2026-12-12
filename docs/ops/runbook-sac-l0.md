@@ -95,5 +95,5 @@ flowchart TD
 ## Referencias
 
 - [modulo-atencion-sac-multinivel.md](../product/modulo-atencion-sac-multinivel.md)
-- [dashboard-plataforma-saas.md](../programa/dashboard-plataforma-saas.md)
-- [critico-revisao-m32-m34.md](../programa/critico-revisao-m32-m34.md) R33
+- [dashboard-plataforma-saas.md](../archive/2026-12/programa/dashboard-plataforma-saas.md)
+- [critico-revisao-m32-m34.md](../archive/2026-12/programa/critico-revisao-m32-m34.md) R33

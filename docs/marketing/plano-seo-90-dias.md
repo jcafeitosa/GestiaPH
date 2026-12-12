@@ -9,7 +9,7 @@ updated: 2026-12-10
 
 **Documento interno.** Textos de título, meta description e corpo das páginas são propostos em espanhol colombiano (es-CO), mas nenhum deles vai a produção pública antes do fechamento do gate G-LEGAL-MKT.
 
-**Base:** [estratégia de marketing v1](estrategia-marketing-2026-12.md), seção 4, item 3, e seção 9, item 5 (decisão do CEO de 2026-12-10: SEO orgânico e analytics self-hosted sem cookies, sem custo). [GTM Colômbia](../programa/gtm-es-co.md), seção SEO 90 días. [Revisão de marketing do CMO](../revisao/2026-12-10-cmo.md), achados P0 e P1 citados abaixo. [Copy interino](../product/copy-marketing-interino-es-co.md) e sua lista PROIBIDO.
+**Base:** [estratégia de marketing v1](estrategia-marketing-2026-12.md), seção 4, item 3, e seção 9, item 5 (decisão do CEO de 2026-12-10: SEO orgânico e analytics self-hosted sem cookies, sem custo). [GTM Colômbia](../archive/2026-12/programa/gtm-es-co.md), seção SEO 90 días. [Revisão de marketing do CMO](../archive/2026-12/revisao/2026-12-10-cmo.md), achados P0 e P1 citados abaixo. [Copy interino](../product/copy-marketing-interino-es-co.md) e sua lista PROIBIDO.
 
 **Regra de dados:** este plano não contém volume de busca, dificuldade de palavra-chave nem dado de mercado. Onde falta dado, está escrito **volume a medir**, com o método de medição na seção 6.
 
@@ -27,7 +27,7 @@ Construir, em 90 dias, a base de conteúdo de SEO orgânico para o público colo
 
 | # | Restrição | Origem | Efeito neste plano |
 | --- | --- | --- | --- |
-| R1 | **Gate G-LEGAL-MKT aberto.** Nada vai a produção pública até fechar | [Revisão CMO](../revisao/2026-12-10-cmo.md), P0-7 | Todo conteúdo fica em staging com `noindex`. Publicação só após decisão expressa de CEO e Julio |
+| R1 | **Gate G-LEGAL-MKT aberto.** Nada vai a produção pública até fechar | [Revisão CMO](../archive/2026-12/revisao/2026-12-10-cmo.md), P0-7 | Todo conteúdo fica em staging com `noindex`. Publicação só após decisão expressa de CEO e Julio |
 | R2 | Analytics self-hosted, sem cookies e sem rastreador de terceiros | Decisão 5 do CEO; P1-15 | Medição via Search Console e analytics sem cookie. Nenhum pixel de ads |
 | R3 | Sem gasto pago. Qualquer gasto exige aprovação de Julio, com proposta e valores | Decisão 5 do CEO | Sem campanha paga para acelerar indexação ou palavra-chave. Sem ferramenta paga de keyword sem aprovação |
 | R4 | Sem claims legais ou fiscais garantidos (Ley 675, DIAN, NIIF, validade de assembleia, cobrança garantida) | Copy interino, lista PROIBIDO P1 a P6 | Os clusters falam de operação, registro e trazabilidade |
@@ -324,8 +324,8 @@ Nenhuma meta numérica entra em documento externo nem em apresentação antes de
 ## Referências internas
 
 - [Estratégia de marketing v1](estrategia-marketing-2026-12.md)
-- [GTM Colômbia](../programa/gtm-es-co.md)
-- [Revisão de marketing do CMO, 2026-12-10](../revisao/2026-12-10-cmo.md)
+- [GTM Colômbia](../archive/2026-12/programa/gtm-es-co.md)
+- [Revisão de marketing do CMO, 2026-12-10](../archive/2026-12/revisao/2026-12-10-cmo.md)
 - [Copy marketing interino es-CO](../product/copy-marketing-interino-es-co.md)
 - [Matriz PQRS (gate G-LEGAL-PQRS)](../product/matriz-pqrs-tipos-plazos.md)
 - [Battlecards es-CO](../product/battlecards-competencia-es-co.md)

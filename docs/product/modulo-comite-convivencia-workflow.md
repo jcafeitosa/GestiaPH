@@ -33,7 +33,7 @@ PQRS convivencia → admin triage → comité agenda → sesión → acta → co
 
 ## Wireframe
 
-Sección **W-M25-C1** en [wireframes-texto-m21-m26-operacion.md](../programa/wireframes-texto-m21-m26-operacion.md) (CEO anexo 2026-12-08).
+Sección **W-M25-C1** en [wireframes-texto-m21-m26-operacion.md](../archive/2026-12/programa/wireframes-texto-m21-m26-operacion.md) (CEO anexo 2026-12-08).
 
 ## Gate
 

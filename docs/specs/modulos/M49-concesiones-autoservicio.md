@@ -16,7 +16,7 @@ Estado de evidência: `spec-only`. Nenhuma tabela, rota, contrato ou tela de con
 Estado de preparação: `bloqueado` (D-1 a D-13 pendentes; G-TENANT, G-PAY e G-FISC abiertos o en progreso).
 Jurisdição: `CO`. O núcleo é neutro: nenhuma constante de país no código proposto. Regras de canon, porcentaje, arredondamento, retención, destino de receita e régimen de bienes comunes entram como dado (`country_pack`, `jurisdiction_rule`) e são `[PENDIENTE-ASESOR]`.
 
-Fontes: [análise de receitas](../../programa/analise-receitas-condominio.md) (linha 35: M49; R1, R2, R3, R6, R8, R9; D-R1 a D-R6); [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) (§4 country_pack, §5 adaptadores, §7 suíte de contrato); [M4](M4-paqueteria.md), [M7](M7-reservas.md), [M8](M8-cartera.md), [M9](M9-pagos-en-linea.md), [M16](M16-documentos-contratos.md), [M20](M20-medios-indoor.md), [M23](M23-patrimonio.md), [M26](M26-seguros.md), [M45](M45-tesoreria-consejo.md), [M13](M13-fiscal-contabilidad.md), [M24](M24-proveedores.md); [catálogo](../../programa/catalogo-modulos.md).
+Fontes: [análise de receitas](../../archive/2026-12/programa/analise-receitas-condominio.md) (linha 35: M49; R1, R2, R3, R6, R8, R9; D-R1 a D-R6); [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) (§4 country_pack, §5 adaptadores, §7 suíte de contrato); [M4](M4-paqueteria.md), [M7](M7-reservas.md), [M8](M8-cartera.md), [M9](M9-pagos-en-linea.md), [M16](M16-documentos-contratos.md), [M20](M20-medios-indoor.md), [M23](M23-patrimonio.md), [M26](M26-seguros.md), [M45](M45-tesoreria-consejo.md), [M13](M13-fiscal-contabilidad.md), [M24](M24-proveedores.md); [catálogo](../../archive/2026-12/programa/catalogo-modulos.md).
 
 Nota sobre o pedido: a faixa "5%–15% do faturamento bruto" é citada pelo pedido como referência de mercado. Não é validada para Colômbia nem para este condomínio. Fica como hipótese `[PENDIENTE-ASESOR]` (Q-1, dono CFO + asesor).
 
@@ -213,7 +213,7 @@ Planejados (nenhum existe). Mapeados a US/RN. Defeito plausível em cada um.
 
 ## 11. Debate e decisões
 
-Debate é simulação, não decisão do CEO. Papéis sem fonte marcados [INFERÊNCIA]. Fontes: [análise de receitas](../../programa/analise-receitas-condominio.md) (R1–R11, D-R1–D-R6), [debate-legal](../../programa/debates/debate-legal.md), [debate-cfo](../../programa/debates/debate-cfo.md), [debate-cco](../../programa/debates/debate-cco.md), [debate-critic](../../programa/debates/debate-critic.md). Sem debate específico de concesiones em `docs/programa/debates/`.
+Debate é simulação, não decisão do CEO. Papéis sem fonte marcados [INFERÊNCIA]. Fontes: [análise de receitas](../../archive/2026-12/programa/analise-receitas-condominio.md) (R1–R11, D-R1–D-R6), [debate-legal](../../archive/2026-12/programa/debates/debate-legal.md), [debate-cfo](../../archive/2026-12/programa/debates/debate-cfo.md), [debate-cco](../../archive/2026-12/programa/debates/debate-cco.md), [debate-critic](../../archive/2026-12/programa/debates/debate-critic.md). Sem debate específico de concesiones em `docs/programa/debates/`.
 
 | Papel | Posição (simulação) | Impacto |
 | --- | --- | --- |
@@ -234,7 +234,7 @@ Debate é simulação, não decisão do CEO. Papéis sem fonte marcados [INFERÊ
 | Crítico | C-1 concesión sin contrato o acta; C-2 venta autodeclarada sin verificación; C-3 porcentaje sin fuente; C-4 smart locker con dos dueños (M4/M49); C-5 receita sin destino. | Impacto alto. |
 
 Decisões:
-- D-1: Aprobar M49 como módulo novo, ID provisório, versus extensión de M7/M8. Fonte: [análise](../../programa/analise-receitas-condominio.md) (D-R1). Estado: `pendente CEO` + CTO. Dono: CEO.
+- D-1: Aprobar M49 como módulo novo, ID provisório, versus extensión de M7/M8. Fonte: [análise](../../archive/2026-12/programa/analise-receitas-condominio.md) (D-R1). Estado: `pendente CEO` + CTO. Dono: CEO.
 - D-2: Destino da receita de bienes comunes (fondo ordinario, reserva, extraordinario). Fonte: R8, D-R2. Estado: `pendente asesor` + CFO. Dono: asesor + CFO. Bloquea RN-8.
 - D-3: Modelo económico y porcentaje por categoría; hipótese 5%–15% del pedido. Fonte: pedido; D-R3 (percentual sobre terceros) e D-R4 (tarifas). Estado: `pendente CEO` + CFO + asesor. Dono: CFO. Bloquea RN-3.
 - D-4: Órgano que aprueba contrato y alteración: consejo por acta, asamblea (M10) o director de administradora. Fonte: Ley 675 `[PENDIENTE-ASESOR]`. Estado: `pendente asesor` + CEO. Dono: asesor. Bloquea RN-9.

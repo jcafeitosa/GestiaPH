@@ -74,4 +74,4 @@ Fixtures: `dev-fixtures.ts` hasta Drizzle E1.3+.
 - [modulo-reservas-zonas-comunes.md](modulo-reservas-zonas-comunes.md)
 - [modulo-personal-colaboradores.md](modulo-personal-colaboradores.md)
 - [modulo-seguridad-conjunto.md](modulo-seguridad-conjunto.md)
-- [wireframes-texto-m21-m26-operacion.md](../programa/wireframes-texto-m21-m26-operacion.md) W-S21-8
+- [wireframes-texto-m21-m26-operacion.md](../archive/2026-12/programa/wireframes-texto-m21-m26-operacion.md) W-S21-8

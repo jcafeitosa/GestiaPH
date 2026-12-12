@@ -1,8 +1,10 @@
 import { ApiError, apiGetParsed, apiPost } from "@/api/client.ts";
 import {
+  activeSupportSessionsResponseSchema,
   clientStatusResponseSchema,
   clientsListResponseSchema,
   platformCopropertiesResponseSchema,
+  startSupportSessionResponseSchema,
   type ClientAccount,
 } from "@gestiaph/contracts/platform-ops";
 import type { z } from "zod";
@@ -12,12 +14,10 @@ export type { ClientAccount };
 
 export type Coproperty = z.infer<typeof platformCopropertiesResponseSchema>["coproperties"][number];
 
-export type SupportSession = {
-  coproperty_id: string;
-  country_code: string;
-  reason: string;
-  operator: { id: string; name: string; email: string };
-};
+export type SupportSession = z.infer<typeof startSupportSessionResponseSchema>["support_session"];
+export type ActiveSupportSession = z.infer<
+  typeof activeSupportSessionsResponseSchema
+>["support_sessions"][number];
 
 /** The platform console lists Colombia only (es-CO). The API requires an explicit country. */
 export const PLATFORM_COUNTRY_CODE = "CO";
@@ -35,15 +35,10 @@ export async function createSupportSession(
   coproperty_id: string,
   reason: string,
 ): Promise<SupportSession> {
-  const raw = await apiPost<{ support_session?: SupportSession }>("/v1/platform/support-sessions", {
-    coproperty_id,
-    reason,
-  });
-  const session = raw.support_session;
-  if (!session || typeof session.coproperty_id !== "string" || typeof session.operator?.name !== "string") {
-    throw new Error("Respuesta inesperada de /v1/platform/support-sessions");
-  }
-  return session;
+  const raw = await apiPost("/v1/platform/support-sessions", { coproperty_id, reason });
+  const parsed = startSupportSessionResponseSchema.safeParse(raw);
+  if (!parsed.success) throw new Error("Respuesta inesperada de /v1/platform/support-sessions");
+  return parsed.data.support_session;
 }
 
 /** Client errors (4xx) will not change on retry; only server and network failures are retried. */
@@ -70,4 +65,13 @@ export async function changeClientStatus(
   const parsed = clientStatusResponseSchema.safeParse(raw);
   if (!parsed.success) throw new Error("Respuesta inesperada al cambiar el estado del cliente");
   return parsed.data.client;
+}
+
+/** GET /v1/platform/support-sessions/active. Own unexpired sessions; operator or support only. */
+export async function fetchActiveSupportSessions(): Promise<ActiveSupportSession[]> {
+  const raw = await apiGetParsed(
+    "/v1/platform/support-sessions/active?limit=50",
+    activeSupportSessionsResponseSchema,
+  );
+  return raw.support_sessions;
 }

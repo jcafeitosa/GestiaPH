@@ -291,6 +291,15 @@ export const startSupportSessionBodySchema = z.object({
   reason: reasonField,
 });
 
+/** GET /v1/platform/support-sessions/active query. Own unexpired sessions only (B1.2). */
+export const activeSupportSessionsQuerySchema = z.object({
+  limit: limitQuery.optional(),
+});
+
+export const activeSupportSessionsResponseSchema = z.object({
+  support_sessions: z.array(supportSessionRowSchema),
+});
+
 export const startSupportSessionResponseSchema = z.object({
   support_session: z.object({
     coproperty_id: uuid,

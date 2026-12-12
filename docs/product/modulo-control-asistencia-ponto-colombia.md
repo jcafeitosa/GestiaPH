@@ -247,8 +247,8 @@ Moats: **D19–D22** en [benchmark](benchmark-asistencia-geovictoria-buk.md).
 
 - [Disclaimers UI laboral](disclaimers-m39-asistencia-laboral-ui.md)
 - [Anexo biometría colaborador](anexo-biometria-colaborador-habeas.md)
-- [Wireframes M39](../programa/wireframes-texto-m39-asistencia.md)
-- [Debate CHRO M39](../programa/debates/debate-chro-m39-asistencia.md)
+- [Wireframes M39](../archive/2026-12/programa/wireframes-texto-m39-asistencia.md)
+- [Debate CHRO M39](../archive/2026-12/programa/debates/debate-chro-m39-asistencia.md)
 - [Glosario es-CO](glossario-es-co.md)
 - [Hardware acceso](modulo-control-acceso-hardware.md)
 - [M36 aprobaciones](modulo-workflows-aprobacion-firma-electronica.md)

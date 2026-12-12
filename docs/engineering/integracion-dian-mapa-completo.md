@@ -24,9 +24,9 @@ Product umbrella: [modulo-fiscal-completo-dian.md](../product/modulo-fiscal-comp
 | **GestiaPH** | Platform | Multi-tenant product data → UBL, vault signing, idempotent dispatch, audit, NIIF |
 | **Accountant (P-CON)** | Human | Chart policies, period close, approve supplier invoices, exógena review |
 
-**Default issuer NIT:** `coproperty_id` legal entity ([acta G-FISC](../programa/acta-milestone-g-fisc-ejecucion-ceo.md)); override per tenant with MSA evidence.
+**Default issuer NIT:** `coproperty_id` legal entity ([acta G-FISC](../archive/2026-12/programa/acta-milestone-g-fisc-ejecucion-ceo.md)); override per tenant with MSA evidence.
 
-**Wompi vs DIAN:** payment receipt ≠ electronic invoice ([debate CFO](../programa/debates/debate-cfo.md) rodada 2).
+**Wompi vs DIAN:** payment receipt ≠ electronic invoice ([debate CFO](../archive/2026-12/programa/debates/debate-cfo.md) rodada 2).
 
 ---
 
@@ -134,7 +134,7 @@ GestiaPH **does not** auto-submit exógena to DIAN without explicit future scope
 
 ## 4. PT contract requirements (RFP R1–R7)
 
-Mapped to [template-rfp-pt-dian.md](../programa/template-rfp-pt-dian.md):
+Mapped to [template-rfp-pt-dian.md](../archive/2026-12/programa/template-rfp-pt-dian.md):
 
 | GestiaPH need | PT must provide |
 | --- | --- |
@@ -169,7 +169,7 @@ Store in tenant config: `pt_base_url`, `pt_client_id`, `webhook_secret` (vault).
 | Unit | Numbering, UBL snapshot fixtures, CUFE vector (official or PT-provided) |
 | Contract | PT sandbox mock (WireMock) from recorded fixtures |
 | Habilitación | DIAN official test set per NIT pilot |
-| E2E pilot | One month: M8 causación → OUT-1 → M9 payment → M35 reconcile → NIIF draft ([debate CFO](../programa/debates/debate-cfo.md) GA threshold) |
+| E2E pilot | One month: M8 causación → OUT-1 → M9 payment → M35 reconcile → NIIF draft ([debate CFO](../archive/2026-12/programa/debates/debate-cfo.md) GA threshold) |
 
 CI: **no** production DIAN calls; sandbox credentials in staging only.
 
@@ -205,4 +205,4 @@ CI: **no** production DIAN calls; sandbox credentials in staging only.
 - [dian-radian-recepcion-fe.md](dian-radian-recepcion-fe.md)
 - [integracion-wompi.md](integracion-wompi.md)
 - [ADR-002 Wompi](../architecture/adr/ADR-002-wompi-payment-flow.md)
-- [debate-cfo.md](../programa/debates/debate-cfo.md)
+- [debate-cfo.md](../archive/2026-12/programa/debates/debate-cfo.md)

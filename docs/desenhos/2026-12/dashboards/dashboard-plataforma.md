@@ -159,7 +159,7 @@ Convenção: rotas sob `/plataforma/*`, substantivo es-CO, detalhe por `:id`. Es
 | 8 | Facturación | Facturas y notas crédito | `/plataforma/facturacion` | API | `GET/POST /finance/invoices`, credit-notes |
 | 9 | Facturación | Planes y precios | `/plataforma/facturacion/planes` | SHELL | preço hoje é placeholder no código (M60) |
 | 10 | Facturación | Ingresos / MRR | `/plataforma/facturacion/ingresos` | API | `GET /finance/mrr` (fonte P19 pendente) |
-| 11 | Soporte | Sesiones de soporte | `/plataforma/soporte` | **REAL**¹ | `PlataformaPage.tsx` em `/plataforma` hoje |
+| 11 | Soporte | Sesiones de soporte | `/plataforma/soporte` | **REAL**¹ | `SoportePage.tsx` (B1.2): minhas sessões ativas `GET /support-sessions/active` + iniciar sessão; somente leitura, TTL fixo 4h, sem encerramento antecipado (append-only — encerrar exige migration na fila) |
 | 12 | Soporte | Casos / cola de soporte | `/plataforma/soporte/casos` | PROP | sem backend; cruza M33 SAC por link |
 | 13 | Operaciones | Incidentes | `/plataforma/operaciones` | API | `POST/PATCH /ops/incidents` (falta lista) |
 | 14 | Operaciones | Trabajos y colas (outbox/jobs) | `/plataforma/operaciones/trabajos` | API | `POST /ops/jobs/:code/retry`, job_run |
@@ -174,8 +174,8 @@ Convenção: rotas sob `/plataforma/*`, substantivo es-CO, detalhe por `:id`. Es
 | 23 | Sistema | Operadores y roles | `/plataforma/sistema/operadores` | SHELL | `platform_role_grant` sem CRUD |
 | 24 | Sistema | Auditoría L0 / registro de cambios | `/plataforma/sistema/auditoria` | SHELL | history/reveal/session append-only dispersos |
 
-¹ Migração de rota: `/plataforma` (hoje Soporte) vira redirect para `/plataforma/inicio`; Soporte ganha rota
-própria. Manter redirect permanente — operador tem bookmark.
+¹ B1.2 (2026-12-12): Soporte ganhou rota própria `/plataforma/soporte` (`SoportePage.tsx`); `/plataforma`
+segue como visão geral com o formulário de sessão até a tela Inicio existir — sem redirect quebrado.
 
 **Contagem honesta:** 2 REAL · 11 API (tela sobre backend pronto) · 7 SHELL · 4 PROP = **24 telas-alvo**.
 O caminho crítico é barato: 11 telas não precisam de migration nenhuma.

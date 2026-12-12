@@ -37,7 +37,7 @@ owner_decision: CEO 2026-12-08
 | **DB-C** | `/contador/trazabilidad` | Exports NIIF, cierres, conciliación M35 |
 | **DB-D** | `/consejo/actividad` | Vistas consejo (sin PII de otros residentes) |
 
-Biblioteca widgets M14 incluye widgets **solo lectura** de semáforo observabilidad (ver [dashboards-personas](../programa/dashboards-personas.md)).
+Biblioteca widgets M14 incluye widgets **solo lectura** de semáforo observabilidad (ver [dashboards-personas](../archive/2026-12/programa/dashboards-personas.md)).
 
 ## Eventos de auditoría de dashboard (producto)
 
@@ -55,7 +55,7 @@ Además del `audit_log` **M34**, M37 registra:
 
 ## Observabilidad técnica (ingenería)
 
-Alineado a [debate CTO](../programa/debates/debate-cto.md) (onda 2–3):
+Alineado a [debate CTO](../archive/2026-12/programa/debates/debate-cto.md) (onda 2–3):
 
 | Señal | Stack previsto (consultar [stack-catalog](../engineering/stack-catalog.md) al codificar) |
 | --- | --- |
@@ -116,5 +116,5 @@ Eventos sensibles (finanzas, PII export) **siempre** duplican en M34; M37 agrega
 ## Referencias
 
 - [M34 compliance](modulo-compliance-auditoria-control.md)
-- [Dashboard plataforma DB-0](../programa/dashboard-plataforma-saas.md)
-- [Modelo clientes y shells](../programa/modelo-clientes-dashboards-integrados.md)
+- [Dashboard plataforma DB-0](../archive/2026-12/programa/dashboard-plataforma-saas.md)
+- [Modelo clientes y shells](../archive/2026-12/programa/modelo-clientes-dashboards-integrados.md)

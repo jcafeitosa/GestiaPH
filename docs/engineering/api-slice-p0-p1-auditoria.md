@@ -7,7 +7,7 @@ date: 2026-12-08
 
 # Rotas E1 (fixtures in-memory)
 
-Módulos atendidos conforme [auditoria-individual-modulos-personas.md](../programa/auditoria-individual-modulos-personas.md).
+Módulos atendidos conforme [auditoria-individual-modulos-personas.md](../archive/2026-12/programa/auditoria-individual-modulos-personas.md).
 
 | Módulo | Método | Ruta | Roles típicos |
 | --- | --- | --- | --- |

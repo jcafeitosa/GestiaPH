@@ -3,7 +3,7 @@
  *
  * Coordinator decision 2026-12-10, provisionally resolved: access and authentication logs are kept
  * 12 months; security audit records are kept 5 years. Final legal basis is pending review
- * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] (PA-31 in docs/programa/paquete-asesor-pendientes.md).
+ * [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] (PA-31 in docs/archive/2026-12/programa/paquete-asesor-pendientes.md).
  */
 
 export const RETENTION_CATEGORIES = ["access_auth_log", "security_audit"] as const;

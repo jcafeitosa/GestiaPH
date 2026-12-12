@@ -8,7 +8,7 @@ Gates:
 - Fuente: `docs/programa/critico-consolidado.md`.
 
 Fuentes:
-- [catálogo de módulos](../programa/catalogo-modulos.md) (M28 directorio, M29 publicidad, M30 parceiros referenciados como marketing; sin código)
+- [catálogo de módulos](../archive/2026-12/programa/catalogo-modulos.md) (M28 directorio, M29 publicidad, M30 parceiros referenciados como marketing; sin código)
 - [copy marketing interino es-CO](../product/copy-marketing-interino-es-co.md): **vencido. No usar** (según instrucción del assignment).
 
 ## Escopo

@@ -109,7 +109,7 @@ Proveedores tipo evaluación (no endorse): Twilio/Vonage-class, partners videopo
 
 | Fase | Entregable |
 | --- | --- |
-| P0 doc | Este spec + [wireframes J17](../programa/wireframes-texto-j17-j18-citofonia-documentos.md#j17--llamada-portería--residente-modo-da) |
+| P0 doc | Este spec + [wireframes J17](../archive/2026-12/programa/wireframes-texto-j17-j18-citofonia-documentos.md#j17--llamada-portería--residente-modo-da) |
 | P1 | Modo D notificación + timeline M3 |
 | P2 | App VoIP + partner piloto |
 | P3 | Videoportero OEM certificado |
@@ -133,5 +133,5 @@ Proveedores tipo evaluación (no endorse): Twilio/Vonage-class, partners videopo
 ## Referencias
 
 - [Glosario es-CO](glossario-es-co.md)
-- [Catálogo M15](../programa/catalogo-modulos.md)
-- [Debate CMO M15](../programa/debates/debate-cmo.md) (segmento B2B)
+- [Catálogo M15](../archive/2026-12/programa/catalogo-modulos.md)
+- [Debate CMO M15](../archive/2026-12/programa/debates/debate-cmo.md) (segmento B2B)

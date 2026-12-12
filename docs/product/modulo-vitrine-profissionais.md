@@ -25,7 +25,7 @@ Sin M24: **no** activar vitrine en producción (canal de denuncia y avisos insuf
 
 ## Pricing (Capa B / C)
 
-Alineado a [gtm-es-co.md](../programa/gtm-es-co.md):
+Alineado a [gtm-es-co.md](../archive/2026-12/programa/gtm-es-co.md):
 
 | Tier | Capa B | Capa C |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ Alineado a [gtm-es-co.md](../programa/gtm-es-co.md):
 ## Referencias
 
 - [modulo-ecossistema-marketplace.md](modulo-ecossistema-marketplace.md)
-- [debate-cco.md](../programa/debates/debate-cco.md) — rodada 2
+- [debate-cco.md](../archive/2026-12/programa/debates/debate-cco.md) — rodada 2
 
 ## Fontes de dados
 

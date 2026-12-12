@@ -14,7 +14,7 @@ prioridade: P1
 - **Estado de preparação:** `bloqueado` (G-FISC `abierto`; G-PAY `abierto`; D-1, D-2, D-5 e D-7 a D-10 pendentes).
 - **Épica:** E4 ext. (catálogo L72). Shells: DB-0 `/platform/finanzas`, DB-A `/director/finanzas`, DB-B `/admin/finanzas`, DB-C `/contador`.
 - **Fontes:** [modulo-finanzas-conciliacion-multicapa.md](../../product/modulo-finanzas-conciliacion-multicapa.md); [integracion-open-banking-conciliacion.md](../../engineering/integracion-open-banking-conciliacion.md); [integracion-bancos-colombia-top3-mcp.md](../../engineering/integracion-bancos-colombia-top3-mcp.md); [ADR-017](../../architecture/adr/ADR-017-external-services-mcp-adapters.md).
-- **Controles de fraude:** M35 é o ponto de conciliação de M53 e de C-8 (`mapa-superficies-fraude.md`): quem registra movimento não concilia o que registra. Pagamentos Wompi x conta bancária: C-4 (M9 x M31). Detalhes em [M53](M53-anti-fraude.md) e no [mapa de fraude](../../programa/mapa-superficies-fraude.md).
+- **Controles de fraude:** M35 é o ponto de conciliação de M53 e de C-8 (`mapa-superficies-fraude.md`): quem registra movimento não concilia o que registra. Pagamentos Wompi x conta bancária: C-4 (M9 x M31). Detalhes em [M53](M53-anti-fraude.md) e no [mapa de fraude](../../archive/2026-12/programa/mapa-superficies-fraude.md).
 
 ## 1. Escopo
 
@@ -48,7 +48,7 @@ Não entra:
 
 | ID | Bloqueio | Efeito | Fonte | Estado |
 | --- | --- | --- | --- | --- |
-| G-FIN-RECON | Libros L0/L1/L2; match Wompi x banco x M13; OFX/CSV (C1) e MCP (C2); piloto bancário | Bloqueia GA de conciliação | [critico-consolidado.md](../../programa/critico-consolidado.md) L45 | `doc cumplido` (documento não é produto; ver M35-2) |
+| G-FIN-RECON | Libros L0/L1/L2; match Wompi x banco x M13; OFX/CSV (C1) e MCP (C2); piloto bancário | Bloqueia GA de conciliação | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) L45 | `doc cumplido` (documento não é produto; ver M35-2) |
 | G-BANK-MCP | Adaptadores MCP BCOL, DAV, BBOG (lectura); vault de credencial; sem pagamento saliente (D-7) | Bloqueia C1b | critico L46 | `doc cumplido` |
 | G-FISC | DIAN e NIIF: habilitação sandbox por `coproperty_id`; certificado | Bloqueia C4 e C5 | critico L31 `en progreso` (conflito: L86 `abierto`, L113 e L134 `en progreso`) | `abierto` (regra D-O3 3) |
 | G-PAY | Match Wompi x banco; PSP CO; tokenização | Bloqueia match de cobrança (C2) | critico L32 `en progreso`; L87 `abierto` | `abierto` (regra D-O3 3) |

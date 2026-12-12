@@ -8,7 +8,7 @@ valid_until: dictamen externo o 2027-06-30 (lo que ocurra primero). Renovado 202
 
 # Copy permitido (staging / beta cerrada / materiales comerciales internos)
 
-**Mandato:** [acta-engagement-asesor-legal-co.md](../programa/acta-engagement-asesor-legal-co.md). Uso en **dominio público** y ads solo tras checklist L2 del asesor.
+**Mandato:** [acta-engagement-asesor-legal-co.md](../archive/2026-12/programa/acta-engagement-asesor-legal-co.md). Uso en **dominio público** y ads solo tras checklist L2 del asesor.
 
 ## Frases aprobadas (CEO 2026-12-08)
 
@@ -57,7 +57,7 @@ Qué sigue pendiente: dictamen del asesor externo (sigue siendo el único cierre
 
 ## Sustitutos (debate legal)
 
-Ver [debate-legal.md](../programa/debates/debate-legal.md) «Copy alternativo aprobado por producto».
+Ver [debate-legal.md](../archive/2026-12/programa/debates/debate-legal.md) «Copy alternativo aprobado por producto».
 
 ## Checklist publicación
 

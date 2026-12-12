@@ -40,7 +40,7 @@ stateDiagram-v2
 | `received_by_staff_id` | Sí | Turno portería |
 | `delivered_to_person` | En entrega | Nombre quien recibe; opcional documento |
 
-**SLA default (COO):** notificación ≤ 15 min desde `Recibido`; meta entrega **48 h** ([DB-A/DB-B](../programa/modelo-clientes-dashboards-integrados.md)).
+**SLA default (COO):** notificación ≤ 15 min desde `Recibido`; meta entrega **48 h** ([DB-A/DB-B](../archive/2026-12/programa/modelo-clientes-dashboards-integrados.md)).
 
 ## Flujo principal (es-CO)
 
@@ -84,4 +84,4 @@ Paridad Portea, Homyco, SIPHO — ver [cobertura-100-concorrentes](cobertura-100
 ## Referencias
 
 - [Administrativo](departamento-administrativo-operaciones.md)
-- [Wireframes J3 portería](../programa/wireframes-texto-j1-j6.md)
+- [Wireframes J3 portería](../archive/2026-12/programa/wireframes-texto-j1-j6.md)

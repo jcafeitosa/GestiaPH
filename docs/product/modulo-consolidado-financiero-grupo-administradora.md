@@ -63,4 +63,4 @@ Fórmulas: suma simple + peso por número unidades (configurable).
 
 - [modulo-empresa-administradora.md](modulo-empresa-administradora.md)
 - [modulo-operacion-multi-sede.md](modulo-operacion-multi-sede.md)
-- [dashboard-plataforma-saas.md](../programa/dashboard-plataforma-saas.md) (L0 vs L1)
+- [dashboard-plataforma-saas.md](../archive/2026-12/programa/dashboard-plataforma-saas.md) (L0 vs L1)

@@ -168,7 +168,7 @@ Legenda: ✅ prioritário roadmap comercial | 🔶 fase posterior | ➖ não wed
 - [Inventario oportunidades](inventario-concorrentes-y-oportunidades.md)
 | SIPHO | Conjunto / mês | ~\$95k COP/mes (≤20 inmuebles, plano referência) |
 | Vecindapp | Conjunto / ano | ~\$1,0–1,8M COP/ano (1–50 u., Lite/Pro) |
-| GestiaPH (hipótese GTM) | Unidad/mes ou copropiedad/mes | Ver [gtm-es-co.md](../programa/gtm-es-co.md) |
+| GestiaPH (hipótese GTM) | Unidad/mes ou copropiedad/mes | Ver [gtm-es-co.md](../archive/2026-12/programa/gtm-es-co.md) |
 
 ## Ameaças e oportunidades
 
@@ -404,7 +404,7 @@ Legenda: ✅ prioritário roadmap comercial | 🔶 fase posterior | ➖ não wed
 
 ## Referências internas
 
-- [debate-cmo.md](../programa/debates/debate-cmo.md) — objeciones y postura comercial
+- [debate-cmo.md](../archive/2026-12/programa/debates/debate-cmo.md) — objeciones y postura comercial
 - [posicionamento-soma-competidores.md](posicionamento-soma-competidores.md) — mensagem agregada
 - [marca-gestiaph.md](marca-gestiaph.md)
 

@@ -51,5 +51,5 @@ Spec: [modulo-convivencia-sanciones.md](modulo-convivencia-sanciones.md).
 
 ## Límites
 
-- [debate-legal](../programa/debates/debate-legal.md): sin prometer cumplimiento automático Ley 675/DIAN.
-- Dictamen abogado CO pendiente ([brief](../programa/debates/brief-revision-asesor-legal-co.md)).
+- [debate-legal](../archive/2026-12/programa/debates/debate-legal.md): sin prometer cumplimiento automático Ley 675/DIAN.
+- Dictamen abogado CO pendiente ([brief](../archive/2026-12/programa/debates/brief-revision-asesor-legal-co.md)).

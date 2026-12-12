@@ -95,7 +95,7 @@ Listings **destacados** vía **M29** llevan badge visible **«Patrocinado»** (e
 | «Solicitar propuesta» | «Contrate aquí la administración idónea» |
 | Bloque patrocinio separado y etiquetado | Patrocinio en primeras posiciones sin etiqueta |
 
-Programa «Partner verificado» = **Capa C** + **G-LEGAL-MKT** + criterios publicados. Listados patrocinados M28 en inventario **DPT-16**; **sin** tracking programático cross-tenant. Revisión asesor legal CO pendiente ([brief-revision-asesor-legal-co.md](../programa/debates/brief-revision-asesor-legal-co.md)).
+Programa «Partner verificado» = **Capa C** + **G-LEGAL-MKT** + criterios publicados. Listados patrocinados M28 en inventario **DPT-16**; **sin** tracking programático cross-tenant. Revisión asesor legal CO pendiente ([brief-revision-asesor-legal-co.md](../archive/2026-12/programa/debates/brief-revision-asesor-legal-co.md)).
 
 ## Límites
 
@@ -135,5 +135,5 @@ Listados patrocinados M28 forman parte de **DPT-16**; **sin** tracking programá
 
 ## Referencias
 
-- [debate-cco.md](../programa/debates/debate-cco.md) — rodada 3
-- [debate-legal.md](../programa/debates/debate-legal.md)
+- [debate-cco.md](../archive/2026-12/programa/debates/debate-cco.md) — rodada 3
+- [debate-legal.md](../archive/2026-12/programa/debates/debate-legal.md)

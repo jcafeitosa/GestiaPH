@@ -16,7 +16,7 @@ prioridade: P1
 **Épica:** E2. **Dueños:** CTO + Integraciones (G-HW-OEM), CTO (broker y ACL).
 **Estado de origen:** M12 consta en `catalogo-modulos.md:49` como "IoT / MQTT", área `hardware, blueprint`, dependencia `API + Campo`, E2.
 
-Fuentes principales: [modulo-control-acceso-hardware.md](../../product/modulo-control-acceso-hardware.md), [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md), [ADR-004](../../architecture/adr/ADR-004-access-oem-adapters.md), [decisoes-pendentes-integracoes.md](../../programa/decisoes-pendentes-integracoes.md), [judge-avaliacao-decisoes.md](../../programa/judge-avaliacao-decisoes.md) (D5).
+Fuentes principales: [modulo-control-acceso-hardware.md](../../product/modulo-control-acceso-hardware.md), [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md), [ADR-004](../../architecture/adr/ADR-004-access-oem-adapters.md), [decisoes-pendentes-integracoes.md](../../archive/2026-12/programa/decisoes-pendentes-integracoes.md), [judge-avaliacao-decisoes.md](../../archive/2026-12/programa/judge-avaliacao-decisoes.md) (D5).
 
 ---
 
@@ -43,15 +43,15 @@ Fuentes principales: [modulo-control-acceso-hardware.md](../../product/modulo-co
 
 | Gate / ADR / decisão | Estado | Efeito no M12 | Fonte | Dono |
 | --- | --- | --- | --- | --- |
-| **G-HW-OEM** | `abierto` (D-O3 §3; `en progreso` em critico:34,115,137 vs `abierto` em :89,336; falta lab) | Bloquea escritura/apertura en GA y certificación de OEM | [critico-consolidado.md:34](../../programa/critico-consolidado.md), [judge:32](../../programa/judge-avaliacao-decisoes.md) | Integraciones + CTO |
-| **G-TENANT** | `abierto` (D-O3 §3; `en progreso` em :25,80,109,127 vs `abierto` em :327; falta RLS integrado y prefijo Redis/MQTT) | Bloquea modelo de datos y ACL por tenant | [critico-consolidado.md:21](../../programa/critico-consolidado.md), `:80`, `:127` | CTO |
-| **G-STAGING** | `decidido` (definição, 2026-12-10; provisionamento é tarefa PLAT-7 a PLAT-10) | Staging sin listener anónimo y con TLS desde primer deploy nombrado | [critico-consolidado.md:26](../../programa/critico-consolidado.md), [judge:152](../../programa/judge-avaliacao-decisoes.md) | CTO + Ops |
-| **G-OPS** | `abierto` (D-O3 §3; `en progreso` em :33,88,114,136 vs `abierto` em :335; runbook borrador) | Modo degradado y apertura manual cuando el broker cae | [critico-consolidado.md:33](../../programa/critico-consolidado.md), [runbook-porteria-mqtt.md](../../ops/runbook-porteria-mqtt.md) | CMO + Ops |
-| **G-DPA-BIO** | `abierto` | Biometría OFF por defecto; sin activación | [critico-consolidado.md:71](../../programa/critico-consolidado.md) | Legal + CPO |
+| **G-HW-OEM** | `abierto` (D-O3 §3; `en progreso` em critico:34,115,137 vs `abierto` em :89,336; falta lab) | Bloquea escritura/apertura en GA y certificación de OEM | [critico-consolidado.md:34](../../archive/2026-12/programa/critico-consolidado.md), [judge:32](../../archive/2026-12/programa/judge-avaliacao-decisoes.md) | Integraciones + CTO |
+| **G-TENANT** | `abierto` (D-O3 §3; `en progreso` em :25,80,109,127 vs `abierto` em :327; falta RLS integrado y prefijo Redis/MQTT) | Bloquea modelo de datos y ACL por tenant | [critico-consolidado.md:21](../../archive/2026-12/programa/critico-consolidado.md), `:80`, `:127` | CTO |
+| **G-STAGING** | `decidido` (definição, 2026-12-10; provisionamento é tarefa PLAT-7 a PLAT-10) | Staging sin listener anónimo y con TLS desde primer deploy nombrado | [critico-consolidado.md:26](../../archive/2026-12/programa/critico-consolidado.md), [judge:152](../../archive/2026-12/programa/judge-avaliacao-decisoes.md) | CTO + Ops |
+| **G-OPS** | `abierto` (D-O3 §3; `en progreso` em :33,88,114,136 vs `abierto` em :335; runbook borrador) | Modo degradado y apertura manual cuando el broker cae | [critico-consolidado.md:33](../../archive/2026-12/programa/critico-consolidado.md), [runbook-porteria-mqtt.md](../../ops/runbook-porteria-mqtt.md) | CMO + Ops |
+| **G-DPA-BIO** | `abierto` | Biometría OFF por defecto; sin activación | [critico-consolidado.md:71](../../archive/2026-12/programa/critico-consolidado.md) | Legal + CPO |
 | **ADR-001** (RLS multi-tenant) | `accepted` | Fuente de la clave de tenant; no cubre MQTT (ver D-7) | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) | CTO |
 | **ADR-004** (adaptadores OEM) | `accepted` (CEO), implementación condicionada a G-HW-OEM | Define MQTT de producción: auth por agente, ACL por `coproperty_id`, sin `allow_anonymous` | [ADR-004:16-17](../../architecture/adr/ADR-004-access-oem-adapters.md) | CTO |
-| **D5 MQTT producción** | Aprobado por Judge; ejecución pendiente CTO | Sin anónimo + ACL deny-by-default antes del primer edge real o piloto M12 (lo que ocurra primero) | [decisoes-pendentes-integracoes.md:14](../../programa/decisoes-pendentes-integracoes.md), [judge:147-158](../../programa/judge-avaliacao-decisoes.md) | CTO |
-| **Acta lab H1** | `aguardando_lab` | Sin medición de latencia ni certificación; H1-T6 (ACL) no ejecutado | [acta-lab-h1-hardware.md:7,17-18,66-71](../../programa/acta-lab-h1-hardware.md) | Integraciones |
+| **D5 MQTT producción** | Aprobado por Judge; ejecución pendiente CTO | Sin anónimo + ACL deny-by-default antes del primer edge real o piloto M12 (lo que ocurra primero) | [decisoes-pendentes-integracoes.md:14](../../archive/2026-12/programa/decisoes-pendentes-integracoes.md), [judge:147-158](../../archive/2026-12/programa/judge-avaliacao-decisoes.md) | CTO |
+| **Acta lab H1** | `aguardando_lab` | Sin medición de latencia ni certificación; H1-T6 (ACL) no ejecutado | [acta-lab-h1-hardware.md:7,17-18,66-71](../../archive/2026-12/programa/acta-lab-h1-hardware.md) | Integraciones |
 | **G-OPS-02** | Citado sin registro | Ver D-10: `departamento-administrativo-operaciones.md:59` cita G-OPS-02 y `critico-consolidado.md` no lo tiene | [departamento-administrativo-operaciones.md:59](../../product/departamento-administrativo-operaciones.md) | Crítico |
 
 ---
@@ -82,18 +82,18 @@ Nota: `platform_operator` opera el broker sin acceder a datos de tenant (propues
 - **US-1** Como admin PH, registro un lector y una puerta por `coproperty_id`, para ver su estado. Fuente: [modulo-control-acceso-hardware.md:47-61](../../product/modulo-control-acceso-hardware.md).
 - **US-2** Como porteria, abro una puerta con motivo obligatorio, para que quede bitácora del hecho. Fuente: [modulo-control-acceso-hardware.md:47-61](../../product/modulo-control-acceso-hardware.md), [:119-128](../../product/modulo-control-acceso-hardware.md).
 - **US-3** Como supervisor de seguridad, recibo puerta forzada y lector fuera de línea como alerta, para actuar en M21. Fuente: [modulo-seguridad-conjunto.md:43-46,58](../../product/modulo-seguridad-conjunto.md).
-- **US-4** Como admin PH, sincronizo credenciales y listas negras, para que el bloqueo llegue al lector en tiempo acotado. Fuente: [modulo-control-acceso-hardware.md:133](../../product/modulo-control-acceso-hardware.md), [acta-lab-h1-hardware.md:24-26](../../programa/acta-lab-h1-hardware.md).
-- **US-5** Como sistema, rechazo eventos de un tenant hacia otro, para cumplir aislamiento. Fuente: [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md), [acta-lab-h1-hardware.md:66-71](../../programa/acta-lab-h1-hardware.md) (H1-T6).
+- **US-4** Como admin PH, sincronizo credenciales y listas negras, para que el bloqueo llegue al lector en tiempo acotado. Fuente: [modulo-control-acceso-hardware.md:133](../../product/modulo-control-acceso-hardware.md), [acta-lab-h1-hardware.md:24-26](../../archive/2026-12/programa/acta-lab-h1-hardware.md).
+- **US-5** Como sistema, rechazo eventos de un tenant hacia otro, para cumplir aislamiento. Fuente: [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md), [acta-lab-h1-hardware.md:66-71](../../archive/2026-12/programa/acta-lab-h1-hardware.md) (H1-T6).
 
 ### Reglas de negocio
 
-- **RN-1** Todo topic MQTT lleva `coproperty_id`: `gestiaph/{coproperty_id}/#`. Un agente solo publica y suscribe en su propio prefijo. Fuente: [ADR-004:16](../../architecture/adr/ADR-004-access-oem-adapters.md), [judge:154](../../programa/judge-avaliacao-decisoes.md).
-- **RN-2** Producción y staging: sin conexión anónima; ACL deny-by-default; certificado o mTLS por edge agent. Fuente: [judge:151-156](../../programa/judge-avaliacao-decisoes.md), [integracion-hardware-acceso.md:65](../../engineering/integracion-hardware-acceso.md) (G-HW-3), `:140`.
+- **RN-1** Todo topic MQTT lleva `coproperty_id`: `gestiaph/{coproperty_id}/#`. Un agente solo publica y suscribe en su propio prefijo. Fuente: [ADR-004:16](../../architecture/adr/ADR-004-access-oem-adapters.md), [judge:154](../../archive/2026-12/programa/judge-avaliacao-decisoes.md).
+- **RN-2** Producción y staging: sin conexión anónima; ACL deny-by-default; certificado o mTLS por edge agent. Fuente: [judge:151-156](../../archive/2026-12/programa/judge-avaliacao-decisoes.md), [integracion-hardware-acceso.md:65](../../engineering/integracion-hardware-acceso.md) (G-HW-3), `:140`.
 - **RN-3** Apertura remota sin motivo → rechazo 400 y ningún comando publicado. Fuente: [modulo-control-acceso-hardware.md:47-61](../../product/modulo-control-acceso-hardware.md) (versión anterior de M12, criterio de aceptación).
 - **RN-4** Eventos se deduplican por `(device_id, vendor_event_id)`. Fuente: [integracion-hardware-acceso.md:13](../../engineering/integracion-hardware-acceso.md).
 - **RN-5** Comandos de apertura y provisión son idempotentes por `Idempotency-Key`. Fuente: propuesta; ver D-11.
 - **RN-6** La bitácora de apertura es inmutable. Fuente: [modulo-control-acceso-hardware.md:119-128](../../product/modulo-control-acceso-hardware.md).
-- **RN-7** Biometría OFF por defecto; activación exige cierre de G-DPA-BIO. Fuente: [modulo-control-acceso-hardware.md:119-128](../../product/modulo-control-acceso-hardware.md), [critico-consolidado.md:71](../../programa/critico-consolidado.md).
+- **RN-7** Biometría OFF por defecto; activación exige cierre de G-DPA-BIO. Fuente: [modulo-control-acceso-hardware.md:119-128](../../product/modulo-control-acceso-hardware.md), [critico-consolidado.md:71](../../archive/2026-12/programa/critico-consolidado.md).
 - **RN-8** Lector sin heartbeat genera `equipment_failure` para M21. Fuente: [modulo-seguridad-conjunto.md:46,58](../../product/modulo-seguridad-conjunto.md). Umbral de tiempo: ver Q-4.
 - **RN-9** Retención de eventos de acceso: `[PENDENTE-ASESOR]`. Valor como dato en `jurisdiction_rule` (CO). Ver Q-1.
 
@@ -190,7 +190,7 @@ Topics MQTT **planeados** (fuente: [integracion-hardware-acceso.md:134-137](../.
 - `access.device.offline` (productor M12 heartbeat; consumidores M21, dashboard).
 - `iot.broker.down` (productor monitor de broker; consumidores M34, runbook P2). Citado en [runbook-porteria-mqtt.md:25-32](../../ops/runbook-porteria-mqtt.md), no listado en topics de integraciones (ver D-12).
 
-**Entrega:** los eventos de dominio salen por outbox transaccional; los topics MQTT son el canal device-facing. Replay del edge agent tras corte: sincronización posterior (modo degradado, [judge:131](../../programa/judge-avaliacao-decisoes.md)).
+**Entrega:** los eventos de dominio salen por outbox transaccional; los topics MQTT son el canal device-facing. Replay del edge agent tras corte: sincronización posterior (modo degradado, [judge:131](../../archive/2026-12/programa/judge-avaliacao-decisoes.md)).
 
 ---
 
@@ -198,11 +198,11 @@ Topics MQTT **planeados** (fuente: [integracion-hardware-acceso.md:134-137](../.
 
 ### 8.1 Específico de Colombia (CO)
 
-- **Ley 1581** (datos personales) y avisos de portería: retención de eventos y datos de visitantes `[PENDENTE-ASESOR]` (Q-1). Fuente de la matriz de riesgo: [judge:25](../../programa/judge-avaliacao-decisoes.md).
+- **Ley 1581** (datos personales) y avisos de portería: retención de eventos y datos de visitantes `[PENDENTE-ASESOR]` (Q-1). Fuente de la matriz de riesgo: [judge:25](../../archive/2026-12/programa/judge-avaliacao-decisoes.md).
 - **Ley 675** (propiedad horizontal): reglas de administración del conjunto que definen quién puede abrir y bajo qué motivo; sin fuente de plazo en M12, `[PENDENTE-ASESOR]` (Q-3).
 - **Zona horaria de presentación:** `America/Bogota` (A-10 en [multi-pais-nucleo-y-adaptadores.md](../../architecture/multi-pais-nucleo-y-adaptadores.md) §2). Almacenamiento en UTC.
 - **Idioma de interfaz:** `es-CO`.
-- **Biometría:** OFF; G-DPA-BIO abierto ([critico-consolidado.md:71](../../programa/critico-consolidado.md)).
+- **Biometría:** OFF; G-DPA-BIO abierto ([critico-consolidado.md:71](../../archive/2026-12/programa/critico-consolidado.md)).
 - **Fiscal y pagos:** no aplica a M12 (sin DIAN, sin Wompi).
 
 Estos valores van como dato en `jurisdiction_rule` (`country_code = 'CO'`), no como constante de código.
@@ -219,13 +219,13 @@ Estos valores van como dato en `jurisdiction_rule` (`country_code = 'CO'`), no c
 
 | Requisito | Valor | Fuente |
 | --- | --- | --- |
-| Apertura: API a apertura física | < 3 s (meta, sin medición) | [acta-lab-h1-hardware.md:24-26](../../programa/acta-lab-h1-hardware.md) |
+| Apertura: API a apertura física | < 3 s (meta, sin medición) | [acta-lab-h1-hardware.md:24-26](../../archive/2026-12/programa/acta-lab-h1-hardware.md) |
 | Evento a UI | < 5 s (meta piloto) | [modulo-control-acceso-hardware.md:133](../../product/modulo-control-acceso-hardware.md) |
-| Revocación de credencial en lector | < 60 s (meta, sin medición) | [acta-lab-h1-hardware.md:24-26](../../programa/acta-lab-h1-hardware.md) |
+| Revocación de credencial en lector | < 60 s (meta, sin medición) | [acta-lab-h1-hardware.md:24-26](../../archive/2026-12/programa/acta-lab-h1-hardware.md) |
 | Credenciales sincronizadas | > 99 % en 15 min (meta piloto) | [modulo-control-acceso-hardware.md:133](../../product/modulo-control-acceso-hardware.md) |
 | Auditoría | Bitácora inmutable; `iot.broker.down` en M34 | [modulo-control-acceso-hardware.md:119-128](../../product/modulo-control-acceso-hardware.md), [runbook-porteria-mqtt.md:25-32](../../ops/runbook-porteria-mqtt.md) |
 | Retención de eventos | `[PENDENTE-ASESOR]` (Q-1) | — |
-| Disponibilidad de broker | Sin SLA firmado; SLA portería E1 en G-OPS | [critico-consolidado.md:168](../../programa/critico-consolidado.md) (R9-H2) |
+| Disponibilidad de broker | Sin SLA firmado; SLA portería E1 en G-OPS | [critico-consolidado.md:168](../../archive/2026-12/programa/critico-consolidado.md) (R9-H2) |
 
 ---
 
@@ -286,7 +286,7 @@ Debate de equipo completo. Cada papel registra una posición o "sin impacto" con
 
 | Papel | Posición |
 | --- | --- |
-| CEO | Aprueba prioridad E2 para M12 como piloto de demo; no autoriza producción sin G-HW-OEM y G-TENANT. Registrado en [judge:147-158](../../programa/judge-avaliacao-decisoes.md). |
+| CEO | Aprueba prioridad E2 para M12 como piloto de demo; no autoriza producción sin G-HW-OEM y G-TENANT. Registrado en [judge:147-158](../../archive/2026-12/programa/judge-avaliacao-decisoes.md). |
 | CTO | Dono de D5 e ADR-004. Exige broker sem anônimo, ACL deny-by-default e mTLS por edge antes de piloto. ADR-001 não cobre MQTT (D-7). |
 | SD | Exige `Idempotency-Key` en apertura remota (D-11), outbox para eventos y respuestas de error definidas. |
 | SA | Adaptadores por capacidad; `SyncJob` y deduplicación `(device_id, vendor_event_id)`; nombre canónico de credencial (D-2). |
@@ -306,15 +306,15 @@ Debate de equipo completo. Cada papel registra una posición o "sin impacto" con
 
 | ID | Decisión | Fuente | Estado |
 | --- | --- | --- | --- |
-| D-1 | Sin anónimo + ACL deny-by-default antes del primer edge real o piloto M12 | [decisoes-pendentes-integracoes.md:14](../../programa/decisoes-pendentes-integracoes.md), [judge:147-158](../../programa/judge-avaliacao-decisoes.md) | Política fijada (Judge). Código divergente (`infra/mqtt/mosquitto.conf:2` `allow_anonymous true`) = defeito-código (D-O4); dono CTO |
+| D-1 | Sin anónimo + ACL deny-by-default antes del primer edge real o piloto M12 | [decisoes-pendentes-integracoes.md:14](../../archive/2026-12/programa/decisoes-pendentes-integracoes.md), [judge:147-158](../../archive/2026-12/programa/judge-avaliacao-decisoes.md) | Política fijada (Judge). Código divergente (`infra/mqtt/mosquitto.conf:2` `allow_anonymous true`) = defeito-código (D-O4); dono CTO |
 | D-2 | Nombre canónico: `access_credential` (integración) vs `Credential` (producto y spec anterior) | [integracion-hardware-acceso.md](../../engineering/integracion-hardware-acceso.md), [modulo-control-acceso-hardware.md](../../product/modulo-control-acceso-hardware.md) | pendente CTO |
 | D-3 | Prioridad de asistencia en M12: P1 (`modulo-control-acceso-hardware.md:58`) vs P2 (`:59-60`) | [modulo-control-acceso-hardware.md:58-60](../../product/modulo-control-acceso-hardware.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): prioridade P1, conforme a linha 58 do documento de hardware: linha mais específica sobre a prioridade do módulo |
-| D-4 | IDs M21–M26: catálogo usa M21–M26 para integraciones (`catalogo-modulos.md:249-256`) y para dominios (`:58,62,63`); docs de hardware usan INT-EDGE/INT-MQTT | [catalogo-modulos.md:58-63,249-256](../../programa/catalogo-modulos.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): integrações técnicas em INT-*; IDs M21–M26 ficam para domínios: convenção já fixada na ata G0-1 |
-| D-5 | Matriz OEM: ZKTeco aparece dos veces como "Certificado" (`integracion-hardware-acceso.md:22-23`) mientras el lab no fue montado (`acta-lab-h1-hardware.md:7`) | [integracion-hardware-acceso.md:20-28](../../engineering/integracion-hardware-acceso.md); [acta-lab-h1-hardware.md:5-9](../../programa/acta-lab-h1-hardware.md) | resolvido: lab `aguardando_lab` (D-O3 §3); corrigir duplicata na matriz (Integraciones) |
+| D-4 | IDs M21–M26: catálogo usa M21–M26 para integraciones (`catalogo-modulos.md:249-256`) y para dominios (`:58,62,63`); docs de hardware usan INT-EDGE/INT-MQTT | [catalogo-modulos.md:58-63,249-256](../../archive/2026-12/programa/catalogo-modulos.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): integrações técnicas em INT-*; IDs M21–M26 ficam para domínios: convenção já fixada na ata G0-1 |
+| D-5 | Matriz OEM: ZKTeco aparece dos veces como "Certificado" (`integracion-hardware-acceso.md:22-23`) mientras el lab no fue montado (`acta-lab-h1-hardware.md:7`) | [integracion-hardware-acceso.md:20-28](../../engineering/integracion-hardware-acceso.md); [acta-lab-h1-hardware.md:5-9](../../archive/2026-12/programa/acta-lab-h1-hardware.md) | resolvido: lab `aguardando_lab` (D-O3 §3); corrigir duplicata na matriz (Integraciones) |
 | D-6 | ADR-004 fechado 2026-12-09, posterior a la fecha del programa 2026-12-08 | [ADR-004](../../architecture/adr/ADR-004-access-oem-adapters.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): data da revisão do ADR-004 corrigida para 2026-12-10: corrige a incoerência de datas |
 | D-7 | Política de broker multi-tenant: integración remite a ADR-001 (solo CTO), pero ADR-001 no trata MQTT | [integracion-hardware-acceso.md:65](../../engineering/integracion-hardware-acceso.md), [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) | pendente CTO |
 | D-8 | Roles `supervisor_seguridad` y operador de hardware no existen en `roles.ts:6-20` | [roles.ts:6-20](../../../apps/api/src/auth/roles.ts), [modulo-seguridad-conjunto.md:33](../../product/modulo-seguridad-conjunto.md) | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): criar os papéis supervisor_seguridad e operador de hardware em roles.ts antes do GA: papéis exigidos pelas regras de acesso |
-| D-9 | Biometría en acceso: OFF por defecto hasta cierre de G-DPA-BIO | [critico-consolidado.md:71](../../programa/critico-consolidado.md) | pendente Legal + CPO |
+| D-9 | Biometría en acceso: OFF por defecto hasta cierre de G-DPA-BIO | [critico-consolidado.md:71](../../archive/2026-12/programa/critico-consolidado.md) | pendente Legal + CPO |
 | D-10 | G-OPS-02 citado en `departamento-administrativo-operaciones.md:59` sin entrada en `critico-consolidado.md` | [departamento-administrativo-operaciones.md:59](../../product/departamento-administrativo-operaciones.md) | pendente Crítico |
 | D-11 | `Idempotency-Key` en apertura remota (no financiera): obligatoria en M12 | Propuesta de esta spec; sin fuente previa | pendente CTO |
 | D-12 | `iot.broker.down` en runbook sin entrada en topics de integraciones | [runbook-porteria-mqtt.md:25-32](../../ops/runbook-porteria-mqtt.md), [integracion-hardware-acceso.md:134-137](../../engineering/integracion-hardware-acceso.md) | pendente CTO |
@@ -329,7 +329,7 @@ Debate de equipo completo. Cada papel registra una posición o "sin impacto" con
 **Objeciones (C-n):**
 
 - **C-1 (Crítico):** `infra/mqtt/mosquitto.conf:2` tiene `allow_anonymous true`. Mitigación parcial solo por bind local (`compose.yaml:41`). Exigir corrección antes de cualquier edge real.
-- **C-2 (Crítico):** G-STAGING `abierto` ([critico-consolidado.md:26](../../programa/critico-consolidado.md)). Sin staging, no hay prueba de T-1/T-2.
+- **C-2 (Crítico):** G-STAGING `abierto` ([critico-consolidado.md:26](../../archive/2026-12/programa/critico-consolidado.md)). Sin staging, no hay prueba de T-1/T-2.
 - **C-3 (Crítico):** D-2 y D-4 dejan implementación ambigua; no iniciar tablas hasta resolver.
 - **C-4 (CSO):** `supervisor_seguridad` ausente en código (D-8); la alerta de M21 no tiene destinatario real.
 

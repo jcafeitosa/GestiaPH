@@ -44,4 +44,4 @@
 
 **Nota:** nomes canônicos únicos por ADR. Não adicionar ficheiros paralelos com sufixos diferentes para o mesmo número (conteúdo de webhooks/MQTT vive dentro de ADR-002 e ADR-004).
 
-Aceite documental CEO: [acta-adr-aceite-documental.md](../../programa/acta-adr-aceite-documental.md).
+Aceite documental CEO: [acta-adr-aceite-documental.md](../../archive/2026-12/programa/acta-adr-aceite-documental.md).

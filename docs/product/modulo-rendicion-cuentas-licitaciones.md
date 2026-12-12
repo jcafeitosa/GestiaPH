@@ -185,7 +185,7 @@ Mismos estados que Parte A (`borrador` … `aprobada`). Periodo típico: **trime
 | Cumplimiento contractural | M22 contrato gestión + checklist |
 | Honorarios y cargos al conjunto | M8 → M13 |
 | Dotación / personal sede | M11, M24 |
-| SLAs operativos | M14 widgets COO [§7bis](../programa/modelo-clientes-dashboards-integrados.md) |
+| SLAs operativos | M14 widgets COO [§7bis](../archive/2026-12/programa/modelo-clientes-dashboards-integrados.md) |
 | Mesa SAC-L1 (resumen) | M33 |
 
 Matriz publicación: [matriz-portal-transparencia-administradora-l2.md](matriz-portal-transparencia-administradora-l2.md). Plantillas **T-C-TRI**, **T-C-ANU**: [plantillas-rendicion-m32.md](plantillas-rendicion-m32.md).

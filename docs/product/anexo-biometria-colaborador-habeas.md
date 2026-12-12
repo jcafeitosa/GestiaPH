@@ -75,4 +75,4 @@ Registro de **marcaci√≥n** (entrada, salida, pausas) mediante dispositivos biom√
 ## Referencias
 
 - [integracion-reloj-biometrico-asistencia.md](../engineering/integracion-reloj-biometrico-asistencia.md)
-- [critico-consolidado.md](../programa/critico-consolidado.md)
+- [critico-consolidado.md](../archive/2026-12/programa/critico-consolidado.md)

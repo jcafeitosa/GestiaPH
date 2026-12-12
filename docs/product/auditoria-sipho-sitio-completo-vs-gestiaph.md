@@ -20,7 +20,7 @@ parent: investigacao-p0-competencia-documental.md
 | [sipho.app](https://www.sipho.app) | — | Portal **Ingresar** (fuera de alcance login demo) |
 | `/precios`, `/modulos`, … | 404 | Rutas no publicadas; contenido vive en la home |
 
-**Fuentes internas GestiaPH:** [catalogo-modulos.md](../programa/catalogo-modulos.md) M1–M40, [cobertura-100-concorrentes.md](cobertura-100-concorrentes.md), fichas M# en `docs/product/`.
+**Fuentes internas GestiaPH:** [catalogo-modulos.md](../archive/2026-12/programa/catalogo-modulos.md) M1–M40, [cobertura-100-concorrentes.md](cobertura-100-concorrentes.md), fichas M# en `docs/product/`.
 
 ---
 
@@ -179,4 +179,4 @@ parent: investigacao-p0-competencia-documental.md
 
 - [Investigação P0 SIPHO](investigacao-p0-competencia-documental.md)
 - [Análise §11 SIPHO](analise-concorrentes-completa.md#11-sipho-building-intelligence)
-- [GTM es-CO](../programa/gtm-es-co.md)
+- [GTM es-CO](../archive/2026-12/programa/gtm-es-co.md)

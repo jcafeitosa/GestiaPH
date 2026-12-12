@@ -86,5 +86,5 @@ RLS: `coproperty_id`.
 
 ## Referencias
 
-- [M10 en catálogo](../programa/catalogo-modulos.md)
+- [M10 en catálogo](../archive/2026-12/programa/catalogo-modulos.md)
 - [Glosario es-CO](glossario-es-co.md)

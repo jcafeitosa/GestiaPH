@@ -376,6 +376,9 @@ programa e revisões são registro de processo — confira a vigência antes de 
 - [QA (recheck final) — M69 agenda head 0eced186 2026-12-12](revisao/2026-12-12-m69-agenda-qa-0eced186.md)
 - [QA (delta merge) — M69 agenda head 00af1418 2026-12-12](revisao/2026-12-12-m69-agenda-qa-00af1418.md)
 - [CISO (commit) — M69 agenda commit 1b770a21 2026-12-12](revisao/2026-12-12-m69-agenda-ciso-1b770a21.md)
+- [Crítico — M24 proveedores 2026-12-11](revisao/2026-12-11-critic-m24-proveedores.md)
+- [CISO — M24 proveedores 2026-12-11](revisao/2026-12-11-ciso-m24-proveedores.md)
+- [QA — M24 proveedores 2026-12-11](revisao/2026-12-11-qa-m24-proveedores.md)
 - [Crítico — F7 M53 2026-12-11](revisao/2026-12-11-f7-m53-critico.md)
 - [QA — F7 M53 2026-12-11](revisao/2026-12-11-f7-m53-qa.md)
 - [Crítico — PR #525 2026-12-11](revisao/2026-12-11-critic-pr525.md)
@@ -394,3 +397,6 @@ programa e revisões são registro de processo — confira a vigência antes de 
 
 - [README](../README.md)
 - [CONTRIBUTING.md](../CONTRIBUTING.md)
+- [Proxy de saída do navegador dos agentes (browser-egress)](ops/browser-egress.md)
+- [Crítico delta — M24 proveedores 2026-12-11](revisao/2026-12-11-critic-delta-m24.md)
+- [QA do delta — M24 proveedores, head f1711c29 (sem QA local com banco)](revisao/2026-12-11-qa-delta-m24-f1711c29.md)

@@ -73,7 +73,7 @@ Capa **en la nube** que orquesta trabajos de IA y automatización **asistida** p
 
 ## Referencias
 
-- [debate CTO](../programa/debates/debate-cto-agent-os-plataforma.md)
+- [debate CTO](../archive/2026-12/programa/debates/debate-cto-agent-os-plataforma.md)
 - [ADR-013](../architecture/adr/ADR-013-agent-os-platform-runtime.md)
 - [M19 IA](modulo-ia-canales-multicanal.md)
 - [M40 Escritorio](modulo-cliente-escritorio.md)

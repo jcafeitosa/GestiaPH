@@ -206,5 +206,5 @@ Reglas de contacto (Ley 2300/2023, texto verificado 2026-12-08):
 
 - [Gestión jurídica M22](modulo-gestion-juridica.md)
 - [Cartera y pagos M8/M9](modulo-pagos-residente.md)
-- [Modelo clientes y shells](../programa/modelo-clientes-dashboards-integrados.md)
-- [Wireframes texto](../programa/wireframes-texto-centro-juridico-cobranza.md)
+- [Modelo clientes y shells](../archive/2026-12/programa/modelo-clientes-dashboards-integrados.md)
+- [Wireframes texto](../archive/2026-12/programa/wireframes-texto-centro-juridico-cobranza.md)
