@@ -1,4 +1,4 @@
-import { Megaphone, Newspaper, Store } from "lucide-react";
+import { CalendarDays, Megaphone, Newspaper, Store } from "lucide-react";
 import { intranetEs } from "@/locales/es-CO/intranet.ts";
 import type { FeatureRoute, Role } from "../types.ts";
 
@@ -16,6 +16,18 @@ export const routes: FeatureRoute[] = [
     load: () => import("./pages/IntranetProveedoresPage.tsx"),
     access: "app",
     nav: { group: "residente", label: intranetEs.nav.proveedores, icon: Store, roles: RESIDENTE, order: 3 },
+  },
+  {
+    path: "/residente/agenda",
+    load: () => import("./pages/IntranetAgendaPage.tsx"),
+    access: "app",
+    nav: { group: "residente", label: intranetEs.nav.agenda, icon: CalendarDays, roles: RESIDENTE, order: 4 },
+  },
+  {
+    path: "/admin/intranet/agenda",
+    load: () => import("./pages/AdminAgendaPage.tsx"),
+    access: "app",
+    nav: { group: "administracion", label: intranetEs.nav.adminAgenda, icon: CalendarDays, roles: ["admin_ph"], order: 6 },
   },
   { path: "/residente/prestadores/:profileId", load: () => import("./pages/IntranetProveedorFichaPage.tsx"), access: "app" },
   {

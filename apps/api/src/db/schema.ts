@@ -2442,3 +2442,208 @@ export const paymentIntents = pgTable(
     ),
   ],
 ).enableRLS();
+
+// M75 Visión 360, núcleo analítico (migration 0103, ADR-035). Sin PII: ver docs/specs/propostas/M75-vision-360-analytics-prediccion.md.
+// analytics_fact_daily é particionada por mês na migração (PARTITION BY RANGE (day)); o schema a descreve como tabela comum.
+// Leitura de carteira: política adicional que usa analytics_portfolio_ids() (SECURITY DEFINER, só com app.portfolio_scope = 'on').
+const analyticsPortfolioRead = (name: string, column: PgColumn) =>
+  pgPolicy(name, {
+    as: "permissive",
+    for: "select",
+    to: "public",
+    using: sql`${column} = any (analytics_portfolio_ids())`,
+  });
+
+export const analyticsMetricDef = pgTable(
+  "analytics_metric_def",
+  {
+    metricKey: text("metric_key").notNull(),
+    version: integer("version").notNull(),
+    domain: text("domain").notNull(),
+    unit: text("unit").notNull(),
+    kind: text("kind").notNull(),
+    agg: text("agg").notNull(),
+    sensitivity: text("sensitivity").notNull().default("normal"),
+    minCell: integer("min_cell").notNull().default(5),
+    audienceMinRole: text("audience_min_role").notNull(),
+    ownerModule: text("owner_module").notNull(),
+    sourceOfTruth: text("source_of_truth").notNull(),
+    dims: text("dims").array().notNull().default(sql`'{}'::text[]`),
+  },
+  (t) => [
+    primaryKey({ name: "analytics_metric_def_pk", columns: [t.metricKey, t.version] }),
+    check("analytics_metric_def_unit_check", sql`${t.unit} in ('count', 'minor', 'bps', 'seconds', 'days', 'gauge_count', 'ratio_x100', 'bytes')`),
+    check("analytics_metric_def_kind_check", sql`${t.kind} in ('flow', 'gauge', 'rate')`),
+    check("analytics_metric_def_agg_check", sql`${t.agg} in ('sum', 'last', 'ratio', 'hist', 'sketch')`),
+    check("analytics_metric_def_sensitivity_check", sql`${t.sensitivity} in ('normal', 'sensitive')`),
+    check("analytics_metric_def_source_check", sql`${t.sourceOfTruth} in ('event', 'snapshot')`),
+    check("analytics_metric_def_min_cell_check", sql`${t.minCell} >= 5`),
+  ],
+);
+
+export const analyticsFactDaily = pgTable(
+  "analytics_fact_daily",
+  {
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    metricKey: text("metric_key").notNull(),
+    day: date("day").notNull(),
+    dimKey: text("dim_key").notNull().default(""),
+    value: bigint("value", { mode: "bigint" }).notNull().default(sql`0`),
+    denominator: bigint("denominator", { mode: "bigint" }),
+    n: bigint("n", { mode: "bigint" }).notNull().default(sql`0`),
+    source: text("source").notNull(),
+    defVersion: integer("def_version").notNull(),
+    computedAt: timestamp("computed_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "analytics_fact_daily_pk", columns: [t.copropertyId, t.metricKey, t.day, t.dimKey] }),
+    check("analytics_fact_daily_dim_check", sql`${t.dimKey} ~ '^[a-z0-9_:.=,\\-]{0,64}$'`),
+    check("analytics_fact_daily_source_check", sql`${t.source} in ('event', 'snapshot', 'reconcile')`),
+    check("analytics_fact_daily_n_check", sql`${t.n} >= 0`),
+    copropertyIsolation("analytics_fact_daily_tenant", t.copropertyId),
+    analyticsPortfolioRead("analytics_fact_daily_portfolio_read", t.copropertyId),
+  ],
+).enableRLS();
+
+export const analyticsMetricLatest = pgTable(
+  "analytics_metric_latest",
+  {
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    metricKey: text("metric_key").notNull(),
+    dimKey: text("dim_key").notNull().default(""),
+    day: date("day").notNull(),
+    value: bigint("value", { mode: "bigint" }).notNull(),
+    denominator: bigint("denominator", { mode: "bigint" }),
+    n: bigint("n", { mode: "bigint" }).notNull(),
+    defVersion: integer("def_version").notNull(),
+    computedAt: timestamp("computed_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "analytics_metric_latest_pk", columns: [t.copropertyId, t.metricKey, t.dimKey] }),
+    check("analytics_metric_latest_dim_check", sql`${t.dimKey} ~ '^[a-z0-9_:.=,\\-]{0,64}$'`),
+    copropertyIsolation("analytics_metric_latest_tenant", t.copropertyId),
+    analyticsPortfolioRead("analytics_metric_latest_portfolio_read", t.copropertyId),
+  ],
+).enableRLS();
+
+export const analyticsAppliedEvent = pgTable(
+  "analytics_applied_event",
+  {
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    projector: text("projector").notNull(),
+    eventId: uuid("event_id").notNull(),
+    appliedAt: timestamp("applied_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "analytics_applied_event_pk", columns: [t.copropertyId, t.projector, t.eventId] }),
+    copropertyIsolation("analytics_applied_event_tenant", t.copropertyId),
+  ],
+).enableRLS();
+
+export const analyticsCoverage = pgTable(
+  "analytics_coverage",
+  {
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    metricKey: text("metric_key").notNull(),
+    day: date("day").notNull(),
+    state: text("state").notNull(),
+    reason: text("reason"),
+  },
+  (t) => [
+    primaryKey({ name: "analytics_coverage_pk", columns: [t.copropertyId, t.metricKey, t.day] }),
+    check("analytics_coverage_state_check", sql`${t.state} in ('ok', 'partial', 'sin_datos')`),
+    check(
+      "analytics_coverage_reason_check",
+      sql`${t.reason} is null or ${t.reason} in ('no_emitter', 'collector_failed', 'window_open', 'late_event')`,
+    ),
+    copropertyIsolation("analytics_coverage_tenant", t.copropertyId),
+    analyticsPortfolioRead("analytics_coverage_portfolio_read", t.copropertyId),
+  ],
+).enableRLS();
+
+export const analyticsProjectorDlq = pgTable(
+  "analytics_projector_dlq",
+  {
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    projector: text("projector").notNull(),
+    eventId: uuid("event_id").notNull(),
+    attempts: integer("attempts").notNull().default(1),
+    error: text("error").notNull(),
+    failedAt: timestamp("failed_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "analytics_projector_dlq_pk", columns: [t.copropertyId, t.projector, t.eventId] }),
+    check("analytics_projector_dlq_error_check", sql`length(${t.error}) <= 500`),
+    copropertyIsolation("analytics_projector_dlq_tenant", t.copropertyId),
+  ],
+).enableRLS();
+
+// M69 intranet, slice 2: eventos y agenda de la copropiedad. Migration 0102 (queue turn after 0101_m52_staff_core).
+// Only admin_ph writes events (checked in the API). RSVP is one row per user and event; the API uses the session user only.
+export const intranetEvent = pgTable(
+  "intranet_event",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    title: text("title").notNull(),
+    description: text("description").notNull().default(""),
+    location: text("location"),
+    audience: text("audience").notNull().default("all"),
+    status: text("status").notNull().default("scheduled"),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    createdByUserId: text("created_by_user_id").notNull(),
+    // RFC 5545 SEQUENCE: bumped on every edit/cancellation so calendar clients accept the re-import.
+    sequence: integer("sequence").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("intranet_event_id_coproperty_unique").on(t.id, t.copropertyId),
+    index("intranet_event_agenda_idx").on(t.copropertyId, t.status, t.startsAt, t.id),
+    check("intranet_event_title_check", sql`char_length(btrim(${t.title})) between 1 and 200`),
+    check("intranet_event_description_check", sql`char_length(${t.description}) <= 5000`),
+    check("intranet_event_location_check", sql`${t.location} is null or char_length(btrim(${t.location})) between 1 and 200`),
+    check("intranet_event_audience_check", sql`${t.audience} in ('all', 'owners')`),
+    check("intranet_event_status_check", sql`${t.status} in ('scheduled', 'cancelled')`),
+    check("intranet_event_time_check", sql`${t.endsAt} > ${t.startsAt}`),
+    copropertyIsolation("intranet_event_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const intranetEventRsvp = pgTable(
+  "intranet_event_rsvp",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    eventId: uuid("event_id").notNull(),
+    userId: text("user_id").notNull(),
+    response: text("response").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("intranet_event_rsvp_unique").on(t.eventId, t.userId),
+    // Composite FK: an RSVP can only point at an event of its own coproperty, even if RLS were bypassed.
+    foreignKey({
+      name: "intranet_event_rsvp_event_coproperty_fk",
+      columns: [t.eventId, t.copropertyId],
+      foreignColumns: [intranetEvent.id, intranetEvent.copropertyId],
+    }).onDelete("restrict"),
+    check("intranet_event_rsvp_response_check", sql`${t.response} in ('going', 'not_going')`),
+    copropertyIsolation("intranet_event_rsvp_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
