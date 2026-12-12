@@ -76,7 +76,7 @@ Quem cria módulo novo registra a fronteira aqui e o estado lá, no mesmo PR.
 
 | Camada | Contagem | Onde |
 | --- | --- | --- |
-| Specs de módulo | 59 (M1–M65, sem M41 e sem M54–M58) | `docs/specs/modulos/M*.md` |
+| Specs de módulo | 62 (M1–M65 + M72–M74, sem M41 e sem M54–M58) | `docs/specs/modulos/M*.md` |
 | Propostas | 13 (M54–M58, M66–M71, M75×2) | `docs/specs/propostas/` |
 | Docs de produto `modulo-*` | 59 | `docs/product/` — fusão nas specs em lotes (SD3..5), não é fonte de estado |
 | Módulos API | 28 pastas | `apps/api/src/modules/` |
@@ -84,8 +84,7 @@ Quem cria módulo novo registra a fronteira aqui e o estado lá, no mesmo PR.
 | Features web | 15 | `apps/web/src/features/` |
 
 Lacunas de numeração: **M41 não existe** (número aposentado, não reutilizar);
-M54–M58 e M66–M75 vivem como proposta até debate/`pronto`; M72–M74 ganham spec na publicação da auditoria (M74 notificações é o
-gargalo — spec nova é da publicação, não deste registro). Auditoria fala M1–M75 sem M41:
+M54–M58 e M66–M75 vivem como proposta até debate/`pronto`; M72–M74 ganharam spec na publicação da auditoria 2026-12 (M74 é o gargalo). Auditoria fala M1–M75 sem M41:
 74 módulos.
 
 ### Specs vigentes
@@ -151,6 +150,9 @@ gargalo — spec nova é da publicação, não deste registro). Auditoria fala M
 | M63 | [M63-operaciones-plataforma-l0.md](M63-operaciones-plataforma-l0.md) |
 | M64 | [M64-barramento-agentes.md](M64-barramento-agentes.md) |
 | M65 | [M65-comunicacion-tiempo-real-livekit.md](M65-comunicacion-tiempo-real-livekit.md) |
+| M72 | [M72-trabajadores-por-unidad.md](M72-trabajadores-por-unidad.md) |
+| M73 | [M73-eventos-dominio.md](M73-eventos-dominio.md) |
+| M74 | [M74-notificaciones.md](M74-notificaciones.md) |
 
 ### Fronteiras de código (inventário, não mapa 1:1)
 

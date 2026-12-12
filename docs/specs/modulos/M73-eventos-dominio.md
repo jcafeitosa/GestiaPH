@@ -1,0 +1,123 @@
+---
+modulo: M73
+estado: parcial
+completude: 55
+dono: ARQ
+prioridade: P0
+---
+
+# M73 Eventos de domínio: especificação técnica (reverse-spec)
+
+> **Estado auditado (2026-12-12):** `parcial` · 55% · P0 · dono ARQ —
+> [índice único de módulos](../../modulos/README.md). Spec nova da publicação da
+> auditoria, escrita **a partir do código real** (reverse-spec): o código existe e
+> é forte; faltavam spec, catálogo de eventos e o ADR-034 citado e inexistente.
+> Status de preparação: `documentado` (debate de 15 papéis pendente; não é `pronto`).
+> Jurisdição: `CO`; envelope carrega `country_code` quando o fato tem regra fiscal/legal.
+
+## 1. Escopo
+
+Entra: event store append-only transacional, envelope versionado, relay outbox
+at-least-once, idempotência de consumidor, guarda de PII, catálogo de eventos por
+módulo produtor e o contrato que M74 (notificações) e M75 (analytics) consomem.
+Não entra: broker externo como fonte da verdade (Postgres é a fonte; transporte é
+detalhe — ADR-020), eventos de UI/telemetria de uso (M37), MQTT de dispositivos
+(M12/INT-MQTT, que pode publicar fatos aqui via ingestão).
+
+## 2. Bloqueios
+
+| Item | Estado | Efeito |
+|---|---|---|
+| ADR-034 (eventos) | citado, inexistente | Esta spec ocupa o lugar até o ADR ser escrito/aceito |
+| ADR-020 | proposed | Topologia NATS/JetStream não decidida; relay atual é Postgres |
+| DLQ do relay | não evidenciada | Falha permanente de consumidor sem destino visível |
+
+## 3. Atores e permissões
+
+Produtores: módulos de domínio (mesma transação da mudança de estado).
+Consumidores: M74, M75 projectors, M6, integrações. Operação L0: observar relay,
+reprocessar DLQ (quando existir) com auditoria. Nenhum ator externo publica direto.
+
+## 4. Histórias e regras de negócio
+
+- US-1: Como módulo produtor, quero gravar o fato na mesma transação do estado,
+  para nunca anunciar o que não commitou nem perder o que commitou.
+- US-2: Como consumidor (M74/M75), quero entrega at-least-once com idempotência,
+  para não duplicar notificação nem métrica.
+- RN-1: nome do evento em 4 segmentos + versão (`<contexto>.<agregado>.<fato>.v<n>`),
+  validado por regex; evolução só aditiva, quebra = `v<n+1>`.
+- RN-2: envelope com `event_id`, tenant (`coproperty_id` ou âmbito L1/plataforma),
+  `occurred_at`, ator, `correlation_id`/`causation_id`, payload mínimo validado.
+- RN-3: payload **sem PII** desnecessária (pii-guard rejeita); quem precisa do dado
+  lê a fonte sob RLS, não o evento.
+- RN-4: consumidor grava `processed_event(consumer, event_id)` na mesma transação
+  do efeito; ack só após commit.
+- RN-5: dois outboxes coexistem (tenant × plataforma M61) — contrato único de
+  envelope é obrigatório; unificar transporte é decisão ADR-020, não deste recorte.
+- RN-6: catálogo de eventos publicado por módulo (quem emite o quê, payload,
+  consumidores) é parte do DoD de módulo novo; evento sem catálogo não entra.
+
+## 5. Modelo de dados (existente)
+
+`event_store` append-only (migration 0004) com stream version otimista;
+funções de relay (0091); `processed_event` para idempotência; outbox da plataforma
+separado (M61). Policies novas nascem `TO gestiaph_app` (regra C); tabelas antigas
+entram na varredura #634.
+
+## 6. API
+
+Sem API pública: biblioteca interna (`apps/api/src/events/`) — append na transação,
+relay, registro de consumidor. Superfície de operação (saúde do relay/DLQ) é
+backlog, atrás de papel L0.
+
+## 7. Eventos
+
+Este módulo **é** o barramento de fatos; não publica fatos de negócio próprios.
+Exemplo real: `communications.notice.published.v1` (M6), `call.token.issued.v1` (M65).
+
+## 8. Requisitos não funcionais
+
+At-least-once; ordenação por stream, não global; retry com backoff e teto;
+observabilidade do relay (lag, falhas) sem payload em log; retenção do event store
+`[PENDENTE-ASESOR]` quando houver PII residual.
+
+## 9. Estado real no repo (auditoria 2026-12-12)
+
+Real e bem desenhado: `apps/api/src/events/` (event-store, outbox-relay,
+pii-guard, platform-outbox + testes), migrations 0004/0091, padrão de nome
+validado, `processed_event`. Lacunas: sem spec (esta), sem ADR-034, catálogo de
+eventos por módulo não publicado, DLQ/retry policy não evidenciados, adesão dos
+módulos ao DoD de eventos desconhecida (projectors M75 dependem disso).
+
+## 10. Testes
+
+Existentes: event-store/outbox/relay/pii-guard (7 arquivos na auditoria).
+Faltam: DLQ e reprocessamento; contrato de envelope por produtor no CI;
+cross-tenant de consumidor (evento de um tenant nunca projeta em outro).
+
+## 11. Debate e decisões
+
+Debate de 15 papéis pendente. ADR-020 (proposed) desenha outbox+JetStream; o
+código atual é Postgres-only e esta spec descreve o real, não o proposto.
+Decisão pendente: escrever ADR-034 ou aposentar a citação.
+
+## 12. Perguntas abertas
+
+- DLQ: tabela + UI L0 ou só alerta? Dono DB/ARQ.
+- Transporte JetStream entra quando? Dono ARQ (ADR-020).
+
+## 13. Riscos e dependências
+
+M74 e M75 nascem sobre este contrato — mudar envelope depois custa caro;
+dois outboxes sem contrato único geram divergência silenciosa.
+
+## 14. Fora de escopo
+
+Event sourcing completo de agregados (o store é outbox/fatos, não a fonte de
+estado dos módulos); streaming externo para clientes.
+
+## 15. Backlog
+
+M73-1 catálogo de eventos por módulo publicado + checagem no docs-check;
+M73-2 DLQ + reprocessamento auditado; M73-3 ADR-034 (aceitar ou aposentar citação);
+M73-4 adesão DoD por módulo (projectors M75).
