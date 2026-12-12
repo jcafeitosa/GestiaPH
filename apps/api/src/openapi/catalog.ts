@@ -44,6 +44,12 @@ import {
   intranetPostEnvelopeSchema,
   intranetPostPageSchema,
   intranetPostPatchBodySchema,
+  intranetEventCreateBodySchema,
+  intranetEventEnvelopeSchema,
+  intranetEventPageSchema,
+  intranetEventPatchBodySchema,
+  intranetRsvpBodySchema,
+  intranetRsvpEnvelopeSchema,
 } from "@gestiaph/contracts/intranet";
 import { workTasksListSchema } from "@gestiaph/contracts/workforce";
 import {
@@ -126,7 +132,12 @@ import {
   parcelsPendingListSchema,
 } from "@gestiaph/contracts/operations";
 import { reservationCreateBodySchema, reservationCreateResponseSchema } from "@gestiaph/contracts/reservations";
-import { workTaskPatchBodySchema, workTaskResponseSchema } from "@gestiaph/contracts/workforce";
+import {
+  workTaskFromPqrsBodySchema,
+  workTaskFromPqrsResponseSchema,
+  workTaskPatchBodySchema,
+  workTaskResponseSchema,
+} from "@gestiaph/contracts/workforce";
 import { securityAlertBodySchema, securityAlertCreatedSchema, securityIncidentCreateBodySchema, securityIncidentCreateResponseSchema } from "@gestiaph/contracts/security";
 import { approvalVoteResponseSchema } from "@gestiaph/contracts/governance";
 import { monthCloseNotImplementedSchema } from "@gestiaph/contracts/finance";
@@ -581,6 +592,15 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH, Role.RESIDENTE, Role.COPROPIETARIO],
     body: pqrsCreateBodySchema,
     response: pqrsDetailSchema,
+    successStatus: 201,
+  },
+  "POST /v1/pqrs/:id/work-task": {
+    access: "tenant",
+    tag: "pqrs",
+    summary: "Create a work task from a PQRS request",
+    roles: [Role.ADMIN_PH, Role.DIRECTOR],
+    body: workTaskFromPqrsBodySchema,
+    response: workTaskFromPqrsResponseSchema,
     successStatus: 201,
   },
   "GET /v1/pqrs/:id": {
@@ -1154,6 +1174,45 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH],
     response: intranetPostEnvelopeSchema,
     body: intranetPostPatchBodySchema,
+  },
+
+  "GET /v1/intranet/events": {
+    access: "tenant",
+    tag: "intranet",
+    summary: "List upcoming agenda events with the caller's RSVP",
+    roles: INTRANET_READ_ROLES,
+    response: intranetEventPageSchema,
+  },
+  "POST /v1/intranet/events": {
+    access: "tenant",
+    tag: "intranet",
+    summary: "Create an agenda event",
+    roles: [Role.ADMIN_PH],
+    response: intranetEventEnvelopeSchema,
+    body: intranetEventCreateBodySchema,
+  },
+  "PATCH /v1/intranet/events/:id": {
+    access: "tenant",
+    tag: "intranet",
+    summary: "Edit or cancel an agenda event before it starts",
+    roles: [Role.ADMIN_PH],
+    response: intranetEventEnvelopeSchema,
+    body: intranetEventPatchBodySchema,
+  },
+  "PUT /v1/intranet/events/:id/rsvp": {
+    access: "tenant",
+    tag: "intranet",
+    summary: "Record the caller's RSVP to an agenda event",
+    roles: [Role.RESIDENTE, Role.COPROPIETARIO, Role.ADMIN_PH, ...COUNCIL_SHELL_ROLES],
+    response: intranetRsvpEnvelopeSchema,
+    body: intranetRsvpBodySchema,
+  },
+  "GET /v1/intranet/events/:id/ics": {
+    access: "tenant",
+    tag: "intranet",
+    summary: "Download one agenda event as an iCalendar file",
+    roles: INTRANET_READ_ROLES,
+    response: intranetEventEnvelopeSchema,
   },
 
   // Platform: coproperties and finance

@@ -11,6 +11,7 @@
     "db:migrate": "bun src/db/migrate.ts",
     "db:check-snapshots": "MIGRATE_DATABASE_URL=postgres://check:check@localhost:5432/check drizzle-kit check",
     "vendor:bid-integrity": "bun src/modules/procurement/vendor-bid-integrity.ts",
+    "workforce:catalog-backfill": "bun src/modules/workforce/catalog-backfill.ts",
     "db:check-queue": "bun scripts/check-migration-queue.ts",
     "lint": "biome lint ./src",
     "typecheck": "tsc --noEmit",

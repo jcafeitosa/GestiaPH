@@ -106,8 +106,8 @@ export function breadcrumbFor(pathname: string): Crumb[] {
   if (!route) return [];
   const group = navGroups.find((candidate) => candidate.id === route.nav.group);
   const crumbs: Crumb[] = [];
-  // A single-item group would read "X › X", so its title is left out of the breadcrumb.
-  if (group && group.items.length >= 2) crumbs.push({ label: group.label });
+  // A single-item group, or one whose title repeats the page label, would read "X › X", so its title is left out.
+  if (group && group.items.length >= 2 && group.label !== route.nav.label) crumbs.push({ label: group.label });
   crumbs.push({ label: route.nav.label, to: route.path });
   return crumbs;
 }

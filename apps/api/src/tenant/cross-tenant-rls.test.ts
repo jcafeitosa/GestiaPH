@@ -35,6 +35,8 @@ import {
 	staffTeams,
 	units,
 	user,
+	workTask,
+	workTaskEvent,
 } from "../db/schema.ts";
 import {
 	A,
@@ -366,11 +368,29 @@ const PROBES: Probe[] = [
 	},
 ];
 
+// M75 analytics (migration 0103). The fact table is partitioned by month: each partition is a tenant table of its own,
+// so each one gets a seeded row per tenant (ANALYTICS_FACT_DAYS). The parent is not a plain table and is not listed.
+const ANALYTICS_FACT_DAYS = [
+  "2026-12-01", "2027-01-01", "2027-02-01", "2027-03-01", "2027-04-01", "2027-05-01", "2027-06-01",
+  "2027-07-01", "2027-08-01", "2027-09-01", "2027-10-01", "2027-11-01", "2027-12-01",
+  "2020-01-15", // outside every range: lands in the default partition
+];
+const ANALYTICS_SEEDED_TABLES: string[] = [
+  "analytics_fact_daily_default",
+  ...["2026_12", "2027_01", "2027_02", "2027_03", "2027_04", "2027_05", "2027_06", "2027_07", "2027_08", "2027_09", "2027_10", "2027_11", "2027_12"].map(
+    (m) => `analytics_fact_daily_${m}`,
+  ),
+  "analytics_metric_latest",
+  "analytics_applied_event",
+  "analytics_coverage",
+  "analytics_projector_dlq",
+];
 /**
  * Tenant tables that this suite seeds for both A and B (beforeAll, or as a parent of a PROBES row). Any other tenant
  * table must be probed (PROBED_TABLES) or be in GENERIC_COVERAGE_ALLOW.
  */
-const SEEDED_TABLES = [
+const SEEDED_TABLES: string[] = [
+  ...ANALYTICS_SEEDED_TABLES,
 	"unit",
 	"membership_invitation",
 	"event_store",
@@ -388,6 +408,7 @@ const SEEDED_TABLES = [
 	"staff_change_log",
 	"staff_role_catalog",
 	"staff_teams",
+	"work_task_event",
 ];
 
 /**
@@ -514,25 +535,55 @@ describe.skipIf(!DB_TESTS)(
 				else inviteB = id;
 			}
 
-			// event_store: one stream per coproperty. Append-only, so these rows stay in the test database.
-			streamA = `cross-a-${randomUUID()}`;
-			streamB = `cross-b-${randomUUID()}`;
-			for (const [co, stream] of [
-				[A, streamA],
-				[B, streamB],
-			] as const) {
-				await ownerTx(co, (tx) =>
-					tx.insert(eventStore).values({
-						copropertyId: co,
-						countryCode: "CO",
-						streamId: stream,
-						streamVersion: 1,
-						type: "test.cross.tenant.v1",
-						payload: { probe: true },
-					}),
-				);
-			}
-		});
+    // M11 work task history (0105): one task and its created event per coproperty. The event table is append-only, so
+    // the rows stay in the test database, as event_store does. The composite FK needs the task row first.
+    for (const co of [A, B]) {
+      const taskId = `cross-wt-${randomUUID().slice(0, 8)}`;
+      await ownerTx(co, async (tx) => {
+        await tx.insert(workTask).values({
+          id: taskId,
+          copropertyId: co,
+          title: "cross-tenant probe",
+          status: "todo",
+          priority: "routine",
+          sourceType: "manual",
+          sourceId: null,
+          dueAt: null,
+          assigneeUserId: null,
+          pqrsId: null,
+        });
+        await tx.insert(workTaskEvent).values({
+          copropertyId: co,
+          workTaskId: taskId,
+          eventType: "created",
+          fromStatus: null,
+          toStatus: "todo",
+          fromAssigneeUserId: null,
+          toAssigneeUserId: null,
+          actorUserId: DEV_USER_ALPHA,
+        });
+      });
+    }
+
+    // event_store: one stream per coproperty. Append-only, so these rows stay in the test database.
+    streamA = `cross-a-${randomUUID()}`;
+    streamB = `cross-b-${randomUUID()}`;
+    for (const [co, stream] of [
+      [A, streamA],
+      [B, streamB],
+    ] as const) {
+      await ownerTx(co, (tx) =>
+        tx.insert(eventStore).values({
+          copropertyId: co,
+          countryCode: "CO",
+          streamId: stream,
+          streamVersion: 1,
+          type: "test.cross.tenant.v1",
+          payload: { probe: true },
+        }),
+      );
+    }
+  });
 
 		// M52 staff: one team, one role, one staff member with an active assignment and one change-log row per coproperty.
 		// Rows are removed in afterAll, so the M52 suites (which start from empty staff tables) are not affected.
@@ -848,6 +899,45 @@ describe.skipIf(!DB_TESTS)(
 			);
 			expect(rowCount(own)).toBe(1);
 		});
+
+  // M75 analytics: a row per tenant in every fact partition, plus one row in each of the other analytics tables.
+  beforeAll(async () => {
+    const metricKey = "cross.seed";
+    for (const co of [A, B]) {
+      for (const day of ANALYTICS_FACT_DAYS) {
+        await ownerTx(co, (tx) =>
+          tx.execute(sql`
+            insert into analytics_fact_daily (coproperty_id, metric_key, day, dim_key, value, n, source, def_version)
+            values (${co}, ${metricKey}, ${day}, 'all', 1, 1, 'event', 1)
+            on conflict do nothing`),
+        );
+      }
+      await ownerTx(co, (tx) =>
+        tx.execute(sql`
+          insert into analytics_metric_latest (coproperty_id, metric_key, dim_key, day, value, n, def_version)
+          values (${co}, ${metricKey}, 'all', '2026-12-10', 1, 1, 1)
+          on conflict do nothing`),
+      );
+      await ownerTx(co, (tx) =>
+        tx.execute(sql`
+          insert into analytics_coverage (coproperty_id, metric_key, day, state)
+          values (${co}, ${metricKey}, '2026-12-10', 'ok')
+          on conflict do nothing`),
+      );
+      await ownerTx(co, (tx) =>
+        tx.execute(sql`
+          insert into analytics_applied_event (coproperty_id, projector, event_id)
+          values (${co}, 'cross.seed', ${randomUUID()})
+          on conflict do nothing`),
+      );
+      await ownerTx(co, (tx) =>
+        tx.execute(sql`
+          insert into analytics_projector_dlq (coproperty_id, projector, event_id, error)
+          values (${co}, 'cross.seed', ${randomUUID()}, 'seed')
+          on conflict do nothing`),
+      );
+    }
+  });
 
 		test("coverage: every tenant table holds rows for A and for B, or is allow-listed with a reason", async () => {
 			const tables = await tenantTables();

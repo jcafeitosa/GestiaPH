@@ -114,6 +114,45 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 	},
 	{
 		method: "POST",
+		path: "/v1/intranet/events",
+		module: "M69",
+		action: "intranet.event.create",
+		classification: "routine",
+		risk: "low",
+		signals: [],
+		holdRecommended: false,
+		humanOnly: false,
+		reason:
+			"Creates an agenda event for the copropiedad (informational); no money, access grant or controlled record.",
+	},
+	{
+		method: "PATCH",
+		path: "/v1/intranet/events/:id",
+		module: "M69",
+		action: "intranet.event.update",
+		classification: "routine",
+		risk: "low",
+		signals: [],
+		holdRecommended: false,
+		humanOnly: false,
+		reason:
+			"Edits or cancels an agenda event (informational content); no money, access grant or controlled record.",
+	},
+	{
+		method: "PUT",
+		path: "/v1/intranet/events/:id/rsvp",
+		module: "M69",
+		action: "intranet.event.rsvp",
+		classification: "routine",
+		risk: "low",
+		signals: [],
+		holdRecommended: false,
+		humanOnly: false,
+		reason:
+			"Records the resident's own RSVP to an event; no money, access grant or controlled record.",
+	},
+	{
+		method: "POST",
 		path: "/v1/intranet/posts",
 		module: "M69",
 		action: "intranet.post.create",
@@ -1066,6 +1105,19 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 		humanOnly: false,
 		reason:
 			"Workflow status of a complaint, role-gated and audited; no money, access or data effect.",
+	},
+	{
+		method: "POST",
+		path: "/v1/pqrs/:id/work-task",
+		module: "M11",
+		action: "pqrs.work_task.create",
+		classification: "routine",
+		risk: "low",
+		signals: [],
+		holdRecommended: false,
+		humanOnly: false,
+		reason:
+			"Opens one maintenance work task from a complaint, role-gated (admin or director) and idempotent per complaint; no money, access or data effect.",
 	},
 	{
 		method: "POST",

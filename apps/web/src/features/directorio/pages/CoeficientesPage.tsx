@@ -1,13 +1,13 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, FileCheck, Sigma } from "lucide-react";
 import { useActiveCopropertyId } from "@/auth/active-coproperty";
 import { useActiveMembership } from "@/auth/session";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { DataTable, type DataColumn } from "@/components/app/DataTable";
-import { FormField } from "@/components/app/FormField";
-import { KpiCard, KpiGrid } from "@/components/app/Kpi";
 import { PageHeader } from "@/components/app/PageHeader";
+import { FormField } from "@/components/app/FormField";
+import { DashboardGrid, DashboardItem } from "@/components/app/dashboard/DashboardGrid";
+import { StatCard } from "@/components/app/dashboard/StatCard";
 import { StateMessage } from "@/components/app/StateMessage";
 import { SubmitButton } from "@/components/app/SubmitButton";
 import {
@@ -180,21 +180,27 @@ export function CoeficientesPage() {
     <div className="flex flex-col gap-6">
       <PageHeader title={t.title} description={t.description} />
 
-      <KpiGrid>
-        <KpiCard
-          label={t.kpis.version}
-          value={current ? `#${current.version.version}` : t.kpis.noVersion}
-          hint={current ? t.kpis.validFrom.replace("{date}", current.version.validFrom) : undefined}
-          icon={FileCheck}
-        />
-        <KpiCard
-          label={t.kpis.sum}
-          value={current ? `${current.sum} %` : directorioUnidadesEs.common.dash}
-          hint={t.kpis.sumHint}
-          icon={Sigma}
-        />
-        <KpiCard label={t.kpis.units} value={String(currentRows.length)} icon={Building2} />
-      </KpiGrid>
+      <DashboardGrid>
+        <DashboardItem span={4}>
+          <StatCard
+            label={t.kpis.version}
+            value={current ? `#${current.version.version}` : t.kpis.noVersion}
+            hint={current ? t.kpis.validFrom.replace("{date}", current.version.validFrom) : undefined}
+            loading={coefficients.isLoading || units.isLoading}
+          />
+        </DashboardItem>
+        <DashboardItem span={4}>
+          <StatCard
+            label={t.kpis.sum}
+            value={current ? `${current.sum} %` : directorioUnidadesEs.common.dash}
+            hint={t.kpis.sumHint}
+            loading={coefficients.isLoading || units.isLoading}
+          />
+        </DashboardItem>
+        <DashboardItem span={4}>
+          <StatCard label={t.kpis.units} value={String(currentRows.length)} loading={coefficients.isLoading || units.isLoading} />
+        </DashboardItem>
+      </DashboardGrid>
 
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="min-w-0">

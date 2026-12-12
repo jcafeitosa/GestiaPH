@@ -158,7 +158,9 @@ function AppSidebar() {
         })}
       </SidebarContent>
       <SidebarFooter>
-        <SidebarAccount />
+        <SidebarMenu>
+          <SidebarAccount />
+        </SidebarMenu>
         <div className="px-2 pb-2 group-data-[collapsible=icon]:hidden">
           <DevSessionPanel />
         </div>
@@ -179,7 +181,8 @@ function WorkspaceSwitcher() {
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <SidebarMenuButton size="lg" aria-label={esCO.shell.workspace}>
+            <SidebarMenuButton size="lg">
+              <span className="sr-only">{esCO.shell.workspace}</span>
               <span className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <Building2 aria-hidden="true" className="size-4" />
               </span>
@@ -219,7 +222,7 @@ function Topbar() {
             {crumbs.map((crumb, index) => {
               const isLast = index === crumbs.length - 1;
               return (
-                <li key={crumb.label} className={cn("flex min-w-0 items-center gap-1.5", isLast && "flex-1")}>
+                <li key={`${index}-${crumb.label}`} className={cn("flex min-w-0 items-center gap-1.5", isLast && "flex-1")}>
                   {index > 0 && <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />}
                   {crumb.to && !isLast ? (
                     <Link
