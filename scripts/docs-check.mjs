@@ -9,9 +9,12 @@ const walk = (d) =>
   });
 const files = [...walk("docs"), "AGENTS.md", "README.md", "CONTRIBUTING.md"];
 const linked = new Set();
+const redirectStubs = new Set();
 const broken = [];
 for (const f of files) {
-  const t = readFileSync(f, "utf8").replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "");
+  const raw = readFileSync(f, "utf8");
+  if (raw.startsWith("<!-- redirect:")) redirectStubs.add(normalize(f));
+  const t = raw.replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "");
   for (const m of t.matchAll(/\]\(([^)\s]+)\)/g)) {
     const u = m[1].split("#")[0];
     if (!u || /^\w+:/.test(u)) continue;
@@ -21,8 +24,7 @@ for (const f of files) {
 }
 // Redirect stubs (arquivamento SD2): caminho antigo preservado só como ponteiro
 // para docs/archive/; isentos de órfão, link do stub continua verificado acima.
-const isRedirectStub = (f) => readFileSync(f, "utf8").startsWith("<!-- redirect:");
-const orphans = files.filter((f) => f.startsWith("docs/") && !f.startsWith("docs/templates/") && !isRedirectStub(f) && !linked.has(normalize(f)));
+const orphans = files.filter((f) => f.startsWith("docs/") && !f.startsWith("docs/templates/") && !redirectStubs.has(normalize(f)) && !linked.has(normalize(f)));
 const cat = readFileSync("docs/archive/2026-12/programa/catalogo-modulos.md", "utf8");
 const ids = [...cat.matchAll(/^\| \*\*(M\d+)\*\* \|/gm)].map((m) => m[1]);
 const dups = ids.filter((id, i) => ids.indexOf(id) !== i);
