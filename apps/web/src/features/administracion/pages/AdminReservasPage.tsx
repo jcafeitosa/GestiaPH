@@ -10,7 +10,7 @@ import type { ChartTheme } from "@/components/app/charts/theme";
 import { ChartCard } from "@/components/app/dashboard/ChartCard";
 import { bogotaDayKey, groupByDay } from "@/components/app/dashboard/aggregate";
 import { DashboardGrid, DashboardItem } from "@/components/app/dashboard/DashboardGrid";
-import { StatCard } from "@/components/app/dashboard/StatCard";
+import { SectionCard as StatCard } from "@/components/app/dashboard/shadcn/SectionCards";
 import { DataTable, type DataColumn, type DataFilter } from "@/components/app/DataTable";
 import { FormField } from "@/components/app/FormField";
 import { PageHeader } from "@/components/app/PageHeader";
