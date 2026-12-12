@@ -1,0 +1,6 @@
+[Unit]
+Description=Rotate the container logs of the GestiaPH instances
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/logrotate --state /var/lib/logrotate/gestiaph-docker.status /etc/gestiaph-docker/logrotate.conf

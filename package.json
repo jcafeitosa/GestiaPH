@@ -7,6 +7,7 @@
   "packageManager": "bun@1.4.5",
   "workspaces": [
     "apps/*",
+    "!apps/agent-runtime",
     "packages/*"
   ],
   "scripts": {
