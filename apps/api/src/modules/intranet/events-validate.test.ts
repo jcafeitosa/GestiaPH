@@ -21,6 +21,11 @@ describe("M69 agenda validation", () => {
     expect(parseEventInput({ ...valid, ends_at: "2026-12-20T14:00:00Z" }, now)).toBeNull();
     expect(parseEventInput({ ...valid, ends_at: "2027-02-01T00:00:00Z" }, now)).toBeNull();
   });
+  test("an impossible calendar date or time is refused, not normalized to another day", () => {
+    expect(parseEventInput({ ...valid, starts_at: "2027-02-31T10:00:00Z", ends_at: "2027-02-31T11:00:00Z" }, now)).toBeNull();
+    expect(parseEventInput({ ...valid, starts_at: "2026-12-20T24:00:00Z" }, now)).toBeNull();
+    expect(parseEventPatch({ starts_at: "2027-02-31T10:00:00-05:00" })).toBeNull();
+  });
   test("an unknown audience, a blank title or a non-ISO time is refused", () => {
     expect(parseEventInput({ ...valid, audience: "everyone" }, now)).toBeNull();
     expect(parseEventInput({ ...valid, title: "   " }, now)).toBeNull();

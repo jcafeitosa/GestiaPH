@@ -31,9 +31,18 @@ function text(v: unknown, max: number, allowEmpty = false): string | null {
 function oneOf<T extends string>(v: unknown, set: readonly T[]): T | null {
   return typeof v === "string" && (set as readonly string[]).includes(v) ? (v as T) : null;
 }
-const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
+const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
 function instant(v: unknown): Date | null {
-  if (typeof v !== "string" || !ISO_RE.test(v)) return null;
+  if (typeof v !== "string") return null;
+  const m = ISO_RE.exec(v);
+  if (!m) return null;
+  // Date normalizes impossible components (2027-02-31 becomes 2027-03-03, 24:00 rolls
+  // to the next day) instead of rejecting them, so validate the components first:
+  // an event must never be created on a different day than the one that was sent.
+  const [year, month, day, hour, minute, second] = m.slice(1, 7).map((x) => Number(x ?? 0));
+  if (hour > 23 || minute > 59 || second > 59) return null;
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  if (probe.getUTCFullYear() !== year || probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) return null;
   const d = new Date(v);
   return Number.isNaN(d.getTime()) ? null : d;
 }

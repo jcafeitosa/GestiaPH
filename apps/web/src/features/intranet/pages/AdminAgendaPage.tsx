@@ -6,6 +6,7 @@ import { FormField } from "@/components/app/FormField.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
 import { StateMessage } from "@/components/app/StateMessage.tsx";
 import { SubmitButton } from "@/components/app/SubmitButton.tsx";
+import { formatDateTime } from "@/lib/format.ts";
 import { intranetEs } from "@/locales/es-CO/intranet.ts";
 import { Button } from "@/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/ui/card";
@@ -15,6 +16,14 @@ import { Textarea } from "@/ui/textarea";
 import { cancelEvent, createEvent, fetchEventsPage } from "../api.ts";
 
 const t = intranetEs.agendaAdmin;
+
+// The form's datetime-local values are wall time in the copropiedad (America/Bogota,
+// fixed UTC-05:00, no DST), not in the admin's browser zone: an admin outside Bogota
+// must create the event at the hour residents will see. Returns epoch ms, NaN if invalid.
+function bogotaLocalToMs(value: string): number {
+  const withSeconds = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) ? `${value}:00` : value;
+  return Date.parse(`${withSeconds}-05:00`);
+}
 
 export default function AdminAgendaPage() {
   const copropertyId = useActiveCopropertyId();
@@ -37,8 +46,8 @@ export default function AdminAgendaPage() {
         description: form.description,
         location: form.location.trim() || null,
         audience: form.audience as "all" | "owners",
-        starts_at: new Date(form.starts).toISOString(),
-        ends_at: new Date(form.ends).toISOString(),
+        starts_at: new Date(bogotaLocalToMs(form.starts)).toISOString(),
+        ends_at: new Date(bogotaLocalToMs(form.ends)).toISOString(),
       }),
     onSuccess: () => {
       setFormError(null);
@@ -58,8 +67,8 @@ export default function AdminAgendaPage() {
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    const starts = Date.parse(form.starts);
-    const ends = Date.parse(form.ends);
+    const starts = bogotaLocalToMs(form.starts);
+    const ends = bogotaLocalToMs(form.ends);
     const span = ends - starts;
     if (Number.isNaN(starts) || Number.isNaN(ends) || span <= 0 || span > 14 * 24 * 3600_000 || starts <= Date.now()) {
       setFormError(t.invalid);
@@ -128,7 +137,7 @@ export default function AdminAgendaPage() {
               <div>
                 <p className="font-medium">{e.title}</p>
                 <p className="text-xs text-muted-foreground">
-                  {new Date(e.starts_at).toLocaleString("es-CO")} · {e.status === "cancelled" ? t.cancelled : t.scheduled}
+                  {formatDateTime(e.starts_at)} · {e.status === "cancelled" ? t.cancelled : t.scheduled}
                 </p>
               </div>
               {e.status === "scheduled" && new Date(e.starts_at) > new Date() ? (
