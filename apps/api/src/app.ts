@@ -114,6 +114,7 @@ import {
 } from "./integrations/agents/handlers.ts";
 import {
   handleFinanceCoproperties,
+  handleListActiveSupportSessions,
   handleListPlatformCoproperties,
   handleStartSupportSession,
 } from "./modules/platform/handlers.ts";
@@ -691,6 +692,9 @@ export function createApp() {
     .get("/v1/platform/compliance/support-sessions", async ({ request }) => handleComplianceSupportSessions(request))
     .post("/v1/platform/support-sessions", async ({ request }) =>
       handleStartSupportSession(request),
+    )
+    .get("/v1/platform/support-sessions/active", async ({ request }) =>
+      handleListActiveSupportSessions(request),
     )
     .post(PILOT_LEAD_PATH, async ({ request }) => withPilotLeadCors(request, await handlePilotLead(request)))
     // Token in the X-Vendor-Token header, never in the path (B3). No route takes the token in the path; the old shapes

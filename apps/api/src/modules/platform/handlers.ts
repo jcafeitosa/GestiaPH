@@ -188,6 +188,42 @@ export async function handleStartSupportSession(request: Request): Promise<Respo
 }
 
 /**
+ * GET /v1/platform/support-sessions/active?limit=50 (B1.2)
+ * The caller's own unexpired sessions, soonest expiry first. RLS already limits SELECT to
+ * operator_user_id = app.user_id (0022); the explicit filter keeps the intent if a future
+ * policy widens reads (compliance reads the full log through its own route, never this one).
+ * Sessions are append-only: there is no end/revoke until a migration adds it, so expiry is
+ * the only close. No tenant data is read, so no event is written.
+ */
+export function handleListActiveSupportSessions(request: Request): Promise<Response> {
+  return runAsPlatformRole(request, [Role.PLATFORM_OPERATOR, Role.PLATFORM_SUPPORT], async (tx, operator) => {
+    const rawLimit = new URL(request.url).searchParams.get("limit");
+    const limit = rawLimit === null ? DEFAULT_LIST_LIMIT : /^\d+$/.test(rawLimit) ? Number(rawLimit) : NaN;
+    if (!(limit >= 1 && limit <= MAX_LIST_LIMIT)) {
+      return platformError("invalid_limit", `limit debe estar entre 1 y ${MAX_LIST_LIMIT}.`, 400);
+    }
+    const rows = await tx.execute(sql`
+      select id, operator_user_id, coproperty_id, reason, started_at, expires_at
+      from platform_support_session
+      where operator_user_id = ${operator.userId}
+        and expires_at > now()
+      order by expires_at asc, id asc
+      limit ${limit}
+    `);
+    return Response.json({
+      support_sessions: (rows as unknown as Record<string, unknown>[]).map((row) => ({
+        id: String(row.id),
+        operator_user_id: String(row.operator_user_id),
+        coproperty_id: String(row.coproperty_id),
+        reason: String(row.reason),
+        started_at: row.started_at instanceof Date ? row.started_at.toISOString() : String(row.started_at),
+        expires_at: row.expires_at instanceof Date ? row.expires_at.toISOString() : String(row.expires_at),
+      })),
+    });
+  });
+}
+
+/**
  * GET /v1/platform/finance/coproperties?country_code=CO
  * Count of coproperties per country, for platform_finance (PLAT-15). Reads metadata only through
  * the coproperties_platform_finance_read policy; no tenant table is read.
