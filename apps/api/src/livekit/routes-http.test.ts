@@ -33,24 +33,30 @@ async function withCleanup<T>(
     console.error("LiveKit walkie cleanup failed:", error);
   },
 ): Promise<T> {
-  let runFailed = false;
+  let outcome: { ok: true; value: T } | { ok: false; error: unknown };
   try {
-    return await run();
+    outcome = { ok: true, value: await run() };
   } catch (error) {
-    runFailed = true;
-    throw error;
-  } finally {
+    outcome = { ok: false, error };
+  }
+
+  let cleanupFailed = false;
+  let cleanupError: unknown;
+  try {
+    await cleanup();
+  } catch (error) {
+    cleanupFailed = true;
+    cleanupError = error;
     try {
-      await cleanup();
-    } catch (cleanupError) {
-      try {
-        reportCleanupError(cleanupError);
-      } catch {
-        // A reporting error must not hide the test error or cleanup error.
-      }
-      if (!runFailed) throw cleanupError;
+      reportCleanupError(error);
+    } catch {
+      // A reporting error must not hide the test error or cleanup error.
     }
   }
+
+  if (!outcome.ok) throw outcome.error;
+  if (cleanupFailed) throw cleanupError;
+  return outcome.value;
 }
 
 test("cleanup errors are reported without replacing the original test error", async () => {
