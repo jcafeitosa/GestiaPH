@@ -489,7 +489,14 @@
       "idx": 102,
       "version": "7",
       "when": 1798004000000,
-      "tag": "0102_platform_tenant_shell_hardening",
+      "tag": "0102_m69_intranet_event",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1798004100000,
+      "tag": "0103_platform_tenant_shell_hardening",
       "breakpoints": true
     }
   ]

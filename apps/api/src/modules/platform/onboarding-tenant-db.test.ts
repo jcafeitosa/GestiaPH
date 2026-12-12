@@ -435,7 +435,7 @@ describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
     expect(readable).toBe(1);
   });
   test("backfill: the migration's own statement sets won_lead_id from the latest valid won event (P1-1)", async () => {
-    const migration = await Bun.file(new URL("../../../db/migrations/0102_platform_tenant_shell_hardening.sql", import.meta.url)).text();
+    const migration = await Bun.file(new URL("../../../db/migrations/0103_platform_tenant_shell_hardening.sql", import.meta.url)).text();
     const marker = "AND a.won_lead_id IS NULL;";
     const start = migration.indexOf("WITH raw AS (");
     const end = migration.indexOf(marker, start);
