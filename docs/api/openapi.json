@@ -25678,11 +25678,23 @@
                               "type": "string"
                             },
                             "type": "array"
+                          },
+                          "status": {
+                            "enum": [
+                              "ACTIVE",
+                              "PENDING_ONBOARDING",
+                              "SUSPENDED",
+                              "TRANSFERRING",
+                              "TERMINATED",
+                              "UNLINKED"
+                            ],
+                            "type": "string"
                           }
                         },
                         "required": [
                           "management_company_id",
                           "coproperty_id",
+                          "status",
                           "roles"
                         ],
                         "type": "object"

@@ -43,6 +43,19 @@ export const meSchema = z.object({
 export type Me = z.infer<typeof meSchema>;
 
 /**
+ * Status of the coproperty_management link between the membership's management company and coproperty.
+ * UNLINKED: the membership exists but no open link does (the link ended or was never written).
+ */
+export const MEMBERSHIP_STATUS_IDS = [
+  "ACTIVE",
+  "PENDING_ONBOARDING",
+  "SUSPENDED",
+  "TRANSFERRING",
+  "TERMINATED",
+  "UNLINKED",
+] as const;
+
+/**
  * One membership of the caller. coproperty_name is present in production only: the dev store has no
  * coproperty rows, so dev-mode responses omit it.
  */
@@ -50,6 +63,7 @@ export const membershipSchema = z.object({
   management_company_id: z.uuid(),
   coproperty_id: z.uuid(),
   coproperty_name: z.string().optional(),
+  status: z.enum(MEMBERSHIP_STATUS_IDS),
   roles: z.array(z.enum(COPROPERTY_ROLE_IDS)),
 });
 
