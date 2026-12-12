@@ -1,12 +1,20 @@
 import { sql } from "drizzle-orm";
 import { assertServerEnv, env } from "./env.ts";
 import { createApp } from "./app.ts";
+import { assertVendorSealKeyring } from "./modules/procurement/vendor-bid-seal-keys.ts";
 import { closePool, db } from "./db/client.ts";
 import { assertApiDatabaseRole } from "./db/role-guard.ts";
 import { createShutdown, installShutdownHandlers } from "./shutdown.ts";
+import { logError, logInfo } from "./observability/logger.ts";
+import { installProcessErrorHandlers } from "./observability/process-errors.ts";
+
+let faultDrain: (() => Promise<unknown>) | undefined;
+installProcessErrorHandlers(process, (code) => process.exit(code), () => faultDrain?.() ?? Promise.resolve());
 
 // The HTTP server needs its production variables; migrate, seed and drizzle-kit do not (see env.ts).
 assertServerEnv();
+// M43 sealed bids: the master keys must match the key-check registry before the server accepts requests (CISO M3 §2).
+await assertVendorSealKeyring();
 
 // A superuser or BYPASSRLS role skips FORCE RLS: production refuses to boot as one (G-TENANT).
 await assertApiDatabaseRole({
@@ -22,15 +30,19 @@ const app = createApp();
 
 app.listen({ port, hostname: "0.0.0.0" });
 
-installShutdownHandlers(
-  createShutdown({
-    stopServer: () => app.stop(),
-    closePool,
-    exit: (code) => process.exit(code),
-    log: (message) => console.log(message),
-    timeoutMs: shutdownTimeoutMs,
-  }),
-  process,
-);
+const shutdownDeps = {
+  stopServer: () => app.stop(),
+  closePool,
+  log: (event: string, fields?: Record<string, unknown>) =>
+    event.endsWith("_failed") || event.endsWith("_timeout")
+      ? logError(event, fields)
+      : logInfo(event, fields),
+  timeoutMs: shutdownTimeoutMs,
+};
 
-console.log(`gestiaph-api listening on 0.0.0.0:${port}`);
+const shutdown = createShutdown({ ...shutdownDeps, exit: (code) => process.exit(code) });
+installShutdownHandlers(shutdown, process);
+// Fatal faults share the signal shutdown run, but force its result to remain non-zero.
+faultDrain = () => shutdown("unhandledRejection", true);
+
+logInfo("api_listening", { port });

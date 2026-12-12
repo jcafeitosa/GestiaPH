@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ApiError, errorMessage, shouldRetryQuery } from "@/api/client.ts";
+import { ApiError, shouldRetryQuery } from "@/api/client.ts";
 import { fetchMonthClose } from "@/api/finance.ts";
 import { useActiveCopropertyId } from "@/auth/active-coproperty.ts";
 import { FormField } from "@/components/app/FormField.tsx";
-import { KpiCard, KpiGrid } from "@/components/app/Kpi.tsx";
+import { DashboardGrid, DashboardItem } from "@/components/app/dashboard/DashboardGrid.tsx";
+import { StatCard } from "@/components/app/dashboard/StatCard.tsx";
 import { PageHeader } from "@/components/app/PageHeader.tsx";
 import { SectionTabs } from "@/components/app/SectionTabs.tsx";
 import { StateMessage } from "@/components/app/StateMessage.tsx";
@@ -81,18 +82,24 @@ export default function ConsejoFinanzasPage() {
       {monthClose.isError && !unavailable && (
         <StateMessage
           variant="error"
-          message={errorMessage(monthClose.error)}
+          error={monthClose.error}
           retryLabel={forbidden ? undefined : esCO.table.retry}
           onRetry={forbidden ? undefined : () => void monthClose.refetch()}
         />
       )}
 
       {monthClose.data && (
-        <KpiGrid>
-          <KpiCard label={t.bank} value={yesNo(monthClose.data.bank_reconciled)} />
-          <KpiCard label={t.wompi} value={yesNo(monthClose.data.wompi_matched)} />
-          <KpiCard label={t.ledger} value={yesNo(monthClose.data.ledger_closed)} />
-        </KpiGrid>
+        <DashboardGrid>
+          <DashboardItem span={4}>
+            <StatCard label={t.bank} value={yesNo(monthClose.data.bank_reconciled)} />
+          </DashboardItem>
+          <DashboardItem span={4}>
+            <StatCard label={t.wompi} value={yesNo(monthClose.data.wompi_matched)} />
+          </DashboardItem>
+          <DashboardItem span={4}>
+            <StatCard label={t.ledger} value={yesNo(monthClose.data.ledger_closed)} />
+          </DashboardItem>
+        </DashboardGrid>
       )}
     </section>
   );

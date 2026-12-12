@@ -12,6 +12,8 @@ export default defineConfig({
   testDir: "./e2e",
   // `.e2e.ts` keeps these files out of `bun test`, which also collects `*.spec.ts`.
   testMatch: "**/*.e2e.ts",
+  // e2e/real runs against the real API with playwright.real.config.ts, not with the mocks.
+  testIgnore: ["**/real/**", "**/marketing/**"],
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,

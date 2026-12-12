@@ -4,13 +4,15 @@ import { authMacro } from "./auth/session.ts";
 import { DEV_NODE_ENVS, env } from "./env.ts";
 import { openapi } from "@elysiajs/openapi";
 import { createReadinessBody } from "./health.ts";
-import { redactForLog } from "./observability/redact.ts";
+import { logError } from "./observability/logger.ts";
 import {
   httpRed,
   markRequestStart,
   metricsAuthorized,
   recordRequest,
-  requestIdFrom,
+  assignRequestId,
+  requestIdOf,
+  routeLabel,
   toPrometheusText,
 } from "./observability/http.ts";
 import { db } from "./db/client.ts";
@@ -33,6 +35,7 @@ import { handleMintCallToken } from "./livekit/handlers.ts";
 import { handleRecordingConsent, handleRecordingStart } from "./livekit/recording-handlers.ts";
 import { handleSubscribePush, handleUnsubscribePush, handleVapidPublicKey } from "./push/handlers.ts";
 import { handleCreateWalkieChannel, handleListWalkieChannels } from "./livekit/walkie-channels.ts";
+import { handleAddWalkieMember, handleRemoveWalkieMember } from "./livekit/walkie-members.ts";
 import { handleLiveKitWebhook } from "./livekit/webhooks.ts";
 import { loadLiveKitConfig } from "./livekit/config.ts";
 import { handleRaiseSecurityAlert } from "./security/alert-handlers.ts";
@@ -68,6 +71,18 @@ import {
 } from "./modules/operations/handlers.ts";
 import { handleAiAsk, handleAiUsage } from "./modules/ai/handlers.ts";
 import {
+  handleCreateAnnouncement,
+  handleListAnnouncements,
+} from "./modules/communications/handlers.ts";
+import {
+  handleCountersignVendorBidOpening,
+  handleCreateVendorInvitation,
+  handleListVendorBids,
+  handlePublicVendorBidLookup,
+  handleRequestVendorBidOpening,
+  handleSubmitVendorBid,
+} from "./modules/procurement/handlers.ts";
+import {
   handleClosePoll,
   handleCreatePoll,
   handleGetPoll,
@@ -77,7 +92,6 @@ import {
   handlePublishPoll,
   handleVote,
 } from "./modules/polls/handlers.ts";
-import { handlePublicVendorBid } from "./modules/procurement/handlers.ts";
 import {
   handleAgentCard,
   handleAuthorizationServerMetadata,
@@ -148,6 +162,7 @@ import { handleListEventCredentials, handleRegenerateEventPassword } from "./mod
 import {
   handleApplySpaceTemplate,
   handleCreateSpaceNode,
+  handleGetConfigurationValidation,
   handleListSpaceNodes,
 } from "./modules/spatial/handlers.ts";
 import {
@@ -163,6 +178,14 @@ import {
   handleUpdateOncallContact,
 } from "./modules/oncall/handlers.ts";
 import {
+  handleCreateStaffAssignment,
+  handleCreateStaffMember,
+  handleGetOwnStaff,
+  handleListStaffMembers,
+  handleListStaffTeams,
+  handleUpdateStaffAssignment,
+} from "./modules/workforce/handlers.ts";
+import {
   handleChangeWifiPassword,
   handleCreateWifiCredential,
   handleGuestPasswordWidget,
@@ -171,8 +194,33 @@ import {
 } from "./modules/wifi/handlers.ts";
 import { handlePortalBanner } from "./modules/wifi/portal-handlers.ts";
 import { handleRadiusAuthorize } from "./modules/wifi/radius-handlers.ts";
+import {
+  handleAccessLog,
+  handleAddVersion,
+  handleApprove,
+  handleArchive,
+  handleCreateAsset,
+  handleDeleteAsset,
+  handleDownload,
+  handleDriveLink,
+  handleFile,
+  handleGetAsset,
+  handleListAssets,
+  handleListFolders,
+  handlePublish,
+  handleReturnToDraft,
+  handleSignatureRequest,
+  handleSubmitReview,
+} from "./modules/documents/handlers.ts";
 import { handleClaimEdgePairing, handleEdgeAnnounce, handleEdgeAnnounceStatus } from "./edge/pairing-handlers.ts";
 import { handleCreateNasDevice, handleRotateNasApiKey, handleRotateRadiusSecret } from "./modules/wifi/nas-handlers.ts";
+import {
+  handleEvaluateAct,
+  handleGetHold,
+  handleListHolds,
+  handleRejectHold,
+  handleReleaseHold,
+} from "./modules/fraud/handlers.ts";
 
 const wompiConfig = getWompiConfig();
 
@@ -221,7 +269,13 @@ const ROUTE_LIST = {
     doorUnlock: "POST /v1/access/doors/:id/unlock (supervisor_seguridad; Idempotency-Key; no MQTT publish yet)",
   },
   procurement: {
-    vendorBid: "GET /v1/public/vendor-bids/:token",
+    vendorBidLookup: "GET /v1/public/vendor-bids/lookup (X-Vendor-Token)",
+    vendorBidSubmit: "POST /v1/public/vendor-bids/submit (X-Vendor-Token, Idempotency-Key)",
+    vendorInvitations: "POST /v1/vendor-invitations (admin_ph)",
+    vendorBidOpeningRequest: "POST /v1/vendor-bids/:id/opening (opener A, Idempotency-Key)",
+    vendorBidOpeningCountersign: "POST /v1/vendor-bids/:id/opening/countersign (opener B, own session)",
+    vendorBidsPendingOpening: "GET /v1/vendor-bids?status=pending_opening (consejo)",
+    vendorBidsOpened: "GET /v1/vendor-bids?status=opened",
   },
   payments: {
     wompiMerchant: "GET /v1/payments/wompi/merchant-config",
@@ -236,6 +290,11 @@ const ROUTE_LIST = {
     agentCard: "GET /.well-known/agent-card.json",
     tools: "POST /v1/agents/tool/:toolId",
     wellKnown: "/.well-known/oauth-protected-resource/mcp",
+  },
+  fraud: {
+    assess: "POST /v1/fraud/assessments (act evaluated before effect; DB-backed)",
+    holds: "GET /v1/fraud/holds, GET /v1/fraud/holds/:id",
+    holdDecisions: "POST /v1/fraud/holds/:id/release, POST /v1/fraud/holds/:id/reject (human only)",
   },
   openbot: {
     mcp: "POST /v1/integrations/openbot/mcp (alias)",
@@ -254,7 +313,7 @@ export function createApp() {
         return pilotLeadPreflight(request);
       }
     })
-    .use(cors({ origin: env.WEB_ORIGIN, credentials: true }))
+    .use(cors({ origin: env.WEB_ORIGIN, credentials: true, exposeHeaders: ["x-request-id"] }))
     // The global CORS adds Allow-Credentials to every response. The pilot-lead route never takes credentials.
     .mapResponse({ as: "global" }, ({ request, response, set }) => {
       if (new URL(request.url).pathname !== PILOT_LEAD_PATH) return;
@@ -266,29 +325,58 @@ export function createApp() {
     })
     .use(openapi({ enabled: ROUTE_LIST_VISIBLE }))
     .use(authMacro)
-    .onRequest(({ request }) => {
+    .onRequest(({ request, set }) => {
       markRequestStart(request);
+      // One id per request: echoed to the client, written to the access log and to the error log.
+      set.headers["x-request-id"] = assignRequestId(request);
     })
     .onAfterResponse({ as: "global" }, ({ request, route, response, set }) => {
       // Telemetry must never fail the request it describes.
       try {
         const raw = response instanceof Response ? response.status : Number(set.status ?? 200);
         const status = Number.isInteger(raw) && raw >= 100 && raw <= 599 ? raw : 500;
-        const requestId = requestIdFrom(request.headers.get("x-request-id"));
+        const requestId = requestIdOf(request);
         const line = recordRequest(request, route, status, requestId);
         // Access lines go to stderr so stdout stays clean for callers that parse child-process output as JSON.
         // Silent under bun test. RED is still recorded.
         if (env.NODE_ENV !== "test") process.stderr.write(`${line}\n`);
       } catch (error) {
-        console.error("[api] access log failed:", redactForLog(error));
+        logError("access_log_failed", {}, error);
       }
     })
-    .onError({ as: "global" }, ({ code, error, request }) => {
+    .onError({ as: "global" }, (ctx) => {
+      const { code, error, request, set } = ctx;
+      const requestId = requestIdOf(request);
+      if (code === "NOT_FOUND") {
+        // The access log and RED read the status from `set`, not from a Response returned here.
+        set.status = 404;
+        // Unknown route: same JSON contract as every other API error, not Elysia's bare text.
+        return Response.json(
+          { error: "not_found", message: "Recurso no encontrado." },
+          { status: 404, headers: { "x-request-id": requestId } },
+        );
+      }
       if (CLIENT_ERROR_CODES[code] === true) return;
-      console.error(`[api] ${request.method} ${new URL(request.url).pathname} failed:`, redactForLog(error));
+      // Route template only: the raw pathname can carry a public vendor-portal token.
+      const route = (ctx as { route?: string }).route;
+      logError(
+        "unhandled_error",
+        {
+          request_id: requestId,
+          method: request.method,
+          route: routeLabel(route, 500),
+          code: String(code),
+        },
+        error,
+      );
+      set.status = 500;
       return Response.json(
-        { error: "internal", message: "Ocurrió un error interno. Intenta de nuevo más tarde." },
-        { status: 500 },
+        {
+          error: "internal",
+          message: "Ocurrió un error interno. Intenta de nuevo más tarde.",
+          request_id: requestId,
+        },
+        { status: 500, headers: { "x-request-id": requestId } },
       );
     })
     .get("/metrics", ({ request, set }) => {
@@ -351,6 +439,12 @@ export function createApp() {
     .post("/v1/calls/token", async ({ request }) => runInRequestTx(() => handleMintCallToken(request)))
     .get("/v1/calls/walkie/channels", async ({ request }) => runInRequestTx(() => handleListWalkieChannels(request)))
     .post("/v1/calls/walkie/channels", async ({ request }) => runInRequestTx(() => handleCreateWalkieChannel(request)))
+    .post("/v1/calls/walkie/channels/:id/members", async ({ request, params }) =>
+      runInRequestTx(() => handleAddWalkieMember(request, params.id)),
+    )
+    .delete("/v1/calls/walkie/channels/:id/members/:userId", async ({ request, params }) =>
+      runInRequestTx(() => handleRemoveWalkieMember(request, params.id, params.userId)),
+    )
     .post("/v1/calls/recording/consent", async ({ request }) => runInRequestTx(() => handleRecordingConsent(request)))
     .post("/v1/calls/recording/start", async ({ request }) => runInRequestTx(() => handleRecordingStart(request)))
     .post("/v1/security/alerts", async ({ request }) => runInRequestTx(() => handleRaiseSecurityAlert(request)))
@@ -363,7 +457,10 @@ export function createApp() {
     .patch("/v1/pqrs/:id/status", async ({ request, params }) =>
       handleChangePqrsStatus(request, params.id),
     )
+    .get("/v1/communications/announcements", async ({ request }) => runInRequestTx(() => handleListAnnouncements(request)))
+    .post("/v1/communications/announcements", async ({ request }) => runInRequestTx(() => handleCreateAnnouncement(request)))
     .get("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleListSpaceNodes(request)))
+    .get("/v1/space-nodes/validation", async ({ request }) => runInRequestTx(() => handleGetConfigurationValidation(request)))
     .post("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleCreateSpaceNode(request)))
     .post("/v1/space-nodes/template", async ({ request }) => runInRequestTx(() => handleApplySpaceTemplate(request)))
     .get("/v1/polls", async ({ request }) => runInRequestTx(() => handleListPolls(request)))
@@ -450,6 +547,14 @@ export function createApp() {
     .post("/v1/internal/radius/:coproperty_id/authorize", async ({ request, params }) =>
       runInRequestTx(() => handleRadiusAuthorize(request, params.coproperty_id)),
     )
+    // M53 anti-fraude core (docs/specs/modulos/M53-anti-fraude.md §6): evaluate an act before it takes effect, and decide holds.
+    // No request-wide transaction here: the handlers check the role first (no database for a denied call), and every
+    // data access in modules/fraud/service.ts opens its own tenant transaction through withTenantContext.
+    .post("/v1/fraud/assessments", async ({ request }) => handleEvaluateAct(request))
+    .get("/v1/fraud/holds", async ({ request }) => handleListHolds(request))
+    .get("/v1/fraud/holds/:id", async ({ request, params }) => handleGetHold(request, params.id))
+    .post("/v1/fraud/holds/:id/release", async ({ request, params }) => handleReleaseHold(request, params.id))
+    .post("/v1/fraud/holds/:id/reject", async ({ request, params }) => handleRejectHold(request, params.id))
     // Edge appliance pairing (ADR-031, M71 P2): announce and status are public by design, claim needs a tenant role.
     .post("/v1/edge/announce", async ({ request }) => runInRequestTx(() => handleEdgeAnnounce(request)))
     .get("/v1/edge/announce/status", async ({ request }) => runInRequestTx(() => handleEdgeAnnounceStatus(request)))
@@ -461,6 +566,34 @@ export function createApp() {
       runInRequestTx(() => handleRegenerateEventPassword(request, params.id)),
     )
     .get("/v1/wifi/guest-password", async ({ request }) => runInRequestTx(() => handleGuestPasswordWidget(request)))
+    .get("/v1/documents/folders", async ({ request }) => runInRequestTx(() => handleListFolders(request)))
+    .post("/v1/documents/assets", async ({ request }) => runInRequestTx(() => handleCreateAsset(request)))
+    .get("/v1/documents/assets", async ({ request }) => runInRequestTx(() => handleListAssets(request)))
+    .get("/v1/documents/assets/:id", async ({ request, params }) => runInRequestTx(() => handleGetAsset(request, params.id)))
+    .delete("/v1/documents/assets/:id", async ({ request, params }) => runInRequestTx(() => handleDeleteAsset(request, params.id)))
+    .post("/v1/documents/assets/:id/versions", async ({ request, params }) =>
+      runInRequestTx(() => handleAddVersion(request, params.id)),
+    )
+    .post("/v1/documents/assets/:id/submit-review", async ({ request, params }) =>
+      runInRequestTx(() => handleSubmitReview(request, params.id)),
+    )
+    .post("/v1/documents/assets/:id/return-draft", async ({ request, params }) =>
+      runInRequestTx(() => handleReturnToDraft(request, params.id)),
+    )
+    .post("/v1/documents/assets/:id/approve", async ({ request, params }) => runInRequestTx(() => handleApprove(request, params.id)))
+    .post("/v1/documents/assets/:id/publish", async ({ request, params }) => runInRequestTx(() => handlePublish(request, params.id)))
+    .post("/v1/documents/assets/:id/archive", async ({ request, params }) => runInRequestTx(() => handleArchive(request, params.id)))
+    .get("/v1/documents/assets/:id/download", async ({ request, params }) => runInRequestTx(() => handleDownload(request, params.id)))
+    .get("/v1/documents/assets/:id/access-log", async ({ request, params }) =>
+      runInRequestTx(() => handleAccessLog(request, params.id)),
+    )
+    .post("/v1/documents/assets/:id/signature-requests", async ({ request, params }) =>
+      runInRequestTx(() => handleSignatureRequest(request, params.id)),
+    )
+    .post("/v1/documents/drive-links", async ({ request }) => runInRequestTx(() => handleDriveLink(request)))
+    .get("/v1/documents/files/:coproperty_id/:grant_id", async ({ request, params }) =>
+      handleFile(request, params.coproperty_id, params.grant_id),
+    )
     .get("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleListOncallContacts(request)))
     .post("/v1/oncall-contacts", async ({ request }) => runInRequestTx(() => handleCreateOncallContact(request)))
     .patch("/v1/oncall-contacts/:id", async ({ request, params }) =>
@@ -468,6 +601,16 @@ export function createApp() {
     )
     .delete("/v1/oncall-contacts/:id", async ({ request, params }) =>
       runInRequestTx(() => handleDeleteOncallContact(request, params.id)),
+    )
+    .get("/v1/workforce/teams", async ({ request }) => runInRequestTx(() => handleListStaffTeams(request)))
+    .post("/v1/workforce/staff", async ({ request }) => runInRequestTx(() => handleCreateStaffMember(request)))
+    .get("/v1/workforce/staff", async ({ request }) => runInRequestTx(() => handleListStaffMembers(request)))
+    .get("/v1/workforce/staff/me", async ({ request }) => runInRequestTx(() => handleGetOwnStaff(request)))
+    .post("/v1/workforce/staff/:id/assignments", async ({ request, params }) =>
+      runInRequestTx(() => handleCreateStaffAssignment(request, params.id)),
+    )
+    .patch("/v1/workforce/staff/:id/assignments/:aid", async ({ request, params }) =>
+      runInRequestTx(() => handleUpdateStaffAssignment(request, params.id, params.aid)),
     )
     .get("/v1/intranet/posts", async ({ request }) => runInRequestTx(() => handleListPosts(request)))
     .get("/v1/intranet/posts/manage", async ({ request }) => runInRequestTx(() => handleManagePosts(request)))
@@ -514,17 +657,25 @@ export function createApp() {
       handleStartSupportSession(request),
     )
     .post(PILOT_LEAD_PATH, async ({ request }) => withPilotLeadCors(request, await handlePilotLead(request)))
-    .get("/v1/public/vendor-bids/:token", ({ params }) =>
-      handlePublicVendorBid(params.token),
-    )
+    // Token in the X-Vendor-Token header, never in the path (B3). No route takes the token in the path; the old shapes
+    // are not routes (nginx answers them 404 as well).
+    // The public routes open no request transaction: the quota and the repository each take their own connection, and
+    // holding one while taking another starves the pool (see the M43 pool test). Tenant routes keep runInRequestTx.
+    .get("/v1/public/vendor-bids/lookup", ({ request }) => handlePublicVendorBidLookup(request))
+    .post("/v1/public/vendor-bids/submit", ({ request }) => handleSubmitVendorBid(request))
+    .post("/v1/vendor-invitations", ({ request }) => runInRequestTx(() => handleCreateVendorInvitation(request)))
+    .post("/v1/vendor-bids/:id/opening", ({ request, params }) =>
+      runInRequestTx(() => handleRequestVendorBidOpening(request, params.id)))
+    .post("/v1/vendor-bids/:id/opening/countersign", ({ request, params }) =>
+      runInRequestTx(() => handleCountersignVendorBidOpening(request, params.id)))
+    .get("/v1/vendor-bids", ({ request }) => runInRequestTx(() => handleListVendorBids(request)))
     .all("/api/auth/*", ({ request }) => authHandler(request))
     .get("/v1/me", ({ user }) => ({ id: user.id, email: user.email, name: user.name }), { auth: true })
     .get("/v1/payments/wompi/merchant-config", async () =>
       handleWompiMerchantConfig(wompiConfig),
     )
     .post("/v1/payments/wompi/checkout-signature", async ({ request }) =>
-      handleWompiCheckoutSignature(request, wompiConfig),
-    )
+      runInRequestTx(() => handleWompiCheckoutSignature(request, wompiConfig)))
     .get("/v1/push/vapid-public-key", async ({ request }) => runInRequestTx(() => handleVapidPublicKey(request)))
     .post("/v1/push/subscriptions", async ({ request }) => runInRequestTx(() => handleSubscribePush(request)))
     .delete("/v1/push/subscriptions", async ({ request }) => runInRequestTx(() => handleUnsubscribePush(request)))

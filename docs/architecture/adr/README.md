@@ -37,6 +37,10 @@
 | [ADR-032](ADR-032-openbot-modulo-plataforma-integracao.md) | OpenBot como módulo da plataforma (M64): fronteira de dados, SSO, eventos NATS por organização, UI embutida e fatias | proposed |
 | [ADR-035](ADR-035-analytics-vision-360.md) | Analytics Visión 360: fatos agregados com RLS, projetores sobre M73 e predição determinística | proposed |
 | [ADR-036](ADR-036-modelo-confianca-guc-tenant.md) | Modelo de confiança dos GUC de tenant: opção A agora, B' como gate de go-live | accepted (B' pendente) |
+| [ADR-053](ADR-053-openbot-fork-vs-n8n-nod.md) | Fork OpenBot ou n8n-io/nod como base do runtime de agentes (M64) | accepted (CEO 2026-12-11, revogável) |
+| [ADR-051](ADR-051-paridade-dev-local-e-producao.md) | Paridade entre o ambiente local (OrbStack) e a infra de deploy: compose com perfis, Kustomize como espelho de produção | proposed |
+| [ADR-050](ADR-050-onboarding-casco-do-tenant.md) | Onboarding (M62): a plataforma cria só o casco do tenant (função SECURITY DEFINER auditada) | accepted (CEO 2026-12-10) |
+| [ADR-052](ADR-052-roteador-modelos-balanceamento.md) | Roteador de modelos: balanceamento proativo entre Claude, Codex e NVIDIA NIM (margem por provedor, fallback com cooldown) | accepted (CEO 2026-12-11) |
 
 **Nota:** nomes canônicos únicos por ADR. Não adicionar ficheiros paralelos com sufixos diferentes para o mesmo número (conteúdo de webhooks/MQTT vive dentro de ADR-002 e ADR-004).
 
