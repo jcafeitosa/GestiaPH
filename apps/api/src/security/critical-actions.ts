@@ -730,6 +730,13 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 		reason:
 			"Changes an emergency contact or its order in the on-call rota; admin_ph only.",
 	},
+  { method: "POST", path: "/v1/patrimonio/assets", module: "M23", action: "patrimonio.asset.create", classification: "critical", risk: "medium", signals: ["asset_value_change", "new_asset_record"], holdRecommended: false, holdMode: "conditional", humanOnly: false, reason: "Creates a controlled inventory record of a common-property asset; a referential value set at creation is reported to the council, so it is a value change (M23 RN-5)." },
+  { method: "PATCH", path: "/v1/patrimonio/assets/:id", module: "M23", action: "patrimonio.asset.update", classification: "critical", risk: "high", signals: ["asset_value_change", "asset_status_change", "responsible_change"], holdRecommended: false, holdMode: "conditional", humanOnly: false, reason: "Edits a common-property asset. Value fields (referential, acquisition, useful life) are reported to the council and are held before they take effect; a status change takes the asset out of service; staff may change the status only (M23 §3)." },
+  { method: "POST", path: "/v1/patrimonio/assets/:id/decommission", module: "M23", action: "patrimonio.asset.decommission", classification: "critical", risk: "high", signals: ["asset_disposal", "council_approval", "value_removed_from_report"], holdRecommended: true, holdMode: "before", humanOnly: false, reason: "Disposal (baja) of a common-property asset: it leaves the candidate lists for new work and its value leaves the council report; held before it takes effect. The council confirmation is optional and recorded (M23 D-3)." },
+  { method: "POST", path: "/v1/patrimonio/assets/:id/documents", module: "M23", action: "patrimonio.asset.document.link", classification: "routine", risk: "low", signals: [], holdRecommended: false, humanOnly: false, reason: "Adds a reference to an M16 document id on an asset; the document, its approval and its access stay in M16 and nothing is copied." },
+  { method: "DELETE", path: "/v1/patrimonio/assets/:id/documents/:link_id", module: "M23", action: "patrimonio.asset.document.unlink", classification: "routine", risk: "low", signals: [], holdRecommended: false, humanOnly: false, reason: "Unlinks an M16 document reference from an asset (soft: kept in history); the M16 document itself is not touched." },
+  { method: "POST", path: "/v1/patrimonio/assets/:id/work-orders", module: "M23", action: "patrimonio.asset.work.link", classification: "routine", risk: "low", signals: [], holdRecommended: false, humanOnly: false, reason: "Adds an existing M11 work task to an asset's service history; no money, access, value or disposal effect." },
+  { method: "POST", path: "/v1/patrimonio/assets/:id/work-orders/:link_id/unlink", module: "M23", action: "patrimonio.asset.work.unlink", classification: "routine", risk: "low", signals: [], holdRecommended: false, humanOnly: false, reason: "Soft-unlinks an M11 work task from an asset (kept in history, the task is not touched); no money, access, value or disposal effect." },
 	{
 		method: "POST",
 		path: "/v1/payments/wompi/checkout-signature",
@@ -1540,6 +1547,28 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 ];
 
 /** Looks up the classification of a mutable route. Returns undefined when the route is not in CRITICAL_ACTIONS. */
+/**
+ * Read routes that M53 classifies explicitly (M3). CRITICAL_ACTIONS covers mutations only (MutationMethod has no GET), so a
+ * read that moves bulk or valued data is listed here with its classification and reason. critical-actions.test.ts checks
+ * that each entry is a registered GET in app.ts.
+ */
+export type ReadRouteEntry = {
+  method: "GET";
+  path: string;
+  module: string;
+  action: string;
+  classification: ActionClassification;
+  risk: ActionRisk;
+  signals: string[];
+  reason: string;
+};
+
+export const READ_ROUTES: readonly ReadRouteEntry[] = [
+  { method: "GET", path: "/v1/patrimonio/export/inventory.csv", module: "M23", action: "patrimonio.inventory.export", classification: "critical", risk: "high", signals: ["mass_export", "asset_value_read", "staff_identifier_export"], reason: "Downloads the whole asset inventory as CSV; for admin_ph and accountant it includes the referential value columns and responsible staff ids, so it is a bulk export of valued and personal data (the assembly annex). Writes an audit event." },
+  { method: "GET", path: "/v1/patrimonio/reports/summary", module: "M23", action: "patrimonio.report.summary", classification: "routine", risk: "low", signals: [], reason: "Aggregate council report: counts by status and category and referential value totals per currency. No row-level asset data and no personal data leave the route." },
+];
+
+
 export function classifyRoute(
 	method: string,
 	path: string,
