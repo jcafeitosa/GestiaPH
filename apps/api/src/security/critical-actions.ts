@@ -1484,6 +1484,20 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 	},
 	{
 		method: "POST",
+		path: "/v1/attendance/time-entries",
+		module: "M39",
+		action: "attendance.time_entry.create",
+		classification: "critical",
+		risk: "medium",
+		signals: ["controlled_record_access"],
+		holdRecommended: false,
+		holdMode: "conditional",
+		humanOnly: false,
+		reason:
+			"Records a labor clock entry or exit for a staff member. It is append-only and the server sets occurred_at, so it cannot be backdated.",
+	},
+	{
+		method: "POST",
 		path: "/v1/workforce/staff",
 		module: "M52",
 		action: "workforce.staff.create",

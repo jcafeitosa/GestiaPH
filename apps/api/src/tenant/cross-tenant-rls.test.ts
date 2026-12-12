@@ -33,6 +33,7 @@ import {
 	staffMembers,
 	staffRoleCatalog,
 	staffTeams,
+	timeEntries,
 	units,
 	user,
 } from "../db/schema.ts";
@@ -401,6 +402,7 @@ const SEEDED_TABLES: string[] = [
 	"approval_vote",
 	"approval",
 	"access_audit_log",
+	"time_entries",
 	"staff_members",
 	"staff_assignments",
 	"staff_change_log",
@@ -482,6 +484,7 @@ describe.skipIf(!DB_TESTS)(
 		let unitB = "";
 		let inviteA = "";
 		let inviteB = "";
+		const crossStaffIds: string[] = [];
 		let streamA = "";
 		let streamB = "";
 
@@ -532,6 +535,17 @@ describe.skipIf(!DB_TESTS)(
 				else inviteB = id;
 			}
 
+			    // M39: one staff member and one time entry per coproperty (time_entries references staff_members by coproperty).
+    for (const co of [A, B]) {
+      const staffId = randomUUID();
+      crossStaffIds.push(staffId);
+      await ownerTx(co, (tx) =>
+        tx.insert(staffMembers).values({ id: staffId, copropertyId: co, countryCode: "CO", fullName: `cross-m39-${staffId.slice(0, 8)}` }),
+      );
+      await ownerTx(co, (tx) =>
+        tx.insert(timeEntries).values({ copropertyId: co, staffMemberId: staffId, kind: "entry", source: "app", countryCode: "CO" }),
+      );
+    }
 			// event_store: one stream per coproperty. Append-only, so these rows stay in the test database.
 			streamA = `cross-a-${randomUUID()}`;
 			streamB = `cross-b-${randomUUID()}`;
@@ -552,7 +566,17 @@ describe.skipIf(!DB_TESTS)(
 			}
 		});
 
-		// M52 staff: one team, one role, one staff member with an active assignment and one change-log row per coproperty.
+		  // Remove the M39 fixtures: staff rows left in the coproperties would break the M52 suites, which start from an empty table.
+  afterAll(async () => {
+    for (const co of [A, B]) {
+      await ownerTx(co, async (tx) => {
+        if (crossStaffIds.length > 0) await tx.delete(timeEntries).where(inArray(timeEntries.staffMemberId, crossStaffIds));
+        if (crossStaffIds.length > 0) await tx.delete(staffMembers).where(inArray(staffMembers.id, crossStaffIds));
+      });
+    }
+  });
+
+	// M52 staff: one team, one role, one staff member with an active assignment and one change-log row per coproperty.
 		// Rows are removed in afterAll, so the M52 suites (which start from empty staff tables) are not affected.
 		const staffFixtures = {
 			teamIds: [] as string[],
@@ -657,6 +681,32 @@ describe.skipIf(!DB_TESTS)(
 				});
 			}
 		});
+
+		  test("M39 time entries: a correction must reference an entry of the same coproperty (FK, not only app code)", async () => {
+    const [entryA] = await ownerTx(A, (tx) =>
+      tx.select({ id: timeEntries.id }).from(timeEntries).where(eq(timeEntries.copropertyId, A)).limit(1),
+    );
+    const [staffB] = await ownerTx(B, (tx) =>
+      tx.select({ id: staffMembers.id }).from(staffMembers).where(eq(staffMembers.copropertyId, B)).limit(1),
+    );
+    expect(entryA).toBeDefined();
+    expect(staffB).toBeDefined();
+    // Savepoint, so the rejected row does not abort the owner transaction.
+    const crossCorrection = await ownerTx(B, (tx) =>
+      tx
+        .transaction((inner) =>
+          inner
+            .insert(timeEntries)
+            .values({ copropertyId: B, staffMemberId: staffB!.id, kind: "exit", source: "app", countryCode: "CO", correctionOf: entryA!.id }),
+        )
+        .then(
+          () => null,
+          (e: unknown) => e,
+        ),
+    );
+    expect(crossCorrection).not.toBeNull();
+    expect(dbErrorText(crossCorrection)).toMatch(/23503|foreign key/);
+  });
 
 		test("M52 staff: a login linked to a staff row must hold a membership in that coproperty (FK, not only app code)", async () => {
 			// The fixtures have no membership for A, so this test adds one for DEV_USER_ALPHA and removes it afterwards.

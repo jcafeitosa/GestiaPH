@@ -192,6 +192,11 @@ import {
   handleUpdateStaffAssignment,
 } from "./modules/workforce/handlers.ts";
 import {
+  handleCreateTimeEntry,
+  handleListOwnTimeEntries,
+} from "./modules/attendance/handlers.ts";
+
+import {
   handleChangeWifiPassword,
   handleCreateWifiCredential,
   handleGuestPasswordWidget,
@@ -610,6 +615,8 @@ export function createApp() {
     .post("/v1/workforce/staff", async ({ request }) => runInRequestTx(() => handleCreateStaffMember(request)))
     .get("/v1/workforce/staff", async ({ request }) => runInRequestTx(() => handleListStaffMembers(request)))
     .get("/v1/workforce/staff/me", async ({ request }) => runInRequestTx(() => handleGetOwnStaff(request)))
+    .post("/v1/attendance/time-entries", async ({ request }) => runInRequestTx(() => handleCreateTimeEntry(request)))
+    .get("/v1/attendance/time-entries", async ({ request }) => runInRequestTx(() => handleListOwnTimeEntries(request)))
     .post("/v1/workforce/staff/:id/assignments", async ({ request, params }) =>
       runInRequestTx(() => handleCreateStaffAssignment(request, params.id)),
     )

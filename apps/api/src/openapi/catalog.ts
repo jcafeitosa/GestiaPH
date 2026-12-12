@@ -52,6 +52,7 @@ import {
   intranetRsvpEnvelopeSchema,
 } from "@gestiaph/contracts/intranet";
 import { workTasksListSchema } from "@gestiaph/contracts/workforce";
+import { createTimeEntryBodySchema, timeEntryListResponseSchema, timeEntryResponseSchema } from "@gestiaph/contracts/attendance";
 import {
   createAssignmentBodySchema,
   createAssignmentResponseSchema,
@@ -934,6 +935,22 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     summary: "List staff members with their assignments",
     roles: [Role.ADMIN_PH],
     response: staffListResponseSchema,
+  },
+  "POST /v1/attendance/time-entries": {
+    access: "tenant",
+    tag: "attendance",
+    summary: "Record the caller's own time entry (entry or exit, decided by the server)",
+    roles: [Role.STAFF],
+    body: createTimeEntryBodySchema,
+    successStatus: 201,
+    response: timeEntryResponseSchema,
+  },
+  "GET /v1/attendance/time-entries": {
+    access: "tenant",
+    tag: "attendance",
+    summary: "List the caller's own time entries, newest first",
+    roles: [Role.STAFF],
+    response: timeEntryListResponseSchema,
   },
   "GET /v1/workforce/staff/me": {
     access: "tenant",
