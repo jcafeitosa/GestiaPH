@@ -11,6 +11,8 @@ prepared_at: 2026-12-07
 
 Paquete de **handoff** para abogado licenciado en Colombia. El [debate-legal.md](debate-legal.md) es análisis interno de producto; **esta revisión externa sigue pendiente** hasta dictamen firmado.
 
+El estado canónico `engagement_authorized` del frontmatter refleja únicamente la autorización interna del alcance vigente de la acta E1/E2; no acredita contrato firmado, envío efectuado ni inclusión vigente de M52. La inclusión futura de la política L1 aprobada en e2749 permanece pendiente de formalización, como se indica abajo.
+
 **Cliente del contrato futuro:** la sociedad que opere GestiaPH (definir razón social).  
 **Encargado interno:** producto / operaciones (completar antes de envío).
 
@@ -26,6 +28,22 @@ Validar o corregir, con dictamen escrito:
 4. Portería / visitantes (biometría opcional off por defecto).
 5. Módulo asambleas (disclaimers, no certificación de validez).
 6. Comparación con claims de [competencia-ph-colombia.md](../../product/competencia-ph-colombia.md) y [precios públicos](../../product/competencia-precios-publicos.md) — solo riesgo legal del **nuestro** copy, no informe sobre terceros.
+
+---
+
+## Alcance futuro — política de autoridad L1 en M52 (e2302)
+
+La decisión e2749 aprobó incluir la política jurídica de autoridad L1 como alcance futuro. Esta ampliación **no forma parte del encargo actual E1/E2**, no consta como change order firmado y no autoriza contratación ni envío; ambos siguen pendientes. No incluir M52 en el envío actual.
+
+Cuando se formalice el alcance, solicitar al asesor concepto sobre estas preguntas, sin completar valores por defecto:
+
+- **Prueba empresarial:** ¿Qué fuentes y criterios jurídicos son suficientes para acreditar autoridad para nombramiento inicial, transferencia o recuperación, y cómo tratar evidencia ausente o contradictoria? No se presupone un tipo documental.
+- **Revalidación:** ¿Qué eventos y criterios exigen revalidar la autoridad y qué efecto jurídico tiene dejar esa comprobación pendiente? No se presume intervalo por calendario.
+- **Retención y descarte:** ¿Qué finalidad, base y categorías deben documentarse, y qué reglas de conservación, descarte o suspensión resultan aplicables? No se propone duración fija ni retención indefinida.
+
+El contexto técnico está en [M52 alta copropiedad catálogo](../../specs/modulos/M52-alta-copropiedad-catalogo.md): la configuración debe quedar vinculada a empresa, alcance y versión exactos; esta consulta no define valores de política, no valida evidencia de un caso ni habilita operación.
+
+**Gates separados:** e2266 conserva la aprobación operacional de Compliance delegado solo para nombramiento inicial y recuperación; esta consulta no designa al delegante ni satisface grant, delegación, MFA o segregación. ADR-036 B-prime es un gate técnico independiente; un dictamen jurídico no lo cierra.
 
 ---
 
