@@ -28,7 +28,7 @@ Público: `platform_operator` (escrita), `platform_support` e `platform_finance`
 | G-TENANT | `en progreso` | A contagem de unidades e usuários só é agregada após o gate. |
 | G-PLATFORM-ADMIN | `abierto` | Papéis L0 sem separação validada (PR #102 em draft). |
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 | Ação | platform_operator | platform_support | platform_finance | platform_compliance | Cliente |
 | --- | --- | --- | --- | --- | --- |
@@ -37,6 +37,19 @@ Público: `platform_operator` (escrita), `platform_support` e `platform_finance`
 | Suspender ou reativar | ✔ | ✖ | ✖ | ✖ | ✖ |
 | Alterar plano | ✔ | ✖ | ✔ (com aprovação dupla) | ✖ | ✖ |
 | Encerrar conta | ✔ (com aprovação de compliance) | ✖ | ✖ | ✔ (aprova) | ✖ |
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| platform_operator | operar a carteira de clientes | suspender/reativar com motivo | registrar motivo, ator e data (RN-1) | todos os clientes e estado | suspender, reativar, plano | — | — |
+| platform_support | atender o cliente | leitura da ficha | não alterar estado | clientes e estado | — | — | — |
+| platform_finance | receita por cliente | leitura; plano com aprovação dupla | não suspender | clientes, plano, licenças | plano (dupla aprovação) | — | — |
+| platform_compliance | governança L0 | aprovar encerramento | retenção antes de purga (RN-3) | clientes e estado | aprova encerramento | — | apontar abuso |
+| Administradora cliente | operar seus conjuntos | leitura própria em suspensão (RN-2); dados não apagados | pagar assinatura (M60) | própria conta | — | assinatura GestiaPH | via SAC/contrato |
+| Conjunto autogestionado | operar sem administradora | idem administradora | idem | própria conta | — | assinatura GestiaPH | via SAC/contrato |
+| Residente | serviço contínuo | não ser exposto no L0 | — | nada do L0 | — | cota ao conjunto (fora do L0) | via SAC/PQRS |
+| Plataforma (GestiaPH) | carteira saudável | — | histórico de estados íntegro | métricas de carteira | — | custo da operação | — |
 
 ## 4. Histórias e regras de negócio
 

@@ -29,7 +29,7 @@ Público: `platform_operator` (execução), `platform_support` (acompanha), clie
 | G-PLATFORM-ADMIN | `abierto` | Operador L0 precisa de papel validado. |
 | Coeficientes de propiedad horizontal | `[PENDENTE-ASESOR]` | Validação de coeficientes na importação (M1). |
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 | Ação | platform_operator | platform_support | Administrador do cliente |
 | --- | --- | --- | --- |
@@ -37,6 +37,17 @@ Público: `platform_operator` (execução), `platform_support` (acompanha), clie
 | Importar unidades | ✔ | ✖ | ✔ (no próprio tenant, após convite) |
 | Ver checklist | ✔ | ✔ | ✔ |
 | Marcar pronto para operar | ✔ | ✖ | ✖ |
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| platform_operator | entregar cliente operando | iniciar, importar, marcar pronto | passos idempotentes (RN-1); checklist completo (RN-3) | runs e checklist | pronto para operar | — | — |
+| platform_support | acompanhar o cliente | leitura do checklist | não executar passos | checklist | — | — | — |
+| Administrador do cliente | começar a operar | convite; importar unidades no próprio tenant | coeficientes válidos (RN-2) | próprio checklist | aceita convite | assinatura (M60, só após pronto — RN-4) | via SAC |
+| Administradora cliente | carteira provisionada | tenant próprio isolado (RLS) | dados de unidades verdadeiros | próprio tenant | — | assinatura GestiaPH | via SAC/contrato |
+| Residente | cadastro correto | convite só no contexto cliente (fora daqui) | — | nada do provisionamento | — | — | via SAC/PQRS |
+| Plataforma (GestiaPH) | go-live em dias | — | tenant falho não fatura (RN-4) | métricas de onboarding | — | custo de implantação | — |
 
 ## 4. Histórias e regras de negócio
 
