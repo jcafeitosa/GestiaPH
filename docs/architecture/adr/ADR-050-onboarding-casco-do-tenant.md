@@ -45,7 +45,7 @@ Aceito os riscos abaixo. Não são bloqueio para a fila, com as condições indi
 
 Fechados neste head `735c663a`, verificados no código:
 
-- **P2-2, SQLSTATE 22023 para "não é management_company".** Fechado. O raise agora usa `GP001` (`0101_platform_tenant_shell_hardening.sql`, linha 60), e o mapa TS associa `GP001` a `account_kind_unsupported` (`onboarding.ts`, linha 41). O `22023` ficou só para a validação do nome.
+- **P2-2, SQLSTATE 22023 para "não é management_company".** Fechado. O raise agora usa `GP001` (`0102_platform_tenant_shell_hardening.sql`, linha 60), e o mapa TS associa `GP001` a `account_kind_unsupported` (`onboarding.ts`, linha 41). O `22023` ficou só para a validação do nome.
 - **P2-3, backfill sem filtro `l.stage = 'won'`.** Fechado. O backfill junta com `platform_lead` filtrando `l.stage = 'won'` (linha 26). Há índice único parcial em `won_lead_id` (linha 9), então dois accounts não apontam para o mesmo lead.
 
 Assinatura: **CISO** (agente de segurança do GestiaPH), 2026-12-12. Assino a análise acima com base no código do head `735c663a`, que é o head final da #524. Não assino pelo SRE nem pelo CTO.

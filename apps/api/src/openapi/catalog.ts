@@ -47,6 +47,17 @@ import {
 } from "@gestiaph/contracts/intranet";
 import { workTasksListSchema } from "@gestiaph/contracts/workforce";
 import {
+  createAssignmentBodySchema,
+  createAssignmentResponseSchema,
+  createStaffInputSchema,
+  createStaffResponseSchema,
+  staffCatalogResponseSchema,
+  staffListResponseSchema,
+  staffOwnResponseSchema,
+  updateAssignmentResponseSchema,
+  updateStaffAssignmentInputSchema,
+} from "@gestiaph/contracts/staff";
+import {
   edgeAnnounceBodySchema,
   edgeAnnouncedSchema,
   edgeAnnounceStatusSchema,
@@ -894,6 +905,53 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH, Role.DIRECTOR, Role.STAFF],
     body: workTaskPatchBodySchema,
     response: workTaskResponseSchema,
+  },
+  "GET /v1/workforce/teams": {
+    access: "tenant",
+    tag: "workforce",
+    summary: "List staff teams and the role catalog",
+    roles: [Role.ADMIN_PH, Role.PORTERIA],
+    response: staffCatalogResponseSchema,
+  },
+  "POST /v1/workforce/staff": {
+    access: "tenant",
+    tag: "workforce",
+    summary: "Create a staff member, optionally with a first assignment",
+    roles: [Role.ADMIN_PH],
+    body: createStaffInputSchema,
+    response: createStaffResponseSchema,
+    successStatus: 201,
+  },
+  "GET /v1/workforce/staff": {
+    access: "tenant",
+    tag: "workforce",
+    summary: "List staff members with their assignments",
+    roles: [Role.ADMIN_PH],
+    response: staffListResponseSchema,
+  },
+  "GET /v1/workforce/staff/me": {
+    access: "tenant",
+    tag: "workforce",
+    summary: "Get the caller's own staff record",
+    roles: [Role.STAFF],
+    response: staffOwnResponseSchema,
+  },
+  "POST /v1/workforce/staff/:id/assignments": {
+    access: "tenant",
+    tag: "workforce",
+    summary: "Add a staff assignment",
+    roles: [Role.ADMIN_PH],
+    body: createAssignmentBodySchema,
+    response: createAssignmentResponseSchema,
+    successStatus: 201,
+  },
+  "PATCH /v1/workforce/staff/:id/assignments/:aid": {
+    access: "tenant",
+    tag: "workforce",
+    summary: "End or change a staff assignment",
+    roles: [Role.ADMIN_PH],
+    body: updateStaffAssignmentInputSchema,
+    response: updateAssignmentResponseSchema,
   },
   "GET /v1/security/incidents": {
     access: "tenant",

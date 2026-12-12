@@ -482,7 +482,14 @@
       "idx": 101,
       "version": "7",
       "when": 1798003900000,
-      "tag": "0101_platform_tenant_shell_hardening",
+      "tag": "0101_m52_staff_core",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1798004000000,
+      "tag": "0102_platform_tenant_shell_hardening",
       "breakpoints": true
     }
   ]
