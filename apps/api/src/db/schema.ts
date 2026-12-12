@@ -1799,6 +1799,95 @@ export const wifiEventCredential = pgTable(
   ],
 ).enableRLS();
 
+// M24 Proveedores (docs/specs/modulos/M24-proveedores.md §5). Migration 0101_m24_vendors_contracts.sql.
+// Money is amount_minor (bigint, integer minor units) plus currency (ISO 4217). Never numeric, never float (RN-6).
+// The tax id type is checked by the application against the country pack (RN-2), not by a CHECK here.
+// idempotency_key and idempotency_fingerprint back the Idempotency-Key header of the POST routes.
+export const vendors = pgTable(
+  "vendors",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    taxIdType: text("tax_id_type").notNull(),
+    taxId: text("tax_id").notNull(),
+    name: text("name").notNull(),
+    category: text("category").notNull(),
+    contactName: text("contact_name"),
+    contactEmail: text("contact_email"),
+    contactPhone: text("contact_phone"),
+    status: text("status").notNull().default("active"),
+    statusReason: text("status_reason"),
+    idempotencyKey: text("idempotency_key").notNull(),
+    idempotencyFingerprint: text("idempotency_fingerprint").notNull(),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => user.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("vendors_tax_identity_unique").on(t.copropertyId, t.taxIdType, t.taxId),
+    unique("vendors_id_coproperty_uq").on(t.id, t.copropertyId),
+    unique("vendors_idempotency_unique").on(t.copropertyId, t.idempotencyKey),
+    index("vendors_coproperty_status_idx").on(t.copropertyId, t.status),
+    index("vendors_coproperty_category_idx").on(t.copropertyId, t.category),
+    check("vendors_status_check", sql`${t.status} in ('active', 'suspended', 'blocked')`),
+    check(
+      "vendors_status_reason_check",
+      sql`${t.status} = 'active' or (${t.statusReason} is not null and btrim(${t.statusReason}) <> '')`,
+    ),
+    check("vendors_country_check", sql`${t.countryCode} ~ '^[A-Z]{2}$'`),
+    check("vendors_tax_id_check", sql`btrim(${t.taxId}) <> ''`),
+    check("vendors_name_check", sql`btrim(${t.name}) <> ''`),
+    copropertyIsolation("vendors_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const contracts = pgTable(
+  "contracts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    vendorId: uuid("vendor_id").notNull(),
+    startsOn: date("starts_on", { mode: "string" }).notNull(),
+    endsOn: date("ends_on", { mode: "string" }).notNull(),
+    slaText: text("sla_text"),
+    amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
+    currency: char("currency", { length: 3 }).notNull().default("COP"),
+    /** Reference to the document in the M16 repository (D-13: linked by reference, not by foreign key). */
+    documentRef: text("document_ref"),
+    status: text("status").notNull().default("vigente"),
+    idempotencyKey: text("idempotency_key").notNull(),
+    idempotencyFingerprint: text("idempotency_fingerprint").notNull(),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => user.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    // The vendor must belong to the same coproperty: a contract cannot point at another tenant's vendor (cross-tenant move).
+    foreignKey({
+      columns: [t.vendorId, t.copropertyId],
+      foreignColumns: [vendors.id, vendors.copropertyId],
+      name: "contracts_vendor_same_coproperty_fk",
+    }).onDelete("restrict"),
+    unique("contracts_idempotency_unique").on(t.copropertyId, t.idempotencyKey),
+    index("contracts_coproperty_ends_idx").on(t.copropertyId, t.endsOn),
+    index("contracts_vendor_idx").on(t.vendorId),
+    check("contracts_dates_check", sql`${t.endsOn} >= ${t.startsOn}`),
+    check("contracts_amount_check", sql`${t.amountMinor} >= 0`),
+    check("contracts_currency_check", sql`${t.currency} ~ '^[A-Z]{3}$'`),
+    check("contracts_status_check", sql`${t.status} in ('vigente', 'vencido', 'terminado')`),
+    copropertyIsolation("contracts_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
 // M16 documentos y contratos (docs/specs/modulos/M16-documentos-contratos.md §5). Every table is tenant data: RLS by
 // coproperty_id, FORCE in migration 0057. Bytes never enter the database: document_version.storage_ref is a
 // tenant-scoped key resolved by the storage adapter (RN-5). The jurisdiction rules the module reads live in the

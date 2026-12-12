@@ -4,6 +4,18 @@ import {
   announcementListResponseSchema,
 } from "@gestiaph/contracts/communications";
 import { ANNOUNCE_ROLES } from "../modules/communications/announcement-rules.ts";
+import {
+  contractCreateBodySchema,
+  contractCreateResponseSchema,
+  contractListResponseSchema,
+  vendorCreateBodySchema,
+  vendorCreateResponseSchema,
+  vendorListQuerySchema,
+  vendorListResponseSchema,
+  vendorPatchBodySchema,
+  vendorUnblockBodySchema,
+} from "@gestiaph/contracts/proveedores";
+import { CONTRACT_WRITE_ROLES, READ_ROLES, VENDOR_UNBLOCK_ROLES, VENDOR_WRITE_ROLES } from "../modules/proveedores/use-cases.ts";
 import { DOOR_UNLOCK_ROLE } from "../access/door-unlock-rules.ts";
 import { doorUnlockBodySchema, doorUnlockResponseSchema } from "@gestiaph/contracts/access";
 import { POLL_CLOSE_ROLES, POLL_MANAGE_ROLES, POLL_RESULTS_ROLES, POLL_VOTE_ROLES } from "../modules/polls/poll-rules.ts";
@@ -586,6 +598,67 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH, Role.STAFF],
     body: pqrsStatusBodySchema,
     response: pqrsDetailSchema,
+  },
+
+  // M24 proveedores, slice 1: vendors and contracts (docs/specs/modulos/M24-proveedores.md §3, §6)
+  "POST /v1/coproperties/:coproperty_id/vendors": {
+    access: "tenant",
+    tag: "proveedores",
+    summary: "Create a vendor (admin_ph; Idempotency-Key required)",
+    roles: VENDOR_WRITE_ROLES,
+    headers: [IDEMPOTENCY_KEY_PARAM],
+    body: vendorCreateBodySchema,
+    response: vendorCreateResponseSchema,
+    successStatus: 201,
+  },
+  "GET /v1/coproperties/:coproperty_id/vendors": {
+    access: "tenant",
+    tag: "proveedores",
+    summary: "List vendors (filters status and category; limit 1 to 100)",
+    roles: READ_ROLES,
+    query: vendorListQuerySchema,
+    response: vendorListResponseSchema,
+  },
+  "GET /v1/coproperties/:coproperty_id/vendors/:vendor_id": {
+    access: "tenant",
+    tag: "proveedores",
+    summary: "Get one vendor",
+    roles: READ_ROLES,
+    response: vendorCreateResponseSchema,
+  },
+  "PATCH /v1/coproperties/:coproperty_id/vendors/:vendor_id": {
+    access: "tenant",
+    tag: "proveedores",
+    summary: "Edit a vendor or change its status (admin_ph; suspend or block needs status_reason)",
+    roles: VENDOR_WRITE_ROLES,
+    body: vendorPatchBodySchema,
+    response: vendorCreateResponseSchema,
+  },
+  "POST /v1/coproperties/:coproperty_id/vendors/:vendor_id/unblock": {
+    access: "tenant",
+    tag: "proveedores",
+    summary: "Unblock a blocked vendor (admin_ph only; blocked -> active; reason required; Idempotency-Key required)",
+    roles: VENDOR_UNBLOCK_ROLES,
+    headers: [IDEMPOTENCY_KEY_PARAM],
+    body: vendorUnblockBodySchema,
+    response: vendorCreateResponseSchema,
+  },
+  "POST /v1/coproperties/:coproperty_id/vendors/:vendor_id/contracts": {
+    access: "tenant",
+    tag: "proveedores",
+    summary: "Create a contract for a vendor (admin_ph or director; Idempotency-Key required)",
+    roles: CONTRACT_WRITE_ROLES,
+    headers: [IDEMPOTENCY_KEY_PARAM],
+    body: contractCreateBodySchema,
+    response: contractCreateResponseSchema,
+    successStatus: 201,
+  },
+  "GET /v1/coproperties/:coproperty_id/vendors/:vendor_id/contracts": {
+    access: "tenant",
+    tag: "proveedores",
+    summary: "List the contracts of a vendor",
+    roles: READ_ROLES,
+    response: contractListResponseSchema,
   },
 
   // M17 encuestas y votación ligera

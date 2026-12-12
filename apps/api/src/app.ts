@@ -82,6 +82,15 @@ import {
   handleSubmitVendorBid,
 } from "./modules/procurement/handlers.ts";
 import {
+  handleUnblockVendor,
+  handleCreateContract,
+  handleCreateVendor,
+  handleGetVendor,
+  handleListContracts,
+  handleListVendors,
+  handlePatchVendor,
+} from "./modules/proveedores/handlers.ts";
+import {
   handleClosePoll,
   handleCreatePoll,
   handleGetPoll,
@@ -648,6 +657,21 @@ export function createApp() {
     .post("/v1/vendor-bids/:id/opening/countersign", ({ request, params }) =>
       runInRequestTx(() => handleCountersignVendorBidOpening(request, params.id)))
     .get("/v1/vendor-bids", ({ request }) => runInRequestTx(() => handleListVendorBids(request)))
+    // M24 proveedores, slice 1 (vendors and contracts). The path coproperty_id must equal the X-Coproperty-Id header.
+    .post("/v1/coproperties/:coproperty_id/vendors", ({ request, params }) =>
+      runInRequestTx(() => handleCreateVendor(request, params.coproperty_id)))
+    .get("/v1/coproperties/:coproperty_id/vendors", ({ request, params }) =>
+      runInRequestTx(() => handleListVendors(request, params.coproperty_id)))
+    .get("/v1/coproperties/:coproperty_id/vendors/:vendor_id", ({ request, params }) =>
+      runInRequestTx(() => handleGetVendor(request, params.coproperty_id, params.vendor_id)))
+    .patch("/v1/coproperties/:coproperty_id/vendors/:vendor_id", ({ request, params }) =>
+      runInRequestTx(() => handlePatchVendor(request, params.coproperty_id, params.vendor_id)))
+    .post("/v1/coproperties/:coproperty_id/vendors/:vendor_id/unblock", ({ request, params }) =>
+      runInRequestTx(() => handleUnblockVendor(request, params.coproperty_id, params.vendor_id)))
+    .post("/v1/coproperties/:coproperty_id/vendors/:vendor_id/contracts", ({ request, params }) =>
+      runInRequestTx(() => handleCreateContract(request, params.coproperty_id, params.vendor_id)))
+    .get("/v1/coproperties/:coproperty_id/vendors/:vendor_id/contracts", ({ request, params }) =>
+      runInRequestTx(() => handleListContracts(request, params.coproperty_id, params.vendor_id)))
     .all("/api/auth/*", ({ request }) => authHandler(request))
     .get("/v1/me", ({ user }) => ({ id: user.id, email: user.email, name: user.name }), { auth: true })
     .get("/v1/payments/wompi/merchant-config", async () =>

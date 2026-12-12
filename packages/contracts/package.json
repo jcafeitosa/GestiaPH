@@ -29,6 +29,7 @@
     "./errors": "./src/errors.ts",
     "./communications": "./src/communications.ts",
     "./access": "./src/access.ts",
+    "./proveedores": "./src/proveedores.ts",
     "./polls": "./src/polls.ts",
     "./push": "./src/push.ts"
   },
