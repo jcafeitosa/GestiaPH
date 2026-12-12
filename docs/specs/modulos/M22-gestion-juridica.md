@@ -318,3 +318,8 @@ Perguntas exatas ao asesor externo. Dono de todas: `Asesor legal CO (via Legal)`
 | M22-6 | Autorização judicial com acta (T-1) | E6 ext. | M10, M36, G-LEGAL-COBRANZA, Q-5 |
 | M22-7 | Centro jurídico DB-A/DB-B com pestañas Asesoría e Cobranza | E6 ext. | M14, M22-4, M8 |
 | M22-8 | Escalada PQRS M5 e comparendo M25 a expediente (T-11) | E6 ext. | M5, M25, G-LEGAL-OPS |
+
+## Fusão SD3..5 (2026-12-12)
+
+Resíduo de produto fundido de `docs/product/` (original arquivado em `docs/archive/2026-12/product/`); itens abaixo entram no backlog/aceite desta spec nas seções indicadas:
+- `modulo-cambio-contador-abogado.md`: 12,8 KB: modelo de vínculos, ownership por entidade, decisões fechadas 2026-12-08 → nova seção M22 §4 + M13 §4; ou M76 — decisão SD

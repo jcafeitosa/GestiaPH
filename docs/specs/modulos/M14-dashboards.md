@@ -365,3 +365,11 @@ Conflitos de fonte (registro: `docs/programa/registro-conflitos/M10a19.md`):
 | M14-8 | Eventos `DashboardWidgetViewed`, `DashboardAccessDenied` (RN-8, T-8) | G-OBS-DASHBOARD, D-6, Q-4 |
 | M14-9 | Shell DB-0 `/platform` com sessão de suporte (RN-4, T-4) | G-PLATFORM-ADMIN, D-3, D-7 |
 | M14-10 | Guarda de jurisdição: `country_code` obrigatório em layout e rejeição de `BR` (T-10) | Brasil fora do sistema (D-O1); pacote `CO` em `multi-pais-nucleo-y-adaptadores.md`; D-J3 |
+
+## Fusão SD3..5 (2026-12-12)
+
+Resíduo de produto fundido de `docs/product/` (original arquivado em `docs/archive/2026-12/product/`); itens abaixo entram no backlog/aceite desta spec nas seções indicadas:
+- `modulo-consolidado-financiero-grupo-administradora.md`: GAP-11: KPI agregados grupo, fluxo contador multi-sede, modelo borrador → M14 §1/§15 (spec não cita)
+- `modulo-dashboard-asesoria-juridica-cobranza.md`: 9,6 KB: modos A/B/C administradora-proveedora, contrato L1→L2, tabs jurídica/cobrança → M14 §1/§3 + M22 §1
+- `modulo-empresa-administradora.md`: 10,4 KB visão end-to-end da administradora; candidatos M59–M63/índice — não fundir num M só
+- `modulo-operacion-multi-sede.md`: portfolio administradora multi-sede; candidatos M14/M59–M63; corrigir alias M17 ao arquivar/fundir
