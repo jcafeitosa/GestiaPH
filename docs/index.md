@@ -274,6 +274,8 @@
 - [Varredura de páginas web e marketing 2026-12-11 (draft)](revisao/2026-12-11-varredura-paginas.md)
 - [Crítico — M36 2026-12-11](revisao/2026-12-11-m36-critico.md)
 - [QA — M36 2026-12-11](revisao/2026-12-11-m36-qa.md)
+- [Crítico — M44 2026-12-11](revisao/2026-12-11-m44-critico.md)
+- [QA — M44 2026-12-11](revisao/2026-12-11-m44-qa.md)
 - [Crítico — ONB-1 2026-12-11](revisao/2026-12-11-onb1-critico.md)
 - [QA — ONB-1 2026-12-11](revisao/2026-12-11-onb1-qa.md)
 - [Crítico — M24 proveedores 2026-12-11](revisao/2026-12-11-critic-m24-proveedores.md)

@@ -11477,6 +11477,30 @@
     "/v1/obligations": {
       "get": {
         "operationId": "getV1Obligations",
+        "parameters": [
+          {
+            "description": "First due date of the range, inclusive (YYYY-MM-DD).",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Last due date of the range, inclusive (YYYY-MM-DD).",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -11558,6 +11582,16 @@
             },
             "description": "Forbidden: missing role, or coproperty mismatch"
           },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -11589,7 +11623,8 @@
           "secretario_consejo",
           "revisor_fiscal",
           "accountant",
-          "admin_ph"
+          "admin_ph",
+          "director"
         ],
         "x-tenant-scoped": true
       }
@@ -12561,21 +12596,21 @@
         "operationId": "getV1Persons",
         "parameters": [
           {
+            "description": "Page size, 1 to 100. Default 50.",
             "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
-              "description": "Page size, 1 to 100. Default 50.",
               "pattern": "^0*(?:[1-9]|[1-9]\\d|100)$",
               "type": "string"
             }
           },
           {
+            "description": "Rows to skip. Default 0.",
             "in": "query",
             "name": "offset",
             "required": false,
             "schema": {
-              "description": "Rows to skip. Default 0.",
               "pattern": "^\\d+$",
               "type": "string"
             }
@@ -13069,6 +13104,7 @@
             "required": false,
             "schema": {
               "enum": [
+                "provisioning",
                 "active",
                 "suspended",
                 "closing",
@@ -13114,6 +13150,7 @@
                           },
                           "status": {
                             "enum": [
+                              "provisioning",
                               "active",
                               "suspended",
                               "closing",
@@ -13262,6 +13299,7 @@
                         },
                         "status": {
                           "enum": [
+                            "provisioning",
                             "active",
                             "suspended",
                             "closing",
@@ -22783,21 +22821,21 @@
         "operationId": "getV1Units",
         "parameters": [
           {
+            "description": "Page size, 1 to 100. Default 50.",
             "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
-              "description": "Page size, 1 to 100. Default 50.",
               "pattern": "^0*(?:[1-9]|[1-9]\\d|100)$",
               "type": "string"
             }
           },
           {
+            "description": "Rows to skip. Default 0.",
             "in": "query",
             "name": "offset",
             "required": false,
             "schema": {
-              "description": "Rows to skip. Default 0.",
               "pattern": "^\\d+$",
               "type": "string"
             }

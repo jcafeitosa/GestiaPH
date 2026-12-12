@@ -21,6 +21,7 @@ import { doorUnlockBodySchema, doorUnlockResponseSchema } from "@gestiaph/contra
 import { POLL_CLOSE_ROLES, POLL_MANAGE_ROLES, POLL_RESULTS_ROLES, POLL_VOTE_ROLES } from "../modules/polls/poll-rules.ts";
 import { Role } from "../auth/roles.ts";
 import { COUNCIL_SHELL_ROLES, FISCAL_OVERSIGHT_ROLES } from "../auth/roles.ts";
+import { OBLIGATION_READ_ROLES } from "../modules/operations/obligation-rules.ts";
 import { activeCopropertyBodySchema, acceptInvitationBodySchema, createInvitationBodySchema } from "@gestiaph/contracts/tenant";
 import {
   activeCopropertyResponseSchema,
@@ -308,6 +309,11 @@ const IDEMPOTENCY_KEY_PARAM = {
   required: true,
 } as const;
 
+const obligationListQuerySchema = z.object({
+  from: z.iso.date().optional().describe("First due date of the range, inclusive (YYYY-MM-DD)."),
+  to: z.iso.date().optional().describe("Last due date of the range, inclusive (YYYY-MM-DD)."),
+});
+
 /** Document readers: every role with a document capability. Residents see published assets of resident categories only. */
 const DOCUMENT_READ_ROLES = [
   Role.ADMIN_PH,
@@ -460,7 +466,10 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     access: "tenant",
     tag: "obligations",
     summary: "List legal and regulatory obligations",
-    roles: [...COUNCIL_SHELL_ROLES, ...FISCAL_OVERSIGHT_ROLES, Role.ADMIN_PH],
+    roles: OBLIGATION_READ_ROLES,
+    query: obligationListQuerySchema,
+    // The handler checks from/to itself and answers 422 (invalid_date, invalid_range), not 400.
+    validationErrors: ["422"],
     response: obligationsListSchema,
   },
 
