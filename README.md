@@ -11,14 +11,18 @@ Plataforma **SaaS multi-tenant** con **IA** para **copropiedades** — **mercado
 
 | Área | Caminho |
 | --- | --- |
-| API (Bun) | `apps/api/` |
-| Web (nginx estático → evoluir para SPA) | `apps/web/` |
+| API (Bun + Elysia) | `apps/api/` |
+| Web (Vite + React SPA) | `apps/web/` |
+| Marketing (Astro) | `apps/marketing/` |
+| Contratos compartilhados (Zod) | `packages/contracts/` |
+| Plugin OpenBot | `packages/openbot-plugin/` |
+| Infraestrutura (Compose, ArgoCD, OpenTofu, edge) | `infra/` |
 | Compose local | `compose.yaml` |
 | Documentação versionada | `docs/` |
 | Conhecimento OKF (local, gitignored) | `brain/` via `bun run brain:bootstrap` |
 | Grafo de código (local) | `.graphify/out/` via Graphify |
 
-**Remoto:** `https://github.com/jcafeitosa/GestiaPH` (privado).
+**Remoto:** `https://github.com/jcafeitosa/GestiaPH`.
 
 ## Início rápido (local)
 
@@ -31,7 +35,8 @@ bun run brain:bootstrap   # opcional: cópia inicial de brain/ para OpenKnowledg
 
 docker compose up -d --build
 curl -s http://127.0.0.1:3000/health
-open http://127.0.0.1:8080
+open http://127.0.0.1:8080   # portal web (apps/web)
+open http://127.0.0.1:4321   # site público (apps/marketing)
 ```
 
 ## Versionamento e releases

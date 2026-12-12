@@ -3,6 +3,8 @@ import {
   accessLogLine,
   metricsAuthorized,
   requestIdFrom,
+  assignRequestId,
+  requestIdOf,
   routeLabel,
   toPrometheusText,
 } from "./http.ts";
@@ -107,5 +109,20 @@ describe("requestIdFrom", () => {
     expect(requestIdFrom("ana@example.com")).not.toContain("@");
     expect(requestIdFrom("x".repeat(200))).not.toBe("x".repeat(200));
     expect(requestIdFrom(null)).toMatch(/^[0-9a-f-]{36}$/);
+  });
+});
+
+describe("assignRequestId", () => {
+  test("the id is assigned once per request and requestIdOf returns that same id", () => {
+    const req = new Request("http://localhost/x");
+    const id = assignRequestId(req);
+    expect(requestIdOf(req)).toBe(id);
+    expect(requestIdOf(req)).toBe(id);
+    expect(assignRequestId(new Request("http://localhost/x"))).not.toBe(id);
+  });
+
+  test("a plain client id is kept", () => {
+    const req = new Request("http://localhost/x", { headers: { "x-request-id": "client-req-12345" } });
+    expect(assignRequestId(req)).toBe("client-req-12345");
   });
 });

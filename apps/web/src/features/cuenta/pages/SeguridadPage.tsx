@@ -34,6 +34,7 @@ export default function SeguridadPage() {
   const [code, setCode] = useState("");
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
   const [qr, setQr] = useState<string | null>(null);
+  const [qrFailed, setQrFailed] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -45,9 +46,14 @@ export default function SeguridadPage() {
   useEffect(() => {
     if (!enrollment) return;
     let cancelled = false;
-    QRCode.toDataURL(enrollment.totpURI, { margin: 1, width: 220 }).then((url) => {
-      if (!cancelled) setQr(url);
-    });
+    QRCode.toDataURL(enrollment.totpURI, { margin: 1, width: 220 }).then(
+      (url) => {
+        if (!cancelled) setQr(url);
+      },
+      () => {
+        if (!cancelled) setQrFailed(true);
+      },
+    );
     return () => {
       cancelled = true;
     };
@@ -84,6 +90,8 @@ export default function SeguridadPage() {
       return;
     }
     setPassword("");
+    setQr(null);
+    setQrFailed(false);
     setEnrollment({ totpURI: data.totpURI, backupCodes: data.backupCodes });
   }
 
@@ -190,6 +198,7 @@ export default function SeguridadPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-6">
+            {qrFailed && <StateMessage variant="error" message={cuentaEs.qrError} />}
             {qr ? <img src={qr} alt={cuentaEs.qrAlt} width={220} height={220} className="self-center" /> : null}
             <section aria-labelledby="backup-title" className="flex flex-col gap-2">
               <h2 id="backup-title" className="text-sm font-medium">{cuentaEs.backupTitle}</h2>

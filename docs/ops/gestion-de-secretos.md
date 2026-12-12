@@ -56,5 +56,5 @@ que el CISO ya señaló en `WIFI_GUEST_MASTER_KEY` ([revisión CISO](../revisao/
 | `POSTGRES_RELAY_PASSWORD`, login de `gestiaph_relay` (opcional) | DB | Ver [runbook del rol dueño](runbook-db-owner-role.md#rol-de-login-del-relay-gestiaph_relay) |
 | `WOMPI_*` | API | Sandbox en desarrollo; producción solo en el gestor |
 | `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` | API, LiveKit | Mínimo 32 caracteres |
-| `WIFI_GUEST_MASTER_KEY`, `RADIUS_NAS_SECRET_KEY` | API (M70) | Misma regla de custodia y rotación que arriba |
+| `WIFI_GUEST_MASTER_KEY`, `RADIUS_NAS_SECRET_KEY` | API (M70) | Misma regla de custodia y rotación que arriba. `RADIUS_NAS_SECRET_KEY`: 32 bytes en base64 (`openssl rand -base64 32`); vacía = el registro del secreto de un NAS falla cerrado |
 | `RELEASE_PLEASE_TOKEN` | GitHub Actions | Token de privilegio mínimo, caducidad corta |

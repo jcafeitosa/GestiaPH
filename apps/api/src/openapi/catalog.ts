@@ -9,6 +9,7 @@ import { doorUnlockBodySchema, doorUnlockResponseSchema } from "@gestiaph/contra
 import { POLL_CLOSE_ROLES, POLL_MANAGE_ROLES, POLL_RESULTS_ROLES, POLL_VOTE_ROLES } from "../modules/polls/poll-rules.ts";
 import { Role } from "../auth/roles.ts";
 import { COUNCIL_SHELL_ROLES, FISCAL_OVERSIGHT_ROLES } from "../auth/roles.ts";
+import { OBLIGATION_READ_ROLES } from "../modules/operations/obligation-rules.ts";
 import { activeCopropertyBodySchema, acceptInvitationBodySchema, createInvitationBodySchema } from "@gestiaph/contracts/tenant";
 import {
   activeCopropertyResponseSchema,
@@ -43,8 +44,25 @@ import {
   intranetPostEnvelopeSchema,
   intranetPostPageSchema,
   intranetPostPatchBodySchema,
+  intranetEventCreateBodySchema,
+  intranetEventEnvelopeSchema,
+  intranetEventPageSchema,
+  intranetEventPatchBodySchema,
+  intranetRsvpBodySchema,
+  intranetRsvpEnvelopeSchema,
 } from "@gestiaph/contracts/intranet";
 import { workTasksListSchema } from "@gestiaph/contracts/workforce";
+import {
+  createAssignmentBodySchema,
+  createAssignmentResponseSchema,
+  createStaffInputSchema,
+  createStaffResponseSchema,
+  staffCatalogResponseSchema,
+  staffListResponseSchema,
+  staffOwnResponseSchema,
+  updateAssignmentResponseSchema,
+  updateStaffAssignmentInputSchema,
+} from "@gestiaph/contracts/staff";
 import {
   edgeAnnounceBodySchema,
   edgeAnnouncedSchema,
@@ -101,6 +119,7 @@ const noContentSchema = z.undefined();
 import {
   applyTemplateBodySchema,
   createSpaceNodeBodySchema,
+  configurationValidationSchema,
   spaceNodeCreatedSchema,
   spaceNodesListSchema,
 } from "../modules/spatial/schemas.ts";
@@ -113,7 +132,12 @@ import {
   parcelsPendingListSchema,
 } from "@gestiaph/contracts/operations";
 import { reservationCreateBodySchema, reservationCreateResponseSchema } from "@gestiaph/contracts/reservations";
-import { workTaskPatchBodySchema, workTaskResponseSchema } from "@gestiaph/contracts/workforce";
+import {
+  workTaskFromPqrsBodySchema,
+  workTaskFromPqrsResponseSchema,
+  workTaskPatchBodySchema,
+  workTaskResponseSchema,
+} from "@gestiaph/contracts/workforce";
 import { securityAlertBodySchema, securityAlertCreatedSchema, securityIncidentCreateBodySchema, securityIncidentCreateResponseSchema } from "@gestiaph/contracts/security";
 import { approvalVoteResponseSchema } from "@gestiaph/contracts/governance";
 import { monthCloseNotImplementedSchema } from "@gestiaph/contracts/finance";
@@ -295,6 +319,11 @@ const IDEMPOTENCY_KEY_PARAM = {
   required: true,
 } as const;
 
+const obligationListQuerySchema = z.object({
+  from: z.iso.date().optional().describe("First due date of the range, inclusive (YYYY-MM-DD)."),
+  to: z.iso.date().optional().describe("Last due date of the range, inclusive (YYYY-MM-DD)."),
+});
+
 /** Document readers: every role with a document capability. Residents see published assets of resident categories only. */
 const DOCUMENT_READ_ROLES = [
   Role.ADMIN_PH,
@@ -447,7 +476,10 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     access: "tenant",
     tag: "obligations",
     summary: "List legal and regulatory obligations",
-    roles: [...COUNCIL_SHELL_ROLES, ...FISCAL_OVERSIGHT_ROLES, Role.ADMIN_PH],
+    roles: OBLIGATION_READ_ROLES,
+    query: obligationListQuerySchema,
+    // The handler checks from/to itself and answers 422 (invalid_date, invalid_range), not 400.
+    validationErrors: ["422"],
     response: obligationsListSchema,
   },
 
@@ -560,6 +592,15 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH, Role.RESIDENTE, Role.COPROPIETARIO],
     body: pqrsCreateBodySchema,
     response: pqrsDetailSchema,
+    successStatus: 201,
+  },
+  "POST /v1/pqrs/:id/work-task": {
+    access: "tenant",
+    tag: "pqrs",
+    summary: "Create a work task from a PQRS request",
+    roles: [Role.ADMIN_PH, Role.DIRECTOR],
+    body: workTaskFromPqrsBodySchema,
+    response: workTaskFromPqrsResponseSchema,
     successStatus: 201,
   },
   "GET /v1/pqrs/:id": {
@@ -699,6 +740,14 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
       Role.SECRETARIO_CONSEJO,
     ],
     response: spaceNodesListSchema,
+  },
+  // Directorio: configuration validation computed on the server (unitNodes)
+  "GET /v1/space-nodes/validation": {
+    access: "tenant",
+    tag: "directorio",
+    summary: "Read the directorio configuration validation",
+    roles: [Role.ADMIN_PH, Role.DIRECTOR, Role.PRESIDENTE_CONSEJO, Role.CONSEJERO, Role.TESORERO_CONSEJO, Role.SECRETARIO_CONSEJO],
+    response: configurationValidationSchema,
   },
   "POST /v1/space-nodes": {
     access: "tenant",
@@ -876,6 +925,53 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH, Role.DIRECTOR, Role.STAFF],
     body: workTaskPatchBodySchema,
     response: workTaskResponseSchema,
+  },
+  "GET /v1/workforce/teams": {
+    access: "tenant",
+    tag: "workforce",
+    summary: "List staff teams and the role catalog",
+    roles: [Role.ADMIN_PH, Role.PORTERIA],
+    response: staffCatalogResponseSchema,
+  },
+  "POST /v1/workforce/staff": {
+    access: "tenant",
+    tag: "workforce",
+    summary: "Create a staff member, optionally with a first assignment",
+    roles: [Role.ADMIN_PH],
+    body: createStaffInputSchema,
+    response: createStaffResponseSchema,
+    successStatus: 201,
+  },
+  "GET /v1/workforce/staff": {
+    access: "tenant",
+    tag: "workforce",
+    summary: "List staff members with their assignments",
+    roles: [Role.ADMIN_PH],
+    response: staffListResponseSchema,
+  },
+  "GET /v1/workforce/staff/me": {
+    access: "tenant",
+    tag: "workforce",
+    summary: "Get the caller's own staff record",
+    roles: [Role.STAFF],
+    response: staffOwnResponseSchema,
+  },
+  "POST /v1/workforce/staff/:id/assignments": {
+    access: "tenant",
+    tag: "workforce",
+    summary: "Add a staff assignment",
+    roles: [Role.ADMIN_PH],
+    body: createAssignmentBodySchema,
+    response: createAssignmentResponseSchema,
+    successStatus: 201,
+  },
+  "PATCH /v1/workforce/staff/:id/assignments/:aid": {
+    access: "tenant",
+    tag: "workforce",
+    summary: "End or change a staff assignment",
+    roles: [Role.ADMIN_PH],
+    body: updateStaffAssignmentInputSchema,
+    response: updateAssignmentResponseSchema,
   },
   "GET /v1/security/incidents": {
     access: "tenant",
@@ -1078,6 +1174,45 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH],
     response: intranetPostEnvelopeSchema,
     body: intranetPostPatchBodySchema,
+  },
+
+  "GET /v1/intranet/events": {
+    access: "tenant",
+    tag: "intranet",
+    summary: "List upcoming agenda events with the caller's RSVP",
+    roles: INTRANET_READ_ROLES,
+    response: intranetEventPageSchema,
+  },
+  "POST /v1/intranet/events": {
+    access: "tenant",
+    tag: "intranet",
+    summary: "Create an agenda event",
+    roles: [Role.ADMIN_PH],
+    response: intranetEventEnvelopeSchema,
+    body: intranetEventCreateBodySchema,
+  },
+  "PATCH /v1/intranet/events/:id": {
+    access: "tenant",
+    tag: "intranet",
+    summary: "Edit or cancel an agenda event before it starts",
+    roles: [Role.ADMIN_PH],
+    response: intranetEventEnvelopeSchema,
+    body: intranetEventPatchBodySchema,
+  },
+  "PUT /v1/intranet/events/:id/rsvp": {
+    access: "tenant",
+    tag: "intranet",
+    summary: "Record the caller's RSVP to an agenda event",
+    roles: [Role.RESIDENTE, Role.COPROPIETARIO, Role.ADMIN_PH, ...COUNCIL_SHELL_ROLES],
+    response: intranetRsvpEnvelopeSchema,
+    body: intranetRsvpBodySchema,
+  },
+  "GET /v1/intranet/events/:id/ics": {
+    access: "tenant",
+    tag: "intranet",
+    summary: "Download one agenda event as an iCalendar file",
+    roles: INTRANET_READ_ROLES,
+    response: intranetEventEnvelopeSchema,
   },
 
   // Platform: coproperties and finance

@@ -33,11 +33,9 @@ type Fields = { scope: string; email: string; closesAt: string };
 export default function AdminInvitacionesPage() {
   const [fields, setFields] = useState<Fields>({ scope: "", email: "", closesAt: "" });
   const [errors, setErrors] = useState<Partial<Record<keyof Fields, string>>>({});
-  const [copied, setCopied] = useState(false);
 
   const mutation = useMutation({
     mutationFn: createVendorInvitation,
-    onSuccess: () => setCopied(false),
   });
 
   const issued: VendorInvitationIssued | undefined = mutation.data;
@@ -64,16 +62,6 @@ export default function AdminInvitacionesPage() {
     if (next.scope || next.email || next.closesAt || !closesAtIso) return;
 
     mutation.mutate({ scope_title: scope, contact_email: email, closes_at: closesAtIso });
-  };
-
-  const copyLink = async () => {
-    if (!inviteLink) return;
-    try {
-      await navigator.clipboard.writeText(inviteLink);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
   };
 
   return (
@@ -142,15 +130,7 @@ export default function AdminInvitacionesPage() {
                 </AlertDescription>
               </Alert>
               {inviteLink ? (
-                <div className="grid gap-2">
-                  <p className="text-sm font-medium">{t.linkLabel}</p>
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <Input readOnly value={inviteLink} aria-label={t.linkLabel} className="min-h-11 font-mono text-xs sm:min-h-9" />
-                    <Button type="button" variant="outline" className="min-h-11 sm:min-h-9" onClick={() => void copyLink()}>
-                      {copied ? t.linkCopied : t.linkCopy}
-                    </Button>
-                  </div>
-                </div>
+                <InvitationLink key={inviteLink} link={inviteLink} />
               ) : (
                 <StateMessage variant="error" message={t.linkMissing} />
               )}
@@ -158,6 +138,39 @@ export default function AdminInvitacionesPage() {
           )}
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+function InvitationLink({ link }: { link: string }) {
+  const [copyStatus, setCopyStatus] = useState<"idle" | "pending" | "copied" | "failed">("idle");
+
+  const copyLink = async () => {
+    setCopyStatus("pending");
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopyStatus("copied");
+    } catch {
+      setCopyStatus("failed");
+    }
+  };
+
+  return (
+    <div className="grid gap-2">
+      <p className="text-sm font-medium">{t.linkLabel}</p>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Input readOnly value={link} aria-label={t.linkLabel} className="min-h-11 font-mono text-xs sm:min-h-9" />
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 sm:min-h-9"
+          disabled={copyStatus === "pending"}
+          onClick={() => void copyLink()}
+        >
+          {copyStatus === "copied" ? t.linkCopied : t.linkCopy}
+        </Button>
+      </div>
+      {copyStatus === "failed" && <StateMessage variant="error" message={t.linkCopyFailed} />}
     </div>
   );
 }

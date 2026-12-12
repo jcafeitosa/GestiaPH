@@ -21,6 +21,7 @@ import { enterOwnerTenantScope } from "../../tenant/rls.ts";
 import { vendorBidIntegrityAlerts } from "../../db/schema.ts";
 import { verifyCoproperty, type OpenedBidCheck } from "./vendor-bid-integrity.ts";
 import type { BidSealKeyring } from "./vendor-bid-seal.ts";
+import { logError } from "../../observability/logger.ts";
 
 /** Name of the scheduled job, as registered. */
 export const VENDOR_BID_INTEGRITY_JOB = "vendor-bid-integrity";
@@ -88,7 +89,7 @@ export async function recordIntegrityDivergences(copropertyId: string, bidIds: s
 
 /** The default alert sender while no alert channel exists: one structured error line per alert, no values. */
 export const logIntegrityAlert: AlertSender = async (alert) => {
-  console.error("vendor_bid_integrity_alert", { ...alert, channel: "none [PENDENTE canal de alerta]" });
+  logError("vendor_bid_integrity_alert", { ...alert, channel: "none [PENDENTE canal de alerta]" });
 };
 
 /**
@@ -112,12 +113,12 @@ export async function runVendorBidIntegrityJob(deps: IntegrityJobDeps): Promise<
       await record(copropertyId, result.divergent);
     } catch (err) {
       recordFailures.push(copropertyId);
-      console.error("vendor_bid_integrity_record_failed", { job: VENDOR_BID_INTEGRITY_JOB, coproperty_id: copropertyId, divergent: result.divergent.length, error: String(err) });
+      logError("vendor_bid_integrity_record_failed", { job: VENDOR_BID_INTEGRITY_JOB, coproperty_id: copropertyId, divergent: result.divergent.length }, err);
     }
     try {
       await deps.alert({ job: VENDOR_BID_INTEGRITY_JOB, coproperty_id: copropertyId, divergent: result.divergent.length });
     } catch (err) {
-      console.error("vendor_bid_integrity_alert_failed", { job: VENDOR_BID_INTEGRITY_JOB, coproperty_id: copropertyId, error: String(err) });
+      logError("vendor_bid_integrity_alert_failed", { job: VENDOR_BID_INTEGRITY_JOB, coproperty_id: copropertyId }, err);
     }
   }
   if (recordFailures.length > 0) {
@@ -151,7 +152,7 @@ export function startScheduledJobs(
   timers: SchedulerTimers = {
     setInterval: (handler, ms) => setInterval(handler, ms),
     clearInterval: (handle) => clearInterval(handle as ReturnType<typeof setInterval>),
-    onError: (job, err) => console.error("scheduled_job_failed", { job, error: String(err) }),
+    onError: (job, err) => logError("scheduled_job_failed", { job }, err),
   },
 ): () => void {
   const handles = jobs.map((job) =>

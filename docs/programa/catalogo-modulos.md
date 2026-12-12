@@ -264,3 +264,15 @@ IDs COO consolidados: **M15** Patrimonio = **M23**; **M16** Proveedores = **M24*
 Canónico main + [wireframes-texto/m27-m30](wireframes-texto/README.md). Relacionado: [modelo-clientes-dashboards-integrados.md](modelo-clientes-dashboards-integrados.md). Fusões: M27 Marketplace conjunto → superfície de **M27** Vitrine; M28 Ofertas y cupões → **M30**; dashboards Director/Admin → **M14**; M31 transferências → **M35**.
 
 *Pantallas: main `wireframes-texto/m27`–`m30`; flujos de transferências/conciliación: M35 ([blueprint](../architecture/blueprint-desenvolvimento.md), `transfer/`, shell DB-F).*
+
+## Plataforma L0 (M59–M63)
+
+Módulos do contexto **plataforma** (operação da própria GestiaPH). Ecossistemas e convenção de nomes: [ecosistemas-plataforma-y-clientes.md](ecosistemas-plataforma-y-clientes.md). As páginas reais já estão na main; shells restantes em `features/plataforma/areas.ts` (soporte, cumplimiento, observabilidad, marketplace, sistema).
+
+| ID | Módulo | Escopo | Spec | Web |
+| --- | --- | --- | --- | --- |
+| **M59** | Administración de clientes L0 | Ciclo de vida de la cuenta cliente GestiaPH, planes, licencias, estado | [spec](../specs/modulos/M59-administracion-clientes-l0.md) | `/plataforma/clientes` |
+| **M60** | Facturación y finanzas SaaS L0 | Suscripción, factura electrónica de la GestiaPH, MRR, notas de crédito | [spec](../specs/modulos/M60-facturacion-saas-l0.md) | `/plataforma/facturacion` |
+| **M61** | Ventas y CRM L0 | Leads B2B, pipeline, propuestas, handoff a onboarding | [spec](../specs/modulos/M61-ventas-crm-l0.md) | `/plataforma/ventas` |
+| **M62** | Onboarding de clientes L0 | Provisionamiento de administradora o conjunto y checklist de go-live | [spec](../specs/modulos/M62-onboarding-clientes-l0.md) | `/plataforma/provisionamiento` |
+| **M63** | Operaciones de plataforma L0 | Salud por servicio, incidentes, feature flags, jobs | [spec](../specs/modulos/M63-operaciones-plataforma-l0.md) | `/plataforma/operaciones` |

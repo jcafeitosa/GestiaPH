@@ -17,6 +17,16 @@ export const spaceNodeSchema = z.object({
 
 export const spaceNodesListSchema = z.object({ nodes: z.array(spaceNodeSchema) });
 export const spaceNodeCreatedSchema = z.object({ node: spaceNodeSchema });
+export const configurationValidationSchema = z.object({
+  validation: z.object({
+    unitNodes: z.object({
+      status: z.enum(["ok", "fail"]),
+      total: z.number().int(),
+      withoutNode: z.number().int(),
+    }),
+    sectorRepresentatives: z.object({ status: z.literal("pending_migration") }),
+  }),
+});
 
 export const createSpaceNodeBodySchema = z.object({
   parent_id: z.string().uuid().nullable().optional(),

@@ -1,10 +1,20 @@
 // Demo users: one per role and tenant, so every role can log in and see its own dashboard. Idempotent.
-// Also the optional platform owner (SEED_OWNER_EMAIL + SEED_OWNER_PASSWORD, read from the local .env, never committed).
+// Also the optional platform owner (PLATFORM_OWNER_EMAIL + PLATFORM_OWNER_PASSWORD, read from the local .env, never committed).
 import { eq } from "drizzle-orm";
 import { auth } from "../../../auth/auth.ts";
 import { db } from "../../client.ts";
 import { platformRoleGrants, user } from "../../schema.ts";
-import { CO_A, CO_B, CO_C, DEMO_PASSWORD, MC_A, MC_B } from "../context.ts";
+import {
+	CO_A,
+	CO_B,
+	CO_C,
+	CO_D,
+	DEMO_PASSWORD,
+	MC_A,
+	MC_B,
+	PLATFORM_OWNER,
+} from "../context.ts";
+import { PLATFORM_OWNER_NAME } from "../platform-owner-config.ts";
 
 export type DemoUserKey =
 	| "copropietarioA"
@@ -16,6 +26,7 @@ export type DemoUserKey =
 	| "residenteA"
 	| "adminC"
 	| "copropietarioC"
+	| "copropietarioSuspendido"
 	| "owner";
 
 export type DemoUsers = Record<DemoUserKey, string>;
@@ -83,6 +94,13 @@ export const DEMO_MEMBERSHIPS: DemoMembership[] = [
 		managementCompanyId: MC_B,
 		roles: ["copropietario"],
 	},
+	{
+		// Único vínculo de este usuario: la copropiedad tiene el vínculo SUSPENDIDO (memberships.ts).
+		key: "copropietarioSuspendido",
+		copropertyId: CO_D,
+		managementCompanyId: MC_A,
+		roles: ["copropietario"],
+	},
 ];
 
 // Email per key. The .local domain never delivers mail; the seed verifies these accounts itself.
@@ -102,6 +120,10 @@ const EMAILS: Record<
 		name: "Dev Administradora Norte",
 	},
 	copropietarioC: { email: "dev-c@gestiaph.local", name: "Dev C" },
+	copropietarioSuspendido: {
+		email: "dev-vinculo-suspendido@gestiaph.local",
+		name: "Dev Vínculo Suspendido",
+	},
 };
 
 async function ensureUser(
@@ -133,18 +155,12 @@ export async function seedUsers(): Promise<DemoUsers> {
 	}
 
 	// Optional platform owner: platform_operator grant (global) plus admin_ph in copropiedad A (see memberships module).
-	const ownerEmail = process.env.SEED_OWNER_EMAIL;
-	const ownerPassword = process.env.SEED_OWNER_PASSWORD;
-	if (ownerEmail || ownerPassword) {
-		if (!ownerEmail || !ownerPassword || ownerPassword.length < 12) {
-			throw new Error(
-				"SEED_OWNER_EMAIL and SEED_OWNER_PASSWORD (>= 12 chars) must be set together",
-			);
-		}
+	// The configuration was validated in context.ts before any write; not configured means no owner.
+	if (PLATFORM_OWNER.status === "ready") {
 		ids.owner = await ensureUser(
-			ownerEmail,
-			process.env.SEED_OWNER_NAME ?? "Owner",
-			ownerPassword,
+			PLATFORM_OWNER.email,
+			PLATFORM_OWNER_NAME,
+			PLATFORM_OWNER.password,
 		);
 		await db
 			.insert(platformRoleGrants)

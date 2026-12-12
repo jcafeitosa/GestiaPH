@@ -3,8 +3,10 @@ import { PASSWORD, resetAuthRateLimit, signIn } from "./helpers";
 
 // Login with the real API and the seeded tenants (apps/api/src/db/seed.ts). Each role lands on its own dashboard.
 // Credentials come from the environment (never committed): E2E_REAL_PASSWORD for the seed users,
-// E2E_REAL_OWNER_PASSWORD for the optional platform owner created when SEED_OWNER_EMAIL is set.
+// PLATFORM_OWNER_EMAIL and E2E_REAL_OWNER_PASSWORD for the optional platform owner, created by the seed only when
+// PLATFORM_OWNER_EMAIL and PLATFORM_OWNER_PASSWORD are both set. The e-mail is never hard-coded here.
 
+const OWNER_EMAIL = process.env.PLATFORM_OWNER_EMAIL ?? "";
 const OWNER_PASSWORD = process.env.E2E_REAL_OWNER_PASSWORD ?? "";
 
 test.beforeAll(() => {
@@ -39,7 +41,7 @@ test("contraseña incorrecta: se queda en /entrar con el mensaje de error", asyn
 });
 
 test("platform owner sin 2FA va primero a /cuenta/seguridad", async ({ page }) => {
-  test.skip(!OWNER_PASSWORD, "E2E_REAL_OWNER_PASSWORD not set: the owner is created only when SEED_OWNER_EMAIL is set");
-  await signIn(page, "owner-qa@gestiaph.local", OWNER_PASSWORD);
+  test.skip(!OWNER_EMAIL || !OWNER_PASSWORD, "PLATFORM_OWNER_EMAIL and E2E_REAL_OWNER_PASSWORD must both be set: the owner exists only when the seed gets PLATFORM_OWNER_EMAIL and PLATFORM_OWNER_PASSWORD");
+  await signIn(page, OWNER_EMAIL, OWNER_PASSWORD);
   await expect.poll(() => new URL(page.url()).pathname, { timeout: 15_000 }).toBe("/cuenta/seguridad");
 });
