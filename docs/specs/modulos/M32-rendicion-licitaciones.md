@@ -251,11 +251,9 @@ Desempenho: listas paginadas por cursor; hash do paquete calculado na publicaç�
 
 Verificado com grep e leitura em `apps/api/src`, `apps/web/src`, `packages/contracts/src`, `apps/api/db/migrations`:
 
-- Fixtures (rotuladas, não produto):
-  - `apps/api/src/modules/domain/dev-fixtures.ts`: tipo `RendicionPeriod` (l.19) e rendição `2025-Q3` com `prestacion_administradora_required: true` (l.33-38). `approvals` com `module_ref: "M32"`: `apps/api/src/modules/governance/store.ts:116` (`appr-002`).
-  - `apps/api/src/modules/domain/dev-fixtures.ts`: `getRendicionOpenPeriod` (l.49) e `portalTransparenciaNivel` (l.73, retorna `"estandar"` só para a copropiedade de fixture).
+- Fixture antiga removida: `apps/api/src/modules/domain/dev-fixtures.ts` não existe mais; nenhum dado de fixture de rendición é servido. Seed de aprovações com `module_ref: "M32"`: `apps/api/src/modules/governance/store.ts:111` (`seedApprovalFixtures`).
 - Rota real: `apps/api/src/app.ts:133-134` (`GET /v1/governance/rendicion-status`); handler em `apps/api/src/modules/governance/handlers.ts:54-73` (RBAC council, `admin_ph`, `revisor_fiscal`; resposta `{open_period, status, prestacion_administradora_required}`).
-- Widgets: `apps/api/src/modules/council/handlers.ts:28-50` (`rendicion_period_open_m32`, `prestacion_administradora_pending`, `portal_transparencia_nivel`).
+- Widgets: `apps/api/src/modules/council/handlers.ts:36-39` — os três (`rendicion_period_open_m32`, `prestacion_administradora_pending`, `portal_transparencia_nivel`) retornam `null` até a persistência de rendición; a fixture `domain/dev-fixtures.ts` foi removida e nenhum dado de fixture é servido.
 - Contratos: `packages/contracts/src/governance.ts:19-23` (`rendicionStatusSchema`); `packages/contracts/src/council.ts:9-11`.
 - Web: `apps/web/src/features/consejo/pages/ConsejoRendicionPage.tsx`; `apps/web/src/api/governance.ts` (`fetchApprovals`, `voteApproval`).
 - Stub de M43 (não é M32): `apps/api/src/modules/procurement/handlers.ts:1-21` (`GET /v1/public/vendor-bids/:token`, rota em `apps/api/src/app.ts:174`). O stub responde `coproperty_id` sem sessão e carrega `_note: "Stub E1"`.

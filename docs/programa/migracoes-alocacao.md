@@ -1,12 +1,17 @@
 ---
 title: Alocação de números e `when` das migrações
-status: accepted
+status: superseded
 locale: pt-BR
 last_updated: 2026-12-10
 owner: CTO
 ---
 
 # Alocação de migrações
+
+> **Superseded (2026-12-12):** a fila viva e as regras vigentes moram em
+> [docs/engineering/banco-de-dados/fila-migrations.md](../engineering/banco-de-dados/fila-migrations.md)
+> e [README de banco](../engineering/banco-de-dados/README.md). A tabela
+> abaixo (0084–0131) não corresponde ao que mergeou e não aloca nada.
 
 Único ponto de alocação de número de migração do GestiaPH. Quem precisa de migração pede ao CTO; ninguém escolhe número sozinho.
 
