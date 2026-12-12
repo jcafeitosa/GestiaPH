@@ -23,9 +23,9 @@ Pantallas en lobby, ascensor o zona común con **playlist editorial** controlada
 | **Contenido** | Playlists **whitelist**: avisos conjunto, normativa interna, piezas del admin o campañas **gestionadas** GestiaPH con contrato explícito. |
 | **Excepción** | Red programática solo con **acta CEO** + **G-MEDIA** + **G-ADS** + opinión legal — **fuera de v1**. |
 
-Refuerzo contractual en anexo hardware y en UI admin: «Modo editorial — sin subastas de anuncios». Copy ventas: ver [gtm-es-co.md](../programa/gtm-es-co.md) (sin CPM programático ni «ingresos pasivos garantizados» por pantallas). Debate: [debate-cco-detalle-es-co.md](../programa/debates/debate-cco-detalle-es-co.md).
+Refuerzo contractual en anexo hardware y en UI admin: «Modo editorial — sin subastas de anuncios». Copy ventas: ver [gtm-es-co.md](../archive/2026-12/programa/gtm-es-co.md) (sin CPM programático ni «ingresos pasivos garantizados» por pantallas). Debate: [debate-cco-detalle-es-co.md](../archive/2026-12/programa/debates/debate-cco-detalle-es-co.md).
 
-**Límite v1:** máx. 1 slot patrocinado cada 10 piezas editoriales ([debate-cco](../programa/debates/debate-cco.md) R1).
+**Límite v1:** máx. 1 slot patrocinado cada 10 piezas editoriales ([debate-cco](../archive/2026-12/programa/debates/debate-cco.md) R1).
 | **Por defecto** | **No** se conecta a SSP/DSP, **no** RTB/OpenRTB, **no** píxeles de remarketing cross-site. |
 | **Contenido** | Solo playlists **whitelist**: avisos conjunto, normativa interna, piezas cargadas por admin o campañas **gestionadas** GestiaPH con contrato explícito. |
 | **Excepción** | Cualquier red programática requiere **acta CEO** + **G-MEDIA** + **G-ADS** + opinión legal — **fuera de v1**. |
@@ -42,7 +42,7 @@ Esta prohibición es **contractual** en anexo hardware y en UI admin («Modo edi
 
 ## Pricing narrative
 
-- **Capa B:** implementación one-time + fee mensual por pantalla (alineado a [gtm-es-co.md](../programa/gtm-es-co.md) — validar CFO antes de publicar cifras).
+- **Capa B:** implementación one-time + fee mensual por pantalla (alineado a [gtm-es-co.md](../archive/2026-12/programa/gtm-es-co.md) — validar CFO antes de publicar cifras).
 - **Capa C:** paquetes locales (p. ej. «Comercio zona 500 m») — **CPM fijo contractual**, no auction.
 
 ## Gate
@@ -55,13 +55,13 @@ Esta prohibición es **contractual** en anexo hardware y en UI admin («Modo edi
 
 ## Referencias
 
-- [Catálogo M20](../programa/catalogo-modulos.md)
+- [Catálogo M20](../archive/2026-12/programa/catalogo-modulos.md)
 - [Posicionamiento D11](posicionamento-soma-competidores.md)
 - [Integración hardware / MQTT](../engineering/integracion-hardware-acceso.md)
 - [Glosario es-CO](glossario-es-co.md)
 
 - [modulo-ecossistema-marketplace.md](modulo-ecossistema-marketplace.md)
-- [debate-cco.md](../programa/debates/debate-cco.md) — rodadas 1 y 5
+- [debate-cco.md](../archive/2026-12/programa/debates/debate-cco.md) — rodadas 1 y 5
 
 ## Convención PT (engenharia) → es-CO (UI)
 

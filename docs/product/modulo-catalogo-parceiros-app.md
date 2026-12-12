@@ -45,8 +45,8 @@ No mostrar banner home M30 hasta adopción ≥60 % unidades (meta CMO) salvo wai
 
 ## Referencias
 
-- [debate-cco.md](../programa/debates/debate-cco.md) — rodada 4
-- [gtm-es-co.md](../programa/gtm-es-co.md)
+- [debate-cco.md](../archive/2026-12/programa/debates/debate-cco.md) — rodada 4
+- [gtm-es-co.md](../archive/2026-12/programa/gtm-es-co.md)
 
 ## Fluxo end-to-end
 

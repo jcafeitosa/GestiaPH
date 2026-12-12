@@ -78,7 +78,7 @@ sequenceDiagram
 
 ## Entrenamiento
 
-- Simulacro anual — checklist **SST-W1** ([wireframes-texto-sst-w1-comite.md](../programa/wireframes-texto-sst-w1-comite.md)).
+- Simulacro anual — checklist **SST-W1** ([wireframes-texto-sst-w1-comite.md](../archive/2026-12/programa/wireframes-texto-sst-w1-comite.md)).
 - Portería: capacitación **M11** task «crisis_publish_dry_run».
 
 ## Gate
@@ -89,4 +89,4 @@ sequenceDiagram
 
 - [modulo-comunicaciones-conjunto.md](../product/modulo-comunicaciones-conjunto.md)
 - [modulo-seguridad-conjunto.md](../product/modulo-seguridad-conjunto.md)
-- [debate-coo-detalle-es-co.md](../programa/debates/debate-coo-detalle-es-co.md)
+- [debate-coo-detalle-es-co.md](../archive/2026-12/programa/debates/debate-coo-detalle-es-co.md)

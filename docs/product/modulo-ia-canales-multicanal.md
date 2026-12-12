@@ -119,6 +119,6 @@ Registrar **ADR-008-ia-assistants.md** (proposed) antes de gate 4 implementaçã
 
 ## Referencias
 
-- [debate-critic R6](../programa/debates/debate-critic.md)
+- [debate-critic R6](../archive/2026-12/programa/debates/debate-critic.md)
 - [Integración WhatsApp](../engineering/integracion-comunicaciones-whatsapp.md)
 - [M6 comunicaciones](modulo-comunicaciones-conjunto.md) § IA

@@ -13,7 +13,7 @@ import type { Role } from "../types.ts";
  * real routes in routes.ts and must not be duplicated as shells here.
  * Route ids are English identifiers; the path is Spanish, as the shipped routes are.
  * Each area is a shell until its module spec is `pronto`
- * (docs/programa/ecosistemas-plataforma-y-clientes.md §5.1).
+ * (docs/archive/2026-12/programa/ecosistemas-plataforma-y-clientes.md §5.1).
  */
 export type PlataformaArea = {
   path: string;

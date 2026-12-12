@@ -67,7 +67,7 @@ DB-B: **plantilla** empresa → instanciar por conjunto con edición local.
 
 ## Integración M3/M4
 
-Jornada demo **J4**: aviso tras evento portería ([jornadas-usuario.md](../programa/jornadas-usuario.md)). El aviso puede **prefijarse** desde plantilla con datos de incidente (sin exponer PII del visitante).
+Jornada demo **J4**: aviso tras evento portería ([jornadas-usuario.md](../archive/2026-12/programa/jornadas-usuario.md)). El aviso puede **prefijarse** desde plantilla con datos de incidente (sin exponer PII del visitante).
 
 ## Criterios de acepte
 

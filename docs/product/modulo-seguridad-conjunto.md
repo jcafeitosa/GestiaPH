@@ -107,10 +107,10 @@ Widgets Admin: incidentes abiertos, rondas hoy, lectores offline, último pánic
 
 ## Referencias
 
-- [Debate CSO (resumen)](../programa/debates/debate-cso.md) · [detalle es-CO](../programa/debates/debate-cso-detalle-es-co.md)
+- [Debate CSO (resumen)](../archive/2026-12/programa/debates/debate-cso.md) · [detalle es-CO](../archive/2026-12/programa/debates/debate-cso-detalle-es-co.md)
 - [Integración hardware M12](../engineering/integracion-hardware-acceso.md)
 
-- [Debate CSO](../programa/debates/debate-cso.md)
+- [Debate CSO](../archive/2026-12/programa/debates/debate-cso.md)
 - [Integración hardware M12](../engineering/integracion-hardware-acceso.md)
 
 ## Personas

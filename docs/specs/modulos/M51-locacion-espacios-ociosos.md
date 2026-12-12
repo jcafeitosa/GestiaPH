@@ -17,9 +17,9 @@ Status de preparação: `bloqueado` (gates G-TENANT, G-PAY, G-FISC, G-LEGAL-ESIG
 Jurisdição aplicável: `CO` (única implementação). Brasil fora do sistema (D-O1). Demais países não decididos (D-J1); ver §8 e [README](README.md), seção «Jurisdição (multi-país)».
 
 Fontes:
-- [Análise de receitas do condomínio](../../programa/analise-receitas-condominio.md), lacunas R2 (vagas extras) e R3 (locação de bens comuns a terceiros); proposta de módulo M51 e decisões D-R1 a D-R6.
+- [Análise de receitas do condomínio](../../archive/2026-12/programa/analise-receitas-condominio.md), lacunas R2 (vagas extras) e R3 (locação de bens comuns a terceiros); proposta de módulo M51 e decisões D-R1 a D-R6.
 - [Copropiedad mixta y centro comercial](../../product/modulo-copropiedad-mixta-centro-comercial.md), linha 40 (M32 anexa ingresos de arriendo de locales comunes) e linha 49 (GestiaPH não substitui contrato de locação).
-- [Catálogo de módulos](../../programa/catalogo-modulos.md), M-IDs e épicas.
+- [Catálogo de módulos](../../archive/2026-12/programa/catalogo-modulos.md), M-IDs e épicas.
 - [Arquitetura multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md): `country_pack`, `jurisdiction_rule` e adaptadores.
 - Módulos vizinhos: M1, M7, M8, M9, M13, M16, M23, M26, M32, M34, M35, M36 e M45 (ver §9 e §11).
 
@@ -43,15 +43,15 @@ Fronteiras com outros módulos planejados: M49 (concessões e autoatendimento: m
 
 | ID | Gate | Estado | Efeito em M51 | Evidência |
 | --- | --- | --- | --- | --- |
-| G-TENANT | Multi-tenant | `en progreso` | Sem RLS por `coproperty_id` no domínio. Bloqueia toda tabela de §5 e GA. | [critico-consolidado.md](../../programa/critico-consolidado.md) L25, L109; [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
-| G-PAY | Pagos | `en progreso` (L32); `abierto` na tabela L87 | Cobrança de arriendo a contraparte não residente via Wompi. Sem contrato/KYC piloto. | [critico-consolidado.md](../../programa/critico-consolidado.md) L32, L87; [ADR-002](../../architecture/adr/ADR-002-wompi-payment-flow.md) |
-| G-FISC | DIAN / NIIF | `en progreso` (L31); `abierto` (L86) | Factura ou recibo de arriendo e lançamento de receita em M13. Recibo de cobrança não é factura electrónica (G-PAY, L32). | [critico-consolidado.md](../../programa/critico-consolidado.md) L31, L86; [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
-| G-LEGAL-ESIGN | Firma electrónica M36 | `abierto` | Contrato só fica `active` com firma completa. | [critico-consolidado.md](../../programa/critico-consolidado.md) L50; [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) |
-| G-LEGAL-ASM | Asambleas | `en progreso` (L29); `abierto` (L84) | Se a locação de bem comum exigir aprovação em asamblea (Q-6). | [critico-consolidado.md](../../programa/critico-consolidado.md) L29, L84 |
-| G-LEGAL-COBRANZA | Cobrança | `en progreso` | Mora de arrendatário e acordo de pagamento. Mesmo texto aprovado de M8. | [critico-consolidado.md](../../programa/critico-consolidado.md) L44 |
-| G-FIN-RECON | Conciliação | `doc cumplido` | Receita de locação conciliada com banco (M35). Doc cumprido, sem código. | [critico-consolidado.md](../../programa/critico-consolidado.md) L45 |
-| G-COMPLIANCE-AUDIT | Auditoria e retenção | `en progreso` | Trilha de auditoria e retenção de dados de contraparte (Ley 1581). | [critico-consolidado.md](../../programa/critico-consolidado.md) L79 |
-| G-MARKETPLACE | Marketplace B2B2C | `abierto` | Só se D-8 aprovar listagem de espaços a terceiros fora da copropiedad. | [critico-consolidado.md](../../programa/critico-consolidado.md) L93 |
+| G-TENANT | Multi-tenant | `en progreso` | Sem RLS por `coproperty_id` no domínio. Bloqueia toda tabela de §5 e GA. | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) L25, L109; [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
+| G-PAY | Pagos | `en progreso` (L32); `abierto` na tabela L87 | Cobrança de arriendo a contraparte não residente via Wompi. Sem contrato/KYC piloto. | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) L32, L87; [ADR-002](../../architecture/adr/ADR-002-wompi-payment-flow.md) |
+| G-FISC | DIAN / NIIF | `en progreso` (L31); `abierto` (L86) | Factura ou recibo de arriendo e lançamento de receita em M13. Recibo de cobrança não é factura electrónica (G-PAY, L32). | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) L31, L86; [ADR-003](../../architecture/adr/ADR-003-dian-strategy.md) |
+| G-LEGAL-ESIGN | Firma electrónica M36 | `abierto` | Contrato só fica `active` com firma completa. | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) L50; [ADR-005](../../architecture/adr/ADR-005-firma-electronica-esign.md) |
+| G-LEGAL-ASM | Asambleas | `en progreso` (L29); `abierto` (L84) | Se a locação de bem comum exigir aprovação em asamblea (Q-6). | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) L29, L84 |
+| G-LEGAL-COBRANZA | Cobrança | `en progreso` | Mora de arrendatário e acordo de pagamento. Mesmo texto aprovado de M8. | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) L44 |
+| G-FIN-RECON | Conciliação | `doc cumplido` | Receita de locação conciliada com banco (M35). Doc cumprido, sem código. | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) L45 |
+| G-COMPLIANCE-AUDIT | Auditoria e retenção | `en progreso` | Trilha de auditoria e retenção de dados de contraparte (Ley 1581). | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) L79 |
+| G-MARKETPLACE | Marketplace B2B2C | `abierto` | Só se D-8 aprovar listagem de espaços a terceiros fora da copropiedad. | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) L93 |
 
 Liberação: nenhuma linha de código de locação antes de G-TENANT. Desenvolvimento com dados sintéticos pode começar após D-1 e D-2 (D-11 já `aceita`).
 
@@ -80,12 +80,12 @@ Regra de papel: contrato de locação e alteração de tarifa exigem aprovação
 
 | ID | História | Fonte e estado |
 | --- | --- | --- |
-| US-1 | Como admin PH, quero cadastrar espaços comuns arrendáveis com tipo, área e disponibilidade, para saber o que pode ser locado. | [Análise R2/R3](../../programa/analise-receitas-condominio.md) L16–17; planejado |
+| US-1 | Como admin PH, quero cadastrar espaços comuns arrendáveis com tipo, área e disponibilidade, para saber o que pode ser locado. | [Análise R2/R3](../../archive/2026-12/programa/analise-receitas-condominio.md) L16–17; planejado |
 | US-2 | Como admin PH, quero propor um contrato de locação com tarifa e período, para que o consejo aprove antes de cobrar. | Análise R3 (contrato sem módulo); planejado |
 | US-3 | Como presidente de consejo, quero aprovar ou rejeitar a locação, para cumprir a autoridade do órgão. | Regra de aprovação sem fonte: `[INFERÊNCIA]`; Q-6; planejado |
 | US-4 | Como admin PH, quero gerar a cobrança mensal do arrendatário, para que a receita apareça na cartera. | Análise R3 (cobrança recorrente); M8 (`billing_charges`); planejado |
 | US-5 | Como residente, quero reservar uma sala por hora, para usar o coworking. | Análise R2; M7; planejado (D-6) |
-| US-6 | Como tesorero de consejo, quero ver a receita por espaço e seu destino, para acompanhar os fundos. | [Análise](../../programa/analise-receitas-condominio.md) D-R2; M45; planejado (D-3) |
+| US-6 | Como tesorero de consejo, quero ver a receita por espaço e seu destino, para acompanhar os fundos. | [Análise](../../archive/2026-12/programa/analise-receitas-condominio.md) D-R2; M45; planejado (D-3) |
 | US-7 | Como contador, quero lançar a receita de locação com a regra aprovada, para a contabilidade estar correta. | M13 (`ledger` e exógena); planejado (G-FISC) |
 
 ### Regras de negócio
@@ -341,46 +341,46 @@ Debate simulado com a equipe completa. Não é decisão do CEO. Papel sem impact
 
 | Papel | Posição | Fonte |
 | --- | --- | --- |
-| CEO | Autoridade. Decide D-1, D-2 e D-6 com CFO. Não decide sozinho neste debate. | [Análise](../../programa/analise-receitas-condominio.md) L48–53 |
-| CTO | Contexto `leasable_spaces` separado; EXCLUDE de período com `btree_gist`; RLS por `coproperty_id`. Sem RLS não vai a produção. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md); [critico-consolidado.md](../../programa/critico-consolidado.md) L25 |
+| CEO | Autoridade. Decide D-1, D-2 e D-6 com CFO. Não decide sozinho neste debate. | [Análise](../../archive/2026-12/programa/analise-receitas-condominio.md) L48–53 |
+| CTO | Contexto `leasable_spaces` separado; EXCLUDE de período com `btree_gist`; RLS por `coproperty_id`. Sem RLS não vai a produção. | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md); [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) L25 |
 | SD | Contexto `locacion` separado de `cobranza`. M8 consome `lease_period.charge_requested`; M7 fornece agenda por hora. Contrato não mistura com ledger. | `[INFERÊNCIA]`; padrão de [M8](./M8-cartera.md) |
 | SA | M51 não escreve pagamento nem lançamento. Cobrança, firma e fiscal entram por adaptador ou evento. | `[INFERÊNCIA]`; [multi-país](../../architecture/multi-pais-nucleo-y-adaptadores.md) |
 | DP | `coproperty_id` só do header; contraparte com documento cifrado; sem tenant no body. | Padrão de [M7](./M7-reservas.md) (DP) |
 | CPO | Demanda de coworking e vaga é de residente; percentual de receita não validado para CO. | `[INFERÊNCIA]`; análise linha 40 |
-| CFO | Destino da receita (D-3); tarifas (D-6); percentual (D-5); lançamento via M13. Receita de bem comum não pode se confundir com cuota. | [Análise](../../programa/analise-receitas-condominio.md) D-R2, D-R4 |
-| COO | Vaga comum e sala reservada por residente e por terceiro; bloqueio por manutenção via M11. Visitor parking (U15) fica em M7 ext. | [catalogo-modulos.md](../../programa/catalogo-modulos.md) L236; [M7](./M7-reservas.md) RN-7 |
-| CMO | Anúncio de espaço a terceiros exige G-LEGAL-MKT antes de publicar. | [critico-consolidado.md](../../programa/critico-consolidado.md) L27 |
+| CFO | Destino da receita (D-3); tarifas (D-6); percentual (D-5); lançamento via M13. Receita de bem comum não pode se confundir com cuota. | [Análise](../../archive/2026-12/programa/analise-receitas-condominio.md) D-R2, D-R4 |
+| COO | Vaga comum e sala reservada por residente e por terceiro; bloqueio por manutenção via M11. Visitor parking (U15) fica em M7 ext. | [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) L236; [M7](./M7-reservas.md) RN-7 |
+| CMO | Anúncio de espaço a terceiros exige G-LEGAL-MKT antes de publicar. | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) L27 |
 | CHRO | Sem impacto: M51 não trata dados de RH. | — |
-| CCO | Marketplace de espaços e comissão (D-8, D-R3) ficam fora desta spec até decisão. | [Análise](../../programa/analise-receitas-condominio.md) D-R3; G-MARKETPLACE |
-| CCS | Seguro de locação e conflito de interesse (D-R6) vão a M26 e M34. Sem impacto no canal. | [Análise](../../programa/analise-receitas-condominio.md) D-R6 |
+| CCO | Marketplace de espaços e comissão (D-8, D-R3) ficam fora desta spec até decisão. | [Análise](../../archive/2026-12/programa/analise-receitas-condominio.md) D-R3; G-MARKETPLACE |
+| CCS | Seguro de locação e conflito de interesse (D-R6) vão a M26 e M34. Sem impacto no canal. | [Análise](../../archive/2026-12/programa/analise-receitas-condominio.md) D-R6 |
 | CSO | Contraparte é PII (nome, documento, e-mail, telefone). Retenção e base legal em Q-9. | `[INFERÊNCIA]`; G-COMPLIANCE-AUDIT |
-| Legal | Sem parecer. Ley 675 (uso de bien común, destino de receita, aprovação), Ley 1581, tributos e forma de contrato ficam `[PENDENTE-ASESOR]`. | [Análise](../../programa/analise-receitas-condominio.md) L55–60 |
-| Crítico | Percentual de 5%–15% sem base. Vaga privada vendida como comum. Fronteira M49/M50/M51 não definida. Depende de G-TENANT. | [Análise](../../programa/analise-receitas-condominio.md) L40; [critico-consolidado.md](../../programa/critico-consolidado.md) L25 |
+| Legal | Sem parecer. Ley 675 (uso de bien común, destino de receita, aprovação), Ley 1581, tributos e forma de contrato ficam `[PENDENTE-ASESOR]`. | [Análise](../../archive/2026-12/programa/analise-receitas-condominio.md) L55–60 |
+| Crítico | Percentual de 5%–15% sem base. Vaga privada vendida como comum. Fronteira M49/M50/M51 não definida. Depende de G-TENANT. | [Análise](../../archive/2026-12/programa/analise-receitas-condominio.md) L40; [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) L25 |
 
 ### Decisões (D-n)
 
 | ID | Decisão | Fonte | Estado |
 | --- | --- | --- | --- |
 | D-1 | Aprovar M51 como módulo próprio ou tratar R2/R3 como extensão de M7/M8. | D-R1 da análise | pendente CEO + CTO |
-| D-2 | Escopo de espaços: sala, vaga comum, depósito, local, terraço e cuarto técnico entram. Antenas vão a M50, concessões a M49 e fachadas a M20. Dono do inventário `leasable_spaces` é M51. | [Análise](../../programa/analise-receitas-condominio.md) L29–40 (propostas de M49, M50, M51) | pendente CEO + asesor |
+| D-2 | Escopo de espaços: sala, vaga comum, depósito, local, terraço e cuarto técnico entram. Antenas vão a M50, concessões a M49 e fachadas a M20. Dono do inventário `leasable_spaces` é M51. | [Análise](../../archive/2026-12/programa/analise-receitas-condominio.md) L29–40 (propostas de M49, M50, M51) | pendente CEO + asesor |
 | D-3 | Destino da receita de locação de bem comum: fundo ordinário, reserva, caixa ou rateio. | D-R2 da análise | pendente asesor + CFO |
 | D-4 | Cobrança a contraparte não residente em M8: `billing_charges` ganha `counterparty_id` além de `unit_id`. | [M8-cartera.md](./M8-cartera.md) L69 (tabela atual só tem `unit_id`) | pendente CEO + CFO |
-| D-5 | Locação por percentual sobre faturamento bruto (hipótese 5%–15%) entra ou não no modelo. | Pedido do usuário; [Análise](../../programa/analise-receitas-condominio.md) L40 | pendente CFO + asesor |
+| D-5 | Locação por percentual sobre faturamento bruto (hipótese 5%–15%) entra ou não no modelo. | Pedido do usuário; [Análise](../../archive/2026-12/programa/analise-receitas-condominio.md) L40 | pendente CFO + asesor |
 | D-6 | Tarifas, depósitos, multas de no-show e política de cancelamento de sala e vaga. Fonte única: tabela por espaço. | D-R4 da análise; [M7](./M7-reservas.md) D-1 | pendente CEO + CFO |
-| D-7 | Locação a terceiro não residente exige autorização expressa do consejo ou asamblea. | Análise R3; [Copropiedad mixta](../../product/modulo-copropiedad-mixta-centro-comercial.md) L49 | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: reglamento precisa autorizar (Ley 675 art. 19 par. 2); `pendente CEO` para o padrão de produto ([resolução](../../programa/resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md#locação-de-espaços-ociosos-m51)) |
+| D-7 | Locação a terceiro não residente exige autorização expressa do consejo ou asamblea. | Análise R3; [Copropiedad mixta](../../product/modulo-copropiedad-mixta-centro-comercial.md) L49 | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: reglamento precisa autorizar (Ley 675 art. 19 par. 2); `pendente CEO` para o padrão de produto ([resolução](../../archive/2026-12/programa/resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md#locação-de-espaços-ociosos-m51)) |
 | D-8 | Comissão de marketplace de espaços: parte do condomínio ou só GestiaPH. | D-R3 da análise | pendente CEO + CFO + CCO |
-| D-9 | Fachadas e empenas como extensão de M20; M51 não trata publicidade externa. | [Análise](../../programa/analise-receitas-condominio.md) L29–40 (proposta 3, fachadas); [M20](./M20-medios-indoor.md) | pendente CEO + asesor (licencia municipal) |
+| D-9 | Fachadas e empenas como extensão de M20; M51 não trata publicidade externa. | [Análise](../../archive/2026-12/programa/analise-receitas-condominio.md) L29–40 (proposta 3, fachadas); [M20](./M20-medios-indoor.md) | pendente CEO + asesor (licencia municipal) |
 | D-10 | Terceiro arrendatário sem login: só recebe contrato e link de pagamento. | Decisão de escopo | pendente CEO + CTO |
 | D-11 | EXCLUDE de período com `btree_gist` e restrição de sobreposição no banco. | Engenharia (padrão de [M7](./M7-reservas.md) EXCLUDE) | aceita (engenharia) |
 | D-12 | Nome do campo monetário: `amount_minor bigint` em todo o domínio de M51; M8 `amount_cents` e M23 `value_ref_minor` ficam para renomear ou mapear. | Pedido (`amount_minor`); [M8](./M8-cartera.md) RN-9; [M23](./M23-patrimonio.md) RN-5 | pendente CTO + CFO |
-| D-13 | Gates com dois estados em `critico-consolidado.md`: G-PAY (L32 vs L87), G-FISC (L31 vs L86), G-LEGAL-ASM (L29 vs L84), G-LEGAL-MKT (L27 vs L82). Qual estado vale para o plano de M51. | [critico-consolidado.md](../../programa/critico-consolidado.md) | pendente CEO |
-| D-14 | Estacionamento de visitante por tempo e cupo ligado à visita: fora de M51; fica em M7 ext. (U15). | [catálogo](../../programa/catalogo-modulos.md) L236 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): estacionamento de visitante fica fora do M51 (M7 ext.): fronteira já definida |
+| D-13 | Gates com dois estados em `critico-consolidado.md`: G-PAY (L32 vs L87), G-FISC (L31 vs L86), G-LEGAL-ASM (L29 vs L84), G-LEGAL-MKT (L27 vs L82). Qual estado vale para o plano de M51. | [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) | pendente CEO |
+| D-14 | Estacionamento de visitante por tempo e cupo ligado à visita: fora de M51; fica em M7 ext. (U15). | [catálogo](../../archive/2026-12/programa/catalogo-modulos.md) L236 | `aceita` (delegada pelo dono ao coordenador, 2026-12-10): estacionamento de visitante fica fora do M51 (M7 ext.): fronteira já definida |
 | D-15 | Vagas ligadas a unidade privada: fora de M51 (RN-1). | Análise R2; RN-1 desta spec | pendente CEO + asesor |
-| D-16 | Seguros coletivos e comissão de seguro (D-R6 da análise): fora de M51; fica em M26. | [Análise](../../programa/analise-receitas-condominio.md) D-R6 | pendente CEO + CFO |
+| D-16 | Seguros coletivos e comissão de seguro (D-R6 da análise): fora de M51; fica em M26. | [Análise](../../archive/2026-12/programa/analise-receitas-condominio.md) D-R6 | pendente CEO + CFO |
 | D-17 | Texto jurídico do contrato de locação: fora do sistema; GestiaPH não substitui o contrato. | [Copropiedad mixta](../../product/modulo-copropiedad-mixta-centro-comercial.md) L49 | pendente asesor + CEO |
-| D-18 | Rendimentos de fundos de reserva (D-R5 da análise): fora de M51; fica em M45. Conflito de numeração registrado abaixo. | [Análise](../../programa/analise-receitas-condominio.md) | pendente CFO + asesor |
-| D-19 | Cobrança judicial de arrendatário: fora de M51; fica em M22. | [catálogo](../../programa/catalogo-modulos.md) | pendente CEO + Legal |
-| D-20 | Operação de máquinas, telemetria e IoT: fora de M51; fica em M12. | [catálogo](../../programa/catalogo-modulos.md) | pendente CEO + CTO |
+| D-18 | Rendimentos de fundos de reserva (D-R5 da análise): fora de M51; fica em M45. Conflito de numeração registrado abaixo. | [Análise](../../archive/2026-12/programa/analise-receitas-condominio.md) | pendente CFO + asesor |
+| D-19 | Cobrança judicial de arrendatário: fora de M51; fica em M22. | [catálogo](../../archive/2026-12/programa/catalogo-modulos.md) | pendente CEO + Legal |
+| D-20 | Operação de máquinas, telemetria e IoT: fora de M51; fica em M12. | [catálogo](../../archive/2026-12/programa/catalogo-modulos.md) | pendente CEO + CTO |
 
 Conflito de fonte sobre a numeração: o pedido cita «D-R5» para o tarifário por espaço; a análise define D-R4 como tarifas e depósitos e D-R5 como rendimentos de fundos de reserva. Esta spec usa D-R4 (D-6) e registra a discrepância.
 
@@ -430,7 +430,7 @@ Conflito de formato de erro: [M7](./M7-reservas.md) usa `{ error, message }` (`e
 - Antenas, rádio, eletropostos e geração solar: M50 (D-2).
 - Minimercado, lavandería, vending, bebedouros e smart lockers: M49 (D-2). Lockers também tocam M4.
 - Fachadas, empenas e publicidade externa: M20 e M29 (D-9). Licença municipal: `[PENDIENTE-ASESOR]`.
-- Estacionamento de visitante por tempo e cupo ligado à visita: M7 ext. (U15), [catálogo](../../programa/catalogo-modulos.md) L236 (D-14).
+- Estacionamento de visitante por tempo e cupo ligado à visita: M7 ext. (U15), [catálogo](../../archive/2026-12/programa/catalogo-modulos.md) L236 (D-14).
 - Vagas ligadas a unidad privada (RN-1) (D-15).
 - Marketplace de espaços e comissão (D-8).
 - Seguros coletivos e comissão de seguro (D-R6): M26 (D-16).

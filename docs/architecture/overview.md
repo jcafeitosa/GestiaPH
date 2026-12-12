@@ -91,4 +91,4 @@ Versões e **documentação oficial** de cada componente: [stack-catalog.md](../
 | [vistas-solucao-l0-l3.md](vistas-solucao-l0-l3.md) | Arquiteto de soluções — L0–L3, capas A/B/C |
 | [catalogo-padroes-gestiaph.md](../engineering/catalogo-padroes-gestiaph.md) | Design patterns — convenções código |
 
-Debates: [debate-sd](../programa/debates/debate-sd.md), [debate-sa](../programa/debates/debate-sa.md), [debate-dp](../programa/debates/debate-dp.md).
+Debates: [debate-sd](../archive/2026-12/programa/debates/debate-sd.md), [debate-sa](../archive/2026-12/programa/debates/debate-sa.md), [debate-dp](../archive/2026-12/programa/debates/debate-dp.md).

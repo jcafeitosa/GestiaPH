@@ -35,7 +35,7 @@ Motivación: DPT-12 asigna «Encuestas sin quórum legal» a M17 ([departamento-
 | G-LEGAL-OPS | Revisão de texto de crise (CR-04/CR-05) | `abierto` (critico-consolidado.md:43) | Legal + CPO | Bloqueia encuesta post-crisis |
 | G-LEGAL-MKT | Copy de marketing sobre votación (honestidad vs ConjuntosApp) | `abierto` (D-O3 §3; `en progreso` em critico-consolidado.md:27,129 vs `abierto` em :82,110) | CMO + Legal ext. | Bloqueia promessa comercial |
 
-Ver também [critico-consolidado.md](../../programa/critico-consolidado.md) e [catalogo-modulos.md](../../programa/catalogo-modulos.md).
+Ver também [critico-consolidado.md](../../archive/2026-12/programa/critico-consolidado.md) e [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md).
 
 ## 3. Atores
 
@@ -220,7 +220,7 @@ Recibo y papeleta separados (§5) están implementados en `poll_vote` y `poll_ba
 
 ### Decisões pendentes (D-n) — índice da fila de 2026-12-10
 
-Índice gerado a partir de [fila-decisoes-2026-12-10.tsv](../../programa/fila-decisoes-2026-12-10.tsv). Estado de todas: `pendente` (a fila não registra estado; a resposta, quando houver, vai para a linha correspondente). Mantém os IDs `D-n` já citados no texto da spec.
+Índice gerado a partir de [fila-decisoes-2026-12-10.tsv](../../archive/2026-12/programa/fila-decisoes-2026-12-10.tsv). Estado de todas: `pendente` (a fila não registra estado; a resposta, quando houver, vai para a linha correspondente). Mantém os IDs `D-n` já citados no texto da spec.
 
 | D-n | Decisão | Dono (fila) | Estado |
 | --- | --- | --- | --- |

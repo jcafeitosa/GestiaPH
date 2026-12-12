@@ -145,7 +145,7 @@ Persistencia: mismo PostgreSQL; tablas `journal_*`, `dian_invoice_*`, `financial
 
 ## Referencias internas
 
-- [Debate CFO (6 rodadas)](../programa/debates/debate-cfo.md) — alcance GA fiscal, no promesas vinculantes
+- [Debate CFO (6 rodadas)](../archive/2026-12/programa/debates/debate-cfo.md) — alcance GA fiscal, no promesas vinculantes
 - [Facturación DIAN (ingeniería)](../engineering/dian-facturacion-electronica.md) · [ADR-003 estrategia DIAN](../architecture/adr/ADR-003-dian-strategy.md)
 - [Empresa administradora](modulo-empresa-administradora.md)
 - [Tesorería caja menor (GAP-22)](modulo-tesoreria-caja-menor-fondos.md)
@@ -155,7 +155,7 @@ Persistencia: mismo PostgreSQL; tablas `journal_*`, `dian_invoice_*`, `financial
 - [Mercado inicial Colombia](mercado-inicial-colombia.md)
 - [Competencia](competencia-ph-colombia.md)
 
-- [Debate CFO (6 rodadas)](../programa/debates/debate-cfo.md) — alcance GA fiscal, no promesas vinculantes
+- [Debate CFO (6 rodadas)](../archive/2026-12/programa/debates/debate-cfo.md) — alcance GA fiscal, no promesas vinculantes
 - [Facturación DIAN (ingeniería)](../engineering/dian-facturacion-electronica.md) · [ADR-003 estrategia DIAN](../architecture/adr/ADR-003-dian-strategy.md)
 - [Empresa administradora](modulo-empresa-administradora.md)
 - [Pagos residente / Wompi](modulo-pagos-residente.md) · [integracion-wompi.md](../engineering/integracion-wompi.md)

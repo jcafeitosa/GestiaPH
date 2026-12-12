@@ -10,7 +10,7 @@ Gates:
 Fuentes:
 - [ADR-015 integración OpenBot](../architecture/adr/ADR-015-integracao-openbot-plugin.md) (referencia)
 - [guía de integración OpenBot](../engineering/integracion-openbot-plugin.md) (referencia; citada por `packages/openbot-plugin/README.md:15`)
-- [catálogo de módulos](../programa/catalogo-modulos.md) (M42 Agent OS)
+- [catálogo de módulos](../archive/2026-12/programa/catalogo-modulos.md) (M42 Agent OS)
 
 ## Escopo
 Entra: `catalog/plugin.json` (plantilla de PR al marketplace), `skills/gestiaph-ph/SKILL.md` (bundle de skill en es-CO), `src/mcp-stdio.ts` (servidor MCP stdio para dev), `src/tools.ts` (lista de tools), `src/api-client.ts` (cliente HTTP).

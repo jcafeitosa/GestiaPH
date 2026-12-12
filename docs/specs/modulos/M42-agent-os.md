@@ -28,11 +28,11 @@ Fontes:
 - [ADR-015 integração OpenBot plugin](../../architecture/adr/ADR-015-integracao-openbot-plugin.md)
 - [ADR-019 operação por agentes humanos residuais](../../architecture/adr/ADR-019-operacion-por-agentes-humanos-residuales.md)
 - [ADR-021 fork OpenBot em contêiner](../../architecture/adr/ADR-021-fork-openbot-servidor-contenedor.md) (`accepted` no front-matter; aprovação do CEO pendente no corpo)
-- [debate CTO agent OS](../../programa/debates/debate-cto-agent-os-plataforma.md)
+- [debate CTO agent OS](../../archive/2026-12/programa/debates/debate-cto-agent-os-plataforma.md)
 - [M52 equipo operativo](M52-equipo-operativo.md) (§4.4, §8.4, RN-13…RN-21)
 - [M53 anti-fraude](M53-anti-fraude.md) (RN-12…RN-17; C-1…C-8)
-- [mapa de superfícies de fraude](../../programa/mapa-superficies-fraude.md) (C-1…C-17)
-- [catálogo de módulos](../../programa/catalogo-modulos.md) (M42: `:78`, E5, P1)
+- [mapa de superfícies de fraude](../../archive/2026-12/programa/mapa-superficies-fraude.md) (C-1…C-17)
+- [catálogo de módulos](../../archive/2026-12/programa/catalogo-modulos.md) (M42: `:78`, E5, P1)
 
 Caminhos de código relativos à raiz do repo.
 

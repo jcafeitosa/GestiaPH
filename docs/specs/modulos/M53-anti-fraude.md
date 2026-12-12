@@ -16,7 +16,7 @@ Status de evidência: `parcial` (fatia núcleo no repo, §16: avaliação antes 
 Status de preparação: `bloqueado` (gates G-AGENT-OPS, G-COMPLIANCE-AUDIT, G-FISC, G-PAY, G-LEGAL-ESIGN, G-OBS-DASHBOARD e decisões D-1 a D-18 pendentes CEO, CFO, CTO e asesor). G-TENANT está cumprido somente na etapa 1/E0.2 por ADR-036; isso não conclui M53 nem autoriza produção, que depende de B'.
 Jurisdição: `CO` (única implementação). Brasil fora do sistema (D-O1). Demais países não decididos (D-J1). Regras de país são dado por `country_code` (`jurisdiction_rule`/`country_pack`, ADR-017), nunca constante de código.
 Épica: `pendente CEO` (D-1; `docs/programa/catalogo-modulos.md:71` lista M53 como `Provisório (pendente CEO D-1)`, sem ID de épica).
-Fontes principais: [pesquisa-fraudes-administracion-ph.md](../../programa/pesquisa-fraudes-administracion-ph.md) (casos, tipologias T1–T12, sinais S-01…S-22, regras R-01…R-21, Q-1…Q-10); [mapa-superficies-fraude.md](../../programa/mapa-superficies-fraude.md) (conflitos C-1…C-17, fontes de cruzamento, base compartilhada §5A).
+Fontes principais: [pesquisa-fraudes-administracion-ph.md](../../archive/2026-12/programa/pesquisa-fraudes-administracion-ph.md) (casos, tipologias T1–T12, sinais S-01…S-22, regras R-01…R-21, Q-1…Q-10); [mapa-superficies-fraude.md](../../archive/2026-12/programa/mapa-superficies-fraude.md) (conflitos C-1…C-17, fontes de cruzamento, base compartilhada §5A).
 
 Termo de UI: "administradora". Termo de pesquisa das fontes não aparece em UI.
 
@@ -462,8 +462,8 @@ Debate de simulação com a equipe completa. Cada papel registra posição, risc
 | D-4 | Escrita do agente no conhecimento global proibida; publicação com revisão humana. | `mapa:320`; D-KB-1 | pendente CEO + CTO |
 | D-5 | Titular da conta de recebimento (NIT da copropiedad × conta da administradora). | C-4 (`mapa:217`); M9 | pendente CEO + CFO |
 | D-6 | Papel que valida anulação e reverso de pagamento (diferente do emissor). | C-2, C-3 (`mapa:215–216`) | pendente CFO |
-| D-7 | Conteúdo do painel do proprietário e periodicidade. | RN-18 | parcial: CPO decidiu conteúdo e periodicidade ([DC-5](../../programa/decisoes-cpo-2026-12-09.md)); disclaimer `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`, texto sujeito a validação humana ([resolução](../../programa/resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md#antifraude-m53)) |
-| D-8 | Resumo para assembleia: obrigatoriedade e disclaimer. | G-LEGAL-ASM (`critico-consolidado.md:29`) | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: sem dever legal encontrado ([resolução](../../programa/resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md#antifraude-m53)) |
+| D-7 | Conteúdo do painel do proprietário e periodicidade. | RN-18 | parcial: CPO decidiu conteúdo e periodicidade ([DC-5](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md)); disclaimer `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`, texto sujeito a validação humana ([resolução](../../archive/2026-12/programa/resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md#antifraude-m53)) |
+| D-8 | Resumo para assembleia: obrigatoriedade e disclaimer. | G-LEGAL-ASM (`critico-consolidado.md:29`) | `[RESOLVIDO-PROVISÓRIO, revisão jurídica pendente]`: sem dever legal encontrado ([resolução](../../archive/2026-12/programa/resolucoes-juridicas-traspaso-espacios-personal-2026-12-10.md#antifraude-m53)) |
 | D-9 | Role de agente em `roles.ts` (cargo sem superusuário). | M52 D-17 (`M52-equipo-operativo.md`); M52 RN-14 | pendente CTO + CEO |
 | D-10 | Fonte de verificação de fornecedor (registro, DIAN) para `vendor`. Nenhuma fonte verificada no repo. | `mapa §5` (`:248–255`) | pendente CTO + CFO |
 | D-11 | Detecção biométrica e de geolocalização de residentes ou colaboradores: fora de M53 até G-DPA-BIO e G-DPA-GEO. | seção 1; G-DPA-BIO; G-DPA-GEO | `pendente CEO` + DP |

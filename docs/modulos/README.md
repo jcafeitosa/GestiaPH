@@ -165,7 +165,7 @@ Prioridades M59–M75 são proposta ARQ/SD da auditoria.
   no app; todo contato iniciado pelo condomínio gera registro no SAC e todos os
   diálogos de voz são transcritos com o áudio vinculado (retenção Ley 1581).
 - **Catálogo reconciliado (esta publicação):** M59–M75 entram no
-  [catálogo de módulos](../programa/catalogo-modulos.md); **M62 = onboarding L0**
+  [catálogo de módulos](../archive/2026-12/programa/catalogo-modulos.md); **M62 = onboarding L0**
   (o wizard espacial da M67 perde o alias M62); integrações de borda renomeadas
   **INT-EDGE** (antes INT-M25) e **INT-MQTT** (antes INT-M26) para não colidir com os
   módulos de domínio M25/M26.

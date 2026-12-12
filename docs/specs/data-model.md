@@ -17,7 +17,7 @@ Gates:
 
 Fuentes:
 - [ADR-001 multi-tenant RLS](../architecture/adr/ADR-001-multi-tenant-rls.md) (referencia)
-- [catálogo de módulos](../programa/catalogo-modulos.md) (columna "Superficie" y DB-A/B/C/D)
+- [catálogo de módulos](../archive/2026-12/programa/catalogo-modulos.md) (columna "Superficie" y DB-A/B/C/D)
 
 ## Escopo
 Entra: esquema Drizzle (`apps/api/src/db/schema.ts`, `apps/api/src/db/auth-schema.ts`), migrations (`apps/api/db/migrations/`), cliente (`apps/api/src/db/client.ts`), seed (`apps/api/src/db/seed.ts`), contexto RLS (`apps/api/src/tenant/rls.ts`), event store (`apps/api/src/events/event-store.ts`).

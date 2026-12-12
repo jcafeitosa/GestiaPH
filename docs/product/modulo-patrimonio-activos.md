@@ -112,7 +112,7 @@ flowchart LR
 
 ## Integraciones
 
-M11 mantenimiento · M13 contabilidad · M24 proveedores · M26 seguro del bien · M12 sensores salud equipo · [OPS-WF05](../programa/wireframes-texto-ops-wf.md).
+M11 mantenimiento · M13 contabilidad · M24 proveedores · M26 seguro del bien · M12 sensores salud equipo · [OPS-WF05](../archive/2026-12/programa/wireframes-texto-ops-wf.md).
 
 
 ## Crítico

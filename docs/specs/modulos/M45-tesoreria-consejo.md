@@ -12,8 +12,8 @@ prioridade: P2
 
 Status de evidência: `spec-only`
 Preparação: `bloqueado` (D-1 a D-6, D-R1, D-R2 e D-R5 pendentes; G-FIN-RECON; G-FISC; G-TENANT; G-PAY; M36 em PostgreSQL; documento de produto incompleto).
-Épica: E4 ext. · Catálogo: [catalogo-modulos.md](../../programa/catalogo-modulos.md) (linha 81; gate "—") · Prioridade: P2
-Fontes: [modulo-tesoreria-consejo-fondos-m45.md](../../product/modulo-tesoreria-consejo-fondos-m45.md) (stub, `status: draft`); [modulo-tesoreria-caja-menor-fondos.md](../../product/modulo-tesoreria-caja-menor-fondos.md); [analise-receitas-condominio.md](../../programa/analise-receitas-condominio.md)
+Épica: E4 ext. · Catálogo: [catalogo-modulos.md](../../archive/2026-12/programa/catalogo-modulos.md) (linha 81; gate "—") · Prioridade: P2
+Fontes: [modulo-tesoreria-consejo-fondos-m45.md](../../product/modulo-tesoreria-consejo-fondos-m45.md) (stub, `status: draft`); [modulo-tesoreria-caja-menor-fondos.md](../../product/modulo-tesoreria-caja-menor-fondos.md); [analise-receitas-condominio.md](../../archive/2026-12/programa/analise-receitas-condominio.md)
 
 ## 1. Escopo
 
@@ -27,7 +27,7 @@ Fontes: [modulo-tesoreria-consejo-fondos-m45.md](../../product/modulo-tesoreria-
 
 | Gate | Estado (`critico-consolidado.md`) | Efeito neste módulo | Evidência |
 | --- | --- | --- | --- |
-| D-R1 (análise de receitas) | `pendente CEO + CTO` | Escopo de receitas e fundos sem decisão; Specs de receitas ficam `bloqueado` | [analise-receitas-condominio.md](../../programa/analise-receitas-condominio.md) (D-R1) |
+| D-R1 (análise de receitas) | `pendente CEO + CTO` | Escopo de receitas e fundos sem decisão; Specs de receitas ficam `bloqueado` | [analise-receitas-condominio.md](../../archive/2026-12/programa/analise-receitas-condominio.md) (D-R1) |
 | G-FIN-RECON | `doc cumplido` (`:45`) | Conciliação de M45 com M35 exige GA de M35 após piloto de banco | `critico-consolidado.md:45` |
 | G-FISC | `en progreso` (`:31`) | Movimento de fundo com efeito fiscal depende de habilitação | `critico-consolidado.md:31` |
 | G-TENANT | `en progreso` (`:25`); `abierto` na tabela de hitos (`:327`) | Sub-ledger por tenant e RLS | `.github/workflows/ci.yml:63` |
@@ -212,7 +212,7 @@ Debate simulado com a equipe completa. Não é decisão do CEO. `[INFERÊNCIA]` 
 | Q-2 | Qual é o prazo de retenção de movimentos e actas de fundos? | asesor | antes de M45-2 |
 | Q-3 | Existe limite de valor para pagamento em espécie na Colômbia que bloqueie saída, e qual? | asesor | antes de M45-3 |
 | Q-4 | A conta do fundo é titular do NIT da copropiedade? | CFO + CEO | antes de M45-2 |
-| Q-5 | Qual é o documento de produto completo de M45 (hoje stub `draft`)? | CPO | antes de M45-1; registrado em [decisoes-cpo](../../programa/decisoes-cpo-2026-12-09.md) (O-10) |
+| Q-5 | Qual é o documento de produto completo de M45 (hoje stub `draft`)? | CPO | antes de M45-1; registrado em [decisoes-cpo](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md) (O-10) |
 
 ## 13. Riscos e dependências
 

@@ -76,7 +76,7 @@ Negocio siempre en `apps/api`. Sin fork OpenBot en el monorepo.
 
 ## Referencias
 
-- [debate viabilidad nightly](../programa/debates/debate-cto-m40-nightly-viabilidad.md)
+- [debate viabilidad nightly](../archive/2026-12/programa/debates/debate-cto-m40-nightly-viabilidad.md)
 - [plano viabilidad](../engineering/desktop-nightly-openbot-viabilidad.md)
 - [rebrand + corte (crítico)](../engineering/desktop-nightly-rebrand-corte-plan.md)
 - [M19 IA](modulo-ia-canales-multicanal.md)

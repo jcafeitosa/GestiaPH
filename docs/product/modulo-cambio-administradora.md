@@ -66,11 +66,11 @@ Un comercio Wompi está ligado a **`coproperty_id`**, no a `management_company_i
 
 ### Wireframes (texto)
 
-Detalle de pantallas: [wireframes M31](../programa/wireframes-texto-m31-traspaso-administradora.md).
+Detalle de pantallas: [wireframes M31](../archive/2026-12/programa/wireframes-texto-m31-traspaso-administradora.md).
 
 ### CS
 
-Playbook unificado: [playbook-onboarding-cliente.md](../programa/playbook-onboarding-cliente.md) — sección **M31 / traspaso**.
+Playbook unificado: [playbook-onboarding-cliente.md](../implantacion/playbook-onboarding.md) — sección **M31 / traspaso**.
 
 Traspaso de la gestión de una **copropiedad** de una **empresa administradora** saliente a una entrante, con **consentimiento tripartito** (administradora saliente, administradora entrante, representante legal de la copropiedad).
 
@@ -150,7 +150,7 @@ Términos versionados; gate **G-MIGRATION-ADMIN**.
 
 ### Épica ingeniería (post gate 4)
 | Fase | Entregable |
-| Doc | Este spec + [wireframes J16](../programa/wireframes-texto-m31-traspaso-administradora.md) + [acta tipo G-MIGRATION-ADMIN](../programa/acta-tipo-traspaso-administradora.md) + [modelo-clientes-dashboards](../programa/modelo-clientes-dashboards-integrados.md) |
+| Doc | Este spec + [wireframes J16](../archive/2026-12/programa/wireframes-texto-m31-traspaso-administradora.md) + [acta tipo G-MIGRATION-ADMIN](../archive/2026-12/programa/acta-tipo-traspaso-administradora.md) + [modelo-clientes-dashboards](../archive/2026-12/programa/modelo-clientes-dashboards-integrados.md) |
 | E1+ | API `administradora_transfer` — solicitud, consent, job migración |
 | E4 | Extensión cierre período en corte |
 
@@ -342,13 +342,13 @@ Ejecutar cutover: transacción atómica lógica — actualizar `coproperty.manag
 ## Referencias
 
 - [Blueprint tenant / RLS](../architecture/blueprint-tenant-rls.md)
-- [Playbook onboarding CS](../programa/playbook-onboarding-cliente.md)
+- [Playbook onboarding CS](../implantacion/playbook-onboarding.md)
 - [Empresa administradora](modulo-empresa-administradora.md)
 - [Gestión jurídica](modulo-gestion-juridica.md)
 - [Directorio M28](modulo-directorio-administradoras-licenciadas.md)
-- [Modelo clientes y dashboards](../programa/modelo-clientes-dashboards-integrados.md)
+- [Modelo clientes y dashboards](../archive/2026-12/programa/modelo-clientes-dashboards-integrados.md)
 - [Cambio de contador y de abogado](modulo-cambio-contador-abogado.md)
 
-- [playbook-onboarding-cliente.md](../programa/playbook-onboarding-cliente.md)
-- [debate-ccs.md](../programa/debates/debate-ccs.md)
+- [playbook-onboarding-cliente.md](../implantacion/playbook-onboarding.md)
+- [debate-ccs.md](../archive/2026-12/programa/debates/debate-ccs.md)
 - [mercado-inicial-colombia.md](mercado-inicial-colombia.md)

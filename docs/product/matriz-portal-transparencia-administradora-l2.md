@@ -40,7 +40,7 @@ Cuando existe **`management_company_id` activo** (conjunto administrado), el **c
 | Resumen cumplimiento contrato | Narrativa director L1 | Contrato gestión PDF (M22) |
 | Honorarios facturados al conjunto | M8 cargos + M13 CxP | Facturas honorarios |
 | Personal asignado al conjunto | M11 / M24 dotación | — |
-| SLA operativos COO | [modelo dashboards §7bis](../programa/modelo-clientes-dashboards-integrados.md) | Semáforo por proceso |
+| SLA operativos COO | [modelo dashboards §7bis](../archive/2026-12/programa/modelo-clientes-dashboards-integrados.md) | Semáforo por proceso |
 | SAC-L1 incidentes material | M33 tier L1→conjunto | Resumen sin PII |
 | Cambios de tarifa / adicional | M8 + acta consejo previa | — |
 | Jurídico/cobranza (Modo A) | Centro jurídico [M22/M dashboard](../product/modulo-dashboard-asesoria-juridica-cobranza.md) | Extracto honorarios |
@@ -77,4 +77,4 @@ Firma publicación: **M36** `DUAL` (representante administradora + presidente co
 ## Referencias
 
 - [M32 Parte C](modulo-rendicion-cuentas-licitaciones.md#parte-c--prestación-de-la-administradora-ante-el-conjunto)
-- [acta cierre doc G-ACCOUNTABILITY](../programa/acta-cierre-doc-g-accountability-ceo.md)
+- [acta cierre doc G-ACCOUNTABILITY](../archive/2026-12/programa/acta-cierre-doc-g-accountability-ceo.md)

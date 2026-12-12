@@ -70,6 +70,6 @@ Topics: a forma `gestiaph/<coproperty_id>/command|event|health/...` vale para o 
 
 ## Referencias
 
-- [debate-coo](../programa/debates/debate-coo.md) R5
-- [debate-cso](../programa/debates/debate-cso.md) R3
+- [debate-coo](../archive/2026-12/programa/debates/debate-coo.md) R5
+- [debate-cso](../archive/2026-12/programa/debates/debate-cso.md) R3
 - [runbook-sac-l0](runbook-sac-l0.md)

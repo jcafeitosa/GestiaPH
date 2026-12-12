@@ -14,7 +14,7 @@ Status de evidência: `spec-only`. Nenhuma tabela, rota, contrato ou tela de M26
 Status de preparação: `bloqueado` (decisões D-1 a D-11 pendentes; D-2 comissão de corretagem e D-5 gate; Q-2 exigências legais com asesor; G-LEGAL-OPS e G-TENANT abertos).
 Jurisdição: `CO` (pacote de país inicial). O núcleo é neutro: nenhuma constante de país no código; regras de vigência, exigências de seguro, comissões e textos legais entram como dado (`country_pack`, `jurisdiction_rule`).
 
-Fontes: [modulo-seguros-riesgos](../../product/modulo-seguros-riesgos.md) (`module_id: M26`, `capa: B-C`, `prioridad_demo: P2`), [catalogo-modulos](../../programa/catalogo-modulos.md) (M26, linha 63; E6 ext., linha 109), [critico-consolidado](../../programa/critico-consolidado.md), [analise-receitas-condominio](../../programa/analise-receitas-condominio.md) (R10, linha 24; D-R6, linha 48), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), [indice-modulos-gestion-conjunto](../../product/indice-modulos-gestion-conjunto.md), debates [legal](../../programa/debates/debate-legal.md) (l.211) e demais papéis na seção 11.
+Fontes: [modulo-seguros-riesgos](../../product/modulo-seguros-riesgos.md) (`module_id: M26`, `capa: B-C`, `prioridad_demo: P2`), [catalogo-modulos](../../archive/2026-12/programa/catalogo-modulos.md) (M26, linha 63; E6 ext., linha 109), [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md), [analise-receitas-condominio](../../archive/2026-12/programa/analise-receitas-condominio.md) (R10, linha 24; D-R6, linha 48), [multi-pais-nucleo-y-adaptadores](../../architecture/multi-pais-nucleo-y-adaptadores.md), [indice-modulos-gestion-conjunto](../../product/indice-modulos-gestion-conjunto.md), debates [legal](../../archive/2026-12/programa/debates/debate-legal.md) (l.211) e demais papéis na seção 11.
 
 ## 1. Escopo
 
@@ -41,7 +41,7 @@ Shell: não atribuído em `catalogo-modulos.md`; pergunta em Q-6.
 
 | Gate / decisão | Estado (fonte) | Bloqueia | Fonte |
 | --- | --- | --- | --- |
-| G-LEGAL-OPS | `abierto` (`critico-consolidado.md:43`); GA M22, M25; Legal + CPO | copy de reclamación y alertas; registro de siniestros sin revisión legal. El producto lo cita (`modulo-seguros-riesgos.md:47`), el gate no (D-5) | [critico-consolidado](../../programa/critico-consolidado.md) |
+| G-LEGAL-OPS | `abierto` (`critico-consolidado.md:43`); GA M22, M25; Legal + CPO | copy de reclamación y alertas; registro de siniestros sin revisión legal. El producto lo cita (`modulo-seguros-riesgos.md:47`), el gate no (D-5) | [critico-consolidado](../../archive/2026-12/programa/critico-consolidado.md) |
 | G-TENANT | `abierto` (`critico-consolidado.md:327`); `en progreso` em `:25`, `:80` sem dossiê datado (D-O3(2)) | toda tabela com `coproperty_id`; RLS fail-closed | [ADR-001](../../architecture/adr/ADR-001-multi-tenant-rls.md) |
 | G-OBLIGATIONS-CAL | `doc cumplido` (`critico-consolidado.md:49`); GA jobs E5; Legal + Ops | alerta y obligación `SEGURO` en M44 | [M44](M44-calendario-obligaciones.md) |
 | G-COMMS-PLATFORM | `propuesto` (`critico-consolidado.md:75`); ADR-020 | envío de alertas por M6; outbox y preferencias | [ADR-020](../../architecture/adr/ADR-020-plataforma-comunicaciones-notificaciones-eventos.md) |
@@ -193,7 +193,7 @@ Planejados (nenhum existe). Mapeados a US/RN. Defeito plausível em cada um.
 
 ## 11. Debate e decisões
 
-Debate é simulação, não decisão do CEO. Papéis sem fonte marcados [INFERÊNCIA]. Fontes: [debate-legal](../../programa/debates/debate-legal.md) (l.211, único debate que cita M26 seguros), [debate-cco](../../programa/debates/debate-cco.md) (l.122, comisión de intermediación como princípio), demais debates sem menção a seguros em grep (`debate-cfo`, `debate-coo`, `debate-chro`, `debate-cso`, `debate-cto`, `debate-cpo`, `debate-cmo`, `debate-sd`, `debate-sa`, `debate-dp`, `debate-ccs`, `debate-critic`).
+Debate é simulação, não decisão do CEO. Papéis sem fonte marcados [INFERÊNCIA]. Fontes: [debate-legal](../../archive/2026-12/programa/debates/debate-legal.md) (l.211, único debate que cita M26 seguros), [debate-cco](../../archive/2026-12/programa/debates/debate-cco.md) (l.122, comisión de intermediación como princípio), demais debates sem menção a seguros em grep (`debate-cfo`, `debate-coo`, `debate-chro`, `debate-cso`, `debate-cto`, `debate-cpo`, `debate-cmo`, `debate-sd`, `debate-sa`, `debate-dp`, `debate-ccs`, `debate-critic`).
 
 | Papel | Posição (simulação) | Impacto |
 | --- | --- | --- |
@@ -242,7 +242,7 @@ Objeções:
 | Q-3 | Tratamiento de datos de asegurado, beneficiario y propietario en siniestro, conforme Ley 1581 de 2012. | Legal + DP | antes de E6 |
 | Q-4 | Póliza de proveedor vencida: solo alerta o también bloquea nueva OC (pregunta de M24, depende de M26-2). | CFO + Legal | antes de E4 ext. |
 | Q-5 | Régimen de corretaje y comisiones de seguros aplicable en Colombia (límites, divulgación, entidad reguladora). | Asesor legal CO + CCS | antes de D-2 |
-| Q-6 | M26 entra no catálogo com shell DB-B/DB-D ou sem shell atribuído (`catalogo-modulos.md` não atribui shell a M26). | CEO + CPO | antes de E6; recomendação CPO: DB-B ([R-5](../../programa/decisoes-cpo-2026-12-09.md)) |
+| Q-6 | M26 entra no catálogo com shell DB-B/DB-D ou sem shell atribuído (`catalogo-modulos.md` não atribui shell a M26). | CEO + CPO | antes de E6; recomendação CPO: DB-B ([R-5](../../archive/2026-12/programa/decisoes-cpo-2026-12-09.md)) |
 
 ## 13. Riscos
 

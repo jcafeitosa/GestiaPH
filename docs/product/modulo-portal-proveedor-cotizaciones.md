@@ -53,7 +53,7 @@ Complementa **M32 Parte B** (sobre cerrado) y **M24** (maestro proveedores). Obj
 
 ## Wireframes
 
-Texto: [wireframes-texto-m43-portal-proveedor.md](../programa/wireframes-texto-m43-portal-proveedor.md).
+Texto: [wireframes-texto-m43-portal-proveedor.md](../archive/2026-12/programa/wireframes-texto-m43-portal-proveedor.md).
 
 ## Referencias
 

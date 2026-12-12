@@ -85,5 +85,5 @@ Código y repos: ver [ingeniería mobile](../engineering/apps-mobile-ios-android
 ## Referencias
 
 - [Pagos residente](modulo-pagos-residente.md)
-- [Dashboards y personas](../programa/dashboards-personas.md)
-- [Debate CPO — rodada 2 reapertura](../programa/debates/debate-cpo.md)
+- [Dashboards y personas](../archive/2026-12/programa/dashboards-personas.md)
+- [Debate CPO — rodada 2 reapertura](../archive/2026-12/programa/debates/debate-cpo.md)

@@ -18,7 +18,7 @@ last_updated: 2026-12-08
 
 **Spec contable detallada (existente):** [modulo-contabilidad-dian-niif.md](modulo-contabilidad-dian-niif.md) — este archivo la **engloba** y añade alcance fiscal DIAN completo.
 
-> GestiaPH es **software**; emisión, presentación exógena y firmas de estados son actos del **responsable del NIT** (administración, conjunto, administradora, contador). Ver [debate CFO](../programa/debates/debate-cfo.md).
+> GestiaPH es **software**; emisión, presentación exógena y firmas de estados son actos del **responsable del NIT** (administración, conjunto, administradora, contador). Ver [debate CFO](../archive/2026-12/programa/debates/debate-cfo.md).
 
 ---
 
@@ -54,7 +54,7 @@ last_updated: 2026-12-08
 | **NIT emisor FE cuotas PH** | **NIT copropiedad** (`coproperty_id`) | NIT administradora (MSA + dictamen contador) |
 | **Responsable exógena** | Mismo NIT que obligado tributario del conjunto | Por tercero clasificado |
 | **Certificado firma XML** | Vault por NIT emisor | Rotación auditada M34 |
-| **Proveedor tecnológico (PT)** | Contrato comercial PT-A/B ([RFP](../programa/template-rfp-pt-dian.md)) | GestiaPH no afirma «somos PT» en marketing |
+| **Proveedor tecnológico (PT)** | Contrato comercial PT-A/B ([RFP](../archive/2026-12/programa/template-rfp-pt-dian.md)) | GestiaPH no afirma «somos PT» en marketing |
 
 Datos maestros por tenant (es-CO UI `/admin/fiscal` + `/contador`):
 
@@ -165,7 +165,7 @@ flowchart TB
 
 | Gate | Criterio |
 | --- | --- |
-| **G-FISC** | Piloto PT + habilitación NIT + mes cerrado contador externo ([debate CFO](../programa/debates/debate-cfo.md) GA fiscal) |
+| **G-FISC** | Piloto PT + habilitación NIT + mes cerrado contador externo ([debate CFO](../archive/2026-12/programa/debates/debate-cfo.md) GA fiscal) |
 | **G-FIN-RECON** | Conciliación L2 antes de cierre fiscal definitivo |
 | **G-PAY** | Wompi estable antes de masificar FE+cobro |
 | **G-LEGAL-ESIGN** | Disclaimers firma paquete asamblea |
@@ -179,5 +179,5 @@ flowchart TB
 - [Mapa integración DIAN](../engineering/integracion-dian-mapa-completo.md)
 - [ADR-003](../architecture/adr/ADR-003-dian-strategy.md) · [Facturación DIAN eng](../engineering/dian-facturacion-electronica.md) · [RADIAN](../engineering/dian-radian-recepcion-fe.md)
 - [Departamento financiero](departamento-financiero-contabilidad.md) · [M35 conciliación](modulo-finanzas-conciliacion-multicapa.md)
-- [Acta G-FISC](../programa/acta-milestone-g-fisc-ejecucion-ceo.md) · [RFP PT](../programa/template-rfp-pt-dian.md)
-- [Catálogo M13](../programa/catalogo-modulos.md)
+- [Acta G-FISC](../archive/2026-12/programa/acta-milestone-g-fisc-ejecucion-ceo.md) · [RFP PT](../archive/2026-12/programa/template-rfp-pt-dian.md)
+- [Catálogo M13](../archive/2026-12/programa/catalogo-modulos.md)

@@ -133,4 +133,4 @@ Hoy: **diseño solamente** hasta gate item 4 CEO.
 
 - [M39 producto](../product/modulo-control-asistencia-ponto-colombia.md)
 - [ADR-007](../architecture/adr/ADR-007-colombian-labor-time-engine.md)
-- [Acta lab H1](../programa/acta-lab-h1-hardware.md)
+- [Acta lab H1](../archive/2026-12/programa/acta-lab-h1-hardware.md)

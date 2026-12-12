@@ -133,8 +133,8 @@ coincidir con el NIT de la copropiedad — validar en piloto #1.
 
 - [ADR-002](../architecture/adr/ADR-002-wompi-payment-flow.md) ·
   [integracion-wompi.md](../engineering/integracion-wompi.md) ·
-  [catalogo-modulos.md](../programa/catalogo-modulos.md) (M8, M9) ·
-  [judge-avaliacao-decisoes.md](../programa/judge-avaliacao-decisoes.md) (D1)
+  [catalogo-modulos.md](../archive/2026-12/programa/catalogo-modulos.md) (M8, M9) ·
+  [judge-avaliacao-decisoes.md](../archive/2026-12/programa/judge-avaliacao-decisoes.md) (D1)
 - Wompi: [inicio rápido](https://docs.wompi.co/docs/colombia/inicio-rapido/) ·
   [ambientes y llaves](https://docs.wompi.co/docs/colombia/ambientes-y-llaves/) ·
   [eventos](https://docs.wompi.co/docs/colombia/eventos/)

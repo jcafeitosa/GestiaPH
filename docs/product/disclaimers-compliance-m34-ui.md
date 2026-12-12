@@ -56,4 +56,4 @@ Tooltip export auditor:
 ## Referencias
 
 - [modulo-compliance-auditoria-control.md](modulo-compliance-auditoria-control.md)
-- [debate-legal.md](../programa/debates/debate-legal.md)
+- [debate-legal.md](../archive/2026-12/programa/debates/debate-legal.md)

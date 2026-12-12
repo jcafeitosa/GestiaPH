@@ -11,7 +11,7 @@ Visión única de **M20** (medios) y **M27–M30** (marketplace) — debate CCO 
 | **M29** | Plataforma de publicidad | Ads gestionados (inventario DPT-16) | **Solo Capa C** + **G-ADS** |
 | **M30** | Catálogo de parceiros | Ofertas en app residentes; gestión conjunto | B moderado; C revenue share |
 
-**Decisión transversal:** **DPT-16** — inventario de campañas unificado ([debate-cco-detalle-es-co](../programa/debates/debate-cco-detalle-es-co.md) rodada 1).
+**Decisión transversal:** **DPT-16** — inventario de campañas unificado ([debate-cco-detalle-es-co](../archive/2026-12/programa/debates/debate-cco-detalle-es-co.md) rodada 1).
 
 **Reconciliación CTO:** IDs **M27–M30** = semántica **comercial** aquí; bounded context `marketplace/` en [blueprint](../architecture/blueprint-desenvolvimento.md) agrupa entidades. Dashboards cross-sede = **M14**, no estos módulos.
 
@@ -43,7 +43,7 @@ Ecosistema comercial **opcional** sobre la licencia PH núcleo (portería, PQRS,
 
 **Moats:** **D11** — inventario media + datos contexto copropiedad; **D15** — marketplace cerrado con moderación del conjunto.
 
-**Decisión transversal:** **DPT-16** — inventario de campañas unificado (ver [debate-cco](../programa/debates/debate-cco.md) rodada 1).
+**Decisión transversal:** **DPT-16** — inventario de campañas unificado (ver [debate-cco](../archive/2026-12/programa/debates/debate-cco.md) rodada 1).
 
 ## Relación con integraciones y dashboards
 
@@ -62,20 +62,20 @@ Un borrador en `gestiaph-cto` etiquetó M27–M30 como «marketplace conjunto / 
 
 | Gate | Abre | Doc |
 | --- | --- | --- |
-| **G-MARKETPLACE** | M27 + M30 listados | [debate-cco-detalle-es-co](../programa/debates/debate-cco-detalle-es-co.md) R5 |
+| **G-MARKETPLACE** | M27 + M30 listados | [debate-cco-detalle-es-co](../archive/2026-12/programa/debates/debate-cco-detalle-es-co.md) R5 |
 | **G-ADS** | M29 + patrocinio pagado | [plataforma-ads](modulo-plataforma-publicidad-ads.md) |
 | **G-MEDIA** | M20 producción | [medios-indoor](modulo-medios-indoor.md) |
 
-Co-requisitos: **G-TENANT**, **G-LEGAL-MKT**, **G-LEGAL-MSA** — [critico-consolidado](../programa/critico-consolidado.md).
-| **G-MARKETPLACE** | M27 + M30 listados | [debate-cco](../programa/debates/debate-cco.md) R5 |
+Co-requisitos: **G-TENANT**, **G-LEGAL-MKT**, **G-LEGAL-MSA** — [critico-consolidado](../archive/2026-12/programa/critico-consolidado.md).
+| **G-MARKETPLACE** | M27 + M30 listados | [debate-cco](../archive/2026-12/programa/debates/debate-cco.md) R5 |
 | **G-ADS** | M29 + patrocinio pagado | [modulo-plataforma-publicidad-ads.md](modulo-plataforma-publicidad-ads.md) |
 | **G-MEDIA** | M20 producción | [modulo-medios-indoor.md](modulo-medios-indoor.md) |
 
-Co-requisitos transversales: **G-TENANT**, **G-LEGAL-MKT**, **G-LEGAL-MSA**. Tabla maestra: [critico-consolidado.md](../programa/critico-consolidado.md). Sin **G-ADS**: no prometer ingresos por ads en landing.
+Co-requisitos transversales: **G-TENANT**, **G-LEGAL-MKT**, **G-LEGAL-MSA**. Tabla maestra: [critico-consolidado.md](../archive/2026-12/programa/critico-consolidado.md). Sin **G-ADS**: no prometer ingresos por ads en landing.
 
 ## Pricing (narrativa)
 
-Precio núcleo PH: [gtm-es-co.md](../programa/gtm-es-co.md) (unidad/mes conjunto; ARPA administradora).
+Precio núcleo PH: [gtm-es-co.md](../archive/2026-12/programa/gtm-es-co.md) (unidad/mes conjunto; ARPA administradora).
 
 | Add-on | Capa B | Capa C |
 | --- | --- | --- |
@@ -93,7 +93,7 @@ Precio núcleo PH: [gtm-es-co.md](../programa/gtm-es-co.md) (unidad/mes conjunto
 - Ad server de terceros en producción (solo stubs doc).
 - «Recomendación» implícita de administradoras en M28 sin programa legal.
 
-Wireframes: [wireframes-texto-m27-m30-marketplace.md](../programa/wireframes-texto-m27-m30-marketplace.md).
+Wireframes: [wireframes-texto-m27-m30-marketplace.md](../archive/2026-12/programa/wireframes-texto-m27-m30-marketplace.md).
 
 - Redes de anuncios programáticas (RTB/OpenRTB) en **M20 por defecto** y en **M29** hasta acta CEO.
 - Integración producción con ad servers de terceros (documentar interfaces stub solo).
@@ -102,15 +102,15 @@ Wireframes: [wireframes-texto-m27-m30-marketplace.md](../programa/wireframes-tex
 
 ## Wireframes y jornadas
 
-- [wireframes-texto-m27-m30-marketplace.md](../programa/wireframes-texto-m27-m30-marketplace.md)
+- [wireframes-texto-m27-m30-marketplace.md](../archive/2026-12/programa/wireframes-texto-m27-m30-marketplace.md)
 - Jornadas demo: pendiente merge CPO (`jornadas-usuario.md`)
 
 ## Referencias
 
-- [debate-cco.md](../programa/debates/debate-cco.md)
-- [debate-legal.md](../programa/debates/debate-legal.md) — patrocinio, datos, menores
-- [debate-critic.md](../programa/debates/debate-critic.md)
-- [gtm-es-co.md](../programa/gtm-es-co.md)
+- [debate-cco.md](../archive/2026-12/programa/debates/debate-cco.md)
+- [debate-legal.md](../archive/2026-12/programa/debates/debate-legal.md) — patrocinio, datos, menores
+- [debate-critic.md](../archive/2026-12/programa/debates/debate-critic.md)
+- [gtm-es-co.md](../archive/2026-12/programa/gtm-es-co.md)
 
 ## Departamento DPT-16 — Marketplace y alianzas
 

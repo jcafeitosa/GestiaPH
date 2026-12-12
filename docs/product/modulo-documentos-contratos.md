@@ -107,7 +107,7 @@ DocumentAccessLog (who, when, action)  # M34 subscriber
 
 | Fase | Entregable |
 | --- | --- |
-| Doc | Spec + [wireframes J18](../programa/wireframes-texto-j17-j18-citofonia-documentos.md#j18--publicar-documento-al-residente-m16) |
+| Doc | Spec + [wireframes J18](../archive/2026-12/programa/wireframes-texto-j17-j18-citofonia-documentos.md#j18--publicar-documento-al-residente-m16) |
 | P1 | Upload + carpetas + permisos RBAC |
 | P2 | Publicación residente + versiones |
 | P3 | Bridge M38 + firmas M36 |
@@ -122,5 +122,5 @@ DocumentAccessLog (who, when, action)  # M34 subscriber
 
 ## Referencias
 
-- [M31 traspaso](../programa/acta-tipo-traspaso-administradora.md) § paquete documentos
+- [M31 traspaso](../archive/2026-12/programa/acta-tipo-traspaso-administradora.md) § paquete documentos
 - [Compliance M34](modulo-compliance-auditoria-control.md) ROPA

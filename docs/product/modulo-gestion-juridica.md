@@ -11,7 +11,7 @@ prioridad_demo: P2
 
 **Operación jurídica** de la copropiedad y la administradora: seguimiento de casos, contratos, obligaciones y documentos con **trazabilidad**. **No** es despacho de abogados ni opinión legal automatizada.
 
-> Alineado a límites de [debate-legal](../programa/debates/debate-legal.md): plantillas y plazos son **configurables**; validación con abogado CO antes de marketing.
+> Alineado a límites de [debate-legal](../archive/2026-12/programa/debates/debate-legal.md): plantillas y plazos son **configurables**; validación con abogado CO antes de marketing.
 
 ## Personas
 

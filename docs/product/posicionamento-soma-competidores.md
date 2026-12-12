@@ -316,7 +316,7 @@ Construir **100 % da união no dia 1** é inviável. Ordem alinhada ao mercado e
 - [Empresa administradora](modulo-empresa-administradora.md)
 - [Personal colaboradores](modulo-personal-colaboradores.md)
 - [Ecosistema marketplace](modulo-ecossistema-marketplace.md)
-- [Debate CCO](../programa/debates/debate-cco.md)
+- [Debate CCO](../archive/2026-12/programa/debates/debate-cco.md)
 
 - [Competencia PH Colombia](competencia-ph-colombia.md)
 - [Inventario y oportunidades](inventario-concorrentes-y-oportunidades.md)
@@ -329,10 +329,10 @@ Construir **100 % da união no dia 1** é inviável. Ordem alinhada ao mercado e
 
 ### 4.1 Capas comerciais A / B / C
 
-Sincronizado con [gtm-es-co.md](../programa/gtm-es-co.md) y debate CCO (2026-12-08).
+Sincronizado con [gtm-es-co.md](../archive/2026-12/programa/gtm-es-co.md) y debate CCO (2026-12-08).
 | Capa | Promesa comercial | Marketplace |
 
-Congelamento de narrativa vs. contrato (fecha revisión CEO: 2026-12-08). Detalle módulos: [catalogo-modulos.md](../programa/catalogo-modulos.md).
+Congelamento de narrativa vs. contrato (fecha revisión CEO: 2026-12-08). Detalle módulos: [catalogo-modulos.md](../archive/2026-12/programa/catalogo-modulos.md).
 
 | Capa | Qué se promete | Módulos (M1–M14) | Onda ref. | Gates mínimos |
 | --- | --- | --- | --- | --- |
@@ -439,8 +439,8 @@ Jobs **adiados** comercialmente: asambleas legales completas, contabilidade NIIF
 ## Documentos relacionados
 
 - [analise-concorrentes-completa.md](analise-concorrentes-completa.md)
-- [gtm-es-co.md](../programa/gtm-es-co.md)
-- [debate-cmo.md](../programa/debates/debate-cmo.md)
+- [gtm-es-co.md](../archive/2026-12/programa/gtm-es-co.md)
+- [debate-cmo.md](../archive/2026-12/programa/debates/debate-cmo.md)
 
 ---
 

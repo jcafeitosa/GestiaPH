@@ -20,7 +20,7 @@ Documento de **inteligencia competitiva para producto y marketing**. **No** es i
 | Contrastar **claims** normativos del mercado | Afirmar que un competidor “incumple” la ley |
 | Definir diferenciación GestiaPH (IoT MQTT, multi-tenant, marca) | Scraping agresivo ni datos personales de terceros |
 
-**Actualización:** revisar trimestralmente URLs y planes; registrar cambios en nota al pie del doc. Claims de marketing: [debate legal — rodada 5](../programa/debates/debate-legal.md).
+**Actualización:** revisar trimestralmente URLs y planes; registrar cambios en nota al pie del doc. Claims de marketing: [debate legal — rodada 5](../archive/2026-12/programa/debates/debate-legal.md).
 
 ## Convenciones de evidencia
 
@@ -196,14 +196,14 @@ Patrones observados en el segmento PH / administración (genéricos; **verificar
 
 | Tipo de claim | Ejemplo de formulación en el mercado | Riesgo para GestiaPH si lo copiamos |
 | --- | --- | --- |
-| Cumplimiento total | “Cumple la Ley 675” | Responsabilidad solidaria percibida; [debate legal](../programa/debates/debate-legal.md) |
+| Cumplimiento total | “Cumple la Ley 675” | Responsabilidad solidaria percibida; [debate legal](../archive/2026-12/programa/debates/debate-legal.md) |
 | PQRS con plazo fijo | “Respuesta en 15 días garantizado” | Plazos dependen del tipo de PQRS y asesoría |
 | Asambleas | “Asambleas virtuales legales” | Validez según estatutos y norma vigente |
 | Habeas Data | “Certificado” / “aprobado SIC” | Tratamiento es proceso de la administración + encargados |
 | Sustituto legal | “Olvídate del abogado” | Daño reputacional y litigio |
 | Comparativo negativo | “Los otros no cumplen” | Riesgo desleal y sin prueba |
 
-**Regla de producto:** checklist [rodada 5](../programa/debates/debate-legal.md) antes de publicar copy es-CO.
+**Regla de producto:** checklist [rodada 5](../archive/2026-12/programa/debates/debate-legal.md) antes de publicar copy es-CO.
 
 Otros riesgos técnicos al copiar features sin fundamento:
 
@@ -228,7 +228,7 @@ Marcas con riesgo de confusión: **Gestor PH** (fonética), cluster *PH* en SEO 
 | 2 | ¿Podemos decir lo mismo sin prometer cumplimiento legal? |
 | 3 | ¿El diferencial IoT/multi-tenant aparece en la misma frase? |
 | 4 | ¿Hay permiso para logos o nombres en comparativos? |
-| 5 | ¿Pasó [debate-legal](../programa/debates/debate-legal.md) rodada 5? |
+| 5 | ¿Pasó [debate-legal](../archive/2026-12/programa/debates/debate-legal.md) rodada 5? |
 
 ## Análise individual (todos os vendors)
 
@@ -247,8 +247,8 @@ Ficha por concorrente (**27 entradas**, evidência landing 2026-12-09): [analise
 - [Inventario + oportunidades de producto](inventario-concorrentes-y-oportunidades.md)
 - [Mercado inicial Colombia](mercado-inicial-colombia.md)
 - [Glosario es-CO](glossario-es-co.md)
-- [Debate legal](../programa/debates/debate-legal.md)
-- [Programa — mandato fase debates](../programa/README.md)
+- [Debate legal](../archive/2026-12/programa/debates/debate-legal.md)
+- [Programa — mandato fase debates](../archive/2026-12/programa/README.md)
 - [Precios públicos (anexo)](competencia-precios-publicos.md)
 
 ---

@@ -206,7 +206,7 @@ Papéis de moderação: admin da copropiedad (primário), consejo (apelação), 
 
 ## 7. Privacidade e Ley 1581
 
-Base: Ley 1581 de 2012 e Decreto 1377 de 2013. Texto lido em fontes verificadas, ver [resoluções provisórias](../../programa/resolucoes-juridicas-provisorias-2026-12-10.md).
+Base: Ley 1581 de 2012 e Decreto 1377 de 2013. Texto lido em fontes verificadas, ver [resoluções provisórias](../../archive/2026-12/programa/resolucoes-juridicas-provisorias-2026-12-10.md).
 
 - **Finalidade e autorização prévia** para cada tipo de dado (PA-32, art. 4 b/c e art. 9). Uso de nome e unidade para publicar nas áreas da intranet tem finalidade declarada no aviso de privacidade.
 - **Minimização:** telefone, e-mail e número de documento não aparecem em listagens. O contato é mediado.
