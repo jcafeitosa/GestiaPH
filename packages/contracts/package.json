@@ -29,6 +29,7 @@
     "./agents": "./src/agents.ts",
     "./errors": "./src/errors.ts",
     "./communications": "./src/communications.ts",
+    "./ai": "./src/ai.ts",
     "./access": "./src/access.ts",
     "./polls": "./src/polls.ts",
     "./push": "./src/push.ts"
