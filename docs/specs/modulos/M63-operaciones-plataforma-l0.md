@@ -29,7 +29,7 @@ Público previsto: `platform_operator` (operação), `platform_support` (leitura
 | G-TENANT | `cumplido` | Estado canônico para etapa 1 na matriz de gates; não é B-prime nem GO de produção. Ver `docs/programa/critico-consolidado.md`, linhas 15 e 21. |
 | G-PLATFORM-ADMIN | `abierto` | Gate da console interna permanece aberto; ver `docs/programa/critico-consolidado.md`, linha 59. |
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 | Ação | platform_operator | platform_support | platform_compliance | Cliente |
 | --- | --- | --- | --- | --- |
@@ -38,6 +38,18 @@ Público previsto: `platform_operator` (operação), `platform_support` (leitura
 | Alterar feature flag | ✔ (com registro) | ✖ | ✖ | ✖ |
 | Reiniciar job | ✔ | ✖ | ✖ | ✖ |
 | Ver mensagem MQTT ou payload | ✖ | ✖ | ✖ | ✖ |
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| platform_operator | plataforma saudável | flags com registro, reiniciar job | janela de manutenção bloqueia deploy de risco (RN-4) | saúde, incidentes, jobs | flag, job, incidente | — | — |
+| platform_support | responder ao cliente | abrir/mover incidente | sem payload MQTT nem dado de residente (RN-3) | saúde e incidentes | incidente | — | — |
+| platform_compliance | auditoria sem PII | leitura de incidentes sem dado pessoal | não operar | saúde e incidentes | — | — | apontar exposição |
+| Administradora cliente | serviço estável | status honesto | — | nada interno do L0 | — | assinatura GestiaPH | via SAC |
+| Residente | serviço estável, privacidade | payload nunca no painel L0 (RN-3) | — | nada do L0 | — | cota ao conjunto | via SAC/PQRS |
+| Provedores (Wompi, MQTT) | integração estável | — | saúde reportada sem payload | estado do serviço | — | — | — |
+| Plataforma (GestiaPH) | SLA e confiança | — | incidente com severidade, dono e causa (RN-1) | operação completa | — | custo de infra | — |
 
 ## 4. Histórias e regras de negócio
 

@@ -28,7 +28,7 @@ Público: equipe comercial da GestiaPH (novo papel `platform_sales`, a propor em
 | G-PLATFORM-ADMIN | `abierto` | Papel comercial ainda não existe. |
 | LGPD/Ley 1581 de contatos comerciais | `[PENDENTE-ASESOR]` | Base legal para tratar contato de administrador como dado comercial. |
 
-## 3. Atores e permissões
+## 3. Atores, permissões e matriz de partes
 
 | Ação | platform_sales | platform_operator | platform_finance | Cliente |
 | --- | --- | --- | --- | --- |
@@ -36,6 +36,18 @@ Público: equipe comercial da GestiaPH (novo papel `platform_sales`, a propor em
 | Mudar etapa | ✔ | ✖ | ✖ | ✖ |
 | Ver pipeline | ✔ | ✔ | ✔ | ✖ |
 | Gerar proposta | ✔ | ✖ | ✔ (aprova preço) | ✔ (aceita, link) |
+
+### Matriz de partes do ecossistema (princípio de Julio, 2026-12-12)
+
+| Parte | Interesses | Direitos | Deveres | Vê | Decide | Paga | Contesta |
+|---|---|---|---|---|---|---|---|
+| platform_sales | fechar venda B2B | criar lead, mudar etapa, gerar proposta | só lead de empresa (RN-4); contato mascarado | pipeline e leads | etapa, proposta | — | — |
+| platform_operator | handoff limpo | criar lead, ver pipeline | não mudar etapa | pipeline | — | — | — |
+| platform_finance | preço sustentável | aprovar preço fora da tabela (RN-3) | não operar pipeline | pipeline | aprova preço | — | — |
+| Administradora prospect | avaliar a plataforma | aceitar/recusar proposta; Ley 1581 sobre seu contato | dados verdadeiros | proposta própria | aceita proposta | assinatura ao fechar (M60) | recusar/opt-out |
+| Conjunto prospect | idem | idem | idem | proposta própria | aceita proposta | assinatura ao fechar (M60) | recusar/opt-out |
+| Contato comercial (pessoa) | privacidade | base legal Ley 1581, opt-out | — | nada do pipeline | — | — | via SAC/direitos Ley 1581 |
+| Plataforma (GestiaPH) | crescimento | — | handoff a M62 ao ganhar (RN-2) | funil completo | tabela de planos | custo comercial | — |
 
 ## 4. Histórias e regras de negócio
 
