@@ -165,7 +165,7 @@ async function workTaskRow(co: string, title = "Reparar ascensor"): Promise<stri
  * A fresh Better Auth user, optionally a member of `co` with `roles` (memberships table, used by the M4 check). Dev auth
  * reads the in-memory dev store, so these rows change no other test's access.
  */
-async function userRow(co: string | null, roles: string[] = ["staff"]): Promise<string> {
+async function userRow(co: string | null, roles: string[] = ["staff"], managementCompanyId: string = DEV_MANAGEMENT_COMPANY_ID): Promise<string> {
   const id = `m23-user-${uid()}`;
   const now = new Date();
   await ownerTx(CO_A, (tx) =>
@@ -173,7 +173,7 @@ async function userRow(co: string | null, roles: string[] = ["staff"]): Promise<
   );
   if (co) {
     await ownerTx(co, (tx) =>
-      tx.insert(memberships).values({ userId: id, copropertyId: co, managementCompanyId: DEV_MANAGEMENT_COMPANY_ID, roles }),
+      tx.insert(memberships).values({ userId: id, copropertyId: co, managementCompanyId, roles }),
     );
   }
   return id;
@@ -793,7 +793,13 @@ describe.skipIf(!DB_TESTS)("M23 patrimonio y activos (Postgres): service, HTTP, 
     expect(await errorName(createAsset(admin(CO_A), newInput({ responsibleStaffId: noUser }), null))).toBe(AssetResponsibleInvalidError.name);
     const outsider = await personRow(CO_A, await userRow(null));
     expect(await errorName(createAsset(admin(CO_A), newInput({ responsibleStaffId: outsider }), null))).toBe(AssetResponsibleInvalidError.name);
-    const memberB = await userRow(CO_B, ["staff"]);
+    // B's member names a different management company, linked ACTIVE to B (migration 0085): naming the dev company
+    // would need an ACTIVE dev-company link to B, which would make B's coproperty_management row readable from A
+    // and break the cross-tenant probe's premise.
+    const mcB = uid();
+    await ownerInsertManagementCompanies([{ id: mcB, legalName: "Administradora M23 B (test)" }]);
+    await ownerLinkActive(CO_B, mcB);
+    const memberB = await userRow(CO_B, ["staff"], mcB);
     const personB = await personRow(CO_B, memberB);
     expect(await errorName(createAsset(admin(CO_A), newInput({ responsibleStaffId: personB }), null))).toBe(AssetResponsibleInvalidError.name);
 
