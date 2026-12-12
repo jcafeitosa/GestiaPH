@@ -46,9 +46,8 @@ function req(method: string, path: string, user: string, body?: unknown): Reques
 const cases: Array<{ method: string; path: string; user: string; body?: unknown }> = [
   // Allowed: council shell, fiscal oversight, admin_ph.
   { method: "GET", path: "/v1/obligations", user: DEV_USER_ZETA },
-  // Allowed: admin_ph, staff, presidente, consejero. Residente/copropietario blocked until D-4 (C-1).
+  // Allowed: admin_ph, staff, presidente, consejero (whole coproperty). Residente/copropietario get their own cases (D-4).
   { method: "GET", path: "/v1/pqrs", user: DEV_USER_DELTA },
-  { method: "GET", path: "/v1/pqrs", user: DEV_USER_ZETA },
   // Allowed: admin_ph, residente, copropietario.
   {
     method: "POST",

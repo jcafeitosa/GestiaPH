@@ -46,8 +46,11 @@ import {
 } from "./modules/governance/handlers.ts";
 import { handleMonthClose } from "./modules/finance/handlers.ts";
 import {
+  handleAnswerPqrs,
+  handleAssignPqrs,
   handleChangePqrsStatus,
   handleCreatePqrs,
+  handleEscalatePqrs,
   handleGetPqrs,
   handleApproveReservation,
   handleCancelReservation,
@@ -204,7 +207,7 @@ const ROUTE_LIST = {
   },
   operations: {
     obligations: "GET /v1/obligations",
-    pqrs: "GET|POST /v1/pqrs, GET /v1/pqrs/:id, PATCH /v1/pqrs/:id/status",
+    pqrs: "GET|POST /v1/pqrs, GET /v1/pqrs/:id, PATCH /v1/pqrs/:id/status, POST /v1/pqrs/:id/assign, POST /v1/pqrs/:id/answer, POST /v1/pqrs/:id/escalate",
     sac: "GET /v1/sac/tickets",
     porteria: "GET /v1/porteria/visitors",
     parcels: "GET /v1/parcels/pending",
@@ -354,6 +357,9 @@ export function createApp() {
     .post("/v1/polls/:id/votes", async ({ request, params }) => runInRequestTx(() => handleVote(request, params.id)))
     .get("/v1/polls/:id/results", async ({ request, params }) => runInRequestTx(() => handlePollResults(request, params.id)))
     .get("/v1/polls/:id/export", async ({ request, params }) => runInRequestTx(() => handlePollExport(request, params.id)))
+    .post("/v1/pqrs/:id/assign", async ({ request, params }) => runInRequestTx(() => handleAssignPqrs(request, params.id)))
+    .post("/v1/pqrs/:id/answer", async ({ request, params }) => runInRequestTx(() => handleAnswerPqrs(request, params.id)))
+    .post("/v1/pqrs/:id/escalate", async ({ request, params }) => runInRequestTx(() => handleEscalatePqrs(request, params.id)))
     .get("/v1/units", async ({ request }) => runInRequestTx(() => handleListUnits(request)))
     .post("/v1/units", async ({ request }) => runInRequestTx(() => handleCreateUnit(request)))
     .patch("/v1/units/:id", async ({ request, params }) => runInRequestTx(() => handleUpdateUnit(request, params.id)))
