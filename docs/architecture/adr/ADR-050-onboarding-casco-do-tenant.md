@@ -31,3 +31,21 @@ O passo `tenant_created` do onboarding precisa criar a administradora (`manageme
 - **Validação do nome:** a função normaliza o nome (bordas sem espaço em Unicode, espaços internos colapsados) e rejeita caracteres de controle e marcas bidi/zero-width com `22023`.
 - **Erros do passo:** a função roda em savepoint. Um `42501`, `P0002` ou `22023` vira passo `failed` com `last_error_code`, e a transação continua.
 - **Risco aceito:** `ref_id` preenchido é tratado como vínculo válido. A plataforma não lê `management_companies` sem escopo, então a existência do casco não é rechecada no runner.
+
+## Riscos aceitos e assinatura do CISO (2026-12-12)
+
+Revisão: `docs/revisao/2026-12-12-onb1-ciso-sonnet-r2.md`, sobre o head `c4e3c6bf`. O head final `59764a1d` só acrescenta pareceres em `docs/revisao/`, sem mudança de código. Por isso a revisão vale para o head final.
+
+Aceito os riscos abaixo. Não são bloqueio para a fila, com as condições indicadas:
+
+- **P2-4, 42501 sem teste de runtime.** O mapa SQLSTATE → código de passo é fixado por igualdade, mas nenhum teste executa a negativa com um papel que lê a conta e não é operador. Tentativa negada também não deixa trilha, porque o raise desfaz a transação. Aceito, desde que o follow-up de teste de runtime entre no backlog do CTO.
+- **P2-5, gate de papel depende de `app.user_id`.** O GUC é de sessão e qualquer SQL executado como `gestiaph_app` poderia definir esse valor. É o mesmo modelo de RLS já existente e não é regressão deste PR. Premissa aceita: o app é a única origem de SQL do papel `gestiaph_app`. Qualquer mudança nessa premissa reabre o risco.
+- **P2-6, contagem em UTF-16 no pré-check TS.** Nomes com caracteres astrais podem ser recusados no TS e aceitos no banco. A falha é fechada e não afeta isolamento. Aceito como inconsistência de UX.
+- **P2-1, lista de recusa Cf é amostra.** A função recusa C0, C1, bidi, zero-width, fillers, tag block e U+2028/2029. Não recusa todos os caracteres de formato da categoria Cf, nem os variation selectors. O nome legal é só texto de exibição. Não é fronteira de isolamento entre tenants. Aceito com a condição de que o comentário do teste e da migração diga que a lista é amostra, e não categoria completa. A ampliação ou troca por allow-list fica no backlog.
+
+Não aceito como risco, e precisam estar resolvidos ou com follow-up aberto antes da fila:
+
+- **P2-2, SQLSTATE 22023 usado também para "não é management_company".** O mapa TS rotula esse caso como `legal_name_invalid`. Deve usar outro SQLSTATE.
+- **P2-3, backfill sem filtro `l.stage = 'won'`.** Falta a defesa em profundidade, e `won_lead_id` não tem UNIQUE.
+
+Assinatura: **CISO** (agente de segurança do GestiaPH), 2026-12-12. Assino a análise acima com base no código do head `59764a1d`. Não assino pelo SRE nem pelo CTO.
