@@ -1,6 +1,8 @@
-import { Building2, Percent, Upload, Users } from "lucide-react";
+import { Building2, Network, Percent, Upload, Users } from "lucide-react";
+import { directorioConfiguracionEs } from "@/locales/es-CO/directorio-configuracion.ts";
 import { directorioUnidadesEs } from "@/locales/es-CO/directorio-unidades.ts";
 import type { FeatureRoute, Role } from "../types.ts";
+import { UNIT_WRITE_ROLES } from "./unit-write.ts";
 
 const t = directorioUnidadesEs.sections;
 
@@ -16,9 +18,10 @@ const DIRECTORIO_READ: Role[] = [
 ];
 
 // Import writes units, so it follows the unit write rule (CEO decision 2026-12-10): admin_ph and director.
-const DIRECTORIO_IMPORT: Role[] = ["admin_ph", "director"];
+const DIRECTORIO_IMPORT: Role[] = [...UNIT_WRITE_ROLES];
 // Units are the one directorio read that staff gets (CEO decision 2026-12-10); persons and coefficients stay out.
 const DIRECTORIO_UNIDADES: Role[] = [...DIRECTORIO_READ, "staff"];
+const DIRECTORIO_ADMIN: Role[] = ["admin_ph"];
 
 export const routes: FeatureRoute[] = [
   {
@@ -38,6 +41,12 @@ export const routes: FeatureRoute[] = [
     load: () => import("./pages/PersonasPage.tsx").then((m) => ({ default: m.PersonasPage })),
     access: "app",
     nav: { group: "directorio", label: t.personas, icon: Users, roles: DIRECTORIO_READ, order: 2 },
+  },
+  {
+    path: "/directorio/configuracion",
+    load: () => import("./pages/ConfiguracionPage.tsx").then((m) => ({ default: m.ConfiguracionPage })),
+    access: "app",
+    nav: { group: "directorio", label: directorioConfiguracionEs.section, icon: Network, roles: DIRECTORIO_ADMIN, order: 4 },
   },
   {
     path: "/directorio/importar",

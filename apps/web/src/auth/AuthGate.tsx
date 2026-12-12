@@ -1,14 +1,17 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { errorMessage, setUnauthorizedHandler } from "@/api/client";
 import { esCO } from "@/locales/es-CO";
 import { Button } from "@/ui/button";
+import { StateMessage } from "@/components/app/StateMessage.tsx";
 import { authClient } from "./client";
 import { DEV_AUTH_BYPASS } from "./dev-auth";
-import { copropertyLabel, usePlatformOperator, useActiveMembership, type Membership } from "./session";
+import { copropertyLabel, useActiveMembership, useMemberships, usePlatformOperator, type Membership } from "./session";
 import { endSessionCache } from "./active-coproperty";
 import { switchCoproperty } from "./switch-coproperty";
+import { SessionActions, SessionSkeleton } from "./session-states.tsx";
+import { safeNext } from "../features/auth/safe-next.ts";
 
 /**
  * Requires a Better Auth session (skipped only under the dev bypass) and an active coproperty
@@ -32,26 +35,46 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
 function SessionGate({ children }: { children: ReactNode }) {
   const session = authClient.useSession();
-  if (session.isPending) return <p role="status">{esCO.auth.sessionLoading}</p>;
-  if (!session.data) return <Navigate to="/entrar" replace />;
+  const location = useLocation();
+  if (session.isPending) return <SessionSkeleton />;
+  if (!session.data) {
+    // Keep the original path so the sign-in page can send the user back to it after login.
+    const next = safeNext(`${location.pathname}${location.search}${location.hash}`);
+    return <Navigate to={`/entrar?${new URLSearchParams({ next })}`} replace />;
+  }
   return <CopropertyGate>{children}</CopropertyGate>;
 }
 
 function CopropertyGate({ children }: { children: ReactNode }) {
-  const { isPending, isError, memberships, active } = useActiveMembership();
+  const { isPending, isError, memberships, active, refetch } = useActiveMembership();
   const operator = usePlatformOperator();
-  if (isPending) return <p role="status">{esCO.auth.sessionLoading}</p>;
-  if (isError) return <p role="alert">{esCO.shell.membershipsError}</p>;
+  if (isPending) return <SessionSkeleton />;
+  if (isError) {
+    return (
+      <div className="mx-auto max-w-md p-6">
+        <StateMessage
+          variant="error"
+          message={esCO.shell.membershipsError}
+          retryLabel={esCO.common.retry}
+          onRetry={() => void refetch()}
+          action={<SessionActions />}
+        />
+      </div>
+    );
+  }
   if (active) return children;
-  // CEO decision 2026-12-10: a platform operator with no copropiedad membership works in plataforma.
-  // Wait for the grant read before deciding, so the gate never flashes the picker.
-  if (memberships.length === 0 && operator.isPending) return <p role="status">{esCO.auth.sessionLoading}</p>;
-  if (memberships.length === 0 && operator.data === true) return children;
+  // A platform operator with no copropiedad membership goes to plataforma (CEO decision 2026-12-10),
+  // which needs no active coproperty, so the gate lets them through. Everyone else still picks one.
+  if (memberships.length === 0) {
+    if (operator.isPending) return <SessionSkeleton />;
+    if (operator.data === true) return children;
+  }
   return <CopropertyPicker memberships={memberships} />;
 }
 
 function CopropertyPicker({ memberships }: { memberships: Membership[] }) {
   const qc = useQueryClient();
+  const { refetch } = useMemberships();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const autoSelected = useRef(false);
@@ -75,7 +98,15 @@ function CopropertyPicker({ memberships }: { memberships: Membership[] }) {
   }, [memberships, choose]);
 
   if (memberships.length === 0) {
-    return <p role="status">{esCO.shell.noMemberships}</p>;
+    return (
+      <div className="mx-auto max-w-md p-6">
+        <StateMessage
+          variant="empty"
+          message={esCO.shell.noMemberships}
+          action={<SessionActions onRetry={() => void refetch()} />}
+        />
+      </div>
+    );
   }
 
   return (
@@ -100,11 +131,7 @@ function CopropertyPicker({ memberships }: { memberships: Membership[] }) {
           </li>
         ))}
       </ul>
-      {error && (
-        <p role="alert" className="text-sm text-status-danger">
-          {error}
-        </p>
-      )}
+      {error && <StateMessage variant="error" message={error} />}
     </section>
   );
 }

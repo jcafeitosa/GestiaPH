@@ -10,7 +10,12 @@
     "packages/*"
   ],
   "scripts": {
+    "db:check-journal": "bun scripts/check-migration-journal.mjs && bun run --cwd apps/api db:check-snapshots && bun scripts/check-migration-drift.mjs",
+    "dev": "bun scripts/dev.mjs",
     "docs:check": "bun scripts/docs-check.mjs",
+    "openapi:generate": "bun run --cwd apps/api openapi:generate",
+    "openapi:check": "bun run --cwd apps/api openapi:check",
+    "openapi:lint": "spectral lint docs/api/openapi.json --fail-severity=error",
     "brain:bootstrap": "bun scripts/bootstrap-brain.mjs",
     "compose:build": "docker compose build",
     "compose:down": "docker compose down",
@@ -20,16 +25,25 @@
     "graphify:index": "bun scripts/graphify-index.mjs",
     "postinstall": "bun scripts/ensure-graphify.mjs",
     "test:api": "bun run --cwd apps/api test",
+    "test:e2e": "playwright test --trace off",
+    "test:e2e:marketing": "playwright test --config=playwright.marketing.config.ts",
     "test:contracts": "bun test packages/contracts",
+    "test:web": "bun test apps/web",
     "typecheck:web": "bun run --cwd apps/web typecheck",
     "build:web": "bun run --cwd apps/web build",
     "build:marketing": "bun run --cwd apps/marketing build",
-    "verify": "bun run docs:check && bun run graphify:check && bun run test:api && bun run test:contracts && bun run typecheck:web && bun run build:web && bun run compose:build",
+    "verify": "bun run db:check-journal && bun run docs:check && bun run graphify:check && bun run test:api && bun run test:contracts && bun run test:web && bun run typecheck:web && bun run build:web && bun run compose:build",
     "ci:local": "bash scripts/ci-local.sh"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/jcafeitosa/GestiaPH.git"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "1.66.0",
+    "@stoplight/spectral-cli": "6.17.1",
+    "@types/node": "26.6.11"
+  }
 }

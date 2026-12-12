@@ -1,0 +1,313 @@
+// ONB-1 `tenant_created` against Postgres: shell creation through the SECURITY DEFINER function, idempotence, audit,
+// role gate, scope restore and cross-tenant isolation. Gated on TEST_DATABASE_URL.
+// Every test builds its own fixtures (fixture()), so each one runs alone (`bun test -t <name>`) and in any order.
+import { beforeAll, describe, expect, test } from "bun:test";
+import { sql } from "drizzle-orm";
+import { createApp } from "../../app.ts";
+import { db } from "../../db/client.ts";
+import { platformRoleGrants, user } from "../../db/schema.ts";
+
+const enabled = Boolean(process.env.TEST_DATABASE_URL);
+// QA gap 9: without the variable the whole suite is skipped and the coverage disappears silently. In CI that is a failure.
+if (!enabled && process.env.CI) {
+  throw new Error("ONB-1 DB tests need TEST_DATABASE_URL in CI: without it the suite would be skipped silently.");
+}
+
+describe.skipIf(!enabled)("ONB-1 tenant_created (Postgres)", () => {
+  const operatorId = crypto.randomUUID();
+  const supportId = crypto.randomUUID();
+  const salesId = crypto.randomUUID();
+  const strangerId = crypto.randomUUID();
+  const app = createApp();
+
+  const post = (path: string, userId: string, body?: unknown, key?: string) => {
+    const headers = new Headers({ "x-dev-user-id": userId });
+    if (body !== undefined) headers.set("content-type", "application/json");
+    if (key) headers.set("idempotency-key", key);
+    return Promise.resolve(
+      app.handle(new Request(`http://localhost${path}`, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body), headers })),
+    );
+  };
+  const asOperator = <T>(fn: (tx: Parameters<Parameters<typeof db.transaction>[0]>[0]) => Promise<T>) =>
+    db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
+      return fn(tx);
+    });
+  const errnoOf = (e: unknown) => String((e as { cause?: { errno?: string } }).cause?.errno ?? "");
+  const messageOf = (e: unknown) => String((e as { cause?: { message?: string } }).cause?.message ?? (e as Error).message);
+
+  /** A fresh lead (optional), a provisioning account linked to it, and a run for that account. */
+  async function fixture(opts: { kind?: "management_company" | "coproperty"; lead?: boolean; companyName?: string } = {}) {
+    const id = crypto.randomUUID().slice(0, 8);
+    const accountId = crypto.randomUUID();
+    const leadId = opts.lead === false ? null : crypto.randomUUID();
+    const companyName = opts.companyName ?? `Administradora ONB ${id}`;
+    await asOperator(async (tx) => {
+      if (leadId) {
+        await tx.execute(sql`
+          insert into platform_lead (id, company_name, contact_name, contact_email, source, stage, owner_id, country_code)
+          values (${leadId}, ${companyName}, 'Marta Díaz', ${`m.${id}@prueba.test`}, 'event', 'won', ${operatorId}, 'CO')
+        `);
+      }
+      await tx.execute(sql`
+        insert into platform_client_account (id, kind, status, plan_code, country_code)
+        values (${accountId}, ${opts.kind ?? "management_company"}, 'provisioning', 'pro', 'CO')
+      `);
+      if (leadId) {
+        await tx.execute(sql`
+          insert into platform_outbox_event (topic, payload, actor_id)
+          values ('platform.lead.won', jsonb_build_object('lead_id', ${leadId}::text, 'account_id', ${accountId}::text), ${operatorId})
+        `);
+      }
+    });
+    const res = await post("/v1/platform/onboarding/runs", operatorId, { account_id: accountId }, `onbt-${id}-run`);
+    expect(res.status).toBe(201);
+    const runId = ((await res.json()) as { run: { id: string } }).run.id;
+    return { id, accountId, leadId, companyName, runId };
+  }
+  const retry = async (runId: string, key: string) => {
+    const res = await post(`/v1/platform/onboarding/runs/${runId}/steps/tenant_created/retry`, operatorId, undefined, key);
+    return (await res.json()) as { step: { status: string; last_error_code: string | null }; replayed: boolean };
+  };
+  /** Creates the shell directly through the function (operator) and returns its id. */
+  const createShell = async (accountId: string, name: string) => {
+    const rows = await asOperator((tx) => tx.execute(sql`select platform_create_tenant_shell(${accountId}::uuid, ${name}) as id`));
+    const row = (rows as unknown as { id: string }[])[0];
+    if (!row) throw new Error("platform_create_tenant_shell returned no row");
+    return row.id;
+  };
+  const refIdOf = async (accountId: string) => {
+    const rows = await asOperator((tx) => tx.execute(sql`select ref_id from platform_client_account where id = ${accountId}`));
+    return (rows as unknown as { ref_id: string | null }[])[0]?.ref_id ?? null;
+  };
+
+  beforeAll(async () => {
+    const now = new Date();
+    const mk = (id: string) => ({ id, name: "Prueba ONB", email: `${id}@test.local`, emailVerified: true, twoFactorEnabled: true, createdAt: now, updatedAt: now });
+    await db.insert(user).values([mk(operatorId), mk(supportId), mk(salesId), mk(strangerId)]);
+    await db.insert(platformRoleGrants).values([
+      { userId: operatorId, role: "platform_operator" },
+      { userId: supportId, role: "platform_support" },
+      { userId: salesId, role: "platform_sales" },
+    ]);
+  });
+
+  test("creates the shell with the won lead's company, links ref_id and audits the call", async () => {
+    const f = await fixture();
+    const body = await retry(f.runId, `onbt-${f.id}-1`);
+    expect(body.step.status).toBe("done");
+    const mcId = await refIdOf(f.accountId);
+    expect(mcId).toMatch(/^[0-9a-f-]{36}$/);
+    const audit = await asOperator((tx) =>
+      tx.execute(sql`select management_company_id, actor_id from platform_tenant_creation_audit where account_id = ${f.accountId}`),
+    );
+    expect(audit as unknown as unknown[]).toEqual([{ management_company_id: mcId, actor_id: operatorId }]);
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`set local role gestiaph_app`);
+      await tx.execute(sql`select set_config('app.management_company_id', ${mcId}, true)`);
+      const rows = await tx.execute(sql`select legal_name from management_companies where id = ${mcId}`);
+      expect((rows as unknown as { legal_name: string }[])[0]?.legal_name).toBe(f.companyName);
+    });
+  });
+
+  test("the function is idempotent: a second call returns the same shell and adds no audit row", async () => {
+    const f = await fixture({ lead: false });
+    const first = await createShell(f.accountId, "Primera SA");
+    const second = await createShell(f.accountId, "Otro nombre");
+    const n = await asOperator((tx) => tx.execute(sql`select count(*)::int as n from platform_tenant_creation_audit where account_id = ${f.accountId}`));
+    expect(second).toBe(first);
+    expect((n as unknown as { n: number }[])[0]?.n).toBe(1);
+  });
+
+  test("a done step answers 409 on a new key", async () => {
+    const f = await fixture();
+    await retry(f.runId, `onbt-${f.id}-1`);
+    const res = await post(`/v1/platform/onboarding/runs/${f.runId}/steps/tenant_created/retry`, operatorId, undefined, `onbt-${f.id}-2`);
+    expect(res.status).toBe(409);
+  });
+
+  test("cross-tenant: another tenant scope cannot see the new shell, and a null scope sees none", async () => {
+    const f = await fixture({ lead: false });
+    const mcId = await createShell(f.accountId, "Cruzado SA");
+    const countWithScope = (scope: string | null) =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`set local role gestiaph_app`);
+        if (scope !== null) await tx.execute(sql`select set_config('app.management_company_id', ${scope}, true)`);
+        const rows = await tx.execute(sql`select id from management_companies where id = ${mcId}`);
+        return (rows as unknown as unknown[]).length;
+      });
+    expect(await countWithScope(crypto.randomUUID())).toBe(0);
+    expect(await countWithScope(null)).toBe(0);
+    expect(await countWithScope(mcId)).toBe(1);
+  });
+
+  test("the function restores the caller's tenant scope", async () => {
+    const f = await fixture({ lead: false });
+    const prev = crypto.randomUUID();
+    const after = await asOperator(async (tx) => {
+      await tx.execute(sql`select set_config('app.management_company_id', ${prev}, true)`);
+      await tx.execute(sql`select platform_create_tenant_shell(${f.accountId}::uuid, 'Sin lead SA')`);
+      const r = await tx.execute(sql`select current_setting('app.management_company_id', true) as v`);
+      return (r as unknown as { v: string }[])[0]?.v;
+    });
+    expect(after).toBe(prev);
+  });
+
+  test("the function restores an unset tenant scope to empty, never leaving a stale value", async () => {
+    const f = await fixture({ lead: false });
+    const scopeAfter = await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${operatorId}, true)`);
+      await tx.execute(sql`select set_config('app.management_company_id', '', true)`);
+      await tx.execute(sql`select platform_create_tenant_shell(${f.accountId}::uuid, ${`Escopo Vacio ${f.id}`})`);
+      const rows = await tx.execute(sql`select current_setting('app.management_company_id', true) as s`);
+      return (rows as unknown as { s: string }[])[0]?.s;
+    });
+    expect(scopeAfter).toBe("");
+  });
+
+  test("only platform_operator may call the function (42501), including with no user", async () => {
+    const f = await fixture({ lead: false });
+    for (const id of [supportId, salesId, strangerId]) {
+      let code = "";
+      try {
+        await db.transaction(async (tx) => {
+          await tx.execute(sql`select set_config('app.user_id', ${id}, true)`);
+          await tx.execute(sql`select platform_create_tenant_shell(${f.accountId}::uuid, 'No debe crear SA')`);
+        });
+      } catch (e) {
+        code = errnoOf(e);
+      }
+      expect(code).toBe("42501");
+    }
+    let noUserCode = "";
+    try {
+      await db.transaction((tx) => tx.execute(sql`select platform_create_tenant_shell(${f.accountId}::uuid, 'No debe crear SA')`));
+    } catch (e) {
+      noUserCode = errnoOf(e);
+    }
+    expect(noUserCode).toBe("42501");
+  });
+
+  test("a temp table cannot shadow platform_role_grant inside the definer function (pg_temp last in search_path)", async () => {
+    const f = await fixture({ lead: false });
+    let message = "";
+    try {
+      await db.transaction(async (tx) => {
+        await tx.execute(sql`set local role gestiaph_app`);
+        await tx.execute(sql`select set_config('app.user_id', ${supportId}, true)`);
+        await tx.execute(sql`create temp table platform_role_grant (user_id text, role text)`);
+        await tx.execute(sql`insert into platform_role_grant values (${supportId}, 'platform_operator')`);
+        await tx.execute(sql`select platform_create_tenant_shell(${f.accountId}::uuid, 'Sombra temporal')`);
+      });
+    } catch (e) {
+      message = messageOf(e);
+    }
+    // If the shadow were honored, the operator check would pass and the call would fail later with 22023.
+    expect(message).toContain("platform_operator role required");
+  });
+
+  test("only management_company accounts get a shell: a coproperty account fails with account_kind_unsupported", async () => {
+    const f = await fixture({ kind: "coproperty" });
+    const body = await retry(f.runId, `onbt-${f.id}-3`);
+    expect(body.step.status).toBe("failed");
+    expect(body.step.last_error_code).toBe("account_kind_unsupported");
+  });
+
+  test("the audit trail refuses TRUNCATE, even for the table owner (BEFORE TRUNCATE guard)", async () => {
+    let message = "";
+    try {
+      await db.transaction(async (tx) => {
+        await tx.execute(sql`truncate platform_tenant_creation_audit`);
+      });
+    } catch (e) {
+      message = messageOf(e);
+    }
+    expect(message).toContain("append-only table");
+  });
+
+  test("an account without a won lead fails with lead_not_found and keeps ref_id unset", async () => {
+    const f = await fixture({ lead: false });
+    const body = await retry(f.runId, `onbt-${f.id}-4`);
+    expect(body.step.last_error_code).toBe("lead_not_found");
+    expect(await refIdOf(f.accountId)).toBeNull();
+  });
+
+  test("a legal name of 1 character or only spaces fails with 22023 and leaves ref_id unset", async () => {
+    const f = await fixture({ lead: false });
+    for (const name of ["A", "   "]) {
+      let code = "";
+      try {
+        await asOperator((tx) => tx.execute(sql`select platform_create_tenant_shell(${f.accountId}::uuid, ${name})`));
+      } catch (e) {
+        code = errnoOf(e);
+      }
+      expect(code).toBe("22023");
+    }
+    expect(await refIdOf(f.accountId)).toBeNull();
+  });
+
+  test("an unknown account id fails with P0002 (account not found)", async () => {
+    let code = "";
+    try {
+      await asOperator((tx) => tx.execute(sql`select platform_create_tenant_shell(${crypto.randomUUID()}::uuid, 'Cuenta fantasma')`));
+    } catch (e) {
+      code = errnoOf(e);
+    }
+    expect(code).toBe("P0002");
+  });
+
+  test("failed calls write no audit row, and a finished step answers 409 on a new key", async () => {
+    const f = await fixture();
+    const bad = await fixture({ lead: false });
+    let code = "";
+    try {
+      await asOperator((tx) => tx.execute(sql`select platform_create_tenant_shell(${bad.accountId}::uuid, 'A')`));
+    } catch (e) {
+      code = errnoOf(e);
+    }
+    expect(code).toBe("22023");
+    const rows = await asOperator((tx) =>
+      tx.execute(sql`select count(*)::int as n from platform_tenant_creation_audit where account_id = ${bad.accountId}`),
+    );
+    expect((rows as unknown as { n: number }[])[0]?.n).toBe(0);
+    await retry(f.runId, `onbt-${f.id}-7`);
+    const again = await post(`/v1/platform/onboarding/runs/${f.runId}/steps/tenant_created/retry`, operatorId, undefined, `onbt-${f.id}-8`);
+    expect(again.status).toBe(409);
+  });
+
+  test("audit rows are visible to operator and support only, and gestiaph_app cannot insert management_companies directly", async () => {
+    const f = await fixture({ lead: false });
+    await createShell(f.accountId, "Visible SA");
+    const countAs = (id: string) =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`select set_config('app.user_id', ${id}, true)`);
+        const rows = await tx.execute(sql`select count(*)::int as n from platform_tenant_creation_audit where account_id = ${f.accountId}`);
+        return (rows as unknown as { n: number }[])[0]?.n ?? -1;
+      });
+    expect(await countAs(salesId)).toBe(0);
+    expect(await countAs(supportId)).toBe(1);
+    expect(await countAs(operatorId)).toBe(1);
+    let code = "";
+    try {
+      await db.transaction(async (tx) => {
+        await tx.execute(sql`set local role gestiaph_app`);
+        await tx.execute(sql`insert into management_companies (id, legal_name) values (gen_random_uuid(), 'Escritura directa')`);
+      });
+    } catch (e) {
+      code = errnoOf(e);
+    }
+    expect(code).toBe("42501");
+  });
+
+  test("the audit table is append-only", async () => {
+    for (const stmt of [sql`update platform_tenant_creation_audit set actor_id = 'x'`, sql`delete from platform_tenant_creation_audit`]) {
+      let message = "";
+      try {
+        await asOperator((tx) => tx.execute(stmt));
+      } catch (e) {
+        message = messageOf(e);
+      }
+      expect(message).toContain("append-only table");
+    }
+  });
+});

@@ -1,10 +1,12 @@
 name: Security scanners
 
 # CodeQL (JavaScript/TypeScript) and Semgrep (official registry rules) on every PR, to any base, and on main.
-# SARIF goes to Code scanning, so each PR shows its own scanner evidence.
+# Each scanner writes its SARIF as an artifact; a single final job uploads both to Code scanning,
+# so each run makes one upload request instead of one per scanner.
 
 on:
   pull_request:
+  merge_group:
   push:
     branches: [main]
   workflow_dispatch:
@@ -14,15 +16,16 @@ permissions:
 
 concurrency:
   group: security-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded runs on PR branches only; main runs always finish.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   codeql:
     name: CodeQL (javascript-typescript)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: read
-      security-events: write
     steps:
       - uses: actions/checkout@v4
 
@@ -33,19 +36,77 @@ jobs:
           build-mode: none
           queries: security-and-quality
 
+      # Analyze only writes SARIF here; the upload happens in the upload job below.
+      # Analyze can fail AFTER it exported the SARIF, when the installation API rate limit is hit during
+      # post-processing (many PRs share one limit). The gate below does not trust this step's outcome:
+      # it requires a valid CodeQL SARIF and blocks on findings, so a failure with no results still fails.
       - name: Analyze
+        id: analyze
+        continue-on-error: true
         uses: github/codeql-action/analyze@v4
         with:
           category: /language:javascript-typescript
+          upload: never
+          output: codeql-results
+
+      - name: Backoff before analyze retry
+        if: steps.analyze.outcome == 'failure' && hashFiles('codeql-results/*.sarif') == ''
+        run: sleep 120
+
+      # Retry only when the first attempt produced no SARIF at all.
+      - name: Analyze (retry)
+        id: analyze-retry
+        if: steps.analyze.outcome == 'failure' && hashFiles('codeql-results/*.sarif') == ''
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:javascript-typescript
+          upload: never
+          output: codeql-results
+
+      - name: Save CodeQL SARIF
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sarif-codeql
+          path: codeql-results/*.sarif
+          if-no-files-found: error
+
+      # Gate: blocks when there is no valid CodeQL SARIF or when it has error-level findings.
+      - name: Fail on CodeQL error findings
+        env:
+          ANALYZE_OUTCOME: ${{ steps.analyze.outcome }}
+          RETRY_OUTCOME: ${{ steps.analyze-retry.outcome }}
+        run: |
+          python3 - <<'PY'
+          import glob, json, os, sys
+          files = sorted(glob.glob("codeql-results/*.sarif"))
+          if not files:
+              sys.exit("::error::No CodeQL SARIF produced; the scan did not complete.")
+          errors = 0
+          for f in files:
+              try:
+                  d = json.load(open(f))
+              except Exception as e:
+                  sys.exit(f"::error::Invalid SARIF {f}: {e}")
+              runs = d.get("runs") or []
+              if not runs or not any((r.get("tool", {}).get("driver", {}).get("name") == "CodeQL") for r in runs):
+                  sys.exit(f"::error::SARIF {f} has no CodeQL run.")
+              errors += sum(1 for r in runs for x in r.get("results", []) if x.get("level") == "error")
+          analyze, retry = os.environ["ANALYZE_OUTCOME"], os.environ["RETRY_OUTCOME"]
+          if analyze == "failure" and retry != "success":
+              print("::warning title=CodeQL post-processing failed::Analyze failed after exporting the SARIF (likely API rate limit). Findings were still evaluated from the SARIF.")
+          print(f"CodeQL error-level findings: {errors}")
+          sys.exit(1 if errors else 0)
+          PY
 
   semgrep:
     name: Semgrep (official rules)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     container:
       image: semgrep/semgrep:latest
     permissions:
       contents: read
-      security-events: write
     steps:
       - uses: actions/checkout@v4
 
@@ -62,9 +123,86 @@ jobs:
             --sarif --output semgrep.sarif \
             --metrics=off
 
-      - name: Upload SARIF
+      - name: Save Semgrep SARIF
         if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sarif-semgrep
+          path: semgrep.sarif
+          if-no-files-found: error
+
+  upload-sarif:
+    name: Upload SARIF to Code scanning
+    timeout-minutes: 15
+    needs: [codeql, semgrep]
+    # Not on cancelled runs: a run superseded by a newer push has no artifacts to download.
+    if: ${{ !cancelled() && needs.codeql.result != 'skipped' && needs.semgrep.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download CodeQL SARIF
+        uses: actions/download-artifact@v4
+        with:
+          name: sarif-codeql
+          path: sarif/codeql
+
+      - name: Download Semgrep SARIF
+        uses: actions/download-artifact@v4
+        with:
+          name: sarif-semgrep
+          path: sarif/semgrep
+
+      # Upload is non-blocking: scanner gates above decide PR status. A failed upload
+      # (for example GitHub API rate limit) is retried once after a backoff and reported as a warning.
+      - name: Upload CodeQL SARIF (attempt 1)
+        id: codeql-up-1
+        continue-on-error: true
         uses: github/codeql-action/upload-sarif@v4
         with:
-          sarif_file: semgrep.sarif
+          sarif_file: sarif/codeql
+          category: /language:javascript-typescript
+
+      - name: Backoff before retry (CodeQL)
+        if: steps.codeql-up-1.outcome == 'failure'
+        run: sleep 90
+
+      - name: Upload CodeQL SARIF (attempt 2)
+        id: codeql-up-2
+        if: steps.codeql-up-1.outcome == 'failure'
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: sarif/codeql
+          category: /language:javascript-typescript
+
+      - name: Upload Semgrep SARIF (attempt 1)
+        id: semgrep-up-1
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: sarif/semgrep
           category: semgrep
+
+      - name: Backoff before retry (Semgrep)
+        if: steps.semgrep-up-1.outcome == 'failure'
+        run: sleep 90
+
+      - name: Upload Semgrep SARIF (attempt 2)
+        id: semgrep-up-2
+        if: steps.semgrep-up-1.outcome == 'failure'
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: sarif/semgrep
+          category: semgrep
+
+      - name: Warn if SARIF upload failed
+        if: >-
+          (steps.codeql-up-1.outcome == 'failure' && steps.codeql-up-2.outcome != 'success') ||
+          (steps.semgrep-up-1.outcome == 'failure' && steps.semgrep-up-2.outcome != 'success')
+        run: |
+          echo "::warning title=SARIF upload failed::Code scanning did not receive results after retry. Scanner gates still applied; check the job logs and API rate limits."
