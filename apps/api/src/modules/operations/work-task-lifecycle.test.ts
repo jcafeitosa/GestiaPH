@@ -17,6 +17,7 @@ import {
   DEV_USER_THETA,
   DEV_USER_ZETA,
 } from "../../tenant/dev-store.ts";
+import { ownerTx } from "../../tenant/owner-write.ts";
 import { withTenantContext } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
 import { changeWorkTaskStatus, ensureAssigneeMembersOfA, listWorkTasks, resetOperationsFixtures } from "./store.ts";
@@ -72,6 +73,17 @@ async function eventsOf(taskId: string) {
       .where(sql`${workTaskEvent.workTaskId} = ${taskId}`)
       .orderBy(workTaskEvent.seq),
   );
+}
+
+
+/**
+ * Starts each case from an empty history. The seed writes history for the demo tasks, and these tests count the
+ * rows they add, so the seeded rows are removed here (owner connection, test only). The seed itself is covered by
+ * the seed test in this module.
+ */
+async function resetWithEmptyHistory(): Promise<void> {
+  await resetOperationsFixtures();
+  await ownerTx(DEV_COPROPERTY_A, (tx) => tx.execute(sql`truncate "work_task_event"`));
 }
 
 describe("T-1: PATCH with a status outside the enum (no database needed)", () => {
@@ -137,7 +149,7 @@ describe("authentication and body gates on PATCH (no database needed)", () => {
 
 describe.skipIf(!DB_TESTS)("T-2 and RN-6 through the PATCH route", () => {
   beforeAll(ensureAssigneeMembersOfA);
-  beforeEach(resetOperationsFixtures);
+  beforeEach(resetWithEmptyHistory);
 
   test("T-2: an unknown task id answers 404 not_found", async () => {
     const res = await app.handle(patch(DEV_USER_ALPHA, "task-does-not-exist", { status: "in_progress" }));
@@ -248,7 +260,7 @@ describe.skipIf(!DB_TESTS)("T-2 and RN-6 through the PATCH route", () => {
 });
 
 describe.skipIf(!DB_TESTS)("T-9 and the PATCH role gate: a refused write leaves the stored status unchanged", () => {
-  beforeEach(resetOperationsFixtures);
+  beforeEach(resetWithEmptyHistory);
 
   test("T-9: porteria cannot PATCH (the stored status is unchanged)", async () => {
     const res = await app.handle(patch(DEV_USER_DELTA, "task-002", { status: "in_progress" }));
@@ -268,7 +280,7 @@ describe.skipIf(!DB_TESTS)("T-9 and the PATCH role gate: a refused write leaves 
 });
 
 describe.skipIf(!DB_TESTS)("cross-tenant: coproperty B cannot change A's task", () => {
-  beforeEach(resetOperationsFixtures);
+  beforeEach(resetWithEmptyHistory);
 
   test("T-8: cross-tenant read is empty (B lists no tasks of A)", async () => {
     expect((await listWorkTasks(ctxFor(DEV_COPROPERTY_A))).length).toBeGreaterThan(0);
@@ -325,7 +337,7 @@ describe("GET /v1/workforce/tasks gates (no database needed)", () => {
 });
 
 describe.skipIf(!DB_TESTS)("GET /v1/workforce/tasks is tenant scoped (route)", () => {
-  beforeEach(resetOperationsFixtures);
+  beforeEach(resetWithEmptyHistory);
 
   test("admin of A lists A's tasks, including task-002", async () => {
     const res = await app.handle(listTasks(DEV_USER_ALPHA, DEV_COPROPERTY_A));

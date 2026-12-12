@@ -4,6 +4,7 @@
 // database are covered without it.
 import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
+import { ownerTx } from "../../tenant/owner-write.ts";
 import { createApp } from "../../app.ts";
 import { Role, type RoleId } from "../../auth/roles.ts";
 import { db } from "../../db/client.ts";
@@ -112,6 +113,17 @@ async function allHistoryOfA(): Promise<number> {
   return (await withTenantContext(ctxA, (tx) => tx.select().from(workTaskEvent))).length;
 }
 
+
+/**
+ * Starts each case from an empty history. The seed writes history for the demo tasks, and these tests count the
+ * rows they add, so the seeded rows are removed here (owner connection, test only). The seed itself is covered by
+ * the seed test in this module.
+ */
+async function resetWithEmptyHistory(): Promise<void> {
+  await resetOperationsFixtures();
+  await ownerTx(DEV_COPROPERTY_A, (tx) => tx.execute(sql`truncate "work_task_event"`));
+}
+
 describe("grants of migration 0101 (no database needed beyond the migrated schema)", () => {
   test.skipIf(!DB_TESTS)(
     "gestiaph_app may insert tasks, change only status and assignee, and append history",
@@ -145,7 +157,7 @@ describe("grants of migration 0101 (no database needed beyond the migrated schem
 
 describe.skipIf(!DB_TESTS)("work_task_event is append-only", () => {
   beforeAll(ensureAssigneeMembersOfA);
-  beforeEach(resetOperationsFixtures);
+  beforeEach(resetWithEmptyHistory);
 
   test("the owner's UPDATE and DELETE are refused by the trigger", async () => {
     await createTaskFromPqrs(
@@ -221,7 +233,7 @@ describe.skipIf(!DB_TESTS)("work_task_event is append-only", () => {
 
 describe.skipIf(!DB_TESTS)("history written by the store", () => {
   beforeAll(ensureAssigneeMembersOfA);
-  beforeEach(resetOperationsFixtures);
+  beforeEach(resetWithEmptyHistory);
 
   test("creating a task from a case records one 'created' event with the actor", async () => {
     const pqrs = await createPqrs(
@@ -303,7 +315,7 @@ describe.skipIf(!DB_TESTS)(
   "PQRS link and uniqueness enforced by the database",
   () => {
     beforeAll(ensureAssigneeMembersOfA);
-  beforeEach(resetOperationsFixtures);
+  beforeEach(resetWithEmptyHistory);
 
     test("a second task for the same case is refused by the unique index (RN-10)", async () => {
       const pqrs = await createPqrs(
@@ -383,7 +395,7 @@ describe.skipIf(!DB_TESTS)(
   "POST /v1/pqrs/:id/work-task: role gate and answers",
   () => {
     beforeAll(ensureAssigneeMembersOfA);
-  beforeEach(resetOperationsFixtures);
+  beforeEach(resetWithEmptyHistory);
 
     test("admin_ph creates the task (201), and asking again returns it (200, RN-10)", async () => {
       const pqrs = await createPqrs(
@@ -631,7 +643,7 @@ describe.skipIf(!DB_TESTS)(
   "PATCH /v1/workforce/tasks/:id: staff limits",
   () => {
     beforeAll(ensureAssigneeMembersOfA);
-  beforeEach(resetOperationsFixtures);
+  beforeEach(resetWithEmptyHistory);
 
     test("staff cannot assign a task (403) even one assigned to itself", async () => {
       const res = await app.handle(
@@ -718,7 +730,7 @@ describe.skipIf(!DB_TESTS)(
   "cross-tenant: coproperty B cannot read or write A's history",
   () => {
     beforeAll(ensureAssigneeMembersOfA);
-  beforeEach(resetOperationsFixtures);
+  beforeEach(resetWithEmptyHistory);
 
     test("T-8: cross-tenant read is empty (B reads no events of A's tasks)", async () => {
       await changeWorkTaskStatus(

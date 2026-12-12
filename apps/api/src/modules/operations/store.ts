@@ -23,6 +23,7 @@ import {
   DEV_COPROPERTY_A,
   DEV_COPROPERTY_B,
   DEV_MANAGEMENT_COMPANY_ID,
+  DEV_USER_ALPHA,
   DEV_USER_IOTA,
   DEV_USER_THETA,
 } from "../../tenant/dev-store.ts";
@@ -907,6 +908,52 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now
     { id: "task-005", copropertyId, title: "Fuga de agua en cuarto de basuras", status: "blocked", priority: "emergency", sourceType: "pqrs", sourceId: "pqrs-004", dueAt: fixtureSlot(-1, 23, now) },
   ];
   await tx.insert(workTask).values(tasks).onConflictDoNothing();
+
+  // Seeded history for the tasks that already left "todo": a created event and the forward path to the current status,
+  // so the history has demo data. work_task_event is append-only, so the seed writes it only when this coproperty has
+  // no history yet; a rerun adds nothing.
+  const existingEvents = await tx
+    .select({ seq: workTaskEvent.seq })
+    .from(workTaskEvent)
+    .where(eq(workTaskEvent.copropertyId, copropertyId))
+    .limit(1);
+  if (existingEvents.length === 0) {
+    const forwardPath: Record<string, string[]> = {
+      in_progress: ["in_progress"],
+      in_review: ["in_progress", "in_review"],
+      done: ["in_progress", "in_review", "done"],
+      blocked: ["blocked"],
+    };
+    const historyRows = tasks.flatMap((task, taskIndex) => {
+      const base = -(10 - taskIndex);
+      const rows: Array<typeof workTaskEvent.$inferInsert> = [
+        {
+          copropertyId,
+          workTaskId: task.id,
+          eventType: "created",
+          fromStatus: null,
+          toStatus: "todo",
+          actorUserId: DEV_USER_ALPHA,
+          occurredAt: fixtureSlot(base, 9, now),
+        },
+      ];
+      let from = "todo";
+      (forwardPath[task.status] ?? []).forEach((to, stepIndex) => {
+        rows.push({
+          copropertyId,
+          workTaskId: task.id,
+          eventType: "status_changed",
+          fromStatus: from,
+          toStatus: to,
+          actorUserId: DEV_USER_ALPHA,
+          occurredAt: fixtureSlot(base + stepIndex + 1, 9, now),
+        });
+        from = to;
+      });
+      return rows;
+    });
+    if (historyRows.length > 0) await tx.insert(workTaskEvent).values(historyRows);
+  }
 
   const incidents = INCIDENT_FIXTURES.map((row) => ({
     id: row.id,
