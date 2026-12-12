@@ -8,6 +8,8 @@ prioridade: P2
 
 # M33 SAC multinivel: especificação técnica
 
+> **D21 (2026-12-12):** SAC é o canal único residente↔condomínio e condomínio↔administradora; todo contato de saída gera registro no SAC e toda voz é transcrita com áudio vinculado. Desenho completo: [SAC canal único](../../desenhos/2026-12/sac/README.md). Registro: [decisões D6/D19/D20/D21](../../product/decisoes.md).
+>
 > **Estado auditado (2026-12-12):** `parcial` · 20% · P2 · dono SEG — [índice único de módulos](../../modulos/README.md). Lista L2 persistida (`sac_ticket` RLS); níveis L0/L1 e canais só spec. Onde o status/§9 abaixo divergir desta linha, vale a auditoria; o texto original fica como registro até a próxima revisão da spec.
 
 Status de evidência: `parcial`. Listagem de tickets (nível L2) persistida em Postgres (migration `apps/api/db/migrations/0013_operations_tenant_tables.sql`, tabela `sac_ticket` com RLS por `coproperty_id`; acesso via `apps/api/src/modules/operations/store.ts` em transação de tenant; isolamento coberto por `apps/api/src/modules/operations/tenant-isolation.test.ts`, verificado em Postgres limpo em 2026-12-09: 286 pass, 0 fail). Seed de desenvolvimento em `seedOperationsFixtures`. Sem as regras de negócio da spec: ver seções 4 e 9.
