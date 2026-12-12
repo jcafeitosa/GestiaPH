@@ -9,6 +9,7 @@ import { doorUnlockBodySchema, doorUnlockResponseSchema } from "@gestiaph/contra
 import { POLL_CLOSE_ROLES, POLL_MANAGE_ROLES, POLL_RESULTS_ROLES, POLL_VOTE_ROLES } from "../modules/polls/poll-rules.ts";
 import { Role } from "../auth/roles.ts";
 import { COUNCIL_SHELL_ROLES, FISCAL_OVERSIGHT_ROLES } from "../auth/roles.ts";
+import { OBLIGATION_READ_ROLES } from "../modules/operations/obligation-rules.ts";
 import { activeCopropertyBodySchema, acceptInvitationBodySchema, createInvitationBodySchema } from "@gestiaph/contracts/tenant";
 import {
   activeCopropertyResponseSchema,
@@ -29,7 +30,7 @@ import {
   toolInvokeBodySchema,
   toolInvokeResponseSchema,
   wompiCheckoutSignatureBodySchema,
-  wompiCheckoutSignatureNotReadySchema,
+  wompiCheckoutSignatureSchema,
   wompiMerchantConfigSchema,
   wompiWebhookBodySchema,
   wompiWebhookResponseSchema,
@@ -45,6 +46,17 @@ import {
   intranetPostPatchBodySchema,
 } from "@gestiaph/contracts/intranet";
 import { workTasksListSchema } from "@gestiaph/contracts/workforce";
+import {
+  createAssignmentBodySchema,
+  createAssignmentResponseSchema,
+  createStaffInputSchema,
+  createStaffResponseSchema,
+  staffCatalogResponseSchema,
+  staffListResponseSchema,
+  staffOwnResponseSchema,
+  updateAssignmentResponseSchema,
+  updateStaffAssignmentInputSchema,
+} from "@gestiaph/contracts/staff";
 import {
   edgeAnnounceBodySchema,
   edgeAnnouncedSchema,
@@ -75,10 +87,33 @@ import {
   radiusAuthorizeBodySchema,
   radiusAuthorizeResponseSchema,
 } from "@gestiaph/contracts/wifi-nas";
+import {
+  pollCreateBodySchema,
+  pollCreatedSchema,
+  pollDetailSchema,
+  pollExportCsvSchema,
+  pollResultsSchema,
+  pollsListSchema,
+  pollVoteBodySchema,
+  pollVotedSchema,
+} from "@gestiaph/contracts/polls";
+import {
+  pushSubscribedSchema,
+  pushSubscriptionBodySchema,
+  pushUnsubscribeBodySchema,
+  vapidPublicKeySchema,
+} from "@gestiaph/contracts/push";
 import { z } from "zod";
+import { documentAccessLogListSchema, documentApproveBodySchema, documentAssetResponseSchema, documentAssetsListSchema, documentAssetsQuerySchema, documentDownloadResponseSchema, documentFoldersListSchema, documentPagingQuerySchema, documentPublicationResponseSchema, documentPublishBodySchema, documentUploadFormSchema, documentVersionResponseSchema, } from "@gestiaph/contracts/documents";
+import { fraudAssessmentBodySchema, fraudAssessmentResponseSchema, fraudHoldRejectBodySchema, fraudHoldReleaseBodySchema, fraudHoldSchema, fraudHoldsListSchema, fraudHoldsQuerySchema, } from "@gestiaph/contracts/fraud";
+import { FRAUD_ROUTE_ROLES } from "../modules/fraud/policy.ts";
+
+/** A 204 answer carries no body; the route still declares it explicitly. */
+const noContentSchema = z.undefined();
 import {
   applyTemplateBodySchema,
   createSpaceNodeBodySchema,
+  configurationValidationSchema,
   spaceNodeCreatedSchema,
   spaceNodesListSchema,
 } from "../modules/spatial/schemas.ts";
@@ -106,6 +141,8 @@ import {
   livekitWebhookBodySchema,
   walkieChannelCreateBodySchema,
   walkieChannelCreatedSchema,
+  walkieMemberBodySchema,
+  walkieMemberAddedSchema,
 } from "@gestiaph/contracts/calls";
 import {
   clientResponseSchema,
@@ -188,23 +225,6 @@ import {
   guestPasswordSchema,
 } from "@gestiaph/contracts/directorio";
 import type { RouteKey, RouteMeta } from "./types.ts";
-import {
-  MOVE_DECIDE_ROLES,
-  MOVE_POLICY_READ_ROLES,
-  MOVE_POLICY_WRITE_ROLES,
-  MOVE_READ_ROLES,
-  MOVE_REQUEST_ROLES,
-} from "../modules/moves/move-rules.ts";
-import {
-  moveRequestApproveResponseSchema,
-  moveRequestCreateBodySchema,
-  moveRequestCreateResponseSchema,
-  moveRequestDecisionResponseSchema,
-  moveRequestListResponseSchema,
-  moveRequestRejectBodySchema,
-  movePolicyPutBodySchema,
-  movePolicyResponseSchema,
-} from "@gestiaph/contracts/moves";
 
 /** Roles that may read the PQRS list and detail. */
 const PQRS_READ_ROLES = [Role.ADMIN_PH, Role.STAFF, Role.PRESIDENTE_CONSEJO, Role.CONSEJERO] as const;
@@ -287,6 +307,64 @@ const IDEMPOTENCY_KEY_PARAM = {
   description: "Client key, 8 to 128 characters. Required on submit and on the opening request.",
   required: true,
 } as const;
+
+const obligationListQuerySchema = z.object({
+  from: z.iso.date().optional().describe("First due date of the range, inclusive (YYYY-MM-DD)."),
+  to: z.iso.date().optional().describe("Last due date of the range, inclusive (YYYY-MM-DD)."),
+});
+
+/** Document readers: every role with a document capability. Residents see published assets of resident categories only. */
+const DOCUMENT_READ_ROLES = [
+  Role.ADMIN_PH,
+  Role.DIRECTOR,
+  Role.ACCOUNTANT,
+  Role.PRESIDENTE_CONSEJO,
+  Role.CONSEJERO,
+  Role.TESORERO_CONSEJO,
+  Role.SECRETARIO_CONSEJO,
+  Role.REVISOR_FISCAL,
+  Role.RESIDENTE,
+  Role.COPROPIETARIO,
+] as const;
+
+/** Upload, new version and submit or return for review: admin_ph and secretario_consejo, plus accountant for FIN. */
+const DOCUMENT_EDIT_ROLES = [
+  Role.ADMIN_PH,
+  Role.SECRETARIO_CONSEJO,
+  Role.ACCOUNTANT,
+] as const;
+
+/** Approval of a document in review: the council members who vote (the treasurer approves FIN only). */
+const DOCUMENT_APPROVE_ROLES = [
+  Role.PRESIDENTE_CONSEJO,
+  Role.CONSEJERO,
+  Role.TESORERO_CONSEJO,
+] as const;
+
+/** Publication of an approved version. */
+const DOCUMENT_PUBLISH_ROLES = [
+  Role.SECRETARIO_CONSEJO,
+  Role.DIRECTOR,
+  Role.ADMIN_PH,
+] as const;
+
+/** Archive and soft delete of an asset. */
+const DOCUMENT_ARCHIVE_ROLES = [Role.DIRECTOR, Role.ADMIN_PH] as const;
+
+/** Fail-closed answers of the M36 signature bridge: the flow does not exist yet, so the route answers 501 (never a fake envelope). */
+const signatureFlowUnavailableSchema = z.object({
+  error: z.literal("signature_flow_unavailable"),
+  message: z.string(),
+});
+
+/** Google Drive bridge refusal: nothing is connected yet (G-GOOGLE-WORKSPACE), so the route always answers 409. */
+const driveLinkRefusedSchema = z.object({
+  error: z.literal("google_not_connected"),
+  message: z.string(),
+});
+
+/** Reader of the document access log. */
+const DOCUMENT_LOG_ROLES = [Role.DIRECTOR, Role.REVISOR_FISCAL] as const;
 
 export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
   // Root and docs
@@ -387,7 +465,10 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     access: "tenant",
     tag: "obligations",
     summary: "List legal and regulatory obligations",
-    roles: [...COUNCIL_SHELL_ROLES, ...FISCAL_OVERSIGHT_ROLES, Role.ADMIN_PH],
+    roles: OBLIGATION_READ_ROLES,
+    query: obligationListQuerySchema,
+    // The handler checks from/to itself and answers 422 (invalid_date, invalid_range), not 400.
+    validationErrors: ["422"],
     response: obligationsListSchema,
   },
 
@@ -416,6 +497,24 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     response: walkieChannelCreatedSchema,
     successStatus: 201,
   },
+  "POST /v1/calls/walkie/channels/:id/members": {
+    access: "tenant",
+    tag: "calls",
+    summary: "Add a member to a walkie-talkie channel",
+    roles: [Role.ADMIN_PH],
+    body: walkieMemberBodySchema,
+    response: walkieMemberAddedSchema,
+    successStatus: 201,
+  },
+  "DELETE /v1/calls/walkie/channels/:id/members/:userId": {
+    access: "tenant",
+    tag: "calls",
+    summary: "Remove a member from a walkie-talkie channel",
+    roles: [Role.ADMIN_PH],
+    noBody: true,
+    response: noContentSchema,
+    successStatus: 204,
+  },
   "POST /v1/calls/recording/consent": {
     access: "tenant",
     tag: "calls",
@@ -438,16 +537,23 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     access: "tenant",
     tag: "push",
     summary: "Get the VAPID public key for Web Push subscriptions",
+    response: vapidPublicKeySchema,
   },
   "POST /v1/push/subscriptions": {
     access: "tenant",
     tag: "push",
     summary: "Register the caller's Web Push subscription",
+    body: pushSubscriptionBodySchema,
+    response: pushSubscribedSchema,
+    successStatus: 201,
   },
   "DELETE /v1/push/subscriptions": {
     access: "tenant",
     tag: "push",
     summary: "Remove the caller's Web Push subscription",
+    body: pushUnsubscribeBodySchema,
+    response: noContentSchema,
+    successStatus: 204,
   },
   "POST /v1/livekit/webhook": {
     access: "secret",
@@ -524,33 +630,63 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "polls",
     summary: "List polls of the coproperty (drafts only for admin_ph and presidente_consejo)",
     roles: [...POLL_MANAGE_ROLES, ...POLL_RESULTS_ROLES, ...POLL_VOTE_ROLES],
+    response: pollsListSchema,
   },
-  "POST /v1/polls": { access: "tenant", tag: "polls", summary: "Create a poll draft", roles: POLL_MANAGE_ROLES },
+  "POST /v1/polls": {
+    access: "tenant",
+    tag: "polls",
+    summary: "Create a poll draft",
+    roles: POLL_MANAGE_ROLES,
+    body: pollCreateBodySchema,
+    response: pollCreatedSchema,
+    successStatus: 201,
+  },
   "GET /v1/polls/:id": {
     access: "tenant",
     tag: "polls",
     summary: "Get a poll with its options",
     roles: [...POLL_MANAGE_ROLES, ...POLL_RESULTS_ROLES, ...POLL_VOTE_ROLES],
+    response: pollDetailSchema,
   },
-  "POST /v1/polls/:id/publish": { access: "tenant", tag: "polls", summary: "Publish a poll", roles: POLL_MANAGE_ROLES },
-  "POST /v1/polls/:id/close": { access: "tenant", tag: "polls", summary: "Close a poll", roles: POLL_CLOSE_ROLES },
+  "POST /v1/polls/:id/publish": {
+    access: "tenant",
+    tag: "polls",
+    summary: "Publish a poll",
+    roles: POLL_MANAGE_ROLES,
+    noBody: true,
+    response: pollDetailSchema,
+  },
+  "POST /v1/polls/:id/close": {
+    access: "tenant",
+    tag: "polls",
+    summary: "Close a poll",
+    roles: POLL_CLOSE_ROLES,
+    noBody: true,
+    response: pollDetailSchema,
+  },
   "POST /v1/polls/:id/votes": {
     access: "tenant",
     tag: "polls",
-    summary: "Cast or change the vote of a unit",
+    summary: "Cast or change the vote of a unit (201 first vote, 200 when an allowed change replaces it)",
     roles: POLL_VOTE_ROLES,
+    body: pollVoteBodySchema,
+    response: pollVotedSchema,
+    successStatus: 201,
   },
   "GET /v1/polls/:id/results": {
     access: "tenant",
     tag: "polls",
     summary: "Aggregated poll results (suppressed below the minimum respondents)",
     roles: POLL_RESULTS_ROLES,
+    response: pollResultsSchema,
   },
   "GET /v1/polls/:id/export": {
     access: "tenant",
     tag: "polls",
     summary: "Export aggregated results as CSV after close",
-    roles: POLL_CLOSE_ROLES,
+    roles: POLL_RESULTS_ROLES,
+    response: pollExportCsvSchema,
+    responseContentType: "text/csv",
   },
 
   // Directorio: units, persons, coefficients, imports
@@ -584,6 +720,14 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
       Role.SECRETARIO_CONSEJO,
     ],
     response: spaceNodesListSchema,
+  },
+  // Directorio: configuration validation computed on the server (unitNodes)
+  "GET /v1/space-nodes/validation": {
+    access: "tenant",
+    tag: "directorio",
+    summary: "Read the directorio configuration validation",
+    roles: [Role.ADMIN_PH, Role.DIRECTOR, Role.PRESIDENTE_CONSEJO, Role.CONSEJERO, Role.TESORERO_CONSEJO, Role.SECRETARIO_CONSEJO],
+    response: configurationValidationSchema,
   },
   "POST /v1/space-nodes": {
     access: "tenant",
@@ -728,6 +872,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "reservations",
     summary: "Approve a pending common-area reservation",
     roles: [Role.ADMIN_PH],
+    noBody: true,
     response: reservationActionResponseSchema,
   },
   "POST /v1/reservations/:id/reject": {
@@ -735,6 +880,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "reservations",
     summary: "Reject a pending common-area reservation",
     roles: [Role.ADMIN_PH],
+    noBody: true,
     response: reservationActionResponseSchema,
   },
   "POST /v1/reservations/:id/cancel": {
@@ -742,6 +888,7 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     tag: "reservations",
     summary: "Cancel a reservation (admin, or the resident who holds the unit)",
     roles: [Role.ADMIN_PH, Role.RESIDENTE, Role.COPROPIETARIO],
+    noBody: true,
     response: reservationActionResponseSchema,
   },
   "GET /v1/workforce/tasks": {
@@ -758,6 +905,53 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     roles: [Role.ADMIN_PH, Role.DIRECTOR, Role.STAFF],
     body: workTaskPatchBodySchema,
     response: workTaskResponseSchema,
+  },
+  "GET /v1/workforce/teams": {
+    access: "tenant",
+    tag: "workforce",
+    summary: "List staff teams and the role catalog",
+    roles: [Role.ADMIN_PH, Role.PORTERIA],
+    response: staffCatalogResponseSchema,
+  },
+  "POST /v1/workforce/staff": {
+    access: "tenant",
+    tag: "workforce",
+    summary: "Create a staff member, optionally with a first assignment",
+    roles: [Role.ADMIN_PH],
+    body: createStaffInputSchema,
+    response: createStaffResponseSchema,
+    successStatus: 201,
+  },
+  "GET /v1/workforce/staff": {
+    access: "tenant",
+    tag: "workforce",
+    summary: "List staff members with their assignments",
+    roles: [Role.ADMIN_PH],
+    response: staffListResponseSchema,
+  },
+  "GET /v1/workforce/staff/me": {
+    access: "tenant",
+    tag: "workforce",
+    summary: "Get the caller's own staff record",
+    roles: [Role.STAFF],
+    response: staffOwnResponseSchema,
+  },
+  "POST /v1/workforce/staff/:id/assignments": {
+    access: "tenant",
+    tag: "workforce",
+    summary: "Add a staff assignment",
+    roles: [Role.ADMIN_PH],
+    body: createAssignmentBodySchema,
+    response: createAssignmentResponseSchema,
+    successStatus: 201,
+  },
+  "PATCH /v1/workforce/staff/:id/assignments/:aid": {
+    access: "tenant",
+    tag: "workforce",
+    summary: "End or change a staff assignment",
+    roles: [Role.ADMIN_PH],
+    body: updateStaffAssignmentInputSchema,
+    response: updateAssignmentResponseSchema,
   },
   "GET /v1/security/incidents": {
     access: "tenant",
@@ -1289,13 +1483,12 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     response: wompiMerchantConfigSchema,
   },
   "POST /v1/payments/wompi/checkout-signature": {
-    access: "secret",
+    access: "tenant",
     tag: "payments",
-    summary: "Sign a Wompi checkout",
+    summary: "Sign a Wompi checkout for a stored payment intent",
     body: wompiCheckoutSignatureBodySchema,
-    // No checkout is signed until a payment intent exists: 501 is the only success-path answer.
-    response: wompiCheckoutSignatureNotReadySchema,
-    successStatus: 501,
+    // Amount and currency come from the payment intent of the caller's coproperty, never from the body.
+    response: wompiCheckoutSignatureSchema,
   },
   "POST /v1/webhooks/wompi": {
     access: "secret",
@@ -1420,59 +1613,178 @@ export const ROUTE_CATALOG: Record<RouteKey, RouteMeta> = {
     body: toolInvokeBodySchema,
     response: toolInvokeResponseSchema,
   },
-  "GET /v1/move-policy": {
-    access: "tenant",
-    tag: "moves",
-    summary: "Read the move policy of the coproperty (quota, lead time, hours, blackout dates)",
-    roles: MOVE_POLICY_READ_ROLES,
-    response: movePolicyResponseSchema,
+  "DELETE /v1/documents/assets/:id": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Soft-delete a document asset (versions and logs are kept)",
+  	roles: DOCUMENT_ARCHIVE_ROLES,
+  	successStatus: 204,
   },
-  "PUT /v1/move-policy": {
-    access: "tenant",
-    tag: "moves",
-    summary: "Replace the move policy of the coproperty",
-    roles: MOVE_POLICY_WRITE_ROLES,
-    body: movePolicyPutBodySchema,
-    response: movePolicyResponseSchema,
+  "GET /v1/documents/assets": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "List document assets visible to the caller",
+  	roles: DOCUMENT_READ_ROLES,
+  	query: documentAssetsQuerySchema,
+  	response: documentAssetsListSchema,
   },
-  "GET /v1/move-requests": {
-    access: "tenant",
-    tag: "moves",
-    summary: "List move requests (admins see all, residents see their own unit)",
-    roles: MOVE_READ_ROLES,
-    response: moveRequestListResponseSchema,
+  "GET /v1/documents/assets/:id": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Get a document asset with its current version",
+  	roles: DOCUMENT_READ_ROLES,
+  	response: documentAssetResponseSchema,
   },
-  "POST /v1/move-requests": {
-    access: "tenant",
-    tag: "moves",
-    summary: "Request a move window for a unit (idempotent by clientEventId)",
-    roles: MOVE_REQUEST_ROLES,
-    body: moveRequestCreateBodySchema,
-    response: moveRequestCreateResponseSchema,
-    successStatus: 201,
+  "GET /v1/documents/assets/:id/access-log": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "List the access log of a document asset",
+  	roles: DOCUMENT_LOG_ROLES,
+  	query: documentPagingQuerySchema,
+  	response: documentAccessLogListSchema,
   },
-  "POST /v1/move-requests/:id/approve": {
-    access: "tenant",
-    tag: "moves",
-    summary: "Approve a move request and issue the one-time gate token",
-    roles: MOVE_DECIDE_ROLES,
+  "GET /v1/documents/assets/:id/download": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Issue a single-use signed download URL for the current version",
+  	roles: DOCUMENT_READ_ROLES,
+  	response: documentDownloadResponseSchema,
+  },
+  "GET /v1/documents/files/:coproperty_id/:grant_id": {
+  	access: "public",
+  	tag: "documents",
+  	summary: "Serve the bytes of a single-use signed download URL",
+  	responseContentType: "application/octet-stream",
+  },
+  "GET /v1/documents/folders": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "List document folders visible to the caller",
+  	roles: DOCUMENT_READ_ROLES,
+  	response: documentFoldersListSchema,
+  },
+  "GET /v1/fraud/holds": {
+  	access: "tenant",
+  	tag: "fraud",
+  	summary: "List the held acts of the coproperty, newest first",
+  	roles: FRAUD_ROUTE_ROLES.read_holds,
+  	query: fraudHoldsQuerySchema,
+  	response: fraudHoldsListSchema,
+  },
+  "GET /v1/fraud/holds/:id": {
+  	access: "tenant",
+  	tag: "fraud",
+  	summary: "Read one held act",
+  	roles: FRAUD_ROUTE_ROLES.read_holds,
+  	response: fraudHoldSchema,
+  },
+  "POST /v1/documents/assets": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary:
+  		"Upload a document as a new asset (multipart, idempotent with Idempotency-Key)",
+  	roles: DOCUMENT_EDIT_ROLES,
+  	body: documentUploadFormSchema,
+  	bodyContentType: "multipart/form-data",
+  	response: documentAssetResponseSchema,
+  	successStatus: 201,
+  },
+  "POST /v1/documents/assets/:id/approve": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Approve an asset in review with an approval envelope",
+  	roles: DOCUMENT_APPROVE_ROLES,
+  	body: documentApproveBodySchema,
+  	response: documentAssetResponseSchema,
+  },
+  "POST /v1/documents/assets/:id/archive": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Archive a document asset",
+  	roles: DOCUMENT_ARCHIVE_ROLES,
+  	response: documentAssetResponseSchema,
     noBody: true,
-    response: moveRequestApproveResponseSchema,
   },
-  "POST /v1/move-requests/:id/reject": {
-    access: "tenant",
-    tag: "moves",
-    summary: "Reject a move request with a reason",
-    roles: MOVE_DECIDE_ROLES,
-    body: moveRequestRejectBodySchema,
-    response: moveRequestDecisionResponseSchema,
+  "POST /v1/documents/assets/:id/publish": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Publish an approved version to residents",
+  	roles: DOCUMENT_PUBLISH_ROLES,
+  	body: documentPublishBodySchema,
+  	response: documentPublicationResponseSchema,
+  	successStatus: 201,
   },
-  "POST /v1/move-requests/:id/cancel": {
-    access: "tenant",
-    tag: "moves",
-    summary: "Cancel a move request (requester or admin)",
-    roles: [...MOVE_DECIDE_ROLES, ...MOVE_REQUEST_ROLES],
+  "POST /v1/documents/assets/:id/return-draft": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Return an asset in review to draft",
+  	roles: DOCUMENT_EDIT_ROLES,
+  	response: documentAssetResponseSchema,
     noBody: true,
-    response: moveRequestDecisionResponseSchema,
+  },
+  "POST /v1/documents/assets/:id/signature-requests": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary:
+  		"Request an e-signature envelope (closed gate: refused until M36 exists)",
+  	roles: [Role.ADMIN_PH],
+    noBody: true,
+    response: signatureFlowUnavailableSchema,
+    successStatus: 501,
+  },
+  "POST /v1/documents/assets/:id/submit-review": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Send a draft asset to review",
+  	roles: DOCUMENT_EDIT_ROLES,
+  	response: documentAssetResponseSchema,
+    noBody: true,
+  },
+  "POST /v1/documents/assets/:id/versions": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary:
+  		"Upload a new version of a document asset (multipart, idempotent with Idempotency-Key)",
+  	roles: DOCUMENT_EDIT_ROLES,
+  	body: documentUploadFormSchema,
+  	bodyContentType: "multipart/form-data",
+  	response: documentVersionResponseSchema,
+  	successStatus: 201,
+  },
+  "POST /v1/documents/drive-links": {
+  	access: "tenant",
+  	tag: "documents",
+  	summary: "Link a document to Google Drive (not connected: always refused)",
+  	roles: [Role.DIRECTOR],
+    noBody: true,
+    response: driveLinkRefusedSchema,
+    successStatus: 409,
+  },
+  "POST /v1/fraud/assessments": {
+  	access: "tenant",
+  	tag: "fraud",
+  	summary:
+  		"Evaluate an act before it takes effect (rules floor plus AI risk); holds it when either says so. Requires Idempotency-Key",
+  	roles: FRAUD_ROUTE_ROLES.evaluate,
+  	body: fraudAssessmentBodySchema,
+  	response: fraudAssessmentResponseSchema,
+  	successStatus: 201,
+  },
+  "POST /v1/fraud/holds/:id/reject": {
+  	access: "tenant",
+  	tag: "fraud",
+  	summary: "Reject a held act so it does not take effect (human only)",
+  	roles: FRAUD_ROUTE_ROLES.reject,
+  	body: fraudHoldRejectBodySchema,
+  	response: fraudHoldSchema,
+  },
+  "POST /v1/fraud/holds/:id/release": {
+  	access: "tenant",
+  	tag: "fraud",
+  	summary:
+  		"Release a held act after its council vote is approved (human only; not the proposer)",
+  	roles: FRAUD_ROUTE_ROLES.release,
+  	body: fraudHoldReleaseBodySchema,
+  	response: fraudHoldSchema,
   },
 };

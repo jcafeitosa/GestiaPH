@@ -1,5 +1,5 @@
 {
-  "id": "3a2c31df-48e6-4778-85af-d904b26c1f6e",
+  "id": "af7fcc59-dd9c-48b9-be79-f1c40e4d8cd0",
   "prevId": "e2d233c2-6c15-4573-b069-1010b6751dbf",
   "version": "7",
   "dialect": "postgresql",
@@ -1664,6 +1664,1218 @@
       },
       "isRLSEnabled": true
     },
+    "public.document_access_log": {
+      "name": "document_access_log",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_id": {
+          "name": "version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actor_user_id": {
+          "name": "actor_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "document_access_log_asset_idx": {
+          "name": "document_access_log_asset_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "asset_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "document_access_log_coproperty_id_coproperties_id_fk": {
+          "name": "document_access_log_coproperty_id_coproperties_id_fk",
+          "tableFrom": "document_access_log",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "document_access_log_asset_fk": {
+          "name": "document_access_log_asset_fk",
+          "tableFrom": "document_access_log",
+          "tableTo": "document_asset",
+          "columnsFrom": [
+            "asset_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "document_access_log_tenant_isolation": {
+          "name": "document_access_log_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"document_access_log\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"document_access_log\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "document_access_log_action_check": {
+          "name": "document_access_log_action_check",
+          "value": "\"document_access_log\".\"action\" in ('view','download')"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.document_approval_use": {
+      "name": "document_approval_use",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "approval_id": {
+          "name": "approval_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_id": {
+          "name": "version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "used_at": {
+          "name": "used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "document_approval_use_coproperty_id_coproperties_id_fk": {
+          "name": "document_approval_use_coproperty_id_coproperties_id_fk",
+          "tableFrom": "document_approval_use",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "document_approval_use_version_fk": {
+          "name": "document_approval_use_version_fk",
+          "tableFrom": "document_approval_use",
+          "tableTo": "document_version",
+          "columnsFrom": [
+            "version_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "document_approval_use_unique": {
+          "name": "document_approval_use_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "approval_id"
+          ]
+        }
+      },
+      "policies": {
+        "document_approval_use_tenant_isolation": {
+          "name": "document_approval_use_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"document_approval_use\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"document_approval_use\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.document_asset": {
+      "name": "document_asset",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "folder_id": {
+          "name": "folder_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'draft'"
+        },
+        "current_version_id": {
+          "name": "current_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approval_id": {
+          "name": "approval_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "request_hash": {
+          "name": "request_hash",
+          "type": "char(64)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "document_asset_status_idx": {
+          "name": "document_asset_status_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "document_asset_folder_idx": {
+          "name": "document_asset_folder_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "folder_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "document_asset_idempotency_unique": {
+          "name": "document_asset_idempotency_unique",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "idempotency_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"document_asset\".\"idempotency_key\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "document_asset_approval_unique": {
+          "name": "document_asset_approval_unique",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "approval_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"document_asset\".\"approval_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "document_asset_coproperty_id_coproperties_id_fk": {
+          "name": "document_asset_coproperty_id_coproperties_id_fk",
+          "tableFrom": "document_asset",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "document_asset_folder_fk": {
+          "name": "document_asset_folder_fk",
+          "tableFrom": "document_asset",
+          "tableTo": "document_folder",
+          "columnsFrom": [
+            "folder_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "document_asset_id_coproperty_unique": {
+          "name": "document_asset_id_coproperty_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "coproperty_id"
+          ]
+        }
+      },
+      "policies": {
+        "document_asset_tenant_isolation": {
+          "name": "document_asset_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"document_asset\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"document_asset\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "document_asset_status_check": {
+          "name": "document_asset_status_check",
+          "value": "\"document_asset\".\"status\" in ('draft','in_review','approved','published','superseded','archived')"
+        },
+        "document_asset_title_check": {
+          "name": "document_asset_title_check",
+          "value": "char_length(\"document_asset\".\"title\") between 1 and 200"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.document_download_grant": {
+      "name": "document_download_grant",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_id": {
+          "name": "version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_user_id": {
+          "name": "actor_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "consumed_at": {
+          "name": "consumed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "document_download_grant_expiry_idx": {
+          "name": "document_download_grant_expiry_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "document_download_grant_coproperty_id_coproperties_id_fk": {
+          "name": "document_download_grant_coproperty_id_coproperties_id_fk",
+          "tableFrom": "document_download_grant",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "document_download_grant_version_fk": {
+          "name": "document_download_grant_version_fk",
+          "tableFrom": "document_download_grant",
+          "tableTo": "document_version",
+          "columnsFrom": [
+            "version_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "document_download_grant_tenant_isolation": {
+          "name": "document_download_grant_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"document_download_grant\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"document_download_grant\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.document_folder": {
+      "name": "document_folder",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "document_folder_coproperty_id_coproperties_id_fk": {
+          "name": "document_folder_coproperty_id_coproperties_id_fk",
+          "tableFrom": "document_folder",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "document_folder_unique": {
+          "name": "document_folder_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "category",
+            "name"
+          ]
+        },
+        "document_folder_id_coproperty_unique": {
+          "name": "document_folder_id_coproperty_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "coproperty_id"
+          ]
+        }
+      },
+      "policies": {
+        "document_folder_tenant_isolation": {
+          "name": "document_folder_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"document_folder\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"document_folder\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "document_folder_category_check": {
+          "name": "document_folder_category_check",
+          "value": "\"document_folder\".\"category\" in ('GOV','REG','LEG','FIN','PRV','INS','SST')"
+        },
+        "document_folder_name_check": {
+          "name": "document_folder_name_check",
+          "value": "char_length(\"document_folder\".\"name\") between 1 and 120"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.document_publication": {
+      "name": "document_publication",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_id": {
+          "name": "version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "published_by": {
+          "name": "published_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "audience": {
+          "name": "audience",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'residents'"
+        },
+        "retired_at": {
+          "name": "retired_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "document_publication_active_unique": {
+          "name": "document_publication_active_unique",
+          "columns": [
+            {
+              "expression": "version_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"document_publication\".\"retired_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "document_publication_asset_idx": {
+          "name": "document_publication_asset_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "asset_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "document_publication_coproperty_id_coproperties_id_fk": {
+          "name": "document_publication_coproperty_id_coproperties_id_fk",
+          "tableFrom": "document_publication",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "document_publication_asset_fk": {
+          "name": "document_publication_asset_fk",
+          "tableFrom": "document_publication",
+          "tableTo": "document_asset",
+          "columnsFrom": [
+            "asset_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "document_publication_version_fk": {
+          "name": "document_publication_version_fk",
+          "tableFrom": "document_publication",
+          "tableTo": "document_version",
+          "columnsFrom": [
+            "version_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "document_publication_tenant_isolation": {
+          "name": "document_publication_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"document_publication\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"document_publication\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "document_publication_audience_check": {
+          "name": "document_publication_audience_check",
+          "value": "\"document_publication\".\"audience\" in ('residents')"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.document_signature_request": {
+      "name": "document_signature_request",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_id": {
+          "name": "version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "m36_envelope_id": {
+          "name": "m36_envelope_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mirrored_status": {
+          "name": "mirrored_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "document_signature_request_coproperty_id_coproperties_id_fk": {
+          "name": "document_signature_request_coproperty_id_coproperties_id_fk",
+          "tableFrom": "document_signature_request",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "document_signature_request_version_fk": {
+          "name": "document_signature_request_version_fk",
+          "tableFrom": "document_signature_request",
+          "tableTo": "document_version",
+          "columnsFrom": [
+            "version_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "document_signature_request_envelope_unique": {
+          "name": "document_signature_request_envelope_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "m36_envelope_id"
+          ]
+        }
+      },
+      "policies": {
+        "document_signature_request_tenant_isolation": {
+          "name": "document_signature_request_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"document_signature_request\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"document_signature_request\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "document_signature_request_status_check": {
+          "name": "document_signature_request_status_check",
+          "value": "\"document_signature_request\".\"mirrored_status\" in ('pending','completed','declined','expired')"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.document_version": {
+      "name": "document_version",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_no": {
+          "name": "version_no",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "storage_ref": {
+          "name": "storage_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "char(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "size_bytes": {
+          "name": "size_bytes",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mime_type": {
+          "name": "mime_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "file_name": {
+          "name": "file_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "request_hash": {
+          "name": "request_hash",
+          "type": "char(64)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "superseded_at": {
+          "name": "superseded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "document_version_sha_idx": {
+          "name": "document_version_sha_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sha256",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "document_version_idempotency_unique": {
+          "name": "document_version_idempotency_unique",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "idempotency_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"document_version\".\"idempotency_key\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "document_version_coproperty_id_coproperties_id_fk": {
+          "name": "document_version_coproperty_id_coproperties_id_fk",
+          "tableFrom": "document_version",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "document_version_asset_fk": {
+          "name": "document_version_asset_fk",
+          "tableFrom": "document_version",
+          "tableTo": "document_asset",
+          "columnsFrom": [
+            "asset_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "document_version_asset_no_unique": {
+          "name": "document_version_asset_no_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "asset_id",
+            "version_no"
+          ]
+        },
+        "document_version_id_coproperty_unique": {
+          "name": "document_version_id_coproperty_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "coproperty_id"
+          ]
+        }
+      },
+      "policies": {
+        "document_version_tenant_isolation": {
+          "name": "document_version_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"document_version\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"document_version\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "document_version_no_check": {
+          "name": "document_version_no_check",
+          "value": "\"document_version\".\"version_no\" >= 1"
+        },
+        "document_version_sha_check": {
+          "name": "document_version_sha_check",
+          "value": "\"document_version\".\"sha256\" ~ '^[0-9a-f]{64}$'"
+        },
+        "document_version_size_check": {
+          "name": "document_version_size_check",
+          "value": "\"document_version\".\"size_bytes\" > 0"
+        },
+        "document_version_storage_ref_check": {
+          "name": "document_version_storage_ref_check",
+          "value": "\"document_version\".\"storage_ref\" ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}$'"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "public.edge_announce": {
       "name": "edge_announce",
       "schema": "",
@@ -2353,6 +3565,779 @@
         "event_store_type_check": {
           "name": "event_store_type_check",
           "value": "\"event_store\".\"type\" ~ '^[a-z][a-z_]*\\.[a-z][a-z_]*\\.[a-z][a-z_]*\\.v[1-9][0-9]*$'"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.fraud_assessment": {
+      "name": "fraud_assessment",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "act_type": {
+          "name": "act_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject_type": {
+          "name": "subject_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject_id": {
+          "name": "subject_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payee_id": {
+          "name": "payee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "amount_cop": {
+          "name": "amount_cop",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actor_user_id": {
+          "name": "actor_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rule_outcome": {
+          "name": "rule_outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rules": {
+          "name": "rules",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ai_status": {
+          "name": "ai_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ai_outcome": {
+          "name": "ai_outcome",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ai_reason": {
+          "name": "ai_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "final_decision": {
+          "name": "final_decision",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_hash": {
+          "name": "request_hash",
+          "type": "char(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "fraud_assessment_velocity_idx": {
+          "name": "fraud_assessment_velocity_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "actor_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "act_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "fraud_assessment_payee_idx": {
+          "name": "fraud_assessment_payee_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "act_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "payee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "fraud_assessment_budget_idx": {
+          "name": "fraud_assessment_budget_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "fraud_assessment_coproperty_id_coproperties_id_fk": {
+          "name": "fraud_assessment_coproperty_id_coproperties_id_fk",
+          "tableFrom": "fraud_assessment",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "fraud_assessment_id_coproperty_unique": {
+          "name": "fraud_assessment_id_coproperty_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "coproperty_id"
+          ]
+        },
+        "fraud_assessment_idempotency_unique": {
+          "name": "fraud_assessment_idempotency_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "idempotency_key"
+          ]
+        }
+      },
+      "policies": {
+        "fraud_assessment_tenant_isolation": {
+          "name": "fraud_assessment_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"fraud_assessment\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"fraud_assessment\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "fraud_assessment_country_check": {
+          "name": "fraud_assessment_country_check",
+          "value": "\"fraud_assessment\".\"country_code\" ~ '^[A-Z]{2}$'"
+        },
+        "fraud_assessment_act_type_check": {
+          "name": "fraud_assessment_act_type_check",
+          "value": "\"fraud_assessment\".\"act_type\" in ('vendor.bank_changed','payment.outgoing','payment.reversal','membership.role_changed','membership.invitation_create','billing.charge_waived','fund.movement')"
+        },
+        "fraud_assessment_subject_type_check": {
+          "name": "fraud_assessment_subject_type_check",
+          "value": "\"fraud_assessment\".\"subject_type\" in ('vendor','payment_intent','membership','billing_charge','fund_movement')"
+        },
+        "fraud_assessment_amount_check": {
+          "name": "fraud_assessment_amount_check",
+          "value": "\"fraud_assessment\".\"amount_cop\" is null or \"fraud_assessment\".\"amount_cop\" >= 0"
+        },
+        "fraud_assessment_rule_outcome_check": {
+          "name": "fraud_assessment_rule_outcome_check",
+          "value": "\"fraud_assessment\".\"rule_outcome\" in ('hold','allow')"
+        },
+        "fraud_assessment_final_decision_check": {
+          "name": "fraud_assessment_final_decision_check",
+          "value": "\"fraud_assessment\".\"final_decision\" in ('hold','allow')"
+        },
+        "fraud_assessment_ai_status_check": {
+          "name": "fraud_assessment_ai_status_check",
+          "value": "\"fraud_assessment\".\"ai_status\" in ('ok','ai_unavailable','timeout','invalid_output','ai_quota_exceeded')"
+        },
+        "fraud_assessment_fail_closed_check": {
+          "name": "fraud_assessment_fail_closed_check",
+          "value": "\"fraud_assessment\".\"final_decision\" = 'hold' or (\"fraud_assessment\".\"rule_outcome\" = 'allow' and \"fraud_assessment\".\"ai_status\" = 'ok')"
+        },
+        "fraud_assessment_request_hash_check": {
+          "name": "fraud_assessment_request_hash_check",
+          "value": "\"fraud_assessment\".\"request_hash\" ~ '^[0-9a-f]{64}$'"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.fraud_audit_event": {
+      "name": "fraud_audit_event",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "assessment_id": {
+          "name": "assessment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hold_id": {
+          "name": "hold_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "event_type": {
+          "name": "event_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_user_id": {
+          "name": "actor_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "fraud_audit_event_coproperty_idx": {
+          "name": "fraud_audit_event_coproperty_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "fraud_audit_event_coproperty_id_coproperties_id_fk": {
+          "name": "fraud_audit_event_coproperty_id_coproperties_id_fk",
+          "tableFrom": "fraud_audit_event",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "fraud_audit_event_assessment_fk": {
+          "name": "fraud_audit_event_assessment_fk",
+          "tableFrom": "fraud_audit_event",
+          "tableTo": "fraud_assessment",
+          "columnsFrom": [
+            "assessment_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "fraud_audit_event_hold_fk": {
+          "name": "fraud_audit_event_hold_fk",
+          "tableFrom": "fraud_audit_event",
+          "tableTo": "fraud_hold",
+          "columnsFrom": [
+            "hold_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "fraud_audit_event_tenant_isolation": {
+          "name": "fraud_audit_event_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"fraud_audit_event\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"fraud_audit_event\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "fraud_audit_event_type_check": {
+          "name": "fraud_audit_event_type_check",
+          "value": "\"fraud_audit_event\".\"event_type\" in ('assessment.recorded','hold.applied','council.requested','council.unavailable','hold.released','hold.rejected')"
+        },
+        "fraud_audit_event_country_check": {
+          "name": "fraud_audit_event_country_check",
+          "value": "\"fraud_audit_event\".\"country_code\" ~ '^[A-Z]{2}$'"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.fraud_council_consumption": {
+      "name": "fraud_council_consumption",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "council_approval_id": {
+          "name": "council_approval_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hold_id": {
+          "name": "hold_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "consumed_by_user_id": {
+          "name": "consumed_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "consumed_at": {
+          "name": "consumed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "fraud_council_consumption_coproperty_id_coproperties_id_fk": {
+          "name": "fraud_council_consumption_coproperty_id_coproperties_id_fk",
+          "tableFrom": "fraud_council_consumption",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "fraud_council_consumption_hold_fk": {
+          "name": "fraud_council_consumption_hold_fk",
+          "tableFrom": "fraud_council_consumption",
+          "tableTo": "fraud_hold",
+          "columnsFrom": [
+            "hold_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "fraud_council_consumption_approval_unique": {
+          "name": "fraud_council_consumption_approval_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "coproperty_id",
+            "council_approval_id"
+          ]
+        },
+        "fraud_council_consumption_hold_unique": {
+          "name": "fraud_council_consumption_hold_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hold_id"
+          ]
+        }
+      },
+      "policies": {
+        "fraud_council_consumption_tenant_isolation": {
+          "name": "fraud_council_consumption_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"fraud_council_consumption\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"fraud_council_consumption\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "fraud_council_consumption_country_check": {
+          "name": "fraud_council_consumption_country_check",
+          "value": "\"fraud_council_consumption\".\"country_code\" ~ '^[A-Z]{2}$'"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.fraud_hold": {
+      "name": "fraud_hold",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "coproperty_id": {
+          "name": "coproperty_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "char(2)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "assessment_id": {
+          "name": "assessment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "council_subject_type": {
+          "name": "council_subject_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'fraud_hold'"
+        },
+        "council_approval_id": {
+          "name": "council_approval_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_by_user_id": {
+          "name": "decided_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decision_reason": {
+          "name": "decision_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "fraud_hold_council_approval_unique": {
+          "name": "fraud_hold_council_approval_unique",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "council_approval_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"fraud_hold\".\"council_approval_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "fraud_hold_status_idx": {
+          "name": "fraud_hold_status_idx",
+          "columns": [
+            {
+              "expression": "coproperty_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "fraud_hold_coproperty_id_coproperties_id_fk": {
+          "name": "fraud_hold_coproperty_id_coproperties_id_fk",
+          "tableFrom": "fraud_hold",
+          "tableTo": "coproperties",
+          "columnsFrom": [
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "fraud_hold_assessment_fk": {
+          "name": "fraud_hold_assessment_fk",
+          "tableFrom": "fraud_hold",
+          "tableTo": "fraud_assessment",
+          "columnsFrom": [
+            "assessment_id",
+            "coproperty_id"
+          ],
+          "columnsTo": [
+            "id",
+            "coproperty_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "fraud_hold_id_coproperty_unique": {
+          "name": "fraud_hold_id_coproperty_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "coproperty_id"
+          ]
+        },
+        "fraud_hold_assessment_unique": {
+          "name": "fraud_hold_assessment_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "assessment_id"
+          ]
+        }
+      },
+      "policies": {
+        "fraud_hold_tenant_isolation": {
+          "name": "fraud_hold_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"fraud_hold\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
+          "withCheck": "\"fraud_hold\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "fraud_hold_status_check": {
+          "name": "fraud_hold_status_check",
+          "value": "\"fraud_hold\".\"status\" in ('open','released','rejected')"
+        },
+        "fraud_hold_council_subject_check": {
+          "name": "fraud_hold_council_subject_check",
+          "value": "\"fraud_hold\".\"council_subject_type\" = 'fraud_hold'"
+        },
+        "fraud_hold_decided_check": {
+          "name": "fraud_hold_decided_check",
+          "value": "(\"fraud_hold\".\"status\" = 'open') = (\"fraud_hold\".\"decided_at\" is null)"
+        },
+        "fraud_hold_released_check": {
+          "name": "fraud_hold_released_check",
+          "value": "\"fraud_hold\".\"status\" <> 'released' or \"fraud_hold\".\"council_approval_id\" is not null"
+        },
+        "fraud_hold_rejected_check": {
+          "name": "fraud_hold_rejected_check",
+          "value": "\"fraud_hold\".\"status\" <> 'rejected' or \"fraud_hold\".\"decision_reason\" is not null"
         }
       },
       "isRLSEnabled": true
@@ -3079,308 +5064,6 @@
         "memberships_roles_check": {
           "name": "memberships_roles_check",
           "value": "cardinality(\"memberships\".\"roles\") >= 1 AND \"memberships\".\"roles\" <@ ARRAY['platform_operator','director','admin_ph','accountant','presidente_consejo','consejero','tesorero_consejo','secretario_consejo','revisor_fiscal','porteria','staff','residente','copropietario']::text[]"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.move_policy": {
-      "name": "move_policy",
-      "schema": "",
-      "columns": {
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "country_code": {
-          "name": "country_code",
-          "type": "char(2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "max_moves_per_day": {
-          "name": "max_moves_per_day",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "allowed_start_minute": {
-          "name": "allowed_start_minute",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "allowed_end_minute": {
-          "name": "allowed_end_minute",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "blackout_dates": {
-          "name": "blackout_dates",
-          "type": "date[]",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lead_time_days": {
-          "name": "lead_time_days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "move_policy_coproperty_id_coproperties_id_fk": {
-          "name": "move_policy_coproperty_id_coproperties_id_fk",
-          "tableFrom": "move_policy",
-          "tableTo": "coproperties",
-          "columnsFrom": [
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {
-        "move_policy_tenant_isolation": {
-          "name": "move_policy_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"move_policy\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"move_policy\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "move_policy_max_moves_check": {
-          "name": "move_policy_max_moves_check",
-          "value": "\"move_policy\".\"max_moves_per_day\" is null or \"move_policy\".\"max_moves_per_day\" > 0"
-        },
-        "move_policy_lead_time_check": {
-          "name": "move_policy_lead_time_check",
-          "value": "\"move_policy\".\"lead_time_days\" is null or \"move_policy\".\"lead_time_days\" >= 0"
-        },
-        "move_policy_hours_check": {
-          "name": "move_policy_hours_check",
-          "value": "(\"move_policy\".\"allowed_start_minute\" is null and \"move_policy\".\"allowed_end_minute\" is null) or (\"move_policy\".\"allowed_start_minute\" is not null and \"move_policy\".\"allowed_end_minute\" is not null and \"move_policy\".\"allowed_start_minute\" >= 0 and \"move_policy\".\"allowed_end_minute\" <= 1440 and \"move_policy\".\"allowed_start_minute\" < \"move_policy\".\"allowed_end_minute\")"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.move_request": {
-      "name": "move_request",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "coproperty_id": {
-          "name": "coproperty_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "country_code": {
-          "name": "country_code",
-          "type": "char(2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "unit_id": {
-          "name": "unit_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "direction": {
-          "name": "direction",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'requested'"
-        },
-        "window_start": {
-          "name": "window_start",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "window_end": {
-          "name": "window_end",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "company_name": {
-          "name": "company_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "vehicle_plate_hash": {
-          "name": "vehicle_plate_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "requested_by": {
-          "name": "requested_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "decided_by": {
-          "name": "decided_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decided_at": {
-          "name": "decided_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decision_reason": {
-          "name": "decision_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "token_hash": {
-          "name": "token_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "client_event_id": {
-          "name": "client_event_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "move_request_window_idx": {
-          "name": "move_request_window_idx",
-          "columns": [
-            {
-              "expression": "coproperty_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "window_start",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "move_request_unit_fk": {
-          "name": "move_request_unit_fk",
-          "tableFrom": "move_request",
-          "tableTo": "unit",
-          "columnsFrom": [
-            "unit_id",
-            "coproperty_id"
-          ],
-          "columnsTo": [
-            "id",
-            "coproperty_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "move_request_client_event_unique": {
-          "name": "move_request_client_event_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "coproperty_id",
-            "client_event_id"
-          ]
-        },
-        "move_request_token_hash_unique": {
-          "name": "move_request_token_hash_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "token_hash"
-          ]
-        }
-      },
-      "policies": {
-        "move_request_tenant_isolation": {
-          "name": "move_request_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"move_request\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid",
-          "withCheck": "\"move_request\".\"coproperty_id\" = nullif(current_setting('app.coproperty_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "move_request_direction_check": {
-          "name": "move_request_direction_check",
-          "value": "\"move_request\".\"direction\" in ('in', 'out')"
-        },
-        "move_request_status_check": {
-          "name": "move_request_status_check",
-          "value": "\"move_request\".\"status\" in ('requested', 'approved', 'rejected', 'scheduled', 'in_progress', 'completed', 'cancelled')"
-        },
-        "move_request_window_check": {
-          "name": "move_request_window_check",
-          "value": "\"move_request\".\"window_end\" > \"move_request\".\"window_start\""
         }
       },
       "isRLSEnabled": true

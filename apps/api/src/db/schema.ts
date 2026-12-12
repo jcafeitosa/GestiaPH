@@ -135,6 +135,8 @@ export const memberships = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.copropertyId] }),
+    // Target of the composite FK from staff_members: a staff member can only be linked to a login that is a member of the same coproperty.
+    unique("memberships_coproperty_user_unique").on(t.copropertyId, t.userId),
     check(
       "memberships_roles_check",
       sql`cardinality(${t.roles}) >= 1 AND ${t.roles} <@ ARRAY['platform_operator','director','admin_ph','accountant','presidente_consejo','consejero','tesorero_consejo','secretario_consejo','revisor_fiscal','porteria','staff','residente','copropietario']::text[]`,
@@ -369,6 +371,31 @@ export const walkieChannels = pgTable(
   (t) => [
     unique("walkie_channel_slug_unique").on(t.copropertyId, t.slug),
     copropertyIsolation("walkie_channel_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * Walkie channel members (M65 slice 10, DECIDIDO-CEO 2026-12-11 revogável): a staff user may join a channel's token only
+ * when a row exists here, or when they hold a channel manager role (admin_ph). Managed by admin_ph; rows never leave
+ * their coproperty (RLS). `user_id` is the Better Auth user id, as in the event store actor.
+ */
+export const walkieChannelMembers = pgTable(
+  "walkie_channel_member",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    channelId: uuid("channel_id")
+      .notNull()
+      .references(() => walkieChannels.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull(),
+    addedBy: text("added_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("walkie_channel_member_unique").on(t.channelId, t.userId),
+    copropertyIsolation("walkie_channel_member_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
 
@@ -1146,11 +1173,19 @@ export const oncallContact = pgTable(
     phone: text("phone").notNull(),
     schedule: text("schedule").notNull(),
     escalationOrder: integer("escalation_order").notNull(),
+    // M52 (aditivo): vínculo opcional com o membro de equipe. Nulo = contato externo, como antes.
+    staffMemberId: uuid("staff_member_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     unique("oncall_contact_order_unique").on(t.copropertyId, t.escalationOrder),
+    // Composta: o membro vinculado precisa ser da mesma copropiedad. MATCH SIMPLE: com staff_member_id nulo, não checa.
+    foreignKey({
+      name: "oncall_contact_staff_member_fk",
+      columns: [t.copropertyId, t.staffMemberId],
+      foreignColumns: [staffMembers.copropertyId, staffMembers.id],
+    }).onDelete("restrict"),
     check("oncall_contact_name_check", sql`char_length(btrim(${t.fullName})) between 1 and 200`),
     check("oncall_contact_phone_check", sql`char_length(btrim(${t.phone})) between 1 and 40`),
     check("oncall_contact_schedule_check", sql`char_length(btrim(${t.schedule})) between 1 and 200`),
@@ -1488,9 +1523,10 @@ export const vendorBidSealKeys = pgTable(
   ],
 );
 
-// M70 fatia 2b (pre-prod): un NAS por fila, ligado a una copropiedad. La API key de FreeRADIUS se guarda solo como
-// SHA-256 (alta entropía, sin sal necesaria). El secreto RADIUS del NAS debe ser recuperable por el protocolo, así
-// que se guarda cifrado con AES-256-GCM (radius_secret_enc), nunca en claro.
+// M70 slice 2b (pre-prod): one NAS per row, bound to a coproperty. The FreeRADIUS API key is stored only as a scrypt
+// hash (api_key_hash, format scrypt$<salt>$<hash>) with a random salt per NAS row; the plain key is never persisted and
+// comparisons are constant-time. Documentation-only correction: matches the implementation in nas-crypto.ts. The RADIUS
+// secret must be recoverable by the protocol, so it is stored encrypted with AES-256-GCM (radius_secret_enc), never in plain text.
 export const wifiNasDevice = pgTable(
   "wifi_nas_device",
   {
@@ -1679,6 +1715,181 @@ export const pollBallot = pgTable(
   ],
 ).enableRLS();
 
+// M52 staff core: teams and role catalog per coproperty.
+// CEO decision 2026-12-10 (revocable): only employment = 'direct'; no agent, no management_company.
+// The document number is encrypted (document_ciphertext, AES-256-GCM, see security/field-crypto.ts); the plaintext is never stored.
+// Change events are named domain.entity.action.vN, e.g. staff.assignment.changed.v1 (event_store_type_check).
+export const staffTeams = pgTable(
+  "staff_teams",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    teamCode: text("team_code").notNull(),
+    nameEs: text("name_es"),
+  },
+  (t) => [
+    unique("staff_team_code_unique").on(t.copropertyId, t.teamCode),
+    check("staff_team_code_check", sql`${t.teamCode} in ('operativo', 'administrativo_conjunto')`),
+    copropertyIsolation("staff_team_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const staffRoleCatalog = pgTable(
+  "staff_role_catalog",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    roleCode: text("role_code").notNull(),
+    teamCode: text("team_code").notNull(),
+    nameEs: text("name_es"),
+  },
+  (t) => [
+    unique("staff_role_catalog_role_unique").on(t.copropertyId, t.roleCode),
+    // Referenced by staff_assignments so that an assignment's team always matches the role's team.
+    unique("staff_role_catalog_role_team_unique").on(t.copropertyId, t.roleCode, t.teamCode),
+    foreignKey({
+      name: "staff_role_catalog_team_fk",
+      columns: [t.copropertyId, t.teamCode],
+      foreignColumns: [staffTeams.copropertyId, staffTeams.teamCode],
+    }).onDelete("restrict"),
+    copropertyIsolation("staff_role_catalog_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const staffMembers = pgTable(
+  "staff_members",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    employment: text("employment").notNull().default("direct"),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    fullName: text("full_name").notNull(),
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    active: boolean("active").notNull().default(true),
+    // Document (M52). Type and number are both present or both absent; the number is only in ciphertext.
+    documentType: text("document_type"),
+    documentCiphertext: text("document_ciphertext"),
+    // HMAC of "coproperty|type|number" under the index key (STAFF_PII_INDEX_KEY): unique per coproperty, usable for
+    // exact lookup, does not reveal the number. The mask is computed from the decrypted number, never stored.
+    documentBlindIndex: text("document_blind_index"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    // Target of the composite FKs from staff_assignments (tenant-consistent references).
+    unique("staff_member_coproperty_id_unique").on(t.copropertyId, t.id),
+    // CISO (M52): a linked login must hold an active membership in the same coproperty. A row in memberships is that membership.
+    // NULL user_id is not checked (MATCH SIMPLE). No action: a membership cannot be removed while a staff member points to it.
+    foreignKey({
+      name: "staff_member_membership_fk",
+      columns: [t.copropertyId, t.userId],
+      foreignColumns: [memberships.copropertyId, memberships.userId],
+    }).onDelete("no action"),
+    check("staff_member_employment_check", sql`${t.employment} = 'direct'`),
+    check(
+      "staff_member_document_type_check",
+      sql`${t.documentType} is null or ${t.documentType} in ('CC', 'CE', 'PA', 'NIT', 'PEP', 'PPT')`,
+    ),
+    check(
+      "staff_member_document_consistency_check",
+      sql`(${t.documentType} is null and ${t.documentCiphertext} is null and ${t.documentBlindIndex} is null)
+        or (${t.documentType} is not null and ${t.documentCiphertext} is not null and ${t.documentBlindIndex} is not null)`,
+    ),
+    // One staff member per document per tenant.
+    uniqueIndex("staff_member_document_uq").on(t.copropertyId, t.documentBlindIndex).where(sql`${t.documentBlindIndex} is not null`),
+    // One staff record per login per tenant; closes the race that the service-level check leaves open.
+    uniqueIndex("staff_member_user_uq").on(t.copropertyId, t.userId).where(sql`${t.userId} is not null`),
+    check("staff_member_name_check", sql`char_length(btrim(${t.fullName})) between 1 and 200`),
+    copropertyIsolation("staff_member_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const staffAssignments = pgTable(
+  "staff_assignments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    staffId: uuid("staff_id").notNull(),
+    teamCode: text("team_code").notNull(),
+    roleCode: text("role_code").notNull(),
+    supervisorStaffId: uuid("supervisor_staff_id"),
+    validFrom: date("valid_from").notNull(),
+    validTo: date("valid_to"),
+    status: text("status").notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "staff_assignment_staff_fk",
+      columns: [t.copropertyId, t.staffId],
+      foreignColumns: [staffMembers.copropertyId, staffMembers.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "staff_assignment_supervisor_fk",
+      columns: [t.copropertyId, t.supervisorStaffId],
+      foreignColumns: [staffMembers.copropertyId, staffMembers.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "staff_assignment_role_fk",
+      columns: [t.copropertyId, t.roleCode, t.teamCode],
+      foreignColumns: [staffRoleCatalog.copropertyId, staffRoleCatalog.roleCode, staffRoleCatalog.teamCode],
+    }).onDelete("restrict"),
+    check(
+      "staff_assignment_status_check",
+      sql`${t.status} in ('active', 'suspended', 'revoked')`,
+    ),
+    check(
+      "staff_assignment_dates_check",
+      sql`${t.validTo} is null or ${t.validTo} >= ${t.validFrom}`,
+    ),
+    // At most one open assignment per staff member and role.
+    uniqueIndex("staff_assignment_open_role_uq")
+      .on(t.copropertyId, t.staffId, t.roleCode)
+      .where(sql`${t.validTo} is null`),
+    index("staff_assignment_coproperty_staff_valid_idx").on(t.copropertyId, t.staffId, t.validFrom),
+    copropertyIsolation("staff_assignment_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Staff change log. APPEND-ONLY: the migration must grant only INSERT and SELECT
+// (no UPDATE/DELETE/TRUNCATE) to the application role. No FK to staff_member: the log must survive
+// member removal. before/after carry only the minimum necessary fields (no extra PII).
+export const staffChangeLog = pgTable(
+  "staff_change_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    staffId: uuid("staff_id").notNull(),
+    action: text("action").notNull(),
+    actorUserId: text("actor_user_id").notNull(),
+    before: jsonb("before"),
+    after: jsonb("after"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("staff_change_log_coproperty_staff_created_idx").on(t.copropertyId, t.staffId, t.createdAt),
+    check(
+      "staff_change_log_action_check",
+      sql`${t.action} in ('create', 'assign', 'update_assignment', 'end_assignment')`,
+    ),
+    copropertyIsolation("staff_change_log_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export type StaffTeam = typeof staffTeams.$inferSelect;
+export type StaffRoleCatalogEntry = typeof staffRoleCatalog.$inferSelect;
+export type StaffMember = typeof staffMembers.$inferSelect;
+export type StaffAssignment = typeof staffAssignments.$inferSelect;
+export type StaffChangeLogEntry = typeof staffChangeLog.$inferSelect;
 // M6 Comunicaciones PR 1: avisos sobre el event store (ADR-020). Layers per spec M6 §4 (patrocinio refused until a later PR).
 // Idempotency-Key is unique per coproperty: a replay with the same key returns the stored row (spec M6 §6).
 export const announcement = pgTable(
@@ -1774,74 +1985,460 @@ export const wifiEventCredential = pgTable(
   ],
 ).enableRLS();
 
-// M18 Mudanzas (PR 1, move core). Spec docs/specs/modulos/M18-mudanzas-censos.md §5.
-// move_policy: one row per coproperty. A NULL limit means that rule is off; no legal default lives in code (C-3).
-// [RESOLVIDO-PROVISÓRIO, revisão jurídica pendente] values for quota, lead time and blackout are set by the administration.
-export const movePolicy = pgTable(
-  "move_policy",
+// M16 documentos y contratos (docs/specs/modulos/M16-documentos-contratos.md §5). Every table is tenant data: RLS by
+// coproperty_id, FORCE in migration 0057. Bytes never enter the database: document_version.storage_ref is a
+// tenant-scoped key resolved by the storage adapter (RN-5). The jurisdiction rules the module reads live in the
+// global jurisdiction_rule table (rule_key `document.package`, `retention.<category>`).
+export const DOCUMENT_CATEGORIES = ["GOV", "REG", "LEG", "FIN", "PRV", "INS", "SST"] as const;
+export type DocumentCategory = (typeof DOCUMENT_CATEGORIES)[number];
+export const DOCUMENT_STATUSES = ["draft", "in_review", "approved", "published", "superseded", "archived"] as const;
+export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number];
+
+export const documentFolders = pgTable(
+  "document_folder",
   {
+    id: uuid("id").primaryKey().defaultRandom(),
     copropertyId: uuid("coproperty_id")
-      .primaryKey()
-      .references(() => coproperties.id, { onDelete: "cascade" }),
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
     countryCode: char("country_code", { length: 2 }).notNull(),
-    maxMovesPerDay: integer("max_moves_per_day"),
-    // Minutes after 00:00 in America/Bogota. Both NULL (off) or both set with start < end.
-    allowedStartMinute: integer("allowed_start_minute"),
-    allowedEndMinute: integer("allowed_end_minute"),
-    blackoutDates: date("blackout_dates").array(),
-    leadTimeDays: integer("lead_time_days"),
-    updatedBy: text("updated_by"),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    category: text("category").notNull(),
+    name: text("name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
-    check("move_policy_max_moves_check", sql`${t.maxMovesPerDay} is null or ${t.maxMovesPerDay} > 0`),
-    check("move_policy_lead_time_check", sql`${t.leadTimeDays} is null or ${t.leadTimeDays} >= 0`),
-    check(
-      "move_policy_hours_check",
-      sql`(${t.allowedStartMinute} is null and ${t.allowedEndMinute} is null) or (${t.allowedStartMinute} is not null and ${t.allowedEndMinute} is not null and ${t.allowedStartMinute} >= 0 and ${t.allowedEndMinute} <= 1440 and ${t.allowedStartMinute} < ${t.allowedEndMinute})`,
-    ),
-    copropertyIsolation("move_policy_tenant_isolation", t.copropertyId),
+    unique("document_folder_unique").on(t.copropertyId, t.category, t.name),
+    unique("document_folder_id_coproperty_unique").on(t.id, t.copropertyId),
+    check("document_folder_category_check", sql`${t.category} in ('GOV','REG','LEG','FIN','PRV','INS','SST')`),
+    check("document_folder_name_check", sql`char_length(${t.name}) between 1 and 120`),
+    copropertyIsolation("document_folder_tenant_isolation", t.copropertyId),
   ],
 ).enableRLS();
 
-// move_request: one solicitud of entry or exit for one unit. The clear plate is never stored: only an HMAC (vehicle_plate_hash).
-// token_hash is the SHA-256 of the gate QR token, shown once at approval. client_event_id makes creation idempotent per coproperty.
-export const moveRequest = pgTable(
-  "move_request",
+export const documentAssets = pgTable(
+  "document_asset",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    copropertyId: uuid("coproperty_id").notNull(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
     countryCode: char("country_code", { length: 2 }).notNull(),
-    unitId: uuid("unit_id").notNull(),
-    direction: text("direction").notNull(),
-    status: text("status").notNull().default("requested"),
-    windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
-    windowEnd: timestamp("window_end", { withTimezone: true }).notNull(),
-    companyName: text("company_name").notNull(),
-    vehiclePlateHash: text("vehicle_plate_hash"),
-    requestedBy: text("requested_by").notNull(),
-    decidedBy: text("decided_by"),
-    decidedAt: timestamp("decided_at", { withTimezone: true }),
-    decisionReason: text("decision_reason"),
-    tokenHash: text("token_hash"),
-    clientEventId: text("client_event_id"),
+    folderId: uuid("folder_id").notNull(),
+    title: text("title").notNull(),
+    status: text("status").notNull().default("draft"),
+    currentVersionId: uuid("current_version_id"),
+    /** M36 approval that moved the asset to `approved` (RN-7). One approval backs at most one asset. */
+    approvalId: text("approval_id"),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdBy: text("created_by").notNull(),
+    idempotencyKey: text("idempotency_key"),
+    requestHash: char("request_hash", { length: 64 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.folderId, t.copropertyId],
+      foreignColumns: [documentFolders.id, documentFolders.copropertyId],
+      name: "document_asset_folder_fk",
+    }),
+    index("document_asset_status_idx").on(t.copropertyId, t.status),
+    index("document_asset_folder_idx").on(t.copropertyId, t.folderId),
+    unique("document_asset_id_coproperty_unique").on(t.id, t.copropertyId),
+    uniqueIndex("document_asset_idempotency_unique")
+      .on(t.copropertyId, t.idempotencyKey)
+      .where(sql`${t.idempotencyKey} is not null`),
+    uniqueIndex("document_asset_approval_unique")
+      .on(t.copropertyId, t.approvalId)
+      .where(sql`${t.approvalId} is not null`),
+    check(
+      "document_asset_status_check",
+      sql`${t.status} in ('draft','in_review','approved','published','superseded','archived')`,
+    ),
+    check("document_asset_title_check", sql`char_length(${t.title}) between 1 and 200`),
+    copropertyIsolation("document_asset_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const documentVersions = pgTable(
+  "document_version",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    assetId: uuid("asset_id").notNull(),
+    versionNo: integer("version_no").notNull(),
+    storageRef: text("storage_ref").notNull(),
+    sha256: char("sha256", { length: 64 }).notNull(),
+    sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
+    mimeType: text("mime_type").notNull(),
+    fileName: text("file_name"),
+    createdBy: text("created_by").notNull(),
+    idempotencyKey: text("idempotency_key"),
+    requestHash: char("request_hash", { length: 64 }),
+    /** Set when a newer version of the same asset is published (version-level `superseded`, M16 D-11). */
+    supersededAt: timestamp("superseded_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     foreignKey({
-      name: "move_request_unit_fk",
-      columns: [t.unitId, t.copropertyId],
-      foreignColumns: [units.id, units.copropertyId],
+      columns: [t.assetId, t.copropertyId],
+      foreignColumns: [documentAssets.id, documentAssets.copropertyId],
+      name: "document_version_asset_fk",
     }),
-    check("move_request_direction_check", sql`${t.direction} in ('in', 'out')`),
+    unique("document_version_asset_no_unique").on(t.assetId, t.versionNo),
+    unique("document_version_id_coproperty_unique").on(t.id, t.copropertyId),
+    index("document_version_sha_idx").on(t.copropertyId, t.sha256),
+    uniqueIndex("document_version_idempotency_unique")
+      .on(t.copropertyId, t.idempotencyKey)
+      .where(sql`${t.idempotencyKey} is not null`),
+    check("document_version_no_check", sql`${t.versionNo} >= 1`),
+    check("document_version_sha_check", sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),
+    check("document_version_size_check", sql`${t.sizeBytes} > 0`),
+    // RN-5: the storage key is a relative, tenant-scoped path made of the three ids; no traversal, no absolute path.
     check(
-      "move_request_status_check",
-      sql`${t.status} in ('requested', 'approved', 'rejected', 'scheduled', 'in_progress', 'completed', 'cancelled')`,
+      "document_version_storage_ref_check",
+      sql`${t.storageRef} ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}$'`,
     ),
-    check("move_request_window_check", sql`${t.windowEnd} > ${t.windowStart}`),
-    unique("move_request_client_event_unique").on(t.copropertyId, t.clientEventId),
-    unique("move_request_token_hash_unique").on(t.tokenHash),
-    index("move_request_window_idx").on(t.copropertyId, t.windowStart),
-    copropertyIsolation("move_request_tenant_isolation", t.copropertyId),
+    copropertyIsolation("document_version_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const documentPublications = pgTable(
+  "document_publication",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    assetId: uuid("asset_id").notNull(),
+    versionId: uuid("version_id").notNull(),
+    publishedBy: text("published_by").notNull(),
+    publishedAt: timestamp("published_at", { withTimezone: true }).defaultNow().notNull(),
+    audience: text("audience").notNull().default("residents"),
+    /** Set when a newer publication of the same asset replaces this one, or the asset is archived. */
+    retiredAt: timestamp("retired_at", { withTimezone: true }),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.assetId, t.copropertyId],
+      foreignColumns: [documentAssets.id, documentAssets.copropertyId],
+      name: "document_publication_asset_fk",
+    }),
+    foreignKey({
+      columns: [t.versionId, t.copropertyId],
+      foreignColumns: [documentVersions.id, documentVersions.copropertyId],
+      name: "document_publication_version_fk",
+    }),
+    uniqueIndex("document_publication_active_unique")
+      .on(t.versionId)
+      .where(sql`${t.retiredAt} is null`),
+    index("document_publication_asset_idx").on(t.copropertyId, t.assetId),
+    check("document_publication_audience_check", sql`${t.audience} in ('residents')`),
+    copropertyIsolation("document_publication_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// RN-11: append-only. gestiaph_app has SELECT and INSERT only, and a trigger rejects UPDATE and DELETE for every role.
+export const documentAccessLog = pgTable(
+  "document_access_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    assetId: uuid("asset_id").notNull(),
+    versionId: uuid("version_id"),
+    actorUserId: text("actor_user_id").notNull(),
+    action: text("action").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.assetId, t.copropertyId],
+      foreignColumns: [documentAssets.id, documentAssets.copropertyId],
+      name: "document_access_log_asset_fk",
+    }),
+    index("document_access_log_asset_idx").on(t.copropertyId, t.assetId, t.createdAt),
+    check("document_access_log_action_check", sql`${t.action} in ('view','download')`),
+    copropertyIsolation("document_access_log_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Mirror of an M36 signature envelope (RN-7). Rows exist only after G-LEGAL-ESIGN opens; the status is copied from M36
+// and never decides the document state on its own.
+export const documentSignatureRequests = pgTable(
+  "document_signature_request",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    versionId: uuid("version_id").notNull(),
+    m36EnvelopeId: text("m36_envelope_id").notNull(),
+    mirroredStatus: text("mirrored_status").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.versionId, t.copropertyId],
+      foreignColumns: [documentVersions.id, documentVersions.copropertyId],
+      name: "document_signature_request_version_fk",
+    }),
+    unique("document_signature_request_envelope_unique").on(t.copropertyId, t.m36EnvelopeId),
+    check(
+      "document_signature_request_status_check",
+      sql`${t.mirroredStatus} in ('pending','completed','declined','expired')`,
+    ),
+    copropertyIsolation("document_signature_request_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// RN-7: an M36 approval is consumed once, for one version of one asset, for good. Reusing it on a later version or on
+// another asset fails the unique key. Rows are never updated or deleted by the app role.
+export const documentApprovalUses = pgTable(
+  "document_approval_use",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    approvalId: text("approval_id").notNull(),
+    assetId: uuid("asset_id").notNull(),
+    versionId: uuid("version_id").notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.versionId, t.copropertyId],
+      foreignColumns: [documentVersions.id, documentVersions.copropertyId],
+      name: "document_approval_use_version_fk",
+    }),
+    unique("document_approval_use_unique").on(t.copropertyId, t.approvalId),
+    copropertyIsolation("document_approval_use_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// Single-use download grant (CEO decision 2026-12-10): the signed URL carries the grant id, bound to one asset and one
+// version. The file route consumes the grant atomically, so a copied URL fails the second time.
+export const documentDownloadGrants = pgTable(
+  "document_download_grant",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    assetId: uuid("asset_id").notNull(),
+    versionId: uuid("version_id").notNull(),
+    actorUserId: text("actor_user_id").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.versionId, t.copropertyId],
+      foreignColumns: [documentVersions.id, documentVersions.copropertyId],
+      name: "document_download_grant_version_fk",
+    }),
+    index("document_download_grant_expiry_idx").on(t.copropertyId, t.expiresAt),
+    copropertyIsolation("document_download_grant_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+// ---- M53 anti-fraude core (docs/specs/modulos/M53-anti-fraude.md §5.1). Migration 0200 (placeholder number, see the SQL
+// header). Append-only: fraud_assessment and fraud_audit_event (triggers). fraud_hold: final once it leaves `open`.
+// Composite FKs keep every row inside its coproperty. Enum values mirror apps/api/src/modules/fraud/rules.ts.
+export const fraudAssessment = pgTable(
+  "fraud_assessment",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    actType: text("act_type").notNull(),
+    subjectType: text("subject_type").notNull(),
+    subjectId: uuid("subject_id").notNull(),
+    payeeId: uuid("payee_id"),
+    amountCop: bigint("amount_cop", { mode: "number" }),
+    actorUserId: text("actor_user_id").notNull(),
+    ruleOutcome: text("rule_outcome").notNull(),
+    rules: jsonb("rules").notNull(),
+    aiStatus: text("ai_status").notNull(),
+    aiOutcome: jsonb("ai_outcome"),
+    aiReason: text("ai_reason"),
+    finalDecision: text("final_decision").notNull(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    requestHash: char("request_hash", { length: 64 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("fraud_assessment_id_coproperty_unique").on(t.id, t.copropertyId),
+    unique("fraud_assessment_idempotency_unique").on(t.copropertyId, t.idempotencyKey),
+    index("fraud_assessment_velocity_idx").on(t.copropertyId, t.actorUserId, t.actType, t.createdAt),
+    index("fraud_assessment_payee_idx").on(t.copropertyId, t.actType, t.payeeId, t.createdAt),
+    index("fraud_assessment_budget_idx").on(t.copropertyId, t.createdAt),
+    check("fraud_assessment_country_check", sql`${t.countryCode} ~ '^[A-Z]{2}$'`),
+    check(
+      "fraud_assessment_act_type_check",
+      sql`${t.actType} in ('vendor.bank_changed','payment.outgoing','payment.reversal','membership.role_changed','membership.invitation_create','billing.charge_waived','fund.movement')`,
+    ),
+    check(
+      "fraud_assessment_subject_type_check",
+      sql`${t.subjectType} in ('vendor','payment_intent','membership','billing_charge','fund_movement')`,
+    ),
+    check("fraud_assessment_amount_check", sql`${t.amountCop} is null or ${t.amountCop} >= 0`),
+    check("fraud_assessment_rule_outcome_check", sql`${t.ruleOutcome} in ('hold','allow')`),
+    check("fraud_assessment_final_decision_check", sql`${t.finalDecision} in ('hold','allow')`),
+    check(
+      "fraud_assessment_ai_status_check",
+      sql`${t.aiStatus} in ('ok','ai_unavailable','timeout','invalid_output','ai_quota_exceeded')`,
+    ),
+    check(
+      "fraud_assessment_fail_closed_check",
+      sql`${t.finalDecision} = 'hold' or (${t.ruleOutcome} = 'allow' and ${t.aiStatus} = 'ok')`,
+    ),
+    check("fraud_assessment_request_hash_check", sql`${t.requestHash} ~ '^[0-9a-f]{64}$'`),
+    copropertyIsolation("fraud_assessment_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const fraudHold = pgTable(
+  "fraud_hold",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    assessmentId: uuid("assessment_id").notNull(),
+    status: text("status").notNull().default("open"),
+    councilSubjectType: text("council_subject_type").notNull().default("fraud_hold"),
+    councilApprovalId: text("council_approval_id"),
+    decidedByUserId: text("decided_by_user_id"),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    decisionReason: text("decision_reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("fraud_hold_id_coproperty_unique").on(t.id, t.copropertyId),
+    unique("fraud_hold_assessment_unique").on(t.assessmentId),
+    foreignKey({
+      columns: [t.assessmentId, t.copropertyId],
+      foreignColumns: [fraudAssessment.id, fraudAssessment.copropertyId],
+      name: "fraud_hold_assessment_fk",
+    }),
+    uniqueIndex("fraud_hold_council_approval_unique")
+      .on(t.copropertyId, t.councilApprovalId)
+      .where(sql`${t.councilApprovalId} is not null`),
+    index("fraud_hold_status_idx").on(t.copropertyId, t.status, t.createdAt),
+    check("fraud_hold_status_check", sql`${t.status} in ('open','released','rejected')`),
+    check("fraud_hold_council_subject_check", sql`${t.councilSubjectType} = 'fraud_hold'`),
+    check("fraud_hold_decided_check", sql`(${t.status} = 'open') = (${t.decidedAt} is null)`),
+    check("fraud_hold_released_check", sql`${t.status} <> 'released' or ${t.councilApprovalId} is not null`),
+    check("fraud_hold_rejected_check", sql`${t.status} <> 'rejected' or ${t.decisionReason} is not null`),
+    copropertyIsolation("fraud_hold_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+export const fraudAuditEvent = pgTable(
+  "fraud_audit_event",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    assessmentId: uuid("assessment_id"),
+    holdId: uuid("hold_id"),
+    eventType: text("event_type").notNull(),
+    actorUserId: text("actor_user_id"),
+    payload: jsonb("payload").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.assessmentId, t.copropertyId],
+      foreignColumns: [fraudAssessment.id, fraudAssessment.copropertyId],
+      name: "fraud_audit_event_assessment_fk",
+    }),
+    foreignKey({
+      columns: [t.holdId, t.copropertyId],
+      foreignColumns: [fraudHold.id, fraudHold.copropertyId],
+      name: "fraud_audit_event_hold_fk",
+    }),
+    index("fraud_audit_event_coproperty_idx").on(t.copropertyId, t.createdAt),
+    check(
+      "fraud_audit_event_type_check",
+      sql`${t.eventType} in ('assessment.recorded','hold.applied','council.requested','council.unavailable','hold.released','hold.rejected')`,
+    ),
+    check("fraud_audit_event_country_check", sql`${t.countryCode} ~ '^[A-Z]{2}$'`),
+    copropertyIsolation("fraud_audit_event_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/** Single consumption of an M36 council approval by a hold release (migration 0201). Append-only. */
+export const fraudCouncilConsumption = pgTable(
+  "fraud_council_consumption",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "restrict" }),
+    countryCode: char("country_code", { length: 2 }).notNull(),
+    councilApprovalId: text("council_approval_id").notNull(),
+    holdId: uuid("hold_id").notNull(),
+    consumedByUserId: text("consumed_by_user_id").notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    unique("fraud_council_consumption_approval_unique").on(t.copropertyId, t.councilApprovalId),
+    unique("fraud_council_consumption_hold_unique").on(t.holdId),
+    foreignKey({
+      columns: [t.holdId, t.copropertyId],
+      foreignColumns: [fraudHold.id, fraudHold.copropertyId],
+      name: "fraud_council_consumption_hold_fk",
+    }),
+    check("fraud_council_consumption_country_check", sql`${t.countryCode} ~ '^[A-Z]{2}$'`),
+    copropertyIsolation("fraud_council_consumption_tenant_isolation", t.copropertyId),
+  ],
+).enableRLS();
+
+/**
+ * Intención de pago Wompi (M9). The checkout signature is computed from this row, never from client input:
+ * amount and currency come from the stored intent. Tenant isolation is FORCE RLS by coproperty_id.
+ */
+export const paymentIntents = pgTable(
+  "payment_intents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    copropertyId: uuid("coproperty_id")
+      .notNull()
+      .references(() => coproperties.id, { onDelete: "cascade" }),
+    /** Merchant reference sent to Wompi. Unique per coproperty. */
+    reference: text("reference").notNull(),
+    amountInCents: bigint("amount_in_cents", { mode: "bigint" }).notNull(),
+    currency: text("currency").notNull().default("COP"),
+    status: text("status").notNull().default("pending"),
+    createdByUserId: text("created_by_user_id")
+      .notNull()
+      .references(() => user.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("payment_intents_reference_unique").on(table.copropertyId, table.reference),
+    copropertyIsolation("payment_intents_tenant_isolation", table.copropertyId),
+    check("payment_intents_amount_check", sql`${table.amountInCents} > 0`),
+    check("payment_intents_currency_check", sql`${table.currency} = 'COP'`),
+    check(
+      "payment_intents_status_check",
+      sql`${table.status} in ('pending','approved','declined','voided','error')`,
+    ),
   ],
 ).enableRLS();
