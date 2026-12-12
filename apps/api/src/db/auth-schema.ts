@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { bigint, pgTable, text, timestamp, boolean, index, integer } from "drizzle-orm/pg-core";
+import { bigint, pgTable, text, timestamp, boolean, index, integer, unique } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -83,7 +83,8 @@ export const rateLimit = pgTable(
     count: integer("count").notNull(),
     lastRequest: bigint("last_request", { mode: "number" }).notNull(),
   },
-  (table) => [index("rate_limit_key_idx").on(table.key)],
+  // UNIQUE(key): the M43 public quotas (security/public-rate-limit.ts) upsert on it. Constraint added in 0085.
+  (table) => [unique("rate_limit_key_unique").on(table.key)],
 );
 
 export const twoFactor = pgTable(

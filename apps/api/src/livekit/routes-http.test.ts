@@ -28,7 +28,18 @@ const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const RUN = crypto.randomUUID().slice(0, 8);
 const LK_KEY = "APIlkroutes";
 const LK_SECRET = "lk-routes-test-secret-0123456789abcdef";
-const ENV_KEYS = ["LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET"] as const;
+// Recording storage is required by the start route (503 without it). The fake server never receives an S3 request.
+const ENV_KEYS = [
+  "LIVEKIT_URL",
+  "LIVEKIT_API_KEY",
+  "LIVEKIT_API_SECRET",
+  "RECORDING_S3_ENDPOINT",
+  "RECORDING_S3_BUCKET",
+  "RECORDING_S3_ACCESS_KEY",
+  "RECORDING_S3_SECRET_KEY",
+] as const;
+
+const S3_KEYS = ["RECORDING_S3_ENDPOINT", "RECORDING_S3_BUCKET", "RECORDING_S3_ACCESS_KEY", "RECORDING_S3_SECRET_KEY"] as const;
 
 type FakeMode = "ok" | "roomNotFound" | "egressRejected";
 
@@ -92,6 +103,10 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     process.env.LIVEKIT_URL = `ws://127.0.0.1:${fake.port}`;
     process.env.LIVEKIT_API_KEY = LK_KEY;
     process.env.LIVEKIT_API_SECRET = LK_SECRET;
+    process.env.RECORDING_S3_ENDPOINT = "http://127.0.0.1:9";
+    process.env.RECORDING_S3_BUCKET = "gestiaph-recordings-test";
+    process.env.RECORDING_S3_ACCESS_KEY = "test-access";
+    process.env.RECORDING_S3_SECRET_KEY = "test-secret";
 
     // Fixtures: the dev users and coproperties must exist for the foreign keys. Inserts only, nothing is deleted.
     const now = new Date();
@@ -145,14 +160,60 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     expect(claims.video?.roomRecord).toBeFalsy();
   });
 
-  test("token: a walkie token for an own channel is issued (200), and the channel is seeded", async () => {
+  test("walkie: the channel is seeded; a staff user without membership gets 403 until an admin adds them", async () => {
     const list = await call("/v1/calls/walkie/channels", asDelta);
     const channels = ((await list.json()) as { channels: Array<{ id: string; slug: string }> }).channels;
     channelA = channels.find((c) => c.slug === "general")?.id ?? "";
     expect(channelA).not.toBe("");
+
+    const denied = await post("/v1/calls/token", { ...asDelta, body: { kind: "walkie", resourceId: channelA } });
+    expect(denied.status).toBe(403);
+    expect(((await denied.json()) as { error: string }).error).toBe("not_channel_member");
+
+    const added = await post(`/v1/calls/walkie/channels/${channelA}/members`, { user: DEV_USER_ALPHA, copro: A, body: { userId: DEV_USER_DELTA } });
+    expect(added.status).toBe(201);
+    const again = await post(`/v1/calls/walkie/channels/${channelA}/members`, { user: DEV_USER_ALPHA, copro: A, body: { userId: DEV_USER_DELTA } });
+    expect(again.status).toBe(200);
+
     const res = await post("/v1/calls/token", { ...asDelta, body: { kind: "walkie", resourceId: channelA } });
     expect(res.status).toBe(200);
     expect(((await res.json()) as { room: string }).room).toBe(buildRoomName({ copropertyId: A, kind: "walkie", resourceId: channelA }));
+
+    const removed = await call(`/v1/calls/walkie/channels/${channelA}/members/${DEV_USER_DELTA}`, { user: DEV_USER_ALPHA, copro: A, method: "DELETE" });
+    expect(removed.status).toBe(204);
+    const afterRemove = await post("/v1/calls/token", { ...asDelta, body: { kind: "walkie", resourceId: channelA } });
+    expect(afterRemove.status).toBe(403);
+  });
+
+  test("walkie members: only admin_ph manages members; a foreign or unknown channel is 404; a bad userId is 422", async () => {
+    const notAdmin = await post(`/v1/calls/walkie/channels/${channelA}/members`, { user: DEV_USER_DELTA, copro: A, body: { userId: DEV_USER_ZETA } });
+    expect(notAdmin.status).toBe(403);
+    const unknown = await post(`/v1/calls/walkie/channels/00000000-0000-4000-8000-0000000000ff/members`, { user: DEV_USER_ALPHA, copro: A, body: { userId: DEV_USER_ZETA } });
+    expect(unknown.status).toBe(404);
+    expect(channelB).not.toBe("");
+    const foreign = await post(`/v1/calls/walkie/channels/${channelB}/members`, { user: DEV_USER_ALPHA, copro: A, body: { userId: DEV_USER_ZETA } });
+    expect(foreign.status).toBe(404);
+    const bad = await post(`/v1/calls/walkie/channels/${channelA}/members`, { user: DEV_USER_ALPHA, copro: A, body: { userId: "" } });
+    expect(bad.status).toBe(422);
+  });
+
+  test("walkie: an admin of coproperty B cannot join, add to or remove from A's channel (404)", async () => {
+    const token = await post("/v1/calls/token", { user: DEV_USER_BETA, copro: B, body: { kind: "walkie", resourceId: channelA } });
+    expect(token.status).toBe(404);
+    const add = await post(`/v1/calls/walkie/channels/${channelA}/members`, { user: DEV_USER_BETA, copro: B, body: { userId: DEV_USER_ZETA } });
+    expect(add.status).toBe(404);
+    const remove = await call(`/v1/calls/walkie/channels/${channelA}/members/${DEV_USER_DELTA}`, { user: DEV_USER_BETA, copro: B, method: "DELETE" });
+    expect(remove.status).toBe(404);
+  });
+
+  test("walkie members: a non-admin cannot remove a member (403)", async () => {
+    const res = await call(`/v1/calls/walkie/channels/${channelA}/members/${DEV_USER_DELTA}`, { user: DEV_USER_DELTA, copro: A, method: "DELETE" });
+    expect(res.status).toBe(403);
+  });
+
+  test("walkie: an admin joins any channel without a membership row", async () => {
+    const res = await post("/v1/calls/token", { user: DEV_USER_ALPHA, copro: A, body: { kind: "walkie", resourceId: channelA } });
+    expect(res.status).toBe(200);
   });
 
   test("token: body validation: an unsupported kind is 422, a malformed resourceId is 422, invalid JSON is 400", async () => {
@@ -315,6 +376,75 @@ describe.skipIf(!enabled)("call routes (HTTP, Postgres)", () => {
     } finally {
       for (const [k, v] of saved) if (v !== undefined) process.env[k] = v;
     }
+  });
+
+  // Runs fn with the RECORDING_S3_* variables replaced by `values` (undefined deletes the key), then restores them.
+  async function withRecordingS3Env(values: Partial<Record<(typeof S3_KEYS)[number], string | undefined>>, fn: () => Promise<void>) {
+    const saved = S3_KEYS.map((k) => [k, process.env[k]] as const);
+    for (const k of S3_KEYS) {
+      const v = values[k];
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+    try {
+      await fn();
+    } finally {
+      for (const [k, v] of saved) if (v !== undefined) process.env[k] = v;
+      else delete process.env[k];
+    }
+  }
+
+  test("start: LiveKit configured and recording storage empty or absent answers 503 recording_storage_not_configured, never an egress", async () => {
+    const room = buildRoomName({ copropertyId: A, kind: "assembly", resourceId: crypto.randomUUID() });
+    const egressBefore = egressRequests.length;
+    fakeMode = "ok";
+    fakeParticipants = [DEV_USER_ZETA];
+    // The LiveKit variables stay set, so the 503 comes from the storage gate, not from livekit_not_configured.
+    const emptyValues = { RECORDING_S3_ENDPOINT: "", RECORDING_S3_BUCKET: "", RECORDING_S3_ACCESS_KEY: "", RECORDING_S3_SECRET_KEY: "" };
+    await withRecordingS3Env(emptyValues, async () => {
+      const res = await post("/v1/calls/recording/start", { ...asGamma, body: { room } });
+      expect(res.status).toBe(503);
+      expect(((await res.json()) as { error: string }).error).toBe("recording_storage_not_configured");
+    });
+    // Absent: an empty object deletes all four keys.
+    await withRecordingS3Env({}, async () => {
+      const res = await post("/v1/calls/recording/start", { ...asGamma, body: { room } });
+      expect(res.status).toBe(503);
+      expect(((await res.json()) as { error: string }).error).toBe("recording_storage_not_configured");
+    });
+    expect(egressRequests.length).toBe(egressBefore);
+  });
+
+  test("start: a partial recording storage config (endpoint and bucket, no secret) throws, answers 500, and never falls back to local disk", async () => {
+    const room = buildRoomName({ copropertyId: A, kind: "assembly", resourceId: crypto.randomUUID() });
+    const egressBefore = egressRequests.length;
+    fakeMode = "ok";
+    fakeParticipants = [DEV_USER_ZETA];
+    await withRecordingS3Env(
+      { RECORDING_S3_ENDPOINT: "http://127.0.0.1:9", RECORDING_S3_BUCKET: "gestiaph-recordings-test", RECORDING_S3_ACCESS_KEY: "test-access", RECORDING_S3_SECRET_KEY: undefined },
+      async () => {
+        const res = await post("/v1/calls/recording/start", { ...asGamma, body: { room } });
+        expect(res.status).toBe(500);
+        expect(((await res.json()) as { error: string }).error).toBe("internal");
+      },
+    );
+    expect(egressRequests.length).toBe(egressBefore);
+  });
+
+  test("start: a complete recording storage config with test values does not answer 503 (the room is not active, so 409)", async () => {
+    const room = buildRoomName({ copropertyId: A, kind: "assembly", resourceId: crypto.randomUUID() });
+    fakeMode = "roomNotFound";
+    fakeParticipants = [];
+    await withRecordingS3Env(
+      { RECORDING_S3_ENDPOINT: "http://127.0.0.1:9", RECORDING_S3_BUCKET: "gestiaph-recordings-test", RECORDING_S3_ACCESS_KEY: "test-access", RECORDING_S3_SECRET_KEY: "test-secret" },
+      async () => {
+        const res = await post("/v1/calls/recording/start", { ...asGamma, body: { room } });
+        expect(res.status).not.toBe(503);
+        expect(res.status).toBe(409);
+        expect(((await res.json()) as { error: string }).error).toBe("room_not_active");
+      },
+    );
+    fakeMode = "ok";
   });
 
   test("start: a resident is refused with 403 role_not_allowed (the fake room is live)", async () => {

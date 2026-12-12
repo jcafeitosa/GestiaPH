@@ -192,6 +192,118 @@ export const tenantErrors = {
     message: "Ya perteneces a esta copropiedad.",
     status: 409,
   },
+  obligationInvalidDate: {
+    code: "invalid_date",
+    message: "Fecha inválida: use el formato AAAA-MM-DD.",
+    status: 422,
+  },
+  obligationInvalidRange: {
+    code: "invalid_range",
+    message: "Fechas inválidas: la fecha de fin debe ser igual o posterior a la de inicio.",
+    status: 422,
+  },
+  // M16 documentos y contratos (spec §6). Codes are the spec's error codes in snake_case.
+  documentNotFound: {
+    code: "not_found",
+    message: "No encontramos el documento en esta copropiedad.",
+    status: 404,
+  },
+  documentInvalidTransition: {
+    code: "invalid_state_transition",
+    message: "El documento no puede pasar a ese estado desde el estado actual.",
+    status: 409,
+  },
+  documentHashMismatch: {
+    code: "hash_mismatch",
+    message: "La huella SHA-256 enviada no coincide con la del archivo recibido.",
+    status: 422,
+  },
+  documentFileTooLarge: {
+    code: "file_too_large",
+    message: "El archivo supera el tamaño máximo permitido (25 MiB).",
+    status: 413,
+  },
+  documentUnsupportedMedia: {
+    code: "unsupported_media_type",
+    message: "Tipo de archivo no permitido. Usa PDF, PNG, JPEG, DOCX o XLSX.",
+    status: 415,
+  },
+  jurisdictionRuleMissing: {
+    code: "jurisdiction_rule_missing",
+    message: "No hay reglas de documentos para el país de esta copropiedad.",
+    status: 422,
+  },
+  idempotencyConflict: {
+    code: "idempotency_conflict",
+    message: "La misma Idempotency-Key se usó con un contenido distinto.",
+    status: 409,
+  },
+  quorumNotMet: {
+    code: "quorum_not_met",
+    message: "La aprobación del consejo (M36) no alcanzó el quórum o no corresponde a este documento.",
+    status: 409,
+  },
+  signatureGateClosed: {
+    code: "signature_gate_closed",
+    message: "La solicitud de firma electrónica aún no está habilitada para esta copropiedad.",
+    status: 409,
+  },
+  googleNotConnected: {
+    code: "google_not_connected",
+    message: "La copropiedad no tiene Google Workspace conectado.",
+    status: 409,
+  },
+  // M53 anti-fraude (apps/api/src/modules/fraud). Dual-control and council refusals are 409 with snake_case codes.
+  fraudIdempotencyKeyRequired: {
+    code: "idempotency_key_required",
+    message: "Envía el encabezado Idempotency-Key (8 a 128 caracteres) para evaluar un acto.",
+    status: 400,
+  },
+  fraudAssessmentNotFound: {
+    code: "fraud_assessment_not_found",
+    message: "La evaluación no existe en esta copropiedad.",
+    status: 404,
+  },
+  fraudHoldNotFound: {
+    code: "fraud_hold_not_found",
+    message: "La retención no existe en esta copropiedad.",
+    status: 404,
+  },
+  fraudHoldNotOpen: {
+    code: "fraud_hold_not_open",
+    message: "La retención ya fue liberada o rechazada. Una retención solo se decide una vez.",
+    status: 409,
+  },
+  dualApprovalRequired: {
+    code: "dual_approval_required",
+    message: "Quien propuso el acto no puede liberar su retención. Otra persona debe decidir.",
+    status: 409,
+  },
+  councilApprovalNotApproved: {
+    code: "council_approval_not_approved",
+    message: "La votación del consejo para esta retención no está aprobada o no corresponde a ella.",
+    status: 409,
+  },
+  councilApprovalMismatch: {
+    code: "council_approval_mismatch",
+    message: "La votación del consejo indicada no es la vinculada a esta retención.",
+    status: 409,
+  },
+  edgePairingInvalid: {
+    code: "edge_pairing_invalid",
+    message: "El código de vinculación no es válido, venció o ya fue usado.",
+    status: 404,
+  },
+  edgeDeviceNameTaken: {
+    code: "edge_device_name_taken",
+    message: "Ya existe un equipo de borde con ese nombre en esta copropiedad.",
+    status: 409,
+  },
+  edgeRateLimited: {
+    code: "edge_rate_limited",
+    message: "Demasiados intentos. Espera un momento antes de reintentar.",
+    status: 429,
+  },
 } as const;
 
 export function errorResponse(

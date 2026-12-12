@@ -1,20 +1,36 @@
-import { and, eq, gt, lt, max, notInArray, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, lt, lte, max, notInArray, sql } from "drizzle-orm";
 import { db } from "../../db/client.ts";
 import {
   commonArea,
+  coproperties,
+  eventStore,
   obligation,
   parcel,
   pqrs,
   reservation,
   sacTicket,
   securityIncident,
+  units,
   visitorLog,
   workTask,
 } from "../../db/schema.ts";
-import { DEV_COPROPERTY_A, DEV_COPROPERTY_B } from "../../tenant/dev-store.ts";
+import { isExclusionViolation } from "../../db/pg-errors.ts";
+import { appendEvents } from "../../events/event-store.ts";
+import { DEV_COPROPERTY_A, DEV_COPROPERTY_B, DEV_MANAGEMENT_COMPANY_ID } from "../../tenant/dev-store.ts";
+import { assertOwnerHelperAllowed, ownerInsertCoproperties, ownerInsertManagementCompanies } from "../../tenant/owner-write.ts";
 import { enterOwnerTenantScope, withTenantContext, type DbTx } from "../../tenant/rls.ts";
 import type { TenantContext } from "../../tenant/types.ts";
+import { unitIdsOfUserIn } from "../directorio/service.ts";
 import { canTransitionPqrs, type PqrsStatus } from "./pqrs-status.ts";
+import {
+  checkActiveLimit,
+  checkAnticipation,
+  checkDuration,
+  checkTransition,
+  initialStatus,
+  type ReservationActor,
+  type ReservationStatus,
+} from "./reservation-policy.ts";
 
 export type ObligationRecord = {
   id: string;
@@ -48,7 +64,8 @@ export type Reservation = {
   id: string;
   copropertyId: string;
   area_id: string;
-  unit_id: string;
+  /** Null only for legacy reservations whose unit reference was not a uuid (kept in legacy_unit_ref, migration 0065). */
+  unit_id: string | null;
   starts_at: string;
   ends_at: string;
   guest_count: number;
@@ -109,7 +126,30 @@ export type ReservationCreateInput = {
 
 export type ReservationCreateResult =
   | { ok: true; reservation: Reservation }
-  | { ok: false; code: "invalid_range" | "overlap" | "capacity" | "unknown_area" };
+  | {
+      ok: false;
+      code:
+        | "invalid_range"
+        | "too_long"
+        | "too_soon"
+        | "too_far"
+        | "overlap"
+        | "capacity"
+        | "active_limit"
+        | "unknown_area"
+        | "unknown_unit";
+    };
+
+export type ReservationTransitionResult =
+  | { ok: true; reservation: Reservation }
+  | { ok: false; code: "not_found" | "invalid_transition" | "forbidden" };
+
+export const RESERVATION_EVENT = {
+  confirmed: "reservation.booking.confirmed.v1",
+  cancelled: "reservation.booking.cancelled.v1",
+  rescheduled: "reservation.booking.rescheduled.v1",
+} as const;
+export type ReservationEventKind = keyof typeof RESERVATION_EVENT;
 
 const iso = (d: Date): string => d.toISOString();
 
@@ -214,9 +254,16 @@ function toParcel(row: typeof parcel.$inferSelect): ParcelPending {
   };
 }
 
-export function listObligations(ctx: TenantContext): Promise<ObligationRecord[]> {
+/** Lists the coproperty's obligations, optionally bounded by due date (inclusive, plain YYYY-MM-DD). */
+export function listObligations(
+  ctx: TenantContext,
+  range: { from: string | null; to: string | null } = { from: null, to: null },
+): Promise<ObligationRecord[]> {
+  const conditions = [eq(obligation.copropertyId, ctx.copropertyId)];
+  if (range.from !== null) conditions.push(gte(obligation.dueDate, range.from));
+  if (range.to !== null) conditions.push(lte(obligation.dueDate, range.to));
   return withTenantContext(ctx, async (tx) =>
-    (await tx.select().from(obligation).where(eq(obligation.copropertyId, ctx.copropertyId)).orderBy(obligation.id)).map(toObligation),
+    (await tx.select().from(obligation).where(and(...conditions)).orderBy(obligation.id)).map(toObligation),
   );
 }
 
@@ -308,6 +355,7 @@ export function listReservations(ctx: TenantContext): Promise<Reservation[]> {
 export function createReservation(
   ctx: TenantContext,
   input: ReservationCreateInput,
+  now: Date = new Date(),
 ): Promise<ReservationCreateResult> {
   const startsAt = new Date(input.starts_at);
   const endsAt = new Date(input.ends_at);
@@ -318,6 +366,14 @@ export function createReservation(
   ) {
     return Promise.resolve({ ok: false, code: "invalid_range" });
   }
+  // M7 rules that need no database: duration cap (D-4) and anticipation window (RN-9).
+  const window = { startsAt, endsAt };
+  const duration = checkDuration(window);
+  if (!duration.ok) return Promise.resolve({ ok: false, code: "too_long" });
+  const anticipation = checkAnticipation(window, now);
+  if (!anticipation.ok) {
+    return Promise.resolve({ ok: false, code: anticipation.code === "too_soon" ? "too_soon" : "too_far" });
+  }
 
   return withTenantContext(ctx, async (tx): Promise<ReservationCreateResult> => {
     const [area] = await tx
@@ -326,6 +382,11 @@ export function createReservation(
       .where(and(eq(commonArea.copropertyId, ctx.copropertyId), eq(commonArea.id, input.area_id)));
     if (!area) return { ok: false, code: "unknown_area" };
     if (input.guest_count > area.maxOccupancy) return { ok: false, code: "capacity" };
+    const [unit] = await tx
+      .select({ id: units.id })
+      .from(units)
+      .where(and(eq(units.copropertyId, ctx.copropertyId), eq(units.id, input.unit_id)));
+    if (!unit) return { ok: false, code: "unknown_unit" };
 
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`reservation:${ctx.copropertyId}:${input.area_id}`}, 0))`,
@@ -345,21 +406,150 @@ export function createReservation(
       .limit(1);
     if (conflict) return { ok: false, code: "overlap" };
 
+    // D-2: the unit lock serialises concurrent requests of one unit across areas, before the count.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`reservation-unit:${ctx.copropertyId}:${input.unit_id}`}, 0))`,
+    );
+    const [{ active = 0 } = {}] = await tx
+      .select({ active: sql<number>`count(*)::int` })
+      .from(reservation)
+      .where(
+        and(
+          eq(reservation.copropertyId, ctx.copropertyId),
+          eq(reservation.unitId, input.unit_id),
+          notInArray(reservation.status, ["cancelled", "rejected"]),
+          // Only reservations that have not ended count as active (D-2); past ones do not hold a slot.
+          gt(reservation.endsAt, now),
+        ),
+      );
+    const limit = checkActiveLimit(Number(active));
+    if (!limit.ok) return { ok: false, code: "active_limit" };
+
     const [row] = await tx
       .insert(reservation)
       .values({
         copropertyId: ctx.copropertyId,
         areaId: input.area_id,
         unitId: input.unit_id,
+        bookedByUserId: ctx.userId,
         startsAt,
         endsAt,
         guestCount: input.guest_count,
-        status: area.approvalMode === "auto" ? "confirmed" : "pending",
+        status: initialStatus(area.approvalMode === "auto" ? "auto" : "manual"),
       })
       .returning();
     if (!row) throw new Error("insert returned no row");
+    if (row.status === "confirmed") await appendReservationEvent(tx, ctx, row, "confirmed");
     return { ok: true, reservation: toReservation(row) };
+  }).catch((err: unknown): ReservationCreateResult => {
+    // Backstop for a writer that bypasses the advisory lock: reservation_no_overlap (migration 0055) rejects it.
+    if (isExclusionViolation(err)) return { ok: false, code: "overlap" };
+    throw err;
   });
+}
+
+/**
+ * Moves a reservation through checkTransition (RN-4b, RN-5). The update is guarded by the status that was read,
+ * so two admins cannot both confirm, or confirm and cancel, the same reservation.
+ */
+export function transitionReservation(
+  ctx: TenantContext,
+  id: string,
+  to: ReservationStatus,
+  actor: ReservationActor,
+): Promise<ReservationTransitionResult> {
+  return withTenantContext(ctx, async (tx): Promise<ReservationTransitionResult> => {
+    const [row] = await tx
+      .select()
+      .from(reservation)
+      .where(and(eq(reservation.copropertyId, ctx.copropertyId), eq(reservation.id, id)));
+    // A holder acts only on a reservation of a unit the user holds. Unknown ids and other units both answer forbidden,
+    // so a holder cannot tell which reservation ids exist in the coproperty.
+    if (actor === "holder") {
+      const mine = row?.unitId ? await unitIdsOfUserIn(tx, ctx.userId, ctx.copropertyId) : [];
+      if (!row?.unitId || !mine.includes(row.unitId)) return { ok: false, code: "forbidden" };
+    }
+    if (!row) return { ok: false, code: "not_found" };
+    const check = checkTransition(row.status as ReservationStatus, to, actor);
+    if (!check.ok) {
+      return { ok: false, code: check.code === "forbidden" ? "forbidden" : "invalid_transition" };
+    }
+    const [updated] = await tx
+      .update(reservation)
+      .set({ status: to })
+      .where(
+        and(
+          eq(reservation.copropertyId, ctx.copropertyId),
+          eq(reservation.id, id),
+          // Optimistic guard: the app role has no row lock (only UPDATE(status)), so a concurrent change
+          // that already moved the row makes this update touch nothing.
+          eq(reservation.status, row.status),
+        ),
+      )
+      .returning();
+    if (!updated) return { ok: false, code: "invalid_transition" };
+    if (to === "confirmed") await appendReservationEvent(tx, ctx, updated, "confirmed");
+    if (to === "cancelled") await appendReservationEvent(tx, ctx, updated, "cancelled");
+    return { ok: true, reservation: toReservation(updated) };
+  });
+}
+
+/** Appends a booking event to the reservation's stream, in the transaction of the change (ADR-024). */
+async function appendReservationEvent(
+  tx: DbTx,
+  ctx: TenantContext,
+  row: typeof reservation.$inferSelect,
+  kind: ReservationEventKind,
+): Promise<void> {
+  const [co] = await tx
+    .select({ countryCode: coproperties.countryCode })
+    .from(coproperties)
+    .where(eq(coproperties.id, ctx.copropertyId));
+  if (!co) throw new Error("coproperty not found for reservation event");
+  const [area] = await tx
+    .select({ maxOccupancy: commonArea.maxOccupancy })
+    .from(commonArea)
+    .where(and(eq(commonArea.copropertyId, ctx.copropertyId), eq(commonArea.id, row.areaId)));
+  const streamId = `reservation:${row.id}`;
+  const [v] = await tx
+    .select({ max: sql<number>`coalesce(max(${eventStore.streamVersion}), 0)` })
+    .from(eventStore)
+    .where(and(eq(eventStore.copropertyId, ctx.copropertyId), eq(eventStore.streamId, streamId)));
+  await appendEvents(tx, {
+    copropertyId: ctx.copropertyId,
+    countryCode: co.countryCode,
+    streamId,
+    expectedVersion: Number(v?.max ?? 0),
+    events: [
+      {
+        type: RESERVATION_EVENT[kind],
+        payload: {
+          reservationId: row.id,
+          commonAreaId: row.areaId,
+          unitId: row.unitId,
+          bookerUserId: row.bookedByUserId,
+          startsAt: row.startsAt.toISOString(),
+          endsAt: row.endsAt.toISOString(),
+          maxOccupancy: area?.maxOccupancy ?? null,
+        },
+        actorUserId: ctx.userId,
+      },
+    ],
+  });
+}
+
+/** Reservations of the given units only (resident list). An empty unit list answers an empty list. */
+export function listReservationsForUnits(ctx: TenantContext, unitIds: string[]): Promise<Reservation[]> {
+  if (unitIds.length === 0) return Promise.resolve([]);
+  return withTenantContext(ctx, async (tx) =>
+    (
+      await tx
+        .select()
+        .from(reservation)
+        .where(and(eq(reservation.copropertyId, ctx.copropertyId), inArray(reservation.unitId, unitIds)))
+        .orderBy(reservation.startsAt)
+    ).map(toReservation),
+  );
 }
 
 export function listWorkTasks(ctx: TenantContext): Promise<WorkTask[]> {
@@ -445,6 +635,24 @@ export function listParcels(ctx: TenantContext): Promise<ParcelPending[]> {
   );
 }
 
+/**
+ * The seeded slot of res-001: 7 days after load, 18:00 UTC, inside the RN-9 window, so the booking tests
+ * can overlap it without a calendar date.
+ */
+export const SEED_RESERVATION_START = (() => {
+  const d = new Date();
+  d.setUTCHours(18, 0, 0, 0);
+  return new Date(d.getTime() + 7 * 86_400_000);
+})();
+
+/** Fixed unit ids of the dev coproperty A (units table). Reservations and tests book these units. */
+export const SEED_UNITS = {
+  "1204": "c0000000-0000-4000-8000-000000001204",
+  "1501": "c0000000-0000-4000-8000-000000001501",
+  "2001": "c0000000-0000-4000-8000-000000002001",
+  "2002": "c0000000-0000-4000-8000-000000002002",
+} as const;
+
 /** Bogotá is UTC-5 with no DST, so a fixed offset gives its wall clock from an instant. */
 const BOGOTA_OFFSET_MS = 5 * 3_600_000;
 
@@ -503,6 +711,28 @@ const INCIDENT_FIXTURES = [
  */
 export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now = Date.now()): Promise<void> {
   await enterOwnerTenantScope(tx, copropertyId);
+  // Root rows (management company, coproperty) are written on the owner connection, one transaction per row (see owner-write.ts).
+  // The units below reference the coproperty (FK), so these run first.
+  await ownerInsertManagementCompanies({ id: DEV_MANAGEMENT_COMPANY_ID, legalName: "Administración de desarrollo" });
+  await ownerInsertCoproperties({
+    id: copropertyId,
+    managementCompanyId: DEV_MANAGEMENT_COMPANY_ID,
+    displayName: "Conjunto de desarrollo A",
+    countryCode: "CO",
+  });
+  await tx
+    .insert(units)
+    .values(
+      Object.entries(SEED_UNITS).map(([code, id]) => ({
+        id,
+        copropertyId,
+        countryCode: "CO",
+        unitCode: `OPS-${code}`,
+        unitType: "apartamento",
+        kindCode: "apartamento",
+      })),
+    )
+    .onConflictDoNothing();
   const obligations = [
     { id: "obl-001", copropertyId, title: "Renovación póliza todo riesgo", dueDate: "2026-01-15", area: "SEGURO", councilSignatureRequired: true },
     { id: "obl-002", copropertyId, title: "Informe exógena DIAN", dueDate: "2026-03-31", area: "DIAN", councilSignatureRequired: false },
@@ -531,14 +761,15 @@ export async function seedOperationsFixtures(tx: DbTx, copropertyId: string, now
   ];
   await tx.insert(commonArea).values(areas).onConflictDoNothing();
 
-  const reservationUnitCodes = ["1204", "902", "705", "1101", "1402", "803", "606", "1001"] as const;
-  const reservations = RESERVATION_FIXTURES.map((row, index) => ({
+  // res-001 is the unit 1204 booking; the other fixtures sit on 1501. 1204 keeps room for the booking-rule tests and
+  // 2001 and 2002 stay empty for them.
+  const reservations = RESERVATION_FIXTURES.map((row) => ({
     id: row.id,
     copropertyId,
     areaId: row.areaId,
-    unitId: reservationUnitCodes[index] ?? reservationUnitCodes[0],
-    startsAt: fixtureSlot(row.offsetDays, 18, now),
-    endsAt: fixtureSlot(row.offsetDays, 22, now),
+    unitId: row.id === "res-001" ? SEED_UNITS["1204"] : SEED_UNITS["1501"],
+    startsAt: row.id === "res-001" ? SEED_RESERVATION_START : fixtureSlot(row.offsetDays, 18, now),
+    endsAt: row.id === "res-001" ? new Date(SEED_RESERVATION_START.getTime() + 4 * 3_600_000) : fixtureSlot(row.offsetDays, 22, now),
     guestCount: row.guestCount,
     status: row.status,
   }));
@@ -621,6 +852,7 @@ export function fixtureSequenceCounts(): Record<"pqrs_id_seq" | "reservation_id_
  * overlap conflict without hard-coding a date the fixtures no longer use.
  */
 export function reservationFixtureSlot(id: string, now = Date.now()): { startsAt: Date; endsAt: Date } {
+  if (id === "res-001") return { startsAt: SEED_RESERVATION_START, endsAt: new Date(SEED_RESERVATION_START.getTime() + 4 * 3_600_000) };
   const row = RESERVATION_FIXTURES.find((fixture) => fixture.id === id);
   if (!row) throw new Error(`unknown reservation fixture: ${id}`);
   return { startsAt: fixtureSlot(row.offsetDays, 18, now), endsAt: fixtureSlot(row.offsetDays, 22, now) };
@@ -631,6 +863,7 @@ export function reservationFixtureSlot(id: string, now = Date.now()): { startsAt
  * sequences past the seeded fixtures, and seeds the fixture rows again.
  */
 export async function resetOperationsFixtures(): Promise<void> {
+  assertOwnerHelperAllowed();
   const counts = fixtureSequenceCounts();
   await db.transaction(async (tx) => {
     await enterOwnerTenantScope(tx, DEV_COPROPERTY_A);

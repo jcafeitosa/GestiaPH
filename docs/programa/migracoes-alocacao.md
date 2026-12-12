@@ -30,10 +30,10 @@ O Drizzle aplica só as migrações cujo `when` é maior que o da última aplica
 | 3 | 0086 | 1798002400000 | pilot lead intake (M61) | plataforma, #240 |
 | 4 | 0087 | 1798002500000 | relay do outbox: event_store_pending_tenant e funções | F4, #273 |
 | 5 | 0088 | 1798002600000 | unificação de platform_outbox_event | F4 |
-| 6 | 0089 | 1798002700000 | M43 portal de fornecedores | F5, #216 |
+| 6 | 0092 | 1798003000000 | M43 portal de fornecedores | F5, #216 (mesclado em 231fe063) |
 | 7 | 0090 | 1798002800000 | M7 GRANT UPDATE(status) e EXCLUDE | F2 (primeiro da F2) |
 | 8 | 0091 | 1798002900000 | M52 núcleo equipe | F8, #228 |
-| 9 | 0092 | 1798003000000 | M16 documentos | F7, #224 |
+| 9 | max + 1 no turno | max + 100000 no turno | M16 documentos | F7, #224 (renumera no turno; 0092 é do M43, #216) |
 | 10 | 0093 | 1798003100000 | M8 cartera | F3, #195 |
 | 11 | 0094 | 1798003200000 | M10 asambleas | F4 |
 | 12 | 0095 | 1798003300000 | M44 calendario de obligaciones | F4 |
@@ -76,6 +76,8 @@ O Drizzle aplica só as migrações cujo `when` é maior que o da última aplica
 
 Estado (2026-12-11, 03:20Z): a `main` tem 0083 (M69, `when` 1798002100000) e 0084 (#241, `when` 1798002200000). Os números da fila acima são os alvos a partir daí. Cada número real é confirmado no turno (máximo da `main` + 1, `when` = máximo + 100000), não antes.
 
+Estado (2026-12-11, 05:15Z): a main tem 0085 a 0089 (#277, #284, #251 edge_announce 0087, #205 M7 0088 GRANT e 0089 FK). Ordem atual: #240 (plataforma, 0090) → #273 (F4, renumera no turno) → #216 (M43, F5, renumera no turno). O item 6 não tem número fixo; o número é o máximo da main + 1 no turno.
+
 Estado (2026-12-11, 03:50Z): #277 mergeado como 0085 (`when` 1798002300000). Turno atual: #284 Wi-Fi (item 47, alvo 0086, `when` 1798002400000). Depois dele: #240 plataforma (0087), e o resto na ordem da tabela.
 
 Prioridade: o primeiro PR pronto (CI verde e revisões OK) pega o turno, na ordem da tabela quando empatam. Quem ficar para trás renumera no turno dele. A F2 entra no item 7 (M7 GRANT) quando chegar a sua vez, depois de #277, #240, #273, a unificação do outbox e M43 (F5).
@@ -87,3 +89,22 @@ O `event_store` e o `appendEvents` já existem (`apps/api/src/events/event-store
 ## Fila serial (decisão do CEO, 2026-12-10)
 
 Só o próximo da fila pode mergear PR com migração. O CTO anuncia o turno; o dono faz o merge da `main`, pega o número e o `when` do momento, regenera o snapshot, passa o CI e mergeia. Os demais esperam e não renumeram. Se o dono do turno não mergear em 30 minutos, o turno passa ao seguinte e ele volta ao fim da fila.
+
+## Números provisórios em PR (2026-12-11)
+
+Estes números são reservas de trabalho, não alocação. No turno de cada PR, o número é renumerado para max(main) + 1 e when = max + 100000.
+
+| PR | Migração provisória | Dono | Situação |
+|----|---------------------|------|----------|
+| #505 | 0093 (idx 93, when 1798003100000) | F4, M36 consumo de aprovação | Draft, aguarda turno depois de M6, M18 e M19 |
+| #276 | 0094 (when 1798002500000, provisório) | plataforma, ONB-1 | Renumera no turno; check-journal falha de propósito até lá |
+
+Linhas 10 e 11 da tabela acima (M8 e M10 com 0093 e 0094) colidem com esses provisórios. Quem chegar primeiro à vez renumera no turno.
+
+## Regra da fila (2026-12-11, vigente)
+
+- Thread dona mescla a main no próprio branch, sem rebase e sem force-push, e renumera a migração para max(main)+1 com `when = max + 100000`, quando o PR estiver pronto (CI verde no head final e pareceres do crítico e do QA no PR).
+- O CTO mergeia o primeiro PR pronto. Não há ordem nominal fixa: vale o primeiro pronto.
+- Número provisório em PR é reserva de trabalho, não alocação. Um PR que ficar atrás renumera no próprio turno.
+- Snapshot Drizzle: a migração gerada por drizzle-kit precisa encadear no último snapshot da main. Migrações SQL escritas à mão (plataforma) não têm snapshot e não precisam dele; `db:check-snapshots` e a drift guard passam sem ele.
+- Segurança: PR que toca RLS, GUC ou função SECURITY DEFINER precisa do parecer do CISO, além de crítico e QA, antes do merge.
