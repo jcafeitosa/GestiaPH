@@ -13,6 +13,7 @@ import { seedAttendance } from "./modules/attendance.ts";
 import { seedIntranet } from "./modules/intranet.ts";
 import { seedMemberships } from "./modules/memberships.ts";
 import { seedPolls } from "./modules/polls.ts";
+import { seedProveedores } from "./modules/proveedores.ts";
 import { seedResidents } from "./modules/residents.ts";
 import { seedSpatial } from "./modules/spatial.ts";
 import { seedTenants } from "./modules/tenants.ts";
@@ -36,6 +37,7 @@ const SEED_STEPS: SeedStep[] = [
 	{ name: "intranet", run: () => seedIntranet(users) },
 	{ name: "workforce", run: () => seedWorkforce() },
 	{ name: "attendance", run: () => seedAttendance() },
+	{ name: "proveedores", run: ({ users }) => seedProveedores(users) },
 	{ name: "spatial", run: () => seedSpatial() },
 	{ name: "polls", run: () => seedPolls() },
 	// Module fixtures already on main; they keep their own coproperty and are not moved here.
