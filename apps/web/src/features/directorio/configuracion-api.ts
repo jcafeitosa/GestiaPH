@@ -26,6 +26,20 @@ export type TemplateInput = {
 
 export const spaceNodesQueryKey = (copropertyId: string) => ["space-nodes", copropertyId] as const;
 
+/** Server-computed checks of the directorio configuration. sectorRepresentatives waits for its migration (CTO queue). */
+export type ConfigurationValidation = {
+  unitNodes: { status: "ok" | "fail"; total: number; withoutNode: number };
+  sectorRepresentatives: { status: "pending_migration" };
+};
+
+export const configurationValidationQueryKey = (copropertyId: string) =>
+  ["space-nodes-validation", copropertyId] as const;
+
+export async function fetchConfigurationValidation(): Promise<ConfigurationValidation> {
+  const body = await apiGet<{ validation: ConfigurationValidation }>("/v1/space-nodes/validation");
+  return body.validation;
+}
+
 export async function fetchSpaceNodes(): Promise<SpaceNode[]> {
   const body = await apiGet<{ nodes: SpaceNode[] }>("/v1/space-nodes");
   return body.nodes;
