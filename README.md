@@ -77,7 +77,7 @@ SEED_DEV_PASSWORD='<senha com ≥12 caracteres>' bun run --cwd apps/api seed
 A senha do seed é a senha de todos os usuários demo. Logins por persona e
 o que cada um vê: [docs/demo/seed-y-usuarios.md](docs/demo/seed-y-usuarios.md);
 roteiro de demonstração: [docs/demo/guion-demo.md](docs/demo/guion-demo.md).
-Implantação em cliente: `docs/implantacion/README.md`.
+Implantação em cliente: [docs/implantacion/README.md](docs/implantacion/README.md).
 
 ### O que é essencial × opcional
 
