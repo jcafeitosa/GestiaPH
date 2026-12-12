@@ -4,13 +4,15 @@ import { authMacro } from "./auth/session.ts";
 import { DEV_NODE_ENVS, env } from "./env.ts";
 import { openapi } from "@elysiajs/openapi";
 import { createReadinessBody } from "./health.ts";
-import { redactForLog } from "./observability/redact.ts";
+import { logError } from "./observability/logger.ts";
 import {
   httpRed,
   markRequestStart,
   metricsAuthorized,
   recordRequest,
-  requestIdFrom,
+  assignRequestId,
+  requestIdOf,
+  routeLabel,
   toPrometheusText,
 } from "./observability/http.ts";
 import { db } from "./db/client.ts";
@@ -33,6 +35,7 @@ import { handleMintCallToken } from "./livekit/handlers.ts";
 import { handleRecordingConsent, handleRecordingStart } from "./livekit/recording-handlers.ts";
 import { handleSubscribePush, handleUnsubscribePush, handleVapidPublicKey } from "./push/handlers.ts";
 import { handleCreateWalkieChannel, handleListWalkieChannels } from "./livekit/walkie-channels.ts";
+import { handleAddWalkieMember, handleRemoveWalkieMember } from "./livekit/walkie-members.ts";
 import { handleLiveKitWebhook } from "./livekit/webhooks.ts";
 import { loadLiveKitConfig } from "./livekit/config.ts";
 import { handleRaiseSecurityAlert } from "./security/alert-handlers.ts";
@@ -88,7 +91,6 @@ import {
   handlePublishPoll,
   handleVote,
 } from "./modules/polls/handlers.ts";
-import { redactText } from "./observability/redact.ts";
 import {
   handleAgentCard,
   handleAuthorizationServerMetadata,
@@ -159,6 +161,7 @@ import { handleListEventCredentials, handleRegenerateEventPassword } from "./mod
 import {
   handleApplySpaceTemplate,
   handleCreateSpaceNode,
+  handleGetConfigurationValidation,
   handleListSpaceNodes,
 } from "./modules/spatial/handlers.ts";
 import {
@@ -173,6 +176,14 @@ import {
   handleListOncallContacts,
   handleUpdateOncallContact,
 } from "./modules/oncall/handlers.ts";
+import {
+  handleCreateStaffAssignment,
+  handleCreateStaffMember,
+  handleGetOwnStaff,
+  handleListStaffMembers,
+  handleListStaffTeams,
+  handleUpdateStaffAssignment,
+} from "./modules/workforce/handlers.ts";
 import {
   handleChangeWifiPassword,
   handleCreateWifiCredential,
@@ -301,7 +312,7 @@ export function createApp() {
         return pilotLeadPreflight(request);
       }
     })
-    .use(cors({ origin: env.WEB_ORIGIN, credentials: true }))
+    .use(cors({ origin: env.WEB_ORIGIN, credentials: true, exposeHeaders: ["x-request-id"] }))
     // The global CORS adds Allow-Credentials to every response. The pilot-lead route never takes credentials.
     .mapResponse({ as: "global" }, ({ request, response, set }) => {
       if (new URL(request.url).pathname !== PILOT_LEAD_PATH) return;
@@ -313,33 +324,58 @@ export function createApp() {
     })
     .use(openapi({ enabled: ROUTE_LIST_VISIBLE }))
     .use(authMacro)
-    .onRequest(({ request }) => {
+    .onRequest(({ request, set }) => {
       markRequestStart(request);
+      // One id per request: echoed to the client, written to the access log and to the error log.
+      set.headers["x-request-id"] = assignRequestId(request);
     })
     .onAfterResponse({ as: "global" }, ({ request, route, response, set }) => {
       // Telemetry must never fail the request it describes.
       try {
         const raw = response instanceof Response ? response.status : Number(set.status ?? 200);
         const status = Number.isInteger(raw) && raw >= 100 && raw <= 599 ? raw : 500;
-        const requestId = requestIdFrom(request.headers.get("x-request-id"));
+        const requestId = requestIdOf(request);
         const line = recordRequest(request, route, status, requestId);
         // Access lines go to stderr so stdout stays clean for callers that parse child-process output as JSON.
         // Silent under bun test. RED is still recorded.
         if (env.NODE_ENV !== "test") process.stderr.write(`${line}\n`);
       } catch (error) {
-        console.error("[api] access log failed:", redactForLog(error));
+        logError("access_log_failed", {}, error);
       }
     })
-    .onError({ as: "global" }, ({ code, error, request }) => {
+    .onError({ as: "global" }, (ctx) => {
+      const { code, error, request, set } = ctx;
+      const requestId = requestIdOf(request);
+      if (code === "NOT_FOUND") {
+        // The access log and RED read the status from `set`, not from a Response returned here.
+        set.status = 404;
+        // Unknown route: same JSON contract as every other API error, not Elysia's bare text.
+        return Response.json(
+          { error: "not_found", message: "Recurso no encontrado." },
+          { status: 404, headers: { "x-request-id": requestId } },
+        );
+      }
       if (CLIENT_ERROR_CODES[code] === true) return;
-      // The pathname can carry a public vendor-portal token, so it goes through the redactor too.
-      console.error(
-        `[api] ${request.method} ${redactText(new URL(request.url).pathname)} failed:`,
-        redactForLog(error),
+      // Route template only: the raw pathname can carry a public vendor-portal token.
+      const route = (ctx as { route?: string }).route;
+      logError(
+        "unhandled_error",
+        {
+          request_id: requestId,
+          method: request.method,
+          route: routeLabel(route, 500),
+          code: String(code),
+        },
+        error,
       );
+      set.status = 500;
       return Response.json(
-        { error: "internal", message: "Ocurrió un error interno. Intenta de nuevo más tarde." },
-        { status: 500 },
+        {
+          error: "internal",
+          message: "Ocurrió un error interno. Intenta de nuevo más tarde.",
+          request_id: requestId,
+        },
+        { status: 500, headers: { "x-request-id": requestId } },
       );
     })
     .get("/metrics", ({ request, set }) => {
@@ -402,6 +438,12 @@ export function createApp() {
     .post("/v1/calls/token", async ({ request }) => runInRequestTx(() => handleMintCallToken(request)))
     .get("/v1/calls/walkie/channels", async ({ request }) => runInRequestTx(() => handleListWalkieChannels(request)))
     .post("/v1/calls/walkie/channels", async ({ request }) => runInRequestTx(() => handleCreateWalkieChannel(request)))
+    .post("/v1/calls/walkie/channels/:id/members", async ({ request, params }) =>
+      runInRequestTx(() => handleAddWalkieMember(request, params.id)),
+    )
+    .delete("/v1/calls/walkie/channels/:id/members/:userId", async ({ request, params }) =>
+      runInRequestTx(() => handleRemoveWalkieMember(request, params.id, params.userId)),
+    )
     .post("/v1/calls/recording/consent", async ({ request }) => runInRequestTx(() => handleRecordingConsent(request)))
     .post("/v1/calls/recording/start", async ({ request }) => runInRequestTx(() => handleRecordingStart(request)))
     .post("/v1/security/alerts", async ({ request }) => runInRequestTx(() => handleRaiseSecurityAlert(request)))
@@ -417,6 +459,7 @@ export function createApp() {
     .get("/v1/communications/announcements", async ({ request }) => runInRequestTx(() => handleListAnnouncements(request)))
     .post("/v1/communications/announcements", async ({ request }) => runInRequestTx(() => handleCreateAnnouncement(request)))
     .get("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleListSpaceNodes(request)))
+    .get("/v1/space-nodes/validation", async ({ request }) => runInRequestTx(() => handleGetConfigurationValidation(request)))
     .post("/v1/space-nodes", async ({ request }) => runInRequestTx(() => handleCreateSpaceNode(request)))
     .post("/v1/space-nodes/template", async ({ request }) => runInRequestTx(() => handleApplySpaceTemplate(request)))
     .get("/v1/polls", async ({ request }) => runInRequestTx(() => handleListPolls(request)))
@@ -502,15 +545,13 @@ export function createApp() {
       runInRequestTx(() => handleRadiusAuthorize(request, params.coproperty_id)),
     )
     // M53 anti-fraude core (docs/specs/modulos/M53-anti-fraude.md §6): evaluate an act before it takes effect, and decide holds.
-    .post("/v1/fraud/assessments", async ({ request }) => runInRequestTx(() => handleEvaluateAct(request)))
-    .get("/v1/fraud/holds", async ({ request }) => runInRequestTx(() => handleListHolds(request)))
-    .get("/v1/fraud/holds/:id", async ({ request, params }) => runInRequestTx(() => handleGetHold(request, params.id)))
-    .post("/v1/fraud/holds/:id/release", async ({ request, params }) =>
-      runInRequestTx(() => handleReleaseHold(request, params.id)),
-    )
-    .post("/v1/fraud/holds/:id/reject", async ({ request, params }) =>
-      runInRequestTx(() => handleRejectHold(request, params.id)),
-    )
+    // No request-wide transaction here: the handlers check the role first (no database for a denied call), and every
+    // data access in modules/fraud/service.ts opens its own tenant transaction through withTenantContext.
+    .post("/v1/fraud/assessments", async ({ request }) => handleEvaluateAct(request))
+    .get("/v1/fraud/holds", async ({ request }) => handleListHolds(request))
+    .get("/v1/fraud/holds/:id", async ({ request, params }) => handleGetHold(request, params.id))
+    .post("/v1/fraud/holds/:id/release", async ({ request, params }) => handleReleaseHold(request, params.id))
+    .post("/v1/fraud/holds/:id/reject", async ({ request, params }) => handleRejectHold(request, params.id))
     // Edge appliance pairing (ADR-031, M71 P2): announce and status are public by design, claim needs a tenant role.
     .post("/v1/edge/announce", async ({ request }) => runInRequestTx(() => handleEdgeAnnounce(request)))
     .get("/v1/edge/announce/status", async ({ request }) => runInRequestTx(() => handleEdgeAnnounceStatus(request)))
@@ -557,6 +598,16 @@ export function createApp() {
     )
     .delete("/v1/oncall-contacts/:id", async ({ request, params }) =>
       runInRequestTx(() => handleDeleteOncallContact(request, params.id)),
+    )
+    .get("/v1/workforce/teams", async ({ request }) => runInRequestTx(() => handleListStaffTeams(request)))
+    .post("/v1/workforce/staff", async ({ request }) => runInRequestTx(() => handleCreateStaffMember(request)))
+    .get("/v1/workforce/staff", async ({ request }) => runInRequestTx(() => handleListStaffMembers(request)))
+    .get("/v1/workforce/staff/me", async ({ request }) => runInRequestTx(() => handleGetOwnStaff(request)))
+    .post("/v1/workforce/staff/:id/assignments", async ({ request, params }) =>
+      runInRequestTx(() => handleCreateStaffAssignment(request, params.id)),
+    )
+    .patch("/v1/workforce/staff/:id/assignments/:aid", async ({ request, params }) =>
+      runInRequestTx(() => handleUpdateStaffAssignment(request, params.id, params.aid)),
     )
     .get("/v1/intranet/posts", async ({ request }) => runInRequestTx(() => handleListPosts(request)))
     .get("/v1/intranet/posts/manage", async ({ request }) => runInRequestTx(() => handleManagePosts(request)))
@@ -621,8 +672,7 @@ export function createApp() {
       handleWompiMerchantConfig(wompiConfig),
     )
     .post("/v1/payments/wompi/checkout-signature", async ({ request }) =>
-      handleWompiCheckoutSignature(request, wompiConfig),
-    )
+      runInRequestTx(() => handleWompiCheckoutSignature(request, wompiConfig)))
     .get("/v1/push/vapid-public-key", async ({ request }) => runInRequestTx(() => handleVapidPublicKey(request)))
     .post("/v1/push/subscriptions", async ({ request }) => runInRequestTx(() => handleSubscribePush(request)))
     .delete("/v1/push/subscriptions", async ({ request }) => runInRequestTx(() => handleUnsubscribePush(request)))

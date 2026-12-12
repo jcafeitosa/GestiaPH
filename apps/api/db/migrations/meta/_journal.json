@@ -463,6 +463,27 @@
       "when": 1798003600000,
       "tag": "0098_m16_m53",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1798003700000,
+      "tag": "0099_walkie_channel_member",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1798003800000,
+      "tag": "0100_payment_intents",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1798003900000,
+      "tag": "0101_m52_staff_core",
+      "breakpoints": true
     }
   ]
 }

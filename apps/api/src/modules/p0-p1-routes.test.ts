@@ -26,7 +26,7 @@ const headers = (userId: string) => ({
 });
 
 describe.skipIf(!DB_TESTS)("P0/P1 domain routes (dev fixtures)", () => {
-  test("council summary reflects pending approvals", async () => {
+  test("council summary keeps the real M36 count and marks M32 widgets pending (null, no fixtures)", async () => {
     const app = createApp();
     const res = await app.handle(
       new Request("http://localhost/v1/council/dashboard-summary", {
@@ -35,7 +35,8 @@ describe.skipIf(!DB_TESTS)("P0/P1 domain routes (dev fixtures)", () => {
     );
     const body = (await res.json()) as any;
     expect(body.widgets.pending_approvals_m36).toBe(2);
-    expect(body.widgets.rendicion_period_open_m32).toBe("2025-Q3");
+    expect(body.widgets.rendicion_period_open_m32).toBeNull();
+    expect(body.widgets.portal_transparencia_nivel).toBeNull();
   });
 
   test("consejo can vote approval", async () => {
@@ -83,7 +84,10 @@ describe.skipIf(!DB_TESTS)("P0/P1 domain routes (dev fixtures)", () => {
     const app = createApp();
     const res = await app.handle(
       new Request("http://localhost/v1/public/vendor-bids/lookup", {
-        headers: { "x-vendor-token": "demo-vendor-bid-token-a", "x-real-ip": "198.51.100.9" },
+        headers: {
+          "x-vendor-token": "demo-vendor-bid-token-a",
+          "x-real-ip": "198.51.100.9",
+        },
       }),
     );
     expect(res.status).toBe(404);

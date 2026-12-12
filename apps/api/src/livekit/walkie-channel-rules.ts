@@ -24,3 +24,18 @@ export function validateChannelInput(body: unknown): ChannelValidation {
   }
   return { ok: true, value: { slug: raw.slug, displayName } };
 }
+
+/**
+ * Walkie token admission (M65 slice 10). The channel must exist in the caller's coproperty (RLS hides the others, so a
+ * foreign channel reads as missing). A channel manager (admin_ph) joins any channel; anyone else needs a membership row.
+ */
+export function decideWalkieAdmission(input: {
+  channelExists: boolean;
+  roles: readonly string[];
+  isMember: boolean;
+}): { ok: true } | { ok: false; status: 404 | 403; error: "channel_not_found" | "not_channel_member" } {
+  if (!input.channelExists) return { ok: false, status: 404, error: "channel_not_found" };
+  if (canManageChannels(input.roles)) return { ok: true };
+  if (!input.isMember) return { ok: false, status: 403, error: "not_channel_member" };
+  return { ok: true };
+}

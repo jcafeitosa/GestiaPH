@@ -93,6 +93,8 @@ Decisão: [ADR-009](../architecture/adr/ADR-009-astro-public-saas-spa.md) · Deb
 | **class-variance-authority** | Variantes de componentes (`cva`). Versão **0.7.1**, verificada 2026-12-10 | https://cva.style/docs | `apps/web`, `apps/marketing` |
 | **clsx** e **tailwind-merge** | Composição de classes via `cn()` em `src/lib/utils.ts` de cada app (função local, não o pacote npm `cn`). Versões **clsx 2.1.1** e **tailwind-merge 3.7.3**, verificadas 2026-12-10 | https://github.com/lukeed/clsx · https://github.com/dcastil/tailwind-merge | `apps/web`, `apps/marketing` |
 | **Apache ECharts** (`echarts`, tree-shaken por `echarts/core`) | Gráficos del dashboard SaaS. Versión **6.1.0** (`npm view echarts version`), verificada 2026-12-10. Sin wrappers de terceros (`echarts-for-react` no adoptado). Carga diferida en chunk propio | https://echarts.apache.org/en/index.html · https://echarts.apache.org/handbook/en/basics/import | `apps/web` |
+| **Playwright Test** | E2E do site público e do SaaS | https://playwright.dev/docs/ci · https://playwright.dev/docs/test-webserver | `@playwright/test` **1.66.0** (latest estável, verificada em 2026-12-11 via `npm view`) |
+| **axe-core Playwright** | Verificações automatizadas WCAG nos testes E2E | https://playwright.dev/docs/accessibility-testing · https://github.com/dequelabs/axe-core-npm/tree/develop/packages/playwright | `@axe-core/playwright` **4.14.1** (latest estável, verificada em 2026-12-11 via `npm view`) |
 
 ## Integrações externas (Colombia — doc oficial antes de código)
 
@@ -159,7 +161,9 @@ ADR-033 está provisório. Nenhuma linha abaixo cria recurso em nuvem: são ferr
 | **Kubernetes (`kubectl`)** | Aplicar manifiestos no clúster local e, depois, no gestionado (I1). `kubectl` v1.37.4, verificado 2026-12-10 em `dl.k8s.io/release/stable.txt`; checksum SHA-256 conferido | https://kubernetes.io/docs/ · https://kubernetes.io/docs/reference/kubectl/ | `scripts/staging-local/`, `infra/deploy/` |
 | **Kustomize** | Overlays de `infra/deploy/`. Usado via `kubectl kustomize` / `kubectl apply -k`, que embute Kustomize v5.8.1 no `kubectl` v1.37.4. Versão CLI standalone não fijada | https://kubectl.docs.kubernetes.io/references/kustomize/ · https://kustomize.io/ | `infra/deploy/` |
 | **Argo CD** | GitOps: sincroniza `infra/deploy/` e hook PreSync de migração. v3.5.6, verificado 2026-12-10 (release estable en GitHub). Instalación aún no hecha (I1) | https://argo-cd.readthedocs.io/ | `infra/deploy/argocd/` |
-| **OpenTofu** | IaC esqueleto sin providers. v1.13.2, verificado 2026-12-10 (release estable en GitHub); `tofu validate` sin backend pasa | https://opentofu.org/docs/ | `infra/tofu/` |
+| **OpenTofu** | IaC modelado para DigitalOcean (provisorio), validado sin aplicar. v1.13.2, verificado 2026-12-10 (release estable en GitHub); `tofu validate` sin backend pasa | https://opentofu.org/docs/ | `infra/tofu/` |
+| **Provider DigitalOcean** (`digitalocean/digitalocean`) | Provider principal de nube (DOKS, Managed PostgreSQL, VPC). 2.111.0, última estable en el registro de OpenTofu, verificado 2026-12-11 | https://registry.terraform.io/providers/digitalocean/digitalocean/latest/docs | `infra/tofu/` |
+| **Provider Cloudflare** (`cloudflare/cloudflare`) | Borde, DNS y túnel. 5.30.0, última estable en el registro de OpenTofu, verificado 2026-12-11 | https://developers.cloudflare.com/terraform/ | `infra/tofu/modules/dns` |
 | **PostgreSQL (staging local)** | Imagen del StatefulSet local `db`. `postgres:19` con digest verificado 2026-12-10 (`sha256:4ea94de5…cc00e`, Docker Hub, mismo tag que `compose.yaml`) | https://www.postgresql.org/docs/current/ | `infra/deploy/overlays/local-staging/db.yaml` |
 | **External Secrets Operator** | Previsto para I1 (ADR-033 §4). No instalado ni fijado en I0: versión no verificada en esta sesión | https://external-secrets.io/ | — |
 

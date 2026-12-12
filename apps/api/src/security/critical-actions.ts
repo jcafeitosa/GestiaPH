@@ -249,6 +249,34 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 	},
 	{
 		method: "POST",
+		path: "/v1/calls/walkie/channels/:id/members",
+		module: "M65",
+		action: "call.walkie.member.add",
+		classification: "critical",
+		risk: "medium",
+		signals: ["room_access_grant"],
+		holdRecommended: false,
+		holdMode: "conditional",
+		humanOnly: false,
+		reason:
+			"Grants a staff user the right to mint tokens for a walkie channel; an access grant, recorded by the admin who adds the member.",
+	},
+	{
+		method: "DELETE",
+		path: "/v1/calls/walkie/channels/:id/members/:userId",
+		module: "M65",
+		action: "call.walkie.member.remove",
+		classification: "critical",
+		risk: "medium",
+		signals: ["room_access_grant"],
+		holdRecommended: false,
+		holdMode: "conditional",
+		humanOnly: false,
+		reason:
+			"Revokes a staff user's right to mint tokens for a walkie channel; an access change, recorded by the admin who removes the member.",
+	},
+	{
+		method: "POST",
 		path: "/v1/coefficients/versions",
 		module: "M1",
 		action: "coefficient.version.create",
@@ -670,12 +698,12 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 		action: "payment.checkout.sign",
 		classification: "critical",
 		risk: "high",
-		signals: ["amount_from_client", "amount_outlier", "payment_initiation"],
+		signals: ["amount_outlier", "payment_initiation"],
 		holdRecommended: false,
 		holdMode: "conditional",
 		humanOnly: false,
 		reason:
-			"Signs a checkout for an amount taken from the request body (amountInCents), which starts a payment at the PSP; the amount and the payer are what M53 checks.",
+			"Signs a checkout for a stored payment intent (amount and currency from the intent, never the body), which starts a payment at the PSP; the amount and the payer are what M53 checks.",
 	},
 	{
 		method: "POST",
@@ -1414,6 +1442,48 @@ export const CRITICAL_ACTIONS: readonly CriticalAction[] = [
 		humanOnly: false,
 		reason:
 			"Updates a task's status or assignment; admin and director assign, staff update their own tasks; no money, access or data effect.",
+	},
+	{
+		method: "POST",
+		path: "/v1/workforce/staff",
+		module: "M52",
+		action: "workforce.staff.create",
+		classification: "critical",
+		risk: "high",
+		signals: ["controlled_record_access", "privilege_change"],
+		holdRecommended: false,
+		holdMode: "conditional",
+		humanOnly: true,
+		reason:
+			"Creates a staff record with personal data (name and encrypted document) that later gates access and time records.",
+	},
+	{
+		method: "POST",
+		path: "/v1/workforce/staff/:id/assignments",
+		module: "M52",
+		action: "workforce.staff.assignment.create",
+		classification: "critical",
+		risk: "high",
+		signals: ["privilege_change", "controlled_record_access"],
+		holdRecommended: false,
+		holdMode: "conditional",
+		humanOnly: true,
+		reason:
+			"Assigns a team and role to a staff member, which changes what that person can see and do in the coproperty.",
+	},
+	{
+		method: "PATCH",
+		path: "/v1/workforce/staff/:id/assignments/:aid",
+		module: "M52",
+		action: "workforce.staff.assignment.update",
+		classification: "critical",
+		risk: "high",
+		signals: ["privilege_change", "controlled_record_access"],
+		holdRecommended: false,
+		holdMode: "conditional",
+		humanOnly: true,
+		reason:
+			"Changes or ends an existing team or role assignment, which changes what the staff member can see and do.",
 	},
 ];
 
