@@ -120,7 +120,7 @@ services:
       # Identity-document encryption keys (base64, 32 bytes, distinct). The API refuses to boot in production without them.
       PORTERIA_DOC_MASTER_KEY: ${PORTERIA_DOC_MASTER_KEY:-}
       WORKER_DOC_MASTER_KEY: ${WORKER_DOC_MASTER_KEY:-}
-      # M34-1 audit chain. The key stays outside the database (gestion-de-secretos.md). Empty = chain not initialised. The API does not read this key on main yet; the boot refusal of an empty key lands with M34-1 (PR #597).
+      # M34-1 audit chain. The key stays outside the database (gestion-de-secretos.md). The API does not read this key on main yet. With M34-1 (PR #597), a missing key blocks boot only when AUDIT_CHECKPOINT_URL is set.
       AUDIT_CHAIN_HMAC_KEY: ${AUDIT_CHAIN_HMAC_KEY:-}
       # Checkpoint scheduler: off unless AUDIT_CHECKPOINT_URL is set. Interval in minutes. The WORM destination is not chosen yet.
       AUDIT_CHECKPOINT_URL: ${AUDIT_CHECKPOINT_URL:-}
