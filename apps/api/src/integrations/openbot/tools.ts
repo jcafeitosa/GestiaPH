@@ -13,6 +13,13 @@ function isPortalModule(value: unknown): value is (typeof PORTAL_MODULES)[number
   return typeof value === "string" && (PORTAL_MODULES as readonly string[]).includes(value);
 }
 
+/** Rutas web reales por módulo. `cartera` aún no tiene ruta, por eso no figura aquí. */
+const PORTAL_PATHS: Record<Exclude<(typeof PORTAL_MODULES)[number], "cartera">, string> = {
+  pqrs: "/admin",
+  dashboard: "/",
+  settings: "/cuenta/seguridad",
+};
+
 export async function invokeOpenBotTool(
   toolId: string,
   body: unknown,
@@ -59,10 +66,17 @@ export async function invokeOpenBotTool(
           message: "Módulo del portal inválido.",
         };
       }
+      if (mod === "cartera") {
+        return {
+          ok: false,
+          error: "not_implemented",
+          message: "Cartera aún no está disponible en GestiaPH.",
+        };
+      }
       return {
         ok: true,
         data: {
-          url: `${env.PUBLIC_APP_URL}/${mod}`,
+          url: `${env.PUBLIC_APP_URL}${PORTAL_PATHS[mod]}`,
           module: mod,
         },
       };

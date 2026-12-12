@@ -24,11 +24,36 @@ describe("gestiaph_open_portal_pin", () => {
     });
   });
 
-  test("returns the portal URL for an allowlisted module", async () => {
+  test("maps pqrs to the admin route that hosts the PQRS section", async () => {
     const res = await invokeOpenBotTool("gestiaph_open_portal_pin", { module: "pqrs" }, ctx);
     expect(res).toEqual({
       ok: true,
-      data: { url: `${env.PUBLIC_APP_URL}/pqrs`, module: "pqrs" },
+      data: { url: `${env.PUBLIC_APP_URL}/admin`, module: "pqrs" },
+    });
+  });
+
+  test("maps settings to the account security route", async () => {
+    const res = await invokeOpenBotTool("gestiaph_open_portal_pin", { module: "settings" }, ctx);
+    expect(res).toEqual({
+      ok: true,
+      data: { url: `${env.PUBLIC_APP_URL}/cuenta/seguridad`, module: "settings" },
+    });
+  });
+
+  test("defaults a missing module to the dashboard home route", async () => {
+    const res = await invokeOpenBotTool("gestiaph_open_portal_pin", {}, ctx);
+    expect(res).toEqual({
+      ok: true,
+      data: { url: `${env.PUBLIC_APP_URL}/`, module: "dashboard" },
+    });
+  });
+
+  test("returns a typed not_implemented error for cartera, which has no route yet", async () => {
+    const res = await invokeOpenBotTool("gestiaph_open_portal_pin", { module: "cartera" }, ctx);
+    expect(res).toEqual({
+      ok: false,
+      error: "not_implemented",
+      message: "Cartera aún no está disponible en GestiaPH.",
     });
   });
 });
