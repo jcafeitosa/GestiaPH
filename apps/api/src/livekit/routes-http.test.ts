@@ -80,6 +80,29 @@ test("cleanup errors are reported without replacing the original test error", as
   expect(reportedError).toBe(cleanupError);
 });
 
+test("cleanup failures are reported and rejected after a successful test body", async () => {
+  const cleanupError = new Error("cleanup failed");
+  let runCompleted = false;
+  let reportedError: unknown;
+
+  await expect(
+    withCleanup(
+      async () => {
+        runCompleted = true;
+        return "test succeeded";
+      },
+      async () => {
+        throw cleanupError;
+      },
+      (error) => {
+        reportedError = error;
+      },
+    ),
+  ).rejects.toBe(cleanupError);
+  expect(runCompleted).toBe(true);
+  expect(reportedError).toBe(cleanupError);
+});
+
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
 const RUN = crypto.randomUUID().slice(0, 8);
 const LK_KEY = "APIlkroutes";
