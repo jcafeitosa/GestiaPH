@@ -1,14 +1,7 @@
-import { requireTenantContext } from "../../tenant/guard.ts";
+import { hasCouncilShellAccess, Role } from "../../auth/roles.ts";
 import { errorResponse } from "../../tenant/errors.ts";
-import {
-  hasCouncilShellAccess,
-  Role,
-} from "../../auth/roles.ts";
-import {
-  DEV_FIXTURES_ENABLED,
-  getRendicionOpenPeriod,
-  persistenceNotImplementedResponse,
-} from "../domain/dev-fixtures.ts";
+import { requireTenantContext } from "../../tenant/guard.ts";
+import { persistenceNotImplementedResponse } from "../domain/persistence-pending.ts";
 import {
   ApprovalAlreadyVotedError,
   type ApprovalRecord,
@@ -37,7 +30,10 @@ export async function handleListApprovals(request: Request): Promise<Response> {
   const canRead =
     hasCouncilShellAccess(ctxOrErr.roles) ||
     ctxOrErr.roles.includes(Role.ADMIN_PH) ||
-    ctxOrErr.roles.includes(Role.REVISOR_FISCAL);
+    ctxOrErr.roles.includes(Role.REVISOR_FISCAL) ||
+    // CEO decision 2026-12-10 (revocable by Julio): the accountant prepares the accounts, so it reads
+    // approvals and rendición status. It never votes (canVoteOnApproval stays council-only).
+    ctxOrErr.roles.includes(Role.ACCOUNTANT);
 
   if (!canRead) return errorResponse("forbiddenRole");
 
@@ -59,7 +55,8 @@ export async function handleVoteApproval(
   try {
     updated = await castApprovalVote(ctxOrErr, approvalId);
   } catch (err) {
-    if (err instanceof ApprovalAlreadyVotedError) return errorResponse("approvalAlreadyVoted");
+    if (err instanceof ApprovalAlreadyVotedError)
+      return errorResponse("approvalAlreadyVoted");
     throw err;
   }
   if (!updated) {
@@ -78,22 +75,19 @@ export async function handleVoteApproval(
 export async function handleRendicionStatus(
   request: Request,
 ): Promise<Response> {
-  if (!DEV_FIXTURES_ENABLED) return persistenceNotImplementedResponse();
   const ctxOrErr = await requireTenantContext(request);
   if (ctxOrErr instanceof Response) return ctxOrErr;
 
   const canRead =
     hasCouncilShellAccess(ctxOrErr.roles) ||
     ctxOrErr.roles.includes(Role.ADMIN_PH) ||
-    ctxOrErr.roles.includes(Role.REVISOR_FISCAL);
+    ctxOrErr.roles.includes(Role.REVISOR_FISCAL) ||
+    // CEO decision 2026-12-10 (revocable by Julio): the accountant prepares the accounts, so it reads
+    // approvals and rendición status. It never votes (canVoteOnApproval stays council-only).
+    ctxOrErr.roles.includes(Role.ACCOUNTANT);
 
   if (!canRead) return errorResponse("forbiddenRole");
 
-  const open = getRendicionOpenPeriod(ctxOrErr.copropertyId);
-  return Response.json({
-    open_period: open?.period ?? null,
-    status: open?.status ?? null,
-    prestacion_administradora_required:
-      open?.prestacion_administradora_required ?? false,
-  });
+  // Rendición (M32) needs persistence; no fixture data is served.
+  return persistenceNotImplementedResponse();
 }

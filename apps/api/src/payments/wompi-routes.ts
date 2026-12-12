@@ -1,10 +1,17 @@
 import type { WompiConfig } from "../wompi/config.ts";
 import { loadWompiConfigFromEnv } from "../wompi/config.ts";
-import { wompiCheckoutIntegritySignature } from "../wompi/integrity.ts";
 import type { WompiWebhookEnvelope } from "../wompi/webhook.ts";
 import { verifyWompiEventChecksum, wompiEventChecksum } from "../wompi/webhook.ts";
 import { wompiEventStore, type WompiEventStore } from "./wompi-events.ts";
 import { WompiClient } from "../wompi/client.ts";
+import { redactForLog, redactText } from "../observability/redact.ts";
+import { wompiCheckoutIntegritySignature } from "../wompi/integrity.ts";
+import { requireTenantContext } from "../tenant/guard.ts";
+import type { TenantContext } from "../tenant/types.ts";
+import type { TenantScope } from "../tenant/rls.ts";
+import { findPaymentIntent, type PaymentIntentRow } from "./intents.ts";
+
+const INVALID_JSON_MESSAGE = "El cuerpo de la solicitud no es JSON válido.";
 
 function json(data: unknown, status = 200): Response {
   return Response.json(data, { status });
@@ -14,7 +21,7 @@ function wompiNotConfigured(): Response {
   return json(
     {
       error: "wompi_not_configured",
-      message: "Set WOMPI_* environment variables",
+      message: "La pasarela de pagos no está configurada. Contacta al administrador.",
     },
     503,
   );
@@ -48,50 +55,91 @@ export async function handleWompiMerchantConfig(
       },
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "wompi_merchant_error";
-    return json({ error: "wompi_merchant_error", message }, 502);
+    console.error("wompi_merchant_failed", redactForLog(err));
+    return json(
+      { error: "wompi_merchant_error", message: "No pudimos consultar la pasarela de pagos. Intenta de nuevo más tarde." },
+      502,
+    );
   }
 }
 
+export type CheckoutDeps = {
+  resolveTenant: (req: Request) => Promise<TenantContext | Response>;
+  findIntent: (scope: TenantScope, reference: string) => Promise<PaymentIntentRow | null>;
+};
+
+export const defaultCheckoutDeps: CheckoutDeps = {
+  resolveTenant: requireTenantContext,
+  findIntent: findPaymentIntent,
+};
+
+/**
+ * Signs a checkout for a stored payment intent. Auth and tenant come from the session (never the body), and the amount
+ * and currency come from the intent row. A body amount that disagrees with the intent answers 422: the client never
+ * sets what is charged. Only a pending intent is signed.
+ */
 export async function handleWompiCheckoutSignature(
   req: Request,
   config: WompiConfig | null,
+  deps: CheckoutDeps = defaultCheckoutDeps,
 ): Promise<Response> {
+  // Session and tenant first: an anonymous caller learns nothing about the body rules or the gateway state.
+  const ctx = await deps.resolveTenant(req);
+  if (ctx instanceof Response) return ctx;
   if (!config) return wompiNotConfigured();
   let body: unknown;
   try {
     body = await req.json();
   } catch {
-    return json({ error: "invalid_json" }, 400);
+    return json({ error: "invalid_json", message: INVALID_JSON_MESSAGE }, 400);
   }
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    return json({ error: "invalid_input", message: "JSON object required" }, 400);
+    return json({ error: "invalid_input", message: "El cuerpo debe ser un objeto JSON." }, 400);
   }
   const record = body as Record<string, unknown>;
   const reference = typeof record.reference === "string" ? record.reference.trim() : "";
   const currency = record.currency;
-  const amountInCents = record.amountInCents ?? record.amount_in_cents;
-  if (!reference || typeof amountInCents !== "number" || !Number.isSafeInteger(amountInCents) || amountInCents <= 0) {
-    return json(
-      { error: "invalid_input", message: "reference and amountInCents (positive integer) required" },
-      400,
-    );
+  const hint = record.amountInCents ?? record.amount_in_cents;
+  if (!reference || reference.length > 120) {
+    return json({ error: "invalid_input", message: "La referencia es obligatoria." }, 400);
   }
   if (currency !== "COP") {
-    return json({ error: "invalid_input", message: "currency must be COP" }, 400);
+    return json({ error: "invalid_input", message: "La moneda debe ser COP." }, 400);
   }
-  const integrity = wompiCheckoutIntegritySignature({
+  if (hint !== undefined && (typeof hint !== "number" || !Number.isSafeInteger(hint) || hint <= 0)) {
+    return json({ error: "invalid_input", message: "El monto debe ser un entero positivo en centavos." }, 400);
+  }
+
+  const intent = await deps.findIntent(
+    { userId: ctx.userId, copropertyId: ctx.copropertyId, managementCompanyId: ctx.managementCompanyId },
     reference,
-    amountInCents,
-    currency,
-    integritySecret: config.integritySecret,
-  });
+  );
+  if (!intent) {
+    return json({ error: "intent_not_found", message: "No encontramos el pago solicitado." }, 404);
+  }
+  if (intent.status !== "pending") {
+    return json({ error: "intent_not_payable", message: "Este pago ya no se puede iniciar." }, 409);
+  }
+  // Money is bigint minor units. A value above Number's safe range would be signed with a different number.
+  if (intent.amountInCents > BigInt(Number.MAX_SAFE_INTEGER)) {
+    return json({ error: "amount_too_large", message: "El monto excede el máximo que se puede firmar." }, 422);
+  }
+  const amountInCents = Number(intent.amountInCents);
+  if (hint !== undefined && hint !== amountInCents) {
+    return json({ error: "amount_mismatch", message: "El monto no coincide con el pago registrado." }, 422);
+  }
   return json({
-    reference,
+    reference: intent.reference,
     amountInCents,
-    currency,
+    currency: "COP",
+    environment: config.environment,
     publicKey: config.publicKey,
-    signatureIntegrity: integrity,
+    signature: wompiCheckoutIntegritySignature({
+      reference: intent.reference,
+      amountInCents,
+      currency: "COP",
+      integritySecret: config.integritySecret,
+    }),
   });
 }
 
@@ -105,7 +153,7 @@ export async function handleWompiWebhook(
   try {
     envelope = (await req.json()) as WompiWebhookEnvelope;
   } catch {
-    return json({ error: "invalid_json" }, 400);
+    return json({ error: "invalid_json", message: INVALID_JSON_MESSAGE }, 400);
   }
   const properties = envelope?.signature?.properties;
   if (
@@ -117,11 +165,11 @@ export async function handleWompiWebhook(
     typeof envelope.timestamp !== "number" ||
     typeof envelope.event !== "string"
   ) {
-    return json({ error: "invalid_event_shape" }, 400);
+    return json({ error: "invalid_event_shape", message: "El evento de Wompi no tiene la forma esperada." }, 400);
   }
   const headerChecksum = req.headers.get("X-Event-Checksum");
   if (!verifyWompiEventChecksum(envelope, config.eventsSecret, headerChecksum)) {
-    return json({ error: "invalid_checksum" }, 403);
+    return json({ error: "invalid_checksum", message: "La firma del evento no es válida." }, 403);
   }
   // Idempotency key = digest recomputed from the authenticated data, not the header:
   // verify accepts either checksum, so the header alone is not authenticated.
@@ -146,8 +194,8 @@ export async function handleWompiWebhook(
     });
   } catch (error) {
     // 500 makes Wompi redeliver; the checksum key keeps the retry idempotent.
-    console.error("wompi_event_persist_failed", { event: envelope.event, error: String(error) });
-    return json({ error: "persist_failed" }, 500);
+    console.error("wompi_event_persist_failed", { event: envelope.event, error: redactText(String(error)) });
+    return json({ error: "persist_failed", message: "No pudimos registrar el evento. Intenta de nuevo más tarde." }, 500);
   }
 
   // Events are stored only: mapping to PaymentIntent and the ledger (M8/M9) is not implemented (E3 NO-GO).

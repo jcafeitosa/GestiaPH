@@ -65,7 +65,7 @@ All tool traffic must pass **same RLS middleware** as web (ADR-001).
 ## Tool contract
 
 - Input/output: JSON Schema generated from `packages/contracts` Zod.
-- Errors: `{ "code", "message_es_co", "request_id" }`.
+- Errors: `{ "error", "message", "request_id" }` (`error` is a snake_case code, `message` is es-CO; `request_id` is added by the tool route). MCP JSON-RPC errors keep the JSON-RPC shape.
 - Rate limits: per `tenant_id` + plan (CFO).
 
 ## User journey (es-CO)

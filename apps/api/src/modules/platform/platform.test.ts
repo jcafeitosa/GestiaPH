@@ -1,11 +1,11 @@
 // /v1/platform/* against a real Postgres. Gated on TEST_DATABASE_URL like the other DB suites.
 // Dev auth (x-dev-user-id) stands in for the session. Test coproperties are not deleted: the
 // event store references them with ON DELETE restrict and its append-only trigger blocks cleanup.
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive, ownerTx } from "../../tenant/owner-write.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { createApp } from "../../app.ts";
-import { db } from "../../db/client.ts";
-import { coproperties, eventStore, managementCompanies, memberships, platformRoleGrants, user } from "../../db/schema.ts";
+import { eventStore, memberships, platformRoleGrants, user } from "../../db/schema.ts";
 import { SUPPORT_SESSION_STARTED } from "./handlers.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL);
@@ -35,23 +35,25 @@ describe.skipIf(!enabled)("platform routes (Postgres)", () => {
 
   beforeAll(async () => {
     const now = new Date();
-    await db.insert(user).values([
+    await ownerTx(coId, (tx) => tx.insert(user).values([
       { id: operatorId, name: "Operador Prueba", email: operatorEmail, emailVerified: true, twoFactorEnabled: true, createdAt: now, updatedAt: now },
       { id: noMfaOperatorId, name: "Operador Sin MFA", email: `${noMfaOperatorId}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
       { id: plainId, name: "Propietario Prueba", email: `${plainId}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
       { id: adminId, name: "Administrador Prueba", email: `${adminId}@test.local`, emailVerified: true, createdAt: now, updatedAt: now },
-    ]);
-    await db.insert(platformRoleGrants).values([
+    ]));
+    await ownerTx(coId, (tx) => tx.insert(platformRoleGrants).values([
       { userId: operatorId, role: "platform_operator" },
       { userId: noMfaOperatorId, role: "platform_operator" },
-    ]);
-    await db.insert(managementCompanies).values({ id: mcId, legalName: "Platform test" });
-    await db.insert(coproperties).values({ id: coId, managementCompanyId: mcId, displayName: "Conjunto Platform", countryCode: "EC" });
-    await db.insert(memberships).values({ userId: adminId, copropertyId: coId, managementCompanyId: mcId, roles: ["admin_ph"] });
+    ]));
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "Platform test" });
+    await ownerInsertCoproperties({ id: coId, managementCompanyId: mcId, displayName: "Conjunto Platform", countryCode: "EC" });
+    // A membership names the company only under an ACTIVE link (migration 0085, which binds the owner too).
+    await ownerLinkActive(coId, mcId);
+    await ownerTx(coId, (tx) => tx.insert(memberships).values({ userId: adminId, copropertyId: coId, managementCompanyId: mcId, roles: ["admin_ph"] }));
   });
 
   afterAll(async () => {
-    await db.delete(user).where(sql`id in (${operatorId}, ${noMfaOperatorId}, ${plainId}, ${adminId})`);
+    await ownerTx(coId, (tx) => tx.delete(user).where(sql`id in (${operatorId}, ${noMfaOperatorId}, ${plainId}, ${adminId})`));
   });
 
   test("request without a session is rejected with 401", async () => {
@@ -89,7 +91,7 @@ describe.skipIf(!enabled)("platform routes (Postgres)", () => {
     });
     expect(res.status).toBe(403);
     expect(await res.json()).toMatchObject({ error: "mfa_required" });
-    const events = await db.select({ seq: eventStore.seq }).from(eventStore).where(eq(eventStore.streamId, `access:${noMfaOperatorId}`));
+    const events = await ownerTx(coId, (tx) => tx.select({ seq: eventStore.seq }).from(eventStore).where(eq(eventStore.streamId, `access:${noMfaOperatorId}`)));
     expect(events).toHaveLength(0);
   });
 
@@ -100,14 +102,14 @@ describe.skipIf(!enabled)("platform routes (Postgres)", () => {
   });
 
   test("a user without the grant cannot start a support session and leaves no event", async () => {
-    const before = await db.select({ seq: eventStore.seq }).from(eventStore).where(eq(eventStore.streamId, `access:${plainId}`));
+    const before = await ownerTx(coId, (tx) => tx.select({ seq: eventStore.seq }).from(eventStore).where(eq(eventStore.streamId, `access:${plainId}`)));
     const res = await call("/v1/platform/support-sessions", {
       method: "POST",
       userId: plainId,
       body: JSON.stringify({ coproperty_id: coId, reason }),
     });
     expect(res.status).toBe(403);
-    const after = await db.select({ seq: eventStore.seq }).from(eventStore).where(eq(eventStore.streamId, `access:${plainId}`));
+    const after = await ownerTx(coId, (tx) => tx.select({ seq: eventStore.seq }).from(eventStore).where(eq(eventStore.streamId, `access:${plainId}`)));
     expect(after.length).toBe(before.length);
   });
 
@@ -147,10 +149,11 @@ describe.skipIf(!enabled)("platform routes (Postgres)", () => {
       coproperty_id: coId,
       country_code: "EC",
       reason,
+      expires_at: expect.any(String),
       operator: { id: operatorId, name: "O*** P***", email: "o***@test.local" },
     });
 
-    const events = await db
+    const events = await ownerTx(coId, (tx) => tx
       .select({
         type: eventStore.type,
         coproperty: eventStore.copropertyId,
@@ -160,7 +163,7 @@ describe.skipIf(!enabled)("platform routes (Postgres)", () => {
         version: eventStore.streamVersion,
       })
       .from(eventStore)
-      .where(and(eq(eventStore.streamId, streamId), eq(eventStore.type, SUPPORT_SESSION_STARTED)));
+      .where(and(eq(eventStore.streamId, streamId), eq(eventStore.type, SUPPORT_SESSION_STARTED))));
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ coproperty: coId, country: "EC", actor: operatorId, payload: { reason }, version: 1 });
   });
@@ -172,12 +175,12 @@ describe.skipIf(!enabled)("platform routes (Postgres)", () => {
       body: JSON.stringify({ coproperty_id: coId, reason: "Segunda revisión del mismo caso" }),
     });
     expect(res.status).toBe(201);
-    const [last] = await db
+    const [last] = await ownerTx(coId, (tx) => tx
       .select({ version: eventStore.streamVersion })
       .from(eventStore)
       .where(eq(eventStore.streamId, streamId))
       .orderBy(desc(eventStore.streamVersion))
-      .limit(1);
+      .limit(1));
     expect(last?.version).toBe(2);
   });
 

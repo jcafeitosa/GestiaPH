@@ -1,5 +1,6 @@
 // RLS isolation against a real Postgres. Runs only when TEST_DATABASE_URL is set and
 // migrations are applied (db/migrations/0001_tenant_rls.sql). Without it the suite is skipped.
+import { ownerInsertCoproperties, ownerInsertManagementCompanies, ownerLinkActive, ownerTx } from "./owner-write.ts";
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
@@ -71,15 +72,20 @@ describe.skipIf(!enabled)("tenant RLS (Postgres)", () => {
       { id: userA, name: "RLS A", email: `${userA}@test.local`, emailVerified: false, createdAt: now, updatedAt: now },
       { id: userB, name: "RLS B", email: `${userB}@test.local`, emailVerified: false, createdAt: now, updatedAt: now },
     ]);
-    await db.insert(managementCompanies).values({ id: mcId, legalName: "RLS test" });
-    await db.insert(coproperties).values([
+    await ownerInsertManagementCompanies({ id: mcId, legalName: "RLS test" });
+    await ownerInsertCoproperties([
       { id: coA, managementCompanyId: mcId, displayName: "A", countryCode: "CO" },
       { id: coB, managementCompanyId: mcId, displayName: "B", countryCode: "CO" },
     ]);
-    await db.insert(memberships).values([
+    // The guard derives the scope from an ACTIVE link (P0, 0085): without it findDbMembership fails closed.
+    await ownerLinkActive(coA, mcId);
+    await ownerLinkActive(coB, mcId);
+    for (const row of [
       { userId: userA, copropertyId: coA, managementCompanyId: mcId, roles: ["copropietario"] },
       { userId: userB, copropertyId: coB, managementCompanyId: mcId, roles: ["copropietario"] },
-    ]);
+    ]) {
+      await ownerTx(row.copropertyId, (tx) => tx.insert(memberships).values(row));
+    }
   });
 
   afterAll(async () => {
@@ -167,12 +173,12 @@ describe.skipIf(!enabled)("tenant RLS (Postgres)", () => {
         .getSetCookie()
         .map((c) => c.split(";")[0])
         .join("; ");
-      await db.insert(memberships).values({
+      await ownerTx(coA, (tx) => tx.insert(memberships).values({
         userId: guardUserId,
         copropertyId: coA,
         managementCompanyId: mcId,
         roles: ["copropietario"],
-      });
+      }));
       probes = await runGuardProbe({
         own: { cookie, "x-coproperty-id": coA },
         otherTenant: { cookie, "x-coproperty-id": coB },

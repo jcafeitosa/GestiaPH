@@ -15,7 +15,7 @@ export function parseAreaM2(raw: string): string | null {
   if (n <= 0 || n >= MAX_AREA_M2) return null;
   return n.toFixed(2);
 }
-const UNIT_TYPES: readonly string[] = ["apartamento", "local", "parqueadero", "deposito"];
+const UNIT_TYPES: readonly string[] = ["apartamento", "casa", "local", "parqueadero", "deposito"];
 export function isUnitType(value: string): boolean {
   return UNIT_TYPES.includes(value);
 }
