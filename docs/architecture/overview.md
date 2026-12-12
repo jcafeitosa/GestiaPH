@@ -32,8 +32,8 @@ flowchart LR
   MKT -->|CTA login| WEB
   WEB --> API
   API --> PG
-  API --> RD
-  API --> MQ
+  API -.->|planejado| RD
+  API -.->|planejado| MQ
   API --> LK
   API --> S3
 ```
@@ -46,7 +46,7 @@ flowchart LR
 | `packages/contracts` | Contratos compartilhados em Zod, consumidos por API e web |
 | `packages/openbot-plugin` | Plugin e skills do OpenBot |
 | `db` | PostgreSQL — dados transacionais, isolamento por tenant com RLS |
-| `redis` | Redis — cache, filas, sessões efêmeras (perfil `realtime`) |
+| `redis` | Redis (perfil `realtime`) — usado por LiveKit (server, egress, ingress, SIP). A API não usa Redis hoje (`/health` informa `not_configured`) |
 | `mqtt` | Broker Mosquitto — portería, sensores, automatización |
 | `livekit` / `egress` | Comunicação em tempo real (ADR-028) |
 | `seaweedfs` | Armazenamento de objetos (S3) |
