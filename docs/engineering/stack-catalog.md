@@ -22,7 +22,7 @@ Registrar em PR/issue: stack, versão verificada, URL da doc consultada (seção
 | Mosquitto | [mosquitto.org](https://mosquitto.org/) / tags `eclipse-mosquitto` |
 | nginx | [nginx.org](https://nginx.org/) / tag `nginx:alpine` |
 | GitHub Actions | [actions/releases](https://github.com/actions) nas major `@v4`, `@v6`, etc. |
-| Graphify (PyPI) | `pypi=…` em `.graphify/VERSION` + [Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphify) |
+| Graphify (PyPI) | `graphifyy[sql,terraform]` pinado em `.graphify/VERSION` + [Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphify); extras e formatos suportados: [documentação oficial](https://docs.graphify.com/open-source/features/languages) |
 | Python (Graphify) | [python.org/downloads](https://www.python.org/downloads/) — mínimo 3.10, preferir latest 3.12+ |
 
 Após verificar, atualizar `last_verified` neste arquivo se mudar pin no repo.
